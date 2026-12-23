@@ -2,6 +2,11 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### The whole text of master held to a page on a variant, and DIFFERS in four scenes of five (2026-12-23)
+- Missing: `step_pair.mjs same` telling a whole text from the variant the page steps with (the gates the other
+  text defines against `readout()`'s), and stopping before the run with the build it needs.
+- Where: `scripts/step_pair.mjs` (the habit in its header: a page built with `VITE_STEP_WHOLE=1`).
+
 ### A cold page's seconds, and every scene's step variant against the whole text, read by scratch scripts (2026-12-16)
 - Missing: `bench.mjs cold [<dist> ...] [--headed]`, a fresh profile's seconds from navigation to `fps > 0` and
   `compiling === 0` (`bench.mjs`, `measure.mjs` and `light.mjs` waited 180 s for a first frame, shorter
@@ -110,7 +115,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: `passes` printing beside each scene the step's numbers its knobs were to move (`rayImage`, `frontAway`)
   as the frame handed them, so a scene whose knob acts on nothing is told before its runs are spent. The same
   scene at 200 000 under `passes` read as the scene without it, for master too, unexplained.
-- Where: `scripts/bench.mjs` (the habit, in its header: a Ray Image scene sets `threeD` too).
+- Where: `scripts/bench.mjs` (the habit, in its header).
 
 ### Thirteen page timings, each waiting its own turn (2026-12-11)
 - Missing: `measure.mjs` taking several `--set` scenes and builds in one turn, a page loaded for each in turn, as

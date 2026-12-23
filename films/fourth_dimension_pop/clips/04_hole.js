@@ -58,11 +58,8 @@ film({
     // No hole yet: a speck of one (the pull is measured in its radii), Einstein Radius 0 bends nothing, and
     // the pull gathers the field to the centre from every side; with no flight of its own only what gravity
     // moves is lit
-    // In 3D from the first frame: straight on it is the flat picture, and the hole that comes is a body in
-    // space. Flat, the Ray Traced lens shows the field as if it lay behind the hole, which ringed the shadow
-    // with a black band and a copy of the field. The axis points at the camera (Spin Tilt 0), so the equator
-    // faces the screen until the camera climbs to it
-    threeD: true,
+    // Straight on from the first frame, and the hole that comes is a body in space. The axis points at the
+    // camera (Spin Tilt 0), so the equator faces the screen until the camera climbs to it
     cameraYaw: 0,
     spinTilt: 0,
     blackHoleSize: 1,

@@ -8,7 +8,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { frameOf, sceneOf } from './stand_in.mjs'
+import { AT_REST, frameOf, sceneOf } from './stand_in.mjs'
 import { ringThrough, shadowThrough } from './direct.mjs'
 
 // The checks of the hole two leave (scripts/remnant): surfinBH's own evaluation of NRSur7dq4Remnant and
@@ -19,12 +19,12 @@ const remnantChecks = name => JSON.parse(fs.readFileSync(path.resolve(path.dirna
 // The main hole's shadow as a share of the screen's short side, the scene's default
 const SHADOW_SHARE = 0.08
 
-// Two equal holes that are one from the first step (Distance 0), seen straight on with 3D off and nothing else
-// on: the plane they circled faces the camera, its two directions the picture's right and down, and the
-// sheet is laid so its equator can be read. Their spins of 0.8 lie along the way they turned (Spin Tilt 180:
+// Two equal holes that are one from the first step (Distance 0), seen straight on with nothing else on: the
+// plane they circled faces the camera, its two directions the picture's right and down, and the sheet is laid
+// so its equator can be read. Their spins of 0.8 lie along the way they turned (Spin Tilt 180:
 // the scene's z runs away from the camera, the way a pair turning clockwise to the eye turns about) or in
 // the plane they circled, both the same way
-export const MERGED = { fieldEnabled: false, threeD: false, cameraFloat: 0, companionSize: 1, companionDistance: 0, gridSheet: 1 }
+export const MERGED = { ...AT_REST, fieldEnabled: false, companionSize: 1, companionDistance: 0, gridSheet: 1 }
 export const ALONG = { ...MERGED, blackHoleSpin: 0.8, spinTilt: 180, companionOwnSpin: 0.8, companionSpinTilt: 180 }
 export const ACROSS = { ...MERGED, blackHoleSpin: 0.8, spinTilt: 90, spinAxis: 0, companionOwnSpin: 0.8, companionSpinTilt: 90, companionSpinAxis: 0 }
 // The spins as the scene lays them (its y runs down, its z away from the camera) and the way the pair turned
@@ -367,10 +367,10 @@ export default function pair ({ law, waiting }, m) {
 
   law('The pair\'s spiral wave trails the pair on the sheet: a crest farther out stands where the line between the two stood when it left, behind it as the pair turns', t => {
     for (const [name, settings] of [
-      ['straight on', { companionSize: 0.5, companionDistance: 8 }],
+      ['its orbit in the sheet', { companionSize: 0.5, companionDistance: 8 }],
       ['turning the other way', { companionSize: 0.5, companionDistance: 8, companionSpeed: -1 }],
-      ['in 3D, its orbit tilted 30 degrees', { threeD: true, cameraYaw: 30, cameraPitch: 40, companionSize: 0.5, companionDistance: 8, companionTilt: 30 }],
-      ['in 3D, its orbit tilted past the sheet, 150 degrees', { threeD: true, cameraYaw: 30, cameraPitch: 40, companionSize: 0.5, companionDistance: 8, companionTilt: 150 }]
+      ['its orbit tilted 30 degrees', { cameraYaw: 30, cameraPitch: 40, companionSize: 0.5, companionDistance: 8, companionTilt: 30 }],
+      ['its orbit tilted past the sheet, 150 degrees', { cameraYaw: 30, cameraPitch: 40, companionSize: 0.5, companionDistance: 8, companionTilt: 150 }]
     ]) {
       const on = { fieldEnabled: false, cameraFloat: 0, gridSheet: 1, ...settings }
       const before = frameOf(m, on, { frames: 20 })
@@ -435,7 +435,7 @@ export default function pair ({ law, waiting }, m) {
   }
   const FLOW = m.flows.FLOW_KEYS[0]
   const LEFT_SCENES = [
-    ['two equal holes in 3D, over the sheet, the lattice and the sky\'s grid', {}],
+    ['two equal holes, over the sheet, the lattice and the sky\'s grid', {}],
     ['the camera nearer, turned and raised', { cameraYaw: 35, cameraPitch: -30, cameraMoveIn: 5 }],
     ['the holes of spin 0.8 along the way they turned', { blackHoleSpin: 0.8, spinTilt: 180, companionOwnSpin: 0.8, companionSpinTilt: 180 }],
     ['the holes of spin 0.8 in the plane they circled', { blackHoleSpin: 0.8, spinTilt: 90, spinAxis: 0, companionOwnSpin: 0.8, companionSpinTilt: 90, companionSpinAxis: 0 }],
@@ -1023,12 +1023,12 @@ export default function pair ({ law, waiting }, m) {
   law('Through advance the hole two leave flies at the kick by the pair\'s clock from the merger on, its velocity in the world\'s light, and the second hole it took in, the pair\'s centre and the hole on the screen with it: the surrogate\'s kick where the scene held its table as the two became one, the fit\'s where it did not, past the surrogate\'s reach the wave\'s in the orbit\'s plane with the fit\'s superkick, and a table handed in mid flight moves no hole; a spin moved after the merger moves the kick; the hole\'s mass and spin are the surrogate\'s with its kick and the closed forms\' without, and the closed forms\' until the two are one', t => {
     const speed = m.particle_store.useParticleStore.getState().companionSpeed
     const mergerSpin = m.particle_store.useParticleStore.getState().companionSpin
-    // Two equal holes one from the start, seen straight on with 3D off: the plane they turn in is the picture's,
+    // Two equal holes one from the start, seen straight on: the plane they turn in is the picture's,
     // its axis the scene's z the way they turned. Their spins of 0.9 at 51 degrees to it, their parts in the
     // plane opposed along the picture's right: a superkick, along the axis, toward or from the camera. A second
     // hole of 0.4 without spin, kicked in the plane, on the picture; and one of a tenth, past the surrogate's reach
-    const SUPER = { fieldEnabled: false, threeD: false, cameraFloat: 0, companionSize: 1, companionDistance: 0, companionPrecession: 0, blackHoleSpin: 0.9, spinTilt: 129, spinAxis: 90, companionOwnSpin: 0.9, companionSpinTilt: 129, companionSpinAxis: 270 }
-    const UNEQUAL = { fieldEnabled: false, threeD: false, cameraFloat: 0, companionSize: 0.4, companionDistance: 0, companionPrecession: 0, blackHoleSpin: 0, companionOwnSpin: 0 }
+    const SUPER = { ...AT_REST, fieldEnabled: false, companionSize: 1, companionDistance: 0, companionPrecession: 0, blackHoleSpin: 0.9, spinTilt: 129, spinAxis: 90, companionOwnSpin: 0.9, companionSpinTilt: 129, companionSpinAxis: 270 }
+    const UNEQUAL = { ...AT_REST, fieldEnabled: false, companionSize: 0.4, companionDistance: 0, companionPrecession: 0, blackHoleSpin: 0, companionOwnSpin: 0 }
     const TENTH = { ...SUPER, companionSize: 0.1 }
     // The spins as the scene lays them from Spin Tilt and Spin Axis (its y runs down, its z away from the camera)
     const laid = (a, tilt, around) => [-a * Math.sin(tilt * DEG) * Math.sin(around * DEG), -a * Math.sin(tilt * DEG) * Math.cos(around * DEG), -a * Math.cos(tilt * DEG)]
@@ -1155,7 +1155,7 @@ export default function pair ({ law, waiting }, m) {
     // Unequal holes closing by their own waves, spins along and across the orbit: a ringing of odd m, a spin
     // that leans and a kick out of the plane. Precession off, so the spins stand as the knobs lay them in both
     const PLAYED = {
-      fieldEnabled: false, threeD: false, cameraFloat: 0, gridSheet: 1, companionSize: 0.6, companionDistance: 3,
+      ...AT_REST, fieldEnabled: false, gridSheet: 1, companionSize: 0.6, companionDistance: 3,
       companionInspiral: 200, companionPrecession: 0, blackHoleSpin: 0.7, spinTilt: 180, companionOwnSpin: 0.5,
       companionSpinTilt: 120, companionSpinAxis: 40
     }
@@ -1249,7 +1249,7 @@ export default function pair ({ law, waiting }, m) {
       }
     }
     const ways = [
-      ['with 3D off', { threeD: false }], ['with the camera 10 radii nearer', { cameraMoveIn: 10 }],
+      ['with the camera 10 radii nearer', { cameraMoveIn: 10 }],
       ['with the lens half formed', { lensingFormed: 0.5 }], ['round a hole of Size 2, its camera farther off', { blackHoleSize: 2 }]
     ]
     for (const [way, over] of ways) rings(`Size 0.25 ${way}`, { ...STRAIGHT, companionSize: 0.25, ...over })

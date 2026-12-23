@@ -264,11 +264,11 @@ export interface Scene {
   save: (into?: SceneCopy | null) => SceneCopy | null
   load: (copy: SceneCopy) => boolean
   drop: (copy: SceneCopy) => void
-  // Moves the 3D camera's memory of the step before by a turn no step made, `yaw` and `pitch` degrees: a
+  // Moves the camera's memory of the step before by a turn no step made, `yaw` and `pitch` degrees: a
   // viewer's turn of a film that differs from the one a copy put back was taken under (film_render.ts,
   // load). The next step's strokes then start where its particles were seen through the camera as it now
   // turns, and its bank leans into none of the difference, as for a camera turned so since the first frame.
-  // A flat camera has no turn, and none is moved
+  // Before the first step there is no turn, and none is moved
   turnBefore: (yaw: number, pitch: number) => void
   // The scene's state in numbers, as its last step left it (scene_measure.ts): the world's lengths and its
   // speed of light, the pair, each orbiting star, and the field, whose distances from the main hole are
@@ -435,7 +435,7 @@ function createSceneParts (seed: number, input: SceneInput) {
   // other's, so with one seed a change of Orbit Count leaves the field's births as they were
   const streams = createStreams(seed, SCENE_STREAMS)
   const ringEnergy = createRingEnergy()
-  // CSS pixels of space the 3D sky's clouds have been read further along so far
+  // CSS pixels of space the sky's clouds have been read further along so far
   const nebulaSpace = [0, 0, 0]
   // The particles as they are born; once sent to the graphics card they are stepped there
   const field = createParticleField()
@@ -480,10 +480,8 @@ function createSceneParts (seed: number, input: SceneInput) {
     // Camera Bank: the circle's angle last frame (degrees, -1e9 before the first) and how fast it swings, smoothed
     circle: -1e9, swing: 0
   }
-  // The camera's pose, which sees the scene (cameraPose), and the one the sheet is seen through with 3D off,
-  // the camera at rest turned about the hole by Sheet Tilt (tiltedPose)
+  // The camera's pose, which sees the scene (cameraPose)
   const pose = new Float64Array(POSE_SLOTS)
-  const sheetPose = new Float64Array(POSE_SLOTS)
   // The equator: the plane through the main black hole that matter told where to go lies in. Three
   // directions of the scene, row by row: two that span the plane, then the one it faces
   const equator = new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1])
@@ -882,7 +880,6 @@ function createSceneParts (seed: number, input: SceneInput) {
       moveUp: 0,
       moveIn: 0,
       pivot: 0,
-      sheetSeen: pose,
       sceneRight: 0,
       sceneUp: 0,
       sceneToward: 0,
@@ -981,7 +978,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     mergerAsked, mergerFrom, kickAsked, kickFrom, pairOval, holeShape, struckShape, struckQuad, sheetLaid, ringRead,
     echoLined, streams, ringEnergy, nebulaSpace, field, orbiters, orbitTuning, starIndexTable, starBodies, pair,
     shadowShape, einsteinRatioAt, companionShape, companionRatioAt, starLean, spawn, settings, world, view, pose,
-    sheetPose, equator, pairPlane, holeMotion, climbPair, climbPlace, climbMetric, flowLeaned, flowBase, lonePlane,
+    equator, pairPlane, holeMotion, climbPair, climbPlace, climbMetric, flowLeaned, flowBase, lonePlane,
     spins, turned, discAxis, flowAxis, flowOrbits, sceneClock, seen, background, frameRest, frame, sheetAsked, made
   }
 }
@@ -1030,7 +1027,6 @@ interface Camera {
   moveUp: number
   moveIn: number
   pivot: number
-  sheetSeen: Float64Array
   sceneRight: number
   sceneUp: number
   sceneToward: number
@@ -1497,7 +1493,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     load,
     drop,
     turnBefore: (yaw, pitch) => {
-      // The circle is far below every angle while the camera is flat, and before the first 3D step
+      // The circle is far below every angle before the first step
       if (view.circle <= -1e8) return
       view.circle += yaw
       view.yaw += yaw * DEGREE
@@ -1568,10 +1564,9 @@ function stepTheHoles (p: SceneParts, clocks: Made<Clocks, 'clocks'>): Made<TwoH
   const record = p.made.twoHoles
   // The pair's time (companion.ts)
   layPairTime(world, state, shortSide, record)
-  // The pair circles in a plane of its own, the same in both modes: Orbit Tilt turns it from the plane
-  // across the line of flight about a line of the screen, so that the side Tilt Toward points to (0 up,
-  // 90 left) goes away from the camera. At no tilt the pair keeps its places, and at 180 it circles the
-  // same plane the other way
+  // The pair circles in a plane of its own: Orbit Tilt turns it from the plane across the line of flight
+  // about a line of the screen, so that the side Tilt Toward points to (0 up, 90 left) goes away from the
+  // camera. At no tilt the pair keeps its places, and at 180 it circles the same plane the other way
   tiltPlane(state.companionTilt, state.companionNode, pairPlane)
   // Their spins, the pair's step and precession, the kick, the spin and mass they leave, where they stand
   // (companion.ts)
@@ -1626,13 +1621,13 @@ function flyAndPlace (
 function poseCamera (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'flown'>
 ): Made<Camera, 'camera'> {
-  const { own, pair, view, pose, sheetPose, spins } = p
+  const { own, pair, view, pose, spins } = p
   const { shortSide, dt, state, reducedMotion } = clocks
   const { ownTilt, ownAxis, secondAxis, shadowRadius } = twoHoles
   const { centerX, centerY, horizon, companionRadius } = flown
   const record = p.made.camera
   // The camera round the point it circles (pivotOf), and its pose
-  layCamera(record, view, pose, sheetPose, state, dt, reducedMotion, own.time, pivotOf(state), shadowRadius, shortSide, centerX, centerY)
+  layCamera(record, view, pose, state, dt, reducedMotion, own.time, pivotOf(state), shadowRadius, shortSide, centerX, centerY)
   // The holes' spins as it sees them, and the meridian of the camera's own on the horizon (meridianLongitude)
   seeSpins(record, pair, spins, pose, horizon, companionRadius, ownTilt, ownAxis, secondAxis)
   record.cameraLongitude = meridianLongitude(pose, record.axisRight, record.axisUp, record.axisToward, record.horizonAxis)
@@ -1751,12 +1746,12 @@ function laySheetAndPast (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, flown: Made<Flown, 'flown'>, camera: Made<Camera, 'camera'>,
   sights: Made<Sights, 'sights'>
 ): Made<LaidSheet, 'laidSheet'> {
-  const { hole, held, pair, spawn, settings, sheetPose, equator, pairPlane, turned, frame } = p
+  const { hole, held, pair, spawn, settings, pose, equator, pairPlane, turned, frame } = p
   const { viewportWidth, viewportHeight, animationTime, dt, state } = clocks
   // The space sheet laid before the step, and the share of the field that rides it (laySheetBeforeStep in
   // space_grid.ts)
   const record = p.made.laidSheet
-  laySheetBeforeStep(frame, settings, hole, pair, sheetPose, equator, pairPlane, turned, clocks, flown, camera, sights, NEAR_DEPTH, record)
+  laySheetBeforeStep(frame, settings, hole, pair, pose, equator, pairPlane, turned, clocks, flown, camera, sights, NEAR_DEPTH, record)
   // A shape the field gathers into (stepShape of step_shape.ts), laid by its own module, the step told the share
   // of the field it holds
   layShape(frame.shape, state, shapeFor(p.shapes, 0, state.shapeA), shapeFor(p.shapes, 1, state.shapeB), viewportWidth, viewportHeight, animationTime, dt)

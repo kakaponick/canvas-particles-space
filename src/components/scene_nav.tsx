@@ -16,7 +16,7 @@ import { DEGREE } from '../lib/units'
 // phone's: a column under the bar, clear of the sheet): what a drag, the wheel and the keys do to the camera,
 // for a single pointer, a finger and the keyboard alike. Over them the gizmo: the scene's three axes as the
 // camera sees them, each end a way to look from that side, the whole of it a place to turn the camera from.
-// Under it 3D View and the hole's following, the zoom, the hole framed and the camera brought home. One Tab
+// Under it the hole's following, the zoom, the hole framed and the camera brought home. One Tab
 // stop, the arrows along it; nothing in it moves or changes size when a state changes
 
 type Settings = ReturnType<typeof useParticleStore.getState>
@@ -113,11 +113,8 @@ function useRoving (ref: RefObject<HTMLElement | null>) {
   }
 }
 
-// 3D View comes on before a turn: the gizmo and its steps turn the 3D camera, which waits for it
-function turn (yaw: number, pitch: number, eased = true) {
-  if (!useParticleStore.getState().threeD) useParticleStore.setState({ threeD: true })
-  sceneHand.turnBy?.(yaw, pitch, eased)
-}
+// A turn of the camera by the gizmo and its steps
+const turn = (yaw: number, pitch: number, eased = true) => sceneHand.turnBy?.(yaw, pitch, eased)
 
 function lookFrom (side: ViewSide) {
   markUsed('views')
@@ -127,9 +124,8 @@ function lookFrom (side: ViewSide) {
 // The axes of the scene as the camera's turn shows them (cameraPose, with no move: the gizmo turns, it never
 // slides), written straight to the elements whenever a turn of the camera changes, never through React: each
 // end where its direction falls across and down the screen, the nearer over the farther and the farther
-// dimmer, and a line from the hole to each lettered end. With 3D off the gizmo shows the turn 3D View would
-// take, dimmed, and a press on it turns 3D on. A drag on it turns the camera by the pointer's movement
-function Gizmo ({ flat }: { flat: boolean }) {
+// dimmer, and a line from the hole to each lettered end. A drag on it turns the camera by the pointer's movement
+function Gizmo () {
   const tileRef = useRef<HTMLDivElement>(null)
   const endRefs = useRef<(HTMLButtonElement | null)[]>([])
   const lineRefs = useRef<(SVGLineElement | null)[]>([])
@@ -199,8 +195,8 @@ function Gizmo ({ flat }: { flat: boolean }) {
     }
   }, [])
 
-  // A press is a click until it moves past the slop: on an end the end's own click looks from its side, on
-  // the ground it turns 3D on. Past the slop it is a drag, captured by the gizmo, which then clicks nothing
+  // A press is a click until it moves past the slop: on an end the end's own click looks from its side. Past
+  // the slop it is a drag, captured by the gizmo, which then clicks nothing
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     press.current = {
@@ -221,22 +217,15 @@ function Gizmo ({ flat }: { flat: boolean }) {
     held.lastX = event.clientX
     held.lastY = event.clientY
   }
-  const handlePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const held = press.current
-    press.current = null
-    if (!held || held.id !== event.pointerId || held.dragging) return
-    if (!(event.target as Element).closest('[data-gizmo-end]') && !useParticleStore.getState().threeD) useParticleStore.setState({ threeD: true })
-  }
 
   return (
     <div
       ref={tileRef}
       data-gizmo=""
-      data-flat={flat ? '' : undefined}
-      title={flat ? '3D View is off: a press turns it on, a drag turns the camera' : 'Drag to turn the camera; an end looks from its side'}
+      title="Drag to turn the camera; an end looks from its side"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
+      onPointerUp={() => { press.current = null }}
       onPointerCancel={() => { press.current = null }}
       onLostPointerCapture={() => { press.current = null }}
       className="nav-gizmo relative cursor-grab touch-none select-none border border-rule-strong bg-carbon/85 active:cursor-grabbing"
@@ -293,11 +282,10 @@ interface NavButtonProps {
   pressed?: boolean
   disabled?: boolean
   onPress: () => void
-  className?: string
   children: ReactNode
 }
 
-function NavButton ({ label, title, keys, pressed, disabled, onPress, className, children }: NavButtonProps) {
+function NavButton ({ label, title, keys, pressed, disabled, onPress, children }: NavButtonProps) {
   return (
     <button
       type="button"
@@ -308,7 +296,7 @@ function NavButton ({ label, title, keys, pressed, disabled, onPress, className,
       aria-disabled={disabled || undefined}
       title={title}
       onClick={() => { if (!disabled) onPress() }}
-      className={cn(BUTTON, className)}
+      className={BUTTON}
     >
       {children}
     </button>
@@ -359,14 +347,13 @@ function SceneNav () {
   const openingOver = useParticleStore(state => state.openingOver)
   const filmInScene = useFilmStore(state => state.inScene)
   const hidden = useWorkspace(state => state.hidden)
-  const threeD = useParticleStore(state => state.threeD)
   const following = useParticleStore(state => state.blackHoleFollowing)
   const home = usePresetStore(state => activePresetOf(state).settings)
   const atHome = useParticleStore(state => cameraAtHome(state, home))
   const views = useHistory(state => state.views)
   const ref = useRef<HTMLDivElement>(null)
   const roving = useRoving(ref)
-  // On a narrow screen the cluster is the gizmo and the two states until it is asked for the rest (index.css):
+  // On a narrow screen the cluster is the gizmo and the hole's following until it is asked for the rest (index.css):
   // the picture is small there, and a finger turns, zooms and slides it by itself
   const [more, setMore] = useState(false)
   // The cluster stays out of a film's way while one plays in the scene, and leaves with the deck put away
@@ -430,7 +417,6 @@ function SceneNav () {
       aria-label="The camera and the hole"
       aria-orientation="vertical"
       data-scene-nav=""
-      data-flat={threeD ? undefined : ''}
       data-more={more ? '' : undefined}
       onFocusCapture={roving.onFocusCapture}
       onKeyDown={roving.onKeyDown}
@@ -439,7 +425,7 @@ function SceneNav () {
     >
       <div className="nav-turn">
         <div style={{ gridArea: 'gizmo' }} className="flex">
-          <Gizmo flat={!threeD} />
+          <Gizmo />
         </div>
         <Step area="up" label="Turn up" title={`Turn the camera ${TURN_STEP}° up, to see more from above (↑)`} keys="ArrowUp" yaw={0} pitch={TURN_STEP}>
           <ChevronUp aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -456,15 +442,6 @@ function SceneNav () {
       </div>
       <div className="nav-strip border border-rule-strong bg-carbon/85">
         <div className="nav-group">
-          <NavButton
-            label="3D View"
-            title={threeD ? '3D View on: a drag circles the hole. Press for the flat view' : '3D View off: a drag slides a zoomed picture. Press to circle the hole'}
-            pressed={threeD}
-            onPress={() => useParticleStore.setState({ threeD: !threeD })}
-            className="text-label font-semibold"
-          >
-            3D
-          </NavButton>
           <NavButton
             label="Hole follows the pointer"
             title={following ? 'The hole follows the pointer. Press to anchor it where it is (Enter)' : 'The hole is anchored. Press to let it follow the pointer (Enter)'}

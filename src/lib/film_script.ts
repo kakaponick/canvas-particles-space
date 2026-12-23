@@ -951,10 +951,10 @@ seconds) count from its own start, not from the film's.
 One value cannot be moved by two calls at once; the error names both lines. Every error names its line.
 
 Example
-  film({ seed: 4, settings: { threeD: false, gridSheet: 0.5 } })
+  film({ seed: 4, settings: { gridSheet: 0.5, cameraYaw: 0, cameraPitch: -50 } })
   set({ fade: 1 })
   breathe({ gridSheet: [0.5, 0.65] }, { in: 4, hold: 2, out: 6 })
-  meanwhile(() => { to({ gridTilt: 68 }, 20) })
+  meanwhile(() => { to({ cameraPitch: -68 }, 20) })
   shot('arrival', () => {
     to({ fade: 0 }, 2)
     caption('A black hole, seen from a distance')

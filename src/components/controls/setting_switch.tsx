@@ -12,7 +12,6 @@ const SWITCH_ROWS: Record<SimulationSwitchKey, { label: string, hint: string }> 
   ringEnabled: { label: 'Photon Ring', hint: 'The thin ring of light round the shadow' },
   ringFeedEnabled: { label: 'Infall Light', hint: 'Infalling particles light up the ring' },
   lensingEnabled: { label: 'Gravitational Lensing', hint: 'How the hole bends the light behind it' },
-  threeD: { label: '3D View', hint: 'Drag the scene or use arrows to circle' },
   fpsCounter: { label: 'FPS Counter', hint: 'Shows the frame rate at the top right' }
 }
 

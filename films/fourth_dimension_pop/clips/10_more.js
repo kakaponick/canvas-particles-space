@@ -64,7 +64,7 @@ const leave = () => { to({ fade: 1 }, LEAVE) }
 // Chapter 09's sheet seen from the side, the hole at the bottom of its well, matter winding in on it: flow A
 // laid on the sheet, dimmer than chapter 09's so the falling body reads over it
 const GRID = '#4de3ff'
-const TILT = 66
+const PITCH = -66
 const DEPTH = 5
 const HOLE_Y = 0.68
 const WHIRL = 0.7
@@ -73,13 +73,11 @@ film({
   seed: 10,
   warmup: 0,
   settings: {
-    // In 3D from the start, the camera turned round the hole by TILT, which is where the sheet's own pose
-    // stands with 3D off (Field at Hole puts the point the camera circles on the hole), so the fall swings
-    // on from there with nothing cut; the second picture's dip goes back to 3D off
-    threeD: true,
+    // Beside the sheet (Field at Hole puts the point the camera circles on the hole), and the fall swings on
+    // from there with nothing cut
     fieldAtHole: 1,
     cameraYaw: 0,
-    cameraPitch: -TILT,
+    cameraPitch: PITCH,
     cameraMoveIn: 0,
     cameraFloat: 0,
     fieldEnabled: false,
@@ -97,7 +95,6 @@ film({
     gridDepth: DEPTH,
     gridRings: 40,
     gridCell: 4,
-    gridTilt: TILT,
     gridRide: 1,
     blackHoleSize: 8,
     blackHoleY: HOLE_Y,
@@ -155,8 +152,8 @@ shot('others', () => {
 // from the middle: the octahedron (his Mercury) nearest, then the icosahedron, the dodecahedron, the
 // tetrahedron, and the cube (Jupiter and Saturn) farthest out.
 // They are solids, drawn lit and in depth, and they fall in the space round the hole, in three dimensions.
-// On the known physics the scene swings out of the flat diagram into 3D (Three D, its own camera round the
-// hole), and the camera comes to stand behind the line, over its shoulder, the way chapter 03's lamp stands
+// On the known physics the camera swings off the diagram's side round the hole
+// and comes to stand behind the line, over its shoulder, the way chapter 03's lamp stands
 // behind its ball: it looks past the solids, down the deep well, into the hole they fall at, and creeps in
 // after them.
 // The scene drops them (the shape
@@ -170,8 +167,8 @@ shot('others', () => {
 // solid fades to black where it stands. The nearest freezes first and the others come down to it one after
 // another. On the hypothesis line W runs down the well's middle under them: in this picture the same pull
 // would be the well
-// The way the line comes in from, out of the hole's middle, in the space round it (film_body.ts). In 3D,
-// with the hole not spinning, its equator faces the camera's first line of sight: x is to the right, y up
+// The way the line comes in from, out of the hole's middle, in the space round it (film_body.ts). With
+// the hole not spinning, its equator faces the camera's first line of sight: x is to the right, y up
 // and z toward that camera, out of the well (its rim stands at z = Well Depth, the hole at its bottom). The
 // camera turns down (Camera Pitch below 0) to stand over the rim, out of the hole along [-0.08, -0.66, 0.75] at
 // CAMERA's first pose, so the well goes down the frame as the diagram's did: turned up, the well hangs over the hole
@@ -249,7 +246,7 @@ const LINE = [
   ['cube', [0, 25, 15], INK]
 ]
 const middles = LINE.map((solid, index) => NEAREST + index * (2 * REACH + GAP))
-// How long the scene takes to swing into 3D, and the 3D camera's path: where it stands as the swing ends
+// How long the camera takes to swing off the sheet's side, and its path: where it stands as the swing ends
 // (degrees round the hole and above it, radii moved in), then the seconds after the line is released at
 // which it reaches each next pose. It starts behind the line, over its shoulder, the whole line in the frame
 // and the diagram's well under it; as the sheet fades to what an eye would see (the shadow, the stars bent
@@ -312,7 +309,7 @@ shot('noodle', () => {
   // another. From 3 seconds into the fall the diagram gives way to the eye's view: the sheet fades out (Particles
   // on Sheet keeps it laid, so the solids keep its camera), the Ray Traced lens bends the sky from where the
   // camera stands, and the hole comes up to the frame's middle for the zoom round it; the second picture's dip
-  // turns 3D and the lens off
+  // turns the lens off
   meanwhile(() => {
     until(start + SWING)
     meanwhile(() => { until(released + 3); set({ lensingEnabled: true }); to({ gridSheet: 0, blackHoleY: 0.52 }, 4) })
@@ -430,8 +427,7 @@ const galaxyOf = index => {
 const grow = []
 dip(() => {
   // the camera back at the film's own framing after the fall's close shots
-  set({ threeD: false })
-  set({ fieldAtHole: 0, cameraZoom: 1, cameraX: 0, cameraY: 0, cameraYaw: 0, cameraPitch: 0, cameraMoveIn: 0, lensingEnabled: false, flowA: 0, gridRings: 0, gridDepth: 0, gridTilt: FLAT_TILT, blackHoleY: 0.5, blackHoleSize: SPECK, gridCell: CELL, gridSheet: 0.45, gridSpan: 1.6, gridFade: 0.4, ringFormed: 0 })
+  set({ fieldAtHole: 0, cameraZoom: 1, cameraX: 0, cameraY: 0, cameraYaw: 0, cameraPitch: -FLAT_TILT, cameraMoveIn: 0, cameraFloat: 0, lensingEnabled: false, flowA: 0, gridRings: 0, gridDepth: 0, blackHoleY: 0.5, blackHoleSize: SPECK, gridCell: CELL, gridSheet: 0.45, gridSpan: 1.6, gridFade: 0.4, ringFormed: 0 })
 })
 
 shot('grows', () => {
@@ -514,7 +510,6 @@ shot('growsw', () => {
 // Seen nearly from the side, so a mass under the sheet hangs clear below the disc: at 64 degrees it projected
 // onto the disc's near edge and read as lying on it
 const DISC_TILT = 76
-const DISC_Y = 0.5
 // The hole a speck at the galaxy's middle (at size 8 its shadow peeked out above the core), its well widened
 // as many times as it shrank (Well Width), so the dish is as wide as the size-8 well; the lengths below are in
 // radii of size 8, times GROWN for the speck's
@@ -533,8 +528,7 @@ dip(() => {
     // through the hole, down the W arrow and through the dashed mass under it ("тут тоже артефакты", 8:34)
     gridSpokes: 22,
     gridDepth: +(DISC_DEPTH * GROWN).toFixed(3),
-    gridTilt: DISC_TILT,
-    blackHoleY: DISC_Y,
+    cameraPitch: -DISC_TILT,
     gridSheet: 0.55,
     gridSpan: 0.8,
     gridFade: 0.35,

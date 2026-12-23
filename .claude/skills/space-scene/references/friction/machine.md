@@ -29,7 +29,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 ### Where a pair's holes are drawn, read by a check of the page (2026-12-17)
 - Missing: `window.space` giving where the frame drew each hole of a pair and their centre: `measure().pair`
   gives the gap and the phase alone, and the marks are told the second hole's place only while the pointer
-  is on it. Meanwhile a check lays the pair with 3D off from the hole's place (the centre) and Black Hole
+  is on it. Meanwhile a check lays the pair straight on from the hole's place (the centre) and Black Hole
   Size's share of the short side (a radius, which the shadow's radius as drawn is some percent under), and
   holds the pair still at Orbit Speed 0, since two holes that turn never rest.
 - Where: `src/lib/scene_api.ts` (`measure`), `docs/ux_scene.md` (the habit's fact: "The second hole is

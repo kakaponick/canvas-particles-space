@@ -5,17 +5,17 @@ the lattice white while the sheet keeps the colour); the sheet and the lensed gr
 
 ## The sheet
 
-Its well shows with `gridDepth` above 0 and, with 3D off, `gridTilt` 60 or more or `gridRings` above 0; in 3D
-from a camera off straight-on (three-d.md, "The sheet seen by the 3D camera").
+Its well shows with `gridDepth` above 0 from a camera off straight-on (three-d.md, "The sheet seen by the
+camera"), straight on through `gridRings` alone.
 
-Keys: the sheet `gridSheet`, `gridTilt`, `gridDepth`; rings and spokes `gridRings`, `gridSpokes`,
+Keys: the sheet `gridSheet`, `gridDepth`; rings and spokes `gridRings`, `gridSpokes`,
 `gridRingSpacing`; lines `gridLine`, `gridLineNear`, `gridClearing`, `gridClearingEdge`; reach `gridSpan`,
 `gridFade`; the well's shape `gridWellShape`, `gridLift`, `gridWellWidth`, `neutronSurface`,
 `gridWell2Bottom`; through the lens `gridLensed`; the throat's light `gridThroatGlow`, `gridThroatCurve`,
 `gridLight`, `gridLightReach`, `gridLightColor`; waves `gridWaveLift`, `gridWaveOrbit`.
 
 - The sheet is the main hole's equator (the plane matter, the flows and the orbiting stars follow), its well's
-  bottom the hole. In 3D the camera stands half the frame's long side from the hole, so a deep well's flat,
+  bottom the hole. The camera stands half the frame's long side from the hole, so a deep well's flat,
   nearer it, is drawn larger than the hole's own radii: at `blackHoleSize` 8 and `gridDepth` 2.4 on a 16:9
   frame seen from above, a ring 4 radii out stands 7.6 hole radii from the middle, one 2.5 out 4.4. A drawing
   a film lays on sheet or space places is sized by the sheet's radii: check it in a still at the shot's depth.
@@ -26,12 +26,13 @@ Keys: the sheet `gridSheet`, `gridTilt`, `gridDepth`; rings and spokes `gridRing
   and WALK in `films/fourth_dimension_pop/clips/06_above.js`), one scene ring and the spokes left on.
 - At `gridWellShape` 1 the well's height at the sheet's edge is taken off, so changing `gridSpan` reshapes it:
   about 8 radii deep at the shadow's edge round the default hole on a 1080p frame, 3.8 with the edge 13 radii
-  out. Seen at `gridTilt` 66, a wide funnel; 6 radii deep at `gridSpan` 0.6 shows its short vertical lip at
+  out. Seen at `cameraPitch` -66, a wide funnel; 6 radii deep at `gridSpan` 0.6 shows its short vertical lip at
   the shadow.
 - The textbook's wide bowl with a star on its bottom: `gridWellWidth` 2.5, `gridDepth` 1.6, `gridLift` 0.62 at
-  `gridTilt` 66 (`films/infographic_style/infographic_style.js`); `gridWellWidth` 1 is a narrow tube at any
-  depth. A deep well lifted far (`gridLift` above about 0.7 with `gridDepth` 3.2 or more) raises the sheet
-  past the flat camera, which then sees its near half from below: make the bowl wider, not deeper.
+  `cameraPitch` -66 (`films/infographic_style/infographic_style.js`); `gridWellWidth` 1 is a narrow tube at
+  any depth. A deep well lifted far (`gridLift` above about 0.7 with `gridDepth` 3.2 or more) raises the sheet
+  past the camera, which then sees its near half from below: make the bowl wider, not deeper, or raise the
+  camera (`cameraMoveUp`).
 - `gridLensed` 1 bends the lines twice (the dent already places them where light is seen): use it for a sheet
   that is matter in the scene, with `gridDepth` lowered.
 - The throat's light: `gridThroatGlow` and `gridLight` both add to `gridColor`, so high values turn the throat
@@ -65,13 +66,10 @@ Keys: `gridRide`, `gridRideOrbit`, `gridRideReach`; what moves it `gravityStreng
 - The count is the shot's: the disc covers the sheet out to `gridRideReach`, and from the side the flat part's
   strokes crowd. Sweep `numParticles` and `baseBrightness` at the shot's framing until the sheet's lines show
   through.
-- With 3D off a change of `gridTilt` streaks the trails as a camera move does (`trailIntensity` 0.5 for the
-  move).
-- A spinning hole tips its equator and the sheet toward its axis (`orbitalSpinFollow`), and with 3D off
-  `gridTilt` tilts one way only: at the defaults (`spinAxis` 0, `spinTilt` 80, `blackHoleSpin` 0.9) `gridTilt`
-  65 sees the sheet from the side its well hangs on. With the line of flight in the disc's plane (`spinAxis`
-  180, `spinTilt` 80, `gridTilt` 45), a jump of `baseSpeed` from 0.044 to 0.178 throws the orbits off their
-  circles and spills the disc's edge within two seconds.
+- A spinning hole tips its equator and the sheet toward its axis (`orbitalSpinFollow`): at the defaults
+  (`spinAxis` 0, `spinTilt` 80, `blackHoleSpin` 0.9) `cameraPitch` -65 sees the sheet from the side its well
+  hangs on. With the line of flight in the disc's plane (`spinAxis` 180, `spinTilt` 80), a jump of `baseSpeed`
+  from 0.044 to 0.178 throws the orbits off their circles and spills the disc's edge within two seconds.
 
 ## The lensed grid
 
@@ -107,8 +105,6 @@ ten `gridSkyDecades`, `gridSkyZoom`.
   keys, a pulse a viewer reads as a fake.
 
 ## The lattice
-
-`threeD` to see it from any side (3D off sees it straight on).
 
 Keys: `gridLattice`, `gridLatticeCell`, `gridLatticeWarp`; `gridLatticeLine`, `gridLatticeReach`,
 `gridLatticeFade`; in depth `gridLatticeNear`, `gridLatticeNearEdge`, `gridLatticeFar`; with no hole

@@ -33,7 +33,7 @@ Changes with it:
 
 Checked:
 
-- `pnpm test`: `scripts/laws/rays.mjs` (how much of the star is seen, its poles inside the picture; and from a camera near it, `neutronPlace` on the card against the ray followed directly from 12, 33 and 100 r_s, within 0.004 radians, the rim within 0.01 as the far camera's halving finds it, and a flat ball against the straight line) and `scripts/laws/bodies.mjs` (the capture sphere, depth, edge and camera `advance` hands, with 3D on and off). Seen straight on at Surface Bend 1, the inner face is the flat ball's shrunk by sqrt(1 - r_s / R).
+- `pnpm test`: `scripts/laws/rays.mjs` (how much of the star is seen, its poles inside the picture; and from a camera near it, `neutronPlace` on the card against the ray followed directly from 12, 33 and 100 r_s, within 0.004 radians, the rim within 0.01 as the far camera's halving finds it, and a flat ball against the straight line) and `scripts/laws/bodies.mjs` (the capture sphere, depth, edge and camera `advance` hands). Seen straight on at Surface Bend 1, the inner face is the flat ball's shrunk by sqrt(1 - r_s / R).
 
 Gated:
 

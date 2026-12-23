@@ -20,7 +20,6 @@ film({
   settings: {
     blackHoleSize: 8,
     numParticles: 40000,
-    threeD: true,
     cameraYaw: -40,
     cameraPitch: 24,
     cameraSpin: 5,

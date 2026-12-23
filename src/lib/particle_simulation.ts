@@ -218,7 +218,7 @@ export interface StepSettings extends Record<StepCopy, number> {
   // The two black holes in scene units, and the camera turned around the point at holeDepth on the line of
   // flight, in radians, now and in the frame before (where a stroke starts), then where it stands and looks
   // beyond that circle (cameraPose): its roll and the turn of its head, in radians, and its move right, up
-  // and in, in scene units, now and in the frame before. With 3D off all of the camera's are 0
+  // and in, in scene units, now and in the frame before
   holeWorldX: number
   holeWorldY: number
   holeWorldZ: number
@@ -1234,7 +1234,7 @@ export function layHolePulls (
   // docs/physics_plan.md, McVittie's comoving observer; comovingCamera of lens_trace.ts): Black Hole Size is the
   // shadow that camera sees from the pivot's distance, and the hole's r_s, worked out from it, is "lighter" of the
   // one a static camera there would see that shadow round, the camera as many metres off (H D / c stays). So the
-  // step pulls with that mass and takes its growth, the lens sees from that camera, and a 3D camera that moves
+  // step pulls with that mass and takes its growth, the lens sees from that camera, and a camera that moves
   // nearer the hole meets the same hole. A neutron star in the hole's stead takes the same camera: it has the
   // hole's mass, Size the shadow a hole of it would cast, and Star Surface its rim in that hole's shadow radii, so
   // it lies as deep in its well whatever the growth (F41's last part). A planet, whose own mass is Planet Mass of

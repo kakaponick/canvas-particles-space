@@ -1,6 +1,6 @@
-// The 3D camera: where it stands and looks. The step of the field (field_step.ts), the lattice and the scene
-// see the scene through these numbers; straight on, at a turn and an elevation of 0, they draw what the flat
-// view draws.
+// The camera: where it stands and looks. The step of the field (field_step.ts), the lattice and the scene see
+// the scene through these numbers. The camera at rest, the reference the scene's own axes are written from, is
+// the one straight on: a turn and an elevation of 0, looking down the line of flight.
 import type { SimulationSettings } from './simulation_presets'
 import { DEGREE } from './units'
 
@@ -212,7 +212,7 @@ const SWAY_OVERTONE = 2.3
 const sway = (seconds: number, rate: number, phase: number, tremor: number) => (Math.sin(rate * seconds + phase) + tremor * Math.sin(SWAY_OVERTONE * rate * seconds + 2 * phase)) / (1 + tremor)
 
 // What a frame lays of the camera (Camera of scene.ts holds it): its turn, elevation, roll and head in radians,
-// its move right, up and in in scene units, the point it circles, and the pose the sheet is seen through
+// its move right, up and in in scene units, and the point it circles
 export interface CameraLaid {
   yaw: number
   pitch: number
@@ -223,7 +223,6 @@ export interface CameraLaid {
   moveUp: number
   moveIn: number
   pivot: number
-  sheetSeen: Float64Array
 }
 
 // The camera's numbers the scene carries from one frame to the next (its `view`): the radians Auto Orbit has
@@ -236,70 +235,50 @@ export interface CameraHeld {
 
 /**
  * Lays a frame's camera into `laid` and its pose into `pose`, `dt` seconds after the last: `time` the scene's
- * clock, `pivot` the depth it circles, `sheetPose` the pose the sheet is seen through with 3D off, and its moves'
- * unit from `shadowRadius` (the hole at its full size, 0 with none), the frame's `shortSide` and its middle
- * `centerX`, `centerY`, CSS pixels.
+ * clock, `pivot` the depth it circles, and its moves' unit from `shadowRadius` (the hole at its full size, 0
+ * with none), the frame's `shortSide` and its middle `centerX`, `centerY`, CSS pixels.
  */
 export function layCamera (
-  laid: CameraLaid, view: CameraHeld, pose: Float64Array, sheetPose: Float64Array, state: SimulationSettings,
-  dt: number, reducedMotion: boolean, time: number, pivot: number, shadowRadius: number, shortSide: number,
-  centerX: number, centerY: number
+  laid: CameraLaid, view: CameraHeld, pose: Float64Array, state: SimulationSettings, dt: number,
+  reducedMotion: boolean, time: number, pivot: number, shadowRadius: number, shortSide: number, centerX: number,
+  centerY: number
 ) {
   // The field is stepped in space and seen by a camera that circles the point at the black hole's depth on
-  // the line of flight. With 3D off the camera stands at rest there: its pose has no turn and no move, so it
-  // looks down the line of flight, and every knob of the camera waits for 3D. That is the only thing 3D
-  // switches. The camera's turn and elevation, in radians, then where it stands and looks beyond its
+  // the line of flight. The camera's turn and elevation, in radians, then where it stands and looks beyond its
   // circle: its roll and the turn of its head, in radians, and its move right, up and in, in scene units.
   // Things have their places in the scene; the pose is how they are seen
-  let yaw = 0
-  let pitch = 0
-  let roll = 0
-  let lookYaw = 0
-  let lookPitch = 0
-  let moveRight = 0
-  let moveUp = 0
-  let moveIn = 0
-  if (state.threeD) {
-    view.spin = (view.spin + state.cameraSpin * DEGREE * dt) % FULL_TURN
-    yaw = state.cameraYaw * DEGREE + view.spin
-    pitch = state.cameraPitch * DEGREE
-    // Camera Bank: the camera leans into a swing round the hole, by degrees for each degree a second it
-    // swings, the swing smoothed over Bank Lag seconds and counted up to Bank Limit degrees a second, so a
-    // whip leans no further than a fast turn; a turn of more than Cut at Turn in one frame is a cut and
-    // leans nothing. The smoothing is a lag's own, 1 - e^(-dt / lag) of the way a step, so a swing held
-    // steady leans the same after a second at any frame rate; the first step, with no circle before it,
-    // swings at Auto Orbit's own pace, and a turn is read the short way round, so Auto Orbit's spin coming
-    // round past a whole turn is no cut
-    const circle = state.cameraYaw + view.spin / DEGREE
-    if (dt > 0) {
-      const turn = view.circle > -1e8 ? ((circle - view.circle) % 360 + 540) % 360 - 180 : state.cameraSpin * dt
-      const swing = Math.abs(turn * DEGREE) > state.cameraCutTurn ? 0 : Math.max(-state.cameraBankMax, Math.min(turn / dt, state.cameraBankMax))
-      view.swing += (swing - view.swing) * -Math.expm1(-dt / Math.max(state.cameraBankLag, 1e-3))
-    }
-    view.circle = circle
-    // Camera Float: a hand on the camera, a slow sway of its roll and head of about this many degrees that
-    // does not repeat within a film, on the scene's own clock, Float Pace times as fast as a slow hand's;
-    // still under reduced motion
-    const hand = reducedMotion ? 0 : state.cameraFloat
-    const pace = state.cameraFloatRate
-    const tremor = state.cameraFloatTremor
-    roll = (state.cameraRoll + state.cameraBank * view.swing + hand * sway(time, 0.6 * pace, 1, tremor)) * DEGREE
-    lookYaw = (state.cameraLookYaw + state.cameraFloatAside * hand * sway(time, 0.45 * pace, 2, tremor)) * DEGREE
-    lookPitch = (state.cameraLookPitch + state.cameraFloatUp * hand * sway(time, 0.7 * pace, 0.5, tremor)) * DEGREE
-    // The moves are in radii of the hole at its full size, or of the lattice's stand-in without one
-    const moveUnit = (shadowRadius > 0 ? shadowRadius : state.gridLatticeUnit * shortSide) * pivot / Math.max(centerX, centerY)
-    moveRight = state.cameraMoveRight * moveUnit
-    moveUp = state.cameraMoveUp * moveUnit
-    moveIn = state.cameraMoveIn * moveUnit
-  } else {
-    view.spin = 0
-    view.circle = -1e9
-    view.swing = 0
+  view.spin = (view.spin + state.cameraSpin * DEGREE * dt) % FULL_TURN
+  const yaw = state.cameraYaw * DEGREE + view.spin
+  const pitch = state.cameraPitch * DEGREE
+  // Camera Bank: the camera leans into a swing round the hole, by degrees for each degree a second it
+  // swings, the swing smoothed over Bank Lag seconds and counted up to Bank Limit degrees a second, so a
+  // whip leans no further than a fast turn; a turn of more than Cut at Turn in one frame is a cut and
+  // leans nothing. The smoothing is a lag's own, 1 - e^(-dt / lag) of the way a step, so a swing held
+  // steady leans the same after a second at any frame rate; the first step, with no circle before it,
+  // swings at Auto Orbit's own pace, and a turn is read the short way round, so Auto Orbit's spin coming
+  // round past a whole turn is no cut
+  const circle = state.cameraYaw + view.spin / DEGREE
+  if (dt > 0) {
+    const turn = view.circle > -1e8 ? ((circle - view.circle) % 360 + 540) % 360 - 180 : state.cameraSpin * dt
+    const swing = Math.abs(turn * DEGREE) > state.cameraCutTurn ? 0 : Math.max(-state.cameraBankMax, Math.min(turn / dt, state.cameraBankMax))
+    view.swing += (swing - view.swing) * -Math.expm1(-dt / Math.max(state.cameraBankLag, 1e-3))
   }
+  view.circle = circle
+  // Camera Float: a hand on the camera, a slow sway of its roll and head of about this many degrees that
+  // does not repeat within a film, on the scene's own clock, Float Pace times as fast as a slow hand's;
+  // still under reduced motion
+  const hand = reducedMotion ? 0 : state.cameraFloat
+  const pace = state.cameraFloatRate
+  const tremor = state.cameraFloatTremor
+  const roll = (state.cameraRoll + state.cameraBank * view.swing + hand * sway(time, 0.6 * pace, 1, tremor)) * DEGREE
+  const lookYaw = (state.cameraLookYaw + state.cameraFloatAside * hand * sway(time, 0.45 * pace, 2, tremor)) * DEGREE
+  const lookPitch = (state.cameraLookPitch + state.cameraFloatUp * hand * sway(time, 0.7 * pace, 0.5, tremor)) * DEGREE
+  // The moves are in radii of the hole at its full size, or of the lattice's stand-in without one
+  const moveUnit = (shadowRadius > 0 ? shadowRadius : state.gridLatticeUnit * shortSide) * pivot / Math.max(centerX, centerY)
+  const moveRight = state.cameraMoveRight * moveUnit
+  const moveUp = state.cameraMoveUp * moveUnit
+  const moveIn = state.cameraMoveIn * moveUnit
   cameraPose(yaw, pitch, roll, lookYaw, lookPitch, moveRight, moveUp, moveIn, pivot, pose)
-  // The sheet is seen through the camera's pose in 3D, and with 3D off through the camera at rest turned
-  // about the hole by Sheet Tilt (tiltedPose, laid with the sheet below)
-  const sheetSeen = state.threeD ? pose : sheetPose
   laid.yaw = yaw
   laid.pitch = pitch
   laid.roll = roll
@@ -309,7 +288,6 @@ export function layCamera (
   laid.moveUp = moveUp
   laid.moveIn = moveIn
   laid.pivot = pivot
-  laid.sheetSeen = sheetSeen
 }
 
 // Nothing of a black hole is drawn nearer the camera than this, in scene units
@@ -322,7 +300,7 @@ export interface PointSeen {
   depth: number
 }
 
-// Where the 3D camera sees a point of the scene (its pose, around the pivot at this depth), into `seen`
+// Where the camera sees a point of the scene (its pose, around the pivot at this depth), into `seen`
 export function lookAt (
   pose: ArrayLike<number>, vanishX: number, vanishY: number, x: number, y: number, z: number, pivot: number, focal: number,
   seen: PointSeen
@@ -452,7 +430,7 @@ export function layHolesSeen (
   const { yaw, pitch, roll, lookYaw, lookPitch, moveRight, moveUp, moveIn, pivot } = camera
   const composite = frame.composite
   // What the composite pass sees through the camera's turn (the sky, the waves, the ringing oval) and
-  // where a swallowed star's light lands: the pose's own turn, none with 3D off
+  // where a swallowed star's light lands: the pose's own turn
   const seenTurn = composite.turn
   for (let slot = 0; slot < 9; slot++) seenTurn[slot] = pose[slot]
   // The particles' tint is measured from the line of flight: the scene's depth seen through that turn
@@ -635,7 +613,8 @@ export function meridianLongitude (pose: ArrayLike<number>, axisRight: number, a
 // The most a camera may zoom in a frame without having cut (the trails start afresh past it): Cut Zoom over 1
 export const cutZoomOf = (cameraCutZoom: number) => 1 + cameraCutZoom
 
-// The point the camera circles, the hole's depth: Black Hole Depth of the field, no nearer than 3D Nearest
+// The point the camera circles, the hole's depth: Black Hole Depth of the field, no nearer than Nearest
+// Pivot
 export const pivotOf = (state: SimulationSettings) => Math.max(state.farZ * state.blackHoleDepth / 100, state.farZ * state.threeDNearest)
 
 // Where a frame drew the main hole on the screen and how long its shadow's radius is there, CSS pixels: the

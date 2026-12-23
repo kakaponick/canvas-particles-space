@@ -15,14 +15,14 @@ Keys: `planet`, `planetSurface`, `planetMass`; its face `planetLatitude`, `plane
   40 barely. At a quarter of the mass the Einstein ring is 0.47 of the hole's from the default camera.
 - Under a light planet the dish needs `gridDepth` raised (a stand-in); beside a large one it is shallow
   anyway: at `planetSurface` 2.5 it is 0.2 of the throat's depth, so a dish that reads takes `gridDepth` near
-  4 and a tipped sheet (`gridTilt` 70 or so).
+  4 and a camera low over the sheet (`cameraPitch` -70 or so).
 - Its matter's light goes by its mass: round a light planet `fieldOrbitHeat` makes a cool, dim disc at its
   surface (the hottest ring lies deep inside), black at 0.
 - Still the hole's whatever `planetMass` says: the photon ring (under the planet; switch `ringEnabled` off),
   the spin's drag, a second hole with its own mass and lens. The traced disc (`flowTrace`) is drawn only at
   `planetMass` 1. The light on the sheet (the flash, Sheet Marks) was not looked at under a lighter planet.
 - `horizonScale` counts only above `planetSurface`: the surface takes what reaches it.
-- In 3D it stands as the rest camera (`cameraYaw` 0, `cameraPitch` 0) sees it: its latitude, longitude, roll
+- It stands as the rest camera (`cameraYaw` 0, `cameraPitch` 0) sees it: its latitude, longitude, roll
   and sun are told for that camera, and the camera circles it with its sun fixed, so its night side comes
   round. A film that wants it as set gives `cameraYaw` 0, `cameraPitch` 0 and `cameraFloat` 0.
 - `planetSpin` 0.5 reads as the Earth's own turn.

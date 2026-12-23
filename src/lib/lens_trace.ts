@@ -614,7 +614,7 @@ export function layLensSeen (
   // horizon / CRITICAL_IMPACT pixels long at the pivot's depth and holeScale of that where the hole stands,
   // so the hole is that many focal lengths of r_s away along the camera's axis, and farther by the slant of
   // its direction off the axis. A hole still growing, or grown by a merger, is a lighter or heavier one seen
-  // from the same place, and a 3D camera that moves nearer sees it from nearer
+  // from the same place, and a camera that moves nearer sees it from nearer
   // (none past the growth's horizon of a shrinking space, where the comoving camera sees the sky alone: skyOnly)
   const holeSeen = horizon > 0 && holeScale > 0 && !skyOnly
   const slantX = (holeX - settings.vanishX) / settings.focal

@@ -337,7 +337,7 @@ export interface FilmSpeech {
 // them instead of stopping on it; the camera rests only where it holds or turns back
 export const CAMERA_KEYS = new Set([
   'cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraLookYaw', 'cameraLookPitch', 'cameraMoveRight', 'cameraMoveUp',
-  'cameraMoveIn', 'cameraZoom', 'cameraX', 'cameraY', 'cameraPair', 'gridTilt', 'frameMetres'
+  'cameraMoveIn', 'cameraZoom', 'cameraX', 'cameraY', 'cameraPair', 'frameMetres'
 ])
 
 // How fast a key leaves the end of a segment whose ease is not "ease", in units a second: its own slope there
@@ -1419,17 +1419,8 @@ function inertInFilm (plan: FilmPlan, own: Patch): Inert[] {
 // How often a film's "powers" is read for a gate it opens, in seconds
 const POWERS_LOOK = 0.25
 
-function inertMessage ({ key, because }: Inert) {
-  if (because === '3D off only') {
-    return `${key} is read only with 3D off, and this film is in 3D throughout (threeD is on unless a film turns it off), so it changes nothing; ` +
-      'set threeD false (in settings or on a track) to use it' +
-      (key.startsWith('grid') ? ', or leave the sheet to the 3D camera, which sees it from where cameraYaw and cameraPitch stand it' : '')
-  }
-  if (because === '3D on only') {
-    return `${key} acts only in 3D, and this film has 3D off throughout (threeD is false), so it changes nothing; set threeD true (in settings or on a track) to use it`
-  }
-  return `${key} changes nothing in this film: it ${because}, and that stays shut at every second of it; open it in settings or on a track to use ${key}`
-}
+const inertMessage = ({ key, because }: Inert) =>
+  `${key} changes nothing in this film: it ${because}, and that stays shut at every second of it; open it in settings or on a track to use ${key}`
 
 // A track that leaps between two keys a moment apart while the keys round them barely move: a value that
 // falls back carried on the track (a sawtooth from drive, which bakes 60 keys a second). Every frame drawn
@@ -1557,7 +1548,6 @@ function noteCalm (plan: FilmPlan, notes: PlanNote[]) {
     const track = plan.tracks.find(entry => entry.key === key && entry.target === 'settings')
     return (time: number) => track ? trackValue(track, time) : Number(settings[key])
   }
-  const threeD = settings.threeD === true || plan.tracks.some(track => track.key === 'threeD' && track.values.includes(1))
   const cutZoom = valueOf('cameraCutZoom')
   const cutTurn = valueOf('cameraCutTurn')
   const shiftNever = SLIDERS.cameraCutShift.max
@@ -1565,7 +1555,7 @@ function noteCalm (plan: FilmPlan, notes: PlanNote[]) {
   for (const track of plan.tracks) {
     if (track.target !== 'settings' || !CAMERA_KEYS.has(track.key)) continue
     const turn = CALM_TURN_KEYS.includes(track.key)
-    if ((turn && !threeD) || !(turn || track.key === 'cameraZoom' || CALM_SHIFT_KEYS.includes(track.key))) continue
+    if (!(turn || track.key === 'cameraZoom' || CALM_SHIFT_KEYS.includes(track.key))) continue
     const [lowest, highest] = extent(track.values)
     if (!(highest > lowest)) continue
     if (CALM_SHIFT_KEYS.includes(track.key)) {
@@ -1894,12 +1884,11 @@ function noteSeam (plan: FilmPlan, own: Patch) {
     const values = [Number((settings as unknown as Record<string, number>)[key]), ...plan.tracks.filter(track => track.key === key).flatMap(track => track.values)]
     return seconds(values.reduce((a, b) => Math.abs(b) > Math.abs(a) ? b : a, 0))
   }
-  const threeD = ever('threeD', value => value === 1)
   const clock = 'on the scene\'s own clock, which the scene the end dissolves into reads a film-length behind, so it shows twice through the blend'
-  if (threeD && ever('cameraFloat', value => value > 0)) {
+  if (ever('cameraFloat', value => value > 0)) {
     notes.push(note('loop', 'cameraFloat', `loop: cameraFloat ${most('cameraFloat')}: the camera's sway runs ${clock}; set cameraFloat 0${'cameraFloat' in own ? '' : ' (its default sways it)'}`))
   }
-  if (threeD && ever('cameraSpin', value => value !== 0)) {
+  if (ever('cameraSpin', value => value !== 0)) {
     const spin = settings.cameraSpin
     const turned = spin * end
     const whole = plan.tracks.every(track => track.key !== 'cameraSpin') && Math.abs(turned / 360 - Math.round(turned / 360)) < 1e-6
@@ -2279,7 +2268,7 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              the space sheet in its well's radii; { "space": [x, y, z] } stands in the space
                              round the hole, those radii from its middle (x, y as on the sheet, z up off its
                              equator), seen by the sheet's camera however deep its well is drawn, so a body
-                             falls into the hole in three dimensions and rides the zoom, the tilt and the 3D
+                             falls into the hole in three dimensions and rides the zoom and the turns of the
                              camera (the sheet must be laid: Sheet above 0, or Particles on Sheet on); { "light": share } and { "straight": share }
                              ride the scene's traced path of light and its straight twin (0 the source, 1 the
                              observer; lightPath), { "axis": radii } its drawn spin axis (spinAxisLine), so a
@@ -2307,7 +2296,7 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                                folder the server runs in. Read before the first frame
                              globe: a ball in 3D wrapped in a map, laid over the frame. The Earth at the hole is
                                the scene's planet instead (settings "planet", "planetSurface"..., describe
-                               planet), which the lens, the sheet and 3D know. "src" an equirectangular map, read as an
+                               planet), which the lens, the sheet and the camera know. "src" an equirectangular map, read as an
                                image's (longitude -180..180 left to right, latitude 90..-90 top to bottom),
                                "center", "width" (the ball's), "face": [north, east] degrees facing the camera,
                                "turn" (degrees about the line of sight; 0 has north up), "light": [dx, dy]
@@ -2318,8 +2307,8 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                                ${MAX_PARALLAX}; a render has no tilt). "glow" is a halo of air round it; face and light
                                take names, so a values track spins it
                              body: a solid in the space round the main hole that falls into it, drawn lit and
-                               in depth, seen as the sheet is, at Sheet Tilt or by the 3D camera (the sheet must be laid: Sheet above
-                               0, or Particles on Sheet on, for its camera). "shape" one of
+                               in depth, seen as the sheet is, by the scene's camera (the sheet must be laid: Sheet above
+                               0, or Particles on Sheet on). "shape" one of
                                ${BODY_SHAPES.join(', ')}; "middle": [x, y, z] where its middle starts, in the
                                hole's radii (x, y as a sheet place's, z up off its equator); "reach" its corners'
                                distance from its middle (0.4); "spin": [across, along, up] degrees it is turned
@@ -2387,18 +2376,17 @@ Recipes
   Move the hole:           "tracks": { "blackHoleX": [[0, 0.3], [10, 0.7]], "blackHoleY": [[0, 0.5]] }
   Real black hole:         "preset": "Schwarzschild"   (Nature, every knob at nature's value, with no spin;
                            "Kerr" spins fast, seen side-on)
-  Curved space sheet:      "settings": { "threeD": false, "gridSheet": 0.6, "gridTilt": 65, "gridDepth": 1.2 }
-                           (with 3D off the field is seen straight on and the sheet under it at a slant: the
-                           camera at rest turned about the hole by gridTilt. In 3D, the default, the camera
-                           sees the sheet from where it stands: gridTilt does nothing there, which the plan tells;
-                           .claude/skills/space-scene/references/knobs/three-d.md, "The sheet seen by the 3D camera")
+  Curved space sheet:      "settings": { "gridSheet": 0.6, "cameraYaw": 0, "cameraPitch": -65, "gridDepth": 1.2 }
+                           (the sheet lies in the hole's equator, which the camera sees face on at cameraYaw 0 and
+                           cameraPitch 0; a negative cameraPitch sees it at a slant, the well hanging down the screen:
+                           .claude/skills/space-scene/references/knobs/three-d.md, "The sheet seen by the camera")
   A ring of matter:        "warmup": 8, "preset": "Accretion Ring"
                            (a grown look: inertia keeps the speed gravity gives, the swirl turns it, and near passes
                            close into a bright ring three radii from the hole, at any frame size, seen straight on;
                            the warm-up gathers it before the first frame. space_describe with the preset's name
                            lists what it sets; a film's own "settings" go over it)
-  Matter on the sheet:     "warmup": 8, "settings": { "threeD": false, "gridSheet": 0.85, "gridTilt": 66,
-                             "gridDepth": 2.4, "blackHoleY": 0.7, "gridRide": 1, "gridRideReach": 9,
+  Matter on the sheet:     "warmup": 8, "settings": { "gridSheet": 0.85, "cameraYaw": 0, "cameraPitch": -66,
+                             "cameraMoveUp": 2.5, "gridDepth": 2.4, "gridRide": 1, "gridRideReach": 9,
                              "fieldViscosity": 0.2, "lensingEnabled": false }
                            (a grown look: matter lives in the hole's equator, a disc circling on the sheet whose
                            inner edge Orbit Drag winds over the rim of the throat, where it fades down the wall; the
@@ -2499,7 +2487,7 @@ Recipes
                            (a flow, a said look: a ring round the shadow and its mirrored copy inside the lens; flowB and flowC are two more at once, a fall or an outflow by their From and To:
                            describe "flow")
   A disc as light sees it: "warmup": 0, "settings": { "fieldEnabled": false, "starsBrightness": 0, "nebula": 0,
-                             "blackHoleSize": 2.5, "cameraZoom": 4, "threeD": true, "cameraYaw": 0, "cameraPitch": -80,
+                             "blackHoleSize": 2.5, "cameraZoom": 4, "cameraYaw": 0, "cameraPitch": -80,
                              "flowA": 1, "flowACount": 30000,
                              "flowAFrom": 4.5, "flowATo": 1.2, "flowASpread": 2, "flowASwirl": 0.6, "flowALife": 40,
                              "flowATrail": 3, "flowASize": 1, "flowAThick": 0, "flowTrace": 1 }

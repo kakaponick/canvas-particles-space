@@ -95,7 +95,7 @@
 //                    with the record before every part; and Stepped, what a loop hands on
 //
 // The laws are those of the field's loop, stepSpace: the field is a volume of the scene, seen by the camera
-// through its pose (3D off is that pose with no turn), with the flight towards the camera, the pull of the
+// through its pose, with the flight towards the camera, the pull of the
 // holes within Gravity Reach with relativity's term (wellPull), the orbital force, the turn of space round a
 // spinning hole (spaceTurn), the speed Inertia keeps, the clock of a far camera (ownClock), capture wherever
 // a move reaches the horizon's sphere (horizonMet) and rebirth beyond it, the light a capture leaves in the
@@ -180,7 +180,7 @@ export const fieldStepVertexShaderSource = (ride: string, behind: string, steps 
 
 ${RECORD_GLSL}
 ${STEP_NUMBERS_GLSL}
-${GATE_ZEROS_GLSL}  uniform vec4 u_pose[3];       // the camera's pose row by row, a turn and an offset (3D off: no turn)
+${GATE_ZEROS_GLSL}  uniform vec4 u_pose[3];       // the camera's pose row by row, a turn and an offset
   uniform vec4 u_poseFrom[3];   // the pose of the frame before, where a stroke starts
 ${ride}${behind}${LIGHT_TIME_GATED}
   const float TWO_PI = 6.2831853;

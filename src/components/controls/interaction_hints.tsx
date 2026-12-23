@@ -206,10 +206,7 @@ function InteractionHints () {
   const narrow = useNarrow()
   // A card stands: on a narrow screen it is the sheet along the foot
   const carded = useWorkspace(state => state.peek !== null || state.list !== null || state.open.length > 0)
-  const threeD = useParticleStore(state => state.threeD)
   const following = useParticleStore(state => state.blackHoleFollowing)
-  // A slide of the view has somewhere to go: the 3D camera always, the camera at rest once it is zoomed in
-  const slides = useParticleStore(state => state.threeD || state.cameraZoom > 1)
   const used = useScenePointerStore(state => state.used)
   const overHole = useScenePointerStore(state => state.overHole)
   const overEdge = useScenePointerStore(state => state.overEdge)
@@ -221,7 +218,7 @@ function InteractionHints () {
   useDeckFound()
 
   const deck = !used.deck && (isTouchScreen ? 'Settings are in the bar above' : '/ finds any setting')
-  const orbit = threeD && !used.orbit && (isTouchScreen ? 'Swipe to circle the hole' : 'Drag to circle the hole')
+  const orbit = !used.orbit && (isTouchScreen ? 'Swipe to circle the hole' : 'Drag to circle the hole')
   const hints = isTouchScreen
     ? [deck, orbit, !used.drag && 'Drag the hole', !used.zoom && 'Pinch to zoom', !used.pan && 'Two fingers slide the view',
       !used.frame && 'Double-tap to zoom in', !used.menu && 'Press and hold for the menu', !used.handle && 'Tap the hole for its handles']
@@ -230,7 +227,7 @@ function InteractionHints () {
       deck,
       orbit,
       !used.zoom && 'Scroll to zoom',
-      slides && !used.pan && 'Right-drag to slide the view',
+      !used.pan && 'Right-drag to slide the view',
       following && !used.move && 'Move to bend light',
       following && !used.click && 'Click to anchor',
       !following && !used.drag && 'Drag the hole',
@@ -242,7 +239,7 @@ function InteractionHints () {
     ]
   // The keys most used on the focused scene; the sheet, a key away, lists them all
   const keys = [
-    threeD ? 'Arrows circle the hole' : 'Arrows pan when zoomed',
+    'Arrows circle the hole',
     '+ − zoom',
     'F frames the hole',
     following ? 'Enter anchors' : 'Enter follows',

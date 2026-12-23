@@ -63,7 +63,7 @@ film({
   settings: {
     // The thread alone: no field. Size 2 runs the stars' clock four times as fast as the default
     // (knobs/orbiting-stars.md; films/sgr_a's size)
-    threeD: true, fieldEnabled: false, blackHoleSize: 2,
+    fieldEnabled: false, blackHoleSize: 2,
     // The spin's axis, 60 degrees from the star's angular momentum (the head of this file)
     blackHoleSpin: 0, spinTilt: 180 - TILT, spinAxis: 0,
     // One star, born in one plane. Trail 6 keeps four loops of the still hole's rosette; Star Size 0.5 is a

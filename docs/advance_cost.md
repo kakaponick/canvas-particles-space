@@ -9,7 +9,7 @@ replace **Now**, its before and after go into its commit) and the machine's turn
 **Now.** `bench.mjs advance` on the laws' stand-in, Node 24 on the AMD Ryzen 7 5700X3D (E24, 11.12.2026, against
 master `f292879d`, medians of three runs, a busy machine), µs a frame: the defaults 102 (master 117); 128 orbiting
 stars 323 (332); 128 stars round a close pair (Size 0.5, Distance 4, Orbit Size 8), on the pair's own metric, 1 567
-(764 by the two pulls added). E7's (10.12.2026): 128 Suns round Sagittarius A*, torn at r_t, 250 (276). F6's (10.12.2026): the defaults 46 to 84; a merger's wave out in 3D as the camera sways (Orbit Speed 0.15, Sheet
+(764 by the two pulls added). E7's (10.12.2026): 128 Suns round Sagittarius A*, torn at r_t, 250 (276). F6's (10.12.2026): the defaults 46 to 84; a merger's wave out as the camera sways (Orbit Speed 0.15, Sheet
 1) 260 to 288; a struck hole's wave out 47 to 66. B4's (11.12.2026, against master `f292879d`, medians of three runs, a
 busy machine): the defaults 101 (master 111); Light Front, Photons and Light Path on 89 (136): the light's medium made
 each frame (`grid.medium`) costs nothing the clock tells. E27's (11.12.2026, against master `ea602ddb`, medians of

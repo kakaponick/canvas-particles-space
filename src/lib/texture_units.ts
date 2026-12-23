@@ -24,7 +24,7 @@ export const TEXTURE_UNITS = {
   shadowShape: 4,
   // The light the field leaves in the photon ring, a bin a direction (field_feedback.ts)
   ringLight: 5,
-  // 3D: what stands nearer the camera than the black holes, the field's trails and the lines, each a layer
+  // What stands nearer the camera than the black holes, the field's trails and the lines, each a layer
   // of its own that the composite pass lays over the holes unbent
   frontScene: 6,
   frontLines: 7,

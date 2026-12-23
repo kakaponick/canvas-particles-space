@@ -1,6 +1,6 @@
 # A planet in the hole's stead
 
-A body of the scene, not a shape over the frame. With Planet (`planet`) above 0 the composite draws a ball at the hole (`planetBody` of `composite_planet.ts`, a show module beside `planet_turn.ts` that declares its own uniforms, gated by `u_planet_light`) after the lens, shadows and rings and before the front layers, so it hides what is behind it and what stands in front in 3D is laid over it.
+A body of the scene, not a shape over the frame. With Planet (`planet`) above 0 the composite draws a ball at the hole (`planetBody` of `composite_planet.ts`, a show module beside `planet_turn.ts` that declares its own uniforms, gated by `u_planet_light`) after the lens, shadows and rings and before the front layers, so it hides what is behind it and what stands in front is laid over it.
 
 Gated: one gated call in the pass, nothing measurable at the defaults.
 

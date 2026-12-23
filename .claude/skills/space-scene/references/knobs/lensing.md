@@ -13,7 +13,7 @@ Keys: `lensingEnabled` on; `lensingAbsorption`, its one knob (the dark zone roun
   on, the band is the lens's own picture and reads as one.
 - The ring is not set: the lens sees the hole from where the camera stands, as far off as the frame draws it,
   so `blackHoleSize` sets it: at `blackHoleSize` 8%, the default, 3.34 shadow radii (28.9 Schwarzschild radii
-  away on a 16:9 frame), 2.09 at 30% (7.7), 6.19 at 2% (115). In 3D `cameraMoveIn` brings the camera nearer (a
+  away on a 16:9 frame), 2.09 at 30% (7.7), 6.19 at 2% (115). `cameraMoveIn` brings the camera nearer (a
   smaller ring, a wider warp); `cameraZoom` is a longer lens and leaves the ring alone. measure() reports it
   (lens.einstein, lens.camera, and lens.secondEinstein, lens.secondCamera for a second hole); a film reads the
   main ring as `einsteinRadius`.
@@ -46,11 +46,11 @@ Keys: `lensingEnabled` on; `lensingAbsorption`, its one knob (the dark zone roun
 
 ## Matter where the rays show it
 
-Takes matter at any distance from a hole, with 3D on or off. Key: `threeDImage` (Ray Image, 1 the real
+Takes matter at any distance from a hole. Key: `threeDImage` (Ray Image, 1 the real
 thing). What stands in front and the band behind, which decides for Ray Image's share below 1, the lattice, the
 sheet and what a Shape holds: black-hole.md, "What stands in front of the holes".
 
-- At 1 a disc's far side arches over the shadow as the traced disc's does (its camera is the 3D camera). At 0
+- At 1 a disc's far side arches over the shadow as the traced disc's does (its camera is the scene's). At 0
   it is thrown out to the sky's Einstein ring, far too high; a track from 0 to 1 lifts it into place.
 - Every image holds the light its area does: the field's particles are brighter on the arch, a flow's strokes
   and a star's trace wider there. Each is drawn a second time, the light that went round the hole the other

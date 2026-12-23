@@ -15,7 +15,6 @@ function facts (entry, whole) {
   if (entry.unit && entry.unit !== 'none' && entry.unit !== 'choice') told.push(`unit ${entry.unit}`)
   if (entry.real !== undefined) told.push(`real ${entry.real}`)
   if (whole && entry.gate) told.push(`needs ${entry.gate.join(', ')}`)
-  if (whole && entry.mode) told.push(entry.mode === '3d' ? '3D only' : '3D off only')
   return told
 }
 

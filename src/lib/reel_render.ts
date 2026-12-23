@@ -32,7 +32,7 @@ interface ClipPlayer {
   canvas: HTMLCanvasElement
   draw: (index: number, show: boolean) => unknown
   dispose: () => void
-  // A film clip's camera turned by the viewer, and whether it has a 3D camera to turn (film_render.ts)
+  // A film clip's camera turned by the viewer, and whether it has one to turn (film_render.ts)
   setLook?: (yaw: number, pitch: number, zoom: number) => void
   looks?: () => boolean
   zooms?: () => boolean

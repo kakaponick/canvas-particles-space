@@ -19,7 +19,7 @@ sheet-marks.md's `lightPath`) `gridFrontStrength`, `gridFrontField`, `gridFrontF
   out; square cells (`gridRings` 0) draw its whole shape. Over the sheet's blue the default warm white turns
   white at any strength; `gridFrontColor` #ffa040 at `gridFront` 1.2 over `gridSheet` 0.35 reads warm.
 - The lag behind the hole, about 1.5 radii for a flash 10 radii away, is under the default band's width of 3:
-  it shows from straight above (3D `cameraPitch` 0, or `gridTilt` 0 with 3D off) with `gridFrontWidth` 1 and
+  it shows from straight above (`cameraYaw` 0, `cameraPitch` 0) with `gridFrontWidth` 1 and
   `gridCell` 2, framed a few radii round the hole, or against `gridFrontGhost` 0.5 to 0.7 under a band at 2 to
   3, which reads as a reference, not a second flash (it rings the first flash of a train alone).
 - The delay is one way: rs ln(4 rF rP / b^2), half of Shapiro's radar echo, while rF and rP lie far beyond b
@@ -39,8 +39,8 @@ sheet-marks.md's `lightPath`) `gridFrontStrength`, `gridFrontField`, `gridFrontF
   that front; with a zone the sheet is the zone's flat plane, so inside it light stands nearer the hole than
   matter as far.
 - The most legible train: the flash far off (`gridFrontX` -40, `gridFrontRun` 26 to 60), so the fronts come in
-  as straight walls; 5 pulses 3 apart, `gridFront` 5 with `bloom` 2.5, the ring on, the sheet tilted (3D
-  `cameraPitch` -38).
+  as straight walls; 5 pulses 3 apart, `gridFront` 5 with `bloom` 2.5, the ring on, the sheet tilted
+  (`cameraPitch` -38).
 
 ## The photons
 
@@ -62,5 +62,5 @@ sheet-marks.md's `lightPath`) `gridFrontStrength`, `gridFrontField`, `gridFrontF
 ## The beams
 
 - "Light has the longer way past a mass" as a picture, not relativity's delay (`gridFront` draws that).
-  Legible in 3D tilted (`cameraPitch` about -35) with `gridLift` 0, so the hole sits on the sheet and its
+  Legible tilted (`cameraPitch` about -35) with `gridLift` 0, so the hole sits on the sheet and its
   shadow stays whole: `gridBeamNear` 1.2 to 1.5, `gridBeamTrail` 6 to 10 to draw the dip.

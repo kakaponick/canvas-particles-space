@@ -57,15 +57,16 @@ const leave = () => { to({ fade: 1 }, LEAVE) }
 // The sheet is seen from the side from the first frame, tipped as a textbook draws it: an even ruled sheet
 // with nothing on it until the mass arrives. Its matter lies on it (gridRide), and the lens is off: the
 // textbook picture has none
-const TILT = 68
+const PITCH = -68
 // The textbook's dent is a bowl the mass sits in, not a black hole's throat: at depth 6 the funnel was deep
 // and narrower than the ball, which hung under its tip like a ball on a stalk (review, 3:26). At depth 3 the
 // flat sheet stands 2.8 radii above the hole and the ball of 1.05 radii lies inside the bowl
-const HOLE_Y = 0.7
+// The camera moved up, in hole radii: it stands the sunk hole below the frame's middle, at 0.7 of its height
+const HOLE_UP = 2.5
 const DEEP = 4
 // Before the dent the hole stands where the flat sheet will stay, the rim of the dent to come (3.735 radii
 // above the hole once it has sunk, by the sheet sums of fourth_dimension_well.js), so the sheet holds still and only the mass goes down
-const RIM_Y = 0.4
+const RIM_UP = -1.2
 // What lies on the sheet rolls toward the dent, swung round as it goes: flow A laid on the sheet, born 2 to 7
 // radii out round the mouth and falling down the wall into the well, winding as it goes, lingering near the
 // hole (Fall Power 0.8) so the wall is lined, warm white against the cyan sheet. The particle field laid on
@@ -73,7 +74,7 @@ const RIM_Y = 0.4
 // sheet"), so the field is off and the flow is all the matter there is. It comes on with the mass, as the
 // dent sinks. Born 6 to 12 radii out (films.md's row) it was a faint haze on the flat with the wall bare
 const MATTER = 2.5
-// Flow A Count swept at this shot's framing (the sunk dent, tilt 68), a second a step: 3000 reads as
+// Flow A Count swept at this shot's framing (the sunk dent, pitch -68), a second a step: 3000 reads as
 // streaks winding down the wall with the grid through them, 6000 richer, 12000 and 24000 a white disc that
 // hides the orbit drawn on the sheet. The operator found 5000 a muddy swirl over a crowded grid ("симуляция в
 // этом отрезке некрасивая"): half as many, finer
@@ -100,8 +101,10 @@ film({
   fps: 60,
   seed: 5,
   settings: {
-    // The flat mode: the sheet's camera is gridTilt, which works only there
-    threeD: false,
+    cameraYaw: 0,
+    cameraPitch: PITCH,
+    cameraMoveUp: RIM_UP,
+    cameraFloat: 0,
     blackHoleSize: 8,
     fieldEnabled: false,
     flowA: 0,
@@ -121,13 +124,11 @@ film({
     starsBrightness: 1.2,
     starDensity: 0.22,
     gridColor: '#4de3ff',
-    gridTilt: TILT,
     gridDepth: 0,
     // Square cells, as the textbook rules its sheet (and as chapter 06 opens)
     gridRings: 0,
     // The flow lies on the sheet
     gridRide: 1,
-    blackHoleY: RIM_Y,
     ...LOOK,
     ...RING
   }
@@ -188,7 +189,7 @@ shot('textbook', () => {
   at(lands, () => {
     label('a mass', 3.4, { hole: [3.6, 1] }, { color: GOLD })
     // The dent sinks and the matter on the sheet comes up with it, already running down into it
-    to({ gridDepth: DEEP, blackHoleY: HOLE_Y, flowA: MATTER * 0.6 }, 2.4)
+    to({ gridDepth: DEEP, cameraMoveUp: HOLE_UP, flowA: MATTER * 0.6 }, 2.4)
   })
   // Once the dent has sunk the camera creeps in on it until the picture goes to black for the flash
   at(lands + 2.4, () => { to({ cameraZoom: PUSH }, start + spoken + 0.6 + long('roll') + 1.4 - now(), 'linear') })
@@ -248,8 +249,8 @@ const ZONE = 3.5
 const WARM = '#ffb070'
 const COOL = '#bcd4ff'
 const LIGHT = {
-  threeD: true, cameraYaw: 0, cameraPitch: 0, cameraMoveIn: -9.5, cameraFloat: 0,
-  blackHoleSize: 10, blackHoleY: 0.5, lensingEnabled: true, ringBrightness: 4, ringGlow: 2, bloom: 2, bloomThreshold: 0.5,
+  cameraPitch: 0, cameraMoveUp: 0, cameraMoveIn: -9.5,
+  blackHoleSize: 10, lensingEnabled: true, ringBrightness: 4, ringGlow: 2, bloom: 2, bloomThreshold: 0.5,
   flowA: 0, gridRide: 0, gridDepth: 2, gridSpan: 2, gridCell: 2.5, gridSheet: 0.3, gridLine: 1.2, gridFade: 0.3, gridThroatGlow: 1, gridLight: 0,
   starsBrightness: 0, starDensity: 0, cameraZoom: 1,
   // The flash's picture is the bare hole on its own real well: the textbook's star and wide bowl go
@@ -259,8 +260,8 @@ const LIGHT = {
 }
 // The textbook's sheet as "roll" leaves it, set back after the flash
 const SHEET = {
-  threeD: false, cameraYaw: 40, cameraPitch: 20, cameraMoveIn: 0, cameraFloat: 0.3,
-  blackHoleSize: 8, blackHoleY: HOLE_Y, lensingEnabled: false,
+  cameraPitch: PITCH, cameraMoveUp: HOLE_UP, cameraMoveIn: 0,
+  blackHoleSize: 8, lensingEnabled: false,
   flowA: MATTER, gridRide: 1, gridDepth: DEEP,
   starsBrightness: 1.2, starDensity: 0.22, cameraZoom: 1, ...LOOK, ...RING,
   gridFront: 0, gridFrontRun: 0, gridFrontGhost: 0, gridFrontStrength: 1, gridFrontField: 0, gridFrontFieldEven: 0, gridFrontFieldLine: 0

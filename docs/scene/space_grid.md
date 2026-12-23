@@ -10,7 +10,7 @@ A block of the composite gated by `u_gridSky`, read at the bent ray like the sta
 
 The Sheet (`src/lib/space_grid.ts`) is a static buffer of line pieces the grid vertex shader places, dents (`sheetDent`, "The well of space is Flamm's surface" below) and ripples, in one instanced draw over the finished frame, clearing its lines round each shadow but for a piece nearer the camera than the holes. Sheet Rings above 0 draws the same buffer as rings at equal steps of the well's depth and spokes across them (`u_rings`).
 
-- `laySheet` and `placeSheet` lay out the surface and its pose a few numbers a frame: the 3D camera's pose, or with 3D off the rest camera turned about the hole by Sheet Tilt (`tiltedPose`). Nothing is computed per line in JavaScript but Light Front's field and the flash's photons, below, each solved only when its inputs change, never per frame.
+- `laySheet` and `placeSheet` lay out the surface and its pose a few numbers a frame, seen through the camera's own. Nothing is computed per line in JavaScript but Light Front's field and the flash's photons, below, each solved only when its inputs change, never per frame.
 
 Gated: at Sheet 0 nothing of it is drawn.
 

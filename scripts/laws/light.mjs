@@ -259,7 +259,7 @@ export default function light ({ law }, m) {
   const composite = 'uniform vec4 u_fragCoord;\nvec4 fragColor;\n' + cutFunction(m.webgl_shaders.compositeFragmentShaderSource, 'main').text
     .replaceAll('gl_FragCoord', 'u_fragCoord').replaceAll('gl_FragColor', 'fragColor')
   const pass = { exact: readGlsl(composite), card: readGlsl(composite, CARD) }
-  // A still hole straight ahead of the camera, 3D off, the lens off, its ring of 40 device pixels at the line's
+  // A still hole straight ahead of the camera, the lens off, its ring of 40 device pixels at the line's
   // defaults lit by its Base Light alone; every other effect 0, the camera's exposure 1 and the knee above all
   // the light drawn. Width and height of the picture, the focal length, the shadow's radius, device pixels
   const [W, H, F, R] = [640, 360, 320, 40]
@@ -305,7 +305,7 @@ export default function light ({ law }, m) {
   // numbers, g^(Beaming / gamma) of its colour at its brightness
   law('What the composite draws with no shift of its own comes in bluer by the camera\'s own climb: the sky, a white hole, the blast\'s glare and a planet seen from cameras 29, 12 and 3 r_s off g^Beaming as bright as a far camera sees them, g = 1 / sqrt(1 - r_s / D), within 1e-5 and as a card rounds it, and the sheet\'s light sent g^(Beaming / gamma) of its colour', t => {
     const { SHADOW_RADII } = m.units
-    const scene = { fieldEnabled: false, cameraFloat: 0, threeD: true, gravityRedshift: 1, particleBeam: 4, gridSheet: 1 }
+    const scene = { fieldEnabled: false, cameraFloat: 0, gravityRedshift: 1, particleBeam: 4, gridSheet: 1 }
     const start = 1 / frameOf(m, scene).composite.traceU
     // A planet facing the camera, its map one colour, lit from the camera's side; the white hole's surface the
     // shadow's light; the glare 2 R from the hole, which is where it is read
@@ -374,7 +374,7 @@ export default function light ({ law }, m) {
     const climbText = cutFunction(stepText, 'pairLapse', ['climbedBy']).text
     const readers = [['', readGlsl(climbText)], [' as a card rounds it', readGlsl(climbText, CARD)]]
     const D = 29
-    const settings = { fieldEnabled: false, cameraFloat: 0, threeD: true, gravityRedshift: 1, particleBeam: 4, companionSize: 1, companionDistance: 10 / SHADOW_RADII, companionSpeed: 0 }
+    const settings = { fieldEnabled: false, cameraFloat: 0, gravityRedshift: 1, particleBeam: 4, companionSize: 1, companionDistance: 10 / SHADOW_RADII, companionSpeed: 0 }
     const start = 1 / frameOf(m, settings).composite.traceU
     const { scene: made, input } = sceneOf(m, { ...settings, cameraMoveIn: (start - D) / SHADOW_RADII })
     for (let frame = 0; frame < 2; frame++) made.advance(1 / 60, input)
@@ -446,7 +446,7 @@ export default function light ({ law }, m) {
   law('The camera that moves with the growth climbs by its own clock against the far one: at Expansion 0.15, 3 and -1 round the default hole its climb is -log2(shellPace(D)) at Redshift 1 within 1e-5, D its distance in the comoving camera\'s hole\'s r_s, lighter in a growing space and heavier in a shrinking one, and the step climbs a body carried with the growth by its comoving frame\'s pace', t => {
     const { shellPace } = m.units
     for (const expansion of [0.15, 3, -1]) {
-      const { composite, step } = frameOf(m, { fieldEnabled: false, cameraFloat: 0, threeD: true, gravityRedshift: 1, expansion })
+      const { composite, step } = frameOf(m, { fieldEnabled: false, cameraFloat: 0, gravityRedshift: 1, expansion })
       const D = 1 / composite.traceU
       t.above(`Expansion ${expansion}: the hole's turnaround radius stands past the photon sphere, r_s`, step.holeLift, 0)
       if (expansion > 0) t.above(`Expansion ${expansion}: the camera moves with the growth, the lens's growth`, step.lensGrowth, 0)

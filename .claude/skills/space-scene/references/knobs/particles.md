@@ -70,7 +70,7 @@ ways: black-hole.md, "Gravity on the particles"): born on circular orbits, then 
 | A thin disc's heat, a black body as hot as Disc Temperature in its hottest ring | `fieldOrbitHeat`, `discKelvin` |
 | The jets (below) | `magnet`, `jetLoading`, `jetShape`, `jetLength` |
 
-- Born in the main hole's equator (in 3D across the swirl's axis; flat, the screen), turning the way
+- Born in the main hole's equator (across the swirl's axis), turning the way
   `orbitalStrength`'s sign says.
 - Where orbits end is the law's: the last stable orbit is 1.15 radii out round a hole that does not spin;
   round Spin 0.9 and 0.998 it is 0.45 and 0.24 radii for a disc going round with the hole, 1.68 and 1.73
@@ -93,7 +93,7 @@ ways: black-hole.md, "Gravity on the particles"): born on circular orbits, then 
 - The gas is read off a map of the main hole's equator: 128 cells round it, each a twentieth of its
   distance, from 0.3 to 160 radii. 24 000 particles in a band a few radii wide have neighbours; a wide disc
   of a few thousand hardly collides (raise `numParticles` or narrow the band). A ragged spiral edge a cell
-  or two deep is the particles' grain, not an arm of the law. In 3D a column of the disc is one place, so
+  or two deep is the particles' grain, not an arm of the law. A column of the disc is one place, so
   matter keeps its height and tilt. Collisions run on the frame's time, not on `gravityFarClock`.
 - Seen face on (the camera at rest, or `cameraPitch` 0) an orbit crosses the sight and Doppler only dims
   it; from the rim its approaching side is the bright one (lighting.md).
@@ -104,10 +104,10 @@ ways: black-hole.md, "Gravity on the particles"): born on circular orbits, then 
 
 ## Magnetic field: jets out of a disc's gas
 
-Its jets need matter in orbit where the simulation's flow carries it away, seen best in 3D: a thick disc
-(`fieldOrbit` with `fieldOrbitThick` about 1) or a torn star's gas. With 3D off the camera at rest looks
-down the disc's axis, so the jets come at it head on: turn the camera (`threeD`, `cameraPitch`) to see them
-rise. A second hole has no field.
+Its jets need matter in orbit where the simulation's flow carries it away: a thick disc
+(`fieldOrbit` with `fieldOrbitThick` about 1) or a torn star's gas. A camera straight on looks down the
+disc's axis, so the jets come at it head on: turn it (`cameraPitch`) to see them rise. A second hole has no
+field.
 
 - The look, from the side: two beams some 10 degrees wide each side of the axis, hollow along it, white
   near the hole and redder out, and the gas the funnel's wall lets go flying on in four sprays about 50

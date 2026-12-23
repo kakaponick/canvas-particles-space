@@ -307,7 +307,7 @@ A `raised` dialog with a strong-hairline edge, 64rem at most, its name in Title.
 **The view's controls** are one cluster at the foot of the scene's right side: the gizmo, a 6rem square of
 85% carbon with a strong hairline round it, a 1.5rem step of the turn on each of its sides, and under it a
 strip as wide as the gizmo on the same ground: three rows of icon buttons 2rem tall that share their row's
-width, parted by a strong hairline (3D View and the hole's following; plus and minus; the hole framed,
+width, parted by a strong hairline (the hole's following; plus and minus; the hole framed,
 Previous view and Reset view). A button is `ink-2`, ink on 10% ink under the pointer, on 15% ink while it
 is on, `ink-3` while it has nothing to do. The zoom's factor stands left of plus and minus in Data on a
 plate of 75% carbon, in a place it keeps. Under a mouse the steps show while the cluster is under it or
@@ -322,7 +322,7 @@ carbon, 0.625rem at 700), and the three ends opposite as hollow 0.75rem rings; t
 farther is dimmer. An end a nearer one would cover is not drawn. Its axes carry no hue: the red, green and
 blue of a 3D tool would be three more hues with no data behind them (the Data Hue Rule), and a tinted mark
 beside the picture moves what its colours look like. An end is told by its letter and its form, lettered or
-hollow (the Form First Rule). With 3D View off the whole of it is dimmed, as a row is that changes nothing.
+hollow (the Form First Rule).
 
 **The marks** are an ink line over a wider carbon one, which holds on any picture. A ring lies on the hole's
 shadow while a resting mouse is on the hole or a hand carries it: 1 px, and 2.5 px on its rim, where a drag

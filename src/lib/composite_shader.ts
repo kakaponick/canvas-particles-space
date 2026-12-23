@@ -159,11 +159,11 @@ ${PLANET_UNIFORMS}
   uniform float u_lightSpeed;    // pixels per second
   uniform vec3 u_turnRight;      // the camera's turn, row by row: where its right,
   uniform vec3 u_turnDown;       // its down
-  uniform vec3 u_turnAhead;      // and its line of sight point in the scene; the scene's own axes with 3D off
+  uniform vec3 u_turnAhead;      // and its line of sight point in the scene
 ${SKY_UNIFORMS}
   uniform sampler2D u_orbitTrails; // the orbiting stars and the traces they leave
   uniform float u_orbits;          // 1 while there are orbiting stars; 0 leaves their layer unread
-  uniform sampler2D u_frontImage;  // 3D: the particles nearer the camera than the black holes, trails of their own in linear light
+  uniform sampler2D u_frontImage;  // the particles nearer the camera than the black holes, trails of their own in linear light
   uniform sampler2D u_frontLines;  // and the traces, the lattice and the flows nearer than them
   uniform float u_gridCell;        // CSS pixels per cell of that grid
 ${declareRows(GRID_ROWS)}
@@ -399,7 +399,7 @@ ${BODIES_MAIN}
 
 ${DISC_MAIN}
 
-    // What stands between the camera and the black holes (3D): its light comes straight to the camera, so
+    // What stands between the camera and the black holes: its light comes straight to the camera, so
     // it is read where the pixel is, through the camera's zoom and jolt and not along the bent ray, and is
     // added to the shadows, the lenses and the rings behind it, as light in front of light adds. The absorption and the second hole's bend are the holes' doing on the light that passes them,
     // and leave it alone; the matter front, which passes between the holes and the camera too, slides it by

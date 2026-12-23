@@ -21,9 +21,9 @@ const OUTER = RING * RING_GAP ** (RINGS - 1)
 film({
   seed: 3,
   settings: {
-    // The flat mode: the sheet's camera is gridTilt, which works only there
-    threeD: false,
-    fieldEnabled: false, lensingEnabled: false, ringEnabled: false, blackHoleX: 0.5, blackHoleY: 0.47,
+    // The camera low over the sheet, 66 degrees off its up, the star a little above the frame's middle
+    cameraYaw: 0, cameraPitch: -66, cameraMoveUp: -0.4, cameraFloat: 0,
+    fieldEnabled: false, lensingEnabled: false, ringEnabled: false,
     // The neutron star the scene draws in the hole's stead, its surface 1.4 shadow radii out, as a typical
     // one of three Schwarzschild radii is seen: a black body as hot as its dipole makes it, turning. It spins
     // fast, its axis square to its equator's sheet (Spin Tilt 0), which the axis, its turn and the drag's
@@ -35,7 +35,7 @@ film({
     // surface the sheet closes) and the bowl opens wide and smooth round it. A deeper well lifted further
     // raises the sheet past its camera. The lines keep off the star's face. The well is lit by the slowing of
     // time and by the star's own light, and the frame's bloom spreads it
-    gridSheet: 0.4, gridColor: '#8fb0ff', gridRings: 0, gridCell: 6, gridTilt: 66, gridSpan: 0.8, gridFade: 0.6,
+    gridSheet: 0.4, gridColor: '#8fb0ff', gridRings: 0, gridCell: 6, gridSpan: 0.8, gridFade: 0.6,
     gridDepth: 4, gridLift: 0.62, gridWellWidth: 2.5, gridClearing: 1.4, gridClearingEdge: 1.45,
     gridThroatGlow: 2.5, gridThroatCurve: 1, gridLight: 3, gridLightReach: 3, gridLightColor: '#8fc6ff',
     bloom: 2, bloomThreshold: 0.55, bloomReach: 0.05,

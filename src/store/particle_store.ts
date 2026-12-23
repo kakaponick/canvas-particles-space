@@ -45,7 +45,6 @@ export interface ParticleState extends SpecValues {
   setBackgroundColor: (r: number, g: number, b: number) => void
   toggleLensing: () => void
   togglePause: () => void
-  toggleThreeD: () => void
   toggleField: () => void
   setFrameRateCap: (fps: number) => void
   setMeasuredFps: (fps: number) => void
@@ -92,7 +91,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   anchorBlackHoleAt: (x, y) => set({ blackHoleX: toShare(x), blackHoleY: toShare(y), blackHoleFollowing: false }),
   toggleLensing: () => set((state) => ({ lensingEnabled: !state.lensingEnabled })),
   togglePause: () => set((state) => ({ isPaused: !state.isPaused })),
-  toggleThreeD: () => set((state) => ({ threeD: !state.threeD })),
   toggleField: () => set((state) => ({ fieldEnabled: !state.fieldEnabled })),
   setFrameRateCap: (fps) => set({ frameRateCap: fps }),
   setMeasuredFps: (fps) => set({ measuredFps: fps }),

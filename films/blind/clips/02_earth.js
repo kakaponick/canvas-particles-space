@@ -5,22 +5,23 @@
 // The climax: the dish, with a label whose line starts at the surface, measured in radii.
 // The ending: held, then the reel goes through black.
 // Made blind: the Earth's look is films/earth/earth.js's, the dish is the recipe of knobs.md, "A planet in the
-// hole's stead" (planetSurface 2.5, gridDepth near 10, gridTilt 70); nothing here was judged by eye.
+// hole's stead" (planetSurface 2.5, gridDepth near 10, the camera low over the sheet); nothing here was judged by eye.
 /* global film, set, to, wait, shot, caption */
 film({
   seed: 1,
   warmup: 0,
   settings: {
-    // The flat mode: the sheet's camera is gridTilt, which works only there
-    threeD: false,
-    // The Earth in the hole's stead, 96% of the short side across, facing Africa and Europe, lit from the upper left
-    blackHoleSize: 24, planet: 1, planetSurface: 2, planetLatitude: 15, planetLongitude: 20, planetSpin: 2,
-    planetSunX: -0.55, planetSunY: 0.35, planetNight: 0.04,
-    cameraFloat: 0,
+    // The camera low over the sheet, 70 degrees off its up
+    cameraYaw: 0, cameraPitch: -70, cameraFloat: 0,
+    // The Earth in the hole's stead, 96% of the short side across, its north up the sheet. A latitude and a sun are
+    // told as a camera straight on sees them, so from 70 degrees lower 85 north shows Africa and Europe from 15
+    // north, and this sun lights them from the upper left
+    blackHoleSize: 24, planet: 1, planetSurface: 2, planetLatitude: 85, planetLongitude: 20, planetSpin: 2,
+    planetSunX: -0.55, planetSunY: -0.59, planetNight: 0.04,
     // Nothing but the Earth and the stars: no field, no lens, no ring (a planet bends light a billionth as much)
     fieldEnabled: false, lensingEnabled: false, ringEnabled: false, starsBrightness: 1.4, starDensity: 0.22,
     // The sheet, laid out from the start and unseen until Sheet rises
-    gridSheet: 0, gridTilt: 70, gridDepth: 10
+    gridSheet: 0, gridDepth: 10
   }
 })
 set({ fade: 1 })

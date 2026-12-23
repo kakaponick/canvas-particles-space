@@ -1,6 +1,6 @@
 # The step's motion
 
-How a particle moves within a frame; the step's parts, gravity's knobs and 3D's camera are `docs/scene/step.md`.
+How a particle moves within a frame; the step's parts, gravity's knobs and the camera are `docs/scene/step.md`.
 
 ## A step is a half kick, the move and a half kick
 

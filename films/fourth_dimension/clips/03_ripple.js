@@ -30,16 +30,17 @@ const WHIRL = {
   gridRideOrbit: 1, fieldViscosity: 0.04, gravityStrength: 4, gravityReach: 12, trailIntensity: 0.5,
   depthFade: 0, minOpacity: 0.1, particleSize: 2, particleSizeMin: 2, baseBrightness: 0.6
 }
-// The sheet as a textbook draws it, seen from the side, with that matter on it
-const TEXTBOOK = { gridRings: 40, gridCell: 4, gridTilt: 66, gridRide: 1, blackHoleSize: 8, companionSize: 0, companionWaves: 0, ...WHIRL }
+// The sheet as a textbook draws it, seen from the side, with that matter on it. The hole stays the scene's middle,
+// and a camera moved up (in hole radii) stands it lower in the frame
+const TEXTBOOK = { gridRings: 40, gridCell: 4, cameraPitch: -66, gridRide: 1, blackHoleSize: 8, companionSize: 0, companionWaves: 0, ...WHIRL }
 
 film({
   fps: 60,
   seed: 9,
   warmup: 10,
   settings: {
-    // 3D off: gridTilt turns the camera at rest round the hole to see the sheet, and works only there
-    threeD: false,
+    cameraYaw: 0,
+    cameraFloat: 0,
     numParticles: 40000,
     lensingEnabled: false,
     nebula: 0.8,
@@ -63,7 +64,7 @@ film({
     gridSpan: 0.6,
     gridFade: 0.3,
     gridDepth: 3,
-    blackHoleY: 0.66,
+    cameraMoveUp: 2,
     companionSpeed: 2,
     ...TEXTBOOK
   }
@@ -98,13 +99,13 @@ shot('not curved: stretched', () => {
   const spoken = say('stretch', 7.7)
   const stretches = said + heard('stretch', 'stretches', 5.9)
   const end = said + spoken + 1.4
-  // The well grows deeper under the word, and the camera goes down with its bottom; and it turns from the
+  // The well grows deeper under the word, and the camera follows its bottom; and it turns from the
   // textbook's well of slowed time into space itself stretched along W, Flamm's funnel, which slopes all the
   // way out to the sheet's edge
   const depth = track([[start, 3], [stretches - 0.2, 3], [stretches + 3.2, 9, 'out']])
-  const holeY = track([[start, 0.66], [stretches - 0.2, 0.66], [stretches + 3.2, 0.78, 'out']])
+  const rise = track([[start, 2], [stretches - 0.2, 2], [stretches + 3.2, 3.5, 'out']])
   const shape = track([[start, 0], [stretches - 0.2, 0], [stretches + 3.2, 1]])
-  meanwhile(() => { drive({ gridDepth: s => depth(start + s), blackHoleY: s => holeY(start + s), gridWellShape: s => shape(start + s) }, end - start) })
+  meanwhile(() => { drive({ gridDepth: s => depth(start + s), cameraMoveUp: s => rise(start + s), gridWellShape: s => shape(start + s) }, end - start) })
   // The words stand beside the well, clear of the line of W that runs down its other wall
   const SIDE = [0.77, 0.43]
   cap('Einstein: mass *{curves} space', stretches - 0.5 - said, { at: SIDE, width: 0.34, size: 0.042, font: 'noto', accent: GRID, plate: 0.55 })
@@ -148,7 +149,7 @@ shot('two black holes', () => {
   // A sheet of square cells, wide and with nothing on it: the ripple is the whole picture. The two are small in
   // the frame, far enough from the camera for the wave to be seen leaving them
   set({
-    blackHoleSize: 3.5, blackHoleY: 0.5, gridRings: 0, gridCell: 3, gridTilt: 60, gridDepth: 4, gridSpan: 3, gridFade: 0.5, gridRide: 0,
+    blackHoleSize: 3.5, cameraMoveUp: 0, gridRings: 0, gridCell: 3, cameraPitch: -60, gridDepth: 4, gridSpan: 3, gridFade: 0.5, gridRide: 0,
     baseBrightness: 0, companionSize: 0.8, companionDistance: 6, companionWaves: 3, gridWaveLift: 30
   })
   meanwhile(() => { to({ fade: 0 }, 0.6) })
@@ -161,7 +162,7 @@ shot('two black holes', () => {
   // it grows, so that the sheet round the merger stays a surface
   meanwhile(() => { to({ companionDistance: 0 }, merger - start, 'in') })
   meanwhile(() => { to({ gridWaveLift: 11, companionWaves: 1.6 }, merger - start, 'in') })
-  meanwhile(() => { to({ gridTilt: 56 }, end - start) })
+  meanwhile(() => { to({ cameraPitch: -56 }, end - start) })
   at(two + 0.6, () => {
     const from = now()
     sketch({ kind: 'plot', box: [0.065, 0.2, 0.3, 0.24], x: [0, 1], y: [-1.15, 1.15], points: chirp, color: GOLD, plate: 0.72, labelSize: 0.022,
@@ -203,7 +204,7 @@ let well = 0
 
 shot('a neutron star', () => {
   const start = now()
-  set({ ...TEXTBOOK, gridWellShape: 1, gridDepth: 2.5, blackHoleY: 0.62, gridWaveLift: 4, gridSpan: 0.6, gridFade: 0.3, ringGlow: 1.3 })
+  set({ ...TEXTBOOK, gridWellShape: 1, gridDepth: 2.5, cameraMoveUp: 1.5, gridWaveLift: 4, gridSpan: 0.6, gridFade: 0.3, ringGlow: 1.3 })
   meanwhile(() => { to({ fade: 0 }, 0.7) })
   wait(0.3)
   const said = now()
@@ -239,7 +240,7 @@ shot('a neutron star', () => {
 shot('a black hole is an object', () => {
   // "Add more mass": the well grows deeper, and nothing else about the picture changes
   const spokenObject = say('object', 11.7)
-  at(object + heard('object', 'deeper', 1.9) - 1.4, () => { to({ gridDepth: 8, blackHoleY: 0.76 }, 4.2) })
+  at(object + heard('object', 'deeper', 1.9) - 1.4, () => { to({ gridDepth: 8, cameraMoveUp: 3.3 }, 4.2) })
   at(light - 0.3, () => { to({ ringGlow: 0.6 }, 2.6) })
   at(black - 0.2, () => {
     cap('a black hole', nothing - 0.4 - now(), { at: 'hole', angle: 25, size: 0.03, font: 'unbounded', color: INK })
@@ -274,7 +275,7 @@ shot('nothing has to break', () => {
     cap('*{most likely impossible}', well - 0.2 - now(), { at: [0.8, 0.675], size: 0.036, font: 'noto', accent: W, fade: 0.3 })
   })
   // "Only a well": the camera rises a little and takes the whole of it in, and what rests at its bottom is named
-  at(well - 0.4, () => { to({ gridTilt: 60, blackHoleY: 0.72 }, 3.2) })
+  at(well - 0.4, () => { to({ cameraPitch: -60, cameraMoveUp: 2.8 }, 3.2) })
   at(nothing + heard('nothing', 'simple', 13.4) - 0.2, () => {
     cap('a simple object', nothing + spokenNothing + 1.2 - now(), { at: 'hole', angle: 25, size: 0.03, font: 'unbounded', color: INK })
   })

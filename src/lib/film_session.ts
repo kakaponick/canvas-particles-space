@@ -558,7 +558,7 @@ function bakedSource (film: LoadedFilm): Patch | null {
 // The name a changed film is saved under, beside the film it was changed from
 const editedName = (name: string, extension: string) => `${baseName(name).replace(/\.(json|m?js)$/i, '')}-edited.${extension}`
 
-// The viewer's own turn of a 3D film's camera, in degrees over the film's Orbit and Elevation: view only, as
+// The viewer's own turn of a film's camera, in degrees over the film's Orbit and Elevation: view only, as
 // film_render.ts says, and never in a saved video
 const look = { yaw: 0, pitch: 0, zoom: 1 }
 let lookTimer = 0

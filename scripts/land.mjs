@@ -27,7 +27,7 @@
 // main checkout holds changes to is refused, naming them.
 //
 // What the diff owes but a script cannot judge (a bench for a claim of a cheaper path, the step's text held
-// by step_hash or step_pair, gates.mjs for a gate or mode, stills of what a change draws) is named, not run:
+// by step_hash or step_pair, gates.mjs for a gate, stills of what a change draws) is named, not run:
 // the agent has run those before asking. Lint's scripts of seconds (QUICK below: the films, the scene's kinds,
 // the step's parts, the docs' sizes and rot) run before the ticket is taken, so what they refuse is refused at once and
 // not after the wait in the queue; so does the look for a silent revert (land_reverts.mjs): a branch whose text puts
@@ -373,8 +373,8 @@ async function owed (from, to) {
   const specs = changed.filter(file => file.startsWith('src/'))
   if (specs.length > 0) {
     const lines = (to ? tryGit(['diff', '-U0', from, to, '--', ...specs]) : tryGit(['diff', '-U0', from, '--', ...specs])).stdout ?? ''
-    if (lines.split('\n').some(line => /^[+-](?![+-])/.test(line) && /\b(gate|mode)\b/.test(line))) {
-      named.push('a gate or mode, if one was entered or changed (a changed line names one): `node scripts/gates.mjs --keys <keys>`, no failure')
+    if (lines.split('\n').some(line => /^[+-](?![+-])/.test(line) && /\bgate\b/.test(line))) {
+      named.push('a gate, if one was entered or changed (a changed line names one): `node scripts/gates.mjs --keys <keys>`, no failure')
     }
   }
   const frame = changed.filter(isFramePath)

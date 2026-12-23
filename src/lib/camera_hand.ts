@@ -49,7 +49,7 @@ export function fitTurn (yaw: number, pitch: number, out: { cameraYaw: number, c
   out.cameraPitch = Math.round(held(pitch, min, max) * TURN_GRAIN) / TURN_GRAIN
 }
 
-/** A move of the 3D camera across its own axes, radii, inside its slider's range */
+/** A move of the camera across its own axes, radii, inside its slider's range */
 export function fitMove (radii: number) {
   const { min, max } = SIMULATION_SETTING_SPECS.cameraMoveRight
   return Math.round(held(radii, min, max) * MOVE_GRAIN) / MOVE_GRAIN
@@ -77,13 +77,6 @@ export function lookHolding (seen: ZoomSeen, px: number, py: number, x: number, 
   const zoomed = 1 - 1 / zoom
   out.x = heldLook((px * zoom - x - seen.centreX * (zoom - 1)) / zoom, seen.centreX, seen.width, zoomed)
   out.y = heldLook((py * zoom - y - seen.centreY * (zoom - 1)) / zoom, seen.centreY, seen.height, zoomed)
-}
-
-/** A look moved by a drag of the picture across the screen at a zoom, as far as the frame lets it */
-export function lookDragged (seen: ZoomSeen, from: Across, dx: number, dy: number, zoom: number, out: Across) {
-  const zoomed = 1 - 1 / zoom
-  out.x = heldLook(from.x - dx / zoom, seen.centreX, seen.width, zoomed)
-  out.y = heldLook(from.y - dy / zoom, seen.centreY, seen.height, zoomed)
 }
 
 /**

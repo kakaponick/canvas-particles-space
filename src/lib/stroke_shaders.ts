@@ -63,7 +63,7 @@ export const QUAD_VERTEX_COUNT = 4
 // How far past its half width a stroke's quad reaches, in device pixels. A stroke's light ends half a pixel
 // past it (the coverage of the stroke fragment shaders), and a sixteenth more keeps the pixels on that edge
 // inside the quad however a card rounds its corners. A pixel of the quad beyond that is shaded and blended
-// for nothing, into two targets in 3D, and at a display's frame rate the stamp's time is its pixels': a
+// for nothing, into two targets while something can stand before the holes, and at a display's frame rate the stamp's time is its pixels': a
 // reach of a whole pixel made a particle's quad twice its light's area
 export const STROKE_REACH = '0.5625'
 
@@ -225,7 +225,7 @@ ${SHIFT_GLSL}
       float aside = sqrt(max(dot(toward, toward) - ahead * ahead, 0.0));
       float radial = (ahead > 0.0001 ? aside / ahead : 1000.0) * u_flight_focal * 2.0 * u_pixelRatio / max(length(u_resolution), 1.0);
       float shift = u_doppler * (1.0 - u_tint_gradient * radial);
-      // Past a quarter turn off the line of flight (3D, a camera that looks back) the edge colour turns to
+      // Past a quarter turn off the line of flight (a camera that looks back) the edge colour turns to
       // the colour behind, by the cosine of the angle beyond it
       vec3 edge = ahead < 0.0 ? mix(u_tintEdge, u_tintBehind, min(-ahead * inversesqrt(dot(toward, toward)), 1.0)) : u_tintEdge;
       tinted = shiftTint(tinted, sign(shift) * min(abs(shift), u_tint_limit), u_tintAhead, edge);
@@ -266,7 +266,7 @@ export const particleFragmentShaderSource = `#version 300 es
   in vec4 v_color;
   in float v_front;
   in vec2 v_cut;
-  // What lies behind the black holes, which the lens reads, and what stands in front of them (3D): one
+  // What lies behind the black holes, which the lens reads, and what stands in front of them: one
   // draw writes each stroke into the two targets at its shares, a whole stroke into one and nothing into
   // the other, which the blend that adds leaves as it was
   layout(location = 0) out vec4 behind;
@@ -368,7 +368,7 @@ export const lineFragmentShaderSource = `#version 300 es
   in vec4 v_color;
   in float v_front;
   in vec2 v_cut;
-  // What lies behind the black holes, which the lens reads, and what stands in front of them (3D): one
+  // What lies behind the black holes, which the lens reads, and what stands in front of them: one
   // draw writes each stroke into the two targets at its shares, a whole stroke into one and nothing into
   // the other, which the brighter-of-two blend leaves as it was
   layout(location = 0) out vec4 behind;

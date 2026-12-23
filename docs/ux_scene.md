@@ -22,10 +22,7 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
      more in radius: the hole sized;
   5. on a hole the pointer can pick up: the hole carried;
   6. a mouse or pen with Shift: a slide of the view;
-  7. 3D View on: the camera circled round the hole;
-  8. 3D View off and the picture zoomed in (Zoom above 1): a slide of the view;
-  9. else nothing to drag: a following hole goes on following the mouse, and a drag says once how to get
-     somewhere ("Turn 3D View on to circle the hole").
+  7. else the camera circled round the hole.
 - **Escape takes a gesture back**, and so do a `pointercancel` and a lost capture: a carried hole heads back
   where it was, a sized one takes its size back, a handle's settings and the second hole's go back, a camera
   turned or slid goes back with Auto Orbit as it stood, a pinch's zoom, pan and roll go back. Leaving the
@@ -38,7 +35,7 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
 - **A double click or tap zooms twice as close toward its point, and on the hole frames it** (`zoomInAt`); it
   moves no hole, and the switch its first click made is taken back. It never zooms out: on a hole drawn as
   large as its frame or larger it zooms twice as close on the hole.
-- **The hole is grabbed where it is drawn** (`scene.seeHole`), at every pose of the camera, in 2D and 3D: a
+- **The hole is grabbed where it is drawn** (`scene.seeHole`), at every pose of the camera: a
   mouse or pen picks up an anchored hole within 1.5 shadow radii (24 px at least), a finger a hole either way
   within 2.2 (48 px). A following hole stands under the mouse already, and shows it no rim.
 - **A carried hole goes in its own plane**, the scene's plane at its depth, under the pointer and as far from
@@ -60,9 +57,8 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   to merge: Distance's slider does.
 - **A planet or a neutron star in the hole's stead is the hole** to the hand: it stands where the hole
   stands and is picked up, carried, sized and framed as the hole is.
-- **A drag of the left button circles the 3D camera**, 0.3° a pixel times the user's Turn Pace: across turns
-  Orbit Angle, down raises Elevation, which Invert Vertical Drag turns round. With 3D off it slides a picture
-  that is zoomed in.
+- **A drag of the left button circles the camera**, 0.3° a pixel times the user's Turn Pace: across turns
+  Orbit Angle, down raises Elevation, which Invert Vertical Drag turns round.
 - **A long drag of the mouse goes on past the window's edge** (`askLock`): a turn, a slide or a carried hole
   whose pointer reaches the edge takes the pointer's lock, once a gesture, and from there the pointer's moves
   alone carry it on; the lock goes back at the lift, at Escape (which the browser keeps to itself under a
@@ -76,14 +72,11 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   `src/lib/camera_pose.ts` says, so the hole stays where it was on the screen, as large (its law is in
   `scripts/laws/world.mjs`, the camera's poses in `docs/scene/step.md`). A drag, its glide, the gizmo, its
   steps, an arrow key and a side's view turn so.
-- **A slide of the view keeps what is under the pointer under it**: the 3D camera moves across its own axes
-  (Move Right, Move Up), a radius to as many pixels as the hole's shadow is drawn in; the camera at rest pans
-  over the picture it has zoomed into (Pan X, Pan Y), as far as the frame lets it, and the whole picture has
-  nowhere to slide, which is said.
-- **A finger does what the left button does, and has gestures of its own**: a swipe circles the 3D camera or
-  slides a zoomed picture, and with 3D off and the whole picture on show moves nothing; a single tap does
-  nothing, as a finger has no hover for the hole to follow. Two fingers zoom about the point between them by
-  their spread and carry that point, and in 3D their twist, once past 8°, rolls the camera (Roll); a second
+- **A slide of the view keeps what is under the pointer under it**: the camera moves across its own axes
+  (Move Right, Move Up), a radius to as many pixels as the hole's shadow is drawn in.
+- **A finger does what the left button does, and has gestures of its own**: a swipe circles the camera; a
+  single tap does nothing, as a finger has no hover for the hole to follow. Two fingers zoom about the point
+  between them by their spread and carry that point, and their twist, once past 8°, rolls the camera (Roll); a second
   finger ends the first one's gesture as it stands, and the pinch ends when either lifts. A finger resting
   500 ms inside its slop opens the scene's menu where it rests.
 
@@ -120,7 +113,7 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
 - **The wheel over the scene zooms the camera toward the pointer** (`aimZoom`), by e^(-pixels / 450), a
   quarter more a notch, times the user's Zoom Pace, eased frame by frame under Cut at Zoom's jump so the
   trails streak and are not cut (`zoomToward`, `camera_hand.ts`). The point of the picture under the pointer
-  stays under it (Pan X and Pan Y follow), as far as the frame lets it. In 3D, out past the whole picture,
+  stays under it (Pan X and Pan Y follow), as far as the frame lets it. Out past the whole picture
   the camera backs off along Move In until the hole's shadow is 2 px in radius (`FARTHEST_SHADOW_PX`), the
   slider's end at the latest: there the scene says so with the way back, and takes the keyboard's focus where no control holds
   it, so Home and Backspace are its own.
@@ -143,8 +136,7 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   A new way to move the camera or the hole with the pointer gets its key there. A key with Ctrl, Alt or the
   system's key is not the scene's, and a letter, a bracket or a digit goes by its place on the keyboard
   whatever the layout.
-- **The view's keys**: the arrows turn Orbit Angle and Elevation by 5°, or with 3D off pan a zoomed picture
-  by half a radius; plus and minus zoom by a tenth; I J K L slide the view by half a radius; F frames the
+- **The view's keys**: the arrows turn Orbit Angle and Elevation by 5°; plus and minus zoom by a tenth; I J K L slide the view by half a radius; F frames the
   hole; 1, 3 and 7 look from the front, the right and the top, with Shift from the back, the left and below,
   on the number pad too; Home puts the camera back; Backspace goes to the view before, and with Shift forward
   again. On the keys that step, Shift makes the step finer: 1°, a tenth of a radius, one step of Zoom.
@@ -168,20 +160,19 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
 - **A motion ends where it stands** at a press, a turn of the wheel or a key on the scene, and when another
   hand moves a setting it wrote (a slider, a preset, a film).
 - **F frames the hole** (`frameHole`): the hole in the middle of the view, its shadow's radius a tenth of the
-  frame's short side, room for the ring and the disc's inner edge. The 3D camera moves across its own axes
+  frame's short side, room for the ring and the disc's inner edge. The camera moves across its own axes
   till it sees the hole in the middle, its pan back at none, and backs off along Move In where the shadow is
-  larger than that already; the camera at rest zooms and pans, further where the pan needs it to reach the
-  middle. By F, a double click or tap on the hole, the cluster's button, the arrow to a hole off the frame
+  larger than that already. By F, a double click or tap on the hole, the cluster's button, the arrow to a hole off the frame
   and the scene's menu.
-- **A side is two angles** (`viewAngles`): the front is the camera at rest, Orbit Angle and Elevation 0; the
+- **A side is two angles** (`viewAngles`): the front is Orbit Angle and Elevation 0, along the flight; the
   right a quarter turn back, Orbit Angle -90°; the top Elevation's end, 89°, a degree short of the pole; with
   Shift the back (180°), the left (90°) and below (-89°). The camera is eased round the hole the short way
-  (`lookFromSide`). With 3D View off the side turns it on, looking from there, in one step: a cut.
+  (`lookFromSide`).
 - **Home is the camera of the preset in use** (`cameraHome`, `preset_store.ts`): the preset the settings
   started from, so the view a scene of the presets was made with is what a reset comes back to, by the Home
   key, the middle button's click, the scene's menu and the cluster's Reset view. The camera stands at home
-  where every setting Home writes is the preset's (`cameraAtHome`): with 3D off the 3D camera's count for
-  nothing, nor does a pan while the whole picture shows.
+  where every setting Home writes is the preset's (`cameraAtHome`): a pan counts for nothing
+  while the whole picture shows.
 - **Auto Orbit gives way to the hand**: `turnTo` writes Auto Orbit 0 with its angles, so the camera's own
   turning never fights the hand; "Auto-rotation off" is said once, with the key that brings it back, and
   Escape puts it back with the drag. What it had turned on top of Orbit Angle, which the scene carries and no
@@ -194,11 +185,11 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   scene goes to the view before and with Shift forward again, and the cluster's Previous view goes back, each
   said over the scene; a new look round drops the views ahead. Ctrl+Z and its twin are the setup's alone
   (`docs/ux.md`, "Every step on the settings"): what the hand does to the hole (its place, its size, its
-  spin's axis, its depth), to the second hole, to the speed and to 3D View's switch is theirs.
+  spin's axis, its depth), to the second hole and to the speed is theirs.
 - **A gesture is one step**: what a press writes until its lift, on the scene as on the gizmo, with the glide
   that follows it (`holdStep`); an ease is a step of its own, held open till it ends. A step closes at the
   lift, or as its glide or its ease ends (`sealStep`), so the next gesture is a step of its own however soon
-  it comes. Auto Orbit stopped by a turn comes back with that turn. A side's view from 3D off is one step of the setup's, with the switch.
+  it comes. Auto Orbit stopped by a turn comes back with that turn.
 - **A drag that moves two settings is one named step** (`writeDrag`): the spin's axis, the second hole's
   place. The history joins a press's writes only while each moves the same settings, and such a drag moves
   now one, now both; so each move takes back the step the drag has made and writes the whole way from the
@@ -211,10 +202,10 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   turn's two angles, a slide's two lengths, Move In where the wheel backs the camera off, the speed, the
   hole's size, its spin's axis and its depth, the second hole's Distance and Orbit Phase.
 - **A limit is said once a gesture** and stands 1.2 s over the numbers (`sayLimit`): Elevation's ends
-  ("Straight above", "Straight below"), a move's end, the zoom's ("Whole picture", "Closest zoom", and in 3D
+  ("Straight above", "Straight below"), a move's end, the zoom's ("Closest zoom", and
   "As far back as the camera goes", which stands 2.4 s with the way back: "Home resets the view · Backspace
-  goes back", and for a finger "Reset view brings it back"), the picture's edge, a whole picture with nowhere
-  to slide ("Zoom in to slide the view"), the size's ends, the axis side-on, the depth's ends, the two
+  goes back", and for a finger "Reset view brings it back"; with no hole to back off from, "Whole picture"),
+  the size's ends, the axis side-on, the depth's ends, the two
   shadows touching. A turn of the wheel 300 ms after the last is a gesture of its own.
 - **What a press did that the picture may not show is said the same way**: "View reset", "Hole framed" with
   its zoom, the side looked from, "No hole to frame"; "Previous view", "Next view", or that there is none;
@@ -222,7 +213,7 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   reader too).
 - **The cursor says what a press would do** (`showHover`): a handle's own on a handle, a resize cursor across
   an anchored hole's rim, grab over a hole the mouse can pick up, the main one or the second; elsewhere move
-  where a drag slides the view (Shift held, or 3D View off over a zoomed picture) and the arrow where it
+  where a drag slides the view (Shift held) and the arrow where it
   turns the camera, so the two modes of one drag are told apart before the press; grabbing while a hole or
   the camera is carried. The gizmo's is grab.
 - **The hand's own settings stand under the sheet of controls' lists** (`controls_sheet.tsx`; `Hand`,
@@ -257,15 +248,13 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   down to see more from above or below, as the arrows' ways go. Under a mouse the steps show while the
   cluster is under it or holds the focus, in places they keep; a finger sees them always. Under 768 px they
   are two rows under the gizmo, left and right over up and down.
-- **With 3D View off the gizmo shows the turn 3D would take, dimmed**: a press on its ground turns 3D on, and
-  a drag, a step or an end turns 3D on and the camera with it.
-- **Under the gizmo a strip of three groups**: 3D View and the hole's following (a pointer while it follows,
+- **Under the gizmo a strip of three groups**: the hole's following (a pointer while it follows,
   an anchor while it is anchored; Enter); plus and minus, which zoom by half again about the view's middle,
   the zoom's factor on a plate beside them while it is not 1, its place kept; the hole framed (F), Previous
   view (Backspace), dim while there is none, and Reset view (Home), dim while the camera is at home. The
   strip is as wide as the gizmo, a group a row whose buttons share its width; under 768 px two 44 px buttons
   to a row, a group's odd one a row whole.
-- **Under 768 px the cluster stands folded**, so the picture keeps the screen: the gizmo, 3D View and the
+- **Under 768 px the cluster stands folded**, so the picture keeps the screen: the gizmo and the
   hole's following, and at its foot a button that brings out the steps, the zoom and the views and folds
   them again (`data-more`), which is no part of a wider screen.
 - **A button of the cluster says its name** to the keyboard's focus and a finger's long press, as the bar's
@@ -299,13 +288,13 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
 - **On the hole it holds what is done to the hole**: follow or anchor (Enter), frame (F), centre (C), the
   Black Hole's card.
 - **Elsewhere, what is done from that point and to the view**: the hole put there; the hole framed (F); Reset
-  view (Home), there while the camera is away; 3D View switched; a look from the front, the side and the top
+  view (Home), there while the camera is away; a look from the front, the side and the top
   (1, 3, 7); the motion paused or resumed; the view copied and pasted, and a link to this view and setup
-  copied (`copySetupLink`); the card of 3D View, or with 3D off the Camera's; the sheet of controls (`?`). An item names the key that does the same.
-- **A view is copied as text** (`view_clip.ts`): 3D View and every setting that places or turns the camera,
+  copied (`copySetupLink`); the card of 3D View; the sheet of controls (`?`). An item names the key that does the same.
+- **A view is copied as text** (`view_clip.ts`): every setting that places or turns the camera,
   one JSON object of the settings' own keys, which pastes back, into another tab or into `window.space.set`.
-  A view pasted is one named step of the setup's, each number held inside its slider's range; a text that
-  holds no view changes nothing and says so. Auto Orbit, Hand Float and Bank are the scene's motion, and no
+  A view pasted is one named step of the setup's, each number held inside its slider's range, and a key that is
+  no view's passed over, as a stored setup's is; a text that holds no view changes nothing and says so. Auto Orbit, Hand Float and Bank are the scene's motion, and no
   part of a view.
 - **A press on the scene with the menu open closes it and does nothing else**; the right button's opens it
   again where it now is. Escape, a press on the deck, a turn of the wheel, a resize and the focus leaving
@@ -330,9 +319,8 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
 - **A hint retires when its gesture is tried** (`markUsed`, `scene_pointer_store.ts`), wherever it was tried,
   on the canvas, the cluster or the menu, and stays retired: the gestures tried are kept with the browser.
   The deck's retires when a card is opened or the palette takes the focus.
-- **A hint is offered where its gesture does something**: circling with 3D View on, a slide where the view
-  has somewhere to go, the mouse's move and click to a following hole, a drag of the hole and of its rim to
-  an anchored one.
+- **A hint is offered where its gesture does something**: the mouse's move and click to a following hole, a
+  drag of the hole and of its rim to an anchored one.
 - **The viewer's own switch of the hole is confirmed for 2 s in the hints' place**, by a filled dot while the
   hole follows and a hollow one while it is anchored; a preset, saved settings, a film or a card switch it
   with no word.

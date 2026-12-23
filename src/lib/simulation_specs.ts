@@ -63,9 +63,6 @@ export const SETTING_UNITS = {
 
 export type SettingUnit = keyof typeof SETTING_UNITS
 
-// The mode a setting works in where the other ignores it: the 3D view (the switch threeD) or the camera at rest
-export type SettingMode = '3d' | 'flat'
-
 export interface SimulationSettingSpec {
   label: string
   // The value the scene starts at: the store's (particle_store.ts) and the Default preset's
@@ -106,8 +103,6 @@ export interface SimulationSettingSpec {
   // entry is a key that must be on (true, a number other than 0, text that is not empty), '!key' for one
   // that must be off, or 'a|b' for either (readGate)
   gate?: readonly string[]
-  // The one mode it acts in; absent, it acts in both
-  mode?: SettingMode
 }
 
 // A gate's entry as the keys either of which opens it, each with whether it must be on or off
@@ -220,7 +215,6 @@ interface SpecFacts {
   default: number
   real?: number | 'none'
   gate?: readonly string[]
-  mode?: SettingMode
   words?: (value: number) => string | undefined
 }
 
@@ -429,48 +423,48 @@ export const SIMULATION_SETTING_SPECS = {
     // cuts
     cameraCutShift: curved(spoken(spec('Cut at Move', 0, 4000, 5, px(0), 'Pan jump in a frame that cuts the trails', { default: 80 }), 'Camera Cut at Move'), 3),
     // Ends: 0, any turn cuts; 3.15, where the picture stops: past half a turn (pi) no turn cuts
-    cameraCutTurn: spoken(spec('Cut at Turn', 0, 3.15, 0.01, rad(2), '3D: turn in a frame that cuts the trails', { default: 0.35, mode: '3d' }), 'Camera Cut at Turn')
+    cameraCutTurn: spoken(spec('Cut at Turn', 0, 3.15, 0.01, rad(2), 'Turn in a frame that cuts the trails', { default: 0.35 }), 'Camera Cut at Turn')
   }),
   ...within('three-d', {
-    cameraYaw: spoken(spec('Orbit Angle', -180, 180, 1, deg(0), 'Around the hole; drag or arrows turn it', { default: 40, mode: '3d' }), 'Camera Orbit Angle'),
+    cameraYaw: spoken(spec('Orbit Angle', -180, 180, 1, deg(0), 'Around the hole; drag or arrows turn it', { default: 40 }), 'Camera Orbit Angle'),
     // Ends: ±89, a degree short of the poles, where the camera's up is lost (precision)
-    cameraPitch: spoken(spec('Elevation', -89, 89, 1, deg(0), 'Higher: seen more from above', { default: 20, mode: '3d' }), 'Camera Elevation'),
+    cameraPitch: spoken(spec('Elevation', -89, 89, 1, deg(0), 'Higher: seen more from above', { default: 20 }), 'Camera Elevation'),
     // Ends: ±10 800, the frame rate: half a turn in a 60 Hz frame, past which the orbit reads backward
-    cameraSpin: curved(spoken(spec('Auto Orbit', -HALF_TURN_DEGREES, HALF_TURN_DEGREES, 1, degPerSecond(0), 'Camera circles the hole; 0 = still', { default: 0, mode: '3d' }), 'Camera Auto Orbit'), 3),
+    cameraSpin: curved(spoken(spec('Auto Orbit', -HALF_TURN_DEGREES, HALF_TURN_DEGREES, 1, degPerSecond(0), 'Camera circles the hole; 0 = still', { default: 0 }), 'Camera Auto Orbit'), 3),
     // Ends: 0, still; 180, its own range: a sway of the roll's whole half turn
-    cameraFloat: curved(spoken(spec('Hand Float', 0, 180, 0.05, deg(2), 'Camera sways as if held by hand', { default: 0.3, mode: '3d' }), 'Camera Hand Float'), 3),
+    cameraFloat: curved(spoken(spec('Hand Float', 0, 180, 0.05, deg(2), 'Camera sways as if held by hand', { default: 0.3 }), 'Camera Hand Float'), 3),
     // Ends: 0, level; 0.5, its own range: with Bank Limit's top (360°/s) a lean of 180°, the roll's whole half
     // turn
-    cameraBank: spoken(spec('Bank', 0, 0.5, 0.01, plain(2), 'Lean, degrees per °/s of its swing', { default: 0.08, mode: '3d' }), 'Camera Bank'),
+    cameraBank: spoken(spec('Bank', 0, 0.5, 0.01, plain(2), 'Lean, degrees per °/s of its swing', { default: 0.08 }), 'Camera Bank'),
     // Ends: 0, frozen; 117, the frame rate: the sway's fastest wave (1.61 × this radians a second) turns half a
     // turn in a 60 Hz frame
-    cameraFloatRate: curved(spoken(spec('Float Pace', 0, 117, 0.05, times(2), 'How fast the hand sways; 1 = a slow hand', { default: 1, gate: ['cameraFloat'], mode: '3d' }), 'Camera Hand Float Pace'), 3),
+    cameraFloatRate: curved(spoken(spec('Float Pace', 0, 117, 0.05, times(2), 'How fast the hand sways; 1 = a slow hand', { default: 1, gate: ['cameraFloat'] }), 'Camera Hand Float Pace'), 3),
     // The look's sway, side to side and up and down, in shares of Hand Float's degrees, the roll's (G9). Ends: 0,
     // a look held still; 2, its own range: at Hand Float's top the look swings a whole turn
-    cameraFloatAside: spoken(spec('Float Aside', 0, 2, 0.01, times(2), 'Look\'s side sway, a share of the roll\'s', { default: 0.7, gate: ['cameraFloat'], mode: '3d' }), 'Camera Hand Float Aside'),
-    cameraFloatUp: spoken(spec('Float Up', 0, 2, 0.01, times(2), 'Look\'s up-down sway, share of the roll\'s', { default: 0.5, gate: ['cameraFloat'], mode: '3d' }), 'Camera Hand Float Up'),
+    cameraFloatAside: spoken(spec('Float Aside', 0, 2, 0.01, times(2), 'Look\'s side sway, a share of the roll\'s', { default: 0.7, gate: ['cameraFloat'] }), 'Camera Hand Float Aside'),
+    cameraFloatUp: spoken(spec('Float Up', 0, 2, 0.01, times(2), 'Look\'s up-down sway, share of the roll\'s', { default: 0.5, gate: ['cameraFloat'] }), 'Camera Hand Float Up'),
     // The share of the sway's overtone, 2.3 times as fast, in each axis's sway (G9). Ends: 0, one smooth sine; 1,
     // where the picture stops: past it the overtone leads and the sway is only a faster one, which Float Pace gives
-    cameraFloatTremor: spoken(spec('Float Tremor', 0, 1, 0.01, share(0), 'Faster wobble in the sway; 0 = smooth', { default: 0.5, gate: ['cameraFloat'], mode: '3d' }), 'Camera Hand Float Tremor'),
+    cameraFloatTremor: spoken(spec('Float Tremor', 0, 1, 0.01, share(0), 'Faster wobble in the sway; 0 = smooth', { default: 0.5, gate: ['cameraFloat'] }), 'Camera Hand Float Tremor'),
     // Ends: 0, at once; 3 600, an hour, the longest film: a lag past it never leans in within one
-    cameraBankLag: curved(spoken(spec('Bank Lag', 0, LONGEST_FILM, 0.05, seconds(2), 'Seconds the lean trails the swing by', { default: 0.4, gate: ['cameraBank'], mode: '3d' }), 'Camera Bank Lag'), 5),
+    cameraBankLag: curved(spoken(spec('Bank Lag', 0, LONGEST_FILM, 0.05, seconds(2), 'Seconds the lean trails the swing by', { default: 0.4, gate: ['cameraBank'] }), 'Camera Bank Lag'), 5),
     // Ends: 0, no lean; 360, its own range: with Bank's top (0.5) a swing this fast leans 180°, the roll's half
     // turn
-    cameraBankMax: curved(spoken(spec('Bank Limit', 0, 360, 1, degPerSecond(0), 'Fastest swing the camera leans into', { default: 90, gate: ['cameraBank'], mode: '3d' }), 'Camera Bank Limit'), 2),
-    cameraRoll: spoken(spec('Roll', -180, 180, 1, deg(0), 'Tilt of the picture; + = anticlockwise', { default: 0, mode: '3d' }), 'Camera Roll'),
-    cameraLookYaw: spoken(spec('Look Aside', -180, 180, 1, deg(0), 'Camera looks right of the hole; − = left', { default: 0, mode: '3d' }), 'Camera Look Aside'),
+    cameraBankMax: curved(spoken(spec('Bank Limit', 0, 360, 1, degPerSecond(0), 'Fastest swing the camera leans into', { default: 90, gate: ['cameraBank'] }), 'Camera Bank Limit'), 2),
+    cameraRoll: spoken(spec('Roll', -180, 180, 1, deg(0), 'Tilt of the picture; + = anticlockwise', { default: 0 }), 'Camera Roll'),
+    cameraLookYaw: spoken(spec('Look Aside', -180, 180, 1, deg(0), 'Camera looks right of the hole; − = left', { default: 0 }), 'Camera Look Aside'),
     // Ends: ±89, a degree short of straight up and down, where the camera's up is lost (precision)
-    cameraLookPitch: spoken(spec('Look Up', -89, 89, 1, deg(0), 'Camera looks above the hole; − = below', { default: 0, mode: '3d' }), 'Camera Look Up'),
+    cameraLookPitch: spoken(spec('Look Up', -89, 89, 1, deg(0), 'Camera looks above the hole; − = below', { default: 0 }), 'Camera Look Up'),
     // Ends: ±1 100, where the picture stops: the hole leaves the frame, half a 16:9 frame's long side across,
     // 889 radii at the smallest hole (Size 0.1)
-    cameraMoveRight: curved(spoken(spec('Move Right', -FRAME_REACH, FRAME_REACH, 0.1, radii(1), 'Camera moves right, in hole radii', { default: 0, mode: '3d' }), 'Camera Move Right'), 3),
+    cameraMoveRight: curved(spoken(spec('Move Right', -FRAME_REACH, FRAME_REACH, 0.1, radii(1), 'Camera moves right, in hole radii', { default: 0 }), 'Camera Move Right'), 3),
     // Ends: ±1 100, as Move Right's: past it the hole is out of the frame at the smallest hole
-    cameraMoveUp: curved(spoken(spec('Move Up', -FRAME_REACH, FRAME_REACH, 0.1, radii(1), 'Camera moves up, in hole radii', { default: 0, mode: '3d' }), 'Camera Move Up'), 3),
+    cameraMoveUp: curved(spoken(spec('Move Up', -FRAME_REACH, FRAME_REACH, 0.1, radii(1), 'Camera moves up, in hole radii', { default: 0 }), 'Camera Move Up'), 3),
     // Ends: ±1 100, where the picture stops: past the camera's own distance from the smallest hole (889 radii,
     // half a 16:9 frame's long side at Size 0.1) the hole is behind it, and backward the hole is a point
-    cameraMoveIn: curved(spoken(spec('Move In', -FRAME_REACH, FRAME_REACH, 0.1, radii(1), 'Camera moves toward the hole, in radii', { default: 0, mode: '3d' }), 'Camera Move In'), 3),
+    cameraMoveIn: curved(spoken(spec('Move In', -FRAME_REACH, FRAME_REACH, 0.1, radii(1), 'Camera moves toward the hole, in radii', { default: 0 }), 'Camera Move In'), 3),
     // Ends: 0, hard ends; 50%, its own range: the fades from both ends meet in the column's middle
-    threeDEndFade: spoken(spec('Column Ends', 0, 0.5, 0.01, share(0), 'Fade at the column\'s ends, % of depth', { default: 0.12, mode: '3d' }), '3D Column End Fade')
+    threeDEndFade: spoken(spec('Column Ends', 0, 0.5, 0.01, share(0), 'Fade at the column\'s ends, % of depth', { default: 0.12 }), 'Column End Fade')
   }),
   ...within('particles', {
     // Ends: 500, a step of the count (Particles off is none); 200 000, frame time: the step and a stroke for
@@ -505,7 +499,7 @@ export const SIMULATION_SETTING_SPECS = {
     // --rate 60 --readback 8 at 1080p on an RTX 3070; docs/frame_cost.md)
     particleSize: curved(spoken(spec('Size', 0.3, 4, 0.05, px(2), 'Width at the hole\'s depth', { default: 1.5, gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Size'), 3),
     // Ends: 0, nature's: the least footprint is the stamp's pixel, under which a disc's light is spread over
-    // it; 64, frame time: there, in 3D, the default, where the far particles take it, the strokes' stamp alone
+    // it; 64, frame time: there, seen from the default camera, where the far particles take it, the strokes' stamp alone
     // takes 5.1 ms, a third of a 60 Hz frame (2.9 at 48, 7.9 at 80), strokes a 60 Hz frame long at the default
     // count, laid into a layer cleared for the frame (bench.mjs passes --rate 60 --readback 8 at 1080p on an RTX
     // 3070; docs/frame_cost.md, the decision of 12.12.2026). The picture still moves past 59: 118 moves the frame
@@ -604,7 +598,7 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0.01, precision: nearer, a shape of the shallowest field (500) stands within the near plane's reach
     // (NEAR_DEPTH, 1 scene unit); 3, where the picture stops (to 6 moves nothing)
     shapeDepth: spoken(spec('Depth', 0.01, 3, 0.01, times(2), 'Nearer at lower; 1 = at the hole\'s depth', { default: 1, gate: ['shape'] }), 'Shape Depth'),
-    shapeFace: spoken(spec('Face Camera', 0, 1, 0.01, share(0), '3D: turns it to face the camera', { default: 1, gate: ['shape'], mode: '3d' }), 'Shape Face Camera')
+    shapeFace: spoken(spec('Face Camera', 0, 1, 0.01, share(0), 'Turns it to face the camera', { default: 1, gate: ['shape'] }), 'Shape Face Camera')
   }),
   ...within('lighting', {
     // Ends: 0, dark; 10, where the picture stops: 20 moves the frame 20% as much as the default to 10 does
@@ -843,7 +837,7 @@ export const SIMULATION_SETTING_SPECS = {
     companionOval: curved(spoken(spec('Merger Oval', 0, 1, 0.1, times(1), 'Oval a merger leaves, × a ringdown\'s', { default: 1, gate: ['companionSize'] }), 'Merger Oval'), 2),
     // Ends: 0.03, where the picture stops: 0.0156 moves the frame 14% as much as the default to 0.031 does; 16,
     // where the picture stops: 32 moves it 19% as much as the default to 16 does (1080p stills of an equal pair
-    // merging at Inspiral 400 with 3D off and the sheet on, a third of a second after the merger)
+    // merging at Inspiral 400, seen straight on, with the sheet on, a third of a second after the merger)
     companionHandover: curved(spoken(spec('Wave Handover', 0.03, 16, 0.01, plain(2), 'Wobbles the ringing takes to take over', { default: 0.25, gate: ['companionSize'] }), 'Merger Wave Handover'), 3),
     // Ends: 0, none; 0.998, nature's: as far as infalling matter spins a hole up (Thorne)
     companionOwnSpin: spoken(spec('Own Spin', 0, 0.998, 0.002, plain(3), 'How fast the second hole turns; 0 = not', { default: 0, gate: ['companionSize'] }), 'Second Black Hole Spin'),
@@ -863,7 +857,7 @@ export const SIMULATION_SETTING_SPECS = {
     companionLensDepth: curved(spoken(spec('Lens Through', 0, 20, 0.1, times(1), 'Far hole bent by the near one, × real', { default: 1, real: 1, gate: ['companionSize', 'lensingEnabled'] }), 'Pair Lens Through'), 2),
     // Ends: 0.05, the step above none: at 0 neither shadow hides the other's ring; 16, where the picture stops: 32
     // moves the frame 12% as much as the default to 16 does (1080p stills of an equal pair seen edge on, Orbit
-    // Tilt 90° with 3D off, 3.8 s in, as one passes behind the other)
+    // Tilt 90° at Orbit Angle and Elevation 0, 3.8 s in, as one passes behind the other)
     companionHideDepth: curved(spoken(spec('Hide Depth', 0.05, 16, 0.05, times(2), 'Depth gap where a shadow hides the ring', { default: 1, gate: ['companionSize'] }), 'Pair Hide Depth'), 3),
     // Ends: 0, its own range: Bare Reach alone; 8, where the picture stops: 16 draws as 8 does (a 1080p still)
     threeDFrontReach: spoken(spec('Front Reach', 0, 8, 0.1, times(1), 'Nearer hole takes, in Einstein rings', { default: 2, gate: ['companionSize'] }), 'Pair Front Reach'),
@@ -1437,9 +1431,6 @@ export const SIMULATION_SETTING_SPECS = {
     // level's lines no longer meet the next's
     gridCell: curved(spoken(spec('Spacing', 2, 40, 0.5, percent(1), 'Cell of the sheet and the lensed grid', { default: 4, gate: ['gridSheet|gridSky'] }), 'Grid Spacing'), 2),
     gridSheet: spoken(spec('Sheet', 0, 1, 0.01, share(0), 'Curved sheet under the hole; 0 = off', { default: 0 }), 'Sheet Brightness'),
-    // Ends: 0, its own range: straight down the well, the camera at rest itself; 90, its own range: a quarter
-    // turn, the camera in the hole's equator looking along the sheet, past which it stands beneath the sheet
-    gridTilt: spec('Sheet Tilt', 0, 90, 1, deg(0), '0° = from above · higher: from the side', { default: 65, mode: 'flat' }),
     // The well is laid only while something stands on the sheet (advance, where it lays the sheet)
     // A multiple of nature's depth: 1 is Flamm's paraboloid at Well Shape 1 and Well Width 1, round a spin Kerr's
     // equator (sheet_kerr.ts). The well of slowed
@@ -1886,7 +1877,7 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, its own range: from the thinnest cloud; 0.99, precision: the core colour's ramp runs from here
     // to the thickest cloud, 1, and a ramp of no width divides by none: the step below 1
     nebulaCoreFrom: spoken(spec('Core From', 0, 0.99, 0.01, share(0), 'Cloud thickness the core color starts at', { default: 0.6, gate: ['nebula', 'nebulaCore', 'skyLight'] }), 'Nebula Core From'),
-    nebulaDriftFollow: spoken(spec('Drift Follows Camera', 0, 1, 0.01, share(0), '3D: drift on screen (1) or in space (0)', { default: 0, gate: ['nebula', 'nebulaDrift', 'skyLight'], mode: '3d' }), 'Nebula Drift Follows Camera'),
+    nebulaDriftFollow: spoken(spec('Drift Follows Camera', 0, 1, 0.01, share(0), 'Drift on screen (1) or in space (0)', { default: 0, gate: ['nebula', 'nebulaDrift', 'skyLight'] }), 'Nebula Drift Follows Camera'),
     // Ends: 1, its own range: one layer, the first; 8, frame time: the composite shader's loop stops at
     // NEBULA_LAYERS, each layer a noise more at every pixel
     nebulaDetail: spoken(spec('Detail', 1, 8, 0.1, plain(1), 'Layers of noise the clouds are made of', { default: 3, gate: ['nebula', 'skyLight'] }), 'Nebula Detail'),
@@ -2076,7 +2067,7 @@ export const SIMULATION_COLOR_SPECS = {
   ...tinted('lighting', {
     flightTintAhead: color('Flight Tint Ahead', '#99c2ff', 'Color a fast flight turns the middle'),
     flightTintEdge: color('Flight Tint Edges', '#ff946b', 'Color a fast flight turns the edges', 'Flight Tint at the Edges'),
-    flightTintBehind: color('Flight Tint Behind', '#ff946b', 'Color behind the flight, in 3D', 'Flight Tint Behind the Flight')
+    flightTintBehind: color('Flight Tint Behind', '#ff946b', 'Color behind the flight', 'Flight Tint Behind the Flight')
   }),
   ...tinted('black-hole', {
     whiteHoleColor: color('White Hole Color', '#fff4e6', 'Light of a white hole\'s surface', 'White Hole Surface Color', ['whiteHole', 'blackHoleSize'])
@@ -2195,11 +2186,9 @@ export const SIMULATION_TEXT_SPECS = {
 export type SimulationTextKey = keyof typeof SIMULATION_TEXT_SPECS
 
 // The switches, each with the value the scene starts at: each takes true or false and cuts at a key's second.
-// What each does is told under its key in SIMULATION_SWITCH_DESCRIPTIONS (setting_descriptions.ts). The field is
-// a volume seen from a camera that circles the hole (threeD): the page, every preset that leaves 3D alone and
-// every film start there
+// What each does is told under its key in SIMULATION_SWITCH_DESCRIPTIONS (setting_descriptions.ts)
 export const SIMULATION_SWITCHES = {
-  fieldEnabled: true, blackHoleFollowing: true, ringEnabled: true, ringFeedEnabled: true, lensingEnabled: true, threeD: true, fpsCounter: false
+  fieldEnabled: true, blackHoleFollowing: true, ringEnabled: true, ringFeedEnabled: true, lensingEnabled: true, fpsCounter: false
 } satisfies Record<string, boolean>
 export type SimulationSwitchKey = keyof typeof SIMULATION_SWITCHES
 export const SIMULATION_SWITCH_KEYS = Object.keys(SIMULATION_SWITCHES) as readonly SimulationSwitchKey[]
@@ -2221,7 +2210,6 @@ export const PLAIN_SETTING_CATEGORIES: Record<string, SettingsCategoryId> = {
   ringEnabled: 'photon-ring',
   ringFeedEnabled: 'photon-ring',
   lensingEnabled: 'lensing',
-  threeD: 'three-d',
   backgroundR: 'stars',
   backgroundG: 'stars',
   backgroundB: 'stars',

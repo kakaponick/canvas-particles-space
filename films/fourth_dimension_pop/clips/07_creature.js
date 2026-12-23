@@ -54,7 +54,7 @@ const leave = () => { to({ fade: 1 }, LEAVE) }
 // ---- end of the kit ----
 
 // The matter is flows, said from the first frame: the particle field laid on the sheet draws only still dots,
-// and in 3D the field drains or, with a drift to refill it, streaks the whole frame one way as the camera turns.
+// and the field drains or, with a drift to refill it, streaks the whole frame one way as the camera turns.
 // On the sheet seen from straight above, what lies on it slides along the spokes toward the hole, with nothing
 // to swing it round: a flow laid on the sheet, sliding in from the first frame and lit brighter once the
 // creature drops something.
@@ -79,7 +79,7 @@ const CHAIR_TRAIL = 0.3
 // The lattice of 3D space: sparse and big-celled enough to read as cells, not a scribble of lines at every
 // angle (review, 4:44: 0.6 bright, cells of 1 radius, pulled in at 8, it was a tangle with knots at the hole)
 const LATTICE = 0.38
-// Seconds into the 1.8 s ease into 3D that the lattice starts to come up, while the sheet still fades: stills
+// Seconds into the 2.8 s ease off the sheet's axis that the lattice starts to come up, while the sheet still fades: stills
 // at 0.6 s steps from 29.6 s show the sheet, the sheet going with the matter coming, the lattice arriving with
 // no cross, and the lattice, with no stretch of the ball alone on black
 const LATTICE_IN = 0.7
@@ -98,8 +98,6 @@ film({
   fps: 60,
   seed: 7,
   settings: {
-    // The flat mode: the sheet's camera is gridTilt, which works only there
-    threeD: false,
     blackHoleSize: 8,
     fieldEnabled: false,
     lensingEnabled: false,
@@ -108,7 +106,6 @@ film({
     starDensity: 0.2,
     gridColor: '#4de3ff',
     gridSheet: 0.85,
-    gridTilt: 0,
     gridDepth: 4,
     gridRings: 40,
     gridSpokes: 24,
@@ -132,6 +129,7 @@ film({
     // Short, so the lattice can come soon after the sheet goes ("us")
     cameraYaw: 0,
     cameraPitch: 0,
+    cameraFloat: 0,
     ...SLIDE,
     flowA: 0.8,
     ...falling('B', FALLING_COUNT, 60, 0),
@@ -225,7 +223,7 @@ shot('us', () => {
   const start = now()
   const spoken = say('us')
   status('idea', spoken + 0.6)
-  // The question stays long enough to be read, past the turn into 3D, and holds until the new space is named
+  // The question stays long enough to be read, past the camera's turn, and holds until the new space is named
   // in its place (a gap of 0.3 s left the frame without words, review 5)
   const asked = start + heard('us', 'creature', 0.5) - 0.3
   const named = Math.max(asked + 2.6, flatEnd + 0.8)
@@ -238,7 +236,7 @@ shot('us', () => {
   // The sheet goes and its matter with it; space gets its third dimension: a lattice, drawn inward, and matter
   // falling in from every side. The lattice's pull is whole at once, gentle enough that the cells round the
   // mass stay square (at 8 they curled into knots at the hole), and the lattice comes up only once the camera
-  // has eased into 3D: seen down the line of flight while 3D eased in, its rows piled into a blurred cross
+  // has left the line of flight: seen down that line, its rows piled into a blurred cross
   // through the hole. The lens stays off: the mass is the textbook's ball, as in chapters 05 and 06. The sheet
   // fading over 1.4 s and the lattice up 1.9 s into a 2.6 s ease left 2 s of the ball alone on black (review
   // 4, 4:31), and the sheet gone at the turn with the lattice 1 s into the ease still left 1.4 s (review 5,
@@ -248,10 +246,10 @@ shot('us', () => {
   at(flatEnd - 0.3, () => { to({ gridSheet: 0 }, 1.5) })
   at(flatEnd, () => { set({ gridRide: 0, ...falling('A', FALLING_COUNT, 0, 0) }) })
   at(flatEnd + 0.06, () => {
-    set({ threeD: true, gridLatticeWarp: 3 })
+    set({ gridLatticeWarp: 3 })
     // The matter comes up quickly, so the frame is not left empty while the camera turns
     meanwhile(() => { to({ flowA: FALLING_LIGHT, flowB: FALLING_LIGHT, flowC: FALLING_LIGHT }, 1) })
-    to({ cameraYaw: 34, cameraPitch: 18 }, 2.8)
+    to({ cameraYaw: 34, cameraPitch: 18, cameraFloat: 0.3 }, 2.8)
   })
   at(flatEnd + 0.06 + LATTICE_IN, () => { to({ gridLattice: LATTICE }, 0.8) })
   wait(spoken + 0.6)

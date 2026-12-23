@@ -1,6 +1,6 @@
 // The composite pass's sky: the background stars and the nebula on the sphere round the camera, the cosmic
 // web and the primordial plasma round the sky's centre. composite_shader.ts joins these into the
-// pass's fragment shader; the laws are in docs/scene.md, "3D's places and sky"
+// pass's fragment shader; the laws are in docs/scene/sky.md
 
 import { declareRows, declareSent, type UniformRows } from './uniform_rows'
 import { WEB_STARS, fillWebStars } from './cosmic_clock'
@@ -289,8 +289,8 @@ export const NEBULA_GLSL = `  // The nebula: clouds made as the blast's dust is,
 
 export const SKY_GLSL = `  // The sky is infinitely far round the scene, and the camera turns inside it: the stars and the nebula lie
   // on a sphere, the Lensed Grid on the faces of a box, where its lines are straight, or on the sphere in
-  // latitudes and longitudes. The camera at rest (3D off) looks at the middle of the box's face 0, CSS pixel
-  // for CSS pixel. The sky's centre and focal length come in u_skyLens_centre and u_skyLens_focal: the middle of the
+  // latitudes and longitudes. The camera at rest (Orbit Angle and Elevation 0) looks at the middle of the
+  // box's face 0, CSS pixel for CSS pixel. The sky's centre and focal length come in u_skyLens_centre and u_skyLens_focal: the middle of the
   // screen and half its long side, the centre moved toward the field's vanishing point by Sky Centre. The
   // sphere is u_skyLens_radius CSS pixels round (the focal length unless Sky Size sets it).
   // The direction in the scene a point of the picture, CSS pixels, looks along

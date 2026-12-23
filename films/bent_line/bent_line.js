@@ -11,7 +11,7 @@
 // Written blind (the operator's rule for this film): no frame was drawn and no check was run, and it was
 // stopped on the operator's word before the last reading of keys, ranges and seconds was finished. Where each
 // value comes from:
-// - Seen drawn by the director on one 720p sheet: fieldEnabled, threeD, ringEnabled off, starsBrightness 0.6,
+// - Seen drawn by the director on one 720p sheet: fieldEnabled and ringEnabled off, the camera straight on, starsBrightness 0.6,
 //   title 1 with "Fades in", these words, titleDust 0, titleGlow 1.5.
 // - Nature's value: lensingAbsorption 0 (knobs.md, "Nature and its stand-ins"; the presets Einstein Ring and
 //   Curved Space set it with the field off).
@@ -61,7 +61,10 @@ film({
   warmup: 0,
   settings: {
     fieldEnabled: false,
-    threeD: false,
+    // The line and the hole lie on one line of sight: the camera straight on, and no hand to sway it
+    cameraYaw: 0,
+    cameraPitch: 0,
+    cameraFloat: 0,
     ringEnabled: false,
     lensingAbsorption: 0,
     starsBrightness: 0.6,

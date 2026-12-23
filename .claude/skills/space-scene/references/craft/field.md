@@ -20,19 +20,19 @@ law as cause -> stroke, so the stroke is known before the frame is drawn and a l
 5. Preview one frame of every shot at full size. Done when each frame shows its sentence with the captions
    covered.
 
-Field looks, each seen in a tracer at 720p from its row's settings (the rest at its default, 3D off unless
-the row sets `threeD`; the rows with 3D off seen again with the camera at rest on 2026-12-08):
+Field looks, each seen in a tracer at 720p from its row's settings (the rest at its default, seen
+straight on, `cameraYaw` 0 and `cameraPitch` 0, unless the row gives the camera's place):
 
 | The particles | Law: cause -> stroke | Settings | Grown, warm-up | What the viewer sees |
 |---|---|---|---|---|
 | fall straight in | No flight and no swirl, so only the pull moves a particle: straight at the hole, faster the nearer -> a radial stroke, brighter toward the hole | `baseSpeed` 0, `orbitalStrength` 0, `gravityInertia` 0, `trailIntensity` 0.03, `gravityStrength` 10, `gravityReach` 12 | 8 s | Short thin radial strokes over the whole frame, crowding and brightening within about four radii and running to the shadow's edge: a second voice under a grid. The lens draws them alike, with no dark band at the Einstein ring. `orbitalStrength` 70 leans them into a spiral |
 | gather into a ring | The infalling stream drags matter round the hole and Inertia keeps most of the speed -> near the hole matter turns with the stream, strokes run round the hole, the field outside thins | the `Accretion Ring` preset, seen straight on | 8 s | A bright ring of swirling matter three radii from the hole's centre at any frame size, seen through the default lens about four radii out (3.7 at 720p; knobs/black-hole.md, "Gravity on the particles"), streaks winding into it from the whole frame. At a zoom keep `baseBrightness` near 1.1; from 1.5 the ring burns out |
 | swing past on bent paths | Inertia 1 keeps all of it, free fall: a fast particle swings round the hole on an open path -> long curved strokes that bend at the hole and fly on | `gravityInertia` 1, `orbitalStrength` 40, `baseSpeed` 0.074, `gravityStrength` 5, `gravityReach` 9 | 4 s | Long straight streaks that curl round the shadow in a loose whorl within about four radii. `gravityStrength` moved from 0.5 to 6 along a track is the pull arriving |
-| circle in a disc | In 3D the pull follows the true distance and the swirl turns about one axis -> the kept orbits lie in the plane across it: an ellipse of strokes | `threeD`, `gravityInertia` 0.95, `baseSpeed` 0.012, `gravityStrength` 5, `gravityReach` 12, `orbitalStrength` 80, `baseBrightness` 2 | 8 s | A bright tilted ring of streaks circling the hole from the 3D camera's default place, the shadow inside it. With `blackHoleSpin` the turning space carries it round (`frameDrag`) |
-| fall in from every side | In 3D the pull reaches every side alike; half the speed kept and no swirl -> straight strokes hurrying inward from all round | `threeD`, `orbitalStrength` 0, `gravityInertia` 0.5, `gravityStrength` 6, `gravityReach` 18, `baseSpeed` 0.009, `baseBrightness` 1.3, `trailIntensity` 0.06 | 6 s | Streaks converging on the hole out of the field's column; a stronger `gravityStrength` is a harder fall |
+| circle in a disc | The pull follows the true distance and the swirl turns about one axis -> the kept orbits lie in the plane across it: an ellipse of strokes | the camera at its default place, `gravityInertia` 0.95, `baseSpeed` 0.012, `gravityStrength` 5, `gravityReach` 12, `orbitalStrength` 80, `baseBrightness` 2 | 8 s | A bright tilted ring of streaks circling the hole from the camera's default place, the shadow inside it. With `blackHoleSpin` the turning space carries it round (`frameDrag`) |
+| fall in from every side | The pull reaches every side alike; half the speed kept and no swirl -> straight strokes hurrying inward from all round | the camera at its default place, `orbitalStrength` 0, `gravityInertia` 0.5, `gravityStrength` 6, `gravityReach` 18, `baseSpeed` 0.009, `baseBrightness` 1.3, `trailIntensity` 0.06 | 6 s | Streaks converging on the hole out of the field's column; a stronger `gravityStrength` is a harder fall |
 | are carried round a spinning hole | A spinning hole turns the space near it at 2GJ / (c^2 r^3) and carries what falls in round with it -> radial strokes leaning into a spiral over the whole frame | the infall's `baseSpeed` 0, `orbitalStrength` 0, `gravityInertia` 0 and `gravityStrength` 10, with `lensingEnabled` false, `cameraZoom` 3, `blackHoleSpin` 0.99, `spinTilt` 2, `gravityReach` 8, `trailIntensity` 0.05 | 8 s | Rays leaning into an open spiral at `frameDrag` 1, the real thing; at `gravityStrength` 1 they lean 55°, in short dim strokes. `frameDrag` 3 winds a wide spiral, `frameDrag` 5.2, its most, a tight one. `frameDragFalloff` 1 with `frameDrag` 5.2 holds the vortex to the shadow and leaves the outer field falling straight, a stand-in: a caption over it may say that space turns near the hole, not how its turn falls off |
 | are pushed out | A negative pull pushes outward and weakens with distance; with no horizon nothing is taken -> the field is driven out to where the push gives out | the infall with `gravityStrength` -10.5 and `horizonScale` 0 | 8 s | The field emptied round the hole out to about four radii, its strokes pointing outward and thickening toward the edges, no ring heaped beyond. With a flight (`baseSpeed` 0.089) and the ring's glow filling the shadow (`ringGlow` 3, `ringGlowSkirt` 1, `ringGlowSkirtShare` 3, `ringBase` 3) a white hole in a pale ring; the shadow lit as a white hole's surface, its grid and matter leaving it, is the `White Hole` preset (knobs/black-hole.md, "Capture") |
-| stream past one way | No hole, so the flight alone moves the field, along the line the camera is turned to -> parallel strokes | `threeD`, `blackHoleSize` 0, `cameraYaw` 90 runs it across the frame, `cameraPitch` 80 up it, both at 0 straight at the viewer | 2 s | One direction of space, shown by everything moving along it. A move of 0.7 s from one to the next is a whip that smears the trails |
+| stream past one way | No hole, so the flight alone moves the field, along the line the camera is turned to -> parallel strokes | `blackHoleSize` 0, `cameraYaw` 90 runs it across the frame, `cameraPitch` 80 up it, both at 0 straight at the viewer | 2 s | One direction of space, shown by everything moving along it. A move of 0.7 s from one to the next is a whip that smears the trails |
 | stand still | A particle that does not move draws no stroke | `baseSpeed` 0 and `gravityStrength` 0 | none | A dark field: the stars and the nebula alone |
 | ride the well | Matter in the hole's equator, moved by its gravity and drawn on the sheet's surface | "On the sheet" below | 8 s | A disc circling on the flat of the well, bright on its far half, its inner edge a ring at the throat's mouth; Viscosity sends it down the throat |
 | leave a disc in two jets | The magnetic field takes hold of the gas above a disc's inner edge and throws it out along the spin's axis -> strokes winding up two funnels (knobs/particles.md, "Magnetic field: jets out of a disc's gas") | the `Relativistic Jets` preset: a thick disc round a hole near its fastest spin, `magnet` MAD, the axis across the frame, `jetLength` under the camera's distance | 12 s | An edge-on disc and two narrow funnels of winding streaks along the axis, the field's lines over them. Unseen since the jets' field became the GRMHD library's: draw its tracer before trusting this column |
@@ -44,7 +44,7 @@ back to 0 lets it go where it stands (knobs/shape.md, "A shape").
 ## Flows: a look that is said
 
 A field look is grown and answers to a dozen settings at once; a flow (knobs/flows.md) is said in the shot's
-terms (where the matter is, where it goes, which way it turns), with `"warmup": 0`. Each row was seen in 3D
+terms (where the matter is, where it goes, which way it turns), with `"warmup": 0`. Each row was seen
 at `cameraYaw` 0, `cameraPitch` 62, the field off, as `films/flows/flows.json` films them:
 
 | The matter | Law: cause -> stroke | Settings | Grown, warm-up | What the viewer sees |
@@ -68,7 +68,7 @@ at `cameraYaw` 0, `cameraPitch` 62, the field off, as `films/flows/flows.json` f
   `flowRingFlicker` (0 evenly).
 - With a second hole, `flowAPair`: a fall into the main hole, a ring round the second and a wide ring round
   both were seen on one frame.
-- Matter falling in from every side in 3D is flows: a field with a drift to refill it moves every particle
+- Matter falling in from every side round the camera is flows: a field with a drift to refill it moves every particle
   one way, and a turning camera streaks it into parallel rain. Three flows tipped 0, 60 and 120 degrees,
   each `Thick` 0.5 with `Bell` 1 and `Swirl` 0, falling from 4.5 radii (`Spread` 1.5) to 0.9 with the field
   off, are a ball of strokes all pointing at the hole that a turn does not smear (`FALL` in
@@ -101,9 +101,9 @@ What decides whether a field look shows:
 - A lopsided fall (a veil on one wall of the well, a disc with a gap) is a hole off the frame's centre fed
   from the side with more frame: `fieldAtHole` 1 feeds it from every side (knobs/particles.md).
 - A hole given more mass along the film (`blackHoleSize` on a track) carries its ring with it.
-- A camera that moves (the sheet's tilt and depth included) moves every particle on the screen, and a long
-  trail draws that as rain: shorten the trails for the move (`trailIntensity` 0.5); a switch of `threeD`
-  that jumps the camera past `cameraCutTurn` starts them afresh by itself.
+- A camera that moves (the sheet's depth included) moves every particle on the screen, and a long trail
+  draws that as rain: shorten the trails for the move (`trailIntensity` 0.5); a jump of the camera past
+  `cameraCutTurn` starts them afresh by itself.
 
 ## On the sheet: matter in the equator
 
@@ -112,10 +112,10 @@ it goes. So a shot with a tilted sheet has its particles on the sheet, and its s
 This is the one home of the setup; the guide's recipe "Matter on the sheet" and knobs/space-grid.md point
 here.
 
-The setup, framed as in `films/fourth_dimension/clips/02_well.js` and `03_ripple.js`, with 3D off
-(`threeD` false: `gridTilt` turns the camera at rest round the hole and does nothing in 3D), at `gridTilt`
-66 with `gridDepth` 2 to 4 and the hole at `blackHoleY` 0.6 to 0.78, or from above at `gridTilt` 0 with the
-hole at 0.5:
+The setup, framed as in `films/fourth_dimension/clips/02_well.js` and `03_ripple.js`: at
+`cameraYaw` 0 and `cameraPitch` -66 with `gridDepth` 2 to 4 and `cameraMoveUp` 1.25 to 3.5, or from above at
+`cameraPitch` 0 (what each place of the camera shows of the sheet: knobs/three-d.md, "The sheet seen by the
+camera"):
 
 - The surface: `gridSheet` 0.85, `gridRings` 40 with `gridSpokes` 24 and `gridCell` 4, the textbook's
   drawing; `gridSpan` 0.6 with `gridFade` 0.3 ends the sheet before its near side runs under the hole.
@@ -126,7 +126,7 @@ hole at 0.5:
   `particleSize` and `particleSizeMin` both 2 and `depthFade` 0 draw every particle beyond the hole's depth
   alike, nearer ones wider and as bright in all.
 - **The count is the shot's**: how many read as matter on the sheet depends on how much of the frame the
-  well fills and how bright each stroke is. At 720p, `gridTilt` 66, `gridDepth` 2.4, 20000 particles at
+  well fills and how bright each stroke is. At 720p, `cameraPitch` -66, `gridDepth` 2.4, 20000 particles at
   `baseBrightness` 0.6 and `trailIntensity` 0.15 streak the flat densely and hide the lines under it: sweep
   the count and `baseBrightness` at the shot's framing until the lines show through.
 - The disc is born full at once; the stream into the throat needs Orbit Drag's (`fieldViscosity`) seconds to form, so a `warmup`
@@ -135,15 +135,15 @@ hole at 0.5:
   takes 11 s.
 
 The motion is the shot's sentence. Each row was seen in a tracer of the setup at `gridDepth` 2.4, from the
-side at `gridTilt` 66 with `blackHoleY` 0.7 (rows 1 to 3 also with the sheet's lines off), and from above
-at `gridTilt` 0 with the hole at 0.5:
+side at `cameraPitch` -66 with `cameraMoveUp` 2.5 (rows 1 to 3 also with the sheet's lines off), and from
+above at `cameraPitch` 0:
 
 | The matter | Law: cause -> stroke | Settings | Grown, warm-up | From the side | From above |
 |---|---|---|---|---|---|
-| circles, a disc on the sheet | Born on circular orbits, wound in slowly by Orbit Drag -> strokes round the hole, faster inward | `gridRideOrbit` 1, `fieldViscosity` 0.01 | 8 s | The flat streaked round, bright on its far half and faint on its near one (seen again with 3D off on 2026-12-08), the inner edge a ring at the throat's mouth (the last stable orbit), the wall below nearly bare | Rings of streaks round the shadow, closest at the throat |
+| circles, a disc on the sheet | Born on circular orbits, wound in slowly by Orbit Drag -> strokes round the hole, faster inward | `gridRideOrbit` 1, `fieldViscosity` 0.01 | 8 s | The flat streaked round, bright on its far half and faint on its near one, the inner edge a ring at the throat's mouth (the last stable orbit), the wall below nearly bare | Rings of streaks round the shadow, closest at the throat |
 | drains into the throat | Orbit Drag takes angular momentum faster, so more matter crosses the last stable orbit and plunges -> matter crowding at the mouth and a stream over its rim | `fieldViscosity` 0.2 (0.15 a thinner one) | 8 s | The mouth lit bright, a stream pouring over its rim on the side coming toward the camera and fading down the wall | |
 | swings in from every side | Born slower than circular, every particle falls in on an ellipse -> strokes crossing the disc and pouring into the throat | `gridRideOrbit` 0.4 | 5 s | Streaks cut across the disc and pour into the throat over its whole near side, fading down the wall | |
-| lines the wall from mouth to hole | A flow told to fall, laid on the sheet: its path runs down the surface -> strokes down the wall, wound by its swirl | `fieldEnabled` false, `gridTilt` 66, `gridDepth` 2.8, `blackHoleY` 0.7, `flowA` 1.5, `flowACount` 9000, `flowAFrom` 9, `flowATo` 0.8, `flowASpread` 6, `flowASwirl` 0.7, `flowALife` 8, `flowATrail` 0.6, `flowASize` 1.2 | said, 0 | The wall lined from the mouth to the hole, all the way round, turning as it goes | |
+| lines the wall from mouth to hole | A flow told to fall, laid on the sheet: its path runs down the surface -> strokes down the wall, wound by its swirl | `fieldEnabled` false, `cameraPitch` -66, `gridDepth` 2.8, `cameraMoveUp` 2.5, `flowA` 1.5, `flowACount` 9000, `flowAFrom` 9, `flowATo` 0.8, `flowASpread` 6, `flowASwirl` 0.7, `flowALife` 8, `flowATrail` 0.6, `flowASize` 1.2 | said, 0 | The wall lined from the mouth to the hole, all the way round, turning as it goes | |
 | rings the mouth of the well | A flow told to circle at 4 radii, laid on the sheet -> strokes round the mouth | with the row above, `flowB` 1.5, `flowBCount` 3000, `flowBFrom` and `flowBTo` 4, `flowBSpread` 1, `flowBSwirl` 1, `flowBLife` 10, `flowBTrail` 0.9 | said, 0 | A bright ring lying on the sheet round the mouth | |
 
 The stream lies on one side of the mouth because matter near the last stable orbit moves at half the speed
@@ -152,12 +152,10 @@ nearly dark, and it fades down the wall as Redshift takes its light and Far Cloc
 (knobs/space-grid.md, "Particles on the sheet"). A flow on the sheet needs `gridRide` 1 and
 `lensingEnabled` false and nothing else of the setup: it is said, so it has no far end to come back from.
 
-In 3D (what each place of the camera shows of the sheet: knobs/three-d.md, "The sheet seen by the 3D
-camera"):
+From any side:
 
-- `cameraPitch` -66 sees the sheet, and the field, as `gridTilt` 66 does with 3D off.
-- The matter on the sheet stands where the sheet lies, as with 3D off (seen at `cameraYaw` 40,
-  `cameraPitch` -42, `fieldViscosity` 0.15). A flow lines the well: `flowA` 1.5, `flowAFrom` 8, `flowATo`
+- The matter on the sheet stands where the sheet lies (seen at `cameraYaw` 40, `cameraPitch` -42,
+  `fieldViscosity` 0.15). A flow lines the well: `flowA` 1.5, `flowAFrom` 8, `flowATo`
   1, `flowASpread` 6, `flowALife` 8, `flowASwirl` 0.4, `flowATrail` 0.6, `flowASize` 1.2 at `cameraPitch`
   -40 lines it from its mouth to the hole, all the way round, from the first frame (at `gridDepth` 2.4).
   Sweep `flowACount` every second (5000, 10000, 20000, 40000) at the shot's framing and take the count at

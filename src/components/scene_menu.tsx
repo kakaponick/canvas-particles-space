@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { Anchor, ArrowRightFromLine, ArrowUpFromLine, ClipboardPaste, Copy, Crosshair, Focus, Keyboard, Link2, MapPin, MousePointer2, Pause, Play, Rotate3d, RotateCcw, SlidersHorizontal, SquareDot } from 'lucide-react'
+import { Anchor, ArrowRightFromLine, ArrowUpFromLine, ClipboardPaste, Copy, Crosshair, Focus, Keyboard, Link2, MapPin, MousePointer2, Pause, Play, RotateCcw, SlidersHorizontal, SquareDot } from 'lucide-react'
 import { markUsed, sayOverScene, sceneHand, useScenePointerStore, type ViewSide } from '../store/scene_pointer_store'
 import { useParticleStore } from '../store/particle_store'
 import { activePresetOf, usePresetStore } from '../store/preset_store'
@@ -65,7 +65,6 @@ const frameHole = () => {
 function SceneMenu () {
   const menu = useScenePointerStore(state => state.menu)
   const following = useParticleStore(state => state.blackHoleFollowing)
-  const threeD = useParticleStore(state => state.threeD)
   const paused = useParticleStore(state => state.isPaused)
   const home = usePresetStore(state => activePresetOf(state).settings)
   const away = useParticleStore(state => !cameraAtHome(state, home))
@@ -158,7 +157,6 @@ function SceneMenu () {
       { label: 'Put the hole here', icon: <MapPin />, run: done(() => sceneHand.putHole?.(menu.x, menu.y)) },
       { label: 'Frame the hole', icon: <Focus />, keys: 'F', run: done(frameHole) },
       ...(away ? [{ label: 'Reset view', icon: <RotateCcw />, keys: 'Home', run: done(() => sceneHand.resetView?.()) }] : []),
-      { label: threeD ? 'Turn 3D View off' : 'Turn 3D View on', icon: <Rotate3d />, run: done(() => useParticleStore.setState({ threeD: !threeD })) },
       { label: 'Look from the front', icon: <SquareDot />, keys: '1', run: done(() => lookFrom('front')) },
       { label: 'Look from the side', icon: <ArrowRightFromLine />, keys: '3', run: done(() => lookFrom('right')) },
       { label: 'Look from the top', icon: <ArrowUpFromLine />, keys: '7', run: done(() => lookFrom('top')) },
@@ -166,7 +164,7 @@ function SceneMenu () {
       { label: 'Copy the view', icon: <Copy />, run: done(copyView) },
       { label: 'Paste a view', icon: <ClipboardPaste />, run: done(pasteView) },
       { label: 'Copy a link to this view and setup', icon: <Link2 />, run: done(copySetupLink) },
-      { label: threeD ? '3D View settings' : 'Camera settings', icon: <SlidersHorizontal />, run: open(threeD ? 'three-d' : 'camera') },
+      { label: '3D View settings', icon: <SlidersHorizontal />, run: open('three-d') },
       { label: 'Every control', icon: <Keyboard />, keys: '?', run: done(() => useWorkspace.getState().setControls(true), false) }
     ]
 

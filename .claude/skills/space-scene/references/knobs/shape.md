@@ -8,7 +8,7 @@ stands dark. Where it stands is said; its gathering takes `shapeGather` seconds.
 | The two shapes (text, path: or image:; empty is the field) | `shapeA`, `shapeB` |
 | How much it holds, of what share of the field, from how far | `shape`, `shapeShare`, `shapeReach` |
 | From A to B | `shapeMorph`, `shapeStagger`, `shapeShuffle` |
-| Place, height, turn, depth, facing in 3D | `shapeX`, `shapeY`, `shapeSize`, `shapeTurn`, `shapeDepth`, `shapeFace` |
+| Place, height, turn, depth, facing the camera | `shapeX`, `shapeY`, `shapeSize`, `shapeTurn`, `shapeDepth`, `shapeFace` |
 | Settling | `shapeGather`, `shapeBounce`, `shapeCore` |
 | Grain | `shapeSpread`, `shapeStir`, `shapeStirRate`, `shapeStirSpread`, `shapeStirRateSpread`, `shapeStirClockwise` |
 

@@ -63,6 +63,9 @@ function standIn (width, height, calls = null, units = null) {
   return gl
 }
 
+// The camera straight on and still: it looks along the line of flight, and the scene's own axes are the picture's
+export const AT_REST = { cameraYaw: 0, cameraPitch: 0, cameraFloat: 0 }
+
 /**
  * The scene made from the page's defaults with `settings` over them on a view of `width` by `height` CSS
  * pixels, its programs built and its hole placed, before its first step; and the input it was made from.

@@ -1,6 +1,7 @@
 # The cosmic web
 
-Drawn flat round the sky's centre, under the grid, in 3D as with 3D off: nothing at these scales bends it.
+Drawn flat round the sky's centre, under the grid: nothing at these scales bends it, and no turn of the camera
+moves it.
 
 Keys: `cosmicWeb`, `cosmicWebColor`, `cosmicWebCell`, `cosmicWebWidth`, `cosmicWebAge`, `cosmicWebGalaxies`,
 `cosmicWebSize`, `cosmicWebHole`, `cosmicWebFill`, `cosmicWebClusters`, `cosmicWebVoids`, `cosmicWebSuper`,

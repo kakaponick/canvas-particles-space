@@ -12,8 +12,9 @@ film({
   seed: 5,
   warmup: 10,
   settings: {
-    // The flat mode: the sheet's camera is gridTilt, which works only there
-    threeD: false,
+    cameraYaw: 0,
+    cameraPitch: 0,
+    cameraFloat: 0,
     blackHoleSize: 17,
     blackHoleX: 0.5,
     blackHoleY: 0.5,
@@ -22,7 +23,6 @@ film({
     gridSheet: 0.9,
     gridColor: '#7fa8ff',
     gridLine: 3,
-    gridTilt: 0,
     gridDepth: 6,
     gridRings: 40,
     gridSpokes: 24,

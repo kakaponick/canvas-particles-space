@@ -12,7 +12,8 @@
 film({
   size: '1080p', fps: 60, seed: 12,
   settings: {
-    threeD: false, fieldEnabled: false,
+    // From the sheet's side, turned over so that the wells hang down, the outline ringing clear of the sheet
+    cameraYaw: 0, cameraPitch: 10, cameraRoll: 180, cameraFloat: 0, fieldEnabled: false,
     blackHoleSize: 14, blackHoleSpin: 0.8, spinTilt: 120, spinAxis: 0,
     companionSize: 0.33, companionDistance: 3.4, companionSpeed: 0.15, companionWaves: 13,
     companionOwnSpin: 0.6, companionSpinTilt: 90, companionSpinAxis: 90,

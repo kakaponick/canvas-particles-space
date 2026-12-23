@@ -66,12 +66,11 @@ On the scene:
 - **Mouse movement**: the black hole follows your cursor with inertia
 - **Click**: set a following black hole down where it is; a click on an anchored black hole picks it up
   again, and a click beside it moves nothing
-- **Drag**: with 3D View on, circle the camera round the black hole, wherever the hole stands; with it off,
-  slide a zoomed-in picture. The right or the middle button slides the view in both, and so does Shift with a
-  drag off the hole: it moves the 3D camera across and up
+- **Drag**: circle the camera round the black hole, wherever the hole stands. The right or the middle button
+  slides the view, and so does Shift with a drag off the hole: it moves the camera across and up
 - **Drag the black hole**, once it is anchored, to a new place: with Shift along one line; it holds on to the
   middle of the frame unless Alt is held. **Drag its edge** to size it
-- **Wheel**: zoom toward the pointer; in 3D, out past the whole picture, the camera backs away. Turned
+- **Wheel**: zoom toward the pointer; out past the whole picture the camera backs away. Turned
   sideways it slides the view. With Shift it changes Base Speed (up is faster), with Alt the black hole's
   size
 - **Double-click**: zoom in on that point; on the black hole, frame it in the middle of the view
@@ -79,17 +78,16 @@ On the scene:
   click of the middle button puts the view back where the preset in use has it
 - **The controls over the scene**, at the foot of its right side: a gizmo of the scene's three axes (drag it
   to turn the camera, press an end to look from that side) with a step of the turn on each side, and buttons
-  for 3D View, the hole's following, zooming, framing the hole, going back to the view before and putting
+  for the hole's following, zooming, framing the hole, going back to the view before and putting
   the view back where the preset has it. They step aside for a card that floats over their place; on a
-  narrow screen they fold to the gizmo, 3D View and the hole's following, with a button that brings out the
+  narrow screen they fold to the gizmo and the hole's following, with a button that brings out the
   rest. An arrow at the frame's edge points to a black hole that is off the screen, and frames it when
   pressed
-- **Touch**: swipe to circle the camera, or with 3D View off to slide a zoomed-in picture; drag the black
-  hole with a finger; two fingers pinch to zoom and carry a zoomed-in picture, and in 3D twist to roll it; a
+- **Touch**: swipe to circle the camera; drag the black
+  hole with a finger; two fingers pinch to zoom, carry a zoomed-in picture and twist to roll it; a
   double tap zooms in on that point, or frames the hole; press and hold for the scene's menu
-- **Keyboard**: Tab reaches the scene first. With the focus on it the arrow keys circle the camera, or with
-  3D View off pan a zoomed-in picture; plus and minus zoom; I J K L slide the view; F frames the black hole;
-  1, 3 and 7 show it from the front, the side and the top in 3D, with Shift from the other side; Home puts
+- **Keyboard**: Tab reaches the scene first. With the focus on it the arrow keys circle the camera; plus and minus zoom; I J K L slide the view; F frames the black hole;
+  1, 3 and 7 show it from the front, the side and the top, with Shift from the other side; Home puts
   the view back where the preset has it; Backspace goes back to the view before, and with Shift forward
   again. W A S D move the black hole and the square brackets size it; Enter or Space sets it down or lets it
   follow the pointer; C puts it in the middle; Page Up and Page Down raise and lower Base Speed. Shift makes
@@ -166,11 +164,10 @@ and meaning; `window.space.describe()` reads the same text. The groups:
   browser. Every length around the hole is in black hole radii, so Black Hole Size alone scales it
 - **Playback**: Scene Motion (freeze the scene), **FPS Limit** (AUTO follows the display, or a cap of 30-240;
   motion speed does not depend on the frame rate) and FPS Counter
-- **3D View**: the ON/OFF switch at the head of the section. The field becomes a column of particles flowing
+- **3D View**: where the camera stands. The field is a column of particles flowing
   through space past the black hole, stepped with gravity along the true distance, and a camera circles the
-  hole: **Orbit Angle** around it, **Elevation** above or below it, **Auto Orbit** in degrees a second. With 3D
-  off the scene is this camera at rest, straight on, so the switch there changes nothing; elsewhere it is a cut.
-  The section holds only what 3D reads: what stands in front of the holes is the Black Hole's, matter drawn where
+  hole: **Orbit Angle** around it, **Elevation** above or below it, **Auto Orbit** in degrees a second.
+  What stands in front of the holes is the Black Hole's section, matter drawn where
   the rays show it the lens's. The shadow, ring and
   lens look the same from every side, as a non-rotating hole's do; the orbiting stars, the second black hole, the
   sky and the space sheet turn with the camera (the sheet fades out as the camera comes level with it)
@@ -205,11 +202,11 @@ and meaning; `window.space.describe()` reads the same text. The groups:
   around the black hole, so they move and grow with it. **Orbit Size**, **Eccentricity** and **Orbit Speed**
   (its sign is the direction) shape them; a star that crosses the Event Horizon lights the photon ring
 - **Space Grid**: grids for explaining curved space, each off until its brightness is above 0. **Sheet** is a
-  grid seen at an angle (**Sheet Tilt**) and dented where the black hole sits (**Well Depth**) by how much time
-  is slowed there; gravitational waves ripple through it. **Lattice** is the same law in three dimensions:
+  grid in the hole's equator, which the camera sees at a slant by its **Elevation**, dented where the black
+  hole sits (**Well Depth**) by how much time is slowed there; gravitational waves ripple through it. **Lattice** is the same law in three dimensions:
   lines along all three axes around the black hole, drawn in towards it (**Lattice Pull**) by how much time is
   slowed at each node, with a cell of **Lattice Spacing** black hole radii; it is seen through the lens and is
-  made for 3D View, where the camera circles it. **Lensed Grid** is a flat grid on the sky read through the
+  made for the camera that circles it. **Lensed Grid** is a flat grid on the sky read through the
   lens, so it shows what the lens does
 - **Background Stars**: brightness, density and spacing
 
@@ -352,10 +349,10 @@ src/
 │   ├── scene.ts                 # The scene apart from the page: one frame from its inputs
 │   ├── particle_simulation.ts   # The particle field as it is born, and the numbers a step is given
 │   ├── field_step.ts            # The field's step, a vertex shader: its door, its main and the join of its parts
-│   ├── step_*.ts                # The step's parts: the laws, the loops (flat, 3D, the sheet, a shape), the gas,
+│   ├── step_*.ts                # The step's parts: the laws, the loops (space, the sheet, a shape), the gas,
 │   │                            # the magnetic field, births, light, the stroke, its numbers and the record
 │   ├── field_feedback.ts        # The field's buffers on the graphics card, the step's pass, the ring's light
-│   ├── camera_pose.ts           # The 3D camera: where it stands and looks
+│   ├── camera_pose.ts           # The camera: where it stands and looks
 │   ├── particle_renderer.ts     # WebGL passes: trails, particles, orbits, composite, space sheet
 │   ├── webgl_shaders.ts         # The door to the GLSL sources and to gl_program.ts, the making of a program
 │   ├── composite_shader.ts      # The composite pass, joined from composite_sky, _grid, _lens, _bodies, _show, _film

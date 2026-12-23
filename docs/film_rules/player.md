@@ -130,19 +130,19 @@ panel): what a viewer of any video player reaches for is there and works as it d
 
 ## The viewer's camera
 
-- **A drag on a 3D film or W A S D turn its camera round the hole** as the page's 3D camera turns (`setLook`
+- **A drag on a film or W A S D turn its camera round the hole** as the page's camera turns (`setLook`
   adds the turn to Orbit and Elevation after the tracks). Playing, it eases back to the film's own a moment
   after the last turn (at once with reduced motion, or with R); paused, it stays until play or R.
 - **The turn only sees the scene**: the particles go on as they would, so a seek, a save or a turn back finds
   the film's own frames, and with no turn a render's arithmetic is unchanged.
 - **A globe turns the same way** (`setLook` hands the turn to `drawGraphics`). A reel gives the turn to its
-  film clips; a fractal film and a flat camera have none (`looks`).
+  film clips; a fractal film has none (`looks`).
 - **Every particle film zooms** by a pinch, the wheel or + and - (`zoomFilm`), multiplying the camera's Zoom
   after the tracks and growing a globe on the frame; a fractal film keeps its own zoom.
 - **The zoom goes in to 8 times and out no wider than the frame at Zoom 1**, since the composite reads the
   scene beyond the frame's edge mirrored and a wider frame shows the picture folded; its floor is the film's
   Zoom where the wheel turns, so it never turns where nothing moves.
-- **The zoom and a globe's turn stay where the viewer left them** (`holds`) until R or `ResetViewButton`; a 3D
+- **The zoom and a globe's turn stay where the viewer left them** (`holds`) until R or `ResetViewButton`; the
   camera's turn still eases back.
 - **A drag ends only when its own element lost the finger** (`event.target === event.currentTarget` on
   `lostpointercapture`, which bubbles), or every finger's drag ends after its first move while the mouse's

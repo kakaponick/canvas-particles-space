@@ -85,7 +85,7 @@ interface FilmState {
   seekTo: number | null
   seekDone: number
   sound: FilmSound
-  // The frame on screen has a 3D camera or a globe the viewer can turn, a camera to zoom, a globe that holds
+  // The frame on screen has a camera or a globe the viewer can turn, a camera to zoom, a globe that holds
   // the viewer's turn, and the viewer has it turned or zoomed now
   looks: boolean
   zooms: boolean

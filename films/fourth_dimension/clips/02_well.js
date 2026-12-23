@@ -5,10 +5,10 @@
 // is the rings crowding toward the centre, W the line between an outer circle and an inner one. A flat
 // creature of the sheet knows only that it slides inward; then the sheet gets its third dimension back, a
 // lattice of space, and the lattice is drawn inward too, into a fourth.
-// It is one move of one camera from the hole to the lattice: gridTilt is that camera, the sheet is drawn in
+// It is one move of one camera from the hole to the lattice (cameraPitch): the sheet is drawn in
 // rings (gridRings), the particles lie on it (gridRide), and what is drawn over it is laid on it by the
 // film's places on the sheet ({ sheet }) and in the space round the hole ({ space }), which the scene sees
-// through the camera it sees the sheet by.
+// through its own camera.
 // The narration sets the pace, as in clip 1 (fourth_dimension_ladder.js says how).
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/fourth_dimension/clips/02_well.js out.jpg - --input films/voice/fourth_dimension_lines.json
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, opening, drive, input */
@@ -28,8 +28,6 @@ film({
   fps: 60,
   seed: 5,
   settings: {
-    // 3D off: gridTilt turns the camera at rest round the hole to see the sheet, and works only there
-    threeD: false,
     blackHoleSize: 8,
     numParticles: 40000,
     // What falls toward the hole keeps most of the speed gravity gives it and is swung round: a bright ring
@@ -62,11 +60,10 @@ film({
     orbitStarSize: 3,
     gridColor: GRID,
     gridCell: 4,
-    gridTilt: 0,
     gridDepth: 0,
     gridRings: 40,
-    // The field is born round the hole, which stands low in the frame over a tilted sheet: fed from the
-    // frame's centre, the well would fill on one side only
+    // The hole stands low in the frame over a tilted sheet: the field is born round it, so the well fills on
+    // every side, and the camera circles it where it stands
     fieldAtHole: 1,
     gridSpokes: 24,
     // The sheet is a disc of space round the well, as a textbook draws it, so nothing of it lies under the hole
@@ -76,7 +73,8 @@ film({
     gridLatticeWarp: 0,
     gridLatticeLine: 2,
     cameraYaw: 0,
-    cameraPitch: 0
+    cameraPitch: 0,
+    cameraFloat: 0
   }
 })
 set({ fade: 0 })
@@ -167,7 +165,7 @@ const track = keys => second => {
 
 // One camera move from here to the lattice: the picture of the hole we have tips over into the textbook
 // well, the camera goes down the well, rises over it, nods to it, comes down beside a creature of the
-// sheet. So the seconds of every line are worked out first, and the tilt, the well's depth and the hole's
+// sheet. So the seconds of every line are worked out first, and the camera, the well's depth and the hole's
 // place follow them
 const long = (name, guess) => lines[name] ?? guess
 const SHEET = now()
@@ -195,10 +193,11 @@ const lookAt = tCreature + heard('creature', 'look', 6.4) - 0.6
 const slideAt = tCreature + heard('creature', 'slides', 12.7) - 0.5
 const FLAT = 1.4
 
-const tilt = track([
-  [SHEET, 0], [tipAt, 0], [tipAt + TIP, 68], [riseAt, 68], [riseAt + RISE, 0],
-  [nodAt, 0], [nodAt + 1.8, 44], [nodBack, 44], [nodBack + 2.2, 0],
-  [lookAt, 0], [lookAt + 3, 64], [slideAt, 64], [slideAt + 3.2, 54], [tWe, 54], [tWe + FLAT, 0]
+// The camera's elevation: 0 straight over the sheet, below 0 down beside it
+const pitch = track([
+  [SHEET, 0], [tipAt, 0], [tipAt + TIP, -68], [riseAt, -68], [riseAt + RISE, 0],
+  [nodAt, 0], [nodAt + 1.8, -44], [nodBack, -44], [nodBack + 2.2, 0],
+  [lookAt, 0], [lookAt + 3, -64], [slideAt, -64], [slideAt + 3.2, -54], [tWe, -54], [tWe + FLAT, 0]
 ])
 const depth = track([
   [SHEET, 0], [wellAt, 0], [wellAt + 2.8, 6, 'out'], [tDown, 6], [tDown + 3.4, 10],
@@ -210,7 +209,7 @@ const holeY = track([
   [lookAt, 0.5], [lookAt + 3, 0.68], [tWe, 0.68], [tWe + FLAT, 0.5]
 ])
 meanwhile(() => {
-  drive({ gridTilt: s => tilt(SHEET + s), gridDepth: s => depth(SHEET + s), blackHoleY: s => holeY(SHEET + s) }, tWe + FLAT - SHEET)
+  drive({ cameraPitch: s => pitch(SHEET + s), gridDepth: s => depth(SHEET + s), blackHoleY: s => holeY(SHEET + s) }, tWe + FLAT - SHEET)
 })
 
 const part = value => +value.toFixed(4)
@@ -443,10 +442,10 @@ shot('we are that creature', () => {
   // It gets its third dimension back: the camera swings off the line of flight and the grid is a lattice
   at(Math.max(tWe + heard('we', 'three', 3) - 1.3, tWe + FLAT + 0.05), () => {
     // The swing of the camera is a cut for the trails: streaked, every particle near the hole would cross the frame
-    set({ threeD: true, cameraCutTurn: 0, depthFade: 1, minOpacity: 0.02, particleSize: 3, particleSizeMin: 0.3 })
+    set({ cameraCutTurn: 0, depthFade: 1, minOpacity: 0.02, particleSize: 3, particleSizeMin: 0.3 })
     // In space nothing swings the matter round: it falls toward the hole from every side, along the lines
     // the lattice is about to be drawn in by
-    to({ cameraYaw: 30, cameraPitch: 16, gridLattice: 1, ...FALLING }, 2.8)
+    to({ cameraYaw: 30, cameraPitch: 16, cameraFloat: 0.3, gridLattice: 1, ...FALLING }, 2.8)
     at(now() + 0.2, () => { set({ cameraCutTurn: 0.35 }) })
   })
   wait(Math.max(spoken + 0.9, FLAT + 3))

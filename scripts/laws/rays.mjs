@@ -774,7 +774,7 @@ export default function rays ({ law, waiting }, m) {
     const { SHADOW_RADII } = m.units
     const { discShift } = m.disc_trace
     const { SCREEN_GAMMA } = m.shift_light
-    const scene = { fieldEnabled: false, cameraFloat: 0, threeD: true, gravityRedshift: 1, particleBeam: 4 }
+    const scene = { fieldEnabled: false, cameraFloat: 0, gravityRedshift: 1, particleBeam: 4 }
     // A flow drawn as lines, not traced, so the lines' programs are sent their numbers
     const flows = { flowA: 1, flowACount: 300, flowAFrom: 4.5, flowATo: 1.2, flowAThick: 0, flowTrace: 0 }
     const start = 1 / frameOf(m, scene).composite.traceU
@@ -2723,7 +2723,7 @@ export default function rays ({ law, waiting }, m) {
     // axis makes it farther than its depth
     const focal = 960
     let gap = 1
-    for (const [name, over] of [['Size 30%', { blackHoleSize: 30 }], ['the default hole, Size 8%', {}], ['Size 8% with the 3D camera 6 radii nearer', { threeD: true, cameraMoveIn: 6 }],
+    for (const [name, over] of [['Size 30%', { blackHoleSize: 30 }], ['the default hole, Size 8%', {}], ['Size 8% with the camera 6 radii nearer', { cameraMoveIn: 6 }],
       ['Size 2%', { blackHoleSize: 2 }], ['Size 0.3%', { blackHoleSize: 0.3 }]]) {
       const { composite } = frameOf(m, { fieldEnabled: false, cameraFloat: 0, ...over })
       const slant = Math.hypot(1, (composite.holeX - 960) / focal, (composite.holeY - 540) / focal)

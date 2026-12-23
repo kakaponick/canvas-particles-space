@@ -1,7 +1,7 @@
 // GW150914, the first gravitational wave ever heard: two black holes of 36 and 29 solar masses, 1.3 billion
 // light years away, merged on 14 September 2015. The companion is 29/36 of the main hole, so its size is
 // 0.8. The gap closes by the real inspiral law, r ∝ (t_merge − t)^¼, so the pair lingers wide and plunges
-// in the last seconds. The camera rides the smaller hole, swings into 3D over the sheet, and is above it
+// in the last seconds. The camera rides the smaller hole, rises off the sheet's side to straight above it, swings round, and is above it
 // when the merger folds the sheet into spiral arms.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/gw150914/gw150914.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/gw150914/gw150914.js films/gw150914/out/gw150914.mp4
@@ -9,11 +9,10 @@
 film({
   size: '1080p', fps: 60, seed: 15, preset: 'Schwarzschild', warmup: 4,
   settings: {
-    // 3D off: the camera at rest sees the field straight on and the sheet under it at gridTilt
-    threeD: false,
     blackHoleSize: 7, companionSize: 0.8, companionDistance: 12, companionSpeed: 3, companionWaves: 3,
-    gridSheet: 0.6, gridTilt: 66, gridDepth: 3, gridWaveLift: 12, baseBrightness: 1, starsBrightness: 1.6,
-    cameraYaw: 0, cameraPitch: 0
+    gridSheet: 0.6, gridDepth: 3, gridWaveLift: 12, baseBrightness: 1, starsBrightness: 1.6,
+    // From the sheet's side, held still
+    cameraYaw: 0, cameraPitch: -66, cameraFloat: 0
   }
 })
 
@@ -38,14 +37,13 @@ shot('riding the smaller one', () => {
   caption('Каждый оборот пары даёт два гребня волны', 6, note)
   to({ cameraPair: 1 }, 2.5)
   wait(2.5)
-  // The sheet comes face on as the camera pulls back, so 3D comes on where the camera at rest stands
-  to({ cameraPair: 0, cameraZoom: 1, gridTilt: 0 }, 2)
+  // The camera rises to straight above the sheet as it pulls back
+  to({ cameraPair: 0, cameraZoom: 1, cameraPitch: 0 }, 2)
 })
 
 shot('into space', () => {
-  set({ threeD: true })
   meanwhile(() => {
-    to({ cameraPitch: 32 }, 4)
+    to({ cameraPitch: 32, cameraFloat: 0.3 }, 4)
   })
   drive({ cameraYaw: (s, u) => 150 * (u * u * (3 - 2 * u)) }, 15)
 })

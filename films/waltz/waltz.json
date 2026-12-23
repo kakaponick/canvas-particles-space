@@ -4,7 +4,8 @@
   "size": "vertical",
   "seed": 8,
   "settings": {
-    "threeD": false,
+    "cameraYaw": 0,
+    "cameraFloat": 0,
     "blackHoleSize": 7,
     "baseSpeed": 0,
     "gravityReach": 16,
@@ -32,11 +33,11 @@
       [26, 5],
       [30, 0, "in"]
     ],
-    "gridTilt": [
-      [0, 40],
-      [12, 55],
-      [24, 70],
-      [34, 62]
+    "cameraPitch": [
+      [0, -10],
+      [12, -18],
+      [24, -26],
+      [34, -18]
     ]
   }
 }

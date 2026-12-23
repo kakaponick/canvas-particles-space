@@ -22,7 +22,7 @@ measure (words over the scene's own bright matter, a label too far from what it 
 ## How you read
 
 1. For each clip, read its script first: `LINES` (what the narrator says in each shot), the comments above
-   each `shot(...)` (what the shot means to show), the settings (`threeD`, the camera, the sheet). Hold one
+   each `shot(...)` (what the shot means to show), the settings (the camera, the sheet). Hold one
    sentence per shot: what the viewer must understand from the picture.
 2. Read every sheet of the clip in order. Look at each frame as a viewer at full screen would, then compare
    it with the next: what moved, appeared, vanished, jumped. The tiles touch with no gap, so a line that
@@ -59,7 +59,7 @@ measure (words over the scene's own bright matter, a label too far from what it 
    amounts of space), a label naming the wrong thing, a status label (KNOWN PHYSICS, GEOMETRY, HYPOTHESIS,
    OPEN QUESTION) that does not fit the claim. Major.
 6. **The camera fakes a move.** An approach done by magnifying the picture (`cameraZoom` keyed in a track)
-   where the operator asked for the camera to fly in: in 3D the camera moves (`cameraMoveIn`, `cameraPitch`,
+   where the operator asked for the camera to fly in: a flying camera moves (`cameraMoveIn`, `cameraPitch`,
    `cameraLook*`). A jump of the hole or the camera between two frames of one shot with no cut meant. Major.
 7. **Words that do not read.** Captions overlapping each other, the subject or the frame's edge; text over a
    bright area without a plate; letters too small to read at 1080p; a caption that stays after its subject

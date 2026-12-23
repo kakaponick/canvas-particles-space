@@ -296,7 +296,6 @@ for (const [key, spec] of Object.entries(SLIDERS)) {
     const parsed = attempt(`the real value of ${key}`, () => parseSettings({ [key]: spec.real }, ALL_SETTING_KEYS))
     if (parsed && parsed.next[key] !== spec.real) problem(`slider "${key}": its real value ${spec.real} is not one the slider can show (${spec.min}..${spec.max}, step ${spec.step})`)
   } else if (spec.real !== undefined && spec.real !== 'none') problem(`slider "${key}": its real value ${JSON.stringify(spec.real)} is neither a number nor 'none'`)
-  if (spec.mode !== undefined && spec.mode !== '3d' && spec.mode !== 'flat') problem(`slider "${key}": its mode ${JSON.stringify(spec.mode)} is neither '3d' nor 'flat'`)
   for (const entry of spec.gate ?? []) {
     for (const needed of readGate(entry)) {
       if (!gateable.includes(needed.key)) problem(`slider "${key}": its gate names "${needed.key}", which is no slider, switch, shape or text`)
@@ -689,7 +688,7 @@ if (switchedShapes) {
 }
 for (const key of choiceKeys) scriptPlan(`a script that sets the choice ${key}`, `set({ ${key}: 0 }); wait(1); set({ ${key}: ${JSON.stringify(SLIDERS[key].options[0])} }); wait(1)`)
 
-const chance = 'film({ seed: 9 }); for (let i = 0; i < 5; i++) { to({ cameraZoom: random(1, 4), gridTilt: Math.random() * 60 }, pick([1, 2])) }'
+const chance = 'film({ seed: 9 }); for (let i = 0; i < 5; i++) { to({ cameraZoom: random(1, 4), cameraPitch: Math.random() * 60 }, pick([1, 2])) }'
 if (JSON.stringify(attempt('a script with chance', () => writeFilm(chance))) !== JSON.stringify(attempt('a script with chance', () => writeFilm(chance)))) {
   problem('the same script with random() wrote two different films')
 }
@@ -1224,7 +1223,7 @@ let recipesPlanned = 0
     if (file === 'SKILL.md' && films.length < 3) problem(`only ${films.length} films of the skill's SKILL.md were read; update this check`)
   }
 
-  // What the plan tells: a knob whose gate or mode stays shut at every second of the film, set or moved, is
+  // What the plan tells: a knob whose gate stays shut at every second of the film, set or moved, is
   // inert, and one whose gate a track opens at some second is not; set() tells the same of the scene as it
   // stands. And a setting whose own track holds another value from the first frame
   const untold = (what, film) => {
@@ -1235,18 +1234,14 @@ let recipesPlanned = 0
     const plan = attempt(what, () => planFilm(film))
     if (plan && !plan.inert.some(each => each.key === key && each.because === because)) problem(`${what} is not told ${key} is inert (${because}): ${JSON.stringify(plan.inert)}`)
   }
-  inert('a film in 3D that tips the sheet as 3D off sees it', { duration: 4, settings: { gridSheet: 0.6, gridTilt: 65 } }, 'gridTilt', '3D off only')
-  inert('a film in 3D that moves the sheet as 3D off sees it', { duration: 4, tracks: { gridTilt: [[0, 30], [4, 70]] } }, 'gridTilt', '3D off only')
-  inert('a flat film that turns the 3D camera', { duration: 4, settings: { threeD: false }, tracks: { cameraYaw: [[0, 0], [4, 90]] } }, 'cameraYaw', '3D on only')
   inert('a film that rings a quiet hole\'s horizon', { duration: 4, settings: { ringdownAmplitude: 0.05 } }, 'ringdownAmplitude', 'needs ringing or companionSize')
   untold('a film whose pair merges and sets how far the hole it leaves is drawn out', { duration: 4, settings: { companionSize: 0.33, ringdownAmplitude: 0.05 } })
   inert('a film that colours a flow it never lights', { duration: 4, settings: { flowBColor: '#ff0000' } }, 'flowBColor', 'needs flowB')
-  untold('a flat film that tips its sheet', { duration: 4, settings: { threeD: false, gridSheet: 0.6, gridTilt: 65 } })
-  untold('a film that turns flat on a track and tips its sheet there', { duration: 4, tracks: { threeD: [[0, true], [2, false]], gridTilt: [[2, 30], [4, 70]] } })
-  untold('a film that turns to 3D on a track and turns its camera there', { duration: 4, settings: { threeD: false }, tracks: { threeD: [[0, false], [2, true]], cameraYaw: [[2, 0], [4, 90]] } })
   untold('a film that strikes the horizon on a track and sets how it rings', { duration: 4, settings: { ringdownAmplitude: 0.05 }, tracks: { ringing: [[0, 0], [1, 0, 'hold'], [4, 3, 'linear']] } })
-  const asked = attempt('set() in 3D of a knob 3D off reads', () => registries.inertIn(['gridTilt'], key => ({ ...defaults, threeD: true })[key]))
-  if (asked && !(asked.length === 1 && asked[0].because === '3D off only')) problem(`set({ gridTilt: 60 }) in 3D does not answer inert with because '3D off only': ${JSON.stringify(asked)}`)
+  inert('a film that moves a knob on a track whose gate it never opens', { duration: 4, tracks: { flowBSwirl: [[0, 0.3], [4, 1]] } }, 'flowBSwirl', 'needs flowB')
+  untold('a film that sees its sheet at a slant', { duration: 4, settings: { gridSheet: 0.6, cameraYaw: 0, cameraPitch: -65 } })
+  const asked = attempt('set() of a knob whose gate is shut', () => registries.inertIn(['ringdownAmplitude'], key => defaults[key]))
+  if (asked && !(asked.length === 1 && asked[0].because === 'needs ringing or companionSize')) problem(`set({ ringdownAmplitude: 0.05 }) in a quiet scene does not answer inert with because 'needs ringing or companionSize': ${JSON.stringify(asked)}`)
   told('a film whose settings give words its track never shows', { duration: 4, settings: { titleText: 'ONE', title: 1 }, tracks: { titleText: [[1, 'TWO']] } }, 'is never shown')
   told('a film whose settings give a number its track never shows', { duration: 4, settings: { cameraZoom: 3 }, tracks: { cameraZoom: [[1, 2], [3, 4]] } }, 'is never shown')
   untold('a film that opens on its track\'s key at second 0', { duration: 4, settings: { titleText: 'ONE', title: 1 }, tracks: { titleText: [[0, 'ONE'], [1, 'TWO']] } })
@@ -1306,7 +1301,7 @@ const claimsHeld = { default: 0, real: 0, end: 0 }
   // A value written as a percent of a slider that counts a share of one is read as that share
   const same = (written, percent, value) => Math.abs(written - value) < 1e-9 || (percent && Math.abs(written / 100 - value) < 1e-9)
   const within = (written, percent, spec) => [written, ...(percent ? [written / 100] : [])].some(value => value >= spec.min - 1e-9 && value <= spec.max + 1e-9)
-  // "the default" that names a value and not a thing ("the default size", "the default 3D camera")
+  // "the default" that names a value and not a thing ("the default size", "the default camera")
   const DEFAULT_WORD = String.raw`(?:\bby default\b|(?:\bthe |\bits |\()default\b(?=[,;:.)]|$| and\b))`
   const sliderNames = Object.keys(SLIDERS).sort((a, b) => b.length - a.length).join('|')
   const skillDir = path.join(here, '..')
@@ -1416,25 +1411,19 @@ if (process.argv.includes('--keys')) {
 }
 
 // What the Nature preset changes, and the looks it keeps: the stand-ins (real 'none') whose default still
-// draws. A knob draws while it is not 0 and every entry of its gate is open in Nature (readGate), in the mode
-// Nature is in; a gate says what the code needs as far as its spec says it, each held to the picture by
+// draws. A knob draws while it is not 0 and every entry of its gate is open in Nature (readGate); a gate says what the code needs as far as its spec says it, each held to the picture by
 // scripts/gates.mjs (C3)
 if (process.argv.includes('--nature')) {
   const isOn = value => value === true || (typeof value === 'number' && value !== 0) || (typeof value === 'string' && value !== '')
   const shown = (key, value) => SLIDERS[key] ? SLIDERS[key].format(value) : JSON.stringify(value)
   const named = key => `${key} (${SLIDERS[key]?.label ?? 'switch'}, ${SLIDERS[key]?.category ?? PLAIN_SETTING_CATEGORIES[key]})`
-  // What keeps a knob from acting in Nature: the entries of its gate that are shut, and the other mode
-  const waits = key => {
-    const spec = SLIDERS[key]
-    const shut = (spec?.gate ?? []).filter(entry => !readGate(entry).some(needed => isOn(nature[needed.key]) === needed.on))
-    const mode = spec?.mode && (spec.mode === '3d') !== Boolean(nature.threeD) ? [`the ${spec.mode === '3d' ? '3D' : 'flat'} mode`] : []
-    return [...shut, ...mode]
-  }
+  // What keeps a knob from acting in Nature: the entries of its gate that are shut
+  const waits = key => (SLIDERS[key]?.gate ?? []).filter(entry => !readGate(entry).some(needed => isOn(nature[needed.key]) === needed.on))
   const moved = Object.keys(nature).filter(key => JSON.stringify(nature[key]) !== JSON.stringify(defaults[key]))
   const acting = moved.filter(key => waits(key).length === 0)
   console.log(`Nature leaves Default in ${moved.length} keys, Default's value first; the gates of ${acting.length} are open in Nature as it stands:`)
   for (const key of acting) console.log(`  ${named(key)}: ${shown(key, defaults[key])} → ${shown(key, nature[key])}`)
-  console.log('and these wait for what their gate or mode names:')
+  console.log('and these wait for what their gate names:')
   for (const key of moved.filter(key => !acting.includes(key))) console.log(`  ${named(key)}: ${shown(key, defaults[key])} → ${shown(key, nature[key])}, until ${waits(key).join(' and ')}`)
   const standIns = sliderKeys.filter(key => SLIDERS[key].real === 'none')
   const draws = standIns.filter(key => nature[key] !== 0 && waits(key).length === 0)
@@ -1453,7 +1442,7 @@ if (problems.length > 0) {
 }
 console.log(`Every knob is within reach: ${sliderKeys.length} sliders (${choiceKeys.length} of them choices), ${switchKeys.length} switches, ${settingColorKeys.length} colours, ${shapeKeys.length} shapes, ${textKeys.length} text, ${otherKeys.length} other settings, ` +
   `${presetNames.length} presets. ` +
-  `Every slider says its unit (${new Set(Object.values(SLIDERS).map(spec => spec.unit)).size} units), ${Object.values(SLIDERS).filter(spec => spec.real !== undefined).length} say nature's value, ${Object.values(SLIDERS).filter(spec => spec.gate).length} what they need to act and ${Object.values(SLIDERS).filter(spec => spec.mode).length} the one mode they act in; a category's keys with unit, real and default are at most ${widestCategory.tokens} tokens (${widestCategory.id}). ` +
+  `Every slider says its unit (${new Set(Object.values(SLIDERS).map(spec => spec.unit)).size} units), ${Object.values(SLIDERS).filter(spec => spec.real !== undefined).length} say nature's value, ${Object.values(SLIDERS).filter(spec => spec.gate).length} what they need to act; a category's keys with unit, real and default are at most ${widestCategory.tokens} tokens (${widestCategory.id}). ` +
   `The scene reads ${sceneReads.length} settings, all of them settable; the knobs map names every one. ` +
   `A script says all of it in ${SCRIPT_WORDS.length} words. Every film of films/ plans (${filmsPlanned}). ` +
   `A fractal film falls into ${Object.keys(FRACTAL_TARGETS).length} targets in ${Object.keys(FRACTAL_PALETTES).length} palettes, ` +

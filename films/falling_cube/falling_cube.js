@@ -57,7 +57,7 @@ const until = second => wait(Math.max(0, second - now()))
 
 // ---- the hole and the camera's distance ----
 // Black Hole Size 8, the default, which films/fourth_dimension_pop/clips/10_more.js drops its solids at. The
-// 3D camera's circle is half the frame's long side over the shadow's radius from the hole (knobs/three-d.md):
+// camera's circle is half the frame's long side over the shadow's radius from the hole (knobs/three-d.md):
 // 11.1 radii, and the frame at zoom 1 is twice that wide there. Pan X is in radii of that frame (scene.ts,
 // the shadow's radius at Black Hole Size), and so are the frame's measures below: a point seen at a lateral
 // offset L, at a depth D from the camera, stands AWAY * L / D from the frame's middle
@@ -229,7 +229,6 @@ film({
   settings: {
     // The camera: 3D, circling the hole at the frame's middle, level with the fall, rolled half a turn, a
     // hand's sway (10_more.js)
-    threeD: true,
     fieldAtHole: 1,
     blackHoleX: 0.5,
     blackHoleY: 0.5,

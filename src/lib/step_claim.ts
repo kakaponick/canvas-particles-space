@@ -52,7 +52,7 @@ ${SHAPE_NUMBERS_GLSL}
 
   // The shape in the scene as the camera of the pose given row by row faces it: where its middle stands, and
   // a unit of its height across it, down it and toward its far side, the columns of "frame". It is laid on
-  // the screen at Depth of the black hole's, which is where it stands for the camera at rest (3D off), and
+  // the screen at Depth of the black hole's, which is where it stands for the camera at rest (Orbit Angle and Elevation 0), and
   // Face Camera turns it to face the camera as it stands
   void shapeFrame (vec4 pose0, vec4 pose1, vec4 pose2, out vec3 middle, out mat3 frame) {
     float depth = s_holeDepth * shape_depth;

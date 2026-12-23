@@ -56,16 +56,16 @@ plane's precession needs a spin on either hole and `companionPrecession` above 0
   both strengths against the approach: `companionWaves` 13.5 and `gridWaveLift` 32 while
   `companionDistance` leaves 6, down to 7.7 and 11 as it reaches 0 (`companionSize` 0.8). Held high to the
   end, the sheet round the merger breaks into spikes. Frame it wide and plain: `blackHoleSize` 3.5, square
-  cells (`gridCell` 3, `gridRings` 0), `gridTilt` 60, no particles (`films/fourth_dimension/clips/03_ripple.js`).
+  cells (`gridCell` 3, `gridRings` 0), `cameraPitch` -60, no particles (`films/fourth_dimension/clips/03_ripple.js`).
 - Crests seen while the pair still circles: two crests stand as far apart as light runs in half a turn, and a
   turn's time goes as the gap to the 1.5, so a wide pair sends long, low crests no lift raises without first
   folding the wells into needles. Bring the pair close instead, the Binary preset: `companionDistance` 2.2, a
   fifth past touching for `companionSize` 0.8 (a turn in 2.3 s, crests some 17 radii apart), `companionWaves`
-  13.5 and `gridWaveLift` 10, `gridCell` 3 at `gridTilt` 55, `companionSpeed` 1, ripples the whole sheet and
+  13.5 and `gridWaveLift` 10, `gridCell` 3 at `cameraPitch` -55, `companionSpeed` 1, ripples the whole sheet and
   keeps both shadows in sight. At `companionDistance` 4 (43 radii between crests) the sheet past the wells
   stands flat; at 2 and 1.9 the lines over the pair, lifted by the strain held at the orbit's edge, rise into a
   tent of white needles that hides the shadows, and so they do at 2.2 with `gridCell` 2.5 and `gridWaveLift` 12.
-  `gridTilt` 55 shows the spiral's crests across the sheet better than 66. Hole Clearing does not reach the
+  `cameraPitch` -55 shows the spiral's crests across the sheet better than -66. Hole Clearing does not reach the
   needles (`gridClearing` 3, or `gridClearingEdge` 7, drew the same needles): they are lines outside it. Close the
   clearing to 1.04 over the last 2.5 s before a merger: closed after it, a black pit stands round the merged
   hole.

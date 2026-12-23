@@ -13,7 +13,6 @@ Keys: the pull `gravityStrength`, `gravityFalloff`, `gravityReach`, `gravityRela
 `orbitalStrength`, `orbitalSwirlSpeed`, `orbitalSpinFollow`, `orbitalSpinFollowCurve`; the speed kept `gravityInertia`; the clock
 `gravityFarClock`; the hole's depth in the field `blackHoleDepth`.
 
-- One law with 3D on or off: 3D off is the 3D camera at rest, looking down the line of flight.
 - The picture is the same at any frame size, so a 720p tracer shows the 1080p film's orbits. The size is the
   mass: an orbit n radii out takes as many times longer as the hole is larger.
 - Orbital Force is the infalling stream's drag: it draws a particle toward the stream's speed, turning at
@@ -65,7 +64,7 @@ Keys: `blackHoleSpin`, `spinTilt`, `spinAxis`; the drag `frameDrag`, `frameDragF
 - The orbiting stars move by Kerr's law about the spin's axis at any `spinTilt`; `frameDrag` turns a tipped orbit's
   plane with the field's swirl (orbiting-stars.md).
 - The ring's bright side: `ringSpinFollow` 1 takes it from the spin, so the tilt, the axis, every move of the
-  3D camera and a merger's spin keep it right with no track. At `ringSpinFollow` 0, the default, a film drives
+  camera and a merger's spin keep it right with no track. At `ringSpinFollow` 0, the default, a film drives
   `ringSide` and `ringDoppler` along the tilt (craft/start.md, kerr_around): the approaching side at 180° plus
   `spinAxis`, its contrast growing as the sine of `spinTilt`. Under Follow Spin the contrast is still
   `ringDoppler` times that sine: `ringDoppler` 0.2, the default, leaves a fast spinner's ring nearly even,
@@ -94,7 +93,7 @@ Keys: `blackHoleX`, `blackHoleY`; `blackHoleFollowing`, `followFrequency`, `foll
 
 ## What stands in front of the holes
 
-Needs something nearer the camera than a hole, with 3D on or off.
+Needs something nearer the camera than a hole.
 
 Keys: `threeDFrontDepth`, `threeDFrontCurve`, `threeDFrontReach`, `threeDFrontReachBare`, `threeDFrontLetGo`,
 `threeDFrontWaves`; near a hole `threeDImage` (lensing.md, "Matter where the rays show it").

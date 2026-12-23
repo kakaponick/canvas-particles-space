@@ -77,7 +77,7 @@ film({
     // bottom tenth of the frame is the words': the head looks 9 degrees under the galaxy's middle, which
     // stands it 0.36 of the way down (knobs/three-d.md: a place off the middle moves as the camera circles,
     // a turned head holds)
-    threeD: true, cameraYaw: 0, cameraFloat: 0, cameraBank: 0, cameraZoom: 1, cameraLookPitch: -9, ...FIRST_FRAME,
+    cameraYaw: 0, cameraFloat: 0, cameraBank: 0, cameraZoom: 1, cameraLookPitch: -9, ...FIRST_FRAME,
     // Stars on black, the same sky in a preview and the render (knobs/stars.md), what the ending is left
     // with. They do not twinkle: that is air's, and its swing carried them over the glow's threshold, so
     // they flickered on and off as blobs. SKY keeps them points under the glow

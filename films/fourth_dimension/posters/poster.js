@@ -14,8 +14,9 @@ film({
   seed: 5,
   warmup: 10,
   settings: {
-    // The flat mode: the sheet's camera is gridTilt, which works only there
-    threeD: false,
+    cameraYaw: 0,
+    cameraPitch: -66,
+    cameraFloat: 0,
     // The well on the left half, the hole a quarter of the frame's height at its foot
     blackHoleSize: 12.5,
     blackHoleX: 0.28,
@@ -25,7 +26,6 @@ film({
     gridSheet: 0.6,
     gridColor: '#7fa8ff',
     gridLine: 2.5,
-    gridTilt: 66,
     gridDepth: 6,
     gridRings: 40,
     gridSpokes: 24,

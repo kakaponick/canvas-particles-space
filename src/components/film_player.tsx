@@ -43,7 +43,7 @@ const VOLUME_STEP = 0.05
 const TOUCH_SLOP = 8
 // Two taps of a finger this close in time are a double tap, in ms; a single tap waits this long to be sure
 const DOUBLE_TAP_MS = 280
-// Looking around a 3D film, as the page's 3D camera turns (particle_canvas.tsx, camera_keys.ts): a drag
+// Looking around a film, as the page's camera turns (particle_canvas.tsx, camera_keys.ts): a drag
 // turns it once it has gone this many pixels, by this many degrees a pixel; a key by these degrees
 const LOOK_DRAG_SLOP = 4
 const LOOK_DEGREES_PER_PIXEL = 0.3
@@ -180,7 +180,7 @@ const SHORTCUTS: ShortcutGroup[] = [
     ]
   },
   {
-    group: 'Camera of a 3D film, while it plays',
+    group: 'The film\'s camera, while it plays',
     keys: [
       { keys: ['W', 'A', 'S', 'D'], does: 'Turn the camera or a globe; or drag the film' },
       { keys: ['Shift'], does: 'With W A S D: a finer turn' },
@@ -319,7 +319,7 @@ function usePlayerKeys (toggleFullscreen: () => void, openShortcuts: () => void,
         releaseLook()
         return
       }
-      // The camera of a 3D film turns, and goes back to the film's a moment after the last key while it plays;
+      // The camera of a film turns, and goes back to the film's a moment after the last key while it plays;
       // a paused frame keeps the turn and is drawn again through it (createLivePlayer)
       const turn = LOOK_KEYS[key.toLowerCase()]
       if (((turn && state.looks) || (key.toLowerCase() === 'r' && (state.looks || state.zooms))) && state.saving === null) {
@@ -1402,7 +1402,7 @@ export function Stage () {
   const taps = useRef<{ at: number, timer: number, run: TapZone | null }>({ at: 0, timer: 0, run: null })
   useEffect(() => () => window.clearTimeout(taps.current.timer), [])
 
-  // A press on a 3D film that turns into a drag looks around: where it is now, and whether it has moved
+  // A press on a film that turns into a drag looks around: where it is now, and whether it has moved
   // far enough to be a drag, after which its click neither plays nor pauses
   const drag = useRef<{ id: number, x: number, y: number, turning: boolean } | null>(null)
   const dragged = useRef(false)
@@ -1437,7 +1437,7 @@ export function Stage () {
         return
       }
     }
-    // Any button turns the camera, the right one too, as on the page in 3D
+    // Any button turns the camera, the right one too
     drag.current = looks && onTheFilm(event) && (event.button === 0 || event.button === 2)
       ? { id: event.pointerId, x: event.clientX, y: event.clientY, turning: false }
       : null
@@ -1579,12 +1579,12 @@ export function Stage () {
         onLostPointerCapture={event => { if (event.target === event.currentTarget) endDrag(event) }}
         onClick={onPicture}
         onDoubleClick={onPictureDouble}
-        // The right button turns a 3D film's camera, so the browser's menu stays away from the film
+        // The right button turns a film's camera, so the browser's menu stays away from the film
         onContextMenu={looks ? (event) => event.preventDefault() : undefined}
         className={cn(
           'relative min-h-0 flex-1 select-none',
           !fullscreen && 'px-3 pb-3 pt-[60px]',
-          // A finger drags a 3D film round and two pinch a film's camera; on a fractal film the page keeps its
+          // A finger drags a film round and two pinch a film's camera; on a fractal film the page keeps its
           // own gestures
           looks || zooms ? 'touch-none' : 'touch-manipulation',
           turning ? 'cursor-grabbing' : looks && !hideControls && 'cursor-grab'

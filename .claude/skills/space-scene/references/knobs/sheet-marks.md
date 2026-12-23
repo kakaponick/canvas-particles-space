@@ -5,7 +5,7 @@ its surface and pose). The turn arrow and the rings need `blackHoleSpin` above 0
 `fieldKind` picks, a star (`neutronStar`) for its dipole or `magnet` above 0 for the jets'.
 
 They ride the camera, the well, the tilt and the body; a line behind the body hides inside its outline (the
-shadow, or `neutronSurface`), one nearer the camera in 3D passes in front.
+shadow, or `neutronSurface`), one nearer the camera passes in front.
 
 Keys: the path `lightPath`, `lightPathRun`, `lightPathSourceX`, `lightPathSourceY`, `lightPathObserverX`,
 `lightPathObserverY`, `lightPathSide`, `lightPathWidth`, `lightPathArrow`,
@@ -24,8 +24,8 @@ rings `dragRings`, `dragRingCount`, `dragRingInner`, `dragRingGap`, `dragRingPac
   the square root of their distance from the body.
 - The far side's path, bent further, is taken by a star's surface when source, body and observer stand nearly
   in a line; a side no ray reaches draws no path, and a caption at { light: ... } shows nothing.
-- `lightPathSide` with 3D off: light going right that passes the body on the side toward the camera, under it
-  on the screen, is -1.
+- `lightPathSide` at `cameraYaw` 0 and a `cameraPitch` below 0: light going right that passes the body on the
+  side toward the camera, under it on the screen, is -1.
 - `spinAxisLength` runs both ways from the centre: under a bottom caption its foot needs to end above the words,
   which `cameraY` below 0 lifts the hole for (films/yarn: -0.5 with Axis Length 4 at Zoom 4.4). Seen down the axis
   the turn arrow is a small ring off the hole's centre, by the camera's tilt from the axis.

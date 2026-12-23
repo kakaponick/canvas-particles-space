@@ -142,7 +142,6 @@ scene's pace, which is why those rows hold it.
   shift of its own taking the camera's climb (`climbed`, 8 slots and one `exp` on every pixel, 1.06 of the
   defaults); a struck hole's quadrupole bending the lensed light past 1.5 shadow radii (two branches the ringing
   opens, 114 slots, 9 divisions); the traced disc's gas a black body worked out in light, 1.05 to 1.07.
-- With 3D off the front layers draw as in 3D (**One engine**): 42 µs, 1.7%, on the integrated card.
 
 **Its cold compile** (`lab.mjs shaders`): the composite 9 to 38 s on the integrated card by its load. Every
 variant holds the lens, so none stands unchanged to read a change to the lens against. On the RTX the

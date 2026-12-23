@@ -9,7 +9,6 @@
     "blackHoleSize": 8,
     "blackHoleX": 0.5,
     "blackHoleY": 0.5,
-    "threeD": true,
     "cameraYaw": 0,
     "cameraPitch": 0,
     "flowA": 1.8,

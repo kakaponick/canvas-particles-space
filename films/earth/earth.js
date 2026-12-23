@@ -29,8 +29,7 @@ film({
     planetSunY: 0.35,
     planetNight: 0.04,
     planetParallax: 20,
-    // In 3D, so a finger circles the camera round the Earth; straight on, held still, it is the flat picture
-    threeD: true,
+    // Straight on and held still; a finger circles the camera round the Earth
     cameraYaw: 0,
     cameraPitch: 0,
     cameraFloat: 0,

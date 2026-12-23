@@ -40,15 +40,14 @@ Reads:
 - A hole's laws are three functions of its index (`step_bodies.ts`), which each loop over the holes calls, `stepSpace`'s and the floor's loop of a pair that moves or spins: its pull (`bodyPull`: Kerr's with the constants a piece opened with, which closes it, and s's pace, or Newton's with relativity's term less a growing space's push), its turn of space as a piece opens (`bodyTurn`: the constants, their pull and the speed the turn carries the body round at) and what it takes (`bodyTakes`, at its capture radius); its shadow and capture radius are `bodyShadow` and `bodyCapture`. The stars read the same bodies as a list of rows on the main thread (`StarBody` of `orbiters.ts`, filled in place by `stepStars` of `scene.ts`), each one's law laid from its row by one text (`layBody`).
 - The holes' own speeds (`holeVelX`..`companionVelZ`, the table's `velX`..`velZ`) come from where they stood at the last step.
 
-## One step: 3D off is the camera at rest
+## One step in space
 
-- `stepSpace` (`src/lib/step_space.ts`) steps the field in space, with 3D on or off: the holes are points (`holeWorldX`..`companionWorldZ`); gravity follows the true distance and ends at Gravity Reach's sphere; the horizon is a sphere (`respawnBeyondSphere`); the spin's drag turns space about the axis as it stands; Orbital Force swirls about the axis `advance` hands (`swirlX`..`swirlZ`: the line of flight turned to the spin's axis by Swirl Follows Spin); a blast that bears the field (`blastBirth`) reveals a sphere round the hole (`fromBlast`); Inertia keeps speed along all three axes.
-- With 3D off `advance` hands the step the camera at rest (`cameraPose`), so 3D at rest and 3D off draw the same bytes; `advance` branches on `threeD` only for the camera's pose and the sheet's (with 3D off, the camera at rest turned about the hole by Sheet Tilt, `tiltedPose` in `space_grid.ts`).
-- A switch of 3D is a cut: the camera goes to rest or back in one frame. A film that wants no cut turns the camera to rest first (Orbit Angle and Elevation 0, Sheet Tilt 0).
+- `stepSpace` (`src/lib/step_space.ts`) steps the field in space: the holes are points (`holeWorldX`..`companionWorldZ`); gravity follows the true distance and ends at Gravity Reach's sphere; the horizon is a sphere (`respawnBeyondSphere`); the spin's drag turns space about the axis as it stands; Orbital Force swirls about the axis `advance` hands (`swirlX`..`swirlZ`: the line of flight turned to the spin's axis by Swirl Follows Spin); a blast that bears the field (`blastBirth`) reveals a sphere round the hole (`fromBlast`); Inertia keeps speed along all three axes.
+- The camera only sees the field (`cameraPose`): a turn of it moves no particle but a shape's that faces the camera (docs/scene/shape.md).
 
 Changes with it: a new law of the particles is a function of its part and a few lines of `stepSpace`; `stepSheet` and `stepShape` take it where their matter feels it.
 
-## The camera in 3D
+## The camera
 
 Each particle is seen through two poses of the camera (`cameraPose` in `src/lib/camera_pose.ts`: its circle round the hole, then its move, head and roll): the frame before's where its stroke starts, this frame's where it ends; a turn past `cameraCutTurn` in a frame, or a move past `cameraCutShift`, starts the trails afresh.
 

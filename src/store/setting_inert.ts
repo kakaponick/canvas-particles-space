@@ -1,5 +1,5 @@
-// Which settings change nothing in the scene as it stands: each one's gate or mode is shut (setting_gates.ts,
-// the one reading of a spec's `gate` and `mode`). A row is dim by it (index.css, `[data-inert]`) and its menu
+// Which settings change nothing in the scene as it stands: each one's gate is shut (setting_gates.ts, the one
+// reading of a spec's `gate`). A row is dim by it (index.css, `[data-inert]`) and its menu
 // says what it waits for (hint_menu.tsx). One listener on the particle store looks at the few settings a gate
 // is read on, and the rows hear only when one of those turns on or off, so a slider's drag wakes no row but
 // its own
@@ -34,7 +34,7 @@ function turned (state: ParticleState) {
   return any
 }
 
-// Each setting held back, with the entry of its gate that holds it: 'threeD', '!threeD', 'a|b'
+// Each setting held back, with the entry of its gate that holds it: 'lensingEnabled', '!a', 'a|b'
 function shutIn (state: ParticleState) {
   const read = (key: string) => valueIn(state, key)
   const shut: Record<string, string> = {}

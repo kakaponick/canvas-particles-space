@@ -39,7 +39,7 @@ export interface ShapeStep {
   stir: number
   stirRate: number
   timeBefore: number
-  // How far it turns to face the camera as the camera stands (nothing with 3D off, where the camera does not turn)
+  // How far it turns to face the camera as the camera stands
   face: number
   // Its depth as a share of the black hole's; how far a particle's circle and its pace spread round Stir
   // and Stir Rate, as shares of them; the share of the particles that circle clockwise on the screen
@@ -130,7 +130,7 @@ const SHAPE = packed('u_shape', 'shape', [
   // The share of the field it holds (0: none), how far from A to B, how far the particles take turns at it,
   // how far a particle's place in B leaves its share of the way
   'held', 'morph', 'stagger', 'shuffle',
-  // Its middle on the screen and CSS pixels to its height there, how far it faces the 3D camera
+  // Its middle on the screen and CSS pixels to its height there, how far it faces the camera
   'centerX', 'centerY', 'scale', 'face',
   // Its turn's cosine and sine, the spring's rate in radians per 60 Hz frame and its damping
   'turnCos', 'turnSin', 'rate', 'damping',

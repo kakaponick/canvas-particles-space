@@ -25,7 +25,6 @@ film({
   warmup: 4,
   settings: {
     blackHoleSize: 0,
-    threeD: true,
     cameraYaw: 10,
     cameraPitch: 8,
     numParticles: 30000,

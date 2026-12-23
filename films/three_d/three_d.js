@@ -1,6 +1,6 @@
 // The scene in three dimensions, shown by one thing: the camera leaves the line of flight. It opens straight
 // on, where everything lies in one picture and the scene reads flat, and every shot after that is a place
-// the flat scene could not be seen from. A disc that lies in the hole's equator and passes before the
+// off that line. A disc that lies in the hole's equator and passes before the
 // shadow, an equator that leans with the spin and takes the disc along, stars each on a plane of its own,
 // two holes on a tilted orbit that pass one before the other, a sheet whose well runs down to the hole.
 // It ends where it began, straight on, over the sheet.
@@ -10,9 +10,9 @@
 film({
   size: '1080p', fps: 60, seed: 7, warmup: 4,
   settings: {
-    // It opens with 3D off, the camera at rest straight down the flight: the page's own 3D view, 40 degrees
-    // round, would show the column from the side before the caption says the scene reads flat
-    threeD: false, cameraYaw: 0, cameraPitch: 0,
+    // It opens straight down the flight, held still: the page's own view, 40 degrees round, would show the
+    // column from the side before the caption says the scene reads flat
+    cameraYaw: 0, cameraPitch: 0, cameraFloat: 0,
     blackHoleSize: 7, starsBrightness: 1.8, starDensity: 0.2, nebula: 0.45, nebulaScale: 300,
     numParticles: 40000, baseSpeed: 0.104, baseBrightness: 1.6
   }
@@ -44,10 +44,9 @@ shot('along the flight', () => {
 })
 
 shot('off the axis', () => {
-  // The same flight is a column of matter, and the hole stands in the middle of it: 3D comes on with the
-  // camera at rest, where the view with 3D off is, and it steps off the axis over five seconds
-  set({ threeD: true })
-  say('Камера сходит с оси: полёт оказывается колонной, а дыра стоит внутри неё', () => { to({ cameraYaw: 82, cameraPitch: 12 }, 5); wait(3) })
+  // The same flight is a column of matter, and the hole stands in the middle of it: the camera steps off the
+  // axis over five seconds and takes up a hand's sway
+  say('Камера сходит с оси: полёт оказывается колонной, а дыра стоит внутри неё', () => { to({ cameraYaw: 82, cameraPitch: 12, cameraFloat: 0.3 }, 5); wait(3) })
 })
 
 through(() => {

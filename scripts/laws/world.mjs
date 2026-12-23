@@ -5,24 +5,23 @@
 // radii of the well's throat a film's track moves, whose pace 1 is the world's light over the throat.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { readGlsl } from '../mirrors/glsl_run.mjs'
-import { sceneOf } from './stand_in.mjs'
+import { AT_REST, sceneOf } from './stand_in.mjs'
 
 export default function world ({ law }, m) {
   const { LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII } = m.units
   const { PHOTON_COLUMNS, createPhotonClock, layTicks, photonAt, photonCore, setClock, tracePhoton, LONGEST_RUN, PHOTON_SAMPLES } = m.photons
 
-  // 3D off holds the camera still, so what turns between two frames is the scene's own
-  const STILL = { threeD: false }
   // A hole struck a second ago that rings and sends its wave, and a supernova half a second after it went off
   const STRUCK = { ringing: 1, ringdownAmplitude: 0.12 }
-  // 3D off holds the camera at rest, which sees the blast's place, the pair's centre, at the scale of the pivot
+  // The camera at rest sees the blast's place, the pair's centre, at the scale of the pivot
   const SCALE = 1
   const BLAST = 0.5
   const FRAMES = [[1920, 1080], [1024, 768], [1080, 1080], [2560, 1080]]
 
-  // The scene after two 60 Hz frames, and what it measures
+  // The scene after two 60 Hz frames, the camera still, so what turns between them is the scene's own, and what
+  // it measures
   function frameAt (settings, width, height) {
-    const { scene, input } = sceneOf(m, { ...STILL, ...settings }, { width, height })
+    const { scene, input } = sceneOf(m, { ...AT_REST, ...settings }, { width, height })
     for (let frame = 0; frame < 2; frame++) scene.advance(1 / REFERENCE_FPS, input)
     return { scene, input, frame: scene.frame, measured: scene.measure() }
   }
@@ -126,7 +125,7 @@ export default function world ({ law }, m) {
   // A scene whose hole follows a cursor 300 pixels off, whose camera circles and leans into the turn, and
   // whose pair of spinning holes closes by its waves and precesses fast enough to be seen within the second
   const MOVING = {
-    threeD: true, cameraSpin: 24, cameraBank: 0.6, cameraBankLag: 0.4, blackHoleFollowing: true,
+    cameraSpin: 24, cameraBank: 0.6, cameraBankLag: 0.4, blackHoleFollowing: true,
     followFrequency: 6, followDamping: 0.3, companionSize: 0.5, companionDistance: 8, companionInspiral: 800, companionSpeed: 1,
     blackHoleSpin: 0.9, spinTilt: 50, companionOwnSpin: 0.7, companionSpinTilt: 120, companionPrecession: 1
   }
@@ -147,15 +146,15 @@ export default function world ({ law }, m) {
     }
   }
 
-  // The 3D camera circles the point at the hole's depth on the line of flight (cameraPose); a hole that stands off
+  // The camera circles the point at the hole's depth on the line of flight (cameraPose); a hole that stands off
   // that line, anchored aside or following the pointer, the hand's turn keeps where it is by moving the camera across
   // its own axes as orbitShift says (camera_pose.ts, particle_canvas.tsx's turnTo): M d + v held, d the hole's place
   // from that point in radii, (hole - vanishing point) over the shadow's radius at full size. Turned alone, the hole
   // swings across the screen
-  law('A turn of the 3D camera with orbitShift\'s move keeps a hole that stands off the line of flight where the camera sees it, as large: anchored a quarter of the frame from its middle, turned 60° round and 30° up, its place within 0.05 px and its shadow\'s radius within 1e-4 of itself, where the turn alone moves it over 100 px', t => {
+  law('A turn of the camera with orbitShift\'s move keeps a hole that stands off the line of flight where the camera sees it, as large: anchored a quarter of the frame from its middle, turned 60° round and 30° up, its place within 0.05 px and its shadow\'s radius within 1e-4 of itself, where the turn alone moves it over 100 px', t => {
     const { DEGREE } = m.units
     const { orbitShift } = m.camera_pose
-    const settings = { fieldEnabled: false, threeD: true, cameraFloat: 0, cameraBank: 0, cameraYaw: 40, cameraPitch: 20, blackHoleFollowing: false, blackHoleX: 0.25, blackHoleY: 0.35 }
+    const settings = { fieldEnabled: false, cameraFloat: 0, cameraBank: 0, cameraYaw: 40, cameraPitch: 20, blackHoleFollowing: false, blackHoleX: 0.25, blackHoleY: 0.35 }
     const drawn = (turnedTo) => {
       const { scene, input } = sceneOf(m, { ...settings, ...turnedTo })
       for (let frame = 0; frame < 2; frame++) scene.advance(1 / REFERENCE_FPS, input)
@@ -187,9 +186,9 @@ export default function world ({ law }, m) {
     const seen = { x: 0, y: 0, toward: 0 }
     const laid = { spinTilt: 0, spinAxis: 0 }
     const cameras = [
-      ['3D off', { threeD: false }],
-      ['Orbit Angle 40, Elevation 20', { threeD: true, cameraYaw: 40, cameraPitch: 20 }],
-      ['Orbit Angle -130, Elevation -60, Roll 25, Look Aside 10', { threeD: true, cameraYaw: -130, cameraPitch: -60, cameraRoll: 25, cameraLookYaw: 10 }]
+      ['the camera at rest', AT_REST],
+      ['Orbit Angle 40, Elevation 20', { cameraYaw: 40, cameraPitch: 20 }],
+      ['Orbit Angle -130, Elevation -60, Roll 25, Look Aside 10', { cameraYaw: -130, cameraPitch: -60, cameraRoll: 25, cameraLookYaw: 10 }]
     ]
     let far = 0
     for (const [where, camera] of cameras) {
@@ -228,11 +227,11 @@ export default function world ({ law }, m) {
   law('A second hole carried to a point of the screen stands there: with the Distance and the Orbit Phase scene.placeSecondFor gives, the next frame draws it within 0.01 px of the point, the main hole the rest of the gap the other way from a centre that has not moved; with the camera at rest and turned, moved and zoomed, the plane tilted, the gap closed by Inspiral and the plane carried by precession', t => {
     const { secondOnScreen } = m.camera_pose
     const pairs = [
-      ['3D off, the plane the screen\'s', { threeD: false, companionSize: 0.5 }],
-      ['3D off, zoomed 2.5 and panned', { threeD: false, companionSize: 0.5, cameraZoom: 2.5, cameraX: 1.5, cameraY: -1 }],
-      ['Orbit Angle 40, Elevation 20, Orbit Tilt 40 toward 30', { threeD: true, cameraYaw: 40, cameraPitch: 20, companionSize: 0.7, companionTilt: 40, companionNode: 30 }],
-      ['turned, moved, rolled and zoomed, Size 3, Inspiral 300', { threeD: true, cameraYaw: -70, cameraPitch: 35, cameraRoll: 20, cameraMoveRight: 3, cameraMoveUp: -2, cameraMoveIn: 4, cameraZoom: 1.6, companionSize: 3, companionDistance: 14, companionTilt: 60, companionNode: -100, companionInspiral: 300 }],
-      ['both holes spinning off the orbit, Precession 40', { threeD: true, cameraYaw: 25, cameraPitch: -15, companionSize: 0.5, companionTilt: 30, companionNode: 60, blackHoleSpin: 0.9, spinTilt: 50, companionOwnSpin: 0.9, companionSpinTilt: 120, companionSpinAxis: 70, companionPrecession: 40, companionInspiral: 20 }]
+      ['the camera at rest, the plane the screen\'s', { ...AT_REST, companionSize: 0.5 }],
+      ['the camera at rest, zoomed 2.5 and panned', { ...AT_REST, companionSize: 0.5, cameraZoom: 2.5, cameraX: 1.5, cameraY: -1 }],
+      ['Orbit Angle 40, Elevation 20, Orbit Tilt 40 toward 30', { cameraYaw: 40, cameraPitch: 20, companionSize: 0.7, companionTilt: 40, companionNode: 30 }],
+      ['turned, moved, rolled and zoomed, Size 3, Inspiral 300', { cameraYaw: -70, cameraPitch: 35, cameraRoll: 20, cameraMoveRight: 3, cameraMoveUp: -2, cameraMoveIn: 4, cameraZoom: 1.6, companionSize: 3, companionDistance: 14, companionTilt: 60, companionNode: -100, companionInspiral: 300 }],
+      ['both holes spinning off the orbit, Precession 40', { cameraYaw: 25, cameraPitch: -15, companionSize: 0.5, companionTilt: 30, companionNode: 60, blackHoleSpin: 0.9, spinTilt: 50, companionOwnSpin: 0.9, companionSpinTilt: 120, companionSpinAxis: 70, companionPrecession: 40, companionInspiral: 20 }]
     ]
     const drawn = { x: 0, y: 0, radius: 0 }
     const placed = { distance: 0, phase: 0, gap: 0 }
@@ -278,7 +277,7 @@ export default function world ({ law }, m) {
   // 0 times that span it was no number, and the pair's gap with it
   law('A pair whose time stands closes nothing: at Orbit Speed 0 with Inspiral 300 a second of frames leaves the gap and the phase where they were, where Orbit Speed 1 closes it; closedGap of a closing of none, or of one with no top speed, is 0', t => {
     const { closedGap } = m.companion
-    const settings = { fieldEnabled: false, threeD: false, companionSize: 0.7, companionDistance: 6, companionInspiral: 300 }
+    const settings = { ...AT_REST, fieldEnabled: false, companionSize: 0.7, companionDistance: 6, companionInspiral: 300 }
     const { scene, input } = sceneOf(m, settings)
     for (let frame = 0; frame < 30; frame++) scene.advance(1 / REFERENCE_FPS, input)
     const turning = scene.measure().pair

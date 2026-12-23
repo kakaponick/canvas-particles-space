@@ -28,7 +28,7 @@
 // The scene (src/lib/scene.ts) is bundled with the esbuild vite carries and run as a film's render runs it:
 // made for a seed, sized, handed a title and a planet's map, stepped FRAMES times. It reads no store, no
 // window and no clock, so the stand-in is all it needs. SCENES below are settings laid over the defaults:
-// the defaults in both modes and with the lens off, every slider at a share of its range, every effect that
+// the defaults, straight on too and with the lens off, every slider at a share of its range, every effect that
 // is off raised, a traced disc; between them they send every row of every table.
 //
 // What is recorded: each call in order, by its name and its arguments. An object of the card is its kind
@@ -453,19 +453,21 @@ function scenesOf (defaults, specs) {
   // What stands at the foot of its range by default is mostly an effect that is off
   const off = (key, spec) => defaults[key] === spec.min
   const few = { numParticles: FEW }
+  // The camera at rest: on the line of flight, with no turn, no head and no move
+  const straightOn = Object.fromEntries(['cameraYaw', 'cameraPitch', 'cameraSpin', 'cameraFloat', 'cameraRoll', 'cameraLookYaw', 'cameraLookPitch', 'cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn'].map(key => [key, 0]))
   // What a traced disc asks of the flows: none tilted, turned to face or round a second hole, none on the sheet
   const flatDisc = { gridRide: 0, companionSize: 0 }
   for (const flow of ['flowA', 'flowB', 'flowC']) Object.assign(flatDisc, { [`${flow}Tilt`]: 0, [`${flow}Face`]: 0, [`${flow}Pair`]: -1 })
   return {
     'the defaults': {},
-    'the defaults, flat': { threeD: false },
+    'the defaults, straight on': { ...straightOn },
     'the defaults, no lens': { lensingEnabled: false },
     'every effect that is off raised a third': { ...along(0.34, off), ...few },
-    'the same, flat': { ...along(0.34, off), ...few, threeD: false },
+    'the same, straight on': { ...along(0.34, off), ...few, ...straightOn },
     'every effect that is off raised to its top': { ...along(1, off), ...few },
     'every slider at a fifth': { ...along(0.2), ...few },
     'every slider at a half': { ...along(0.5), ...few },
-    'every slider at a half, flat': { ...along(0.5), ...few, threeD: false },
+    'every slider at a half, straight on': { ...along(0.5), ...few, ...straightOn },
     'every slider at four fifths': { ...along(0.8), ...few },
     'every slider at its top': { ...along(1), ...few },
     'every slider at its foot': { ...along(0), ...few },

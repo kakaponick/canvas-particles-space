@@ -53,14 +53,13 @@ const leave = () => { to({ fade: 1 }, LEAVE) }
 
 // The Earth stands over the hole, the globe of chapter 01 (NASA's Blue Marble with its clouds, facing Africa,
 // lit from the upper left, swung round by a phone's tilt), a little wider than the shadow it covers, with the
-// lens and the ring off and space falling in on it from every side. The
-// scene is in 3D from the start, so that the camera can really go down into the Earth's well: it starts
-// near, face on to the Earth (the globe as large as a hole of SEEN would be), backs off and turns down
-// as the sheet comes up, and flies down the well to the Earth at its bottom. The Earth is never taken away:
-// the hole under it is the scene's way of giving it a well, never to be seen as one
+// lens and the ring off and space falling in on it from every side. The camera really goes down into the
+// Earth's well: it starts near, face on to the Earth (the globe as large as a hole of SEEN would be), backs off
+// and turns down as the sheet comes up, and flies down the well to the Earth at its bottom. The Earth is never
+// taken away: the hole under it is the scene's way of giving it a well, never to be seen as one
 const SIZE = 4
 const SEEN = 14
-// The 3D camera circles the hole half the frame's long side over the shadow's radius away; NEAR brings it in
+// The camera circles the hole half the frame's long side over the shadow's radius away; NEAR brings it in
 // until the shadow looks SEEN large
 const DISTANCE = 0.5 * 1920 / (SIZE / 100 * 1080)
 const NEAR = +(DISTANCE * (1 - SIZE / SEEN)).toFixed(2)
@@ -106,11 +105,10 @@ film({
     gridDepth: 3,
     gridSpan: 2,
     gridFade: 0.3,
-    threeD: true,
     cameraYaw: 0,
     cameraPitch: 0,
     cameraMoveIn: NEAR,
-    // In 3D the field's gravity ends at a sphere and the warm-up drains it, so the space falling into the
+    // The field's gravity ends at a sphere and the warm-up drains it, so the space falling into the
     // Earth's well down every spoke is a flow laid on the sheet, in the field's colour
     flowA: 0,
     flowACount: 9000,

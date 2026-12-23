@@ -55,7 +55,7 @@ const leave = () => { to({ fade: 1 }, LEAVE) }
 
 // What falls toward the hole on the sheet: swung round as it comes, a whirl that drains down the well's wall.
 // It is a flow laid on the sheet, said from the first frame: the particle field laid there draws only still
-// dots on the flat and leaves the wall bare. Its band and count were swept at this shot's framing (tilt 66,
+// dots on the flat and leaves the wall bare. Its band and count were swept at this shot's framing (pitch -66,
 // depth 3 to 8): from 9 radii wide 6 it was a carpet over the whole flat at 5000 and more; from 5.5 wide 3,
 // 2500 lined the wall thinly and 5000 lines it with the grid's lines still seen through
 const WHIRL = {
@@ -68,8 +68,11 @@ film({
   fps: 60,
   seed: 8,
   settings: {
-    // 3D off: gridTilt turns the camera at rest round the hole to see the sheet, and works only there
-    threeD: false,
+    // Beside the sheet, moved up (in hole radii) so that the hole stands below the frame's middle
+    cameraYaw: 0,
+    cameraPitch: -66,
+    cameraMoveUp: 1.8,
+    cameraFloat: 0,
     lensingEnabled: false,
     // Stars on black, no nebula: its violet and pink read as stock space, and its dust muddied the frame
     starsBrightness: 1.4,
@@ -85,10 +88,8 @@ film({
     gridDepth: 3,
     gridRings: 40,
     gridCell: 4,
-    gridTilt: 66,
     gridRide: 1,
     blackHoleSize: 8,
-    blackHoleY: 0.64,
     companionSize: 0,
     companionWaves: 0,
     companionSpeed: 2,
@@ -101,14 +102,14 @@ film({
 // neck stood over the ball like a stalk again (review 4, 3:31; at depth 8 too, the defect of chapter 05).
 // Swept at the end of "stretch" from depth 3: 4 and 4.3 keep the walls round the ball's upper half, at 4.6 the
 // neck starts to show above it, at 5 it stands over it
-const STRETCHED = { gridDepth: 4.3, blackHoleY: 0.68 }
+const STRETCHED = { gridDepth: 4.3, cameraMoveUp: 2.2 }
 chapter('08', 'SPACE CAN RIPPLE')
 // The cut to the pair: black from this second
 const CUT = now() + long('stretch') + 1.4 + heard('small', 'curved', 0.18) - 0.6 + 0.35
 const part = value => +value.toFixed(4)
 
 // W runs down the left wall of the well, along its spoke from the flat sheet to the ball: laid on the sheet,
-// it sinks with the well as it deepens. The camera at rest sees the throat as a tube standing over the ball,
+// it sinks with the well as it deepens. The camera sees the throat as a tube standing over the ball,
 // whose wall the spoke runs down within a hundredth of a radius of the shadow's edge, so the line is cut finer
 // there and its head ends at 1.004 radii, just above the ball's outline. Its name stands above the line's
 // middle, clear of its tail, on a plate as dark as the matter under it needs
@@ -150,7 +151,7 @@ shot('stretch', () => {
 // seconds a step at this framing: 4 radii apart, on wells 1.5 deep, waves 10 lifted 9 or 10 run spiral crests
 // across the whole sheet; lifted 13 or 14 they fold needles at the pair's middle at any clearing tried
 const PAIR = {
-  blackHoleSize: 3.5, blackHoleY: 0.5, gridRings: 0, gridCell: 3, gridTilt: 66, gridDepth: 1.5, gridSpan: 1.8, gridFade: 0.5, gridRide: 0, gridSheet: 1, gridLine: 1.5,
+  blackHoleSize: 3.5, cameraMoveUp: 0, gridRings: 0, gridCell: 3, gridDepth: 1.5, gridSpan: 1.8, gridFade: 0.5, gridRide: 0, gridSheet: 1, gridLine: 1.5,
   flowA: 0, companionSize: 0.8, companionDistance: 4, companionWaves: 0, gridWaveLift: 0,
   // The wave is strongest right at the wells, where it folds the sheet into needles, so the sheet's lines fade
   // in from each shadow. The wide clearing that hid the needles (3.6 out to 8) left the pair in a large soft

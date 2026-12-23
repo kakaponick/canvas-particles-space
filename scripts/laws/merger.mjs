@@ -451,7 +451,7 @@ export default function merger ({ law, waiting }, m) {
     t.near('the table ends where the last tone has faded to a thousandth, at most 600 M after the peak', Math.min(mergerEnd(ring), 600), mergerEnd(ring), 0)
   })
 
-  law('Every frame of a whole merger the card holds the wave\'s table, its samples timed in the pair\'s M from 12 M before the peak: the sheet\'s rows along its equator, whole, laid once a merger and again only when the equator moves. With the camera still, and as it sways in 3D by default at Orbit Speeds 0.05, 0.15, 1 and 4. The sky has no rows: a wave moves no picture across its path', t => {
+  law('Every frame of a whole merger the card holds the wave\'s table, its samples timed in the pair\'s M from 12 M before the peak: the sheet\'s rows along its equator, whole, laid once a merger and again only when the equator moves. With the camera still, and as it sways by default at Orbit Speeds 0.05, 0.15, 1 and 4. The sky has no rows: a wave moves no picture across its path', t => {
     const { MERGER_SHEET_ROW } = m.merger_ring
     const defaults = m.particle_store.useParticleStore.getState()
     const FLOATS = MERGER_ROWS * MERGER_SAMPLES * 4
@@ -474,11 +474,13 @@ export default function merger ({ law, waiting }, m) {
       return most
     }
 
-    const SWAYING = { ...ALONG, threeD: true, cameraFloat: defaults.cameraFloat }
+    const { cameraYaw, cameraPitch, cameraFloat } = defaults
+    const SWAYING = { ...ALONG, cameraYaw, cameraPitch, cameraFloat }
     for (const [name, way, settings] of [
-      ['spins in the plane they circled, 3D off, the camera still, Orbit Speed 1', 'across', ACROSS],
-      ...[0.05, 0.15, 1, 4].map(speed => [`spins along their axis, in 3D as the camera sways, Orbit Speed ${speed}`, 'along', { ...SWAYING, companionSpeed: speed }])
+      ['spins in the plane they circled, the camera straight on and still, Orbit Speed 1', 'across', ACROSS],
+      ...[0.05, 0.15, 1, 4].map(speed => [`spins along their axis, as the camera sways, Orbit Speed ${speed}`, 'along', { ...SWAYING, companionSpeed: speed }])
     ]) {
+      const still = settings.cameraFloat === 0
       const calls = []
       const { scene, input } = sceneOf(m, settings, { calls })
       const seen = scene.frame.composite
@@ -504,7 +506,7 @@ export default function merger ({ law, waiting }, m) {
         if (frame === 1) {
           t.is(`${name}: the sheet reads the table from the frame they met`, seen.mergerOn, 1)
           ring = leftRing(m, SPINS[way], scene.measure().pair.phase).ring
-          if (!settings.threeD) {
+          if (still) {
             t.within('the second of its first sample, from the moment they met', seen.mergerStart, ring.start * UNIT, 1e-12)
             t.within('the seconds from one sample to the next', seen.mergerStep, ring.step * UNIT, 1e-12)
           }
@@ -526,7 +528,7 @@ export default function merger ({ law, waiting }, m) {
       }
       t.is(`${name}: the wave has run its course within ${Math.ceil(limit)} frames`, ended, true)
       t.below(`the most a sample of the sheet's rows parts from the whole table's, over ${shown} frames, a share of its largest texel`, laid, 1e-6)
-      if (!settings.threeD) t.is('the table sent once, the camera still', sent, 1)
+      if (still) t.is('the table sent once, the camera still', sent, 1)
     }
   })
 

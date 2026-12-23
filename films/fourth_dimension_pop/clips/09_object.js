@@ -70,8 +70,11 @@ film({
   // a flow is said: nothing to grow before the first frame
   warmup: 0,
   settings: {
-    // The flat mode: the sheet's camera is gridTilt, which works only there
-    threeD: false,
+    // Beside the sheet, moved up (in hole radii) so that the hole stands below the frame's middle
+    cameraYaw: 0,
+    cameraPitch: -66,
+    cameraMoveUp: 1.5,
+    cameraFloat: 0,
     lensingEnabled: false,
     // Stars on black, no nebula: its violet and pink read as stock space, and its dust muddied the frame
     starsBrightness: 1.6,
@@ -84,10 +87,8 @@ film({
     gridSpan: 0.6,
     gridFade: 0.3,
     gridDepth: 2.5,
-    blackHoleY: 0.62,
     gridRings: 40,
     gridCell: 4,
-    gridTilt: 66,
     // the flow rides the sheet
     gridRide: 1,
     blackHoleSize: 8,
@@ -152,7 +153,7 @@ shot('deeper', () => {
     })
   })
   // and the whirl gathers to the deeper well's own count
-  at(from - 0.2, () => { to({ gridDepth: 9, blackHoleY: 0.76, flowACount: DEEP_COUNT }, span) })
+  at(from - 0.2, () => { to({ gridDepth: 9, cameraMoveUp: 3.3, flowACount: DEEP_COUNT }, span) })
   at(start + heard('deeper', 'deeper', 0.55), () => {
     caption('deeper, steeper', start + spoken + 0.6 - now(), { at: [0.76, 0.3], size: 0.04, font: 'unbounded', color: INK })
   })

@@ -16,7 +16,7 @@
 //
 // The law is the lens seen through the scene's camera (knobs/lensing.md, "The lens") at nature's values: no
 // spin, and Light Absorption 0, whose default darkens the sky inside the ring into a black disc no lens makes.
-// The Einstein ring is not set: the lens sees the hole from where the 3D camera stands, so cameraMoveIn
+// The Einstein ring is not set: the lens sees the hole from where the camera stands, so cameraMoveIn
 // changes it and cameraZoom, a longer lens, leaves it alone. The camera stands half the long side over the
 // shadow's radius away (knobs/three-d.md): 11.1 radii at Black Hole Size 8, 29 Schwarzschild radii. Moved
 // back to ZOOM times that and zoomed in ZOOM times, the shadow keeps its size while the ring goes as the root
@@ -81,7 +81,7 @@ film({
   settings: {
     blackHoleSize: SIZE, fieldEnabled: false, lensingAbsorption: 0,
     // Ten degrees above the disc's plane, on rails
-    threeD: true, cameraYaw: 0, cameraPitch: -80, cameraFloat: 0, cameraBank: 0,
+    cameraYaw: 0, cameraPitch: -80, cameraFloat: 0, cameraBank: 0,
     cameraZoom: ZOOM, cameraMoveIn: NEAR * (1 - ZOOM),
     // The traced disc: a band from 1.2 to 6.2 radii, turning at gravity's pace, lit by its heat, which is 7%
     // of its peak at the outer edge (Novikov and Thorne at 32 M). A band to 7.7 radii, 3%, is drawn as specks,

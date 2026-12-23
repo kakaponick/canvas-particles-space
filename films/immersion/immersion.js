@@ -18,7 +18,7 @@ film({
   size: '1080p', fps: 60, seed: 2026, warmup: 3,
   settings: {
     // 3D from the first frame, looking straight along the flight
-    threeD: true, cameraYaw: 0, cameraPitch: 0, cameraFloat: 0.4, cameraBank: 0.18,
+    cameraYaw: 0, cameraPitch: 0, cameraFloat: 0.4, cameraBank: 0.18,
     // The jump: a dense, fast flight tinted by its Doppler shift
     numParticles: 60000, baseSpeed: 1.778, trailIntensity: 0.1, baseBrightness: 1.6,
     flightTintFrom: 0.119, flightTintFull: 1.481, flightTintLimit: 0.85, flightTintGradient: 1.6,
@@ -47,11 +47,11 @@ film({
 
 const smooth = u => u * u * (3 - 2 * u)
 const DEGREE = 180 / Math.PI
-// How far the 3D camera circles from the hole, in its radii: half the frame's long side over the shadow's
+// How far the camera circles from the hole, in its radii: half the frame's long side over the shadow's
 // radius (knobs.md section 11)
 const away = size => 960 / (size / 100 * 1080)
 
-// The field as a disc in 3D (films.md, section 16, "circle in a disc"): inertia keeps the orbits, the swirl
+// The field as a disc (films.md, section 16, "circle in a disc"): inertia keeps the orbits, the swirl
 // lays them in the plane across the flight
 const DISC_LOOK = {
   gravityInertia: 0.95, baseSpeed: 0.018, gravityStrength: 6, gravityReach: 12, orbitalStrength: 80,

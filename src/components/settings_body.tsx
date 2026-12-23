@@ -69,7 +69,7 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="camera">
-          {/* Where the picture looks in either view: its zoom and pan; then which of a pair it follows, the
+          {/* Where the picture looks: its zoom and pan; then which of a pair it follows, the
             frame's size in metres, and how far it may jump in a frame before the trails start afresh */}
           <SettingSlider field="cameraZoom" />
           <SettingSlider field="cameraX" />
@@ -85,7 +85,7 @@ function SettingsBody () {
           </SettingsFine>
         </SettingsSection>
 
-        {/* The 3D switch heads its section: the camera's sliders below it only matter while it is on */}
+        {/* Where the camera stands on its circle round the hole and how it turns */}
         <SettingsSection id="three-d">
           <SettingSlider field="cameraYaw" />
           <SettingSlider field="cameraPitch" />
@@ -199,7 +199,7 @@ function SettingsBody () {
           </SettingsGroup>
           <SettingsFine>
             {/* How a particle settles and where the pull turns into the spring, how unlike one another the
-              circles are, how a morph moves, and how it stands in depth and in 3D */}
+              circles are, how a morph moves, and how it stands in depth and toward the camera */}
             <SettingSlider field="shapeBounce" />
             <SettingSlider field="shapeCore" />
             <SettingSlider field="shapeSpread" />
@@ -283,7 +283,7 @@ function SettingsBody () {
             <SettingSlider field="threeDNearest" />
             {/* The groups above, each continued: the spin's drag (its fall, the axis it gives the swirl), how
               the pull falls, then how the hole follows the cursor; then how what stands between the camera and
-              the holes is laid over the shadow, the lens and the ring, in either view */}
+              the holes is laid over the shadow, the lens and the ring */}
             <SettingsGroup label="Spin">
               <SettingSlider field="frameDragFalloff" />
               <SettingSlider field="orbitalSpinFollow" />
@@ -559,7 +559,7 @@ function SettingsBody () {
               </SettingsGroup>
             ))}
             {/* What every flow shares: the plane round a pair, the draws of a disc's heights and the seed, the
-              fades, brightness and trail with the 3D near fade; then how the traced disc hides and shifts */}
+              fades, brightness and trail with the near fade; then how the traced disc hides and shifts */}
             <SettingsGroup label="All Flows">
               <SettingSlider field="flowPairPlane" />
               <SettingSlider field="flowLiftPower" />
@@ -811,7 +811,6 @@ function SettingsBody () {
           {/* The sheet and its shape, the share of the field that lives on it, the lattice, the grid behind the
             lens and the grid on the horizon, then the colour and the cell they share */}
           <SettingSlider field="gridSheet" />
-          <SettingSlider field="gridTilt" />
           <SettingSlider field="gridDepth" />
           <SettingSlider field="gridRings" />
           <SettingSlider field="gridThroatGlow" />

@@ -1,6 +1,6 @@
 # The scene's subsystems
 
-The laws each part of the scene keeps, beyond the invariants of `CLAUDE.md` ("Render performance"). Before a change, read the file of the part it touches (the table). A new thing drawn round the holes, on the sheet or in 3D goes into the file of the part it joins; a law a change settles replaces the text it replaces, where it stands.
+The laws each part of the scene keeps, beyond the invariants of `CLAUDE.md` ("Render performance"). Before a change, read the file of the part it touches (the table). A new thing drawn round the holes, on the sheet or in the space round them goes into the file of the part it joins; a law a change settles replaces the text it replaces, where it stands.
 
 A heading is one law, said once as what the code keeps and why, not how it got there:
 
@@ -14,13 +14,13 @@ A list only where there is something to hold; no line over 1 000 characters and 
 
 | The part | Its file | Its laws |
 |---|---|---|
-| the step's text and its parts, Gravity and Relativity's law, 3D's step and the camera's poses (`stepSpace`) | [scene/step.md](scene/step.md) | The step's text lies in parts; One law of gravity for the field and the stars; One step: 3D off is the camera at rest; The camera in 3D |
+| the step's text and its parts, Gravity and Relativity's law, the step in space and the camera's poses (`stepSpace`) | [scene/step.md](scene/step.md) | The step's text lies in parts; One law of gravity for the field and the stars; One step in space; The camera |
 | how a particle moves within a frame: the kick, the pieces, Inertia's drag, Orbital Force, Kerr's geodesic, a horizon met in a move | [scene/step_motion.md](scene/step_motion.md) | A step is a half kick, the move and a half kick |
 | the flight: a particle's own speed and its changes | [scene/flight.md](scene/flight.md) | The flight is a particle's own speed; A change of the flight pushes everything at once; A blast's front sweeps the field; The flight runs either way; Space grows between the flight's matter |
 | a particle's light; what the composite adds | [scene/light.md](scene/light.md) | One shift of light; A particle's light adds; What the composite draws adds in light |
 | matter in orbit, its gas and its jets | [scene/orbit.md](scene/orbit.md) | Matter in orbit is a gas, whose collisions are its viscosity; Matter in orbit is lit as a disc's gas; Matter in orbit is born at its age; The jets' field is a GRMHD simulation's; A disc's gas is what its hole holds |
 | the field born and made anew | [scene/birth.md](scene/birth.md) | What leaves the field is made anew; The field is born as the stream; Each draw of chance is a stream of its own |
-| 3D's places and sky; the cosmic web; the primordial plasma | [scene/sky.md](scene/sky.md) | 3D's places and sky; The cosmic web; The primordial plasma |
+| the scene's places and sky; the cosmic web; the primordial plasma | [scene/sky.md](scene/sky.md) | The scene's places and sky; The cosmic web; The primordial plasma |
 | the zoom and pan | [scene/zoom.md](scene/zoom.md) | The zoom |
 | what stands in front of the holes (the front layers) | [scene/front.md](scene/front.md) | Sides; The band; The image; One draw for both layers; The composite |
 | the lens (Ray Traced, Kerr, Horizon Grid); the white hole | [scene/lens.md](scene/lens.md) | The lens; The White Hole |

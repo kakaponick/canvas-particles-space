@@ -11,7 +11,7 @@ export interface InteractionsUsed {
   drag: boolean
   // Changed the speed: Shift with the wheel, Page Up or Page Down
   scroll: boolean
-  // Turned the 3D camera: a drag or a swipe away from the hole, the arrow keys
+  // Turned the camera: a drag or a swipe away from the hole, the arrow keys
   orbit: boolean
   // Zoomed the camera: the wheel, two fingers, a trackpad's pinch, plus and minus
   zoom: boolean
@@ -33,7 +33,7 @@ export interface InteractionsUsed {
   handle: boolean
 }
 
-// The side a view of the 3D camera looks from (sceneHand.lookFrom)
+// The side a view of the camera looks from (sceneHand.lookFrom)
 export type ViewSide = 'front' | 'back' | 'left' | 'right' | 'top' | 'bottom'
 
 // The scene's menu as it stands open: where it was asked for, CSS pixels, whether that is on the hole, and
@@ -147,12 +147,12 @@ export const sceneHand: {
   putHole?: (x: number, y: number) => void
   // The camera back where the preset in use has it, eased there
   resetView?: () => void
-  // Turns the 3D camera by so many degrees round the hole and above it: eased for a step of the buttons over
+  // Turns the camera by so many degrees round the hole and above it: eased for a step of the buttons over
   // the scene, at once (`eased` false) for each move of a drag on the gizmo, which the press makes one step
   turnBy?: (yawDegrees: number, pitchDegrees: number, eased?: boolean) => void
   // Zooms by a factor about the middle of the view, eased: the plus and the minus over the scene
   zoomBy?: (factor: number) => void
-  // The 3D camera looks from one side of the hole, eased; it turns 3D View on where it is off
+  // The camera looks from one side of the hole, eased
   lookFrom?: (side: ViewSide) => void
   // Brings the hole to the middle of the view at a size that shows what is round it, eased
   frameHole?: () => void

@@ -3,7 +3,7 @@
 A setting is described once and reaches the panel, `window.space` and films from there. CLAUDE.md's "Driving
 the scene as an agent" keeps the rules.
 
-- **Each fact has one home**: a setting's range, unit, nature's value, gate, mode and category in its spec,
+- **Each fact has one home**: a setting's range, unit, nature's value, gate and category in its spec,
   its meaning in `setting_descriptions.ts` (both read through `describe({ keys, category, text, fields })`,
   `describe_settings.ts`); the page's commands in `help()`; the scene's state in `measure()`; the film format
   in `FILM_GUIDE`; how to use the knobs in the `space-scene` skill; the code's rules in CLAUDE.md and `docs/`.
@@ -44,6 +44,8 @@ the scene as an agent" keeps the rules.
   setting the title's words are drawn from (its face, its size, its glow's reach) is also a field of
   `TitleStyle` (`title_sprite.ts`, read by `titleStyleOf`) and a key of `TITLE_DRAWN_KEYS` (`title_life.ts`):
   the page and a film's render draw the sprite from it (`title_draw.ts`), and the scene never reads it.
+- **A key that is gone is passed over** in what was kept or shared (`readSimulationSettings`); a film names
+  it as a mistake.
 - **A built-in preset owes its still** (`preset_store.ts`, `preset_scenes.ts`): `public/presets/<id>.webp`,
   192 by 108, shown in the Presets card. `node scripts/preset_stills.mjs --url <the page>` draws them
   (`--only <ids>` for some) when one is added or what it sets changes; lint fails a preset that has none.
@@ -59,13 +61,12 @@ the scene as an agent" keeps the rules.
     is not settled: an unset value costs less than a wrong one. The `Nature` preset is every `real` over the
     defaults, and `Schwarzschild` and `Kerr` are Nature with a spin (`preset_store.ts`), so a `real` moves all
     three.
-  - `gate`: the settings that must be on for it to act (`'a|b'` either, `'!a'` off); `mode`: `'3d'` or
-    `'flat'` where the other mode ignores it. A colour, a shape and words carry a `gate` too, and a switch has
-    its own in `PLAIN_SETTING_GATES`. `set()` and a film's plan tell an agent `inert` from them
-    (`setting_gates.ts`), and a card's row is dim by them (`setting_inert.ts`), so each is read off the
-    code and enters a spec once `node scripts/gates.mjs --keys <key>` holds it to the picture. What no
-    setting can say (something behind the hole, matter that reaches a horizon) goes into the law's section
-    of `knobs.md`.
+  - `gate`: the settings that must be on for it to act (`'a|b'` either, `'!a'` off). A colour, a shape and
+    words carry one too, and a switch has its own in `PLAIN_SETTING_GATES`. `set()` and a film's plan tell
+    an agent `inert` from it (`setting_gates.ts`), and a card's row is dim by it (`setting_inert.ts`), so it
+    is read off the code and enters a spec once `node scripts/gates.mjs --keys <key>` holds it to the
+    picture. What no setting can say (something behind the hole, matter that reaches a horizon) goes into the
+    law's section of `knobs.md`.
   - `category`: the pane its row stands in, given by the run it is written in. A colour, a shape and words
     carry it too; a switch and the settings with no spec have theirs in `PLAIN_SETTING_CATEGORIES`.
 - **`space.measure()` is the scene's state in numbers** (`scene_measure.ts`, whose header says what it

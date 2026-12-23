@@ -23,7 +23,7 @@ ellipse turns a little further on every pass, as S2's does; the long trail keeps
 more eccentric orbit turns faster. Stars swallowed one by one, each lighting the ring: grow `horizonScale`
 from 1 to 5 over the last seconds, past the stars' closest passes.
 
-The lens explained: `gridSky` on, `baseBrightness` down to about 0.3, then keyframe `cameraMoveIn` in 3D: as
+The lens explained: `gridSky` on, `baseBrightness` down to about 0.3, then keyframe `cameraMoveIn`: as
 the camera nears, the ring, its mirrored image and the photon rings show as a still hole makes them (a film
 reads the ring as `einsteinRadius`); a cut of `lensingEnabled` shows the sky unbent beside it.
 

@@ -2,7 +2,7 @@
 // scripts/ringdown/build.mjs solves by Leaver's method), the strike split into them (src/lib/ring_modes.ts),
 // each tone's ratio of its wave to its shape (the table scripts/ringdown/strain.mjs solves from Teukolsky's
 // equation), and what `advance` hands the composite pass of it (src/lib/scene.ts, read through stand_in.mjs).
-import { frameOf } from './stand_in.mjs'
+import { AT_REST, frameOf } from './stand_in.mjs'
 import { COS, swsh, zerilliRatio } from '../ringdown/strain.mjs'
 import { C2, SHADOW, contract, farAgainstRay, harmonicTensor, toneQuadrupole } from '../ringdown/bend.mjs'
 import { leaningField, tracedBend, vacuumResidual } from '../ringdown/bend_curved.mjs'
@@ -280,7 +280,7 @@ export default function ringing ({ law }, m) {
     // The defaults: a hole 8% of the short side, a 1080p frame, Lone Ring Tilt 0, the world's light 1.2 short sides
     // a second
     const at = 0.4
-    const quiet = { fieldEnabled: false, threeD: false, ringing: at, ringdownAmplitude: 0.05 }
+    const quiet = { ...AT_REST, fieldEnabled: false, ringing: at, ringdownAmplitude: 0.05 }
     // The pass reads the horizon's shape as harmonics of the angle round it, the mean, then h_1 to h_5 (re, im),
     // in 32-bit floats: an oval xx n.x^2 + xy n.x n.y + yy n.y^2 is the mean (xx + yy) / 2 and h_2 = (xx - yy -
     // i xy) / 2, and no other harmonic
@@ -409,7 +409,7 @@ export default function ringing ({ law }, m) {
       }
       // Struck in its equator (Lone Ring Tilt 90: the strike's plane across the spin, the picture's up), seen
       // with the spin in the picture's plane, where l = 4 lays h_4 and l = 3 would lay h_1 and h_3
-      const seen = frameOf(m, { fieldEnabled: false, threeD: false, ringing: at, ringdownAmplitude: 0.05, blackHoleSpin: spin, spinTilt: 90, spinAxis: 0, loneTilt: 90, loneNode: 0 }).composite
+      const seen = frameOf(m, { ...AT_REST, fieldEnabled: false, ringing: at, ringdownAmplitude: 0.05, blackHoleSpin: spin, spinTilt: 90, spinAxis: 0, loneTilt: 90, loneNode: 0 }).composite
       const turn = seen.turn
       const want = pictureShape(ring, at, shares, [turn[0], turn[1], turn[2]], [turn[3], turn[4], turn[5]]).map(part => 0.05 * part)
       const most = Math.max(...want.map(Math.abs))

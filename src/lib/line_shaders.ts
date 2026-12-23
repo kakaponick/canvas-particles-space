@@ -97,7 +97,7 @@ export const FLOW_ROWS = {
   // the shares of a life to appear and to leave
   draw: ['phase', 'anew', 'appear', 'leave'],
   // The dimmest a particle is among its flow's, the power its trail dims by, the shares of the hole's
-  // distance a 3D stroke starts to fade at and is gone at
+  // distance a stroke starts to fade at and is gone at
   style: ['dimmest', 'trail', 'fadeFrom', 'fadeTo'],
   // The radii matter appears and leaves at, each to the fall's power; the band's width as a share of the
   // first; radians turned at the first radius in a life
@@ -629,11 +629,11 @@ const ORBIT_GLSL = `
 ${declareRows(ORBIT_ROWS)}
   uniform float u_dimmed;     // brightness every trace has lost since the traces began
   uniform vec3 u_turnZ;       // where it turns the scene's z axis
-  uniform vec2 u_orbitFrom;   // 3D: the black hole's place from the vanishing point, device pixels
+  uniform vec2 u_orbitFrom;   // the black hole's place from the vanishing point, device pixels
   uniform float u_ringFrom;   // where in the ring of traces the oldest stretch drawn stands, and the ring's room, in stretches
   uniform float u_ringRoom;
 ${SIDE_GLSL}${TABLE_GLSL}
-  // A point of an orbit, in device pixels from the black hole, as the 3D camera sees it: each point in its
+  // A point of an orbit, in device pixels from the black hole, as the camera sees it: each point in its
   // own perspective, the hole standing off the line of sight by its place from the vanishing point
   vec2 seenOrbit (vec3 point) {
     vec3 turned = u_turnX_to * point.x + u_turnY_to * point.y + u_turnZ * point.z;
@@ -1029,9 +1029,9 @@ export const flowVertexShaderSource = MODERN_VERTEX + `
 
   uniform vec2 u_resolution;    // drawing buffer size in device pixels
 ${declareRows(FLOW_ROWS)}
-  // The camera turns the flow, 3D (u_turnX_focal, its focal length, is 0 for the flat view)
+  // The camera sees the flow (u_turnX_focal, its focal length, is 0 while the traced disc's map is drawn)
 #define FLOW_3D (u_turnX_focal > 0.0)
-  uniform vec2 u_flowFrom;      // 3D: the black hole's place from the vanishing point, device pixels
+  uniform vec2 u_flowFrom;      // the black hole's place from the vanishing point, device pixels
   uniform float u_cuts;         // 0: each piece drawn whole; 1: each piece's first slice, of those the flow's table gives it; 2: the pass that cuts the trails (trailCuts); 3: the spares
 ${RIDE_GLSL}${SIDE_GLSL}${TABLE_GLSL}${LINE_LIGHT_GLSL}${LIGHT_TIME_GLSL}${LIGHT_DELAY_GLSL}
   const float SHADOW_RADII = ${SHADOW_RADII};

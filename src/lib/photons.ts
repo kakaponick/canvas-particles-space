@@ -417,7 +417,7 @@ const still = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(Math.
  * `run`, in `medium` (LightMedium; none for a trace that follows the place alone). Nothing is traced while the
  * light has not run, and the first frame it has is traced where the flash is, in the medium of that frame.
  * While the place or the medium's field keeps moving (a hole dragged after the flash, the sheet's layout
- * turning as 3D eases in, Light Strength eased) a trace a frame would take a tenth of a second each, so the
+ * turning, Light Strength eased) a trace a frame would take a tenth of a second each, so the
  * trace stays, drawn moved with the flash in the medium last traced; the first frame both stand still, the
  * place more than PHOTON_DRIFT from the trace or the medium another, it is traced again. A cut for frame time,
  * taken on 11.12.2026 by the operator's standing word (09.12.2026, a decision is taken as recommended), for the

@@ -59,7 +59,6 @@ film({
   warmup: 4,
   settings: {
     blackHoleSize: 0,
-    threeD: true,
     cameraYaw: 0,
     cameraPitch: 0,
     // A quiet field of starlight behind the drawing: few, short, dim strokes, so the lamp, the ball and the

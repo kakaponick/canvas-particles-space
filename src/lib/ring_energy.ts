@@ -126,7 +126,7 @@ export function layRing (
 ): void {
   const { roll, spin, spinTilt, spinAxis, companionSpin, companionSpinTilt, companionSpinAxis } = camera
   composite.ring = !state.ringEnabled ? 0 : state.ringBrightness * ringPower
-  // A rolling 3D camera turns the bright side with the rest of the picture
+  // A rolling camera turns the bright side with the rest of the picture
   composite.ringDoppler = state.ringDoppler
   composite.ringSide = roll === 0 ? state.ringSide : state.ringSide + roll
   composite.cameraClimb = cameraClimb

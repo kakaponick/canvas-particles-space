@@ -10,14 +10,13 @@
 // stands vertical, because light seen any closer never came back (dent() in sheet_glsl.ts). Well Shape
 // draws it a share of the way toward the curving of space instead, Flamm's paraboloid in the same measure,
 // which has no bottom far away and is cut at the sheet's edge (sheetSpace()).
-// The sheet is seen through a pose of the scene's camera, as a particle is: in 3D the camera's own, so it
-// moves, turns and comes near with everything else; with 3D off the camera at rest, turned about the hole by
-// Sheet Tilt (tiltedPose), so the hole stays where it is seen and the sheet is seen at a slant under it.
+// The sheet is seen through the camera's own pose, as a particle is, so it moves, turns and comes near with
+// everything else.
 // SHEET_GLSL in sheet_glsl.ts places and sees the surface; the grid program, the field's step and the flows
 // all read it from the numbers laid out here.
 // The lines are a static buffer of segments the grid vertex shader places, so the sheet costs the main
 // thread a few numbers per frame and nothing while it is off.
-import { cameraTurn, turnOnto } from './camera_pose'
+import { turnOnto } from './camera_pose'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
 import { createLightMedium, type LightMedium } from './light_front'
 import { SHEET_RING_ROWS, SHEET_ROWS } from './sheet_glsl'
@@ -248,43 +247,20 @@ export function createGridInstances (): Float32Array {
 }
 
 /**
- * The pose the sheet is seen through with 3D off, into `out` (POSE_SLOTS of camera_pose.ts): the camera at
- * rest, which circles the point at `pivot` on the line of flight with no turn, turned about the main hole at
- * `holeX`..`holeZ` (scene units) by `tiltDegrees`. The hole stays where the camera at rest sees it, and the
- * sheet is seen at that slant: 0 looks straight down the well, which is the camera at rest itself; higher
- * sees it more from the side, its far side rising up the picture.
- */
-export function tiltedPose (tiltDegrees: number, pivot: number, holeX: number, holeY: number, holeZ: number, out: Float64Array) {
-  // The camera's elevation the other way round: the plane's second direction comes down the picture and
-  // toward the camera, and the well goes down the picture and away
-  cameraTurn(0, -tiltDegrees * Math.PI / 180, out)
-  // A point p is seen at q = A (p - c) + b, c the pivot. The camera at rest sees the hole at q = h, and so
-  // does this one: b = h + A (c - h)
-  const toX = -holeX
-  const toY = -holeY
-  const toZ = pivot - holeZ
-  out[9] = holeX + out[0] * toX + out[1] * toY + out[2] * toZ
-  out[10] = holeY + out[3] * toX + out[4] * toY + out[5] * toZ
-  out[11] = holeZ + out[6] * toX + out[7] * toY + out[8] * toZ
-}
-
-/**
- * Lays the sheet out in the scene, into `grid`, seen through `pose` (camera_pose.ts, about the point at
- * `pivot` on the line of flight; its focal length `focal` and the vanishing point, CSS pixels): the camera's
- * own, or with 3D off the camera at rest tilted by Sheet Tilt (tiltedPose). Places are in scene units,
- * `worldPerPixel` of them in a CSS pixel at the pivot's distance, and nothing nearer the camera than `nearest`
- * of them is drawn; `equator` is the plane's two directions and the way it faces, row by row. The main hole
- * stands at `holeX`..`holeZ` with its shadow `horizon` pixels at the pivot, its well `depthInRadii` of its
- * radii deep; a second one (radius above 0) at `companionX`..`companionZ`, the two turning round
- * `pairX`..`pairZ` in a plane facing `facingX`..`facingZ`, the way about which a pair turning the way that
- * plane's angles run turns. The pair's spiral wave turns with the line between the two wells, or `orbitShare`
- * of the way toward the orbit itself laid flat onto the plane (`orbitX`, `orbitY`, orbitOnSheet). The plane is
- * lifted toward a camera looking down the flight by `lift` of the main well's depth, and the second well is
- * deep enough to reach its hole
- * `bottom` of the way from its own depth (0); `star` is a star's surface in the main well's stead, and `spin`
- * the main hole's spin along the plane's normal, whose equator the main well is (a star's well keeps none).
- * The wells are drawn `grid.shape` of the way from slowed time to curved space, the well of space cut at the
- * sheet's edge, `rim` of the main well's throat radii from the main hole.
+ * Lays the sheet out in the scene, into `grid`, seen through the camera's `pose` (camera_pose.ts, about the point
+ * at `pivot` on the line of flight; its focal length `focal` and the vanishing point, CSS pixels). Places are in
+ * scene units, `worldPerPixel` of them in a CSS pixel at the pivot's distance, and nothing nearer the camera than
+ * `nearest` of them is drawn; `equator` is the plane's two directions and the way it faces, row by row. The main
+ * hole stands at `holeX`..`holeZ` with its shadow `horizon` pixels at the pivot, its well `depthInRadii` of its
+ * radii deep; a second one (radius above 0) at `companionX`..`companionZ`, the two turning round `pairX`..`pairZ`
+ * in a plane facing `facingX`..`facingZ`, the way about which a pair turning the way that plane's angles run
+ * turns. The pair's spiral wave turns with the line between the two wells, or `orbitShare` of the way toward the
+ * orbit itself laid flat onto the plane (`orbitX`, `orbitY`, orbitOnSheet). The plane is lifted toward a camera
+ * looking down the flight by `lift` of the main well's depth, and the second well is deep enough to reach its hole
+ * `bottom` of the way from its own depth (0); `star` is a star's surface in the main well's stead, and `spin` the
+ * main hole's spin along the plane's normal, whose equator the main well is (a star's well keeps none). The wells
+ * are drawn `grid.shape` of the way from slowed time to curved space, the well of space cut at the sheet's edge,
+ * `rim` of the main well's throat radii from the main hole.
  */
 export function laySheet (
   grid: GridSettings,
@@ -846,19 +822,17 @@ export interface SheetFlown {
 // `nearDepth` is the nearest the camera anything of a hole is drawn. Allocates nothing
 export function laySheetBeforeStep (
   frame: { grid: GridSettings }, settings: StepSettings, hole: { x: number, y: number }, pair: { phase: number },
-  sheetPose: Float64Array, equator: Float64Array, pairPlane: Float64Array, turned: Float64Array, clocks: SheetClocks,
-  flown: SheetFlown, camera: { pivot: number, sheetSeen: Float64Array }, sights: { holeScale: number }, nearDepth: number,
+  pose: Float64Array, equator: Float64Array, pairPlane: Float64Array, turned: Float64Array, clocks: SheetClocks,
+  flown: SheetFlown, camera: { pivot: number }, sights: { holeScale: number }, nearDepth: number,
   record: SheetLaid
 ) {
   const { viewportWidth, viewportHeight, shortSide, state } = clocks
   const { horizon, planetAt, massShare, kickedX, kickedY, kickedZ, companionRadius } = flown
-  const { pivot, sheetSeen } = camera
+  const { pivot } = camera
   const { holeScale } = sights
   // The space sheet is a piece of the main hole's equator. It is laid out here, before the particles are
-  // stepped, because Particles on Sheet draws them on it. It is seen through a pose of the scene's camera:
-  // in 3D the camera's own, as the particles are; with 3D off the camera at rest turned about the hole by
-  // Sheet Tilt, so the sheet is seen at a slant under a field seen straight on. Its well's bottom is on the
-  // hole
+  // stepped, because Particles on Sheet draws them on it. It is seen through the camera's own pose, as the
+  // particles are. Its well's bottom is on the hole
   const grid = frame.grid
   const onSheet = state.gridRide > 0 && horizon > 0
   // A planet lighter than the hole dents the sheet as a hole that many times smaller would, which is the well
@@ -885,7 +859,6 @@ export function laySheetBeforeStep (
       orbitX = turned[0] * equator[0] + turned[1] * equator[1] + turned[2] * equator[2]
       orbitY = turned[0] * equator[3] + turned[1] * equator[4] + turned[2] * equator[5]
     }
-    tiltedPose(state.gridTilt, pivot, settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, sheetPose)
     // Well Width draws the main well as a hole that many times larger would dent it. Well Depth is a multiple
     // of nature's depth: the well of time TIME_WELL of the hole's own radii deep at the shadow's edge, whatever
     // Well Width is, the well of space that larger hole's Flamm surface (spaceScale). Round a spin the well is
@@ -893,7 +866,7 @@ export function laySheetBeforeStep (
     // (sheetSpin in step_sheet.ts)
     const sheetSpin = settings.spinRight * equator[6] - settings.spinUp * equator[7] - settings.spinToward * equator[8]
     laySheet(
-      grid, sheetSeen, pivot, settings.focal, settings.vanishX, settings.vanishY, worldPerPixel, nearDepth, equator,
+      grid, pose, pivot, settings.focal, settings.vanishX, settings.vanishY, worldPerPixel, nearDepth, equator,
       settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, horizon * wellWidth, state.gridDepth * TIME_WELL / wellWidth,
       settings.companionWorldX, settings.companionWorldY, settings.companionWorldZ, companionRadius,
       (hole.x - settings.vanishX + kickedX) * worldPerPixel, (hole.y - settings.vanishY + kickedY) * worldPerPixel,
@@ -904,7 +877,7 @@ export function laySheetBeforeStep (
   }
   // Particles on Sheet: that share of the field lives on the sheet (stepSheet in field_step.ts), and the
   // flows within Ride Depth of the equator are laid on it, as it lies now. Seen through the sheet of the
-  // frame before, as a stroke of the 3D camera is, every slow particle would be drawn as a long line while
+  // frame before, as a stroke of the field is, every slow particle would be drawn as a long line while
   // the camera moves
   settings.ride = onSheet ? state.gridRide : 0
   settings.rideDepth = state.gridRideDepth * horizon

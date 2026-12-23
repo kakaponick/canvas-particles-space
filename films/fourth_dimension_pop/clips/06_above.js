@@ -56,7 +56,7 @@ const leave = () => { to({ fade: 1 }, LEAVE) }
 // ---- end of the kit ----
 
 // The sheet as chapter 05 leaves it: seen from the side, the well deep under the mass, the matter on it
-// whirling down. With 3D off the camera at rest, turned round the hole by the sheet's tilt, sees it
+// whirling down
 const GRID = '#4de3ff'
 // The matter on the sheet is chapter 05's: flow A laid on the sheet, born 2 to 7 radii out round the mouth
 // and winding down into the well (the field laid on the sheet draws no matter there since the engine's
@@ -75,8 +75,6 @@ film({
   fps: 60,
   seed: 6,
   settings: {
-    // 3D off: gridTilt turns the camera at rest round the hole to see the sheet, and works only there
-    threeD: false,
     blackHoleSize: 8,
     fieldEnabled: false,
     flowA: MATTER,
@@ -113,7 +111,6 @@ film({
     gridSheet: 1,
     gridLine: 2,
     gridCell: 4,
-    gridTilt: 68,
     // Chapter 05's bowl, the ball lying in it
     gridDepth: 4,
     gridRings: 0,
@@ -122,10 +119,11 @@ film({
     gridFade: 0.4,
     // The flow lies on the sheet
     gridRide: 1,
-    blackHoleY: 0.7,
-    // "round" circles the hole in 3D: straight on, where it starts, the 3D camera is the camera at rest
+    // Beside the sheet, moved up so that the hole stands at 0.7 of the frame's height
     cameraYaw: 0,
-    cameraPitch: 0,
+    cameraPitch: -68,
+    cameraMoveUp: 2.5,
+    cameraFloat: 0,
     ringBrightness: 0,
     ringGlow: 0.6,
     ringDoppler: 0.6
@@ -143,8 +141,8 @@ const dent = (away, edge) => {
 }
 const DEPTH = 4
 const part = value => +value.toFixed(4)
-// A point of the sheet at a radius and an angle in degrees, x to the right and y away from the camera at
-// rest; it sinks into the well as the surface does, at any tilt
+// A point of the sheet at a radius and an angle in degrees, x to the right and y away from a camera
+// beside the sheet; it sinks into the well as the surface does, from any side
 const onSheet = (radius, degrees) => {
   const turn = degrees * Math.PI / 180
   return { sheet: [part(radius * Math.cos(turn)), part(radius * Math.sin(turn))] }
@@ -183,7 +181,7 @@ shot('flyup', () => {
   status('math', spoken + 0.4)
   // "Fly up": the camera rises from the side of the sheet to straight above it
   at(RISES, () => {
-    meanwhile(() => { to({ gridTilt: 0, gridDepth: DEPTH, blackHoleY: 0.5, flowACount: COUNT }, RISE) })
+    meanwhile(() => { to({ cameraPitch: 0, gridDepth: DEPTH, cameraMoveUp: 0, flowACount: COUNT }, RISE) })
     caption('*{look down}', RISE, { at: [0.5, 0.12], size: 0.04, font: 'unbounded', accent: W, fade: 0.4 })
   })
   wait(FLYUP)
@@ -389,8 +387,8 @@ const rulerOf = ({ inner }) => {
 // Measured by the surface integrated in 20000 steps: along the surface the cells are 0.5080 and 0.5078 radii,
 // 0.04% apart; seen from above the green one is a small sliver on the throat's wall and the red one a wide
 // cell on the flat, and tipped to 76 degrees the two rulers stand about as long
-const SIDE_TILT = 76
-const SIDE_Y = 0.72
+const SIDE_PITCH = -76
+const SIDE_UP = 2.8
 const SIDE_ZOOM = 1.8
 // "round" takes the sheet back to the view from above in BACK seconds, then lets it go in SHEET_OUT
 const BACK = 1.8
@@ -430,7 +428,7 @@ shot('cells', () => {
   at(wide, () => { draw(cellOf(RED), end + 0.4 - now()) })
   at(thin, () => { draw(cellOf(GREEN), end + 0.4 - now()) })
   // "Walk down into the well": the sheet tips nearly edge on
-  at(tilts, () => { meanwhile(() => { to({ gridTilt: SIDE_TILT, blackHoleY: SIDE_Y, cameraZoom: SIDE_ZOOM }, 2.6) }) })
+  at(tilts, () => { meanwhile(() => { to({ cameraPitch: SIDE_PITCH, cameraMoveUp: SIDE_UP, cameraZoom: SIDE_ZOOM }, 2.6) }) })
   // "with a ruler": the same ruler on each, ends and middle dotted
   const ruler = Math.max(start + heard('cells', 'ruler', 0.8), tilts + 2.6)
   at(ruler, () => {
@@ -456,7 +454,7 @@ shot('round', () => {
   status('known', reading - start)
   at(reading, () => status('idea', end - now()))
   // Back to the view from above, where the well was round
-  meanwhile(() => { to({ gridTilt: 0, blackHoleY: 0.5, cameraZoom: 1 }, BACK) })
+  meanwhile(() => { to({ cameraPitch: 0, cameraMoveUp: 0, cameraZoom: 1 }, BACK) })
   // From above the sheet gives way to the black hole itself: the lens and the photon ring come up round the
   // shadow the rings crowded into
   const lit = start + BACK
@@ -467,12 +465,12 @@ shot('round', () => {
     set({ lensingEnabled: true, ringFormed: 1 })
     to({ lensingFormed: 1, ringBrightness: 2 }, 1.5)
   })
-  // and the camera goes round it in 3D, straight on at first, where it is the camera at rest: over and
-  // past the side and under, the shadow and its ring stay round
+  // and the camera goes round it from straight on, taking up a hand's sway: over and past the side and under,
+  // the shadow and its ring stay round
   const turns = lit + 1
   at(turns, () => {
-    set({ threeD: true })
     const seconds = end - now()
+    meanwhile(() => { to({ cameraFloat: 0.3 }, 2) })
     const yaw = s => +(170 * (1 - Math.cos(Math.PI * Math.min(s / seconds, 1))) / 2).toFixed(3)
     const pitch = s => +(55 * Math.sin(2 * Math.PI * Math.min(s / seconds, 1))).toFixed(3)
     meanwhile(() => { drive({ cameraYaw: yaw, cameraPitch: pitch }, seconds) })

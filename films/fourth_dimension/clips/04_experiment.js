@@ -26,7 +26,8 @@ const GRID = '#4de3ff'
 // Strontium glows blue in its trap; a superconductor is drawn as cold as it is
 const ATOM = '#6fb2ff'
 const COLD = '#aeeeff'
-const TILT = 62
+// The camera's elevation: 62 degrees off the sheet's up
+const PITCH = -62
 
 // A caption and a shape that are left out when their time has shrunk to nothing
 const cap = (text, seconds, options) => { if (seconds > 0.15) caption(text, seconds, options) }
@@ -37,22 +38,24 @@ const part = value => +value.toFixed(4)
 const onSheet = (across, shift) => shift ? { sheet: [part(across), 0], shift } : { sheet: [part(across), 0] }
 
 // ---- the three framings of the Earth ----
+// The camera moved up, in the Earth's radii, stands it below the frame's middle
 
 // Near: the Earth fills a tenth of the frame, and the camera can go up to its edge
-const NEAR = { blackHoleSize: 8, blackHoleX: 0.5, blackHoleY: 0.6, gridDepth: 2, gridSpan: 0.6, gridRings: 40, particleSize: 1.2, particleSizeMin: 1.2 }
+const NEAR = { blackHoleSize: 8, blackHoleX: 0.5, cameraMoveUp: 1.3, gridDepth: 2, gridSpan: 0.6, gridRings: 40, particleSize: 1.2, particleSizeMin: 1.2 }
 // To scale: a light-second is 47.06 radii of the Earth and the Moon stands 60.34 away, so the Earth is small,
 // and the sheet has all the rings it can, to reach that far
-const SCALE = { blackHoleSize: 2.2, blackHoleX: 0.12, blackHoleY: 0.6, gridDepth: 1.2, gridSpan: 2.4, gridRings: 112, particleSize: 1.8, particleSizeMin: 1.8 }
+const SCALE = { blackHoleSize: 2.2, blackHoleX: 0.12, cameraMoveUp: 4.5, gridDepth: 1.2, gridSpan: 2.4, gridRings: 112, particleSize: 1.8, particleSizeMin: 1.8 }
 // Two places: the Earth at the left with a deeper well, and room far out on the flat of the sheet
-const TWO = { blackHoleSize: 4, blackHoleX: 0.22, blackHoleY: 0.64, gridDepth: 3, gridSpan: 2, gridRings: 72, particleSize: 1.8, particleSizeMin: 1.8 }
+const TWO = { blackHoleSize: 4, blackHoleX: 0.22, cameraMoveUp: 3.5, gridDepth: 3, gridSpan: 2, gridRings: 72, particleSize: 1.8, particleSizeMin: 1.8 }
 
 film({
   fps: 60,
   seed: 23,
   warmup: 10,
   settings: {
-    // 3D off: gridTilt turns the camera at rest round the hole to see the sheet, and works only there
-    threeD: false,
+    cameraYaw: 0,
+    cameraPitch: PITCH,
+    cameraFloat: 0,
     ...NEAR,
     numParticles: 10000,
     lensingEnabled: false,
@@ -82,7 +85,6 @@ film({
     starDensity: 0.22,
     gridColor: GRID,
     gridSheet: 0.8,
-    gridTilt: TILT,
     gridSpokes: 24,
     gridRide: 1,
     gridFade: 0.3
@@ -283,7 +285,7 @@ const here = { ...coil({ ...COIL, at: (along, up) => [part(0.48 + along), part(0
 const there = { ...coil({ ...COIL, at: (along, up) => [part(along), part(0.5 + up)] }), foot: 19.5 }
 const holes = made => ({ ...made, arcs: made.arcs.map(arc => ({ ...arc, points: arc.points.map(shift => onSheet(made.foot, shift)) })) })
 // Where the camera looks to see each of them, in radii of the Earth from it: the far coil's foot stands 20
-// to the right of the Earth and 2.6 above it on the frame, as the sheet is seen at TILT with TWO's well
+// to the right of the Earth and 2.6 above it on the frame, as the sheet is seen at PITCH with TWO's well
 const AT_EARTH = { cameraX: 2.7, cameraY: 0.7 }
 const FAR_OUT = { cameraX: 22.2, cameraY: 2.9 }
 

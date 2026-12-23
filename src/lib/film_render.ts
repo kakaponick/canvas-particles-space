@@ -369,7 +369,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const dt = 1 / (plan.fps * steps)
   let drawn = -1
 
-  // The viewer's own turn of a 3D film's camera, in degrees over the film's Orbit and Elevation, as the film
+  // The viewer's own turn of a film's camera, in degrees over the film's Orbit and Elevation, as the film
   // mode's player lets one look around (setLook). The pose only sees the scene, so the particles go on as
   // they would; a render never sets it, and with it at 0 every frame is the render's. A globe turns by the
   // same degrees, its surface following the drag. The viewer's zoom multiplies the film's camera Zoom after
@@ -604,7 +604,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     }
   }
 
-  // The turn and the zoom take effect at the next step; only a 3D camera and a globe have a turn to take.
+  // The turn and the zoom take effect at the next step.
   // A globe, and a planet in the scene, hold the viewer's turn instead of easing back (holds), as a ball in the hand does
   const setLook = (yaw: number, pitch: number, zoom = 1) => {
     look.yaw = yaw
@@ -612,7 +612,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     look.zoom = zoom
   }
   const hasGlobe = plan.graphics.some(graphic => graphic.kind === 'globe')
-  const looks = () => plan.settings.threeD === true || hasGlobe
+  const looks = () => true
   const zooms = () => true
   const holds = () => hasGlobe || plan.settings.planet > 0
   // The viewer's tilt of a phone, -1..1 each way: the sky slides by Tilt Parallax and a globe turns by its

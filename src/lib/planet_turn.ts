@@ -22,7 +22,7 @@ function times (a: Float64Array, b: Float64Array, out: Float64Array) {
 }
 
 /**
- * How the camera sees the planet this frame. `cameraTurn` is the 3D camera's pose, row by row, where it sends
+ * How the camera sees the planet this frame. `cameraTurn` is the camera's pose, row by row, where it sends
  * the scene's x, y and z (right, down, away) into its right, down and ahead (none straight on). The planet
  * stands in the scene as the rest camera (no turn) sees it: `latitude` and `longitude` the place of its map at
  * its middle, in degrees, `roll` its north turned on the picture the way a clock does not go, its sun at

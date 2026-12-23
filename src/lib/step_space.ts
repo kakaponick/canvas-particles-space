@@ -1,6 +1,5 @@
 // The loop of the field's step, stepSpace, which field_step.ts joins: the holes are points of the scene and
-// the camera sees each particle through its pose, which with 3D off is the pose with no turn. A law of the
-// particles stands here. It is handed what the frame found of the gas (Gas of step_gas.ts) and a Stepped to
+// the camera sees each particle through its pose. A law of the particles stands here. It is handed what the frame found of the gas (Gas of step_gas.ts) and a Stepped to
 // fill (step_record.ts). The light the particle leaves in a ring and the light of its stroke are two blocks of
 // its text that step_space_light.ts holds, the time a piece takes one that step_space_clock.ts holds, and the piece
 // of a body both holes of a spinning pair pull one that step_space_whirl.ts holds, Expansion before the loop and

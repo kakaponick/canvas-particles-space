@@ -2,7 +2,7 @@
 // in src/lib/space_grid.ts, which the mirror row sheetWave holds to it) and what `advance` hands it of them
 // (src/lib/scene.ts, read through stand_in.mjs). The sky has no wave: light that crosses one on its way past the
 // source is not bent by it at the order of its strain (docs/scene.md, "Every gravitational wave").
-import { sceneOf } from './stand_in.mjs'
+import { AT_REST, sceneOf } from './stand_in.mjs'
 
 export default function waves ({ law }, m) {
   const { createGridSettings, waveSheet, sheetWaveAt } = m.space_grid
@@ -119,7 +119,7 @@ export default function waves ({ law }, m) {
 
   law('A struck hole sends the strain its tones make: h D / 2 = Q S r_s / 4 for Wobble Size S, Q each tone\'s own ratio of strain to shape in the forms the sheet reads, from a source the size of its horizon; a pair sends the quadrupole formula\'s from the orbit of the farther of the two', t => {
     for (const [amplitude, spin] of [[0.035, 0], [0.1, 0.9]]) {
-      const { scene, input } = sceneOf(m, { ringing: 1, ringdownAmplitude: amplitude, blackHoleSpin: spin, fieldEnabled: false, threeD: false, cameraFloat: 0 })
+      const { scene, input } = sceneOf(m, { ringing: 1, ringdownAmplitude: amplitude, blackHoleSpin: spin, fieldEnabled: false, ...AT_REST })
       scene.advance(1 / 60, input)
       const { composite } = scene.frame
       const { shadow, rs } = scene.measure().world
@@ -136,7 +136,7 @@ export default function waves ({ law }, m) {
       }
     }
     for (const [size, gap] of [[0.5, 8], [1, 6], [2, 9]]) {
-      const { scene, input } = sceneOf(m, { companionSize: size, companionDistance: gap, companionSpeed: 0, fieldEnabled: false, threeD: false, cameraFloat: 0 })
+      const { scene, input } = sceneOf(m, { companionSize: size, companionDistance: gap, companionSpeed: 0, fieldEnabled: false, ...AT_REST })
       scene.advance(1 / 60, input)
       const { composite } = scene.frame
       const { shadow } = scene.measure().world

@@ -2,7 +2,7 @@
 
 What a diagram draws round a body is placed by physics, never shaped by a film (`src/lib/sheet_marks.ts`, drawn by `marks_program.ts`): a film sets where and how, the scene works the rest out from its laws and draws it in the sheet's frame, riding the camera, the well and the body. A film's words stand at it by name (`{ light }`, `{ straight }`, `{ axis }` in `film_captions.ts`).
 
-- A line behind the main hole is hidden inside the body's outline (shadow or star surface); one nearer the camera than the holes in 3D passes in front (`sheetFront`).
+- A line behind the main hole is hidden inside the body's outline (shadow or star surface); one nearer the camera than the holes passes in front (`sheetFront`).
 
 Gated:
 

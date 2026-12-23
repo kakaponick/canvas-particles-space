@@ -29,7 +29,7 @@ by the same law about it (companion.md). A `frameDrag` that swings their planes 
   out, a degree of the orbit moves the arcs some 20° round the ring there, so a still tells the place to a
   quarter of a degree.
 - After its birth a star is moved by its motion alone: an equator that turns later leaves the orbits where
-  they are. 3D off sees them straight on, where a tipped orbit is only a narrower ellipse; `orbitInclination`
+  they are. Seen straight on a tipped orbit is only a narrower ellipse; `orbitInclination`
   0 is seen edge-on from the side (`cameraYaw` 90 with a still hole).
 - Both spreads at 0 put every star on the same ellipse, turned differently: a clean rosette, drawn by a
   long `orbitTrail` over several turns.

@@ -16,7 +16,6 @@ film({
   settings: {
     // The first clip's field: no hole, a flight through space seen a little from the side
     blackHoleSize: 0,
-    threeD: true,
     cameraYaw: 10,
     cameraPitch: 8,
     numParticles: 30000,

@@ -151,7 +151,7 @@ export type FlowSliderKey = `flow${FlowSlot}${FlowPart}`
 export type FlowColorKey = `flow${FlowSlot}Color`
 // The settings every flow shares: how a flow round a pair turns toward the pair's orbit, how a particle's
 // share of the disc's height and its orbit's phase are drawn, how it fades in and out, how its brightness
-// spreads, how its trail dims, how near the 3D camera it fades, which set of numbers its particles start
+// spreads, how its trail dims, how near the camera it fades, which set of numbers its particles start
 // from, what it leaves in the photon ring, and how far its pace is the pull's (Gravity Pace)
 export const FLOW_SHARED_KEYS = [
   'flowPairPlane', 'flowLiftPower', 'flowPhaseSpread', 'flowLiftRenew', 'flowFadeIn', 'flowFadeOut', 'flowDimmest',
@@ -169,7 +169,7 @@ const FLOW_DEFAULTS: Record<FlowPart, number> = {
 }
 // The shared settings: in the main hole's equator round a pair too; a height share drawn evenly from 0 to the
 // whole, a phase all the way round, both anew each life; 6% of a life to appear and to leave; 40% to 100% of
-// the flow's brightness; a trail dimming as the square of what is left of it; fading in 3D from half the
+// the flow's brightness; a trail dimming as the square of what is left of it; fading near the camera from half the
 // hole's distance, gone at a fifth; the one set of numbers; a particle a life to the ring, each direction a
 // half to one and a half times its even share; each flow's pace its own Swirl and Life; under Gravity Pace a disc's
 // viscosity of alpha 0.1, the fully ionised disc's of the dwarf novae's outbursts (King, Pringle and Livio 2007)
@@ -282,18 +282,18 @@ export interface FlowSettings {
   // draws anew (1) or a particle keeps its draws (0), the shares of a life to appear and to leave
   draw: Float32Array
   // The light the flows share: the dimmest a particle is drawn among its flow's, the power its trail dims
-  // by, and in 3D the shares of the hole's distance a stroke starts to fade at and is gone at
+  // by, and the shares of the hole's distance a stroke starts to fade at and is gone at
   style: Float32Array
   // Where the camera sends the flow's own three directions, three numbers each: the two that span its
-  // plane (its x and y, y down the screen as the scene's is) and the one the plane faces. Straight on, with
-  // 3D off, they are the directions themselves
+  // plane (its x and y, y down the screen as the scene's is) and the one the plane faces. Seen straight on
+  // they are the directions themselves
   turn: Float32Array
   // Particles on Sheet: where a place of the flow (its own three directions) falls in the main hole's
   // equator, row by row: along its first direction, its second and the height off it, each with where the
   // flow's centre stands that way from the main hole (CSS pixels at the hole's distance) last
   plane: Float32Array
   color: SceneColor
-  // What it turns round, on the screen in CSS pixels, CSS pixels in one of its radii, and in 3D that
+  // What it turns round, on the screen in CSS pixels, CSS pixels in one of its radii, and that
   // point's distance from the camera in CSS pixels (below 0: behind the camera, the flow is not drawn)
   x: number
   y: number
@@ -1041,7 +1041,7 @@ export function turnFlow (
 
 /**
  * Sets what every flow shares for this frame: the draws of a particle's height and phase, its fade in and
- * out, the spread of its brightness, its trail's dimming and the 3D camera's near fade.
+ * out, the spread of its brightness, its trail's dimming and its fade near the camera.
  */
 export function shareFlow (
   flow: FlowSettings, liftPower: number, phaseSpread: number, liftRenew: number, fadeIn: number, fadeOut: number,

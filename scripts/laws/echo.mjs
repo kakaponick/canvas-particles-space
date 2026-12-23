@@ -9,7 +9,7 @@
 // against the pair as the picture shows it turn (stand_in.mjs). The card's text is held to these in the
 // mirrors (mirrors/rows.mjs: echoMovingLeg, echoMovingGrain), against the same light followed finely.
 import { christoffel, FOUR } from './pair.mjs'
-import { sceneOf } from './stand_in.mjs'
+import { AT_REST, sceneOf } from './stand_in.mjs'
 import { CARD, readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
 import { cutFunction } from '../mirrors/cut.mjs'
 import { layTable, SHEET_TABLES } from '../lab/sheet.mjs'
@@ -361,9 +361,9 @@ export default function echo ({ law, waiting }, m) {
   })
 
   law('The turn advance hands the echo is the pair\'s as the picture shows it turn: about the axis handed, by the angle the rate handed gives over the frames between, in r_s / c of the world\'s light; and a hole\'s spin handed is the lens\'s own', t => {
-    // Two holes seen straight on with 3D off, a blast out, the pair turning at Kepler's rate with no inspiral;
+    // Two holes seen straight on, a blast out, the pair turning at Kepler's rate with no inspiral;
     // the line from the main hole to the second on the picture, x right and y down, a frame apart
-    const settings = { fieldEnabled: false, threeD: false, cameraFloat: 0, companionSize: 0.7, companionDistance: 8, companionInspiral: 0, blast: 0.4, dustDepth: 2 }
+    const settings = { ...AT_REST, fieldEnabled: false, companionSize: 0.7, companionDistance: 8, companionInspiral: 0, blast: 0.4, dustDepth: 2 }
     const { scene, input } = sceneOf(m, settings)
     const lineOf = () => {
       const seen = scene.frame.composite
@@ -395,7 +395,7 @@ export default function echo ({ law, waiting }, m) {
   })
 
   law('The sheet table\'s pass is sent each uniform its text names, by that name, with the pair as it stood at the blast: a uniform sent by another name stays 0 on the card, and the table is traced for no pair and reads 0 everywhere', t => {
-    const settings = { fieldEnabled: false, threeD: false, cameraFloat: 0, companionSize: 0.7, companionDistance: 8, companionInspiral: 0, blast: 0.4, dustDepth: 2 }
+    const settings = { ...AT_REST, fieldEnabled: false, companionSize: 0.7, companionDistance: 8, companionInspiral: 0, blast: 0.4, dustDepth: 2 }
     const calls = []
     const { scene, input } = sceneOf(m, settings, { calls })
     for (let frame = 0; frame < 3; frame++) scene.advance(1 / 60, input)

@@ -31,7 +31,7 @@ Tours and language:
   orbits, the sheet, a merger); `showreel/sound.mjs` and `showreel/voice.mjs` make its sound and narration.
 - `language.js`: a film as a script: shots, a path drawn by a function, a part used as a function, a loop of
   waves, slow motion, a title card, fades.
-- `three_d.js`: the scene in 3D: a disc in the hole's equator passing before the shadow, an equator leaning
+- `three_d.js`: the scene from round about: a disc in the hole's equator passing before the shadow, an equator leaning
   with the spin, a pair on a tilted orbit, a sheet whose well runs down to the hole (flows for the disc,
   particles on the sheet).
 - `immersion.js`: one 3D descent with a camera that never stops: a Doppler-tinted jump, round the column,
@@ -97,7 +97,7 @@ Real black holes:
 - `sgr_a.js`: Sagittarius A* and S2's precessing orbit, then the S cluster (orbiting stars).
 - `m87.js`: M87* as the Event Horizon Telescope saw it, axis 17° off the line of sight (orbiting stars).
 - `grs1915.js`: GRS 1915+105's 50-second heartbeat in real time: the inner ring fills, falls in and flares,
-  a light curve drawn in step (ring of matter in 3D, carried round a spinning hole); `grs1915_free.js` the
+  a light curve drawn in step (a ring of matter carried round a spinning hole); `grs1915_free.js` the
   same hole by a camera that leaves its circle and flies past the shadow and under it.
 - `gw150914.js`: the first gravitational wave heard: 36 and 29 solar masses closing by the real inspiral law
   over the sheet, the camera riding the smaller hole.
@@ -116,7 +116,7 @@ The Fourth Dimension, published, in `fourth_dimension/` (`youtube.md` holds its 
   sheet's setup).
 - `clips/04_experiment.js`: the Earth at the bottom of its own well, space falling in along every spoke, a
   clock on the well's wall (the sheet's fall).
-- `clips/05_fall.js`: a spinning hole in its lattice, circled and then entered (a disc in 3D wound by the
+- `clips/05_fall.js`: a spinning hole in its lattice, circled and then entered (a disc wound by the
   spin's drag).
 - `clips/06_credits.js`: credits that fall into the hole as dust.
 - `posters/poster.js`, `poster2.js`, `poster3.js`: its three poster takes (poster.md).

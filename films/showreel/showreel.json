@@ -7,7 +7,8 @@
   "settings": {
     "blastBirth": 1, "blackHoleFormed": 0, "lensingFormed": 0, "ringFormed": 0, "skyLight": 0.35, "fieldAtHole": 1,
     "title": 1, "titlePush": 0, "titleText": "НОВЫЕ\nВОЗМОЖНОСТИ",
-    "threeD": false,
+    "cameraYaw": 0,
+    "cameraFloat": 0,
     "blackHoleSize": 6.5,
     "orbitSize": 5,
     "orbitEccentricity": 0.7,
@@ -30,7 +31,7 @@
     "gridSky": [[16.5, 0], [18.5, 0.5], [21.5, 0.5], [23, 0]],
     "orbitCount": [[0, 0], [23, 10, "hold"], [29.5, 0, "hold"]],
     "gridSheet": [[29, 0], [31, 0.8], [46, 0.8], [49, 0.4]],
-    "gridTilt": [[29, 45], [32.5, 68]],
+    "cameraPitch": [[28, 0], [32.5, -68]],
     "companionSize": [[33.5, 0], [35, 0.8]],
     "companionDistance": [[33.5, 10], [36, 8], [43, 0, "in"]]
   },

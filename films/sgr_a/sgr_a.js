@@ -37,7 +37,6 @@ shot('rosette', () => {
 
 shot('the S cluster', () => {
   set({ orbitSize: 9, orbitSizeSpread: 1.2, orbitEccentricitySpread: 0.5, orbitTrail: 14, orbitCount: 8 })
-  set({ threeD: true })
   meanwhile(() => {
     to({ cameraPitch: 55 }, 5)
     wait(2)
@@ -48,7 +47,8 @@ shot('the S cluster', () => {
 })
 
 shot('dive', () => {
-  set({ threeD: false, orbitTrail: 6 })
+  // A cut to straight on, down the orbits' own axis
+  set({ cameraYaw: 0, cameraPitch: 0, orbitTrail: 6 })
   meanwhile(() => {
     wait(1)
     set({ orbitCount: 24 })

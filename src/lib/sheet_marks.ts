@@ -1087,7 +1087,7 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
   marks.body = view.body
 
   // The light's path and its twin, on the plane in throat radii, y along the plane's second direction (against
-  // a sheet place's y, which runs away from the camera that sees the sheet at Sheet Tilt)
+  // a sheet place's y, which runs away from a camera at Turn 0 and a negative Elevation)
   if (lightShown) {
     const sx = state.lightPathSourceX
     const sy = -state.lightPathSourceY

@@ -39,7 +39,8 @@ const RING_PATH = 'path:M0 50 A50 50 0 1 1 100 50 A50 50 0 1 1 0 50 Z M10 50 A40
 
 export const SCENE_PRESETS: readonly ScenePreset[] = [
   // The field's own gravity: inertia keeps the speed the pull and the swirl give, and near passes close into
-  // a ring three radii from the hole's middle, seen straight on with 3D off. The one home of the ring's
+  // a ring three radii from the hole's middle, seen straight on: from the side the matter trails off behind the
+  // hole as a cloud. The one home of the ring's
   // recipe: the film guide's "A ring of matter", the skill's tracer and sweep and craft/field.md's "gather into a
   // ring" name it. Light Energy from a sweep on 10.12.2026 (1.5, 0.6, 0.25, 0.1 after 8 s of warm-up): 1.5
   // burned the band white over the shadow, 0.6 keeps the shadow and the photon ring inside a bright band
@@ -49,7 +50,8 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     group: 'Matter',
     description: 'A bright ring of matter that inertia and a swirl close round the hole',
     sets: {
-      threeD: false,
+      cameraYaw: 0,
+      cameraPitch: 0,
       gravityInertia: 0.92,
       orbitalStrength: 90,
       gravityStrength: 4.5,
@@ -297,15 +299,17 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       vignette: 0.3
     }
   },
-  // The photon ring close up, with 3D off, where the horizon takes more of the flight: a stronger pull feeds
-  // it, the light of what falls in lingers and flows round, and one side is the brighter
+  // The photon ring close up, where the horizon takes more of the flight: a stronger pull feeds it, the light of
+  // what falls in lingers and flows round, and one side is the brighter. Seen from the flight's side: straight
+  // on, the matter behind the hole burns the frame white round the ring
   {
     id: 'photon-ring',
     name: 'Photon Ring',
     group: 'Light',
     description: 'The photon ring close up: infall lights it in patches that flow round it',
     sets: {
-      threeD: false,
+      cameraYaw: 75,
+      cameraPitch: 15,
       blackHoleSize: 14,
       cameraZoom: 2,
       gravityStrength: 6,
@@ -357,18 +361,20 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
   },
   // The frame of films/infographic_style: a neutron star resting in a wide bowl of the sheet, the ray the
   // scene traces past it beside its straight dashed twin, the spin's axis with the arrow of its turn, and
-  // the rings that frame dragging turns, the inner faster
+  // the rings that frame dragging turns, the inner faster. The sheet faces the camera at Elevation 0, so a
+  // sheet preset is seen at a slant from below it, a negative Elevation, its well hanging down the screen
   {
     id: 'bent-light',
     name: 'Bent Light',
     group: 'Light',
     description: 'A ray bent past a neutron star in its well, beside the straight way with no star',
     sets: {
-      threeD: false,
       fieldEnabled: false,
       lensingEnabled: false,
       ringEnabled: false,
-      blackHoleY: 0.47,
+      cameraYaw: 0,
+      cameraPitch: -66,
+      cameraMoveUp: -0.4,
       blackHoleSize: 8.4,
       blackHoleSpin: 0.9,
       spinTilt: 0,
@@ -377,7 +383,6 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       gridSheet: 0.4,
       gridColor: '#8fb0ff',
       gridCell: 6,
-      gridTilt: 66,
       gridSpan: 0.8,
       gridFade: 0.6,
       gridDepth: 1.6,
@@ -444,16 +449,18 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
   },
 
   // The textbook's rubber sheet with matter living on it: the setup of craft/field.md, "On the sheet", a disc
-  // circling on the flat of the well that Orbit Drag winds over the rim of the throat
+  // circling on the flat of the well that Orbit Drag winds over the rim of the throat. The camera stands 2.5
+  // radii up, so the hole at the well's bottom is low in the frame and the sheet fills the rest
   {
     id: 'gravity-well',
     name: 'Gravity Well',
     group: 'Space',
     description: 'A disc of matter on the rubber sheet, wound over the rim and down the throat',
     sets: {
-      threeD: false,
       lensingEnabled: false,
-      blackHoleY: 0.7,
+      cameraYaw: 0,
+      cameraPitch: -66,
+      cameraMoveUp: 2.5,
       gravityStrength: 4,
       fieldViscosity: 0.15,
       numParticles: 12000,
@@ -464,7 +471,6 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       baseBrightness: 0.6,
       lightEnergy: 1.2,
       gridSheet: 0.85,
-      gridTilt: 66,
       gridDepth: 2.4,
       gridRings: 40,
       gridSpan: 0.6,
@@ -525,8 +531,9 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     group: 'Space',
     description: 'The horizon of a spinning hole as a turning globe, its grid twisted by the spin',
     sets: {
-      threeD: false,
       fieldEnabled: false,
+      cameraYaw: 0,
+      cameraPitch: 0,
       blackHoleSize: 12,
       blackHoleSpin: 0.9,
       spinTilt: 35,
@@ -569,7 +576,6 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     group: 'Space',
     description: 'The cosmic web inside the glowing wall of the first light, its voids drawn large',
     sets: {
-      threeD: false,
       fieldEnabled: false,
       blackHoleSize: 0,
       starsBrightness: 0,
@@ -646,15 +652,15 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     group: 'Bodies',
     description: 'Two holes circle each other and their spiral wave ripples the whole sheet',
     sets: {
-      threeD: false,
       fieldEnabled: false,
+      cameraYaw: 0,
+      cameraPitch: -55,
       blackHoleSize: 3.5,
       companionSize: 0.8,
       companionDistance: 2.2,
       companionWaves: 13.5,
       gridSheet: 1,
       gridCell: 3,
-      gridTilt: 55,
       gridDepth: 0.6,
       gridSpan: 1.8,
       gridLine: 1.5,
@@ -673,8 +679,9 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     group: 'Bodies',
     description: 'Two holes close by their own waves, faster and faster, merge and ring down',
     sets: {
-      threeD: false,
       fieldEnabled: false,
+      cameraYaw: 0,
+      cameraPitch: -65,
       blackHoleSize: 6,
       companionSize: 0.8,
       companionDistance: 5,
@@ -748,14 +755,16 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
   },
   // A shape of the field: the matter seen near a four-pointed star falls into it as toward a hole and
   // circles its place, while the rest flies on past a hole held aside with a short reach (the row "gather
-  // into a word, a figure or a picture" of craft/field.md). Shape Morph melts the star into a ring
+  // into a word, a figure or a picture" of craft/field.md). Shape Morph melts the star into a ring, which turns
+  // to face the camera (Face Camera) while the flight is seen as the volume it is
   {
     id: 'particle-figure',
     name: 'Particle Figure',
     group: 'Show',
     description: 'The field gathers into a star and circles in place; Shape Morph melts it into a ring',
     sets: {
-      threeD: false,
+      cameraYaw: 25,
+      cameraPitch: 10,
       blackHoleX: 0.84,
       blackHoleY: 0.72,
       blackHoleSize: 5,

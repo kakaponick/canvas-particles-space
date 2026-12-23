@@ -22,7 +22,7 @@ its default, nature's value or its end where the words say so (`trailIntensity` 
 | Presets | [presets.md](knobs/presets.md) | the reference presets and the scene presets; fonts, film sizes, caption places |
 | Playback | (below) | the page's own settings |
 | Camera | [camera.md](knobs/camera.md) | zoom, pan, cuts, the pair the camera holds |
-| 3D View | [three-d.md](knobs/three-d.md) | the 3D camera's circle, head, moves and hand; the sheet as it sees it |
+| 3D View | [three-d.md](knobs/three-d.md) | the camera's circle, head, moves and hand; the sheet as it sees it |
 | Particles | [particles.md](knobs/particles.md) | the flight; expansion; matter in orbit and its gas; the magnetic field's jets |
 | Shape | [shape.md](knobs/shape.md) | the field gathered into words, a path or a picture |
 | Particle Lighting | [lighting.md](knobs/lighting.md) | a particle's light (the gate most often missed), its redshift, Doppler and tint |
@@ -51,7 +51,7 @@ they act on the live page alone, and the first two are in no preset.
 
 `blackHoleSize` is the shadow's radius as a percent of the frame's short side, and the hole's mass. Every
 other length round the hole is in **radii**, black hole radii (`gravityReach`, `einsteinRadius`, `orbitSize`,
-`companionSize`, `companionDistance`, `ringWidth`, a flow's radii, the lattice's cell, the 3D camera's moves),
+`companionSize`, `companionDistance`, `ringWidth`, a flow's radii, the lattice's cell, the camera's moves),
 so one key scales the whole hole. `horizonScale` counts Schwarzschild radii for the field and the orbiting
 stars (black-hole.md, "Capture"), and so do the orbiting stars' `orbitClosest` and `orbitEscape`. A real
 shadow is 2.6 Schwarzschild radii: n radii are 2.6 n Schwarzschild radii, the one conversion a caption needs.
@@ -72,7 +72,7 @@ which a shot is made of. The `Nature` preset puts every knob below at nature's v
 
 | Law | Nature's value | Stand-in, and what it replaces |
 |---|---|---|
-| The pull | `gravityStrength` 1 (GM = c^2 r_s / 2), `gravityFalloff` 2 (Newton), `gravityRelativity` 1, the true distance, 3D on or off | `gravityReach` ends gravity, which has no edge |
+| The pull | `gravityStrength` 1 (GM = c^2 r_s / 2), `gravityFalloff` 2 (Newton), `gravityRelativity` 1, the true distance | `gravityReach` ends gravity, which has no edge |
 | Keeping speed | `gravityInertia` 1 (Newton's first law) | below 1 speed is lost every 60th of a second |
 | The swirl | `orbitalStrength` 0 | Orbital Force, for the angular momentum infalling gas brings |
 | The clock near a hole | `gravityFarClock` 1, a far camera's: matter never crosses the horizon | 0, the falling matter's own clock |
@@ -88,7 +88,7 @@ which a shot is made of. The `Nature` preset puts every knob below at nature's v
 | A planet's mass | `planetMass` 0: beside a hole its size a planet weighs nothing | `planetMass` above 0, as Default has it, for a lens, a pull or a well that shows; `gridDepth` for a dish under a light planet |
 | A neutron star's face | a black body at its crust's heat under its field (`neutronHeat`, `neutronCaps`, `neutronTilt`, `neutronTwist`), `neutronBend` 1, `neutronShade` 0.6, `neutronDoppler` 1 | `neutronBend` 0, a flat ball |
 
-The default field stands on nature's values (`threeD`, `gravityInertia`, `gravityFalloff`, `orbitalStrength`,
+The default field stands on nature's values (`gravityInertia`, `gravityFalloff`, `orbitalStrength`,
 `gravityReach` at their real values) and a flight: the streams bend toward the hole, the near ones swing round
 it, and behind it they cross into a narrow wake, gravitational focusing (a tracer at `gravityStrength` 5, 8 s
 of warm-up), and no disc forms (black-hole.md, "Gravity on the particles", says why and what brings one).

@@ -216,9 +216,8 @@ interface FramePlayer {
   goesBack: boolean
   draw: (index: number, show: boolean) => unknown
   dispose: () => void
-  // The viewer's turn of a 3D camera or a globe and zoom of a globe, whether the frame now has one to turn
-  // and one to zoom, and whether the viewer's turn stays (a globe) rather than easing back; a fractal film
-  // has none
+  // The viewer's turn and zoom of the camera or a globe, whether the frame now has one to turn and one to
+  // zoom, and whether the viewer's turn stays (a globe) rather than easing back; a fractal film has none
   setLook: (yaw: number, pitch: number, zoom: number) => void
   looks: () => boolean
   zooms: () => boolean
@@ -341,7 +340,7 @@ export interface LiveState {
   // How much of that seek's stepping is done, 0 to 1
   seekDone: number
   sound: LiveSound
-  // The frame on screen has a 3D camera or a globe the viewer can turn, a camera to zoom, and a globe that
+  // The frame on screen has a camera or a globe the viewer can turn, a camera to zoom, and a globe that
   // holds the viewer's turn
   looks: boolean
   zooms: boolean
@@ -1195,7 +1194,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       if (sound) sound.muted = on
       send(true)
     },
-    // The viewer's turn of a 3D film's camera or its globes, in degrees over the film's own, and the zoom of
+    // The viewer's turn of a film's camera or its globes, in degrees over the film's own, and the zoom of
     // its globes: the frames that follow show them
     setLook (yaw: number, pitch: number, zoom = 1) {
       const moved = yaw !== look.yaw || pitch !== look.pitch || zoom !== look.zoom

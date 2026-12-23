@@ -13,7 +13,7 @@ film({
     blackHoleSize: 9, blackHoleSpin: 0.98, spinTilt: 66, spinAxis: 151, ringSide: 5.8,
     ringDoppler: 0.9, ringSpinFollow: 1, ringBrightness: 1.5, ringGlow: 0.7, frameDrag: 6, gravityInertia: 0.85,
     gravityStrength: 4, cameraZoom: 1.2, starsBrightness: 1.8,
-    threeD: true, cameraYaw: 0, cameraPitch: 8,
+    cameraYaw: 0, cameraPitch: 8,
     cameraLookYaw: 60, cameraLookPitch: -8, cameraRoll: -12, cameraMoveIn: -6
   }
 })

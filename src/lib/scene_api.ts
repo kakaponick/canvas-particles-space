@@ -29,14 +29,14 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
                            texts. A slider has key, label, value, default, min, max, step, unit (the answer's "units"
                            says what each counts), category (its pane of the Settings panel), hint, description, and
                            where they are known: real (nature's value; "none" for a stand-in that has none), gate
-                           (the settings that must be on for it to act: "a|b" either, "!a" off) and mode ("3d" or
-                           "flat", the one mode it acts in). With no query it is every setting, over 100 000 tokens:
+                           (the settings that must be on for it to act: "a|b" either, "!a" off). With no query it
+                           is every setting, over 100 000 tokens:
                            ask for a part with { category: 'black-hole', keys: ['frameDrag'], text: 'ring',
                            fields: ['key', 'unit', 'real', 'default'] }, any of them; a word alone is { text }
   get(keys?) / set(patch) / reset(keys?)    read, change in one batch, back to defaults. set answers { applied,
                            clamped: [{ key, asked, set, why }] for a value moved onto its slider (why 'range' or
                            'step'), inert: [{ key, because }] for a setting that changes nothing as the scene
-                           stands, its gate or its mode shut ('needs ringing', '3D off only') }
+                           stands, its gate shut ('needs ringing') }
   pause() / play()         freeze or run the whole scene
   preset.list() / preset.apply(name)        simulation presets, each with the settings it sets apart from Default
   opening.replay() / opening.skip() / opening.time()
@@ -273,7 +273,7 @@ export const sceneApi = {
         pictures: filmPictures(plan),
         notes: [...read.notes, ...plan.notes],
         // The sliders its settings gave that were moved onto their sliders, and the settings it sets or moves that
-        // change nothing in it (its gate or mode shut throughout), each told among the notes too
+        // change nothing in it (its gate shut throughout), each told among the notes too
         clamped: plan.clamped,
         inert: plan.inert
       }

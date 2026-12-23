@@ -10,7 +10,7 @@
   toward the point ahead or a disc's dense inner edge shows how much matter it holds, and `filmKnee` rolls
   the top off toward white. Twice `numParticles` is twice the light, which `lightEnergy` or `baseBrightness`
   takes back.
-- A 3D camera that turns or moves streaks every stroke, spreading its light along the streak.
+- A camera that turns or moves streaks every stroke, spreading its light along the streak.
 
 | What | Keys |
 |---|---|
@@ -26,7 +26,7 @@
   `cameraPitch` near ±80) the approaching side is blue-white and bright, the receding side red and dim:
   the asymmetry of M87*.
 - The flight tint is a look of its own besides Doppler. Its gate is the flight speed: at the defaults
-  `flightTintFrom` lies above `baseSpeed`, so lower it to tint a slow flight. In 3D the point ahead leaves
+  `flightTintFrom` lies above `baseSpeed`, so lower it to tint a slow flight. The point ahead leaves
   the frame as the camera turns, and a column seen from the side takes the edge colour.
 - `flightTintBehind`'s default is a copy of `flightTintEdge`'s, so setting one means setting both: set it
   apart to mark what the flight leaves behind, or to the new edge colour to keep them alike. The tint

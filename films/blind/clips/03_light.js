@@ -17,11 +17,11 @@ const OUTER = RING * RING_GAP ** (RINGS - 1)
 film({
   seed: 3,
   settings: {
-    // The flat mode: the sheet's camera is gridTilt, which works only there
-    threeD: false,
-    fieldEnabled: false, lensingEnabled: false, ringEnabled: false, blackHoleX: 0.5, blackHoleY: 0.47,
+    // The camera low over the sheet, 66 degrees off its up, the star a little above the frame's middle
+    cameraYaw: 0, cameraPitch: -66, cameraMoveUp: -0.4, cameraFloat: 0,
+    fieldEnabled: false, lensingEnabled: false, ringEnabled: false,
     blackHoleSize: 8.4, neutronStar: 1, neutronSurface: 1.4, blackHoleSpin: 0.9, spinTilt: 0,
-    gridSheet: 0.4, gridColor: '#8fb0ff', gridRings: 0, gridCell: 6, gridTilt: 66, gridSpan: 0.8, gridFade: 0.6,
+    gridSheet: 0.4, gridColor: '#8fb0ff', gridRings: 0, gridCell: 6, gridSpan: 0.8, gridFade: 0.6,
     gridDepth: 4, gridLift: 0.62, gridWellWidth: 2.5, gridClearing: 1.4, gridClearingEdge: 1.45,
     gridThroatGlow: 2.5, gridThroatCurve: 1, gridLight: 3, gridLightReach: 3, gridLightColor: '#8fc6ff',
     bloom: 2, bloomThreshold: 0.55, bloomReach: 0.05,

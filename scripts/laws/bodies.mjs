@@ -6,7 +6,7 @@
 // What the graphics card does with these numbers (the step's pull by the mass it is handed, the composite's
 // lens, the star's face) is shader text, which Node does not run: not held here.
 import { sweepFrom } from './direct.mjs'
-import { frameOf } from './stand_in.mjs'
+import { AT_REST, frameOf } from './stand_in.mjs'
 
 export default function bodies ({ law }, m) {
   const { SHADOW_RADII, leastCapture, noReturn } = m.units
@@ -77,7 +77,7 @@ export default function bodies ({ law }, m) {
     t.is('the rim of Star Surface sqrt(2) with no ball drawn, shadow radii', rim, Math.SQRT2)
     t.within('the radius of its surface, r_s', starRadius(rim) * SHADOW_RADII, 3, 1e-12)
     // The surface of no return at Event Horizon 1 round a hole that does not spin, or a surface farther out
-    t.within('the sphere the field is taken at in 3D, r_s', noReturn(1, 0, starRadius(rim) * SHADOW_RADII), 3, 1e-12)
+    t.within('the sphere the field is taken at, r_s', noReturn(1, 0, starRadius(rim) * SHADOW_RADII), 3, 1e-12)
     t.is('the circle on the picture the title\'s dust is taken at, shadow radii', captureCircle(1, 0, rim), Math.SQRT2)
     // A star that is drawn is as wide as the shadow at least: its surface on the photon sphere
     t.is('the rim of a drawn star with Star Surface 0', starRim(0, 1), 1)
@@ -130,9 +130,9 @@ export default function bodies ({ law }, m) {
   })
 
   // The scene itself, run in Node (stand_in.mjs): what advance hands the composite pass, the step and the
-  // sheet for a frame. The 3D camera straight on, the Lensed Grid behind, the sheet laid, so that every
+  // sheet for a frame. The camera straight on, the Lensed Grid behind, the sheet laid, so that every
   // number a body's mass goes into is worked out
-  const STRAIGHT = { cameraYaw: 0, cameraPitch: 0, cameraFloat: 0, gridSky: 0.6, gridSkyPull: 1, gridSheet: 1 }
+  const STRAIGHT = { ...AT_REST, gridSky: 0.6, gridSkyPull: 1, gridSheet: 1 }
   const PLANET = { ...STRAIGHT, planet: 1, planetSurface: 1.5 }
 
   law('At Planet Mass 0 advance hands the composite no lens and the Lensed Grid no pull: the grid stands straight behind the planet', t => {
@@ -183,9 +183,9 @@ export default function bodies ({ law }, m) {
     t.near('the radius of that surface, r_s', deep, 2.96, 0.005)
     t.within('where the ray that grazes it is seen, shadow radii', deep / Math.sqrt(1 - 1 / deep) / SHADOW_RADII, 1.4, 1e-12)
     const space = frameOf(m, STAR)
-    t.within('the sphere the step takes matter at in 3D, in the shadow\'s radii', space.step.captureRadius / space.step.holeRadius, radius, 1e-12)
-    const atRest = frameOf(m, { ...STAR, threeD: false }, { frames: 120 })
-    t.within('the sphere it takes matter at with 3D off, the same', atRest.step.captureRadius / atRest.step.holeRadius, radius, 1e-12)
+    t.within('the sphere the step takes matter at, in the shadow\'s radii', space.step.captureRadius / space.step.holeRadius, radius, 1e-12)
+    const settled = frameOf(m, STAR, { frames: 120 })
+    t.within('the sphere it takes matter at two seconds on, the same', settled.step.captureRadius / settled.step.holeRadius, radius, 1e-12)
     // With no star the horizon's own sphere, which matter flew on to through the star before
     const hole = frameOf(m, STRAIGHT)
     t.within('the sphere with no star, r_s', hole.step.captureRadius / hole.step.holeRadius * SHADOW_RADII, leastCapture(0), 1e-12)
@@ -357,8 +357,8 @@ export default function bodies ({ law }, m) {
   })
 
   law('A neutron star turns about its spin\'s axis, its magnetic pole Magnetic Tilt from it, and its face is nature\'s at the defaults', t => {
-    // 3D off: the camera at rest sees Spin Tilt 80 and Spin Axis 0 as an axis up, leaning 10 degrees toward it
-    const frame = frameOf(m, { ...DEEP, threeD: false, spinTilt: 80, spinAxis: 0, neutronTilt: 30 }, { frames: 120 })
+    // The camera at rest sees Spin Tilt 80 and Spin Axis 0 as an axis up, leaning 10 degrees toward it
+    const frame = frameOf(m, { ...DEEP, ...AT_REST, spinTilt: 80, spinAxis: 0, neutronTilt: 30 }, { frames: 120 })
     const { neutronSpin: spin, neutronMagnet: magnet } = frame.composite
     const tilt = 80 * Math.PI / 180
     t.within('the spin\'s axis handed, its part up', spin[1], Math.sin(tilt), 1e-9)

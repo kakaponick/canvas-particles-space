@@ -22,10 +22,10 @@ export interface DescribeQuery {
   fields?: readonly string[]
 }
 
-// The fields a setting is described by. A slider has all but `type`; `real`, `gate`, `mode` and `options`
-// only where its spec has them (simulation_specs.ts says what each means)
+// The fields a setting is described by. A slider has all but `type`; `real`, `gate` and `options` only where
+// its spec has them (simulation_specs.ts says what each means)
 export const DESCRIBE_FIELDS = [
-  'key', 'label', 'value', 'default', 'min', 'max', 'step', 'unit', 'options', 'real', 'gate', 'mode', 'category', 'type', 'hint', 'description'
+  'key', 'label', 'value', 'default', 'min', 'max', 'step', 'unit', 'options', 'real', 'gate', 'category', 'type', 'hint', 'description'
 ] as const
 
 type Values = Record<string, unknown>
@@ -81,7 +81,6 @@ export function describeSettings (query: string | DescribeQuery | undefined, sta
       options: spec.options,
       real: spec.real,
       gate: spec.gate,
-      mode: spec.mode,
       category: spec.category,
       hint: spec.hint,
       description: settingText[key]

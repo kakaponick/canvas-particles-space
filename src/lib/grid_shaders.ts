@@ -69,7 +69,7 @@ export const gridVertexShaderSource = `
   uniform float u_pixelRatio;
 ${declareRows(GRID_LINE_ROWS)}
   uniform vec2 u_jolt;        // the scene camera's shake (0 into the layer the lens reads, which the composite pass shakes)
-  uniform float u_front;      // 3D: the nearer black hole's distance from the camera as a share of the main one's (0 = nothing is in front)
+  uniform float u_front;      // the nearer black hole's distance from the camera as a share of the main one's (0 = nothing is in front)
   uniform float u_body;       // a planet at the main hole: the radius on the plane within which the sheet lies inside it (0 = none)
   uniform sampler2D u_flashDelay; // the delay over the straight way from the flash in the medium, in throat radii: a row of the medium's radii for each angle from the flash's side (round a spin, of the sheet's radii and its straight way)
   uniform vec4 u_ringAt[${RING_VECTORS}]; // Sheet Rings' radii in the main well's throat radii, four to a vector (layRings in space_grid.ts)

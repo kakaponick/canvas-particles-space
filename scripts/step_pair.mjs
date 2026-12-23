@@ -13,6 +13,10 @@
 // --text` writes this checkout's into step_hash/ of the temporary folder; for a commit's, check it out
 // beside (git worktree add) and run it there.
 //
+// A page steps with the variant its settings take (step_gates.ts), which the card compiles to other roundings than
+// the whole text: the whole text of a commit is held to a page built with VITE_STEP_WHOLE=1 (`VITE_STEP_WHOLE=1
+// npx vite build --outDir scratch/dist_whole`, --dist scratch/dist_whole), or every scene off that variant DIFFERS.
+//
 // same loads a build (--dist, or this checkout's dist/ as it was last built) in headless Chrome with ?agent,
 // as bench.mjs does, in each scene of --set (the settings go through window.space.set; with none, the page's
 // defaults; a key "then" holds settings that are set a third of the way through the steps, so they see a
@@ -55,7 +59,7 @@
 //   reads it (1.0 for `s_holeMass` on every line but its #define)
 // - numbers that leave STEP_KEYS: master's text with its block of u_step and #define s_<name> lines given
 //   the new text's, each number that left defined from what the page still hands
-//   (`#define s_threeD (s_focal > 0.0 ? 1.0 : 0.0)`), so no branch of it folds away
+//   (`#define s_<name> (s_focal > 0.0 ? 1.0 : 0.0)`), so no branch of it folds away
 // Take master's lab lines (`lab.mjs step`, which bundles the source at each run) in master's own checkout or a
 // worktree of it, in one sitting with the change's own: taken in the task's worktree before the step's text is
 // touched, a run in the queue holds that text still for as long as the queue lasts (25 minutes, 11.12.2026).

@@ -768,7 +768,7 @@ textarea {
     display: flex;
   }
 
-  /* Folded (scene_nav.tsx): the gizmo and the two states the picture's gestures depend on */
+  /* Folded (scene_nav.tsx): the gizmo and the hole's following, which the picture's gestures depend on */
   [data-scene-nav]:not([data-more]) .nav-turn {
     grid-template-rows: 5.5rem;
     grid-template-areas: 'gizmo gizmo';
@@ -802,8 +802,7 @@ textarea {
   }
 }
 
-/* The gizmo's axes: a line from the hole to each lettered end, the hole a dot; with 3D View off the whole of
-   it is dim, as a setting is that changes nothing as the scene stands */
+/* The gizmo's axes: a line from the hole to each lettered end, the hole a dot */
 .nav-gizmo-line {
   stroke: theme('colors.ink-2');
   stroke-width: 1.5px;
@@ -811,15 +810,6 @@ textarea {
 
 .nav-gizmo-hole {
   fill: theme('colors.ink-2');
-}
-
-[data-gizmo][data-flat] > * {
-  filter: opacity(0.6);
-}
-
-/* and so are the steps, which turn 3D on as the gizmo does */
-[data-scene-nav][data-flat] .nav-step:not(:hover) {
-  color: theme('colors.ink-3');
 }
 
 /* A gizmo's end another stands over steps out of sight and of reach (scene_nav.tsx) */

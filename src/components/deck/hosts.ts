@@ -160,7 +160,7 @@ export function nameOfSetting (key: string) {
   return head?.dataset.hintLabel ?? key
 }
 
-// What a setting held back waits for, in the names its rows carry: 'Spin or Second Black Hole', '3D View off'
+// What a setting held back waits for, in the names its rows carry: 'Spin or Second Black Hole', 'Trace Heat off'
 export const waitsFor = (entry: string) =>
   readGate(entry).map(({ key, on }) => on ? nameOfSetting(key) : `${nameOfSetting(key)} off`).join(' or ')
 

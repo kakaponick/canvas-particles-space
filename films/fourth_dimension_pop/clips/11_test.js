@@ -159,11 +159,10 @@ film({
     // The far sky slides the other way to the globe as a phone tilts, as in chapter 01
     gridColor: GRID,
     gridSheet: 0.8,
-    // The sheet in the scene, seen by the 3D camera from above the well's mouth, so that it can fly down to it
-    threeD: true,
+    // The sheet in the scene, seen by the camera from above the well's mouth, so that it can fly down to it
     cameraYaw: 0,
     cameraPitch: -62,
-    // In 3D the field's gravity ends at a sphere and the warm-up drains it, so the space falling into the
+    // The field's gravity ends at a sphere and the warm-up drains it, so the space falling into the
     // Earth's well down every spoke is a flow laid on the sheet, in the field's colour
     flowA: 1.6,
     flowACount: 9000,

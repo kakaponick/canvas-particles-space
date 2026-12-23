@@ -25,7 +25,7 @@
   `films/fourth_dimension_pop/clips/10_more.js` drops Kepler's five solids so; its last stretch is seen from
   the hole's far side (the camera round past the hole, the line about 8 degrees off its line of sight),
   where the lens pulls it into arcs, `redshift` lowered to keep it in sight: from behind the line it reaches
-  the hole in front of it and turns black on the shadow first. In 3D the hole moves on the frame by
+  the hole in front of it and turns black on the shadow first. The hole moves on the frame by
   `blackHoleY`; a pan moves only the point the zoom holds still. `films/falling_cube` follows one cube from
   rest to the rim at `redshift` 1 with a closed form of the sum (`seenTime`, within 3e-7 of it) and frames
   it from the body's own seen places. Its key light is fixed in the space round the hole, from above the
@@ -34,7 +34,7 @@
   graded frame and a white body is already at its brightest: at `redshift` 1 its end goes brown and out,
   which a nearer camera shows, not `gradeExposure`.
 - A device the eye must read (a clock, a pair of mirrors) drawn in the hole's radii shrinks with the scene
-  (a light clock on the Earth came out 40 px tall once the 3D camera pulled back). Draw it, and anything too
+  (a light clock on the Earth came out 40 px tall once the camera pulled back). Draw it, and anything too
   small to read at its place, large on the frame's empty side with a dashed lead and a dot to its place,
   lead and dot in the accent colour, width about 0.0024, since a thin pale lead vanishes over a lit field
   (`clockBody`, `clockLead`, `inset` in `films/fourth_dimension_pop/clips/11_test.js`).
@@ -87,7 +87,7 @@
 - Lay an arrow over a stream the particles already draw: the arrow names the motion, the particles show it.
 - Shapes lie over `fade` and under the captions, so a chart can stand on black. A shape that belongs to the
   picture takes an opacity that follows the fade (`1 - dark(s)`, the curve the fade's track is driven by),
-  or it stands lit on the black; it does not move with the 3D camera either, so the form round it stays at
+  or it stands lit on the black; it does not move with the camera either, so the form round it stays at
   the camera's pivot, or the camera turns only about the vertical through it (pitch 0, no float, no bank).
 - A shape's `opacity` dims its fill too, so a body fading in over a hole shows the shadow and the throat
   through it. A planet the scene draws (`planet`) never lets the hole through and fades with the picture; a

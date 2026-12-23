@@ -19,7 +19,7 @@ import {
   HOLE_KEY_STEPS, CAMERA_KEYS_HELP, CAMERA_KEY_SHORTCUTS, VIEW_NAMES, type CameraKey
 } from '../lib/camera_keys'
 import {
-  fitMove, fitTurn, fitZoom, lookDragged, lookHolding, lookSeen, pairLook, panFor, pictureAt, zoomToward, type Across, type Pan
+  fitMove, fitTurn, fitZoom, lookHolding, pairLook, panFor, pictureAt, zoomToward, type Across, type Pan
 } from '../lib/camera_hand'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
 import { axisLaid, cameraTurn, circleYaw, orbitShift, secondOnScreen, type AxisSeen, type HoleOnScreen } from '../lib/camera_pose'
@@ -114,7 +114,7 @@ const HOLE_KEY_SHARE = 0.02
 const FINE_HOLE_KEY_SHARE = 0.004
 // Page Down and Page Up change the speed as this many pixels of the wheel down and up do
 const SPEED_KEY_PIXELS = 100
-// In 3D a drag across the scene circles the camera around the black hole by this many degrees a pixel, times
+// A drag across the scene circles the camera around the black hole by this many degrees a pixel, times
 // the viewer's own pace (workspace_store.ts)
 const ORBIT_DEGREES_PER_PIXEL = 0.3
 // A press within this many CSS pixels of an anchored hole's shadow edge sizes it, on a shadow drawn at least
@@ -135,12 +135,9 @@ const DOUBLE_ZOOM = 2
 // shadow radii from its middle to the short side's edge, room for the photon ring, the disc's inner edge and
 // the light bent most round it, which the eye reads the hole by
 const FRAME_SHADOW_SHARE = 0.1
-// The wheel backs the 3D camera off until the hole's shadow is this small, CSS pixels of its radius: farther
+// The wheel backs the camera off until the hole's shadow is this small, CSS pixels of its radius: farther
 // off the picture stops changing but for emptying
 const FARTHEST_SHADOW_PX = 2
-// With 3D off, a zoom the pan needs to reach the middle is taken this much further, so the zoom's fixed point
-// stands inside the frame and not on its edge
-const FRAME_ROOM = 1.02
 // The view's eases (a reset, a turn or a side, the hole framed) take this long, ms, out of an exponential
 const EASE_MS = 300
 // A turn let go glides on, its pace falling e times in this many seconds, so a flick of 600 degrees a second
@@ -179,10 +176,9 @@ const WHEEL_PAUSE_MS = 300
 // (Hand Float) moves the look by about that
 const SPIN_LEAST = 1
 // A move held at its slider's end differs from the one asked for by more than the hand's grain (half of
-// 0.01 radius); the reach and the look pushed past an end, by more than rounding
+// 0.01 radius); the reach pushed past an end, by more than rounding
 const MOVE_END_SLACK = 0.006
 const REACH_SLACK = 1e-3
-const EDGE_SLACK_PX = 0.5
 // The camera's settings the view's ease moves, at rest
 const NO_EASE = Object.fromEntries(CAMERA_KEYS.map(key => [key, 0])) as Record<CameraKey, number>
 // An angle brought round into -180 to 180 degrees: the short way round
@@ -284,20 +280,17 @@ function ParticleCanvas () {
     // and a press on the UI never reaches the scene
     //   hole   the press picked up the black hole, which a drag carries
     //   size   a mouse or pen pressed on an anchored hole's edge: a drag sizes the hole so its edge follows
-    //   orbit  the left button or a finger in 3D, away from the hole: a drag circles the camera round the hole
+    //   orbit  the left button or a finger, away from the hole: a drag circles the camera round the hole
     //   slide  the right or the middle button, or the left with Shift away from the hole: a drag slides the
-    //          view, the 3D camera across its own axes and the camera at rest over the picture it has zoomed
-    //          into, which the left button and a finger do too with 3D off. Not dragged, the right button opens
-    //          the scene's menu and the middle one puts the camera back
-    //   still  the left button or a finger with 3D off and the whole picture on show: nothing to drag, and the
-    //          line over the scene says how to get somewhere
+    //          view, the camera moving across its own axes. Not dragged, the right button opens the scene's menu
+    //          and the middle one puts the camera back
     //   pinch  two fingers: their spread zooms the camera about the point between them, which they carry, and
-    //          in 3D their twist rolls it
+    //          their twist rolls it
     //   axis   the press took the tip of the spin's axis, a handle on the hole: a drag lays Spin Axis and Spin Tilt
     //   depth  the press took the knob of the hole's depth: a drag along its rail lays Depth
     //   second the press picked up the second hole, which a drag carries in the pair's plane (Distance, Orbit Phase)
     //   spent  the gesture is over (Escape, a menu, or a pinch's first finger lifted) and waits for its pointers to lift
-    let gesture: 'none' | 'hole' | 'size' | 'orbit' | 'slide' | 'still' | 'pinch' | 'axis' | 'depth' | 'second' | 'spent' = 'none'
+    let gesture: 'none' | 'hole' | 'size' | 'orbit' | 'slide' | 'pinch' | 'axis' | 'depth' | 'second' | 'spent' = 'none'
     // The pointer that pressed, how it pressed (its type and, of a mouse or pen, its button: 0 the left, 1 the
     // middle, 2 the right), where, and whether it has moved past the slop
     let gestureId = -1
@@ -306,10 +299,9 @@ function ParticleCanvas () {
     let pressX = 0
     let pressY = 0
     let dragged = false
-    // What the gesture has said once and says no more: a limit it met, how to get somewhere. Until `quietUntil`
+    // What the gesture has said once and says no more: a limit it met. Until `quietUntil`
     // (performance.now()) a limit said stands, and the numbers a move would say wait
     let limitSaid = ''
-    let hintSaid = false
     let quietUntil = 0
     // Where on the black hole it was grabbed, on the screen, so it does not jump to the pointer
     let grabOffsetX = 0
@@ -382,9 +374,7 @@ function ParticleCanvas () {
     let yawPace = 0
     let pitchPace = 0
     let movedAt = 0
-    // Whether a slide pans the camera at rest or moves the 3D camera, and the pixels a radius of that move is
-    // drawn in
-    let slidePans = false
+    // The pixels a radius of a slide's move is drawn in (readSlideUnit)
     let slideUnit = 1
     // The second finger of a pinch, where each finger is now, the spread, zoom and twist it began at, and
     // the twist from which it rolls the camera (NaN until it passes TWIST_STARTS)
@@ -418,7 +408,7 @@ function ParticleCanvas () {
     let hoverY = 0
     // The reach the wheel heads for, the frame its tween runs in, when it last ran and the reach it last wrote:
     // a zoom or a move in that stands elsewhere was moved by another hand, and the tween ends. The reach is
-    // the zoom above 1; in 3D, below 1, the camera backs off along its line of sight, the distance of its
+    // the zoom above 1; below 1 the camera backs off along its line of sight, the distance of its
     // move in at 0 over its distance now (reachOf), from the move in it had before (`reachIn`)
     let zoomGoal = 1
     let zoomTweenId = 0
@@ -426,17 +416,17 @@ function ParticleCanvas () {
     let zoomWrote = NaN
     let inWrote = NaN
     let reachIn = 0
-    // Whether the reach backs the 3D camera off below 1 (in 3D, with a hole to give the radius), the reach
-    // last written, and when the wheel last turned
+    // Whether the reach backs the camera off below 1 (with a hole to give the radius), the reach last written,
+    // and when the wheel last turned
     let reaching = false
     let reachWrote = 1
     let wheelAt = -Infinity
     // The hole's size the wheel turns, kept finer than the slider's step so a slow turn still moves it
     let handSize = NaN
     let canvasCursor = ''
-    // The view's ease (easeView): what it eases (the camera's settings to `easeTo`, a turn round the hole, the
-    // hole framed), the frame it runs in, when it began, and the step it holds open
-    let easeKind: 'none' | 'set' | 'turn' | 'frame' = 'none'
+    // The view's ease (startEase): what it eases (the camera's settings to `easeTo`, a turn round the hole), the
+    // frame it runs in, when it began, and the step it holds open
+    let easeKind: 'none' | 'set' | 'turn' = 'none'
     let easeId = 0
     let easeAt = 0
     let easeWrote = false
@@ -445,12 +435,6 @@ function ParticleCanvas () {
     let easeYawBy = 0
     let easePitchFrom = 0
     let easePitchTo = 0
-    let easeZoomFrom = 1
-    let easeZoomTo = 1
-    let easeAtX = 0
-    let easeAtY = 0
-    let easeToX = 0
-    let easeToY = 0
     // The glide of a turn let go while it moved: the frame it runs in, when it last ran, the step it holds
     let glideId = 0
     let glideAt = 0
@@ -469,14 +453,11 @@ function ParticleCanvas () {
     const axisSet = { spinTilt: 0, spinAxis: 0 }
     const placed = { distance: 0, phase: 0, gap: 0 }
     const heading = { x: 0, y: 0 }
-    // Where the last frame laid its zoom, and where the frame at a slide's press did: scratch. The point of the
-    // picture a zoom holds and where on the screen it holds it; the look a slide began with, the look being
-    // laid, a pair's part of it, and what the hand writes of it
+    // Where the last frame laid its zoom: scratch. The point of the picture a zoom holds and where on the
+    // screen it holds it; the look being laid, a pair's part of it, and what the hand writes of it
     const zoomSeen: ZoomSeen = { zoom: 1, x: 0, y: 0, centreX: 0, centreY: 0, radius: 0, width: 0, height: 0 }
-    const seenFrom: ZoomSeen = { zoom: 1, x: 0, y: 0, centreX: 0, centreY: 0, radius: 0, width: 0, height: 0 }
     const anchor: Across = { x: 0, y: 0 }
     const anchorAt: Across = { x: NaN, y: NaN }
-    const lookStart: Across = { x: 0, y: 0 }
     const look: Across = { x: 0, y: 0 }
     const pairPart: Across = { x: 0, y: 0 }
     const pan: Pan = { cameraX: 0, cameraY: 0 }
@@ -890,11 +871,10 @@ function ParticleCanvas () {
       `${SIMULATION_SETTING_SPECS.cameraYaw.label} · ${SIMULATION_SETTING_SPECS.cameraPitch.label}`,
       `${SIMULATION_SETTING_SPECS.cameraYaw.format(yaw)} · ${SIMULATION_SETTING_SPECS.cameraPitch.format(pitch)}`
     )
-    const saySlide = (threeD: boolean, across: number, up: number) => {
-      const acrossSpec = threeD ? SIMULATION_SETTING_SPECS.cameraMoveRight : SIMULATION_SETTING_SPECS.cameraX
-      const upSpec = threeD ? SIMULATION_SETTING_SPECS.cameraMoveUp : SIMULATION_SETTING_SPECS.cameraY
-      sayValue(`${acrossSpec.label} · ${upSpec.label}`, `${acrossSpec.format(across)} · ${upSpec.format(up)}`)
-    }
+    const saySlide = (right: number, up: number) => sayValue(
+      `${SIMULATION_SETTING_SPECS.cameraMoveRight.label} · ${SIMULATION_SETTING_SPECS.cameraMoveUp.label}`,
+      `${SIMULATION_SETTING_SPECS.cameraMoveRight.format(right)} · ${SIMULATION_SETTING_SPECS.cameraMoveUp.format(up)}`
+    )
 
     // Whether (x, y) is on the black hole where the last frame drew it, at every pose of the camera
     // (scene.seeHole): within so many of its shadow's radii, or so many CSS pixels where that is more
@@ -994,8 +974,8 @@ function ParticleCanvas () {
     // The cursor and the words of a mouse resting on the scene, which say what a press would do: a handle's own
     // on a handle of an anchored hole, which show while the mouse is near it; a resize cursor on an anchored
     // hole's edge, grab over a hole it can pick up, the main one or the second; move elsewhere where a drag
-    // slides the view (Shift held, or 3D View off over a zoomed picture), and the arrow where it turns the
-    // camera, so the cursor says which of the two a press would start
+    // slides the view (Shift held), and the arrow where it turns the camera, so the cursor says which of the
+    // two a press would start
     const showHover = (x: number, y: number, shiftHeld: boolean) => {
       hovering = true
       hoverX = x
@@ -1008,8 +988,7 @@ function ParticleCanvas () {
       const overSecond = live && handle === '' && picksUpSecond(x, y, 'mouse')
       const overEdge = live && handle === '' && !overSecond && onEdgeAt(x, y)
       const overHole = live && handle === '' && !overSecond && !overEdge && picksUpHole(x, y, 'mouse')
-      const state = useParticleStore.getState()
-      const slides = live && (shiftHeld || (!state.threeD && state.cameraZoom > 1))
+      const slides = live && shiftHeld
       setCanvasCursor(handle !== '' ? handleCursor(handle, false) : overEdge ? edgeCursor(x, y) : overHole || overSecond ? 'grab' : slides ? 'move' : '')
       touchHandles = false
       tellHandles(near, handle)
@@ -1055,7 +1034,7 @@ function ParticleCanvas () {
       if (tween) zoomTweenId = 0
     }
 
-    // A turn of the 3D camera begins: where it stands, and the hole's place from the point it circles, in
+    // A turn of the camera begins: where it stands, and the hole's place from the point it circles, in
     // radii, so the camera circles the hole wherever the hole stands (orbitShift of camera_pose.ts). That
     // point is the hole's depth on the line of flight, which the hole leaves when it follows the pointer, is
     // anchored aside or the view was slid: a turn about it alone would swing the hole across the screen.
@@ -1076,7 +1055,6 @@ function ParticleCanvas () {
       turnSpin = 0
       turnAtX = 0
       turnAtY = 0
-      if (!state.threeD) return
       const spun = circleYaw(scene.frame.composite.turn, state.cameraRoll * DEGREE, state.cameraLookYaw * DEGREE, state.cameraLookPitch * DEGREE) / DEGREE - state.cameraYaw
       const wrapped = wrapDegrees(spun)
       turnSpin = Math.abs(wrapped) < SPIN_LEAST ? 0 : wrapped
@@ -1195,7 +1173,7 @@ function ParticleCanvas () {
       readPair(zoomSeen)
     }
 
-    // The 3D camera's distance from the point it circles with Move In at 0, in the radii Move In counts in
+    // The camera's distance from the point it circles with Move In at 0, in the radii Move In counts in
     // (layCamera of camera_pose.ts: a radius is the shadow's, at the pivot's depth, over the focal length);
     // 0 where no hole gives the radius
     const farRadii = () => {
@@ -1207,25 +1185,24 @@ function ParticleCanvas () {
       const far = farRadii()
       return fitMove(far - (far - reachIn) / reach)
     }
-    // The reach the camera stands at, and the move in a reach below 1 backs off from (reachIn): with 3D off,
-    // and zoomed in, the zoom; in 3D at the whole picture, the move in's own distance over 0's, where it is
-    // behind 0, and 1 from any move in ahead of it
+    // The reach the camera stands at, and the move in a reach below 1 backs off from (reachIn): zoomed in, the
+    // zoom; at the whole picture, the move in's own distance over 0's, where it is behind 0, and 1 from any
+    // move in ahead of it
     const reachNow = () => {
       const state = useParticleStore.getState()
-      const far = state.threeD && state.cameraZoom <= 1 ? farRadii() : 0
-      reachIn = state.threeD ? Math.max(state.cameraMoveIn, 0) : state.cameraMoveIn
+      const far = state.cameraZoom <= 1 ? farRadii() : 0
+      reachIn = Math.max(state.cameraMoveIn, 0)
       if (far <= 0 || state.cameraMoveIn >= 0) return state.cameraZoom
       return far / (far - state.cameraMoveIn)
     }
-    // The least reach: in 3D the camera backs off to Move In's end, with 3D off the whole picture
+    // The least reach: the camera backed off to Move In's end; the whole picture where no hole gives a radius
     const reachFloor = () => {
-      const state = useParticleStore.getState()
-      const far = state.threeD ? farRadii() : 0
+      const far = farRadii()
       const { min } = SIMULATION_SETTING_SPECS.cameraMoveIn
       return far > reachIn ? (far - reachIn) / (far - min) : SIMULATION_SETTING_SPECS.cameraZoom.min
     }
 
-    // The camera's reach set to `reach` (the zoom, and in 3D below 1 the camera backed off along Move In),
+    // The camera's reach set to `reach` (the zoom, and below 1 the camera backed off along Move In),
     // with the point held (holdPoint) kept where it is on the screen: the zoom goes where the pointer is, not
     // to the hole; and its roll, where two fingers twist it
     const zoomCamera = (reach: number, roll = NaN) => {
@@ -1273,8 +1250,8 @@ function ParticleCanvas () {
 
     // The camera's reach aimed `factor` times closer, toward the point (x, y) on the screen, eased by the
     // wheel's tween (at once under reduced motion): the wheel, a double click or tap, the plus and the minus
-    // over the scene. In 3D, out past the whole picture, the camera backs off along Move In to its end. An end
-    // pushed against is said once
+    // over the scene. Out past the whole picture the camera backs off along Move In to its end. An end pushed
+    // against is said once
     const aimZoom = (factor: number, x: number, y: number) => {
       const tweening = zoomTweenId !== 0
       // The point held stays the same while the wheel turns in one place
@@ -1282,9 +1259,9 @@ function ParticleCanvas () {
       if (!tweening) {
         reachWrote = reachNow()
         zoomGoal = reachWrote
-        reaching = useParticleStore.getState().threeD && farRadii() > 0
+        reaching = farRadii() > 0
       }
-      // The hand backs the 3D camera off to where the hole's shadow is FARTHEST_SHADOW_PX across its radius,
+      // The hand backs the camera off to where the hole's shadow is FARTHEST_SHADOW_PX across its radius,
       // past which the frame only empties; Move In's own end, which its slider reaches, lies farther
       // (the shadow is drawn in proportion to the reach; a camera a slider already put farther stays there)
       scene.seeHole(holeSeen)
@@ -1310,7 +1287,7 @@ function ParticleCanvas () {
       }
     }
 
-    // The 3D camera backed off to Move In's end, where the hole is a point and the frame all but empty: said
+    // The camera backed off to Move In's end, where the hole is a point and the frame all but empty: said
     // with the way back, and long enough to read. Home and Backspace are the focused scene's keys, so the scene
     // takes the focus where no control holds it; a finger is told the button over the scene
     const sayFarthest = () => {
@@ -1374,11 +1351,7 @@ function ParticleCanvas () {
     // A frame of the view's ease, `eased` of the way there (ease-out)
     const easeStep = (part: number) => {
       if (easeKind === 'turn') turnTo(easeYawFrom + easeYawBy * part, easePitchFrom + (easePitchTo - easePitchFrom) * part)
-      else if (easeKind === 'frame') {
-        anchorAt.x = easeAtX + (easeToX - easeAtX) * part
-        anchorAt.y = easeAtY + (easeToY - easeAtY) * part
-        zoomCamera(easeZoomFrom * (easeZoomTo / easeZoomFrom) ** part)
-      } else if (easeKind === 'set') {
+      else if (easeKind === 'set') {
         const state = useParticleStore.getState()
         let changed = false
         for (const key of CAMERA_KEYS) {
@@ -1397,7 +1370,7 @@ function ParticleCanvas () {
 
     const easeFrame = (now: number) => {
       easeId = 0
-      const written = easeKind === 'turn' ? turned : easeKind === 'set' ? eased : zoomed
+      const written = easeKind === 'turn' ? turned : eased
       if (easeWrote && movedElsewhere(written)) return stopMotion(false)
       const part = easeOut(Math.min((now - easeAt) / EASE_MS, 1))
       easeStep(part)
@@ -1408,7 +1381,7 @@ function ParticleCanvas () {
 
     // An ease of the view begins, from the hand's own rAF: a step of its own, held open till it ends (holdStep),
     // over EASE_MS; at once under reduced motion
-    const startEase = (kind: 'set' | 'turn' | 'frame') => {
+    const startEase = (kind: 'set' | 'turn') => {
       stopMotion(true)
       sealStep()
       limitSaid = ''
@@ -1442,14 +1415,10 @@ function ParticleCanvas () {
       startEase('set')
     }
 
-    // The 3D camera turned by so many degrees round the hole and above it: eased for a step of the arrows over
+    // The camera turned by so many degrees round the hole and above it: eased for a step of the arrows over
     // the scene; at once for a move of a drag on the gizmo, which follows the pointer as a drag on the scene does
     const turnBy = (yawDegrees: number, pitchDegrees: number, ease = true) => {
       const state = useParticleStore.getState()
-      if (!state.threeD) {
-        say('Turn 3D View on to circle the hole')
-        return
-      }
       if (!ease) {
         stopMotion(true)
         beginTurn()
@@ -1470,19 +1439,11 @@ function ParticleCanvas () {
       aimZoom(factor, scene.width / 2, scene.height / 2)
     }
 
-    // The 3D camera looks from one side of the hole, eased round it the short way: 1 3 7, the gizmo over the
-    // scene. With 3D View off it turns it on looking from there, in one step: the switch is a cut of its own
+    // The camera looks from one side of the hole, eased round it the short way: 1 3 7, the gizmo over the scene
     const lookFromSide = (side: ViewSide) => {
       viewAngles(side, sideAngles)
       const state = useParticleStore.getState()
       markUsed('views')
-      if (!state.threeD) {
-        stopMotion(true)
-        sealStep()
-        writeByHand({ threeD: true, cameraYaw: sideAngles.yaw, cameraPitch: sideAngles.pitch, cameraSpin: 0 })
-        say(VIEW_NAMES[side], '3D View on')
-        return
-      }
       beginTurn()
       easeYawFrom = state.cameraYaw
       // Auto Orbit's turn on top of Orbit Angle is taken off, so the camera stands on that side
@@ -1494,13 +1455,11 @@ function ParticleCanvas () {
     }
 
     // The hole brought to the middle of the view at a zoom that shows what is round it (FRAME_SHADOW_SHARE),
-    // eased: F, a double click or tap on the hole, the button over the scene. The 3D camera moves across its
-    // own axes till it sees the hole in the middle, its pan back at none: a radius of the move shifts the hole
-    // by the focal length over the hole's depth in radii, M d's own plus the camera's distance less its move in
+    // eased: F, a double click or tap on the hole, the button over the scene. The camera moves across its own
+    // axes till it sees the hole in the middle, its pan back at none: a radius of the move shifts the hole by
+    // the focal length over the hole's depth in radii, M d's own plus the camera's distance less its move in
     // (beginTurn, layCamera of camera_pose.ts), which is also the radius its shadow is drawn in once it stands
-    // on the line of sight, before the zoom. The camera at rest has only the
-    // pan, whose zoom's fixed point stays inside the frame (layZoom), so it zooms as far as the pan needs to
-    // reach the middle when that is farther, holding the hole's point of the picture on its way there
+    // on the line of sight, before the zoom
     const frameHole = () => {
       scene.seeHole(holeSeen)
       markUsed('frame')
@@ -1513,53 +1472,34 @@ function ParticleCanvas () {
       const middleX = scene.width / 2
       const middleY = scene.height / 2
       const shortSide = Math.min(scene.width, scene.height)
-      const zoom = FRAME_SHADOW_SHARE * shortSide * zoomSeen.zoom / holeSeen.radius
       reaching = false
-      if (state.threeD) {
-        // Where the camera sees the hole before the zoom: the zoom's fixed point, and the hole as far from it
-        // over the zoom
-        const seenX = zoomSeen.x + (holeSeen.x - zoomSeen.x) / zoomSeen.zoom
-        const seenY = zoomSeen.y + (holeSeen.y - zoomSeen.y) / zoomSeen.zoom
-        beginTurn()
-        cameraTurn((state.cameraYaw + turnSpin) * DEGREE, state.cameraPitch * DEGREE, turnScratch)
-        const depth = turnScratch[6] * turnAtX + turnScratch[7] * turnAtY + farRadii() - state.cameraMoveIn
-        if (!(depth > 0)) {
-          say('No hole to frame')
-          return
-        }
-        const perRadius = Math.max(zoomSeen.width, zoomSeen.height) / 2 / depth
-        for (const key of CAMERA_KEYS) {
-          easeFrom[key] = state[key]
-          easeTo[key] = state[key]
-        }
-        // A shadow larger than the share already: the camera backs off along its move in instead, its shadow
-        // the smaller as the hole is farther
-        const share = FRAME_SHADOW_SHARE * shortSide / perRadius
-        easeTo.cameraZoom = fitZoom(share)
-        if (share < 1) easeTo.cameraMoveIn = fitMove(state.cameraMoveIn - depth * (1 / share - 1))
-        easeTo.cameraX = 0
-        easeTo.cameraY = 0
-        easeTo.cameraMoveRight = fitMove(state.cameraMoveRight + (seenX - middleX) / perRadius)
-        easeTo.cameraMoveUp = fitMove(state.cameraMoveUp + (middleY - seenY) / perRadius)
-        startEase('set')
-      } else {
-        const seenX = zoomSeen.centreX
-        const seenY = zoomSeen.centreY
-        // The least zoom whose fixed point, inside the frame, lets the pan bring the hole to the middle
-        let reach = 1
-        if (seenX > 0 && seenX < scene.width) reach = Math.max(reach, middleX / seenX, (scene.width - middleX) / (scene.width - seenX))
-        if (seenY > 0 && seenY < scene.height) reach = Math.max(reach, middleY / seenY, (scene.height - middleY) / (scene.height - seenY))
-        easeZoomFrom = state.cameraZoom
-        easeZoomTo = fitZoom(Math.max(zoom, reach * FRAME_ROOM))
-        pictureAt(zoomSeen, holeSeen.x, holeSeen.y, anchor)
-        readPair(zoomSeen)
-        easeAtX = holeSeen.x
-        easeAtY = holeSeen.y
-        easeToX = middleX
-        easeToY = middleY
-        startEase('frame')
+      // Where the camera sees the hole before the zoom: the zoom's fixed point, and the hole as far from it
+      // over the zoom
+      const seenX = zoomSeen.x + (holeSeen.x - zoomSeen.x) / zoomSeen.zoom
+      const seenY = zoomSeen.y + (holeSeen.y - zoomSeen.y) / zoomSeen.zoom
+      beginTurn()
+      cameraTurn((state.cameraYaw + turnSpin) * DEGREE, state.cameraPitch * DEGREE, turnScratch)
+      const depth = turnScratch[6] * turnAtX + turnScratch[7] * turnAtY + farRadii() - state.cameraMoveIn
+      if (!(depth > 0)) {
+        say('No hole to frame')
+        return
       }
-      sayLimit('Hole framed', SIMULATION_SETTING_SPECS.cameraZoom.format(state.threeD ? easeTo.cameraZoom : easeZoomTo))
+      const perRadius = Math.max(zoomSeen.width, zoomSeen.height) / 2 / depth
+      for (const key of CAMERA_KEYS) {
+        easeFrom[key] = state[key]
+        easeTo[key] = state[key]
+      }
+      // A shadow larger than the share already: the camera backs off along its move in instead, its shadow
+      // the smaller as the hole is farther
+      const share = FRAME_SHADOW_SHARE * shortSide / perRadius
+      easeTo.cameraZoom = fitZoom(share)
+      if (share < 1) easeTo.cameraMoveIn = fitMove(state.cameraMoveIn - depth * (1 / share - 1))
+      easeTo.cameraX = 0
+      easeTo.cameraY = 0
+      easeTo.cameraMoveRight = fitMove(state.cameraMoveRight + (seenX - middleX) / perRadius)
+      easeTo.cameraMoveUp = fitMove(state.cameraMoveUp + (middleY - seenY) / perRadius)
+      startEase('set')
+      sayLimit('Hole framed', SIMULATION_SETTING_SPECS.cameraZoom.format(easeTo.cameraZoom))
     }
 
     // A double click or tap zooms toward the point it was on, or frames the hole where it was on the hole;
@@ -1750,54 +1690,37 @@ function ParticleCanvas () {
     // handle and the rim stay under a pointer the viewer sees
     const drags = () => gesture === 'orbit' || gesture === 'slide' || gesture === 'hole' || gesture === 'second'
 
-    // A slide of the view begins: where the camera stands, for the drag and for Escape. The 3D camera moves
-    // across its own axes, a radius to as many pixels as the hole's shadow is drawn in, so the hole stays
-    // under the pointer; the camera at rest pans over the picture it has zoomed into
+    // The CSS pixels a slide carries the picture by for each radius the camera moves across its own axes: as
+    // many as the hole's shadow is drawn in, so the hole stays under the pointer
+    const readSlideUnit = () => {
+      scene.seeHole(holeSeen)
+      if (holeSeen.radius > 0) return holeSeen.radius
+      scene.seeZoom(zoomSeen)
+      return Math.max(zoomSeen.radius * zoomSeen.zoom, 1)
+    }
+
+    // A slide of the view begins: where the camera stands, for the drag and for Escape
     const startSlide = () => {
       const state = useParticleStore.getState()
-      slidePans = !state.threeD
-      panFromX = state.cameraX
-      panFromY = state.cameraY
       slideFromRight = state.cameraMoveRight
       slideFromUp = state.cameraMoveUp
-      scene.seeZoom(seenFrom)
-      lookSeen(seenFrom, lookStart)
-      readPair(seenFrom)
-      scene.seeHole(holeSeen)
-      slideUnit = holeSeen.radius > 0 ? holeSeen.radius : Math.max(seenFrom.radius * seenFrom.zoom, 1)
+      slideUnit = readSlideUnit()
     }
 
-    // The picture slid by (dx, dy) CSS pixels from the look `from` (the camera at rest, seen as `seen`), as
-    // far as the frame lets it, which is said; false where it has nowhere to slide
-    const panBy = (seen: ZoomSeen, from: Across, zoom: number, dx: number, dy: number) => {
-      if (zoom <= 1 + 1e-6) {
-        sayLimit('Zoom in to slide the view')
-        return false
-      }
-      lookDragged(seen, from, dx, dy, zoom, look)
-      if (Math.abs(look.x - (from.x - dx / zoom)) > EDGE_SLACK_PX || Math.abs(look.y - (from.y - dy / zoom)) > EDGE_SLACK_PX) sayLimit('The picture\'s edge')
-      if (!panFor(look, seen, pairPart, pan)) return false
-      const state = useParticleStore.getState()
-      if (pan.cameraX !== state.cameraX || pan.cameraY !== state.cameraY) writeByHand(pan)
-      saySlide(false, pan.cameraX, pan.cameraY)
-      return true
-    }
-
-    // The 3D camera moved across its own axes to `right`, `up`, radii, as far as its sliders go, which is said
+    // The camera moved across its own axes to `right`, `up`, radii, as far as its sliders go, which is said
     const moveBy = (right: number, up: number) => {
       const state = useParticleStore.getState()
       moved.cameraMoveRight = fitMove(right)
       moved.cameraMoveUp = fitMove(up)
       if (Math.abs(moved.cameraMoveRight - right) > MOVE_END_SLACK || Math.abs(moved.cameraMoveUp - up) > MOVE_END_SLACK) sayLimit('The camera\'s move ends here')
       if (moved.cameraMoveRight !== state.cameraMoveRight || moved.cameraMoveUp !== state.cameraMoveUp) writeByHand(moved)
-      saySlide(true, moved.cameraMoveRight, moved.cameraMoveUp)
+      saySlide(moved.cameraMoveRight, moved.cameraMoveUp)
     }
 
     const slideCamera = (x: number, y: number) => {
-      // The picture goes with the pointer, so the 3D camera goes the other way across, and up as the pointer
-      // goes down
-      if (slidePans) panBy(seenFrom, lookStart, seenFrom.zoom, x - pressX, y - pressY)
-      else moveBy(slideFromRight - (x - pressX) / slideUnit, slideFromUp + (y - pressY) / slideUnit)
+      // The picture goes with the pointer, so the camera goes the other way across, and up as the pointer goes
+      // down
+      moveBy(slideFromRight - (x - pressX) / slideUnit, slideFromUp + (y - pressY) / slideUnit)
       markUsed('pan')
     }
 
@@ -1805,17 +1728,8 @@ function ParticleCanvas () {
     // of the picture, from where the camera stands now: each turn of the wheel is a slide of its own
     const slideBy = (dx: number, dy: number) => {
       const state = useParticleStore.getState()
-      scene.seeZoom(zoomSeen)
-      if (state.threeD) {
-        scene.seeHole(holeSeen)
-        const unit = holeSeen.radius > 0 ? holeSeen.radius : Math.max(zoomSeen.radius * zoomSeen.zoom, 1)
-        moveBy(state.cameraMoveRight - dx / unit, state.cameraMoveUp + dy / unit)
-      } else {
-        readPair(zoomSeen)
-        lookStart.x = state.cameraX * zoomSeen.radius + pairPart.x
-        lookStart.y = -state.cameraY * zoomSeen.radius + pairPart.y
-        panBy(zoomSeen, lookStart, state.cameraZoom, dx, dy)
-      }
+      const unit = readSlideUnit()
+      moveBy(state.cameraMoveRight - dx / unit, state.cameraMoveUp + dy / unit)
       markUsed('pan')
     }
 
@@ -1838,7 +1752,7 @@ function ParticleCanvas () {
           cameraYaw: orbitFromYaw, cameraPitch: orbitFromPitch, cameraMoveRight: slideFromRight, cameraMoveUp: slideFromUp, cameraMoveIn: slideFromIn, cameraSpin: spinFrom
         })
       } else if (gesture === 'slide' && dragged && !keep) {
-        writeByHand(slidePans ? { cameraX: panFromX, cameraY: panFromY } : { cameraMoveRight: slideFromRight, cameraMoveUp: slideFromUp })
+        writeByHand({ cameraMoveRight: slideFromRight, cameraMoveUp: slideFromUp })
       } else if (gesture === 'pinch' && !keep) {
         writeByHand({ cameraZoom: zoomFrom, cameraX: panFromX, cameraY: panFromY, cameraRoll: rollFrom })
       } else if (gesture === 'axis' && dragged && !keep) {
@@ -1949,7 +1863,6 @@ function ParticleCanvas () {
       dragged = false
       pinchId = -1
       limitSaid = ''
-      hintSaid = false
       quietUntil = 0
       hovering = false
       movedAt = event.timeStamp
@@ -1997,13 +1910,10 @@ function ParticleCanvas () {
       } else if (!touch && event.shiftKey) {
         gesture = 'slide'
         startSlide()
-      } else if (state.threeD) {
+      } else {
         gesture = 'orbit'
         beginTurn()
-      } else if (state.cameraZoom > 1) {
-        gesture = 'slide'
-        startSlide()
-      } else gesture = 'still'
+      }
       if (touch) longPressId = window.setTimeout(longPress, LONG_PRESS_MS)
     }
 
@@ -2031,10 +1941,6 @@ function ParticleCanvas () {
         setCanvasCursor(handleCursor(gesture, true))
       } else if (gesture === 'orbit' || gesture === 'slide') {
         setCanvasCursor('grabbing')
-      } else if (gesture === 'still' && !hintSaid) {
-        // Nothing moves: the line says once a drag how to get somewhere
-        hintSaid = true
-        say('Turn 3D View on to circle the hole')
       }
     }
 
@@ -2064,14 +1970,10 @@ function ParticleCanvas () {
         } else return
         anchorAt.x = (firstX + secondX) / 2
         anchorAt.y = (firstY + secondY) / 2
-        // In 3D the fingers' twist rolls the camera with them, once it has passed TWIST_STARTS; Roll waits for
-        // 3D View
-        let roll = NaN
-        if (useParticleStore.getState().threeD) {
-          const twist = wrapDegrees(twistOf() - twistFrom)
-          if (rollingFrom !== rollingFrom && Math.abs(twist) > TWIST_STARTS) rollingFrom = twist
-          if (rollingFrom === rollingFrom) roll = Math.round(wrapDegrees(rollFrom - (twist - rollingFrom)) * ROLL_GRAIN) / ROLL_GRAIN
-        }
+        // The fingers' twist rolls the camera with them, once it has passed TWIST_STARTS
+        const twist = wrapDegrees(twistOf() - twistFrom)
+        if (rollingFrom !== rollingFrom && Math.abs(twist) > TWIST_STARTS) rollingFrom = twist
+        const roll = rollingFrom === rollingFrom ? Math.round(wrapDegrees(rollFrom - (twist - rollingFrom)) * ROLL_GRAIN) / ROLL_GRAIN : NaN
         zoomCamera(zoomFrom * Math.max(Math.hypot(secondX - firstX, secondY - firstY), 1) / pinchFrom, roll)
         markUsed('pan')
         return
@@ -2086,10 +1988,6 @@ function ParticleCanvas () {
       firstX = x
       firstY = y
       if (!dragged && Math.hypot(x - pressX, y - pressY) > (gestureType === 'touch' ? TOUCH_DRAG_THRESHOLD : MOUSE_DRAG_THRESHOLD)) startDrag()
-      if (gesture === 'still') {
-        if (gestureType !== 'touch') followMouse(x, y)
-        return
-      }
       if (!dragged) return
       if (gesture === 'hole') carryHole(x, y, event.shiftKey, event.altKey)
       else if (gesture === 'size') sizeByEdge(x, y)
@@ -2309,7 +2207,7 @@ function ParticleCanvas () {
     }
 
     // The camera and the hole from the keyboard, while the scene has the focus (camera_keys.ts): the arrows
-    // circle the 3D camera or pan the camera at rest, plus and minus zoom, I J K L slide the view, F frames the
+    // circle the camera, plus and minus zoom, I J K L slide the view, F frames the
     // hole, 1 3 7 look from a side, Home resets; W A S D move the hole on the screen, the square brackets size
     // it, Enter or Space switches it between following and anchored, C sends it to the middle, Page Up and Page
     // Down change the speed. A key ends the view's ease or glide where it stands. A screen reader is told where
@@ -2396,13 +2294,12 @@ function ParticleCanvas () {
       const change = cameraKeyChange(event.key, event.shiftKey, before, cameraHome())
       if (!change) return
       event.preventDefault()
-      // An arrow's turn of the 3D camera goes the hand's own way (turnBy), so it circles the hole where the
-      // hole stands, as a drag does
-      if (before.threeD && event.key.startsWith('Arrow')) {
+      // An arrow's turn of the camera goes the hand's own way (turnBy), so it circles the hole where the hole
+      // stands, as a drag does
+      if (event.key.startsWith('Arrow')) {
         turnBy((change.cameraYaw ?? before.cameraYaw) - before.cameraYaw, (change.cameraPitch ?? before.cameraPitch) - before.cameraPitch, false)
       } else if (Object.keys(change).length > 0) writeByHand(change)
-      if (event.key.startsWith('Arrow') && useParticleStore.getState().threeD) markUsed('orbit')
-      if (!event.key.startsWith('Arrow')) markUsed('zoom')
+      markUsed(event.key.startsWith('Arrow') ? 'orbit' : 'zoom')
       if (status) status.textContent = describeCamera(event.key, useParticleStore.getState())
     }
 

@@ -28,7 +28,7 @@ export const CAMERA_LEG_GLSL = `  // How far round a hole a ray of the impact pa
     return middle * dot(f, vec4(0.3478548451, 0.6521451549, 0.6521451549, 0.3478548451)) / rise;
   }`
 
-// In 3D what lies nearer the camera than the nearer black hole is drawn where it is, over the holes, and
+// What lies nearer the camera than the nearer black hole is drawn where it is, over the holes, and
 // what lies far behind it is seen through the lens. Between the two the share seen through the lens grows
 // with the depth behind the hole as a thin lens's bend does, d / (D + d) of the sky's for light from d
 // behind a lens D from the camera, scaled to be whole at Front Depth and raised to Front Curve: the share of

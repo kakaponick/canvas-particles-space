@@ -53,7 +53,7 @@ brightness alone: `lightEnergy`, `baseBrightness` and `trailIntensity` are the f
   its star's speed only at one Trail for every flow the eye compares.
 - A flow is drawn in lines that keep the brighter of two, so many particles in a narrow band merge into one
   flat band: for streaks, fewer and thinner. `flowDimmest` low gives a grain of bright and faint.
-- `threeD` with `cameraPitch` 60 sees a disc from above its rim. A flow wider than the camera's distance
+- `cameraPitch` 60 sees a disc from above its rim. A flow wider than the camera's distance
   passes it: `flowNearFade` and `flowNearGone` lower let it sweep past in long strokes, a near gone far
   below 0.1 one stroke across the whole frame.
 - Two flows at different tilts are two discs crossing at the hole. `flowAFlare` far from 1 on a wide band

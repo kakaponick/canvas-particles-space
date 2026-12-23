@@ -40,7 +40,7 @@
 /* global film, set, to, wait, shot, meanwhile, at */
 
 const SIZE = 6
-// How far the 3D camera circles from the hole, in its radii: half the frame's long side over the
+// How far the camera circles from the hole, in its radii: half the frame's long side over the
 // shadow's radius (knobs.md section 11)
 const AWAY = 960 / (SIZE / 100 * 1080)
 const DEGREE = 180 / Math.PI
@@ -142,7 +142,7 @@ film({
   size: '1080p', fps: 60, seed: 61, warmup: 0,
   settings: {
     // 3D from the first frame; the flight is off, the lanes are all the matter there is
-    threeD: true, fieldEnabled: false, cameraYaw: -130, cameraPitch: 18, cameraSpin: 5,
+    fieldEnabled: false, cameraYaw: -130, cameraPitch: 18, cameraSpin: 5,
     cameraFloat: 0.5, cameraBank: 0.2,
     // A hole that spins about the screen's vertical, its disc level
     blackHoleSize: SIZE, spinTilt: 90, spinAxis: 0, orbitalSpinFollow: 1, orbitalSpinFollowCurve: 0,

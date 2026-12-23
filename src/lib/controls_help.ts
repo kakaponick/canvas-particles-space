@@ -6,10 +6,10 @@ export const MOUSE_HELP: readonly ShortcutGroup[] = [
   {
     group: 'The view, with the mouse',
     keys: [
-      { keys: ['(drag)'], does: 'Circle the camera round the hole; with 3D View off, slide a zoomed picture' },
+      { keys: ['(drag)'], does: 'Circle the camera round the hole' },
       { keys: ['(right-drag)', '(middle-drag)'], does: 'Slide the view; so does Shift with a drag off the hole' },
       { keys: ['(drag past the edge)'], does: 'A turn, a slide or a carried hole goes on, the pointer held till the lift' },
-      { keys: ['(wheel)'], does: 'Zoom toward the pointer; in 3D, back past the whole picture, as far as Move In goes' },
+      { keys: ['(wheel)'], does: 'Zoom toward the pointer; back past the whole picture, as far as Move In goes' },
       { keys: ['(wheel sideways)'], does: 'Slide the view; with Trackpad on, two fingers slide it and a pinch zooms' },
       { keys: ['(double-click)'], does: 'Zoom in on that point; on the hole, frame it' },
       { keys: ['(middle-click)'], does: 'Put the view back where the preset has it' },
@@ -31,8 +31,8 @@ export const MOUSE_HELP: readonly ShortcutGroup[] = [
   {
     group: 'A finger',
     keys: [
-      { keys: ['(swipe)'], does: 'Circle the camera; with 3D View off, slide a zoomed picture' },
-      { keys: ['(two fingers)'], does: 'Pinch to zoom, carry to slide a zoomed picture; in 3D, twist to roll it' },
+      { keys: ['(swipe)'], does: 'Circle the camera round the hole' },
+      { keys: ['(two fingers)'], does: 'Pinch to zoom, carry to slide a zoomed picture, twist to roll it' },
       { keys: ['(double-tap)'], does: 'Zoom in on that point; on the hole, frame it' },
       { keys: ['(drag the hole)'], does: 'Move it; the second hole too' },
       { keys: ['(tap the hole)'], does: 'Show its handles: drag the axis\'s tip, or the knob of its Depth' },
@@ -71,11 +71,11 @@ export const KEY_HELP: readonly ShortcutGroup[] = [
   {
     group: 'The view, with the scene in focus',
     keys: [
-      { keys: ['←', '→', '↑', '↓'], does: 'Circle the camera; with 3D View off, pan a zoomed picture' },
+      { keys: ['←', '→', '↑', '↓'], does: 'Circle the camera round the hole' },
       { keys: ['+', '−'], does: 'Zoom in or out' },
       { keys: ['I', 'J', 'K', 'L'], does: 'Slide the view' },
       { keys: ['F'], does: 'Frame the hole' },
-      { keys: ['1', '3', '7'], does: 'See it from the front, the side, the top, in 3D; with Shift, the other side' },
+      { keys: ['1', '3', '7'], does: 'See it from the front, the side, the top; with Shift, the other side' },
       { keys: ['Home'], does: 'Put the view back where the preset has it' },
       { keys: ['Backspace'], does: 'Back to the view before; with Shift, forward again' },
       { keys: ['Shift'], does: 'With any of these: a finer step' }

@@ -107,7 +107,7 @@ const TOOLS = [
     name: 'space_check',
     description: 'Reads a film without drawing it, in a moment: its length and frame, the timeline it was understood as ' +
       '(one line for each thing, in the order it happens), what was adjusted, what it sets or moves that changes nothing in it ' +
-      '(Inert: a setting whose gate or mode stays shut at every second of it), and every mistake at once. ' +
+      '(Inert: a setting whose gate stays shut at every second of it), and every mistake at once. ' +
       'Its structured content holds the notes whole, each { code, key, message }, with inert as { key, because } and clamped as { key, asked, set, why }. ' +
       'For a script also the seconds it marked, and the JSON it comes to when "out" names a file for it. ' +
       'space_preview prints the same timeline, so a film about to be previewed needs no check first.',

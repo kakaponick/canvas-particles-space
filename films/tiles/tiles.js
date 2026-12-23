@@ -42,7 +42,7 @@ const INK = '#04110f'
 film({
   size: '1080p', seed: 2, warmup: 0,
   settings: {
-    threeD: false, lensingEnabled: false, fieldEnabled: false,
+    cameraYaw: 0, cameraPitch: 0, cameraFloat: 0, lensingEnabled: false, fieldEnabled: false,
     blackHoleSize: 12, blackHoleSpin: 0, spinTilt: 35, spinAxis: 0, cameraZoom: 2.6,
     // The gas of the third round, dropped straight: no flight, no swirl, the pull alone
     baseSpeed: 0, orbitalStrength: 0, gravityStrength: 6, gravityReach: 9, trailIntensity: 0.02,

@@ -48,7 +48,7 @@ interface OpenMenu {
   pastes: boolean
   // What the value's unit counts, where its sign alone does not say
   unit: string | undefined
-  // What holds the setting back, as its gate writes it: 'threeD', '!threeD', 'a|b'
+  // What holds the setting back, as its gate writes it: 'lensingEnabled', '!a', 'a|b'
   inert: string | undefined
   // The setting the row sets, where it can be pinned, and whether the row stands on the Bench
   settingKey: string | undefined

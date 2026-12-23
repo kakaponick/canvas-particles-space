@@ -8,7 +8,7 @@
 // What it says of the lens, which advance works out, is read off the scene itself on the laws' stand-in for
 // the graphics context (stand_in.mjs).
 
-import { sceneOf } from './stand_in.mjs'
+import { AT_REST, sceneOf } from './stand_in.mjs'
 import { ringThrough, shadowThrough } from './direct.mjs'
 
 export default function measure ({ law }, m) {
@@ -20,7 +20,7 @@ export default function measure ({ law }, m) {
   const { createPair, mergeSpins, stepPair } = m.companion
   const { createRandom } = m.random
 
-  // A frame of 1920 by 1080 CSS pixels, a main hole whose shadow is 8% of its short side, and the 3D camera
+  // A frame of 1920 by 1080 CSS pixels, a main hole whose shadow is 8% of its short side, and the camera
   // straight on a hole 1500 scene units away: the scene's defaults
   const WIDTH = 1920
   const HEIGHT = 1080
@@ -429,16 +429,16 @@ export default function measure ({ law }, m) {
     t.is('a hole alone: its ring', alone.secondEinstein, 0)
   })
 
-  law('A hand on the hole keeps it under the pointer however the camera stands: dragged a quarter of the frame in moves of a few pixels, as a pointer moves, the hole is drawn where the pointer is, within a thousandth of a CSS pixel, in 2D, turned and raised in 3D, zoomed, and with Field at Hole', t => {
+  law('A hand on the hole keeps it under the pointer however the camera stands: dragged a quarter of the frame in moves of a few pixels, as a pointer moves, the hole is drawn where the pointer is, within a thousandth of a CSS pixel, straight on, turned and raised, zoomed, and with Field at Hole', t => {
     const poses = [
-      ['2D', { threeD: false }],
-      ['2D, Zoom 2 and looking aside', { threeD: false, cameraZoom: 2, cameraX: 1, cameraY: -0.5 }],
-      ['2D, Field at Hole 1', { threeD: false, fieldAtHole: 1 }],
-      ['3D straight on', { threeD: true, cameraYaw: 0, cameraPitch: 0 }],
-      ['3D, Yaw 40, Pitch 25', { threeD: true, cameraYaw: 40, cameraPitch: 25 }],
-      ['3D, Yaw -60, Pitch -30', { threeD: true, cameraYaw: -60, cameraPitch: -30 }],
-      ['3D, Yaw 30, Pitch 20, Zoom 1.5', { threeD: true, cameraYaw: 30, cameraPitch: 20, cameraZoom: 1.5 }],
-      ['3D, Yaw 150, Pitch 10', { threeD: true, cameraYaw: 150, cameraPitch: 10 }], ['3D, Yaw 30, Pitch 20, Field at Hole 0.5', { threeD: true, cameraYaw: 30, cameraPitch: 20, fieldAtHole: 0.5 }]
+      ['straight on', AT_REST],
+      ['straight on, Zoom 2 and looking aside', { ...AT_REST, cameraZoom: 2, cameraX: 1, cameraY: -0.5 }],
+      ['straight on, Field at Hole 1', { ...AT_REST, fieldAtHole: 1 }],
+      ['Yaw 40, Pitch 25', { cameraYaw: 40, cameraPitch: 25 }],
+      ['Yaw -60, Pitch -30', { cameraYaw: -60, cameraPitch: -30 }],
+      ['Yaw 30, Pitch 20, Zoom 1.5', { cameraYaw: 30, cameraPitch: 20, cameraZoom: 1.5 }],
+      ['Yaw 150, Pitch 10', { cameraYaw: 150, cameraPitch: 10 }],
+      ['Yaw 30, Pitch 20, Field at Hole 0.5', { cameraYaw: 30, cameraPitch: 20, fieldAtHole: 0.5 }]
     ]
     // The poses see the hole's plane well enough to carry it a quarter of the frame. One seen nearly edge on
     // (Yaw 75, Pitch 70), or from behind with Field at Hole moving the field's point of view along (Yaw 150 at

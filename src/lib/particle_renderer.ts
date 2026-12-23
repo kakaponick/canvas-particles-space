@@ -437,8 +437,8 @@ export interface CompositeSettings extends Record<CompositeCopy, number> {
   pairLensMain: number
   pairLensCompanion: number
   pairNearer: number
-  // The camera's turn, row by row: where its right, its down and its line of sight point in the scene (the
-  // scene's own axes with 3D off). The sky is seen through it
+  // The camera's turn, row by row: where its right, its down and its line of sight point in the scene. The sky
+  // is seen through it
   turn: Float32Array
   // The field's vanishing point, CSS pixels, which Sky Center (skyCenter) moves the sky's centre toward
   skyVanishX: number
@@ -449,7 +449,7 @@ export interface CompositeSettings extends Record<CompositeCopy, number> {
   nebulaColor: SceneColor
   nebulaColorDeep: SceneColor
   nebulaColorCore: SceneColor
-  // The CSS pixels of space the 3D sky's clouds have been read further along so far
+  // The CSS pixels of space the sky's clouds have been read further along so far
   nebulaSpaceX: number
   nebulaSpaceY: number
   nebulaSpaceZ: number
@@ -822,7 +822,7 @@ type SideUniforms = RowUniforms<typeof SIDE_ROWS> & { seen: CachedUniform }
  * 2. stamps every particle segment as one instanced, anti-aliased round-capped quad, adding the light
  *    the particle gave off over the frame to what is there, and draws the traces of the orbiting stars
  *    into their layer, both already at the camera's zoom,
- *    In 3D, while something can stand in front of the black holes, what lies nearer the camera than them
+ *    While something can stand in front of the black holes, what lies nearer the camera than them
  *    goes into a second scene texture, faded the same way, and a second layer of lines: one draw
  *    writes both targets, each stroke into the one on its side,
  * 3. composites the scene to the screen through the black hole shader, which also lays the
@@ -1760,7 +1760,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // table's points (OES_texture_float_linear): in half floats a neutron star's face near its rim, where the
   // image barely moves as the place goes round, was found 0.013 off its place on the RTX 3070 (the mirror
   // neutronSeen). Its sums (some 28 ms, once a page) are done before the first frame, so the frame in which a
-  // hole first stands in 3D does not wait for them: by the scene while the driver compiles (build in
+  // hole first bends matter does not wait for them: by the scene while the driver compiles (build in
   // scene.ts), and here only for a renderer made without that wait (a film's render, a restored context)
   const rayTexture = createLinearTexture(TEXTURE_UNITS.rayImage)
   let raySent = false
@@ -1853,7 +1853,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // read by the composite pass through the lens (`own.orbitsShown`, and `own.sheetLaid` while it holds the
   // sheet Sheet Through Lens draws into it)
   const lines = createLayer(TEXTURE_UNITS.lines, own.lines)
-  // 3D, while something can stand in front of the black holes (frontAway in the step's numbers): the
+  // While something can stand in front of the black holes (frontAway in the step's numbers): the
   // particles nearer the camera than the holes keep their trails in a scene texture of their own, which
   // fades as the scene texture does and is lit while the composite pass reads it; the lines nearer than the
   // holes go into a layer of lines of their own (`own.frontLinesShown` while it holds this frame's lines).
@@ -3782,10 +3782,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       own.trailOwed = fades ? 0 : due
       // The light the frame's strokes lay, carried at the share the trails now hold their light at
       const energy = frame.lightEnergy * (rate > 0 ? (1 - kept) / rate : lasted) * trailCarried(own.trailOwed)
-      // 3D, while something can stand in front of the holes: the strokes in front go into a layer of their own
+      // While something can stand in front of the holes the strokes in front go into a layer of their own
       // for the frame and so into their own scene texture, faded and added with the scene's in one draw. It
-      // fades toward black, the light it holds being added over the rest. A front that begins starts black; one that ends (3D eased out, the hole gone or
-      // behind the camera) draws nothing more into it, and its trails fade on as the scene's do until the
+      // fades toward black, the light it holds being added over the rest. A front that begins starts black; one
+      // that ends (the hole gone or behind the camera) draws nothing more into it, and its trails fade on as the scene's do until the
       // brightest light the trails hold would be dark, when it is no longer read
       const frontAway = frame.step.frontAway
       const inFront = frontAway > 0
