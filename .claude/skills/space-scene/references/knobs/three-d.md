@@ -1,4 +1,4 @@
-# 3D View: the field as a volume, and the camera round the hole
+# Camera: its place round the hole, and the field as the volume it sees
 
 The camera changes the view, not the law. Straight on is `cameraYaw` 0 and `cameraPitch` 0, looking down the
 line of flight; `cameraFloat` 0 with it holds the frame still.
@@ -6,7 +6,7 @@ line of flight; `cameraFloat` 0 with it holds the frame still.
 Keys: the circle `cameraYaw`, `cameraPitch`, `cameraSpin`; off the circle `cameraRoll`,
 `cameraLookYaw`, `cameraLookPitch`, `cameraMoveRight`, `cameraMoveUp`, `cameraMoveIn`; a hand `cameraFloat`,
 `cameraFloatRate`, `cameraFloatAside`, `cameraFloatUp`, `cameraFloatTremor`, `cameraBank`, `cameraBankLag`,
-`cameraBankMax`; the column `threeDEndFade`, `threeDNearest` (shares of `farZ`).
+`cameraBankMax`; the nearest its pivot may lie `threeDNearest` (a share of `farZ`).
 
 - The camera circles the hole half the frame's long side over the shadow's radius away: about 11 radii at the
   default size in a wide or a vertical frame, about 6 in a square one. `cameraMoveIn` near that distance is at

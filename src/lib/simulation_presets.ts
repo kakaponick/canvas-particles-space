@@ -62,10 +62,6 @@ function sameSetting (key: SimulationSettingKey, a: SimulationSettings, b: Simul
   return key === 'colorPalette' ? samePalette(a.colorPalette, b.colorPalette) : a[key] === b[key]
 }
 
-export function sameSimulationSettings (a: SimulationSettings, b: SimulationSettings) {
-  return SIMULATION_SETTING_KEYS.every(key => sameSetting(key, a, b))
-}
-
 /** Whether two setups hold the same but for the keys named: what was changed, apart from where the camera stands */
 export function sameSettingsBut (a: SimulationSettings, b: SimulationSettings, but: ReadonlySet<string>) {
   return SIMULATION_SETTING_KEYS.every(key => but.has(key) || sameSetting(key, a, b))

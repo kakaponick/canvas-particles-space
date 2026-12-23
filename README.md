@@ -164,9 +164,14 @@ and meaning; `window.space.describe()` reads the same text. The groups:
   browser. Every length around the hole is in black hole radii, so Black Hole Size alone scales it
 - **Playback**: Scene Motion (freeze the scene), **FPS Limit** (AUTO follows the display, or a cap of 30-240;
   motion speed does not depend on the frame rate) and FPS Counter
-- **3D View**: where the camera stands. The field is a column of particles flowing
+- **Camera**: where it stands and what it shows. The field is a column of particles flowing
   through space past the black hole, stepped with gravity along the true distance, and a camera circles the
-  hole: **Orbit Angle** around it, **Elevation** above or below it, **Auto Orbit** in degrees a second.
+  hole: **Orbit Angle** around it, **Elevation** above or below it, **Auto Orbit** in degrees a second. It moves
+  off its circle (**Move Right**, **Move Up**, **Move In**, in radii), and **Zoom** magnifies the view: the scene
+  is drawn anew at the zoom, not enlarged, so particles, orbits, the ring and the grids stay sharp and hairlines
+  stay hairlines. While it is zoomed in the frame can look beside the black hole (**Pan X**, **Pan Y**, in
+  radii) and, in a pair, at either black hole (**Pan in Pair**); it moves inside the picture the scene draws and
+  stops at its edge.
   What stands in front of the holes is the Black Hole's section, matter drawn where
   the rays show it the lens's. The shadow, ring and
   lens look the same from every side, as a non-rotating hole's do; the orbiting stars, the second black hole, the
@@ -179,12 +184,7 @@ and meaning; `window.space.describe()` reads the same text. The groups:
   particles are captured, the depth it sits at, **Spin** with the tilt and direction of its axis (a spinning
   hole's shadow flattens on the side turning toward the camera and shifts the other way, the photon ring follows
   it, the orbiting stars and the particles near the hole are dragged round, the particles as hard as **Frame Drag** says, and so is the light), **Gravity**, **Orbital Force**, **Inertia** (how much of the speed gravity gives the particles they keep: at 0 the classic look, near 1 they swing past the hole along bent paths), **Gravity Reach** (in black hole
-  radii), Follow Cursor and how stiffly it follows, its resting position, and **Zoom**: magnifies the view around
-  the black hole, which stays where it is on the screen. The scene is drawn anew at the zoom, not enlarged:
-  particles, orbits, the ring and the grids stay sharp, and hairlines stay hairlines. Below 1 the camera pulls
-  back, and the picture repeats, mirrored, beyond its edges. While it is zoomed in the camera can look beside
-  the black hole (**Pan X**, **Pan Y**, in radii) and, in a pair, at either black hole (**Pan in Pair**); it
-  moves inside the picture the scene draws and stops at its edge
+  radii), Follow Cursor and how stiffly it follows, and its resting position
 - **Second Black Hole**: a companion of **Size** (in main hole radii, 0 = none) at **Distance** from the main
   one. The two circle their common centre at the rate Kepler's law gives, faster as they close in (**Orbit
   Speed** scales it, its sign is the direction), each with its own shadow, lens, ring, gravity and well in the

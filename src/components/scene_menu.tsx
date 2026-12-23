@@ -164,7 +164,7 @@ function SceneMenu () {
       { label: 'Copy the view', icon: <Copy />, run: done(copyView) },
       { label: 'Paste a view', icon: <ClipboardPaste />, run: done(pasteView) },
       { label: 'Copy a link to this view and setup', icon: <Link2 />, run: done(copySetupLink) },
-      { label: '3D View settings', icon: <SlidersHorizontal />, run: open('three-d') },
+      { label: 'Camera settings', icon: <SlidersHorizontal />, run: open('camera') },
       { label: 'Every control', icon: <Keyboard />, keys: '?', run: done(() => useWorkspace.getState().setControls(true), false) }
     ]
 

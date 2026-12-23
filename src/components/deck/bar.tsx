@@ -32,7 +32,7 @@ import { revealSetting, settingIndex, type Found } from './hosts'
 // The families the categories come in (SETTINGS_CATEGORY_RUNS), named for the bar, each with what it holds
 const FAMILIES = ['View', 'Particles', 'Bodies', 'Events', 'Space', 'Sky', 'Image']
 const FAMILY_HOLDS = [
-  'Presets, the playback, the camera and the 3D view',
+  'Presets, the playback and the camera',
   'The field of particles, its shape and its light',
   'The black hole and what stands in its stead or round it',
   'What plays out on a clock: a supernova, the ringdown, a title',

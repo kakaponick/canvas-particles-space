@@ -96,7 +96,7 @@ const TOOLS = [
         filter: { type: 'string', description: 'A word to search keys, names and descriptions for' },
         category: {
           type: 'string',
-          description: 'Only the settings of this category of the Settings panel, by its id: playback, camera, three-d, particles, shape, lighting, black-hole, ' +
+          description: 'Only the settings of this category of the Settings panel, by its id: playback, camera, particles, shape, lighting, black-hole, ' +
             'neutron-star, planet, companion, photon-ring, lensing, orbiting-stars, flows, supernova, ringdown, title, space-grid, sheet-light, sheet-marks, ' +
             'stars, nebula, web, plasma, bloom, grade, film'
         }

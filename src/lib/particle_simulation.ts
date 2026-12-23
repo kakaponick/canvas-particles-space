@@ -26,8 +26,6 @@ const MAX_FRAME_SCALE = 6
 // scene would slow; 500 is about as fast as displays refresh, and a limit above the display's rate is no limit
 export const FRAME_RATE_CAP_MIN = REFERENCE_FPS / MAX_FRAME_SCALE
 export const FRAME_RATE_CAP_MAX = 500
-// A stroke's record in an orbit's trace: x0, y0, x1, y1, width, opacity, packed rgba
-export const INSTANCE_FLOATS = 7
 
 export interface ParticleField {
   count: number

@@ -290,7 +290,7 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
 - **Elsewhere, what is done from that point and to the view**: the hole put there; the hole framed (F); Reset
   view (Home), there while the camera is away; a look from the front, the side and the top
   (1, 3, 7); the motion paused or resumed; the view copied and pasted, and a link to this view and setup
-  copied (`copySetupLink`); the card of 3D View; the sheet of controls (`?`). An item names the key that does the same.
+  copied (`copySetupLink`); the Camera card; the sheet of controls (`?`). An item names the key that does the same.
 - **A view is copied as text** (`view_clip.ts`): every setting that places or turns the camera,
   one JSON object of the settings' own keys, which pastes back, into another tab or into `window.space.set`.
   A view pasted is one named step of the setup's, each number held inside its slider's range, and a key that is

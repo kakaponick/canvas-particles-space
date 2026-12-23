@@ -1169,7 +1169,7 @@ let filmsPlanned = 0
 
 // 11. The guides say what the code does. A recipe a guide gives (the film guide's, the script guide's
 // example, a fenced film of the skill) plans with nothing inert and without a note, so one that sets a knob
-// whose gate or mode it leaves shut, a value off its slider or a setting its own track never shows fails
+// whose gate it leaves shut, a value off its slider or a setting its own track never shows fails
 // here; the plan tells each of those, and set() what is inert as the scene stands; and a name a description
 // gives a setting by is a label the panel shows
 let recipesPlanned = 0

@@ -45,8 +45,5 @@ export interface PlanNote {
 
 export const note = (code: NoteCode, key: string | null, message: string): PlanNote => ({ code, key, message })
 
-// The sentences, for a line of text
-export const noteMessages = (notes: readonly PlanNote[]) => notes.map(told => told.message)
-
 // A note of a part (a reel's clip) told in the whole: its sentence opens on where the part stands
 export const noteIn = (where: string, told: PlanNote): PlanNote => ({ ...told, message: `${where}: ${told.message}` })

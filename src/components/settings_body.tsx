@@ -69,40 +69,35 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="camera">
-          {/* Where the picture looks: its zoom and pan; then which of a pair it follows, the
-            frame's size in metres, and how far it may jump in a frame before the trails start afresh */}
-          <SettingSlider field="cameraZoom" />
-          <SettingSlider field="cameraX" />
-          <SettingSlider field="cameraY" />
-          <SettingsFine>
-            <SettingSlider field="cameraPair" />
-            <SettingSlider field="frameMetres" />
-            <SettingsGroup label="Trail Cuts">
-              <SettingSlider field="cameraCutZoom" />
-              <SettingSlider field="cameraCutShift" />
-              <SettingSlider field="cameraCutTurn" />
-            </SettingsGroup>
-          </SettingsFine>
-        </SettingsSection>
-
-        {/* Where the camera stands on its circle round the hole and how it turns */}
-        <SettingsSection id="three-d">
+          {/* What the hand on the scene moves: where the camera stands on its circle round the hole and how far off
+            the circle it is moved; then the frame: its zoom and pan, which of a pair it follows, its size in metres */}
           <SettingSlider field="cameraYaw" />
           <SettingSlider field="cameraPitch" />
           <SettingSlider field="cameraSpin" />
+          <SettingsGroup label="Move">
+            <SettingSlider field="cameraMoveRight" />
+            <SettingSlider field="cameraMoveUp" />
+            <SettingSlider field="cameraMoveIn" />
+          </SettingsGroup>
+          <SettingsGroup label="Frame">
+            <SettingSlider field="cameraZoom" />
+            <SettingSlider field="cameraX" />
+            <SettingSlider field="cameraY" />
+            <SettingSlider field="cameraPair" />
+            <SettingSlider field="frameMetres" />
+          </SettingsGroup>
           <SettingsFine>
-            {/* How the column of the field fades at its ends, then where the camera looks and stands beyond its
-              circle and how it sways */}
-            <SettingSlider field="threeDEndFade" />
+            {/* The turn of the camera's head, how far it may jump in a frame before the trails start afresh, and
+              its sway */}
             <SettingsGroup label="Look">
               <SettingSlider field="cameraLookYaw" />
               <SettingSlider field="cameraLookPitch" />
               <SettingSlider field="cameraRoll" />
             </SettingsGroup>
-            <SettingsGroup label="Move">
-              <SettingSlider field="cameraMoveRight" />
-              <SettingSlider field="cameraMoveUp" />
-              <SettingSlider field="cameraMoveIn" />
+            <SettingsGroup label="Trail Cuts">
+              <SettingSlider field="cameraCutZoom" />
+              <SettingSlider field="cameraCutShift" />
+              <SettingSlider field="cameraCutTurn" />
             </SettingsGroup>
             <SettingsGroup label="Sway">
               <SettingSlider field="cameraFloat" />
@@ -157,6 +152,7 @@ function SettingsBody () {
           </SettingsGroup>
           <SettingsFine>
             <SettingSlider field="fieldAtHole" />
+            <SettingSlider field="threeDEndFade" />
             <SettingSlider field="scaleFlight" />
             <SettingSlider field="speedVarianceTail" />
             <SettingSlider field="expansionRedshift" />

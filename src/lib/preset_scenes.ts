@@ -4,13 +4,13 @@
 // cursor), so a scene says only what it turns.
 //
 // Where a scene's numbers come from is said over it: a recipe of the film guide (FILM_GUIDE in film.ts), a
-// row of .claude/skills/space-scene/references/films/ or knobs/, or a film of films/ whose frames an
+// row of .claude/skills/space-scene/references/craft/ or knobs/, or a film of films/ whose frames an
 // operator saw. A preset holds no track, so what plays on a clock (a blast, a flash on the sheet) stands at
 // one second of it, which the Settings panel scrubs.
 //
-// Written on 09.12.2026 at the operator's word with no browser and no Node: no frame of these scenes was
-// drawn and no check was run on them, so every amount here (a count, a brightness, a size) is the recipe's or
-// reckoned from the laws, and is to be swept on the screen by whoever sees the scene first.
+// What a scene shows is its still, public/presets/<id>.webp, which the Presets card shows and
+// scripts/preset_stills.mjs draws on the page itself: it is drawn again, and looked at, when what the scene
+// sets or a law it leans on changes.
 import type { ParticleColor } from '../store/particle_store'
 import type { SimulationSettings } from './simulation_presets'
 

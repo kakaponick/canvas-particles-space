@@ -46,7 +46,7 @@ const HOLE_KEYS = new Set(['blackHoleX', 'blackHoleY', 'blackHoleFollowing'])
 
 function kindOf (keys: readonly string[]) {
   if (keys.every(key => HOLE_KEYS.has(key))) return 'hole'
-  if (keys.every((key) => { const category = categoryOf(key); return category === 'camera' || category === 'three-d' })) return 'view'
+  if (keys.every(key => categoryOf(key) === 'camera')) return 'view'
   return keys.length === 1 ? keys[0] : [...keys].sort().join(',')
 }
 

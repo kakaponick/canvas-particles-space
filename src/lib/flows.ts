@@ -238,10 +238,6 @@ export const FLOW_KEYS: readonly FlowKeys[] = FLOW_SLOTS.map(slot => ({
   color: `flow${slot}Color`
 }))
 
-export const FLOW_SLIDER_KEYS: readonly FlowSliderKey[] = FLOW_SLOTS.flatMap(slot => FLOW_PARTS.map((part): FlowSliderKey => `flow${slot}${part}`))
-export const FLOW_COLOR_KEYS: readonly FlowColorKey[] = FLOW_SLOTS.map((slot): FlowColorKey => `flow${slot}Color`)
-export const FLOW_SETTING_KEYS: readonly (FlowSliderKey | FlowColorKey | FlowSharedKey)[] = [...FLOW_SLIDER_KEYS, ...FLOW_COLOR_KEYS, ...FLOW_SHARED_KEYS]
-
 // The flows' settings as the store first holds them
 export function createFlowState (): FlowState {
   const state = {} as FlowState

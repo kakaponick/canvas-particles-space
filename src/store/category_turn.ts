@@ -13,9 +13,6 @@ usePresetStore.subscribe((state, previous) => {
   if (state.activeId !== previous.activeId) stoodAt.clear()
 })
 
-/** The setting a category's switch turns, or null where the category has no switch */
-export const turnKey = (category: SettingsCategory) => (typeof category.turn === 'string' ? category.turn : category.turn?.key ?? null)
-
 /** Whether a category's switch stands on, or null where the category has none */
 export function turnedOn (category: SettingsCategory, state: ParticleState): boolean | null {
   const { turn, on } = category

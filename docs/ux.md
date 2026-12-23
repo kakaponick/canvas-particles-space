@@ -29,9 +29,10 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   Opened from the bar it is a peek under what opened it, clear of the stacks, which the next one replaces.
   Kept by its pin it joins the stack along the nearer edge (the other, where a floating card covers the
   nearer), one under another, the others rolled up where it would not stand whole; taken out by its header
-  or its menu it floats where it was put. Both outlast a reload (`workspace_store.ts`). A kept card rolls up
-  to its header, which says its count then alone: open, its first line does, and the bar the Bench's. Under
-  768 px one card shows, a sheet along the bottom at one of the three heights its header sets.
+  or its menu it floats where it was put. Both outlast a reload (`workspace_store.ts`), and a stored card or
+  fold of a category that has gone into another opens as that one's (`STANDS_NOW`). A kept card rolls up to its
+  header, which says its count then alone: open, its first line does, and the bar the Bench's. Under 768 px one
+  card shows, a sheet along the bottom at one of the three heights its header sets.
 - **A list has a peek of its own**, so a setting picked in Changed or the Bench is shown in its card with
   the list still there. A peek takes the focus as it opens; Escape puts away the one that holds the focus,
   else the one opened last, and the focus it held returns to what opened it, or held the focus as it
@@ -91,11 +92,11 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   or compiles what a step asked for (`scene_loads_store.ts`), the rows of the step the hand made on a row at
   most 2.5 s before show a turning ring in the mark's place (`[data-pending]`), and a slider's title or
   another row's description says why. A named step (a preset, a reset, a paste) marks no row.
-- **A setting that changes nothing as the scene stands is dim** (`setting_inert.ts`, by its spec's `gate` and
-  `mode` as `setting_gates.ts` reads them): its name, and on its default its value and its needle, in the
-  third ink. It still takes a value, and off its default it keeps the colour of the way it moved. Its menu
-  says what it waits for, in its rows' names (`waitsFor`, `deck/hosts.ts`), and goes to each; its control's
-  description says the same to a screen reader (`WaitsFor`).
+- **A setting that changes nothing as the scene stands is dim** (`setting_inert.ts`, by its spec's `gate` as
+  `setting_gates.ts` reads it): its name, and on its default its value and its needle, in the third ink. It
+  still takes a value, and off its default it keeps the colour of the way it moved. Its menu says what it waits
+  for, in its rows' names (`waitsFor`, `deck/hosts.ts`), and goes to each; its control's description says the
+  same to a screen reader (`WaitsFor`).
 - **A category's switch is one thing in two places** (`turn` in `settings_categories.ts`, flipped by
   `category_turn.ts`): its card's first line and its row of the family's menu, for every category that can
   be off. It is a switch of the scene's own, or the strength that brings the effect in with the others that

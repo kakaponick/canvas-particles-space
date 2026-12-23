@@ -19,7 +19,7 @@ import { LIGHT_SPEED, REFERENCE_FPS } from './units'
 // The categories of the Settings panel by id, in the rail's order (settings_categories.ts gives each its name,
 // its icon and its state): the thing of the scene a setting changes, and the pane its row stands in
 export const SETTINGS_CATEGORY_IDS = [
-  'presets', 'playback', 'camera', 'three-d', 'particles', 'shape', 'lighting', 'black-hole', 'neutron-star', 'planet', 'companion',
+  'presets', 'playback', 'camera', 'particles', 'shape', 'lighting', 'black-hole', 'neutron-star', 'planet', 'companion',
   'photon-ring', 'lensing', 'orbiting-stars', 'flows', 'supernova', 'ringdown', 'title', 'space-grid', 'sheet-light', 'sheet-marks',
   'stars', 'nebula', 'web', 'plasma', 'bloom', 'grade', 'film'
 ] as const
@@ -423,9 +423,7 @@ export const SIMULATION_SETTING_SPECS = {
     // cuts
     cameraCutShift: curved(spoken(spec('Cut at Move', 0, 4000, 5, px(0), 'Pan jump in a frame that cuts the trails', { default: 80 }), 'Camera Cut at Move'), 3),
     // Ends: 0, any turn cuts; 3.15, where the picture stops: past half a turn (pi) no turn cuts
-    cameraCutTurn: spoken(spec('Cut at Turn', 0, 3.15, 0.01, rad(2), 'Turn in a frame that cuts the trails', { default: 0.35 }), 'Camera Cut at Turn')
-  }),
-  ...within('three-d', {
+    cameraCutTurn: spoken(spec('Cut at Turn', 0, 3.15, 0.01, rad(2), 'Turn in a frame that cuts the trails', { default: 0.35 }), 'Camera Cut at Turn'),
     cameraYaw: spoken(spec('Orbit Angle', -180, 180, 1, deg(0), 'Around the hole; drag or arrows turn it', { default: 40 }), 'Camera Orbit Angle'),
     // Ends: ±89, a degree short of the poles, where the camera's up is lost (precision)
     cameraPitch: spoken(spec('Elevation', -89, 89, 1, deg(0), 'Higher: seen more from above', { default: 20 }), 'Camera Elevation'),
@@ -462,9 +460,7 @@ export const SIMULATION_SETTING_SPECS = {
     cameraMoveUp: curved(spoken(spec('Move Up', -FRAME_REACH, FRAME_REACH, 0.1, radii(1), 'Camera moves up, in hole radii', { default: 0 }), 'Camera Move Up'), 3),
     // Ends: ±1 100, where the picture stops: past the camera's own distance from the smallest hole (889 radii,
     // half a 16:9 frame's long side at Size 0.1) the hole is behind it, and backward the hole is a point
-    cameraMoveIn: curved(spoken(spec('Move In', -FRAME_REACH, FRAME_REACH, 0.1, radii(1), 'Camera moves toward the hole, in radii', { default: 0 }), 'Camera Move In'), 3),
-    // Ends: 0, hard ends; 50%, its own range: the fades from both ends meet in the column's middle
-    threeDEndFade: spoken(spec('Column Ends', 0, 0.5, 0.01, share(0), 'Fade at the column\'s ends, % of depth', { default: 0.12 }), 'Column End Fade')
+    cameraMoveIn: curved(spoken(spec('Move In', -FRAME_REACH, FRAME_REACH, 0.1, radii(1), 'Camera moves toward the hole, in radii', { default: 0 }), 'Camera Move In'), 3)
   }),
   ...within('particles', {
     // Ends: 500, a step of the count (Particles off is none); 200 000, frame time: the step and a stroke for
@@ -473,6 +469,8 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 500, where the picture stops: 250 and less draw as 500 does; 50 000, where the picture stops:
     // 99 500 moves the frame 5% as much as the default to 50 000 does (1080p stills)
     farZ: curved(spec('Field Depth', 500, 50000, 500, scene, 'How deep the field reaches, in scene units', { default: 5000 }), 3),
+    // Ends: 0, hard ends; 50%, its own range: the fades from both ends meet in the column's middle
+    threeDEndFade: spoken(spec('Column Ends', 0, 0.5, 0.01, share(0), 'Fade at the column\'s ends, % of depth', { default: 0.12 }), 'Column End Fade'),
     // A speed in c, u by a particle's own clock. Ends: 0, still; 8.8, where the picture stops: the flight is within
     // 0.7% of light's pace, and what it carries toward the camera is lit (2u)^4 times, past the knee's white
     // (base_speed.ts)

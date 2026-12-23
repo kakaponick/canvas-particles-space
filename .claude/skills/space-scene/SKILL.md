@@ -17,7 +17,7 @@ These carry the rest of the skill, its `references/` and the guides.
 
 - **tracer**: one still of a 720p film with the effect alone switched on, or a sweep of one knob: the cheap
   test of a prediction (below).
-- **gate**: the settings a knob needs to act (its spec's `gate`, and `mode`, the one mode it acts in), which
+- **gate**: the settings a knob needs to act (its spec's `gate`), which
   describe gives beside the key; set() and a film's check call a knob with a shut gate "inert" and say what
   it waits for. What no setting can say (a lens needs something behind it, a ring needs matter falling in)
   opens the law's section in knobs/.
@@ -149,7 +149,7 @@ keys. Films, scripts and docs are read as they are.
 
 | The task | Where |
 |---|---|
-| A key's range, default, options, hint and meaning; its `unit`, `real`, `gate` and `mode` | `describe` with a filter word, or a pane by its `category` (`space.mjs describe --category black-hole`, `window.space.describe({ category, fields })`) |
+| A key's range, default, options, hint and meaning; its `unit`, `real` and `gate` | `describe` with a filter word, or a pane by its `category` (`space.mjs describe --category black-hole`, `window.space.describe({ category, fields })`) |
 | A law's knobs, how they act on each other, its gate and traps; how units and nature's values go together | the law's section in its pane's file of `references/knobs/`, which [references/knobs.md](references/knobs.md) names |
 | A film's craft: shots, the camera, checking; captions, shapes, clocks and scripts, particle looks, recipes, films to start from | [references/films.md](references/films.md), whose table names the `craft/` file of each |
 | A YouTube film's poster, planned before the timeline | [references/poster.md](references/poster.md) |

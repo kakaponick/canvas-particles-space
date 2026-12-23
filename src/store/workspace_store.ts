@@ -142,6 +142,17 @@ const STORAGE_KEY = 'deck-v1'
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const strings = (value: unknown) => Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
 
+// What a stored deck names by a category that has gone into another, by where it stands now: a card opens as
+// that category's, and a group folded away stays folded there. The longer name first
+const STANDS_NOW: readonly (readonly [before: string, now: string])[] = [
+  ['three-d/fine/Move', 'camera/Move'],
+  ['three-d', 'camera']
+]
+function nameNow (stored: string) {
+  const moved = STANDS_NOW.find(([before]) => stored === before || stored.startsWith(`${before}/`))
+  return moved ? moved[1] + stored.slice(moved[0].length) : stored
+}
+
 // A stored place read back: what a later version cannot take falls to a card's own
 function readPlace (stored: unknown): CardPlace {
   if (!isRecord(stored)) return PLACE
@@ -179,14 +190,16 @@ function read () {
   } catch {
     // Storage blocked or its text unreadable: the deck as it comes
   }
-  const open = [...new Set(strings(stored.open))]
+  const cards = strings(stored.open)
+  const open = [...new Set(cards.map(nameNow))]
   const places = isRecord(stored.places) ? stored.places : {}
   return {
     open,
-    places: Object.fromEntries(open.map(id => [id, readPlace(places[id])])),
+    // Its own place, or that of the card that went into it
+    places: Object.fromEntries(open.map(id => [id, readPlace(places[cards.includes(id) ? id : cards.find(card => nameNow(card) === id) ?? id])])),
     // A setting a later version renamed or took out leaves the Bench
     pinned: [...new Set(strings(stored.pinned))].filter(key => rowKindOf(key) !== null),
-    folded: strings(stored.folded),
+    folded: [...new Set(strings(stored.folded).map(nameNow))],
     hand: readHand(stored.hand)
   }
 }

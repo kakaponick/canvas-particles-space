@@ -202,8 +202,6 @@ export function resolveLibraryFilm (name: string): string | null {
   return byBaseName(texts, key)
 }
 
-export const isLibraryFilm = (name: string) => resolveLibraryFilm(name) !== null
-
 // The film folder a path in films/ belongs to, or null for a loose one
 export function libraryFilmOf (path: string): LibraryFilm | null {
   const key = keyOf(path)

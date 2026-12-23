@@ -1,6 +1,6 @@
 import {
   Aperture, Atom, AudioWaveform, Blend, BookMarked, Camera, Cloud, DraftingCompass, Earth, Eclipse, Film, Flame, Gauge, Grid3x3, Lightbulb,
-  Network, Orbit, Palette, Rotate3d, Shapes, Sparkle, Sparkles, Star, Sun, Torus, Type, Wind, Zap, type LucideIcon
+  Network, Orbit, Palette, Shapes, Sparkle, Sparkles, Star, Sun, Torus, Type, Wind, Zap, type LucideIcon
 } from 'lucide-react'
 import { isGraded } from './grade'
 import type { ParticleState } from '../store/particle_store'
@@ -50,8 +50,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
   [
     { id: 'presets', title: 'Presets', icon: BookMarked, help: 'Every setting, saved in this browser' },
     { id: 'playback', title: 'Playback', icon: Gauge, help: 'Motion and the frame rate', on: state => !state.isPaused, off: 'Paused · Scene Motion is off' },
-    { id: 'camera', title: 'Camera', icon: Camera, help: 'Zoom and pan of the picture, its scale' },
-    { id: 'three-d', title: '3D View', icon: Rotate3d, help: 'Drag the scene or use arrows to circle' }
+    { id: 'camera', title: 'Camera', icon: Camera, help: 'Its place round the hole, zoom and pan' }
   ],
   [
     { id: 'particles', title: 'Particles', icon: Sparkles, help: 'The field that flies at you, its colors', on: state => state.fieldEnabled, turn: 'fieldEnabled' },
@@ -123,6 +122,5 @@ export function settingsCategory (id: string) {
   return category
 }
 
-// The ids the rail and its panels share, so a tab names the panel it shows and the panel the tab
-export const categoryTabId = (id: string) => `settings-tab-${id}`
+// The id a category's panel stands under in the page
 export const categoryPanelId = (id: string) => `settings-panel-${id}`

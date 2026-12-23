@@ -7,9 +7,9 @@ shares, the unit and nature's values.
 A pane's file says what describe cannot: what a law **needs** that no setting says (something behind the hole
 to bend, matter that reaches the horizon, seconds of warm-up), its **keys** grouped by what they do, and how
 they act together, each trap told as cause -> what the frame shows. A key's range, default, unit, nature's
-value ("real"; "none" for a stand-in), gate, mode and meaning at length are describe's: describe({ keys }), a
-filter word, or describe({ category }) with the pane's id. set() answers "inert" for a key whose gate or mode
-is shut, and a film's plan for one shut at every second: a tracer that shows nothing has a shut gate, so open
+value ("real"; "none" for a stand-in), gate and meaning at length are describe's: describe({ keys }), a
+filter word, or describe({ category }) with the pane's id. set() answers "inert" for a key whose gate is
+shut, and a film's plan for one shut at every second: a tracer that shows nothing has a shut gate, so open
 it before tuning anything else.
 
 For whoever edits these files: a name in backticks is a key, an option of a choice, a word of a film's script,
@@ -21,8 +21,7 @@ its default, nature's value or its end where the words say so (`trailIntensity` 
 |---|---|---|
 | Presets | [presets.md](knobs/presets.md) | the reference presets and the scene presets; fonts, film sizes, caption places |
 | Playback | (below) | the page's own settings |
-| Camera | [camera.md](knobs/camera.md) | zoom, pan, cuts, the pair the camera holds |
-| 3D View | [three-d.md](knobs/three-d.md) | the camera's circle, head, moves and hand; the sheet as it sees it |
+| Camera | [three-d.md](knobs/three-d.md), [camera.md](knobs/camera.md) | its circle, head, moves and hand, the sheet as it sees it; zoom, pan, cuts, the pair it holds |
 | Particles | [particles.md](knobs/particles.md) | the flight; expansion; matter in orbit and its gas; the magnetic field's jets |
 | Shape | [shape.md](knobs/shape.md) | the field gathered into words, a path or a picture |
 | Particle Lighting | [lighting.md](knobs/lighting.md) | a particle's light (the gate most often missed), its redshift, Doppler and tint |
