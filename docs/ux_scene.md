@@ -117,7 +117,8 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   into one motion at any frame rate. The zoom, the slide, the speed, the hole's size, the descent and its look, a film's
   zoom, a slider's value (`value_scroll.ts`: through what lies between its steps, landing on one; a count goes at once) and
   every list of the page that scrolls (`panel_scroll.ts`, one listener for all) take it from there: a new thing
-  the wheel moves takes `createScroller` and never writes on the event. A frame of no time moves nothing, a press ends
+  the wheel moves takes `createScroller` and never writes on the event, and lint refuses the wheel's own deltas read
+  anywhere else. A frame of no time moves nothing, a press ends
   it, a finger is not eased, and reduced motion has it at once.
 - **The wheel over the scene zooms the camera toward the pointer** (`aimZoom`), by e^(-pixels / 450), a
   quarter more a notch, times the user's Zoom Pace, no frame past Cut at Zoom's jump so the
