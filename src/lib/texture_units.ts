@@ -105,7 +105,14 @@ export const CUBE_UNITS = {
 } as const
 export const ARRAY_UNITS = {
   // How far the light of each of the nebula's stars goes, a layer to a star (nebula_map.ts), which its cubes are laid from
-  nebulaReach: TEXTURE_UNITS.shapeTally
+  nebulaReach: TEXTURE_UNITS.shapeTally,
+  // The picture put on the screen smoothed or from a finer one (screen_pass.ts), the edges SMAA finds in it and the
+  // shares of its pixels past them, and SMAA's two tables, which its programs alone read, and they no 2D texture
+  screenPicture: TEXTURE_UNITS.lineTable,
+  smaaEdges: TEXTURE_UNITS.jetTable,
+  smaaWeights: TEXTURE_UNITS.gasMeans,
+  smaaArea: TEXTURE_UNITS.gasSums,
+  smaaSearch: TEXTURE_UNITS.shapePlaces
 } as const
 
 // The units that hold a number another holds too: none, or tsc stops here and names them

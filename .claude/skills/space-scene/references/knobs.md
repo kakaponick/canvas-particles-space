@@ -43,8 +43,8 @@ its default, nature's value or its end where the words say so (`trailIntensity` 
 | Nebula, Cosmic Web, Primordial Plasma | [nebula.md](knobs/nebula.md), [web.md](knobs/web.md), [plasma.md](knobs/plasma.md) | the sky's three layers |
 | Bloom, Grade, Film Look | [bloom.md](knobs/bloom.md), [grade.md](knobs/grade.md), [film.md](knobs/film.md) | the finish of the whole frame |
 
-**Playback.** `frameRateCap`, `fpsCounter` and `scrollSpeedStep` belong to a device or a hand on the wheel:
-they act on the live page alone, and the first two are in no preset.
+**Playback.** `frameRateCap`, `fpsCounter`, `renderScale`, `antialiasing` (a device's, in no preset) and
+`scrollSpeedStep` act on the live page alone.
 
 ## The unit everything is measured in
 

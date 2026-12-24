@@ -6,7 +6,7 @@ import { declareRows, declareSent, type UniformRows } from './uniform_rows'
 import { WEB_STARS, fillWebStars } from './cosmic_clock'
 import { readSceneColor, type SceneColor } from './scene_color'
 import type { SimulationSettings } from './simulation_presets'
-import { LINES_DIMMED, SCREEN_DIMMED } from './nebula'
+import { LINES_DIMMED, NEBULA_FACE, SCREEN_DIMMED, STRIP_READS } from './nebula'
 import { DEGREE } from './units'
 
 // The sky's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
@@ -214,12 +214,56 @@ export const NEBULA_GLSL = `  // A direction of the scene in a shell's own axes,
     return way + 2.0 * cross(cross(way, turn.xyz) + turn.w * way, turn.xyz);
   }
 
+  // The way in the scene of one in the camera's frame
+  vec3 skyWay (vec3 way) {
+    return way.x * u_turnRight + way.y * u_turnDown + way.z * u_turnAhead;
+  }
+
+#ifdef FALLING
+  // A map of the sky over all of it the pixel takes in. Beside the dark a pixel takes in a strip of the sky, longer and
+  // longer: a pixel from the edge a sixth of the way round it, and at the edge all of it over and over, as the logarithm of
+  // what is left. So the lit part of the pixel is cut into pieces, each read as the strip it is, as long as the card reads
+  // along one well (STRIP_READS of nebula_map.ts), and their light averaged
+  const int FALL_PIECES = 8;
+  // Pixels from the edge past which the sky goes by evenly enough across a pixel for the card's own footprint: the pieces,
+  // worked out for every pixel, cost the pass 0.5 ms at 1080p, and here 0.2
+  const float FALL_EVEN = 4.0;
+  vec4 fallRead (samplerCube map, vec4 turn) {
+    float pieces = clamp(ceil(fallPace / max(length(fallAside), ${(Math.PI / 2 / NEBULA_FACE).toFixed(6)}) / ${STRIP_READS.toFixed(1)}), 1.0, float(FALL_PIECES));
+    float off = max(fallOff, FALL_NEAREST);
+    vec3 aside = nebulaWay(skyWay(fallAside), turn);
+    vec4 sum = vec4(0.0);
+    float lit = 0.0;
+    for (int k = 0; k < FALL_PIECES; k++) {
+      if (float(k) >= pieces) break;
+      float from = max(fallOff - 0.5 + float(k) / pieces, 0.0);
+      float part = fallOff - 0.5 + float(k + 1) / pieces - from;
+      if (part <= 0.0) continue;
+      float middle = from + 0.5 * part;
+      // The way round from the pixel's own ray, and how fast the sky goes by there
+      float round = off > 50.0 ? fallPace * (off - middle) : fallPace * off * log(off / middle);
+      float pace = off > 50.0 ? fallPace : fallPace * off / middle;
+      vec3 way = cos(round) * lensLook + sin(round) * fallDown;
+      vec3 along = (cos(round) * fallDown - sin(round) * lensLook) * (pace * part);
+      sum += part * textureGrad(map, nebulaWay(skyWay(way), turn), nebulaWay(skyWay(along), turn), aside);
+      lit += part;
+    }
+    return sum / max(lit, 0.0001);
+  }
+#endif
+
   // The nebula where the sky is seen along "way" (nebula.ts): the light of its two shells, the far one's dimmed by the
   // near one's dust, and in "through" the share of the light behind them they let by, less blue than red. The
   // light front of a blast, "since" seconds past here (below 0, not yet), is scattered by the dust it reaches
   vec3 nebulaLight (vec3 way, float since, out vec3 through) {
     vec4 near = textureCube(u_nebulaNear, nebulaWay(way, u_nebulaNearTurn_turn));
     vec4 far = textureCube(u_nebulaFar, nebulaWay(way, u_nebulaFarTurn_turn));
+#ifdef FALLING
+    if (fallOff < FALL_EVEN) {
+      near = fallRead(u_nebulaNear, u_nebulaNearTurn_turn);
+      far = fallRead(u_nebulaFar, u_nebulaFarTurn_turn);
+    }
+#endif
     float depth = near.a * u_nebulaDust_share;
     vec3 light = near.rgb + far.rgb * exp(-depth * vec3(${LINES_DIMMED.map(times => times.toFixed(4)).join(', ')}));
     depth += far.a * u_nebulaDust_share;
@@ -251,7 +295,7 @@ export const SKY_GLSL = `  // The sky is infinitely far round the scene, and the
   // of the picture, CSS pixels: that point's, or the ray's own where it comes from 90 degrees or more off the
   // camera's axis, which the picture cannot hold (lensBehind, cameraPoint in composite_lens.ts)
   vec3 bentRay (vec2 cssPx) {
-    if (lensBehind > 0.0) return lensLook.x * u_turnRight + lensLook.y * u_turnDown + lensLook.z * u_turnAhead;
+    if (lensBehind > 0.0) return skyWay(lensLook);
     return skyRay(cssPx);
   }
 

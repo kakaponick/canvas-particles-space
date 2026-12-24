@@ -52,6 +52,8 @@ them.
 - **Agents at once**: how many run is counted by the card's queue (`docs/checks.md`, "Agents at once").
 - **A commit message**: a subject line of what changed, then short paragraphs of why and how it was checked,
   with the numbers that decided something.
+- **Text an agent reads** (this file, `docs/`, a skill, a brief) is written with the `writing-for-agents`
+  skill loaded (the operator, 24.12.2026).
 - **A doc says what holds now**: a change replaces the text it makes stale, and how it got there (its date, its
   package, its runs' numbers) goes into the commit message. Lint holds the docs' dates, package ids and long
   paragraphs to the count they had (`scripts/doc_rot.mjs`).
@@ -81,7 +83,6 @@ next touches it.
 | What the traced disc's map is drawn from (`line_shaders.ts`, `flows.ts`, `disc_trace.ts`, the composite's `TRACED_DISC`, the flows and the map in `scene.ts` or `particle_renderer.ts`) | `node scripts/lab.mjs disc`, the map holding the flow |
 | A claim of a cheaper per-frame path | the pass's microseconds before and after (`node scripts/bench.mjs passes`, or `advance` for the main thread), which replace its "Now" in its ledger: `docs/frame_cost.md`, the step's `docs/step_cost.md`, the composite's `docs/composite_cost.md` |
 
-- **The checks a script judges run at the landing** (`docs/checks.md`, "Once, at the landing").
 - **A threshold is the law's own**: a number out is a finding, fixed in that change or entered as
   `waiting('<id>', ...)`, with its id's line in `docs/physics_plan.md`'s "Laws waiting" (what is to hold, what
   waits on it; a new id is a line there, never a package), never a threshold or a mirror's tolerance moved to

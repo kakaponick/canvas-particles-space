@@ -32,7 +32,7 @@ type Values = Record<string, unknown>
 type Entry = Record<string, unknown>
 
 // Defaults of the switches that are kept per device and so are not in the Default preset
-const DEVICE_TOGGLE_DEFAULTS: Values = { fpsCounter: false }
+const DEVICE_TOGGLE_DEFAULTS: Values = { fpsCounter: false, antialiasing: false }
 
 // What each setting means at length (setting_descriptions.ts), by its key
 const settingText = SIMULATION_SETTING_DESCRIPTIONS as Record<string, string>

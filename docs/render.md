@@ -22,6 +22,9 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
    only when what it holds has moved. So are the nebula's maps of the sky (`prepareNebula`, `nebula_map.ts`), when a
    setting they are laid from has moved: whole in a frame drawn whole, a tile a frame on the page.
 
+4. With Render Scale above 1 or Antialiasing on, the last of these draws goes into a texture and `screen_pass.ts`
+   puts it on the canvas (scene/finish.md, "The picture is put on the screen").
+
 ## Invariants
 
 - **The scene reads no store, no window and no clock.** `scripts/scene_kinds.mjs` holds its imports. A frame
@@ -201,6 +204,7 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
 - **The loop runs only while it is visible**: `syncLoop` stops it while the scene is paused, the tab hidden or
   the context lost.
 - **The renderer calls WebGL2 directly**; a browser without it gets the message in `particle_canvas.tsx`. The
-  composite and the sheet are GLSL ES 1.00. The step, the ring's light passes and the programs that fade and
+  composite and the sheet are GLSL ES 1.00, but for the descent's variant of the composite, which reads its maps by
+  `textureGrad` and so is 3.00 (`MODERN_FRAGMENT`), as the last passes are. The step, the ring's light passes and the programs that fade and
   stamp strokes (two targets a draw) are 3.00; their vertex shaders, written as the others are, are read as
   3.00 through `MODERN_VERTEX`.

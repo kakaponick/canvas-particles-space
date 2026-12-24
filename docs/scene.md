@@ -45,4 +45,4 @@ A list only where there is something to hold; no line over 1 000 characters and 
 | its merger and waves | [scene/waves.md](scene/waves.md) | The merger; The spiral wave; Every gravitational wave |
 | a struck hole's ringing (Ringdown Clock, Wobble Size, Pitch and Length) | [scene/ringing.md](scene/ringing.md) | A struck hole rings in its tones |
 | the orbiting stars | [scene/orbiting_stars.md](scene/orbiting_stars.md) | Orbiting stars; Gravity is the Schwarzschild geodesic's; The spin; The second hole; Far Clock; Capture is at the horizon's sphere |
-| the finish (the bloom and the grade) | [scene/finish.md](scene/finish.md) | The finish: the bloom and the grade; The finish works in light; The bloom; The grade works on the light before the knee; The frame is cut to 8 bits once |
+| the finish (the bloom, the grade), Render Scale and Antialiasing | [scene/finish.md](scene/finish.md) | The finish: the bloom and the grade; The finish works in light; The bloom; The grade works on the light before the knee; The frame is cut to 8 bits once; The picture is put on the screen |

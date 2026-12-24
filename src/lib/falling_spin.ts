@@ -446,16 +446,16 @@ export const FALL_SPUN_GLSL = `  // The ray the camera sees along way = (up, nor
     float small = 0.25 * reach;
     vec2 rise = side * (vec2(fallSpunAim(fallSpunWay(frag + vec2(small, 0.0)), aside, other), fallSpunAim(fallSpunWay(frag + vec2(0.0, small)), aside, other)) - open) / small;
     float steep = max(length(rise), 1e-9);
-    // Pixels from the dark's edge
-    float off = sure ? 1e6 : side * open / (steep * px);
+    // Pixels from the dark's edge, no farther than a float still tells the parts of one
+    float off = sure ? 1000.0 : min(side * open / (steep * px), 1000.0);
+    fallOff = off;
     float seen = clamp(0.5 + off, 0.0, 1.0);
     if (seen <= 0.0) return 0.0;
-    // No nearer the edge than a tenth of a pixel, where the ray goes round the hole without end
-    if (off < 0.1) {
-      frag += (0.1 - off) * px / steep * rise;
+    if (off < FALL_NEAREST) {
+      frag += (FALL_NEAREST - off) * px / steep * rise;
       open = side * max(side * fallSpunAim(fallSpunWay(frag), kept, moves), 0.000001);
       energy = max(kept.w, 0.000001);
-      off = 0.1;
+      off = FALL_NEAREST;
     }
     vec3 look = fallSpunSky(open, kept, moves);
     // A step each way on the picture, off the edge
@@ -472,6 +472,16 @@ export const FALL_SPUN_GLSL = `  // The ray the camera sees along way = (up, nor
     fallAlong = first.x * u_fall_up + first.y * u_fallNorth_way + first.z * u_fallEast_way;
     fallRound = second.x * u_fall_up + second.y * u_fallNorth_way + second.z * u_fallEast_way;
     vec4 turnedBy = vec4(dot(alongX, first), dot(alongY, first), dot(alongX, second), dot(alongY, second));
+    // How the sky goes by with a pixel toward the edge, which it nears as a logarithm over the step too, and along it
+    vec2 toSky = rise / steep;
+    vec3 inward = alongX * toSky.x + alongY * toSky.y;
+    inward -= dot(inward, look) * look;
+    float goes = max(length(inward), 1e-9);
+    inward /= -goes;
+    fallDown = inward.x * u_fall_up + inward.y * u_fallNorth_way + inward.z * u_fallEast_way;
+    fallPace = goes * px / u_pixelRatio * logStep(abs(pace.x) / (off * px));
+    vec3 across = (alongY * toSky.x - alongX * toSky.y) * (px / u_pixelRatio);
+    fallAside = across.x * u_fall_up + across.y * u_fallNorth_way + across.z * u_fallEast_way;
     float area = turnedBy.x * turnedBy.w - turnedBy.y * turnedBy.z;
     area = (area < 0.0 ? -1.0 : 1.0) * max(abs(area), 1e-12);
     fallAlongPx = vec2(turnedBy.w, -turnedBy.z) / area;

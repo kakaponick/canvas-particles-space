@@ -19,7 +19,7 @@ export type RowKind = 'slider' | 'color' | 'shape' | 'text' | 'switch'
 // The settings kept per device have their defaults in the store alone; read before anything can change them
 const device = useParticleStore.getState()
 const DEFAULTS = {
-  ...DEFAULT_PRESET.settings, frameRateCap: device.frameRateCap, fpsCounter: device.fpsCounter
+  ...DEFAULT_PRESET.settings, frameRateCap: device.frameRateCap, fpsCounter: device.fpsCounter, renderScale: device.renderScale, antialiasing: device.antialiasing
 } as unknown as Readonly<Record<string, unknown>>
 
 // The background is three channels of the store and one row of the panel
@@ -30,7 +30,7 @@ export const PALETTE_ROW = 'colorPalette'
 interface Row {
   key: string
   category: SettingsCategoryId
-  kind: RowKind | 'palette' | 'background' | 'frameRate'
+  kind: RowKind | 'palette' | 'background' | 'frameRate' | 'renderScale'
 }
 
 const specRows = (specs: Record<string, { category: SettingsCategoryId }>, kind: RowKind): Row[] =>
@@ -45,7 +45,8 @@ const ROWS: readonly Row[] = [
   ...SIMULATION_SWITCH_KEYS.map((key): Row => ({ key, category: PLAIN_SETTING_CATEGORIES[key], kind: 'switch' })),
   { key: PALETTE_ROW, category: PLAIN_SETTING_CATEGORIES.colorPalette, kind: 'palette' },
   { key: BACKGROUND_ROW, category: PLAIN_SETTING_CATEGORIES.backgroundR, kind: 'background' },
-  { key: 'frameRateCap', category: PLAIN_SETTING_CATEGORIES.frameRateCap, kind: 'frameRate' }
+  { key: 'frameRateCap', category: PLAIN_SETTING_CATEGORIES.frameRateCap, kind: 'frameRate' },
+  { key: 'renderScale', category: PLAIN_SETTING_CATEGORIES.renderScale, kind: 'renderScale' }
 ]
 const ROW_BY_KEY = new Map(ROWS.map(row => [row.key, row]))
 

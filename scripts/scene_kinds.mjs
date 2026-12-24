@@ -67,7 +67,8 @@ const SHOW = {
   'the title, its layout in a frame, and the blast\'s light on it': ['title_sprite.ts', 'title_life.ts', 'composite_show.ts'],
   'the sky': ['composite_sky.ts'],
   'a planet in the hole\'s stead: its map\'s turn and its ball in the composite': ['planet_turn.ts', 'composite_planet.ts'],
-  'the film look: the shake, the letterbox, the bloom and the grade a frame lays, and their passes': ['film_look.ts', 'grade.ts', 'composite_film.ts', 'finish_shaders.ts']
+  'the film look: the shake, the letterbox, the bloom and the grade a frame lays, and their passes': ['film_look.ts', 'grade.ts', 'composite_film.ts', 'finish_shaders.ts'],
+  'the finished picture put on the screen: a finer one brought down, its steps smoothed (SMAA)': ['screen_shaders.ts', 'screen_pass.ts']
 }
 
 // The joints: the modules that put laws and show together, each with what it joins, and holding neither a law

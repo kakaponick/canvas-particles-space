@@ -11,6 +11,7 @@ import SettingSwitch from './controls/setting_switch'
 import ColorPickerInput from './controls/color_picker_input'
 import SettingsSection, { SettingsFine, SettingsGroup, SettingsBlock, SettingsRow, SettingsSwitch } from './controls/settings_section'
 import FrameRateControl, { MeasuredFps } from './controls/frame_rate_control'
+import RenderScaleControl from './controls/render_scale_control'
 import PresetControl from './controls/preset_control'
 
 // Every row below is its own small component bound to its own setting, so moving one (or a click on the
@@ -66,6 +67,11 @@ function SettingsBody () {
         <SettingsSection id="playback" action={<MeasuredFps />}>
           <MotionRow />
           <FrameRateControl />
+          {/* How the finished picture is put on this screen: the device's, in no preset and no film */}
+          <SettingsGroup label="Graphics">
+            <RenderScaleControl />
+            <SettingSwitch field="antialiasing" />
+          </SettingsGroup>
         </SettingsSection>
 
         <SettingsSection id="camera">

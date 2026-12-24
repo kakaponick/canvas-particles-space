@@ -14,7 +14,7 @@
 import { ATTRIBUTE_LOCATIONS, startProgram, type ProgramBuild } from './gl_program'
 import { getUniform, put2, put4, rowUniforms } from './gl_uniforms'
 import {
-  NEBULA_FACE, NEBULA_LAID, NEBULA_ROWS, NEBULA_STARS, createNebulaShell, gasWidth, layNebulaShell, nebulaLayers, nebulaLevel, nebulaNorm,
+  NEBULA_FACE, NEBULA_LAID, NEBULA_ROWS, NEBULA_STARS, STRIP_READS, createNebulaShell, gasWidth, layNebulaShell, nebulaLayers, nebulaLevel, nebulaNorm,
   nebulaReachFragmentShaderSource, nebulaSkyFragmentShaderSource, type NebulaLaid
 } from './nebula'
 import { QUAD_VERTEX_COUNT } from './stroke_shaders'
@@ -80,6 +80,7 @@ export function createNebulaCube (gl: WebGL2RenderingContext, unit: number) {
 
 /** The maps, their textures made and bound to their units; `reachProgram` and `skyProgram` are startNebulaPrograms' built */
 export function createNebulaMaps (gl: WebGL2RenderingContext, reachProgram: WebGLProgram, skyProgram: WebGLProgram): NebulaMaps {
+  const strips = gl.getExtension('EXT_texture_filter_anisotropic')
   const cubes = [CUBE_UNITS.nebulaNear, CUBE_UNITS.nebulaFar].map(unit => {
     const cube = gl.createTexture()
     gl.activeTexture(gl.TEXTURE0 + unit)
@@ -87,6 +88,7 @@ export function createNebulaMaps (gl: WebGL2RenderingContext, reachProgram: WebG
     gl.texStorage2D(gl.TEXTURE_CUBE_MAP, LEVELS, gl.RGBA16F, NEBULA_FACE, NEBULA_FACE)
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    if (strips) gl.texParameterf(gl.TEXTURE_CUBE_MAP, strips.TEXTURE_MAX_ANISOTROPY_EXT, STRIP_READS)
     return cube
   })
   const reaches = gl.createTexture()

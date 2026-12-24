@@ -7,7 +7,7 @@
 // settings is no step of the viewer's, and neither is anything before the opening hands the scene over.
 import { create } from 'zustand'
 import { SIMULATION_SETTING_KEYS, pickSimulationSettings, sameSettingsBut } from '../lib/simulation_presets'
-import { DEVICE_SETTING_KEYS, SIMULATION_SETTING_SPECS, type SimulationSettingSpec } from '../lib/simulation_specs'
+import { DEVICE_SETTING_KEYS, PLAIN_SETTING_NAMES, SIMULATION_SETTING_SPECS, type SimulationSettingSpec } from '../lib/simulation_specs'
 import { useFilmStore } from './film_store'
 import { endsComparisonWith } from './own_settings'
 import { useParticleStore, type ParticleState } from './particle_store'
@@ -330,6 +330,7 @@ const specOf = (key: string) => (SIMULATION_SETTING_SPECS as Record<string, Simu
 export function written (key: string, value: unknown) {
   const spec = specOf(key)
   if (spec && typeof value === 'number') return spec.format(value)
+  if (key === 'renderScale') return `${value}\u00d7`
   if (typeof value === 'boolean') return value ? 'on' : 'off'
   // A colour as its row writes it; a shape or words cut to what a list has room for
   if (typeof value === 'string') return /^#[0-9a-f]{6}$/i.test(value) ? value.toUpperCase() : value.replace(/\s+/g, ' ').slice(0, 18)
@@ -344,7 +345,7 @@ export function stepName (step: Step): string {
   const keys = Object.keys(step.before)
   if (keys.length !== 1) return `${keys.length} settings`
   const spec = specOf(keys[0])
-  return spec?.spokenName ?? spec?.label ?? keys[0]
+  return spec?.spokenName ?? spec?.label ?? PLAIN_SETTING_NAMES[keys[0]] ?? keys[0]
 }
 
 /** The values a step of one setting went between, as its row writes them; empty for any other step */

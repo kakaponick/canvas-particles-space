@@ -8,6 +8,7 @@ import {
   changedSimulationSettings,
   readSimulationSettings
 } from '../lib/simulation_presets'
+import { DEVICE_SETTING_KEYS, RENDER_SCALE_LEAST, RENDER_SCALE_MOST } from '../lib/simulation_specs'
 
 const STORAGE_KEY = 'simulation-settings-v1'
 // A slider drag or a scroll writes once, after it settles
@@ -21,6 +22,8 @@ interface StoredSettings {
   units?: unknown
   frameRateCap?: unknown
   fpsCounter?: unknown
+  renderScale?: unknown
+  antialiasing?: unknown
   activePresetId?: unknown
 }
 
@@ -30,7 +33,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 // Captured before the stored values are applied
 const {
   frameRateCap: defaultFrameRateCap,
-  fpsCounter: defaultFpsCounter
+  fpsCounter: defaultFpsCounter,
+  renderScale: defaultRenderScale,
+  antialiasing: defaultAntialiasing
 } = useParticleStore.getState()
 
 function readStoredSettings (): StoredSettings | null {
@@ -46,11 +51,13 @@ function restoreSettings () {
   const stored = readStoredSettings()
   if (!stored) return
 
-  const { frameRateCap, fpsCounter, activePresetId } = stored
+  const { frameRateCap, fpsCounter, renderScale, antialiasing, activePresetId } = stored
   useParticleStore.setState({
     ...readSimulationSettings(isRecord(stored.settings) ? stored.settings : {}, DEFAULT_PRESET.settings, stored.units !== 'c'),
     frameRateCap: typeof frameRateCap === 'number' && Number.isFinite(frameRateCap) && frameRateCap >= 0 ? frameRateCap : defaultFrameRateCap,
-    fpsCounter: typeof fpsCounter === 'boolean' ? fpsCounter : defaultFpsCounter
+    fpsCounter: typeof fpsCounter === 'boolean' ? fpsCounter : defaultFpsCounter,
+    renderScale: typeof renderScale === 'number' && renderScale >= RENDER_SCALE_LEAST && renderScale <= RENDER_SCALE_MOST ? renderScale : defaultRenderScale,
+    antialiasing: typeof antialiasing === 'boolean' ? antialiasing : defaultAntialiasing
   })
   if (typeof activePresetId === 'string' &&
     (isBuiltInPreset(activePresetId) || usePresetStore.getState().presets.some(preset => preset.id === activePresetId))) {
@@ -70,6 +77,8 @@ function saveSettings () {
   }
   if (state.frameRateCap !== defaultFrameRateCap) stored.frameRateCap = state.frameRateCap
   if (state.fpsCounter !== defaultFpsCounter) stored.fpsCounter = state.fpsCounter
+  if (state.renderScale !== defaultRenderScale) stored.renderScale = state.renderScale
+  if (state.antialiasing !== defaultAntialiasing) stored.antialiasing = state.antialiasing
   if (activeId !== DEFAULT_PRESET_ID) stored.activePresetId = activeId
 
   try {
@@ -82,7 +91,9 @@ function saveSettings () {
 
 // Runs on every store write, the frame rate readout included, so it only compares values
 function settingsChanged (state: ParticleState, previous: ParticleState) {
-  if (state.frameRateCap !== previous.frameRateCap || state.fpsCounter !== previous.fpsCounter) return true
+  for (const key of DEVICE_SETTING_KEYS) {
+    if (state[key] !== previous[key]) return true
+  }
   for (const key of SIMULATION_SETTING_KEYS) {
     if (state[key] !== previous[key]) return true
   }

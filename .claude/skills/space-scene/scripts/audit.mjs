@@ -47,7 +47,7 @@ const source = file => JSON.stringify(path.join(root, 'src', file).replaceAll(pa
 const ENTRY = `
 export { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, SETTING_KEYS, FILMED_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings } from ${source('lib/agent_values.ts')}
 export { SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
-export { SETTING_UNITS, SETTINGS_CATEGORY_IDS, PLAIN_SETTING_CATEGORIES, PLAIN_SETTING_GATES, readGate } from ${source('lib/simulation_specs.ts')}
+export { SETTING_UNITS, SETTINGS_CATEGORY_IDS, PLAIN_SETTING_CATEGORIES, PLAIN_SETTING_GATES, PLAIN_SETTING_NAMES, readGate } from ${source('lib/simulation_specs.ts')}
 export { describeSettings, DESCRIBE_FIELDS } from ${source('lib/describe_settings.ts')}
 export { FLOW_KEYS } from ${source('lib/flows.ts')}
 export { TITLE_FONTS } from ${source('lib/title_sprite.ts')}
@@ -1270,8 +1270,8 @@ let recipesPlanned = 0
     ...presetNames,
     ...[...categoriesText.matchAll(/\btitle: '([^']+)'/g)].map(match => match[1]),
     ...[...settingsBody.matchAll(/\blabel=(?:"([^"]+)"|\{`([^`]+)`\})/g)].map(match => match[1] ?? match[2]),
-    // The switches' rows are named in the one table their row is built from, in the panel and on the Bench
-    ...[...fs.readFileSync(path.join(root, 'src', 'components', 'controls', 'setting_switch.tsx'), 'utf8').matchAll(/\blabel: '([^']+)'/g)].map(match => match[1]),
+    // The switches and the settings that are neither a slider nor a switch, in the one table their rows are named from
+    ...Object.values(registries.PLAIN_SETTING_NAMES),
     ...WORLD
   ].filter(Boolean))
   if (labels.size < 500) problem(`only ${labels.size} labels of the registry were read; update this check`)

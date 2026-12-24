@@ -164,7 +164,8 @@ and meaning; `window.space.describe()` reads the same text. The groups:
   the preset under the pointer beside what it shows. Save your own setups under a name; they stay in this
   browser. Every length around the hole is in black hole radii, so Black Hole Size alone scales it
 - **Playback**: Scene Motion (freeze the scene), **FPS Limit** (AUTO follows the display, or a cap of 30-240;
-  motion speed does not depend on the frame rate) and FPS Counter
+  motion speed does not depend on the frame rate) and FPS Counter; **Graphics**: Render Scale (the picture drawn up
+  to twice finer than the screen and averaged down) and Antialiasing (SMAA), both kept in this browser
 - **Camera**: where it stands and what it shows. The field is a column of particles flowing
   through space past the black hole, stepped with gravity along the true distance, and a camera circles the
   hole: **Orbit Angle** around it, **Elevation** above or below it, **Auto Orbit** in degrees a second. It moves

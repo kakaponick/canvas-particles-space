@@ -49,7 +49,7 @@ export interface CategoryStrength {
 export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = [
   [
     { id: 'presets', title: 'Presets', icon: BookMarked, help: 'Every setting, saved in this browser' },
-    { id: 'playback', title: 'Playback', icon: Gauge, help: 'Motion and the frame rate', on: state => !state.isPaused, off: 'Paused · Scene Motion is off' },
+    { id: 'playback', title: 'Playback', icon: Gauge, help: 'Motion, frame rate and graphics', on: state => !state.isPaused, off: 'Paused · Scene Motion is off' },
     { id: 'camera', title: 'Camera', icon: Camera, help: 'Its place round the hole, zoom and pan' }
   ],
   [

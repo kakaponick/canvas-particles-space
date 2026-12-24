@@ -370,6 +370,15 @@ export const FALL_GLOBALS = `  // The shifted colours of the nebula's three ligh
   vec2 fallRoundPx;
   float fallGain;
   float fallShift;
+  // What of the sky the pixel takes in, for its maps (fallRead): how far it lies from the dark's edge, pixels, the ray itself
+  // no nearer than FALL_NEAREST; the way the sky it comes from goes by toward the dark, and how fast there, radians a pixel;
+  // and how it goes by along the edge, a pixel
+  float fallOff;
+  vec3 fallDown;
+  float fallPace;
+  vec3 fallAside;
+  // No ray is followed nearer the dark's edge, pixels: at it it goes round the hole without end
+  const float FALL_NEAREST = 0.1;
 
   // The light of a source seen shifted, to a power of the shift, through the exposure; held where a card's floats end, far
   // past the screen's white
@@ -436,6 +445,11 @@ export const FALL_GLSL = `  // Radians a ray that has turned nowhere sweeps betw
     return inward > 0.0 ? away - near : away + near;
   }
 
+  // A step over the logarithm of what it comes to, both shares of where it starts: 1 for a small one
+  float logStep (float share) {
+    return share < 0.01 ? 1.0 + 0.5 * share : share / log(1.0 + share);
+  }
+
   // The sky through a pixel round a hole that does not spin: how much of the pixel it fills, its light's energy far away,
   // and where its light comes from and how that moves with the pixel in the globals
   float fallRoundSeen (vec2 frag, float px, out float energy) {
@@ -449,10 +463,10 @@ export const FALL_GLSL = `  // Radians a ray that has turned nowhere sweeps betw
     float psi = atan(sine, cosine);
     // The dark's edge across a pixel of the screen
     float pixelAngle = px * view.z / (u_skyLens_focal * u_pixelRatio);
-    float seen = clamp(0.5 + (u_fallLook_edge - psi) / pixelAngle, 0.0, 1.0);
+    fallOff = (u_fallLook_edge - psi) / pixelAngle;
+    float seen = clamp(0.5 + fallOff, 0.0, 1.0);
     if (seen <= 0.0) return 0.0;
-    // No nearer the edge than a tenth of a pixel, where the ray goes round the hole without end
-    psi = min(psi, u_fallLook_edge - 0.1 * pixelAngle);
+    psi = min(psi, u_fallLook_edge - FALL_NEAREST * pixelAngle);
     vec2 at = vec2(sin(psi), cos(psi));
     float sweep = fallSweep(at, u_fall_u);
     // How fast the sweep grows with the angle, over a small step of it toward straight up
@@ -470,6 +484,11 @@ export const FALL_GLSL = `  // Radians a ray that has turned nowhere sweeps betw
     fallAlongPx = u_skyLens_focal * (alongSeen.xy * view.z - view.xy * alongSeen.z) / (view.z * view.z * slope);
     fallRoundPx = u_skyLens_focal * (turned.xy * view.z - view.xy * turned.z) / (view.z * view.z) * widened;
     fallGain = abs(widened) / slope;
+    // Beside the edge the sweep grows as the logarithm of what is left to it, over the step too
+    float off = max(fallOff, FALL_NEAREST);
+    fallDown = fallAlong;
+    fallPace = slope * pixelAngle * logStep(stepBack / (pixelAngle * off));
+    fallAside = turned * (pixelAngle * abs(round) / sine);
     energy = u_fallFrame_energy + u_fallFrame_energyUp * at.y;
     return seen;
   }

@@ -2197,13 +2197,20 @@ export type SimulationTextKey = keyof typeof SIMULATION_TEXT_SPECS
 // The switches, each with the value the scene starts at: each takes true or false and cuts at a key's second.
 // What each does is told under its key in SIMULATION_SWITCH_DESCRIPTIONS (setting_descriptions.ts)
 export const SIMULATION_SWITCHES = {
-  fieldEnabled: true, blackHoleFollowing: true, cameraFollowing: false, ringEnabled: true, ringFeedEnabled: true, lensingEnabled: true, fpsCounter: false
+  fieldEnabled: true, blackHoleFollowing: true, cameraFollowing: false, ringEnabled: true, ringFeedEnabled: true, lensingEnabled: true, fpsCounter: false, antialiasing: false
 } satisfies Record<string, boolean>
 export type SimulationSwitchKey = keyof typeof SIMULATION_SWITCHES
 export const SIMULATION_SWITCH_KEYS = Object.keys(SIMULATION_SWITCHES) as readonly SimulationSwitchKey[]
 
-// The settings kept per device, so they are in no preset and no film: the frame rate's cap and its counter
-export const DEVICE_SETTING_KEYS = ['frameRateCap', 'fpsCounter'] as const
+// The settings kept per device, so they are in no preset and no film: the frame rate's cap and its counter, how much
+// finer than the screen the picture is drawn, and whether it is smoothed
+export const DEVICE_SETTING_KEYS = ['frameRateCap', 'fpsCounter', 'renderScale', 'antialiasing'] as const
+
+// Render Scale's ends: 1, the screen's own pixels (a coarser picture would be a lighter mode for a weak device); 2, frame
+// time and memory: four times the pixels, each pixel of the screen the mean of four
+export const RENDER_SCALE_LEAST = 1
+export const RENDER_SCALE_MOST = 2
+export const RENDER_SCALE_STEP = 0.25
 
 // The switches that hand a thing of the scene to the cursor. A film has none, so they are off in every film and no
 // track or script names them
@@ -2211,11 +2218,27 @@ export const CURSOR_SETTING_KEYS = ['blackHoleFollowing', 'cameraFollowing'] as 
 
 // The settings that are neither a spec's nor a switch, as describe tells them (the background's red tells its
 // green and blue as well). What each is is told under its key in SIMULATION_PLAIN_DESCRIPTIONS
-export const SIMULATION_PLAIN_KEYS = ['colorPalette', 'backgroundR', 'frameRateCap'] as const
+export const SIMULATION_PLAIN_KEYS = ['colorPalette', 'backgroundR', 'frameRateCap', 'renderScale'] as const
 export type SimulationPlainKey = typeof SIMULATION_PLAIN_KEYS[number]
 
-// The category of each setting that has no spec above: the switches, the particles' palette, the background
-// and the frame rate's cap
+// The name of each setting that has no spec above, as its row, the Changed list and a step taken back write it
+export const PLAIN_SETTING_NAMES: Record<SimulationSwitchKey, string> & Record<string, string | undefined> = {
+  fieldEnabled: 'Particle Field',
+  blackHoleFollowing: 'Follow Cursor',
+  cameraFollowing: 'Camera Follows Cursor',
+  ringEnabled: 'Photon Ring',
+  ringFeedEnabled: 'Infall Light',
+  lensingEnabled: 'Gravitational Lensing',
+  fpsCounter: 'FPS Counter',
+  antialiasing: 'Antialiasing',
+  colorPalette: 'Color Palette',
+  background: 'Background Color',
+  frameRateCap: 'FPS Limit',
+  renderScale: 'Render Scale'
+}
+
+// The category of each setting that has no spec above: the switches, the particles' palette, the background,
+// the frame rate's cap and the picture's scale
 export const PLAIN_SETTING_CATEGORIES: Record<string, SettingsCategoryId> = {
   fieldEnabled: 'particles',
   colorPalette: 'particles',
@@ -2228,7 +2251,9 @@ export const PLAIN_SETTING_CATEGORIES: Record<string, SettingsCategoryId> = {
   backgroundG: 'stars',
   backgroundB: 'stars',
   frameRateCap: 'playback',
-  fpsCounter: 'playback'
+  fpsCounter: 'playback',
+  renderScale: 'playback',
+  antialiasing: 'playback'
 }
 
 // The gate of each switch that has one, read as a slider's gate is

@@ -26,6 +26,7 @@ import { CRITICAL_IMPACT, SHADOW_RADII } from './units'
 import { RING_BEND_JOIN } from './ring_modes'
 import { CAMERA_WAVE_GLSL, CAMERA_WAVE_VECTORS } from './camera_wave'
 import { SHIFT_GLSL } from './shift_light'
+import { MODERN_VERTEX } from './stroke_shaders'
 
 // The most stars a cell of the sky holds and the most rings of neighbouring cells a star is drawn from (the tops of Stars per Cell and Star
 // Neighbours): the composite shader's loops stop there
@@ -79,6 +80,9 @@ export const compositeVertexShaderSource = `
     gl_Position = vec4(a_position, 0.0, 1.0);
   }
 `
+
+/** The vertex shader a variant of the pass is linked with: of its own version of GLSL */
+export const compositeVariantVertex = (variant: number) => variant === FALLING_VARIANT ? MODERN_VERTEX + compositeVertexShaderSource : compositeVertexShaderSource
 
 // Every length uniform is in device pixels with a top-left origin
 export const compositeFragmentShaderSource = `
@@ -467,7 +471,10 @@ export const compositeMovingEchoFragmentShaderSource = '#define BLAST_ECHO\n#def
 // alone, along the falling camera's rays
 export const FALLING_VARIANT = 16
 
-export const compositeFallingFragmentShaderSource = '#define FALLING\n' + compositeFragmentShaderSource
+// Read as GLSL ES 3.00, whose textureGrad takes how much of a map a pixel covers from the ray's own law (fallRead of
+// composite_sky.ts): the card's guess, from the pixels beside, is wrong beside the dark
+const MODERN_FRAGMENT = '#version 300 es\n#define texture2D texture\n#define textureCube texture\n#define gl_FragColor drawnColor\nout highp vec4 drawnColor;\n'
+export const compositeFallingFragmentShaderSource = MODERN_FRAGMENT + '#define FALLING\n' + compositeFragmentShaderSource
 
 // The composite's text for a variant, the sum of its parts: 1 the traced disc, 2 the neutron star, 4 the echo,
 // 8 the echo's pair moving or spinning, which only a variant with the echo takes.

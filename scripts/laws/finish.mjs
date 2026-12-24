@@ -233,4 +233,40 @@ export default function finish ({ law }, m) {
       }
     }
   })
+
+  law('A picture drawn finer than the screen is brought down with its light: each pixel of the screen the mean of the light over it', t => {
+    // The pass's main, its read of a texel's light a table's
+    const text = `uniform sampler2D u_picture;
+      uniform vec2 u_size;
+      vec3 smoothAt (ivec2 at) { return texture2D(u_picture, (vec2(at) + 0.5) / u_size).rgb; }
+      uniform vec4 u_fragCoord;
+      ` + cutFunction(m.screen_shaders.screenFragmentShaderSource.replace('#define smoothAt lightAt', ''), 'main').text.replaceAll('gl_FragCoord', 'u_fragCoord')
+    const SCREEN = 4
+    for (const [how, run] of Object.entries(both(text))) {
+      for (const finer of [1, 1.25, 1.5, 1.75, 2]) {
+        const across = SCREEN * finer
+        // A light of its own in every texel, from black to past half of white
+        const lights = Array.from({ length: across * across * 3 }, (_, i) => (i * 7919 % 101) / 101)
+        const picture = table(across, across, lights, { channels: 3 })
+        let widest = 0
+        for (let y = 0; y < SCREEN; y++) {
+          for (let x = 0; x < SCREEN; x++) {
+            const got = run({}, 'main();', ['color.r', 'color.g', 'color.b'], { u_fragCoord: [x + 0.5, y + 0.5, 0, 1], u_finer: [finer, finer], u_picture: picture, u_size: [across, across] })
+            for (let i = 0; i < 3; i++) {
+              // The texels under the pixel, each by the part of it that lies there
+              let mean = 0
+              for (let v = 0; v < across; v++) {
+                for (let u = 0; u < across; u++) {
+                  const part = Math.max(Math.min((x + 1) * finer, u + 1) - Math.max(x * finer, u), 0) * Math.max(Math.min((y + 1) * finer, v + 1) - Math.max(y * finer, v), 0)
+                  mean += part * lights[(v * across + u) * 3 + i] / finer ** 2
+                }
+              }
+              widest = Math.max(widest, Math.abs(got[i] ** SCREEN_GAMMA - mean))
+            }
+          }
+        }
+        t.below(`${how}, Render Scale ${finer}: the widest gap of a pixel's light from the mean of its texels'`, widest, ROUNDING)
+      }
+    }
+  })
 }

@@ -4,7 +4,7 @@
 import type { ParticleColor, ParticleState } from '../store/particle_store'
 import { FILM_SETTING_KEYS, SIMULATION_SETTING_KEYS, isHexColor } from './simulation_presets'
 import {
-  CURSOR_SETTING_KEYS, DEVICE_SETTING_KEYS, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS, SIMULATION_TEXT_SPECS,
+  CURSOR_SETTING_KEYS, DEVICE_SETTING_KEYS, RENDER_SCALE_LEAST, RENDER_SCALE_MOST, RENDER_SCALE_STEP, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS, SIMULATION_TEXT_SPECS,
   type SimulationColorSpec, type SimulationSettingSpec, type SimulationShapeSpec, type SimulationSwitchKey, type SimulationTextSpec
 } from './simulation_specs'
 import { readShapeSpec, shapeOrField } from './shape_spec'
@@ -191,6 +191,11 @@ export function parseSettings (patch: unknown, known: readonly string[]) {
       next.colorPalette = asPalette(value)
     } else if (key === 'backgroundR' || key === 'backgroundG' || key === 'backgroundB') {
       next[key] = asChannel(key, value)
+    } else if (key === 'renderScale') {
+      const asked = asNumber(key, value)
+      const set = onSliderGrid(asked, RENDER_SCALE_LEAST, RENDER_SCALE_MOST, RENDER_SCALE_STEP)
+      next.renderScale = set
+      if (set !== asked) clamped.push({ key, asked, set, why: asked < RENDER_SCALE_LEAST || asked > RENDER_SCALE_MOST ? 'range' : 'step' })
     } else if (key === 'frameRateCap') {
       const fps = Math.round(asNumber(key, value))
       next.frameRateCap = fps <= 0 ? 0 : clamp(fps, FRAME_RATE_CAP_MIN, FRAME_RATE_CAP_MAX)

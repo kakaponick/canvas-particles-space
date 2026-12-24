@@ -45,3 +45,18 @@ Checked: the law "A stop of Grade Exposure doubles a pixel's light, under the fi
 ## The frame is cut to 8 bits once
 
 The finish takes half floats and adds half an 8-bit step of noise fixed to the pixel as it cuts them. That dither is for the page: a video's encoder smooths it away, so the composite carries none, and a film's banding is broken by Film Grain from 0.04 (measured on the RTX 3070 at 1080p).
+
+## The picture is put on the screen
+
+Render Scale (`renderScale`) draws the page's picture finer than the canvas, Antialiasing (`antialiasing`) smooths its stepped edges by SMAA 1x; `screen_pass.ts` runs both after everything else is drawn, `screen_shaders.ts` says what each pass works out.
+
+- **Averaged in light**: a pixel of the screen is the mean of the light of the texels over it, never of their numbers, and SMAA mixes a pixel with its neighbour in light too.
+- **SMAA runs on the finer picture**, before it is brought down, where a step is shorter.
+- **They are the viewer's, not the scene's**: kept per device, in no preset, and a film draws without them, at its own size. Render Scale goes past `PIXEL_BUDGET`, which holds the screen's own pixels.
+- What the hole's own edge needs is worked out where it is drawn (falling_camera.md, "A pixel beside the dark"), whatever these two are set to: no later pass can bring back a sky that one ray missed.
+
+`Gated:` with Render Scale 1 and Antialiasing off the last draw goes to the screen itself, and none of this pass's textures exist. While its programs compile, or SMAA's tables are fetched (`smaa_load.ts`), the card's own scaling stands in and the frame counts as one with a part left out; a scene that stands still is drawn again until it has them (`drawStill` in `particle_canvas.tsx`).
+
+`Changes with it:` a draw that ends the frame goes into `screenPass.target()`, never into the screen's own frame buffer by name.
+
+`Checked:` the law "A picture drawn finer than the screen is brought down with its light" (`scripts/laws/finish.mjs`).

@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { SETTINGS_CATEGORIES } from '../../lib/settings_categories'
+import { PLAIN_SETTING_NAMES } from '../../lib/simulation_specs'
 import { useParticleStore } from '../../store/particle_store'
 import { changedKeys, categoryOf, changesOf, resetRows, rowKindOf, rowOrder } from '../../store/setting_changes'
 import { recordAs } from '../../store/setting_history'
@@ -12,13 +13,11 @@ import { revealSetting } from './hosts'
 // setting's own control with its way back. A row the list showed stays in it, back on its default or not,
 // until the card is closed, so a reset takes no row from under the pointer
 
-// The rows that are more than one control: named here, shown in their category, reset as a whole
-const LOOSE: Record<string, string> = { colorPalette: 'Color Palette', background: 'Background Color', frameRateCap: 'FPS Limit' }
-
 const CATEGORY_ORDER = new Map(SETTINGS_CATEGORIES.map((category, index) => [category.id as string, index]))
 
+// A row that is more than one control: named here, shown in its category, reset as a whole
 function LooseRow ({ settingKey, changed }: { settingKey: string, changed: boolean }) {
-  const name = LOOSE[settingKey] ?? settingKey
+  const name = PLAIN_SETTING_NAMES[settingKey] ?? settingKey
   return (
     <div data-changed={changed ? 'moved' : undefined} className="row">
       <span aria-hidden="true" className="flex items-center justify-center"><span className="row-pip" /></span>

@@ -3,6 +3,9 @@
 // coordinates (Painleve 1921, Gullstrand 1922: ds^2 = -dt^2 + (dr + v dt)^2 + r^2 dphi^2, v = sqrt(r_s / r)), which run
 // through the horizon; and against the static camera's sweep outside it, one frame carried into the other.
 
+import { cutFunction } from '../mirrors/cut.mjs'
+import { CARD, readGlsl, table } from '../mirrors/glsl_run.mjs'
+
 // The photon seen at psi from straight up by the camera falling at r0, followed back by Runge and Kutta's fourth order on
 // its Hamiltonian: the angle it swept from far away, null where it comes from inside. What is left of the way past
 // `far`, where the hole bends nothing, is a straight line's
@@ -474,6 +477,65 @@ export default function fall ({ law }, m) {
     for (const [kelvin, bright] of [[3000, 30.25], [5772, 1846], [1e5, 568400]]) {
       m.black_body.blackBodyLight(kelvin, seen)
       t.near(`the light of a black body of ${kelvin} K over Planck's law through the eye's curve`, m.black_body.BLACK_BODY_NITS * m.black_body.lightLuma(seen) / 1e6 / bright, 1, 0.04)
+    }
+  })
+
+  law('A pixel beside the dark holds the mean of the sky it takes in, and one ray of it does not', t => {
+    // The falling variant's own text, a map of the sky drawn by a formula in place of the nebula's: a card reads a strip of
+    // a map as reads along it, averaged
+    const text = m.composite_shader.compositeFallingFragmentShaderSource.replaceAll('textureGrad(map, ', 'stripOf(') + `
+      vec4 skyAt (vec3 way) { return vec4(0.5 + 0.5 * sin(5.0 * way.x + 3.0 * way.y + 1.0), 0.5 + 0.5 * sin(9.0 * way.y - 4.0 * way.z), 0.5 + 0.5 * sin(2.0 * way.z + 7.0 * way.x), 1.0); }
+      vec4 stripOf (vec3 way, vec3 along, vec3 aside) {
+        vec4 sum = vec4(0.0);
+        for (int k = 0; k < 16; k++) sum += skyAt(normalize(way + ((float(k) + 0.5) / 16.0 - 0.5) * along));
+        return sum / 16.0;
+      }
+      vec4 pixelRead (vec2 frag) {
+        float energy;
+        fallRoundSeen(frag, 1.0, energy);
+        return fallRead(u_nebulaNear, vec4(0.0, 0.0, 0.0, 1.0));
+      }
+      vec4 pointRead (vec2 frag, float px) {
+        float energy;
+        float seen = fallRoundSeen(frag, px, energy);
+        return vec4(seen > 0.0 ? skyAt(lensLook).rgb : vec3(0.0), seen);
+      }`
+    const cut = ['pixelRead', 'pointRead'].map(name => cutFunction(text, name).text)
+    const [read, point] = cut.map(one => readGlsl(one))
+    const onCard = readGlsl(cut[0], CARD)
+    const HALF = 200
+    const focal = 240
+    for (const [r, falls] of [[3, 0], [1.1, 0], [3, 1], [0.5, 1]]) {
+      const frame = falls ? falling(r) : hovering(r)
+      const edge = fallEdge(1 / r, frame)
+      // Straight up leans off the picture's middle, so the edge lies near it
+      const lean = edge - 0.3
+      const middle = HALF + focal * Math.tan(0.3)
+      const uniforms = {
+        u_pixelRatio: 1, u_skyLens: [HALF, HALF, focal, focal],
+        u_fall: [-Math.sin(lean), 0, Math.cos(lean), 1 / r], u_fallLook: [edge, 1, 0, 0], u_fallFrame: [...frame]
+      }
+      const mapped = { ...uniforms, u_turnRight: [1, 0, 0], u_turnDown: [0, 1, 0], u_turnAhead: [0, 0, 1], u_nebulaNear: table(1, 1, new Array(18).fill(0), { channels: 3, depth: 6 }) }
+      const seen = (run, x, given) => run({}, `vec4 got = pixelRead(vec2(${x.toFixed(6)}, ${HALF}.0));`, ['got.r', 'got.g', 'got.b'], given)
+      const pointAt = (x, px) => point({}, `vec4 got = pointRead(vec2(${x.toFixed(6)}, ${HALF}.0), ${px.toFixed(6)});`, ['got.r', 'got.g', 'got.b', 'got.a'], uniforms)
+      for (const off of [-0.4, -0.1, 0.05, 0.3, 0.8, 2, 4]) {
+        const x = middle - off
+        const PARTS = 128
+        const sum = [0, 0, 0, 0]
+        for (let k = 0; k < PARTS; k++) {
+          const got = pointAt(x + (k + 0.5) / PARTS - 0.5, 1 / PARTS)
+          for (let i = 0; i < 3; i++) sum[i] += got[i] * got[3]
+          sum[3] += got[3]
+        }
+        const mean = sum.slice(0, 3).map(value => value / sum[3])
+        // By how much of the pixel's light a read is out, the sky's own swing 1
+        const gap = got => Math.max(...[0, 1, 2].map(i => Math.abs(got[i] - mean[i]))) * sum[3] / PARTS
+        const where = `${falls ? 'falling' : 'hovering'} at ${r} r_s, ${off} pixels from the dark`
+        // The piece at the edge is read straight, where the sky goes by without end: that is what is left
+        t.below(`${where}: the averaged pixel from the mean of ${PARTS} rays`, gap(seen(read, x, mapped)), 0.025)
+        t.below('and in a card\'s floats', gap(seen(onCard, x, mapped)), 0.025)
+        if (off === 0.3) t.above('and one ray of it', gap(pointAt(x, 1)), 0.25)
+      }
     }
   })
 

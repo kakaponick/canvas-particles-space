@@ -14,7 +14,7 @@ import {
   gridVertexShaderSource, gridFragmentShaderSource, GRID_LINE_ROWS, GRID_LIGHT_ROWS, GRID_GHOST_ROWS
 } from './grid_shaders'
 import {
-  compositeVertexShaderSource, compositeFragmentShaderSource, compositeVariantSource, FALLING_VARIANT, STARS_PER_CELL, STAR_RINGS, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT
+  compositeVertexShaderSource, compositeFragmentShaderSource, compositeVariantSource, compositeVariantVertex, FALLING_VARIANT, STARS_PER_CELL, STAR_RINGS, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT
 } from './composite_shader'
 import {
   bloomBrightFragmentShaderSource, bloomDownFragmentShaderSource, bloomUpFragmentShaderSource, finishFragmentShaderSource, finishGrainFragmentShaderSource, BLOOM_ROWS, FINISH_ROWS
@@ -43,6 +43,7 @@ import { LEAN_CELLS, type StarLean } from './star_surface'
 import { CUBE_UNITS, TEXTURE_UNITS } from './texture_units'
 import { NEBULA_LAID } from './nebula'
 import { NEBULA_GAIN } from './composite_sky'
+import { createScreenPass, type SmaaTables } from './screen_pass'
 import { createNebulaCube, createNebulaMaps, startNebulaPrograms, type NebulaMaps, type NebulaPrograms } from './nebula_map'
 import { cameraPose, POSE_SLOTS, seenSpin } from './camera_pose'
 import {
@@ -707,7 +708,10 @@ export interface BloomSettings {
 }
 
 export interface ParticleRenderer {
-  resize: (width: number, height: number, pixelRatio: number) => void
+  resize: (width: number, height: number, pixelRatio: number, screenRatio: number) => void
+  // Whether the picture is smoothed as it is put on the screen (Antialiasing), and the tables that takes (screen_pass.ts)
+  setSmooth: (smooth: boolean) => void
+  setSmaaTables: (tables: SmaaTables) => void
   setTitle: (sprite: TitleSprite) => void
   setPlanetMap: (map: TexImageSource) => void
   clearScene: () => void
@@ -1583,7 +1587,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // when it started it
   function startVariant (variant: number) {
     if (!variantStands(variant) || variantPrograms[variant] || variantBuilds[variant] || variantFailed[variant]) return false
-    variantBuilds[variant] = startProgram(gl, compositeVertexShaderSource, VARIANT_SOURCES[variant], position)
+    variantBuilds[variant] = startProgram(gl, compositeVariantVertex(variant), VARIANT_SOURCES[variant], position)
     if (!variantBuilds[variant]) variantFailed[variant] = true
     return !variantFailed[variant]
   }
@@ -1598,6 +1602,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // F43 a reload so held it none over 11 ms). Returns true once they are started
   function prepare () {
     startSmall()
+    // A film draws without them, so its render, which waits for the small and the large, starts none
+    screenPass.prepare()
     return true
   }
   function startSmall () {
@@ -1671,7 +1677,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         if (!variantBuilds[variant] || !programDone(gl, variantBuilds[variant], parallelCompile)) return null
       }
       const build = variantBuilds[variant]
-      const program = build ? finishProgram(gl, build) : createProgram(gl, compositeVertexShaderSource, VARIANT_SOURCES[variant], position)
+      const program = build ? finishProgram(gl, build) : createProgram(gl, compositeVariantVertex(variant), VARIANT_SOURCES[variant], position)
       variantBuilds[variant] = null
       if (program) {
         variantPrograms[variant] = program
@@ -2022,13 +2028,19 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   let width = 1
   let height = 1
   let ratio = 1
+  // What puts the picture on the screen when it is finer than it or smoothed
+  const screenPass = createScreenPass(gl, parallelCompile, QUAD_VERTEX_COUNT)
 
-  function resize (cssWidth: number, cssHeight: number, pixelRatio: number) {
+  // The picture at `pixelRatio` device pixels a CSS pixel, on a screen of `screenRatio`
+  function resize (cssWidth: number, cssHeight: number, pixelRatio: number, screenRatio: number) {
     ratio = pixelRatio
     width = Math.max(1, Math.round(cssWidth * pixelRatio))
     height = Math.max(1, Math.round(cssHeight * pixelRatio))
-    if (gl.canvas.width !== width) gl.canvas.width = width
-    if (gl.canvas.height !== height) gl.canvas.height = height
+    const screenWidth = Math.max(1, Math.round(cssWidth * screenRatio))
+    const screenHeight = Math.max(1, Math.round(cssHeight * screenRatio))
+    if (gl.canvas.width !== screenWidth) gl.canvas.width = screenWidth
+    if (gl.canvas.height !== screenHeight) gl.canvas.height = screenHeight
+    screenPass.resize(width, height, screenWidth, screenHeight)
 
     // The scene texture, on the unit left active, and the layers a frame's strokes are laid into
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null)
@@ -3244,7 +3256,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
 
   // `kneed`: whether the composite takes the film's knee; a finished frame's is the finish's, after its bloom and grade
-  function composite (settings: CompositeSettings, title: TitleSettings, background: readonly [number, number, number], kneed: boolean) {
+  // and `target` what it draws into, which it finds bound
+  function composite (settings: CompositeSettings, title: TitleSettings, background: readonly [number, number, number], kneed: boolean, target: WebGLFramebuffer | null) {
     // The program with the traced disc while the disc is traced, and with the neutron star while one is drawn
     // (a part whose program does not build is left out); the size of the frame is set here for it, and skipped
     // for the plain one, which resize has told
@@ -3684,7 +3697,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
     // Round a pair that moves or spins, the coarse grid of the camera's rays first, which the composite reads
     const gridOn = echoRound && echoMoves && own.echoBent > 0 && settings.echoTraced > 0
-    if (gridOn) drawEchoGrid(u, kneed ? null : finishFrameBuffer)
+    if (gridOn) drawEchoGrid(u, target)
     put4(gl, u.echoGrid, 'pass', 0, 'on', gridOn ? 1 : 0, 'width', echoGridAcross, 'height', echoGridDown)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
   }
@@ -4033,11 +4046,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const finished = bloomed || frame.grade.on
     prepareEcho(frame.composite)
     prepareNebula(frame.composite)
+    // The screen itself, or the picture the last passes smooth or bring down to it (screen_pass.ts)
+    const shown = screenPass.target()
     if (finished) {
       if (!finishSized) sizeFinish()
       gl.bindFramebuffer(gl.FRAMEBUFFER, finishFrameBuffer)
+    } else {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, shown)
     }
-    composite(frame.composite, frame.title, frame.background, !finished)
+    composite(frame.composite, frame.title, frame.background, !finished, finished ? finishFrameBuffer : shown)
     if (frame.grid.brightness > 0) drawGrid(frame.grid, frame.composite, sheetFront(frame), false)
     const photonsShown = frame.photons.brightness > 0 && frame.photons.count > 0 && frame.grid.throat > 0
     const beamsShown = frame.beams.brightness > 0 && frame.grid.throat > 0
@@ -4092,8 +4109,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
     if (finished) {
       const halo = bloomed ? bloom(frame.bloom) : 0
-      finish(frame.bloom, halo, frame.grade, frame.composite)
+      finish(frame.bloom, halo, frame.grade, frame.composite, shown)
     }
+    if (shown && !screenPass.show(whole > 0)) leftOut++
   }
 
   // Gives the finished frame's texture the frame's size, and each level of the bloom half the size of the
@@ -4217,14 +4235,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     return settings.strength / total
   }
 
-  // The finish pass (finishFragmentShaderSource): the finished frame onto the screen, with the bloom's halo
+  // The finish pass (finishFragmentShaderSource): the finished frame into `shown`, the screen or the picture the last
+  // passes put there (screen_pass.ts), with the bloom's halo
   // at `halo` of its first level (0 with no bloom, and that level is not read), graded while the grade is
   // on, grained, kneed and dithered as it is cut to 8 bits. Bloom Color is a colour of the screen's numbers, its light
   // to the gamma
-  function finish (halo: BloomSettings, haloScale: number, grade: GradeSettings, film: CompositeSettings) {
+  function finish (halo: BloomSettings, haloScale: number, grade: GradeSettings, film: CompositeSettings, shown: WebGLFramebuffer | null) {
     const first = bloomLevels[0]
     gl.disable(gl.BLEND)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shown)
     gl.viewport(0, 0, width, height)
     // The finish with the film's grain while there is grain (finishGrainFragmentShaderSource), so one with none
     // works none of it out
@@ -4478,6 +4497,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteBuffer(echoFrontBuffer)
     gl.deleteTransformFeedback(echoFrontFeedback)
     gl.deleteVertexArray(echoFrontArray)
+    screenPass.dispose()
     gl.deleteFramebuffer(finishFrameBuffer)
     gl.deleteTexture(finishFrame)
     for (const level of bloomLevels) gl.deleteFramebuffer(level.framebuffer)
@@ -4546,5 +4566,5 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     dropTarget(gl, brightestTarget)
   }
 
-  return { resize, setTitle, setPlanetMap, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expectSteps, drawWhole, save, load, drop, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, fieldPreparePast: field.preparePast, dispose }
+  return { resize, setSmooth: screenPass.setSmooth, setSmaaTables: screenPass.setTables, setTitle, setPlanetMap, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expectSteps, drawWhole, save, load, drop, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, fieldPreparePast: field.preparePast, dispose }
 }

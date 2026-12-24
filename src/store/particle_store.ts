@@ -25,6 +25,8 @@ export interface ParticleState extends SpecValues {
   backgroundB: number
   isPaused: boolean
   frameRateCap: number
+  // How many times finer than the screen the picture is drawn each way
+  renderScale: number
   measuredFps: number
   // The opening has handed the scene to the viewer (opening.ts): the hints show
   openingOver: boolean
@@ -47,6 +49,7 @@ export interface ParticleState extends SpecValues {
   togglePause: () => void
   toggleField: () => void
   setFrameRateCap: (fps: number) => void
+  setRenderScale: (scale: number) => void
   setMeasuredFps: (fps: number) => void
   toggleFpsCounter: () => void
   setOpeningOver: (over: boolean) => void
@@ -70,6 +73,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   backgroundB: 0,
   isPaused: false,
   frameRateCap: 0,
+  renderScale: 1,
   measuredFps: 0,
   openingOver: false,
   // Star colors by temperature, from ~3500 K amber to ~12000 K blue-white
@@ -93,6 +97,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   togglePause: () => set((state) => ({ isPaused: !state.isPaused })),
   toggleField: () => set((state) => ({ fieldEnabled: !state.fieldEnabled })),
   setFrameRateCap: (fps) => set({ frameRateCap: fps }),
+  setRenderScale: (scale) => set({ renderScale: scale }),
   setMeasuredFps: (fps) => set({ measuredFps: fps }),
   toggleFpsCounter: () => set((state) => ({ fpsCounter: !state.fpsCounter })),
   setOpeningOver: (over) => set({ openingOver: over }),

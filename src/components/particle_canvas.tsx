@@ -40,6 +40,7 @@ import { cameraHome } from '../store/preset_store'
 import { readPlanetMap } from '../lib/planet_map'
 import { readMagnetosphereTable, showsTwistedStar } from '../lib/magnetosphere_load'
 import { readRemnantTable } from '../lib/remnant_load'
+import { readSmaaTables } from '../lib/smaa_load'
 import { readMergerPhases } from '../lib/merger_load'
 import { readJetField } from '../lib/jet_load'
 import { drawnInLook, shapeLookKey } from '../lib/shape_spec'
@@ -198,6 +199,8 @@ const RESTORE_WAIT_MS = 3000
 // How often the page asks whether a part its settings turn on still waits for the driver (scene.compiling),
 // for the line that says so (scene_waits.tsx): a timer's, not a frame's
 const COMPILING_ASKED_MS = 500
+// How long a scene that stands still waits before it draws its picture again with a program the driver was compiling
+const STILL_AGAIN_MS = 100
 // What that line names each wait by
 const LOAD_NAMES = {
   planet: 'the planet\'s map',
@@ -485,6 +488,10 @@ function ParticleCanvas () {
     let planetMapAsked = false
     let magnetosphereAsked = false
     let remnantAsked = false
+    // How the picture is put on the screen, as the scene was last told: Render Scale and Antialiasing
+    let scaleShown = 1
+    let smoothShown = false
+    let idleTimer = 0
     let mergerPhasesAsked = false
     // The kinds of the jets' field whose tables have been asked for, those that could not be read, and the
     // kind Magnetic Field named at the last frame
@@ -648,15 +655,43 @@ function ParticleCanvas () {
       resizeFrameId = 0
       const width = window.innerWidth
       const height = window.innerHeight
-      if (!scene.resize(width, height, getRenderScale(width, height), force)) return
+      // Render Scale is the viewer's own wish, so it goes past PIXEL_BUDGET, which holds the screen's
+      const screenRatio = getRenderScale(width, height)
+      scaleShown = useParticleStore.getState().renderScale
+      if (!scene.resize(width, height, screenRatio * scaleShown, force, screenRatio)) return
       // The title's words are drawn for the view's width and its pixels
       rebuildTitle()
       // Resizing clears the canvas; while the loop is idle, show the background right away
-      if (!frameId) scene.drawIdle()
+      drawStill()
     }
 
     function scheduleViewportSize () {
       if (!resizeFrameId) resizeFrameId = requestAnimationFrame(() => applyViewportSize())
+    }
+
+    // Tells the scene how the picture is put on the screen, when Render Scale or Antialiasing has changed
+    function syncScreen () {
+      const { renderScale, antialiasing } = useParticleStore.getState()
+      if (renderScale !== scaleShown) scheduleViewportSize()
+      if (antialiasing === smoothShown) return
+      smoothShown = antialiasing
+      scene.setSmooth(antialiasing)
+      if (antialiasing) {
+        readSmaaTables().then(tables => {
+          if (disposed) return
+          scene.setSmaaTables(tables)
+          drawStill()
+        }, () => undefined)
+      }
+      drawStill()
+    }
+
+    // Draws the picture of a scene that stands still again, until the driver has what it is drawn with
+    function drawStill () {
+      window.clearTimeout(idleTimer)
+      if (frameId || disposed) return
+      scene.drawIdle()
+      if (scene.ready() && scene.compiling() > 0) idleTimer = window.setTimeout(drawStill, STILL_AGAIN_MS)
     }
 
     function shouldAnimate () {
@@ -2524,6 +2559,8 @@ function ParticleCanvas () {
       for (const [written, madeIn] of shapesMade) if (madeIn !== ANY_LOOK) shapesMade.delete(written)
     })
     const unsubscribeStore = useParticleStore.subscribe(syncLoop)
+    syncScreen()
+    const unsubscribeScreen = useParticleStore.subscribe(syncScreen)
 
     window.addEventListener('blur', handleWindowBlur)
     window.addEventListener('keydown', handleWindowKeyDown, true)
@@ -2580,7 +2617,7 @@ function ParticleCanvas () {
         useParticleStore.getState().setOpeningOver(true)
       }
       settleField()
-      if (!frameId) scene.drawIdle()
+      drawStill()
       syncLoop()
       prepareId = window.setTimeout(prepare, PREPARE_DELAY_MS)
     }
@@ -2604,6 +2641,8 @@ function ParticleCanvas () {
       tellPast(0, performance.now())
       stopTilt()
       unsubscribeStore()
+      unsubscribeScreen()
+      window.clearTimeout(idleTimer)
       if (openingControl.replay === replayOpening) {
         openingControl.replay = null
         openingControl.skip = null

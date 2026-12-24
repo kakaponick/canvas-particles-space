@@ -160,6 +160,9 @@ export function layNebulaShell (shell: NebulaShell, laid: NebulaLaid, which: num
 // Texels across a face of a cube, a quarter turn of the sky: some two CSS pixels each in the middle of a 1080p frame.
 // Twice as many would take four times the memory (128 MB for both cubes now) and four times the laying
 export const NEBULA_FACE = 1024
+// The most places the card reads along the longer side of the sky a pixel takes in. A lens draws the sky out thin, so a pixel
+// beside a hole takes in a strip of it, many times longer than wide: read as a square it is a blur or a stitch of specks
+export const STRIP_READS = 16
 
 // The layers of noise a map `texel` radians fine shows of clouds of `size`: each 2.03 times finer than the last from half
 // a cloud down to two texels, the last by its share, so a map drawn coarse is the fine one blurred

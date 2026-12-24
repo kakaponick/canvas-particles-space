@@ -96,6 +96,15 @@ frame that neither blooms nor is graded takes no pass and draws the composite's 
 - The bright pass reads four texels a pixel of its level, each made light once: the dual filter's sixteen, each made
   light four times over, read the frame at 1.095 of the build before at Bloom 3 (855 against 781, ranges apart).
 
+## The picture put on the screen: Render Scale and Antialiasing
+
+| RTX 3070, 1080p, a nebula over the defaults, `--rate 60`; µs a frame | edges | shares | last pass | composite | all passes |
+|---|---|---|---|---|---|
+| Both off | none | none | none | 339 | 875 |
+| Antialiasing | 26 | 123 | 113 | 436 | 1 202 |
+| Render Scale 2 | none | none | 109 | 1 546 | 2 291 |
+| Render Scale 2 and Antialiasing | 93 | 415 | 164 | 1 783 | 3 264 |
+
 ## The sheet, the photons and the lines
 
 **Now.** RTX (10.12.2026), µs a frame: the sheet at 24 rings, Well Shape 0, 10.0 to 10.6, and Well Shape 1, 5.0 to

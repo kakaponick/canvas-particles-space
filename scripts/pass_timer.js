@@ -38,6 +38,9 @@
     ['marks', /vec4 u_dash\b/],
     ['finish', /sampler2D u_bloom\b/],
     ['bloom levels', /sampler2D u_source\b/],
+    ['screen', /u_finer/],
+    ['smaa shares', /sampler2DArray u_area\b/],
+    ['smaa edges', /sampler2DArray u_shown\b/],
     ['ring fade', /gl_VertexID == 1 \? 3\.0/]
   ]
   const sourceOf = new WeakMap()

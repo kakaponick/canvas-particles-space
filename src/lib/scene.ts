@@ -45,6 +45,7 @@ import { createBeamSettings, layBeams } from './beams'
 import { createMarksView, createMarksWork, createSheetMarks, layMarks, layMarksView } from './sheet_marks'
 import { updateStarLean, type Magnetosphere } from './magnetosphere'
 import type { Remnant } from './remnant_fit'
+import type { SmaaTables } from './screen_pass'
 import { createFieldRingSettings, layFieldRing } from './field_ring'
 import { createLatticeSettings, layLattice } from './space_lattice'
 import { FLOW_KEYS, createFlowSettings, resetFlow, layFlows } from './flows'
@@ -140,6 +141,8 @@ export interface Scene {
   width: number
   height: number
   pixelRatio: number
+  // Device pixels of the canvas a CSS pixel: under pixelRatio where the picture is drawn finer than the canvas
+  screenRatio: number
   // Seconds the scene has run
   time: number
   // Readouts of the last frame: flight speed, ringdown wobble
@@ -181,8 +184,13 @@ export interface Scene {
   // (the renderer's prepare; the large ones start with the first frame that wants them): true once every one is
   // started, and true with no renderer to ask. The page asks once the scene is up, and again until it is told true
   prepare: () => boolean
-  // Returns whether the size changed
-  resize: (width: number, height: number, pixelRatio: number, force?: boolean) => boolean
+  // The view in CSS pixels, and how many device pixels the picture is drawn at for each, `screenRatio` those of the
+  // canvas: a picture finer than it is brought down to it, light averaged (screen_pass.ts). Returns whether any changed
+  resize: (width: number, height: number, pixelRatio: number, force?: boolean, screenRatio?: number) => boolean
+  // Whether the picture is smoothed as it is put on the canvas (Antialiasing): SMAA, once its tables come, read by the
+  // page (smaa_load.ts). A film leaves it off: its frames are its own at any viewer's
+  setSmooth: (smooth: boolean) => void
+  setSmaaTables: (tables: SmaaTables) => void
   // Takes the title's words as a sprite (title_sprite.ts), drawn by the page or a film (title_draw.ts) for this
   // view's width and pixel ratio: the scene reads no document and waits for no face. They are the title from
   // the next frame on, and until some come there is none. The page hands them over at a frame; a film draws
@@ -306,6 +314,9 @@ function createSceneParts (seed: number, input: SceneInput) {
   // The surrogate of the hole two leave (remnant_fit.ts) and the merger's phases (merger_attach.ts), the main
   // thread's, and no part of a copy either
   const handed = {
+    // Whether the picture is smoothed on its way to the canvas, and what that takes
+    smooth: false,
+    smaaTables: null as SmaaTables | null,
     titleSprite: null as TitleSprite | null,
     planetMap: null as TexImageSource | null,
     magnetosphere: null as Magnetosphere | null,
@@ -1240,8 +1251,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
 
   // World coordinates do not depend on the view, so a resize only reallocates GPU buffers. The title's words
   // were drawn for the view as it was: whoever resizes the scene hands it words drawn for the new one (useTitle)
-  function resize (width: number, height: number, pixelRatio: number, force = false) {
-    if (!force && width === scene.width && height === scene.height && pixelRatio === scene.pixelRatio) return false
+  function resize (width: number, height: number, pixelRatio: number, force = false, screenRatio = pixelRatio) {
+    if (!force && width === scene.width && height === scene.height && pixelRatio === scene.pixelRatio && screenRatio === scene.screenRatio) return false
 
     // Keep the anchored black hole at the same relative spot
     if (scene.width > 0 && scene.height > 0) {
@@ -1256,8 +1267,17 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     scene.width = width
     scene.height = height
     scene.pixelRatio = pixelRatio
-    renderer?.resize(width, height, pixelRatio)
+    scene.screenRatio = screenRatio
+    renderer?.resize(width, height, pixelRatio, screenRatio)
     return true
+  }
+  function setSmooth (smooth: boolean) {
+    handed.smooth = smooth
+    renderer?.setSmooth(smooth)
+  }
+  function setSmaaTables (tables: SmaaTables) {
+    handed.smaaTables = tables
+    renderer?.setSmaaTables(tables)
   }
 
   // Whether a wait for the driver made Ray Image's table, so the next makes the light time's
@@ -1287,7 +1307,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     renderer.expectSteps(stepsExpected)
     if (handed.titleSprite) renderer.setTitle(handed.titleSprite)
     if (handed.planetMap) renderer.setPlanetMap(handed.planetMap)
-    if (scene.width > 0 && scene.height > 0) renderer.resize(scene.width, scene.height, scene.pixelRatio)
+    if (handed.smaaTables) renderer.setSmaaTables(handed.smaaTables)
+    renderer.setSmooth(handed.smooth)
+    if (scene.width > 0 && scene.height > 0) renderer.resize(scene.width, scene.height, scene.pixelRatio, scene.screenRatio)
     return true
   }
 
@@ -1438,6 +1460,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     width: 0,
     height: 0,
     pixelRatio: 1,
+    screenRatio: 1,
     get time () { return own.time },
     set time (time: number) { own.time = time },
     get speed () { return own.speed },
@@ -1476,6 +1499,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     failed: () => failed,
     prepare: () => renderer?.prepare() ?? true,
     resize,
+    setSmooth,
+    setSmaaTables,
     useTitle,
     setPlanetMap,
     setMagnetosphere,
@@ -1534,7 +1559,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       for (let i = 0; i < field.count; i++) field.vz[i] = -own.speed * field.speedMultiplier[i]
       frame.fieldBorn = 0
       readBackground(parts, from.settings)
-      resize(scene.width, scene.height, scene.pixelRatio, true)
+      resize(scene.width, scene.height, scene.pixelRatio, true, scene.screenRatio)
     },
     dispose: () => {
       renderer?.dispose()

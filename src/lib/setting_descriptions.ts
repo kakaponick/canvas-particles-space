@@ -5,6 +5,7 @@
 // gets its description here: each table is typed by the specs' keys, so tsc refuses one that has none
 import { FLOW_KEYS, type FlowColorKey, type FlowSharedKey, type FlowSliderKey } from './flows'
 import { FRAME_RATE_CAP_MAX, FRAME_RATE_CAP_MIN } from './particle_simulation'
+import { RENDER_SCALE_LEAST, RENDER_SCALE_MOST } from './simulation_specs'
 import type {
   SimulationColorKey, SimulationPlainKey, SimulationShapeKey, SimulationSliderKey, SimulationSwitchKey, SimulationTextKey
 } from './simulation_specs'
@@ -716,11 +717,13 @@ export const SIMULATION_SWITCH_DESCRIPTIONS: Record<SimulationSwitchKey, string>
   ringEnabled: 'Photon ring around the shadow.',
   ringFeedEnabled: 'Matter falling in or skimming past brightens the photon ring.',
   lensingEnabled: 'Gravitational lensing around the black hole: every pixel follows the exact path of light past it (a Kerr hole when blackHoleSpin is above 0, which drags the light round and leans the rings), so the Einstein ring, the mirrored image inside it and the thin rings of light that circled the hole come from the physics. The lens sees the hole from where the scene\'s camera stands: a smaller Size, or a camera farther off, stands it farther away and widens the ring, which measure() reports (einsteinRadius).',
-  fpsCounter: 'Shows the measured frame rate in the scene toolbar at the top right (per device, not in presets).'
+  fpsCounter: 'Shows the measured frame rate in the scene toolbar at the top right (per device, not in presets).',
+  antialiasing: 'Smooths the stepped edges left in the finished picture (SMAA): it finds where the picture steps from bright to dark, tells the line each staircase was cut from, and mixes every pixel on it by the share past that line. Straight edges and thin lines gain the most; the smallest stars grow a little softer. With Render Scale above 1 it runs on the finer picture, before that is brought down to the screen (per device, not in presets or films).'
 }
 
 export const SIMULATION_PLAIN_DESCRIPTIONS: Record<SimulationPlainKey, string> = {
   colorPalette: 'Star colours: array of { r, g, b (0-255), enabled, percent }.',
   backgroundR: 'Background red, 0-255 (also backgroundG, backgroundB).',
-  frameRateCap: `Frame rate limit in FPS, ${FRAME_RATE_CAP_MIN}-${FRAME_RATE_CAP_MAX}; 0 is no limit (per device, not in presets).`
+  frameRateCap: `Frame rate limit in FPS, ${FRAME_RATE_CAP_MIN}-${FRAME_RATE_CAP_MAX}; 0 is no limit (per device, not in presets).`,
+  renderScale: `The picture's resolution (supersampling): how many times finer than the screen it is drawn each way, ${RENDER_SCALE_LEAST} to ${RENDER_SCALE_MOST}: 1 is the screen's own pixels, 2 four times as many, each pixel of the screen the mean of the light of four. It smooths everything at once, edges, thin arcs, grids and stars, and costs the card as many times more as there are pixels (per device, not in presets or films, whose size is their own).`
 }
