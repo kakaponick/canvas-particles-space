@@ -744,14 +744,17 @@ export default function pair ({ law, waiting }, m) {
     t.above('pairs with a spin past 0.9 along the orbit either way', points.filter(p => Math.max(Math.abs(p.chi1), Math.abs(p.chi2)) > 0.9).length, 8)
   })
 
-  law('Past q = 4 the surrogate\'s share of the kick, and of the mass and the spin of the hole two leave, falls smoothly to none at q = 6, where the wave\'s kick with the fit\'s superkick and the closed forms stand alone, past q = 4 its reading of the kick what the spins in the plane add, laid on the wave\'s: a step of a thousandth in q moves the kick by no more than the two\'s own steps and a five-hundredth of the most they disagree by from q = 4 to 6, the blend never carries the kick farther from the surrogate\'s reading than the other stands, and without spin the kick\'s size never leaves the span between the two\'s by a km/s; what the surrogate adds to the mass and to the spin steps by under a five-hundredth of the most the two disagree by from q = 4 to 5.5; at equal masses the kick, the mass and the spin are the same whichever hole Size calls the heavier', t => {
-    const axis = [0, 0, 1]
-    const line = [1, 0, 0]
-    const SETS = [
-      ['no spin', [0, 0, 0], [0, 0, 0]], ['spins along the orbit, 0.7 and -0.5', [0, 0, 0.7], [0, 0, -0.5]],
-      ['spins of 0.8 in the plane, opposed along the line', [0.8, 0, 0], [-0.8, 0, 0]], ['spins of 0.99 any way', [0.6, -0.5, 0.6], [-0.55, 0.6, 0.55]]
-    ]
-    SETS.forEach(([name, heavy, light], index) => {
+  const BLEND_AXIS = [0, 0, 1]
+  const BLEND_LINE = [1, 0, 0]
+  const BLEND_SETS = [
+    ['no spin', [0, 0, 0], [0, 0, 0]], ['spins along the orbit, 0.7 and -0.5', [0, 0, 0.7], [0, 0, -0.5]],
+    ['spins of 0.8 in the plane, opposed along the line', [0.8, 0, 0], [-0.8, 0, 0]], ['spins of 0.99 any way', [0.6, -0.5, 0.6], [-0.55, 0.6, 0.55]]
+  ]
+  // A case a set of spins, 2 200 kicks of the surrogate each, some 30 s, and one for the two equal holes
+  law('Past q = 4 the surrogate\'s share of the kick, and of the mass and the spin of the hole two leave, falls smoothly to none at q = 6, where the wave\'s kick with the fit\'s superkick and the closed forms stand alone, past q = 4 its reading of the kick what the spins in the plane add, laid on the wave\'s: a step of a thousandth in q moves the kick by no more than the two\'s own steps and a five-hundredth of the most they disagree by from q = 4 to 6, the blend never carries the kick farther from the surrogate\'s reading than the other stands, and without spin the kick\'s size never leaves the span between the two\'s by a km/s; what the surrogate adds to the mass and to the spin steps by under a five-hundredth of the most the two disagree by from q = 4 to 5.5; at equal masses the kick, the mass and the spin are the same whichever hole Size calls the heavier', [0, 1, 2, 3, 'equal'], (t, index) => {
+    const [axis, line] = [BLEND_AXIS, BLEND_LINE]
+    if (index !== 'equal') {
+      const [name, heavy, light] = BLEND_SETS[index]
       const blend = q => leftBy(remnant, 1 / q, heavy, light, axis, line)
       const beyond = q => beyondKick(q, heavy, light, axis, line)
       // The surrogate's reading: its kick to q = 4; past it what the spins in the plane add by its reading (its kick
@@ -818,10 +821,11 @@ export default function pair ({ law, waiting }, m) {
       if (index === 0) t.below(`${name}: the most the kick's size leaves the span between the two's from q = 4 to 6, km/s`, left, 1)
       t.below(`${name}: the largest step of what the surrogate adds to the mass, a share of the ${massApart.toExponential(1)} of the pair's mass the two disagree by at most from q = 4 to 5.5 (${Math.abs(whole.massOff).toExponential(1)} at 4)`, massStep / massApart, 0.002)
       t.below(`${name}: the largest step of what it adds to the spin, a share of the ${spinApart.toExponential(1)} they disagree by at most (${Math.hypot(...whole.spinOff).toExponential(1)} at 4)`, spinStep / spinApart, 0.002)
-    })
+      return
+    }
     // Two equal holes: a hair either side of Size 1 the heavier's name passes from the main hole to the second,
     // and the line from the lighter to the heavier turns round with it
-    for (const [name, main, second] of SETS.slice(1)) {
+    for (const [name, main, second] of BLEND_SETS.slice(1)) {
       const mainHeavier = leftBy(remnant, 1 - 1e-9, main, second, axis, line)
       const secondHeavier = leftBy(remnant, 1 + 1e-9, main, second, axis, line.map(v => -v))
       // The surrogate's own two names, which the scene's kick is the mean of

@@ -25,41 +25,48 @@
 function standIn (width, height, calls = null, units = null) {
   const constants = new Map()
   let active = 0
+  // Each name's answer, made when it is first asked for: a frame asks for some thousands
+  const answers = new Map()
   const gl = new Proxy({}, {
     get (_, key) {
-      if (typeof key !== 'string') return undefined
-      if (key === 'canvas') return { width, height }
-      if (key === 'drawingBufferWidth') return width
-      if (key === 'drawingBufferHeight') return height
-      // A constant of the context, each its own number
-      if (/^[A-Z][A-Z0-9_]*$/.test(key)) {
-        if (!constants.has(key)) constants.set(key, 1000 + constants.size)
-        return constants.get(key)
-      }
-      // The questions the renderer asks before it draws: a limit, an error, a status, a log
-      if (key === 'getParameter') return what => units && what === gl.TEXTURE_BINDING_2D ? units.bound.get(active) ?? null : 16384
-      if (units && (key === 'activeTexture' || key === 'bindTexture' || key === 'texStorage2D' || key === 'texImage2D')) {
-        return (...args) => {
-          if (key === 'activeTexture') active = args[0] - gl.TEXTURE0
-          else if (key === 'bindTexture') { if (args[0] === gl.TEXTURE_2D) units.bound.set(active, args[1]) }
-          else units.made.push(active)
-          if (calls) calls.push([key, args])
-        }
-      }
-      if (key === 'getError') return () => 0
-      if (key === 'isContextLost') return () => false
-      if (key === 'checkFramebufferStatus') return () => gl.FRAMEBUFFER_COMPLETE
-      if (key === 'getShaderParameter' || key === 'getProgramParameter') return () => true
-      if (key === 'getShaderInfoLog' || key === 'getProgramInfoLog') return () => ''
-      if (key === 'getSupportedExtensions') return () => []
-      if (key === 'getExtension') return () => ({})
-      if (key === 'getUniformLocation') return (_, name) => ({ name })
-      if (key === 'getAttribLocation') return () => 0
-      if (key.startsWith('create')) return () => ({})
-      if (calls) return (...args) => { calls.push([key, args]) }
-      return () => undefined
+      let answer = answers.get(key)
+      if (answer === undefined) answers.set(key, answer = answerTo(key))
+      return answer
     }
   })
+  function answerTo (key) {
+    if (typeof key !== 'string') return undefined
+    if (key === 'canvas') return { width, height }
+    if (key === 'drawingBufferWidth') return width
+    if (key === 'drawingBufferHeight') return height
+    // A constant of the context, each its own number
+    if (/^[A-Z][A-Z0-9_]*$/.test(key)) {
+      if (!constants.has(key)) constants.set(key, 1000 + constants.size)
+      return constants.get(key)
+    }
+    // The questions the renderer asks before it draws: a limit, an error, a status, a log
+    if (key === 'getParameter') return what => units && what === gl.TEXTURE_BINDING_2D ? units.bound.get(active) ?? null : 16384
+    if (units && (key === 'activeTexture' || key === 'bindTexture' || key === 'texStorage2D' || key === 'texImage2D')) {
+      return (...args) => {
+        if (key === 'activeTexture') active = args[0] - gl.TEXTURE0
+        else if (key === 'bindTexture') { if (args[0] === gl.TEXTURE_2D) units.bound.set(active, args[1]) }
+        else units.made.push(active)
+        if (calls) calls.push([key, args])
+      }
+    }
+    if (key === 'getError') return () => 0
+    if (key === 'isContextLost') return () => false
+    if (key === 'checkFramebufferStatus') return () => gl.FRAMEBUFFER_COMPLETE
+    if (key === 'getShaderParameter' || key === 'getProgramParameter') return () => true
+    if (key === 'getShaderInfoLog' || key === 'getProgramInfoLog') return () => ''
+    if (key === 'getSupportedExtensions') return () => []
+    if (key === 'getExtension') return () => ({})
+    if (key === 'getUniformLocation') return (_, name) => ({ name })
+    if (key === 'getAttribLocation') return () => 0
+    if (key.startsWith('create')) return () => ({})
+    if (calls) return (...args) => { calls.push([key, args]) }
+    return () => undefined
+  }
   return gl
 }
 

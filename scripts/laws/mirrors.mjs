@@ -18,9 +18,14 @@ const short = value => (typeof value === 'number' && Number.isFinite(value) ? St
 export default function mirrors ({ law, waiting }, m) {
   const texts = shaderTexts(m)
   for (const row of mirrorRows(m)) {
-    // A side as a function of an input: the shader's function read in Node, or the TypeScript one itself
-    const sides = how => row.sides.map(side => {
-      if (!side.glsl) return side.run
+    // A side as a function of an input: the shader's function read in Node, or the TypeScript one itself, whose numbers
+    // are the same however the shader is read and are the most of a row's time: they are worked out once an input
+    const twins = row.sides.map(() => [])
+    const sides = how => row.sides.map((side, k) => {
+      if (!side.glsl) {
+        let at = 0
+        return input => (twins[k][at] ??= [...side.run(input)]) && twins[k][at++]
+      }
       const cut = cutFunction(texts[side.of], side.function, [...words(side.run), ...side.gives.flatMap(words)])
       const run = readGlsl(cut.text, how)
       return input => run(input, side.run, side.gives, side.uniforms ? side.uniforms(input) : {})
@@ -31,13 +36,22 @@ export default function mirrors ({ law, waiting }, m) {
       const at = Object.entries(widest.input).map(([name, value]) => `${name} ${short(value)}`).join(', ')
       t.below(`${what}, the widest gap of ${gaps.length} numbers (${widest.gives}: ${short(widest.values[0])} against ${short(widest.values[1])} at ${at})`, widest.gap, limit)
     }
+    const inDoubles = t => told(t, 'in doubles', {}, row.said ?? SAID)
+    const onCard = t => told(t, 'in floats with the card\'s arcsines', CARD, row.tolerance)
     const pair = row.sides.map(side => `${side.function} of ${side.of.endsWith('.ts') ? side.of : `the ${side.of}'s text`}`).join(' and ')
-    const inDoubles = `mirror ${row.name}: ${pair} say one thing, ${row.law}`
-    if (row.waits && row.inDoubles) waiting(row.waits, inDoubles, t => told(t, 'in doubles', {}, row.said ?? SAID))
-    else law(inDoubles, t => told(t, 'in doubles', {}, row.said ?? SAID))
-    const onCard = `mirror ${row.name}: a card under Direct3D keeps the two within ${short(row.tolerance)}`
-    if (row.waits) waiting(row.waits, onCard, t => told(t, 'in floats with the card\'s arcsines', CARD, row.tolerance))
-    else law(onCard, t => told(t, 'in floats with the card\'s arcsines', CARD, row.tolerance))
+    const saying = `mirror ${row.name}: ${pair} say one thing, ${row.law}`
+    const holding = `a card under Direct3D keeps the two within ${short(row.tolerance)}`
+    const whole = t => {
+      inDoubles(t)
+      onCard(t)
+    }
+    // A row a card does not hold yet may say one thing in doubles all the same, which stays a law of its own
+    if (!row.waits) law(`${saying}; and ${holding}`, whole)
+    else if (row.inDoubles) waiting(row.waits, `${saying}; and ${holding}`, whole)
+    else {
+      law(saying, inDoubles)
+      waiting(row.waits, `mirror ${row.name}: ${holding}`, onCard)
+    }
   }
 
   law('The card\'s lab bundles every module the mirrors\' rows read, so `lab.mjs mirrors` runs each row on the card', t => {

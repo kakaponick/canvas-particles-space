@@ -6,7 +6,9 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
 
 - **`pnpm test` holds the laws of the main thread**: the scene's modules without the DOM, run against the
   numbers physics gives, with no browser or card. `scripts/laws.mjs`'s header says how a law is written, how
-  the run shares the machine's threads, and which laws it prints from a kept run. A number `advance` hands the
+  the run shares the machine's threads, and which laws it prints from a kept run; `scripts/laws_kept.mjs`'s, what
+  keys a law (held by `scripts/laws_cases.mjs`, run by a landing that changes the runner) and which work of a law that
+  does run is read from an earlier one. `--fresh` reads nothing kept. A number `advance` hands the
   renderer is read on a stand-in for the graphics context, `scripts/laws/stand_in.mjs`; a law entered as
   `waiting` prints at every run. A law's points reach as far as its knob's slider does: a law sampled at a
   knob's default missed a point drawn 6.7% off at its slider's end.
@@ -28,7 +30,8 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
 - **`scripts/lab.mjs` runs the shaders on the card** in a headless Chrome, with no build and no page.
   `shaders` builds every program cold, those a render starts before its first frame too, and prints the
   driver's log of one that fails: `pnpm build` passes with a shader that does not compile. `--moved <commit>`,
-  as a landing runs it, builds those alone that read otherwise there. `mirrors` runs the rows on the card itself, a line a row with its
+  as a landing runs it, builds those alone that read otherwise there. `mirrors` runs the rows on the card itself, all
+  or those named, as a landing names the ones whose text moved, a line a row with its
   widest gap beside the tolerance it may be, and ends in the rows that do not stand. A row that stands in
   `pnpm test` and not here is two findings: the text's, repaired by arithmetic a card rounds as Node does
   (never by the tolerance), and the model's, whose function is read off the card on a sweep of inputs and
@@ -121,10 +124,10 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   `turn.mjs waits` and `land.mjs log` give the queue as it stands.
 - **A check runs where what it reads moved** (`scripts/land_owes.mjs`): a landing compares the programs the
   renderer hands the driver, and the code each long check reaches without its comments, with master's. A word
-  of the interface, a comment or a skill owes lint, the audit and at most the build. A new long check is owed
+  of the interface, a comment or a skill owes lint and at most the build. A new long check is owed
   by such a comparison, never by a file's name alone, and `scripts/land_cases.mjs`, run by a landing that
   changes the rules, fails one owed by a change that moves nothing it reads.
-- **Once, at the landing**: build, lint, shaders, the audit, `pnpm test`, `lab.mjs mirrors` and `disc` run
+- **Once, at the landing**: build, lint with the audit in it, shaders, `pnpm test`, `lab.mjs mirrors` and `disc` run
   once, those that are owed, in `land.mjs`, never again by hand after a rebase; while working, run a law by its words or one lab
   command.
 - **Landings take turns across the machine too** (`scripts/land.mjs`, whose header says what it runs, in what

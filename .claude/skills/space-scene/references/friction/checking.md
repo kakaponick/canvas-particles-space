@@ -84,11 +84,16 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   told apart in one run.
 - Where: `docs/checks.md`, "A path the defaults do not run keeps their bytes" (the habit); `scripts/step_pair.mjs`.
 
-### A change to a module the scene imports runs every law again (2026-12-13)
-- Missing: a law's own reach (what its text calls, the modules those read) as its key; `stepFlight` making no
-  closure a piece; the reader of GLSL compiled once a text (mirror echoMovingGrain, 153 to 282 s in one law);
-  `laws.mjs --case <k> <words>`, one case in this process for a profiler.
-- Where: `scripts/laws_kept.mjs`, `scripts/laws/step_model.mjs`, `scripts/mirrors/glsl_run.mjs`.
+### The model stepped a step a call is run again at every landing (2026-12-24)
+- Missing: a method of the step's model that carries births each to an age of its own, kept by its numbers as `run` is
+  (`keptWork`): three laws of birth.mjs step it a step a call with `born`, some
+  650 s of the processor of the 2 100 a change of the scene still runs.
+- Where: `scripts/laws/step_model.mjs` (`runUntilBorn` beside it), `stationaryPart` in `scripts/laws/birth.mjs`.
+
+### One case of a law profiled by a script of one's own (2026-12-13)
+- Missing: `laws.mjs --case <k> <words>`, one case in this process under the profiler, its self time by function; and
+  `stepFlight` making no closure a piece.
+- Where: `scripts/laws.mjs`, `scripts/laws/step_model.mjs`.
 
 ### Eleven field laws measured through words that name one law (2026-12-13)
 - Missing: several phrases a run (`laws.mjs <words> --or <words>`); a law's chance read in its cases' processes
@@ -170,12 +175,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   functions joined but never called, read against the text before.
 - Where: `scripts/step_pair.mjs`, docs/checks.md ("The text of the field's step").
 
-### A subject's laws run by a word other subjects share (2026-12-11)
-- Missing: a subject's laws alone (`node scripts/laws.mjs --subject rays`), and the run saying how many laws
-  its words name before the first runs. A word names too few as well: "nebula" ran eight of its subject's nine, and
-  the ninth stood broken until `pnpm test`.
-- Where: `scripts/laws.mjs` (the habit, in its header).
-
 ### The past's program held to the same bytes (2026-12-11)
 - Missing: `step_pair.mjs same` taking the past's program too (`--past <steps>`), the page's past drawn by both
   texts at once; `same` runs the frame's program alone.
@@ -189,7 +188,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   `--cycles <births>`, far-end births' cycles beside the main thread's carry (`streamCarry`) at the same fine;
   `--float`, the record's place rounded to a 32-bit float between frames, as the card keeps it; and `--past`,
   the newborn's past in its frames (`SETTLE_SCALE`), naming the first particles it never made anew. Written as a
-  throwaway five times; `laws.mjs` spends 60 to 175 s entering its subjects for such a run.
+  throwaway five times.
 - Where: `scripts/laws/step_model.mjs` (the habit, in its header), `scripts/laws/stand_in.mjs`, `scripts/lab.mjs`.
 
 ### The step's model of the sheet stood behind the step's text (2026-12-11)

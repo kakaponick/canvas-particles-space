@@ -87,8 +87,8 @@ next touches it.
   `waiting('<id>', ...)`, with its id's line in `docs/physics_plan.md`'s "Laws waiting" (what is to hold, what
   waits on it; a new id is a line there, never a package), never a threshold or a mirror's tolerance moved to
   pass.
-- **A law a change brings** is entered in its subject's file of `scripts/laws/` (`docs/writing_laws.md` before
-  writing one), and a law written in two places gets its row of `scripts/mirrors/rows.mjs`.
+- **A law earns its run** (`docs/writing_laws.md`, before one is added or changed, or what it holds is): it
+  stands in its subject's file of `scripts/laws/`, one written twice with its row of `scripts/mirrors/rows.mjs`.
 - **A frame's cost is measured**, checks that drive Chrome taking turns (`scripts/turn.mjs`); what each pass
   costs now is in `docs/frame_cost.md`, `docs/step_cost.md` and `docs/composite_cost.md`, and a cost is chased
   only above the card's scatter (`docs/checks.md`, "A cost and its chase").

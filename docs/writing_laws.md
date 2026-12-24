@@ -1,7 +1,30 @@
 # Writing a law
 
-Habits for writing a law of `pnpm test` (`scripts/laws/`); `scripts/laws.mjs`'s header gives a law's shape and its
-run. Read it when writing or changing a law.
+What a law of `pnpm test` (`scripts/laws/`) or a mirror's row has to earn, and the habits of writing one;
+`scripts/laws.mjs`'s header gives a law's shape and its run. Read it before adding, changing or taking out a law, and
+before changing the behaviour one holds.
+
+## What earns a law
+
+A law is code every landing pays for. One is written, or kept through a change, when each of these has its answer,
+and the commit message carries the first and the last:
+
+- **The break it catches**: the edit of `src/` that would turn it red, named. Make that edit once and see the law
+  go red; a law that stays green guards nothing.
+- **Nothing holds it yet**: `scripts/laws/` and `scripts/mirrors/rows.mjs` searched for the quantity. A number a
+  standing law nearly holds joins it as a line or a case.
+- **The cheapest place that can go red**: the types and lint, then a function called on its own, then a frame of the
+  scene (`sceneOf`), then the step's model, then the card, then a still. A law stands at the first of them that sees
+  the break, and at one of them.
+- **What it costs**: `node scripts/laws.mjs --fresh "<its words>"`, the processor's seconds. Past ten, the comment over
+  it says what the seconds buy: the bodies, seeds or places under which its bar no longer tells the break from noise.
+
+A change that moves what a law holds asks the same of the law again: it is rewritten for the behaviour that stands,
+joined to the law it now repeats, moved to a cheaper place, or taken out with the behaviour, its mirror rows and its
+helpers. Time is won by the work a law shares, keeps or splits; its bodies, its bars and its cases stay what tells
+the break.
+
+## Writing one
 
 - A number read off a module before its law is written (a knob's end, a share to quote) comes from the module
   bundled as the laws bundle it, with the esbuild Vite carries: `node_modules/.pnpm/esbuild@*/node_modules/
@@ -43,11 +66,15 @@ run. Read it when writing or changing a law.
   scripts/laws/flight.mjs), so a change of the past leaves the law's length alone.
 - A run that prints nothing is still entering its subjects, which no minute's line names: `node scripts/laws.mjs
   "no such law"` times the entering alone; one far over a few seconds hangs in a subject, before any law.
-- The run's end names the laws that took longest and the longest case. One that joins them is looked at before
-  it lands: a law over scenes is entered over cases, its seeds or its bodies split over cases with a join where
-  it adds them (OLDER_PARTS and passedSeed in scripts/laws/birth.mjs), and a scene far slower a particle's step than the
-  rest has a cost of its own to find. No case over a minute of a quiet machine: a full run ends after its
-  longest case.
+- The run's end names the laws that took longest, the longest case and every case over a minute of the processor. One
+  that joins them is looked at before it lands: a law over scenes is entered over cases, its seeds or its bodies
+  split over cases with a join where it adds them (OLDER_PARTS and passedSeed in scripts/laws/birth.mjs), and a scene
+  far slower a particle's step than the rest has a cost of its own to find. A full run ends after its longest case.
+- A long past is one `run` of the step's model with its numbers as arguments, what it tells of the bodies read off
+  its records or `bornAt`: such a run is kept by its numbers (`keptWork` of scripts/laws_kept.mjs) and read by every
+  change that hands the model the same. A callback, or a loop of runs a step each, is run again each time.
+- A law that takes minutes and makes no scene stands in a subject that imports none (scripts/laws/echo_first.mjs):
+  what keys a law is told for its subject (scripts/laws_kept.mjs's header), and the scene is in most changes.
 - A change's numbers before and after are its laws run by their words in the main checkout and in the change's
   worktree, one run a phrase, their lines compared with the seconds and the slowest list left out: a law's
   lines are the same bytes where the change moved none of its numbers.

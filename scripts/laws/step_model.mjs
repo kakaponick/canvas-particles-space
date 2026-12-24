@@ -85,6 +85,14 @@
 // share from the law's. So E36 was found (11.12.2026): bodies at 1.12 r_s of a moving hole, gaining 2.5 times
 // their speed a frame at every fineness.
 
+// A run of KEPT_FROM steps of a body and more is kept by the model's code and by every number it reads (keptWork of
+// scripts/laws_kept.mjs), so a law's past is run once for all the changes that leave the step's laws and the scene's
+// numbers alone; one that tells a law of each body as it goes (`born`, `took`, ...) is run each time.
+import { fieldsNamed, keptWork } from '../laws_kept.mjs'
+
+// A tenth of a second and more of the model's work
+const KEPT_FROM = 20000
+
 // A record: place (x, y, z and the speed share) and drift (the speed kept, x, y, z, and alpha)
 export const RECORD = 8
 // Round a pair a kept u whose clock is on the other root of the coordinates' has its alpha above this, alpha + ROOT_WORD
@@ -99,12 +107,9 @@ function drawn (word) {
   return (word >>> 8) / 16777216
 }
 
-// A number the sheet's fall names in the step's text (step_sheet.ts), read from the text a bundle joins, once a bundle
-const stepTexts = new WeakMap()
-function sheetNumber (m, name) {
-  if (!stepTexts.has(m)) stepTexts.set(m, m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL))
-  return Number(stepTexts.get(m).match(new RegExp(`const (?:int|float) ${name} = ([0-9.]+);`))[1])
-}
+// A number the sheet's fall names in its text, read from step_sheet.ts itself: read off the whole step's, the model's
+// kept runs (KEPT_FROM) went with every shader joined beside it
+const sheetNumber = (m, name) => Number(m.step_sheet.SHEET_STEP_GLSL.match(new RegExp(`const (?:int|float) ${name} = ([0-9.]+);`))[1])
 
 /**
  * The model for `step` (StepSettings as the scene fills them; `scene.frame.step`) and a birth disc of
@@ -117,6 +122,8 @@ function sheetNumber (m, name) {
  * scene's first frame runs a still pair either way, a restart being a cut for the holes' speeds (E53, E57).
  */
 export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, seed = 1, turn: turns = true, past = false } = {}) {
+  // The step's numbers as the model is laid from them; it reads others as it runs, when the scene may have moved them
+  const laid = { ...step }
   const { SHADOW_RADII } = m.units
   const { FIELD_STEPS, fieldRoom, pieceSpan, ownSpan, farSpan, ORBIT_FORCE_UNIT, VISCOUS_KEEP, BIRTH_OFF_CAPTURE, BIRTH_CAPTURE_PAD, BIRTH_OFF_WELL, BIRTH_BAND_LEAST, SPEED_LEAST, SPEED_MOST, speedTail } = m.step_laws
   const { dragSpan } = m.step_kerr
@@ -2176,7 +2183,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // (step_birth.ts)
   const { STREAM_WAITS, STREAM_KEPT, STREAM_WAITS_BELOW, STREAM_KEPT_FROM } = m.step_birth
 
-  return {
+  const model = {
     // Runs `steps` steps of `scale` frames over the first `count` records, their numbers from `tick` on. With
     // `spread`, as in a past: matter of the flight in a slot of orbit stands until its own step of the `spread`
     // steps numbered from `spreadFrom` on (orbitWaits of step_birth.ts). With `redrawSpan`, as in a past run in
@@ -2264,6 +2271,40 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           if (lived && how === 0 && !sheetPlace) lived(i, livedLast / scale)
         }
       }
+    }
+  }
+
+  const { run } = model
+  return {
+    // As the model's own run, a long one read from a kept run where one stands
+    run (records, count, steps, scale, tick = 0, how = {}) {
+      const { spreadFrom = 0, spread = 0, redrawFrom = 0, redrawSpan = 0, redrawPasses = 0, newbornFrom = Infinity, from = 0, ...told } = how
+      if ((count - from) * steps < KEPT_FROM || Object.keys(told).length > 0 || !(records instanceof Float64Array)) return run(records, count, steps, scale, tick, how)
+      const numbers = {
+        laid: fieldsNamed('step_model', laid), step: fieldsNamed('step_model', step), spawnRadius, speedVariance, fine, seed, turns, past,
+        count, steps, scale, tick, spreadFrom, spread, redrawFrom, redrawSpan, redrawPasses, newbornFrom, from
+      }
+      keptWork('step_model', numbers, [records.subarray(from * RECORD, count * RECORD)], () => run(records, count, steps, scale, tick, how))
+    },
+    // Runs the records from `from` to `count` until each has been made anew once, `most` steps at most, and tells in
+    // `bornAt` (an Int32Array over all of them) the steps each had taken by then, 0 for one still going: the records
+    // of those still going are left as they stand after `most`. Kept as a long run is
+    runUntilBorn (records, count, most, scale, bornAt, { from = 0 } = {}) {
+      const numbers = {
+        laid: fieldsNamed('step_model', laid), step: fieldsNamed('step_model', step), spawnRadius, speedVariance, fine, seed, turns, past, count, most, scale, from, untilBorn: true
+      }
+      keptWork('step_model', numbers, [records.subarray(from * RECORD, count * RECORD), bornAt.subarray(from, count)], () => {
+        let left = count - from
+        for (let s = 0; s < most && left > 0; s++) {
+          run(records, count, 1, scale, s, {
+            from, born: i => {
+              if (bornAt[i] > 0) return
+              bornAt[i] = s + 1
+              left--
+            }
+          })
+        }
+      })
     }
   }
 }

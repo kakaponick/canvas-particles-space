@@ -18,8 +18,8 @@ import { promisify } from 'node:util'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const run = promisify(execFile)
-const LINT = ['audit', 'pnpm lint']
-const BUILT = ['audit', 'pnpm build', 'pnpm lint']
+const LINT = ['pnpm lint']
+const BUILT = ['pnpm build', 'pnpm lint']
 const CASES = [
   { name: 'code of the interface', file: 'src/components/scene_menu.tsx', at: /$/, puts: '\nexport const caseOfTheInterface = 1\n', owes: BUILT },
   { name: 'a comment in a law', file: 'src/lib/units.ts', at: /^/, puts: '// a word\n', owes: BUILT },

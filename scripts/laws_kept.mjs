@@ -1,25 +1,34 @@
 // The laws' kept runs (scripts/laws.mjs): a law whose inputs are the same as at a run that held it is printed
-// from that run, marked as kept, and not run again.
+// from that run, marked as kept, and not run again; and the long work of a law that does run, kept by its numbers.
 //
 // What a law reads, its key, is told for its subject, not for the law alone: every law of a subject shares it.
 // - The subject's file and every script it imports, followed from file to file (its helpers: stand_in.mjs,
-//   step_model.mjs, the mirrors' reader of GLSL, ...).
-// - The bundle's modules those files name (`m.<module>`, any `.<name>` of MODULES), each with every file it
-//   imports, as esbuild's own map of the bundle follows them, and each as its code, the comments left out. A script that reaches the bundle by a computed name
-//   (`m[...]`), takes it apart (`{ ... } = m`) or walks it (`Object.keys(m)`) keys its subject by the whole bundle.
-// - What the runner and the build add to every law: the code of scripts/laws.mjs and of this file (their comments
-//   left out), the lockfile, the tsconfigs, esbuild's and Node's versions, the platform.
+//   step_model.mjs, the mirrors' reader of GLSL, ...), their comments left out.
+// - The code of the scene those files reach: of each module of the bundle they name (`m.<module>`, any `.<name>` of
+//   MODULES) the exports they name, and all that these read, as esbuild writes them out with the rest shaken off
+//   (reachedCode). So a constant added to units.ts, a knob's hint or a function no law of the subject calls moves no
+//   key. A module handed on whole, or read by a name worked out as it runs, is taken whole (exportsNamed); a script
+//   that reaches the bundle so (`m[...]`, `{ ... } = m`, `Object.keys(m)`) takes every module.
+// - What the runner adds to every law: the code of scripts/laws.mjs, but its lists of subjects and modules, and of
+//   this file, esbuild's and Node's versions, the platform. A package's code is in what is reached.
 // - Each file the laws' processes read through fs while the subject's laws were entered and run (readFileSync,
-//   readdirSync, existsSync, statSync: the tables of public/jets, the remnant's and the ringing's checks, the card's
-//   page of the mirrors): its bytes, a folder's names, or that nothing is there. A file a subject's own code read
-//   keys that subject; one a script read that another subject imports too (field.mjs reads public/jets through
-//   readTable of jets.mjs), or a helper read, keys every subject, since a law of another subject may take what it
-//   read from that script's cache.
-// A law's own text is not told from its subject's: one law added to birth.mjs runs every law of birth.mjs again.
+//   readdirSync, existsSync, statSync: the remnant's and the ringing's checks, the card's page of the mirrors): its
+//   bytes, a folder's names, or that nothing is there. A file a subject's own code read
+//   keys that subject; one a script read that another subject imports too, or a helper read, keys every subject,
+//   since a law of another subject may take what it read from that script's cache.
+// A law's own text is not told from its subject's: one law added to birth.mjs runs every law of birth.mjs again. So
+// a subject whose laws take minutes and never make the scene stands in a file that does not import stand_in.mjs
+// (echo_first.mjs), and most changes leave it kept.
 //
 // Kept: a law that held, waits or holds now, never a broken one, and a law over cases once every case ended so.
 // The kept runs stand outside the repository, a file a law in the temporary folder's KEPT, the newest of each
 // law; those no run has read for KEPT_DAYS go.
+//
+// Work kept by its numbers (keptWork): the scene is in the key of nearly every law, and most changes move it, but a
+// newborn's past, the most of a run, is the step's model run on the numbers the scene hands it. So the model keeps
+// a long run of its records by the model's own code and by every number it is handed: the law is run, its scene
+// made and its numbers read anew, and a past that was run on the same numbers is read, not run.
+import { Buffer } from 'node:buffer'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -30,6 +39,8 @@ import { fileURLToPath } from 'node:url'
 
 export const KEPT = path.join(fs.realpathSync.native(os.tmpdir()), 'space-law-kept')
 const KEPT_DAYS = 14
+// How often the folder is looked through for them: it holds a file a law a change, tens of thousands
+const SWEEP_MS = 24 * 3600 * 1000
 
 const sha = text => crypto.createHash('sha256').update(text).digest('hex')
 // A file's bytes, a text's with its lines ended by \n: a checkout ends them \r\n (core.autocrlf), an edit by a
@@ -104,70 +115,80 @@ export function scriptsOf (file) {
 // A script that reaches the bundle by a name it does not write out
 const WALKS = [/\bm\s*\[/, /\{[^{}]*\}\s*=\s*m\b(?!\.)/, /Object\.\w+\(\s*m\s*\)/, /\bin\s+m\b/]
 
-// The bundle's modules the scripts name, or all of them where one walks it
-export function modulesNamed (scripts, modules) {
-  const named = new Set()
-  for (const file of scripts) {
-    const text = fs.readFileSync(file, 'utf8')
-    if (WALKS.some(walks => walks.test(text))) return new Set(modules)
-    for (const match of text.matchAll(/\.([A-Za-z_]\w*)\b/g)) if (modules.includes(match[1])) named.add(match[1])
+// The bundle's modules the scripts name, each with the exports of it they name: a Map of a module's name to its
+// exports'. `exportsOf` gives every module's
+export function exportsNamed (scripts, exportsOf) {
+  const texts = scripts.map(file => codeOf(fs.readFileSync(file)))
+  const all = [...exportsOf.keys()]
+  if (texts.some(text => WALKS.some(walks => walks.test(text)))) return new Map(exportsOf)
+  const words = new Set(texts.flatMap(text => text.match(/[A-Za-z_$][\w$]*/g) ?? []))
+  const named = new Map()
+  for (const name of all) {
+    if (!texts.some(text => new RegExp(`\\.${name}\\b`).test(text))) continue
+    const whole = texts.some(text => handedWhole(text, name))
+    named.set(name, whole ? exportsOf.get(name) : exportsOf.get(name).filter(one => words.has(one)))
   }
   return named
 }
 
-// A module's files, from esbuild's map of the bundle (`metafile`, its paths from the tree's root) and the module's
-// own file: the paths it imports, followed
-export function moduleFiles (metafile, entry) {
-  const seen = new Set()
-  const walk = at => {
-    if (seen.has(at) || !metafile.inputs[at]) return
-    seen.add(at)
-    for (const { path: next, external } of metafile.inputs[at].imports) if (!external) walk(next)
+// Whether a script hands the module `name` on, or reads it by a name it does not write out: `m.units` taken apart
+// (`{ ... } = m.units`), read by an export's name or given a name of its own that is only read so is not
+function handedWhole (text, name) {
+  for (const { index, 0: said } of text.matchAll(new RegExp(`\\bm\\.${name}\\b`, 'g'))) {
+    const after = text.slice(index + said.length)
+    if (/^\s*\.\s*[A-Za-z_$]/.test(after)) continue
+    const before = text.slice(0, index)
+    if (/\}\s*=\s*$/.test(before)) continue
+    const alias = /\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*$/.exec(before)?.[1]
+    if (!alias) return true
+    const uses = [...text.matchAll(new RegExp(`(?<![\\w$.])${alias.replaceAll('$', '\\$')}\\b(?!\\s*\\.\\s*[A-Za-z_$])`, 'g'))]
+    // (its own declaration, and one of the same name elsewhere in the file)
+    if (uses.some(use => !/\b(?:const|let)\s+$/.test(text.slice(0, use.index)) && !/\}\s*=\s*$/.test(text.slice(0, use.index)))) return true
   }
-  walk(entry)
-  if (seen.size === 0) throw new Error(`the bundle's map holds no ${entry}`)
-  return [...seen].sort()
+  return false
+}
+
+// The code those exports reach, as esbuild writes it out: `fileOf` gives a module's file from the tree's root
+async function reachedCode (root, named, fileOf, esbuild) {
+  const contents = [...named].filter(([, names]) => names.length > 0)
+    .map(([module, names]) => `export { ${names.map(name => `${name} as ${module}$${name}`).join(', ')} } from './${fileOf(module)}'`).join('\n')
+  if (contents === '') return ''
+  const { outputFiles } = await esbuild.build({
+    stdin: { contents, resolveDir: root, loader: 'ts' }, absWorkingDir: root,
+    bundle: true, format: 'esm', platform: 'node', write: false, minifyWhitespace: true, legalComments: 'none', logLevel: 'silent'
+  })
+  return outputFiles[0].text
 }
 
 // A script's code, its lines of comment left out: a word about a law moves none of its numbers
 const codeOf = text => text.toString().split(/\r?\n/).filter(line => !line.trim().startsWith('//')).join('\n')
 
-// The key of every subject (`subjects`, the path of each one's file), from the tree at `root`, the bundle's map and
-// its modules (each its name and file from `root`), `runner` the scripts that run the laws: a hash a subject, and
-// each subject's scripts
-export function subjectKeys (root, subjects, modules, metafile, runner, esbuild) {
-  const files = new Map()
-  const code = file => {
-    const text = readOr(file) ?? 'missing'
-    if (/\.tsx?$/.test(file)) return esbuild.transformSync(text, { loader: file.endsWith('x') ? 'tsx' : 'ts', minifyWhitespace: true, legalComments: 'none' }).code
-    return /\.m?js$/.test(file) ? codeOf(text) : text
+// The runner's own code, its lists of subjects and modules left out: a subject's modules are in its key by name
+const runnerCode = text => codeOf(text).replace(/const (?:SUBJECTS|MODULES) = \[[^\]]*\]/g, '')
+
+// The key of every subject (`subjects`, the path of each one's file) and of each script whose work is kept
+// (`workers`, name to path), from the tree at `root`; `modules` the bundle's (each its name, its file from `root` and
+// its exports), `runner` the scripts that run the laws. Hands back a hash a subject, each subject's scripts, and for
+// each worker its hash and the words of its code (keptWork)
+export async function subjectKeys (root, subjects, workers, modules, runner, esbuild) {
+  const machine = [`node ${process.version} ${process.platform} ${process.arch}`, `esbuild ${esbuild.version}`]
+  const common = [...machine, ...runner.map(file => `${path.basename(file)} ${sha(runnerCode(fs.readFileSync(file)))}`)]
+  const exportsOf = new Map(modules.map(module => [module.name, module.exports]))
+  const files = new Map(modules.map(module => [module.name, module.file]))
+  const slashed = file => path.relative(root, file).replaceAll(path.sep, '/')
+  const codeAt = file => (/\.m?js$/.test(file) ? codeOf(fs.readFileSync(file)) : readOr(file) ?? 'missing')
+  const keyOf = async (file, about) => {
+    const scripts = scriptsOf(file)
+    const reached = await reachedCode(root, exportsNamed(scripts, exportsOf), name => files.get(name), esbuild)
+    return { scripts, reached, key: sha([...about, ...scripts.map(at => `${slashed(at)} ${sha(codeAt(at))}`), sha(reached)].join('\n')) }
   }
-  const hashOf = file => {
-    if (!files.has(file)) files.set(file, sha(code(file)))
-    return files.get(file)
-  }
-  const common = [
-    `node ${process.version} ${process.platform} ${process.arch}`,
-    `esbuild ${esbuild.version}`,
-    ...runner.map(file => `${path.basename(file)} ${sha(codeOf(fs.readFileSync(file)))}`),
-    ...['pnpm-lock.yaml', ...fs.readdirSync(root).filter(name => /^tsconfig.*\.json$/.test(name)).sort()].map(name => `${name} ${hashOf(path.join(root, name))}`)
-  ]
-  const names = modules.map(module => module.name)
-  const ofModule = new Map()
-  const moduleKey = ({ name, file }) => {
-    if (!ofModule.has(name)) ofModule.set(name, sha(moduleFiles(metafile, file).map(at => `${at} ${hashOf(path.join(root, at))}`).join('\n')))
-    return ofModule.get(name)
-  }
-  const scripts = subjects.map(file => scriptsOf(file))
-  const keys = subjects.map((_, at) => {
-    const named = modulesNamed(scripts[at], names)
-    return sha([
-      ...common,
-      ...scripts[at].map(file => `${path.relative(root, file).replaceAll(path.sep, '/')} ${hashOf(file)}`),
-      ...modules.filter(module => named.has(module.name)).map(module => `m.${module.name} ${moduleKey(module)}`)
-    ].join('\n'))
-  })
-  return { keys, scripts }
+  const told = await Promise.all(subjects.map(file => keyOf(file, common)))
+  const work = {}
+  await Promise.all(Object.entries(workers).map(async ([name, file]) => {
+    const { scripts, reached, key } = await keyOf(file, machine)
+    work[name] = { key, words: [...new Set([reached, ...scripts.map(codeAt)].flatMap(text => text.match(/[A-Za-z_$][\w$]*/g) ?? []))] }
+  }))
+  return { keys: told.map(one => one.key), scripts: told.map(one => one.scripts), work }
 }
 
 // The files that key each subject, from the lines recordReads wrote: those its own file asked for while it was
@@ -190,8 +211,9 @@ export function keptFile (key, name, twin) {
 }
 
 // A law's kept run, if one stands and every file its run read holds what it held then: a path from the root of
-// the run's tree is read in the tree at `root`, so a worktree whose files are another's takes its kept runs
-export function keptRun (file, root) {
+// the run's tree is read in the tree at `root`, so a worktree whose files are another's takes its kept runs. `held`
+// keeps what each path holds from one law to the next: every law asked for the same fifteen files, 27 MB of them
+export function keptRun (file, root, held) {
   const text = readOr(file)
   if (!text) return null
   let kept
@@ -200,7 +222,10 @@ export function keptRun (file, root) {
   } catch {
     return null
   }
-  for (const [at, held] of Object.entries(kept.read)) if (heldAt(path.resolve(root, at)) !== held) return null
+  for (const [at, was] of Object.entries(kept.read)) {
+    if (!held.has(at)) held.set(at, heldAt(path.resolve(root, at)))
+    if (held.get(at) !== was) return null
+  }
   const now = new Date()
   try {
     fs.utimesSync(file, now, now)
@@ -218,11 +243,18 @@ export function keep (file, result, read) {
   fs.renameSync(passing, file)
 }
 
-// Takes away the kept runs no run has read for KEPT_DAYS
+// Takes away the kept runs no run has read for KEPT_DAYS, looking once every SWEEP_MS
 export function sweepKept () {
+  const swept = path.join(KEPT, 'swept')
+  try {
+    if (Date.now() - fs.statSync(swept).mtimeMs < SWEEP_MS) return
+  } catch {
+    // Never yet
+  }
   let names
   try {
     names = fs.readdirSync(KEPT)
+    fs.writeFileSync(swept, '')
   } catch {
     return
   }
@@ -233,5 +265,89 @@ export function sweepKept () {
     } catch {
       // Another run took it away first
     }
+  }
+}
+
+// --- Work kept by its numbers
+
+// The file of a run's folder that tells its processes the workers' keys, and what this process knows of them: null
+// outside a run of the laws, where nothing is kept
+const WORK = 'work.json'
+let known = null
+const tally = { read: 0, seconds: 0 }
+
+/** Tells the processes of the run in `folder` the workers' keys (subjectKeys's `work`) */
+export function tellWork (folder, work, fresh) {
+  fs.writeFileSync(path.join(folder, WORK), JSON.stringify({ work, fresh }))
+}
+
+/** Reads them, in a process that is to run laws; until then its work is run and not kept */
+export function openWork (folder) {
+  const { work, fresh } = JSON.parse(fs.readFileSync(path.join(folder, WORK), 'utf8'))
+  known = { fresh, work: new Map(Object.entries(work).map(([name, { key, words }]) => [name, { key, words: new Set(words) }])) }
+}
+
+/** What this process has read of kept work since it was last asked: how many runs, and the seconds they took */
+export function workRead () {
+  const told = { ...tally }
+  tally.read = 0
+  tally.seconds = 0
+  return told
+}
+
+// A value by its bits: a number's own digits, a typed array's bytes, an object's fields by name
+function bitsOf (value) {
+  if (typeof value === 'number') return Object.is(value, -0) ? '-0' : String(value)
+  if (ArrayBuffer.isView(value)) return `${value.constructor.name} ${sha(Buffer.from(value.buffer, value.byteOffset, value.byteLength))}`
+  if (Array.isArray(value)) return `[${value.map(bitsOf).join()}]`
+  if (typeof value === 'function') throw new Error('kept work is handed a function, which has no bits to be kept by')
+  if (value !== null && typeof value === 'object') return `{${Object.keys(value).sort().map(name => `${name}:${bitsOf(value[name])}`).join()}}`
+  return typeof value === 'string' ? JSON.stringify(value) : String(value)
+}
+
+/** The fields of `settings` the worker's code names: another's cannot move what it works out */
+export function fieldsNamed (worker, settings) {
+  const words = known?.work.get(worker)?.words
+  return words ? Object.fromEntries(Object.entries(settings).filter(([name]) => words.has(name))) : settings
+}
+
+/**
+ * The typed arrays `into` as `run` leaves them, by the code of `worker` and every number of `numbers`, which with the
+ * arrays as they stand hold all that `run` reads: read from a run that was kept, or run and kept.
+ */
+export function keptWork (worker, numbers, into, run) {
+  const about = known?.work.get(worker)
+  if (!about) return run()
+  const file = path.join(KEPT, `${sha(`${about.key}\n${bitsOf(numbers)}\n${bitsOf(into)}`).slice(0, 40)}.work`)
+  const parts = into.map(one => Buffer.from(one.buffer, one.byteOffset, one.byteLength))
+  const kept = known.fresh ? null : readBytes(file)
+  if (kept && kept.length === parts.reduce((sum, part) => sum + part.length, 8)) {
+    let at = 8
+    for (const part of parts) at += kept.copy(part, 0, at, at + part.length)
+    tally.read++
+    tally.seconds += kept.readDoubleLE(0)
+    const now = new Date()
+    try {
+      fs.utimesSync(file, now, now)
+    } catch {
+      // Another run took it away
+    }
+    return
+  }
+  const began = performance.now()
+  run()
+  const seconds = Buffer.alloc(8)
+  seconds.writeDoubleLE((performance.now() - began) / 1000)
+  fs.mkdirSync(KEPT, { recursive: true })
+  const passing = `${file}.${process.pid}`
+  fs.writeFileSync(passing, Buffer.concat([seconds, ...parts]))
+  fs.renameSync(passing, file)
+}
+
+function readBytes (file) {
+  try {
+    return fs.readFileSync(file)
+  } catch {
+    return null
   }
 }

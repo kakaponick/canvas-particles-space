@@ -842,7 +842,10 @@ export default function rays ({ law, waiting }, m) {
   // (imageTime of LIGHT_TIME_GLSL, joined after BEHIND_GLSL, whose angleOf it takes): its b solved off Ray
   // Image's table as imageShift solves it (imageImpact), as a card rounds it
   const { LIGHT_TIME_GLSL, LIGHT_TIME_HEIGHT, LIGHT_TIME_COLUMNS, LIGHT_TIME_CHANNELS, lightTimeTable, imageLightTime } = m.light_time
-  const timeTables = { ...imageTable, u_lightTime: glslTable(LIGHT_TIME_COLUMNS, LIGHT_TIME_HEIGHT, lightTimeTable(), { channels: LIGHT_TIME_CHANNELS }) }
+  // (the table is worked out when a run first reads it: laid here it cost every process of a run 2 s)
+  const timeTables = {
+    ...imageTable, u_lightTime: Object.defineProperty(glslTable(LIGHT_TIME_COLUMNS, LIGHT_TIME_HEIGHT, null, { channels: LIGHT_TIME_CHANNELS }), 'data', { get: lightTimeTable })
+  }
   const timeRun = readGlsl(cutFunction(m.webgl_shaders.BEHIND_GLSL + LIGHT_TIME_GLSL, 'imageTime', ['imageImpact']).text, { ...CARD, uniforms: timeTables })
   // The default camera, Size 8% of a 1080 px frame's height at the focal length of 960 px, in r_s from the hole
   const DEFAULT_CAMERA = 1 / cameraAt(0.08 * 1080 / CRITICAL_IMPACT, 960)
@@ -2481,48 +2484,49 @@ export default function rays ({ law, waiting }, m) {
     return 'gone'
   }
 
-  law('A camera that moves with the growth sees a place carried with the growth where the light it sent from where it stood arrives, within half a pixel: at Expansion 3 round the default hole, the camera past the growth\'s horizon, places past that horizon, between it and the camera and beyond the camera, 30, 90 and 150 degrees round the hole, by both images, against light followed finely in McVittie\'s own coordinates, where such a place stands still', t => {
+  // A case an image, each side of its bracket a ray followed finely back, some 10 s
+  const GROWN_SEEN = [0, 1].flatMap(far => [30, 90, 150].flatMap(turn => [false, true].map(other => [far, turn * DEGREE, other])))
+  const grownCamera = () => {
     const u0 = cameraOf(8)
     const { u, g } = comovingCamera(u0, 3 * crossingOf(8))
     const D = 1 / u
     const horizon = 1 / growthHorizon(g)
-    t.above('the camera past the growth\'s horizon, r_s', D, horizon)
     const edge = Math.atan(comovingShadow(u, g))
-    let worst = 0
-    let images = 0
-    let beyond = 0
-    for (const now of [1.2 * horizon, 1.5 * D]) {
-      for (const psi of [30 * DEGREE, 90 * DEGREE, 150 * DEGREE]) {
-        for (const other of [false, true]) {
-          const seen = comovingImage(u, g, 1 / now, psi, other)
-          if (!seen) continue
-          // The ray followed finely through the place's r, halved from either side of the image found
-          const place = isotropicOf(now)
-          const sweep = other ? 2 * Math.PI - psi : psi
-          const miss = theta => {
-            const end = mcVittieBack(theta, D, g, sweep)
-            return end === 'fell' ? -1 : end === 'gone' ? 1 : Math.log(end[1] / place)
-          }
-          const spread = Math.min(0.01, 0.5 * (seen.theta - edge))
-          let low = seen.theta - spread
-          let high = seen.theta + spread
-          const lowMiss = miss(low)
-          t.is(`R ${now.toFixed(1)} r_s, ${Math.round(psi / DEGREE)} degrees, ${other ? 'the second' : 'the primary'}: the ray followed finely passes the place between ${spread.toFixed(4)} radians either side`, lowMiss > 0 !== miss(high) > 0, true)
-          for (let k = 0; k < 45; k++) {
-            const middle = 0.5 * (low + high)
-            if (miss(middle) > 0 === lowMiss > 0) low = middle
-            else high = middle
-          }
-          const direct = 0.5 * (low + high)
-          images++
-          if (seen.at < 1 / horizon) beyond++
-          worst = Math.max(worst, FRAME_FOCAL * Math.abs(Math.tan(seen.theta) - Math.tan(direct)))
-        }
-      }
+    return { u, g, D, horizon, edge }
+  }
+  law('A camera that moves with the growth sees a place carried with the growth where the light it sent from where it stood arrives, within half a pixel: at Expansion 3 round the default hole, the camera past the growth\'s horizon, places past that horizon, between it and the camera and beyond the camera, 30, 90 and 150 degrees round the hole, by both images, against light followed finely in McVittie\'s own coordinates, where such a place stands still', GROWN_SEEN, ([far, psi, other]) => {
+    const { u, g, D, horizon, edge } = grownCamera()
+    const now = far === 0 ? 1.2 * horizon : 1.5 * D
+    const seen = comovingImage(u, g, 1 / now, psi, other)
+    if (!seen) return null
+    // The ray followed finely through the place's r, halved from either side of the image found
+    const place = isotropicOf(now)
+    const sweep = other ? 2 * Math.PI - psi : psi
+    const miss = theta => {
+      const end = mcVittieBack(theta, D, g, sweep)
+      return end === 'fell' ? -1 : end === 'gone' ? 1 : Math.log(end[1] / place)
     }
-    t.is('images found, both of each place', images, 12)
-    t.above('of them light that left from past the growth\'s horizon', beyond, 0)
-    t.below(`the camera ${D.toFixed(1)} r_s off, the horizon ${horizon.toFixed(1)}: the image off the arrival of the light followed finely, px`, worst, 0.5)
+    const spread = Math.min(0.01, 0.5 * (seen.theta - edge))
+    let low = seen.theta - spread
+    let high = seen.theta + spread
+    const lowMiss = miss(low)
+    const said = `R ${now.toFixed(1)} r_s, ${Math.round(psi / DEGREE)} degrees, ${other ? 'the second' : 'the primary'}: the ray followed finely passes the place between ${spread.toFixed(4)} radians either side`
+    const passes = lowMiss > 0 !== miss(high) > 0
+    for (let k = 0; k < 45; k++) {
+      const middle = 0.5 * (low + high)
+      if (miss(middle) > 0 === lowMiss > 0) low = middle
+      else high = middle
+    }
+    const direct = 0.5 * (low + high)
+    return { said, passes, beyond: seen.at < 1 / horizon, off: FRAME_FOCAL * Math.abs(Math.tan(seen.theta) - Math.tan(direct)) }
+  }, (t, parts) => {
+    const { D, horizon } = grownCamera()
+    t.above('the camera past the growth\'s horizon, r_s', D, horizon)
+    const found = parts.filter(Boolean)
+    for (const { said, passes } of found) t.is(said, passes, true)
+    t.is('images found, both of each place', found.length, 12)
+    t.above('of them light that left from past the growth\'s horizon', found.filter(one => one.beyond).length, 0)
+    t.below(`the camera ${D.toFixed(1)} r_s off, the horizon ${horizon.toFixed(1)}: the image off the arrival of the light followed finely, px`, Math.max(...found.map(one => one.off)), 0.5)
   })
 
   // The image of a place carried with the growth as the step solves it (F41's remainder: mcVittieTime and pastPlace

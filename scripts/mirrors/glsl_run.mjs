@@ -44,12 +44,10 @@
 // it, run through floatProgram of scripts/lab/glsl.js on a sweep of inputs (every quadrant, sizes from 1e-6
 // to 1e6, the ends), its floats handed back as their bits, and the compiler's expansion fitted to them here
 // until it gives those bits (atan2 below: its multiply-adds in one rounding, its ratio by the inverse).
-// Its speed: the mirrors' rows took 2 380 s of a fresh `pnpm test`'s 19 300 (16.12.2026), echoOutrunSky's 12 to 78 s
-// a row alone, all of it this reader. Each expression made into a function of its own instead of the switch, a
-// loop for Float64Array.map and no copy of a vector made fresh gained nothing, before and after run in turn (one
-// row 11.6 to 12.6 s, 11.9 to 12.0 s after): what a read costs is its names, a Map a block and a call looked up by
-// name at each read. A change to the reader for speed is timed so, every number of every row hashed both ways
-// before and after, the same bits.
+// Its speed: a text is written out as JavaScript (glsl_js.mjs), its names and types settled as it is, and Node compiles
+// that; what is left of a row's time is its twin's in TypeScript. A change to either file for speed keeps every bit: the
+// reader before and after run on the laws' own calls, each number compared by Object.is, then the laws' lines.
+import { topOf, written } from './glsl_js.mjs'
 
 export const CARD = { single: true, direct3d: true }
 
@@ -73,6 +71,7 @@ class Int {
 class Uint {
   constructor (value) {
     this.value = value >>> 0
+    this.unsigned = true
   }
 }
 
@@ -82,15 +81,7 @@ const TYPES = new Set(['void', 'float', 'int', 'uint', 'bool', 'vec2', 'vec3', '
 const SAMPLERS = new Set(['sampler2D', 'sampler3D', 'usampler2D', 'samplerCube'])
 const QUALIFIERS = new Set(['const', 'uniform', 'in', 'out', 'inout', 'attribute', 'varying', 'highp', 'mediump', 'lowp', 'flat', 'smooth', 'centroid'])
 const UNREAD = new Set(['struct', 'mat2', 'mat3', 'mat4', 'bvec2', 'bvec3', 'bvec4', 'switch', 'do'])
-// A vector of ints is kept as a vector of whole numbers, made whole where it is made (ivec2 of floats cuts them
-// toward 0, as GLSL does)
-const INT_SIZES = { ivec2: 2, ivec3: 3, ivec4: 4 }
-const UINT_SIZES = { uvec2: 2, uvec3: 3, uvec4: 4 }
-const SIZES = { vec2: 2, vec3: 3, vec4: 4, ...INT_SIZES }
-const PLACES = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3, s: 0, t: 1, p: 2, q: 3 }
 const BINARY = { '||': 1, '&&': 2, '|': 3, '^': 4, '&': 5, '==': 6, '!=': 6, '<': 7, '>': 7, '<=': 7, '>=': 7, '<<': 8, '>>': 8, '+': 9, '-': 9, '*': 10, '/': 10, '%': 10 }
-const COMPARES = new Set(['==', '!=', '<', '>', '<=', '>='])
-const BITWISE = new Set(['|', '^', '&', '<<', '>>'])
 const ASSIGNS = new Set(['=', '+=', '-=', '*=', '/=', '^='])
 const TOKEN = /\s*(?:(\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+[eE][-+]?\d+)|(\d+u?)|([A-Za-z_]\w*)|(\+\+|--|<<|>>|<=|>=|==|!=|&&|\|\||\+=|-=|\*=|\/=|\^=|[-+*/%<>=!?:;,.(){}[\]^&|]))/y
 
@@ -214,7 +205,7 @@ function parser (list) {
         parts.push(assignment())
         if (!is(')')) expect(',')
       }
-      return { kind: 'array', parts }
+      return { kind: 'array', type: name, parts }
     }
     if (!accept('(')) return { kind: 'name', name }
     const args = []
@@ -405,7 +396,7 @@ function parser (list) {
         })
       } else {
         if (SAMPLERS.has(type) && !qualifiers.includes('uniform')) throw new Error(`the reader takes a ${type} as a uniform alone`)
-        globals.push({ ...declared(type), uniform: qualifiers.includes('uniform') })
+        globals.push({ ...declared(type), uniform: qualifiers.includes('uniform'), constant: qualifiers.includes('const') })
       }
     }
     return { functions, globals }
@@ -458,443 +449,177 @@ const direct3d = round => {
   }
 }
 
-/**
- * Reads a shader's text (as cut.mjs cuts it) and returns `run(inputs, lines, gives, handed)`: the numbers
- * of the float expressions `gives` once the GLSL `lines` have run, with each of `inputs` a float of that
- * name and each of `handed` a uniform's numbers from this run on: a uniform handed stays for the runs after
- * until it is handed again, so a law that reads one part at a time hands every other part's uniforms off
- * (as "What the composite draws with no shift of its own" does in laws/light.mjs). `uniforms` gives a uniform its numbers by
- * name, and a sampler its table (table above); `single` rounds every result to a 32-bit float and
- * `direct3d` takes that compiler's asin, acos and atan, a card's sin and cos and its weights between a
- * table's points (CARD is both).
- */
-export function readGlsl (text, { single = false, direct3d: polynomials = false, uniforms = {} } = {}) {
+// A text's functions, globals and #defines, read once however many readers it is given
+const TEXTS = new Map()
+function parsed (text) {
+  if (!TEXTS.has(text)) {
+    const macros = new Map()
+    TEXTS.set(text, { ...parser(tokens(text, macros)).program(), macros })
+  }
+  return TEXTS.get(text)
+}
+
+// The reader's own functions, which the JavaScript of a text calls as H.<name> (glsl_js.mjs): what a card works out
+// otherwise than JavaScript, and the reads of a table, whose four numbers go to `R`
+function reader (single, polynomials, R) {
   const round = single ? Math.fround : value => value
-  const macros = new Map()
-  const { functions, globals } = parser(tokens(text, macros)).program()
   const inverse = polynomials ? direct3d(round) : { asin: Math.asin, acos: Math.acos, atan: Math.atan, atan2: Math.atan2 }
-  const sine = polynomials ? sinCos(Math.sin) : Math.sin
-  const cosine = polynomials ? sinCos(Math.cos) : Math.cos
   // A card's exponential and logarithm are its exp2 and log2 (exp(x) = exp2(x log2 e), log(x) = log2(x) ln 2), and
   // its log2 is good to an absolute 2^-23, not to a share of the number, so that near 1 the logarithm keeps no digit
   // of a difference under a float's step: on the RTX 3070 (12.12.2026) ln(0.99999988) / (0.99999988 - 1) read 0.683
   // where it is 1, and Kahan's (e^x - 1) / ln(e^x) 1.19 at x = 1e-7, the compiler having taken ln(e^x) for x
-  const exponent = polynomials ? x => 2 ** round(x * Math.LOG2E) : Math.exp
-  const binaryLog = polynomials ? x => Math.round(Math.log2(x) * 2 ** 23) / 2 ** 23 : Math.log2
-  const logarithm = polynomials ? x => round(binaryLog(x)) * Math.LN2 : Math.log
+  const log2 = polynomials ? x => Math.round(Math.log2(x) * 2 ** 23) / 2 ** 23 : Math.log2
 
-  // A read of a table at the place `at` (0 to 1 across it), as a texture of linear filtering clamped at its
+  // A read of a table at the place x, y, z (0 to 1 across it), as a texture of linear filtering clamped at its
   // edges is read: the four points round the place, weighed by how near it stands to each, and for a 3D
   // table the four of the layer below and the four of the layer above, weighed the same way
-  const stored = value => (single ? Math.fround(value) : value)
   const weighed = share => (polynomials ? Math.round(share * 256) / 256 : share)
-  function sample (given, at) {
-    if (!given || !given.table) throw new Error('the text reads a sampler it was handed no table for')
-    if (given.words) throw new Error('the text filters a table of words, which a card reads only by texelFetch')
+  const kept = (value, half) => (single ? (half ? Math.f16round(value) : Math.fround(value)) : value)
+  function filtered (given, from, x, y, z) {
     const { width, height, depth, data, channels, half } = given
-    const x = at[0] * width - 0.5
-    const y = at[1] * height - 0.5
-    const column = Math.floor(x)
-    const row = Math.floor(y)
-    const across = weighed(x - column)
-    const down = weighed(y - row)
-    const z = depth > 0 ? at[2] * depth - 0.5 : 0
-    const layer = Math.floor(z)
-    const deep = depth > 0 ? weighed(z - layer) : 0
-    const point = (i, j, k, part) => {
-      const plane = depth > 0 ? Math.min(Math.max(k, 0), depth - 1) * width * height : 0
-      const value = data[(plane + Math.min(Math.max(j, 0), height - 1) * width + Math.min(Math.max(i, 0), width - 1)) * channels + part]
-      return half && single ? Math.f16round(value) : stored(value)
+    const across = x * width - 0.5
+    const down = y * height - 0.5
+    const column = Math.floor(across)
+    const row = Math.floor(down)
+    const right = weighed(across - column)
+    const below = weighed(down - row)
+    const near = Math.min(Math.max(column, 0), width - 1)
+    const far = Math.min(Math.max(column + 1, 0), width - 1)
+    const top = Math.min(Math.max(row, 0), height - 1) * width
+    const foot = Math.min(Math.max(row + 1, 0), height - 1) * width
+    const flat = (plane, part) => {
+      const a = kept(data[from + (plane + top + near) * channels + part], half)
+      const b = kept(data[from + (plane + top + far) * channels + part], half)
+      const c = kept(data[from + (plane + foot + near) * channels + part], half)
+      const d = kept(data[from + (plane + foot + far) * channels + part], half)
+      const first = round(round(a * (1 - right)) + round(b * right))
+      const second = round(round(c * (1 - right)) + round(d * right))
+      return round(round(first * (1 - below)) + round(second * below))
     }
-    const flat = (k, part) => {
-      const near = round(round(point(column, row, k, part) * (1 - across)) + round(point(column + 1, row, k, part) * across))
-      const far = round(round(point(column, row + 1, k, part) * (1 - across)) + round(point(column + 1, row + 1, k, part) * across))
-      return round(round(near * (1 - down)) + round(far * down))
+    const through = z === null ? 0 : z * depth - 0.5
+    const layer = Math.floor(through)
+    const deep = weighed(through - layer)
+    const lower = Math.min(Math.max(layer, 0), depth - 1) * width * height
+    const upper = Math.min(Math.max(layer + 1, 0), depth - 1) * width * height
+    for (let part = 0; part < 4; part++) {
+      if (part >= channels) R[part] = part === 3 ? 1 : 0
+      else if (z === null) R[part] = flat(0, part)
+      else R[part] = round(round(flat(lower, part) * (1 - deep)) + round(flat(upper, part) * deep))
     }
-    return Float64Array.from({ length: 4 }, (_, part) => {
-      if (part >= channels) return part === 3 ? 1 : 0
-      if (depth === 0) return flat(0, part)
-      return round(round(flat(layer, part) * (1 - deep)) + round(flat(layer + 1, part) * deep))
-    })
   }
-  // textureCube: the face of a cube's table a direction meets, and the place on it (table above)
-  function sampleCube (given, way) {
-    if (!given || !given.table || given.depth !== 6) throw new Error('the text reads a cube it was handed no table of 6 faces for')
-    const [x, y, z] = way
-    const [ax, ay, az] = [Math.abs(x), Math.abs(y), Math.abs(z)]
-    const [face, s, t, along] = ax >= ay && ax >= az ? [x > 0 ? 0 : 1, x > 0 ? -z : z, -y, ax] : ay >= az ? [y > 0 ? 2 : 3, x, y > 0 ? z : -z, ay] : [z > 0 ? 4 : 5, z > 0 ? x : -x, -y, az]
-    const size = given.width * given.height * given.channels
-    return sample({ ...given, depth: 0, data: given.data.slice(face * size, (face + 1) * size) }, [round(0.5 * (s / along + 1)), round(0.5 * (t / along + 1))])
-  }
-  // texelFetch: the texel at the whole place `at` (an ivec2, from the table's first point) of a 2D table, as it is
-  // held, with no filtering: a table of words gives its words, which only uintBitsToFloat or a comparison reads. A
-  // place outside the table, which a card reads as it likes, stops the run
-  function fetchTexel (given, at, level) {
+  function tableOf (given) {
     if (!given || !given.table) throw new Error('the text reads a sampler it was handed no table for')
-    if (given.depth > 0 || !isVector(at) || at.length !== 2) throw new Error('the reader fetches a texel of a 2D table at an ivec2 alone')
-    if (plain(level) !== 0) throw new Error('the reader fetches a texel of a table\'s first level alone')
-    const { width, height, data, channels, half, words } = given
-    const [column, row] = at
-    if (!(column >= 0 && column < width && row >= 0 && row < height)) throw new Error(`the text fetches the texel ${column}, ${row} of a table ${width} by ${height}`)
-    return Float64Array.from({ length: 4 }, (_, part) => {
-      if (part >= channels) return part === 3 ? 1 : 0
-      const value = data[(row * width + column) * channels + part]
-      return words ? value : half && single ? Math.f16round(value) : stored(value)
-    })
+    return given
   }
-  // uintBitsToFloat: the float whose 32 bits a word holds
   const bits = new DataView(new ArrayBuffer(4))
-  const fromBits = word => {
-    bits.setUint32(0, word)
-    return bits.getFloat32(0)
-  }
-
-  const isVector = value => value instanceof Float64Array
-  // A uvec, and a uint or a uvec
-  const isWords = value => value instanceof Uint32Array
-  const isWhole = value => value instanceof Uint || isWords(value)
-  const kept = value => (isVector(value) || isWords(value) ? value.slice() : Array.isArray(value) ? value.map(kept) : value)
-  const empty = type => (type === 'float' ? 0 : type === 'int' ? new Int(0) : type === 'uint' ? new Uint(0) : type === 'bool' ? false : UINT_SIZES[type] ? new Uint32Array(UINT_SIZES[type]) : new Float64Array(SIZES[type]))
-  const float = (value, what) => {
-    if (typeof value !== 'number') throw new Error(`${what} takes a float`)
-    return value
-  }
-  // One function over a float or over each part of a vector, and two over a pair of which either may be a float
-  const each = fn => value => (isVector(value) ? value.map(part => round(fn(part))) : round(fn(float(value, 'a built-in function'))))
-  const both = fn => (a, b) => {
-    const wide = isVector(a)
-    const other = isVector(b)
-    if (!wide && !other) return round(fn(float(a, 'a built-in function'), float(b, 'a built-in function')))
-    const out = new Float64Array(wide ? a.length : b.length)
-    for (let i = 0; i < out.length; i++) out[i] = round(fn(wide ? a[i] : a, other ? b[i] : b))
-    return out
-  }
-  const sum = (a, b) => {
-    let total = 0
-    for (let i = 0; i < a.length; i++) total = round(total + round(a[i] * b[i]))
-    return total
-  }
-  const add = both((a, b) => a + b)
-  const times = both((a, b) => a * b)
-  const less = both((a, b) => a - b)
-  const least = both(Math.min)
-  const most = both(Math.max)
-  const BUILT = {
-    sin: each(sine), cos: each(cosine), tan: each(Math.tan), asin: each(inverse.asin), acos: each(inverse.acos),
-    sinh: each(Math.sinh), cosh: each(Math.cosh), tanh: each(Math.tanh), sqrt: each(Math.sqrt), inversesqrt: each(x => round(1 / round(Math.sqrt(x)))), exp: each(exponent), exp2: each(x => 2 ** x),
-    log: each(logarithm), log2: each(binaryLog), abs: each(Math.abs), sign: each(Math.sign), floor: each(Math.floor), ceil: each(Math.ceil),
-    sinh: each(Math.sinh), asinh: each(Math.asinh),
-    fract: each(x => x - Math.floor(x)), radians: each(x => x * Math.PI / 180), degrees: each(x => x * 180 / Math.PI),
-    atan: (y, x) => (x === undefined ? each(inverse.atan)(y) : round(inverse.atan2(float(y, 'atan'), float(x, 'atan')))),
-    pow: both(Math.pow), min: least, max: most, mod: both((a, b) => a - b * Math.floor(a / b)), step: both((edge, x) => (x < edge ? 0 : 1)),
-    clamp: (x, low, high) => least(most(x, low), high),
-    mix: (a, b, share) => add(times(a, less(1, share)), times(b, share)),
-    smoothstep: (low, high, x) => each(t => t * t * (3 - 2 * t))(BUILT.clamp(both((a, b) => a / b)(less(x, low), less(high, low)), 0, 1)),
-    dot: (a, b) => (isVector(a) ? sum(a, b) : round(a * b)),
-    length: a => (isVector(a) ? round(Math.sqrt(sum(a, a))) : Math.abs(a)),
-    distance: (a, b) => BUILT.length(less(a, b)),
-    normalize: a => both((part, size) => part / size)(a, BUILT.length(a)),
-    cross: (a, b) => Float64Array.from([round(round(a[1] * b[2]) - round(a[2] * b[1])), round(round(a[2] * b[0]) - round(a[0] * b[2])), round(round(a[0] * b[1]) - round(a[1] * b[0]))]),
-    texture2D: sample,
-    textureCube: sampleCube,
-    texture: sample,
-    texelFetch: fetchTexel,
-    uintBitsToFloat: value => (isVector(value) ? value.map(fromBits) : fromBits(plain(value))),
-    float: value => (value instanceof Int || value instanceof Uint ? value.value : value === true ? 1 : value === false ? 0 : float(value, 'float()')),
-    int: value => (value instanceof Int ? value : value instanceof Uint ? new Int(value.value | 0) : new Int(Math.trunc(value))),
-    uint: value => (value instanceof Uint ? value : new Uint(Math.trunc(plain(value)))),
-    bool: value => (value instanceof Int || value instanceof Uint ? value.value !== 0 : Boolean(value))
-  }
-  for (const [type, size] of Object.entries(SIZES)) {
-    BUILT[type] = (...parts) => {
-      const flat = []
-      for (const part of parts) {
-        if (isVector(part) || isWords(part)) for (let i = 0; i < part.length; i++) flat.push(part[i])
-        else flat.push(BUILT.float(part))
-      }
-      if (flat.length === 1) return new Float64Array(size).fill(flat[0])
-      if (flat.length < size) throw new Error(`${type}() is given ${flat.length} numbers`)
-      const made = new Float64Array(size)
-      for (let i = 0; i < size; i++) made[i] = flat[i]
-      return made
-    }
-  }
-  for (const type of Object.keys(INT_SIZES)) {
-    const made = BUILT[type]
-    BUILT[type] = (...parts) => made(...parts).map(Math.trunc)
-  }
-  // A uvec takes a negative whole number to its 32 bits, as GLSL's does
-  for (const type of Object.keys(UINT_SIZES)) {
-    const made = BUILT[type.replace('u', 'i')]
-    BUILT[type] = (...parts) => Uint32Array.from(made(...parts), part => part >>> 0)
-  }
-  // Two uints' sign, wrapped at 32 bits; a uint beside a uvec goes to each part
-  const WHOLE = {
-    '+': (a, b) => a + b, '-': (a, b) => a - b, '*': Math.imul, '/': (a, b) => Math.trunc(a / b), '%': (a, b) => a % b,
-    '^': (a, b) => a ^ b, '&': (a, b) => a & b, '|': (a, b) => a | b, '<<': (a, b) => a << b, '>>': (a, b) => a >>> b
-  }
-  function whole (mark, a, b) {
-    const wide = isWords(a)
-    const other = isWords(b)
-    if (!wide && !other) return new Uint(WHOLE[mark](plain(a), plain(b)))
-    const out = new Uint32Array(wide ? a.length : b.length)
-    for (let i = 0; i < out.length; i++) out[i] = WHOLE[mark](wide ? a[i] : plain(a), other ? b[i] : plain(b)) >>> 0
-    return out
-  }
-
-  // The four signs between two values: ints stay ints, a float beside a vector goes to each part
-  function arithmetic (mark, a, b) {
-    if (isWhole(a) || isWhole(b)) return whole(mark, a, b)
-    if (BITWISE.has(mark)) {
-      if (!(a instanceof Int && b instanceof Int)) throw new Error(`"${mark}" of what is no int`)
-      return new Int(mark === '>>' ? a.value >> b.value : WHOLE[mark](a.value, b.value) | 0)
-    }
-    if (typeof a === 'number' && typeof b === 'number') return round(mark === '+' ? a + b : mark === '-' ? a - b : mark === '*' ? a * b : a / b)
-    if (a instanceof Int && b instanceof Int) {
-      const value = mark === '+' ? a.value + b.value : mark === '-' ? a.value - b.value : mark === '*' ? a.value * b.value : mark === '/' ? Math.trunc(a.value / b.value) : a.value % b.value
-      return new Int(value)
-    }
-    if (a instanceof Int || b instanceof Int || typeof a === 'boolean' || typeof b === 'boolean') throw new Error(`"${mark}" between an int or a bool and a float: GLSL has no such sum`)
-    return (mark === '+' ? add : mark === '-' ? less : mark === '*' ? times : both((x, y) => x / y))(a, b)
-  }
-  const plain = value => (value instanceof Int || value instanceof Uint ? value.value : value)
-  const compared = (mark, a, b) => {
-    const x = plain(a)
-    const y = plain(b)
-    return mark === '<' ? x < y : mark === '>' ? x > y : mark === '<=' ? x <= y : mark === '>=' ? x >= y : mark === '==' ? x === y : x !== y
-  }
-
-  // A name's box in the innermost scope that has it. A name of the text stands at one depth of blocks and means
-  // the variable of one of them, the same each time it is read (GLSL declares before it reads, and a block's scope
-  // is new each time the block runs), so the scope it was found in is kept on its tree and read first: a constant
-  // or a uniform, the outermost, was looked for in every scope inside it at each read
-  const box = (scopes, name, tree) => {
-    if (tree !== undefined && tree.level < scopes.length) {
-      const held = scopes[tree.level].get(name)
-      if (held !== undefined) return held
-    }
-    for (let i = scopes.length - 1; i >= 0; i--) {
-      const held = scopes[i].get(name)
-      if (held === undefined) continue
-      if (tree !== undefined) tree.level = i
-      return held
-    }
-    throw new Error(`the text names "${name}", which nothing it holds declares`)
-  }
-  const places = name => {
-    const at = [...name].map(letter => PLACES[letter])
-    if (at.some(place => place === undefined) || at.length > 4) throw new Error(`the reader does not read ".${name}"`)
-    return at
-  }
-
-  // The parts `at` of a vector: a float or a uint, or a vector of its kind
-  const partOf = (of, at) => {
-    if (at.length === 1) return isWords(of) ? new Uint(of[at[0]]) : of[at[0]]
-    const parts = isWords(of) ? new Uint32Array(at.length) : new Float64Array(at.length)
-    for (let i = 0; i < at.length; i++) parts[i] = of[at[i]]
-    return parts
-  }
-
-  // Where a value is kept, as what reads it and what writes it: a name, a part of a vector, a place of an array
-  function place (tree, scopes) {
-    if (tree.kind === 'name') {
-      const held = box(scopes, tree.name, tree)
-      return { get: () => held.value, set: value => { held.value = kept(value) } }
-    }
-    if (tree.kind === 'part') {
-      const of = place(tree.of, scopes)
-      const at = tree.at ?? (tree.at = places(tree.name))
-      return {
-        get: () => partOf(of.get(), at),
-        set: value => at.forEach((i, n) => { of.get()[i] = at.length === 1 ? plain(value) : value[n] })
-      }
-    }
-    if (tree.kind === 'index') {
-      const of = place(tree.of, scopes)
-      const at = plain(value(tree.index, scopes))
-      return { get: () => of.get()[at], set: given => { of.get()[at] = kept(given) } }
-    }
-    throw new Error('the text writes to what is no variable')
-  }
-
-  function call (tree, scopes) {
-    // The function a call names is found once and kept on its tree
-    if (tree.made === undefined) tree.made = functions.get(`${tree.name}/${tree.args.length}`) ?? null
-    const made = tree.made
-    const args = tree.args
-    if (!made) {
-      const built = BUILT[tree.name]
-      if (!built) throw new Error(`the text calls "${tree.name}", which it does not hold and the reader does not have`)
-      if (args.length === 1) return built(value(args[0], scopes))
-      if (args.length === 2) return built(value(args[0], scopes), value(args[1], scopes))
-      if (args.length === 3) return built(value(args[0], scopes), value(args[1], scopes), value(args[2], scopes))
-      return built(...args.map(arg => value(arg, scopes)))
-    }
-    const own = new Map()
-    const params = made.params
-    // An `out` parameter starts from what the caller's variable holds, which costs nothing and breaks nothing
-    for (let i = 0; i < params.length; i++) own.set(params[i].name, { value: kept(value(args[i], scopes)) })
-    const ended = run(made.body, [scopes[0], own])
-    for (let i = 0; i < params.length; i++) {
-      if (params[i].out) place(args[i], scopes).set(own.get(params[i].name).value)
-    }
-    return ended && ended.returned !== undefined ? ended.returned : undefined
-  }
-
-  function value (tree, scopes) {
-    switch (tree.kind) {
-      case 'number': return typeof tree.value === 'number' ? round(tree.value) : tree.value
-      case 'name': return box(scopes, tree.name, tree).value
-      case 'part': {
-        const of = value(tree.of, scopes)
-        const at = tree.at ?? (tree.at = places(tree.name))
-        return partOf(of, at)
-      }
-      case 'index': return value(tree.of, scopes)[plain(value(tree.index, scopes))]
-      case 'call': return call(tree, scopes)
-      case 'array': return tree.parts.map(part => kept(value(part, scopes)))
-      case 'negative': {
-        const of = value(tree.of, scopes)
-        return of instanceof Int ? new Int(-of.value) : isVector(of) ? of.map(part => -part) : -of
-      }
-      case 'not': return !value(tree.of, scopes)
-      case 'choice': return value(tree.test, scopes) ? value(tree.yes, scopes) : value(tree.no, scopes)
-      case 'binary': {
-        if (tree.mark === '&&') return value(tree.left, scopes) && value(tree.right, scopes)
-        if (tree.mark === '||') return value(tree.left, scopes) || value(tree.right, scopes)
-        const a = value(tree.left, scopes)
-        const b = value(tree.right, scopes)
-        return COMPARES.has(tree.mark) ? compared(tree.mark, a, b) : arithmetic(tree.mark, a, b)
-      }
-      case 'assign': {
-        const to = place(tree.to, scopes)
-        const given = value(tree.value, scopes)
-        const next = tree.mark === '=' ? given : arithmetic(tree.mark[0], to.get(), given)
-        to.set(next)
-        return next
-      }
-      case 'step': {
-        const to = place(tree.of, scopes)
-        const was = to.get()
-        const next = was instanceof Int ? new Int(was.value + tree.by) : round(was + tree.by)
-        to.set(next)
-        return tree.after ? was : next
-      }
-      default: throw new Error(`the reader does not work out "${tree.kind}"`)
-    }
-  }
-
-  const declare = (tree, scopes) => {
-    for (const { name, size, value: first } of tree.names) {
-      let held
-      if (first) held = kept(value(first, scopes))
-      else if (size !== undefined && size !== null) held = Array.from({ length: plain(value(size, scopes)) }, () => empty(tree.type))
-      else held = empty(tree.type)
-      scopes[scopes.length - 1].set(name, { value: held })
-    }
-  }
-
-  // Runs statements in a scope of their own, laid on `scopes` while they run and taken off as they end (a
-  // text that stops the reader leaves its scopes behind with the run); returns { returned }, 'break' or
-  // 'continue' when one ends them
-  function run (body, scopes) {
-    scopes.push(new Map())
-    let ended = null
-    for (let i = 0; i < body.length && !ended; i++) ended = step(body[i], scopes) || null
-    scopes.pop()
-    return ended
-  }
-  // One statement in a scope of its own
-  function within (tree, scopes) {
-    scopes.push(new Map())
-    const ended = step(tree, scopes)
-    scopes.pop()
-    return ended
-  }
-
-  function step (tree, scopes) {
-    switch (tree.kind) {
-      case 'block': return run(tree.body, scopes)
-      case 'declare': return declare(tree, scopes)
-      case 'do': return void value(tree.tree, scopes)
-      case 'if': {
-        const taken = value(tree.test, scopes) ? tree.yes : tree.no
-        return taken ? within(taken, scopes) : null
-      }
-      case 'for': {
-        scopes.push(new Map())
-        if (tree.first) step(tree.first, scopes)
-        let left = null
-        // A loop that does not end is a text misread: the scene's loops are short and bounded
-        for (let turns = 0; tree.test === null || value(tree.test, scopes); turns++) {
-          if (turns > 100000) throw new Error('a loop of the text ran a hundred thousand times')
-          const ended = within(tree.body, scopes)
-          if (ended === 'break') break
-          if (ended && ended !== 'continue') {
-            left = ended
-            break
-          }
-          if (tree.each) value(tree.each, scopes)
+  return {
+    ...inverse,
+    sin: polynomials ? sinCos(Math.sin) : Math.sin,
+    cos: polynomials ? sinCos(Math.cos) : Math.cos,
+    exp: polynomials ? x => 2 ** round(x * Math.LOG2E) : Math.exp,
+    log2,
+    log: polynomials ? x => round(log2(x)) * Math.LN2 : Math.log,
+    sample (given, x, y, z) {
+      if (tableOf(given).words) throw new Error('the text filters a table of words, which a card reads only by texelFetch')
+      filtered(given, 0, x, y, given.depth > 0 ? z : null)
+    },
+    // textureCube: the face of a cube's table a direction meets, and the place on it (table above)
+    sampleCube (given, x, y, z) {
+      if (tableOf(given).depth !== 6) throw new Error('the text reads a cube it was handed no table of 6 faces for')
+      const [ax, ay, az] = [Math.abs(x), Math.abs(y), Math.abs(z)]
+      const [face, s, t, along] = ax >= ay && ax >= az ? [x > 0 ? 0 : 1, x > 0 ? -z : z, -y, ax] : ay >= az ? [y > 0 ? 2 : 3, x, y > 0 ? z : -z, ay] : [z > 0 ? 4 : 5, z > 0 ? x : -x, -y, az]
+      filtered(given, face * given.width * given.height * given.channels, round(0.5 * (s / along + 1)), round(0.5 * (t / along + 1)), null)
+    },
+    // texelFetch: the texel at the whole place `column`, `row` (from the table's first point) of a 2D table, as it is
+    // held, with no filtering: a table of words gives its words, which only uintBitsToFloat or a comparison reads. A
+    // place outside the table, which a card reads as it likes, stops the run
+    fetchTexel (given, column, row, level) {
+      const { width, height, depth, data, channels, half, words } = tableOf(given)
+      if (depth > 0) throw new Error('the reader fetches a texel of a 2D table at an ivec2 alone')
+      if (level !== 0) throw new Error('the reader fetches a texel of a table\'s first level alone')
+      if (!(column >= 0 && column < width && row >= 0 && row < height)) throw new Error(`the text fetches the texel ${column}, ${row} of a table ${width} by ${height}`)
+      for (let part = 0; part < 4; part++) {
+        if (part >= channels) R[part] = part === 3 ? 1 : 0
+        else {
+          const value = data[(row * width + column) * channels + part]
+          R[part] = words ? value : kept(value, half)
         }
-        scopes.pop()
-        return left
       }
-      case 'return': return { returned: tree.value ? kept(value(tree.value, scopes)) : null }
-      case 'break': return 'break'
-      case 'continue': return 'continue'
-      case 'discard': return { returned: null }
-      default: throw new Error(`the reader does not run "${tree.kind}"`)
+    },
+    // uintBitsToFloat: the float whose 32 bits a word holds
+    fromBits (word) {
+      bits.setUint32(0, word)
+      return bits.getFloat32(0)
     }
   }
+}
 
-  // The globals in the text's order: a constant by its value, a uniform by what was handed over, or zeros
-  // (a sampler by its table, or none)
-  const top = new Map()
-  const declaredUniforms = new Map()
-  const hand = (name, given) => {
-    const { type, count } = declaredUniforms.get(name)
-    if (SAMPLERS.has(type)) return top.set(name, { value: given ?? null })
+/**
+ * Reads a shader's text (as cut.mjs cuts it) and returns `run(inputs, lines, gives, handed)`: the numbers
+ * of the float expressions `gives` once the GLSL `lines` have run, with each of `inputs` a float of that
+ * name (a bool where it is true or false) and each of `handed` a uniform's numbers from this run on: a uniform handed
+ * stays for the runs after until it is handed again, so a law that reads one part at a time hands every other part's
+ * uniforms off (as "What the composite draws with no shift of its own" does in laws/light.mjs). `uniforms` gives a
+ * uniform its numbers by name, and a sampler its table (table above); `single` rounds every result to a 32-bit float
+ * and `direct3d` takes that compiler's asin, acos and atan, a card's sin and cos and its weights between a
+ * table's points (CARD is both). The text is read at the first run, so a reader a run never calls costs nothing.
+ */
+export function readGlsl (text, { single = false, direct3d: polynomials = false, uniforms = {} } = {}) {
+  const round = single ? Math.fround : value => value
+  // As they stand now: a law may write its own arrays again before the first run
+  const given = Object.entries(uniforms).map(([name, one]) => [name, Array.isArray(one) || ArrayBuffer.isView(one) ? one.slice() : one])
+  let held = null
+
+  function open () {
+    const { functions, globals, macros } = parsed(text)
+    let functionsOf = null
+    const compile = (js, { G, A, T, R }) => {
+      functionsOf ??= reader(single, polynomials, R)
+      return new Function('G', 'A', 'T', 'R', 'H', js)(G, A, T, R, functionsOf)
+    }
+    const { top, uniforms: declared, stores } = topOf({ functions, globals, single, compile })
+    return { functions, macros: new Map(macros), top, declared, stores, compile: js => compile(js, stores), runs: new Map() }
+  }
+
+  function hand (name, numbers) {
+    const uniform = held.declared.get(name)
+    if (!uniform) throw new Error(`the text declares no uniform ${name}`)
+    const { type, ref, cells } = uniform
+    const place = Number(/\d+/.exec(ref ?? cells[0])[0])
+    if (type.base === 'sampler') {
+      held.stores.T[place] = numbers ?? null
+      return
+    }
     // as many numbers as the uniform holds, or none: a card refuses a vec3 handed four (WebGL's uniform3fv
     // sets nothing and leaves it 0), where a slice would quietly take the first three
-    const wants = (SIZES[type] ?? 1) * Math.max(count, 1)
-    if (given !== undefined && typeof given !== 'number' && given.length !== wants) {
-      throw new Error(`the uniform ${name}, a ${type}${count > 0 ? `[${count}]` : ''}, takes ${wants} numbers and was handed ${given.length}`)
-    }
-    const one = at => (given === undefined ? empty(type) : SIZES[type] ? Float64Array.from(given.slice(at, at + SIZES[type]), round) : round(given[at] ?? given))
-    top.set(name, { value: count > 0 ? Array.from({ length: count }, (_, i) => one(i * (SIZES[type] ?? 1))) : one(0) })
-  }
-  for (const tree of globals) {
-    if (!tree.uniform) {
-      declare(tree, [top])
-      continue
-    }
-    for (const { name, size } of tree.names) {
-      declaredUniforms.set(name, { type: tree.type, count: size === undefined || size === null ? 0 : plain(value(size, [top])) })
-      hand(name, uniforms[name])
-    }
+    const wants = type.n * (type.count ?? 1)
+    const lone = typeof numbers !== 'object'
+    if (numbers !== undefined && !lone && numbers.length !== wants) throw new Error(`the uniform ${name}, of ${wants} numbers, was handed ${numbers.length}`)
+    if (numbers !== undefined && lone && type.n > 1) throw new Error(`the uniform ${name}, of ${wants} numbers, was handed one`)
+    const [into, from] = type.count === undefined ? [held.stores.G, place] : [held.stores.A[place], 0]
+    for (let i = 0; i < wants; i++) into[from + i] = numbers === undefined ? 0 : round(Number(lone ? numbers : numbers[i]))
   }
 
-  const read = new Map()
   return function evaluate (inputs, lines, gives, handed = {}) {
-    for (const [name, given] of Object.entries(handed)) {
-      if (!declaredUniforms.has(name)) throw new Error(`the text declares no uniform ${name}`)
-      hand(name, given)
+    if (!held) {
+      held = open()
+      for (const [name, numbers] of given) if (held.declared.has(name)) hand(name, numbers)
     }
-    const key = `${lines}\n${gives.join('\n')}`
-    if (!read.has(key)) {
+    for (const name in handed) hand(name, handed[name])
+    const names = Object.keys(inputs)
+    const numbers = names.map(name => (typeof inputs[name] === 'boolean' ? inputs[name] : round(inputs[name])))
+    const key = `${lines}\n${gives.join('\n')}\n${names.map((name, i) => (typeof numbers[i] === 'boolean' ? `${name}?` : name)).join()}`
+    let run = held.runs.get(key)
+    if (!run) {
+      const statements = parser(tokens(lines, held.macros))
       const body = []
-      const statements = parser(tokens(lines, macros))
       while (!statements.done()) body.push(statements.statement())
-      read.set(key, { body, gives: gives.map(one => parser(tokens(one, macros)).expression()) })
+      run = held.compile(written({
+        functions: held.functions, top: held.top, body, gives: gives.map(one => parser(tokens(one, held.macros)).expression()),
+        inputs: names.map((name, i) => [name, typeof numbers[i] === 'boolean']), single
+      }))
+      held.runs.set(key, run)
     }
-    const { body, gives: trees } = read.get(key)
-    const scope = new Map(Object.entries(inputs).map(([name, number]) => [name, { value: round(number) }]))
-    const scopes = [top, scope]
-    for (const tree of body) step(tree, scopes)
-    return trees.map(tree => {
-      const given = value(tree, scopes)
-      if (typeof given !== 'number') throw new Error('a mirror reads floats back, and one of its expressions is none')
-      return given
-    })
+    return run(numbers)
   }
 }

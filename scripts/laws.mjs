@@ -5,10 +5,11 @@
 //   node scripts/laws.mjs <words>          the laws whose name holds the words, as "pair" or "shadow at spin 0"
 //   node scripts/laws.mjs --jobs 1 <words> in this process alone, for a profiler or a debugger
 //   node scripts/laws.mjs --jobs <n>       in n processes, whatever the other runs take (land.mjs: the threads free)
-//   node scripts/laws.mjs --fresh [<words>] every law run, none printed from a kept run
+//   node scripts/laws.mjs --subject <names> [<words>]  the laws of those files of scripts/laws/, split at commas
+//   node scripts/laws.mjs --fresh [<words>] every law run, none printed from a kept run and no work read from one
 //
 // The words name a law in any subject whose sentence holds them: "piece" names some twenty-five. Take words
-// that are the law's alone ("A line's piece is drawn").
+// that are the law's alone ("A line's piece is drawn"), or its subject beside them.
 // Every law the words name is run, a broken one too: each is printed with its own time in the order the
 // subjects enter them, and the run ends with how long it took, the laws that took longest, the longest case
 // (below which no run ends), and every broken law by name, exiting 1 when one broke. The laws are shared out
@@ -76,11 +77,11 @@ import process from 'node:process'
 import { fork } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { KEPT, heldAt, keep, keptFile, keptRun, readsOf, recordReads, subjectKeys, sweepKept } from './laws_kept.mjs'
+import { KEPT, heldAt, keep, keptFile, keptRun, openWork, readsOf, recordReads, subjectKeys, sweepKept, tellWork, workRead } from './laws_kept.mjs'
 
 // The subjects, a file of scripts/laws/ each by its name, in the order their laws are printed
 const SUBJECTS = ['stars', 'pair', 'ringing', 'merger', 'rays', 'kerr', 'light_front', 'measure', 'sheet_measure', 'sheet_matter', 'sheet_light', 'mirrors',
-  'bodies', 'heat', 'field', 'gates', 'birth', 'flight', 'blast', 'jets', 'kerr_matter', 'light', 'ends', 'world', 'waves', 'flows', 'echo', 'finish', 'sky', 'nebula', 'fall']
+  'bodies', 'heat', 'field', 'gates', 'birth', 'flight', 'blast', 'jets', 'kerr_matter', 'light', 'ends', 'world', 'waves', 'flows', 'echo', 'echo_first', 'finish', 'sky', 'nebula', 'fall']
 
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [
@@ -88,7 +89,7 @@ const MODULES = [
   'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure', 'scene', 'hole_stead', 'space_grid', 'sheet_kerr', 'sheet_light',
   'webgl_shaders', 'screen_shaders', 'field_step', 'black_body', 'shift_light', 'star_surface', 'marks_program', 'magnetosphere', 'magnetosphere_table', 'base_speed',
   'field_feedback', 'jet_table', 'step_jet', 'simulation_specs', 'beams', 'photon_program', 'kerr_orbit', 'composite_shader', 'newborn_fall', 'newborn_swirl',
-  'step_laws', 'step_kerr', 'step_birth', 'pair_metric', 'orbit_age', 'merger_fits', 'merger_attach', 'merger_ring', 'merger_phases', 'tidal_debris', 'flows',
+  'step_laws', 'step_kerr', 'step_birth', 'step_sheet', 'pair_metric', 'orbit_age', 'merger_fits', 'merger_attach', 'merger_ring', 'merger_phases', 'tidal_debris', 'flows',
   'remnant_fit', 'remnant_table', 'last_stretch', 'blast_echo_moving', 'pair_clock', 'camera_pose', 'grade', 'composite_film', 'blast', 'cosmic_clock', 'light_time', 'step_retarded', 'texture_units',
   'line_shaders', 'step_chance', 'step_gates', 'step_shape', 'shape_census', 'preset_scenes', 'nebula', 'composite_sky', 'falling_camera', 'falling_spin', 'fall_light', 'descent_camera', 'descent_look', 'scroll_motion', 'camera_hand'
 ]
@@ -99,6 +100,8 @@ const STORE = 'particle_store'
 // the laws on the machine at the time, each run its share, one at least. A run told `--jobs <n>` takes n
 // processes whatever the others take, and the runs that share take what it leaves
 const RESERVED = 2
+// The scripts of scripts/laws/ whose long work is kept by its numbers (keptWork of laws_kept.mjs)
+const WORKERS = ['step_model']
 // The runs of the laws on the machine: a file each in this folder of the temporary one, written again every
 // RUNS_MS while its run lasts; a file not written for six of them is a run that was killed
 const RUNS = path.join(fs.realpathSync.native(os.tmpdir()), 'space-law-runs')
@@ -106,6 +109,9 @@ const RUNS_MS = 5000
 // The laws named at a run's end as its slowest, at most, each over SLOW_FROM seconds
 const SLOWEST = 10
 const SLOW_FROM = 1
+// A case, or a law of none, that takes one process longer than this, in the processor's seconds, is named at the end:
+// no run is shorter than it, however many processes it has
+const CASE_MOST = 60
 // A law still running is named on stderr after this long, and each time it has run as long again
 const STILL_MS = 60000
 // A run's bundle lives in a folder of the temporary one, named so, until the run ends; a run that was killed
@@ -116,7 +122,7 @@ const LEFT_MS = 24 * 3600 * 1000
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 // The modules bundled once a run into a file of a temporary folder, which every process of the run reads: the
-// folder, for the run to take away at its end, esbuild's map of what the bundle holds and esbuild's version
+// folder, for the run to take away at its end, and esbuild
 async function bundleModules () {
   for (const name of fs.readdirSync(os.tmpdir())) {
     if (!name.startsWith(BUNDLES)) continue
@@ -133,11 +139,11 @@ async function bundleModules () {
   const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), BUNDLES))
   try {
-    const { metafile } = await esbuild.build({
-      stdin: { contents: entry, resolveDir: root, loader: 'ts' }, absWorkingDir: root, metafile: true,
+    await esbuild.build({
+      stdin: { contents: entry, resolveDir: root, loader: 'ts' }, absWorkingDir: root,
       bundle: true, format: 'esm', platform: 'node', outfile: path.join(folder, 'modules.mjs'), logLevel: 'silent'
     })
-    return { folder, metafile, esbuild }
+    return { folder, esbuild }
   } catch (error) {
     fs.rmSync(folder, { recursive: true, force: true })
     throw error
@@ -146,7 +152,7 @@ async function bundleModules () {
 
 // The laws the subjects enter over the bundle in `folder`, in their order: the same list in every process, each
 // law with its subject's place in SUBJECTS. The subjects are imported here, so that what they read as they load
-// is among the files `reads` records
+// is among the files `reads` records. Hands back the bundle's modules beside them
 async function enterLaws (folder, reads) {
   const modules = await import(pathToFileURL(path.join(folder, 'modules.mjs')).href)
   const entries = []
@@ -170,7 +176,7 @@ async function enterLaws (folder, reads) {
     reads.on = false
     reads.subject = -1
   }
-  return entries
+  return { entries, modules }
 }
 
 // A number as the output shows it: six significant digits, an exponent only where it is needed
@@ -281,7 +287,8 @@ function lowerPriority () {
 async function work (folder) {
   lowerPriority()
   const reads = recordReads()
-  const entries = await enterLaws(folder, reads)
+  const { entries } = await enterLaws(folder, reads)
+  openWork(folder)
   const handed = new Set()
   const fresh = () => [...reads.read].filter(file => !handed.has(file) && handed.add(file))
   process.on('message', ({ index, part }) => {
@@ -289,7 +296,7 @@ async function work (folder) {
     reads.subject = entries[index].subject
     const result = runLaw(entries[index], part)
     reads.on = false
-    process.send({ result, read: fresh() })
+    process.send({ result, read: fresh(), work: workRead() })
   })
   process.on('disconnect', () => process.exit(0))
   process.send({ entered: entries.length, read: fresh() })
@@ -344,7 +351,7 @@ function shareNow () {
 // processes or, where it is null, in this run's share of the machine, its processes started and ended as the
 // share moves; each process is handed the next share as it ends one. Tells `settle` each share, how it ended
 // and the files its process read, as it ends, in any order, and hands back the most processes it ran at once
-function shareOut (entries, order, shares, jobs, folder, settle) {
+function shareOut (entries, order, shares, jobs, folder, settle, addWork) {
   return new Promise((resolve, reject) => {
     const running = new Set()
     let next = 0
@@ -394,6 +401,7 @@ function shareOut (entries, order, shares, jobs, folder, settle) {
           settle(null, null, message.read)
           return hand(child)
         }
+        addWork(message.work)
         if (ended(child, message.result, message.read)) hand(child)
       })
       child.on('error', fail)
@@ -431,45 +439,61 @@ function shareOut (entries, order, shares, jobs, folder, settle) {
   })
 }
 
-// What stands before a law's words on the command line: --jobs <n>, --fresh
+// What stands before a law's words on the command line: --jobs <n>, --subject <names>, --fresh
 function asked (given) {
+  const usage = why => {
+    console.error(`${why ? `${why}\n` : ''}node scripts/laws.mjs [--jobs <n>] [--subject <names>] [--fresh] [<words of a law's name>]`)
+    process.exit(2)
+  }
   let jobs = null
   let fresh = false
+  let subjects = null
   let at = 0
   for (; at < given.length && given[at].startsWith('--'); at++) {
     if (given[at] === '--fresh') {
       fresh = true
       continue
     }
-    const count = Number(given[at + 1])
-    if (given[at] !== '--jobs' || !Number.isInteger(count) || count < 1) {
-      console.error('node scripts/laws.mjs [--jobs <n>] [--fresh] [<words of a law\'s name>]')
-      process.exit(2)
+    if (given[at] === '--subject') {
+      subjects = (given[++at] ?? '').split(',')
+      const unknown = subjects.filter(name => !SUBJECTS.includes(name))
+      if (unknown.length > 0) usage(`no subject ${unknown.join(', ')}: ${SUBJECTS.join(', ')}`)
+      continue
     }
+    const count = Number(given[at + 1])
+    if (given[at] !== '--jobs' || !Number.isInteger(count) || count < 1) usage()
     jobs = count
     at++
   }
-  return { jobs, fresh, filter: given.slice(at).join(' ').toLowerCase() }
+  return { jobs, fresh, subjects, filter: given.slice(at).join(' ').toLowerCase() }
 }
 
 async function run () {
-  const { jobs, fresh, filter } = asked(process.argv.slice(2))
+  const { jobs, fresh, subjects: chosen, filter } = asked(process.argv.slice(2))
   const started = performance.now()
   lowerPriority()
   sweepKept()
-  const { folder, metafile, esbuild } = await bundleModules()
+  const { folder, esbuild } = await bundleModules()
   const reads = recordReads()
   const read = new Set()
   const results = []
   const kept = []
   let entries
   let order
+  // What the run read of work kept by its numbers
+  const worked = { read: 0, seconds: 0 }
+  const addWork = ({ read: runs, seconds }) => {
+    worked.read += runs
+    worked.seconds += seconds
+  }
   let most = 1
   let longest = null
+  const over = []
   let shareCount = 0
   try {
-    entries = await enterLaws(folder, reads)
-    order = entries.map((_, index) => index).filter(index => !filter || entries[index].name.toLowerCase().includes(filter))
+    const entered = await enterLaws(folder, reads)
+    entries = entered.entries
+    order = entries.map((_, index) => index).filter(index => (!filter || entries[index].name.toLowerCase().includes(filter)) && (!chosen || chosen.includes(SUBJECTS[entries[index].subject])))
     if (order.length === 0) {
       console.log(filter ? `No law's name holds "${filter}"` : 'No law to run')
       process.exitCode = 1
@@ -478,9 +502,12 @@ async function run () {
     // Each law's file among the kept runs: its subject's key, its name, and which of that subject's laws of
     // that name it is
     const subjects = SUBJECTS.map(name => path.join(root, 'scripts', 'laws', `${name}.mjs`))
-    const { keys, scripts } = subjectKeys(root, subjects,
-      [...MODULES.map(name => ({ name, file: `src/lib/${name}.ts` })), { name: STORE, file: `src/store/${STORE}.ts` }], metafile,
+    const { keys, scripts, work: workers } = await subjectKeys(root, subjects,
+      Object.fromEntries(WORKERS.map(name => [name, path.join(root, 'scripts', 'laws', `${name}.mjs`)])),
+      [...MODULES.map(name => [name, `src/lib/${name}.ts`]), [STORE, `src/store/${STORE}.ts`]].map(([name, file]) => ({ name, file, exports: Object.keys(entered.modules[name]) })),
       [fileURLToPath(import.meta.url), path.join(root, 'scripts', 'laws_kept.mjs')], esbuild)
+    tellWork(folder, workers, fresh)
+    openWork(folder)
     const twins = new Map()
     const places = entries.map(entry => {
       const named = `${entry.subject}\n${entry.name}`
@@ -488,7 +515,8 @@ async function run () {
       twins.set(named, twin + 1)
       return keptFile(keys[entry.subject], entry.name, twin)
     })
-    if (!fresh) order.forEach((index, place) => { kept[place] = keptRun(places[index], root) })
+    const heldNow = new Map()
+    if (!fresh) order.forEach((index, place) => { kept[place] = keptRun(places[index], root, heldNow) })
     // What the processes are handed: a law, or each case of a law over cases, but the kept ones
     const shares = order.flatMap((index, place) => kept[place] ? [] : (entries[index].cases ?? [null]).map((_, part) => ({ place, part })))
     shareCount = shares.length
@@ -517,6 +545,7 @@ async function run () {
       ends[place][part] = result
       const entry = entries[order[place]]
       if (!longest || result.seconds > longest.seconds) longest = { seconds: result.seconds, place, part }
+      if (result.processor > CASE_MOST) over.push({ processor: result.processor, place, part })
       if (ends[place].length === (entry.cases?.length ?? 1) && !ends[place].includes(undefined)) print(place, ends[place])
     }
     if (shares.length === 0) {
@@ -533,6 +562,7 @@ async function run () {
         reads.subject = entries[order[share.place]].subject
         const result = runLaw(entries[order[share.place]], share.part)
         reads.on = false
+        addWork(workRead())
         settle(share, result, [])
       }
       // Laws cut short by a broken case are printed with the cases they ran
@@ -540,7 +570,7 @@ async function run () {
         if (!results[place] && ends[place].includes(null)) print(place, ends[place].filter(Boolean))
       })
     } else {
-      most = await shareOut(entries, order, shares, jobs, folder, settle)
+      most = await shareOut(entries, order, shares, jobs, folder, settle, addWork)
     }
     if (results.filter(Boolean).length !== order.length) throw new Error(`${order.length - results.filter(Boolean).length} of the run's laws never ended`)
     // What the run read that keys each subject, held beside each law it ran that held or waits (a law over cases,
@@ -572,7 +602,8 @@ async function run () {
   // waits its turn, and reads longer than it worked
   console.log(`\n${broken.length > 0 ? `${broken.length} BROKEN, ` : ''}${holding} law${holding === 1 ? ' holds' : 's hold'}${waited ? `, ${waited} waiting` : ''}, in ${seconds} s` +
     `: ${summed('seconds')} s of laws${most > 1 ? ` in ${most} processes` : ''}, ${summed('processor')} s of the processor` +
-    `${keptCount > 0 ? `; ${keptCount} kept, which took ${summed('seconds', results.filter(result => result.kept))} s when run` : ''}`)
+    `${keptCount > 0 ? `; ${keptCount} kept, which took ${summed('seconds', results.filter(result => result.kept))} s when run` : ''}` +
+    `${worked.read > 0 ? `; ${worked.read} runs of the step's model read from kept ones, which took ${worked.seconds.toFixed(1)} s` : ''}`)
   const slowest = results.flatMap((result, place) => result.kept ? [] : [{ seconds: result.seconds, name: named(place) }]).filter(law => law.seconds >= SLOW_FROM)
     .sort((a, b) => b.seconds - a.seconds).slice(0, SLOWEST)
   const short = name => name.length > 120 ? `${name.slice(0, 117)}...` : name
@@ -584,6 +615,10 @@ async function run () {
   const cases = longest && entries[order[longest.place]].cases
   if (longest && shareCount > 1) {
     console.log(`The longest case, ${longest.seconds.toFixed(2)} s: ${cases && cases.length > 1 ? `${longest.part + 1} of ${cases.length} of ` : ''}${short(named(longest.place))}`)
+  }
+  for (const { processor, place, part } of over) {
+    const of = entries[order[place]].cases?.length ?? 1
+    console.log(`Over a minute of the processor in one process, to be split (docs/writing_laws.md), ${processor.toFixed(0)} s: ${of > 1 ? `${part + 1} of ${of} of ` : ''}${short(named(place))}`)
   }
   if (broken.length > 0) {
     console.log(`BROKEN, ${broken.length} law${broken.length === 1 ? '' : 's'}:`)

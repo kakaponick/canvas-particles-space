@@ -2,13 +2,6 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on the mirrors: a law's GLSL cut out of the step or the composite and run in Node beside its JavaScript (`scripts/mirrors/cut.mjs`, `glsl_run.mjs`, `rows.mjs`), and the card's model against the card, newest first.
 
-### The mirrors' rows made faster in Node (2026-12-16)
-- Missing: the reader's names resolved to slots as a text is read, a block's and a call's variables in arrays,
-  and a bench of the rows in the repository (every number of every row both ways, hashed, with its seconds).
-  The rows are an eighth of a fresh `pnpm test`, echoOutrunSky's the most of it.
-- Where: `scripts/mirrors/glsl_run.mjs` (the habit, in its header: what was tried and gained nothing, and how a
-  change to the reader is timed).
-
 ### A composite's part read alone that carried the part read before it (2026-12-12)
 - Missing: a run's `handed` uniforms going back to what `readGlsl` was made with once it ends (or a `fresh`
   run), so a part read alone is alone; a uniform handed to a run now stands in every run after.

@@ -38,6 +38,7 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { SEED, frontOf } from './sheet_front.mjs'
+import { PAIR_TABLES, laidTable, layPairTable } from './sheet_tables.mjs'
 import { sceneOf } from '../laws/stand_in.mjs'
 
 const ANGLES = 256
@@ -47,26 +48,12 @@ const WARP = [8, 4]
 // The echo's bar: a light-time off the reference's by more than this share of the light-time from the blast
 const BAR = 0.02
 
-const PAIRS = [
-  ['two equal holes 5.7 r_s apart', { size: 1, gap: 5.7, slow: 1 }],
-  ['Size 0.5 at 6', { size: 0.5, gap: 6, slow: 1 }],
-  ['two equal holes 5.7 r_s apart, spins (0.3, 0.2, 0.8) and (0, -0.6, 0.5)', { size: 1, gap: 5.7, slow: 1, c1: [0.3, 0.2, 0.8], c2: [0, -0.6, 0.5] }],
-  ['Size 0.7 at 20.8, Light Crossing 3', { size: 0.7, gap: 20.8, slow: 3 }],
-  ['two equal holes 5.7 r_s apart closing at Inspiral 1, Precession 1, the main hole of Spin 0.9', { size: 1, gap: 5.7, slow: 1, c1: [0.886, 0, -0.156], inspiral: 1, precession: 1 }],
-  ['the third held still', { size: 1, gap: 5.7, slow: 1, c1: [0.3, 0.2, 0.8], c2: [0, -0.6, 0.5], still: true }],
-  ['two equal holes 5.7 r_s apart held still, spins 0.9 and 0.7 across the line', { size: 1, gap: 5.7, slow: 1, c1: [0, 0.9, 0], c2: [0.7, 0, 0], still: true }],
-  ['Size 0.7 at 10, spins 0.9 and 0.7 along the turn', { size: 0.7, gap: 10, slow: 1, c1: [0, 0, 0.9], c2: [0, 0, 0.7] }],
-  ['two equal holes 14 r_s apart, spins as the third\'s', { size: 1, gap: 14, slow: 1, c1: [0.3, 0.2, 0.8], c2: [0, -0.6, 0.5] }],
-  ['two equal holes 8 r_s apart', { size: 1, gap: 8, slow: 1 }]
-]
 const BENCH = [
   ['bench-turn', 'the bench\'s: Blast Clock 3 round Size 0.7 at Distance 8, turning', { blast: 3, companionSize: 0.7 }],
   ['bench-spin', 'the bench\'s with the main hole at Spin 0.9 and the second at 0.7', { blast: 3, companionSize: 0.7, blackHoleSpin: 0.9, companionOwnSpin: 0.7 }]
 ]
 export const SHEET_TABLES = [
-  ...PAIRS.flatMap(([said, pair], k) => [['edge', 1, -13], ['face', 0, 0]].map(([on, edge, depth]) => ({
-    name: `p${k}-${on}`, said: `${said}, ${on} on`, pair, edge, depth, far: 75, since: 25
-  }))),
+  ...PAIR_TABLES,
   ...BENCH.map(([name, said, settings]) => ({ name, said, settings }))
 ]
 
@@ -87,81 +74,27 @@ export async function bundle () {
   return folder
 }
 
-// The pair's clock of a pair that closes or precesses, as the mirror rows lay it (movingPairOf, rows.mjs)
-function clockOf (m, input, normal) {
-  const { PAIR_CLOCK } = m.pair_clock
-  const { closingSpan, closingTop, horizonGap } = m.companion
-  const clock = new Float64Array(PAIR_CLOCK.length)
-  if (!(input.inspiral > 0 || input.precession > 0)) return clock
-  const { size, gap } = input
-  const c1 = input.c1 ?? [0, 0, 0]
-  const c2 = input.c2 ?? [0, 0, 0]
-  const closing = 6.4 * input.inspiral * size * (1 + size)
-  clock[PAIR_CLOCK.kepler] = Math.sqrt((1 + size) / 2)
-  clock[PAIR_CLOCK.closing] = closing
-  clock[PAIR_CLOCK.floor] = gap
-  clock[PAIR_CLOCK.gap] = gap
-  clock[PAIR_CLOCK.meet] = horizonGap(size, Math.hypot(...c1), Math.hypot(...c2))
-  clock[PAIR_CLOCK.top] = closingTop(clock[PAIR_CLOCK.kepler], 1, size, clock[PAIR_CLOCK.floor], clock[PAIR_CLOCK.meet])
-  clock[PAIR_CLOCK.merger] = closing > 0 ? closingSpan(gap, clock[PAIR_CLOCK.meet], closing, clock[PAIR_CLOCK.top]) : Infinity
-  clock[PAIR_CLOCK.precess] = 2 * input.precession / 8
-  clock[PAIR_CLOCK.lean] = size * Math.sqrt(2 / (1 + size))
-  clock[PAIR_CLOCK.ratio] = size
-  clock[PAIR_CLOCK.share] = 1
-  clock.set([...c1, ...c2.map(c => size * size * c)], PAIR_CLOCK.own)
-  clock.set(normal, PAIR_CLOCK.base)
-  clock.set([1, 0, 0], PAIR_CLOCK.line)
-  clock.set([...c1, ...c2], PAIR_CLOCK.spins)
-  clock[PAIR_CLOCK.mergedSize] = closing > 0 ? 0.95 * (1 + size) : 0
-  clock.set(normal.map(c => 0.69 * c), PAIR_CLOCK.mergedSpin)
-  return clock
-}
-
 // A table's shape and the pair its shots march through
 export function layTable (m, table) {
+  if (!table.settings) return layPairTable(m, table)
   const E = m.blast_echo_moving
   const { ECHO_PAIR_FRAME: F, echoPairFrame } = m.blast_echo
   const frame = new Float64Array(F.length)
-  let lay
-  let depth
-  let since
-  if (table.settings) {
-    // The bench's frame, laid as the renderer lays it from what `advance` hands it (echo.mjs, the coarse grid's law)
-    const width = 1920
-    const height = 1080
-    const { scene, input } = sceneOf(m, table.settings, { width, height })
-    for (let k = 0; k < 3; k++) scene.advance(1 / 60, input)
-    const c = scene.frame.composite
-    const sky = [width / 2 + (c.skyVanishX - width / 2) * c.skyCenter, height / 2 + (c.skyVanishY - height / 2) * c.skyCenter, Math.max(width, height) / 2]
-    const toward = (x, y) => {
-      const length = Math.hypot(x - sky[0], y - sky[1], sky[2])
-      return [(x - sky[0]) / length, (y - sky[1]) / length, sky[2] / length]
-    }
-    echoPairFrame(frame, ...toward(c.holeX, c.holeY), c.echoMainFar, c.echoMainSize, ...toward(c.companionX, c.companionY), c.echoSecondFar, c.echoSecondSize, c.echoDepth)
-    lay = here => E.echoMovingFrame(frame, c.echoTurnX, c.echoTurnY, c.echoTurnZ, c.lightCrossTime, c.echoFirstSpinX, c.echoFirstSpinY, c.echoFirstSpinZ,
-      c.echoSecondSpinX, c.echoSecondSpinY, c.echoSecondSpinZ, here, c.echoClock)
-    depth = c.echoDepth
-    since = c.echoSince
-  } else {
-    const input = table.pair
-    const first = [-input.gap * input.size / (1 + input.size), 0, table.far]
-    const second = [input.gap / (1 + input.size), 0, table.far]
-    const l1 = Math.hypot(...first)
-    const l2 = Math.hypot(...second)
-    echoPairFrame(frame, ...first.map(c => c / l1), l1, 1, ...second.map(c => c / l2), l2, input.size, table.depth)
-    const rate = input.still ? 0 : Math.sqrt((1 + input.size) / 2) / input.gap ** 1.5
-    const clock = clockOf(m, input, table.edge > 0 ? [0, 1, 0] : [0, 0, 1])
-    const c1 = input.c1 ?? [0, 0, 0]
-    const c2 = input.c2 ?? [0, 0, 0]
-    lay = here => E.echoMovingFrame(frame, 0, table.edge > 0 ? rate : 0, table.edge > 0 ? 0 : rate, input.slow, ...c1, ...c2, here, clock)
-    depth = table.depth
-    since = table.since
+  // The bench's frame, laid as the renderer lays it from what `advance` hands it (echo.mjs, the coarse grid's law)
+  const width = 1920
+  const height = 1080
+  const { scene, input } = sceneOf(m, table.settings, { width, height })
+  for (let k = 0; k < 3; k++) scene.advance(1 / 60, input)
+  const c = scene.frame.composite
+  const sky = [width / 2 + (c.skyVanishX - width / 2) * c.skyCenter, height / 2 + (c.skyVanishY - height / 2) * c.skyCenter, Math.max(width, height) / 2]
+  const toward = (x, y) => {
+    const length = Math.hypot(x - sky[0], y - sky[1], sky[2])
+    return [(x - sky[0]) / length, (y - sky[1]) / length, sky[2] / length]
   }
-  lay(0)
-  const here = E.sheetHere(E.echoSheetShape(new Float64Array(E.ECHO_SHEET.length), frame, depth, since))
-  lay(here)
-  const shape = E.echoSheetShape(new Float64Array(E.ECHO_SHEET.length), frame, depth, since)
-  return { shape, pair: E.sheetPair(new Float64Array(E.LIGHT_PAIR.length), shape) }
+  echoPairFrame(frame, ...toward(c.holeX, c.holeY), c.echoMainFar, c.echoMainSize, ...toward(c.companionX, c.companionY), c.echoSecondFar, c.echoSecondSize, c.echoDepth)
+  const lay = here => E.echoMovingFrame(frame, c.echoTurnX, c.echoTurnY, c.echoTurnZ, c.lightCrossTime, c.echoFirstSpinX, c.echoFirstSpinY, c.echoFirstSpinZ,
+    c.echoSecondSpinX, c.echoSecondSpinY, c.echoSecondSpinZ, here, c.echoClock)
+  return laidTable(E, frame, lay, c.echoDepth, c.echoSince)
 }
 
 if (!isMainThread) {

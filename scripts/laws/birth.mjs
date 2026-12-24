@@ -40,6 +40,10 @@ export default function birth ({ law, waiting }, m) {
   // of thousands of steps, carried by its own program once asked for (scene.preparePast)
   const DRAGGED_FLIGHT = { ...CORNER, gravityInertia: 0.99, baseSpeed: 0.148 }
 
+  // The bodies whose making anew a law waits for (firstGone), and the parts they are run in
+  const GONE_BODIES = 1500
+  const GONE_PARTS = 4
+
   // The span the falls give at `settings` over the defaults, on a view of 1920 x 1080, worked out here from the
   // law: GM is the pull at the field's farthest place r (in r_s, the hole at the middle of the view) times r
   // squared, the pull falling off by Pull Falloff n from Gravity g times the stars' c^2 / (2 S R) at the
@@ -590,10 +594,12 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  law('Below Inertia 1, where one hole pulls a flight toward the camera, every first particle is made anew within the newborn\'s past, on the step\'s model at its own pieces, 1 500 particles of each scene: over Inertia\'s range, a fast and a slow flight, Pull Falloff 1 and 12, the corner, a short Gravity Reach, Far Clock and Relativity 0', DRAGGED, (t, settings) => {
-    const { last, left, span } = firstGone({ ...settings, fieldOrbit: 0 }, {}, 1500, 1)
-    t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps`, left, 0)
-    t.below('the share of the span at which the last was made anew', last / span, 1)
+  law('Below Inertia 1, where one hole pulls a flight toward the camera, every first particle is made anew within the newborn\'s past, on the step\'s model at its own pieces, 1 500 particles of each scene: over Inertia\'s range, a fast and a slow flight, Pull Falloff 1 and 12, the corner, a short Gravity Reach, Far Clock and Relativity 0', goneCases(DRAGGED), ([settings, part]) => firstGone([{ ...settings, fieldOrbit: 0 }, part]), (t, parts) => {
+    for (const settings of DRAGGED) {
+      const { last, left, span } = goneAt(DRAGGED, parts, settings)
+      t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps`, left, 0)
+      t.below('the share of the span at which the last was made anew', last / span, 1)
+    }
   })
 
   law('Below Inertia 1, where every newborn falls from rest toward one hole, each goes up where its fall dragged by Inertia puts it as the past ends, against the fall worked out anew by its own clock (Runge and Kutta\'s fourth order, at Inertia 0 a quadrature of dr / F): born at the end of a step of the past, within 1e-5 of the whole fall\'s time, at its fall\'s speed there within 1e-4 and toward the hole', t => {
@@ -793,10 +799,12 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  law('Where space grows or shrinks, every first particle is made anew within the newborn\'s past but what is bound to a still hole within its turnaround radius (Kottler\'s energy under the barrier its well and angular momentum raise on its way out, which nothing carries off), on the step\'s model at its own pieces with Hubble\'s drag, 1 500 particles of each scene: growing and shrinking, with no flight, Pull Falloff 4 and 12, a push, a second hole, and growing with no pull', EXPANDING, (t, settings) => {
-    const { last, left, bound, span } = firstGone(settings, {}, 1500, 1)
-    t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps but those bound within the turnaround radius, ${bound}`, left - bound, 0)
-    t.below('the share of the span at which the last was made anew', last / span, 1)
+  law('Where space grows or shrinks, every first particle is made anew within the newborn\'s past but what is bound to a still hole within its turnaround radius (Kottler\'s energy under the barrier its well and angular momentum raise on its way out, which nothing carries off), on the step\'s model at its own pieces with Hubble\'s drag, 1 500 particles of each scene: growing and shrinking, with no flight, Pull Falloff 4 and 12, a push, a second hole, and growing with no pull', goneCases(EXPANDING), firstGone, (t, parts) => {
+    for (const settings of EXPANDING) {
+      const { last, left, bound, span } = goneAt(EXPANDING, parts, settings)
+      t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps but those bound within the turnaround radius, ${bound}`, left - bound, 0)
+      t.below('the share of the span at which the last was made anew', last / span, 1)
+    }
   })
 
   // The field the newborn's past leaves at `settings`, on the step's model, against the same field carried three
@@ -1164,6 +1172,8 @@ export default function birth ({ law, waiting }, m) {
   // 60 Hz frame, how fast space carries it from the hole by the scene's clock, in c, and where it stands, in r_s
   function carriedWithin (settings, share) {
     const { scene, input } = sceneOf(m, { ...settings, baseSpeed: 0, gravityInertia: 0, fieldOrbit: 0, numParticles: 100 })
+    // (the newborn's past is none of this law's: run, it was up to 1.7 x 10^7 empty draws of the stand-in a place, 2 to 19 s)
+    Object.defineProperty(scene.frame, 'fieldSettle', { get: () => 0, set: () => {} })
     scene.advance(0, input, false)
     const { frame } = scene
     const step = frame.step
@@ -2679,38 +2689,39 @@ export default function birth ({ law, waiting }, m) {
     return SETTLE_CROSSINGS * edge / seen / SETTLE_SCALE
   }
 
-  // The first particles of `settings`, `particles` of them, carried on the step's model under the numbers of
-  // `stepping` over them, a step at a time for `spans` of the newborn's past at `settings` at most: the step at
-  // which the last of them was made anew, how many were not, and the span
-  function firstGone (settings, stepping, particles, spans) {
-    const born = sceneOf(m, { ...settings, numParticles: particles })
-    born.scene.advance(0, born.input, false)
-    const frame = born.scene.frame
-    const numbers = sceneOf(m, { ...settings, ...stepping, numParticles: particles, fieldEnabled: false })
+  // The first particles of `settings`, GONE_BODIES of them in GONE_PARTS parts, each a case of a law: carried on the
+  // step's model for the newborn's past at `settings` at most. goneCases gives the cases of a list of scenes, firstGone
+  // works one out, and goneAt adds a scene's parts: the step at which the last of them was made anew, how many were
+  // not, how many of those are bound, and the span
+  function goneCases (scenes) {
+    return scenes.flatMap(settings => Array.from({ length: GONE_PARTS }, (_, part) => [settings, part]))
+  }
+  function goneAt (scenes, parts, settings) {
+    const mine = parts.slice(scenes.indexOf(settings) * GONE_PARTS, (scenes.indexOf(settings) + 1) * GONE_PARTS)
+    const sum = key => mine.reduce((total, part) => total + part[key], 0)
+    return { last: Math.max(...mine.map(part => part.last)), left: sum('left'), bound: sum('bound'), span: mine[0].span }
+  }
+  function firstGone ([settings, part]) {
+    const particles = GONE_BODIES
+    const [from, to] = [part, part + 1].map(k => k * particles / GONE_PARTS)
+    const { scene, input } = sceneOf(m, { ...settings, numParticles: particles })
+    scene.advance(0, input, false)
+    const { frame } = scene
+    const numbers = sceneOf(m, { ...settings, numParticles: particles, fieldEnabled: false })
     numbers.scene.advance(0, numbers.input, false)
-    const step = numbers.scene.frame.step
-    const field = frame.field
+    const { step } = numbers.scene.frame
+    const { field } = frame
     const records = new Float64Array(particles * RECORD)
     const speed = new Float32Array(3)
     for (let i = 0, o = 0; i < particles; i++, o += RECORD) {
       bornSpeed(frame.step, field, i, speed, 0)
       records.set([field.x[i], field.y[i], field.z[i], field.speedMultiplier[i], speed[0], speed[1], speed[2], field.alpha[i]], o)
     }
-    const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { past: true })
-    const first = new Uint8Array(particles).fill(1)
-    let left = particles
-    let last = 0
-    const most = spans * frame.fieldSettle
-    for (let s = 0; s < most && left > 0; s++) {
-      model.run(records, particles, 1, SETTLE_SCALE, s, {
-        born: i => {
-          if (!first[i]) return
-          first[i] = 0
-          left--
-          last = s + 1
-        }
-      })
-    }
+    const bornAt = new Int32Array(particles)
+    stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { past: true }).runUntilBorn(records, to, frame.fieldSettle, SETTLE_SCALE, bornAt, { from })
+    const first = bornAt.map((at, i) => i >= from && i < to && at === 0 ? 1 : 0)
+    const left = first.reduce((sum, one) => sum + one, 0)
+    const last = bornAt.reduce((most, at) => Math.max(most, at), 0)
     // Of those left, the ones bound to a lone still hole within its turnaround radius in a growing space, kept in
     // its static frame with Kottler's energy, E^2 / g_0 = F (1 + w_t^2) + w_r^2 / g_0, under the barrier its
     // angular momentum L = r w_t and the well raise on its way out, F (1 + L^2 / r^2) at its highest out to that
@@ -2791,10 +2802,13 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  law('With a second hole where the step keeps the energy, every first particle is made anew within the crossings\' span, on the step\'s model at its own pieces, 1 500 particles of each scene, a spinning pair\'s among them', [...PAIRS.filter(pair => pair.blackHoleSize !== CORNER.blackHoleSize), ...METRIC_PAIRS, ...SPUN_PAIRS], (t, settings) => {
-    const { last, left, span } = firstGone(settings, {}, 1500, 1)
-    t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps`, left, 0)
-    t.below('the share of the span at which the last was made anew', last / span, 1)
+  const KEPT_PAIRS = [...PAIRS.filter(pair => pair.blackHoleSize !== CORNER.blackHoleSize), ...METRIC_PAIRS, ...SPUN_PAIRS]
+  law('With a second hole where the step keeps the energy, every first particle is made anew within the crossings\' span, on the step\'s model at its own pieces, 1 500 particles of each scene, a spinning pair\'s among them', goneCases(KEPT_PAIRS), firstGone, (t, parts) => {
+    for (const settings of KEPT_PAIRS) {
+      const { last, left, span } = goneAt(KEPT_PAIRS, parts, settings)
+      t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps`, left, 0)
+      t.below('the share of the span at which the last was made anew', last / span, 1)
+    }
   })
 
   law('Near either hole alone the two holes\' static metric is the step\'s own law there, Schwarzschild\'s geodesic by the body\'s own clock: -G M / r^2 (1 + 3 L^2 / (c^2 r^2)) along the radius, within a millionth', t => {
