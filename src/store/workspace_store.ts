@@ -1,8 +1,10 @@
 import { create } from 'zustand'
+import type { SimulationPreset } from '../lib/simulation_presets'
+import { BUILT_IN_PRESETS, DEFAULT_PRESET_ID, usePresetStore } from './preset_store'
 import { rowKindOf } from './setting_changes'
 
 // The deck as its user arranged it: the cards kept open and where each stands, the settings pinned to the
-// Bench in their order, the groups folded away. All of it outlasts a reload. A card opened from the bar and
+// Bench of each preset in their order, the groups folded away. All of it outlasts a reload. A card opened from the bar and
 // not kept is a peek: it stands under the bar and leaves when another is opened. Kept, it joins the stack
 // along the nearer edge, where every kept card stays whole and the frame between the stacks stays free for
 // the picture and the next peek; it floats where its user takes it out or asks for that. There are two, a category's
@@ -104,8 +106,12 @@ interface WorkspaceState {
   // The sheet of the mouse, the keys and the hand's settings stands open (?)
   controls: boolean
   sheet: SheetSize
-  // The settings on the Bench, by their keys, in the order their rows stand
+  // The settings on the Bench, by their keys, in the order their rows stand: those of the preset in use
   pinned: readonly string[]
+  // The Bench of every preset that was given one, by the preset's id, the one touched last at the end; and the
+  // preset whose Bench stands (startBenches)
+  benches: Benches
+  benchOf: string
   // The groups folded away, each by its category and its names
   folded: readonly string[]
   // The setting a pointer carries by its grip, for what can take it; null while none is carried
@@ -126,10 +132,12 @@ interface WorkspaceState {
   setHidden: (hidden: boolean) => void
   setControls: (open: boolean) => void
   setSheet: (sheet: SheetSize) => void
-  // Empties the Bench, and puts back what the last emptying took
+  // Empties the Bench, and puts back what the last emptying, or the last Bench laid over it, took
   emptyBench: () => void
   restoreBench: () => void
-  // What the last emptying took off the Bench, until something is pinned again
+  // Lays a whole Bench in place of the one that stands: another preset's, or the one a file brought
+  layBench: (keys: readonly string[]) => void
+  // What was taken off the Bench at once, until something is pinned again or another preset's stands
   benchBefore: readonly string[]
   // The kept cards Close every card put away, with their places, until a card is kept again
   cardsBefore: { open: readonly CardId[], places: Readonly<Record<CardId, CardPlace>> } | null
@@ -147,6 +155,17 @@ const STORAGE_KEY = 'deck-v1'
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const strings = (value: unknown) => Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
+
+// The settings of each preset's Bench, by the preset's id
+export type Benches = Readonly<Record<string, readonly string[]>>
+
+/** A Bench read from storage or a file: a setting a later version renamed or took out leaves it */
+export const readBench = (stored: unknown): readonly string[] => [...new Set(strings(stored))].filter(key => rowKindOf(key) !== null)
+
+// The Benches with one preset's written anew, which goes to the end: the one touched last (lastBench)
+function withBench (benches: Benches, id: string, keys: readonly string[]): Benches {
+  return { ...Object.fromEntries(Object.entries(benches).filter(([of]) => of !== id)), [id]: keys }
+}
 
 // What a stored deck names by a category that has gone into another, by where it stands now: a card opens as
 // that category's, and a group folded away stays folded there. The longer name first
@@ -207,17 +226,19 @@ function read () {
     open,
     // Its own place, or that of the card that went into it
     places: Object.fromEntries(open.map(id => [id, readPlace(places[cards.includes(id) ? id : cards.find(card => nameNow(card) === id) ?? id])])),
-    // A setting a later version renamed or took out leaves the Bench
-    pinned: [...new Set(strings(stored.pinned))].filter(key => rowKindOf(key) !== null),
+    // A deck stored with one Bench for every preset (before 25.12.2026) holds it under "pinned": it stands until
+    // startBenches gives it to the preset in use
+    pinned: readBench(stored.pinned),
+    benches: isRecord(stored.benches) ? Object.fromEntries(Object.entries(stored.benches).map(([id, keys]) => [id, readBench(keys)])) : {},
     folded: [...new Set(strings(stored.folded).map(nameNow))],
     hand: readHand(stored.hand)
   }
 }
 
 function write (state: WorkspaceState) {
-  const { open, places, pinned, folded, hand } = state
+  const { open, places, benches, folded, hand } = state
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ open, places, pinned, folded, hand }))
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ open, places, benches, folded, hand }))
   } catch {
     // Storage blocked: the deck holds until the page reloads
   }
@@ -228,7 +249,10 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     set(patch)
     write(get())
   }
-  const first = typeof window === 'undefined' ? { open: [], places: {}, pinned: [], folded: [], hand: HAND } : read()
+  // The Bench that stands, written as its preset's own
+  const bench = (pinned: readonly string[], benchBefore: readonly string[] = []) =>
+    save({ pinned, benchBefore, benches: withBench(get().benches, get().benchOf, pinned) })
+  const first = typeof window === 'undefined' ? { open: [], places: {}, pinned: [], benches: {}, folded: [], hand: HAND } : read()
   // What opened each peek and the sheet of controls, for the focus to go back to: what was named, or what
   // held the focus as it opened. Where that is gone, or nothing held it, the focus goes to the scene, never
   // to the page's start
@@ -296,6 +320,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     hidden: false,
     controls: false,
     sheet: 'half',
+    benchOf: DEFAULT_PRESET_ID,
     benchBefore: [],
     cardsBefore: null,
     ...first,
@@ -417,12 +442,13 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     setSheet: (sheet) => set({ sheet }),
     emptyBench: () => {
       const { pinned } = get()
-      if (pinned.length > 0) save({ pinned: [], benchBefore: pinned })
+      if (pinned.length > 0) bench([], pinned)
     },
     restoreBench: () => {
       const { benchBefore } = get()
-      if (benchBefore.length > 0) save({ pinned: benchBefore, benchBefore: [] })
+      if (benchBefore.length > 0) bench(benchBefore)
     },
+    layBench: keys => bench(keys, get().pinned),
     setCarried: (carried) => set({ carried }),
     pin: (key, at) => {
       if (rowKindOf(key) === null) return
@@ -431,9 +457,9 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       // The place is counted among the rows as they stood, the carried one still among them
       const held = before.indexOf(key)
       const index = at === undefined ? rest.length : Math.min(Math.max(held >= 0 && held < at ? at - 1 : at, 0), rest.length)
-      save({ pinned: [...rest.slice(0, index), key, ...rest.slice(index)], benchBefore: [] })
+      bench([...rest.slice(0, index), key, ...rest.slice(index)])
     },
-    unpin: (key) => save({ pinned: get().pinned.filter(entry => entry !== key) }),
+    unpin: key => bench(get().pinned.filter(entry => entry !== key), get().benchBefore),
     toggleFold: (id) => {
       const { folded } = get()
       save({ folded: folded.includes(id) ? folded.filter(entry => entry !== id) : [...folded, id] })
@@ -450,6 +476,56 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     }
   }
 })
+
+/** The preset whose Bench was touched last and holds something, beside the one in use: what an empty Bench offers */
+export function lastBench ({ benches, benchOf }: Pick<WorkspaceState, 'benches' | 'benchOf'>): Readonly<SimulationPreset> | null {
+  const presets = [...BUILT_IN_PRESETS, ...usePresetStore.getState().presets]
+  for (const id of Object.keys(benches).reverse()) {
+    const preset = id !== benchOf && benches[id].length > 0 ? presets.find(entry => entry.id === id) : undefined
+    if (preset) return preset
+  }
+  return null
+}
+
+/** Gives a preset a Bench of its own while another's stands: one a file brought with the preset */
+export function giveBench (id: string, keys: readonly string[]) {
+  const state = useWorkspace.getState()
+  if (id === state.benchOf) return state.layBench(keys)
+  useWorkspace.setState({ benches: { [id]: keys, ...state.benches } })
+  write(useWorkspace.getState())
+}
+
+/**
+ * Every preset has a Bench of its own: the one that stands is that of the preset in use, however the preset
+ * came to be in use (its row, the palette, a step taken back, an agent). A preset saved from the settings as
+ * they stand takes the Bench as it stands, and one deleted takes its Bench with it. Call once the stored
+ * settings, and the preset they started from, are back (main.tsx)
+ */
+export function startBenches () {
+  const { pinned, benches } = useWorkspace.getState()
+  const { activeId } = usePresetStore.getState()
+  useWorkspace.setState({
+    benchOf: activeId,
+    pinned: benches[activeId] ?? pinned,
+    benches: benches[activeId] || pinned.length === 0 ? benches : withBench(benches, activeId, pinned)
+  })
+  usePresetStore.subscribe((state, previous) => {
+    if (state.activeId === previous.activeId && state.presets === previous.presets) return
+    const { benches, benchOf, pinned } = useWorkspace.getState()
+    const id = state.activeId
+    const kept = Object.fromEntries(Object.entries(benches)
+      .filter(([of]) => state.presets.some(preset => preset.id === of) || !previous.presets.some(preset => preset.id === of)))
+    // Saved in this very change: its entry is new, or written anew
+    const saved = state.presets.find(preset => preset.id === id)
+    const taken = saved !== undefined && id !== benchOf && !previous.presets.includes(saved)
+    const own = taken ? pinned : kept[id] ?? []
+    useWorkspace.setState({
+      benches: taken ? withBench(kept, id, pinned) : kept,
+      ...(id === benchOf ? {} : { benchOf: id, pinned: own, benchBefore: [] })
+    })
+    write(useWorkspace.getState())
+  })
+}
 
 // The type a carried setting travels under, from a row's grip to the Bench
 export const SETTING_DRAG_TYPE = 'application/x-space-setting'

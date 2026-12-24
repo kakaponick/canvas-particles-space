@@ -246,8 +246,8 @@ preset's place.
 
 ### Card (`deck/card.tsx`)
 A `surface` block as large as what it holds: a `raised` header (its icon, which is the keyboard's handle,
-the name in 600 Label, its count while it is rolled up (the Bench's always), in a slot that is there while
-empty, and `ink-2` icon buttons: roll up, keep, its menu, close), then its rows. A
+the name in 600 Label (after the Bench's, its preset's in 400 `ink-2`), its count while it is rolled up (the
+Bench's always), in a slot that is there while empty, and `ink-2` icon buttons: roll up, keep, its menu, close), then its rows. A
 peek and a floating card are edged all round with a strong hairline; a stack is one column on an edge, its
 cards parted by a strong hairline. A carried card's places are dashed outlines of the two columns, each
 named, the one reached filled with 15% ink, and a 2 px ink line where the card would stand.

@@ -123,13 +123,15 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   it folds as a group does. A Fine Tuning group carries the name of the group it continues, an h4 under Fine
   Tuning's h3. A knob for a number that was a constant goes there, in the category of its effect; the settings
   that set an effect stay in the category itself.
-- **The Bench is the user's own card** (`deck/bench.tsx`): the settings kept at hand for the task, each the
-  row of its category under its full name, in the order the user gives them. A row comes by a drag of its
-  grip, which takes its mark's place while the pointer is on the row or the focus in it, onto the Bench or
-  its button in the bar (`SETTING_DRAG_TYPE`), and is moved by a drag inside the Bench. Every drag has its
-  twin in the row's menu: Add to the Bench, Move up, Move down, Show in its category, Take off the Bench.
+- **The Bench is the user's own card** (`deck/bench.tsx`): the settings kept at hand, each its category's row
+  under its full name, in the user's order. A row comes by a drag of its grip, which takes its mark's place
+  while the pointer is on the row or the focus in it, onto the Bench or its button in the bar
+  (`SETTING_DRAG_TYPE`), and moves by a drag inside it. Every drag has its twin in the row's menu: Add to the
+  Bench, Move up, Move down, Show in its category, Take off the Bench.
   The deck's menu, which holds only what can be done as the deck stands, empties the Bench or closes
-  every card, and puts back what either took.
+  every card, and puts back what either took or Load file laid over.
+- **Every preset has a Bench of its own** (`startBenches`), its name after the card's title: a preset saved
+  takes the one that stands, an empty one offers the last touched. Save file and Copy carry it, a link does not.
 - **A rule of `index.css` that overrides an element's own utilities outweighs them** by a third attribute (two
   tie with a variant utility, which Tailwind writes later), or goes on the element as an arbitrary variant.
   It is judged by the computed style, not a screenshot.

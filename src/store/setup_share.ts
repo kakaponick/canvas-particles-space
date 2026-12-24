@@ -5,9 +5,10 @@
 import { changedSimulationSettings, pickSimulationSettings, readSimulationSettings, type SimulationPreset, type SimulationSettings } from '../lib/simulation_presets'
 import { ownSettings } from './own_settings'
 import { useParticleStore, type ParticleState } from './particle_store'
-import { DEFAULT_PRESET, activePresetOf, usePresetStore } from './preset_store'
+import { DEFAULT_PRESET, activePresetOf, findPresetByName, usePresetStore } from './preset_store'
 import { sayOverScene } from './scene_pointer_store'
 import { noteStep, recordAs } from './setting_history'
+import { giveBench, readBench, useWorkspace } from './workspace_store'
 
 // The part of the address a linked setup travels in: after the hash, so no server ever sees it
 const LINK_PART = 'setup='
@@ -20,8 +21,16 @@ interface SetupFile {
   name: string
   // The settings that stand off the defaults
   settings: Record<string, unknown>
-  // The presets saved in this browser, with the same settings of each
-  presets?: { name: string, settings: Record<string, unknown> }[]
+  // The settings on its Bench, by their keys, where it holds any
+  bench?: readonly string[]
+  // The presets saved in this browser, with the same settings and the Bench of each
+  presets?: { name: string, settings: Record<string, unknown>, bench?: readonly string[] }[]
+}
+
+// A preset's Bench as a file holds it: left out where nothing is on it
+const benchPart = (id: string) => {
+  const bench = useWorkspace.getState().benches[id] ?? []
+  return bench.length > 0 ? { bench } : {}
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -62,16 +71,23 @@ export function copySetupLink () {
  * A preset's settings as it was saved, put on the clipboard as the text of a settings file: readable where it
  * is pasted, its `settings` what window.space.set takes, and kept as a .json it opens by Load file
  */
-export function copyPresetSettings ({ name, settings }: Readonly<SimulationPreset>) {
-  const file: SetupFile = { app: APP, setup: 1, name, settings: changed(settings) }
+export function copyPresetSettings ({ id, name, settings }: Readonly<SimulationPreset>) {
+  const file: SetupFile = { app: APP, setup: 1, name, settings: changed(settings), ...benchPart(id) }
   navigator.clipboard.writeText(JSON.stringify(file, null, 2)).then(
     () => sayOverScene('Settings copied', name),
     () => sayOverScene('The browser kept the clipboard closed')
   )
 }
 
+interface SetupRead {
+  settings: SimulationSettings
+  // Empty where the file names none
+  bench: readonly string[]
+  presets: { name: string, settings: SimulationSettings, bench: readonly string[] }[]
+}
+
 // The settings a text holds, over the defaults; null where the text is no setup
-function readSetup (text: string): { settings: SimulationSettings, presets: { name: string, settings: SimulationSettings }[] } | null {
+function readSetup (text: string): SetupRead | null {
   let stored: unknown
   try {
     stored = JSON.parse(text)
@@ -84,10 +100,10 @@ function readSetup (text: string): { settings: SimulationSettings, presets: { na
   if (!settings) return null
   const presets = Array.isArray(stored.presets)
     ? stored.presets.flatMap(entry => isRecord(entry) && typeof entry.name === 'string' && isRecord(entry.settings)
-      ? [{ name: entry.name, settings: readSimulationSettings(entry.settings, DEFAULT_PRESET.settings) }]
+      ? [{ name: entry.name, settings: readSimulationSettings(entry.settings, DEFAULT_PRESET.settings), bench: readBench(entry.bench) }]
       : [])
     : []
-  return { settings: readSimulationSettings(settings, DEFAULT_PRESET.settings), presets }
+  return { settings: readSimulationSettings(settings, DEFAULT_PRESET.settings), bench: readBench(stored.bench), presets }
 }
 
 /**
@@ -132,13 +148,14 @@ function takeLinkedSetup (standing: boolean) {
 /** Saves the settings as they stand, and the presets saved in this browser, as a file */
 export function exportSetup () {
   const { presets } = usePresetStore.getState()
-  const name = activePresetOf(usePresetStore.getState()).name
+  const { id, name } = activePresetOf(usePresetStore.getState())
   const file: SetupFile = {
     app: APP,
     setup: 1,
     name,
     settings: changed(current()),
-    ...(presets.length > 0 ? { presets: presets.map(preset => ({ name: preset.name, settings: changed(preset.settings) })) } : {})
+    ...benchPart(id),
+    ...(presets.length > 0 ? { presets: presets.map(preset => ({ name: preset.name, settings: changed(preset.settings), ...benchPart(preset.id) })) } : {})
   }
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }))
@@ -148,7 +165,10 @@ export function exportSetup () {
   sayOverScene('Settings saved to a file', presets.length > 0 ? `with ${presets.length} saved ${presets.length === 1 ? 'preset' : 'presets'}` : '')
 }
 
-/** Reads a file exportSetup wrote: its settings become the scene's, as one step, and its presets join the saved */
+/**
+ * Reads a file exportSetup wrote: its settings become the scene's, as one step, its Bench the one that stands
+ * (Put the Bench back brings yours again), and its presets join the saved, each with its Bench
+ */
 export async function importSetup (file: File) {
   const read = readSetup(await file.text())
   if (!read) {
@@ -156,7 +176,14 @@ export async function importSetup (file: File) {
     return
   }
   recordAs(`the import of ${file.name}`, () => useParticleStore.setState(read.settings as Partial<ParticleState>))
+  if (read.bench.length > 0) useWorkspace.getState().layBench(read.bench)
+  const before = usePresetStore.getState().presets
   const added = usePresetStore.getState().addPresets(read.presets)
+  const { presets } = usePresetStore.getState()
+  for (const { name, bench } of read.presets) {
+    const preset = findPresetByName(presets, name)
+    if (preset && bench.length > 0 && !before.includes(preset)) giveBench(preset.id, bench)
+  }
   sayOverScene('Settings loaded', added > 0 ? `and ${added} ${added === 1 ? 'preset' : 'presets'}; Ctrl+Z brings yours back` : 'Ctrl+Z brings yours back')
 }
 

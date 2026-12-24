@@ -3,6 +3,7 @@ import {
 } from 'react'
 import { ChevronDown, ChevronUp, Ellipsis, Pin, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useBenchName } from '../../hooks/use_bench_name'
 import { useViewport } from '../../hooks/use_viewport'
 import { useParticleStore } from '../../store/particle_store'
 import { changesOf } from '../../store/setting_changes'
@@ -76,6 +77,11 @@ function CardCount ({ id, rolled }: { id: CardId, rolled: boolean }) {
   // says the Bench's: said once
   const shown = rolled ? (id === BENCH_CARD ? pinned : count) : 0
   return <span aria-hidden="true" className="w-[3ch] shrink-0 text-right font-mono text-micro tabular-nums text-ink-2">{shown > 0 ? shown : ''}</span>
+}
+
+// Whose Bench it is, after its card's name
+function BenchOwner () {
+  return <span className="ml-1.5 font-normal text-ink-2">{useBenchName()}</span>
 }
 
 // A finger's target under 768 px and under a finger, its width in pixels: in rem, text set large pushed the
@@ -448,7 +454,7 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
         >
           <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
         </button>
-        <h2 className="min-w-[3rem] flex-1 truncate text-label font-semibold leading-5">{title}</h2>
+        <h2 className="min-w-[3rem] flex-1 truncate text-label font-semibold leading-5">{title}{id === BENCH_CARD && <BenchOwner />}</h2>
         <CardCount id={id} rolled={rolled} />
         {mode === 'sheet' && (
           <>

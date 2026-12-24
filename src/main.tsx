@@ -4,10 +4,12 @@ import App from './app'
 import { startSettingsPersistence } from './store/settings_persistence'
 import { startSettingHistory } from './store/setting_history'
 import { applyLinkedSetup } from './store/setup_share'
+import { startBenches } from './store/workspace_store'
 import { startPanelScroll } from './lib/panel_scroll'
 import './index.css'
 
 startSettingsPersistence()
+startBenches()
 startSettingHistory()
 applyLinkedSetup()
 startPanelScroll()

@@ -759,7 +759,7 @@ function BenchButton ({ named }: { named: boolean }) {
       tabIndex={-1}
       aria-expanded={shown}
       aria-label={`Bench: ${count} ${count === 1 ? 'setting' : 'settings'} kept at hand`}
-      title={carrying ? 'Drop to put it on the Bench' : 'Bench: the settings you keep at hand'}
+      title={carrying ? 'Drop to put it on the Bench' : 'Bench: the settings you keep at hand for this preset'}
       onClick={event => toggleCard(BENCH_CARD, event.currentTarget)}
       onDragOver={(event) => {
         if (!carriesSetting(event)) return

@@ -1,7 +1,8 @@
 import { memo, useRef, useState, type DragEvent as ReactDragEvent } from 'react'
 import { Bookmark } from 'lucide-react'
+import { useBenchName } from '../../hooks/use_bench_name'
 import { rowKindOf } from '../../store/setting_changes'
-import { SETTING_DRAG_TYPE, useWorkspace } from '../../store/workspace_store'
+import { SETTING_DRAG_TYPE, lastBench, useWorkspace } from '../../store/workspace_store'
 import type { SimulationColorKey, SimulationShapeKey, SimulationSliderKey, SimulationSwitchKey, SimulationTextKey } from '../../lib/simulation_specs'
 import SettingSlider from '../controls/setting_slider'
 import SettingColor from '../controls/setting_color'
@@ -12,7 +13,8 @@ import SettingSwitch from '../controls/setting_switch'
 // their user made. A setting comes here carried by its row's grip, dropped on the list or on the bar's
 // button, or by Add to the Bench in its row's menu; here its row is carried the same way to another place in the list,
 // and its menu moves it and takes it off. Each row is the setting's own control, so the Bench and the
-// category show one value
+// category show one value. Every preset has a Bench of its own (startBenches of workspace_store.ts), named in
+// the card's header; an empty one offers the settings of the Bench touched last
 
 // One setting away from its category, as the control its kind takes: on the Bench named in full, since its
 // category is not round it; in Changed, under its category's name, as its card names it
@@ -44,8 +46,33 @@ function landing (list: HTMLElement, clientY: number) {
   return { index: rows.length, top: last ? last.bottom - box.top + list.scrollTop : 8 }
 }
 
+// Brings the settings of the Bench touched last to an empty one, whose rows then take the focus the button held
+function TakeBench () {
+  const benches = useWorkspace(state => state.benches)
+  const benchOf = useWorkspace(state => state.benchOf)
+  const from = lastBench({ benches, benchOf })
+  if (!from) return null
+  const count = benches[from.id].length
+  return (
+    <button
+      type="button"
+      title={`Copies the ${count} ${count === 1 ? 'setting' : 'settings'} of that Bench here, their values as they stand`}
+      onClick={(event) => {
+        const list = event.currentTarget.closest('[data-bench]')
+        useWorkspace.getState().layBench(benches[from.id])
+        requestAnimationFrame(() => list?.querySelector<HTMLElement>('[data-bench-row] :is(button, input, [tabindex="0"]):not([tabindex="-1"])')?.focus({ preventScroll: true }))
+      }}
+      className="flex h-7 max-w-full items-center border border-rule-strong px-2 text-micro font-medium text-ink-2 transition-colors duration-100 hover:border-ink-2 hover:text-ink max-md:h-11"
+    >
+      <span className="truncate">{`Take the Bench of ${from.name}`}</span>
+      <span aria-hidden="true" className="ml-1.5 shrink-0 font-mono tabular-nums">{count}</span>
+    </button>
+  )
+}
+
 function Bench () {
   const pinned = useWorkspace(state => state.pinned)
+  const name = useBenchName()
   const carrying = useWorkspace(state => state.carrying !== null)
   const listRef = useRef<HTMLDivElement>(null)
   // Where the carried row would land, as the line's place down the list; null while none is over it
@@ -79,11 +106,12 @@ function Bench () {
           // An empty Bench says how a setting comes to it
           <div className={`mx-4 flex flex-col items-center gap-2 border border-dashed px-4 py-6 text-center transition-colors duration-100 ${carrying ? 'border-ink bg-ink/10' : 'border-rule-strong'}`}>
             <Bookmark aria-hidden="true" className="h-4 w-4 text-ink-3" strokeWidth={1.75} />
-            <p className="text-label text-ink">Nothing on the Bench yet</p>
+            <p className="text-label text-ink">{`Nothing on the Bench of ${name} yet`}</p>
             <p className="text-micro leading-4 text-ink-3">
               <span className="[@media(pointer:coarse)]:hidden">Drag a setting here by the grip at the start of its row, or right-click it and choose Add to the Bench.</span>
               <span className="hidden [@media(pointer:coarse)]:inline">Press and hold a setting and choose Add to the Bench.</span>
             </p>
+            <TakeBench />
           </div>
         )
         : pinned.map(key => <BenchRow key={key} settingKey={key} />)}
