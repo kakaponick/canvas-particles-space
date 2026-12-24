@@ -209,7 +209,7 @@ the stamp and the flows stepped by `--rate 60`), µs a frame at a width in CSS p
 | a flow's Size | Flow A 1.8, 6 000 particles | flows | 160: 15 012; 176: 17 981; in slices (F24) 160: 15 295, 168: 16 595 | 168 |
 | Particle Size | 3D, the defaults | stamp | 4: 52 | 4, the picture's |
 | Min Size | 3D | stamp | 48: 2 904; 64: 5 146; 80: 7 882 | 64, a third of the frame (below) |
-| Size Spread | 3D, the defaults | stamp | not read at 3.74 | 3.74, its own range |
+| Size Spread | 3D, the defaults | stamp | not read at 3.74 | 3.74, the picture's |
 | Beam Width | Beams, Beam Run 6 | photons | 2 400: 298 | the reach |
 | Path Arrow, Turn Arrow Head, Ring Head | their lines | marks | 2 400: under the clock | the reach |
 | Orbiting Star Size | 8 stars | orbits | 2 400: 13 503; in slices (F24) 13 895 | the reach |

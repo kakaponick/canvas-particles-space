@@ -48,6 +48,12 @@ export default function ends ({ law }, m) {
 
   const defaults = m.particle_store.useParticleStore.getState()
 
+  law('Size\'s bottom is a particle under a CSS pixel at Zoom\'s top, so every zoom can draw the field in points', t => {
+    // The stamp's width is Size at the hole's depth times Zoom (stroke_shaders.ts), and under a pixel it lays the
+    // light over the pixel: narrower is only dimmer
+    t.below('CSS pixels wide at the hole\'s depth', specs.particleSize.min * specs.cameraZoom.max, 1)
+  })
+
   law('Follow Damping\'s top is where the hole\'s place 2 s after a step of the cursor moves by under a quarter as the damping doubles, at the default stiffness', t => {
     // The page's spring at 60 Hz frames, solved in closed form, so any frame rate gives the same; a still 2 s
     // in is the picture's measure, as for the knobs read off stills (simulation_specs.ts)

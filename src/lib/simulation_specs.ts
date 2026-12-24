@@ -504,12 +504,14 @@ export const SIMULATION_SETTING_SPECS = {
     // (1 - 0.5^(1/20)), and a higher power leaves only the base share, which Speed Variance already sets
     speedVarianceTail: spec('Speed Tail', 1, 20, 0.1, plain(1), 'Higher: fewer of the fastest particles', { default: 5, gate: ['fieldEnabled', 'speedVariance'] }),
     trailIntensity: curved(spec('Trail Fade', 0, 1, 0.01, share(0), 'Higher: shorter trails', { default: 0.15, gate: ['fieldEnabled'] }), 2),
-    // Ends: 0.3, where the picture stops: 0.15 moves the frame 15% as much as the default to 0.3 does; 4,
-    // where the picture stops: a particle is a body Size wide at the hole's depth, so from 5 the camera stands
+    // Ends: 0.01, where the picture stops: Zoom widens a particle with the rest, and at its top, 56, that is 0.56
+    // CSS px, under a pixel, where the stamp keeps the pixel and spreads the light over it, so a narrower particle
+    // is only dimmer, as Light Energy makes it (law: scripts/laws/ends.mjs); 4, where the picture stops: a
+    // particle is a body Size wide at the hole's depth, so from 5 the camera stands
     // within the nearest bodies' radius in some frames and the frame is white (5 white at 1 s, 6 at 116 of 255
     // at another second; 1080p stills at the defaults). The strokes' stamp at 4: 52 us (bench.mjs passes
     // --rate 60 --readback 8 at 1080p on an RTX 3070; docs/frame_cost.md)
-    particleSize: curved(spoken(spec('Size', 0.3, 4, 0.05, px(2), 'Width at the hole\'s depth', { default: 1.5, gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Size'), 3),
+    particleSize: curved(spoken(spec('Size', 0.01, 4, 0.01, px(2), 'Width at the hole\'s depth', { default: 1.5, gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Size'), 3),
     // Ends: 0, nature's: the least footprint is the stamp's pixel, under which a disc's light is spread over
     // it; 64, frame time: there, seen from the default camera, where the far particles take it, the strokes' stamp alone
     // takes 5.1 ms, a third of a 60 Hz frame (2.9 at 48, 7.9 at 80), strokes a 60 Hz frame long at the default
@@ -517,8 +519,8 @@ export const SIMULATION_SETTING_SPECS = {
     // 3070; docs/frame_cost.md, the decision of 12.12.2026). The picture still moves past 59: 118 moves the frame
     // 36% as much as the default to 59 does (1080p stills)
     particleSizeMin: curved(spoken(spec('Min Size', 0, 64, 0.05, px(2), 'Least width drawn, its light kept', { default: 0, real: 0, gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Min Size'), 3),
-    // Ends: 0, alike; 3.74, its own range: the widths it spreads reach Size's whole range (0.3 to 4 px) from
-    // any Size, log2(4 / 0.3) = 3.737
+    // Ends: 0, alike; 3.74, where the picture stops: from there the few widest bodies cover the frame, 5% of it
+    // burnt to white at 3.74, 15% at 4.5, 29% at 5.5 and 86% at 7.48 (1080p stills at the defaults)
     particleSizeSpread: curved(spoken(spec('Size Spread', 0, 3.74, 0.01, plain(2), 'How much the particles differ in width', { default: 0.5, gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Size Spread'), 2),
     // Ends: 50, where the picture stops: 12.5 moves the frame 14% as much as the default to 50 does; 10 000,
     // where the picture stops: 20 000 moves the frame 5% as much as the default to 5 000 does
