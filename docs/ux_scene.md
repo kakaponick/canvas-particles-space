@@ -184,6 +184,9 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
 
 ## The camera's moves
 
+- **A hand moves the camera by its settings**: whatever it does is a write of Orbit Angle, Elevation and their like, so
+  the Camera card shows where the camera stands as it moves. A turn laid over the settings, which no row shows, is
+  the scene's own motion alone (Auto Orbit, Hand Float).
 - **A move asked for in one go is eased** (`startEase`), over 300 ms out of an exponential: Home, a side's
   view, a step of the cluster's turn, the hole framed. The cluster's plus and minus and a double click ride
   the wheel's zoom. Under reduced motion each lands at once. The arrow keys, I J K L and the keys' plus and
@@ -212,11 +215,16 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   Escape puts it back with the drag. What it had turned on top of Orbit Angle, which the scene carries and no
   setting holds, the scene says (`scene.spun`), and it is counted in the turn and in a side's
   angle. A slide, a zoom, Home and the hole framed leave it turning.
-- **Camera Follows Cursor turns the camera with no button held**, on top of its settings, which a drag, a key, a
-  side and Home go on writing: only what they write is a step of the view's history. The cursor's place is the
-  mouse's or a pen's while the canvas has its moves (`placeCursor`), so a drag carried on over the UI carries the camera on;
-  a cursor resting on the UI or out of the window leaves the camera where it came to, and a finger turns it by its
-  drag alone. Under reduced motion the camera is with the cursor at once.
+- **Mouse Look is a game's camera** (`takeMouse`, `lookTurn`): under the pointer's lock, the cursor gone, every move of
+  the mouse turns Orbit Angle and Elevation at once and with no end, 0.12° a pixel times Mouse Look Pace, and moves
+  no other setting but Auto Orbit, which gives way. The camera looks the way the mouse goes, down in the hole too, where
+  a drag takes the sky the other way; Invert Vertical Drag turns up and down round.
+  - The switch turned on takes the mouse, and with it on so does any click on the scene, in place of what a click does
+    there. Escape, the switch, a pause, the window left and the focus gone from the scene (the palette, a card) free it.
+    The browser refuses it for 1.25 s after Escape: the page asks again by itself once that is over.
+  - While it has the mouse a hole that follows the cursor goes to the middle of the view, the wheel zooms about the
+    middle, the scene's keys work, a press does nothing and no hint stands over the picture.
+  - One hold of the mouse is one step of the view's history, however long it rests.
 - **Looking round is the view's own history, apart from the setup's** (`byHand`, `viewBack` and `viewAgain`
   of `setting_history.ts`). What the hand on the scene writes into the view's settings (`VIEW_KEYS`,
   `setting_changes.ts`: those Home puts back, and Auto Orbit) is a step of the view, however it came: a drag,
@@ -256,7 +264,8 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   the camera is carried. The gizmo's is grab.
 - **The hand's own settings stand under the sheet of controls' lists** (`controls_sheet.tsx`; `Hand`,
   `workspace_store.ts`), rows like a card's, kept with the deck: Turn Pace, Zoom Pace, Descent Look Pace and Descent Pace, 0.25× to 4× of the
-  page's own; Invert Vertical Drag and Invert Zoom; Trackpad; Glide; Single-key Shortcuts. Turn Pace is the
+  page's own; Invert Vertical Drag and Invert Zoom; Trackpad; Glide; Single-key Shortcuts. Mouse Look and Mouse Look
+  Pace, the hand's too, stand in the Camera card under the angles they turn. Turn Pace is the
   scene's drag alone, Zoom Pace the wheel's and a trackpad's pinch, in a descent too; Descent Look Pace is the turn the
   camera makes by itself after the sky, Descent Pace the way it goes by itself.
 

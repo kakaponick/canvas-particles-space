@@ -72,6 +72,8 @@ interface ScenePointerState {
   // The handle a resting pointer is on or a hand drags, and whether a hand drags it
   handle: Handle
   handling: boolean
+  // Mouse Look has the mouse: it turns the camera, and no cursor is on the scene
+  looking: boolean
   // A carried hole holds on to the middle of the frame across (its x) or down (its y): the guides show
   snapX: boolean
   snapY: boolean
@@ -112,6 +114,7 @@ export const useScenePointerStore = create<ScenePointerState>()(() => ({
   handles: false,
   handle: '',
   handling: false,
+  looking: false,
   snapX: false,
   snapY: false,
   used: typeof localStorage === 'undefined' ? { ...NOT_USED } : readUsed(),

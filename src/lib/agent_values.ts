@@ -29,8 +29,7 @@ export const FILMED_KEYS: readonly string[] = FILM_SETTING_KEYS
 // The cursor's switches as a film holds them, and what moves the same thing there
 export const NO_CURSOR: Readonly<Record<string, boolean>> = Object.fromEntries(CURSOR_SETTING_KEYS.map(key => [key, false]))
 const INSTEAD_OF_CURSOR: Record<typeof CURSOR_SETTING_KEYS[number], string> = {
-  blackHoleFollowing: 'move the black hole with blackHoleX and blackHoleY',
-  cameraFollowing: 'turn the camera with cameraYaw and cameraPitch'
+  blackHoleFollowing: 'move the black hole with blackHoleX and blackHoleY'
 }
 /** Refuses a switch of the cursor's where a film moves things, named as `where`, with what to move instead */
 export function refuseCursor (key: string, where = key) {

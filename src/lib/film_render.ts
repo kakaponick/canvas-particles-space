@@ -185,9 +185,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     settings: plan.settings,
     reducedMotion: false,
     // The viewer's tilt of a phone in the film mode (setTilt); a render has none, and every frame is its own
-    tilt: { x: 0, y: 0 },
-    // A film has no cursor
-    cursor: { x: 0, y: 0 }
+    tilt: { x: 0, y: 0 }
   }
   const made = makeFilmScene(plan, input)
   if (typeof made === 'string') fail(`WebGL 2 is not available, so a film cannot be drawn. ${made}`)

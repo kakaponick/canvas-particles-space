@@ -12,7 +12,8 @@ import SliderControl from './controls/slider_control'
 
 const pace = (value: number) => `${value.toFixed(2)}×`
 
-// The paces of the hand and its switches: what each is called, and what it does in one line
+// The paces of the hand and its switches: what each is called, and what it does in one line. Mouse Look and its pace
+// stand in the Camera card, by the two angles they turn (settings_body.tsx)
 type Pace = 'orbit' | 'zoom' | 'look' | 'descent'
 const PACES: readonly { key: Pace, label: string, hint: string }[] = [
   { key: 'orbit', label: 'Turn Pace', hint: 'How far a drag turns the camera' },
@@ -20,7 +21,7 @@ const PACES: readonly { key: Pace, label: string, hint: string }[] = [
   { key: 'look', label: 'Descent Look Pace', hint: 'How fast the camera turns itself down there' },
   { key: 'descent', label: 'Descent Pace', hint: 'How fast Go down and Fall inside go' }
 ]
-const SWITCHES: readonly { key: Exclude<keyof Hand, Pace>, label: string, hint: string }[] = [
+const SWITCHES: readonly { key: Exclude<keyof Hand, Pace | 'mouse' | 'mouseLook'>, label: string, hint: string }[] = [
   { key: 'invertOrbit', label: 'Invert Vertical Drag', hint: 'A drag up tips the camera down' },
   { key: 'invertZoom', label: 'Invert Zoom', hint: 'The wheel away from you zooms out' },
   { key: 'trackpad', label: 'Trackpad', hint: 'Two fingers slide the view; a pinch zooms' },

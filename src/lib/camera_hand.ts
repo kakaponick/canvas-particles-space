@@ -27,6 +27,10 @@ export interface Pan {
 const ZOOM_GRAIN = 1000
 const PAN_GRAIN = 1000
 const TURN_GRAIN = 10
+// Mouse Look: the degrees a CSS pixel of the mouse's way turns the camera by at its pace of 1, 750 to a quarter turn, and
+// the finer grain a turn that slow is written on
+const LOOK_DEGREES_PER_PIXEL = 0.12
+const LOOK_GRAIN = 100
 const MOVE_GRAIN = 100
 
 const held = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high)
@@ -46,9 +50,9 @@ const fitPan = (radii: number) => {
 export const wrapDegrees = (degrees: number) => ((degrees + 180) % 360 + 360) % 360 - 180
 
 /** The orbit's angle and the elevation, which both go round, on the hand's grain */
-export function fitTurn (yaw: number, pitch: number, out: { cameraYaw: number, cameraPitch: number }) {
-  out.cameraYaw = Math.round(wrapDegrees(yaw) * TURN_GRAIN) / TURN_GRAIN
-  out.cameraPitch = Math.round(wrapDegrees(pitch) * TURN_GRAIN) / TURN_GRAIN
+export function fitTurn (yaw: number, pitch: number, out: { cameraYaw: number, cameraPitch: number }, grain = TURN_GRAIN) {
+  out.cameraYaw = Math.round(wrapDegrees(yaw) * grain) / grain
+  out.cameraPitch = Math.round(wrapDegrees(pitch) * grain) / grain
 }
 
 /**
@@ -56,6 +60,18 @@ export function fitTurn (yaw: number, pitch: number, out: { cameraYaw: number, c
  * the way the hand goes. Read as a gesture begins, so a drag over a pole does not turn back on itself
  */
 export const uprightAt = (pitch: number) => Math.abs(wrapDegrees(pitch)) > 90 ? -1 : 1
+
+/**
+ * Mouse Look: Orbit Angle and Elevation (`at`, degrees) turned by the mouse's way of `x`, `y` CSS pixels, right and down.
+ * The camera looks the way the mouse goes, upside down too, round and over the poles with no end
+ */
+export function lookTurn (at: { cameraYaw: number, cameraPitch: number }, x: number, y: number) {
+  at.cameraYaw = wrapDegrees(at.cameraYaw + x * LOOK_DEGREES_PER_PIXEL * uprightAt(at.cameraPitch))
+  at.cameraPitch = wrapDegrees(at.cameraPitch + y * LOOK_DEGREES_PER_PIXEL)
+}
+
+/** The two angles as Mouse Look writes them */
+export const fitLook = (at: { cameraYaw: number, cameraPitch: number }, out: { cameraYaw: number, cameraPitch: number }) => fitTurn(at.cameraYaw, at.cameraPitch, out, LOOK_GRAIN)
 
 /** A move of the camera across its own axes, radii, inside its slider's range */
 export function fitMove (radii: number) {

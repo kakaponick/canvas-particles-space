@@ -185,18 +185,8 @@ export const FULL_TURN = Math.PI * 2
 const SWAY_OVERTONE = 2.3
 const sway = (seconds: number, rate: number, phase: number, tremor: number) => (Math.sin(rate * seconds + phase) + tremor * Math.sin(SWAY_OVERTONE * rate * seconds + 2 * phase)) / (1 + tremor)
 
-// What the cursor adds to the camera under Camera Follows Cursor: its turn round the hole and above it, radians, and
-// the move across its own axes, scene units, that keeps the hole where the camera sees it (orbitShift)
-export interface CursorTurn {
-  yaw: number
-  pitch: number
-  right: number
-  up: number
-  in: number
-}
-
 // What a frame lays of the camera (Camera of scene.ts holds it): its turn, elevation, roll and head in radians,
-// its move right, up and in in scene units, and the point it circles; and what of the turn and the move is the cursor's
+// its move right, up and in in scene units, and the point it circles
 export interface CameraLaid {
   yaw: number
   pitch: number
@@ -207,71 +197,33 @@ export interface CameraLaid {
   moveUp: number
   moveIn: number
   pivot: number
-  cursor: CursorTurn
 }
 
 // The camera's numbers the scene carries from one frame to the next (its `view`): the radians Auto Orbit has
-// turned it, the circle's angle last frame in degrees (-1e9 before the first), how fast it swings, smoothed, and
-// where the camera has come to after the cursor, as the cursor's place is counted
+// turned it, the circle's angle last frame in degrees (-1e9 before the first) and how fast it swings, smoothed
 export interface CameraHeld {
   spin: number
   circle: number
   swing: number
-  cursorX: number
-  cursorY: number
-}
-
-// Nearer the cursor than this, in halves of the frame, the camera has come to it: a five hundredth of a degree at
-// Follow Aside's end. So a camera let go of comes back to its settings whole, and its turn costs nothing again
-const CURSOR_THERE = 1e-5
-const towardCursor = (from: number, goal: number, share: number) => Math.abs(goal - from) < CURSOR_THERE ? goal : from + (goal - from) * share
-
-/**
- * Camera Follows Cursor: the camera goes round the hole after the cursor, whose place `cursor` counts from the
- * frame's middle (SceneInput), to the side the cursor is on by Follow Aside and up by Follow Rise at the frame's
- * edge. It covers all but 1 / e of what is left in Follow Lag seconds, at any frame rate, and at once under reduced motion,
- * where the hand alone moves it. Switched off, or on its way down into the hole (isDescending of descent_camera.ts),
- * it goes back to its settings the same way
- */
-function layCursorTurn (
-  out: CursorTurn, view: CameraHeld, state: SimulationSettings, dt: number, reducedMotion: boolean,
-  cursor: { x: number, y: number }
-) {
-  const follows = state.cameraFollowing && !(state.cameraFall > 0 && state.blackHoleSize > 0)
-  if (!follows && view.cursorX === 0 && view.cursorY === 0) {
-    out.yaw = 0
-    out.pitch = 0
-    return
-  }
-  const lag = state.cameraFollowLag
-  const share = reducedMotion || lag <= 0 ? 1 : -Math.expm1(-dt / lag)
-  view.cursorX = towardCursor(view.cursorX, follows ? cursor.x : 0, share)
-  view.cursorY = towardCursor(view.cursorY, follows ? cursor.y : 0, share)
-  // The camera stands to the right of the hole at a turn below 0 (cameraTurn: a positive one carries the near side right)
-  out.yaw = -state.cameraFollowAside * DEGREE * view.cursorX
-  out.pitch = state.cameraFollowRise * DEGREE * view.cursorY
 }
 
 /**
  * Lays a frame's camera into `laid` and its pose into `pose`, `dt` seconds after the last: `time` the scene's
  * clock, `pivot` the depth it circles, and its moves' unit from `shadowRadius` (the hole at its full size, 0
- * with none), the frame's `shortSide` and its middle `centerX`, `centerY`, CSS pixels; `cursor` where the cursor
- * stands (layCursorTurn) and `hole` where the hole does, CSS pixels.
+ * with none), the frame's `shortSide` and its middle `centerX`, `centerY`, CSS pixels.
  */
 export function layCamera (
   laid: CameraLaid, view: CameraHeld, pose: Float64Array, state: SimulationSettings, dt: number,
   reducedMotion: boolean, time: number, pivot: number, shadowRadius: number, shortSide: number, centerX: number,
-  centerY: number, cursor: { x: number, y: number }, hole: { x: number, y: number }
+  centerY: number
 ) {
   // The field is stepped in space and seen by a camera that circles the point at the black hole's depth on
   // the line of flight. The camera's turn and elevation, in radians, then where it stands and looks beyond its
   // circle: its roll and the turn of its head, in radians, and its move right, up and in, in scene units.
   // Things have their places in the scene; the pose is how they are seen
   view.spin = (view.spin + state.cameraSpin * DEGREE * dt) % FULL_TURN
-  const byCursor = laid.cursor
-  layCursorTurn(byCursor, view, state, dt, reducedMotion, cursor)
-  const yaw = state.cameraYaw * DEGREE + view.spin + byCursor.yaw
-  const pitch = state.cameraPitch * DEGREE + byCursor.pitch
+  const yaw = state.cameraYaw * DEGREE + view.spin
+  const pitch = state.cameraPitch * DEGREE
   // Camera Bank: the camera leans into a swing round the hole, by degrees for each degree a second it
   // swings, the swing smoothed over Bank Lag seconds and counted up to Bank Limit degrees a second, so a
   // whip leans no further than a fast turn; a turn of more than Cut at Turn in one frame is a cut and
@@ -279,7 +231,7 @@ export function layCamera (
   // steady leans the same after a second at any frame rate; the first step, with no circle before it,
   // swings at Auto Orbit's own pace, and a turn is read the short way round, so Auto Orbit's spin coming
   // round past a whole turn is no cut
-  const circle = state.cameraYaw + (view.spin + byCursor.yaw) / DEGREE
+  const circle = state.cameraYaw + view.spin / DEGREE
   if (dt > 0) {
     const turn = view.circle > -1e8 ? ((circle - view.circle) % 360 + 540) % 360 - 180 : state.cameraSpin * dt
     const swing = Math.abs(turn * DEGREE) > state.cameraCutTurn ? 0 : Math.max(-state.cameraBankMax, Math.min(turn / dt, state.cameraBankMax))
@@ -297,19 +249,9 @@ export function layCamera (
   const lookPitch = (state.cameraLookPitch + state.cameraFloatUp * hand * sway(time, 0.7 * pace, 0.5, tremor)) * DEGREE
   // The moves are in radii of the hole at its full size, or of the lattice's stand-in without one
   const moveUnit = (shadowRadius > 0 ? shadowRadius : state.gridLatticeUnit * shortSide) * pivot / Math.max(centerX, centerY)
-  // The cursor's turn circles the hole wherever the hole stands, as the hand's does (orbitShift): its place from the
-  // point the camera circles, in scene units, is its place from the vanishing point (layHolePulls)
-  if (byCursor.yaw !== 0 || byCursor.pitch !== 0) {
-    const away = shadowRadius > 0 ? (1 - state.fieldAtHole) * pivot / Math.max(centerX, centerY) : 0
-    orbitShift(yaw - byCursor.yaw, pitch - byCursor.pitch, yaw, pitch, (hole.x - centerX) * away, (hole.y - centerY) * away, 0, byCursor, pose)
-  } else {
-    byCursor.right = 0
-    byCursor.up = 0
-    byCursor.in = 0
-  }
-  const moveRight = state.cameraMoveRight * moveUnit + byCursor.right
-  const moveUp = state.cameraMoveUp * moveUnit + byCursor.up
-  const moveIn = state.cameraMoveIn * moveUnit + byCursor.in
+  const moveRight = state.cameraMoveRight * moveUnit
+  const moveUp = state.cameraMoveUp * moveUnit
+  const moveIn = state.cameraMoveIn * moveUnit
   cameraPose(yaw, pitch, roll, lookYaw, lookPitch, moveRight, moveUp, moveIn, pivot, pose)
   laid.yaw = yaw
   laid.pitch = pitch
@@ -320,18 +262,6 @@ export function layCamera (
   laid.moveUp = moveUp
   laid.moveIn = moveIn
   laid.pivot = pivot
-}
-
-/**
- * The pose of a camera `laid` with the cursor's part taken off, into `out`. The cursor's turn leaves the hole where the
- * camera sees it wherever the hole stands, so a place the hole is to be headed for is found through this pose
- */
-export function poseBeforeCursor (laid: CameraLaid, out: Float64Array) {
-  const { cursor } = laid
-  cameraPose(
-    laid.yaw - cursor.yaw, laid.pitch - cursor.pitch, laid.roll, laid.lookYaw, laid.lookPitch,
-    laid.moveRight - cursor.right, laid.moveUp - cursor.up, laid.moveIn - cursor.in, laid.pivot, out
-  )
 }
 
 // Nothing of a black hole is drawn nearer the camera than this, in scene units

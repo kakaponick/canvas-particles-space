@@ -82,7 +82,7 @@ export const AT_REST = { cameraYaw: 0, cameraPitch: 0, cameraFloat: 0 }
  * `units` ({ bound: new Map(), made: [] }), when given, keeps the context's texture units from its making on (standIn).
  */
 export function sceneOf (m, settings, { width = 1920, height = 1080, calls = null, phases = true, units = null } = {}) {
-  const input = { settings: { ...m.particle_store.useParticleStore.getState(), ...settings }, reducedMotion: false, tilt: { x: 0, y: 0 }, cursor: { x: 0, y: 0 } }
+  const input = { settings: { ...m.particle_store.useParticleStore.getState(), ...settings }, reducedMotion: false, tilt: { x: 0, y: 0 } }
   const scene = m.scene.createScene(standIn(width, height, calls, units), 1, input)
   scene.resize(width, height, 1, true)
   scene.ready(true)

@@ -496,7 +496,7 @@ function run (m, dump, dumped) {
     const calls = tapeOf(dump, twin)
     const { gl, sources, unknown } = standIn(calls)
     const settings = { ...defaults, ...over }
-    const input = { settings, reducedMotion: false, tilt: { x: 0, y: 0 }, cursor: { x: 0, y: 0 } }
+    const input = { settings, reducedMotion: false, tilt: { x: 0, y: 0 } }
     running = { name, scene: null, started: performance.now(), told: performance.now() }
     const scene = m.createScene(gl, SEED, input)
     running.scene = scene

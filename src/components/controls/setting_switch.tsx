@@ -8,7 +8,6 @@ import { SettingsRow, SettingsSwitch } from './settings_section'
 const SWITCH_HINTS: Record<SimulationSwitchKey, string> = {
   fieldEnabled: 'The field of particles that flies at you',
   blackHoleFollowing: 'Hole tracks the cursor; a click toggles it',
-  cameraFollowing: 'Camera circles the hole after the cursor',
   ringEnabled: 'The thin ring of light round the shadow',
   ringFeedEnabled: 'Infalling particles light up the ring',
   lensingEnabled: 'How the hole bends the light behind it',

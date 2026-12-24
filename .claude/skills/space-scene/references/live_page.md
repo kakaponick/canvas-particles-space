@@ -19,9 +19,8 @@ development and on any build opened with `?agent`, and `window.space.help()` lis
   so.
 - Setting `blackHoleX` or `blackHoleY` anchors the hole; `blackHoleFollowing: true` hands it back to the
   cursor.
-- With `cameraFollowing` on or `cameraSpin` turning, `get()` gives `cameraYaw` and `cameraPitch` as they were set. How
-  far the camera has turned is read off screenshots with `gridSheet` up, whose lines go round with it.
-- `preset.apply` turns `cameraFollowing` off, unless the preset was saved with it on.
+- With `cameraSpin` turning, `get()` gives `cameraYaw` as it was set. How far the camera has turned is read off
+  screenshots with `gridSheet` up, whose lines go round with it.
 - The page saves its settings in its browser, which in the MCP server's own Chrome touches nobody. To work
   in the user's own Chrome, the server runs with `--autoConnect` (Chrome 144+, remote debugging turned on at
   `chrome://inspect/#remote-debugging`); changes then land in their saved settings, so `reset` what you

@@ -319,6 +319,14 @@ export function scrollLook (rightward: number, downward: number, at: number) {
   if (!lookScroll.moving()) pressLook()
   lookScroll.turn(rightward, downward, at)
 }
+/** Mouse Look's way on the screen, right and down: the camera looks where the mouse goes, and a descent under way goes on */
+export function lookBy (rightward: number, downward: number) {
+  const state = settings()
+  if (grain(wrap(dragLook), 2) !== state.cameraFallLook) dragLook = state.cameraFallLook
+  if (grain(wrap(dragTurn), 2) !== state.cameraFallTurn) dragTurn = state.cameraFallTurn;
+  [dragLook, dragTurn] = lookedBy(-rightward, -downward)
+  turnLook(dragLook, dragTurn)
+}
 export const cancelLook = () => turnLook(dragLook, dragTurn)
 export function stepLook (up: number, right: number, fine: boolean) {
   stopDescent()

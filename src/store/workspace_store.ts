@@ -34,7 +34,8 @@ export interface CardPlace {
 
 // How the hand moves the camera, the user's own and kept with the deck: how fast a drag turns it and the
 // wheel zooms it, how fast a camera going down into the hole turns after the sky by itself and how fast it goes down by
-// itself, as multiples of the page's own pace; which way a drag up and the wheel go; whether the
+// itself, as multiples of the page's own pace; whether the mouse turns the camera as in a game (Mouse Look) and how
+// fast; which way a drag up and the wheel go; whether the
 // wheel is a trackpad's two fingers, which slide the view and leave the zoom to a pinch; whether the
 // camera glides on after a drag is let go; and whether a key alone, with no Ctrl or Alt, does anything away
 // from the scene and a row (the slash, the question mark, H), which a user of speech input turns off
@@ -43,13 +44,15 @@ export interface Hand {
   zoom: number
   look: number
   descent: number
+  mouseLook: boolean
+  mouse: number
   invertOrbit: boolean
   invertZoom: boolean
   trackpad: boolean
   glide: boolean
   keys: boolean
 }
-export const HAND: Hand = { orbit: 1, zoom: 1, look: 1, descent: 1, invertOrbit: false, invertZoom: false, trackpad: false, glide: true, keys: true }
+export const HAND: Hand = { orbit: 1, zoom: 1, look: 1, descent: 1, mouseLook: false, mouse: 1, invertOrbit: false, invertZoom: false, trackpad: false, glide: true, keys: true }
 // The ends of the paces
 export const HAND_PACE = { min: 0.25, max: 4, step: 0.05 }
 
@@ -179,6 +182,8 @@ function readHand (stored: unknown): Hand {
     zoom: pace(stored.zoom),
     look: pace(stored.look),
     descent: pace(stored.descent),
+    mouseLook: flag(stored.mouseLook, HAND.mouseLook),
+    mouse: pace(stored.mouse),
     invertOrbit: flag(stored.invertOrbit, HAND.invertOrbit),
     invertZoom: flag(stored.invertZoom, HAND.invertZoom),
     trackpad: flag(stored.trackpad, HAND.trackpad),

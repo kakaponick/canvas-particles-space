@@ -7,7 +7,7 @@ const round = (value) => typeof value === 'number' ? Number(value.toFixed(4)) : 
 // What a film cannot set, so space_describe leaves it out: a film has no cursor and no device of its own.
 // The audit reads the list from here
 export const FILMLESS = [
-  'blackHoleFollowing', 'cameraFollowing', 'cameraFollowAside', 'cameraFollowRise', 'cameraFollowLag', 'fpsCounter', 'frameRateCap', 'renderScale', 'antialiasing', 'scrollSpeedStep'
+  'blackHoleFollowing', 'fpsCounter', 'frameRateCap', 'renderScale', 'antialiasing', 'scrollSpeedStep'
 ]
 
 // What a slider's spec knows beside its range: its unit and nature's value always, and with `whole` what it

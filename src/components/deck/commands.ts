@@ -45,6 +45,14 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Compare with the preset in use', keys: '\\', also: 'before after', run: compare },
   { label: 'Hide the interface', keys: 'H', also: 'clean picture deck', run: () => useWorkspace.getState().setHidden(true) },
   { label: 'Mouse, touch and keys', keys: '?', also: 'help shortcuts keyboard controls hand turn pace zoom pace descent look pace sensitivity invert trackpad glide single-key', run: () => useWorkspace.getState().setControls(true) },
+  {
+    label: 'Mouse Look on or off',
+    also: 'camera cursor game free look round turn view sensitivity pointer lock',
+    run: () => {
+      const { hand, setHand } = useWorkspace.getState()
+      setHand({ mouseLook: !hand.mouseLook })
+    }
+  },
   { label: 'Reset the view', keys: 'Home', also: 'camera back', run: () => sceneHand.resetView?.() },
   {
     label: 'Go down into the hole',

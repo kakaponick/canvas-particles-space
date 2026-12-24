@@ -63,8 +63,9 @@ the scene fades in.
 
 On the scene:
 
-- **Mouse movement**: the black hole follows your cursor with inertia. With **Camera Follows Cursor** on (the
-  Camera card) the camera circles the hole after the cursor too, no button held
+- **Mouse movement**: the black hole follows your cursor with inertia
+- **Mouse Look** (a switch of the Camera card): the camera as in a game. The cursor is hidden and the mouse turns the
+  camera round and over the hole with no limit; Esc frees the mouse, a click on the scene takes it again
 - **Click**: set a following black hole down where it is; a click on an anchored black hole picks it up
   again, and a click beside it moves nothing
 - **Drag**: circle the camera round the black hole, wherever the hole stands. The right or the middle button

@@ -430,16 +430,6 @@ export const SIMULATION_SETTING_SPECS = {
     cameraPitch: spoken(spec('Elevation', -180, 180, 1, deg(0), 'Higher: seen more from above', { default: 20 }), 'Camera Elevation'),
     // Ends: ±10 800, the frame rate: half a turn in a 60 Hz frame, past which the orbit reads backward
     cameraSpin: curved(spoken(spec('Auto Orbit', -HALF_TURN_DEGREES, HALF_TURN_DEGREES, 1, degPerSecond(0), 'Camera circles the hole; 0 = still', { default: 0 }), 'Camera Auto Orbit'), 3),
-    // Camera Follows Cursor: how far round the hole and above it the camera stands from its own place with the
-    // cursor at the frame's edge, and how far behind the cursor it comes. The page's alone: a film has no cursor.
-    // Ends: ±180, its own range: a whole turn from one side of the frame to the other; under 0 the other way round,
-    // the picture going with the cursor
-    cameraFollowAside: curved(spoken(spec('Follow Aside', -180, 180, 1, deg(0), 'Swing at the frame\'s side; − = other way', { default: 30, gate: ['cameraFollowing'] }), 'Camera Follow Aside'), 2),
-    // Ends: ±90, its own range: a quarter turn up at the frame's top and as far down at its foot
-    cameraFollowRise: curved(spoken(spec('Follow Rise', -90, 90, 1, deg(0), 'Climb at the frame\'s top; − = other way', { default: 15, gate: ['cameraFollowing'] }), 'Camera Follow Rise'), 2),
-    // Ends: 0, at once; 30, where the picture stops: a second after the cursor goes to the frame's side the camera
-    // has gone 1° of the default 30, and a longer lag takes no more than that degree off
-    cameraFollowLag: curved(spoken(spec('Follow Lag', 0, 30, 0.01, seconds(2), 'Seconds the camera trails the cursor by', { default: 0.3, gate: ['cameraFollowing'] }), 'Camera Follow Lag'), 4),
     // Ends: 0, still; 180, its own range: a sway of the roll's whole half turn
     cameraFloat: curved(spoken(spec('Hand Float', 0, 180, 0.05, deg(2), 'Camera sways as if held by hand', { default: 0.3 }), 'Camera Hand Float'), 3),
     // Ends: 0, level; 0.5, its own range: with Bank Limit's top (360°/s) a lean of 180°, the roll's whole half
@@ -2184,7 +2174,7 @@ export type SimulationTextKey = keyof typeof SIMULATION_TEXT_SPECS
 // The switches, each with the value the scene starts at: each takes true or false and cuts at a key's second.
 // What each does is told under its key in SIMULATION_SWITCH_DESCRIPTIONS (setting_descriptions.ts)
 export const SIMULATION_SWITCHES = {
-  fieldEnabled: true, blackHoleFollowing: true, cameraFollowing: false, ringEnabled: true, ringFeedEnabled: true, lensingEnabled: true, fpsCounter: false, antialiasing: false
+  fieldEnabled: true, blackHoleFollowing: true, ringEnabled: true, ringFeedEnabled: true, lensingEnabled: true, fpsCounter: false, antialiasing: false
 } satisfies Record<string, boolean>
 export type SimulationSwitchKey = keyof typeof SIMULATION_SWITCHES
 export const SIMULATION_SWITCH_KEYS = Object.keys(SIMULATION_SWITCHES) as readonly SimulationSwitchKey[]
@@ -2201,7 +2191,7 @@ export const RENDER_SCALE_STEP = 0.25
 
 // The switches that hand a thing of the scene to the cursor: off in every film, which has none, and refused in a track or
 // a script with what to move instead (INSTEAD_OF_CURSOR in agent_values.ts)
-export const CURSOR_SETTING_KEYS = ['blackHoleFollowing', 'cameraFollowing'] as const
+export const CURSOR_SETTING_KEYS = ['blackHoleFollowing'] as const
 
 // The settings that are neither a spec's nor a switch, as describe tells them (the background's red tells its
 // green and blue as well). What each is is told under its key in SIMULATION_PLAIN_DESCRIPTIONS
@@ -2212,7 +2202,6 @@ export type SimulationPlainKey = typeof SIMULATION_PLAIN_KEYS[number]
 export const PLAIN_SETTING_NAMES: Record<SimulationSwitchKey, string> & Record<string, string | undefined> = {
   fieldEnabled: 'Particle Field',
   blackHoleFollowing: 'Follow Cursor',
-  cameraFollowing: 'Camera Follows Cursor',
   ringEnabled: 'Photon Ring',
   ringFeedEnabled: 'Infall Light',
   lensingEnabled: 'Gravitational Lensing',
@@ -2230,7 +2219,6 @@ export const PLAIN_SETTING_CATEGORIES: Record<string, SettingsCategoryId> = {
   fieldEnabled: 'particles',
   colorPalette: 'particles',
   blackHoleFollowing: 'black-hole',
-  cameraFollowing: 'camera',
   ringEnabled: 'photon-ring',
   ringFeedEnabled: 'photon-ring',
   lensingEnabled: 'lensing',

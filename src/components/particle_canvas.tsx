@@ -20,7 +20,7 @@ import {
   HOLE_KEY_STEPS, CAMERA_KEYS_HELP, CAMERA_KEY_SHORTCUTS, VIEW_NAMES, type CameraKey
 } from '../lib/camera_keys'
 import {
-  fitMove, fitTurn, fitZoom, lookHolding, pairLook, panFor, pictureAt, uprightAt, wrapDegrees, zoomToward, type Across, type Pan
+  fitLook, fitMove, fitTurn, fitZoom, lookHolding, lookTurn, pairLook, panFor, pictureAt, uprightAt, wrapDegrees, zoomToward, type Across, type Pan
 } from '../lib/camera_hand'
 import { isDescending } from '../lib/descent_camera'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
@@ -28,10 +28,10 @@ import { axisLaid, cameraTurn, orbitShift, secondOnScreen, type AxisSeen, type H
 import {
   alongRail, createHandles, handleAt, layHandles, AXIS_AT_CAMERA, HANDLE_SLOP, HANDLE_SLOP_TOUCH, type Handle
 } from '../lib/hole_handles'
-import { markUsed, sceneHand, sceneSeen, useScenePointerStore, type ViewSide } from '../store/scene_pointer_store'
+import { markUsed, sayOverScene, sceneHand, sceneSeen, useScenePointerStore, type ViewSide } from '../store/scene_pointer_store'
 import { byHand, holdStep, lastStep, recordAs, sealStep, undo, viewAgain, viewBack } from '../store/setting_history'
 import {
-  cancelLook, dragLookBy, leaveDescent, lookInDescent, pinchDescent, playDescent, pressLook, scrollLook, stepDescent, stepLook, stopDescent, toggleDescent,
+  cancelLook, dragLookBy, leaveDescent, lookBy, lookInDescent, pinchDescent, playDescent, pressLook, scrollLook, stepDescent, stepLook, stopDescent, toggleDescent,
   wheelDescent
 } from '../store/descent_hand'
 import { useWorkspace } from '../store/workspace_store'
@@ -174,6 +174,8 @@ const coarsePointer = typeof window !== 'undefined' && window.matchMedia('(point
 // A value on its slider's step, inside its range
 const onStep = (value: number, spec: { min: number, max: number, step: number }) =>
   Math.min(Math.max(Number((Math.round(value / spec.step) * spec.step).toFixed(6)), spec.min), spec.max)
+// A browser gives the pointer's lock again only so long after its user took it back with Escape, ms (Chrome: 1 250)
+const RELOCK_MS = 1300
 // A turn of the wheel this long after the last is a gesture of its own, ms, which says a limit once again
 const WHEEL_PAUSE_MS = 300
 // A move held at its slider's end differs from the one asked for by more than the hand's grain (half of
@@ -244,9 +246,7 @@ function ParticleCanvas () {
       settings: initialState,
       reducedMotion: motionQuery.matches,
       // The viewer's tilt of a phone, for Tilt Parallax; the scene holds the sky still with reduced motion
-      tilt: { x: 0, y: 0 },
-      // Where the cursor last stood over the scene (placeCursor), for Camera Follows Cursor
-      cursor: { x: 0, y: 0 }
+      tilt: { x: 0, y: 0 }
     }
     // The opening (opening.ts): the film films/opening over the page's own settings. With reduced motion
     // there is none, and the scene is there as it stands
@@ -412,6 +412,16 @@ function ParticleCanvas () {
     let hovering = false
     let hoverX = 0
     let hoverY = 0
+    // Mouse Look (takeMouse): whether it has the mouse, or has asked for it and not been answered; when the browser last took
+    // the mouse back and the timer that asks again; the two angles finer than they are written, and as they were last
+    // written; and what closes its step of the view's history
+    let looking = false
+    let lookAsked = false
+    let lookTakenAt = -Infinity
+    let lookAgainId = 0
+    const lookAt = { cameraYaw: 0, cameraPitch: 0 }
+    const lookWrote = { cameraYaw: NaN, cameraPitch: NaN, cameraSpin: 0 }
+    let lookRelease: (() => void) | null = null
     // The reach the wheel heads for, the frame its tween runs in, when it last ran and the reach it last wrote:
     // a zoom or a move in that stands elsewhere was moved by another hand, and the tween ends. The reach is
     // the zoom above 1; below 1 the camera backs off along its line of sight, the distance of its
@@ -799,6 +809,8 @@ function ParticleCanvas () {
       const dt = frameSeconds(motionMs)
 
       sceneHooks.before?.()
+      // Under Mouse Look there is no cursor to follow: the hole goes to the middle of the view, and keeps to it as the camera turns
+      if (looking && state.blackHoleFollowing) headHole(scene.width / 2, scene.height / 2)
       const from = readInput(dt)
       // The title's words follow the settings the frame is drawn from, the opening's while it plays
       if (titleChanged()) {
@@ -1040,15 +1052,6 @@ function ParticleCanvas () {
       if (travelled > MOVE_FOUND) markUsed('move')
     }
 
-    // Where a mouse or pen stands in the frame, its button held or not, which the camera goes after while Camera
-    // Follows Cursor is on (layCursorTurn of camera_pose.ts). One over the UI leaves the camera where the scene last had it,
-    // as it leaves a following hole; a finger has no hover and moves nothing
-    const placeCursor = (event: PointerEvent) => {
-      if (event.pointerType === 'touch' || !sceneIsLive()) return
-      input.cursor.x = Math.min(Math.max(2 * event.clientX / scene.width - 1, -1), 1)
-      input.cursor.y = Math.min(Math.max(1 - 2 * event.clientY / scene.height, -1), 1)
-    }
-
     // Whether a setting the hand last wrote now stands elsewhere: another hand moved it (its slider, a preset,
     // a film), and the hand's motion gives way
     const movedElsewhere = (written: Record<string, number>) => {
@@ -1057,6 +1060,87 @@ function ParticleCanvas () {
         if (state[key] !== written[key]) return true
       }
       return false
+    }
+
+    // Mouse Look, a game's camera: the browser gives the canvas the mouse, no cursor shown, and its moves turn Orbit Angle and
+    // Elevation and move nothing else, till Escape, the switch, a pause or the focus going elsewhere frees it. It is asked
+    // for by the switch turned on and by a click on the scene, which is what the browser gives it for
+    const takeMouse = () => {
+      if (looking || lookAsked || !sceneIsLive()) return
+      if (useParticleStore.getState().isPaused) {
+        sayOverScene('The scene is paused', 'Mouse Look waits for Scene Motion')
+        return
+      }
+      dropRetake()
+      lookAsked = true
+      requestLock(lookRefused)
+    }
+    const dropRetake = () => {
+      window.clearTimeout(lookAgainId)
+      lookAgainId = 0
+    }
+    // Refused right after Escape, it is asked for once more when the browser gives it again
+    const lookRefused = () => {
+      if (!lookAsked) return
+      lookAsked = false
+      const wait = lookTakenAt + RELOCK_MS - performance.now()
+      if (wait > 0) lookAgainId = window.setTimeout(takeMouse, wait)
+      else sayOverScene('The browser kept the mouse', 'Click the scene to look round')
+    }
+    const beginLook = () => {
+      lookAsked = false
+      looking = true
+      stopMotion(true)
+      sealStep()
+      lookRelease = holdStep()
+      limitSaid = ''
+      hovering = false
+      hotHandle = ''
+      setCanvasCursor('')
+      tellPointer(false, false)
+      tellHandles(false, '')
+      useScenePointerStore.setState({ looking: true })
+      canvas.focus({ preventScroll: true })
+      // The ring of the keyboard's focus would frame the whole view
+      canvas.style.outline = 'none'
+      if (statusRef.current) statusRef.current.textContent = 'The mouse turns the camera; Escape frees it'
+    }
+    const endLook = () => {
+      looking = false
+      lookRelease?.()
+      lookRelease = null
+      canvas.style.outline = ''
+      useScenePointerStore.setState({ looking: false })
+    }
+    // The mouse given back, or no longer asked for; false where Mouse Look did not have it
+    const freeMouse = () => {
+      dropRetake()
+      lookAsked = false
+      if (!looking) return false
+      endLook()
+      document.exitPointerLock()
+      return true
+    }
+    // A move of the mouse, at once and at Mouse Look Pace. A view's ease has the camera to itself
+    const lookMoved = (event: PointerEvent) => {
+      if (easeId) return
+      const { hand } = useWorkspace.getState()
+      const x = event.movementX * hand.mouse
+      const y = event.movementY * hand.mouse * (hand.invertOrbit ? -1 : 1)
+      if (descending()) {
+        lookBy(x, y)
+        return
+      }
+      const state = useParticleStore.getState()
+      if (state.cameraSpin !== 0) sayLimit('Auto-rotation off', 'Backspace brings it back')
+      if (movedElsewhere(lookWrote)) {
+        lookAt.cameraYaw = state.cameraYaw
+        lookAt.cameraPitch = state.cameraPitch
+      }
+      lookTurn(lookAt, x, y)
+      fitLook(lookAt, lookWrote)
+      if (movedElsewhere(lookWrote)) writeByHand(lookWrote)
+      markUsed('orbit')
     }
 
     // The view's ease and a glide end where they stand: a press, a wheel or a key on the scene, another motion
@@ -1084,8 +1168,7 @@ function ParticleCanvas () {
     // radii, so the camera circles the hole wherever the hole stands (orbitShift of camera_pose.ts). That
     // point is the hole's depth on the line of flight, which the hole leaves when it follows the pointer, is
     // anchored aside or the view was slid: a turn about it alone would swing the hole across the screen.
-    // What Auto Orbit has turned on top of Orbit Angle no setting holds, and the scene says (scene.spun). What the
-    // cursor adds (Camera Follows Cursor) is no part of it: it leaves the hole where it is seen by itself
+    // What Auto Orbit has turned on top of Orbit Angle no setting holds, and the scene says (scene.spun)
     const beginTurn = () => {
       const state = useParticleStore.getState()
       orbitFromYaw = state.cameraYaw
@@ -1702,6 +1785,17 @@ function ParticleCanvas () {
       holdSecondId = requestAnimationFrame(holdSecond)
     }
 
+    // The browser asked for the pointer's lock on the canvas: its answer comes to handleLockChange, a refusal to `refused` too
+    const requestLock = (refused: () => void) => {
+      if (typeof canvas.requestPointerLock !== 'function') return refused()
+      try {
+        const asked: unknown = canvas.requestPointerLock()
+        if (asked instanceof Promise) asked.catch(refused)
+      } catch {
+        refused()
+      }
+    }
+
     // A long drag of the mouse goes on past the window's edge: there the canvas asks for the pointer's lock,
     // once a gesture, and while it holds it the pointer's moves add up from where it stood (handlePointerMove).
     // Not before the edge: every lock shows the browser's own notice. The browser gives it within a few seconds
@@ -1709,14 +1803,8 @@ function ParticleCanvas () {
     // pointer does
     const askLock = () => {
       lockAsked = true
-      if (typeof canvas.requestPointerLock !== 'function') return
       lockPending = true
-      try {
-        const asked: unknown = canvas.requestPointerLock()
-        if (asked instanceof Promise) asked.catch(() => { lockPending = false })
-      } catch {
-        lockPending = false
-      }
+      requestLock(() => { lockPending = false })
     }
     // The lock given back by the page: at the gesture's end, however it ends
     const giveLock = () => {
@@ -1880,7 +1968,8 @@ function ParticleCanvas () {
     }
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (!sceneIsLive()) return
+      if (!sceneIsLive() || looking) return
+      dropRetake()
       const touch = event.pointerType === 'touch'
       stopMotion(true)
       // A press on the scene with its menu open closes the menu and does nothing else; the right button's goes
@@ -2005,7 +2094,10 @@ function ParticleCanvas () {
     }
 
     const handlePointerMove = (event: PointerEvent) => {
-      placeCursor(event)
+      if (looking) {
+        if (event.pointerType === 'mouse') lookMoved(event)
+        return
+      }
       let x = event.clientX
       let y = event.clientY
       // Under the lock the pointer stands still and reports its moves alone, which carry it on from the edge
@@ -2072,7 +2164,16 @@ function ParticleCanvas () {
     // it, and the pointer is the canvas's again till its button lifts
     const handleLockChange = () => {
       lockPending = false
+      if (looking && document.pointerLockElement !== canvas) {
+        lookTakenAt = performance.now()
+        endLook()
+        return
+      }
       if (document.pointerLockElement === canvas) {
+        if (lookAsked) {
+          beginLook()
+          return
+        }
         if (!dragged || !drags()) {
           giveLock()
           return
@@ -2097,6 +2198,7 @@ function ParticleCanvas () {
     // Refused, the drag goes on as far as the pointer does; the capture the browser may have let go is taken again
     const handleLockError = () => {
       lockPending = false
+      lookRefused()
       if (gesture === 'none' || canvas.hasPointerCapture(gestureId)) return
       try {
         canvas.setPointerCapture(gestureId)
@@ -2157,6 +2259,8 @@ function ParticleCanvas () {
           rightUpAt = event.timeStamp
           openMenu(event.clientX, event.clientY, false)
         } else if (gestureButton === 1) resetView()
+        // With Mouse Look on a click gives the camera the mouse, wherever it falls
+        else if (gestureType === 'mouse' && useWorkspace.getState().hand.mouseLook) takeMouse()
         // A press on a handle that did not drag moves nothing, and is no click on the hole under it
         else if (was === 'axis' || was === 'depth' || was === 'gaze') tapStep = null
         else tapped(event.clientX, event.clientY, event.timeStamp, was === 'hole')
@@ -2190,6 +2294,7 @@ function ParticleCanvas () {
     // The mouse left the scene with no gesture running: nothing is under it to grab
     const handlePointerLeave = (event: PointerEvent) => {
       if (gesture !== 'none' || event.pointerType !== 'mouse') return
+      dropRetake()
       hovering = false
       setCanvasCursor('')
       tellPointer(false, false)
@@ -2204,7 +2309,7 @@ function ParticleCanvas () {
     // timer has opened it
     const handleContextMenu = (event: MouseEvent) => {
       event.preventDefault()
-      if (!sceneIsLive()) return
+      if (!sceneIsLive() || looking) return
       if ((gesture !== 'none' && gestureButton === 2) || event.timeStamp - rightUpAt < RIGHT_UP_MS) return
       if (gesture !== 'none' && gestureType === 'touch') {
         if (dragged || gesture === 'spent' || gesture === 'pinch') return
@@ -2239,7 +2344,7 @@ function ParticleCanvas () {
       return true
     }
     const handleWindowKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && cancelByKey()) {
+      if (event.key === 'Escape' && (freeMouse() || cancelByKey())) {
         event.preventDefault()
         event.stopPropagation()
       }
@@ -2258,6 +2363,7 @@ function ParticleCanvas () {
     // Leaving the window mid-gesture ends it as it stands: a carried hole is dropped where it is
     const handleWindowBlur = () => {
       hovering = false
+      freeMouse()
       if (gesture === 'none') {
         giveLock()
         return
@@ -2442,7 +2548,7 @@ function ParticleCanvas () {
         if (across !== 0 || pixels !== 0) slideScroll.turn(-across, -pixels, at)
       } else {
         if (across !== 0 && !event.ctrlKey) slideScroll.turn(-across, 0, at)
-        if (pixels !== 0) wheelZoom(pixels * hand.zoom * (hand.invertZoom ? -1 : 1), event.clientX, event.clientY, event.ctrlKey ? PINCH_ZOOM_PIXELS : WHEEL_ZOOM_PIXELS, at)
+        if (pixels !== 0) wheelZoom(pixels * hand.zoom * (hand.invertZoom ? -1 : 1), looking ? scene.width / 2 : event.clientX, looking ? scene.height / 2 : event.clientY, event.ctrlKey ? PINCH_ZOOM_PIXELS : WHEEL_ZOOM_PIXELS, at)
       }
     }
 
@@ -2538,6 +2644,12 @@ function ParticleCanvas () {
       for (const [written, madeIn] of shapesMade) if (madeIn !== ANY_LOOK) shapesMade.delete(written)
     })
     const unsubscribeStore = useParticleStore.subscribe(syncLoop)
+    const unsubscribeLook = useParticleStore.subscribe((state) => { if (looking && (state.isPaused || !state.openingOver)) freeMouse() })
+    const unsubscribeHand = useWorkspace.subscribe(({ hand }, { hand: was }) => {
+      if (hand.mouseLook === was.mouseLook) return
+      if (hand.mouseLook) takeMouse()
+      else freeMouse()
+    })
     syncScreen()
     const unsubscribeScreen = useParticleStore.subscribe(syncScreen)
 
@@ -2560,6 +2672,7 @@ function ParticleCanvas () {
     canvas.addEventListener('contextmenu', handleContextMenu)
     canvas.addEventListener('mousedown', handleMouseDown)
     canvas.addEventListener('keydown', handleKeyDown)
+    canvas.addEventListener('blur', freeMouse)
     canvas.addEventListener('webglcontextlost', handleContextLost)
     canvas.addEventListener('webglcontextrestored', handleContextRestored)
     document.addEventListener('visibilitychange', syncLoop)
@@ -2620,6 +2733,8 @@ function ParticleCanvas () {
       tellPast(0, performance.now())
       stopTilt()
       unsubscribeStore()
+      unsubscribeLook()
+      unsubscribeHand()
       unsubscribeScreen()
       window.clearTimeout(idleTimer)
       if (openingControl.replay === replayOpening) {
@@ -2644,10 +2759,12 @@ function ParticleCanvas () {
       canvas.removeEventListener('contextmenu', handleContextMenu)
       canvas.removeEventListener('mousedown', handleMouseDown)
       canvas.removeEventListener('keydown', handleKeyDown)
+      canvas.removeEventListener('blur', freeMouse)
       stopMotion(true)
       cancelLongPress()
       hideTouchHandles()
       if (holdSecondId) cancelAnimationFrame(holdSecondId)
+      freeMouse()
       giveLock()
       if (sceneHand.resetView === resetView) {
         delete sceneHand.switchHole

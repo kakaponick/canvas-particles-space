@@ -33,8 +33,6 @@
 // only what its scene lights by its second second, so what needs a clock, a table or minutes (the title's
 // keys, matter on the sheet, the companion's slow knobs, a blast's remnant: over a hundred keys,
 // 10.12.2026) reads OPEN nothing: read an open verdict of --json as "not shown", never as "inert".
-// A gate only a cursor opens (CURSOR_SETTING_KEYS) is held shut here and open by a law, since a film has no cursor: the
-// last line counts such settings and gives the law's command, and the check is done once that law holds too.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -215,7 +213,7 @@ async function loadRegistries () {
   const source = file => JSON.stringify(path.join(root, 'src', file).replaceAll(path.sep, '/'))
   const entry = `
 export { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS } from ${source('lib/agent_values.ts')}
-export { readGate, PLAIN_SETTING_GATES, CURSOR_SETTING_KEYS } from ${source('lib/simulation_specs.ts')}
+export { readGate, PLAIN_SETTING_GATES } from ${source('lib/simulation_specs.ts')}
 export { DEFAULT_PRESET } from ${source('store/preset_store.ts')}
 `
   const fromRoot = createRequire(path.join(root, 'package.json'))
@@ -229,9 +227,8 @@ export { DEFAULT_PRESET } from ${source('store/preset_store.ts')}
   }
 }
 
-const { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, readGate, PLAIN_SETTING_GATES, CURSOR_SETTING_KEYS, DEFAULT_PRESET } = await loadRegistries()
+const { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, readGate, PLAIN_SETTING_GATES, DEFAULT_PRESET } = await loadRegistries()
 const defaults = DEFAULT_PRESET.settings
-const waitsForCursor = gate => gate.some(entry => readGate(entry).some(part => CURSOR_SETTING_KEYS.includes(part.key)))
 
 // What is known of each setting: its gate and the two ends it is drawn at
 function factsOf (key) {
@@ -380,10 +377,6 @@ try {
       }
     }
     if (shutOnly) continue
-    if (waitsForCursor(gate)) {
-      for (const key of group) report.push({ key, side: 'open to a cursor alone' })
-      continue
-    }
     for (const key of group) {
       const scene = openGate(gate, key)
       const rest = await frame(scene)
@@ -403,8 +396,6 @@ try {
 if (written) fs.writeFileSync(written, JSON.stringify({ report, failures }, null, 1))
 const shutHeld = report.filter(line => line.side === 'shut' && line.same).length
 const opened = report.filter(line => line.side === 'open' && !line.same).length
-const byCursor = report.filter(line => line.side === 'open to a cursor alone').length
 console.log(failures.join('\n'))
 console.log(`${keys.length} settings, ${stills} stills: ${shutHeld} shut gates draw nothing, ${opened} settings act with their gate open; ${failures.length} failures`)
-if (byCursor > 0) console.log(`${byCursor} open to a cursor alone, not drawn here: owed besides, node scripts/laws.mjs "Camera Follows Cursor"`)
 if (failures.length > 0) process.exitCode = 1

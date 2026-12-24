@@ -3,8 +3,8 @@
 Entries of the friction log (friction.md gives their shape and when one is due) on git, worktrees, the shell, browsers and downloads, newest first.
 
 ### Where the camera stands as drawn, read by a check of the page (2026-12-24)
-- Missing: `window.space` giving the pose the last frame drew: `get()` gives Orbit Angle and Elevation, without what
-  Auto Orbit and Camera Follows Cursor add to them.
+- Missing: `window.space` giving the pose the last frame drew: `get()` gives Orbit Angle, without what Auto Orbit
+  adds to it.
 - Where: `measure` in `src/lib/scene_api.ts`; live_page.md (the habit: a turn read off the Sheet's lines).
 
 ### A worktree's page restyled and looked at through a browser tool (2026-12-17)

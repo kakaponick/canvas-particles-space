@@ -197,7 +197,8 @@ function useClearPlace (refs: readonly RefObject<HTMLElement | null>[]) {
 // the picture, and the bar's ? and the key open the sheet. A film playing in the scene has its words
 // where these stand, so they fade out while it plays; and they give way to the line that tells what the scene
 // waits for while it waits (scene_waits.tsx): they leave at once and come back once that line has faded, as
-// the two stand in one place. A card over their place sends them clear of it (useClearPlace)
+// the two stand in one place. A card over their place sends them clear of it (useClearPlace). While Mouse Look has
+// the mouse nothing stands there: the browser says itself how to free it
 function InteractionHints () {
   const openingOver = useParticleStore(state => state.openingOver)
   const filmInScene = useFilmStore(state => state.inScene)
@@ -215,15 +216,20 @@ function InteractionHints () {
   const second = useScenePointerStore(state => state.second)
   const handle = useScenePointerStore(state => state.handle)
   const handling = useScenePointerStore(state => state.handling)
+  // Mouse Look: a click on the scene gives the camera the mouse, and does nothing else
+  const mouseLook = useWorkspace(state => state.hand.mouseLook) && !isTouchScreen
+  const looking = useScenePointerStore(state => state.looking)
   const keyboard = useSceneKeyboardFocus()
   const descending = useParticleStore(isDescending)
   useDeckFound()
 
   const deck = !used.deck && (isTouchScreen ? 'Settings are in the bar above' : '/ finds any setting')
+  const look = mouseLook && 'Click the scene to look round'
   const orbit = !used.orbit && (isTouchScreen ? 'Swipe to circle the hole' : 'Drag to circle the hole')
   // The camera goes down into the hole: the hand does other things there
   const hints = descending
     ? [
+      look,
       !used.descend && (isTouchScreen ? 'Pinch open to go down' : 'Scroll up to go down'),
       !used.gaze && (isTouchScreen ? 'Swipe to look round' : 'Drag to look round')
     ]
@@ -232,16 +238,17 @@ function InteractionHints () {
         !used.frame && 'Double-tap to zoom in', !used.menu && 'Press and hold for the menu', !used.handle && 'Tap the hole for its handles']
     // A mouse picks up an anchored black hole alone: a following one is already under it
       : [
+        look,
         deck,
         orbit,
         !used.zoom && 'Scroll to zoom',
         !used.pan && 'Right-drag to slide the view',
         following && !used.move && 'Move to bend light',
-        following && !used.click && 'Click to anchor',
+        following && !used.click && !mouseLook && 'Click to anchor',
         !following && !used.drag && 'Drag the hole',
         !following && !used.size && 'Drag its rim to size it',
         !following && !used.handle && 'Rest on the hole for its handles',
-        !used.frame && 'Double-click to zoom in',
+        !used.frame && !mouseLook && 'Double-click to zoom in',
         !used.menu && 'Right-click for the menu',
         !used.scroll && 'Shift + scroll for speed'
       ]
@@ -267,9 +274,9 @@ function InteractionHints () {
             : overEdge
               ? ['Drag the rim to size the hole', 'Alt + scroll sizes it too']
               : overHole
-                ? ['Drag to move the hole', 'Its rim or Alt + scroll sizes it', 'Click to pick it up', 'Double-click to frame it']
+                ? ['Drag to move the hole', 'Its rim or Alt + scroll sizes it', ...(mouseLook ? ['Click to look round'] : ['Click to pick it up', 'Double-click to frame it'])]
                 : keyboard
-                  ? keys
+                  ? look ? [look, ...keys] : keys
                   : hints.filter((hint): hint is string => Boolean(hint)).slice(0, HINTS_AT_ONCE)
   // What the pointer is on, or the hand holds: its words come at once, where the idle hints come slowly
   const pointed = carrying || overHole || overEdge || handle !== '' || handling || second
@@ -317,7 +324,7 @@ function InteractionHints () {
   // taken back, a value moved) still shows, over the line of a wait where the scene waits
   const sayable = openingOver && !filmInScene
   const shown = sayable && !waiting && !hidden && !(narrow && carded)
-  const lineShown = shown && !confirming && !saying && (phrases.length > 0 || sheet)
+  const lineShown = shown && !looking && !confirming && !saying && (phrases.length > 0 || sheet)
   const holeSaid = following ? 'Black hole follows the cursor' : 'Black hole anchored'
   return (
     <>

@@ -10,8 +10,8 @@ import {
 } from './particle_simulation'
 import { layNewbornPast } from './orbit_age'
 import {
-  NEAR_DEPTH, POSE_SLOTS, pivotOf, meridianLongitude, layCamera, poseBeforeCursor, layHolesSeen, layZoom, type Zoomed, cutZoomOf, holeOnScreen,
-  holeHeadingFor, secondPlaceFor, type CursorTurn, type HoleOnScreen
+  NEAR_DEPTH, POSE_SLOTS, pivotOf, meridianLongitude, layCamera, layHolesSeen, layZoom, type Zoomed, cutZoomOf, holeOnScreen,
+  holeHeadingFor, secondPlaceFor, type HoleOnScreen
 } from './camera_pose'
 import { rayImageTable } from './ray_image'
 import { lightTimeTable } from './light_time'
@@ -85,9 +85,6 @@ export interface SceneInput {
   reducedMotion: boolean
   // The viewer's tilt of a phone (device_tilt.ts), each way -1..1; zero in a render and wherever none is fed
   tilt: ViewerTilt
-  // Where the cursor stands over the frame, from its middle, x to the right and y up, -1..1 at its edges, for Camera
-  // Follows Cursor; zero in a render and wherever there is none
-  cursor: { x: number, y: number }
 }
 
 // Where the viewer's eye has moved to beside the screen, as a phone's tilt says: x to the right, y up, -1..1
@@ -483,9 +480,7 @@ function createSceneParts (seed: number, input: SceneInput) {
   const view = {
     spin: 0, yaw: 0, pitch: 0, roll: 0, lookYaw: 0, lookPitch: 0, moveRight: 0, moveUp: 0, moveIn: 0, stepped: false,
     // Camera Bank: the circle's angle last frame (degrees, -1e9 before the first) and how fast it swings, smoothed
-    circle: -1e9, swing: 0,
-    // Camera Follows Cursor: where the camera has come to after the cursor (layCursorTurn)
-    cursorX: 0, cursorY: 0
+    circle: -1e9, swing: 0
   }
   // The camera's pose, which sees the scene (cameraPose)
   const pose = new Float64Array(POSE_SLOTS)
@@ -887,7 +882,6 @@ function createSceneParts (seed: number, input: SceneInput) {
       moveUp: 0,
       moveIn: 0,
       pivot: 0,
-      cursor: { yaw: 0, pitch: 0, right: 0, up: 0, in: 0 },
       sceneRight: 0,
       sceneUp: 0,
       sceneToward: 0,
@@ -1035,7 +1029,6 @@ interface Camera {
   moveUp: number
   moveIn: number
   pivot: number
-  cursor: CursorTurn
   sceneRight: number
   sceneUp: number
   sceneToward: number
@@ -1149,7 +1142,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // drew the hole
   const pointerSeen = { x: 0, y: 0, depth: 1 }
   const holeDrawn: HoleOnScreen = { x: 0, y: 0, radius: 0 }
-  const headingPose = new Float64Array(POSE_SLOTS)
 
   function placeHole (from: SceneInput) {
     locateHole(own, from.settings, scene.width, scene.height)
@@ -1202,8 +1194,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     own.shakeLead = 0
     own.undertoneLead = 0
     view.spin = 0
-    view.cursorX = 0
-    view.cursorY = 0
     own.metresWas = NaN
     field.count = 0
     settings.gasMatter = 0
@@ -1465,8 +1455,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     },
     headHoleFor: (x, y, out) => {
       holeOnScreen(holeDrawn, frame.composite)
-      poseBeforeCursor(parts.made.camera, headingPose)
-      holeHeadingFor(out, x, y, hole, holeDrawn, settings, headingPose, parts.made.clocks.state?.fieldAtHole ?? 0, pointerSeen)
+      holeHeadingFor(out, x, y, hole, holeDrawn, settings, pose, parts.made.clocks.state?.fieldAtHole ?? 0, pointerSeen)
     },
     placeSecondFor: (x, y, out) => pair.since < 0 && frame.composite.companionRadius > 0 &&
       secondPlaceFor(out, x, y, frame.composite, settings, pose, pairPlane, parts.made.twoHoles, parts.made.flown.pairUnit, pair),
@@ -1645,13 +1634,13 @@ function flyAndPlace (
 function poseCamera (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'flown'>
 ): Made<Camera, 'camera'> {
-  const { own, pair, view, pose, spins, hole } = p
-  const { shortSide, dt, from, state, reducedMotion } = clocks
+  const { own, pair, view, pose, spins } = p
+  const { shortSide, dt, state, reducedMotion } = clocks
   const { ownTilt, ownAxis, secondAxis, shadowRadius } = twoHoles
   const { centerX, centerY, horizon, companionRadius } = flown
   const record = p.made.camera
   // The camera round the point it circles (pivotOf), and its pose
-  layCamera(record, view, pose, state, dt, reducedMotion, own.time, pivotOf(state), shadowRadius, shortSide, centerX, centerY, from.cursor, hole)
+  layCamera(record, view, pose, state, dt, reducedMotion, own.time, pivotOf(state), shadowRadius, shortSide, centerX, centerY)
   // The holes' spins as it sees them, and the meridian of the camera's own on the horizon (meridianLongitude)
   seeSpins(record, pair, spins, pose, horizon, companionRadius, ownTilt, ownAxis, secondAxis)
   record.cameraLongitude = meridianLongitude(pose, record.axisRight, record.axisUp, record.axisToward, record.horizonAxis)

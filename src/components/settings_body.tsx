@@ -1,5 +1,6 @@
 import { memo } from 'react'
 import { useParticleStore } from '../store/particle_store'
+import { HAND, HAND_PACE, useWorkspace } from '../store/workspace_store'
 import { PALETTE_ROW, defaultOf } from '../store/setting_changes'
 import { hexToRgb, rgbToHex } from '../lib/utils'
 import { FLOW_KEYS } from '../lib/flows'
@@ -12,6 +13,7 @@ import ColorPickerInput from './controls/color_picker_input'
 import SettingsSection, { SettingsFine, SettingsGroup, SettingsBlock, SettingsRow, SettingsSwitch } from './controls/settings_section'
 import FrameRateControl, { MeasuredFps } from './controls/frame_rate_control'
 import RenderScaleControl from './controls/render_scale_control'
+import SliderControl from './controls/slider_control'
 import PresetControl from './controls/preset_control'
 
 // Every row below is its own small component bound to its own setting, so moving one (or a click on the
@@ -53,6 +55,36 @@ function MotionRow () {
   )
 }
 
+const formatPace = (pace: number) => `${pace.toFixed(2)}\u00d7`
+
+// The mouse turning the camera as in a game, and how fast (particle_canvas.tsx, takeMouse): the user's own hand,
+// kept with the deck and in no preset
+function MouseLookRows () {
+  const mouseLook = useWorkspace(state => state.hand.mouseLook)
+  const mouse = useWorkspace(state => state.hand.mouse)
+  const { setHand } = useWorkspace.getState()
+
+  return (
+    <>
+      <SettingsRow label="Mouse Look" help="Mouse turns the camera; Esc frees it">
+        {(describedBy) => <SettingsSwitch on={mouseLook} onToggle={() => setHand({ mouseLook: !mouseLook })} label="Mouse Look" describedBy={describedBy} />}
+      </SettingsRow>
+      <SliderControl
+        id="hand-mouse"
+        label="Mouse Look Pace"
+        value={mouse}
+        min={HAND_PACE.min}
+        max={HAND_PACE.max}
+        step={HAND_PACE.step}
+        formatValue={formatPace}
+        resetValue={HAND.mouse}
+        description="How far the mouse turns the camera"
+        onChange={value => setHand({ mouse: value })}
+      />
+    </>
+  )
+}
+
 // Every setting, a category at a time. It is built once with the page, each category into an element of its
 // own that a card takes in (deck/hosts.ts), so opening a category builds nothing
 function SettingsBody () {
@@ -80,13 +112,7 @@ function SettingsBody () {
           <SettingSlider field="cameraYaw" />
           <SettingSlider field="cameraPitch" />
           <SettingSlider field="cameraSpin" />
-          {/* The camera that goes round the hole after the cursor, no button held */}
-          <SettingsGroup label="Follow Cursor" quiet>
-            <SettingSwitch field="cameraFollowing" />
-            <SettingSlider field="cameraFollowAside" />
-            <SettingSlider field="cameraFollowRise" />
-            <SettingSlider field="cameraFollowLag" />
-          </SettingsGroup>
+          <MouseLookRows />
           <SettingsGroup label="Move">
             <SettingSlider field="cameraMoveRight" />
             <SettingSlider field="cameraMoveUp" />
