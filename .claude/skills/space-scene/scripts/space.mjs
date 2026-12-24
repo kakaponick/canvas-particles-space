@@ -3,10 +3,10 @@
 // (no space_guide, space_describe, space_check, space_preview, space_render among its tools). Run it from
 // anywhere inside the repository; it needs the built page (pnpm build), Node 22+ and Chrome, Chromium or Edge.
 //
-//   node space.mjs guide
+//   node space.mjs guide [topic]
 //   node space.mjs describe [word] [--category <id>]
 //   node space.mjs check <film> [out.json]  |  check <film> <film> ...
-//   node space.mjs preview <film> <out.jpg> [seconds,seconds,...]
+//   node space.mjs preview <film> <out.jpg> [seconds,seconds,...] [--vary <key>=<value>,<value>,... | --variants <file.json>]
 //   node space.mjs still <film> <out.jpg> <second> [width]   one frame as the render makes it, with no label,
 //                                                          or shrunk to width pixels
 //   node space.mjs render <film> <out.mp4> [medium|high|max] [audio file]
@@ -24,22 +24,20 @@
 // does, so a film about to be previewed needs no check of its own. A script and one .json film on a line read
 // as `check <film> [out.json]` and write the script's JSON over that file: check them in two calls.
 //
-// It draws the dist/ the checkout last built and says nothing of when: `pnpm build` before the first still
-// of a change, and a still that disagrees with a law of `pnpm test` is drawn again from a fresh build before
-// anything else is suspected. To draw the build before a change while the change is built, copy dist/ aside
-// first and name the copy with SPACE_DIST=<folder>. check, describe and guide open the page too, so they wait in
-// the machine's turn behind any measurement (a still's film needs no guide: the skill's tracer is its shape):
-// plan.mjs answers a check from Node, and a slider's range is read in src/lib/simulation_specs.ts.
+// guide, describe and check (and their fractal- twins) read src/ in Node, in under a second, with no browser and no
+// turn. preview, still and render draw the dist/ the checkout last built, and say so where src/ has changed since (Old
+// build). To draw the build before a change while the change is built, copy dist/ aside first and name the copy with
+// SPACE_DIST=<folder>.
+//
+// --vary draws the film once for each value of a setting, each grown on its own, on one sheet; --variants takes a file
+// with a list of patches, several settings each. Picture: is each frame in numbers, or over a render every frame's.
 //
 // A preview and a still are JPEG at 0.9 and a render H.264, which smooth away what lies under about two 8-bit
 // levels: a dither or a faint grain is judged in a frame of the render (`ffmpeg -ss <second> -i film.mp4
 // -frames:v 1 frame.png`), and two builds' sheets are compared drawn as PNG (in the page, before
 // film.preview, HTMLCanvasElement.prototype.toDataURL made to answer 'image/png'), never as JPEGs, whose
-// blocks move whole for a level's difference. A render is read without looking by ffmpeg: the mean
-// brightness of every second (`-vf fps=1,signalstats,metadata=print:key=lavfi.signalstats.YAVG`; a stretch
-// at 16 is black), the largest step between two frames (a flash), and `blend=all_mode=difference` of two
-// seconds (whether what should move moved). A still's part is read the same way, `crop=w:h:x:y` before
-// signalstats (two sides of a ring in boxes mirrored about its middle); ffmpeg is the film server's
+// blocks move whole for a level's difference. A still's part is read by ffmpeg, `crop=w:h:x:y` before
+// `signalstats,metadata=print:key=lavfi.signalstats.YAVG` (two sides of a ring in boxes mirrored about its middle); ffmpeg is the film server's
 // (SPACE_FFMPEG, ~/.space-film, or the PATH), which may be on no PATH. A ring's radius is read off one row of
 // pixels through its middle (`-vf format=rgb24,crop=1920:1:0:540:exact=1 -f rawvideo -pix_fmt rgb24`): without
 // the format a JPEG's halved chroma rounds a crop one pixel high to none.
@@ -55,10 +53,10 @@ import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const USAGE = [
-  'node space.mjs guide',
+  'node space.mjs guide [topic]',
   'node space.mjs describe [word] [--category <id>]',
   'node space.mjs check <film.json|film.js> [out.json]  |  check <film> <film> ...',
-  'node space.mjs preview <film.json|film.js> <out.jpg> [seconds,seconds,...]',
+  'node space.mjs preview <film.json|film.js> <out.jpg> [seconds,seconds,...] [--vary <key>=<value>,<value>,... | --variants <file.json>]',
   'node space.mjs still <film.json|film.js> <out.jpg> <second> [width]',
   'node space.mjs render <film.json|film.js> <out.mp4> [medium|high|max] [audio file]',
   'and --input <file.json> for what a script reads as input',
@@ -98,6 +96,29 @@ function readFilm (given, input) {
   }
 }
 
+// What --vary or --variants asks a preview to draw the film with, taken off the line; none without them
+function readVariants (words) {
+  const varied = words.indexOf('--vary')
+  if (varied >= 0) {
+    const [, sweep] = words.splice(varied, 2)
+    const [, key, values] = /^([A-Za-z]\w*)=(.+)$/.exec(sweep ?? '') ?? []
+    if (!key) throw new Error('--vary takes a setting and its values, e.g. gravityInertia=0,0.5,0.9')
+    return values.split(',').map(value => {
+      const word = value.trim()
+      return { [key]: word === 'true' || word === 'false' ? word === 'true' : Number.isNaN(Number(word)) ? word : Number(word) }
+    })
+  }
+  const listed = words.indexOf('--variants')
+  if (listed < 0) return null
+  const [, file] = words.splice(listed, 2)
+  if (!file) throw new Error('--variants takes a JSON file: a list of objects, each the settings one variant changes')
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch (error) {
+    throw new Error(`${file}: ${error.message}`)
+  }
+}
+
 // One tool call for each job named on the command line
 function readJobs (command, given) {
   if (command?.startsWith('fractal-')) {
@@ -118,7 +139,10 @@ function readJobs (command, given) {
       throw new Error(`${file}: ${error.message}`)
     }
   }
-  if (command === 'guide') return [{ tool: 'space_guide', args: {} }]
+  if (command === 'guide') return [{ tool: 'space_guide', args: words[0] ? { topic: words[0] } : {} }]
+  // The film drawn once for each value of a setting, or for each patch of settings in a file
+  const variants = readVariants(words)
+  if (variants && command !== 'preview') throw new Error('--vary and --variants are a preview\'s')
   if (command === 'describe') {
     // One pane of the Settings panel by its id, with or without a word to search it for
     const at = words.indexOf('--category')
@@ -145,6 +169,7 @@ function readJobs (command, given) {
       const isTimes = third !== undefined && (third === '-' || /^[\d.,\s]+$/.test(third))
       const args = readFilm(film, input)
       if (isTimes && third !== '-') args.at = third.split(',').map(Number)
+      if (variants) args.variants = variants
       jobs.push({ tool: 'space_preview', args, out: path.resolve(out), name: path.basename(film) })
       at += isTimes ? 3 : 2
     }

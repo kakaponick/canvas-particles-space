@@ -14,7 +14,7 @@ script engine here, and a reel plays fractal clips; their own rules are `docs/fr
 | Scripts: `film_script.ts` | below |
 | Reels: `reel.ts`, `reel_render.ts` | below |
 | Encoding and output: `encodeVideo`, `encodeLocally`, `frame_pack.ts`, `mcp/local_*.cjs` | below |
-| The `space` MCP server: `mcp/space_mcp.mjs` | below |
+| The `space` MCP server: `mcp/space_mcp.mjs`, `mcp/film_reader.mjs`; a film told in numbers: `film_watch.ts`, `picture_numbers.ts`; variants: `film_variants.ts` | below |
 | Narration: `scripts/voice.mjs`, `scripts/drama3_*` | below |
 
 ## The films of the repository
@@ -105,16 +105,24 @@ A reel is several films in one video (`src/lib/reel.ts`, `src/lib/reel_render.ts
 
 `mcp/space_mcp.mjs` (in `.mcp.json`) is how an agent makes a film: `space_guide`, `space_describe`,
 `space_check` (the film read back as a timeline, without drawing), `space_preview` (a contact sheet, one frame
-a shot; with `still`, one frame at the film's size, a poster) and `space_render` (the mp4, with an optional
+a shot; with `still`, one frame at the film's size, a poster; with `variants`, the film once for each patch of
+settings) and `space_render` (the mp4, with an optional
 audio file under it). Each takes a film as JSON (`film`) or a script (`script`, with `input`); a reel's clips
-given as paths are read by the server. The page does the work through `window.space.film`, which also answers
-in the console of any page opened with `?agent`.
+given as paths are read by the server. The page draws through `window.space.film`, which also answers in the
+console of any page opened with `?agent`.
 
 - **It serves this machine's `dist/`**, so run `pnpm build` after changing the page. It keeps one browser
-  (headless Chrome, or Electron where it encodes outside the browser) and has no dependencies: JSON-RPC lines
-  on stdio, the browser over its DevTools socket.
+  (headless Chrome, or Electron where it encodes outside the browser), driven over its DevTools socket; the client
+  speaks JSON-RPC lines on stdio.
+- **What only reads a film is answered from Node** (`mcp/film_reader.mjs`: guide, describe, check): the sources bundled
+  as they stand, no browser, no turn. A film's script is somebody's program, so it runs in a process that may read its
+  bundle and nothing else, and is killed when it does not end.
+- **A drawing is told in numbers beside the picture** (`Picture:`; `film_watch.ts` reads the frames,
+  `picture_numbers.ts` works them out, held by `scripts/laws/picture.mjs`): a preview's frame by frame with the
+  scene's particles, a render's over every frame. The frames are read back 64 to a sheet, since a read a frame holds
+  the drawing; a new number is worked out of the same cells.
 - **A tool that draws takes the machine's turn** (`DRAWS`, `takeTurn` in `scripts/turn.mjs`): preview and
-  render do, the tools that only read answer at once. The server starts its browser and loads the page before
+  render do. The server starts its browser and loads the page before
   taking the turn (`getReady`); a measurement takes it `alone`.
 - **Every wait is told** when it begins and ends, as the call's progress to a client that follows it and on
   stderr to one that does not (`space.mjs`); so is the newborn's past a film's field is carried through

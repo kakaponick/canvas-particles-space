@@ -52,7 +52,9 @@ These carry the rest of the skill, its `references/` and the guides.
    frame.
 3. **Tracer.** The one still (or sweep) that tests the sentence, `warmup` by the look: 0 if said, seconds
    if grown.
-4. **Compare.** Done when the tracer shows the predicted change where it was predicted. Nothing changed:
+4. **Compare.** Read `Picture:` before the picture: each frame's light, black and change, its particles by kind settle
+   a prediction that names a number (a brighter frame, matter in orbit). Then look. Done when the tracer shows the
+   predicted change where it was predicted. Nothing changed:
    the gate is shut; open it and draw again. A change elsewhere or of another kind: the prediction misread
    the law; read the section's traps and predict again. A value that `set`, a check or a render moved into
    range is a value you got wrong: read the line that says so.
@@ -87,19 +89,11 @@ lists the knobs), seen straight on:
 
 The tracer for a value left to taste (how strong, how wide, how fast): run one before choosing. A wrong
 picture is diagnosed instead: read one still, name the cause, change the one knob it names, draw again;
-sweep only a knob whose law gives no prediction. The knob steps over 3 to 5 values on a track with `hold`,
-from 0 or its default so the first frame is the picture without the effect, and one preview shows the end
-of each step. Inertia, the share of gravity's speed a particle keeps, over the ring:
-
-```json
-{ "duration": 15, "size": "720p", "warmup": 8, "preset": "Accretion Ring",
-  "tracks": { "gravityInertia": [[0, 0], [5, 0.5, "hold"], [10, 0.9, "hold"]] } }
-```
-
-`space_preview` with `"at": [4.9, 9.9, 14.9]`: streaks flying outward that curl only near the hole at 0, a
-loose swirl at 0.5, a closed bright ring at 0.9. A grown knob steps every 5 s, since the field regrows after
-each step and the warm-up runs before the first only; a said one every second (`lensingFormed` over 0,
-0.25, 0.5, 0.75, 1 at `gridSky` 0.5 bends the grid's circle step by step). Done when you take the value
+sweep only a knob whose law gives no prediction. `variants` draws the tracer once for each of 3 to 5 values, each
+field grown on its own, the first at 0 or the default: the picture without the effect. Inertia over the ring's
+tracer above, `space_preview` with `"at": [1]` and `"variants": [{ "gravityInertia": 0 }, { "gravityInertia": 0.5 },
+{ "gravityInertia": 0.9 }]` (`space.mjs preview tracer.json out/sweep.jpg 1 --vary gravityInertia=0,0.5,0.9`): streaks
+that curl only near the hole at 0, a loose swirl at 0.5, a closed bright ring at 0.9. Done when you take the value
 whose frame shows the shot's sentence.
 
 ## A film
@@ -113,7 +107,8 @@ films in one video.
    subject and how its pace differs from its neighbours'; [references/films.md](references/films.md),
    "Start from the idea", gives the scene's devices. Done when one sentence says what the viewer leaves
    with and which shot turns it.
-2. Read `space_guide` once: the format, the script language, reels and recipes.
+2. Read `space_guide`, a page, then the topics the idea needs (`script` for more than a few things on the timeline,
+   `recipes` for an effect's keys).
 3. Run the loop for every effect the idea asks for; its tracers' settings become the film's. A film of
    `films/` gives tested settings for a law, never the shape of yours.
 4. Write the film. A project film is a folder of `films/` made by `node scripts/films.mjs new` (its header
@@ -127,7 +122,8 @@ films in one video.
    every shot's frame shows its sentence with the captions covered, the frames in order show the turn and
    the climax without a word, and no `Crowded:` line is printed. `space_check` reads the timeline without
    drawing: for a script's JSON, or a film too long to draw yet.
-6. **Render once, at the default quality**: `space_render` writes the mp4.
+6. **Render once, at the default quality** (`space_render`). Done when each stretch its `Picture:` calls black, still,
+   a jump, a rush or a stop is one the idea asks for (films.md, "Checking before rendering").
 7. **A review, on the operator's word.** The film is reported after the render; a review happens when the
    operator asks for one:
    - `node .claude/skills/space-scene/scripts/review.mjs sheets <film or reel>` draws contact sheets (a
@@ -138,12 +134,11 @@ films in one video.
    - Fix every blocker and major, draw the changed clips' sheets again (`--clips`) and have them read again,
      then the whole film once more, and record `review.mjs verdict <film> pass "<what was found and fixed>"`.
 
-Without a browser, `node .claude/skills/space-scene/scripts/plan.mjs <film>` plans a film in Node and
-prints what a check prints. Without the `space_*` tools, `node .claude/skills/space-scene/scripts/space.mjs`
+The guide, `space_describe` and `space_check` read `src/` in Node, with no browser, build or turn: check after every
+edit of a script. Without the `space_*` tools, `node .claude/skills/space-scene/scripts/space.mjs`
 runs the same commands from anywhere in the repository (`guide`, `describe`, `check`, `preview`, `still`,
 `render`; its header gives their arguments and how several films share one call). Both draw `dist/`, the
-built page: after a change to `src/`, `pnpm build` first, or they draw the old scene and reject the new
-keys. Films, scripts and docs are read as they are.
+built page: after a change to `src/`, `pnpm build` first; an `Old build:` line says it was not. Films, scripts and docs are read as they are.
 
 ## Elsewhere
 

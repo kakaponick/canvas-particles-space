@@ -5,11 +5,14 @@ say how each works; these are what a change keeps.
 
 A film is the scene as a 1-3600 s mp4, described by one JSON object. Its format is written once, as
 `FILM_GUIDE` in `src/lib/film.ts`, and the script language as `SCRIPT_GUIDE` in `src/lib/film_script.ts`;
-`window.space.film.guide()` and the `space_guide` tool return both, so a change to the format or the language
-changes its guide in the same edit.
+a change to the format or the language changes its guide in the same edit. `film_guide.ts` hands the guides out in
+parts: a first page of its own words, and topics that are stretches of the guides, cut where `FILM_TOPICS` says. The
+audit holds the first page to 4 KB and the topics to the whole.
 
 ## Reading a film
 
+- **What only reads a film needs no page** (`film_reading.ts`: check, describe, the guide): `window.space` answers with
+  it, and so does the film server from Node, where a module that touches the DOM as it loads would stop it.
 - **`planFilm` checks a film against the registries `window.space` uses** (`agent_values.ts`), so a setting
   with a spec is settable and animatable in films (plus the two lines `docs/settings.md` names for one that is
   neither a slider nor a colour).

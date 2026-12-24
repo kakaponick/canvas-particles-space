@@ -4,9 +4,10 @@
 // space_describe (what can be set), space_check (what a film will be, without drawing it), space_preview
 // (a contact sheet of frames, or one clean frame as a still) and space_render (the mp4). A film comes as its JSON or as a script that
 // writes it. Four more do the same for a zoom into the Mandelbrot set (space_fractal_guide, _check,
-// _preview, _render). The page does the work through window.space.film and window.space.fractal; this
-// file only carries text in and files out.
-// No dependencies: the protocol is JSON-RPC lines on stdio, the browser is driven over its DevTools socket.
+// _preview, _render). What draws is the page's, through window.space.film and window.space.fractal; what only reads
+// (the guides, describe, check) is answered from Node by the same modules (film_reader.mjs), with no browser and no
+// turn. This file carries text in and files out.
+// The protocol is JSON-RPC lines on stdio, the browser is driven over its DevTools socket, neither with a package.
 // A preview or a render waits its turn with the measurements of scripts/bench.mjs (scripts/turn.mjs), so a
 // film is never drawn while a build is being measured on this machine. The turn is held for the drawing
 // alone: the browser is started and the page loaded before it is taken, and the shaders a browser compiled
@@ -33,6 +34,7 @@ import { Buffer } from 'node:buffer'
 import { fileURLToPath } from 'node:url'
 import { getReady, takeTurn } from '../scripts/turn.mjs'
 import { describeText } from './describe_text.mjs'
+import { createReader } from './film_reader.mjs'
 
 const SERVER = { name: 'space-film', version: '1.0.0' }
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
@@ -80,9 +82,15 @@ const ONE_SCENE = { type: 'boolean', description: 'For a reel (a film with "clip
 const TOOLS = [
   {
     name: 'space_guide',
-    description: 'How to write a film for the scene: the JSON format, the script language, a reel of several films in one video, and ready recipes. Read it first. ' +
+    description: 'How to write a film for the scene. With no topic: one page, enough for a film of one shot, and the topics it goes on in ' +
+      '(the timeline, captions, shapes, recipes, a film as a script, a reel). Read the page first and a topic when the film needs it. ' +
       'Which knobs make a physical effect, and the gate that makes it show, are in the file of the effect\'s pane in .claude/skills/space-scene/references/knobs/, which knobs.md beside it names.',
-    inputSchema: { type: 'object', properties: {} }
+    inputSchema: {
+      type: 'object',
+      properties: {
+        topic: { type: 'string', enum: ['frame', 'tracks', 'captions', 'graphics', 'powers', 'recipes', 'script', 'reel', 'all'], description: 'A part of the guide; "all" is the whole of it, some 13 000 tokens' }
+      }
+    }
   },
   {
     name: 'space_describe',
@@ -123,7 +131,9 @@ const TOOLS = [
     name: 'space_preview',
     description: 'Draws frames of a film side by side in one picture, each with its second, exactly as the render will make them. ' +
       'A film cut into shots is shown as its storyboard: one frame from the middle of each shot, with its name. ' +
-      'It prints the timeline the film was understood as. Use it to check a film before rendering. With "still" it draws one frame as it is: ' +
+      'It tells each frame in numbers (Picture: how light it is and where, what of it is black, what changed since the frame before, ' +
+      'the particles by kind) and prints the timeline the film was understood as. Use it to check a film before rendering. ' +
+      'With "variants" it draws the film once for each patch of settings, on one sheet, to choose a value. With "still" it draws one frame as it is: ' +
       'a tracer (a 2 s 720p film that tests one effect, at "at": [1]), a poster or a YouTube thumbnail.',
     inputSchema: {
       type: 'object',
@@ -131,6 +141,12 @@ const TOOLS = [
         ...FILM_INPUT,
         at: { type: 'array', items: { type: 'number' }, description: 'Seconds to show; a frame of each shot, or evenly spread, when left out' },
         frames: { type: 'number', description: 'How many frames to spread evenly over the film when "at" is left out (default 9)' },
+        variants: {
+          type: 'array',
+          items: { type: 'object', additionalProperties: true },
+          description: 'The settings each variant changes, 2 to 12 of them: [{ "gravityInertia": 0 }, { "gravityInertia": 0.9 }]. Each is grown and drawn on its own ' +
+            '(also "preset" and "seed"), a row to a variant where "at" gives several seconds, at the film\'s middle without it'
+        },
         still: { type: 'boolean', description: 'One frame, the first second of "at", at the film\'s own size and with no label: a picture to use as it is' },
         stillWidth: { type: 'number', description: 'A still shrunk to this many pixels wide, to judge a poster at the size a feed shows it (168)' },
         out: { type: 'string', description: 'Where to write the picture as a .jpg as well; relative paths start at the working directory' },
@@ -140,7 +156,8 @@ const TOOLS = [
   },
   {
     name: 'space_render',
-    description: 'Renders a film to an mp4 file (H.264) and reports its length, size and anything it adjusted.',
+    description: 'Renders a film to an mp4 file (H.264) and reports its length, size, anything it adjusted, and the picture in numbers read off every frame: ' +
+      'where it is black, stands still, jumps in light, rushes or stops, and the light and pace of each shot.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -484,6 +501,7 @@ async function openStudio () {
 // The browser with the page loaded in it. It is started while others draw, though not beside a measurement
 // (getReady in scripts/turn.mjs), and a wait for one is told to `say`
 const getStudio = async say => studio ?? getReady(openStudio, say)
+const reader = createReader(ROOT)
 const inPage = (call, ...args) => `window.space.${call}(${args.map(arg => JSON.stringify(arg ?? null)).join(', ')})`
 
 // ---- Tools ----
@@ -576,29 +594,49 @@ function listed (message) {
 // Pictures a film may name by a path on this machine, as the page reads them (picture.ts)
 const PICTURES = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif', '.svg']
 
-// The pictures a film names by a path, each handed to the page under a one-off token, as the audio
-// is. A script's paths are known only once the page has written its JSON, so the page writes it first
-async function filmPictures (page, film, input) {
+// How a film is read on its way to its pictures: by the page that will draw it, which is handed each picture under a
+// one-off token, as the audio is (`release` takes them back), or by Node, for a check, which draws none
+function filmsOfPage (page) {
+  const tokens = []
+  return {
+    write: (film, input) => page.evaluate(inPage('film.script', film, input)),
+    check: film => page.evaluate(inPage('film.check', film)),
+    serve: file => {
+      const token = crypto.randomUUID()
+      page.downloads.set(token, file)
+      tokens.push(token)
+      return `${page.origin}/__film/file/${token}`
+    },
+    release: () => tokens.forEach(token => page.downloads.delete(token))
+  }
+}
+const FILMS_OF_NODE = {
+  write: (film, input) => reader.ask('writeFilm', film, input),
+  check: film => reader.ask('checkFilm', film),
+  serve: () => ''
+}
+
+// The pictures a film names by a path: where each is read from, and the ones that are not there. A script's paths are
+// known only once it has written its JSON, so that comes first
+async function filmPictures (films, film, input) {
   // A reel's pictures are those of its clips that are films of the scene, each found as a film's are
   if (typeof film === 'object' && film !== null && Array.isArray(film.clips)) {
-    const all = { images: {}, missing: [], releases: [] }
+    const all = { images: {}, missing: [] }
     for (const [index, clip] of film.clips.entries()) {
       if (typeof clip !== 'object' || clip === null || (typeof clip.film !== 'object' && typeof clip.film !== 'string') || clip.film === null) continue
-      const found = await filmPictures(page, clip.film, clip.input).catch(() => null)
+      const found = await filmPictures(films, clip.film, clip.input).catch(() => null)
       if (!found) continue
       Object.assign(all.images, found.images)
       all.missing.push(...found.missing.map(line => `clips[${index}].film.${line}`))
-      all.releases.push(found.release)
     }
-    return { images: all.images, missing: all.missing, release: () => all.releases.forEach(release => release()) }
+    return all
   }
-  const written = typeof film === 'string' ? (await page.evaluate(inPage('film.script', film, input))).film : film
+  const written = typeof film === 'string' ? (await films.write(film, input)).film : film
   // A journey through the powers of ten and a shape of the field draw pictures the film's plan names (film.check)
-  const planned = ((await page.evaluate(inPage('film.check', written)).catch(() => null))?.pictures ?? [])
+  const planned = ((await films.check(written).catch(() => null))?.pictures ?? [])
   const graphics = Array.isArray(written?.graphics) ? written.graphics : []
   const images = {}
   const missing = []
-  const tokens = []
   const named = [
     ...graphics.map((graphic, index) => [`graphics[${index}].src`, ['image', 'globe'].includes(graphic?.kind) && typeof graphic.src === 'string' ? graphic.src.trim() : '']),
     ...planned.map(src => ['a picture the film draws', src])
@@ -618,13 +656,10 @@ async function filmPictures (page, film, input) {
         missing.push(`${where}: no picture at ${file}, nor among the page's files`)
       }
     } else {
-      const token = crypto.randomUUID()
-      page.downloads.set(token, file)
-      tokens.push(token)
-      images[src] = `${page.origin}/__film/file/${token}`
+      images[src] = films.serve(file)
     }
   }
-  return { images, missing, release: () => tokens.forEach(token => page.downloads.delete(token)) }
+  return { images, missing }
 }
 
 // Words the frames drew crowded, by other words, a shape's stroke or a platform's interface, or faint over a
@@ -632,6 +667,22 @@ async function filmPictures (page, film, input) {
 // viewer sees, for the film's maker to move before the review
 function crowdedLines (crowded) {
   return Array.isArray(crowded) && crowded.length > 0 ? `\nCrowded:\n${crowded.map(line => '  ' + line).join('\n')}` : ''
+}
+
+// The numbers a preview reads off each of its frames and a render off all of them (picture_numbers.ts), a line each
+function pictureLines (picture) {
+  return Array.isArray(picture) && picture.length > 0 ? `\nPicture:\n${picture.map(line => '  ' + line).join('\n')}` : ''
+}
+
+// A drawing is dist/'s, built when it was built: one older than a source of the page is told, since what was just
+// changed is not in it. A build named by SPACE_DIST is asked for as it is
+function oldBuild () {
+  if (process.env.SPACE_DIST) return ''
+  const built = fs.statSync(path.join(DIST, 'index.html')).mtimeMs
+  const newer = fs.readdirSync(path.join(ROOT, 'src'), { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile() && fs.statSync(path.join(entry.parentPath, entry.name)).mtimeMs > built).map(entry => entry.name)
+  if (newer.length === 0) return ''
+  return `\nOld build: dist/ was built before ${newer.slice(0, 3).join(', ')}${newer.length > 3 ? ` and ${newer.length - 3} more` : ''} changed, so this is not drawn from src/ as it stands. Run "pnpm build".`
 }
 
 async function runTool (name, args, report) {
@@ -648,34 +699,29 @@ async function runTool (name, args, report) {
     ]
   }
   const whole = (answer, told) => ({ ...answer, structuredContent: { notes: told.notes, ...(told.inert ? { inert: told.inert } : {}), ...(told.clamped ? { clamped: told.clamped } : {}) } })
-  const page = await getStudio()
 
-  if (name === 'space_guide') return text(await page.evaluate(inPage('film.guide')))
+  if (name === 'space_guide') return text(await reader.ask('filmGuide', args.topic))
 
   if (name === 'space_describe') {
     const filter = typeof args.filter === 'string' && args.filter.trim() !== '' ? args.filter.trim() : undefined
     const category = typeof args.category === 'string' && args.category.trim() !== '' ? args.category.trim() : undefined
-    // The page takes the two as one query, and a call with neither as a call for every setting
+    // The two are taken as one query, and a call with neither as a call for every setting
     const query = { ...(filter ? { text: filter } : {}), ...(category ? { category } : {}) }
-    const [settings, presets] = await Promise.all([
-      page.evaluate(inPage('describe', query)),
-      page.evaluate('window.space.preset.list().presets')
-    ])
+    const [settings, presets] = await Promise.all([reader.ask('describeDefaults', query), reader.ask('listPresets')])
     return text(describeText(settings, presets, filter, category))
   }
 
   if (name === 'space_check') {
-    // What this machine cannot read of a reel's clips is told together with what the page finds wrong
+    // What this machine cannot read of a reel's clips is told together with what the planner finds wrong
     const unreadClips = []
     const film = reelOf(filmOf(args), unreadClips)
-    // A picture named by a path is looked for here, and told with whatever else the page found wrong
+    // A picture named by a path is looked for here, and told with whatever else was found wrong; a script that
+    // could not be read names none
     let unread = null
-    const checked = await page.evaluate(inPage('film.check', film, args.input)).catch(error => { unread = error })
-    const pictures = await filmPictures(page, film, args.input).catch(() => null)
-    pictures?.release()
-    const lost = pictures?.missing ?? []
+    const checked = await reader.ask('checkFilm', film, args.input).catch(error => { unread = error })
+    const lost = unread && typeof film === 'string' ? [] : (await filmPictures(FILMS_OF_NODE, film, args.input).catch(() => null))?.missing ?? []
     if (unreadClips.length > 0) {
-      // The page told those clips too, without the file or the line: its telling of them gives way to this one
+      // The planner told those clips too, without the file or the line: its telling of them gives way to this one
       const found = unread ? listed(unread.message).filter(line => !unreadClips.some(problem => line.startsWith(problem.where + ':'))) : []
       const all = [...found, ...unreadClips.map(problem => `${problem.where}: ${problem.text}`), ...lost]
       throw new Error(all.length === 1 ? all[0] : `${all.length} things in this reel cannot be read:\n${all.map((line, index) => `${index + 1}. ${line}`).join('\n')}`)
@@ -689,7 +735,7 @@ async function runTool (name, args, report) {
       ...checked.timeline.map(line => '  ' + line)
     ]
     if (typeof film === 'string') {
-      const written = await page.evaluate(inPage('film.script', film, args.input))
+      const written = await reader.ask('writeFilm', film, args.input)
       const marks = Object.entries(written.marks).map(([mark, second]) => `${mark} ${second} s`)
       if (marks.length > 0) lines.push(`Marks: ${marks.join(', ')}`)
       if (typeof args.out === 'string' && args.out.trim() !== '') {
@@ -702,6 +748,8 @@ async function runTool (name, args, report) {
     return whole(text(lines.join('\n')), checked)
   }
 
+  const page = DRAWS.test(name) ? await getStudio() : null
+
   if (name === 'space_preview') {
     const film = reelOf(filmOf(args))
     const options = {}
@@ -710,12 +758,15 @@ async function runTool (name, args, report) {
     if (typeof args.frames === 'number') options.frames = args.frames
     if (args.still === true) options.still = true
     if (typeof args.stillWidth === 'number') options.stillWidth = args.stillWidth
+    if (Array.isArray(args.variants)) options.variants = args.variants
     if (args.input !== undefined) options.input = args.input
-    const pictures = await filmPictures(page, film, args.input)
-    if (pictures.missing.length > 0) throw new Error(pictures.missing.join('\n'))
-    options.images = pictures.images
-    const sheet = await withProgress(page, report, () => page.evaluate(inPage('film.preview', film, options))).finally(pictures.release)
-    const note = toldLines(sheet.notes).map(line => `\n${line}`).join('') + crowdedLines(sheet.crowded)
+    const films = filmsOfPage(page)
+    const sheet = await filmPictures(films, film, args.input).then(pictures => {
+      if (pictures.missing.length > 0) throw new Error(pictures.missing.join('\n'))
+      options.images = pictures.images
+      return withProgress(page, report, () => page.evaluate(inPage('film.preview', film, options)))
+    }).finally(films.release)
+    const note = oldBuild() + toldLines(sheet.notes).map(line => `\n${line}`).join('') + crowdedLines(sheet.crowded) + pictureLines(sheet.picture)
     // The film as it was understood, so what was meant can be checked against it before a render
     const timeline = `\nTimeline:\n${sheet.timeline.map(line => '  ' + line).join('\n')}`
     let written = ''
@@ -730,26 +781,26 @@ async function runTool (name, args, report) {
         { type: 'image', data: sheet.image, mimeType: sheet.mimeType },
         {
           type: 'text',
-          text: (options.still ? `A still of ${sheet.width}x${sheet.height} at ${sheet.times[0]} s.${written} ` : `Frames at ${sheet.times.join(', ')} s, left to right, top to bottom.${written} `) +
+          text: (options.still ? `A still of ${sheet.width}x${sheet.height} at ${sheet.times[0]} s.${written} ` : `${sheet.variants ? `${sheet.variants.length} variants (${sheet.variants.join(' | ')}), frames` : 'Frames'} at ${sheet.times.join(', ')} s, left to right, top to bottom.${written} `) +
             `The film: ${sheet.film.duration} s, ${sheet.film.fps} fps, ${sheet.film.width}x${sheet.film.height}.${note}${timeline}`
         }
       ],
-      structuredContent: { notes: sheet.notes }
+      structuredContent: { notes: sheet.notes, tiles: sheet.tiles }
     }
   }
 
-  if (name === 'space_fractal_guide') return text(await page.evaluate(inPage('fractal.guide')))
+  if (name === 'space_fractal_guide') return text(await reader.ask('fractalGuide'))
 
   if (name === 'space_fractal_check') {
     const film = fractalOf(args)
-    const checked = await page.evaluate(inPage('fractal.check', film, args.input))
+    const checked = await reader.ask('checkFractal', film, args.input)
     const lines = [
       `The film: ${+checked.duration.toFixed(2)} s, ${checked.fps} fps, ${checked.width}x${checked.height}, ${checked.frames} frames.`,
       ...toldLines(checked.notes),
       ...checked.timeline
     ]
     if (typeof film === 'string') {
-      const written = await page.evaluate(inPage('fractal.script', film, args.input))
+      const written = await reader.ask('writeFractal', film, args.input)
       const marks = Object.entries(written.marks).map(([mark, second]) => `${mark} ${second} s`)
       if (marks.length > 0) lines.push(`Marks: ${marks.join(', ')}`)
       if (typeof args.out === 'string' && args.out.trim() !== '') {
@@ -768,7 +819,7 @@ async function runTool (name, args, report) {
     if (typeof args.frames === 'number') options.frames = args.frames
     if (args.input !== undefined) options.input = args.input
     const sheet = await withProgress(page, report, () => page.evaluate(inPage('fractal.preview', fractalOf(args), options)))
-    const note = toldLines(sheet.notes).map(line => `\n${line}`).join('')
+    const note = oldBuild() + toldLines(sheet.notes).map(line => `\n${line}`).join('') + pictureLines(sheet.picture)
     return {
       content: [
         { type: 'image', data: sheet.image, mimeType: sheet.mimeType },
@@ -802,10 +853,11 @@ async function runTool (name, args, report) {
       tokens.push(() => page.downloads.delete(token))
       options.audio = `${page.origin}/__film/file/${token}`
     }
-    const pictures = await filmPictures(page, film, args.input)
-    tokens.push(pictures.release)
+    const films = filmsOfPage(page)
+    const pictures = fractal ? { images: {}, missing: [] } : await filmPictures(films, film, args.input)
+    tokens.push(films.release)
     if (pictures.missing.length > 0) {
-      pictures.release()
+      films.release()
       throw new Error(pictures.missing.join('\n'))
     }
     options.images = pictures.images
@@ -840,8 +892,8 @@ async function runTool (name, args, report) {
       if (target.error || !arrived) throw target.error ?? new Error('The file did not arrive from the page')
       closeFile()
       fs.renameSync(target.path, out)
-      const { notes, crowded, ...facts } = summary
-      const note = toldLines(notes).map(line => `\n${line}`).join('') + crowdedLines(crowded) + stopped
+      const { notes, crowded, picture, ...facts } = summary
+      const note = oldBuild() + toldLines(notes).map(line => `\n${line}`).join('') + crowdedLines(crowded) + pictureLines(picture) + stopped
       return whole(text(`Wrote ${out}\n${Object.entries(facts).filter(([, value]) => value !== null).map(([key, value]) => `${key}: ${value}`).join(', ')}${note}`), { notes })
     } finally {
       for (const release of tokens) release()
@@ -915,12 +967,12 @@ async function handle (message) {
       let release = null
       try {
         // The browser is at hand before the turn is taken, so the turn is held for the drawing alone. The
-        // tools that draw take the machine's turn; the ones that only read the page answer at once
+        // tools that only read a film start no browser and take no turn
         // A client that holds the turn itself for a run of drawings (SPACE_TURN_HELD, gates.mjs) is drawn for at once:
         // a wait for the turn it holds would never end
         const draws = DRAWS.test(params?.name ?? '')
         if (draws && process.env.SPACE_TURN_HELD) studio ?? await openStudio()
-        else await getStudio(say)
+        else if (draws) await getStudio(say)
         if (draws && !process.env.SPACE_TURN_HELD) release = await takeTurn(params.name, say)
         reply(await runTool(params?.name, params?.arguments ?? {}, report))
       } catch (error) {
@@ -929,6 +981,12 @@ async function handle (message) {
         release?.()
       }
     })
+    return
+  }
+  // For a client that holds the turn itself over many drawings (gates.mjs, fuzz.mjs): the browser started and the page
+  // loaded before it asks for the turn
+  if (method === 'space/open') {
+    queue = queue.then(() => getStudio()).then(() => reply({}), error => refuse(-32000, String(error.message ?? error)))
     return
   }
   refuse(-32601, `Method not found: ${method}`)
@@ -947,6 +1005,7 @@ lines.on('line', line => {
 })
 
 const shutdown = async () => {
+  reader.close()
   await studio?.close()
   process.exit(0)
 }

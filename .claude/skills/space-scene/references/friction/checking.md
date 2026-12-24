@@ -47,10 +47,10 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   stand, beside the camera and behind it included, against the same line solved exactly, before the first still.
 
 ### A draw WebGL refused bisected as a wrong slice (2026-12-13)
-- Missing: the context's error read after a still's frame (the tracer, `lab.mjs`'s stills), naming the draw
-  refused. A still shows a refused draw only as what is missing.
+- Missing: the refused draw named, and `lab.mjs`'s stills reading the error at all. A preview's `Picture:` tells the
+  error and its frame, not the draw.
 - Where: `drawOrbits` in `src/lib/particle_renderer.ts`; the habit, docs/render.md's rule of integer attributes,
-  and `gl.getError()` read after the frame before a still is bisected.
+  and `Picture:` read for a refused call before a still is bisected.
 
 ### The sheet search's misses listed only by an hour-and-a-half survey (2026-12-13)
 - Missing: a kept survey of master's search and front (the `apart` texels with their seeds, `--keep`) beside the
@@ -262,10 +262,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 ### A tracer placed by the laws' stand-in, drawn by a film that kept the slider's steps (2026-12-10)
 - Missing: `frameOf` refusing, or taking to the step, a value off a slider's grid.
 - Where: `scripts/laws/stand_in.mjs` (the habit, in its header); `blackHoleY`, `companionDistance`, `gridCell`.
-
-### Stills of a change drawn from the build before it (2026-12-09)
-- Missing: `space.mjs` printing the time of the `dist/` it draws, and saying so when `src/` is newer.
-- Where: `preview`, `still` in `.claude/skills/space-scene/scripts/space.mjs` (the habit, in its header).
 
 ### A circle's rate on the card read off one line in twenty (2026-12-09)
 - Missing: `lab.mjs step` printing the angle each particle has turned since its first line.

@@ -262,9 +262,10 @@ to({ fade: 1 }, 1.5)
 ```
 
 - **For AI agents**: the `space` MCP server (`mcp/space_mcp.mjs`, listed in `.mcp.json`) has five tools:
-  `space_guide` (the format, the script language and recipes), `space_describe` (what can be set), `space_check`
+  `space_guide` (the format, a page and its topics), `space_describe` (what can be set), `space_check`
   (a film read back as a timeline, with every mistake and its line), `space_preview` (frames of the film
-  side by side) and `space_render` (the mp4). Run `pnpm build` first; it needs Node 22+ and Chrome, Chromium or Edge.
+  side by side, or one film with several values of a setting, each frame told in numbers) and `space_render` (the mp4,
+  with where it is black, stands still, jumps, rushes or stops). Run `pnpm build` first; it needs Node 22+ and Chrome, Chromium or Edge.
   The `space-scene` skill in `.claude/skills/` is the manual that goes with them: every setting by the physical
   law it belongs to, how to drive the live page through `window.space`, how to make a film that reads, the same
   tools from a shell (`scripts/space.mjs`) and a check that agents reach every knob (`scripts/audit.mjs`).
@@ -272,7 +273,7 @@ to({ fade: 1 }, 1.5)
   of `window.space` behind `?agent` for a reader that runs no script, and the address answers with the same
   text when asked for markdown (`Accept: text/markdown`). The text is `public/index.md`.
 - **By hand**: open the page with `?agent` and call `await space.film.render(film, { download: 'film.mp4' })`
-  in the console; `space.film.guide()` prints the format.
+  in the console; `space.film.guide()` prints a page of the format, `space.film.guide('all')` the whole of it.
 - **A film that explains**: captions take the text popular science is written in. `r_{s} = 2GM / c^{2}` is drawn
   with its lowered and raised parts, `*{event horizon}` in an accent colour, `#{cameraZoom:1}` or a counter of the
   caption's own is a number read from the film as it plays; Greek, mathematics and the signs of the Sun and the

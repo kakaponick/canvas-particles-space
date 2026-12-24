@@ -9,30 +9,16 @@ import {
 } from './film_render'
 import { drawCaptions, loadCaptionFonts, spotFrame, type CaptionPlan } from './film_captions'
 import { trackValue } from './film'
-import { FRACTAL_TRACK_KEYS, fractalView, planFractal, type FractalFrameView, type FractalPlan } from './fractal'
+import { FRACTAL_TRACK_KEYS, fractalView, type FractalFrameView, type FractalPlan } from './fractal'
 import { magnification } from './fractal_catalog'
-import { writeFractal } from './film_script'
 import { createFractalRenderer } from './fractal_renderer'
-import type { PlanNote } from './plan_notes'
+import { planOfFractal } from './film_reading'
+import { tilesTold, watchFilm, watchTiles, type TileNumbers } from './film_watch'
 
 const HUD_FONT = 'Geist Mono'
 const FONT_WAIT_MS = 8000
 // How far from the target a caption that points at it starts its line, as a share of the frame's height
 const POINTER_RADIUS = 0.03
-
-// A fractal film as it was given: the object itself, or what a script writes, with what the script adjusted
-export function readFractal (source: unknown, input?: unknown): { film: unknown, notes: PlanNote[] } {
-  if (typeof source !== 'string') return { film: source, notes: [] }
-  const written = writeFractal(source, input)
-  return { film: written.film, notes: written.notes }
-}
-
-function planOf (source: unknown, input?: unknown) {
-  const read = readFractal(source, input)
-  const plan = planFractal(read.film)
-  plan.notes.unshift(...read.notes)
-  return plan
-}
 
 export async function loadFonts (plan: FractalPlan) {
   const loads: Promise<unknown>[] = [loadCaptionFonts(plan)]
@@ -147,28 +133,9 @@ export function createFractalPlayer (plan: FractalPlan, pixel: number) {
   return { canvas, drawFrame, dispose: renderer.dispose }
 }
 
-// What a fractal film will be, without drawing it
-export function checkFractal (source: unknown, input?: unknown) {
-  const plan = planOf(source, input)
-  return {
-    duration: plan.duration,
-    fps: plan.fps,
-    frames: plan.frames,
-    width: plan.width * plan.scale,
-    height: plan.height * plan.scale,
-    target: plan.target,
-    bits: plan.bits,
-    shots: plan.shots.map(shot => shot.name),
-    tracks: plan.tracks.map(track => track.key),
-    captions: plan.captions.length,
-    timeline: plan.timeline,
-    notes: plan.notes
-  }
-}
-
 // Draws the whole fractal film into an mp4
 export async function renderFractal (source: unknown, options: RenderOptions & { input?: unknown } = {}) {
-  const plan = planOf(source, options.input)
+  const plan = planOfFractal(source, options.input)
   readQuality(options)
 
   return exclusively(plan.frames, async () => {
@@ -176,12 +143,14 @@ export async function renderFractal (source: unknown, options: RenderOptions & {
     await loadFonts(plan)
     const player = createFractalPlayer(plan, plan.scale)
     try {
-      const job = { canvas: player.canvas, fps: plan.fps, frames: plan.frames, duration: plan.duration, draw: player.drawFrame }
+      const parts = plan.shots.map(shot => ({ name: shot.name, from: Math.round(shot.from * plan.fps), to: Math.round(shot.to * plan.fps) }))
+      const watch = watchFilm(player.canvas, player.drawFrame, () => [], plan.fps, parts)
+      const job = { canvas: player.canvas, fps: plan.fps, frames: plan.frames, duration: plan.duration, draw: watch.draw }
       const { blob, facts } = await encodeVideo(job, options, started)
       const deepest = fractalView(plan, plan.duration)
       return {
         blob,
-        summary: { ...facts, depth: `10^${deepest.depth.toFixed(1)}`, bits: plan.bits, notes: plan.notes }
+        summary: { ...facts, depth: `10^${deepest.depth.toFixed(1)}`, bits: plan.bits, notes: plan.notes, picture: watch.told() }
       }
     } finally {
       player.dispose()
@@ -192,7 +161,7 @@ export async function renderFractal (source: unknown, options: RenderOptions & {
 // Draws frames of the fractal film side by side on one picture, each with its second and magnification. A
 // film cut into shots is shown as its storyboard, a frame from the middle of each with the shot's name
 export async function previewFractal (source: unknown, options: PreviewOptions & { input?: unknown } = {}) {
-  const plan = planOf(source, options.input)
+  const plan = planOfFractal(source, options.input)
   const count = clamp(Math.round(options.frames ?? DEFAULT_SHEET_FRAMES), 1, MAX_SHEET_FRAMES)
   const at = Array.isArray(options.at) && options.at.length > 0 ? options.at : null
   const board = at === null && options.frames === undefined && plan.shots.length > 1
@@ -210,6 +179,8 @@ export async function previewFractal (source: unknown, options: PreviewOptions &
     try {
       const tile = player.canvas
       const sheet = createSheet(tile.width, tile.height, columns, rows)
+      const tellTile = watchTiles(tile, () => [])
+      const tiles: TileNumbers[] = []
       progress.phase = 'rendering'
       const started = performance.now()
       for (let slot = 0; slot < indices.length; slot++) {
@@ -219,6 +190,7 @@ export async function previewFractal (source: unknown, options: PreviewOptions &
         const shot = board ? plan.shots.find(entry => second >= entry.from && second <= entry.to) : undefined
         const { lead, power } = magnification(view.depth)
         sheet.place(slot, tile, `${second.toFixed(1)}s  ${lead}${power ? '^' + power : ''}  ${view.maxIter} steps${shot ? '  ' + shot.name : ''}`)
+        tiles.push(tellTile(indices[slot], second, null).tile)
         progress.frame = slot + 1
       }
       return {
@@ -229,7 +201,9 @@ export async function previewFractal (source: unknown, options: PreviewOptions &
         msPerTile: Math.round((performance.now() - started) / indices.length),
         film: { duration: plan.duration, fps: plan.fps, frames: plan.frames, width: plan.width * plan.scale, height: plan.height * plan.scale },
         timeline: plan.timeline,
-        notes: plan.notes
+        notes: plan.notes,
+        tiles,
+        picture: tilesTold(tiles)
       }
     } finally {
       player.dispose()

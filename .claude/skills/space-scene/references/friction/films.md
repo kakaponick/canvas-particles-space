@@ -2,11 +2,6 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on previews, the film mode, reels, voices and the live page, newest first.
 
-### A camera's move that stops and rushes, seen only by the operator (2026-12-23)
-- Missing: the pace of the picture, read off a rendered film's own frames, for every moving camera: the plan reads it
-  off the law for a descent into the hole alone, and contact sheets show no pace.
-- Where: `src/lib/film_descent.ts`, `encodeVideo`; the habit in references/films.md, beside `Crowded:`.
-
 ### Seven stills lost to a pipe after half an hour's wait (2026-12-23)
 - Missing: `space.mjs` and the film server going on when nobody reads what they print: a `| head -3` closed the pipe
   on the "waiting for" lines, and each run died as its turn came, with no picture and no word.
@@ -29,21 +24,9 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   one second) is read beside the sheet.
 
 ### A still of a change that drew nothing, its GL error unsaid (2026-12-13)
-- Missing: `space.mjs still` and `preview` printing the GL errors the page met while drawing (`gl.getError()` read
-  once a frame in the film mode, with the draw it followed), so a refused draw is named in the still's output.
-- Where: `.claude/skills/space-scene/scripts/space.mjs`; docs/render.md (the habit, in "Frame pipeline": a
-  buffer a feedback writes is named by no attribute).
-
-### The film's guide waited in the machine's turn (2026-12-11)
-- Missing: `space.mjs guide` printing FILM_GUIDE from Node with no page; `guide` goes through the space server
-  and its Chrome, and waits behind the turn as `check` does.
-- Where: the header of `.claude/skills/space-scene/scripts/space.mjs` (the habit: a still's film is the skill's
-  tracer, `{ "duration": 2, "size": "1080p", "warmup": 2, "preset": "<name>", "settings": { ... } }`).
-
-### A check that draws nothing waited ten minutes for the turn, and a reel made with the browser forbidden (2026-12-08)
-- Missing: `check` and `describe` answered from Node without the turn; a reel's plan in Node (`plan.mjs`
-  answers `Unknown key "clips"`); `voice.mjs mix` reading the marks through `plan.mjs`, not `check`.
-- Where: `.claude/skills/space-scene/scripts/space.mjs`, `plan.mjs`, `reelMarks` in `scripts/voice.mjs`.
+- Missing: the draw a refused call belongs to: `Picture:` tells WebGL's error and the frames it lies between.
+- Where: `glErrors` in `src/lib/film_watch.ts`; docs/render.md (the habit, in "Frame pipeline": a buffer a feedback
+  writes is named by no attribute).
 
 ### Judging bands and fine noise from a still (2026-12-05)
 - Missing: a lossless still from `space.mjs still`; a still is a JPEG at 0.9 and a render H.264, both
@@ -106,20 +89,13 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `check` in `.claude/skills/space-scene/scripts/space.mjs`.
 
 ### A film made without looking: what told and what did not (2026-11-29)
-- Missing: every second's mean brightness, the largest step between frames and what moved, from `preview`
-  and `render` (`space.mjs`'s header gives the ffmpeg lines meanwhile), and words measured against the
-  scene's marks (a ray, the rings), which `Crowded:` does not see.
+- Missing: words measured against the scene's marks (a ray, the rings), which `Crowded:` does not see.
 - Where: `films/blind/`.
 
 ### The film mode in chrome-devtools never made its player (2026-11-29)
 - Missing: why the stage stays black, with no canvas and no error, in that browser (references/live_page.md
   drives the engine itself meanwhile).
 - Where: `startPlayer` and `attachStage` in `src/lib/film_session.ts`, `film_player.tsx`.
-
-### `space.mjs guide` in a fresh worktree (2026-11-28)
-- Missing: a guide that reads the source; it reads the built page, and a worktree has no `dist/` until
-  `pnpm build`.
-- Where: `.claude/skills/space-scene/scripts/space.mjs`.
 
 ### A shape's width cannot follow a value (2026-11-27)
 - Missing: `width` as a value (craft/shapes.md gives the stroke over a stroke meanwhile).

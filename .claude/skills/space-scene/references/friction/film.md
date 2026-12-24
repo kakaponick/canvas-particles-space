@@ -5,7 +5,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 ### The lens's dark zone taken for nature's (2026-12-13)
 - Missing: a film's plan naming the knobs of the laws it draws that stand away from nature's value (a tracer's
   `lensingAbsorption` 0.25 draws a black disc half the ring wide), as it names the inert ones.
-- Where: `space.mjs check`, `plan.mjs`; SKILL.md, "The tracer"; knobs/lensing.md, knobs.md's `Nature` preset;
+- Where: `planFilm`, which `space.mjs check` prints; SKILL.md, "The tracer"; knobs/lensing.md, knobs.md's `Nature` preset;
   `films/dolly_zoom`.
 
 ### A film that runs the universe's clock backward keeps today's web (2026-12-13)

@@ -37,11 +37,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
-import readline from 'node:readline'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { spawn } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { startFilms } from './film_client.mjs'
 import { takeTurn } from './turn.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -207,8 +206,6 @@ const SHEET = {
   cameraPitch: 50
 }
 
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
-
 async function loadRegistries () {
   const source = file => JSON.stringify(path.join(root, 'src', file).replaceAll(path.sep, '/'))
   const entry = `
@@ -277,21 +274,7 @@ if (keys.length === 0) {
   process.exit(2)
 }
 
-// The space server, as space.mjs drives it
-const server = spawn(process.execPath, [path.join(root, 'mcp', 'space_mcp.mjs')], { cwd: root, stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, SPACE_TURN_HELD: '1' } })
-const waiting = new Map()
-let nextId = 1
-readline.createInterface({ input: server.stdout }).on('line', line => {
-  const message = JSON.parse(line)
-  if (message.id === undefined) return
-  waiting.get(message.id)?.resolve(message)
-  waiting.delete(message.id)
-})
-const call = (method, params) => new Promise((resolve, reject) => {
-  const id = nextId++
-  waiting.set(id, { resolve, reject })
-  server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n')
-})
+const films = startFilms(root)
 
 // The build, by the names its page loads its scripts under, which change with their text
 const build = createHash('sha1').update(fs.readFileSync(path.join(process.env.SPACE_DIST ?? path.join(root, 'dist'), 'index.html'))).digest('hex')
@@ -318,13 +301,10 @@ async function frame (settings) {
   const name = JSON.stringify(settings, Object.keys(settings).sort())
   if (drawn.has(name)) return drawn.get(name)
   turn ??= { release: await takeTurn('gates.mjs'), from: Date.now() }
-  const reply = await call('tools/call', { name: 'space_preview', arguments: { film, at: [2], still: true } })
-  if (reply.error) throw new Error(reply.error.message)
+  const { image } = await films.preview({ film, at: [2], still: true })
   if (Date.now() - turn.from > TURN_MS) giveTurn()
-  const image = reply.result.content.find(part => part.type === 'image')
-  if (reply.result.isError || !image) throw new Error(reply.result.content.map(part => part.text).join('\n'))
   stills++
-  const hash = createHash('sha1').update(image.data).digest('hex').slice(0, 12)
+  const hash = createHash('sha1').update(image).digest('hex').slice(0, 12)
   drawn.set(name, hash)
   if (keptIn) fs.writeFileSync(keptIn, JSON.stringify({ build, drawn: [...drawn] }))
   return hash
@@ -358,9 +338,8 @@ async function shut (label, scene, group) {
 }
 
 try {
-  await call('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'gates', version: '1' } })
   // The browser opens while others draw, before the turn is asked for
-  await call('tools/call', { name: 'space_guide', arguments: {} })
+  await films.open()
   // Settings with the same gate share their scenes
   const groups = new Map()
   for (const key of keys) {
@@ -389,8 +368,7 @@ try {
   }
 } finally {
   giveTurn()
-  server.stdin.end()
-  await Promise.race([new Promise(resolve => server.once('exit', resolve)), sleep(10000)])
+  await films.close()
 }
 
 if (written) fs.writeFileSync(written, JSON.stringify({ report, failures }, null, 1))

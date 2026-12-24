@@ -2575,14 +2575,31 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
+  // A planet's surface lies some 10^7 of its Schwarzschild radii from its middle, where a difference of Carter's sums
+  // keeps no digit and a fall from rest no speed: each read as a past of 10^135 steps, which no field came through
+  law('Round a planet of its own mass matter on the sheet asks the past of its longest circle, 2 pi sqrt(R^3 / GM) at the disc\'s reach R, whether it is born on circles, slower or at rest, and with a spin or none', t => {
+    const { ORBIT_CARRIED, sheetKind, sheetSpan } = m.orbit_age
+    const { SHADOW_RADII } = m.units
+    for (const extra of [{}, { gridRideOrbit: 0.5 }, { gridRideOrbit: 0 }, { blackHoleSpin: 0.355 }, { blackHoleSpin: 0.06, gridRideOrbit: 0 }]) {
+      const { scene, input } = sceneOf(m, { planet: 1, planetMass: 0, gridSheet: 1, gridRide: 0.7, fieldViscosity: 0, fieldOrbitScatter: 0, ...extra })
+      scene.advance(0, input, false)
+      const { step } = scene.frame
+      t.is(`the kind of its past with ${JSON.stringify(extra)}`, sheetKind(step), ORBIT_CARRIED)
+      const light = step.light / step.holeRadius
+      const gm = light * light * step.holeMass / SHADOW_RADII / 2
+      t.within(`its span with ${JSON.stringify(extra)}, in 60 Hz frames`, sheetSpan(), 2 * Math.PI * Math.sqrt(step.gridRideReach ** 3 / gm), 1e-3)
+    }
+  })
+
   // 1 850 and 3 700 where 1 000 and 2 000 read 3.5, which two fields that are one read past by chance in 0.064 to
   // 0.20% of the draws a scene, both fields' bodies dealt again, the law of five scenes broken once in 143 (E65,
   // 13.12.2026)
-  law('Placed at its age, matter on the sheet stands as the step\'s long past leaves it with its births spread over the past, on the step\'s model at its own pieces: 1 850 particles (3 700 at Pull Falloff 4) by distance and by how many go out and in, every count within 4.75 standard deviations of the two counts\' noise, which two fields that are one read past by chance under once in 1 000; on circles, on ellipses half a circle\'s speed whose births a horizon takes until one stays, and at Pull Falloff 4, where none stays', t => {
+  law('Placed at its age, matter on the sheet stands as the step\'s long past leaves it with its births spread over the past, on the step\'s model at its own pieces: 1 850 particles (3 700 at Pull Falloff 4) by distance and by how many go out and in, every count within 4.75 standard deviations of the two counts\' noise, which two fields that are one read past by chance under once in 1 000; on circles, on ellipses half a circle\'s speed whose births a horizon takes until one stays, falling from rest at Sheet Orbit 0, and at Pull Falloff 4, where none stays', t => {
     const { placeSheet, sheetKind, ORBIT_PLACED } = m.orbit_age
     const scenes = [
       [{ fieldViscosity: 0 }, 1850, 3000],
       [{ fieldViscosity: 0, gridRideOrbit: 0.5 }, 1850, 3000],
+      [{ fieldViscosity: 0, gridRideOrbit: 0 }, 1850, 3000],
       [{ fieldViscosity: 0, gravityFalloff: 4, fieldOrbitScatter: 0.1 }, 3700, 6000],
       // Round Spin 0.9 (E13e), going with it and, at Spin Tilt 180, against it
       [{ fieldViscosity: 0, blackHoleSpin: 0.9 }, 1850, 3000],

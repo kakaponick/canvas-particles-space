@@ -58,6 +58,7 @@ export { writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE, writeFractal, FRACTAL_SCRIPT_WOR
 export { planFractal, fractalView, FRACTAL_GUIDE, FRACTAL_KEYS, FRACTAL_TRACK_KEYS, FRACTAL_NUMBERS, FRACTAL_CAPTION_PLACES, FRACTAL_HEAD_KEYS } from ${source('lib/fractal.ts')}
 export { FRACTAL_TARGETS, FRACTAL_PALETTES } from ${source('lib/fractal_catalog.ts')}
 export { planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, CLIP_KINDS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS } from ${source('lib/reel.ts')}
+export { GUIDE_FIRST, GUIDE_FIRST_FILM, GUIDE_TOPICS, filmGuide } from ${source('lib/film_guide.ts')}
 export { useParticleStore } from ${source('store/particle_store.ts')}
 export { BUILT_IN_PRESETS, DEFAULT_PRESET, NATURE_PRESET, SCHWARZSCHILD_PRESET, KERR_PRESET } from ${source('store/preset_store.ts')}
 export { inertIn, needsOf } from ${source('lib/setting_gates.ts')}
@@ -104,7 +105,7 @@ const {
   FRACTAL_NUMBERS, FRACTAL_CAPTION_PLACES, FRACTAL_HEAD_KEYS, FRACTAL_TARGETS, FRACTAL_PALETTES,
   planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, CLIP_KINDS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS,
   trackValue, CALM_LIGHT_KEYS, MAX_DURATION, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, PLATFORMS, PLATFORM_NAMES,
-  freeMiddle, SETTING_UNITS, SETTINGS_CATEGORY_IDS, PLAIN_SETTING_CATEGORIES, readGate, describeSettings, DESCRIBE_FIELDS, FLOW_KEYS
+  GUIDE_FIRST, GUIDE_FIRST_FILM, GUIDE_TOPICS, filmGuide, freeMiddle, SETTING_UNITS, SETTINGS_CATEGORY_IDS, PLAIN_SETTING_CATEGORIES, readGate, describeSettings, DESCRIBE_FIELDS, FLOW_KEYS
 } = registries
 
 const state = useParticleStore.getState()
@@ -579,6 +580,22 @@ for (const preset of [SCHWARZSCHILD_PRESET, KERR_PRESET]) {
     }
   }
 }
+
+// 6b. The guide in parts: its first page is one page, its film plans without a note, and its topics together are the
+// whole guides, the film's in its own order, so nothing written into a guide is out of an agent's reach
+const FIRST_PAGE_MOST = 4096
+if (GUIDE_FIRST.length > FIRST_PAGE_MOST) problem(`the guide's first page is ${GUIDE_FIRST.length} characters; ${FIRST_PAGE_MOST} is the most`)
+const firstFilm = attempt('the film of the guide\'s first page', () => planFilm(JSON.parse(GUIDE_FIRST_FILM)))
+if (firstFilm && firstFilm.notes.length > 0) problem(`the film of the guide's first page: ${sentences(firstFilm.notes)}`)
+const ofFilm = GUIDE_TOPICS.filter(({ topic }) => topic !== 'script' && topic !== 'reel')
+if (ofFilm.map(({ text }) => text).join('') !== FILM_GUIDE) problem('the topics of the film\'s guide do not add up to it (FILM_TOPICS in film_guide.ts)')
+for (const { topic, text } of GUIDE_TOPICS) {
+  if (!GUIDE_FIRST.includes(`\n  ${topic} `)) problem(`the guide's first page does not name the topic "${topic}"`)
+  if (text.trim() === '') problem(`the guide's topic "${topic}" is empty`)
+}
+const offered = /topic: \{ type: 'string', enum: \[([^\]]+)\]/.exec(fs.readFileSync(path.join(root, 'mcp', 'space_mcp.mjs'), 'utf8'))?.[1].match(/\w+/g) ?? []
+if (offered.join() !== [...GUIDE_TOPICS.map(({ topic }) => topic), 'all'].join()) problem(`space_guide offers the topics ${offered.join(', ')}, and the guide has others`)
+for (const topic of offered) attempt(`the guide's topic "${topic}"`, () => filmGuide(topic))
 
 // 7. A film as a script: the guide tells every word and its own example runs, a script says what the JSON
 // says and moves everything a film moves, the same script is the same film, and a mistake names its line
@@ -1237,7 +1254,7 @@ let recipesPlanned = 0
     const text = fs.readFileSync(path.join(skillDir, file), 'utf8')
     const films = [...text.matchAll(/```json\r?\n([\s\S]*?)```/g), ...(file === 'SKILL.md' ? text.matchAll(/`("[^`]*"settings"[^`]*)`/g) : [])]
     films.forEach((match, index) => recipe(`the skill's ${file}, film ${index + 1}`, match[1]))
-    if (file === 'SKILL.md' && films.length < 3) problem(`only ${films.length} films of the skill's SKILL.md were read; update this check`)
+    if (file === 'SKILL.md' && films.length < 2) problem(`only ${films.length} films of the skill's SKILL.md were read; update this check`)
   }
 
   // What the plan tells: a knob whose gate stays shut at every second of the film, set or moved, is

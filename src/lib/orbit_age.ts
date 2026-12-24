@@ -57,6 +57,8 @@ const CELLS = NODES - 1
 // Births drawn before a slot of a class that can stay takes one that stays, and births a class that cannot
 // is weighed over
 const TRIES = 65536
+// How near its start, in shares of its radius, a fall from rest is read off its first way (sweep)
+const FROM_REST = 1e-6
 const SAMPLES = 1024
 // The grid a class's share of births that stay is read over (stayShare), and the least share drawn from
 const GRID = 32
@@ -233,20 +235,32 @@ function use (c: number) {
 // Sigma) dtau, is a body's own time in its equator, and (dr/ds)^2 = R(r) / r^4, R = P^2 - Delta (r^2 + K), P = E
 // (r^2 + a^2) - a L, Delta = r^2 - r + a^2; it turns about the axis at (a P / Delta - a E + L) / r^2; its clock
 // runs at r^2 Delta / (A E - a r L) of a far camera's, A = (r^2 + a^2)^2 - a^2 Delta (kerrClock), at Far Clock's
-// share. A birth's constants (kerrHeld) are kE, kL and kK, with Carter's R where it was born kR0 (0 but for the
-// rounding of E), and kSign the way it goes round the axis
+// share. A birth's constants (kerrHeld) are kE, kL and kK, and kSign the way it goes round the axis
 let ka = 0
 let kRs = 1
 let kAxis = 1
 let kE = 1
 let kL = 0
 let kK = 0
-let kR0 = 0
 let kSign = 1
 const kHeld = new Float64Array(4)
-function carter (g: number) {
-  const P = kE * (g * g + ka * ka) - ka * kL
-  return P * P - (g * g - g + ka * ka) * (g * g + kK)
+// How far Carter's R at g stands over the birth's, which is its turning point (R 0 there): R is E^2 - 1 of g^4, g^3, kB
+// of g^2 and K of g, so the difference has g - g0 as a factor, and written so it keeps its digits. Taken as carter(g)
+// less carter(g0) it lost all of them round a planet, 10^7 r_s from its middle: two numbers of 10^28 apart by 10^12
+// (E^2 - 1 and the turn balance the pull there to a part in 10^16), and a circle read as one that never stays or ends
+let kBorn = 0
+let kW = 0
+let kB = 0
+function layCarter (g: number) {
+  const own = kE * ka * ka - ka * kL
+  kBorn = g
+  kB = 2 * kE * own - ka * ka - kK
+  // E^2 - 1 as R(g0) = 0 gives it
+  kW = -(((g + kB) * g + kK) * g + own * own - ka * ka * kK) / (g * g * g * g)
+}
+function carterOver (g: number) {
+  const g0 = kBorn
+  return (g - g0) * (kW * (g + g0) * (g * g + g0 * g0) + g * g + g * g0 + g0 * g0 + kB * (g + g0) + kK)
 }
 // The constants of a birth r0 out in the class's plane, going round at v0 the way the class's births go. The
 // plane is round about the hole, so the way is born[]'s, whatever radius it was drawn at, or a scan's (stayShare)
@@ -262,7 +276,7 @@ function kerrBirth (r0: number, v0: number) {
     kK = kHeld[2]
     kQ = kHeld[3]
     kSign = 1
-    kR0 = carter(r0 / kRs)
+    layCarter(r0 / kRs)
     return
   }
   const g = r0 / kRs
@@ -277,7 +291,7 @@ function kerrBirth (r0: number, v0: number) {
   kL = kHeld[1]
   kK = kHeld[2]
   kSign = kL < 0 ? -1 : 1
-  kR0 = carter(g)
+  layCarter(g)
 }
 
 /** Lays the numbers of `step` its births in orbit are drawn and placed by. */
@@ -442,7 +456,7 @@ function kerrRadial () {
     radii[k] = rr
     const g = rr / kRs
     spent++
-    const R = Math.max(carter(g) - kR0, 1e-9 * (kL * kL + kQ) * g * g, 1e-300)
+    const R = Math.max(carterOver(g), 1e-9 * (kL * kL + kQ) * g * g, 1e-300)
     times[k] = lam
     lam += half * h * 0.5 * Math.PI * Math.cosh(t) / (ch * ch) / kRs / Math.sqrt(R)
   }
@@ -693,7 +707,7 @@ function * kerrOrbitTime (viscosity: number): Generator<void, number, void> {
       // R grows as kappa^2 (r - r0)^2 off a circle that does not stay, kappa^2 half R'' a lambda
       const g = r0 / kRs
       const h = 1e-3 * g
-      const curve = (carter(g + h) + carter(g - h) - 2 * carter(g)) / (h * h)
+      const curve = (carterOver(g + h) + carterOver(g - h)) / (h * h)
       own = ROUNDING / Math.sqrt(Math.max(0.5 * curve, 1e-300)) * farRate(g, 0) * unitTime
       lasts = Math.max(lasts, own)
     } else {
@@ -734,7 +748,7 @@ function radialSq (r: number, r0: number, L2: number) {
   spent++
   if (ka > 0) {
     const g = r / kRs
-    return light * light * (carter(g) - kR0) / (g * g * g * g)
+    return light * light * carterOver(g) / (g * g * g * g)
   }
   return 2 * (potential(r0) - potential(r)) + 2 * (termPotential(r0, L2) - termPotential(r, L2)) + L2 * (1 / (r0 * r0) - 1 / (r * r))
 }
@@ -884,6 +898,11 @@ function sweep (r0: number) {
   const L2 = L * L
   const c2 = light * light
   const h = 2 * NODE_REACH / CELLS
+  // A fall from rest (Sheet Orbit 0) has no speed round to be held off 0 by, and its first nodes lie within a
+  // rounding of its start, where its speed squared reads 0: there it grows as the way fallen, so it is read off a
+  // millionth of its radius on (FROM_REST)
+  const near = L2 === 0 ? Math.min(FROM_REST * r0, b - a) : 0
+  const gathers = near > 0 ? radialSq(r0 + path[OUT] * near, r0, 0) / near : 0
   let time = 0
   let angle = 0
   for (let k = 0; k < NODES; k++) {
@@ -898,7 +917,8 @@ function sweep (r0: number) {
     const dr = half * h * 0.5 * Math.PI * Math.cosh(t) / (ch * ch)
     // Held off 0 by a billionth of its speed round squared: a turning point a search stepped over gives a long
     // time, not one past every clock's
-    const vr2 = Math.max(radialSq(rr, r0, L2), 1e-9 * L2 / (rr * rr), 1e-300)
+    const fallen = near > 0 ? (x < 0) === (path[OUT] > 0) ? half * gap : b - a - half * gap : 0
+    const vr2 = fallen < near ? gathers * fallen : Math.max(radialSq(rr, r0, L2), 1e-9 * L2 / (rr * rr), 1e-300)
     const own = dr / Math.sqrt(vr2)
     const clock = light > 0 ? pace(rr, vr2 / c2, L2 / (rr * rr * c2)) : 1
     times[k] = time

@@ -11,6 +11,7 @@ import type { FilmCopy } from './film_render'
 import { createFractalPlayer, loadFonts } from './fractal_render'
 import { planReel, type ReelClip, type ReelPlan } from './reel'
 import { note, type PlanNote } from './plan_notes'
+import { tilesTold, watchFilm, watchTiles, type TileNumbers } from './film_watch'
 
 // Hidden frames a clip is stepped through between two breaths of the page, on its way to the first one shown
 const STEPS_PER_BREATH = 120
@@ -46,6 +47,9 @@ interface ClipPlayer {
   filmValues?: (keys: readonly string[]) => Record<string, unknown>
   // What crowded a film clip's words on the frames it drew, its seconds moved on by `shift` (film_captions.ts)
   crowded?: (shift: number) => string[]
+  // The particles its last frame left, and the calls its contexts refused (film_render.ts)
+  field?: () => TileNumbers['field']
+  refused?: () => string[]
   // A looping film clip at its last frame draws its first next, which follows it (film_render.ts)
   wraps?: () => boolean
   // A film clip's copies of itself to seek back to, and the one a looping clip's new round began from (film_render.ts)
@@ -73,7 +77,7 @@ const CLIP_PLAYERS: { [Kind in ReelClip['kind']]: (clip: Extract<ReelClip, { kin
   // A scene only goes forward, so every frame before the one shown is stepped
   film: async (clip, pixel, images, measure = true) => {
     const player = await createFilmPlayer(clip.plan, pixel, images, Infinity, measure)
-    return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, filmValues: player.filmValues, crowded: player.crowded, wraps: player.wraps, save: player.save, load: player.load, drop: player.drop, round: player.round, fadeFrames: player.fadeFrames, brightest: player.brightest }
+    return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, field: player.field, refused: player.refused, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, filmValues: player.filmValues, crowded: player.crowded, wraps: player.wraps, save: player.save, load: player.load, drop: player.drop, round: player.round, fadeFrames: player.fadeFrames, brightest: player.brightest }
   },
   // A fractal frame depends on its second alone, so a frame that is not shown is not drawn
   fractal: async (clip, pixel) => {
@@ -326,25 +330,10 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
     return { clip: 0, player, copy, next: before }
   }
 
-  return { canvas, drawFrame, dispose, notes, crowded, setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, filmValues, wraps, save, load, drop, step, round, fadeFrames, brightest }
-}
+  const field = () => players[current]?.field?.() ?? null
+  const refused = () => players.flatMap(player => player?.refused?.() ?? [])
 
-// What a reel will be, without drawing it
-export function checkReel (source: unknown) {
-  const plan = planReel(source)
-  return {
-    duration: plan.duration,
-    fps: plan.fps,
-    frames: plan.frames,
-    width: plan.width * plan.scale,
-    height: plan.height * plan.scale,
-    clips: plan.clips.map(clip => clip.name),
-    // Seconds of it drawn from two scenes at once
-    twoScenes: plan.overlap,
-    oneScene: plan.oneScene,
-    timeline: plan.timeline,
-    notes: plan.notes
-  }
+  return { canvas, drawFrame, dispose, notes, crowded, field, refused, setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, filmValues, wraps, save, load, drop, step, round, fadeFrames, brightest }
 }
 
 // Draws the whole reel into an mp4
@@ -356,9 +345,11 @@ export async function renderReel (source: unknown, options: RenderOptions & Reel
     const started = performance.now()
     const player = await createReelPlayer(plan, plan.scale, options, 0)
     try {
-      const job = { canvas: player.canvas, fps: plan.fps, frames: plan.frames, duration: plan.duration, draw: player.drawFrame }
+      const parts = plan.clips.map((clip, index) => ({ name: clip.name, from: clip.start, to: plan.clips[index + 1]?.start ?? plan.frames }))
+      const watch = watchFilm(player.canvas, player.drawFrame, player.refused, plan.fps, parts)
+      const job = { canvas: player.canvas, fps: plan.fps, frames: plan.frames, duration: plan.duration, draw: watch.draw }
       const { blob, facts } = await encodeVideo(job, options, started)
-      return { blob, summary: { ...facts, clips: plan.clips.length, notes: [...plan.notes, ...player.notes], crowded: player.crowded() } }
+      return { blob, summary: { ...facts, clips: plan.clips.length, notes: [...plan.notes, ...player.notes], crowded: player.crowded(), picture: watch.told() } }
     } finally {
       player.dispose()
     }
@@ -390,6 +381,8 @@ export async function previewReel (source: unknown, options: PreviewOptions & Re
     try {
       const size = still ? stillSize(options, player.canvas.width, player.canvas.height) : player.canvas
       const sheet = createSheet(size.width, size.height, columns, rows, still !== null)
+      const tellTile = watchTiles(player.canvas, player.refused)
+      const tiles: TileNumbers[] = []
       progress.phase = 'rendering'
       for (let slot = 0; slot < indices.length; slot++) {
         checkCancelled()
@@ -399,6 +392,7 @@ export async function previewReel (source: unknown, options: PreviewOptions & Re
         // On a storyboard a frame is the middle of a clip, and carries that clip's name
         const owner = board ? plan.clips.find(clip => framesAt([(clip.start + clip.count / 2) / plan.fps], plan.fps, plan.frames)[0] === frame) : undefined
         sheet.place(slot, player.canvas, `${second.toFixed(1)}s${owner ? '  ' + owner.name : ''}`)
+        tiles.push(tellTile(frame, second, player.field()).tile)
         progress.frame = frame + 1
         await breathe()
       }
@@ -410,7 +404,9 @@ export async function previewReel (source: unknown, options: PreviewOptions & Re
         timeline: plan.timeline,
         notes: [...plan.notes, ...player.notes],
         // Words crowded on the frames drawn, by each clip's own check
-        crowded: player.crowded()
+        crowded: player.crowded(),
+        tiles,
+        picture: tilesTold(tiles)
       }
     } finally {
       player.dispose()

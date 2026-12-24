@@ -12,17 +12,15 @@ import { ALL_SETTING_KEYS, SETTING_KEYS, fail, findPreset, parseSettings, pickKe
 import { describeSettings, type DescribeQuery } from './describe_settings'
 import { inertIn } from './setting_gates'
 import { openingControl } from './opening'
-import { FILM_GUIDE, filmPictures, planFilm } from './film'
-import { FRACTAL_SCRIPT_GUIDE, SCRIPT_GUIDE, writeFilm, writeFractal } from './film_script'
+import { checkFilm, checkFractal, filmGuide, fractalGuide, listPresets, readFilm, writeFilm, writeFractal } from './film_reading'
+import { previewVariants, type VariantsOptions } from './film_variants'
 import { playFromAddress, playInScene, sceneFilmTime, stopInScene, type SceneFilmOptions } from './film_in_scene'
 import { sceneHooks } from './scene_hooks'
 import { REFERENCE_FPS } from './units'
 import { cancelFilm, filmProgress, previewFilm, renderFilm, type PreviewOptions, type RenderOptions } from './film_render'
-import { FRACTAL_GUIDE } from './fractal'
-import { checkFractal, previewFractal, renderFractal } from './fractal_render'
-import { REEL_GUIDE, isReel } from './reel'
-import { checkReel, previewReel, renderReel, type ReelOptions } from './reel_render'
-import type { PlanNote } from './plan_notes'
+import { previewFractal, renderFractal } from './fractal_render'
+import { isReel } from './reel'
+import { previewReel, renderReel, type ReelOptions } from './reel_render'
 
 const HELP = `window.space: the scene for agents. Every call returns plain JSON-safe data; errors are thrown with a reason.
   describe(query?)         simulation settings: sliders (a choice lists its options), switches, colours, shapes,
@@ -69,17 +67,19 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
   step(n, { rate?, seed? })  steps the scene n frames of 1 / rate seconds (60 unless given) and draws the last,
                            the page paused first so its own loop steps nothing between: a measure at a frame rate
                            the page does not keep. With seed, from the field made anew under it
-  film.guide()             how to write a film: the scene as a 1-3600 s video on a timeline: keyframes for every
+  film.guide(topic?)       how to write a film: the scene as a 1-3600 s video on a timeline: keyframes for every
                            setting, a supernova, a ringdown and a title on clocks a track moves, slow motion,
-                           captions; as one JSON object, or as a script that plays the film forward
-  film.check(film) / film.preview(film, { at?, frames? }) / film.render(film, { quality?, audio?, download? })
+                           captions; as one JSON object, or as a script that plays the film forward. The first page
+                           names its topics ('tracks', 'captions', 'recipes', ...); 'all' is the whole of it
+  film.check(film) / film.preview(film, { at?, frames?, variants? }) / film.render(film, { quality?, audio?, download? })
                            what the film will be with its timeline line by line (check: its notes, each { code,
                            key, message }, clamped and inert as set() gives them, read over the whole film),
-                           a contact sheet of its frames
-                           (base64 JPEG), the mp4 itself. A film is the JSON object or a script as a string;
-                           what a script reads as input goes beside the other options, or second into check.
-                           An object with "clips" is a reel: several films and fractal films, each a clip, cut,
-                           faded through black or dissolved into one video (the guide's last part)
+                           a contact sheet of its frames (base64 JPEG) with each told in numbers (picture, tiles: its
+                           light, what of it is black, what changed, its particles), one row of frames for each
+                           patch of settings in variants, the mp4 itself with where it is black, still, uneven. A
+                           film is the JSON object or a script as a string; what a script reads as input goes beside
+                           the other options, or second into check. An object with "clips" is a reel: several films
+                           and fractal films, each a clip, cut, faded through black or dissolved into one video
   film.script(source, input?)   the JSON a script writes, with the seconds it marked
   film.progress() / film.cancel()
                            how far a preview or render is: its phase and frame, and before its first frame the
@@ -95,19 +95,6 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
                            (tracks, fade, captions, shots); the JSON object or a script, as for a film
   fractal.script(source, input?)   the JSON a fractal script writes
 Colours take '#rrggbb'; choices take an option index or its name.`
-
-// A film as it was given: the object itself, or what a script writes, with what the script had to adjust
-function readFilm (source: unknown, input?: unknown): { film: unknown, notes: PlanNote[] } {
-  if (typeof source !== 'string') return { film: source, notes: [] }
-  const written = writeFilm(source, input)
-  return { film: written.film, notes: written.notes }
-}
-
-// What a preset sets apart from the Default preset, so a preset reads as the knobs it turns
-function presetChanges (settings: object): Record<string, unknown> {
-  const base = DEFAULT_PRESET.settings as unknown as Record<string, unknown>
-  return Object.fromEntries(Object.entries(settings).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(base[key])))
-}
 
 // Simulation settings
 
@@ -180,12 +167,7 @@ export const sceneApi = {
   },
   preset: {
     list: () => {
-      const { presets, activeId } = usePresetStore.getState()
-      return {
-        active: activeId,
-        presets: [...BUILT_IN_PRESETS, ...presets].map(({ id, name, description, settings }) =>
-          ({ id, name, ...(description ? { description } : {}), sets: presetChanges(settings) }))
-      }
+      return { active: usePresetStore.getState().activeId, presets: listPresets() }
     },
     apply: (name: string) => {
       const { presets, applyPreset } = usePresetStore.getState()
@@ -247,40 +229,22 @@ export const sceneApi = {
     return { steps: sceneHooks.step(count, 1 / rate, seed), rate }
   },
   film: {
-    guide: () => `${FILM_GUIDE}\n\n${SCRIPT_GUIDE}\n\n${REEL_GUIDE}`,
+    // The guide's first page, or a topic it names ('all': the whole of it)
+    guide: filmGuide,
     // The film a script writes: the JSON the other calls take, and the seconds the script marked
     script: (source: unknown, input?: unknown) => writeFilm(source, input),
     // What the film will be, without drawing it: its frame, its length and what was adjusted
-    check: (film: unknown, input?: unknown) => {
-      // A description with clips is a reel: several films in one video (reel.ts)
-      if (isReel(film)) return checkReel(film)
-      const read = readFilm(film, input)
-      const plan = planFilm(read.film)
-      return {
-        duration: plan.duration,
-        fps: plan.fps,
-        frames: plan.frames,
-        width: plan.width * plan.scale,
-        height: plan.height * plan.scale,
-        seed: plan.seed,
-        shots: plan.shots.map(shot => shot.name),
-        tracks: plan.tracks.map(track => track.key),
-        captions: plan.captions.length,
-        // What happens when, one line each, in the order it happens
-        timeline: plan.timeline,
-        // The pictures it draws, its "powers" ones and its shapes' included, which a film server hands the page
-        // by their paths
-        pictures: filmPictures(plan),
-        notes: [...read.notes, ...plan.notes],
-        // The sliders its settings gave that were moved onto their sliders, and the settings it sets or moves that
-        // change nothing in it (its gate shut throughout), each told among the notes too
-        clamped: plan.clamped,
-        inert: plan.inert
+    check: checkFilm,
+    preview: async (film: unknown, options?: PreviewOptions & ReelOptions & VariantsOptions & { input?: unknown }) => {
+      if (isReel(film)) {
+        if (options?.variants) fail('variants are drawn of a film, not of a reel: give one of its clips')
+        return previewReel(film, options)
       }
-    },
-    preview: async (film: unknown, options?: PreviewOptions & ReelOptions & { input?: unknown }) => {
-      if (isReel(film)) return previewReel(film, options)
       const read = readFilm(film, options?.input)
+      if (options?.variants) {
+        const sheet = await previewVariants(read.film, options.variants, options)
+        return { ...sheet, notes: [...read.notes, ...sheet.notes] }
+      }
       const sheet = await previewFilm(read.film, options)
       return { ...sheet, notes: [...read.notes, ...sheet.notes] }
     },
@@ -298,9 +262,9 @@ export const sceneApi = {
     liveTime: sceneFilmTime
   },
   fractal: {
-    guide: () => `${FRACTAL_GUIDE}\n\n${FRACTAL_SCRIPT_GUIDE}`,
+    guide: fractalGuide,
     script: (source: unknown, input?: unknown) => writeFractal(source, input),
-    check: (film: unknown, input?: unknown) => checkFractal(film, input),
+    check: checkFractal,
     preview: async (film: unknown, options?: PreviewOptions & { input?: unknown }) => previewFractal(film, options),
     render: async (film: unknown, options?: RenderOptions & { input?: unknown }) => (await renderFractal(film, options)).summary,
     progress: filmProgress,

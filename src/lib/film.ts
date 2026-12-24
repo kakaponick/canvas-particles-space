@@ -464,7 +464,7 @@ export interface FilmPlan {
   inert: Inert[]
 }
 
-const isObject = (value: unknown): value is Patch => typeof value === 'object' && value !== null && !Array.isArray(value)
+export const isObject = (value: unknown): value is Patch => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 // A part of a film that cannot be read is written down and the reading goes on with `fallback`, so
 // everything wrong with a film is told at once instead of one thing a try

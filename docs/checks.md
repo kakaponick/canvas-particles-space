@@ -49,6 +49,13 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   sources. It cannot tell whether a still is the picture its preset draws: `node scripts/preset_stills.mjs
   --url <the page>` draws them anew from a page that is up, taking the machine's turn (its header gives the
   options and when a preset is drawn).
+- **`node scripts/fuzz.mjs` draws scenes nobody chose** (a minute of drawing within one variant of the
+  step, which `--from` picks): settings at random over their
+  sliders' whole ranges with their gates open, each scene held to what no setting may break: it plans, draws without a
+  refused call, keeps every particle a number and counted, and comes out the same twice. It is worth its minute after
+  a change to the step, the renderer or a slider's end, whose laws stand at chosen places. A broken case is made small and
+  kept in `scripts/fuzz_cases/`, which `fuzz.mjs check` draws again. It sees no wrong picture that is wrong the same way
+  twice: that takes a law.
 - **Film bytes are compared only at the user's word**: `node scripts/bench.mjs films --against <commit>`,
   for a user who asks which change moved a picture.
 - **Where a frame's time goes is measured**: `node scripts/bench.mjs passes` times every draw on the card

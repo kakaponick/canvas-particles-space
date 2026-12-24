@@ -129,10 +129,11 @@ from the first second.
   place, one line instead of two) until a preview of those seconds prints none. A preview measures the
   frames it draws, so ask for the seconds where words and shapes arrive and move; the render measures every
   frame.
-- A still shows no pace. "The descent jerks" (a camera on its way into the hole) is a defect with its seconds: key it
-  again until no check says so. Another moving camera nothing measures: preview its move at equal steps, half a second
-  apart, and compare how far one feature goes from frame to frame; a step near nothing between two long ones is a stop,
-  a step three times the others a rush.
+- A still shows no pace. The render's `Picture:` lines read it off every frame, shot by shot: `rushes at` and
+  `stops at` name the seconds, `light jumps` a flash, `black` and `stands still` a stretch that says nothing. Each is a
+  defect until the film's idea asks for it: key the move again and render again. "The descent jerks" (a camera on its
+  way into the hole) is told by a check already. The pace is the whole picture's (its slide, zoom and turn): a crowd of
+  particles that goes every way at once has next to none.
 - Two previews of one film are the same bytes; a code change that breaks that gave the scene a clock or
   `Math.random`.
 - Read the storyboard as a comic strip, as a viewer would.

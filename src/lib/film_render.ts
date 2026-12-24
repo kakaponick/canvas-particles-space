@@ -31,6 +31,8 @@ import { clamp, fail } from './agent_values'
 import { createFramePacker, packable, type FramePacker } from './frame_pack'
 import { createPastPace, followPast, pastWords, type PastPace } from './past_pace'
 import { note } from './plan_notes'
+import { fieldOf, glErrors, tilesTold, watchFilm, watchTiles, type TileNumbers } from './film_watch'
+import type { FilmPart } from './picture_numbers'
 
 // A film waits for its faces: a title in a fallback face would be a different video
 const FONT_WAIT_MS = 8000
@@ -131,6 +133,7 @@ function makeFilmScene (plan: FilmPlan, input: SceneInput) {
     // The browser took the context back (the card was reset, or its watchdog stopped a task that held it):
     // nothing drawn on it shows, and a film scene is never restored, so the film stops with words that say so
     lost: () => gl.isContextLost(),
+    errors: () => glErrors(gl),
     dispose: () => {
       scene.dispose()
       gl.getExtension('WEBGL_lose_context')?.loseContext()
@@ -189,7 +192,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   }
   const made = makeFilmScene(plan, input)
   if (typeof made === 'string') fail(`WebGL 2 is not available, so a film cannot be drawn. ${made}`)
-  let { glCanvas, scene, lost } = made
+  let { glCanvas, scene, lost, errors } = made
   let disposeScene = made.dispose
 
   // A looping film (plan.loop): its first frame is the step after a lead-in of `lead` frames stepped as the
@@ -486,6 +489,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     glCanvas = second.glCanvas
     scene = second.scene
     lost = second.lost
+    errors = second.errors
     disposeScene = second.dispose
     second = null
     secondStarted = false
@@ -755,7 +759,11 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     return values
   }
 
-  return { canvas, drawFrame, dispose, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, retrack, filmValues, wraps, save, load, drop, round, fadeFrames, brightest }
+  // What the last frame drawn left, for a preview to tell: the scene's particles, and the calls its contexts refused
+  const field = () => fieldOf(scene.measure())
+  const refused = () => [...errors(), ...(second?.errors() ?? [])]
+
+  return { canvas, drawFrame, dispose, field, refused, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, retrack, filmValues, wraps, save, load, drop, round, fadeFrames, brightest }
 }
 
 // A film player as one frame left it (createFilmPlayer's save): the scene it was of and that scene's copy, the
@@ -1138,6 +1146,9 @@ async function encodeLocally (
   }
 }
 
+// A film's shots as frames, what its picture is told by; a stretch no shot names has no line of its own
+const partsOf = (plan: FilmPlan): FilmPart[] => plan.shots.map(shot => ({ name: shot.name, from: Math.round(shot.from * plan.fps), to: Math.round(shot.to * plan.fps) }))
+
 // Draws the whole film into an mp4. Returns what was made: the file as `blob` when it was held in the page
 export async function renderFilm (source: unknown, options: RenderOptions = {}) {
   const plan = planFilm(source)
@@ -1147,9 +1158,10 @@ export async function renderFilm (source: unknown, options: RenderOptions = {}) 
     const started = performance.now()
     const player = await createFilmPlayer(plan, plan.scale, options.images)
     try {
-      const job = { canvas: player.canvas, fps: plan.fps, frames: plan.frames, duration: plan.duration, draw: player.drawFrame }
+      const watch = watchFilm(player.canvas, player.drawFrame, player.refused, plan.fps, partsOf(plan))
+      const job = { canvas: player.canvas, fps: plan.fps, frames: plan.frames, duration: plan.duration, draw: watch.draw }
       const { blob, facts } = await encodeVideo(job, options, started)
-      return { blob, summary: { ...facts, seed: plan.seed, notes: plan.notes, crowded: player.crowded() } }
+      return { blob, summary: { ...facts, seed: plan.seed, notes: plan.notes, crowded: player.crowded(), picture: watch.told() } }
     } finally {
       player.dispose()
     }
@@ -1163,12 +1175,12 @@ export function framesAt (seconds: number[], fps: number, frames: number) {
 }
 
 // The layout that shows the most of every frame within the sheet, preferring one with no empty places.
-// `fullWidth` is the width of the film's own frame, which a tile never exceeds
-export function sheetLayout (count: number, aspect: number, fullWidth: number) {
+// `fullWidth` is the width of the film's own frame, which a tile never exceeds; `across` holds the count of columns
+export function sheetLayout (count: number, aspect: number, fullWidth: number, across?: number) {
   let columns = 1
   let fit = 0
   let best = -1
-  for (let candidate = 1; candidate <= count; candidate++) {
+  for (let candidate = across ?? 1; candidate <= (across ?? count); candidate++) {
     const rowCount = Math.ceil(count / candidate)
     const width = Math.min(SHEET_SIDE / candidate, SHEET_SIDE / rowCount * aspect)
     const score = width * (1 - 0.1 * (candidate * rowCount - count))
@@ -1289,6 +1301,8 @@ export async function previewFilm (source: unknown, options: PreviewOptions = {}
       const tile = player.canvas
       const size = still ? stillSize(options, tile.width, tile.height) : tile
       const sheet = createSheet(size.width, size.height, columns, rows, still !== null)
+      const tellTile = watchTiles(tile, player.refused)
+      const tiles: TileNumbers[] = []
 
       progress.phase = 'rendering'
       let slot = 0
@@ -1300,6 +1314,7 @@ export async function previewFilm (source: unknown, options: PreviewOptions = {}
           const second = index / plan.fps
           const shot = board ? plan.shots.find(entry => second >= entry.from && second <= entry.to) : undefined
           sheet.place(slot++, tile, `${second.toFixed(1)}s${shot ? '  ' + shot.name : ''}`)
+          tiles.push(tellTile(index, second, player.field()).tile)
         }
         progress.frame = index + 1
         if (index % FRAMES_PER_BREATH === 0) await breathe()
@@ -1313,7 +1328,10 @@ export async function previewFilm (source: unknown, options: PreviewOptions = {}
         timeline: plan.timeline,
         notes: plan.notes,
         // Words crowded on the frames drawn: by each other, or by a shape's stroke
-        crowded: player.crowded()
+        crowded: player.crowded(),
+        // Each frame in numbers, and in the line an agent reads
+        tiles,
+        picture: tilesTold(tiles)
       }
     } finally {
       player.dispose()
