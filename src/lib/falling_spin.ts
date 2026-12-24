@@ -99,7 +99,15 @@ export const SPUN_RAY = 9
 /** The ray the camera of `frame` sees along (up, north, east), a unit vector, into `ray` (SPUN_RAY): whether it comes from
  * the sky */
 export function fallSpunAim (up: number, north: number, east: number, frame: ArrayLike<number>, ray: Float64Array | number[]) {
-  const [kappa, gamma, beta, , a, cosine, sine, r, sigma, delta] = frame as number[]
+  const kappa = frame[0]
+  const gamma = frame[1]
+  const beta = frame[2]
+  const a = frame[4]
+  const cosine = frame[5]
+  const sine = frame[6]
+  const r = frame[7]
+  const sigma = frame[8]
+  const delta = frame[9]
   const size = Math.sqrt(sigma)
   // The light's own way is against the look; its energy and its way east before the boost, then its two parts along the
   // hole's own light rays, the smaller as what is left of the larger

@@ -14,7 +14,7 @@ import { LONGEST_RUN, MAX_PHOTONS } from './photons'
 import { FIELD_KINDS } from './sheet_marks'
 import { JET_KINDS, JET_LENGTH_MOST } from './jet_table'
 import { TITLE_ENTRANCES, TITLE_EXITS, TITLE_FONT_NAMES, TITLE_TEXT_MAX_LENGTH } from './title_life'
-import { LIGHT_SPEED, REFERENCE_FPS } from './units'
+import { COSMIC_KELVIN, LIGHT_SPEED, REFERENCE_FPS } from './units'
 
 // The categories of the Settings panel by id, in the rail's order (settings_categories.ts gives each its name,
 // its icon and its state): the thing of the scene a setting changes, and the pane its row stands in
@@ -464,6 +464,11 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: ±180, its own range: a whole turn, straight up out of the hole at both
     cameraFallLook: spoken(spec('Look', -180, 180, 1, deg(0), '0 = at the hole, 180 = straight up', { default: 0, gate: ['cameraFall', 'blackHoleSize'] }), 'Descent Look'),
     cameraFallTurn: spoken(spec('Turn', -180, 180, 1, deg(0), 'About the vertical, to the right; − = left', { default: 0, gate: ['cameraFall', 'blackHoleSize'] }), 'Descent Turn'),
+    // Ends: 0, a camera of one exposure; 1, its own range: all the sky's change of brightness taken up
+    cameraFallExposure: spoken(spec('Auto Exposure', 0, 1, 0.01, share(0), '1 = adapts to the light, as an eye does', { default: 1, gate: ['cameraFall', 'blackHoleSize'] }), 'Descent Auto Exposure'),
+    // Ends: 0, none; 20, nature's range for a sky of stars: the sky's heat when the first galaxies had cleared the fog of
+    // hydrogen between them (z 6.3), and where the scene's own camera, whose light comes at most 32 times bluer, sees none
+    cosmicBackground: curved(spec('Cosmic Background', 0, 20, 0.005, kelvin(3), 'The Big Bang\'s afterglow; 0 = none', { default: COSMIC_KELVIN, real: COSMIC_KELVIN, gate: ['cameraFall', 'blackHoleSize', 'skyLight'] }), 2),
     // Ends: ±1 100, where the picture stops: the hole leaves the frame, half a 16:9 frame's long side across,
     // 889 radii at the smallest hole (Size 0.1)
     cameraMoveRight: curved(spoken(spec('Move Right', -FRAME_REACH, FRAME_REACH, 0.1, radii(1), 'Camera moves right, in hole radii', { default: 0 }), 'Camera Move Right'), 3),

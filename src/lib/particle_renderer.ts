@@ -295,6 +295,10 @@ export interface CompositeSettings extends Record<CompositeCopy, number> {
   fallWarm: number
   fallCool: number
   fallDust: number
+  // Its exposure in doublings, and the cosmic background's heat (0: none) and gain (fall_light.ts)
+  fallStops: number
+  fallBackground: number
+  fallBackgroundGain: number
   // The doublings all light reaches the camera bluer by for its own climb out of the holes' wells (climbSeen)
   cameraClimb: number
   // Radians the energy pattern has turned
@@ -3519,7 +3523,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       put4(gl, u.fallLook, 'edge', settings.fallEdge, 'redshift', settings.fallRedshift, 'warm', settings.fallWarm, 'cool', settings.fallCool)
       const counts = settings.fallFrame
       put4(gl, u.fallFrame, 'energy', counts[0], 'energyUp', counts[1], 'inward', counts[2], 'inwardUp', counts[3])
-      put2(gl, u.fallDust, 'kelvin', settings.fallDust, '', 0)
+      put4(gl, u.fallDust, 'kelvin', settings.fallDust, 'stops', settings.fallStops, 'background', settings.fallBackground, 'backgroundGain', settings.fallBackgroundGain)
       // Round a hole that spins; the spin 0 leaves the rest unread
       const spun = settings.fallSpun
       put4(gl, u.fallHole, 'spin', spun[4], 'cos', spun[5], 'sin', spun[6], 'r', spun[7])

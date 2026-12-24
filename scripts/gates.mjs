@@ -145,6 +145,11 @@ const SCENES = {
   ...Object.fromEntries(['cameraBankLag', 'cameraBankMax'].map(key => [key, { cameraSpin: 120 }])),
   shapeFace: { cameraYaw: 60 },
   nebulaDriftFollow: { cameraYaw: 60 },
+  // Light comes bluer the nearer the horizon the camera hovers, and what shows by it needs it near and looking up. The
+  // background needs light 40 times bluer: hovering that is nearer than the slider's step goes, falling the dark's rim
+  // beside the centre
+  cameraFallExposure: { cameraFall: 1.05, cameraFallLook: 180 },
+  cosmicBackground: { cameraFall: 0.01, cameraFallFree: 1, cameraFallLook: 84 },
   gridWaveOrbit: { gridSheet: 0.6, cameraPitch: 50 },
   companionWaves: { gridSheet: 0.6, cameraPitch: 50 },
   gridLatticeUnit: { gridLattice: 0.6 },

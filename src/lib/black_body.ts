@@ -22,6 +22,10 @@ export const BLACK_BODY_HEATS = [22523.6, 26281.5, 32908.2] as const
 // Each primary's weight, so that a body of a million kelvin has a luminance of 1
 export const BLACK_BODY_WEIGHTS = [0.0152304, 0.0259415, 0.0746686] as const
 
+// The luminance a body of a million kelvin has in candelas a square metre: 683 lumens a watt of Planck's law through the
+// eye's curve. So a light of this module times it is one of the world's
+export const BLACK_BODY_NITS = 6.34e12
+
 // The share of each primary in the light the eye calls bright (sRGB's luminance)
 export const LUMA = [0.2126, 0.7152, 0.0722] as const
 

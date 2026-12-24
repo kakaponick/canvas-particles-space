@@ -24,12 +24,13 @@
 // Nature's law for them needs each body's rays from the falling camera, a solve a body in the step and in every line
 // program.
 
-import { CRITICAL_IMPACT, DEGREE, PHOTON_SPHERE } from './units'
+import { CRITICAL_IMPACT, DEGREE, PHOTON_SPHERE, SUN_KELVIN } from './units'
 import { carlsonRF } from './quadrature'
 import { cameraPose } from './camera_pose'
 import { HYDROGEN_LINE, OXYGEN_LINE } from './nebula'
 import { blackBodyLight } from './black_body'
 import { SCREEN_GAMMA } from './shift_light'
+import { BACKGROUND_GAIN, MOST_DOUBLINGS, meanLevel, type FallLight } from './fall_light'
 import { type SceneColor, createSceneColor } from './scene_color'
 import type { SimulationSettings } from './simulation_presets'
 import type { UniformRows } from './uniform_rows'
@@ -173,8 +174,9 @@ export const FALL_ROWS = {
   // What the camera counts a photon's energy far away and its way in by (fallFrame): each its part whatever the ray's
   // angle and its part by the cosine
   fallFrame: ['energy', 'energyUp', 'inward', 'inwardUp'],
-  // The heat of the starlight the nebula's dust scatters
-  fallDust: ['kelvin', '']
+  // The heat of the starlight the nebula's dust scatters, the exposure in doublings (meanLevel of fall_light.ts), and the
+  // cosmic background's heat, 0 for none, and its light over a black body's of the scene
+  fallDust: ['kelvin', 'stops', 'background', 'backgroundGain']
 } as const satisfies UniformRows
 
 // What the composite is handed of the falling camera (CompositeSettings of particle_renderer.ts holds it): 1 / its
@@ -198,14 +200,19 @@ export interface FallLaid extends FallView {
   fallWarm: number
   fallCool: number
   fallDust: number
+  // The exposure in doublings, the cosmic background's heat and its gain
+  fallStops: number
+  fallBackground: number
+  fallBackgroundGain: number
   starWarm: SceneColor
   starCool: SceneColor
   nebulaStarlight: SceneColor
 }
 export const createFallLaid = () => ({
   fallU: 0, fallUp: new Float64Array(3), fallFrame: new Float64Array(4), fallEdge: 0, fallTurn: new Float64Array(9), fallSpun: new Float64Array(SPUN_FRAME),
-  fallNorth: new Float64Array(3), fallEast: new Float64Array(3), fallRedshift: 1, fallWarm: 0, fallCool: 0, fallDust: 0
+  fallNorth: new Float64Array(3), fallEast: new Float64Array(3), fallRedshift: 1, fallWarm: 0, fallCool: 0, fallDust: 0, fallStops: 0, fallBackground: 0, fallBackgroundGain: 0
 })
+const light: FallLight = { dust: 0, dustShare: 0, warm: 0, cool: 0, starShare: 0, restShare: 0, background: 0, redshift: 1, beam: 4 }
 
 const headPose = new Float64Array(12)
 const lookPose = new Float64Array(12)
@@ -238,6 +245,19 @@ export function layFall (composite: FallLaid, state: SimulationSettings, camera:
   composite.fallWarm = heatOfColor(composite.starWarm)
   composite.fallCool = heatOfColor(composite.starCool)
   composite.fallDust = heatOfColor(composite.nebulaStarlight)
+  composite.fallBackground = state.cosmicBackground
+  composite.fallBackgroundGain = BACKGROUND_GAIN * state.skyLight ** SCREEN_GAMMA
+  // The sky the exposure measures: each light by its strength
+  light.dust = composite.fallDust
+  light.dustShare = state.nebula
+  light.warm = composite.fallWarm
+  light.cool = composite.fallCool
+  light.starShare = state.starsBrightness
+  light.restShare = state.cosmicWeb + state.plasma + state.gridSky
+  light.background = state.cosmicBackground
+  light.redshift = state.gravityRedshift
+  light.beam = state.particleBeam
+  composite.fallStops = state.cameraFallExposure > 0 ? -state.cameraFallExposure * meanLevel(composite, state.cameraFallFree > 0.5, light) : 0
 }
 
 /** What of the settings places the falling camera and turns it */
@@ -351,11 +371,23 @@ export const FALL_GLOBALS = `  // The shifted colours of the nebula's three ligh
   float fallGain;
   float fallShift;
 
+  // The light of a source seen shifted, to a power of the shift, through the exposure; held where a card's floats end, far
+  // past the screen's white
+  float fallTimes (float power) {
+    return exp2(min(power * fallShift + u_fallDust_stops, ${MOST_DOUBLINGS.toFixed(1)}));
+  }
+
+  // A black body's light seen shifted, through the exposure: another's, and the power of the shift past nature's 4 that
+  // Beaming adds (shiftedHeat)
+  vec3 fallHeat (float kelvin) {
+    return blackBodyLight(kelvin * exp2(fallShift)) * fallTimes(u_particleBeam - 4.0);
+  }
+
   // A star's light seen from the falling camera, its tint "warmth" of the way from the warmest to the coolest: a black
   // body's of its tint's heat, so another's once shifted, beside its own
   vec3 fallStar (float warmth) {
     float kelvin = mix(u_fallLook_warm, u_fallLook_cool, warmth);
-    return fallGain * shiftedHeat(kelvin, fallShift, u_particleBeam) / blackBodyLight(kelvin);
+    return fallGain * fallHeat(kelvin) / blackBodyLight(kelvin);
   }`
 
 // The law's text on the card, twins of fallPlunge, fallSweep and lineLight above
@@ -450,18 +482,19 @@ export const FALL_GLSL = `  // Radians a ray that has turned nowhere sweeps betw
     return vec4(max(vec3(dot(eye, vec3(3.2406, -1.5372, -0.4986)), dot(eye, vec3(-0.9689, 1.8758, 0.0415)), dot(eye, vec3(0.0557, -0.204, 1.057))), 0.0), eye.y);
   }
 
-  // A line's light in the colour a setting gives it, seen shifted by "doublings": the line stands at another wavelength,
-  // whose colour it has and the eye sees by its own share, down to none past the red and the blue; its colour's part that
-  // is no line's goes with that share. All of it g^Beaming times brighter
-  vec3 shiftedLine (vec3 color, float nanometres, float doublings) {
+  // A line's light in the colour a setting gives it, seen shifted: the line stands at another wavelength, whose colour it
+  // has and the eye sees by its own share, down to none past the red and the blue; its colour's part that is no line's goes
+  // with that share. All of it g^Beaming times brighter
+  vec3 shiftedLine (vec3 color, float nanometres) {
     vec4 own = lineLight(nanometres);
-    vec4 seen = lineLight(nanometres * exp2(-doublings));
+    vec4 seen = lineLight(nanometres * exp2(-fallShift));
     float light = dot(color, LUMA) / max(dot(own.rgb, LUMA), 0.0001);
-    return max(light * seen.rgb + (color - light * own.rgb) * (seen.w / own.w), 0.0) * shiftLight(doublings, u_particleBeam);
+    return max(light * seen.rgb + (color - light * own.rgb) * (seen.w / own.w), 0.0) * fallTimes(u_particleBeam);
   }`
 
 // main, in the falling camera's variant of the pass: the sky alone, seen along the rays the camera's fall lets in. "sky"
-// the text of the lights that have a heat or a line of their own, "rest" of those whose colour has none
+// the text of the lights that have a heat or a line of their own, "rest" of those whose colour has none, which are seen as
+// starlight of the Sun's heat: the galaxies of the web are, and the grid keeps beside them
 export const fallMain = (sky: string, rest: string) => `    float energy = 1.0;
     float seen = 0.0;
     if (u_fallHole_spin > 0.0) {
@@ -471,10 +504,10 @@ export const fallMain = (sky: string, rest: string) => `    float energy = 1.0;
     }
     vec3 color = vec3(0.0);
     if (seen > 0.0) {
-      fallShift = -u_fallLook_redshift * log2(max(energy, 0.000001));
-      fallHydrogen = shiftedLine(u_nebulaHydrogen, ${HYDROGEN_LINE.toFixed(1)}, fallShift);
-      fallOxygen = shiftedLine(u_nebulaOxygen, ${OXYGEN_LINE.toFixed(1)}, fallShift);
-      fallStarlight = u_nebulaStarlight * shiftedHeat(u_fallDust_kelvin, fallShift, u_particleBeam) / blackBodyLight(u_fallDust_kelvin);
+      fallShift = min(-u_fallLook_redshift * log2(max(energy, 0.000001)), ${MOST_DOUBLINGS.toFixed(1)});
+      fallHydrogen = shiftedLine(u_nebulaHydrogen, ${HYDROGEN_LINE.toFixed(1)});
+      fallOxygen = shiftedLine(u_nebulaOxygen, ${OXYGEN_LINE.toFixed(1)});
+      fallStarlight = u_nebulaStarlight * fallHeat(u_fallDust_kelvin) / blackBodyLight(u_fallDust_kelvin);
       vec2 cssPx = lookPoint(lensLook) / u_pixelRatio;
       vec2 samplePx = cssPx * u_pixelRatio;
       // No blast's front crosses the sky a falling camera sees
@@ -484,5 +517,8 @@ ${sky}
       color = emitted;
       emitted = vec3(0.0);
 ${rest}
-      color = (color + emitted * shiftLight(fallShift, u_particleBeam)) * u_exposure * seen;
+      color += emitted * fallHeat(${SUN_KELVIN.toFixed(1)}) / blackBodyLight(${SUN_KELVIN.toFixed(1)});
+      // The cosmic background, from behind all the sky and through its dust
+      if (u_fallDust_background > 0.0) color += u_fallDust_backgroundGain * fallHeat(u_fallDust_background);
+      color *= u_exposure * seen;
     }`

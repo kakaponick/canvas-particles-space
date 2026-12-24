@@ -1494,7 +1494,7 @@ export const CALM_LIGHT_KEYS = [
   'flowA', 'flowB', 'flowC',
   'gridSheet', 'gridSky', 'gridLattice', 'gridFront',
   'bloom', 'bloomThreshold', 'gradeExposure', 'gradeContrast',
-  'exposureDip', 'starPeakGlow', 'titleGlow', 'titleFlash'
+  'exposureDip', 'cameraFallExposure', 'starPeakGlow', 'titleGlow', 'titleFlash'
 ]
 // The camera's keys a jump of which in one step of the scene is a cut, by the threshold the scene cuts at:
 // its turns in degrees against Cut at Turn (radians), its zoom against Cut at Zoom. Its moves and pans are

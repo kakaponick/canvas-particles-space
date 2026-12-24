@@ -317,8 +317,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
   },
   // The sky as it closes behind a camera lowered to the horizon (knobs/camera.md, "Down into the hole"): 0.02 r_s over it,
   // looking up, all the sky is a disc 42 degrees across, seven times bluer. No gas glows, whose lines have gone past the
-  // violet: dust lit by the stars inside it alone, their warm light turned blue. Beaming is under nature's 4 as an eye that
-  // has grown used to the light: at 4 the disc is one white
+  // violet: dust lit by the stars inside it alone, their warm light turned blue
   {
     id: 'above-the-horizon',
     name: 'Above the Horizon',
@@ -339,8 +338,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       nebulaReach: 0,
       nebulaDust: 4,
       nebulaScatter: 2.5,
-      nebulaStarlight: '#ffd9b0',
-      particleBeam: 1.2
+      nebulaStarlight: '#ffd9b0'
     }
   },
   // The same round a hole that spins at 0.95, lowered beside its equator (knobs/camera.md, `blackHoleSpin`): the sky is an
@@ -369,8 +367,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       nebulaReach: 0,
       nebulaDust: 4,
       nebulaScatter: 2.5,
-      nebulaStarlight: '#ffd9b0',
-      particleBeam: 1.2
+      nebulaStarlight: '#ffd9b0'
     }
   },
   // The sky from inside the hole (knobs/camera.md, "Falling into the hole"), 0.3 r_s from its middle: the look a little

@@ -1,6 +1,6 @@
 # The camera that goes down into the hole
 
-Descent (`cameraFall`, `cameraFallFree`, `cameraFallLook`, `cameraFallTurn`; `src/lib/falling_camera.ts`, whose header derives each law): the sky as a camera sees it on its way straight down to the hole, hovering at each distance or in free fall from rest far away; round a hole that spins by `src/lib/falling_spin.ts`.
+Descent (`cameraFall`, `cameraFallFree`, `cameraFallLook`, `cameraFallTurn`, `cameraFallExposure`, `cosmicBackground`; `src/lib/falling_camera.ts`, whose header derives each law): the sky as a camera sees it on its way straight down to the hole, hovering at each distance or in free fall from rest far away; round a hole that spins by `src/lib/falling_spin.ts`.
 
 ## Its rays, dark and light
 
@@ -9,16 +9,18 @@ Descent (`cameraFall`, `cameraFallFree`, `cameraFallLook`, `cameraFallTurn`; `sr
 - **One integral, one text for every depth** (`fallPlunge`): a ray that turned nowhere is one `R_F` with real arguments from far away to 0.01 r_s, no difference of two near numbers in it. A ray past the photon sphere's b, seen from outside 1.5 r_s, takes the static lens's roots.
 - **The dark** begins where b is the photon sphere's (`fallEdge`). Hovering, it is half the view at the photon sphere and closes over the camera, the sky a point overhead at the horizon. Falling, it stays under it: 42 degrees round straight down at the horizon, half the view at the middle.
 - **A star is a point**: the bend moves it and multiplies its light by its image's size over its own, and leaves its size on the picture. So a sky squeezed into a ring is many faint stars, not specks under a pixel.
-- **Colour**: a star's tint and the dust's starlight are black bodies of that colour's heat (`heatOfColor`), seen at g T; the nebula's two lines stand at another wavelength (`shiftedLine`), so overhead at the horizon they have gone into the infrared. What has no heat and no line (the web, the plasma, the grid) takes g^Beaming alone.
+- **Colour**: a star's tint and the dust's starlight are black bodies of that colour's heat (`heatOfColor`), seen at g T; the nebula's two lines stand at another wavelength (`shiftedLine`), so overhead at the horizon they have gone into the infrared. What has no heat and no line (the web, the plasma, the grid) is starlight of the Sun's heat.
 
+- **The cosmic background** is one black body of 2.725 K from every part of the sky, seen at 2.725 g: under some 1 000 K nothing, then more than all the stars' light on dust, red, orange and white, as the sky over a hovering camera closes under a degree. It lies behind the sky and its dust takes none of it. Its brightness against the nebula's is nature's, a full white of the scene's sky being the heart of Orion's (`FULL_NITS`, `src/lib/fall_light.ts`).
+- **The exposure holds the mean brightness of the sky seen** (`meanLevel`), read off the settings alone, never off the picture: each light on by its strength, shifted, over the same light unshifted, averaged as the screen's number (light to 1 / 2.2) over every ray out to the dark's edge. Hovering, every ray is shifted alike and one is the mean; falling, the sky overhead stays darker than the rim beside the dark. The light's own mean is the thin rim's alone and leaves the rest black.
 - **Look and Turn turn the head, so the sky with the hole**: the pass takes the camera's turn with both in it (`fallTurn`), Turn about the way out of the hole and Look from it, and what is overhead stays so whatever the camera looks at.
 - **What a descent shows is read off the settings alone** (`src/lib/descent_camera.ts`): where its view ends, where the dark ends, whether the frame holds any sky. The hand (`docs/ux_scene.md`, "Down in the hole") and the film's check go by it.
 
-`Reads:` Orbit Angle and Elevation as the sky's turn, the head and the roll (`layFall`); the spin and its axis as the camera sees them (`seeSpins`); Redshift and Beaming; the hole's Size only as whether there is one.
+`Reads:` Orbit Angle and Elevation as the sky's turn, the head and the roll (`layFall`); the spin and its axis as the camera sees them (`seeSpins`); Redshift and Beaming; the strengths of the sky's lights, for the exposure; the hole's Size only as whether there is one.
 
-`Changes with it:` a light new to the sky joins `SKY_LIT_MAIN` with a shift of its own, or `SKY_FAR_MAIN`. A thing of the scene drawn from the falling camera joins `fallMain`, along its own rays.
+`Changes with it:` a light new to the sky joins `SKY_LIT_MAIN` with a shift of its own (`fallHeat`, `shiftedLine`), or `SKY_FAR_MAIN`, and the exposure's sum (`FallLight`). A thing of the scene drawn from the falling camera joins `fallMain`, along its own rays.
 
-`Checked:` `scripts/laws/fall.mjs` (each ray and the dark's edge against the photon followed back in the rain's coordinates from 20 to 0.02 r_s; the static camera's sky carried by the fall; the hovering camera's against it down to 1.01 r_s; the shift; the colours), the mirror rows `fallSweep` and `lineLight`.
+`Checked:` `scripts/laws/fall.mjs` (each ray and the dark's edge against the photon followed back in the rain's coordinates from 20 to 0.02 r_s; the static camera's sky carried by the fall; the hovering camera's against it down to 1.01 r_s; the shift; the colours; the exposure against every ray of the sky counted by itself, and a black body's candelas against Planck's), the mirror rows `fallSweep` and `lineLight`.
 
 `Gated:` a variant of the composite of its own (`FALLING_VARIANT`), wanted alone, so no other frame carries it. While it compiles the scene's own camera shows.
 

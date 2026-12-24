@@ -350,6 +350,11 @@ export const HUBBLE_KM_S_MPC = 67.4
 export const COSMIC_MATTER = 0.315
 export const COSMIC_RADIATION = 9.2e-5
 export const LAST_SCATTERING_Z = 1089.9
+// The heat of the light it let go, as it reaches us now, in kelvin: the cosmic microwave background (2.72548 +- 0.00057,
+// Fixsen 2009)
+export const COSMIC_KELVIN = 2.725
+// The Sun's surface, in kelvin (the IAU's nominal 5772, 2015): the starlight of a galaxy like ours, taken together
+export const SUN_KELVIN = 5772
 // The Hubble time, 1 / H0, in billions of years: a megaparsec in km over a billion Julian years in seconds
 export const HUBBLE_GYR = 3.0857e19 / HUBBLE_KM_S_MPC / 3.15576e16
 

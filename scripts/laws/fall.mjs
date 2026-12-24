@@ -424,6 +424,59 @@ export default function fall ({ law }, m) {
     t.below('the zoom in a frame after a stall, under Cut at Zoom\'s jump', zoomToward(1, 8, 0.05), 1.0600001)
   })
 
+  law('The exposure of a descent holds the mean brightness of the sky the camera sees, its own heat\'s and the cosmic background\'s', t => {
+    const { meanLevel, skyLevel } = m.fall_light
+    const light = { dust: 4300, dustShare: 1, warm: 4000, cool: 9000, starShare: 0.5, restShare: 0.2, background: m.units.COSMIC_KELVIN, redshift: 1, beam: 4 }
+    const still = (r, falls) => {
+      const frame = [0, 0, 0, 0]
+      fallFrame(frame, 1 / r, falls)
+      return { fallFrame: frame, fallEdge: fallEdge(1 / r, frame), fallSpun: new Float64Array(SPUN_FRAME) }
+    }
+    const spun = (r, a, tilt, falls) => {
+      const frame = new Float64Array(SPUN_FRAME)
+      fallSpunFrame(frame, 1 / r, a, Math.cos(tilt), falls)
+      return { fallFrame: [0, 0, 0, 0], fallEdge: 1, fallSpun: frame }
+    }
+    // Every ray of the sky counted by itself, on a grid of angles
+    const ray = []
+    const counted = stands => {
+      const spins = stands.fallSpun[4] > 0
+      let sum = 0
+      let sky = 0
+      for (let j = 0; j < (spins ? 60 : 1); j++) {
+        const round = Math.PI * (j + 0.5) / 60
+        const angles = spins ? 3000 : 40000
+        for (let i = 0; i < angles; i++) {
+          const psi = Math.PI * (i + 0.5) / angles
+          const sine = Math.sin(psi)
+          let energy = stands.fallFrame[0] + stands.fallFrame[1] * Math.cos(psi)
+          if (spins) {
+            if (!fallSpunAim(Math.cos(psi), sine * Math.sin(round), sine * Math.cos(round), stands.fallSpun, ray)) continue
+            energy = ray[1]
+          } else if (psi > stands.fallEdge) continue
+          sum += sine * 2 ** (skyLevel(-Math.log2(energy), light) / m.shift_light.SCREEN_GAMMA)
+          sky += sine
+        }
+      }
+      return m.shift_light.SCREEN_GAMMA * Math.log2(sum / sky)
+    }
+    for (const r of [20, 3, 1, 0.3, 0.05]) t.near(`the stops of the sky falling at ${r} r_s, against every ray's`, meanLevel(still(r, true), true, light), counted(still(r, true)), 0.02)
+    for (const [r, a, tilt] of [[3, 0.95, 1.57], [1, 0.95, 1.57], [0.5, 0.95, 0.8], [0.6, 0.5, 1.57]]) {
+      t.near(`falling at ${r} r_s round a spin of ${a}, ${tilt} from its axis`, meanLevel(spun(r, a, tilt, true), true, light), counted(spun(r, a, tilt, true)), 0.03)
+    }
+    t.near('at spin 0 the turning hole\'s sum is the still one\'s', meanLevel(spun(0.7, 1e-6, 1.2, true), true, light), meanLevel(still(0.7, true), true, light), 1e-3)
+    t.near('hovering, the light of all the sky is one ray\'s', meanLevel(still(1.01, false), false, light), skyLevel(-0.5 * Math.log2(1 - 1 / 1.01), light), 1e-9)
+    t.near('and beside the equator of a spinning hole too', meanLevel(spun(1.01, 0.95, Math.PI / 2, false), false, light), skyLevel(-0.5 * Math.log2(1 - 1 / 1.01), light), 1e-9)
+    t.near('far from the hole the exposure is the picture\'s own', meanLevel(still(1e6, false), false, light), 0, 1e-4)
+    // What a black body is to the eye, millions of candelas a square metre: Planck's law through the CIE 1931 observer's
+    // curve, summed every 20 nm from its table
+    const seen = { r: 0, g: 0, b: 0 }
+    for (const [kelvin, bright] of [[3000, 30.25], [5772, 1846], [1e5, 568400]]) {
+      m.black_body.blackBodyLight(kelvin, seen)
+      t.near(`the light of a black body of ${kelvin} K over Planck's law through the eye's curve`, m.black_body.BLACK_BODY_NITS * m.black_body.lightLuma(seen) / 1e6 / bright, 1, 0.04)
+    }
+  })
+
   law('Look turns the falling camera from the hole to straight up, the sky with the hole, and its head from there', t => {
     const colors = { starWarm: { r: 1, g: 0.8, b: 0.6 }, starCool: { r: 0.6, g: 0.8, b: 1 }, nebulaStarlight: { r: 0.6, g: 0.8, b: 1 } }
     const lay = (look, head = {}, shadow = 1, distance = 0.5, turned = 0) => {
@@ -431,7 +484,7 @@ export default function fall ({ law }, m) {
       const turn = new Float64Array(12)
       m.camera_pose.cameraPose(0.4, -0.3, camera.roll, camera.lookYaw, camera.lookPitch, 0, 0, 0, 0, turn)
       const laid = { ...createFallLaid(), ...colors, turn }
-      layFall(laid, { cameraFall: distance, cameraFallFree: 1, cameraFallLook: look, cameraFallTurn: turned, gravityRedshift: 1 }, camera, shadow)
+      layFall(laid, { cameraFall: distance, cameraFallFree: 1, cameraFallLook: look, cameraFallTurn: turned, gravityRedshift: 1, cameraFallExposure: 1, cosmicBackground: 0, particleBeam: 4, skyLight: 1, nebula: 1, starsBrightness: 1, cosmicWeb: 0, plasma: 0, gridSky: 0 }, camera, shadow)
       return laid
     }
     const seen = (name, laid, x, y, z) => t.near(name, Math.hypot(laid.fallUp[0] - x, laid.fallUp[1] - y, laid.fallUp[2] - z), 0, 1e-12)

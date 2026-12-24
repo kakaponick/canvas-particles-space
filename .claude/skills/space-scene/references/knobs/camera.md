@@ -50,8 +50,13 @@ measured in").
   ```
 
 - The colour: a glowing gas has lines, which go through the rainbow and out of sight; dust (`nebulaReach` 0,
-  `nebulaLit` 1) lit by a warm `nebulaStarlight` turns from gold through white to blue. Its light grows a
-  thousandfold on the way: `particleBeam` 1.2 to 2 holds the frame, as an eye grown used to it.
+  `nebulaLit` 1) lit by a warm `nebulaStarlight` turns from gold through white to blue.
+- The brightness: `cameraFallExposure` 1 holds the mean of the sky the camera sees, as an eye grown used to it, so the
+  clouds keep their detail down to the point; at 0 the disc is one white from 1.03 on (starlight grows two hundredfold there,
+  a hundred thousandfold by the point). In free fall the rim beside the dark stays the brightest and the sky overhead dim.
+- `cosmicBackground` is the heat of the Big Bang's afterglow, 2.725 today. Hovering, it outshines the stars from
+  1.000007 down, the sky under a degree across: dull red, orange, then the white of the last point. For a shot of it make the
+  young universe's sky, `cosmicBackground` 20: from 1.0004, the sky 6 degrees across. Such depths are a track's: a film's starting settings stop at the slider's 0.001.
 - `blackHoleSpin`: over the equator (the axis square to the way down: `spinTilt` 90 with the orbit at rest) the dark is
   flat on the side whose space comes toward the camera, an egg at 0.95 as it closes, and the sky winds round it. Hovering
   still ends at 1, above the horizon, and there the sky draws together 90 degrees off straight up, toward the side the
