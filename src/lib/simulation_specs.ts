@@ -437,7 +437,7 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: ±180, its own range: a whole turn from one side of the frame to the other; under 0 the other way round,
     // the picture going with the cursor
     cameraFollowAside: curved(spoken(spec('Follow Aside', -180, 180, 1, deg(0), 'Swing at the frame\'s side; − = other way', { default: 30, gate: ['cameraFollowing'] }), 'Camera Follow Aside'), 2),
-    // Ends: ±90, its own range: from level with the hole to over its pole
+    // Ends: ±90, its own range: a quarter turn up at the frame's top and as far down at its foot
     cameraFollowRise: curved(spoken(spec('Follow Rise', -90, 90, 1, deg(0), 'Climb at the frame\'s top; − = other way', { default: 15, gate: ['cameraFollowing'] }), 'Camera Follow Rise'), 2),
     // Ends: 0, at once; 30, where the picture stops: a second after the cursor goes to the frame's side the camera
     // has gone 1° of the default 30, and a longer lag takes no more than that degree off
@@ -2212,8 +2212,8 @@ export const RENDER_SCALE_LEAST = 1
 export const RENDER_SCALE_MOST = 2
 export const RENDER_SCALE_STEP = 0.25
 
-// The switches that hand a thing of the scene to the cursor. A film has none, so they are off in every film and no
-// track or script names them
+// The switches that hand a thing of the scene to the cursor: off in every film, which has none, and refused in a track or
+// a script with what to move instead (INSTEAD_OF_CURSOR in agent_values.ts)
 export const CURSOR_SETTING_KEYS = ['blackHoleFollowing', 'cameraFollowing'] as const
 
 // The settings that are neither a spec's nor a switch, as describe tells them (the background's red tells its

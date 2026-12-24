@@ -47,7 +47,7 @@ const source = file => JSON.stringify(path.join(root, 'src', file).replaceAll(pa
 const ENTRY = `
 export { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, SETTING_KEYS, FILMED_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings } from ${source('lib/agent_values.ts')}
 export { SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
-export { SETTING_UNITS, SETTINGS_CATEGORY_IDS, PLAIN_SETTING_CATEGORIES, PLAIN_SETTING_GATES, PLAIN_SETTING_NAMES, readGate } from ${source('lib/simulation_specs.ts')}
+export { SETTING_UNITS, SETTINGS_CATEGORY_IDS, PLAIN_SETTING_CATEGORIES, PLAIN_SETTING_GATES, PLAIN_SETTING_NAMES, CURSOR_SETTING_KEYS, readGate } from ${source('lib/simulation_specs.ts')}
 export { describeSettings, DESCRIBE_FIELDS } from ${source('lib/describe_settings.ts')}
 export { FLOW_KEYS } from ${source('lib/flows.ts')}
 export { TITLE_FONTS } from ${source('lib/title_sprite.ts')}
@@ -95,6 +95,7 @@ const attempt = (what, work) => {
 
 const registries = await loadRegistries()
 const {
+  CURSOR_SETTING_KEYS,
   SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS, SETTING_KEYS, FILMED_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings,
   TITLE_FONTS, TITLE_DRAWN_KEYS, planFilm, FILM_SIZES, CAPTION_PLACES, SCENE_READINGS, CALM_REFUSED_KEYS,
   CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED,
@@ -257,6 +258,10 @@ if (pictured) {
 }
 // space_describe tells every key of every group describe() gives (mcp/describe_text.mjs)
 const { describeText, FILMLESS: filmless } = await import(pathToFileURL(path.join(root, 'mcp', 'describe_text.mjs')).href)
+// What a film has none of is left out there: the settings of a device, the cursor's switches and what they alone open
+for (const key of [...DEVICE_KEYS, ...CURSOR_SETTING_KEYS, ...sliderKeys.filter(key => SLIDERS[key].gate?.some(entry => CURSOR_SETTING_KEYS.includes(entry)))]) {
+  if (!filmless.includes(key)) problem(`FILMLESS (mcp/describe_text.mjs) lacks "${key}": no film can set it, so space_describe is not to offer it`)
+}
 const described = describeSettings(undefined, state, defaults)
 const describedText = describeText(described, [])
 for (const key of [...sliderKeys, ...switchKeys, ...settingColorKeys, ...shapeKeys, ...textKeys]) {

@@ -20,6 +20,8 @@
 // key: target, or key: [from, till, target] in shares of T, or key: { keys: [[second, value, ease?], ...] }.
 // `pre` is set at its start, for what shows nothing yet. With the queue empty the camera glides to rest and the
 // scene lives on by its own laws until more is told.
+import { FILM_SETTING_KEYS } from '/src/lib/simulation_presets.ts'
+
 const KEY = 'live-gen'
 const PORT = 5198
 // How long a hand keeps the camera after its last touch, seconds
@@ -33,8 +35,8 @@ const goal = v => Array.isArray(v) ? v[2] : v !== null && typeof v === 'object' 
 
 const known = s.describe({ fields: ['key', 'default'] })
 const DEFAULTS = Object.fromEntries([...known.sliders, ...known.toggles, ...known.colors, ...known.shapes].map(x => [x.key, x.default]))
-// Every setting a film takes: the page's own (its counter, its cap, the hole and the camera on the cursor) are no film's
-const read = () => { const { fpsCounter: _, frameRateCap: __, blackHoleFollowing: ___, cameraFollowing: ____, ...settings } = s.get(); return settings }
+// Every setting a film takes
+const read = () => s.get([...FILM_SETTING_KEYS])
 
 // The film look the show opens with
 const CINEMA = { letterbox: 0.08, vignette: 0.4, filmGrain: 0.03, gradeContrast: 1.12, cameraFloat: 1, cameraBank: 0.25, lensFringe: 0, bloom: 1.2, bloomThreshold: 0.2 }

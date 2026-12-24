@@ -33,6 +33,8 @@
 // only what its scene lights by its second second, so what needs a clock, a table or minutes (the title's
 // keys, the jets', matter on the sheet, the companion's slow knobs, a blast's remnant: over a hundred keys,
 // 10.12.2026) reads OPEN nothing: read an open verdict of --json as "not shown", never as "inert".
+// A gate only a cursor opens (CURSOR_SETTING_KEYS) is held shut here and open by a law, since a film has no cursor: the
+// last line counts such settings and gives the law's command, and the check is done once that law holds too.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -233,7 +235,6 @@ export { DEFAULT_PRESET } from ${source('store/preset_store.ts')}
 
 const { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, readGate, PLAIN_SETTING_GATES, CURSOR_SETTING_KEYS, DEFAULT_PRESET } = await loadRegistries()
 const defaults = DEFAULT_PRESET.settings
-// A gate on the cursor stands shut in every film, which has none, so no still opens it: its open side is its law's
 const waitsForCursor = gate => gate.some(entry => readGate(entry).some(part => CURSOR_SETTING_KEYS.includes(part.key)))
 
 // What is known of each setting: its gate and the two ends it is drawn at
@@ -384,7 +385,7 @@ try {
     }
     if (shutOnly) continue
     if (waitsForCursor(gate)) {
-      process.stderr.write(`${group.join(', ')}: open only to a cursor, which a film has none of; read the law of scripts/laws/ that holds it\n`)
+      for (const key of group) report.push({ key, side: 'open to a cursor alone' })
       continue
     }
     for (const key of group) {
@@ -406,6 +407,8 @@ try {
 if (written) fs.writeFileSync(written, JSON.stringify({ report, failures }, null, 1))
 const shutHeld = report.filter(line => line.side === 'shut' && line.same).length
 const opened = report.filter(line => line.side === 'open' && !line.same).length
+const byCursor = report.filter(line => line.side === 'open to a cursor alone').length
 console.log(failures.join('\n'))
 console.log(`${keys.length} settings, ${stills} stills: ${shutHeld} shut gates draw nothing, ${opened} settings act with their gate open; ${failures.length} failures`)
+if (byCursor > 0) console.log(`${byCursor} open to a cursor alone, not drawn here: owed besides, node scripts/laws.mjs "Camera Follows Cursor"`)
 if (failures.length > 0) process.exitCode = 1
