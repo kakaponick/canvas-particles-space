@@ -6,7 +6,7 @@
 //   node scripts/films.mjs list                       every film: its kind, its parts and the models that made it
 //   node scripts/films.mjs check                      the layout, every meta.json and every films/ path written
 //                                                     in the films and the docs; part of pnpm lint
-//   node scripts/films.mjs new <film> --kind film|reel|fractal --title "<title>" --about "<one line>"
+//   node scripts/films.mjs new <film> --kind film|reel --title "<title>" --about "<one line>"
 //                              --model <id> --did "<what>" [--agent "<name>"] [--file <name>.js|.json]
 //                                                     a folder and its meta.json for a new film; the film's own
 //                                                     file is then written into it
@@ -40,7 +40,7 @@ export const filmsDir = path.join(root, 'films')
 const NOT_FILMS = new Set(['voice', 'out', 'pictures'])
 // The folders of a film that hold parts of it to play: a reel's clips, the reels another voice paces, posters
 const PARTS = ['clips', 'voices', 'posters']
-export const KINDS = ['film', 'reel', 'fractal']
+export const KINDS = ['film', 'reel']
 const META_KEYS = ['title', 'about', 'kind', 'film', 'created', 'made', 'brief', 'scores', 'audio', 'still']
 // The sound a film plays on the page: AAC in an MP4 box, which every current browser streams and decodes, its
 // index at the head so it plays before it is all there. Speech alone in one channel; a voice over music in two
@@ -130,18 +130,16 @@ export function filmFiles () {
   return found.sort()
 }
 
-// What a film's text is, read the way the page reads it (film_live.ts): a reel has clips, a fractal film a target
+// What a film's text is, read the way the page reads it (film_live.ts): a reel has clips
 export function kindOfText (name, text) {
   if (/\.json$/i.test(name)) {
     try {
-      const film = JSON.parse(text)
-      if (Array.isArray(film?.clips)) return 'reel'
-      return typeof film?.target === 'string' || film?.orbit !== undefined ? 'fractal' : 'film'
+      return Array.isArray(JSON.parse(text)?.clips) ? 'reel' : 'film'
     } catch {
       return null
     }
   }
-  return /\bfilm\s*\(\s*\{[^)]*\btarget\s*:/.test(text) ? 'fractal' : 'film'
+  return 'film'
 }
 
 const git = (...args) => {

@@ -34,7 +34,7 @@ const TITLES = import.meta.glob<string>('/films/*/meta.json', { eager: true, imp
 const KINDS = import.meta.glob<LibraryKind>('/films/*/meta.json', { eager: true, import: 'kind' })
 const FILES = import.meta.glob<string>('/films/*/meta.json', { eager: true, import: 'film' })
 
-export type LibraryKind = 'film' | 'reel' | 'fractal'
+export type LibraryKind = 'film' | 'reel'
 
 // Who made a film: one line per sitting of work (films/README.md)
 export interface MadeLine {
@@ -188,7 +188,7 @@ export async function libraryAudio (path: string): Promise<string | null> {
   return typeof sound === 'string' ? SOUNDS_BY_KEY.get(`${folder}/${sound}`.toLowerCase()) ?? null : null
 }
 
-// What the library offers to play: every film, fractal film and reel in films/, with its parts
+// What the library offers to play: every film and reel in films/, with its parts
 export const LIBRARY: readonly LibraryFilm[] = libraryFilms()
 
 // The path of a film in films/ that a name points to: a path ("films/horizon/horizon.js", "horizon/horizon"),

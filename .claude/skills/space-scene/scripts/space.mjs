@@ -24,7 +24,7 @@
 // does, so a film about to be previewed needs no check of its own. A script and one .json film on a line read
 // as `check <film> [out.json]` and write the script's JSON over that file: check them in two calls.
 //
-// guide, describe and check (and their fractal- twins) read src/ in Node, in under a second, with no browser and no
+// guide, describe and check read src/ in Node, in under a second, with no browser and no
 // turn. preview, still and render draw the dist/ the checkout last built, and say so where src/ has changed since (Old
 // build). To draw the build before a change while the change is built, copy dist/ aside first and name the copy with
 // SPACE_DIST=<folder>.
@@ -41,9 +41,6 @@
 // (SPACE_FFMPEG, ~/.space-film, or the PATH), which may be on no PATH. A ring's radius is read off one row of
 // pixels through its middle (`-vf format=rgb24,crop=1920:1:0:540:exact=1 -f rawvideo -pix_fmt rgb24`): without
 // the format a JPEG's halved chroma rounds a crop one pixel high to none.
-//
-// A zoom into the Mandelbrot set takes the same commands with "fractal-" before them (fractal-guide,
-// fractal-check, fractal-preview, fractal-render) and a fractal film, a .json file or a .js script.
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
@@ -59,9 +56,7 @@ const USAGE = [
   'node space.mjs preview <film.json|film.js> <out.jpg> [seconds,seconds,...] [--vary <key>=<value>,<value>,... | --variants <file.json>]',
   'node space.mjs still <film.json|film.js> <out.jpg> <second> [width]',
   'node space.mjs render <film.json|film.js> <out.mp4> [medium|high|max] [audio file]',
-  'and --input <file.json> for what a script reads as input',
-  'node space.mjs fractal-guide | fractal-check <fractal> [out.json] | fractal-preview <fractal> <out.jpg> [seconds,...] |',
-  '  fractal-render <fractal> <out.mp4> [medium|high|max] [audio file]: a zoom into the Mandelbrot set, .json or .js'
+  'and --input <file.json> for what a script reads as input'
 ].join('\n')
 
 function findRoot () {
@@ -121,12 +116,6 @@ function readVariants (words) {
 
 // One tool call for each job named on the command line
 function readJobs (command, given) {
-  if (command?.startsWith('fractal-')) {
-    // The same jobs on the fractal tools, which take a fractal film the same two ways
-    const kind = command.slice('fractal-'.length)
-    if (!['guide', 'check', 'preview', 'render'].includes(kind)) throw new Error(USAGE)
-    return readJobs(kind, given).map(job => ({ ...job, tool: job.tool.replace(/^space_/, 'space_fractal_') }))
-  }
   const words = [...given]
   let input
   const flag = words.indexOf('--input')

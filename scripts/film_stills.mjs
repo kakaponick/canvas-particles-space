@@ -12,8 +12,7 @@
 // film (under a minute of the machine's turn for most). A frame that says little (a black one, a white one,
 // a title alone: its JPEG is under THIN_BYTES) is tried again half-way and three quarters in, 30 and 60 s in
 // at most, and the frame with the most in it is kept. A film names its own second as "still" in its
-// meta.json (films/README.md). A fractal film is drawn as the one clip of a reel, which is how the server
-// draws one clean frame of it
+// meta.json (films/README.md)
 import { Buffer } from 'node:buffer'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -105,9 +104,7 @@ try {
       : length === undefined ? [1] : [...new Set(TRIES.map(([share, latest]) => Number(Math.min(length * share, latest).toFixed(2))))]
     const file = `films/${name}/${meta.film}`
     const text = fs.readFileSync(path.join(root, file), 'utf8')
-    const film = meta.kind === 'fractal'
-      ? { film: { clips: [{ fractal: file }] } }
-      : /\.js$/i.test(file) ? { script: text } : { film: JSON.parse(text) }
+    const film = /\.js$/i.test(file) ? { script: text } : { film: JSON.parse(text) }
     const began = Date.now()
     let best = null
     let why = ''

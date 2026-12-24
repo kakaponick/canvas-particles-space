@@ -24,8 +24,8 @@
 // compile, its log and the lines of the source the log names (a shader's text is joined from parts, so the
 // line is found by its words, not its number). pnpm build passes with a shader that does not compile; this
 // does not, and a change that moves a program's text owes it (CLAUDE.md, "Checking a change"). The
-// programs outside the scene's renderer are not built here: the Mandelbrot zoom's and a film's globe say
-// their own driver's log when they fail, and a render's frame packer falls back to the browser's encoder
+// programs outside the scene's renderer are not built here: a film's globe says its own
+// driver's log when it fails, and a render's frame packer falls back to the browser's encoder
 // without a word.
 // A cold compile moves with the card's load more than a change moves it (the composite, its text unchanged,
 // read 9 to 22 s over eight runs). A change's compile is read against master's from a second worktree, the

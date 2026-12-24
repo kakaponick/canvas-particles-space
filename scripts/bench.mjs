@@ -23,7 +23,7 @@
 // says how far apart the means are.
 //
 // films draws a preview of each film on both builds and compares the pictures' hashes: the films named,
-// or every film of the scene in films/ (not the fractal ones, not the reels), at the seconds of --at.
+// or every film of the scene in films/ (not the reels), at the seconds of --at.
 // A film whose hashes differ is drawn once more on both builds, which tells three things apart: a first
 // draw that was off (the second pair agrees), a film that is not deterministic on the commit before the
 // change, and a picture the change moved.
@@ -132,7 +132,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { takeTurn } from './turn.mjs'
 import { removeTree } from './worktree.mjs'
-import { filmFiles, filmsDir, readMeta } from './films.mjs'
+import { filmFiles, filmsDir } from './films.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -680,14 +680,8 @@ async function passes (builds) {
 }
 
 // The films compared when none is named: every film of the scene in films/ and every part of one (a clip, a
-// poster, a take: films.mjs, filmFiles), which leaves out the zooms into the Mandelbrot set, by their folder's
-// kind, and the reels, by their clips: a reel's clips are compared as the films they are
+// poster, a take: films.mjs, filmFiles) but the reels, told by their clips: a reel's clips are compared as the films they are
 const isReel = film => typeof film === 'object' && Array.isArray(film.clips)
-const isFractal = file => {
-  const folder = path.join(filmsDir, file.split('/')[0])
-  return file.includes('/') && fs.existsSync(path.join(folder, 'meta.json')) && readMeta(folder).kind === 'fractal'
-}
-
 function readFilms (files) {
   const read = file => {
     const text = fs.readFileSync(file, 'utf8')
@@ -695,7 +689,6 @@ function readFilms (files) {
   }
   if (files.length > 0) return files.map(file => read(path.resolve(file)))
   return filmFiles()
-    .filter(file => !isFractal(file) && !/mandelbrot/.test(file))
     .map(file => read(path.join(filmsDir, file)))
     .filter(({ film }) => !isReel(film))
 }

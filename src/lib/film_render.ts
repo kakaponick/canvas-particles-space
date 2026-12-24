@@ -778,8 +778,7 @@ export interface FilmCopy {
   numbers: StateCopy
 }
 
-// One film at a time, with the page's own scene paused so the machine draws only the film. A fractal film
-// (fractal_render.ts) takes the same turn and reports through the same progress
+// One film at a time, with the page's own scene paused so the machine draws only the film
 export async function exclusively<T> (frames: number, work: () => Promise<T>): Promise<T> {
   if (busy) fail('A film is already being drawn; wait for it or call film.cancel()')
   busy = true

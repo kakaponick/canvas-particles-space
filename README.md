@@ -280,10 +280,10 @@ to({ fade: 1 }, 1.5)
   planets are bundled (Noto Sans, Noto Sans Math, Noto Sans Symbols), so they are the same on every machine; a
   caption can arrive a letter, a word or a line at a time, stand on a plate, in a column, on black, or point at a
   distance from the hole. `films/horizon/horizon.js` is a 40 s film about the event horizon made of these.
-- **Several films in one**: a JSON object with `clips` is a reel, taken by the same tools: clips of the scene and
-  of the fractal one after another, each a film's JSON, a script or a path to a film that exists, cut to a
+- **Several films in one**: a JSON object with `clips` is a reel, taken by the same tools: clips
+  one after another, each a film's JSON, a script or a path to a film that exists, cut to a
   stretch with `from` and `to`, joined by a cut, through black or by a dissolve. `films/reel/reel.json` goes from a
-  stretch of `horizon.js` into the fractal and out to a stretch of `graphics.js`.
+  stretch of `horizon.js` through black to a stretch of `graphics.js`.
 - **A film that draws**: `graphics` lays shapes over the picture: a line or an arrow, a circle or an arc, a
   rectangle, a small chart with a dot that walks along its curve, a picture. A shape can ride on the scene (its
   places in black hole radii, following the hole, the zoom and the pan) and read its numbers from the film, so a
@@ -311,31 +311,15 @@ to({ fade: 1 }, 1.5)
 The clapperboard button in the bar opens the film mode: a film plays live on the page, drawn as it plays
 by the same players that render the mp4, so every frame on screen is the frame the video will have. When the
 machine falls behind, a frame is stepped without being shown, and the film slows down rather than skip ahead. It
-plays films of the scene, fractal films and reels, as JSON or as scripts. The panel opens a film from a file, or
+plays films and reels, as JSON or as scripts. The panel opens a film from a file, or
 from a file dropped anywhere on the page or text pasted onto it; it also lists the films opened before and the
-films in `films/`, which are bundled with the page and stand on shelves by kind: Films, Reels, Fractal zooms,
+films in `films/`, which are bundled with the page and stand on shelves by kind: Films, Reels
 and Scratch for the trial films, which opens when asked. A film whose shapes use a picture, or a reel that names
 other files, asks for those files, and they can be opened or dropped next to the film; files in `films/` are
 found by themselves. From Scene turns the scene as it is set now into a 20 s film. Under the picture there is Play
 and Pause (Space or K) and the film's progress. Save MP4 renders the film on this machine at the quality chosen;
 Film File and Copy hand over the film's own text. `?film=kerr_around` in the address opens a film of the library
 straight away.
-
-### Mandelbrot zoom
-
-The film renderer has a fork that draws a zoom into the Mandelbrot set instead of the scene, as deep as asked:
-×10¹⁵, where ordinary doubles give out, ×10³⁰⁰ or ×10¹⁰⁰⁰. A fractal film is one JSON object (target, depth or
-pace, palette, frame); `window.space.fractal.guide()` and the `space_fractal_guide` tool give the format, and
-`space_fractal_preview` and `space_fractal_render` (or `space.mjs fractal-preview` and `fractal-render`) draw it.
-The camera falls into a Misiurewicz point, where the set has structure at every depth. That point is placed by
-Newton's method on BigInt to as many bits as the deepest frame needs. Every pixel is drawn on the graphics card
-as the offset of its orbit from that point's orbit (perturbation), with an exponent of its own so it never
-underflows, and rebased so the zoom has no glitches. `"loop": true` makes a clip that falls forever when played
-on repeat. A fractal film is a timeline too: the pace, the turn and the colours move along keyframes, and it takes
-a fade, captions with a live ×10ⁿ, and shots. It can be written as a script in the films' own language
-(`space.fractal.script`). `films/mandelbrot/mandelbrot.json` falls for 60 s to ×10⁶⁰, `films/mandelbrot_loop/mandelbrot_loop.json` is a 12 s
-loop, and `films/mandelbrot_story/mandelbrot_story.js` tells a fall in words, speeding up past the depth where ordinary numbers give
-out and stopping there. The film mode on the page plays a fractal film like any other.
 
 ## Project Structure
 

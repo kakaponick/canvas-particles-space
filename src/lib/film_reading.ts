@@ -4,24 +4,20 @@
 import { BUILT_IN_PRESETS, DEFAULT_PRESET, usePresetStore } from '../store/preset_store'
 import { describeSettings, type DescribeQuery } from './describe_settings'
 import { filmPictures, planFilm } from './film'
-import { FRACTAL_SCRIPT_GUIDE, writeFilm, writeFractal } from './film_script'
-import { FRACTAL_GUIDE, planFractal } from './fractal'
+import { writeFilm } from './film_script'
 import { isReel, planReel } from './reel'
 import type { PlanNote } from './plan_notes'
 import { stepGatesOf } from './step_gates'
 
 export { filmGuide } from './film_guide'
-export { writeFilm, writeFractal }
+export { writeFilm }
 
 // A film as it was given: the object itself, or what a script writes, with what the script had to adjust
-interface Read { film: unknown, notes: PlanNote[] }
-const readWith = (write: typeof writeFilm) => (source: unknown, input?: unknown): Read => {
+export function readFilm (source: unknown, input?: unknown): { film: unknown, notes: PlanNote[] } {
   if (typeof source !== 'string') return { film: source, notes: [] }
-  const written = write(source, input)
+  const written = writeFilm(source, input)
   return { film: written.film, notes: written.notes }
 }
-export const readFilm = readWith(writeFilm)
-export const readFractal = readWith(writeFractal)
 
 const frameOf = (plan: { duration: number, fps: number, frames: number, width: number, height: number, scale: number }) => ({
   duration: plan.duration,
@@ -73,30 +69,6 @@ export function checkFilm (source: unknown, input?: unknown) {
 // The variant of the field's step a film's settings take (step_gates.ts), its tracks left aside: films of one variant
 // share the programs a card compiles for minutes (scripts/fuzz.mjs)
 export const stepVariantOf = (film: unknown) => stepGatesOf(planFilm(film).settings)
-
-// A fractal film's plan, what its script adjusted told first
-export function planOfFractal (source: unknown, input?: unknown) {
-  const read = readFractal(source, input)
-  const plan = planFractal(read.film)
-  plan.notes.unshift(...read.notes)
-  return plan
-}
-
-export function checkFractal (source: unknown, input?: unknown) {
-  const plan = planOfFractal(source, input)
-  return {
-    ...frameOf(plan),
-    target: plan.target,
-    bits: plan.bits,
-    shots: plan.shots.map(shot => shot.name),
-    tracks: plan.tracks.map(track => track.key),
-    captions: plan.captions.length,
-    timeline: plan.timeline,
-    notes: plan.notes
-  }
-}
-
-export const fractalGuide = () => `${FRACTAL_GUIDE}\n\n${FRACTAL_SCRIPT_GUIDE}`
 
 // What a preset sets apart from the Default preset, so a preset reads as the knobs it turns
 function presetChanges (settings: object): Record<string, unknown> {

@@ -3,9 +3,8 @@
 // keeps one headless Chrome on it and gives an agent five tools: space_guide (how to write a film),
 // space_describe (what can be set), space_check (what a film will be, without drawing it), space_preview
 // (a contact sheet of frames, or one clean frame as a still) and space_render (the mp4). A film comes as its JSON or as a script that
-// writes it. Four more do the same for a zoom into the Mandelbrot set (space_fractal_guide, _check,
-// _preview, _render). What draws is the page's, through window.space.film and window.space.fractal; what only reads
-// (the guides, describe, check) is answered from Node by the same modules (film_reader.mjs), with no browser and no
+// writes it. What draws is the page's, through window.space.film; what only reads
+// (the guide, describe, check) is answered from Node by the same modules (film_reader.mjs), with no browser and no
 // turn. This file carries text in and files out.
 // The protocol is JSON-RPC lines on stdio, the browser is driven over its DevTools socket, neither with a package.
 // A preview or a render waits its turn with the measurements of scripts/bench.mjs (scripts/turn.mjs), so a
@@ -60,20 +59,13 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const INSTRUCTIONS = 'Makes 1-3600 s videos of a black-hole particle scene from a "film" (one JSON object or a short ' +
   'script), and reels of them up to 3600 s. Load the space-scene skill (.claude/skills/space-scene/SKILL.md) before ' +
   'the first call: it finds the law behind an effect and tests it with a one-still tracer before the film is written. ' +
-  'space_guide gives the format; the space_fractal_ tools zoom into the Mandelbrot set, space_fractal_guide first.'
+  'space_guide gives the format.'
 
 // A film comes one of two ways, and every tool that takes a film takes either
 const FILM_INPUT = {
   film: { type: 'object', description: 'The film as JSON, as space_guide describes it', additionalProperties: true },
   script: { type: 'string', description: 'The film as a script instead: JavaScript that plays it forward, as space_guide describes it' },
   input: { type: 'object', description: 'What a script reads as "input": one script, several films', additionalProperties: true }
-}
-
-// A fractal film comes the same two ways
-const FRACTAL_INPUT = {
-  film: { type: 'object', description: 'The fractal film as JSON, as space_fractal_guide describes it', additionalProperties: true },
-  script: { type: 'string', description: 'The fractal film as a script instead: JavaScript that plays it forward, as space_fractal_guide describes it' },
-  input: { type: 'object', description: 'What a script reads as "input"', additionalProperties: true }
 }
 
 // For a reel: its dissolves hold two scenes at once unless this asks for one
@@ -166,51 +158,6 @@ const TOOLS = [
         quality: { type: 'string', enum: ['medium', 'high', 'max'], description: 'How fine the picture is encoded; high by default' },
         audio: { type: 'string', description: 'Path of an audio file (mp3, wav, m4a, ogg) laid under the picture from its start' },
         oneScene: ONE_SCENE
-      },
-      required: ['out']
-    }
-  },
-  {
-    name: 'space_fractal_guide',
-    description: 'How to write a fractal film: a zoom into the Mandelbrot set, to any depth, as one JSON object. Read it first.',
-    inputSchema: { type: 'object', properties: {} }
-  },
-  {
-    name: 'space_fractal_check',
-    description: 'Reads a fractal film without drawing it: the target found and its digits, the precision, the zoom over time, ' +
-      'the tracks, captions and shots, the steps a pixel takes, what was adjusted, and every mistake at once. ' +
-      'For a script also the seconds it marked, and the JSON it comes to when "out" names a file for it.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        ...FRACTAL_INPUT,
-        out: { type: 'string', description: 'Path of a .json file to write the film a script comes to; relative paths start at the working directory' }
-      }
-    }
-  },
-  {
-    name: 'space_fractal_preview',
-    description: 'Draws frames of a fractal film side by side in one picture, each with its second, magnification and steps, ' +
-      'exactly as the render will make them, and the milliseconds a frame took.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        ...FRACTAL_INPUT,
-        at: { type: 'array', items: { type: 'number' }, description: 'Seconds to show; evenly spread when left out' },
-        frames: { type: 'number', description: 'How many frames to spread evenly over the film when "at" is left out (default 9)' }
-      }
-    }
-  },
-  {
-    name: 'space_fractal_render',
-    description: 'Renders a fractal film to an mp4 file (H.264) and reports its length, size, depth and anything it adjusted.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        ...FRACTAL_INPUT,
-        out: { type: 'string', description: 'Path of the mp4 to write; relative paths start at the working directory' },
-        quality: { type: 'string', enum: ['medium', 'high', 'max'], description: 'How fine the picture is encoded; high by default' },
-        audio: { type: 'string', description: 'Path of an audio file (mp3, wav, m4a, ogg) laid under the picture from its start' }
       },
       required: ['out']
     }
@@ -524,8 +471,6 @@ function filmOf (args) {
   return script
 }
 
-// The films a reel's clips may be
-const CLIP_FILMS = ['film', 'fractal']
 // A clip's film given as the name of a file on this machine, and not as a script
 const CLIP_FILE = /^[\w ./\\:~-]+\.(json|js)$/i
 
@@ -539,35 +484,33 @@ function reelOf (film, told = null) {
   const clips = film.clips.map((clip, index) => {
     if (typeof clip !== 'object' || clip === null) return clip
     const read = { ...clip }
-    for (const kind of CLIP_FILMS) {
-      let source = clip[kind]
-      if (typeof source !== 'string') continue
-      const where = `clips[${index}].${kind}`
-      if (CLIP_FILE.test(source.trim())) {
-        // From the folder the server runs in
-        const file = path.resolve(source.trim())
-        if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
-          problems.push({ where, text: `no film at ${file}` })
-          continue
-        }
-        const written = fs.readFileSync(file, 'utf8')
-        if (path.extname(file).toLowerCase() === '.json') {
-          try {
-            read[kind] = JSON.parse(written)
-          } catch (error) {
-            problems.push({ where, text: `${file} is not JSON: ${error.message}` })
-          }
-          continue
-        }
-        source = written
-        read[kind] = written
+    let source = clip.film
+    if (typeof source !== 'string') return read
+    const where = `clips[${index}].film`
+    if (CLIP_FILE.test(source.trim())) {
+      // From the folder the server runs in
+      const file = path.resolve(source.trim())
+      if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+        problems.push({ where, text: `no film at ${file}` })
+        return read
       }
-      try {
-        void new vm.Script(`(function () {${source}\n})`, { filename: 'film-script.js' })
-      } catch (error) {
-        const line = /film-script\.js:(\d+)/.exec(String(error.stack))
-        problems.push({ where, text: `${line ? `line ${line[1]}: ` : ''}the script cannot be read as JavaScript: ${error.message}` })
+      const written = fs.readFileSync(file, 'utf8')
+      if (path.extname(file).toLowerCase() === '.json') {
+        try {
+          read.film = JSON.parse(written)
+        } catch (error) {
+          problems.push({ where, text: `${file} is not JSON: ${error.message}` })
+        }
+        return read
       }
+      source = written
+      read.film = written
+    }
+    try {
+      void new vm.Script(`(function () {${source}\n})`, { filename: 'film-script.js' })
+    } catch (error) {
+      const line = /film-script\.js:(\d+)/.exec(String(error.stack))
+      problems.push({ where, text: `${line ? `line ${line[1]}: ` : ''}the script cannot be read as JavaScript: ${error.message}` })
     }
     return read
   })
@@ -575,9 +518,6 @@ function reelOf (film, told = null) {
   else if (problems.length > 0) throw new Error(problems.map(problem => `${problem.where}: ${problem.text}`).join('\n'))
   return { ...film, clips }
 }
-
-// A fractal film comes as a film does: its JSON, or a script read here for its grammar
-const fractalOf = args => filmOf(args)
 
 // The problems a message lists, one each: a numbered list under a first line, or the message itself
 function listed (message) {
@@ -789,53 +729,9 @@ async function runTool (name, args, report) {
     }
   }
 
-  if (name === 'space_fractal_guide') return text(await reader.ask('fractalGuide'))
-
-  if (name === 'space_fractal_check') {
-    const film = fractalOf(args)
-    const checked = await reader.ask('checkFractal', film, args.input)
-    const lines = [
-      `The film: ${+checked.duration.toFixed(2)} s, ${checked.fps} fps, ${checked.width}x${checked.height}, ${checked.frames} frames.`,
-      ...toldLines(checked.notes),
-      ...checked.timeline
-    ]
-    if (typeof film === 'string') {
-      const written = await reader.ask('writeFractal', film, args.input)
-      const marks = Object.entries(written.marks).map(([mark, second]) => `${mark} ${second} s`)
-      if (marks.length > 0) lines.push(`Marks: ${marks.join(', ')}`)
-      if (typeof args.out === 'string' && args.out.trim() !== '') {
-        const out = path.resolve(process.cwd(), args.out)
-        fs.mkdirSync(path.dirname(out), { recursive: true })
-        fs.writeFileSync(out, JSON.stringify(written.film, null, 1) + '\n')
-        lines.push(`Wrote ${out}`)
-      }
-    }
-    return text(lines.join('\n'))
-  }
-
-  if (name === 'space_fractal_preview') {
-    const options = {}
-    if (Array.isArray(args.at)) options.at = args.at
-    if (typeof args.frames === 'number') options.frames = args.frames
-    if (args.input !== undefined) options.input = args.input
-    const sheet = await withProgress(page, report, () => page.evaluate(inPage('fractal.preview', fractalOf(args), options)))
-    const note = oldBuild() + toldLines(sheet.notes).map(line => `\n${line}`).join('') + pictureLines(sheet.picture)
-    return {
-      content: [
-        { type: 'image', data: sheet.image, mimeType: sheet.mimeType },
-        {
-          type: 'text',
-          text: `Frames at ${sheet.times.join(', ')} s, left to right, top to bottom, ${sheet.msPerTile} ms each at this size. ` +
-            `The film: ${sheet.film.duration} s, ${sheet.film.fps} fps, ${sheet.film.width}x${sheet.film.height}.${note}\n${sheet.timeline.join('\n')}`
-        }
-      ]
-    }
-  }
-
-  if (name === 'space_render' || name === 'space_fractal_render') {
+  if (name === 'space_render') {
     if (typeof args.out !== 'string' || args.out.trim() === '') throw new Error('out takes the path of the mp4 to write')
-    const fractal = name === 'space_fractal_render'
-    const film = fractal ? fractalOf(args) : reelOf(filmOf(args))
+    const film = reelOf(filmOf(args))
     let out = path.resolve(process.cwd(), args.out)
     if (path.extname(out).toLowerCase() !== '.mp4') out += '.mp4'
     fs.mkdirSync(path.dirname(out), { recursive: true })
@@ -854,7 +750,7 @@ async function runTool (name, args, report) {
       options.audio = `${page.origin}/__film/file/${token}`
     }
     const films = filmsOfPage(page)
-    const pictures = fractal ? { images: {}, missing: [] } : await filmPictures(films, film, args.input)
+    const pictures = await filmPictures(films, film, args.input)
     tokens.push(films.release)
     if (pictures.missing.length > 0) {
       films.release()
@@ -877,7 +773,7 @@ async function runTool (name, args, report) {
     if (page.local) options.local = target.path
 
     try {
-      const draw = () => withProgress(page, report, () => page.evaluate(inPage(fractal ? 'fractal.render' : 'film.render', film, options)))
+      const draw = () => withProgress(page, report, () => page.evaluate(inPage('film.render', film, options)))
       // An encoder outside the browser is another program, and it may be stopped under the film. The film
       // is then drawn again for the browser's own encoder, and the answer says so
       let stopped = ''

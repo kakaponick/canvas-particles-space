@@ -1,4 +1,4 @@
-// What a plan tells an agent about the film it was given (a film, a reel, a script, a fractal zoom): each
+// What a plan tells an agent about the film it was given (a film, a reel, a script): each
 // note says what kind of thing it is (its code, which an agent can act on without reading the sentence), the
 // setting or the part of the film it is about (a key, or a path such as 'captions[2]'; null for the film as
 // a whole) and the sentence an agent reads. What is shown as text (the space server's "Adjusted:" line, the
@@ -36,8 +36,6 @@ export type NoteCode =
   | 'powers'
   // A part of a film left out or given way, a script's value held on its way, a reel's clips and seams
   | 'ignored' | 'script' | 'reel'
-  // The Mandelbrot zoom's target and depth
-  | 'fractal'
 
 export interface PlanNote {
   code: NoteCode

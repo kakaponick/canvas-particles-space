@@ -607,11 +607,11 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
     let at = 0
     let length = 0
     for (const clip of reel.clips) {
-      const of = clip.film ?? clip.fractal
+      const of = clip.film
       // A clip written into the reel itself says nothing: its length is in it
       const file = typeof of === 'string' ? of : `the ${clip.name} written in the reel`
       const told = typeof of === 'string'
-        ? execFileSync(process.execPath, [space, clip.film ? 'check' : 'fractal-check', path.join(root, of), '--input', lengthsFile], { cwd: root, encoding: 'utf8' })
+        ? execFileSync(process.execPath, [space, 'check', path.join(root, of), '--input', lengthsFile], { cwd: root, encoding: 'utf8' })
         : `The film: ${of.duration} s`
       const duration = +(/The film: ([\d.]+) s/.exec(told)?.[1] ?? NaN)
       if (!(duration > 0)) throw new Error(`${file}: the check told no length:\n${told}`)

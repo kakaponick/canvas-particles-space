@@ -2,11 +2,11 @@
 // Proves that an agent can reach every knob of the scene, that each spec says what its number is (its
 // unit, nature's value where its hint speaks of one, a gate of settings that exist, the category of its
 // row) and describe gives it in parts of a size an agent can read, that every preset stands on the sliders'
-// grids and Nature at every real value, that the map in references/knobs.md names each knob, that a fractal
-// film reaches every target, palette and value it has, that every film of films/ still plans, and that a
+// grids and Nature at every real value, that the map in references/knobs.md names each knob,
+// that every film of films/ still plans, and that a
 // value the guides give beside a key is one its slider takes, and its default, nature's value or its end
 // where the words call it that. Run it from anywhere inside the repository after a setting, a preset, a key
-// of the film format, a word of a script, or anything of a fractal film is added, renamed or removed, after a
+// of the film format, or a word of a script is added, renamed or removed, after a
 // default or a slider's end moves, and after a guide's text changes:
 //
 //   node .claude/skills/space-scene/scripts/audit.mjs          the checks, a line per failure
@@ -54,10 +54,8 @@ export { TITLE_FONTS } from ${source('lib/title_sprite.ts')}
 export { TITLE_DRAWN_KEYS } from ${source('lib/title_life.ts')}
 export { planFilm, applyTracks, trackValue, filmPictures, CALM_LIGHT_KEYS, CALM_REFUSED_KEYS, MAX_DURATION, FILM_SIZES, CAPTION_PLACES, SCENE_READINGS, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED } from ${source('lib/film.ts')}
 export { PLATFORMS, PLATFORM_NAMES, freeMiddle } from ${source('lib/platform_zones.ts')}
-export { writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE, writeFractal, FRACTAL_SCRIPT_WORDS, FRACTAL_SCRIPT_GUIDE } from ${source('lib/film_script.ts')}
-export { planFractal, fractalView, FRACTAL_GUIDE, FRACTAL_KEYS, FRACTAL_TRACK_KEYS, FRACTAL_NUMBERS, FRACTAL_CAPTION_PLACES, FRACTAL_HEAD_KEYS } from ${source('lib/fractal.ts')}
-export { FRACTAL_TARGETS, FRACTAL_PALETTES } from ${source('lib/fractal_catalog.ts')}
-export { planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, CLIP_KINDS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS } from ${source('lib/reel.ts')}
+export { writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE } from ${source('lib/film_script.ts')}
+export { planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS } from ${source('lib/reel.ts')}
 export { GUIDE_FIRST, GUIDE_FIRST_FILM, GUIDE_TOPICS, filmGuide } from ${source('lib/film_guide.ts')}
 export { useParticleStore } from ${source('store/particle_store.ts')}
 export { BUILT_IN_PRESETS, DEFAULT_PRESET, NATURE_PRESET, SCHWARZSCHILD_PRESET, KERR_PRESET } from ${source('store/preset_store.ts')}
@@ -101,9 +99,7 @@ const {
   TITLE_FONTS, TITLE_DRAWN_KEYS, planFilm, FILM_SIZES, CAPTION_PLACES, SCENE_READINGS, CALM_REFUSED_KEYS,
   CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED,
   useParticleStore, BUILT_IN_PRESETS, DEFAULT_PRESET, NATURE_PRESET, SCHWARZSCHILD_PRESET, KERR_PRESET, writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE,
-  writeFractal, FRACTAL_SCRIPT_WORDS, FRACTAL_SCRIPT_GUIDE, planFractal, fractalView, FRACTAL_GUIDE, FRACTAL_KEYS, FRACTAL_TRACK_KEYS,
-  FRACTAL_NUMBERS, FRACTAL_CAPTION_PLACES, FRACTAL_HEAD_KEYS, FRACTAL_TARGETS, FRACTAL_PALETTES,
-  planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, CLIP_KINDS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS,
+  planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS,
   trackValue, CALM_LIGHT_KEYS, MAX_DURATION, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, PLATFORMS, PLATFORM_NAMES,
   GUIDE_FIRST, GUIDE_FIRST_FILM, GUIDE_TOPICS, filmGuide, freeMiddle, SETTING_UNITS, SETTINGS_CATEGORY_IDS, PLAIN_SETTING_CATEGORIES, readGate, describeSettings, DESCRIBE_FIELDS, FLOW_KEYS
 } = registries
@@ -901,90 +897,7 @@ for (const name of ['speech', 'subtitles', 'platforms', ...SUBTITLE_KEYS, ...PLA
 }
 for (const name of PLATFORM_NAMES) if (PLATFORMS[name].zones.length === 0) problem(`the platform "${name}" covers nothing of the frame`)
 
-// 8b. A fractal film: every target, palette and size plans, the guide tells every key, value, number and
-// place, a loop's last frame is its first, a pace is summed into the depth, a script says what its JSON
-// says and refuses the words of the particle scene, and every mistake is told at once
-const fractalPlan = (what, film) => attempt(what, () => planFractal(film))
-for (const [name, target] of Object.entries(FRACTAL_TARGETS)) {
-  const plan = fractalPlan(`fractal target "${name}"`, { duration: 2, target: name, depth: 30 })
-  if (plan && !plan.target.multiplier) problem(`fractal target "${name}" is not a Misiurewicz point: it would not fall forever`)
-  if (plan && plan.target.preperiod !== target.preperiod) problem(`fractal target "${name}" was found with another preperiod`)
-  const loop = fractalPlan(`a loop at "${name}"`, { duration: 6, target: name, loop: true })
-  if (loop) {
-    const first = fractalView(loop, 0)
-    const last = fractalView(loop, loop.duration)
-    const copies = loop.loopCopies
-    const { size, turn } = loop.target.multiplier
-    if (Math.abs(last.zoom - first.zoom - copies * Math.log2(size)) > 1e-9 ||
-      Math.abs(last.angle - first.angle + copies * turn) > 1e-9 ||
-      Math.abs(last.phase - first.phase + copies * loop.target.period / loop.cycle) > 1e-9 ||
-      last.maxIter !== first.maxIter) {
-      problem(`a loop at "${name}" does not end where it began, one picture deeper`)
-    }
-  }
-}
-for (const name of Object.keys(FRACTAL_PALETTES)) fractalPlan(`fractal palette "${name}"`, { duration: 1, palette: name })
-for (const size of Object.keys(FILM_SIZES)) fractalPlan(`fractal size "${size}"`, { duration: 1, size })
-for (const name of [...FRACTAL_KEYS, ...FRACTAL_TRACK_KEYS, ...FRACTAL_NUMBERS, ...FRACTAL_CAPTION_PLACES, ...Object.keys(FRACTAL_TARGETS), ...Object.keys(FRACTAL_PALETTES)]) {
-  if (!FRACTAL_GUIDE.includes(name)) problem(`the fractal guide does not tell "${name}"`)
-}
-for (const key of FRACTAL_TRACK_KEYS) fractalPlan(`a fractal track of ${key}`, { duration: 4, tracks: { [key]: [[0, 1], [4, 2]] } })
-const paced = fractalPlan('a fractal film paced by a track', { duration: 10, tracks: { rate: [[0, 2], [10, 2]] } })
-if (paced && Math.abs(paced.depth - 20) > 0.01) problem(`a rate of 2 for 10 s falls to 10^${paced.depth}, not 10^20`)
-const plain = fractalPlan('a fractal film with a pace of its own', { duration: 10, rate: 1, easeIn: 0, from: 5 })
-if (plain && Math.abs(fractalView(plain, 4).depth - 9) > 1e-9) problem('a fall from 10^5 at 1 power of ten a second is not at 10^9 after 4 s')
-for (const number of FRACTAL_NUMBERS) fractalPlan(`a fractal caption showing #{${number}}`, { duration: 2, captions: [{ text: `#{${number}:1}`, at: 'hole' }] })
-const fractalRefused = (what, film, expected) => {
-  try {
-    planFractal(film)
-    problem(`${what} is taken, and should not be`)
-  } catch (error) {
-    if (expected && !expected.test(error.message)) problem(`${what} is refused without saying why: ${error.message}`)
-  }
-}
-fractalRefused('a loop with a rate track', { duration: 4, loop: true, tracks: { rate: [[0, 1], [4, 2]] } }, /loop/)
-fractalRefused('a rate track beside a depth', { duration: 4, depth: 10, tracks: { rate: [[0, 1]] } }, /tracks\.rate/)
-fractalRefused('a fractal caption at the einstein ring', { duration: 2, captions: [{ text: 'x', at: 'einstein' }] }, /hole/)
-fractalRefused('a fractal caption showing a number of the scene', { duration: 2, captions: [{ text: '#{cameraZoom}' }] }, /Unknown key/)
-fractalRefused('a fractal film with three mistakes', { duration: 2, target: 'nowhere', palete: 'fire', samples: 'x' }, /3 problems/)
-for (const word of FRACTAL_SCRIPT_WORDS) {
-  if (!new RegExp(`\\b${word}\\b`).test(FRACTAL_SCRIPT_GUIDE)) problem(`the fractal script guide does not tell the word "${word}"`)
-}
-const fractalExample = FRACTAL_SCRIPT_GUIDE.slice(FRACTAL_SCRIPT_GUIDE.lastIndexOf('\nExample\n') + 9)
-if (!FRACTAL_SCRIPT_GUIDE.includes('\nExample\n')) problem('the fractal script guide has no example to run')
-else attempt('the fractal script guide\'s example', () => planFractal(writeFractal(fractalExample).film))
-for (const key of FRACTAL_HEAD_KEYS) {
-  if (!FRACTAL_SCRIPT_GUIDE.includes(key)) problem(`the fractal script guide does not tell what film() takes: ${key}`)
-}
-const writtenFractal = attempt('a fractal script', () => planFractal(writeFractal(`
-  film({ target: 'triple', palette: 'ice' })
-  set({ rate: 0, fade: 1 })
-  shot('in', () => { to({ fade: 0 }, 1, 'linear'); caption('x', 2, { at: 'top' }) })
-  to({ rate: 2 }, 2, 'linear')
-  drive({ glow: s => s / 4 }, 2)
-`).film))
-const readFractal = fractalPlan('the JSON a fractal script stands for', {
-  duration: 5,
-  target: 'triple',
-  palette: 'ice',
-  tracks: { rate: [[1, 0], [3, 2, 'linear']], glow: [[3, 0], ...Array.from({ length: 120 }, (_, index) => [Math.round((3 + (index + 1) / 60) * 1e4) / 1e4, Math.round((index + 1) / 60 / 4 * 1e6) / 1e6, 'linear'])] },
-  fade: [[0, 1], [1, 0, 'linear']],
-  captions: [{ text: 'x', from: 1, to: 3, at: 'top' }],
-  shots: [{ name: 'in', from: 0, to: 1 }]
-})
-if (writtenFractal && readFractal && JSON.stringify(writtenFractal.timeline) !== JSON.stringify(readFractal.timeline)) {
-  problem('a fractal script and the JSON it stands for give different plans')
-}
-for (const word of ['slow', 'blast', 'ringdown', 'title']) {
-  try {
-    writeFractal(`${word}('x'); wait(1)`)
-    problem(`a fractal script takes ${word}(), a word of the particle scene`)
-  } catch (error) {
-    if (!/particle scene/.test(error.message)) problem(`a fractal script refuses ${word}() without saying why: ${error.message}`)
-  }
-}
-
-// 8c. What a film draws over its picture: every kind of shape plans with every key it takes, and the guide
+// 8b. What a film draws over its picture: every kind of shape plans with every key it takes, and the guide
 // tells each; a place in each of its forms is read in a shape and in a caption; a number is read by name
 // from where a caption's is; a script's draw comes to the JSON it stands for; what will not show is told.
 // A new kind or key fails here until it has a value below, which is what keeps this list whole
@@ -1049,24 +962,17 @@ const panned = attempt('a film that zooms in and pans', () => planFilm({ duratio
 if (panned && panned.notes.length > 0) problem(`a film that zooms in and pans: ${sentences(panned.notes)}`)
 for (const key of ['cameraX', 'cameraPair']) if (!FILM_GUIDE.includes(key)) problem(`the film guide has no recipe with "${key}"`)
 
-// 8e. A reel: every kind of clip plans in one, the guide tells every key, kind and transition, a reel of one
+// 8e. A reel: the guide tells every key and transition, a reel of one
 // clip is as long as the clip, a dissolve shortens the reel by its seconds and never two scenes play when that
-// is asked, a clip keeps what it was cut to, and everything wrong is told at once with the clip it is in.
-// A new kind of clip fails here until it has a film below
-const CLIP_FILMS = { film: { duration: 4 }, fractal: { duration: 4, target: 'spiral', depth: 6 } }
+// is asked, a clip keeps what it was cut to, and everything wrong is told at once with the clip it is in
+const CLIP_FILM = { duration: 4 }
 const reelOf = (what, reel) => attempt(what, () => planReel(reel))
-for (const kind of CLIP_KINDS) {
-  if (!CLIP_FILMS[kind]) {
-    problem(`the audit has no film for a clip of the kind "${kind}": add one to CLIP_FILMS`)
-    continue
-  }
-  const alone = reelOf(`a reel of one ${kind} clip`, { fps: 30, clips: [{ [kind]: CLIP_FILMS[kind] }] })
-  if (alone && alone.frames !== 120) problem(`a reel of one ${kind} clip of 4 s at 30 fps is ${alone.frames} frames, not 120`)
-}
+const alone = reelOf('a reel of one clip', { fps: 30, clips: [{ film: CLIP_FILM }] })
+if (alone && alone.frames !== 120) problem(`a reel of one clip of 4 s at 30 fps is ${alone.frames} frames, not 120`)
 for (const name of [...REEL_KEYS, ...CLIP_KEYS, ...TRANSITION_KEYS, ...REEL_TRANSITIONS]) {
   if (!REEL_GUIDE.includes(name)) problem(`the reel guide does not tell "${name}"`)
 }
-const joined = kind => ({ fps: 30, clips: [{ film: CLIP_FILMS.film }, { fractal: CLIP_FILMS.fractal, transition: { kind, seconds: 1 } }] })
+const joined = kind => ({ fps: 30, clips: [{ film: CLIP_FILM }, { film: CLIP_FILM, transition: { kind, seconds: 1 } }] })
 for (const kind of REEL_TRANSITIONS) {
   const plan = reelOf(`a reel joined by ${kind}`, joined(kind))
   const frames = kind === 'dissolve' ? 210 : 240
@@ -1075,9 +981,9 @@ for (const kind of REEL_TRANSITIONS) {
 }
 const single = reelOf('a reel that never plays two scenes', { ...joined('dissolve'), oneScene: true })
 if (single && single.overlap !== 0) problem('a reel asked for one scene at a time still plays two')
-const cutOut = reelOf('a clip cut out of its film', { fps: 30, clips: [{ film: CLIP_FILMS.film, from: 1, to: 3 }] })
+const cutOut = reelOf('a clip cut out of its film', { fps: 30, clips: [{ film: CLIP_FILM, from: 1, to: 3 }] })
 if (cutOut && (cutOut.clips[0].fromFrame !== 30 || cutOut.clips[0].count !== 60)) problem(`a clip cut from 1 s to 3 s starts at frame ${cutOut.clips[0].fromFrame} and is ${cutOut.clips[0].count} frames`)
-const ownFrame = reelOf('a clip that names a frame of its own', { fps: 30, clips: [{ film: { ...CLIP_FILMS.film, fps: 60, size: 'vertical' } }] })
+const ownFrame = reelOf('a clip that names a frame of its own', { fps: 30, clips: [{ film: { ...CLIP_FILM, fps: 60, size: 'vertical' } }] })
 if (ownFrame && ownFrame.notes.length === 0) problem('a clip that names a frame of its own is not told that the reel\'s is used')
 const notReel = (what, reel) => {
   try {
@@ -1089,15 +995,15 @@ const notReel = (what, reel) => {
   return ''
 }
 notReel('a reel with no clips', { clips: [] })
-notReel('a clip that is both a film and a fractal', { clips: [{ film: CLIP_FILMS.film, fractal: CLIP_FILMS.fractal }] })
-notReel('a first clip that dissolves', { clips: [{ film: CLIP_FILMS.film, transition: 'dissolve' }] })
-notReel('a transition longer than half a clip', { clips: [{ film: CLIP_FILMS.film }, { film: CLIP_FILMS.film, transition: { kind: 'dissolve', seconds: 3 } }] })
-notReel('a clip whose from is after its to', { clips: [{ film: CLIP_FILMS.film, from: 3, to: 1 }] })
-notReel('a reel with an unknown key', { clips: [{ film: CLIP_FILMS.film }], clipz: 1 })
-notReel('a clip with an unknown key', { clips: [{ film: CLIP_FILMS.film, form: 1 }] })
-notReel('a transition with an unknown key', { clips: [{ film: CLIP_FILMS.film, transition: { kind: 'black', second: 1 } }] })
-notReel('a reel of too many clips', { clips: Array.from({ length: MAX_REEL_CLIPS + 1 }, () => ({ film: CLIP_FILMS.film })) })
-const several = notReel('a reel with mistakes in two clips', { clips: [{ film: { duration: 4, nope: 1 } }, { fractal: { duration: 4, target: 'nowhere' } }] })
+notReel('a clip with no film', { clips: [{ from: 0 }] })
+notReel('a first clip that dissolves', { clips: [{ film: CLIP_FILM, transition: 'dissolve' }] })
+notReel('a transition longer than half a clip', { clips: [{ film: CLIP_FILM }, { film: CLIP_FILM, transition: { kind: 'dissolve', seconds: 3 } }] })
+notReel('a clip whose from is after its to', { clips: [{ film: CLIP_FILM, from: 3, to: 1 }] })
+notReel('a reel with an unknown key', { clips: [{ film: CLIP_FILM }], clipz: 1 })
+notReel('a clip with an unknown key', { clips: [{ film: CLIP_FILM, form: 1 }] })
+notReel('a transition with an unknown key', { clips: [{ film: CLIP_FILM, transition: { kind: 'black', second: 1 } }] })
+notReel('a reel of too many clips', { clips: Array.from({ length: MAX_REEL_CLIPS + 1 }, () => ({ film: CLIP_FILM })) })
+const several = notReel('a reel with mistakes in two clips', { clips: [{ film: { duration: 4, nope: 1 } }, { film: { duration: 4, preset: 'nowhere' } }] })
 if (several && !(several.includes('clips[0].') && several.includes('clips[1].'))) problem(`a reel with mistakes in two clips does not tell both with their clip: ${several}`)
 if (!isReel({ clips: [] }) || isReel({ duration: 4 })) problem('a description is not told from a reel by its clips')
 
@@ -1153,7 +1059,7 @@ let filmsPlanned = 0
 {
   const filmsDir = path.join(root, 'films')
   let planned = 0
-  const planOne = (file, kind, input, label) => {
+  const planOne = (file, input, label) => {
     const text = attempt(label, () => fs.readFileSync(path.join(root, file), 'utf8'))
     if (text === undefined) return
     const script = file.endsWith('.js')
@@ -1162,33 +1068,28 @@ let filmsPlanned = 0
     if (!script && Array.isArray(film.clips)) {
       film.clips.forEach((clip, index) => {
         const where = `${label}, clip ${index + 1}`
-        for (const clipKind of ['film', 'fractal']) {
-          const part = clip[clipKind]
-          if (typeof part === 'string') planOne(part, clipKind, clip.input ?? {}, `${where} (${part})`)
-          else if (part) {
-            planned++
-            attempt(where, () => clipKind === 'fractal' ? planFractal(part) : planFilm(part))
-          }
+        if (typeof clip.film === 'string') planOne(clip.film, clip.input ?? {}, `${where} (${clip.film})`)
+        else if (clip.film) {
+          planned++
+          attempt(where, () => planFilm(clip.film))
         }
       })
       return
     }
     planned++
-    attempt(label, () => kind === 'fractal'
-      ? planFractal(script ? writeFractal(film, input).film : film)
-      : planFilm(script ? writeFilm(film, input).film : film))
+    attempt(label, () => planFilm(script ? writeFilm(film, input).film : film))
   }
   for (const name of fs.readdirSync(filmsDir)) {
     const dir = path.join(filmsDir, name)
     const metaFile = path.join(dir, 'meta.json')
     if (!fs.statSync(dir).isDirectory() || !fs.existsSync(metaFile)) continue
     const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'))
-    planOne(`films/${name}/${meta.film}`, meta.kind, {}, `films/${name}`)
+    planOne(`films/${name}/${meta.film}`, {}, `films/${name}`)
     for (const part of ['voices', 'posters']) {
       const folder = path.join(dir, part)
       if (!fs.existsSync(folder)) continue
       for (const file of fs.readdirSync(folder).filter(file => /\.(js|json)$/.test(file))) {
-        planOne(`films/${name}/${part}/${file}`, meta.kind === 'fractal' ? 'fractal' : 'film', {}, `films/${name}/${part}/${file}`)
+        planOne(`films/${name}/${part}/${file}`, {}, `films/${name}/${part}/${file}`)
       }
     }
     const takes = path.join(dir, 'takes')
@@ -1196,8 +1097,8 @@ let filmsPlanned = 0
     for (const take of fs.readdirSync(takes)) {
       const takeMeta = path.join(takes, take, 'meta.json')
       if (!fs.existsSync(takeMeta)) continue
-      const { film, kind } = JSON.parse(fs.readFileSync(takeMeta, 'utf8'))
-      planOne(`films/${name}/takes/${take}/${film}`, kind, {}, `films/${name}/takes/${take}`)
+      const { film } = JSON.parse(fs.readFileSync(takeMeta, 'utf8'))
+      planOne(`films/${name}/takes/${take}/${film}`, {}, `films/${name}/takes/${take}`)
     }
   }
   if (planned < 20) problem(`only ${planned} films of films/ were planned; update this check`)
@@ -1481,8 +1382,6 @@ console.log(`Every knob is within reach: ${sliderKeys.length} sliders (${choiceK
   `${presetNames.length} presets. ` +
   `Every slider says its unit (${new Set(Object.values(SLIDERS).map(spec => spec.unit)).size} units), ${Object.values(SLIDERS).filter(spec => spec.real !== undefined).length} say nature's value, ${Object.values(SLIDERS).filter(spec => spec.gate).length} what they need to act; a category's keys with unit, real and default are at most ${widestCategory.tokens} tokens (${widestCategory.id}). ` +
   `The scene reads ${sceneReads.length} settings, all of them settable; the knobs map names every one. ` +
-  `A script says all of it in ${SCRIPT_WORDS.length} words. Every film of films/ plans (${filmsPlanned}). ` +
-  `A fractal film falls into ${Object.keys(FRACTAL_TARGETS).length} targets in ${Object.keys(FRACTAL_PALETTES).length} palettes, ` +
-  `moves ${FRACTAL_TRACK_KEYS.length} values along keyframes, and its script has ${FRACTAL_SCRIPT_WORDS.length} words.`)
+  `A script says all of it in ${SCRIPT_WORDS.length} words. Every film of films/ plans (${filmsPlanned}).`)
 console.log(`The guides say what the code does: their ${recipesPlanned} recipes plan without a note, and every name a description gives a setting by is a label.`)
 console.log(`Each fact has one home: the ${factsHeld} values the guides and the hints give beside a key stand on its slider, and the ${claimsHeld.default} they call its default, the ${claimsHeld.real} nature's value and the ${claimsHeld.end} its end are that.`)

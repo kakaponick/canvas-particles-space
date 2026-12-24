@@ -34,7 +34,7 @@ export type FilmSound = 'none' | 'on' | 'muted' | 'blocked'
 
 // What the planner says of a loaded film
 export interface FilmFacts {
-  kind: 'film' | 'fractal' | 'reel'
+  kind: 'film' | 'reel'
   duration: number
   fps: number
   width: number

@@ -1487,7 +1487,7 @@ export function Stage () {
     drag.current = null
     setTurning(false)
   }
-  // The wheel zooms the film, as a pinch does; on a fractal film it is the page's
+  // The wheel zooms the film, as a pinch does
   useEffect(() => {
     const element = picture.current
     if (!element) return
@@ -1596,8 +1596,7 @@ export function Stage () {
         className={cn(
           'relative min-h-0 flex-1 select-none',
           !fullscreen && 'px-3 pb-3 pt-[60px]',
-          // A finger drags a film round and two pinch a film's camera; on a fractal film the page keeps its
-          // own gestures
+          // A finger drags a film round and two pinch a film's camera
           looks || zooms ? 'touch-none' : 'touch-manipulation',
           turning ? 'cursor-grabbing' : looks && !hideControls && 'cursor-grab'
         )}

@@ -418,7 +418,7 @@ function roundStart (times: number[], every: number) {
 }
 
 // A stretch of the film with a name: it changes no frame, and is what a preview shows one frame of
-export interface FilmShot {
+interface FilmShot {
   name: string
   from: number
   to: number
@@ -473,9 +473,9 @@ export const isObject = (value: unknown): value is Patch => typeof value === 'ob
 
 // A part of a film that cannot be read is written down and the reading goes on with `fallback`, so
 // everything wrong with a film is told at once instead of one thing a try
-export type Attempt = <T>(work: () => T, fallback: T) => T
+type Attempt = <T>(work: () => T, fallback: T) => T
 
-export function takeKnown (source: Patch, known: readonly string[], where: string, attempt: Attempt) {
+function takeKnown (source: Patch, known: readonly string[], where: string, attempt: Attempt) {
   for (const key of Object.keys(source)) {
     if (!known.includes(key)) attempt(() => unknownKey(`${where}${key}`, known), undefined)
   }
@@ -517,7 +517,7 @@ function noteShapeFaces (plan: FilmPlan) {
   }
 }
 
-export const FILM_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'warmup', 'speed', 'fade', 'tracks', 'captions', 'graphics', 'shots',
+const FILM_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'warmup', 'speed', 'fade', 'tracks', 'captions', 'graphics', 'shots',
   'calm', 'powers']
 // A film whose end runs into its start (readLoop)
 FILM_KEYS.push('loop')
@@ -602,7 +602,7 @@ export const REPEAT_KEYS = ['keys', 'every']
 // Keyframes, or keyframes that repeat: { "keys": [...], "every": seconds } plays its last `every` seconds
 // again and again after its last key. A repeating track's keys are not held to the film's length, since a
 // round may end after a short film does
-export function readKeyframes (where: string, source: unknown, duration: number, read: (value: unknown) => number): { times: number[], values: number[], eases: Ease[], every?: number } {
+function readKeyframes (where: string, source: unknown, duration: number, read: (value: unknown) => number): { times: number[], values: number[], eases: Ease[], every?: number } {
   let list = source
   let every: number | undefined
   if (isObject(source)) {
@@ -690,7 +690,7 @@ function readTracks (source: unknown, duration: number, notes: PlanNote[], attem
 
 // A value of the film itself: one number for the whole film, or keyframes. A film that keeps it at `rest`
 // throughout has no track. Speed is how fast the scene's time runs, fade the dark over the picture
-export function readPace (key: 'speed' | 'fade', source: unknown, duration: number, max: number, rest: number, notes: PlanNote[]): FilmTrack | null {
+function readPace (key: 'speed' | 'fade', source: unknown, duration: number, max: number, rest: number, notes: PlanNote[]): FilmTrack | null {
   if (source === undefined) return null
   const read = (value: unknown) => inRange(key, value, 0, max, notes)
   const keys = typeof source === 'number' ? { times: [0], values: [read(source)], eases: ['ease' as Ease] } : readKeyframes(key, source, duration, read)
@@ -698,7 +698,7 @@ export function readPace (key: 'speed' | 'fade', source: unknown, duration: numb
   return { key, target: key, color: false, toggle: false, ...keys }
 }
 
-export function readShots (source: unknown, duration: number, attempt: Attempt): FilmShot[] {
+function readShots (source: unknown, duration: number, attempt: Attempt): FilmShot[] {
   if (source === undefined) return []
   if (!Array.isArray(source)) fail('shots take an array: [{ name, from, to }]')
   return source.flatMap((entry, index) => attempt<FilmShot[]>(() => {
@@ -711,13 +711,6 @@ export function readShots (source: unknown, duration: number, attempt: Attempt):
     if (to <= from) fail(`${where}: to (${to}) must be later than from (${from})`)
     return [{ name: entry.name.trim(), from, to }]
   }, [])).sort((a, b) => a.from - b.from)
-}
-
-// What a caption may point at and which numbers it may show, for a picture other than the scene (a fractal
-// film): its places, and the names of the numbers its #{key} may read besides its own and the second
-export interface CaptionScope {
-  places: readonly CaptionPlace[]
-  numbers: readonly string[]
 }
 
 // Numbers a film reads off the frame the scene drew, at each second, which no setting holds: the Einstein ring
@@ -824,7 +817,7 @@ export function stressedTerms (lines: CaptionRun[][]) {
   return count
 }
 
-export function readCaptions (source: unknown, duration: number, notes: PlanNote[], attempt: Attempt, scope?: CaptionScope): FilmCaption[] {
+function readCaptions (source: unknown, duration: number, notes: PlanNote[], attempt: Attempt): FilmCaption[] {
   if (source === undefined) return []
   if (!Array.isArray(source)) fail('captions take an array: [{ text, from, to, at }]')
   return source.flatMap((entry, index) => attempt<FilmCaption[]>(() => {
@@ -845,11 +838,9 @@ export function readCaptions (source: unknown, duration: number, notes: PlanNote
       else at = readPlace(`${where}.at`, entry.at, values)
     } else if (isObject(entry.at)) {
       // A point of the scene the words are centred on and ride with
-      if (scope) fail(`${where}.at takes one of ${scope.places.join(', ')} or [x, y]: this picture has no black hole to ride with`)
       at = readPlace(`${where}.at`, entry.at, values)
     } else if (entry.at !== undefined) {
-      const places = scope?.places ?? CAPTION_PLACES
-      if (!(places as readonly string[]).includes(String(entry.at))) fail(`${where}.at takes one of ${places.join(', ')} or [x, y]`)
+      if (!(CAPTION_PLACES as readonly string[]).includes(String(entry.at))) fail(`${where}.at takes one of ${CAPTION_PLACES.join(', ')} or [x, y]`)
       at = entry.at as CaptionPlace
     }
     const pointing = at === 'hole' || at === 'einstein' || at === 'companion'
@@ -869,10 +860,6 @@ export function readCaptions (source: unknown, duration: number, notes: PlanNote
     const lines = parseCaption(entry.text, `${where}.text`)
     // A number in the text is one of the caption's own, the film's second, or a number of the scene
     for (const key of captionKeys(lines)) {
-      if (scope) {
-        if (!(key in values) && key !== 'seconds' && !scope.numbers.includes(key)) unknownKey(`${where}.text #{${key}}`, [...Object.keys(values), 'seconds', ...scope.numbers])
-        continue
-      }
       if (!isValueKey(key, values)) unknownKey(`${where}.text #{${key}}`, [...Object.keys(values), 'seconds', ...SCENE_READINGS, ...Object.keys(SLIDERS)])
     }
     const reveal = oneOf('reveal', entry.reveal, CAPTION_REVEALS)
@@ -1482,7 +1469,7 @@ function noteJumps (tracks: FilmTrack[], notes: PlanNote[]) {
 
 // A repeating track whose round ends on another value than it starts with leaps back once a round. A switch
 // is left alone: a blink is a step meant
-export function noteRounds (tracks: [string, FilmTrack][], notes: PlanNote[]) {
+function noteRounds (tracks: [string, FilmTrack][], notes: PlanNote[]) {
   for (const [name, track] of tracks) {
     if (track.every === undefined || track.toggle) continue
     const last = track.times.length - 1
@@ -1965,12 +1952,12 @@ function trackWords (track: FilmTrack) {
 }
 
 // What a repeating track's line adds: how often it repeats, and from which second
-export const repeatWords = (track: { times: number[], every?: number }) => track.every === undefined
+const repeatWords = (track: { times: number[], every?: number }) => track.every === undefined
   ? ''
   : `, then repeats every ${seconds(track.every)} s to the end (a round is its ${seconds(track.times[track.times.length - 1] - track.every)}-${seconds(track.times[track.times.length - 1])} s)`
 
 // The second a track's line ends at: its last key, or the film's end for a track that repeats
-export const trackEnds = (track: { times: number[], every?: number }, duration: number) =>
+const trackEnds = (track: { times: number[], every?: number }, duration: number) =>
   track.every === undefined ? track.times[track.times.length - 1] : Math.max(duration, track.times[0])
 
 // The film in the order things happen, one line each, for whoever wrote it to check against what was meant
@@ -2099,13 +2086,8 @@ export function startingSetting (film: Patch, key: keyof SimulationSettings): un
   return pickSimulationSettings(DEFAULT_PRESET.settings)[key]
 }
 
-// Where a caption's numbers come from: the plan's settings, or a fractal film's own
-export interface CaptionNumbers {
-  settings: object
-}
-
 // The number a caption's #{key} shows at this second: its own, the film's second, or the scene's as the tracks left it
-export function captionValue (plan: CaptionNumbers, caption: { values: Record<string, FilmTrack> }, key: string, time: number, frame?: { einstein: number, horizon: number }): number {
+export function captionValue (plan: Pick<FilmPlan, 'settings'>, caption: { values: Record<string, FilmTrack> }, key: string, time: number, frame?: { einstein: number, horizon: number }): number {
   const own = caption.values[key]
   if (own) return trackValue(own, time)
   if (key === 'seconds') return time

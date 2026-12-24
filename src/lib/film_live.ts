@@ -1,15 +1,12 @@
 // Plays a film on the page as it runs: the film mode's engine (film_mode.tsx), loaded when a film is first
-// opened. It draws with the players the renderer draws an mp4 with (film_render.ts, fractal_render.ts,
-// reel_render.ts), so every frame shown is the frame the render makes; it only paces them by the clock. A
+// opened. It draws with the players the renderer draws an mp4 with (film_render.ts, reel_render.ts), so every frame shown is the frame the render makes; it only paces them by the clock. A
 // frame the machine has no time for is stepped and not shown, and when even that falls behind, the film
 // slows down rather than jumping.
 import { fail, type Patch } from './agent_values'
-import { FILM_KEYS, MAX_SIDE, MIN_SIDE, filmPictures, planFilm, type FilmPlan } from './film'
-import { writeFilm, writeFractal } from './film_script'
-import { FRACTAL_KEYS, planFractal } from './fractal'
+import { MAX_SIDE, MIN_SIDE, filmPictures, planFilm, type FilmPlan } from './film'
+import { writeFilm } from './film_script'
 import { isReel, planReel } from './reel'
 import { createFilmPlayer, renderFilm, type FilmCopy, type FilmQuality } from './film_render'
-import { createFractalPlayer, loadFonts, renderFractal } from './fractal_render'
 import { createReelPlayer, renderReel, type ReelCopy } from './reel_render'
 import { baseName, libraryPicture, libraryText } from './film_library'
 import { useParticleStore } from '../store/particle_store'
@@ -17,7 +14,7 @@ import { DEFAULT_PRESET } from '../store/preset_store'
 import { FILM_SETTING_KEYS } from './simulation_presets'
 import type { PlanNote } from './plan_notes'
 
-export type FilmKind = 'film' | 'fractal' | 'reel'
+export type FilmKind = 'film' | 'reel'
 
 // A file the user gave beside a film: its text when it is a film or a reel's clip, its address when it is
 // a picture. Found by the name a film refers to it by
@@ -33,7 +30,7 @@ export interface LoadedFilm {
   source: Patch
   // A film of the scene as the planner read it, which the film mode's timeline shows; never played, so its
   // settings stay the film's first (a player plans its own, which it writes its tracks into). Null for a
-  // fractal film and a reel, and for a film given another frame (fitFrame), which this plan is not of
+  // reel, and for a film given another frame (fitFrame), which this plan is not of
   plan: FilmPlan | null
   duration: number
   fps: number
@@ -67,16 +64,11 @@ export class MissingFiles extends Error {
 }
 
 const isObject = (value: unknown): value is Patch => typeof value === 'object' && value !== null && !Array.isArray(value)
-// Keys only a fractal film has, which tell one apart from a particle film
-const FRACTAL_ONLY = new Set(FRACTAL_KEYS.filter(key => !FILM_KEYS.includes(key)))
 // A reel's clip that names a file, as reel.ts reads it
 const FILE_NAME = /^[\w ./\\:~-]+\.(json|js)$/i
 const OWN_ADDRESS = ['data:', 'blob:', 'http://', 'https://']
 
-const SCRIPT_READERS = { film: writeFilm, fractal: writeFractal } as const
-
-// What kind of film a text is and the film itself: JSON is taken as it is; a script is written by the kind
-// its head points to, and by the other when that refuses it
+// What kind of film a text is and the film itself: JSON is taken as it is, and a script is written
 function readText (name: string, text: string): { kind: FilmKind, source: Patch, notes: PlanNote[] } {
   const trimmed = text.trim()
   if (trimmed === '') fail(`${name} is empty`)
@@ -91,23 +83,13 @@ function readText (name: string, text: string): { kind: FilmKind, source: Patch,
     return readScript(text)
   }
   if (!isObject(parsed)) fail(`${name} is not a film: a film is a JSON object`)
-  const kind: FilmKind = isReel(parsed) ? 'reel' : Object.keys(parsed).some(key => FRACTAL_ONLY.has(key)) ? 'fractal' : 'film'
+  const kind: FilmKind = isReel(parsed) ? 'reel' : 'film'
   return { kind, source: parsed, notes: [] }
 }
 
 function readScript (text: string): { kind: FilmKind, source: Patch, notes: PlanNote[] } {
-  // A fractal script names its target in film(); a particle film never has one
-  const order = /\bfilm\s*\(\s*\{[^)]*\btarget\s*:/.test(text) ? (['fractal', 'film'] as const) : (['film', 'fractal'] as const)
-  let refused: unknown
-  for (const kind of order) {
-    try {
-      const written = SCRIPT_READERS[kind](text)
-      return { kind, source: written.film, notes: written.notes }
-    } catch (error) {
-      refused ??= error
-    }
-  }
-  throw refused instanceof Error ? refused : new Error(String(refused))
+  const written = writeFilm(text)
+  return { kind: 'film', source: written.film, notes: written.notes }
 }
 
 // A reel's clips that name files get those files, a .json as its object and a .js as its script, as the
@@ -117,21 +99,19 @@ async function resolveClips (reel: Patch, files: GivenFiles, missing: string[]) 
   const clips = await Promise.all(reel.clips.map(async (clip: unknown) => {
     if (!isObject(clip)) return clip
     const resolved = { ...clip }
-    for (const kind of ['film', 'fractal']) {
-      const named = clip[kind]
-      if (typeof named !== 'string' || !FILE_NAME.test(named.trim())) continue
-      const text = files.get(baseName(named))?.text ?? await libraryText(named)
-      if (text === null) {
-        missing.push(baseName(named))
-      } else if (/\.json$/i.test(named.trim())) {
-        try {
-          resolved[kind] = JSON.parse(text)
-        } catch (error) {
-          fail(`${baseName(named)} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`)
-        }
-      } else {
-        resolved[kind] = text
+    const named = clip.film
+    if (typeof named !== 'string' || !FILE_NAME.test(named.trim())) return resolved
+    const text = files.get(baseName(named))?.text ?? await libraryText(named)
+    if (text === null) {
+      missing.push(baseName(named))
+    } else if (/\.json$/i.test(named.trim())) {
+      try {
+        resolved.film = JSON.parse(text)
+      } catch (error) {
+        fail(`${baseName(named)} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`)
       }
+    } else {
+      resolved.film = text
     }
     return resolved
   }))
@@ -158,16 +138,14 @@ export async function loadFilm (name: string, text: string, files: GivenFiles, a
   const source = read.kind === 'reel' ? await resolveClips(read.source, files, missing) : read.source
   if (missing.length > 0) throw new MissingFiles([...new Set(missing)])
 
-  const plan = read.kind === 'film' ? planFilm(source) : read.kind === 'fractal' ? planFractal(source) : planReel(source)
-  const sources = read.kind === 'film' && 'graphics' in plan
-    ? filmPictures(plan)
-    : 'clips' in plan ? plan.clips.flatMap(clip => clip.kind === 'film' ? filmPictures(clip.plan) : []) : []
+  const plan = read.kind === 'film' ? planFilm(source) : planReel(source)
+  const sources = 'clips' in plan ? plan.clips.flatMap(clip => filmPictures(clip.plan)) : filmPictures(plan)
   const images = await resolvePictures(sources, files, missing)
   if (missing.length > 0) throw new MissingFiles([...new Set(missing)])
   return {
     kind: read.kind,
     source,
-    plan: read.kind === 'film' ? plan as FilmPlan : null,
+    plan: 'clips' in plan ? null : plan,
     duration: plan.duration,
     fps: plan.fps,
     frames: plan.frames,
@@ -178,7 +156,7 @@ export async function loadFilm (name: string, text: string, files: GivenFiles, a
     notes: [...read.notes, ...plan.notes],
     audio,
     chapters: 'clips' in plan && plan.clips.length > 1 ? plan.clips.map(clip => ({ name: clip.name, start: clip.start / plan.fps })) : [],
-    loops: 'clips' in plan ? plan.loops : read.kind === 'film' && 'warmup' in plan && plan.loop > 0
+    loops: 'clips' in plan ? plan.loops : plan.loop > 0
   }
 }
 
@@ -207,36 +185,33 @@ const sameBut = (before: Patch, after: Patch) => {
 }
 
 // What the live player needs of a film's own player. A particle film steps every frame before the one it
-// shows, from its first; a fractal film draws any frame by itself; a reel reaches any later frame by itself
+// shows, from its first; a reel reaches any later frame by itself
 // (its clip steps to it) and an earlier one only from a new player
 interface FramePlayer {
   canvas: HTMLCanvasElement
   stepsEvery: boolean
-  // Frames before the newest drawn can be drawn again by the same player
-  goesBack: boolean
   draw: (index: number, show: boolean) => unknown
   dispose: () => void
   // The viewer's turn and zoom of the camera or a globe, whether the frame now has one to turn and one to
-  // zoom, and whether the viewer's turn stays (a globe) rather than easing back; a fractal film has none
+  // zoom, and whether the viewer's turn stays (a globe) rather than easing back
   setLook: (yaw: number, pitch: number, zoom: number) => void
   looks: () => boolean
   zooms: () => boolean
   holds: () => boolean
-  // The viewer's tilt of a phone, -1..1 each way (device_tilt.ts); a fractal film has nothing it moves
+  // The viewer's tilt of a phone, -1..1 each way (device_tilt.ts)
   setTilt: (x: number, y: number) => void
-  // The least size of a subtitle's letters in the canvas's pixels, from the next frame on; a fractal film
-  // has no subtitles
+  // The least size of a subtitle's letters in the canvas's pixels, from the next frame on
   setSubtitleFloor: (pixels: number) => void
   // Settings the viewer took over, and the film's own values for the Settings panel; null with no scene
   setOverrides: (values: Record<string, unknown>) => void
   filmValues: (keys: readonly string[]) => Record<string, unknown> | null
   // A film's tracks as the timeline changed them (createFilmPlayer's retrack): the last frame left as it was,
-  // or null where a new player is needed; a fractal film and a reel have no timeline to change
+  // or null where a new player is needed; a reel has no timeline to change
   retrack: ((next: LoadedFilm) => number | null) | null
   // A looping film at its last frame draws its first next, which follows it (createFilmPlayer's wrap)
   wraps: () => boolean
-  // Copies of itself the player keeps for seeks, where its kind can; none for a fractal film, which draws any frame
-  keeper: Keeper | null
+  // Copies of itself the player keeps for seeks
+  keeper: Keeper
 }
 
 // How a player is copied and put back (film_render.ts, reel_render.ts). A copy is of the player as the last frame
@@ -278,20 +253,14 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0, stepped?:
       tail: player.fadeFrames,
       brightest: player.brightest
     }
-    return { canvas: player.canvas, stepsEvery: true, goesBack: false, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, retrack: next => player.retrack(next.plan ?? planFilm(next.source)), filmValues: player.filmValues, wraps: player.wraps, keeper }
-  }
-  if (film.kind === 'fractal') {
-    const plan = planFractal(film.source)
-    await loadFonts(plan)
-    const player = createFractalPlayer(plan, pixel)
-    return { canvas: player.canvas, stepsEvery: false, goesBack: true, draw: (index, show) => show ? player.drawFrame(index) : undefined, dispose: player.dispose, setLook: () => {}, looks: () => false, zooms: () => false, holds: () => false, setTilt: () => {}, setSubtitleFloor: () => {}, setOverrides: () => {}, retrack: null, filmValues: () => null, wraps: () => false, keeper: null }
+    return { canvas: player.canvas, stepsEvery: true, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, retrack: next => player.retrack(next.plan ?? planFilm(next.source)), filmValues: player.filmValues, wraps: player.wraps, keeper }
   }
   const plan = planReel(film.source)
   const player = await createReelPlayer(plan, pixel, { images: film.images, measure: false, stepped }, Math.min(first, plan.frames - 1))
   return {
     canvas: player.canvas,
     stepsEvery: false,
-    goesBack: false,
+   
     draw: (index, show) => show ? player.drawFrame(index) : undefined,
     dispose: player.dispose,
     setLook: player.setLook,
@@ -1038,7 +1007,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     if (!player.stepsEvery) {
       run(async () => {
         jump(target)
-        if (target <= drawn && !player.goesBack) await renew(target)
+        if (target <= drawn) await renew(target)
         if (disposed) return
         await drawUpTo(target)
         arrive(target)
@@ -1332,7 +1301,6 @@ export async function renderLoaded (film: LoadedFilm, quality: FilmQuality, name
   // The sound goes into the mp4 as it does through the film server
   const options = { quality, download: name, images: film.images, audio: film.audio ?? undefined }
   if (film.kind === 'film') return (await renderFilm(film.source, options)).summary
-  if (film.kind === 'fractal') return (await renderFractal(film.source, options)).summary
   return (await renderReel(film.source, options)).summary
 }
 

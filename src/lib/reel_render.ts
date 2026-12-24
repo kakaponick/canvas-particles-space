@@ -1,6 +1,5 @@
-// Plays a reel (reel.ts): a third player beside the particle film's and the fractal film's, which draws
-// nothing itself. For each frame of the reel it has the clip that stands there draw its own frame and
-// copies it onto one canvas, mixing two clips through a dissolve and laying black over a fade. The encoder,
+// Plays a reel (reel.ts): a player beside the film's, which draws nothing itself. For each
+// frame of the reel it has the clip that stands there draw its own frame and copies it onto one canvas, mixing two clips through a dissolve and laying black over a fade. The encoder,
 // the upload in pieces, the sound and the contact sheet are the film renderer's own (film_render.ts).
 import { clamp, fail } from './agent_values'
 import {
@@ -8,7 +7,6 @@ import {
   framesAt, progress, readQuality, sheetLayout, stillSecond, stillSize, type PreviewOptions, type RenderOptions
 } from './film_render'
 import type { FilmCopy } from './film_render'
-import { createFractalPlayer, loadFonts } from './fractal_render'
 import { planReel, type ReelClip, type ReelPlan } from './reel'
 import { note, type PlanNote } from './plan_notes'
 import { tilesTold, watchFilm, watchTiles, type TileNumbers } from './film_watch'
@@ -34,33 +32,33 @@ interface ClipPlayer {
   draw: (index: number, show: boolean) => unknown
   dispose: () => void
   // A film clip's camera turned by the viewer, and whether it has one to turn (film_render.ts)
-  setLook?: (yaw: number, pitch: number, zoom: number) => void
-  looks?: () => boolean
-  zooms?: () => boolean
-  holds?: () => boolean
+  setLook: (yaw: number, pitch: number, zoom: number) => void
+  looks: () => boolean
+  zooms: () => boolean
+  holds: () => boolean
   // The viewer's tilt of a phone (film_render.ts)
-  setTilt?: (x: number, y: number) => void
+  setTilt: (x: number, y: number) => void
   // The least size of a subtitle's letters, in the canvas's pixels (film_render.ts)
-  setSubtitleFloor?: (pixels: number) => void
+  setSubtitleFloor: (pixels: number) => void
   // Settings the viewer took over, and the film's own values for a panel (film_render.ts)
-  setOverrides?: (values: Record<string, unknown>) => void
-  filmValues?: (keys: readonly string[]) => Record<string, unknown>
+  setOverrides: (values: Record<string, unknown>) => void
+  filmValues: (keys: readonly string[]) => Record<string, unknown>
   // What crowded a film clip's words on the frames it drew, its seconds moved on by `shift` (film_captions.ts)
-  crowded?: (shift: number) => string[]
+  crowded: (shift: number) => string[]
   // The particles its last frame left, and the calls its contexts refused (film_render.ts)
-  field?: () => TileNumbers['field']
-  refused?: () => string[]
+  field: () => TileNumbers['field']
+  refused: () => string[]
   // A looping film clip at its last frame draws its first next, which follows it (film_render.ts)
-  wraps?: () => boolean
+  wraps: () => boolean
   // A film clip's copies of itself to seek back to, and the one a looping clip's new round began from (film_render.ts)
-  save?: (into: FilmCopy | null) => FilmCopy | null
-  load?: (copy: FilmCopy) => boolean
-  drop?: (copy: FilmCopy) => void
-  round?: () => FilmCopy | null
+  save: (into: FilmCopy | null) => FilmCopy | null
+  load: (copy: FilmCopy) => boolean
+  drop: (copy: FilmCopy) => void
+  round: () => FilmCopy | null
   // How many frames back from one of its own frames light as bright as a given light still shows in it, and
   // the brightest light its trails hold now (film_render.ts)
-  fadeFrames?: (index: number, brightest?: number) => number
-  brightest?: () => number | null
+  fadeFrames: (index: number, brightest?: number) => number
+  brightest: () => number | null
 }
 
 // The reel as one frame left it, for the film mode to seek back to (film_live.ts): taken only while one film
@@ -72,23 +70,11 @@ export interface ReelCopy {
   next: number[]
 }
 
-// The playing half of a kind of clip (its reading half is CLIP_READERS in reel.ts): how its player is made
-const CLIP_PLAYERS: { [Kind in ReelClip['kind']]: (clip: Extract<ReelClip, { kind: Kind }>, pixel: number, images?: Record<string, string>, measure?: boolean) => Promise<ClipPlayer> } = {
-  // A scene only goes forward, so every frame before the one shown is stepped
-  film: async (clip, pixel, images, measure = true) => {
-    const player = await createFilmPlayer(clip.plan, pixel, images, Infinity, measure)
-    return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, field: player.field, refused: player.refused, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, filmValues: player.filmValues, crowded: player.crowded, wraps: player.wraps, save: player.save, load: player.load, drop: player.drop, round: player.round, fadeFrames: player.fadeFrames, brightest: player.brightest }
-  },
-  // A fractal frame depends on its second alone, so a frame that is not shown is not drawn
-  fractal: async (clip, pixel) => {
-    await loadFonts(clip.plan)
-    const player = createFractalPlayer(clip.plan, pixel)
-    return { canvas: player.canvas, draw: (index, show) => show ? player.drawFrame(index) : undefined, dispose: player.dispose }
-  }
+// A scene only goes forward, so every frame before the one shown is stepped
+async function makePlayer (clip: ReelClip, pixel: number, images?: Record<string, string>, measure = true): Promise<ClipPlayer> {
+  const player = await createFilmPlayer(clip.plan, pixel, images, Infinity, measure)
+  return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, field: player.field, refused: player.refused, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, filmValues: player.filmValues, crowded: player.crowded, wraps: player.wraps, save: player.save, load: player.load, drop: player.drop, round: player.round, fadeFrames: player.fadeFrames, brightest: player.brightest }
 }
-
-const makePlayer = (clip: ReelClip, pixel: number, images?: Record<string, string>, measure = true) =>
-  (CLIP_PLAYERS[clip.kind] as (clip: ReelClip, pixel: number, images?: Record<string, string>, measure?: boolean) => Promise<ClipPlayer>)(clip, pixel, images, measure)
 
 // The reel's player at `pixel` video pixels a film pixel. `first` is the first frame of the reel that will
 // be asked for: its clip's player is made now, and its canvas gives the reel's canvas its size
@@ -111,17 +97,17 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
   let current = 0
   const open = async (index: number) => {
     const made = players[index] ?? (players[index] = await makePlayer(clips[index], pixel, options.images, options.measure ?? true))
-    made.setLook?.(look.yaw, look.pitch, look.zoom)
-    made.setTilt?.(tilt.x, tilt.y)
-    made.setSubtitleFloor?.(subtitleFloor)
-    made.setOverrides?.(overrides)
+    made.setLook(look.yaw, look.pitch, look.zoom)
+    made.setTilt(tilt.x, tilt.y)
+    made.setSubtitleFloor(subtitleFloor)
+    made.setOverrides(overrides)
     return made
   }
   // What crowded each clip's words, in the reel's seconds, kept as its player goes
   const crowds: string[][] = clips.map(() => [])
   const crowdOf = (index: number) => {
     const clip = clips[index]
-    const found = players[index]?.crowded?.((clip.start - clip.fromFrame) / plan.fps)
+    const found = players[index]?.crowded((clip.start - clip.fromFrame) / plan.fps)
     if (found) crowds[index] = found.map(line => `clips[${index}]: ${line}`)
   }
   const crowded = () => {
@@ -154,7 +140,7 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
   // A reel that is one looping film shown whole goes round as that film does: at its last frame its first is
   // drawn next by the clip's own player, which hands over to the scene that carries on from the last
   // (createFilmPlayer's wrap), instead of a new player stepping the warm-up again at the seam
-  const wraps = () => plan.loops && next[0] === clips[0].count && (players[0]?.wraps?.() ?? false)
+  const wraps = () => plan.loops && next[0] === clips[0].count && (players[0]?.wraps() ?? false)
 
   // Has clip `index` draw the frame `own` of the stretch it shows, and returns its canvas
   const frameOf = async (index: number, own: number) => {
@@ -256,32 +242,32 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
     look.yaw = yaw
     look.pitch = pitch
     look.zoom = zoom
-    for (const player of players) player?.setLook?.(yaw, pitch, zoom)
+    for (const player of players) player?.setLook(yaw, pitch, zoom)
   }
-  const looks = () => players[current]?.looks?.() ?? false
-  const zooms = () => players[current]?.zooms?.() ?? false
-  const holds = () => players[current]?.holds?.() ?? false
+  const looks = () => players[current]?.looks() ?? false
+  const zooms = () => players[current]?.zooms() ?? false
+  const holds = () => players[current]?.holds() ?? false
   const setTilt = (x: number, y: number) => {
     tilt.x = x
     tilt.y = y
-    for (const player of players) player?.setTilt?.(x, y)
+    for (const player of players) player?.setTilt(x, y)
   }
   const setSubtitleFloor = (pixels: number) => {
     subtitleFloor = pixels
-    for (const player of players) player?.setSubtitleFloor?.(pixels)
+    for (const player of players) player?.setSubtitleFloor(pixels)
   }
   const setOverrides = (values: Record<string, unknown>) => {
     overrides = values
-    for (const player of players) player?.setOverrides?.(values)
+    for (const player of players) player?.setOverrides(values)
   }
-  // A fractal clip has no simulation: null, and the panel keeps what it shows
-  const filmValues = (keys: readonly string[]) => players[current]?.filmValues?.(keys) ?? null
+  // Null before a clip is open, and the panel keeps what it shows
+  const filmValues = (keys: readonly string[]) => players[current]?.filmValues(keys) ?? null
 
   // A copy of the reel as its last frame left it, while one film clip alone is open; null otherwise
   const openCount = () => players.filter(player => player !== null).length
   const save = (into: ReelCopy | null = null): ReelCopy | null => {
     const player = players[current]
-    if (!player?.save || openCount() !== 1) return null
+    if (!player || openCount() !== 1) return null
     const copy = player.save(into && into.player === player ? into.copy : null)
     if (!copy) return null
     return { clip: current, player, copy, next: [...next] }
@@ -289,14 +275,14 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
   // Puts a copy back while its clip's player is still the one open; the players opened since are let go, and
   // open anew where a frame needs them, as they first did. False when the copy's player is gone
   const load = (copy: ReelCopy) => {
-    if (players[copy.clip] !== copy.player || !copy.player.load?.(copy.copy)) return false
+    if (players[copy.clip] !== copy.player || !copy.player.load(copy.copy)) return false
     players.forEach((player, index) => { if (player && index !== copy.clip) close(index) })
     next.splice(0, next.length, ...copy.next)
     current = copy.clip
     return true
   }
   const drop = (copy: ReelCopy) => {
-    if (players[copy.clip] === copy.player) copy.player.drop?.(copy.copy)
+    if (players[copy.clip] === copy.player) copy.player.drop(copy.copy)
   }
   // Moves on to frame `frame`, the one after the last drawn, without showing it: only within the stretch where
   // the clip of the last frame drawn plays alone. False anywhere else
@@ -314,24 +300,24 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
   }
   // How many frames back from frame `frame` of the reel light (as bright as `brightest`, or the most the trails
   // hold) still shows in it, by the clip of the last frame drawn, and the brightest light that clip's trails
-  // hold; none for a fractal clip, which keeps nothing from one frame to the next
+  // hold
   const fadeFrames = (frame: number, brightest?: number) => {
     const clip = clips[current]
-    return players[current]?.fadeFrames?.(clip.fromFrame + frame - clip.start, brightest) ?? 0
+    return players[current]?.fadeFrames(clip.fromFrame + frame - clip.start, brightest) ?? 0
   }
-  const brightest = () => players[current]?.brightest?.() ?? null
+  const brightest = () => players[current]?.brightest() ?? null
   // The copy a reel of one looping film began its new round from, once
   const round = (): ReelCopy | null => {
     const player = players[0]
-    const copy = player?.round?.()
+    const copy = player?.round()
     if (!player || !copy) return null
     const before = [...next]
     before[0] = 0
     return { clip: 0, player, copy, next: before }
   }
 
-  const field = () => players[current]?.field?.() ?? null
-  const refused = () => players.flatMap(player => player?.refused?.() ?? [])
+  const field = () => players[current]?.field() ?? null
+  const refused = () => players.flatMap(player => player?.refused() ?? [])
 
   return { canvas, drawFrame, dispose, notes, crowded, field, refused, setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, filmValues, wraps, save, load, drop, step, round, fadeFrames, brightest }
 }

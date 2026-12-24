@@ -50,7 +50,7 @@ Tours and language:
   a walking dot, a second hole's orbit and a pan to it, a framed picture.
 - `infographic_style.js`: craft/shapes.md's infographic look on one frame: a glowing star in its well, a warm
   bent path with its straight dashed twin, a corner title, leader lines, a legend, an inset.
-- `reel.json`: a reel of `horizon.js`, a fractal clip and `graphics.js`.
+- `reel.json`: a reel of a stretch of `horizon.js` and one of `graphics.js`.
 
 `immersion.js`, `rivals.js` and `lanes.js` were written without a preview, and `rivals.js` without a check:
 check each before its first render.
@@ -124,5 +124,3 @@ The Fourth Dimension, published, in `fourth_dimension/` (`youtube.md` holds its 
 Narration: every film's `voice.mjs` calls `scripts/voice.mjs` (`voiceFilm`: speak, verify, mix;
 `linesOfReel` for a reel whose clips hold their own lines). A clip of a voiced reel is previewed in its
 voice's time with `--input films/voice/<film>_lines.json`.
-
-Mandelbrot zooms (`docs/fractal_films.md`): `mandelbrot.json`, `mandelbrot_loop.json`, `mandelbrot_story.js`.

@@ -12,13 +12,12 @@ import { ALL_SETTING_KEYS, SETTING_KEYS, fail, findPreset, parseSettings, pickKe
 import { describeSettings, type DescribeQuery } from './describe_settings'
 import { inertIn } from './setting_gates'
 import { openingControl } from './opening'
-import { checkFilm, checkFractal, filmGuide, fractalGuide, listPresets, readFilm, writeFilm, writeFractal } from './film_reading'
+import { checkFilm, filmGuide, listPresets, readFilm, writeFilm } from './film_reading'
 import { previewVariants, type VariantsOptions } from './film_variants'
 import { playFromAddress, playInScene, sceneFilmTime, stopInScene, type SceneFilmOptions } from './film_in_scene'
 import { sceneHooks } from './scene_hooks'
 import { REFERENCE_FPS } from './units'
 import { cancelFilm, filmProgress, previewFilm, renderFilm, type PreviewOptions, type RenderOptions } from './film_render'
-import { previewFractal, renderFractal } from './fractal_render'
 import { isReel } from './reel'
 import { previewReel, renderReel, type ReelOptions } from './reel_render'
 
@@ -78,8 +77,8 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
                            light, what of it is black, what changed, its particles), one row of frames for each
                            patch of settings in variants, the mp4 itself with where it is black, still, uneven. A
                            film is the JSON object or a script as a string; what a script reads as input goes beside
-                           the other options, or second into check. An object with "clips" is a reel: several films
-                           and fractal films, each a clip, cut, faded through black or dissolved into one video
+                           the other options, or second into check. An object with "clips" is a reel: several films,
+                           each a clip, cut, faded through black or dissolved into one video
   film.script(source, input?)   the JSON a script writes, with the seconds it marked
   film.progress() / film.cancel()
                            how far a preview or render is: its phase and frame, and before its first frame the
@@ -90,10 +89,6 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
                            frame and its graphics and captions drawn over it, looping; the film, its script, or
                            the name of a film in films/ (no pace). ?live=<film> in the address plays it on load and
                            again after every reload. Stop puts back the settings from before unless keep
-  fractal.guide() / fractal.check(film) / fractal.preview(film, { at?, frames? }) / fractal.render(film, { quality?, audio?, download? })
-                           a zoom into the Mandelbrot set as a video, as deep as asked, on a timeline of its own
-                           (tracks, fade, captions, shots); the JSON object or a script, as for a film
-  fractal.script(source, input?)   the JSON a fractal script writes
 Colours take '#rrggbb'; choices take an option index or its name.`
 
 // Simulation settings
@@ -260,15 +255,6 @@ export const sceneApi = {
     live: (film: unknown, options?: SceneFilmOptions) => playInScene(film, options),
     liveStop: (options?: { keep?: boolean }) => stopInScene(options),
     liveTime: sceneFilmTime
-  },
-  fractal: {
-    guide: fractalGuide,
-    script: (source: unknown, input?: unknown) => writeFractal(source, input),
-    check: checkFractal,
-    preview: async (film: unknown, options?: PreviewOptions & { input?: unknown }) => previewFractal(film, options),
-    render: async (film: unknown, options?: RenderOptions & { input?: unknown }) => (await renderFractal(film, options)).summary,
-    progress: filmProgress,
-    cancel: cancelFilm
   }
 }
 

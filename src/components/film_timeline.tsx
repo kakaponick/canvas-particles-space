@@ -414,7 +414,7 @@ function FilmTimeline () {
   const read = useMemo(() => {
     const film = status === 'ready' ? filmSource() : null
     if (!film) return { note: 'No film is open' }
-    if (film.kind !== 'film') return { note: film.kind === 'reel' ? 'A reel is its clips: open a clip to see its timeline' : 'A fractal film has no timeline here' }
+    if (film.kind !== 'film') return { note: 'A reel is its clips: open a clip to see its timeline' }
     try {
       return film.plan ? { source: film.source, timeline: readTimeline(film.source, film.plan) } : { note: 'No film is open' }
     } catch (error) {

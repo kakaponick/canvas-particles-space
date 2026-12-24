@@ -4,12 +4,8 @@
 // numbers read from the film as it plays, Greek and mathematics, words that arrive one at a time.
 import { TITLE_FONTS } from './title_sprite'
 import type { CompositeSettings } from './particle_renderer'
-import { createShadowShape, shadowScaleAt } from './kerr_shadow'
-import { MIN_CONTRAST, PLATE_CONTRAST, captionAlpha, captionValue, type CaptionNumbers, type FilmCaption, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint } from './film'
-
-// What captions need of a film: its frame, length, captions and tracks, where its numbers come from, and the
-// platforms whose interface its words keep out of. A particle film's plan is one; a fractal film builds one of its own
-export type CaptionPlan = Pick<FilmPlan, 'width' | 'height' | 'duration' | 'captions' | 'tracks'> & CaptionNumbers & Partial<Pick<FilmPlan, 'platforms'>>
+import { shadowScaleAt } from './kerr_shadow'
+import { MIN_CONTRAST, PLATE_CONTRAST, captionAlpha, captionValue, type FilmCaption, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint } from './film'
 
 // What captions need of the frame: where the black hole and the camera stand, for a caption that points
 export type CaptionFrame = Pick<CompositeSettings, 'letterbox' | 'cameraZoom' | 'holeX' | 'holeY' | 'horizon' | 'einstein' |
@@ -18,16 +14,6 @@ import { captionLetters, writeNumber, type CaptionRun } from './caption_text'
 import { sheetAroundPoint, sheetPoint, sheetSpacePoint, type GridSettings } from './space_grid'
 import { MARK_POINTS, MARK_ROW_LIGHT, MARK_ROW_STRAIGHT, lightPoint, markPoint, type SheetMarks } from './sheet_marks'
 import { PLATFORMS, zonesOnFrame, type PlatformName, type PlatformZone } from './platform_zones'
-
-// The frame of a picture with no black hole: a caption that points aims at a round spot of `radius` pixels
-// at x, y, as a fractal film's captions aim at its target
-export function spotFrame (x: number, y: number, radius: number): CaptionFrame {
-  return {
-    letterbox: 0, cameraZoom: 1, holeX: x, holeY: y, horizon: radius,
-    einstein: 0, companionRadius: 0, companionX: 0, companionY: 0, shakeX: 0, shakeY: 0, zoomX: 0, zoomY: 0,
-    shadowShape: createShadowShape(), spinAxis: 0
-  }
-}
 
 const LINE_HEIGHT = 1.3
 // Shares of the frame's short side: room kept from the frame's edges, and how far a label stands from
@@ -484,7 +470,7 @@ function layOut (ctx: CanvasRenderingContext2D, caption: FilmCaption, size: numb
 // The widest a caption with live numbers comes to be, so its block keeps one place while the digits change
 const steady = new WeakMap<FilmCaption, { room: number, width: number }>()
 
-function fitCaption (ctx: CanvasRenderingContext2D, plan: CaptionPlan, caption: FilmCaption, time: number, size: number, room: number, frame: CaptionFrame): Fit {
+function fitCaption (ctx: CanvasRenderingContext2D, plan: FilmPlan, caption: FilmCaption, time: number, size: number, room: number, frame: CaptionFrame): Fit {
   // The words as they read at this second: a live number is written out
   const live = caption.lines.some(line => line.some(run => run.value))
   const write = (run: CaptionRun, value: number) => run.value ? writeNumber(value, run.value.digits, run.value.comma) : run.text
@@ -542,7 +528,7 @@ export function loadCaptionFonts (plan: Pick<FilmPlan, 'captions'> & Partial<Pic
  * smaller: the film mode's, for a film shown small on the screen; a render and a preview give none.
  */
 export function drawCaptions (
-  ctx: CanvasRenderingContext2D, plan: CaptionPlan, time: number, composite: CaptionFrame, pixel: number, sheet: GridSettings | null = null,
+  ctx: CanvasRenderingContext2D, plan: FilmPlan, time: number, composite: CaptionFrame, pixel: number, sheet: GridSettings | null = null,
   crowd: FrameCrowd | null = null, marks: SheetMarks | null = null, picture = true, least = 0
 ) {
   const width = plan.width * pixel

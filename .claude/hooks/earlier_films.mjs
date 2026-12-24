@@ -29,7 +29,7 @@ const PATTERNS = [
   new RegExp(`(остав|сохран)${RU}${GAP}{0,40}(пресет|флаг|режим|опци)${RU}${GAP}{0,40}(прежн|стар)${RU}\\s+(вид|облик|закон|поведени|картинк)`, 'iu'),
   new RegExp(`обратн${RU}\\s+совместимост${RU}${GAP}{0,60}(фильм|ролик)`, 'iu'),
   // "earlier films keep theirs", "existing films are unchanged"
-  /\b(existing|earlier|older|old|previous|prior)\s+(3d\s+)?(fractal\s+|particle\s+)?films?\b[^.\n]{0,80}\b(keep|keeps|kept|preserv\w*|unchanged|same\s+bytes|same\s+picture|stay\w*\s+the\s+same)\b/i,
+  /\b(existing|earlier|older|old|previous|prior)\s+(3d\s+)?(particle\s+)?films?\b[^.\n]{0,80}\b(keep|keeps|kept|preserv\w*|unchanged|same\s+bytes|same\s+picture|stay\w*\s+the\s+same)\b/i,
   // "the films made before it was a setting keep their bytes"
   /\bfilms?\s+((made|rendered|from)\s+)*before\b[^.\n]{0,80}\b(keep|keeps|kept|preserv\w*|unchanged|change)\b/i,
   // "so films that leave it alone keep their bytes"

@@ -48,7 +48,7 @@ hold). The code's comments say how each works; these are what a change keeps.
 ## The film mode
 
 - **The film mode plays a film live** (`film_live.ts`, driven by `film_session.ts` and `film_mode.tsx`) with
-  the players a render draws with (`createFilmPlayer`, `createFractalPlayer`, `createReelPlayer`), paced by the
+  the players a render draws with (`createFilmPlayer`, `createReelPlayer`), paced by the
   clock, so every frame shown is the render's while the viewer leaves the camera alone. A frame there is no
   time for is stepped unshown; a film further behind slows down rather than skip ahead.
 - **A film loaded there goes through the same planners and renderers**, and finds the files it names among
@@ -106,7 +106,7 @@ panel): what a viewer of any video player reaches for is there and works as it d
 
 - **A seek goes from a copy**: the timeline, the buttons and the keys go to any frame, the render's. A scene
   only goes forward, so `createLivePlayer` keeps copies along the film, and a seek puts back the nearest before
-  its frame and steps the rest unshown (a fractal film draws any frame).
+  its frame and steps the rest unshown.
 - **A copy is the player as one frame left it** (`save` in `scene.ts`, `film_render.ts`, `reel_render.ts`):
   what the main thread carries from step to step, copied whole by `state_copy.ts`; what the card keeps between
   frames, copied on the card; the film's settings and the title sprite in place.
@@ -123,8 +123,8 @@ panel): what a viewer of any video player reaches for is there and works as it d
   frame.
 - **A looping film keeps none while its second scene works.** A reel keeps them while one film clip alone is
   open, and keeps the frames it steps unshown into a clip (`stepped` in `reel_render.ts`).
-- **A copy fits only its own renderer**: a lost context or a resize lets them go. A new kind of player says
-  whether it draws an earlier frame itself (`goesBack`) and gives its `keeper`.
+- **A copy fits only its own renderer**: a lost context or a resize lets them go. A new kind of player gives
+  its `keeper`.
 - **Measured** (`immersion`, 145 s at 1080p, RTX 3070): covered 2 s after opening, 19 of 21 MB each 8 s apart;
   a seek 12 to 158 ms (median 36) against 1.85 s from the start; a copy 0.2 to 0.3 ms of the main thread.
 
@@ -136,9 +136,9 @@ panel): what a viewer of any video player reaches for is there and works as it d
 - **The turn only sees the scene**: the particles go on as they would, so a seek, a save or a turn back finds
   the film's own frames, and with no turn a render's arithmetic is unchanged.
 - **A globe turns the same way** (`setLook` hands the turn to `drawGraphics`). A reel gives the turn to its
-  film clips; a fractal film has none (`looks`).
-- **Every particle film zooms** by a pinch, the wheel (eased as every scroll, `scroll_motion.ts`) or + and - (`zoomFilm`), multiplying the camera's Zoom
-  after the tracks and growing a globe on the frame; a fractal film keeps its own zoom.
+  clips.
+- **Every film zooms** by a pinch, the wheel (eased as every scroll, `scroll_motion.ts`) or + and - (`zoomFilm`), multiplying the camera's Zoom
+  after the tracks and growing a globe on the frame.
 - **The zoom goes in to 8 times and out no wider than the frame at Zoom 1**, since the composite reads the
   scene beyond the frame's edge mirrored and a wider frame shows the picture folded; its floor is the film's
   Zoom where the wheel turns, so it never turns where nothing moves.
@@ -183,7 +183,7 @@ panel): what a viewer of any video player reaches for is there and works as it d
 - **The changes belong to the film they were made in**: leaving the mode puts the page's settings back.
 - **What is on the screen is what is saved**: Save MP4, the film file and its text write each changed setting
   in as the film's starting value and drop its track (`bakedSource`, a reel's film clips too), under the
-  film's name with `-edited`. A fractal film offers none.
+  film's name with `-edited`.
 
 ## The timeline dock
 
@@ -192,7 +192,7 @@ panel): what a viewer of any video player reaches for is there and works as it d
   and handed to `editFilm` in `film_session.ts`, which reads it as any film is read; what the planner refuses
   is shown in its own words and the film stays as it was, so the dock keeps no film of its own. A script's film
   is changed as the JSON it comes to, kept as `<name>-edited.json`; each change can be undone (`history`).
-- **A lane the plan made itself** (a journey's) is shown and not changed; a reel and a fractal film have no
+- **A lane the plan made itself** (a journey's) is shown and not changed; a reel has no
   lanes. A new kind of thing on the timeline gets its lane in `readTimeline` and, to be changed, its keys in
   `sourceKeys`.
 - **The dock plans nothing itself**: it reads the plan the film was loaded with (`LoadedFilm.plan`), and the

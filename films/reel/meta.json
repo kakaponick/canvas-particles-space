@@ -1,6 +1,6 @@
 {
   "title": "A reel",
-  "about": "A reel of horizon, a fractal clip and graphics.",
+  "about": "A stretch of horizon and one of graphics, joined through black.",
   "kind": "reel",
   "film": "reel.json",
   "created": "2026-11-25T20:06:55+03:00",
@@ -11,6 +11,12 @@
       "did": "Give films a reel",
       "commits": 1,
       "from": "git"
+    },
+    {
+      "model": "claude-opus-5-6",
+      "agent": "Claude Code",
+      "at": "2026-12-24",
+      "did": "left out the clip that was no film of the scene; horizon goes through black to graphics"
     }
   ]
 }

@@ -148,12 +148,11 @@ built page: after a change to `src/`, `pnpm build` first; an `Old build:` line s
 | A law's knobs, how they act on each other, its gate and traps; how units and nature's values go together | the law's section in its pane's file of `references/knobs/`, which [references/knobs.md](references/knobs.md) names |
 | A film's craft: shots, the camera, checking; captions, shapes, clocks and scripts, particle looks, recipes, films to start from | [references/films.md](references/films.md), whose table names the `craft/` file of each |
 | A YouTube film's poster, planned before the timeline | [references/poster.md](references/poster.md) |
-| A reel: several films (or a fractal zoom) in one video, its clips, cuts and dissolves | [references/reels.md](references/reels.md) |
+| A reel: several films in one video, its clips, cuts and dissolves | [references/reels.md](references/reels.md) |
 | A film above 60 fps | [references/high_frame_rates.md](references/high_frame_rates.md) |
 | A film's narration: voices, Drama 3 on Runpod, mixing | the `film-voice` skill |
 | What the scene and its tools still lack, by kind of task; logging a new friction | [references/friction.md](references/friction.md) |
 | The live page: `window.space` in a browser, screenshots, the user's own Chrome | [references/live_page.md](references/live_page.md) |
-| A Mandelbrot (fractal) zoom | `space_fractal_guide` (or `space.mjs fractal-guide`) |
 | A new knob, or an effect no combination of knobs gives | `CLAUDE.md`, "Driving the scene as an agent"; `docs/films.md` for film code |
 
 ## What to report

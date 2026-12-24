@@ -185,5 +185,4 @@ A film is a folder of `films/` (`films/README.md`), made by `node scripts/films.
 changes one adds its line in the same commit:
 `node scripts/films.mjs made <film> --model <id> --agent "<harness>" --did "<what>"`, and a new film its
 still for the library (`node scripts/film_stills.mjs --only <film>`). Before changing film
-code, read the file `docs/films.md` names for it and add a new rule there; `docs/fractal_films.md` for the
-Mandelbrot zoom (any `fractal*` file).
+code, read the file `docs/films.md` names for it and add a new rule there.

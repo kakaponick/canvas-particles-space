@@ -2,8 +2,7 @@
 
 The rules for the code that makes films, by the code they govern: before a change, read the rules of the code
 it touches, and end on "Verify". *Gated*, *deterministic* and the scene's invariants are `CLAUDE.md`'s, the
-laws of the scene a film draws `docs/scene.md`'s. Fractal films share the readers, captions, caption text and
-script engine here, and a reel plays fractal clips; their own rules are `docs/fractal_films.md`'s.
+laws of the scene a film draws `docs/scene.md`'s.
 
 | The code | Its rules |
 |---|---|
@@ -161,5 +160,3 @@ A film change is done when each check that applies passes:
   every frame there, and a frame taken from each file is the still of its second, not its neighbour's (38 dB
   and more against the still at 1080p, about 31 for a neighbour).
 - A change to reels: a reel of one clip previews to the film's own bytes.
-- A change to what fractal films share (`film_render.ts`, `readPace`, `readCaptions`, `readShots`, the
-  captions, the caption text, `playScript`): a particle film and a fractal film still render.

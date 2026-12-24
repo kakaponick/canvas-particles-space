@@ -537,10 +537,9 @@ export function resetFilmSettings () {
 }
 
 // The film with the viewer's settings written into it, for a video or a file of what is on the screen: each
-// becomes the film's own starting value and its track, if it had one, goes. Null with nothing changed, or
-// for a fractal film, which has no simulation
+// becomes the film's own starting value and its track, if it had one, goes. Null with nothing changed
 function bakedSource (film: LoadedFilm): Patch | null {
-  if (Object.keys(overrides).length === 0 || film.kind === 'fractal') return null
+  if (Object.keys(overrides).length === 0) return null
   const copy = JSON.parse(JSON.stringify(film.source)) as Patch
   const bake = (part: Patch) => {
     part.settings = { ...(part.settings as Patch | undefined ?? {}), ...overrides }

@@ -2,14 +2,14 @@
 
 One folder per film. The folder's name is the film's name: it names the film's file, its renders, its
 narration and its address on the page (`?film=<name>`). `node scripts/films.mjs list` shows them all, `new
-<film> --kind film|reel|fractal --title "<title>" --about "<line>" --model <id> --did "<what>"` makes one, and
+<film> --kind film|reel --title "<title>" --about "<line>" --model <id> --did "<what>"` makes one, and
 `check`, part of `pnpm lint`, holds the layout below.
 
 ```
 films/
   <film>/
     meta.json          what the film is and who made it (below)
-    <film>.js|.json    the film itself: a script or its JSON, a reel, or a fractal film
+    <film>.js|.json    the film itself: a script or its JSON, or a reel
     clips/             a reel's clips, numbered in the reel's order (01_down.js)
     voices/            the reel paced by another voice (scripts/voice.mjs writes them: ru.json)
     posters/           the posters: stills made by films of their own (poster.js)
@@ -48,7 +48,7 @@ library and `bench.mjs films` read: `"film": "films/fourth_dimension_pop/clips/0
 `films.mjs new` writes `title`, `about`, `kind`, `film`, `created` and the first line of `made`.
 
 - `title`, `about`: a name and one line, which the page's library shows.
-- `kind`: `film`, `reel` (a film with `clips`) or `fractal` (a zoom into the Mandelbrot set); the check holds
+- `kind`: `film` or `reel` (a film with `clips`); the check holds
   that it is the kind the film's file reads as.
 - `film`: the film's own file in the folder.
 - `still`: the second the film's still is drawn at, for a film whose own choice says little (below).

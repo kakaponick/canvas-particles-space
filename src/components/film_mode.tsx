@@ -25,7 +25,7 @@ import { clock, pickFiles, playerHoldsEscape, saveWords, titleOf } from '../lib/
 const PANEL_ID = FILMS_PANEL_ID
 const TOGGLE_SELECTOR = '[data-films-toggle]'
 const QUALITY_LABELS = { medium: 'Medium', high: 'High', max: 'Max' } as const
-const KIND_LABELS = { film: 'Film', fractal: 'Fractal film', reel: 'Reel' } as const
+const KIND_LABELS = { film: 'Film', reel: 'Reel' } as const
 const COPIED_MS = 1500
 
 const canSaveVideo = typeof window !== 'undefined' && typeof window.VideoEncoder === 'function'
@@ -214,21 +214,16 @@ const ROW_SIDE_BUTTON = 'flex w-7 shrink-0 items-center justify-center text-ink-
   '[@media(pointer:coarse)]:w-11 focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ink'
 
 // The film's simulation, one row that goes to the Settings panel, which then changes the film as it plays:
-// what was changed is counted on the row, with the way back to the film's own beside it. A fractal film has
-// no simulation; its row stays, switched off, so the card's actions keep their places from film to film
+// what was changed is counted on the row, with the way back to the film's own beside it
 function SimulationRow () {
   const changed = useFilmStore(state => state.changed.length)
-  const kind = useFilmStore(state => state.facts?.kind)
   const status = useFilmStore(state => state.status)
   const setTweaking = useFilmStore(state => state.setTweaking)
   const ready = status === 'ready'
-  const fractal = kind === 'fractal'
   // Switched off by aria-disabled rather than disabled, so the keyboard still reaches it and hears why
-  const off = !ready || fractal
-  const hint = fractal ? 'A Mandelbrot film has no simulation'
-    : status === 'failed' ? 'The film did not load'
-      : !ready ? 'Waiting for the film to load' : 'Change the film\'s settings as it plays'
-  const value = fractal ? 'None' : changed > 0 ? `${changed} changed` : 'As filmed'
+  const hint = status === 'failed' ? 'The film did not load'
+    : !ready ? 'Waiting for the film to load' : 'Change the film\'s settings as it plays'
+  const value = changed > 0 ? `${changed} changed` : 'As filmed'
   const row = useRef<HTMLDivElement>(null)
   return (
     <Hint text={hint} label="Simulation" className="flex items-stretch gap-px">
@@ -236,10 +231,10 @@ function SimulationRow () {
         <div ref={row} className="flex min-w-0 flex-1 items-stretch gap-px">
           <button
             type="button"
-            aria-disabled={off || undefined}
+            aria-disabled={!ready || undefined}
             aria-describedby={describedBy}
             data-film-simulation=""
-            onClick={() => { if (!off) setTweaking(true) }}
+            onClick={() => { if (ready) setTweaking(true) }}
             className={cn(
               FIELD_ROW, 'min-w-0 flex-1 pr-2 text-left text-ink transition-colors duration-150',
               'aria-disabled:cursor-default aria-disabled:text-ink-3',
@@ -250,7 +245,7 @@ function SimulationRow () {
             <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
             <span className="min-w-0 flex-1 truncate">Simulation</span>
             <span className={cn('shrink-0', changed > 0 ? 'text-ink' : 'text-ink-2')}>{value}</span>
-            {!fractal && <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-ink-3" />}
+            <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-ink-3" />
           </button>
           {changed > 0 && (
             <button
@@ -435,7 +430,7 @@ function FilmRow ({ name, current, onOpen, onForget, aside, about, parts, busy =
 }
 
 // What the library's list says of a kind beside a film's title; a plain film needs no word
-const KIND_ASIDE = { film: '', fractal: 'fractal', reel: 'reel' } as const
+const KIND_ASIDE = { film: '', reel: 'reel' } as const
 // ...and none beside a title that says it already: "A reel", "Showreel"
 const kindAside = (film: LibraryFilm) => {
   const word = film.kind ? KIND_ASIDE[film.kind] : ''
@@ -601,7 +596,6 @@ function LibraryOrderChoice () {
 const SHELVES = [
   { id: 'film', title: 'Films' },
   { id: 'reel', title: 'Reels' },
-  { id: 'fractal', title: 'Fractal zooms' },
   { id: 'scratch', title: 'Scratch' }
 ] as const
 type ShelfId = typeof SHELVES[number]['id']
