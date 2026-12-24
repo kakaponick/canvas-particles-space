@@ -3,8 +3,9 @@
 // once, when the program is built, so a frame binds no unit to another texture (G18). Every unit any module
 // takes is a row here, and tsc refuses a number used twice (TextureUnitsUsedOnce below). WebGL2 gives at least
 // 32 units to a context and 16 samplers to a shader: the numbers go to 31, and no one program reads more than
-// 16 of them. Units come free where two textures become one, as the jets' tables, a neutron star's lean and the
-// Sheet Marks' table did. A texture made anew is bound as it is made: the bloom's when the view's size changes.
+// 16 of them. A unit no row takes is free: 23 is. More come free where two textures become one, as a neutron
+// star's lean and the Sheet Marks' table did. A texture made anew is bound as it is made: the bloom's when the
+// view's size changes.
 //
 // A texture the field's step or a line program reads is sent before the step, not in the composite pass
 // alone, which a frame that is not shown skips. Whoever binds another unit to fill a texture hands the
@@ -61,9 +62,6 @@ export const TEXTURE_UNITS = {
   // they are worked out from (field_feedback.ts)
   gasMeans: 21,
   gasSums: 22,
-  // The jets' table (jet_table.ts), one texture of two bands: a kind's sigma and gas speed at each spin, and
-  // its gas's energy in the second band's red, which the step reads (step_jet.ts)
-  jetTable: 23,
   // No texture a program reads: the unit textures no shader reads are made on (copyTarget in field_feedback.ts:
   // a copy the scene keeps of itself to seek to, save in scene.ts, and the small target the trails' brightest
   // light is found in, brightest in particle_renderer.ts), no sampler pointed here
@@ -109,7 +107,7 @@ export const ARRAY_UNITS = {
   // The picture put on the screen smoothed or from a finer one (screen_pass.ts), the edges SMAA finds in it and the
   // shares of its pixels past them, and SMAA's two tables, which its programs alone read, and they no 2D texture
   screenPicture: TEXTURE_UNITS.lineTable,
-  smaaEdges: TEXTURE_UNITS.jetTable,
+  smaaEdges: TEXTURE_UNITS.lightTime,
   smaaWeights: TEXTURE_UNITS.gasMeans,
   smaaArea: TEXTURE_UNITS.gasSums,
   smaaSearch: TEXTURE_UNITS.shapePlaces

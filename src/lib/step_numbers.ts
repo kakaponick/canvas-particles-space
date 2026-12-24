@@ -43,7 +43,7 @@ export function packed<Key extends string> (uniform: string, prefix: string, key
 export const STEP_COPIES = [
   'frameDrag', 'ringFeedCapture', 'ringFeedReach', 'ringFeedSkim', 'particleSize', 'particleSizeMin',
   'threeDEndFade', 'gravityFarClock', 'orbitalStrength', 'orbitalSwirlSpeed', 'gravityFalloff',
-  'frameDragFalloff', 'expansionRedshift', 'jetLength', 'gravityInertia', 'farZ', 'depthFade',
+  'frameDragFalloff', 'expansionRedshift', 'orbitReach', 'gravityInertia', 'farZ', 'depthFade',
   'pulseSpeedMultiplier', 'pulseIntensity', 'baseBrightness', 'minOpacity', 'maxOpacity', 'gravityRedshift',
   'particleLightSpread', 'particleSizeSpread', 'gridRideOrbit', 'gridRideReach', 'revealFeather',
   'gravityRelativity', 'fieldOrbit', 'fieldOrbitRadius', 'fieldOrbitSpread', 'fieldOrbitThick',

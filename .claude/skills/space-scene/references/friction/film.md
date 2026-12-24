@@ -71,8 +71,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: knobs/title.md (the habit); `measure` in `src/lib/scene_api.ts`; `films/bent_line`.
 
 ### A guide's table kept Base Speed in the unit D1 replaced (2026-12-10)
-- Missing: a check that tells a value in an old unit the slider still takes, and the jets' row of the field
-  looks seen on a tracer.
+- Missing: a check that tells a value in an old unit the slider still takes.
 - Where: craft/field.md; `.claude/skills/space-scene/scripts/audit.mjs` (section 12); docs/settings.md.
 
 ### Field looks told by the light of speed, after light began to add (2026-12-09)
@@ -80,10 +79,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   ("as bright as its own speed", "a particle that stands still draws nothing") brought to the law: light adds,
   and a stopped field stands in bright dots.
 - Where: craft/field.md; SKILL.md, "Words"; `src/lib/preset_scenes.ts`.
-
-### An old lab film brought to new knobs threw its jets past the camera (2026-12-09)
-- Missing: `space.mjs check` naming a `jetLength` beyond the camera's distance.
-- Where: `jetLength`, `blackHoleSize`; knobs/particles.md, "Magnetic field".
 
 ### Words of the field hidden by a body of the powers of ten (2026-11-29)
 - Missing: a body drawn under the field (craft/words.md places words meanwhile); the bodies of `powers` are

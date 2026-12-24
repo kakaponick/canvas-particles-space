@@ -19,11 +19,11 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 
 ### A preset's stills read at one window shape and one moment (2026-12-16)
 - Missing: a still command that shoots a preset at the window shapes the operator uses (16:9 and 2.45:1) and
-  at several moments after it is applied, so a cut the frame's edge or a passing moment hides is seen: Jet
-  Length's crescent showed at 80 radii on 16:9 and only past 130 at 2.45:1, a MAD's eruptions come and go.
-- Where: `.claude/skills/space-scene/scripts/space.mjs`; the habit, in knobs/particles.md's Jet Length trap:
-  read a cut's place off the camera's distance for the widest frame; `measure({ light })` tells the layer a
-  dark patch lies in (front or behind the holes) before a cause is guessed.
+  at several moments after it is applied, so a cut the frame's edge or a passing moment hides is seen: a sphere
+  matter ends at showed as a crescent at 80 radii on 16:9 and only past 130 at 2.45:1.
+- Where: `.claude/skills/space-scene/scripts/space.mjs`; the habit: read a cut's place off the camera's distance
+  for the widest frame; `measure({ light })` tells the layer a dark patch lies in (front or behind the holes)
+  before a cause is guessed.
 
 ### A stroke cut where the straight line put it, found in a still (2026-12-16)
 - Missing: a law that runs the step's seenStroke and stroke on a field's records in Node (as the mirror rows run one
@@ -254,9 +254,9 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   shrinks".
 
 ### A gate's open side that no scene of the gate check shows (2026-12-10)
-- Missing: entries in `SCENES` for the keys whose open side shows nothing in a 3 s still (the title's, the jets'
-  and the field lines', matter on the sheet, the companion's slow knobs, a blast's remnant): a clock set, the
-  camera turned, the jets' tables waited for.
+- Missing: entries in `SCENES` for the keys whose open side shows nothing in a 3 s still (the title's, the
+  field lines', matter on the sheet, the companion's slow knobs, a blast's remnant): a clock set, the camera
+  turned.
 - Where: `scripts/gates.mjs` (`OPEN`, `OPEN_WITH`, `SCENES`).
 
 ### A tracer placed by the laws' stand-in, drawn by a film that kept the slider's steps (2026-12-10)
@@ -286,7 +286,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: the lab saying that a record's particle was made anew.
 - Where: `--records` in `scripts/lab/step.js` (the habit, in `scripts/lab.mjs`'s "Reading step").
 
-### The lab's step refused every draw once the jets' table joined the step (2026-12-09)
+### The lab's step refused every draw once a 3D texture joined the step (2026-12-09)
 - Missing: the page binding every sampler the program declares (`getActiveUniform`), so a new sampler of
   the step needs no line in the lab.
 - Where: `stepField` in `scripts/lab/step.js`, `src/lib/texture_units.ts`.

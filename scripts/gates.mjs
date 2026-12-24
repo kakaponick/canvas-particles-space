@@ -31,7 +31,7 @@
 // setting that showed nothing where its gate was open: a scene that does not show it (add it to SCENES), a
 // gate that misses an entry, or a knob that does nothing at all; each is read in the code. A 3 s still shows
 // only what its scene lights by its second second, so what needs a clock, a table or minutes (the title's
-// keys, the jets', matter on the sheet, the companion's slow knobs, a blast's remnant: over a hundred keys,
+// keys, matter on the sheet, the companion's slow knobs, a blast's remnant: over a hundred keys,
 // 10.12.2026) reads OPEN nothing: read an open verdict of --json as "not shown", never as "inert".
 // A gate only a cursor opens (CURSOR_SETTING_KEYS) is held shut here and open by a law, since a film has no cursor: the
 // last line counts such settings and gives the law's command, and the check is done once that law holds too.
@@ -106,7 +106,6 @@ const OPEN = {
   fieldLines: 1,
   neutronStar: 1,
   neutronLoopLight: 1,
-  magnet: 1,
   whiteHole: 1,
   planet: 1,
   nebula: 1,
@@ -128,9 +127,6 @@ const OPEN_WITH = {
   title: { titleEntrance: 1, titleText: 'GATE' },
   shape: { shapeA: 'O' }
 }
-
-// An entry of either key opens by the first it names but these, which fetch tables the page does not hold
-const AVOID = ['magnet']
 
 // What a setting needs to be seen that no gate names: something behind the hole, matter reaching it
 const SHEET_SEEN = { gridSheet: 0.6, cameraPitch: 50 }
@@ -264,7 +260,7 @@ const shutValue = key => key in TOGGLES ? false : (key in SHAPES || key in TEXTS
 // The patch that opens one entry of a gate, and the one that shuts it
 const openEntry = entry => {
   const parts = readGate(entry)
-  const first = parts.find(part => !AVOID.includes(part.key)) ?? parts[0]
+  const first = parts[0]
   return first.on ? { ...OPEN_WITH[first.key], [first.key]: openValue(first.key) } : { [first.key]: shutValue(first.key) }
 }
 const shutEntry = entry => Object.fromEntries(readGate(entry).map(({ key, on }) => [key, on ? shutValue(key) : openValue(key)]))

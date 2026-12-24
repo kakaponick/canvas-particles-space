@@ -70,7 +70,6 @@ import { createShapeStep, layShape } from './step_shape'
 import { stepGatesOf } from './step_gates'
 import { createShapeLibrary, hasShape, keepShape, shapeFor } from './shape_library'
 import { measureScene, type SceneMeasure } from './scene_measure'
-import { JET_KINDS, createJetSpinPair, type JetField } from './jet_table'
 import { layTracedDisc } from './disc_trace'
 import { STAR_SPREAD, laySky } from './composite_sky'
 import { createFallLaid, layFall } from './falling_camera'
@@ -213,10 +212,6 @@ export interface Scene {
   // and its first script carries none of it. A merger before it comes rings with the phases of none
   // (fitMerger), and its ringing is built again the frame it comes
   setMergerPhases: (phases: MergerPhases) => void
-  // Takes the jets' tables of a kind (jet_table.ts), every spin of the library, fetched by the page or a film
-  // once Magnetic Field names that kind: the scene reads no network. Until they come the field of that kind
-  // holds nothing. It keeps each kind's last for its life
-  setJetField: (field: JetField) => void
   // Takes the places of a shape of the field as it is written (shape_table.ts), made by the page or a film
   // before the shape shows; null for a text that is no shape, which is the field. A shape the scene has no
   // places for yet keeps the last one its slot showed. The scene keeps the last SHAPE_LIBRARY (shape_library.ts) it was given;
@@ -323,8 +318,6 @@ function createSceneParts (seed: number, input: SceneInput) {
     remnant: null as Remnant | null,
     mergerPhases: null as MergerPhases | null
   }
-  // The jets' tables, the last of each kind it was handed (setJetField)
-  const jetHeld: (JetField | null)[] = JET_KINDS.map(() => null)
   // The numbers the scene carries from one step to the next on the main thread, each a field of this one
   // object, which a copy of the scene takes whole (carried, save): a number one step leaves for a later one is a
   // field here, or a film's seek brings it back as it was last, not as it was at the copy's frame
@@ -335,10 +328,6 @@ function createSceneParts (seed: number, input: SceneInput) {
     time: 0,
     speed: 0,
     ringdown: 0,
-    // The jets' field's time, in the hole's own r_g / c: the simulation's snapshots run on as the hole's own
-    // clock does, a light crossing of its gravitational radius a unit, and the two spins' tables it is read
-    // between
-    fieldTime: 0,
     // The main hole's distance from the scene's camera, in its Schwarzschild radii, as the last frame laid it (0
     // with no hole seen), and the second hole's in its own (companionU in advance), for measure()
     lensCamera: 0,
@@ -383,7 +372,6 @@ function createSceneParts (seed: number, input: SceneInput) {
     // Frame Size at the last step, which Scale Flight reads the frame's pace from (NaN before the first)
     metresWas: NaN
   }
-  const jetPair = createJetSpinPair()
   // The shapes' places by what was written, and what each slot (Shape A, Shape B) last showed
   const shapes = createShapeLibrary()
 
@@ -993,7 +981,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     }
   }
   return {
-    handed, held, jetHeld, own, jetPair, shapes, pointer, hole, photonTrace, fieldTrace,
+    handed, held, own, shapes, pointer, hole, photonTrace, fieldTrace,
     marksView, marksWork, starTurn, blast, titleLife, ringTiming, mergerRing, struck, ringNow, mergerFits, merged,
     mergerAsked, mergerFrom, kickAsked, kickFrom, pairOval, holeShape, struckShape, struckQuad, sheetLaid, ringRead,
     echoLined, streams, ringEnergy, nebulaTurn, field, orbiters, orbitTuning, starIndexTable, starBodies, pair,
@@ -1152,7 +1140,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // The scene's own objects (createSceneParts), each by its name
   const parts = createSceneParts(seed, input)
   const {
-    handed, held, jetHeld, own, shapes, pointer, hole, photonTrace, fieldTrace,
+    handed, held, own, shapes, pointer, hole, photonTrace, fieldTrace,
     marksView, blast, titleLife, ringTiming, mergerRing, sheetLaid, streams, ringEnergy, nebulaTurn, field,
     orbiters, orbitTuning, pair, shadowShape, companionShape, starLean, spawn, settings, world, view, pose, equator,
     pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned, seen, background, frame
@@ -1188,10 +1176,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   function setMagnetosphere (table: Magnetosphere) {
     handed.magnetosphere = table
     marksView.magnetosphere = table
-  }
-
-  function setJetField (field: JetField) {
-    jetHeld[field.kind] = field
   }
 
   // The surrogate of the hole two leave is the main thread's: the next two to become one leave its hole
@@ -1407,7 +1391,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   function save (into: SceneCopy | null = null): SceneCopy | null {
     if (!renderer) return null
     const records = Object.values(field).filter(value => ArrayBuffer.isView(value))
-    const byReference = new Set<unknown>([...records, spawn.palette, frame.palette, shapes.shown[0], shapes.shown[1], handed.magnetosphere, ...shapes.tables.values(), ...jetHeld])
+    const byReference = new Set<unknown>([...records, spawn.palette, frame.palette, shapes.shown[0], shapes.shown[1], handed.magnetosphere, ...shapes.tables.values()])
     const numbers = copyState(carried, byReference)
     const copy: SceneCopy = into && into.renderer === renderer ? into : { renderer, numbers, title: null, gpu: null, bytes: 0 }
     if (into && copy !== into) drop(into)
@@ -1506,7 +1490,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     setMagnetosphere,
     setRemnant,
     setMergerPhases,
-    setJetField,
     setShape,
     hasShape: (written) => hasShape(shapes, written),
     restart,
@@ -1695,19 +1678,19 @@ function layPulls (
   return record as Made<Pulls, 'pulls'>
 }
 
-// The step's numbers: the ring's feed, gravity, the swirl, the jets, the last orbits, the equator, the blast's
+// The step's numbers: the ring's feed, gravity, the swirl, the last orbits, the equator, the blast's
 // sphere and sweep
 function laySwirl (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, flown: Made<Flown, 'flown'>, camera: Made<Camera, 'camera'>,
   pulls: Made<Pulls, 'pulls'>
 ): Made<Swirls, 'swirls'> {
-  const { jetHeld, own, jetPair, hole, blast, ringEnergy, spawn, settings, world, equator, frame } = p
+  const { own, hole, blast, ringEnergy, spawn, settings, world, equator, frame } = p
   const { frameScale, explosionReach, state } = clocks
   const { pivot } = camera
-  // The ring's feed, gravity, the swirl, the jets, the last orbits, the equator (layHoleSwirl in
+  // The ring's feed, gravity, the swirl, the last orbits, the equator (layHoleSwirl in
   // particle_simulation.ts), then the blast's sphere and sweep (layBlastSweep in blast.ts)
   const record = p.made.swirls
-  layHoleSwirl(settings, world, frame, own, ringEnergy, jetHeld, jetPair, equator, clocks, flown, camera, pulls, record)
+  layHoleSwirl(settings, world, frame, own, ringEnergy, equator, clocks, flown, camera, pulls, record)
   layBlastSweep(settings, own, blast, hole, spawn, state, explosionReach, pivot, frameScale)
   settings.opacityScale = 1
   return record as Made<Swirls, 'swirls'>
@@ -2049,7 +2032,7 @@ function layMarksAndLattice (
   camera: Made<Camera, 'camera'>, swirls: Made<Swirls, 'swirls'>, sights: Made<Sights, 'sights'>,
   laidSheet: Made<LaidSheet, 'laidSheet'>, sheetLight: Made<SheetLight, 'sheetLight'>
 ): void {
-  const { own, jetPair, marksView, marksWork, starTurn, settings, world, pose, frame } = p
+  const { own, marksView, marksWork, starTurn, settings, world, pose, frame } = p
   const { magnetosphere } = p.handed
   const { shortSide, dt, state } = clocks
   const { ownTilt, ownAxis, shadowRadius } = twoHoles
@@ -2060,10 +2043,10 @@ function layMarksAndLattice (
   const { grid, wellWidth, marked } = laidSheet
   const { ring } = sheetLight
   // Sheet Marks (sheet_marks.ts): the traced path of light and its twin, the spin's axis, the drag's rings,
-  // the magnetic field's lines
+  // a star's magnetic field's lines
   if (marked) {
     layMarksView(
-      marksView, state, settings, own, jetPair, starTurn, magnetosphere, horizon, world.light, wellWidth, planetAt, starSeen, dt,
+      marksView, state, settings, own, starTurn, magnetosphere, horizon, world.light, wellWidth, planetAt, starSeen, dt,
       spin, spinLength, sceneRight, sceneUp, sceneToward, ownTilt, ownAxis
     )
   }

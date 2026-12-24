@@ -14,23 +14,18 @@
 //   to the sheet as the hole's axis stands to its equator.
 // - Drag Rings (dragRings): rings on the sheet round the body whose arcs turn at the rate the scene's frame
 //   dragging carries matter round there (dragRate, the field step's law), the textbook's twisting of space.
-// - Field Lines (fieldLines): the lines of the magnetic field Field Kind names (fieldKind, marksField). The
-//   field that throws jets out of a disc's gas (Magnetic Field) stands in the sheet's space about its own
-//   up, the disc's axis: the level lines of the flux of the table the step moves gas by (jet_table.ts), each
-//   turning at the rate the table gives its line and wound round the axis by the table's pitch (layJetLines),
-//   at the step's snapshot. A neutron star's
-//   dipole stands about its magnetic axis and turns with the star: closed loops from cap to cap
-//   (layDipoleLoop), twisted by a magnetar's currents (Field Twist) as nature's law twists them in the star's
-//   gravity (magnetosphere.ts), and those twisted loops' faint light where they scatter the surface's light
-//   (Loop Light), drawn along the same loops.
+// - Field Lines (fieldLines): the lines of a neutron star's magnetic field, its dipole, which stands about its
+//   magnetic axis and turns with the star: closed loops from cap to cap (layDipoleLoop), twisted by a
+//   magnetar's currents (Field Twist) as nature's law twists them in the star's gravity (magnetosphere.ts), and
+//   those twisted loops' faint light where they scatter the surface's light (Loop Light), drawn along the same
+//   loops.
 //
 // What costs the main thread: the light's path is traced only when the source, the observer, the side, the
 // field or a star's surface change (a few milliseconds, `traceLightPath`); the axis and the rings' places only
-// when the spin, the equator or their knobs change, and the jets' field's lines when their knobs change or the
-// snapshot they are read at has moved by a quarter (half a millisecond); a frame otherwise moves the rings'
-// and the lines' turn on and hands the renderer one
-// draw per line, or one for all the copies of a line turned round the hole: a ring's arcs, the lines of one
-// foot of the field (marks_program.ts). With all of them at 0 nothing here runs.
+// when the spin, the equator or their knobs change, and a star's loops when the star or their knobs do; a frame
+// otherwise moves the rings' turn on and hands the renderer one draw per line, or one for all the copies of a
+// line turned about an axis: a ring's arcs, the loops of one shell of the field (marks_program.ts). With all of
+// them at 0 nothing here runs.
 
 import { FRONT_RS, mediumFloor, mediumIn, mediumKerr, mediumOut, rayHold, rayStep, zoneIndexSlope, type LightMedium } from './light_front'
 import { kerrSheetNearest } from './sheet_kerr'
@@ -39,7 +34,6 @@ import { createSceneColor, readSceneColor, type SceneColor } from './scene_color
 import type { SimulationSettings } from './simulation_presets'
 import type { GridSettings } from './space_grid'
 import { createLoopTrace, createMagnetoField, fillDipole, fillTwisted, traceLoop, type LoopTrace, type MagnetoField, type Magnetosphere } from './magnetosphere'
-import { jetLines, jetSlice, type JetField, type JetSpinPair } from './jet_table'
 import { spaceTurn } from './kerr_orbit'
 import { DEGREE, PHOTON_SPHERE, SHADOW_RADII } from './units'
 import { resonantField, starFrame } from './star_surface'
@@ -63,37 +57,26 @@ export const MARK_ROW_AXIS = 2
 export const MARK_ROW_AXIS_BACK = 3
 export const MARK_ROW_TURN = 4
 export const MARK_ROW_RINGS = 5
-// The field's lines: the feet they are drawn from at most (a row a foot: every line of one foot is the same
-// line turned round the axis), and the lines round the axis from one foot at most
+// A star's loops: the shells they are drawn in at most (a row a shell: every loop of one shell is the same loop
+// turned about the magnetic axis), and the loops round the axis in one shell at most
 export const MAX_FIELD_FEET = 4
 export const MAX_FIELD_LINES = 12
-// The rows a foot's line of the jets' field takes, read on as one row (a point past a row's end is the next
-// row's first), and the points it is drawn through: the field's line is a helix about the jet, which winds a
-// turn every some 35 r_g along it (B_phi / B_p = -Omega_F R / v_p, Omega_F near 0.18 c / r_g at spin 0.94),
-// some 30 turns a side at Line Length's end; 1 024 points a side keep a piece's turn round the axis under a
-// quarter of a radian there and under a tenth at 60 radii (layJetLines), what memory and the vertex work hold
-// them to
-export const FIELD_ROWS = 8
-export const FIELD_POINTS = FIELD_ROWS * MARK_POINTS
 export const MARK_ROW_FIELD = MARK_ROW_RINGS + MAX_DRAG_RINGS
-// A star's loops' field along them, a row a shell beside its loop's row: at each point the log of the field
-// over the pole's, times light's climb from there (traceLoop), which their light is read by. A star's loops
-// take a row a shell from MARK_ROW_FIELD, among the rows of the jets' field's first foot, which is never drawn
-// with them
-export const MARK_ROW_FIELD_LIGHT = MARK_ROW_FIELD + MAX_FIELD_FEET * FIELD_ROWS
+// The field along those loops, a row a shell: at each point the log of the field over the pole's, times light's
+// climb from there (traceLoop), which their light is read by
+export const MARK_ROW_FIELD_LIGHT = MARK_ROW_FIELD + MAX_FIELD_FEET
 export const MARK_ROWS = MARK_ROW_FIELD_LIGHT + MAX_FIELD_FEET
-// The most copies of one line a draw turns round the hole: a ring's arcs, the lines of one foot of the field
+// The most copies of one line a draw turns about an axis: a ring's arcs, the loops of one shell of the field
 export const MAX_MARK_COPIES = Math.max(MAX_RING_ARCS, MAX_FIELD_LINES)
-// The most draws a frame makes: both paths, both halves of the axis, its turn, a draw a ring, and a draw a foot
+// The most draws a frame makes: both paths, both halves of the axis, its turn, a draw a ring, and a draw a shell
 // of the field and one more for its loops' light
 export const MAX_MARK_DRAWS = 5 + MAX_DRAG_RINGS + 2 * MAX_FIELD_FEET
 
 // One draw of a frame: a line's row of the table and its last point, the stretch of it drawn (point indices,
-// fractional) and the piece of it left out (the point it starts from; -1: none), its stroke's width and its
-// arrowhead's barbs (CSS pixels; 0: none), its dashes (a dash and its gap in throat radii along the line, 0:
-// solid, and the dash's share), whether its points carry their own depth (1) or lie on the surface (0), how
-// many copies of it are drawn and the turn about the hole, round the sheet's up, of each (its cosine and
-// sine, four floats a copy as the card keeps them), and its colour at its brightness. A line laid in a frame
+// fractional), its stroke's width and its arrowhead's barbs (CSS pixels; 0: none), its dashes (a dash and its
+// gap in throat radii along the line, 0: solid, and the dash's share), whether its points carry their own depth
+// (1) or lie on the surface (0), how many copies of it are drawn and the turn about the hole, round the sheet's
+// up, of each (its cosine and sine, four floats a copy as the card keeps them), and its colour at its brightness. A line laid in a frame
 // of its own (a star's dipole, about its magnetic axis) carries that frame's three directions in the sheet's
 // (`frame`, row by row; the sheet's own for every other line) and its copies turn about the third; a loop's
 // light carries the field at its pole over the resonant one (0: a plain line) and the row of its field along
@@ -103,7 +86,6 @@ export interface MarkDraw {
   last: number
   from: number
   to: number
-  skip: number
   width: number
   arrow: number
   dash: number
@@ -154,19 +136,13 @@ export interface SheetMarks {
   ringAt: Float64Array
   // How far each ring has turned, radians, run up on the scene's clock
   turned: Float64Array
-  // The field's lines: what each foot's row was laid from, and how far the lines of each foot have turned;
-  // the jets' field's lines are laid together, from the table last laid and what is in jetKey, each foot's
-  // line turning at its own rate (Omega_F, c / r_g)
+  // What each shell of a star's loops was laid from
   fieldKeys: Float64Array[]
-  fieldTurned: Float64Array
   // A star's field, filled from the magnetosphere's table at the star's depth and twist when either changes,
   // what it was filled from, and a loop traced through it
   magneto: MagnetoField
   magnetoKey: Float64Array
   loop: LoopTrace
-  jetKey: Float64Array
-  jetLaid: JetField | null
-  fieldRates: Float64Array
   // The colours read from the settings, kept here so a frame allocates nothing
   lightColor: SceneColor
   straightColor: SceneColor
@@ -179,7 +155,7 @@ export function createSheetMarks (): SheetMarks {
   const draws: MarkDraw[] = []
   for (let slot = 0; slot < MAX_MARK_DRAWS; slot++) {
     draws.push({
-      row: 0, last: 0, from: 0, to: 0, skip: -1, width: 1, arrow: 0, dash: 0, dashShare: 1, free: 0, copies: 1, turns: new Float32Array(4 * MAX_MARK_COPIES),
+      row: 0, last: 0, from: 0, to: 0, width: 1, arrow: 0, dash: 0, dashShare: 1, free: 0, copies: 1, turns: new Float32Array(4 * MAX_MARK_COPIES),
       frame: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), glowRow: 0, resonance: 0, soft: 0, r: 0, g: 0, b: 0
     })
   }
@@ -204,13 +180,9 @@ export function createSheetMarks (): SheetMarks {
     ringAt: new Float64Array(MAX_DRAG_RINGS),
     turned: new Float64Array(MAX_DRAG_RINGS),
     fieldKeys: Array.from({ length: MAX_FIELD_FEET }, () => new Float64Array(KEY_NUMBERS).fill(NaN)),
-    fieldTurned: new Float64Array(MAX_FIELD_FEET),
     magneto: createMagnetoField(),
     magnetoKey: new Float64Array(KEY_NUMBERS).fill(NaN),
     loop: createLoopTrace(MARK_POINTS),
-    jetKey: new Float64Array(KEY_NUMBERS).fill(NaN),
-    jetLaid: null,
-    fieldRates: new Float64Array(MAX_FIELD_FEET),
     lightColor: createSceneColor(),
     straightColor: createSceneColor(),
     axisColor: createSceneColor(),
@@ -257,21 +229,14 @@ const AIM_HALVINGS = 40
 // What the marks are worked out with, made with the scene (or by a law for its own calls) and handed down, so
 // a frame allocates nothing and two scenes share nothing: the medium's index and its slope over the index, n
 // and n'/n, at the ρ last asked (zoneIndexSlope, light_front.ts); a step's four slopes and the ray's (x, y, px,
-// py) it moves (rayStep); the steps of the last ray shot with `record`, x, y and the coordinate time a row,
-// `count` of them; and the jets' field's lines as they are laid (layJetLines)
+// py) it moves (rayStep); and the steps of the last ray shot with `record`, x, y and the coordinate time a row,
+// `count` of them
 export interface MarksWork {
   index: Float64Array
   k: Float64Array
   ray: Float64Array
   raw: Float64Array
   count: number
-  psiColumn: Float64Array
-  sideLines: Float64Array
-  sideState: Float64Array
-  linesAt: Float64Array
-  sideLevel: Float64Array
-  sideMeasure: Float64Array
-  pair: JetSpinPair
 }
 
 export function createMarksWork (): MarksWork {
@@ -280,16 +245,7 @@ export function createMarksWork (): MarksWork {
     k: new Float64Array(16),
     ray: new Float64Array(4),
     raw: new Float64Array(MOST_STEPS * 3 + 6),
-    count: 0,
-    psiColumn: new Float64Array(MOST_ANGLES),
-    sideLines: new Float64Array(SIDES * HALF * 4),
-    sideState: new Float64Array(SIDES * 9),
-    linesAt: new Float64Array(3),
-    sideLevel: new Float64Array(SIDES),
-    sideMeasure: new Float64Array(SIDES * HALF),
-    // The pair of spins the jets' field's lines are laid between, filled from the view, which hands a field
-    // only where its spin is covered
-    pair: { low: 0, high: 0, mix: 0, covered: true }
+    count: 0
   }
 }
 
@@ -664,247 +620,7 @@ export function sheetDistance (seen: number, width: number, spin = 0): number {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// The jets' field's lines
-
-// Points a line's level is solved at on each side of the equator, even in ln r, some two a cell of the table's
-// ln r between the hole and its reach; the points it is drawn through on each side; and the most cells of
-// theta a table may have
-const HALF = MARK_POINTS / 2
-const FIELD_HALF = FIELD_POINTS / 2
-const MOST_ANGLES = 512
-// What an e-fold of distance counts for beside a radian of turn round the axis, as the drawn points are shared
-// along a side: as much as a turn, so a stretch that bends toward the axis near the hole keeps as many points
-// as a turn of the helix far out
-const EFOLD_WEIGHT = 2 * Math.PI
-// The lines' sides, a foot's north and its south. What the lines are laid with (MarksWork): a radius's column
-// of psi between the two spins' tables at the snapshot, a number a cell of theta (psiColumn); each side's
-// points' distance from the axis, height off the equator, turn round the axis and length along it (r_g,
-// sideLines), and what is carried along it point to point (sideState): its angle, whether it still reaches its
-// level, the table's edge (distance, height, pitch), its turn round the axis a unit of length at the last point,
-// the sum of its turn rates near the hole and their count;
-// and each solved point's share of the side's drawn points so far (sideMeasure: radians of turn and e-folds)
-const SIDES = 2 * MAX_FIELD_FEET
-
-// psi at the radius `x` (a fractional cell of ln r) of the snapshot `slice`, both spins' tables mixed, for each
-// cell of theta into psiColumn, as a share of the field's flux scale: linear between cells as jetLines reads
-function readPsiColumn (field: JetField, pair: JetSpinPair, slice: number, x: number, psiColumn: Float64Array) {
-  const { radii, angles, times } = field
-  const cells = radii * angles
-  const column = Math.floor(x)
-  const across = x - column
-  const c0 = Math.min(Math.max(column, 0), radii - 1)
-  const c1 = Math.min(Math.max(column + 1, 0), radii - 1)
-  const layer = Math.floor(slice)
-  const deep = slice - layer
-  const k0 = (layer % times) * cells
-  const k1 = ((layer + 1) % times) * cells
-  const low = field.tables[pair.low].lines
-  const high = field.tables[pair.high].lines
-  for (let row = 0; row < angles; row++) {
-    const at = row * radii
-    const a = (low[k0 + at + c0] * (1 - across) + low[k0 + at + c1] * across) * (1 - deep) + (low[k1 + at + c0] * (1 - across) + low[k1 + at + c1] * across) * deep
-    const b = (high[k0 + at + c0] * (1 - across) + high[k0 + at + c1] * across) * (1 - deep) + (high[k1 + at + c0] * (1 - across) + high[k1 + at + c1] * across) * deep
-    psiColumn[row] = 2 * (a + (b - a) * pair.mix) / 255 - 1
-  }
-}
-
-/**
- * The lines of the jets' field, a foot's line to FIELD_ROWS rows of `table` from `row` on, `feet` of them, each into
- * `rates` with the rate it turns at (Omega_F in c / r_g, its mean within 10 r_g of the hole). A foot's line
- * is a level line of psi, the flux the snapshot `slice` of `field` holds between the spins `pair` names, on
- * each side of the equator: the line that carries the share jetLevel of that side's flux through the
- * horizon, from `from` to `to` r_g from the hole, solved at points even in ln r. Each radius's theta is where psi
- * first reaches the level from that side's axis, read on the table's column at that radius; where it never
- * does, the line ends. Past the table's reach the line goes on as the jet's shape gives (z as the distance
- * from the axis to the power `shape`, the operator's yes of 09.12.2026). It winds round the axis by
- * B_phi / B_p a unit of its length over the distance from the axis, times `twist`: the table's pitch inside
- * its reach, and past it the edge's pitch grown with the distance from the axis, as a line turning at
- * Omega_F winds the gas coasting out along it (B_phi / B_p = -Omega_F R / v_p).
- * It is drawn through FIELD_HALF points a side, shared evenly in its turn round the axis and its e-folds of
- * distance (EFOLD_WEIGHT), each between the two solved points round it, its distance from the axis, height
- * and turn even in that share: the helix's turns, which outnumber the solved points far out, are drawn
- * round. A foot's rows hold both sides, in the sheet's frame: their first half from the end of the side
- * above the sheet in to the body, the second from the body out to the end of the side below, each point's
- * length along the line the helix's own. `scale` is the throat radii in one
- * r_g, `below` 1 when the field's north points the way the wells go down (-1 otherwise) and `turn` the sign a
- * turn the field's way round its north takes on the plane. `work` is the scene's (createMarksWork); a law's call
- * that gives none makes its own
- */
-export function layJetLines (table: Float32Array, row: number, feet: number, rates: Float64Array, field: JetField, pair: JetSpinPair, slice: number,
-  from: number, to: number, shape: number, twist: number, scale: number, below: number, turn: number, work: MarksWork = createMarksWork()) {
-  const { psiColumn, sideLines, sideState, linesAt, sideLevel, sideMeasure } = work
-  const { radii, angles, inner, outer } = field
-  const reach = Math.exp(outer)
-  const spin = field.tables[pair.low].spin + (field.tables[pair.high].spin - field.tables[pair.low].spin) * pair.mix
-  // The flux through each side's cap of the horizon, r_g (1 + sqrt(1 - a^2)) out: its most from that side's axis
-  const horizon = 1 + Math.sqrt(Math.max(1 - spin * spin, 0))
-  const cellOf = (r: number) => (Math.log(r) - inner) / (outer - inner) * radii - 0.5
-  readPsiColumn(field, pair, slice, cellOf(horizon), psiColumn)
-  const end = psiColumn[angles - 1]
-  let northMost = 0
-  let southMost = 0
-  for (let r = 0; r < angles; r++) {
-    if (r < angles / 2 && Math.abs(psiColumn[r]) > Math.abs(northMost)) northMost = psiColumn[r]
-    if (r >= angles / 2 && Math.abs(end - psiColumn[r]) > Math.abs(southMost)) southMost = end - psiColumn[r]
-  }
-  const sides = 2 * feet
-  for (let side = 0; side < sides; side++) {
-    sideLevel[side] = jetLevel(side >> 1, feet) * ((side & 1) === 0 ? northMost : southMost)
-    const s = side * 9
-    sideState[s] = (side & 1) === 0 ? 0 : Math.PI
-    sideState[s + 1] = 1
-    sideState.fill(0, s + 2, s + 9)
-  }
-  const efold = Math.log(to / from) / (HALF - 1)
-  for (let point = 0; point < HALF; point++) {
-    const r = from * Math.pow(to / from, point / (HALF - 1))
-    const inTable = r <= reach
-    if (inTable) readPsiColumn(field, pair, slice, cellOf(r), psiColumn)
-    const last = psiColumn[angles - 1]
-    for (let side = 0; side < sides; side++) {
-      const s = side * 9
-      const north = (side & 1) === 0
-      const o = (side * HALF + point) * 4
-      let reached = sideState[s + 1] > 0
-      let out = 0
-      let up = 0
-      if (reached && inTable) {
-        // The column from this side's axis: 0 at the axis itself, then each cell's middle
-        const level = sideLevel[side]
-        let before = 0
-        let beforeTheta = north ? 0 : Math.PI
-        reached = false
-        for (let step = 0; step < angles; step++) {
-          const cell = north ? step : angles - 1 - step
-          const value = north ? psiColumn[cell] : last - psiColumn[cell]
-          const at = (cell + 0.5) * Math.PI / angles
-          if ((before - level) * (value - level) <= 0 && value !== before) {
-            sideState[s] = beforeTheta + (at - beforeTheta) * (level - before) / (value - before)
-            reached = true
-            break
-          }
-          before = value
-          beforeTheta = at
-        }
-        if (reached) {
-          const theta = sideState[s]
-          out = r * Math.sin(theta)
-          up = Math.abs(r * Math.cos(theta))
-          jetLines(field, pair, slice, Math.log(r), theta, linesAt)
-          sideState[s + 2] = out
-          sideState[s + 3] = up
-          sideState[s + 4] = linesAt[2]
-          if (r <= 10) {
-            sideState[s + 7] += linesAt[1]
-            sideState[s + 8]++
-          }
-        }
-      } else if (reached && sideState[s + 2] > 0) {
-        // Past the table: the line through its edge's point, out = edge (up / edge's up)^(1 / shape), r out
-        const edgeOut = sideState[s + 2]
-        const edgeUp = Math.max(sideState[s + 3], 1e-6)
-        up = r
-        for (let round = 0; round < 4; round++) {
-          out = edgeOut * Math.pow(Math.max(up, edgeUp) / edgeUp, 1 / shape)
-          up = Math.sqrt(Math.max(r * r - out * out, 0))
-        }
-      } else {
-        reached = false
-      }
-      sideState[s + 1] = reached ? 1 : 0
-      // Its turn round the axis a unit of its length, B_phi / B_p over the distance from the axis: past the
-      // table's reach the edge's, the pitch grown as the distance
-      const rate = !reached ? 0 : inTable ? sideState[s + 4] / Math.max(out, 1e-6) : sideState[s + 4] / Math.max(sideState[s + 2], 1e-6)
-      if (point === 0) {
-        sideState[s + 5] = rate
-        sideLines[o] = out
-        sideLines[o + 1] = up
-        sideLines[o + 2] = 0
-        sideLines[o + 3] = 0
-        sideMeasure[side * HALF] = 0
-        continue
-      }
-      const lastOut = sideLines[o - 4]
-      const lastUp = sideLines[o - 3]
-      if (!reached) {
-        out = lastOut
-        up = lastUp
-      }
-      const piece = Math.hypot(out - lastOut, up - lastUp)
-      sideLines[o] = out
-      sideLines[o + 1] = up
-      // The turn over the piece, the rate taken at both its ends (the trapezoid's: a pitch read at one end
-      // alone drifts by a sixtieth of the turn, a radian and a half over 500 r_g)
-      const turned = twist * 0.5 * (rate + sideState[s + 5]) * piece
-      sideState[s + 5] = rate
-      sideLines[o + 2] = sideLines[o - 2] + turned
-      sideLines[o + 3] = sideLines[o - 1] + piece
-      // A piece where the line no longer reaches its level stands still, and is given no points
-      sideMeasure[side * HALF + point] = sideMeasure[side * HALF + point - 1] + (reached ? Math.abs(turned) + EFOLD_WEIGHT * efold : 0)
-    }
-  }
-  for (let foot = 0; foot < feet; foot++) {
-    const north = 2 * foot
-    rates[foot] = sideState[north * 9 + 8] > 0 ? sideState[north * 9 + 7] / sideState[north * 9 + 8] : 0
-    const above = below > 0 ? north + 1 : north
-    const under = below > 0 ? north : north + 1
-    const base = (row + foot * FIELD_ROWS) * MARK_POINTS * 4
-    // The side above from its end in to the body, its points' lengths first counted from the body and turned
-    // to the end's once its whole length is known; then the side below from the body out
-    const upperLength = drawSide(table, base, above, -1, scale, turn, sideLines, sideMeasure)
-    for (let point = 0; point < FIELD_HALF; point++) table[base + 4 * point + 3] = (upperLength - table[base + 4 * point + 3]) * scale
-    drawSide(table, base, under, 1, scale, turn, sideLines, sideMeasure, upperLength)
-  }
-}
-
-// One side's FIELD_HALF drawn points into a foot's rows at `base`: the side above (`way` -1) its first half,
-// from its end in, each point's length along it from the body (in r_g, which the caller turns into the
-// length from the end); the side below (`way` 1) its second half, from the body out, its length `start` on,
-// in throat radii. Gives the side's length along the helix, r_g
-function drawSide (table: Float32Array, base: number, side: number, way: number, scale: number, turn: number, sideLines: Float64Array,
-  sideMeasure: Float64Array, start = 0): number {
-  const total = sideMeasure[side * HALF + HALF - 1]
-  let solved = 0
-  let along = 0
-  let lastX = 0
-  let lastY = 0
-  let lastZ = 0
-  for (let point = 0; point < FIELD_HALF; point++) {
-    const share = total * point / (FIELD_HALF - 1)
-    while (solved < HALF - 2 && sideMeasure[side * HALF + solved + 1] <= share) solved++
-    const m0 = sideMeasure[side * HALF + solved]
-    const m1 = sideMeasure[side * HALF + solved + 1]
-    const across = m1 > m0 ? Math.min(Math.max((share - m0) / (m1 - m0), 0), 1) : 0
-    const a = (side * HALF + solved) * 4
-    // Between the two solved points the line runs even in ln r and in theta, as the level's theta is read off
-    // the table's column at each radius: a chord between them would cut across the level where it bends
-    const r0 = Math.sqrt(sideLines[a] * sideLines[a] + sideLines[a + 1] * sideLines[a + 1])
-    const r1 = Math.sqrt(sideLines[a + 4] * sideLines[a + 4] + sideLines[a + 5] * sideLines[a + 5])
-    const theta0 = Math.atan2(sideLines[a], sideLines[a + 1])
-    const theta = theta0 + (Math.atan2(sideLines[a + 4], sideLines[a + 5]) - theta0) * across
-    const r = r0 > 0 && r1 > 0 ? r0 * Math.pow(r1 / r0, across) : r0 + (r1 - r0) * across
-    const out = r * Math.sin(theta)
-    const up = r * Math.cos(theta)
-    const round = (sideLines[a + 2] + (sideLines[a + 6] - sideLines[a + 2]) * across) * turn
-    const x = out * Math.cos(round)
-    const y = out * Math.sin(round)
-    const z = way * up
-    // the length by its square root: Math.hypot of three takes their list, which the engine makes each call
-    if (point > 0) along += Math.sqrt((x - lastX) * (x - lastX) + (y - lastY) * (y - lastY) + (z - lastZ) * (z - lastZ))
-    lastX = x
-    lastY = y
-    lastZ = z
-    const at = base + 4 * (way < 0 ? FIELD_HALF - 1 - point : FIELD_HALF + point)
-    table[at] = x * scale
-    table[at + 1] = y * scale
-    table[at + 2] = z * scale
-    table[at + 3] = way < 0 ? along : (start + along) * scale
-  }
-  return along
-}
-
-/** The share of each side's horizon flux the line of foot `slot` of `feet` carries: the middles of even tubes */
-export const jetLevel = (slot: number, feet: number) => (slot + 0.5) / feet
+// A star's loops
 
 /**
  * A loop of a neutron star's field into `table` at `row`, from its north foot over the magnetic equator to its
@@ -943,25 +659,9 @@ export function layDipoleLoop (table: Float32Array, row: number, lightRow: numbe
   }
 }
 
-// Field Kind's options: the field of the body that stands at the hole, the jets' field, a neutron star's dipole
-export const FIELD_KINDS = ['by body', 'jets', 'dipole'] as const
-
-/**
- * Which field Field Lines draw, by Field Kind (`fieldKind`): 2 a neutron star's dipole, 1 the field that throws
- * jets out of a disc's gas (Magnetic Field), 0 none. "by body" takes the star's dipole where a star is drawn and
- * the jets' field elsewhere; the dipole needs a star, the jets' field Magnetic Field
- */
-export function marksField (state: SimulationSettings) {
-  const star = state.neutronStar > 0
-  const dipole = state.fieldKind >= 1.5 || (state.fieldKind < 0.5 && star)
-  if (dipole) return star ? 2 : 0
-  return state.magnet > 0 ? 1 : 0
-}
-
-/** Whether Sheet Marks draw anything of the magnetic field: its lines, or a star's twisted loops' light */
+/** Whether Sheet Marks draw anything of a star's magnetic field: its lines, or its twisted loops' light */
 export function marksFieldShown (state: SimulationSettings) {
-  const kind = marksField(state)
-  return kind === 2 ? state.fieldLines > 0 || (state.neutronLoopLight > 0 && state.neutronTwist > 0) : kind === 1 && state.fieldLines > 0
+  return state.neutronStar > 0 && (state.fieldLines > 0 || (state.neutronLoopLight > 0 && state.neutronTwist > 0))
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -971,12 +671,8 @@ export function marksFieldShown (state: SimulationSettings) {
 // as the field's step takes it), Well Width, the spin the field is dragged by in the scene's coordinates (x
 // right, y down, z away from the camera; its length the spin times Frame Drag), the axis it turns about as a
 // unit vector (Spin Tilt and Spin Axis while there is no spin), the body's outline in radii of the hole, the
-// seconds the scene stepped, and what the jets' field's lines are read from: the axis the field stands
-// about in the scene's coordinates (the swirl's, the way the disc turns), its table while the field is on, the
-// two spins' tables and the share of the way between them, the snapshot, the hole's gravitational radius in
-// its radii and Jet Shape; and a neutron star's dipole: its magnetic north pole
-// and its meridian that has turned with it in the scene's coordinates (starFrame), how deep the star is
-// (r_s / R), its pole's field over the field that resonates with its light, the colour of that light, and the
+// seconds the scene stepped; and a neutron star's dipole: its magnetic north pole and its meridian that has
+// turned with it in the scene's coordinates (starFrame), how deep the star is (r_s / R), its pole's field over the field that resonates with its light, the colour of that light, and the
 // table of its twisted magnetosphere once the page or a film's render has handed it over (null till then: a
 // twisted star's loops are not drawn without it)
 export interface MarksView {
@@ -995,16 +691,6 @@ export interface MarksView {
   spinning: boolean
   body: number
   dt: number
-  fieldX: number
-  fieldY: number
-  fieldZ: number
-  jet: JetField | null
-  jetLow: number
-  jetHigh: number
-  jetMix: number
-  jetSlice: number
-  gravitational: number
-  jetShape: number
   magnetX: number
   magnetY: number
   magnetZ: number
@@ -1020,7 +706,6 @@ export interface MarksView {
 export function createMarksView (): MarksView {
   return {
     shadow: 0, light: 0, wellWidth: 1, dragX: 0, dragY: 0, dragZ: 0, spin: 0, axisX: 0, axisY: 0, axisZ: -1, spinning: false, body: 1, dt: 0,
-    fieldX: 0, fieldY: 0, fieldZ: -1, jet: null, jetLow: 0, jetHigh: 0, jetMix: 0, jetSlice: 0, gravitational: 1, jetShape: 1.7,
     magnetX: 0, magnetY: -1, magnetZ: 0, meridianX: 1, meridianY: 0, meridianZ: 0, starDepth: 0, resonance: 0, loopColor: createSceneColor(),
     magnetosphere: null
   }
@@ -1030,16 +715,15 @@ export function createMarksView (): MarksView {
 const DASH_SHARE = 0.5
 
 // One more draw of the frame: `copies` of a line, the first at `turn` about the hole and each next `between`
-// farther round, with the piece that starts at point `skip` left out (-1: none)
+// farther round
 function addDraw (marks: SheetMarks, row: number, from: number, to: number, width: number, arrow: number, dash: number, free: number,
-  turn: number, color: SceneColor, brightness: number, copies = 1, between = 0, skip = -1, points = MARK_POINTS) {
+  turn: number, color: SceneColor, brightness: number, copies = 1, between = 0) {
   if (marks.count >= MAX_MARK_DRAWS) return
   const line = marks.draws[marks.count++]
   line.row = row
-  line.last = points - 1
+  line.last = MARK_POINTS - 1
   line.from = from
   line.to = to
-  line.skip = skip
   line.width = width
   line.arrow = Math.max(arrow, 0)
   line.dash = Math.max(dash, 0)
@@ -1077,9 +761,8 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
   marks.lit = false
   marks.axis = false
   const lightShown = state.lightPath > 0 || state.lightPathStraight > 0
-  // The field Field Lines draw (marksField), while anything of it is drawn
-  const field = marksFieldShown(state) ? marksField(state) : 0
-  if (!(grid.throat > 0) || (!lightShown && !(state.spinAxisLine > 0) && !(state.dragRings > 0) && field === 0)) return
+  const field = marksFieldShown(state)
+  if (!(grid.throat > 0) || (!lightShown && !(state.spinAxisLine > 0) && !(state.dragRings > 0) && !field)) return
   const table = marks.table
   const last = MARK_POINTS - 1
   const holeShare = 1 / Math.max(view.wellWidth, 0.000001)
@@ -1181,52 +864,8 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     }
   }
 
-  // The jets' field's lines, about the sheet's up, which is the disc's axis: Line Feet lines on each side, each
-  // the level line of a share of that side's flux through the horizon (jetLevel), read off the table the step
-  // reads at its snapshot, Line Count of them round the axis from each foot, every foot's lines turning at
-  // the rate the table gives that line, the field's way. A line is laid again when the snapshot has moved by
-  // a quarter of the way to the next
-  if (field === 1 && state.fieldLines > 0 && view.jet) {
-    const e = grid.equator
-    const handed = e[6] * (e[1] * e[5] - e[2] * e[4]) + e[7] * (e[2] * e[3] - e[0] * e[5]) + e[8] * (e[0] * e[4] - e[1] * e[3]) < 0 ? -1 : 1
-    // Whether the field's north points the way the wells go down, and the sign of its turn on the plane, whose
-    // angle runs from its first direction toward its second, a turn about the way down
-    const below = e[6] * view.fieldX + e[7] * view.fieldY + e[8] * view.fieldZ < 0 ? -1 : 1
-    const turn = below * handed
-    const feet = Math.min(Math.max(Math.round(state.fieldLineFeet), 1), MAX_FIELD_FEET)
-    const count = Math.min(Math.max(Math.round(state.fieldLineCount), 1), MAX_FIELD_LINES)
-    const gravitational = Math.max(view.gravitational, 1e-9)
-    const from = Math.max(view.body / gravitational, 1.01)
-    const to = Math.max(state.fieldLineLength / gravitational, from * 1.001)
-    const scale = gravitational * holeShare
-    const slice = Math.round(view.jetSlice * 4) / 4
-    readSceneColor(marks.fieldColor, state.fieldLineColor)
-    const dash = state.fieldLineDash * holeShare
-    // A turn of Omega_F c / r_g, in radians a second: light's speed over r_g in CSS pixels
-    const perSecond = view.shadow > 0 ? view.light / (view.shadow * gravitational) : 0
-    if (view.jet !== marks.jetLaid || keyChanged(marks.jetKey, feet, view.jetLow * 16 + view.jetHigh, view.jetMix, slice, from, to, scale, view.jetShape,
-      state.fieldLineTwist + 10 * below + 100 * turn)) {
-      work.pair.low = view.jetLow
-      work.pair.high = view.jetHigh
-      work.pair.mix = view.jetMix
-      layJetLines(table, MARK_ROW_FIELD, feet, marks.fieldRates, view.jet, work.pair, slice, from, to, view.jetShape, state.fieldLineTwist, scale, below, turn, work)
-      marks.jetLaid = view.jet
-      // A star's loops share these rows: laid again when they are next drawn
-      for (let slot = 0; slot < MAX_FIELD_FEET; slot++) marks.fieldKeys[slot].fill(NaN)
-      marks.version++
-    }
-    for (let slot = 0; slot < feet; slot++) {
-      const rate = marks.fieldRates[slot] * perSecond * turn
-      marks.fieldTurned[slot] = (marks.fieldTurned[slot] + rate * state.fieldLinePace * view.dt) % (2 * Math.PI)
-      // The lines of one foot are one draw: the row's two halves, without the piece that would join them
-      // through the body, at each line's turn
-      addDraw(marks, MARK_ROW_FIELD + slot * FIELD_ROWS, 0, FIELD_POINTS - 1, state.fieldLineWidth, 0, dash, 1, marks.fieldTurned[slot], marks.fieldColor,
-        state.fieldLines, count, 2 * Math.PI / count, FIELD_POINTS / 2 - 1, FIELD_POINTS)
-    }
-  }
-
   // A neutron star's dipole: loops from cap to cap about its magnetic axis, which turns with the star, so no
-  // row is laid again as it turns; the frame it is drawn in is. Field Lines Count of them round the axis on
+  // row is laid again as it turns; the frame it is drawn in is. Line Count of them round the axis on
   // each of Line Feet shells, the outermost crossing the magnetic equator Line Length out, the rest at even
   // steps of the logarithm inside it. They stand on the star as it is seen, its rim the surface, so a loop
   // leaves the ball where its cap is drawn. Field Twist twists them as the star's field holds it, out to the
@@ -1234,7 +873,7 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
   // over). Where they are twisted and Loop Light is on, each shell is drawn once more, wide and soft, in the
   // surface's own light, as bright as its twist, where its field resonates with that light (loopLight)
   const twist = Math.max(state.neutronTwist, 0)
-  if (field === 2 && (twist === 0 || view.magnetosphere)) {
+  if (field && (twist === 0 || view.magnetosphere)) {
     const e = grid.equator
     const handed = e[6] * (e[1] * e[5] - e[2] * e[4]) + e[7] * (e[2] * e[3] - e[0] * e[5]) + e[8] * (e[0] * e[4] - e[1] * e[3]) < 0 ? -1 : 1
     // The dipole's frame in the sheet's: its north pole, its meridian (the star's, turned square to the pole)
@@ -1275,10 +914,8 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
       const reach = Math.pow(outermost, (slot + 1) / feet)
       const row = MARK_ROW_FIELD + slot
       const lightRow = MARK_ROW_FIELD_LIGHT + slot
-      if (keyChanged(marks.fieldKeys[slot], 2, reach, view.starDepth, magneto.twist, scale, tabled)) {
+      if (keyChanged(marks.fieldKeys[slot], reach, view.starDepth, magneto.twist, scale, tabled)) {
         layDipoleLoop(table, row, lightRow, reach, magneto, marks.loop, scale)
-        // The jets' field's first foot shares these rows: laid again when it is next drawn
-        marks.jetLaid = null
         marks.version++
       }
       // Each shell's loops start a little farther round than the one inside it, so they do not line up
@@ -1319,16 +956,15 @@ function dipoleDraw (marks: SheetMarks, mx: number, my: number, mz: number, ex: 
 // The screen's numbers are light's to the power 1 / 2.2: what a colour worked out as light is brought to
 const SCREEN_ROOT = 1 / 2.2
 
-// What the marks read of the scene's own numbers, carried from one frame to the next (its `own`): the jets'
-// field's clock and the neutron star's turn
+// What the marks read of the scene's own numbers, carried from one frame to the next (its `own`): the neutron
+// star's turn
 export interface MarksHeld {
-  fieldTime: number
   neutronTurned: number
 }
 
 /**
  * Lays what Sheet Marks see of the scene (sheet_marks.ts): the traced path of light and its twin, the spin's
- * axis, the drag's rings, the magnetic field's lines. `horizon` the shadow's radius on the screen, `light` the
+ * axis, the drag's rings, a star's magnetic field's lines. `horizon` the shadow's radius on the screen, `light` the
  * world's speed of light, `wellWidth` the well's, `planetAt` a planet's radius on the screen, `starSeen` a
  * star's surface as the lens sees it, `dt` the frame's length in seconds, `starTurn` scratch for the star's frame;
  * the hole's spin: its axis in the camera's right, up and toward (`sceneRight`, `sceneUp`, `sceneToward`, of
@@ -1336,7 +972,7 @@ export interface MarksHeld {
  */
 export function layMarksView (
   marksView: MarksView, state: SimulationSettings, settings: StepSettings, own: MarksHeld,
-  jetPair: JetSpinPair, starTurn: Float64Array, magnetosphere: Magnetosphere | null,
+  starTurn: Float64Array, magnetosphere: Magnetosphere | null,
   horizon: number, light: number, wellWidth: number, planetAt: number, starSeen: number, dt: number,
   spin: number, spinLength: number, sceneRight: number, sceneUp: number, sceneToward: number, ownTilt: number, ownAxis: number
 ) {
@@ -1364,18 +1000,6 @@ export function layMarksView (
   // The body a line behind it hides in: the shadow, a neutron star's surface or a planet's
   marksView.body = Math.max(state.neutronStar > 0 ? Math.max(state.neutronSurface, 1) : 1, planetAt)
   marksView.dt = dt
-  // The jets' field's lines, read off the table the step reads, at its snapshot and its spins: about
-  // the swirl's axis, the way the disc turns, in the hole's gravitational radii
-  marksView.fieldX = settings.swirlX * settings.orbitSense
-  marksView.fieldY = settings.swirlY * settings.orbitSense
-  marksView.fieldZ = settings.swirlZ * settings.orbitSense
-  marksView.jet = settings.jetField
-  marksView.jetLow = jetPair.low
-  marksView.jetHigh = jetPair.high
-  marksView.jetMix = jetPair.mix
-  marksView.jetSlice = settings.jetField ? jetSlice(settings.jetField, own.fieldTime) : 0
-  marksView.gravitational = 0.5 * settings.holeMass / SHADOW_RADII
-  marksView.jetShape = state.jetShape
   // A neutron star's dipole: its magnetic north pole and the meridian that has turned with it, in the
   // scene's coordinates, made as the composite's face makes them (starFrame) from the same axis and a
   // meridian that stood toward the scene's right, so its loops stand on the caps the face draws; how deep

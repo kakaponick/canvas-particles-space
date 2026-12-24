@@ -53,7 +53,6 @@
 //                    its fall (sheetFall), u_ride and u_equator; flightPush, the push a change of the flight gives
 //                    what keeps its speed on the sheet and in space, which main works out once for both loops
 //   step_gas.ts      gasMeet and gasPush (Collisions, Pressure), the passes that make the gas's map, u_gas
-//   step_jet.ts      jetHolds, jetTexel and jetEnergy, the jets' field round the main hole (its table, jet_table.ts), u_jet
 //   step_blast.ts    blastAt, where the blast stands, and blastSweep: a blast's matter front takes along what it
 //                    overtakes (E10), a block of stepSpace's text joined into step_space.ts's text where its loop ends
 //   step_birth.ts    rebirth, orbitBirth, sheetBorn and burstBirth: a particle made anew, and the palette it is
@@ -90,9 +89,9 @@
 //                    numbers read by body, b_<name>(k) (BODY_TABLE, BODIES), and packed, the one list a packed
 //                    uniform's numbers are named by
 //   step_record.ts   a particle's record in the buffer; its kinds (KINDS_GLSL: isFlight, isOrbit, isDebris, isSheet,
-//                    onLine, isGas, flightShare, holdOnLine, the stream's marks, a shape's claim, the signs of a
-//                    stroke's opacity and of a ring's light), the one block that reads and writes them, joined
-//                    with the record before every part; and Stepped, what a loop hands on
+//                    isGas, flightShare, the stream's marks, a shape's claim, the signs of a stroke's opacity and of
+//                    a ring's light), the one block that reads and writes them, joined with the record before every
+//                    part; and Stepped, what a loop hands on
 //
 // The laws are those of the field's loop, stepSpace: the field is a volume of the scene, seen by the camera
 // through its pose, with the flight towards the camera, the pull of the
@@ -113,7 +112,6 @@ import { CHANCE_GLSL, DRAWN_GLSL, STREAMS, streamGlslBy } from './step_chance'
 import { CLAIM_GLSL, SHAPE_SPOT_GLSL } from './step_claim'
 import { DISC_GLSL } from './step_disc'
 import { GAS_STEP_GLSL } from './step_gas'
-import { JET_GLSL } from './step_jet'
 import { LAWS_GLSL } from './step_laws'
 import { LIGHT_GLSL } from './step_light'
 import { LIGHT_TIME_GATED } from './light_time'
@@ -137,7 +135,6 @@ export {
 export {
   GAS_FLOATS, GAS_SIDE, fillGas, gasCensusFragmentShaderSource, gasCensusVertexShaderSource, gasMeansFragmentShaderSource
 } from './step_gas'
-export { JET_FLOATS, fillJet } from './step_jet'
 export { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers, flightStepNumbers, settleStepNumbers } from './step_numbers'
 export {
   COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_HEAT_OFFSET, FIELD_LIGHT_LEFT_OFFSET, FIELD_SECOND_LIGHT_OFFSET, FIELD_SECOND_OFFSET,
@@ -201,7 +198,6 @@ ${SHAPE_SPOT_GLSL}
 ${CLAIM_GLSL}
 ${SHAPE_GLSL}
 ${SHEET_STEP_GLSL}
-${JET_GLSL}
 ${BLAST_GLSL}
 ${BIRTH_GLSL}
 ${steps ? PAST_STEPS_GLSL : ''}${spaceGlsl(steps)}
@@ -243,8 +239,7 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
       bool inOrbit = held && s_fieldOrbit > 0.0 && s_gravityStrength > 0.0 && ownOrbit() < s_fieldOrbit;
       bool sheetPlace = isSheet(place);
       // Matter in orbit is a gas while Collisions or Pressure is above 0: what was born in orbit or torn from
-      // a star, unless the jets' field holds it, meets the matter round it once a frame, before
-      // its loop moves it
+      // a star meets the matter round it once a frame, before its loop moves it
       Gas gas = noGas();
       if (gas_on > 0.0 && held && !onSheet && !shaped && isGas(place)) gas = gasMeet();
       // What became of the particle and the stroke it is to draw, which its loop writes. The loop is handed

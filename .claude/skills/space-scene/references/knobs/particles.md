@@ -68,7 +68,7 @@ ways: black-hole.md, "Gravity on the particles"): born on circular orbits, then 
 | The share born round the second hole | `fieldOrbitSecond` |
 | A gas of it, whose collisions are its viscosity; a drag nature has not | `fieldCollisions`, `fieldPressure`, `fieldViscosity` |
 | A thin disc's heat, a black body as hot as Disc Temperature in its hottest ring | `fieldOrbitHeat`, `discKelvin` |
-| The jets (below) | `magnet`, `jetLoading`, `jetShape`, `jetLength` |
+| How far out it goes before it is made anew | `orbitReach` |
 
 - Born in the main hole's equator (across the swirl's axis), turning the way
   `orbitalStrength`'s sign says.
@@ -101,34 +101,5 @@ ways: black-hole.md, "Gravity on the particles"): born on circular orbits, then 
   stable orbit gets about 50 frames a turn at `gravityStrength` 1 and the default size. Round a hole a
   quarter of that size, or from `gravityStrength` 10 up, the innermost precession is the step's as much as
   the law's.
-
-## Magnetic field: jets out of a disc's gas
-
-Its jets need matter in orbit where the simulation's flow carries it away: a thick disc
-(`fieldOrbit` with `fieldOrbitThick` about 1) or a torn star's gas. A camera straight on looks down the
-disc's axis, so the jets come at it head on: turn it (`cameraPitch`) to see them rise. A second hole has no
-field.
-
-- The look, from the side: two beams some 10 degrees wide each side of the axis, hollow along it, white
-  near the hole and redder out, and the gas the funnel's wall lets go flying on in four sprays about 50
-  degrees from the axis. A jet pointing within some tens of degrees of the camera outshines its twin ->
-  lower `particleBeam` or `particleDoppler` for a side view of both.
-- The funnel (σ = 1), in degrees from the axis, by r_g out (a hole radius is 5.2 r_g). MAD at spin 0.94 is
-  wide: 57 at 10 r_g, 21 at 100, 7 at 900, its gas leaving at 0.38 c at 30 r_g, 0.64 c at 100, 0.90 c at
-  900; at 0.5 as wide and slower (0.48 c at 100); against the spin (-0.5) as wide, 0.43 c at 100. SANE at
-  0.94 is narrow: 29 at 10 r_g, 8 at 100, 0.54 c at 100, the gas on the axis unbound from some 200 r_g.
-- `blackHoleSpin` picks the tables; a disc turning against the spin (`orbitalStrength` below 0) reads the
-  negative ones. At spin 0 the funnel's gas falls in and no jet leaves; SANE at 0.5 throws none either.
-- A long jet narrows as `jetShape` gives: MAD's is some 4 degrees wide each side at `jetLength` 600, 7 at
-  190. The measure: 120 000 particles at MAD 0.94, `fieldOrbitThick` 1, `blackHoleSize` 0.5 and `jetLength`
-  600 hold 46 000 to 84 000 at a time, nearly all out in the jets.
-- `fieldLines` draws the field itself (sheet-marks.md).
-- Trap: `jetLength` is a sphere where the jets end, and seen in perspective inside the frame its cut is a
-  dark crescent across a jet: the jet's far side ends nearer the hole on the picture than its near side.
-  The camera stands half the frame's long side out, some 89 / `blackHoleSize` hole radii on 16:9 (11 at
-  the default size, 178 at 0.5) and 122 / `blackHoleSize` on 2.45:1, less `cameraMoveIn`: a jet across the
-  frame needs `jetLength` past 1.4 times that (the far side of a 15-degree cone reaching the frame's edge).
-  A jet toward the camera flies past it if `jetLength` is farther -> long streaks across the frame and
-  chevrons at its edges: keep `jetLength` under the camera's distance then.
 - Trap: round a small hole (`blackHoleSize` 0.5) the innermost orbits outrun the step's eight pieces: the
   measure read 5 to 19% of matter in orbit as rushed there.

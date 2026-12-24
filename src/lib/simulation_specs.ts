@@ -11,8 +11,6 @@ import { FLOW_CAPACITY, FLOW_KEYS, FLOW_METRES_OFF, METRES_HIGHEST, METRES_LOWES
 import { LONGEST_TRACE, MAX_ORBITERS } from './orbiters'
 import { STAR_INDEX_MOST } from './tidal_debris'
 import { LONGEST_RUN, MAX_PHOTONS } from './photons'
-import { FIELD_KINDS } from './sheet_marks'
-import { JET_KINDS, JET_LENGTH_MOST } from './jet_table'
 import { TITLE_ENTRANCES, TITLE_EXITS, TITLE_FONT_NAMES, TITLE_TEXT_MAX_LENGTH } from './title_life'
 import { COSMIC_KELVIN, LIGHT_SPEED, REFERENCE_FPS } from './units'
 
@@ -547,19 +545,11 @@ export const SIMULATION_SETTING_SPECS = {
     // far end's 0.45 doublings at the defaults become 4.5, its light 2^-18 of itself at Beaming 4, out of sight
     // (worked out, not measured)
     expansionRedshift: spec('Far Redshift', 0, 10, 0.05, times(2), 'Growth\'s redshift; 1 = nature\'s', { default: 1, real: 1, gate: ['expansion', 'fieldEnabled'] }),
-    // The jets' field: which simulation's (jet_table.ts)
-    magnet: choice('Magnetic Field', JET_KINDS, 'Field that throws jets: SANE or MAD', { default: 0, gate: ['gravityStrength', 'blackHoleSize', 'fieldEnabled'] }),
-    // Ends: 0.001, where the picture stops: a jet's Lorentz factor may reach 1 001, past any jet measured, and
-    // the table's own speeds are the slower; 1, where the picture stops: a jet held under twice its rest mass
-    // is slower than any jet's sheath
-    jetLoading: curved(spec('Jet Loading', 0.001, 1, 0.001, plain(3), 'Matter on the field; lower: faster jets', { default: 0.1, gate: ['magnet'] }), 3),
-    // Ends: 1, a cone; 2, a paraboloid: the shapes jets are measured between far out (M87's keeps 1.7)
-    jetShape: spec('Jet Shape', 1, 2, 0.05, plain(2), 'Far jet\'s length as width^this; 1 = cone', { default: 1.7, gate: ['magnet'] }),
     // Ends: 2, the disc's own: nearer, matter in orbit is made anew among the disc's inner rings (the last stable
     // orbit is 1.15 radii round a hole that does not spin, and 1.73 at the farthest, a disc going against Spin
-    // 0.998); 60 000, precision: past it a float, the card's number, stops telling a jet's move
-    // in a 60 Hz frame from its place to a hundredth at the default size (JET_LENGTH_MOST)
-    jetLength: curved(spec('Jet Length', 2, JET_LENGTH_MOST, 1, radii(0), 'Orbits and jets are made anew past this', { default: 200, gate: ['fieldOrbit|orbitTidal'] }), 3),
+    // 0.998); 60 000, precision: past it a float, the card's number, stops telling a move at light's speed
+    // in a 60 Hz frame from its place to a hundredth at the default size (scripts/laws/ends.mjs)
+    orbitReach: curved(spec('Orbit Reach', 2, 60000, 1, radii(0), 'Matter in orbit is made anew past this', { default: 200, gate: ['fieldOrbit|orbitTidal'] }), 3),
     fieldOrbit: spec('Orbit Birth', 0, 1, 0.01, share(0), 'Share of particles born in orbit', { default: 0, gate: ['gravityStrength', 'blackHoleSize', 'fieldEnabled'] }),
     // Ends: 0.3, nature's: the first step of the slider's grid outside the last stable orbit of a disc going
     // round with a hole of the top spin (Spin 0.998: 0.618 Schwarzschild radii, 0.24 radii; lastOrbit in
@@ -1819,15 +1809,12 @@ export const SIMULATION_SETTING_SPECS = {
     // 203 px from its middle, and the card draws barbs this long in no time its clock can tell (bench.mjs passes;
     // docs/frame_cost.md)
     dragRingHead: curved(spoken(spec('Ring Head', 0, 2400, 0.5, px(1), 'Arrowhead on each arc; 0 = none', { default: 7, gate: ['dragRings', 'blackHoleSize'] }), 'Drag Ring Head'), 4),
-    fieldLines: curved(spec('Field Lines', 0, 4, 0.05, times(2), 'The magnetic field\'s lines; 0 = none', { default: 0, gate: ['magnet|neutronStar', 'blackHoleSize'] }), 2),
-    fieldKind: spoken(choice('Field Kind', FIELD_KINDS, 'Jets\' field or a star\'s dipole', { default: 0, gate: ['fieldLines|neutronLoopLight', 'magnet|neutronStar', 'blackHoleSize'] }), 'Field Line Kind'),
-    fieldLineFeet: spoken(spec('Line Feet', 1, 4, 1, count, 'Rings of feet; for a dipole, its shells', { default: 2, gate: ['fieldLines|neutronLoopLight', 'magnet|neutronStar', 'blackHoleSize'] }), 'Field Line Feet'),
-    fieldLineCount: spoken(spec('Line Count', 1, 12, 1, count, 'Lines round the axis from each foot', { default: 4, gate: ['fieldLines|neutronLoopLight', 'magnet|neutronStar', 'blackHoleSize'] }), 'Field Line Count'),
-    fieldLineLength: curved(spoken(spec('Line Length', 1, 200, 0.5, radii(1), 'How far the lines reach, in radii', { default: 12, gate: ['fieldLines|neutronLoopLight', 'magnet|neutronStar', 'blackHoleSize'] }), 'Field Line Length'), 2),
-    fieldLinePace: curved(spoken(spec('Line Pace', 0, 1, 0.001, times(3), 'Turn rate, × the lines\' own; 1 = real', { default: 0.02, real: 1, gate: ['fieldLines', 'magnet', 'blackHoleSize'] }), 'Field Line Pace'), 3),
-    fieldLineTwist: spoken(spec('Line Twist', 0, 1, 0.01, share(0), 'Winding of the lines; 100% = real', { default: 1, real: 1, gate: ['fieldLines', 'magnet', 'blackHoleSize'] }), 'Field Line Twist'),
-    fieldLineWidth: curved(spoken(spec('Line Width', 0.25, 12, 0.05, px(2), 'Width of the field lines\' stroke', { default: 1.4, gate: ['fieldLines', 'magnet|neutronStar', 'blackHoleSize'] }), 'Field Line Width'), 2),
-    fieldLineDash: curved(spoken(spec('Line Dash', 0, 4, 0.01, radii(2), 'Its dash and gap, in radii; 0 = solid', { default: 0, gate: ['fieldLines', 'magnet|neutronStar', 'blackHoleSize'] }), 'Field Line Dash'), 2)
+    fieldLines: curved(spec('Field Lines', 0, 4, 0.05, times(2), 'A star\'s magnetic field\'s lines; 0 = none', { default: 0, gate: ['neutronStar', 'blackHoleSize'] }), 2),
+    fieldLineFeet: spoken(spec('Line Feet', 1, 4, 1, count, 'Shells a star\'s loops are drawn in', { default: 2, gate: ['fieldLines|neutronLoopLight', 'neutronStar', 'blackHoleSize'] }), 'Field Line Feet'),
+    fieldLineCount: spoken(spec('Line Count', 1, 12, 1, count, 'Loops round the axis in each shell', { default: 4, gate: ['fieldLines|neutronLoopLight', 'neutronStar', 'blackHoleSize'] }), 'Field Line Count'),
+    fieldLineLength: curved(spoken(spec('Line Length', 1, 200, 0.5, radii(1), 'How far out the outermost loop reaches', { default: 12, gate: ['fieldLines|neutronLoopLight', 'neutronStar', 'blackHoleSize'] }), 'Field Line Length'), 2),
+    fieldLineWidth: curved(spoken(spec('Line Width', 0.25, 12, 0.05, px(2), 'Width of the field lines\' stroke', { default: 1.4, gate: ['fieldLines', 'neutronStar', 'blackHoleSize'] }), 'Field Line Width'), 2),
+    fieldLineDash: curved(spoken(spec('Line Dash', 0, 4, 0.01, radii(2), 'Its dash and gap, in radii; 0 = solid', { default: 0, gate: ['fieldLines', 'neutronStar', 'blackHoleSize'] }), 'Field Line Dash'), 2)
   }),
   ...within('stars', {
     // Ends: 0, none; 29, ten times its white point (2.87..2.91, the default scene)
@@ -2117,7 +2104,7 @@ export const SIMULATION_COLOR_SPECS = {
     lightPathStraightColor: color('Straight Path Color', '#ffffff', 'Color of its straight twin', undefined, ['lightPathStraight', 'blackHoleSize']),
     spinAxisColor: color('Spin Axis Color', '#ffffff', 'Color of the spin\'s axis and turn arrow', undefined, ['spinAxisLine', 'blackHoleSize']),
     dragRingColor: color('Drag Ring Color', '#6fc3ff', 'Color of the frame-dragging rings', undefined, ['dragRings', 'blackHoleSize']),
-    fieldLineColor: color('Field Line Color', '#c79bff', 'Color of the magnetic field\'s lines', undefined, ['fieldLines', 'magnet|neutronStar', 'blackHoleSize'])
+    fieldLineColor: color('Field Line Color', '#c79bff', 'Color of a star\'s magnetic field\'s lines', undefined, ['fieldLines', 'neutronStar', 'blackHoleSize'])
   }),
   ...tinted('stars', {
     starsColorWarm: color('Warm Tint', '#ffd19e', 'Color of the warmest background stars', 'Star Warm Tint', ['starsBrightness', 'skyLight']),

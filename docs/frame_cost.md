@@ -262,9 +262,6 @@ steps the frames whose light the trails still hold, from a copy through the view
 
 ## Memory and data
 
-- The jets' tables: `public/jets/`, seven files of 26.7 MB, fetched once Magnetic Field names their kind; on the card
-  a kind is two textures, 5 bytes a texel of 96 × 96 × 201 a spin: MAD's 46.3 MB, SANE's 18.5; one texel while none
-  has come.
 - The frame's layer of strokes: 4 bytes a pixel at the scene's size twice, 16.6 MB at 1080p and 36 MB at the pixel
   budget; no copy of the scene carries it.
 - A film's copies to seek to: 420 MB at `three_d`'s 20 s.

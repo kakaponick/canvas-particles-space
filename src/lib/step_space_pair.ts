@@ -173,7 +173,6 @@ export const SPACE_OWN_LOOP_GLSL = `#if STEP_PAIR
             ownHole = -1;
             break;
           }
-          if (magnetic) tied = false;
           // (the turn of the piece about the axis, once the move was tested against the horizon)
           if (ownOpened) {
             at = turnAbout(at, axis, ownTurning);

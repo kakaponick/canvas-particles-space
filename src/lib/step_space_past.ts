@@ -19,11 +19,11 @@ import { STREAMS, streamGlslBy } from './step_chance'
 // (step_space_whirl.ts), the record's place and speed and the root of its clock (E49), main's chance for the step's number (rebirth draws from
 // it), and the loop's start. What that end would write and the next step throw away (the stroke, its light, the
 // ring's) is not worked out. It goes on only where nothing else between two steps reads the step: matter that
-// keeps its speed, not held by the jets' field, in a past with no passes, no tear, no shape, no gas, no Expansion
-// and no change of the flight; the rest ends its step in main as a frame does.
+// keeps its speed, in a past with no passes, no tear, no shape, no gas, no Expansion and no change of the
+// flight; the rest ends its step in main as a frame does.
 export const SPACE_PAST_GLSL = `      if (left <= 0.0) {
         // The past goes on to the step after this one where nothing but the loop reads it (step_space_past.ts)
-        bool onward = inertial && !magnetic && tied == onLine(place) && !outside && taken == 0 && pastTaken + 1u < max(u_steps, 1u) && u_redrawSpan == 0u &&
+        bool onward = inertial && !outside && taken == 0 && pastTaken + 1u < max(u_steps, 1u) && u_redrawSpan == 0u &&
           s_burst <= 0.0 && shape_held <= 0.0 && gas_on <= 0.0 && s_expansion == 0.0 && s_flightBefore == s_speed && s_newbornFlight == s_speed;
         float ownTime = beside ? pairOwnTime(kept, hx, hy, hz, lapse, light) : 0.0;
         vec3 own = beside ? kept - carry * ownTime : kept;
@@ -41,7 +41,7 @@ export const SPACE_PAST_GLSL = `      if (left <= 0.0) {
               own = outward * radial + around * max(1.0 - s_fieldViscosity * turned, VISCOUS_KEEP);
             }
           }
-          onward = length(at - hole) <= s_jetLength * radius;
+          onward = length(at - hole) <= s_orbitReach * radius;
         }
         if (!onward) break;
         place.xyz = at;

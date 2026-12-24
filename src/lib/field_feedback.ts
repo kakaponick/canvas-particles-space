@@ -28,9 +28,7 @@ import { STEP_VECTOR_COUNT, fillStepNumbers, flightStepNumbers, settleStepNumber
 import { FIELD_PALETTE, PALETTE_SIZE_FLOATS, fillPalette, fillPaletteSize } from './step_birth'
 import { GAS_FLOATS, GAS_SIDE, fillGas, gasCensusFragmentShaderSource, gasCensusVertexShaderSource, gasMeansFragmentShaderSource } from './step_gas'
 import { ringDepositFragmentShaderSource, ringDepositVertexShaderSource } from './step_ring'
-import { JET_FLOATS, fillJet } from './step_jet'
 import { RIDE_FLOATS, fillRide } from './step_sheet'
-import { createJetStep, type JetField } from './jet_table'
 import { STREAMS, streamWord } from './step_chance'
 import { STEP_VARIANTS, popCount } from './step_gates'
 
@@ -388,7 +386,6 @@ export function createFieldFeedback<Target> (
     gl.uniform1i(uniform('u_rayImage'), TEXTURE_UNITS.rayImage)
     gl.uniform1i(uniform('u_lightTime'), TEXTURE_UNITS.lightTime)
     gl.uniform1i(uniform('u_gasMeans'), TEXTURE_UNITS.gasMeans)
-    gl.uniform1i(uniform('u_jetTable'), TEXTURE_UNITS.jetTable)
     gl.uniform1i(uniform('u_mergerTable'), TEXTURE_UNITS.mergerTable)
     return {
       program,
@@ -434,8 +431,7 @@ export function createFieldFeedback<Target> (
         sheetPairFront: uniform('u_sheetPairFront'),
         sheetShape: uniform('u_sheetShape'),
         rideShape: uniform('u_rideShape'),
-        gas: uniform('u_gas'),
-        jet: uniform('u_jet')
+        gas: uniform('u_gas')
       },
       past,
       // The laws its text holds (step_gates.ts)
@@ -450,8 +446,6 @@ export function createFieldFeedback<Target> (
       // What it was last told of the gas: its two numbers, 0 and 0 while it is off
       gasCollisionsSent: 0,
       gasPressureSent: 0,
-      // Whether it was last told the jets' field is on (u_jet), which it is told every step while it is
-      jetOnSent: 0,
       // The steps a draw it was last told takes (u_steps), 0 before it is told: a program never told takes one
       stepsSent: 0,
       // The steps it was last told a past's births in orbit are spread over (u_orbitSpan), 0 on a frame's own
@@ -677,47 +671,6 @@ export function createFieldFeedback<Target> (
   let mapCollisionsSent = NaN
   let mapPressureSent = NaN
 
-  // The jets' table (jet_table.ts): a kind's motion at each of its spins on one texture of two bands along its
-  // depth, sigma and the gas's speed four bytes a cell in the first and the gas's energy in the red of the
-  // second (JET_GLSL in step_jet.ts), each band a block of snapshots to a spin, the last snapshot of a block the
-  // first again, read between its cells as the step needs it: one unit for both, which a read between
-  // snapshots never carries from one block to the next. A texel stands in until the scene is first handed a
-  // table, so the step's sampler always reads a whole texture, and a scene with no field keeps none
-  const jetTexture = gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.jetTable)
-  gl.bindTexture(gl.TEXTURE_3D, jetTexture)
-  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-  gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-  gl.activeTexture(gl.TEXTURE0)
-  // The table on the card; a step's program is told the field's numbers every step while it is on, as its
-  // snapshot moves, and once more as it goes off (jetOnSent)
-  let jetSent: JetField | null = null
-  const jetNumbers = new Float32Array(JET_FLOATS)
-  const jetOff = createJetStep()
-
-  // A kind's tables onto the texture: its room made for both bands, then a block a spin in each, the energy's
-  // bytes laid into the reds of a block's texels (its other three bytes 0), made once a table is sent
-  function sendJetField (jet: JetField) {
-    const layers = jet.times + 1
-    const cells = jet.radii * jet.angles * layers
-    const blocks = jet.tables.length
-    const energy = new Uint8Array(cells * 4)
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.jetTable)
-    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, jet.radii, jet.angles, 2 * blocks * layers, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-    jet.tables.forEach((table, block) => {
-      gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, block * layers, jet.radii, jet.angles, layers, gl.RGBA, gl.UNSIGNED_BYTE,
-        table.motion.subarray(0, cells * 4))
-      for (let cell = 0; cell < cells; cell++) energy[cell * 4] = table.energy[cell]
-      gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, (blocks + block) * layers, jet.radii, jet.angles, layers, gl.RGBA, gl.UNSIGNED_BYTE, energy)
-    })
-    gl.activeTexture(gl.TEXTURE0)
-    jetSent = jet
-  }
-
   function readFrom (buffer: WebGLBuffer | null, location: number, size: number, offset: number) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
     gl.enableVertexAttribArray(location)
@@ -931,18 +884,6 @@ export function createFieldFeedback<Target> (
       fillRide(rideNumbers, 0, 1, 0, 1)
       gl.uniform4fv(u.ride, rideNumbers)
       target.rideOff = true
-    }
-    // The jets' field: its table when the scene holds another, and its numbers while it is on
-    const jet = settings.jet
-    if (jet.on > 0 && settings.jetField) {
-      if (settings.jetField !== jetSent) sendJetField(settings.jetField)
-      fillJet(jetNumbers, jet)
-      gl.uniform4fv(u.jet, jetNumbers)
-      target.jetOnSent = 1
-    } else if (target.jetOnSent !== 0) {
-      fillJet(jetNumbers, jetOff)
-      gl.uniform4fv(u.jet, jetNumbers)
-      target.jetOnSent = 0
     }
   }
 
@@ -1391,7 +1332,6 @@ export function createFieldFeedback<Target> (
     gl.deleteTexture(ringTexture)
     gl.deleteTexture(gasMeansTexture)
     gl.deleteFramebuffer(gasMeansFramebuffer)
-    gl.deleteTexture(jetTexture)
     if (gasSums) {
       gl.deleteFramebuffer(gasSums.framebuffer)
       gl.deleteTexture(gasSums.texture)

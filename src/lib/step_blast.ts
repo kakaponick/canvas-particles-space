@@ -68,7 +68,7 @@ export const BLAST_GLSL = `  // Where the blast happened in the scene: at the ho
 `
 
 // The block of stepSpace's text where its loop has ended, before Expansion carries the frame's end: what a horizon
-// took, what is not moved by its own speed and what the jets' field holds the front does not move
+// took and what is not moved by its own speed the front does not move
 export const SPACE_BLAST_GLSL = `    // A blast's matter front takes along what it overtook (blastSweep, step_blast.ts)
-    if (s_blastPush > 0.0 && taken == 0 && inertial && !tied) blastSweep(was, at, kept, blastAt(vanish, worldPerPixel, pivot), light);
+    if (s_blastPush > 0.0 && taken == 0 && inertial) blastSweep(was, at, kept, blastAt(vanish, worldPerPixel, pivot), light);
 `

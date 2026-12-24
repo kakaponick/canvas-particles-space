@@ -3,8 +3,7 @@
 Every film of `films/`, one line each: what it shows, and in brackets the particle looks of craft/field.md
 it uses (`node scripts/films.mjs list` names them all with the models that made them). Take from the
 nearest the settings of its law; the film's shape comes from your idea (films.md, "Start from the idea").
-Bring an older film's values to today's knobs after reading the traps of each key's section (a `jetLength`
-past the camera's distance throws the jets past it as streaks).
+Bring an older film's values to today's knobs after reading the traps of each key's section.
 
 One ability each:
 
@@ -73,9 +72,6 @@ One law each, popular science in Russian, each with a frame of its own (the grad
   blast's dust and fronts alone).
 - `standoff.js`: Expansion against the pull along one narrow current seen from the side, marks where the two
   are even, the frame's black lifted to a pale sea green (stream past one way, a ring of matter in orbit).
-- `spin_cycle.js`: Magnetic Field's jets with Field Lines drawn over them, the hole held low by the camera's
-  head, a sentence climbing the funnel's wall, the jet seen down its barrel, the spin slowed until the jets
-  die (leave a disc in two jets).
 - `far_side.js`: a neutron star's portrait from 33 Schwarzschild radii through a long lens, the camera moved
   by `blackHoleSize`: drawn as a plain ball its hot spot sets, with its own gravity bending its light the
   spot stays on the face, and squeezed it shows all of its surface at once, a counter of the share that

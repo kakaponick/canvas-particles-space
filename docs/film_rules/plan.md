@@ -113,9 +113,6 @@ film mode's later rounds'.
   naming where it is written; words a face lacks letters for are a note (`noteShapeFaces`). A shape the viewer
   writes in the film mode is made then (`setOverrides`), and a film in the page's scene has the page make its
   shapes (`sceneHooks.makeShapes`).
-- **The jets' tables are read before the first frame** (`filmJetKinds`, `readJetField`): every kind of
-  Magnetic Field the film names, all five spins of each. A film in the page's scene has the page read a kind
-  the first time a frame names it, a second or two later.
 
 ## The opening and the look
 

@@ -42,7 +42,6 @@ import { readMagnetosphereTable, showsTwistedStar } from '../lib/magnetosphere_l
 import { readRemnantTable } from '../lib/remnant_load'
 import { readSmaaTables } from '../lib/smaa_load'
 import { readMergerPhases } from '../lib/merger_load'
-import { readJetField } from '../lib/jet_load'
 import { drawnInLook, shapeLookKey } from '../lib/shape_spec'
 import { setShapeProblem } from '../store/shape_problem_store'
 import { createPastPace, followPast } from '../lib/past_pace'
@@ -206,7 +205,6 @@ const LOAD_NAMES = {
   planet: 'the planet\'s map',
   magnetosphere: 'the magnetosphere',
   merger: 'the merger\'s tables',
-  jets: 'the jets',
   shape: 'a shape',
   programs: 'what was turned on'
 } as const
@@ -493,11 +491,6 @@ function ParticleCanvas () {
     let smoothShown = false
     let idleTimer = 0
     let mergerPhasesAsked = false
-    // The kinds of the jets' field whose tables have been asked for, those that could not be read, and the
-    // kind Magnetic Field named at the last frame
-    const jetsAsked = new Set<number>()
-    const jetsFailed = new Set<number>()
-    let jetKindNamed = 0
     // The shapes whose places are being made, and the title's look (shapeLookKey) each one made was drawn in:
     // words are drawn anew when the look changes, a path or a picture (ANY_LOOK) never
     const shapesAsked = new Map<string, Promise<void>>()
@@ -774,20 +767,6 @@ function ParticleCanvas () {
         mergerPhasesAsked = true
         const loaded = startSceneLoad(LOAD_NAMES.merger)
         readMergerPhases().then(phases => { if (!disposed) scene.setMergerPhases(phases) }, () => { mergerPhasesAsked = false }).finally(loaded)
-      }
-      // The jets' tables of the kind Magnetic Field names are read the first time it names it (jet_load.ts).
-      // Tables that could not be read are asked for again when Magnetic Field next comes to their kind:
-      // asking every frame would flood the network
-      const jetKind = Math.round(state.magnet)
-      if (jetKind !== jetKindNamed) {
-        jetKindNamed = jetKind
-        for (const kind of jetsFailed) jetsAsked.delete(kind)
-        jetsFailed.clear()
-      }
-      if (jetKind > 0 && !jetsAsked.has(jetKind)) {
-        jetsAsked.add(jetKind)
-        const loaded = startSceneLoad(LOAD_NAMES.jets)
-        readJetField(jetKind).then(field => { if (!disposed) scene.setJetField(field) }, () => { jetsFailed.add(jetKind) }).finally(loaded)
       }
       askShape(state.shapeA)
       askShape(state.shapeB)

@@ -61,8 +61,7 @@ ${GAS.glsl}  const int GAS_SIDE = ${GAS_SIDE};
   }
 
   // Whether it is bound to the main hole (boundTo), whose shadow's radius is "shadow" in scene units: the disc's
-  // gas is what the hole holds, and what flies off for good (a jet's gas the field let go, a torn star's that
-  // escapes) is no disc's
+  // gas is what the hole holds, and what flies off for good (a torn star's that escapes) is no disc's
   bool gasBound (vec3 from, vec3 velocity, float shadow) {
     return boundTo(from, velocity, shadow * s_holeMass, lightIn(s_holeDepth / s_focal), vec3(s_spinRight, -s_spinUp, -s_spinToward), s_holeLift);
   }
@@ -243,7 +242,7 @@ ${GAS_GLSL}
     gl_PointSize = 2.0;
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     // Matter born in orbit and a torn star's debris, which stepSpace moves, while the main hole holds it
-    // (gasBound): not the flight, what the jets' field holds, what lives on the sheet or what a shape holds
+    // (gasBound): not the flight, what lives on the sheet or what a shape holds
     if (!isGas(a_place) || isClaimed(a_look)) return;
     vec3 from;
     vec3 velocity;

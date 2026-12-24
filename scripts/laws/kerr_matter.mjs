@@ -580,4 +580,46 @@ export default function kerrMatter ({ law }, m) {
     t.near('the star 2 of the second hole\'s r_s from it, after a moment, its r_s', passed(2), 2, 0.01)
     t.above('the star 1 of them from it is taken and made anew far off, its r_s', passed(1), 4)
   })
+
+  law('A disc\'s gas is what its hole holds: energy per mass under 1, as on every circular orbit and below the escape speed, and not what flies off for good; the disc\'s heat, its census and its push read only that', t => {
+    // boundTo and energySq read in Node as the step's text has them, round a hole of r_s 1 with light 1 whose
+    // spin (its axis times its chi) is "spin" along z, at Gravity `gravity`
+    const step = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
+    const read = readGlsl(cutFunction(step, 'boundTo', ['energySq']).text)
+    const shadow = m.units.SHADOW_RADII
+    const { STEP_SLOTS, STEP_VECTOR_COUNT } = m.field_step
+    const at = (r, radial, around, light = 1, spin = 0, gravity = 1) => {
+      const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
+      numbers[STEP_SLOTS.gravityStrength] = gravity
+      const [held, energy] = read({ r, radial, around, shadow, light, spin }, 'vec3 from = vec3(r, 0.0, 0.0); vec3 velocity = vec3(radial, around, 0.0); float held = float(boundTo(from, velocity, shadow, light, vec3(0.0, 0.0, spin), 0.0)); float energy = energySq(from, r, shadow, velocity, light, 0.0);', ['held', 'energy'], { u_step: numbers })
+      return { held: held > 0.5, energy }
+    }
+    // Round a spinning hole the energy is Kerr's (kerrHeld), alpha gamma and the turn of space times the
+    // angular momentum, omega L: at 2 r_s, spin 0.9, going round at 0.85 c by its own clock (w), alpha gamma is
+    // 0.925 and omega L 0.089, so it is bound going against the spin and not going with it
+    t.is('at 2 r_s, 0.85 c round a hole of no spin, bound', at(2, 0, 0.85).held, true)
+    t.is('the same against a spin of 0.9, bound (0.836)', at(2, 0, -0.85, 1, 0.9).held, true)
+    t.is('the same with it, not (1.014)', at(2, 0, 0.85, 1, 0.9).held, false)
+    // With no pull the hole holds all of it, as Frame Drag's gate keeps its turn of space to Gravity above 0
+    t.is('the same at Gravity 0, held: no pull throws nothing out', at(2, 0, 0.85, 1, 0.9, 0).held, true)
+    // A circular orbit's speed by its own clock, in light's: u^2 = r_s / (2 r - 3 r_s)
+    const circular = r => Math.sqrt(1 / (2 * r - 3))
+    const last = at(3, 0, circular(3))
+    t.near('the last stable orbit\'s energy squared, 8/9', last.energy, 8 / 9, 1e-12)
+    t.is('the last stable orbit, bound', last.held, true)
+    for (const r of [5, 20, 300]) t.is(`a circular orbit at ${r} r_s, bound`, at(r, 0, circular(r)).held, true)
+    // Straight out, the escape speed is u^2 = r_s / r
+    for (const r of [2, 20, 300]) {
+      const escape = Math.sqrt(1 / r)
+      t.near(`at ${r} r_s at the escape speed, energy squared 1`, at(r, escape, 0).energy, 1, 1e-12)
+      t.is(`at ${r} r_s at 0.99 of it, bound`, at(r, 0.99 * escape, 0).held, true)
+      t.is(`at ${r} r_s at 1.01 of it, not`, at(r, 1.01 * escape, 0).held, false)
+    }
+    t.is('matter flung straight out at 50 r_s at half light\'s speed, not bound', at(50, 0.5 / Math.sqrt(0.75), 0).held, false)
+    t.is('with no pull (no light) everything is', at(50, 5, 0, 0).held, true)
+    // Who reads it: the heat of the step, and the gas's census and its meeting through gasBound
+    t.is('the step\'s disc heat warms only what boundTo holds', (step.match(/if \(boundTo\([^;]*\)\) \{\s*shown \*= heated\(/g) ?? []).length, 1)
+    t.is('the step meets the gas only where gasBound holds', (step.match(/!gasBound\(from, velocity, shadow\)\) return gas;/g) ?? []).length, 1)
+    t.is('the census counts only what gasBound holds', (m.field_step.gasCensusVertexShaderSource.match(/!gasBound\(from, velocity, shadow\)\) return;/g) ?? []).length, 1)
+  })
 }

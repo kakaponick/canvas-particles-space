@@ -23,7 +23,7 @@ at 200 000 (`696304c`). Matter's rows are at Orbit Birth or a sheet share of 0.3
 | | Collisions 0, Orbit Drag 0, placed on the main thread | 459 | 0.23 s | 1.04 s, 0.68 of it the placing |
 | | Collisions 0, Orbit Drag 0.001 | 12 172 | 0.91 s | 4.87 s |
 | | Orbit Scatter 0.5 | 7 240 | 0.59 s | 2.90 s |
-| | Pull Falloff 4, Jet Length 4 | | 1.11 s | 5.98 s |
+| | Pull Falloff 4, Orbit Reach 4 | | 1.11 s | 5.98 s |
 | **Matter on the sheet is born at its age** | Orbit Drag 0.01 | 1 699 | 0.26 s | |
 | | Orbit Drag 0, the defaults, circles placed on the main thread | the flight's | 0.26 s | 1.56 s, 1.13 of it the main thread |
 | | Orbit Drag 0.001 | 16 990 | 1.66 s | 8.79 s |
@@ -126,7 +126,7 @@ while the driver compiled the past's program, and a MiB a frame none of 50 ms in
 - **Placing comes in slices** of `PLACE_SLICE_MS` (`particle_canvas.tsx`), a film's render `PLACE_WORK` a slice
   (`carryPast` in `film_render.ts`), counted in the law's evaluations (`orbitSpent`, 50 to 130 ns each on the RTX
   machine's CPU). Working out a class's kind (`orbitKind`, `sheetKind`) is 19 to 62 ms of the law's work round a
-  spin and 290 ms at Pull Falloff 4 with Jet Length 4, whose 5 120 cells each trace an orbit: in one task, placing
+  spin and 290 ms at Pull Falloff 4 with Orbit Reach 4, whose 5 120 cells each trace an orbit: in one task, placing
   and kinds held the page at 3 to 6 frames a second.
 
 **Open.** Pull Falloff 12 at the defaults with matter in orbit, 1.3 million steps, was not timed (some 100 s at

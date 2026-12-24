@@ -223,7 +223,7 @@ export function stepField (gl, opts = {}) {
     frameScale: 1, time: 0, speed: 0, width: 1280, height: 720, focal: 1000, vanishX: 640, vanishY: 360, holeX: 640, holeY: 360,
     holeRadius: R, captureRadius: R / SHADOW_RADII, gravityReach: 5 * R, holeDepth: 1000, holeWorldX: 0, holeWorldY: 0, holeWorldZ: 1000,
     gravityInertia: 0, gravityFarClock: opts.farClock ?? 0, gravityStrength: 1, light: LIGHT0, gravityFalloff: 2, farZ: 2000, gravityRelativity: opts.relativity ?? 1,
-    fieldOrbit: 1, fieldOrbitRadius: opts.radius ?? 4, fieldOrbitSpread: 0.3, fieldOrbitThick: 0, fieldOrbitScatter: 0, jetLength: 12.9, orbitSense: 1, fieldViscosity: 0, particleSize: 2, particleSizeMin: 1,
+    fieldOrbit: 1, fieldOrbitRadius: opts.radius ?? 4, fieldOrbitSpread: 0.3, fieldOrbitThick: 0, fieldOrbitScatter: 0, orbitReach: 12.9, orbitSense: 1, fieldViscosity: 0, particleSize: 2, particleSizeMin: 1,
     baseBrightness: 1, maxOpacity: 1, opacityScale: 1, revealRadius: Infinity, swirlZ: -1
   }, opts.engine
     ? {
@@ -349,13 +349,9 @@ export function stepField (gl, opts = {}) {
   const sumsTarget = target(units.gasSums, SIDE + 2, SIDE)
   const meansTarget = target(units.gasMeans, SIDE * 2, SIDE)
   // Stand-ins for the textures the step's other samplers read, each on its own unit: a sampler left at unit 0
-  // beside one of another kind there (the jets' table is a 3D texture) makes WebGL refuse every draw with
-  // INVALID_OPERATION, which the step's last check reads as error 1282
+  // beside one of another kind there makes WebGL refuse every draw with INVALID_OPERATION, which the step's last
+  // check reads as error 1282
   for (const unit of [units.shadowShape, units.shapePlaces, units.shapeTally, units.rayImage, units.lightTime]) target(unit, 1, 1)
-  gl.activeTexture(gl.TEXTURE0 + units.jetTable)
-  gl.bindTexture(gl.TEXTURE_3D, gl.createTexture())
-  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-  gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
   const collisions = opts.collisions ?? (aim ? 0 : 4)
   const pressure = opts.pressure ?? 0
   gl.useProgram(census)
@@ -380,7 +376,6 @@ export function stepField (gl, opts = {}) {
   gl.uniform1i(at('u_rayImage'), units.rayImage)
   gl.uniform1i(at('u_lightTime'), units.lightTime)
   gl.uniform1i(at('u_gasMeans'), units.gasMeans)
-  gl.uniform1i(at('u_jetTable'), units.jetTable)
   gl.uniform4fv(at('u_ride'), packedNumbers(step.RIDE_FLOATS, step.fillRide, opts.sheet ? 1 : 0, 0, 0, 1))
   // The main hole's well on the sheet: its throat one radius out (Well Width 1), as deep as a radius; and the
   // equator the sheet's places run along in the scene (--equator), the plane across the line of flight a hole

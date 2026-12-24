@@ -97,7 +97,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
       title: 'Sheet Marks',
       icon: DraftingCompass,
       help: 'Light\'s path, axis, rings, field lines',
-      on: state => state.lightPath > 0 || state.lightPathStraight > 0 || state.spinAxisLine > 0 || state.dragRings > 0 || (state.fieldLines > 0 && state.magnet > 0),
+      on: state => state.lightPath > 0 || state.lightPathStraight > 0 || state.spinAxisLine > 0 || state.dragRings > 0 || (state.fieldLines > 0 && state.neutronStar > 0),
       turn: { key: 'lightPath', on: 1, also: ['lightPathStraight', 'spinAxisLine', 'dragRings', 'fieldLines'] }
     }
   ],

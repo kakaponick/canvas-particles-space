@@ -151,10 +151,9 @@ and a loop of a count it knows out again for each pass. Slots are counted offlin
   records (a quarter to a sixtieth of theirs, the same share over 1 200 steps as over 120). fxc's seconds and slots
   by variant: every gate off (the defaults) 15.3, 6 724; a shape 19.9, 7 303; a spin 24.3, 8 599; the sheet 27.9,
   8 306; a growing space 35.9, 9 790; a pair (its spin with it) 81.3, 13 879; every gate on 214.2, 21 830.
-- **The laws the defaults leave off and no gate takes out cost a second.** Orbit birth, the jets' hold, the blast's
-  sweep and a star's tearing, their bodies emptied in the defaults' variant, take its cold compile from 16.3 s to
-  15.3 (orbit birth alone 16.0, the jets 15.7); a gate of theirs would cost a scene that turns one on a variant's
-  compile of 15 s and more, so they stay in the text.
+- **The laws the defaults leave off and no gate takes out cost under half a second.** Orbit birth, the blast's sweep
+  and a star's tearing, their bodies emptied in the defaults' variant, take its cold compile from 15.7 s to 15.3; a
+  gate of theirs would cost a scene that turns one on a variant's compile of 15 s and more, so they stay in the text.
 - **The plan**: the composite's variants by its effects wait until the step's defaults compile faster than the
   composite's (`docs/composite_cost.md`).
 - **Kerr's law written out once.** A loop over the holes runs to `holes`, a count the compiler is not told, so it

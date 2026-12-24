@@ -56,16 +56,14 @@ export const FIELD_CLAIM_FLOAT = 9
 export const FIELD_RUSHED_FLOAT = 22
 
 // What a particle is, which is the loop of the step that moves it: the flight, matter in orbit, a torn
-// star's debris, what lives on the sheet, what the jets' field holds ('line'), what a shape
-// holds. fieldKind tells which from a record
-export const FIELD_KINDS = ['flight', 'orbit', 'debris', 'sheet', 'line', 'shape'] as const
+// star's debris, what lives on the sheet, what a shape holds. fieldKind tells which from a record
+export const FIELD_KINDS = ['flight', 'orbit', 'debris', 'sheet', 'shape'] as const
 export type FieldKind = typeof FIELD_KINDS[number]
 
 // The marks the step's shader tells a kind by, as it writes them into the record: the speed share of what
-// lives on the sheet and the most of what the magnetic field holds, and the least claim of a shape
-// (SHEET_PLACE, LINE_PLACE and CLAIMED of KINDS_GLSL below, written from these)
+// lives on the sheet, and the least claim of a shape (SHEET_PLACE and CLAIMED of KINDS_GLSL below, written from
+// these)
 export const SHEET_SHARE = -2
-const LINE_SHARE = -3
 const CLAIMED = 1
 
 // The marks of a past run in passes (redrawStands in step_birth.ts) on the speed share of the flight's matter, which is 1 at least
@@ -80,15 +78,13 @@ export const STREAM_KEPT_FROM = 2 ** 15
  * The kind of the particle whose record holds the speed share `share` and the claim `claim`: the one
  * reading of a kind off a record outside the shader. A shape's claim comes first (it holds flight and orbit
  * alike, their speed share kept); above 0 the share is the flight's, 0 is matter born in orbit, at
- * SHEET_SHARE it lives on the sheet, at LINE_SHARE and below the magnetic field holds it (matter in orbit or
- * debris, lowered by that much), and what is left below 0 is debris.
+ * SHEET_SHARE it lives on the sheet, and what is left below 0 is debris.
  */
 export function fieldKind (share: number, claim: number): FieldKind {
   if (claim >= CLAIMED) return 'shape'
   if (share > 0) return 'flight'
   if (share === 0) return 'orbit'
   if (share === SHEET_SHARE) return 'sheet'
-  if (share <= LINE_SHARE) return 'line'
   return 'debris'
 }
 
@@ -106,12 +102,8 @@ export const KINDS_GLSL = `  // The speed share of matter born in orbit, and of 
   // The speed share that marks a particle living on the sheet (stepSheet): its place is then where it stands
   // in the main hole's equator, in the hole's radii, and its speed is in those radii per 60 Hz frame
   const float SHEET_PLACE = ${SHEET_SHARE.toFixed(1)};
-  // What the speed share of matter in orbit or from a torn star is lowered by while the jets' field holds
-  // it (jetHolds, where the simulation's flow carries it), so each stays what it was when the field lets it
-  // go: at or below this, the field holds it. It is made anew past Jet Length
-  const float LINE_PLACE = ${LINE_SHARE.toFixed(1)};
   // The speed shares of the gas lie above this and up to 0: 0 is matter born in orbit and -1 a torn star's
-  // debris; below it are what lives on the sheet and what the jets' field holds
+  // debris; below it is what lives on the sheet
   const float GAS_LEAST = -1.5;
   // A claim a shape has on a particle is this plus its rank along the shape's curve, which lies in [0, 1):
   // the field's particles hold NO_CLAIM there
@@ -124,9 +116,8 @@ export const KINDS_GLSL = `  // The speed share of matter born in orbit, and of 
   const float STREAM_KEPT_FROM = ${STREAM_KEPT_FROM.toFixed(1)};
 
   // The kinds, by the speed share: the flight (above 0, its own share of the flight speed), matter born in orbit,
-  // a torn star's debris (below 0 and above the line's, not the sheet's), what lives on the sheet, what the jets'
-  // field holds (matter in orbit or debris lowered by LINE_PLACE), and the gas, which Collisions and Pressure
-  // move: what was born in orbit or torn from a star while the jets' field does not hold it
+  // a torn star's debris (below 0, not the sheet's), what lives on the sheet, and the gas, which Collisions and
+  // Pressure move: what was born in orbit or torn from a star
   bool isFlight (vec4 place) {
     return place.w > 0.0;
   }
@@ -134,13 +125,10 @@ export const KINDS_GLSL = `  // The speed share of matter born in orbit, and of 
     return place.w == ORBIT_PLACE;
   }
   bool isDebris (vec4 place) {
-    return place.w < 0.0 && place.w > LINE_PLACE && place.w != SHEET_PLACE;
+    return place.w < 0.0 && place.w != SHEET_PLACE;
   }
   bool isSheet (vec4 place) {
     return place.w == SHEET_PLACE;
-  }
-  bool onLine (vec4 place) {
-    return place.w <= LINE_PLACE;
   }
   bool isGas (vec4 place) {
     return place.w <= 0.0 && place.w > GAS_LEAST;
@@ -148,11 +136,6 @@ export const KINDS_GLSL = `  // The speed share of matter born in orbit, and of 
   // The share of the flight speed it flies at: its own for the flight, 0 for what does not fly
   float flightShare (vec4 place) {
     return max(place.w, 0.0);
-  }
-  // What the jets' field took hold of ("tied") or let go: its speed share lowered by LINE_PLACE while held,
-  // given back as it lets go, so it is again what it was
-  void holdOnLine (inout vec4 place, bool tied) {
-    if (tied != onLine(place)) place.w += tied ? LINE_PLACE : -LINE_PLACE;
   }
 
   // The flight's matter in a past run in passes: what goes its cycle (unmarked), what is kept (STREAM_KEPT times

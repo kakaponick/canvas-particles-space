@@ -24,8 +24,6 @@ import { readRemnantTable } from './remnant_load'
 import type { Remnant } from './remnant_fit'
 import { readMergerPhases } from './merger_load'
 import type { MergerPhases } from './merger_fits'
-import { filmJetKinds, readJetField } from './jet_load'
-import type { JetField } from './jet_table'
 import { makeShapeTable } from './shape_table'
 import { filmShapes } from './film'
 import { SHAPE_KEYS, type ShapeTable } from './shape_spec'
@@ -283,14 +281,12 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   let magnetosphere: Magnetosphere | null = null
   let remnant: Remnant | null = null
   let mergerPhases: MergerPhases | null = null
-  const jetFields: JetField[] = []
   const shapeTables = new Map<string, ShapeTable>()
   const handOver = (target: Scene) => {
     if (planetMap) target.setPlanetMap(planetMap)
     if (magnetosphere) target.setMagnetosphere(magnetosphere)
     if (remnant) target.setRemnant(remnant)
     if (mergerPhases) target.setMergerPhases(mergerPhases)
-    for (const field of jetFields) target.setJetField(field)
     for (const [written, table] of shapeTables) target.setShape(written, table, true)
   }
   try {
@@ -316,9 +312,6 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     if (paired) remnant = await readRemnantTable()
     // And the merger's phases (merger_load.ts), so every render of it rings with the model's from its first frame
     if (paired) mergerPhases = await readMergerPhases()
-    // The jets' tables of every kind of field the film names (jet_load.ts)
-    const jetTracked = plan.tracks.filter(track => track.key === 'magnet' && track.target === 'settings').flatMap(track => track.values)
-    for (const kind of filmJetKinds(plan.settings.magnet, jetTracked)) jetFields.push(await readJetField(kind))
     // Every shape the film writes, its words in the film's title look, so no frame waits for one
     // (shape_table.ts); made in turn and kept in the order written, so every render hands them over alike
     for (const [written, where] of filmShapes(plan)) {

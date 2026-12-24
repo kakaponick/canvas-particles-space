@@ -6,10 +6,9 @@ import { discHeatPeak } from './disc_heat'
 import { type RingEnergy, clearRingEnergy } from './ring_energy'
 import { nextRandom, type Random } from './random'
 import { createGridSettings, type GridSettings } from './space_grid'
-import { createJetStep, type JetField, type JetStep, JET_KINDS, jetLayer, jetSlice, jetSpinPair, type JetSpinPair } from './jet_table'
 import { EXPANSE_MIDDLE, EXPANSE_SIDE, SPEED_LEAST, SPEED_MOST, speedTail } from './step_bounds'
 import {
-  REFERENCE_FPS, SHADOW_RADII, CRITICAL_IMPACT, GROWN_MOST, PHOTON_SPHERE, THORNE_SPIN, growthOf, noReturn, spunGrowth, turnaroundLift, turnaroundRadius,
+  REFERENCE_FPS, SHADOW_RADII, CRITICAL_IMPACT, GROWN_MOST, PHOTON_SPHERE, growthOf, noReturn, spunGrowth, turnaroundLift, turnaroundRadius,
   type World
 } from './units'
 import { STAR_TABLE } from './tidal_debris'
@@ -197,10 +196,6 @@ export interface StepSettings extends Record<StepCopy, number> {
   pairSecondPush: number
   pairSecondCapture: number
   pairSecondTop: number
-  // The jets' field round the main hole (jetHolds in step_jet.ts): its numbers (u_jet), and its table, a
-  // kind's at every spin, on two textures of its own
-  jet: JetStep
-  jetField: JetField | null
   // Only particles within this distance of the explosion are drawn (the blast's matter front): in space from
   // the blast's place at the hole's depth, in CSS pixels there
   revealRadius: number
@@ -1363,21 +1358,20 @@ export interface HoleSwirls {
   gravity: number
   spinLength: number
 }
-// What layHoleSwirl keeps from one frame to the next (scene.ts's own): whether the ring was fed, the jets' clock
+// What layHoleSwirl keeps from one frame to the next (scene.ts's own): whether the ring was fed
 export interface SwirlHeld {
   ringWasFed: boolean
-  fieldTime: number
 }
 
-// The step's numbers: the ring's feed, gravity, the swirl, the jets, the last orbits and the equator, worked out
+// The step's numbers: the ring's feed, gravity, the swirl, the last orbits and the equator, worked out
 // from the holes' pulls (layHolePulls); the frame is told whether the ring is fed or cleared. Allocates nothing
 export function layHoleSwirl (
   settings: StepSettings, world: World, frame: { ringClear: boolean, ringFed: boolean }, own: SwirlHeld,
-  ringEnergy: RingEnergy, jetHeld: (JetField | null)[], jetPair: JetSpinPair, equator: Float64Array,
-  clocks: { frameScale: number, state: SimulationSettings }, flown: { horizon: number, massShare: number }, camera: PullsCamera,
+  ringEnergy: RingEnergy, equator: Float64Array,
+  clocks: { state: SimulationSettings }, flown: { horizon: number, massShare: number }, camera: PullsCamera,
   pulls: HolePulls, record: HoleSwirls
 ) {
-  const { frameScale, state } = clocks
+  const { state } = clocks
   const { horizon, massShare } = flown
   const { sceneRight, sceneUp, sceneToward, spin, secondRight, secondUp, secondToward, companionSpin } = camera
   const { lighter, spaceRate, secondLength } = pulls
@@ -1420,32 +1414,8 @@ export function layHoleSwirl (
   settings.swirlX = swirlHeld ? swirlX / swirlLength : 0
   settings.swirlY = swirlHeld ? swirlY / swirlLength : 0
   settings.swirlZ = swirlHeld ? swirlZ / swirlLength : -1
-  // The jets' field round the hole (jetHolds in step_jet.ts) stands about the swirl's axis, the disc's own,
-  // the way the disc turns, and is read from the table of the kind Magnetic Field names at the spin along
-  // that axis, against the disc's turn below 0. Its time runs as the hole's own clock: light crosses r_g
-  // in light / r_g of a 60 Hz frame, light the world's (lightIn in step_laws.ts). No pull, no field
-  const jetSpin = Math.min(spinLength, THORNE_SPIN)
+  // How far the spin's axis stands along the swirl's, as a cosine; 0 with no spin
   const spinAlongSwirl = spinLength > 0 ? (sceneRight * settings.swirlX - sceneUp * settings.swirlY - sceneToward * settings.swirlZ) / spinLength : 0
-  const jet = settings.jet
-  const jetKind = Math.round(state.magnet)
-  const jetLight = settings.light
-  const gravitational = 0.5 * horizon * settings.holeMass / SHADOW_RADII
-  if (jetLight > 0 && gravitational > 0) own.fieldTime += frameScale * jetLight / gravitational
-  // A spin the kind's tables do not cover (jetSpinPair: one whose table is missing) holds nothing
-  const jetField = jetKind > 0 && jetKind < JET_KINDS.length ? jetHeld[jetKind] : null
-  if (jetField) jetSpinPair(jetField, jetSpin * spinAlongSwirl * (state.orbitalStrength < 0 ? -1 : 1), jetPair)
-  jet.on = gravity > 0 && horizon > 0 && jetField !== null && jetPair.covered ? 1 : 0
-  settings.jetField = jet.on > 0 ? jetField : null
-  if (jetField && jet.on > 0) {
-    const slice = jetSlice(jetField, own.fieldTime)
-    jet.low = jetLayer(jetField, jetPair.low, slice)
-    jet.high = jetLayer(jetField, jetPair.high, slice)
-    jet.mix = jetPair.mix
-    jet.inner = jetField.inner
-    jet.outer = jetField.outer
-    jet.most = 1 + 1 / state.jetLoading
-    jet.shape = state.jetShape
-  }
   // The last stable orbit of a disc round each hole (lastOrbit in kerr_orbit.ts), the inner edge of its heat:
   // of an orbit about the swirl's axis going the way Orbital Force turns, whose tilt from the spin's axis is
   // the spin's share along the swirl, as a cosine
@@ -1562,8 +1532,6 @@ export function createStepSettings (state: StepCopied, ringEnergy: RingEnergy | 
     pairSecondPush: 0,
     pairSecondCapture: 0,
     pairSecondTop: 1,
-    jet: createJetStep(),
-    jetField: null,
     revealRadius: 0,
     revealX: 0,
     revealY: 0,

@@ -5,11 +5,11 @@
 // in step for good, a ring that breathed in and out with no end (Orbit Drag 0, Orbit Spread 0, Thickness 0.5:
 // its counts by height 8 to 18 standard deviations apart at any two times on the step's model, 10.12.2026).
 //
-// Where the step moves it by gravity alone, round one hole that neither spins nor moves, with no gas and no
-// jets' field (Orbit Drag 0, orbitPlaced), the main thread places it at its age (placeOrbit): its orbit, a plane
+// Where the step moves it by gravity alone, round one hole that neither spins nor moves, with no gas
+// (Orbit Drag 0, orbitPlaced), the main thread places it at its age (placeOrbit): its orbit, a plane
 // one under the step's own law (the pull falling by Pull Falloff, relativity's term, Far Clock's pace), is a
 // one-dimensional integral between its turning points, and it stands at an age even over its turn, with the
-// turn of its long axis even too where the orbit does not close. What a horizon takes or Jet Length makes anew
+// turn of its long axis even too where the orbit does not close. What a horizon takes or Orbit Reach makes anew
 // is made anew in its band at once, so a slot that can be born on an orbit that stays ends on one; where none
 // stays (Pull Falloff 3 and up, where no circle is stable), a slot holds each orbit as long as it lasts, at an
 // age even over that span. Elsewhere the card carries it (orbitSpan): its births spread over the past's steps
@@ -93,13 +93,13 @@ let span = 0
 export function orbitKind (step: StepSettings, work = Infinity) {
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
   if (!(step.fieldOrbit > 0) || !(step.gravityStrength > 0) || !(step.holeRadius > 0) || !placed) return ORBIT_NONE
-  // A second hole, the gas, the jets' field and a growing space (the growth's push and carry, E40) each move it by a
+  // A second hole, the gas and a growing space (the growth's push and carry, E40) each move it by a
   // law the step alone holds, and so does a spin off nature's knobs; at them Kerr's integrals place it (E13e)
   const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0
-  if (step.companionRadius > 0 || step.jetField !== null || step.fieldCollisions > 0 || step.fieldPressure > 0 || step.holeLift > 0) return ORBIT_WHOLE
+  if (step.companionRadius > 0 || step.fieldCollisions > 0 || step.fieldPressure > 0 || step.holeLift > 0) return ORBIT_WHOLE
   if (spinning && !kerrExact(step)) return ORBIT_WHOLE
   const now = [step.holeDepth, step.focal, step.holeRadius, step.holeMass, step.gravityFalloff, step.gravityStrength, step.light,
-    step.gravityRelativity, step.gravityFarClock, step.captureRadius, step.jetLength, step.fieldOrbitRadius, step.fieldOrbitSpread, step.fieldOrbitThick,
+    step.gravityRelativity, step.gravityFarClock, step.captureRadius, step.orbitReach, step.fieldOrbitRadius, step.fieldOrbitSpread, step.fieldOrbitThick,
     step.fieldOrbitScatter, step.orbitSense, step.fieldOrbit, step.holeWorldX, step.holeWorldY, step.holeWorldZ, step.swirlX,
     step.swirlY, step.swirlZ, step.farZ, step.fieldViscosity, Math.hypot(step.holeVelX, step.holeVelY, step.holeVelZ), edgePull(step),
     step.spinRight, step.spinUp, step.spinToward, step.frameDrag, step.frameDragFalloff]
@@ -167,8 +167,8 @@ let rel = 0
 let clockShare = 0
 let rs = 0
 let capture = 0
-// Where the class's matter is made anew going out: Jet Length in space, SHEET_ESCAPE Disc Reaches on the sheet
-let jetReach = 0
+// Where the class's matter is made anew going out: Orbit Reach in space, SHEET_ESCAPE Disc Reaches on the sheet
+let madeAnew = 0
 let inner = 0
 let outer = 0
 let lowest = 0
@@ -193,18 +193,18 @@ const angles = new Float64Array(NODES)
 const radii = new Float64Array(NODES)
 const LO = 0
 const HI = 1
-// 1 where it stays, 0 where it does not, GONE where Jet Length makes it anew where it is born
+// 1 where it stays, 0 where it does not, GONE where Orbit Reach makes it anew where it is born
 const STAYS = 2
 const GONE = -1
 const OUT = 3
 const MOMENTUM = 4
 
-// A class's law, kept while the other's is laid: n, A, light, rel, clockShare, rs, capture, jetReach, closed,
+// A class's law, kept while the other's is laid: n, A, light, rel, clockShare, rs, capture, madeAnew, closed,
 // staying, longest
 const LAW = 14
 const laws = [new Float64Array(LAW), new Float64Array(LAW)]
 function keep () {
-  laws[cls].set([n, A, light, rel, clockShare, rs, capture, jetReach, closed ? 1 : 0, staying, longest, ka, kRs, kAxis])
+  laws[cls].set([n, A, light, rel, clockShare, rs, capture, madeAnew, closed ? 1 : 0, staying, longest, ka, kRs, kAxis])
 }
 function use (c: number) {
   if (c === cls) return
@@ -217,7 +217,7 @@ function use (c: number) {
   clockShare = law[4]
   rs = law[5]
   capture = law[6]
-  jetReach = law[7]
+  madeAnew = law[7]
   closed = law[8] === 1
   staying = law[9]
   longest = law[10]
@@ -294,7 +294,7 @@ export function prepareOrbits (step: StepSettings) {
   clockShare = light > 0 ? step.gravityFarClock : 0
   rs = heavy / SHADOW_RADII
   capture = step.captureRadius * unit
-  jetReach = step.jetLength * radius
+  madeAnew = step.orbitReach * radius
   inner = Math.max(step.fieldOrbitRadius - 0.5 * step.fieldOrbitSpread, 0)
   outer = Math.max(step.fieldOrbitRadius + 0.5 * step.fieldOrbitSpread, inner)
   lowest = step.captureRadius * BIRTH_OFF_CAPTURE + BIRTH_CAPTURE_PAD
@@ -811,13 +811,13 @@ function bornFrom (ua: number, angle: number, height: number, us: number) {
 }
 
 // The orbit from a turning point at r0 moving round at v0 into `path`: the other end it reaches, the capture
-// or Jet Length where it goes on to them, and whether it stays between two turning points
+// or Orbit Reach where it goes on to them, and whether it stays between two turning points
 function trace (r0: number, v0: number) {
   const L2 = r0 * r0 * v0 * v0
   path[MOMENTUM] = r0 * v0
   path[LO] = r0
   path[HI] = r0
-  if (!(r0 < jetReach)) {
+  if (!(r0 < madeAnew)) {
     path[STAYS] = GONE
     return
   }
@@ -845,8 +845,8 @@ function trace (r0: number, v0: number) {
     path[STAYS] = radialSq(r0 * (1 + 1e-4), r0, L2) < 0 && radialSq(r0 * (1 - 1e-4), r0, L2) < 0 ? 1 : 0
     return
   }
-  // Outward to Jet Length, inward to the capture: the first radius where its speed from the radius is gone
-  const end = out > 0 ? jetReach : capture
+  // Outward to Orbit Reach, inward to the capture: the first radius where its speed from the radius is gone
+  const end = out > 0 ? madeAnew : capture
   const most = Math.abs(Math.log(end / r0))
   let before = 0
   let turn = -1
@@ -950,7 +950,7 @@ function * orbitPlaced (step: StepSettings): Generator<void, boolean, void> {
     for (const far of [r0, r0 * tilt]) {
       const v = circleAt(far)
       trace(far, v * (1 + scatter))
-      reach = Math.max(reach, path[STAYS] === 1 ? path[HI] : jetReach)
+      reach = Math.max(reach, path[STAYS] === 1 ? path[HI] : madeAnew)
       trace(far, v * (1 - scatter))
       reach = Math.max(reach, path[STAYS] === 1 ? path[HI] : far)
       if (scatter === 0) {
@@ -972,7 +972,7 @@ function * orbitPlaced (step: StepSettings): Generator<void, boolean, void> {
 /**
  * The longest time of the class at the numbers prepareOrbits laid, by the far camera's clock in 60 Hz frames:
  * the longest of SAMPLES births' own, each its turn between its turning points where it stays and otherwise the
- * time it lasts until a horizon takes it or Jet Length makes it anew (a circle that does not stay, which the
+ * time it lasts until a horizon takes it or Orbit Reach makes it anew (a circle that does not stay, which the
  * card leaves by its rounding, ROUNDING e-folds of its going off); the turn of the circle at its band's outer
  * edge; and the time Orbit Drag `viscosity` takes to wind it in from there, 1 / (2 pi Orbit Drag) of those turns.
  */
@@ -1072,7 +1072,7 @@ export function prepareSheet (step: StepSettings) {
   clockShare = light > 0 ? step.gravityFarClock : 0
   rs = step.holeMass / SHADOW_RADII
   capture = sheetBottom(step)
-  jetReach = SHEET_ESCAPE * Math.max(step.gridRideReach, 3)
+  madeAnew = SHEET_ESCAPE * Math.max(step.gridRideReach, 3)
   // Round the spin's part along the sheet's normal, Kerr's law in its equator (sheetFall), whose births go round
   // the way Orbital Force turns: about the normal's other way at Orbit Sense 1 (sheetBorn)
   const spin = sheetSpinOf(step)
@@ -1391,7 +1391,7 @@ export function placeOrbit (field: ParticleField, i: number, seed: number, out: 
 function aged (i: number, seed: number) {
   word = placedWord(i, seed)
   let r0 = 0
-  // A class that can stay ends on an orbit that stays: what a horizon takes or Jet Length makes anew is born
+  // A class that can stay ends on an orbit that stays: what a horizon takes or Orbit Reach makes anew is born
   // again in its band, until it is born on one. One that cannot holds each orbit for as long as it lasts
   if (staying === 0 && cellSums[cls][CELL_COUNT - 1] > 0) {
     drawHeld()

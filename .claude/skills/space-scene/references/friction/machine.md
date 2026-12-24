@@ -178,11 +178,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   as held.
 - Where: `drop` in `scripts/worktree.mjs` (its header gives the steps meanwhile).
 
-### A GRMHD library's snapshots, fetched through the machine's link (2026-12-09)
-- Missing: the averages (3.1 GB of 1 456 snapshots in `C:/Users/kakaponick/grmhd_cache`) where the next
-  agent can reach them, and SANE 0, -0.5 and -0.94's tables (some 82 GB left to fetch).
-- Where: `scripts/jet_table/fetch.py` (its head says how to run it), `scripts/jet_table/build.py`.
-
 ### A check that gave its verdict and then failed on its browser's folder (2026-12-08)
 - Missing: `bench.mjs`, `step_pair.mjs`, `measure.mjs` and the film server opening their browsers through
   `chrome.mjs`, which leaves a profile it cannot remove instead of throwing.

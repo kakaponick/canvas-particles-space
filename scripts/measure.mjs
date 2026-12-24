@@ -190,7 +190,7 @@ async function openBrowser () {
   return { send, evaluate, close }
 }
 
-const KINDS = ['flight', 'orbit', 'debris', 'sheet', 'line', 'shape']
+const KINDS = ['flight', 'orbit', 'debris', 'sheet', 'shape']
 // How many particles of every kind stand nearer the main hole than the distances' first end (--from)
 const nearer = measure => measure.field.distances === null ? 'no hole' : String(KINDS.reduce((total, kind) => total + measure.field.distances.nearer[kind], 0))
 const line = measure => [

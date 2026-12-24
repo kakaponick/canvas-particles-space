@@ -70,14 +70,12 @@ export default function measure ({ law }, m) {
 
   law('A particle\'s kind is read off its record, and the kinds add up to the particles', t => {
     // What the step writes for each: a share of the flight speed above 0; 0 born in orbit; -1 torn from a
-    // star; -2 on the sheet; lowered by 3 while the magnetic field holds it, from orbit and from debris; a
-    // shape's claim of 1 and over, whatever the share it keeps
+    // star; -2 on the sheet; a shape's claim of 1 and over, whatever the share it keeps
     const written = [
       ['flight', 1, 0], ['flight', 1.7, 0], ['flight', 99, 0], ['flight', 0.001, 0.5],
       ['orbit', 0, 0], ['orbit', 0, 0.9999],
       ['debris', -1, 0],
       ['sheet', -2, 0],
-      ['line', -3, 0], ['line', -4, 0],
       ['shape', 1.3, 1], ['shape', 0, 1.5], ['shape', -1, 1.9999]
     ]
     for (const [kind, share, claim] of written) t.is(`a share of ${share} with a claim of ${claim} is ${kind}`, fieldKind(share, claim), kind)
@@ -318,8 +316,8 @@ export default function measure ({ law }, m) {
       place: place.map((x, axis) => hole[axis] + x * RS * PER_PIXEL),
       speed: velocity.map((v, axis) => v * LIGHT * PER_PIXEL + moving[axis])
     }))
-    // Matter in orbit, the flight and a line's beside them are not the debris
-    const others = [{ share: 0, place: records[0].place, speed: records[4].speed }, { share: 1.2, place: records[0].place }, { share: -3, place: records[0].place }]
+    // Matter in orbit, the flight and what lives on the sheet beside them are not the debris
+    const others = [{ share: 0, place: records[0].place, speed: records[4].speed }, { share: 1.2, place: records[0].place }, { share: -2, place: [2, 0, 0] }]
     const step = stepOf({ at: hole, moving })
     const { debris } = measured(step, recordsOf([...records, ...others])).field
     const energies = pieces.map(([place, velocity]) => energyOf(place, velocity))

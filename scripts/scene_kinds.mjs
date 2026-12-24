@@ -39,10 +39,10 @@ const LAWS = {
   'matter: the field as it is born, its newborn\'s past carried by their fall or placed in the stream\'s state, and the step\'s numbers, the flows, the blast': [
     'particle_simulation.ts', 'newborn_fall.ts', 'newborn_swirl.ts', 'orbit_age.ts', 'flows.ts', 'blast.ts'
   ],
-  'the step: its runner and its variants by the laws a scene runs, its numbers, a particle\'s record and chance, its laws and Kerr\'s, its loops, the gas, the jets\' field and its table, its light': [
+  'the step: its runner and its variants by the laws a scene runs, its numbers, a particle\'s record and chance, its laws and Kerr\'s, its loops, the gas, its light': [
     'field_feedback.ts', 'step_gates.ts',
     'step_numbers.ts', 'step_record.ts', 'step_chance.ts', 'step_laws.ts', 'step_bounds.ts', 'step_bodies.ts', 'step_expansion.ts', 'step_kerr.ts', 'step_kerr_grown.ts', 'step_pair.ts', 'step_pair_kerr.ts', 'step_pair_boost.ts', 'step_pair_whirl.ts', 'step_stream.ts', 'step_space.ts', 'step_space_clock.ts', 'step_space_whirl.ts', 'step_space_past.ts', 'step_space_carry.ts', 'step_space_pair.ts', 'step_sheet.ts',
-    'step_gas.ts', 'step_jet.ts', 'jet_table.ts', 'step_blast.ts', 'step_birth.ts', 'step_light.ts', 'step_space_light.ts', 'step_ring.ts'
+    'step_gas.ts', 'step_blast.ts', 'step_birth.ts', 'step_light.ts', 'step_space_light.ts', 'step_ring.ts'
   ],
   'the picture of matter: a particle\'s stroke, the lines': ['step_mcvittie.ts', 'step_past.ts', 'step_retarded.ts', 'step_disc.ts', 'step_seen.ts', 'step_stroke.ts', 'stroke_shaders.ts', 'line_shaders.ts'],
   'light: one shift of light, the lens, the disc, the ring, a black body, a blast\'s echo': [

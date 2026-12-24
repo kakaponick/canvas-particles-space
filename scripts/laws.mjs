@@ -81,14 +81,14 @@ import { KEPT, heldAt, keep, keptFile, keptRun, openWork, readsOf, recordReads, 
 
 // The subjects, a file of scripts/laws/ each by its name, in the order their laws are printed
 const SUBJECTS = ['stars', 'pair', 'ringing', 'merger', 'rays', 'kerr', 'light_front', 'measure', 'sheet_measure', 'sheet_matter', 'sheet_light', 'mirrors',
-  'bodies', 'heat', 'field', 'gates', 'birth', 'flight', 'blast', 'jets', 'kerr_matter', 'light', 'ends', 'world', 'waves', 'flows', 'echo', 'echo_first', 'finish', 'sky', 'nebula', 'fall']
+  'bodies', 'heat', 'field', 'gates', 'birth', 'flight', 'blast', 'kerr_matter', 'light', 'ends', 'world', 'waves', 'flows', 'echo', 'echo_first', 'finish', 'sky', 'nebula', 'fall']
 
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [
   'units', 'orbiters', 'companion', 'ringdown', 'ring_modes', 'camera_wave', 'kerr_shadow', 'kerr_trace', 'disc_trace', 'disc_kerr', 'disc_heat', 'ray_image', 'lens_trace', 'blast_echo', 'light_front', 'photons',
   'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure', 'scene', 'hole_stead', 'space_grid', 'sheet_kerr', 'sheet_light',
   'webgl_shaders', 'screen_shaders', 'field_step', 'black_body', 'shift_light', 'star_surface', 'marks_program', 'magnetosphere', 'magnetosphere_table', 'base_speed',
-  'field_feedback', 'jet_table', 'step_jet', 'simulation_specs', 'beams', 'photon_program', 'kerr_orbit', 'composite_shader', 'newborn_fall', 'newborn_swirl',
+  'field_feedback', 'simulation_specs', 'beams', 'photon_program', 'kerr_orbit', 'composite_shader', 'newborn_fall', 'newborn_swirl',
   'step_laws', 'step_kerr', 'step_birth', 'step_sheet', 'pair_metric', 'orbit_age', 'merger_fits', 'merger_attach', 'merger_ring', 'merger_phases', 'tidal_debris', 'flows',
   'remnant_fit', 'remnant_table', 'last_stretch', 'blast_echo_moving', 'pair_clock', 'camera_pose', 'grade', 'composite_film', 'blast', 'cosmic_clock', 'light_time', 'step_retarded', 'texture_units',
   'line_shaders', 'step_chance', 'step_gates', 'step_shape', 'shape_census', 'preset_scenes', 'nebula', 'composite_sky', 'falling_camera', 'falling_spin', 'fall_light', 'descent_camera', 'descent_look', 'scroll_motion', 'camera_hand'

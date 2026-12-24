@@ -16,9 +16,8 @@ what it sets.
   (`blackHoleFollowing` off). A scene is a law's starting point, written with no frame drawn: sweep its
   amounts at your framing before a film stands on it.
   - Matter: `Accretion Ring` (Inertia and Orbital Force close a ring, black-hole.md; seconds of warm-up),
-    `Gas Disc` (matter in orbit as a gas, with its heat), `Relativistic Jets` (a MAD's jets and the field's
-    lines), `Tidal Disruption`, `Star Rosette` (the orbiting stars' precession), `Traced Disc` (`flowTrace`),
-    `Spiral Galaxy` (three flows, two of them arms).
+    `Gas Disc` (matter in orbit as a gas, with its heat), `Tidal Disruption`, `Star Rosette` (the orbiting stars'
+    precession), `Traced Disc` (`flowTrace`), `Spiral Galaxy` (three flows, two of them arms).
   - Light: `Einstein Ring` (the lens over a nebula, the camera circling), `Above the Horizon`, `Sky over a Spinning Hole` and `Inside the Horizon`
     (the sky from a camera hovering over the horizon and from one falling inside it, camera.md), `Reflection Nebula` (dust lit by the
     stars inside it, alone), `Photon Ring` (close up, fed by infall),

@@ -77,7 +77,7 @@ pre: { neutronSurface: 1, neutronHeat: 4500, neutronTurn: 0.05, neutronBend: 0, 
 to: { neutronStar: [0, 0.4, 1], neutronSurface: 4, neutronHeat: 5800, lensingFormed: 0, ringFormed: 0, ...cam(10, -25, 8, 6) }
 
 // Magnetic loops: its field standing over it in arches. Away: fieldLines: 0
-pre: { magnet: 0, fieldLineCount: 9, fieldLineFeet: 2, fieldLineLength: 26, fieldLineColor: '#ffe6c4', neutronTilt: 40 },
+pre: { fieldLineCount: 9, fieldLineFeet: 2, fieldLineLength: 26, fieldLineColor: '#ffe6c4', neutronTilt: 40 },
 to: { fieldLines: 0.8, ...cam(13, -10, 9, 8) }
 
 // Red giant: the star swollen and cooled
@@ -115,7 +115,7 @@ pre: { planetSurface: 2, planetMass: 0, planetSunX: 1.2, planetSunY: 0.4, planet
 to: { planet: 1, blackHoleSize: 9, ...cam(4.5, 0, 8, 8) }
 
 // Flight near light speed: the sky streaming past the ship. Away: lightEnergy: 0
-pre: { fieldEnabled: true, fieldOrbit: 0, magnet: 0, baseSpeed: 0.05, numParticles: 45000, lightEnergy: 0, trailIntensity: 0.08 },
+pre: { fieldEnabled: true, fieldOrbit: 0, baseSpeed: 0.05, numParticles: 45000, lightEnergy: 0, trailIntensity: 0.08 },
 to: { lightEnergy: 1.4, baseSpeed: 0.9, lensingFormed: 1, ringFormed: 1, blackHoleSize: 3, ...cam(14, -4, 5, 10) }
 ```
 

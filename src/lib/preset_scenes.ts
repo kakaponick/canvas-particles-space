@@ -82,46 +82,6 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       lightEnergy: 1.2
     }
   },
-  // A magnetically arrested disc round a hole near its fastest spin: the simulation's field throws the thick
-  // disc's gas out in two jets along the spin's axis, which lies across the frame, with the field's lines
-  // drawn over them. Jet Length, where the jets end, lies past the frame: across it, a jet ends inside the
-  // picture unless Jet Length is past 1.4 times the camera's distance (89 radii at this size on 16:9, 122 on
-  // 2.45:1; knobs/particles.md, "Magnetic field"), and its end is a crescent cut across the jet. The disc is seen
-  // edge on, its near side in front of the shadow; the exposure is lowered half a stop so that disc, the
-  // brightest gas, is a small white core and the jets, at nature's beaming, keep their colour out to the
-  // frame's edge
-  {
-    id: 'relativistic-jets',
-    name: 'Relativistic Jets',
-    group: 'Matter',
-    description: 'A fast-spinning hole throws two jets out of a thick disc, along its magnetic field',
-    sets: {
-      blackHoleSize: 1,
-      blackHoleSpin: 0.998,
-      spinTilt: 90,
-      spinAxis: 90,
-      orbitalSpinFollowCurve: 0,
-      baseSpeed: 0,
-      numParticles: 60000,
-      fieldOrbit: 1,
-      fieldOrbitRadius: 2.5,
-      fieldOrbitSpread: 2.5,
-      fieldOrbitThick: 1,
-      fieldViscosity: 0.02,
-      fieldCollisions: 3,
-      fieldOrbitHeat: 1,
-      magnet: 2,
-      jetLength: 200,
-      trailIntensity: 0.08,
-      fieldLines: 1,
-      fieldLineLength: 60,
-      ringSpinFollow: 1,
-      starsBrightness: 0.35,
-      cameraYaw: 0,
-      cameraPitch: 12,
-      gradeExposure: -0.5
-    }
-  },
   // Three stars on long ellipses whose passes lie inside the tidal radius: each is torn into a fifth of the
   // field where it came apart, and the debris, a gas, winds into the disc the hole already holds
   {

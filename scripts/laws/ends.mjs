@@ -262,4 +262,25 @@ export default function ends ({ law }, m) {
     t.near('the glow\'s room at Halo Streak\'s top, CSS pixels', 2 * defaults.titleHaloRadius * specs.titleStreak.max,
       2 * specs.titleHaloRadius.max * defaults.titleStreak, 1e-9)
   })
+
+  law('Orbit Reach\'s top is where a float stops telling a move at light\'s speed in a 60 Hz frame from its place to a hundredth, at the default size; the step makes matter in orbit anew past it in one place', t => {
+    // Matter flung out at light's speed takes a whole frame in one piece far out; its place is a float of the
+    // scene's coordinates, worst along the line of sight away from the camera, where the hole's depth adds to it
+    const step = frameOf(m, {}).step
+    const worldPerPixel = step.holeDepth / step.focal
+    const radius = step.holeRadius * worldPerPixel
+    const light = m.particle_simulation.fieldLight(step) * worldPerPixel
+    // The most a move can lose to the rounding of its end: half the gap between two floats there, a float
+    // keeping 24 bits
+    const lost = distance => {
+      const place = Math.fround(Math.abs(step.holeWorldZ) + distance * radius)
+      return 2 ** (Math.floor(Math.log2(place)) - 24) / light
+    }
+    const top = specs.orbitReach.max
+    t.near('light\'s move in a 60 Hz frame at the default size, hole radii', light / radius, 0.25, 1e-9)
+    t.below('the most of the move a float loses at the top', lost(top), 0.01)
+    t.above('the most it loses at a twentieth past the top and on', Math.max(lost(top * 1.05), lost(top * 1.5)), 0.01)
+    const text = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
+    t.is('the step\'s tests of a distance against it', (text.match(/> s_orbitReach \* radius/g) ?? []).length, 1)
+  })
 }

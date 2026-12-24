@@ -361,7 +361,7 @@ async function owed (from, to) {
     // a law), and the bundle's files where the bundle's code moved
     const bundled = src && (!names || await codeMoved(before, root, entryOf('.', names), root))
     const lawFiles = changed.filter(file => ['scripts/laws.mjs', 'scripts/laws_kept.mjs', 'scripts/lab/mirrors.js'].includes(file) ||
-      ['scripts/laws/', 'scripts/mirrors/', 'scripts/ringdown/', 'scripts/magnetosphere/', 'scripts/remnant/', 'public/jets/'].some(place => file.startsWith(place)) ||
+      ['scripts/laws/', 'scripts/mirrors/', 'scripts/ringdown/', 'scripts/magnetosphere/', 'scripts/remnant/'].some(place => file.startsWith(place)) ||
       (bundled && (lawInputs ? lawInputs.includes(file) : file.startsWith('src/'))))
     if (lawFiles.length > 0) owe('pnpm test', `${lawFiles.slice(0, 4).join(', ')}${lawFiles.length > 4 ? ` and ${lawFiles.length - 4} more` : ''}: ${lawFiles.length === 1 ? 'a law\'s or a module the laws bundle' : 'laws\' or modules the laws bundle'}`)
 

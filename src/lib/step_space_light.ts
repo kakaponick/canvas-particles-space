@@ -133,9 +133,9 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       }
     }
     // Matter in orbit that the nearer hole holds (boundTo) is a disc's gas, as hot as a disc is at its
-    // distance from that hole; what the jets' field holds, and what flies off for good (a jet's matter the
-    // field let go, a torn star's that escapes), shines by its own motion alone
-    if (orbiting && !tied && hasHole && s_fieldOrbitHeat > 0.0) {
+    // distance from that hole; what flies off for good (a torn star's that escapes) shines by its own motion
+    // alone
+    if (orbiting && hasHole && s_fieldOrbitHeat > 0.0) {
       bool cooler = hasSecond && length(at - second) < length(at - hole);
       vec3 off = at - (cooler ? second : hole);
       vec3 beside = kept - bodyVel(cooler ? 1 : 0);

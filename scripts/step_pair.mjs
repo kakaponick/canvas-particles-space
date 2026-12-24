@@ -37,8 +37,11 @@
 // whether a text writes what the page's writes to the card compiler's rounding, the law's own answer to a
 // rounding of what it is handed. A step variant (step_gates.ts) is read so against the whole text: the page built
 // with VITE_STEP_WHOLE=1 (`VITE_STEP_WHOLE=1 npx vite build`), the variant's text from `step_hash.mjs --text
-// --gates <sum>` (docs/step_cost.md). A scene that stars orbit in, or whose field is off, makes no step this
-// reads: its first draw of a feedback is another program's.
+// --gates <sum>` (docs/step_cost.md). Of the page's feedbacks it reads the frame's step alone (isStep), so a scene that
+// stars orbit in, whose trails write feedbacks of their own, is read as any; one whose field is off makes no step.
+// Where a law cut out reads apart within the nudge, whether a law moved is read off the texts: diff the two with their
+// comments out, and each line left is one that ran on the cut law's 0. A control with that 0 written into the text before
+// settles nothing: ANGLE kept the blocks behind it, their uniforms still live, and it read apart as well.
 // --show prints the first n records this build writes a float that is no number in, beside the other text's of the same
 // step, and the no-numbers are counted by the float of a record: a scratch text writing a stroke's factors into a record's
 // floats no frame reads back names the factor that went infinite. The records come step by step from step 0, each headed
@@ -254,6 +257,17 @@ function pairInPage () {
     offsets: null,
     beyond: 0,
     recordsBeyond: 0
+  }
+  // Whether a program is the frame's step: a trail's pieces, their sums and a blast's front write feedbacks too, and the
+  // newborn's past steps on a text of its own, round a loop (u_steps)
+  const steps = new WeakMap()
+  const isStep = program => {
+    if (!program) return false
+    if (!steps.has(program)) {
+      const text = vertexOf.get(program) ?? ''
+      steps.set(program, text.includes('place = a_place;') && !text.includes('uniform uint u_steps;'))
+    }
+    return steps.get(program)
   }
   let stepping = null
   let count = 0
@@ -508,7 +522,7 @@ function pairInPage () {
     pair.steps++
     // What the step compared held, by the marks of a particle's kind (KINDS_GLSL in step_record.ts), so a
     // scene meant to try a loop shows that it did
-    const held = pair.held = { flight: 0, orbit: 0, debris: 0, sheet: 0, line: 0, shape: 0, strokes: 0, front: 0, crossing: 0, shifted: 0, deposits: 0 }
+    const held = pair.held = { flight: 0, orbit: 0, debris: 0, sheet: 0, shape: 0, strokes: 0, front: 0, crossing: 0, shifted: 0, deposits: 0 }
     const perParticle = made.stride / 4
     const { v_place: place, v_look: look, v_style: style, v_deposit: deposit } = made.offsets
     for (let at = 0; at < words; at += perParticle) {
@@ -516,9 +530,8 @@ function pairInPage () {
       if (floats.page[at + look + 1] >= 1) held.shape++
       else if (share > 0) held.flight++
       else if (share === 0) held.orbit++
-      else if (share === -1) held.debris++
       else if (share === -2) held.sheet++
-      else held.line++
+      else held.debris++
       const opacity = floats.page[at + style + 1]
       if (opacity !== 0) held.strokes++
       if (opacity < 0) held.front++
@@ -540,7 +553,7 @@ function pairInPage () {
     real.end.call(this)
     const stepped = stepping === this
     stepping = null
-    if (!stepped) return
+    if (!stepped || !isStep(this.getParameter(this.CURRENT_PROGRAM))) return
     pair.seen++
     if (!pair.on || busy || count === 0) return
     busy = true
@@ -629,8 +642,8 @@ async function same (otherFile) {
       const own = median(read.ownMs)
       const others = median(read.otherMs)
       console.log(`${label}  ${read.particles} particles, ${read.steps} steps on ${card}`)
-      const { flight, orbit, debris, sheet, line, shape, strokes, front, crossing, shifted, deposits } = read.held
-      console.log(`  the last step held: the flight ${flight}, in orbit ${orbit}, debris ${debris}, on the sheet ${sheet}, on a line of the magnetic field ${line}, in a shape ${shape}; strokes ${strokes}, in front of the holes ${front}, crossing ${crossing}, their light shifted ${shifted}; light left in a ring ${deposits}`)
+      const { flight, orbit, debris, sheet, shape, strokes, front, crossing, shifted, deposits } = read.held
+      console.log(`  the last step held: the flight ${flight}, in orbit ${orbit}, debris ${debris}, on the sheet ${sheet}, in a shape ${shape}; strokes ${strokes}, in front of the holes ${front}, crossing ${crossing}, their light shifted ${shifted}; light left in a ring ${deposits}`)
       if (read.unmatched.length > 0) console.log(`  uniforms one text keeps and the other does not, left at 0: ${read.unmatched.join(', ')}`)
       if (read.unsteady > 0) console.log(`  the page's own program, run again, wrote other bytes in ${read.unsteady} steps: this card does not repeat itself`)
       for (const record of read.shown ?? []) console.log(`  a record holding no number, step ${record.step}, its record from float ${record.at}:\n    this build  ${record.page.join(' ')}\n    the other   ${record.other.join(' ')}`)

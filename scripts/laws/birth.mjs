@@ -2493,10 +2493,10 @@ export default function birth ({ law, waiting }, m) {
     return Uint8Array.from(rows)
   }
 
-  law('Matter in orbit asks a past of its own, and the field\'s is the longer of its two classes\': none where it is placed at its age (Orbit Drag 0, one hole that does not move, no gas or jets\' field, every orbit within the field, a spin at nature\'s knobs alone), ORBIT_SPANS of its longest time where the card carries it, and the falls with a spin off nature\'s knobs, a second hole, the gas or the jets\' field', t => {
+  law('Matter in orbit asks a past of its own, and the field\'s is the longer of its two classes\': none where it is placed at its age (Orbit Drag 0, one hole that does not move, no gas, every orbit within the field, a spin at nature\'s knobs alone), ORBIT_SPANS of its longest time where the card carries it, and the falls with a spin off nature\'s knobs, a second hole, the gas or the jets\' field', t => {
     const { ORBIT_PLACED, ORBIT_CARRIED, ORBIT_WHOLE, ORBIT_SPANS, orbitKind, orbitSpan } = m.orbit_age
     // At Pull Falloff 4 and Base Speed 0.148 the flight's crossings are a tenth of the falls
-    const flight = { gravityFalloff: 4, baseSpeed: 0.148, jetLength: 10, fieldCollisions: 0 }
+    const flight = { gravityFalloff: 4, baseSpeed: 0.148, orbitReach: 10, fieldCollisions: 0 }
     const scenes = [
       [{ fieldViscosity: 0 }, ORBIT_PLACED], [{ fieldViscosity: 0.01 }, ORBIT_CARRIED], [{ fieldViscosity: 0, fieldOrbitScatter: 0 }, ORBIT_CARRIED],
       [{ blackHoleSpin: 0.5 }, ORBIT_WHOLE], [{ fieldCollisions: 1 }, ORBIT_WHOLE], [{ companionSize: 0.3 }, ORBIT_WHOLE],
@@ -2527,12 +2527,12 @@ export default function birth ({ law, waiting }, m) {
     // Some 8 to 32 turns of the longest orbit each class holds, with Orbit Drag 0 and no gas: the defaults; a ring of tilted
     // circles that went round in step when born at once; a band across the last stable orbit, whose inner births
     // a horizon takes until they are born on one that stays; and Pull Falloff 4, where no orbit stays and each
-    // lasts its while, until a horizon takes it or Jet Length (4 radii, inside the band's outer edge) makes it anew
+    // lasts its while, until a horizon takes it or Orbit Reach (4 radii, inside the band's outer edge) makes it anew
     const scenes = [
       [{ fieldViscosity: 0 }, 3000],
       [{ fieldViscosity: 0, fieldOrbitSpread: 0, fieldOrbitThick: 0.5, fieldOrbitScatter: 0 }, 1900],
       [{ fieldViscosity: 0, fieldOrbitRadius: 1.3, fieldOrbitSpread: 1, fieldOrbitScatter: 0.1 }, 2300],
-      [{ fieldViscosity: 0, gravityFalloff: 4, jetLength: 4, fieldOrbitScatter: 0.1 }, 2600],
+      [{ fieldViscosity: 0, gravityFalloff: 4, orbitReach: 4, fieldOrbitScatter: 0.1 }, 2600],
       // Round Spin 0.9 (E13e): in the spin's equator, where the swirl follows the spin, and on orbits some 80 degrees
       // off it, whose planes turn about the spin's axis, where it does not
       [{ fieldViscosity: 0, blackHoleSpin: 0.9 }, 3000],

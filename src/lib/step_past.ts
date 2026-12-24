@@ -19,9 +19,8 @@
 // orbit, a hole's flight; each stands where the frame ends, as the third order has them), the exact pair's metric
 // where both holes pull (each hole's own term summed, as the step takes a pair off nature's knobs), Orbital Force's
 // medium, Inertia below 1 (no flight matter that does not keep its speed is stepped), Expansion where the camera does
-// not move with the growth (a shrinking space, a spin, a pair: nothing is stepped there), the jets' field and the
-// gas's push. Where it stops
-// holding: matter a jet holds, matter round a pair that moves within some ten times the pair's separation over its
+// not move with the growth (a shrinking space, a spin, a pair: nothing is stepped there) and the gas's push. Where
+// it stops holding: matter round a pair that moves within some ten times the pair's separation over its
 // orbit's time, and a delay past PAST_PIECES pieces a call, where the image stands where the stepped past got (not
 // measured: no tests, 13.12.2026). What nature's law would cost: the pair's orbit and the medium's flow stepped back
 // with the body, the step's whole loop run backward.

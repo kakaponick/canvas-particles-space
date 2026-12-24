@@ -37,7 +37,7 @@ the code named.
 - **F41** (`docs/scene/comoving_camera.md`): `lab.mjs hlsl`, a bench of the step under the growth, a still.
 - **G2** (`BODY_TABLE`, `tracedLook`): the second hole's lens in `bench.mjs passes`, `step_pair.mjs` and its
   compile.
-- **G18** (`jetTable`, `bloom`'s mip levels, `PhotonTables`): `lab.mjs units`, `step_pair.mjs same`, the
+- **G18** (`bloom`'s mip levels, `PhotonTables`): `lab.mjs units`, `step_pair.mjs same`, the
   bloom's bench.
 - **F42** (`ECHO_FRONT`): `lab.mjs sheet`, the front's cost against the search.
 - **E38** (`step_kerr_grown.ts`, `pairGrown`): `step_pair.mjs same` at Expansion 0, the step's cost in the
@@ -55,16 +55,8 @@ These leave nature or spend frame time, each with its yes.
 - **The particles are tracers.** They pull neither one another nor the holes; what a horizon takes is made
   anew far away; the hole's mass is Black Hole Size. A disc weighs nothing beside its hole and feeds it
   nothing a film's length could show: to the scene's precision this is nature.
-- **The jets' field is read from a simulation, not solved** (`jetHolds`, the operator's option A and rule B,
-  09.12.2026): the field, its rate and the gas's speed of a GRMHD library's MAD and SANE runs (Dhruv et al.
-  2025), averaged round the axis, hold the gas where σ is above 1, and below it the gas that leaves for good;
-  the disc's laws hold the rest. Gas that moves its own field is magnetohydrodynamics, a solver the frame has
-  no time for. What the table leaves out, with its yes, and what the σ switch does stand in
-  `docs/scene/orbit.md`.
-- **The jets' escape test has no heat and no field's share, and SANE has no tables at spins 0, −0.5 and
-  −0.94** (E11). The Bernoulli number −(h + b²/ρ) u_t + b^r b_t / (ρu^r) in place of −u_t, and those tables,
-  need the library's snapshots fetched again, some 300 GB. SANE holds matter only from spin 0.5 up, as a law
-  of `scripts/laws/jets.mjs` holds; the yes over the test in `jetHolds` (`step_jet.ts`) stands.
+- **Matter in orbit has no magnetic field, and its hole throws no jets** (the operator's word, 24.12.2026). Gas
+  that moves its own field is magnetohydrodynamics, a solver the frame has no time for.
 - **The gas has no height, no heat of its own and no map round the second hole.** Each is one more census
   pass and one more law.
 - **Matter on the sheet takes a change of the flight's push in its plane alone.** The sheet is a diagram of

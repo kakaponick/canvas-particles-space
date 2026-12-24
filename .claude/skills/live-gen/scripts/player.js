@@ -152,7 +152,7 @@ const shut = settings => new Set(s.film.check({ duration: 1, warmup: 0, settings
 // What a gate does not tell: these show nothing while the brightness over them is 0
 const DARK = [
   [/^orbit[A-Z]/, now => !now.orbitBrightness || !now.orbitCount],
-  [/^(field[A-Z]|numParticles|baseSpeed|trailIntensity|gravityStrength|gravityInertia|magnet|jetLength|lightEnergy)/, now => !now.fieldEnabled || !now.lightEnergy],
+  [/^(field[A-Z]|numParticles|baseSpeed|trailIntensity|gravityStrength|gravityInertia|orbitReach|lightEnergy)/, now => !now.fieldEnabled || !now.lightEnergy],
   [/^star(Density|Cell|sSize)/, now => !now.starsBrightness],
   [/^neutron[A-Z]/, now => !now.neutronStar]
 ]

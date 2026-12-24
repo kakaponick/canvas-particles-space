@@ -2,7 +2,7 @@
 // lines, each riding the sheet's surface as its lit lines do or standing in the sheet's own space. A line is a
 // row of the marks' table, which stands on the graphics card as a texture uploaded only when the scene changes
 // it; a frame hands each line a few uniforms and one instanced draw of its pieces and its arrowhead's two
-// barbs, and a line drawn several times round the hole (a ring's arcs, the lines of one foot of the field)
+// barbs, and a line drawn several times about an axis (a ring's arcs, the loops of one shell of a star's field)
 // is that one draw too, each copy at a turn of its own: a draw a copy was up to 96 draws for the field's
 // lines. Off (Light Path, Spin Axis Line, Drag Rings and Field Lines at 0) nothing of it is bound or drawn
 
@@ -24,8 +24,6 @@ export const MARKS_ROWS = {
   jolt: OVER_FRAME_ROWS.jolt,
   // The line's row of the table, its last point, the stretch drawn from and to (point indices)
   line: ['row', 'last', 'from', 'to'],
-  // The point whose piece is left out (-1 = none)
-  copy: ['skip', '', '', ''],
   // A star's twisted loop's light: the field at its pole over the field that resonates with its light (0 = a
   // plain line), and the row of the table that holds the loop's field along it
   glow: ['resonance', 'row', '', ''],
@@ -48,7 +46,7 @@ export const MARKS_LIGHT_ROWS = {
 export const marksVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the end of the piece, y the side
 
-  uniform highp sampler2D u_points; // a line's points a row, a line longer than a row read on into the rows after it: place on the plane and depth below the hole's, throat radii, and the length along the line to it; a star's loop's field along it in a row of its own; the rows below the pair's clock's on its texture (CLOCK_MARKS_ROW of pair_clock.ts)
+  uniform highp sampler2D u_points; // a line's points a row: place on the plane and depth below the hole's, throat radii, and the length along the line to it; a star's loop's field along it in a row of its own; the rows below the pair's clock's on its texture (CLOCK_MARKS_ROW of pair_clock.ts)
 ${declareRows(MARKS_ROWS)}
   uniform vec4 u_turns[${MAX_MARK_COPIES}];   // a copy each: the turn about the hole, round the line's own third direction, it is drawn at, as one direction (its cosine and sine); zw nothing
   uniform vec3 u_lineX;       // the line's own frame in the sheet's: its first, second and third directions (the sheet's own but for a star's dipole, whose third is its magnetic north pole)
@@ -82,7 +80,7 @@ ${SHEET_GLSL}
     float i = clamp(index, 0.0, u_line_last);
     int a = int(floor(i));
     int b = min(a + 1, int(u_line_last));
-    vec4 p = mix(texelFetch(u_points, ivec2(a % ${MARK_POINTS}, row + a / ${MARK_POINTS}), 0), texelFetch(u_points, ivec2(b % ${MARK_POINTS}, row + b / ${MARK_POINTS}), 0), i - float(a));
+    vec4 p = mix(texelFetch(u_points, ivec2(a, row), 0), texelFetch(u_points, ivec2(b, row), 0), i - float(a));
     alongAt = p.w;
     vec3 q = vec3(p.x * turn.x - p.y * turn.y, p.x * turn.y + p.y * turn.x, p.z);
     litAt = 1.0;
@@ -125,7 +123,7 @@ ${SHEET_GLSL}
     float litFirst = 1.0;
     float litSecond = 1.0;
     if (piece < last) {
-      if (piece + 1.0 <= u_line_from || piece >= u_line_to || piece == u_copy_skip) {
+      if (piece + 1.0 <= u_line_from || piece >= u_line_to) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         return;
       }
@@ -286,7 +284,6 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
       const line = marks.draws[slot]
       put4(gl, u.line, 'row', line.row, 'last', line.last, 'from', line.from, 'to', line.to)
       put4(gl, u.style, 'width', Math.max(line.width, 0), 'barb', line.arrow, 'free', line.free, 'front', front)
-      put4(gl, u.copy, 'skip', line.skip, '', 0, '', 0, '', 0)
       put4(gl, u.glow, 'resonance', line.resonance, 'row', line.glowRow, '', 0, '', 0)
       const frame = line.frame
       setUniform3f(gl, u.lineX, frame[0], frame[1], frame[2])

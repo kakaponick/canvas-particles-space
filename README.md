@@ -157,7 +157,7 @@ and meaning; `window.space.describe()` reads the same text. The groups:
 - **Presets**: **Default** is tuned for the look; **Schwarzschild** is a real non-rotating black hole as far as
   the scene shows one: a ray-traced lens and capture at the edge of the shadow; **Kerr** is the same hole spinning
   at 0.99, seen side-on. Twenty-five scenes stand under headings after them, one to a thing the engine draws:
-  Matter (Accretion Ring, Gas Disc, Relativistic Jets, Tidal Disruption, Star Rosette, Traced Disc, Spiral
+  Matter (Accretion Ring, Gas Disc, Tidal Disruption, Star Rosette, Traced Disc, Spiral
   Galaxy), Light (Einstein Ring, Photon Ring, Light Front, Bent Light, Warp Flight), Space (Gravity Well,
   Curved Space, Space Lattice, Spinning Horizon, Hubble Flow, Observable Universe), Bodies (Magnetar, Earth,
   Binary, Merger, Supernova) and Show (Title Card, Particle Figure). Over the list the card shows a still of
@@ -352,7 +352,7 @@ src/
 │   ├── particle_simulation.ts   # The particle field as it is born, and the numbers a step is given
 │   ├── field_step.ts            # The field's step, a vertex shader: its door, its main and the join of its parts
 │   ├── step_*.ts                # The step's parts: the laws, the loops (space, the sheet, a shape), the gas,
-│   │                            # the magnetic field, births, light, the stroke, its numbers and the record
+│   │                            # births, light, the stroke, its numbers and the record
 │   ├── field_feedback.ts        # The field's buffers on the graphics card, the step's pass, the ring's light
 │   ├── camera_pose.ts           # The camera: where it stands and looks
 │   ├── particle_renderer.ts     # WebGL passes: trails, particles, orbits, composite, space sheet

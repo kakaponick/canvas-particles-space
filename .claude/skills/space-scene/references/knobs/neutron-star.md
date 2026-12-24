@@ -45,10 +45,9 @@ Keys: the star `neutronStar`, `neutronSurface`; its heat `neutronHeat`, `neutron
 - The sheet is drawn over the finished frame, star included: set `gridClearing` to `neutronSurface` and
   `gridClearingEdge` a little above it to keep the lines off its face. Its well closes in a round bottom
   (space-grid.md).
-- The loops need no gas and no `magnet`: `fieldKind` "by body", the default, gives a star its dipole. A
-  magnetar seen whole: `blackHoleSize` 3.5, `neutronSurface` 1.6, `fieldLineLength` 16 (ten star radii),
-  `fieldLineFeet` 3, `fieldLineCount` 6, `blackHoleSpin` 0, `neutronTurn` 0.2, `fieldEnabled` false,
-  `ringEnabled` false (films/_lab_ keeps such scenes).
+- The loops need no gas. A magnetar seen whole: `blackHoleSize` 3.5, `neutronSurface` 1.6, `fieldLineLength` 16
+  (ten star radii), `fieldLineFeet` 3, `fieldLineCount` 6, `blackHoleSpin` 0, `neutronTurn` 0.2,
+  `fieldEnabled` false, `ringEnabled` false (films/_lab_ keeps such scenes).
 - The most twisted look: `neutronTwist` at the slider's top; past a star's largest the field is drawn at that
   largest. The loops wait a frame or two for the table the page fetches, and the caps keep the untwisted heat
   till it comes.

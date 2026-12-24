@@ -46,8 +46,8 @@
 // Matter in orbit round one hole (Orbit Birth, E13c) is here: born in its band by orbitBirth (step_birth.ts) at
 // the speed of the circle through its place (circularSpeed of step_laws.ts), it keeps all its speed, feels
 // the pull at any distance, loses its speed round the hole to Orbit Drag by the radians it turns, and is made
-// anew past Jet Length and past the camera or the far end, as stepSpace has it. Not here, and refused with
-// it: a second hole, the gas (Collisions, Pressure) and the jets' field.
+// anew past Orbit Reach and past the camera or the far end, as stepSpace has it. Not here, and refused with
+// it: a second hole and the gas (Collisions, Pressure).
 //
 // Matter on the sheet round one hole (Particles on Sheet, E13d) is here too: its place and speed in the main
 // hole's equator in the hole's radii, born in its band by sheetBorn, stepped by sheetFall's pieces (SHEET_STEPS
@@ -147,8 +147,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const sheets = step.ride > 0 && step.gravityStrength > 0 && step.holeRadius > 0
   if (sheets && (step.companionRadius > 0 || step.fieldViscosity < 0)) throw new Error('the step\'s model holds matter on the sheet round one hole')
   const orbits = step.fieldOrbit > 0 && step.gravityStrength > 0 && step.holeRadius > 0
-  if (orbits && (step.companionRadius > 0 || step.jetField !== null || step.fieldCollisions > 0 || step.fieldPressure > 0)) {
-    throw new Error('the step\'s model holds matter in orbit round one hole, with no gas and no jets\' field')
+  if (orbits && (step.companionRadius > 0 || step.fieldCollisions > 0 || step.fieldPressure > 0)) {
+    throw new Error('the step\'s model holds matter in orbit round one hole, with no gas')
   }
   const most = FIELD_STEPS * fine
   const unit = step.holeDepth / step.focal
@@ -271,10 +271,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     into.row = placed.row
   }
   // Matter in orbit: whether particle i is (ownOrbit of step_chance.ts), the swirl's axis its band lies across,
-  // and the distance past which it is made anew (Jet Length)
+  // and the distance past which it is made anew (Orbit Reach)
   const inOrbit = i => orbits && drawn(streamWord(STREAMS.orbit, i)) < step.fieldOrbit
   const swirl = [step.swirlX, step.swirlY, step.swirlZ]
-  const jetReach = step.jetLength * radius
+  const orbitReach = step.orbitReach * radius
   const { pairMotion, pairWhirled, pairField, pairOwnTime, PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FIELD_TURN, PAIR_FIELD_LAPSE } = m.pair_metric
   // A spinning pair's field where a round stands and at a piece's middle, and what a whirled piece works with
   // (stepSpace's whirled pieces, step_space_whirl.ts): the turn its ride took it by and the ride's rate of turn,
@@ -766,7 +766,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       oKept[1] = oAt[1] / awayEnd * radial + ay * share
       oKept[2] = oAt[2] / awayEnd * radial + az * share
     }
-    if (awayEnd > jetReach) return 1
+    if (awayEnd > orbitReach) return 1
     records[o] = oAt[0] + hole[0]
     records[o + 1] = oAt[1] + hole[1]
     records[o + 2] = z
@@ -1728,7 +1728,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     }
     let outside = z <= 0 || (z > farZ && kz > 0)
     if (orbiting && !outside) {
-      // Orbit Drag takes its speed round the hole by the radians it turned, and past Jet Length it is made anew
+      // Orbit Drag takes its speed round the hole by the radians it turned, and past Orbit Reach it is made anew
       const ox = x - hole[0]
       const oy = y - hole[1]
       const oz = z - hole[2]
@@ -1744,7 +1744,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         ky = oy / away * radial + ay * share
         kz = oz / away * radial + az * share
       }
-      if (away > jetReach) outside = true
+      if (away > orbitReach) outside = true
     }
     if (hasHole && !orbiting && expansion === 0) {
       const ox = x - hole[0]

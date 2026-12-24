@@ -57,7 +57,7 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
                            stars   each star's distance, speed, energy and momentum per mass, and the turning
                                    points of its orbit, nearest and farthest (null where it has none)
                            field   particles, steps and past (as readout's); kinds, how many are the flight, in orbit, debris, on the
-                                   sheet, on a line of the magnetic field, in a shape; distances, for each kind
+                                   sheet, in a shape; distances, for each kind
                                    its counts in 32 bins by the logarithm from "from" to "to" r_s (1 to 10 000)
                                    with those nearer and farther; momentum, the angular momentum of matter in
                                    orbit about the swirl's axis, summed

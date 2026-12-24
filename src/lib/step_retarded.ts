@@ -17,7 +17,7 @@
 // and the body's own geodesic stepped back over the delay in pieces everywhere else (PAST_GLSL of step_past.ts,
 // whose three facts say what the stepped past leaves out), the step's text alone (RETARDED_STEPPED_GLSL). What the
 // third order leaves out: the past's fourth order and up; in the pull, the turn of space round a spinning hole, a
-// pair's motion, Orbital Force's medium, the jets' field, Inertia below 1 and Expansion (each in the chord's speed,
+// pair's motion, Orbital Force's medium, Inertia below 1 and Expansion (each in the chord's speed,
 // none in its rate). Where it stops holding: within some 4 r_s of a hole, where on a circle of 3 r_s it leaves an
 // image 4.4 px off (0.14 px at 6 r_s; F43's size), past the time its speed could reach light's (lineReach), and over
 // a long past (Base Speed 0.3 a quarter of the hole's depth from the camera 24 px, 0.39 at the defaults;

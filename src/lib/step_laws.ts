@@ -216,8 +216,8 @@ ${GROWN_GLSL}  // A body's constants, "at" from the hole moving at "w" (the hole
   // infinitely far. Round a hole that does not spin that energy is alpha gamma (energySq), and round one
   // spinning at "spin" (its axis times its chi) Kerr's E (kerrHeld), which is alpha gamma and the turn of
   // space times its angular momentum about the axis, omega L (Bardeen, Press and Teukolsky 1972). What is not
-  // bound flies off for good. With no pull (Gravity at 0 or below) it is all taken as bound, as matter in orbit
-  // was before the jets' field could throw any out, and the turn of space is gated on the pull as Frame Drag is.
+  // bound flies off for good. With no pull (Gravity at 0 or below) it is all taken as bound, nothing throwing
+  // any out, and the turn of space is gated on the pull as Frame Drag is.
   // In a growing space (its well's "lift", wellOf) nothing past the turnaround radius is bound, nor past a lone
   // spinning hole's on its axis (s_spinReach, Kerr and de Sitter's: E38), within which, in its static frame, Xi E
   // is under its value at rest there, the root of s_spinTop, as the camera's clock counts it

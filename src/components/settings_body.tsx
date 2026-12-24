@@ -166,12 +166,6 @@ function SettingsBody () {
             <SettingSlider field="fieldPressure" />
             <SettingSlider field="fieldOrbitHeat" />
           </SettingsGroup>
-          {/* The field that lifts gas off that disc and throws it out along the axis in jets */}
-          <SettingsGroup label="Magnetic Field" quiet>
-            <SettingSlider field="magnet" />
-            <SettingSlider field="jetLoading" />
-            <SettingSlider field="jetLength" />
-          </SettingsGroup>
           <SettingsFine>
             <SettingSlider field="fieldAtHole" />
             <SettingSlider field="threeDEndFade" />
@@ -183,9 +177,7 @@ function SettingsBody () {
               <SettingSlider field="fieldOrbitThick" />
               <SettingSlider field="fieldOrbitScatter" />
               <SettingSlider field="fieldOrbitSecond" />
-            </SettingsGroup>
-            <SettingsGroup label="Magnetic Field">
-              <SettingSlider field="jetShape" />
+              <SettingSlider field="orbitReach" />
             </SettingsGroup>
           </SettingsFine>
         </SettingsSection>
@@ -1003,7 +995,6 @@ function SettingsBody () {
           </SettingsGroup>
           <SettingsGroup label="Field Lines" quiet>
             <SettingSlider field="fieldLines" />
-            <SettingSlider field="fieldKind" />
             <SettingColor field="fieldLineColor" />
           </SettingsGroup>
           <SettingsFine>
@@ -1039,8 +1030,6 @@ function SettingsBody () {
               <SettingSlider field="fieldLineFeet" />
               <SettingSlider field="fieldLineCount" />
               <SettingSlider field="fieldLineLength" />
-              <SettingSlider field="fieldLinePace" />
-              <SettingSlider field="fieldLineTwist" />
               <SettingSlider field="fieldLineWidth" />
               <SettingSlider field="fieldLineDash" />
             </SettingsGroup>

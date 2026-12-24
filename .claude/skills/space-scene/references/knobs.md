@@ -22,7 +22,7 @@ its default, nature's value or its end where the words say so (`trailIntensity` 
 | Presets | [presets.md](knobs/presets.md) | the reference presets and the scene presets; fonts, film sizes, caption places |
 | Playback | (below) | the page's own settings |
 | Camera | [three-d.md](knobs/three-d.md), [camera.md](knobs/camera.md) | its circle, head, moves and hand, the sheet as it sees it; zoom, pan, cuts, the pair it holds |
-| Particles | [particles.md](knobs/particles.md) | the flight; expansion; matter in orbit and its gas; the magnetic field's jets |
+| Particles | [particles.md](knobs/particles.md) | the flight; expansion; matter in orbit and its gas |
 | Shape | [shape.md](knobs/shape.md) | the field gathered into words, a path or a picture |
 | Particle Lighting | [lighting.md](knobs/lighting.md) | a particle's light (the gate most often missed), its redshift, Doppler and tint |
 | Black Hole | [black-hole.md](knobs/black-hole.md) | gravity on the particles and what makes a ring or a disc; capture; spin (Kerr); a white hole; where the hole rests; what stands in front of the holes |

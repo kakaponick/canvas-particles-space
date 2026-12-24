@@ -65,8 +65,8 @@ ${SPACE_CARRY_GLSL}    // Matter in orbit feels the holes at any distance: the r
     float light = lightIn(worldPerPixel);
     // The flight is the motion of the camera's and the holes' frame through the matter, so a change of it since
     // the field's last step is that frame's acceleration: what keeps its speed feels it at once as the same push,
-    // the flight's matter, matter in orbit, a torn star's and what the magnetic field holds alike, already in the
-    // speed its record keeps (flightPush, which main calls before the loop); at Inertia 0 it is the new flight's
+    // the flight's matter, matter in orbit and a torn star's alike, already in the speed its record keeps
+    // (flightPush, which main calls before the loop); at Inertia 0 it is the new flight's
     vec3 kept = inertial ? drift.xyz : flow;
     // The holes as a list, the main one first: each pulls from its place as a hole whose shadow, the measure of its
     // mass, is that wide, out to its reach, and spins at its chi about its axis as the axis stands in the scene (its
@@ -87,14 +87,6 @@ ${SPACE_CARRY_GLSL}    // Matter in orbit feels the holes at any distance: the r
     bool turns = s_gravityStrength > 0.0 && light > 0.0;
     float spins[2] = float[2](turns ? length(spinFirst) : 0.0, turns && hasSecond ? length(spinSecond) : 0.0);
     vec3 axes[2] = vec3[2](spins[0] > 0.0 ? spinFirst / spins[0] : vec3(0.0), spins[1] > 0.0 ? spinSecond / spins[1] : vec3(0.0));
-    // The jets' field round the main hole holds matter in orbit where the simulation's flow carries it (jetHolds),
-    // in the hole's own frame, about the axis the disc turns about, the way it turns: "tied" is whether it held this
-    // particle at the piece before. Its table counts lengths in the hole's G M / c^2, half its Schwarzschild radius
-    bool magnetic = jet_on > 0.0 && orbiting && hasHole;
-    bool tied = magnetic && onLine(place);
-    vec3 holeSpeed = bodyVel(0);
-    vec3 jetAxis = swirl * s_orbitSense;
-    float gravitational = 0.5 * heavy / SHADOW_RADII;
 
     // The frame is stepped in pieces, each a half kick, the move at the speed it leaves, and a half kick with the pull where the move
     // ended, which is the pull the next piece starts from: so each round of the loop works the pull out once, closes the piece before
@@ -179,41 +171,6 @@ ${SPACE_PAIR_GLSL}    float lived = 0.0;
         vec3 swept = turnAbout(from, axes[k], turning[k]);
         at = centres[k] + swept;
         if (inertial) kept = turnAbout(kept, axes[k], turning[k]);
-      }
-
-      // Where the jets' field holds it (sigma above 1, or below it the table's gas that leaves for good, or
-      // past the table's reach on a line it held it to), the field moves it at the gas's speed there, by the
-      // far camera's clock, with nothing of its own: the table's speed holds the pull, the turn of space and
-      // the field's push already. A piece carries it no farther than FIELD_PIECE of its distance from the
-      // hole. Matter nearer a second hole is that hole's
-      if (magnetic) {
-        vec3 from = at - centres[0];
-        vec3 own = kept - holeSpeed;
-        vec3 moving;
-        bool nearerSecond = hasSecond && dot(at - centres[1], at - centres[1]) < dot(from, from);
-        if (!nearerSecond && jetHolds(from, jetAxis, gravitational, light, tied, own, moving)) {
-          tied = true;
-          nearMain = true;
-          kept = own + holeSpeed;
-          beside = false;
-          if (left <= 0.0) break;
-          moving += holeSpeed;
-          float piece = left;
-          float bound = FIELD_PIECE * length(from) / max(length(moving), 0.000001);
-          if (i < pieces - 1) piece = min(left, bound);
-          else rushed = max(left - bound, 0.0);
-          moveFrom = at;
-          at += moving * piece;
-          // What it lets go of keeps the speed it had, with no half kick owed it, and no piece of a spinning
-          // hole is open
-          closeSpan = -1.0;
-          opened[0] = false;
-          opened[1] = false;
-          lived += piece;
-          left -= piece;
-          continue;
-        }
-        tied = false;
       }
 
       // What the holes do to it where it stands: the pull along the distance and Orbital Force's medium, moving
@@ -335,11 +292,10 @@ ${SPACE_RING_GLSL}
     // Matter in orbit loses angular momentum to Orbit Drag round the nearer hole, a drag nature has not: its
     // speed round that hole falls by Orbit Drag of itself for each radian it turns, so it spirals in over
     // 1 / (2 pi Orbit Drag) turns and what it lost goes nowhere; a disc's own viscosity is the gas's
-    // (Collisions, gasMeet), which carries it outward. What the jets' field holds loses none.
-    // Matter in orbit and in a jet is made anew past Jet Length, the one boundary of both
+    // (Collisions, gasMeet), which carries it outward. Matter in orbit is made anew past Orbit Reach
     if (orbiting && hasHole) {
       bool bySecond = hasSecond && dot(at - second, at - second) < dot(at - hole, at - hole);
-      if (s_fieldViscosity > 0.0 && !tied) {
+      if (s_fieldViscosity > 0.0) {
         vec3 outward = at - (bySecond ? second : hole);
         float away = length(outward);
         if (away > 0.000001) {
@@ -350,15 +306,13 @@ ${SPACE_RING_GLSL}
           kept = outward * radial + around * max(1.0 - s_fieldViscosity * turned, VISCOUS_KEEP);
         }
       }
-      if (length(at - hole) > s_jetLength * radius) {
+      if (length(at - hole) > s_orbitReach * radius) {
         did.reborn = 1;
         return;
       }
     }
 
     place.xyz = at;
-    // What the field took hold of or let go this step
-    holdOnLine(place, tied);
     // However slow, the speed is kept: a body at rest in a pull falls. A floor that let go of a speed under a
     // hundredth of a unit a second froze what stood where the pull gives less than that a frame, and by the
     // frame's length: the far end of Size 44 at Depth 0 stood still at 60 Hz and fell at 10 Hz (docs/scene.md,
