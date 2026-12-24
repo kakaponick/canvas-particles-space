@@ -377,6 +377,7 @@ src/
 │   ├── base_speed.ts            # Base Speed range and the scroll dial
 │   ├── scroll_motion.ts         # How everything the wheel moves goes to its goal, as Lenis scrolls
 │   ├── panel_scroll.ts          # The same for every list of the page that scrolls
+│   ├── value_scroll.ts          # The same for the value of a slider
 │   ├── frame_pacing.ts          # Keeps a one-off stall from making the scene jump
 │   ├── random.ts                # Seeded random generator of a scene
 │   ├── scene_api.ts             # window.space: the scene for agents and the console

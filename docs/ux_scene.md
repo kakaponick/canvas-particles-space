@@ -115,7 +115,8 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
 - **Everything the wheel moves goes one way** (`scroll_motion.ts`), Lenis's: a turn of the wheel moves a goal, and each
   frame covers the same share of what is left to it by the clock, e times less every sixth of a second, so notches run
   into one motion at any frame rate. The zoom, the slide, the speed, the hole's size, the descent and its look, a film's
-  zoom and every list of the page that scrolls (`panel_scroll.ts`, one listener for all) take it from there: a new thing
+  zoom, a slider's value (`value_scroll.ts`: through what lies between its steps, landing on one; a count goes at once) and
+  every list of the page that scrolls (`panel_scroll.ts`, one listener for all) take it from there: a new thing
   the wheel moves takes `createScroller` and never writes on the event. A frame of no time moves nothing, a press ends
   it, a finger is not eased, and reduced motion has it at once.
 - **The wheel over the scene zooms the camera toward the pointer** (`aimZoom`), by e^(-pixels / 450), a

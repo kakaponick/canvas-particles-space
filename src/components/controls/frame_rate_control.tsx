@@ -41,6 +41,7 @@ function FrameRateSlider () {
       max={AUTO_POSITION}
       step={1}
       curve={TRACK_CURVE}
+      whole
       formatValue={formatPosition}
       onChange={(position) => setFrameRateCap(position >= AUTO_POSITION ? 0 : position)}
       resetValue={AUTO_POSITION}

@@ -123,6 +123,7 @@ const SliderRow = memo(function SliderRow (props: SettingSliderProps) {
       max={max}
       step={step}
       curve={curve}
+      whole={spec.unit === 'count'}
       formatValue={format}
       speakValue={speak}
       description={hint}

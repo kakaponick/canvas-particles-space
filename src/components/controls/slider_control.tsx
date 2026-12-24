@@ -6,6 +6,8 @@ import { shiftBetween } from '../../store/setting_changes'
 import { useInert } from '../../store/setting_inert'
 import { usePending } from '../../store/setting_pending'
 import { sayOverScene } from '../../store/scene_pointer_store'
+import { wheelTurn } from '../../lib/scroll_motion'
+import { landValue, turnValue } from '../../lib/value_scroll'
 import { RowGrip, RowReset, WaitsFor } from './row_parts'
 
 interface SliderControlProps {
@@ -39,6 +41,8 @@ interface SliderControlProps {
   // How the range spreads along the track: the value at a share p of it is min + (max - min) * p^curve, and
   // a range that crosses zero is spread so from zero each way (SimulationSettingSpec.curve); absent or 1, evenly
   curve?: number
+  // Nothing lies between its steps (a count of things): the wheel sets it at once, with no way in between
+  whole?: boolean
   // The value a typed text stands for, null where it is none, and what the number's field starts with: a
   // setting's own reading of its unit (setting_entry.ts). Without them the number is read as it is written
   readValue?: (text: string) => number | null
@@ -195,6 +199,7 @@ function SliderControl ({
   fillColor,
   resetValue,
   curve = 1,
+  whole = false,
   settingKey,
   bare = false,
   readValue,
@@ -237,8 +242,8 @@ function SliderControl ({
   const fieldText = (next: number) => entryText ? entryText(next) : String(next)
 
   // The listeners are attached once and read the current props from here
-  const live = useRef({ value, min, max, step, onChange, crossesZero, markValue, curve, read })
-  live.current = { value, min, max, step, onChange, crossesZero, markValue, curve, read }
+  const live = useRef({ value, min, max, step, onChange, crossesZero, markValue, curve, whole, read })
+  live.current = { value, min, max, step, onChange, crossesZero, markValue, curve, whole, read }
   const press = useRef<Press | null>(null)
 
   const thumb = () => containerRef.current?.querySelector<HTMLElement>('[role="slider"]') ?? null
@@ -249,6 +254,16 @@ function SliderControl ({
     if (!container || !row) return
     let travel = 0
     let blocking = false
+
+    const readValueNow = () => live.current
+    // The value a notch on from another
+    const notched = (from: number, direction: number) => {
+      const { min: low, max: high, step: size, crossesZero: zero, curve: bend } = live.current
+      if (bend !== 1) return movedAlong(from, direction, KEY_SHARE, low, high, size, bend)
+      const stepped = Math.min(high, Math.max(low, from + direction * size))
+      // Steps added one by one drift off the grid; the step that should land on zero does land on it
+      return zero && Math.abs(stepped) < size / 2 ? 0 : Number(stepped.toFixed(decimalsOf(size)))
+    }
 
     const holdsFocus = () => container.querySelector('[role="slider"]')?.matches(':focus') ?? false
 
@@ -261,22 +276,17 @@ function SliderControl ({
       if (blocking) event.preventDefault()
       event.stopPropagation()
       // Shift turns the wheel sideways in some browsers
-      const delta = event.deltaY || event.deltaX
-      if (event.deltaMode === WheelEvent.DOM_DELTA_PIXEL) {
-        travel += delta
-        if (Math.abs(travel) < WHEEL_STEP_PX) return
-      }
+      const { x, y } = wheelTurn(event)
+      travel += y || x
+      if (Math.abs(travel) < WHEEL_STEP_PX) return
+      const direction = travel < 0 ? 1 : -1
       travel = 0
-      const { value: current, min: low, max: high, step: size, onChange: change, crossesZero: zero, curve: bend } = live.current
-      const direction = delta < 0 ? 1 : -1
-      if (bend !== 1) {
-        const next = movedAlong(current, direction, KEY_SHARE, low, high, size, bend)
-        if (next !== current) change(next)
+      if (!live.current.whole) {
+        turnValue(readValueNow, from => notched(from, direction), event.timeStamp)
         return
       }
-      const stepped = Math.min(high, Math.max(low, current + direction * size))
-      // Steps added one by one drift off the grid; the step that should land on zero does land on it
-      const next = zero && Math.abs(stepped) < size / 2 ? 0 : Number(stepped.toFixed(decimalsOf(size)))
+      const { value: current, onChange: change } = live.current
+      const next = notched(current, direction)
       if (next !== current) change(next)
     }
 
@@ -307,6 +317,7 @@ function SliderControl ({
     row.addEventListener('hint-reset', handleReset)
     row.addEventListener('hint-paste', handlePaste)
     return () => {
+      landValue(readValueNow)
       row.removeEventListener('hint-reset', handleReset)
       row.removeEventListener('hint-paste', handlePaste)
       container.removeEventListener('wheel', handleWheel)
