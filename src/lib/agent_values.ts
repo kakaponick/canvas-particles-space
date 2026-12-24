@@ -2,9 +2,9 @@
 // the registry the Settings panel is built from, shared by window.space (scene_api.ts) and
 // by films (film.ts). Every check fails with a reason an agent can act on.
 import type { ParticleColor, ParticleState } from '../store/particle_store'
-import { SIMULATION_SETTING_KEYS, isHexColor } from './simulation_presets'
+import { FILM_SETTING_KEYS, SIMULATION_SETTING_KEYS, isHexColor } from './simulation_presets'
 import {
-  DEVICE_SETTING_KEYS, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS, SIMULATION_TEXT_SPECS,
+  CURSOR_SETTING_KEYS, DEVICE_SETTING_KEYS, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS, SIMULATION_TEXT_SPECS,
   type SimulationColorSpec, type SimulationSettingSpec, type SimulationShapeSpec, type SimulationSwitchKey, type SimulationTextSpec
 } from './simulation_specs'
 import { readShapeSpec, shapeOrField } from './shape_spec'
@@ -25,6 +25,17 @@ export const TEXTS = SIMULATION_TEXT_SPECS as Record<string, SimulationTextSpec>
 // which only the agent API loads
 export const TOGGLES = Object.fromEntries(SIMULATION_SWITCH_KEYS.map(key => [key, true])) as Record<SimulationSwitchKey, true>
 export const SETTING_KEYS: readonly string[] = SIMULATION_SETTING_KEYS
+export const FILMED_KEYS: readonly string[] = FILM_SETTING_KEYS
+// The cursor's switches as a film holds them, and what moves the same thing there
+export const NO_CURSOR: Readonly<Record<string, boolean>> = Object.fromEntries(CURSOR_SETTING_KEYS.map(key => [key, false]))
+const INSTEAD_OF_CURSOR: Record<typeof CURSOR_SETTING_KEYS[number], string> = {
+  blackHoleFollowing: 'move the black hole with blackHoleX and blackHoleY',
+  cameraFollowing: 'turn the camera with cameraYaw and cameraPitch'
+}
+/** Refuses a switch of the cursor's where a film moves things, named as `where`, with what to move instead */
+export function refuseCursor (key: string, where = key) {
+  if (key in INSTEAD_OF_CURSOR) fail(`${where}: a film has no cursor to follow; ${INSTEAD_OF_CURSOR[key as keyof typeof INSTEAD_OF_CURSOR]}`)
+}
 // Kept per device, so they are in no preset and no film
 export const DEVICE_KEYS: readonly string[] = DEVICE_SETTING_KEYS
 export const ALL_SETTING_KEYS = [...SETTING_KEYS, ...DEVICE_KEYS]

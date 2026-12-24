@@ -176,6 +176,74 @@ export default function world ({ law }, m) {
     t.within('its shadow\'s radius', after.radius, before.radius, 1e-4)
   })
 
+  // Camera Follows Cursor (layCursorTurn of camera_pose.ts): the cursor's place in the frame turns the camera round the
+  // hole and above it, on top of its settings and by the same orbitShift as the hand, so the hole stays put
+  law('Camera Follows Cursor circles the hole after the cursor and moves the hole nowhere: with the cursor in the frame\'s upper right corner the camera stands Follow Aside to the right and Follow Rise higher, a hole a quarter of the frame off the middle within 0.05 px and its shadow within 1e-4 of itself; it covers all but 1 / e of the way in Follow Lag at 60 and at 240 frames a second, and at once under reduced motion; switched off or in a descent it comes back to its settings whole; and a hole sent to a point through it is drawn within 0.01 px of the point', t => {
+    const { DEGREE } = m.units
+    const still = { fieldEnabled: false, cameraFloat: 0, cameraBank: 0, cameraYaw: 40, cameraPitch: 20, blackHoleFollowing: false, blackHoleX: 0.25, blackHoleY: 0.35 }
+    const follows = { ...still, cameraFollowing: true, cameraFollowAside: 30, cameraFollowRise: 15, cameraFollowLag: 0.3 }
+    const run = ({ scene, input }, seconds, fps = REFERENCE_FPS) => {
+      for (let frame = 0; frame < Math.round(seconds * fps); frame++) scene.advance(1 / fps, input)
+      const hole = { x: 0, y: 0, radius: 0 }
+      scene.seeHole(hole)
+      const { cameraYaw, cameraPitch, cameraRoll, cameraMoveRight, cameraMoveUp, cameraMoveIn } = scene.frame.step
+      return { hole, yaw: cameraYaw / DEGREE, pitch: cameraPitch / DEGREE, roll: cameraRoll / DEGREE, moves: [cameraMoveRight, cameraMoveUp, cameraMoveIn] }
+    }
+    const rest = run(sceneOf(m, still), 0.1)
+    const made = sceneOf(m, follows)
+    const middle = run(made, 0.1)
+    t.is('the cursor in the middle leaves the camera its settings, to the last bit', JSON.stringify(middle), JSON.stringify(rest))
+    Object.assign(made.input.cursor, { x: 1, y: 1 })
+    const corner = run(made, 6)
+    t.near('the cursor in the corner: the camera\'s Orbit Angle, 30° to the right of 40°', corner.yaw, 10, 1e-9)
+    t.near('and its Elevation, 15° over 20°', corner.pitch, 35, 1e-9)
+    t.above('the hole off the frame\'s middle, px', Math.hypot(rest.hole.x - 960, rest.hole.y - 540), 300)
+    t.near('the hole across, px', corner.hole.x, rest.hole.x, 0.05)
+    t.near('and down, px', corner.hole.y, rest.hole.y, 0.05)
+    t.within('its shadow\'s radius', corner.hole.radius, rest.hole.radius, 1e-4)
+
+    for (const fps of [REFERENCE_FPS, 4 * REFERENCE_FPS]) {
+      const moving = sceneOf(m, follows)
+      Object.assign(moving.input.cursor, { x: -1, y: 0.5 })
+      const lagged = run(moving, 0.3, fps)
+      t.near(`${fps} frames a second: the share of the way round left after Follow Lag`, 1 - (lagged.yaw - 40) / 30, Math.exp(-1), 1e-9)
+      t.near('and of the way up', 1 - (lagged.pitch - 20) / 7.5, Math.exp(-1), 1e-9)
+    }
+    const calm = sceneOf(m, follows)
+    calm.input.reducedMotion = true
+    Object.assign(calm.input.cursor, { x: 1, y: -1 })
+    const jumped = run(calm, 1 / REFERENCE_FPS)
+    t.near('under reduced motion a frame takes it the whole way round', jumped.yaw, 10, 1e-9)
+    t.near('and down', jumped.pitch, 5, 1e-9)
+    const drone = sceneOf(m, { ...follows, cameraBank: 0.2 })
+    Object.assign(drone.input.cursor, { x: 1, y: 0 })
+    t.above('Bank leans the camera into the swing, degrees', Math.abs(run(drone, 0.3).roll), 1)
+
+    made.input.settings = { ...made.input.settings, cameraFollowing: false }
+    t.is('switched off, the camera is back on its settings to the last bit', JSON.stringify(run(made, 6)), JSON.stringify(rest))
+    const falling = sceneOf(m, follows)
+    Object.assign(falling.input.cursor, { x: 1, y: 1 })
+    run(falling, 1)
+    falling.input.settings = { ...falling.input.settings, cameraFall: 8 }
+    const fallen = run(falling, 6)
+    t.is('and in a descent', JSON.stringify([fallen.yaw, fallen.pitch, fallen.moves]), JSON.stringify([rest.yaw, rest.pitch, rest.moves]))
+
+    const heading = { x: 0, y: 0 }
+    for (const [aside, rise] of [[30, 15], [-150, 40]]) {
+      const carried = sceneOf(m, { ...follows, cameraFollowAside: aside, cameraFollowRise: rise })
+      Object.assign(carried.input.cursor, { x: 0.8, y: -0.6 })
+      run(carried, 6)
+      for (const [x, y] of [[700, 420], [1300, 700]]) {
+        carried.scene.headHoleFor(x, y, heading)
+        Object.assign(carried.scene.hole, { x: heading.x, y: heading.y, vx: 0, vy: 0 })
+        Object.assign(carried.scene.pointer, { x: heading.x, y: heading.y, holding: true })
+        const { hole } = run(carried, 1 / REFERENCE_FPS)
+        t.near(`Follow Aside ${aside}, Rise ${rise}: a hole sent to ${x}, ${y} is drawn there, across, px`, hole.x, x, 0.01)
+        t.near('and down, px', hole.y, y, 0.01)
+      }
+    }
+  })
+
   law('Elevation goes round over the poles: past one the camera is the camera of the far side turned upside down, and the turn from 179.5 to -179.5 degrees is one degree of a move and no cut', t => {
     const { DEGREE } = m.units
     const { cameraTurn } = m.camera_pose

@@ -4,7 +4,7 @@
 // the planner's own message, and the film stays as it was.
 import { MAX_SPEED, type FilmPlan } from './film'
 import { type Ease, type FilmTrack } from './film_track'
-import { COLORS, SETTING_KEYS, SHAPES, SLIDERS, TEXTS, TOGGLES, sliderName, type Patch } from './agent_values'
+import { COLORS, FILMED_KEYS, SHAPES, SLIDERS, TEXTS, TOGGLES, sliderName, type Patch } from './agent_values'
 
 export type LaneKind = 'number' | 'switch' | 'color' | 'choice' | 'words'
 
@@ -80,7 +80,7 @@ export function readTimeline (source: Patch, plan: FilmPlan): Timeline {
 // The settings a new lane can be made for: every one a film moves that has no lane yet
 export function freeKeys (timeline: Timeline) {
   const taken = new Set(timeline.lanes.map(lane => lane.id))
-  return SETTING_KEYS.filter(key => !taken.has(key) && key !== 'blackHoleFollowing' && (key in SLIDERS || key in TOGGLES || key in COLORS || key in SHAPES || key in TEXTS))
+  return FILMED_KEYS.filter(key => !taken.has(key) && (key in SLIDERS || key in TOGGLES || key in COLORS || key in SHAPES || key in TEXTS))
     .map(key => ({ key, name: SLIDERS[key] ? sliderName(SLIDERS[key]) : key in COLORS ? sliderName(COLORS[key]) : (SHAPES[key] ?? TEXTS[key])?.label ?? key }))
 }
 

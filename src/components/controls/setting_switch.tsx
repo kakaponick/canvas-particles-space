@@ -9,6 +9,7 @@ import { SettingsRow, SettingsSwitch } from './settings_section'
 const SWITCH_ROWS: Record<SimulationSwitchKey, { label: string, hint: string }> = {
   fieldEnabled: { label: 'Particle Field', hint: 'The field of particles that flies at you' },
   blackHoleFollowing: { label: 'Follow Cursor', hint: 'Hole tracks the cursor; a click toggles it' },
+  cameraFollowing: { label: 'Camera Follows Cursor', hint: 'Camera circles the hole after the cursor' },
   ringEnabled: { label: 'Photon Ring', hint: 'The thin ring of light round the shadow' },
   ringFeedEnabled: { label: 'Infall Light', hint: 'Infalling particles light up the ring' },
   lensingEnabled: { label: 'Gravitational Lensing', hint: 'How the hole bends the light behind it' },

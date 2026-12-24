@@ -74,6 +74,13 @@ function SettingsBody () {
           <SettingSlider field="cameraYaw" />
           <SettingSlider field="cameraPitch" />
           <SettingSlider field="cameraSpin" />
+          {/* The camera that goes round the hole after the cursor, no button held */}
+          <SettingsGroup label="Follow Cursor" quiet>
+            <SettingSwitch field="cameraFollowing" />
+            <SettingSlider field="cameraFollowAside" />
+            <SettingSlider field="cameraFollowRise" />
+            <SettingSlider field="cameraFollowLag" />
+          </SettingsGroup>
           <SettingsGroup label="Move">
             <SettingSlider field="cameraMoveRight" />
             <SettingSlider field="cameraMoveUp" />

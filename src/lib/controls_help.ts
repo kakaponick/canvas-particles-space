@@ -7,6 +7,7 @@ export const MOUSE_HELP: readonly ShortcutGroup[] = [
     group: 'The view, with the mouse',
     keys: [
       { keys: ['(drag)'], does: 'Circle the camera round the hole' },
+      { keys: ['(move)'], does: 'The same with no button, while Camera Follows Cursor is on (Camera)' },
       { keys: ['(right-drag)', '(middle-drag)'], does: 'Slide the view; so does Shift with a drag off the hole' },
       { keys: ['(drag past the edge)'], does: 'A turn, a slide or a carried hole goes on, the pointer held till the lift' },
       { keys: ['(wheel)'], does: 'Zoom toward the pointer; back past the whole picture, as far as Move In goes' },

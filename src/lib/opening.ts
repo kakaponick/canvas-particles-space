@@ -91,8 +91,9 @@ export function createOpening (): Opening {
       }
       shown[track.key] = value
     }
-    // The black hole waits where it rests until the scene is the viewer's
+    // The black hole and the camera wait where they rest until the scene is the viewer's
     shown.blackHoleFollowing = time >= film.ready && state.blackHoleFollowing
+    shown.cameraFollowing = time >= film.ready && state.cameraFollowing
     return shown as unknown as ParticleState
   }
 

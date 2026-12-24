@@ -2,6 +2,14 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on git, worktrees, the shell, browsers and downloads, newest first.
 
+### Where the camera stands as drawn, read by a check of the page (2026-12-24)
+- Missing: `window.space` giving the pose the last frame drew: `get()` gives Orbit Angle and Elevation, without what
+  Auto Orbit and Camera Follows Cursor add to them. Meanwhile a check of the page reads a turn off stills of the
+  Sheet, whose lines go round with the camera, and the numbers are held by a law on the scene in Node
+  (`scene.frame.step`, scripts/laws/world.mjs).
+- Where: `measure` in `src/lib/scene_api.ts`, `layCursorTurn` in `src/lib/camera_pose.ts`; the habit's fact:
+  live_page.md, `cameraFollowing`.
+
 ### A worktree's page restyled and looked at through a browser tool (2026-12-17)
 - Missing: the dev server taking a changed `tailwind.config.js` without a restart (the page kept the theme the
   server began with and failed on the new tokens, `'colors.ink' does not exist`); a browser tool whose

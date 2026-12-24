@@ -28,7 +28,7 @@ export function readUnits (gl, { frames = 30, units = ['title', 'lineTable', 'li
   if (!preset) throw new Error(`no preset ${PRESET}`)
   const state = {}
   for (const [key, value] of Object.entries(useParticleStore.getState())) if (typeof value !== 'function') state[key] = value
-  const input = { settings: { ...state, ...preset.settings, ...SCENE, ...settings }, reducedMotion: false, tilt: { x: 0, y: 0 } }
+  const input = { settings: { ...state, ...preset.settings, ...SCENE, ...settings }, reducedMotion: false, tilt: { x: 0, y: 0 }, cursor: { x: 0, y: 0 } }
   const watched = units.map(name => {
     if (TEXTURE_UNITS[name] === undefined) throw new Error(`no texture unit ${name}`)
     return TEXTURE_UNITS[name]

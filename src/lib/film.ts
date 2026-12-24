@@ -21,8 +21,8 @@ import { POWERS_BODIES, POWERS_ROLES, applyPowers, planPowers, readPowers, type 
 import { CHUNK_TIMING, PLATFORM_ROOM, chunkSpeech, timeChunks, type SpokenWord, type SubtitleChunk } from './speech_chunks'
 import { PLATFORM_NAMES, PLATFORMS, freeMiddle, type PlatformName } from './platform_zones'
 import {
-  COLORS, SETTING_KEYS, SHAPES, SLIDERS, TEXTS, TOGGLES, asBoolean, asChoice, asColor, asNumber, asShape, asText, clamp, fail, findPreset, parseSettings,
-  unknownKey, type Clamped, type Patch
+  COLORS, FILMED_KEYS, NO_CURSOR, SETTING_KEYS, SHAPES, SLIDERS, TEXTS, TOGGLES, asBoolean, asChoice, asColor, asNumber, asShape, asText, clamp, fail, findPreset,
+  parseSettings, refuseCursor, unknownKey, type Clamped, type Patch
 } from './agent_values'
 import { note, type PlanNote } from './plan_notes'
 import { inertThroughout, needsOf, type Inert } from './setting_gates'
@@ -551,8 +551,8 @@ const GRAPHIC_DASH = [0.012, 0.009] as const
 export const CAPTION_WEIGHT = 500
 export const CAPTION_KEYS = ['text', 'from', 'to', 'at', 'angle', 'size', 'color', 'font', 'fade', 'accent', 'align', 'anchor', 'width', 'plate', 'weight', 'italic', 'reveal', 'revealOver', 'values', 'radius', 'opacity',
   'revealAt', 'spoken', 'emphasis', 'emphasisOver', 'emphasisAt']
-// The switches a film can flip along its tracks; it has no cursor for the black hole to follow
-export const TRACK_SWITCHES = SETTING_KEYS.filter(key => key in TOGGLES && key !== 'blackHoleFollowing')
+// The switches a film can flip along its tracks
+export const TRACK_SWITCHES = FILMED_KEYS.filter(key => key in TOGGLES)
 
 export function inRange (key: string, value: unknown, min: number, max: number, notes: PlanNote[]) {
   const number = asNumber(key, value)
@@ -677,7 +677,7 @@ function readTracks (source: unknown, duration: number, notes: PlanNote[], attem
       return { key, target: 'settings' as const, color: false, toggle: true, words, ...keys }
     }
     if (key === 'colorPalette') fail('tracks.colorPalette: the palette cannot move along keyframes; set it in settings')
-    if (key === 'blackHoleFollowing') fail('tracks.blackHoleFollowing: a film has no cursor to follow; move the black hole with blackHoleX and blackHoleY')
+    refuseCursor(key, `tracks.${key}`)
     return unknownKey(key, known)
   }
   return Object.entries(source).flatMap(([key, keyframes]) => attempt<FilmTrack[]>(() => [readTrack(key, keyframes)], []))
@@ -1632,8 +1632,9 @@ export function planFilm (source: unknown): FilmPlan {
       notes.push(note(each.why, each.key, `settings.${each.key} ${each.asked} was moved onto its slider${each.why === 'range' ? '\'s range' : '\'s step'}: ${each.set}`))
     }
   }, undefined)
-  // A film has no cursor to follow: the black hole rests at blackHoleX, blackHoleY, which tracks can move
-  settings.blackHoleFollowing = false
+  // A film has no cursor to follow: the black hole rests at blackHoleX, blackHoleY, which tracks can move, and the
+  // camera stands where its own settings put it
+  Object.assign(settings, NO_CURSOR)
 
   const warmup = attempt(() => inRange('warmup', source.warmup ?? DEFAULT_WARMUP, 0, MAX_WARMUP, notes), DEFAULT_WARMUP)
   const loop = attempt(() => readLoop(source.loop, duration, fps, notes), 0)

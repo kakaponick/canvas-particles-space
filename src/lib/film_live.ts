@@ -14,7 +14,7 @@ import { createReelPlayer, renderReel, type ReelCopy } from './reel_render'
 import { baseName, libraryPicture, libraryText } from './film_library'
 import { useParticleStore } from '../store/particle_store'
 import { DEFAULT_PRESET } from '../store/preset_store'
-import { SIMULATION_SETTING_KEYS } from './simulation_presets'
+import { FILM_SETTING_KEYS } from './simulation_presets'
 import type { PlanNote } from './plan_notes'
 
 export type FilmKind = 'film' | 'fractal' | 'reel'
@@ -1342,9 +1342,8 @@ export function filmFromScene (seconds = 20) {
   const state = useParticleStore.getState() as unknown as Patch
   const defaults = DEFAULT_PRESET.settings as unknown as Patch
   const settings: Patch = {}
-  for (const key of SIMULATION_SETTING_KEYS) {
-    // A film has no cursor: the hole rests where it is drawn
-    if (key === 'blackHoleFollowing') continue
+  // A film has no cursor: the hole rests where it is drawn
+  for (const key of FILM_SETTING_KEYS) {
     if (JSON.stringify(state[key]) !== JSON.stringify(defaults[key])) settings[key] = state[key]
   }
   return { duration: seconds, fps: 60, size: '1080p', seed: 1, settings }

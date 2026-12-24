@@ -210,8 +210,17 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
 - **Auto Orbit gives way to the hand**: `turnTo` writes Auto Orbit 0 with its angles, so the camera's own
   turning never fights the hand; "Auto-rotation off" is said once, with the key that brings it back, and
   Escape puts it back with the drag. What it had turned on top of Orbit Angle, which the scene carries and no
-  setting holds, is read off the last frame's pose (`circleYaw`) and counted in the turn and in a side's
+  setting holds, the scene says (`scene.spun`), and it is counted in the turn and in a side's
   angle. A slide, a zoom, Home and the hole framed leave it turning.
+- **Camera Follows Cursor turns the camera with no button held** (a switch of the Camera card, off until its user
+  turns it on): the camera goes to the side of the hole the cursor is on and up as the cursor does, by Follow Aside
+  and Follow Rise at the frame's edges, Follow Lag behind; the hole stays where it is on the screen, following or
+  anchored. Nothing of it is written into the settings: Orbit Angle and Elevation are the view with the cursor
+  in the middle, which a drag, a key, a side and Home move as ever, and the view's history takes no step of it.
+  - The mouse's or a pen's place over the canvas alone counts (`placeCursor`), a button held or not. Over the UI or out of the
+    window the camera stays where it came to, as a following hole does; a finger moves nothing.
+  - Under reduced motion the camera is with the cursor at once: the hand alone moves it. In a descent, whose look is
+    the hand's, it goes back to its settings, as it does when switched off.
 - **Looking round is the view's own history, apart from the setup's** (`byHand`, `viewBack` and `viewAgain`
   of `setting_history.ts`). What the hand on the scene writes into the view's settings (`VIEW_KEYS`,
   `setting_changes.ts`: those Home puts back, and Auto Orbit) is a step of the view, however it came: a drag,

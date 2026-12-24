@@ -24,7 +24,7 @@ import {
 } from '../lib/camera_hand'
 import { isDescending } from '../lib/descent_camera'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
-import { axisLaid, cameraTurn, circleYaw, orbitShift, secondOnScreen, type AxisSeen, type HoleOnScreen } from '../lib/camera_pose'
+import { axisLaid, cameraTurn, orbitShift, secondOnScreen, type AxisSeen, type HoleOnScreen } from '../lib/camera_pose'
 import {
   alongRail, createHandles, handleAt, layHandles, AXIS_AT_CAMERA, HANDLE_SLOP, HANDLE_SLOP_TOUCH, type Handle
 } from '../lib/hole_handles'
@@ -176,9 +176,6 @@ const onStep = (value: number, spec: { min: number, max: number, step: number })
   Math.min(Math.max(Number((Math.round(value / spec.step) * spec.step).toFixed(6)), spec.min), spec.max)
 // A turn of the wheel this long after the last is a gesture of its own, ms, which says a limit once again
 const WHEEL_PAUSE_MS = 300
-// What Auto Orbit has turned on top of Orbit Angle under this many degrees is read as none: the hand's float
-// (Hand Float) moves the look by about that
-const SPIN_LEAST = 1
 // A move held at its slider's end differs from the one asked for by more than the hand's grain (half of
 // 0.01 radius); the reach pushed past an end, by more than rounding
 const MOVE_END_SLACK = 0.006
@@ -246,7 +243,9 @@ function ParticleCanvas () {
       settings: initialState,
       reducedMotion: motionQuery.matches,
       // The viewer's tilt of a phone, for Tilt Parallax; the scene holds the sky still with reduced motion
-      tilt: { x: 0, y: 0 }
+      tilt: { x: 0, y: 0 },
+      // Where the cursor last stood over the scene (placeCursor), for Camera Follows Cursor
+      cursor: { x: 0, y: 0 }
     }
     // The opening (opening.ts): the film films/opening over the page's own settings. With reduced motion
     // there is none, and the scene is there as it stands
@@ -1027,6 +1026,15 @@ function ParticleCanvas () {
       if (travelled > MOVE_FOUND) markUsed('move')
     }
 
+    // Where a mouse or pen stands in the frame, its button held or not, which the camera goes after while Camera
+    // Follows Cursor is on (layCursorTurn of camera_pose.ts). One over the UI leaves the camera where the scene last had it,
+    // as it leaves a following hole; a finger has no hover and moves nothing
+    const placeCursor = (event: PointerEvent) => {
+      if (event.pointerType === 'touch' || !sceneIsLive()) return
+      input.cursor.x = Math.min(Math.max(2 * event.clientX / scene.width - 1, -1), 1)
+      input.cursor.y = Math.min(Math.max(1 - 2 * event.clientY / scene.height, -1), 1)
+    }
+
     // Whether a setting the hand last wrote now stands elsewhere: another hand moved it (its slider, a preset,
     // a film), and the hand's motion gives way
     const movedElsewhere = (written: Record<string, number>) => {
@@ -1062,8 +1070,8 @@ function ParticleCanvas () {
     // radii, so the camera circles the hole wherever the hole stands (orbitShift of camera_pose.ts). That
     // point is the hole's depth on the line of flight, which the hole leaves when it follows the pointer, is
     // anchored aside or the view was slid: a turn about it alone would swing the hole across the screen.
-    // What Auto Orbit has turned on top of Orbit Angle no setting holds, and is read off the last frame's
-    // pose (circleYaw), the hand's float in it read as none
+    // What Auto Orbit has turned on top of Orbit Angle no setting holds, and the scene says (scene.spun). What the
+    // cursor adds (Camera Follows Cursor) is no part of it: it leaves the hole where it is seen by itself
     const beginTurn = () => {
       const state = useParticleStore.getState()
       orbitFromYaw = state.cameraYaw
@@ -1076,12 +1084,9 @@ function ParticleCanvas () {
       askedPitch = orbitFromPitch
       yawPace = 0
       pitchPace = 0
-      turnSpin = 0
+      turnSpin = wrapDegrees(scene.spun)
       turnAtX = 0
       turnAtY = 0
-      const spun = circleYaw(scene.frame.composite.turn, state.cameraRoll * DEGREE, state.cameraLookYaw * DEGREE, state.cameraLookPitch * DEGREE) / DEGREE - state.cameraYaw
-      const wrapped = wrapDegrees(spun)
-      turnSpin = Math.abs(wrapped) < SPIN_LEAST ? 0 : wrapped
       scene.seeZoom(zoomSeen)
       if (zoomSeen.radius > 0) {
         turnAtX = (hole.x - scene.frame.vanishX) / zoomSeen.radius
@@ -1986,6 +1991,7 @@ function ParticleCanvas () {
     }
 
     const handlePointerMove = (event: PointerEvent) => {
+      placeCursor(event)
       let x = event.clientX
       let y = event.clientY
       // Under the lock the pointer stands still and reports its moves alone, which carry it on from the edge

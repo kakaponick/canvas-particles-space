@@ -54,7 +54,7 @@ export function seekField (gl, { frames = 240, at = 120, preset = null, settings
   }
   const before = { ...state, ...given, ...settings }
   const after = { ...before, ...then }
-  const input = { settings: before, reducedMotion: false, tilt: { x: 0, y: 0 } }
+  const input = { settings: before, reducedMotion: false, tilt: { x: 0, y: 0 }, cursor: { x: 0, y: 0 } }
   gl.canvas.width = WIDTH
   gl.canvas.height = HEIGHT
   const scene = createScene(gl, seed, input)

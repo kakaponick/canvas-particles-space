@@ -33,8 +33,8 @@ const goal = v => Array.isArray(v) ? v[2] : v !== null && typeof v === 'object' 
 
 const known = s.describe({ fields: ['key', 'default'] })
 const DEFAULTS = Object.fromEntries([...known.sliders, ...known.toggles, ...known.colors, ...known.shapes].map(x => [x.key, x.default]))
-// Every setting a film takes: the page's own (its counter, its cap, the hole on the cursor) are no film's
-const read = () => { const { fpsCounter: _, frameRateCap: __, blackHoleFollowing: ___, ...settings } = s.get(); return settings }
+// Every setting a film takes: the page's own (its counter, its cap, the hole and the camera on the cursor) are no film's
+const read = () => { const { fpsCounter: _, frameRateCap: __, blackHoleFollowing: ___, cameraFollowing: ____, ...settings } = s.get(); return settings }
 
 // The film look the show opens with
 const CINEMA = { letterbox: 0.08, vignette: 0.4, filmGrain: 0.03, gradeContrast: 1.12, cameraFloat: 1, cameraBank: 0.25, lensFringe: 0, bloom: 1.2, bloomThreshold: 0.2 }

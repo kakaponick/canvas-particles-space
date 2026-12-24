@@ -45,7 +45,7 @@ const source = file => JSON.stringify(path.join(root, 'src', file).replaceAll(pa
 
 // What the page itself is built from, gathered into one module
 const ENTRY = `
-export { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, SETTING_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings } from ${source('lib/agent_values.ts')}
+export { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, SETTING_KEYS, FILMED_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings } from ${source('lib/agent_values.ts')}
 export { SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
 export { SETTING_UNITS, SETTINGS_CATEGORY_IDS, PLAIN_SETTING_CATEGORIES, PLAIN_SETTING_GATES, readGate } from ${source('lib/simulation_specs.ts')}
 export { describeSettings, DESCRIBE_FIELDS } from ${source('lib/describe_settings.ts')}
@@ -95,7 +95,7 @@ const attempt = (what, work) => {
 
 const registries = await loadRegistries()
 const {
-  SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS, SETTING_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings,
+  SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS, SETTING_KEYS, FILMED_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings,
   TITLE_FONTS, TITLE_DRAWN_KEYS, planFilm, FILM_SIZES, CAPTION_PLACES, SCENE_READINGS, CALM_REFUSED_KEYS,
   CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED,
   useParticleStore, BUILT_IN_PRESETS, DEFAULT_PRESET, NATURE_PRESET, SCHWARZSCHILD_PRESET, KERR_PRESET, writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE,
@@ -425,12 +425,11 @@ for (const key of sliderKeys.filter(key => !/^flow[ABC]/.test(key))) {
 }
 
 // 4. A film takes every setting at its start, and moves every number, switch and colour along its tracks
-const filmSettingKeys = SETTING_KEYS.filter(key => key !== 'blackHoleFollowing')
 attempt('film.settings with every setting', () => planFilm({
   duration: 1,
-  settings: Object.fromEntries(filmSettingKeys.map(key => [key, defaults[key]]))
+  settings: Object.fromEntries(FILMED_KEYS.map(key => [key, defaults[key]]))
 }))
-const trackSwitches = switchKeys.filter(key => SETTING_KEYS.includes(key) && key !== 'blackHoleFollowing')
+const trackSwitches = switchKeys.filter(key => FILMED_KEYS.includes(key))
 const settingTracks = {
   ...Object.fromEntries(sliderKeys.filter(key => SETTING_KEYS.includes(key)).map(key => [key, [[0, SLIDERS[key].min], [1, SLIDERS[key].max]]])),
   ...Object.fromEntries(trackSwitches.map(key => [key, [[0, true], [0.5, false]]])),

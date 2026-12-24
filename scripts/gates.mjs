@@ -217,7 +217,7 @@ async function loadRegistries () {
   const source = file => JSON.stringify(path.join(root, 'src', file).replaceAll(path.sep, '/'))
   const entry = `
 export { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS } from ${source('lib/agent_values.ts')}
-export { readGate, PLAIN_SETTING_GATES } from ${source('lib/simulation_specs.ts')}
+export { readGate, PLAIN_SETTING_GATES, CURSOR_SETTING_KEYS } from ${source('lib/simulation_specs.ts')}
 export { DEFAULT_PRESET } from ${source('store/preset_store.ts')}
 `
   const fromRoot = createRequire(path.join(root, 'package.json'))
@@ -231,8 +231,10 @@ export { DEFAULT_PRESET } from ${source('store/preset_store.ts')}
   }
 }
 
-const { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, readGate, PLAIN_SETTING_GATES, DEFAULT_PRESET } = await loadRegistries()
+const { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, readGate, PLAIN_SETTING_GATES, CURSOR_SETTING_KEYS, DEFAULT_PRESET } = await loadRegistries()
 const defaults = DEFAULT_PRESET.settings
+// A gate on the cursor stands shut in every film, which has none, so no still opens it: its open side is its law's
+const waitsForCursor = gate => gate.some(entry => readGate(entry).some(part => CURSOR_SETTING_KEYS.includes(part.key)))
 
 // What is known of each setting: its gate and the two ends it is drawn at
 function factsOf (key) {
@@ -381,6 +383,10 @@ try {
       }
     }
     if (shutOnly) continue
+    if (waitsForCursor(gate)) {
+      process.stderr.write(`${group.join(', ')}: open only to a cursor, which a film has none of; read the law of scripts/laws/ that holds it\n`)
+      continue
+    }
     for (const key of group) {
       const scene = openGate(gate, key)
       const rest = await frame(scene)

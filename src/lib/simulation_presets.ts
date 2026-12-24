@@ -4,7 +4,7 @@
 import type { ParticleColor, ParticleState } from '../store/particle_store'
 import { isShapeKey, isShapeText, shapeOrField } from './shape_spec'
 import {
-  DEVICE_SETTING_KEYS, HORIZON_SCALE_MAX, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS,
+  CURSOR_SETTING_KEYS, DEVICE_SETTING_KEYS, HORIZON_SCALE_MAX, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS,
   SIMULATION_TEXT_SPECS, type SimulationColorKey, type SimulationShapeKey, type SimulationSliderKey, type SimulationSwitchKey,
   type SimulationTextKey
 } from './simulation_specs'
@@ -22,6 +22,9 @@ export const SIMULATION_SETTING_KEYS = [
   ...Object.keys(SIMULATION_TEXT_SPECS), ...SIMULATION_SWITCH_KEYS.filter(key => !(DEVICE_SETTING_KEYS as readonly string[]).includes(key)),
   ...PLAIN_KEYS
 ] as readonly SimulationSettingKey[]
+
+// Those a film sets: all but the switches that hand something to the cursor
+export const FILM_SETTING_KEYS = SIMULATION_SETTING_KEYS.filter(key => !(CURSOR_SETTING_KEYS as readonly string[]).includes(key))
 
 export type SimulationSettings = Pick<ParticleState, SimulationSettingKey>
 

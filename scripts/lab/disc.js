@@ -54,7 +54,7 @@ export function readDisc (gl, { frames = 60, settings = {} } = {}) {
   if (!preset) throw new Error(`no preset ${PRESET}`)
   const state = {}
   for (const [key, value] of Object.entries(useParticleStore.getState())) if (typeof value !== 'function') state[key] = value
-  const input = { settings: { ...state, ...preset.settings, ...settings }, reducedMotion: false, tilt: { x: 0, y: 0 } }
+  const input = { settings: { ...state, ...preset.settings, ...settings }, reducedMotion: false, tilt: { x: 0, y: 0 }, cursor: { x: 0, y: 0 } }
   gl.canvas.width = WIDTH
   gl.canvas.height = HEIGHT
   const scene = createScene(gl, SEED, input)

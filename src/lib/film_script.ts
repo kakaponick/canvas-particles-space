@@ -3,7 +3,7 @@
 // film can be a function, and the film is as long as what was played. writeFilm runs a script and returns
 // the film (film.ts) it wrote: the JSON stays the one thing the renderer plays, and everything a script can
 // say is something that JSON can hold. The words of the language are SCRIPT_WORDS, told in SCRIPT_GUIDE.
-import { COLORS, SETTING_KEYS, SHAPES, SLIDERS, TEXTS, asChoice, asShape, asText, clamp, fail, unknownKey, type Patch } from './agent_values'
+import { COLORS, FILMED_KEYS, SETTING_KEYS, SHAPES, SLIDERS, TEXTS, asChoice, asShape, asText, clamp, fail, refuseCursor, unknownKey, type Patch } from './agent_values'
 import { EASES, MAX_DURATION, MAX_SPEED, MIN_DURATION, TRACK_SWITCHES, frameTrack, planFilm, startingSetting, trackValue } from './film'
 import { FRACTAL_HEAD_KEYS, FRACTAL_TRACKS, FRACTAL_TRACK_KEYS, fractalStart, type FractalTrackKey } from './fractal'
 import { createRandom, nextRandom } from './random'
@@ -42,7 +42,7 @@ const RINGDOWN_KEYS = ['pace']
 const BACKGROUND = ['backgroundR', 'backgroundG', 'backgroundB']
 // The four parts of a breath, in the order it takes them
 const BREATH_PARTS = ['in', 'hold', 'out', 'rest']
-const VALUE_KEYS = ['speed', 'fade', ...new Set([...Object.keys(SLIDERS), ...SETTING_KEYS.filter(key => key !== 'blackHoleFollowing')])]
+const VALUE_KEYS = ['speed', 'fade', ...new Set([...Object.keys(SLIDERS), ...FILMED_KEYS])]
 
 type Shape = (share: number) => number
 type Path = (seconds: number, share: number) => number
@@ -105,7 +105,7 @@ function filmKindOf (key: string): KeyKind {
   if (key in COLORS) return { kind: 'color', home: 'settings', min: 0, max: 0xffffff }
   if (key in SHAPES) return { kind: 'shape', home: 'settings', min: 0, max: 0 }
   if (key in TEXTS) return { kind: 'text', home: 'settings', min: 0, max: 0 }
-  if (key === 'blackHoleFollowing') fail('blackHoleFollowing: a film has no cursor to follow; move the black hole with blackHoleX and blackHoleY')
+  refuseCursor(key)
   if (SETTING_KEYS.includes(key)) return { kind: 'once', home: 'settings', min: 0, max: 0 }
   return unknownKey(key, VALUE_KEYS)
 }

@@ -6,7 +6,8 @@ line of flight; `cameraFloat` 0 with it holds the frame still.
 Keys: the circle `cameraYaw`, `cameraPitch`, `cameraSpin`; off the circle `cameraRoll`,
 `cameraLookYaw`, `cameraLookPitch`, `cameraMoveRight`, `cameraMoveUp`, `cameraMoveIn`; a hand `cameraFloat`,
 `cameraFloatRate`, `cameraFloatAside`, `cameraFloatUp`, `cameraFloatTremor`, `cameraBank`, `cameraBankLag`,
-`cameraBankMax`; the nearest its pivot may lie `threeDNearest` (a share of `farZ`).
+`cameraBankMax`; the nearest its pivot may lie `threeDNearest` (a share of `farZ`). On the live page alone, the
+camera on the cursor: `cameraFollowing`, `cameraFollowAside`, `cameraFollowRise`, `cameraFollowLag`.
 
 - The camera circles the hole half the frame's long side over the shadow's radius away: about 11 radii at the
   default size in a wide or a vertical frame, about 6 in a square one. `cameraMoveIn` near that distance is at

@@ -25,7 +25,7 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
 ## Invariants
 
 - **The scene reads no store, no window and no clock.** `scripts/scene_kinds.mjs` holds its imports. A frame
-  depends on its `SceneInput` (settings, reduced motion, the device's tilt) with `dt`, its seconds; the
+  depends on its `SceneInput` (settings, reduced motion, the device's tilt, the cursor's place) with `dt`, its seconds; the
   page keeps the loop, the cap, input and every store write. What the scene cannot make without the page, its
   maker (the page or a film's render) hands it, and it keeps that for a renderer made later: the title's
   sprite (`useTitle`, drawn by `title_draw.ts`), a planet's map (`setPlanetMap`), a shape's places

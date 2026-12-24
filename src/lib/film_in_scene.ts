@@ -9,7 +9,7 @@ import { writeFilm } from './film_script'
 import { libraryPicture, libraryText, resolveLibraryFilm } from './film_library'
 import { drawCaptions, loadCaptionFonts } from './film_captions'
 import { drawGraphics, loadGraphicImages, type FilmImages } from './film_graphics'
-import { SETTING_KEYS, SLIDERS, clamp, fail, parseSettings, type Patch } from './agent_values'
+import { FILMED_KEYS, NO_CURSOR, SETTING_KEYS, SLIDERS, clamp, fail, parseSettings, type Patch } from './agent_values'
 import { openingControl } from './opening'
 import { sceneHooks } from './scene_hooks'
 import type { Scene } from './scene'
@@ -51,11 +51,11 @@ interface Playing {
 
 let playing: Playing | null = null
 
-// The film's settings the scene takes: every setting key it has, with the hole anchored where the film puts it
+// The film's settings the scene takes, of the keys asked for
 function settingsOf (plan: FilmPlan, keys: readonly string[]): Patch {
   const settings = plan.settings as unknown as Patch
   const patch: Patch = {}
-  for (const key of keys) if (key in settings && key !== 'blackHoleFollowing') patch[key] = settings[key]
+  for (const key of keys) if (key in settings) patch[key] = settings[key]
   return patch
 }
 
@@ -72,7 +72,7 @@ function write (patch: Patch) {
 
 function startAt (state: Playing, second: number) {
   applyTracks(state.plan, second, state.width, state.height)
-  write({ ...settingsOf(state.plan, SETTING_KEYS), blackHoleFollowing: false })
+  write({ ...settingsOf(state.plan, FILMED_KEYS), ...NO_CURSOR })
   state.zero = performance.now() - second * 1000
   state.second = second
   state.ended = false

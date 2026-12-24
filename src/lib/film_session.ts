@@ -5,7 +5,7 @@ import { useFilmStore, type FilmEntry } from '../store/film_store'
 import { useParticleStore } from '../store/particle_store'
 import { holdSettingsPersistence } from '../store/settings_persistence'
 import { uprightAt } from './camera_hand'
-import { SIMULATION_SETTING_KEYS } from './simulation_presets'
+import { FILM_SETTING_KEYS } from './simulation_presets'
 import type { Patch } from './agent_values'
 import { LIBRARY, addressName, baseName, libraryAudio, libraryFilmOf, libraryText, resolveLibraryFilm } from './film_library'
 import type { GivenFile, LivePlayer, LoadedFilm } from './film_live'
@@ -17,8 +17,6 @@ const PROGRESS_MS = 250
 // The address that opens a film of the library straight away, at a second when it names one:
 // ?film=kerr_around&t=12. A film's folder names it, a part its path in films/ (fourth_dimension_pop/clips/01_down)
 const TIME_PARAM = 't'
-// The settings a film takes from the Settings panel: all of the scene's, but the cursor a film has none of
-const TWEAK_KEYS = SIMULATION_SETTING_KEYS.filter(key => key !== 'blackHoleFollowing')
 // How often the panel is shown the film's own values as its tracks move them, in ms, while it is open
 const MIRROR_MS = 250
 // After the viewer lets go of the camera it waits this long, in ms, then eases back to the film's own at
@@ -477,7 +475,7 @@ function showOverrides () {
 // stands for the film is taken over
 export function startFilmSettings () {
   const state = settingsState()
-  pageSettings = Object.fromEntries(TWEAK_KEYS.map(key => [key, state[key]]))
+  pageSettings = Object.fromEntries(FILM_SETTING_KEYS.map(key => [key, state[key]]))
   holdSettingsPersistence(true)
   offSettings = useParticleStore.subscribe((next, before) => {
     if (mirroring || !useFilmStore.getState().tweaking) return
@@ -487,7 +485,7 @@ export function startFilmSettings () {
     // (setOverrides in film_live.ts), and one written into in place would look the same to it
     const taken = { ...overrides }
     let moved = false
-    for (const key of TWEAK_KEYS) {
+    for (const key of FILM_SETTING_KEYS) {
       if (now[key] === was[key]) continue
       taken[key] = now[key]
       moved = true
@@ -512,11 +510,11 @@ export function stopFilmSettings () {
 
 // Shows the panel the film's own values of the settings not taken over, where they differ from what it shows
 function mirror () {
-  const values = player?.filmValues(TWEAK_KEYS)
+  const values = player?.filmValues(FILM_SETTING_KEYS)
   if (!values) return
   const state = settingsState()
   const differ: Record<string, unknown> = {}
-  for (const key of TWEAK_KEYS) {
+  for (const key of FILM_SETTING_KEYS) {
     if (key in overrides || values[key] === undefined || values[key] === state[key]) continue
     differ[key] = values[key]
   }
