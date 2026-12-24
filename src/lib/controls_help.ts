@@ -66,6 +66,7 @@ export const KEY_HELP: readonly ShortcutGroup[] = [
     group: 'A setting\'s row',
     keys: [
       { keys: ['(drag)'], does: 'Carry the value from where it stands; with Shift, a tenth as fast' },
+      { keys: ['(click)', '(wheel)'], does: 'Turn the value of the row clicked; with Shift, of any row' },
       { keys: ['(click the number)'], does: 'Type the value' },
       { keys: ['←', '→'], does: 'A hundredth of its range, a step at least; with Shift, one step' },
       { keys: ['Page Up', 'Page Down'], does: 'A tenth of its range; with Shift, ten steps' },

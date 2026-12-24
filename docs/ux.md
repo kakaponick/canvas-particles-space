@@ -198,6 +198,5 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
 - **A choice is a list and a two-state number a switch** (`setting_slider.tsx`): a spec with `options` names
   the option chosen and opens them all; one of the unit `switch` is the row's switch.
 - **How the scene is worked by hand, and what is drawn over it, is `docs/ux_scene.md`.**
-- **Scrolling never changes a value**: the wheel moves a slider only while it has the keyboard's focus or
-  with Shift or Alt; a finger moves it only after a sideways slop, and a touch that lands while the card
-  scrolls moves nothing and opens no field.
+- **The wheel turns the slider in focus** under the pointer, any with Shift or Alt; a scroll under way goes on
+  past it. A finger moves one only after a sideways slop, and a touch that lands on a scroll does nothing.

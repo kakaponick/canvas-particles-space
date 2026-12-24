@@ -67,7 +67,7 @@ const KEY_SHARE = 0.01
 const PAGE_SHARE = 0.1
 const PAGE_STEPS = 10
 
-// When anything on the page last scrolled, read by the tap above
+// When anything on the page last scrolled, read by that tap and by the wheel
 let lastScrollAt = -Infinity
 if (typeof document !== 'undefined') {
   document.addEventListener('scroll', (event) => { lastScrollAt = event.timeStamp }, { capture: true, passive: true })
@@ -250,11 +250,13 @@ function SliderControl ({
     let travel = 0
     let blocking = false
 
-    // The wheel scrolls the panel; it changes the value only while the slider has the keyboard focus or
-    // with Shift or Alt held, so scrolling past a slider, or on after dragging one, never changes it
+    const holdsFocus = () => container.querySelector('[role="slider"]')?.matches(':focus') ?? false
+
+    // The wheel over the slider in focus, whether a click, a drag or a key put it there, turns its value; with
+    // Shift or Alt it turns any slider's. Elsewhere it scrolls the panel, and a scroll that brings the focused
+    // slider under the pointer goes on as a scroll until it has settled
     const handleWheel = (event: WheelEvent) => {
-      const focused = container.querySelector('[role="slider"]')?.matches(':focus-visible') ?? false
-      if (!focused && !event.shiftKey && !event.altKey) return
+      if (!event.shiftKey && !event.altKey && (!holdsFocus() || event.timeStamp - lastScrollAt < SCROLL_SETTLE_MS)) return
       // Only a focused slider holds the wheel back from the panel; Shift and Alt have no scroll to stop
       if (blocking) event.preventDefault()
       event.stopPropagation()
@@ -284,10 +286,7 @@ function SliderControl ({
       blocking = block
       container.addEventListener('wheel', handleWheel, { passive: !block })
     }
-    // A slider focused by a click or a drag keeps the wheel passive; only keyboard focus takes it
-    const handleFocusIn = () => {
-      if (container.querySelector('[role="slider"]')?.matches(':focus-visible')) listen(true)
-    }
+    const handleFocusIn = () => { if (holdsFocus()) listen(true) }
     const handleFocusOut = () => listen(false)
     // Reset and Paste from the context menu
     const handleReset = () => {
@@ -509,7 +508,7 @@ function SliderControl ({
       <div
         ref={containerRef}
         className="axis h-[1.625rem] touch-pan-y transition-colors duration-100 hover:bg-ink/[0.05] max-md:h-11
-          has-[:focus-visible]:bg-ink/[0.07] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ink"
+          has-[:focus]:bg-ink/[0.07] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ink"
         title={`${description ?? ''}${defaultText === undefined ? '' : `${description ? '\n' : ''}Default ${defaultText}`}${unitNote === undefined ? '' : `\n${unitNote}`}${pending === undefined ? '' : '\nThe scene is still building what this asked for: the picture shows it once it has'}` || undefined}
         onKeyDownCapture={handleKeys}
         // A double click on the row puts it back on its default, as the faders of most tools do; on the number
