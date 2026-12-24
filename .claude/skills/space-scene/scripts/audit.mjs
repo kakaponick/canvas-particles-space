@@ -996,7 +996,8 @@ const SHAPE_VALUES = {
   box: [0.1, 0.1, 0.3, 0.3], x: [0, 1], y: [0, 1], series: [{ points: [[0, 0], [1, 1]], color: '#ff0000' }], xLabel: 'r / r_{s}', yLabel: 'y',
   labelSize: 0.02, plate: 0.5, upTo: 'seconds', marker: 'own', src: 'data:image/png;base64,AAAA',
   face: [20, 'own'], light: [-0.4, 'own'], night: 0.1, haze: 'own', parallax: 25, seen: [0, 1, 'own'], least: 0.002,
-  shape: 'cube', middle: [3, -1, 1], reach: 0.4, spin: [0, 10, 20], pace: 1, pieces: 4, lens: 0.5, redshift: 1
+  shape: 'cube', middle: [3, -1, 1], reach: 0.4, spin: [0, 10, 20], pace: 1, pieces: 4, lens: 0.5, redshift: 1,
+  grid: [4, 2], frame: 'own'
 }
 const shapeFilm = (graphic, more = {}) => ({ duration: 4, settings: { companionSize: 0.5 }, graphics: [graphic], ...more })
 for (const kind of GRAPHIC_KINDS) {
@@ -1022,6 +1023,8 @@ for (const name of ['own', 'seconds', 'einsteinRadius', 'ringFlicker']) {
   attempt(`a shape whose radius reads "${name}"`, () => planFilm(shapeFilm({ kind: 'circle', center: [0.5, 0.5], radius: name, values: { own: [[0, 0.1], [4, 0.2]] } })))
 }
 refused('a shape whose radius reads a name nothing has', shapeFilm({ kind: 'circle', center: [0.5, 0.5], radius: 'nope' }))
+refused('a frame of a picture that holds one', shapeFilm({ kind: 'image', src: 'a.png', center: [0.5, 0.5], frame: 1 }))
+refused('a grid of no frames', shapeFilm({ kind: 'image', src: 'a.png', center: [0.5, 0.5], grid: [0, 2] }))
 refused('a shape of an unknown kind', shapeFilm({ kind: 'blob' }))
 refused('a plot measured by "seen"', shapeFilm({ kind: 'plot', box: [0.1, 0.1, 0.3, 0.3], x: [0, 1], y: [0, 1], points: [[0, 0], [1, 1]], seen: [0, 1] }))
 refused('a shape at a place that is neither form', shapeFilm({ kind: 'circle', center: { star: [0, 0] }, radius: 1 }))

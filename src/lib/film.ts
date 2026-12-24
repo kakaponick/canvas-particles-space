@@ -238,6 +238,11 @@ export interface FilmGraphic {
   // A picture: where it is read from, and how wide it is drawn; a globe's map, and the ball's width
   src: string
   imageWidth: FilmNumber
+  // A picture that holds the frames of a moving thing: how many lie across and down it (1 by 1 is a plain
+  // picture), and the one drawn, counted from 0 left to right and down; between two it is their dissolve, and
+  // past the last it starts over
+  grid: readonly [number, number]
+  frame: FilmNumber
   // A globe: the place of its world that faces the camera, degrees north and east; where its sun stands, in
   // shares of its radius from its middle (x right, y up; 1 out the terminator crosses the middle, 2 is behind
   // it); the share of light its night side keeps; how much of its edge the air hazes, in the shape's colour;
@@ -527,7 +532,7 @@ export const GRAPHIC_KEYS: Record<GraphicKind, readonly string[]> = {
   circle: ['center', 'radius', 'radiusY', 'arc', 'turn', 'arrow', 'fillAt'],
   rect: ['center', 'size', 'round'],
   plot: ['box', 'x', 'y', 'points', 'series', 'xLabel', 'yLabel', 'labelSize', 'plate', 'upTo', 'marker'],
-  image: ['src', 'center'],
+  image: ['src', 'center', 'grid', 'frame'],
   globe: ['src', 'center', 'face', 'turn', 'light', 'night', 'haze', 'parallax'],
   body: ['shape', 'middle', 'reach', 'spin', 'pace', 'pieces', 'lens', 'redshift']
 }
@@ -1243,6 +1248,8 @@ function readGraphics (source: unknown, duration: number, notes: PlanNote[], att
       marker: null,
       src: '',
       imageWidth: 1,
+      grid: [1, 1],
+      frame: 0,
       face: [0, 0],
       light: [0, 0],
       night: 0,
@@ -1298,6 +1305,14 @@ function readGraphics (source: unknown, duration: number, notes: PlanNote[], att
       graphic.src = entry.src.trim()
       graphic.center = place('center')
       graphic.imageWidth = number('width', 0.3)
+      if (entry.grid !== undefined) {
+        const what = '[across, down]: how many frames lie across the picture and down it, whole numbers from 1'
+        const [across, down] = pair('grid', entry.grid, what)
+        if (![across, down].every(count => Number.isInteger(count) && count >= 1)) fail(`${where}.grid takes ${what}`)
+        graphic.grid = [across, down]
+      }
+      if (entry.frame !== undefined && graphic.grid[0] * graphic.grid[1] === 1) fail(`${where}.frame picks one of the frames of a picture that holds several: say how they lie, "grid": [across, down]`)
+      graphic.frame = number('frame', 0)
     } else if (kind === 'body') {
       for (const key of BODY_REFUSED) if (entry[key] !== undefined) fail(`${where}.${key}: a body takes no ${key}, which is a stroke's; it is lit by its own faces (${BODY_REFUSED.join(', ')} are refused)`)
       if (!(BODY_SHAPES as readonly string[]).includes(String(entry.shape))) fail(`${where}.shape takes one of: ${BODY_SHAPES.join(', ')}`)
@@ -1770,7 +1785,7 @@ export function planFilm (source: unknown): FilmPlan {
     }
   })
   graphics.forEach((graphic, index) => {
-    for (const key of ['upTo', 'marker'] as const) {
+    for (const key of ['upTo', 'marker', 'frame'] as const) {
       const name = graphic[key]
       if (typeof name !== 'string' || name === 'seconds') continue
       const own = graphic.values[name]
@@ -2018,7 +2033,7 @@ function describeTimeline (plan: FilmPlan, more: { at: number, text: string }[])
           : graphic.kind === 'globe'
             ? `a globe of ${graphic.src.startsWith('data:') ? 'a map given as data' : graphic.src.length > 40 ? '...' + graphic.src.slice(-37) : graphic.src} ${where(graphic.center)}`
             : graphic.kind === 'image'
-              ? `the picture ${graphic.src.startsWith('data:') ? 'given as data' : graphic.src.length > 40 ? '...' + graphic.src.slice(-37) : graphic.src} ${where(graphic.center)}`
+              ? `the picture ${graphic.src.startsWith('data:') ? 'given as data' : graphic.src.length > 40 ? '...' + graphic.src.slice(-37) : graphic.src} ${where(graphic.center)}${graphic.grid[0] * graphic.grid[1] > 1 ? `, frame ${amount(graphic.frame)} of its ${graphic.grid[0] * graphic.grid[1]}` : ''}`
               : `${graphic.kind === 'circle' ? (graphic.arc ? 'an arc' : 'a circle') + ` of radius ${amount(graphic.radius)}` : 'a box'} ${where(graphic.center)}`
     entries.push({ at: graphic.from, text: `${span(graphic.from, graphic.to)}  draws ${what}${graphic.draw > 0 ? `, drawn over ${seconds(graphic.draw)} s` : ''}` })
   }
@@ -2296,7 +2311,11 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                                that x and "marker" puts a dot on it at that x, each a number or a name
                              image: "src", "center", "width" (its height follows the picture). src is a URL
                                or a data URL; through the film server also a path on its machine, from the
-                               folder the server runs in. Read before the first frame
+                               folder the server runs in. Read before the first frame. A picture that
+                               holds the frames of a turning thing takes "grid" [across, down], how they
+                               lie, and "frame", the one drawn: 0 the first, left to right and down, 2.5
+                               halfway from the third to the fourth, past the last it starts over; give it
+                               a value keyed 'linear' and the thing turns
                              globe: a ball in 3D wrapped in a map, laid over the frame. The Earth at the hole is
                                the scene's planet instead (settings "planet", "planetSurface"..., describe
                                planet), which the lens, the sheet and the camera know. "src" an equirectangular map, read as an

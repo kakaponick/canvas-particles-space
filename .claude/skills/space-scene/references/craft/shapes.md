@@ -63,15 +63,17 @@
 - Pictures the films already have, cut out on a clear ground: `films/fourth_dimension/earth.png`, the Earth
   from Apollo 17 (NASA), its disc 0.78 of the half side; `films/pictures/sun.png`, the Sun in white light
   from SDO (NASA, 28.11.2026), its disc the whole picture; `films/infographic_style/observatory.png`, a
-  generated observatory; `films/graphics/ring.png`, a framed picture of the photon ring. Use one before
+  generated observatory; `films/graphics/ring.png`, a framed picture of the photon ring;
+  `films/pictures/probe.png`, a space probe that turns (craft/props.md). Use one before
   drawing a body as a shaded circle, which reads as a sticker. Say in a caption what a picture is when it is
   not the scene's own: a diagram, an observation, a simulation.
 - A body that is not a black hole (a planet, a star seen as a disc) is a picture over the hole: an image
   centred at `{ hole: [0, 0] }` with `lensingEnabled` and `ringEnabled` false, while the hole under it still
   pulls the particles; its size and what else to turn off: craft/recipes.md, "A body over a hole".
   `films/fourth_dimension/clips/04_experiment.js` stands the Earth so, drawn 2.62 radii wide.
-- A thing the scene cannot draw (an observatory, a spacecraft, a planet's surface) is a generated picture
-  cut out on a clear ground. What the simulation is about is drawn by its code: a neutron star is
+- A man-made thing (a spacecraft, a clock, a telescope) is a prop, modelled, lit and turned by its script
+  (craft/props.md). What a script models badly (a planet's surface, a landscape) is a generated picture cut
+  out on a clear ground. What the simulation is about is drawn by its code: a neutron star is
   `neutronStar` with `neutronSurface` (knobs/neutron-star.md), whose well the sheet follows too; a body the
   scene has no code for yet gets its code before the film, at the operator's word. The ai-service makes a
   picture: `POST https://r.xn--c6t.net/service/v1/images` with `{ prompt, model: "chatgpt", aspect: "1:1" }`,

@@ -13,6 +13,9 @@ shapes, the captions. Shapes and captions share one 2D canvas, never the scene's
   guide tells it. A film without shapes never calls into that module.
 - **Pictures are decoded before the first frame**; the film server hands the page a path on its machine under
   a one-off token, as it does a sound file.
+- **A picture's frames dissolve as a sum** (`dissolved`): two frames weighed by their shares on a canvas of their
+  own, so an edge only one of them covers is as faint as its share. A prop's picture is written by
+  `scripts/prop.mjs`, which `pnpm lint` holds to its script.
 - **A line whose places all lie on the sheet** (`{ sheet }`) is laid along the sheet, sunk into the wells as the
   surface is (`onSheet`); a place with a `shift` stands at its point on the frame, so a line with one is drawn
   on the frame.

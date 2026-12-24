@@ -1,0 +1,38 @@
+# A space probe in the manner of Voyager, a quarter turn about its dish's axis, a degree a frame (node scripts/prop.mjs, the space-scene
+# skill's craft/props.md). Seen from -y: x runs right, z up, y away from the viewer. The light and the camera stand
+# still, so the light stays where the film has it.
+key = (0.85, -0.5, 0.3)
+key_color = (1, 0.86, 0.7)
+sweep = 90
+turn = sweep * t
+
+def pose(part) = part | rot(0, 0, turn) | rot(38, 0, 0) | rot(0, 24, 0)
+
+# The dish, its bowl up, and the feed that stands over it on three legs
+_bowl = revolve([(0, 0.02), (0.35, 0.07), (0.7, 0.21), (0.95, 0.4), (0.97, 0.39), (0.72, 0.17), (0.36, 0.03), (0, -0.03)], segs=72) | smooth()
+dish = pose(_bowl) | mat(color=(0.93, 0.92, 0.89), roughness=0.55)
+_leg = tube([(0.62, 0, 0.16), (0.09, 0, 0.62)], r=0.013)
+_feed = cyl(0.12, 0.05, at=(0, 0, 0.64)) + (_leg | radial(3, r=0))
+feed = pose(_feed) | mat(color=(0.75, 0.75, 0.74), roughness=0.5)
+
+# The ten-sided bus under it, wrapped in foil, with its louvres
+_bus = polygon(10, 0.48, 0.34, at=(0, 0, -0.195)) | bevel(all, 0.015)
+bus = pose(_bus) | mat("gold", color=(0.86, 0.6, 0.26), roughness=0.42, wear=0)
+_louvres = box(0.02, 0.2, 0.2, at=(0.455, 0, -0.195)) | radial(5, r=0)
+louvres = pose(_louvres) | mat(color=(0.1, 0.1, 0.12), roughness=0.4)
+
+# The boom of the three generators, the scan platform across from it, and the long truss of the magnetometer
+_strut = tube([(0.4, 0, -0.22), (1.4, 0, -0.42)], r=0.022) + tube([(-0.4, 0, -0.22), (-1.05, 0, -0.3)], r=0.022)
+_long = tube([(0, 0.4, -0.25), (0, 2.1, -0.62)], r=0.016) + tube([(0, -0.4, -0.25), (0, -1.1, -0.5)], r=0.014)
+booms = pose(_strut + _long) | mat(color=(0.7, 0.7, 0.7), roughness=0.5)
+_can = cyl(0.1, 0.27, axis=x, segs=24) + (box(0.25, 0.3, 0.012) | radial(4, r=0, axis=x))
+_cans = _can | array(3, (0.32, 0, -0.064)) | move(1.45, 0, -0.43)
+generators = pose(_cans) | mat(color=(0.36, 0.36, 0.38), roughness=0.5)
+_eyes = box(0.22, 0.3, 0.2, at=(-1.12, 0, -0.3)) + cyl(0.06, 0.34, axis=y, at=(-1.12, -0.12, -0.16)) + cyl(0.045, 0.3, axis=y, at=(-1.2, -0.12, -0.42))
+eyes = pose(_eyes) | mat(color=(0.55, 0.55, 0.57), roughness=0.45)
+
+# Space has one light and no air: a hard key, a trace of fill, black all round
+light("sun", dir=(-key[0], -key[1], -key[2]), power=4, color=key_color)
+world(color=(0.92, 0.95, 1), strength=0.08)
+camera((0, -14, 0), (0, 0, -0.05), fov=20)
+render(transparent=true, ground=false, exposure=0)

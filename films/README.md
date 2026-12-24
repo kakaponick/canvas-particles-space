@@ -18,6 +18,7 @@ films/
     brief.md           the task the film was made from, word for word: what every take is given
     takes/<take>/      another attempt at the brief: a meta.json and its own file, the folder's shape
     out/               renders: mp4, wav and the narration's srt and vtt, posters' jpg; out of git
+    props/             things modelled for the film: each script (.pipe) beside the picture scripts/prop.mjs made
     ...                pictures and data the film reads (earth.png, letters/)
   pictures/            pictures the engine draws (a film's "powers") and any film may name; galaxy_map.py
                        draws the galaxy maps

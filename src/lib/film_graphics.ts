@@ -194,6 +194,33 @@ function pointAt (points: FilmGraphic['series'][number]['points'], x: number): P
 // The glow round a body in metres that has shrunk to a point, as a multiple of that point's radius
 const LEAST_GLOW = 1.6
 
+// What a keyed frame may miss a whole number by, from rounding, and still be that frame alone
+const FRAME_ROUNDING = 1e-3
+
+type Cell = readonly [x: number, y: number, width: number, height: number]
+let mix: OffscreenCanvasRenderingContext2D | null = null
+
+// Two frames of one picture as one, `share` of the way from the first to the second, so a thing keyed slower
+// than its frames turns without steps. Summed on a canvas of their own: laid one over the other on the film's,
+// what only the first covers would stand whole until the second takes over
+function dissolved (picture: ImageBitmap, first: Cell, second: Cell, share: number, wide: number, tall: number) {
+  const [width, height] = [Math.max(Math.ceil(wide), 1), Math.max(Math.ceil(tall), 1)]
+  mix ??= new OffscreenCanvas(width, height).getContext('2d')
+  if (!mix) return fail('graphics: the browser gave no canvas to mix a picture\'s frames on')
+  // A new size clears it and its state; the old one is cleared by hand
+  if (mix.canvas.width !== width || mix.canvas.height !== height) {
+    mix.canvas.width = width
+    mix.canvas.height = height
+  } else mix.clearRect(0, 0, width, height)
+  mix.imageSmoothingQuality = 'high'
+  mix.globalCompositeOperation = 'lighter'
+  mix.globalAlpha = 1 - share
+  mix.drawImage(picture, ...first, 0, 0, width, height)
+  mix.globalAlpha = share
+  mix.drawImage(picture, ...second, 0, 0, width, height)
+  return mix.canvas
+}
+
 // What a shape grows by to be drawn no smaller than `least` pixels: 1 when it is larger already
 const atLeast = (size: number, least: number) => least > 0 && size < least ? least / Math.max(size, 1e-9) : 1
 
@@ -421,9 +448,21 @@ export function drawGraphics (
       const picture = images.get(graphic.src)
       if (center && picture) {
         const wide = Math.max(Math.max(read(graphic.imageWidth), 0) * center.unit, 2 * graphic.least * shortSide)
-        const tall = wide * picture.height / picture.width
+        const [across, down] = graphic.grid
+        const [own, high] = [picture.width / across, picture.height / down]
+        const tall = wide * high / own
+        const count = across * down
+        const turned = read(graphic.frame) % count
+        const whole = Math.floor(turned)
+        const cell = (frame: number) => {
+          const index = (frame + count) % count
+          return [index % across * own, Math.floor(index / across) * high, own, high] as const
+        }
         ctx.imageSmoothingQuality = 'high'
-        ctx.drawImage(picture, center.x - wide / 2, center.y - tall / 2, wide, tall)
+        const [left, top] = [center.x - wide / 2, center.y - tall / 2]
+        const share = turned - whole
+        if (share < FRAME_ROUNDING || share > 1 - FRAME_ROUNDING) ctx.drawImage(picture, ...cell(Math.round(turned)), left, top, wide, tall)
+        else ctx.drawImage(dissolved(picture, cell(whole), cell(whole + 1), share, wide, tall), left, top, wide, tall)
       }
     } else if (graphic.kind === 'body') {
       drawBody(ctx, graphic, time, sheet, composite, pixel)
