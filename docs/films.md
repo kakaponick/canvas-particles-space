@@ -43,6 +43,10 @@ laws of the scene a film draws `docs/scene.md`'s.
   function `BAKE_RATE` linear keys a second, and two moves of one value at once are refused, naming both lines.
 - **A script's chance comes from the film's seed**, `Math.random` included, so the same script is the same
   film.
+- **A word that reads the film it is writing** (`pulsar`, `film_pulsar.ts`) plans the moves of `PULSAR_KEYS` written so
+  far; a later move of one at a second already read is refused, naming both lines. A new setting that turns or places
+  the star, shapes its beams or moves the camera joins that list in its own change: a move of a key outside it is read
+  as never made, and no check names it.
 - **A mistake names its line**, found on the stack through the script's `sourceURL`; a grammar mistake gets
   its line in the MCP server (`vm.Script`, which reads and never runs), since the page's engine gives none.
 - **The audit plans every word**: the guide tells each word and its example plans without a note, a script and

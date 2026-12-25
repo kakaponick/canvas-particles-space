@@ -346,7 +346,7 @@ function SettingsBody () {
 
         <SettingsSection id="neutron-star">
           {/* A star in the hole's stead: its light, its surface, the heat of its crust under its dipole and its
-            turn; its dipole's loops; then how its light leaves it */}
+            turn; its radio beams; its dipole's loops; then how its light leaves it */}
           <SettingSlider field="neutronStar" />
           <SettingSlider field="neutronSurface" />
           <SettingSlider field="neutronHeat" />
@@ -355,6 +355,14 @@ function SettingsBody () {
           <SettingSlider field="neutronSpot" />
           <SettingSlider field="neutronSpotSize" />
           <SettingSlider field="neutronTurn" />
+          <SettingSlider field="neutronPhase" />
+          <SettingsGroup label="Radio beams">
+            <SettingSlider field="neutronBeam" />
+            <SettingSlider field="neutronPeriod" />
+            <SettingSlider field="neutronBeamHeight" />
+            <SettingSlider field="neutronBeamReach" />
+            <SettingColor field="neutronBeamColor" />
+          </SettingsGroup>
           <SettingsGroup label="Magnetosphere">
             <SettingSlider field="neutronTwist" />
             <SettingSlider field="neutronLoopLight" />

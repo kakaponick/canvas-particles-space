@@ -38,6 +38,8 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
 | The turning pair at Inspiral 1, the Blast Clock held | 10 831; the table 2 707; the draws 14 179 | the same |
 | The Traced Disc preset at Disc Heat 1 | 619.9 and 674.4 | 12.12.2026, `--rate 60` |
 | The same at Spin 0.9, the disc in the spin's equator on Kerr's ray | 2 142.2 and 2 179.4 | 11.12.2026, `--rate 60` |
+| A neutron star at Black Hole Size 4, no field (`"fieldEnabled":false,"ringEnabled":false,"blackHoleSize":4,"neutronStar":1,"neutronSurface":1.6,"neutronTilt":45,"spinTilt":75,"neutronField":12`) | 558.9 and 367.8 | 25.12.2026, `--rate 60` |
+| The same with its radio beams (`"neutronBeam":0.8`) at Pulsar Period 1; 0.0334, the Crab's; 0.0014 with Dipole Field 9 | 1 250 and 1 226; 1 396 and 1 360; 3 697 and 3 702 | the same |
 
 **Reading it.** The defaults' runs of one build spread from some 235 to 470 µs: the card's clock between a light
 frame's draws, no build's own. A run whose step reads several times its usual 105 to 130 µs was on a busy card
@@ -141,6 +143,8 @@ scene's pace, which is why those rows hold it.
   ray's leg past the camera (`cameraLeg`) a pixel, 54 slots of 7204 and no temporary, nothing the card tells: the
   pass with a star at Black Hole Size 7 and Zoom 3.25 read 1.270 and then 0.932 of the build before, three runs
   each in turn, whose own runs spread 20% and 3.6%.
+- A pulsar's radio beams, in the star's variant behind `u_beam_light`: a march whose steps
+  `docs/scene/neutron_star.md`, "Its two radio beams", gives. Off they cost nothing the card tells.
 - Under the card's noise: the lens's sweep without the card's `asin` and from the pixel's lengths; the stylized
   lens taken out; the uniforms named by rows (**Names for the packed uniforms**: with the names put back every
   source reads as before, and `gl_calls.mjs` counts the same calls); the second hole's ring from where it stands;

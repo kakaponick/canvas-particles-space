@@ -51,12 +51,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `surfaceEdge` and `surfaceDepth` in `src/lib/ray_image.ts`, `neutronSeen` in
   `src/lib/composite_bodies.ts`; `films/far_side/far_side.js`, the shot "its light goes out".
 
-### A star's turn cannot be told where to start (2026-12-13)
-- Missing: a key for where the star's meridian stands, beside `neutronTurn`; the turn's phase is the scene's own
-  count from its first frame.
-- Where: `starFrame` in `src/lib/star_surface.ts`; knobs/neutron-star.md (the habit); `FIRST` in
-  `films/far_side/far_side.js`, `turning` in the kit of `films/dead_stars`.
-
 ### A guide's value off its slider's step (2026-12-13)
 - Missing: the audit holding a number beside a key to its slider's step, as it holds it to the range.
 - Where: `.claude/skills/space-scene/scripts/audit.mjs`, its section 12.

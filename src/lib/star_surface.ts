@@ -332,7 +332,8 @@ export interface NeutronLaid {
   neutronDarkening: number
 }
 
-// How far the neutron star has turned, kept by the scene from one frame to the next (its `own`), in radians
+// How far the neutron star has turned, kept by the scene from one frame to the next (its `own`), in radians; Star
+// Phase is added to it where it is read
 export interface NeutronTurn {
   neutronTurned: number
 }
@@ -394,7 +395,7 @@ export function layNeutronFace (
     composite.neutronSpin[0] = axisRight
     composite.neutronSpin[1] = axisUp
     composite.neutronSpin[2] = axisToward
-    starFrame(axisRight, axisUp, axisToward, pose[0], -pose[3], -pose[6], own.neutronTurned, state.neutronTilt * DEGREE, starTurn)
+    starFrame(axisRight, axisUp, axisToward, pose[0], -pose[3], -pose[6], own.neutronTurned + state.neutronPhase * DEGREE, state.neutronTilt * DEGREE, starTurn)
     composite.neutronMagnet[0] = starTurn[3]
     composite.neutronMagnet[1] = starTurn[4]
     composite.neutronMagnet[2] = starTurn[5]

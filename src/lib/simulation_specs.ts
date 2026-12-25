@@ -751,7 +751,7 @@ export const SIMULATION_SETTING_SPECS = {
     neutronSpotSize: spoken(spec('Spot Size', 0.2, 90, 0.1, deg(1), 'The hot spot\'s radius round the pole', { default: 12, gate: ['neutronStar', 'neutronSpot'] }), 'Neutron Star Spot Size'),
     // Ends: 10^8 G and 10^16 G, nature's: a millisecond pulsar's field and past the strongest magnetar's
     // (10^15)
-    neutronField: said(spoken(spec('Dipole Field', 8, 16, 0.1, gauss, 'Field at its magnetic poles', { default: 14, gate: ['neutronStar', 'neutronLoopLight', 'neutronTwist'] }), 'Neutron Star Dipole Field'), gaussSaid),
+    neutronField: said(spoken(spec('Dipole Field', 8, 16, 0.1, gauss, 'Field at its magnetic poles', { default: 14, gate: ['neutronStar', 'neutronLoopLight|neutronBeam', 'neutronTwist|neutronBeam'] }), 'Neutron Star Dipole Field'), gaussSaid),
     // Its top is nature's: the largest twist a static field of any star Star Surface makes holds, the
     // shallowest's, 1.127 rad at Star Surface 6 (magnetosphere.ts); past a star's own largest no static field
     // exists, its magnetosphere opens, and the field is drawn at that largest
@@ -764,6 +764,20 @@ export const SIMULATION_SETTING_SPECS = {
     neutronLoopWidth: curved(spoken(spec('Loop Width', 2, 4000, 0.5, px(1), 'Width of the loops\' light', { default: 16, gate: ['neutronStar', 'neutronTwist', 'neutronLoopLight'] }), 'Neutron Star Loop Width'), 3),
     // Ends: ±30, the frame rate: half a turn in a 60 Hz frame (a pulsar's hundreds of turns no frame shows)
     neutronTurn: curved(spoken(spec('Star Turn', -HALF_TURN_A_FRAME, HALF_TURN_A_FRAME, 0.01, perSecond(2), 'Turns a second about its axis; sign: way', { default: 0.2, gate: ['neutronStar'] }), 'Neutron Star Turn'), 3),
+    // Ends: ±180°, its own range: a whole turn round
+    neutronPhase: spoken(spec('Star Phase', -180, 180, 1, deg(0), 'Its turn\'s start; Star Turn adds to it', { default: 0, gate: ['neutronStar'] }), 'Neutron Star Phase'),
+    // Ends: 0, none; 4, where the beams' picture stops: they burn white out to the edge of a frame at Size 4, and more
+    // light only thickens the white
+    neutronBeam: curved(spoken(spec('Radio Beams', 0, 4, 0.01, times(2), 'Beams from its magnetic poles; 0 = none', { default: 0, real: 'none', gate: ['neutronStar'] }), 'Neutron Star Radio Beams'), 2),
+    // Ends: nature's, 0.0014 s, the fastest pulsar known (PSR J1748-2446ad, 716 turns a second), and 76 s, the slowest
+    // (PSR J0901-4046)
+    neutronPeriod: curved(spoken(spec('Pulsar Period', 0.0014, 76, 0.0001, seconds(4), 'The longer its turn, the narrower beams', { default: 1, gate: ['neutronStar', 'neutronBeam'] }), 'Neutron Star Pulsar Period'), 8),
+    // Ends: 0, the surface itself; 10, where the picture stops: past it a beam opens further only beyond where the radio
+    // leaves, 280 star radii out at a period of a second, and a fast pulsar's is held where its last open line runs level
+    neutronBeamHeight: curved(spoken(spec('Emission Height', 0, 10, 0.05, times(2), 'Where the radio leaves; 1 = as measured', { default: 1, real: 1, gate: ['neutronStar', 'neutronBeam'] }), 'Neutron Star Emission Height'), 2),
+    // Ends: 1, the shadow's rim: a glow on the poles; 1 100, where the picture stops: past the corner of the frame at
+    // the smallest hole
+    neutronBeamReach: curved(spoken(spec('Beam Reach', 1, FRAME_REACH, 1, radii(0), 'How far out the beams are seen, radii', { default: 60, gate: ['neutronStar', 'neutronBeam'] }), 'Neutron Star Beam Reach'), 3),
     neutronBend: spoken(spec('Surface Bend', 0, 1, 0.01, share(0), 'Its gravity bends, reddens its light', { default: 1, real: 1, gate: ['neutronStar'] }), 'Neutron Star Surface Bend'),
     neutronShade: spoken(spec('Limb Darkening', 0, 1, 0.01, share(0), 'Dimmer toward the rim; 60% = real', { default: 0.6, real: 0.6, gate: ['neutronStar'] }), 'Neutron Star Limb Darkening'),
     // Ends: 0, none: the surface's turn shifts none of its light; 12, where the picture stops: the shift is the
@@ -2059,6 +2073,9 @@ export const SIMULATION_COLOR_SPECS = {
   }),
   ...tinted('black-hole', {
     whiteHoleColor: color('White Hole Color', '#fff4e6', 'Light of a white hole\'s surface', 'White Hole Surface Color', ['whiteHole', 'blackHoleSize'])
+  }),
+  ...tinted('neutron-star', {
+    neutronBeamColor: color('Beam Color', '#8fc6ff', 'Color its radio beams are drawn in', 'Neutron Star Beam Color', ['neutronStar', 'neutronBeam'])
   }),
   ...tinted('planet', {
     planetHazeColor: color('Air Color', '#8fb8ff', 'Colour of the air at the planet\'s rim', 'Planet Air Color', ['planet', 'blackHoleSize', 'planetHaze'])

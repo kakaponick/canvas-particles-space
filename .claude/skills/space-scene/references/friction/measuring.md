@@ -2,6 +2,12 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### The composite of a neutron star, a body no line of hlsl names (2026-12-25)
+- Missing: `lab.mjs hlsl --scene '<json>'`, the composite's variant a scene asks for (`startVariant`'s defines)
+  translated and compiled beside the default's; now a star's, a planet's or a disc's text is weighed on the card alone.
+- Where: `scripts/lab.mjs`, `scripts/lab/hlsl.js`; the habit: a variant is timed by `bench.mjs passes` with its effect
+  off and on, and the default's unmoved assembly shows only that the other scenes pay nothing.
+
 ### The whole text of master held to a page on a variant, and DIFFERS in four scenes of five (2026-12-23)
 - Missing: `step_pair.mjs same` telling a whole text from the variant the page steps with (the gates the other
   text defines against `readout()`'s), and stopping before the run with the build it needs.

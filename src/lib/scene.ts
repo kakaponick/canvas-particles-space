@@ -17,6 +17,7 @@ import { rayImageTable } from './ray_image'
 import { lightTimeTable } from './light_time'
 import { massCamera, massEinstein, layStead } from './hole_stead'
 import { createStarLean, layNeutronFace, layNeutronSpot } from './star_surface'
+import { createBeamShape, layPulsarBeams, measurePulsar } from './pulsar_beam'
 import { heatScale, layFlightTint } from './shift_light'
 import { PAIR_ROW, layCameraClimb } from './pair_metric'
 import {
@@ -651,6 +652,11 @@ function createSceneParts (seed: number, input: SceneInput) {
       neutronSpeed: 0,
       neutronDoppler: 0,
       neutronDarkening: 0,
+      beamLight: 0,
+      beamShape: createBeamShape(),
+      beamReach: 1,
+      beamCamera: 1,
+      beamColor: createSceneColor(),
       planet: 0,
       planetSurface: 1,
       planetTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
@@ -1420,7 +1426,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         secondCamera: own.lensSecondCamera,
         secondShadow: frame.composite.companionRadius,
         secondEinstein: frame.composite.companionRadius > 0 ? frame.composite.companionEinstein / frame.composite.companionRadius : 0
-      }
+      },
+      measurePulsar(frame.composite, settings)
     )
     measured.field.past = past()
     if (light && renderer) measured.light = renderer.readLight(light[0], light[1], light[2], light[3])
@@ -1924,6 +1931,8 @@ function layFaces (
     updateStarLean(starLean, magnetosphere, depth, state.neutronTwist)
     layNeutronSpot(composite, state, spin, depth)
   }
+  // and its two radio beams (pulsar_beam.ts)
+  layPulsarBeams(composite, state, depth, composite.neutronDepth, starSeen, composite.neutronReach)
   // The planet in the hole's stead, by its own module (planet_turn.ts)
   layPlanet(composite, own, state, seenTurn, planetAt, dt, from.tilt.x, from.tilt.y, reducedMotion)
   readSceneColor(composite.ringReceding, state.ringColorReceding)

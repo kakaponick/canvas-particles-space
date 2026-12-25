@@ -46,7 +46,8 @@ import { NEBULA_LAID } from './nebula'
 import { NEBULA_GAIN } from './composite_sky'
 import { createScreenPass, type SmaaTables } from './screen_pass'
 import { createNebulaCube, createNebulaMaps, startNebulaPrograms, type NebulaMaps, type NebulaPrograms } from './nebula_map'
-import { cameraPose, POSE_SLOTS, seenSpin } from './camera_pose'
+import { cameraPose, holeFrame, POSE_SLOTS, seenAtHole, seenSpin } from './camera_pose'
+import type { BeamLaid } from './pulsar_beam'
 import {
   getUniform, getUniforms, put2, put3, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f, setUniform4f,
   type CachedUniform, type RowUniforms
@@ -196,7 +197,7 @@ export function copyFrameSettings (frame: FrameInput, state: FrameCopied) {
 }
 
 // Every length here is in CSS pixels; the renderer scales to device pixels
-export interface CompositeSettings extends Record<CompositeCopy, number> {
+export interface CompositeSettings extends Record<CompositeCopy, number>, BeamLaid {
   time: number
   holeX: number
   holeY: number
@@ -327,8 +328,9 @@ export interface CompositeSettings extends Record<CompositeCopy, number> {
   neutronCarry: number
   neutronSine: number
   neutronRadius: number
-  // Its frame as the camera sees it (right, up, toward it): its spin's axis and its magnetic north pole, which
-  // has turned with it (star_surface.ts, starFrame)
+  // Its frame in the camera's own axes (right, up, toward it): its spin's axis and its magnetic north pole, which
+  // has turned with it (star_surface.ts, starFrame); the renderer hands both on as the camera looks at the star
+  // (seenAtHole)
   neutronSpin: Float64Array
   neutronMagnet: Float64Array
   // Its surface's heat: the pole's as a far camera sees it (kelvin), the crust's conduction across the field
@@ -795,21 +797,12 @@ export interface RendererCopy {
 
 // The radius of what stands at the main hole as the composite pass draws it, CSS pixels: its shadow, or a
 // planet in its stead, which the sheet's lines and the photons on it clear round as they clear a shadow
-// A hole's direction through the scene's camera, `x` and `y` across the picture from the camera's centre and
-// `focal` ahead (CSS pixels), and the right and down square to it, in the camera's frame: the plane they span
-// is where the composite measures the hole's shadow, ring and bend (seenFromHole, seenFromCompanion)
-function sendHoleFrame (gl: WebGL2RenderingContext, ahead: CachedUniform, right: CachedUniform, down: CachedUniform, x: number, y: number, focal: number) {
-  const length = Math.hypot(x, y, focal)
-  const ahead0 = x / length
-  const ahead1 = y / length
-  const ahead2 = focal / length
-  const rightLength = Math.hypot(1 - ahead0 * ahead0, ahead0 * ahead1, ahead0 * ahead2)
-  const right0 = (1 - ahead0 * ahead0) / rightLength
-  const right1 = -ahead0 * ahead1 / rightLength
-  const right2 = -ahead0 * ahead2 / rightLength
-  setUniform3f(gl, ahead, ahead0, ahead1, ahead2)
-  setUniform3f(gl, right, right0, right1, right2)
-  setUniform3f(gl, down, ahead1 * right2 - ahead2 * right1, ahead2 * right0 - ahead0 * right2, ahead0 * right1 - ahead1 * right0)
+// Sends a hole's direction and the right and down square to it (holeFrame, written into `frame`)
+function sendHoleFrame (gl: WebGL2RenderingContext, ahead: CachedUniform, right: CachedUniform, down: CachedUniform, x: number, y: number, focal: number, frame: Float64Array) {
+  holeFrame(x, y, focal, frame)
+  setUniform3f(gl, ahead, frame[0], frame[1], frame[2])
+  setUniform3f(gl, right, frame[3], frame[4], frame[5])
+  setUniform3f(gl, down, frame[6], frame[7], frame[8])
 }
 
 function drawnAtHole (composite: CompositeSettings) {
@@ -1171,7 +1164,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     'titleGrain', 'titleBurn', 'titleFall', 'dustShockNow', 'dustDrift',
     'titleWinkRest', 'starFlareRate',
     'web', 'webHole', 'webColor', 'plasma', 'plasmaColor', 'plasmaHot', 'gridCell', 'orbits', 'nebula', 'nebulaHydrogen', 'nebulaOxygen', 'nebulaStarlight', 'gridPull', 'gridColor',
-    'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronSpin', 'neutronMagnet',
+    'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronSpin', 'neutronMagnet', 'beamColor',
     'planetX', 'planetY', 'planetZ', 'planetHazeColor',
     'cameraZoom', 'zoomCenter', 'shake', 'letterbox'
   ] as const
@@ -2980,6 +2973,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // The sky's camera (composite_lens.ts), which the lens sees through: its centre, moved from the middle of the
   // screen toward the field's vanishing point by Sky Centre, and its focal length, half the long side, CSS pixels
   const skyCamera = new Float64Array(3)
+  // The frame a hole is seen in (holeFrame) and a star's axis in it, scratch of the composite's
+  const holeLooks = new Float64Array(9)
+  const starLooks = new Float64Array(3)
   function placeSky (settings: CompositeSettings) {
     const middleX = 0.5 * width / ratio
     const middleY = 0.5 * height / ratio
@@ -3465,10 +3461,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'light', settings.horizon > 0 ? settings.neutronStar : 0,
       'radius', settings.neutronRadius * ratio)
     if (settings.neutronStar > 0) {
-      const spin = settings.neutronSpin
-      const magnet = settings.neutronMagnet
-      setUniform3f(gl, u.neutronSpin, spin[0], spin[1], spin[2])
-      setUniform3f(gl, u.neutronMagnet, magnet[0], magnet[1], magnet[2])
       put3(gl, u.neutronHeat, 'kelvin', settings.neutronKelvin, 'chi', settings.neutronChi, 'scale', settings.neutronScale)
       sendNeutronLean(settings.neutronLean)
       put3(gl, u.neutronSpot, 'inside', settings.neutronSpotInside, 'outside', settings.neutronSpotOutside, 'heat', settings.neutronSpotHeat)
@@ -3569,9 +3561,23 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     put4(gl, u.skyLens, 'centre.x', skyCentreX, 'centre.y', skyCentreY, 'focal', skyFocal, 'radius', skyRadius)
     // The main hole's direction through that camera, and the right and down square to it (composite_lens.ts),
     // and the second hole's while there is one
-    sendHoleFrame(gl, u.holeAhead, u.holeRight, u.holeDown, settings.holeX - skyCentreX, settings.holeY - skyCentreY, skyFocal)
+    sendHoleFrame(gl, u.holeAhead, u.holeRight, u.holeDown, settings.holeX - skyCentreX, settings.holeY - skyCentreY, skyFocal, holeLooks)
+    // A neutron star's axis and its magnetic pole as the camera looks at the star, and its radio beams (pulsar_beam.ts)
+    if (settings.neutronStar > 0) {
+      seenAtHole(holeLooks, settings.neutronSpin, starLooks)
+      setUniform3f(gl, u.neutronSpin, starLooks[0], starLooks[1], starLooks[2])
+      seenAtHole(holeLooks, settings.neutronMagnet, starLooks)
+      setUniform3f(gl, u.neutronMagnet, starLooks[0], starLooks[1], starLooks[2])
+    }
+    const beam = settings.beamShape
+    put4(gl, u.beam, 'light', settings.beamLight, 'lag', beam.lag, 'height', beam.height, 'reach', settings.beamReach)
+    if (settings.beamLight > 0) {
+      put4(gl, u.beamEdge, 'cos', beam.cos, 'sin', beam.sin, 'bend', beam.bend, 'open', beam.open)
+      put2(gl, u.beamStar, 'well', beam.well, 'camera', settings.beamCamera)
+      setUniform3f(gl, u.beamColor, settings.beamColor.r, settings.beamColor.g, settings.beamColor.b)
+    }
     if (settings.companionRadius > 0) {
-      sendHoleFrame(gl, u.companionAhead, u.companionRight, u.companionDown, settings.companionX - skyCentreX, settings.companionY - skyCentreY, skyFocal)
+      sendHoleFrame(gl, u.companionAhead, u.companionRight, u.companionDown, settings.companionX - skyCentreX, settings.companionY - skyCentreY, skyFocal, holeLooks)
     }
     setUniform1f(gl, u.backgroundStars, settings.backgroundStars)
     // The nebula once its maps are laid (prepareNebula): each of its lights by its colour and its brightness, as light

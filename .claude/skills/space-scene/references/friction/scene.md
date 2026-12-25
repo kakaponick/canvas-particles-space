@@ -2,6 +2,13 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
+### A body off the picture's middle that showed the side it has in the middle (2026-12-25)
+- Missing: the planet's face, the Horizon Grid and a spinning hole's shadow seen along the line from the camera to them;
+  they are drawn as in the middle of the picture, turned wrong by the angle they stand off it (49 degrees at the
+  corner of a 16:9 frame).
+- Where: `holeFrame` and `seenAtHole` (`src/lib/camera_pose.ts`), which the neutron star's face, beams and loops go
+  by; `turnPlanet` (`src/lib/planet_turn.ts`), `horizonAim` (`src/lib/composite_bodies.ts`).
+
 ### A law of two holes held while they stood apart, black from the frame they became one (2026-12-23)
 - Missing: a check that plays each preset and a merger past their own events and reads the frame's light, so a picture
   that goes black is named before the operator sees it (the `Merger` preset's still is drawn before its two meet).

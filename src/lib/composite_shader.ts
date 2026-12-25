@@ -18,6 +18,7 @@ import { FILM_ROWS, FILM_UNIFORMS, FILM_SENT, FRINGE_GLSL, FRINGED_GLSL, KNEE_GL
 import { GRID_ROWS, GRID_GLSL, GRID_MAIN } from './composite_grid'
 import { SKY_ROWS, SKY_UNIFORMS, SKY_SENT, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLSL, STARS_GLSL, SKY_MAIN, SKY_LIT_MAIN, SKY_FAR_MAIN } from './composite_sky'
 import { BODIES_ROWS, DISC_ROWS, NEUTRON_ROWS, NEUTRON_GLSL, DISC_LIGHT_GLSL, HORIZON_GLSL, OVAL_MAIN, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
+import { BEAM_ROWS, PULSAR_GLSL, PULSAR_UNIFORMS } from './pulsar_beam'
 import { PLANET_ROWS, PLANET_SENT, PLANET_UNIFORMS, PLANET_GLSL } from './composite_planet'
 import { FALL_ROWS, FALL_GLOBALS, FALL_GLSL, fallMain } from './falling_camera'
 import { FALL_SPUN_GLSL, FALL_SPUN_ROWS } from './falling_spin'
@@ -57,7 +58,7 @@ const LAYER_ROWS = {
 // Every packed uniform of the pass: each part's table is declared where its part's plain uniforms are, and
 // the renderer makes its uniforms from this one (rowUniforms in particle_renderer.ts)
 export const COMPOSITE_ROWS = {
-  ...LAYER_ROWS, ...LENS_ROWS, ...FALL_ROWS, ...FALL_SPUN_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...NEUTRON_ROWS, ...ECHO_ROWS, ...ECHO_MOVING_ROWS, ...PLANET_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
+  ...LAYER_ROWS, ...LENS_ROWS, ...FALL_ROWS, ...FALL_SPUN_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...NEUTRON_ROWS, ...BEAM_ROWS, ...ECHO_ROWS, ...ECHO_MOVING_ROWS, ...PLANET_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
 }
 
 // The settings the pass reads as they are, by the store's keys: each is a float of its own, u_<key>, declared
@@ -134,7 +135,8 @@ ${declareRows(ECHO_MOVING_ROWS)}
   uniform vec3 u_ringColor;      // the ring's colour, and what its approaching and receding sides turn toward
 #ifdef NEUTRON_STAR
 ${declareRows(NEUTRON_ROWS)}
-  uniform vec3 u_neutronSpin;    // a neutron star's spin's axis and its magnetic north pole, in the camera's right, up and toward it
+${PULSAR_UNIFORMS}
+  uniform vec3 u_neutronSpin;    // a neutron star's spin's axis and its magnetic north pole, right, up and toward the camera as the camera looks at the star (holeFrame in camera_pose.ts)
   uniform vec3 u_neutronMagnet;
   uniform sampler2D u_rayImage;  // what a hole's rays add to a point's straight projection, as a multiple of the weak field's, with its slopes, and under it its second image's (ray_image.ts): two blocks of rows of sqrt(r_s / r), each of the angle round the hole from 0 to pi
   uniform sampler2D u_mergerTable; // in its last row (MERGER_LEAN_ROW, merger_ring.ts) how far its field leans from the normal at its surface (star_surface.ts): a texel a cell of the cosine from its magnetic pole, the lean at its start and the step to its end in red and green
@@ -312,6 +314,8 @@ ${LENS_GLSL}
 
 ${CAMERA_WAVE_GLSL}
 
+${PULSAR_GLSL}
+
 #ifdef FALLING
 ${FALL_GLSL}
 
@@ -428,6 +432,8 @@ ${DISC_MAIN}
     // exposure scales it as they do the rest, and the film below acts on it
 #ifdef NEUTRON_STAR
     if (u_neutron_light > 0.0) color = neutronStar(color, seenFromHole(frag), px);
+    // A pulsar's radio beams, before the star and behind it, where it hides them
+    if (u_beam_light > 0.0) color += pulsarBeams(frag, px) * u_exposure;
 #endif
 #ifndef NO_PLANET
     if (u_planet_light > 0.0) color = planetBody(color, seenFromHole(frag), px);

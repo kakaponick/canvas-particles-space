@@ -26,7 +26,7 @@ its default, nature's value or its end where the words say so (`trailIntensity` 
 | Shape | [shape.md](knobs/shape.md) | the field gathered into words, a path or a picture |
 | Particle Lighting | [lighting.md](knobs/lighting.md) | a particle's light (the gate most often missed), its redshift, Doppler and tint |
 | Black Hole | [black-hole.md](knobs/black-hole.md) | gravity on the particles and what makes a ring or a disc; capture; spin (Kerr); a white hole; where the hole rests; what stands in front of the holes |
-| Neutron Star | [neutron-star.md](knobs/neutron-star.md) | a neutron star in the hole's stead, its face, field and magnetosphere |
+| Neutron Star | [neutron-star.md](knobs/neutron-star.md) | a neutron star in the hole's stead, its face, beams and field |
 | Planet | [planet.md](knobs/planet.md) | a mapped planet in the hole's stead |
 | Second Black Hole | [companion.md](knobs/companion.md) | a second hole, its orbit, waves and merger |
 | Photon Ring | [photon-ring.md](knobs/photon-ring.md) | the ring round the shadow |
@@ -85,7 +85,7 @@ which a shot is made of. The `Nature` preset puts every knob below at nature's v
 | The drag's rings | their sense and ratios (`dragRings`) | their pace (`dragRingPace`) |
 | A particle's light | | its speed on the screen: a drawing rule, so the eye reads motion |
 | A planet's mass | `planetMass` 0: beside a hole its size a planet weighs nothing | `planetMass` above 0, as Default has it, for a lens, a pull or a well that shows; `gridDepth` for a dish under a light planet |
-| A neutron star's face | a black body at its crust's heat under its field (`neutronHeat`, `neutronCaps`, `neutronTilt`, `neutronTwist`), `neutronBend` 1, `neutronShade` 0.6, `neutronDoppler` 1 | `neutronBend` 0, a flat ball |
+| A neutron star | a black body: `neutronBend` 1, `neutronShade` 0.6, `neutronDoppler` 1; its beams: `neutronBeamHeight` 1 | `neutronBend` 0, a flat ball; `neutronBeam`, radio as light; `neutronTurn` slowed; `neutronPeriod` past its own |
 
 The default field stands on nature's values (`gravityInertia`, `gravityFalloff`, `orbitalStrength`,
 `gravityReach` at their real values) and a flight: the streams bend toward the hole, the near ones swing round

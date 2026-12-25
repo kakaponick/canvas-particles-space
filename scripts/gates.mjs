@@ -103,6 +103,7 @@ const OPEN = {
   fieldLines: 1,
   neutronStar: 1,
   neutronLoopLight: 1,
+  neutronBeam: 1,
   whiteHole: 1,
   planet: 1,
   nebula: 1,

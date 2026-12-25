@@ -6,7 +6,7 @@
 // What the graphics card does with these numbers (the step's pull by the mass it is handed, the composite's
 // lens, the star's face) is shader text, which Node does not run: not held here.
 import { sweepFrom } from './direct.mjs'
-import { AT_REST, frameOf } from './stand_in.mjs'
+import { AT_REST, frameOf, sceneOf } from './stand_in.mjs'
 
 export default function bodies ({ law }, m) {
   const { SHADOW_RADII, leastCapture, noReturn } = m.units
@@ -166,7 +166,7 @@ export default function bodies ({ law }, m) {
       // camera's focal length (u_trace.y)
       const theta = Math.atan(seen.einstein / seen.traceScale)
       t.near(`radians swept by the ray aimed at the ring handed at Planet Mass ${share}`, traceSweep(theta, seen.traceU), Math.PI, 1e-6)
-      t.below(`that ring, in the ring a hole has`, seen.einstein / hole.einstein, 1)
+      t.below('that ring, in the ring a hole has', seen.einstein / hole.einstein, 1)
     }
     // A second hole keeps its own lens beside a planet of any mass
     const beside = share => frameOf(m, { ...PLANET, planetMass: share, companionSize: 0.5, companionDistance: 8 }).composite.companionEinstein
@@ -378,5 +378,203 @@ export default function bodies ({ law }, m) {
     const plain = frameOf(m, DEEP).composite
     t.is('the Doppler shift, nature\'s (u_neutronFace_doppler)', plain.neutronDoppler, 1)
     t.within('the light the pole\'s own black body is multiplied by at the default heat', plain.neutronScale, poleScale(1e6), 1e-12)
+  })
+
+  // A pulsar's radio beams (pulsar_beam.ts)
+  const { beamLight, beamSweep, beamTurn, beamWidth, createBeamShape, emissionHeight, layBeamShape, lightCylinder } = m.pulsar_beam
+  const { PULSAR_RS_KM } = m.units
+  const angleOf = width => Math.acos(1 - width / 2)
+
+  law('A pulsar\'s beam fills the lines of its field that reach the light cylinder up to the height Kijak and Gil measured, and opens past it to 1.24 degrees sqrt(r / 10 km) for a second', t => {
+    // A star of 12 km: r_s over its radius
+    const well = PULSAR_RS_KM / 12
+    t.within('the light cylinder at a second, km: c P / 2 pi', lightCylinder(1, well) * 12, 47713.45, 1e-6)
+    // 40 stars of 10 km at Pdot 1e-15, which a dipole of 6.4e19 sqrt(P Pdot) gauss brakes at
+    t.within('the height the radio leaves at, km, at a second and Pdot 1e-15', emissionHeight(1, Math.log10(6.4e19 * Math.sqrt(1e-15))), 400, 1e-9)
+    t.within('at 0.0014 s it is that times 0.0014^0.30', emissionHeight(0.0014, Math.log10(6.4e19 * Math.sqrt(0.0014 * 1e-15))), 400 * 0.0014 ** 0.3, 1e-9)
+    const slow = layBeamShape(1, 12, 1, well, 1, createBeamShape())
+    t.within('the angle its edge heads to, degrees, against the narrow cone\'s in flat space', slow.opening * 180 / Math.PI, 1.24 * Math.sqrt(slow.height * 1.2), 0.03)
+    // On the surface the bundle is the cap inside which no loop closes under the light cylinder (dipoleFoot)
+    t.within('the cap it stands on, radians', angleOf(beamWidth(1, slow)), m.star_surface.dipoleFoot(1 / slow.lag, well), 1e-6)
+    t.within('the edge just past the height against just under it', angleOf(beamWidth(slow.height * 1.0001, slow)), angleOf(beamWidth(slow.height, slow)), 1e-3)
+    // Emission Height is held between the surface and where the last open line runs level, sin^2 = 2/3 of a dipole's
+    t.is('the height at Emission Height 0, star radii', layBeamShape(1, 12, 0, well, 1, createBeamShape()).height, 1)
+    const fast = layBeamShape(0.0014, 9, 10, well, 1, createBeamShape())
+    t.within('and where ten times the measured lies past that, in light cylinders', fast.height * fast.lag, 2 / 3, 1e-12)
+    t.near('where the edge heads square to the axis, degrees', fast.opening * 180 / Math.PI, 90, 4)
+  })
+
+  law('The edge of a pulsar\'s beam past its height is the null geodesic that leaves there, at its two ends whole and between them within a five-hundredth of its angle', t => {
+    for (const [period, gauss] of [[0.0014, 9], [0.0334, 12.9], [1, 12]]) {
+      const well = 0.33
+      const shape = layBeamShape(period, gauss, 1, well, 1, createBeamShape())
+      const edge = angleOf(beamWidth(shape.height, shape))
+      const lean = Math.atan(0.5 * Math.tan(edge) * dipoleLean(well / shape.height))
+      // u'' = 1.5 well u^2 - u, followed in thousandths of the way with Runge and Kutta's fourth order
+      const b = shape.height * Math.sin(lean) / Math.sqrt(1 - well / shape.height)
+      let [u, v, phi] = [1 / shape.height, -Math.cos(lean) / b, 0]
+      const h = beamSweep(shape.height, lean, well) / 4000
+      let widest = 0
+      const pull = at => 1.5 * well * at * at - at
+      while (u > 0) {
+        const [k1, l1] = [v, pull(u)]
+        const [k2, l2] = [v + 0.5 * h * l1, pull(u + 0.5 * h * k1)]
+        const [k3, l3] = [v + 0.5 * h * l2, pull(u + 0.5 * h * k2)]
+        const [k4, l4] = [v + h * l3, pull(u + h * k3)]
+        const next = u + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+        if (next <= 0) {
+          phi += h * u / (u - next)
+          break
+        }
+        u = next
+        v += h / 6 * (l1 + 2 * l2 + 2 * l3 + l4)
+        phi += h
+        widest = Math.max(widest, Math.abs(angleOf(beamWidth(1 / u, shape)) - edge - phi) / (edge + phi))
+      }
+      t.within(`the angle the ray heads to at ${period} s, radians`, shape.opening, edge + phi, 1e-6)
+      t.below(`the edge's widest gap from that ray on its way, a share of its angle, at ${period} s`, widest, 0.002)
+    }
+  })
+
+  law('A far observer sees a pulsar\'s beam 2 r / R_LC ahead of its pole: its light left the height that much nearer, and was turned on by the height\'s own speed (Blaskiewicz, Cordes and Wasserman 1991)', t => {
+    const shape = layBeamShape(1, 12, 1, 0.28, 1, createBeamShape())
+    // Against the pole as the face is drawn, whose own light left the surface: 1 / R_LC less
+    t.within('radians round the axis', beamTurn(1e7, 1, 1e9, shape), (2 * shape.height - 1) * shape.lag, 1e-3)
+    // From the side the far part trails by the light's whole way less the turn it was given
+    t.within('seen from the side, a thousand star radii out', beamTurn(1000, 0, 1e9, shape), -((1000 - shape.height) ** 2) / 1000 * shape.lag, 1e-5)
+    t.is('a star shown turning against its spin has it the other way', beamTurn(1000, 0, 1e9, { ...shape, lag: -shape.lag }), -beamTurn(1000, 0, 1e9, shape))
+  })
+
+  law('The light a ray gathers from a pulsar\'s beams is the sum along the null geodesic, within a hundredth of the screen\'s white', t => {
+    const { beamShare } = m.pulsar_beam
+    const tilt = 70 * Math.PI / 180
+    const spin = [0, Math.sin(tilt), Math.cos(tilt)]
+    const frame = new Float64Array(6)
+    const camera = 62
+    const reach = 40
+    const screen = light => Math.min(light, 1) ** (1 / 2.2)
+    let widest = 0
+    let lit = 0
+    for (const [period, gauss, well] of [[0.0014, 9, 0.28], [0.0334, 12.9, 0.28], [1, 12, 0.6]]) {
+      const shape = layBeamShape(period, gauss, 1, well, 1, createBeamShape())
+      const bright = 10 * Math.sqrt(beamWidth(10, shape) * Math.log(1000) / Math.PI)
+      for (const turned of [0.6, 2.4, 4.4]) {
+        starFrame(...spin, 1, 0, 0, turned, 50 * Math.PI / 180, frame)
+        const magnet = [frame[3], frame[4], frame[5]]
+        const toBeam = Math.atan2(magnet[1], magnet[0])
+        for (const [theta, aside] of [[0.01, 0], [0.03, 0], [0.1, 0.05], [0.3, 0], [0.04, 2.5], [0.2, Math.PI]]) {
+          const side = [Math.cos(toBeam + aside), Math.sin(toBeam + aside)]
+          const b = Math.sin(theta) * camera / Math.sqrt(1 - well / camera)
+          // The ray by its angle round the star in even steps, twenty thousand of a whole turn, the light of each the
+          // beams' share there over r^2 and their width, its length r^2 dphi / b
+          let [u, v, phi, sum] = [1 / camera, Math.cos(theta) / b, 0, 0]
+          const h = Math.PI / 20000
+          while (u > 0 && u < 1) {
+            const r = 1 / u
+            if (r < 4 * reach) {
+              // The nearer beam's: the other's share is under a millionth wherever this one's is not
+              const share = Math.abs(beamShare(Math.sin(phi) * side[0], Math.sin(phi) * side[1], Math.cos(phi), r, camera, spin, magnet, shape))
+              sum += share / beamWidth(r, shape) * Math.exp(-((r / reach) ** 2)) * (1 - well * u) ** 2 * h / b
+            }
+            const half = v + 0.5 * h * (1.5 * well * u * u - u)
+            u += h * half
+            v = half + 0.5 * h * (1.5 * well * u * u - u)
+            phi += h
+          }
+          const got = beamLight(...side, Math.sin(theta), Math.cos(theta), camera, well, reach, 4, 0, spin, magnet, shape)
+          widest = Math.max(widest, Math.abs(screen(got * bright) - screen(sum * bright)))
+          if (sum * bright > 0.05) lit++
+        }
+      }
+    }
+    t.above('the rays of 54 that meet a beam', lit, 20)
+    t.below('the widest gap at Radio Beams 1, the screen\'s numbers', widest, 0.01)
+  })
+
+  law('Radio Beams 1 draws a beam seen from the side as bright as its colour ten star radii out, whatever its width', t => {
+    for (const [period, height] of [[0.0334, 1], [1, 1], [1, 5]]) {
+      // The axis across the picture, the camera far off, no gravity on the light and no end to the dust
+      const { composite } = frameOf(m, { ...DEEP, ...AT_REST, blackHoleSize: 0.5, spinTilt: 90, spinAxis: 0, neutronTilt: 90, neutronTurn: 0, neutronBend: 0, neutronBeam: 1, neutronPeriod: period, neutronField: 12, neutronBeamHeight: height, neutronBeamReach: 1100 })
+      const theta = Math.asin(10 / composite.beamCamera)
+      const light = beamLight(1, 0, Math.sin(theta), Math.cos(theta), composite.beamCamera, 0, composite.beamReach, 4, 0, composite.neutronSpin, composite.neutronMagnet, composite.beamShape)
+      t.within(`its middle's light at ${period} s and Emission Height ${height}`, light * composite.beamLight, 1, 0.06)
+    }
+    t.is('and at 0 none is drawn', frameOf(m, { ...DEEP, neutronBeam: 0 }).composite.beamLight, 0)
+    t.is('nor with no star', frameOf(m, { ...STRAIGHT, neutronBeam: 1 }).composite.beamLight, 0)
+  })
+
+  law('A star off the middle of the picture is seen along its own line: its pole stands on the picture where a perspective camera draws it', t => {
+    const { holeFrame, seenAtHole } = m.camera_pose
+    for (const [x, y] of [[0.5, 0.5], [0.2, 0.3], [0.9, 0.95]]) {
+      const { composite, step } = frameOf(m, { ...DEEP, ...AT_REST, cameraYaw: 25, cameraPitch: -20, blackHoleX: x, blackHoleY: y, spinTilt: 60, spinAxis: 20, neutronTilt: 40 })
+      const ahead = [composite.holeX - step.vanishX, composite.holeY - step.vanishY, step.focal]
+      const looks = new Float64Array(9)
+      holeFrame(...ahead, looks)
+      const seen = new Float64Array(3)
+      seenAtHole(looks, composite.neutronMagnet, seen)
+      // A point a thousandth of the way up the pole from the star's middle, through the camera, on the plane square to
+      // the star's direction
+      const [right, up, toward] = composite.neutronMagnet
+      const at = [ahead[0] + right, ahead[1] - up, ahead[2] - toward]
+      const dot = row => at[0] * looks[row] + at[1] * looks[row + 1] + at[2] * looks[row + 2]
+      const length = Math.hypot(...ahead)
+      t.near(`the pole across the picture, the star at ${x}, ${y}`, seen[0], dot(3) / dot(0) * length, 0.002)
+      t.near('and up it', seen[1], -dot(6) / dot(0) * length, 0.002)
+      t.within('its length kept', Math.hypot(...seen), 1, 1e-12)
+    }
+  })
+
+  law('A script\'s pulsar() tells the beam\'s light at the camera as the scene stepped to that second draws it, and its passes stand where that light is most', t => {
+    const { writeFilm } = m.film_script
+    const { planFilm, applyTracks, filmSpeed } = m.film
+    // A star spun up on its way, its axis leaning toward a camera that circles it, the film slowed for a while
+    const { film, marks } = writeFilm(`
+      film({ size: 'vertical', fps: 30, warmup: 1, settings: { fieldEnabled: false, neutronStar: 1, neutronSurface: 1.6, neutronBeam: 1, neutronPeriod: 0.2, neutronField: 12, neutronTilt: 42,
+        neutronTurn: 0.4, neutronPhase: 60, spinTilt: 50, spinAxis: 15, cameraYaw: 10, cameraPitch: -8, cameraRoll: 25, cameraLookYaw: 6, cameraLookPitch: -4, blackHoleX: 0.35, blackHoleY: 0.6, blackHoleSize: 5, cameraSpin: 3 } })
+      meanwhile(() => { wait(1); to({ neutronTurn: 1.5 }, 2) })
+      meanwhile(() => { to({ cameraYaw: 40 }, 4) })
+      meanwhile(() => { wait(2); slow(0.5, () => { wait(1) }) })
+      const radio = pulsar()
+      for (let i = 0; i <= 40; i++) mark(i + ':' + radio.flux(i / 10))
+      radio.passes(0, 4).forEach(second => mark('pass:' + second))
+      wait(4)
+    `)
+    const plan = planFilm(film)
+    const { scene, input } = sceneOf(m, plan.settings, { width: plan.width, height: plan.height })
+    input.settings = plan.settings
+    applyTracks(plan, 0)
+    for (let i = 0; i < 60; i++) scene.advance(1 / 60, input)
+    const fluxAt = [scene.measure().pulsar.flux]
+    for (let index = 1; index <= 4 * plan.fps; index++) {
+      const pace = filmSpeed(plan, index / plan.fps) / plan.fps
+      const count = Math.max(1, Math.round(pace * 60))
+      for (let step = 1; step <= count; step++) {
+        applyTracks(plan, (index - 1 + step / count) / plan.fps)
+        scene.advance(pace / count, input)
+      }
+      fluxAt.push(scene.measure().pulsar.flux)
+    }
+    const told = Object.keys(marks).filter(name => /^\d+:/.test(name)).map(name => Number(name.split(':')[1]))
+    t.is('the seconds it was asked at', told.length, 41)
+    let widest = 0
+    told.forEach((flux, i) => { widest = Math.max(widest, Math.abs(flux - fluxAt[i * plan.fps / 10])) })
+    t.below('the widest gap of its light from the scene\'s, a share of the beam\'s middle', widest, 1e-5)
+    const passes = Object.keys(marks).filter(name => name.startsWith('pass:')).map(name => Number(name.slice(5)))
+    // Peaks of the scene's own light over its frames
+    const peaks = fluxAt.flatMap((flux, i) => flux > 0.01 && flux >= (fluxAt[i - 1] ?? 0) && flux > (fluxAt[i + 1] ?? 0) && i > 0 && i < fluxAt.length - 1 ? [i / plan.fps] : [])
+    t.above('the scene\'s own peaks', peaks.length, 1)
+    t.is('as many passes as the scene\'s light has peaks', passes.length, peaks.length)
+    passes.forEach((second, i) => t.near(`pass ${i + 1}, seconds`, second, peaks[i], 1 / plan.fps))
+    // A camera rolled about its line to the star turns the picture round it, an observer's place with it
+    const place = roll => Object.keys(writeFilm(`
+      film({ size: 'vertical', fps: 30, warmup: 0, settings: { neutronStar: 1, neutronSurface: 1.6, neutronBeam: 1, neutronTilt: 38, spinTilt: 75, blackHoleX: 0.5, blackHoleY: 0.5, blackHoleSize: 3, cameraFloat: 0, cameraRoll: ${roll} } })
+      mark(pulsar({ round: 20, away: 12 }).place(0).join(':'))
+      wait(1)
+    `).marks)[0].split(':').map(Number)
+    const [x, y] = place(0)
+    const [rolledX, rolledY] = place(30)
+    t.above('the observer off the star, black hole radii', Math.hypot(x, y), 5)
+    t.near('its place under a camera rolled 30 degrees, as far off', Math.hypot(rolledX, rolledY), Math.hypot(x, y), 0.01)
+    t.near('and turned by as much, degrees', Math.abs(Math.atan2(rolledY * x - rolledX * y, rolledX * x + rolledY * y)) * 180 / Math.PI, 30, 0.05)
   })
 }

@@ -355,6 +355,10 @@ export const LAST_SCATTERING_Z = 1089.9
 export const COSMIC_KELVIN = 2.725
 // The Sun's surface, in kelvin (the IAU's nominal 5772, 2015): the starlight of a galaxy like ours, taken together
 export const SUN_KELVIN = 5772
+// The Schwarzschild radius of a pulsar, in km: 2.95325 a mass of the Sun (2 G M / c^2, the IAU's nominal G M), at the
+// 1.4 of them the measured pulsars crowd round (Özel and Freire 2016). It gives a neutron star, whose mass the scene
+// does not have, a size in km
+export const PULSAR_RS_KM = 1.4 * 2.95325
 // The Hubble time, 1 / H0, in billions of years: a megaparsec in km over a billion Julian years in seconds
 export const HUBBLE_GYR = 3.0857e19 / HUBBLE_KM_S_MPC / 3.15576e16
 

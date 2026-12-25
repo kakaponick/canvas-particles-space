@@ -1014,7 +1014,7 @@ export function layMarksView (
       up = sceneUp / spinLength
       toward = sceneToward / spinLength
     }
-    starFrame(right, up, toward, 1, 0, 0, own.neutronTurned, state.neutronTilt * DEGREE, starTurn)
+    starFrame(right, up, toward, 1, 0, 0, own.neutronTurned + state.neutronPhase * DEGREE, state.neutronTilt * DEGREE, starTurn)
     marksView.meridianX = starTurn[0]
     marksView.meridianY = -starTurn[1]
     marksView.meridianZ = -starTurn[2]

@@ -5,13 +5,14 @@
 // say is something that JSON can hold. The words of the language are SCRIPT_WORDS, told in SCRIPT_GUIDE.
 import { COLORS, FILMED_KEYS, SETTING_KEYS, SHAPES, SLIDERS, TEXTS, asChoice, asShape, asText, clamp, fail, refuseCursor, unknownKey, type Patch } from './agent_values'
 import { EASES, MAX_DURATION, MAX_SPEED, MIN_DURATION, TRACK_SWITCHES, frameTrack, planFilm, startingSetting, trackValue } from './film'
+import { PULSAR_KEYS, readPulsar, type PulsarObserver } from './film_pulsar'
 import { createRandom, nextRandom } from './random'
 import { note, type PlanNote } from './plan_notes'
 
 export const SCRIPT_WORDS = [
   'film', 'shot', 'wait', 'now', 'mark', 'at', 'meanwhile', 'together', 'set', 'to', 'drive', 'slow',
   'blast', 'ringdown', 'title', 'caption', 'draw', 'random', 'pick', 'spring', 'input',
-  'breathe', 'powers', 'speak'
+  'breathe', 'powers', 'speak', 'pulsar'
 ] as const
 
 // Keys a moving value gets for each second when its path is a function: the rate the scene is stepped at
@@ -34,6 +35,8 @@ const SAY_MARK = 'say:'
 const TITLE_KEYS = ['entrance', 'exit', 'in', 'out']
 const BLAST_KEYS = ['star', 'pace']
 const RINGDOWN_KEYS = ['pace']
+// Where pulsar() may be told its observer stands
+const PULSAR_AT = ['at', 'round', 'away']
 const BACKGROUND = ['backgroundR', 'backgroundG', 'backgroundB']
 // The four parts of a breath, in the order it takes them
 const BREATH_PARTS = ['in', 'hold', 'out', 'rest']
@@ -298,7 +301,17 @@ function playScript (source: unknown, input: unknown) {
     time = kept
     return reached
   }
+  // The last second pulsar() has read the star's turn up to, and the line that asked
+  let pulsarRead = -1
+  let pulsarLine = 0
+  let pulsarOps = 0
   const record = (key: string, op: Op) => {
+    if ((PULSAR_KEYS as readonly string[]).includes(key)) {
+      pulsarOps++
+      if (op.at < pulsarRead) {
+        fail(`line ${op.line}: ${key} changes at ${op.at} s, but line ${pulsarLine} asked pulsar() up to ${tidy(pulsarRead)} s before it was written; write the star's turn and the camera's moves first`)
+      }
+    }
     const list = ops.get(key)
     if (list) list.push(op)
     else ops.set(key, [op])
@@ -605,8 +618,59 @@ function playScript (source: unknown, input: unknown) {
       return list[Math.floor(nextRandom(generator()) * list.length)] as unknown
     },
 
+    pulsar (options: unknown = {}) {
+      begin()
+      const line = here()
+      if (!isObject(options)) fail('pulsar() takes who hears it: { at: [right, up, toward] } in the hole\'s radii, { round, away }, or nothing for the camera')
+      known('pulsar()', options, PULSAR_AT)
+      const { at, round, away } = options
+      let observer: PulsarObserver = { at: 'camera' }
+      if (round !== undefined || away !== undefined) {
+        if (at !== undefined) fail('pulsar() takes one observer: at, or round and away')
+        if (typeof away !== 'number' || !(away > 0) || (round !== undefined && typeof round !== 'number')) fail('pulsar(): round takes degrees about the star\'s axis from the scene\'s right, and away how far out it stands, in the hole\'s radii')
+        observer = { round: round ?? 0, away }
+      } else if (at !== undefined && at !== 'camera') {
+        if (!Array.isArray(at) || at.length < 2 || at.length > 3 || at.some(one => typeof one !== 'number' || !Number.isFinite(one))) {
+          fail('pulsar(): at takes "camera" or a place round the star in the hole\'s radii: [right, up, toward the camera]')
+        }
+        observer = { at: [at[0], at[1], at[2] ?? 0] as [number, number, number] }
+      }
+      // The film as far as it is written, planned again when the star or the camera was moved since
+      let plan: ReturnType<typeof planFilm> | null = null
+      let planned = -1
+      const reading = readPulsar(() => {
+        if (!plan || planned !== pulsarOps) {
+          planned = pulsarOps
+          plan = planFilm(pulsarFilm())
+        }
+        return plan
+      }, observer)
+      const readTo = (what: string, second: unknown) => {
+        if (typeof second !== 'number' || !Number.isFinite(second)) fail(`${what} takes a second of the film`)
+        // Once the script has played, nothing more is written
+        if (!played && second > pulsarRead) {
+          pulsarRead = second
+          pulsarLine = line
+        }
+        return second
+      }
+      return {
+        flux: (second: unknown) => fine(reading.flux(readTo('pulsar().flux()', second))),
+        passes: (from: unknown, to: unknown) => reading.passes(readTo('pulsar().passes()', from), readTo('pulsar().passes()', to)),
+        place: (second: unknown = time) => reading.place(readTo('pulsar().place()', second)).map(tidy)
+      }
+    },
+
     spring,
     input: input ?? {}
+  }
+
+  // The film the script has written so far, its star's and its camera's values alone
+  function pulsarFilm () {
+    let last = 0
+    for (const key of PULSAR_KEYS) for (const op of ops.get(key) ?? []) last = Math.max(last, op.at + op.seconds)
+    const bare: Patch = { ...head, powers: undefined, subtitles: undefined, platforms: undefined, duration: clamp(Math.max(last, Number(head.loop ?? 0) * 2, 1), MIN_DURATION, MAX_DURATION) }
+    return { ...bare, ...writeValues(PULSAR_KEYS.flatMap(key => ops.has(key) ? [[key, ops.get(key) as Op[]] as const] : []), bare, planFilm(bare).settings, []) }
   }
 
   // The words of a line of the narration as the voice said them, which voice.mjs hands a clip as
@@ -644,6 +708,7 @@ function playScript (source: unknown, input: unknown) {
     end = Math.max(end, tidy(from + length))
   }
 
+  let played = false
   // The same script is the same film: its chance comes from the film's seed, Math.random included
   const math = Object.create(Math) as Math
   math.random = () => nextRandom(generator())
@@ -652,6 +717,7 @@ function playScript (source: unknown, input: unknown) {
     // new Function: a film script is text an agent wrote, and running it is the point
     const run = new Function(...SCRIPT_WORDS, 'Math', `"use strict";${source}\n//# sourceURL=${SCRIPT_NAME}`) as (...given: unknown[]) => void
     run(...SCRIPT_WORDS.map(word => words[word]), math)
+    played = true
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     if (error instanceof SyntaxError) fail(`The script cannot be read as JavaScript: ${message}`)
@@ -661,11 +727,11 @@ function playScript (source: unknown, input: unknown) {
   }
 
   const named = head.duration
-  const played = Math.max(end, time)
-  if (typeof named === 'number' && played > named) {
-    fail(`The script plays ${played} s, more than the duration of ${named} s it names; leave duration out of film() and the film is as long as what is played`)
+  const length = Math.max(end, time)
+  if (typeof named === 'number' && length > named) {
+    fail(`The script plays ${length} s, more than the duration of ${named} s it names; leave duration out of film() and the film is as long as what is played`)
   }
-  const duration = typeof named === 'number' ? named : played
+  const duration = typeof named === 'number' ? named : length
   if (duration < MIN_DURATION) fail('The script plays nothing: wait(), to() and drive() are what give a film its length')
   for (const caption of open[0]) caption.to = duration
   // A clock told to run to the film's end takes its length now
@@ -746,21 +812,15 @@ function scaleOf (film: Patch) {
   return { L: at, share, when }
 }
 
-/**
- * Runs a film script and returns the film it wrote, the seconds it marked and what it had to adjust.
- * `input` is what the script reads as `input`: one script, several films.
- */
-export function writeFilm (source: unknown, input: unknown = {}): { film: Patch, marks: Record<string, number>, notes: PlanNote[] } {
-  const { head, duration, ops, captions, graphics, shots, speech, marks, notes } = playScript(source, input)
-  // What every value is before the script touches it: the film's head, as the plan reads it
-  const start = planFilm({ ...head, duration })
-  const film: Patch = { ...head, duration }
+// The settings, the tracks, the speed and the fade the operations on `ops` come to, over a film whose own are `head`'s
+// and whose settings start at `start`
+function writeValues (ops: Iterable<readonly [string, Op[]]>, head: Patch, start: object, notes: PlanNote[]): Patch {
+  const film: Patch = {}
   const settings: Patch = isObject(head.settings) ? { ...head.settings } : {}
   const tracks: Patch = {}
-
   for (const [key, list] of ops) {
     const kind = filmKindOf(key)
-    const before = kind.home === 'speed' ? 1 : kind.home === 'fade' ? 0 : start.settings[key as never] as unknown
+    const before = kind.home === 'speed' ? 1 : kind.home === 'fade' ? 0 : (start as Patch)[key]
     const written = writeKeys(key, kind, list, before, notes)
     if (kind.home === 'speed' || kind.home === 'fade') {
       if (written.keys.length > 0) film[kind.home] = keysOf(written)
@@ -771,9 +831,20 @@ export function writeFilm (source: unknown, input: unknown = {}): { film: Patch,
     // What was set at second 0 is the film's own start, said where a film says it
     if (written.changed) settings[key] = written.first
   }
-
   if (Object.keys(settings).length > 0) film.settings = settings
   if (Object.keys(tracks).length > 0) film.tracks = tracks
+  return film
+}
+
+/**
+ * Runs a film script and returns the film it wrote, the seconds it marked and what it had to adjust.
+ * `input` is what the script reads as `input`: one script, several films.
+ */
+export function writeFilm (source: unknown, input: unknown = {}): { film: Patch, marks: Record<string, number>, notes: PlanNote[] } {
+  const { head, duration, ops, captions, graphics, shots, speech, marks, notes } = playScript(source, input)
+  // What every value is before the script touches it: the film's head, as the plan reads it
+  const start = planFilm({ ...head, duration })
+  const film: Patch = { ...head, duration, ...writeValues(ops, head, start.settings, notes) }
   if (captions.length > 0) film.captions = captions
   if (graphics.length > 0) film.graphics = graphics
   if (shots.length > 0) film.shots = shots
@@ -875,6 +946,15 @@ seconds) count from its own start, not from the film's.
   random() | random(max) | random(min, max) | pick(list)   chance from the film's seed
   input                      what the caller gave beside the script: one script, several films
   spring(u, damping)         the spring's curve itself, for a function of your own
+  const radio = pulsar({ round: 0, away: 13 })
+                             when a pulsar's radio beam (neutronBeam) passes an observer. { round, away }: one
+                             that many black hole radii away, where the north beam's middle comes by that many
+                             degrees round the star's axis (0 the scene's right); { at: [right, up, toward] }: a
+                             place in black hole radii; nothing: the camera. radio.flux(s) is the light it gets at
+                             second s of the film, 0 to 1 at the beam's middle: the telescope's record;
+                             radio.passes(from, to) the seconds of the passes, to mark a knock at; radio.place(s)
+                             its [x, y] for { hole: [x, y] }. Write the moves of the star and the camera before
+                             it: it reads the film written so far, and a later one at a second it read is refused
 
 One value cannot be moved by two calls at once; the error names both lines. Every error names its line.
 

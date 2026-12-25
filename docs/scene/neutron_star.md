@@ -22,6 +22,7 @@ A ray of impact parameter b shows the place psi where a point of a sphere of its
 - Heat and light are read at psi. Light leaves at the angle whose sine is b / b_rim, whatever the light's bend; its way along the surface toward the camera is that sine over sin(psi) (`lean`), which the turn's shift reads.
 - Surface Bend (`neutronBend`) is the share of the depth drawn (`composite.neutronDepth`), the climb's reddening with it; the rim stays at Star Surface, and 0 is the flat, unreddened ball.
 - Nearer the photon sphere than 1.76 r_s rays wind round and show the star again: held at the table's half turn, the far point a ring at the rim.
+- The star is seen along the line from the camera to it, so its axis and its magnetic pole are handed over in that line's frame (`holeFrame`, `seenAtHole` in `camera_pose.ts`): a star off the middle of the picture shows the side it turns to the camera there, and its caps stand under its loops.
 
 Reads:
 
@@ -34,6 +35,7 @@ Changes with it:
 Checked:
 
 - `pnpm test`: `scripts/laws/rays.mjs` (how much of the star is seen, its poles inside the picture; and from a camera near it, `neutronPlace` on the card against the ray followed directly from 12, 33 and 100 r_s, within 0.004 radians, the rim within 0.01 as the far camera's halving finds it, and a flat ball against the straight line) and `scripts/laws/bodies.mjs` (the capture sphere, depth, edge and camera `advance` hands). Seen straight on at Surface Bend 1, the inner face is the flat ball's shrunk by sqrt(1 - r_s / R).
+- `scripts/laws/bodies.mjs` (a star off the picture's middle: its pole where a perspective camera draws it).
 
 Gated:
 
@@ -80,7 +82,7 @@ Checked:
 
 ## It turns about its spin's axis
 
-The ball turns about the spin's axis, the one the Horizon Grid and Sheet Marks stand about (Spin Tilt and Spin Axis, or the spin's vector), at Star Turn turns a second, the spin's way; a meridian that stood toward the scene's right turns with it, and the magnetic pole stands Magnetic Tilt from the axis toward it (`starFrame`). So the caps sweep round and a camera sees the star pulse, and the loops turn with it.
+The ball turns about the spin's axis, the one the Horizon Grid and Sheet Marks stand about (Spin Tilt and Spin Axis, or the spin's vector), at Star Turn turns a second, the spin's way, from where Star Phase stands it; a meridian that stood toward the scene's right turns with it, and the magnetic pole stands Magnetic Tilt from the axis toward it (`starFrame`). So the caps sweep round and a camera sees the star pulse, and the loops turn with it.
 
 Checked:
 
@@ -113,9 +115,36 @@ Gated:
 
 - Nothing is laid or drawn while Field Lines is 0 and Loop Light or Field Twist is; the loops' light is read per vertex only in the draw that carries it.
 
+## Its two radio beams
+
+Radio Beams draws a pulsar's radio light on its magnetic poles: the bundle of the dipole's lines that reach the light cylinder, up to the height the radio leaves at, then the cone those lines head out in (`pulsar_beam.ts`, whose header gives the laws, their papers and the three simplifications with their yes).
+
+- The composite follows each pixel's null geodesic past the star (`beamLight`) and sums the light on it, which thins as the beam's area; the star's surface ends the ray, so the star hides a beam behind it and its gravity shows the far beam bent round the rim. A camera inside a beam sees it as from anywhere else.
+- The shape goes by Pulsar Period and Dipole Field (`layBeamShape`), the star's size in km from a pulsar's 1.4 suns (`PULSAR_RS_KM`).
+- A beam trails and leads by light's time over the light cylinder's radius (`beamTurn`), counted from the surface under it, as the face is drawn with no delay of its own: the beam leaves the cap it stands on.
+- The steps are a third of the beam's edge inside one and jump to it outside: 20 a pixel at a second's period, all 64 under 5 ms, where the sum stays 2% off. A beam thinner than a pixel is drawn a pixel wide with its light spread over it.
+- Radio Beams 1 is Beam Color along the middle ten star radii out, seen from the side, at every width; the light is added before the knee and the bloom.
+
+Reads:
+
+- The star's axis and pole as the face's (`u_neutronSpin`, `u_neutronMagnet`), its drawn depth, and the camera's distance in its radii (`beamCamera`).
+
+Changes with it:
+
+- `beamWidth`, `beamTurn` and `beamLight` are each written twice, held by the mirror rows of their names.
+- A film's script reads the same law at plan time (`film_pulsar.ts`, the word `pulsar`), adding the turn up over the film's frames as its player steps them: a change to how a frame steps the scene's clock, to `layNeutronFace` or to the camera's pose goes there. `measure().pulsar` gives the scene's own number.
+
+Checked:
+
+- `pnpm test`: `scripts/laws/bodies.mjs` (the height and the cone against Kijak and Gil, the edge and the summed light against the geodesic followed directly, the lead of 2 r / R_LC a far observer sees, the brightness, `pulsar()` against the scene stepped as far).
+
+Gated:
+
+- In the composite's variants with `NEUTRON_STAR` alone, behind `u_beam_light`. Costs: `docs/composite_cost.md`.
+
 ## Its face is all of it that is drawn
 
-A neutron star's crust lies under an atmosphere centimetres deep, smooth, lighting nothing round it: the face above is all the composite draws, with no veins, lit rim or glow. A halo round it is the camera's Bloom, as round anything bright.
+A neutron star's crust lies under an atmosphere centimetres deep, smooth, lighting nothing round it: the face above is all the composite draws of it, with no veins, lit rim or glow; Radio Beams are light far off it. A halo round it is the camera's Bloom, as round anything bright.
 
 Gated:
 

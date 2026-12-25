@@ -936,6 +936,49 @@ export function mirrorRows (m) {
       ...face, ...spin, ...pole, ...heat, chi: 1 / 16, spotInside: Math.cos(0.15), spotOutside: Math.cos(0.3), darkening: 0.6
     }))))
   }
+  // Pulsars: the fastest known, the Crab, one of a second round a star near the photon sphere and one turning against its
+  // spin round a wide one, and the slowest known, each with its dipole's gauss
+  const beamStars = [
+    { period: 0.0014, gauss: 9, well: 0.28, way: 1 }, { period: 0.0334, gauss: 12.9, well: 0.28, way: 1 }, { period: 1, gauss: 12, well: 0.6, way: 1 },
+    { period: 1, gauss: 12, well: 0.02, way: -1 }, { period: 76, gauss: 14, well: 0.33, way: 1 }
+  ]
+  const BEAM_POSE = { camera: 62, reach: 40 }
+  // Some of them through pixels a twentieth of the star's radius wide, as a small star is drawn, which the slowest
+  // pulsar's beam is thinner than out to six radii
+  const BEAM_BLUR = 0.01
+  const beamShapes = new Map()
+  // The shape advance lays for one of them, and what the renderer sends of it
+  const beamShapeOf = ({ period, gauss, well, way }) => {
+    // An input is rounded to a float, the shape's star with it
+    const key = [period, gauss, well, way].join()
+    let shape = beamShapes.get(key)
+    if (!shape) beamShapes.set(key, shape = m.pulsar_beam.layBeamShape(period, gauss, 1, well, way, m.pulsar_beam.createBeamShape()))
+    return shape
+  }
+  const beamSent = input => {
+    const shape = beamShapeOf(input)
+    return {
+      u_beam: [1, shape.lag, shape.height, input.reach],
+      u_beamEdge: [shape.cos, shape.sin, shape.bend, shape.open],
+      u_beamStar: [shape.well, input.camera]
+    }
+  }
+  // Rays of a camera at those stars, the axis leaning toward it: over the face, by the rim, beside a beam and through
+  // one, and past the star's far side; a camera inside a beam that comes over it
+  const beamRays = () => {
+    const { starFrame } = m.star_surface
+    const tilt = 70 * Math.PI / 180
+    const spin = { sx: 0, sy: Math.sin(tilt), sz: Math.cos(tilt) }
+    const frame = new Float64Array(6)
+    return beamStars.flatMap(star => [0.6, 4.4].flatMap(turned => {
+      starFrame(spin.sx, spin.sy, spin.sz, 1, 0, 0, turned, 50 * Math.PI / 180, frame)
+      const pole = { mx: frame[3], my: frame[4], mz: frame[5] }
+      const toBeam = Math.atan2(pole.my, pole.mx)
+      return [[0.004, 0], [0.012, 0], [0.03, 0], [0.1, 0], [0.3, 0.02], [0.03, 2], [0.2, Math.PI], [1.2, 0]].map(([theta, aside]) => ({
+        ...star, ...BEAM_POSE, ...spin, ...pole, depth: star.well, beam: 4, blur: turned > 1 ? BEAM_BLUR : 0, right: Math.cos(toBeam + aside), up: Math.sin(toBeam + aside), sine: Math.sin(theta), cosine: Math.cos(theta)
+      }))
+    }))
+  }
   // Cosines from a neutron star's magnetic north pole, both hemispheres: its ends, the magnetic equator, points
   // of the lean's table (k / 128) and places between them, and the hot spot's edges (cos 0.15 and cos 0.3)
   const fromPole = [0, 0.001, 1 / 128, 0.0123, 0.2, 0.25, 0.33, 0.5, 0.61, 0.77, 0.9, 0.95, 0.96, 0.98, 0.99, 0.999, 1]
@@ -2658,6 +2701,46 @@ export function mirrorRows (m) {
       inputs: neutronPlaces(),
       // As blackBodyLight, through a fourth root, a power and the shift: a card keeps them within 1e-5
       tolerance: 0.00002
+    },
+    {
+      name: 'beamWidth',
+      law: 'how wide a pulsar\'s radio beam is a distance out: the last open line of its dipole in the star\'s gravity up to the height the radio leaves at, the straight cone past it',
+      sides: [
+        glsl('composite with the neutron star', 'beamWidth', { run: 'float width = beamWidth(r);', gives: ['log(width)'], uniforms: beamSent }),
+        ts('pulsar_beam.ts', 'beamWidth', input => [Math.log(m.pulsar_beam.beamWidth(input.r, beamShapeOf(input)))])
+      ],
+      // The surface, under and over the height, and far out, over the period's and the depth's ranges
+      inputs: beamStars.flatMap(star => [1, 1.7, 6, 24, 130, 4000].map(r => ({ ...star, ...BEAM_POSE, r }))),
+      // The width's logarithm: past the height it is 1 less a cosine, 4.4e-4 for the slowest pulsar's beam, of which a
+      // float's last digit is 1.4e-4; the edge a hundredth wider moves it by 0.02
+      tolerance: 0.0005
+    },
+    {
+      name: 'beamTurn',
+      law: 'how far round its axis past its pole a pulsar\'s radio beam is seen: the lead of its light over that of the surface under it, less what it trails since the light left',
+      sides: [
+        glsl('composite with the neutron star', 'beamTurn', { run: 'float turn = beamTurn(r, toward);', gives: ['turn'], uniforms: input => ({ u_beam: beamSent(input).u_beam, u_beamStar: beamSent(input).u_beamStar }) }),
+        ts('pulsar_beam.ts', 'beamTurn', input => [m.pulsar_beam.beamTurn(input.r, input.toward, input.camera, beamShapeOf(input))])
+      ],
+      inputs: beamStars.flatMap(star => [1, 6, 130].flatMap(r => [-1, -0.3, 0.2, 0.999].map(toward => ({ ...star, ...BEAM_POSE, r, toward })))),
+      tolerance: 0.00002
+    },
+    {
+      name: 'beamLight',
+      law: 'the light a ray of the camera gathers from a pulsar\'s two radio beams, along the null geodesic round the star, the star hiding what lies behind it',
+      sides: [
+        glsl('composite with the neutron star', 'beamLight', {
+          run: 'float light = beamLight(vec2(right, up), sine, cosine, blur, vec3(sx, sy, sz), vec3(mx, my, mz));',
+          gives: ['pow(max(light, 0.0), 0.45454545)'],
+          uniforms: input => ({ ...beamSent(input), u_neutronBend: [input.depth, 0, 0], u_particleBeam: [input.beam] })
+        }),
+        ts('pulsar_beam.ts', 'beamLight', input => [m.pulsar_beam.beamLight(input.right, input.up, input.sine, input.cosine, input.camera, input.depth, input.reach, input.beam, input.blur,
+          [input.sx, input.sy, input.sz], [input.mx, input.my, input.mz], beamShapeOf(input)) ** 0.45454545])
+      ],
+      inputs: beamRays(),
+      // The light as the screen's number of it. A card's rounding moves the steps the march takes and leaves the sum
+      // within 5e-5; an edge a hundredth wider on one side moves it by 0.005
+      tolerance: 0.0005
     },
     {
       name: 'loopLight',

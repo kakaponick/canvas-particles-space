@@ -4,7 +4,9 @@ Needs `neutronStar` above 0 and a hole under it: the star has the hole's mass, s
 and switch the photon ring off (`ringEnabled` false), which a star has not.
 
 Keys: the star `neutronStar`, `neutronSurface`; its heat `neutronHeat`, `neutronCaps`, `neutronTilt`,
-`neutronSpot`, `neutronSpotSize`; its turn `neutronTurn` (about `spinTilt`, `spinAxis`); its light
+`neutronSpot`, `neutronSpotSize`; its turn `neutronTurn`, `neutronPhase` (about `spinTilt`, `spinAxis`); a
+pulsar's radio beams `neutronBeam`, `neutronPeriod`, `neutronBeamHeight`, `neutronBeamReach`,
+`neutronBeamColor`; its light
 `neutronBend`, `neutronShade`, `neutronDoppler`; its dipole's loops (Sheet Marks' `fieldLines`,
 `fieldLineFeet`, `fieldLineCount`, `fieldLineLength`) `neutronField`, `neutronTwist`, `neutronLoopLight`,
 `neutronLoopWidth`.
@@ -38,9 +40,22 @@ Keys: the star `neutronStar`, `neutronSurface`; its heat `neutronHeat`, `neutron
   inside that rim, half of it past. Half a turn on, at 1.03, the other pole stands straight behind and is
   drawn as a ring round the rim. The back's 30 degrees take the outer twentieth of the face, so the spot
   needs its halo (Bloom, with `bloomThreshold` 1.8 so the face itself does not glow) to read there.
-- The turn has no key for its phase: it adds up while `neutronTurn` runs, the magnetic pole starting toward the
-  scene's right (at equal tilts the spot is farthest round the back 0.26 of a turn in). A film puts the pole
-  where it wants it by the pace of its first frame alone (craft/recipes.md, "A pulsar with its two beams").
+- `neutronPhase` is where the north pole stands before the star turns, in degrees round the axis: 0 the scene's right
+  and, with the axis up the frame, 90 away from a camera at rest, -90 toward it. `neutronTurn` adds to it from the
+  warm-up on (half a turn at 0.25 over 2 s), so a film that places the pole has no warm-up: a star needs none.
+- A pulsar starts from the `Pulsar` preset. `neutronBeam` 0.8 suits a frame whose edge stands some ten star radii off
+  (`blackHoleSize` 4 on a wide frame), 0.4 one whose edge is nearer, where the beam would burn white out to it.
+- Its beams' width is `neutronPeriod`'s and, less, `neutronField`'s: 12 is a pulsar's, 9 a millisecond one's; the
+  default is a magnetar's and opens them 1.4 times as wide. From the axis to the edge at 12, far out: 3 degrees at 10 s,
+  7 at 1, 18 at 0.1, 28 at the Crab's 0.0334; ten star radii out, where a frame shows them, 1, 3, 9 and 16. The bright
+  middle is a third of it. Under some 0.02 s the beams trail in a spiral, and at 0.0014 s wind into a glow round the
+  star: two beams for a fast pulsar take a longer `neutronPeriod`.
+- A beam's far end leaves the frame with `neutronBeamReach` past the corner, 100 / `blackHoleSize` radii off on 16:9.
+  One that comes over the camera whites the star's side of the frame, the pulse itself. A camera at rest has it where
+  `spinTilt` and `neutronTilt` differ by less than the beam's edge, or sum to 180 as nearly (the south beam); 75 and
+  45 keep clear of it at 0.1 s.
+- When a beam passes an observer, a film's script asks its word pulsar (the guide's script topic); craft/recipes.md,
+  "A pulsar whose beam passes over the Earth", draws the telescope's record and the knocks by it.
 - The face is all of the star, as nature has it: no veins, no lit rim, no glow. A halo is Bloom's (bloom.md).
 - The sheet is drawn over the finished frame, star included: set `gridClearing` to `neutronSurface` and
   `gridClearingEdge` a little above it to keep the lines off its face. Its well closes in a round bottom

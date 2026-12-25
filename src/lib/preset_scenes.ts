@@ -676,6 +676,38 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       bloomThreshold: 0.13
     }
   },
+  // A pulsar (knobs/neutron-star.md): its two radio beams along a magnetic axis 45 degrees off its spin, shaped as half a
+  // second's period opens them, sweeping round once in four seconds among the loops of its dipole
+  {
+    id: 'pulsar',
+    name: 'Pulsar',
+    group: 'Bodies',
+    description: 'A neutron star sweeping its two radio beams round like a lighthouse',
+    sets: {
+      fieldEnabled: false,
+      ringEnabled: false,
+      blackHoleSize: 4,
+      spinTilt: 75,
+      cameraFloat: 0,
+      neutronStar: 1,
+      neutronSurface: 1.6,
+      neutronCaps: 3,
+      neutronTilt: 45,
+      neutronField: 12,
+      neutronTurn: 0.25,
+      neutronPhase: 30,
+      neutronBeam: 0.8,
+      neutronPeriod: 0.5,
+      fieldLines: 1,
+      fieldLineLength: 9,
+      fieldLineFeet: 3,
+      fieldLineCount: 8,
+      fieldLineColor: '#86a8e8',
+      starsBrightness: 1.2,
+      bloom: 1.5,
+      bloomThreshold: 0.4
+    }
+  },
   // The scene's planet as films/earth frames it, a little smaller: the Blue Marble on a ball seven tenths
   // of the frame's short side across, with nature's mass beside a hole (none: no lens, no pull), turning
   // under a sun at its upper left

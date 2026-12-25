@@ -76,6 +76,19 @@ export interface LensMeasure {
 // What measure() says of the lens while there is no scene to read it from
 export const NO_LENS: LensMeasure = { camera: 0, shadow: 0, einstein: 0, secondCamera: 0, secondShadow: 0, secondEinstein: 0 }
 
+export interface PulsarMeasure {
+  // A pulsar's radio beams (pulsar_beam.ts; Radio Beams above 0): the light cylinder's radius and the height the radio
+  // leaves at, in the star's radii, and the angle from its axis a beam's edge heads to, degrees
+  cylinder: number
+  height: number
+  opening: number
+  // The share of its middle's light the nearer beam sends the camera: a pulse as it comes to 1
+  flux: number
+}
+
+// What measure() says of the beams while none are drawn
+export const NO_PULSAR: PulsarMeasure = { cylinder: 0, height: 0, opening: 0, flux: 0 }
+
 export interface PairMeasure {
   // The second hole's radius, in the main hole's radii before it grew: 0 while there is none
   size: number
@@ -192,6 +205,7 @@ export interface SceneMeasure {
   time: number
   world: WorldMeasure
   lens: LensMeasure
+  pulsar: PulsarMeasure
   pair: PairMeasure
   stars: StarMeasure[]
   field: FieldMeasure
@@ -497,13 +511,14 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
  */
 export function measureScene (
   time: number, laid: World, step: StepSettings, pair: Pair, orbiters: Orbiters, steps: number, records: Float32Array,
-  from = NEAREST_BIN, to = FARTHEST_BIN, lens: LensMeasure = NO_LENS
+  from = NEAREST_BIN, to = FARTHEST_BIN, lens: LensMeasure = NO_LENS, pulsar: PulsarMeasure = NO_PULSAR
 ): SceneMeasure {
   const world: WorldMeasure = { shadow: laid.shadow, rs: laid.rs, gm: laid.gm, light: laid.light }
   return {
     time,
     world,
     lens: { ...lens },
+    pulsar: { ...pulsar },
     // A hole alone keeps the spin the last pair would have left, which is no spin of anything
     pair: { size: pair.companion, gap: pair.gap, floor: pair.floor / SHADOW_RADII, phase: pair.phase, omega: pair.omega, since: pair.since, merged: pair.merged, growth: pair.growth, spin: pair.companion > 0 ? pair.spin : 0 },
     stars: measureStars(orbiters, step),

@@ -264,6 +264,43 @@ export function layCamera (
   laid.pivot = pivot
 }
 
+/**
+ * A hole's direction through the scene's camera, `x` and `y` across the picture from the camera's centre and `focal`
+ * ahead (CSS pixels), and the right and down square to it, in the camera's frame (right, down, ahead), into `out` row
+ * by row: ahead, right, down. The plane the last two span is where the composite measures the hole's shadow, ring and
+ * bend (seenFromHole, seenFromCompanion), and a body that stands there is seen along the first.
+ */
+export function holeFrame (x: number, y: number, focal: number, out: Float64Array) {
+  const length = Math.sqrt(x * x + y * y + focal * focal)
+  const ahead0 = x / length
+  const ahead1 = y / length
+  const ahead2 = focal / length
+  const rightLength = Math.sqrt((1 - ahead0 * ahead0) * (1 - ahead0 * ahead0) + ahead0 * ahead1 * (ahead0 * ahead1) + ahead0 * ahead2 * (ahead0 * ahead2))
+  out[0] = ahead0
+  out[1] = ahead1
+  out[2] = ahead2
+  out[3] = (1 - ahead0 * ahead0) / rightLength
+  out[4] = -ahead0 * ahead1 / rightLength
+  out[5] = -ahead0 * ahead2 / rightLength
+  out[6] = ahead1 * out[5] - ahead2 * out[4]
+  out[7] = ahead2 * out[3] - ahead0 * out[5]
+  out[8] = ahead0 * out[4] - ahead1 * out[3]
+}
+
+/**
+ * A direction in the camera's right, up and toward it as a body at the hole shows it: right, up and toward the camera
+ * along the line from the body to it (holeFrame's `frame`), into `out`. A body off the middle of the picture is seen
+ * along that line, turned from the camera's own by as much as it stands aside.
+ */
+export function seenAtHole (frame: ArrayLike<number>, axis: ArrayLike<number>, out: Float64Array) {
+  const x = axis[0]
+  const y = -axis[1]
+  const z = -axis[2]
+  out[0] = x * frame[3] + y * frame[4] + z * frame[5]
+  out[1] = -(x * frame[6] + y * frame[7] + z * frame[8])
+  out[2] = -(x * frame[0] + y * frame[1] + z * frame[2])
+}
+
 // Nothing of a black hole is drawn nearer the camera than this, in scene units
 export const NEAR_DEPTH = 1
 

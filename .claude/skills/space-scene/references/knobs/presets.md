@@ -26,9 +26,9 @@ what it sets.
   - Space: `Gravity Well` (matter on the sheet), `Curved Space` (the lensed grid, drawn in), `Space Lattice`,
     `Spinning Horizon`, `Hubble Flow` (`expansion` with no hole), `Observable Universe` (the cosmic web inside
     the plasma's wall).
-  - Bodies: `Magnetar`, `Earth` (`planetMass` 0), `Binary` (a pair and its wave on the sheet), `Merger`
-    (`companionInspiral`: the pair closes, merges and rings once, and stays one hole until another preset is
-    applied), `Supernova` (the blast stopped 1.6 s in).
+  - Bodies: `Magnetar`, `Pulsar` (its two radio beams), `Earth` (`planetMass` 0), `Binary` (a pair and its wave on the
+    sheet), `Merger` (`companionInspiral`: the pair closes, merges and rings once, and stays one hole until another
+    preset is applied), `Supernova` (the blast stopped 1.6 s in).
   - Show: `Title Card` (the title, the film look and the grade), `Particle Figure` (a shape of the field).
 - Title fonts: `unbounded`, `orbitron`, `geistMono`; the first and the last follow `titleWeight`.
 - Caption fonts: those three, `noto` (a plain face for sentences and formulas) and `system` (the machine's
