@@ -128,7 +128,8 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   scripts/screen.mjs dev` for a page of it), dropped after with `node scripts/worktree.mjs drop`.
 - **Agents at once are counted by the machine's bottleneck** (the operator, 14.12.2026): 2 to 3 running laws,
   each on the card once, at its end; a task that makes a check cheaper lands before those that wait for it.
-  `turn.mjs waits` and `land.mjs log` give the queue as it stands.
+  `queue.mjs print` says who draws now and who waits (`queue.mjs` alone is the same as a live page for the
+  operator); `turn.mjs waits` and `land.mjs log` sum the waits.
 - **A check runs where what it reads moved** (`scripts/land_owes.mjs`): a landing compares the programs the
   renderer hands the driver, and the code each long check reaches without its comments, with master's. A word
   of the interface, a comment or a skill owes lint and at most the build. A new long check is owed

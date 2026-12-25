@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Очередь видеокарты</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f6f7f8, #121416);
+    --ink: light-dark(#1b1f23, #e6e9ec);
+    --quiet: light-dark(#59636e, #9aa4ae);
+    --line: light-dark(#d9dee3, #2a2f35);
+    --track: light-dark(#e6eaed, #22272c);
+    --busy: light-dark(#0b6bb8, #58abf0);
+    --late: light-dark(#a35200, #eca04e);
+    --other: light-dark(#a9b4be, #56616c);
+    --mine: light-dark(#e2effa, #16283a);
+    font: 15px/1.45 system-ui, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  ::selection { background: var(--busy); color: var(--page); }
+  body { margin: 0; background: var(--page); color: var(--ink); }
+  main { max-width: 880px; margin: 0 auto; padding: 28px 20px 48px; font-variant-numeric: tabular-nums; }
+  h1 { font-size: 22px; line-height: 1.25; font-weight: 650; margin: 0; text-wrap: balance; }
+  h2 { font-size: 16px; font-weight: 650; margin: 36px 0 8px; }
+  p { margin: 6px 0 0; max-width: 70ch; }
+  .quiet { color: var(--quiet); }
+  .late { color: var(--late); }
+  .bar { height: 6px; border-radius: 3px; background: var(--track); margin-top: 14px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--busy); }
+  .bar.over i { background: var(--late); }
+  #queue { margin-top: 10px; }
+  ol, ul { list-style: none; margin: 0; padding: 0; }
+  .row { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) 7.5rem 9.5rem; gap: 2px 14px; padding: 9px 8px; border-top: 1px solid var(--line); align-items: baseline; }
+  .row.past { grid-template-columns: 6.6rem minmax(0, 1fr) 7.5rem; }
+  .row b { font-weight: 600; }
+  .row .job { min-width: 0; overflow-wrap: anywhere; }
+  .row.mine { background: var(--mine); }
+  .end { text-align: right; }
+  button.owner { font: inherit; color: var(--quiet); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  button.owner:hover, button.owner[aria-pressed="true"] { color: var(--busy); text-decoration-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--busy); outline-offset: 2px; border-radius: 2px; }
+  svg { display: block; width: 100%; height: 34px; margin-top: 10px; }
+  .axis { display: flex; justify-content: space-between; font-size: 13px; color: var(--quiet); margin: 4px 0 12px; }
+  #lost { margin: 0 0 16px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 620px) {
+    .row { grid-template-columns: 1.4rem minmax(0, 1fr) minmax(0, 1fr); }
+    .row > .job { grid-column: 2 / 4; }
+    .row > .waits { grid-column: 2; text-align: left; }
+    .row > .starts { grid-column: 3; }
+    .row.past { grid-template-columns: 6.2rem minmax(0, 1fr) auto; }
+    .row.past > .job { grid-column: 2; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <p id="lost" class="late" role="status" hidden></p>
+  <h1 id="head">Читаю очередь…</h1>
+  <div id="now"></div>
+  <section id="waiting" hidden>
+    <h2 id="count"></h2>
+    <p class="quiet" id="meaning"></p>
+    <ol id="queue"></ol>
+  </section>
+  <section id="before" hidden>
+    <h2>Кто занимал карту</h2>
+    <p class="quiet" id="summary"></p>
+    <svg id="strip" preserveAspectRatio="none" role="img" aria-label="Занятость карты по времени"></svg>
+    <div class="axis"><span id="from"></span><span>сейчас</span></div>
+    <ul id="past"></ul>
+  </section>
+</main>
+<script>
+const SNAPSHOT = /*SNAPSHOT*/null
+const $ = id => document.getElementById(id)
+const store = { get: () => { try { return localStorage.getItem('owner') } catch { return null } }, set: v => { try { v ? localStorage.setItem('owner', v) : localStorage.removeItem('owner') } catch { /* a page with no storage forgets it */ } } }
+let mine = store.get()
+let state = SNAPSHOT
+let skew = SNAPSHOT ? null : 0
+
+const el = (tag, props = {}, ...kids) => {
+  const node = Object.assign(document.createElement(tag), props)
+  node.append(...kids.filter(kid => kid !== null && kid !== ''))
+  return node
+}
+const span = seconds => {
+  const s = Math.max(0, Math.round(seconds))
+  if (s < 60) return `${s} с`
+  const m = Math.round(s / 60)
+  return m < 60 ? `${m} мин` : `${Math.floor(m / 60)} ч ${m % 60 ? `${m % 60} мин` : ''}`.trim()
+}
+const clock = ms => new Date(ms).toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' })
+const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many
+const owner = name => el('button', { className: 'owner', type: 'button', textContent: name, title: 'Выделить задания этой ветки', ariaPressed: String(mine === name), onclick: () => { mine = mine === name ? null : name; store.set(mine); draw(true) } })
+const job = one => el('div', { className: 'job' }, el('b', { textContent: one.title }), one.detail ? ` ${one.detail}` : '', el('br'), owner(one.owner),
+  one.alone ? el('span', { className: 'quiet', textContent: ' · измерение, карта нужна целиком' }) : '',
+  one.starting ? el('span', { className: 'quiet', textContent: ' · запускает браузер' }) : '')
+
+function startOf (one, index) {
+  const { after, known, open } = one.start
+  if (index === 0) return open || after < 5 ? 'следующее' : `через ${span(after)}`
+  return `${known ? 'через' : 'от'} ${span(after)}`
+}
+
+let shown = ''
+function draw (force) {
+  if (!state) return
+  const now = skew === null ? state.now : Date.now() + skew
+  const { running, queue, past } = state
+  const held = running ? (now - running.since) / 1000 : 0
+  $('head').textContent = running ? `Карта занята ${span(held)}` : queue.length ? 'Карта свободна, следующее задание готовится' : 'Карта свободна, очереди нет'
+  document.title = running ? `${queue.length} в очереди · видеокарта` : 'Карта свободна'
+
+  // What a second changes is written into the nodes that stand; the rest is made again only when it changed, so a button
+  // under the pointer or the focus is not swept away
+  const key = JSON.stringify([mine, running && [running.pid, running.since], queue.map(one => [one.pid, one.starting, one.owner, startOf(one, 0)]), past.length])
+  if (force || key !== shown) {
+    const focused = document.activeElement?.closest?.('.owner')?.textContent
+    shown = key
+    $('now').replaceChildren(...(running ? [el('p', {}, job(running)), el('div', { className: 'bar', id: 'bar' }, el('i')), el('p', { className: 'quiet', id: 'usual' })] : []))
+    $('waiting').hidden = queue.length === 0
+    $('count').textContent = `В очереди ${queue.length} ${plural(queue.length, 'задание', 'задания', 'заданий')}`
+    $('meaning').textContent = queue[0]?.start.open ? 'Справа: сколько ещё ждать после того, как закончится текущее, если соседи займут карту на обычное для них время.' : 'Справа: когда начнётся, если каждое займёт карту на обычное для него время.'
+    $('queue').replaceChildren(...queue.map((one, index) => el('li', { className: `row${one.owner === mine ? ' mine' : ''}` },
+      el('span', { className: 'quiet', textContent: index + 1 }), job(one), el('span', { className: 'when end quiet waits' }), el('span', { className: 'when end starts' }))))
+    drawPast(now, past, running)
+    if (focused && force) [...document.querySelectorAll('.owner')].find(one => one.textContent === focused)?.focus()
+  }
+  if (running) {
+    const over = running.usual !== null && held > running.usual
+    $('bar').className = over ? 'bar over' : 'bar'
+    $('bar').hidden = running.usual === null
+    $('bar').firstChild.style.width = `${running.usual ? Math.min(100, held / running.usual * 100) : 0}%`
+    $('usual').className = over ? 'late' : 'quiet'
+    $('usual').textContent = running.usual === null ? 'Такое задание здесь впервые, сколько оно займёт, неизвестно.'
+      : over ? `Обычно такое занимает ${span(running.usual)}, это идёт дольше. Когда закончится, неизвестно.` : `Обычно такое занимает ${span(running.usual)}, осталось примерно ${span(running.usual - held)}.`
+    if (running.alone) $('usual').textContent += ' Пока идёт измерение, остальные не запускают даже браузер.'
+  }
+  document.querySelectorAll('#queue .row').forEach((row, index) => {
+    row.querySelector('.waits').textContent = `ждёт ${span((now - queue[index].asked) / 1000)}`
+    row.querySelector('.starts').textContent = startOf(queue[index], index)
+  })
+}
+
+function drawPast (now, past, running) {
+  $('before').hidden = past.length === 0
+  const from = now - state.hours * 3600 * 1000
+  const all = running ? [...past, { ...running, until: now }] : past
+  const busy = all.reduce((sum, one) => sum + one.until - Math.max(from, one.since), 0)
+  $('summary').textContent = `За ${span(state.hours * 3600)} карта была занята ${Math.min(100, Math.round(busy / (now - from) * 100))} % времени.${mine ? ` Выделена ветка ${mine}.` : ' Нажмите на имя ветки, чтобы выделить её задания.'}`
+  const strip = $('strip')
+  strip.setAttribute('viewBox', '0 0 1000 34')
+  const shape = (x, width, fill, title) => {
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+    for (const [name, value] of Object.entries({ x, y: 0, width: Math.max(1.5, width), height: 34 })) rect.setAttribute(name, value)
+    rect.style.fill = fill
+    if (title) { const words = document.createElementNS('http://www.w3.org/2000/svg', 'title'); words.textContent = title; rect.append(words) }
+    return rect
+  }
+  strip.replaceChildren(shape(0, 1000, 'var(--track)'), ...all.map(one => {
+    const x = Math.max(0, (one.since - from) / (now - from) * 1000)
+    // A sliver of the ground stands between two jobs that follow each other
+    return shape(x, (one.until - from) / (now - from) * 1000 - x - 1.5, one.owner === mine ? 'var(--busy)' : 'var(--other)', `${one.title}, ${one.owner}: ${clock(one.since)}, ${span((one.until - one.since) / 1000)}`)
+  }))
+  $('from').textContent = `${clock(from)} МСК`
+  $('past').replaceChildren(...past.slice(-8).reverse().map(one => el('li', { className: `row past${one.owner === mine ? ' mine' : ''}` },
+    el('span', { className: 'quiet', textContent: `${clock(one.since)}–${clock(one.until)}` }), job(one), el('span', { className: 'when end quiet', textContent: span((one.until - one.since) / 1000) }))))
+}
+
+async function look () {
+  try {
+    const answer = await fetch('state')
+    if (!answer.ok) throw new Error(await answer.text())
+    state = await answer.json()
+    skew = state.now - Date.now()
+    $('lost').hidden = true
+    draw()
+  } catch {
+    $('lost').hidden = false
+    $('lost').textContent = 'Связь с очередью потеряна, показано последнее известное. Запустите node scripts/queue.mjs ещё раз.'
+  }
+  setTimeout(look, document.hidden ? 5000 : 1000)
+}
+if (SNAPSHOT) {
+  $('lost').hidden = false
+  $('lost').className = 'quiet'
+  // In the thread it stands on the thread's own ground
+  document.body.style.background = 'none'
+  $('lost').textContent = `Снимок на ${clock(SNAPSHOT.now)} МСК.`
+  draw()
+} else look()
+</script>
+</body>
+</html>
