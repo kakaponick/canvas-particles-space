@@ -38,9 +38,9 @@ Keys: the star `neutronStar`, `neutronSurface`; its heat `neutronHeat`, `neutron
   inside that rim, half of it past. Half a turn on, at 1.03, the other pole stands straight behind and is
   drawn as a ring round the rim. The back's 30 degrees take the outer twentieth of the face, so the spot
   needs its halo (Bloom, with `bloomThreshold` 1.8 so the face itself does not glow) to read there.
-- The turn has no key for its phase: it adds up while `neutronTurn` runs, from a start a tracer finds (at
-  equal tilts the spot is farthest round the back 0.26 of a turn in). A film puts the spot where it wants
-  it at a second by the pace it gives the turn while the picture is still dark.
+- The turn has no key for its phase: it adds up while `neutronTurn` runs, the magnetic pole starting toward the
+  scene's right (at equal tilts the spot is farthest round the back 0.26 of a turn in). A film puts the pole
+  where it wants it by the pace of its first frame alone (craft/recipes.md, "A pulsar with its two beams").
 - The face is all of the star, as nature has it: no veins, no lit rim, no glow. A halo is Bloom's (bloom.md).
 - The sheet is drawn over the finished frame, star included: set `gridClearing` to `neutronSurface` and
   `gridClearingEdge` a little above it to keep the lines off its face. Its well closes in a round bottom

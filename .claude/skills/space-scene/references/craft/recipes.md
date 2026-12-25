@@ -51,6 +51,20 @@ the shadow keeps its size and the Einstein ring, which goes as the root of the d
   that lands at speed stops the subject's change in one frame.
 - `films/dolly_zoom/dolly_zoom.js`.
 
+A pulsar with its two beams: the star is knobs/neutron-star.md's, the beams Flow A told to stream out along its
+magnetic axis, a stand-in for radio light, which no eye sees.
+- The plane that holds both axes carries the beams: `flowATilt` 90, `flowAArms` 2, `flowAArmPitch` 90, `flowAArmWidth`
+  0.06 and `flowAThick` 0.09 for cones ten degrees wide. `blackHoleSpin` 0.01 with `orbitalSpinFollowCurve` 0 lays the
+  flows' equator across the spin's axis and shifts no light.
+- With the magnetic pole at an angle a round that axis (0 to the frame's right, 90 away from the camera),
+  `flowANode` is a - 90 and `flowArmTurn` a - 90 + `neutronTilt`. Both glide at 360 times `neutronTurn`, stepped back
+  from 180 to -180, and the beams stand on the hot poles at every second.
+- `neutronTurn` holding a / 6 for the first frame alone (60 fps) turns the star to a before the film's own pace starts.
+- `flowTraceDoppler` 0 keeps both beams one colour, and `flowNearFade` 0.12 with `flowNearGone` 0.03 lets one sweep past
+  a near camera whole.
+- `films/dead_stars/clips/01_pulse.js` (`turning` in its kit); clip 7 puts the Earth on the beam's round and works the
+  telescope's record out of the same angle.
+
 A merger: its keys, ease and wave strengths are knobs/companion.md; show it on the sheet, and look at the
 frames half a second either side of the merger, where the hole is an oval and the wave peaks.
 

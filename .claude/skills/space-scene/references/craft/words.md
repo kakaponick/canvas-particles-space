@@ -22,7 +22,8 @@ A caption's keys and marks are FILM_GUIDE's ("captions"); this is what each is f
   one, `false` when the film's own captions carry every phrase.
 - A vertical film for the platforms names them (`"platforms": "all"`, or `reels`, `tiktok`, `shorts`). Keep
   its own captions out of the subtitles' band (just above the platforms' caption, about 0.65 to 0.72 of the
-  height), or move the subtitles above them (`subtitles.at`): two blocks there are a `Crowded:` line. A
+  height), or move the subtitles above them (`subtitles.at`): two blocks there are a `Crowded:` line. At the
+  top, a line centred at 0.135 and a number of size 0.12 at 0.165 clear every platform's header. A
   square or wide frame stands between bars on the platforms, its subtitles where its shape puts them, clear
   of the buttons.
 - A title is the scene's own, lensed by the hole and lit like everything behind it (knobs/title.md): its

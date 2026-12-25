@@ -1,0 +1,15 @@
+# cube: a cube of sugar, its corners worn, lit from the upper left; a slow quarter of a turn
+# Seen from -y: x runs right, z up, y away from the viewer. `t` runs 0 to 1 over the frames.
+key = (-0.7, -0.75, 0.75)
+turn = 24 + 45 * t
+
+_grain = [((rand(i, seed=1) - 0.5) * 0.98, (rand(i, seed=2) - 0.5) * 0.98, (rand(i, seed=3) - 0.5) * 0.98) for i in range(5200)]
+def face(p) = (p[0], p[1], 0.5) if abs(p[2]) >= max(abs(p[0]), abs(p[1])) and p[2] > 0 else (p[0], p[1], -0.5) if abs(p[2]) >= max(abs(p[0]), abs(p[1])) else (0.5, p[1], p[2]) if abs(p[0]) >= abs(p[1]) and p[0] > 0 else (-0.5, p[1], p[2]) if abs(p[0]) >= abs(p[1]) else (p[0], 0.5, p[2]) if p[1] > 0 else (p[0], -0.5, p[2])
+body = box(1, 1, 1) | bevel(all, 0.05, segs=4) | rot(0, 0, turn) | mat("ceramic", color=(0.86, 0.87, 0.9), roughness=0.9)
+grains = box(0.03, 0.03, 0.03, at=[face(p) for p in _grain]) | rot(0, 0, turn) | mat("ceramic", color=(0.93, 0.94, 0.97), roughness=0.55)
+
+light("sun", dir=(-key[0], -key[1], -key[2]), power=3.6)
+light("sun", dir=(-0.8, -0.5, -0.1), power=0.5)
+world(color=(0.6, 0.72, 1), strength=0.07)
+camera((0, -8, 3.4), (0, 0, 0), fov=13)
+render(transparent=true, ground=false, exposure=0)

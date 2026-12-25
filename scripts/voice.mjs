@@ -365,9 +365,9 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
   // (Drama 3's bracketed delivery tags around and inside it). The words heard are checked against the line
   const inputOf = text => VOICE.say?.(NAMED.get(text), text) ?? text
   // The film's own VoiceStudio voice names a take by its delivery; a line given a seed of its own in `seeds` adds
-  // it, so it is spoken again while every other take keeps its name
+  // it, and so does a line its say() gives another form, so it is spoken again while every other take keeps its name
   const madeBy = (profile, text) => VOICE.own && !VOICE.servers
-    ? [profile, LANGUAGE, SEED, DELIVERY, text, ...(seedOf(text) !== SEED ? [seedOf(text)] : [])]
+    ? [profile, LANGUAGE, SEED, DELIVERY, text, ...(seedOf(text) !== SEED ? [seedOf(text)] : []), ...(inputOf(text) !== text ? [inputOf(text)] : [])]
     : [profile, LANGUAGE, seedOf(text), VOICE.engine, VOICE.fields, inputOf(text)]
   const takeFile = (profile, text) => path.join(takes, TAKES + crypto.createHash('sha1').update(JSON.stringify(madeBy(profile, text))).digest('hex').slice(0, 12) + '.wav')
 
@@ -416,7 +416,7 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
       return serverTake(profile, name, text, VOICE.servers[0])
     }
     const form = new FormData()
-    form.set('text', text)
+    form.set('text', inputOf(text))
     form.set('language', LANGUAGE)
     // A voice with a `sample` of its own is cloned from that recording, and VoiceStudio's profiles stay as they are
     if (VOICE.sample) {

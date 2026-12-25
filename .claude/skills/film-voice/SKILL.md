@@ -45,8 +45,10 @@ nothing already spoken.
 - **A cue's second is worked out at the clip's top** (`const T = start + heard(...)`) and used as a constant
   inside a `drive`: `linesOfReel` plays each clip with a drive that only passes time, for 5 s at most, so a
   sum a clip needs is a table built once.
-- **A line shown one way and said another** ("4D", said "четыре-дэ") is written as shown, and the model is
-  given the other form in the film's own `say` (`SPOKEN` in `meditation_4d/voice.mjs` at 205477c).
+- **A cue is a word its line says once**: `heard` gives the first place it is said ("всё" twice in a line set a
+  blast off seconds early).
+- **A line shown one way and said another** ("4D", said "четыре-дэ"; "716") is written as shown, and the model is
+  given the other form by the voice's own `say` (`SPOKEN` in `films/dead_stars/voice.mjs`), on every engine.
 
 ## Which engine
 

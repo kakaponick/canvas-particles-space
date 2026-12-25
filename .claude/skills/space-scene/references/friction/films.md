@@ -58,11 +58,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   `fourth_dimension_pop`'s 152 pixels at 343 s.
 - Where: `drawGraphics` in `film_graphics.ts`; docs/film_rules/player.md, "Every film seeks".
 
-### A line written one way and said another (2026-11-29)
-- Missing: a spoken form in `voiceFilm` itself, beside `cues` (the film-voice skill gives the film's own
-  `say` meanwhile).
-- Where: `takeFile` and `wordsOfLines` in `scripts/voice.mjs`.
-
 ### How far two builds' pictures are apart (2026-11-29)
 - Missing: a lossless sheet from the film API, and a bench that says how far apart two pictures are
   (`space.mjs`'s header draws sheets as PNG meanwhile).
