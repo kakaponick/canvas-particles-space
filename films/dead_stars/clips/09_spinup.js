@@ -34,9 +34,7 @@ const until = second => wait(Math.max(0, second - now()))
 const fact = (text, seconds, more = {}) => caption(text, seconds, { at: [0.5, 0.135], font: 'unbounded', size: 0.062, weight: 700, color: INK, accent: RADIO, fade: 0.3, ...more })
 const small = (text, seconds, more = {}) => caption(text, seconds, { at: [0.5, 0.19], font: 'noto', size: 0.033, color: '#c3cede', fade: 0.3, ...more })
 // The star: a neutron star's face under its dipole's heat, its magnetic axis TILT from the spin's, which stands up the
-// frame. Its radio beams are light no eye sees, drawn as matter told where to go (Flow A): two cones along the
-// magnetic axis, laid in the plane that holds both axes. That plane turns with the star, so the beams stand on its
-// hot poles at every second (turning)
+// frame
 const TILT = 45
 const STAR = {
   fieldEnabled: false, ringEnabled: false, lensingAbsorption: 0, blackHoleSize: 6, blackHoleY: 0.42,
@@ -47,37 +45,15 @@ const STAR = {
   starsBrightness: 1.4, starDensity: 0.3, starsTwinkle: 0, bloom: 2, bloomThreshold: 0.4, filmGrain: 0.03
 }
 const LOOPS = { fieldLines: 1.3, fieldLineLength: 9, fieldLineFeet: 3, fieldLineCount: 8, fieldLineColor: '#86a8e8' }
-const BEAMS = {
-  flowACount: 14000, flowAFrom: 1.6, flowATo: 60, flowASpread: 0.5, flowASwirl: 0, flowALife: 1.2, flowAFall: 1, flowATrail: 0.1, flowASize: 2.2,
-  flowATilt: 90, flowAThick: 0.09, flowABell: 1, flowAArms: 2, flowAArmWidth: 0.06, flowAArmPitch: 90, flowAColor: RADIO, flowDimmest: 0.2,
-  // Light, not gas: nothing in it is shifted by its own speed, and it goes by a near camera whole
-  flowTraceDoppler: 0, flowNearFade: 0.12, flowNearGone: 0.03
-}
+// Its two radio beams, light no eye sees: as wide as a young pulsar's of ten turns a second, whatever turn is shown. The
+// record holder's, at 716, would wind round it in a spiral
+const BEAMS = { neutronBeam: 0.8, neutronPeriod: 0.1, neutronField: 12, neutronBeamColor: RADIO }
 // The same star through a lens twice as long, from twice as far: the camera stands farther off than a beam is seen to
 // reach, so one that swings toward it still runs out of the frame. Zooms beside it are doubled
-const AFAR = { blackHoleSize: 3, skySize: 1920, fieldLineWidth: 1, flowASize: 1.1 }
-// An angle that grows evenly, held in -180..180 by a step back
-const glide = (key, from, rate, seconds) => meanwhile(() => {
-  let angle = ((from + 180) % 360 + 360) % 360 - 180
-  set({ [key]: angle })
-  for (let left = seconds; left > 1e-4;) {
-    const run = Math.min((180 - angle) / rate, left)
-    to({ [key]: angle + run * rate }, run, 'linear')
-    left -= run
-    angle += run * rate
-    if (left > 1e-4) { set({ [key]: -180 }); angle = -180 }
-  }
-})
-// The star turning `rate` times a second for `seconds` from the film's first frame, its magnetic north pole at `from`
-// degrees round the axis (0 right, 90 away from the camera, 180 left, 270 toward it), and the beams with it. The scene
-// counts the turn from its first frame, so that frame alone turns the star to `from`
-const turning = (rate, seconds, from = 0, tilt = TILT) => {
-  const first = (((from + 180) % 360 + 360) % 360 - 180) / 6
-  set({ neutronTurn: Math.abs(first) < 0.01 ? rate : first })
-  meanwhile(() => { wait(1 / 60); set({ neutronTurn: rate }) })
-  glide('flowANode', from - 90, 360 * rate, seconds)
-  glide('flowArmTurn', from - 90 + tilt, 360 * rate, seconds)
-}
+const AFAR = { blackHoleSize: 3, skySize: 1920, fieldLineWidth: 1 }
+// The star turning `rate` times a second, its magnetic north pole at `from` degrees round the axis (0 right, 90 away from
+// the camera, 180 left, 270 toward it) as the film starts
+const turning = (rate, from = 0) => set({ neutronTurn: rate, neutronPhase: (from + 180) % 360 - 180 })
 // ---- end of the kit ----
 const START = 0.3
 const MILL = START + long('donor') + 0.3
@@ -105,11 +81,9 @@ const RISE = MILL + heard('mill', 'поток', 0.09)
 const TOP = OURS + 0.5
 const turns = s => LOW * (HIGH / LOW) ** smooth((s - RISE) / (TOP - RISE))
 // The star on the picture, slowed so the eye follows it: from a turn in eight seconds to 1.5 a second, and 0.6 once its
-// beams are out. Its phase is that sum, frame by frame as the scene adds it
+// beams are out
 const LIT = TOP + 0.25
 const pace = s => s < LIT ? 0.12 * (1.5 / 0.12) ** smooth((s - RISE) / (TOP - RISE)) * (1 - 0.6 * smooth((s - TOP) / (LIT - TOP))) : 0.6
-let phase = 0
-for (let i = 1; i / 60 <= LIT; i++) phase += 360 * pace(i / 60) / 60
 film({
   size: 'vertical', fps: 60, seed: 5, warmup: 0,
   settings: {
@@ -146,10 +120,8 @@ shot('the stream spins it up', () => {
   at(TOP - 0.5, () => { to({ flowA: 0, flowB: 0, flowC: 0 }, 0.7) })
   at(LIT, () => {
     mark('radio')
-    set({ ...BEAMS, fieldLineLength: 9, fieldLineFeet: 3, fieldLineCount: 8, fieldLineColor: '#86a8e8' })
-    glide('flowANode', phase - 90, 360 * 0.6, END - LIT)
-    glide('flowArmTurn', phase - 90 + TILT, 360 * 0.6, END - LIT)
-    meanwhile(() => { to({ flowA: 1.8, fieldLines: 1.3 }, 0.4) })
+    set({ ...BEAMS, neutronBeam: 0, fieldLineLength: 9, fieldLineFeet: 3, fieldLineCount: 8, fieldLineColor: '#86a8e8' })
+    meanwhile(() => { to({ neutronBeam: BEAMS.neutronBeam, fieldLines: 1.3 }, 0.4) })
   })
   until(END)
 })
