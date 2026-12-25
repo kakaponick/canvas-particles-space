@@ -10,7 +10,7 @@
 // It only reads: the turn's files, their processes and the log of the turns given back. It takes no turn, draws nothing
 // and takes no file away, so a file a killed process left is left to the waiters.
 // What a job is and whose is told by its process and the ones that started it: the command, the checkout named in any of
-// them or in a landing's ticket, else the checkout of another job of the same agent, else the one the log gives for that process.
+// them or in a landing's ticket, else the checkout the same agent was last seen in, else the one the log gives for that process.
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -106,7 +106,7 @@ function jobOf (what, chain) {
     const parts = [...new Set(films.map(file => file.replaceAll('\\', '/').replace(/^films\/([^/]+)\/(?:clips\/)?/, '$1 / ')))]
     return { key: word === 'render' ? 'space_render' : 'space_preview', title: named(word), detail: parts.length > 3 ? `${parts[0]} и ещё ${parts.length - 1}` : parts.join(', ') }
   }
-  const script = /scripts[\\/](lab|gates|bench|step_pair|fuzz|film_stills|preset_stills|light|measure)\.mjs["']?\s*(\w*)(.*)/s.exec(chain[0] ?? '')
+  const script = /scripts[\\/](lab|gates|bench|step_pair|fuzz|film_stills|preset_stills|light|measure)\.mjs["']?\s*(\w*)(.*)/s.exec(chain.find(one => /node(\.exe)?["']?\s+\S*scripts[\\/](lab|gates|bench|step_pair|fuzz|film_stills|preset_stills|light|measure)\.mjs/.test(one)) ?? '')
   if (script) {
     const own = what === 'a job getting ready' ? `${script[1]}.mjs${['lab', 'bench', 'step_pair'].includes(script[1]) ? ' ' + script[2] : ''}` : what
     const keys = /--keys\s+(\S+)/.exec(script[3])?.[1] ?? ''
@@ -122,6 +122,8 @@ function jobOf (what, chain) {
 // ---- the state ----
 const median = values => { const sorted = [...values].sort((a, b) => a - b); return sorted.length ? sorted[Math.floor(sorted.length / 2)] : null }
 
+// The checkout each agent was last seen to work in, kept for its jobs that name none
+const agents = {}
 export async function state () {
   const now = Date.now()
   const holder = read(path.join(DIR, 'space-chrome-turn'))
@@ -147,12 +149,11 @@ export async function state () {
     const text = read(path.join(DIR, 'space-landing-queue', name)) ?? ''
     try { return [JSON.parse(text.slice(0, text.lastIndexOf('}') + 1))] } catch { return [] }
   })
-  const agents = {}
   const seen = (pid, what) => {
     const { chain, ids, agent } = chainOf(pid)
     const landing = landings.find(one => ids.includes(one.pid))
     const checkout = (landing && checkoutIn(landing.checkout)) ?? chain.map(checkoutIn).find(Boolean) ?? null
-    if (agent && checkout) agents[agent] ??= checkout
+    if (agent && checkout) agents[agent] = checkout
     const job = jobOf(what, chain)
     return { pid, agent, checkout, ...job, usual: usual(job.key) }
   }
