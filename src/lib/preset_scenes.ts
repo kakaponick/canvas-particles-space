@@ -359,6 +359,30 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       nebulaStarlight: '#ffd9b0'
     }
   },
+  // The same place in the same sky, its clouds lit through by the stars inside them: glowing gas shines in lines, and each runs
+  // through the spectrum with the shift, so the sky stands in bands of every colour (gas_light.ts). The nebula and the stars
+  // of the setup the operator sent on 23.12.2026, whose bands they asked to have beside the dust's sky
+  {
+    id: 'rainbow-inside-the-horizon',
+    name: 'Rainbow inside the Horizon',
+    group: 'Light',
+    description: 'The same sky of glowing gas: its lines shifted into bands of every colour',
+    sets: {
+      fieldEnabled: false,
+      cameraFall: 0.3,
+      cameraFallFree: 1,
+      cameraFallLook: 88,
+      cameraYaw: 149,
+      cameraPitch: -61,
+      starsBrightness: 2.5,
+      starDensity: 0.21,
+      starsFaintest: 0.55,
+      nebula: 0.7,
+      nebulaFilaments: 1,
+      nebulaRoughness: 0.91,
+      nebulaLit: 0.65
+    }
+  },
   // The photon ring close up, where the horizon takes more of the flight: a stronger pull feeds it, the light of
   // what falls in lingers and flows round, and one side is the brighter. Seen from the flight's side: straight
   // on, the matter behind the hole burns the frame white round the ring
