@@ -101,6 +101,11 @@ export const CUBE_UNITS = {
   nebulaNear: TEXTURE_UNITS.shapeCensus,
   nebulaFar: TEXTURE_UNITS.shapeRows
 } as const
+export const VOLUME_UNITS = {
+  // What the eye sees of the light of the nebula's gas at each shift (gas_light.ts), which the composite's variant of the
+  // falling camera reads, and the photons' table no composite does
+  gasLight: TEXTURE_UNITS.photons
+} as const
 export const ARRAY_UNITS = {
   // How far the light of each of the nebula's stars goes, a layer to a star (nebula_map.ts), which its cubes are laid from
   nebulaReach: TEXTURE_UNITS.shapeTally,

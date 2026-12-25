@@ -40,7 +40,8 @@ import { SHADOW_SAMPLES, type ShadowShape } from './kerr_shadow'
 import { RAY_IMAGE_ROWS, RAY_IMAGE_SIDE, rayImageTable } from './ray_image'
 import { LIGHT_TIME_COLUMNS, LIGHT_TIME_HEIGHT, lightTimeTable } from './light_time'
 import { LEAN_CELLS, type StarLean } from './star_surface'
-import { CUBE_UNITS, TEXTURE_UNITS } from './texture_units'
+import { CUBE_UNITS, TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
+import { GAS_PARTS, GAS_TEXELS, gasTable } from './gas_light'
 import { NEBULA_LAID } from './nebula'
 import { NEBULA_GAIN } from './composite_sky'
 import { createScreenPass, type SmaaTables } from './screen_pass'
@@ -300,6 +301,8 @@ export interface CompositeSettings extends Record<CompositeCopy, number> {
   fallStops: number
   fallBackground: number
   fallBackgroundGain: number
+  // What the nebula's two colours take of its gas's light (gasTaken of gas_light.ts)
+  fallGas: Float64Array
   // The doublings all light reaches the camera bluer by for its own climb out of the holes' wells (climbSeen)
   cameraClimb: number
   // Radians the energy pattern has turned
@@ -1257,6 +1260,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.uniform1i(gl.getUniformLocation(program, 'u_clockTable'), TEXTURE_UNITS.clockTable)
     gl.uniform1i(gl.getUniformLocation(program, 'u_nebulaNear'), CUBE_UNITS.nebulaNear)
     gl.uniform1i(gl.getUniformLocation(program, 'u_nebulaFar'), CUBE_UNITS.nebulaFar)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_gasLight'), VOLUME_UNITS.gasLight)
   }
   bindCompositeTextures(compositeProgram)
 
@@ -1851,6 +1855,20 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, MERGER_SAMPLES, MERGER_TEXTURE_ROWS, 0, gl.RGBA, gl.FLOAT, null)
   const leanSent = new Float32Array(4 * LEAN_CELLS)
+  // What the eye sees of the light of the nebula's gas at each shift (gas_light.ts), as 32-bit floats read between their
+  // points: made and sent by the first frame of a falling camera that shows a nebula
+  let gasLight: WebGLTexture | null = null
+  function sendGasLight () {
+    if (gasLight) return
+    gasLight = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0 + VOLUME_UNITS.gasLight)
+    gl.bindTexture(gl.TEXTURE_3D, gasLight)
+    for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, wrap, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA32F, GAS_TEXELS, 1, GAS_PARTS, 0, gl.RGBA, gl.FLOAT, gasTable())
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  }
   // A planet's map: a texel of the ocean's deep blue until the page hands the map over (setPlanetMap). It
   // wraps round in longitude and is read through its smaller levels, so a small planet does not shimmer
   const planetTexture = createLinearTexture(TEXTURE_UNITS.planetMap)
@@ -3566,6 +3584,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform3f(gl, u.nebulaOxygen, gain * oxygen.r ** SCREEN_GAMMA, gain * oxygen.g ** SCREEN_GAMMA, gain * oxygen.b ** SCREEN_GAMMA)
       setUniform3f(gl, u.nebulaStarlight, gain * starlight.r ** SCREEN_GAMMA, gain * starlight.g ** SCREEN_GAMMA, gain * starlight.b ** SCREEN_GAMMA)
       put3(gl, u.nebulaDust, 'share', settings.nebulaShare, 'flash', settings.nebulaFlash, 'flashRate', decayRate(Math.max(settings.nebulaFlashDecay, 0.003)))
+      if (settings.fallU > 0) {
+        sendGasLight()
+        const taken = settings.fallGas
+        put3(gl, u.gasTaken, 'red', gain * taken[0], 'blue', gain * taken[1], 'oxygen', gain * taken[2])
+        put3(gl, u.gasHydrogen, 'rest.r', gain * taken[3], 'rest.g', gain * taken[4], 'rest.b', gain * taken[5])
+        put3(gl, u.gasOxygen, 'rest.r', gain * taken[6], 'rest.g', gain * taken[7], 'rest.b', gain * taken[8])
+      }
       put4(gl, u.nebulaNearTurn, 'turn.x', turn[0], 'turn.y', turn[1], 'turn.z', turn[2], 'turn.w', turn[3])
       put4(gl, u.nebulaFarTurn, 'turn.x', turn[4], 'turn.y', turn[5], 'turn.z', turn[6], 'turn.w', turn[7])
     }
@@ -4489,6 +4514,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteTexture(discMap)
     gl.deleteFramebuffer(echoTableFramebuffer)
     gl.deleteTexture(echoTableTexture)
+    gl.deleteTexture(gasLight)
     gl.deleteFramebuffer(echoGridFramebuffer)
     gl.deleteTexture(echoGridTexture)
     gl.deleteFramebuffer(echoSheetFramebuffer)

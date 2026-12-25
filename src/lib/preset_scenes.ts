@@ -331,8 +331,9 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     }
   },
   // The sky from inside the hole (knobs/camera.md, "Falling into the hole"), 0.3 r_s from its middle: the look a little
-  // above level puts the dark's edge at the foot of the frame and the sky squeezed over it, its gas's lines in bands from
-  // blue to red, each fading as it reddens. The nebula and the stars of a setup the operator sent on 23.12.2026
+  // above level puts the dark's edge at the foot of the frame and the sky squeezed over it, its light redder overhead and
+  // bluer beside the dark. The nebula is dust under the starlight of the two presets above: glowing gas shines in lines, which
+  // from here stand in bands of every colour (gas_light.ts). Its clouds are of a setup the operator sent on 23.12.2026
   {
     id: 'inside-the-horizon',
     name: 'Inside the Horizon',
@@ -351,7 +352,11 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       nebula: 0.7,
       nebulaFilaments: 1,
       nebulaRoughness: 0.91,
-      nebulaLit: 0.65
+      nebulaLit: 1,
+      nebulaReach: 0,
+      nebulaDust: 4,
+      nebulaScatter: 2.5,
+      nebulaStarlight: '#ffd9b0'
     }
   },
   // The photon ring close up, where the horizon takes more of the flight: a stronger pull feeds it, the light of

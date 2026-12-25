@@ -12,6 +12,12 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   Meanwhile the films and seconds to look at share one call (the header of `space.mjs`), and a test keeps the
   machine's TEMP, where the turn lives (the header of `scripts/turn.mjs`).
 
+### A sheet lost after its wait: the page was not up in 30 seconds on a loaded machine (2026-12-25)
+- Missing: a second load of the page before the turn is given back, and the page's own errors in the message: it says
+  to rebuild, though the same build came up in 2.5 s with none a minute later, and the place in the queue is gone.
+- Where: `PAGE_READY_MS` and the wait after `Page.navigate` in `mcp/space_mcp.mjs`; meanwhile the build is loaded once by
+  hand (`scripts/chrome.mjs`) before it is rebuilt, and the sheet asked for again.
+
 ### Seven stills lost to a pipe after half an hour's wait (2026-12-23)
 - Missing: `space.mjs` and the film server going on when nobody reads what they print: a `| head -3` closed the pipe
   on the "waiting for" lines, and each run died as its turn came, with no picture and no word.

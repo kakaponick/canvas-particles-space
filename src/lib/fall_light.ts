@@ -14,6 +14,7 @@
 import { BLACK_BODY_NITS, blackBodyLight, lightLuma } from './black_body'
 import { createSceneColor } from './scene_color'
 import { SCREEN_GAMMA } from './shift_light'
+import { gasSeen } from './gas_light'
 import { GAUSS_16_AT, GAUSS_16_WEIGHT } from './quadrature'
 import { SPUN_RAY, fallSpunAim } from './falling_spin'
 import { SUN_KELVIN } from './units'
@@ -43,6 +44,10 @@ export interface FallLight {
   background: number
   redshift: number
   beam: number
+  // The light of the nebula's gas, the hydrogen's and the oxygen's, and what its two colours take of it (gasTaken)
+  hydrogenShare: number
+  oxygenShare: number
+  gas: ArrayLike<number>
 }
 
 const seen = createSceneColor()
@@ -63,8 +68,13 @@ let dustGain = 0
 let warmGain = 0
 let coolGain = 0
 let restGain = 0
+let hydrogenGain = 0
+let oxygenGain = 0
+const gasLuma = (light: FallLight, kind: number, doublings: number) => lightLuma(gasSeen(light.gas, kind, doublings, seen))
 function weigh (light: FallLight) {
-  const all = light.dustShare + light.starShare + light.restShare
+  const all = light.dustShare + light.hydrogenShare + light.oxygenShare + light.starShare + light.restShare
+  hydrogenGain = light.hydrogenShare > 0 ? light.hydrogenShare / all / Math.max(gasLuma(light, 0, 0), 1e-6) : 0
+  oxygenGain = light.oxygenShare > 0 ? light.oxygenShare / all / Math.max(gasLuma(light, 1, 0), 1e-6) : 0
   dustGain = light.dustShare > 0 ? light.dustShare / all / luma(light.dust) : 0
   warmGain = light.starShare > 0 ? 0.5 * light.starShare / all / luma(light.warm) : 0
   coolGain = light.starShare > 0 ? 0.5 * light.starShare / all / luma(light.cool) : 0
@@ -77,6 +87,9 @@ function levelWeighed (doublings: number, light: FallLight) {
   if (dustGain > 0) bright += dustGain * luma(light.dust * g)
   if (warmGain > 0) bright += warmGain * luma(light.warm * g) + coolGain * luma(light.cool * g)
   if (restGain > 0) bright += restGain * luma(SUN_KELVIN * g)
+  // A line has no heat: its photons gain as g^4 what they do of a body at g T
+  if (hydrogenGain > 0) bright += hydrogenGain * gasLuma(light, 0, doublings) * g ** 4
+  if (oxygenGain > 0) bright += oxygenGain * gasLuma(light, 1, doublings) * g ** 4
   if (light.background > 0) bright += BACKGROUND_GAIN * luma(light.background * g)
   return Math.log2(bright) + (light.beam - 4) * doublings
 }
@@ -87,6 +100,8 @@ const levelOf = (energy: number, light: FallLight) =>
 
 // Half-planes round straight up the dark's edge is found in, over half a turn: north and south of the hole's turn are alike
 const HALF_PLANES = 8
+// The stretches of a half-plane's sky summed apart: over one, a line of the nebula's gas passes between the sum's points
+const STRETCHES = 3
 // Halvings of the angle the edge is found by
 const EDGE_HALVINGS = 14
 const ray = new Float64Array(SPUN_RAY)
@@ -141,8 +156,9 @@ export function meanLevel (stands: FallStands, falls: boolean, light: FallLight)
     }
     // Over the cube root of what is left to the edge, beside which the light is brightest
     const low = Math.cos(edge)
-    for (let k = 0; k < 16; k++) {
-      const at = 0.5 * (1 + (k < 8 ? GAUSS_16_AT[k] : -GAUSS_16_AT[k - 8]))
+    for (let point = 0; point < 16 * STRETCHES; point++) {
+      const k = point % 16
+      const at = ((point - k) / 16 + 0.5 * (1 + (k < 8 ? GAUSS_16_AT[k] : -GAUSS_16_AT[k - 8]))) / STRETCHES
       const cosine = low + (1 - low) * at * at * at
       const energy = rest + byUp * cosine + byEast * east * Math.sqrt(Math.max(1 - cosine * cosine, 0))
       const share = (1 - low) * at * at * GAUSS_16_WEIGHT[k % 8]

@@ -10,6 +10,7 @@ import * as disc_trace from '../../src/lib/disc_trace'
 import * as composite_shader from '../../src/lib/composite_shader'
 import * as falling_camera from '../../src/lib/falling_camera'
 import * as falling_spin from '../../src/lib/falling_spin'
+import * as gas_light from '../../src/lib/gas_light'
 import * as field_step from '../../src/lib/field_step'
 import * as kerr_orbit from '../../src/lib/kerr_orbit'
 import * as kerr_shadow from '../../src/lib/kerr_shadow'
@@ -52,7 +53,7 @@ import { gapsOf, mirrorRows, shaderTexts } from '../mirrors/rows.mjs'
 import { floatProgram } from './glsl'
 
 // The scene's modules the rows read, each under its own name, as scripts/laws.mjs hands them to a law
-const m = { particle_store, base_speed, black_body, blast_echo, blast_echo_moving, camera_pose, camera_wave, companion, composite_shader, disc_heat, disc_kerr, disc_trace, falling_camera, falling_spin, field_step, flows, kerr_orbit, kerr_shadow, kerr_trace, lens_trace, light_front, light_time, line_shaders, magnetosphere, magnetosphere_table, marks_program, merger_ring, orbit_age, orbiters, pair_clock, pair_metric, particle_simulation, photon_program, photons, ray_image, ring_modes, sheet_kerr, sheet_marks, shift_light, space_grid, star_surface, step_kerr, step_laws, tidal_debris, units, webgl_shaders }
+const m = { particle_store, base_speed, black_body, blast_echo, blast_echo_moving, camera_pose, camera_wave, companion, composite_shader, disc_heat, disc_kerr, disc_trace, falling_camera, falling_spin, field_step, flows, gas_light, kerr_orbit, kerr_shadow, kerr_trace, lens_trace, light_front, light_time, line_shaders, magnetosphere, magnetosphere_table, marks_program, merger_ring, orbit_age, orbiters, pair_clock, pair_metric, particle_simulation, photon_program, photons, ray_image, ring_modes, sheet_kerr, sheet_marks, shift_light, space_grid, star_surface, step_kerr, step_laws, tidal_debris, units, webgl_shaders }
 
 /**
  * Runs the rows named (all of them when none is) on the card of `gl` and returns for each what it found:

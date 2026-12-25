@@ -128,7 +128,7 @@ function kerrFollowed ({ a, r0, theta, phi, falls }, [up, north, east]) {
 const PLACES = [20, 3, 1.6, 1.5, 1.4, 1, 0.5, 0.1, 0.02]
 
 export default function fall ({ law }, m) {
-  const { fallFrame, fallSweep, fallEdge, fallDoublings, fallSeen, lineLight, heatOfColor, layFall, createFallLaid } = m.falling_camera
+  const { fallFrame, fallSweep, fallEdge, fallDoublings, fallSeen, heatOfColor, layFall, createFallLaid } = m.falling_camera
   const { SPUN_FRAME, fallSpunAim, fallSpunFrame, fallSpunSky } = m.falling_spin
   const { traceSweep } = m.lens_trace
   const { SHADOW_RADII } = m.units
@@ -200,6 +200,7 @@ export default function fall ({ law }, m) {
   })
 
   law('A line and a star\'s tint keep their light unshifted, and a line past the red or the blue is seen no more', t => {
+    const { lineLight } = m.gas_light
     const into = { r: 0, g: 0, b: 0 }
     // CIE 1931's own V at the two lines of a nebula and the green's peak
     for (const [nanometres, bright] of [[656.3, 0.0733], [500.7, 0.3323], [555, 1]]) t.near(`how bright ${nanometres} nm is to the eye`, lineLight(nanometres, into), bright, 0.06)
@@ -212,6 +213,32 @@ export default function fall ({ law }, m) {
       const most = Math.max(tint.r, tint.g, tint.b)
       t.within(`the heat read off the tint of ${kelvin} K`, heatOfColor({ r: (tint.r / most) ** (1 / 2.2), g: (tint.g / most) ** (1 / 2.2), b: (tint.b / most) ** (1 / 2.2) }), kelvin, 0.01)
     }
+  })
+
+  law('The gas of a nebula keeps the colours it is set unshifted, and shifted shows another stretch of its own spectrum, never none', t => {
+    const { gasGlow, gasSeen, gasTaken, GAS_TAKEN } = m.gas_light
+    const into = { r: 0, g: 0, b: 0 }
+    const colours = [['#ff5468', '#48d8c0'], ['#ffd040', '#ff0000'], ['#00ff00', '#ffffff']]
+    const channels = hex => ({ r: parseInt(hex.slice(1, 3), 16) / 255, g: parseInt(hex.slice(3, 5), 16) / 255, b: parseInt(hex.slice(5, 7), 16) / 255 })
+    for (const pair of colours) {
+      const taken = gasTaken(...pair.map(channels), new Float64Array(GAS_TAKEN))
+      for (const kind of [0, 1]) {
+        gasSeen(taken, kind, 0, into)
+        const set = channels(pair[kind])
+        t.below(`${pair[kind]} unshifted, the widest gap of its three`, Math.max(...['r', 'g', 'b'].map(k => Math.abs(into[k] - set[k] ** 2.2))), 1e-6)
+      }
+    }
+    const taken = gasTaken(...colours[0].map(channels), new Float64Array(GAS_TAKEN))
+    const bright = (kind, g) => m.black_body.lightLuma(gasSeen(taken, kind, Math.log2(g), into))
+    // CIE 1931's V at the two green lines and where they go to a tenth redder, 556 and 551 nm
+    t.within('the oxygen a tenth redder, over itself', bright(1, 0.9) / bright(1, 1), (3.838 + 1.282 * 0.996) / (3.838 * 0.3323 + 1.282 * 0.2627), 0.05)
+    // Two lines alone go dark here, between 0.6 and 0.7 and past 1.7
+    let least = Infinity
+    for (let g = 0.3; g <= 3; g *= 1.02) least = Math.min(least, bright(0, g) / bright(0, 1))
+    t.above('the hydrogen\'s gas at its darkest from 0.3 to 3 times its frequency, over itself', least, 0.2)
+    // Hydrogen's step at Balmer's edge over its eleventh line, whose light is 0.0397 of H-beta's (Liu et al. 2001): 0.112 an angstrom at
+    // 10 000 K, which Kramers's law overshoots by a tenth
+    t.within('its glow\'s step at 364.6 nm, a nanometre', gasGlow(364.5) - gasGlow(364.8), 0.0446, 0.15)
   })
 
   // The camera r (r_s) from the middle of a hole of spin a, `tilt` degrees from its axis, and what it sees along a way
@@ -429,7 +456,10 @@ export default function fall ({ law }, m) {
 
   law('The exposure of a descent holds the mean brightness of the sky the camera sees, its own heat\'s and the cosmic background\'s', t => {
     const { meanLevel, skyLevel } = m.fall_light
-    const light = { dust: 4300, dustShare: 1, warm: 4000, cool: 9000, starShare: 0.5, restShare: 0.2, background: m.units.COSMIC_KELVIN, redshift: 1, beam: 4 }
+    const gas = m.gas_light.gasTaken({ r: 1, g: 0.33, b: 0.41 }, { r: 0.28, g: 0.85, b: 0.75 }, new Float64Array(m.gas_light.GAS_TAKEN))
+    const light = {
+      dust: 4300, dustShare: 0.4, hydrogenShare: 0.4, oxygenShare: 0.2, gas, warm: 4000, cool: 9000, starShare: 0.5, restShare: 0.2, background: m.units.COSMIC_KELVIN, redshift: 1, beam: 4
+    }
     const still = (r, falls) => {
       const frame = [0, 0, 0, 0]
       fallFrame(frame, 1 / r, falls)
@@ -540,13 +570,13 @@ export default function fall ({ law }, m) {
   })
 
   law('Look turns the falling camera from the hole to straight up, the sky with the hole, and its head from there', t => {
-    const colors = { starWarm: { r: 1, g: 0.8, b: 0.6 }, starCool: { r: 0.6, g: 0.8, b: 1 }, nebulaStarlight: { r: 0.6, g: 0.8, b: 1 } }
+    const colors = { starWarm: { r: 1, g: 0.8, b: 0.6 }, starCool: { r: 0.6, g: 0.8, b: 1 }, nebulaHydrogen: { r: 1, g: 0.33, b: 0.41 }, nebulaOxygen: { r: 0.28, g: 0.85, b: 0.75 }, nebulaStarlight: { r: 0.6, g: 0.8, b: 1 } }
     const lay = (look, head = {}, shadow = 1, distance = 0.5, turned = 0) => {
       const camera = { roll: 0, lookYaw: 0, lookPitch: 0, spin: 0, spinRight: 0, spinUp: 0, spinToward: 0, ...head }
       const turn = new Float64Array(12)
       m.camera_pose.cameraPose(0.4, -0.3, camera.roll, camera.lookYaw, camera.lookPitch, 0, 0, 0, 0, turn)
       const laid = { ...createFallLaid(), ...colors, turn }
-      layFall(laid, { cameraFall: distance, cameraFallFree: 1, cameraFallLook: look, cameraFallTurn: turned, gravityRedshift: 1, cameraFallExposure: 1, cosmicBackground: 0, particleBeam: 4, skyLight: 1, nebula: 1, starsBrightness: 1, cosmicWeb: 0, plasma: 0, gridSky: 0 }, camera, shadow)
+      layFall(laid, { cameraFall: distance, cameraFallFree: 1, cameraFallLook: look, cameraFallTurn: turned, gravityRedshift: 1, cameraFallExposure: 1, cosmicBackground: 0, particleBeam: 4, skyLight: 1, nebula: 1, nebulaReach: 0.8, starsBrightness: 1, cosmicWeb: 0, plasma: 0, gridSky: 0 }, camera, shadow)
       return laid
     }
     const seen = (name, laid, x, y, z) => t.near(name, Math.hypot(laid.fallUp[0] - x, laid.fallUp[1] - y, laid.fallUp[2] - z), 0, 1e-12)

@@ -27,7 +27,7 @@
 import { CRITICAL_IMPACT, DEGREE, PHOTON_SPHERE, SUN_KELVIN } from './units'
 import { carlsonRF } from './quadrature'
 import { cameraPose } from './camera_pose'
-import { HYDROGEN_LINE, OXYGEN_LINE } from './nebula'
+import { GAS_GLSL, GAS_ROWS, GAS_TAKEN, gasTaken } from './gas_light'
 import { blackBodyLight } from './black_body'
 import { SCREEN_GAMMA } from './shift_light'
 import { BACKGROUND_GAIN, MOST_DOUBLINGS, meanLevel, type FallLight } from './fall_light'
@@ -131,20 +131,6 @@ export function fallEdge (u: number, frame: ArrayLike<number>) {
 /** The doublings of its frequency the light seen at psi has come bluer by: -log2 E */
 export const fallDoublings = (cosine: number, frame: ArrayLike<number>) => -Math.log2(Math.max(frame[0] + frame[1] * cosine, 1e-6))
 
-// How bright a line of one wavelength (nanometres) is to the eye and the screen's three primaries that show it, linear:
-// the CIE 1931 observer as one bell for each of its curves, x two (Wyman, Sloan and Shirley 2013), and sRGB's matrix. A
-// primary below 0, a colour purer than the screen shows, is 0
-const bell = (at: number, middle: number, width: number) => Math.exp(-0.5 * ((at - middle) / width) ** 2)
-export function lineLight (nanometres: number, into: SceneColor) {
-  const x = 1.065 * bell(nanometres, 595.8, 33.33) + 0.366 * bell(nanometres, 446.8, 19.44)
-  const y = 1.014 * bell(Math.log(nanometres), Math.log(556.3), 0.075)
-  const z = 1.839 * bell(Math.log(nanometres), Math.log(449.8), 0.051)
-  into.r = Math.max(3.2406 * x - 1.5372 * y - 0.4986 * z, 0)
-  into.g = Math.max(-0.9689 * x + 1.8758 * y + 0.0415 * z, 0)
-  into.b = Math.max(0.0557 * x - 0.204 * y + 1.057 * z, 0)
-  return y
-}
-
 // The heats a star's colour is read as: a red dwarf's and the hottest stars'
 const COOLEST_STAR = 2000
 const HOTTEST_STAR = 40000
@@ -176,7 +162,8 @@ export const FALL_ROWS = {
   fallFrame: ['energy', 'energyUp', 'inward', 'inwardUp'],
   // The heat of the starlight the nebula's dust scatters, the exposure in doublings (meanLevel of fall_light.ts), and the
   // cosmic background's heat, 0 for none, and its light over a black body's of the scene
-  fallDust: ['kelvin', 'stops', 'background', 'backgroundGain']
+  fallDust: ['kelvin', 'stops', 'background', 'backgroundGain'],
+  ...GAS_ROWS
 } as const satisfies UniformRows
 
 // What the composite is handed of the falling camera (CompositeSettings of particle_renderer.ts holds it): 1 / its
@@ -204,15 +191,26 @@ export interface FallLaid extends FallView {
   fallStops: number
   fallBackground: number
   fallBackgroundGain: number
+  // What the nebula's two colours take of its gas's light (gasTaken)
+  fallGas: Float64Array
   starWarm: SceneColor
   starCool: SceneColor
+  nebulaHydrogen: SceneColor
+  nebulaOxygen: SceneColor
   nebulaStarlight: SceneColor
 }
 export const createFallLaid = () => ({
   fallU: 0, fallUp: new Float64Array(3), fallFrame: new Float64Array(4), fallEdge: 0, fallTurn: new Float64Array(9), fallSpun: new Float64Array(SPUN_FRAME),
-  fallNorth: new Float64Array(3), fallEast: new Float64Array(3), fallRedshift: 1, fallWarm: 0, fallCool: 0, fallDust: 0, fallStops: 0, fallBackground: 0, fallBackgroundGain: 0
+  fallNorth: new Float64Array(3), fallEast: new Float64Array(3), fallRedshift: 1, fallWarm: 0, fallCool: 0, fallDust: 0, fallStops: 0, fallBackground: 0, fallBackgroundGain: 0,
+  fallGas: new Float64Array(GAS_TAKEN)
 })
-const light: FallLight = { dust: 0, dustShare: 0, warm: 0, cool: 0, starShare: 0, restShare: 0, background: 0, redshift: 1, beam: 4 }
+// The shares of a nebula's light, as bright as the eye finds it, that its hydrogen and its oxygen give, its dust the rest, for
+// the exposure: each kind's light alone over the frame of the Inside the Horizon preset's sky with no hole, in its own colour
+const NEBULA_HYDROGEN = 0.45
+const NEBULA_OXYGEN = 0.3
+// at this Star Reach and past it, and less short of it
+const NEBULA_LIT_REACH = 0.8
+const light: FallLight = { dust: 0, dustShare: 0, warm: 0, cool: 0, starShare: 0, restShare: 0, background: 0, redshift: 1, beam: 4, hydrogenShare: 0, oxygenShare: 0, gas: new Float64Array(GAS_TAKEN) }
 
 const headPose = new Float64Array(12)
 const lookPose = new Float64Array(12)
@@ -249,7 +247,13 @@ export function layFall (composite: FallLaid, state: SimulationSettings, camera:
   composite.fallBackgroundGain = BACKGROUND_GAIN * state.skyLight ** SCREEN_GAMMA
   // The sky the exposure measures: each light by its strength
   light.dust = composite.fallDust
-  light.dustShare = state.nebula
+  // A nebula whose stars light no gas is dust alone
+  if (state.nebula > 0) gasTaken(composite.nebulaHydrogen, composite.nebulaOxygen, composite.fallGas)
+  const gas = Math.min(state.nebulaReach / NEBULA_LIT_REACH, 1)
+  light.gas = composite.fallGas
+  light.hydrogenShare = state.nebula * NEBULA_HYDROGEN * gas
+  light.oxygenShare = state.nebula * NEBULA_OXYGEN * gas
+  light.dustShare = state.nebula - light.hydrogenShare - light.oxygenShare
   light.warm = composite.fallWarm
   light.cool = composite.fallCool
   light.starShare = state.starsBrightness
@@ -399,8 +403,10 @@ export const FALL_GLOBALS = `  // The shifted colours of the nebula's three ligh
     return fallGain * fallHeat(kelvin) / blackBodyLight(kelvin);
   }`
 
-// The law's text on the card, twins of fallPlunge, fallSweep and lineLight above
-export const FALL_GLSL = `  // Radians a ray that has turned nowhere sweeps between far away and 1 / u, k = 1 / b above the photon sphere's
+// The law's text on the card, twins of fallPlunge, and fallSweep above
+export const FALL_GLSL = `${GAS_GLSL}
+
+  // Radians a ray that has turned nowhere sweeps between far away and 1 / u, k = 1 / b above the photon sphere's
   // (fallPlunge of falling_camera.ts says how)
   float fallPlunge (float k, float u) {
     float x = min(k, pow(k, 2.0 / 3.0));
@@ -491,24 +497,6 @@ export const FALL_GLSL = `  // Radians a ray that has turned nowhere sweeps betw
     fallAside = turned * (pixelAngle * abs(round) / sine);
     energy = u_fallFrame_energy + u_fallFrame_energyUp * at.y;
     return seen;
-  }
-
-  // A line's light, linear in the screen's primaries, and in w how bright it is to the eye (lineLight)
-  vec4 lineLight (float nanometres) {
-    vec2 x = (vec2(nanometres) - vec2(595.8, 446.8)) / vec2(33.33, 19.44);
-    vec2 y = (vec2(log(nanometres)) - vec2(${Math.log(556.3).toFixed(7)}, ${Math.log(449.8).toFixed(7)})) / vec2(0.075, 0.051);
-    vec3 eye = vec3(1.065 * exp(-0.5 * x.x * x.x) + 0.366 * exp(-0.5 * x.y * x.y), 1.014 * exp(-0.5 * y.x * y.x), 1.839 * exp(-0.5 * y.y * y.y));
-    return vec4(max(vec3(dot(eye, vec3(3.2406, -1.5372, -0.4986)), dot(eye, vec3(-0.9689, 1.8758, 0.0415)), dot(eye, vec3(0.0557, -0.204, 1.057))), 0.0), eye.y);
-  }
-
-  // A line's light in the colour a setting gives it, seen shifted: the line stands at another wavelength, whose colour it
-  // has and the eye sees by its own share, down to none past the red and the blue; its colour's part that is no line's goes
-  // with that share. All of it g^Beaming times brighter
-  vec3 shiftedLine (vec3 color, float nanometres) {
-    vec4 own = lineLight(nanometres);
-    vec4 seen = lineLight(nanometres * exp2(-fallShift));
-    float light = dot(color, LUMA) / max(dot(own.rgb, LUMA), 0.0001);
-    return max(light * seen.rgb + (color - light * own.rgb) * (seen.w / own.w), 0.0) * fallTimes(u_particleBeam);
   }`
 
 // main, in the falling camera's variant of the pass: the sky alone, seen along the rays the camera's fall lets in. "sky"
@@ -524,8 +512,10 @@ export const fallMain = (sky: string, rest: string) => `    float energy = 1.0;
     vec3 color = vec3(0.0);
     if (seen > 0.0) {
       fallShift = min(-u_fallLook_redshift * log2(max(energy, 0.000001)), ${MOST_DOUBLINGS.toFixed(1)});
-      fallHydrogen = shiftedLine(u_nebulaHydrogen, ${HYDROGEN_LINE.toFixed(1)});
-      fallOxygen = shiftedLine(u_nebulaOxygen, ${OXYGEN_LINE.toFixed(1)});
+      gasSeen(fallShift, fallHydrogen, fallOxygen);
+      float gained = fallTimes(u_particleBeam);
+      fallHydrogen *= gained;
+      fallOxygen *= gained;
       fallStarlight = u_nebulaStarlight * fallHeat(u_fallDust_kelvin) / blackBodyLight(u_fallDust_kelvin);
       vec2 cssPx = lookPoint(lensLook) / u_pixelRatio;
       vec2 samplePx = cssPx * u_pixelRatio;

@@ -569,6 +569,10 @@ export function mirrorRows (m) {
   })
   // Ray Image's table as the renderer sends it (sendRayImage): three numbers a point, as 32-bit floats
   let rayTableMade = null
+  let gasLightMade = null
+  const gasLight = () => (gasLightMade ??= table(m.gas_light.GAS_TEXELS, 1, m.gas_light.gasTable(), { channels: 4, depth: m.gas_light.GAS_PARTS }))
+  // The nebula's own two colours, as its settings start
+  const gasTaken = () => m.gas_light.gasTaken({ r: 1, g: 84 / 255, b: 104 / 255 }, { r: 72 / 255, g: 216 / 255, b: 192 / 255 }, new Float64Array(m.gas_light.GAS_TAKEN))
   const rayTable = () => (rayTableMade ??= table(RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, rayImageTable(), { channels: RAY_IMAGE_CHANNELS }))
   const roundShadow = table(1, 1, [1])
   // Two outlines of spinning holes as the renderer sends them (kerr_shadow.ts): the main hole's in the texture's
@@ -1557,18 +1561,22 @@ export function mirrorRows (m) {
       tolerance: 0.0003
     },
     {
-      name: 'lineLight',
-      law: 'the colour and the brightness of a line of one wavelength, which the falling camera sees shifted',
+      name: 'gasSeen',
+      law: 'the light of a nebula\'s gas in the colours it is set, which the falling camera sees shifted',
       sides: [
-        glsl('composite of the falling camera', 'lineLight', { run: 'vec4 seen = lineLight(nanometres);', gives: ['seen.r', 'seen.g', 'seen.b', 'seen.a'] }),
-        ts('falling_camera.ts', 'lineLight', ({ nanometres }) => {
-          const into = { r: 0, g: 0, b: 0 }
-          const bright = m.falling_camera.lineLight(nanometres, into)
-          return [into.r, into.g, into.b, bright]
-        })
+        glsl('composite of the falling camera', 'gasSeen', {
+          run: 'vec3 hydrogen; vec3 oxygen; gasSeen(doublings, hydrogen, oxygen);', gives: ['hydrogen.r', 'hydrogen.g', 'hydrogen.b', 'oxygen.r', 'oxygen.g', 'oxygen.b'],
+          uniforms: () => ({ u_gasLight: gasLight(), u_gasTaken: gasTaken().subarray(0, 3), u_gasHydrogen: gasTaken().subarray(3, 6), u_gasOxygen: gasTaken().subarray(6, 9) })
+        }),
+        ts('gas_light.ts', 'gasSeen', ({ doublings }) => [0, 1].flatMap(kind => {
+          const into = m.gas_light.gasSeen(gasTaken(), kind, doublings, { r: 0, g: 0, b: 0 })
+          return [into.r, into.g, into.b]
+        }))
       ],
-      inputs: [250, 380, 440, 500.7, 555, 600, 656.3, 700, 1312.6].map(nanometres => ({ nanometres })),
-      tolerance: 0.0001
+      // Between the table's texels and on them, past both its ends
+      inputs: [-4, -2.7, -1.2345, -0.5, -0.15, 0, 0.1, 0.26, 0.6, 1.003, 2.5, 4.4, 6].map(doublings => ({ doublings })),
+      // The card reads between two texels in 256 steps, and the light is 3 at most
+      tolerance: 0.002
     },
     {
       name: 'comovingSweep',

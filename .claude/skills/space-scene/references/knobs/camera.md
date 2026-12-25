@@ -50,8 +50,9 @@ measured in").
     "cameraFallLook": [[0, 13.8], [1, 17.4], [2, 28.6], [3, 46.1], [4, 67.6], [5, 89.9], [6, 111.5], [7, 131.8], [8, 150.3], [9, 165.8], [10, 175.6], [11, 179.1], [12, 179.9], [14, 180]] } }
   ```
 
-- The colour: a glowing gas has lines, which go through the rainbow and out of sight; dust (`nebulaReach` 0,
-  `nebulaLit` 1) lit by a warm `nebulaStarlight` turns from gold through white to blue.
+- The colour: a glowing gas shines in lines, so in free fall it stands in bands of the spectrum, and hovering all of it
+  takes one colour after another; dust (`nebulaReach` 0, `nebulaLit` 1) lit by a warm `nebulaStarlight` turns from gold
+  through white to blue, with no bands.
 - The brightness: `cameraFallExposure` 1 holds the mean of the sky the camera sees, as an eye grown used to it, so the
   clouds keep their detail down to the point; at 0 the disc is one white from 1.03 on (starlight grows two hundredfold there,
   a hundred thousandfold by the point). In free fall the rim beside the dark stays the brightest and the sky overhead dim.
