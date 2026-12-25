@@ -2,14 +2,16 @@
 // for how long, and who held the card over the last hours.
 //
 //   node scripts/queue.mjs [--port 4790]     serves the page at http://127.0.0.1:<port>, which follows the queue
-//   node scripts/queue.mjs print             the same, once, as text
+//   node scripts/queue.mjs up               serves the page in the background, if it is not served yet, from the main
+//                                            checkout, which no task takes away, and prints its address
+//   node scripts/queue.mjs print             the queue, once, as text
 //   node scripts/queue.mjs snapshot <file>   the page as a file that shows this moment
 //
 // It only reads: the turn's files, their processes and the log of the turns given back. It takes no turn, draws nothing
 // and takes no file away, so a file a killed process left is left to the waiters.
 // What a job is and whose is told by its process and the ones that started it: the command, the checkout named in any of
 // them or in a landing's ticket, else the checkout of another job of the same agent, else the one the log gives for that process.
-import { execFile, execFileSync } from 'node:child_process'
+import { execFile, execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
@@ -225,13 +227,30 @@ function serve (port) {
   server.listen(port, '127.0.0.1', () => console.log(`http://127.0.0.1:${port}`))
 }
 
+// Whether the page is served at the port already
+const served = port => fetch(`http://127.0.0.1:${port}/state`, { signal: AbortSignal.timeout(10000) }).then(async answer => answer.ok && 'queue' in await answer.json(), () => false)
+async function up (port) {
+  if (!await served(port)) {
+    const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: here, encoding: 'utf8', windowsHide: true }).trim()
+    const main = path.join(path.dirname(common), 'scripts', 'queue.mjs')
+    spawn(process.execPath, [fs.existsSync(main) ? main : fileURLToPath(import.meta.url), '--port', String(port)], { cwd: path.dirname(common), detached: true, stdio: 'ignore', windowsHide: true }).unref()
+    for (let tries = 0; !await served(port); tries++) {
+      if (tries === 40) throw new Error(`the page did not come up: run node scripts/queue.mjs --port ${port} to read why`)
+      await new Promise(resolve => setTimeout(resolve, 250))
+    }
+  }
+  console.log(`http://127.0.0.1:${port}`)
+}
+
+const PORT = 4790
 const [word, value] = process.argv.slice(2)
 if (word === 'print') print(await state())
+else if (word === 'up') await up(PORT)
 else if (word === 'snapshot' && value) {
   fs.writeFileSync(value, page(await state()))
   console.log(`Wrote ${value}`)
-} else if (word === undefined || (word === '--port' && Number(value) > 0)) serve(Number(value ?? 4790))
+} else if (word === undefined || (word === '--port' && Number(value) > 0)) serve(Number(value ?? PORT))
 else {
-  console.error('node scripts/queue.mjs [--port <port>] | print | snapshot <file>')
+  console.error('node scripts/queue.mjs [--port <port>] | up | print | snapshot <file>')
   process.exit(2)
 }

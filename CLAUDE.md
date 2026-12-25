@@ -49,7 +49,9 @@ them.
   it. A rented machine still waits for the operator's own word.
 - **A brief for another agent** points here and at `docs/`, and states only the goal and what is particular
   to the task; its checks are those of "Checking a change".
-- **Agents at once**: how many run is counted by the card's queue (`docs/checks.md`, "Agents at once").
+- **Agents at once**: how many run is counted by the card's queue (`docs/checks.md`, "Agents at once"). Before its
+  thread's first job in that queue, a subagent's too, the agent the operator talks to runs `node
+  scripts/queue.mjs up` and gives `preview_open` the address, `reuseExistingTab: false` (the operator, 26.12.2026).
 - **A commit message**: a subject line of what changed, then short paragraphs of why and how it was checked,
   with the numbers that decided something.
 - **Text an agent reads** (this file, `docs/`, a skill, a brief) is written with the `writing-for-agents`
@@ -66,9 +68,8 @@ them.
 ## Checking a change
 
 Every check the table owes is run once on the finished change, and what it prints goes into the commit
-message; `land.mjs` runs those a script can judge (`land.mjs log` gives how long a landing takes), and
-`docs/checks.md` says how each works and how to read it. Code marked `not run` owes its checks when a change
-next touches it.
+message; `land.mjs` runs those a script can judge, and `docs/checks.md` says how each works and how to read
+it. Code marked `not run` owes its checks when a change next touches it.
 
 **`docs/physics_plan.md` is closed to new packages**: a finding goes into its commit message, one line.
 
@@ -89,9 +90,8 @@ next touches it.
   pass.
 - **A law earns its run** (`docs/writing_laws.md`, before one is added or changed, or what it holds is): it
   stands in its subject's file of `scripts/laws/`, one written twice with its row of `scripts/mirrors/rows.mjs`.
-- **A frame's cost is measured**, checks that drive Chrome taking turns (`scripts/turn.mjs`); what each pass
-  costs now is in `docs/frame_cost.md`, `docs/step_cost.md` and `docs/composite_cost.md`, and a cost is chased
-  only above the card's scatter (`docs/checks.md`, "A cost and its chase").
+- **A frame's cost is measured**, and chased only above the card's scatter (`docs/checks.md`, "A cost and its
+  chase").
 
 ## Devices
 
