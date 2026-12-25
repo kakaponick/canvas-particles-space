@@ -9,7 +9,7 @@ import { CARD, readGlsl, table } from '../mirrors/glsl_run.mjs'
 // A program's main for the pixel at u_fragCoord, its gl_FragCoord, which hands back what it writes in fragColor.
 // The finish's dither, half an 8-bit step of noise fixed to the pixel, is left out: it is no light
 const mainOf = text => 'uniform vec4 u_fragCoord;\nvec4 fragColor;\n' + cutFunction(text, 'main').text
-  .replaceAll('gl_FragCoord', 'u_fragCoord').replaceAll('gl_FragColor', 'fragColor').replace('color + dither', 'color')
+  .replaceAll('gl_FragCoord', 'u_fragCoord').replaceAll('gl_FragColor', 'fragColor').replace('color + dither', 'color').replace(/^.*float dither = .*$/m, '')
 const both = text => ({ exact: readGlsl(text), card: readGlsl(text, CARD) })
 
 // The card's float keeps a light to some 1e-7 of itself, and a power is two roundings of it, one each way

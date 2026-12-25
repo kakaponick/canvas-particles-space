@@ -159,7 +159,9 @@ export const bloomUpFragmentShaderSource = `
 // is the one place it is cut to 8 bits, and a slow dark gradient (a wide faint halo, a sky the grade lifted)
 // is broken into the two levels it lies between instead of bands, drawing the same bytes each time; a pixel
 // that stands at a level stays there, so black stays black. It is for the page: a video's encoder smooths it
-// away (docs/scene/finish.md), and a film that must not band takes grain
+// away (docs/scene/finish.md), and a film that must not band takes grain. Its hash is the grain's, with no sine:
+// GLSL leaves the sine of a large number to the card, and Chrome on Vulkan (an RTX 3070) gives none past 65504,
+// which left the picture black above the line a sine's hash crosses it on
 export const finishFragmentShaderSource = `
   precision highp float;
 
@@ -181,9 +183,7 @@ ${GAMMA_GLSL}
 
 ${KNEE_GLSL}
 
-#ifdef FILM_GRAIN
 ${HASH_GLSL}
-#endif
 
   // The halo's first level at "at", a place on a texture of its own size, as the bloom's passes read a level
   // (levelAt): in its share of its mip level, held to the middles of its edge texels
@@ -223,7 +223,7 @@ ${HASH_GLSL}
       color += u_lift * (1.0 - color);
       color *= clear;
     }
-    float dither = (fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+    float dither = (hash12(floor(gl_FragCoord.xy)) - 0.5) / 255.0;
     gl_FragColor = vec4(color + dither, 1.0);
   }
 `
