@@ -1,8 +1,7 @@
 # Every knob, by the law it belongs to
 
 The map from an effect to the knobs that make it: a file to each pane of the Settings panel in knobs/. Open
-the effect's file (the table below) before setting a key or writing a tracer; this file holds what every pane
-shares, the unit and nature's values.
+the effect's file (the table below) before setting a key or writing a tracer; here is what all panes share.
 
 A pane's file says what describe cannot: what a law **needs** that no setting says (something behind the hole
 to bend, matter that reaches the horizon, seconds of warm-up), its **keys** grouped by what they do, and how
@@ -12,10 +11,10 @@ filter word, or describe({ category }) with the pane's id. set() answers "inert"
 shut, and a film's plan for one shut at every second: a tracer that shows nothing has a shut gate, so open
 it before tuning anything else.
 
-For whoever edits these files: a name in backticks is a key, an option of a choice, a word of a film's script,
+Editing these files: a name in backticks is a key, an option of a choice, a word of a film's script,
 a preset, a font, a film size, a caption place or a file, and the audit (`scripts/audit.mjs`) fails one that
 does not exist and a key no file names. A number right after a key is held to its slider: on its range, and to
-its default, nature's value or its end where the words say so (`trailIntensity` 0.15, the default).
+its default, nature's value or its end where the words say so.
 
 | The pane | Its file | What it holds |
 |---|---|---|
@@ -40,8 +39,8 @@ its default, nature's value or its end where the words say so (`trailIntensity` 
 | Sheet Light | [sheet-light.md](knobs/sheet-light.md) | a flash running over the sheet, its photons, two beams |
 | Sheet Marks | [sheet-marks.md](knobs/sheet-marks.md) | the path of light, the spin's axis, the drag's rings, the field's lines |
 | Background Stars | [stars.md](knobs/stars.md) | the stars and the sky's colour |
-| Nebula, Cosmic Web, Primordial Plasma | [nebula.md](knobs/nebula.md), [web.md](knobs/web.md), [plasma.md](knobs/plasma.md) | the sky's three layers |
-| Bloom, Grade, Film Look | [bloom.md](knobs/bloom.md), [grade.md](knobs/grade.md), [film.md](knobs/film.md) | the finish of the whole frame |
+| Galaxy, Nebula, Cosmic Web, Primordial Plasma | [galaxy.md](knobs/galaxy.md), [nebula.md](knobs/nebula.md), [web.md](knobs/web.md), [plasma.md](knobs/plasma.md) | a spiral galaxy, its core's flare, its echo; the sky's three layers |
+| Bloom, Grade, Film Look | [bloom.md](knobs/bloom.md), [grade.md](knobs/grade.md), [film.md](knobs/film.md) | the finish of the frame |
 
 **Playback.** `frameRateCap`, `fpsCounter`, `renderScale`, `antialiasing` (a device's, in no preset) and
 `scrollSpeedStep` act on the live page alone.
@@ -50,8 +49,8 @@ its default, nature's value or its end where the words say so (`trailIntensity` 
 
 `blackHoleSize` is the shadow's radius as a percent of the frame's short side, and the hole's mass. Every
 other length round the hole is in **radii**, black hole radii (`gravityReach`, `einsteinRadius`, `orbitSize`,
-`companionSize`, `companionDistance`, `ringWidth`, a flow's radii, the lattice's cell, the camera's moves),
-so one key scales the whole hole. `horizonScale` counts Schwarzschild radii for the field and the orbiting
+`companionSize`, `companionDistance`, `ringWidth`, a flow's radii, the lattice's cell, the camera's moves).
+`horizonScale` counts Schwarzschild radii for the field and the orbiting
 stars (black-hole.md, "Capture"), and so do the orbiting stars' `orbitClosest` and `orbitEscape`. A real
 shadow is 2.6 Schwarzschild radii: n radii are 2.6 n Schwarzschild radii, the one conversion a caption needs.
 At `blackHoleSize` 0 there is no hole (no shadow, lens, ring, capture or pull), and the lattice and the flows

@@ -1147,6 +1147,64 @@ function SettingsBody () {
           </SettingsFine>
         </SettingsSection>
 
+        <SettingsSection id="galaxy">
+          {/* How bright and how large, how it lies, how it turns, its arms, its light and its dust, then its colours */}
+          <SettingSlider field="galaxy" />
+          <SettingSlider field="galaxySize" />
+          <SettingSlider field="galaxyTilt" />
+          <SettingSlider field="galaxyPace" />
+          <SettingsGroup label="Arms">
+            <SettingSlider field="galaxyArms" />
+            <SettingSlider field="galaxyPitch" />
+            <SettingSlider field="galaxyWave" />
+            <SettingSlider field="galaxyRagged" />
+          </SettingsGroup>
+          <SettingsGroup label="Light">
+            <SettingSlider field="galaxyCore" />
+            <SettingSlider field="galaxyYoungLight" />
+            <SettingSlider field="galaxyHydrogenLight" />
+            <SettingSlider field="galaxyDust" />
+          </SettingsGroup>
+          <SettingsGroup label="Colors">
+            <SettingColor field="galaxyOld" />
+            <SettingColor field="galaxyYoung" />
+            <SettingColor field="galaxyHydrogen" />
+          </SettingsGroup>
+          <SettingsFine>
+            {/* How it lies and its time, its middle, its gas, its stars, the picture's range, then a flash's light across it */}
+            <SettingsGroup label="Place">
+              <SettingSlider field="galaxyNode" />
+              <SettingSlider field="galaxyTurn" />
+              <SettingSlider field="galaxyClock" />
+              <SettingSlider field="galaxySeed" />
+            </SettingsGroup>
+            <SettingsGroup label="Middle">
+              <SettingSlider field="galaxyBulge" />
+              <SettingSlider field="galaxyBar" />
+              <SettingSlider field="galaxyBarLength" />
+              <SettingSlider field="galaxyThick" />
+            </SettingsGroup>
+            <SettingsGroup label="Gas">
+              <SettingSlider field="galaxyScatter" />
+              <SettingSlider field="galaxyMach" />
+              <SettingSlider field="galaxyFilaments" />
+              <SettingSlider field="galaxyRoughness" />
+            </SettingsGroup>
+            <SettingsGroup label="Stars">
+              <SettingSlider field="galaxyStars" />
+              <SettingSlider field="galaxyStarLight" />
+              <SettingSlider field="galaxyContrast" />
+            </SettingsGroup>
+            <SettingsGroup label="Light Front">
+              <SettingSlider field="galaxyFront" />
+              <SettingSlider field="galaxyFrontDepth" />
+              <SettingSlider field="galaxyFrontLight" />
+              <SettingSlider field="galaxyFrontDelay" />
+              <SettingSlider field="galaxyFrontDim" />
+            </SettingsGroup>
+          </SettingsFine>
+        </SettingsSection>
+
         <SettingsSection id="web">
           {/* How bright and how large the web is, its filaments, its galaxies and their colour, and the age it is seen at */}
           <SettingSlider field="cosmicWeb" />

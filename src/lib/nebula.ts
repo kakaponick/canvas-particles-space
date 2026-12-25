@@ -47,7 +47,7 @@ export const LINES_DIMMED = [dustDims(HYDROGEN_LINE), dustDims(OXYGEN_LINE), dus
 export const SCREEN_DIMMED = [dustDims(612), dustDims(549), dustDims(464)] as const
 
 // How far forward dust throws the light it scatters, the mean cosine of the turn (Draine 2003, the green)
-const DUST_FORWARD = 0.54
+export const DUST_FORWARD = 0.54
 // The power of the neutral gas's density the ionised gas keeps: at some 10 000 K its turbulence is hardly faster than
 // its sound, so its contrasts are smoothed
 const IONISED_KEEPS = 0.6

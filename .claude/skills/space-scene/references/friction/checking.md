@@ -2,6 +2,13 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node but the mirrors, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A pass of its own drawn, timed and read back without the page (2026-12-26)
+- Missing: `lab.mjs pass <module>`, a page that makes one pass from its start and create functions, draws a list of its
+  numbers to stills, times them, compares two checkouts in one turn, sweeps a number to where the picture stops and
+  reads a texture's means.
+- Where: `scripts/lab.mjs`, `src/lib/galaxy_pass.ts`; the habit: a term said to average 1 is read off the card before
+  its comment is written.
+
 ### A change's stills at a dozen angles, before and after (2026-12-23)
 - Missing: `space.mjs still` and `preview` holding one turn for all the films of a call: each film asks for its own,
   so ten stills of two builds wait in the queue twenty times.

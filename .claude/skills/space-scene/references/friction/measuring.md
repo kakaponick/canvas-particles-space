@@ -2,6 +2,12 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### A pass read at four times its cost in a turn of its own (2026-12-26)
+- Missing: `takeTurn` with `alone` telling the card's clock and its other work (`nvidia-smi`: P3, 1125 of 2100 MHz) and
+  refusing a run it makes worthless.
+- Where: `scripts/turn.mjs`; the habit: a pass is timed beside its text of an earlier commit in one turn, each twice, so
+  a slow card shows in both.
+
 ### The composite of a neutron star, a body no line of hlsl names (2026-12-25)
 - Missing: `lab.mjs hlsl --scene '<json>'`, the composite's variant a scene asks for (`startVariant`'s defines)
   translated and compiled beside the default's; now a star's, a planet's or a disc's text is weighed on the card alone.

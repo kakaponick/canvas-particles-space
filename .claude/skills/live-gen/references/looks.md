@@ -90,7 +90,7 @@ to: { neutronSurface: { keys: [[0, 9], [4, 1.1], [4.1, 0, 'hold']] }, neutronSta
 ## Far wider than the hole
 
 ```js
-// Galaxy: a disc of stars round a bulge. Away: flowA: 0, flowB: 0
+// Galaxy of flows, its stars seen moving (one to look at: `galaxy`, space-scene's knobs/galaxy.md). Away: flowA: 0, flowB: 0
 pre: { ...flow('A', { kelvin: 9000, Count: 26000, From: 24, To: 24, Spread: 40, Swirl: 0.05, Life: 200, Trail: 0.2, Falloff: 1, Size: 1.6, Arms: 2, ArmWidth: 0.3, ArmPitch: 14 }), ...flow('B', { kelvin: 4200, Count: 14000, From: 5, To: 5, Spread: 9, Swirl: 0.05, Life: 200, Trail: 0, Thick: 0.85, Bell: 1, Falloff: 0, Size: 1.6 }), flowDimmest: 0.15 },
 to: { flowA: 2.2, flowB: 2.2, blackHoleSize: 1, lensingFormed: 0, ringFormed: 0, ...cam(50, -58, 7, 5) }
 

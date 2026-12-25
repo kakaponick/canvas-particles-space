@@ -19,7 +19,7 @@ import { COSMIC_KELVIN, LIGHT_SPEED, REFERENCE_FPS } from './units'
 export const SETTINGS_CATEGORY_IDS = [
   'presets', 'playback', 'camera', 'particles', 'shape', 'lighting', 'black-hole', 'neutron-star', 'planet', 'companion',
   'photon-ring', 'lensing', 'orbiting-stars', 'flows', 'supernova', 'ringdown', 'title', 'space-grid', 'sheet-light', 'sheet-marks',
-  'stars', 'nebula', 'web', 'plasma', 'bloom', 'grade', 'film'
+  'stars', 'nebula', 'galaxy', 'web', 'plasma', 'bloom', 'grade', 'film'
 ] as const
 
 export type SettingsCategoryId = typeof SETTINGS_CATEGORY_IDS[number]
@@ -48,6 +48,9 @@ export const SETTING_UNITS = {
   metres: 'a length in metres, as the power of ten it is',
   kelvin: 'kelvin',
   gyr: 'billions of years',
+  myr: 'millions of years',
+  myrPerSecond: 'millions of years a second',
+  lightYears: 'thousands of light years',
   gauss: 'a magnetic field in gauss, as the power of ten it is',
   rsPower: 'a length in Schwarzschild radii of the main black hole, as the power of ten it is',
   massPower: 'a mass in the main black hole\'s masses, as the power of ten it is',
@@ -146,6 +149,9 @@ const UNIT_FORMATS: Record<SettingUnit, (value: number, digits: number) => strin
   metres: (value, digits) => `10^${power(value, digits)} m`,
   kelvin: (value, digits) => `${fix(value, digits)} K`,
   gyr: (value, digits) => `${fix(value, digits)} Gyr`,
+  myr: (value, digits) => `${fix(value, digits)} Myr`,
+  myrPerSecond: (value, digits) => `${fix(value, digits)} Myr/s`,
+  lightYears: (value, digits) => `${fix(value, digits)} kly`,
   // Shown with a caret, and said in words (gaussSaid)
   gauss: (value, digits) => `10^${power(value, digits)} G`,
   // Shown with a caret, and said in words (rsSaid, massSaid)
@@ -191,6 +197,9 @@ const percent = measure('percent')
 const times = measure('times')
 const kelvin = measure('kelvin')
 const gyr = measure('gyr')
+const myr = measure('myr')
+const myrPerSecond = measure('myrPerSecond')
+const lightYears = measure('lightYears')
 const lightSpeeds = measure('lightSpeeds')
 const em = measure('em')
 const cells = measure('cells')
@@ -1901,6 +1910,74 @@ export const SIMULATION_SETTING_SPECS = {
     // longest film
     nebulaFlashDecay: curved(spoken(spec('Flash Decay', 0.003, LONGEST_FILM, 0.001, seconds(2), 'Higher: its dust stays lit longer', { default: 1.2, gate: ['nebula', 'nebulaDust', 'nebulaFlash', 'blast', 'skyLight'] }), 'Nebula Flash Decay'), 5)
   }),
+  ...within('galaxy', {
+    // Where an end below is where the picture stops, a value twice as far moves a frame by under a quarter of what the way
+    // from the default to it does (its disc 50 degrees off its pole, on the card).
+    // Ends: 0, off; 8, where the picture stops: its disc white to its edge
+    galaxy: curved(spoken(spec('Brightness', 0, 8, 0.01, times(2), 'A spiral galaxy round the hole; 0 = off', { default: 0 }), 'Galaxy Brightness'), 3),
+    // Ends: 1, the frame: a galaxy ten pixels across; 100 000, frame time and precision: a parsec to a pixel of 1080p
+    galaxySize: curved(spoken(spec('Size', 1, 100000, 1, percent(0), 'Its disc across, % of the short side', { default: 90, gate: ['galaxy'] }), 'Galaxy Size'), 5),
+    galaxyTilt: spoken(spec('Tilt', -180, 180, 0.5, deg(1), 'Its plane, from facing the resting camera', { default: 0, gate: ['galaxy'] }), 'Galaxy Tilt'),
+    galaxyNode: spoken(spec('Tilt Direction', -180, 180, 1, deg(0), 'The way it tips; 0° = its top away', { default: 0, gate: ['galaxy', 'galaxyTilt'] }), 'Galaxy Tilt Direction'),
+    galaxyTurn: spoken(spec('Turn', -180, 180, 0.5, deg(1), 'Its arms and bar, turned in its plane', { default: 0, gate: ['galaxy'] }), 'Galaxy Turn'),
+    // Ends: 0, its own range; 13 600, nature's: the age of the Milky Way's oldest stars
+    galaxyClock: curved(spoken(spec('Clock', 0, 13600, 0.01, myr(2), 'Its time; a film moves it', { default: 0, gate: ['galaxy'] }), 'Galaxy Clock'), 3),
+    // Ends: 0, still; 1 000, the frame rate: near the core a cloud goes round once in two frames
+    galaxyPace: curved(spoken(spec('Pace', 0, 1000, 0.01, myrPerSecond(2), 'How fast it turns by itself; 0 = still', { default: 1, gate: ['galaxy'] }), 'Galaxy Pace'), 4),
+    // Ends: 1 and 8, nature's range: one-armed galaxies are the rare ones, past some six the arms run together
+    galaxyArms: spoken(spec('Arms', 1, 8, 1, count, 'The Milky Way has 4: 2 strong, 2 weak', { default: 4, gate: ['galaxy', 'galaxyWave'] }), 'Galaxy Arms'),
+    // Ends: 3 and 45, nature's range: the tightest arms of an early spiral, the loosest of a late one
+    galaxyPitch: spoken(spec('Arm Pitch', 3, 45, 0.5, deg(1), 'Higher: looser arms; Milky Way 13°', { default: 13, gate: ['galaxy', 'galaxyWave'] }), 'Galaxy Arm Pitch'),
+    // Ends: 0, a disc with no wave; 3, nature's: a lane then holds some thirteen times the gas between the arms, as the
+    // strongest grand spirals' do
+    galaxyWave: curved(spoken(spec('Arm Strength', 0, 3, 0.01, times(2), 'How far the arms stand out; 0 = none', { default: 1, gate: ['galaxy'] }), 'Galaxy Arm Strength'), 2),
+    // Ends: 0, arms drawn clean; 3, its own range: an arm swings half the way to the next, and past it the same broken disc
+    // is only broken elsewhere
+    galaxyRagged: spoken(spec('Raggedness', 0, 3, 0.01, times(2), 'How far the arms bend, break and fade', { default: 1, gate: ['galaxy', 'galaxyWave'] }), 'Galaxy Raggedness'),
+    // Ends: 0, none; 4, nature's: the strongest bars hold a third of their galaxy's light
+    galaxyBar: curved(spoken(spec('Bar', 0, 4, 0.01, times(2), 'Its bar of old stars; 0 = none', { default: 1, gate: ['galaxy'] }), 'Galaxy Bar'), 2),
+    // Ends: 0.1, a bar lost in the bulge; 2, nature's: a bar ends before the radius its pattern turns with the stars at
+    // (Contopoulos 1980), 8.5 kiloparsecs
+    galaxyBarLength: spoken(spec('Bar Length', 0.1, 2, 0.01, times(2), 'Against the Milky Way\'s', { default: 1, gate: ['galaxy'] }), 'Galaxy Bar Length'),
+    // Ends: 0, none; 20, nature's: a galaxy that is nearly all bulge, as the Sombrero
+    galaxyBulge: curved(spoken(spec('Bulge', 0, 20, 0.01, times(2), 'The round heap of old stars in it', { default: 1, gate: ['galaxy'] }), 'Galaxy Bulge'), 2),
+    // Ends: 0, none; 100 000, nature's: a quasar outshines its galaxy a hundredfold
+    galaxyCore: curved(spoken(spec('Core Light', 0, 100000, 0.01, times(2), 'The light of its very middle', { default: 1, gate: ['galaxy'] }), 'Galaxy Core Light'), 5),
+    // Ends: 0, none; 60, where the picture stops: its arms white
+    galaxyYoungLight: curved(spoken(spec('Young Stars', 0, 60, 0.01, times(2), 'Light of the stars born in the arms', { default: 1, gate: ['galaxy'] }), 'Galaxy Young Stars'), 3),
+    // Ends: 0, none; 80, where the picture stops: each cloud white
+    galaxyHydrogenLight: curved(spoken(spec('Hydrogen', 0, 80, 0.01, times(2), 'Its small red clouds; 0 = none', { default: 1, gate: ['galaxy', 'galaxyWave', 'galaxyStars', 'galaxyStarLight'] }), 'Galaxy Hydrogen'), 3),
+    // Ends: 0, none; 20, where the picture stops: the near half of the stars alone is seen
+    galaxyDust: curved(spoken(spec('Dust', 0, 20, 0.01, times(2), 'Dims and reddens what is behind it', { default: 1, gate: ['galaxy'] }), 'Galaxy Dust'), 2),
+    // Ends: 0, none; 10, the nebula's (nebulaScatter)
+    galaxyScatter: curved(spoken(spec('Dust Light', 0, 10, 0.05, times(2), 'Starlight its dust scatters', { default: 1, gate: ['galaxy', 'galaxyDust'] }), 'Galaxy Dust Light'), 2),
+    // Ends: the nebula's, nature's range (nebulaMach)
+    galaxyMach: spoken(spec('Turbulence', 1, 20, 0.1, plain(1), 'Its Mach number; higher: denser knots', { default: 6, gate: ['galaxy'] }), 'Galaxy Turbulence'),
+    galaxyFilaments: spoken(spec('Filaments', 0, 1, 0.01, share(0), 'Share of the gas in thin sheets', { default: 0.45, gate: ['galaxy'] }), 'Galaxy Filaments'),
+    // Ends: the nebula's (nebulaRoughness)
+    galaxyRoughness: spoken(spec('Roughness', 0.5, 1, 0.01, share(0), 'Higher: finer detail; 79% = real', { default: 0.79, real: 0.79, gate: ['galaxy'] }), 'Galaxy Roughness'),
+    // Ends: 0.1, precision: a disc a map's texel thick; 5, nature's: a small irregular galaxy's, a third as high as it is wide
+    galaxyThick: curved(spoken(spec('Thickness', 0.1, 5, 0.01, times(2), 'Its disc\'s height; 1 = real', { default: 1, real: 1, gate: ['galaxy'] }), 'Galaxy Thickness'), 2),
+    // Ends: 0, none; 400 000, frame time
+    galaxyStars: curved(spoken(spec('Star Count', 0, 400000, 1000, count, 'Its brightest stars, one by one', { default: 256000, gate: ['galaxy', 'galaxyStarLight'] }), 'Galaxy Star Count'), 2),
+    // Ends: 0, none; 100, where the picture stops: each star white and touching the next
+    galaxyStarLight: curved(spoken(spec('Star Light', 0, 100, 0.01, times(2), 'Of the stars drawn one by one', { default: 1, gate: ['galaxy', 'galaxyStars'] }), 'Galaxy Star Light'), 3),
+    // Ends: 1, the light as it is; 100 000, where the picture stops: the halo as bright as the disc
+    galaxyContrast: curved(spoken(spec('Range', 1, 100000, 1, plain(0), 'Higher: faint parts lifted to the middle', { default: 260, gate: ['galaxy'] }), 'Galaxy Range'), 4),
+    galaxySeed: spoken(spec('Seed', 0, 999, 1, count, 'Another galaxy of the same kind', { default: 1, gate: ['galaxy'] }), 'Galaxy Seed'),
+    // Ends: 0, none; 300, where the picture stops: at the longest Front Depth a tenth of its light is left at the disc's edge
+    galaxyFront: curved(spoken(spec('Light Front', 0, 300, 0.1, lightYears(1), 'How far a flash has gone; 0 = none', { default: 0, gate: ['galaxy', 'galaxyDust', 'galaxyFrontLight'] }), 'Galaxy Light Front'), 2),
+    // Ends: 0.1, a pixel: a hundred light years of a galaxy a frame wide; 100, where the picture stops
+    galaxyFrontDepth: curved(spoken(spec('Front Depth', 0.1, 100, 0.1, lightYears(1), 'How far behind it the light lingers', { default: 4, gate: ['galaxy', 'galaxyDust', 'galaxyFront', 'galaxyFrontLight'] }), 'Galaxy Front Depth'), 3),
+    // Ends: 0, none; 100, where the picture stops: a front at the disc's edge as bright as one in the arms
+    galaxyFrontLight: curved(spoken(spec('Front Light', 0, 100, 0.1, times(1), 'Of the gas and dust the front lights', { default: 1, gate: ['galaxy', 'galaxyDust', 'galaxyFront'] }), 'Galaxy Front Light'), 3),
+    galaxyFrontDelay: spoken(spec('Front Delay', 0, 1, 0.01, share(0), 'Seen as late as its light comes; 1 = real', { default: 0, real: 1, gate: ['galaxy', 'galaxyDust', 'galaxyFront', 'galaxyFrontLight'] }), 'Galaxy Front Delay'),
+    // Ends: 0, none; 1, nature's for a flash of visible light. A hard X-ray's, the light whose echo is seen crossing the
+    // Milky Way (Sunyaev, Markevitch and Pavlinsky 1993): 2.4e21 hydrogen atoms a square centimetre stand for a depth
+    // of 1 in the visible (Guver and Ozel 2009), and each takes 2.5e-24 of a photon of 6.4 keV, scattered ones with it
+    // (Morrison and McCammon 1983)
+    galaxyFrontDim: curved(spoken(spec('Front Dimming', 0, 1, 0.001, share(1), 'By the dust on its way; X-rays 0.6%', { default: 0.006, real: 0.006, gate: ['galaxy', 'galaxyDust', 'galaxyFront', 'galaxyFrontLight'] }), 'Galaxy Front Dimming'), 3)
+  }),
   ...within('web', {
     // Ends: 0, off; 1.6, ten times its white point (0.153..0.157, the default scene)
     cosmicWeb: curved(spoken(spec('Brightness', 0, 1.6, 0.01, times(2), 'The cosmic web of galaxies; 0 = off', { default: 0, gate: ['skyLight'] }), 'Cosmic Web Brightness'), 2),
@@ -2092,7 +2169,7 @@ export const SIMULATION_COLOR_SPECS = {
   }),
   ...tinted('supernova', {
     colorFlash: color('Flash Color', '#fff7eb', 'Color of the star and the explosion', undefined, ['blast|star']),
-    colorLight: color('Color', '#dbebff', 'Color of the light front', 'Light Color', ['blast']),
+    colorLight: color('Color', '#dbebff', 'Color of the light front', 'Light Color', ['blast|galaxyFront']),
     colorDust: color('Color', '#ffd6a8', 'Color of the glowing dust', 'Dust Color', ['blast']),
     colorEmber: color('Ember Color', '#ff5c1f', 'Color of the cooling core and falling dust', undefined, ['blast'])
   }),
@@ -2120,6 +2197,11 @@ export const SIMULATION_COLOR_SPECS = {
   ...tinted('stars', {
     starsColorWarm: color('Warm Tint', '#ffd19e', 'Color of the warmest background stars', 'Star Warm Tint', ['starsBrightness', 'skyLight']),
     starsColorCool: color('Cool Tint', '#bfd9ff', 'Color of the coolest background stars', 'Star Cool Tint', ['starsBrightness', 'skyLight'])
+  }),
+  ...tinted('galaxy', {
+    galaxyOld: color('Old Stars', '#ffe2ba', 'The bulge, the bar and the old disc', 'Galaxy Old Stars Color', ['galaxy']),
+    galaxyYoung: color('Young Stars', '#b9d8ff', 'The hot stars born along the arms', 'Galaxy Young Stars Color', ['galaxy']),
+    galaxyHydrogen: color('Hydrogen', '#ff5538', 'Gas that glows round the hottest stars', 'Galaxy Hydrogen Color', ['galaxy', 'galaxyHydrogenLight', 'galaxyStars', 'galaxyStarLight'])
   }),
   ...tinted('nebula', {
     nebulaHydrogen: color('Hydrogen', '#ff5468', 'Gas lit as far as a star shines', 'Nebula Hydrogen Color', ['nebula', 'nebulaLit', 'nebulaReach', 'skyLight']),

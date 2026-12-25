@@ -42,6 +42,8 @@ import { LIGHT_TIME_COLUMNS, LIGHT_TIME_HEIGHT, lightTimeTable } from './light_t
 import { LEAN_CELLS, type StarLean } from './star_surface'
 import { CUBE_UNITS, TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
 import { GAS_PARTS, GAS_TEXELS, gasTable } from './gas_light'
+import type { GalaxyFrame } from './galaxy'
+import { createGalaxyHand } from './galaxy_pass'
 import { NEBULA_LAID } from './nebula'
 import { NEBULA_GAIN } from './composite_sky'
 import { createScreenPass, type SmaaTables } from './screen_pass'
@@ -607,6 +609,8 @@ export interface TitleSettings extends Record<TitleCopy, number> {
 }
 
 export interface FrameInput extends FieldInput, Record<FrameCopy, number> {
+  // A spiral galaxy at the holes' place (galaxy.ts)
+  galaxy: GalaxyFrame
   // A shape the field gathers into, its numbers beside the step's (layShape in step_shape.ts), which the step's
   // runner is handed through the shape's census (shape_census.ts)
   shape: ShapeStep
@@ -1163,7 +1167,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     'titlePull', 'titleSwirl', 'titleReach', 'titleCapture', 'titleScale',
     'titleGrain', 'titleBurn', 'titleFall', 'dustShockNow', 'dustDrift',
     'titleWinkRest', 'starFlareRate',
-    'web', 'webHole', 'webColor', 'plasma', 'plasmaColor', 'plasmaHot', 'gridCell', 'orbits', 'nebula', 'nebulaHydrogen', 'nebulaOxygen', 'nebulaStarlight', 'gridPull', 'gridColor',
+    'web', 'webHole', 'webColor', 'plasma', 'plasmaColor', 'plasmaHot', 'gridCell', 'orbits', 'galaxy', 'nebula', 'nebulaHydrogen', 'nebulaOxygen', 'nebulaStarlight', 'gridPull', 'gridColor',
     'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronSpin', 'neutronMagnet', 'beamColor',
     'planetX', 'planetY', 'planetZ', 'planetHazeColor',
     'cameraZoom', 'zoomCenter', 'shake', 'letterbox'
@@ -1292,6 +1296,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   let nebulaBuilds: NebulaPrograms | null = null
   let nebulaMaps: NebulaMaps | null = null
   let nebulaFailed = false
+  // The galaxy's programs, its map and its layer, which the composite reads in the trails' stead (galaxy_pass.ts)
+  const galaxy = createGalaxyHand(gl, parallelCompile)
   // The blast's light round a pair (echoTable in blast_echo.ts, F13): a texel an angle and a distance round the
   // blast, how much later than its distance at c its light gets there, in 32-bit floats read between their
   // points. Its pass traces it while the echo is drawn round a pair, when the pair's shape it is traced for
@@ -1605,6 +1611,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
   function startSmall () {
     if (!nebulaBuilds && !nebulaMaps && !nebulaFailed) nebulaBuilds = startNebulaPrograms(gl)
+    galaxy.start()
     if (!echoTableBuild && echoTableProgram === undefined) echoTableBuild = startProgram(gl, compositeVertexShaderSource, echoTableFragmentShaderSource, position)
     if (photonBuilds.length === 0 && photonDrawersLeft() === 3) {
       const build = startPhotonProgram(gl)
@@ -1651,7 +1658,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     for (const { build } of flowPrograms) count(build)
     for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, echoFrontMarchBuild, echoFrontScatterBuild, nebulaBuilds?.reach ?? null, nebulaBuilds?.sky ?? null]) count(build)
     // and the variants of the field's step its frames take (expectSteps)
-    return left + field.waiting(stepsExpected)
+    return left + galaxy.waiting() + field.waiting(stepsExpected)
   }
   // The variants of the field's step a film's frames take (step_gates.ts), which waiting starts and counts
   let stepsExpected: readonly number[] = []
@@ -3300,7 +3307,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // The background's light, linear as the trails' is, which it is added to, and the trails' light for each
     // unit they hold
     setUniform3f(gl, u.background, Math.pow(background[0] / 255, 2.2), Math.pow(background[1] / 255, 2.2), Math.pow(background[2] / 255, 2.2))
-    setUniform1f(gl, u.trailScale, 1 / trailCarried(own.trailOwed))
+    setUniform1f(gl, u.trailScale, galaxy.shown ? 1 : 1 / trailCarried(own.trailOwed))
+    setUniform1f(gl, u.galaxy, galaxy.shown ? 1 : 0)
+    if (program) galaxy.point(program)
     // The settings it reads as they are, the title's while it is shown, each under its store's key
     for (let i = 0; i < COMPOSITE_SENT.length; i++) setUniform1f(gl, u.sent[i], settings[COMPOSITE_SENT[i]])
     const titleVisible = title.alpha > 0 && titleWidth > 0
@@ -4077,6 +4086,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const finished = bloomed || frame.grade.on
     prepareEcho(frame.composite)
     prepareNebula(frame.composite)
+    if (!galaxy.draw(frame.galaxy, whole > 0, width, height, ratio, own.layerZoom, own.layerZoomX, own.layerZoomY, 1 / trailCarried(own.trailOwed))) leftOut++
     // The screen itself, or the picture the last passes smooth or bring down to it (screen_pass.ts)
     const shown = screenPass.target()
     if (finished) {
@@ -4577,6 +4587,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       dropProgram(gl, build)
     }
     nebulaMaps?.dispose()
+    galaxy.dispose()
     for (const cube of nebulaCubes) gl.deleteTexture(cube)
     dropProgram(gl, nebulaBuilds?.reach ?? null)
     dropProgram(gl, nebulaBuilds?.sky ?? null)

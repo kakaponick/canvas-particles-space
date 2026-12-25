@@ -359,8 +359,14 @@ export const SUN_KELVIN = 5772
 // 1.4 of them the measured pulsars crowd round (Özel and Freire 2016). It gives a neutron star, whose mass the scene
 // does not have, a size in km
 export const PULSAR_RS_KM = 1.4 * 2.95325
-// The Hubble time, 1 / H0, in billions of years: a megaparsec in km over a billion Julian years in seconds
-export const HUBBLE_GYR = 3.0857e19 / HUBBLE_KM_S_MPC / 3.15576e16
+// A megaparsec in km, a billion Julian years in seconds
+const MEGAPARSEC_KM = 3.0857e19
+const BILLION_YEARS_S = 3.15576e16
+// The Hubble time, 1 / H0, in billions of years
+export const HUBBLE_GYR = MEGAPARSEC_KM / HUBBLE_KM_S_MPC / BILLION_YEARS_S
+// What a galaxy is measured in: the kiloparsecs a speed of 1 km/s goes in a million years, and those in a thousand light years
+export const KPC_MYR_PER_KM_S = BILLION_YEARS_S / MEGAPARSEC_KM
+export const KPC_PER_KLY = LIGHT_KM_S * BILLION_YEARS_S / 1e6 / (MEGAPARSEC_KM / 1e3)
 
 /**
  * The world a frame stands in, which advance (scene.ts) lays once a frame and hands on by name: the main

@@ -400,7 +400,15 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
 export const SKY_LIT_MAIN = `    // The nebula lies before the rest of the sky, whose light its dust dims and reddens (skyThrough), and is read where
     // the bent ray comes from as the stars are. Its light is light already
     vec3 skyThrough = vec3(1.0);
-    if (u_nebula > 0.0) emitted += nebulaLight(bentRay(cssPx), lit, skyThrough);
+#ifndef FALLING
+    // and the galaxy before all of it, its dust the nebula's own
+    if (u_galaxy > 0.0) skyThrough = pow(vec3(clamp(texture2D(u_image, 1.0 - abs(1.0 - mod(layerPx / u_resolution, 2.0))).a, 0.0, 1.0)), vec3(${SCREEN_DIMMED.map(times => (times / SCREEN_DIMMED[1]).toFixed(4)).join(', ')}));
+#endif
+    if (u_nebula > 0.0) {
+      vec3 nebulaThrough;
+      emitted += nebulaLight(bentRay(cssPx), lit, nebulaThrough) * skyThrough;
+      skyThrough *= nebulaThrough;
+    }
     if (u_backgroundStars > 0.0) {
       // The flare belongs to the light front, not to the dust echo, so hiding the echo keeps it
       float flare = u_lightPowerNow > 0.0 && lit >= 0.0 ? u_starFlare * exp2(lit * u_starFlareRate) : 0.0;

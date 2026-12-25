@@ -20,7 +20,9 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
    the space sheet is drawn over it while it is on. The blast's echo tables (`prepareEcho`,
    `prepareMovingEcho`) and the coarse grid of the camera's rays (`drawEchoGrid`) are drawn before it, a table
    only when what it holds has moved. So are the nebula's maps of the sky (`prepareNebula`, `nebula_map.ts`), when a
-   setting they are laid from has moved: whole in a frame drawn whole, a tile a frame on the page.
+   setting they are laid from has moved: whole in a frame drawn whole, a tile a frame on the page. A galaxy's light
+   (`galaxy_pass.ts`) is marched after them into a layer, the trails laid over it, which the composite reads in their stead
+   (scene/galaxy.md).
 
 4. With Render Scale above 1 or Antialiasing on, the last of these draws goes into a texture and `screen_pass.ts`
    puts it on the canvas (scene/finish.md, "The picture is put on the screen").

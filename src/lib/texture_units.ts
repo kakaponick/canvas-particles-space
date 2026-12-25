@@ -3,7 +3,7 @@
 // once, when the program is built, so a frame binds no unit to another texture (G18). Every unit any module
 // takes is a row here, and tsc refuses a number used twice (TextureUnitsUsedOnce below). WebGL2 gives at least
 // 32 units to a context and 16 samplers to a shader: the numbers go to 31, and no one program reads more than
-// 16 of them. A unit no row takes is free: 23 is. More come free where two textures become one, as a neutron
+// 16 of them. A unit no row takes is free: none is. More come free where two textures become one, as a neutron
 // star's lean and the Sheet Marks' table did. A texture made anew is bound as it is made: the bloom's when the
 // view's size changes.
 //
@@ -62,6 +62,8 @@ export const TEXTURE_UNITS = {
   // they are worked out from (field_feedback.ts)
   gasMeans: 21,
   gasSums: 22,
+  // The galaxy's light with the field's trails over it (galaxy_pass.ts), which the composite reads in the trails' stead
+  galaxy: 23,
   // No texture a program reads: the unit textures no shader reads are made on (copyTarget in field_feedback.ts:
   // a copy the scene keeps of itself to seek to, save in scene.ts, and the small target the trails' brightest
   // light is found in, brightest in particle_renderer.ts), no sampler pointed here
@@ -115,7 +117,13 @@ export const ARRAY_UNITS = {
   smaaEdges: TEXTURE_UNITS.lightTime,
   smaaWeights: TEXTURE_UNITS.gasMeans,
   smaaArea: TEXTURE_UNITS.gasSums,
-  smaaSearch: TEXTURE_UNITS.shapePlaces
+  smaaSearch: TEXTURE_UNITS.shapePlaces,
+  // The galaxy's gas, its disc seen from above, the dust between its middle and each place and the light of its rays
+  // (galaxy_pass.ts), which its own programs alone read
+  galaxyTiles: TEXTURE_UNITS.echoTable,
+  galaxyMap: TEXTURE_UNITS.echoSheet,
+  galaxyShade: TEXTURE_UNITS.clockTable,
+  galaxyLight: TEXTURE_UNITS.echoGrid
 } as const
 
 // The units that hold a number another holds too: none, or tsc stops here and names them

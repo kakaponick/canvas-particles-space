@@ -105,6 +105,24 @@ frame that neither blooms nor is graded takes no pass and draws the composite's 
 | Render Scale 2 | none | none | 109 | 1 546 | 2 291 |
 | Render Scale 2 and Antialiasing | 93 | 415 | 164 | 1 783 | 3 264 |
 
+## The galaxy
+
+| RTX 3070, 1080p, 26.12.2026, `bench.mjs passes dist dist --rate 60 --seconds 3`; `galaxy` 1, `galaxyPace` 0 unless named, no field, ring, lens or hole; µs a frame | rays | map | shade | stars | join |
+|---|---|---|---|---|---|
+| Whole, face on (`galaxySize` 30, `cameraZoom` 3.2) | 4 623 and 4 570 | none | none | 306 and 293 | 56 |
+| 60 degrees off its pole, wider than the frame (45, 3.6) | 6 011 and 5 745 | none | none | 299 and 302 | 63 |
+| The same, turning (`galaxyPace` 1) | 5 804 and 5 691 | 2 158 and 2 179 | 558 and 558 | 387 and 388 | 57 |
+| Edge on (`cameraPitch` 89) | 3 169 and 3 265 | none | none | 266 and 283 | 46 |
+| From close over it (`galaxySize` 128, `cameraPitch` 62) | 5 338 and 5 208 | none | none | 325 and 305 | 58 |
+| The same, `galaxyCore` 9000 and `galaxyFront` 20 | 5 594 and 5 688 | none | none | 289 and 299 | 54 |
+
+**What sets it.**
+- **The rays are their steps times the pixels the disc covers**, a step's one long read of the map (`STRIP_READS`) the
+  dearest part: of these views the disc aslant and wider than the frame is the dearest, edge on the cheapest.
+- **The map and the shade are laid only on a frame whose clock or shape moved**, so `galaxyPace` 0 pays for neither and
+  its default, 1, for both every frame. The shade is laid while Core or a front gives light.
+- With no galaxy the pass draws nothing and the composite holds six instructions more.
+
 ## The sheet, the photons and the lines
 
 **Now.** RTX (10.12.2026), µs a frame: the sheet at 24 rings, Well Shape 0, 10.0 to 10.6, and Well Shape 1, 5.0 to

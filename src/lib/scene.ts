@@ -73,6 +73,7 @@ import { createShapeLibrary, hasShape, keepShape, shapeFor } from './shape_libra
 import { measureScene, type SceneMeasure } from './scene_measure'
 import { layTracedDisc } from './disc_trace'
 import { STAR_SPREAD, laySky } from './composite_sky'
+import { createGalaxyFrame, layGalaxy } from './galaxy'
 import { createFallLaid, layFall } from './falling_camera'
 export type { TitleSprite } from './title_sprite'
 export type { SceneMeasure } from './scene_measure'
@@ -577,6 +578,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     title: {
       alpha: 0, x: 0, y: 0, reveal: 1, dissolve: 0, pull: 0, swirl: 0, reach: 0, capture: 0, scale: 1, grain: 1, burn: 0, fall: 0
     } satisfies Omit<TitleSettings, TitleCopy> as TitleSettings,
+    galaxy: createGalaxyFrame(),
     composite: {
       time: 0,
       holeX: 0,
@@ -1983,6 +1985,8 @@ function layWaves (
   )
   // The sky: the stars, the nebula, the cosmic web and the plasma (composite_sky.ts)
   laySky(composite, own, state, settings.vanishX, settings.vanishY, shortSide, Math.max(viewportWidth, viewportHeight) / 2, dt)
+  // The galaxy, a body of the scene at the holes' place (galaxy.ts)
+  layGalaxy(frame.galaxy, state, settings, p.pose, pivotOf(state), shortSide, dt)
   readSceneColor(composite.colorFlash, state.colorFlash)
   readSceneColor(composite.colorLight, state.colorLight)
   readSceneColor(composite.colorDust, state.colorDust)

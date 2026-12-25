@@ -58,6 +58,7 @@ const LAWS = {
   ],
   'the universe\'s clock: how far light has come, the age and the stars made by then': ['cosmic_clock.ts'],
   'a nebula: its turbulent gas, its dust and the stars that light both, and the maps of the sky they are laid into, built (gl_program.ts) and sent (gl_uniforms.ts) from the ground': ['nebula.ts', 'nebula_map.ts'],
+  'a spiral galaxy: its stars, gas and dust in closed form, their light along a ray, the dust between its middle and each place, and the layer they are drawn into, built and sent from the ground': ['galaxy.ts', 'galaxy_shaders.ts', 'galaxy_pass.ts'],
   'the state in numbers: the world, the pair, the stars and the field, measured': ['scene_measure.ts']
 }
 

@@ -107,6 +107,8 @@ const OPEN = {
   whiteHole: 1,
   planet: 1,
   nebula: 1,
+  galaxy: 1,
+  galaxyFront: 24,
   cosmicWeb: 1,
   plasma: 1,
   bloom: 1,
@@ -141,6 +143,11 @@ const SCENES = {
   ...Object.fromEntries(['cameraBankLag', 'cameraBankMax'].map(key => [key, { cameraSpin: 120 }])),
   shapeFace: { cameraYaw: 60 },
   nebulaDriftFollow: { cameraYaw: 60 },
+  // The way a galaxy's plane tips needs a tilt, its clouds' motion a clock, and the light late on its way a plane seen aslant
+  galaxyNode: { galaxyTilt: 50 },
+  // At its top the front has long left the disc: what it lit shows where it lingers
+  galaxyFront: { galaxyFrontDepth: 100, galaxyFrontLight: 100 },
+  galaxyFrontDelay: { cameraPitch: 60 },
   // Light comes bluer the nearer the horizon the camera hovers, and what shows by it needs it near and looking up. The
   // background needs light 40 times bluer: hovering that is nearer than the slider's step goes, falling the dark's rim
   // beside the centre

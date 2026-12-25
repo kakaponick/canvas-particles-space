@@ -57,6 +57,7 @@ export const shaderTexts = m => ({
   'composite of the falling camera': m.composite_shader.compositeFallingFragmentShaderSource,
   'echo sheet table': m.blast_echo_moving.echoSheetFragmentShaderSource,
   'echo sheet outrun table': m.blast_echo_moving.echoSheetOutrunShaderSource,
+  'galaxy map': m.galaxy_shaders.galaxyMapFragmentShaderSource,
   step: m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL),
   sheet: m.webgl_shaders.gridVertexShaderSource,
   'line program': m.marks_program.marksVertexShaderSource,
@@ -1620,6 +1621,18 @@ export function mirrorRows (m) {
       inputs: [-4, -2.7, -1.2345, -0.5, -0.15, 0, 0.1, 0.26, 0.6, 1.003, 2.5, 4.4, 6].map(doublings => ({ doublings })),
       // The card reads between two texels in 256 steps, and the light is 3 at most
       tolerance: 0.002
+    },
+    {
+      name: 'galaxyTurning',
+      law: 'how fast a galaxy\'s matter turns at a radius, and how fast past its arms, which turn as one',
+      sides: [
+        glsl('galaxy map', 'drifting', { gives: ['turning(r)', 'drifting(r)'] }),
+        ts('galaxy.ts', 'galaxyTurning', ({ r }) => [m.galaxy.galaxyTurning(r), m.galaxy.galaxyTurning(r) - m.galaxy.GALAXY_PATTERN])
+      ],
+      // The middle, the core's edge, the arms' corotation, the Sun, the disc's end and the map's
+      inputs: [0, 0.3, 2.6, 8.2, 8.5, 15, 25].map(r => ({ r })),
+      // Radians a million years: over the slider's 13 600 a float's last digit of a rate turns nothing by a pixel
+      tolerance: 1e-7
     },
     {
       name: 'comovingSweep',
