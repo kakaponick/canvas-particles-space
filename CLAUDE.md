@@ -13,14 +13,16 @@ them.
      from it (the `space` MCP server serves the `dist/` of the checkout the session started in). Commit work
      in progress before an experiment and undo it by its own edit, never `git checkout <file>`. Rebase as
      soon as master lands on your files (`git log <base>..master -- <files>`), while a conflict is a few hunks.
-     What the task writes beside the change (bundles, logs, stills, benches) goes in the worktree's
+     What the task writes beside the change (bundles, logs, stills) goes in the worktree's
      `scratch/`, which git and lint ignore and step 4 takes away with the worktree.
   3. Land with `node scripts/land.mjs` (`--drop` does step 4 too), the work committed, its commits folded
      onto `git merge-base HEAD master`, never onto `master`, and `git diff --stat master HEAD` listing the
      task's files alone. It waits for the machine's one landing, rebases, runs the checks the diff owes,
      writes their lines into the commit message and fast-forwards master; a conflict or a failed check comes
-     back with its files or its output, to fix and ask again. `land.mjs owes` names the checks it runs and
-     those it cannot judge, which are yours before you ask.
+     back with its files or its output. `land.mjs owes` names the checks it runs and those it cannot judge,
+     which are yours before you land.
+     Landed, push unasked (the operator, 26.12.2026), from the main checkout: `git push origin master`, which
+     deploys the site; an agent sent by another has its sender push. A refused push is reported, never forced.
   4. Remove it with `node scripts/worktree.mjs drop <worktree>` from the main checkout: it stops the dev
      server and never walks a `node_modules` junction, which would empty the folder it points at.
 - **The friction log**: before a film or a change to the scene, read the file of its kind that
@@ -42,18 +44,17 @@ them.
   law, or that part waits. The yes goes, dated, into the comment over the law's code. A simplification found
   in the code with no yes is reported with the same three facts.
 - **The operator's standing word (09.12.2026): a decision is taken as recommended.** Taste, a
-  simplification, the task's scope and a push of master are decided by the agent the operator
-  talks to, as it recommends, nature's law first and its cost second; it acts and says in its report what it
-  took and why, and an agreed simplification's dated yes names this word. An agent working for another agent
-  never pushes and brings such a decision, with the options and its recommendation, to the agent that sent
-  it. A rented machine still waits for the operator's own word.
+  simplification and the task's scope (never a rented machine) are decided by the agent the operator talks
+  to, nature's law first and its cost second; its report says what it took and why, and a simplification's
+  dated yes names this word. An agent sent by another brings it such a decision, with the options and its
+  recommendation.
 - **A brief for another agent** points here and at `docs/`, and states only the goal and what is particular
-  to the task; its checks are those of "Checking a change".
+  to the task.
 - **Agents at once**: how many run is counted by the card's queue (`docs/checks.md`, "Agents at once"). Before its
   thread's first job in that queue, a subagent's too, the agent the operator talks to runs `node
   scripts/queue.mjs up` and gives `preview_open` the address, `reuseExistingTab: false` (the operator, 26.12.2026).
 - **A commit message**: a subject line of what changed, then short paragraphs of why and how it was checked,
-  with the numbers that decided something.
+  with the numbers that decided it.
 - **Text an agent reads** (this file, `docs/`, a skill, a brief) is written with the `writing-for-agents`
   skill loaded (the operator, 24.12.2026).
 - **A doc says what holds now**: a change replaces the text it makes stale, and how it got there (its date, its
