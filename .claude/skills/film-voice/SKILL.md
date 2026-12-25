@@ -52,6 +52,8 @@ nothing already spoken.
 
 - **VoiceStudio on this machine** (`engine` without `servers`): read the `voicestudio-api` skill first (one
   client at a time). A voice script reads profiles and leaves VoiceStudio's settings and profiles as they are.
+  Before the first request read `GET /models`: a request for speech fetches a model that is not `installed` by
+  itself, gigabytes through the operator's phone, and `POST /models/install/cancel` with its `repo_id` stops it.
 - **Fish Audio Drama 3 on a rented machine** (`engine: 'drama3'` with `servers`): the best delivery, and it
   follows bracketed tags. It needs about 25 GB of a card per server, so it runs on Runpod. Its licence is
   non-commercial: say so before a film is published for money.
@@ -96,6 +98,11 @@ A voice's `say(name, text)` returns what the model is given; the words heard are
   `sample: { audio, text }`, its text word for word what is said.
 - Another language: its lines in a module beside the film (`fourth_dimension_pop/ru.mjs`), cues as
   `'word|слово'` in the line's order, and `language` for the recognizer.
+
+- A narrator for publishing is nobody: OmniVoice draws a voice from a description (`instruct`: 'male,
+  middle-aged, low pitch'), says a text of the film's own once, and that recording is the `sample` every line
+  clones (`films/it_wakes/voice.mjs`, its `sample` job). `speed` 1.12 speaks Russian at about 175 words a minute.
+  Its weights are non-commercial, as Drama 3's are.
 
 ## A voice from someone's video
 

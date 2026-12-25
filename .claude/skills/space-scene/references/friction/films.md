@@ -2,6 +2,16 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on previews, the film mode, reels, voices and the live page, newest first.
 
+### The first drawing of every command compiled for a minute, its shaders kept from the last (2026-12-25)
+- Missing: the reason a browser given the kept `GPUCache` compiles the page's programs again, found on a machine
+  no other agent draws on: one tracer drawn over and over leaves a folder half a megabyte larger each time and still
+  compiles. The browser is not killed too early (it leaves by itself in 0.15 s), and room for 256 MB
+  (`--gpu-disk-cache-size-kb`, `--gpu-program-cache-size-kb`) did not help. Two checkouts also replace each other's
+  folder.
+- Where: `layShaders` and `keepShaders` in `mcp/space_mcp.mjs`; docs/films.md, "The shaders a browser compiled".
+  Meanwhile the films and seconds to look at share one call (the header of `space.mjs`), and a test keeps the
+  machine's TEMP, where the turn lives (the header of `scripts/turn.mjs`).
+
 ### Seven stills lost to a pipe after half an hour's wait (2026-12-23)
 - Missing: `space.mjs` and the film server going on when nobody reads what they print: a `| head -3` closed the pipe
   on the "waiting for" lines, and each run died as its turn came, with no picture and no word.

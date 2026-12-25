@@ -2,6 +2,13 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on what a film shows and says: its looks, words, bodies, narration and the operator's notes, newest first.
 
+### A short's script taken from its video (2026-12-25)
+- Missing: one call that takes a reference video apart: its original sound track written down with the seconds,
+  the author's subtitles beside it, a sheet of its frames. Meanwhile the track is the one `yt-dlp -J` marks
+  `original (default)`, since a channel with automatic dubbing lists others first (Spanish came under the same
+  format number), and VoiceStudio writes it down.
+- Where: the film-voice skill, "A voice from someone's video"; `films/it_wakes`.
+
 ### The lens's dark zone taken for nature's (2026-12-13)
 - Missing: a film's plan naming the knobs of the laws it draws that stand away from nature's value (a tracer's
   `lensingAbsorption` 0.25 draws a black disc half the ring wide), as it names the inert ones.

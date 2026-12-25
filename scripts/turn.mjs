@@ -2,6 +2,8 @@
 // drawn or a build measured beside another measurement moves its numbers by more than the change under
 // test does. So the measurements of bench.mjs and the drawing tools of the film server take turns: each
 // holds a file in the temporary folder while it works, and the next waits for it.
+// A run given a TEMP of its own looks for the turn there, finds it free and draws beside everyone: such a run
+// is no measurement, and slows the others.
 //
 //   const release = await takeTurn('bench page')
 //   try { ... } finally { release() }

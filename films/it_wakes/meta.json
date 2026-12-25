@@ -1,0 +1,19 @@
+{
+  "title": "Если она проснётся",
+  "about": "Чёрная дыра в центре Галактики спит: что было, когда она просыпалась, и что будет, если проснётся снова.",
+  "kind": "reel",
+  "film": "it_wakes.json",
+  "created": "2026-12-25T21:09:52+03:00",
+  "made": [
+    {
+      "model": "claude-opus-5-6",
+      "agent": "Claude Code",
+      "at": "2026-12-25",
+      "did": "wrote the film after the beats of a YouTube short, its lines retold, spoken by a drawn narrator"
+    }
+  ],
+  "audio": {
+    "it_wakes.json": "audio/it_wakes.m4a"
+  },
+  "still": 44.6
+}

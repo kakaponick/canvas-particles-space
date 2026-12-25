@@ -373,7 +373,7 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
 
   // The profile's own recording and its words, which a voice of an audio.cpp server is given with every line;
   // a voice with a `sample` ({ audio: a WAV path from the repository's root, text: its words, word for word })
-  // takes that recording instead, and no VoiceStudio profile
+  // takes that recording instead, on a server or in VoiceStudio, and no VoiceStudio profile
   let sample = null
   async function sampleOf (profile) {
     if (sample) return sample
@@ -418,7 +418,13 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
     const form = new FormData()
     form.set('text', text)
     form.set('language', LANGUAGE)
-    form.set('profile_id', profile)
+    // A voice with a `sample` of its own is cloned from that recording, and VoiceStudio's profiles stay as they are
+    if (VOICE.sample) {
+      form.set('ref_audio', new Blob([fs.readFileSync(path.join(root, VOICE.sample.audio))], { type: 'audio/wav' }), 'sample.wav')
+      form.set('ref_text', VOICE.sample.text)
+    } else {
+      form.set('profile_id', profile)
+    }
     form.set('seed', String(seedOf(text)))
     form.set('engine', VOICE.engine)
     for (const [field, value] of Object.entries(VOICE.fields)) form.set(field, value)
