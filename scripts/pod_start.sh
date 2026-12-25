@@ -66,6 +66,30 @@ E
   stage ready
   # What a reference is counted with; the pod already takes commands while these come
   python3 -m pip install -q --root-user-action=ignore numpy scipy numba sympy mpmath && stage "Python's libraries"
+  # The card's own H.264 encoder, by Electron and ffmpeg where the film server looks for them (findLocalEncoder in
+  # mcp/space_mcp.mjs): Chrome on Linux encodes 4K on one processor, a frame in half a second and more. Electron with
+  # Chrome's --enable-features=Vulkan copies each 4K frame in 240 ms, without it in 6, so it goes without
+  HOST=/root/.space-film/electron
+  mkdir -p $HOST.new
+  apt-get install -y -qq --no-install-recommends ffmpeg &&
+    curl -sSfLo electron.zip "https://github.com/electron/electron/releases/download/v$ELECTRON/electron-v$ELECTRON-linux-x64.zip" &&
+    python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' electron.zip $HOST.new || return
+  mv $HOST.new/electron $HOST.new/electron-bin
+  cat > $HOST.new/electron <<'E'
+#!/bin/bash
+if [ "$POD_GL" = 1 ]; then WAY="--use-gl=angle --use-angle=gl-egl"; else WAY="--use-angle=vulkan --disable-vulkan-surface"; fi
+exec "$(dirname "$0")/electron-bin" --no-sandbox --ozone-platform=headless --headless $WAY --enable-gpu-rasterization "$@"
+E
+  chmod +x $HOST.new/electron $HOST.new/electron-bin $HOST.new/chrome*
+  rm -f electron.zip
+  # Laid whole: a film begun before this takes Chrome, one begun after takes the encoder, where the card gives one. A
+  # host of several cards that hands the container any but its first refuses it ("unsupported device"), and Chrome encodes
+  mv $HOST.new $HOST
+  if ffmpeg -loglevel error -f lavfi -i color=black:s=256x256:r=30 -frames:v 1 -c:v h264_nvenc -f null - 2> /dev/null; then
+    stage "the card's encoder"
+  else
+    stage "no encoder of the card's on this host: a film is encoded by the processor, some two frames of 4K a second"
+  fi
 }
 
 get_ready > pub/start.log 2>&1 &

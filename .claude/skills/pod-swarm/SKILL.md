@@ -17,9 +17,9 @@ ends takes with it only what was not brought back: its running jobs, and a `--de
 |---|---|
 | A reference: the equations whole, a fine grid, many seeds (Python with numpy, scipy, numba; or Node) | pod |
 | `node scripts/laws.mjs`, `lab.mjs shaders`, `mirrors`, `disc`, `pnpm lint`, `pnpm build` while a piece is written | pod |
-| Tracers, stills, previews, a short film | pod |
+| Tracers, stills, previews, a film's render, 4K too (once the pod's `stages.txt` says `the card's encoder`, two minutes after `ready`) | pod |
 | What a change costs a frame (`bench.mjs passes`), what Direct3D's compiler makes of it (`lab.mjs hlsl`) | here |
-| The checks a landing owes, the landing, a film's final render | here, once a piece |
+| The checks a landing owes, the landing | here, once a piece |
 
 ## 1. Cut the task
 

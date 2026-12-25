@@ -57,7 +57,7 @@ const STOP_AFTER_MS = 5 * 60e3
 // How long a lost connection is sought again
 const LOST_LIMIT_MS = 10 * 60e3
 // One file brought back; a file past it is named, and stays on the pod while the pod stands
-const FILE_LIMIT = 400e6
+const FILE_LIMIT = 1e9
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const moscow = ms => `${new Date(ms + 3 * 3600e3).toISOString().slice(11, 16)} МСК`
@@ -133,6 +133,7 @@ function request (name, offer, until, idle, publicKey) {
       REPO: spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: HERE, encoding: 'utf8' }).stdout.trim(),
       NODE: 'v24.11.0',
       PNPM: '11.28.8',
+      ELECTRON: '45.8.2',
       NVIDIA_DRIVER_CAPABILITIES: 'all'
     },
     cmd: ['bash', '-c', 'echo "$START_B64" | base64 -d > /start.sh && exec bash /start.sh']
@@ -370,11 +371,19 @@ async function fetchNew (pod, job) {
     else wanted.push({ file, size: Number(size) })
   }
   for (const { file, size } of wanted) {
-    const bytes = await read(pod, `cat ${quoted(`${at}/new/${file}`)}`)
-    if (bytes.length !== size) throw new Error(`${file} came back cut short`)
     const into = path.join(job.top, file)
     fs.mkdirSync(path.dirname(into), { recursive: true })
-    fs.writeFileSync(into, bytes)
+    // Written as it comes, beside its place, which it takes once whole: a film in 4K is hundreds of megabytes
+    const half = `${into}.part`
+    const out = fs.openSync(half, 'w')
+    let come = 0
+    const code = await listen(pod, `cat ${quoted(`${at}/new/${file}`)}`, part => { come += part.length; fs.writeSync(out, part) })
+    fs.closeSync(out)
+    if (code !== 0 || come !== size) {
+      fs.rmSync(half, { force: true })
+      throw new Error(`${file} came back cut short; pod.mjs follow ${job.id} brings it again while the pod stands`)
+    }
+    fs.renameSync(half, into)
   }
   return wanted.map(({ file }) => file)
 }
