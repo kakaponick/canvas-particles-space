@@ -1,0 +1,77 @@
+#!/bin/bash
+# The start of a rented pod that draws for this repository: scripts/pod.mjs rents it and hands it this file and
+# pod_run.sh. This process is the pod: as it ends, Runpod deletes the pod (restarts.terminateOnExit), with no key and
+# no network of the pod's own. It ends at POD_UNTIL (epoch seconds), after POD_IDLE seconds without a command, or a
+# minute after its start failed. The stages and the start's log are served on port 8080.
+W=/w
+mkdir -p $W/pub $W/at $W/dist /root/.ssh /run/sshd
+cd $W || exit 1
+touch used
+stage () { echo "$(date +%s) $*" >> $W/pub/stages.txt; }
+fail () { stage "failed: $*"; touch $W/failed; exit 1; }
+(cd pub && exec python3 -m http.server 8080) > /dev/null 2>&1 &
+
+get_ready () {
+  export DEBIAN_FRONTEND=noninteractive
+  stage packages
+  echo "$PUBLIC_KEY" > /root/.ssh/authorized_keys
+  chmod 700 /root/.ssh && chmod 600 /root/.ssh/authorized_keys
+  echo "$RUN_B64" | base64 -d > run.sh
+  { apt-get update -qq && curl -sSfLo chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb &&
+    apt-get install -y -qq ./chrome.deb openssh-server git xz-utils procps libvulkan1 vulkan-tools libegl1 libgl1 libglx0 libxext6 libx11-6; } || fail packages
+  /usr/sbin/sshd -o PasswordAuthentication=no -o PermitRootLogin=prohibit-password || fail sshd
+  curl -sSfL "https://nodejs.org/dist/$NODE/node-$NODE-linux-x64.tar.xz" | tar -xJ -C /usr/local --strip-components=1 || fail node
+  npm install -g --silent "pnpm@$PNPM" || fail pnpm
+
+  # The driver's graphics half comes into the container by NVIDIA_DRIVER_CAPABILITIES=all; where a host leaves it
+  # out, it is laid in from NVIDIA's own package of the same version
+  stage card
+  if ! ldconfig -p | grep -q libGLX_nvidia; then
+    V=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -1)
+    for U in "https://us.download.nvidia.com/tesla/$V/NVIDIA-Linux-x86_64-$V.run" "https://us.download.nvidia.com/XFree86/Linux-x86_64/$V/NVIDIA-Linux-x86_64-$V.run"; do
+      curl -sfL -m 240 -o nv.run "$U" && break
+    done
+    [ -s nv.run ] || fail "the driver's graphics libraries of $V"
+    sh nv.run --extract-only --target nv > /dev/null
+    L=/usr/lib/x86_64-linux-gnu
+    cp -n nv/*.so."$V" $L/
+    ln -sf "libGLX_nvidia.so.$V" $L/libGLX_nvidia.so.0
+    ln -sf "libEGL_nvidia.so.$V" $L/libEGL_nvidia.so.0
+    ldconfig
+    mkdir -p /etc/vulkan/icd.d /usr/share/glvnd/egl_vendor.d
+    cp nv/nvidia_icd.json /etc/vulkan/icd.d/
+    cp nv/10_nvidia.json /usr/share/glvnd/egl_vendor.d/
+  fi
+  # Chrome as every script of the repository finds it (CHROME_PATH, pod_run.sh), by OpenGL (POD_GL=1) or by Vulkan:
+  # pod.mjs says which when
+  cat > /usr/local/bin/chrome-card <<'E'
+#!/bin/bash
+if [ "$POD_GL" = 1 ]; then WAY="--use-gl=angle --use-angle=gl-egl"; else WAY="--use-angle=vulkan --enable-features=Vulkan --disable-vulkan-surface"; fi
+exec /usr/bin/google-chrome --no-sandbox $WAY "$@"
+E
+  chmod +x /usr/local/bin/chrome-card
+  # A Chrome that does not reach the card draws on the processor and says nothing: it is asked what it draws with
+  cat > card.html <<'E'
+<script>
+const gl = document.createElement('canvas').getContext('webgl2')
+const info = gl && gl.getExtension('WEBGL_debug_renderer_info')
+document.write('drawn by ' + (gl ? gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : 'nothing') + ' .')
+</script>
+E
+  CARD=$(timeout 60 chrome-card --headless=new --ignore-gpu-blocklist --enable-gpu --dump-dom "file://$W/card.html" 2> /dev/null | grep -o 'drawn by [^<]*' | tail -1)
+  case "$CARD" in *NVIDIA*) stage "$CARD" ;; *) fail "Chrome does not see the card: ${CARD:-no answer}" ;; esac
+
+  stage repository
+  git clone -q --bare --depth 1 "$REPO" repo.git || fail repository
+  stage ready
+  # What a reference is counted with; the pod already takes commands while these come
+  python3 -m pip install -q --root-user-action=ignore numpy scipy numba sympy mpmath && stage "Python's libraries"
+}
+
+get_ready > pub/start.log 2>&1 &
+while [ "$(date +%s)" -lt "$POD_UNTIL" ]; do
+  if [ -f failed ]; then sleep 60; break; fi
+  if [ $(($(date +%s) - $(stat -c %Y used))) -gt "$POD_IDLE" ]; then stage "idle for $((POD_IDLE / 60)) min"; break; fi
+  sleep 5
+done
+stage end

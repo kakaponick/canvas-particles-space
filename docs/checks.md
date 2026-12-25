@@ -129,7 +129,9 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
 - **Agents at once are counted by the machine's bottleneck** (the operator, 14.12.2026): 2 to 3 running laws,
   each on the card once, at its end; a task that makes a check cheaper lands before those that wait for it.
   `queue.mjs print` says who draws now and who waits (`queue.mjs up`: the live page the operator is
-  shown); `turn.mjs waits` and `land.mjs log` sum the waits.
+  shown); `turn.mjs waits` and `land.mjs log` sum the waits. A task cut among rented pods (the `pod-swarm`
+  skill) is not held to that count: its pieces are proved on the pods, and each comes to this card only for what
+  this card alone can tell and for its landing.
 - **A check runs where what it reads moved** (`scripts/land_owes.mjs`): a landing compares the programs the
   renderer hands the driver, and the code each long check reaches without its comments, with master's. A word
   of the interface, a comment or a skill owes lint and at most the build. A new long check is owed

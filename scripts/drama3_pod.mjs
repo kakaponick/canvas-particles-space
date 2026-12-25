@@ -24,9 +24,10 @@ export const PORTS = [8080, 8081, 8083, 8084]
 const BOOT_LIMIT = 20 * 60e3
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
-export const keyOf = () => fs.readFileSync(process.env.RUNPOD_KEY_FILE ?? '', 'utf8').trim()
+export const keyOf = () => process.env.SECRET_RUN_POD ?? fs.readFileSync(process.env.RUNPOD_KEY_FILE ?? '', 'utf8').trim()
 
-// Runpod's REST API v2 (the global runpod-rent skill's api.md), as the key in RUNPOD_KEY_FILE
+// Runpod's REST API v2 (the global runpod-rent skill's api.md), as the key `withsecret RUN_POD --` lays in the
+// environment, or the one in RUNPOD_KEY_FILE
 export async function api (method, route, body) {
   const response = await fetch('https://api.runpod.io' + route, { method, headers: { Authorization: `Bearer ${keyOf()}`, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })
   const text = await response.text()
@@ -79,6 +80,8 @@ export async function deletePod (id) {
       await api('DELETE', `/v2/pods/${id}`)
       return
     } catch (error) {
+      // Gone already, at its own deadline or by a DELETE whose answer was lost
+      if (/: 404 /.test(error.message)) return
       if (attempt >= 5) throw new Error(`pod ${id} was NOT deleted, delete it by hand (it deletes itself at its deadline): ${error.message}`)
       await sleep(3000 * attempt)
     }
