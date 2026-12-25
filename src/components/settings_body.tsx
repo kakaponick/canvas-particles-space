@@ -235,7 +235,7 @@ function SettingsBody () {
           </SettingsGroup>
           <SettingsFine>
             {/* How a particle settles and where the pull turns into the spring, how unlike one another the
-              circles are, how a morph moves, and how it stands in depth and toward the camera */}
+              circles are and how a morph moves, then how it stands in depth and toward the camera and its true size */}
             <SettingSlider field="shapeBounce" />
             <SettingSlider field="shapeCore" />
             <SettingSlider field="shapeSpread" />
@@ -243,8 +243,11 @@ function SettingsBody () {
             <SettingSlider field="shapeStirRateSpread" />
             <SettingSlider field="shapeStirClockwise" />
             <SettingSlider field="shapeStagger" />
-            <SettingSlider field="shapeDepth" />
-            <SettingSlider field="shapeFace" />
+            <SettingsGroup label="In space">
+              <SettingSlider field="shapeDepth" />
+              <SettingSlider field="shapeFace" />
+              <SettingSlider field="shapeMetres" />
+            </SettingsGroup>
           </SettingsFine>
         </SettingsSection>
 

@@ -588,7 +588,7 @@ function ParticleCanvas () {
           remember()
           const problem = error instanceof Error ? error.message : String(error)
           // The panel's line gives the cause alone; the console has the whole of it
-          setShapeProblem(written, `Not drawn: ${problem.replace(/^(?:image|path): /, '').split('. ')[0]}`)
+          setShapeProblem(written, `Not drawn: ${problem.replace(/^(?:image|path|points): /, '').split('. ')[0]}`)
           console.warn(`The shape ${JSON.stringify(written.slice(0, 60))} cannot be drawn: ${problem}`)
           window.setTimeout(() => {
             if (shapesMade.get(written) === madeIn) shapesMade.delete(written)

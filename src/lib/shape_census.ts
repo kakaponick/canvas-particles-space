@@ -62,7 +62,7 @@ export function createShapeCensus (gl: WebGL2RenderingContext, programs: ShapePr
   gl.uniform1i(gl.getUniformLocation(tallyProgram, 'u_census'), TEXTURE_UNITS.shapeCensus)
   gl.uniform1i(gl.getUniformLocation(tallyProgram, 'u_rows'), TEXTURE_UNITS.shapeRows)
 
-  // The places of the field's two shapes, A in the first SHAPE_SIDE rows and B in the next, as two floats a
+  // The places of the field's two shapes, A in the first SHAPE_SIDE rows and B in the next, as three floats a
   // place. A texel stands in until a shape is first shown, so the step's sampler always reads a whole texture
   const shapeTexture = gl.createTexture()
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.shapePlaces)
@@ -71,7 +71,7 @@ export function createShapeCensus (gl: WebGL2RenderingContext, programs: ShapePr
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, 1, 1, 0, gl.RG, gl.FLOAT, null)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32F, 1, 1, 0, gl.RGB, gl.FLOAT, null)
   gl.activeTexture(gl.TEXTURE0)
   let shapeRoom = false
   const shapeSent: [ShapeTable | null, ShapeTable | null] = [null, null]
@@ -103,10 +103,10 @@ export function createShapeCensus (gl: WebGL2RenderingContext, programs: ShapePr
   function sendPlaces (slot: number, table: ShapeTable | null) {
     if (!table || table === shapeSent[slot]) return
     if (!shapeRoom) {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, SHAPE_SIDE, SHAPE_SIDE * 2, 0, gl.RG, gl.FLOAT, null)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32F, SHAPE_SIDE, SHAPE_SIDE * 2, 0, gl.RGB, gl.FLOAT, null)
       shapeRoom = true
     }
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, slot * SHAPE_SIDE, SHAPE_SIDE, Math.ceil(table.count / SHAPE_SIDE), gl.RG, gl.FLOAT, table.points, 0)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, slot * SHAPE_SIDE, SHAPE_SIDE, Math.ceil(table.count / SHAPE_SIDE), gl.RGB, gl.FLOAT, table.points, 0)
     shapeSent[slot] = table
   }
 

@@ -162,6 +162,11 @@ export const KINDS_GLSL = `  // The speed share of matter born in orbit, and of 
   void claim (inout vec3 look, float rank) {
     look.y = CLAIMED + clamp(rank, 0.0, 0.9999);
   }
+  // A claim on one place of a shape in space, at the middle of the place's own share of the ranks: kept whole, since
+  // held under 0.9999 the last places of a full file would fall together
+  void claimPlace (inout vec3 look, float rank) {
+    look.y = CLAIMED + rank;
+  }
   void unclaim (inout vec3 look) {
     look.y = NO_CLAIM;
   }

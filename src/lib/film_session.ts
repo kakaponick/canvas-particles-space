@@ -41,7 +41,7 @@ const POSITION_MS = 5000
 const FILM_FILE = /\.(json|m?js)$/i
 // A sound given beside a film, played under it: what the browser's <audio> plays
 const SOUND_FILE = /\.(m4a|mp3|wav|ogg|opus|aac|flac|webm)$/i
-const PICTURE_FILE = /\.(png|jpe?g|webp|gif|avif)$/i
+const PICTURE_FILE = /\.(png|jpe?g|webp|gif|avif|f32)$/i
 
 // Files opened beside a film, by name, for the files it names; they last as long as the page
 const given = new Map<string, GivenFile>()

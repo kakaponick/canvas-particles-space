@@ -123,14 +123,23 @@ ${SHAPE_NUMBERS_GLSL}
     return onto > 0.0 ? vec4(seen * onto, 1.0) : vec4(0.0);
   }
 
+  // Whether the shape that gathers (A, or B while A is the field) is places in space, a cell of 0: one place is
+  // one star or one galaxy, so it is handed out by the particle's number (placeRank) and not by where the
+  // particle stands, which a camera would have to see
+  bool shapeInSpace () {
+    return (shape_countA > 0.0 ? shape_cellA : shape_cellB) <= 0.0;
+  }
+
   // How far the shape that gathers (A, or B while A is the field) reaches a particle at "p", as the share of
   // Shape times Shape Share it claims there. It is reckoned where the particle is seen on the shape, its
   // camera's ray carried to the shape's plane, so a particle at any depth that the viewer sees by the shape
   // is near it: all of it over the shape's box, thinning with the distance from the box there to none at
   // Reach, as a pull fades, so no edge of the field stands lit round the shape; 0 beyond, and behind the
-  // camera. "key" is its spot's place along the shape's curve, laid onto the box's rim from outside it
+  // camera. "key" is its spot's place along the shape's curve, laid onto the box's rim from outside it. A shape
+  // of places in space reaches every particle alike
   float shapeSpot (vec3 p, out int key) {
     key = 0;
+    if (shapeInSpace()) return 1.0;
     vec3 middle;
     mat3 frame;
     shapeFrame(u_pose[0], u_pose[1], u_pose[2], middle, frame);
@@ -162,6 +171,17 @@ export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the cens
   // it holds have their ranks before that share of the ranks and in it
   vec4 tallyAt (int index) {
     return texelFetch(u_shapeTally, ivec2(index % CENSUS_SIDE, index / CENSUS_SIDE), 0);
+  }
+
+  // The rank of a particle in a shape of places in space, by its number in the field: with fewer particles than
+  // places each has one of its own, spread evenly along the curve, and with more every place has as many as
+  // any other, give or take one. In whole numbers, since a float would hand some places out twice
+  float placeRank () {
+    uint places = uint(shape_countA > 0.0 ? shape_countA : shape_countB);
+    uint field = uint(max(shape_field, 1.0));
+    uint id = uint(gl_VertexID);
+    uint index = field >= places ? id % places : id * (places / field) + id * (places % field) / field;
+    return (float(index) + 0.5) / float(places);
   }
 
   // The rank of a particle the shape claims with its spot at "key" along the curve: its share of the way
@@ -226,7 +246,10 @@ export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the cens
         float reached = ownShape() / max(shapeSpot(place.xyz, key), 0.000001);
         bool before = reached < shape_heldBefore && shapeHolds(shapeMine(shape_morphBefore));
         shaped = reached < shape_held && !before;
-        if (shaped) claimRank(key);
+        if (shaped) {
+          if (shapeInSpace()) claimPlace(look, placeRank());
+          else claimRank(key);
+        }
       }
     }
     if (!shaped) unclaim(look);

@@ -149,6 +149,15 @@ const MIN_NEAR = 0.001
 export const METRES_LOWEST = -36
 export const METRES_HIGHEST = 28
 export const FLOW_METRES_OFF = METRES_LOWEST
+
+// A thing measured in metres keeps its unit within these multiples of the frame's short side, where float
+// arithmetic holds
+const MIN_METRE_UNIT = 1e-6
+const MAX_METRE_UNIT = 1e6
+
+/** CSS pixels to a length of 10^`metres` metres in a frame whose short side is `shortSide` of them and 10^`frameMetres` metres. */
+export const metresOnScreen = (metres: number, frameMetres: number, shortSide: number) =>
+  shortSide * Math.min(Math.max(Math.pow(10, metres - frameMetres), MIN_METRE_UNIT), MAX_METRE_UNIT)
 // What sets the particles' own numbers at Flow Seed 0, whatever the film's seed, so a flow is the same
 // picture in every film until Flow Seed picks another set
 const FLOW_SEED = 0x5f10e5
@@ -1115,11 +1124,6 @@ export function createFlowIndices (): Uint16Array {
   return indices
 }
 
-// A flow measured in metres keeps its radius within these multiples of the frame's short side, where float
-// arithmetic holds
-const MIN_METRE_UNIT = 1e-6
-const MAX_METRE_UNIT = 1e6
-
 // What a frame of the flows hands the renderer (FrameInput of particle_renderer.ts holds it), and whether the
 // frame moves the scene
 export interface FlowsLaid {
@@ -1154,7 +1158,6 @@ export function layFlows (
   const flowUnit = shadowRadius > 0 ? horizon : state.gridLatticeUnit * shortSide
   // A flow measured in metres (its Metres above the lowest) takes its radius from Frame Size instead, so it
   // keeps its true size whatever the hole does: CSS pixels in one radius, held where float arithmetic holds
-  const pixelsPerMetre = shortSide * Math.pow(10, -state.frameMetres)
   frame.flowSeed = Math.round(state.flowSeed)
   for (let slot = 0; slot < FLOW_KEYS.length; slot++) {
     const keys = FLOW_KEYS[slot]
@@ -1167,7 +1170,7 @@ export function layFlows (
     // runs the same share of the path's seconds
     let life = state[keys.life]
     const inMetres = state[keys.metres] > FLOW_METRES_OFF
-    const ownUnit = inMetres ? Math.min(Math.max(pixelsPerMetre * Math.pow(10, state[keys.metres]), shortSide * MIN_METRE_UNIT), shortSide * MAX_METRE_UNIT) : flowUnit
+    const ownUnit = inMetres ? metresOnScreen(state[keys.metres], state.frameMetres, shortSide) : flowUnit
     const pace = state.flowGravity
     const around = companionRadius > 0 ? state[keys.pair] : -1
     const paceUnit = around > 0 ? ownUnit + (placeRadius - ownUnit) * around : ownUnit

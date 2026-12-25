@@ -1,6 +1,7 @@
 // A shape the field gathers into (Shape): its own numbers, which go up in u_shape and are named here once
 // (SHAPE), and the loop of a particle a shape holds, stepShape, which field_step.ts joins. Which particles a
 // shape takes, and where along its curve, is step_claim.ts
+import { FLOW_METRES_OFF, metresOnScreen } from './flows'
 import type { SimulationSettings } from './simulation_presets'
 import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import { STREAMS, streamGlsl } from './step_chance'
@@ -12,6 +13,9 @@ import { packed } from './step_numbers'
 export interface ShapeStep {
   // The share of the field held by the shape this step (Shape times Shape Share; 0 leaves the rest unread)
   held: number
+  // How many particles the field has, which a shape of places in space hands its places out by (placeRank in
+  // step_claim.ts)
+  field: number
   // The share it holds at Shape 1 (Shape Share), which a gather comes to hold
   share: number
   // The two shapes' places (shape_table.ts), null for the field
@@ -56,6 +60,7 @@ export interface ShapeStep {
 export function createShapeStep (): ShapeStep {
   return {
     held: 0,
+    field: 0,
     share: 0,
     a: null,
     b: null,
@@ -90,7 +95,8 @@ const SHAPE_SETTLE = 6
 /**
  * Lays the shape a frame's step takes from the settings (a stage of advance in scene.ts calls it): `a` and `b`
  * the places the slots show (null for none), laid on the screen at the black hole's depth, its height a share
- * of the frame's, and its particles drawn to their places by a spring that settles in Gather.
+ * of the frame's or, with Metres on, so many metres of a frame Frame Size wide, and its particles drawn to
+ * their places by a spring that settles in Gather.
  */
 export function layShape (
   shape: ShapeStep, state: SimulationSettings, a: ShapeTable | null, b: ShapeTable | null,
@@ -99,13 +105,16 @@ export function layShape (
   shape.a = a
   shape.b = b
   shape.held = a || b ? state.shape * state.shapeShare : 0
+  shape.field = state.numParticles
   shape.share = state.shapeShare
   shape.morph = state.shapeMorph
   shape.stagger = state.shapeStagger
   shape.shuffle = state.shapeShuffle
   shape.centerX = state.shapeX * viewportWidth
   shape.centerY = state.shapeY * viewportHeight
-  shape.scale = state.shapeSize * viewportHeight
+  shape.scale = state.shapeMetres > FLOW_METRES_OFF
+    ? metresOnScreen(state.shapeMetres, state.frameMetres, Math.min(viewportWidth, viewportHeight))
+    : state.shapeSize * viewportHeight
   const turn = state.shapeTurn * Math.PI / 180
   shape.turnCos = Math.cos(turn)
   shape.turnSin = Math.sin(turn)
@@ -145,9 +154,9 @@ const SHAPE = packed('u_shape', 'shape', [
   'depth', 'stirSpread', 'stirRateSpread', 'clockwise',
   // Reach, the widths of A's and B's boxes, and the core of its pull, all in its height
   'reach', 'wideA', 'wideB', 'core',
-  // The share it held and how far from A to B it stood at the step before, and the share it holds at Shape 1
-  // (Shape Share)
-  'heldBefore', 'morphBefore', 'share'
+  // The share it held and how far from A to B it stood at the step before, the share it holds at Shape 1
+  // (Shape Share), and how many particles the field has
+  'heldBefore', 'morphBefore', 'share', 'field'
 ])
 // The floats u_shape takes
 export const SHAPE_FLOATS = SHAPE.floats
@@ -191,6 +200,7 @@ export function fillShape (out: Float32Array, shape: ShapeStep, heldBefore: numb
   out[at.heldBefore] = heldBefore
   out[at.morphBefore] = morphBefore
   out[at.share] = shape.share
+  out[at.field] = shape.field
 }
 
 // The loop of what a shape holds. It reads what a shape claims (SHAPE_SPOT_GLSL of step_claim.ts, which
@@ -208,14 +218,16 @@ export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the plac
   // (shape_table.ts lays the places along a Hilbert curve) is its own spot's, so the shape takes the matter
   // nearest it and each particle the place nearest along the curve to where it stood. Its place is
   // scattered over the square of the shape that place stands for and by Spread, and a morph moves it from
-  // its place in A to its place in B. It runs a small circle round its place (Stir) that the pull does not
+  // its place in A to its place in B. Places in space are handed out by the particles' numbers instead, whatever
+  // the camera sees (placeRank in step_claim.ts). It runs a small circle round its place (Stir) that the pull does not
   // see, since what stands still draws nothing; let go, it goes back to the field's laws where it stands,
   // with its speed share kept, and its claim with it.
 
-  // The place of rank "rank" (0 to 1) along a shape's curve, slot 0 for A and 1 for B, in the shape's height
-  vec2 shapePlace (float rank, float count, int slot) {
+  // The place of rank "rank" (0 to 1) along a shape's curve, slot 0 for A and 1 for B, in the shape's height:
+  // across, down and away
+  vec3 shapePlace (float rank, float count, int slot) {
     int index = min(int(rank * count), int(count) - 1);
-    return texelFetch(u_shapePoints, ivec2(index % SHAPE_SIDE, index / SHAPE_SIDE + slot * SHAPE_SIDE), 0).xy;
+    return texelFetch(u_shapePoints, ivec2(index % SHAPE_SIDE, index / SHAPE_SIDE + slot * SHAPE_SIDE), 0).xyz;
   }
 
   // The loop of a particle the shape holds. It is pulled to its place as by a damped spring whose motion is
@@ -237,13 +249,13 @@ export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the plac
     float circle = shape_stir * (1.0 + shape_stirSpread * (2.0 * nextOf(word) - 1.0));
     float pace = shape_stirRate * (1.0 + shape_stirRateSpread * (2.0 * nextOf(word) - 1.0)) * (nextOf(word) < shape_clockwise ? 1.0 : -1.0);
     float phase = nextOf(word);
-    vec2 local = vec2(0.0);
-    if (shape_countA > 0.0) local = shapePlace(rankA, shape_countA, 0) + inCell * shape_cellA;
+    vec3 local = vec3(0.0);
+    if (shape_countA > 0.0) local = shapePlace(rankA, shape_countA, 0) + vec3(inCell * shape_cellA, 0.0);
     if (shape_countB > 0.0) {
-      vec2 inB = shapePlace(rankB, shape_countB, 1) + inCell * shape_cellB;
+      vec3 inB = shapePlace(rankB, shape_countB, 1) + vec3(inCell * shape_cellB, 0.0);
       local = shape_countA > 0.0 ? mix(local, inB, mine) : inB;
     }
-    local += scatter.xy;
+    local += scatter;
     vec3 middle;
     mat3 frame;
     shapeFrame(u_pose[0], u_pose[1], u_pose[2], middle, frame);
@@ -266,7 +278,7 @@ export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the plac
         speed = carry * speed;
       }
     }
-    vec3 home = middle + frame * vec3(local, scatter.z);
+    vec3 home = middle + frame * local;
     float turnNow = TWO_PI * fract(pace * s_time + phase);
     float turnWas = TWO_PI * fract(pace * shape_timeBefore + phase);
     vec3 circleNow = (frame[0] * cos(turnNow) + frame[1] * sin(turnNow)) * circle;
@@ -284,7 +296,8 @@ export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the plac
     mat3 seenFrame;
     seenShape(middle, frame, seenMiddle, seenFrame);
     vec4 onShape = ontoShape(seenAt(carried - circleWas), seenMiddle, seenFrame);
-    float apart = onShape.w > 0.0 ? length(onShape.xyz - seenAt(home)) : length(off);
+    // Places in space (a cell of 0) lie off that plane, so there the distance is the way itself
+    float apart = onShape.w > 0.0 && !shapeInSpace() ? length(onShape.xyz - seenAt(home)) : length(off);
     if (apart > core) rate *= pow(core / apart, 0.5 * (s_gravityFalloff + 1.0));
     float decay = exp(-zeta * rate * t);
     float ringing = rate * sqrt(max(1.0 - zeta * zeta, 0.0));

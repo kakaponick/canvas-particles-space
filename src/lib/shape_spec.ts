@@ -6,6 +6,9 @@
 //   'text:path:...'         words that begin with a prefix are written after text:
 //   'path:M0 0 L10 0 ...'   an SVG path's data, filled; its own box sets its size
 //   'image:films/f/x.svg'   a picture: its opaque part where it has any transparency, else its light
+//   'points:films/<film>/stars.f32'  places in space, one after another as three little-endian 32-bit floats each: across,
+//                           down and away from the viewer, in the shape's own unit, its height; a catalogue of
+//                           stars or galaxies, each particle standing at one of them
 //   ''                      no shape: the field
 import type { TitleStyle } from './title_sprite'
 
@@ -13,6 +16,7 @@ export type ShapeSpec =
   | { kind: 'text', text: string }
   | { kind: 'path', path: string }
   | { kind: 'image', src: string }
+  | { kind: 'points', src: string }
 
 // What of the title's style a shape's words are drawn in (title_sprite.ts): its face, capitals,
 // weight, tracking and line spacing. Its size and glow are the title's own; a shape has its own size
@@ -32,12 +36,14 @@ export const SHAPE_POINTS = SHAPE_SIDE * SHAPE_SIDE
 export const SHAPE_CURVE = 1024
 
 export interface ShapeTable {
-  // Where each place stands, x then y, in the shape's own unit: its height is 1 and its middle at 0, y down
+  // Where each place stands, x, y then z, in the shape's own unit: its height is 1 and its middle at 0, y down,
+  // z away from the viewer (0 but for a shape of places in space)
   points: Float32Array
   // How many places it holds (SHAPE_POINTS but for a shape too thin to take that many)
   count: number
   // The side of the square of the shape each place stands for, in the same unit: a particle is scattered
-  // over it, so the shape is filled whatever the number of particles
+  // over it, so the shape is filled whatever the number of particles. 0 for a shape of places in space, whose
+  // particles stand at them
   cell: number
   // Width over height
   aspect: number
@@ -71,6 +77,11 @@ export function readShapeSpec (written: string): ShapeSpec | null {
     const src = text.slice(6).trim()
     if (src === '') throw new Error('image: takes a picture\'s address: a data URL, a URL other pages may read, a file of the page or, through the film server and the film mode, a file of a film')
     return { kind: 'image', src }
+  }
+  if (text.startsWith('points:')) {
+    const src = text.slice(7).trim()
+    if (src === '') throw new Error('points: takes the address of a file of places in space, three little-endian 32-bit floats each (across, down, away, in the shape\'s height): a URL other pages may read, a file of the page or, through the film server and the film mode, a file of a film')
+    return { kind: 'points', src }
   }
   // Words keep their own line breaks; a line that is only spaces is dropped when drawn
   const words = text.startsWith('text:') ? text.slice(5) : text
@@ -106,13 +117,13 @@ export function isShapeText (value: unknown): value is string {
   }
 }
 
-/** The pictures the shapes name, for a film server that hands out files of its machine. */
+/** The files the shapes name, pictures and places, for a film server that hands out files of its machine. */
 export function shapePictures (written: Iterable<string>): string[] {
   const pictures = new Set<string>()
   for (const one of written) {
     try {
       const spec = readShapeSpec(one)
-      if (spec?.kind === 'image') pictures.add(spec.src)
+      if (spec?.kind === 'image' || spec?.kind === 'points') pictures.add(spec.src)
     } catch {
       // A shape that is no shape is told by the check that reads it
     }

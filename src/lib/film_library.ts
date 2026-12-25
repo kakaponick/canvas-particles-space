@@ -21,7 +21,7 @@ const TEXTS = import.meta.glob<string>([
   '!/films/out/**'
 ], { query: '?raw', import: 'default' })
 const PICTURES = import.meta.glob<string>([
-  '/films/**/*.{png,jpg,jpeg,webp,gif,avif,svg}',
+  '/films/**/*.{png,jpg,jpeg,webp,gif,avif,svg,f32}',
   '!/films/voice/**',
   '!/films/**/out/**'
 ], { query: '?url', import: 'default' })

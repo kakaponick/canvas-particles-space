@@ -1,19 +1,20 @@
-# A shape: the field gathered into words, a path or a picture
+# A shape: the field gathered into words, a path, a picture or a catalogue of real places
 
-Settled, a shape is lit by its particles' own circling, `shapeStir` times `shapeStirRate`: at either 0 it
-stands dark. Where it stands is said; its gathering takes `shapeGather` seconds.
+A settled shape shines by itself: a particle that stands still lays its light on its disc, and `shapeStir` with
+`shapeStirRate` spreads that light round a small circle. Where it stands is said; its gathering takes
+`shapeGather` seconds.
 
 | What | Keys |
 |---|---|
-| The two shapes (text, path: or image:; empty is the field) | `shapeA`, `shapeB` |
+| The two shapes (text, path:, image: or points:; empty is the field) | `shapeA`, `shapeB` |
 | How much it holds, of what share of the field, from how far | `shape`, `shapeShare`, `shapeReach` |
 | From A to B | `shapeMorph`, `shapeStagger`, `shapeShuffle` |
-| Place, height, turn, depth, facing the camera | `shapeX`, `shapeY`, `shapeSize`, `shapeTurn`, `shapeDepth`, `shapeFace` |
+| Place, height (a share of the frame, or metres), turn, depth, facing the camera | `shapeX`, `shapeY`, `shapeSize`, `shapeMetres`, `shapeTurn`, `shapeDepth`, `shapeFace` |
 | Settling | `shapeGather`, `shapeBounce`, `shapeCore` |
 | Grain | `shapeSpread`, `shapeStir`, `shapeStirRate`, `shapeStirSpread`, `shapeStirRateSpread`, `shapeStirClockwise` |
 
 - The field the shape does not hold is the field's: a hole pulls it out to `gravityReach`, the whole field at
-  its default, so at `baseSpeed` 0 the field round a shape stands dark only with no hole (`blackHoleSize` 0)
+  its default, so at `baseSpeed` 0 the field round a shape stands still only with no hole (`blackHoleSize` 0)
   or a reach that ends short of the shape.
 - Words take the title's look (title.md): its face (`unbounded`, `orbitron` or `geistMono`), capitals,
   `titleWeight`, `titleTracking`, `titleLineHeight`; a film's shapes take the film's title look. `orbitron`
@@ -30,12 +31,28 @@ stands dark. Where it stands is said; its gathering takes `shapeGather` seconds.
   lobes for half a second of the gather.
 - A narrow gap in a letter (the opening of a bold С at 18% of the frame a line) closes up: give words room.
 - Letting go into the flight, the shape rushes at the viewer, its outline readable for a second; at
-  `baseSpeed` 0 it stays dark until gravity moves it.
+  `baseSpeed` 0 it stands where it was let go until gravity moves it.
 - Trap: let go into a pull, it falls toward the field's speed of light, where Doppler browns and dims a
   stroke -> a waterfall going dark a third of the way down. At Pull Falloff 0 the top speed is 1.04 Gravity
   / (1 - Inertia) px a 60th at 1080: hold it to about two thirds of light's (Inertia 0.92 at Gravity 1.2),
   and turn `particleDoppler` to 0 for a fall that is a picture, not a body near the speed of light.
 - Along a film a shape switches at a key's second, [[0, "ТЫ"], [6, "path:..."]]; `shapeMorph` is what moves.
+- A catalogue of real stars or galaxies is points: and its file's address in Shape A, whose description gives the
+  format. Write its places in a unit of about the catalogue's own size: `shapeCore` is counted in it, so a place
+  hundreds of units off takes seconds to reach.
+  1. Set `shapeMetres` to the power of ten of that unit in metres (25 for 10^25 m), so `frameMetres` zooms it;
+     `shapeFace` 0, so a circling camera sees its depth; `shapeGather` 0.001; `shapeBounce`, `shapeSpread`,
+     `shapeStir`, `baseSpeed`, `blackHoleSize` and `minOpacity` 0.
+  2. Set `numParticles` to the count of places or the next step above it (66 000 for a full file of 65 536): the places
+     are handed out by the particles' numbers, so with fewer some of the catalogue is missing.
+  3. Take `shape` to 1 while `baseBrightness` is 0, then light it. Done when the preview's Picture lines count no
+     particle in flight.
+  4. Change to another file in `shapeA`, its `shapeMetres` by a hold key on the same second, while `baseBrightness` is
+     0: every particle jumps, and lit it draws a stroke across the frame.
+- Trap: zoomed out, a catalogue's places crowd together and stop streaking, each laying its light on one spot -> the
+  frame burns out. Lower `baseBrightness` as the frame grows, read off stills.
+- A web of filaments and voids reads in a slice of the catalogue a few degrees thin, face on: in the whole volume the
+  crowd in front and behind fills its voids.
 - Trap: a shape at the hole's depth or beyond is seen through the lens -> bent round the Einstein ring, its
   middle hidden by the shadow. Stand it clear (`shapeX`, `shapeY`, or `blackHoleX`), bring it in front
   (`shapeDepth` below 1), shrink the hole, or switch the lens off (`lensingEnabled` false).

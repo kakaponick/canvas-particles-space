@@ -531,8 +531,9 @@ function listed (message) {
   return problems
 }
 
-// Pictures a film may name by a path on this machine, as the page reads them (picture.ts)
-const PICTURES = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif', '.svg']
+// Pictures a film may name by a path on this machine, as the page reads them (picture.ts), and the places of a shape of
+// the field (points:, shape_spec.ts)
+const PICTURES = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif', '.svg', '.f32']
 
 // How a film is read on its way to its pictures: by the page that will draw it, which is handed each picture under a
 // one-off token, as the audio is (`release` takes them back), or by Node, for a check, which draws none
@@ -588,7 +589,7 @@ async function filmPictures (films, film, input) {
     seen.add(src)
     const file = path.resolve(process.cwd(), src)
     if (!PICTURES.includes(path.extname(file).toLowerCase())) {
-      missing.push(`${where}: ${src} is not a picture this server hands out (${PICTURES.join(', ')})`)
+      missing.push(`${where}: ${src} is not a file this server hands out (${PICTURES.join(', ')})`)
     } else if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
       // A file of the page (its public/ folder) is read at the page's own address
       const ofPage = path.resolve(DIST, src)

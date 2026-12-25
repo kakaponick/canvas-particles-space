@@ -2,7 +2,8 @@
 // particles gather at: the shape is drawn on a 2D canvas and its places are spread over the drawing
 // (shape_spread.ts) by a worker of its own (shape_worker.ts), so the scene's frames do not wait for them.
 // Words are drawn as the title is (title_draw.ts), in the title's look as it stands; a picture is
-// read as a film's pictures are (picture.ts).
+// read as a film's pictures are (picture.ts). A file of places in space ('points:') is not drawn: the worker
+// takes its places as they are.
 //
 // The scene reads no network and no window: the page makes a table when a shape first shows and a film's
 // render makes every one it names before its first frame, and each hands it over (scene.setShape), as the
@@ -11,6 +12,7 @@
 import { readPicture } from './picture'
 import { readShapeSpec, type ShapeLook, type ShapeSpec, type ShapeTable } from './shape_spec'
 import type { ShapeReading } from './shape_spread'
+import type { ShapeWork } from './shape_worker'
 import { renderTitleSprite, waitForTitleFont } from './title_draw'
 
 // The longest side a path or a picture is drawn at, and the width of a word's widest line, pixels: fine
@@ -99,8 +101,7 @@ let worker: Worker | null = null
 let asked = 0
 const waiting = new Map<number, { resolve: (table: ShapeTable) => void, reject: (error: Error) => void }>()
 
-async function spreadAway ({ canvas, reading }: Drawn): Promise<ShapeTable> {
-  const picture = await createImageBitmap(canvas)
+function workAway (work: ShapeWork, handed: Transferable): Promise<ShapeTable> {
   if (!worker) {
     worker = new Worker(new URL('./shape_worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = (event: MessageEvent<{ id: number, table?: ShapeTable, error?: string }>) => {
@@ -114,8 +115,29 @@ async function spreadAway ({ canvas, reading }: Drawn): Promise<ShapeTable> {
   const id = ++asked
   return new Promise((resolve, reject) => {
     waiting.set(id, { resolve, reject })
-    worker?.postMessage({ id, picture, reading }, [picture])
+    worker?.postMessage({ id, ...work }, [handed])
   })
+}
+
+async function spreadAway ({ canvas, reading }: Drawn): Promise<ShapeTable> {
+  const picture = await createImageBitmap(canvas)
+  return workAway({ picture, reading }, picture)
+}
+
+async function readPlaces (src: string, urls: Record<string, string>): Promise<ShapeTable> {
+  let file: ArrayBuffer
+  try {
+    const response = await fetch(urls[src] ?? src)
+    if (!response.ok) throw new Error(`the answer was ${response.status}`)
+    file = await response.arrayBuffer()
+  } catch (error) {
+    throw new Error(`points: the file "${src}" cannot be read (${error instanceof Error ? error.message : String(error)})`)
+  }
+  try {
+    return await workAway({ file }, file)
+  } catch (error) {
+    throw new Error(`points: ${error instanceof Error ? error.message : String(error)}`)
+  }
 }
 
 /**
@@ -129,6 +151,7 @@ export async function makeShapeTable (
 ): Promise<ShapeTable> {
   const spec: ShapeSpec | null = readShapeSpec(written)
   if (!spec) throw new Error('an empty shape is the field: it has no table')
+  if (spec.kind === 'points') return readPlaces(spec.src, urls)
   const drawn = spec.kind === 'text'
     ? await drawText(spec.text, look, fontTimeoutMs)
     : spec.kind === 'path' ? drawPath(spec.path) : await drawPicture(spec.src, urls)

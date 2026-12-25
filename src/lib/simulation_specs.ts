@@ -580,6 +580,8 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0.02, where the picture stops: 0.005 draws as 0.02 does; 6, where the picture stops: 12 moves the
     // frame 9% as much as the default to 3 does
     shapeSize: curved(spoken(spec('Size', 0.02, 6, 0.005, share(1), 'Its height as a share of the frame\'s', { default: 0.5, gate: ['shape'] }), 'Shape Size'), 3),
+    // Ends: the lengths a frame can be measured in (Frame Size's own); the lowest is off
+    shapeMetres: said(spoken(spec('Metres', METRES_LOWEST, METRES_HIGHEST, 0.001, metres, 'Its height in metres; off at the lowest', { default: METRES_LOWEST, gate: ['shape'], words: flowMetresOff }), 'Shape Metres'), flowMetresSaid),
     shapeTurn: spoken(spec('Turn', -180, 180, 0.5, deg(1), 'Turns it on the screen; + = clockwise', { default: 0, gate: ['shape'] }), 'Shape Turn'),
     // Ends: 0.001, where the picture stops: a gather a sixteenth of a 60 Hz frame settles a particle within one
     // frame even at Bounce 100%, and the step floors it there; 3 600, an hour, the longest film: a slower
@@ -2142,8 +2144,8 @@ export const SIMULATION_COLOR_SPECS = {
 
 export type SimulationColorKey = keyof typeof SIMULATION_COLOR_SPECS
 
-// A shape of the field, kept in the store as it is written: words, 'path:' and an SVG path's data, or
-// 'image:' and a picture's address ('' is the field; shape_spec.ts reads it). Edited in a text row
+// A shape of the field, kept in the store as it is written: words, 'path:' and an SVG path's data, 'image:'
+// and a picture's address or 'points:' and a file of places' ('' is the field; shape_spec.ts reads it). Edited in a text row
 // (SettingShape), set through the agent API as that text and switched at a key's second along a film's
 // track; the scene takes the places it is spread over from the table the page or a film makes of it
 // (shape_table.ts, scene.setShape)
@@ -2161,7 +2163,7 @@ export interface SimulationShapeSpec {
 
 // The full explanation of each is SIMULATION_SHAPE_DESCRIPTIONS in setting_descriptions.ts
 export const SIMULATION_SHAPE_SPECS = {
-  shapeA: { label: 'Shape A', default: '', hint: 'Words, path:… or image:…; empty = field', category: 'shape', gate: ['fieldEnabled', 'shape'] },
+  shapeA: { label: 'Shape A', default: '', hint: 'Words, path:, image:, points: or empty', category: 'shape', gate: ['fieldEnabled', 'shape'] },
   shapeB: { label: 'Shape B', default: '', hint: 'The shape a morph goes to; empty = field', category: 'shape', gate: ['fieldEnabled', 'shape', 'shapeMorph'] }
 } satisfies Record<string, SimulationShapeSpec>
 

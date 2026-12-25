@@ -10,6 +10,9 @@ A shape is text (`src/lib/shape_spec.ts`).
 
 - `src/lib/shape_table.ts` draws it on a 2D canvas: words as the title is drawn (`renderTitleSprite` in `title_draw.ts`, in the title's look as it stands), a path filled, a picture read as a film's pictures are (`readPicture` in `src/lib/picture.ts`).
 - A worker (`shape_worker.ts`) spreads 65 536 places over the drawing (`shape_spread.ts`), one to a grid square, as densely as the drawing is light, and lays them along a Hilbert curve (`SHAPE_CURVE` cells a side) over its box's square; the grid takes at most 2 million tries, so a shape of little ink holds fewer places.
+- A file of places in space (`points:`) is not drawn: the worker takes its places as they are (`placesOf`), three floats
+  each, orders them along the same curve by where they stand across and down, and gives them a cell of 0, so a particle
+  stands at its place and not somewhere in a square round it. A drawn shape's places have a depth of 0.
 - A shape with no places yet keeps the last its slot showed.
 
 Reads: the scene reads no window. The page makes a table the first time a shape is written, and its words again when the title's look changes; a film's render makes every shape the film writes before its first frame, in the film's title look; each goes to `scene.setShape`. The scene keeps them by their text (a film's for its life; `shape_library.ts`) and sends the two a frame shows to unit 15 (`shape_census.ts`) only when they change.
@@ -33,6 +36,9 @@ A claimed particle's spot along the shape's curve is where it stands, laid onto 
 - The census counts particles, not their chances: a weight by the share the shape reaches crowded some places and emptied others once a shape gathered again what it had let go (the "Т" of "ТЫ" went missing).
 - The curve's quadrants still show as a faint cross while a wide Reach gathers a hollow shape.
 - Shuffle moves its rank in B along the curve, Stagger spreads the moment it starts a morph (`shapeMine`).
+- Places in space are not claimed so: one place is one star, which a camera need not see. Every particle is reached
+  wherever it stands (`shapeInSpace` in `shapeSpot`) and its rank is its number's (`placeRank`), so as many particles as
+  places fill every one, fewer have one each, evenly along the curve, and more share them out evenly.
 - An empty slot is the field: what has gone less than half way from an empty A, or more than half way to an empty B, is let go (`shapeHolds`).
 
 ## It falls in as toward a hole, and the spring settles it
@@ -40,12 +46,17 @@ A claimed particle's spot along the shape's curve is where it stands, laid onto 
 A particle is drawn to its place as by a damped spring, its motion worked out in closed form over the step, the same at any frame rate; its rate is 6 over Gather and its damping 1 less Bounce.
 
 - Beyond Core of its place (the distance taken where it is seen on the shape's plane), the spring's rate falls so the pull falls as a hole's does by Pull Falloff, taken at the step's start: the nearest fall in first and fastest, the farthest drift in slowly and dim, and one far behind its place but seen on it comes up out of the depth at the spring's pace.
-- A small circle round its place (Stir) is added after the spring, which does not see it: a still particle draws nothing, so the circle is a settled shape's light. Its size, pace and way are each particle's own, spread by Stir Spread, Rate Spread and Clockwise.
+- Places in space (a cell of 0) lie off the shape's plane, so there the distance is the way to the place itself: on the
+  plane, a place seen near the plane's horizon lies endlessly far and its pull would die.
+- A small circle round its place (Stir) is added after the spring, which does not see it: it spreads a settled particle's light round its place, which at Stir 0 lies on the particle's disc. Its size, pace and way are each particle's own, spread by Stir Spread, Rate Spread and Clockwise.
 
 ## Laid on the screen at its depth
 
 The shape's frame (`shapeFrame`) is its middle and size on the screen carried into the scene at Depth of the black hole's, which the camera at rest sees as written; Face Camera carries it through the transpose of the camera's pose, so it faces the camera as it stands.
 
+- With Metres (`shapeMetres`) above its lowest, the shape's height is so many metres of a frame whose short side is Frame
+  Size (`metresOnScreen` in `flows.ts`, the flows' own measure) in place of Size, so a journey through the powers of ten
+  zooms a map of real places.
 - A frame that faces a moving camera carries its particles along: their places and speeds in the frame the camera faced before are carried into this one before the spring runs, so the spring sees only motion in the shape, and the light is the move from where it was carried to.
 - Strokes are seen as `stepSpace` sees them, through one function (`seenStroke`: both poses, the near cut, its own move through this frame's camera).
 

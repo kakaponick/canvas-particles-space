@@ -2,6 +2,8 @@
 // leave off taken out, so every number that law's text reads to run must be 0 in the step that scene is handed, or
 // the variant draws other than the whole text. Held for the page's defaults, every preset and a scene that
 // turns each gate on alone, after frames enough for a pair to move and a shape to form.
+import { cutFunction } from '../mirrors/cut.mjs'
+import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
 import { sceneOf } from './stand_in.mjs'
 
 // A card for the shape's census, which draws nothing: every program links, and one is asked for its numbers by
@@ -80,5 +82,55 @@ export default function gates ({ law }, m) {
     }
     t.is('claims, step by step, under its own variant from the first', claimsOver(['own', 'own', 'own']), 'true false false')
     t.is('claims after two steps of a variant without it', claimsOver(['without', 'without', 'own', 'own']), 'false false true false')
+  })
+
+  // A map of a catalogue shows every star of it: a place handed out by chance within its bin, as a drawn shape's is,
+  // leaves 37% of the places empty and doubles others. The step's own text is run (placeRank in step_claim.ts, and the
+  // claim that keeps the rank), on a card's 32-bit floats, from the particle to the row of the place it reads
+  law('A shape of places in space hands each out by the particle\'s number: as many particles as places fill every one, fewer have one each all over the shape, more share them out evenly', t => {
+    const step = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
+    const cut = cutFunction(step, 'placeRank', ['claimPlace', 'rankOf']).text
+    const run = readGlsl(`uniform int u_id;\n${cut.replaceAll('gl_VertexID', 'u_id')}`, CARD)
+    const numbers = new Float32Array(m.step_shape.SHAPE_FLOATS)
+    const handed = (field, count) => {
+      const table = { points: new Float32Array(0), count, cell: 0, aspect: 1 }
+      m.step_shape.fillShape(numbers, { ...m.step_shape.createShapeStep(), held: 1, share: 1, field, a: table }, 0, 0)
+      const held = new Uint32Array(count)
+      let empty = 0
+      let longest = 0
+      for (let id = 0; id < field; id++) {
+        const [place] = run({ at: 0 }, 'vec3 kept = vec3(at); claimPlace(kept, placeRank());', [`float(int(rankOf(kept) * ${count}.0))`], { u_shape: numbers, u_id: id })
+        held[place]++
+      }
+      for (const many of held) {
+        empty = many > 0 ? 0 : empty + 1
+        longest = Math.max(longest, empty)
+      }
+      return { filled: held.reduce((sum, many) => sum + (many > 0 ? 1 : 0), 0), least: held.reduce((a, b) => Math.min(a, b)), most: held.reduce((a, b) => Math.max(a, b)), longest }
+    }
+    const full = handed(65536, 65536)
+    t.is('65 536 particles over 65 536 places: places filled, the most particles in one', `${full.filled} ${full.most}`, '65536 1')
+    const short = handed(65500, 65536)
+    t.is('65 500 over 65 536: places filled, the most in one', `${short.filled} ${short.most}`, '65500 1')
+    const few = handed(24000, 65536)
+    t.is('24 000 over 65 536: places filled, the most in one, the longest empty run along the curve', `${few.filled} ${few.most} ${few.longest}`, '24000 1 2')
+    const many = handed(190000, 65536)
+    t.is('190 000 over 65 536: the least and the most in a place', `${many.least} ${many.most}`, '2 3')
+  })
+
+  // A map of real places is worth its catalogue only if each particle stands where the catalogue says (placesOf in
+  // shape_spread.ts keeps the places and orders them alone), as large as the frame's metres make it (layShape)
+  law('A shape of places in space holds its file\'s places as they are, a cell of 0 round each, and stands so many metres high in a frame Frame Size wide', t => {
+    const places = [[0.5, -0.25, 3], [-0.125, 0.0625, -2], [0.001, 0.002, 0.0005], [-0.5, 0.5, 0]]
+    const table = m.shape_spread.placesOf(new Float32Array(places.flat()).buffer)
+    const listed = rows => rows.map(row => row.map(value => value.toFixed(6)).join(' ')).sort().join('; ')
+    t.is('the places the table holds', listed(places.map((_, i) => [...table.points.slice(3 * i, 3 * i + 3)])), listed(places))
+    t.is('how many, and the cell round each', `${table.count} ${table.cell}`, '4 0')
+    const shape = m.step_shape.createShapeStep()
+    const state = { ...m.particle_store.useParticleStore.getState(), shapeSize: 0.5, frameMetres: 21, shapeMetres: 22 }
+    m.step_shape.layShape(shape, state, table, null, 1080, 1920, 0, 1 / 60)
+    t.near('ten short sides high where its metres are ten of the frame\'s', shape.scale, 10800, 1e-6)
+    m.step_shape.layShape(shape, { ...state, shapeMetres: m.flows.FLOW_METRES_OFF }, table, null, 1080, 1920, 0, 1 / 60)
+    t.near('Size of the frame\'s height with Metres off', shape.scale, 960, 1e-6)
   })
 }

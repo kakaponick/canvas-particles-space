@@ -133,8 +133,14 @@ export function spreadOver (drawing: ShapeDrawing): ShapeTable {
   }
   const count = Math.min(taken, SHAPE_POINTS)
   if (count === 0) throw new Error('the shape draws nothing')
-  // Along the curve over the box's square: the index of a place rides below its place on the curve
-  const side = Math.max(boxWidth, boxHeight) * unit
+  const points = alongCurve(xs, ys, null, count, Math.max(boxWidth, boxHeight) * unit)
+  const area = ink / 255 * unit * unit
+  return { points, count, cell: Math.sqrt(area / count), aspect: boxWidth / boxHeight }
+}
+
+// The places laid along the curve over a square `side` wide round the middle, three floats each: the index of a
+// place rides below its place on the curve
+function alongCurve (xs: Float32Array, ys: Float32Array, zs: Float32Array | null, count: number, side: number) {
   const keys = new Float64Array(count)
   for (let i = 0; i < count; i++) {
     const cellX = Math.min(Math.floor((xs[i] + side / 2) / side * CURVE_SIDE), CURVE_SIDE - 1)
@@ -142,12 +148,40 @@ export function spreadOver (drawing: ShapeDrawing): ShapeTable {
     keys[i] = hilbertIndex(Math.max(cellX, 0), Math.max(cellY, 0), CURVE_SIDE) * SHAPE_POINTS + i
   }
   keys.sort()
-  const points = new Float32Array(SHAPE_POINTS * 2)
+  const points = new Float32Array(SHAPE_POINTS * 3)
   for (let k = 0; k < count; k++) {
     const i = keys[k] % SHAPE_POINTS
-    points[k * 2] = xs[i]
-    points[k * 2 + 1] = ys[i]
+    points[k * 3] = xs[i]
+    points[k * 3 + 1] = ys[i]
+    points[k * 3 + 2] = zs ? zs[i] : 0
   }
-  const area = ink / 255 * unit * unit
-  return { points, count, cell: Math.sqrt(area / count), aspect: boxWidth / boxHeight }
+  return points
+}
+
+/**
+ * The table of a shape of places in space, as its file gives them (shape_spec.ts, 'points:'), three floats a
+ * place in the shape's height. They are kept as they are, none moved or dropped; only their order is the curve's.
+ * Throws for a file that is no such list, or holds more places than a table.
+ */
+export function placesOf (file: ArrayBuffer): ShapeTable {
+  const count = file.byteLength / 12
+  if (!Number.isInteger(count) || count === 0) throw new Error(`a file of places holds three 32-bit floats a place, 12 bytes: got ${file.byteLength} bytes`)
+  if (count > SHAPE_POINTS) throw new Error(`a shape holds at most ${SHAPE_POINTS} places, got ${count}`)
+  const view = new DataView(file)
+  const xs = new Float32Array(count)
+  const ys = new Float32Array(count)
+  const zs = new Float32Array(count)
+  let across = 0
+  let down = 0
+  for (let i = 0; i < count; i++) {
+    xs[i] = view.getFloat32(i * 12, true)
+    ys[i] = view.getFloat32(i * 12 + 4, true)
+    zs[i] = view.getFloat32(i * 12 + 8, true)
+    if (!Number.isFinite(xs[i]) || !Number.isFinite(ys[i]) || !Number.isFinite(zs[i])) throw new Error(`place ${i} is not three numbers`)
+    across = Math.max(across, Math.abs(xs[i]))
+    down = Math.max(down, Math.abs(ys[i]))
+  }
+  const side = 2 * Math.max(across, down)
+  if (!(side > 0)) throw new Error('every place stands at the middle')
+  return { points: alongCurve(xs, ys, zs, count, side), count, cell: 0, aspect: Math.max(2 * across, 1e-6) }
 }

@@ -3,7 +3,7 @@ import type { FilmEntry, FilmSaving } from '../store/film_store'
 import { libraryFilmOf } from './film_library'
 import { openFiles } from './film_session'
 
-const ACCEPT = '.json,.js,.png,.jpg,.jpeg,.webp,.gif,.avif,.m4a,.mp3,.wav,.ogg,.opus,.aac,.flac,.webm'
+const ACCEPT = '.json,.js,.png,.jpg,.jpeg,.webp,.gif,.avif,.f32,.m4a,.mp3,.wav,.ogg,.opus,.aac,.flac,.webm'
 
 // m:ss, the way a player shows time; with tenths, m:ss.t, where a seek or a frame step must read
 export function clock (seconds: number, tenths = false) {

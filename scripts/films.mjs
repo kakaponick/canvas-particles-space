@@ -218,7 +218,7 @@ function checkFolder (folder, where, isTake, problems) {
 
 // films/<path> written in a text: a film, a part or a picture. Renders, the takes of the narration and
 // placeholders are not looked for
-const WRITTEN = /films\/[\w./-]+\.(?:json|js|mjs|png|jpe?g|webp|gif|avif|py|md)\b/g
+const WRITTEN = /films\/[\w./-]+\.(?:json|js|mjs|png|jpe?g|webp|gif|avif|f32|py|md)\b/g
 const NOT_LOOKED_FOR = /^films\/(?:voice\/|out\/|_lab_)|\/out\/|\.(?:jpe?g)$/
 // Docs whose films/ paths are only examples of the format
 const EXAMPLES = new Set(['src/lib/film.ts'])
