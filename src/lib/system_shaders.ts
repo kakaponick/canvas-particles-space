@@ -182,9 +182,12 @@ ${MOTION_LIGHT_GLSL}${ORDER_GLSL}
     float circle = sqrt(max(ball * ball - off * off + middleOut * middleOut, 0.0));
     float reach = circle > 0.0 ? acos(clamp(-middleOut / circle, -1.0, 1.0)) : 0.0;
     float angle = mix(-reach, reach, part);
-    // A point on the line itself stands a hair to its half plane's side, which says where on the ring it lies
-    float hair = 0.15 * abs(centre.z) / eye.z;
-    float out1 = max(middleOut + circle * cos(angle), pierced ? hair : 0.0);
+    // A point on the line itself stands a hair to its half plane's side, which says where on the ring it lies. With no
+    // ring all of them stand on the line: a hair apart they left a hole in the middle of the face
+    float hair = bent ? 0.15 * abs(centre.z) / eye.z : 0.0;
+    float out1 = middleOut + circle * cos(angle);
+    if (pierced) out1 = part > 0.0 && part < 1.0 ? max(out1, hair) : hair;
+    out1 = max(out1, 0.0);
     vec3 offset = first * (rim.x * out1 - off) + aside * (rim.y * out1) + along * (circle * sin(angle));
     vec3 place = centre + offset + held(offset, centre, one, eye) + held(offset, centre, two, eye);
 

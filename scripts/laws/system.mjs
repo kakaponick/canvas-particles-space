@@ -5,7 +5,7 @@
 // 1/2 and a time is in r_s / c. A frame's `seconds` in stepStarSystem only bound its steps.
 import { AT_REST, sceneOf } from './stand_in.mjs'
 import { cutFunction } from '../mirrors/cut.mjs'
-import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
+import { CARD, readGlsl, table } from '../mirrors/glsl_run.mjs'
 const GM = 0.5
 
 export default function system ({ law }, m) {
@@ -769,6 +769,80 @@ export default function system ({ law }, m) {
         t.below(`${name}, image ${m + 1}, ${drawn} drawn, up to ${longest.toFixed(1)} r_s / c off: the miss, r_s`, worst, bars[m])
       }
     }
+  })
+
+  law('A body\'s lattice leaves no gap in its face: not on the line from the camera through a hole or, with none, through its own middle, nor where its two images meet on the ring', t => {
+    // The vertex shader's own main, a point of the lattice at a time, on a card's floats: where each lands, pixels, and
+    // which points of the face lie in none of the triangles the pass joins them by (system_pass.ts)
+    const WIDE = 1000
+    const [AROUND, ALONG] = [40, 16]
+    const { RAY_IMAGE_CHANNELS, RAY_IMAGE_ROWS, RAY_IMAGE_SIDE, rayImageTable } = m.ray_image
+    const { LIGHT_TIME_CHANNELS, LIGHT_TIME_COLUMNS, LIGHT_TIME_HEIGHT, lightTimeTable } = m.light_time
+    const main = cutFunction(m.system_shaders.systemBodyVertexShaderSource, 'main').text.replaceAll('gl_VertexID', 'u_id').replaceAll('gl_Position', 'placed')
+    const run = readGlsl(`uniform int u_id;\nvec4 placed;\n${main}`, {
+      ...CARD,
+      uniforms: {
+        u_resolution: [WIDE, WIDE],
+        u_rayImage: table(RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, rayImageTable(), { channels: RAY_IMAGE_CHANNELS }),
+        u_behindShape: table(1, 1, [1]),
+        u_lightTime: table(LIGHT_TIME_COLUMNS, LIGHT_TIME_HEIGHT, lightTimeTable(), { channels: LIGHT_TIME_CHANNELS })
+      }
+    })
+    // One image of a ball at `place`, `radius` wide, its hole (if any) 60 r_s off in the middle of the picture
+    const FAR = 60
+    const imageOf = (place, radius, { hole = false, rayImage = 1, second = 0, speed = NONE } = {}) => {
+      const handed = {
+        u_bodyAt: [...place, radius],
+        u_bodyGoes: [...speed, 0],
+        u_bodyMain: hole ? [WIDE / 2, WIDE / 2, SHADOW_RADII * WIDE / FAR, FAR] : NONE.concat(0),
+        u_bodyEye: [WIDE / 2, WIDE / 2, WIDE, rayImage],
+        u_bodyLens: [1, 0, 0, 0.1],
+        u_bodyLattice: [AROUND, ALONG, second]
+      }
+      const points = Array.from({ length: (AROUND + 1) * (ALONG + 1) }, (_, id) => run({}, 'main();', ['placed.x', 'placed.y'], { ...handed, u_id: id }).map(at => (at + 1) * WIDE / 2))
+      const triangles = []
+      for (let i = 0; i < AROUND; i++) {
+        for (let j = 0; j < ALONG; j++) {
+          const at = i * (ALONG + 1) + j
+          triangles.push([at, at + 1, at + ALONG + 1], [at + ALONG + 1, at + 1, at + ALONG + 2])
+        }
+      }
+      return { points, triangles: triangles.map(corners => corners.map(corner => points[corner])) }
+    }
+    const side = ([ax, ay], [bx, by], [x, y]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+    const holds = ([a, b, c], at) => {
+      const sides = [side(a, b, at), side(b, c, at), side(c, a, at)]
+      return sides.every(one => one >= 0) || sides.every(one => one <= 0)
+    }
+    const bare = (points, images) => points.filter(at => !images.some(image => image.triangles.some(triangle => holds(triangle, at)))).length
+    // Points strewn evenly over a ring from `inner` to `outer` pixels round `middle`, by the golden angle
+    const strewn = (count, [x, y], inner, outer) => Array.from({ length: count }, (_, k) => {
+      const r = Math.sqrt(inner * inner + (outer * outer - inner * inner) * (k + 0.5) / count)
+      return [x + r * Math.cos(2.39996323 * k), y + r * Math.sin(2.39996323 * k)]
+    })
+    for (const [what, place, radius, scene] of [
+      ['no hole, in the middle of the picture', [0, 0, 60], 2, {}],
+      ['no hole, aside', [11, -7, 60], 2, {}],
+      ['behind a hole, Ray Image 0', [0, 0, 80], 2, { hole: true, rayImage: 0 }],
+      ['right before a hole', [0, 0, 40], 1, { hole: true }],
+      ['right before a hole and coming at a tenth of light\'s speed', [0, 0, 40], 1, { hole: true, speed: [0, 0, -0.1] }],
+      ['aside of a hole', [9, 4, 66], 2, { hole: true }]
+    ]) {
+      const image = imageOf(place, radius, scene)
+      const middle = [0, 1].map(c => WIDE / 2 + WIDE * place[c] / place[2])
+      // Beside a hole its image is moved: the middle of the lattice's own points stands for the face's
+      const seen = what === 'aside of a hole' ? [0, 1].map(c => image.points.reduce((sum, point) => sum + point[c], 0) / image.points.length) : middle
+      const wide = radius * WIDE / place[2]
+      for (const [k, [where, reach]] of [['a hundredth of a pixel of its middle', 0.01], ['half a pixel', 0.5], ['nine tenths of its radius', 0.9 * wide]].entries()) {
+        t.is(k === 0 ? `${what}: of 1 000 points within ${where}, in no triangle` : `within ${where}`, bare(strewn(1000, seen, 0, reach), [image]), 0)
+      }
+    }
+    // Behind the hole, on the line: the straight image stands outside the ring and the one the long way round inside it
+    const images = [0, 1].map(second => imageOf([0, 0, 90], 2, { hole: true, second }))
+    const off = images.map(image => image.points.map(([x, y]) => Math.hypot(x - WIDE / 2, y - WIDE / 2)).sort((a, b) => a - b))
+    const [outer, inner] = off.map(all => all[Math.floor(all.length / 2)])
+    t.above('behind a hole: the ring its two images meet on, pixels from the middle of the one to that of the other', outer - inner, 1)
+    t.is('of 4 000 points between them, in no triangle of either', bare(strewn(4000, [WIDE / 2, WIDE / 2], inner, outer), images), 0)
   })
 
   law('A body turns the way it goes round, about an axis no more than 25 degrees off its orbit\'s', t => {

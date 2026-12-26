@@ -6,7 +6,7 @@ The stars, planets and moons of Star System, which `src/lib/system_motion.ts` mo
 
 The vertex shader lays a lattice of points on the ball and moves each to its image by the field's own `imageShift` ([front.md](front.md), "The image"), the primary image and the second, each a draw. Where Ray Image is off or no hole stands it is the straight projection.
 
-- **The lattice is cut by half planes about the line from the camera through the hole's middle**, the one line a hole draws out into a ring: a body behind the hole closes into its ring, and no triangle crosses the shadow.
+- **The lattice is cut by half planes about the line from the camera through the hole's middle**, the one line a hole draws out into a ring: a body behind the hole closes into its ring, and no triangle crosses the shadow. A half plane's ends stand a hair off the line, so each lies on its own side of the ring; where nothing is drawn out (Ray Image off, no hole) they stand on it, or the face has a hole in its middle.
 - **The limb is the pixel's, not the lattice's**: a pixel's ray passes the body's middle at a distance no point along the ray changes, which the lattice hands on exactly. The normal, the terminator and the share of the pixel covered come of it, so a coarse lattice shows nowhere.
 - **Its own mass bends the light of its face**: a body of the radius R is seen R / sqrt(1 − r_s / R) wide (`facedRadius`) and round its limb (`faceTurn`), one of three of its Schwarzschild radii 1.22 times its size and 29 degrees past the limb. Its `place` holds the size it is seen at and `well` its own radius, so what reads how large it looks takes the first, what stands on its ground the second. The sky beside it is bent by the same mass (`star_system.md`, "The sky is seen bent by their mass") and ends where the face begins.
 - **An image thinner than a pixel** is drawn a pixel and a half wide with its share of the light.
@@ -15,7 +15,7 @@ The vertex shader lays a lattice of points on the ball and moves each to its ima
 
 Reads: `scene.frame.system`; the holes as the step sees them (`StepSettings`), the outlines, Ray Image's and the light time's tables.
 
-Checked: "A body is seen as large and as far round its limb as its own mass bends the light of its face" holds the shader's text to light followed round the ball, down to 1.25 of its Schwarzschild radii.
+Checked: "A body is seen as large and as far round its limb as its own mass bends the light of its face" holds the shader's text to light followed round the ball, down to 1.25 of its Schwarzschild radii; "A body's lattice leaves no gap in its face" runs the vertex shader's main and looks for a point of the face in no triangle, with a hole, beside, before and behind one, and with none.
 
 ## A body is drawn where its light left it
 

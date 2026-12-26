@@ -148,7 +148,7 @@ function serve (folder) {
 async function openBrowser () {
   const profile = fs.mkdtempSync(path.join(temp, 'space-browser-'))
   const browser = spawn(findBrowser(), [
-    '--headless=new', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit',
+    '--headless=new', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit',
     '--window-size=1920,1080', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'
   ], { stdio: 'ignore' })
   let port
@@ -290,9 +290,12 @@ function pairInPage () {
   function make (gl, own) {
     const other = gl.createProgram()
     const start = performance.now()
+    // The page lays its samplers' precision under each text's first line (built of gl_program.ts), and the other text
+    // gets the same lines: without them Vulkan reads the step's tables at half precision, and a text parted from itself
+    const added = /^#version.*\n((?:precision highp sampler\w+;\n)*)/.exec(vertexOf.get(own) ?? '')?.[1] ?? ''
     const built = [[gl.VERTEX_SHADER, pair.other], [gl.FRAGMENT_SHADER, pair.fragment]].map(([type, source]) => {
       const shader = gl.createShader(type)
-      gl.shaderSource(shader, source)
+      gl.shaderSource(shader, source.includes(added) ? source : source.replace('\n', '\n' + added))
       gl.compileShader(shader)
       gl.attachShader(other, shader)
       return shader
@@ -591,6 +594,8 @@ async function same (otherFile) {
   const { send, evaluate, close } = await openBrowser()
   const told = []
   try {
+    // A page with no card makes no step and says nothing: it would be waited for the half hour a cold compile may take
+    if (!(await evaluate('Boolean(document.createElement("canvas").getContext("webgl2"))'))) throw new Error('the browser gives no WebGL2 here')
     await send('Page.enable')
     await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${pairInPage})()` })

@@ -19,7 +19,8 @@ export const CAMERA_LEG_GLSL = `  // How far round a hole a ray of the impact pa
   // asin(b / camera) alone, the line's, put a point beside a camera 12 r_s off 13% from where its rays show it
   float cameraLeg (float b, float camera) {
     float rise = sqrt(max(1.0 - 1.0 / camera, 0.000001));
-    float beta = b * rise;
+    // The ray through the hole's middle sweeps nothing, and its u is 0 / 0: b is held off 0, as legTime holds it
+    float beta = max(b, 0.000001) * rise;
     float middle = 0.5 * asin(min(beta / camera, 1.0));
     vec4 t = middle * (1.0 + vec4(-0.8611363116, -0.3399810436, 0.3399810436, 0.8611363116));
     vec4 u = sin(t) / beta;
