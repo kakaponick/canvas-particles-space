@@ -7,8 +7,7 @@ With `blastBirth` 1 there is no field at `blast` 0.
 A said look: a tracer is one still with `blast` set (0.5 for the fronts in mid-frame) and a warm-up of 0.
 The page's own opening, `films/opening/opening.json` (the star, the blast, a hole that forms and rings, a
 title the hole takes, every part a track), is a tested start for the star's glow, the fronts and the flat sheet's
-echo. For the exploding star and the shell of dust start from the presets `Supernova`, `Supernova Remnant` and
-`Light Echo`.
+echo.
 
 | What | Keys |
 |---|---|
@@ -19,7 +18,7 @@ echo. For the exploding star and the shell of dust start from the presets `Super
 | The exploding star drawn as it is | `supernova`, `supernovaPace`, `supernovaRush`, `supernovaSize`, `supernovaGrowth`, `supernovaLopsided`, `supernovaSeed` |
 | What nature sets of it | `supernovaMass`, `supernovaEnergy`, `supernovaGas`, `supernovaNickel`, `supernovaKick` |
 | Its ejecta | `supernovaKnots`, `supernovaKnotLight`, `supernovaKnotSize`, `supernovaHairs`, `supernovaLumps`, `supernovaHaze` |
-| Whose colours its lines have | `supernovaFilter` (0 the eye's: the three colours; 1 Hubble's, 2 Webb's, without them), `supernovaHydrogenColor`, `supernovaOxygenColor`, `supernovaSulphurColor` |
+| Whose colours its lines have | `supernovaFilter` (0 the eye's: the four colours; 1 Hubble's, 2 Webb's, without them), `supernovaHydrogenColor`, `supernovaOxygenColor`, `supernovaSulphurColor`, `supernovaHazeColor` |
 | Its shock, the ring the star shed, a pulsar's wind | `supernovaSheets`, `supernovaFolds`, `supernovaRing`, `supernovaRingSize`, `supernovaRingTilt`, `supernovaRingTurn`, `supernovaWind`, `supernovaWindSize` |
 | The dust as a shell of clouds | `dustVolume`, `dustShell`, `dustShellDepth`, `dustDims`, `dustStarlight`, `dustForward` |
 | The dust and what the fronts do to it | `dustDepth`, `dustScale`, `dustThreshold`, `dustShock`, `dustShockOffset`, `dustShockSharpness`, `dustShockTint`, `dustBlow`, `dustBlowTime`, `dustDrift`, `dustDriftAngle`, `dustSweep` |
@@ -37,12 +36,20 @@ echo. For the exploding star and the shell of dust start from the presets `Super
   clock's moments at the defaults of `supernovaPace`, `supernovaRush`, `supernovaMass`, `supernovaEnergy` and
   `supernovaGas`, each of which moves them: `star` 1 with `blast` 0 the giant; to 0.025
   the breakout; 0.1 to 0.8 the fireball; 2.4 the end of the plateau; 2.6 to 4 the orange nebula; 4 to 8.6 cold and
-  nearly black, so run through it; 9.5 to 11.3 the ejecta lit by the shocks, some 400 years at 10.3; from 12.5 the old
-  remnant's red and teal threads. The breakout is a third of a day: give it a second of film of its own.
+  nearly black, so run through it; 9.5 to 11.3 the lace of the ejecta in the shocks' haze, some 400 years at 10.3; from
+  12.5 the old remnant's red and teal threads. At those defaults `supernovaSheets` and `supernovaFolds` draw nothing
+  before 11.3, and `supernovaHaze` nothing after 12.7. The breakout is a third of a day: give it a second of film of
+  its own.
 - A supernova alone: start from the `Supernova` preset.
 - While `supernova` or `dustVolume` is drawn, the frame leaves out a traced disc (`flowTrace`) and a planet, and the
   echo round a pair that moves or spins runs on straight light. A fall into the hole (`cameraFall`) shows neither the
   supernova nor its dust.
+- A remnant as a photograph shows it: start from the `Supernova Remnant` preset, whose long lens (`supernovaSize` 0.1 at
+  `cameraZoom` 4) keeps its near side from streaming at the camera, as it does at 0.4 and `cameraZoom` 1.
+- The Crab: that preset with `supernovaFilter` 0, `supernovaHaze` 0, `supernovaKnotLight` 1.8, `supernovaSeed` 8,
+  `blast` 9.2, `supernovaWind` 2, `supernovaWindSize` 0.88, `supernovaLopsided` 0.7, `cameraYaw` 80 (off the ejecta's
+  pole), `supernovaHydrogenColor` #e0522c, `supernovaOxygenColor` #4fd8a0, `supernovaSulphurColor` #9ccc5c and
+  `supernovaHazeColor` #6aaadc (the wind's bubble shines in it; the haze itself is off).
 - The giant's radius is (`starRadiusStart` + `starRadiusGrowth` × `star`) short sides at the depth of the hole; a
   hole off the frame's middle stands nearer or farther by `cameraPitch`, and the giant looks larger or smaller by it.
 - What the blast leaves (`blackHoleFormed` 1, or `neutronStar`) hides behind the giant and the fireball only where they

@@ -30,6 +30,15 @@ const YEAR = 365.25
 // The speed of the edge of uniform ejecta in the solution's own unit, sqrt(10 / 3), and how far ahead of it the
 // forward shock starts (Truelove and McKee 1999, n = 0)
 export const EDGE_SPEED = Math.sqrt(10 / 3)
+// The share of the sky's bend that a hole's lens gives what lies "behind" it, seen from "away" before it: a ray turned at
+// the lens has only that far to stray, so an Einstein ring's square goes as the share (theta^2 = 2 r_s d / (D (D + d)))
+//
+// A simplification (the operator's standing word, 09.12.2026, taken 26.12.2026): the far half of a blast bends as if all
+// of it lay at one depth, 0.8 of the way out to the contact between the ejecta and the swept gas (bent,
+// supernova_pass.ts). Left out: each point's own depth. Beside it a ray followed directly draws the ring wider: at D =
+// 117 r_s by 2 % for d = D, 5 % for 0.3 D and 12 % for 0.1 D (the Supernova Remnant preset's), at 30, the default
+// hole's, by 4, 11 and 23 %. Nature's law would march the gas along the bent ray, a pass more, about 2 ms
+export const bentShare = (behind: number, away: number) => behind / (away + behind)
 // The solution's time where the blast has forgotten its ejecta (their t_ST, n = 0)
 export const SEDOV_FROM = 0.495
 // The reverse shock's numbers in that solution, which a knot's shader reads turned round (metAt, supernova_knots.ts)
@@ -76,7 +85,7 @@ export interface SupernovaFrame {
   glow: number
   // How far into the blast the breakout is: 0 the shock reaches the surface, 1 past it
   breakout: number
-  // How old a shock the outer gas shows: 0 the thin red rim of a fast one, 1 the cooled sheets of an old one
+  // How old a shock the outer gas shows: 0 a fast one, which lights no line, 1 the cooled sheets of an old one
   aged: number
   // The shocks' own time (supernovaCharacter), which says when the reverse shock met each piece of the ejecta
   age: number
@@ -197,14 +206,14 @@ export function sampleSupernova (state: SupernovaSettings, frame: SupernovaFrame
 /** The speed of the ejecta's edge, km/s: uniform ejecta of `mass` suns holding `energy` 1e51 erg. */
 export const speedOfEdge = (mass: number, energy: number) => Math.sqrt(10 / 3 * energy * 1e51 / (mass * 1.989e33)) / 1e5
 
-// Whose colours the lines are shown in, by Remnant Seen by (supernovaFilter): the eye's, which are the three colour settings
+// Whose colours the light is shown in, by Remnant Seen by (supernovaFilter): the eye's, which are the four colour settings
 // (null), and two telescopes' pictures, whose filters the eye has not. Hubble's gives [O III] blue, [S II] green and H-alpha
-// red (the Veil, 2015). Webb's sees the infrared: argon's and sulphur's lines orange, oxygen's and neon's rose, and
-// hydrogen's as pale as the dust beside it (Cassiopeia A, 2023)
+// red (the Veil, 2015). Webb's sees the infrared: argon's and sulphur's lines orange, oxygen's and neon's rose, the gas
+// the star shed before cream, the shocked haze a mauve grey (Cassiopeia A, 2023)
 export const SUPERNOVA_FILTERS = [
   null,
-  { hydrogen: '#ff3340', oxygen: '#4a78ff', sulphur: '#a8d83a' },
-  { hydrogen: '#a9a2b8', oxygen: '#f07fb4', sulphur: '#ff6a3a' }
+  { hydrogen: '#ff3340', oxygen: '#4a78ff', sulphur: '#a8d83a', smoke: '#6f78a8' },
+  { hydrogen: '#f2dcb8', oxygen: '#f0508a', sulphur: '#ff5e1a', smoke: '#929bb2' }
 ] as const
 
 // The settings the passes take as they are, by the store's keys
@@ -213,7 +222,7 @@ export const SUPERNOVA_LOOK = [
   'supernovaSheets', 'supernovaFolds', 'supernovaRing', 'supernovaRingSize', 'supernovaRingTilt', 'supernovaRingTurn', 'supernovaWind',
   'supernovaWindSize', 'supernovaSeed', 'supernovaLopsided'
 ] as const
-export type SupernovaLook = Record<typeof SUPERNOVA_LOOK[number], number> & { hydrogen: SceneColor, oxygen: SceneColor, sulphur: SceneColor }
+export type SupernovaLook = Record<typeof SUPERNOVA_LOOK[number], number> & { hydrogen: SceneColor, oxygen: SceneColor, sulphur: SceneColor, smoke: SceneColor }
 
 // Where the picture's camera stands: the target's size and the camera's axis and focal length on it, device pixels;
 // the blast's place from the camera in its own axes (right, down, ahead) and the short side there, in one unit; and
@@ -241,7 +250,7 @@ export interface SupernovaLaid {
 }
 
 export function createSupernovaLaid (): SupernovaLaid {
-  const look = { hydrogen: createSceneColor(), oxygen: createSceneColor(), sulphur: createSceneColor() } as SupernovaLook
+  const look = { hydrogen: createSceneColor(), oxygen: createSceneColor(), sulphur: createSceneColor(), smoke: createSceneColor() } as SupernovaLook
   for (const key of SUPERNOVA_LOOK) look[key] = 0
   return {
     frame: createSupernovaFrame(), look, scale: 1,
@@ -274,6 +283,7 @@ export function laySupernova (
   readSceneColor(look.hydrogen, seen ? seen.hydrogen : state.supernovaHydrogenColor)
   readSceneColor(look.oxygen, seen ? seen.oxygen : state.supernovaOxygenColor)
   readSceneColor(look.sulphur, seen ? seen.sulphur : state.supernovaSulphurColor)
+  readSceneColor(look.smoke, seen ? seen.smoke : state.supernovaHazeColor)
   composite.starGlow = 0
   blast.remnantGlow = 0
 }

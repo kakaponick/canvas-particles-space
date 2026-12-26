@@ -681,6 +681,7 @@ function SettingsBody () {
             <SettingColor field="supernovaHydrogenColor" />
             <SettingColor field="supernovaOxygenColor" />
             <SettingColor field="supernovaSulphurColor" />
+            <SettingColor field="supernovaHazeColor" />
           </SettingsGroup>
           <SettingsGroup label="Shock">
             <SettingSlider field="supernovaSheets" />

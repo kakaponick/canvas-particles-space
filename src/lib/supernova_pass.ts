@@ -11,7 +11,7 @@ import {
 } from './supernova_glsl'
 import { DUST_ROWS, blastDustFragment, type BlastDust } from './blast_dust'
 import type { SceneColor } from './scene_color'
-import type { SupernovaFrame, SupernovaLook, SupernovaView } from './supernova'
+import { bentShare, type SupernovaFrame, type SupernovaLook, type SupernovaView } from './supernova'
 import { SCREEN_GAMMA } from './shift_light'
 import { QUAD_VERTEX_COUNT } from './stroke_shaders'
 import { ARRAY_UNITS, CUBE_UNITS, TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
@@ -66,11 +66,11 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
   gl.texStorage2D(gl.TEXTURE_CUBE_MAP, 1, gl.RGBA16F, SUPERNOVA_SHEETS, SUPERNOVA_SHEETS)
   gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
   gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-  // The knots' two maps, a layer each, read a texel a knot
+  // The strokes' three maps, a layer each, read a texel a stroke
   const knots = gl.createTexture()
   gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.supernovaKnots)
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, knots)
-  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA32F, KNOTS_SIDE, KNOTS_SIDE, 2)
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA32F, KNOTS_SIDE, KNOTS_SIDE, 3)
   for (const name of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.NEAREST)
   let layers = gl.createTexture()
   const framebuffer = gl.createFramebuffer()
@@ -87,6 +87,7 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
     hydrogen: getUniform(gl, program, 'u_snHydrogen'),
     oxygen: getUniform(gl, program, 'u_snOxygen'),
     sulphur: getUniform(gl, program, 'u_snSulphur'),
+    smoke: getUniform(gl, program, 'u_snSmoke'),
     knots: getUniform(gl, program, 'u_snKnots'),
     ring: getUniform(gl, program, 'u_snRing'),
     target: getUniform(gl, program, 'u_snTarget')
@@ -135,11 +136,11 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
     gl.activeTexture(gl.TEXTURE0 + VOLUME_UNITS.supernova)
     gl.generateMipmap(gl.TEXTURE_3D)
     slices(sheetProgram!, 6, SUPERNOVA_SHEETS, face => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + face, sheets, 0))
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, knots, 0, 0)
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, knots, 0, 1)
-    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
+    const maps = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2]
+    maps.forEach((attachment, layer) => gl.framebufferTextureLayer(gl.FRAMEBUFFER, attachment, knots, 0, layer))
+    gl.drawBuffers(maps)
     slices(knotsProgram!, 1, KNOTS_SIDE, () => {})
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, null, 0, 0)
+    for (const attachment of maps.slice(1)) gl.framebufferTextureLayer(gl.FRAMEBUFFER, attachment, null, 0, 0)
     gl.enable(gl.BLEND)
   }
 
@@ -184,6 +185,7 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
     setUniform3f(gl, u.hydrogen, look.hydrogen.r ** SCREEN_GAMMA, look.hydrogen.g ** SCREEN_GAMMA, look.hydrogen.b ** SCREEN_GAMMA)
     setUniform3f(gl, u.oxygen, look.oxygen.r ** SCREEN_GAMMA, look.oxygen.g ** SCREEN_GAMMA, look.oxygen.b ** SCREEN_GAMMA)
     setUniform3f(gl, u.sulphur, look.sulphur.r ** SCREEN_GAMMA, look.sulphur.g ** SCREEN_GAMMA, look.sulphur.b ** SCREEN_GAMMA)
+    setUniform3f(gl, u.smoke, look.smoke.r ** SCREEN_GAMMA, look.smoke.g ** SCREEN_GAMMA, look.smoke.b ** SCREEN_GAMMA)
   }
 
   // Draws the frame's blast into the layers; leaves the page's blending and the scene's array as it found them, the
@@ -205,7 +207,7 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
         gl.useProgram(knotProgram)
         send(knotUniforms, look, frame, view)
         const degree = Math.PI / 180
-        setUniform4f(gl, knotUniforms.knots, count, look.supernovaKnotLight / count, look.supernovaKnotSize, look.supernovaHairs)
+        setUniform4f(gl, knotUniforms.knots, count, 5.6 * look.supernovaKnotLight / count, look.supernovaKnotSize, look.supernovaHairs)
         setUniform4f(gl, knotUniforms.ring, look.supernovaRing, look.supernovaRingSize / frame.reach, look.supernovaRingTilt * degree, look.supernovaRingTurn * degree)
         setUniform2f(gl, knotUniforms.target, width, height)
         gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE)
@@ -256,7 +258,14 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
     gl.deleteVertexArray(bare)
   }
 
-  return { resize, draw, drawDust, dispose, layers: () => layers }
+  // How much of the sky's bend its far layer shows: the gas that shines behind the middle lies about 0.8 of the way out to
+  // the contact between the ejecta and the swept gas, the dust at its shell
+  function bent (frame: SupernovaFrame, dust: BlastDust, view: SupernovaView) {
+    const behind = frame.stage > 1 ? 0.8 * Math.min(frame.edge, frame.contact) * frame.reach : dust.shell
+    return bentShare(behind * view.unit, Math.hypot(view.x, view.y, view.z))
+  }
+
+  return { resize, draw, drawDust, bent, dispose, layers: () => layers }
 }
 
 export type SupernovaPass = NonNullable<ReturnType<typeof createSupernovaPass>>

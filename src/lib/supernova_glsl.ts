@@ -207,8 +207,8 @@ ${SUPERNOVA_NOISE_GLSL}
 export const BESIDE = 0.8
 const MARCH_STEPS = 48
 const SHEET_STEPS = 48
-// How thin the young shock's sheet is, shares of its radius
-const YOUNG_THIN = '0.0035'
+// The steps the haze's march takes on each side of the middle
+const HAZE_STEPS = 28
 
 export const supernovaMarchFragment = `#version 300 es
   precision highp float;
@@ -224,6 +224,7 @@ ${declareRows(SUPERNOVA_ROWS)}
   uniform vec3 u_snHydrogen;
   uniform vec3 u_snOxygen;
   uniform vec3 u_snSulphur;
+  uniform vec3 u_snSmoke;
   uniform sampler3D u_snVolume;
   uniform samplerCube u_snSheets;
   const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -288,17 +289,14 @@ ${SUPERNOVA_UNPARTED_GLSL}
   float leading (float f, float w) { return w * exp(min(f, 0.0) / w); }
   vec4 leading (vec4 f, float w) { return w * exp(min(f, vec4(0.0)) / w); }
 
-  // The shocks' sheets along a stretch of the ray, from "from" to "to". Young, one sheet lights the hydrogen it runs
-  // into, a thin red rim. Old, the gas behind the front cools: oxygen shines first, right behind it, and hydrogen a
+  // The shocks' sheets along a stretch of the ray, from "from" to "to". Young, a front this fast lights no line. Old, the
+  // gas behind the front cools: oxygen shines first, right behind it, and hydrogen a
   // little farther in, so every sheet seen edge on is two threads side by side, teal without and red within; and the
   // front that ran through one cloud after another is several sheets, one in another and nearly parallel
   vec3 sheets (vec3 eye, vec3 way, float from, float to) {
     vec3 light = vec3(0.0);
     if (to <= from) return light;
     float step_ = (to - from) / float(${SHEET_STEPS});
-    float young = 1.0 - u_snShock_aged;
-    float age = mix(0.35, 1.0, u_snShock_aged);
-    float leadOld, distOld;
     vec4 front = vec4(0.0);
     // A sheet thinner than a pixel is drawn as wide as one, its light the same, or it breaks into dots
     float thin = max(OLD_THIN, 0.7 / u_snPlace_pixels);
@@ -310,16 +308,6 @@ ${SUPERNOVA_UNPARTED_GLSL}
       vec3 out3 = at / r;
       vec4 fold = texture(u_snSheets, out3);
       r /= shapeOf(out3);
-      if (young > 0.0) {
-        float dist = r - (1.0 + u_snGas_folds * age * fold.r);
-        float lead = leading(dist, ${YOUNG_THIN});
-        if (i > 0) {
-          float over = dist - distOld;
-          if (abs(over) < 1e-5) over = 1e-5;
-          light += u_snHydrogen * (abs((lead - leadOld) / over) * step_ * young * (0.03 + 0.97 * fold.g * fold.g) * 0.30);
-        }
-        leadOld = lead; distOld = dist;
-      }
       if (u_snShock_aged > 0.0) {
         vec4 dist = r - (1.0 + u_snGas_folds * vec4(fold.b, mix(fold.b, fold.a, 0.5) - 0.10, fold.a, 1.35 * fold.a - 0.35 * fold.b - 0.25));
         // A step no front crosses, or has crossed nearby, holds no light of a sheet: most steps, spared the rest
@@ -348,6 +336,53 @@ ${SUPERNOVA_UNPARTED_GLSL}
     return light * 9.0;
   }
 
+  // The haze between the shocks along a stretch of the ray: electrons near light's speed in a field the shocks stretched, so
+  // smoke with no line of its own, thickest under the forward shock and thinning inward, its edge as lumpy as the gas the
+  // shock met. A step takes the turbulence averaged over itself; "finer" is what the picture still shows of it
+  float hazeAlong (vec3 eye, vec3 way, float from, float to, float finer) {
+    if (to <= from) return 0.0;
+    float step_ = (to - from) / ${HAZE_STEPS}.0;
+    float level = log2(max(step_ * 0.62 * ${SUPERNOVA_VOLUME}.0, 1.0));
+    float sum = 0.0;
+    for (int i = 0; i < ${HAZE_STEPS}; i++) {
+      vec3 at = eye + way * (from + step_ * (float(i) + 0.5));
+      float r = length(at);
+      vec4 broad = textureLod(u_snVolume, at * 0.19 + 0.13, 0.0);
+      if (r > 1.45) continue;
+      vec4 wide = textureLod(u_snVolume, at * 0.62 + 0.20 * broad.xyz, level);
+      r /= shapeOf(at / max(r, 1e-4)) * (1.0 + 0.62 * (broad.r - 0.5) + 0.42 * (wide.g - 0.5));
+      if (r > 1.32) continue;
+      float much = 1.6 * (wide.r - 0.5) + 1.1 * (broad.g - 0.5) + 0.8 * (0.34 - wide.b);
+      // The thickest is held: the field is stretched only so far
+      float thick = exp(8.5 * much);
+      thick /= 1.0 + 0.16 * thick;
+      // Its edge is torn and bright where the shock runs into something, soft and faint elsewhere, and a little of it is
+      // out past the shock: what the shock is lighting ahead of itself
+      float met = smoothstep(0.50, 0.66, broad.a * 0.45 + broad.r * 0.55 + 0.25 * (wide.b - 0.34));
+      float edge = mix(smoothstep(1.02, 0.78, r), smoothstep(1.0, 0.94, r), met);
+      float rim = smoothstep(0.82, 0.95, r) * smoothstep(1.0, 0.965, r);
+      sum += thick * (edge * (0.16 + 0.84 * smoothstep(0.52, 0.88, r)) + 3.4 * met * rim) + 0.10 * smoothstep(1.32, 1.0, r) * smoothstep(0.9, 1.05, r) * thick * thick * 0.35;
+    }
+    return 0.08 * sum * step_ * finer;
+  }
+  // The haze's streaks as the picture shows them, off a bowl near where it is thickest, on the near side (-1) or the far
+  // (1): a bowl and not the shell, whose rim would crowd them into a circle. The shocks drew them out along the shell, so
+  // round the middle, some way askew
+  float hazeStreaks (vec3 eye, vec3 way, float nearest, float missSq, float side) {
+    vec3 at = eye + way * (nearest + side * 0.62 / (1.0 + 0.7 * missSq));
+    vec4 wide = textureLod(u_snVolume, at * 0.48 + 0.31, 0.0);
+    vec3 out3 = normalize(at + 0.9 * (wide.xyz - 0.45));
+    vec3 q = at + 0.10 * wide.gra;
+    q += out3 * (dot(q, out3) * 1.1);
+    vec4 fine = textureLod(u_snVolume, q * 0.62, 0.4);
+    vec4 thin = textureLod(u_snVolume, q * 1.9 + 0.05 * fine.gbr, 0.0);
+    vec4 hair = textureLod(u_snVolume, q * 4.7 + 0.12 * thin.brg, 0.0);
+    // Bubbles within, as the ejecta's nickel blew them: their walls a net, dark between
+    vec4 cells = textureLod(u_snVolume, at * 0.17 + 0.03 * wide.xyz + 0.57, 0.0);
+    float net = exp(-34.0 * abs(cells.w - 0.5)) * smoothstep(0.85, 0.35, missSq);
+    return exp(3.2 * (wide.g - 0.5) + 3.6 * (fine.r - 0.5) + 2.6 * (thin.g - 0.5) + 1.5 * (hair.r - 0.5) + 1.6 * (0.34 - wide.b)) * (0.8 + 1.5 * net);
+  }
+
   // The integral of smoothstep from 0 to 1, taken from the start: what a surface softer than a step holds of the step
   float held01 (float t) { return t <= 0.0 ? 0.0 : (t >= 1.0 ? t - 0.5 : t * t * t * (1.0 - 0.5 * t)); }
 
@@ -368,6 +403,8 @@ ${SUPERNOVA_UNPARTED_GLSL}
     }
     float swell = 1.0 + 0.14 * u_snWind_lopsided;
     float outer = swell * (1.0 + (1.1 + 0.4 * u_snShock_aged) * u_snGas_folds);
+    // The haze's own bulges reach past the folds
+    outer = max(outer, swell * 1.42 * (1.0 - u_snShock_aged) * step(1e-6, u_snGas_haze * u_snStage_shocked));
     if (missSq > outer * outer) discard;
     float jitter = dither(px);
     float half_ = sqrt(outer * outer - missSq);
@@ -377,9 +414,15 @@ ${SUPERNOVA_UNPARTED_GLSL}
     float inner = max((1.0 - (1.5 + 1.0 * u_snShock_aged) * u_snGas_folds - 0.10) * (1.0 - 0.14 * u_snWind_lopsided), 0.0);
     float innerHalf = missSq < inner * inner ? sqrt(inner * inner - missSq) : 0.0;
     vec3 nearSheets = vec3(0.0), farSheets = vec3(0.0);
-    if (u_snGas_sheets > 0.0) {
+    if (u_snGas_sheets * u_snShock_aged > 0.0) {
       nearSheets = sheets(eye, way, max(nearest - half_, 0.0), max(nearest - innerHalf, 0.0)) * u_snGas_sheets;
       farSheets = sheets(eye, way, max(nearest + innerHalf, 0.0), max(nearest + half_, 0.0)) * u_snGas_sheets;
+    }
+
+    float haze = u_snGas_haze * u_snStage_shocked * (1.0 - u_snShock_aged);
+    if (haze > 0.0) {
+      nearSheets += u_snSmoke * (haze * hazeAlong(eye, way, max(nearest - half_, 0.0), max(nearest, 0.0), hazeStreaks(eye, way, nearest, missSq, -1.0)));
+      farSheets += u_snSmoke * (haze * hazeAlong(eye, way, max(nearest, 0.0), nearest + half_, hazeStreaks(eye, way, nearest, missSq, 1.0)));
     }
 
     // The ejecta and what is among them
@@ -387,8 +430,8 @@ ${SUPERNOVA_UNPARTED_GLSL}
     vec4 back = vec4(0.0, 0.0, 0.0, 1.0);
     float ends = min(u_snShock_edge, u_snShock_contact) + 0.03;
     float body = swell * ends;
-    // Opaque gas has a surface to find; the haze alone is smooth and takes half the steps, and nothing takes none
-    int steps = u_snLight_photosphere > 0.02 || u_snLight_glow > 0.03 ? ${MARCH_STEPS} : (u_snGas_haze * u_snStage_shocked + u_snWind_light > 0.0 ? ${MARCH_STEPS / 2} : 0);
+    // Opaque gas has a surface to find; a pulsar's wind alone is smooth and takes half the steps, and nothing takes none
+    int steps = u_snLight_photosphere > 0.02 || u_snLight_glow > 0.03 ? ${MARCH_STEPS} : (u_snWind_light > 0.0 ? ${MARCH_STEPS / 2} : 0);
     if (missSq < body * body && steps > 0) {
       float reach = sqrt(body * body - missSq);
       float from = max(nearest - reach, 0.0);
@@ -453,15 +496,10 @@ ${SUPERNOVA_UNPARTED_GLSL}
           float plume = exp(9.0 * (fine.r - 0.5) + 5.0 * (0.28 - fine.b) + 5.0 * (wide.g - 0.5));
           light += lines * (u_snLight_glow * 2.6 * density * plume * smoothstep(0.85, 0.15, x + 0.4 * (wide.r - 0.5)));
         }
-        if (u_snStage_shocked > 0.0) {
-          float struck = smoothstep(turned - 0.02, turned + 0.05, r) * smoothstep(ends, ends - 0.10, r);
-          float wisp = smoothstep(0.42, 0.75, wide.g + 0.5 * (fine.b - 0.33));
-          light += mix(u_snOxygen, vec3(0.75, 0.70, 0.60), 0.75) * (u_snGas_haze * u_snStage_shocked * (1.0 - 0.8 * u_snShock_aged) * struck * wisp * 0.30);
-        }
-        if (u_snWind_light > 0.0 && r < u_snWind_reach * 1.3) {
-          float w = r / u_snWind_reach + 0.7 * (wide.b - 0.33) + 0.35 * (fine.b - 0.33);
-          float wisps = exp(5.0 * (fine.g - 0.5) + 3.0 * (0.30 - fine.b));
-          light += vec3(0.40, 0.76, 0.92) * u_snWind_light * smoothstep(1.0, 0.30, w) * (0.13 + 0.16 * exp(-5.0 * w * w)) * wisps;
+        if (u_snWind_light > 0.0 && r < u_snWind_reach) {
+          float w = r / u_snWind_reach + 0.4 * (wide.b - 0.33) + 0.25 * (fine.b - 0.33);
+          float wisps = exp(3.0 * (fine.g - 0.5) + 1.8 * (0.30 - fine.b));
+          light += u_snSmoke * (u_snWind_light * smoothstep(1.0, 0.60, w) * smoothstep(0.92, 0.66, max(r / u_snWind_reach, r / ends)) * (0.06 + 0.32 * exp(-5.0 * w * w)) * wisps);
         }
         float passed = exp(-opaque * step_);
         vec3 out_ = opaque > 1e-4 ? light / opaque * (1.0 - passed) : light * step_;

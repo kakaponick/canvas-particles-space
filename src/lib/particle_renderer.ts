@@ -1079,6 +1079,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     layerZoomX: 0,
     layerZoomY: 0,
     layerZoom: 1,
+    zoomLaid: false,
     fromZoomX: 0,
     fromZoomY: 0,
     fromZoom: 1,
@@ -1324,7 +1325,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   let supernovaPass: SupernovaPass | null = null
   let supernovaFailed = false
   let supernovaShown = false
-  // 1 where the composite reads its far layer through the holes' lens, 0 where the pass has bent its rays itself
+  // How much of the sky's bend the composite reads its far layer by (bentShare); 0 where the pass has bent its rays itself
   let layersBent = 0
   // A neighbour star's pass (donor_pass.ts), made by the first frame that shows one, and the view it is drawn by
   let donorBuilds: DonorPrograms | null = null
@@ -3343,7 +3344,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (frame.dust.on > 0) supernovaPass.drawDust(frame.dust, c.colorLight, c.colorDust, view)
     gl.viewport(0, 0, width, height)
     showLayers(supernovaPass.layers())
-    layersBent = 1
+    layersBent = supernovaPass.bent(supernova.frame, frame.dust, view)
     supernovaShown = true
   }
 
@@ -4054,7 +4055,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // Whether or not this frame steps, so a step with no time in it (a film's first frame, the page's field
     // born into its own scene) finds them as the stream. A frame of no particles (drawIdle) leaves them be
     if (frame.fieldCount > 0) settle(frame)
-    if (frame.updateScene) {
+    // A film's first frame has no step in it, and its layers hold nothing yet: it lays its zoom too
+    if (frame.updateScene || !own.zoomLaid) {
+      own.zoomLaid = true
       // The particles and the orbits are drawn magnified, so a zoom shows them sharp. A camera that
       // pulls back (a zoom below 1) is left to the composite pass, which then reads a wider view
       own.fromZoom = own.layerZoom
@@ -4070,6 +4073,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         own.fromZoomX = own.layerZoomX
         own.fromZoomY = own.layerZoomY
       }
+    }
+    if (frame.updateScene) {
       // The field is stepped on the graphics card, and what it left lights the photon ring
       sendShadows(frame.composite)
       sendMergerTable(frame.composite)

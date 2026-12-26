@@ -1133,18 +1133,18 @@ export const SIMULATION_SETTING_SPECS = {
     supernovaNickel: curved(spoken(spec('Nickel', 0, 1, 0.005, plain(3), 'Suns of nickel, whose decay lights it', { default: 0.07, real: 0.07, gate: ['supernova', 'blast'] }), 'Nickel'), 2),
     // Ends: nature's: 0, none; 1 500, the fastest pulsars known, which leave their old remnant behind
     supernovaKick: curved(spoken(spec('Birth Kick', 0, 1500, 10, plain(0), 'km/s the core is thrown out at', { default: 100, gate: ['supernova', 'blast'] }), 'Birth Kick'), 2),
-    // Ends: 0, none; 1 048, as many as the knots' maps hold (1 024 by 1 024): memory and frame time stop it
-    supernovaKnots: curved(spoken(spec('Knots', 0, 1048, 1, plain(0), 'Thousands of knots in the ejecta', { default: 1000, gate: ['supernova', 'blast'] }), 'Knot Count'), 2),
-    // Ends: 0, none; 10, a ninth of the frame burnt to white
-    supernovaKnotLight: curved(spoken(spec('Knot Light', 0, 10, 0.01, times(2), 'Brightness of the ejecta\'s knots', { default: 0.4, gate: ['supernova', 'blast'] }), 'Knot Brightness'), 2),
-    // Ends: 0.0002, where the picture stops: a knot is under a pixel and drawn as one; 0.02, a blot no hair is told in
-    supernovaKnotSize: curved(spoken(spec('Knot Size', 0.0002, 0.02, 0.0001, plain(4), 'Of the shock\'s radius', { default: 0.0011, gate: ['supernova', 'blast', 'supernovaKnots'] }), 'Knot Size'), 2),
-    // Ends: 0, round knots; 12, hairs a fiftieth of the shock's radius long
-    supernovaHairs: curved(spoken(spec('Hairs', 0, 12, 0.1, times(1), 'How far knots are drawn out along radius', { default: 1.6, gate: ['supernova', 'blast', 'supernovaKnots'] }), 'Knot Hairs'), 2),
+    // Ends: 0, none; 1 048, as many as the lace's maps hold (1 024 by 1 024): memory and frame time stop it
+    supernovaKnots: curved(spoken(spec('Knots', 0, 1048, 1, plain(0), 'Thousands of tufts in the ejecta', { default: 1000, gate: ['supernova', 'blast'] }), 'Knot Count'), 2),
+    // Ends: 0, none; 10, the crests burnt to white
+    supernovaKnotLight: curved(spoken(spec('Knot Light', 0, 10, 0.01, times(2), 'Brightness of the ejecta\'s lace', { default: 1, gate: ['supernova', 'blast'] }), 'Knot Brightness'), 2),
+    // Ends: 0.0002, where the picture stops: a grain is under a pixel and drawn as one; 0.02, blots no grain is told in
+    supernovaKnotSize: curved(spoken(spec('Knot Size', 0.0002, 0.02, 0.0001, plain(4), 'Of the shock\'s radius', { default: 0.0009, gate: ['supernova', 'blast', 'supernovaKnots'] }), 'Knot Size'), 2),
+    // Ends: 0, bare crests; 12, flames as long as the shell is wide, which hide it
+    supernovaHairs: curved(spoken(spec('Hairs', 0, 12, 0.1, times(1), 'How far flames stand off the lace', { default: 0.8, gate: ['supernova', 'blast', 'supernovaKnots'] }), 'Knot Hairs'), 2),
     // Ends: 0, a smooth ball; 1.5, fingers a fifth of the ball's radius long
     supernovaLumps: spoken(spec('Lumps', 0, 1.5, 0.01, times(2), 'Higher: a more ragged fireball', { default: 0.5, gate: ['supernova', 'blast'] }), 'Ejecta Lumps'),
-    // Ends: 0, none; 4, a fog the knots drown in
-    supernovaHaze: curved(spoken(spec('Haze', 0, 4, 0.01, times(2), 'Thin gas glowing between the knots', { default: 0.16, gate: ['supernova', 'blast'] }), 'Remnant Haze'), 2),
+    // Ends: 0, none; 4, a fog white where it is thickest
+    supernovaHaze: curved(spoken(spec('Haze', 0, 4, 0.01, times(2), 'Smoky glow between the shocks', { default: 1, gate: ['supernova', 'blast'] }), 'Remnant Haze'), 2),
     // Ends: 0, none; 10, an old remnant's threads burnt to white
     supernovaSheets: curved(spoken(spec('Shock Light', 0, 10, 0.01, times(2), 'Brightness of the shock\'s thin sheets', { default: 1, gate: ['supernova', 'blast'] }), 'Shock Brightness'), 2),
     // Ends: 0, a sphere; 0.3, folds a third of its radius deep, no longer a shell
@@ -2296,6 +2296,7 @@ export const SIMULATION_COLOR_SPECS = {
   ...tinted('supernova', {
     supernovaHydrogenColor: color('Hydrogen', '#ff2a1a', 'Hydrogen\'s light in the remnant', 'Remnant Hydrogen Color', ['supernova', 'blast', '!supernovaFilter']),
     supernovaOxygenColor: color('Oxygen', '#2fd6b8', 'Oxygen\'s light in the remnant', 'Remnant Oxygen Color', ['supernova', 'blast', '!supernovaFilter']),
+    supernovaHazeColor: color('Haze', '#93a4cc', 'Light of the shocked haze', 'Remnant Haze Color', ['supernova', 'blast', '!supernovaFilter']),
     supernovaSulphurColor: color('Sulphur', '#ff7a2a', 'Light of sulphur and its like', 'Remnant Sulphur Color', ['supernova', 'blast', '!supernovaFilter']),
     colorFlash: color('Flash Color', '#fff7eb', 'Color of the star and the explosion', undefined, ['blast|star']),
     colorLight: color('Color', '#dbebff', 'Color of the light front', 'Light Color', ['blast|galaxyFront']),

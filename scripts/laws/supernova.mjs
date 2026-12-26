@@ -15,7 +15,7 @@ const settingsOf = m => {
 }
 
 export default function supernova ({ law }, m) {
-  const { sampleSupernova, createSupernovaFrame, supernovaDays, forwardShock, reverseShock, decayHeat, EDGE_SPEED, SEDOV_FROM } = m.supernova
+  const { sampleSupernova, createSupernovaFrame, supernovaDays, forwardShock, reverseShock, decayHeat, bentShare, EDGE_SPEED, SEDOV_FROM } = m.supernova
 
   // Sedov and Taylor's blast: R = (E t^2 / (alpha rho))^(1/5) with alpha 0.49 for a gas of 5/3, which in the
   // solution's units (E = M = rho = 1) is 1.15 t^(2/5)
@@ -46,6 +46,50 @@ export default function supernova ({ law }, m) {
       ni -= born
     }
     t.below('the widest gap between the glow and the chain followed by hand, 0 to 700 days, as a share', widest, 0.05)
+  })
+
+  // Light's path round a hole (u'' = 3/2 u^2 - u, r_s 1) followed by Runge and Kutta's steps from a camera at rest, and
+  // the angle off the hole at which it comes back to the axis "behind" it
+  function einsteinRing (away, behind) {
+    const height = angle => {
+      const b = away * Math.sin(angle) / Math.sqrt(1 - 1 / away)
+      let u = 1 / away
+      let du = Math.sqrt(1 / b ** 2 - u * u * (1 - u))
+      const h = 5e-4
+      const pull = at => 1.5 * at * at - at
+      for (let phi = 0; phi < 7; phi += h) {
+        const k1 = pull(u)
+        const u2 = u + h / 2 * du
+        const v2 = du + h / 2 * k1
+        const k2 = pull(u2)
+        const u3 = u + h / 2 * v2
+        const v3 = du + h / 2 * k2
+        const k3 = pull(u3)
+        const v4 = du + h * k3
+        const k4 = pull(u + h * v3)
+        u += h / 6 * (du + 2 * v2 + 2 * v3 + v4)
+        du += h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+        if (u >= 1) return -1
+        if (u <= 0) return phi > Math.PI ? -1 : 1
+        if (Math.cos(phi + h) / u < -behind) return Math.sin(phi + h)
+      }
+      return -1
+    }
+    let inside = 2.7 / away
+    let outside = 0.5
+    for (let i = 0; i < 26; i++) {
+      const middle = (inside + outside) / 2
+      if (height(middle) < 0) inside = middle
+      else outside = middle
+    }
+    return inside
+  }
+
+  law('Gas a short way behind a hole stands in a smaller Einstein ring than the sky does', t => {
+    const sky = einsteinRing(117, 117e4)
+    for (const [behind, near] of [[0.1, 0.13], [0.3, 0.06], [1, 0.03]]) {
+      t.near(`its ring over the sky's, ${behind} of the camera's distance behind a hole 117 r_s away, against the root of the share`, Math.sqrt(bentShare(behind, 1)) / (einsteinRing(117, 117 * behind) / sky), 1, near)
+    }
   })
 
   // The hand-over a film shows in one frame: the star's face, then the fireball. A ball that began inside the shock's

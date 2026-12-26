@@ -215,21 +215,25 @@ RTX; 3.8 s while each vertex halved its ring), the step's 11.7 to 13.6 s within 
 
 ## A supernova and its dust
 
-`supernova_pass.ts` (`docs/scene/supernova.md`), RTX by its clock at `--rate 60`, no field. The composite's variants
-that read the layers take what the scene without them does, 210 to 580 µs in the same runs.
+`supernova_pass.ts` (`docs/scene/supernova.md`), no field, `--rate 60`. The march and the knots: an RTX 3070, Vulkan, a
+pod, read back, `supernovaSize` 0.4 and `starRadiusStart` 0.004 where a row names neither, the preset's row by its own
+settings. The star and the dust: RTX by its clock. The composite's variants that read the layers take what the scene
+without them does, 157 to 203 µs on the pod.
 
 ```
-node scripts/bench.mjs passes dist --rate 60 --set '{"fieldEnabled":false,"supernova":1,"star":1,"blast":13.6,"starRadiusStart":0.05}' --set '{"fieldEnabled":false,"dustVolume":1,"echoPower":2.4,"echoPowerDecay":30,"echoDecay":0.4,"lightCrossTime":18,"dustThreshold":0.6,"dustEdge":0.16,"blast":2,"dustShell":0.8}'
+node scripts/bench.mjs passes dist --rate 60 --seconds 1 --readback 8 --readback-passes "composite,supernova march,supernova knots" --set '{"fieldEnabled":false,"supernova":1,"starRadiusStart":0.004,"supernovaSize":0.4,"blast":10.3}' --set '{"fieldEnabled":false,"supernova":1,"starRadiusStart":0.004,"supernovaSize":0.4,"blast":13.6}'
+node scripts/bench.mjs passes dist --rate 60 --set '{"fieldEnabled":false,"dustVolume":1,"echoPower":2.4,"echoPowerDecay":30,"echoDecay":0.4,"lightCrossTime":18,"dustThreshold":0.6,"dustEdge":0.16,"blast":2,"dustShell":0.8}'
 ```
 
 | **Now**, µs a frame | The march | The knots | The dust |
 |---|---|---|---|
 | The star: `starRadiusStart` 0.24, no `blast` | 70 | | |
-| The fireball: `blast` 0.8, `starRadiusStart` 0.1, `supernovaSize` 0.7 | 1 160 | 1 019 | |
-| The nebula: `blast` 3, `starRadiusStart` 0.1, `supernovaSize` 0.6 | 2 239 | 1 752 | |
-| 400 years: `blast` 10.3 | 2 211 | 1 351 | |
-| A pulsar's wind: `blast` 11.2, `supernovaWind` 1 | 2 396 | 1 962 | |
-| The old remnant: `blast` 13.6, the command's | 3 462 and 4 143 | 1 621 and 1 771 | |
+| The fireball: `blast` 0.8, `starRadiusStart` 0.1, `supernovaSize` 0.7 | 1 204 | 664 | |
+| The nebula: `blast` 3, `starRadiusStart` 0.1, `supernovaSize` 0.6 | 1 134 | 670 | |
+| 400 years: `blast` 10.3 | 2 075 | 972 | |
+| The Supernova Remnant preset, its long lens | 1 868 | 1 308 | |
+| A pulsar's wind: `blast` 9.2, `supernovaWind` 2, `supernovaWindSize` 0.88 | 2 308 | 2 165 | |
+| The old remnant: `blast` 13.6 | 2 986 | 751 | |
 | The flash on the dust: `dustShell` 0.4 | | | 3 833 |
 | `dustShell` 0.8, the command's: the frame full of it, the dearest read | | | 12 266 |
 | `dustShell` 1.5, its end, the camera within the shell | | | 3 666 |
@@ -238,9 +242,11 @@ node scripts/bench.mjs passes dist --rate 60 --set '{"fieldEnabled":false,"super
 - **The pixels it covers**: every pass is dropped outside the blast's or the shell's own circle, so Remnant Size and
   Dust Shell Size set the cost by their square until the frame is full.
 - **An old remnant's four sheets**: 98 steps a pixel, each a lookup of the sheets' cube. A step no front crosses skips
-  the clouds' lookup and the sheets' sixteen exponents, which leaves 0.54 and 0.61 of the march.
+  the clouds' lookup and the sheets' sixteen exponents, which spares some four tenths of the march.
+- **The haze** of a young remnant: 28 steps each side of the middle, two lookups a step, and five a side for its streaks.
 - **The knots** are a million quads from the breakout on, those too faint or behind the opaque gas sent off the frame;
-  the star before it draws none.
+  the star before it draws none. What is lit costs by the pixels of its flames, three of them looked at in each: a
+  wind, which lights every tuft at once, is the dearest.
 - **The dust's steps**, 96 before the blast's middle and 32 behind it. A step in a cloud looks the turbulence up
   five times, one outside the shell once. A ray ends where the dust has hidden all behind it, which dust as
   thin as the default seldom does.

@@ -47,16 +47,34 @@ Checked: `scripts/laws/supernova.mjs`: the forward shock against Sedov and Taylo
 middle, which the composite reads through the holes' lens, and what lies before it, read straight.
 
 - **The star's face and the march** (`supernovaMarchFragment`): the fireball as opaque gas whose surface is found
-  within a step, the glow, the haze and a pulsar's wind, 48 steps, 24 once only the haze or a pulsar's wind is left.
+  within a step, the glow and a pulsar's wind, 48 steps, 24 once only a pulsar's wind is left.
+- **The haze between the shocks** (`hazeAlong`, each side of the middle by itself) has two scales: a step takes the
+  turbulence averaged over itself, and the streaks finer than a step are laid over the sum off one bowl near where it is
+  thickest (`hazeStreaks`), a bowl, since a shell's own rim crowds them into a circle.
 - **The shocks' sheets**, thinner than a step: each step takes the sheet's light between its ends whole, so a sheet
   seen along itself is a thread.
 - **An old remnant's sheets** are four, one in another, each oxygen's teal with hydrogen's red a little within; what
   shines evenly over the face is held down, as a photograph takes it off with its sky. One thinner than a pixel is
   drawn a pixel wide with the same light, or it breaks into dots.
-- **The knots** (`supernova_knots.ts`): a million places in speed, brought once by Newton's steps to the walls and
-  threads of noise, and drawn as quads.
-- **Gas beside a hole is hardly bent by it**: what lies behind the middle by less than `BESIDE` of its distance from
-  it is drawn with the near layer.
+- **The knots, drawn as lace** (`supernova_knots.ts`): crests, where the walls of the bubbles in the ejecta cut the thin
+  shell the reverse shock has just met. A texel is a tuft (a stretch of a crest, its row of flames drawn in the
+  fragment), a grain of a wisp between crests, a grain of a sheaf a lopsided blast threw out, or a bead of the old ring.
+  A crest's flames stand across it and no line is one long stroke, or it reads as scratches.
+- **The ejecta lie thick about a plane** (`POLE`), as Cassiopeia A's do: from near its poles, where the preset looks
+  from, the lace is a ring round a dark middle; an even sphere's reads as a cap of shards.
+- **A pulsar's wind** (`supernovaWind`; `flownTo`, "deep") sweeps the gas it has overtaken into a shell round its
+  bubble: a wall that leaned with the speed folds onto one thread, flames hang inward, and its light tears the atoms by
+  layers, oxygen's lines toward the pulsar, sulphur's behind them, hydrogen's outside. The bubble shines in the haze's
+  colour. Gas neither a shock nor the wind has met has no flames.
+- **Whose eye** (`supernovaFilter`) is laid in `laySupernova`: a filter puts its colours in the stead of the four colour
+  settings, and no shader knows of it.
+- **The lens gives the far layer its share of the sky's bend** (`bentShare`): gas d behind a hole seen from D strays only
+  d / (D + d) as far, so its Einstein ring's square is that share of the sky's. One depth stands for the layer: 0.8 of
+  the way out to the contact between the ejecta and the swept gas, or the dust shell's radius where only the dust is
+  drawn. A simplification: its three facts and its yes are over `bentShare`.
+- **Gas beside a hole is hardly bent by it**: the march's gas and the lace that lie behind the middle by less than
+  `BESIDE` of their distance from it are drawn with the near layer. The haze and the sheets part at the ray's nearest
+  point.
 - **While the fireball is opaque all of it is the near layer** (`unparted`): at the defaults the picture's ball is little
   wider than the hole's shadow where nature's is a billion holes wide, and the lens would lift the light of its hidden
   side round it as a ring.
@@ -69,8 +87,9 @@ middle, which the composite reads through the holes' lens, and what lies before 
 Changes with it: the composite's variants 32, 34, 36 and 38 (`SUPERNOVA_VARIANT`: alone, with a neutron star, with the
 echo, with both).
 
-Checked: by eye, no script, stills beside photographs: Blast Clock 6.4 with Old Ring 1 (SN 1987A), 10.3 (Cassiopeia A),
-11.2 with Pulsar Wind 1 (the Crab), 13.6 (the Veil).
+Checked: `scripts/laws/supernova.mjs`, the far layer's bend against a ray followed directly; `scripts/photo_match.mjs`
+and by eye, the Supernova Remnant preset beside Webb's Cassiopeia A and the Crab of the `space-scene` skill's
+`knobs/supernova.md` beside Hubble's; by eye alone, Blast Clock 6.4 with Old Ring 1 (SN 1987A) and 13.6 (the Veil).
 
 Gated: with `dustVolume` 0, `supernova` 0 or no star and no blast draws no pass and lays no map. The first of the two to
 draw, the star or the dust, makes the programs and maps of both; a film's render starts the programs whatever its

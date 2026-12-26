@@ -800,19 +800,45 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       lensingFormed: 0
     }
   },
-  // What such a star leaves some 400 years on, as old as Cassiopeia A: the reverse shock runs in through the ejecta and
-  // lights their knots, oxygen's teal and sulphur's orange, round the hole that bends the far side's light
+  // What such a star leaves some centuries on, as Webb photographed Cassiopeia A: the lace of the ejecta where the reverse
+  // shock runs in through them, in the smoke of the shocked gas, before a field of blue stars. Seen by a long lens (Zoom),
+  // as from afar, for near by its own near side streams at the camera; settings found against the photograph
+  // (scripts/photo_match.mjs)
   {
     id: 'supernova-remnant',
     name: 'Supernova Remnant',
     group: 'Bodies',
-    description: 'Four centuries on: a star\'s ejecta lit by their shock, round the hole it left',
+    description: 'Centuries on, as Webb saw Cassiopeia A: a lace of ejecta in shocked smoke',
     sets: {
       ...BLAST_ALONE,
       supernova: 1,
-      blast: 10.3,
-      starRadiusStart: 0.05,
-      blackHoleSize: 2
+      supernovaFilter: 2,
+      supernovaSize: 0.1,
+      supernovaSeed: 1,
+      supernovaKnotLight: 1.25,
+      supernovaKnotSize: 0.0012,
+      supernovaHaze: 1.15,
+      blast: 10.8,
+      starRadiusStart: 0.004,
+      blackHoleFormed: 0,
+      lensingFormed: 0,
+      cameraZoom: 4,
+      cameraYaw: 0,
+      cameraPitch: 0,
+      skyLight: 1,
+      starsBrightness: 4.1,
+      starDensity: 0.9,
+      starCell: 7,
+      starsPerCell: 4,
+      starsPlacement: 1,
+      starsFaintest: 0.02,
+      starsSize: 1.3,
+      starsTwinkle: 0,
+      starsColorWarm: '#a9c4ff',
+      starsColorCool: '#2f62ff',
+      starFlare: 0,
+      starBright: 0.25,
+      starSpikes: 1.5
     }
   },
   // A flash with no star drawn, crossing the shell of dust the star shed: a ring that opens on Blast Clock, dark dust
