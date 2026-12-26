@@ -1,9 +1,9 @@
-import { Suspense, lazy, useEffect } from 'react'
+import { useEffect } from 'react'
 import { Eye } from 'lucide-react'
 import SettingsBody from './settings_body'
 import { cn, isTextEntry } from '@/lib/utils'
 import { useNarrow } from '../hooks/use_narrow'
-import { COLUMN_REM, useWorkspace, type CardId, type Carried } from '../store/workspace_store'
+import { COLUMN_REM, toggleControls, useWorkspace, type CardId, type Carried } from '../store/workspace_store'
 import { useFilmStore } from '../store/film_store'
 import { compare, putAgain, takeBack } from '../store/setting_history'
 import HintMenu from './controls/hint_menu'
@@ -19,9 +19,6 @@ import Tips from './deck/tips'
 // themselves are built here once, with the page, each category into an element a card takes in
 // (deck/hosts.ts), so nothing a user opens builds anything while the scene runs. The film mode's own panel and
 // stage are mode_shell.tsx's
-
-// The sheet of the mouse, the keys and the hand's settings: a chunk of its own, fetched when first opened
-const ControlsSheet = lazy(() => import('./controls_sheet'))
 
 // The cards docked along one edge, one under another, as tall together as they are and no taller; past the
 // window's height the stack scrolls
@@ -98,7 +95,6 @@ function Workspace () {
   const latest = useWorkspace(state => state.latest)
   const carried = useWorkspace(state => state.carried)
   const hidden = useWorkspace(state => state.hidden)
-  const controls = useWorkspace(state => state.controls)
   const filming = useFilmStore(state => state.open)
   const tweaking = useFilmStore(state => state.tweaking)
   const narrow = useNarrow()
@@ -129,7 +125,7 @@ function Workspace () {
   // puts it again (setting_history.ts), by the keys' places whatever the layout; a text field keeps its own
   // undo, and a film on show its timeline's. Escape with the focus on no text puts the peek away, or brings
   // back a deck put away. A key alone does the rest, and can be turned off (the hand's Single-key Shortcuts):
-  // the slash goes to the palette, the question mark opens the sheet of the controls, H puts the deck away
+  // the slash goes to the palette, the question mark opens the card of the controls and puts it away, H puts the deck away
   // and brings it back, the backslash shows the preset in use beside what was made of it. While the films
   // panel is open those keys are the film mode's
   useEffect(() => {
@@ -150,7 +146,7 @@ function Workspace () {
         else workspace.closePeek()
         return
       }
-      if (filmsOwn || !workspace.hand.keys || workspace.controls) return
+      if (filmsOwn || !workspace.hand.keys) return
       if (event.key === '/') {
         const palette = document.querySelector<HTMLInputElement>('[data-palette]')
         if (!palette) return
@@ -159,7 +155,7 @@ function Workspace () {
         palette.select()
       } else if (event.key === '?') {
         event.preventDefault()
-        workspace.setControls(true)
+        toggleControls()
       } else if (event.code === 'KeyH' && !event.shiftKey) {
         event.preventDefault()
         workspace.setHidden(!workspace.hidden)
@@ -212,7 +208,6 @@ function Workspace () {
       {whole && narrow && !away && sheet && <Card key={sheet} id={sheet} mode="sheet" />}
       {/* The hint behind a right-click, Shift+F10 or a long press, for every card */}
       <HintMenu />
-      {controls && <Suspense fallback={null}><ControlsSheet /></Suspense>}
     </>
   )
 }

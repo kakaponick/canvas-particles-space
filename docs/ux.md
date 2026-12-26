@@ -5,7 +5,7 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
 
 - **Everything is opened from one bar** along the top of the scene (`deck/bar.tsx`), a Tab stop to each: the
   palette, the families of categories as a menu bar, the preset in use, and a toolbar of what is no category:
-  undo, redo, Changed, the Bench, the films, the sheet of controls, full screen, the deck's menu. The arrows
+  undo, redo, Changed, the Bench, the films, the card of controls, full screen, the deck's menu. The arrows
   move along a run and down a menu, Home and End go to its ends, a letter to a menu's next item of that
   letter; the pointer moving along the bar with a menu open opens the next, and from inside a menu the
   arrows left and right go into the next one, on its first row. A family's menu lists its
@@ -24,7 +24,7 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   card's head buttons and the cluster's show their name and `title` beside them while they hold the
   keyboard's focus, and for a moment after a finger's long press, which then presses nothing. A menu's item
   shows its beside the menu, never over an item, and a button whose menu stands open shows none.
-- **A category is a card** (`deck/card.tsx`), and so are Changed and the Bench. A card is as wide as its
+- **A category is a card** (`deck/card.tsx`), and so are Changed, the Bench and the controls. A card is as wide as its
   columns of rows (`COLUMN_REM`) and as tall as what it holds, up to the window: it never stands half empty.
   Opened from the bar it is a peek under what opened it, clear of the stacks, which the next one replaces.
   Kept by its pin it joins the stack along the nearer edge (the other, where a floating card covers the
@@ -36,7 +36,7 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
 - **A list has a peek of its own**, so a setting picked in Changed or the Bench is shown in its card with
   the list still there. A peek takes the focus as it opens; Escape puts away the one that holds the focus,
   else the one opened last, and the focus it held returns to what opened it, or held the focus as it
-  opened, else to the scene (the sheet of controls and the scene's menu the same), never to the page's start.
+  opened, else to the scene (the scene's menu the same), never to the page's start.
 - **A card is placed and sized by the pointer and by the keys.** A drag of the header draws the column at
   each edge and a line where the card would stand; Escape takes it back. The header's handle is the
   keyboard's hold: the arrows move a floating card 16 px (1 with Shift), a docked one along its stack. The
@@ -54,7 +54,7 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   stack it is nearer (`settle`).
 - **Opening a card builds nothing.** Every category is built once, with the page, into an element of its own
   (`deck/hosts.ts`) that a card takes in and gives back; the lists (Changed, the Bench) build the few rows
-  they show; the sheet of controls is a chunk of its own.
+  they show; the list of controls is a chunk of its own.
 - **The palette finds a setting, a category, a preset or a command by what is typed** (`/` from anywhere;
   pressed inside it, `/` picks its words to type over): the categories' names, every setting's name, group,
   category and hint, read off the rows themselves (a block of rows, `SettingsBlock`, says its own), the
@@ -142,9 +142,9 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   card's rows carry their label and value alone: no hint lines, help icons or HELP toggle.
 - **A row's menu is what is done to it** (`hint_menu.tsx`, one for the page; a click on the row's grip, a
   right-click, Shift+F10, the Menu key or a finger's long press, which leaves it open as the finger lifts):
-  the control's name, its hint, its default and, off it, its value, and what its unit counts; then Reset
-  while it is off its default, Copy, Paste (one step; text that is no value is refused), the Bench's items
-  and More about it. A row offers it through `data-hint`, the `data-hint-*` that file's head lists,
+  the control's name, its hint, what its unit counts, More about it; then, in runs, what a dim row waits for;
+  Reset (off its default), Copy, Paste (one step; text that is no value is refused); the Bench's. A value
+  stands there once. A row offers it through `data-hint`, the `data-hint-*` that file's head lists,
   `data-hint-unit`, `data-inert` and `data-setting-key`, and keeps the hint as a `hidden` line tied to its
   control by `aria-describedby`.
 - **Every step on the settings is taken back and put again** (`setting_history.ts`): Ctrl+Z, and
@@ -162,9 +162,9 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   reset, a paste, a link and a file are the user's own setup's too (`ownSettings`).
 - **H puts the deck away**, the picture judged with nothing over it: the way back shows for a moment, then
   under the pointer or the focus alone, and H or Escape brings the deck back.
-- **The sheet of controls** (`controls_sheet.tsx`; `?`, the bar, the deck's menu) lists what the mouse, a
-  finger and the keys do (`controls_help.ts`) over the hand's own settings, kept with the deck (`Hand`,
-  `workspace_store.ts`), Single-key Shortcuts among them: off, `/`, `?`, H and `\` do nothing.
+- **The card of controls** (`deck/controls_list.tsx`; `?` opens and closes it) lists each act once with its
+  gesture and key (`controls_help.ts`), as the scene stands, and marks the last gesture's; under them the hand's
+  settings (`Hand`), Single-key Shortcuts among them: off, `/`, `?`, H and `\` do nothing.
 - **A preset says what it shows, and a setup is passed on** (`preset_control.tsx`, `setup_share.ts`). Under
   the card's first line, which keeps no reset, a strip that stays as the list scrolls shows the preset under
   the pointer or the focus, else the one in use: its still (`public/presets/<id>.webp`, `docs/settings.md`;
@@ -185,7 +185,7 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   a knob. Every value carries its unit, the spec's `unit` (one of `SETTING_UNITS`, written one way on every
   slider by `UNIT_FORMATS`: thousands set apart from 10,000 on, in scene units from 1,000; a power of ten
   with no zero past its last digit, `10^0 m`), and is spoken through `aria-valuetext`. A unit whose sign
-  does not say itself (r, rs, u, /f, ×, EV, c, em, a caret's power) is said in words in the row's tip and
+  does not say itself (r, rs, u, /f, EV, c, em, a caret's power) is said in words in the row's tip and
   its menu (`unitNote`).
 - **A drag carries the value from where it stands**, anywhere on its axis, never to where the press landed,
   a tenth as far with Shift; a range that crosses zero holds on to zero until Shift. On the focused slider

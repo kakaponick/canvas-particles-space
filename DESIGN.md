@@ -294,14 +294,14 @@ turns `danger` on a 10% `danger` ground; a reset, which a step takes back, has n
 `raised` with a strong-hairline edge; a button whose menu is open holds a 15% ink ground. An item in the
 keyboard's focus is ringed in ink over its 10% ink ground, and is 2.75rem tall under a finger. An item that
 is one of a set carries a check while it holds; a row's menu names the control in 600 Label over its hint in
-`ink-2`, its default and value in Data, what its unit counts in `ink-2`, and its items lead with an `ink-3`
-icon. The name of a control drawn as a mark is a tip: Micro ink on `raised` with a strong-hairline edge,
+`ink-2`, what its unit counts in `ink-2`, and its items lead with an `ink-3` icon and end with their key in
+`ink-3`, a hairline between runs of them. The name of a control drawn as a mark is a tip: Micro ink on `raised` with a strong-hairline edge,
 18rem at most, 6 px under its control, or over it where the window ends.
 
-### The sheet of controls (`controls_sheet.tsx`, `controls/shortcut_list.tsx`)
-A `raised` dialog with a strong-hairline edge, 64rem at most, its name in Title. Each group of gestures is a
-600 Micro name in `ink-2` over a list in columns of 22rem: a key is a cap, Micro on a 6% ink ground with a
-30% ink edge, and what it does is Label. The hand's settings under them are rows of the cards, two columns.
+### The card of controls (`deck/controls_list.tsx`, `controls/shortcut_list.tsx`)
+A card like a category's: its groups under a strong hairline and a 600 Label name, a row 1.625rem tall with the
+act in Label at the left and its ways at the right, a gesture in Micro `ink-2`, a key a cap, Micro on a 6% ink
+ground with a 30% ink edge. The row of the last gesture is a 10% ink ground with a square in the mark's cell.
 
 ### Over the scene (`scene_nav.tsx`, `scene_marks.tsx`, `controls/interaction_hints.tsx`, `scene_menu.tsx`)
 **The view's controls** are one cluster at the foot of the scene's right side: the gizmo, a 6rem square of

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import { markUsed, useScenePointerStore } from '../../store/scene_pointer_store'
 import { useParticleStore } from '../../store/particle_store'
 import { useFilmStore } from '../../store/film_store'
-import { useWorkspace } from '../../store/workspace_store'
+import { toggleControls, useWorkspace } from '../../store/workspace_store'
 import { isDescending } from '../../lib/descent_camera'
 import { useNarrow } from '../../hooks/use_narrow'
 import { useSceneWaits } from '../../hooks/use_scene_waits'
@@ -347,7 +347,7 @@ function InteractionHints () {
             type="button"
             tabIndex={lineShown ? undefined : -1}
             aria-keyshortcuts="?"
-            onClick={() => useWorkspace.getState().setControls(true)}
+            onClick={event => toggleControls(event.currentTarget)}
             // A finger's target reaches past the words
             className={`relative whitespace-nowrap text-ink underline decoration-ink-3 decoration-1 underline-offset-[3px] transition-colors duration-100 hover:decoration-ink
               [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-x-2 [@media(pointer:coarse)]:before:-inset-y-2.5 [@media(pointer:coarse)]:before:content-[''] ${lineShown ? 'pointer-events-auto' : ''}`}

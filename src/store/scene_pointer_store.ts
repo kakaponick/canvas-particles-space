@@ -47,6 +47,8 @@ export interface SceneMenuAt {
   y: number
   onHole: boolean
   byKey: boolean
+  // A finger's long press asked, and may still be down
+  byTouch: boolean
 }
 
 // What the viewer's hand on the scene says to the words over it (particle_canvas.tsx writes it on a change
@@ -85,6 +87,8 @@ interface ScenePointerState {
   spoken: boolean
   told: number
   menu: SceneMenuAt | null
+  // What the hand did to the scene last, which the card of controls marks (deck/controls_list.tsx); '' before any
+  doing: keyof InteractionsUsed | ''
   // A descent goes by itself: 1 down to the hole, -1 back up, 0 where a hand moves it (descent_hand.ts)
   descentPlays: number
 }
@@ -125,6 +129,7 @@ export const useScenePointerStore = create<ScenePointerState>()(() => ({
   spoken: false,
   told: 0,
   menu: null,
+  doing: '',
   descentPlays: 0
 }))
 
@@ -139,7 +144,11 @@ useScenePointerStore.subscribe((state, previous) => {
 
 /** Marks a gesture as tried, from wherever it was (the canvas, the deck, the buttons over the scene) */
 export function markUsed (kind: keyof InteractionsUsed) {
-  if (!useScenePointerStore.getState().used[kind]) useScenePointerStore.setState(state => ({ used: { ...state.used, [kind]: true } }))
+  const { used, doing } = useScenePointerStore.getState()
+  if (!used[kind]) useScenePointerStore.setState({ used: { ...used, [kind]: true } })
+  // A pointer that passes over the scene, or opens the deck, does nothing to it: `doing` changes with what the
+  // hand does, never with each move of it
+  if (kind !== doing && kind !== 'move' && kind !== 'deck') useScenePointerStore.setState({ doing: kind })
 }
 
 // A word said where the hints stand, by whatever did something the picture may not show: a step taken back

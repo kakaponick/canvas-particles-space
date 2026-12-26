@@ -1,4 +1,4 @@
-// The wheel in whatever scrolls on the page (a card, a stack, a menu, the sheet of controls, the film library), carried
+// The wheel in whatever scrolls on the page (a card, a stack, a menu, the film library), carried
 // as it is over the scene (scroll_motion.ts). One listener for all of them: a new list that scrolls asks for nothing. A
 // finger, the keys and the bar itself scroll as the browser has them, and so does everything under reduced motion
 import { reducedMotion, scrolledBy, tickSeconds, wheelTurn } from './scroll_motion'

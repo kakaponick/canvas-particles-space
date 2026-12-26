@@ -12,7 +12,7 @@ import { useFilmStore } from '../../store/film_store'
 import { useParticleStore } from '../../store/particle_store'
 import { changesOf, shiftOf } from '../../store/setting_changes'
 import { compare, lastStep, nextStep, putAgain, stepName, takeBack, useHistory, written } from '../../store/setting_history'
-import { BENCH_CARD, CHANGED_CARD, COLUMN_REM, SETTING_DRAG_TYPE, useWorkspace, type CardId } from '../../store/workspace_store'
+import { BENCH_CARD, CHANGED_CARD, COLUMN_REM, CONTROLS_CARD, SETTING_DRAG_TYPE, cardShown, toggleControls, useWorkspace, type CardId } from '../../store/workspace_store'
 import { MeasuredFps } from '../controls/frame_rate_control'
 import { PopMenu, type MenuItem } from '../controls/pop_menu'
 import { usePresetInUse } from '../../hooks/use_preset_in_use'
@@ -24,7 +24,7 @@ import { revealSetting, settingIndex, type Found } from './hosts'
 // once each. At its left the palette finds any setting, category, preset or command by what is typed; then
 // the families of categories, a menu bar, each family a menu of its categories with what draws and what was
 // moved; at its right a toolbar of what is no category: the last step taken back and put again, the list of
-// what stands off its defaults, the Bench, the films, the sheet of the controls, full screen, the deck's own
+// what stands off its defaults, the Bench, the films, the card of the controls, full screen, the deck's own
 // menu. Nothing in it moves: a count has its width whether or not it shows a number. What does not fit is
 // folded by what the bar measures, never by a width written down: first the tools' names, then the families
 // into one list
@@ -57,12 +57,12 @@ const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSi
 
 // Shows a card under what opened it, or puts it away if it is the one on show
 function toggleCard (id: CardId, button: HTMLElement) {
-  const { peek, list, open, show, close } = useWorkspace.getState()
-  if (peek?.id === id || list?.id === id || open.includes(id)) close(id)
-  else show(id, button.getBoundingClientRect().right - COLUMN_REM * remPx(), button)
+  const state = useWorkspace.getState()
+  if (cardShown(state, id)) state.close(id)
+  else state.show(id, button.getBoundingClientRect().right - COLUMN_REM * remPx(), button)
 }
 
-const useCardShown = (id: CardId) => useWorkspace(state => state.peek?.id === id || state.list?.id === id || state.open.includes(id))
+const useCardShown = (id: CardId) => useWorkspace(state => cardShown(state, id))
 
 // One Tab stop for a run of controls, which the arrows then move along, as a menu bar and a toolbar have it:
 // the control last in focus keeps the stop, the first one until then. Each of the run carries data-roving
@@ -785,19 +785,18 @@ function BenchButton ({ named }: { named: boolean }) {
 }
 
 function Help () {
-  const open = useWorkspace(state => state.controls)
+  const open = useCardShown(CONTROLS_CARD)
   return (
     <button
       type="button"
       data-roving=""
       data-help=""
       tabIndex={-1}
-      aria-haspopup="dialog"
       aria-expanded={open}
       aria-label="Mouse, touch and keys"
       aria-keyshortcuts="?"
       title="Mouse, touch and keys (?)"
-      onClick={() => useWorkspace.getState().setControls(true)}
+      onClick={event => toggleControls(event.currentTarget)}
       className={cn(TOOL_BUTTON, 'max-md:hidden')}
     >
       <CircleHelp aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
@@ -863,7 +862,7 @@ function Comparing () {
 }
 
 // The deck's own menu: what is done to the deck as a whole and has no button of its own, each with its key.
-// Under 768 px, where undo, redo and the sheet of controls leave the bar, they stand here
+// Under 768 px, where undo, redo and the card of controls leave the bar, they stand here
 function DeckMenu () {
   const narrow = useNarrow()
   // Drawn again when what an item waits for changes

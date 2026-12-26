@@ -181,7 +181,7 @@ const rad = measure('rad')
 const radPerSecond = measure('radPerSecond')
 // The units whose sign alone does not say what it counts (r, u, a caret's power): a row says it in words
 // where its value is explained, its tip and its menu, from the one text that says what the unit is
-const SIGNED_UNITS: ReadonlySet<SettingUnit> = new Set<SettingUnit>(['radii', 'rs', 'scene', 'perFrame', 'pxPerFrame', 'times', 'stops', 'lightSpeeds', 'em'])
+const SIGNED_UNITS: ReadonlySet<SettingUnit> = new Set<SettingUnit>(['radii', 'rs', 'scene', 'perFrame', 'pxPerFrame', 'stops', 'lightSpeeds', 'em'])
 const POWER_SIGNED_UNITS: ReadonlySet<SettingUnit> = new Set<SettingUnit>(['metres', 'gauss', 'rsPower', 'massPower'])
 /** A unit's sign and what it counts ('r: radii of the black hole\'s shadow...'), or nothing for a unit that says itself */
 export function unitNote (unit: SettingUnit): string | undefined {

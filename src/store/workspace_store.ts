@@ -15,8 +15,10 @@ import { rowKindOf } from './setting_changes'
 export type CardId = string
 export const CHANGED_CARD = 'changed'
 export const BENCH_CARD = 'bench'
-/** Whether a card is one of the two lists, which have a peek of their own */
-export const isListCard = (id: CardId) => id === CHANGED_CARD || id === BENCH_CARD
+// What the mouse, a finger and the keys do (deck/controls_list.tsx)
+export const CONTROLS_CARD = 'controls'
+/** Whether a card is one of the lists, which have a peek of their own */
+export const isListCard = (id: CardId) => id === CHANGED_CARD || id === BENCH_CARD || id === CONTROLS_CARD
 
 // A kept card stands in the stack along the left or the right edge, or floats where it was put
 export type Dock = 'left' | 'right' | 'float'
@@ -82,7 +84,7 @@ export const COLUMN_REM = 19
 export const CLEAR_SHARE = 0.11
 export const BAR_REM = 2.5
 // The bar's height as index.css sets --bar, CSS pixels: a finger's target under 768 px and under a finger
-const COARSE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+export const COARSE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
 export const barPx = (rem: number, width: number) => (COARSE || width < 768 ? 2.75 * rem + 1 : BAR_REM * rem)
 export const MOST_COLUMNS = 4
 
@@ -103,8 +105,6 @@ interface WorkspaceState {
   hand: Hand
   // The deck put away, so the picture is judged with nothing over it (H)
   hidden: boolean
-  // The sheet of the mouse, the keys and the hand's settings stands open (?)
-  controls: boolean
   sheet: SheetSize
   // The settings on the Bench, by their keys, in the order their rows stand: those of the preset in use
   pinned: readonly string[]
@@ -130,7 +130,6 @@ interface WorkspaceState {
   settle: (id: CardId) => void
   setHand: (hand: Partial<Hand>) => void
   setHidden: (hidden: boolean) => void
-  setControls: (open: boolean) => void
   setSheet: (sheet: SheetSize) => void
   // Empties the Bench, and puts back what the last emptying, or the last Bench laid over it, took
   emptyBench: () => void
@@ -253,10 +252,9 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
   const bench = (pinned: readonly string[], benchBefore: readonly string[] = []) =>
     save({ pinned, benchBefore, benches: withBench(get().benches, get().benchOf, pinned) })
   const first = typeof window === 'undefined' ? { open: [], places: {}, pinned: [], benches: {}, folded: [], hand: HAND } : read()
-  // What opened each peek and the sheet of controls, for the focus to go back to: what was named, or what
-  // held the focus as it opened. Where that is gone, or nothing held it, the focus goes to the scene, never
+  // What opened each peek, for the focus to go back to: what was named, or what held the focus as it opened. Where that is gone, or nothing held it, the focus goes to the scene, never
   // to the page's start
-  const openers: Record<'peek' | 'list' | 'controls', HTMLElement | null> = { peek: null, list: null, controls: null }
+  const openers: Record<'peek' | 'list', HTMLElement | null> = { peek: null, list: null }
   const focused = () => {
     const active = document.activeElement
     return active instanceof HTMLElement && active !== document.body ? active : null
@@ -318,7 +316,6 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     carrying: null,
     front: [],
     hidden: false,
-    controls: false,
     sheet: 'half',
     benchOf: DEFAULT_PRESET_ID,
     benchBefore: [],
@@ -429,16 +426,6 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     },
     setHand: (hand) => save({ hand: { ...get().hand, ...hand } }),
     setHidden: (hidden) => set({ hidden }),
-    setControls: (controls) => {
-      if (controls === get().controls) return
-      if (controls) openers.controls = focused()
-      set({ controls })
-      if (controls) return
-      // Once the sheet has gone, and only where it took the focus with it
-      const opener = openers.controls
-      openers.controls = null
-      requestAnimationFrame(() => { if (!focused()) back(opener) })
-    },
     setSheet: (sheet) => set({ sheet }),
     emptyBench: () => {
       const { pinned } = get()
@@ -525,6 +512,24 @@ export function startBenches () {
     })
     write(useWorkspace.getState())
   })
+}
+
+/** Whether a card shows, as a peek or kept */
+export const cardShown = ({ peek, list, open }: WorkspaceState, id: CardId) => peek?.id === id || list?.id === id || open.includes(id)
+
+/**
+ * Opens the card of controls, or puts it away: the question mark, the bar's button, the scene's menu, the line of
+ * hints. It opens at the left, whatever opened it, clear of the hole and of the view's controls it speaks of;
+ * a deck put away comes back with it
+ */
+export function toggleControls (from: HTMLElement | null = null) {
+  const state = useWorkspace.getState()
+  if (state.hidden) state.setHidden(false)
+  else if (cardShown(state, CONTROLS_CARD)) {
+    state.close(CONTROLS_CARD)
+    return
+  }
+  state.show(CONTROLS_CARD, undefined, from)
 }
 
 // The type a carried setting travels under, from a row's grip to the Bench

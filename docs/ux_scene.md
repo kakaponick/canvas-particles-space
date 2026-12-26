@@ -2,7 +2,7 @@
 
 CLAUDE.md's "UX" says how a UI change is judged and `docs/ux.md` holds the deck's rules; here is how the
 mouse, a finger and the keys work the scene, and what is drawn over it. `DESIGN.md` says what it looks like.
-A gesture or a key changed here changes its line in the sheet of controls (`controls_help.ts`), and a key the
+A gesture or a key changed here changes its line in the card of controls (`controls_help.ts`), and a key the
 words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, `camera_keys.ts`).
 
 ## A press on the scene
@@ -262,7 +262,7 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   where a drag slides the view (Shift held) and the arrow where it
   turns the camera, so the two modes of one drag are told apart before the press; grabbing while a hole or
   the camera is carried. The gizmo's is grab.
-- **The hand's own settings stand under the sheet of controls' lists** (`controls_sheet.tsx`; `Hand`,
+- **The hand's own settings stand under the lists of the card of controls** (`deck/controls_list.tsx`; `Hand`,
   `workspace_store.ts`), rows like a card's, kept with the deck: Turn Pace, Zoom Pace, Descent Look Pace and Descent Pace, 0.25× to 4× of the
   page's own; Invert Vertical Drag and Invert Zoom; Trackpad; Glide; Single-key Shortcuts. Mouse Look and Mouse Look
   Pace, the hand's too, stand in the Camera card under the angles they turn. Turn Pace is the
@@ -333,12 +333,14 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   is, or for the keyboard at the hole. The focus goes to its first item for the keyboard and to the menu
   itself for a pointer, which is on its way to an item, and back on the scene when it closes, however it
   was opened. It keeps inside the window, above its point where there is no room below.
-- **On the hole it holds what is done to the hole**: follow or anchor (Enter), frame (F), centre (C), the way down
-  into it (G), the Black Hole's card.
-- **Elsewhere, what is done from that point and to the view**: the hole put there; the hole framed (F); Reset
-  view (Home), there while the camera is away; the way down into the hole (G); a look from the front, the side and the top
-  (1, 3, 7); the motion paused or resumed; the view copied and pasted, and a link to this view and setup
-  copied (`copySetupLink`); the Camera card; the sheet of controls (`?`). An item names the key that does the same.
+- **Its first run is what is done to what it was asked on**: on the hole follow or anchor (Enter), frame (F),
+  centre (C), the way down into it (G), the Black Hole's card; elsewhere the hole put there, framed, the way down.
+- **The runs under it are the same everywhere**, a rule between them, so a hole that follows the pointer, under
+  every press that rests, hides none of them: a look from the front, the side and the top in one line (1, 3, 7),
+  Reset view (Home) while the camera is away, the motion paused or resumed; the view copied and pasted, a link to it
+  with the settings (`copySetupLink`); the Camera card, the card of controls (`?`).
+- **An item names the key that does the same**, and a letter, a digit or a sign does it in the open menu too. A menu
+  taller than the window scrolls. The lift of the finger that opened it presses nothing (`dropLift`).
 - **A view is copied as text** (`view_clip.ts`): every setting that places or turns the camera,
   one JSON object of the settings' own keys, which pastes back, into another tab or into `window.space.set`.
   A view pasted is one named step of the setup's, each number held inside its slider's range, and a key that is
@@ -356,7 +358,7 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   at once, in 150 ms, where the rest fade in after half a second); the scene in the keyboard's focus, five
   of its keys; otherwise the gestures not tried yet, three at once (`HINTS_AT_ONCE`), so the line is one
   line at a desktop's widths, the deck's own first until the deck is found. Off the hole the way to the
-  sheet of controls ends the line, a button, while a hint or the keys stand in it: once every hint has
+  card of controls ends the line, a button, while a hint or the keys stand in it: once every hint has
   retired nothing stands over the picture, and the bar's ? and the key open the sheet.
 - **The words over the scene stand on a plate**, the ground at 75%, so they hold over the brightest picture:
   the hints, the line of a wait, the zoom's factor; what is said for a moment has its own, edged, a value in

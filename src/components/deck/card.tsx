@@ -1,5 +1,5 @@
 import {
-  memo, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode
+  Suspense, lazy, memo, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode
 } from 'react'
 import { ChevronDown, ChevronUp, Ellipsis, Pin, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -8,13 +8,14 @@ import { useViewport } from '../../hooks/use_viewport'
 import { useParticleStore } from '../../store/particle_store'
 import { changesOf } from '../../store/setting_changes'
 import {
-  BENCH_CARD, CHANGED_CARD, CLEAR_SHARE, COLUMN_REM, MOST_COLUMNS, barPx, useWorkspace, type CardId, type Carried, type SheetSize
+  BENCH_CARD, CHANGED_CARD, CLEAR_SHARE, COLUMN_REM, CONTROLS_CARD, MOST_COLUMNS, barPx, useWorkspace, type CardId, type Carried, type SheetSize
 } from '../../store/workspace_store'
 import { PopMenu, type MenuItem } from '../controls/pop_menu'
 import Bench from './bench'
 import { sortOf } from './cards'
 import ChangedList from './changed_list'
 import { hostOf, markContinued } from './hosts'
+import { CONTROL_ROWS } from '../../lib/controls_help'
 
 // A card of the deck: one category of settings, the list of what stands off its defaults, or the Bench. It is
 // as wide as its columns of rows and as tall as what it holds, up to the window, so it never stands half
@@ -25,6 +26,9 @@ import { hostOf, markContinued } from './hosts'
 // others by a press on it, is made wider or narrower by its right edge, a column at a time, and shorter by
 // its foot. Its place is counted in rem, so it holds with the text at any size. A category's rows are not
 // built here: the card takes in the element they were built into with the page (hosts.ts) and gives it back
+
+// The list of the mouse, the keys and the hand's settings: a chunk of its own, fetched when first opened
+const ControlsList = lazy(() => import('./controls_list'))
 
 // How near an edge a carried card joins its stack, a header's press is a drag once it moves this far, and a
 // card's margin from the window's edges, CSS pixels
@@ -71,8 +75,9 @@ function CategoryRows ({ id }: { id: CardId }) {
 
 // How many of a card's settings stand off their defaults, beside its name: the one thing a rolled card says
 function CardCount ({ id, rolled }: { id: CardId, rolled: boolean }) {
-  const count = useParticleStore(state => id === CHANGED_CARD ? changesOf(state).total : id === BENCH_CARD ? 0 : changesOf(state).byCategory[id] ?? 0)
+  const count = useParticleStore(state => id === CHANGED_CARD ? changesOf(state).total : id === BENCH_CARD || id === CONTROLS_CARD ? 0 : changesOf(state).byCategory[id] ?? 0)
   const pinned = useWorkspace(state => state.pinned.length)
+  if (id === CONTROLS_CARD) return null
   // Open, a category's first line says the count beside its reset, the Changed card's does, and the bar
   // says the Bench's: said once
   const shown = rolled ? (id === BENCH_CARD ? pinned : count) : 0
@@ -123,7 +128,7 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
   const [spot, setSpot] = useState<number | null>(null)
   const view = useViewport()
   const ref = useRef<HTMLElement>(null)
-  const { title, icon: Icon, category } = sortOf(id)
+  const { title, icon: Icon, category, columns: inColumns } = sortOf(id)
   const rolled = mode !== 'peek' && mode !== 'sheet' && !carried && (place?.rolled ?? false)
   const floats = mode === 'peek' || mode === 'float' || carried !== null
   const fit = Math.max(1, Math.floor((view.width - 2 * MARGIN) / (COLUMN_REM * view.rem)))
@@ -141,12 +146,12 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
   const aside = Math.max(1, Math.floor((onLeft ? middle - clear - frameLeft : frameRight - middle - clear) / (COLUMN_REM * view.rem)))
   // Its category's rows, counted as it renders. A card that stands as the page loads renders before the
   // page has built them (settings_body.tsx, in the same pass): they are counted again once they stand
-  const rows = category ? hostOf(id).querySelectorAll('[data-setting-key]').length : 0
+  const rows = category ? hostOf(id).querySelectorAll('[data-setting-key]').length : inColumns ? CONTROL_ROWS : 0
   const [, recount] = useState(0)
   useLayoutEffect(() => {
     if (category && hostOf(id).querySelectorAll('[data-setting-key]').length !== rows) recount(count => count + 1)
   }, [category, id, rows])
-  const columns = !floats || !category ? 1 : Math.min(place?.columns || Math.min(columnsFor(rows, view.rem, view.width, view.height), aside), fit)
+  const columns = !floats || !inColumns ? 1 : Math.min(place?.columns || Math.min(columnsFor(rows, view.rem, view.width, view.height), aside), fit)
   const width = columns * COLUMN_REM * view.rem
   // A group that goes on in the next column is named there again (markContinued): as the card comes, and
   // when its columns, its folds or the number of its rows change
@@ -323,7 +328,7 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
     { label: 'Dock left', checked: kept && place?.dock === 'left', onSelect: () => keep(id, { dock: 'left', rolled: false }, null) },
     { label: 'Dock right', checked: kept && place?.dock === 'right', onSelect: () => keep(id, { dock: 'right', rolled: false }, null) },
     { label: 'Float', checked: kept && place?.dock === 'float', onSelect: () => keep(id, { dock: 'float' }) },
-    ...(category && sized
+    ...(inColumns && sized
       ? columnWords.slice(0, fit + 1).map((label, index): MenuItem => ({
         label, checked: (place?.columns ?? 0) === index, rule: index === 0, onSelect: () => keep(id, { columns: index })
       }))
@@ -405,6 +410,7 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
   let body: ReactNode
   if (id === CHANGED_CARD) body = <ChangedList />
   else if (id === BENCH_CARD) body = <Bench />
+  else if (id === CONTROLS_CARD) body = <Suspense fallback={null}><ControlsList /></Suspense>
   else body = <CategoryRows id={id} />
 
   const sheetAt = SHEET_SIZES.indexOf(sheetSize)
@@ -454,7 +460,7 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
         >
           <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
         </button>
-        <h2 className="min-w-[3rem] flex-1 truncate text-label font-semibold leading-5">{title}{id === BENCH_CARD && <BenchOwner />}</h2>
+        <h2 className={cn('min-w-[3rem] flex-1 text-label font-semibold', mode === 'sheet' ? 'line-clamp-2 leading-[1.2]' : 'truncate leading-5')}>{title}{id === BENCH_CARD && <BenchOwner />}</h2>
         <CardCount id={id} rolled={rolled} />
         {mode === 'sheet' && (
           <>
@@ -490,7 +496,7 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
       {/* The edges a floating card is sized by */}
       {mode === 'float' && !carried && !rolled && (
         <>
-          {category && fit > 1 && (
+          {inColumns && fit > 1 && (
             <span aria-hidden="true" title="Drag: more or fewer columns" onPointerDown={startResize('right')} className="absolute inset-y-0 -right-1 w-2 cursor-ew-resize touch-none" />
           )}
           <span

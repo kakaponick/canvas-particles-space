@@ -1646,8 +1646,8 @@ function ParticleCanvas () {
     }
 
     // The scene's menu, opened at a point of the screen (scene_menu.tsx)
-    const openMenu = (x: number, y: number, byKey: boolean) => {
-      useScenePointerStore.setState({ menu: { x, y, onHole: !descending() && onHoleAt(x, y, MOUSE_GRAB_SHADOWS, MIN_MOUSE_GRAB_RADIUS), byKey } })
+    const openMenu = (x: number, y: number, byKey: boolean, byTouch = false) => {
+      useScenePointerStore.setState({ menu: { x, y, onHole: !descending() && onHoleAt(x, y, MOUSE_GRAB_SHADOWS, MIN_MOUSE_GRAB_RADIUS), byKey, byTouch } })
       markUsed('menu')
     }
 
@@ -1944,7 +1944,7 @@ function ParticleCanvas () {
       endGesture(true)
       gesture = 'spent'
       rightUpAt = performance.now()
-      openMenu(pressX, pressY, false)
+      openMenu(pressX, pressY, false, true)
     }
 
     // The twist of the line between two fingers, degrees, the screen's way round
@@ -2322,7 +2322,7 @@ function ParticleCanvas () {
         if (dragged || gesture === 'spent' || gesture === 'pinch') return
         endGesture(true)
         gesture = 'spent'
-        openMenu(event.clientX, event.clientY, false)
+        openMenu(event.clientX, event.clientY, false, true)
         return
       }
       scene.seeHole(holeSeen)

@@ -121,7 +121,7 @@ Paths are under `src/components/` unless they begin with `src/`.
   - one line takes every frame of a tree, an array item each; the PNG is `<run folder>/shots/<out>.png`
   - `<url>` is what follows the page's address, with no leading slash (Git Bash rewrites one); `""` is the page itself; `storage`, `steps`, `settle` and `region` may be left out; the driver's header has every step
   - a frame is taken when its JSON line says `"ok":true`; exit 1: one is suspect, 2: one was not taken and the others came back, 4: usage, 92: the page did not build
-  - the sheet of controls: `{"press":"?"},{"wait":"[data-controls-sheet]"}`
+  - the card of controls: `{"press":"?"},{"wait":"[data-controls-list]"}`
   - Presets: `{"click":"[data-preset-in-use]"},{"wait":"[data-card=\"presets\"]"}`
   - a settings card: `{"click":"[data-family=\"<n>\"]"},{"click":"[data-category=\"<id>\"]"}`, n 0 View, 1 Particles, 2 Bodies, 3 Events, 4 Space, 5 Sky, 6 Image, the ids in `src/lib/settings_categories.ts`
   - Changed: `{"click":"[data-changed-button]"},{"wait":"[data-card=\"changed\"]"}`

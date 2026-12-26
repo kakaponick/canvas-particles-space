@@ -8,7 +8,7 @@ import { sayOverScene, sceneHand } from '../../store/scene_pointer_store'
 import { resetRows } from '../../store/setting_changes'
 import { compare, putAgain, recordAs, takeBack } from '../../store/setting_history'
 import { copySetupLink, exportSetup, pickSetupFile } from '../../store/setup_share'
-import { BENCH_CARD, CHANGED_CARD, useWorkspace } from '../../store/workspace_store'
+import { BENCH_CARD, CHANGED_CARD, toggleControls, useWorkspace } from '../../store/workspace_store'
 
 // What the deck does that is no setting: each thing once, by its name, for the palette to find and the deck's
 // menu to list, with the key that does the same where it has one
@@ -44,7 +44,7 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Redo', keys: 'Ctrl+Shift+Z', also: 'again', run: putAgain },
   { label: 'Compare with the preset in use', keys: '\\', also: 'before after', run: compare },
   { label: 'Hide the interface', keys: 'H', also: 'clean picture deck', run: () => useWorkspace.getState().setHidden(true) },
-  { label: 'Mouse, touch and keys', keys: '?', also: 'help shortcuts keyboard controls hand turn pace zoom pace descent look pace sensitivity invert trackpad glide single-key', run: () => useWorkspace.getState().setControls(true) },
+  { label: 'Mouse, touch and keys', keys: '?', also: 'help shortcuts keyboard controls hand turn pace zoom pace descent look pace sensitivity invert trackpad glide single-key', run: () => toggleControls() },
   {
     label: 'Mouse Look on or off',
     also: 'camera cursor game free look round turn view sensitivity pointer lock',
