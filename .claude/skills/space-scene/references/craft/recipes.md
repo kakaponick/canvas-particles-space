@@ -141,8 +141,13 @@ What `powers` draws, and why, for a body it does not have yet:
   voids at their real width, until they merge into an even glow.
 - Everything with a size is drawn at it and shrinks with the pull back, as it comes in too: a marker of a
   fixed radius stays while the rest shrinks a hundredfold (a Magellanic Cloud bigger than the Milky Way).
-  Below two pixels a thing is a point and stays one. A glow is no wider than half what it lies round, or a
+  Below two pixels a thing that stays in sight is a point (`least`). A glow is no wider than half what it lies round, or a
   shrinking body keeps a halo of fixed size.
+- What the camera backs away from shrinks out of sight by its size alone, as bright as it was until it is under a pixel; a
+  fade on the way reads as a trick. A shape takes `fade: 0`, no `least`, and `seen: [0, hi]` or none (a `lo` above 0
+  fades it over its last octave). `films/tenfold/clips/01_out.js` does it for a crowd of `points:` particles
+  (knobs/shape.md, the "zoomed out" trap) and for the galaxy, which stops shrinking at `galaxySize` 1, a hundredth of
+  the short side: just before, at 0.013, its still takes over in 0.4 s (knobs/galaxy.md, "There is one galaxy").
 - A flow over a real map is a faint hint of motion: a dense one covers the galaxies it claims to move.
   Symmetric arms read as a spiral galaxy, not as filaments; a fall from all round (Arms 0) is the infall.
 - The background stars are at infinity, right while the frame is the Solar System's; among the stars they

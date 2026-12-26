@@ -190,13 +190,14 @@ const label = (text, from, seconds, place, off, more = {}) => at(from, () => cap
   at: { metres: ['x', 'y'] }, font: 'noto', size: 0.03, color: SOFT, fade: 0.3, plate: 'auto', ...more,
   values: { ...more.values, x: s => place(from + s)[0], y: s => place(from + s)[1] - off * across(from + s) }
 }))
-// A dot in the world: its place a function of the second, drawn from `from` to `to`, `radius` of the short side wide
+// A dot in the world: its place a function of the second, drawn from `from` to `to`, `radius` of the short side wide.
+// One that leaves 'by size' keeps its light to the last: its radius takes it below a pixel
 const dot = (place, from, to, radius, color, more = {}) => at(from, () => draw({
   kind: 'circle', center: { metres: ['x', 'y'] }, radius: 'r', color, fill: color, fillOpacity: 1, width: 0.0004, glow: 'g', opacity: 'o', fade: 0,
   values: {
     x: s => place(from + s)[0], y: s => place(from + s)[1],
     r: s => (typeof radius === 'function' ? radius(from + s) : radius) * across(from + s), g: s => (typeof radius === 'function' ? radius(from + s) : radius) * (more.glow ?? 2),
-    o: s => (more.peak ?? 1) * smooth(s / 0.5) * smooth((to - from - s) / 0.6)
+    o: s => (more.peak ?? 1) * smooth(s / 0.5) * (more.leaves ? 1 : smooth((to - from - s) / 0.6))
   }
 }, to - from))
 // The first second after `from` at which R metres is `share` of the frame's short side
@@ -268,12 +269,14 @@ for (const [name, au, longitude, color] of PLANETS) {
   }
 }
 function share (R, t) { return R / across(t) }
-// The Sun: its photograph while it is more than a point, and its light, which stays until the stars of the Galaxy take it in
+// The Sun: its photograph while it is more than a point, and its light, a point until the ball of near stars (NEAR metres
+// in radius) has shrunk to its size, and shrinking with the ball from then on
+const NEAR = 7.7e18
 {
   const from = 12.8
   const sun = t => flat([0, 0, 0], t)
   at(from, () => draw({ kind: 'image', src: 'films/pictures/sun.png', center: { metres: ['x', 'y'] }, width: 2 * 6.957e8, seen: [0.004, 2], fade: 0, values: { x: s => sun(from + s)[0], y: s => sun(from + s)[1] } }, 6))
-  dot(sun, from, 43, t => 0.0045 + 0.012 * (1 - smooth((L(t) - 11.4) / 2.6)), '#ffe3a6', { glow: 3.2 })
+  dot(sun, from, 46, t => Math.min(0.0045 + 0.012 * (1 - smooth((L(t) - 11.4) / 2.6)), 0.6 * NEAR / across(t)), '#ffe3a6', { glow: 3.2, leaves: 'by size' })
 }
 
 // ---- the stars, then the galaxies: the field ----
@@ -284,16 +287,31 @@ at(28.6, () => set({ fieldEnabled: true, shape: 1 }))
 at(TO_GALAXIES, () => set({ shapeA: 'points:films/tenfold/galaxies.f32', shapeMetres: 25 }))
 at(CUT, () => set({ shapeA: 'points:films/tenfold/slice.f32' }))
 // The camera's exposure: closed as the frame fills with more and more of them and as they stop streaking, since a point
-// that stands still lays all its light on one place
-const EXPOSURE = [[31, 0], [31.8, 5], [34, 3], [36, 0.55], [37.3, 0.2], [39.4, 0], [44.8, 0], [45.6, 9], [PASSES - 0.8, 6], [PASSES, 0.7], [LEAVES, 0.7], [LEAVES + 2, 5], [57, 6], [58.5, 3.5], [61, 0.7], [63, 0.22], [LANDS, 0.13], [CUT - 0.7, 0.13], [CUT - 0.15, 0],
+// that stands still lays all its light on one place. From SHRINKS on the ball of stars leaves by its size alone: its light
+// falls as its area on the frame does, so every patch of it stays as bright as it was, and from KINDLES slower, so it
+// gathers into a bright point before the Galaxy that comes up behind it; no wider than the Sun's point, it is covered by it
+// as the field goes over to the galaxies
+const SHRINKS = 36
+const EASES = 0.65 // seconds the fall takes to come to its pace
+const KINDLES = 38.5
+const shrinking = t => {
+  const s = t - SHRINKS
+  const k = Math.max(0, t - KINDLES)
+  return 0.55 * 10 ** (-2 * V * (s - EASES * (1 - Math.exp(-s / EASES))) + 0.25 * k * k / (k + 0.8))
+}
+const EXPOSURE = [[31, 0], [31.8, 5], [34, 3], [SHRINKS, 0.55], [TO_GALAXIES - 0.05, 0], [44.8, 0], [45.6, 9], [PASSES - 0.8, 6], [PASSES, 0.7], [LEAVES, 0.7], [LEAVES + 2, 5], [57, 6], [58.5, 3.5], [61, 0.7], [63, 0.22], [LANDS, 0.13], [CUT - 0.7, 0.13], [CUT - 0.15, 0],
   [CUT + 0.15, 0], [CUT + 1, 0.65], [END, 0.65]]
 const exposure = t => {
+  if (t > SHRINKS && t < TO_GALAXIES - 0.05) return shrinking(t)
   let k = 0
   while (k < EXPOSURE.length - 2 && t > EXPOSURE[k + 1][0]) k++
   const [[t0, a], [t1, b]] = [EXPOSURE[k], EXPOSURE[k + 1]]
   const u = smooth((t - t0) / (t1 - t0))
   return a > 0 && b > 0 ? a * (b / a) ** u : a + (b - a) * u
 }
+// As the ball shrinks its light goes to fewer and brighter stars: tens of thousands of faint ones on a few pixels are each
+// less than a frame's layer of light can add, and the ball would dim and yellow
+meanwhile(() => drive({ particleLightSpread: t => t < TO_GALAXIES ? 0.6 + 3.4 * smooth((t - 38) / 3) : 0.6 }, TO_GALAXIES + 0.1))
 meanwhile(() => drive({ baseBrightness: exposure, trailIntensity: t => t < CUT ? 0.15 + 0.2 * smooth((t - 62.5) / (LANDS - 62.5)) : 0.5 }, END))
 // The small galaxies round Andromeda, close by as the camera passes, are drawn as fine as the far ones
 meanwhile(() => drive({ particleSize: t => t < TO_GALAXIES ? 1.5 : t < CUT ? 0.2 + 0.4 * smooth((PASSES - 0.3 - t) / 1) + 0.7 * smooth((t - LEAVES - 1) / 3) + 0.6 * smooth((t - 59) / 3) : 1, particleSizeMin: t => t < TO_GALAXIES ? 0 : 1 - smooth((t - LANDS) / 2) }, END))
@@ -327,23 +345,25 @@ const HANDS = 47.3 // the second one becomes the other, while neither is seen
 const own = (place, wider) => ({ galaxyAcross: place[0] / KLY / wider, galaxyDown: place[1] / KLY / wider, galaxyAway: place[2] / KLY / wider })
 set({ ...own(MIDDLE, 1), galaxyTilt: 180, galaxyTurn: 7, galaxyPace: 0 })
 at(HANDS, () => set({ ...own(M31, WIDER), galaxyTilt: 120, galaxyNode: 171, galaxyTurn: 0, galaxyArms: 2, galaxyPitch: 8, galaxyWave: 0.8, galaxyBar: 0.3, galaxyBulge: 3, galaxyDust: 1.4, galaxyYoungLight: 0.8 }))
-const GONE = 57.9
+// The scene draws no galaxy under a hundredth of the frame, so there Andromeda too goes over to its picture. Both pictures
+// leave by their size alone, their light kept until they are under a pixel
+const SMALL = when(DISC * WIDER, 0.013, HANDS)
 meanwhile(() => drive({
-  galaxy: t => t < HANDS ? smooth((t - 36.6) / 4.6) ** 1.6 * (1 - smooth((t - HANDS + 0.6) / 0.55)) : smooth((t - HANDS - 0.05) / 0.6) * (1 - smooth((t - GONE + 1) / 1)),
+  galaxy: t => t < HANDS ? smooth((t - 36.6) / 4.6) ** 1.6 * (1 - smooth((t - HANDS + 0.6) / 0.55)) : smooth((t - HANDS - 0.05) / 0.6) * (1 - smooth((t - SMALL) / 0.4)),
   galaxySize: t => Math.min(100000, Math.max(1, 100 * DISC * (t < HANDS ? 1 : WIDER) / across(t))),
   // Its red clouds held back while the camera is among them, where each is a blot
   galaxyHydrogenLight: t => 0.3 + 0.7 * smooth((t - 40.5) / 2.5)
 }, END))
 {
-  const from = HANDS - 0.75
-  const to = when(DISC, 0.004, HANDS)
-  at(from, () => draw({
-    kind: 'image', src: 'films/tenfold/milky_way.png', center: { metres: ['x', 'y'] }, width: 'w', opacity: 'o', fade: 0,
+  const small = (src, place, disc, from, rises) => at(from, () => draw({
+    kind: 'image', src, center: { metres: ['x', 'y'] }, width: 'w', opacity: 'o', fade: 0,
     values: {
-      x: s => seen(MIDDLE, from + s)[0], y: s => seen(MIDDLE, from + s)[1], w: s => DISC / 0.75 * away(from + s) / (away(from + s) + turned(MIDDLE, from + s)[2]),
-      o: s => smooth(s / 0.5) * smooth((to - from - s) / 0.8)
+      x: s => seen(place, from + s)[0], y: s => seen(place, from + s)[1], w: s => disc / 0.75 * away(from + s) / (away(from + s) + turned(place, from + s)[2]),
+      o: s => smooth(s / rises)
     }
-  }, to - from))
+  }, when(disc, 0.0005, HANDS) - from))
+  small('films/tenfold/milky_way.png', MIDDLE, DISC, HANDS - 0.75, 0.5)
+  small('films/tenfold/andromeda.png', M31, DISC * WIDER, SMALL, 0.4)
   label('Млечный Путь', 43, 2.6, t => seen(MIDDLE, t).map((v, k) => v - (1 - k) * 0.25 * across(t)), 0, { size: 0.036, color: INK })
   label('Млечный Путь', T.far + 1.6, LEAVES - T.far - 1.2, t => seen(MIDDLE, t), 0.05, { size: 0.03 })
   label('Андромеда', T.far + 0.5, LEAVES - T.far + 0.2, t => seen(M31, t), 0.22, { size: 0.04, color: INK, fade: 0.4 })
