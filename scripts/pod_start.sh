@@ -68,7 +68,9 @@ E
   case "$CARD" in *NVIDIA*) stage "$CARD" ;; *) fail "Chrome does not see the card: ${CARD:-no answer}" ;; esac
 
   stage repository
-  git clone -q --bare --depth 1 "$REPO" repo.git || fail repository
+  # Whole, some seconds more than its last commit alone: a push to a clone cut short takes every older commit for one the
+  # pod holds, sends nothing of it, and is refused ("unresolved deltas", "missing necessary objects")
+  git clone -q --bare "$REPO" repo.git || fail repository
   # Its idle time is counted from here
   touch used
   stage ready

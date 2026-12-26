@@ -132,9 +132,11 @@ export function tickets (say = () => {}) {
 }
 
 // Waits for a place on a shared pod and answers it: the pod, what it said of itself, and the tickets on their way there.
-// `drop` gives the ticket back, once the command runs. Null when no shared pod is up or none answers
-export async function takePlace (mine, say = text => console.error(text)) {
-  if (shared().length === 0) return null
+// `drop` gives the ticket back, once the command runs. Null when no shared pod is up or none answers, those of `but` (by
+// name) left out
+export async function takePlace (mine, say = text => console.error(text), but = new Set()) {
+  const pods = () => shared().filter(pod => !but.has(pod.name))
+  if (pods().length === 0) return null
   fs.mkdirSync(QUEUE, { recursive: true })
   const asked = Date.now()
   const name = `${String(asked).padStart(15, '0')}-${String(process.pid).padStart(8, '0')}`
@@ -155,7 +157,7 @@ export async function takePlace (mine, say = text => console.error(text)) {
     const first = !before.some(one => !one.pod)
     let taken = null
     if (first) {
-      const up = shared()
+      const up = pods()
       if (up.length === 0) { drop(); return null }
       const said = await Promise.all(up.map(async pod => ({ pod, told: await look(pod, { keep: true }) })))
       for (const { pod } of said.filter(one => !one.told)) {
@@ -163,7 +165,7 @@ export async function takePlace (mine, say = text => console.error(text)) {
         say(`${pod.name} has ended: the work goes past it`)
         fs.writeFileSync(silentFile(pod), '')
       }
-      if (shared().length === 0) { drop(); return null }
+      if (pods().length === 0) { drop(); return null }
       // None heard and none known to be gone: the network's own trouble, which passes or ends the wait
       heard = said.some(one => one.told) ? Date.now() : heard ?? Date.now()
       if (Date.now() - heard > UNHEARD_MS) {

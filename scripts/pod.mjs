@@ -72,6 +72,9 @@ const SILENT_LIMIT_MS = 4 * 60e3
 const STOP_AFTER_MS = 5 * 60e3
 // How long a lost connection is sought again
 const LOST_LIMIT_MS = 10 * 60e3
+// How often a push that found no connection is tried, and how long after
+const PUSH_TRIES = 3
+const PUSH_PAUSE_MS = 5000
 // One file brought back; a file past it is named, and stays on the pod while the pod stands
 const FILE_LIMIT = 1e9
 
@@ -362,7 +365,7 @@ function git (args, { cwd, env } = {}) {
 // branch or index moves. Its parents are commits the pod holds (its clone's, the last sent and the last of this
 // checkout), by which git knows what is there already: a commit with none goes over whole, 11 MB in 80 s on a phone
 const baseOf = top => git(['merge-base', 'HEAD', 'master'], { cwd: top })
-function send (pod, top, { id, folder: name }, extra) {
+async function send (pod, top, { id, folder: name }, extra) {
   const index = path.join(os.tmpdir(), `pod-index-${process.pid}`)
   const env = { GIT_INDEX_FILE: index }
   const sentFile = path.join(folder(pod.name), 'sent.json')
@@ -375,7 +378,16 @@ function send (pod, top, { id, folder: name }, extra) {
     git(['add', '-A'], { cwd: top, env })
     if (extra.length > 0) git(['add', '-f', '--', ...extra], { cwd: top, env })
     const commit = git(['commit-tree', git(['write-tree'], { cwd: top, env }), ...parents.flatMap(parent => ['-p', parent]), '-m', `pod: ${name}`], { cwd: top })
-    git(['push', '-q', '--force', `ssh://${login(pod)}:${pod.port}${rootOf(pod)}/repo.git`, `${commit}:refs/pod/${id}`], { cwd: top, env: { GIT_SSH_COMMAND: ['ssh', ...sshOptions(pod)].map(quoted).join(' ') } })
+    for (let left = PUSH_TRIES; ;) {
+      try {
+        git(['push', '-q', '--force', `ssh://${login(pod)}:${pod.port}${rootOf(pod)}/repo.git`, `${commit}:refs/pod/${id}`], { cwd: top, env: { GIT_SSH_COMMAND: ['ssh', ...sshOptions(pod)].map(quoted).join(' ') } })
+        break
+      } catch (error) {
+        // The link drops for a moment; a pod that refuses the tree itself refuses it again
+        if (--left === 0 || /remote rejected|unpack/.test(error.message)) throw Object.assign(error, { refused: true })
+        await sleep(PUSH_PAUSE_MS)
+      }
+    }
     fs.writeFileSync(sentFile, JSON.stringify({ ...readJson(sentFile), last: commit, [checkout]: commit }))
     return commit
   } finally {
@@ -554,25 +566,37 @@ async function run (words) {
   const asked = Date.now()
   const session = process.env.CLAUDE_CODE_SESSION_ID
   const pooled = name === undefined ? standing().some(one => isShared(one.name)) : isShared(name)
-  const place = pooled ? await takePlace({ line, top, session, folder: checkout }, text => console.error(`pod: ${text}`)) : null
-  const pod = place?.pod ?? (isShared(name) ? null : choose(name))
-  if (!pod) {
-    console.error(`pod: no ${pooled ? 'shared pod is up and answers' : 'pod is up'}`)
-    process.exitCode = 3
-    return
+  const jobFor = () => {
+    const id = `${checkout.replace(/^canvas-particles-space-?/, '') || 'main'}-${Date.now().toString(36).slice(-6)}`
+    // Beside another command of its checkout it has a folder of its own there; where this machine does not know of the other,
+    // pod_run.sh finds the folder taken
+    const beside = place && [...place.told.running.map(one => one.job), ...place.coming].some(one => one?.folder === checkout)
+    return { id, folder: detach || beside ? `${checkout}.${id}` : checkout, top, line, back: back.map(slashes), session, asked, began: Date.now() }
   }
-  const id = `${checkout.replace(/^canvas-particles-space-?/, '') || 'main'}-${Date.now().toString(36).slice(-6)}`
-  // Beside another command of its checkout it has a folder of its own there; where this machine does not know of the other,
-  // pod_run.sh finds the folder taken
-  const beside = place && [...place.told.running.map(one => one.job), ...place.coming].some(one => one?.folder === checkout)
-  const job = { id, folder: detach || beside ? `${checkout}.${id}` : checkout, top, line, back: back.map(slashes), session, asked, began: Date.now() }
-  try {
-    let commit
-    try {
-      commit = send(pod, top, job, ignored)
-    } catch (error) {
-      throw fault(3, await isGone(pod) ? `${pod.name} has ended; ${RAISE(pod)}` : `the tree did not go to ${pod.name}: ${error.message}`)
+  // The shared pods this tree did not go to: the next one gets it
+  const refused = new Set()
+  let place, pod, job, commit
+  while (!commit) {
+    place = pooled ? await takePlace({ line, top, session, folder: checkout }, text => console.error(`pod: ${text}`), refused) : null
+    pod = place?.pod ?? (isShared(name) ? null : choose(name))
+    if (!pod) {
+      console.error(`pod: no ${pooled ? `${refused.size > 0 ? 'other ' : ''}shared pod is up and answers` : 'pod is up'}`)
+      process.exitCode = 3
+      return
     }
+    job = jobFor()
+    try {
+      commit = await send(pod, top, job, ignored)
+    } catch (error) {
+      place?.drop()
+      if (!error.refused) throw error
+      if (!pooled) throw fault(3, await isGone(pod) ? `${pod.name} has ended; ${RAISE(pod)}` : `the tree did not go to ${pod.name}: ${error.message}`)
+      console.error(`pod: the tree did not go to ${pod.name}, so another is sought: ${error.message.split('\n').slice(-2).join(' ')}`)
+      refused.add(pod.name)
+    }
+  }
+  const { id } = job
+  try {
     const at = `${rootOf(pod)}/jobs/${id}`
     const env = [`POD_ROOT=${rootOf(pod)}`, `POD_GL=${gl ? 1 : 0}`, `POD_BACK=${job.back.join(' ')}`, `SPACE_STREAM=${films.length > 0 ? 1 : 0}`, 'SPACE_HERE=1', `SPACE_BASE=${baseOf(top)}`]
     const inner = ['env', ...env, 'bash', `${at}/run.sh`, job.folder, commit, bare ? 'bare' : pageless ? 'packages' : 'page', ...line].map(quoted).join(' ')
