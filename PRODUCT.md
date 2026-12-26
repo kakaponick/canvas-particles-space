@@ -41,7 +41,7 @@ the interface exposes each term of them as a knob in physical units, where 1 is 
 
 ## Capabilities and Constraints
 
-- About 700 settings in 27 categories (`src/lib/settings_categories.ts`, `src/components/settings_body.tsx`):
+- About 800 settings in 29 categories (`src/lib/settings_categories.ts`, `src/components/settings_body.tsx`):
   sliders with units, colours, switches, shapes and words, a palette of particle colours, the frame rate.
 - Presets: built-in and saved in this browser; apply, update, delete, save as; the active one says when the
   settings have moved away from it, and one key shows the scene as it was saved. A setup is passed on as a
