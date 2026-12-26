@@ -24,7 +24,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
    (`galaxy_pass.ts`) is marched after them into a layer, the trails laid over it, which the composite reads in their
    stead (scene/galaxy.md). While either is on, a supernova and the dust its flash lights are drawn before the
    composite each frame, together, into two layers, past the blast's middle and before it (`prepareSupernova`,
-   `supernova_pass.ts`); their maps are laid once a seed.
+   `supernova_pass.ts`); their maps are laid once a seed. A neighbour star and its gas take the same two layers in a
+   frame with no blast (`prepareDonor`, `donor_pass.ts`; scene/neighbour_star.md).
 
 4. With Render Scale above 1 or Antialiasing on, the last of these draws goes into a texture and `screen_pass.ts`
    puts it on the canvas (scene/finish.md, "The picture is put on the screen").

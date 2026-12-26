@@ -42,6 +42,9 @@ const LAWS = {
   'a supernova drawn as it is: the blast\'s numbers from the star to the old remnant, the maps and passes that draw it, the shell of dust its flash lights, its part of the composite; built (gl_program.ts) and sent (gl_uniforms.ts) from the ground': [
     'supernova.ts', 'supernova_glsl.ts', 'supernova_knots.ts', 'supernova_pass.ts', 'blast_dust.ts', 'composite_supernova.ts'
   ],
+  'a neighbour star that feeds the body at the hole\'s place: the pair\'s numbers, the pass that draws the star, its stream and its disc': [
+    'donor.ts', 'donor_glsl.ts', 'donor_pass.ts'
+  ],
   'the step: its runner and its variants by the laws a scene runs, its numbers, a particle\'s record and chance, its laws and Kerr\'s, its loops, the gas, its light': [
     'field_feedback.ts', 'step_gates.ts',
     'step_numbers.ts', 'step_record.ts', 'step_chance.ts', 'step_laws.ts', 'step_bounds.ts', 'step_bodies.ts', 'step_expansion.ts', 'step_kerr.ts', 'step_kerr_grown.ts', 'step_pair.ts', 'step_pair_kerr.ts', 'step_pair_boost.ts', 'step_pair_whirl.ts', 'step_stream.ts', 'step_space.ts', 'step_space_clock.ts', 'step_space_whirl.ts', 'step_space_past.ts', 'step_space_carry.ts', 'step_space_pair.ts', 'step_sheet.ts',

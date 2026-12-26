@@ -238,6 +238,28 @@ node scripts/bench.mjs passes dist --rate 60 --set '{"fieldEnabled":false,"super
   five times, one outside the shell once. A ray ends where the dust has hidden all behind it, which dust as
   thin as the default seldom does.
 
+## A neighbour star
+
+`donor_pass.ts` (`docs/scene/neighbour_star.md`), a pod's RTX 3070 by Vulkan, read back, no field, the pair filling the
+frame. The composite that reads its layers takes some 370 µs.
+
+```
+node scripts/bench.mjs passes --rate 60 --seconds 3 --readback 8 --readback-passes "neighbour star,composite" --set '{"fieldEnabled":false,"ringEnabled":false,"neutronStar":1,"neutronSurface":1.6,"donor":1,"donorDiscInner":3.6,"spinTilt":62,"donorApart":23}'
+```
+
+| **Now**, µs a frame | The march |
+|---|---|
+| The command's: the default hole, the disc and the star across the frame | 6 288 |
+| `blackHoleSize` 4, `donorApart` 33, `cameraZoom` 2.2: the disc alone, from near | 7 278 |
+| `donorApart` 33, `spinTilt` 85: along the disc | 6 734 |
+
+**What sets it.**
+- **The pixels the pair covers**: a ray that goes by both the gas's ball and the neighbour's returns at once.
+- **The steps through the gas**, each a black body's colour and, beside the stream or the poles, two lookups of the
+  turbulence. The disc's own eddies, twelve lookups, are read once a ray; read at each step they were the dearest part.
+- **The step's length**: a quarter of the disc's height however the ray slants. Measured along the ray instead, a slanted
+  one took twice the steps.
+
 ## Where a width's frame time ends it
 
 A width a quad is stamped at, for every particle or piece of a line, ends where its pass takes a 60 Hz frame

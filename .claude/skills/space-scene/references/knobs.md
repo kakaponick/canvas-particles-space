@@ -1,7 +1,7 @@
 # Every knob, by the law it belongs to
 
-The map from an effect to the knobs that make it: a file to each pane of the Settings panel in knobs/. Open
-the effect's file (the table below) before setting a key or writing a tracer; here is what all panes share.
+From an effect to its knobs: a file to each pane of the Settings panel in knobs/. Open the effect's file (the
+table below) before setting a key or writing a tracer; here is what all panes share.
 
 A pane's file says what describe cannot: what a law **needs** that no setting says (something behind the hole
 to bend, matter that reaches the horizon, seconds of warm-up), its **keys** grouped by what they do, and how
@@ -25,12 +25,13 @@ its default, nature's value or its end where the words say so.
 | Shape | [shape.md](knobs/shape.md) | the field as words, a path, a picture or a star map |
 | Particle Lighting | [lighting.md](knobs/lighting.md) | a particle's light (the gate most often missed), its redshift, Doppler and tint |
 | Black Hole | [black-hole.md](knobs/black-hole.md) | gravity on the particles and what makes a ring or a disc; capture; spin (Kerr); a white hole; where the hole rests; what stands in front of the holes |
-| Neutron Star | [neutron-star.md](knobs/neutron-star.md) | a neutron star in the hole's stead, its face, beams and field |
-| Planet | [planet.md](knobs/planet.md) | a mapped planet in the hole's stead |
-| Second Black Hole | [companion.md](knobs/companion.md) | a second hole, its orbit, waves and merger |
+| Neutron Star | [neutron-star.md](knobs/neutron-star.md) | in the hole's stead: its face, beams and field |
+| Planet | [planet.md](knobs/planet.md) | a mapped world in its stead |
+| Second Black Hole | [companion.md](knobs/companion.md) | its orbit, waves and merger |
 | Photon Ring | [photon-ring.md](knobs/photon-ring.md) | the ring round the shadow |
 | Gravitational Lensing | [lensing.md](knobs/lensing.md) | the lens and the Einstein ring; matter drawn where the rays show it (Ray Image) |
 | Orbiting Stars | [orbiting-stars.md](knobs/orbiting-stars.md) | stars on orbits; a star torn into the field |
+| Neighbour Star | [neighbour-star.md](knobs/neighbour-star.md) | an X-ray binary: Roche lobe, accretion disc |
 | Flows | [flows.md](knobs/flows.md) | bands of matter told where to go; the traced disc |
 | Supernova | [supernova.md](knobs/supernova.md) | the blast on its clock: star, glare, light front, echo, dust, remnant |
 | Ringdown | [ringdown.md](knobs/ringdown.md) | a struck horizon on its clock |
@@ -40,7 +41,7 @@ its default, nature's value or its end where the words say so.
 | Sheet Marks | [sheet-marks.md](knobs/sheet-marks.md) | the path of light, the spin's axis, the drag's rings, the field's lines |
 | Background Stars | [stars.md](knobs/stars.md) | the stars and the sky's colour |
 | Galaxy, Nebula, Cosmic Web, Primordial Plasma | [galaxy.md](knobs/galaxy.md), [nebula.md](knobs/nebula.md), [web.md](knobs/web.md), [plasma.md](knobs/plasma.md) | a spiral galaxy, its core's flare, its echo; the sky's three layers |
-| Bloom, Grade, Film Look | [bloom.md](knobs/bloom.md), [grade.md](knobs/grade.md), [film.md](knobs/film.md) | the finish of the frame |
+| Bloom, Grade, Film Look | [bloom.md](knobs/bloom.md), [grade.md](knobs/grade.md), [film.md](knobs/film.md) | the finish |
 
 **Playback.** `frameRateCap`, `fpsCounter`, `renderScale`, `antialiasing` (a device's, in no preset) and
 `scrollSpeedStep` act on the live page alone.

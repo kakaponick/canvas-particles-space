@@ -37,6 +37,7 @@
     ['supernova march', /samplerCube u_snSheets/],
     ['supernova knots', /sampler2DArray u_snMaps/],
     ['supernova dust', /vec4 u_dustShell\b/],
+    ['neighbour star', /sampler3D u_dnVolume/],
     ['nebula sky', /u_nebulaReachMaps/],
     ['nebula reach', /u_nebulaPass\b/],
     ['echo sheet table', /u_sheetNormal/],

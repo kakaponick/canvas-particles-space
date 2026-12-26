@@ -60,6 +60,7 @@ import { DEGREE, LAST_ORBIT, createWorld, stepFrameClock, type FrameClock, layHo
 import { layDustEcho } from './blast_echo'
 import { createBlastDust, layBlastDust } from './blast_dust'
 import { createSupernovaLaid, laySupernova } from './supernova'
+import { createDonorLaid, layDonor } from './donor'
 import { discHeatPeak } from './disc_heat'
 import { createShadowShape, updateShadowShape } from './kerr_shadow'
 import { createStreams, seedStreams } from './random'
@@ -351,6 +352,8 @@ function createSceneParts (seed: number, input: SceneInput) {
     undertoneLead: 0,
     // How far the neutron star has turned, in radians: its turns a second, run up on the scene's clock
     neutronTurned: 0,
+    // How far the inner edge of the disc a neighbour star feeds has turned, in radians: Gas Pace run up on the scene's clock
+    donorFlown: 0,
     // How far a planet has turned about its axis, in degrees: Spin run up on the scene's clock
     planetTurned: 0,
     // Radians the horizon has turned, Omega_H times the hole's own time (holeTime, Horizon Pace times), and the
@@ -813,6 +816,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     step: settings,
     supernova: createSupernovaLaid(),
     dust: createBlastDust(),
+    donor: createDonorLaid(),
     shape: createShapeStep()
   }
   const frame = frameRest as FrameInput
@@ -1927,7 +1931,7 @@ function layFaces (
   const { own, starTurn, blast, starLean, settings, world, pose } = p
   const { magnetosphere } = p.handed
   const { shortSide, explosionReach, dt, from, state, reducedMotion } = clocks
-  const { planetAt, starSeen } = flown
+  const { horizon, planetAt, starSeen } = flown
   const { spin, axisRight, axisUp, axisToward } = camera
   const { composite, seenTurn, centreX, centreY, centreScale, seenU } = sights
   // The neutron star in the hole's stead, by the star's own module (star_surface.ts), its magnetosphere's lean
@@ -1953,6 +1957,8 @@ function layFaces (
   }
   // The exploding star itself, which stands in the glow's and the ember's stead (supernova.ts)
   laySupernova(p.frame.supernova, state, composite, blast, frontScale, shortSide)
+  // The neighbour that feeds the body here, and its gas (donor.ts)
+  layDonor(p.frame.donor, own, state, axisRight, axisUp, axisToward, pose, composite.neutronMagnet, horizon, centreScale, dt)
   const record = p.made.faces
   record.frontScale = frontScale
   return record as Made<Faces, 'faces'>

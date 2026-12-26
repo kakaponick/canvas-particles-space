@@ -552,6 +552,30 @@ function SettingsBody () {
           </SettingsFine>
         </SettingsSection>
 
+        <SettingsSection id="neighbour-star">
+          {/* A star that feeds the body here: the star and where it stands; the gas on its way; the disc */}
+          <SettingSlider field="donor" />
+          <SettingSlider field="donorApart" />
+          <SettingSlider field="donorMass" />
+          <SettingSlider field="donorTurn" />
+          <SettingSlider field="donorHeat" />
+          <SettingSlider field="donorHeated" />
+          <SettingSlider field="donorSpots" />
+          <SettingsGroup label="Falling gas">
+            <SettingSlider field="donorStream" />
+            <SettingSlider field="donorFall" />
+            <SettingSlider field="donorFlow" />
+          </SettingsGroup>
+          <SettingsGroup label="Disc">
+            <SettingSlider field="donorDisc" />
+            <SettingSlider field="donorDiscSize" />
+            <SettingSlider field="donorDiscInner" />
+            <SettingSlider field="donorDiscHeat" />
+            <SettingSlider field="donorDiscThick" />
+            <SettingSlider field="donorDiscLumps" />
+          </SettingsGroup>
+        </SettingsSection>
+
         <SettingsSection id="flows">
           {/* Three bands of matter told where to go: each its brightness, its count, its path and its colour */}
           {/* Each led by its own amount, Flow A to C, so it needs no name above it */}

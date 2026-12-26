@@ -108,6 +108,7 @@ const OPEN = {
   neutronBeam: 1,
   whiteHole: 1,
   planet: 1,
+  donor: 1,
   nebula: 1,
   galaxy: 1,
   galaxyFront: 24,

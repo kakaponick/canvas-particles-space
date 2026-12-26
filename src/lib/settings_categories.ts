@@ -1,5 +1,5 @@
 import {
-  Aperture, Atom, AudioWaveform, Blend, BookMarked, Camera, Cloud, Disc3, DraftingCompass, Earth, Eclipse, Film, Flame, Gauge, Grid3x3, Lightbulb,
+  Aperture, Atom, AudioWaveform, Blend, BookMarked, Camera, Cloud, Disc3, DraftingCompass, Droplet, Earth, Eclipse, Film, Flame, Gauge, Grid3x3, Lightbulb,
   Network, Orbit, Palette, Shapes, Sparkle, Sparkles, Star, Sun, Torus, Type, Wind, Zap, type LucideIcon
 } from 'lucide-react'
 import { isGraded } from './grade'
@@ -65,6 +65,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
     { id: 'photon-ring', title: 'Photon Ring', icon: Torus, help: 'The thin ring of light round the shadow', on: state => state.ringEnabled, turn: 'ringEnabled' },
     { id: 'lensing', title: 'Gravitational Lensing', icon: Aperture, help: 'How the hole bends the light behind it', on: state => state.lensingEnabled, turn: 'lensingEnabled' },
     { id: 'orbiting-stars', title: 'Orbiting Stars', icon: Orbit, help: 'Stars on orbits round the hole', on: state => state.orbitCount > 0, turn: { key: 'orbitCount', on: 8 } },
+    { id: 'neighbour-star', title: 'Neighbour Star', icon: Droplet, help: 'A close star whose gas falls on the body', on: state => state.donor > 0, turn: { key: 'donor', on: 1 } },
     { id: 'flows', title: 'Flows', icon: Wind, help: 'Bands of matter sent round the hole', on: state => FLOW_KEYS.some(keys => state[keys.brightness] > 0), turn: { key: FLOW_KEYS[0].brightness, on: 1, also: FLOW_KEYS.slice(1).map(keys => keys.brightness) } }
   ],
   [

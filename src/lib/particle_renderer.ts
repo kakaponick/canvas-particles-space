@@ -49,7 +49,9 @@ import { NEBULA_GAIN } from './composite_sky'
 import { createScreenPass, type SmaaTables } from './screen_pass'
 import { createSupernovaPass, startSupernovaPrograms, type SupernovaPass, type SupernovaPrograms } from './supernova_pass'
 import type { BlastDust } from './blast_dust'
-import type { SupernovaLaid } from './supernova'
+import type { SupernovaLaid, SupernovaView } from './supernova'
+import { createDonorPass, startDonorPrograms, type DonorPass, type DonorPrograms } from './donor_pass'
+import type { DonorLaid } from './donor'
 import { createNebulaCube, createNebulaMaps, startNebulaPrograms, type NebulaMaps, type NebulaPrograms } from './nebula_map'
 import { cameraPose, holeFrame, POSE_SLOTS, seenAtHole, seenSpin } from './camera_pose'
 import type { BeamLaid } from './pulsar_beam'
@@ -621,6 +623,8 @@ export interface FrameInput extends FieldInput, Record<FrameCopy, number> {
   supernova: SupernovaLaid
   // The dust a blast's light echoes on as clouds in space (layBlastDust in blast_dust.ts)
   dust: BlastDust
+  // A neighbour star that feeds the body at the hole's place (layDonor in donor.ts), which its own pass draws
+  donor: DonorLaid
   background: readonly [number, number, number]
   // False keeps the scene texture as it is (a frozen frame) and only recomposites it
   updateScene: boolean
@@ -1164,7 +1168,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const orbitCutUniforms = orbitUniformsOf(orbitCutProgram)
   // The composite's plain uniforms but the settings it reads as they are (COMPOSITE_SENT, TITLE_SENT)
   const COMPOSITE_UNIFORMS = [
-    'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'holeAhead', 'holeRight', 'holeDown', 'companionAhead', 'companionRight', 'companionDown', 'horizon', 'einstein', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
+    'layersBent', 'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'holeAhead', 'holeRight', 'holeDown', 'companionAhead', 'companionRight', 'companionDown', 'horizon', 'einstein', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
     'ringDoppler', 'ringSide', 'cameraClimb', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
     'center', 'starGlow', 'starRadius', 'sourcePower', 'glareRadius', 'exposure',
     'lightRadius', 'lightWidth', 'lightPowerNow', 'lightSpeed', 'echoPowerNow',
@@ -1277,8 +1281,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // first frame: waiting); on the page a part turned on is left out of the frame until the driver has its variant
   // (variantComposite). FALLING_VARIANT stands apart, wanted alone
   // The parts a variant keeps, most first, when the one wanted does not build or is not compiled yet
-  // A supernova's part (SUPERNOVA_VARIANT) is built beside the neutron star it leaves, the echo and both: a traced disc
-  // or a pair's motion asked for with it is left out
+  // A supernova's part (SUPERNOVA_VARIANT), which a neighbour star's layers take too, is built beside the neutron star,
+  // the echo and both: a traced disc or a pair's motion asked for with it is left out
   const VARIANT_FALLBACK = [FALLING_VARIANT, SUPERNOVA_VARIANT + 6, SUPERNOVA_VARIANT + 4, SUPERNOVA_VARIANT + 2, SUPERNOVA_VARIANT, 15, 13, 14, 12, 7, 5, 6, 3, 4, 1, 2] as const
   // The variants a render starts before its first frame (startLarge), in the order the page's defaults first
   // draw them: the echo (the opening's blast lights the dust), the traced disc and the star, then those of more
@@ -1313,6 +1317,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   let supernovaPass: SupernovaPass | null = null
   let supernovaFailed = false
   let supernovaShown = false
+  // 1 where the composite reads its far layer through the holes' lens, 0 where the pass has bent its rays itself
+  let layersBent = 0
+  // A neighbour star's pass (donor_pass.ts), made by the first frame that shows one, and the view it is drawn by
+  let donorBuilds: DonorPrograms | null = null
+  let donorPass: DonorPass | null = null
+  let donorFailed = false
+  const donorView: SupernovaView = { width: 1, height: 1, axisX: 0, axisY: 0, focal: 1, x: 0, y: 0, z: 1, unit: 1, turn: [] }
+  // The two layers the composite's part reads now, the supernova's or the neighbour's
+  let layersShown: WebGLTexture | null = null
   // The blast's light round a pair (echoTable in blast_echo.ts, F13): a texel an angle and a distance round the
   // blast, how much later than its distance at c its light gets there, in 32-bit floats read between their
   // points. Its pass traces it while the echo is drawn round a pair, when the pair's shape it is traced for
@@ -1642,6 +1655,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // compile starts it (startPast in field_feedback.ts), and nothing waits for it
   function startLarge () {
     if (!supernovaBuilds && !supernovaPass && !supernovaFailed) supernovaBuilds = startSupernovaPrograms(gl)
+    if (!donorBuilds && !donorPass && !donorFailed) donorBuilds = startDonorPrograms(gl)
     for (const variant of VARIANT_ORDER) startVariant(variant)
     startOrbitFramed()
     for (const one of flowPrograms) startFlow(one)
@@ -1672,7 +1686,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     for (const build of photonBuilds) count(build)
     for (const build of echoSheetBuilds) count(build)
     for (const { build } of flowPrograms) count(build)
-    for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, echoFrontMarchBuild, echoFrontScatterBuild, nebulaBuilds?.reach ?? null, nebulaBuilds?.sky ?? null, ...Object.values(supernovaBuilds ?? {})]) count(build)
+    for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, echoFrontMarchBuild, echoFrontScatterBuild, nebulaBuilds?.reach ?? null, nebulaBuilds?.sky ?? null, ...Object.values(supernovaBuilds ?? {}), ...Object.values(donorBuilds ?? {})]) count(build)
     // and the variants of the field's step its frames take (expectSteps)
     return left + galaxy.waiting() + field.waiting(stepsExpected)
   }
@@ -3317,18 +3331,63 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     placeSky(c)
     supernovaPass.resize(width, height)
     const { view } = supernova
+    placeView(view, c, supernova.scale)
+    supernovaPass.draw(supernova.look, supernova.frame, view)
+    if (frame.dust.on > 0) supernovaPass.drawDust(frame.dust, c.colorLight, c.colorDust, view)
+    gl.viewport(0, 0, width, height)
+    showLayers(supernovaPass.layers())
+    layersBent = 1
+    supernovaShown = true
+  }
+
+  // Where the picture's camera stands to what is drawn at the hole's place, seen `scale` times larger than at the depth
+  // the camera rests at
+  function placeView (view: SupernovaView, c: CompositeSettings, scale: number) {
     const zoom = own.layerZoom
     view.width = width
     view.height = height
     view.axisX = (own.layerZoomX + (skyCamera[0] - own.layerZoomX) * zoom) * ratio
     view.axisY = (own.layerZoomY + (skyCamera[1] - own.layerZoomY) * zoom) * ratio
     view.focal = skyCamera[2] * zoom * ratio
-    view.x = (c.centerX - skyCamera[0]) / supernova.scale
-    view.y = (c.centerY - skyCamera[1]) / supernova.scale
-    view.z = skyCamera[2] / supernova.scale
-    supernovaPass.draw(supernova.look, supernova.frame, view)
-    if (frame.dust.on > 0) supernovaPass.drawDust(frame.dust, c.colorLight, c.colorDust, view)
+    view.x = (c.centerX - skyCamera[0]) / scale
+    view.y = (c.centerY - skyCamera[1]) / scale
+    view.z = skyCamera[2] / scale
+  }
+
+  function showLayers (layers: WebGLTexture | null) {
+    if (layers === layersShown) return
+    layersShown = layers
+    gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.supernovaLayers)
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, layers)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  }
+
+  // A neighbour star's two layers for the frame (donor_pass.ts), made and waited for as a supernova's are, after which it is
+  // asked: a frame that shows a blast leaves the neighbour out, whose layers' place the blast's take. Leaves the screen bound
+  function prepareDonor (frame: FrameInput) {
+    const { donor, composite: c } = frame
+    if (donor.on === 0 || supernovaShown || c.fallU > 0 || donorFailed) return
+    if (!donorPass) {
+      const started = !donorBuilds
+      donorBuilds ??= startDonorPrograms(gl)
+      if (!whole && (started || !Object.values(donorBuilds).every(build => programDone(gl, build, parallelCompile)))) {
+        leftOut++
+        return
+      }
+      donorPass = createDonorPass(gl, donorBuilds)
+      donorBuilds = null
+      if (!donorPass) {
+        donorFailed = true
+        return
+      }
+    }
+    placeSky(c)
+    donorPass.resize(width, height)
+    placeView(donorView, c, donor.scale)
+    donorPass.draw(donor, donorView)
     gl.viewport(0, 0, width, height)
+    showLayers(donorPass.layers())
+    layersBent = 0
     supernovaShown = true
   }
 
@@ -3565,6 +3624,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // The exposure dims the screen's numbers by its share, so the light they stand for by its power the gamma: the
     // composite works in light (F22)
     setUniform1f(gl, u.exposure, settings.exposure ** SCREEN_GAMMA)
+    if (supernovaShown) setUniform1f(gl, u.layersBent, layersBent)
     setUniform1f(gl, u.lightRadius, settings.lightRadius * ratio)
     setUniform1f(gl, u.lightWidth, Math.max(settings.lightWidth * ratio, 1))
     setUniform1f(gl, u.lightPowerNow, settings.lightPowerNow)
@@ -4143,6 +4203,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const bloomed = frame.bloom.strength > 0
     const finished = bloomed || frame.grade.on
     prepareSupernova(frame)
+    prepareDonor(frame)
     prepareEcho(frame.composite)
     prepareNebula(frame.composite)
     if (!galaxy.draw(frame.galaxy, whole > 0, width, height, ratio, own.layerZoom, own.layerZoomX, own.layerZoomY, 1 / trailCarried(own.trailOwed))) leftOut++
@@ -4649,6 +4710,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     galaxy.dispose()
     supernovaPass?.dispose()
     for (const build of Object.values(supernovaBuilds ?? {})) dropProgram(gl, build)
+    donorPass?.dispose()
+    for (const build of Object.values(donorBuilds ?? {})) dropProgram(gl, build)
     for (const cube of nebulaCubes) gl.deleteTexture(cube)
     dropProgram(gl, nebulaBuilds?.reach ?? null)
     dropProgram(gl, nebulaBuilds?.sky ?? null)

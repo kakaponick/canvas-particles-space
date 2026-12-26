@@ -64,6 +64,7 @@ export const shaderTexts = m => ({
   'flow program': m.line_shaders.flowVertexShaderSource,
   'photon program': m.photon_program.photonVertexShaderSource,
   'supernova knots': m.supernova_knots.supernovaKnotVertex,
+  'neighbour star': m.donor_glsl.donorFragment,
   // The light time's table, which the step will join after BEHIND_GLSL (F43), whose angleOf it takes
   'light time': '#version 300 es\n' + m.webgl_shaders.BEHIND_GLSL + m.light_time.LIGHT_TIME_GLSL
 })
@@ -3436,6 +3437,18 @@ export function mirrorRows (m) {
       inputs: each({ x: [0.99, 0.95, 0.9, 0.8, 0.7, 0.62, 0.6, 0.59, 0.5, 0.4, 0.3, 0.2, 0.15, 0.1, 0.07] }),
       // Its power and its logarithm in a card's floats
       tolerance: 0.00002
+    },
+    {
+      name: 'well',
+      law: 'Roche\'s potential of a close pair, whose surface through the first point a neighbour that spills over fills',
+      sides: [
+        glsl('neighbour star', 'well', { run: 'float w = well(vec3(x, y, z));', gives: ['w'], uniforms: ({ share }) => ({ u_dnPair: [share, 0, 0, 0] }) }),
+        ts('donor.ts', 'rocheWell', ({ x, y, z, share }) => [m.donor.rocheWell(x, y, z, share)])
+      ],
+      // Round the neighbour, over the saddle and beside the body fed, for a light neighbour and a heavy one
+      inputs: each({ x: [0.1, 0.537, 0.7, 1.35], y: [0.01, -0.3], z: [0.02, 0.25], share: [0.05, 0.41, 0.8] }),
+      // Two roots and a square in a card's floats
+      tolerance: 0.000002
     }
   ])
 }

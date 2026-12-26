@@ -1,8 +1,8 @@
-// О чём стучат мёртвые звёзды, clip 3 of films/dead_stars/dead_stars.json: where it came from. A giant, a black body at a
-// red supergiant's 3500 K; its shells and its iron core, a diagram laid on it; the core falling in; the blast, whose
-// matter flies straight out.
+// О чём стучат мёртвые звёзды, clip 3 of films/dead_stars/dead_stars.json: where it came from. A giant, the scene's
+// star before its blast; its shells and its iron core, a diagram laid on it; the core falling in; the shock breaking out,
+// the ball it leaves, and the clear gas with the neutron star in it, the days counted above.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/dead_stars/clips/03_collapse.js out.jpg -
-/* global film, set, to, wait, shot, caption, draw, blast, mark, now, at, meanwhile, input, speak */
+/* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, input, speak */
 const LINES = {
   giant: 'А начиналось всё со звезды-гиганта. Когда в её ядре кончилось топливо, ядро за доли секунды рухнуло внутрь, а всё, что было снаружи, унёс взрыв сверхновой.'
 }
@@ -53,49 +53,55 @@ const AFAR = { blackHoleSize: 3, skySize: 1920, fieldLineWidth: 1 }
 // the camera, 180 left, 270 toward it) as the film starts
 const turning = (rate, from = 0) => set({ neutronTurn: rate, neutronPhase: (from + 180) % 360 - 180 })
 // ---- end of the kit ----
-// The giant is the scene's star drawn 11 shadow radii out and cool; no true scale: its core is a hundred thousandth of it
-const GIANT = 11
+// The giant is the scene's own star before its blast (Exploding Star), GIANT of the frame's width across its radius: no
+// true scale, its core is a hundred thousandth of it
+const GIANT = 0.3
+// A length drawn on the giant is in the hole's radii, 0.03 of the width each
+const RADII = GIANT / 0.03
 const START = 0.3
 const CORE = START + heard('giant', 'ядре', 0.32) - 0.5
 const FALL = START + heard('giant', 'рухнуло', 0.6) - 0.1
 const BURST = START + heard('giant', 'внутрь', 0.62) + 0.7
 const END = START + long('giant') + 0.9
-// What is thrown out: three flows of matter crossing at the star, a ball of it, every piece
-// going straight out at one speed
-const ejecta = (slot, tilt, life, color) => ({
-  [`flow${slot}`]: 0, [`flow${slot}Count`]: 9000, [`flow${slot}From`]: 1.6, [`flow${slot}To`]: 75, [`flow${slot}Spread`]: 1, [`flow${slot}Swirl`]: 0, [`flow${slot}Life`]: life, [`flow${slot}Fall`]: 1,
-  [`flow${slot}Trail`]: 0.07, [`flow${slot}Size`]: 2.4, [`flow${slot}Tilt`]: tilt, [`flow${slot}Thick`]: 0.8, [`flow${slot}Bell`]: 1, [`flow${slot}Color`]: color
-})
+const smooth = u => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v) }
+// The Blast Clock's steps once the core has gone, as [its value, the seconds it takes]: the shock breaking out through the
+// star's face, a third of a day long, then the ball it leaves, its cooling, and the clear gas lit from inside
+const BREAKS = 0.6
+const CLOCK = [[0.026, BREAKS], [0.9, 0.8], [2.4, 0.65], [3.7, END - BURST - BREAKS - 1.45]]
+// The clock's own seconds in the star's days, by its default pace (supernovaDays)
+const days = clock => 13.2 * Math.expm1(clock / 1.1)
 film({
   size: 'vertical', fps: 60, seed: 9, warmup: 0,
   settings: {
     fieldEnabled: false, ringEnabled: false, lensingAbsorption: 0, blackHoleSize: 3, blackHoleY: 0.42, blackHoleSpin: 0, cameraYaw: 0, cameraPitch: 0, cameraFloat: 0,
-    neutronStar: 0.7, gradeSaturation: 1.7, neutronSurface: GIANT, neutronHeat: 4000, neutronCaps: 1, neutronSpot: 0, neutronTurn: 0.05,
-    ...ejecta('A', 0, 2.6, '#ff6a30'), ...ejecta('B', 60, 2.1, '#ffc48a'), ...ejecta('C', 120, 3.1, '#ffe6cc'), flowDimmest: 0.05,
-    glarePeak: 14, glareRadius: 0.3, glareDecay: 0.2, lightWidth: 0.012,
-    starsBrightness: 1.2, starDensity: 0.3, starsTwinkle: 0, bloom: 2.2, bloomThreshold: 0.35, filmGrain: 0.03
+    supernova: 1, star: 1, starRadiusStart: 0, starRadiusGrowth: GIANT, supernovaSize: 0.6, supernovaGrowth: 0.35, lensingEnabled: false, cameraZoom: 1.1,
+    // The flash of the blast's own clock, its light front and its dust are another picture's
+    lightPower: 0, echoPower: 0, dustShock: 0, waveRefraction: 0, glarePeak: 0, cameraKick: 0, shakeAmount: 0,
+    // What is left: the star of the next clips, its heat held where the engine holds the flash's, since a bluer light over
+    // the orange gas reads lilac
+    neutronStar: 1.6, neutronSurface: 1.6, neutronHeat: 12000, neutronCaps: 1.4, neutronTurn: 0.3,
+    starsBrightness: 1.2, starDensity: 0.3, starsTwinkle: 0, filmGrain: 0.03
   }
 })
-meanwhile(() => { to({ cameraZoom: 1.12 }, FALL) })
-// The heat's own slider steps by a thousand; a track does not
-at(1 / 60, () => { set({ neutronHeat: 3500 }) })
-// The shells from the outside in, each a circle laid on the star; at the fall the core goes first and each shell after it
-const shells = [[7.6, '#e8893a'], [5.6, '#f0b04c'], [4, '#cfd3c0'], [2.7, '#7da3d6'], [1.5, '#fff6e2']]
-// Over the scene's star, too pale at this heat for a red giant's picture, its colour and its darker limb
-draw({ kind: 'circle', center: { hole: [0, 0.8] }, radius: 11.95, color: '#a8300f', fill: '#ffa552', fillTo: '#a8300f', fillOpacity: 1, width: 0.0004, opacity: 0.88, glow: 0.05, fade: 0 }, BURST)
+// The camera comes a little closer while the core gives way, and draws back from the blast
+meanwhile(() => { to({ cameraZoom: 1.2 }, FALL); to({ cameraZoom: 1.28 }, BURST - FALL, 'in'); to({ cameraZoom: 1 }, END - BURST) })
+// The cut into the star: its dark lip, then the shells from the outside in, each lit from the middle; at the fall the
+// core goes first and each shell after it. Its middle stands where the giant's face does, a little over the hole's place
+const shells = [[0.645, '#3a1206', '#3a1206'], [0.62, '#ff9a4a', '#a83a12'], [0.46, '#ffd070', '#d0801e'], [0.33, '#fbf0cc', '#c3b27a'], [0.22, '#b4d2f5', '#5a80b8'], [0.12, '#fffaf0', '#ffe3a6']]
+const MIDDLE = 0.6
 shot('a giant and its core', () => {
   at(CORE, () => {
-    shells.forEach(([radius, color], i) => {
+    shells.forEach(([share, lit, color], i) => {
       const core = i === shells.length - 1
       const late = (shells.length - 1 - i) * 0.08
-      draw({ kind: 'circle', center: { hole: [0, 0.8] }, radius: 'r', color, fill: color, fillOpacity: 1, width: 0.0004, opacity: 'on', fade: 0, ...(core ? { glow: 0.03 } : {}),
+      draw({ kind: 'circle', center: { hole: [0, MIDDLE] }, radius: 'r', color, fill: lit, fillTo: color, fillOpacity: 1, width: 0.0004, opacity: 'on', fade: 0, ...(core ? { glow: 0.03 } : {}),
         values: {
-          r: s => radius * (1 - (core ? 0.9 : 0.16) * Math.min(1, Math.max(0, (s - (FALL - CORE) - late) / 0.45)) ** 2),
-          on: s => Math.min(1, Math.max(0, (s - i * 0.12) / 0.5)) * (s < BURST - CORE ? 1 : 0)
-        } }, BURST - CORE + 0.05)
+          r: s => RADII * share * (1 - (core ? 0.9 : 0.16) * Math.min(1, Math.max(0, (s - (FALL - CORE) - late) / 0.45)) ** 2),
+          on: s => Math.min(1, Math.max(0, (s - i * 0.12) / 0.5)) * (1 - smooth((s - (BURST - CORE) + 0.12) / 0.12))
+        } }, BURST - CORE + 0.02)
     })
-    draw({ kind: 'line', points: [{ hole: [0, -0.9] }, { hole: [0, -8.3] }], color: '#1a1008', width: 0.003, draw: 0.4, fade: 0.3 }, FALL - now() - 0.1)
-    caption('железное ядро', FALL - now() - 0.1, { at: { hole: [0, -9.2] }, font: 'unbounded', size: 0.032, weight: 600, color: INK, fade: 0.3, plate: 0.55 })
+    draw({ kind: 'line', points: [{ hole: [0, MIDDLE - 0.13 * RADII] }, { hole: [0, MIDDLE - 0.72 * RADII] }], color: '#1a1008', width: 0.003, draw: 0.4, fade: 0.3 }, FALL - now() - 0.1)
+    caption('железное ядро', FALL - now() - 0.1, { at: { hole: [0, MIDDLE - 0.8 * RADII] }, font: 'unbounded', size: 0.032, weight: 600, color: INK, fade: 0.3, plate: 0.55 })
   })
   at(START, () => { small('звезда-гигант · от 8 масс Солнца', CORE - START + 1.6, { at: [0.5, 0.135], color: WARM, size: 0.038 }) })
   wait(START)
@@ -103,10 +109,18 @@ shot('a giant and its core', () => {
   until(BURST)
 })
 shot('the blast', () => {
+  meanwhile(() => { for (const [clock, seconds] of CLOCK) to({ blast: clock }, seconds, 'linear') })
+  wait(BREAKS)
   mark('blast')
-  set({ neutronStar: 0, gradeSaturation: 1, neutronSurface: 1.6, neutronHeat: 1000000, neutronCaps: 3 })
-  blast(END - BURST)
-  meanwhile(() => { set({ flowA: 3, flowB: 3, flowC: 2.4 }); wait(0.9); to({ flowA: 0.35, flowB: 0.2, flowC: 0.35 }, END - BURST - 0.9, 'out') })
-  meanwhile(() => { wait(0.45); to({ neutronStar: 1 }, 0.6) })
+  small('после взрыва: день #{day:0}', END - now() - 0.1, { at: [0.5, 0.135], size: 0.038, color: INK, plate: 'auto', values: { day: s => {
+    let clock = CLOCK[0][0]
+    let left = s
+    for (const [next, seconds] of CLOCK.slice(1)) {
+      if (left <= seconds) return Math.max(1, days(clock + (next - clock) * left / seconds))
+      left -= seconds
+      clock = next
+    }
+    return days(clock)
+  } } })
   until(END)
 })

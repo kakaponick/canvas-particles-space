@@ -110,7 +110,9 @@ export const VOLUME_UNITS = {
   // falling camera reads, and the photons' table no composite does
   gasLight: TEXTURE_UNITS.photons,
   // The turbulence a supernova's ejecta and the dust round it are cut from (supernova_pass.ts), which their marches alone read
-  supernova: TEXTURE_UNITS.flashDelay
+  supernova: TEXTURE_UNITS.flashDelay,
+  // The same turbulence as a close pair's gas and its neighbour's face are cut from (donor_pass.ts), which its march alone reads
+  donor: TEXTURE_UNITS.lightTime
 } as const
 export const ARRAY_UNITS = {
   // How far the light of each of the nebula's stars goes, a layer to a star (nebula_map.ts), which its cubes are laid from
@@ -128,7 +130,8 @@ export const ARRAY_UNITS = {
   galaxyMap: TEXTURE_UNITS.echoSheet,
   galaxyShade: TEXTURE_UNITS.clockTable,
   galaxyLight: TEXTURE_UNITS.echoGrid,
-  // A supernova's light behind its middle and before it (supernova_pass.ts), which the composite reads, and the maps
+  // A supernova's light behind its middle and before it (supernova_pass.ts), or a close pair's behind the body fed and
+  // before it (donor_pass.ts), whichever the frame shows (showLayers of particle_renderer.ts), which the composite reads, and the maps
   // of its knots, which their own program alone reads
   supernovaLayers: TEXTURE_UNITS.fresh,
   supernovaKnots: TEXTURE_UNITS.freshFront

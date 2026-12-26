@@ -78,9 +78,10 @@ One law each, popular science in Russian, each with a frame of its own (the grad
   camera sees, the other pole named by a line to it; then its light goes out and a hole stands on black,
   shown by a dense sky alone (no field).
 
-- `dead_stars/dead_stars.json`: a pulsar's life as a vertical reel: its beams over the Earth (craft/recipes.md), a blast
-  whose matter is three flows thrown out, a core that spins up as it shrinks, a star fed by its neighbour through a disc,
-  the Voyagers' map of fourteen pulsars at their true places; `sound.mjs` makes each pulsar's knock at its own rate.
+- `dead_stars/dead_stars.json`: a pulsar's life as a vertical reel: its beams over the Earth (craft/recipes.md), a
+  supernova from its giant to the neutron star in its clear gas in four seconds (knobs/supernova.md), a core that spins up
+  as it shrinks, a star fed by its neighbour through a disc (knobs/neighbour-star.md), the Voyagers' map of fourteen
+  pulsars at their true places; `sound.mjs` makes each pulsar's knock at its own rate.
 
 The Ray Traced lens and spin:
 

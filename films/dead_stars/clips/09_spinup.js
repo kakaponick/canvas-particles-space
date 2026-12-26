@@ -61,18 +61,18 @@ const OURS = MILL + heard('mill', 'Скорее', 0.62) - 0.1
 const END = MILL + long('mill') + 1.6
 const DEG = Math.PI / 180
 const smooth = u => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v) }
-// The pair seen 62 degrees off its axis, the neighbour 52 degrees round (donor.py draws it so): the distance between
-// them in the star's radii, the inner Lagrange point 0.537 of it, and the camera's from the star
+// The pair seen 62 degrees off its axis, the neighbour going round behind the pulsar from 47 degrees to 61: the distance
+// between them and the camera's from the star, in the star's radii as the hole's size counts them
 const LEAN = 62
-const PLACE = 52
-const APART = 23
-const POINT = 12.35
-const FAR = 960 / (0.026 * 1080)
-const see = (x, y) => {
-  const a = x * Math.cos(PLACE * DEG) - y * Math.sin(PLACE * DEG)
-  const b = x * Math.sin(PLACE * DEG) + y * Math.cos(PLACE * DEG)
-  const near = FAR / (FAR + b * Math.sin(LEAN * DEG))
-  return [a * near, b * Math.cos(LEAN * DEG) * near]
+const PLACE = s => 47 + 14 * s / END
+const APART = 33
+const FAR = 960 / (0.023 * 1080)
+// Where a place in the pair's plane is seen, `x` toward the neighbour and `up` along the axis
+const see = (x, up, place) => {
+  const a = x * Math.cos(place * DEG)
+  const b = x * Math.sin(place * DEG)
+  const near = FAR / (FAR + b * Math.sin(LEAN * DEG) - up * Math.cos(LEAN * DEG))
+  return [a * near, (b * Math.cos(LEAN * DEG) + up * Math.sin(LEAN * DEG)) * near]
 }
 // The counter, and the note: from a young pulsar's thirty turns to 716, by equal shares of the note's height
 const LOW = 30
@@ -87,41 +87,39 @@ const pace = s => s < LIT ? 0.12 * (1.5 / 0.12) ** smooth((s - RISE) / (TOP - RI
 film({
   size: 'vertical', fps: 60, seed: 5, warmup: 0,
   settings: {
-    ...STAR, blackHoleSize: 2.6, blackHoleX: 0.42, blackHoleY: 0.46, spinTilt: LEAN, neutronTilt: TILT,
-    // The disc, by Kepler's law, hotter inward
-    flowA: 2.1, flowACount: 24000, flowAFrom: 5.6, flowATo: 4.8, flowASpread: 5.4, flowASwirl: 1.1, flowALife: 14, flowATrail: 0.45, flowASize: 1.4, flowAThick: 0.03, flowAColor: '#ff9448',
-    flowB: 2.2, flowBCount: 8000, flowBFrom: 3.4, flowBTo: 1.9, flowBSpread: 1.6, flowBSwirl: 1.1, flowBLife: 6, flowBTrail: 0.2, flowBSize: 1.5, flowBThick: 0.03, flowBColor: '#ffe9cf',
-    // The stream from the inner Lagrange point: one arm, along which every grain falls (donor.py's path)
-    flowC: 4, flowCCount: 4000, flowCFrom: POINT, flowCTo: 4, flowCSpread: 0.6, flowCSwirl: 2.2, flowCLife: 1.6, flowCTrail: 0.3, flowCSize: 2, flowCThick: 0.01, flowCArms: 1, flowCArmWidth: 0.01, flowCColor: '#fff0d8', flowArmTurn: PLACE,
-    flowDimmest: 0.15
+    ...STAR, blackHoleSize: 2.3, blackHoleX: 0.385, blackHoleY: 0.46, spinTilt: LEAN, neutronTilt: TILT,
+    // The neighbour, its stream, the disc and what falls on the poles, which bloom little: the disc's own light is the picture
+    donor: 1, donorApart: APART, donorMass: 0.7, donorHeat: 4100, donorHeated: 4500, donorDiscInner: 3.6, donorFlow: 2,
+    bloom: 1.2, bloomThreshold: 0.6,
+    // At nature's full bend a second image of the neighbour stands at the pulsar's other rim, a stain to who does not know it
+    lensingFormed: 0.6
   }
 })
-meanwhile(() => { drive({ neutronTurn: pace }, END) })
+meanwhile(() => { drive({ neutronTurn: pace, donorTurn: PLACE }, END) })
 
 shot('gas from a neighbour', () => {
-  const [x, y] = see(APART, 0)
-  draw({ kind: 'image', src: 'films/dead_stars/donor.png', center: { hole: [x, y] }, width: 0.92 * APART * FAR / (FAR + APART * Math.sin(PLACE * DEG) * Math.sin(LEAN * DEG)), opacity: 'on', fade: 0, values: { on: s => 1 - smooth((s - TOP + 0.6) / 0.8) } }, END)
   const ask = START + heard('donor', '716', 0.16) - 0.1
   at(ask, () => { fact('*{716} — откуда?', START + heard('donor', 'Такой', 0.45) - ask - 0.1, { size: 0.056 }) })
   const gas = START + heard('donor', 'соседки', 0.82) - 0.5
   at(START + heard('donor', 'Такой', 0.45), () => { small('пульсар', MILL - now() + 0.4, { at: { hole: [-3, -5.2] }, size: 0.036, color: INK, plate: 'auto' }) })
-  at(gas, () => { small('звезда-соседка', MILL - gas - 0.05, { at: { hole: [x - 2, y + 10] }, size: 0.036, color: WARM }) })
+  const [x, y] = see(APART, 0.4 * APART, PLACE(gas))
+  at(gas, () => { small('звезда-соседка', MILL - gas - 0.05, { at: { hole: [x - 1, y - 0.6] }, size: 0.036, color: WARM }) })
   wait(START)
   say('donor')
   until(MILL)
 })
 shot('the stream spins it up', () => {
   mark('spinup')
-  meanwhile(() => { wait(0.4); to({ cameraZoom: 2.7 }, TOP - now() - 0.2) })
+  meanwhile(() => { wait(0.4); to({ cameraZoom: 3, blackHoleX: 0.46 }, TOP - now() - 0.2) })
   fact('*{#{turns:0}}', END - MILL - 0.05, { size: 0.12, at: [0.5, 0.163], plate: 'auto', values: { turns: s => turns(MILL + s) } })
   small('оборотов в секунду', END - MILL - 0.05, { at: [0.5, 0.218], size: 0.042, color: INK, plate: 'auto' })
   say('mill')
-  // The neighbour's gas runs out, and the beams come on
-  at(TOP - 0.5, () => { to({ flowA: 0, flowB: 0, flowC: 0 }, 0.7) })
+  // The neighbour's gas runs out, nothing heats its near side any more, and the beams come on
+  at(TOP - 0.5, () => { to({ donorStream: 0, donorDisc: 0, donorFall: 0, donorHeated: 0 }, 0.7) })
   at(LIT, () => {
     mark('radio')
     set({ ...BEAMS, neutronBeam: 0, fieldLineLength: 9, fieldLineFeet: 3, fieldLineCount: 8, fieldLineColor: '#86a8e8' })
-    meanwhile(() => { to({ neutronBeam: BEAMS.neutronBeam, fieldLines: 1.3 }, 0.4) })
+    meanwhile(() => { to({ neutronBeam: BEAMS.neutronBeam, fieldLines: 1.3, bloom: 2, bloomThreshold: 0.4 }, 0.4) })
   })
   until(END)
 })

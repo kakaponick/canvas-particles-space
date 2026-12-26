@@ -49,6 +49,8 @@ import * as pulsar_beam from '../../src/lib/pulsar_beam'
 import * as step_laws from '../../src/lib/step_laws'
 import * as supernova from '../../src/lib/supernova'
 import * as supernova_knots from '../../src/lib/supernova_knots'
+import * as donor from '../../src/lib/donor'
+import * as donor_glsl from '../../src/lib/donor_glsl'
 import * as step_kerr from '../../src/lib/step_kerr'
 import * as tidal_debris from '../../src/lib/tidal_debris'
 import * as units from '../../src/lib/units'
@@ -58,7 +60,7 @@ import { gapsOf, mirrorRows, shaderTexts } from '../mirrors/rows.mjs'
 import { floatProgram } from './glsl'
 
 // The scene's modules the rows read, each under its own name, as scripts/laws.mjs hands them to a law
-const m = { particle_store, supernova, supernova_knots, base_speed, black_body, blast_echo, blast_echo_moving, camera_pose, camera_wave, companion, composite_shader, disc_heat, disc_kerr, disc_trace, falling_camera, falling_spin, field_step, flows, galaxy, galaxy_shaders, gas_light, kerr_orbit, kerr_shadow, kerr_trace, lens_trace, light_front, light_time, line_shaders, magnetosphere, magnetosphere_table, marks_program, merger_ring, orbit_age, orbiters, pair_clock, pair_metric, particle_simulation, photon_program, photons, pulsar_beam, ray_image, ring_modes, sheet_kerr, sheet_marks, shift_light, space_grid, star_surface, step_kerr, step_laws, tidal_debris, units, webgl_shaders }
+const m = { particle_store, supernova, supernova_knots, donor, donor_glsl, base_speed, black_body, blast_echo, blast_echo_moving, camera_pose, camera_wave, companion, composite_shader, disc_heat, disc_kerr, disc_trace, falling_camera, falling_spin, field_step, flows, galaxy, galaxy_shaders, gas_light, kerr_orbit, kerr_shadow, kerr_trace, lens_trace, light_front, light_time, line_shaders, magnetosphere, magnetosphere_table, marks_program, merger_ring, orbit_age, orbiters, pair_clock, pair_metric, particle_simulation, photon_program, photons, pulsar_beam, ray_image, ring_modes, sheet_kerr, sheet_marks, shift_light, space_grid, star_surface, step_kerr, step_laws, tidal_debris, units, webgl_shaders }
 
 /**
  * Runs the rows named (all of them when none is) on the card of `gl` and returns for each what it found:
