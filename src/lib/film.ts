@@ -21,10 +21,11 @@ import { POWERS_BODIES, POWERS_ROLES, applyPowers, planPowers, readPowers, type 
 import { CHUNK_TIMING, PLATFORM_ROOM, chunkSpeech, timeChunks, type SpokenWord, type SubtitleChunk } from './speech_chunks'
 import { PLATFORM_NAMES, PLATFORMS, freeMiddle, type PlatformName } from './platform_zones'
 import {
-  COLORS, FILMED_KEYS, NO_CURSOR, SETTING_KEYS, SHAPES, SLIDERS, TEXTS, TOGGLES, asBoolean, asChoice, asColor, asNumber, asShape, asText, clamp, fail, findPreset,
+  COLORS, FILMED_KEYS, NO_CURSOR, SETTING_KEYS, SHAPES, SLIDERS, SYSTEMS, TEXTS, TOGGLES, asBoolean, asChoice, asColor, asNumber, asShape, asSystem, asText, clamp, fail, findPreset,
   parseSettings, refuseCursor, unknownKey, type Clamped, type Patch
 } from './agent_values'
 import { note, type PlanNote } from './plan_notes'
+import { systemWords } from './system_words'
 import { inertThroughout, needsOf, type Inert } from './setting_gates'
 import { noteDescent } from './film_descent'
 
@@ -646,7 +647,7 @@ function readKeyframes (where: string, source: unknown, duration: number, read: 
 function readTracks (source: unknown, duration: number, notes: PlanNote[], attempt: Attempt): FilmTrack[] {
   if (source === undefined) return []
   if (!isObject(source)) fail('tracks take an object: { settingKey: [[seconds, value], ...] }')
-  const known = [...Object.keys(SLIDERS), ...TRACK_SWITCHES, ...Object.keys(COLORS), ...Object.keys(SHAPES), ...Object.keys(TEXTS), 'backgroundR', 'backgroundG', 'backgroundB']
+  const known = [...Object.keys(SLIDERS), ...TRACK_SWITCHES, ...Object.keys(COLORS), ...Object.keys(SHAPES), ...Object.keys(SYSTEMS), ...Object.keys(TEXTS), 'backgroundR', 'backgroundG', 'backgroundB']
   const readTrack = (key: string, keyframes: unknown): FilmTrack => {
     const slider = SLIDERS[key]
     // A choice switches at a key's second to the option named there
@@ -681,11 +682,11 @@ function readTracks (source: unknown, duration: number, notes: PlanNote[], attem
       })
       return { key, target: 'settings' as const, color: false, toggle: true, words, ...keys }
     }
-    // Words switch at a key's second to the words written there
-    if (key in TEXTS) {
+    // Words, and a list of bodies, switch at a key's second to those written there
+    if (key in TEXTS || key in SYSTEMS) {
       const words: string[] = []
       const keys = readKeyframes(`tracks.${key}`, keyframes, duration, value => {
-        const text = asText(key, value, `tracks.${key}`)
+        const text = key in SYSTEMS ? asSystem(`tracks.${key}`, value) : asText(key, value, `tracks.${key}`)
         const at = words.indexOf(text)
         if (at >= 0) return at
         words.push(text)
@@ -1912,7 +1913,7 @@ function noteSeam (plan: FilmPlan, own: Patch) {
   const end = plan.frames / plan.fps
   const at = `${seconds(end)} s`
   const word = (track: FilmTrack, value: number) => track.words
-    ? shapeWords(track.words[value])
+    ? textWords(track.key, track.words[value])
     : track.choice
       ? JSON.stringify(SLIDERS[track.key].options?.[value] ?? String(value))
       : track.toggle
@@ -1959,6 +1960,9 @@ function noteSeam (plan: FilmPlan, own: Patch) {
     ['nebula', ever('nebula', value => value > 0) && ever('nebulaDrift', value => value !== 0), 'the clouds drift']
   ]
   for (const [key, on, what] of turning) if (on) notes.push(note('loop', key, `loop: ${key} ${most(key)}: ${what} ${clock}`))
+  const systems = [settings.starSystem, ...plan.tracks.filter(track => track.key === 'starSystem').flatMap(track => track.words ?? [])]
+  const flying = systems.find(list => list !== '')
+  if (flying !== undefined && ever('systemSpeed', value => value !== 0)) notes.push(note('loop', 'starSystem', `loop: starSystem ${systemWords(flying)}: its bodies go round ${clock}`))
   // A shape's particles circle their places on that clock too; at one pace a whole number of turns comes round
   if (ever('shape', value => value > 0) && ever('shapeStir', value => value > 0) && ever('shapeStirRate', value => value > 0)) {
     const rate = settings.shapeStirRate
@@ -1986,9 +1990,12 @@ const shapeWords = (shape: string | undefined) => {
   return JSON.stringify(text.length > SHAPE_WORDS ? text.slice(0, SHAPE_WORDS) + '…' : text)
 }
 
+// A track's text as a line names it: a shape or a title quoted, a star system by its bodies
+const textWords = (key: string, text: string | undefined) => key in SYSTEMS ? systemWords(text ?? '') : shapeWords(text)
+
 function trackWords (track: FilmTrack) {
   const word = (value: number) => track.words
-    ? shapeWords(track.words[value])
+    ? textWords(track.key, track.words[value])
     : track.choice
       ? JSON.stringify(SLIDERS[track.key].options?.[value] ?? String(value))
       : track.toggle
@@ -2191,8 +2198,8 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              the same seed whose next step is the first frame. The film mode plays it round.
                              Check names what breaks the seam: a track, layer, speed or fade that ends where
                              it did not start, what turns on the scene's own clock (cameraFloat, cameraSpin, a
-                             second hole, orbiting stars). In a reel a looping clip plays once,
-                             unless the reel is that one clip shown whole, which the film mode plays round
+                             second hole, orbiting stars, a star system). In a reel a looping clip plays
+                             once, unless the reel is that one clip shown whole, which the film mode plays round
   "tracks": { "blackHoleSize": [[0, 6], [4, 14], [9, 14, "linear"]] },
                              keyframes [seconds, value, ease?] for any numeric setting;
                              ease is how the value arrives: ease (default) | linear | in | out | hold.
@@ -2205,8 +2212,9 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              A switch takes true or false and flips at its second; a colour (describe lists
                              them) takes '#rrggbb' and moves channel by channel; a shape of the field
                              (shapeA, shapeB) takes its text and switches at its second, and shapeMorph moves
-                             between the two; a choice (titleEntrance, titleExit) takes its option's name and
-                             the title's words (titleText) their text, and switch at their seconds.
+                             between the two; a choice (titleEntrance, titleExit) takes its option's name,
+                             the title's words (titleText) their text and a star system (starSystem) its
+                             list of bodies, and switch at their seconds.
                              What plays out in time is a track too, each read off its own number.
                              "blast": the Blast Clock, seconds since a star exploded at the black hole, 0 =
                              none: [[14, 0], [44, 30, "linear"]] plays thirty seconds of it from second 14: the
@@ -2459,6 +2467,13 @@ Recipes
   Lens made visible:       "settings": { "gridSky": 0.5 }
   Stars on tight orbits:   "settings": { "orbitCount": 12, "orbitEccentricity": 0.7, "orbitTrail": 10 }
                            (eccentric orbits swing fast past the hole and slow far out, as S2 does round Sgr A*)
+  A star and its planet:   "settings": { "starSystem": [
+                             { "name": "Sun", "mass": 0.3, "radius": 0.35, "closest": 6, "tilt": 60, "heat": 5800 },
+                             { "name": "Earth", "round": "Sun", "mass": 0.0015, "radius": 0.1, "closest": 0.7, "tilt": 60 }] }
+                           (they pull each other and the hole, so bodies laid too near throw each other out: before
+                           you add a planet, a moon or a flyby, or switch the list along the film, read
+                           .claude/skills/space-scene/references/knobs/star-system.md, whose dry run tells what
+                           becomes of every body with no picture)
   Two black holes merging: "settings": { "companionSize": 0.7, "gridSheet": 0.5 },
                            "tracks": { "companionDistance": [[0, 9], [10, 0, "in"]] }
   Slow motion at a moment: "speed": [[0, 1], [4, 1], [5, 0.15], [8, 0.15], [9, 1]]

@@ -5,9 +5,11 @@ import type { ParticleColor, ParticleState } from '../store/particle_store'
 import { FILM_SETTING_KEYS, SIMULATION_SETTING_KEYS, isHexColor } from './simulation_presets'
 import {
   CURSOR_SETTING_KEYS, DEVICE_SETTING_KEYS, RENDER_SCALE_LEAST, RENDER_SCALE_MOST, RENDER_SCALE_STEP, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS, SIMULATION_TEXT_SPECS,
-  type SimulationColorSpec, type SimulationSettingSpec, type SimulationShapeSpec, type SimulationSwitchKey, type SimulationTextSpec
+  SIMULATION_SYSTEM_SPECS, type SimulationColorSpec, type SimulationSettingSpec, type SimulationShapeSpec, type SimulationSwitchKey, type SimulationSystemSpec,
+  type SimulationTextSpec
 } from './simulation_specs'
 import { readShapeSpec, shapeOrField } from './shape_spec'
+import { starSystemText } from './star_system'
 import { FRAME_RATE_CAP_MAX, FRAME_RATE_CAP_MIN } from './particle_simulation'
 
 export type Patch = Record<string, unknown>
@@ -19,6 +21,8 @@ export const sliderName = (spec: SimulationSettingSpec | SimulationColorSpec) =>
 export const COLORS = SIMULATION_COLOR_SPECS as Record<string, SimulationColorSpec>
 // The shapes of the field: each takes its shape as written (shape_spec.ts) and switches at a key's second
 export const SHAPES = SIMULATION_SHAPE_SPECS as Record<string, SimulationShapeSpec>
+// The lists of bodies: each takes the array or its JSON text (star_system.ts) and switches at a key's second
+export const SYSTEMS = SIMULATION_SYSTEM_SPECS as Record<string, SimulationSystemSpec>
 // The settings that are plain words (the title's): each takes its text and switches at a key's second
 export const TEXTS = SIMULATION_TEXT_SPECS as Record<string, SimulationTextSpec>
 // The switches, by their keys (SIMULATION_SWITCH_KEYS): what each does is told in setting_descriptions.ts,
@@ -109,6 +113,15 @@ export function asShape (key: string, value: unknown) {
   return shapeOrField(value)
 }
 
+// A list of bodies as the store keeps it, its one text, from the array or that text
+export function asSystem (key: string, value: unknown) {
+  try {
+    return starSystemText(value)
+  } catch (error) {
+    return fail(`${key}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
 // Plain words as written, up to the most the setting holds; `where` names the place for a mistake's message
 export function asText (key: string, value: unknown, where = key) {
   if (typeof value !== 'string') fail(`${where} takes text, got ${JSON.stringify(value)}`)
@@ -185,6 +198,8 @@ export function parseSettings (patch: unknown, known: readonly string[]) {
       next[key] = asColor(key, value)
     } else if (key in SHAPES) {
       next[key] = asShape(key, value)
+    } else if (key in SYSTEMS) {
+      next[key] = asSystem(key, value)
     } else if (key in TEXTS) {
       next[key] = asText(key, value)
     } else if (key === 'colorPalette') {

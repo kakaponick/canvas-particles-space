@@ -342,6 +342,40 @@ node scripts/bench.mjs passes dist --readback 8 --readback-passes "composite,sun
   `sunActivity`, `sunSpots`, `sunSource`; the skin alone by `sunSeen`, `sunNetwork`, `sunHoles`, `sunFilaments`. A track on
   one of them pays it every frame.
 
+## A star system's bodies
+
+`system_pass.ts` (`docs/scene/system_light.md`). RTX A4000, Vulkan, a pod, 1080p, 26.12.2026: the default hole and field
+with the bodies about it, the star 130 px wide, a world behind the hole drawn out into its ring. The card clocks down as a
+scene's reads stall it more, so a pass is told as a share of the composite read in the same run, and the whole by the
+page's clock.
+
+```
+node scripts/bench.mjs passes dist --rate 60 --readback 8 --readback-passes "composite,system bodies,system wipe" --seconds 3 --set '{}' --set '{"systemSpeed":0.05,"starSystem":[{"name":"Star","mass":0.001,"radius":0.75,"closest":5.991,"tilt":62.047,"node":-174.984,"phase":-84.41,"heat":5800},{"name":"Behind","mass":0.001,"radius":0.55,"closest":6.002,"tilt":75.887,"node":167.372,"phase":60.05,"color":"#c98a55"},{"name":"Before","mass":0.001,"radius":0.42,"closest":4.478,"tilt":84.106,"node":172.096,"phase":-135.604,"color":"#4f7fb0"},{"name":"Moon","mass":0,"radius":0.08,"round":"Before","closest":0.7,"color":"#9a9a9a"}]}'
+```
+
+The star alone is the first of them; sixteen are that star and fifteen planets of `mass` 0.0001 and `radius` 0.2 at `tilt` 70,
+from `closest` 4 out by 0.5 and from `phase` -170 on by 24 degrees.
+
+| **Now** | No list | A star | Four bodies | Sixteen |
+|---|---|---|---|---|
+| A whole step by the page's clock, µs | 525 | 709 | 1 048 | 2 193 |
+| The bodies' draws, of the composite | | 0.05 | 0.22 to 0.28 | 0.29 |
+| The two draws that mark and take the trails, of the composite | | | 0.06 | |
+
+What the composite pays to bend the sky past their masses is in `docs/composite_cost.md`, what `advance` pays in
+`docs/advance_cost.md`.
+
+**What sets it.**
+- **The count of draws, not their pixels**: a body is a draw an image, each with its own uniforms, some 50 µs of a whole
+  step on the pod, several times what the card spends on it; the four layers the bodies, the trails and the strokes are
+  laid into by turns are some 80 more.
+- **A star's face** asks 27 strewn points a pixel for its cells, 54 where one fineness gives way to the next; a world's
+  asks its ground and clouds, and a star's disc for each star over its horizon.
+- **The main thread** carries each body to its light's time twice an image, and for each world every other body once
+  more, so it grows as the square of the bodies.
+
+**Open.** One draw for all bodies, their numbers read off a small table, would save most of what a system adds to the whole step.
+
 ## Where a width's frame time ends it
 
 A width a quad is stamped at, for every particle or piece of a line, ends where its pass takes a 60 Hz frame

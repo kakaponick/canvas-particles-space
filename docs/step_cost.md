@@ -39,6 +39,7 @@ which the change that times that scene next replaces, a new scene a new row; old
 | The moving close pair at 200 000 | 804.5 and 729.0 | 12.12.2026 |
 | The spinning close pair at 200 000 | 1 688.3 and 1 547.3 | 12.12.2026 |
 | The spinning close pair, stepped at 60 Hz frames | 571.0 and 574.5; at 200 000, 3 831.5 and 3 851.1, a whole step by the page's clock 4.26 and 4.28 ms | 12.12.2026 |
+| A star system of 2, 5 and 16 bodies over the same scene with none, a whole frame waited for on an RTX A4000 (`node scripts/lab.mjs system --cost`), a fifth to a half of it the main thread's at 24 000 | the defaults +300, +500 and +1 700; at 200 000, +1 300, +2 100 and +5 600; 200 000 in orbit, +600, +1 400 and +5 000 | 26.12.2026 |
 
 A step waited for, by the page's clock: on RTX 2.2 to 3.6 ms at the defaults and 1.6 to 2.2 with a second hole;
 on the integrated card 2 to 4 ms at 24 000 and 13 to 17 at 200 000.
@@ -114,7 +115,8 @@ waits for a shader"), so the step's compile is the browser's wait whenever the p
 | The past's program, the same | 1 159.6 | 22 012, 383 | 15.12.2026 |
 | The step among every program at once, `lab.mjs shaders` | 11 to 32, by its load | | the integrated card |
 | The whole step's fxc, `lab.mjs hlsl` | 214 | 21 830 | the RTX 3070's machine |
-| The defaults' variant (every gate off), the same | 15.3 | 6 724 | the RTX 3070's machine |
+| The defaults' variant (every gate off), the same | 15.3, at 6 724 slots | 6 117, 91 | the RTX 3070's machine, the counts 26.12.2026 |
+| The variant with a star system's bodies alone, the same | 1.3 to 1.8 of the defaults' compiled at the same moment, three rounds | 7 258, 116 | the RTX 3070's machine, 26.12.2026 |
 | A cold page to its first frame drawn whole, a fresh profile, headless and headed | 19.4 to 19.9, 19.4 | | the RTX 3070 |
 
 ```
@@ -149,7 +151,7 @@ and a loop of a count it knows out again for each pass. Slots are counted offlin
   `step_pair.mjs same --within 1e-5 --nudge` holds it in every scene, with as few floats beyond 1e-5 of their scale
   as the whole text writes with each place and speed it is handed moved one unit in their last place, and fewer
   records (a quarter to a sixtieth of theirs, the same share over 1 200 steps as over 120). fxc's seconds and slots
-  by variant: every gate off (the defaults) 15.3, 6 724; a shape 19.9, 7 303; a spin 24.3, 8 599; the sheet 27.9,
+  by variant: every gate off (the defaults) 15.3, 6 724 (6 117 since); a shape 19.9, 7 303; a spin 24.3, 8 599; the sheet 27.9,
   8 306; a growing space 35.9, 9 790; a pair (its spin with it) 81.3, 13 879; every gate on 214.2, 21 830.
 - **The laws the defaults leave off and no gate takes out cost under half a second.** Orbit birth, the blast's sweep
   and a star's tearing, their bodies emptied in the defaults' variant, take its cold compile from 15.7 s to 15.3; a

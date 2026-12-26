@@ -2,11 +2,12 @@ import { memo, useRef, useState, type DragEvent as ReactDragEvent } from 'react'
 import { Bookmark } from 'lucide-react'
 import { rowKindOf } from '../../store/setting_changes'
 import { SETTING_DRAG_TYPE, lastBench, useWorkspace } from '../../store/workspace_store'
-import type { SimulationColorKey, SimulationShapeKey, SimulationSliderKey, SimulationSwitchKey, SimulationTextKey } from '../../lib/simulation_specs'
+import type { SimulationColorKey, SimulationShapeKey, SimulationSliderKey, SimulationSwitchKey, SimulationSystemKey, SimulationTextKey } from '../../lib/simulation_specs'
 import SettingSlider from '../controls/setting_slider'
 import SettingColor from '../controls/setting_color'
 import SettingShape, { SettingText } from '../controls/setting_shape'
 import SettingSwitch from '../controls/setting_switch'
+import { SettingSystem } from '../controls/setting_system'
 
 // The Bench: the settings of the task at hand, out of whatever categories they live in, in one short list
 // their user made. A setting comes here carried by its row's grip, dropped on the list or on the bar's
@@ -24,6 +25,7 @@ export const BenchRow = memo(function BenchRow ({ settingKey, away = 'bench' }: 
       {kind === 'slider' && <SettingSlider field={settingKey as SimulationSliderKey} away={away} />}
       {kind === 'color' && <SettingColor field={settingKey as SimulationColorKey} away={away} />}
       {kind === 'shape' && <SettingShape field={settingKey as SimulationShapeKey} />}
+      {kind === 'system' && <SettingSystem field={settingKey as SimulationSystemKey} away={away} />}
       {kind === 'text' && <SettingText field={settingKey as SimulationTextKey} />}
       {kind === 'switch' && <SettingSwitch field={settingKey as SimulationSwitchKey} />}
     </div>

@@ -97,9 +97,10 @@ export function translate (gates) {
     for (let calls = 0; renderer.prepare() === false && calls < 10; calls++);
     for (const entry of linked.slice(made)) entry.name = entry.asker === 'prepare' ? `prepare${ownName(entry)}` : entry.asker === 'startVariant' ? 'prepare' : `prepare: ${entry.asker}`
     // and those the page starts with the first frame that wants them, which a render's waiting starts at once (lab/shaders.js):
-    // the composite's variants, a telescope's sky among them, a supernova's programs, a near star's, a neighbour's, a cluster's
+    // the composite's variants, a telescope's sky among them, a supernova's programs, a near star's, a neighbour's, a cluster's, a star system's
     const prepared = linked.length
     renderer.expectTelescope?.([0, 1, 2, 4, 15, 16, 32, 38])
+    renderer.expectSystem?.(true)
     for (let calls = 0; renderer.waiting?.() > 0 && calls < 10; calls++);
     for (const entry of linked.slice(prepared)) entry.name = `waiting: ${entry.asker}`
   } catch (error) {

@@ -68,7 +68,7 @@ long as it takes to read twice.
   blend. Each `loop:` note of the check names a seam that will show: key a track, speed or fade back to
   where it started, end every clock (`blast`, `ringing`) before the seam, set still what turns on the
   scene's own clock (`cameraFloat`, which sways unless set to 0, `cameraSpin`, a second hole, orbiting
-  stars, the horizon grid, a neutron star, drifting clouds) or give `cameraSpin` the value the note names.
+  stars, a star system, the horizon grid, a neutron star, drifting clouds) or give `cameraSpin` the value the note names.
   Captions and shapes are drawn by the film's seconds: one still up at the end and not at 0 pops at the
   seam.
 
@@ -78,7 +78,8 @@ long as it takes to read twice.
   second 10 needs a key at 10 as well as the one where it ends.
 - The ease belongs to the key the value arrives at: `linear` for steady motion (a path of many short
   steps), `in` for something that accelerates (two holes closing), `hold` for a count and for the keys
-  knobs/orbiting-stars.md says restart when they change.
+  knobs/orbiting-stars.md says restart when they change. A star system's list switches at its key, whatever the ease:
+  which changes cut and which repaint is knobs/star-system.md, "Along a film".
 - A switch (`lensingEnabled`, `ringEnabled`, `ringFeedEnabled`) flips at its second; to fade, keyframe the
   number behind it (`lensingFormed`, `ringBrightness`, `ringFeed`).
 - A curved path of the hole is many short `linear` keys on `blackHoleX` and `blackHoleY`, a few tenths of a

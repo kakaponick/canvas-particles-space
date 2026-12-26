@@ -15,12 +15,16 @@ import { nameOfSetting, revealSetting } from '../deck/hosts'
 //   data-hint-label   the control's full name, the menu's title
 //   data-hint-reset   its default, formatted, when it can go back to one: the menu says it, and while the row
 //                     stands off it (data-changed) offers Reset, which sends the row a `hint-reset` event
-//   data-hint-value   its value as the row writes it, which Copy puts on the clipboard
+//   data-hint-value   its value as the row writes it, which Copy puts on the clipboard: Copy sends the row a
+//                     `hint-copy` event with that text, and a row whose value is written otherwise away from the page
+//                     (a list of bodies) puts its own in its place
 //   data-hint-paste   it takes a pasted text as its value: Paste sends the row a `hint-paste` event with the
 //                     clipboard's text, and the row marks the event taken where the text was a value
 //   data-hint-unit    what its unit counts, where the unit's sign does not say (simulation_specs.ts, unitNote)
 //   data-setting-key  the setting it sets, when it can be pinned to the Bench
 //   data-inert        the entry of its gate that holds it back while it changes nothing (setting_inert.ts)
+//   data-part         the field of a star system's body it sets, where it sets no setting of its own (row_parts.tsx)
+//   data-idle         why such a row changes nothing now, in words
 // The panels draw no hint lines: the hint sits here, a click on the row's grip, a right-click, Shift+F10 or
 // a long press away, and
 // screen readers read the same text from the control's aria-describedby. More about it stands under the hint it
@@ -51,6 +55,9 @@ interface OpenMenu {
   unit: string | undefined
   // What holds the setting back, as its gate writes it: 'lensingEnabled', '!a', 'a|b'
   inert: string | undefined
+  // The field of a body the row sets, and why it changes nothing now
+  part: string | undefined
+  idle: string | undefined
   // The setting the row sets, where it can be pinned, and whether the row stands on the Bench
   settingKey: string | undefined
   onBench: boolean
@@ -74,6 +81,8 @@ function readRow (row: HTMLElement) {
     pastes: row.dataset.hintPaste !== undefined,
     unit: row.dataset.hintUnit,
     inert: row.dataset.inert,
+    part: row.dataset.part,
+    idle: row.dataset.idle,
     settingKey: key !== undefined && rowKindOf(key) !== null ? key : undefined,
     onBench: row.closest('[data-bench]') !== null,
     listed: row.closest('[data-settings-category]') === null
@@ -100,12 +109,15 @@ function paragraphs (text: string) {
 
 // The one context menu of the page, mounted once: it reads the row it opens on, so no row builds a menu
 // of its own and opening it costs one render
-// The full explanation of a setting, by its key: every kind's, fetched together the first time one is asked for
+// The full explanation of a setting by its key, or of a body's field by partKey: every kind's, fetched together the first
+// time one is asked for
 let explanations: Promise<Record<string, string>> | null = null
+const partKey = (part: string) => `body ${part}`
 const explain = (key: string) => {
   explanations ??= import('../../lib/setting_descriptions').then(texts => ({
     ...texts.SIMULATION_SETTING_DESCRIPTIONS, ...texts.SIMULATION_COLOR_DESCRIPTIONS, ...texts.SIMULATION_SHAPE_DESCRIPTIONS,
-    ...texts.SIMULATION_TEXT_DESCRIPTIONS, ...texts.SIMULATION_SWITCH_DESCRIPTIONS, ...texts.SIMULATION_PLAIN_DESCRIPTIONS
+    ...texts.SIMULATION_SYSTEM_DESCRIPTIONS, ...texts.SIMULATION_TEXT_DESCRIPTIONS, ...texts.SIMULATION_SWITCH_DESCRIPTIONS, ...texts.SIMULATION_PLAIN_DESCRIPTIONS,
+    ...Object.fromEntries(Object.entries(texts.SYSTEM_FIELD_DESCRIPTIONS).map(([part, text]) => [partKey(part), text]))
   } as Record<string, string>))
   return explanations.then(texts => texts[key] ?? '')
 }
@@ -317,7 +329,9 @@ function HintMenu () {
       label: `Copy ${value}`,
       icon: <Copy />,
       run: done(() => {
-        navigator.clipboard.writeText(value).then(() => sayOverScene('Copied', value), () => sayOverScene('Not copied: the browser blocks the clipboard'))
+        const detail = { text: value }
+        menu.source.dispatchEvent(new CustomEvent('hint-copy', { detail }))
+        navigator.clipboard.writeText(detail.text).then(() => sayOverScene('Copied', value), () => sayOverScene('Not copied: the browser blocks the clipboard'))
       })
     })
   }
@@ -356,7 +370,7 @@ function HintMenu () {
     if (at >= 0) items.push({ label: 'Take off the Bench', icon: <BookmarkMinus />, run: done(() => unpin(key), !menu.onBench) })
   }
   // Asked for, the full explanation takes the hint's place and the menu stays open on it
-  const explained = key ?? menu.source.dataset.settingKey
+  const explained = key ?? menu.source.dataset.settingKey ?? (menu.part === undefined ? undefined : partKey(menu.part))
   const explainIt = () => {
     if (explained === undefined) return
     // The item goes as the text comes: the focus moves to the menu first, so it is not lost with it
@@ -400,6 +414,7 @@ function HintMenu () {
           <p className="mt-0.5 text-label leading-5 text-ink-2">{menu.hint}</p>
           {menu.unit !== undefined && <p className="text-label leading-5 text-ink-2">{menu.unit}</p>}
           {menu.reset !== undefined && !menu.changed && <p className="text-label leading-5 text-ink-2">At its default</p>}
+          {menu.idle !== undefined && <p className="text-label leading-5 text-ink">Changes nothing now: {menu.idle}</p>}
         </div>
         {/* The full explanation, where it was asked for: it scrolls inside the menu, which keeps its place */}
         {more !== null && (

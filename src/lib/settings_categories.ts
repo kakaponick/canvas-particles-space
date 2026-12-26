@@ -1,11 +1,13 @@
 import {
   Aperture, Atom, AudioWaveform, Blend, BookMarked, Camera, ChartScatter, Cloud, Disc3, DraftingCompass, Droplet, Earth, Eclipse, Film, Flame, Gauge, Grid3x3, Lightbulb,
-  Network, Orbit, Palette, Shapes, Sparkle, Sparkles, Star, Sun, SunDim, Torus, Type, Wind, Zap, type LucideIcon
+  Network, Orbit, Palette, Shapes, Sparkle, Sparkles, Star, Sun, SunDim, SunMoon, Torus, Type, Wind, Zap, type LucideIcon
 } from 'lucide-react'
 import { isGraded } from './grade'
 import type { ParticleState } from '../store/particle_store'
 import { FLOW_KEYS } from './flows'
-import type { SettingsCategoryId, SimulationSliderKey, SimulationSwitchKey } from './simulation_specs'
+import type { SettingsCategoryId, SimulationSliderKey, SimulationSwitchKey, SimulationSystemKey } from './simulation_specs'
+import { bodyMass } from './hole_stead'
+import { starSystemText } from './star_system'
 
 // One category of settings: a row of its family's menu in the bar (deck/bar.tsx) and the SettingsSection of the
 // same id that it shows. The ids are SETTINGS_CATEGORY_IDS (simulation_specs.ts), which every spec names its
@@ -30,7 +32,7 @@ export interface SettingsCategory {
   // the others in `also`: its switch takes them all out and brings back those that stood. `with` is what the
   // effect cannot draw without, set as the switch brings it in where it holds it back. Only a category that
   // is never off (the hole, the camera) and one that is no on and off (a neutral grade, a paused scene) has none
-  turn?: SimulationSwitchKey | CategoryStrength
+  turn?: SimulationSwitchKey | CategoryStrength | CategoryList
 }
 
 export interface CategoryStrength {
@@ -39,6 +41,38 @@ export interface CategoryStrength {
   also?: readonly SimulationSliderKey[]
   with?: Partial<Record<SimulationSliderKey, number>>
 }
+
+// A category whose effect is a list: its switch empties it, and brings in the list `on` gives for the scene as it stands
+export interface CategoryList {
+  list: SimulationSystemKey
+  on: (state: ParticleState) => string
+}
+
+// The system the switch starts with, on orbits that last: round the hole a star with a world of its own and a world close
+// in; round two holes the star and its world, past the holes' own orbit; with no hole a star with two worlds, one of
+// which has a moon. At the hole's default size those round one hole and round none stay in the frame
+const ROUND_A_HOLE = starSystemText([
+  { name: 'Sun', mass: 0.3, radius: 0.35, closest: 6, tilt: 60, heat: 5800 },
+  { name: 'Earth', mass: 0.0015, radius: 0.1, round: 'Sun', closest: 0.7, tilt: 60, phase: 40, color: '#5b86b5' },
+  { name: 'Mars', mass: 0.003, radius: 0.12, closest: 1.8, tilt: 60, phase: 150, color: '#b5694a' }
+])
+const roundAPair = (gap: number) => {
+  const closest = +Math.min(Math.max(4 * gap, 6), 1000).toFixed(1)
+  return starSystemText([
+    { name: 'Sun', mass: 0.3, radius: 0.35, closest, tilt: 60, heat: 5800 },
+    { name: 'Earth', mass: 0.0015, radius: 0.1, round: 'Sun', closest: +Math.max(0.09 * closest, 0.6).toFixed(2), tilt: 60, phase: 40, color: '#5b86b5' }
+  ])
+}
+const ROUND_A_STAR = starSystemText([
+  { name: 'Sun', mass: 1, radius: 0.8, heat: 5800 },
+  { name: 'Earth', mass: 0.006, radius: 0.1, round: 'Sun', closest: 3.8, tilt: 60, color: '#5b86b5' },
+  { name: 'Moon', mass: 0, radius: 0.03, round: 'Earth', closest: 0.16, tilt: 60, color: '#a8a49c' },
+  { name: 'Mars', mass: 0.003, radius: 0.08, round: 'Sun', closest: 6.2, tilt: 60, phase: 138, color: '#b5694a' }
+])
+// A planet of no mass in the hole's place holds nothing round it, as no hole does
+const starterOf = (state: ParticleState) => !(state.blackHoleSize > 0 && bodyMass(state.planet, state.planetMass) > 0)
+  ? ROUND_A_STAR
+  : state.companionSize > 0 ? roundAPair(state.companionDistance) : ROUND_A_HOLE
 
 // The rail's runs, set apart by a rule: the page and its camera, the field, the body at the centre and what
 // moves round it, what plays out there on a clock a film moves, the diagrams of space drawn round it, the sky
@@ -66,6 +100,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
     { id: 'photon-ring', title: 'Photon Ring', icon: Torus, help: 'The thin ring of light round the shadow', on: state => state.ringEnabled, turn: 'ringEnabled' },
     { id: 'lensing', title: 'Gravitational Lensing', icon: Aperture, help: 'How the hole bends the light behind it', on: state => state.lensingEnabled, turn: 'lensingEnabled' },
     { id: 'orbiting-stars', title: 'Orbiting Stars', icon: Orbit, help: 'Stars on orbits round the hole', on: state => state.orbitCount > 0, turn: { key: 'orbitCount', on: 8 } },
+    { id: 'star-system', title: 'Star System', icon: SunMoon, help: 'Stars, planets and moons on their orbits', on: state => state.starSystem !== '', turn: { list: 'starSystem', on: starterOf } },
     { id: 'neighbour-star', title: 'Neighbour Star', icon: Droplet, help: 'A close star whose gas falls on the body', on: state => state.donor > 0, turn: { key: 'donor', on: 1 } },
     { id: 'flows', title: 'Flows', icon: Wind, help: 'Bands of matter sent round the hole', on: state => FLOW_KEYS.some(keys => state[keys.brightness] > 0), turn: { key: FLOW_KEYS[0].brightness, on: 1, also: FLOW_KEYS.slice(1).map(keys => keys.brightness) } }
   ],

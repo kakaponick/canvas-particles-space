@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef } from 'react'
 import { useInert } from '../../store/setting_inert'
-import { RowGrip, RowReset, WaitsFor } from './row_parts'
+import { RowGrip, RowReset, WaitsFor, type RowPart } from './row_parts'
 
-interface ColorPickerInputProps {
+interface ColorPickerInputProps extends RowPart {
   value: string
   onChange: (color: string) => void
   label: string
@@ -27,7 +27,7 @@ function readHex (text: string) {
 
 // One row: name, swatch and hex; the whole row opens the browser's color picker. A colour has no order, so
 // one off its default is marked as moved, in the ink
-function ColorPickerInput ({ value, onChange, label, ariaLabel, description, resetValue, settingKey }: ColorPickerInputProps) {
+function ColorPickerInput ({ value, onChange, label, ariaLabel, description, resetValue, settingKey, part, idle }: ColorPickerInputProps) {
   const descriptionId = useId()
   const rowRef = useRef<HTMLDivElement>(null)
   const inert = useInert(settingKey)
@@ -74,9 +74,12 @@ function ColorPickerInput ({ value, onChange, label, ariaLabel, description, res
       data-hint-value={description ? value.toUpperCase() : undefined}
       data-hint-paste={description ? '' : undefined}
       data-inert={inert}
+      data-part={part}
+      data-idle={idle}
     >
       <RowGrip settingKey={settingKey} name={name} />
       <label
+        title={idle === undefined ? undefined : `Changes nothing now: ${idle}`}
         className="relative flex h-[1.625rem] min-w-0 cursor-pointer items-center gap-2 border-b border-rule px-0.5 transition-colors duration-100 hover:bg-ink/[0.05] max-md:h-11
           focus-within:bg-ink/[0.07] focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink"
       >
@@ -110,6 +113,7 @@ function ColorPickerInput ({ value, onChange, label, ariaLabel, description, res
         <p id={descriptionId} hidden>
           {description}
           {inert !== undefined && <WaitsFor entry={inert} />}
+          {idle !== undefined && `. It changes nothing now: ${idle}`}
           {moved && `. Default ${resetValue.toUpperCase()}`}
         </p>
       )}

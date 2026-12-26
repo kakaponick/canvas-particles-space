@@ -472,7 +472,8 @@ function scenesOf (defaults, specs) {
     'every slider at its top': { ...along(1), ...few },
     'every slider at its foot': { ...along(0), ...few },
     'a flow round the hole, its disc traced': { flowA: 0.8, ...few },
-    'the traced disc beside every effect it stands with': { ...along(0.34, off), ...few, ...flatDisc }
+    'the traced disc beside every effect it stands with': { ...along(0.34, off), ...few, ...flatDisc },
+    'a star system\'s star, its world and a moon': { starSystem: '[{"name":"Sun","mass":0.3,"radius":0.5,"closest":9,"heat":5800},{"name":"Earth","round":"Sun","closest":1.4},{"name":"Moon","mass":0,"radius":0.05,"closest":4}]', ...few }
   }
 }
 

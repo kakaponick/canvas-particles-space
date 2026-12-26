@@ -30,6 +30,7 @@ import type { PhotoLaid } from './film_look'
 import type { StepSettings } from './particle_simulation'
 import { fieldStepVertexShaderSource } from './field_step'
 import { STEP_ALL } from './step_gates'
+import { FIELD_DRIFT_FLOAT, FIELD_LIGHT_LEFT_OFFSET, FIELD_PLACE_FLOAT, FIELD_STRIDE } from './step_record'
 import { BEHIND_GLSL } from './behind_glsl'
 import { RIDE_GLSL } from './sheet_glsl'
 import type { ShapeStep } from './step_shape'
@@ -58,6 +59,8 @@ import { createDonorPass, startDonorPrograms, type DonorPass, type DonorPrograms
 import type { DonorLaid } from './donor'
 import type { SunFrame } from './sun'
 import { createSunHand } from './sun_pass'
+import type { SystemFrame } from './system_light'
+import { createSystemHand, sendStrokeOrder, strokeOrderUniforms, systemNear, type SystemView } from './system_pass'
 import { createNebulaCube, createNebulaMaps, startNebulaPrograms, type NebulaMaps, type NebulaPrograms } from './nebula_map'
 import { cameraPose, holeFrame, POSE_SLOTS, seenAtHole, seenSpin } from './camera_pose'
 import type { BeamLaid } from './pulsar_beam'
@@ -84,7 +87,7 @@ import {
 import { CLOCK_SPAN, CLOCK_TABLE, CLOCK_TEXTURE_ROWS, clockTableRows } from './pair_clock'
 import { CRITICAL_IMPACT, REFERENCE_FPS, SHADOW_RADII } from './units'
 import { SCREEN_GAMMA, grownPerPixel, shiftLight } from './shift_light'
-import { MERGER_LEAN_ROW, MERGER_ROWS, MERGER_SAMPLES, MERGER_TEXTURE_ROWS } from './merger_ring'
+import { MERGER_LEAN_ROW, MERGER_RING_FROM, MERGER_ROWS, MERGER_SAMPLES, MERGER_TEXTURE_ROWS } from './merger_ring'
 import { copyMedium, createFrontField, createLightMedium, sameField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, FRONT_FIELD_ROWS, type FrontField } from './light_front'
 import { createPhotonDrawer, createPhotonTables, startPhotonProgram, type PhotonDrawer, type PhotonSettings } from './photon_program'
 import { createBeamTrace, type BeamSettings } from './beams'
@@ -94,6 +97,8 @@ import { traceFieldRing, type FieldRingSettings } from './field_ring'
 
 const STRETCH_STRIDE = STRETCH_FLOATS * 4
 const INSTANCED_ATTRIBUTES = [ATTRIBUTE_LOCATIONS.segment, ATTRIBUTE_LOCATIONS.style, ATTRIBUTE_LOCATIONS.color]
+// and those its strokes read beside them while a star system's bodies are drawn, by which each is laid behind or before one
+const ORDERED_ATTRIBUTES = [ATTRIBUTE_LOCATIONS.fieldPlace, ATTRIBUTE_LOCATIONS.fieldDrift, ATTRIBUTE_LOCATIONS.fieldLightLeft]
 // An orbit's trace reads those and the light each of its ends left with (pointTraces)
 const TRACE_ATTRIBUTES = [...INSTANCED_ATTRIBUTES, ATTRIBUTE_LOCATIONS.secondLight]
 
@@ -652,6 +657,8 @@ export interface FrameInput extends FieldInput, Record<FrameCopy, number> {
   supernova: SupernovaLaid
   // A star seen near, its numbers and its look (laySun in sun.ts), which its own passes draw
   sun: SunFrame
+  // The bodies of a star system as the camera sees them (layStarSystem in system_light.ts), which its own passes draw
+  system: SystemFrame
   // The dust a blast's light echoes on as clouds in space (layBlastDust in blast_dust.ts)
   dust: BlastDust
   // A neighbour star that feeds the body at the hole's place (layDonor in donor.ts), which its own pass draws
@@ -787,6 +794,8 @@ export interface ParticleRenderer {
   expectSteps: (gates: readonly number[]) => void
   // The parts of the composite a film's frames may show beside a telescope's sky (telescopeVariants), started the same way
   expectTelescope: (parts: readonly number[]) => void
+  // Whether a film's frames show a star system, whose passes' programs waiting then starts and counts
+  expectSystem: (shown: boolean) => void
   // From now on every frame is drawn whole, waiting for the program of a part it shows that the driver still
   // compiles (a film's render, the labs); the page's frame leaves such a part out until the driver has it
   drawWhole: () => void
@@ -796,6 +805,9 @@ export interface ParticleRenderer {
   // by a version, and returns false when it no longer fits (the size changed since); a drop lets its memory go
   save: (into: RendererCopy | null) => RendererCopy
   load: (copy: RendererCopy) => boolean
+  // Draws again what a copy does not hold and the next frame reads, from the frame put back with it: a star system's
+  // layer, whose bodies' trails the next frame's are parted from
+  layAgain: (frame: FrameInput) => void
   drop: (copy: RendererCopy) => void
   // The field's records as the last step left them, read back from the card (`read` in field_feedback.ts):
   // for scene.measure, on demand, and never for a frame
@@ -881,7 +893,7 @@ function sameBytes (a: Uint8Array, b: Uint8Array) {
 
 // The uniforms every line program takes its side of the holes by (SIDE_GLSL), and the light the camera's own
 // climb gives it
-type SideUniforms = RowUniforms<typeof SIDE_ROWS> & { seen: CachedUniform }
+type SideUniforms = RowUniforms<typeof SIDE_ROWS> & { seen: CachedUniform, order: CachedUniform }
 
 /**
  * Draws the particle field with WebGL:
@@ -1193,12 +1205,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   let frontField: FrontField | null = null
 
   const fadeUniforms = rowUniforms(gl, fadeProgram, FADE_ROWS)
-  const particleUniforms = {
-    ...getUniforms(gl, particleProgram, ['resolution', 'pixelRatio', 'center', 'doppler', 'tintAhead', 'tintEdge', 'tintBehind', 'shiftToward', 'shiftAway', 'heatScale', 'energy', 'second'] as const),
-    ...rowUniforms(gl, particleProgram, PARTICLE_ROWS)
-  }
+  const particleUniformsOf = (program: WebGLProgram) => ({
+    ...getUniforms(gl, program, ['resolution', 'pixelRatio', 'center', 'doppler', 'tintAhead', 'tintEdge', 'tintBehind', 'shiftToward', 'shiftAway', 'heatScale', 'energy', 'second'] as const),
+    ...rowUniforms(gl, program, PARTICLE_ROWS)
+  })
+  const particleUniforms = particleUniformsOf(particleProgram)
+  const plainParticleUniforms = particleUniforms
   const orbitUniformsOf = (program: WebGLProgram) => ({
-    ...getUniforms(gl, program, ['resolution', 'dimmed', 'turnZ', 'orbitFrom', 'second', 'seen', 'cuts', 'drawnFrom', 'particles', 'ringFrom', 'ringRoom', 'stretches'] as const),
+    ...getUniforms(gl, program, ['resolution', 'dimmed', 'turnZ', 'orbitFrom', 'second', 'seen', 'order', 'cuts', 'drawnFrom', 'particles', 'ringFrom', 'ringRoom', 'stretches'] as const),
     ...rowUniforms(gl, program, ORBIT_ROWS),
     ...rowUniforms(gl, program, SIDE_ROWS)
   })
@@ -1220,7 +1234,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     'web', 'webHole', 'webColor', 'plasma', 'plasmaColor', 'plasmaHot', 'gridCell', 'orbits', 'galaxy', 'nebula', 'nebulaHydrogen', 'nebulaOxygen', 'nebulaStarlight', 'gridPull', 'gridColor',
     'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronSpin', 'neutronMagnet', 'beamColor',
     'planetX', 'planetY', 'planetZ', 'planetHazeColor',
-    'cameraZoom', 'zoomCenter', 'shake', 'letterbox'
+    'cameraZoom', 'zoomCenter', 'shake', 'letterbox', 'system'
   ] as const
   // The composite's uniforms as one of its programs holds them: the plain ones by these names, the settings it
   // reads as they are in their lists' order, the packed ones by their rows
@@ -1232,7 +1246,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // The unit the coarse grid is read from, its own, which the grid's pass points elsewhere (drawEchoGrid)
     echoGridTable: getUniform(gl, program, 'u_echoGridTable'),
     // The camera's wave, an array of vec4 sent whole while the camera stands in the field and once as it leaves
-    cameraWave: getUniform(gl, program, 'u_cameraWave')
+    cameraWave: getUniform(gl, program, 'u_cameraWave'),
+    // What the bodies of a star system bend the sky by (system_lens.ts), sent whole while they are drawn and once as they leave
+    systemLens: getUniform(gl, program, 'u_systemLens')
   })
   const compositeUniforms = compositeUniformsOf(compositeProgram)
   const gridUniforms = {
@@ -1248,7 +1264,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   const latticeUniforms = {
     ...getUniforms(gl, latticeProgram, [
-      'resolution', 'shift', 'vanish', 'seen'
+      'resolution', 'shift', 'vanish', 'seen', 'order'
     ] as const),
     ...rowUniforms(gl, latticeProgram, LATTICE_ROWS),
     ...rowUniforms(gl, latticeProgram, SIDE_ROWS)
@@ -1257,7 +1273,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const flowLookupUniforms = getUniforms(gl, flowLookupProgram, ['spares'] as const)
   const flowUniformsOf = (program: WebGLProgram) => ({
     ...getUniforms(gl, program, [
-      'resolution', ...SHEET_UNIFORMS, 'flowFrom', 'second', 'seen', 'cuts', 'particles'
+      'resolution', ...SHEET_UNIFORMS, 'flowFrom', 'second', 'seen', 'order', 'cuts', 'particles'
     ] as const),
     ...rowUniforms(gl, program, FLOW_ROWS),
     ...rowUniforms(gl, program, RIDE_ROWS),
@@ -1292,7 +1308,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.useProgram(program)
     gl.uniform1i(gl.getUniformLocation(program, 'u_image'), TEXTURE_UNITS.scene)
     gl.uniform1i(gl.getUniformLocation(program, 'u_title'), TEXTURE_UNITS.title)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_ringEnergy'), TEXTURE_UNITS.ringEnergy)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_systemLayer'), TEXTURE_UNITS.systemLayer)
     gl.uniform1i(gl.getUniformLocation(program, 'u_orbitTrails'), TEXTURE_UNITS.lines)
     gl.uniform1i(gl.getUniformLocation(program, 'u_shadowShape'), TEXTURE_UNITS.shadowShape)
     gl.uniform1i(gl.getUniformLocation(program, 'u_ringLight'), TEXTURE_UNITS.ringLight)
@@ -1740,7 +1756,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     for (const { build } of flowPrograms) count(build)
     for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, echoFrontMarchBuild, echoFrontScatterBuild, nebulaBuilds?.reach ?? null, nebulaBuilds?.sky ?? null, ...Object.values(supernovaBuilds ?? {}), ...Object.values(donorBuilds ?? {})]) count(build)
     // and the variants of the field's step its frames take (expectSteps)
-    return left + galaxy.waiting() + cluster.waiting() + sun.waiting() + field.waiting(stepsExpected)
+    if (systemExpected) system.start()
+    return left + galaxy.waiting() + cluster.waiting() + sun.waiting() + system.waiting() + field.waiting(stepsExpected)
   }
   // The variants of the field's step a film's frames take (step_gates.ts), which waiting starts and counts
   let stepsExpected: readonly number[] = []
@@ -1751,6 +1768,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   let telescopeParts: readonly number[] = []
   function expectTelescope (parts: readonly number[]) {
     telescopeParts = parts
+  }
+  let systemExpected = false
+  function expectSystem (shown: boolean) {
+    systemExpected = shown
   }
   // Every frame from now on drawn whole: a part whose program the driver still compiles is waited for
   function drawWhole () {
@@ -1898,10 +1919,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
 
   // Each texture keeps its own unit, so no draw ever rebinds one
-  // One row around the ring; it repeats so the pattern has no seam
-  const ringTexture = createLinearTexture(TEXTURE_UNITS.ringEnergy)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, RING_BINS, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, null)
   // The outline of a spinning hole's shadow, its radius all the way round, a row for the main hole and one
   // for the second; it repeats so the outline has no seam. Half floats are filterable in WebGL2, and a
   // radius needs more than 8 bits
@@ -1936,12 +1953,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // surface (star_surface.ts), which the composite's star reads, so the two take one unit: a texel a cell of the
   // cosine from its magnetic pole, the lean at its start and the step to its end in its red and green, read at
   // its middle with no filtering, as 32-bit floats, since its untwisted lean is the closed form's to the float.
-  // The lean is sent when the star's table changes (its version), the frame's copy of it in `leanSent`
+  // The lean is sent when the star's table changes (its version), the frame's copy of it in `leanSent`. The light left
+  // round the photon ring stands beside it, a texel a bin from MERGER_RING_FROM on, sent when it changes (sendRing)
   const mergerTexture = createLinearTexture(TEXTURE_UNITS.mergerTable)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, MERGER_SAMPLES, MERGER_TEXTURE_ROWS, 0, gl.RGBA, gl.FLOAT, null)
   const leanSent = new Float32Array(4 * LEAN_CELLS)
+  const ringTexels = new Float32Array(4 * RING_BINS)
   // What the eye sees of the light of the nebula's gas at each shift (gas_light.ts), as 32-bit floats read between their
   // points: made and sent by the first frame of a falling camera that shows a nebula
   let gasLight: WebGLTexture | null = null
@@ -2082,6 +2101,30 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   const freshBoth = createBoth(freshTexture, freshFrontTexture)
 
+  // A star system's passes (system_pass.ts): its bodies' layer, and the depth the frame's strokes and lines are laid under
+  // while it is drawn; the strokes' uniforms there; and whether the layer holds the bodies as they now stand, which a
+  // resize takes
+  const system = createSystemHand(gl, parallelCompile, {
+    trails: sceneTexture, frontTrails: frontScene.texture, fresh: freshTexture, freshFront: freshFrontTexture, lines: lines.texture, frontLines: frontLines.texture
+  })
+  let orderedUniforms: (typeof particleUniforms & ReturnType<typeof strokeOrderUniforms>) | null = null
+  let systemLaid = false
+  const systemView: SystemView = { width: 1, height: 1, ratio: 1, zoom: 1, zoomX: 0, zoomY: 0 }
+  function drawSystem (frame: FrameInput, stepped: boolean) {
+    systemLaid = true
+    if (!system.ready(frame.system, whole > 0)) leftOut++
+    if (frame.system.shown > 0) layHoleSpins(frame.step)
+    // The trails in front of the holes, which its first frame marks, get their size
+    if (stepped && !frontScene.own.lit && system.draws(frame.system)) openLayer(frontScene)
+    systemView.width = width
+    systemView.height = height
+    systemView.ratio = ratio
+    systemView.zoom = own.layerZoom
+    systemView.zoomX = own.layerZoomX
+    systemView.zoomY = own.layerZoomY
+    system.draw(frame.system, frame.step, sideSpins, systemView, stepped)
+  }
+
   // The traced disc's map: the equator seen from straight above it, the flows that lie in it drawn anew
   // whenever the flows are, its light in colour and its coverage in alpha. It gets its size the first time
   // the disc is traced, and is read by the composite pass only while it is
@@ -2165,6 +2208,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     own.flowsLaid = false
     own.frontLinesShown = false
     finishSized = false
+    systemLaid = false
     // The picture is drawn again at the new size; the orbits' traces are lines and outlast it
     wipeScene()
 
@@ -2233,9 +2277,18 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // one in front of them below 0. While the step draws matter where the holes' rays show it (Ray Image), a
   // second draw stamps the particles' second images, in front of the holes; a particle with none has no
   // light there and its quad is dropped by its vertex shader
+  // Under a star system's depth (system_pass.ts) by a program of its own, which knows how far off each particle stands
   function drawParticles (frame: FrameInput, energy: number) {
     if (field.count() === 0) return
-    gl.useProgram(particleProgram)
+    const ordered = system.shown ? system.stroke : null
+    if (ordered) orderedUniforms ??= { ...particleUniformsOf(ordered), ...strokeOrderUniforms(gl, ordered) }
+    const particleUniforms = ordered && orderedUniforms ? orderedUniforms : plainParticleUniforms
+    gl.useProgram(ordered ?? particleProgram)
+    if (ordered && orderedUniforms) {
+      setUniform2f(gl, orderedUniforms.resolution, width, height)
+      setUniform1f(gl, orderedUniforms.pixelRatio, ratio)
+      sendStrokeOrder(gl, orderedUniforms, sidePose, frame.step)
+    }
     setUniform1f(gl, particleUniforms.energy, energy)
     setUniform1f(gl, particleUniforms.doppler, frame.doppler)
     setUniform3f(gl, particleUniforms.tintAhead, frame.tintAhead.r, frame.tintAhead.g, frame.tintAhead.b)
@@ -2251,6 +2304,16 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, particleUniforms.second, 0)
     setUniform1f(gl, particleUniforms.heatScale, frame.heatScale)
     field.bindStrokes()
+    if (ordered) {
+      gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.fieldPlace, 4, gl.FLOAT, false, FIELD_STRIDE, FIELD_PLACE_FLOAT * 4)
+      gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.fieldDrift, 4, gl.FLOAT, false, FIELD_STRIDE, FIELD_DRIFT_FLOAT * 4)
+      gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.fieldLightLeft, 4, gl.FLOAT, false, FIELD_STRIDE, FIELD_LIGHT_LEFT_OFFSET)
+      for (const location of ORDERED_ATTRIBUTES) {
+        gl.vertexAttribDivisor(location, 1)
+        gl.enableVertexAttribArray(location)
+      }
+      gl.enable(gl.DEPTH_TEST)
+    }
     for (const location of INSTANCED_ATTRIBUTES) gl.enableVertexAttribArray(location)
     gl.enableVertexAttribArray(ATTRIBUTE_LOCATIONS.heat)
     gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE)
@@ -2265,6 +2328,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.heat)
     for (const location of INSTANCED_ATTRIBUTES) gl.disableVertexAttribArray(location)
+    if (ordered) {
+      gl.disable(gl.DEPTH_TEST)
+      for (const location of ORDERED_ATTRIBUTES) gl.disableVertexAttribArray(location)
+    }
   }
 
   // Forgets every trace
@@ -2386,6 +2453,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // sendSides' scratch: the camera's pose, and each hole's spin in its frame (the main one's, from 4 the second's)
   const sidePose = new Float64Array(POSE_SLOTS)
   const sideSpins = new Float64Array(8)
+  // Each hole's spin in the camera's frame as the field's step takes it (holeKerr): Kerr's rays of its images
+  function layHoleSpins (step: StepSettings) {
+    cameraPose(
+      step.cameraYaw, step.cameraPitch, step.cameraRoll, step.cameraLookYaw, step.cameraLookPitch,
+      step.cameraMoveRight, step.cameraMoveUp, step.cameraMoveIn, step.holeDepth, sidePose
+    )
+    seenSpin(step.spinRight, step.spinUp, step.spinToward, step.gravityStrength, sidePose, sideSpins, 0)
+    seenSpin(step.companionSpinRight, step.companionSpinUp, step.companionSpinToward, step.gravityStrength, sidePose, sideSpins, 4)
+  }
 
   // The side a line program's piece takes of the holes (SIDE_GLSL): `front` 1 while the layer in front of
   // them is bound beside the layer of lines, Front Depth, the nearer hole's reach and how it lets go, and the
@@ -2395,13 +2471,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // hole's distance from the camera into the shader's own
   function sendSides (u: SideUniforms, front: number, step: StepSettings, depth: number, image = 1) {
     const scale = ratio * own.layerZoom
-    // Each hole's spin in the camera's frame as the field's step takes it (holeKerr): Kerr's rays of its images
-    cameraPose(
-      step.cameraYaw, step.cameraPitch, step.cameraRoll, step.cameraLookYaw, step.cameraLookPitch,
-      step.cameraMoveRight, step.cameraMoveUp, step.cameraMoveIn, step.holeDepth, sidePose
-    )
-    seenSpin(step.spinRight, step.spinUp, step.spinToward, step.gravityStrength, sidePose, sideSpins, 0)
-    seenSpin(step.companionSpinRight, step.companionSpinUp, step.companionSpinToward, step.gravityStrength, sidePose, sideSpins, 4)
+    layHoleSpins(step)
     put4(gl, u.sideMainSpin, 'axis.x', sideSpins[0], 'axis.y', sideSpins[1], 'axis.z', sideSpins[2], 'chi', sideSpins[3])
     put4(gl, u.sideSecondSpin, 'axis.x', sideSpins[4], 'axis.y', sideSpins[5], 'axis.z', sideSpins[6], 'chi', sideSpins[7])
     const x = own.layerZoomX * ratio
@@ -2419,6 +2489,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // The camera's own climb out of the holes' wells, its doublings g^Beaming in light, the lines being drawn in
     // the screen's numbers: shiftLight at Beaming / SCREEN_GAMMA, the light the composite makes of them g^Beaming
     setUniform1f(gl, u.seen, shiftLight(step.cameraClimb, step.particleBeam / SCREEN_GAMMA))
+    // Under a star system's bodies each piece is laid at its own depth (lineOrder)
+    setUniform1f(gl, u.order, system.shown ? systemNear(step) * depth : 0)
     if (step.holeSeen > 0) {
       put4(gl, u.sideMain,
         'centre.x', x + (step.holeX * ratio - x) * own.layerZoom,
@@ -3871,6 +3943,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'grain', Math.min(Math.max(settings.dustGrain, 0), 1),
       'grainSize', settings.dustGrainSize)
     setUniform1f(gl, u.orbits, own.orbitsShown ? 1 : 0)
+    setUniform1f(gl, u.system, system.shown ? 1 : 0)
+    const lens = system.lens
+    if (system.shown && lens !== null && lens[0] > 0) {
+      gl.uniform4fv(u.systemLens.location, lens)
+      u.systemLens.x = 1
+    } else if (u.systemLens.x !== 0) {
+      gl.uniform4f(u.systemLens.location, 0, 0, 0, 0)
+      u.systemLens.x = 0
+    }
     // The front layers are read while they hold light: the trails in front until they are dark, the lines
     // while the last stepped frame drew them; Front Waves says how far the waves slide them
     put3(gl, u.front,
@@ -3995,10 +4076,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FRONT_FIELD_RADII, solved.turn ? FRONT_FIELD_ROWS : FRONT_FIELD_ANGLES, gl.RED, gl.FLOAT, solved.delay)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
-  // The ring's energy as `own.ringSent` holds it, onto its texture
+  // The ring's energy as `own.ringSent` holds it, onto its half of the merger's texture's last row: each bin's and the
+  // step to the next one's, the last's to the first's (ringFedAt of composite_bodies.ts)
   function sendRing () {
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.ringEnergy)
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, RING_BINS, 1, gl.LUMINANCE, gl.UNSIGNED_BYTE, own.ringSent)
+    for (let bin = 0; bin < RING_BINS; bin++) {
+      ringTexels[4 * bin] = own.ringSent[bin] / 255
+      ringTexels[4 * bin + 1] = (own.ringSent[(bin + 1) % RING_BINS] - own.ringSent[bin]) / 255
+    }
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.mergerTable)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, MERGER_RING_FROM, MERGER_LEAN_ROW, RING_BINS, 1, gl.RGBA, gl.FLOAT, ringTexels)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
@@ -4154,6 +4240,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       field.lightRing(frame)
       own.ringLit = field.ringKept && frame.step.ringEnergy !== null
       gl.viewport(0, 0, width, height)
+      drawSystem(frame, true)
       // The trails keep e^(-rate t) of their light over t 60 Hz frames, so this frame keeps that over its
       // share of one, every frame. The light a particle gave off over the frame has faded by its end by the
       // mean of that over the frame, (1 - kept) / (rate t), so the trails hold the same light at any frame
@@ -4172,8 +4259,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       // fades toward black, the light it holds being added over the rest. A front that begins starts black; one
       // that ends (the hole gone or behind the camera) draws nothing more into it, and its trails fade on as the scene's do until the
       // brightest light the trails hold would be dark, when it is no longer read
-      const frontAway = frame.step.frontAway
-      const inFront = frontAway > 0
+      // A star system's bodies are laid under the layers in front, so with no hole every stroke goes there while one is drawn
+      const inFront = frame.step.frontAway > 0 || system.shown
       own.frontSides = inFront
       if (inFront) {
         if (!frontScene.own.lit) openLayer(frontScene)
@@ -4185,10 +4272,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       // The frame's strokes into their layers, cleared for the frame, then into the trails with the fade:
       // src + dst * (1 - share) (fadeFragmentShaderSource), share and step 0 on a frame that owes on; half
       // floats are not clamped at 0
-      gl.bindFramebuffer(gl.FRAMEBUFFER, frontScene.own.lit ? freshBoth : freshFramebuffer)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, system.shown ? system.strokes : frontScene.own.lit ? freshBoth : freshFramebuffer)
       gl.clearColor(0, 0, 0, 0)
       gl.clear(gl.COLOR_BUFFER_BIT)
       drawParticles(frame, energy)
+      if (system.shown) system.wipeTrails()
       gl.bindFramebuffer(gl.FRAMEBUFFER, frontScene.own.lit ? sceneBoth : sceneFramebuffer)
       gl.useProgram(fadeProgram)
       put2(gl, fadeUniforms.fade, 'share', fades ? 1 - Math.exp(-due) : 0, 'step', fades ? FADE_FLOOR : 0)
@@ -4211,14 +4299,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       if (anyLines) {
         // Both layers start black, and one draw of each kind of line writes the two
         openLayer(lines)
+        const target = system.shown ? system.lines : inFront ? linesBoth : lines.framebuffer
         if (inFront) {
           openLayer(frontLines)
-          gl.bindFramebuffer(gl.FRAMEBUFFER, linesBoth)
+          gl.bindFramebuffer(gl.FRAMEBUFFER, target)
         }
         const front = inFront ? 1 : 0
-        if (frame.orbitCount > 0) drawOrbits(frame, front, inFront ? linesBoth : lines.framebuffer)
+        if (system.shown) gl.enable(gl.DEPTH_TEST)
+        if (frame.orbitCount > 0) drawOrbits(frame, front, target)
         if (latticeShown) drawLattice(frame.lattice, frame.composite.gridColor, front, frame.step)
-        if (own.flowsLaid) drawFlows(frame, front, inFront ? linesBoth : lines.framebuffer)
+        if (own.flowsLaid) drawFlows(frame, front, target)
+        gl.disable(gl.DEPTH_TEST)
         if (sheetLensed) {
           // The sheet's program writes one target: the layer behind the holes alone
           if (inFront) gl.bindFramebuffer(gl.FRAMEBUFFER, lines.framebuffer)
@@ -4242,6 +4333,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         sendRing()
       }
     }
+    // A frame that moves nothing and is shown after a resize draws the bodies' layer again
+    if (!frame.updateScene && frame.present && !systemLaid) drawSystem(frame, false)
     // A flow is whole in the frame it is first asked for, a still one too: a frame that moves nothing and
     // is shown lays the flows into the layer of lines, over the orbits and the lattice if they are there
     if (!frame.updateScene && frame.present && !own.flowsLaid) {
@@ -4256,10 +4349,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         const fresh = !lines.own.lit || (inFront && !frontLines.own.lit)
         if (!lines.own.lit) openLayer(lines)
         if (inFront && !frontLines.own.lit) openLayer(frontLines)
-        gl.bindFramebuffer(gl.FRAMEBUFFER, inFront ? linesBoth : lines.framebuffer)
+        const target = inFront && system.shown ? system.lines : inFront ? linesBoth : lines.framebuffer
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target)
         const front = inFront ? 1 : 0
+        if (system.shown) gl.enable(gl.DEPTH_TEST)
         if (fresh && frame.lattice.brightness > 0) drawLattice(frame.lattice, frame.composite.gridColor, front, frame.step)
-        drawFlows(frame, front, inFront ? linesBoth : lines.framebuffer)
+        drawFlows(frame, front, target)
+        gl.disable(gl.DEPTH_TEST)
         gl.bindFramebuffer(gl.FRAMEBUFFER, null)
         if (frame.composite.discShare > 0) drawDiscMap(frame)
         own.flowsLaid = true
@@ -4630,6 +4726,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     return true
   }
 
+  function layAgain (frame: FrameInput) {
+    sendShadows(frame.composite)
+    drawSystem(frame, false)
+  }
+
   function drop (copy: RendererCopy) {
     for (const target of [copy.scene, copy.front, copy.lines, copy.frontLines, copy.disc]) dropTarget(gl, target)
     copy.scene = copy.front = copy.lines = copy.frontLines = copy.disc = null
@@ -4762,7 +4863,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
     gl.deleteTexture(titleTexture)
     gl.deleteTexture(planetTexture)
-    gl.deleteTexture(ringTexture)
     gl.deleteTexture(shadowTexture)
     gl.deleteTexture(rayTexture)
     gl.deleteTexture(mergerTexture)
@@ -4803,6 +4903,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     bodies.dispose()
     supernovaPass?.dispose()
     sun.dispose()
+    system.dispose()
     for (const build of Object.values(supernovaBuilds ?? {})) dropProgram(gl, build)
     donorPass?.dispose()
     for (const build of Object.values(donorBuilds ?? {})) dropProgram(gl, build)
@@ -4827,5 +4928,5 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     dropTarget(gl, brightestTarget)
   }
 
-  return { resize, setSmooth: screenPass.setSmooth, setSmaaTables: screenPass.setTables, setTitle, setPlanetMap, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expectSteps, expectTelescope, drawWhole, save, load, drop, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, fieldPreparePast: field.preparePast, dispose }
+  return { resize, setSmooth: screenPass.setSmooth, setSmaaTables: screenPass.setTables, setTitle, setPlanetMap, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expectSteps, expectTelescope, expectSystem, drawWhole, save, load, layAgain, drop, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, fieldPreparePast: field.preparePast, dispose }
 }

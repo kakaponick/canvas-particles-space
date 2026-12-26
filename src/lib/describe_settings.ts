@@ -1,10 +1,10 @@
 // What window.space.describe gives: every simulation setting with what the registry knows of it, the whole
 // list or the part of it asked for. It reads the settings it is handed and nothing of the page, so the audit
 // (.claude/skills/space-scene/scripts/audit.mjs) runs it in Node and holds its answers to their size.
-import { ALL_SETTING_KEYS, COLORS, SHAPES, SLIDERS, TEXTS, fail, pickKeys, sliderName } from './agent_values'
+import { ALL_SETTING_KEYS, COLORS, SHAPES, SLIDERS, SYSTEMS, TEXTS, fail, pickKeys, sliderName } from './agent_values'
 import {
   SIMULATION_COLOR_DESCRIPTIONS, SIMULATION_PLAIN_DESCRIPTIONS, SIMULATION_SETTING_DESCRIPTIONS, SIMULATION_SHAPE_DESCRIPTIONS,
-  SIMULATION_SWITCH_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS
+  SIMULATION_SWITCH_DESCRIPTIONS, SIMULATION_SYSTEM_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS
 } from './setting_descriptions'
 import {
   PLAIN_SETTING_CATEGORIES, PLAIN_SETTING_GATES, SETTINGS_CATEGORY_IDS, SETTING_UNITS, SIMULATION_PLAIN_KEYS, SIMULATION_SWITCH_KEYS, type SettingUnit
@@ -38,6 +38,7 @@ const DEVICE_TOGGLE_DEFAULTS: Values = { fpsCounter: false, antialiasing: false 
 const settingText = SIMULATION_SETTING_DESCRIPTIONS as Record<string, string>
 const colorText = SIMULATION_COLOR_DESCRIPTIONS as Record<string, string>
 const shapeText = SIMULATION_SHAPE_DESCRIPTIONS as Record<string, string>
+const systemText = SIMULATION_SYSTEM_DESCRIPTIONS as Record<string, string>
 const wordsText = SIMULATION_TEXT_DESCRIPTIONS as Record<string, string>
 
 // `state` is the settings as they stand, `defaults` the Default preset's
@@ -94,6 +95,9 @@ export function describeSettings (query: string | DescribeQuery | undefined, sta
   const shapes = Object.entries(SHAPES)
     .filter(([key, spec]) => wanted(key, spec.category, spec.label, shapeText[key]))
     .map(([key, spec]) => only({ key, label: spec.label, value: state[key], default: defaults[key], gate: spec.gate, category: spec.category, type: 'shape', hint: spec.hint, description: shapeText[key] }))
+  const systems = Object.entries(SYSTEMS)
+    .filter(([key, spec]) => wanted(key, spec.category, spec.spokenName ?? spec.label, systemText[key]))
+    .map(([key, spec]) => only({ key, label: spec.spokenName ?? spec.label, value: state[key], default: defaults[key], gate: spec.gate, category: spec.category, type: 'bodies', hint: spec.hint, description: systemText[key] }))
   const texts = Object.entries(TEXTS)
     .filter(([key, spec]) => wanted(key, spec.category, spec.label, wordsText[key]))
     .map(([key, spec]) => only({ key, label: spec.label, value: state[key], default: defaults[key], gate: spec.gate, category: spec.category, type: 'text', hint: spec.hint, description: wordsText[key] }))
@@ -101,7 +105,7 @@ export function describeSettings (query: string | DescribeQuery | undefined, sta
     .filter(key => wanted(key, PLAIN_SETTING_CATEGORIES[key], SIMULATION_PLAIN_DESCRIPTIONS[key]))
     .map(key => only({ key, value: state[key], category: PLAIN_SETTING_CATEGORIES[key], description: SIMULATION_PLAIN_DESCRIPTIONS[key] }))
 
-  const described = { sliders, toggles, colors, shapes, texts, other }
+  const described = { sliders, toggles, colors, shapes, texts: [...texts, ...systems], other }
   if (fields !== undefined && !fields.includes('unit')) return described
   // What each unit among the answer's sliders counts
   const units: Partial<Record<SettingUnit, string>> = {}

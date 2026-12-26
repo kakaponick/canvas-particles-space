@@ -31,8 +31,8 @@ const LAWS = {
     'units.ts', 'quadrature.ts', 'random.ts', 'scene_color.ts', 'camera_pose.ts', 'state_copy.ts', 'base_speed.ts', 'gl_program.ts',
     'uniform_rows.ts', 'gl_uniforms.ts', 'texture_units.ts'
   ],
-  'the bodies: a hole on the screen, the pair and its metric, the stars and what their tides leave, the ringing, a merger\'s ringing and its numbers, the hole it leaves by numerical relativity, what stands in the hole\'s stead': [
-    'black_hole_motion.ts', 'companion.ts', 'pair_clock.ts', 'pair_metric.ts', 'orbiters.ts', 'ringdown.ts', 'ringdown_table.ts', 'ring_strain_table.ts', 'ring_modes.ts', 'camera_wave.ts', 'merger_fits.ts',
+  'the bodies: a hole on the screen, the pair and its metric, the stars and what their tides leave, a star system\'s bodies as they are written, as they move and as their light leaves them, the ringing, a merger\'s ringing and its numbers, the hole it leaves by numerical relativity, what stands in the hole\'s stead': [
+    'black_hole_motion.ts', 'companion.ts', 'pair_clock.ts', 'pair_metric.ts', 'orbiters.ts', 'star_system.ts', 'system_motion.ts', 'system_light.ts', 'system_lens.ts', 'ringdown.ts', 'ringdown_table.ts', 'ring_strain_table.ts', 'ring_modes.ts', 'camera_wave.ts', 'merger_fits.ts',
     'merger_ring.ts', 'remnant_fit.ts', 'last_stretch.ts', 'hole_stead.ts', 'star_surface.ts', 'pulsar_beam.ts', 'magnetosphere.ts', 'tidal_debris.ts'
   ],
   'spin': ['kerr_trace.ts', 'kerr_shadow.ts', 'kerr_glsl.ts', 'kerr_orbit.ts'],
@@ -49,7 +49,7 @@ const LAWS = {
   'the step: its runner and its variants by the laws a scene runs, its numbers, a particle\'s record and chance, its laws and Kerr\'s, its loops, the gas, its light': [
     'field_feedback.ts', 'step_gates.ts', 'field_laws.ts',
     'step_numbers.ts', 'step_record.ts', 'step_chance.ts', 'step_laws.ts', 'step_bounds.ts', 'step_bodies.ts', 'step_expansion.ts', 'step_kerr.ts', 'step_kerr_grown.ts', 'step_pair.ts', 'step_pair_kerr.ts', 'step_pair_boost.ts', 'step_pair_whirl.ts', 'step_stream.ts', 'step_space.ts', 'step_space_clock.ts', 'step_space_whirl.ts', 'step_space_past.ts', 'step_space_carry.ts', 'step_space_pair.ts', 'step_sheet.ts',
-    'step_gas.ts', 'step_blast.ts', 'step_birth.ts', 'step_light.ts', 'step_space_light.ts', 'step_ring.ts'
+    'step_gas.ts', 'step_blast.ts', 'step_system.ts', 'step_system_rows.ts', 'step_birth.ts', 'step_light.ts', 'step_space_light.ts', 'step_ring.ts'
   ],
   'the picture of matter: a particle\'s stroke, the lines': ['step_mcvittie.ts', 'step_past.ts', 'step_retarded.ts', 'step_disc.ts', 'step_seen.ts', 'step_stroke.ts', 'stroke_shaders.ts', 'line_shaders.ts'],
   'light: one shift of light, the lens, the disc, the ring, a black body, a blast\'s echo': [
@@ -78,6 +78,7 @@ const SHOW = {
   'the sky': ['composite_sky.ts'],
   'a star cluster as the sky\'s telescope shows it: its stars, the dust they light and the glow of the rest, drawn into the bodies\' layer': ['star_cluster_shaders.ts', 'star_cluster_pass.ts'],
   'a planet in the hole\'s stead: its map\'s turn and its ball in the composite': ['planet_turn.ts', 'composite_planet.ts'],
+  'a star system\'s bodies as they are drawn: their faces, the passes that draw them and lay the strokes and the lines under their depth, their part of the composite': ['system_shaders.ts', 'system_pass.ts'],
   'the film look: the shake, the letterbox, the bloom and the grade a frame lays, and their passes': ['film_look.ts', 'grade.ts', 'composite_film.ts', 'finish_shaders.ts'],
   'the finished picture put on the screen: a finer one brought down, its steps smoothed (SMAA)': ['screen_shaders.ts', 'screen_pass.ts']
 }

@@ -10,7 +10,7 @@ import { DISC_GLSL } from './disc_glsl'
 import { RAY_IMAGE_ROWS, RAY_IMAGE_SIDE } from './ray_image'
 import { CAMERA_LEG_GLSL } from './behind_glsl'
 import { LEAN_CELLS } from './star_surface'
-import { MERGER_LEAN_ROW, MERGER_SAMPLES, MERGER_TEXTURE_ROWS } from './merger_ring'
+import { MERGER_LEAN_ROW, MERGER_RING_FROM, MERGER_SAMPLES, MERGER_TEXTURE_ROWS } from './merger_ring'
 import type { UniformRows } from './uniform_rows'
 
 // The halvings that find the place of a neutron star's surface a pixel shows (neutronSeen): a bound the
@@ -483,6 +483,17 @@ export const HORIZON_GLSL = `  // The ray through a point of a shadow, offset fr
     return smoothstep(edge - px, edge + px, dist);
   }
 
+  // The light the orbiting stars and the flows left round the main hole's ring (ring_energy.ts) at "turn", a whole turn 1:
+  // between the middles of its RING_BINS bins, each a texel of the merger's texture from MERGER_RING_FROM on in its last
+  // row, what the bin holds and the step to the next one's in red and green, read at the texel's middle
+  float ringFedAt (float turn) {
+    float at = turn * ${RING_BINS}.0 - 0.5;
+    float bin = floor(at);
+    float texel = mod(bin, ${RING_BINS}.0) + ${MERGER_RING_FROM}.5;
+    vec2 held = texture2D(u_mergerTable, vec2(texel / ${MERGER_SAMPLES}.0, ${((MERGER_LEAN_ROW + 0.5) / MERGER_TEXTURE_ROWS).toFixed(4)})).rg;
+    return held.x + (at - bin) * held.y;
+  }
+
   // A black hole's photon ring (G2), each hole's by the same text: light that circled the hole before escaping, a
   // hair-thin line outside its shadow's edge "edge" at a point "dist" from its middle, along its outline. Its width
   // is Thickness of the shadow's radius "radius" added to a floor of pixels of the screen "px", so every step of
@@ -636,7 +647,7 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         // The ring burns brighter where the simulation drops matter into the hole
         float ringAngle = atan(offset.y, offset.x);
         float ringTurn = (ringAngle - u_ringPhase) / (2.0 * PI);
-        float infall = texture2D(u_ringEnergy, vec2(ringTurn, 0.5)).r;
+        float infall = ringFedAt(ringTurn);
         if (u_ringField > 0.0) {
           // The field's light is spread over a bin's neighbours here and joins what the stars and the flows
           // left, before the whole saturates softly

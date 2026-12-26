@@ -99,6 +99,7 @@ each works and how to read it. Code marked `not run` owes its checks when a chan
 | Either text of a mirror, GLSL its function reads, or the model of the card (`scripts/mirrors/glsl_run.mjs`) | `node scripts/lab.mjs mirrors`, every row holding on the card |
 | The text of the field's step (`field_step.ts`, `step_*.ts`), no number to change | `node scripts/step_hash.mjs` before and after, the same lines if the text stays; else `node scripts/step_pair.mjs same <the text before>`, the same bytes in every scene its loops run in |
 | What the traced disc's map is drawn from (`line_shaders.ts`, `flows.ts`, `disc_trace.ts`, the composite's `TRACED_DISC`, the flows and the map in `scene.ts` or `particle_renderer.ts`) | `node scripts/lab.mjs disc`, the map holding the flow |
+| What moves matter among a star system's bodies (`step_system*.ts`, `system_motion.ts`, `field_laws.ts`, `stepSpace`'s loop) | `node scripts/lab.mjs system`, the card as the module |
 | A claim of a cheaper per-frame path | the pass's microseconds before and after (`node scripts/bench.mjs passes`, or `advance` for the main thread), which replace its "Now" in its ledger: `docs/frame_cost.md`, the step's `docs/step_cost.md`, the composite's `docs/composite_cost.md` |
 
 - **A threshold is the law's own**: a number out is a finding, fixed in that change or entered as

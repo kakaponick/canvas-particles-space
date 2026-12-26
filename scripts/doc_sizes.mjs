@@ -23,7 +23,8 @@ const WAITING = {
 
 // What CLAUDE.md sends an agent to read before a change of a kind, in one sitting: the files' sum has a bound too,
 // since a file cut in two is read as before. `largest` stands for the one file of a folder the change touches,
-// taken at its largest. A set past its bound is cut like a file: by what that reader does not reach for
+// taken at its largest. A set past its bound is cut like a file: by what that reader does not reach for. The rules one
+// component keeps go to the head of its file, which the doc names
 const SKILL = '.claude/skills/space-scene'
 const SETS = [
   { change: 'a law of the field\'s step', most: 160 * KB, files: ['CLAUDE.md', `${SKILL}/references/friction.md`, `${SKILL}/references/friction/scene.md`, 'docs/render.md', 'docs/scene.md', 'docs/checks.md', 'docs/step_cost.md'], largest: 'docs/scene' },

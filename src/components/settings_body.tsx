@@ -9,6 +9,7 @@ import SettingSlider from './controls/setting_slider'
 import SettingColor from './controls/setting_color'
 import SettingShape, { SettingText } from './controls/setting_shape'
 import SettingSwitch from './controls/setting_switch'
+import { SettingSystem } from './controls/setting_system'
 import ColorPickerInput from './controls/color_picker_input'
 import SettingsSection, { SettingsFine, SettingsGroup, SettingsBlock, SettingsRow, SettingsSwitch } from './controls/settings_section'
 import FrameRateControl, { MeasuredFps } from './controls/frame_rate_control'
@@ -606,6 +607,17 @@ function SettingsBody () {
               <SettingSlider field="orbitTidalSpread" />
             </SettingsGroup>
           </SettingsFine>
+        </SettingsSection>
+
+        <SettingsSection id="star-system">
+          {/* The bodies, edited one at a time (system_editor.tsx), then what all of them share */}
+          <SettingSystem field="starSystem" />
+          <SettingsGroup label="All Bodies">
+            <SettingSlider field="systemSpeed" />
+            <SettingSlider field="systemBrightness" />
+            <SettingSlider field="systemFill" />
+            <SettingSlider field="systemDetail" />
+          </SettingsGroup>
         </SettingsSection>
 
         <SettingsSection id="neighbour-star">

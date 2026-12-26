@@ -5,7 +5,7 @@
 // of a body both holes of a spinning pair pull one that step_space_whirl.ts holds, Expansion before the loop and
 // after it two that step_space_carry.ts holds, joined where they stand, the end of a frame in the step of the
 // newborn's past one that step_space_past.ts holds, and the pair's metric before the loop and where it holds
-// one that step_space_pair.ts holds. A push beside the holes' is a line of the table of the field's laws (field_laws.ts),
+// one that step_space_pair.ts holds, and the frame of a star system's holes three that step_system.ts holds. A push beside the holes' is a line of the table of the field's laws (field_laws.ts),
 // joined where a round takes it
 import { pushesOf } from './field_laws'
 import { SPACE_BLAST_GLSL } from './step_blast'
@@ -14,6 +14,7 @@ import { SPACE_WHIRL_GLSL } from './step_space_whirl'
 import { SPACE_LIGHT_GLSL, SPACE_RING_GLSL } from './step_space_light'
 import { SPACE_PAST_GLSL } from './step_space_past'
 import { SPACE_CARRY_GLSL, SPACE_CARRIED_GLSL } from './step_space_carry'
+import { SPACE_SYSTEM_GLSL, SPACE_SYSTEM_END_GLSL, SPACE_SYSTEM_LINE_GLSL } from './step_system'
 import { SPACE_PAIR_GLSL, SPACE_OWN_FLOOR_GLSL, SPACE_OWN_HAND_GLSL, SPACE_OWN_END_GLSL, SPACE_OWN_LOOP_GLSL } from './step_space_pair'
 
 // The loop's text: the frame's, or with `past` the step of the newborn's past's, whose frame ends by
@@ -45,7 +46,7 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
     // Inertia a frame, and at 0 it moves at the flight and the push alone. Either way the flight is in the
     // speed the loop reads: its angular momentum, relativity's term, its clock and its Doppler shift
     vec3 flow = vec3(0.0, 0.0, -s_speed * flightShare(place));
-    bool outside = false;
+${SPACE_SYSTEM_GLSL}    bool outside = false;
 
     bool inertial = s_inertial > 0.5 || orbiting;
 
@@ -274,7 +275,7 @@ ${SPACE_WHIRL_GLSL}${SPACE_CLOCK_GLSL}      // The half kick that opens it, then
       lived += span;
       left -= piece;
     }
-${SPACE_OWN_LOOP_GLSL}${SPACE_OWN_END_GLSL}${SPACE_BLAST_GLSL}${SPACE_CARRIED_GLSL}    // What its speed carried out of the field is made anew too, unless a horizon took it on the way: past the
+${SPACE_SYSTEM_END_GLSL}${SPACE_OWN_LOOP_GLSL}${SPACE_OWN_END_GLSL}${SPACE_BLAST_GLSL}${SPACE_CARRIED_GLSL}    // What its speed carried out of the field is made anew too, unless a horizon took it on the way: past the
     // camera, or past the far end going away (a flight away from the camera, matter a hole flung back)
     if (at.z <= 0.0 || (at.z > s_farZ && kept.z > 0.0)) outside = true;
     // and out of its side, or through a shrinking space's horizon (leftSpace); expand says what else left under Expansion
@@ -322,7 +323,7 @@ ${SPACE_RING_GLSL}
     // The world line it came along, whose places its images are drawn at where their light left them (lineOf)
     lineOf(was, at, s_frameScale, kept, centres[0], centres[1], vec2(hasHole ? shadows[0] : 0.0, hasSecond ? shadows[1] : 0.0) *
       (s_gravityStrength / SHADOW_RADII), vec2(reaches[0], reaches[1]), light, did);
-
+${SPACE_SYSTEM_LINE_GLSL}
     // Its stroke, from where it stood through the camera of the frame before to where it stands through this
     // one, and its own move on the screen
     vec3 seenTo;

@@ -6,14 +6,14 @@
 import { create } from 'zustand'
 import { entryOpen, isOn, needsOf } from '../lib/setting_gates'
 import {
-  SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS, SIMULATION_TEXT_SPECS, readGate
+  SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS, SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS, readGate
 } from '../lib/simulation_specs'
 import { useParticleStore, type ParticleState } from './particle_store'
 
 // Every setting that needs another to act, with what it needs
 const NEEDS = [
   ...Object.keys(SIMULATION_SETTING_SPECS), ...Object.keys(SIMULATION_COLOR_SPECS), ...Object.keys(SIMULATION_SHAPE_SPECS),
-  ...Object.keys(SIMULATION_TEXT_SPECS), ...SIMULATION_SWITCH_KEYS
+  ...Object.keys(SIMULATION_SYSTEM_SPECS), ...Object.keys(SIMULATION_TEXT_SPECS), ...SIMULATION_SWITCH_KEYS
 ].map(key => [key, needsOf(key)] as const).filter(([, needs]) => needs.length > 0)
 
 // The settings a gate is read on, and whether each was on when the rows were last told

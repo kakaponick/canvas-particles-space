@@ -20,6 +20,9 @@
 // does not hear (a script that needs it opens a socket of its own), and the rest of the drag is
 // Input.dispatchDragEvent with that data: dragEnter, dragOver, drop.
 //
+// A press on a row of a card is aimed at its middle once scrollIntoView({ block: 'center' }) has it clear of the card's
+// sticky head, which on the narrow sheet covers what is scrolled to the top and takes the press meant for it.
+//
 // The headless browser refuses the pointer's lock (`pointerlockerror`): a check of a drag under the lock stands
 // in for the browser's part (requestPointerLock, document.pointerLockElement, pointerlockchange) and sends the
 // locked pointer's moves itself, pointermove with movementX and movementY.

@@ -56,6 +56,10 @@
 //                    its fall (sheetFall), u_ride and u_equator; flightPush, the push a change of the flight gives
 //                    what keeps its speed on the sheet and in space, which main works out once for both loops
 //   step_gas.ts      gasMeet and gasPush (Collisions, Pressure), the passes that make the gas's map, u_gas
+//   step_system.ts   the bodies of a star system: systemPush, what they pull matter with beside the holes' centre and what
+//                    their surfaces take, systemHolds, systemOpens and systemReads, the same for the images' line and stepped past,
+//                    systemWells and systemSeen, their part of its light, and four blocks of stepSpace's text joined into
+//                    step_space.ts's and step_space_light.ts's where they stand
 //   step_blast.ts    blastAt, where the blast stands, and blastSweep: a blast's matter front takes along what it
 //                    overtakes (E10), a block of stepSpace's text joined into step_space.ts's text where its loop ends
 //   step_birth.ts    rebirth, orbitBirth, sheetBorn and burstBirth: a particle made anew, and the palette it is
@@ -129,6 +133,7 @@ import { SHEET_STEP_GLSL } from './step_sheet'
 import { spaceGlsl } from './step_space'
 import { LINE_SEEN_GLSL, SEEN_GLSL } from './step_seen'
 import { STROKE_GLSL } from './step_stroke'
+import { SYSTEM_GLSL } from './step_system'
 import { GATE_ZEROS_GLSL, STEP_ALL, gatedText } from './step_gates'
 
 export { FIELD_PALETTE, PALETTE_SIZE_FLOATS, STREAM_KEPT_FROM, STREAM_WAITS, STREAM_WAITS_BELOW, fillPalette, fillPaletteSize } from './step_birth'
@@ -187,7 +192,7 @@ ${ride}${behind}${LIGHT_TIME_GATED}
   const float TWO_PI = 6.2831853;
 
 ${LAWS_GLSL}
-${DRAWN_GLSL}
+${SYSTEM_GLSL}${DRAWN_GLSL}
 ${CHANCE_GLSL}
 ${LIGHT_GLSL}
 ${MCVITTIE_PAST_GLSL}

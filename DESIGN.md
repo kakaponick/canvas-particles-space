@@ -216,7 +216,7 @@ of controls dims the page behind it with 70% black, flat.
 
 Corners are square: the shell's radius (`rounded-sm`, `--radius` less 4 px) comes to nothing. Round forms
 belong to the switch, the seek bar, a dot mark, a count on a sign's corner, the gizmo's ends, the ring on
-the hole and the ring that turns while something is waited for. Lines are 1 px, a needle and a residual
+the hole, a star system's bodies and the ring that turns while something is waited for. Lines are 1 px, a needle and a residual
 2 px. Marks are small solids: a point or a square 7 by 6 px for a row, a hollow 5 px square for a group, a
 4 px square for a category whose card stands, a 12 px diamond for a timeline's key. A dashed line is a place
 to put something (a stack's column while a card is carried, the empty Bench, the Bench's button while a
@@ -271,6 +271,13 @@ icon in the last cell. A row whose setting changes nothing as
 the scene stands has its name in `ink-3`, and on its default its value, its needle and its notch too. A row
 whose change the scene is still building has a ring in the mark's place, 0.5rem, 1.5 px of `ink-3` with an
 ink top, turning once in 0.9 s and still under reduced motion.
+
+### A star system's bodies (`system_editor.tsx`)
+A tree on the rows' grid under the hole's own line, an empty disc and its name in `ink-2`. A body is a disc in its
+colour, a star's in its heat's at the screen's brightest (12 px, a planet 9, a moon 6, edged in 40% ink), its name in
+Label 0.875rem farther in for each body over it, and how near it comes in Data `ink-2`. The one opened is inverse, its
+disc on a round `carbon` plate 3 px wider all round; one that fell into another is hollow, its name in `ink-3`. Two
+lines of outline buttons follow, 1.75rem tall (2.75rem under a finger), then a strong hairline over the fields.
 
 ### A category's rows (`controls/settings_section.tsx`, `deck/changed_list.tsx`)
 Over the rows one Micro line, `ink-2`, that says what the category is (in ink the state of one with no

@@ -44,6 +44,7 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
 | A telescope's sky at 1080p, no field, no hole: packed through Hubble (Star Cloud's keys) | 2 662 | 26.12.2026, an RTX 3070 by Vulkan, a pod, `--readback 8` |
 | The same, sparse through Webb (Webb Field's) | 2 490 | the same |
 | The same frame with the eye's sky; with none | 232; 184 | the same |
+| Four and sixteen bodies of a star system (`crowd` of `scripts/lab/system.js`), the sky bent past each, over the same bodies with no mass | 1.06 and 1.45 of it | 26.12.2026, an RTX 3070 by Vulkan, a pod, `--readback 8` |
 
 **Reading it.** The defaults' runs of one build spread from some 235 to 470 µs: the card's clock between a light
 frame's draws, no build's own. A run whose step reads several times its usual 105 to 130 µs was on a busy card

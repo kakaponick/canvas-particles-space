@@ -14,7 +14,7 @@
 // what the change owes by the table of "Checking a change", a long check only where the code it reads is not
 // master's (land_owes.mjs), and runs each check
 // once on a rented pod, in three lanes side by side: the processor's (lint and the build, then the landing's own cases),
-// the laws' and the card's (`lab.mjs shaders`, `mirrors`, `disc`, which take turns at the pod's card).
+// the laws' and the card's (`lab.mjs shaders`, `mirrors`, `disc`, `system`, which take turns at the pod's card).
 //
 // Nothing of a landing is computed on this machine (the operator, 26.12.2026). The pod is the one named `landing`, else
 // the shared pods in their queue (pod_queue.mjs). A pod ends minutes after its last command, so a landing raises
@@ -234,6 +234,8 @@ function unbuilt (files) {
 const base = file => file.split('/').pop()
 // What the traced disc's map is drawn from, by file: the composite's TRACED_DISC by any composite file that holds it
 const DISC_FILES = ['line_shaders.ts', 'flows.ts', 'disc_trace.ts', 'scene.ts', 'particle_renderer.ts']
+// What the step moves matter among a star system's bodies by
+const SYSTEM_FILES = ['step_system.ts', 'step_system_rows.ts', 'system_motion.ts', 'step_space.ts', 'step_space_clock.ts', 'field_laws.ts']
 // The per-frame path (CLAUDE.md, "Render performance")
 const isFramePath = file => /^src\/(components\/particle_canvas\.tsx|lib\/(scene|field_feedback|field_step|step_\w+|particle_renderer|composite_\w+)\.ts)$/.test(file)
 const isStepText = file => /^src\/lib\/(field_step|step_\w+)\.ts$/.test(file)
@@ -347,7 +349,7 @@ async function owed (from, to) {
   try {
     const src = changed.some(file => file.startsWith('src/'))
     const before = src ? treeOf(from, folder, root) : null
-    for (const [check, command] of [['lab.mjs shaders', 'shaders'], ['lab.mjs mirrors', 'mirrors'], ['lab.mjs disc', 'disc']]) {
+    for (const [check, command] of [['lab.mjs shaders', 'shaders'], ['lab.mjs mirrors', 'mirrors'], ['lab.mjs disc', 'disc'], ['lab.mjs system', 'system']]) {
       const scripts = labScripts(root, command)
       const own = changed.filter(file => scripts.has(file))
       if (own.length > 0) owe(check, `${own.join(', ')}: the check's own code`)
@@ -393,6 +395,10 @@ async function owed (from, to) {
     const disc = changed.filter(file => file.startsWith('src/') && DISC_FILES.includes(base(file))).concat(composites)
     if (disc.length > 0 && !run.has('lab.mjs disc') && await codeMoved(before, root, 'export * from \'./scripts/lab/disc.js\'', root)) {
       owe('lab.mjs disc', `${disc.join(', ')}: what the traced disc's map is drawn from`)
+    }
+    const system = changed.filter(file => file.startsWith('src/') && SYSTEM_FILES.includes(base(file)))
+    if (system.length > 0 && !run.has('lab.mjs system') && await codeMoved(before, root, system.map(file => `export * from './${file}'`).join('\n'), root)) {
+      owe('lab.mjs system', `${system.join(', ')}: how the step moves matter among a star system's bodies`)
     }
   } finally {
     fs.rmSync(folder, { recursive: true, force: true })
@@ -482,13 +488,14 @@ const CHECKS = {
   'pnpm test': { own: '^\\d+ laws? holds?\\b', argv: script('scripts/laws.mjs'), says: byPod(output => lastLine(output, line => /\blaws? holds?\b/.test(line)) ?? 'ended') },
   'lab.mjs shaders': { own: '^VERDICT every program builds', argv: words => there('node', 'scripts/lab.mjs', 'shaders', ...words), says: byPod(verdict) },
   'lab.mjs mirrors': { own: '^VERDICT the mirrors hold', argv: words => there('node', 'scripts/lab.mjs', 'mirrors', ...words), says: byPod(verdict) },
-  'lab.mjs disc': { own: '^VERDICT the traced disc.s map holds', argv: script('scripts/lab.mjs', 'disc'), says: byPod(verdict) }
+  'lab.mjs disc': { own: '^VERDICT the traced disc.s map holds', argv: script('scripts/lab.mjs', 'disc'), says: byPod(verdict) },
+  'lab.mjs system': { own: '^VERDICT the step moves matter among the bodies', argv: script('scripts/lab.mjs', 'system'), says: byPod(verdict) }
 }
 // The lanes, each stages of checks run together, side by side
 const LANES = {
   processor: [['pnpm lint', 'pnpm build'], ['land_cases.mjs', 'laws_cases.mjs']],
   laws: [['pnpm test']],
-  card: [['lab.mjs shaders', 'lab.mjs mirrors', 'lab.mjs disc']]
+  card: [['lab.mjs shaders', 'lab.mjs mirrors', 'lab.mjs disc', 'lab.mjs system']]
 }
 
 // --- A check's limit ---

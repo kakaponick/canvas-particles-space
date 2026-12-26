@@ -86,6 +86,7 @@ const OPEN = {
   orbitCount: 8,
   orbitTrail: 2,
   orbitTidal: 1,
+  starSystem: '[{"name":"Star","mass":0.3,"radius":1,"closest":4,"phase":30,"heat":6000},{"name":"World","radius":0.8,"closest":7,"phase":-40}]',
   blackHoleSpin: 0.9,
   gridSheet: 0.6,
   gridSky: 0.6,
@@ -253,7 +254,7 @@ const SHEET = {
 async function loadRegistries () {
   const source = file => JSON.stringify(path.join(root, 'src', file).replaceAll(path.sep, '/'))
   const entry = `
-export { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS } from ${source('lib/agent_values.ts')}
+export { SLIDERS, TOGGLES, COLORS, SHAPES, SYSTEMS, TEXTS } from ${source('lib/agent_values.ts')}
 export { readGate, PLAIN_SETTING_GATES } from ${source('lib/simulation_specs.ts')}
 export { DEFAULT_PRESET } from ${source('store/preset_store.ts')}
 `
@@ -268,7 +269,7 @@ export { DEFAULT_PRESET } from ${source('store/preset_store.ts')}
   }
 }
 
-const { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, readGate, PLAIN_SETTING_GATES, DEFAULT_PRESET } = await loadRegistries()
+const { SLIDERS, TOGGLES, COLORS, SHAPES, SYSTEMS, TEXTS, readGate, PLAIN_SETTING_GATES, DEFAULT_PRESET } = await loadRegistries()
 const defaults = DEFAULT_PRESET.settings
 
 // What is known of each setting: its gate and the two ends it is drawn at
@@ -276,6 +277,7 @@ function factsOf (key) {
   if (key in SLIDERS) return { gate: SLIDERS[key].gate ?? [], ends: [SLIDERS[key].min, SLIDERS[key].max] }
   if (key in COLORS) return { gate: COLORS[key].gate ?? [], ends: ['#000000', '#ffffff'] }
   if (key in SHAPES) return { gate: SHAPES[key].gate ?? [], ends: ['', 'O'] }
+  if (key in SYSTEMS) return { gate: SYSTEMS[key].gate ?? [], ends: ['', OPEN[key]] }
   if (key in TEXTS) return { gate: TEXTS[key].gate ?? [], ends: ['', 'GATE'] }
   if (key in TOGGLES) return { gate: PLAIN_SETTING_GATES?.[key] ?? [], ends: [false, true] }
   return null
@@ -293,7 +295,7 @@ const openValue = key => {
   if (key in TOGGLES) return true
   throw new Error(`No value opens ${key}: its default is off; give it one in OPEN`)
 }
-const shutValue = key => key in TOGGLES ? false : (key in SHAPES || key in TEXTS) ? '' : 0
+const shutValue = key => key in TOGGLES ? false : (key in SHAPES || key in SYSTEMS || key in TEXTS) ? '' : 0
 
 // The patch that opens one entry of a gate, and the one that shuts it
 const openEntry = entry => {
@@ -305,7 +307,7 @@ const shutEntry = entry => Object.fromEntries(readGate(entry).map(({ key, on }) 
 const scenesOf = group => Object.assign({}, ...group.map(key => SCENES[key] ?? {}))
 const openGate = (gate, key) => Object.assign({}, ...gate.map(openEntry), SCENES[key] ?? {})
 
-const keys = [...Object.keys(SLIDERS), ...Object.keys(COLORS), ...Object.keys(SHAPES), ...Object.keys(TEXTS), ...Object.keys(TOGGLES)]
+const keys = [...Object.keys(SLIDERS), ...Object.keys(COLORS), ...Object.keys(SHAPES), ...Object.keys(SYSTEMS), ...Object.keys(TEXTS), ...Object.keys(TOGGLES)]
   .filter(key => {
     const facts = factsOf(key)
     if (!facts || facts.gate.length === 0) return false

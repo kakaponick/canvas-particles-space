@@ -121,6 +121,9 @@ function pairKeepsEnergy (step: StepSettings) {
 // What the images' line and past leave of the pushes that are not the holes', under one yes (step_past.ts's header says it)
 const IMAGES_YES = '14.12.2026, F43, the operator\'s standing word of 09.12.2026'
 
+// What the field leaves of a star system's bodies, under one yes
+const SYSTEM_YES = '26.12.2026, the operator\'s standing word of 09.12.2026'
+
 export const FIELD_LAWS: readonly FieldLaw[] = [
   {
     name: 'a second hole',
@@ -286,6 +289,74 @@ export const FIELD_LAWS: readonly FieldLaw[] = [
         wouldCost: 'the gas\'s four cells read at every piece of the past',
         yes: IMAGES_YES
       }
+    }
+  },
+  {
+    // Star System: its bodies' pull beside the holes', less what they pull the holes' centre with (systemPush,
+    // step_system.ts, which says the frame it is counted in)
+    name: 'the bodies of a star system',
+    acts: step => step.systemBodies > 0,
+    past: {
+      born: { unasked: 'their pull at the far end adds no energy a newborn\'s speed there would show; the past that follows is stepped among them' },
+      crossings: false,
+      damped: false,
+      swirled: false,
+      grown: false,
+      fall: false,
+      stream: false,
+      orbit: false,
+      // What lives on the sheet feels none of them (below)
+      sheet: true
+    },
+    push: {
+      at: 'beside',
+      space: `#if STEP_SYSTEM
+      // The bodies of a star system, by its own speed where both holes' space carries it, w - b T (pairWhirled); one whose
+      // surface its last move met has it
+      {
+        float gone = s_frameScale > 0.0 ? 1.0 - left / s_frameScale : 1.0;
+        float systemChanges = 0.0;
+        bool took;
+#if STEP_PAIR
+        vec3 own = beside ? kept - carry * pairOwnTime(kept, hx, hy, hz, lapse, light) : kept;
+#else
+        vec3 own = kept;
+#endif
+        force += systemPush(moveFrom, at, own, systemGone, gone, orbiting, light, nearest, room, wide, toward, systemChanges, took);
+        systemGone = gone;
+        if (took) {
+          taken = 3;
+          break;
+        }
+      }
+#endif
+`,
+      floor: {
+        leavesOut: 'the bodies\' tide on matter within the floor of a hole of a pair that moves or spins',
+        stopsHolding: 'a body within some two Schwarzschild radii of a hole, which takes it there',
+        wouldCost: 'the bodies\' loop written out a second time, in the floor\'s own loop, and with it the step\'s cold compile',
+        yes: SYSTEM_YES
+      },
+      sheet: {
+        leavesOut: 'the bodies\' pull on what lives on the sheet, the main hole\'s equator drawn as a surface, and their wells in it',
+        stopsHolding: 'beside a body heavy or near enough to turn matter that goes round the hole within Disc Reach',
+        wouldCost: 'the bodies\' places on the surface and their pull in its two directions, a loop over them a piece',
+        yes: SYSTEM_YES
+      },
+      line: `#if STEP_SYSTEM
+    pull += systemHolds(at, speed, light);
+#endif
+`,
+      stepped: `#if STEP_SYSTEM
+    float systemChanges = pastAmong && !opens ? systemReads(at, w, pastFar) : 0.0;
+    force += pastHeld;
+    if (pastAmong) {
+      nearest = min(nearest, pastNear.x);
+      wide = min(wide, pastNear.z);
+      if (pastNear.y < room) { room = pastNear.y; toward = pastToward; }
+    }
+#endif
+`
     }
   },
   {

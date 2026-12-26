@@ -22,8 +22,10 @@ export const STEP_SPIN = 4
 export const STEP_SHEET = 8
 // A shape that holds matter: Shape times Shape Share, 0 for none (shape_held; stepShape follows it)
 export const STEP_SHAPE = 16
+// The bodies of a star system: its list, empty for none (system_count; step_system.ts)
+export const STEP_SYSTEM = 32
 // Every gate on: the step's whole text
-export const STEP_ALL = STEP_PAIR | STEP_GROW | STEP_SPIN | STEP_SHEET | STEP_SHAPE
+export const STEP_ALL = STEP_PAIR | STEP_GROW | STEP_SPIN | STEP_SHEET | STEP_SHAPE | STEP_SYSTEM
 // The variants there are, by their sum
 export const STEP_VARIANTS = STEP_ALL + 1
 
@@ -35,7 +37,7 @@ export function popCount (gates: number) {
 }
 
 // Each gate by the word its lines name it by
-const GATE_WORDS: Readonly<Record<string, number>> = { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE }
+const GATE_WORDS: Readonly<Record<string, number>> = { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM }
 
 // The step's numbers each gate keeps at 0 while it is off, written into its text as 0.0 there (gateZeros), so the
 // compiler folds what they gate where the text does not take it out: s_<name> of step_numbers.ts
@@ -102,6 +104,7 @@ export interface GatedSettings {
   readonly gridRide: number
   readonly shape: number
   readonly shapeShare: number
+  readonly starSystem: string
 }
 
 // A build made with VITE_STEP_WHOLE=1 steps every scene on the whole text, which step_pair.mjs same --nudge reads a
@@ -119,5 +122,5 @@ export function stepGatesOf (settings: GatedSettings): number {
   if (WHOLE) return STEP_ALL
   return (settings.companionSize > 0 ? STEP_PAIR : 0) | (settings.expansion !== 0 ? STEP_GROW : 0) |
     (settings.blackHoleSpin > 0 || settings.companionSize > 0 ? STEP_SPIN : 0) | (settings.gridRide > 0 ? STEP_SHEET : 0) |
-    (settings.shape > 0 && settings.shapeShare > 0 ? STEP_SHAPE : 0)
+    (settings.shape > 0 && settings.shapeShare > 0 ? STEP_SHAPE : 0) | (settings.starSystem !== '' ? STEP_SYSTEM : 0)
 }

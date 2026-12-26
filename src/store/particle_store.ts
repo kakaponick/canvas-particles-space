@@ -1,7 +1,7 @@
 import { createWithEqualityFn } from 'zustand/traditional'
 import {
-  SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCHES, SIMULATION_TEXT_SPECS,
-  type SimulationColorKey, type SimulationShapeKey, type SimulationSliderKey, type SimulationSwitchKey, type SimulationTextKey
+  SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCHES, SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS,
+  type SimulationColorKey, type SimulationShapeKey, type SimulationSliderKey, type SimulationSwitchKey, type SimulationSystemKey, type SimulationTextKey
 } from '../lib/simulation_specs'
 
 export interface ParticleColor {
@@ -12,9 +12,9 @@ export interface ParticleColor {
   percent: number
 }
 
-// A setting a spec declares holds a value of its kind: a slider a number, a colour, a shape and words a string,
+// A setting a spec declares holds a value of its kind: a slider a number, a colour, a shape, a list of bodies and words a string,
 // a switch true or false. Its default is its spec's (simulation_specs.ts)
-type SpecValues = Record<SimulationSliderKey, number> & Record<SimulationColorKey | SimulationShapeKey | SimulationTextKey, string> &
+type SpecValues = Record<SimulationSliderKey, number> & Record<SimulationColorKey | SimulationShapeKey | SimulationSystemKey | SimulationTextKey, string> &
   Record<SimulationSwitchKey, boolean>
 
 export interface ParticleState extends SpecValues {
@@ -63,7 +63,7 @@ const defaultsOf = <Value>(specs: Record<string, { default: Value }>) =>
   Object.fromEntries(Object.entries(specs).map(([key, spec]) => [key, spec.default])) as Record<string, Value>
 const SPEC_DEFAULTS = {
   ...defaultsOf(SIMULATION_SETTING_SPECS), ...defaultsOf(SIMULATION_COLOR_SPECS), ...defaultsOf(SIMULATION_SHAPE_SPECS),
-  ...defaultsOf(SIMULATION_TEXT_SPECS), ...SIMULATION_SWITCHES
+  ...defaultsOf(SIMULATION_SYSTEM_SPECS), ...defaultsOf(SIMULATION_TEXT_SPECS), ...SIMULATION_SWITCHES
 } as SpecValues
 
 export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({

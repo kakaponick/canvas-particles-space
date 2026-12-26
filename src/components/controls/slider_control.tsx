@@ -8,9 +8,9 @@ import { usePending } from '../../store/setting_pending'
 import { sayOverScene } from '../../store/scene_pointer_store'
 import { wheelTurn } from '../../lib/scroll_motion'
 import { landValue, turnValue } from '../../lib/value_scroll'
-import { RowGrip, RowReset, WaitsFor } from './row_parts'
+import { RowGrip, RowReset, WaitsFor, type RowPart } from './row_parts'
 
-interface SliderControlProps {
+interface SliderControlProps extends RowPart {
   id: string
   label: string
   // Name for screen readers when the visible label alone does not say what the slider sets
@@ -201,6 +201,8 @@ function SliderControl ({
   curve = 1,
   whole = false,
   settingKey,
+  part,
+  idle,
   bare = false,
   readValue,
   entryText
@@ -513,6 +515,8 @@ function SliderControl ({
       data-hint-paste={description ? '' : undefined}
       data-hint-unit={description ? unitNote : undefined}
       data-inert={inert}
+      data-part={part}
+      data-idle={idle}
       data-pending={pending}
     >
       {!bare && <RowGrip settingKey={settingKey} name={name} />}
@@ -520,7 +524,7 @@ function SliderControl ({
         ref={containerRef}
         className="axis h-[1.625rem] touch-pan-y transition-colors duration-100 hover:bg-ink/[0.05] max-md:h-11
           has-[:focus]:bg-ink/[0.07] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ink"
-        title={`${description ?? ''}${defaultText === undefined ? '' : `${description ? '\n' : ''}Default ${defaultText}`}${unitNote === undefined ? '' : `\n${unitNote}`}${pending === undefined ? '' : '\nThe scene is still preparing this: the picture shows it once it is ready'}` || undefined}
+        title={`${description ?? ''}${defaultText === undefined ? '' : `${description ? '\n' : ''}Default ${defaultText}`}${unitNote === undefined ? '' : `\n${unitNote}`}${idle === undefined ? '' : `\nChanges nothing now: ${idle}`}${pending === undefined ? '' : '\nThe scene is still preparing this: the picture shows it once it is ready'}` || undefined}
         onKeyDownCapture={handleKeys}
         // A double click on the row puts it back on its default, as the faders of most tools do; on the number
         // it is the field's own, which a click has opened
@@ -616,6 +620,7 @@ function SliderControl ({
         <p id={descriptionId} hidden>
           {description}
           {inert !== undefined && <WaitsFor entry={inert} />}
+          {idle !== undefined && `. It changes nothing now: ${idle}`}
         </p>
       )}
     </div>

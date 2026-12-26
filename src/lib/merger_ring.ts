@@ -79,8 +79,11 @@ export const MERGER_ROWS = 3
 export const MERGER_SHEET_ROW = 0
 // The texture the table is sent on (TEXTURE_UNITS.mergerTable) holds one row more below them, a neutron star's
 // lean at its surface (star_surface.ts, its LEAN_CELLS texels at the row's start), which the composite's star
-// reads: two tables on one texture, so they take one texture unit (G18). Its reads divide by its rows
+// reads, and in the row's second half the light left round the photon ring by the orbiting stars and the flows
+// (ring_energy.ts, its RING_BINS texels from MERGER_RING_FROM on): three tables on one texture, so they take one texture
+// unit (G18). Its reads divide by its rows
 export const MERGER_LEAN_ROW = MERGER_ROWS
+export const MERGER_RING_FROM = MERGER_SAMPLES / 2
 export const MERGER_TEXTURE_ROWS = MERGER_ROWS + 1
 // The table starts this many M before the peak: (5,5) is matched 10 M before it
 const BEFORE = 12

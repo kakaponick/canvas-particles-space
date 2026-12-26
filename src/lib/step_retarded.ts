@@ -32,8 +32,9 @@
 import { CLOSEST_CAMERA } from './lens_trace'
 import { MCVITTIE_LOST } from './light_time'
 import { MCVITTIE_PAST_GLSL } from './step_mcvittie'
+import { PAST_TAKEN_GLSL } from './step_past'
 import { SHADOW_RADII } from './units'
-import { STEP_ALL, gatedText } from './step_gates'
+import { STEP_ALL, STEP_SYSTEM, gatedText } from './step_gates'
 import { pushesOf } from './field_laws'
 
 // The spin of the hole the light's time of an image is taken round (F45), which retardedEnds sets in the step from
@@ -231,11 +232,7 @@ ${stepped ? '    if (pastOn) place = pastAt;\n' : ''}    float far = max(length(
   // Where the geodesic is stepped back (pastOn, PAST_GLSL), the place the cursor reaches, stepped toward "s", while
   // the camera moves with the growth McVittie's comoving geodesic, its carry and the far clock's slice in it
   vec3 pastPlace (vec3 at, vec3 speed, vec3 pull, vec3 rate, float s, vec4 hole, vec3 eye, float light) {
-${stepped ? `    if (pastOn) {
-      pastStep(s);
-      return pastAt;
-    }
-` : ''}    if (imageGrowth == 0.0 || hole.z <= 0.0) return linePlace(at, speed, pull, rate, s);
+${stepped ? PAST_TAKEN_GLSL : ''}    if (imageGrowth == 0.0 || hole.z <= 0.0) return linePlace(at, speed, pull, rate, s);
     vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
     float unit = hole.z * hole.w * imageMass / (eye.z * ${SHADOW_RADII.toFixed(8)});
     vec3 from = at - centre;
@@ -396,5 +393,5 @@ ${stepped ? '        if (pastOn) s1 = pastS;\n' : ''}      }
 `
 
 // The laws' stand-ins' text, the third order alone (scripts/laws/rays.mjs), and the step's, stepped where seeLine opens
-export const RETARDED_GLSL = gatedText(MCVITTIE_PAST_GLSL + retardedGlsl(false), STEP_ALL)
+export const RETARDED_GLSL = gatedText(MCVITTIE_PAST_GLSL + retardedGlsl(false), STEP_ALL & ~STEP_SYSTEM)
 export const RETARDED_STEPPED_GLSL = retardedGlsl(true)

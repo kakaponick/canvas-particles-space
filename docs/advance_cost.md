@@ -58,6 +58,10 @@ node scripts/bench.mjs advance <before> <after> --set '{}' --set '<the scene>' -
   scripts/magnetosphere/lay_bench.mjs [<checkout>]`), where forty halvings of the flat dipole took 1 700. The
   star's lean table is refilled while the twist moves, 17 to 22 µs a frame, and not while it holds (**A neutron
   star's caps from its twisted field**).
+- **A star system's bodies** (26.12.2026, a pod's processor, `--frames 300-600 --rounds 5 --runs 1` on the lists `crowd(2)`,
+  `crowd(5)` and `crowd(16)` of `scripts/lab/system.js`): they take 30, 67 and 582 µs beside the defaults' 71: every one's
+  pull on every other, six times a step, once as the frame begins and once at its middle, and what draws them
+  (`docs/frame_cost.md`, "A star system's bodies"); one with no mass pulls none.
 - An index written `w[-first]` where `first` is 0 is -0, which V8 takes for no integer: it threw `foldWeights`'s
   compiled code away and boxed every number at a film's low twists (the heap grew 644 bytes a frame against 138).
   Such an index is written as a number.

@@ -54,7 +54,8 @@ written, a unit no other texture takes, bound once when it is made, so no frame 
 is bound as it is made (the bloom's, when the view's size changes), and a pass that reads one level of a texture
 and draws another sets its base and top level. Of the 32 a context is sure of, none is free; the next
 texture a program reads gets its unit where two tables of one format no pass draws into become one texture (a
-neutron star's lean, the last row of the merger's table; the Sheet Marks' table, rows below the pair's clock's).
+neutron star's lean and the ring's energy, the last row of the merger's table; the Sheet Marks' table, rows below the
+pair's clock's).
 A unit holds a texture of each target at once, so a cube map or an array takes the number of a flat texture that
 no program reading it reads too (`CUBE_UNITS`, `ARRAY_UNITS`, `VOLUME_UNITS`). A texture no
 shader reads (`copyTarget`'s) is made on `make`, which no sampler points at, and left unbound. A texture the field's step or a line program reads is sent before the step, not in
@@ -69,7 +70,8 @@ every texture is on at every draw.
   frame that wants it; a small one (some 30 KB of text at most, done a second after it starts) also in the
   renderer's `prepare`, which the page calls a few seconds after the scene is up. A render starts them all before
   its first frame (`waiting`, `startLarge`), in the order the page's defaults first draw them (`VARIANT_ORDER`), but of a telescope's sky
-  (`TELESCOPE_VARIANT`) those its film takes (`expectTelescope`).
+  (`TELESCOPE_VARIANT`) those its film takes (`expectTelescope`), and a star system's where its film shows one
+  (`expectSystem`).
 - **A new variant** is a part's bit in `compositeVariantSource` and in `composite`'s wanted parts, its sums in
   `VARIANT_FALLBACK` and its place in `VARIANT_ORDER`, by what the defaults draw first, and,
   where a film may show it beside a telescope's sky, its setting in `TELESCOPE_BESIDE`, its sums in `telescopeVariants`

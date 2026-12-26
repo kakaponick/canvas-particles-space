@@ -388,5 +388,9 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
     // It is born moving with the flight, the speed it keeps from then on at Inertia 1 (stepSpace)
     place = vec4(at, bornZ, share);
     drift = vec4(0.0, 0.0, -s_speed * share, alpha);
+#if STEP_SYSTEM
+    // (kept beside the holes' centre, which the bodies of a star system send round: step_system.ts)
+    if (system_count > 0.0 && lightIn(unit) > 0.0) drift.xyz = systemSeen(drift.xyz / lightIn(unit), -systemGoes / lightIn(unit)) * lightIn(unit);
+#endif
   }
 `

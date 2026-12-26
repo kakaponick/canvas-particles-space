@@ -32,7 +32,8 @@ what it sets.
     sheet), `Merger` (`companionInspiral`: the pair closes, merges and rings once, and stays one hole until another
     preset is applied), `Supernova` (half a year after the blast), `Supernova Remnant` (some 650 years, as Webb
     photographs one), `Veil Nebula` (some 12 000 years, the shock's edge close up; its pan fits `blast` 14) and `Light Echo` (a flash crossing the dust its star shed, as Hubble saw V838 Monocerotis), a track on `blast` runs each; `Sun`,
-    `Sunspot`, `Sun in Ultraviolet`, `Eclipse` and `Red Giant` (sun.md).
+    `Sunspot`, `Sun in Ultraviolet`, `Eclipse` and `Red Giant` (sun.md); `Planetary System`, `Worlds Round a Hole`,
+    `Triple` (a star round two holes) and `Flyby` (a heavy star passes once and drags the hole along), star-system.md.
   - Show: `Title Card` (the title, the film look and the grade), `Particle Figure` (a shape of the field).
 - Title fonts: `unbounded`, `orbitron`, `geistMono`; the first and the last follow `titleWeight`.
 - Caption fonts: those three, `noto` (a plain face for sentences and formulas) and `system` (the machine's

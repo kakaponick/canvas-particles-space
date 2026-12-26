@@ -3,7 +3,7 @@
 // film can be a function, and the film is as long as what was played. writeFilm runs a script and returns
 // the film (film.ts) it wrote: the JSON stays the one thing the renderer plays, and everything a script can
 // say is something that JSON can hold. The words of the language are SCRIPT_WORDS, told in SCRIPT_GUIDE.
-import { COLORS, FILMED_KEYS, SETTING_KEYS, SHAPES, SLIDERS, TEXTS, asChoice, asShape, asText, clamp, fail, refuseCursor, unknownKey, type Patch } from './agent_values'
+import { COLORS, FILMED_KEYS, SETTING_KEYS, SHAPES, SLIDERS, SYSTEMS, TEXTS, asChoice, asShape, asSystem, asText, clamp, fail, refuseCursor, unknownKey, type Patch } from './agent_values'
 import { EASES, MAX_DURATION, MAX_SPEED, MIN_DURATION, TRACK_SWITCHES, frameTrack, planFilm, startingSetting, trackValue } from './film'
 import { PULSAR_KEYS, readPulsar, type PulsarObserver } from './film_pulsar'
 import { createRandom, nextRandom } from './random'
@@ -47,9 +47,9 @@ type Path = (seconds: number, share: number) => number
 type Block = () => void
 
 interface KeyKind {
-  // A number moves any way; a colour moves with the film's own eases; a switch flips, and a shape, a choice
-  // and words switch; the rest is set once
-  kind: 'number' | 'color' | 'switch' | 'once' | 'shape' | 'choice' | 'text'
+  // A number moves any way; a colour moves with the film's own eases; a switch flips, and a shape, a list of
+  // bodies, a choice and words switch; the rest is set once
+  kind: 'number' | 'color' | 'switch' | 'once' | 'shape' | 'system' | 'choice' | 'text'
   home: 'settings' | 'speed' | 'fade'
   min: number
   max: number
@@ -93,6 +93,7 @@ function filmKindOf (key: string): KeyKind {
   if (BACKGROUND.includes(key)) return { kind: 'number', home: 'settings', min: 0, max: 255 }
   if (key in COLORS) return { kind: 'color', home: 'settings', min: 0, max: 0xffffff }
   if (key in SHAPES) return { kind: 'shape', home: 'settings', min: 0, max: 0 }
+  if (key in SYSTEMS) return { kind: 'system', home: 'settings', min: 0, max: 0 }
   if (key in TEXTS) return { kind: 'text', home: 'settings', min: 0, max: 0 }
   refuseCursor(key)
   if (SETTING_KEYS.includes(key)) return { kind: 'once', home: 'settings', min: 0, max: 0 }
@@ -422,8 +423,8 @@ function playScript (source: unknown, input: unknown) {
         if (kind.kind === 'switch' && typeof value !== 'boolean') fail(`${key} takes true or false`)
         if (kind.kind === 'shape') asShape(key, value)
         if (kind.kind === 'text') asText(key, value)
-        // A choice is written by its option's name, or its place in the list
-        const written = kind.kind === 'choice' ? asChoice(key, value, SLIDERS[key].options ?? []) : value
+        // A choice is written by its option's name, or its place in the list; a list of bodies as its one text
+        const written = kind.kind === 'choice' ? asChoice(key, value, SLIDERS[key].options ?? []) : kind.kind === 'system' ? asSystem(key, value) : value
         record(key, { at: time, line, seconds: 0, value: written })
       }
     },
@@ -440,7 +441,7 @@ function playScript (source: unknown, input: unknown) {
         const kind = filmKindOf(key)
         if (kind.kind === 'switch') fail(`${key} is a switch: it flips at once, with set()`)
         if (kind.kind === 'shape') fail(`${key} is a shape: it switches at once, with set(); to() shapeMorph carries the particles between shapeA and shapeB`)
-        if (kind.kind === 'choice' || kind.kind === 'text') fail(`${key} switches at once, with set()`)
+        if (kind.kind === 'choice' || kind.kind === 'text' || kind.kind === 'system') fail(`${key} switches at once, with set()`)
         if (kind.kind === 'once') fail(`${key} cannot move along a film: it is set once, with set() at second 0`)
         if (kind.kind === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) fail(`${key} takes a number`)
         if (kind.kind === 'color' && !(named && ease !== 'spring')) fail(`${key} is a colour: it moves with ${EASES.join(', ')}`)
@@ -478,7 +479,7 @@ function playScript (source: unknown, input: unknown) {
         const kind = filmKindOf(key)
         if (kind.kind === 'switch') fail(`${key} is a switch: it flips, and cannot breathe`)
         if (kind.kind === 'shape') fail(`${key} is a shape: it switches with set(), and cannot breathe; breathe shapeMorph`)
-        if (kind.kind === 'choice' || kind.kind === 'text') fail(`${key} switches with set(), and cannot breathe`)
+        if (kind.kind === 'choice' || kind.kind === 'text' || kind.kind === 'system') fail(`${key} switches with set(), and cannot breathe`)
         if (kind.kind === 'once') fail(`${key} cannot move along a film: it is set once, with set() at second 0`)
         if (!Array.isArray(ends) || ends.length !== 2) fail(`breathe(): ${key} takes its two ends, [out, in]: ${kind.kind === 'color' ? '["#203040", "#ffd27a"]' : '[1, 1.8]'}`)
         for (const one of ends) {
@@ -871,6 +872,8 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
   })
   wait(2)                    the scene runs for 2 s
   set({ gridSky: 0.5, ringEnabled: false })   values change at once; at second 0 they are the film's settings
+  set({ starSystem: [sun, ...worlds] })       a star system is a list of bodies, each an object, so a loop can make them;
+                             a later set() switches to another list
   to({ cameraZoom: 1, blackHoleX: 0.3 }, 2, 'spring')
                              the third word is how the value arrives: ${EASES.join(' | ')} | spring, or
                              a function of the share of the way, 0 to 1: u => u * u * u

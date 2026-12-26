@@ -34,6 +34,15 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   same measures, laid at the hole over a camera that stands still, and one particle's light is made another's
   (`particleLightSpread`, `minOpacity`, `shapeStir` 0), or the gas is sand.
 
+### A body of a star system put where the picture wants it (2026-12-26)
+- Missing: a command that hands the Closest, Tilt, Tilt Toward and Phase of a circle through a place told in the
+  camera's frame (right, down, ahead of the pivot, in shadow radii): a world right behind the hole, or before its star,
+  is a place in the picture, and the list takes angles of an orbit in the scene.
+- Where: `SYSTEM_FIELDS` in `src/lib/star_system.ts`, `tiltPlane` in `src/lib/companion.ts`, `cameraTurn` in
+  `src/lib/camera_pose.ts`; meanwhile by hand: the place turned back by the camera's turn is p, any n square to p is the
+  orbit's axis, Tilt = acos(n.z), Tilt Toward = atan2(n.x, n.y), Phase the angle of p between the plane's two directions,
+  and `systemSpeed` 0 holds it there.
+
 ### Two galaxies in one shot (2026-12-26)
 - Missing: a second galaxy as a body, or a still written with its light as its alpha.
 - Where: knobs/galaxy.md, "There is one galaxy" (the habit); `layGalaxy` in `src/lib/galaxy.ts`, `src/lib/galaxy_pass.ts`,

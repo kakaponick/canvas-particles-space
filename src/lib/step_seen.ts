@@ -232,10 +232,18 @@ export const LINE_SEEN_GLSL = `  // The hole whose rays show a place "at" of the
     pastShifted = false;
     // (and a hole in front of it, which McVittie's slice is read round)
     pastGrown = imageGrowth != 0.0 && s_holeSeen > 0.0;
+#if STEP_SYSTEM
+    // (the bodies of a star system pull with no hole too)
+    if ((system_count > 0.0 ? system_gravity : s_gravityStrength * s_hasHole) <= 0.0 || (s_expansion != 0.0 && !pastGrown) || s_light <= 0.0 || !(s_inertial > 0.5 || !isFlight(place))) return;
+#else
     if (s_gravityStrength <= 0.0 || s_hasHole < 0.5 || (s_expansion != 0.0 && !pastGrown) || s_light <= 0.0 ||
       !(s_inertial > 0.5 || !isFlight(place))) return;
+#endif
     vec3 offset = vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
     pastHoles = b_size(1) > 0.0 ? 2 : 1;
+#if STEP_SYSTEM
+    if (s_hasHole < 0.5) pastHoles = 0;
+#endif
     pastCentre[0] = seenWay(did.lineFirst - vec3(0.0, 0.0, s_holeDepth), 1.0) / unit + offset / unit;
     pastCentre[1] = seenWay(did.lineSecond - vec3(0.0, 0.0, s_holeDepth), 1.0) / unit + offset / unit;
     pastShadow = vec2(s_holeRadius * s_holeMass, b_size(1));
@@ -262,6 +270,9 @@ export const LINE_SEEN_GLSL = `  // The hole whose rays show a place "at" of the
     if (!pastOn) return;
     pastAt = did.lineAt;
     pastKept = seenWay(did.lineKept, unit);
+#if STEP_SYSTEM
+    systemOpens(pastAt, pastKept, back, seenBy);
+#endif
     pastMoving = did.lineSpeed;
     pastS = 0.0;
     pastFar = 0.0;

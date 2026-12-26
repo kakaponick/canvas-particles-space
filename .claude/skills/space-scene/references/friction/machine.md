@@ -14,6 +14,26 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   linked once the scene has been built twice (its first context is lost, the entry above).
 - Where: `openBrowser` in `scripts/chrome.mjs`, `src/components/controls/scene_waits.tsx`.
 
+### A page a script opened held ten cores of the operator's machine for minutes (2026-12-26)
+- Missing: `openBrowser` refusing this machine as `takeTurn` and `getReady` do (`mayDraw`, with `lab.mjs hlsl`, which draws
+  nothing, let through): a script of one's own opens Chrome here on an empty profile, and Direct3D's compiler, which runs
+  on the processor, works through the whole step and the composite, 10 to 11 cores for some three and a half minutes a run.
+- Where: `openBrowser` in `scripts/chrome.mjs`, `mayDraw` in `scripts/turn.mjs`. The habit is CLAUDE.md's, "Nothing is computed
+  on this machine": a page a script opens is opened on a pod.
+
+### A card of the deck worked by a script, by mouse, finger and keys (2026-12-26)
+- Missing: a kept driver of the built page that a change to a panel imports: the opening skipped, a category opened
+  through the palette, a press by mouse or finger, a key, a picture at 1440 and at 390 px. Each change writes its own in
+  `scratch/`, and it goes with the worktree.
+- Where: `scripts/chrome.mjs` (`openBrowser`, `serve`), `scripts/preset_stills.mjs` (the start of the page to copy); the
+  habit, in the first one's header.
+
+### A new control's rules in docs that had no room (2026-12-26)
+- Missing: `docs/ux.md` cut by what its reader changes (the bar and the cards; the rows and their menus; the presets and
+  the history), so a change to a setting reads its part: what such a change reads stands at its bound, and a line more
+  fails lint.
+- Where: `docs/ux.md`; `SETS` in `scripts/doc_sizes.mjs`, the habit over it.
+
 ### Where the camera stands as drawn, read by a check of the page (2026-12-24)
 - Missing: `window.space` giving the pose the last frame drew: `get()` gives Orbit Angle, without what Auto Orbit
   adds to it.

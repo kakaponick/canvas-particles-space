@@ -5,9 +5,9 @@ import { usePresetStore } from './preset_store'
 // A category's switch (its `turn`, settings_categories.ts), read and flipped: in its card's head and beside
 // its name in the bar's menu, the one way every category that can be off is turned on and off
 
-// What a strength stood at when its category was switched off, to come back to: the switch takes a look
-// away and brings the same look back
-const stoodAt = new Map<string, number>()
+// What a strength, or a list of bodies, stood at when its category was switched off, to come back to: the switch
+// takes a look away and brings the same look back
+const stoodAt = new Map<string, number | string>()
 // A preset is another look: what stood before it is not its to bring back
 usePresetStore.subscribe((state, previous) => {
   if (state.activeId !== previous.activeId) stoodAt.clear()
@@ -18,10 +18,11 @@ export function turnedOn (category: SettingsCategory, state: ParticleState): boo
   const { turn, on } = category
   if (!turn) return null
   // A category of several strengths is on while it draws, whichever of them draws it
-  return typeof turn === 'string' ? state[turn] : on ? on(state) : state[turn.key] > 0
+  if (typeof turn === 'string') return state[turn]
+  return on ? on(state) : 'list' in turn ? state[turn.list] !== '' : state[turn.key] > 0
 }
 
-/** Flips a category's switch: a switch of the scene's own to its other side, its strengths to nothing or back */
+/** Flips a category's switch: a switch of the scene's own to its other side, its strengths or its list to nothing or back */
 export function flipCategory (category: SettingsCategory) {
   const { turn } = category
   if (!turn) return
@@ -30,8 +31,17 @@ export function flipCategory (category: SettingsCategory) {
     useParticleStore.setState({ [turn]: !state[turn] } as Partial<ParticleState>)
     return
   }
+  if ('list' in turn) {
+    const { list } = turn
+    const standing = state[list]
+    const next = standing === '' ? stoodAt.get(list) ?? turn.on(state) : ''
+    if (standing === '') stoodAt.delete(list)
+    else stoodAt.set(list, standing)
+    useParticleStore.setState({ [list]: next } as Partial<ParticleState>)
+    return
+  }
   const keys = [turn.key, ...(turn.also ?? [])]
-  const next: Record<string, number> = {}
+  const next: Record<string, number | string> = {}
   if (turnedOn(category, state)) {
     for (const key of keys) {
       if (state[key] > 0) {

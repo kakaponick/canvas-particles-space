@@ -8,8 +8,8 @@
 //   node scripts/shader_hash.mjs --dump <dir>    also writes each source into <dir>, to diff two builds
 //
 // It reads every string src/lib/webgl_shaders.ts exports (the composite with and without TRACED_DISC, the
-// shared texts, each program's shaders) and the field's step joined from RIDE_GLSL and BEHIND_GLSL as
-// field_feedback.ts joins it. The modules are bundled with the esbuild vite carries, so it needs no
+// shared texts, each program's shaders), those of a star system's passes and the field's step joined from RIDE_GLSL and
+// BEHIND_GLSL as field_feedback.ts joins it. The modules are bundled with the esbuild vite carries, so it needs no
 // browser and no build: a second. A source built only inside a module (the photons', Sheet Marks') is not
 // here; the shared text it is joined from is.
 import fs from 'node:fs'
@@ -24,6 +24,8 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const ENTRY = `
 export * as shaders from './src/lib/webgl_shaders.ts'
 export { fieldStepVertexShaderSource } from './src/lib/field_step.ts'
+export { systemBodyVertexShaderSource, systemBodyFragmentShaderSource, systemWipeFragmentShaderSource } from './src/lib/system_shaders.ts'
+export { particleOrderedVertexShaderSource } from './src/lib/stroke_shaders.ts'
 `
 
 async function load () {
@@ -54,6 +56,7 @@ const sources = {}
 for (const [name, value] of Object.entries(loaded.shaders)) {
   if (typeof value === 'string') sources[name] = value
 }
+for (const name of ['systemBodyVertexShaderSource', 'systemBodyFragmentShaderSource', 'systemWipeFragmentShaderSource', 'particleOrderedVertexShaderSource']) sources[name] = loaded[name]
 sources['fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL)'] =
   loaded.fieldStepVertexShaderSource(loaded.shaders.RIDE_GLSL, loaded.shaders.BEHIND_GLSL)
 

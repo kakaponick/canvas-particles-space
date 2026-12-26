@@ -29,12 +29,13 @@ function LooseRow ({ settingKey, changed }: { settingKey: string, changed: boole
   )
 }
 
-// What a mark's form and colour mean, said once over the list that is made of them
+// What a mark's form and colour mean, said once over the list that is made of them, in words that fit beside the Reset of
+// a card of one column
 function Legend () {
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-3 truncate text-micro text-ink-3">
-      <span className="flex items-center gap-1.5"><span aria-hidden="true" data-shift="up" className="row-pip [--shift:theme(colors.up)]" />above default</span>
-      <span className="flex items-center gap-1.5"><span aria-hidden="true" data-shift="down" className="row-pip [--shift:theme(colors.down)]" />below</span>
+    <span title="Against its default" className="flex min-w-0 flex-1 items-center gap-3 truncate text-micro text-ink-3">
+      <span className="flex items-center gap-1.5"><span aria-hidden="true" data-shift="up" className="row-pip [--shift:theme(colors.up)]" />higher</span>
+      <span className="flex items-center gap-1.5"><span aria-hidden="true" data-shift="down" className="row-pip [--shift:theme(colors.down)]" />lower</span>
       <span className="flex items-center gap-1.5"><span aria-hidden="true" className="row-pip [--shift:theme(colors.ink)]" />changed</span>
     </span>
   )

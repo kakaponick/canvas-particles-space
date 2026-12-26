@@ -7,6 +7,14 @@ import { waitsFor } from '../deck/hosts'
 // to the default at its end. Both keep their place whether or not they show, so a row holds still as its
 // setting leaves its default and comes back
 
+// What a row adds that sets no setting of its own but a part of one, a field of a star system's body: the part by its
+// key, which the row's menu explains (hint_menu.tsx), and, while it changes nothing, why, in words that end the
+// sentence "It changes nothing now": its name is dim for it (index.css)
+export interface RowPart {
+  part?: string
+  idle?: string
+}
+
 interface RowGripProps {
   // The setting the row sets; a row with none (a colour of the palette, the frame rate) is only marked
   settingKey?: string
@@ -91,9 +99,10 @@ export function RowReset ({ shown, name, to, onReset }: RowResetProps) {
       aria-label={`Reset ${name} to ${to}`}
       title={`Reset to ${to}`}
       onClick={onReset}
-      // A finger's target is the row's height and reaches into the panel's margin
+      // A finger's target is the row's height, from the card's edge into the gap before the value: past the edge it would
+      // give the card a sideways scroll
       className="relative flex items-center justify-center text-ink-3 transition-colors duration-100 hover:text-ink
-        [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:inset-y-0 [@media(pointer:coarse)]:before:-left-3 [@media(pointer:coarse)]:before:-right-3 [@media(pointer:coarse)]:before:content-['']"
+        [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:inset-y-0 [@media(pointer:coarse)]:before:-left-3 [@media(pointer:coarse)]:before:right-0 [@media(pointer:coarse)]:before:content-['']"
     >
       <RotateCcw aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
     </button>

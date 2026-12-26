@@ -45,12 +45,13 @@ const source = file => JSON.stringify(path.join(root, 'src', file).replaceAll(pa
 
 // What the page itself is built from, gathered into one module
 const ENTRY = `
-export { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, SETTING_KEYS, FILMED_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings } from ${source('lib/agent_values.ts')}
-export { SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
+export { SLIDERS, TOGGLES, COLORS, SHAPES, SYSTEMS, TEXTS, SETTING_KEYS, FILMED_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings } from ${source('lib/agent_values.ts')}
+export { SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_SYSTEM_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
 export { SETTING_UNITS, SETTINGS_CATEGORY_IDS, PLAIN_SETTING_CATEGORIES, PLAIN_SETTING_GATES, PLAIN_SETTING_NAMES, CURSOR_SETTING_KEYS, readGate } from ${source('lib/simulation_specs.ts')}
 export { describeSettings, DESCRIBE_FIELDS } from ${source('lib/describe_settings.ts')}
 export { FLOW_KEYS } from ${source('lib/flows.ts')}
 export { TITLE_FONTS } from ${source('lib/title_sprite.ts')}
+export { SYSTEM_FIELDS } from ${source('lib/star_system.ts')}
 export { TITLE_DRAWN_KEYS } from ${source('lib/title_life.ts')}
 export { planFilm, applyTracks, trackValue, filmPictures, CALM_LIGHT_KEYS, CALM_REFUSED_KEYS, MAX_DURATION, FILM_SIZES, CAPTION_PLACES, SCENE_READINGS, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED, GLOBE_REFUSED } from ${source('lib/film.ts')}
 export { PLATFORMS, PLATFORM_NAMES, freeMiddle } from ${source('lib/platform_zones.ts')}
@@ -95,8 +96,8 @@ const attempt = (what, work) => {
 const registries = await loadRegistries()
 const {
   CURSOR_SETTING_KEYS,
-  SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS, SETTING_KEYS, FILMED_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings,
-  TITLE_FONTS, TITLE_DRAWN_KEYS, planFilm, FILM_SIZES, CAPTION_PLACES, SCENE_READINGS, CALM_REFUSED_KEYS,
+  SLIDERS, TOGGLES, COLORS, SHAPES, SYSTEMS, TEXTS, SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_SYSTEM_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS, SETTING_KEYS, FILMED_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings,
+  SYSTEM_FIELDS, TITLE_FONTS, TITLE_DRAWN_KEYS, planFilm, FILM_SIZES, CAPTION_PLACES, SCENE_READINGS, CALM_REFUSED_KEYS,
   CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED, GLOBE_REFUSED,
   useParticleStore, BUILT_IN_PRESETS, DEFAULT_PRESET, NATURE_PRESET, SCHWARZSCHILD_PRESET, KERR_PRESET, writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE,
   planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS,
@@ -110,10 +111,11 @@ const sliderKeys = Object.keys(SLIDERS)
 const switchKeys = Object.keys(TOGGLES)
 const settingColorKeys = Object.keys(COLORS)
 const shapeKeys = Object.keys(SHAPES)
+const systemKeys = Object.keys(SYSTEMS)
 const textKeys = Object.keys(TEXTS)
 // A choice is a slider over its options: set by its number or by its option's name
 const choiceKeys = sliderKeys.filter(key => SLIDERS[key].options)
-const otherKeys = ALL_SETTING_KEYS.filter(key => !(key in SLIDERS) && !(key in TOGGLES) && !(key in COLORS) && !(key in SHAPES) && !(key in TEXTS))
+const otherKeys = ALL_SETTING_KEYS.filter(key => !(key in SLIDERS) && !(key in TOGGLES) && !(key in COLORS) && !(key in SHAPES) && !(key in SYSTEMS) && !(key in TEXTS))
 // What the page keeps about itself rather than about the scene; window.space reaches it by pause(),
 // play() and readout()
 const RUNTIME = ['isPaused', 'measuredFps', 'openingOver']
@@ -133,7 +135,7 @@ for (const key of settingColorKeys) {
   if (!HEX.test(String(state[key]))) problem(`colour "${key}": its default ${JSON.stringify(state[key])} is not '#rrggbb' in lower case`)
 }
 for (const [key, value] of Object.entries(state)) {
-  if (typeof value === 'string' && !(key in COLORS) && !(key in SHAPES) && !(key in TEXTS)) problem(`store value "${key}" is a string with no spec in SIMULATION_COLOR_SPECS, SIMULATION_SHAPE_SPECS or SIMULATION_TEXT_SPECS`)
+  if (typeof value === 'string' && !(key in COLORS) && !(key in SHAPES) && !(key in SYSTEMS) && !(key in TEXTS)) problem(`store value "${key}" is a string with no spec in SIMULATION_COLOR_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SYSTEM_SPECS or SIMULATION_TEXT_SPECS`)
 }
 // Words (the title's) are text in the store with a spec and a description, kept as written up to their length
 for (const key of textKeys) {
@@ -148,6 +150,26 @@ for (const key of textKeys) {
     try {
       parseSettings({ [key]: value }, ALL_SETTING_KEYS)
       problem(`set({ ${key}: ${JSON.stringify(value).slice(0, 20)} }) is taken, and is no text the setting holds`)
+    } catch {
+      // Refused, as it should be
+    }
+  }
+}
+// A list of bodies is one text in the store, taken as that text or as the array itself, with a spec and a description
+const BODIES = [{ name: 'Sun', heat: 5800 }, { name: 'Earth', closest: 6 }]
+const BODIES_TEXT = JSON.stringify(BODIES)
+for (const key of systemKeys) {
+  if (!SETTING_KEYS.includes(key)) problem(`list "${key}" has a spec but is not in SIMULATION_SETTING_KEYS, so set() refuses it`)
+  if (typeof state[key] !== 'string') problem(`list "${key}": its default ${JSON.stringify(state[key])} is no text`)
+  if (!SIMULATION_SYSTEM_DESCRIPTIONS[key]) problem(`list "${key}" has no description in SIMULATION_SYSTEM_DESCRIPTIONS, so describe says nothing of it`)
+  for (const [value, kept] of [[BODIES, BODIES_TEXT], [BODIES_TEXT, BODIES_TEXT], [[], ''], ['', '']]) {
+    const parsed = attempt(`set({ ${key}: ${JSON.stringify(value)} })`, () => parseSettings({ [key]: value }, ALL_SETTING_KEYS))
+    if (parsed && parsed.next[key] !== kept) problem(`set({ ${key}: ${JSON.stringify(value)} }) keeps ${JSON.stringify(parsed.next[key])}, not ${JSON.stringify(kept)}`)
+  }
+  for (const value of [3, null, 'Sun', [{ size: 3 }]]) {
+    try {
+      parseSettings({ [key]: value }, ALL_SETTING_KEYS)
+      problem(`set({ ${key}: ${JSON.stringify(value)} }) is taken, and is no list of bodies`)
     } catch {
       // Refused, as it should be
     }
@@ -261,7 +283,7 @@ for (const key of [...DEVICE_KEYS, ...CURSOR_SETTING_KEYS, ...sliderKeys.filter(
 }
 const described = describeSettings(undefined, state, defaults)
 const describedText = describeText(described, [])
-for (const key of [...sliderKeys, ...switchKeys, ...settingColorKeys, ...shapeKeys, ...textKeys]) {
+for (const key of [...sliderKeys, ...switchKeys, ...settingColorKeys, ...shapeKeys, ...systemKeys, ...textKeys]) {
   if (!filmless.includes(key) && !describedText.includes(`  ${key}  `)) problem(`space_describe (mcp/describe_text.mjs) does not tell "${key}"`)
 }
 for (const key of choiceKeys) {
@@ -280,8 +302,12 @@ for (const unit of new Set(Object.values(SLIDERS).map(spec => spec.unit).filter(
   if (!describedText.includes(`  ${unit}  ${SETTING_UNITS[unit]}`)) problem(`space_describe (mcp/describe_text.mjs) does not tell what the unit "${unit}" counts`)
 }
 // A hint is one line of the panel's context menu
-for (const [key, { hint }] of [...Object.entries(SLIDERS), ...Object.entries(COLORS), ...Object.entries(SHAPES), ...Object.entries(TEXTS)]) {
+for (const [key, { hint }] of [...Object.entries(SLIDERS), ...Object.entries(COLORS), ...Object.entries(SHAPES), ...Object.entries(SYSTEMS), ...Object.entries(TEXTS)]) {
   if (hint.length > 42) problem(`"${key}": its hint is ${hint.length} characters, more than the 42 a line holds: ${hint}`)
+}
+// and so is the hint of each field of a star system's body
+for (const [key, { hint }] of Object.entries(SYSTEM_FIELDS)) {
+  if (hint.length > 42) problem(`a body's "${key}": its hint is ${hint.length} characters, more than the 42 a line holds: ${hint}`)
 }
 
 // 1b. A spec says what its number counts, what nature gives it, what it needs to act and where its row stands
@@ -289,7 +315,7 @@ for (const [key, { hint }] of [...Object.entries(SLIDERS), ...Object.entries(COL
 // the real value over a spec without `real`. Nature's value is one the slider can show; a gate names
 // settings that exist; a category is the pane the row stands in
 const REAL_WORDS = /\b(real|realistic|nature|nature's|natural|Newton)\b/i
-const gateable = [...sliderKeys, ...switchKeys, ...shapeKeys, ...textKeys]
+const gateable = [...sliderKeys, ...switchKeys, ...shapeKeys, ...systemKeys, ...textKeys]
 for (const [key, spec] of Object.entries(SLIDERS)) {
   if (!Object.hasOwn(SETTING_UNITS, spec.unit)) problem(`slider "${key}" has no unit: its spec's unit ${JSON.stringify(spec.unit)} is none of SETTING_UNITS (simulation_specs.ts)`)
   if (!Number.isInteger(spec.digits) || spec.digits < 0) problem(`slider "${key}": its digits ${JSON.stringify(spec.digits)} are no count of digits`)
@@ -332,7 +358,7 @@ if (categoryIds.join(' ') !== SETTINGS_CATEGORY_IDS.join(' ')) problem(`SETTINGS
     for (const [, key] of line.matchAll(/field="(\w+)"/g)) rowIn[key] = open[open.length - 1]
     for (const [, part] of line.matchAll(/field=\{keys\.(\w+)\}/g)) for (const keys of FLOW_KEYS) rowIn[keys[part]] = open[open.length - 1]
   }
-  for (const [key, spec] of [...Object.entries(SLIDERS), ...Object.entries(COLORS), ...Object.entries(SHAPES), ...Object.entries(TEXTS)]) {
+  for (const [key, spec] of [...Object.entries(SLIDERS), ...Object.entries(COLORS), ...Object.entries(SHAPES), ...Object.entries(SYSTEMS), ...Object.entries(TEXTS)]) {
     if (!SETTINGS_CATEGORY_IDS.includes(spec.category)) problem(`"${key}": its category ${JSON.stringify(spec.category)} is none of SETTINGS_CATEGORY_IDS`)
     else if (rowIn[key] !== undefined && rowIn[key] !== spec.category) problem(`"${key}": its spec stands in the category "${spec.category}" and its row in the pane "${rowIn[key]}" (settings_body.tsx)`)
     else if (rowIn[key] === undefined && SETTING_KEYS.includes(key)) problem(`"${key}": no row of settings_body.tsx names it by field="${key}", so its category "${spec.category}" cannot be held to its pane`)
@@ -351,7 +377,7 @@ let widestCategory = { id: '', tokens: 0 }
   const groups = ['sliders', 'toggles', 'colors', 'shapes', 'texts', 'other']
   const keysOf = answer => groups.flatMap(group => answer[group].map(entry => entry.key))
   const everyKey = keysOf(described)
-  for (const key of [...sliderKeys, ...switchKeys, ...settingColorKeys, ...shapeKeys, ...textKeys]) {
+  for (const key of [...sliderKeys, ...switchKeys, ...settingColorKeys, ...shapeKeys, ...systemKeys, ...textKeys]) {
     if (!everyKey.includes(key)) problem(`describe() leaves out "${key}"`)
   }
   const byCategory = []
@@ -499,6 +525,14 @@ if (chosen) {
       const expected = last ? lastOption(key) : 0
       if (chosen.settings[key] !== expected) problem(`film.tracks.${key}: at ${time} s the choice is ${JSON.stringify(chosen.settings[key])}, not ${expected}`)
     }
+  }
+}
+// A list of bodies switches at a key's second, the list written there as its one text
+const housed = attempt('a list of bodies along a track', () => planFilm({ duration: 2, tracks: Object.fromEntries(systemKeys.map(key => [key, [[0, BODIES], [1, '']]])) }))
+if (housed) {
+  for (const key of systemKeys) {
+    const track = housed.tracks.find(entry => entry.key === key)
+    if (!track || track.words?.join('|') !== `${BODIES_TEXT}|` || !track.toggle) problem(`a film cannot switch the list "${key}" along a track: ${JSON.stringify(track?.words)}`)
   }
 }
 const worded = attempt('words along a track', () => planFilm({ duration: 2, tracks: Object.fromEntries(textKeys.map(key => [key, [[0, 'ONE'], [1, 'TWO\nLINES']]])) }))
@@ -1009,7 +1043,8 @@ if (!isReel({ clips: [] }) || isReel({ duration: 4 })) problem('a description is
 
 // 9. The map names every knob, and names nothing that is gone. The map is references/knobs.md and the file
 // of each pane in references/knobs/; in them a name in backticks is a key, a choice's option, a preset, a
-// font, a size, a caption place, a number a film reads off the frame or a file, and nothing else
+// font, a size, a caption place, a field of a star system's body, a number a film reads off the frame or a file, and
+// nothing else
 const mapPath = path.join(here, '..', 'references', 'knobs.md')
 const mapDir = path.join(here, '..', 'references', 'knobs')
 const mapFiles = [mapPath, ...(fs.existsSync(mapDir) ? fs.readdirSync(mapDir).filter(file => file.endsWith('.md')).sort().map(file => path.join(mapDir, file)) : [])]
@@ -1022,6 +1057,7 @@ const known = {
   'way a caption arrives': [...CAPTION_REVEALS],
   'film size': Object.keys(FILM_SIZES),
   'caption place': [...CAPTION_PLACES],
+  'field of a body': Object.keys(SYSTEM_FIELDS),
   'reading off the frame': [...SCENE_READINGS]
 }
 if (!fs.existsSync(mapPath)) {
@@ -1047,7 +1083,7 @@ if (!fs.existsSync(mapPath)) {
     for (const name of names) {
       if (isFile(name)) {
         if (![root, skillDir].some(dir => fs.existsSync(path.join(dir, name)))) problem(`${file} names the file \`${name}\`, which is not there`)
-      } else if (!everyName.has(name)) problem(`${file} names \`${name}\`, which is no key, option, preset, font, size or caption place of the scene`)
+      } else if (!everyName.has(name)) problem(`${file} names \`${name}\`, which is no key, option, preset, font, size, caption place or field of a body of the scene`)
     }
   }
 }
@@ -1192,7 +1228,7 @@ let recipesPlanned = 0
   // few names of the world below. A label of one word cannot be told from a word, and is not held
   const WORLD = ['Milky Way', 'Big Bang', 'Blue Marble', 'Sagittarius A']
   const labels = new Set([
-    ...[...Object.values(SLIDERS), ...Object.values(COLORS), ...Object.values(SHAPES), ...Object.values(TEXTS)].flatMap(spec => [spec.label, spec.spokenName, ...(spec.options ?? [])]),
+    ...[...Object.values(SLIDERS), ...Object.values(COLORS), ...Object.values(SHAPES), ...Object.values(SYSTEMS), ...Object.values(TEXTS)].flatMap(spec => [spec.label, spec.spokenName, ...(spec.options ?? [])]),
     ...presetNames,
     ...[...categoriesText.matchAll(/\btitle: '([^']+)'/g)].map(match => match[1]),
     ...[...settingsBody.matchAll(/\blabel=(?:"([^"]+)"|\{`([^`]+)`\})/g)].map(match => match[1] ?? match[2]),
@@ -1344,6 +1380,7 @@ if (process.argv.includes('--keys')) {
   list('Other settings', otherKeys)
   list('Kept per device, not in presets or films', DEVICE_KEYS)
   list('Choices (sliders over their options)', choiceKeys)
+  list('Lists of bodies', systemKeys)
   list('Words', textKeys)
   list('Presets', presetNames)
 }

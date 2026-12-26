@@ -9,6 +9,7 @@
 //   node scripts/lab.mjs step [--frames 300] [--every 100] [--set '<json>'] [--records '<json>'] ...
 //   node scripts/lab.mjs disc [--frames 60] [--set '<json>']
 //   node scripts/lab.mjs units [--frames 30] [--set '<json>']
+//   node scripts/lab.mjs system [--frames 120] [--set '<json>'] [--cost]
 //
 // Each command first names the card its browser draws on and ends in a line that begins VERDICT, which is
 // its answer; it exits 1 when the answer is no. The commands but hlsl and sheet run on a pod
@@ -137,6 +138,17 @@
 // binding taken out of drawFlows' end, u_title read the table, the context said 1282 (INVALID_OPERATION: the
 // trace's integer sampler met the title) and it exited 1. Half a minute, most of it the scene's cold compile.
 //
+// system holds the field's step among the bodies of a star system (step_system.ts) on the card (lab/system.js): it makes
+// the scene with matter in orbit and at rest among a list of bodies, reads the field's records a second in and --frames
+// frames of 60 Hz later, and flies the matter nearest the centre between the two by the module that moves the bodies
+// (system_motion.ts), as bodies of no mass on the same list. It tells how far apart the card and the module have it, as a
+// share of its distance, beside how far the bodies moved it: round a lone hole with bodies that weigh nothing (what the
+// step's own pieces part from the module by), with a companion of half its mass, round a pair and with no hole; and how far
+// matter past every reach goes in the scene while the holes' centre goes round. --set lays settings over all of them. Fails
+// where the card is farther off than the step's own share, or than a tenth of what the bodies did, or what rests does not.
+// --cost times a frame instead, with no body, 2, 5 and 16, at 24 000 particles and at 200 000 (docs/step_cost.md): the card of
+// a pod answers no query of its clock, so each frame is waited for by the page's.
+//
 // seek holds a film's seek to its play (docs/film_rules/player.md, "Every film seeks"): it makes the scene as
 // disc does, from the page's defaults (--preset, then --set over them), steps it --frames frames of 60 Hz
 // (--then laid over the settings from frame --change on), keeps a copy after frame --at (save), and reads the
@@ -244,6 +256,7 @@ const USAGE = 'node scripts/lab.mjs shaders [--moved <commit>]\n' +
   'node scripts/lab.mjs step [--frames 300] [--every 100] [--set \'<json>\'] [--records \'<json>\'] ...   (the header lists every option)\n' +
   'node scripts/lab.mjs disc [--frames 60] [--set \'<json>\']\n' +
   'node scripts/lab.mjs units [--frames 30] [--set \'<json>\']\n' +
+  'node scripts/lab.mjs system [--frames 120] [--set \'<json>\'] [--cost]\n' +
   'node scripts/lab.mjs seek [--frames 240] [--at 120] [--preset <id>] [--set \'<json>\'] [--change <frame> --then \'<json>\'] [--seed 7]\n' +
   'node scripts/lab.mjs hlsl [<before> [<after>]] [--only <words>] [--keep <folder>] [--loops] [--gates <sum>]   (each a checkout\'s folder or a commit)\n' +
   'node scripts/lab.mjs sheet [--tables <names>] [--every 1] [--deep 4] [--far 5] [--beyond 0] [--keep <file>]'
@@ -414,8 +427,10 @@ function discOptions (args) {
       } catch {
         throw new Error('--set takes JSON')
       }
+    } else if (args[i] === '--cost' && command === 'system') {
+      opts.cost = true
     } else {
-      throw new Error(`disc has no option ${args[i]}`)
+      throw new Error(`${command} has no option ${args[i]}`)
     }
   }
   return opts
@@ -487,6 +502,75 @@ function tellDisc (disc) {
   return true
 }
 
+// The scenes system runs: a list of bodies each, what stands at their centre, and whether it is the resting matter it reads
+const COMPANION = { name: 'Companion', mass: 0.5, closest: 12, radius: 0.5 }
+const LIGHT_BODY = { name: 'Planet', mass: 0.02, closest: 5, phase: 90, radius: 0.1 }
+const PAIR = { companionSize: 0.4, companionDistance: 2.5, fieldOrbitRadius: 8 }
+const PAIRED = [{ ...COMPANION, closest: 18 }, { ...LIGHT_BODY, closest: 9 }]
+const SYSTEM_SCENES = [
+  { name: 'a lone hole, the bodies weightless', bodies: [COMPANION, LIGHT_BODY].map(body => ({ ...body, mass: body.mass * 1e-9 })), weightless: true },
+  { name: 'a lone hole, a companion of half its mass and a planet of a fiftieth', bodies: [COMPANION, LIGHT_BODY] },
+  { name: 'a pair, the bodies weightless', bodies: PAIRED.map(body => ({ ...body, mass: body.mass * 1e-9 })), settings: PAIR, nearest: 14, weightless: true },
+  { name: 'a pair, the two farther out', bodies: PAIRED, settings: PAIR, nearest: 14 },
+  { name: 'no hole, a star and a companion of half its mass', bodies: [{ name: 'Star', mass: 1, radius: 4 }, COMPANION], settings: { blackHoleSize: 0 }, nearest: 30 },
+  { name: 'matter past every reach', bodies: [COMPANION, LIGHT_BODY], settings: { gravityReach: 0.5, fieldOrbit: 0 }, rests: true }
+]
+// How far off the module the card may have matter, as a share of its distance (the step's own pieces leave it so far with
+// weightless bodies) and of what the bodies moved it by, and how far matter at rest may go, as a share of the centre's way
+const SYSTEM_GAP = 2e-3
+const SYSTEM_SHARE = 0.1
+const SYSTEM_REST = 5e-3
+
+// What --cost times: the flight and matter in orbit, few particles and the most
+const COST_SCENES = [
+  ['the defaults', {}], ['24 000 in orbit', { fieldOrbit: 1, baseSpeed: 0 }],
+  ['the defaults at 200 000', { numParticles: 200000 }], ['200 000 in orbit', { numParticles: 200000, fieldOrbit: 1, baseSpeed: 0 }]
+]
+const COST_COUNTS = [0, 2, 5, 16]
+
+function tellSystemCost (scenes) {
+  for (const [name, rows] of scenes) {
+    const [none] = rows
+    console.log(`${name}: ${Math.round(none.whole)} us a frame with no body, ${Math.round(none.handed)} of it the main thread's`)
+    for (const { count, whole, handed } of rows.slice(1)) console.log(`  ${count} bodies: +${Math.round(whole - none.whole)} us, +${Math.round(handed - none.handed)} of it the main thread's`)
+  }
+  console.log('VERDICT a frame timed with a star system and without')
+  return true
+}
+
+function tellSystem (scenes) {
+  const wrong = []
+  for (const scene of scenes) {
+    console.log(`${scene.name}: ${scene.frames} frames, ${scene.bodies} bodies there${scene.gone.length > 0 ? ` (taken: ${scene.gone.join(', ')})` : ''}, the centre moved ${short(scene.centre)} r_s`)
+    if (scene.error !== 0) wrong.push(`the context said error ${scene.error} in ${scene.name}`)
+    if (scene.rests) {
+      console.log(`  ${scene.resting} particles past every reach went ${short(scene.slid)} r_s in the scene, all but a hundredth of them ${short(scene.slidMost)} at the most`)
+      if (!(scene.resting > 0)) wrong.push('no matter was past every reach')
+      if (!(scene.centre > 1)) wrong.push(`the centre went ${short(scene.centre)} r_s only`)
+      if (scene.slidMost > SYSTEM_REST * scene.centre) wrong.push(`matter at rest went ${percent(scene.slidMost / scene.centre)} of the centre's way`)
+      continue
+    }
+    console.log(`  the module's own centre beside the scene's: ${short(scene.sync)} r_s`)
+    if (scene.sync > 1e-4) wrong.push(`the module flew another system in ${scene.name}`)
+    let compared = 0
+    for (const kind of ['orbit', 'flight']) {
+      const { count, gap, worst, moved, movedMost, reach } = scene[kind]
+      if (count === 0) continue
+      compared += count
+      console.log(`  ${kind}, ${count} particles within ${short(reach)} r_s: the card off the module by ${gap.toExponential(1)} of their distance (${worst.toExponential(1)} at the most); the bodies moved them by ${moved.toExponential(1)} (${movedMost.toExponential(1)})`)
+      if (gap > SYSTEM_GAP) wrong.push(`the card has ${kind} matter ${gap.toExponential(1)} of its distance off in ${scene.name}`)
+      if (!scene.weightless && gap > SYSTEM_SHARE * moved) wrong.push(`the card parts ${kind} matter by ${percent(gap / moved)} of what the bodies move it in ${scene.name}`)
+    }
+    if (compared === 0) wrong.push(`no matter was near the centre in ${scene.name}`)
+  }
+  if (wrong.length > 0) {
+    console.log(`VERDICT the step does not move matter among the bodies as the module does: ${wrong.join('; ')}`)
+    return false
+  }
+  console.log('VERDICT the step moves matter among the bodies as the module does, and what no body reaches rests')
+  return true
+}
+
 function tellStep (lines) {
   for (const line of lines) console.log(line)
   console.log(`VERDICT stepped: ${lines.length} lines read back`)
@@ -498,12 +582,13 @@ function tellStep (lines) {
 // frame after the copy (the stars' table of mass and the index it was made for); the merger over the sheet,
 // copied before the two meet (the sheet's rows of the merged hole's wave and what they were laid for); the
 // sheet with its marks, beams and photons, which the module scratch of space_grid.ts, beams.ts and
-// sheet_marks.ts serves. A scene that `waits` for a package of docs/physics_plan.md is known not to hold until
+// sheet_marks.ts serves; a star system, whose layer the copy leaves out and draws again. A scene that `waits` for a package of docs/physics_plan.md is known not to hold until
 // it lands: it is told and fails nothing, and fails the run once it holds, so that package takes the wait away
 const SEEK_SCENES = [
   { name: 'the defaults' },
   { name: 'a torn star whose Star Index changes after the copy', preset: 'tidal-disruption', frames: 300, at: 150, change: 150, then: { orbitStarIndex: 1.5 } },
   { name: 'the merger over the sheet, copied before the two meet', preset: 'merger', frames: 1500, at: 300, waits: 'G17' },
+  { name: 'a star system, one body of it taken after the copy', settings: { starSystem: JSON.stringify([{ name: 'Star', mass: 0.02, radius: 0.7, closest: 6, tilt: 70, heat: 5800 }, { name: 'World', mass: 0.001, radius: 0.5, closest: 5, tilt: 80, phase: 120, color: '#4f7fb0' }, { name: 'Falls', mass: 0.0001, radius: 0.2, closest: 0.3, eccentricity: 1, tilt: 60, phase: -120 }]) }, frames: 240, at: 100 },
   { name: 'the sheet with its marks, beams and photons', preset: 'gravity-well', settings: { lightPath: 1, lightPathStraight: 1, spinAxisLine: 1, dragRings: 1, gridBeams: 1, gridFront: 1, gridFrontPhotons: 1, blackHoleSpin: 0.9 }, frames: 240, at: 100, change: 100, then: { gridBeamX: -8, gridFrontX: -6 } }
 ]
 
@@ -794,7 +879,7 @@ async function hlsl (opts) {
 }
 
 const [command, ...rest] = process.argv.slice(2)
-if (!['shaders', 'mirrors', 'step', 'disc', 'units', 'seek', 'hlsl', 'sheet'].includes(command)) {
+if (!['shaders', 'mirrors', 'step', 'disc', 'units', 'system', 'seek', 'hlsl', 'sheet'].includes(command)) {
   console.log(USAGE)
   process.exit(command ? 1 : 0)
 }
@@ -823,7 +908,7 @@ try {
   const widest = names.includes('--widest') ? Number(names.splice(names.indexOf('--widest'), 2)[1]) : undefined
   if (widest !== undefined && !(widest >= 1)) throw new Error('--widest takes how many gaps to tell, 1 or more')
   if (names.some(name => name.startsWith('--'))) throw new Error(`mirrors has no option ${names.find(name => name.startsWith('--'))}`)
-  const opts = command === 'step' ? stepOptions(rest) : command === 'disc' || command === 'units' ? discOptions(rest) : command === 'seek' ? seekOptions(rest) : null
+  const opts = command === 'step' ? stepOptions(rest) : ['disc', 'units', 'system'].includes(command) ? discOptions(rest) : command === 'seek' ? seekOptions(rest) : null
   const script = await bundle()
   if (command === 'shaders' || command === 'mirrors') {
     await getReady(async () => {
@@ -846,6 +931,19 @@ try {
       ok = tellDisc({ ...JSON.parse(await browser.evaluate(`lab.run.disc(${JSON.stringify(opts)})`)), settings: opts.settings && JSON.stringify(opts.settings) })
     } else if (command === 'units') {
       ok = tellUnits(JSON.parse(await browser.evaluate(`lab.run.units(${JSON.stringify(opts)})`)))
+    } else if (command === 'system' && opts.cost) {
+      const scenes = []
+      for (const [name, settings] of COST_SCENES) {
+        scenes.push([name, JSON.parse(await browser.evaluate(`lab.run.system(${JSON.stringify({ counts: COST_COUNTS, settings: { ...settings, ...opts.settings }, ...opts.frames && { frames: opts.frames } })})`))])
+      }
+      ok = tellSystemCost(scenes)
+    } else if (command === 'system') {
+      const scenes = []
+      for (const { settings, ...scene } of SYSTEM_SCENES) {
+        const asked = { ...scene, ...opts.frames && { frames: opts.frames }, settings: { ...settings, ...opts.settings } }
+        scenes.push({ ...scene, ...JSON.parse(await browser.evaluate(`lab.run.system(${JSON.stringify(asked)})`)) })
+      }
+      ok = tellSystem(scenes)
     } else if (command === 'seek') {
       const results = []
       for (const scene of opts) results.push({ ...JSON.parse(await browser.evaluate(`lab.run.seek(${JSON.stringify(scene)})`)), name: scene.name, waits: scene.waits })

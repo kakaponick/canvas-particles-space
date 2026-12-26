@@ -28,6 +28,7 @@ const CASES = [
   { name: 'a script the build reads', file: 'scripts/film_lengths.mjs', at: /\n/, puts: '\n// a word\n', owes: BUILT },
   { name: 'a shader of a variant alone', file: 'src/lib/composite_shader.ts', at: '#ifdef TRACED_DISC', puts: '#ifdef TRACED_DISC\nfloat caseOfADisc;', owes: [...BUILT, 'lab.mjs disc', 'lab.mjs shaders', 'pnpm test'] },
   { name: 'a number of the laws and the shaders', file: 'src/lib/units.ts', at: 'export const PHOTON_SPHERE = ', puts: 'export const PHOTON_SPHERE = 0.001 + ', owes: [...BUILT, 'lab.mjs mirrors', 'lab.mjs shaders', 'pnpm test'] },
+  { name: 'the clock of a piece of the step', file: 'src/lib/step_space_clock.ts', at: 'float piece = left;', puts: 'float piece = 1.0 * left;', owes: [...BUILT, 'lab.mjs mirrors', 'lab.mjs shaders', 'lab.mjs system', 'pnpm test'] },
   { name: 'the shader check\'s own code', file: 'scripts/lab/shaders.js', at: /^/, puts: '// a word\n', owes: [...LINT, 'lab.mjs shaders', 'land_cases.mjs'] }
 ]
 const AT_ONCE = 4

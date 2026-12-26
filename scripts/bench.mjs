@@ -465,12 +465,17 @@ async function advanceTimes (trees) {
   for (const tree of trees) bundles.push(await sceneBundle(tree.tree))
   const [from, to] = frameWindow
   const settingsOf = text => text === undefined ? {} : JSON.parse(text)
+  // A list the store keeps as its text (starSystem) is told as the list, as window.space.set takes it
+  const asKept = (m, settings) => {
+    const kept = m.particle_store.useParticleStore.getState()
+    return Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, Array.isArray(value) && typeof kept[key] === 'string' ? JSON.stringify(value) : value]))
+  }
   // A round: a scene of its own from the page's defaults with the scene's settings over them, stepped a 60 Hz
   // frame at a time, the frames of the window timed one by one; its microseconds a frame are their mean. A
   // tree before D3 (11.12.2026) takes the frame's 60 Hz frames and its seconds, advance(1, 1 / 60, input)
   const stepOf = made => made.advance.length >= 3 ? input => made.advance(1, 1 / 60, input) : input => made.advance(1 / 60, input)
   const round = (m, settings) => {
-    const { scene: made, input } = sceneOf(m, settings)
+    const { scene: made, input } = sceneOf(m, asKept(m, settings))
     const step = stepOf(made)
     let spent = 0n
     for (let frame = 0; frame < to; frame++) {
@@ -485,7 +490,7 @@ async function advanceTimes (trees) {
     console.log(`${scenes.length > 1 ? `scene ${letter}: ` : ''}${text ?? 'the defaults'}; frames ${from} to ${to}, ${advanceRounds} rounds a run`)
     // The JIT warmed on each tree's code before any run counts
     for (const m of bundles) {
-      const { scene: made, input } = sceneOf(m, settings)
+      const { scene: made, input } = sceneOf(m, asKept(m, settings))
       const step = stepOf(made)
       for (let frame = 0; frame < warmFrames; frame++) step(input)
     }

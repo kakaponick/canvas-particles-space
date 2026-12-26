@@ -55,6 +55,8 @@ import { clearOrbiters, copyOrbitTuning, createOrbitTuning, createOrbiters, crea
 import { STAR_TABLE } from './tidal_debris'
 import { carryNone, createPair, tiltPlane, KICK_NONE, layPairTime, stepTwoHoles, type TwoHoles, layKick, seeSpins, stepHoleMotion } from './companion'
 import { PAIR_CLOCK } from './pair_clock'
+import { clearStarSystem, createStarDraw, createStarSystem, createSystemHoles, moveStarSystem, type StarSystem } from './system_motion'
+import { createSystemFrame, layStarSystem } from './system_light'
 import { FAR_CAMERA, createRingRatio, einsteinRadius, layLensFronts, layLensSeen, layHorizonGrids, layLensTrace, layStretch } from './lens_trace'
 import { DEGREE, LAST_ORBIT, createWorld, stepFrameClock, type FrameClock, layHorizon } from './units'
 import { layDustEcho } from './blast_echo'
@@ -73,6 +75,7 @@ import { layPlanet } from './planet_turn'
 import type { ShapeTable } from './shape_spec'
 import { createShapeStep, layShape } from './step_shape'
 import { stepGatesOf } from './step_gates'
+import { layStepSystem } from './step_system_rows'
 import { createShapeLibrary, hasShape, keepShape, shapeFor } from './shape_library'
 import { measureScene, type SceneMeasure } from './scene_measure'
 import { layTracedDisc } from './disc_trace'
@@ -253,6 +256,8 @@ export interface Scene {
   expectSteps: (gates: readonly number[]) => void
   // The composite's parts a film's frames may show beside a telescope's sky (telescopeVariants of particle_renderer.ts), the same way
   expectTelescope: (parts: readonly number[]) => void
+  // Whether they show a star system, the same way
+  expectSystem: (shown: boolean) => void
   // The steps of the past under way in all, for how much of it is left; 0 while none is
   pastSpan: () => number
   // A frame with no time in it that only carries the newborn on through their past, as much of it as the
@@ -292,6 +297,9 @@ export interface Scene {
   // demand and never by a frame: it makes its answer anew and reads the field's records back from the card,
   // and the trails' light when asked, which waits for the card
   measure: (from?: number, to?: number, light?: readonly [number, number, number, number]) => SceneMeasure
+  // The star system as its last step left it (system_motion.ts): the list it was laid from, as written, and what took
+  // each body of it, by its place there. It costs nothing to read, so the panel asks it now and then; no frame does
+  readonly system: Readonly<Pick<StarSystem, 'written' | 'taken'>>
   // The brightest light the trails hold as the last step left them, in linear light (the renderer's
   // brightest), which a paused film's tail is told by: read back from the card on demand, never by a frame.
   // Null with no renderer, and until the pass's program is built, which the first ask starts
@@ -458,6 +466,12 @@ function createSceneParts (seed: number, input: SceneInput) {
   const starIndexTable = new Float64Array(STAR_TABLE)
   // The bodies' list the stars read (StarBody of orbiters.ts), the main hole first, filled in place each frame
   const starBodies = createStarBodies()
+  // The bodies of a star system (Star System), what stands at their centre, the law they move by, and how the orbiting
+  // stars read them (system_motion.ts)
+  const system = createStarSystem()
+  const systemHoles = createSystemHoles()
+  const systemTuning = createOrbitTuning(input.settings)
+  const starDraw = createStarDraw(system)
   const pair = createPair()
   const shadowShape = createShadowShape()
   // The Einstein ring of the main hole from where the camera stands (createRingRatio)
@@ -589,6 +603,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     } satisfies Omit<TitleSettings, TitleCopy> as TitleSettings,
     galaxy: createGalaxyFrame(),
     cluster: createClusterFrame(),
+    system: createSystemFrame(),
     composite: {
       time: 0,
       holeX: 0,
@@ -1001,8 +1016,8 @@ function createSceneParts (seed: number, input: SceneInput) {
     handed, held, own, shapes, pointer, hole, photonTrace, fieldTrace,
     marksView, marksWork, starTurn, blast, titleLife, ringTiming, mergerRing, struck, ringNow, mergerFits, merged,
     mergerAsked, mergerFrom, kickAsked, kickFrom, pairOval, holeShape, struckShape, struckQuad, sheetLaid, ringRead,
-    echoLined, streams, ringEnergy, nebulaTurn, field, orbiters, orbitTuning, starIndexTable, starBodies, pair,
-    shadowShape, einsteinRatioAt, companionShape, companionRatioAt, starLean, spawn, settings, world, view, pose,
+    echoLined, streams, ringEnergy, nebulaTurn, field, orbiters, orbitTuning, starIndexTable, starBodies, system, systemHoles, systemTuning,
+    starDraw, pair, shadowShape, einsteinRatioAt, companionShape, companionRatioAt, starLean, spawn, settings, world, view, pose,
     equator, pairPlane, holeMotion, climbPair, climbPlace, climbMetric, flowLeaned, flowBase, lonePlane,
     spins, turned, discAxis, flowAxis, flowOrbits, sceneClock, seen, background, frameRest, frame, sheetAsked, made
   }
@@ -1154,13 +1169,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   let stepsExpected: readonly number[] = []
   // and the composite's parts beside a telescope's sky (expectTelescope)
   let telescopeParts: readonly number[] = []
+  // and whether they show a star system (expectSystem)
+  let systemExpected = false
 
   // The scene's own objects (createSceneParts), each by its name
   const parts = createSceneParts(seed, input)
   const {
     handed, held, own, shapes, pointer, hole, photonTrace, fieldTrace,
     marksView, blast, titleLife, ringTiming, mergerRing, sheetLaid, streams, ringEnergy, nebulaTurn, field,
-    orbiters, orbitTuning, pair, shadowShape, companionShape, starLean, spawn, settings, world, view, pose, equator,
+    orbiters, orbitTuning, system, pair, shadowShape, companionShape, starLean, spawn, settings, world, view, pose, equator,
     pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned, seen, background, frame
   } = parts
   // A point the camera sees for the page's pointer, asked between frames (headHoleFor), and where the last frame
@@ -1228,6 +1245,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     frame.fieldTick = 0
     frame.ringClear = true
     clearOrbiters(orbiters)
+    clearStarSystem(system)
     clearRingEnergy(ringEnergy)
     // A pair starts again from its Distance and its Orbit Phase: the gap its waves closed and the angle it
     // turned are its own state
@@ -1305,6 +1323,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     if (whole) renderer.drawWhole()
     renderer.expectSteps(stepsExpected)
     renderer.expectTelescope(telescopeParts)
+    renderer.expectSystem(systemExpected)
     if (handed.titleSprite) renderer.setTitle(handed.titleSprite)
     if (handed.planetMap) renderer.setPlanetMap(handed.planetMap)
     if (handed.smaaTables) renderer.setSmaaTables(handed.smaaTables)
@@ -1378,19 +1397,20 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const camera = poseCamera(parts, clocks, twoHoles, flown)
     const pulls = layPulls(parts, clocks, flown, camera)
     const swirls = laySwirl(parts, clocks, flown, camera, pulls)
-    const sights = seeHoles(parts, clocks, twoHoles, ringings, flown, camera, pulls)
-    const fronts = layFronts(parts, clocks, twoHoles, ringings, flown, camera, sights)
-    const laidSheet = laySheetAndPast(parts, clocks, flown, camera, sights)
-    stepStars(parts, clocks, twoHoles, flown, pulls, swirls, sights)
-    stepFlows(parts, clocks, twoHoles, flown, camera, pulls, swirls, sights)
-    const zoomed = layLook(parts, clocks, twoHoles, flown, swirls, sights)
-    layLens(parts, clocks, flown, camera, pulls, swirls, sights, fronts, zoomed)
-    const faces = layFaces(parts, clocks, flown, camera, sights)
-    layEcho(parts, clocks, twoHoles, flown, camera, pulls, sights, faces)
-    layWaves(parts, clocks, twoHoles, ringings, flown, sights, zoomed, faces)
+    const moved = moveSystem(parts, clocks, twoHoles, ringings, flown, pulls)
+    const sights = seeHoles(parts, clocks, twoHoles, ringings, moved, camera, pulls)
+    const fronts = layFronts(parts, clocks, twoHoles, ringings, moved, camera, sights)
+    const laidSheet = laySheetAndPast(parts, clocks, moved, camera, sights)
+    stepStars(parts, clocks, twoHoles, moved, pulls, swirls, sights)
+    stepFlows(parts, clocks, twoHoles, moved, camera, pulls, swirls, sights)
+    const zoomed = layLook(parts, clocks, twoHoles, moved, swirls, sights)
+    layLens(parts, clocks, moved, camera, pulls, swirls, sights, fronts, zoomed)
+    const faces = layFaces(parts, clocks, moved, camera, sights)
+    layEcho(parts, clocks, twoHoles, moved, camera, pulls, sights, faces)
+    layWaves(parts, clocks, twoHoles, ringings, moved, sights, zoomed, faces)
     layFall(sights.composite, clocks.state, camera, twoHoles.shadowRadius)
-    const sheetLight = laySheetLight(parts, clocks, flown, sights, laidSheet)
-    layMarksAndLattice(parts, clocks, twoHoles, flown, camera, swirls, sights, laidSheet, sheetLight)
+    const sheetLight = laySheetLight(parts, clocks, moved, sights, laidSheet)
+    layMarksAndLattice(parts, clocks, twoHoles, moved, camera, swirls, sights, laidSheet, sheetLight)
     renderer.render(frame)
   }
 
@@ -1399,7 +1419,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // colours) is kept by reference, and so are the particles' records as they were born, which only a newborn's
   // step reads: the field's count and capacity are copied with the arrays they were of
   const carried = [
-    own, hole, pointer, blast, titleLife, ringTiming, mergerRing, streams, ringEnergy, orbiters, orbitTuning, pair, shadowShape,
+    own, hole, pointer, blast, titleLife, ringTiming, mergerRing, streams, ringEnergy, orbiters, orbitTuning, system, pair, shadowShape,
     companionShape, starLean, spawn, settings, world, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
     seen, background, frame, nebulaTurn, photonTrace, fieldTrace, marksView, shapes.shown, sheetLaid
   ]
@@ -1421,6 +1441,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   function load (copy: SceneCopy) {
     if (!renderer || copy.renderer !== renderer || !copy.gpu || !renderer.load(copy.gpu)) return false
     putState(copy.numbers)
+    renderer.layAgain(frame)
     // The hole the pair put back left is read by its own law, worked out anew
     held.kickHeld = false
     if (copy.title && copy.title !== handed.titleSprite) {
@@ -1447,7 +1468,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         secondShadow: frame.composite.companionRadius,
         secondEinstein: frame.composite.companionRadius > 0 ? frame.composite.companionEinstein / frame.composite.companionRadius : 0
       },
-      measurePulsar(frame.composite, settings)
+      measurePulsar(frame.composite, settings), system
     )
     measured.field.past = past()
     if (light && renderer) measured.light = renderer.readLight(light[0], light[1], light[2], light[3])
@@ -1526,6 +1547,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       telescopeParts = parts
       renderer?.expectTelescope(parts)
     },
+    expectSystem: (shown) => {
+      systemExpected = shown
+      renderer?.expectSystem(shown)
+    },
     pastSpan: () => renderer ? renderer.fieldPastSpan() : 0,
     settle,
     placeSpent: () => held.kindSpent + (renderer ? renderer.fieldPlaceSpent() : 0),
@@ -1544,6 +1569,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       view.pitch += pitch * DEGREE
     },
     measure,
+    system,
     brightest: () => renderer ? renderer.brightest() : null,
     loseContext: () => {
       renderer = null
@@ -1716,10 +1742,28 @@ function laySwirl (
   return record as Made<Swirls, 'swirls'>
 }
 
+// The bodies of a star system through the frame, and the holes' centre carried by their pull: from here on it stands where
+// both a merger's kick and they have it (moveStarSystem of system_motion.ts)
+function moveSystem (
+  p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>,
+  ringings: Made<Ringings, 'ringings'>, flown: Made<Flown, 'flown'>, pulls: Made<Pulls, 'pulls'>
+): Made<Flown, 'moved'> {
+  const { pair, settings, world, system, systemHoles, systemTuning } = p
+  const { state } = clocks
+  // They move by the field's law of gravity, its knobs and all, with no hole too
+  systemTuning.gravity = state.gravityStrength
+  copyOrbitTuning(systemTuning, state)
+  const record = p.made.flown
+  p.system.unit = moveStarSystem(
+    system, systemHoles, record, flown.massShare, clocks, twoHoles, pair, pulls, settings, world.light, ringings.sinceMerger, systemTuning
+  )
+  return record as unknown as Made<Flown, 'moved'>
+}
+
 // Where the holes stand and are seen, the lens's cameras, and how fast the holes move
 function seeHoles (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>,
-  ringings: Made<Ringings, 'ringings'>, flown: Made<Flown, 'flown'>, camera: Made<Camera, 'camera'>,
+  ringings: Made<Ringings, 'ringings'>, flown: Made<Flown, 'moved'>, camera: Made<Camera, 'camera'>,
   pulls: Made<Pulls, 'pulls'>
 ): Made<Sights, 'sights'> {
   const {
@@ -1748,13 +1792,15 @@ function seeHoles (
   updateShadowShape(companionShape, companionSpin, companionSpinTilt, record.companionU)
   layFieldOrbit(settings, state)
   stepHoleMotion(settings, holeMotion, pivot, frameScale, companionRadius, sinceMerger)
+  // The bodies of a star system for the step, which counts matter beside the holes' centre (step_system.ts)
+  layStepSystem(settings, p.system, p.systemTuning, pivot, frameScale, flown.pairUnit, twoHoles, state.systemSpeed, state.gravityReach)
   return record as Made<Sights, 'sights'>
 }
 
 // The camera's climb, what stands in front of the holes, and the struck hole's ringing and the horizon's shape
 function layFronts (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>,
-  ringings: Made<Ringings, 'ringings'>, flown: Made<Flown, 'flown'>, camera: Made<Camera, 'camera'>,
+  ringings: Made<Ringings, 'ringings'>, flown: Made<Flown, 'moved'>, camera: Made<Camera, 'camera'>,
   sights: Made<Sights, 'sights'>
 ): Made<Fronts, 'fronts'> {
   const {
@@ -1787,7 +1833,7 @@ function layFronts (
 
 // The sheet laid before the step, the shape the field gathers into, and the newborn's past
 function laySheetAndPast (
-  p: SceneParts, clocks: Made<Clocks, 'clocks'>, flown: Made<Flown, 'flown'>, camera: Made<Camera, 'camera'>,
+  p: SceneParts, clocks: Made<Clocks, 'clocks'>, flown: Made<Flown, 'moved'>, camera: Made<Camera, 'camera'>,
   sights: Made<Sights, 'sights'>
 ): Made<LaidSheet, 'laidSheet'> {
   const { hole, held, pair, spawn, settings, pose, equator, pairPlane, turned, frame } = p
@@ -1807,11 +1853,11 @@ function laySheetAndPast (
 
 // The orbiting stars and a torn star's debris
 function stepStars (
-  p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'flown'>,
+  p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'moved'>,
   pulls: Made<Pulls, 'pulls'>, swirls: Made<Swirls, 'swirls'>, sights: Made<Sights, 'sights'>
 ): void {
   const {
-    own, ringEnergy, orbiters, orbitTuning, starIndexTable, starBodies, pair, spawn, settings, world, view, equator,
+    own, ringEnergy, orbiters, orbitTuning, starIndexTable, starBodies, system, starDraw, pair, spawn, settings, world, view, equator,
     frame
   } = p
   const { frameScale, dt, present, state, reducedMotion } = clocks
@@ -1844,11 +1890,14 @@ function stepStars (
     view.moveUp = settings.cameraMoveUp
     view.moveIn = settings.cameraMoveIn
     view.stepped = true
-    // The orbiting stars and a torn star's debris, by their own module (orbiters.ts)
+    // The orbiting stars and a torn star's debris, by their own module (orbiters.ts), a star system's bodies pulling them
+    starDraw.grown = pair.growth
+    starDraw.pace = state.orbitSpeed !== 0 ? state.systemSpeed / state.orbitSpeed : 0
+    starDraw.shown = state.systemSpeed
     stepTheStars(
       frame, own, orbiters, orbitTuning, starIndexTable, starBodies, pair, settings, state, world, spawn.palette, equator, seenTurn, dt, speed,
       mainSceneX, mainSceneY, mainSceneZ, companionSceneX, companionSceneY, companionSceneZ, shadowRadius, mainTaken, secondTaken, holeGrowth,
-      massShare, lighter, starPush, holeX, holeY
+      massShare, lighter, starPush, holeX, holeY, system.count > 0 ? starDraw : null
     )
     if (ringFed) stepRingEnergy(ringEnergy, dt, state.ringAfterglow, reducedMotion ? 0 : state.ringFlowSpeed)
   }
@@ -1856,7 +1905,7 @@ function stepStars (
 
 // The flows
 function stepFlows (
-  p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'flown'>,
+  p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'moved'>,
   camera: Made<Camera, 'camera'>, pulls: Made<Pulls, 'pulls'>, swirls: Made<Swirls, 'swirls'>,
   sights: Made<Sights, 'sights'>
 ): void {
@@ -1881,7 +1930,7 @@ function stepFlows (
 
 // The particles' tint, the camera's zoom and where it looks, and the title laid there (layTitle of title_life.ts)
 function layLook (
-  p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'flown'>,
+  p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'moved'>,
   swirls: Made<Swirls, 'swirls'>, sights: Made<Sights, 'sights'>
 ): Made<Zoomed, 'zoomed'> {
   const { blast, titleLife, pair, settings, frame } = p
@@ -1915,7 +1964,7 @@ function layLook (
 
 // The composite's numbers: the holes, the lens, the traced disc, the horizons' grids, the rings
 function layLens (
-  p: SceneParts, clocks: Made<Clocks, 'clocks'>, flown: Made<Flown, 'flown'>, camera: Made<Camera, 'camera'>,
+  p: SceneParts, clocks: Made<Clocks, 'clocks'>, flown: Made<Flown, 'moved'>, camera: Made<Camera, 'camera'>,
   pulls: Made<Pulls, 'pulls'>, swirls: Made<Swirls, 'swirls'>, sights: Made<Sights, 'sights'>,
   fronts: Made<Fronts, 'fronts'>, zoomed: Made<Zoomed, 'zoomed'>
 ): void {
@@ -1939,10 +1988,10 @@ function layLens (
 
 // The composite's numbers: a neutron star's or a planet's face in the hole's stead, the blast's light
 function layFaces (
-  p: SceneParts, clocks: Made<Clocks, 'clocks'>, flown: Made<Flown, 'flown'>, camera: Made<Camera, 'camera'>,
+  p: SceneParts, clocks: Made<Clocks, 'clocks'>, flown: Made<Flown, 'moved'>, camera: Made<Camera, 'camera'>,
   sights: Made<Sights, 'sights'>
 ): Made<Faces, 'faces'> {
-  const { own, starTurn, blast, starLean, settings, world, pose } = p
+  const { own, hole, starTurn, blast, starLean, settings, world, pose } = p
   const { magnetosphere } = p.handed
   const { shortSide, explosionReach, dt, from, state, reducedMotion } = clocks
   const { horizon, planetAt, starSeen } = flown
@@ -1977,6 +2026,8 @@ function layFaces (
   layDonor(p.frame.donor, own, state, axisRight, axisUp, axisToward, pose, composite.neutronMagnet, horizon, centreScale, dt)
   // A star seen near (sun.ts)
   laySun(p.frame.sun, state, composite.turn, frontScale, shortSide, dt)
+  // The bodies of a star system (system_light.ts), those behind the traced disc's plane under it
+  layStarSystem(p.frame.system, p.system, p.systemHoles, state, settings, hole, flown, pose, composite.discShare > 0 ? composite.discTurn : null)
   const record = p.made.faces
   record.frontScale = frontScale
   return record as Made<Faces, 'faces'>
@@ -1984,7 +2035,7 @@ function layFaces (
 
 // The composite's numbers: the blast's echo on the dust
 function layEcho (
-  p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'flown'>,
+  p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'moved'>,
   camera: Made<Camera, 'camera'>, pulls: Made<Pulls, 'pulls'>, sights: Made<Sights, 'sights'>,
   faces: Made<Faces, 'faces'>
 ): void {
@@ -1994,7 +2045,7 @@ function layEcho (
 // The composite's numbers: the horizon's oval and bend, the waves, the sky, the shake, the bloom, the grade
 function layWaves (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>,
-  ringings: Made<Ringings, 'ringings'>, flown: Made<Flown, 'flown'>, sights: Made<Sights, 'sights'>,
+  ringings: Made<Ringings, 'ringings'>, flown: Made<Flown, 'moved'>, sights: Made<Sights, 'sights'>,
   zoomed: Made<Zoomed, 'zoomed'>, faces: Made<Faces, 'faces'>
 ): void {
   const {
@@ -2044,7 +2095,7 @@ function layWaves (
 
 // The sheet as it is drawn: the flash, its photons, the beams, the field's ring
 function laySheetLight (
-  p: SceneParts, clocks: Made<Clocks, 'clocks'>, flown: Made<Flown, 'flown'>, sights: Made<Sights, 'sights'>,
+  p: SceneParts, clocks: Made<Clocks, 'clocks'>, flown: Made<Flown, 'moved'>, sights: Made<Sights, 'sights'>,
   laidSheet: Made<LaidSheet, 'laidSheet'>
 ): Made<SheetLight, 'sheetLight'> {
   const { own, photonTrace, fieldTrace, frame } = p
@@ -2069,7 +2120,7 @@ function laySheetLight (
 
 // Sheet Marks, the sheet's waves, and the lattice
 function layMarksAndLattice (
-  p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'flown'>,
+  p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'moved'>,
   camera: Made<Camera, 'camera'>, swirls: Made<Swirls, 'swirls'>, sights: Made<Sights, 'sights'>,
   laidSheet: Made<LaidSheet, 'laidSheet'>, sheetLight: Made<SheetLight, 'sheetLight'>
 ): void {

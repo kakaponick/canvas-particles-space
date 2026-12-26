@@ -13,7 +13,7 @@ import { useInert } from '../../store/setting_inert'
 import { usePending } from '../../store/setting_pending'
 import { useWorkspace } from '../../store/workspace_store'
 import { hostOf } from '../deck/hosts'
-import { RowGrip, RowReset, RowWas, WaitsFor } from './row_parts'
+import { RowGrip, RowReset, RowWas, WaitsFor, type RowPart } from './row_parts'
 
 // A group's heading is one level under the heading it stands beneath: h3 under its card's h2 (deck/card.tsx),
 // h4 under Fine Tuning's h3
@@ -61,8 +61,10 @@ export function SettingsSwitch ({ on, onToggle, label, describedBy }: SettingsSw
   )
 }
 
-interface SettingsRowProps {
+interface SettingsRowProps extends RowPart {
   label: string
+  // Name for the row's menu when the visible label alone does not say what the row sets
+  spokenLabel?: string
   // What the row does: in its context menu (hint_menu.tsx), and read with its control
   help?: string
   // Gets the id of the help text, for the control's aria-describedby
@@ -82,7 +84,9 @@ interface SettingsRowProps {
 
 // One line: a name on the left, its control on the right, on the grid every row shares, so a category reads
 // as one even column of rows
-export function SettingsRow ({ label, help, children, className, settingKey, shift = null, resetTo = '', onReset, valueText, onPaste }: SettingsRowProps) {
+export function SettingsRow ({
+  label, spokenLabel = label, help, children, className, settingKey, shift = null, resetTo = '', onReset, valueText, onPaste, part, idle
+}: SettingsRowProps) {
   const helpId = useId()
   const inert = useInert(settingKey)
   const pending = usePending(settingKey)
@@ -116,15 +120,20 @@ export function SettingsRow ({ label, help, children, className, settingKey, shi
       data-setting-key={settingKey}
       data-changed={shift ?? undefined}
       data-hint={help}
-      data-hint-label={help ? label : undefined}
+      data-hint-label={help ? spokenLabel : undefined}
       data-hint-reset={help && onReset ? resetTo : undefined}
       data-hint-value={help ? valueText : undefined}
       data-hint-paste={help && onPaste ? '' : undefined}
       data-inert={inert}
+      data-part={part}
+      data-idle={idle}
       data-pending={pending}
     >
-      <RowGrip settingKey={settingKey} name={label} />
-      <div className="flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-rule px-0.5 max-md:h-11">
+      <RowGrip settingKey={settingKey} name={spokenLabel} />
+      <div
+        title={idle === undefined ? undefined : `Changes nothing now: ${idle}`}
+        className="flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-rule px-0.5 max-md:h-11"
+      >
         <span data-row-name="" className="min-w-0 truncate text-label text-ink/90">{label}</span>
         <div className="flex shrink-0 items-center gap-2 self-stretch">
           {/* Off its default the row writes where it came from, as a slider does */}
@@ -132,13 +141,14 @@ export function SettingsRow ({ label, help, children, className, settingKey, shi
           {children(help ? helpId : undefined)}
         </div>
       </div>
-      <RowReset shown={shift !== null && onReset !== undefined} name={label} to={resetTo} onReset={() => onReset?.()} />
+      <RowReset shown={shift !== null && onReset !== undefined} name={spokenLabel} to={resetTo} onReset={() => onReset?.()} />
       {/* Read with the control it describes, and out of the page's reading order, where it would be read twice.
           A setting that changes nothing as the scene stands says so there, as its dim name says it to the eye */}
       {help && (
         <p id={helpId} hidden>
           {help}
           {inert !== undefined && <WaitsFor entry={inert} />}
+          {idle !== undefined && `. It changes nothing now: ${idle}`}
           {shift !== null && resetTo !== '' && `. Default ${resetTo}`}
           {pending !== undefined && '. The scene is still preparing this'}
         </p>

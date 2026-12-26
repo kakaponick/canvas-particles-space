@@ -15,6 +15,7 @@ import { STAR_TABLE } from './tidal_debris'
 import { placingHolds } from './field_laws'
 import { STEP_COPIES, type StepCopied, type StepCopy } from './step_numbers'
 import { STEP_ALL } from './step_gates'
+import { createStepSystem, type StepSystem } from './step_system_rows'
 import type { SimulationSettings } from './simulation_presets'
 import { cameraAt, comovingCamera, growthHorizon, pastHorizon } from './lens_trace'
 import { stepMass } from './hole_stead'
@@ -282,6 +283,10 @@ export interface StepSettings extends Record<StepCopy, number> {
   // The share of the field a shape holds this step (`held` of ShapeStep in step_shape.ts, which the scene
   // copies here): its matter follows the shape's loop and none of the laws', which the laws' shortcuts ask
   shapeHeld: number
+  // The bodies of a star system as this step takes them (Star System, step_system_rows.ts), and how many there are, 0 for none,
+  // which the field's laws ask
+  system: StepSystem
+  systemBodies: number
   // The way matter born in orbit goes round: 1 as Orbital Force turns, -1 the other
   orbitSense: number
   // Whether the field has had matter in orbit since it was last emptied (1) or never (0): a share born in
@@ -1555,6 +1560,8 @@ export function createStepSettings (state: StepCopied, ringEnergy: RingEnergy | 
     rideBody: 1,
     sheet: createGridSettings(),
     shapeHeld: 0,
+    system: createStepSystem(),
+    systemBodies: 0,
     orbitSense: 1,
     gasMatter: 0,
     holeVelX: 0,

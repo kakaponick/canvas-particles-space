@@ -28,7 +28,9 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
    `supernova_pass.ts`); their maps are laid once a seed. A neighbour star and its gas take the same two layers in a
    frame with no blast (`prepareDonor`, `donor_pass.ts`; scene/neighbour_star.md). A star seen near has two of its own,
    read while neither is drawn (`prepareSun`, `sun_pass.ts`; scene/sun.md); its field's textures are laid anew when the
-   field, or a setting its skin is drawn by, changes.
+   field, or a setting its skin is drawn by, changes. A star system's bodies are drawn before the strokes, into a layer
+   with a depth beside it, under which the strokes and the lines are then laid; the composite reads that layer
+   (`system_pass.ts`, scene/system_light.md).
 
 4. With Render Scale above 1 or Antialiasing on, the last of these draws goes into a texture and `screen_pass.ts`
    puts it on the canvas (scene/finish.md, "The picture is put on the screen").
@@ -72,7 +74,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   keys of the tables it traces or solves (the echo's two tables, the flash's delay field, the ring's energy). The
   card's layers and traces go into the copy beside it; a table drawn from a key is traced, solved or sent again
   from the key put back as the copy goes back (`load`); what the scene hands over by a version is `sent`'s,
-  forgotten by a load and sent again from the scene's copy. A new number a later frame reads joins `own`, never a
+  forgotten by a load and sent again from the scene's copy; the star system's layer is drawn again from the frame put back
+  (`layAgain`). A new number a later frame reads joins `own`, never a
   `let` of the closure, or a seek shows the last frame's.
 - **The per-frame path allocates nothing.** `frame`, `settings` and `composite` are made once with the scene,
   the page's `input` once in the effect, all mutated in place; new per-frame data is a field of them or a

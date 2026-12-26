@@ -29,6 +29,7 @@ import { FIELD_PALETTE, PALETTE_SIZE_FLOATS, fillPalette, fillPaletteSize } from
 import { GAS_FLOATS, GAS_SIDE, fillGas, gasCensusFragmentShaderSource, gasCensusVertexShaderSource, gasMeansFragmentShaderSource } from './step_gas'
 import { ringDepositFragmentShaderSource, ringDepositVertexShaderSource } from './step_ring'
 import { RIDE_FLOATS, fillRide } from './step_sheet'
+import { createStepSystem, settleStepSystem } from './step_system_rows'
 import { STREAMS, streamWord } from './step_chance'
 import { STEP_VARIANTS, popCount } from './step_gates'
 
@@ -436,6 +437,8 @@ export function createFieldFeedback<Target> (
         sheetPairFront: uniform('u_sheetPairFront'),
         sheetShape: uniform('u_sheetShape'),
         rideShape: uniform('u_rideShape'),
+        systemHead: uniform('u_systemHead'),
+        systemBodies: uniform('u_systemBodies[0]'),
         gas: uniform('u_gas')
       },
       past,
@@ -645,6 +648,8 @@ export function createFieldFeedback<Target> (
   const gasNumbers = new Float32Array(GAS_FLOATS)
   const rideNumbers = new Float32Array(RIDE_FLOATS)
   const paletteSize = new Float32Array(PALETTE_SIZE_FLOATS)
+  // A star system's bodies as a step of the newborn's past has them (settleStepSystem)
+  const systemStill = createStepSystem()
   // The flight the field's records last flew at (NaN before the field's first step), and the records made
   // since that step, from `newbornFrom` on (0 for a field made anew), with the flight they were made at. A change of
   // the flight is the acceleration of the camera's and the holes' frame, which the next step pushes every particle
@@ -854,6 +859,13 @@ export function createFieldFeedback<Target> (
       )
     }
     gl.uniform4fv(u.step, numbers)
+    // The bodies of a star system, for the variants whose text has them (STEP_SYSTEM)
+    if (u.systemHead) {
+      if (scale >= 0) settleStepSystem(systemStill, settings.system)
+      const bodies = scale >= 0 ? systemStill : settings.system
+      gl.uniform4fv(u.systemHead, bodies.head)
+      gl.uniform4fv(u.systemBodies, bodies.bodies)
+    }
     cameraPose(
       settings.cameraYaw, settings.cameraPitch, settings.cameraRoll, settings.cameraLookYaw, settings.cameraLookPitch,
       settings.cameraMoveRight, settings.cameraMoveUp, settings.cameraMoveIn, settings.holeDepth, pose

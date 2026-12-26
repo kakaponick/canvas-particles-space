@@ -18,6 +18,7 @@ import { discHeatPeak } from './disc_heat'
 import { CLOSEST_CAMERA } from './lens_trace'
 import { LIGHT_TIME_GLSL } from './light_time'
 import { LIGHT_DELAY_GLSL } from './step_retarded'
+import { ORDER_GLSL } from './system_light'
 import { LAST_ORBIT, LEAST_CLIMB, SHADOW_RADII } from './units'
 
 // The traces' packed uniforms (uniform_rows.ts): a row's components in the order they are packed
@@ -215,6 +216,7 @@ const SLICES_GLSL = `
 const SIDE_GLSL = `${declareRows(SIDE_ROWS)}
   uniform float u_second;     // 1 while the draw is of the pieces' second images, the rays the other way round a hole (Ray Image)
   uniform float u_seen;       // the share of a line's light, in the screen's numbers, the camera's own climb out of the holes' wells gives all it sees (sendSides)
+  uniform float u_order;      // the nearest the camera sees, in the measure of a hole's distance, while a star system's bodies are drawn, whose depth the lines are then laid under (system_pass.ts); 0 while none is
   varying float v_front;      // the share of a piece drawn in front of the holes, the rest seen through the lens
   varying vec2 v_cut;         // where a particle's stroke crosses the boundary (the field's alone; none here)
   // A sector of a piece's image round a hole's ring (roundCuts), which the fragment shader carries back through the
@@ -253,6 +255,17 @@ ${BEHIND_GLSL}
   float frontShare (float away, vec2 at) {
     if (u_side_on <= 0.0) return 0.0;
     return 1.0 - behindShare(away, at, u_sideMain, u_sideSecond, vec4(u_side_depth, u_side_reach, u_side_letGo, u_sideShape_curve), sideOutlines());
+  }
+
+${ORDER_GLSL}
+  // Where a place of a line "away" from the camera, landing at "at" in the layer, stands among the bodies of a star
+  // system on its ray (ORDER_GLSL), as the depth buffer takes it: 0 while none is drawn
+  float lineOrder (float away, vec2 at) {
+    if (u_order <= 0.0) return 0.0;
+    if (u_second <= 0.0) return rayOrder(away, u_order);
+    vec3 eye = vec3(u_sideEye_vanish, u_sideEye_focal);
+    vec4 hole = imagedBy(at, away, u_sideMain, u_sideSecond, eye) == 0 ? u_sideMain : u_sideSecond;
+    return roundOrder(fromHole(at, away, hole, eye).xyz, vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w));
   }
 
   // The way from a hole's centre to a place "stands" from it on the picture, the way imageShift moves it along
@@ -1159,7 +1172,7 @@ ${framed ? `    vec2 frameZ = unpackHalf2x16(frameAt.y);
     v_across = lie.z;
     v_halfWidth = lie.w;
     v_color.a = min(v_color.a * light, 1.0);
-    gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0);
+    gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, lineOrder(mix(away.x, away.y, toLast), mix(first, last, toLast)), 1.0);
   }
 `
 
@@ -1335,7 +1348,7 @@ ${DENT_GLSL}
     v_across = acrossPiece;
     v_halfWidth = halfWidth;
     v_color = vec4(u_color_light, min(shown * targetArea / drawnArea * u_seen, 1.0));
-    gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0);
+    gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, lineOrder(a_position.x < 0.0 ? first.z : last.z, startPx), 1.0);
   }
 `
 
@@ -2088,14 +2101,14 @@ ${FLOW_GLSL}
       }
     }
     v_color = vec4(colour, min(lightOwn * light * u_seen, 1.0));
-    gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0);
+    gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, lineOrder(mix(away.x, away.y, toNewer), mix(start, finish, toNewer)), 1.0);
   }
 `
 
 // The strokes on the traced disc's map (drawDiscMap), which lays the equator straight on: no camera, no hole's rays, no
 // sheet and no shift of light, each a number the map's draws are always sent (sendFlows), so none of it is in its text
 export const flowMapVertexShaderSource = heldText(flowVertexShaderSource, {
-  u_turnX_focal: 0, u_side_on: 0, u_ride_share: 0, u_shift_unit: 0, u_away_growth: 0, u_cuts: 0, u_second: 0
+  u_turnX_focal: 0, u_side_on: 0, u_ride_share: 0, u_shift_unit: 0, u_away_growth: 0, u_cuts: 0, u_second: 0, u_order: 0
 })
 
 // The slices a trail hands its pieces at one image, from how far each piece's path turns round the centre where

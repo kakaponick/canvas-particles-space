@@ -96,14 +96,16 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   `setting_gates.ts` reads it): its name, and on its default its value and its needle, in the third ink. It
   still takes a value, and off its default it keeps the colour of the way it moved. Its menu says what it waits
   for, in its rows' names (`waitsFor`, `deck/hosts.ts`), and goes to each; its control's description says the
-  same to a screen reader (`WaitsFor`).
+  same to a screen reader (`WaitsFor`). A body's field has no gate: its editor hands the row the words (`idle`).
 - **A category's switch is one thing in two places** (`turn` in `settings_categories.ts`, flipped by
   `category_turn.ts`): its card's first line and its row of the family's menu, for every category that can
   be off. It is a switch of the scene's own, or the strength that brings the effect in with the others that
   draw it (`also`), each flip one step: off takes them all to 0; on brings back those that stood (until
-  another preset is applied), else its own at the entry's `on`, and sets what the effect cannot draw without
-  (`with`: Sheet Light brings the sheet, Title clears Leaving). A category that is never off has none, nor
+  another preset is applied), else its own at the entry's `on` (a list's by the scene as it stands), and sets what
+  the effect cannot draw without (`with`: Sheet Light brings the sheet, Title clears Leaving). A category that is never off has none, nor
   have Playback and Grade, paused and neutral: their menu rows say so in a word.
+- **A star system is edited as its bodies** (`system_editor.tsx`, whose head gives its rules); away from there its list
+  reads as their names or their count (`system_words.ts`), and its JSON is what the row's menu copies and pastes.
 - **A setting sits with the thing it changes.** A category is one thing of the scene with one state of its
   own: a body, a light or a diagram that is on or off by itself is a category in its family
   (`SETTINGS_CATEGORY_RUNS`), never a group inside another's, so a neutron star or the camera's zoom is no
@@ -172,15 +174,7 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   carries what stands off the defaults after the address's `#` and, opened or put into the standing page's
   address, lays it over the page's own settings as one step; Save file, the same with the saved presets;
   Load file, one step, its presets joining the saved. A saved preset's row copies it as such a file's text.
-- **A film's timeline is a dock under its player** (`film_timeline.tsx`), opened and closed by the transport's
-  Timeline button, which shows it open, or by T: a lane to each thing the film moves, named as its setting,
-  with its value at the playhead and its keys at their seconds. A picked key shows its second, its value and
-  its way of arriving in the dock's header, in the control its kind takes. The keyboard does what a pointer
-  does to a key: the arrows move it a frame (ten with Shift), Delete takes it out, Enter goes to its second,
-  Ctrl+Z takes the last change back. What is wrong with a change is one line in the header, in the planner's
-  words. The film's Simulation row hands the deck to the film: the whole bar with the film's name and the way
-  back, the cards over the film, its stage under the bar and between the stacks (`--stage-left`,
-  `--stage-top`, `--dock-right`).
+- **A film's timeline** is `docs/film_rules/player.md`, "The timeline dock".
 - **A slider is an axis** (`slider_control.tsx`; `DESIGN.md` draws it), never a strong fill, a blend mode or
   a knob. Every value carries its unit, the spec's `unit` (one of `SETTING_UNITS`, written one way on every
   slider by `UNIT_FORMATS`: thousands set apart from 10,000 on, in scene units from 1,000; a power of ten

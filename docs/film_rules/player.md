@@ -188,6 +188,16 @@ panel): what a viewer of any video player reaches for is there and works as it d
 
 ## The timeline dock
 
+- **A film's timeline is a dock under its player** (`film_timeline.tsx`), opened and closed by the transport's
+  Timeline button, which shows it open, or by T: a lane to each thing the film moves, named as its setting,
+  with its value at the playhead and its keys at their seconds. A picked key shows its second, its value and
+  its way of arriving in the dock's header, in the control its kind takes (a star system's list goes to Settings and
+  comes back by copy and paste). The keyboard does what a pointer
+  does to a key: the arrows move it a frame (ten with Shift), Delete takes it out, Enter goes to its second,
+  Ctrl+Z takes the last change back. What is wrong with a change is one line in the header, in the planner's
+  words. The film's Simulation row hands the deck to the film: the whole bar with the film's name and the way
+  back, the cards over the film, its stage under the bar and between the stacks (`--stage-left`,
+  `--stage-top`, `--dock-right`).
 - **The timeline shows the film as the planner read it and changes it through the planner**
   (`film_timeline.tsx`, `film_timeline.ts`, `timeline_store.ts`): a change is made to a copy of the film's JSON
   and handed to `editFilm` in `film_session.ts`, which reads it as any film is read; what the planner refuses

@@ -51,6 +51,18 @@ const PAST_PIECES = 48
 // the step's own pieces keep by its frames, not measured: no tests, 13.12.2026)
 const PAST_GROWTH_SHARE = 0.1
 
+// The place a body's stepped past gives a solve of its image (pastPlace of step_retarded.ts); beside the bodies of a star
+// system the past is counted beside the holes' centre, and the place its light left is the scene's
+export const PAST_TAKEN_GLSL = `    if (pastOn) {
+      pastStep(s);
+#if STEP_SYSTEM
+      return pastAt + systemWay(pastFar);
+#else
+      return pastAt;
+#endif
+    }
+`
+
 export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
   const int PAST_PIECES = ${PAST_PIECES};
   // How many of the light's times past the main hole's r_s / c a delay along the stepped past may take past the
@@ -300,6 +312,9 @@ ${pushesOf('stepped', 'beside')}${pushesOf('stepped', 'after')}    // Away from 
         pastKept = pastDragged(pastKept, pastAt, far);
       }
       pastMoving = pastKept * endPace;
+#if STEP_SYSTEM
+      pastMoving += systemTurned(systemGoes) * (s_focal / s_holeDepth);
+#endif
       pastFar -= far;
       moved = 1.0;
       // handed over between the hole's static frame and the comoving one where it crosses the turnaround radius
@@ -333,6 +348,9 @@ ${pushesOf('stepped', 'beside')}${pushesOf('stepped', 'after')}    // Away from 
 #endif
       else motion = heldStill(motion, from, wellOf(length(from), pastShadow[k], k == 0 ? s_holeLift : 0.0), holeMoves);
     }
+#if STEP_SYSTEM
+    motion = systemSeen(motion, systemTurned(systemGoes) / (unit * s_light));
+#endif
     return motion;
   }
 

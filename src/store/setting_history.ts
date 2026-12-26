@@ -7,7 +7,11 @@
 // settings is no step of the viewer's, and neither is anything before the opening hands the scene over.
 import { create } from 'zustand'
 import { SIMULATION_SETTING_KEYS, pickSimulationSettings, sameSettingsBut } from '../lib/simulation_presets'
-import { DEVICE_SETTING_KEYS, PLAIN_SETTING_NAMES, SIMULATION_SETTING_SPECS, type SimulationSettingSpec } from '../lib/simulation_specs'
+import {
+  DEVICE_SETTING_KEYS, PLAIN_SETTING_NAMES, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS,
+  type SimulationSettingSpec
+} from '../lib/simulation_specs'
+import { systemCount, systemStep } from '../lib/system_words'
 import { useFilmStore } from './film_store'
 import { endsComparisonWith } from './own_settings'
 import { useParticleStore, type ParticleState } from './particle_store'
@@ -325,6 +329,10 @@ export const lastStep = (): Step | null => past[past.length - 1] ?? null
 export const nextStep = (): Step | null => future[future.length - 1] ?? null
 
 const specOf = (key: string) => (SIMULATION_SETTING_SPECS as Record<string, SimulationSettingSpec | undefined>)[key]
+// The settings that are no slider, by what their specs name them
+const OTHER_NAMES: Record<string, { label: string, spokenName?: string } | undefined> = {
+  ...SIMULATION_COLOR_SPECS, ...SIMULATION_SHAPE_SPECS, ...SIMULATION_SYSTEM_SPECS, ...SIMULATION_TEXT_SPECS
+}
 
 /** A value as its row writes it; empty for what no row writes in a word (the palette) */
 export function written (key: string, value: unknown) {
@@ -332,9 +340,16 @@ export function written (key: string, value: unknown) {
   if (spec && typeof value === 'number') return spec.format(value)
   if (key === 'renderScale') return `${value}\u00d7`
   if (typeof value === 'boolean') return value ? 'on' : 'off'
+  if (typeof value !== 'string') return ''
+  if (key in SIMULATION_SYSTEM_SPECS) return systemCount(value)
   // A colour as its row writes it; a shape or words cut to what a list has room for
-  if (typeof value === 'string') return /^#[0-9a-f]{6}$/i.test(value) ? value.toUpperCase() : value.replace(/\s+/g, ' ').slice(0, 18)
-  return ''
+  return /^#[0-9a-f]{6}$/i.test(value) ? value.toUpperCase() : value.replace(/\s+/g, ' ').slice(0, 18)
+}
+
+// What a step that moved a star system's list alone did to it, by its bodies
+function systemStepOf (step: Step) {
+  const [key, more] = Object.keys(step.before)
+  return more === undefined && key in SIMULATION_SYSTEM_SPECS ? systemStep(step.before[key] as string, step.after[key] as string) : null
 }
 
 /** What a step is called: its maker's name for it, or the setting it moved, or how many it moved */
@@ -343,8 +358,12 @@ export function stepName (step: Step): string {
   if (step.kind === 'view') return 'the view'
   if (step.kind === 'hole') return 'the hole\'s place'
   const keys = Object.keys(step.before)
+  // The background is three channels of the store and one row of the panel
+  if (keys.every(key => key.startsWith('background'))) return PLAIN_SETTING_NAMES.background ?? ''
   if (keys.length !== 1) return `${keys.length} settings`
-  const spec = specOf(keys[0])
+  const system = systemStepOf(step)
+  if (system) return system.name
+  const spec = specOf(keys[0]) ?? OTHER_NAMES[keys[0]]
   return spec?.spokenName ?? spec?.label ?? PLAIN_SETTING_NAMES[keys[0]] ?? keys[0]
 }
 
@@ -352,6 +371,8 @@ export function stepName (step: Step): string {
 export function stepValues (step: Step, back: boolean): string {
   const keys = Object.keys(step.before)
   if (step.label || keys.length !== 1) return ''
+  const system = systemStepOf(step)
+  if (system) return system.values ? (back ? [...system.values].reverse() : system.values).join(' → ') : ''
   const from = written(keys[0], back ? step.after[keys[0]] : step.before[keys[0]])
   const to = written(keys[0], back ? step.before[keys[0]] : step.after[keys[0]])
   return from !== '' && to !== '' ? `${from} → ${to}` : ''

@@ -3,13 +3,14 @@
 // (scripts/gates.mjs: the setting at both its ends with its gate shut draws the same frame, and with it open
 // does not), since an `inert` drawn from a wrong gate tells an agent a knob that acts does nothing
 import {
-  PLAIN_SETTING_GATES, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_TEXT_SPECS, readGate
+  PLAIN_SETTING_GATES, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS, readGate,
+  type SimulationSystemSpec
 } from './simulation_specs'
 
 // The specs by any key, straight from their tables: the panel's rows read their gates here too
 // (setting_inert.ts), and the agent API's readers (agent_values.ts) stay out of the page's first script
 const SPECS: readonly Record<string, { gate?: readonly string[] }>[] =
-  [SIMULATION_SETTING_SPECS, SIMULATION_COLOR_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_TEXT_SPECS]
+  [SIMULATION_SETTING_SPECS, SIMULATION_COLOR_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SYSTEM_SPECS as Record<string, SimulationSystemSpec>, SIMULATION_TEXT_SPECS]
 
 // A setting that changes nothing where it was set, and what it waits for: 'needs <key>' ('needs a or b' for
 // either, 'needs <key> off' for one that must be off)

@@ -18,9 +18,7 @@ the scene as an agent" keeps the rules.
   the shader, one the orbiting stars take unchanged its key in `ORBIT_COPIES` (`orbiters.ts`): `advance` copies
   each list in a loop, and the laws' stand-ins take them from the store (`createStepSettings`,
   `createOrbitTuning`). A slider the composite reads unchanged is its key in its part's list, which
-  `COMPOSITE_SENT` (`composite_shader.ts`) gathers (`OWN_SENT` there for the laws'; the show's `DUST_SENT`
-  and the title's `TITLE_SENT` in `composite_show.ts`, `SKY_SENT`, `PLANET_SENT`, `FILM_SENT`), and its reading in the
-  shader, `u_<key>`: the list declares the uniform, a float in the store's unit, leads `COMPOSITE_COPIES` (`TITLE_COPIES`) of
+  `COMPOSITE_SENT` (`composite_shader.ts`) gathers (`docs/render_adding.md` names them), and its reading in the shader, `u_<key>`: the list declares the uniform, a float in the store's unit, leads `COMPOSITE_COPIES` (`TITLE_COPIES`) of
   `particle_renderer.ts`, so `copyFrameSettings` copies it in `advance` into `CompositeSettings` under the
   store's key, and one loop of the renderer's `composite` sends it. A floor, a ceiling, a length in device
   pixels (times `u_pixelRatio`) or a half is taken where the GLSL reads it. So such a slider is written in its
@@ -37,6 +35,7 @@ the scene as an agent" keeps the rules.
   | colour, `'#rrggbb'` | `SIMULATION_COLOR_SPECS` | `SIMULATION_COLOR_DESCRIPTIONS` | `SettingColor` | `readSceneColor` (`scene_color.ts`) |
   | a shape of the field | `SIMULATION_SHAPE_SPECS` | `SIMULATION_SHAPE_DESCRIPTIONS` | `SettingShape` | `asShape` |
   | plain words (the title's) | `SIMULATION_TEXT_SPECS` | `SIMULATION_TEXT_DESCRIPTIONS` | `SettingText` | `asText` |
+  | a list of bodies, as one JSON text | `SIMULATION_SYSTEM_SPECS`; each field of a body, `SYSTEM_FIELDS` (`star_system.ts`) | `SIMULATION_SYSTEM_DESCRIPTIONS`; `SYSTEM_FIELD_DESCRIPTIONS` | `SettingSystem` | `readStarSystem` |
 
   A choice is a slider over its `options` (`choice`): set by its number or an option's name, it switches at a
   key's second along a film's track. A setting that is neither a slider nor a colour also needs a line in
@@ -56,7 +55,7 @@ the scene as an agent" keeps the rules.
     value given in the old one in the same change (films, presets, the skill's prose and guides: grep them
     for the key), since an old value the slider still takes passes the audit.
   - `real`: nature's value, on the slider's grid, where a law gives one, or the slider's end where nature lies
-    past it and the picture stops changing first (Gravity Reach's 200); `'none'` for a knob that stands in for
+    past it and the picture stops changing first (Gravity Reach's); `'none'` for a knob that stands in for
     something nature gives no value to (a diagram's depth). Left out for the picture's own measures and what
     is not settled: an unset value costs less than a wrong one. The `Nature` preset is every `real` over the
     defaults, and `Schwarzschild` and `Kerr` are Nature with a spin (`preset_store.ts`), so a `real` moves all

@@ -37,11 +37,14 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   the tolerance), and the model's, whose function is read off the card on a sweep of inputs and written as the
   compiler writes it, by its bits (`glsl_run.mjs`, `atan2`). `step` runs the field's step on made-up records, where a
   law of the step gets its numbers; `disc` fails a traced disc's map that is empty or holds its light in its middle,
-  which no frame reads back; `seek` fails a scene whose seek from a copy draws another frame or gives another
+  which no frame reads back; `system` steps scenes with the bodies of a star system on the card and flies the matter
+  nearest the holes' centre beside it by `system_motion.ts`: it fails matter off the module by more than `SYSTEM_GAP` of
+  its distance or `SYSTEM_SHARE` of what the bodies moved it by, and matter past every reach that does not rest, and says
+  nothing of how the bodies are drawn (`--cost` times a frame with them instead); `seek` fails a scene whose seek from a copy draws another frame or gives another
   measure() than its play.
 - **`node scripts/gl_calls.mjs` and `node scripts/shader_hash.mjs` read in Node what the renderer hands the
-  card**: every call over fourteen scenes that send every row of the uniforms' tables, and the hash of every
-  shader source. Equal lines before and after say a change to the renderer's code hands the card the same
+  card**: every call over fifteen scenes that send every row of the uniforms' tables, and the hash of the sources
+  `webgl_shaders.ts`, the field's step and a star system's passes export. Equal lines before and after say a change to the renderer's code hands the card the same
   commands and text; a change that renames what a shader reads is compared with the names put back (`node
   scripts/names_back.mjs <before> <after>`). Neither tells whether a shader compiles or what a pass costs.
 - **`node scripts/preset_stills.mjs check` holds every built-in preset to its still**
@@ -159,7 +162,7 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   of the interface, a comment or a skill owes lint and at most the build. A new long check is owed
   by such a comparison, never by a file's name alone, and `scripts/land_cases.mjs`, run by a landing that
   changes the rules, fails one owed by a change that moves nothing it reads.
-- **Once, at the landing**: build, lint with the audit in it, shaders, `pnpm test`, `lab.mjs mirrors` and `disc` run
+- **Once, at the landing**: build, lint with the audit in it, shaders, `pnpm test`, `lab.mjs mirrors`, `disc` and `system` run
   once, those that are owed, in `land.mjs`, never again by hand after a rebase; while working, run a law by its words or one lab
   command.
 - **Landings take turns across the machine too** (`scripts/land.mjs`, whose header says what it runs, in what

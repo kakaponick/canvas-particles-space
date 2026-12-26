@@ -3,23 +3,24 @@
 // (pause, frame rate cap) stay out of it.
 import type { ParticleColor, ParticleState } from '../store/particle_store'
 import { isShapeKey, isShapeText, shapeOrField } from './shape_spec'
+import { isStarSystem, starSystemText } from './star_system'
 import {
   CURSOR_SETTING_KEYS, DEVICE_SETTING_KEYS, HORIZON_SCALE_MAX, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS,
-  SIMULATION_TEXT_SPECS, type SimulationColorKey, type SimulationShapeKey, type SimulationSliderKey, type SimulationSwitchKey,
-  type SimulationTextKey
+  SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS, type SimulationColorKey, type SimulationShapeKey, type SimulationSliderKey, type SimulationSwitchKey,
+  type SimulationSystemKey, type SimulationTextKey
 } from './simulation_specs'
 import { TITLE_TEXT_MAX_LENGTH } from './title_life'
 
 // The settings with no spec: the particles' palette and the background's channels
 const PLAIN_KEYS = ['colorPalette', 'backgroundR', 'backgroundG', 'backgroundB'] as const
 type DeviceKey = typeof DEVICE_SETTING_KEYS[number]
-type SimulationSettingKey = SimulationSliderKey | SimulationColorKey | SimulationShapeKey | SimulationTextKey |
+type SimulationSettingKey = SimulationSliderKey | SimulationColorKey | SimulationShapeKey | SimulationSystemKey | SimulationTextKey |
   Exclude<SimulationSwitchKey, DeviceKey> | typeof PLAIN_KEYS[number]
 
 // Every setting a preset and a film hold: each spec's, every switch but those kept per device, and the plain ones
 export const SIMULATION_SETTING_KEYS = [
   ...Object.keys(SIMULATION_SETTING_SPECS), ...Object.keys(SIMULATION_COLOR_SPECS), ...Object.keys(SIMULATION_SHAPE_SPECS),
-  ...Object.keys(SIMULATION_TEXT_SPECS), ...SIMULATION_SWITCH_KEYS.filter(key => !(DEVICE_SETTING_KEYS as readonly string[]).includes(key)),
+  ...Object.keys(SIMULATION_SYSTEM_SPECS), ...Object.keys(SIMULATION_TEXT_SPECS), ...SIMULATION_SWITCH_KEYS.filter(key => !(DEVICE_SETTING_KEYS as readonly string[]).includes(key)),
   ...PLAIN_KEYS
 ] as readonly SimulationSettingKey[]
 
@@ -121,10 +122,12 @@ export function readSimulationSettings (stored: Record<string, unknown>, default
   for (const key of SIMULATION_SETTING_KEYS) {
     const value = stored[key]
     if (key === 'colorPalette') settings[key] = readPalette(value) ?? settings[key]
-    // The strings among the settings are colours, the shapes of the field as written and the title's words
+    // The strings among the settings are colours, the shapes of the field as written, a system's bodies and the title's words
     else if (typeof value === 'string') {
       if (isShapeKey(key)) {
         if (isShapeText(value)) settings[key] = shapeOrField(value)
+      } else if (key === 'starSystem') {
+        if (isStarSystem(value)) settings[key] = starSystemText(value)
       } else if (key === 'titleText') {
         settings[key] = value.slice(0, TITLE_TEXT_MAX_LENGTH)
       } else if (typeof defaults[key] === 'string' && isHexColor(value)) settings[key] = value.toLowerCase()

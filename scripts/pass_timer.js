@@ -27,6 +27,8 @@
     ['stamp', /a_segment/],
     ['orbits', /u_orbitFrom/],
     ['composite', /u_frontImage/],
+    ['system bodies', /u_bodyLattice/],
+    ['system wipe', /sampler2D u_systemLayer/],
     ['echo table', /u_echoTableShape/],
     ['galaxy tiles', /u_tileGas/],
     ['galaxy map', /out vec4 over;/],

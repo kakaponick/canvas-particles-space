@@ -1,7 +1,7 @@
 # The lens: how light bends
 
 Needs something behind the hole to bend: `gridSky`, the stars, the nebula, the field. A said look: a film's
-warmup 0.
+warmup 0. The bodies of `starSystem` bend the sky by their own mass, a hole or none (star-system.md).
 
 Keys: `lensingEnabled` on; `lensingAbsorption`, its one knob (the dark zone round the shadow, 0 nature's);
 `lensingFormed` fades it in. `Nature` and `Schwarzschild` (presets.md) are the faithful setups.

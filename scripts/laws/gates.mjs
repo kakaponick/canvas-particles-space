@@ -14,9 +14,10 @@ function censusCard () {
 }
 
 export default function gates ({ law }, m) {
-  const { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, GATE_ZEROS, stepGatesOf } = m.step_gates
+  const { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, GATE_ZEROS, stepGatesOf } = m.step_gates
   const { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers } = m.field_step
 
+  const LIST = m.star_system.starSystemText([{ name: 'Companion', mass: 0.5, closest: 9 }, { name: 'Planet', closest: 5 }])
   // The scenes: the defaults, each preset's, and each gate turned on alone
   const SCENES = [
     ['the defaults', {}],
@@ -25,7 +26,8 @@ export default function gates ({ law }, m) {
     ['Expansion 1', { expansion: 1 }],
     ['Expansion -1', { expansion: -1 }],
     ['Spin 0.9', { blackHoleSpin: 0.9 }],
-    ['Particles on Sheet 0.5', { gridRide: 0.5 }]
+    ['Particles on Sheet 0.5', { gridRide: 0.5 }],
+    ['a star system', { starSystem: LIST }]
   ]
   // What each gate's text reads to run, by the numbers the step is handed (StepSettings, its numbers' slots)
   const READ = [
@@ -33,11 +35,12 @@ export default function gates ({ law }, m) {
     [STEP_GROW, 'a growing space', (step, numbers) => GATE_ZEROS[STEP_GROW].map(name => [name, numbers[STEP_SLOTS[name]]])],
     [STEP_SPIN, 'a spin', (step, numbers) => GATE_ZEROS[STEP_SPIN].map(name => [name, numbers[STEP_SLOTS[name]]])],
     [STEP_SHEET, 'the sheet', step => [['ride', step.ride]]],
-    [STEP_SHAPE, 'a shape', step => [['shapeHeld', step.shapeHeld]]]
+    [STEP_SHAPE, 'a shape', step => [['shapeHeld', step.shapeHeld]]],
+    [STEP_SYSTEM, 'a star system', step => [['systemBodies', step.systemBodies], ['the largest of its numbers', step.system.head.reduce((most, value) => Math.max(most, Math.abs(value)), 0)]]]
   ]
 
   law('A scene takes its variant of the step from its settings alone: the same settings take the same gates whatever the seed and whatever the scene ran before, so a film or a seed run again steps with the same text', t => {
-    const every = { companionSize: 1, expansion: 1, blackHoleSpin: 0.9, gridRide: 0.5, shape: 1, shapeShare: 0.6 }
+    const every = { companionSize: 1, expansion: 1, blackHoleSpin: 0.9, gridRide: 0.5, shape: 1, shapeShare: 0.6, starSystem: LIST }
     for (const [what, sets] of SCENES) {
       const fresh = sceneOf(m, sets)
       fresh.scene.reseed(7)

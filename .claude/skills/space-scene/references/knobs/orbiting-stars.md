@@ -21,7 +21,7 @@ by the same law about it (companion.md). A `frameDrag` that swings their planes 
   it is clamped to 1; below it the stars move in slow motion. For more turns in a film's seconds bring the orbits
   in (`orbitSize`: a turn takes its size to the 1.5) or make the hole smaller (`blackHoleSize` 2 runs every clock
   round it four times as fast as `blackHoleSize` 8, the default, the field's too, with the stars' finest step held down to 1.8).
-- No tool says where a star is along its orbit; a film that times a star's place (behind the hole, at an end
+- No tool says where a star is along its orbit (of one placed as a body of a list, star-system.md's dry run does); a film that times a star's place (behind the hole, at an end
   of its orbit) reckons it from the seed's draws and Kepler's period by the far camera's clock, as
   `films/no_hiding` does, and reads it back on stills drawn at `orbitTrail` 0: a star straight behind the hole
   stands as two arcs whose middles sit at the shadow's top and bottom (their angles round the shadow's middle,

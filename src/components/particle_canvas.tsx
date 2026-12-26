@@ -48,6 +48,7 @@ import { createPastPace, followPast } from '../lib/past_pace'
 import { usePastStore } from '../store/past_store'
 import SceneLoading, { type ProgramsCount } from './controls/scene_loading'
 import { holdPreparing, startSceneLoad } from '../store/scene_loads_store'
+import { withSystemHeld } from '../store/system_hold'
 
 // What the hand on the scene writes into the store: where it puts the camera is a step of the view's own
 // history, apart from the settings' (setting_history.ts, byHand)
@@ -532,9 +533,12 @@ function ParticleCanvas () {
     let titleMade: TitleSprite | null = null
     let titleAsked = 0
 
-    // The frame's input, the opening moved on by `dt` seconds
+    // The frame's input, the opening moved on by `dt` seconds; the star system's time stands while a hand sets one
+    // of its orbits (system_hold.ts), once the settings are the viewer's own
     function readInput (dt = 0) {
-      input.settings = opening.step(useParticleStore.getState(), dt)
+      const state = useParticleStore.getState()
+      const settings = opening.step(state, dt)
+      input.settings = settings === state ? withSystemHeld(state) : settings
       return input
     }
 
@@ -2625,6 +2629,7 @@ function ParticleCanvas () {
     openingControl.time = () => opening.over ? null : +opening.time.toFixed(2)
     // The scene's state in numbers for the agent API, asked between frames: renderFrame never calls it
     sceneHooks.measure = scene.measure
+    sceneHooks.system = scene.system
     const pastHook = () => scene.past(useParticleStore.getState())
     sceneHooks.past = pastHook
     sceneHooks.compiling = scene.compiling
@@ -2734,6 +2739,7 @@ function ParticleCanvas () {
       disposed = true
       if (sceneHooks.makeShapes === makeShapes) sceneHooks.makeShapes = null
       if (sceneHooks.measure === scene.measure) sceneHooks.measure = null
+      if (sceneHooks.system === scene.system) sceneHooks.system = null
       if (sceneHooks.past === pastHook) sceneHooks.past = null
       if (sceneHooks.compiling === scene.compiling) sceneHooks.compiling = null
       if (sceneHooks.step === stepHook) sceneHooks.step = null

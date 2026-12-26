@@ -3,6 +3,7 @@
 // horizon's take and a skim leave in the photon ring, and the light of its stroke. They read the loop's own
 // names (the holes' list, where the particle stands and what it keeps, what took it) and the laws of light
 // (step_light.ts), and keep none of their own.
+import { SPACE_SYSTEM_CLIMB_GLSL } from './step_system'
 
 // What a horizon took, and what skims one, leaves in the hole's photon ring, where the ring sees it; a take
 // ends the particle's step there, made anew at the horizon
@@ -132,7 +133,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
         }
       }
     }
-    // Matter in orbit that the nearer hole holds (boundTo) is a disc's gas, as hot as a disc is at its
+${SPACE_SYSTEM_CLIMB_GLSL}    // Matter in orbit that the nearer hole holds (boundTo) is a disc's gas, as hot as a disc is at its
     // distance from that hole; what flies off for good (a torn star's that escapes) shines by its own motion
     // alone
     if (orbiting && hasHole && s_fieldOrbitHeat > 0.0) {
@@ -179,7 +180,13 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
     // What nature's law would cost: the primary image's solve for every particle a frame at Ray Image 0, one
     // of the four Ray Image takes (imageShift), where a frame with Ray Image off is to take no more time
     // than before
+#if STEP_SYSTEM
+    // (the bodies of a star system move matter with no hole too, and send the frame it is counted in)
+    if (s_particleDoppler > 0.0 && light > 0.0 && lived > 0.0 &&
+      (system_count > 0.0 || (hasHole && (lit || kept != vec3(0.0) || spins[0] + spins[1] > 0.0)))) {
+#else
     if (s_particleDoppler > 0.0 && hasHole && light > 0.0 && lived > 0.0 && (lit || kept != vec3(0.0) || spins[0] + spins[1] > 0.0)) {
+#endif
       vec3 motion = kept / light;
       vec3 frame = vec3(0.0);
       // Round a pair that moves or spins, its 4-velocity in the holes' own frames, as the observers beside them count
@@ -202,6 +209,10 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
         }
 #if STEP_PAIR
       }
+#endif
+#if STEP_SYSTEM
+      // (counted beside the holes' centre, which the bodies send round: into the scene, where the camera rests)
+      motion = systemSeen(motion, systemGoes / light);
 #endif
       did.motion = vec3(dot(u_pose[0].xyz, motion), dot(u_pose[1].xyz, motion), dot(u_pose[2].xyz, motion));
       did.frame = vec3(dot(u_pose[0].xyz, frame), dot(u_pose[1].xyz, frame), dot(u_pose[2].xyz, frame));

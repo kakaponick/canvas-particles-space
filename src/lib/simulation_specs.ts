@@ -18,7 +18,7 @@ import { COSMIC_KELVIN, LIGHT_SPEED, REFERENCE_FPS } from './units'
 // its icon and its state): the thing of the scene a setting changes, and the pane its row stands in
 export const SETTINGS_CATEGORY_IDS = [
   'presets', 'playback', 'camera', 'particles', 'shape', 'lighting', 'black-hole', 'neutron-star', 'planet', 'sun', 'companion',
-  'photon-ring', 'lensing', 'orbiting-stars', 'neighbour-star', 'flows', 'supernova', 'ringdown', 'title', 'space-grid', 'sheet-light', 'sheet-marks',
+  'photon-ring', 'lensing', 'orbiting-stars', 'star-system', 'neighbour-star', 'flows', 'supernova', 'ringdown', 'title', 'space-grid', 'sheet-light', 'sheet-marks',
   'stars', 'nebula', 'galaxy', 'star-cluster', 'web', 'plasma', 'bloom', 'grade', 'film'
 ] as const
 
@@ -164,6 +164,8 @@ const UNIT_FORMATS: Record<SettingUnit, (value: number, digits: number) => strin
   choice: whole,
   none: fix
 }
+/** A number as a row writes it in a unit, for what has a unit and no spec of its own (a body's fields, star_system.ts) */
+export const inUnit = (unit: SettingUnit, digits: number) => (value: number) => UNIT_FORMATS[unit](value, digits)
 
 // A unit with the digits a value of it is shown to
 type Measure = readonly [unit: SettingUnit, digits: number]
@@ -551,12 +553,12 @@ export const SIMULATION_SETTING_SPECS = {
     // and -216 draws as -215 does; 128, where the picture stops: space grows 8.4-fold in a 60 Hz frame and carries
     // all but a few particles out of the field as fast as they are made, and 256, which leaves none, moves the
     // frame 24% as much as the default to 128 does (1080p stills)
-    expansion: curved(spec('Expansion', -215, 128, 0.01, perSecond(2), 'Space\'s growth a second, as a share', { default: 0, gate: ['fieldEnabled'] }), 3),
+    expansion: curved(spec('Expansion', -215, 128, 0.01, perSecond(2), 'Space\'s growth a second, as a share', { default: 0 }), 3),
     // A multiple of the redshift growing space gives the light (stretched of step_light.ts, E9), of its doublings, 1 the
     // real thing. Ends: 0, none; 10, where the picture stops: at the Expansion of a film of growth, 0.15 a second, the
     // far end's 0.45 doublings at the defaults become 4.5, its light 2^-18 of itself at Beaming 4, out of sight
     // (worked out, not measured)
-    expansionRedshift: spec('Far Redshift', 0, 10, 0.05, times(2), 'Growth\'s redshift; 1 = real', { default: 1, real: 1, gate: ['expansion', 'fieldEnabled'] }),
+    expansionRedshift: spec('Far Redshift', 0, 10, 0.05, times(2), 'Growth\'s redshift; 1 = real', { default: 1, real: 1, gate: ['expansion'] }),
     // Ends: 2, the disc's own: nearer, matter in orbit is made anew among the disc's inner rings (the last stable
     // orbit is 1.15 radii round a hole that does not spin, and 1.73 at the farthest, a disc going against Spin
     // 0.998); 60 000, precision: past it a float, the card's number, stops telling a move at light's speed
@@ -637,9 +639,9 @@ export const SIMULATION_SETTING_SPECS = {
     lightEnergy: curved(spec('Light Energy', 0, 1000, 0.01, times(2), 'Light of a particle; 1 = white when still', { default: 2, gate: ['fieldEnabled'] }), 4),
     // Ends: 0, none: light climbs out of the well undimmed; 24, where the picture stops: 48 moves the frame 14%
     // as much as the default to 3 does
-    gravityRedshift: curved(spoken(spec('Redshift', 0, 24, 0.01, times(2), 'Light lost leaving the well; 1 = real', { default: 1, real: 1, gate: ['fieldEnabled|orbitCount'] }), 'Gravitational Redshift'), 3),
+    gravityRedshift: curved(spoken(spec('Redshift', 0, 24, 0.01, times(2), 'Light lost leaving the well; 1 = real', { default: 1, real: 1 }), 'Gravitational Redshift'), 3),
     // Ends: 0, none; 12, where the picture stops: 24 moves the frame 19% as much as the default to 3 does
-    particleDoppler: curved(spoken(spec('Doppler', 0, 12, 0.01, times(2), 'Light shifted by its speed; 1 = real', { default: 1, real: 1, gate: ['fieldEnabled|orbitCount'] }), 'Particle Doppler'), 2),
+    particleDoppler: curved(spoken(spec('Doppler', 0, 12, 0.01, times(2), 'Light shifted by its speed; 1 = real', { default: 1, real: 1, gate: ['fieldEnabled|orbitCount|starSystem'] }), 'Particle Doppler'), 2),
     // Ends: 0, none: a shift moves only the colour; 48, where the picture stops: 96 moves the frame 24% as
     // much as 3 to 6 does. No gate: every shifted light reads it (shift_light.ts), the field's, the traced
     // disc's, the rings', the Horizon Grid's and a neutron star's
@@ -922,13 +924,13 @@ export const SIMULATION_SETTING_SPECS = {
     // below it; at 1 a closing pair's lighter hole already reaches 0.99984 c (Size 0.1, both holes at Spin 0.998,
     // Inspiral 800, where their horizons meet), and the closest pair (Size 1, 5.7 r_s) passes light from 1.036 at
     // Inspiral 300
-    companionSpeed: curved(spoken(spec('Orbit Speed', -1, 1, 0.01, times(2), 'Pair\'s time × real, ≤ 1; sign: direction', { default: 1, real: 1, gate: ['companionSize'] }), 'Pair Orbit Speed'), 2),
+    companionSpeed: curved(spoken(spec('Orbit Speed', -1, 1, 0.01, times(2), '1 = real · 0 = still · below 0 = backward', { default: 1, real: 1, gate: ['companionSize'] }), 'Pair Orbit Speed'), 2),
     // Ends: 0, none; 13.5, where the law stops: two equal holes touching send a strain of 2 / 27 of this to
     // the shadow's edge, 1 at 13.5, past which no wave is weak enough for the quadrupole formula's linear field
     companionWaves: curved(spoken(spec('Waves', 0, 13.5, 0.05, times(2), 'Strain of the pair\'s waves; 1 = real', { default: 4.3, real: 1, gate: ['companionSize', 'gridSheet|gridRide|gridFrontPhotons|gridBeams|lightPath|lightPathStraight|spinAxisLine|dragRings|fieldLines'] }), 'Gravitational Wave Strength'), 2),
     // Ends: 0° and 180°, its own range: the plane facing the camera and turned over
-    companionTilt: spoken(spec('Orbit Tilt', 0, 180, 1, deg(0), '0° = faces the camera · 90° = edge-on', { default: 0, gate: ['companionSize'] }), 'Pair Orbit Tilt'),
-    companionNode: spoken(spec('Tilt Toward', -180, 180, 1, deg(0), 'Edge tipped away; 0° = top · 90° = left', { default: 0, gate: ['companionSize', 'companionTilt'] }), 'Pair Orbit Tilt Toward'),
+    companionTilt: spoken(spec('Orbit Tilt', 0, 180, 1, deg(0), 'Front view: 0° = face-on · 90° = edge-on', { default: 0, gate: ['companionSize'] }), 'Pair Orbit Tilt'),
+    companionNode: spoken(spec('Tilt Toward', -180, 180, 1, deg(0), 'Side tipped away: 0° = top · 90° = left', { default: 0, gate: ['companionSize', 'companionTilt'] }), 'Pair Orbit Tilt Toward'),
     // A multiple of the gap where the pair's 2 Omega is the ringing's |omega_22| at the peak (orbitFloor, E8). Ends:
     // 0.2, where the picture stops: the two are one where their horizons meet (E42), which lies outside the floor
     // below 0.239 for every pair (Size 1 100, both holes at Spin 0.998 against the orbit); 2310.2, where the picture
@@ -974,7 +976,7 @@ export const SIMULATION_SETTING_SPECS = {
     threeDFrontReachBare: spoken(spec('Bare Reach', 0, 8, 0.1, radii(1), 'Least reach, in shadow radii', { default: 1.5, gate: ['companionSize'] }), 'Pair Bare Reach'),
     // Ends: 0° and 180°, its own range: facing the camera and turned over
     loneTilt: spoken(spec('Lone Ring Tilt', 0, 180, 1, deg(0), 'Tilt of a lone hole\'s ringing; 0° = facing', { default: 0, gate: ['ringing'] }), 'Lone Hole Ring Tilt'),
-    loneNode: spoken(spec('Lone Ring Toward', -180, 180, 1, deg(0), 'Edge tipped away; 0° = top · 90° = left', { default: 0, gate: ['ringing', 'loneTilt'] }), 'Lone Hole Ring Tilt Toward')
+    loneNode: spoken(spec('Lone Ring Toward', -180, 180, 1, deg(0), 'Side tipped away: 0° = top · 90° = left', { default: 0, gate: ['ringing', 'loneTilt'] }), 'Lone Hole Ring Tilt Toward')
   }),
   ...within('photon-ring', {
     // Ends: 0, none: the ring dark; 9.1, ten times its white point (0.907..0.922, the default scene)
@@ -1079,7 +1081,7 @@ export const SIMULATION_SETTING_SPECS = {
     // times its own speed against it: at 1 the closest stars reach 0.49 c (a pass at 2.1 r_s, or 0.54 r_s round
     // Spin 0.998) and one the flight pushed 0.70 c, so they pass light from 1.4 on, 70 c where the slider reached
     // 100; and a torn star's debris, handed the star's own speed, moves on the world's clock
-    orbitSpeed: curved(spec('Orbit Speed', -1, 1, 0.01, times(2), 'Stars\' time × real, ≤ 1; sign: direction', { default: 1, real: 1, gate: ['orbitCount'] }), 2),
+    orbitSpeed: curved(spec('Orbit Speed', -1, 1, 0.01, times(2), '1 = real · 0 = still · below 0 = backward', { default: 1, real: 1, gate: ['orbitCount'] }), 2),
     // Ends: 0, the star alone; 120, frame time and memory: every lit piece of every star's trace is kept and
     // drawn each frame (LONGEST_TRACE)
     orbitTrail: curved(spoken(spec('Trail', 0, LONGEST_TRACE, 0.5, seconds(1), 'Seconds an orbit\'s trace stays lit', { default: 8, gate: ['orbitCount'] }), 'Orbit Trail'), 2),
@@ -1132,6 +1134,15 @@ export const SIMULATION_SETTING_SPECS = {
     // M_star)^(1/3) times nature's spread (194 for the default star) the spread outgrows the energy a star on a
     // parabola moves with at r_t, and the pieces it slows most stand still
     orbitTidalSpread: curved(spoken(spec('Debris Spread', 0, 200, 0.01, times(2), 'Spread of the debris\'s energy; 1 = real', { default: 1, real: 1, gate: ['orbitCount', 'orbitTidal', 'orbitTidalShare'] }), 'Orbit Debris Spread'), 4)
+  }),
+  ...within('star-system', {
+    // The bodies themselves are a list (starSystem below); what is all of theirs stands here
+    // Ends: ±1, nature's, as the orbiting stars': past it the bodies' time outruns the world's light
+    systemSpeed: curved(spoken(spec('Orbit Speed', -1, 1, 0.01, times(2), '1 = real · 0 = still · below 0 = backward', { default: 1, real: 1, gate: ['starSystem'] }), 'Star System Orbit Speed'), 2),
+    // Ends: 0, dark; 100, where the picture stops: a face a hundred times as bright burns white from edge to edge
+    systemBrightness: curved(spoken(spec('Brightness', 0, 100, 0.01, times(2), 'Brightness of stars and all they light', { default: 1, gate: ['starSystem'] }), 'Star System Brightness'), 4),
+    systemFill: curved(spoken(spec('Fill Light', 0, 1, 0.005, share(1), 'Extra light on night sides; 0 = real', { default: 0.02, real: 0, gate: ['starSystem'] }), 'Star System Fill Light'), 3),
+    systemDetail: spoken(spec('Detail', 0, 1, 0.01, share(0), 'Surface detail: star spots, planet ground', { default: 1, gate: ['starSystem'] }), 'Star System Detail')
   }),
   ...within('neighbour-star', {
     // A close pair's star that spills over onto the body at the hole's place (donor.ts)
@@ -2580,6 +2591,27 @@ export const SIMULATION_SHAPE_SPECS = {
 } satisfies Record<string, SimulationShapeSpec>
 
 export type SimulationShapeKey = keyof typeof SIMULATION_SHAPE_SPECS
+
+// A list of bodies, kept in the store as its one text (star_system.ts: writeStarSystem), '' for none; set through the agent
+// API and a film as that text or as the array itself, and switched at a key's second along a film's track
+export interface SimulationSystemSpec {
+  label: string
+  // The name screen readers and an agent use, where the label leans on its section
+  spokenName?: string
+  default: string
+  // In the row's context menu (at most 42 characters)
+  hint: string
+  // The category of the Settings panel it stands in
+  category: SettingsCategoryId
+  gate?: readonly string[]
+}
+
+// The full explanation of each is SIMULATION_SYSTEM_DESCRIPTIONS in setting_descriptions.ts, of a body's fields SYSTEM_FIELDS
+export const SIMULATION_SYSTEM_SPECS = {
+  starSystem: { label: 'Bodies', spokenName: 'Star System', default: '', hint: 'Stars, planets and moons on their orbits', category: 'star-system' }
+} satisfies Record<string, SimulationSystemSpec>
+
+export type SimulationSystemKey = keyof typeof SIMULATION_SYSTEM_SPECS
 
 // A setting that is plain words (the title's): kept in the store as written, edited in a text row
 // (SettingShape), set through the agent API as that text and switched at a key's second along a film's track

@@ -6,7 +6,7 @@ import { useParticleStore, type ParticleColor, type ParticleState } from './part
 import { DEFAULT_PRESET } from './preset_store'
 import {
   PLAIN_SETTING_CATEGORIES, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS,
-  SIMULATION_TEXT_SPECS, type SettingsCategoryId
+  SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS, type SettingsCategoryId
 } from '../lib/simulation_specs'
 
 // The way a setting moved from its default: above it, below it, or, for what has no order (a colour, a
@@ -14,7 +14,7 @@ import {
 export type Shift = 'up' | 'down' | 'moved'
 
 // What a row of a panel sets, by the control that sets it
-export type RowKind = 'slider' | 'color' | 'shape' | 'text' | 'switch'
+export type RowKind = 'slider' | 'color' | 'shape' | 'system' | 'text' | 'switch'
 
 // The settings kept per device have their defaults in the store alone; read before anything can change them
 const device = useParticleStore.getState()
@@ -41,6 +41,7 @@ const ROWS: readonly Row[] = [
   ...specRows(SIMULATION_SETTING_SPECS, 'slider'),
   ...specRows(SIMULATION_COLOR_SPECS, 'color'),
   ...specRows(SIMULATION_SHAPE_SPECS, 'shape'),
+  ...specRows(SIMULATION_SYSTEM_SPECS, 'system'),
   ...specRows(SIMULATION_TEXT_SPECS, 'text'),
   ...SIMULATION_SWITCH_KEYS.map((key): Row => ({ key, category: PLAIN_SETTING_CATEGORIES[key], kind: 'switch' })),
   { key: PALETTE_ROW, category: PLAIN_SETTING_CATEGORIES.colorPalette, kind: 'palette' },
@@ -54,7 +55,7 @@ const ROW_BY_KEY = new Map(ROWS.map(row => [row.key, row]))
 // row that is more than one control
 export function rowKindOf (key: string): RowKind | null {
   const kind = ROW_BY_KEY.get(key)?.kind
-  return kind === 'slider' || kind === 'color' || kind === 'shape' || kind === 'text' || kind === 'switch' ? kind : null
+  return kind === 'slider' || kind === 'color' || kind === 'shape' || kind === 'system' || kind === 'text' || kind === 'switch' ? kind : null
 }
 
 export const categoryOf = (key: string) => ROW_BY_KEY.get(key)?.category ?? null

@@ -7,6 +7,8 @@ import { createParticleRenderer, startFlowCutProgram, startFlowMapProgram, start
 import { startClusterPrograms } from '../../src/lib/star_cluster_pass'
 import { startSupernovaPrograms } from '../../src/lib/supernova_pass'
 import { startSunPrograms } from '../../src/lib/sun_pass'
+import { STEP_ALL, STEP_SYSTEM } from '../../src/lib/step_gates'
+import { startSystemPrograms } from '../../src/lib/system_pass'
 import { programKey } from './program_key.js'
 
 // The function that asked for a program, read off the stack: the one above startProgram, which is how a
@@ -115,8 +117,8 @@ export async function shaders (gl, known = []) {
 
   // The renderer's own, each by its name in what startRendererPrograms returns
   // and those it starts on the first frame that asks for them: the flows' three (startFlowProgram, startFlowMapProgram,
-  // startFlowCutProgram), a supernova's, a near star's and a star cluster's
-  const built = { ...startRendererPrograms(gl), flow: startFlowProgram(gl), flowMap: startFlowMapProgram(gl), flowCut: startFlowCutProgram(gl), supernova: startSupernovaPrograms(gl), sun: startSunPrograms(gl), cluster: startClusterPrograms(gl) }
+  // startFlowCutProgram), a supernova's, a near star's, a star cluster's and a star system's
+  const built = { ...startRendererPrograms(gl), flow: startFlowProgram(gl), flowMap: startFlowMapProgram(gl), flowCut: startFlowCutProgram(gl), supernova: startSupernovaPrograms(gl), sun: startSunPrograms(gl), cluster: startClusterPrograms(gl), system: startSystemPrograms(gl) }
   const missing = []
   const name = (programs, prefix) => {
     for (const [key, build] of Object.entries(programs)) {
@@ -165,6 +167,19 @@ export async function shaders (gl, known = []) {
     await pause()
   }
   for (const entry of linked.slice(prepared)) entry.name = `waiting: ${entry.asker}`
+  // and the field's step as a film's frames ask it (expectSteps), with none of its gates, with each alone and with a star
+  // system's beside each other: a law's text that reads what another's gate takes out builds in the whole step above and
+  // in none of these
+  const alone = [...Array(Math.round(Math.log2(STEP_ALL + 1))).keys()].map(bit => 1 << bit)
+  for (const gates of new Set([0, ...alone, ...alone.map(gate => gate | STEP_SYSTEM)])) {
+    const before = linked.length
+    renderer.expectSteps([gates])
+    while (renderer.waiting() > 0) {
+      look(linked.slice(made))
+      await pause()
+    }
+    for (const entry of linked.slice(before)) entry.name = `the step with gates ${gates} (step_gates.ts)`
+  }
   await finished(linked.slice(own))
   programs.push(...linked.slice(own).map(told))
   return { programs, note: '', stood: stood.size }

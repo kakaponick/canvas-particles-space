@@ -11,7 +11,7 @@ filter word, or describe({ category }) with the pane's id. A tracer that shows n
 has a shut gate: open it first.
 
 Editing these files: a name in backticks is a key, an option of a choice, a word of a film's script,
-a preset, a font, a film size, a caption place or a file, and the audit (`scripts/audit.mjs`) fails one that
+a preset, a font, a film size, a caption place, a field of a star system's body or a file, and the audit (`scripts/audit.mjs`) fails one that
 does not exist and a key no file names. A number right after a key is held to its slider: on its range, and to
 its default, nature's value or its end where the words say so.
 
@@ -31,6 +31,7 @@ its default, nature's value or its end where the words say so.
 | Photon Ring | [photon-ring.md](knobs/photon-ring.md) | the ring round the shadow |
 | Gravitational Lensing | [lensing.md](knobs/lensing.md) | the lens and the Einstein ring; matter drawn where the rays show it (Ray Image) |
 | Orbiting Stars | [orbiting-stars.md](knobs/orbiting-stars.md) | stars on orbits; a star torn into the field |
+| Star System | [star-system.md](knobs/star-system.md) | stars, planets and moons you place one by one: stable orbits, a flyby, a list changed along a film |
 | Neighbour Star | [neighbour-star.md](knobs/neighbour-star.md) | an X-ray binary: Roche lobe, accretion disc |
 | Flows | [flows.md](knobs/flows.md) | bands of matter told where to go; the traced disc |
 | Supernova | [supernova.md](knobs/supernova.md) | the blast: star, glare, light front, echo, dust, remnant, the Veil |
@@ -54,8 +55,8 @@ other length round the hole is in **radii**, black hole radii (`gravityReach`, `
 `horizonScale` counts Schwarzschild radii for the field and the orbiting
 stars (black-hole.md, "Capture"), and so do the orbiting stars' `orbitClosest` and `orbitEscape`. A real
 shadow is 2.6 Schwarzschild radii: n radii are 2.6 n Schwarzschild radii, the one conversion a caption needs.
-At `blackHoleSize` 0 there is no hole (no shadow, lens, ring, capture or pull), and the lattice and the flows
-measure in `gridLatticeUnit`.
+At `blackHoleSize` 0 there is no hole (no shadow, lens, ring, capture or pull), and the lattice, the flows and a
+star system measure in `gridLatticeUnit`.
 
 Metres are the other unit, for a film across the powers of ten: `frameMetres` is the frame's short side as a
 power of ten of metres (0 a metre, 7 the Earth, 21 the Milky Way, 27 the observable universe, -10 an atom). A

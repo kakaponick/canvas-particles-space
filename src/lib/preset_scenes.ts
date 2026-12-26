@@ -12,6 +12,7 @@
 // scripts/preset_stills.mjs draws on the page itself: it is drawn again, and looked at, when what the scene
 // sets or a law it leans on changes.
 import type { SimulationSettings } from './simulation_presets'
+import { starSystemText } from './star_system'
 
 // The headings the Presets pane sets the built-in presets under, in their order
 export const PRESET_GROUPS = ['Reference', 'Matter', 'Light', 'Space', 'Bodies', 'Show'] as const
@@ -42,6 +43,19 @@ const STAR_ALONE = {
   cameraYaw: 0,
   cameraPitch: 0,
   cameraFloat: 0
+} as const
+
+// The bodies of a star system and nothing else that moves: no field, the camera still. Each is a small system seen
+// through a long lens (Zoom) with its time slowed to match (Orbit Speed), as from afar: at Zoom 1 the camera stands so
+// near that a wide orbit passes it by. Every orbit but the flyby's lasted five minutes of the scene (knobs/star-system.md).
+// Light other than 1 is for the eye: a world far from its star is near black by nature, and a star hotter than the Sun is
+// burnt white
+const SYSTEM_ALONE = {
+  fieldEnabled: false,
+  cameraYaw: 0,
+  cameraPitch: 0,
+  cameraFloat: 0,
+  starsBrightness: 1
 } as const
 
 // A blast with none of its show: no field, no flash, light front, dust flare or wave, and the camera still
@@ -984,6 +998,32 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     description: 'The Moon over the Sun: a white corona in rays and long streamers, a rim of red',
     sets: { ...STAR_ALONE, sun: 1, sunSeen: 4, sunSize: 44.5, sunActivity: 0.2, sunSource: 2.2, sunStrands: 16, sunLongitude: 40, sunRoll: -12, sunRange: 1.15, sunCorona: 1.15, sunPace: 0, starsBrightness: 1 }
   },
+  // A star like the Sun with no hole beside it: its worlds go round it in 3, 8, 18 and 37 seconds, so the inner ones are
+  // seen to turn and the outer ones to travel, on planes a few degrees off each other. The outermost is heavy and far
+  // enough out to keep a moon
+  {
+    id: 'planetary-system',
+    name: 'Planetary System',
+    group: 'Bodies',
+    description: 'A star like the Sun and four worlds on tilted orbits, the outermost with a moon',
+    sets: {
+      ...SYSTEM_ALONE,
+      lensingEnabled: false,
+      ringEnabled: false,
+      blackHoleSize: 0,
+      gridLatticeUnit: 0.01,
+      cameraZoom: 3.4,
+      systemSpeed: 0.33,
+      starSystem: starSystemText([
+        { name: 'Sun', mass: 1, radius: 1.6, heat: 5800 },
+        { name: 'Ember', mass: 0.0005, radius: 0.35, closest: 4.5, tilt: 62, node: 4, phase: 60, color: '#b5694a' },
+        { name: 'Haven', mass: 0.002, radius: 0.55, closest: 8, tilt: 68, node: -3, phase: -110, color: '#5b86b5' },
+        { name: 'Giant', mass: 0.01, radius: 1.1, closest: 13.5, tilt: 66, node: 2, phase: 150, color: '#d0b083', light: 2 },
+        { name: 'Frost', mass: 0.008, radius: 0.7, closest: 22, tilt: 72, node: -6, phase: 20, color: '#9fc7d6', light: 6 },
+        { name: 'Moon', mass: 0, radius: 0.2, round: 'Frost', closest: 1.15, tilt: 60, color: '#a8a49c', light: 6 }
+      ])
+    }
+  },
   // Two holes 2.2 radii apart, a fifth past touching, that circle on the pair's own clock (Orbit Speed ends at 1,
   // E50) and never close (Inspiral 1 would merge them in some 3 s): a turn in 2.3 s, crests some 17 radii apart
   // rippling the whole sheet (knobs/companion.md, "Crests seen while the pair still circles far apart")
@@ -1033,6 +1073,66 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       ringdownAmplitude: 0.1,
       gridSheet: 0.6,
       gridCell: 3
+    }
+  },
+  // A star twelve radii out, three tenths of the hole's mass, holds two worlds within a tenth of its distance from the
+  // hole; a third goes round the hole itself, near enough for its image to bend. A turn takes the inner world a second
+  // and a half, the third 7 and the star 43
+  {
+    id: 'worlds-round-a-hole',
+    name: 'Worlds Round a Hole',
+    group: 'Bodies',
+    description: 'A star and its two worlds go round the hole; a third world circles close to the hole',
+    sets: {
+      ...SYSTEM_ALONE,
+      blackHoleSize: 2,
+      cameraZoom: 3.4,
+      systemSpeed: 0.2,
+      starSystem: starSystemText([
+        { name: 'Sun', mass: 0.3, radius: 0.5, closest: 12, tilt: 68, node: 5, heat: 5400 },
+        { name: 'Cinder', mass: 0.0003, radius: 0.1, round: 'Sun', closest: 0.8, tilt: 68, node: 5, phase: 30, color: '#b5694a' },
+        { name: 'Haven', mass: 0.0003, radius: 0.14, round: 'Sun', closest: 1.35, tilt: 68, node: 5, phase: -120, color: '#5b86b5' },
+        { name: 'Brink', mass: 0.0003, radius: 0.14, closest: 3.2, tilt: 68, node: 5, phase: 100, color: '#9fc7d6', light: 8 }
+      ])
+    }
+  },
+  // Two holes that circle in 4 s and a star round both in 24, far enough out that their turning does not throw it
+  {
+    id: 'triple',
+    name: 'Triple',
+    group: 'Bodies',
+    description: 'A star goes round two black holes that circle each other',
+    sets: {
+      ...SYSTEM_ALONE,
+      blackHoleSize: 2,
+      cameraZoom: 3,
+      companionSize: 0.8,
+      companionDistance: 4,
+      companionTilt: 65,
+      companionSpeed: 0.33,
+      systemSpeed: 0.33,
+      starSystem: starSystemText([
+        { name: 'Star', mass: 0.3, radius: 0.8, closest: 13, tilt: 62, node: -10, phase: -60, heat: 9000, light: 0.16 }
+      ])
+    }
+  },
+  // A star of three tenths of the hole's mass on a passage: it comes from behind at the upper left, is nearest the hole
+  // at 8.5 s and leaves past the camera at the lower left by 13 s. The hole starts left of the middle, for the pull carries
+  // it to the right, 3 % of the frame's short side a second from then on
+  {
+    id: 'flyby',
+    name: 'Flyby',
+    group: 'Bodies',
+    description: 'A heavy star passes once and drags the hole along; Restart in Star System repeats it',
+    sets: {
+      ...SYSTEM_ALONE,
+      blackHoleSize: 2,
+      blackHoleX: 0.4,
+      cameraZoom: 2.5,
+      systemSpeed: 0.5,
+      starSystem: starSystemText([
+        { name: 'Star', mass: 0.3, radius: 1.2, closest: 8, eccentricity: 1.3, tilt: 70, phase: -115, heat: 4200 }
+      ])
     }
   },
   // A star half a year after it exploded, drawn as it is (supernova.ts): the core's gas grown clear, lit by its cobalt,

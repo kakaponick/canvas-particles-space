@@ -90,6 +90,8 @@ The renderer binds the scene texture and the front scene texture side by side (`
 
 Changes with it: a new thing drawn in strokes goes through the same fragment shaders (matter's or a line's), names its side and, when it is matter of the scene, takes its ends' places from `sideOf`. One draw serves both sides: a draw per side pays the vertex work twice (13% to 28% of the frame rate with the stars, 200 000 particles or the flows on).
 
+A new program of strokes or lines also stands in a star system's depth while one is drawn: its order from `ORDER_GLSL`, its framebuffer from the system's hand (`strokes`, `lines`); else it shows through the bodies ([system_light.md](system_light.md), "The field and the lines are laid under the bodies' depth").
+
 ## The composite
 
 The pass reads the front layers where the pixel is (`layerPoint(frag)`), not along the bent ray, after the shadows, the lenses and the rings, behind `u_front`.

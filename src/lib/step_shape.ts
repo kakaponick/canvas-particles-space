@@ -261,6 +261,10 @@ export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the plac
     shapeFrame(u_pose[0], u_pose[1], u_pose[2], middle, frame);
     vec3 was = place.xyz;
     vec3 speed = drift.xyz;
+#if STEP_SYSTEM
+    // (a record's speed is kept beside the holes' centre, step_system.ts, and the shape stands in the scene)
+    speed += systemBegan();
+#endif
     // A shape that faces a camera that moves carries its particles along: where a particle stood in the
     // frame the camera before faced and its speed are carried into the frame this one faces, so the spring
     // sees only the particle's own motion in the shape and the shape keeps up with the camera
@@ -308,6 +312,9 @@ export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the plac
     vec3 at = home + nextOff + circleNow;
     place.xyz = at;
     drift.xyz = speed;
+#if STEP_SYSTEM
+    drift.xyz -= systemGoes;
+#endif
 
     vec2 vanish = vec2(s_vanishX, s_vanishY);
     // As stepSpace sees a particle: a particle the shape holds still draws its disc

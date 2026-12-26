@@ -4,9 +4,10 @@
 // the planner's own message, and the film stays as it was.
 import { MAX_SPEED, type FilmPlan } from './film'
 import { type Ease, type FilmTrack } from './film_track'
-import { COLORS, FILMED_KEYS, SHAPES, SLIDERS, TEXTS, TOGGLES, sliderName, type Patch } from './agent_values'
+import { COLORS, FILMED_KEYS, SHAPES, SLIDERS, SYSTEMS, TEXTS, TOGGLES, sliderName, type Patch } from './agent_values'
+import { systemCount, systemWords } from './system_words'
 
-export type LaneKind = 'number' | 'switch' | 'color' | 'choice' | 'words'
+export type LaneKind = 'number' | 'switch' | 'color' | 'choice' | 'words' | 'system'
 
 export interface TimelineLane {
   // A setting's key, or "speed" or "fade"
@@ -54,8 +55,9 @@ function sourceKeys (source: Patch, id: string): SourceKey[] | null {
 
 function laneOf (track: FilmTrack, id: string, source: Patch): TimelineLane {
   const slider = SLIDERS[id]
-  const kind: LaneKind = track.toggle ? 'switch' : track.color ? 'color' : track.words ? 'words' : track.choice ? 'choice' : 'number'
-  const name = id === 'speed' ? 'Speed of time' : id === 'fade' ? 'Fade to black' : slider ? sliderName(slider) : id in COLORS ? sliderName(COLORS[id]) : (SHAPES[id] ?? TEXTS[id])?.label ?? id
+  // Words and a list switch at a key's second as a switch does, so their track is a toggle too: they are told first
+  const kind: LaneKind = id in SYSTEMS ? 'system' : track.words ? 'words' : track.toggle ? 'switch' : track.color ? 'color' : track.choice ? 'choice' : 'number'
+  const name = id === 'speed' ? 'Speed of time' : id === 'fade' ? 'Fade to black' : slider ? sliderName(slider) : id in COLORS ? sliderName(COLORS[id]) : SYSTEMS[id]?.spokenName ?? (SHAPES[id] ?? TEXTS[id])?.label ?? id
   const [min, max, step] = id === 'speed' ? [0, MAX_SPEED, 0.05] : id === 'fade' ? [0, 1, 0.01] : slider ? [slider.min, slider.max, slider.step] : [0, 255, 1]
   // A pace written as one number is a key the first change writes out
   const editable = sourceKeys(source, id) !== null || (PACE.includes(id) && typeof source[id] === 'number')
@@ -80,17 +82,21 @@ export function readTimeline (source: Patch, plan: FilmPlan): Timeline {
 // The settings a new lane can be made for: every one a film moves that has no lane yet
 export function freeKeys (timeline: Timeline) {
   const taken = new Set(timeline.lanes.map(lane => lane.id))
-  return FILMED_KEYS.filter(key => !taken.has(key) && (key in SLIDERS || key in TOGGLES || key in COLORS || key in SHAPES || key in TEXTS))
-    .map(key => ({ key, name: SLIDERS[key] ? sliderName(SLIDERS[key]) : key in COLORS ? sliderName(COLORS[key]) : (SHAPES[key] ?? TEXTS[key])?.label ?? key }))
+  return FILMED_KEYS.filter(key => !taken.has(key) && (key in SLIDERS || key in TOGGLES || key in COLORS || key in SHAPES || key in SYSTEMS || key in TEXTS))
+    .map(key => ({ key, name: SLIDERS[key] ? sliderName(SLIDERS[key]) : key in COLORS ? sliderName(COLORS[key]) : SYSTEMS[key]?.spokenName ?? (SHAPES[key] ?? TEXTS[key])?.label ?? key }))
 }
 
 const hex = (value: number) => '#' + Math.round(value).toString(16).padStart(6, '0')
 
-// A lane's value as its track holds it, in words
-export function valueWords (lane: TimelineLane, value: number) {
+// A lane's value as its track holds it, in words; `brief` for the lane's own line, where its name has to fit beside it
+export function valueWords (lane: TimelineLane, value: number, brief = false) {
   if (lane.kind === 'switch') return value === 1 ? 'on' : 'off'
   if (lane.kind === 'color') return hex(value)
   if (lane.kind === 'words') return JSON.stringify(lane.track.words?.[value] ?? '')
+  if (lane.kind === 'system') {
+    const written = lane.track.words?.[value] ?? ''
+    return brief ? systemCount(written) : systemWords(written)
+  }
   if (lane.kind === 'choice') return lane.options?.[value] ?? String(value)
   return SLIDERS[lane.id] ? SLIDERS[lane.id].format(value) : String(+value.toFixed(3))
 }
@@ -100,6 +106,8 @@ export function valueInFilm (lane: TimelineLane, value: number): unknown {
   if (lane.kind === 'switch') return value === 1
   if (lane.kind === 'color') return hex(value)
   if (lane.kind === 'words') return lane.track.words?.[value] ?? ''
+  // The list itself, as a film's author writes it
+  if (lane.kind === 'system') return JSON.parse(lane.track.words?.[value] || '[]')
   if (lane.kind === 'choice') return lane.options?.[value] ?? value
   return +value.toFixed(6)
 }

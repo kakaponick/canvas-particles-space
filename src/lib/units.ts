@@ -13,6 +13,10 @@
 // (1 - r_s / r) / r^2, the height of the wall light climbs, is greatest. A circular orbit of matter there
 // would move at the speed of light, L^2 = GM r^2 / (r - 1.5 r_s), so there is none at it or inside it
 export const PHOTON_SPHERE = 1.5
+
+// The least radius of a body that holds itself up, in its own Schwarzschild radii: nothing its pressure does keeps a
+// smaller one from falling in (Buchdahl 1959)
+export const LEAST_BODY = 9 / 8
 // The last stable orbit, in Schwarzschild radii: r = 6 GM / c^2, where the angular momentum of a circular
 // orbit is least. Inside it no circle holds and matter plunges, so it is a thin disc's inner edge
 export const LAST_ORBIT = 3

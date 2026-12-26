@@ -41,9 +41,9 @@ import { heldStill, kerrSeen } from './shift_light'
 import { FIELD_PIECE, FIELD_STEPS } from './step_laws'
 import { LOSS_REACH, STAR_TABLE, massLost, remnantStar, starTable, tidalRadius } from './tidal_debris'
 import {
-  PAIR_CLOCK_LIGHT, PAIR_CLOCK_TIME, PAIR_FALLS, PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FIELD_TURN, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS,
+  PAIR_CLOCK_LIGHT, PAIR_CLOCK_TIME, PAIR_FALLS, PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FIELD_LAPSE, PAIR_FIELD_TURN, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS,
   PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, kerrBeside, kerrMotion, labPlace, labSpeedOf, ownPace as framePace, ownPlace,
-  ownSpeedOf, pairBoostBy, pairClock, pairClockOf, pairField as pairFieldAt, pairLapse, pairMotion, pairSeen, pairTimeRate, pairWhirled
+  fieldStretch, ownSpeedOf, pairBoostBy, pairClock, pairClockOf, pairField as pairFieldAt, pairLapse, pairMomenta, pairMotion, pairSeen, pairTimeRate, pairWhirled
 } from './pair_metric'
 import type { StepSettings } from './particle_simulation'
 import type { SimulationSettings } from './simulation_presets'
@@ -226,6 +226,20 @@ export function createStarBody (): StarBody {
 /** The bodies' list the stars read, the main hole first: one row of each body, made once and filled in place. */
 export function createStarBodies (): StarBody[] {
   return [createStarBody(), createStarBody()]
+}
+
+/**
+ * What moves the stars beside the holes: the bodies of a star system (createStarDraw of system_motion.ts). `draw` gives what
+ * they add to the motion of a star at `at`, its place from the main hole and its own speed as who stands still beside the
+ * holes' centre counts it (six numbers, the stars' unit), at the share `share` of the frame, by the star's own clock, less
+ * what they pull the holes themselves with; `takes` says whether the star stands within one of them as the frame ends; and
+ * `seen` turns `motion`, its own as its light leaves counted beside the holes' centre, to the scene's, where the camera
+ * rests, and gives how much of a clock's pace, squared, the bodies' wells leave there, which that light climbs out of.
+ */
+export interface StarDraw {
+  draw: (share: number, at: Float64Array, tuning: OrbitTuning, out: Float64Array) => void
+  takes: (at: Float64Array) => boolean
+  seen: (at: Float64Array, motion: Float64Array) => number
 }
 
 export interface Orbiters {
@@ -464,7 +478,11 @@ const pullShares = new Float64Array(3)
 
 // ---- A star's birth: an orbit of the stars' law round the main body ----
 
-// The work of Newton's pull, `strength` r^-power (newtonAt's), as a potential at `r`: strength r^(1 - power) /
+/** Newton's pull of a body of `mass` main hole masses as `strength` r^-power, power Pull Falloff (newtonOver's). */
+export const pullStrength = (mass: number, tuning: OrbitTuning) =>
+  mass > 0 ? 0.5 * tuning.gravity * Math.pow(SHADOW_RADII, tuning.gravityFalloff - 2) * Math.pow(mass, tuning.gravityFalloff - 1) : 0
+
+// The work of Newton's pull, `strength` r^-power (pullStrength's), as a potential at `r`: strength r^(1 - power) /
 // (1 - power), and strength ln r at the power 1
 const newtonWork = (r: number, strength: number, power: number) =>
   power === 1 ? strength * Math.log(r) : strength * Math.pow(r, 1 - power) / (1 - power)
@@ -478,7 +496,7 @@ const momentumWork = (r: number, strength: number, power: number, relativity: nu
 // being `strength` r^-power: half its radial speed squared is its energy less this, the effective potential
 // for the angular momentum squared `momentumSq`. At Gravity 1, Pull Falloff 2 and Relativity 1 (strength G M,
 // power 2) it is Schwarzschild's, -GM / r + L^2 / (2 r^2) - GM L^2 / r^3
-const potential = (r: number, momentumSq: number, strength: number, power: number, relativity: number) =>
+export const potential = (r: number, momentumSq: number, strength: number, power: number, relativity: number) =>
   newtonWork(r, strength, power) + momentumSq * momentumWork(r, strength, power, relativity)
 
 // The angular momentum squared of the orbit that turns back at `pericentre` and `apocentre`, where the
@@ -486,7 +504,7 @@ const potential = (r: number, momentumSq: number, strength: number, power: numbe
 // centripetal force. A pass the law turns back nowhere so near (the potential still falling inward there, as
 // inside (3 + e) / (1 + e) r_s at nature's knobs) gets Newton's angular momentum for it, too little, and falls
 // in; so does a circle inside the photon sphere. No pull holds nothing: none
-function turningMomentum (pericentre: number, apocentre: number, strength: number, power: number, relativity: number) {
+export function turningMomentum (pericentre: number, apocentre: number, strength: number, power: number, relativity: number) {
   if (!(strength > 0)) return 0
   const r = apocentre
   if (apocentre - pericentre < 1e-3 * apocentre) {
@@ -536,10 +554,10 @@ function spawnOrbiter (
   let r = apocentre
   const circle = apocentre - pericentre < 1e-3 * apocentre
   if (!circle) r = nearest + (apocentre - nearest) * nextRandom(random)
-  // Newton's pull of the main body is strength r^-power (newtonAt's)
+  // Newton's pull of the main body is strength r^-power
   const power = tuning.gravityFalloff
   const relativity = Math.max(tuning.gravityRelativity, 0)
-  const strength = mass > 0 ? 0.5 * tuning.gravity * Math.pow(SHADOW_RADII, power - 2) * Math.pow(mass, power - 1) : 0
+  const strength = pullStrength(mass, tuning)
   const momentumSq = turningMomentum(pericentre, apocentre, strength, power, relativity)
   const energy = potential(apocentre, momentumSq, strength, power, relativity)
 
@@ -648,6 +666,17 @@ const beside = new Float64Array(6)
 // and Escape, and the push a growing space gives a star round the main hole that does not spin, (H r_s / c)^2
 // times its distance in the stars' units (0 with no growth)
 const flight = new Float64Array(10)
+// What moves the stars beside the holes this frame (StarDraw; none without a star system), a star as it is handed there
+// and what it gives, and the tuning the stars move by
+let others: StarDraw | null = null
+let othersTuning: OrbitTuning
+const othersAt = new Float64Array(6)
+const othersSpeed = new Float64Array(3)
+const othersGive = new Float64Array(3)
+// The star's momentum in the pair's metric, its energy first (pairMomenta), and the least of that energy the push of its
+// clock is counted by: where a path passes from one root of its clock to the other its energy passes through 0 (E49)
+const starMomenta = new Float64Array(4)
+const LEAST_ENERGY = 0.01
 const FAR_CLOCK = 0
 const FROM = 1
 const TO = 2
@@ -944,6 +973,17 @@ function ownKick (k: number, share: number, tuning: OrbitTuning) {
       ownV[0], ownV[1], ownV[2], ownLaw, ownHeld, tuning, pulled)
     for (let c = 0; c < 3; c++) ownV[c] += pulled[c] * 0.5 * share * sPace
   }
+  if (others === null) return
+  labSpeedOf(ownU, ownPaces[2], ownBoost, 1, othersSpeed)
+  for (let c = 0; c < 3; c++) {
+    othersAt[c] = ownLab[c] + bodyAt[o + c] - bodyAt[c]
+    othersAt[3 + c] = othersSpeed[c]
+  }
+  others.draw(flight[TO], othersAt, othersTuning, othersGive)
+  // (into the hole's own frame as a four-vector goes: across its own four-velocity, so U . a / T of the clock's)
+  const time = Math.sqrt(1 + othersSpeed[0] * othersSpeed[0] + othersSpeed[1] * othersSpeed[1] + othersSpeed[2] * othersSpeed[2])
+  ownSpeedOf(othersGive, (othersSpeed[0] * othersGive[0] + othersSpeed[1] * othersGive[1] + othersSpeed[2] * othersGive[2]) / time, ownBoost, 1, othersSpeed)
+  for (let c = 0; c < 3; c++) ownV[c] += othersSpeed[c] * share * sPace
 }
 
 // How fast spinning hole `k` turns the star at ownP with the constants ownHeld about its axis, radians a unit of s
@@ -1316,7 +1356,7 @@ function nearestPass (k: number, tuning: OrbitTuning) {
     const cz = beside[0] * beside[4] - beside[1] * beside[3]
     const momentumSq = cx * cx + cy * cy + cz * cz
     const power = tuning.gravityFalloff
-    const strength = law[0] > 0 ? 0.5 * tuning.gravity * Math.pow(SHADOW_RADII, power - 2) * Math.pow(law[0], power - 1) : 0
+    const strength = pullStrength(law[0], tuning)
     const relativity = Math.max(tuning.gravityRelativity, 0)
     const push = k === 0 ? flight[GROWTH_PUSH] : 0
     const speedSq = beside[3] * beside[3] + beside[4] * beside[4] + beside[5] * beside[5]
@@ -1530,12 +1570,30 @@ const paceHeld = new Float64Array(4)
 const starClock = new Float64Array(4)
 
 // pairMotion of the star in pairBody on the pair's field, its clock on the root its path is on, `since` the own time
-// from where its substep opened
-function starMotion (since: number) {
+// from where its substep opened; with what a star system's bodies add where the frame's share flight[`at`] has them
+function starMotion (since: number, at = TO) {
   const near = starClock[0] > 0 ? Math.max(starClock[0] + starClock[1] * since, 0) : 0
   pairMotion(pairField, pairBody, pairOut, near)
   starClock[2] = 1 / Math.max(pairOut[3], 1e-9)
   starClock[3] = pairTimeRate()
+  if (others === null) return
+  // (its speed kept beside the main hole's: U = u + F T, F that hole's velocity)
+  for (let c = 0; c < 3; c++) {
+    othersAt[c] = pairBody[c]
+    othersAt[3 + c] = pairBody[3 + c] + pairField[PAIR_FRAME_SPEED + c] * starClock[2]
+  }
+  others.draw(flight[at], othersAt, othersTuning, othersGive)
+  // A push a on U moves dt / d tau too, by p . a / E of the star's momentum p, and with it what the frame's motion takes
+  // of it: u = U - F T
+  let late = 0
+  if (pairTurn[TURN_RATE] !== 0) {
+    pairMomenta(pairField, pairBody, starMomenta)
+    const energy = starMomenta[0]
+    late = (starMomenta[1] * othersGive[0] + starMomenta[2] * othersGive[1] + starMomenta[3] * othersGive[2]) /
+      (energy < 0 ? Math.min(energy, -LEAST_ENERGY) : Math.max(energy, LEAST_ENERGY))
+    starClock[3] += late
+  }
+  for (let c = 0; c < 3; c++) pairOut[c] += othersGive[c] - pairField[PAIR_FRAME_SPEED + c] * late
 }
 
 // The next substep opens where pairMotion last worked its clock out
@@ -1622,8 +1680,63 @@ function whirlTime (field: Float64Array) {
   clocks[0] = pairClock[PAIR_CLOCK_TIME]
 }
 
+// The main hole's own path over the frame, from the pair's centre: where it stood as the frame began, then how far it moved
+const whirlPath = new Float64Array(6)
+// The star as whirlPieces takes it in, its place and own speed in the pair's coordinates
+const whirlIn = new Float64Array(6)
+
 /**
- * Star `i` of `orbiters` flown flight[ELAPSED] of the frame's time (r_s / c, its sign the way time runs) between two holes
+ * Star `i` of `orbiters` flown through the frame between two holes where one spins (whirlPieces). Its pieces move in the
+ * pair's coordinates, which stand still (pairWhirled counts no frame's motion), and the stars are kept from the main hole,
+ * which goes round the pair's centre: so a star goes in with that hole's place and velocity added, U = u + F T, T its dt /
+ * d tau there (pairMotion), and comes out less them where it ended. A pair that stands still asks neither
+ */
+function whirlStar (orbiters: Orbiters, i: number, bodies: number, secondMoves: boolean) {
+  const turning = pairTurn[TURN_RATE] !== 0
+  whirlIn[0] = orbiters.x[i]
+  whirlIn[1] = orbiters.y[i]
+  whirlIn[2] = orbiters.z[i]
+  whirlIn[3] = orbiters.vx[i]
+  whirlIn[4] = orbiters.vy[i]
+  whirlIn[5] = orbiters.vz[i]
+  if (!turning) return whirlPieces(orbiters, i, bodies, secondMoves)
+  flight[TO] = 0
+  placeBodies(bodies, TO)
+  layPair()
+  for (let c = 0; c < 6; c++) pairBody[c] = whirlIn[c]
+  starMotion(0)
+  const second = pairTurn[SECOND_SHARE]
+  for (let c = 0; c < 3; c++) {
+    whirlPath[c] = -second * bodyFrom[3 + c]
+    whirlPath[3 + c] = -second * bodyMove[3 + c]
+    whirlIn[c] += whirlPath[c]
+    whirlIn[3 + c] += pairField[PAIR_FRAME_SPEED + c] * starClock[2]
+  }
+  carryBodies(1)
+  const met = whirlPieces(orbiters, i, bodies, secondMoves)
+  flight[TO] = met > 0 ? whirlOut[6] : 1
+  placeBodies(bodies, TO)
+  layPair()
+  for (let c = 0; c < 3; c++) {
+    whirlOut[c] -= bodyAt[c]
+    whirlOut[3 + c] -= pairField[PAIR_FRAME_SPEED + c] * orbiters.clockKept[i]
+  }
+  carryBodies(-1)
+  return met
+}
+
+// Moves both bodies' paths over the frame by the main hole's own (whirlPath): into the pair's coordinates, and back at -1
+function carryBodies (way: number) {
+  for (let o = 0; o < 3 * BODIES; o += 3) {
+    for (let c = 0; c < 3; c++) {
+      bodyFrom[o + c] += way * whirlPath[c]
+      bodyMove[o + c] += way * whirlPath[3 + c]
+    }
+  }
+}
+
+/**
+ * Star `i` of `orbiters`, handed in whirlIn, flown flight[ELAPSED] of the frame's time (r_s / c, its sign the way time runs) between two holes
  * where one spins, on the pair's metric (stepOrbiters lays its row, its bodies and its surfaces): the field's step's
  * whirled pieces (step_space_whirl.ts), w kept and space's velocity ridden whole. Leaves the star's place and own
  * speed in whirlOut, and returns what it met (meeting of stepOrbiters: 0 nothing, 1 the main body's surface, 2 the
@@ -1631,19 +1744,19 @@ function whirlTime (field: Float64Array) {
  * it goes on by that hole's own law from the share of the frame in whirlOut[6]: ownStar), -1 where it flew past
  * Escape (flight[ESCAPE]), in flight[WHIRL_MOST] pieces at most. Its numbers come in arrays, which box none of them
  */
-function whirlStar (orbiters: Orbiters, i: number, bodies: number, secondMoves: boolean) {
+function whirlPieces (orbiters: Orbiters, i: number, bodies: number, secondMoves: boolean) {
   const elapsed = flight[ELAPSED]
   const most = flight[WHIRL_MOST]
   const escape = flight[ESCAPE]
   const whole = Math.abs(elapsed)
   const way = elapsed < 0 ? -1 : 1
   const farClock = flight[FAR_CLOCK]
-  let x = orbiters.x[i]
-  let y = orbiters.y[i]
-  let z = orbiters.z[i]
-  whirlKept[0] = orbiters.vx[i]
-  whirlKept[1] = orbiters.vy[i]
-  whirlKept[2] = orbiters.vz[i]
+  let x = whirlIn[0]
+  let y = whirlIn[1]
+  let z = whirlIn[2]
+  whirlKept[0] = whirlIn[3]
+  whirlKept[1] = whirlIn[4]
+  whirlKept[2] = whirlIn[5]
   let fromX = x
   let fromY = y
   let fromZ = z
@@ -1730,7 +1843,10 @@ function whirlStar (orbiters: Orbiters, i: number, bodies: number, secondMoves: 
         for (let c = 0; c < 3; c++) whirlOut[3 + c] = whirlKept[c] - whirlField[PAIR_FIELD_CARRY + c] * clocks[0]
         return meeting <= 2 && floorOwn[meeting - 1] > 0 ? meeting + 4 : meeting
       }
-      if (x * x + y * y + z * z > escape * escape || x !== x) {
+      const mainX = x - bodyFrom[0] - bodyMove[0] * flight[TO]
+      const mainY = y - bodyFrom[1] - bodyMove[1] * flight[TO]
+      const mainZ = z - bodyFrom[2] - bodyMove[2] * flight[TO]
+      if (mainX * mainX + mainY * mainY + mainZ * mainZ > escape * escape || x !== x) {
         whirlOut[0] = x
         whirlOut[1] = y
         whirlOut[2] = z
@@ -1750,6 +1866,25 @@ function whirlStar (orbiters: Orbiters, i: number, bodies: number, secondMoves: 
     whirlShut[2] = closeSpan
     pairWhirled(pairField, whirlAt, whirlKept, !beside, whirlShut, whirlNone, whirlNone, whirlTurned, 2, whirlField, whirlRate, false, beside ? 0 : orbiters.clockKept[i])
     beside = true
+    // (a star system's bodies pull it beside the pair, from where it stands off the main hole, at its own speed, w - b T)
+    if (others !== null) {
+      whirlTime(whirlField)
+      for (let c = 0; c < 3; c++) {
+        othersAt[c] = whirlAt[c] - bodyAt[c]
+        othersAt[3 + c] = whirlKept[c] - whirlField[PAIR_FIELD_CARRY + c] * clocks[0]
+      }
+      others.draw(flight[TO], othersAt, othersTuning, othersGive)
+      // (w = U + b T: T moves with it by h w . (a + b dT) / (N^2 T))
+      fieldStretch(whirlField, whirlKept, 0, othersSpeed, 0)
+      let pushed = 0
+      let carried = 0
+      for (let c = 0; c < 3; c++) {
+        pushed += othersSpeed[c] * othersGive[c]
+        carried += othersSpeed[c] * whirlField[PAIR_FIELD_CARRY + c]
+      }
+      const late = pushed / Math.max(whirlField[PAIR_FIELD_LAPSE] * clocks[0] - carried, LEAST_ENERGY)
+      for (let c = 0; c < 3; c++) whirlRate[c] += othersGive[c] + whirlField[PAIR_FIELD_CARRY + c] * late
+    }
     // The half kick that closes the piece before
     for (let c = 0; c < 3; c++) whirlKept[c] += whirlRate[c] * closeSpan
     if (left <= 0) break
@@ -1964,7 +2099,8 @@ export function clearOrbiters (orbiters: Orbiters) {
  * turn, row by row, through which a swallowed star is seen round the hole; `farClock` is the share of a far
  * camera's clock a star moves by (0 its own, 1 the far one). In a growing space round a main hole that does not
  * spin, `lift` is its well's (turnaroundLift in units.ts) and `push` is (H r_s / c)^2, the stars kept in its
- * static frame and pushed out by H^2 r. Returns the number of stars.
+ * static frame and pushed out by H^2 r. `drawn` is what else pulls them, a star system's bodies. Returns the number of
+ * stars.
  */
 export function stepOrbiters (
   orbiters: Orbiters,
@@ -1985,10 +2121,13 @@ export function stepOrbiters (
   turn: ArrayLike<number>,
   farClock: number,
   lift = 0,
-  push = 0
+  push = 0,
+  drawn: StarDraw | null = null
 ): number {
   const count = Math.min(Math.max(Math.floor(requested), 0), MAX_ORBITERS)
   orbiters.torn = false
+  others = drawn
+  othersTuning = tuning
   if (count === 0 || shadowRadius <= 0) {
     clearOrbiters(orbiters)
     orbiters.secondKnown = false
@@ -2280,6 +2419,8 @@ export function stepOrbiters (
     let startBefore = 1
     if (paced && !whirled && hand < 0) {
       flight[FROM] = 0
+      // (a star system's bodies stand where the frame begins too: starMotion)
+      flight[TO] = 0
       if (secondMoves) placeBodies(bodies, FROM)
       tried[0] = sx
       tried[1] = sy
@@ -2312,7 +2453,7 @@ export function stepOrbiters (
           pairBody[3] = svx
           pairBody[4] = svy
           pairBody[5] = svz
-          starMotion(0)
+          starMotion(0, FROM)
           starOpens()
           for (let c = 0; c < 3; c++) pairKicks[c] = pairOut[c]
         }
@@ -2402,6 +2543,21 @@ export function stepOrbiters (
               mx += push * (px - bodyAt[0])
               my += push * (py - bodyAt[1])
               mz += push * (pz - bodyAt[2])
+              // and what a star system's bodies add there (StarDraw)
+              if (others !== null) {
+                // (the main hole goes round the holes' centre at the second's share of its velocity, the other way)
+                const mainShare = pairTurn[SECOND_SHARE]
+                othersAt[0] = px
+                othersAt[1] = py
+                othersAt[2] = pz
+                othersAt[3] = ux - mainShare * bodySpeed[3]
+                othersAt[4] = uy - mainShare * bodySpeed[4]
+                othersAt[5] = uz - mainShare * bodySpeed[5]
+                others.draw(flight[side === 0 ? FROM : TO], othersAt, tuning, othersGive)
+                mx += othersGive[0] * pace
+                my += othersGive[1] * pace
+                mz += othersGive[2] * pace
+              }
               if (split) {
                 for (let k = 0; k < bodies; k++) {
                   const law = bodyLaw[k]
@@ -2631,6 +2787,13 @@ export function stepOrbiters (
       uy = ownOut[4]
       uz = ownOut[5]
     }
+    // (one within a body of a star system is that body's)
+    if (others !== null && meeting === 0 && !escaped) {
+      othersAt[0] = px
+      othersAt[1] = py
+      othersAt[2] = pz
+      escaped = others.takes(othersAt)
+    }
     // A star a hole's tides tore whole is gone (passFate), and a new star takes its place
     if (meeting > 0 || escaped) {
       // What crosses the main hole's radius of no return lights the photon ring where the camera sees it go
@@ -2825,6 +2988,13 @@ export function stepOrbiters (
         secondRadius * (fromSecondX * climbFalls[3] + fromSecondY * climbFalls[4] + fromSecondZ * climbFalls[5]) / Math.max(secondAway, 0.000001))
       lapse = pairLapse(lapse, carried, climbFroms[0], climbFroms[1], climbLine, climbGap, climbSizes)
     }
+    // A star system's bodies send the holes round, beside whose centre all of this was counted, and have wells of their own
+    if (others !== null) {
+      othersAt[0] = px
+      othersAt[1] = py
+      othersAt[2] = pz
+      lapse *= others.seen(othersAt, shownMotion)
+    }
     const climbed = 0.5 * Math.log2(lapse)
     if (fresh || !drawn) {
       for (let k = 0; k < LIGHT_NUMBERS; k++) {
@@ -2881,7 +3051,7 @@ export function stepTheStars (
   equator: ArrayLike<number>, seenTurn: ArrayLike<number>, dt: number, speed: number,
   mainSceneX: number, mainSceneY: number, mainSceneZ: number, companionSceneX: number, companionSceneY: number, companionSceneZ: number,
   shadowRadius: number, mainTaken: number, secondTaken: number, holeGrowth: number, massShare: number, lighter: number, starPush: number,
-  holeX: number, holeY: number
+  holeX: number, holeY: number, drawn: StarDraw | null
 ) {
   // The orbiting stars circle the hole at its full size and light up as it forms. The renderer keeps
   // the stretches they fly and draws the traces from them, around the hole as it is this frame
@@ -2936,7 +3106,7 @@ export function stepTheStars (
     orbiters, state.orbitCount, state.orbitSize, state.orbitEccentricity, state.orbitSpeed, dt,
     shadowRadius, starBodies, equator, world.light,
     holeGrowth * state.orbitBrightness, state.orbitTrail, palette, settings.ringEnergy, orbitTuning, seenTurn,
-    state.gravityFarClock, settings.holeLift, starPush
+    state.gravityFarClock, settings.holeLift, starPush, drawn
   )
   // A star torn this frame, whole or in part: Debris Share of the field times the share of the star the pass
   // took becomes its debris, from its outer layers, on its orbit (field_step.ts), placed by its own table of

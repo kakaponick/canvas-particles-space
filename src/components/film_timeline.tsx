@@ -3,6 +3,7 @@ import { Plus, Trash2, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useFilmStore } from '../store/film_store'
+import { sayOverScene } from '../store/scene_pointer_store'
 import { useTimelineStore } from '../store/timeline_store'
 import { EASES, trackValue, type Ease } from '../lib/film_track'
 import { clock } from '../lib/film_ui'
@@ -86,7 +87,7 @@ function Playhead ({ duration }: { duration: number }) {
 // What a lane's value is at the film's second. A leaf on the reported time
 function LaneValue ({ lane }: { lane: TimelineLane }) {
   const time = useFilmStore(state => state.seekTo ?? state.time)
-  return <span className="shrink-0 truncate text-right font-mono text-data font-medium tabular-nums leading-6 text-ink-2">{valueWords(lane, trackValue(lane.track, time))}</span>
+  return <span className="shrink-0 truncate text-right font-mono text-data font-medium tabular-nums leading-6 text-ink-2">{valueWords(lane, trackValue(lane.track, time), true)}</span>
 }
 
 // Dragging along the ruler or an empty stretch of a lane moves the film to that second
@@ -289,7 +290,8 @@ function KeyEditor ({ lane, index, timeline, source }: { lane: TimelineLane, ind
   const change = (next: unknown) => { void apply(source, changeKey(source, lane.id, index, { value: next }), pick) }
   // A field is written on Enter and on leaving it
   const onEnter = (event: ReactKeyboardEvent<HTMLInputElement>) => { if (event.key === 'Enter') event.currentTarget.blur() }
-  const fresh = `${lane.id}:${index}:${lane.track.times[index]}:${value}`
+  // What the fields are built anew by. A track of texts holds a key's place among them, which stays as its text changes
+  const fresh = `${lane.id}:${index}:${lane.track.times[index]}:${lane.track.words?.[value] ?? value}`
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label={`${lane.name}, keyframe ${index + 1}`}>
       <span className="truncate text-ink">{lane.name}</span>
@@ -353,8 +355,38 @@ function KeyEditor ({ lane, index, timeline, source }: { lane: TimelineLane, ind
           className={cn(FIELD, 'w-48')}
         />
       )}
+      {/* A star system is made in Settings: a key says whose it is, hands it over and takes another */}
+      {lane.kind === 'system' && (
+        <>
+          <span className="max-w-[16rem] truncate text-ink-2" title={valueWords(lane, value)}>{valueWords(lane, value)}</span>
+          <Button
+            variant="outline"
+            title="Copies the system. To edit it, paste it in Star System (the menu of its Bodies row), then copy it there and paste it here"
+            onClick={() => {
+              navigator.clipboard.writeText(lane.track.words?.[value] ?? '').then(() => sayOverScene('System copied', 'To edit it, paste it from the menu of the Bodies row in Star System'), () => sayOverScene('Not copied: the browser blocks the clipboard'))
+            }}
+            className="h-6 rounded-sm px-2"
+          >
+            Copy
+          </Button>
+          <input
+            key={`v:${fresh}`}
+            type="text"
+            placeholder="Paste a system"
+            aria-label="Paste a system copied here or in Star System: it takes this one's place"
+            onKeyDown={onEnter}
+            onBlur={event => {
+              // Taken or refused, the text leaves the field, or the next one pasted would be added to it
+              const given = event.currentTarget.value.trim()
+              event.currentTarget.value = ''
+              if (given !== '') change(given)
+            }}
+            className={cn(FIELD, 'w-28')}
+          />
+        </>
+      )}
       {/* The first key is where the lane starts: nothing arrives at it */}
-      {index > 0 && lane.kind !== 'switch' && lane.kind !== 'choice' && lane.kind !== 'words' && (
+      {index > 0 && lane.kind !== 'switch' && lane.kind !== 'choice' && lane.kind !== 'words' && lane.kind !== 'system' && (
         <select
           value={lane.track.eases[index]}
           aria-label="How the value arrives"

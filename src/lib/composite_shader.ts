@@ -26,6 +26,8 @@ import { LENS_ROWS, LENS_GLOBALS, LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './co
 import { CRITICAL_IMPACT, SHADOW_RADII } from './units'
 import { RING_BEND_JOIN } from './ring_modes'
 import { SUPERNOVA_UNIFORMS, SUPERNOVA_FAR_MAIN, SUPERNOVA_NEAR_MAIN } from './composite_supernova'
+import { SYSTEM_UNIFORMS, SYSTEM_GLSL, SYSTEM_FAR_MAIN, SYSTEM_NEAR_MAIN } from './system_shaders'
+import { SYSTEM_LENS_GLSL, SYSTEM_LENS_MAIN } from './system_lens'
 import { CAMERA_WAVE_GLSL, CAMERA_WAVE_VECTORS } from './camera_wave'
 import { SHIFT_GLSL } from './shift_light'
 import { MODERN_FRAGMENT, MODERN_VERTEX } from './gl_program'
@@ -141,7 +143,6 @@ ${PULSAR_UNIFORMS}
   uniform vec3 u_neutronSpin;    // a neutron star's spin's axis and its magnetic north pole, right, up and toward the camera as the camera looks at the star (holeFrame in camera_pose.ts)
   uniform vec3 u_neutronMagnet;
   uniform sampler2D u_rayImage;  // what a hole's rays add to a point's straight projection, as a multiple of the weak field's, with its slopes, and under it its second image's (ray_image.ts): two blocks of rows of sqrt(r_s / r), each of the angle round the hole from 0 to pi
-  uniform sampler2D u_mergerTable; // in its last row (MERGER_LEAN_ROW, merger_ring.ts) how far its field leans from the normal at its surface (star_surface.ts): a texel a cell of the cosine from its magnetic pole, the lean at its start and the step to its end in red and green
 #endif
 #ifdef BLAST_ECHO
   uniform sampler2D u_echoTable; // the blast's light round a pair (blast_echo.ts): how much later than its distance at c it reaches a place, a row a distance from the blast, each of the angle round the axis from the second hole
@@ -156,7 +157,7 @@ ${PLANET_UNIFORMS}
   uniform float u_ringDoppler;   // contrast between the approaching and the receding side
   uniform float u_ringSide;      // direction of the approaching side, radians
   uniform float u_cameraClimb;   // the doublings all light reaches the camera bluer by for its own climb out of the holes' wells (climbSeen of shift_light.ts), which every shift drawn here adds
-  uniform sampler2D u_ringEnergy; // light left around the ring by the orbiting stars and the flows
+  uniform sampler2D u_mergerTable; // in its last row (MERGER_LEAN_ROW, merger_ring.ts), a texel a cell, what the cell starts at and the step to its end in red and green: how far a neutron star's field leans from the normal at its surface (star_surface.ts), a cell of the cosine from its magnetic pole; and from MERGER_RING_FROM on the light left around the ring by the orbiting stars and the flows, a bin a direction (ringFedAt)
   uniform sampler2D u_ringLight;  // light the particle field left there, a bin a direction, neither spread nor saturated; round the main hole in the first row, round the second in the second
   uniform float u_ringField;      // 1 while the field's light is kept
   uniform float u_ringPhase;     // radians the energy pattern has turned
@@ -185,6 +186,8 @@ ${declareRows(GRID_ROWS)}
 ${SHOW_UNIFORMS}
 
 ${SUPERNOVA_UNIFORMS}
+
+${SYSTEM_UNIFORMS}
 
   // Camera and film
   uniform float u_cameraZoom;    // zoom of the whole frame around u_zoomCenter; 1 is none
@@ -314,7 +317,11 @@ ${KNEE_GLSL}
 
 ${FRINGED_GLSL}
 
+${SYSTEM_GLSL}
+
 ${LENS_GLSL}
+
+${SYSTEM_LENS_GLSL}
 
 ${CAMERA_WAVE_GLSL}
 
@@ -404,6 +411,7 @@ ${BLAST_FRONT_MAIN}
     vec2 layerPx = layerPoint(samplePx);
     // The orbiting stars are read through the same bent ray as the particles
     vec3 color = fringedDrawn(layerPx, screen);
+${SYSTEM_LENS_MAIN}
 
     // Seconds since the light front passed this point; negative before it arrives
     float lit = u_lightSpeed > 0.0 ? (u_lightRadius - sourceDist) / u_lightSpeed : -1.0;
@@ -427,6 +435,8 @@ ${ABSORB_MAIN}
 
 ${BODIES_MAIN}
 
+${SYSTEM_FAR_MAIN}
+
 ${DISC_MAIN}
 
     // What stands between the camera and the black holes: its light comes straight to the camera, so
@@ -444,6 +454,7 @@ ${DISC_MAIN}
     if (u_planet_light > 0.0) color = planetBody(color, seenFromHole(frag), px);
 #endif
 ${SUPERNOVA_NEAR_MAIN}
+${SYSTEM_NEAR_MAIN}
     if (u_front_on > 0.0) {
       vec2 frontPx = layerPoint(u_front_waves > 0.0 ? frag + waveMoved * u_front_waves : frag);
       vec3 front = fringedInFront(frontPx, screen);

@@ -9,6 +9,8 @@
 import { MODERN_VERTEX } from './gl_program'
 import { declareRows, type UniformRows } from './uniform_rows'
 import { SHIFT_GLSL } from './shift_light'
+import { ORDER_GLSL } from './system_light'
+import { SHEET_SHARE } from './step_record'
 
 // The fade's packed uniform (uniform_rows.ts): the share of the light a frame's fade takes, and the light it
 // takes besides, both 0 on a frame that takes none
@@ -26,6 +28,21 @@ export const PARTICLE_ROWS = {
   zoom: ['centre.x', 'centre.y', 'zoom', ''],
   // The camera of the frame before, the same way
   zoomFrom: ['centre.x', 'centre.y', 'zoom', '']
+} as const satisfies UniformRows
+
+// The packed uniforms of the strokes' order under a star system's bodies (particleOrderedVertexShaderSource): the pose that
+// sees the scene (cameraPose), row by row
+export const ORDER_ROWS = {
+  orderRight: ['turn.x', 'turn.y', 'turn.z', 'move'],
+  orderDown: ['turn.x', 'turn.y', 'turn.z', 'move'],
+  orderAhead: ['turn.x', 'turn.y', 'turn.z', 'move'],
+  // The holes in the camera's frame and their Schwarzschild radii (0: none), in the scene's units
+  orderHole: ['place.x', 'place.y', 'place.z', 'size'],
+  orderSecond: ['place.x', 'place.y', 'place.z', 'size'],
+  // The depth of the point the pose turns about; the nearest the camera sees; the flight's speed and light's, a 60 Hz frame
+  orderPivot: ['depth', 'near', 'flight', 'light'],
+  // 1 while every stroke is laid in front of the holes, there being none; the pull's strength (Gravity)
+  orderSide: ['before', 'pull']
 } as const satisfies UniformRows
 
 // The packed uniforms of a stroke drawn on the sheet over the finished frame, which the photons'
@@ -133,14 +150,32 @@ export const brightestFragmentShaderSource = `#version 300 es
   }
 `
 
-export const particleVertexShaderSource = MODERN_VERTEX + `
+// "ordered": the strokes laid while a star system's bodies are drawn (system_pass.ts), each at its particle's place among
+// them on the camera's ray (ORDER_GLSL), so the bodies' depth leaves out what stands behind one; what lives on the sheet, a
+// diagram laid over the picture, before them all. That place is where the light of the image left it, as the step solved it
+// (lightLeft): the record keeps the place the frame ends at, carried back here on the circle its hole's pull there turns
+// it on, exact for matter that goes round
+const particleVertex = (ordered: boolean) => MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the segment end, y the side
   attribute vec4 a_segment;   // x0, y0, x1, y1 in CSS pixels, top-left origin
   attribute vec4 a_style;     // line width in CSS pixels; its light, a share of Light Energy (field_step.ts), below 0 when its start is in front of the holes; the share of the way along it crosses to the other side (0: it does not); its light's shift by its own motion, doublings times Doppler Tint (above 0 bluer), 0 for a disc's gas
   attribute vec4 a_color;     // rgb as normalized bytes, the palette's
   attribute vec3 a_secondLight;   // the second image's light, its colour, its own ray's shift (step_record.ts): the heat a disc's gas is seen at there, else its shift times Doppler Tint, and its width, CSS pixels; read while u_second is 1
   attribute float a_heat;     // the heat a disc's gas is seen at, kelvin (step_record.ts); 0 for the palette's particles
-
+${ordered ? `  attribute vec4 a_place;     // where it stands in the scene, and its speed share, which marks what lives on the sheet
+  attribute vec4 a_drift;     // the speed the holes gave it, scene units a 60 Hz frame of its own clock
+  attribute vec4 a_lightLeft; // how many frames ago the light of each image left it, and its ray's b (0: not solved)
+${declareRows(ORDER_ROWS)}
+${ORDER_GLSL}
+  // Where it stood "ago" frames back, "from" a hole of the Schwarzschild radius "size" (0: none) and moving at "speed"
+  vec3 stoodAt (vec3 from, vec3 speed, float size, float ago) {
+    float away = max(length(from), 0.000001);
+    speed *= sqrt(max(1.0 - size / away, 0.02) / (1.0 + dot(speed, speed) / (u_orderPivot_light * u_orderPivot_light)));
+    float turn = u_orderPivot_light * sqrt(0.5 * u_orderSide_pull * size / away) / away;
+    float swept = turn * ago;
+    return from * cos(swept) - speed * (abs(swept) > 0.0001 ? sin(swept) / turn : ago);
+  }
+` : ''}
   uniform vec2 u_resolution;  // drawing buffer size in device pixels
   uniform float u_pixelRatio;
   uniform vec2 u_center;      // vanishing point in CSS pixels
@@ -173,7 +208,7 @@ ${SHIFT_GLSL}
     float light = u_second > 0.0 ? -a_secondLight.x : a_style.y;
     float opacity = abs(light);
     v_front = light < 0.0 ? 1.0 : 0.0;
-    v_cut = vec2(0.0);
+${ordered ? '    v_front = max(v_front, u_orderSide_before);\n' : ''}    v_cut = vec2(0.0);
     // Nor does a stroke whose light, ends or width are no finite number: abs(NaN) passes a test of "<= 0", and
     // a stroke so drawn writes NaN into both targets (Inf times the share 0 of the other), which the trails'
     // fade keeps for ever and the composite shows black (the step holds its strokes finite too, stroke of
@@ -245,10 +280,22 @@ ${SHIFT_GLSL}
     // held within the most the layer it is laid in holds (STROKE_MOST)
     v_color = vec4(min(shines * min(opacity * u_energy * spread, ${STROKE_MOST}.0), vec3(${STROKE_MOST}.0)), 0.0);
 
-    // Rows stay top-down in the scene texture, which is the layout the composite pass samples
-    gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0);
+${ordered ? `    vec3 from = vec3(a_place.xy, a_place.z - u_orderPivot_depth);
+    vec3 seen = vec3(dot(u_orderRight_turn, from) + u_orderRight_move, dot(u_orderDown_turn, from) + u_orderDown_move, dot(u_orderAhead_turn, from) + u_orderAhead_move);
+    vec3 speed = a_drift.xyz - vec3(0.0, 0.0, u_orderPivot_flight * max(a_place.w, 0.0));
+    speed = vec3(dot(u_orderRight_turn, speed), dot(u_orderDown_turn, speed), dot(u_orderAhead_turn, speed));
+    // The hole it stands nearer in that hole's own radii, whose image it is (imagedBy)
+    vec4 hole = vec4(u_orderHole_place, u_orderHole_size);
+    if (u_orderSecond_size > 0.0 && (hole.w <= 0.0 || distance(seen, u_orderSecond_place) * hole.w < distance(seen, hole.xyz) * u_orderSecond_size)) hole = vec4(u_orderSecond_place, u_orderSecond_size);
+    vec2 left = u_second > 0.0 ? a_lightLeft.zw : a_lightLeft.xy;
+    vec3 stood = stoodAt(seen - hole.xyz, speed, hole.w, left.y != 0.0 ? left.x : 0.0);
+    float order = a_place.w == ${SHEET_SHARE.toFixed(1)} ? -1.0 : (u_second > 0.0 ? roundOrder(stood, hole.xyz) : rayOrder(stood.z + hole.z, u_orderPivot_near));
+` : ''}    // Rows stay top-down in the scene texture, which is the layout the composite pass samples
+    gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, ${ordered ? 'order' : '0.0'}, 1.0);
   }
 `
+export const particleVertexShaderSource = particleVertex(false)
+export const particleOrderedVertexShaderSource = particleVertex(true)
 
 // A particle's stroke: the light it gave off over the frame, laid where its disc stood for as long as it
 // stood there, added to what the trails hold. A disc of radius r, whose centre went "len" along the stroke

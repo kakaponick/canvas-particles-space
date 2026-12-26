@@ -165,6 +165,51 @@ export function mirrorRows (m) {
     'vec3 p1 = pairHoleAt(vec3(0.0), vec3(dx, 0.0, 0.0), vec3(apart, 0.0, 0.0), turned, -s2 / (s1 + s2), before, v1, w1, j1); ' +
     'vec3 p2 = pairHoleAt(vec3(apart, 0.0, 0.0), vec3(dx, 0.0, 0.0), vec3(apart, 0.0, 0.0), turned, s1 / (s1 + s2), before, v2, w2, j2);'
 
+  // The star systems the row systemPush reads, each some frames in: round a lone hole, one that spins, a pair that turns,
+  // a lone hole at other knobs with the system's time half as fast, and with no hole; a body within, one of half the hole's
+  // mass and one far heavier farther off. As the step is sent them (fillStepSystem), a Schwarzschild radius and light 1
+  const SKIES = [{}, { spin: [0, 0.4, -0.8] }, { second: 0.5 }, { knobs: { gravity: 0.5, gravityFalloff: 3, gravityRelativity: 0.4 }, farClock: 0.5, pace: 0.5 }, { hole: 0 }]
+  const skies = new Map()
+  const skyOf = index => {
+    if (skies.has(index)) return skies.get(index)
+    const { spin = [0, 0, 0], second = 0, knobs = {}, farClock = 1, pace = 1, hole = 1 } = SKIES[index]
+    const written = m.star_system.starSystemText([
+      { name: 'A', mass: 0.03, closest: 4, phase: -160, radius: 0.1 }, { name: 'B', mass: 0.5, closest: 9, phase: 70, tilt: 25, radius: 0.4 }, { name: 'C', mass: 3, closest: 60, phase: -60, tilt: 60, radius: 1 }
+    ])
+    const flown = m.system_motion.createStarSystem()
+    const holes = m.system_motion.createSystemHoles()
+    const tuning = { ...m.orbiters.createOrbitTuning(m.particle_store.useParticleStore.getState()), ...knobs }
+    holes.masses.set([hole, second])
+    holes.spins.set(spin)
+    for (let frame = 0; frame < 12; frame++) {
+      const angle = Math.sqrt(0.75 / 216) * 0.65 * frame
+      for (let c = 0; c < 3; c++) {
+        const line = 6 * [Math.cos(angle), Math.sin(angle), 0][c]
+        holes.places[c] = -second / (1 + second) * line
+        holes.places[3 + c] = 1 / (1 + second) * line
+      }
+      m.system_motion.stepStarSystem(flown, written, 0.65, 1 / 60, farClock, holes, tuning, [0, 0, 0])
+    }
+    const laid = m.step_system_rows.createStepSystem()
+    m.step_system_rows.fillStepSystem(laid, flown, 1, 1, pace, 1e6, tuning, 0, 0, 0)
+    const sent = {
+      u_step: stepWith(m, { gravityFalloff: tuning.gravityFalloff, gravityRelativity: tuning.gravityRelativity, gravityFarClock: farClock }),
+      u_systemHead: laid.head, u_systemBodies: laid.bodies
+    }
+    skies.set(index, { flown, tuning, pace, sent })
+    return skies.get(index)
+  }
+
+  // What the composite is sent of the bodies that bend the sky (createSystemLens): the lens's share and the main hole's distance
+  // by the row's "hole", a star beside the line of sight, a companion past the hole and a world near the camera
+  const LENS_AHEAD = [0.02, -0.01, Math.sqrt(1 - 0.0005)]
+  const LENS_SCENES = [[1, 0], [1, 28.9], [0.4, 28.9]]
+  const lensOf = scene => {
+    const lens = m.system_lens.createSystemLens()
+    lens.set([3, ...LENS_SCENES[scene], 0, 3, 0.5, 30, 1, -4, 2, 41, 0.5, 2, 1, 9, 0.01])
+    return lens
+  }
+
   // What the camera that goes down into the hole counts a photon by, falling (1) or hovering (0)
   const fallFrameOf = (u, falls) => {
     const frame = [0, 0, 0, 0]
@@ -3079,6 +3124,99 @@ export function mirrorRows (m) {
         .map(({ ax, knob, ...rest }) => ({ ...rest, ax, az: ax === 0 ? 1 : 0.8, ...PULL_KNOBS[knob] })),
       // Pulls up to some 0.05 c^2 / r_s: a float's millionths of them, Kerr's shares near the horizon a few more
       tolerance: 0.00002
+    },
+    {
+      name: 'systemPush',
+      law: 'the bodies of a star system pull the field\'s matter as they pull the orbiting stars and each other: each by its own law in its own frame, less what it pulls one that goes with the holes with, or the fall of their centre for it',
+      sides: [
+        glsl('step', 'systemPush', {
+          run: `float nearest = 1.0e18, room = 1.0e18, wide = 1.0e18, changes = 0.0;
+          vec3 toward = vec3(0.0);
+          bool took;
+          vec3 push = systemPush(vec3(x, y, z), vec3(x, y, z), vec3(wx, wy, wz), gone, gone, true, 1.0, nearest, room, wide, toward, changes, took) * scale;`,
+          gives: ['push.x', 'push.y', 'push.z'],
+          uniforms: ({ sky }) => skyOf(sky).sent
+        }),
+        ts('system_motion.ts', 'drawAt', ({ sky, x, y, z, wx, wy, wz, gone, scale }) => {
+          const { flown, tuning, pace } = skyOf(sky)
+          m.system_motion.drawAt(flown.pulls, gone, [x, y, z, wx, wy, wz], pace, tuning, shares)
+          return [...shares].map(value => value * scale)
+        })
+      ],
+      // In the main hole's Schwarzschild radii and light's speed: near the holes, between them and the bodies, past them all
+      // and beside each body; at rest, going round and fast; as the frame begins, within it and as it ends. Each push as a share of
+      // the strongest pull there, one body's or what it pulls the centre with
+      inputs: later(() => SKIES.flatMap((_, sky) => {
+        const { from, move, mass, radius, count } = skyOf(sky).flown.pulls
+        const at = (j, gone) => [0, 1, 2].map(c => from[3 * j + c] + move[3 * j + c] * gone)
+        const places = [[3, 1, -2], [8, -5, 3], [-20, 12, 6], [70, -30, 50], [400, 200, -100], ...Array.from({ length: count }, (_, j) => at(j, 0).map((value, c) => value + radius[j] * [1.2, -0.8, 0.4][c]))]
+        return places.flatMap(([x, y, z]) => [[0, 0, 0], [0.2, -0.1, 0.05], [-0.4, 0.3, 0.2]].flatMap(([wx, wy, wz]) => [0, 0.6, 1].map(gone => {
+          const away = Array.from({ length: count }, (_, j) => [Math.hypot(x - at(j, gone)[0], y - at(j, gone)[1], z - at(j, gone)[2]), Math.hypot(...at(j, gone))].filter(value => value > 0))
+          const pull = Math.max(...away.flatMap((ways, j) => ways.map(way => 0.5 * mass[j] / (way * way))))
+          return { sky, x, y, z, wx, wy, wz, gone, scale: 1 / pull }
+        })))
+      })),
+      // A float's millionths of the pull there, the places' and the frames' a few each; and in doubles the floats the rows are
+      // sent as: a body 150 off is placed to 8e-6, which is 4e-6 of its pull 4 from it
+      tolerance: 0.00002,
+      said: 0.00001
+    },
+    {
+      name: 'systemSeen',
+      law: 'what moves beside the holes\' centre as the scene has it, a boost by the velocity the bodies of a star system send that centre at: the field\'s light and the orbiting stars\'',
+      sides: [
+        glsl('step', 'systemSeen', { run: 'vec3 seen = systemSeen(vec3(x, y, z), vec3(gx, gy, gz));', gives: ['seen.x', 'seen.y', 'seen.z'] }),
+        ts('system_motion.ts', 'systemSeen', ({ x, y, z, gx, gy, gz }) => {
+          const motion = Float64Array.of(x, y, z)
+          m.system_motion.systemSeen(motion, gx, gy, gz)
+          return [...motion]
+        })
+      ],
+      // Speeds by their own clocks from rest to twice light's, beside a centre at rest, slow and at half light's
+      inputs: each({ x: [0, 0.3, 2], y: [0, -0.4], z: [0, 0.1], gx: [0, 0.01, 0.5], gy: [0, -0.1], gz: [0, 0.05] }),
+      // A float's last digits
+      tolerance: 0.000002
+    },
+    {
+      name: 'systemBent',
+      law: 'where the sky\'s light comes from past the bodies of a star system, each turning the ray as a hole of its mass does: the composite\'s and its twin\'s, which the law holds to the ray followed',
+      sides: [
+        glsl('composite', 'systemBent', {
+          run: 'vec3 seen = systemBent(vec3(x, y, z), vec3(lx, ly, lz));',
+          gives: ['seen.x', 'seen.y', 'seen.z'],
+          uniforms: ({ hole }) => ({ u_systemLens: lensOf(hole), u_holeAhead: LENS_AHEAD })
+        }),
+        ts('system_lens.ts', 'systemBent', ({ hole, x, y, z, lx, ly, lz }) => {
+          m.system_lens.systemBent(lensOf(hole), LENS_AHEAD, [x, y, z], [lx, ly, lz], shares)
+          return [...shares].slice(0, 3)
+        })
+      ],
+      // With no hole and past one 28.9 off, at Lens Formed 1 and 0.4: rays over the frame and aside of it, as the hole leaves
+      // them and turned by it, among them one right beside each body and one that falls on it
+      inputs: each({ hole: [0, 1, 2], x: [-1.4, -0.3, -0.05, 0, 0.12, 0.7], y: [-0.4, 0, 0.21], bent: [0, 1] })
+        .map(({ hole, x, y, bent }) => ({ hole, x, y, z: 1, lx: x - (bent ? 0.2 : 0), ly: y + (bent ? 0.1 : 0), lz: 1 })),
+      // A direction's last digits, and the turn's, whose logarithm near a body's photon sphere is steep
+      tolerance: 0.000005
+    },
+    {
+      name: 'systemWells',
+      law: 'how much of a clock\'s pace, squared, the wells of a star system\'s bodies leave, which light climbs out of: the field\'s and the orbiting stars\'',
+      sides: [
+        glsl('step', 'systemWells', {
+          gives: ['systemWells(vec3(x, y, z))'],
+          uniforms: ({ sky }) => ({ u_systemHead: skyOf(sky).sent.u_systemHead, u_systemBodies: skyOf(sky).sent.u_systemBodies })
+        }),
+        ts('system_motion.ts', 'systemWells', ({ sky, x, y, z }) => [m.system_motion.systemWells(skyOf(sky).flown.pulls, [x, y, z])])
+      ],
+      // Near the holes, between the bodies, past them, and on the way in to each body, inside its surface too
+      inputs: later(() => SKIES.flatMap((_, sky) => {
+        const { from, move, radius, count } = skyOf(sky).flown.pulls
+        const beside = Array.from({ length: count }, (_, j) => [0, 0.7, 1.1, 3].map(out => [0, 1, 2].map(c => from[3 * j + c] + move[3 * j + c] + radius[j] * out * [0.6, -0.64, 0.48][c]))).flat()
+        return [[3, 1, -2], [8, -5, 3], [70, -30, 50], [400, 200, -100], ...beside].map(([x, y, z]) => ({ sky, x, y, z }))
+      })),
+      // A place some 150 off is a float's 8e-6 and the least body's radius 0.26: a well of a fifth moves by 6e-6 of itself
+      tolerance: 0.00002,
+      said: 0.00001
     },
     {
       name: 'horizonMet',
