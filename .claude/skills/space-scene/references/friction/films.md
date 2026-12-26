@@ -130,3 +130,8 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 ### Reading a contact sheet's tiles as one frame (2026-11-27)
 - Missing: a dark gutter between a sheet's tiles; touching tiles join lines of neighbouring frames at the edge.
 - Where: `review.mjs` and the preview sheet in `film_render.ts`.
+
+### A 4K film's best quality joined by hand on the pod (2026-12-26)
+- Missing: `pod_film.mjs` keeping the parts of `--quality max` on their pod, joining them there and bringing one file encoded for a
+  viewer. By hand the card's encoder dropped the film's second frame, told only by counting the packets (`-fps_mode cfr -r 60` kept it).
+- Where: `scripts/pod_film.mjs` (the habit, in its header at `--quality max`).

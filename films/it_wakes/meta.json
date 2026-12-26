@@ -1,6 +1,6 @@
 {
   "title": "Если она проснётся",
-  "about": "Чёрная дыра в центре Галактики спит: что было, когда она просыпалась, и что будет, если проснётся снова.",
+  "about": "Чёрная дыра в центре Галактики спит: что было, когда она просыпалась, и что будет, если проснётся снова. Земля: снимки NASA / JSC, Earth Science and Remote Sensing Unit; Contains modified Copernicus Sentinel data 2025.",
   "kind": "reel",
   "film": "it_wakes.json",
   "created": "2026-12-25T21:09:52+03:00",
@@ -40,6 +40,12 @@
       "agent": "Claude Code (T3 Code)",
       "at": "2026-12-26",
       "did": "the Earth of clips 3, 8 and 9 in its own air, after the space station's photographs, on a map of a real day; the ozone goes out of the sunset's blue"
+    },
+    {
+      "model": "claude-opus-5-6",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-26",
+      "did": "clips 3 and 9 from the space station's height: Sinai on Sentinel-2's ground, the North Pacific at dawn under clouds measured from the crew's own photographs, both printed as those photographs are"
     }
   ],
   "still": 44.6

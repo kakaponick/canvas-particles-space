@@ -3,7 +3,7 @@
 // photographs.
 export default function air ({ law }, m) {
   const GROUND = m.units.EARTH_KM
-  const { AIR_BANDS, AIR_KNOTS, AIR_WHOLE, airBands } = m.air_light
+  const { AIR_BANDS, AIR_KNOTS, AIR_WHOLE, airBands, whiteBalance } = m.air_light
 
   // The air presses on the ground with 101 325 pascals where it weighs 9.80665 newtons a kilogram and is 1.225 kg / m^3 thick
   // (US Standard Atmosphere, 1976): so much of it stands over a square metre
@@ -15,6 +15,16 @@ export default function air ({ law }, m) {
       for (let band = 0; band < AIR_BANDS; band++) sum += seen[row * AIR_BANDS + band]
       t.within(`the Sun's ${['red', 'green', 'blue'][row]}`, sum, 1, 1e-6)
     }
+    // A camera set for the Sun leaves its light alone, and one set for a colder body prints it bluer: by how much the two glow
+    // apart on a screen, from their places on the CIE 1931 chart (CIE 15:2004: 4000 K at 0.3805, 0.3768, the Sun at 0.3264, 0.3358)
+    const onScreen = ([x, y]) => {
+      const [X, Z] = [x / y, (1 - x - y) / y]
+      return (0.0557 * X - 0.204 + 1.057 * Z) / (3.2406 * X - 1.5372 - 0.4986 * Z)
+    }
+    const [red, , blue] = whiteBalance(m.units.SUN_KELVIN)
+    t.within('the Sun by a camera set for it, blue over red', blue / red, 1, 1e-6)
+    const cold = whiteBalance(4000)
+    t.within('and by one set for 4000 K', cold[2] / cold[0], onScreen([0.3264, 0.3358]) / onScreen([0.3805, 0.3768]), 0.1)
   })
 
   // The sky over a place where the Sun has just set is blue by its ozone, not by its molecules alone: without it, it would be

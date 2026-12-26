@@ -265,7 +265,21 @@ let studio = null
 // which compiles them. A render keeps Direct3D 11, on which a full field draws in 0.6 of Vulkan's time. The two round
 // a sine and a power each in its way, and give the same picture (SSIM 0.997 of that still). SPACE_WAY names one for both
 const WAYS = { space_preview: 'vulkan', space_render: 'd3d11' }
-const wayOf = tool => process.platform === 'win32' ? process.env.SPACE_WAY ?? WAYS[tool] ?? WAYS.space_preview : ''
+// A pod's Electron draws the scene by Vulkan and its 2D canvas by GL over it (scripts/pod_start.sh), and that canvas leaves lines a pixel
+// wide and a quarter darker along the ends of what it draws beside a shape's glow, seen on a bright frame. Drawn by Vulkan itself it
+// leaves none, the scene staying as it was, and takes 3.3 times as long (a clip of 429 frames of 1080x1920 in 13 s for 4, RTX 3090), so a film
+// with a glow alone goes by it
+const GLOWS = /\bglow\b\\*["']?\s*:/
+const wayOf = (tool, args) => {
+  if (process.platform === 'win32') return process.env.SPACE_WAY ?? WAYS[tool] ?? WAYS.space_preview
+  if (process.platform !== 'linux' || !args) return ''
+  try {
+    return GLOWS.test(JSON.stringify(reelOf(filmOf(args), []))) ? 'vulkan-canvas' : ''
+  } catch {
+    // What cannot be read is told by the tool itself
+    return ''
+  }
+}
 
 async function openStudio (way) {
   if (!fs.existsSync(path.join(DIST, 'index.html'))) {
@@ -334,16 +348,17 @@ async function openStudio (way) {
   const origin = `http://127.0.0.1:${server.address().port}`
 
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'space-film-'))
+  const local = findLocalEncoder()
   const flags = [
     '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     // The film is drawn with the graphics card, and nothing may slow the page while no one looks at it
-    '--ignore-gpu-blocklist', '--enable-gpu', ...(way ? [`--use-angle=${way}`] : []),
+    '--ignore-gpu-blocklist', '--enable-gpu', // Chrome on a pod has it already
+    ...(way === 'vulkan-canvas' ? local ? ['--enable-features=Vulkan'] : [] : way ? [`--use-angle=${way}`] : []),
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
     '--autoplay-policy=no-user-gesture-required'
   ]
-  const local = findLocalEncoder()
   // Chrome keeps a profile's caches a folder further in than Electron does
-  const kind = `${local ? 'electron' : 'chrome'}${way === 'vulkan' ? '-vulkan' : ''}`
+  const kind = `${local ? 'electron' : 'chrome'}${way === 'vulkan' || way === 'vulkan-canvas' ? `-${way}` : ''}`
   const shaders = path.join(profile, ...(local ? [] : ['Default']), 'GPUCache')
   const laid = layShaders(kind, shaders)
   // Electron started from a program that is itself Electron run as Node would run as Node too
@@ -456,8 +471,8 @@ async function openStudio (way) {
 
 // The browser with the page loaded in it. It is started while others draw, though not beside a measurement
 // (getReady in scripts/turn.mjs), and a wait for one is told to `say`
-async function getStudio (tool, say) {
-  const way = wayOf(tool)
+async function getStudio (tool, say, args) {
+  const way = wayOf(tool, args)
   if (studio && studio.way !== way) await studio.close()
   return studio ?? getReady(() => openStudio(way), say)
 }
@@ -702,7 +717,7 @@ async function runTool (name, args, report) {
     return whole(text(lines.join('\n')), checked)
   }
 
-  const page = DRAWS.test(name) ? await getStudio(name) : null
+  const page = DRAWS.test(name) ? await getStudio(name, undefined, args) : null
 
   if (name === 'space_preview') {
     const film = reelOf(filmOf(args))
@@ -891,8 +906,8 @@ async function handle (message) {
         // a wait for the turn it holds would never end
         const draws = DRAWS.test(params?.name ?? '')
         if (draws) mayDraw()
-        if (draws && process.env.SPACE_TURN_HELD) studio ?? await openStudio(wayOf(params.name))
-        else if (draws) await getStudio(params.name, say)
+        if (draws && process.env.SPACE_TURN_HELD) studio ?? await openStudio(wayOf(params.name, params.arguments))
+        else if (draws) await getStudio(params.name, say, params.arguments)
         if (draws && !process.env.SPACE_TURN_HELD) release = await takeTurn(params.name, say)
         reply(await runTool(params?.name, params?.arguments ?? {}, report))
       } catch (error) {

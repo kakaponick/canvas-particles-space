@@ -345,7 +345,9 @@ function git (args, { cwd, env } = {}) {
 // checkout), by which git knows what is there already: a commit with none goes over whole, 11 MB in 80 s on a phone
 const baseOf = top => git(['merge-base', 'HEAD', 'master'], { cwd: top })
 function treeOf (top, extra) {
-  const index = path.join(os.tmpdir(), `pod-index-${process.pid}`)
+  // A folder of its own: git leaves the lock of a command that was killed, and a later process may bear the same number
+  const own = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-index-'))
+  const index = path.join(own, 'index')
   const env = { GIT_INDEX_FILE: index }
   try {
     fs.copyFileSync(path.resolve(top, git(['rev-parse', '--git-path', 'index'], { cwd: top })), index)
@@ -353,7 +355,7 @@ function treeOf (top, extra) {
     if (extra.length > 0) git(['add', '-f', '--', ...extra], { cwd: top, env })
     return git(['write-tree'], { cwd: top, env })
   } finally {
-    fs.rmSync(index, { force: true })
+    fs.rmSync(own, { recursive: true, force: true })
   }
 }
 async function send (pod, top, { id, folder: name }, tree) {

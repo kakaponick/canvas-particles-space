@@ -89,34 +89,40 @@ const HIT = START + heard('air', 'озоновому', 0.62)
 const OZONE = '#8fc0ff'
 // Beside the lit Earth the sky is black, with its few brightest stars, as every photograph from orbit has it
 film({ size: 'vertical', fps: 60, seed: 4, platforms: 'all', warmup: 0, settings: { ...SKY, galaxy: 0, starsBrightness: 1.3, starDensity: 0.1, gradeContrast: 1 } })
-// The Earth's edge as the space station's crew photographs it. First the day, the air a thin line: a ball R short sides in
-// radius whose top stands at TOP of the frame's height. Then the station flies on into the sunset, 30 degrees south over the
-// empty Sahara, and the lens closes in on the air. Nothing is thicker than it is: a kilometre is R / 6371
-const FLIES = HIT - 1.5
+// The Earth's edge as the space station's crew photographs it: ISS064-E-2941, the North Pacific at dawn, its clouds measured from
+// that flight's own pictures (films/pictures/pacific_clouds.py). The camera starts nine kilometres past the photograph's place and flies on as the
+// station does. Then the Sun goes back under the edge, along its own way over that sea, and the lens turns after it and closes in on
+// the air. Nothing is thicker than it is
+const RADIAN = Math.PI / 180
+const GROUND = 6371
+const HEIGHT = 419
+const FLIES = HIT - 1.3
 const ease = (s, from, seconds) => { const x = Math.min(1, Math.max(0, (s - from) / seconds)); return x * x * (3 - 2 * x) }
-const flown = s => ease(s, FLIES, 1.7)
-const R = s => 1.7 * (20 / 1.7) ** flown(s)
-const TOP = s => 0.6 - 0.04 * flown(s)
-const HIGH = 1920 / 1080
+const flown = s => ease(s, FLIES, 1.6)
 const blend = (s, from, to) => from + (to - from) * flown(s)
-// The Sun goes down evenly, by its angle from the camera's line: from 44 degrees, high on the right, to 158, a degree under the
-// edge of the Earth. A globe's `light` tells the angle by its sine, counted on past 1 behind the ball. As the camera comes down to
-// the ground it sees it through more air, and the print takes more of its blue off: else the sand turns lilac
-const sun = s => {
-  const angle = blend(s, 43.8, 157.7) * Math.PI / 180
-  const turn = blend(s, 37.4, -1.8) * Math.PI / 180
-  const reach = angle < Math.PI / 2 ? Math.sin(angle) : 2 - Math.sin(angle)
-  return [reach * Math.cos(turn), reach * Math.sin(turn)]
+const LENS = s => 66 * (13.8 / 66) ** flown(s)
+const DOWN = s => blend(s, 23.6, 19.4)
+const HEADING = s => blend(s, 71, 90)
+// The frame's height at which a place `km` over the edge's ground stands, x across: the ray there passes that high over the ground
+const over = (s, x, km) => {
+  const half = Math.tan(LENS(s) / 2 * RADIAN)
+  const across = (x - 0.5) * 2 * half * 9 / 16
+  const [level, under] = [Math.cos(DOWN(s) * RADIAN), Math.sin(DOWN(s) * RADIAN)]
+  const dip = 1 - ((GROUND + km) / (GROUND + HEIGHT)) ** 2
+  const square = level * level - dip
+  const up = (level * under - Math.sqrt(Math.max(0, (level * under) ** 2 - square * (under * under - dip * (1 + across * across))))) / square
+  return 0.5 - up / (2 * half)
 }
-// The frame's height at which a place `km` over the ground stands, x across
-const over = (s, x, km) => TOP(s) + (R(s) - Math.sqrt((R(s) * (1 + km / 6371)) ** 2 - (x - 0.5) ** 2)) / HIGH
 // The air is the engine's own law (src/lib/air_light.ts). The blue of its edge at sunset is the ozone's, which takes the orange out
 // of the light on its long way in: as the ozone goes, from the word on, the blue goes with it
-draw({ kind: 'globe', src: 'films/pictures/earth_map.jpg', near: { src: 'films/pictures/earth_near.jpg', box: [-21, -8, 70, 75] }, center: [0.5, 'y'], width: 'w',
-  face: ['north', 'east'], light: ['sunX', 'sunY'], night: 0, air: 1, ozone: 'ozone', exposure: 'stops', contrast: 'print', clear: 'dehaze', fade: 0,
+draw({ kind: 'globe', src: 'films/pictures/earth_map.jpg', near: { src: 'films/pictures/pacific_ground.jpg', box: [-172, 36.5, -138, 64.5] },
+  sea: { src: 'films/pictures/pacific_water.png', box: [-172, 36.5, -138, 64.5], wind: 25 },
+  clouds: { src: 'films/pictures/pacific_clouds.jpg', heights: 'films/pictures/pacific_heights.jpg', box: [-172, 36.5, -133.75, 64.5], fine: 2 },
+  face: ['north', 'east'], orbit: { height: HEIGHT, angle: 'lens', falloff: 0.5, look: ['down', 'heading'], sun: ['sunAt', 'sunUp'] },
+  night: 0, parallax: 3, air: 1, ozone: 'ozone', exposure: 'stops', white: 'white', contrast: 'print', clear: 'dehaze', fade: 0,
   values: {
-    y: s => TOP(s) + R(s) / HIGH, w: s => 2 * R(s), north: s => blend(s, -35, -66) - 0.4 * s, east: s => 19 - 0.5 * s, sunX: s => sun(s)[0], sunY: s => sun(s)[1],
-    stops: s => blend(s, 0.55, 1.5), print: s => blend(s, 1.2, 1.15), dehaze: s => 1 + 0.6 * Math.min(1, 4 * flown(s)), ozone: s => 1 - 0.65 * ease(s, HIT + 0.5, 1.8)
+    north: s => 47.69 - 0.012 * s, east: s => -167.06 + 0.095 * s, lens: LENS, down: DOWN, heading: HEADING, sunAt: s => blend(s, 114.9, 90), sunUp: s => blend(s, 2.4, -21.2),
+    stops: s => blend(s, 0.2, 2), white: s => blend(s, 4800, 5772), print: s => blend(s, 1.45, 1.15), dehaze: s => 1.6 * flown(s), ozone: s => 1 - 0.65 * ease(s, HIT + 0.5, 1.8)
   } }, END)
 // The X-rays come from the Galaxy's middle, all one way: thin, many, each ending where the air takes it, 30 to 80
 // kilometres up, in a flash that fades
@@ -133,9 +139,9 @@ for (let i = 0; i < RAYS; i++) {
   let lands = born
   while (head(lands) < stop(lands)) lands += 1 / 240
   if (lands < 0.05 || born > END - 0.1) continue
-  const xAt = (s, height) => x + LEAN * (stop(s) - height) * HIGH
+  const xAt = (s, height) => x + LEAN * (stop(s) - height) * 16 / 9
   // None runs through the words over the layer, which stand over the middle from HIT on
-  if (lands > HIT - 0.2 && xAt(lands, 0.46) > 0.2 && xAt(lands, 0.46) < 0.8) continue
+  if (lands > HIT + 0.1 && xAt(lands, 0.46) > 0.2 && xAt(lands, 0.46) < 0.8) continue
   const from = Math.max(0, born)
   at(from, () => {
     for (const length of [0.07, 0.058, 0.046, 0.034, 0.022, 0.01]) {
@@ -153,7 +159,7 @@ for (let i = 0; i < RAYS; i++) {
   }
 }
 shot('the air', () => {
-  at(HIT - 0.2, () => { fact('*{озоновый слой}', END - now() - 0.1, { accent: OZONE, plate: 'auto', at: [0.5, 0.462] }) })
+  at(HIT + 0.3, () => { fact('*{озоновый слой}', END - now() - 0.1, { accent: OZONE, plate: 'auto', at: [0.5, 0.462] }) })
   wait(START)
   say('air')
   until(END)

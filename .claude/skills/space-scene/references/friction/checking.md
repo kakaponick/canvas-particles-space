@@ -18,6 +18,19 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/lab.mjs` (the habit, in its header at `hlsl`), `scripts/land_owes.mjs`; the operator found it: the
   Supernova Remnant preset.
 
+### Clouds fitted to a photograph whose light had been pressed on the way (2026-12-26)
+- Missing: `photo_match.mjs` telling how a photograph was developed, from its own XMP (`crs:Highlights2012`, the lens's
+  profile, the white), before its light is matched.
+- Where: `scripts/photo_match.mjs`; `films/pictures/pacific/state.py` (`surfaces`), which reads thickness between bare sea
+  and the lightest sheets; the habit in `docs/film_rules/frame.md`, "The clouds' maps are measured, never painted".
+
+### A film's globe that builds and draws the wrong thing (2026-12-26)
+- Missing: the globe's programs among those `lab.mjs shaders` builds, and a line of lint that names a fragment shader
+  which hashes whole numbers without `precision highp int`. The sea's wind came out one number everywhere on the card and
+  right in Node (`readGlsl`), and only a still with the noise turned up seven times showed it.
+- Where: `src/lib/globe_shader.ts`, `scripts/lab/shaders.js`, `scripts/mirrors/glsl_run.mjs`; the habit:
+  `docs/film_rules/frame.md`, "The globe's shaders are built by its first frame alone".
+
 ### A pass of its own drawn, timed and read back without the page (2026-12-26)
 - Missing: `lab.mjs pass <module>`, a page that makes one pass from its start and create functions, draws a list of its
   numbers to stills, times them, compares two checkouts in one turn, sweeps a number to where the picture stops and

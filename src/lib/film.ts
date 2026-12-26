@@ -28,6 +28,9 @@ import { note, type PlanNote } from './plan_notes'
 import { systemWords } from './system_words'
 import { inertThroughout, needsOf, type Inert } from './setting_gates'
 import { noteDescent } from './film_descent'
+import { SUN_KELVIN } from './units'
+import { NEAR_MOST } from './globe_near'
+import { ORBIT_LEAST } from './globe_view'
 
 export const FILM_SIZES: Record<string, readonly [number, number]> = {
   '1080p': [1920, 1080],
@@ -246,19 +249,28 @@ export interface FilmGraphic {
   frame: FilmNumber
   // A globe: the place of its world that faces the camera, degrees north and east; where its sun stands, in
   // shares of its radius from its middle (x right, y up; 1 out the terminator crosses the middle, 2 is behind
-  // it); the share of light its night side keeps, and the map of the lights that shine there, '' for none; a finer
-  // map of a piece of its world, with its sides in degrees; its air and the ozone in it, multiples of the Earth's
+  // it); the share of light its night side keeps, and the map of the lights that shine there, '' for none; the finer
+  // maps of pieces of its world, each over the one before it, with its sides in degrees and '' or its own water; its air and the ozone in it, multiples of the Earth's
   // own (air_light.ts); the stops it is
-  // exposed by, the contrast it is printed with and how many times the noon veil the print takes off; and the degrees the camera swings round it when the viewer tilts the phone fully (film_globe.ts)
+  // exposed by, the kelvin of the light it prints as white, the contrast and the saturation it is printed with and how many times the noon veil the print takes off; and the degrees the camera swings round it when the viewer tilts the phone fully (film_globe.ts)
   face: readonly [FilmNumber, FilmNumber]
   light: readonly [FilmNumber, FilmNumber]
   night: FilmNumber
   lights: string
-  near: { src: string, box: readonly [number, number, number, number] } | null
+  near: readonly { src: string, water: string, box: GlobeBox }[]
+  // The camera on an orbit over it, in place of one far off: its height in kilometres, the degrees its lens takes in from
+  // the frame's foot to its head and how its light falls off the axis (1 as the cosine to the fourth), where it points (degrees under the level, the compass's direction) and where the sun stands
+  // over the ground under it (the compass's direction, degrees over the horizon) (globe_view.ts)
+  orbit: { height: FilmNumber, angle: FilmNumber, falloff: FilmNumber, look: readonly [FilmNumber, FilmNumber], sun: readonly [FilmNumber, FilmNumber] } | null
+  // Its clouds, how thick and how high they stand (globe_clouds.ts), and its water with the wind over it, m/s (globe_sea.ts)
+  clouds: { src: string, heights: string, box: GlobeBox, detail: FilmNumber, fine: FilmNumber } | null
+  sea: { src: string, box: GlobeBox, wind: FilmNumber } | null
   air: FilmNumber
   ozone: FilmNumber
   exposure: FilmNumber
+  white: FilmNumber
   contrast: FilmNumber
+  saturation: FilmNumber
   clear: FilmNumber
   parallax: number
   // A body: a regular solid in the space round the main hole that falls into it from rest as the shape
@@ -542,13 +554,17 @@ export const GRAPHIC_KEYS: Record<GraphicKind, readonly string[]> = {
   rect: ['center', 'size', 'round'],
   plot: ['box', 'x', 'y', 'points', 'series', 'xLabel', 'yLabel', 'labelSize', 'plate', 'upTo', 'marker'],
   image: ['src', 'center', 'grid', 'frame'],
-  globe: ['src', 'center', 'face', 'turn', 'light', 'night', 'lights', 'near', 'air', 'ozone', 'exposure', 'contrast', 'clear', 'parallax'],
+  globe: ['src', 'center', 'face', 'turn', 'light', 'night', 'lights', 'near', 'orbit', 'clouds', 'sea', 'air', 'ozone', 'exposure', 'white', 'contrast', 'saturation', 'clear', 'parallax'],
   body: ['shape', 'middle', 'reach', 'spin', 'pace', 'pieces', 'lens', 'redshift']
 }
+// A piece of a globe's world, degrees: its west, south, east and north sides
+export type GlobeBox = readonly [number, number, number, number]
 // The kinds read from a picture before the first frame
 export const PICTURE_KINDS: readonly GraphicKind[] = ['image', 'globe']
-// The pictures one shape is drawn from: its own, a globe's of its lights and its finer one
-export const graphicPictures = (graphic: FilmGraphic) => PICTURE_KINDS.includes(graphic.kind) ? [graphic.src, graphic.lights, graphic.near?.src ?? ''].filter(src => src !== '') : []
+// The pictures one shape is drawn from: its own, a globe's of its lights, its finer one, its clouds' and its water's
+export const graphicPictures = (graphic: FilmGraphic) => PICTURE_KINDS.includes(graphic.kind)
+  ? [graphic.src, graphic.lights, ...graphic.near.flatMap(piece => [piece.src, piece.water]), graphic.clouds?.src, graphic.clouds?.heights, graphic.sea?.src].filter(src => src !== undefined && src !== '') as string[]
+  : []
 // A globe's defaults: its sun high on the left, a night that keeps a trace of light, no air (its map may be of any
 // world), and the degrees its camera swings round it at the viewer's fullest tilt, of at
 // most MAX_PARALLAX
@@ -557,7 +573,16 @@ const GLOBE_NIGHT = 0.06
 const GLOBE_AIR = 0
 // The keys of a shape that mean nothing to a globe: its edge glows by its air
 export const GLOBE_REFUSED = ['glow', 'color']
+// Those that mean nothing to one seen from an orbit: its size is its distance, its sun stands over the ground
+export const ORBIT_REFUSED = ['width', 'light']
 const GLOBE_PARALLAX = 20
+// Those of one seen from an orbit: the space station's height, a wide lens's angle, a look at the horizon to the north, the sun
+// halfway up behind it; and the wind over a globe's sea, the world's mean (Archer and Jacobson 2005), metres a second
+const STATION_KM = 410
+const ORBIT_ANGLE = 50
+const ORBIT_LOOK = [20, 0] as const
+const ORBIT_SUN = [180, 45] as const
+const SEA_WIND = 6.6
 // The pieces each side of a body's face triangles is cut into, unless a film says
 const BODY_PIECES = 5
 // The keys every other shape takes that mean nothing to a body, which is drawn by its lit faces alone
@@ -1254,11 +1279,16 @@ function readGraphics (source: unknown, duration: number, notes: PlanNote[], att
       light: [0, 0],
       night: 0,
       lights: '',
-      near: null,
+      near: [],
+      orbit: null,
+      clouds: null,
+      sea: null,
       air: 0,
       ozone: 1,
       exposure: 0,
+      white: SUN_KELVIN,
       contrast: 1,
+      saturation: 1,
       clear: 0,
       parallax: 0,
       body: 'cube',
@@ -1342,7 +1372,10 @@ function readGraphics (source: unknown, duration: number, notes: PlanNote[], att
       for (const key of GLOBE_REFUSED) if (entry[key] !== undefined) fail(`${where}.${key}: a globe takes no ${key}; the light at its edge is its air's ("air": 1 is the Earth's)`)
       if (typeof entry.src !== 'string' || entry.src.trim() === '') fail(`${where}.src takes the globe's map: an equirectangular picture, longitude -180..180 left to right and latitude 90..-90 top to bottom`)
       graphic.src = entry.src.trim()
-      graphic.center = place('center')
+      const orbit = entry.orbit
+      if (orbit !== undefined && !isObject(orbit)) fail(`${where}.orbit takes { "height": km, "angle": degrees, "look": [down, heading], "sun": [azimuth, height] }`)
+      if (orbit) for (const key of ORBIT_REFUSED) if (entry[key] !== undefined) fail(`${where}.${key}: a globe seen from an orbit takes no ${key}; its "orbit" says how high it is seen from and where its sun stands`)
+      graphic.center = orbit && entry.center === undefined ? readPlace(`${where}.center`, [0.5, 0.5], values) : place('center')
       graphic.imageWidth = number('width', 0.3)
       const twoNumbers = (key: string, what: string, fallback: readonly [number, number]) => {
         const two = entry[key]
@@ -1358,19 +1391,61 @@ function readGraphics (source: unknown, duration: number, notes: PlanNote[], att
         if (typeof entry.lights !== 'string' || entry.lights.trim() === '') fail(`${where}.lights takes the map of the globe's lights by night, laid as its src is`)
         graphic.lights = entry.lights.trim()
       }
-      if (entry.near !== undefined) {
-        const { src, box } = isObject(entry.near) ? entry.near : { src: undefined, box: undefined }
-        if (typeof src !== 'string' || src.trim() === '' || !Array.isArray(box) || box.length !== 4) {
-          fail(`${where}.near takes { "src": a finer map of a piece of the world, "box": [west, south, east, north] } in degrees`)
+      // A picture of a piece of the world, and its sides
+      const pieceOf = (key: string, what: string, given = entry[key]): { from: Record<string, unknown>, src: string, box: GlobeBox } | null => {
+        if (given === undefined) return null
+        const from = isObject(given) ? given : {}
+        const { src, box } = from
+        if (typeof src !== 'string' || src.trim() === '' || !Array.isArray(box) || box.length !== 4) fail(`${where}.${key} takes { ${what}, "box": [west, south, east, north] } in degrees`)
+        const [west, south, east, north] = box.map((side, at) => asNumber(`${where}.${key}.box[${at}]`, side))
+        if (!(west >= -180 && east <= 180 && west < east && south >= -90 && north <= 90 && south < north)) fail(`${where}.${key}.box: west to east within -180..180, south to north within -90..90`)
+        return { from, src: src.trim(), box: [west, south, east, north] }
+      }
+      const nears = entry.near === undefined ? [] : Array.isArray(entry.near) ? entry.near : [entry.near]
+      if (nears.length > NEAR_MOST) fail(`${where}.near takes ${NEAR_MOST} pieces at most, the finer inside the wider and after it`)
+      graphic.near = nears.map((given, at) => {
+        const key = Array.isArray(entry.near) ? `near[${at}]` : 'near'
+        const finer = pieceOf(key, '"src": a finer map of a piece of the world', given ?? {})
+        if (!finer) fail(`${where}.${key} takes a finer map of a piece of the world`)
+        takeKnown(finer.from, ['src', 'box', 'water'], `${where}.${key}.`, attempt)
+        const { water } = finer.from
+        if (water !== undefined && (typeof water !== 'string' || water.trim() === '')) fail(`${where}.${key}.water takes the map of the piece's water, red where there is any`)
+        return { src: finer.src, water: water?.trim() ?? '', box: finer.box }
+      })
+      if (orbit) {
+        takeKnown(orbit, ['height', 'angle', 'falloff', 'look', 'sun'], `${where}.orbit.`, attempt)
+        const both = (key: 'look' | 'sun', what: string, fallback: readonly [number, number]) => {
+          const two = orbit[key]
+          if (two === undefined) return fallback
+          if (!Array.isArray(two) || two.length !== 2) fail(`${where}.orbit.${key} takes ${what}`)
+          return [number(`orbit.${key}[0]`, 0, two[0]), number(`orbit.${key}[1]`, 0, two[1])] as const
         }
-        const [west, south, east, north] = box.map((side, at) => asNumber(`${where}.near.box[${at}]`, side))
-        if (!(west >= -180 && east <= 180 && west < east && south >= -90 && north <= 90 && south < north)) fail(`${where}.near.box: west to east within -180..180, south to north within -90..90`)
-        graphic.near = { src: src.trim(), box: [west, south, east, north] }
+        graphic.orbit = {
+          height: number('orbit.height', STATION_KM, orbit.height),
+          angle: number('orbit.angle', ORBIT_ANGLE, orbit.angle),
+          falloff: number('orbit.falloff', 1, orbit.falloff),
+          look: both('look', '[down, heading]: degrees under the level, and the compass\'s direction (0 north, 90 east)', ORBIT_LOOK),
+          sun: both('sun', '[azimuth, height]: the compass\'s direction and the degrees over the horizon, at the ground under the camera', ORBIT_SUN)
+        }
+      }
+      const clouds = pieceOf('clouds', '"src": how thick the clouds are to light, "heights": how high they stand')
+      if (clouds) {
+        takeKnown(clouds.from, ['src', 'heights', 'box', 'detail', 'fine'], `${where}.clouds.`, attempt)
+        const { heights } = clouds.from
+        if (typeof heights !== 'string' || heights.trim() === '') fail(`${where}.clouds.heights takes the map of the clouds' heights: red the high ones' even tops, green their feet, blue the low ones' even tops, a full colour 16 kilometres`)
+        graphic.clouds = { src: clouds.src, heights: heights.trim(), box: clouds.box, detail: number('clouds.detail', 1, clouds.from.detail), fine: number('clouds.fine', 1, clouds.from.fine) }
+      }
+      const sea = pieceOf('sea', '"src": the map of the water, red where it is, green the share of the wind there, "wind": metres a second')
+      if (sea) {
+        takeKnown(sea.from, ['src', 'box', 'wind'], `${where}.sea.`, attempt)
+        graphic.sea = { src: sea.src, box: sea.box, wind: number('sea.wind', SEA_WIND, sea.from.wind) }
       }
       graphic.air = number('air', GLOBE_AIR)
       graphic.ozone = number('ozone', 1)
       graphic.exposure = number('exposure', 0)
+      graphic.white = number('white', SUN_KELVIN)
       graphic.contrast = number('contrast', 1)
+      graphic.saturation = number('saturation', 1)
       graphic.clear = number('clear', 0)
       graphic.parallax = entry.parallax === undefined ? GLOBE_PARALLAX : inRange(`${where}.parallax`, entry.parallax, -MAX_PARALLAX, MAX_PARALLAX, notes)
     } else {
@@ -2367,17 +2442,39 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                                where the sun stands in shares of the radius (default [-0.4, 0.35]; 1 out lights
                                half, 2 lights it from behind), "night" (light its night side keeps, 0.06),
                                "lights": a map laid as src is, of what shines where the sun is down (cities),
-                               "near": { "src", "box": [west, south, east, north] } a finer map of a piece of it, its
-                               sides in degrees, "air": the Earth's air as light goes through it, a multiple of the
-                               real one (0, none; 1 veils the ground toward the edge, draws the thin blue line past it
-                               and reddens a low sun's light), "ozone": the ozone in it (1), seen as the blue of the
-                               edge at a low sun, "exposure": stops (0; an Earth in its air 0.55 by day, 1.5 for its
-                               edge at sunset), "contrast" (1, what the lens saw; 1.2 what a camera prints), "clear":
+                               "near": a finer map of a piece of it, { "src", "box": [west, south, east, north] } in
+                               degrees, or a list of two, the second inside the first and finer still; a piece may
+                               take "water", a map red where it has water, which gives the "sea" its finer coast there,
+                               "orbit": a camera that flies over the place "face" names, in place of one far off:
+                               { "height": km (${STATION_KM}, the space station's; ${ORBIT_LEAST} at least), "angle": degrees the lens
+                               takes in from the frame's foot to its head (${ORBIT_ANGLE}), "falloff": how the lens darkens off
+                               its axis (1, the cosine to the fourth; 0 none), "look": [degrees under the level,
+                               compass heading] ([20, 0]), "sun": [compass direction, degrees over the horizon] at
+                               the ground under the camera ([180, 45]) }; the globe then fills the frame, "look" aims
+                               the lens, whose axis falls at "center" of the frame (the middle), "turn" rolls it, and
+                               "width" and "light" are refused,
+                               "clouds": its clouds as a volume, { "src", "heights", "box" }, two maps of one piece
+                               (places ready to wear, with their boxes and shots: craft/shapes.md, "The Earth from an
+                               orbit"; how a new one is made: films/pictures/earth_pieces.py); "detail": how strong
+                               their shape finer than the map's pixel is (1, nature's), "fine": how finely a ray goes
+                               through them (1; 2 in a film, 3 where a frame stays long on them),
+                               "sea": its water, whose waves mirror the sun and the sky, { "src", "box", "wind" }: a
+                               map red where there is water and green the share of "wind" that blows there, "wind" in
+                               m/s (${SEA_WIND}; all green, 3 is a narrow bright road under the sun, 12 a wide dull one; the
+                               ready maps take 25),
+                               "air": the Earth's air as light goes through it, a multiple of the real one (0, none, and
+                               then neither "clouds" nor "sea" is drawn; 1 veils the ground toward the edge, draws the
+                               thin blue line past it and reddens a low sun's light), "ozone": the ozone in it (1), seen
+                               as the blue of the edge at a low sun, "exposure": stops (0; an Earth in its air 0.55 by day, 1.5 for its
+                               edge at sunset), "white": the kelvin the camera prints as white (${SUN_KELVIN}, the Sun
+                               above the air; less is a bluer picture), "contrast" (1, what the lens saw; 1.3 what a camera prints),
+                               "saturation" (1, the lens's own colours; 1.5 a rich print of a sunlit land), "clear":
                                how many times the noon air's veil the print takes off, white left white (0; 0.9 as
                                photographs from orbit are printed, up to 1.6 where the ground is seen aslant), "parallax":
                                degrees the camera swings round it as a viewer tilts a phone fully in the film mode
-                               (20, up to ${MAX_PARALLAX}; a render has no tilt); face and light take names, so a
-                               values track spins it. A globe takes no "glow" or "color"
+                               (20, up to ${MAX_PARALLAX}; from an orbit it turns the lens so far, so keep it well under
+                               "angle"; a render has no tilt); "face", "light" and the numbers of "orbit" take names, so
+                               a values track spins it or flies the camera. A globe takes no "glow" or "color"
                              body: a solid in the space round the main hole that falls into it, drawn lit and
                                in depth, seen as the sheet is, by the scene's camera (the sheet must be laid: Sheet above
                                0, or Particles on Sheet on). "shape" one of

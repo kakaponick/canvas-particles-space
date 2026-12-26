@@ -211,3 +211,8 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: a lift that falls off near the wells (a knob); any lift that raises the far crests more folds
   them into a crease.
 - Where: `PAIR`, `WAVES` in `films/fourth_dimension_pop/clips/08_ripple.js`; knobs/companion.md.
+
+### A film's globe loses its red under clouds on a card's own GL (2026-12-26)
+- Missing: the line at fault, by which bare sea is drawn cyan there (NVIDIA's GL, Electron's `--use-angle=gl-egl`), right without `clouds` and
+  at the edge, where a pixel is several rays. Meanwhile: a globe with clouds is drawn by Vulkan or Direct3D.
+- Where: `main` of `GLOBE_FRAGMENT` in `src/lib/globe_shader.ts`, past `cloudsOver`.

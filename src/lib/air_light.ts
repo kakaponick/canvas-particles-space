@@ -14,8 +14,8 @@
 //   throw (Hillaire 2020, "A Scalable and Production Ready Sky and Atmosphere Rendering Technique", 5.5): the sum of all
 //   the throws, a map of the height and the Sun's own.
 // - Three maps hold what is the same for every ray: the sunlight left at a height for a height of the Sun (`through`), the
-//   light thrown many times (`thrown`), and what the whole sky lays on the ground (`sky`). They are drawn anew only when the
-//   air changes.
+//   light thrown many times (`thrown`), and what the whole sky over a height lays on what is level there (`sky`). They are drawn
+//   anew only when the air changes.
 //
 // Left out, taken by the operator's standing word of 09.12.2026 on 26.12.2026: the air bends no ray. Nature's bends one that
 // grazes the ground by a little over a degree, which lights the lowest 10 kilometres of the edge from a Sun one degree
@@ -28,7 +28,7 @@
 // cross section at 233 K (University of Bremen), its 300 Dobson units, the aerosol's height, the share of light it throws and
 // how far onward are Bruneton's (github.com/ebruneton/precomputed_atmospheric_scattering, demo.cc). The aerosol's depth is
 // what MODIS measures over the seas, 0.13 at 550 nanometres (Remer and others 2008), and falls as one over the wavelength.
-import { EARTH_KM } from './units'
+import { EARTH_KM, SUN_KELVIN } from './units'
 
 /** How high the air is followed, kilometres: past it less than a millionth of it is left */
 export const AIR_KM = 110
@@ -119,10 +119,29 @@ export function airBands (air: number, ozone: number): AirBands {
   return bands
 }
 
-/** The maps' sizes, texels: the sunlight left, the light thrown many times, the sky's on the ground */
+/** What a camera multiplies its red, green and blue by to print a glowing body of so many kelvin white, its green left alone: 1 1 1 for the Sun */
+export function whiteBalance (kelvin: number): readonly [number, number, number] {
+  const glows = (nm: number, warm: number) => 1 / (Math.exp(1.438777e7 / (nm * warm)) - 1)
+  const seen = [0, 0, 0]
+  const suns = [0, 0, 0]
+  SUNLIGHT.forEach((light, at) => {
+    const nm = FROM_NM + 10 * at + 5
+    const more = glows(nm, kelvin) / glows(nm, SUN_KELVIN)
+    sensed(nm).forEach((share, row) => {
+      suns[row] += light * share
+      seen[row] += light * share * more
+    })
+  })
+  const [red, green, blue] = seen.map((light, row) => light / suns[row])
+  return [green / red, 1, green / blue]
+}
+
+/** The maps' sizes, texels: the sunlight left, the light thrown many times, the sky's by the Sun's cosine and by the height */
 export const THROUGH_SIZE = [256, 64] as const
 export const THROWN_SIZE = [64, 32] as const
-export const SKY_SIZE = [128, 1] as const
+export const SKY_SIZE = [128, 8] as const
+// The highest the sky's light is asked for, kilometres: a cloud's top
+const SKY_KM = 14
 
 const float = (value: number) => value.toFixed(value % 1 === 0 ? 1 : 6)
 
@@ -297,11 +316,12 @@ void main () {
   outB = whole[1];
 }`
 
-/** What the whole sky lays on level ground, for each cosine of the Sun */
+/** What the whole sky over a height lays on a level place there, for each cosine of the Sun: at 9 kilometres two thirds of the air lie under it */
 export const SKY_FRAGMENT = `${HEAD}${AIR}${MAPS}${THROWN}${OUT}
 void main () {
   float side = 2.0 * (gl_FragCoord.x - 0.5) / ${float(SKY_SIZE[0] - 1)} - 1.0;
   float up = side * abs(side);
+  float stands = (gl_FragCoord.y - 0.5) * ${float(SKY_KM / (SKY_SIZE[1] - 1))};
   vec3 sun = vec3(sqrt(max(1.0 - up * up, 0.0)), up, 0.0);
   mat2x4 sum = mat2x4(0.0);
   const int RISES = 8;
@@ -313,7 +333,7 @@ void main () {
     float flat_ = sqrt(1.0 - rise * rise);
     vec3 way = vec3(flat_ * cos(turn), rise, flat_ * sin(turn));
     float bent = dot(way, sun);
-    float far = toTop(0.0, rise);
+    float far = toTop(stands, rise);
     mat2x4 seen = mat2x4(vec4(1.0), vec4(1.0));
     float before = 0.0;
     for (int k = 0; k < STEPS; k++) {
@@ -322,8 +342,8 @@ void main () {
       float along = 0.5 * (before + after);
       float stride = after - before;
       before = after;
-      float h = max(heightOn(0.0, rise, along), 0.0);
-      float cosine = (GROUND * up + along * bent) / (GROUND + h);
+      float h = max(heightOn(stands, rise, along), 0.0);
+      float cosine = ((GROUND + stands) * up + along * bent) / (GROUND + h);
       vec3 air = airAt(h);
       mat2x4 gone = taken(air);
       mat2x4 light = each(u_molecules * (air.x * moleculesThrow(bent)) + u_aerosol * (air.y * THROWS * aerosolThrows(bent)), sunLeft(h, cosine)) +
@@ -340,23 +360,26 @@ void main () {
 
 /**
  * What a globe's shader asks of the air, seen from far off along parallel rays: `airOver` follows the ray that passes `near`
- * kilometres from the Earth's middle on the side `side` of it, gives back the light it gathers for a unit of sunlight and
- * leaves in `through` the share of what lies behind it that is left. `u_sky` is read by skyOn.
+ * kilometres from the Earth's middle on the side `side` of it, down to the height `floor_` where it meets that (0 the ground,
+ * more a cloud's top), gives back the light it gathers for a unit of sunlight and leaves in `through` the share of what lies
+ * behind it that is left. A camera anywhere above the air sees the same along each of its own rays. `u_sky` is read by skyOn.
  */
 export const AIR_GLSL = `${AIR}${MAPS}${THROWN}
 uniform sampler2D u_skyA;
 uniform sampler2D u_skyB;
-mat2x4 skyOn (float up) {
-  vec2 at = vec2(((0.5 + 0.5 * sign(up) * sqrt(abs(up))) * ${float(SKY_SIZE[0] - 1)} + 0.5) / ${float(SKY_SIZE[0])}, 0.5);
+// The sky's light on a level place high km up with the Sun at the cosine up there
+mat2x4 skyOn (float high, float up) {
+  vec2 size = vec2(${SKY_SIZE.map(float).join(', ')});
+  vec2 at = (vec2(0.5 + 0.5 * sign(up) * sqrt(abs(up)), clamp(high / ${float(SKY_KM)}, 0.0, 1.0)) * (size - 1.0) + 0.5) / size;
   return mat2x4(texture(u_skyA, at), texture(u_skyB, at));
 }
 const int AIR_STEPS = 28;
-mat2x4 airOver (float near, vec2 side, vec3 sun, out mat2x4 through) {
+mat2x4 airOver (float near, vec2 side, vec3 sun, float floor_, out mat2x4 through) {
   mat2x4 light = mat2x4(0.0);
   through = mat2x4(vec4(1.0), vec4(1.0));
   if (near >= GROUND + HIGH) return light;
-  bool lands = near < GROUND;
-  float lowest = lands ? 0.0 : near - GROUND;
+  bool lands = near < GROUND + floor_;
+  float lowest = lands ? floor_ : near - GROUND;
   float thrownA = moleculesThrow(-sun.z);
   float thrownD = aerosolThrows(-sun.z);
   // The ray comes down through the air to the ground or to its lowest place, and from there up and out behind the Earth's
@@ -367,7 +390,7 @@ mat2x4 airOver (float near, vec2 side, vec3 sun, out mat2x4 through) {
     float t = float(AIR_STEPS - 1 - i) / float(AIR_STEPS);
     float high = lowest + (HIGH - lowest) * t * t;
     float after = sign(t) * sqrt(max((GROUND + high - near) * (GROUND + high + near), 0.0));
-    if (lands && i == AIR_STEPS - 1) after = sqrt((GROUND - near) * (GROUND + near));
+    if (lands && i == AIR_STEPS - 1) after = sqrt((GROUND + floor_ - near) * (GROUND + floor_ + near));
     float z = 0.5 * (before + after);
     float stride = before - after;
     before = after;

@@ -14,6 +14,8 @@
 // - A card for models alone (H100, H200, A100) has no encoder and little that draws.
 // - --scale 2 is the same picture at twice the pixels, 4K of a 1080p film. A larger width and height in the film
 //   instead draws its strokes and stars, told in pixels, that much finer.
+// - --quality max is 40 MB a second of a 4K film: a part of 25 s passes the gigabyte a pod sends back and stays there, and the
+//   film is not joined. In 4K take high at most.
 // - Sound stays here, laid under the whole.
 // - ffmpeg is the film server's: SPACE_FFMPEG, ~/.space-film or the PATH.
 import { spawn, spawnSync } from 'node:child_process'

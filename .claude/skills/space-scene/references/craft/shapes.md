@@ -72,8 +72,33 @@
   East or Africa north of 8 degrees south and over 2600 pixels wide in the render, where that map runs out, it takes
   `near`: `films/pictures/earth_near.jpg`, `box` [-21, -8, 70, 75]. `films/pictures/earth_map.py` draws both anew from the
   day it is given, for every film that wraps them. Its air is shown by the globe's own keys, never by shapes over it: more
-  of it by a larger `width`, brighter by `exposure`; the blue of its edge at a low sun is the ozone's and fades as `ozone`
+  of it by a larger `width`, from an `orbit` by a smaller `angle`, brighter by `exposure`; the blue of its edge at a low sun is the ozone's and fades as `ozone`
   falls (`films/it_wakes/clips/09_air.js`).
+- **The Earth from an orbit** (`globe` with `orbit`, and `air` 1, without which no cloud and no sea is drawn) keeps `src`
+  `earth_map.jpg` and wears a place's maps from `films/pictures/`: `near` `<place>_ground.jpg`, bare of clouds; `clouds`
+  `<place>_clouds.jpg` with `heights` `<place>_heights.jpg`; `sea` `<place>_water.png`. Each takes the place's `box`:
+  - `nile`, [12, 14, 46, 46]: the Nile, the Sahara, the Red Sea, the eastern Mediterranean, 3 April 2025;
+  - `pacific`, [-172, 36.5, -138, 64.5], its `clouds` alone [-172, 36.5, -133.75, 64.5]: a front south of Alaska, 1 November 2020.
+    Its clouds break up toward 172 degrees west, where no photograph saw: that side stays out of the frame. Its credit: "NASA /
+    JSC, Earth Science and Remote Sensing Unit".
+
+  `wind` is 25 with these maps: their full green is 25 m/s, so the sea has the wind measured that day, and 12.5 halves it
+  everywhere. The sun's road is in the frame where `sun`'s compass direction is near `look`'s heading. Two shots to start from, each
+  with its photograph's camera and print and `night` 0:
+  - ISS064-E-52447, the delta by day (`nile`): `face` [28.09, 30.76], `turn` -55.39, `orbit` { height 419, angle 53.57, falloff 0.3,
+    look [47.23, 39.84], sun [175, 69] }, `exposure` 0.22, `white` 5760, `contrast` 1.3, `saturation` 1.45, `clear` 0.7;
+  - ISS064-E-2941, a low sun (`pacific`): `face` [47.6946, -167.1826], `turn` 1.369, `orbit` { height 419.04, angle 68.757, falloff 0.5,
+    look [22.051, 65.5], sun [114.9, 2.39] }, `exposure` 0.2, `white` 4800, `contrast` 1.45.
+
+  Whole calls: `films/it_wakes/clips/03_unseen.js` (`nile` with Sinai) and `09_air.js` (`pacific`). A new place is a row of `PLACES` and
+  of `SEAMS` in `films/pictures/earth_pieces.py`, whose header gives its run on a pod.
+- **Sinai, the Red Sea's head and the Nile down to Aswan from an orbit** wear a second, finer piece, 0.11 km a pixel: roads,
+  fields and wadis at 4K. `near` is then a list, `nile`'s piece first and after it `{ src: 'films/pictures/sinai_ground.jpg',
+  water: 'films/pictures/sinai_water.png', box: [28.5, 23.5, 37.5, 31.5] }`, the rest `nile`'s. Its credit, which its
+  licence asks for: "Contains modified Copernicus Sentinel data 2025". A new such place is a row of
+  `PLACES` in `films/pictures/fine_ground.py`.
+- **A place's credit** stands in the `about` of the film's `meta.json`, which the page shows, and in the description the film is
+  published with.
 - A body that is not a black hole (a planet, a star seen as a disc) is a picture over the hole: an image
   centred at `{ hole: [0, 0] }` with `lensingEnabled` and `ringEnabled` false, while the hole under it still
   pulls the particles; its size and what else to turn off: craft/recipes.md, "A body over a hole".

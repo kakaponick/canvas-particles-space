@@ -6,6 +6,7 @@ import type { CompositeSettings } from './particle_renderer'
 import { captionAlpha, captionValue, type FilmGraphic, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint, graphicPictures } from './film'
 import { drawMarked, fillRounded, placeOnFrame, plainFont, type FrameCrowd } from './film_captions'
 import { drawGlobe } from './film_globe'
+import { ORBIT_LEAST } from './globe_view'
 import { drawBody } from './film_body'
 import { readPicture } from './picture'
 import { seenShare } from './film_powers'
@@ -470,12 +471,36 @@ export function drawGraphics (
       const center = at(graphic.center)
       const picture = images.get(graphic.src)
       if (center && picture) {
-        const near = graphic.near ? images.get(graphic.near.src) : undefined
-        drawGlobe(ctx, picture, images.get(graphic.lights) ?? null, near && graphic.near ? { picture: near, box: graphic.near.box } : null, {
+        const { near, clouds, sea, orbit } = graphic
+        const thick = clouds ? images.get(clouds.src) : undefined
+        const heights = clouds ? images.get(clouds.heights) : undefined
+        const water = sea ? images.get(sea.src) : undefined
+        // One on the frame grows by the viewer's zoom itself, one seen from an orbit by its lens
+        const zoom = graphic.center.anchor === 'frame' ? viewer?.look.zoom ?? 1 : 1
+        const maps = {
+          picture,
+          lights: images.get(graphic.lights) ?? null,
+          near: near.flatMap(piece => {
+            const finer = images.get(piece.src)
+            return finer ? [{ picture: finer, water: images.get(piece.water) ?? null, box: piece.box }] : []
+          }),
+          clouds: clouds && thick && heights ? { picture: thick, heights, box: clouds.box, detail: Math.max(read(clouds.detail), 0), fine: read(clouds.fine) } : null,
+          sea: sea && water ? { picture: water, box: sea.box, wind: read(sea.wind) } : null
+        }
+        drawGlobe(ctx, maps, {
           x: center.x,
           y: center.y,
-          // The camera's zoom carries a globe at a black hole; one on the frame grows by the viewer's zoom itself
-          radius: Math.max(Math.max(read(graphic.imageWidth), 0) * center.unit / 2, graphic.least * shortSide) * (graphic.center.anchor === 'frame' ? viewer?.look.zoom ?? 1 : 1),
+          // The camera's zoom carries a globe at a black hole
+          radius: Math.max(Math.max(read(graphic.imageWidth), 0) * center.unit / 2, graphic.least * shortSide) * zoom,
+          orbit: orbit && {
+            height: Math.max(read(orbit.height), ORBIT_LEAST),
+            angle: 2 * Math.atan(Math.tan(clamp(read(orbit.angle), 0.1, 170) * Math.PI / 360) / zoom) * 180 / Math.PI,
+            falloff: read(orbit.falloff),
+            down: read(orbit.look[0]),
+            heading: read(orbit.look[1]),
+            sunAzimuth: read(orbit.sun[0]),
+            sunHeight: read(orbit.sun[1])
+          },
           latitude: read(graphic.face[0]),
           longitude: read(graphic.face[1]),
           turn: read(graphic.turn),
@@ -485,7 +510,9 @@ export function drawGraphics (
           air: read(graphic.air),
           ozone: read(graphic.ozone),
           exposure: read(graphic.exposure),
+          white: read(graphic.white),
           contrast: read(graphic.contrast),
+          saturation: read(graphic.saturation),
           clear: read(graphic.clear),
           // A drag to the right carries the surface to the right: the camera swings the other way
           swingX: (viewer?.tilt.x ?? 0) * graphic.parallax - (viewer?.look.yaw ?? 0),

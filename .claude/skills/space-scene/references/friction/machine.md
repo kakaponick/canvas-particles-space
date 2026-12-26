@@ -7,6 +7,11 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   Chrome on a pod is lost some 2.5 s after the start whatever it draws, which reads as a hang of the shader.
 - Where: `scripts/lab.mjs` (the habit, in its header).
 
+### A picture that "cannot be read (Failed to fetch)" in one still of two, on a pod whose disk was full (2026-12-26)
+- Missing: `pod.mjs status` telling a pod's free disk, and a warning under some gigabytes: Chrome keeps what it reads there.
+- Where: `scripts/pod.mjs`; the habit: what a job writes for itself alone goes to `/dev/shm` and is removed as it ends
+  (`ROOM` in `films/pictures/fine_ground.py`), and `df -h /` is read before a picture is blamed.
+
 ### What the page says while an effect compiles, photographed on a pod (2026-12-26)
 - Missing: `scripts/chrome.mjs` holding the programs an effect links for some seconds. A pod's Chrome compiles in
   an instant and has no `KHR_parallel_shader_compile`, so `readout().compiling` stays 0 there. Meanwhile a check

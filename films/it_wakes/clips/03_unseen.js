@@ -104,10 +104,17 @@ meanwhile(() => { drive({ cameraYaw: s => looking(...middle(s)).cameraYaw, camer
 // The glint: up a millionfold as a screen can say it, gone from the picture as the eye takes over
 const glint = s => Math.min(1, 0.05 + 0.95 * Math.max(0, (s - 0.6) / (PEAK - 0.6)) ** 2) * (s < EYE ? 1 : Math.max(0, 1 - (s - EYE) / 0.5))
 halo(['mx', 'my'], XRAY, 0.75, glint, END, { mx: s => middle(s)[0], my: s => middle(s)[1] })
-// The Earth under it, morning over Africa, the last of the night in the west
+// The Earth under it from the space station's height, over Sinai, looking south up the Red Sea and the Nile, the clouds of 3 April 2025.
+// The camera flies as the station does, 7.2 km of ground a second to the south-east; its print is the one ISS064-E-52447 was fitted by
+const flown = s => 7.2 * (s - END / 2) / 111.2
 // There from the first frame: with any fade it is not in it, and the cut blinks
-draw({ kind: 'globe', src: 'films/pictures/earth_map.jpg', near: { src: 'films/pictures/earth_near.jpg', box: [-21, -8, 70, 75] }, center: [0.5, 'y'], width: 2.3, face: [-18, 'east'], light: [0.72, 0.25], night: 0.01, air: 1, exposure: 0.55, contrast: 1.2, clear: 0.9, fade: 0,
-  values: { y: s => 1.16 - 0.03 * s / END, east: s => 20 + 5 * s / END } }, END)
+draw({ kind: 'globe', src: 'films/pictures/earth_map.jpg', near: [{ src: 'films/pictures/nile_ground.jpg', box: [12, 14, 46, 46] },
+    { src: 'films/pictures/sinai_ground.jpg', water: 'films/pictures/sinai_water.png', box: [28.5, 23.5, 37.5, 31.5] }],
+  sea: { src: 'films/pictures/nile_water.png', box: [12, 14, 46, 46], wind: 25 },
+  clouds: { src: 'films/pictures/nile_clouds.jpg', heights: 'films/pictures/nile_heights.jpg', box: [12, 14, 46, 46], fine: 2 },
+  face: ['north', 'east'], turn: 8, orbit: { height: 410, angle: 62, falloff: 0.3, look: [24, 165], sun: [120, 58] },
+  night: 0, parallax: 8, air: 1, exposure: 0.22, white: 5760, contrast: 1.3, saturation: 1.45, clear: 0.7, fade: 0,
+  values: { north: s => 33 - 0.672 * flown(s), east: s => 31 + 0.741 / 0.839 * flown(s) } }, END)
 
 shot('a glint in X-rays', () => {
   wait(START)

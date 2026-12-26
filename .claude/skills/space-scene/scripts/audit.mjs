@@ -942,7 +942,9 @@ const SHAPE_VALUES = {
   center: { hole: ['own', 0] }, radius: 'own', radiusY: 2, arc: [0, 'own'], size: [0.2, 0.1], round: 0.01,
   box: [0.1, 0.1, 0.3, 0.3], x: [0, 1], y: [0, 1], series: [{ points: [[0, 0], [1, 1]], color: '#ff0000' }], xLabel: 'r / r_{s}', yLabel: 'y',
   labelSize: 0.02, plate: 0.5, upTo: 'seconds', marker: 'own', src: 'data:image/png;base64,AAAA',
-  face: [20, 'own'], light: [-0.4, 'own'], night: 0.1, lights: 'data:image/png;base64,AAAA', near: { src: 'data:image/png;base64,AAAA', box: [-20, -10, 70, 75] }, air: 'own', ozone: 'own', exposure: 'own', contrast: 1.3, clear: 0.5, parallax: 25, seen: [0, 1, 'own'], least: 0.002,
+  face: [20, 'own'], light: [-0.4, 'own'], night: 0.1, lights: 'data:image/png;base64,AAAA', near: [{ src: 'data:image/png;base64,AAAA', box: [-20, -10, 70, 75] }, { src: 'data:image/png;base64,AAAA', box: [28, 23, 38, 32], water: 'data:image/png;base64,AAAA' }], air: 'own',
+  clouds: { src: 'data:image/png;base64,AAAA', heights: 'data:image/png;base64,AAAA', box: [-20, -10, 70, 75], detail: 'own', fine: 'own' }, sea: { src: 'data:image/png;base64,AAAA', box: [-20, -10, 70, 75], wind: 'own' },
+  orbit: { height: 410, angle: 70, falloff: 'own', look: [20, 'own'], sun: ['own', 2] }, ozone: 'own', exposure: 'own', white: 5000, contrast: 1.3, saturation: 1.2, clear: 0.5, parallax: 25, seen: [0, 1, 'own'], least: 0.002,
   shape: 'cube', middle: [3, -1, 1], reach: 0.4, spin: [0, 10, 20], pace: 1, pieces: 4, lens: 0.5, redshift: 1,
   grid: [4, 2], frame: 'own'
 }
@@ -951,17 +953,21 @@ for (const kind of GRAPHIC_KINDS) {
   // A plot stands in its own axes, with no place a size is measured at, so it takes no "seen"; a body takes
   // none of a stroke's keys, a globe no glow or colour
   const keys = [...GRAPHIC_COMMON.filter(key => key !== 'kind' && !(kind === 'plot' && key === 'seen') && !(kind === 'body' && BODY_REFUSED.includes(key)) && !(kind === 'globe' && GLOBE_REFUSED.includes(key))), ...(GRAPHIC_KEYS[kind] ?? [])]
+  // A globe seen from an orbit takes no size and no light of one far off: planned by itself below
+  const apart = kind === 'globe' ? ['orbit'] : []
   const missing = keys.filter(key => !(key in SHAPE_VALUES))
   if (missing.length > 0) {
     problem(`the audit has no value for the shape key ${missing.join(', ')} of "${kind}": add one to SHAPE_VALUES`)
     continue
   }
-  const whole = attempt(`a ${kind} with every key it takes`, () => planFilm(shapeFilm({ kind, ...Object.fromEntries(keys.map(key => [key, SHAPE_VALUES[key]])), ...(kind === 'plot' ? { points: [[0, 0], [1, 1]] } : {}) })))
+  const whole = attempt(`a ${kind} with every key it takes`, () => planFilm(shapeFilm({ kind, ...Object.fromEntries(keys.filter(key => !apart.includes(key)).map(key => [key, SHAPE_VALUES[key]])), ...(kind === 'plot' ? { points: [[0, 0], [1, 1]] } : {}) })))
   if (whole && whole.graphics.length !== 1) problem(`a ${kind} with every key it takes plans ${whole.graphics.length} shapes`)
   if (whole && whole.notes.length > 0) problem(`a ${kind} with every key it takes: ${sentences(whole.notes)}`)
   if (!FILM_GUIDE.includes(`${kind}:`)) problem(`the film guide does not tell the shape "${kind}"`)
   for (const key of keys) if (!FILM_GUIDE.includes(key)) problem(`the film guide does not tell the shape key "${key}"`)
 }
+const fromOrbit = attempt('a globe seen from an orbit', () => planFilm(shapeFilm({ kind: 'globe', src: SHAPE_VALUES.src, values: SHAPE_VALUES.values, orbit: SHAPE_VALUES.orbit, clouds: SHAPE_VALUES.clouds, sea: SHAPE_VALUES.sea })))
+if (fromOrbit && (fromOrbit.graphics.length !== 1 || fromOrbit.notes.length > 0)) problem(`a globe seen from an orbit: ${sentences(fromOrbit.notes)}`)
 for (const place of [[0.5, 0.5], { hole: [1, 0] }, { companion: [0, 1] }, { metres: [1e7, 0] }, { metres: [0, 'seconds'], at: [0.1, 0.2] }, { space: [3, 0, 1] }, { space: [3, 'seconds', 1], shift: [0.1, 0] }]) {
   attempt(`a shape at ${JSON.stringify(place)}`, () => planFilm(shapeFilm({ kind: 'circle', center: place, radius: 1 })))
   attempt(`a caption at ${JSON.stringify(place)}`, () => planFilm({ duration: 4, settings: { companionSize: 0.5 }, captions: [{ text: 'x', at: place }] }))

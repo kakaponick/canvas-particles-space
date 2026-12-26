@@ -10,7 +10,7 @@ file of `craft/`:
 | A look built from a recipe: a long exposure, a rosette, a pull back over orders of magnitude, a body over a hole, a slowed blast | [craft/recipes.md](craft/recipes.md) |
 | A law some film of `films/` already shows: that film's tested settings | [craft/start.md](craft/start.md) |
 | Clocks, a timeline, a script that plays it forward, a long calm film | [craft/timeline.md](craft/timeline.md) |
-| Shapes over the picture, a body's photograph, the infographic look | [craft/shapes.md](craft/shapes.md) |
+| Shapes over the picture, a body's photograph, the Earth as a globe (its air, from an orbit with clouds and sea), the infographic look | [craft/shapes.md](craft/shapes.md) |
 | A man-made thing in the frame (a probe, a clock, a telescope), still or turning: modelled and lit by Bob | [craft/props.md](craft/props.md) |
 | The particle field in a shot: a look for each, flows, matter on the sheet | [craft/field.md](craft/field.md) |
 | Several films in one video | [reels.md](reels.md) |
