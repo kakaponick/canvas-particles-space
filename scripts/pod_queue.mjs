@@ -34,7 +34,10 @@ const UNHEARD_MS = 3 * 60e3
 const FIRST_POLL_MS = 3000
 // A pod answers in two seconds, one that is gone never: the wait for it is every waiter's
 const ANSWER_MS = 10e3
-const NEXT_POLL_MS = 1000
+const NEXT_POLL_MS = 250
+// What a pod said of itself serves whoever is first in the line for this long: an answer takes two seconds, and seven
+// commands sent at once waited for one after another
+const SAID_MS = 5000
 
 export const readJson = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null } }
 export const slashes = file => file.replace(/\\/g, '/')
@@ -120,6 +123,26 @@ export function jobEver (id) {
   return names.map(name => ({ pod: { name }, job: jobAt({ name }, id) })).find(({ job }) => job) ?? null
 }
 
+// What a pod said of itself at most SAID_MS ago, or says now, for the line: the commands sent to it since stand among those
+// running there, since every one of them is started from this machine and written down before it runs (jobsAt)
+async function lately (pod) {
+  const file = path.join(folder(pod.name), 'said.json')
+  const last = readJson(file)
+  if (!last || last.id !== pod.id || Date.now() - last.at > SAID_MS) {
+    const at = Date.now()
+    const told = await look(pod, { keep: true })
+    if (told) {
+      const passing = `${file}.${process.pid}`
+      fs.writeFileSync(passing, JSON.stringify({ id: pod.id, at, told }))
+      try { fs.renameSync(passing, file) } catch { takeAway(passing) }
+    }
+    return told
+  }
+  const known = new Set([...last.told.running.map(one => one.id), ...last.told.ended])
+  const since = jobsAt(pod).filter(job => job.began >= last.at - ANSWER_MS && !job.followed && !known.has(job.id))
+  return { ...last.told, running: [...last.told.running, ...since.map(job => ({ id: job.id, doing: 'works', job }))] }
+}
+
 // ---- The line ----
 
 export const isShared = name => /^shared(-|$)/.test(name ?? '')
@@ -179,7 +202,7 @@ export async function takePlace (mine, say = text => console.error(text), but = 
     if (first) {
       const up = pods()
       if (up.length === 0) { drop(); return null }
-      const said = await Promise.all(up.map(async pod => ({ pod, told: await look(pod, { keep: true }) })))
+      const said = await Promise.all(up.map(async pod => ({ pod, told: await lately(pod) })))
       for (const { pod } of said.filter(one => !one.told)) {
         if (!await isGone(pod)) continue
         say(`${pod.name} has ended: the work goes past it`)
@@ -196,7 +219,9 @@ export async function takePlace (mine, say = text => console.error(text), but = 
         return null
       }
       const free = said.filter(one => one.told).map(one => {
-        const coming = before.filter(other => other.pod === one.pod.name)
+        // A command whose process has started there stands among those running, its ticket not yet given back: a job's name
+        // ends in the process that sent it (pod.mjs, run)
+        const coming = before.filter(other => other.pod === one.pod.name && !one.told.running.some(({ id }) => id.endsWith(other.pid.toString(36))))
         return { ...one, coming, free: one.told.places - one.told.running.length - coming.length }
       }).filter(one => one.free > 0).sort((a, b) => (mine.draws ? atCard(a) - atCard(b) : 0) || b.free - a.free || b.pod.until - a.pod.until)
       if (free.length > 0) {
