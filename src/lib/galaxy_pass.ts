@@ -24,7 +24,7 @@ import { DEGREE, KPC_PER_KLY } from './units'
 // Reads of the map along the longer side of the strip of the disc a step takes in; a longer strip is read coarser
 const STRIP_READS = 8
 // Steps of a ray across the slab of the gas: the picture stands still past these
-const STEPS = 32
+const STEPS = 24
 // The light at which the picture's curve reaches white, against a disc whose middle gives 1 seen from above
 const WHITE_LIGHT = 5
 
@@ -82,12 +82,12 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     return framebuffer
   }
-  const tiles = array(ARRAY_UNITS.galaxyTiles, GALAXY_TILE, GALAXY_TILE, 2, Math.log2(GALAXY_TILE) + 1, true)
+  const tiles = array(ARRAY_UNITS.galaxyTiles, GALAXY_TILE, GALAXY_TILE, 3, Math.log2(GALAXY_TILE) + 1, true)
   gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.galaxyTiles)
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT)
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   const map = array(ARRAY_UNITS.galaxyMap, GALAXY_MAP_WIDTH, GALAXY_MAP_HEIGHT, 1, Math.log2(GALAXY_MAP_WIDTH) + 1, true)
-  const tileBuffers = [framed(tiles, 0), framed(tiles, 1)]
+  const tileBuffers = [framed(tiles, 0), framed(tiles, 1), framed(tiles, 2)]
   const mapBuffer = framed(map, 0)
   // The shade's layers, laid in one draw
   const shade = array(ARRAY_UNITS.galaxyShade, GALAXY_SHADE_WIDTH, GALAXY_SHADE_HEIGHT, GALAXY_SHADE_LAYERS, 1, true)
@@ -169,7 +169,7 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
     put4(gl, u.galaxyWave, 'clock', f.clock, 'arms', f.galaxyArms, 'wind', 1 / Math.tan(f.galaxyPitch * DEGREE), 'strength', f.galaxyWave)
     put4(gl, u.galaxyShape, 'ragged', f.galaxyRagged, 'barLength', f.galaxyBarLength, 'bar', f.galaxyBar, 'bulge', f.galaxyBulge)
     put4(gl, u.galaxyLight, 'core', f.galaxyCore, 'young', f.galaxyYoungLight, 'hydrogen', f.galaxyHydrogenLight, 'dust', f.galaxyDust)
-    put4(gl, u.galaxyGas, 'width', gasWidth(f.galaxyMach), 'scatter', f.galaxyScatter, 'forward', DUST_FORWARD, '', 0)
+    put4(gl, u.galaxyGas, 'width', gasWidth(f.galaxyMach), 'scatter', f.galaxyScatter, 'forward', DUST_FORWARD, 'reddens', f.galaxyRedden)
     put4(gl, u.galaxyBody, 'thick', f.galaxyThick, 'stars', f.galaxyStars, 'starLight', f.galaxyStarLight, 'brightness', f.brightness)
     const bend = WHITE_LIGHT / f.galaxyContrast
     put4(gl, u.galaxyCurve, 'bend', bend, 'scale', 1 / Math.asinh(f.galaxyContrast), 'trail', trail, 'glare', 1 / WHITE_LIGHT)
@@ -203,7 +203,7 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
     gl.useProgram(built.tile)
     gl.viewport(0, 0, GALAXY_TILE, GALAXY_TILE)
     gl.uniform2f(tileGasAt, f.galaxyRoughness, f.galaxyFilaments)
-    for (let which = 0; which < 2; which++) {
+    for (let which = 0; which < tileBuffers.length; which++) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, tileBuffers[which])
       gl.uniform4f(tileAt, which, f.galaxySeed, 1 / GALAXY_TILE, 0)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)

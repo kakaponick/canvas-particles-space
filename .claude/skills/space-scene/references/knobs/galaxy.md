@@ -3,7 +3,7 @@
 Keys: `galaxy`; where it stands `galaxySize`, `galaxyAcross`, `galaxyDown`, `galaxyAway`, `galaxyTilt`, `galaxyNode`, `galaxyTurn`; its time `galaxyClock`,
 `galaxyPace`; its arms `galaxyArms`, `galaxyPitch`, `galaxyWave`, `galaxyRagged`; its old stars `galaxyBar`,
 `galaxyBarLength`, `galaxyBulge`, `galaxyThick`; its very middle `galaxyCore`; its young light `galaxyYoungLight`,
-`galaxyHydrogenLight`; its gas and dust `galaxyDust`, `galaxyScatter`, `galaxyMach`, `galaxyFilaments`,
+`galaxyHydrogenLight`; its gas and dust `galaxyDust`, `galaxyScatter`, `galaxyRedden`, `galaxyMach`, `galaxyFilaments`,
 `galaxyRoughness`; its stars one by one `galaxyStars`, `galaxyStarLight`; a flash in it `galaxyFront`,
 `galaxyFrontDepth`, `galaxyFrontLight`, `galaxyFrontDelay`, `galaxyFrontDim`; the picture `galaxyContrast`,
 `galaxySeed`, `galaxyOld`, `galaxyYoung`, `galaxyHydrogen`. A said look. It stands at the main hole's place, or off it by `galaxyAcross`, `galaxyDown` and `galaxyAway`, and is the
@@ -11,7 +11,10 @@ Milky Way at the defaults; the `Spiral Galaxy` preset is one ready.
 
 | The shot | Set over the defaults, with `galaxy` 1, `blackHoleSize` 0, `fieldEnabled` false, `ringEnabled` false, `lensingEnabled` false |
 |---|---|
-| A telescope's flat view | `galaxySize` 30 to 45 with `cameraZoom` 3.2 to 3.6 |
+| A telescope's flat view | `galaxySize` 12 to 20 with `cameraZoom` 6 to 15: the longer the lens, the flatter |
+| As NGC 6744 | `galaxySize` 14, `cameraZoom` 6.2, `cameraYaw` 0, `cameraPitch` 50, `cameraRoll` 12, `galaxyContrast` 260, `galaxyYoungLight` 1.4, `galaxyHydrogenLight` 1.8, `galaxyBulge` 1.2, `galaxyScatter` 0.4, `galaxyStarLight` 0.5 |
+| As M74 | `galaxySize` 12.5, `cameraZoom` 11.6, `cameraYaw` 0, `cameraPitch` 12, `galaxyArms` 2, `galaxyPitch` 17, `galaxyBar` 0, `galaxyBarLength` 1.15, `galaxyBulge` 1.2, `galaxyCore` 40, `galaxyRagged` 0.6, `galaxyDust` 0.65 (more drowns its lanes), `galaxyRedden` 1, `galaxyContrast` 110, `galaxyYoungLight` 1, `galaxyHydrogenLight` 0.5, `galaxyStarLight` 1.5, `galaxyYoung` #c2d2ff |
+| As NGC 891 | `galaxy` 1.33, `galaxySize` 20, `cameraZoom` 15, `cameraYaw` 0, `cameraPitch` 89.5, `cameraRoll` 48, its middle off the frame by `cameraX` 38 and `cameraY` 33 with `blackHoleSize` 0.1, `galaxyThick` 1.2, `galaxyDust` 0.75, `galaxyRedden` 0.5, `galaxyContrast` 76, `galaxyYoungLight` 0.9, `galaxyHydrogenLight` 0.25, `galaxyStarLight` 0.25, `galaxyBulge` 0.8, `galaxyScatter` 0.8, `galaxyOld` #fdf1e4, `galaxyYoung` #a6ccff |
 | Standing over it, its near side sweeping past | `galaxySize` 90 to 130 at `cameraZoom` 1, `cameraPitch` 50 to 80 |
 | Out of it, from the Sun's place | `galaxyTilt` 0 (`cameraPitch` turns the view), `galaxyAcross` -25.1 with `galaxyDown` 9.1 (together 26.7, the Sun's distance), `galaxySize` by `drive` from 100 000 down, tenfold in equal times (a two-key track rushes it into its end), `galaxyHydrogenLight` 0.3 while the camera is among its clouds (`films/tenfold` from 37 s) |
 | Another galaxy flown past, Andromeda | `galaxyAcross` 1213, `galaxyDown` 976.3, `galaxyAway` 615.5, `galaxyTilt` 120, `galaxyNode` 171, `galaxySize` by `drive`: "A pass" below (`films/tenfold` from 45 s) |
@@ -42,16 +45,21 @@ Milky Way at the defaults; the `Spiral Galaxy` preset is one ready.
 - **`galaxyCore` alone lights little of the disc**, however high: the dust along the plane stops visible light, so a flare is
   the glare round the middle (`bloom` gives it), the inner disc and the gas above the plane. What is to cross the disc
   is `galaxyFront`; at `galaxyFrontDim` 1 the same dust stops it too.
-- `galaxyFront` thins by the square of its way: 1 of `galaxyFrontLight` is as bright as the arms at 13 000 light years,
-  and one that is to be seen at the Sun, 26 700, takes 3 to 4. It shines in the dust alone, the brighter the more
-  `galaxyDust`.
+- `galaxyFront` thins by the square of its way: right behind it 1 of `galaxyFrontLight` is as bright as the arms at
+  the Sun, 26 700 light years, and three times as bright at 13 000; to stand out at the Sun it takes 3 to 4. It shines
+  in the dust alone, the brighter the more `galaxyDust`.
 - `galaxyTilt` tips the galaxy about its own middle, `cameraPitch` takes the camera round the hole's place: with the galaxy
   standing there both give the same picture, but the stars of the sky and the flows move with the camera alone. With
   `galaxyAcross`, `galaxyDown` or `galaxyAway` set, `cameraPitch` also carries the galaxy across the frame.
 - It turns by itself: `galaxyPace` 1, the default, adds a million years a second to `galaxyClock`, one turn of the arms in
   250 seconds; 10 to 30 shows it within a shot. A track on `galaxyClock`, or a cut that must come back to the same
   galaxy, takes `galaxyPace` 0 and keeps `galaxySeed`, which moves every cloud.
-- Hydrogen past `galaxyHydrogenLight` 8 reads as lamps; its red over blue arms stays red to there. Its clouds are 2 in
-  every 32 of `galaxyStars`: fewer stars, fewer clouds.
-- Close by, its clouds are soft: the disc's map holds some 15 parsecs a texel at the Sun's distance, which is a pixel of
-  1080p at `galaxySize` 190.
+- Hydrogen past `galaxyHydrogenLight` 8 reads as lamps; its red over blue arms stays red to there.
+- Its finest threads and knots are some 3 parsecs, a pixel of 1080p at `galaxySize` 950 with `cameraZoom` 1, or 95 with 10:
+  past it they are soft.
+- **A telescope's photograph**: the "As" rows came nearest theirs by `scripts/photo_match.mjs`. Add its stars and
+  noise (stars.md, film.md) with `backgroundR`, `backgroundG`, `backgroundB` 6 to 9: before NGC 6744 and NGC 891 a
+  crowd of faint stars, `starCell` 3, `starsFaintest` 0.04, `starsBrightness` 3.3 to 4.4, `starBright` 0.4 to 0.6 with
+  `starSpikes` 0.25 to 0.5, `starDensity` 0.7 and 0.19; before M74 a few with crosses, `starCell` 6, `starDensity`
+  0.02, `starsBrightness` 1.8, `starBright` 2.5. Leave `galaxyStarLight` and `galaxyRedden` out of its search's knobs:
+  the measure raises the first till the disc is sand and lowers the second till its dust is black.

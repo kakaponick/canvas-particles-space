@@ -21,7 +21,7 @@ A list only where there is something to hold; no line over 1 000 characters and 
 | matter in orbit and its gas | [scene/orbit.md](scene/orbit.md) | Matter in orbit is a gas, whose collisions are its viscosity; Matter in orbit is lit as a disc's gas; Matter in orbit is born at its age; A disc's gas is what its hole holds |
 | the field born and made anew | [scene/birth.md](scene/birth.md) | What leaves the field is made anew; The field is born as the stream; Each draw of chance is a stream of its own |
 | the scene's places and sky; the bright stars; the nebula; the cosmic web; the primordial plasma | [scene/sky.md](scene/sky.md) | The scene's places and sky; The bright stars; The nebula; The cosmic web; The primordial plasma |
-| a spiral galaxy: its arms, gas, dust, stars, its middle's light and a flash's front | [scene/galaxy.md](scene/galaxy.md) | Its passes hand the composite one layer; Its arms are a wave the matter passes through; The heights are nature's, the steps follow them; Its middle lights the dust, and dust stands between |
+| a spiral galaxy: its arms, gas, dust, stars, its middle's light and a flash's front | [scene/galaxy.md](scene/galaxy.md) | Its passes hand the composite one layer; Its arms are a wave the matter passes through; The heights are nature's, the steps follow them; Its gas is read at the pixel; Its middle lights the dust, and dust stands between |
 | the zoom and pan | [scene/zoom.md](scene/zoom.md) | The zoom |
 | what stands in front of the holes (the front layers) | [scene/front.md](scene/front.md) | Sides; The band; The image; One draw for both layers; The composite |
 | the lens (Ray Traced, Kerr, Horizon Grid); the white hole | [scene/lens.md](scene/lens.md) | The lens; The White Hole |

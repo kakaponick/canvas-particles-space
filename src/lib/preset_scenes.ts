@@ -191,7 +191,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     }
   },
   // The Milky Way as a telescope far off sees it (knobs/galaxy.md): small in the scene and zoomed, so its near side is
-  // no larger than its far one, 60 degrees off its pole, with no hole, since a galaxy's own is far too small to see
+  // no larger than its far one, 52 degrees off its pole, with no hole, since a galaxy's own is far too small to see
   {
     id: 'spiral-galaxy',
     name: 'Spiral Galaxy',
@@ -202,12 +202,21 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       lensingEnabled: false,
       ringEnabled: false,
       blackHoleSize: 0,
-      starsBrightness: 0.4,
+      // The stars before it, few bright ones among many faint, as a telescope's frame holds them, on a sky not quite black
+      starsBrightness: 3.3,
+      starsFaintest: 0.04,
+      starsSize: 2.2,
+      starsTwinkle: 0,
+      starCell: 5,
+      starDensity: 0.4,
+      backgroundR: 6,
+      backgroundG: 6,
+      backgroundB: 8,
       cameraYaw: -14,
-      cameraPitch: 60,
-      cameraZoom: 3.4,
+      cameraPitch: 52,
+      cameraZoom: 6.8,
       galaxy: 1,
-      galaxySize: 36
+      galaxySize: 16
     }
   },
 

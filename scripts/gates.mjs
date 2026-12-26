@@ -167,6 +167,10 @@ const SCENES = {
   // At its top the front has long left the disc: what it lit shows where it lingers
   galaxyFront: { galaxyFrontDepth: 100, galaxyFrontLight: 100 },
   galaxyFrontDelay: { cameraPitch: 60 },
+  // The bands that wind into a galaxy's middle lie behind the default hole
+  galaxyArms: { blackHoleSize: 0 },
+  galaxyPitch: { blackHoleSize: 0 },
+  galaxyRagged: { blackHoleSize: 0 },
   // Light comes bluer the nearer the horizon the camera hovers, and what shows by it needs it near and looking up. The
   // background needs light 40 times bluer: hovering that is nearer than the slider's step goes, falling the dark's rim
   // beside the centre

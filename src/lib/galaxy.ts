@@ -24,6 +24,16 @@
 // - The front's gas shines by the square of its density at once and fades with the way, where nature's fades with the time
 //   its atoms take to recombine, the denser the sooner. It matters where a film measures a cloud's fading by the clock.
 //   A memory of each place's ionized share: a map of its own, a pass a frame.
+// - Its gas finer than 15 parsecs lies on the plane itself and, from the side, on upright sheets three kiloparsecs apart,
+//   not through the depth of the disc. It is off for a camera within some hundred parsecs of the plane, where a thread before
+//   another would slide past it, and between 80 and 86 degrees off the pole, where one gives way to the other. The gas as a
+//   volume, its eight folds of noise worked out at every step: some 30 ms a frame.
+// - The knots of hydrogen the rays draw stand still in the wave's frame for their 14 million years, where nature's go round
+//   with the gas. It is off where a film watches one: at 4 kiloparsecs the matter moves some 1.2 past a knot in its life.
+//   Knots carried round: a rotation a generation at each pixel, no further read.
+// - That finer gas is drawn to photographs, not by the turbulence's law: Roughness moves its web alone, Turbulence and
+//   Filaments nothing of it. It is off where a film turns those two to change its finest threads. The threads of a shocked
+//   gas solved for: a sheet of it a hundred cells deep, minutes on the card before the first frame.
 //
 // Lengths are kiloparsecs, times millions of years.
 
@@ -46,7 +56,7 @@ export const GALAXY_PATTERN = galaxyTurning(GALAXY_COROTATION)
 /** The settings the galaxy's programs take as they are, by the store's keys */
 export const GALAXY_COPIES = [
   'galaxyArms', 'galaxyPitch', 'galaxyWave', 'galaxyRagged', 'galaxyBar', 'galaxyBarLength', 'galaxyBulge', 'galaxyCore',
-  'galaxyYoungLight', 'galaxyHydrogenLight', 'galaxyDust', 'galaxyScatter', 'galaxyMach', 'galaxyFilaments', 'galaxyRoughness',
+  'galaxyYoungLight', 'galaxyHydrogenLight', 'galaxyDust', 'galaxyScatter', 'galaxyRedden', 'galaxyMach', 'galaxyFilaments', 'galaxyRoughness',
   'galaxyThick', 'galaxyStars', 'galaxyStarLight', 'galaxyContrast', 'galaxySeed', 'galaxyFront', 'galaxyFrontDepth',
   'galaxyFrontLight', 'galaxyFrontDelay', 'galaxyFrontDim'
 ] as const

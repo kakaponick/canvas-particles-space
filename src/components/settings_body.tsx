@@ -1329,6 +1329,7 @@ function SettingsBody () {
             </SettingsGroup>
             <SettingsGroup label="Gas">
               <SettingSlider field="galaxyScatter" />
+              <SettingSlider field="galaxyRedden" />
               <SettingSlider field="galaxyMach" />
               <SettingSlider field="galaxyFilaments" />
               <SettingSlider field="galaxyRoughness" />

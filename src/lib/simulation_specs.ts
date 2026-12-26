@@ -2133,13 +2133,16 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none; 100 000, nature's: a quasar outshines its galaxy a hundredfold
     galaxyCore: curved(spoken(spec('Core Light', 0, 100000, 0.01, times(2), 'The light of its very middle', { default: 1, gate: ['galaxy'] }), 'Galaxy Core Light'), 5),
     // Ends: 0, none; 60, where the picture stops: its arms white
-    galaxyYoungLight: curved(spoken(spec('Young Stars', 0, 60, 0.01, times(2), 'Light of the stars born in the arms', { default: 1, gate: ['galaxy'] }), 'Galaxy Young Stars'), 3),
+    galaxyYoungLight: curved(spoken(spec('Young Stars', 0, 60, 0.01, times(2), 'Light of the stars born in the arms', { default: 1.5, gate: ['galaxy'] }), 'Galaxy Young Stars'), 3),
     // Ends: 0, none; 80, where the picture stops: each cloud white
-    galaxyHydrogenLight: curved(spoken(spec('Hydrogen', 0, 80, 0.01, times(2), 'Its small red clouds; 0 = none', { default: 1, gate: ['galaxy', 'galaxyWave', 'galaxyStars', 'galaxyStarLight'] }), 'Galaxy Hydrogen'), 3),
+    galaxyHydrogenLight: curved(spoken(spec('Hydrogen', 0, 80, 0.01, times(2), 'Its small red clouds; 0 = none', { default: 1.4, gate: ['galaxy', 'galaxyWave'] }), 'Galaxy Hydrogen'), 3),
     // Ends: 0, none; 20, where the picture stops: the near half of the stars alone is seen
     galaxyDust: curved(spoken(spec('Dust', 0, 20, 0.01, times(2), 'Dims and reddens what is behind it', { default: 1, gate: ['galaxy'] }), 'Galaxy Dust'), 2),
     // Ends: 0, none; 10, the nebula's (nebulaScatter)
-    galaxyScatter: curved(spoken(spec('Dust Light', 0, 10, 0.05, times(2), 'Starlight its dust scatters', { default: 1, gate: ['galaxy', 'galaxyDust'] }), 'Galaxy Dust Light'), 2),
+    galaxyScatter: curved(spoken(spec('Dust Light', 0, 10, 0.05, times(2), 'Starlight its dust scatters', { default: 0.5, gate: ['galaxy', 'galaxyDust'] }), 'Galaxy Dust Light'), 2),
+    // Ends: 0, nature's: the bands the eye tells; 2, twice as far as Hubble's: dust then dims red a quarter as much as
+    // green, and by 2.8 not at all
+    galaxyRedden: spoken(spec('Dust Reddening', 0, 2, 0.01, share(0), '0 = as the eye sees; 100% = a telescope', { default: 0.7, real: 0, gate: ['galaxy', 'galaxyDust'] }), 'Galaxy Dust Reddening'),
     // Ends: the nebula's, nature's range (nebulaMach)
     galaxyMach: spoken(spec('Turbulence', 1, 20, 0.1, plain(1), 'Its Mach number; higher: denser knots', { default: 6, gate: ['galaxy'] }), 'Galaxy Turbulence'),
     galaxyFilaments: spoken(spec('Filaments', 0, 1, 0.01, share(0), 'Share of the gas in thin sheets', { default: 0.45, gate: ['galaxy'] }), 'Galaxy Filaments'),
@@ -2152,7 +2155,7 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none; 100, where the picture stops: each star white and touching the next
     galaxyStarLight: curved(spoken(spec('Star Light', 0, 100, 0.01, times(2), 'Of the stars drawn one by one', { default: 1, gate: ['galaxy', 'galaxyStars'] }), 'Galaxy Star Light'), 3),
     // Ends: 1, the light as it is; 100 000, where the picture stops: the halo as bright as the disc
-    galaxyContrast: curved(spoken(spec('Range', 1, 100000, 1, plain(0), 'Higher: faint parts lifted to the middle', { default: 260, gate: ['galaxy'] }), 'Galaxy Range'), 4),
+    galaxyContrast: curved(spoken(spec('Range', 1, 100000, 1, plain(0), 'Higher: faint parts lifted to the middle', { default: 180, gate: ['galaxy'] }), 'Galaxy Range'), 4),
     galaxySeed: spoken(spec('Seed', 0, 999, 1, count, 'Another galaxy of the same kind', { default: 1, gate: ['galaxy'] }), 'Galaxy Seed'),
     // Ends: 0, none; 300, where the picture stops: at the longest Front Depth a tenth of its light is left at the disc's edge
     galaxyFront: curved(spoken(spec('Light Front', 0, 300, 0.1, lightYears(1), 'How far a flash has gone; 0 = none', { default: 0, gate: ['galaxy', 'galaxyDust', 'galaxyFrontLight'] }), 'Galaxy Light Front'), 2),
@@ -2399,9 +2402,9 @@ export const SIMULATION_COLOR_SPECS = {
     starsColorCool: color('Cool Tint', '#bfd9ff', 'Color of the coolest background stars', 'Star Cool Tint', ['starsBrightness', 'skyLight'])
   }),
   ...tinted('galaxy', {
-    galaxyOld: color('Old Stars', '#ffe2ba', 'The bulge, the bar and the old disc', 'Galaxy Old Stars Color', ['galaxy']),
-    galaxyYoung: color('Young Stars', '#b9d8ff', 'The hot stars born along the arms', 'Galaxy Young Stars Color', ['galaxy']),
-    galaxyHydrogen: color('Hydrogen', '#ff5538', 'Gas that glows round the hottest stars', 'Galaxy Hydrogen Color', ['galaxy', 'galaxyHydrogenLight', 'galaxyStars', 'galaxyStarLight'])
+    galaxyOld: color('Old Stars', '#fdf5e0', 'The bulge, the bar and the old disc', 'Galaxy Old Stars Color', ['galaxy']),
+    galaxyYoung: color('Young Stars', '#b2c8ff', 'The hot stars born along the arms', 'Galaxy Young Stars Color', ['galaxy']),
+    galaxyHydrogen: color('Hydrogen', '#ff6a72', 'Gas that glows round the hottest stars', 'Galaxy Hydrogen Color', ['galaxy', 'galaxyHydrogenLight'])
   }),
   ...tinted('nebula', {
     nebulaHydrogen: color('Hydrogen', '#ff5468', 'Gas lit as far as a star shines', 'Nebula Hydrogen Color', ['nebula', 'nebulaLit', 'nebulaReach', 'skyLight']),
