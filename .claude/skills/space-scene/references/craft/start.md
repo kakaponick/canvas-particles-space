@@ -86,6 +86,12 @@ One law each, popular science in Russian, each with a frame of its own (the grad
   film's own camera, laid as dots by tone (`places.py`); a part let go (`shape` down) falls into a small hole, and what is
   left takes the next body's places (`shape` 0 for two frames, a new `shapeShare`, `shape` 1); a dive by `frameMetres`
   in which no place in the frame moves (`dive.py`; knobs/shape.md, "A long zoom into one body").
+- `tenfold/tenfold.json`: a pull back tenfold every three seconds, all but stopped once to pass Andromeda, from the Earth to
+  a survey's wedges, in one real space seen by one camera: the planets where they are, the Milky Way left from the Sun's
+  place in it, then Andromeda flown past (the scene's one galaxy as each in turn, knobs/galaxy.md), the field standing at
+  the places of real stars, then of real galaxies, then of the thin slice of the survey that shows its filaments and
+  voids (`points:` shapes, knobs/shape.md; its `places.py` makes their files), the light that left with the camera
+  overtaken and shrinking behind it.
 
 The Ray Traced lens and spin:
 

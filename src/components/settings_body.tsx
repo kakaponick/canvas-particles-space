@@ -1250,6 +1250,9 @@ function SettingsBody () {
             {/* How it lies and its time, its middle, its gas, its stars, the picture's range, then a flash's light across it */}
             <SettingsGroup label="Place">
               <SettingSlider field="galaxyNode" />
+              <SettingSlider field="galaxyAcross" />
+              <SettingSlider field="galaxyDown" />
+              <SettingSlider field="galaxyAway" />
               <SettingSlider field="galaxyTurn" />
               <SettingSlider field="galaxyClock" />
               <SettingSlider field="galaxySeed" />

@@ -2023,6 +2023,10 @@ export const SIMULATION_SETTING_SPECS = {
     galaxySize: curved(spoken(spec('Size', 1, 100000, 1, percent(0), 'Its disc across, % of the short side', { default: 90, gate: ['galaxy'] }), 'Galaxy Size'), 5),
     galaxyTilt: spoken(spec('Tilt', -180, 180, 0.5, deg(1), 'Its plane, from facing the resting camera', { default: 0, gate: ['galaxy'] }), 'Galaxy Tilt'),
     galaxyNode: spoken(spec('Tilt Direction', -180, 180, 1, deg(0), 'The way it tips; 0° = its top away', { default: 0, gate: ['galaxy', 'galaxyTilt'] }), 'Galaxy Tilt Direction'),
+    // Ends: 3 000 each way, nature's: past the nearest great neighbour of a galaxy as the Milky Way, Andromeda at 2 500
+    galaxyAcross: curved(spoken(spec('Across', -3000, 3000, 0.1, lightYears(1), 'Its middle, right of the hole', { default: 0, gate: ['galaxy'] }), 'Galaxy Across'), 3),
+    galaxyDown: curved(spoken(spec('Down', -3000, 3000, 0.1, lightYears(1), 'Its middle, below the hole', { default: 0, gate: ['galaxy'] }), 'Galaxy Down'), 3),
+    galaxyAway: curved(spoken(spec('Away', -3000, 3000, 0.1, lightYears(1), 'Its middle, beyond the hole', { default: 0, gate: ['galaxy'] }), 'Galaxy Away'), 3),
     galaxyTurn: spoken(spec('Turn', -180, 180, 0.5, deg(1), 'Its arms and bar, turned in its plane', { default: 0, gate: ['galaxy'] }), 'Galaxy Turn'),
     // Ends: 0, its own range; 13 600, nature's: the age of the Milky Way's oldest stars
     galaxyClock: curved(spoken(spec('Clock', 0, 13600, 0.01, myr(2), 'Its time; a film moves it', { default: 0, gate: ['galaxy'] }), 'Galaxy Clock'), 3),

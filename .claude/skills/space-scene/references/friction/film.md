@@ -2,6 +2,23 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on what a film shows and says: its looks, words, bodies, narration and the operator's notes, newest first.
 
+### Things of the world drawn where the scene's camera sees them (2026-12-26)
+- Missing: `{ space: [x, y, z] }` in metres and with no hole in the scene (it counts the hole's radii and is nowhere
+  without one), and a circle that lies in a plane of that space.
+- Where: `{ space }` and `{ metres }` in `docs/film_rules/frame.md`, `sheetAroundPoint` in `src/lib/space_grid.ts`; the
+  habit: `turned`, `seen` and `flat` of `films/tenfold/clips/01_out.js` work the camera out by hand, a circle as an
+  ellipse with no perspective.
+
+### Two galaxies in one shot (2026-12-26)
+- Missing: a second galaxy as a body, or a still written with its light as its alpha.
+- Where: knobs/galaxy.md, "There is one galaxy" (the habit); `layGalaxy` in `src/lib/galaxy.ts`, `src/lib/galaxy_pass.ts`,
+  `space.mjs still`; `HANDS` of `films/tenfold/clips/01_out.js`, 47.3 s.
+
+### A field of real places zoomed from a few points to all of them (2026-12-26)
+- Missing: an exposure that holds the frame's light as the places crowd into it and stop streaking.
+- Where: knobs/shape.md (the habit); `baseBrightness`, `trailIntensity`; `EXPOSURE` of `films/tenfold/clips/01_out.js`,
+  from 31 to 66 s.
+
 ### A short's script taken from its video (2026-12-25)
 - Missing: one call that takes a reference video apart: its original sound track written down with the seconds,
   the author's subtitles beside it, a sheet of its frames. Meanwhile the track is the one `yt-dlp -J` marks

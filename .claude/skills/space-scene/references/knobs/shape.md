@@ -56,7 +56,8 @@ A settled shape shines by itself: a particle that stands still lays its light on
   one has by its moment left the frame or gone behind a wall (`films/sponge/dive.py` makes the files,
   `films/sponge/clips/05_dive.js` plays them).
 - Trap: zoomed out, a catalogue's places crowd together and stop streaking, each laying its light on one spot -> the
-  frame burns out. Lower `baseBrightness` as the frame grows, read off stills.
+  frame burns out. Lower `baseBrightness` as the frame grows, and as the camera slows, which stops the streaks at any
+  zoom (`films/tenfold` at 48 s, from 6 to 0.7), read off stills.
 - A web of filaments and voids reads in a slice of the catalogue a few degrees thin, face on: in the whole volume the
   crowd in front and behind fills its voids.
 - Trap: a shape at the hole's depth or beyond is seen through the lens -> bent round the Einstein ring, its

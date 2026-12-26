@@ -110,6 +110,8 @@ caption('The Milky Way', 2.2, { at: [0.5, 0.86] })
   it, where a single key passes it at speed. The timeline names each body with the seconds it shows: a body
   crossed in under a second wants a stop. The counter stands only where the journey slows to a power in
   0.45 s or more, so a stop is where a number is read.
+- A subject a few pixels wide at its true size is flown to: brake, and lead the camera close by it (knobs/galaxy.md, "A
+  pass"). Its enlarged photograph beside it, ringed and tied to it by a line, reads as a sticker on the scene.
 - Time captions and cues by `scale.when`, `scale.share` and `scale.L` (SCRIPT_GUIDE), never by hand.
 - A shape of yours whose size is in metres stands at `{ metres: [dx, dy] }` and takes `seen: [lo, hi]` and
   `least`, as the bodies do.

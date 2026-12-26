@@ -79,7 +79,7 @@ export default function galaxy ({ law }, m) {
     t.near('the share of a hard X-ray\'s light let by there', Math.exp(-share * met), Math.exp(-share * along), 0.03)
   })
 
-  law('A galaxy is as wide on the screen as Size says at the hole\'s distance, a line at Tilt 90, and stands still in the scene as the camera goes round it', t => {
+  law('A galaxy is as wide on the screen as Size says at the hole\'s distance, its middle as far off the hole as Across, Down and Away say, a line at Tilt 90, and stands still in the scene as the camera goes round it', t => {
     const place = (frame, [x, y, z]) => {
       const { view, focal, middleX, middleY } = frame
       const off = [x - view[0], y - view[1], z - view[2]]
@@ -97,6 +97,17 @@ export default function galaxy ({ law }, m) {
     const [left, right] = [place(face, [-edge, 0, 0]), place(face, [edge, 0, 0])]
     t.near('Size 40, facing the camera: its width, CSS pixels of a 1080p frame', Math.hypot(right[0] - left[0], right[1] - left[1]), 0.4 * 1080, 0.01)
     t.near('its middle from the hole\'s, CSS pixels', Math.hypot(place(face, [0, 0, 0])[0] - composite.holeX, place(face, [0, 0, 0])[1] - composite.holeY), 0, 0.01)
+    // Across and Down in its own light years, 3.26156 to the parsec
+    const { galaxy: aside, composite: under } = frameWith({ galaxyAcross: 30, galaxyDown: -20 })
+    const [asideX, asideY] = place(aside, [0, 0, 0])
+    t.near('Across 30: its middle right of the hole, CSS pixels', asideX - under.holeX, 30 / 3.26156 / 30 * 0.4 * 1080, 0.01)
+    t.near('Down -20: its middle below the hole', asideY - under.holeY, -20 / 3.26156 / 30 * 0.4 * 1080, 0.01)
+    // Away as far as the camera stands from the hole halves its size, to the five figures the parsec is given in
+    const depth = place(face, [0, 0, 0])[2]
+    const { galaxy: behind } = frameWith({ galaxyAway: depth * 3.26156 })
+    t.near('Away by the camera\'s own distance: twice as far', place(behind, [0, 0, 0])[2] / depth, 2, 2e-5)
+    const [near_, far_] = [place(behind, [-edge, 0, 0]), place(behind, [edge, 0, 0])]
+    t.near('and half as wide, CSS pixels', Math.hypot(far_[0] - near_[0], far_[1] - near_[1]), 0.2 * 1080, 0.01)
     const { galaxy: tipped } = frameWith({ galaxyTilt: 90 })
     const spots = [0, 1, 2, 3, 4, 5].map(k => place(tipped, [edge * Math.cos(k), edge * Math.sin(k), 0]))
     t.near('Tilt 90: how far its rim stands off a line, CSS pixels', Math.max(...spots.map(spot => Math.abs(spot[1] - place(tipped, [0, 0, 0])[1]))), 0, 0.01)

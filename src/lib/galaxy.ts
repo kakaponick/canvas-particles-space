@@ -30,7 +30,7 @@
 import { turnOnto } from './camera_pose'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
 import type { SimulationSettings } from './simulation_presets'
-import { DEGREE, KPC_MYR_PER_KM_S } from './units'
+import { DEGREE, KPC_MYR_PER_KM_S, KPC_PER_KLY } from './units'
 
 /** The Milky Way's disc across, kiloparsecs, which Galaxy Size gives on the screen (Rix and Bovy 2013: some 30) */
 export const GALAXY_ACROSS = 30
@@ -139,8 +139,8 @@ interface HolePlace {
 }
 
 /**
- * Lays a frame's galaxy: at the main hole's place, Galaxy Size of the frame's short side across where the resting camera
- * sees the hole, turned by the time that has passed. `pose` and `pivot` are the camera's, `dt` the frame's seconds.
+ * Lays a frame's galaxy: at the main hole's place or Galaxy Across, Galaxy Down and Galaxy Away off it, Galaxy Size of
+ * the frame's short side across where the resting camera sees the hole, turned by the time that has passed. `pose` and `pivot` are the camera's, `dt` the frame's seconds.
  */
 export function layGalaxy (
   frame: GalaxyFrame, state: SimulationSettings, place: HolePlace, pose: ArrayLike<number>, pivot: number, shortSide: number, dt: number
@@ -158,8 +158,9 @@ export function layGalaxy (
   frame.middleY = place.vanishY
   const unit = state.galaxySize / 100 * shortSide / GALAXY_ACROSS * pivot / place.focal
   layGalaxyView(
-    frame.view, pose, pivot, place.holeWorldX, place.holeWorldY, place.holeWorldZ, unit, state.galaxyTilt * DEGREE,
-    state.galaxyNode * DEGREE, galaxyTurned(frame.clock, state.galaxyTurn)
+    frame.view, pose, pivot, place.holeWorldX + state.galaxyAcross * KPC_PER_KLY * unit,
+    place.holeWorldY + state.galaxyDown * KPC_PER_KLY * unit, place.holeWorldZ + state.galaxyAway * KPC_PER_KLY * unit, unit,
+    state.galaxyTilt * DEGREE, state.galaxyNode * DEGREE, galaxyTurned(frame.clock, state.galaxyTurn)
   )
   readSceneColor(frame.old, state.galaxyOld)
   readSceneColor(frame.young, state.galaxyYoung)

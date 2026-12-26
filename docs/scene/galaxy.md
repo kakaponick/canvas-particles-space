@@ -1,6 +1,6 @@
 # A spiral galaxy
 
-A body of the scene at the main hole's place, the Milky Way by its defaults: stars, gas and dust in closed form, lengths in kiloparsecs, times in millions of years. `src/lib/galaxy.ts` lays a frame's numbers (`layGalaxy`), `galaxy_shaders.ts` holds the programs, `galaxy_pass.ts` draws them. The header of `galaxy.ts` lists its simplifications.
+A body of the scene at the main hole's place, or off it by Across, Down and Away, the Milky Way by its defaults: stars, gas and dust in closed form, lengths in kiloparsecs (Across, Down and Away are set in thousands of light years), times in millions of years. `src/lib/galaxy.ts` lays a frame's numbers (`layGalaxy`), `galaxy_shaders.ts` holds the programs, `galaxy_pass.ts` draws them. The header of `galaxy.ts` lists its simplifications.
 
 ## Its passes hand the composite one layer
 
@@ -17,7 +17,7 @@ Reads: `GALAXY_COPIES`, the settings taken as they are; the camera's pose, which
 
 Changes with it: a setting the programs read joins `GALAXY_COPIES`, a row of `GALAXY_ROWS` and `send`; one the map is laid from is also written to `moved` in `layMap`, with `mapKey` and `moved` made one longer (a typed array drops a write past its end), or a frame shows the old map.
 
-Checked: `scripts/laws/galaxy.mjs` holds the size and the plane on the screen, and which setting lays which texture.
+Checked: `scripts/laws/galaxy.mjs` holds the size, the middle's place and the plane on the screen, and which setting lays which texture.
 
 Gated: at Brightness 0 `layGalaxy` returns after its clock and the pass draws nothing; its textures are made by the first frame that shows a galaxy: 171 MB of tiles and map, 2 MB of shade, two layers of half floats as large as the picture.
 
