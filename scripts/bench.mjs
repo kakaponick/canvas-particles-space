@@ -276,7 +276,7 @@ async function compare (labels, unit, digits, once) {
 async function openBrowser () {
   const profile = fs.mkdtempSync(path.join(temp, 'space-browser-'))
   const browser = spawn(findBrowser(), [
-    '--headless=new', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit',
+    '--headless=new', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit',
     '--window-size=1920,1080', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'
   ], { stdio: 'ignore' })
   let port

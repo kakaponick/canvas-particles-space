@@ -133,13 +133,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/land.mjs`, `scripts/turn.mjs`, `scripts/chrome.mjs` (the habit: docs/checks.md, "Landings
   take turns across the machine too").
 
-### A landing's laws killed at their limit beside another agent's survey of every core (2026-12-13)
-- Missing: a survey of the processor's threads (`lab.mjs sheet`, any script of worker threads) that lowers its
-  own priority as the laws do.
-- Where: `scripts/lab/sheet.mjs` (`share`), `scripts/laws.mjs` (`lowerPriority`); the habit, docs/checks.md
-  ("A check at below-normal priority"): a survey of many minutes on every core runs through
-  `node scripts/low.mjs node scripts/lab.mjs sheet ...`.
-
 ### A film's landing refused on one line of a friction log (2026-12-13)
 - Missing: the friction logs merged as a union of entries (`merge=union` in `.gitattributes`, or `land.mjs`
   keeping both sides of a log's conflict), so a log never stops a rebase.
@@ -149,7 +142,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 ### A build's stray file folded into a commit (2026-12-11)
 - Missing: `vite.config.js`, `vite.config.d.ts` and `*.tsbuildinfo` in `.gitignore`. Meanwhile: delete the
   strays before any commit, and read `git diff --stat master HEAD` before folding.
-- Where: `.gitignore`, CLAUDE.md's line on the strays.
+- Where: `.gitignore`.
 
 ### What a run under WSL printed, read after the run (2026-12-11)
 - Missing: the WSL runner of the entry below, its log kept on the Windows drive. Meanwhile a run's output goes

@@ -13,14 +13,21 @@
 // come, it rebases the branch on master (a conflict gives the ticket back and names the files), works out
 // what the change owes by the table of "Checking a change", a long check only where the code it reads is not
 // master's (land_owes.mjs), and runs each check
-// once, in three lanes side by side: the processor's (lint, then the build), the laws' (`pnpm test`
-// in the machine's threads but two, LAW_JOBS, which reads src/ itself and waits for no build) and the card's
-// (`lab.mjs shaders`, `mirrors`, `disc`, which take the card's turn themselves). Each runs against a limit set by its own runs in the log ("A check's limit"): past it, its
-// process tree is stopped and it fails as hung. The first check that fails ends the landing: its output is
-// printed and the ticket given back.
+// once on a rented pod, in three lanes side by side: the processor's (lint and the build, then the landing's own cases),
+// the laws' and the card's (`lab.mjs shaders`, `mirrors`, `disc`, which take turns at the pod's card).
+//
+// Nothing of a landing is computed on this machine (the operator, 26.12.2026). The pod is the one named `landing`, else
+// the shared pods in their queue (pod_queue.mjs). A pod ends minutes after its last command, so a landing raises
+// `landing` again, in what is left of the operator's yes to it (pod.mjs up --again), and it stands no longer than
+// landings need it. It is sent this worktree's tree, which stands at the rebased commit from before the checks to the
+// fast-forward; git, the push and every key stay here. A pod that is not there, ends or is lost in the middle has passed
+// nothing, and the landing is refused. The rows of the mirrors a pod's driver cannot hold (mirrors/on_linux.mjs) are
+// judged by nobody, and their check's line names them. Each check runs against a limit set by its own runs in the log
+// ("A check's limit"): past it, its process tree is stopped and it fails as hung. The first check that fails ends the
+// landing: its output is printed and the ticket given back.
 // Every check passing, the commit's message is given a paragraph of what each check printed and its seconds
-// (an older such paragraph replaced), master is fast-forwarded in the main checkout, `pnpm build` runs
-// there, the build's strays are deleted, and with --drop the worktree is dropped (worktree.mjs).
+// (an older such paragraph replaced), master is fast-forwarded in the main checkout, and with --drop the worktree is
+// dropped (worktree.mjs). The main checkout is not built: a pod builds the page it draws.
 //
 // Master moves under a landing only by hand, from a checkout older than this script: it is looked for every
 // few seconds and before the fast-forward, and the landing then rebases and checks again (three rounds at
@@ -29,10 +36,9 @@
 //
 // What the diff owes but a script cannot judge (a bench for a claim of a cheaper path, the step's text held
 // by step_hash or step_pair, gates.mjs for a gate, stills of what a change draws) is named, not run:
-// the agent has run those before asking. Lint's scripts of seconds (QUICK below: the films, the scene's kinds,
-// the step's parts, the docs' sizes and rot, the audit) run before the ticket is taken, so what they refuse is refused at once and
-// not after the wait in the queue; so does the look for a silent revert (land_reverts.mjs): a branch whose text puts
-// back what a landing on master replaced, outside its own commits, is refused, naming the files and the landings. Each check's output is kept in the temporary folder (its path is printed); a
+// the agent has run those before asking. Before the ticket is taken comes the look for a silent revert
+// (land_reverts.mjs): a branch whose text puts back what a landing on master replaced, outside its own commits, is
+// refused, naming the files and the landings. Each check's output is kept in the temporary folder (its path is printed); a
 // landing is stopped by its process tree (`taskkill /T /F /PID <pid>`, which it prints), never by
 // its command's words, which every agent's landing shares.
 //
@@ -40,13 +46,15 @@
 // its branch, when it was asked, taken and ended, landed or refused and why, and each check's seconds. A
 // landing whose process died is written by the waiter that skips it. SPACE_TURN_DIR gives a test its own
 // queue and logs; SPACE_LAND_CHECKS a JSON file of the checks a test runs instead ({ processor, card } as
-// stages of { name, argv, limit?, queueLimit? }, and `main` with `mainLimit?`, the main checkout's build).
+// stages of { name, argv, limit?, queueLimit? }).
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { look, runningFrom, shared, standing as podsUp } from './pod_queue.mjs'
+import { leftOf } from './pod_yes.mjs'
 import { LOGS, inQueue, logLine, readLog } from './turn.mjs'
 import { codeMoved, esbuildOf, labScripts, programsMoved, scriptsFrom, treeOf } from './land_owes.mjs'
 import { revertsSaid, silentReverts } from './land_reverts.mjs'
@@ -347,7 +355,6 @@ async function owed (from, to) {
     const programs = src && !run.has('lab.mjs shaders') ? await programsMoved(before, root, root, folder) : null
     if (programs) {
       owe('lab.mjs shaders', programs)
-      moved.set('lab.mjs shaders', ['--moved', from])
     }
 
     const names = lawModules()
@@ -443,35 +450,43 @@ function failure ({ name, output }) {
   return lines.length > TAIL ? [`(its last ${TAIL} lines)`, ...lines.slice(-TAIL)].join('\n') : output
 }
 
-// The processes a landing's laws take: the machine's threads but two, whatever else is busy. Every landing in the
-// queue waits for this run, so it takes the most of the machine, and it runs below normal priority as the work
-// beside it does. Counted from the threads idle over a second it took one on a loaded machine: C4's landing ran
-// `laws.mjs --jobs 1` for over an hour on 13.12.2026, two landings waiting behind it, beside two runs of the laws
-// and seven films' agents. A runner from before the laws shared the machine holds it to its own most, three
-const LAW_JOBS = Math.max(1, os.availableParallelism() - 2)
-
 const node = (...words) => [process.execPath, ...words]
+// The same on a pod, and the codes by which pod.mjs says that nothing was judged there (its header)
+let landing = null
+const raised = async name => {
+  if (!leftOf(name)) return false
+  console.log(`the pod ${name} is raised again`)
+  const up = spawn('bash', ['-c', `withsecret RUN_POD -- node scripts/pod.mjs up ${name} --again`], { cwd: root, stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true })
+  return await new Promise(resolve => { up.once('close', resolve); up.once('error', resolve) }) === 0
+}
+const answers = async pod => await look(pod, { keep: true }) !== null
+const landingPod = () => landing ??= (async () => {
+  const own = podsUp().find(pod => pod.name === 'landing')
+  if (own && await answers(own) || await raised('landing')) return 'landing'
+  if (!(await Promise.all(shared().map(answers))).includes(true)) await raised('shared')
+  return 'shared'
+})()
+const there = async (...words) => node('scripts/pod.mjs', 'run', '--pod', await landingPod(), '--no-page', '--', ...words)
+const script = (...words) => () => there('node', ...words)
+const UNJUDGED = [3, 75]
+const onPod = output => / on (\S+) ended with 0 /.exec(lastLine(output, line => line.startsWith('pod: ')) ?? '')?.[1]
+const byPod = says => output => `${says(output)}${onPod(output) ? `, on the pod ${onPod(output)}` : ''}`
 // The checks this script runs: what each runs, and the line of its output the commit's message carries
 const CHECKS = {
-  'pnpm lint': { argv: () => node('scripts/low.mjs', 'pnpm', 'lint'), says: () => 'clean, the audit in it' },
-  'land_cases.mjs': { argv: () => node('scripts/land_cases.mjs'), says: verdict },
-  'laws_cases.mjs': { argv: () => node('scripts/laws_cases.mjs'), says: verdict },
-  'pnpm build': { argv: () => node('scripts/low.mjs', 'pnpm', 'build'), says: () => 'clean' },
-  'pnpm test': {
-    argv: () => node('scripts/laws.mjs', '--jobs', String(LAW_JOBS)),
-    says: output => lastLine(output, line => /\blaws? holds?\b/.test(line)) ?? 'ended'
-  },
-  'lab.mjs shaders': { argv: words => node('scripts/lab.mjs', 'shaders', ...words), says: verdict },
-  'lab.mjs mirrors': { argv: words => node('scripts/lab.mjs', 'mirrors', ...words), says: verdict },
-  'lab.mjs disc': { argv: () => node('scripts/lab.mjs', 'disc'), says: verdict }
+  'pnpm lint': { argv: () => there('pnpm', 'lint'), says: byPod(() => 'clean, the audit in it') },
+  'land_cases.mjs': { argv: script('scripts/land_cases.mjs'), says: byPod(verdict) },
+  'laws_cases.mjs': { argv: script('scripts/laws_cases.mjs'), says: byPod(verdict) },
+  'pnpm build': { argv: () => there('pnpm', 'build'), says: byPod(() => 'clean') },
+  'pnpm test': { argv: script('scripts/laws.mjs'), says: byPod(output => lastLine(output, line => /\blaws? holds?\b/.test(line)) ?? 'ended') },
+  'lab.mjs shaders': { argv: words => there('node', 'scripts/lab.mjs', 'shaders', ...words), says: byPod(verdict) },
+  'lab.mjs mirrors': { argv: words => there('node', 'scripts/lab.mjs', 'mirrors', ...words), says: byPod(verdict) },
+  'lab.mjs disc': { argv: script('scripts/lab.mjs', 'disc'), says: byPod(verdict) }
 }
-// The lanes, each stages of checks run together: the processor's, the laws' and the card's, side by side. The laws
-// bundle src/ themselves and read no build: run after lint and the build, they held each landing some 40 s longer
-// than those took (land.mjs log, 16.12.2026: lint 14 to 37 s, the build 17 to 39 s, the laws 828 to 1296 s)
+// The lanes, each stages of checks run together, side by side
 const LANES = {
-  processor: [['pnpm lint'], ['pnpm build'], ['land_cases.mjs', 'laws_cases.mjs']],
+  processor: [['pnpm lint', 'pnpm build'], ['land_cases.mjs', 'laws_cases.mjs']],
   laws: [['pnpm test']],
-  card: [['lab.mjs shaders'], ['lab.mjs mirrors'], ['lab.mjs disc']]
+  card: [['lab.mjs shaders', 'lab.mjs mirrors', 'lab.mjs disc']]
 }
 
 // --- A check's limit ---
@@ -486,11 +501,11 @@ const LANES = {
 //
 // The limit is LIMIT_TIMES its longest successful run of its last LIMIT_RUNS in landings.jsonl, LIMIT_FLOOR at
 // least: their work alone (`work`, written from 13.12.2026 on) once the log holds LIMIT_HISTORY of them, their
-// whole seconds until then, a queue's wait and a run from before LAW_JOBS among them, which only widen it; and
+// whole seconds until then, a queue's wait among them, which only widens it; and
 // LIMIT_UNKNOWN for a check with under LIMIT_HISTORY runs. The successful runs of 12-13.12.2026 (63 landings),
 // whole seconds: lab.mjs shaders 190 to 290 s
 // as a rule, 1 119 s at most, most of that a wait behind an 896 s bench (its turn held 414 s at most); pnpm
-// test 260 to 420 s, 1 946 s on a loaded machine (4 797 s once, before LAW_JOBS); mirrors 151 to 295 s; disc
+// test 260 to 420 s, 1 946 s on a loaded machine; mirrors 151 to 295 s; disc
 // 52 to 391 s; lint, the audit and the builds 6 to 81 s, under LIMIT_FLOOR. Three times the longest leaves a
 // run twice as slow as the slowest yet seen its room; `node scripts/land.mjs limits` prints them as they stand.
 // QUEUE_LIMIT is twice the longest turn turns.jsonl had seen held (896 s, `bench.mjs passes` alone): a film
@@ -503,13 +518,11 @@ const LIMIT_HISTORY = 3
 const QUEUE_LIMIT = 30 * 60
 // How often a running check's clock is read
 const CLOCK_MS = 1000
-// The main checkout's build after the fast-forward, run against a limit as a check is, its runs kept as mainBuild
-const MAIN_BUILD = 'main build'
 
 // A check's limit in seconds and why, from the landings' records
 export function limitOf (name, records) {
   const all = records.flatMap(record => {
-    const run = name === MAIN_BUILD ? record.mainBuild : record.checks?.[name]
+    const run = record.checks?.[name]
     return run?.ok && Number.isFinite(run.seconds) ? [run] : []
   })
   // Its work alone once the log holds enough of it; until then every run's whole seconds
@@ -578,7 +591,7 @@ function runCheck ({ name, argv, says, limit, queueLimit = QUEUE_LIMIT }, folder
       const now = Date.now()
       const text = output.replaceAll('\r\n', '\n')
       const ok = code === 0 && !hung
-      resolve({ name, ok, hung, seconds: (now - began) / 1000, work: work(now) / 1000, file: out, output: text, says: ok ? says(text) : hung ?? `exit ${code}` })
+      resolve({ name, ok, hung, code, seconds: (now - began) / 1000, work: work(now) / 1000, file: out, output: text, says: ok ? says(text) : hung ?? `exit ${code}` })
     })
   })
 }
@@ -617,7 +630,10 @@ async function runChecks ({ run: owes, moved }, folder, ticket, halt) {
         const says = check.says ?? (() => 'clean')
         const running = runCheck({ name: check.name, argv, says, limit: check.limit, queueLimit: check.queueLimit }, folder, children)
         ticket.update({ children: [...children] })
-        const result = await running
+        let result = await running
+        if (UNJUDGED.includes(result.code) && !ended()) {
+          Object.assign(result, { hung: 'was judged by no pod', says: `no pod judged it (${lastLine(result.output, line => line.startsWith('pod: ')) ?? `exit ${result.code}`}): with a pod up (the pod-swarm skill, on the operator's yes), ask for the landing again` })
+        }
         ticket.update({ children: [...children] })
         if (!ended()) console.log(`${result.ok ? 'passed' : 'FAILED'}  ${result.name}  ${result.seconds.toFixed(0)} s: ${result.says}`)
         results.push(result)
@@ -635,6 +651,8 @@ async function runChecks ({ run: owes, moved }, folder, ticket, halt) {
     await Promise.all(Object.values(lanes).map(lane))
   } finally {
     clearInterval(watch)
+    // A check stopped here goes on at its pod, its place taken, until it is stopped there
+    if (ended() && !given) for (const id of runningFrom(root)) spawnSync(process.execPath, [path.join(root, 'scripts', 'pod.mjs'), 'stop', id], { cwd: root, timeout: 60e3, windowsHide: true })
   }
   // In the lanes' order, whatever order they ended in
   const order = Object.values(lanes).flat(2).map(check => check.name)
@@ -655,15 +673,7 @@ function messageWith (message, results, onto) {
 
 // --- A landing ---
 
-// Lint's scripts that take seconds and read the checkout alone, run before the ticket is taken; lint runs them
-// again on the rebased change
-const QUICK = [['scripts/films.mjs', 'check'], ['scripts/scene_kinds.mjs'], ['scripts/step_parts.mjs'], ['scripts/doc_sizes.mjs'], ['scripts/doc_rot.mjs'], ['.claude/skills/space-scene/scripts/audit.mjs']]
-function quickChecks () {
-  for (const argv of QUICK) {
-    if (!fs.existsSync(path.join(root, argv[0]))) continue
-    const run = spawnSync(process.execPath, argv, { cwd: root, encoding: 'utf8' })
-    if (run.status !== 0) throw new Error(`node ${argv.join(' ')} refuses the change, before it waits in the queue:\n${`${run.stdout}${run.stderr}`.trim()}\nFix what it names, commit and ask again.`)
-  }
+function judge () {
   const base = git(['merge-base', 'HEAD', 'master'])
   const head = git(['rev-parse', 'HEAD'])
   const reverts = silentReverts(base, head, root)
@@ -685,7 +695,8 @@ async function land ({ drop }) {
   if (dirty) throw new Error(`commit the work first; uncommitted:\n${dirty}`)
   if (tryGit(['merge-base', '--is-ancestor', 'HEAD', 'master']).status === 0) throw new Error(`${branch} holds nothing master does not`)
   deleteStrays(root)
-  quickChecks()
+  judge()
+  if (shared().length === 0 && !podsUp().some(pod => pod.name === 'landing') && !leftOf('landing') && !leftOf('shared')) throw new Error('no pod `landing` or `shared` is up and neither can be raised by a yes that holds, and every check of a landing runs on one: ask the operator for `landing` (the pod-swarm skill, steps 2 and 3)')
 
   const record = { branch, checkout: root, pid: process.pid, asked: at(Date.now()) }
   const ticket = takeTicket(record)
@@ -726,6 +737,7 @@ async function land ({ drop }) {
       const owes = await owed(onto, 'HEAD')
       printOwed(owes, `master ${short(onto)}`)
       record.base = onto
+      landing = null
       const halt = () => (git(['rev-parse', 'master']) !== onto ? 'master moved by hand under the landing' : null)
       const { results, failed, halted } = await runChecks(owes, folder, ticket, halt)
       for (const result of results) checks[result.name] = { seconds: Math.round(result.seconds), work: Math.round(result.work), ok: result.ok, round, ...(result.hung ? { hung: result.hung } : {}) }
@@ -769,28 +781,13 @@ async function land ({ drop }) {
       break
     }
 
-    // The main checkout's build, inside the landing, so the next waits for it
-    const began = Date.now()
     if (tryGit(['diff', '--quiet', record.base, record.landed, '--', 'pnpm-lock.yaml'], main).status !== 0) {
       execFileSync('pnpm install --offline --frozen-lockfile', { cwd: main, stdio: 'inherit', shell: true })
     }
-    const given = testChecks()
-    const argv = given?.main ?? node(path.join(main, 'scripts', 'low.mjs'), 'pnpm', 'build')
-    const limit = given?.mainLimit ?? limitOf(MAIN_BUILD, readLog(LANDINGS)).seconds
-    const stands = !given && unbuilt(changedFiles(record.base, record.landed))
-    const built = stands ? { ok: true } : await runCheck({ name: MAIN_BUILD, argv, says: () => 'clean', limit }, folder, new Set(), main)
-    deleteStrays(main)
-    if (!stands) record.mainBuild = { seconds: seconds(Date.now() - began), work: Math.round(built.work), ok: built.ok }
-    if (!built.ok) {
-      console.log(`\nthe main checkout's build FAILED after the landing (${built.says}; ${built.file}):\n${failure(built)}`)
-      process.exitCode = 1
-    } else {
-      console.log(stands ? 'the main checkout\'s dist/ stands: its build reads nothing this landing changed' : `the main checkout built in ${record.mainBuild.seconds} s`)
-      // A clean landing's outputs are in its commit message and landings.jsonl: its folder goes. A refused or
-      // failed one keeps its folder, whose outputs say why (some 400 of them stood in the temporary folder by
-      // 14.12.2026)
-      fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
-    }
+    // A clean landing's outputs are in its commit message and landings.jsonl: its folder goes. A refused or
+    // failed one keeps its folder, whose outputs say why (some 400 of them stood in the temporary folder by
+    // 14.12.2026)
+    fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
     logLine(LANDINGS, { ...record, ended: at(Date.now()), outcome: 'landed' })
   } finally {
     ticket.drop()
@@ -824,7 +821,7 @@ function who () {
 function limits () {
   const records = readLog(LANDINGS)
   console.log(`Each check's limit from ${records.length} landings of ${path.join(LOGS, LANDINGS)}; one wait for the machine's turn ${QUEUE_LIMIT} s at most`)
-  for (const name of [...Object.keys(CHECKS), MAIN_BUILD]) {
+  for (const name of Object.keys(CHECKS)) {
     const { seconds: limit, why } = limitOf(name, records)
     console.log(`  ${name.padEnd(16)} ${String(limit).padStart(5)} s  ${why}`)
   }
@@ -849,8 +846,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       const from = git(['merge-base', 'master', 'HEAD'])
       printOwed(await owed(from, null), `master's merge base ${short(from)}, the uncommitted files with it`)
     } else if (word === 'judge') {
-      quickChecks()
-      console.log('nothing refuses the branch before the queue: lint\'s quick scripts pass, and it undoes no landing')
+      judge()
+      console.log('nothing refuses the branch before the queue: it undoes no landing')
     } else if (word === 'who') who()
     else if (word === 'limits') limits()
     else if (word === 'log' && (rest.length === 0 || (rest[0] === '--hours' && Number(rest[1]) > 0))) log(rest.length ? Number(rest[1]) : 24)

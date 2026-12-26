@@ -1,8 +1,8 @@
 #!/bin/bash
 # The start of a rented pod that draws for this repository: scripts/pod.mjs rents it and hands it this file and
 # pod_run.sh. This process is the pod: as it ends, Runpod deletes the pod (restarts.terminateOnExit), with no key and
-# no network of the pod's own. It ends at POD_UNTIL (epoch seconds), after POD_IDLE seconds without a command, or a
-# minute after its start failed. The stages and the start's log are served on port 8080.
+# no network of the pod's own. It ends at POD_UNTIL (epoch seconds), after POD_IDLE seconds without a command (idle_limit),
+# or a minute after its start failed. The stages and the start's log are served on port 8080.
 W=/w
 mkdir -p $W/pub $W/at $W/dist /root/.ssh /run/sshd
 cd $W || exit 1
@@ -69,6 +69,8 @@ E
 
   stage repository
   git clone -q --bare --depth 1 "$REPO" repo.git || fail repository
+  # Its idle time is counted from here
+  touch used
   stage ready
   # The pod already takes commands while these two come
   encoder
@@ -102,10 +104,23 @@ E
   fi
 }
 
+# How long it may stand without a command: twice POD_IDLE before its first one, while its agents are briefed, and while a
+# result stands that nobody has fetched (pod.mjs marks a fetched one `taken`), whose client may have lost its connection
+idle_limit () {
+  local JOB ANY=
+  for JOB in jobs/*/; do
+    [ -d "$JOB" ] || continue
+    ANY=1
+    if [ -f "$JOB/code" ] && [ ! -f "$JOB/taken" ]; then ANY=; break; fi
+  done
+  if [ "$ANY" ]; then echo "$POD_IDLE"; else echo $((2 * POD_IDLE)); fi
+}
+
 get_ready > pub/start.log 2>&1 &
 while [ "$(date +%s)" -lt "$POD_UNTIL" ]; do
   if [ -f failed ]; then sleep 60; break; fi
-  if [ $(($(date +%s) - $(stat -c %Y used))) -gt "$POD_IDLE" ]; then stage "idle for $((POD_IDLE / 60)) min"; break; fi
+  IDLE=$(($(date +%s) - $(stat -c %Y used)))
+  if [ "$IDLE" -gt "$POD_IDLE" ] && [ "$IDLE" -gt "$(idle_limit)" ]; then stage "idle for $((IDLE / 60)) min"; break; fi
   sleep 5
 done
 stage end

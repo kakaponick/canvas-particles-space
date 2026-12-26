@@ -135,6 +135,9 @@
     pass.size += size
     if (timing || !readbackPasses.has(name.replace(/, 2 targets$/, ''))) return draw()
     timing = true
+    // One draw before the clock starts: the first after a wait also pays for the pass opened again and the card
+    // woken, more than eight cheap draws take, and a cheap pass read below 0
+    draw()
     waitForCard(gl)
     const start = performance.now()
     draw()

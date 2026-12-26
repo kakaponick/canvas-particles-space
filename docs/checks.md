@@ -126,26 +126,26 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   dev server a queued run loads. The code before a change is timed from a worktree of its own at that commit (`git
   worktree add --detach <path> <commit>`, `pnpm install --offline --frozen-lockfile`, `node scripts/screen.mjs dev`
   for a page of it), dropped after with `node scripts/worktree.mjs drop`.
-- **Agents at once are counted by the machine's bottleneck** (the operator, 14.12.2026): 2 to 3 running laws, each on
-  the card once, at its landing; a task that makes a check cheaper lands before those that wait for it. `queue.mjs print`
-  says who draws now and who waits, here and on the pods (`queue.mjs up`: the live page the operator is shown);
-  `turn.mjs waits` and `land.mjs log` sum the waits. A task cut among rented pods (the `pod-swarm` skill) is not held
-  to that count: its pieces are proved on the pods, and each comes to this machine only for `lab.mjs hlsl` and
-  its landing.
+- **Agents at once are counted by the bottleneck**, the pods (the operator, 14.12.2026): 2 to 3 running laws on each; a
+  task that makes a check cheaper lands before those that wait for it. `queue.mjs print` says who draws now and who
+  waits (`queue.mjs up`: the live page the operator is shown); `turn.mjs waits` and `land.mjs log` sum the waits. A
+  piece comes to this machine only for `lab.mjs hlsl`.
 - **The shared pods**: the rented pods named `shared`, `shared-2`, ... draw for every thread of this project through one
-  queue (`scripts/pod_queue.mjs`), and this machine's card draws a landing's checks alone.
-  - A script that draws sends itself there, called plainly from the checkout's root. The header of
+  queue (`scripts/pod_queue.mjs`), and count for it: this machine computes nothing but `lab.mjs hlsl`, whose compiler is
+  Windows' own.
+  - A script that draws, and `pnpm test`, sends itself there, called plainly from the checkout's root. The header of
     `scripts/pod_first.mjs` says what its line may name, how a file it reads goes along, and which exit codes are no
     check's answer. A piece with a pod of its own (`pod-swarm`) names it: `pod.mjs run --pod <pod> -- <command>`.
-  - `bench.mjs`, `step_pair.mjs`, laws, lint, a build and a script of your own are sent by hand: `node scripts/pod.mjs run
-    --pod shared --no-page -- <command>`, without `--no-page` for one that draws the page. Its header says what comes back:
-    a build there proves that it builds and leaves no `dist/` here. Lint there counts the docs against the master the pod
-    was raised at: a gain it names is read again by `node scripts/doc_rot.mjs` here.
+  - Every other check (`step_pair.mjs`, `step_hash.mjs`, the audit, lint, a build) and a script of your own are sent by
+    hand: `node scripts/pod.mjs run --pod shared --no-page -- <command>`, without `--no-page` for one that draws the page. Its header says what comes back:
+    a build there proves that it builds and leaves no `dist/` here.
   - A film of some length goes by hand too, to a pod of its own where the operator gave one: `node scripts/pod.mjs run
-    --pod <pod> --gl --stream -- node .claude/skills/space-scene/scripts/space.mjs render <film> <out.mp4>`.
+    --pod <pod> --gl -- node .claude/skills/space-scene/scripts/space.mjs render <film> <out.mp4>`.
   - Two runs held against each other, by bytes or by seconds, are drawn on one pod, one after the other.
-  - With no shared pod up a script that draws ends with 3 and the dispatcher asks for one (CLAUDE.md, "Delegating, and the
-    queue's dispatcher"); meanwhile what draws nothing goes on here. `down shared` and `down --all` end every thread's work there, so they wait for the operator's word.
+  - With no shared pod up a script that draws ends with 3: whoever needs it, a delegate too, raises it (`withsecret
+    RUN_POD -- node scripts/pod.mjs up shared --again`), and with no yes left the dispatcher asks for one (CLAUDE.md,
+    "Delegating, and the queue's dispatcher"); the work waits for it. `down shared` and `down --all`
+    end every thread's work there, so they wait for the operator's word.
 - **A check runs where what it reads moved** (`scripts/land_owes.mjs`): a landing compares the programs the
   renderer hands the driver, and the code each long check reaches without its comments, with master's. A word
   of the interface, a comment or a skill owes lint and at most the build. A new long check is owed
@@ -169,9 +169,5 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   onto master (`git diff <the commit before the oldest> HEAD -- <own files>`, applied with `git apply -3` on
   a new branch from master). An undo that is meant names the landing's hash in a commit message of the
   branch. `land.mjs judge` runs what refuses before the queue, landing nothing.
-- **A check at below-normal priority**, when the machine is loaded: `node scripts/low.mjs <command>`, as
-  `node scripts/low.mjs pnpm build`, runs it and all it starts below normal and exits with its status; cmd's
-  `start /belownormal /wait` hands back its own status, 0 when the check failed. `pnpm test` lowers itself,
-  so a survey of every core at normal priority starves a landing's laws: such a survey runs through `low.mjs`.
-  PowerShell's `>` and `2>` hand a running check's output to the file in blocks, its stderr at its end: a run
-  to be followed is redirected in Git Bash, or by `Start-Process -RedirectStandardOutput`.
+- **A run to be followed is redirected in Git Bash**, or by `Start-Process -RedirectStandardOutput`: PowerShell's
+  `>` and `2>` hand a running command's output to the file in blocks, its stderr at its end.

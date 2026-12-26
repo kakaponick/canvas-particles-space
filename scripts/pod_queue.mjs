@@ -98,6 +98,9 @@ export const look = (pod, { keep } = {}) => new Promise(resolve => {
   })
 })
 // What this machine wrote of a job as it started it (pod.mjs, run)
+export const jobsAt = pod => { try { return fs.readdirSync(path.join(folder(pod.name), 'jobs')).map(file => readJson(path.join(folder(pod.name), 'jobs', file))).filter(Boolean) } catch { return [] } }
+// The jobs this checkout sent in the last hours whose end nobody has heard
+export const runningFrom = top => standing().flatMap(jobsAt).filter(job => job.top === top && !job.followed && Date.now() - job.began < 3 * 3600e3).map(job => job.id)
 export const jobAt = (pod, id) => readJson(path.join(folder(pod.name), 'jobs', `${id}.json`))
 
 // ---- The line ----

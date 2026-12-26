@@ -11,8 +11,8 @@
 //   node scripts/lab.mjs units [--frames 30] [--set '<json>']
 //
 // Each command first names the card its browser draws on and ends in a line that begins VERDICT, which is
-// its answer; it exits 1 when the answer is no. The commands but hlsl and sheet run on a shared pod
-// (pod_first.mjs), by Vulkan, a landing's here, by Direct3D 11; either way the browser takes the card's turn (turn.mjs), as
+// its answer; it exits 1 when the answer is no. The commands but hlsl and sheet run on a pod
+// (pod_first.mjs), by Vulkan, a landing's too; the browser takes the card's turn (turn.mjs), as
 // the bench and the film server's previews do, so a slow start is a place in the queue.
 //
 // shaders builds every program the scene hands the driver: those startRendererPrograms starts, those the
@@ -221,6 +221,7 @@ import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { findBrowser, openBrowser } from './chrome.mjs'
+import { ON_LINUX } from './mirrors/on_linux.mjs'
 import { podFirst } from './pod_first.mjs'
 import { getReady, takeTurn } from './turn.mjs'
 import { programsOf, treeOf as treeAt } from './land_owes.mjs'
@@ -322,10 +323,6 @@ function tellShaders ({ programs, note, stood = 0 }) {
 const gapLine = ({ gap, gives, input, values }) =>
   `${short(gap)} in ${gives}: ${short(values[0])} against ${short(values[1])} at ${Object.entries(input).map(([name, value]) => `${name} ${short(value)}`).join(', ')}`
 
-// The rows that hold by Direct3D here and fall on a pod, by Vulkan and by OpenGL alike, their gaps 1.3 to 10 times what
-// they may be: the text stands, and the likely cause, not traced, is the Linux driver's own sines and arccosines. There
-// they are told and not judged; a landing judges them here. Any other row that falls there is a finding
-const ON_LINUX = ['clockHoles', 'neutronSeen', 'imageLeaving', 'neutronHeat', 'neutronLight']
 function tellMirrors (rows, { texts, widest }) {
   const broken = []
   const unjudged = []
@@ -347,7 +344,7 @@ function tellMirrors (rows, { texts, widest }) {
     else if (holds && row.waits) broken.push(`${row.name} (it holds: take its wait for ${row.waits} away)`)
     else if (row.waits) waiting.push(`${row.name} for ${row.waits}`)
   }
-  const waits = `${waiting.length > 0 ? `; ${waiting.length} wait${waiting.length === 1 ? 's' : ''}: ${waiting.join(', ')}` : ''}${unjudged.length > 0 ? `; not judged on this driver, judged at the landing: ${unjudged.join(', ')}` : ''}`
+  const waits = `${waiting.length > 0 ? `; ${waiting.length} wait${waiting.length === 1 ? 's' : ''}: ${waiting.join(', ')}` : ''}${unjudged.length > 0 ? `; not judged on this driver: ${unjudged.join(', ')}` : ''}`
   if (broken.length > 0) {
     console.log(`VERDICT ${broken.length} of ${rows.length} mirrors ${broken.length === 1 ? 'does' : 'do'} not stand: ${broken.join(', ')}${waits}`)
     return false
@@ -754,7 +751,7 @@ if (!['shaders', 'mirrors', 'step', 'disc', 'units', 'seek', 'hlsl', 'sheet'].in
 }
 // hlsl and sheet draw nothing
 if (!['hlsl', 'sheet'].includes(command)) {
-  podFirst(import.meta.url, { page: false, tied: rest.includes('--moved') ? 'a pod holds no commit but the one sent: leave --moved out, and every program is built there' : undefined })
+  podFirst(import.meta.url, { page: false })
 }
 
 let ok = false

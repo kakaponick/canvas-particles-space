@@ -26,8 +26,8 @@ them.
   rules cost you, or a defect the operator sends back that you could have caught, leaves its habit beside the
   tool, knob or doc it is about, and what is still missing as an entry there, in the task's commit; a change
   that builds an entry's missing piece deletes it.
-- **The operator's yes, in the current conversation**, before a rented machine (a Runpod pod; what for, hours
-  and dollars named, as `pod-swarm` and `film-voice` say) and before a download
+- **The operator's yes, in the current conversation**, before a rented machine (a Runpod pod, `--again` aside; what
+  for, hours and dollars named, as `pod-swarm` and `film-voice` say) and before a download
   over a gigabyte (a model, a dataset, a library's snapshots: the internet goes through a phone; its size
   named). A plan leaves such a fetch out and lists it, with its size, among what is left.
 - **Defects are fixed in the task**: a bug, a broken check, a reviewer's blocker or major found while making
@@ -63,14 +63,14 @@ Cutting, briefing, proving and landing pieces is `pod-swarm`'s (steps 1, 4, 5 an
 - **Delegate a piece** that can run beside your own work, as many at once as "Agents at once" (`docs/checks.md`) says.
 - **The operator's interrupt stops your delegates** and their commands in line, not a job a pod runs: send each on,
   told what to send again and what to `follow`.
-- **Rendering on this machine's card is forbidden** (the operator, 26.12.2026), a landing's checks aside: `space.mjs`
-  and the scripts that draw send themselves to the rented pods' queue; benches, laws and lint are sent ("The shared
-  pods" there). The dispatcher
+- **Nothing is computed on this machine** (the operator, 26.12.2026): `space.mjs`, `pnpm test` and the scripts
+  that draw send themselves to the rented pods' queue; every other check, a build and your own scripts are sent ("The
+  shared pods" there). The dispatcher
   1. before its thread's first job, a delegate's too, runs `node scripts/queue.mjs up` and gives `preview_open`
      the address, `reuseExistingTab: false`;
-  2. asks the operator for a shared pod when none is up, and for the next (`shared-2`) when a job would outlast
-     the pod (`pod.mjs status`) or `pod.mjs waits --hours 1` gives a median wait over a minute (`pod-swarm`,
-     step 2);
+  2. raises a shared pod a job needs (`pod.mjs up shared --again`); no yes left, asks the operator for one, and for
+     the next (`shared-2`) when a job would outlast the pod (`pod.mjs status`) or `pod.mjs waits --hours 1` gives a
+     median wait over a minute (`pod-swarm`, step 2);
   3. asks for a pod of its own for a search of hundreds of stills or a long film;
   4. ends its own thread's jobs nobody needs: on a pod by `pod.mjs stop <job>`, since a job outlives its command here,
      in line by killing the command.
@@ -165,9 +165,6 @@ too. Every change keeps them:
 
 **The parts of the scene**: before a change to one, read the one file of `docs/scene/` that its row of
 `docs/scene.md`'s table names. A law a change settles is written there, replacing the text it replaces.
-
-`pnpm build` (`tsc -b`) leaves stray `vite.config.js`, `vite.config.d.ts` and `*.tsbuildinfo` in the root:
-delete them.
 
 ## Driving the scene as an agent
 

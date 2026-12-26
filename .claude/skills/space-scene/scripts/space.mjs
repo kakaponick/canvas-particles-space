@@ -199,7 +199,7 @@ try {
   console.error(error.message)
   process.exit(2)
 }
-if (['preview', 'still', 'render'].includes(command)) podFirst(import.meta.url, { stream: command === 'render' })
+if (['preview', 'still', 'render'].includes(command)) podFirst(import.meta.url)
 
 const server = spawn(process.execPath, [path.join(root, 'mcp', 'space_mcp.mjs')], { cwd: root, stdio: ['pipe', 'pipe', 'inherit'] })
 const waiting = new Map()

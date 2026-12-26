@@ -173,7 +173,7 @@ export function takeAway (file) {
 }
 // Whether a line `say` was told means its job is in the machine's queue: a wait begun (told once, at its start)
 // or a file left behind taken away while it still waits. land.mjs holds a check's clock while it waits so
-const QUEUED = [/^waiting for .*: (one check or film at a time on this machine|nothing starts beside a measurement)$/, /: taken away$/]
+const QUEUED = [/^waiting for .*: (one check or film at a time on this machine|nothing starts beside a measurement)$/, /: taken away$/, /^pod: waiting for a place on the shared pods: /]
 export const inQueue = line => QUEUED.some(said => said.test(line))
 const LEFT = `untouched for ${STALE_MS / 1000} s while its number runs: a process killed without giving it back, its number since handed by the system to another`
 
@@ -324,8 +324,8 @@ const seconds = since => ((Date.now() - since) / 1000).toFixed(1)
 // Waits until no other job holds the turn and no earlier waiter is owed it, takes it and returns what gives it
 // back. `say` is told once, when there is a wait, who is being waited for, and once more when the turn has
 // come. `alone` is a measurement's turn: it also waits until no job is getting ready
-// Rendering on this machine's card is forbidden (CLAUDE.md): it draws a landing's checks, which land.mjs starts under
-// SPACE_HERE=1. A pod, which is Linux, draws whatever is run there
+// Nothing is drawn on this machine's card (CLAUDE.md), but under SPACE_HERE=1. A pod, which is Linux, draws whatever is run
+// there
 function mayDraw () {
   if (process.env.SPACE_HERE || process.platform === 'linux') return
   const why = 'nothing drawn: rendering on the card of this machine is forbidden. Run it on a pod: node scripts/pod.mjs run --pod shared -- <command>'

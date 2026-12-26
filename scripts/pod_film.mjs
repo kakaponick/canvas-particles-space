@@ -19,6 +19,7 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
+import { findFfmpeg } from './ffmpeg.mjs'
 import { isShared } from './pod_queue.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -40,14 +41,8 @@ if (!film || !out?.endsWith('.mp4')) {
   process.exit(2)
 }
 
-function findFfmpeg () {
-  const exe = process.platform === 'win32' ? '.exe' : ''
-  const found = process.env.SPACE_FFMPEG ?? [path.join(os.homedir(), '.space-film'), ...(process.env.PATH ?? '').split(path.delimiter)]
-    .map(dir => path.join(dir, `ffmpeg${exe}`)).find(file => fs.existsSync(file))
-  if (!found) throw new Error('No ffmpeg to join the parts: set SPACE_FFMPEG, or put it in ~/.space-film or on the PATH')
-  return found
-}
 const ffmpeg = findFfmpeg()
+if (!ffmpeg) throw new Error('No ffmpeg to join the parts: set SPACE_FFMPEG, or put it in ~/.space-film or on the PATH')
 
 function podsUp () {
   const dir = process.env.SPACE_POD_DIR ?? path.join(os.homedir(), '.canvas-particles-space', 'pods')
@@ -123,7 +118,7 @@ async function render (name, job) {
   // Detached, a part has a folder of its own there; on a pod of this film's own SPACE_TURN_HELD lets it draw beside the
   // others, with no turn between them
   const line = isShared(name) ? 'shared' : name
-  const sent = (sends.get(line) ?? Promise.resolve()).then(() => pod('run', '--pod', name, '--detach', '--stream', '--', ...(isShared(name) ? [] : ['env', 'SPACE_TURN_HELD=1']), 'node', SPACE, 'render', job.source, job.out, named.quality ?? 'medium'))
+  const sent = (sends.get(line) ?? Promise.resolve()).then(() => pod('run', '--pod', name, '--detach', '--', ...(isShared(name) ? [] : ['env', 'SPACE_TURN_HELD=1']), 'node', SPACE, 'render', job.source, job.out, named.quality ?? 'medium'))
   sends.set(line, sent)
   const { code: refused, said: order } = await sent
   const id = /^(\S+) runs on /m.exec(order)?.[1]

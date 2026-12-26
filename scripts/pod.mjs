@@ -1,8 +1,9 @@
 // Rented machines with a card each: the agents write here, and the pods count, compile and draw. The `pod-swarm` skill
 // says how a task is cut among them.
 //
-//   withsecret RUN_POD -- node scripts/pod.mjs up [<pod>...] [--hours 3] [--rate 1] [--budget 2] [--wait 15] [--idle 30] [--card <name>,...] [--encoder] [--dry]
-//   node scripts/pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--gl] [--stream] [--with <path>]... [--back <folder>]... -- <command...>
+//   withsecret RUN_POD -- node scripts/pod.mjs up [<pod>...] [--hours 3] [--rate 1] [--budget 2] [--wait 15] [--idle 5] [--card <name>,...] [--cpus 4] [--encoder] [--dry]
+//   withsecret RUN_POD -- node scripts/pod.mjs up <pod>... --again        a pod that ended, in what is left of its yes
+//   node scripts/pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--gl] [--with <path>]... [--back <folder>]... -- <command...>
 //   node scripts/pod.mjs follow <job>        its output from the start, and what it wrote brought back
 //   node scripts/pod.mjs stop <job>
 //   node scripts/pod.mjs status              every pod that is up, its load, its jobs, its dollars, and who waits for a place
@@ -14,10 +15,13 @@
 // shared evenly). The first card free is taken, the cheapest first, Secure and Community alike, looked for once a minute
 // for --wait minutes; a pod whose Chrome does not see its card is deleted and the next card tried. A pod ends by itself:
 // at its last moment (--hours, or sooner where its dollars at its card's price run out), or after --idle minutes without
-// a command. Runpod deletes it as its main process ends, and stops it a few minutes past its last moment should that
-// process hang. --dry shows the cards, the limits and the request, and rents nothing. --card takes only cards whose names
-// hold one of the words given ("RTX 5090,RTX PRO 6000 Blackwell"); --encoder waits for the card's own encoder too, two
-// minutes at most past ready, and drops a pod whose host gives none.
+// a command, twice that before its first one and while a result stands that nobody fetched. The next pod is ready in a
+// minute or two, so an idle one is ended rather than kept: --again orders one more by the same yes (pod_yes.mjs), to the
+// same last moment and for the dollars left. Runpod deletes a pod as its main process ends, and stops it a few minutes past
+// its last moment should that process hang. --dry shows the cards, the limits and the request, and rents nothing. --card takes only cards whose names
+// hold one of the words given ("RTX 5090,RTX PRO 6000 Blackwell"); --cpus takes only machines with so many processors
+// for it; --encoder waits for the card's own encoder too, two minutes at most past ready, and drops a pod whose host
+// gives none.
 //
 // `--pod shared`, or no --pod while a shared pod is up, gives the command to the line for all of them (pod_queue.mjs),
 // `--pod shared-2` too; `waiting for a place` says it stands there. A pod of another name is its task's own and takes
@@ -35,13 +39,14 @@
 // there, once for each state of its sources; --no-page for a command that draws no page (a law, the lab), --bare for
 // one that needs no packages of the repository either (Python, with numpy, scipy, numba, sympy and mpmath). Chrome
 // draws there by Vulkan, which builds every program of the scene in seconds. --gl is for a film of some length: OpenGL
-// compiles for a minute at each new state of the shaders, then draws a full field twice as fast. --stream takes the
-// films (.mp4) its line names while they are encoded; pod_film.mjs renders one film on several pods so. It exits
-// with the command's own code, but for two: 3 when nothing came of it on a pod (none is up or answers, the tree did not go
-// over, the pod ended in the middle), so it is run again on another, and 75 when the connection was lost and the job may
-// still run there: `follow` takes it up. The host is another's machine: a secret never goes there.
+// compiles for a minute at each new state of the shaders, then draws a full field twice as fast. A film that
+// `space.mjs render` makes comes here while it is encoded, is whole here as its render ends, and is laid out with its index
+// at the start; pod_film.mjs renders one film on several pods. It exits with the command's own code, but for two: 3 when
+// nothing came of it on a pod (none is up or answers, the tree did not go over, the pod ended in the middle), so it is run
+// again on another, and 75 when the connection was lost and the job may still run there: `follow` takes it up. The host is
+// another's machine: a secret never goes there.
 //
-// lab.mjs mirrors judges every row there but the ones the Linux driver cannot hold (ON_LINUX of lab.mjs).
+// lab.mjs mirrors judges every row there but the ones the Linux driver cannot hold (scripts/mirrors/on_linux.mjs).
 import './net_ipv4.mjs'
 import { Buffer } from 'node:buffer'
 import { spawn, spawnSync } from 'node:child_process'
@@ -52,7 +57,10 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { api, deletePod, get } from './drama3_pod.mjs'
+import { findFfmpeg } from './ffmpeg.mjs'
+import { alive } from './turn.mjs'
 import { ROOM, folder, isGone, isShared, jobAt, keyFile, logJob, login, look, quoted, readJson, rootOf, slashes, sshOptions, standing, takePlace, tickets, waits } from './pod_queue.mjs'
+import { addPod, allOf, endPod, giveYes, leftOf } from './pod_yes.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const PREFIX = 'cps-lab-'
@@ -108,12 +116,12 @@ async function offers (rate, names = []) {
 
 const script = name => Buffer.from(fs.readFileSync(path.join(HERE, name), 'utf8').replace(/\r\n/g, '\n')).toString('base64')
 
-function request (name, offer, until, idle, publicKey) {
+function request (name, offer, until, idle, publicKey, cpus) {
   return {
     name: PREFIX + name,
     image: 'python:3.12',
     cloud: offer.cloud,
-    gpu: { id: offer.id, count: 1, minVcpuCountPerGpu: 4 },
+    gpu: { id: offer.id, count: 1, minVcpuCountPerGpu: cpus },
     disk: 40,
     ports: ['22/tcp', '8080/http'],
     // The container's end is the pod's deletion, and the stop is Runpod's own clock behind it
@@ -167,7 +175,16 @@ async function up (words) {
   if (names.length === 0) names.push('main')
   if (new Set(names).size < names.length) throw new Error('two pods of one name')
   names.forEach(folder)
-  const { hours = 3, rate = 1, budget = 2, wait = 15, idle = 30, card = '', encoder, dry } = options(words, { hours: Number, rate: Number, budget: Number, wait: Number, idle: Number, card: String, encoder: Boolean, dry: Boolean })
+  if (words.includes('--again')) {
+    if (words.length > 1) throw new Error('up <pod>... --again takes the hours, the dollars and the cards of the yes the pod was raised by, and no other word')
+    return raiseAll(names, names.map(name => {
+      const left = leftOf(name)
+      if (!left) throw new Error(`${name}: nothing is left of a yes to it, so the operator is asked for one`)
+      say(`${name}: at most $${left.spent.toFixed(2)} of its $${left.of.toFixed(2)} spent; it stands until ${moscow(left.until)} at the latest, or ${left.idle} min without a command`)
+      return left
+    }))
+  }
+  const { hours = 3, rate = 1, budget = 2, wait = 15, idle = 5, card = '', cpus = 4, encoder, dry } = options(words, { cpus: Number, hours: Number, rate: Number, budget: Number, wait: Number, idle: Number, card: String, encoder: Boolean, dry: Boolean })
   const cards = card.split(',').map(name => name.trim()).filter(Boolean)
   const share = budget / names.length
   const list = await offers(rate, cards)
@@ -180,17 +197,32 @@ async function up (words) {
       say(`${name}: ${checked.status === 0 ? 'reads as bash' : checked.stderr || checked.error?.message}`)
     }
     const offer = inStock[0] ?? list[0]
-    const body = request(names[0], offer, Date.now() + Math.min(hours, share / offer.price) * 3600e3, idle, '<the public key>')
+    const body = request(names[0], offer, Date.now() + Math.min(hours, share / offer.price) * 3600e3, idle, '<the public key>', cpus)
     for (const name of ['START_B64', 'RUN_B64']) body.env[name] = `<${body.env[name].length} characters>`
     console.log(JSON.stringify(body, null, 1))
     return
   }
+  await raiseAll(names, names.map(() => ({ hours, rate, cards, cpus, encoder, budget: share, wait, idle })))
+}
+
+// Two agents may want one pod again at the same moment: the second is told that it is being raised
+function claim (name) {
+  const file = path.join(folder(name), 'raising')
+  fs.mkdirSync(folder(name), { recursive: true })
+  const other = Number(readJson(file))
+  if (other > 0 && other !== process.pid && alive(other)) throw new Error(`up already: ${name} is being raised by process ${other}`)
+  fs.writeFileSync(file, String(process.pid))
+  process.on('exit', () => fs.rmSync(file, { force: true }))
+}
+
+async function raiseAll (names, yeses) {
+  names.forEach(claim)
   const standingThere = (await onAccount()).filter(pod => names.includes(pod.name.slice(PREFIX.length)))
   if (standingThere.length > 0) throw new Error(`up already: ${standingThere.map(pod => pod.name.slice(PREFIX.length)).join(', ')} (pod.mjs status, pod.mjs down <pod>)`)
   // An interrupted run leaves no pod half raised
   const drops = new Set()
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { void Promise.allSettled([...drops].map(drop => drop())).finally(() => process.exit(1)) })
-  const raised = await Promise.allSettled(names.map(name => raise(name, { hours, rate, cards, encoder, budget: share, wait, idle }, drops)))
+  const raised = await Promise.allSettled(names.map((name, at) => raise(name, yeses[at], drops)))
   raised.forEach((one, at) => { if (one.status === 'rejected') say(`${names[at]}: ${one.reason.message}`) })
   const ready = names.filter((_, at) => raised[at].value === true)
   say(`${ready.length} of ${names.length} up${ready.length > 0 ? `: ${ready.join(', ')}` : ''}`)
@@ -198,16 +230,18 @@ async function up (words) {
 }
 
 // One pod from the first card free to its ready stage; true once it takes commands, false when no card came
-async function raise (named, { hours, rate, cards, encoder, budget, wait, idle }, drops) {
+async function raise (named, yes, drops) {
+  const { hours, rate, cards, cpus, encoder, budget, wait, idle } = yes
   const tell = line => say(`${named}: ${line}`)
   const key = keyFile(named)
   fs.mkdirSync(folder(named), { recursive: true })
   for (const old of [key, `${key}.pub`, ...['known_hosts', 'pod.json', 'sent.json', 'silent'].map(file => path.join(folder(named), file))]) fs.rmSync(old, { force: true })
   const made = spawnSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', PREFIX + named, '-f', key], { encoding: 'utf8' })
   if (made.status !== 0) throw new Error(`ssh-keygen: ${made.error?.message ?? made.stderr}`)
+  if (!yes.pods) giveYes(named, { ...yes, until: Date.now() + hours * 3600e3 + wait * 60e3 })
   // What the pods dropped on the way cost comes out of the same dollars
   let lost = 0
-  const untilOf = offer => Date.now() + Math.min(hours, (budget - lost) / offer.price) * 3600e3
+  const untilOf = offer => Math.min(yes.until ?? Infinity, Date.now() + Math.min(hours, (budget - lost) / offer.price) * 3600e3)
   const refused = new Set()
   const tried = new Set()
   let pod = null
@@ -215,6 +249,7 @@ async function raise (named, { hours, rate, cards, encoder, budget, wait, idle }
   const drop = async () => {
     if (!pod) return
     await deletePod(pod.id)
+    endPod(named, pod.id)
     lost += spent(pod)
     tell(`${pod.id} deleted, about $${spent(pod).toFixed(3)}`)
     pod = null
@@ -226,10 +261,11 @@ async function raise (named, { hours, rate, cards, encoder, budget, wait, idle }
         const which = `${offer.id} ${offer.cloud}`
         if (offer.stock === 'NONE' || refused.has(which)) continue
         const until = untilOf(offer)
-        if (until - Date.now() < 10 * 60e3) throw new Error(`$${(budget - lost).toFixed(2)} of the budget is left, under ten minutes of ${which}`)
+        if (until - Date.now() < 10 * 60e3) throw new Error(`$${(budget - lost).toFixed(2)} and ${Math.round(((yes.until ?? Infinity) - Date.now()) / 60e3)} min are left, under ten minutes of ${which}`)
         try {
-          const answer = await api('POST', '/v2/pods', request(named, offer, until, idle, fs.readFileSync(`${key}.pub`, 'utf8').trim()))
-          pod = { name: named, id: answer.id, card: offer.id, cloud: offer.cloud, rate: Number(answer.cost) || offer.price, created: Date.now(), until }
+          const answer = await api('POST', '/v2/pods', request(named, offer, until, idle, fs.readFileSync(`${key}.pub`, 'utf8').trim(), cpus))
+          pod = { name: named, id: answer.id, card: offer.id, cloud: offer.cloud, rate: Number(answer.cost) || offer.price, created: Date.now(), until, idle }
+          addPod(named, pod)
         } catch (error) {
           // Gone between the catalogue and the order; anything else is the request's own fault, told once a card
           if (!/no longer any instances/.test(error.message)) { tell(`${which}: ${error.message}`); refused.add(which) }
@@ -279,15 +315,21 @@ async function down (words) {
   for (const name of names) {
     if (there.some(pod => pod.name === PREFIX + name)) continue
     const pod = readJson(path.join(folder(name), 'pod.json'))
+    if (pod) endPod(name, pod.id)
     if (pod) say(`${PREFIX + name} (${pod.id}) had ended by itself: at most $${Math.min(spent(pod), (pod.until - pod.created) / 3600e3 * pod.rate).toFixed(2)} on ${pod.card}`)
     fs.rmSync(path.join(folder(name), 'pod.json'), { force: true })
   }
   for (const { id, name } of there) {
     await deletePod(id)
+    endPod(name.slice(PREFIX.length), id)
     const state = path.join(folder(name.slice(PREFIX.length)), 'pod.json')
     const pod = readJson(state)
     say(`${name} (${id}) deleted${pod?.id === id ? `, ${((Date.now() - pod.created) / 60e3).toFixed(0)} min on ${pod.card}, about $${spent(pod).toFixed(2)}` : ''}`)
     fs.rmSync(state, { force: true })
+  }
+  for (const name of new Set([...names, ...there.map(pod => pod.name.slice(PREFIX.length))])) {
+    const sum = allOf(name)
+    if (sum?.pods > 1) say(`${name}: ${sum.pods} machines by one yes, ${sum.minutes.toFixed(0)} min and at most $${sum.dollars.toFixed(2)} in all`)
   }
   const left = await chosen()
   say(`${there.length === 0 ? 'no pod was up; ' : ''}pods left: ${left.length}${all ? '' : ' of those'}; balance $${(await balance()).toFixed(2)}, counted minutes late`)
@@ -319,13 +361,15 @@ function git (args, { cwd, env } = {}) {
 // The working tree as a commit, written beside the checkout's own index, and the push of it: nothing of the checkout's
 // branch or index moves. Its parents are commits the pod holds (its clone's, the last sent and the last of this
 // checkout), by which git knows what is there already: a commit with none goes over whole, 11 MB in 80 s on a phone
+const baseOf = top => git(['merge-base', 'HEAD', 'master'], { cwd: top })
 function send (pod, top, { id, folder: name }, extra) {
   const index = path.join(os.tmpdir(), `pod-index-${process.pid}`)
   const env = { GIT_INDEX_FILE: index }
   const sentFile = path.join(folder(pod.name), 'sent.json')
   const sent = readJson(sentFile) ?? {}
   const checkout = name.split('.')[0]
-  const parents = [...new Set([pod.head, sent.last, sent[checkout]])].filter(commit => commit && spawnSync('git', ['cat-file', '-e', `${commit}^{commit}`], { cwd: top }).status === 0)
+  // The commit the branch left master at goes along: a check holds the change against it (SPACE_BASE)
+  const parents = [...new Set([baseOf(top), pod.head, sent.last, sent[checkout]])].filter(commit => commit && spawnSync('git', ['cat-file', '-e', `${commit}^{commit}`], { cwd: top }).status === 0)
   try {
     fs.copyFileSync(path.resolve(top, git(['rev-parse', '--git-path', 'index'], { cwd: top })), index)
     git(['add', '-A'], { cwd: top, env })
@@ -348,7 +392,8 @@ const listen = (pod, command, take) => new Promise(resolve => {
 // An error that says by its code what to do with the command (the header)
 const fault = (exit, message) => Object.assign(new Error(message), { exit })
 const lostLine = (pod, job) => fault(75, `the connection was lost, and ${job.id} may still run: pod.mjs follow ${job.id} takes it up while ${pod.name} stands`)
-const ended = (pod, job) => fault(3, `${pod.name} has ended, and ${job.id} with it: run the command again`)
+const RAISE = pod => `raise it in what is left of its yes: withsecret RUN_POD -- node scripts/pod.mjs up ${pod.name} --again`
+const ended = (pod, job) => fault(3, `${pod.name} has ended, and ${job.id} with it: run the command again (${RAISE(pod)})`)
 async function read (pod, job, command) {
   for (const from = Date.now(); ;) {
     const parts = []
@@ -380,7 +425,7 @@ async function fetchNew (pod, job, taken = []) {
     const into = path.join(job.top, file)
     const film = taken.find(one => one.file === file)
     if (film && (await read(pod, job, `sha1sum < ${quoted(`${at}/new/${file}`)}`)).toString('utf8').startsWith(film.sha)) {
-      fs.renameSync(film.into, into)
+      settle(film.into, into)
       continue
     }
     fs.mkdirSync(path.dirname(into), { recursive: true })
@@ -395,15 +440,47 @@ async function fetchNew (pod, job, taken = []) {
       if (await isGone(pod)) throw ended(pod, job)
       throw lostLine(pod, job)
     }
-    fs.renameSync(half, into)
+    if (filmsOf(job.line).includes(file)) settle(half, into)
+    else fs.renameSync(half, into)
   }
+  for (const film of taken) fs.rmSync(film.into, { force: true })
   return wanted.map(({ file }) => file)
+}
+
+// The films a line makes, which come here as they are encoded: what `space.mjs render` writes. Another .mp4 of a line is
+// read by it, and goes over
+function filmsOf (line) {
+  const at = line.findIndex((word, index) => word === 'render' && /(^|\/)space\.mjs$/.test(line[index - 1] ?? ''))
+  return at < 0 ? [] : line.slice(at + 1).filter(word => word.endsWith('.mp4'))
+}
+// The box that says a film is in fragments stands in its first bytes
+const FRAGMENTED = 'mvex'
+const HEAD_BYTES = 4096
+// A film in its place: one that came in fragments is laid out with one index at its start, its picture and sound as they
+// were encoded, since a player finds its length and its moments by that index
+function settle (come, into) {
+  const head = Buffer.alloc(HEAD_BYTES)
+  const file = fs.openSync(come, 'r')
+  fs.readSync(file, head, 0, HEAD_BYTES, 0)
+  fs.closeSync(file)
+  if (!head.includes(FRAGMENTED)) return fs.renameSync(come, into)
+  const ffmpeg = findFfmpeg()
+  const whole = `${into}.whole`
+  const laid = ffmpeg ? spawnSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-i', come, '-map', '0', '-c', 'copy', '-movflags', '+faststart', '-f', 'mp4', whole], { encoding: 'utf8' }) : null
+  if (laid?.status === 0) {
+    fs.renameSync(whole, into)
+    fs.rmSync(come)
+    return
+  }
+  fs.rmSync(whole, { force: true })
+  fs.renameSync(come, into)
+  console.error(`pod: ${path.basename(into)} is left in fragments, ${ffmpeg ? `since ffmpeg could not lay it out: ${(laid.stderr || laid.error?.message || '').trim().slice(0, 300)}` : 'since no ffmpeg is here to lay it out (SPACE_FFMPEG, ~/.space-film or the PATH)'}`)
 }
 
 // A film taken as it is encoded, into `<film>.part` beside its place: on a card's encoder its file only grows
 // (SPACE_STREAM in mcp/local_encoder.cjs), so by the last frame all but the last fragment is here. Answers the hash of
-// what came; a file that was written another way (Chrome lays its index at the start) comes out with another hash than
-// the pod's, and is fetched whole
+// what came: with another than the pod's, the film is fetched whole. So is one that is not in fragments, of which nothing
+// is taken before its end (Chrome moves what it wrote to lay the index at the start)
 async function takeAsWritten (pod, job, file) {
   const at = quoted(`${rootOf(pod)}/at/${job.folder}/${file}`)
   const pid = `${rootOf(pod)}/jobs/${job.id}/pid`
@@ -414,7 +491,7 @@ async function takeAsWritten (pod, job, file) {
   let come = 0
   let lostAt = null
   for (;;) {
-    const code = await listen(pod, `P=$(cat ${pid}); until [ ${at}.part -nt ${pid} ] || [ ${at} -nt ${pid} ]; do kill -0 $P 2> /dev/null || exit 0; sleep 0.3; done; F=${at}; [ -e $F.part ] && F=$F.part; exec tail -s 0.2 --pid=$P -c +${come + 1} -f $F`, part => {
+    const code = await listen(pod, `P=$(cat ${pid}); while :; do F=${at}; [ -e $F.part ] && F=$F.part; [ $F -nt ${pid} ] && head -c ${HEAD_BYTES} $F | grep -q ${FRAGMENTED} && break; kill -0 $P 2> /dev/null || exit 0; sleep 0.3; done; exec tail -s 0.2 --pid=$P -c +${come + 1} -f $F`, part => {
       come += part.length
       lostAt = null
       hash.update(part)
@@ -433,7 +510,7 @@ async function takeAsWritten (pod, job, file) {
 // taken up at the byte it stopped at
 async function attend (pod, job) {
   const at = `${rootOf(pod)}/jobs/${job.id}`
-  const films = job.stream ? job.line.filter(word => word.endsWith('.mp4')).map(file => takeAsWritten(pod, job, file)) : []
+  const films = filmsOf(job.line).map(file => takeAsWritten(pod, job, file))
   let heard = 0
   let lostAt = null
   for (;;) {
@@ -451,23 +528,27 @@ async function attend (pod, job) {
   // A job killed from outside (the pod's memory ran out, pod.mjs stop) left no code
   const [code, since] = (await read(pod, job, `cat ${at}/code 2> /dev/null && stat -c %Y ${at}/code || echo killed`)).toString('utf8').trim().split('\n')
   const back = code === 'killed' ? [] : await fetchNew(pod, job, await Promise.all(films))
-  fs.writeFileSync(path.join(folder(pod.name), 'jobs', `${job.id}.json`), JSON.stringify({ ...job, followed: true }))
+  fs.writeFileSync(path.join(folder(pod.name), 'jobs', `${job.id}.json`), JSON.stringify({ ...job, followed: true, ended: Date.now() }))
+  // Fetched, it holds the pod no longer (pod_start.sh, idle_limit), and what was fetched is taken off its disk. Nobody
+  // waits for the mark: without it the pod stands some minutes more
+  spawn('ssh', [...sshOptions(pod), login(pod), `touch ${at}/taken && rm -rf ${at}/new`], { stdio: 'ignore', detached: true, windowsHide: true }).unref()
   logJob(pod, job, since ? Math.max(job.began, Number(since) * 1000) : Date.now(), code)
   console.error(`pod: ${job.id} on ${pod.name} ${code === 'killed' ? 'was killed' : `ended with ${code}`} after ${((Date.now() - job.began) / 1000).toFixed(1)} s${back.length > 0 ? `, brought back ${back.join(', ')}` : ''}`)
   process.exitCode = code === 'killed' ? 137 : Number(code)
 }
 
 async function run (words) {
-  const { with: extra = [], back = [], gl, stream, bare, 'no-page': pageless, detach, pod: name = process.env.SPACE_POD } = options(words, { with: Array, back: Array, gl: Boolean, stream: Boolean, bare: Boolean, 'no-page': Boolean, detach: Boolean, pod: String })
+  const { with: extra = [], back = [], gl, bare, 'no-page': pageless, detach, pod: name = process.env.SPACE_POD } = options(words, { with: Array, back: Array, gl: Boolean, bare: Boolean, 'no-page': Boolean, detach: Boolean, pod: String })
   if (words[0] === '--') words.shift()
-  if (words.length === 0) throw new Error('pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--gl] [--stream] [--with <path>]... [--back <folder>]... -- <command...>')
+  if (words.length === 0) throw new Error('pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--gl] [--with <path>]... [--back <folder>]... -- <command...>')
   const top = path.resolve(git(['rev-parse', '--show-toplevel'], { cwd: process.cwd() }))
   if (path.resolve(process.cwd()).toLowerCase() !== top.toLowerCase()) throw new Error(`run it from the checkout's root, ${top}`)
   // A path is told as git and the pod tell it; a word of JSON is no path
   const line = words.map(word => /[\\/]/.test(word) && !/\s|^[{["]/.test(word) ? slashes(word).replace(/^(\.\/)+(?=.)/, '') : word)
   const isHere = word => { try { return fs.statSync(path.join(top, word)).isFile() } catch { return false } }
   // A film being made is not sent, though its last render lies in its place
-  const files = line.filter(word => !word.startsWith('-') && !path.isAbsolute(word) && !(stream && word.endsWith('.mp4')) && isHere(word))
+  const films = filmsOf(line)
+  const files = line.filter(word => !word.startsWith('-') && !path.isAbsolute(word) && !films.includes(word) && isHere(word))
   const ignored = [...new Set([...files, ...extra.map(slashes)])].filter(file => spawnSync('git', ['check-ignore', '-q', '--', file], { cwd: top }).status === 0)
   const checkout = path.basename(top).replace(/[^\w.-]/g, '-')
   const asked = Date.now()
@@ -481,19 +562,19 @@ async function run (words) {
     return
   }
   const id = `${checkout.replace(/^canvas-particles-space-?/, '') || 'main'}-${Date.now().toString(36).slice(-6)}`
-  // The commands of one folder follow one another there (pod_run.sh): one that would wait for another of its checkout, its
-  // place taken meanwhile, has a folder of its own
+  // Beside another command of its checkout it has a folder of its own there; where this machine does not know of the other,
+  // pod_run.sh finds the folder taken
   const beside = place && [...place.told.running.map(one => one.job), ...place.coming].some(one => one?.folder === checkout)
-  const job = { id, folder: detach || beside ? `${checkout}.${id}` : checkout, top, line, back: back.map(slashes), stream, session, asked, began: Date.now() }
+  const job = { id, folder: detach || beside ? `${checkout}.${id}` : checkout, top, line, back: back.map(slashes), session, asked, began: Date.now() }
   try {
     let commit
     try {
       commit = send(pod, top, job, ignored)
     } catch (error) {
-      throw fault(3, `the tree did not go to ${pod.name}: ${error.message}`)
+      throw fault(3, await isGone(pod) ? `${pod.name} has ended; ${RAISE(pod)}` : `the tree did not go to ${pod.name}: ${error.message}`)
     }
     const at = `${rootOf(pod)}/jobs/${id}`
-    const env = [`POD_ROOT=${rootOf(pod)}`, `POD_GL=${gl ? 1 : 0}`, `POD_BACK=${job.back.join(' ')}`, `SPACE_STREAM=${stream ? 1 : 0}`, 'SPACE_HERE=1']
+    const env = [`POD_ROOT=${rootOf(pod)}`, `POD_GL=${gl ? 1 : 0}`, `POD_BACK=${job.back.join(' ')}`, `SPACE_STREAM=${films.length > 0 ? 1 : 0}`, 'SPACE_HERE=1', `SPACE_BASE=${baseOf(top)}`]
     const inner = ['env', ...env, 'bash', `${at}/run.sh`, job.folder, commit, bare ? 'bare' : pageless ? 'packages' : 'page', ...line].map(quoted).join(' ')
     // Written before it runs: whoever looks at the pod reads there whose job it is. What runs it goes along, so a pod raised
     // from another checkout runs it as this one says
@@ -538,7 +619,8 @@ async function status () {
   if (all.length === 0) return say('no pod is up')
   const looks = await Promise.all(all.map(look))
   all.forEach((pod, index) => {
-    say(`${pod.name} (${pod.id}): ${pod.card.replace(/^NVIDIA (GeForce )?/, '')}, ${pod.cloud.toLowerCase()}, $${pod.rate}/h, about $${spent(pod).toFixed(2)} so far, until ${moscow(pod.until)} (sooner when idle)`)
+    const sum = allOf(pod.name)
+    say(`${pod.name} (${pod.id}): ${pod.card.replace(/^NVIDIA (GeForce )?/, '')}, ${pod.cloud.toLowerCase()}, $${pod.rate}/h, about $${spent(pod).toFixed(2)} so far${sum?.pods > 1 ? `, at most $${sum.dollars.toFixed(2)} with those of its yes before it` : ''}, until ${moscow(pod.until)}${pod.idle ? `, or ${pod.idle} min without a command` : ' (sooner when idle)'}`)
     const told = looks[index]
     if (!told) {
       console.log('the pod does not answer; a pod that was idle has ended by itself')

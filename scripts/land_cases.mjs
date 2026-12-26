@@ -58,7 +58,8 @@ async function told ({ name, file, at, puts, owes }, folder) {
     return right ? null : `${name} (${file}) owes ${owed.join(', ') || 'nothing'} where it should owe ${want.join(', ')}`
   } finally {
     // The junction goes first: a removal that walked it would empty the checkout's node_modules
-    fs.rmdirSync(modules)
+    if (process.platform === 'win32') fs.rmdirSync(modules)
+    else fs.unlinkSync(modules)
   }
 }
 

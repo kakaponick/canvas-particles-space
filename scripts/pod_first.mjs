@@ -1,5 +1,5 @@
-// A script that draws sends itself to the rented cards (pod_queue.mjs): whoever calls it writes the line as if it drew here,
-// and this machine's card draws a landing's checks alone.
+// A script that draws or counts sends itself to the rented pods (pod_queue.mjs): whoever calls it writes the line as if it
+// ran here, and this machine computes nothing.
 //
 //   podFirst(import.meta.url)          before the script takes the turn or looks for a built page
 //
@@ -8,7 +8,7 @@
 // ended in the middle, or the line cannot go there; the message says which and what to do), and 75, the connection was lost
 // and the job may still run (the message says how to take it up).
 //
-// SPACE_HERE=1 lets a script draw where it stands: land.mjs gives it to its checks, and pod.mjs to all it runs on a pod.
+// SPACE_HERE=1 lets a script run where it stands: pod.mjs gives it to all it runs on a pod.
 // A line goes to a pod from the checkout's root, its files inside the checkout. What a file of the line reads in its turn
 // goes along only where git does not ignore it: name another by SPACE_POD_WITH=<path>,<path>. A build, a browser or a way of
 // drawing of this machine (SPACE_DIST, SPACE_WAY, ...) cannot go: another state of the page is drawn from a checkout of it.
@@ -34,8 +34,8 @@ const isIgnoredFolder = word => {
 }
 
 // `page`: whether the script draws the built page; `back`: the folders it writes into that its line does not name;
-// `stream`: whether the films its line names are what it makes; `tied`: why this line cannot leave this machine
-export function podFirst (script, { page = true, back = [], stream = false, tied } = {}) {
+// `tied`: why this line cannot leave this machine
+export function podFirst (script, { page = true, back = [], tied } = {}) {
   if (process.env.SPACE_HERE || process.platform === 'linux') return
   const refuse = why => {
     console.error(`nothing drawn: ${why}`)
@@ -43,7 +43,7 @@ export function podFirst (script, { page = true, back = [], stream = false, tied
   }
   if (tied) refuse(tied)
   const own = OF_THIS_MACHINE.find(name => process.env[name])
-  if (own) refuse(`${own} names what is this machine's alone, and its card draws only a landing's checks: draw another state of the page from a checkout of it`)
+  if (own) refuse(`${own} names what is this machine's alone, where nothing is drawn: draw another state of the page from a checkout of it`)
   if (path.relative(ROOT, process.cwd()) !== '') refuse(`run it from the checkout's root, ${ROOT}`)
   const words = process.argv.slice(2).map(word => path.isAbsolute(word) ? path.relative(ROOT, word) || '.' : word)
   const outside = words.find(word => path.isAbsolute(word) || /^\.\.([\\/]|$)/.test(word))
@@ -52,11 +52,11 @@ export function podFirst (script, { page = true, back = [], stream = false, tied
   if (unsent) refuse(`${unsent} is a folder git ignores, which is not sent: name its files`)
   const extra = (process.env.SPACE_POD_WITH ?? '').split(',').filter(Boolean)
   const { status, error } = spawnSync(process.execPath, [
-    path.join(HERE, 'pod.mjs'), 'run', '--pod', 'shared', ...(page ? [] : ['--no-page']), ...(stream ? ['--stream'] : []),
+    path.join(HERE, 'pod.mjs'), 'run', '--pod', 'shared', ...(page ? [] : ['--no-page']),
     ...back.flatMap(one => ['--back', one]), ...extra.flatMap(one => ['--with', one]),
     '--', 'node', slashes(path.relative(ROOT, fileURLToPath(script))), ...words
   ], { stdio: 'inherit' })
   if (error) throw error
-  if (status === NOTHING) refuse('no shared pod took it. The agent the operator talks to raises one on the operator\'s yes (the pod-swarm skill, steps 2 and 3); then run this again')
+  if (status === NOTHING) refuse('no shared pod took it. Raise one while its yes lasts: `withsecret RUN_POD -- node scripts/pod.mjs up shared --again`; with no yes left the agent the operator talks to asks for one (the pod-swarm skill, steps 2 and 3); then run this again')
   process.exit(status ?? 1)
 }

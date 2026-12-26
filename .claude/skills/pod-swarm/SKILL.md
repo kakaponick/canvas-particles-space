@@ -20,7 +20,7 @@ ends takes with it only what was not brought back: its running jobs, and a `--de
 | Tracers, stills, previews, a film's render, 4K too (once the pod's `stages.txt` says `the card's encoder`, two minutes after `ready`) | pod |
 | What a change costs a frame (`bench.mjs`), two texts of the step compared (`step_pair.mjs`): both states on one pod, an RTX 3070 (`up --card 3070`), whose numbers the ledgers hold | pod |
 | What Direct3D's compiler makes of a shader (`lab.mjs hlsl`, which draws nothing) | here |
-| The checks a landing owes, the landing | here, once a piece |
+| The checks a landing owes, sent there by `land.mjs`, once a piece | pod |
 
 ## 1. Cut the task
 
@@ -33,6 +33,8 @@ Write the pieces down, each with the files it changes, the check that says it is
   yourself with `run --pod <pod> --detach`, one a pod, then `follow <job>` each in the background.
 - A pod carries up to three pieces: they compute side by side and take turns at its card. A piece that runs every law
   over and over has a pod to itself (a pod may have as few as 4 processors; `up` prints how many it got).
+- With no shared pod up, add a pod named `landing` to the plan: `land.mjs` runs a landing's checks on it, else on a
+  shared pod, never on a piece's own, and raises it again by its yes.
 - The number of pods is the operator's; when they gave none, propose one in step 2. Where the task falls into fewer
   pieces, plan fewer pods and say why.
 
@@ -48,17 +50,17 @@ the dearest $/h; with less, say how long one lasts at that rate. Ask with `AskUs
 none.
 
 The yes covers those numbers; more pods, hours or dollars are asked for anew. Done when the operator has picked a plan;
-on none, what draws nothing is done here and the rest waits.
+on none, the computing waits.
 
 ## 3. Raise the pods
 
-The same command without `--dry`, in the background. Name a pod after its piece (lowercase, digits, dashes); a name `up`
-calls up already is another agent's, so take another. The names `shared`, `shared-2`,
-... are for a pod the operator wants for every thread (`docs/checks.md`, "The shared pods"). `up` exits 3 when a pod got no
-card: that piece shares a pod that is up, or, where it draws nothing, works here.
+Write the briefs of step 4 first, since a pod costs the same while nothing runs on it. Then the same command without
+`--dry`, in the background. Name a pod after its piece (lowercase, digits, dashes); a name `up` calls up already is
+another agent's, so take another. The names `shared`, `shared-2`, ... are for a pod the operator wants for every thread
+(`docs/checks.md`, "The shared pods"). `up` exits 3 when a pod got no card: that piece shares a pod that is up, or waits.
 
 Done when the command has ended (it may look for a card for `--wait` minutes) with `<n> of <m> up`, and every piece has
-a pod that is up, whose last moment its output tells, or a place here.
+a pod that is up, whose last moment its output tells, or waits for one.
 
 ## 4. Hand out the pieces
 
@@ -74,13 +76,18 @@ Start with `git merge --ff-only <commit>`; `git log -1` then shows it.
 
 Your pod is <pod>, up until <hh:mm> МСК. From your worktree's root, in the background:
   node scripts/pod.mjs run --pod <pod> [--no-page | --bare] [--detach] -- <command>
-Every command of the piece goes by that line, the scripts that draw too: called plainly, they go to a shared pod. The
-script's header says what goes over and what comes back. A --detach job brings nothing back until you `follow` it: do so
-before you end. Prove the piece there as you write it: laws, shaders, mirrors, tracers, references. This machine's card
-draws nothing of yours: rendering on it is forbidden.
-I alone raise and end pods. If `run` says no pod is up, names other pods, or cannot reach yours twice, commit, end your
-turn and make that your first line: the work moves neither here nor to another pod by itself. Secrets stay on this
-machine.
+Every command of the piece goes by that line, `pnpm test` and the scripts that draw too: called plainly, they go to a
+shared pod. The script's header says what goes over and what comes back. `follow` a --detach job in the background as soon
+as it is sent: what it wrote goes with the pod, ten minutes after the job ends. Prove the piece there as you write it:
+laws, lint, builds, shaders, mirrors, tracers, references. Nothing of the piece is computed on this machine but
+`lab.mjs hlsl`.
+A pod ends after five minutes without a command. If `run` says yours has ended, says no pod is up or names other pods,
+raise it once your next command is ready, in the background:
+  withsecret RUN_POD -- node scripts/pod.mjs up <pod> --again
+`up already` means another delegate has raised it: send your command again in two minutes. It spends what is left of the
+operator's yes and no more; I raise and end pods in every other way. If nothing is left of the yes, no card comes, or
+`run` cannot reach yours twice, commit, end your turn and make that your first line: the work moves neither here nor to
+another pod by itself. Secrets stay on this machine.
 Commit on your branch; I land it. Report the numbers that prove the piece, the stills to look at by path, and what of
 the tool failed, as it printed it.
 ```
@@ -95,22 +102,21 @@ proved and every job of it followed; a shared pod stays up until the operator's 
 scripts/pod.mjs status` names the jobs nobody followed, and answers the operator's "what is going on" with the jobs
 running and the dollars so far.
 
-A pod that ends early (its dollars, half an hour without a command) is raised again with `up <pod> --hours <h> --rate
-<$/h> --budget <$>`, all three given: the agreed dollars less what every pod has cost and may still cost. Its lost jobs
-are run again. With no dollars left its piece is named as not finished.
+A pod that ended by itself is raised by `up <pod> --again` by whoever has the next command for it, its delegate or you,
+and its lost jobs are run again. With nothing left of the yes its piece is named as not finished.
 
 Done when every piece is proved, or named as failed with its reason.
 
 ## 6. Bring it home
 
-1. `withsecret RUN_POD -- node scripts/pod.mjs down <every pod you raised but a shared one>` ends with `pods left: 0 of
-   those`. Anything else is the first line of your answer: the pod's id, and that it is to be deleted in Runpod's console
+1. `withsecret RUN_POD -- node scripts/pod.mjs down <every pod you raised but a shared one and landing>` ends with
+   `pods left: 0 of those`. Anything else is the first line of your answer: the pod's id, and that it is to be deleted in Runpod's console
    now. A shared one left up is named in the report with its last moment.
-2. Land the common part first, then the pieces one
-   after another (`node scripts/land.mjs --drop`, from each piece's worktree), each piece rid of the common commit by
-   `git rebase --onto master <common commit>`.
+2. Land the common part first, then the pieces one after another (`node scripts/land.mjs --drop`, from each piece's
+   worktree), each piece rid of the common commit by `git rebase --onto master <common commit>`; then `down landing`,
+   unless `land.mjs who` names another's.
 3. Report: the pieces, each with its result; the pods, each with card, cloud, $/h, minutes and dollars (one that got no
-   card with what `up` says its dropped tries cost, one that ended by itself with an estimate, called that); the balance,
+   card with what `up` says its dropped tries cost, one that ended by itself with an estimate, called that; one raised again with the sum `down` prints); the balance,
    which Runpod counts minutes late; what stayed unchecked.
 
 Done when every piece is landed or named as not landed with its reason, none of your pods is left but a shared one, and

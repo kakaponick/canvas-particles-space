@@ -6,7 +6,7 @@
 //
 // A doc says what holds now; how it got there is the commit's. Each check holds one way the docs took history in:
 // - A counter is a sum over the docs that may not rise above the base's, the commit this branch left master at
-//   (`git merge-base HEAD master`): the dates and the package ids in the rule docs, the paragraphs of docs/scene/
+//   (`git merge-base HEAD master`; a pod, which has no master of ours, is told it by SPACE_BASE): the dates and the package ids in the rule docs, the paragraphs of docs/scene/
 //   over 600 characters, the lines of prose in a ledger's **Now**. A sum, so text moved between docs counts as
 //   before, and nobody is asked to cut another's text: only what the change itself adds is refused.
 // - A word of the operator that was lifted is named nowhere (LIFTED): its traces in the docs and the code are
@@ -107,7 +107,7 @@ const read = file => (fs.existsSync(path.join(root, file)) ? fs.readFileSync(pat
 
 // What a change gained over the base, by counter: only the files it touched are read at both
 function counters () {
-  const base = tryGit(['merge-base', 'HEAD', 'master'])?.trim()
+  const base = process.env.SPACE_BASE ?? tryGit(['merge-base', 'HEAD', 'master'])?.trim()
   if (!base) return { base: null, results: [] }
   const lines = args => (tryGit(args) ?? '').split('\n').map(line => line.trim()).filter(Boolean)
   const touched = [...new Set([...lines(['diff', '--name-only', base]), ...lines(['ls-files', '--others', '--exclude-standard'])])].filter(isAgentDoc)
@@ -137,7 +137,7 @@ function counters () {
 
 function sums () {
   const docs = agentDocs()
-  const base = tryGit(['merge-base', 'HEAD', 'master'])?.trim()
+  const base = process.env.SPACE_BASE ?? tryGit(['merge-base', 'HEAD', 'master'])?.trim()
   const atBase = base ? (tryGit(['ls-tree', '-r', '--name-only', base]) ?? '').split('\n').map(line => line.trim()).filter(isAgentDoc) : []
   for (const counter of COUNTERS) {
     const now = docs.filter(counter.of).reduce((sum, file) => sum + counter.items(read(file)).length, 0)

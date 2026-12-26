@@ -2,11 +2,11 @@
 # One command of a checkout, on the pod (scripts/pod.mjs, `run`):
 #   run.sh <folder> <commit> <page | packages | bare> <command...>
 # The folder is laid out at the commit just pushed; its packages are installed where the lock file moved and its page is
-# built where the page's sources did, as the third word asks; the command runs in it. Commands of one folder follow one
-# another; those of several run side by side, and what draws takes the pod's own turn at the card (turn.mjs). What the
-# command wrote in scratch/ or a folder of POD_BACK, or its line names, is copied into the job's own new/ beside its output,
-# for the client to fetch: the next command of the folder may lay it out anew before that. A folder made for one job alone
-# (named by it) is taken away after it.
+# built where the page's sources did, as the third word asks; the command runs in it. Commands run side by side: one whose
+# folder is taken makes its own, and what draws takes the pod's own turn at the card (turn.mjs). What the command wrote in
+# scratch/ or a folder of POD_BACK, or its line names, is copied into the job's own new/ beside its output, for the client
+# to fetch: the next command of the folder may lay it out anew before that. A folder made for one job alone (named by it)
+# is taken away after it.
 W=${POD_ROOT:-/w}
 NAME=$1 COMMIT=$2 NEEDS=$3
 shift 3
@@ -25,19 +25,28 @@ export PATH=$PATH:/usr/local/bin
 # The pod's clock of idle time stands while a command runs
 (while kill -0 $$ 2> /dev/null; do touch "$W/used"; sleep 20; done) > /dev/null 2>&1 &
 exec 9> "$AT.lock"
-flock -n 9 || { echo "pod: another command of $NAME is running, waiting for it"; flock 9; }
+flock -n 9 || { NAME=$NAME.$(basename "$JOB"); AT=$W/at/$NAME; exec 9> "$AT.lock"; flock 9; }
 
 [ -d "$AT" ] || git -C "$W/repo.git" worktree add -q --detach "$AT" "$COMMIT" || exit 90
 cd "$AT" || exit 90
 git checkout -qf --detach "$COMMIT" && git clean -fdq || exit 90
 
+# The packages of one lock file are installed once on a pod, and every folder's node_modules points there: a copy in each
+# folder (330 MB) had filled a pod's disk
 if [ "$NEEDS" != bare ]; then
-  LOCK=$(git rev-parse "$COMMIT:pnpm-lock.yaml")
-  if [ "$(cat node_modules/.pod-lock 2> /dev/null)" != "$LOCK" ]; then
+  M=$W/modules/$(git rev-parse "$COMMIT:pnpm-lock.yaml")
+  mkdir -p "$W/modules"
+  exec 7> "$M.lock"
+  flock 7
+  if [ ! -f "$M/ready" ]; then
     echo "pod: installing the packages"
-    pnpm install --frozen-lockfile > "$AT.log" 2>&1 || { tail -20 "$AT.log"; exit 91; }
-    echo "$LOCK" > node_modules/.pod-lock
+    mkdir -p "$M"
+    for FILE in package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc patches; do [ -e "$FILE" ] && cp -r "$FILE" "$M/"; done
+    (cd "$M" && pnpm install --frozen-lockfile) > "$AT.log" 2>&1 || { tail -20 "$AT.log"; exit 91; }
+    touch "$M/ready"
   fi
+  exec 7>&-
+  if [ ! -L node_modules ]; then rm -rf node_modules && ln -s "$M/node_modules" node_modules; fi
 fi
 
 # A page is built once for each state of what it is built from, and shared by the folders that hold that state
@@ -52,6 +61,8 @@ if [ "$NEEDS" = page ]; then
     mv "$W/dist/$KEY.new" "$W/dist/$KEY"
   fi
   exec 8>&-
+  touch "$W/dist/$KEY"
+  find "$W/dist" -mindepth 1 -maxdepth 1 -type d -mmin +120 -exec rm -rf {} +
   export SPACE_DIST=$W/dist/$KEY
 fi
 

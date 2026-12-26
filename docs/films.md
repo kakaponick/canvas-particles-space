@@ -115,7 +115,7 @@ audio file under it). Each takes a film as JSON (`film`) or a script (`script`, 
 given as paths are read by the server. The page draws through `window.space.film`, which also answers in the
 console of any page opened with `?agent`.
 
-- **It serves this machine's `dist/`**, so run `pnpm build` after changing the page. It keeps one browser
+- **It serves the `dist/` beside it**, on a pod the page built from the tree sent there. It keeps one browser
   (headless Chrome, or Electron where it encodes outside the browser), driven over its DevTools socket; the client
   speaks JSON-RPC lines on stdio.
 - **What only reads a film is answered from Node** (`mcp/film_reader.mjs`: guide, describe, check): the sources bundled

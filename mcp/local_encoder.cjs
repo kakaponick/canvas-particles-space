@@ -43,9 +43,11 @@ window.spaceEncoder = {
         // from sRGB (primaries 1, transfer 13, matrix 1)
         '-bsf:v', 'h264_metadata=colour_primaries=1:transfer_characteristics=13:matrix_coefficients=1:video_full_range_flag=0',
         // No longer than the film, whatever the sound's length, and with its index at the start. A film taken away as it is
-        // encoded (SPACE_STREAM, pod.mjs --stream) is written in fragments, each with an index of its own: the file only
-        // grows, where the one index is laid at the start by moving all that was written
-        '-t', String(job.duration), '-movflags', process.env.SPACE_STREAM === '1' ? '+frag_keyframe+empty_moov+default_base_moof' : '+faststart',
+        // encoded (SPACE_STREAM, pod.mjs) is written in fragments, each with an index of its own: the file only grows,
+        // where the one index is laid at the start by moving all that was written. The header waits for the first
+        // fragment (delay_moov): written before it (empty_moov), it holds no edit list, and the picture stands two
+        // frames later than its sound
+        '-t', String(job.duration), '-movflags', process.env.SPACE_STREAM === '1' ? '+frag_keyframe+delay_moov+default_base_moof' : '+faststart',
         '-f', 'mp4', job.path
       ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true })
       child.stderr.on('data', chunk => { said += chunk })

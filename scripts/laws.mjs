@@ -77,6 +77,7 @@ import process from 'node:process'
 import { fork } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { podFirst } from './pod_first.mjs'
 import { KEPT, heldAt, keep, keptFile, keptRun, openWork, readsOf, recordReads, subjectKeys, sweepKept, tellWork, workRead } from './laws_kept.mjs'
 
 // The subjects, a file of scripts/laws/ each by its name, in the order their laws are printed
@@ -631,6 +632,7 @@ async function run () {
 if (process.argv[2] === '--worker') await work(process.argv[3])
 else {
   const { jobs } = asked(process.argv.slice(2))
+  podFirst(import.meta.url, { page: false })
   enterRuns(jobs)
   await run()
 }
