@@ -388,7 +388,7 @@ function pairInPage () {
     if (made.bytes < bytes) {
       for (const buffer of made.buffers) {
         gl.bindBuffer(gl.COPY_WRITE_BUFFER, buffer)
-        gl.bufferData(gl.COPY_WRITE_BUFFER, bytes, gl.DYNAMIC_COPY)
+        gl.bufferData(gl.COPY_WRITE_BUFFER, bytes, gl.STATIC_COPY)
       }
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, null)
       made.bytes = bytes

@@ -85,13 +85,18 @@ export function copyBytes (gl: WebGL2RenderingContext, from: WebGLBuffer | null,
   gl.bindBuffer(gl.COPY_WRITE_BUFFER, null)
 }
 
+// A buffer the card alone writes and reads (a transform feedback's, a copy's) is hinted STATIC_COPY, whose memory is the
+// card's: hinted DYNAMIC_COPY it lay in the machine's under Vulkan (ANGLE's GetPreferredMemoryType), and every step read
+// and wrote each particle's record over the bus (a still of the defaults 2.3 s against 0.55, RTX 3070). Direct3D 11 takes
+// the two hints for one
+//
 // A buffer of at least `bytes` bytes for a copy: the one given when it is large enough, or a new one
 export function copyBuffer (gl: WebGL2RenderingContext, held: { buffer: WebGLBuffer | null, bytes: number } | null, bytes: number) {
   if (held && held.bytes >= bytes) return held
   if (held) gl.deleteBuffer(held.buffer)
   const buffer = gl.createBuffer()
   gl.bindBuffer(gl.COPY_WRITE_BUFFER, buffer)
-  gl.bufferData(gl.COPY_WRITE_BUFFER, Math.max(bytes, 4), gl.DYNAMIC_COPY)
+  gl.bufferData(gl.COPY_WRITE_BUFFER, Math.max(bytes, 4), gl.STATIC_COPY)
   gl.bindBuffer(gl.COPY_WRITE_BUFFER, null)
   return { buffer, bytes: Math.max(bytes, 4) }
 }
@@ -684,7 +689,7 @@ export function createFieldFeedback<Target> (
     const grown: [WebGLBuffer | null, WebGLBuffer | null] = [gl.createBuffer(), gl.createBuffer()]
     for (let side = 0; side < 2; side++) {
       gl.bindBuffer(gl.ARRAY_BUFFER, grown[side])
-      gl.bufferData(gl.ARRAY_BUFFER, room * FIELD_STRIDE, gl.DYNAMIC_COPY)
+      gl.bufferData(gl.ARRAY_BUFFER, room * FIELD_STRIDE, gl.STATIC_COPY)
     }
     if (capacity > 0) {
       gl.bindBuffer(gl.COPY_READ_BUFFER, buffers[current])

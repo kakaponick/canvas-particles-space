@@ -1448,7 +1448,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // table's, and their uniforms. The table's cleared value and the depth the search draws at
   const echoFrontBuffer = gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER, echoFrontBuffer)
-  gl.bufferData(gl.ARRAY_BUFFER, ECHO_FRONT_RECORDS * ECHO_FRONT.stride, gl.DYNAMIC_COPY)
+  gl.bufferData(gl.ARRAY_BUFFER, ECHO_FRONT_RECORDS * ECHO_FRONT.stride, gl.STATIC_COPY)
   gl.bindBuffer(gl.ARRAY_BUFFER, null)
   const echoFrontFeedback = gl.createTransformFeedback()
   const echoFrontArray = gl.createVertexArray()
@@ -2569,10 +2569,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (!flowCutsMade) {
       flowCutsMade = true
       gl.bindBuffer(gl.ARRAY_BUFFER, flowCutBuffer)
-      gl.bufferData(gl.ARRAY_BUFFER, (FLOW_CUT_AHEAD + LOOKUP_TRAILS) * FLOW_KEPT_FLOATS * 4, gl.DYNAMIC_COPY)
+      gl.bufferData(gl.ARRAY_BUFFER, (FLOW_CUT_AHEAD + LOOKUP_TRAILS) * FLOW_KEPT_FLOATS * 4, gl.STATIC_COPY)
       for (const buffer of flowSumBuffers) {
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-        gl.bufferData(gl.ARRAY_BUFFER, (FLOW_SCAN_AHEAD + LOOKUP_TRAILS) * 2 * 4, gl.DYNAMIC_COPY)
+        gl.bufferData(gl.ARRAY_BUFFER, (FLOW_SCAN_AHEAD + LOOKUP_TRAILS) * 2 * 4, gl.STATIC_COPY)
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, null)
       gl.bindVertexArray(flowScanArray)

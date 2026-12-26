@@ -172,6 +172,9 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   since world coordinates do not depend on the viewport. The copies a film seeks to (`save` in the renderer)
   are made by it and go with its context; what the renderer carries from frame to frame joins them
   (`docs/film_rules/player.md`, "Every film seeks").
+- **A buffer the card alone writes is hinted `STATIC_COPY`** (the field's two, the trails' cuts and sums, a copy's):
+  under any other hint ANGLE on Vulkan keeps it in the machine's memory, and each step carries the field over the
+  bus twice.
 - **The page never waits for a shader.** A cold compile of the composite takes seconds on ANGLE over D3D11,
   the step's minutes (docs/step_cost.md).
   - Programs are handed to the driver together and asked about only after (`startProgram`, then

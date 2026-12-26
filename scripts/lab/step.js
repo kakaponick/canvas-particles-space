@@ -322,7 +322,7 @@ export function stepField (gl, opts = {}) {
   const arrays = [gl.createVertexArray(), gl.createVertexArray()]
   for (let side = 0; side < 2; side++) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffers[side])
-    gl.bufferData(gl.ARRAY_BUFFER, records, gl.DYNAMIC_COPY)
+    gl.bufferData(gl.ARRAY_BUFFER, records, gl.STATIC_COPY)
     gl.bindVertexArray(arrays[side])
     for (const [at, size, offset] of [[0, 4, 0], [1, 4, 16], [2, 3, 32], [3, 4, step.FIELD_LIGHT_LEFT_OFFSET]]) {
       gl.enableVertexAttribArray(at)
