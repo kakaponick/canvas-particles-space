@@ -3,7 +3,7 @@
 //
 //   withsecret RUN_POD -- node scripts/pod.mjs up [<pod>...] [--hours 3] [--rate 1] [--budget 2] [--wait 15] [--idle 5] [--card <name>,...] [--cpus 4] [--encoder] [--dry]
 //   withsecret RUN_POD -- node scripts/pod.mjs up <pod>... --again        a pod that ended, in what is left of its yes
-//   node scripts/pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--gl] [--with <path>]... [--back <folder>]... -- <command...>
+//   node scripts/pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--with <path>]... [--back <folder>]... -- <command...>
 //   node scripts/pod.mjs follow <job>        its output from the start, and what it wrote brought back
 //   node scripts/pod.mjs stop <job>...       ends them; nothing they wrote comes back
 //   node scripts/pod.mjs status              every pod that is up, its load, its jobs, its dollars, and who waits for a place
@@ -42,13 +42,13 @@
 // connection that drops ends nothing, `run` finds its job again and `follow` does so by its name. The page is built
 // there, once for each state of its sources; --no-page for a command that draws no page (a law, the lab), --bare for
 // one that needs no packages of the repository either (Python, with numpy, scipy, numba, sympy and mpmath). Chrome
-// draws there by Vulkan, which builds every program of the scene in seconds. --gl is for a film of some length: OpenGL
-// compiles for a minute at each new state of the shaders, then draws a full field twice as fast. A film that `space.mjs
-// render` makes comes here while it is encoded, is whole here as its render ends, and is laid out with its index at the
-// start; pod_film.mjs renders a reel's parts side by side, on one pod or several. It exits with the command's own code,
-// but for two: 3 when nothing came of it on a pod (none is up or answers, the tree did not go over, the pod ended in
-// the middle), so it is run again on another, and 75 when the connection was lost and the job may still run there:
-// `follow` takes it up. The host is another's machine: a secret never goes there.
+// draws there by Vulkan, which builds every program of the scene in seconds and draws a full field as fast as OpenGL,
+// whose builds take a minute. A film that `space.mjs render` makes comes here while it is encoded, is whole here as its
+// render ends, and is laid out with its index at the start; pod_film.mjs renders a reel's parts side by side, on one pod
+// or several. It exits with the command's own code, but for two: 3 when nothing came of it on a pod (none is up or
+// answers, the tree did not go over, the pod ended in the middle), so it is run again on another, and 75 when the
+// connection was lost and the job may still run there: `follow` takes it up. The host is another's machine: a secret
+// never goes there.
 //
 // lab.mjs mirrors judges every row there but the ones the Linux driver cannot hold (scripts/mirrors/on_linux.mjs).
 import './net_ipv4.mjs'
@@ -294,6 +294,7 @@ async function raise (named, yes, drops) {
           fs.writeFileSync(path.join(folder(named), 'pod.json'), JSON.stringify(pod, null, 1))
           tell(`ready in ${Math.round((Date.now() - pod.created) / 1000)} s: ${heard}`)
           ready = true
+          await handWork(pod, tell)
           return true
         } catch (error) {
           tell(error.message)
@@ -314,6 +315,28 @@ async function raise (named, yes, drops) {
       await drop()
       // An order whose answer the link lost left a pod nobody here knows by its id: none stood before this run
       for (const { id } of await onAccount(named)) { await deletePod(id); tell(`${id} deleted, an order whose answer was lost`) }
+    }
+  }
+}
+
+// The long runs of the step's model a law reads its numbers off are kept on the pod that ran them (keptWork of
+// laws_kept.mjs), four fifths of a run of every law, and go with it. A new pod takes them from one that stands, over their
+// own network: nothing of it passes through here. The laws run without it, only longer
+const KEPT_WORK = '/tmp/space-law-kept'
+async function handWork (pod, tell) {
+  const others = standing().filter(one => one.name !== pod.name).sort((a, b) => Number(isShared(b.name)) - Number(isShared(a.name)))
+  for (const from of others) {
+    if (await isGone(from)) continue
+    const file = `kept-${crypto.randomBytes(8).toString('hex')}.tgz`
+    try {
+      ask(from, `cd ${KEPT_WORK} && ls | grep 'work$' > /tmp/${file}.list && tar czf ${rootOf(from)}/pub/${file} -T /tmp/${file}.list`)
+      const came = ask(pod, `mkdir -p ${KEPT_WORK} && curl -sfm 60 https://${from.id}-8080.proxy.runpod.net/${file} | tar xz -C ${KEPT_WORK} && ls ${KEPT_WORK} | wc -l`, 80e3)
+      tell(`${came} kept runs of the step's model came from ${from.name}`)
+      return
+    } catch {
+      // It keeps none, or does not answer: another is asked
+    } finally {
+      try { ask(from, `rm -f ${rootOf(from)}/pub/${file} /tmp/${file}.list`, 20e3) } catch {}
     }
   }
 }
@@ -701,9 +724,9 @@ ${endOf(at, mark, names, job.followed)}
 }
 
 async function run (words) {
-  const { with: extra = [], back = [], gl, bare, 'no-page': pageless, detach, pod: name = process.env.SPACE_POD } = options(words, { with: Array, back: Array, gl: Boolean, bare: Boolean, 'no-page': Boolean, detach: Boolean, pod: String })
+  const { with: extra = [], back = [], bare, 'no-page': pageless, detach, pod: name = process.env.SPACE_POD } = options(words, { with: Array, back: Array, bare: Boolean, 'no-page': Boolean, detach: Boolean, pod: String })
   if (words[0] === '--') words.shift()
-  if (words.length === 0) throw new Error('pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--gl] [--with <path>]... [--back <folder>]... -- <command...>')
+  if (words.length === 0) throw new Error('pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--with <path>]... [--back <folder>]... -- <command...>')
   const top = path.resolve(git(['rev-parse', '--show-toplevel'], { cwd: process.cwd() }))
   if (path.resolve(process.cwd()).toLowerCase() !== top.toLowerCase()) throw new Error(`run it from the checkout's root, ${top}`)
   // A path is told as git and the pod tell it; a word of JSON is no path
@@ -752,7 +775,7 @@ async function run (words) {
   const { id } = job
   try {
     const at = `${rootOf(pod)}/jobs/${id}`
-    const env = [`POD_ROOT=${rootOf(pod)}`, `POD_GL=${gl ? 1 : 0}`, `POD_BACK=${job.back.join(' ')}`, `SPACE_STREAM=${films.length > 0 ? 1 : 0}`, 'SPACE_HERE=1', `SPACE_BASE=${baseOf(top)}`]
+    const env = [`POD_ROOT=${rootOf(pod)}`, `POD_BACK=${job.back.join(' ')}`, `SPACE_STREAM=${films.length > 0 ? 1 : 0}`, 'SPACE_HERE=1', `SPACE_BASE=${baseOf(top)}`]
     const inner = ['env', ...env, 'bash', `${at}/run.sh`, job.folder, commit, bare ? 'bare' : pageless ? 'packages' : 'page', ...line].map(quoted).join(' ')
     // Written before it runs: whoever looks at the pod reads there whose job it is. What runs it goes along, so a pod raised
     // from another checkout runs it as this one says

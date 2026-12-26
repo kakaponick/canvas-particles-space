@@ -17,7 +17,11 @@ get_ready () {
   echo "$PUBLIC_KEY" > /root/.ssh/authorized_keys
   chmod 700 /root/.ssh && chmod 600 /root/.ssh/authorized_keys
   echo "$RUN_B64" | base64 -d > run.sh
-  # Chrome, Node and Electron come while the system's own lists do: each is another server's
+  # Chrome, Node, Electron and the repository, whose git is the image's, come while the system's own lists do: each is
+  # another server's. The clone is whole, some seconds more than its last commit alone: a push to a clone cut short takes
+  # every older commit for one the pod holds, sends nothing of it, and is refused ("unresolved deltas", "missing necessary
+  # objects")
+  git clone -q --bare "$REPO" repo.git & REPO_COMES=$!
   curl -sSfLo chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb & CHROME=$!
   curl -sSfLo node.tar.xz "https://nodejs.org/dist/$NODE/node-$NODE-linux-x64.tar.xz" & NODE_COMES=$!
   curl -sSfLo electron.zip "https://github.com/electron/electron/releases/download/v$ELECTRON/electron-v$ELECTRON-linux-x64.zip" & ELECTRON_COMES=$!
@@ -48,12 +52,10 @@ get_ready () {
     cp nv/nvidia_icd.json /etc/vulkan/icd.d/
     cp nv/10_nvidia.json /usr/share/glvnd/egl_vendor.d/
   fi
-  # Chrome as every script of the repository finds it (CHROME_PATH, pod_run.sh), by OpenGL (POD_GL=1) or by Vulkan:
-  # pod.mjs says which when
+  # Chrome as every script of the repository finds it (CHROME_PATH, pod_run.sh), by Vulkan (pod.mjs says why)
   cat > /usr/local/bin/chrome-card <<'E'
 #!/bin/bash
-if [ "$POD_GL" = 1 ]; then WAY="--use-gl=angle --use-angle=gl-egl"; else WAY="--use-angle=vulkan --enable-features=Vulkan --disable-vulkan-surface"; fi
-exec /usr/bin/google-chrome --no-sandbox $WAY "$@"
+exec /usr/bin/google-chrome --no-sandbox --use-angle=vulkan --enable-features=Vulkan --disable-vulkan-surface "$@"
 E
   chmod +x /usr/local/bin/chrome-card
   # A Chrome that does not reach the card draws on the processor and says nothing: it is asked what it draws with
@@ -68,9 +70,7 @@ E
   case "$CARD" in *NVIDIA*) stage "$CARD" ;; *) fail "Chrome does not see the card: ${CARD:-no answer}" ;; esac
 
   stage repository
-  # Whole, some seconds more than its last commit alone: a push to a clone cut short takes every older commit for one the
-  # pod holds, sends nothing of it, and is refused ("unresolved deltas", "missing necessary objects")
-  git clone -q --bare "$REPO" repo.git || fail repository
+  wait $REPO_COMES || fail repository
   # Its idle time is counted from here
   touch used
   stage ready
@@ -91,8 +91,7 @@ encoder () {
   mv $HOST.new/electron $HOST.new/electron-bin
   cat > $HOST.new/electron <<'E'
 #!/bin/bash
-if [ "$POD_GL" = 1 ]; then WAY="--use-gl=angle --use-angle=gl-egl"; else WAY="--use-angle=vulkan --disable-vulkan-surface"; fi
-exec "$(dirname "$0")/electron-bin" --no-sandbox --ozone-platform=headless --headless $WAY --enable-gpu-rasterization "$@"
+exec "$(dirname "$0")/electron-bin" --no-sandbox --ozone-platform=headless --headless --use-angle=vulkan --disable-vulkan-surface --enable-gpu-rasterization "$@"
 E
   chmod +x $HOST.new/electron $HOST.new/electron-bin $HOST.new/chrome*
   rm -f electron.zip

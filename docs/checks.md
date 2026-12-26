@@ -144,7 +144,7 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
     passes dist_before dist_after --readback 8'`, `$SPACE_BASE` being the commit the branch left master at.
   - A film of some length goes by hand too, to a pod of its own where the operator gave one: a JSON reel with
     cuts by `node scripts/pod_film.mjs <reel.json> <out.mp4> --pods <pod>`, its parts side by side; any other by `node
-    scripts/pod.mjs run --pod <pod> --gl -- node .claude/skills/space-scene/scripts/space.mjs render <film> <out.mp4>`.
+    scripts/pod.mjs run --pod <pod> -- node .claude/skills/space-scene/scripts/space.mjs render <film> <out.mp4>`.
   - Two runs held against each other, by bytes or by seconds, are drawn on one pod, one after the other.
   - With no shared pod up a script that draws ends with 3: whoever needs it, a delegate too, raises it (`withsecret
     RUN_POD -- node scripts/pod.mjs up shared --again`), and with no yes left the dispatcher asks for one (CLAUDE.md,

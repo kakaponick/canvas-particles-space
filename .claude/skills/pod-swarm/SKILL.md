@@ -18,7 +18,7 @@ ends takes with it only what was not brought back: its running jobs, and a `--de
 | A reference: the equations whole, a fine grid, many seeds (Python with numpy, scipy, numba; or Node) | pod |
 | `node scripts/laws.mjs`, `lab.mjs shaders`, `mirrors`, `disc`, `pnpm lint`, `pnpm build` while a piece is written | pod |
 | Tracers, stills, previews, a film's render | pod |
-| A long reel, or one in 4K, with cuts between its clips: `node scripts/pod_film.mjs`, its parts side by side on one pod or several (its header: the minutes and the price of a strong card and of cheap ones). One with no cut: `run --gl` (`docs/checks.md`, "The shared pods") | pod |
+| A long reel, or one in 4K, with cuts between its clips: `node scripts/pod_film.mjs`, its parts side by side on one pod or several (its header: the minutes and the price of a strong card and of cheap ones). One with no cut: `run` (`docs/checks.md`, "The shared pods") | pod |
 | What a change costs a frame (`bench.mjs passes --readback 8 --readback-passes <the passes changed>`, since a pod's card gives a bench no clock), two texts of the step compared (`step_pair.mjs same`): both states on one pod, an RTX 3070 (`up --card 3070`), whose numbers the ledgers hold | pod |
 | What Direct3D's compiler makes of a shader (`lab.mjs hlsl`, which draws nothing) | here |
 | The checks a landing owes, sent there by `land.mjs`, once a piece | pod |
