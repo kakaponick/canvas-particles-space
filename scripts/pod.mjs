@@ -5,23 +5,25 @@
 //   withsecret RUN_POD -- node scripts/pod.mjs up <pod>... --again        a pod that ended, in what is left of its yes
 //   node scripts/pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--gl] [--with <path>]... [--back <folder>]... -- <command...>
 //   node scripts/pod.mjs follow <job>        its output from the start, and what it wrote brought back
-//   node scripts/pod.mjs stop <job>
+//   node scripts/pod.mjs stop <job>...       ends them; nothing they wrote comes back
 //   node scripts/pod.mjs status              every pod that is up, its load, its jobs, its dollars, and who waits for a place
 //   node scripts/pod.mjs waits [--hours 24]  how long the commands waited for a place, and how long they ran
 //   withsecret RUN_POD -- node scripts/pod.mjs down <pod>... | --all    those pods, or every agent's
+//   node scripts/pod.mjs --help              this text
 //
 // up rents the pods named (`main` by default) side by side and exits 3 when one of them got no card. It waits for the
-// operator's yes to their number, the hours, the dearest $/h (--rate) and the dollars of all of them together (--budget,
-// shared evenly). The first card free is taken, the cheapest first, Secure and Community alike, looked for once a minute
-// for --wait minutes; a pod whose Chrome does not see its card is deleted and the next card tried. A pod ends by itself:
-// at its last moment (--hours, or sooner where its dollars at its card's price run out), or after --idle minutes without
-// a command, twice that before its first one and while a result stands that nobody fetched. The next pod is ready in a
-// minute or two, so an idle one is ended rather than kept: --again orders one more by the same yes (pod_yes.mjs), to the
-// same last moment and for the dollars left. Runpod deletes a pod as its main process ends, and stops it a few minutes past
-// its last moment should that process hang. --dry shows the cards, the limits and the request, and rents nothing. --card takes only cards whose names
-// hold one of the words given ("RTX 5090,RTX PRO 6000 Blackwell"); --cpus takes only machines with so many processors
-// for it; --encoder waits for the card's own encoder too, two minutes at most past ready, and drops a pod whose host
-// gives none.
+// operator's yes to their number, the hours, the dearest $/h (--rate) and the dollars of all of them together
+// (--budget, shared evenly). The first card free is taken, the cheapest first, Secure and Community alike, looked for
+// once a minute for --wait minutes; a pod whose Chrome does not see its card is deleted and the next card tried. A pod
+// ends by itself: at its last moment (--hours, or sooner where its dollars at its card's price run out), or after
+// --idle minutes without a command, twice that before its first one and while a result stands that nobody fetched. The
+// next pod is ready in a minute or two, so an idle one is ended rather than kept: --again orders one more by the same
+// yes (pod_yes.mjs), to the same last moment and for the dollars left. Runpod deletes a pod as its main process ends,
+// and stops it a few minutes past its last moment should that process hang. --dry shows the cards, the limits and the
+// request, and rents nothing. --card takes only cards whose names hold one of the words given ("RTX 5090,RTX PRO 6000
+// Blackwell"); --cpus takes only machines with so many processors for it; --encoder waits for the card's own encoder
+// too, two minutes at most past ready, and drops a pod whose host gives none. Whether a card in stock stands in a
+// machine that --cpus or --encoder takes shows only as it is ordered.
 //
 // `--pod shared`, or no --pod while a shared pod is up, gives the command to the line for all of them (pod_queue.mjs),
 // `--pod shared-2` too; `waiting for a place` says it stands there. A pod of another name is its task's own and takes
@@ -33,18 +35,20 @@
 //   node scripts/pod.mjs run --detach --bare -- python3 scratch/reference.py scratch/reference.json
 // A file the line names goes along though git ignores it; another one (a script's own reading) is named by --with, and a
 // folder whose new files are to come back though the line names none of them by --back.
-// --detach prints the job and returns: it runs in a folder of its own, beside the checkout's other commands, and
-// `follow` alone brings its files back, while the pod stands (status names the ended jobs nobody followed). A
+// It ends when the command does, `ended with <code>` or `was killed`, or by one of the two codes below, so it is left
+// in the background, several side by side, and its end is the news. --detach is for a job longer than its caller may
+// run: it prints the job and returns, the job runs in a folder of its own, beside the checkout's other commands, and
+// `follow` alone brings its files back, once, while the pod stands (status names the ended jobs nobody followed). A
 // connection that drops ends nothing, `run` finds its job again and `follow` does so by its name. The page is built
 // there, once for each state of its sources; --no-page for a command that draws no page (a law, the lab), --bare for
 // one that needs no packages of the repository either (Python, with numpy, scipy, numba, sympy and mpmath). Chrome
 // draws there by Vulkan, which builds every program of the scene in seconds. --gl is for a film of some length: OpenGL
-// compiles for a minute at each new state of the shaders, then draws a full field twice as fast. A film that
-// `space.mjs render` makes comes here while it is encoded, is whole here as its render ends, and is laid out with its index
-// at the start; pod_film.mjs renders one film on several pods. It exits with the command's own code, but for two: 3 when
-// nothing came of it on a pod (none is up or answers, the tree did not go over, the pod ended in the middle), so it is run
-// again on another, and 75 when the connection was lost and the job may still run there: `follow` takes it up. The host is
-// another's machine: a secret never goes there.
+// compiles for a minute at each new state of the shaders, then draws a full field twice as fast. A film that `space.mjs
+// render` makes comes here while it is encoded, is whole here as its render ends, and is laid out with its index at the
+// start; pod_film.mjs renders a reel's parts side by side, on one pod or several. It exits with the command's own code,
+// but for two: 3 when nothing came of it on a pod (none is up or answers, the tree did not go over, the pod ended in
+// the middle), so it is run again on another, and 75 when the connection was lost and the job may still run there:
+// `follow` takes it up. The host is another's machine: a secret never goes there.
 //
 // lab.mjs mirrors judges every row there but the ones the Linux driver cannot hold (scripts/mirrors/on_linux.mjs).
 import './net_ipv4.mjs'
@@ -59,7 +63,7 @@ import { fileURLToPath } from 'node:url'
 import { api, deletePod, get } from './drama3_pod.mjs'
 import { findFfmpeg } from './ffmpeg.mjs'
 import { alive } from './turn.mjs'
-import { ROOM, folder, isGone, isShared, jobAt, keyFile, logJob, login, look, quoted, readJson, rootOf, slashes, sshOptions, standing, takePlace, tickets, waits } from './pod_queue.mjs'
+import { ROOM, folder, isGone, isShared, jobAt, jobEver, keyFile, logJob, login, look, quoted, readJson, rootOf, slashes, sshOptions, standing, takePlace, tickets, waits } from './pod_queue.mjs'
 import { addPod, allOf, endPod, giveYes, leftOf } from './pod_yes.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -83,10 +87,16 @@ const moscow = ms => `${new Date(ms + 3 * 3600e3).toISOString().slice(11, 16)} Ð
 const say = line => console.log(`[${moscow(Date.now()).slice(0, 5)}] ${line}`)
 const spent = pod => (Date.now() - pod.created) / 3600e3 * pod.rate
 
+// The header is the help; written at once, since a pipe of Windows loses what a process that exits still holds
+function help () {
+  const lines = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split(/\r?\n/)
+  fs.writeSync(1, lines.slice(0, lines.findIndex(line => !line.startsWith('//'))).map(line => `${line.replace(/^\/\/ ?/, '')}\n`).join(''))
+}
 function options (words, known) {
   const got = {}
   while (words.length > 0 && words[0].startsWith('--') && words[0] !== '--') {
     const name = words.shift().slice(2)
+    if (name === 'help') { help(); process.exit(0) }
     if (!(name in known)) throw new Error(`no --${name}: ${Object.keys(known).map(key => `--${key}`).join(', ')}`)
     if (known[name] === Boolean) { got[name] = true; continue }
     const value = words.shift()
@@ -518,11 +528,13 @@ async function takeAsWritten (pod, job, file) {
   return { file, into, sha: hash.digest('hex') }
 }
 
+const overAt = job => job.ended ? `, ${moscow(job.ended)}` : ''
 // A job's output to its end, whatever the connection does: the job is the pod's own process, and a line that dropped is
 // taken up at the byte it stopped at
 async function attend (pod, job) {
   const at = `${rootOf(pod)}/jobs/${job.id}`
-  const films = filmsOf(job.line).map(file => takeAsWritten(pod, job, file))
+  // What a job wrote comes here once: at its first end heard it leaves the pod's disk
+  const films = job.followed ? [] : filmsOf(job.line).map(file => takeAsWritten(pod, job, file))
   let heard = 0
   let lostAt = null
   for (;;) {
@@ -539,14 +551,18 @@ async function attend (pod, job) {
   }
   // A job killed from outside (the pod's memory ran out, pod.mjs stop) left no code
   const [code, since] = (await read(pod, job, `cat ${at}/code 2> /dev/null && stat -c %Y ${at}/code || echo killed`)).toString('utf8').trim().split('\n')
+  process.exitCode = code === 'killed' ? 137 : Number(code)
+  if (job.followed) {
+    console.error(`pod: ${job.id} on ${pod.name} ${code === 'killed' ? 'was killed' : `ended with ${code}, and what it wrote came here when that was first heard`}${overAt(job)}`)
+    return
+  }
   const back = code === 'killed' ? [] : await fetchNew(pod, job, await Promise.all(films))
   fs.writeFileSync(path.join(folder(pod.name), 'jobs', `${job.id}.json`), JSON.stringify({ ...job, followed: true, ended: Date.now() }))
   // Fetched, it holds the pod no longer (pod_start.sh, idle_limit), and what was fetched is taken off its disk. Nobody
   // waits for the mark: without it the pod stands some minutes more
   spawn('ssh', [...sshOptions(pod), login(pod), `touch ${at}/taken && rm -rf ${at}/new`], { stdio: 'ignore', detached: true, windowsHide: true }).unref()
   logJob(pod, job, since ? Math.max(job.began, Number(since) * 1000) : Date.now(), code)
-  console.error(`pod: ${job.id} on ${pod.name} ${code === 'killed' ? 'was killed' : `ended with ${code}`} after ${((Date.now() - job.began) / 1000).toFixed(1)} s${back.length > 0 ? `, brought back ${back.join(', ')}` : ''}`)
-  process.exitCode = code === 'killed' ? 137 : Number(code)
+  console.error(`pod: ${job.id} on ${pod.name} ${code === 'killed' ? 'was killed' : `ended with ${code}`} after ${((Date.now() - job.began) / 1000).toFixed(1)} s${code === 'killed' ? ': stopped by hand, or its pod ran out of memory; nothing of it comes back' : back.length > 0 ? `, brought back ${back.join(', ')}` : ''}`)
 }
 
 async function run (words) {
@@ -572,13 +588,15 @@ async function run (words) {
     // Beside another command of its checkout it has a folder of its own there; where this machine does not know of the other,
     // pod_run.sh finds the folder taken
     const beside = place && [...place.told.running.map(one => one.job), ...place.coming].some(one => one?.folder === checkout)
-    return { id, folder: detach || beside ? `${checkout}.${id}` : checkout, top, line, back: back.map(slashes), session, asked, began: Date.now() }
+    return { id, draws, folder: detach || beside ? `${checkout}.${id}` : checkout, top, line, back: back.map(slashes), session, asked, began: Date.now() }
   }
+  // One given no page may draw too (the lab's programs), a second or two at a time
+  const draws = !bare && !pageless
   // The shared pods this tree did not go to: the next one gets it
   const refused = new Set()
   let place, pod, job, commit
   while (!commit) {
-    place = pooled ? await takePlace({ line, top, session, folder: checkout }, text => console.error(`pod: ${text}`), refused) : null
+    place = pooled ? await takePlace({ line, top, session, folder: checkout, draws }, text => console.error(`pod: ${text}`), refused) : null
     pod = place?.pod ?? (isShared(name) ? null : choose(name))
     if (!pod) {
       console.error(`pod: no ${pooled ? `${refused.size > 0 ? 'other ' : ''}shared pod is up and answers` : 'pod is up'}`)
@@ -623,19 +641,33 @@ async function run (words) {
   await attend(pod, job)
 }
 
+// A job by its name, with the pod that holds it. The folder of a pod raised again still names the jobs of the machine
+// before, which went with it
 function jobOf (id) {
+  if (!id) throw new Error('name a job: pod.mjs status lists them')
   for (const pod of standing()) {
     const job = jobAt(pod, id)
-    if (job) return [pod, job]
+    if (job && job.began >= pod.created) return [pod, job]
   }
-  throw new Error(`no job ${id} on a pod that is up`)
+  const { pod, job } = jobEver(id) ?? {}
+  if (!job) throw new Error(`no job ${id} was sent from this machine`)
+  if (job.followed) throw new Error(`${id} was heard to its end${overAt(job)}, and whatever it brought back came then; its pod, ${pod.name}, has ended`)
+  throw ended(pod, job)
 }
 const follow = ([id]) => attend(...jobOf(id))
-function stop ([id]) {
-  const [pod, job] = jobOf(id)
-  // A job leads a process group of its own (setsid)
-  ask(pod, `kill -- -$(cat ${rootOf(pod)}/jobs/${job.id}/pid)`)
-  say(`${id} is stopped`)
+function stop (ids) {
+  if (ids.length === 0) jobOf()
+  for (const id of ids) {
+    const [pod, job] = jobOf(id)
+    const at = `${rootOf(pod)}/jobs/${job.id}`
+    // A job leads a process group of its own (setsid), which is gone once it has ended
+    const was = ask(pod, `[ ! -f ${at}/code ] && kill -- -$(cat ${at}/pid) 2> /dev/null && echo stopped || echo over`)
+    if (was !== 'stopped') { say(`${id} was over before`); continue }
+    // Nothing of it comes back, so nobody is to follow it
+    fs.writeFileSync(path.join(folder(pod.name), 'jobs', `${id}.json`), JSON.stringify({ ...job, followed: true, ended: Date.now() }))
+    logJob(pod, job, Date.now(), 'killed')
+    say(`${id} is stopped`)
+  }
 }
 
 const DOING = { draws: 'draws', waits: 'waits for the card there', works: 'works' }
@@ -668,8 +700,12 @@ function told (words) {
 
 const [command, ...words] = process.argv.slice(2)
 const commands = { up, run, follow, stop, status, waits: told, down }
+if ([command, words[0]].some(word => ['--help', '-h'].includes(word))) {
+  help()
+  process.exit(0)
+}
 if (!(command in commands)) {
-  console.error('node scripts/pod.mjs up | run | follow | stop | status | waits | down (its header says how)')
+  console.error('node scripts/pod.mjs up | run | follow | stop | status | waits | down (--help prints how)')
   process.exit(2)
 }
 try {

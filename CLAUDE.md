@@ -73,8 +73,8 @@ Cutting, briefing, proving and landing pieces is `pod-swarm`'s (steps 1, 4, 5 an
   1. before its thread's first job, a delegate's too, runs `node scripts/queue.mjs up` and gives `preview_open`
      the address, `reuseExistingTab: false`;
   2. raises a shared pod a job needs (`pod.mjs up shared --again`); no yes left, asks the operator for one, and for
-     the next (`shared-2`) when a job would outlast the pod (`pod.mjs status`) or `pod.mjs waits --hours 1` gives a
-     median wait over a minute (`pod-swarm`, step 2);
+     the next (`shared-2`) when `pod.mjs status` shows that a job would outlast the pod, or that on every
+     shared one two wait for the card or a place (`pod-swarm`, step 2);
   3. asks for a pod of its own for a search of hundreds of stills or a long film;
   4. ends its own thread's jobs nobody needs: on a pod by `pod.mjs stop <job>`, since a job outlives its command here,
      in line by killing the command.

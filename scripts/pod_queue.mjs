@@ -1,7 +1,8 @@
-// The queue for the rented cards. The pods whose name begins with `shared` (`shared`, `shared-2`, ...; pod.mjs up raises
-// them) serve every thread of the project: a command given to them waits in one line on this machine and goes to the one
-// of them with the most free places as soon as it is the first. It is given to a pod only then, so a pod that is slow,
-// or gone, holds nobody. At the pod its drawing takes turns at the card with the others' there (turn.mjs, the pod's own).
+// The queue for the rented cards. The pods whose name begins with `shared` (`shared`, `shared-2`, ...; pod.mjs up
+// raises them) serve every thread of the project: a command given to them waits in one line on this machine and goes to
+// the one of them with the most free places as soon as it is the first, one that draws the page to the one where the
+// fewest stand for the card. It is given to a pod only then, so a pod that is slow, or gone, holds nobody. At the pod
+// its drawing takes turns at the card with the others' there (turn.mjs, the pod's own).
 //
 // A place is what one command may count on: a card draws one job at a time, while the others install, build the page or
 // count, so a pod has a place for each 2.5 processors and 8 GB it was given, 2 at least and 12 at most.
@@ -102,6 +103,12 @@ export const jobsAt = pod => { try { return fs.readdirSync(path.join(folder(pod.
 // The jobs this checkout sent in the last hours whose end nobody has heard
 export const runningFrom = top => standing().flatMap(jobsAt).filter(job => job.top === top && !job.followed && Date.now() - job.began < 3 * 3600e3).map(job => job.id)
 export const jobAt = (pod, id) => readJson(path.join(folder(pod.name), 'jobs', `${id}.json`))
+// A job of any pod there ever was, by the pod's name alone
+export function jobEver (id) {
+  let names = []
+  try { names = fs.readdirSync(DIR).filter(name => /^[a-z0-9-]{1,24}$/.test(name)) } catch { return null }
+  return names.map(name => ({ pod: { name }, job: jobAt({ name }, id) })).find(({ job }) => job) ?? null
+}
 
 // ---- The line ----
 
@@ -130,6 +137,9 @@ export function tickets (say = () => {}) {
     return [{ name, asked, pid, ...readJson(file) }]
   })
 }
+
+// How many on a pod draw, wait for its card or are on their way to: a card draws one at a time, however many places there are
+const atCard = ({ told, coming }) => told.running.filter(({ doing, job }) => doing !== 'works' || job?.draws).length + coming.filter(one => one.draws).length
 
 // Waits for a place on a shared pod and answers it: the pod, what it said of itself, and the tickets on their way there.
 // `drop` gives the ticket back, once the command runs. Null when no shared pod is up or none answers, those of `but` (by
@@ -178,7 +188,7 @@ export async function takePlace (mine, say = text => console.error(text), but = 
       const free = said.filter(one => one.told).map(one => {
         const coming = before.filter(other => other.pod === one.pod.name)
         return { ...one, coming, free: one.told.places - one.told.running.length - coming.length }
-      }).filter(one => one.free > 0).sort((a, b) => b.free - a.free || b.pod.until - a.pod.until)
+      }).filter(one => one.free > 0).sort((a, b) => (mine.draws ? atCard(a) - atCard(b) : 0) || b.free - a.free || b.pod.until - a.pod.until)
       if (free.length > 0) {
         write({ pod: free[0].pod.name })
         if (told) say(`the place came after ${((Date.now() - asked) / 1000).toFixed(1)} s, on ${free[0].pod.name}`)
@@ -199,7 +209,8 @@ export const logJob = (pod, job, ended, code) => logLine(PODS_LOG, {
   what: job.line.join(' ').slice(0, 300), id: job.id, pod: pod.name, card: pod.card, rate: pod.rate, checkout: job.top, session: job.session,
   asked: at(job.asked ?? job.began), began: at(job.began), ended: at(ended), code
 })
-export const podsLog = from => readLog(PODS_LOG, from)
+// A line a job, the first written: everyone who hears a job's end writes one
+export const podsLog = from => [...new Map(readLog(PODS_LOG, from).reverse().map(one => [`${one.pod} ${one.id}`, one])).values()].reverse()
 
 // The waits of the commands that ended over the last hours, a pod a line: how many, how long they waited for a place in
 // all, the median and the longest, and how long they ran there

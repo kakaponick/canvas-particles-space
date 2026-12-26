@@ -781,7 +781,8 @@ async function films (builds, files) {
   }
 }
 
-const here = { label: 'this checkout', dist: path.join(root, 'dist') }
+// A pod's page stands where pod.mjs run built it, SPACE_DIST, and its checkout has no dist/
+const here = { label: 'this checkout', dist: process.env.SPACE_DIST ?? path.join(root, 'dist') }
 if (command === 'page' || command === 'films') {
   // A measurement has the machine alone: no film is drawn beside it and no browser started
   const release = await takeTurn(`bench.mjs ${command}`, undefined, { alone: true })
