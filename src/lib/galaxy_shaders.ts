@@ -812,8 +812,11 @@ ${LAYER_GLSL}
     float away = length(eye);
     float slant = mix(abs(way.z), abs(eye.z) / max(away, 1e-4), smoothstep(20.0, 50.0, away));
     float apart = smoothstep(0.30, 0.15, abs(way.z));
-    float combed = smoothstep(0.20, 0.08, slant);
-    float upright = 1.0 - smoothstep(0.022, 0.060, slant);
+    // From within the disc the plane under the camera is no gas to look at: the sheets alone are, to some twenty degrees over it
+    float high = 1.6 * DUST_SHEET * u_galaxyBody_thick;
+    float inside = smoothstep(20.0, 14.0, away) * smoothstep(4.0, 0.5, abs(eye.z) / high);
+    float upright = max(1.0 - smoothstep(0.022, 0.060, slant), inside * smoothstep(0.35, 0.07, abs(way.z)));
+    float combed = max(smoothstep(0.20, 0.08, slant), upright);
     float before = 0.0;
     float after = 0.0;
     vec2 wayFlat = way.xy / sqrt(wayAcross);
@@ -822,15 +825,20 @@ ${LAYER_GLSL}
     // is read at each of its steps then, and the finer gas evened along it over the layer's height, so the arms and the lanes are
     // the plane's own at every angle, pressed together
     vec4 even = max(texelFetch(u_galaxyTiles, ivec3(0, 0, 2), ${Math.log2(GALAXY_TILE)}), 1e-4);
-    float meets = clamp(-eye.z / way.z, from, to);
+    float ahead = -eye.z / way.z;
+    float meets = clamp(ahead, from, to);
     vec3 fine = vec3(1.0);
     vec2 crossing = eye.xy + meets * way.xy;
     vec4 over = vec4(0.0);
+    // From within the layer every ray meets the plane at the camera, at one thread and one place of the map: there the finer gas
+    // is its mean, and the map is read along the ray at any angle
+    float seen = smoothstep(0.0, high, ahead);
+    float stepped = max(apart, 1.0 - seen);
     if (upright < 1.0 && dot(crossing, crossing) < 400.0) {
       // From close by, a thread is wider on the picture than the layer is high to it: there the gas is evened over some pixels alone
-      float along = (pixel * meets + apart * min(1.6 * DUST_SHEET * u_galaxyBody_thick, 8.0 * pixel * meets)) / abs(way.z);
+      float along = (pixel * meets + apart * min(high, 8.0 * pixel * meets)) / abs(way.z);
       over = overAt(crossing, wayFlat, pixel * meets, along);
-      fine = fineOver(crossing, wayFlat * along, vec2(-wayFlat.y, wayFlat.x) * pixel * meets, over, even, apart, combed);
+      fine = mix(vec3(1.0), fineOver(crossing, wayFlat * along, vec2(-wayFlat.y, wayFlat.x) * pixel * meets, over, even, apart, combed), seen);
     }
 
     vec3 DIMS = dimming();
@@ -883,7 +891,7 @@ ${LAYER_GLSL}
       gives += oldLight * oldDisc * 1.35;
       vec3 dims = vec3(0.0);
       if (within && r < 20.0) {
-        if (apart > 0.0) over = overAt(mix(crossing, at.xy, apart), wayFlat, pixel * 0.5 * (t0 + t1), pixel * t1 * mix(1.0 / abs(way.z), 1.0, apart) + sqrt(wayAcross) * deep * apart);
+        if (stepped > 0.0) over = overAt(mix(crossing, at.xy, stepped), wayFlat, pixel * 0.5 * (t0 + t1), pixel * t1 * mix(1.0 / abs(way.z), 1.0, stepped) + sqrt(wayAcross) * deep * stepped);
         float sheet = over.a * thick;
         float bright = layer(z0 - sheet, z1 - sheet, YOUNG_SHEET * thick) * deep;
         vec3 stood = vec3(1.0);
@@ -949,8 +957,10 @@ ${LAYER_GLSL}
     float grainy = GRAIN * sqrt(min(u_galaxyBody_starLight, 4.0)) * min(u_galaxyBody_stars, 1.0);
     if (grainy > 0.0) {
       vec3 sand = vec3(0.0);
-      // None where the ray goes through the plane past the disc: the halo alone gives its light there
+      // None where the ray goes through the plane past the disc, the halo alone giving its light there, or does not meet it, nor on
+      // a low ray that meets it by the camera, where one point of the tile would be drawn out into a stripe
       float onto = (1.0 - upright) * smoothstep(360.0, 200.0, dot(crossing, crossing));
+      onto *= ahead > 0.0 ? mix(1.0, smoothstep(0.1, 0.4, ahead), apart) : 0.0;
       if (onto > 0.0) {
         // On a disc seen low its points would lie as dashes: the tile is pressed by powers of two along the ray, two at once
         vec3 points = apart < 1.0 ? grain(crossing, meets * pixel / sqrt(abs(way.z))) : vec3(0.0);
