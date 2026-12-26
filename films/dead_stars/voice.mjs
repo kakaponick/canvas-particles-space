@@ -5,7 +5,9 @@
 //   node films/dead_stars/voice.mjs verify   shows where the words heard differ from the line
 //   node films/dead_stars/voice.mjs mix      writes films/dead_stars/out/dead_stars.wav, the voice alone
 //   node films/dead_stars/voice.mjs sample   makes the narrator (below), once
-// films/dead_stars/sound.mjs then lays the pulsars under the voice.
+// The voice times the clips and their subtitles, and is heard in no published film (the operator, 26.12.2026):
+// films/dead_stars/sound.mjs, run after every mix, writes the film's sound without it, and `sound.mjs <voice>` a test's
+// with it, into out/ alone.
 //
 // Two voices. narrator, the film's own, is nobody: OmniVoice draws a voice from a description (NARRATOR), says SAMPLE in
 // it, and every line is a clone of that recording; it is the narrator of films/it_wakes. surdin (speak surdin, mix

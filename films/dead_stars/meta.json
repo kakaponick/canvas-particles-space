@@ -28,6 +28,12 @@
       "agent": "Claude Code",
       "at": "2026-12-26",
       "did": "clip 9 redrawn on the scene's own neighbour star: a drop over its Roche lobe, its stream, the disc and the gas falling on the pulsar's poles in the place of a picture and flows"
+    },
+    {
+      "model": "claude-opus-5-6",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-26",
+      "did": "took the voice out of the film's sound: the pulsars and the blast alone, the lines as subtitles"
     }
   ],
   "audio": {

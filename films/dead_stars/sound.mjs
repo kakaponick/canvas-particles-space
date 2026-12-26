@@ -1,9 +1,9 @@
-// The sound of films/dead_stars/dead_stars.json: pulsars at the rates they really turn at, laid under the voice. Every
-// sound but the blast's is a pulsar's: one knock a turn, so a slow one is heard as a beat and a fast one as a note.
-//   node films/dead_stars/voice.mjs mix     the voice alone, first
-//   node films/dead_stars/sound.mjs         writes out/dead_stars_sound.wav, for space_render, and the page's copy
-//   node films/dead_stars/sound.mjs surdin  the same under another voice of voice.mjs: out/dead_stars_surdin_sound.wav, which
-//                                           the page is not given
+// The sound of films/dead_stars/dead_stars.json: pulsars at the rates they really turn at. Every sound but the blast's is
+// a pulsar's: one knock a turn, so a slow one is heard as a beat and a fast one as a note. The film that is published has
+// no voice (the operator, 26.12.2026): its lines are its subtitles.
+//   node films/dead_stars/sound.mjs           writes out/dead_stars_sound.wav, for the render, and the page's copy
+//   node films/dead_stars/sound.mjs narrator  the same under a voice of voice.mjs, mixed first (voice.mjs mix narrator):
+//                                             out/dead_stars_narrator_sound.wav, which the page is not given
 // Its seconds are the marks the clips leave (space.mjs check), so it is run again whenever a clip's timing moves.
 //   hum          clip 1: PSR J1748-2446ad, 716.36 turns a second
 //   blast        clip 3: a low thump; no pulsar, and nothing would be heard in space
@@ -24,14 +24,24 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const film = path.join(root, 'films', 'dead_stars')
 const RATE = 48000
 const TAU = 2 * Math.PI
-const VOICE = process.argv[2] ? '_' + process.argv[2] : ''
-const reel = JSON.parse(fs.readFileSync(path.join(film, VOICE ? `voices/${process.argv[2]}.json` : 'dead_stars.json'), 'utf8'))
+const VOICE = process.argv[2] ?? ''
+// The narrator paces the film itself, another voice a reel of its own
+const OF_VOICE = VOICE && VOICE !== 'narrator' ? '_' + VOICE : ''
+const reel = JSON.parse(fs.readFileSync(path.join(film, OF_VOICE ? `voices/${VOICE}.json` : 'dead_stars.json'), 'utf8'))
+// How much louder a pulsar that would lie under a voice is with no voice over it
+const ALONE = VOICE ? 1 : 1.8
 const smooth = u => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v) }
 const span = (from, to, rise, fall, t) => smooth((t - from) / rise) * (1 - smooth((t - to + fall) / fall))
 
 // ---- the clips' marks, at the reel's seconds ----
 const space = path.join(root, '.claude', 'skills', 'space-scene', 'scripts', 'space.mjs')
-const lengths = path.join(root, 'films', 'voice', `dead_stars${VOICE}_lines.json`)
+// The lines' seconds and their words', as the reel holds them
+const paced = { lines: {}, cues: {}, words: {} }
+for (const clip of reel.clips) for (const part of Object.keys(paced)) Object.assign(paced[part], clip.input?.[part])
+const { lines, cues } = paced
+fs.mkdirSync(path.join(film, 'out'), { recursive: true })
+const lengths = path.join(film, 'out', `dead_stars${OF_VOICE}_lines.json`)
+fs.writeFileSync(lengths, JSON.stringify(paced))
 const marks = {}
 const starts = {}
 let at = 0
@@ -45,7 +55,6 @@ for (const clip of reel.clips) {
   for (const [, name, second] of (/Marks: (.*)/.exec(told)?.[1] ?? '').matchAll(/([^,]+?) ([\d.]+) s(?:, |$)/g)) marks[name] ??= at + +second
 }
 const TOTAL = at + length
-const { lines, cues } = JSON.parse(fs.readFileSync(lengths, 'utf8'))
 
 // ---- the sound ----
 const frames = Math.ceil(TOTAL * RATE)
@@ -81,9 +90,9 @@ function knock (second, gain, pitch = 92, pan = 0, length = 0.32) {
     right[from + i] += v * (1 + Math.min(0, pan))
   }
 }
-// The note of clip 1: loud before a word is said, then under the voice, gone with the clip
+// The note of clip 1: loud before the first line, then under it, gone with the clip
 const [one, oneEnd] = starts['01_pulse']
-train(one, oneEnd + 0.4, () => 716.35556, t => (t < marks['say:hook'] - 0.1 ? 0.85 : 0.85 - 0.67 * smooth((t - marks['say:hook'] + 0.1) / 0.5)) * span(one, oneEnd + 0.4, 0.04, 0.9, t))
+train(one, oneEnd + 0.4, () => 716.35556, t => (t < marks['say:hook'] - 0.1 ? 0.85 : 0.85 - (0.85 - 0.18 * ALONE) * smooth((t - marks['say:hook'] + 0.1) / 0.5)) * span(one, oneEnd + 0.4, 0.04, 0.9, t))
 // The blast
 {
   let seed = 7
@@ -112,7 +121,7 @@ train(one, oneEnd + 0.4, () => 716.35556, t => (t < marks['say:hook'] - 0.1 ? 0.
     if (phase >= 1) { phase -= 1; knock(t, 0.4, 96, 0, 0.2) }
   }
   const end = starts['05_skater'][1]
-  train(marks.crab, end, () => 29.9469, t => 0.3 * span(marks.crab, end, 0.3, 0.5, t), 0.02)
+  train(marks.crab, end, () => 29.9469, t => 0.3 * ALONE * span(marks.crab, end, 0.3, 0.5, t), 0.02)
 }
 for (const [name, second] of Object.entries(marks)) {
   if (name.startsWith('knock:')) knock(second, 0.7)
@@ -123,16 +132,16 @@ for (const [name, second] of Object.entries(marks)) {
   const from = marks.spinup + (cues.mill?.['поток'] ?? lines.mill * 0.09)
   const top = marks.radio - 0.25
   const end = starts['09_spinup'][1]
-  train(marks.spinup, end, t => 30 * (716.35556 / 30) ** smooth((t - from) / (top - from)), t => (0.24 + 0.5 * smooth((t - marks['say:mill'] - lines.mill) / 0.3)) * span(marks.spinup, end, 0.6, 0.35, t), 0.05)
+  train(marks.spinup, end, t => 30 * (716.35556 / 30) ** smooth((t - from) / (top - from)), t => (0.24 * ALONE + (0.74 - 0.24 * ALONE) * smooth((t - marks['say:mill'] - lines.mill) / 0.3)) * span(marks.spinup, end, 0.6, 0.35, t), 0.05)
 }
-// Clip 10: the fourteen, each a tone and a place of its own, quiet under the voice, alone at the end
+// Clip 10: the fourteen, each a tone and a place of its own, quiet under the lines, louder at the end
 {
   const PERIODS = [0.829946, 0.263377, 0.388486, 0.089328, 0.253065, 0.530661, 0.033392, 3.745539, 0.71452, 0.538469, 0.557953, 0.358745, 0.226519, 0.387692]
   const from = marks.clocks
   const end = starts['10_map'][1]
   const record = marks['say:record']
   const home = marks['say:home'] + lines.home
-  const level = t => (0.07 * (1 - 0.65 * smooth((t - record) / 0.6) * (1 - smooth((t - marks['say:home'] + 0.3) / 0.6))) + 0.09 * smooth((t - home) / 0.5)) * span(from, end, 0.3, 1.4, t)
+  const level = t => ALONE * (0.07 * (1 - 0.65 * smooth((t - record) / 0.6) * (1 - smooth((t - marks['say:home'] + 0.3) / 0.6))) + 0.09 * smooth((t - home) / 0.5)) * span(from, end, 0.3, 1.4, t)
   PERIODS.forEach((period, i) => {
     const pitch = 262 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31][(i * 5) % 14] / 12)
     const fast = period < 0.1 ? 0.35 : 1
@@ -150,10 +159,10 @@ for (const [name, second] of Object.entries(marks)) {
   })
 }
 
-// ---- the voice over it ----
-const voice = fs.readFileSync(path.join(film, 'out', `dead_stars${VOICE}.wav`))
+// ---- the voice over it, when one is asked for ----
+const voice = VOICE ? fs.readFileSync(path.join(film, 'out', `dead_stars${OF_VOICE}.wav`)) : Buffer.alloc(0)
 let head = 12
-while (voice.toString('latin1', head, head + 4) !== 'data') head += 8 + voice.readUInt32LE(head + 4)
+while (VOICE && voice.toString('latin1', head, head + 4) !== 'data') head += 8 + voice.readUInt32LE(head + 4)
 const said = i => { const p = head + 8 + i * 4; return p + 3 < voice.length ? [voice.readInt16LE(p) / 32768, voice.readInt16LE(p + 2) / 32768] : [0, 0] }
 let peak = 0
 for (let i = 0; i < frames; i++) {
@@ -168,7 +177,7 @@ for (let i = 0; i < frames; i++) { data.writeInt16LE(Math.round(left[i] * gain *
 const header = Buffer.alloc(44)
 header.write('RIFF', 0); header.writeUInt32LE(36 + data.length, 4); header.write('WAVEfmt ', 8); header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(2, 22)
 header.writeUInt32LE(RATE, 24); header.writeUInt32LE(RATE * 4, 28); header.writeUInt16LE(4, 32); header.writeUInt16LE(16, 34); header.write('data', 36); header.writeUInt32LE(data.length, 40)
-const out = path.join(film, 'out', `dead_stars${VOICE}_sound.wav`)
+const out = path.join(film, 'out', `dead_stars${VOICE && '_' + VOICE}_sound.wav`)
 fs.writeFileSync(out, Buffer.concat([header, data]))
 console.log(`Wrote ${out}: ${TOTAL.toFixed(1)} s, peak ${peak.toFixed(2)}`)
 if (!VOICE) try {
