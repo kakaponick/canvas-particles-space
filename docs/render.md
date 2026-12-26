@@ -21,8 +21,10 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
    `prepareMovingEcho`) and the coarse grid of the camera's rays (`drawEchoGrid`) are drawn before it, a table
    only when what it holds has moved. So are the nebula's maps of the sky (`prepareNebula`, `nebula_map.ts`), when a
    setting they are laid from has moved: whole in a frame drawn whole, a tile a frame on the page. A galaxy's light
-   (`galaxy_pass.ts`) is marched after them into a layer, the trails laid over it, which the composite reads in their stead
-   (scene/galaxy.md).
+   (`galaxy_pass.ts`) is marched after them into a layer, the trails laid over it, which the composite reads in their
+   stead (scene/galaxy.md). While either is on, a supernova and the dust its flash lights are drawn before the
+   composite each frame, together, into two layers, past the blast's middle and before it (`prepareSupernova`,
+   `supernova_pass.ts`); their maps are laid once a seed.
 
 4. With Render Scale above 1 or Antialiasing on, the last of these draws goes into a texture and `screen_pass.ts`
    puts it on the canvas (scene/finish.md, "The picture is put on the screen").
@@ -194,7 +196,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     page a frame that wants it while the driver compiles it, or before it is started (which that frame does),
     draws without the part, through the parts a variant keeps (`VARIANT_FALLBACK`). A scene asked `ready(true)`
     (a film's render, the film mode, the labs) has its renderer draw every frame whole (`drawWhole`), so a
-    film's frame always shows every part it sets.
+    film's frame shows every part it sets, but what a supernova or its dust leaves out (scene/supernova.md,
+    "The blast lies in two layers, past its middle and before it").
   - A program that only does faster what another does is waited for by nothing, a render included, and starts
     only where it would pay: the step of the newborn's past starts with a past the frame's step takes longer
     over than its compile (`PAST_PROGRAM_FROM`), and the frame's step takes the past until the driver has it
@@ -206,7 +209,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
 - **The loop runs only while it is visible**: `syncLoop` stops it while the scene is paused, the tab hidden or
   the context lost.
 - **The renderer calls WebGL2 directly**; a browser without it gets the message in `particle_canvas.tsx`. The
-  composite and the sheet are GLSL ES 1.00, but for the descent's variant of the composite, which reads its maps by
-  `textureGrad` and so is 3.00 (`MODERN_FRAGMENT`), as the last passes are. The step, the ring's light passes and the programs that fade and
+  composite and the sheet are GLSL ES 1.00, but for two kinds of the composite's variants, 3.00 by `MODERN_FRAGMENT`:
+  the descent's, which reads its maps by `textureGrad`, and the supernova's, which read an array of textures. The last
+  passes are 3.00 too. The step, the ring's light passes and the programs that fade and
   stamp strokes (two targets a draw) are 3.00; their vertex shaders, written as the others are, are read as
   3.00 through `MODERN_VERTEX`.

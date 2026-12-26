@@ -63,6 +63,7 @@ export const shaderTexts = m => ({
   'line program': m.marks_program.marksVertexShaderSource,
   'flow program': m.line_shaders.flowVertexShaderSource,
   'photon program': m.photon_program.photonVertexShaderSource,
+  'supernova knots': m.supernova_knots.supernovaKnotVertex,
   // The light time's table, which the step will join after BEHIND_GLSL (F43), whose angleOf it takes
   'light time': '#version 300 es\n' + m.webgl_shaders.BEHIND_GLSL + m.light_time.LIGHT_TIME_GLSL
 })
@@ -3413,6 +3414,28 @@ export function mirrorRows (m) {
       }).map(({ second, camera: [yaw, pitch, roll], spin: [right, up, toward], gravity }) => ({ second, yaw, pitch, roll, right, up, toward, gravity })),
       // A unit axis and a chi under 1: a float's last digits of three products and a root
       tolerance: 0.000005
+    },
+    {
+      name: 'metAt',
+      law: 'when a supernova\'s reverse shock meets the gas that left at a share of the ejecta\'s edge\'s speed, in the shocks\' own time',
+      // The shader turns the shock's place round: in closed form while the ejecta lead, by Newton's steps after. Its twin is the shock's own place (reverseShock), searched for where the gas stands
+      sides: [
+        glsl('supernova knots', 'metAt', { run: 'float t = metAt(x);', gives: ['t'] }),
+        ts('supernova.ts', 'reverseShock', ({ x }) => {
+          const { reverseShock, EDGE_SPEED } = m.supernova
+          let [early, late] = [1e-6, 3]
+          for (let i = 0; i < 60; i++) {
+            const t = (early + late) / 2
+            if (reverseShock(t) > x * EDGE_SPEED * t) early = t
+            else late = t
+          }
+          return [(early + late) / 2]
+        })
+      ],
+      // From the gas at the edge to a twentieth of its speed, met 1.8 characteristic times on
+      inputs: each({ x: [0.99, 0.95, 0.9, 0.8, 0.7, 0.62, 0.6, 0.59, 0.5, 0.4, 0.3, 0.2, 0.15, 0.1, 0.07] }),
+      // Its power and its logarithm in a card's floats
+      tolerance: 0.00002
     }
   ])
 }

@@ -6,7 +6,9 @@ With `blastBirth` 1 there is no field at `blast` 0.
 
 A said look: a tracer is one still with `blast` set (0.5 for the fronts in mid-frame) and a warm-up of 0.
 The page's own opening, `films/opening/opening.json` (the star, the blast, a hole that forms and rings, a
-title the hole takes, every part a track), is a tested start for any of them.
+title the hole takes, every part a track), is a tested start for the star's glow, the fronts and the flat sheet's
+echo. For the exploding star and the shell of dust start from the presets `Supernova`, `Supernova Remnant` and
+`Light Echo`.
 
 | What | Keys |
 |---|---|
@@ -14,6 +16,12 @@ title the hole takes, every part a track), is a tested start for any of them.
 | The glare | `glareRise`, `glarePeak`, `glareDecay`, `glareRadius`, `exposureDip` |
 | The light front | `lightCrossTime`, `lightReach`, `lightPower`, `lightPowerDecay`, `lightWidth`, `lightDustContrast`, `colorLight` |
 | The echo on the dust | `echoPower`, `echoPowerDecay`, `echoDecay`, `echoFloor`, `echoHoldThin`, `echoHoldThick`, `echoSwell`, `echoSwellMin`, `echoReach`, `echoTintEase`, `colorDust` |
+| The exploding star drawn as it is | `supernova`, `supernovaPace`, `supernovaRush`, `supernovaSize`, `supernovaGrowth`, `supernovaLopsided`, `supernovaSeed` |
+| What nature sets of it | `supernovaMass`, `supernovaEnergy`, `supernovaGas`, `supernovaNickel`, `supernovaKick` |
+| Its ejecta | `supernovaKnots`, `supernovaKnotLight`, `supernovaKnotSize`, `supernovaHairs`, `supernovaLumps`, `supernovaHaze` |
+| Whose colours its lines have | `supernovaFilter` (0 the eye's: the three colours; 1 Hubble's, 2 Webb's, without them), `supernovaHydrogenColor`, `supernovaOxygenColor`, `supernovaSulphurColor` |
+| Its shock, the ring the star shed, a pulsar's wind | `supernovaSheets`, `supernovaFolds`, `supernovaRing`, `supernovaRingSize`, `supernovaRingTilt`, `supernovaRingTurn`, `supernovaWind`, `supernovaWindSize` |
+| The dust as a shell of clouds | `dustVolume`, `dustShell`, `dustShellDepth`, `dustDims`, `dustStarlight`, `dustForward` |
 | The dust and what the fronts do to it | `dustDepth`, `dustScale`, `dustThreshold`, `dustShock`, `dustShockOffset`, `dustShockSharpness`, `dustShockTint`, `dustBlow`, `dustBlowTime`, `dustDrift`, `dustDriftAngle`, `dustSweep` |
 | The dust's clouds | `dustLayers`, `dustFineness`, `dustRoughness`, `dustWarp`, `dustWarpScale`, `dustEdge`, `dustContrast`, `dustGrain`, `dustGrainSize` |
 | The matter front | `matterSpeed`, `matterPush`, `waveRefraction`, `waveWidth`, `burstPeak`, `burstCurve`, `blastBirth`, `revealFeather` |
@@ -25,8 +33,29 @@ title the hole takes, every part a track), is a tested start for any of them.
 - Every time here is in seconds of the clock. The film's own pace of time slows the field, never a clock: a
   slow-motion blast slows both. In a script `blast` is the word that writes the clock's track and the star
   before it.
-- `lightCrossTime` alone paces the whole explosion (the matter front runs at `matterSpeed` of the light
-  front); `lightReach` sets no speed.
+- `supernova` 1 draws the star and its blast as they are, in the stead of the star's glow and the core's ember. The
+  clock's moments at the defaults of `supernovaPace`, `supernovaRush`, `supernovaMass`, `supernovaEnergy` and
+  `supernovaGas`, each of which moves them: `star` 1 with `blast` 0 the giant; to 0.025
+  the breakout; 0.1 to 0.8 the fireball; 2.4 the end of the plateau; 2.6 to 4 the orange nebula; 4 to 8.6 cold and
+  nearly black, so run through it; 9.5 to 11.3 the ejecta lit by the shocks, some 400 years at 10.3; from 12.5 the old
+  remnant's red and teal threads. The breakout is a third of a day: give it a second of film of its own.
+- A supernova alone: start from the `Supernova` preset.
+- While `supernova` or `dustVolume` is drawn, the frame leaves out a traced disc (`flowTrace`) and a planet, and the
+  echo round a pair that moves or spins runs on straight light. A fall into the hole (`cameraFall`) shows neither the
+  supernova nor its dust.
+- The giant's radius is (`starRadiusStart` + `starRadiusGrowth` × `star`) short sides at the depth of the hole; a
+  hole off the frame's middle stands nearer or farther by `cameraPitch`, and the giant looks larger or smaller by it.
+- What the blast leaves (`blackHoleFormed` 1, or `neutronStar`) hides behind the giant and the fireball only where they
+  are the larger. The default giant is 0.014 short sides within a shadow of 0.08, so the hole shows from the start and
+  the fireball covers it from 0.4 to 2 s. Set `starRadiusStart` above `blackHoleSize` / 100, or hold
+  `blackHoleFormed` 0 until the fireball covers it.
+- The echo as a ring over clouds: start from the `Light Echo` preset; `supernova` may be on with it. The light runs
+  1.2 × clock / `lightCrossTime` short sides, and the ring reaches the shell's rim after 0.3 to 0.37 of them for a
+  `dustShell` of 0.4 to 0.8, so 5 s of film take `lightCrossTime` 18. The ring's width goes as `echoDecay` /
+  `lightCrossTime`: `echoDecay` 0.4 for `lightCrossTime` 18; a longer glow lights the whole face and shows no ring. Of
+  the flat sheet's dust keys the shell takes only `dustScale`, `dustThreshold`, `dustEdge`, `dustWarp` and `dustSweep`.
+- `lightCrossTime` alone paces the fronts and the echo (the matter front runs at `matterSpeed` of the light front;
+  `lightReach` sets no speed). The exploding star has its own pace, `supernovaPace` and `supernovaRush`.
 - `matterPush` 1, the default and nature's: the matter front carries the field it overtakes out with it, so the
   field inside empties into a shell riding the front and the hole pulls back what it holds; at 0 the front passes
   through the field. With `blastBirth` on the shell is what shows first. It rides the front at the clock's pace, a

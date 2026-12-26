@@ -58,6 +58,8 @@ import { PAIR_CLOCK } from './pair_clock'
 import { FAR_CAMERA, createRingRatio, einsteinRadius, layLensFronts, layLensSeen, layHorizonGrids, layLensTrace, layStretch } from './lens_trace'
 import { DEGREE, LAST_ORBIT, createWorld, stepFrameClock, type FrameClock, layHorizon } from './units'
 import { layDustEcho } from './blast_echo'
+import { createBlastDust, layBlastDust } from './blast_dust'
+import { createSupernovaLaid, laySupernova } from './supernova'
 import { discHeatPeak } from './disc_heat'
 import { createShadowShape, updateShadowShape } from './kerr_shadow'
 import { createStreams, seedStreams } from './random'
@@ -809,6 +811,8 @@ function createSceneParts (seed: number, input: SceneInput) {
     fieldRing: createFieldRingSettings(),
     marks: createSheetMarks(),
     step: settings,
+    supernova: createSupernovaLaid(),
+    dust: createBlastDust(),
     shape: createShapeStep()
   }
   const frame = frameRest as FrameInput
@@ -1941,6 +1945,14 @@ function layFaces (
   // The blast as the camera sees it: at the black hole, its fronts as much larger as it stands nearer (blast.ts)
   const frontScale = centreScale
   layBlastSeen(composite, blast, state, centreX, centreY, frontScale, shortSide, explosionReach, world.light)
+  // Its dust as clouds in space (blast_dust.ts), which take the echo's light from the sheet's share of it
+  layBlastDust(p.frame.dust, state, blast.echoPower, blast.lightFront * explosionReach, blast.matterFront * explosionReach, world.light / state.lightCrossTime, shortSide, clocks.viewportWidth)
+  if (p.frame.dust.on > 0) {
+    composite.echoPowerNow *= 1 - state.dustVolume
+    composite.echoPower *= 1 - state.dustVolume
+  }
+  // The exploding star itself, which stands in the glow's and the ember's stead (supernova.ts)
+  laySupernova(p.frame.supernova, state, composite, blast, frontScale, shortSide)
   const record = p.made.faces
   record.frontScale = frontScale
   return record as Made<Faces, 'faces'>

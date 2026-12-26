@@ -25,6 +25,7 @@ import { FALL_SPUN_GLSL, FALL_SPUN_ROWS } from './falling_spin'
 import { LENS_ROWS, LENS_GLOBALS, LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
 import { CRITICAL_IMPACT, SHADOW_RADII } from './units'
 import { RING_BEND_JOIN } from './ring_modes'
+import { SUPERNOVA_UNIFORMS, SUPERNOVA_FAR_MAIN, SUPERNOVA_NEAR_MAIN } from './composite_supernova'
 import { CAMERA_WAVE_GLSL, CAMERA_WAVE_VECTORS } from './camera_wave'
 import { SHIFT_GLSL } from './shift_light'
 import { MODERN_VERTEX } from './stroke_shaders'
@@ -83,7 +84,7 @@ export const compositeVertexShaderSource = `
 `
 
 /** The vertex shader a variant of the pass is linked with: of its own version of GLSL */
-export const compositeVariantVertex = (variant: number) => variant === FALLING_VARIANT ? MODERN_VERTEX + compositeVertexShaderSource : compositeVertexShaderSource
+export const compositeVariantVertex = (variant: number) => variant >= FALLING_VARIANT ? MODERN_VERTEX + compositeVertexShaderSource : compositeVertexShaderSource
 
 // Every length uniform is in device pixels with a top-left origin
 export const compositeFragmentShaderSource = `
@@ -182,6 +183,8 @@ ${declareRows(GRID_ROWS)}
   uniform vec3 u_gridColor;        // colour of its lines
 
 ${SHOW_UNIFORMS}
+
+${SUPERNOVA_UNIFORMS}
 
   // Camera and film
   uniform float u_cameraZoom;    // zoom of the whole frame around u_zoomCenter; 1 is none
@@ -417,6 +420,7 @@ ${TITLE_MAIN}
 ${SKY_MAIN}
 ${GRID_MAIN}
 ${BLAST_ECHO_MAIN}
+${SUPERNOVA_FAR_MAIN}
     color = (color + emitted * climbed) * u_exposure;
 
 ${ABSORB_MAIN}
@@ -439,6 +443,7 @@ ${DISC_MAIN}
 #ifndef NO_PLANET
     if (u_planet_light > 0.0) color = planetBody(color, seenFromHole(frag), px);
 #endif
+${SUPERNOVA_NEAR_MAIN}
     if (u_front_on > 0.0) {
       vec2 frontPx = layerPoint(u_front_waves > 0.0 ? frag + waveMoved * u_front_waves : frag);
       vec3 front = fringedInFront(frontPx, screen);
@@ -478,6 +483,10 @@ export const compositeMovingEchoFragmentShaderSource = '#define BLAST_ECHO\n#def
 // alone, along the falling camera's rays
 export const FALLING_VARIANT = 16
 
+// The part that lays a supernova's two layers (composite_supernova.ts): a variant of any of the others but the falling
+// camera's, read as GLSL ES 3.00 for its array of textures, and without a planet, whose map's sampler it takes
+export const SUPERNOVA_VARIANT = 32
+
 // Read as GLSL ES 3.00, whose textureGrad takes how much of a map a pixel covers from the ray's own law (fallRead of
 // composite_sky.ts): the card's guess, from the pixels beside, is wrong beside the dark
 const MODERN_FRAGMENT = '#version 300 es\n#define texture2D texture\n#define textureCube texture\n#define gl_FragColor drawnColor\nout highp vec4 drawnColor;\n'
@@ -490,8 +499,9 @@ export const compositeFallingFragmentShaderSource = MODERN_FRAGMENT + '#define F
 // without a planet's map, so a planet asked for in that star's place is left out and the star shows (NO_PLANET). It
 // stops holding there alone: with any of the four parts off the planet is drawn. Drawing it there takes a pass of its
 // own over the frame, or its map laid into a texture the variant reads already
-export function compositeVariantSource (variant: number) {
+export function compositeVariantSource (variant: number): string {
   if (variant === FALLING_VARIANT) return compositeFallingFragmentShaderSource
+  if (variant >= SUPERNOVA_VARIANT) return MODERN_FRAGMENT + '#define SUPERNOVA\n#define NO_PLANET\n' + compositeVariantSource(variant - SUPERNOVA_VARIANT).replace('#define NO_PLANET\n', '')
   return (variant === 15 ? '#define NO_PLANET\n' : '') + (variant & 1 ? '#define TRACED_DISC\n' : '') + (variant & 2 ? '#define NEUTRON_STAR\n' : '') +
     (variant & 4 ? '#define BLAST_ECHO\n' : '') + (variant & 8 ? '#define ECHO_MOVING\n' : '') + compositeFragmentShaderSource
 }

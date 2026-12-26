@@ -139,6 +139,10 @@ const SCENES = {
   orbitalSpinFollowCurve: { orbitalStrength: 200, spinTilt: 60 },
   skyCenter: { blackHoleX: 0.3, fieldAtHole: 1 },
   colorEmber: { blast: 60 },
+  // What the shocks light is a remnant's, and a grain throws the flash's light while the front still crosses the dust
+  ...Object.fromEntries(['supernovaHaze', 'supernovaSheets', 'supernovaFolds', 'supernovaWind', 'supernovaWindSize', 'supernovaHydrogenColor', 'supernovaOxygenColor',
+    'supernovaSulphurColor', 'supernovaFilter'].map(key => [key, { blast: 10.3 }])),
+  dustForward: { lightCrossTime: 18, echoPowerDecay: 30, echoDecay: 0.4 },
   // The camera's lean needs its swing, and what turns to face it a camera off the front
   ...Object.fromEntries(['cameraBankLag', 'cameraBankMax'].map(key => [key, { cameraSpin: 120 }])),
   shapeFace: { cameraYaw: 60 },

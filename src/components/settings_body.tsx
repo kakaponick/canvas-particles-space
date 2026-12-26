@@ -632,9 +632,53 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="supernova">
-          {/* Its clock and the star before it, then each part of the blast in the order it happens: the star, the glare, the light front and the dust it lights, the matter behind it, the core left, the camera's jolt */}
+          {/* Its clock and the star before it, then the blast drawn as it is, then each part of its show in the order it happens: the star, the glare, the light front and the dust it lights, the matter behind it, the core left, the camera's jolt */}
           <SettingSlider field="blast" />
           <SettingSlider field="star" />
+          <SettingSlider field="supernova" />
+          <SettingsGroup label="Exploding Star">
+            <SettingSlider field="supernovaSize" />
+            <SettingSlider field="supernovaGrowth" />
+            <SettingSlider field="supernovaPace" />
+            <SettingSlider field="supernovaRush" />
+            <SettingSlider field="supernovaLopsided" />
+            <SettingSlider field="supernovaSeed" />
+          </SettingsGroup>
+          <SettingsGroup label="Ejecta">
+            <SettingSlider field="supernovaKnotLight" />
+            <SettingSlider field="supernovaKnots" />
+            <SettingSlider field="supernovaKnotSize" />
+            <SettingSlider field="supernovaHairs" />
+            <SettingSlider field="supernovaLumps" />
+            <SettingSlider field="supernovaHaze" />
+          </SettingsGroup>
+          <SettingsGroup label="Line Colors">
+            <SettingSlider field="supernovaFilter" />
+            <SettingColor field="supernovaHydrogenColor" />
+            <SettingColor field="supernovaOxygenColor" />
+            <SettingColor field="supernovaSulphurColor" />
+          </SettingsGroup>
+          <SettingsGroup label="Shock">
+            <SettingSlider field="supernovaSheets" />
+            <SettingSlider field="supernovaFolds" />
+          </SettingsGroup>
+          <SettingsGroup label="Old Ring">
+            <SettingSlider field="supernovaRing" />
+            <SettingSlider field="supernovaRingSize" />
+            <SettingSlider field="supernovaRingTilt" />
+            <SettingSlider field="supernovaRingTurn" />
+          </SettingsGroup>
+          <SettingsGroup label="Pulsar Wind">
+            <SettingSlider field="supernovaWind" />
+            <SettingSlider field="supernovaWindSize" />
+          </SettingsGroup>
+          <SettingsGroup label="Explosion">
+            <SettingSlider field="supernovaMass" />
+            <SettingSlider field="supernovaEnergy" />
+            <SettingSlider field="supernovaGas" />
+            <SettingSlider field="supernovaNickel" />
+            <SettingSlider field="supernovaKick" />
+          </SettingsGroup>
           <SettingsGroup label="Star">
             <SettingSlider field="starPeakGlow" />
             <SettingSlider field="starRadiusStart" />
@@ -671,6 +715,14 @@ function SettingsBody () {
             <SettingSlider field="dustDrift" />
             <SettingSlider field="dustSweep" />
             <SettingSlider field="dustDepth" />
+          </SettingsGroup>
+          <SettingsGroup label="Dust Clouds">
+            <SettingSlider field="dustVolume" />
+            <SettingSlider field="dustShell" />
+            <SettingSlider field="dustShellDepth" />
+            <SettingSlider field="dustForward" />
+            <SettingSlider field="dustDims" />
+            <SettingSlider field="dustStarlight" />
           </SettingsGroup>
           <SettingsGroup label="Matter Wave">
             <SettingSlider field="matterSpeed" />

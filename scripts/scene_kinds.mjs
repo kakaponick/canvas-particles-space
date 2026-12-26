@@ -39,6 +39,9 @@ const LAWS = {
   'matter: the field as it is born, its newborn\'s past carried by their fall or placed in the stream\'s state, and the step\'s numbers, the flows, the blast': [
     'particle_simulation.ts', 'newborn_fall.ts', 'newborn_swirl.ts', 'orbit_age.ts', 'flows.ts', 'blast.ts'
   ],
+  'a supernova drawn as it is: the blast\'s numbers from the star to the old remnant, the maps and passes that draw it, the shell of dust its flash lights, its part of the composite; built (gl_program.ts) and sent (gl_uniforms.ts) from the ground': [
+    'supernova.ts', 'supernova_glsl.ts', 'supernova_knots.ts', 'supernova_pass.ts', 'blast_dust.ts', 'composite_supernova.ts'
+  ],
   'the step: its runner and its variants by the laws a scene runs, its numbers, a particle\'s record and chance, its laws and Kerr\'s, its loops, the gas, its light': [
     'field_feedback.ts', 'step_gates.ts',
     'step_numbers.ts', 'step_record.ts', 'step_chance.ts', 'step_laws.ts', 'step_bounds.ts', 'step_bodies.ts', 'step_expansion.ts', 'step_kerr.ts', 'step_kerr_grown.ts', 'step_pair.ts', 'step_pair_kerr.ts', 'step_pair_boost.ts', 'step_pair_whirl.ts', 'step_stream.ts', 'step_space.ts', 'step_space_clock.ts', 'step_space_whirl.ts', 'step_space_past.ts', 'step_space_carry.ts', 'step_space_pair.ts', 'step_sheet.ts',

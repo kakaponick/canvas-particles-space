@@ -206,6 +206,38 @@ hole's ring are sectors; drawn in the spares' draw alone, in a program of its ow
 at one more spare asked for each piece whose first slice is one. The grid program's compile went from 0.9 to 2.0 s with Kerr's equator in its text (`lab.mjs shaders` on
 RTX; 3.8 s while each vertex halved its ring), the step's 11.7 to 13.6 s within that run's noise.
 
+## A supernova and its dust
+
+`supernova_pass.ts` (`docs/scene/supernova.md`), RTX by its clock at `--rate 60`, no field. The composite's variants
+that read the layers take what the scene without them does, 210 to 580 µs in the same runs.
+
+```
+node scripts/bench.mjs passes dist --rate 60 --set '{"fieldEnabled":false,"supernova":1,"star":1,"blast":13.6,"starRadiusStart":0.05}' --set '{"fieldEnabled":false,"dustVolume":1,"echoPower":2.4,"echoPowerDecay":30,"echoDecay":0.4,"lightCrossTime":18,"dustThreshold":0.6,"dustEdge":0.16,"blast":2,"dustShell":0.8}'
+```
+
+| **Now**, µs a frame | The march | The knots | The dust |
+|---|---|---|---|
+| The star: `starRadiusStart` 0.24, no `blast` | 70 | | |
+| The fireball: `blast` 0.8, `starRadiusStart` 0.1, `supernovaSize` 0.7 | 1 160 | 1 019 | |
+| The nebula: `blast` 3, `starRadiusStart` 0.1, `supernovaSize` 0.6 | 2 239 | 1 752 | |
+| 400 years: `blast` 10.3 | 2 211 | 1 351 | |
+| A pulsar's wind: `blast` 11.2, `supernovaWind` 1 | 2 396 | 1 962 | |
+| The old remnant: `blast` 13.6, the command's | 3 462 and 4 143 | 1 621 and 1 771 | |
+| The flash on the dust: `dustShell` 0.4 | | | 3 833 |
+| `dustShell` 0.8, the command's: the frame full of it, the dearest read | | | 12 266 |
+| `dustShell` 1.5, its end, the camera within the shell | | | 3 666 |
+
+**What sets it.**
+- **The pixels it covers**: every pass is dropped outside the blast's or the shell's own circle, so Remnant Size and
+  Dust Shell Size set the cost by their square until the frame is full.
+- **An old remnant's four sheets**: 98 steps a pixel, each a lookup of the sheets' cube. A step no front crosses skips
+  the clouds' lookup and the sheets' sixteen exponents, which leaves 0.54 and 0.61 of the march.
+- **The knots** are a million quads from the breakout on, those too faint or behind the opaque gas sent off the frame;
+  the star before it draws none.
+- **The dust's steps**, 96 before the blast's middle and 32 behind it. A step in a cloud looks the turbulence up
+  five times, one outside the shell once. A ray ends where the dust has hidden all behind it, which dust as
+  thin as the default seldom does.
+
 ## Where a width's frame time ends it
 
 A width a quad is stamped at, for every particle or piece of a line, ends where its pass takes a 60 Hz frame

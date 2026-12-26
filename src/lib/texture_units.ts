@@ -101,12 +101,16 @@ export type TextureUnit = keyof typeof TEXTURE_UNITS
 export const CUBE_UNITS = {
   // The nebula's near clouds and its far ones, each a cube of the sky (nebula_map.ts), which the composite reads
   nebulaNear: TEXTURE_UNITS.shapeCensus,
-  nebulaFar: TEXTURE_UNITS.shapeRows
+  nebulaFar: TEXTURE_UNITS.shapeRows,
+  // How a supernova's shock is folded along each direction (supernova_pass.ts), which its march alone reads
+  supernovaSheets: TEXTURE_UNITS.photons
 } as const
 export const VOLUME_UNITS = {
   // What the eye sees of the light of the nebula's gas at each shift (gas_light.ts), which the composite's variant of the
   // falling camera reads, and the photons' table no composite does
-  gasLight: TEXTURE_UNITS.photons
+  gasLight: TEXTURE_UNITS.photons,
+  // The turbulence a supernova's ejecta and the dust round it are cut from (supernova_pass.ts), which their marches alone read
+  supernova: TEXTURE_UNITS.flashDelay
 } as const
 export const ARRAY_UNITS = {
   // How far the light of each of the nebula's stars goes, a layer to a star (nebula_map.ts), which its cubes are laid from
@@ -123,7 +127,11 @@ export const ARRAY_UNITS = {
   galaxyTiles: TEXTURE_UNITS.echoTable,
   galaxyMap: TEXTURE_UNITS.echoSheet,
   galaxyShade: TEXTURE_UNITS.clockTable,
-  galaxyLight: TEXTURE_UNITS.echoGrid
+  galaxyLight: TEXTURE_UNITS.echoGrid,
+  // A supernova's light behind its middle and before it (supernova_pass.ts), which the composite reads, and the maps
+  // of its knots, which their own program alone reads
+  supernovaLayers: TEXTURE_UNITS.fresh,
+  supernovaKnots: TEXTURE_UNITS.freshFront
 } as const
 
 // The units that hold a number another holds too: none, or tsc stops here and names them

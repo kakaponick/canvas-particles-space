@@ -25,6 +25,7 @@ A list only where there is something to hold; no line over 1 000 characters and 
 | the zoom and pan | [scene/zoom.md](scene/zoom.md) | The zoom |
 | what stands in front of the holes (the front layers) | [scene/front.md](scene/front.md) | Sides; The band; The image; One draw for both layers; The composite |
 | the lens (Ray Traced, Kerr, Horizon Grid); the white hole | [scene/lens.md](scene/lens.md) | The lens; The White Hole |
+| the exploding star (Exploding Star): giant, fireball, knots, shock, remnant, pulsar's wind; the shell of dust a flash lights (Dust Volume) | [scene/supernova.md](scene/supernova.md) | The Blast Clock alone tells what is drawn; The blast follows published solutions, in closed form; The blast lies in two layers, past its middle and before it; The flash crosses a shell of dust as a ring |
 | the blast's echo (Dust Depth, Light Crossing, the dust's sheet) | [scene/echo.md](scene/echo.md) | A blast lights its dust when its light gets there |
 | the echo round a lone hole: still, spinning, a planet, the camera that moves with the growth | [scene/echo_hole.md](scene/echo_hole.md) | Round a lone hole the ray is followed to the sheet |
 | the echo round a still pair, its table of the blast's light | [scene/echo_pair.md](scene/echo_pair.md) | Round a still pair light keeps the field of two still holes |

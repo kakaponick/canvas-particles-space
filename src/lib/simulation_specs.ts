@@ -235,6 +235,8 @@ function spec (label: string, min: number, max: number, step: number, [unit, dig
 // A choice between named options, kept as the place of the chosen one in the list
 // The two ways a camera goes down into the hole (falling_camera.ts)
 const DESCENTS = ['hovering', 'free fall'] as const
+// Whose eye sees a supernova's lines, in the order of SUPERNOVA_FILTERS (supernova.ts)
+const SUPERNOVA_EYES = ['the eye', 'Hubble', 'Webb'] as const
 
 const choice = (label: string, options: readonly string[], hint: string, facts: Omit<SpecFacts, 'words'>): SpecDraft =>
   ({ label, min: 0, max: options.length - 1, step: 1, unit: 'choice', digits: 0, format: value => options[Math.round(value)] ?? options[0], hint, options, ...facts })
@@ -1073,15 +1075,73 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none; 3 600, the longest film: no film runs the clock past an hour
     blast: curved(spec('Blast Clock', 0, LONGEST_FILM, 0.01, seconds(2), 'Seconds since the explosion; 0 = none', { default: 0 }), 4),
     star: spoken(spec('Star', 0, 1, 0.01, share(0), 'The star before it explodes; 0 = none', { default: 0 }), 'Progenitor Star'),
+    // The star, its blast and what it leaves, drawn as they are (supernova.ts). Its times are the star's own, which
+    // the clock runs through ever faster
+    // Ends: 0, none; 4, where the picture stops: from 2 it moves the frame less than from the default to 2 did, the
+    // fireball's face burnt white (720p stills, as every number below)
+    supernova: curved(spoken(spec('Exploding Star', 0, 4, 0.01, times(2), 'The star, its blast, its remnant; 0 = none', { default: 0, gate: ['blast|star'] }), 'Exploding Star'), 2),
+    // Ends: 0.01, a breakout's third of a day over 3.7 s of the clock; 4 000, eighteen years in its first second
+    supernovaPace: curved(spoken(spec('Star Pace', 0.01, 4000, 0.01, plain(2), 'Star\'s days per second, at the start', { default: 12, gate: ['supernova', 'blast'] }), 'Star Pace'), 4),
+    // Ends: 0.2, ten thousand years within 3 s; 1 000, where the picture stops: from 33 on the days run evenly and it
+    // moves the frame 2% as much as the default to 33 does
+    supernovaRush: curved(spoken(spec('Star Rush', 0.2, 1000, 0.01, seconds(2), 'Clock until its days run 2.7 × faster', { default: 1.1, gate: ['supernova', 'blast'] }), 'Star Rush'), 3),
+    // Ends: 0.01, a point; 3, three times the frame's reach (the corner of a 16:9 frame is 1.02 short sides from its
+    // middle): the camera stands deep inside
+    supernovaSize: curved(spoken(spec('Size', 0.01, 3, 0.005, share(1), 'Shock radius at 10 s, % of short side', { default: 0.36, gate: ['supernova', 'blast'] }), 'Remnant Size'), 2),
+    // Ends: 0.1, all but its full size within a second; 1, even, as matter that nothing slows flies
+    supernovaGrowth: spoken(spec('Growth', 0.1, 1, 0.01, plain(2), '1 = even growth · lower: fast, then slow', { default: 0.45, gate: ['supernova', 'blast'] }), 'Remnant Growth'),
+    // Ends: nature's: 0.5, a star stripped by its companion; 60, a very massive star's
+    supernovaMass: curved(spoken(spec('Ejecta', 0.5, 60, 0.5, plain(1), 'Suns of matter thrown out', { default: 10, real: 10, gate: ['supernova', 'blast'] }), 'Ejecta Mass'), 2),
+    // Ends: nature's: 0.05, the faintest supernovae; 30, a hypernova
+    supernovaEnergy: curved(spoken(spec('Energy', 0.05, 30, 0.05, times(2), 'Energy of motion, × 10^51 erg', { default: 1, real: 1, gate: ['supernova', 'blast'] }), 'Blast Energy'), 2),
+    // Ends: nature's: 0.01, the hot bubble an older blast left; 3 000, a dense cloud
+    supernovaGas: curved(spoken(spec('Surrounding Gas', 0.01, 3000, 0.01, plain(2), 'Atoms a cm³ the shock runs into', { default: 20, gate: ['supernova', 'blast'] }), 'Surrounding Gas'), 3),
+    // Ends: 0, none; 1, more than a white dwarf's blast makes (0.6)
+    supernovaNickel: curved(spoken(spec('Nickel', 0, 1, 0.005, plain(3), 'Suns of nickel, whose decay lights it', { default: 0.07, real: 0.07, gate: ['supernova', 'blast'] }), 'Nickel'), 2),
+    // Ends: nature's: 0, none; 1 500, the fastest pulsars known, which leave their old remnant behind
+    supernovaKick: curved(spoken(spec('Birth Kick', 0, 1500, 10, plain(0), 'km/s the core is thrown out at', { default: 100, gate: ['supernova', 'blast'] }), 'Birth Kick'), 2),
+    // Ends: 0, none; 1 048, as many as the knots' maps hold (1 024 by 1 024): memory and frame time stop it
+    supernovaKnots: curved(spoken(spec('Knots', 0, 1048, 1, plain(0), 'Thousands of knots in the ejecta', { default: 1000, gate: ['supernova', 'blast'] }), 'Knot Count'), 2),
+    // Ends: 0, none; 10, a ninth of the frame burnt to white
+    supernovaKnotLight: curved(spoken(spec('Knot Light', 0, 10, 0.01, times(2), 'Brightness of the ejecta\'s knots', { default: 0.4, gate: ['supernova', 'blast'] }), 'Knot Brightness'), 2),
+    // Ends: 0.0002, where the picture stops: a knot is under a pixel and drawn as one; 0.02, a blot no hair is told in
+    supernovaKnotSize: curved(spoken(spec('Knot Size', 0.0002, 0.02, 0.0001, plain(4), 'Of the shock\'s radius', { default: 0.0011, gate: ['supernova', 'blast', 'supernovaKnots'] }), 'Knot Size'), 2),
+    // Ends: 0, round knots; 12, hairs a fiftieth of the shock's radius long
+    supernovaHairs: curved(spoken(spec('Hairs', 0, 12, 0.1, times(1), 'How far knots are drawn out along radius', { default: 1.6, gate: ['supernova', 'blast', 'supernovaKnots'] }), 'Knot Hairs'), 2),
+    // Ends: 0, a smooth ball; 1.5, fingers a fifth of the ball's radius long
+    supernovaLumps: spoken(spec('Lumps', 0, 1.5, 0.01, times(2), 'Higher: a more ragged fireball', { default: 0.5, gate: ['supernova', 'blast'] }), 'Ejecta Lumps'),
+    // Ends: 0, none; 4, a fog the knots drown in
+    supernovaHaze: curved(spoken(spec('Haze', 0, 4, 0.01, times(2), 'Thin gas glowing between the knots', { default: 0.16, gate: ['supernova', 'blast'] }), 'Remnant Haze'), 2),
+    // Ends: 0, none; 10, an old remnant's threads burnt to white
+    supernovaSheets: curved(spoken(spec('Shock Light', 0, 10, 0.01, times(2), 'Brightness of the shock\'s thin sheets', { default: 1, gate: ['supernova', 'blast'] }), 'Shock Brightness'), 2),
+    // Ends: 0, a sphere; 0.3, folds a third of its radius deep, no longer a shell
+    supernovaFolds: spoken(spec('Shock Folds', 0, 0.3, 0.005, share(1), 'How far the shock\'s sheets are folded', { default: 0.12, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Folds'),
+    // Ends: 0, round; 2, a quarter longer than it is wide
+    supernovaLopsided: spoken(spec('Lopsided', 0, 2, 0.01, times(2), 'How far from round the blast is', { default: 1, gate: ['supernova', 'blast'] }), 'Remnant Lopsided'),
+    // Ends: 0, none; 4, its beads burnt to white
+    supernovaRing: curved(spoken(spec('Old Ring', 0, 4, 0.01, times(2), 'A ring the star shed; the shock lights it', { default: 0, gate: ['supernova', 'blast'] }), 'Old Ring'), 2),
+    // Ends: 0.01, inside the star; 1.1, the frame's reach
+    supernovaRingSize: curved(spoken(spec('Ring Size', 0.01, 1.1, 0.005, share(1), 'Ring radius, % of short side', { default: 0.2, gate: ['supernova', 'blast', 'supernovaRing'] }), 'Old Ring Size'), 2),
+    // Ends: every way it can lie
+    supernovaRingTilt: spoken(spec('Ring Tilt', -90, 90, 1, deg(0), '0° = face on · 90° = edge on', { default: 45, gate: ['supernova', 'blast', 'supernovaRing'] }), 'Old Ring Tilt'),
+    // Ends: every way it can lie
+    supernovaRingTurn: spoken(spec('Ring Turn', -90, 90, 1, deg(0), 'Turns the ring about the vertical', { default: 0, gate: ['supernova', 'blast', 'supernovaRing'] }), 'Old Ring Turn'),
+    // Ends: 0, none; 4, a light that hides the filaments, 2.9% of the frame burnt to white
+    supernovaWind: curved(spoken(spec('Pulsar Wind', 0, 4, 0.01, times(2), 'Glow blown by a pulsar left inside', { default: 0, gate: ['supernova', 'blast'] }), 'Pulsar Wind'), 2),
+    // Ends: 0.05, a spark at the middle; 1, the shock itself, which holds it
+    supernovaWindSize: spoken(spec('Wind Size', 0.05, 1, 0.01, share(0), 'Of the shock\'s radius', { default: 0.8, gate: ['supernova', 'blast', 'supernovaWind'] }), 'Pulsar Wind Size'),
+    supernovaFilter: spoken(choice('Seen by', SUPERNOVA_EYES, 'Whose filters color the remnant\'s lines', { default: 0, gate: ['supernova', 'blast'] }), 'Remnant Seen by'),
+    // Ends: a hundred remnants to choose from
+    supernovaSeed: spoken(spec('Shape', 0, 99, 1, plain(0), 'Another number, another remnant', { default: 0, gate: ['supernova', 'blast|star'] }), 'Remnant Seed'),
     blastBirth: spoken(spec('Births Field', 0, 1, 1, onOff, 'On: the field shows behind the front', { default: 0 }), 'Blast Births Field'),
     // Ends: 0, none; 14, ten times its white point (1.43..1.46, the star on, 2 s in)
     starPeakGlow: curved(spoken(spec('Peak Glow', 0, 14, 0.05, times(2), 'Star brightness just before it explodes', { default: 1.4, gate: ['star'] }), 'Star Peak Glow'), 2),
     // Ends: 0, a pixel: the renderer draws the glow no narrower than half a device pixel; 1.1, the frame's
     // reach: the corner of a 16:9 frame is 1.02 short sides from its middle
-    starRadiusStart: curved(spoken(spec('Size at Start', 0, 1.1, 0.001, share(1), 'Glow radius at start, % of short side', { default: 0.004, gate: ['star'] }), 'Star Size at Start'), 3),
+    starRadiusStart: curved(spoken(spec('Size at Start', 0, 1.1, 0.001, share(1), 'Glow radius at start, % of short side', { default: 0.004, gate: ['star|supernova'] }), 'Star Size at Start'), 3),
     // Ends: 0, none: the glow keeps its size; 1.1, the frame's reach: the corner of a 16:9 frame is 1.02 short
     // sides from its middle
-    starRadiusGrowth: curved(spoken(spec('Size Growth', 0, 1.1, 0.001, share(1), 'Glow growth to the blast, % of short side', { default: 0.01, gate: ['star'] }), 'Star Size Growth'), 3),
+    starRadiusGrowth: curved(spoken(spec('Size Growth', 0, 1.1, 0.001, share(1), 'Glow growth to the blast, % of short side', { default: 0.01, gate: ['star|supernova'] }), 'Star Size Growth'), 3),
     // Ends: 0, its own range: the star is at its peak glow the moment it appears (any charge to the 0 is 1); 6,
     // where the picture stops: the star stays dark until its last moments, and 12 moves the frame 6% as much as
     // the default to 6 does (a 1080p still)
@@ -1129,8 +1189,19 @@ export const SIMULATION_SETTING_SPECS = {
     dustShock: curved(spec('Matter Lights Dust', 0, 30, 0.05, times(2), 'Dust flare where the matter front hits', { default: 1.2, gate: ['blast'] }), 3),
     // Ends: 1, a pixel: the renderer reads the noise in cells of a CSS pixel at the least; 2 400, the frame's
     // reach: the corner of a 4K screen at a pixel ratio of 1 is 2 203 px from its middle
-    dustScale: curved(spoken(spec('Scale', 1, 2400, 1, px(0), 'Size of the dust structures', { default: 220, gate: ['blast'] }), 'Dust Scale'), 3),
-    dustThreshold: spoken(spec('Sparseness', 0, 1, 0.01, share(0), 'Higher: fewer, thinner wisps', { default: 0.55, gate: ['blast'] }), 'Dust Sparseness'),
+    dustScale: curved(spoken(spec('Scale', 1, 2400, 1, px(0), 'Size of the dust structures', { default: 220, gate: ['blast|dustVolume'] }), 'Dust Scale'), 3),
+    dustVolume: spoken(spec('Volume', 0, 1, 0.01, share(0), '0 = a flat sheet · 1 = clouds in space', { default: 0 }), 'Dust Volume'),
+    // Ends: 0.02, a cloud of the hole's own size; 1.5, a shell the camera at rest stands inside of (0.89 short sides from
+    // the hole in a 16:9 frame), whose ring crosses the frame at once
+    dustShell: curved(spoken(spec('Shell Size', 0.02, 1.5, 0.01, share(0), 'Radius of the dust shell, % of short side', { default: 0.4, real: 'none', gate: ['dustVolume'] }), 'Dust Shell Size'), 2),
+    // Ends: 0.05, a skin; 1, dust from the blast out
+    dustShellDepth: spoken(spec('Shell Depth', 0.05, 1, 0.01, share(0), '100% = dust from the blast outward', { default: 0.45, real: 'none', gate: ['dustVolume'] }), 'Dust Shell Depth'),
+    // Ends: 0, none; 8, a lit cloud is an even sheet, past what light thrown once stands for (blast_dust.ts)
+    dustDims: curved(spoken(spec('Dims Behind', 0, 8, 0.01, times(2), 'How much dust dims what lies behind it', { default: 1, gate: ['dustVolume'] }), 'Dust Dims Behind'), 2),
+    // Ends: 0, black dust; 2, dust as bright as the fading echo on it
+    dustStarlight: curved(spoken(spec('Starlight', 0, 2, 0.01, times(2), 'Light on dust the flash has not reached', { default: 0.1, gate: ['dustVolume'] }), 'Dust Starlight'), 2),
+    dustForward: spoken(spec('Thrown Forward', 0, 0.95, 0.01, plain(2), 'How far forward dust throws light', { default: 0.54, real: 0.54, gate: ['blast', 'echoPower', 'dustVolume'] }), 'Dust Thrown Forward'),
+    dustThreshold: spoken(spec('Sparseness', 0, 1, 0.01, share(0), 'Higher: fewer, thinner wisps', { default: 0.55, gate: ['blast|dustVolume'] }), 'Dust Sparseness'),
     dustSweep: spec('Matter Clears Dust', 0, 1, 0.01, share(0), 'How fully the matter wipes out the dust', { default: 1, gate: ['blast'] }),
     // Where the dust lies is the scene's choice, which nature gives no value: real 'none'. Ends: -190, where the
     // picture stops: dust 190 radii behind the blast is lit once light has run 380 radii, 25 s at Light Crossing 1,
@@ -1184,7 +1255,7 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none: plain clouds; 41.55, a pixel: past it the curl carries two neighbouring pixels a whole cell
     // of the finest layer apart where its noise is steepest (1.5 a cell), at the defaults (Cloud Size 220 px, Curl
     // Size 0.8, Layer Fineness 2.1, three layers), and the wisps break into grain (scripts/laws/ends.mjs)
-    dustWarp: curved(spoken(spec('Curl', 0, 41.55, 0.05, plain(2), 'Higher: clouds drawn into curled wisps', { default: 0.9, gate: ['blast'] }), 'Dust Curl'), 2),
+    dustWarp: curved(spoken(spec('Curl', 0, 41.55, 0.05, plain(2), 'Higher: clouds drawn into curled wisps', { default: 0.9, gate: ['blast|dustVolume'] }), 'Dust Curl'), 2),
     // Ends: 0, its own range: the curling noise read at no fineness is one value, the clouds shift whole; 220, a
     // pixel: the curl's cells are Cloud Size / this across, under a pixel past 220 at the default Cloud Size (220
     // px; scripts/laws/ends.mjs)
@@ -1192,7 +1263,7 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0.01, where the picture stops: 0.005 moves the frame 2% as much as the default to 0.01 does, and
     // smoothstep needs its two edges apart; 1, where the picture stops: 2 moves the frame 2% as much as the
     // default to 1 does (1080p stills at Blast Clock 0.5)
-    dustEdge: spoken(spec('Cloud Edges', 0.01, 1, 0.01, plain(2), 'Higher: softer cloud edges', { default: 0.22, gate: ['blast'] }), 'Dust Cloud Edges'),
+    dustEdge: spoken(spec('Cloud Edges', 0.01, 1, 0.01, plain(2), 'Higher: softer cloud edges', { default: 0.22, gate: ['blast|dustVolume'] }), 'Dust Cloud Edges'),
     dustContrast: spoken(spec('Cloud Contrast', 0, 1, 0.01, share(0), 'Higher: thick clouds outshine thin ones', { default: 0.55, gate: ['blast'] }), 'Dust Cloud Contrast'),
     dustGrain: spoken(spec('Grain', 0, 1, 0.01, share(0), 'Fine grain over the clouds', { default: 0.3, gate: ['blast'] }), 'Dust Grain'),
     // Ends: 0, its own range: the grain is one value over all the dust, so there is none; 23.75, a pixel: the
@@ -2168,6 +2239,9 @@ export const SIMULATION_COLOR_SPECS = {
     ...FLOW_COLOR_SPECS
   }),
   ...tinted('supernova', {
+    supernovaHydrogenColor: color('Hydrogen', '#ff2a1a', 'Hydrogen\'s light in the remnant', 'Remnant Hydrogen Color', ['supernova', 'blast', '!supernovaFilter']),
+    supernovaOxygenColor: color('Oxygen', '#2fd6b8', 'Oxygen\'s light in the remnant', 'Remnant Oxygen Color', ['supernova', 'blast', '!supernovaFilter']),
+    supernovaSulphurColor: color('Sulphur', '#ff7a2a', 'Light of sulphur and its like', 'Remnant Sulphur Color', ['supernova', 'blast', '!supernovaFilter']),
     colorFlash: color('Flash Color', '#fff7eb', 'Color of the star and the explosion', undefined, ['blast|star']),
     colorLight: color('Color', '#dbebff', 'Color of the light front', 'Light Color', ['blast|galaxyFront']),
     colorDust: color('Color', '#ffd6a8', 'Color of the glowing dust', 'Dust Color', ['blast']),

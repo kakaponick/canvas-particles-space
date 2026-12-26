@@ -1,0 +1,262 @@
+// A supernova's passes on the card (supernova.ts, supernova_glsl.ts, supernova_knots.ts): the maps its shape is read
+// from, laid once for a seed, and each frame the march along the picture's rays and the knots over it, into two
+// layers of light and of what it lets through: what lies behind the blast's middle, which the composite reads through
+// the holes' lens, and what lies before it.
+
+import { ATTRIBUTE_LOCATIONS, finishProgram, startProgram, type ProgramBuild } from './gl_program'
+import { getUniform, put4, rowUniforms, setUniform2f, setUniform3f, setUniform4f } from './gl_uniforms'
+import { KNOTS_MOST, KNOTS_SIDE, supernovaKnotFragment, supernovaKnotVertex, supernovaKnotsFragment } from './supernova_knots'
+import {
+  SUPERNOVA_ROWS, SUPERNOVA_SHEETS, SUPERNOVA_VERTEX, SUPERNOVA_VOLUME, supernovaMarchFragment, supernovaSheetFragment, supernovaVolumeFragment
+} from './supernova_glsl'
+import { DUST_ROWS, blastDustFragment, type BlastDust } from './blast_dust'
+import type { SceneColor } from './scene_color'
+import type { SupernovaFrame, SupernovaLook, SupernovaView } from './supernova'
+import { SCREEN_GAMMA } from './shift_light'
+import { QUAD_VERTEX_COUNT } from './stroke_shaders'
+import { ARRAY_UNITS, CUBE_UNITS, TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
+
+export interface SupernovaPrograms {
+  volume: ProgramBuild | null
+  sheet: ProgramBuild | null
+  knots: ProgramBuild | null
+  march: ProgramBuild | null
+  knot: ProgramBuild | null
+  dust: ProgramBuild | null
+}
+
+/** Hands the passes' programs to the driver */
+export function startSupernovaPrograms (gl: WebGL2RenderingContext): SupernovaPrograms {
+  const quad = { a_position: ATTRIBUTE_LOCATIONS.position }
+  return {
+    volume: startProgram(gl, SUPERNOVA_VERTEX, supernovaVolumeFragment, quad),
+    sheet: startProgram(gl, SUPERNOVA_VERTEX, supernovaSheetFragment, quad),
+    knots: startProgram(gl, SUPERNOVA_VERTEX, supernovaKnotsFragment, quad),
+    march: startProgram(gl, SUPERNOVA_VERTEX, supernovaMarchFragment, quad),
+    knot: startProgram(gl, supernovaKnotVertex, supernovaKnotFragment, {}),
+    dust: startProgram(gl, SUPERNOVA_VERTEX, blastDustFragment, quad)
+  }
+}
+
+/** The passes, their maps and layers made; null where a program does not build. `builds` are startSupernovaPrograms' */
+export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startSupernovaPrograms(gl)) {
+  const volumeProgram = finishProgram(gl, builds.volume)
+  const sheetProgram = finishProgram(gl, builds.sheet)
+  const knotsProgram = finishProgram(gl, builds.knots)
+  const marchProgram = finishProgram(gl, builds.march)
+  const knotProgram = finishProgram(gl, builds.knot)
+  const dustProgram = finishProgram(gl, builds.dust)
+  const programs = [volumeProgram, sheetProgram, knotsProgram, marchProgram, knotProgram, dustProgram]
+  if (!dustProgram || !volumeProgram || !sheetProgram || !knotsProgram || !marchProgram || !knotProgram) {
+    for (const program of programs) gl.deleteProgram(program)
+    return null
+  }
+
+  const volume = gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0 + VOLUME_UNITS.supernova)
+  gl.bindTexture(gl.TEXTURE_3D, volume)
+  // Its coarser levels are the turbulence averaged, for a march whose step is longer than its finest eddies
+  gl.texStorage3D(gl.TEXTURE_3D, 1 + Math.log2(SUPERNOVA_VOLUME), gl.RGBA8, SUPERNOVA_VOLUME, SUPERNOVA_VOLUME, SUPERNOVA_VOLUME)
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, name, gl.REPEAT)
+  const sheets = gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0 + CUBE_UNITS.supernovaSheets)
+  gl.bindTexture(gl.TEXTURE_CUBE_MAP, sheets)
+  gl.texStorage2D(gl.TEXTURE_CUBE_MAP, 1, gl.RGBA16F, SUPERNOVA_SHEETS, SUPERNOVA_SHEETS)
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  // The knots' two maps, a layer each, read a texel a knot
+  const knots = gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.supernovaKnots)
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, knots)
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA32F, KNOTS_SIDE, KNOTS_SIDE, 2)
+  for (const name of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.NEAREST)
+  let layers = gl.createTexture()
+  const framebuffer = gl.createFramebuffer()
+  const layersBuffer = gl.createFramebuffer()
+  // The knots take no attribute: an array of their own, with none on
+  const bare = gl.createVertexArray()
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+
+  const uniformsOf = (program: WebGLProgram) => ({
+    ...rowUniforms(gl, program, SUPERNOVA_ROWS),
+    right: getUniform(gl, program, 'u_snRight'),
+    down: getUniform(gl, program, 'u_snDown'),
+    ahead: getUniform(gl, program, 'u_snAhead'),
+    hydrogen: getUniform(gl, program, 'u_snHydrogen'),
+    oxygen: getUniform(gl, program, 'u_snOxygen'),
+    sulphur: getUniform(gl, program, 'u_snSulphur'),
+    knots: getUniform(gl, program, 'u_snKnots'),
+    ring: getUniform(gl, program, 'u_snRing'),
+    target: getUniform(gl, program, 'u_snTarget')
+  })
+  const marchUniforms = uniformsOf(marchProgram)
+  const knotUniforms = uniformsOf(knotProgram)
+  gl.useProgram(marchProgram)
+  gl.uniform1i(gl.getUniformLocation(marchProgram, 'u_snVolume'), VOLUME_UNITS.supernova)
+  gl.uniform1i(gl.getUniformLocation(marchProgram, 'u_snSheets'), CUBE_UNITS.supernovaSheets)
+  const dustUniforms = {
+    ...rowUniforms(gl, dustProgram, DUST_ROWS),
+    right: getUniform(gl, dustProgram, 'u_snRight'),
+    down: getUniform(gl, dustProgram, 'u_snDown'),
+    ahead: getUniform(gl, dustProgram, 'u_snAhead'),
+    fresh: getUniform(gl, dustProgram, 'u_dustFresh'),
+    old: getUniform(gl, dustProgram, 'u_dustOld')
+  }
+  gl.useProgram(dustProgram)
+  gl.uniform1i(gl.getUniformLocation(dustProgram, 'u_snVolume'), VOLUME_UNITS.supernova)
+  gl.useProgram(knotProgram)
+  gl.uniform1i(gl.getUniformLocation(knotProgram, 'u_snMaps'), ARRAY_UNITS.supernovaKnots)
+
+  let laid = NaN
+  let width = 0
+  let height = 0
+
+  // The maps of a seed, laid whole: a few milliseconds of the card, once
+  function lay (seed: number) {
+    if (laid === seed) return
+    laid = seed
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+    gl.disable(gl.BLEND)
+    const slices = (program: WebGLProgram, count: number, size: number, attach: (slice: number) => void) => {
+      gl.useProgram(program)
+      gl.uniform1f(gl.getUniformLocation(program, 'u_salt'), 1000 * seed)
+      const slice = gl.getUniformLocation(program, 'u_slice')
+      gl.viewport(0, 0, size, size)
+      for (let i = 0; i < count; i++) {
+        attach(i)
+        gl.uniform1f(slice, i)
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+      }
+    }
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0])
+    slices(volumeProgram!, SUPERNOVA_VOLUME, SUPERNOVA_VOLUME, slice => gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, volume, 0, slice))
+    gl.activeTexture(gl.TEXTURE0 + VOLUME_UNITS.supernova)
+    gl.generateMipmap(gl.TEXTURE_3D)
+    slices(sheetProgram!, 6, SUPERNOVA_SHEETS, face => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + face, sheets, 0))
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, knots, 0, 0)
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, knots, 0, 1)
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
+    slices(knotsProgram!, 1, KNOTS_SIDE, () => {})
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, null, 0, 0)
+    gl.enable(gl.BLEND)
+  }
+
+  function resize (wide: number, high: number) {
+    if (wide === width && high === height) return
+    width = wide
+    height = high
+    gl.deleteTexture(layers)
+    layers = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.supernovaLayers)
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, layers)
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16F, width, height, 2)
+    for (const name of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.LINEAR)
+    for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.CLAMP_TO_EDGE)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, layersBuffer)
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, layers, 0, 0)
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, layers, 0, 1)
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  }
+
+  const clear = new Float32Array([0, 0, 0, 1])
+
+  function send (u: typeof marchUniforms, look: SupernovaLook, frame: SupernovaFrame, view: SupernovaView) {
+    const radius = frame.reach * view.unit
+    // The blast's middle, against what it left (kicked the other way), in the scene's axes and the shock's radii
+    const { turn } = view
+    const x = (view.x * turn[0] + view.y * turn[3] + view.z * turn[6]) / radius - 0.80 * frame.kicked
+    const y = (view.x * turn[1] + view.y * turn[4] + view.z * turn[7]) / radius + 0.45 * frame.kicked
+    const z = (view.x * turn[2] + view.y * turn[5] + view.z * turn[8]) / radius - 0.40 * frame.kicked
+    put4(gl, u.snView, 'axis.x', view.axisX, 'axis.y', view.axisY, 'focal', view.focal, 'height', view.height)
+    put4(gl, u.snPlace, 'x', x, 'y', y, 'z', z, 'pixels', view.focal * radius / view.z)
+    put4(gl, u.snShock, 'edge', frame.edge, 'reverse', frame.reverse, 'contact', frame.contact, 'aged', frame.aged)
+    put4(gl, u.snLight, 'photosphere', frame.photosphere, 'kelvin', frame.kelvin, 'depth', frame.depth, 'glow', frame.glow)
+    put4(gl, u.snStage, 'stage', frame.stage, 'grown', frame.stage < 2 ? frame.breakout : frame.flown, 'shocked', frame.shocked, 'bright', look.supernova * frame.flash)
+    put4(gl, u.snGas, 'folds', look.supernovaFolds, 'sheets', look.supernovaSheets * frame.shocked, 'haze', look.supernovaHaze, 'lumps', look.supernovaLumps)
+    put4(gl, u.snWind, 'light', look.supernovaWind * frame.shocked, 'reach', look.supernovaWindSize, 'lopsided', look.supernovaLopsided * frame.lopsided, 'age', frame.age)
+    setUniform3f(gl, u.right, turn[0], turn[1], turn[2])
+    setUniform3f(gl, u.down, turn[3], turn[4], turn[5])
+    setUniform3f(gl, u.ahead, turn[6], turn[7], turn[8])
+    setUniform3f(gl, u.hydrogen, look.hydrogen.r ** SCREEN_GAMMA, look.hydrogen.g ** SCREEN_GAMMA, look.hydrogen.b ** SCREEN_GAMMA)
+    setUniform3f(gl, u.oxygen, look.oxygen.r ** SCREEN_GAMMA, look.oxygen.g ** SCREEN_GAMMA, look.oxygen.b ** SCREEN_GAMMA)
+    setUniform3f(gl, u.sulphur, look.sulphur.r ** SCREEN_GAMMA, look.sulphur.g ** SCREEN_GAMMA, look.sulphur.b ** SCREEN_GAMMA)
+  }
+
+  // Draws the frame's blast into the layers; leaves the page's blending and the scene's array as it found them, the
+  // screen bound, and the viewport to its caller
+  function draw (look: SupernovaLook, frame: SupernovaFrame, view: SupernovaView) {
+    lay(look.supernovaSeed)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, layersBuffer)
+    gl.viewport(0, 0, width, height)
+    gl.clearBufferfv(gl.COLOR, 0, clear)
+    gl.clearBufferfv(gl.COLOR, 1, clear)
+    if (frame.stage > 0) {
+      gl.disable(gl.BLEND)
+      gl.useProgram(marchProgram)
+      send(marchUniforms, look, frame, view)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+      gl.enable(gl.BLEND)
+      const count = Math.min(Math.round(look.supernovaKnots * 1000), KNOTS_MOST)
+      if (frame.stage > 1 && count > 0 && look.supernovaKnotLight > 0) {
+        gl.useProgram(knotProgram)
+        send(knotUniforms, look, frame, view)
+        const degree = Math.PI / 180
+        setUniform4f(gl, knotUniforms.knots, count, look.supernovaKnotLight / count, look.supernovaKnotSize, look.supernovaHairs)
+        setUniform4f(gl, knotUniforms.ring, look.supernovaRing, look.supernovaRingSize / frame.reach, look.supernovaRingTilt * degree, look.supernovaRingTurn * degree)
+        setUniform2f(gl, knotUniforms.target, width, height)
+        gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE)
+        const held = gl.getParameter(gl.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null
+        gl.bindVertexArray(bare)
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
+        gl.bindVertexArray(held)
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+      }
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  }
+
+  // Adds the dust a blast's light echoes on to the layers draw left, `fresh` the colour of the light it was just struck by
+  // and `old` the one it cools to
+  function drawDust (dust: BlastDust, fresh: SceneColor, old: SceneColor, view: SupernovaView) {
+    const { turn, unit } = view
+    const u = dustUniforms
+    gl.bindFramebuffer(gl.FRAMEBUFFER, layersBuffer)
+    gl.viewport(0, 0, width, height)
+    gl.useProgram(dustProgram)
+    put4(gl, u.dustView, 'axis.x', view.axisX, 'axis.y', view.axisY, 'focal', view.focal, 'height', view.height)
+    put4(gl, u.dustPlace,
+      'x', (view.x * turn[0] + view.y * turn[3] + view.z * turn[6]) / unit,
+      'y', (view.x * turn[1] + view.y * turn[4] + view.z * turn[7]) / unit,
+      'z', (view.x * turn[2] + view.y * turn[5] + view.z * turn[8]) / unit, 'light', dust.light)
+    put4(gl, u.dustGlow, 'decay', dust.decay, 'swell', dust.swell, 'floor', dust.floor, 'swept', dust.swept)
+    put4(gl, u.dustGas, 'size', dust.size, 'level', dust.level, 'edge', dust.edge, 'curl', dust.curl)
+    put4(gl, u.dustLight, 'power', dust.power, 'reach', dust.reach, 'forward', dust.forward, 'sweep', dust.sweep)
+    put4(gl, u.dustShell, 'radius', dust.shell, 'depth', dust.depth, 'dims', dust.dims, 'starlight', dust.starlight)
+    setUniform3f(gl, u.right, turn[0], turn[1], turn[2])
+    setUniform3f(gl, u.down, turn[3], turn[4], turn[5])
+    setUniform3f(gl, u.ahead, turn[6], turn[7], turn[8])
+    setUniform3f(gl, u.fresh, fresh.r ** SCREEN_GAMMA, fresh.g ** SCREEN_GAMMA, fresh.b ** SCREEN_GAMMA)
+    setUniform3f(gl, u.old, old.r ** SCREEN_GAMMA, old.g ** SCREEN_GAMMA, old.b ** SCREEN_GAMMA)
+    // The dust lies round all the blast has thrown so far, so it stands before the layer it is laid on
+    gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.SRC_ALPHA)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  }
+
+  function dispose () {
+    for (const program of programs) gl.deleteProgram(program)
+    for (const texture of [volume, sheets, knots, layers]) gl.deleteTexture(texture)
+    gl.deleteFramebuffer(framebuffer)
+    gl.deleteFramebuffer(layersBuffer)
+    gl.deleteVertexArray(bare)
+  }
+
+  return { resize, draw, drawDust, dispose, layers: () => layers }
+}
+
+export type SupernovaPass = NonNullable<ReturnType<typeof createSupernovaPass>>

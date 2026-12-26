@@ -1,4 +1,4 @@
-// The scenes that come with the page beside its reference presets (preset_store.ts): twenty-six setups, one
+// The scenes that come with the page beside its reference presets (preset_store.ts): thirty setups, one
 // to a thing the engine draws, so that the list of presets reads as what the scene can do. Each is the
 // Default preset with the settings written here over it and the hole held at its place (no following of the
 // cursor), so a scene says only what it turns.
@@ -11,7 +11,6 @@
 // What a scene shows is its still, public/presets/<id>.webp, which the Presets card shows and
 // scripts/preset_stills.mjs draws on the page itself: it is drawn again, and looked at, when what the scene
 // sets or a law it leans on changes.
-import type { ParticleColor } from '../store/particle_store'
 import type { SimulationSettings } from './simulation_presets'
 
 // The headings the Presets pane sets the built-in presets under, in their order
@@ -28,14 +27,25 @@ export interface ScenePreset {
   sets: Partial<SimulationSettings>
 }
 
-// A field's colours with their shares
-const palette = (...colors: [r: number, g: number, b: number, percent: number][]): ParticleColor[] =>
-  colors.map(([r, g, b, percent]) => ({ r, g, b, enabled: true, percent }))
-
 // A four-pointed star and a ring, as SVG path data a shape of the field is written in (shape_spec.ts). The
 // ring's inner circle runs the other way round, so it is a hole in the fill
 const STAR_PATH = 'path:M50 0 Q56 44 100 50 Q56 56 50 100 Q44 56 0 50 Q44 44 50 0 Z'
 const RING_PATH = 'path:M0 50 A50 50 0 1 1 100 50 A50 50 0 1 1 0 50 Z M10 50 A40 40 0 1 0 90 50 A40 40 0 1 0 10 50 Z'
+
+// A blast with none of its show: no field, no flash, light front, dust flare or wave, and the camera still
+const BLAST_ALONE = {
+  fieldEnabled: false,
+  ringFormed: 0,
+  skyLight: 0.8,
+  glarePeak: 0,
+  lightPower: 0,
+  echoPower: 0,
+  dustShock: 0,
+  waveRefraction: 0,
+  burstPeak: 0,
+  cameraKick: 0,
+  shakeAmount: 0
+}
 
 export const SCENE_PRESETS: readonly ScenePreset[] = [
   // The field's own gravity: inertia keeps the speed the pull and the swirl give, and near passes close into
@@ -770,43 +780,61 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       gridCell: 3
     }
   },
-  // A star 1.6 seconds after it exploded, by a clock on which light takes four seconds to cross the frame
-  // (the blast of films/rapid): the light front out on the dust, its echo behind it, the matter front and
-  // the field it bears still near the core, no hole yet. Blast Clock scrubs it
+  // A star half a year after it exploded, drawn as it is (supernova.ts): the core's gas grown clear, lit by its cobalt,
+  // in the threads of the envelope. Its flash, its front and its echo are off, so Blast Clock runs the whole of it, from
+  // the breakout at 0.02 to the old remnant at 14; Progenitor Star at 0 s is the giant
   {
     id: 'supernova',
     name: 'Supernova',
     group: 'Bodies',
-    description: 'A star just exploded: its light front on the dust, the echo behind it, the ember',
+    description: 'A star half a year after it exploded: Blast Clock runs it from breakout to remnant',
     sets: {
-      blast: 1.6,
-      blastBirth: 1,
+      ...BLAST_ALONE,
+      supernova: 1,
+      star: 1,
+      blast: 2.9,
+      starRadiusStart: 0.12,
+      starRadiusGrowth: 0,
+      supernovaSize: 0.45,
       blackHoleFormed: 0,
-      lensingFormed: 0,
-      ringFormed: 0,
-      skyLight: 0.35,
-      fieldAtHole: 1,
-      starPeakGlow: 3,
-      glarePeak: 10,
-      glareRise: 0.3,
-      glareDecay: 1.6,
-      lightCrossTime: 4.09,
-      lightPower: 5,
-      lightPowerDecay: 5,
-      lightWidth: 0.02,
-      echoPower: 2.5,
-      echoPowerDecay: 6,
-      echoDecay: 1.6,
-      echoFloor: 0.5,
-      dustThreshold: 0.4,
-      dustScale: 420,
-      matterSpeed: 0.14,
-      waveRefraction: 60,
-      waveWidth: 0.14,
-      remnantAt: 1,
-      remnantDecay: 3,
-      redshiftDuration: 3,
-      colorPalette: palette([255, 244, 230, 30], [255, 190, 110, 35], [255, 120, 60, 25], [190, 60, 40, 10])
+      lensingFormed: 0
+    }
+  },
+  // What such a star leaves some 400 years on, as old as Cassiopeia A: the reverse shock runs in through the ejecta and
+  // lights their knots, oxygen's teal and sulphur's orange, round the hole that bends the far side's light
+  {
+    id: 'supernova-remnant',
+    name: 'Supernova Remnant',
+    group: 'Bodies',
+    description: 'Four centuries on: a star\'s ejecta lit by their shock, round the hole it left',
+    sets: {
+      ...BLAST_ALONE,
+      supernova: 1,
+      blast: 10.3,
+      starRadiusStart: 0.05,
+      blackHoleSize: 2
+    }
+  },
+  // A flash with no star drawn, crossing the shell of dust the star shed: a ring that opens on Blast Clock, dark dust
+  // ahead of it and fading dust behind, as V838 Monocerotis' did
+  {
+    id: 'light-echo',
+    name: 'Light Echo',
+    group: 'Bodies',
+    description: 'A flash crosses a shell of dust as a ring that opens: Blast Clock moves it',
+    sets: {
+      ...BLAST_ALONE,
+      blast: 1.1,
+      blackHoleSize: 1.2,
+      dustVolume: 1,
+      echoPower: 2.4,
+      echoPowerDecay: 30,
+      echoDecay: 0.4,
+      echoFloor: 0.03,
+      lightCrossTime: 18,
+      dustThreshold: 0.6,
+      dustEdge: 0.16,
+      matterSpeed: 0.02
     }
   },
 
