@@ -17,10 +17,16 @@ get_ready () {
   echo "$PUBLIC_KEY" > /root/.ssh/authorized_keys
   chmod 700 /root/.ssh && chmod 600 /root/.ssh/authorized_keys
   echo "$RUN_B64" | base64 -d > run.sh
-  { apt-get update -qq && curl -sSfLo chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb &&
-    apt-get install -y -qq ./chrome.deb openssh-server git xz-utils procps libvulkan1 vulkan-tools libegl1 libgl1 libglx0 libxext6 libx11-6; } || fail packages
+  # Chrome, Node and Electron come while the system's own lists do: each is another server's
+  curl -sSfLo chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb & CHROME=$!
+  curl -sSfLo node.tar.xz "https://nodejs.org/dist/$NODE/node-$NODE-linux-x64.tar.xz" & NODE_COMES=$!
+  curl -sSfLo electron.zip "https://github.com/electron/electron/releases/download/v$ELECTRON/electron-v$ELECTRON-linux-x64.zip" & ELECTRON_COMES=$!
+  apt-get update -qq || fail "the system's lists"
+  wait $CHROME || fail chrome
+  apt-get install -y -qq ./chrome.deb openssh-server git xz-utils procps libvulkan1 vulkan-tools libegl1 libgl1 libglx0 libxext6 libx11-6 || fail packages
   /usr/sbin/sshd -o PasswordAuthentication=no -o PermitRootLogin=prohibit-password || fail sshd
-  curl -sSfL "https://nodejs.org/dist/$NODE/node-$NODE-linux-x64.tar.xz" | tar -xJ -C /usr/local --strip-components=1 || fail node
+  stage node
+  wait $NODE_COMES && tar -xJf node.tar.xz -C /usr/local --strip-components=1 && rm node.tar.xz || fail node
   npm install -g --silent "pnpm@$PNPM" || fail pnpm
 
   # The driver's graphics half comes into the container by NVIDIA_DRIVER_CAPABILITIES=all; where a host leaves it
@@ -64,16 +70,20 @@ E
   stage repository
   git clone -q --bare --depth 1 "$REPO" repo.git || fail repository
   stage ready
-  # What a reference is counted with; the pod already takes commands while these come
+  # The pod already takes commands while these two come
+  encoder
+  # What a reference is counted with
   python3 -m pip install -q --root-user-action=ignore numpy scipy numba sympy mpmath && stage "Python's libraries"
+}
+
+encoder () {
   # The card's own H.264 encoder, by Electron and ffmpeg where the film server looks for them (findLocalEncoder in
   # mcp/space_mcp.mjs): Chrome on Linux encodes 4K on one processor, a frame in half a second and more. Electron with
   # Chrome's --enable-features=Vulkan copies each 4K frame in 240 ms, without it in 6, so it goes without
   HOST=/root/.space-film/electron
   mkdir -p $HOST.new
-  apt-get install -y -qq --no-install-recommends ffmpeg &&
-    curl -sSfLo electron.zip "https://github.com/electron/electron/releases/download/v$ELECTRON/electron-v$ELECTRON-linux-x64.zip" &&
-    python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' electron.zip $HOST.new || return
+  apt-get install -y -qq --no-install-recommends ffmpeg && wait $ELECTRON_COMES &&
+    python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' electron.zip $HOST.new || { stage "no encoder of the card's: Electron or ffmpeg did not come"; return; }
   mv $HOST.new/electron $HOST.new/electron-bin
   cat > $HOST.new/electron <<'E'
 #!/bin/bash

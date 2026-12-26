@@ -2,10 +2,14 @@
 // part goes to the next free pod (pod.mjs) and comes back while it is encoded, and ffmpeg joins them without encoding
 // the picture again. A dissolve or a black between two clips keeps them in one part, and a film with no cut is one part.
 //
-//   node scripts/pod_film.mjs <film or reel> <out.mp4> [--pods <pod>,<pod>,...] [--audio <file>] [--scale 2] [--quality medium]
+//   node scripts/pod_film.mjs <film or reel> <out.mp4> [--pods <pod>,<pod>,...] [--at-once 4] [--audio <file>] [--scale 2] [--quality medium]
 //
-// Run it from the root of the checkout whose page draws the film, the pods up (`pod.mjs up`). Every pod that is up takes
-// part unless --pods names them. --scale 2 is the same picture at twice the pixels, 4K of a film made at 1080p: a film
+// Run it from the root of the checkout whose page draws the film, the pods up (`pod.mjs up <pod> --encoder`). Every pod
+// that is up takes part unless --pods names them. A pod draws --at-once parts side by side, since one film keeps a card
+// a quarter to a half busy: it waits for its page's one thread. The film it_wakes in 4K, 6 894 frames in four parts:
+//   RTX PRO 6000 Blackwell, $2.69/h     177 s, its four parts side by side; 114 s were the render, the rest its way here
+//   RTX 3090 and RTX A4000, $0.47/h     480 s, one part at a time on each (19 to 28 frames a second, and 7 to 11)
+// A card for models alone (H100, H200, A100) has no encoder and little that draws. --scale 2 is the same picture at twice the pixels, 4K of a film made at 1080p: a film
 // given a larger width and height instead draws its strokes and stars, told in pixels, that much finer. The sound stays
 // here and is laid under the whole. ffmpeg is the film server's: SPACE_FFMPEG, ~/.space-film, or the PATH.
 import { spawn, spawnSync } from 'node:child_process'
@@ -25,12 +29,12 @@ const plain = []
 while (words.length > 0) {
   const word = words.shift()
   if (!word.startsWith('--')) { plain.push(word); continue }
-  if (!['--pods', '--audio', '--scale', '--quality'].includes(word) || words.length === 0) throw new Error(`no ${word}, or no value after it: --pods, --audio, --scale, --quality`)
+  if (!['--pods', '--at-once', '--audio', '--scale', '--quality'].includes(word) || words.length === 0) throw new Error(`no ${word}, or no value after it: --pods, --at-once, --audio, --scale, --quality`)
   named[word.slice(2)] = words.shift()
 }
 const [film, out] = plain
 if (!film || !out?.endsWith('.mp4')) {
-  console.error('node scripts/pod_film.mjs <film or reel> <out.mp4> [--pods <pod>,<pod>,...] [--audio <file>] [--scale 2] [--quality medium] (its header says how)')
+  console.error('node scripts/pod_film.mjs <film or reel> <out.mp4> [--pods <pod>,<pod>,...] [--at-once 4] [--audio <file>] [--scale 2] [--quality medium] (its header says how)')
   process.exit(2)
 }
 
@@ -103,32 +107,41 @@ const began = Date.now()
 const since = from => ((Date.now() - from) / 1000).toFixed(0)
 const waiting = [...jobs].sort((a, b) => b.seconds - a.seconds)
 const good = new Set(pods)
-const render = (pod, job) => new Promise(resolve => {
-  const asked = Date.now()
-  const child = spawn(process.execPath, [
-    path.join(HERE, 'pod.mjs'), 'run', '--pod', pod, '--stream', '--', 'node', SPACE, 'render', job.source, job.out, named.quality ?? 'medium'
-  ], { stdio: ['ignore', 'pipe', 'pipe'] })
+const pod = (...args) => new Promise(resolve => {
+  const child = spawn(process.execPath, [path.join(HERE, 'pod.mjs'), ...args], { stdio: ['ignore', 'pipe', 'pipe'] })
   let said = ''
   for (const pipe of [child.stdout, child.stderr]) pipe.on('data', bytes => { said += bytes })
-  child.once('close', code => {
-    fs.writeFileSync(`${folder}/${job.index + 1}.log`, said)
-    const ok = code === 0 && fs.existsSync(job.out)
-    console.log(ok
-      ? `part ${job.index + 1} on ${pod}: ${since(asked)} s, ${/renderSeconds: ([\d.]+)/.exec(said)?.[1] ?? '?'} of them the render, ${(fs.statSync(job.out).size / 1e6).toFixed(0)} MB, encoded by ${/encoder: ([^\n]*?), megabytes/.exec(said)?.[1] ?? '?'}`
-      : `part ${job.index + 1} failed on ${pod} after ${since(asked)} s: ${said.trim().split('\n').slice(-2).join(' | ')}`)
-    resolve(ok)
-  })
+  child.once('close', code => resolve({ code, said }))
 })
-async function work (pod) {
-  while (waiting.length > 0) {
+// Sends go one after another: each is a commit of the whole tree, and the first brings a pod all the others need
+let sends = Promise.resolve()
+async function render (name, job) {
+  const asked = Date.now()
+  // Detached, a part has a folder of its own there; SPACE_TURN_HELD lets it draw beside the others, with no turn between them
+  const sent = sends.then(() => pod('run', '--pod', name, '--detach', '--stream', '--', 'env', 'SPACE_TURN_HELD=1', 'node', SPACE, 'render', job.source, job.out, named.quality ?? 'medium'))
+  sends = sent
+  const { code: refused, said: order } = await sent
+  const id = /^(\S+) runs on /m.exec(order)?.[1]
+  const { code, said } = refused === 0 && id ? await pod('follow', id) : { code: refused || 1, said: order }
+  fs.writeFileSync(`${folder}/${job.index + 1}.log`, said)
+  const ok = code === 0 && fs.existsSync(job.out)
+  console.log(ok
+    ? `part ${job.index + 1} on ${name}: ${since(asked)} s, ${/renderSeconds: ([\d.]+)/.exec(said)?.[1] ?? '?'} of them the render, ${(fs.statSync(job.out).size / 1e6).toFixed(0)} MB, encoded by ${/encoder: ([^\n]*?), megabytes/.exec(said)?.[1] ?? '?'}`
+    : `part ${job.index + 1} failed on ${name} after ${since(asked)} s: ${said.trim().split('\n').slice(-2).join(' | ')}`)
+  return ok
+}
+async function work (name) {
+  while (waiting.length > 0 && good.has(name)) {
     const job = waiting.shift()
-    if (await render(pod, job)) continue
-    good.delete(pod)
+    if (await render(name, job)) continue
+    good.delete(name)
     waiting.push(job)
     return
   }
 }
-while (waiting.length > 0 && good.size > 0) await Promise.all([...good].map(work))
+// Every pod's first part before any pod's second
+const atOnce = Number(named['at-once'] ?? 4)
+while (waiting.length > 0 && good.size > 0) await Promise.all(Array.from({ length: atOnce }, () => [...good]).flat().map(work))
 if (waiting.length > 0) {
   console.error(`pod_film: ${waiting.map(job => `part ${job.index + 1}`).join(', ')} did not come; what the pods said is in ${folder}`)
   process.exit(1)

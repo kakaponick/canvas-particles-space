@@ -1,7 +1,7 @@
 // Rented machines with a card each: the agents write here, and the pods count, compile and draw. The `pod-swarm` skill
 // says how a task is cut among them.
 //
-//   withsecret RUN_POD -- node scripts/pod.mjs up [<pod>...] [--hours 3] [--rate 1] [--budget 2] [--wait 15] [--idle 30] [--dry]
+//   withsecret RUN_POD -- node scripts/pod.mjs up [<pod>...] [--hours 3] [--rate 1] [--budget 2] [--wait 15] [--idle 30] [--card <name>,...] [--encoder] [--dry]
 //   node scripts/pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--gl] [--stream] [--with <path>]... -- <command...>
 //   node scripts/pod.mjs follow <job>        its output from the start, and what it wrote brought back
 //   node scripts/pod.mjs stop <job>
@@ -14,7 +14,9 @@
 // for --wait minutes; a pod whose Chrome does not see its card is deleted and the next card tried. A pod ends by itself:
 // at its last moment (--hours, or sooner where its dollars at its card's price run out), or after --idle minutes without
 // a command. Runpod deletes it as its main process ends, and stops it a few minutes past its last moment should that
-// process hang. --dry shows the cards, the limits and the request, and rents nothing.
+// process hang. --dry shows the cards, the limits and the request, and rents nothing. --card takes only cards whose names
+// hold one of the words given ("RTX 5090,RTX PRO 6000 Blackwell"); --encoder waits for the card's own encoder too, two
+// minutes at most past ready, and drops a pod whose host gives none.
 //
 // run needs no key. It sends the working tree as it stands, uncommitted edits too, runs the command in it, and brings
 // back what the command wrote and either its line names or lies in scratch/:
@@ -101,13 +103,14 @@ function options (words, known) {
 // ---- Renting ----
 
 // Every NVIDIA card either cloud offers at the rate or less, the cheapest first. A slice of a card (MIG) draws nothing
-async function offers (rate) {
+async function offers (rate, names = []) {
   const found = []
   for (const cloud of ['SECURE', 'COMMUNITY']) {
     const key = cloud.toLowerCase()
     for (const card of (await api('GET', `/v2/catalog/gpus?include=AVAILABILITY&product=POD&cloud=${cloud}`)).gpus) {
       const price = Number(card.price?.[key])
-      if (card.manufacturer === 'NVIDIA' && card[key] && card.maxCount?.[key] > 0 && !/MIG/.test(card.id) && price > 0 && price <= rate) {
+      if (card.manufacturer === 'NVIDIA' && card[key] && card.maxCount?.[key] > 0 && !/MIG/.test(card.id) && price > 0 && price <= rate &&
+        (names.length === 0 || names.some(name => card.id.toLowerCase().includes(name.toLowerCase())))) {
         found.push({ id: card.id, cloud, price, stock: card.availability ?? '?' })
       }
     }
@@ -145,7 +148,7 @@ function request (name, offer, until, idle, publicKey) {
 }
 
 // Follows a new pod to its ready stage and its address, telling each stage; throws what stopped it, with its log's end
-async function untilReady (id, created, tell) {
+async function untilReady (id, created, tell, encoder) {
   const at = `https://${id}-8080.proxy.runpod.net`
   let told = 0
   for (;;) {
@@ -154,7 +157,8 @@ async function untilReady (id, created, tell) {
     told = Math.max(told, stages.length)
     const failed = stages.find(line => / failed: /.test(line))
     if (failed) throw new Error(`${failed.replace(/^\d+ failed: /, '')}\n${((await get(`${at}/start.log`)) ?? '').trim().split('\n').slice(-6).join('\n')}`)
-    if (stages.some(line => / ready$/.test(line))) {
+    if (encoder && stages.some(line => / no encoder of/.test(line))) throw new Error('its card gives no encoder, and one is asked for')
+    if (stages.some(line => encoder ? line.endsWith(' the card\'s encoder') : / ready$/.test(line))) {
       const direct = (await api('GET', `/v2/pods/${id}`)).ssh?.direct
       if (direct) return direct
     }
@@ -175,9 +179,10 @@ async function up (words) {
   if (names.length === 0) names.push('main')
   if (new Set(names).size < names.length) throw new Error('two pods of one name')
   names.forEach(folder)
-  const { hours = 3, rate = 1, budget = 2, wait = 15, idle = 30, dry } = options(words, { hours: Number, rate: Number, budget: Number, wait: Number, idle: Number, dry: Boolean })
+  const { hours = 3, rate = 1, budget = 2, wait = 15, idle = 30, card = '', encoder, dry } = options(words, { hours: Number, rate: Number, budget: Number, wait: Number, idle: Number, card: String, encoder: Boolean, dry: Boolean })
+  const cards = card.split(',').map(name => name.trim()).filter(Boolean)
   const share = budget / names.length
-  const list = await offers(rate)
+  const list = await offers(rate, cards)
   const inStock = list.filter(offer => offer.stock !== 'NONE')
   say(`balance $${(await balance()).toFixed(2)}; ${list.length} cards at $${rate}/h or less, in stock: ${inStock.map(offer => `${offer.id.replace(/^NVIDIA (GeForce )?/, '')} $${offer.price} ${offer.cloud.toLowerCase()}`).join(', ') || 'none'}`)
   say(`${names.join(', ')}: at most ${hours} h and $${share.toFixed(2)} each, $${budget} in all; a pod ends after ${idle} min without a command`)
@@ -197,7 +202,7 @@ async function up (words) {
   // An interrupted run leaves no pod half raised
   const drops = new Set()
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { void Promise.allSettled([...drops].map(drop => drop())).finally(() => process.exit(1)) })
-  const raised = await Promise.allSettled(names.map(name => raise(name, { hours, rate, budget: share, wait, idle }, drops)))
+  const raised = await Promise.allSettled(names.map(name => raise(name, { hours, rate, cards, encoder, budget: share, wait, idle }, drops)))
   raised.forEach((one, at) => { if (one.status === 'rejected') say(`${names[at]}: ${one.reason.message}`) })
   const ready = names.filter((_, at) => raised[at].value === true)
   say(`${ready.length} of ${names.length} up${ready.length > 0 ? `: ${ready.join(', ')}` : ''}`)
@@ -205,7 +210,7 @@ async function up (words) {
 }
 
 // One pod from the first card free to its ready stage; true once it takes commands, false when no card came
-async function raise (named, { hours, rate, budget, wait, idle }, drops) {
+async function raise (named, { hours, rate, cards, encoder, budget, wait, idle }, drops) {
   const tell = line => say(`${named}: ${line}`)
   const key = keyFile(named)
   fs.mkdirSync(folder(named), { recursive: true })
@@ -216,6 +221,7 @@ async function raise (named, { hours, rate, budget, wait, idle }, drops) {
   let lost = 0
   const untilOf = offer => Date.now() + Math.min(hours, (budget - lost) / offer.price) * 3600e3
   const refused = new Set()
+  const tried = new Set()
   let pod = null
   let ready = false
   const drop = async () => {
@@ -228,7 +234,7 @@ async function raise (named, { hours, rate, budget, wait, idle }, drops) {
   drops.add(drop)
   try {
     for (const end = Date.now() + wait * 60e3; Date.now() < end;) {
-      for (const offer of await offers(rate)) {
+      for (const offer of await offers(rate, cards)) {
         const which = `${offer.id} ${offer.cloud}`
         if (offer.stock === 'NONE' || refused.has(which)) continue
         const until = untilOf(offer)
@@ -243,7 +249,7 @@ async function raise (named, { hours, rate, budget, wait, idle }, drops) {
         }
         tell(`${pod.id} on ${which} at $${pod.rate}/h, until ${moscow(until)}`)
         try {
-          const { host, port } = await untilReady(pod.id, pod.created, tell)
+          const { host, port } = await untilReady(pod.id, pod.created, tell, encoder)
           Object.assign(pod, { host, port })
           fs.rmSync(path.join(folder(named), 'known_hosts'), { force: true })
           const heard = ask(pod, `${ROOM}; echo "$CPUS processors, $GB GB, $(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader)"`, 60e3)
@@ -254,7 +260,9 @@ async function raise (named, { hours, rate, budget, wait, idle }, drops) {
           return true
         } catch (error) {
           tell(error.message)
-          refused.add(which)
+          // The encoder is a matter of the host, not of the card: the same card is tried once more on another
+          if (!/no encoder/.test(error.message) || tried.has(which)) refused.add(which)
+          tried.add(which)
           await drop()
         }
       }
