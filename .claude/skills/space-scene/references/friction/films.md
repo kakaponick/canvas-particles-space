@@ -2,6 +2,11 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on previews, the film mode, reels, voices and the live page, newest first.
 
+### A blink at a cut: the first frame without what the clip draws (2026-12-26)
+- Missing: a note of the plan for a graphic that stands from a clip's second 0 with a `fade`, 0.01 too, where the clip arrives by a
+  cut: it is not in the first frame (`fade: 0` is). No sheet shows it; the light of each frame over the joins does.
+- Where: `src/lib/plan_notes.ts`; clips 3 and 9 of `films/it_wakes/`.
+
 ### Two subtitles over each other in a dissolve (2026-12-26)
 - Missing: a `Crowded:` line for a line that starts while the clip before is still dissolving, its last subtitle under
   the new one (the clip's first `say` waits for the transition's seconds meanwhile).

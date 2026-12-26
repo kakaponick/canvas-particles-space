@@ -103,15 +103,16 @@ const OVER = 6
 const hex = i => '#' + [63 + 80 * Math.exp(-i / 12), 134 + 62 * Math.exp(-i / 12), 250].map(c => Math.round(c).toString(16).padStart(2, '0')).join('')
 for (let i = LAYERS - 1; i >= -OVER; i--) {
   const height = AIR * i / LAYERS
-  draw({ kind: 'circle', center: middle, radius: R + height, arc: [55, 125], color: hex(Math.max(i, 0)), width: OVER * AIR / LAYERS, opacity: 0.15 * Math.exp(-Math.max(i, 0) / 16), fade: 0.01 }, END)
+  draw({ kind: 'circle', center: middle, radius: R + height, arc: [55, 125], color: hex(Math.max(i, 0)), width: OVER * AIR / LAYERS, opacity: 0.15 * Math.exp(-Math.max(i, 0) / 16), fade: 0 }, END)
 }
 // Evening on the Earth of today: the sun stands to the west, and past the dusk the cities are lit
-draw({ kind: 'globe', src: 'films/pictures/earth_map.jpg', lights: 'films/it_wakes/earth_night.jpg', center: middle, width: 2 * R, face: [-24, 'east'], light: [-0.85, 0.12], night: 0.03, haze: 0.8, color: '#7fb8ff', fade: 0.01, values: { east: s => 20 + 0.8 * s } }, END)
+// There from the first frame, as the air is: with any fade they are not in it, and the cut blinks black
+draw({ kind: 'globe', src: 'films/pictures/earth_map.jpg', lights: 'films/it_wakes/earth_night.jpg', center: middle, width: 2 * R, face: [-24, 'east'], light: [-0.85, 0.12], night: 0.03, haze: 0.8, color: '#7fb8ff', fade: 0, values: { east: s => 20 + 0.8 * s } }, END)
 // The ozone, a soft shell in the air: it holds until the word, then thins, and in some places nearly goes
 const thins = (s, start, left) => s < start ? 1 : Math.max(left, 1 - (1 - left) * (s - start) / 1.6)
 for (let i = 0; i < 20; i++) {
   const width = 0.066 * (1 - i / 20)
-  draw({ kind: 'circle', center: middle, radius: R + 0.062, arc: [55, 125], color: OZONE, width, opacity: 'o', fade: 0.01, values: { o: s => 0.045 * thins(s, HIT + 0.2, 0.12) } }, END)
+  draw({ kind: 'circle', center: middle, radius: R + 0.062, arc: [55, 125], color: OZONE, width, opacity: 'o', fade: 0, values: { o: s => 0.045 * thins(s, HIT + 0.2, 0.12) } }, END)
 }
 // The X-rays come from the Galaxy's middle, all one way: thin, many, each ending where the air takes it, in a
 // flash that fades
