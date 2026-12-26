@@ -53,11 +53,15 @@ const AFAR = { blackHoleSize: 3, skySize: 1920, fieldLineWidth: 1 }
 // the camera, 180 left, 270 toward it) as the film starts
 const turning = (rate, from = 0) => set({ neutronTurn: rate, neutronPhase: (from + 180) % 360 - 180 })
 // ---- end of the kit ----
+// All of it is seen by a lens LENS times as long, from as many times as far, everything as many times smaller: from near,
+// a great ball off the frame's middle shows its rim to one side of the star it leaves
+const LENS = 4
 // The giant is the scene's own star before its blast (Exploding Star), GIANT of the frame's width across its radius: no
 // true scale, its core is a hundred thousandth of it
-const GIANT = 0.3
-// A length drawn on the giant is in the hole's radii, 0.03 of the width each
-const RADII = GIANT / 0.03
+const GIANT = 0.3 / LENS
+// A length drawn on the giant is in the radii of the hole, HOLE of the width each: the star left is as wide
+const HOLE = 0.024 / LENS
+const RADII = GIANT / HOLE
 const START = 0.3
 const CORE = START + heard('giant', 'ядре', 0.32) - 0.5
 const FALL = START + heard('giant', 'рухнуло', 0.6) - 0.1
@@ -65,16 +69,36 @@ const BURST = START + heard('giant', 'внутрь', 0.62) + 0.7
 const END = START + long('giant') + 0.9
 const smooth = u => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v) }
 // The Blast Clock's steps once the core has gone, as [its value, the seconds it takes]: the shock breaking out through the
-// star's face, a third of a day long, then the ball it leaves, its cooling, and the clear gas lit from inside
+// star's face, a third of a day long, then the ball it leaves, its cooling, the weeks from day 60 to 120 in which it goes
+// clear, slowly enough to see the star come out, and the clear gas lit from inside
 const BREAKS = 0.6
-const CLOCK = [[0.026, BREAKS], [0.9, 0.8], [2.4, 0.65], [3.7, END - BURST - BREAKS - 1.45]]
+const CLOCK = [[0.026, BREAKS], [0.9, 0.6], [1.85, 0.42], [2.55, 1], [3.5, END - BURST - BREAKS - 2.02]]
 // The clock's own seconds in the star's days, by its default pace (supernovaDays)
 const days = clock => 13.2 * Math.expm1(clock / 1.1)
+const clockAt = s => {
+  let clock = CLOCK[0][0]
+  let left = s
+  for (const [next, seconds] of CLOCK.slice(1)) {
+    if (left <= seconds) return clock + (next - clock) * left / seconds
+    left -= seconds
+    clock = next
+  }
+  return clock
+}
+// How far the gas has flown s seconds after the breakout: outward to the clip's last frame, and fast enough that the ball,
+// which holds 0.74 of the gas's reach until the clock's 1.9 and 0.6 of it by 2.35, grows until it goes clear. Remnant Size
+// is worked out of it, since the engine lays the way flown as Size * (clock / 10) ^ Growth
+const GROWTH = 0.35
+const OUT = 1.1 * Math.log1p(0.3 / 13.2)
+const flown = s => (0.06 * (1 - Math.exp(-s / 0.25)) + 0.36 * s) / LENS
+const sizeAt = s => Math.max(0.01, flown(s) / (Math.max(clockAt(s) - OUT, 1e-4) / 10) ** GROWTH)
 film({
   size: 'vertical', fps: 60, seed: 9, warmup: 0,
   settings: {
-    fieldEnabled: false, ringEnabled: false, lensingAbsorption: 0, blackHoleSize: 3, blackHoleY: 0.42, blackHoleSpin: 0, cameraYaw: 0, cameraPitch: 0, cameraFloat: 0,
-    supernova: 1, star: 1, starRadiusStart: 0, starRadiusGrowth: GIANT, supernovaSize: 0.6, supernovaGrowth: 0.35, cameraZoom: 1.1,
+    fieldEnabled: false, ringEnabled: false, lensingAbsorption: 0, blackHoleSize: 100 * HOLE, blackHoleY: 0.42, blackHoleSpin: 0, cameraYaw: 0, cameraPitch: 0, cameraFloat: 0,
+    supernova: 1, star: 1, starRadiusStart: 0, starRadiusGrowth: GIANT, supernovaSize: 0.01, supernovaGrowth: GROWTH, cameraZoom: LENS,
+    // The star is left where the blast began and the gas is nearly round, so what clears shows it in the middle
+    supernovaKick: 0, supernovaLopsided: 0.3, supernovaKnotLight: 0.35,
     // The neutron star is drawn far larger beside its gas than it is, and its lens would be with it: arcs round the ball that
     // no eye would see at the cloud's own scale
     lensingEnabled: false,
@@ -86,12 +110,13 @@ film({
     starsBrightness: 1.2, starDensity: 0.3, starsTwinkle: 0, filmGrain: 0.03
   }
 })
-// The camera comes a little closer while the core gives way, and draws back from the blast
-meanwhile(() => { to({ cameraZoom: 1.2 }, FALL); to({ cameraZoom: 1.28 }, BURST - FALL, 'in'); to({ cameraZoom: 1 }, END - BURST) })
+// The camera comes a little closer while the core gives way, and stands still for the blast: drawing back, it would shrink
+// what flies out
+meanwhile(() => { to({ cameraZoom: 1.05 * LENS }, FALL); to({ cameraZoom: 1.1 * LENS }, BURST - FALL) })
 // The cut into the star: its dark lip, then the shells from the outside in, each lit from the middle; at the fall the
-// core goes first and each shell after it. Its middle stands where the giant's face does, a little over the hole's place
+// core goes first and each shell after it
 const shells = [[0.645, '#3a1206', '#3a1206'], [0.62, '#ff9a4a', '#a83a12'], [0.46, '#ffd070', '#d0801e'], [0.33, '#fbf0cc', '#c3b27a'], [0.22, '#b4d2f5', '#5a80b8'], [0.12, '#fffaf0', '#ffe3a6']]
-const MIDDLE = 0.6
+const MIDDLE = 0
 shot('a giant and its core', () => {
   at(CORE, () => {
     shells.forEach(([share, lit, color], i) => {
@@ -114,15 +139,7 @@ shot('a giant and its core', () => {
 shot('the blast', () => {
   meanwhile(() => { for (const [clock, seconds] of CLOCK) to({ blast: clock }, seconds, 'linear') })
   wait(BREAKS)
-  small('после взрыва: день #{day:0}', END - now() - 0.1, { at: [0.5, 0.135], size: 0.038, color: INK, plate: 'auto', values: { day: s => {
-    let clock = CLOCK[0][0]
-    let left = s
-    for (const [next, seconds] of CLOCK.slice(1)) {
-      if (left <= seconds) return Math.max(1, days(clock + (next - clock) * left / seconds))
-      left -= seconds
-      clock = next
-    }
-    return days(clock)
-  } } })
+  meanwhile(() => { drive({ supernovaSize: sizeAt }, END - now()) })
+  small('после взрыва: день #{day:0}', END - now() - 0.1, { at: [0.5, 0.135], size: 0.038, color: INK, plate: 'auto', values: { day: s => Math.max(1, days(clockAt(s))) } })
   until(END)
 })

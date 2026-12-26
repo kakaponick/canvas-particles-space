@@ -52,6 +52,16 @@ echo.
 - While `supernova` or `dustVolume` is drawn, the frame leaves out a traced disc (`flowTrace`) and a planet, and the
   echo round a pair that moves or spins runs on straight light. A fall into the hole (`cameraFall`) shows neither the
   supernova nor its dust.
+- A blast that flies out to the last frame: hold the camera still, since drawing back shrinks the ball. Choose the gas's
+  radius on the frame second by second, in short sides at `cameraZoom` 1, and `drive` `supernovaSize` = (radius - 1.13 ×
+  (`starRadiusStart` + `starRadiusGrowth`)) / ((`blast` - 0.025) / 10) ^ `supernovaGrowth`. The opaque ball is 0.74 of that
+  radius until `blast` 1.9 and 0.6 by 2.35, so it keeps its size only where the radius gains a quarter between the two
+  (`films/dead_stars/clips/03_collapse.js`).
+- The star a blast leaves, coming out in the middle of its gas: `neutronStar` above 0, `supernovaKick` 0,
+  `supernovaLopsided` 0.3 or less, `neutronHeat` 12000 (a bluer star over the orange gas reads lilac) and `lensingEnabled`
+  false (the lens of a star drawn this large lays arcs round the ball). It comes out from `blast` 2.25 to 2.45: give that a
+  third of a second of film or more. With the hole off the frame's middle the ball is seen shifted from its own centre: take
+  a long lens, `cameraZoom` 4 with `blackHoleSize`, `starRadiusStart`, `starRadiusGrowth` and `supernovaSize` each a fourth.
 - A remnant as a photograph shows it: start from the `Supernova Remnant` preset, whose long lens (`supernovaSize` 0.1 at
   `cameraZoom` 4) keeps its near side from streaming at the camera, as it does at 0.4 and `cameraZoom` 1.
 - The Crab: that preset with `supernovaFilter` 0, `supernovaHaze` 0, `supernovaKnotLight` 1.4, `supernovaSeed` 8,
@@ -62,7 +72,7 @@ echo.
   hole off the frame's middle stands nearer or farther by `cameraPitch`, and the giant looks larger or smaller by it.
 - What the blast leaves (`blackHoleFormed` 1, or `neutronStar`) hides behind the giant and the fireball only where they
   are the larger. The default giant is 0.014 short sides within a shadow of 0.08, so the hole shows from the start and
-  the fireball covers it from 0.4 to 2 s. Set `starRadiusStart` above `blackHoleSize` / 100, or hold
+  the fireball covers it from 0.4 s until it goes clear, at 2.3. Set `starRadiusStart` above `blackHoleSize` / 100, or hold
   `blackHoleFormed` 0 until the fireball covers it.
 - The echo as a ring over clouds: start from the `Light Echo` preset; `supernova` may be on with it. The light runs
   1.2 × clock / `lightCrossTime` short sides, and the ring reaches the shell's rim after 0.3 to 0.37 of them for a

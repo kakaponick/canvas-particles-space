@@ -367,7 +367,7 @@ ${SUPERNOVA_UNPARTED_GLSL}
         beside += lit * (0.5 * u_snSulphur + 0.5 * u_snHydrogen);
       }
       // The fireball hides what lies in it and behind it
-      if (u_snLight_photosphere > 0.02) light *= smoothstep(u_snLight_photosphere, u_snLight_photosphere + 0.12, x);
+      if (u_snLight_depth > 0.0) light *= mix(1.0, smoothstep(u_snLight_photosphere, u_snLight_photosphere + 0.12, x), smoothstep(0.0, 0.08, u_snLight_depth));
       // Several lines of a stroke fall in one filter: none is of one pure colour
       if (since >= 0.0) light = mix(light, beside, 0.05 + 0.25 * fract(made.w * 3.37));
       if (since < 0.0 && deep > 1.5) beside = light;

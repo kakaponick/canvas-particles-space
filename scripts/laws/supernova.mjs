@@ -115,6 +115,30 @@ export default function supernova ({ law }, m) {
     t.below('the furthest the shock steps back from one moment to the next, 0.02 s to 14 s of the clock, short sides', back, 0.002)
   })
 
+  // Free gas stands at its speed times its age, so the ball's own size is its place in the speeds times the days. The
+  // speeds of 17 plateau supernovae fall as t^-0.464 (Nugent and others 2006); a ball that ran in to nothing drew the
+  // blast as gas falling onto the star it left
+  law('A fireball never shrinks while it is opaque, and goes clear at its plateau\'s end', t => {
+    const settings = settingsOf(m)
+    const frame = createSupernovaFrame()
+    const speeds = {}
+    let last = 0
+    let back = 0
+    let left = 0
+    for (let blast = 0.5; blast < 4; blast += 0.002) {
+      sampleSupernova({ ...settings, blast }, frame)
+      const size = frame.photosphere * frame.days
+      if (frame.depth > 0.02) back = Math.max(back, 1 - size / last)
+      last = size
+      if (frame.days > 130) left = Math.max(left, frame.depth)
+      if (frame.days < 75) speeds.early = [frame.days, frame.photosphere]
+      if (frame.days < 95) speeds.late = [frame.days, frame.photosphere]
+    }
+    t.below('the furthest it steps back while its depth is over 0.02, as a share of it', back, 1e-9)
+    t.near('the power of time its speed falls by from 75 to 95 days', Math.log(speeds.late[1] / speeds.early[1]) / Math.log(speeds.late[0] / speeds.early[0]), -0.464, 0.02)
+    t.below('its depth past 130 days, under a hundredth of which hides nothing', left, 1e-3)
+  })
+
   law('One moment of the Blast Clock is one supernova: sampled forward, back or alone', t => {
     const settings = settingsOf(m)
     const shared = createSupernovaFrame()

@@ -58,7 +58,7 @@ export const SUPERNOVA_SHAPE_GLSL = `
 // While the fireball is opaque nothing behind it is seen, so all of the gas is drawn with the near part: a hole's lens
 // would lift the light of its hidden side round it, where nature's fireball is a billion times wider than its hole
 export const SUPERNOVA_UNPARTED_GLSL = `
-  float unparted () { return 2.0 * smoothstep(0.02, 0.30, u_snLight_photosphere); }
+  float unparted () { return 2.0 * smoothstep(0.0, 0.08, u_snLight_depth); }
 `
 
 export const SUPERNOVA_VERTEX = `#version 300 es
@@ -185,7 +185,8 @@ ${SUPERNOVA_UNPARTED_GLSL}
     float off = max(miss - 1.0, 0.0);
     vec3 glow = hotLight(3000.0) * vec3(1.0, 0.66, 0.36) * (0.10 * exp(-off / 0.07) + 0.030 * exp(-off / 0.35)) * smoothstep(2.0, 0.6, off);
     vec3 rim = (eye + way * nearest) / max(miss, 1.0);
-    glow *= 0.55 + 0.9 * textureLod(u_snVolume, rim * 0.21, 0.0).r;
+    // It is the giant's own, and goes as the shock comes through: the fireball that takes the star's place has none
+    glow *= (0.55 + 0.9 * textureLod(u_snVolume, rim * 0.21, 0.0).r) * (1.0 - smoothstep(0.4, 1.0, u_snStage_grown));
     vec3 face = vec3(0.0);
     if (cover > 0.0) {
       float half_ = sqrt(max(1.0 - missSq, 0.0));
@@ -359,7 +360,7 @@ ${SUPERNOVA_UNPARTED_GLSL}
         float opaque = 0.0;
         if (u_snLight_photosphere > 0.02) {
           float thick = min(u_snLight_depth, 1.0);
-          opaque = held * mix(4.0, 46.0, thick) * density + 1.5 * thick * density * smoothstep(1.0, 0.70, x);
+          opaque = 46.0 * held * thick * density + 1.5 * thick * density * smoothstep(1.0, 0.70, x);
           // How squarely the ray meets the surface: slantwise its light comes from higher up, where the gas is cooler
           float square = abs(dot(out3, way));
           vec4 grain = textureLod(u_snVolume, speed * 1.7 + 0.10 * fine.gbr, 0.0);

@@ -9,8 +9,9 @@
 //   that only grows. Around them the shocks run by Truelove and McKee's solution (1999, uniform ejecta in even gas):
 //   the forward shock ahead, the reverse shock back through the ejecta, both from one time, supernovaCharacter.
 // - The light: the breakout, the photosphere that cools as t^-0.45 (Rabinak and Waxman 2011) down to where hydrogen
-//   recombines, which holds it there while the recombination runs inward through the ejecta (Popov 1993), then the
-//   decays of nickel and cobalt through ejecta grown clear.
+//   recombines, which holds its heat while the recombination runs inward through the ejecta (Popov 1993), slower than
+//   they fly out, so its ball never shrinks: at the plateau's end it goes clear where it stands, and the decays of nickel
+//   and cobalt shine through.
 //
 // A simplification (the operator's settled word on this work, 25.12.2026): these solutions stand in for the gas's own
 // equations. Left out are shocks that bounce back, the heat of nickel blowing its bubble as a flow and a cloud's own
@@ -176,19 +177,22 @@ export function sampleSupernova (state: SupernovaSettings, frame: SupernovaFrame
   frame.flown = smooth(0, 0.6, grown / Math.max(frame.reach, 1e-9))
   frame.reverse = Math.min(reverseShock(age) / shock, 0.95 * Math.min(frame.edge, 1))
   frame.contact = 0.93 - 0.13 * smooth(0.3, 3, age)
-  // The photosphere stands at the edge at first, then rides the recombination inward to the middle, slowly at first
-  const through = Math.min(days / plateau, 1.4)
+  // The photosphere stands near the edge, then rides the recombination inward at the speeds measured in plateau supernovae,
+  // which fall as t^-0.464 (Nugent and others 2006); at the plateau's end, the edge's speed here 4090 km/s, 2700
+  const through = Math.min(days / plateau, 1.6)
+  // The end of the plateau: hydrogen is spent, and within a month the ball's depth falls a thousandfold where it stands
+  const cleared = Math.exp(-7 * Math.min(Math.max((through - 0.85) / 0.4, 0), 1)) * (1 - smooth(1.2, 1.6, through))
   // A plateau's light is hardly polarised, and turns so within days of its end (Leonard and others 2006, SN 2004dj): the
   // envelope is round, the core under it is not
   frame.lopsided = frame.flown * (0.2 + 0.8 * smooth(0.55, 1.15, through))
-  frame.photosphere = Math.max(OPAQUE_TO - 0.16 * Math.min(days / 15, 1) - 0.62 * through ** 1.7, 0)
+  frame.photosphere = Math.min(OPAQUE_TO - 0.16 * Math.min(days / 15, 1), 0.66 * through ** -0.464) * (1 - smooth(1.2, 1.6, through))
   // No hotter than the breakout's own colour is shown (supernova_glsl.ts): past it a black body's hue hardly changes
   const cooling = Math.min(18500 * (Math.max(days, 0.02) / 1.16) ** -0.45, FLASH_KELVIN)
   frame.flash = 1 + FLASH_LEFT * Math.exp(-(days - BREAKS_IN) / FLASH_DAYS)
   // The colour's heat: iron's lines take the blue out of a plateau's light, which reddens to some 4000 K by its end
   frame.kelvin = Math.max(cooling, RECOMBINES - 1900 * Math.min(through, 1))
   // Electron scattering's depth, falling as t^-2; hydrogen recombined leaves a hundredth of it
-  frame.depth = 0.6 * (plateau / Math.max(days, 1)) ** 2
+  frame.depth = 0.6 * (plateau / Math.max(days, 1)) ** 2 * cleared
   // What the picture shows of the decays: their light over ten thousandfold laid on the eye's tenfold (its power 0.25)
   const nickel = state.supernovaNickel / 0.07
   const trapped = -Math.expm1(-((520 / Math.max(days, 1)) ** 2))

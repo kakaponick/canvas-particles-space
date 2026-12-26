@@ -69,39 +69,39 @@ const PULSARS = [
   ['B0329+54', 145, -1.2, 1.68, 0.71452, 7], ['B2217+47', 98.4, -7.6, 2.383, 0.538469, 10], ['B2016+28', 68.1, -4, 0.98, 0.557953, 3], ['B1933+16', 52.4, -2.1, 3.7, 0.358745, 40],
   ['B1929+10', 47.4, -3.9, 0.31, 0.226519, 1], ['B1642−03', 14.1, 26.1, 4, 0.387692, 4]
 ].map(([name, l, b, away, period, drawn]) => ({ name, period, drawn, l, x: away * Math.cos(b * DEG) * Math.cos(l * DEG), y: away * Math.cos(b * DEG) * Math.sin(l * DEG) }))
-// The Galaxy: five radii a kiloparsec, its middle at the hole, the Sun 8.2 kiloparsecs to the left of it, seen from the
-// north, so it turns clockwise. For the last shot the camera has come close, by the hole's size and a longer lens, and the
-// Sun stands in the frame's middle
-const KPC = 5
+// The Galaxy is the scene's own, seen from its north, where it turns clockwise (the engine's other face, Galaxy Tilt 180),
+// its middle SUN kiloparsecs to the right of the Sun, which stands at the hole's place. Its bar lies 28 degrees off the line
+// between them, the near end at the longitudes past 0 (Bland-Hawthorn and Gerhard 2016). Seen by a long lens, so the frame
+// is a flat map: a kiloparsec is wide(s) / ACROSS of its width
+const ACROSS = 30
 const SUN = 8.2
-const WIDE = 0.5
-const CLOSE = 1.2
-const LENS = 1.9
-const PACE = 0.05
+const LENS = 4
+const TALL = 1080 / 1920
+// The Sun on the frame and the Galaxy's disc across, in shares of the width: over the first shot, then for the last
+const FIRST = { sun: 0.34, y: 0.42 }
+const wide = s => 0.8 + 0.75 * smooth(s / (RECORD + 0.6))
+const CLOSE = 3.4
+const framed = (x, y, across) => ({ blackHoleX: x, blackHoleY: y, galaxySize: 100 * across / LENS })
 film({
   size: 'vertical', fps: 60, seed: 3, warmup: 0,
   settings: {
-    fieldEnabled: false, ringEnabled: false, lensingEnabled: false, blackHoleSize: WIDE, blackHoleX: 0.56, blackHoleY: 0.42, blackHoleFollowing: false, blackHoleSpin: 0, cameraYaw: 0, cameraPitch: 0, cameraFloat: 0,
-    flowDimmest: 0.12, flowArmTurn: 20,
-    flowA: 2.2, flowACount: 16000, flowAFrom: 40, flowATo: 40, flowASpread: 66, flowASwirl: -0.3, flowAFalloff: 1, flowALife: 60, flowATrail: 0.35, flowASize: 1.5, flowAThick: 0.02, flowAColor: '#e9cfa6',
-    flowB: 3.2, flowBCount: 15000, flowBFrom: 42, flowBTo: 42, flowBSpread: 58, flowBSwirl: -0.3, flowBFalloff: 1, flowBLife: 3, flowBTrail: 0.35, flowBSize: 1.8, flowBThick: 0.02, flowBArms: 4, flowBArmWidth: 0.2, flowBArmPitch: 13, flowBColor: '#b8d4ff',
-    flowC: 2.6, flowCCount: 3200, flowCFrom: 7, flowCTo: 7, flowCSpread: 13, flowCSwirl: -PACE, flowCFalloff: 0, flowCLife: 30, flowCTrail: 0.35, flowCSize: 1.6, flowCThick: 0.5, flowCFlare: 0, flowCBell: 1, flowCColor: '#ffd9a0',
-    starsBrightness: 1, starDensity: 0.25, starsTwinkle: 0, bloom: 3, bloomThreshold: 0.45, filmGrain: 0.03
+    fieldEnabled: false, ringEnabled: false, lensingEnabled: false, blackHoleSize: 0, blackHoleFollowing: false, cameraYaw: 0, cameraPitch: 0, cameraFloat: 0, cameraZoom: LENS,
+    galaxy: 0.8, galaxyTilt: 180, galaxyNode: 0, galaxyTurn: 28, galaxyPace: 0, galaxyAcross: SUN / 0.3066, ...framed(FIRST.sun, FIRST.y, wide(0)),
+    starsBrightness: 1, starDensity: 0.25, starsTwinkle: 0, bloom: 1.2, bloomThreshold: 0.6, filmGrain: 0.03
   }
 })
 // How brightly a pulsar of a period stands at second s: a short knock each turn, its glow gone in a tenth of a second
 const beat = (period, s) => { const since = ((s % period) + period) % period; return Math.exp(-since / 0.09) }
-const pulsars = (seconds, place, size) => PULSARS.forEach((pulsar, i) => {
+const pulsars = seconds => PULSARS.forEach(pulsar => {
   const from = now()
-  const [x, y] = place(pulsar, i)
-  draw({ kind: 'circle', center: { hole: [x, y] }, radius: size, color: RADIO, fill: RADIO, fillOpacity: 1, width: 0.0005, glow: 0.022, opacity: 'on', fade: 0.3, values: { on: s => 0.28 + 0.72 * beat(pulsar.period, from + s) } }, seconds)
+  const kpc = s => wide(from + s) / ACROSS
+  draw({ kind: 'circle', center: ['x', 'y'], radius: 0.0095, color: '#ffffff', fill: RADIO, fillOpacity: 1, width: 0.0025, glow: 0.035, opacity: 'on', fade: 0.3,
+    values: { x: s => FIRST.sun + pulsar.x * kpc(s), y: s => FIRST.y - pulsar.y * kpc(s) * TALL, on: s => 0.5 + 0.5 * beat(pulsar.period, from + s) } }, seconds)
 })
-const inGalaxy = pulsar => [KPC * (pulsar.x - SUN), KPC * pulsar.y]
 
 shot('fourteen clocks in the Galaxy', () => {
-  at(RECORD + 0.6, () => { set({ flowA: 1.1, flowB: 1.7, flowC: 1.6, flowASize: 1.2, flowBSize: 1.5 }) })
-  meanwhile(() => { to({ blackHoleSize: 0.8, blackHoleX: 0.68 }, RECORD - now() + 0.4) })
-  pulsars(RECORD + 0.25, inGalaxy, 1.05)
+  meanwhile(() => { drive({ galaxySize: s => framed(FIRST.sun, FIRST.y, wide(s)).galaxySize }, RECORD + 0.55) })
+  pulsars(RECORD + 0.25)
   small('14 пульсаров на своих местах в Галактике', RECORD - 0.5, { at: [0.5, 0.135], size: 0.036, color: INK, plate: 'auto' })
   wait(START)
   say('clocks')
@@ -111,7 +111,6 @@ shot('fourteen clocks in the Galaxy', () => {
 const DISC = 0.9
 const MIDDLE = 0.42
 const UNIT = DISC / 2
-const TALL = 1080 / 1920
 const MAP = [0.5 - 0.2 * UNIT, MIDDLE - 0.02 * UNIT * TALL]
 const RAY = r => 0.05 + r * 0.0078
 shot('the golden record', () => {
@@ -124,14 +123,14 @@ shot('the golden record', () => {
   draw({ kind: 'image', src: 'films/dead_stars/props/record_face.png', center: [0.5, MIDDLE], width: DISC, opacity: 'on', fade: 0,
     values: { on: s => smooth((s - FACED) / 0.3) * (1 - smooth((s - (HOME - RECORD)) / 0.8)) } }, seconds)
   at(RECORD + heard('record', 'Вояджеров', 0.3) - 0.2, () => { small('обложка «Вояджера», 1977 · карта пульсаров', HOME - now() - 0.1, { at: [0.5, 0.135], size: 0.032, color: GOLD }) })
-  at(RECORD + 0.6, () => { set({ blackHoleSize: CLOSE, blackHoleX: 1, blackHoleY: 0.5 + (MIDDLE - 0.5) / LENS, cameraZoom: LENS }) })
+  at(RECORD + 0.6, () => { set({ ...framed(0.5, MIDDLE, CLOSE), galaxy: 0.5 }) })
   say('record')
   until(HOME)
 })
 shot('fourteen rhythms, one Sun', () => {
   // Each line of the map leaves the gold and grows to its pulsar's true distance, the Sun in the middle: a kiloparsec is
   // SCALE of the frame's width
-  const SCALE = KPC * CLOSE / 100 * LENS
+  const SCALE = CLOSE / ACROSS
   const seconds = END - now()
   const lift = s => smooth((s - 0.35) / 1.5)
   const sun = [s => MAP[0] + (0.5 - MAP[0]) * lift(s), s => MAP[1] + (MIDDLE - MAP[1]) * lift(s)]

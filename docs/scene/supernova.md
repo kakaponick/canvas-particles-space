@@ -15,7 +15,8 @@ clock value is one picture, forward, back or scrubbed; the passes keep nothing f
   Growth). Nature's grows a millionfold. Every length within one moment keeps nature's proportion, in the forward
   shock's radius.
 - **The hand-over** from the star's face to the fireball is one frame: the ball starts at the star's rim, round, with
-  the flash's light still on it (`flown`, `lopsided`, `flash`), and each grows or fades from there.
+  the flash's light still on it (`flown`, `lopsided`, `flash`), and each grows or fades from there. The giant's glow
+  fades out before that frame, as the shock comes through (`breakout`).
 
 Reads: the settings and the clock, through `laySupernova`, a stage of `advance`.
 
@@ -32,14 +33,17 @@ head of `src/lib/supernova.ts`).
   (`supernovaCharacter`); between them the held gas piles up toward the contact.
 - **The ejecta fly freely**, v = r / t, so their shape is laid once in speeds and only grows. The reverse shock's time
   at each piece (`metAt`) is when it flares.
-- **The photosphere** cools as t^-0.45 (Rabinak and Waxman 2011), stands where hydrogen recombines through the plateau
-  (Popov 1993) and runs inward to the middle at its end; then the decays of nickel and cobalt light the clear gas
-  (Nadyozhin 1994).
+- **The photosphere** cools as t^-0.45 (Rabinak and Waxman 2011) to the heat hydrogen recombines at (Popov 1993), which
+  iron's lines redden (`kelvin`). It stands in gas of the speed measured, v ~ t^-0.464 (Nugent and others 2006), so its
+  own radius, v · t, only grows; late in the plateau the picture's grows only where the view's outgrows t^0.464, which the
+  default Remnant Growth does not. At the plateau's end it goes clear where it stands (`depth`), and the decays of nickel
+  and cobalt light the clear gas (Nadyozhin 1994).
 - **The envelope is nearly round and the core is not**: a plateau's light is hardly polarised until it ends (Leonard
-  and others 2006), so the lopsided shape comes out as the photosphere runs in.
+  and others 2006), so the lopsided shape comes out over the plateau's second half (`lopsided`).
 
-Checked: `scripts/laws/supernova.mjs`: the forward shock against Sedov and Taylor, the glow against the decay chain;
-`metAt` against the shock's place (`scripts/mirrors/rows.mjs`).
+Checked: `scripts/laws/supernova.mjs`: the forward shock against Sedov and Taylor, the fireball's own radius
+(v · t, not the picture's) never falling while it is opaque, the glow against the decay chain; `metAt` against the shock's
+place (`scripts/mirrors/rows.mjs`).
 
 ## The blast lies in two layers, past its middle and before it
 
