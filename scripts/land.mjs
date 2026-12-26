@@ -21,10 +21,10 @@
 // `landing` again, in what is left of the operator's yes to it (pod.mjs up --again), and it stands no longer than
 // landings need it. It is sent this worktree's tree, which stands at the rebased commit from before the checks to the
 // fast-forward; git, the push and every key stay here. A pod that is not there, ends or is lost in the middle has passed
-// nothing, and the landing is refused. The rows of the mirrors a pod's driver cannot hold (mirrors/on_linux.mjs) are
-// judged by nobody, and their check's line names them. Each check runs against a limit set by its own runs in the log
-// ("A check's limit"): past it, its process tree is stopped and it fails as hung. The first check that fails ends the
-// landing: its output is printed and the ticket given back.
+// nothing, and the landing is refused, as it is where a check ends well without its own line (`own`). The rows of the
+// mirrors a pod's driver cannot hold (mirrors/on_linux.mjs) are judged by nobody, and their check's line names them. Each
+// check runs against a limit set by its own runs in the log ("A check's limit"): past it, its process tree is stopped and
+// it fails as hung. The first check that fails ends the landing: its output is printed and the ticket given back.
 // Every check passing, the commit's message is given a paragraph of what each check printed and its seconds
 // (an older such paragraph replaced), master is fast-forwarded in the main checkout, and with --drop the worktree is
 // dropped (worktree.mjs). The main checkout is not built: a pod builds the page it draws.
@@ -46,7 +46,7 @@
 // its branch, when it was asked, taken and ended, landed or refused and why, and each check's seconds. A
 // landing whose process died is written by the waiter that skips it. SPACE_TURN_DIR gives a test its own
 // queue and logs; SPACE_LAND_CHECKS a JSON file of the checks a test runs instead ({ processor, card } as
-// stages of { name, argv, limit?, queueLimit? }).
+// stages of { name, argv, own?, limit?, queueLimit? }).
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -471,16 +471,18 @@ const script = (...words) => () => there('node', ...words)
 const UNJUDGED = [3, 75]
 const onPod = output => / on (\S+) ended with 0 /.exec(lastLine(output, line => line.startsWith('pod: ')) ?? '')?.[1]
 const byPod = says => output => `${says(output)}${onPod(output) ? `, on the pod ${onPod(output)}` : ''}`
-// The checks this script runs: what each runs, and the line of its output the commit's message carries
+// The checks this script runs: what each runs, the line of its output the commit's message carries (`says`), and what no
+// other check's output holds (`own`, an expression read line by line): without it the check was judged by nobody, whatever
+// the code it ended with
 const CHECKS = {
-  'pnpm lint': { argv: () => there('pnpm', 'lint'), says: byPod(() => 'clean, the audit in it') },
-  'land_cases.mjs': { argv: script('scripts/land_cases.mjs'), says: byPod(verdict) },
-  'laws_cases.mjs': { argv: script('scripts/laws_cases.mjs'), says: byPod(verdict) },
-  'pnpm build': { argv: () => there('pnpm', 'build'), says: byPod(() => 'clean') },
-  'pnpm test': { argv: script('scripts/laws.mjs'), says: byPod(output => lastLine(output, line => /\blaws? holds?\b/.test(line)) ?? 'ended') },
-  'lab.mjs shaders': { argv: words => there('node', 'scripts/lab.mjs', 'shaders', ...words), says: byPod(verdict) },
-  'lab.mjs mirrors': { argv: words => there('node', 'scripts/lab.mjs', 'mirrors', ...words), says: byPod(verdict) },
-  'lab.mjs disc': { argv: script('scripts/lab.mjs', 'disc'), says: byPod(verdict) }
+  'pnpm lint': { own: '^doc rot: nothing gained over the base', argv: () => there('pnpm', 'lint'), says: byPod(() => 'clean, the audit in it') },
+  'land_cases.mjs': { own: '^VERDICT every kind of change owes its own checks', argv: script('scripts/land_cases.mjs'), says: byPod(verdict) },
+  'laws_cases.mjs': { own: '^VERDICT every kind of edit runs the laws', argv: script('scripts/laws_cases.mjs'), says: byPod(verdict) },
+  'pnpm build': { own: 'built in [\\d.]+ ?m?s', argv: () => there('pnpm', 'build'), says: byPod(() => 'clean') },
+  'pnpm test': { own: '^\\d+ laws? holds?\\b', argv: script('scripts/laws.mjs'), says: byPod(output => lastLine(output, line => /\blaws? holds?\b/.test(line)) ?? 'ended') },
+  'lab.mjs shaders': { own: '^VERDICT every program builds', argv: words => there('node', 'scripts/lab.mjs', 'shaders', ...words), says: byPod(verdict) },
+  'lab.mjs mirrors': { own: '^VERDICT the mirrors hold', argv: words => there('node', 'scripts/lab.mjs', 'mirrors', ...words), says: byPod(verdict) },
+  'lab.mjs disc': { own: '^VERDICT the traced disc.s map holds', argv: script('scripts/lab.mjs', 'disc'), says: byPod(verdict) }
 }
 // The lanes, each stages of checks run together, side by side
 const LANES = {
@@ -633,6 +635,9 @@ async function runChecks ({ run: owes, moved }, folder, ticket, halt) {
         let result = await running
         if (UNJUDGED.includes(result.code) && !ended()) {
           Object.assign(result, { hung: 'was judged by no pod', says: `no pod judged it (${lastLine(result.output, line => line.startsWith('pod: ')) ?? `exit ${result.code}`}): with a pod up (the pod-swarm skill, on the operator's yes), ask for the landing again` })
+        }
+        if (result.ok && check.own && !new RegExp(check.own, 'm').test(result.output)) {
+          Object.assign(result, { ok: false, hung: 'was judged by nobody', says: `its own line (${check.own}) is not in what came back, which ends: ${lastLine(result.output, () => true) ?? 'with nothing'}` })
         }
         ticket.update({ children: [...children] })
         if (!ended()) console.log(`${result.ok ? 'passed' : 'FAILED'}  ${result.name}  ${result.seconds.toFixed(0)} s: ${result.says}`)
