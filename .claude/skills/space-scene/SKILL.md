@@ -80,7 +80,7 @@ lists the knobs), seen straight on:
   look keeps the particles moving (a flight, or gravity), since what stands still draws nothing. The hole's
   equator, where matter in orbit lies, faces that camera: a disc seen θ above its plane, its far side
   arched over the shadow, is `cameraPitch` -(90 - θ) (+(90 - θ) shows its other face, the far side under).
-- Draw one still at second 1: `space.mjs still tracer.json out/tracer.jpg 1`. 720p judges the shape and the orbits, which the field's gravity draws alike
+- Draw one still at second 1: `space.mjs still tracer.json scratch/tracer.jpg 1`. 720p judges the shape and the orbits, which the field's gravity draws alike
   at any frame size; a dim look (a slow fall, the far field) is judged for brightness in a still at the
   film's own size, since thin strokes thin further in a contact sheet.
 
@@ -90,7 +90,7 @@ The tracer for a value left to taste (how strong, how wide, how fast): run one b
 picture is diagnosed instead: read one still, name the cause, change the one knob it names, draw again;
 sweep only a knob whose law gives no prediction. `--vary` draws the tracer once for each of 3 to 5 values, each
 field grown on its own, the first at 0 or the default: the picture without the effect. Inertia over the ring's
-tracer above, `space.mjs preview tracer.json out/sweep.jpg 1 --vary gravityInertia=0,0.5,0.9`: streaks
+tracer above, `space.mjs preview tracer.json scratch/sweep.jpg 1 --vary gravityInertia=0,0.5,0.9`: streaks
 that curl only near the hole at 0, a loose swirl at 0.5, a closed bright ring at 0.9. Done when you take the value
 whose frame shows the shot's sentence.
 
@@ -109,11 +109,8 @@ films in one video.
    `recipes` for an effect's keys).
 3. Run the loop for every effect the idea asks for; its tracers' settings become the film's. A film of
    `films/` gives tested settings for a law, never the shape of yours.
-4. Write the film. A project film is a folder of `films/` made by `node scripts/films.mjs new` (its header
-   gives the flags; your model's id is `--model`), its file `films/<film>/<film>.js`, its renders in
-   `out/` (films/README.md), and every later change to it adds its line in the same commit (`node
-   scripts/films.mjs made <film> --model <id> --agent "<harness>" --did "<what>"`); a throwaway goes to
-   `scratch/`. Before a film of more than one shot, read
+4. Write the film: a project film as CLAUDE.md, "Films", says, its renders where films/README.md, "Renders",
+   says; a throwaway's file in `scratch/`. Before a film of more than one shot, read
    [references/films.md](references/films.md): cut it into shots, give each shot's particles a look.
 5. **Preview the storyboard.** `space.mjs preview` with no seconds draws one frame of every shot and prints
    the timeline the film was understood as; ask also for the seconds where something changes. Done when

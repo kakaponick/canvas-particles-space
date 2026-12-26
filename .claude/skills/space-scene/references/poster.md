@@ -44,8 +44,9 @@ the title and the description, this file the picture.
    Compare in YouTube Studio on the desktop (up to three; Shorts have none), which picks by share of watch
    time.
 8. **Draw each as a still**, several in one call: `node .claude/skills/space-scene/scripts/space.mjs still
-   films/<name>/posters/poster.js films/<name>/out/poster.jpg 1.5`, then the shrink test at a phone feed's 168 px, `still films/<name>/posters/poster.js
-   out/<name>_poster_small.jpg 1.5 168`. Done when at that size it is clear what happens and a squint leaves
+   films/<name>/posters/poster.js scratch/poster.jpg 1.5`, each take's jpg copied where films/README.md,
+   "Renders", says; then the shrink test at a phone feed's 168 px, `still films/<name>/posters/poster.js
+   scratch/poster_small.jpg 1.5 168`. Done when at that size it is clear what happens and a squint leaves
    one bright patch, the subject; simplify what fails.
 9. **The user chooses.** Show the takes side by side with the titles they were made for, say which you
    would publish and why. Done when each take holds every step above, is a JPG under 50 MB, and everything

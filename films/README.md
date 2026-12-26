@@ -17,18 +17,28 @@ films/
     audio/             the sound the page plays under a film or a voice's reel: AAC in .m4a, in git
     brief.md           the task the film was made from, word for word: what every take is given
     takes/<take>/      another attempt at the brief: a meta.json and its own file, the folder's shape
-    out/               renders: mp4, wav and the narration's srt and vtt, posters' jpg; out of git
+    out/               renders (below): mp4, wav and the narration's srt and vtt, posters' jpg; out of git
     props/             things modelled for the film: each script (.pipe) beside the picture scripts/prop.mjs made
     ...                pictures and data the film reads (earth.png, letters/)
   pictures/            pictures the engine draws (a film's "powers") and any film may name; galaxy_map.py
                        draws the galaxy maps
   voice/               the narration's takes, shared by every film; out of git
-  out/                 renders no film claims; out of git
+  out/<task>/          renders that are no film's (below); out of git
   _lab_<name>.js       a scratch film (the live page's), out of git
 ```
 
 A film's file names its parts by their path from the repository's root, which the film server, the page's
 library and `bench.mjs films` read: `"film": "films/fourth_dimension_pop/clips/01_down.js"`.
+
+## Renders
+
+They lie in the main checkout, the first line of `git worktree list`, since a worktree's own go with it.
+
+- `<task>` of `out/<task>/` is two or three words for what was asked (`light_echo`), a file's name what it
+  shows (`echo_tilt_40.mp4`); a throwaway film's file is copied beside its render.
+- A render through `space.mjs` or `pod.mjs run` takes a path in `scratch/`, since only a relative one comes
+  back from the pod, and is copied there. `pod_film.mjs` joins a film here and takes the absolute path there
+  as its output.
 
 ## meta.json
 

@@ -21,6 +21,10 @@ them.
      deploys the site. A refused push is reported, never forced.
   4. Remove it with `node scripts/worktree.mjs drop <worktree>` from the main checkout, which never walks a
      `node_modules` junction: that would empty the folder it points at.
+- **Renders live in one folder, the main checkout's `films/`** (the operator, 26.12.2026): every video and
+  picture of the scene shown to others, a film's in `films/<film>/out/`, any other in
+  `films/out/<task>/` (from a worktree: `films/README.md`, "Renders"). Done when all your report links,
+  bar those in git, lie there.
 - **The friction log**: before a film or a change to the scene, read the file of its kind that
   `.claude/skills/space-scene/references/friction.md` names. A detour the scene, a tool, the machine or these
   rules cost you, or a defect the operator sends back that you could have caught, leaves its habit beside the
