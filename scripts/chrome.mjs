@@ -5,6 +5,9 @@
 //   const browser = await openBrowser()
 //   try { await browser.evaluate('1 + 1') } finally { await browser.close() }
 //
+// On the operator's machine it opens for what `draws` nothing alone (lab.mjs hlsl): every program a page links there is
+// compiled by Direct3D's compiler on the processor, ten cores for minutes, in each new profile again.
+//
 // A script that draws with it takes the machine's turn first (turn.mjs). bench.mjs and the film server
 // (mcp/space_mcp.mjs) still open their browsers themselves, with the flags their measurements and films need.
 //
@@ -32,6 +35,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
+import { mayDraw } from './turn.mjs'
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -68,7 +72,8 @@ export function serve (folder) {
 // Opens the browser on a blank page. `send` is a DevTools command; `evaluate` runs an expression in the
 // page, waits for a promise it gives and returns its value, and throws what the page threw; `close` ends
 // the browser and takes its profile away once it has let go of its files
-export async function openBrowser ({ flags = [], width = 1280, height = 720 } = {}) {
+export async function openBrowser ({ flags = [], width = 1280, height = 720, draws = true } = {}) {
+  if (draws) mayDraw()
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'space-browser-'))
   const browser = spawn(findBrowser(), [
     '--headless=new', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--ignore-gpu-blocklist', ...flags,

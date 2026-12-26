@@ -15,7 +15,8 @@
 //   node mcp/space_mcp.mjs          after `pnpm build`; .mcp.json starts it for Claude Code
 //   SPACE_DIST=path                 another build of the page
 //   CHROME_PATH=path                another Chrome, Chromium or Edge
-//   SPACE_HERE=1                    draw on this machine's card, which it refuses otherwise on Windows (mayDraw)
+//   SPACE_HERE=operator             draw on this machine's card, by the operator's yes for the run at hand: on Windows it
+//                                   refuses otherwise (mayDraw)
 //
 // On a machine with Electron and an ffmpeg that has h264_nvenc, a render is encoded outside the browser,
 // which is faster at 1080p (findLocalEncoder; docs/films.md says where the two are looked for):
@@ -848,9 +849,9 @@ let queue = Promise.resolve()
 const DRAWS = /_(preview|render)$/
 
 // Nothing is rendered on the operator's own card (the operator, 26.12.2026): on Windows a call that draws is refused
-// before a browser starts. SPACE_HERE=1 lets it through, for a landing's own checks
+// before a browser starts. SPACE_HERE lets it through: `operator` by their yes, 1 in a landing's own checks
 function mayDraw () {
-  if (process.platform !== 'win32' || process.env.SPACE_HERE === '1') return
+  if (process.platform !== 'win32' || process.env.SPACE_HERE) return
   throw new Error('Nothing is rendered on this machine\'s card (the operator, 26.12.2026): draw it on a pod, from the checkout\'s root, '
     + 'the file it writes named in the line: node scripts/pod.mjs run --pod <pod> -- node .claude/skills/space-scene/scripts/space.mjs '
     + '<still|preview|render> <film> <out> ... "node scripts/pod.mjs status" names the pods that are up.')

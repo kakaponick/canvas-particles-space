@@ -14,13 +14,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   linked once the scene has been built twice (its first context is lost, the entry above).
 - Where: `openBrowser` in `scripts/chrome.mjs`, `src/components/controls/scene_waits.tsx`.
 
-### A page a script opened held ten cores of the operator's machine for minutes (2026-12-26)
-- Missing: `openBrowser` refusing this machine as `takeTurn` and `getReady` do (`mayDraw`, with `lab.mjs hlsl`, which draws
-  nothing, let through): a script of one's own opens Chrome here on an empty profile, and Direct3D's compiler, which runs
-  on the processor, works through the whole step and the composite, 10 to 11 cores for some three and a half minutes a run.
-- Where: `openBrowser` in `scripts/chrome.mjs`, `mayDraw` in `scripts/turn.mjs`. The habit is CLAUDE.md's, "Nothing is computed
-  on this machine": a page a script opens is opened on a pod.
-
 ### A card of the deck worked by a script, by mouse, finger and keys (2026-12-26)
 - Missing: a kept driver of the built page that a change to a panel imports: the opening skipped, a category opened
   through the palette, a press by mouse or finger, a key, a picture at 1440 and at 390 px. Each change writes its own in

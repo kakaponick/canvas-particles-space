@@ -732,7 +732,7 @@ async function hlsl (opts) {
   // Translating draws nothing and links nothing, so Direct3D's compiler never runs in Chrome; its browser starts
   // as a job getting ready, never beside a measurement, and takes no turn
   const read = await getReady(async () => {
-    const browser = await openBrowser({ flags: ['--enable-privileged-webgl-extensions'] })
+    const browser = await openBrowser({ flags: ['--enable-privileged-webgl-extensions'], draws: false })
     try {
       const card = await browser.evaluate('(() => { const gl = document.createElement("canvas").getContext("webgl2"); const info = gl && gl.getExtension("WEBGL_debug_renderer_info"); return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "a card it does not name" })()')
       const chrome = await browser.evaluate('navigator.userAgent.match(/Chrome\\/[\\d.]+/)?.[0] ?? navigator.userAgent')

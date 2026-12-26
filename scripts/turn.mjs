@@ -324,9 +324,9 @@ const seconds = since => ((Date.now() - since) / 1000).toFixed(1)
 // Waits until no other job holds the turn and no earlier waiter is owed it, takes it and returns what gives it
 // back. `say` is told once, when there is a wait, who is being waited for, and once more when the turn has
 // come. `alone` is a measurement's turn: it also waits until no job is getting ready
-// Nothing is drawn on this machine's card (CLAUDE.md), but under SPACE_HERE=1. A pod, which is Linux, draws whatever is run
-// there
-function mayDraw () {
+// Nothing is drawn on this machine's card (CLAUDE.md), but under SPACE_HERE, which the operator sets and no command of an
+// agent does (.claude/hooks/waiting.mjs). A pod, which is Linux, draws whatever is run there
+export function mayDraw () {
   if (process.env.SPACE_HERE || process.platform === 'linux') return
   const why = 'nothing drawn: rendering on the card of this machine is forbidden. Run it on a pod: node scripts/pod.mjs run --pod shared -- <command>'
   // The film server outlives a refusal

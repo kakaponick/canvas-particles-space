@@ -377,8 +377,9 @@ async function send (pod, top, { id, folder: name }, tree) {
         commit = commitOn(held([baseOf(top), pod.head]))
         continue
       }
-      // The link drops for a moment; a pod that refuses the tree itself refuses it again
-      if (--left === 0 || /remote rejected|unpack/.test(error.message)) throw Object.assign(error, { refused: true })
+      // The link drops for a moment, and two trees sent at once that hold one new pack meet as it is put in its place; a pod
+      // that refuses the tree itself refuses it again
+      if (--left === 0 || (/remote rejected|unpack/.test(error.message) && !/unable to migrate objects/.test(error.message))) throw Object.assign(error, { refused: true })
       await sleep(PUSH_PAUSE_MS)
     }
   }
@@ -663,7 +664,11 @@ ${endOf(at, mark, names, job.followed)}
     if (code === 0 && got.whole) break
     end.drop()
     if (!first) start = ''
-    if (code === NEVER_BORN) throw fault(3, `${job.id} never started on ${pod.name}: run the command again`)
+    if (code === NEVER_BORN) {
+      // Its record goes, or the same command run again takes this dead one up for ever (sentBefore)
+      fs.rmSync(path.join(folder(pod.name), 'jobs', `${job.id}.json`), { force: true })
+      throw fault(3, `${job.id} never started on ${pod.name}: run the command again`)
+    }
     // A line that held for a while was there, though a quiet job said nothing over it
     if (Date.now() - from > 60e3) lostAt = null
     lostAt ??= Date.now()

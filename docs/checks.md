@@ -122,7 +122,8 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   `lab.mjs disc` or `step` for its run, a bench for its whole run (minutes), so start a bench once the task's previews
   are done. A wait prints `waiting for ...`: a slow call is a call in the queue, so read a preview's output
   unfiltered. A new script that drives Chrome begins with `podFirst` (`scripts/pod_first.mjs`)
-  and takes the turn too, unless it draws and links nothing (`lab.mjs hlsl`).
+  and takes the turn too, unless it draws and links nothing (`lab.mjs hlsl`); a check of the page of your own, in
+  `scratch/`, is sent by hand, since `openBrowser` refuses this machine and a hook a command that sets `SPACE_HERE`.
 - **A queued run reads the checkout as it stands when its turn comes**, maybe most of an hour on: build nothing in a
   checkout while its run waits (or hand it a copy of `dist/`, `--dist`), edit nothing in one whose command is `waiting
   for a place` on a pod, which is sent the working tree when the place comes, and touch no module of a worktree whose
