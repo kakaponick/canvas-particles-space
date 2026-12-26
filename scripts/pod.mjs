@@ -2,7 +2,7 @@
 // says how a task is cut among them.
 //
 //   withsecret RUN_POD -- node scripts/pod.mjs up [<pod>...] [--hours 3] [--rate 1] [--budget 2] [--wait 15] [--idle 30] [--dry]
-//   node scripts/pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--gl] [--with <path>]... -- <command...>
+//   node scripts/pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--gl] [--stream] [--with <path>]... -- <command...>
 //   node scripts/pod.mjs follow <job>        its output from the start, and what it wrote brought back
 //   node scripts/pod.mjs stop <job>
 //   node scripts/pod.mjs status              every pod that is up, its load, its jobs, its dollars
@@ -27,7 +27,8 @@
 // there, once for each state of its sources; --no-page for a command that draws no page (a law, the lab), --bare for
 // one that needs no packages of the repository either (Python, with numpy, scipy, numba, sympy and mpmath). Chrome
 // draws there by Vulkan, which builds every program of the scene in seconds. --gl is for a film of some length: OpenGL
-// compiles for a minute at each new state of the shaders, then draws a full field twice as fast. With no pod up it
+// compiles for a minute at each new state of the shaders, then draws a full field twice as fast. --stream takes the
+// films (.mp4) its line names while they are encoded; pod_film.mjs renders one film on several pods so. With no pod up it
 // exits 3. The host is another's machine: a secret never goes there.
 //
 // lab.mjs mirrors fails five rows there that hold on Direct3D here, by Vulkan and by OpenGL alike: clockHoles,
@@ -37,6 +38,7 @@
 import './net_ipv4.mjs'
 import { Buffer } from 'node:buffer'
 import { spawn, spawnSync } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -52,6 +54,8 @@ const DIR = process.env.SPACE_POD_DIR ?? path.join(LOGS, 'pods')
 const PREFIX = 'cps-lab-'
 // A pod draws half a minute after its packages, which take most of a minute; one not ready by then will not be
 const BOOT_LIMIT_MS = 8 * 60e3
+// How long it may say nothing: a host that has the image, or brings it well, is heard in a quarter of a minute to two
+const SILENT_LIMIT_MS = 4 * 60e3
 // What Runpod's own stop leaves the pod to end by itself first
 const STOP_AFTER_MS = 5 * 60e3
 // How long a lost connection is sought again
@@ -154,7 +158,8 @@ async function untilReady (id, created, tell) {
       const direct = (await api('GET', `/v2/pods/${id}`)).ssh?.direct
       if (direct) return direct
     }
-    if (Date.now() - created > BOOT_LIMIT_MS) throw new Error(`not ready in ${BOOT_LIMIT_MS / 60e3} min${stages.length > 0 ? `, last at "${stages.at(-1).replace(/^\d+ /, '')}"` : ', and no stage was heard from it'}`)
+    if (stages.length === 0 && Date.now() - created > SILENT_LIMIT_MS) throw new Error(`no stage was heard from it in ${SILENT_LIMIT_MS / 60e3} min: its host is still bringing the image, or its address does not answer`)
+    if (Date.now() - created > BOOT_LIMIT_MS) throw new Error(`not ready in ${BOOT_LIMIT_MS / 60e3} min, last at "${stages.at(-1)?.replace(/^\d+ /, '')}"`)
     await sleep(4000)
   }
 }
@@ -360,7 +365,7 @@ async function read (pod, command) {
 
 // What a job wrote there, of it the files its line names and those of scratch/: no other path is written here, since the
 // machine that sends them is another's
-async function fetchNew (pod, job) {
+async function fetchNew (pod, job, taken = []) {
   const at = `${rootOf(pod)}/jobs/${job.id}`
   const wanted = []
   for (const line of (await read(pod, `cat ${quoted(`${at}/new.txt`)}`)).toString('utf8').split('\n').filter(Boolean)) {
@@ -372,6 +377,11 @@ async function fetchNew (pod, job) {
   }
   for (const { file, size } of wanted) {
     const into = path.join(job.top, file)
+    const film = taken.find(one => one.file === file)
+    if (film && (await read(pod, `sha1sum < ${quoted(`${at}/new/${file}`)}`)).toString('utf8').startsWith(film.sha)) {
+      fs.renameSync(film.into, into)
+      continue
+    }
     fs.mkdirSync(path.dirname(into), { recursive: true })
     // Written as it comes, beside its place, which it takes once whole: a film in 4K is hundreds of megabytes
     const half = `${into}.part`
@@ -388,10 +398,40 @@ async function fetchNew (pod, job) {
   return wanted.map(({ file }) => file)
 }
 
+// A film taken as it is encoded, into `<film>.part` beside its place: on a card's encoder its file only grows
+// (SPACE_STREAM in mcp/local_encoder.cjs), so by the last frame all but the last fragment is here. Answers the hash of
+// what came; a file that was written another way (Chrome lays its index at the start) comes out with another hash than
+// the pod's, and is fetched whole
+async function takeAsWritten (pod, job, file) {
+  const at = quoted(`${rootOf(pod)}/at/${job.folder}/${file}`)
+  const pid = `${rootOf(pod)}/jobs/${job.id}/pid`
+  const into = path.join(job.top, `${file}.part`)
+  fs.mkdirSync(path.dirname(into), { recursive: true })
+  const out = fs.openSync(into, 'w')
+  const hash = crypto.createHash('sha1')
+  let come = 0
+  let lostAt = null
+  for (;;) {
+    const code = await listen(pod, `P=$(cat ${pid}); until [ ${at}.part -nt ${pid} ] || [ ${at} -nt ${pid} ]; do kill -0 $P 2> /dev/null || exit 0; sleep 0.3; done; F=${at}; [ -e $F.part ] && F=$F.part; exec tail -s 0.2 --pid=$P -c +${come + 1} -f $F`, part => {
+      come += part.length
+      lostAt = null
+      hash.update(part)
+      fs.writeSync(out, part)
+    })
+    if (code === 0) break
+    lostAt ??= Date.now()
+    if (Date.now() - lostAt > LOST_LIMIT_MS || Date.now() > pod.until) break
+    await sleep(5000)
+  }
+  fs.closeSync(out)
+  return { file, into, sha: hash.digest('hex') }
+}
+
 // A job's output to its end, whatever the connection does: the job is the pod's own process, and a line that dropped is
 // taken up at the byte it stopped at
 async function attend (pod, job) {
   const at = `${rootOf(pod)}/jobs/${job.id}`
+  const films = job.stream ? job.line.filter(word => word.endsWith('.mp4')).map(file => takeAsWritten(pod, job, file)) : []
   let heard = 0
   let lostAt = null
   for (;;) {
@@ -404,16 +444,16 @@ async function attend (pod, job) {
   }
   // A job killed from outside (the pod's memory ran out, pod.mjs stop) left no code
   const code = (await read(pod, `cat ${at}/code 2> /dev/null || echo killed`)).toString('utf8').trim()
-  const back = code === 'killed' ? [] : await fetchNew(pod, job)
+  const back = code === 'killed' ? [] : await fetchNew(pod, job, await Promise.all(films))
   fs.writeFileSync(path.join(folder(pod.name), 'jobs', `${job.id}.json`), JSON.stringify({ ...job, followed: true }))
   console.error(`pod: ${job.id} on ${pod.name} ${code === 'killed' ? 'was killed' : `ended with ${code}`} after ${((Date.now() - job.began) / 1000).toFixed(1)} s${back.length > 0 ? `, brought back ${back.join(', ')}` : ''}`)
   process.exitCode = code === 'killed' ? 137 : Number(code)
 }
 
 async function run (words) {
-  const { with: extra = [], gl, bare, 'no-page': pageless, detach, pod: name } = options(words, { with: Array, gl: Boolean, bare: Boolean, 'no-page': Boolean, detach: Boolean, pod: String })
+  const { with: extra = [], gl, stream, bare, 'no-page': pageless, detach, pod: name } = options(words, { with: Array, gl: Boolean, stream: Boolean, bare: Boolean, 'no-page': Boolean, detach: Boolean, pod: String })
   if (words[0] === '--') words.shift()
-  if (words.length === 0) throw new Error('pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--gl] [--with <path>]... -- <command...>')
+  if (words.length === 0) throw new Error('pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--gl] [--stream] [--with <path>]... -- <command...>')
   const pod = choose(name)
   if (!pod) {
     console.error('pod: no pod is up; run it here')
@@ -424,14 +464,15 @@ async function run (words) {
   if (path.resolve(process.cwd()).toLowerCase() !== top.toLowerCase()) throw new Error(`run it from the checkout's root, ${top}`)
   const line = words.map(word => /[\\/]/.test(word) && !/\s/.test(word) ? slashes(word) : word)
   const isHere = word => { try { return fs.statSync(path.join(top, word)).isFile() } catch { return false } }
-  const files = line.filter(word => !word.startsWith('-') && !path.isAbsolute(word) && isHere(word))
+  // A film being made is not sent, though its last render lies in its place
+  const files = line.filter(word => !word.startsWith('-') && !path.isAbsolute(word) && !(stream && word.endsWith('.mp4')) && isHere(word))
   const ignored = [...new Set([...files, ...extra.map(slashes)])].filter(file => spawnSync('git', ['check-ignore', '-q', '--', file], { cwd: top }).status === 0)
   const checkout = path.basename(top).replace(/[^\w.-]/g, '-')
   const id = `${checkout.replace(/^canvas-particles-space-?/, '') || 'main'}-${Date.now().toString(36).slice(-6)}`
-  const job = { id, folder: detach ? `${checkout}.${id}` : checkout, top, line, began: Date.now() }
+  const job = { id, folder: detach ? `${checkout}.${id}` : checkout, top, line, stream, began: Date.now() }
   const commit = send(pod, top, job, ignored)
   const at = `${rootOf(pod)}/jobs/${id}`
-  const inner = ['env', `POD_GL=${gl ? 1 : 0}`, 'bash', `${rootOf(pod)}/run.sh`, job.folder, commit, bare ? 'bare' : pageless ? 'packages' : 'page', ...line].map(quoted).join(' ')
+  const inner = ['env', `POD_GL=${gl ? 1 : 0}`, `SPACE_STREAM=${stream ? 1 : 0}`, 'bash', `${rootOf(pod)}/run.sh`, job.folder, commit, bare ? 'bare' : pageless ? 'packages' : 'page', ...line].map(quoted).join(' ')
   ask(pod, `mkdir -p ${at} && cd ${at} && { setsid nohup bash -c ${quoted(`${inner}; echo $? > ${at}/code`)} > out 2>&1 < /dev/null & echo $! > pid; }`)
   const jobs = path.join(folder(pod.name), 'jobs')
   fs.mkdirSync(jobs, { recursive: true })
