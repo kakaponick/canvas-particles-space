@@ -69,6 +69,9 @@ a pod that is up, whose last moment its output tells, or waits for one.
 
 ## 4. Hand out the pieces
 
+A task the operator wants in a thread of its own moves there first (`t3_thread_launch`): T3 ties a delegate for good to
+the thread that started it.
+
 One delegate a piece, all started in one message, each in a worktree of its own (`delegate_task` with `isolation:
 "worktree"`; without T3 the Agent tool with `isolation: "worktree"`, whose branch may start behind master). The brief;
 for a piece with no pod of its own the paragraph `Your pod is` becomes `Your commands go to the shared pods:
@@ -116,6 +119,16 @@ What changes under a running delegate reaches it only from you, so every one tha
 - **a tool mended on master** (`land.mjs`, a check), by its commit: a delegate runs its own worktree's copy until it
   commits its work and runs `git rebase master`, no command of its waiting for a place meanwhile. `pod.mjs` needs
   no word: it runs as master holds it.
+
+**A task that moves to a thread of its own with delegates at work already**: each stays tied to the old thread, which its
+end wakes and which any message sent to it once it has ended gives one more task.
+1. The old thread launches the new one with what step 4 wrote beside each piece of that task (its delegate, branch, pod
+   and worktree), then gives those delegates the new thread's id, to send their reports there (`t3_thread_send`) before
+   they end their turns.
+2. The new thread, the dispatcher from then on, proves and lands every piece. One that falls short goes to a delegate it
+   starts itself, from the old one's last commit; a new piece, to one started as step 4 says.
+3. The old thread leaves those pieces to the new one and, with no other work left, settles itself at the end of every
+   turn, one that a delegate's end woke it for included (`t3_thread_organize`, `settle`): its delegates work on.
 
 A delegate's end wakes you. Hold its numbers against the check of step 1 and look at its stills yourself, at once; a
 piece that falls short, or whose job still runs, goes back to its delegate. A piece matched to a
