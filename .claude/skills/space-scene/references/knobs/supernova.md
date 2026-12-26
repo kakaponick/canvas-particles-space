@@ -21,7 +21,7 @@ echo.
 | Whose colours its lines have | `supernovaFilter` (0 the eye's: the four colours; 1 Hubble's, 2 Webb's, without them), `supernovaHydrogenColor`, `supernovaOxygenColor`, `supernovaSulphurColor`, `supernovaHazeColor` |
 | Its shock, the ring the star shed, a pulsar's wind | `supernovaSheets`, `supernovaFolds`, `supernovaRing`, `supernovaRingSize`, `supernovaRingTilt`, `supernovaRingTurn`, `supernovaWind`, `supernovaWindSize` |
 | An old shock's threads | `supernovaRipples`, `supernovaRippleSize`, `supernovaDrawn`, `supernovaThread`, `supernovaVeil`, `supernovaCover`, `supernovaTorn`, `supernovaCooled`, `supernovaCooling`, `supernovaBare`, `supernovaStretch`; the net behind it, `supernovaNetSize`, `supernovaNetDepth`, `supernovaNetLight` |
-| The dust as a shell of clouds | `dustVolume`, `dustShell`, `dustShellDepth`, `dustDims`, `dustStarlight`, `dustForward` |
+| The dust as a shell of clouds | `dustVolume`, `dustShell`, `dustShellDepth`, `dustSeed`, `dustThreads`, `dustHollows`, `dustHaze`, `dustCore`, `dustDims`, `dustStarlight`, `dustForward` |
 | The dust and what the fronts do to it | `dustDepth`, `dustScale`, `dustThreshold`, `dustShock`, `dustShockOffset`, `dustShockSharpness`, `dustShockTint`, `dustBlow`, `dustBlowTime`, `dustDrift`, `dustDriftAngle`, `dustSweep` |
 | The dust's clouds | `dustLayers`, `dustFineness`, `dustRoughness`, `dustWarp`, `dustWarpScale`, `dustEdge`, `dustContrast`, `dustGrain`, `dustGrainSize` |
 | The matter front | `matterSpeed`, `matterPush`, `waveRefraction`, `waveWidth`, `burstPeak`, `burstCurve`, `blastBirth`, `revealFeather` |
@@ -74,11 +74,24 @@ echo.
   are the larger. The default giant is 0.014 short sides within a shadow of 0.08, so the hole shows from the start and
   the fireball covers it from 0.4 s until it goes clear, at 2.3. Set `starRadiusStart` above `blackHoleSize` / 100, or hold
   `blackHoleFormed` 0 until the fireball covers it.
-- The echo as a ring over clouds: start from the `Light Echo` preset; `supernova` may be on with it. The light runs
-  1.2 × clock / `lightCrossTime` short sides, and the ring reaches the shell's rim after 0.3 to 0.37 of them for a
-  `dustShell` of 0.4 to 0.8, so 5 s of film take `lightCrossTime` 18. The ring's width goes as `echoDecay` /
-  `lightCrossTime`: `echoDecay` 0.4 for `lightCrossTime` 18; a longer glow lights the whole face and shows no ring. Of
-  the flat sheet's dust keys the shell takes only `dustScale`, `dustThreshold`, `dustEdge`, `dustWarp` and `dustSweep`.
+- The echo on clouds: start from the `Light Echo` preset, V838 Monocerotis as Hubble saw it. The light runs
+  1.2 × clock / `lightCrossTime` short sides, and the ring reaches the shell's rim after 0.27 of them for the preset's
+  `dustShell` 0.33 (`blast` 4 at `lightCrossTime` 18), after 0.3 to 0.37 for a `dustShell` of 0.4 to 0.8, so 5 s of film
+  take `lightCrossTime` 18.
+- The lit layer is as deep as `echoDecay` / `lightCrossTime`. At `lightCrossTime` 18, `echoDecay` 0.04 is a cut with
+  inked outlines, `echoDecay` 0.1 to 0.2 a layer with depth, as a photograph shows the dust, and `echoDecay` 0.4 a wide
+  ring; longer lights the whole face and shows no ring. Another `lightCrossTime` takes them in proportion: at its default
+  1, `echoDecay` 0.006 to 0.011 for the layer. Keep `echoPower` as `echoDecay` changes: it is the flash's whole light. A
+  short flash takes `echoSwellMin` 0.005: `echoSwellMin` 0.02, the default, takes some 40% of the light of one of
+  `echoDecay` 0.04.
+- `dustSeed` is the clouds' layout: choose it first, by eye, from a preview drawn once for each of several values (SKILL.md),
+  then set the rest. A key that shapes the cloud (`dustScale`, `dustShell`, `dustWarp` and the like) on a film's track lays it anew each
+  frame, 6 to 10 ms.
+- The star left behind, in `colorEmber`: `dustCore` turns the near lips orange, `dustCore` × `dustHaze` is the red round
+  it. Its own point and cross show with `remnantAt` 1 and `remnantDecay` 3600, and not with `supernova`; `starSpikes`
+  sets the cross.
+- Of the flat sheet's dust keys the shell takes only `dustScale`, `dustThreshold`, `dustEdge`, `dustWarp`,
+  `dustContrast`, `dustRoughness` and `dustSweep`; of the echo's, all but `echoHoldThin` and `echoHoldThick`.
 - `lightCrossTime` alone paces the fronts and the echo (the matter front runs at `matterSpeed` of the light front;
   `lightReach` sets no speed). The exploding star has its own pace, `supernovaPace` and `supernovaRush`.
 - `matterPush` 1, the default and nature's: the matter front carries the field it overtakes out with it, so the

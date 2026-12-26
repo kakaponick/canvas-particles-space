@@ -229,4 +229,22 @@ export default function supernova ({ law }, m) {
     t.above('hydrogen\'s thread behind oxygen\'s, shares of the shock\'s radius', peak[1] - peak[0], 0.0003)
     t.above('and sulphur\'s behind hydrogen\'s', peak[2] - peak[1], 0.0002)
   })
+
+  // The march spends its fine steps where the flash seen now turned: put a little off, the ring is lit by coarse steps or
+  // left out. The path is measured here from the places themselves
+  law('The march finds the front where light that turned there has come as much later as it looked for', t => {
+    const run = readGlsl(cutFunction(m.blast_dust.blastDustFragment, 'turnsAt', ['late', 'far_', 'lag']).text)
+    let widest = 0
+    for (const apart of [0.9, 4]) {
+      for (const angle of [0, 0.002, 0.05, 0.3, 1.2, 2.5]) {
+        const nearest = apart * Math.cos(angle)
+        for (const late of [0.004, 0.05, 0.35, 1.5]) {
+          const [s] = run({ late, far_: apart, lag: apart - nearest }, '', ['turnsAt(late, far_, lag)'], {})
+          const back = Math.hypot(s - nearest, apart * Math.sin(angle))
+          widest = Math.max(widest, Math.abs(back + s - apart - late))
+        }
+      }
+    }
+    t.below('the widest gap between the delay asked and the path by the place found, short sides', widest, 1e-5)
+  })
 }

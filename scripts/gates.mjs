@@ -165,6 +165,8 @@ const SCENES = {
   sunBands: { sunCells: 45 },
   ...Object.fromEntries(['sunSource', 'sunLoops', 'sunStrands', 'sunNetwork', 'sunHoles', 'sunFilaments', 'sunCorona', 'sunCoronaHeight', 'sunRange'].map(key => [key, { sunSeen: 2, sunLongitude: 73 }])),
   ...Object.fromEntries(['sunRays', 'sunSky'].map(key => [key, { sunSeen: 4, sunSize: 45 }])),
+  // The core lights the dust its blast's matter has not cleared
+  dustCore: { lightCrossTime: 18, echoPowerDecay: 30, echoDecay: 0.4 },
   // The camera's lean needs its swing, and what turns to face it a camera off the front
   ...Object.fromEntries(['cameraBankLag', 'cameraBankMax'].map(key => [key, { cameraSpin: 120 }])),
   shapeFace: { cameraYaw: 60 },

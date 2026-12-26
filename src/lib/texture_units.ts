@@ -122,7 +122,11 @@ export const VOLUME_UNITS = {
   supernovaWaves: TEXTURE_UNITS.gasMeans,
   supernovaBends: TEXTURE_UNITS.gasSums,
   // The turbulence a star cluster's dust is cut from (star_cluster_pass.ts), which its own programs alone read
-  clusterNoise: TEXTURE_UNITS.rayImage
+  clusterNoise: TEXTURE_UNITS.rayImage,
+  // How the dust round a blast was stirred (blast_dust.ts), which its cloud is laid from, and the cloud, which its march reads
+  dustMap: TEXTURE_UNITS.shapeCensus,
+  dustCloud: TEXTURE_UNITS.shapeRows,
+  dustShade: TEXTURE_UNITS.shapeTally
 } as const
 export const ARRAY_UNITS = {
   // How far the light of each of the nebula's stars goes, a layer to a star (nebula_map.ts), which its cubes are laid from

@@ -840,6 +840,8 @@ ${TELESCOPE_GLSL}
         vec3 inCell = 0.5 * (place * cells - homeCell) + 0.5;
         vec2 here = vec2(dot(inCell, alongX), dot(inCell, alongY));
         bool narrow = level < 3;
+        // Where a level has giants a star's rank goes by its own place, not the pixel's: a giant is one to its halo's end
+        bool own = level > 1 || PHOTO_FIRST * each < held;
         float far = narrow ? 1.15 * reach * cells / (2.0 * least) : 1.07;
         for (int y = 0; y < near; y++) for (int x = 0; x < near; x++) {
           vec2 beside = vec2(float(x), float(y)) - 1.0;
@@ -858,15 +860,13 @@ ${TELESCOPE_GLSL}
             vec2 to = (beside + vec2(dot(draw, alongX), dot(draw, alongY)) - here) * (2.0 / cells);
             off = to.x * perX + to.y * perY;
             if (dot(off, off) > 1.3 * reach * reach) continue;
-            rank *= seldom;
+            if (!own) rank *= seldom;
           }
-          if (!narrow || over > 0.0 || level == 2) {
+          if (own || over > 0.0) {
             vec3 star = cubeWay((cell + (2.0 * draw - 1.0) * (1.0 - shut)) / cells);
             if (!starOff(star, cssPx, off)) continue;
-            if (!narrow || over > 0.0) {
-              vec3 rise = 1.0 + star * star;
-              rank *= 2.0 * pow(dot(star, star), 1.5) / (rise.x * rise.y * rise.z);
-            }
+            vec3 rise = 1.0 + star * star;
+            rank *= 2.0 * pow(dot(star, star), 1.5) / (rise.x * rise.y * rise.z);
           }
           float edge = 1.0 - dot(off, off) / (reach * reach);
           if (edge <= 0.0) continue;

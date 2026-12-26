@@ -1965,6 +1965,8 @@ function layFaces (
   layBlastSeen(composite, blast, state, centreX, centreY, frontScale, shortSide, explosionReach, world.light)
   // Its dust as clouds in space (blast_dust.ts), which take the echo's light from the sheet's share of it
   layBlastDust(p.frame.dust, state, blast.echoPower, blast.lightFront * explosionReach, blast.matterFront * explosionReach, world.light / state.lightCrossTime, shortSide, clocks.viewportWidth)
+  // and whose star left behind the composite draws, as bright as it lights them
+  composite.dustCore *= state.dustVolume
   if (p.frame.dust.on > 0) {
     composite.echoPowerNow *= 1 - state.dustVolume
     composite.echoPower *= 1 - state.dustVolume

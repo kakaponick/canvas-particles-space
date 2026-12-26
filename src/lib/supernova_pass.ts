@@ -4,18 +4,23 @@
 // the holes' lens, and what lies before it.
 
 import { ATTRIBUTE_LOCATIONS, finishProgram, startProgram, type ProgramBuild } from './gl_program'
-import { getUniform, put4, rowUniforms, setUniform2f, setUniform3f, setUniform4f } from './gl_uniforms'
+import { getUniform, put2, put3, put4, rowUniforms, setUniform2f, setUniform3f, setUniform4f } from './gl_uniforms'
 import { KNOTS_MOST, KNOTS_SIDE, supernovaKnotFragment, supernovaKnotVertex, supernovaKnotsFragment } from './supernova_knots'
 import {
   SUPERNOVA_ROWS, SUPERNOVA_VERTEX, SUPERNOVA_VOLUME, supernovaMarchFragment, supernovaVolumeFragment
 } from './supernova_glsl'
 import { THREAD_ROWS, THREAD_SHARE, THREAD_WAVES, netHigh, netTiles, threadFragment, threadLayFragment, threadWavesFragment } from './supernova_threads'
-import { DUST_ROWS, blastDustFragment, type BlastDust } from './blast_dust'
+import { CLOUD_ROWS, DUST_CLOUD, DUST_MAP, DUST_ROWS, DUST_SHADE, blastDustFragment, dustCloudFragment, dustMapFragment, dustShadeFragment, type BlastDust } from './blast_dust'
 import type { SceneColor } from './scene_color'
 import { bentShare, type SupernovaFrame, type SupernovaLook, type SupernovaView } from './supernova'
 import { SCREEN_GAMMA } from './shift_light'
 import { QUAD_VERTEX_COUNT } from './stroke_shaders'
 import { ARRAY_UNITS, TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
+
+// Slices of the stirring's map a frame of the page lays: some 2 ms of an RTX 3070 each, the whole map in half a second
+const STIRRED_A_FRAME = 4
+// What the dust's cloud is laid from
+const CLOUD_KEYS = ['depth', 'hollows', 'tile', 'level', 'edge', 'curl', 'threads', 'contrast', 'rough', 'seed'] as const satisfies readonly (keyof BlastDust)[]
 
 export interface SupernovaPrograms {
   volume: ProgramBuild | null
@@ -26,6 +31,9 @@ export interface SupernovaPrograms {
   waves: ProgramBuild | null
   threads: ProgramBuild | null
   threadLay: ProgramBuild | null
+  dustMap: ProgramBuild | null
+  dustCloud: ProgramBuild | null
+  dustShade: ProgramBuild | null
 }
 
 /** Hands the passes' programs to the driver */
@@ -39,7 +47,10 @@ export function startSupernovaPrograms (gl: WebGL2RenderingContext): SupernovaPr
     dust: startProgram(gl, SUPERNOVA_VERTEX, blastDustFragment, quad),
     waves: startProgram(gl, SUPERNOVA_VERTEX, threadWavesFragment, quad),
     threads: startProgram(gl, SUPERNOVA_VERTEX, threadFragment, quad),
-    threadLay: startProgram(gl, SUPERNOVA_VERTEX, threadLayFragment, quad)
+    threadLay: startProgram(gl, SUPERNOVA_VERTEX, threadLayFragment, quad),
+    dustMap: startProgram(gl, SUPERNOVA_VERTEX, dustMapFragment, quad),
+    dustCloud: startProgram(gl, SUPERNOVA_VERTEX, dustCloudFragment, quad),
+    dustShade: startProgram(gl, SUPERNOVA_VERTEX, dustShadeFragment, quad)
   }
 }
 
@@ -53,8 +64,16 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
   const wavesProgram = finishProgram(gl, builds.waves)
   const threadsProgram = finishProgram(gl, builds.threads)
   const threadLayProgram = finishProgram(gl, builds.threadLay)
-  const programs = [volumeProgram, knotsProgram, marchProgram, knotProgram, dustProgram, wavesProgram, threadsProgram, threadLayProgram]
-  if (!wavesProgram || !threadsProgram || !threadLayProgram || !dustProgram || !volumeProgram || !knotsProgram || !marchProgram || !knotProgram) {
+  const dustMapProgram = finishProgram(gl, builds.dustMap)
+  const dustCloudProgram = finishProgram(gl, builds.dustCloud)
+  const dustShadeProgram = finishProgram(gl, builds.dustShade)
+  const programs = [
+    volumeProgram, knotsProgram, marchProgram, knotProgram, wavesProgram, threadsProgram, threadLayProgram, dustProgram, dustMapProgram, dustCloudProgram, dustShadeProgram
+  ]
+  if (
+    !wavesProgram || !threadsProgram || !threadLayProgram || !dustProgram || !dustMapProgram || !dustCloudProgram || !dustShadeProgram || !volumeProgram || !knotsProgram || !marchProgram ||
+    !knotProgram
+  ) {
     for (const program of programs) gl.deleteProgram(program)
     return null
   }
@@ -126,16 +145,48 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
     down: getUniform(gl, dustProgram, 'u_snDown'),
     ahead: getUniform(gl, dustProgram, 'u_snAhead'),
     fresh: getUniform(gl, dustProgram, 'u_dustFresh'),
-    old: getUniform(gl, dustProgram, 'u_dustOld')
+    old: getUniform(gl, dustProgram, 'u_dustOld'),
+    core: getUniform(gl, dustProgram, 'u_dustCore')
   }
   gl.useProgram(dustProgram)
+  gl.uniform1i(gl.getUniformLocation(dustProgram, 'u_dustCloud'), VOLUME_UNITS.dustCloud)
+  gl.uniform1i(gl.getUniformLocation(dustProgram, 'u_dustShade'), VOLUME_UNITS.dustShade)
   gl.uniform1i(gl.getUniformLocation(dustProgram, 'u_snVolume'), VOLUME_UNITS.supernova)
+  gl.useProgram(dustShadeProgram)
+  gl.uniform1i(gl.getUniformLocation(dustShadeProgram, 'u_dustCloud'), VOLUME_UNITS.dustCloud)
+  gl.uniform1i(gl.getUniformLocation(dustShadeProgram, 'u_dustMap'), VOLUME_UNITS.dustMap)
+  gl.uniform1i(gl.getUniformLocation(dustShadeProgram, 'u_snVolume'), VOLUME_UNITS.supernova)
+  const shadeUniforms = rowUniforms(gl, dustShadeProgram, CLOUD_ROWS)
+  const cloudUniforms = rowUniforms(gl, dustCloudProgram, CLOUD_ROWS)
+  gl.useProgram(dustCloudProgram)
+  gl.uniform1i(gl.getUniformLocation(dustCloudProgram, 'u_snVolume'), VOLUME_UNITS.supernova)
+  gl.uniform1i(gl.getUniformLocation(dustCloudProgram, 'u_dustMap'), VOLUME_UNITS.dustMap)
   gl.useProgram(knotProgram)
   gl.uniform1i(gl.getUniformLocation(knotProgram, 'u_snMaps'), ARRAY_UNITS.supernovaKnots)
 
+  // The dust's stirring and its cloud, made by the first frame that draws them, and what the cloud was laid from
+  let dustMap: WebGLTexture | null = null
+  let dustCloud: WebGLTexture | null = null
+  let dustShade: WebGLTexture | null = null
+  // How many slices of the stirring's map are laid
+  let stirred = 0
+  const cloudLaid = new Float64Array(CLOUD_KEYS.length).fill(NaN)
   let laid = NaN
   let width = 0
   let height = 0
+
+  // A map laid a slice a draw, "attach" pointing the framebuffer at each
+  function slices (program: WebGLProgram, seed: number, count: number, size: number, attach: (slice: number) => void, from = 0) {
+    gl.useProgram(program)
+    gl.uniform1f(gl.getUniformLocation(program, 'u_salt'), 1000 * seed)
+    const slice = gl.getUniformLocation(program, 'u_slice')
+    gl.viewport(0, 0, size, size)
+    for (let i = from; i < count; i++) {
+      attach(i)
+      gl.uniform1f(slice, i)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+    }
+  }
 
   // The maps of a seed, laid whole: a few milliseconds of the card, once
   function lay (seed: number) {
@@ -143,23 +194,12 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
     laid = seed
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
     gl.disable(gl.BLEND)
-    const slices = (program: WebGLProgram, count: number, size: number, attach: (slice: number) => void) => {
-      gl.useProgram(program)
-      gl.uniform1f(gl.getUniformLocation(program, 'u_salt'), 1000 * seed)
-      const slice = gl.getUniformLocation(program, 'u_slice')
-      gl.viewport(0, 0, size, size)
-      for (let i = 0; i < count; i++) {
-        attach(i)
-        gl.uniform1f(slice, i)
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
-      }
-    }
     gl.drawBuffers([gl.COLOR_ATTACHMENT0])
-    slices(volumeProgram!, SUPERNOVA_VOLUME, SUPERNOVA_VOLUME, slice => gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, volume, 0, slice))
+    slices(volumeProgram!, seed, SUPERNOVA_VOLUME, SUPERNOVA_VOLUME, slice => gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, volume, 0, slice))
     gl.activeTexture(gl.TEXTURE0 + VOLUME_UNITS.supernova)
     gl.generateMipmap(gl.TEXTURE_3D)
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
-    slices(wavesProgram!, THREAD_WAVES, THREAD_WAVES, slice => {
+    slices(wavesProgram!, seed, THREAD_WAVES, THREAD_WAVES, slice => {
       gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, waves, 0, slice)
       gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, bends, 0, slice)
     })
@@ -170,9 +210,70 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
     const maps = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2]
     maps.forEach((attachment, layer) => gl.framebufferTextureLayer(gl.FRAMEBUFFER, attachment, knots, 0, layer))
     gl.drawBuffers(maps)
-    slices(knotsProgram!, 1, KNOTS_SIDE, () => {})
+    slices(knotsProgram!, seed, 1, KNOTS_SIDE, () => {})
     for (const attachment of maps.slice(1)) gl.framebufferTextureLayer(gl.FRAMEBUFFER, attachment, null, 0, 0)
     gl.enable(gl.BLEND)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  }
+
+  function volumeOf (unit: number, format: number, side: number, wrap: number) {
+    const made = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    gl.bindTexture(gl.TEXTURE_3D, made)
+    gl.texStorage3D(gl.TEXTURE_3D, 1 + Math.floor(Math.log2(side)), format, side, side, side)
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, name, wrap)
+    return made
+  }
+
+  // The dust's cloud, laid anew when a number it is laid from has moved: some milliseconds of the card. The stirring's map
+  // under it, laid once, takes a quarter of a second: on the page a few slices a frame, the dust left out meanwhile, and in
+  // a frame drawn whole all at once, the same bytes. False while the cloud is not there yet
+  function layDust (dust: BlastDust, whole: boolean) {
+    if (stirred < DUST_MAP) {
+      dustMap ??= volumeOf(VOLUME_UNITS.dustMap, gl.RGBA16F, DUST_MAP, gl.REPEAT)
+      const until = whole ? DUST_MAP : Math.min(stirred + STIRRED_A_FRAME, DUST_MAP)
+      gl.disable(gl.BLEND)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0])
+      slices(dustMapProgram!, 0, until, DUST_MAP, slice => gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, dustMap, 0, slice), stirred)
+      stirred = until
+      if (stirred === DUST_MAP) {
+        gl.activeTexture(gl.TEXTURE0 + VOLUME_UNITS.dustMap)
+        gl.generateMipmap(gl.TEXTURE_3D)
+      }
+      gl.enable(gl.BLEND)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+      if (!whole) return false
+    }
+    let moved = false
+    for (let i = 0; i < CLOUD_KEYS.length; i++) {
+      if (cloudLaid[i] === dust[CLOUD_KEYS[i]]) continue
+      cloudLaid[i] = dust[CLOUD_KEYS[i]]
+      moved = true
+    }
+    if (!moved) return true
+    gl.disable(gl.BLEND)
+    dustCloud ??= volumeOf(VOLUME_UNITS.dustCloud, gl.R16F, DUST_CLOUD, gl.CLAMP_TO_EDGE)
+    dustShade ??= volumeOf(VOLUME_UNITS.dustShade, gl.RGBA16F, DUST_SHADE, gl.CLAMP_TO_EDGE)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0])
+    gl.useProgram(dustCloudProgram)
+    put2(gl, cloudUniforms.cloudShape, 'depth', dust.depth, 'hollows', dust.hollows)
+    put4(gl, cloudUniforms.cloudGas, 'tile', dust.tile, 'level', dust.level, 'edge', dust.edge, 'curl', dust.curl)
+    put3(gl, cloudUniforms.cloudFolds, 'threads', dust.threads, 'contrast', dust.contrast, 'rough', dust.rough)
+    slices(dustCloudProgram!, 0.001 * dust.seed, DUST_CLOUD, DUST_CLOUD, slice => gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, dustCloud, 0, slice))
+    gl.activeTexture(gl.TEXTURE0 + VOLUME_UNITS.dustCloud)
+    gl.generateMipmap(gl.TEXTURE_3D)
+    gl.useProgram(dustShadeProgram)
+    put2(gl, shadeUniforms.cloudShape, 'depth', dust.depth, 'hollows', dust.hollows)
+    put4(gl, shadeUniforms.cloudGas, 'tile', dust.tile, 'level', dust.level, 'edge', dust.edge, 'curl', dust.curl)
+    slices(dustShadeProgram!, 0.001 * dust.seed, DUST_SHADE, DUST_SHADE, slice => gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, dustShade, 0, slice))
+    gl.enable(gl.BLEND)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+    return true
   }
 
   // Two layers of light, bound at `unit` and drawn into by `buffer`
@@ -300,9 +401,10 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
 
   // Adds the dust a blast's light echoes on to the layers draw left, `fresh` the colour of the light it was just struck by
   // and `old` the one it cools to
-  function drawDust (dust: BlastDust, fresh: SceneColor, old: SceneColor, view: SupernovaView) {
+  function drawDust (dust: BlastDust, fresh: SceneColor, old: SceneColor, core: SceneColor, view: SupernovaView, whole: boolean) {
     const { turn, unit } = view
     const u = dustUniforms
+    if (!layDust(dust, whole)) return false
     gl.bindFramebuffer(gl.FRAMEBUFFER, layersBuffer)
     gl.viewport(0, 0, width, height)
     gl.useProgram(dustProgram)
@@ -312,9 +414,10 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
       'y', (view.x * turn[1] + view.y * turn[4] + view.z * turn[7]) / unit,
       'z', (view.x * turn[2] + view.y * turn[5] + view.z * turn[8]) / unit, 'light', dust.light)
     put4(gl, u.dustGlow, 'decay', dust.decay, 'swell', dust.swell, 'floor', dust.floor, 'swept', dust.swept)
-    put4(gl, u.dustGas, 'size', dust.size, 'level', dust.level, 'edge', dust.edge, 'curl', dust.curl)
     put4(gl, u.dustLight, 'power', dust.power, 'reach', dust.reach, 'forward', dust.forward, 'sweep', dust.sweep)
-    put4(gl, u.dustShell, 'radius', dust.shell, 'depth', dust.depth, 'dims', dust.dims, 'starlight', dust.starlight)
+    put3(gl, u.dustShell, 'radius', dust.shell, 'dims', dust.dims, 'starlight', dust.starlight)
+    put4(gl, u.dustTone, 'cools', dust.cools, 'haze', dust.haze, 'threads', dust.threads, 'comb', 13 * dust.contrast * dust.rough)
+    setUniform3f(gl, u.core, dust.core * core.r ** SCREEN_GAMMA, dust.core * core.g ** SCREEN_GAMMA, dust.core * core.b ** SCREEN_GAMMA)
     setUniform3f(gl, u.right, turn[0], turn[1], turn[2])
     setUniform3f(gl, u.down, turn[3], turn[4], turn[5])
     setUniform3f(gl, u.ahead, turn[6], turn[7], turn[8])
@@ -325,11 +428,12 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    return true
   }
 
   function dispose () {
     for (const program of programs) gl.deleteProgram(program)
-    for (const texture of [volume, waves, bends, knots, layers, threadLayers]) gl.deleteTexture(texture)
+    for (const texture of [volume, waves, bends, knots, layers, threadLayers, dustMap, dustCloud, dustShade]) gl.deleteTexture(texture)
     gl.deleteFramebuffer(framebuffer)
     gl.deleteFramebuffer(layersBuffer)
     gl.deleteFramebuffer(threadBuffer)

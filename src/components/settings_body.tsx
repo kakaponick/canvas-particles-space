@@ -819,6 +819,13 @@ function SettingsBody () {
             <SettingSlider field="dustVolume" />
             <SettingSlider field="dustShell" />
             <SettingSlider field="dustShellDepth" />
+            <SettingSlider field="dustSeed" />
+            <SettingSlider field="dustThreads" />
+            <SettingSlider field="dustHollows" />
+            <SettingSlider field="dustHaze" />
+          </SettingsGroup>
+          <SettingsGroup label="Light in Clouds">
+            <SettingSlider field="dustCore" />
             <SettingSlider field="dustForward" />
             <SettingSlider field="dustDims" />
             <SettingSlider field="dustStarlight" />

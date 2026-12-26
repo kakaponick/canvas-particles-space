@@ -48,7 +48,7 @@
     ['supernova threads', /sampler3D u_snRipples/],
     ['supernova threads laid', /sampler2DArray u_snThreads/],
     ['supernova knots', /sampler2DArray u_snMaps/],
-    ['supernova dust', /vec4 u_dustShell\b/],
+    ['supernova dust', /vec\d u_dustShell\b/],
     ['neighbour star', /sampler3D u_dnVolume/],
     ['nebula sky', /u_nebulaReachMaps/],
     ['nebula reach', /u_nebulaPass\b/],

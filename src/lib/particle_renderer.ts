@@ -3390,7 +3390,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const { view } = supernova
     placeView(view, c, supernova.scale)
     supernovaPass.draw(supernova.look, supernova.frame, view)
-    if (frame.dust.on > 0) supernovaPass.drawDust(frame.dust, c.colorLight, c.colorDust, view)
+    if (frame.dust.on > 0 && !supernovaPass.drawDust(frame.dust, c.colorLight, c.colorDust, c.colorEmber, view, whole > 0)) leftOut++
     gl.viewport(0, 0, width, height)
     showLayers(supernovaPass.layers())
     layersBent = supernovaPass.bent(supernova.frame, frame.dust, view)

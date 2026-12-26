@@ -75,7 +75,7 @@ export const SHOW_ROWS = {
 // composite_shader.ts, which the renderer sends in one loop): the blast's dust and its echo's, and the title's
 export const DUST_SENT = [
   'echoDecay', 'echoFloor', 'echoTintEase', 'dustScale', 'dustThreshold', 'lightDustContrast', 'dustSweep', 'dustBlow', 'dustWarp',
-  'dustWarpScale'
+  'dustWarpScale', 'dustCore'
 ] as const
 export const TITLE_SENT = [
   'titleDrift', 'titleGlow', 'titleFlash', 'titleCooling', 'titleDust', 'titleFringe', 'titleHalo', 'titleRedshift',
@@ -448,4 +448,12 @@ export const BLAST_GLARE_MAIN = `    // Light from the source itself reaches the
     if (u_sourcePower > 0.0) {
       float glare = u_glareRadius * u_glareRadius / (u_glareRadius * u_glareRadius + centerDist * centerDist);
       color += screenLight(u_colorFlash * u_sourcePower * glare) * (u_exposure * climbed);
+    }
+    // The star the blast leaves, as bright as it lights the dust, through the sky's telescope. What is a star's own is even
+    // here: the sky's stars, drawn before it, leave theirs
+    if (u_remnantGlow > 0.0 && u_dustCore > 0.0) {
+      frameAt = (screen - 0.5 * u_resolution) / u_pixelRatio;
+      starOwn = vec3(0.5);
+      vec3 tint = screenLight(mix(u_colorEmber, u_colorFlash, u_remnantShape_white));
+      color += telescopeStar((frag - u_center) * (u_cameraZoom / u_pixelRatio), tint, 60000.0 * u_dustCore * u_remnantGlow) * (u_exposure * climbed);
     }`

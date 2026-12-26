@@ -239,15 +239,16 @@ RTX; 3.8 s while each vertex halved its ring), the step's 11.7 to 13.6 s within 
 
 ## A supernova and its dust
 
-`supernova_pass.ts` (`docs/scene/supernova.md`), no field, `--rate 60`. The march, the knots and the old shock's
-threads: an RTX 3070, Vulkan, a pod, 26.12.2026, read back, the fireball's row at `7b913b4c`, before the knots' present
+`supernova_pass.ts` (`docs/scene/supernova.md`), no field, `--rate 60`. The march, the knots, the old shock's
+threads and the dust: an RTX 3070, Vulkan, a pod, 26.12.2026, read back, the fireball's row at `7b913b4c`, before the knots' present
 shader, `supernovaSize` 0.4 and `starRadiusStart` 0.004 where a row names neither, a preset's row by its own settings.
-The star and the dust: RTX by its clock. The composite's variants that read the layers take what the scene without them
-does, 157 to 203 µs on the pod.
+The star: RTX by its clock. The composite's variants that read the layers take what the scene without them does, 157 to
+203 µs on the pod; 3 260 in the Light Echo preset on an RTX A4000, by the sky its telescope photographs
+(`docs/composite_cost.md`).
 
 ```
 node scripts/bench.mjs passes dist --rate 60 --seconds 1 --readback 8 --readback-passes "composite,supernova march,supernova knots,supernova threads,supernova threads laid" --set '{"fieldEnabled":false,"supernova":1,"starRadiusStart":0.004,"supernovaSize":0.4,"blast":10.3}' --set '{"fieldEnabled":false,"supernova":1,"starRadiusStart":0.004,"supernovaSize":0.4,"blast":13.6}'
-node scripts/bench.mjs passes dist --rate 60 --set '{"fieldEnabled":false,"dustVolume":1,"echoPower":2.4,"echoPowerDecay":30,"echoDecay":0.4,"lightCrossTime":18,"dustThreshold":0.6,"dustEdge":0.16,"blast":2,"dustShell":0.8}'
+node scripts/bench.mjs passes dist --rate 60 --seconds 2 --readback 8 --readback-passes "supernova dust,composite" --set '{"fieldEnabled":false,"dustVolume":1,"echoPower":2.4,"echoPowerDecay":30,"echoDecay":0.4,"lightCrossTime":18,"dustThreshold":0.6,"dustEdge":0.16,"blast":2,"dustShell":0.8}'
 ```
 
 | **Now**, µs a frame | The march | The knots | The old shock's threads | The dust |
@@ -260,9 +261,10 @@ node scripts/bench.mjs passes dist --rate 60 --set '{"fieldEnabled":false,"dustV
 | A pulsar's wind: `blast` 9.2, `supernovaWind` 2, `supernovaWindSize` 0.88 | 2 374 | 3 323 | | |
 | The old remnant: `blast` 13.6 | 32 | 754 | 5 611 | |
 | The Veil Nebula preset, its long lens | 17 | | 8 836 | |
-| The flash on the dust: `dustShell` 0.4 | | | | 3 833 |
-| `dustShell` 0.8, the command's: the frame full of it, the dearest read | | | | 12 266 |
-| `dustShell` 1.5, its end, the camera within the shell | | | | 3 666 |
+| The flash on the dust: `dustShell` 0.4 | | | | 2 666 |
+| `dustShell` 0.8, the command's: the frame full of it, the dearest read | | | | 5 233 |
+| `dustShell` 1.5, its end, the camera within the shell | | | | 5 189 |
+| The Light Echo preset | | | | 2 556 |
 
 **What sets it.**
 - **The pixels it covers**: every pass is dropped outside the blast's or the shell's own circle, so Remnant Size and
@@ -275,9 +277,11 @@ node scripts/bench.mjs passes dist --rate 60 --set '{"fieldEnabled":false,"dustV
 - **The knots** are a million quads from the breakout on, those too faint or behind the opaque gas sent off the frame;
   the star before it draws none. What is lit costs by the pixels of its flames, eleven noises computed in each,
   no texture read: a wind, which lights every tuft at once, is the dearest.
-- **The dust's steps**, 96 before the blast's middle and 32 behind it. A step in a cloud looks the turbulence up
-  five times, one outside the shell once. A ray ends where the dust has hidden all behind it, which dust as
-  thin as the default seldom does.
+- **The dust's steps**, 96: 24 through the dust the flash has left, 56 through the layer it lights, 16 through the dark
+  past it, each three texels (the cloud, its shade, the finest folds). A place outside
+  the shell costs one, a hollow two while Dust Haze is above 0, so a shell with wide hollows is cheaper; a lit place one
+  more while Core Lights Dust and Matter Clears Dust are both above 0. Its volumes are laid when a key of `CLOUD_KEYS`
+  moves, 6 to 10 ms. The stirring's map under them is laid once, 252 ms: four slices a frame on the page, 8 ms.
 
 ## A neighbour star
 

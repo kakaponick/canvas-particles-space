@@ -103,7 +103,8 @@ and by eye, the Supernova Remnant preset beside Webb's Cassiopeia A and the Crab
 `knobs/supernova.md` beside Hubble's; by eye alone, Blast Clock 6.4 with Old Ring 1 (SN 1987A).
 
 Gated: with `dustVolume` 0, `supernova` 0 or no star and no blast draws no pass and lays no map. The first of the two to
-draw, the star or the dust, makes the programs and maps of both; a film's render starts the programs whatever its
+draw, the star or the dust, makes the programs of both and the star's maps; the dust's volumes wait for the first frame that
+draws it; a film's render starts the programs whatever its
 settings (`startLarge`).
 
 ## An old shock is ribbons, and a net of cooled gas behind them
@@ -162,31 +163,81 @@ out.
 
 ## The flash crosses a shell of dust as a ring
 
-`blast_dust.ts` marches the dust of a lumpy shell round the blast (Dust Shell Size, Dust Shell Depth). Light that
-turns at P is seen |P| + |P - E| - |E| after the blast's own, so what is lit at one moment is an ellipsoid; where it
-cuts a shell it draws a ring, which opens as the root of the time, comes to the shell's rim and closes over its far
-side, as V838 Monocerotis' did.
+`blast_dust.ts` marches the dust of a shell round the blast (Dust Shell Size, Dust Shell Depth). Light that turns at P is
+seen |P| + |P - E| - |E| after the blast's own, so what is lit at one moment is an ellipsoid; where it cuts a shell it
+draws a ring, which opens as the root of the time, comes to the shell's rim and closes over its far side, as V838
+Monocerotis' did.
 
 - **Dust filling all space would show no ring**: every ray would meet the front somewhere.
-- **The front is thinner than a step**, so a step holds the glow by its integral (`glowing`). On the line from the
-  blast to the camera all dust is struck at one moment, and there it is the glow itself.
-- **A lookup of the turbulence is averaged over its step** (`eddies`, the volume's coarser levels). Near the middle a
-  ray runs along the shell's radius, and an eddy a step skips is skipped by all pixels as far from the middle: they
-  would draw rings like a record's grooves.
-- **The dust is thin** (`dims` in `layBlastDust`): a lit cloud's light comes from its whole depth, which is what shows
-  its folds. At Dust Dims Behind's end it is an even sheet. A step dims its own light too, as its integral has it, or a
-  picture would grow brighter with fewer steps.
+- **A ray from the camera meets the front once** (`turnsAt`), so the march has three parts: the dust the flash has left,
+  the layer it lights, which takes over half of the steps, and the dark dust past it. A short flash (Echo Afterglow) shows
+  the dust as a cut through it, down to its threads; a long one as a thick, soft layer.
+- **Echo Brightness is the flash's light as a whole**: a shorter one lights a thinner layer that much brighter, while light
+  runs less than a quarter of Dust Shell Size in one Echo Afterglow; past that a longer flash adds light.
+- **A step holds the glow by its integral** (`glowing`). On the line from the blast to the camera all dust is struck at
+  one moment, and there it is the glow itself.
+- **The light reaches a grain through the dust before it**, red before blue, by a volume of how much lies between the star
+  and each place: a hollow's lip is lit and what stands behind it is dimmer.
+- **The star left behind lights the dust too** (Core Lights Dust, in Ember Color), as one over the square of the way: red
+  close in, over the flash's cream, which is what turns the near lips orange. It lights steadily, and only what the flash has
+  reached, through the dust the blast's matter has not cleared since; the flash ran ahead of that matter, so all the dust
+  dims it. The star's own point and cross, as bright as it lights the dust, are the composite's (`BLAST_GLARE_MAIN`); the
+  exploding star puts them out.
 - **The dust is there before the flash**, dark: starlight lights it (Dust Starlight) and it dims what lies behind it
-  (Dust Dims Behind).
+  (Dust Dims Behind), each step its own light too.
 
-Two simplifications: the light's way is straight, and a grain throws it once, undimmed on its way to it (their three
-facts and their yes are at the head of `src/lib/blast_dust.ts`).
+Two simplifications: the light's way is straight, and a grain throws it once (the three facts of each and their yes are at
+the head of `src/lib/blast_dust.ts`).
 
 Reads: the echo's own numbers (`echoPower`, `echoPowerDecay`, `echoDecay`, `echoSwell`, `echoSwellMin`, `echoFloor`,
-`echoReach`), the fronts' pace (`lightCrossTime`, `matterSpeed`), the light's colours (`colorLight`, `colorDust`) and the
-sheet's clouds (`dustScale`, `dustThreshold`, `dustEdge`, `dustWarp`, `dustSweep`).
+`echoReach`, `echoTintEase`), the fronts' pace (`lightCrossTime`, `matterSpeed`), the light's colours (`colorLight`,
+`colorDust`, `colorEmber`), the march's own `dustShell`, `dustDims`, `dustStarlight`, `dustForward`, `dustCore`, `dustHaze`,
+`dustSweep`, and the volumes of the next section.
 
-Checked: `scripts/laws/supernova.mjs`, a step's glow; the grooves on a still against the same march of 256
-steps, against its 96.
+Checked: `scripts/laws/supernova.mjs`, a step's glow and the front's place.
 
-Gated: `dustVolume` 0: no pass.
+## The dust is a stirred scalar, laid once
+
+Gas that swirls draws every clump of dust out into thin sheets; a flash cuts them into threads. So the dust is one noise,
+its folds of every size and the finer the fainter, read where each grain stood before it was stirred, and the shape is laid
+into volumes the march reads.
+
+| Volume | Holds | Laid |
+|---|---|---|
+| `dustMap`, 128 a side | the way back from each place through three flows, one after another, each of eddies of four sizes | once |
+| `dustCloud`, 288 | how much dust: shell, hollows, lips, folds, in half floats | when a key of `CLOUD_KEYS` moves |
+| `dustShade`, 128 | how much of it lies between the star and the place; how far the eddies carried it | after the cloud |
+
+- **No size of fold is laid by itself.** Bands, threads or grain of one size, laid over the rest, stand out at once: as the
+  stripes of an agate, or as fur. A finer fold is the next octave of the one noise, at that octave's strength (`foldsAt`, and
+  in the march the same noise three octaves on); a look that lacks threads takes longer folds (Dust Drawn Out).
+- **The widest folds hold the look**: shells nested round the star, each a third of the way about (`arcs`), over which the
+  finer ones lie. The small eddies are slower for their size, so a fold is drawn out long before it is crumpled, and away from
+  a lip all are calmer.
+- **A crease of the noise is a bright thread**: where two flows press on one another the dust is thin and dense. The other
+  sign draws a dark outline round every fold.
+- **The hollows are round and their lips sharp** (Dust Hollows): one the star stands near the rim of, the star's own by
+  Dust Shell Depth, and smaller ones opening into them, with one torn clump the wind has left. What the wind drove before it is
+  piled up at the lip, here thick and there hardly at all, and there the stirring is strongest. An edge is never thinner than
+  two texels of the cloud: thinner, it is read as a string of beads.
+- **The stirring is read through a cubic spline** (`stirredAt`): the card's straight lines between texels, drawn out with
+  the folds, stand over the dust as even stripes, and an edge cut from them runs straight.
+- **A volume's coarser levels are the dust averaged over a step**: near the middle a ray runs along the shell's radius, and
+  a fold a step skips is skipped by all pixels as far from the middle, which draws rings like a record's grooves.
+- **The stirring's map is laid a few slices a frame** (`STIRRED_A_FRAME`), the dust left out meanwhile and counted among
+  what the page waits for; a frame drawn whole lays it at once, the same bytes.
+- **A key of the cloud on a film's track lays it anew each frame**, some milliseconds; the clock, the camera and the
+  light lay nothing.
+
+A simplification, its three facts and its yes at the head of `src/lib/blast_dust.ts`: the shape is a closed form in the
+stead of the gas's equations.
+
+Reads: `dustShellDepth`, `dustHollows`, `dustScale` over `dustShell`, `dustThreshold`, `dustEdge`, `dustWarp`,
+`dustThreads`, `dustContrast`, `dustRoughness`, `dustSeed`.
+
+Changes with it: a number the cloud is laid from joins `CLOUD_ROWS` (`blast_dust.ts`) and `CLOUD_KEYS` (`supernova_pass.ts`), and
+is sent in `layDust`, to the shade's program too where `SHAPED_GLSL` reads it.
+
+Checked: `scripts/photo_match.mjs` and by eye beside Hubble's V838 Monocerotis, the preset Light Echo.
+
+Gated: `dustVolume` 0: no pass and no volume.

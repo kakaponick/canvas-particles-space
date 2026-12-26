@@ -27,7 +27,7 @@ export type SettingsCategoryId = typeof SETTINGS_CATEGORY_IDS[number]
 // What a setting's number counts, told to an agent in these words. The list is closed, and a unit is written
 // one way wherever a value is shown (UNIT_FORMATS): a new unit is a line here and a line there
 export const SETTING_UNITS = {
-  radii: 'radii of the black hole\'s shadow (Black Hole Size), 2.6 Schwarzschild radii each; a second hole\'s or a body\'s own where the hint says "its"',
+  radii: 'radii of the black hole\'s shadow (Black Hole Size), 2.6 Schwarzschild radii each; another body\'s own where the hint says so',
   rs: 'Schwarzschild radii, 2.6 of them to a radius of the shadow',
   px: 'CSS pixels on the screen',
   scene: 'scene units, the field\'s own length: a CSS pixel at the depth of the focal length, half the frame\'s long side',
@@ -40,9 +40,9 @@ export const SETTING_UNITS = {
   degPerSecond: 'degrees a second',
   rad: 'radians',
   radPerSecond: 'radians a second',
-  share: 'a share of one, shown as a percentage: 0.5 is 50%',
+  share: 'a share of one, shown in percent',
   percent: 'percent of what the hint names (the frame\'s short side, Field Depth): 50 is 50%',
-  times: 'a multiple of a law or of what the hint names; where nature gives the law, 1 is the real thing',
+  times: 'a multiple of what the hint names; of nature\'s law, 1 is the real thing',
   count: 'a whole number of things',
   stops: 'stops of exposure, each a doubling of the light',
   metres: 'a length in metres, as the power of ten it is',
@@ -57,9 +57,9 @@ export const SETTING_UNITS = {
   lightSpeeds: 'a share of the speed of light',
   em: 'ems of the title\'s type',
   cells: 'cells of the lattice',
-  switch: 'a switch kept as a number, so it moves along a film\'s track: on from a half up',
-  choice: 'the place of one of its options in their list',
-  none: 'a bare number: a power, a curve, a ratio or an index'
+  switch: 'a switch as a number, for a film\'s track: on from 0.5 up',
+  choice: 'an option\'s place in their list',
+  none: 'a bare number: a power, ratio or index'
 } as const
 
 export type SettingUnit = keyof typeof SETTING_UNITS
@@ -1316,8 +1316,9 @@ export const SIMULATION_SETTING_SPECS = {
     // fronts' shares of the reach divide by none; 3, where the picture stops: the fronts have run out of the
     // frame by then, and 6 moves the frame 18% as much as the default to 3 does (a 1080p still at Blast Clock 0.5)
     lightReach: spoken(spec('Reach', 0.01, 3, 0.01, times(2), 'Where the push fades, × farthest corner', { default: 1.15, gate: ['blast'] }), 'Front Reach'),
-    // Ends: 0, none; 43, ten times its white point (4.22..4.31, the default supernova at Blast Clock 0.5)
-    echoPower: curved(spoken(spec('Brightness', 0, 43, 0.05, times(2), 'Dust glow after the light front passes', { default: 0.9, gate: ['blast'] }), 'Echo Brightness'), 3),
+    // Ends: 0, none; 130, where clouds in space (Dust Volume) lit by a short flash burn to white over half their lips; the
+    // flat sheet's white point is 4.22..4.31 (the default supernova at Blast Clock 0.5)
+    echoPower: curved(spoken(spec('Brightness', 0, 130, 0.05, times(2), 'Dust glow after the light front passes', { default: 0.9, gate: ['blast'] }), 'Echo Brightness'), 4),
     // Ends: 0.003, where the picture stops: the echo is under a 255th by the next 60 Hz frame; 3 600, the
     // longest film
     echoPowerDecay: curved(spoken(spec('Fade', 0.003, LONGEST_FILM, 0.001, seconds(2), 'Higher: the whole echo fades slower', { default: 3.5, gate: ['blast', 'echoPower'] }), 'Echo Fade'), 5),
@@ -1340,7 +1341,16 @@ export const SIMULATION_SETTING_SPECS = {
     dustDims: curved(spoken(spec('Dims Behind', 0, 8, 0.01, times(2), 'How much dust dims what lies behind it', { default: 1, gate: ['dustVolume'] }), 'Dust Dims Behind'), 2),
     // Ends: 0, black dust; 2, dust as bright as the fading echo on it
     dustStarlight: curved(spoken(spec('Starlight', 0, 2, 0.01, times(2), 'Light on dust the flash has not reached', { default: 0.1, gate: ['dustVolume'] }), 'Dust Starlight'), 2),
-    dustForward: spoken(spec('Thrown Forward', 0, 0.95, 0.01, plain(2), 'How far forward dust throws light', { default: 0.54, real: 0.54, gate: ['blast', 'echoPower', 'dustVolume'] }), 'Dust Thrown Forward'),
+    // Ends: 0, turbulence of one kind every way; 2, threads thinner than the maps hold
+    dustThreads: spoken(spec('Drawn Out', 0, 2, 0.01, times(2), 'Higher: folds drawn out into threads', { default: 1, gate: ['dustVolume'] }), 'Dust Drawn Out'),
+    // Ends: 0, none; 1.5, hollows that open into one another and leave walls alone
+    dustHollows: spoken(spec('Hollows', 0, 1.5, 0.01, times(2), 'Round holes blown in the dust; 0 = none', { default: 0.6, gate: ['dustVolume'] }), 'Dust Hollows'),
+    // Ends: 0, none; 1, a hollow as thick with dust as the clouds
+    dustHaze: curved(spoken(spec('Haze', 0, 1, 0.0005, share(2), 'Thin dust left in the hollows', { default: 0.005, gate: ['dustVolume'] }), 'Dust Haze'), 2),
+    // Ends: 0, none; 20, a hollow burnt to white a tenth of the shell round the core
+    dustCore: curved(spoken(spec('Core Lights Dust', 0, 20, 0.05, times(2), 'Steady light of the core left behind', { default: 0, gate: ['blast', 'dustVolume'] }), 'Core Lights Dust'), 2),
+    dustSeed: spoken(spec('Shape', 0, 99, 1, plain(0), 'Another number, other clouds', { default: 0, gate: ['dustVolume'] }), 'Dust Shape'),
+    dustForward: spoken(spec('Thrown Forward', 0, 0.95, 0.01, plain(2), 'How far forward dust throws light', { default: 0.54, real: 0.54, gate: ['blast', 'echoPower|dustCore', 'dustVolume'] }), 'Dust Thrown Forward'),
     dustThreshold: spoken(spec('Sparseness', 0, 1, 0.01, share(0), 'Higher: fewer, thinner wisps', { default: 0.55, gate: ['blast|dustVolume'] }), 'Dust Sparseness'),
     dustSweep: spec('Matter Clears Dust', 0, 1, 0.01, share(0), 'How fully the matter wipes out the dust', { default: 1, gate: ['blast'] }),
     // Where the dust lies is the scene's choice, which nature gives no value: real 'none'. Ends: -190, where the
@@ -1391,7 +1401,7 @@ export const SIMULATION_SETTING_SPECS = {
     // the finest of Noise Layers' three has cells Cloud Size / this^2 across, under a pixel past 14.8 at the
     // default Cloud Size (220 px; scripts/laws/ends.mjs)
     dustFineness: curved(spoken(spec('Layer Fineness', 1, 14.8, 0.05, times(2), 'How much finer each noise layer is', { default: 2.1, gate: ['blast'] }), 'Dust Layer Fineness'), 2),
-    dustRoughness: spoken(spec('Roughness', 0, 1, 0.01, share(0), 'Higher: grittier clouds, more fine grain', { default: 0.5, gate: ['blast'] }), 'Dust Roughness'),
+    dustRoughness: spoken(spec('Roughness', 0, 1, 0.01, share(0), 'Higher: grittier clouds, more fine grain', { default: 0.5, gate: ['blast|dustVolume'] }), 'Dust Roughness'),
     // Ends: 0, none: plain clouds; 41.55, a pixel: past it the curl carries two neighbouring pixels a whole cell
     // of the finest layer apart where its noise is steepest (1.5 a cell), at the defaults (Cloud Size 220 px, Curl
     // Size 0.8, Layer Fineness 2.1, three layers), and the wisps break into grain (scripts/laws/ends.mjs)
@@ -1404,7 +1414,7 @@ export const SIMULATION_SETTING_SPECS = {
     // smoothstep needs its two edges apart; 1, where the picture stops: 2 moves the frame 2% as much as the
     // default to 1 does (1080p stills at Blast Clock 0.5)
     dustEdge: spoken(spec('Cloud Edges', 0.01, 1, 0.01, plain(2), 'Higher: softer cloud edges', { default: 0.22, gate: ['blast|dustVolume'] }), 'Dust Cloud Edges'),
-    dustContrast: spoken(spec('Cloud Contrast', 0, 1, 0.01, share(0), 'Higher: thick clouds outshine thin ones', { default: 0.55, gate: ['blast'] }), 'Dust Cloud Contrast'),
+    dustContrast: spoken(spec('Cloud Contrast', 0, 1, 0.01, share(0), 'Higher: thick clouds outshine thin ones', { default: 0.55, gate: ['blast|dustVolume'] }), 'Dust Cloud Contrast'),
     dustGrain: spoken(spec('Grain', 0, 1, 0.01, share(0), 'Fine grain over the clouds', { default: 0.3, gate: ['blast'] }), 'Dust Grain'),
     // Ends: 0, its own range: the grain is one value over all the dust, so there is none; 23.75, a pixel: the
     // grain is read at the finest layer's place, its cells Cloud Size / (Layer Fineness^layers × this) across,
@@ -2047,7 +2057,7 @@ export const SIMULATION_SETTING_SPECS = {
   ...within('stars', {
     // Ends: 0, none; 29, ten times its white point (2.87..2.91, the default scene)
     starsBrightness: curved(spoken(spec('Brightness', 0, 29, 0.05, times(2), 'Brightness of the background stars', { default: 1, gate: ['skyLight'] }), 'Star Brightness'), 3),
-    starTelescope: spoken(choice('Telescope', TELESCOPES, 'What photographs the stars; whose rays', { default: 0, gate: ['starsBrightness|cluster', 'skyLight|cluster'] }), 'Star Telescope'),
+    starTelescope: spoken(choice('Telescope', TELESCOPES, 'What photographs the stars; whose rays', { default: 0, gate: ['starsBrightness|cluster|dustCore', 'skyLight|cluster|dustCore'] }), 'Star Telescope'),
     // Ends: 0, none; 20 000, where the picture stops: every place of the frame lies under a star burnt white
     starCount: curved(spoken(spec('Count', 0, 20000, 1, count, 'Stars burnt white, in a megapixel', { default: 300, gate: PHOTOGRAPHED }), 'Star Count'), 4),
     // Ends: 0.4, where the picture stops: the brightest star of a frame outshines all the rest together a hundred times;
@@ -2087,24 +2097,24 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0.5, a pixel: half a CSS pixel is a device pixel at the largest pixel ratio (2), and narrower draws
     // no thinner, only dimmer; 2 400, the frame's reach: a star past the corner of a 4K screen (2 203 px from
     // its middle) is wider than every picture
-    starsSize: curved(spoken(spec('Size', 0.5, 2400, 0.05, px(2), 'Width of a star\'s point of light', { default: 1.55, gate: ['starsBrightness|cluster', 'skyLight|cluster'] }), 'Star Size'), 5),
+    starsSize: curved(spoken(spec('Size', 0.5, 2400, 0.05, px(2), 'Width of a star\'s point of light', { default: 1.55, gate: ['starsBrightness|cluster|dustCore', 'skyLight|cluster|dustCore'] }), 'Star Size'), 5),
     // Ends: 0, none; 10, where the picture stops: the brightest burnt to white a tenth of their cell across
     starBright: curved(spoken(spec('Bright Ones', 0, 10, 0.05, times(2), 'A few far brighter stars; 0 = none', { default: 0, gate: ['starsBrightness', '!starTelescope', 'skyLight'] }), 'Bright Stars'), 2),
     // Ends: 0, none; 10, where the picture stops: the brightest stand each in a white disc to its cell's edge
-    starHalo: curved(spoken(spec('Halo', 0, 10, 0.05, times(2), 'Light scattered round a bright star', { default: 1, gate: ['starsBrightness|cluster', 'starTelescope|starBright|cluster', 'skyLight|cluster'] }), 'Star Halo'), 2),
+    starHalo: curved(spoken(spec('Halo', 0, 10, 0.05, times(2), 'Light scattered round a bright star', { default: 1, gate: ['starsBrightness|cluster|dustCore', 'starTelescope|starBright|cluster|dustCore', 'skyLight|cluster|dustCore'] }), 'Star Halo'), 2),
     // Ends: 0, a smooth glow; 1.3, where a needle's dark side takes a third of the glow
-    starNeedles: spoken(spec('Needles', 0, 1.3, 0.05, times(2), 'Fine needles in a bright star\'s glow', { default: 0.5, gate: ['starsBrightness|cluster', 'starTelescope', 'skyLight|cluster'] }), 'Star Needles'),
+    starNeedles: spoken(spec('Needles', 0, 1.3, 0.05, times(2), 'Fine needles in a bright star\'s glow', { default: 0.5, gate: ['starsBrightness|cluster|dustCore', 'starTelescope', 'skyLight|cluster|dustCore'] }), 'Star Needles'),
     // Ends: 0, a telescope with no vanes; 4, a cross past the cell a star is drawn in
-    starSpikes: spoken(spec('Spikes', 0, 4, 0.05, times(2), 'Rays a telescope draws round bright stars', { default: 1, gate: ['starsBrightness|cluster', 'starTelescope', 'skyLight|cluster'] }), 'Star Spikes'),
-    starSpikeTurn: spoken(spec('Spikes Turn', -45, 45, 1, deg(0), 'How the rays are turned', { default: 0, gate: ['starsBrightness|cluster', 'starTelescope', 'skyLight|cluster'] }), 'Star Spikes Turn'),
+    starSpikes: spoken(spec('Spikes', 0, 4, 0.05, times(2), 'Rays a telescope draws round bright stars', { default: 1, gate: ['starsBrightness|cluster|dustCore', 'starTelescope', 'skyLight|cluster|dustCore'] }), 'Star Spikes'),
+    starSpikeTurn: spoken(spec('Spikes Turn', -45, 45, 1, deg(0), 'How the rays are turned', { default: 0, gate: ['starsBrightness|cluster|dustCore', 'starTelescope', 'skyLight|cluster|dustCore'] }), 'Star Spikes Turn'),
     // Nature's: a filter's glass gives back some 1% of the light the detector throws at it. Ends: 0, none; 0.2, where the
     // picture stops: a white star's disc is white too
-    starGhost: curved(spoken(spec('Ghost', 0, 0.2, 0.001, share(1), 'Share of a star\'s light in a disc by it', { default: 0, real: 0.01, gate: ['starsBrightness|cluster', 'starBright|starTelescope|cluster', 'skyLight|cluster'] }), 'Star Ghost'), 2),
+    starGhost: curved(spoken(spec('Ghost', 0, 0.2, 0.001, share(1), 'Share of a star\'s light in a disc by it', { default: 0, real: 0.01, gate: ['starsBrightness|cluster|dustCore', 'starBright|starTelescope|cluster|dustCore', 'skyLight|cluster|dustCore'] }), 'Star Ghost'), 2),
     // Ends: 1, a pixel: a disc no wider than the star; 2 400, the frame's reach: a disc past the corner of a 4K screen
     // (2 203 px from its middle)
-    starGhostSize: curved(spoken(spec('Ghost Size', 1, 2400, 1, px(0), 'Radius of the disc', { default: 60, gate: ['starsBrightness|cluster', 'starBright|starTelescope|cluster', 'starGhost', 'skyLight|cluster'] }), 'Star Ghost Size'), 4),
+    starGhostSize: curved(spoken(spec('Ghost Size', 1, 2400, 1, px(0), 'Radius of the disc', { default: 60, gate: ['starsBrightness|cluster|dustCore', 'starBright|starTelescope|cluster|dustCore', 'starGhost', 'skyLight|cluster|dustCore'] }), 'Star Ghost Size'), 4),
     // Ends: -1, a disc in the frame's middle wherever its star is; 1, its own range: a disc as far past its star again
-    starGhostShift: spoken(spec('Ghost Offset', -1, 1, 0.005, share(1), 'How far from the star, by its way out', { default: 0.045, gate: ['starsBrightness|cluster', 'starBright|starTelescope|cluster', 'starGhost', 'skyLight|cluster'] }), 'Star Ghost Offset'),
+    starGhostShift: spoken(spec('Ghost Offset', -1, 1, 0.005, share(1), 'How far from the star, by its way out', { default: 0.045, gate: ['starsBrightness|cluster|dustCore', 'starBright|starTelescope|cluster|dustCore', 'starGhost', 'skyLight|cluster|dustCore'] }), 'Star Ghost Offset'),
     // Ends: 0, steady; 0.5, its own range: a star's swing reaches none at its bottom (1 - 2 × 50%), and past it
     // its light would go below none
     starsTwinkle: spoken(spec('Twinkle', 0, 0.5, 0.01, share(0), 'Share of a star\'s light that flickers', { default: 0.15, gate: ['starsBrightness', '!starTelescope', 'skyLight'] }), 'Star Twinkle'),
