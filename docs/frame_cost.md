@@ -39,6 +39,11 @@ flight (281.9 to 284.9), and the disc, all of it imaged before too, 382.5 to 383
 100 000 particles: the stamp 918 to 979 and 4 644 to 4 697 µs, the fade 107 to 121 and 164 to 181, a whole step
 2 284 to 2 510 and 8 598 to 9 277.
 
+| RTX 3070 by Vulkan, a pod, 1080p, 26.12.2026, `ff773ef9`, `bench.mjs passes --rate 60 --readback 8`; µs a frame | stamp | fade | a whole step by the page's clock |
+|---|---|---|---|
+| The defaults, 24 000 particles | 139 | 82 | 1 363 |
+| 200 000 | 401 and 405 | 42 and 46 | 2 568 and 2 588 |
+
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --rate 60 --readback 8 --readback-passes composite,stamp,fade --set '{}' --set '{"numParticles":200000}'
 ```
