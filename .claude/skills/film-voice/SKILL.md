@@ -45,7 +45,7 @@ nothing already spoken.
 ## Cues and spoken forms
 
 - **A cue's second is worked out at the clip's top** (`const T = start + heard(...)`) and used as a constant
-  inside a `drive`: `linesOfReel` plays each clip with a drive that only passes time, for 5 s at most, so a
+  inside a `drive`: `linesOfReel` plays each clip with a drive that only passes time, for 20 s at most, so a
   sum a clip needs is a table built once.
 - **A cue is a word its line says once**: `heard` gives the first place it is said ("всё" twice in a line set a
   blast off seconds early).

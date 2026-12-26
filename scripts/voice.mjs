@@ -295,7 +295,7 @@ export function linesOfReel (film) {
     try {
       // A clip with no LINES says nothing (credits): the name is then not there to return
       const own = new vm.Script(`(function () { ${source}\n; return typeof LINES === 'object' ? LINES : {} })()`, { filename: clip.film })
-        .runInNewContext(stage, { timeout: 5000 })
+        .runInNewContext(stage, { timeout: 20000 })
       for (const [name, text] of Object.entries(own)) {
         if (name in lines && lines[name] !== text) throw new Error(`the line "${name}" is said two ways`)
         lines[name] = text

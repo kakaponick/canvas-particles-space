@@ -215,7 +215,7 @@ shot('thing', () => {
   })
   // The shot's sentence once "an object" has been said, not before "not a hole"
   at(start + heard('thing', 'object', 0.4), () => {
-    keep('Not a hole in space: *{an object} at the bottom of a well.', end - 0.2 - now(), { at: [0.5, 0.9] })
+    keep('Not a hole in space: *{an object} at the bottom of a well.', end - 0.2 - now())
   })
   wait(spoken + 0.6)
 })

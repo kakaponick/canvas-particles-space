@@ -285,7 +285,7 @@ shot('light', () => {
   const end = Math.max(keyEnd + 5.1, start + spoken + 0.6)
   // The delay past the Sun is measured; the picture draws the field larger than life, and says so
   status('known', end - open)
-  caption('the field is drawn far stronger than a real one', end - open, { at: [0.5, 0.95], size: 0.019, font: 'noto', color: SOFT, plate: 0.7, fade: 0.4 })
+  caption('the field is drawn far stronger than a real one', end - open, { at: [0.5, 0.87], size: 0.019, font: 'noto', color: SOFT, plate: 0.7, fade: 0.4 })
   // The cast, one at a time: the source, a solid disc the band passes under, with its name inside; the zone's
   // name steps aside while the key frame is explained and comes back after it
   draw({ kind: 'circle', center: { sheet: SOURCE }, radius: 1.4, color: INK, fill: '#0a0e12', fillOpacity: 1, width: 0.0016, fade: 0.5 }, end - open)
