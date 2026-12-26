@@ -4,7 +4,7 @@
 // or gone, holds nobody. At the pod its drawing takes turns at the card with the others' there (turn.mjs, the pod's own).
 //
 // A place is what one command may count on: a card draws one job at a time, while the others install, build the page or
-// count, so a pod has a place for each 2.5 processors and 8 GB it was given, 2 at least and 6 at most.
+// count, so a pod has a place for each 2.5 processors and 8 GB it was given, 2 at least and 12 at most.
 //
 // A waiter's ticket is a file of the pods' folder, named by the moment it asked and its process, and it beats as the
 // turn's files do (turn.mjs), so one a killed process left is taken away. Once a pod is chosen the ticket names it and
@@ -89,7 +89,7 @@ export const look = (pod, { keep } = {}) => new Promise(resolve => {
     const [cpus, gb] = of('room').split(' ').map(Number)
     resolve({
       cpus,
-      places: Math.max(2, Math.min(6, Math.floor(cpus / 2.5), Math.floor(gb / 8))),
+      places: Math.max(2, Math.min(12, Math.floor(cpus / 2.5), Math.floor(gb / 8))),
       card: of('card'),
       idle: Number(of('idle')),
       running: lines.filter(([word]) => ['draws', 'waits', 'works'].includes(word)).map(([doing, id]) => ({ id, doing, job: jobAt(pod, id) })),
