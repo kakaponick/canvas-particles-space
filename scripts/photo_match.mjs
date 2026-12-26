@@ -15,6 +15,9 @@
 //   points   how many points of light there are, and how bright: stars, or the sand a broken thread falls into
 // Two photographs of one object give the floor: nothing is asked to come nearer than they stand to each other. The
 // measure knows nothing of the layout and of what a thing is, so a low distance is held against the pair (`pair`) by eye.
+// A pair is shown to the operator once it passes for the photograph: the distance at its goal, and at full size no
+// difference a stranger names at first glance (a blue NGC 290 of a few hundred stars was sent back). One on the way there
+// stays among the agents.
 //
 // fit draws stills of the film at --at with the knobs moved, keeps the better third of each round and draws the next
 // round about them (a cross-entropy search, each knob by itself, a wide range in its logarithm), and writes to --out the
