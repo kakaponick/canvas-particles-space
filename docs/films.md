@@ -132,7 +132,8 @@ console of any page opened with `?agent`.
   before its first frame (`film.progress()`: `past`, `pastSteps`, `pastWords`; docs/scene/birth.md, "The
   field is born as the stream"), on stderr every `PAST_TOLD_EVERY_MS`, so a still that waits never looks hung.
 - **The shaders a browser compiled are kept for the next one** (`layShaders`, `keepShaders`): its profile's
-  `GPUCache` is kept in the temporary folder (`space-film-shaders`, one for Electron and one for Chrome) and
+  `GPUCache` is kept in the temporary folder (`space-film-shaders`; Electron and Chrome, each by Vulkan, which draws
+  the previews, and by Direct3D 11, which draws the renders, `WAYS`, have a folder apiece) and
   laid into each new profile, and nothing else of a profile reaches the next browser. A browser is asked to
   leave before it is killed, so it writes down what it compiled, and one that compiled a program the kept
   folder lacks leaves its folder in the kept one's place. Kept programs draw byte for byte what new ones draw.

@@ -258,7 +258,14 @@ function keepShaders (kind, from, laid) {
 
 let studio = null
 
-async function openStudio () {
+// What a browser on Windows draws by (ANGLE's backends). A preview's browser takes Vulkan, whose driver builds every
+// program of the scene in seconds: the first still of a new browser held the card for 3.2 s, and for 204 s by Direct3D 11,
+// which compiles them. A render keeps Direct3D 11, on which a full field draws in 0.6 of Vulkan's time. The two round
+// a sine and a power each in its way, and give the same picture (SSIM 0.997 of that still). SPACE_WAY names one for both
+const WAYS = { space_preview: 'vulkan', space_render: 'd3d11' }
+const wayOf = tool => process.platform === 'win32' ? process.env.SPACE_WAY ?? WAYS[tool] ?? WAYS.space_preview : ''
+
+async function openStudio (way) {
   if (!fs.existsSync(path.join(DIST, 'index.html'))) {
     throw new Error(`The page is not built: ${DIST} has no index.html. Run "pnpm build" in ${ROOT} first.`)
   }
@@ -328,13 +335,13 @@ async function openStudio () {
   const flags = [
     '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     // The film is drawn with the graphics card, and nothing may slow the page while no one looks at it
-    '--ignore-gpu-blocklist', '--enable-gpu', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []),
+    '--ignore-gpu-blocklist', '--enable-gpu', ...(way ? [`--use-angle=${way}`] : []),
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
     '--autoplay-policy=no-user-gesture-required'
   ]
   const local = findLocalEncoder()
   // Chrome keeps a profile's caches a folder further in than Electron does
-  const kind = local ? 'electron' : 'chrome'
+  const kind = `${local ? 'electron' : 'chrome'}${way === 'vulkan' ? '-vulkan' : ''}`
   const shaders = path.join(profile, ...(local ? [] : ['Default']), 'GPUCache')
   const laid = layShaders(kind, shaders)
   // Electron started from a program that is itself Electron run as Node would run as Node too
@@ -437,7 +444,7 @@ async function openStudio () {
     // The page's own scene is not watched by anyone: it rests, so the machine draws only films
     await evaluate('window.space.pause()')
 
-    studio = { origin, uploads, downloads, evaluate, close: () => close(() => send('Browser.close')), local: local !== null }
+    studio = { way, origin, uploads, downloads, evaluate, close: () => close(() => send('Browser.close')), local: local !== null }
     return studio
   } catch (error) {
     await close()
@@ -447,7 +454,11 @@ async function openStudio () {
 
 // The browser with the page loaded in it. It is started while others draw, though not beside a measurement
 // (getReady in scripts/turn.mjs), and a wait for one is told to `say`
-const getStudio = async say => studio ?? getReady(openStudio, say)
+async function getStudio (tool, say) {
+  const way = wayOf(tool)
+  if (studio && studio.way !== way) await studio.close()
+  return studio ?? getReady(() => openStudio(way), say)
+}
 const reader = createReader(ROOT)
 const inPage = (call, ...args) => `window.space.${call}(${args.map(arg => JSON.stringify(arg ?? null)).join(', ')})`
 
@@ -689,7 +700,7 @@ async function runTool (name, args, report) {
     return whole(text(lines.join('\n')), checked)
   }
 
-  const page = DRAWS.test(name) ? await getStudio() : null
+  const page = DRAWS.test(name) ? await getStudio(name) : null
 
   if (name === 'space_preview') {
     const film = reelOf(filmOf(args))
@@ -868,8 +879,8 @@ async function handle (message) {
         // A client that holds the turn itself for a run of drawings (SPACE_TURN_HELD, gates.mjs) is drawn for at once:
         // a wait for the turn it holds would never end
         const draws = DRAWS.test(params?.name ?? '')
-        if (draws && process.env.SPACE_TURN_HELD) studio ?? await openStudio()
-        else if (draws) await getStudio(say)
+        if (draws && process.env.SPACE_TURN_HELD) studio ?? await openStudio(wayOf(params.name))
+        else if (draws) await getStudio(params.name, say)
         if (draws && !process.env.SPACE_TURN_HELD) release = await takeTurn(params.name, say)
         reply(await runTool(params?.name, params?.arguments ?? {}, report))
       } catch (error) {
@@ -883,7 +894,7 @@ async function handle (message) {
   // For a client that holds the turn itself over many drawings (gates.mjs, fuzz.mjs): the browser started and the page
   // loaded before it asks for the turn
   if (method === 'space/open') {
-    queue = queue.then(() => getStudio()).then(() => reply({}), error => refuse(-32000, String(error.message ?? error)))
+    queue = queue.then(() => getStudio('space_preview')).then(() => reply({}), error => refuse(-32000, String(error.message ?? error)))
     return
   }
   refuse(-32601, `Method not found: ${method}`)

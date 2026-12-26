@@ -2,13 +2,6 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on previews, the film mode, reels, voices and the live page, newest first.
 
-### A first still that held the card for four minutes, where Vulkan draws it in 3.4 s (2026-12-26)
-- Missing: previews and stills drawn by Chrome on Vulkan on this machine too (`--use-angle=vulkan --enable-features=Vulkan
-  --disable-vulkan-surface`): Direct3D 11 compiled one preset for 234 s, Vulkan for none, and a full field draws there at
-  0.6 of Direct3D's speed, so a render and every timing stay on Direct3D. A sine of a large number may come out as no
-  number there: a shader's hash takes none (`HASH_GLSL`).
-- Where: `flags` in `mcp/space_mcp.mjs`; `scripts/pod.mjs`, whose Chrome draws so already.
-
 ### The first drawing of every command compiled for a minute, its shaders kept from the last (2026-12-25)
 - Missing: the reason a browser given the kept `GPUCache` compiles the page's programs again, found on a machine
   no other agent draws on: one tracer drawn over and over leaves a folder half a megabyte larger each time and still
