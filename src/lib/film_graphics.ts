@@ -237,6 +237,16 @@ function ownLength (graphic: FilmGraphic, read: (value: FilmNumber) => number) {
 // A number written as short as it reads: an axis's end
 const short = (value: number) => String(+value.toPrecision(4))
 
+// How finely a ray goes through a globe's clouds where a film is watched as it is drawn, at most: at 2 a frame of 1080x1777 takes the
+// RTX 3070 some 220 ms (clip 9 of films/it_wakes), and the film slows down under it
+const LIVE_FINE = 1
+
+/** The shapes of a film watched as it is drawn, in the film mode or in the page's own scene: a render goes as finely as the film asks */
+export const drawnLive = (graphics: FilmGraphic[]): FilmGraphic[] => graphics.map(graphic => {
+  const { clouds } = graphic
+  return clouds && (typeof clouds.fine !== 'number' || clouds.fine > LIVE_FINE) ? { ...graphic, clouds: { ...clouds, fine: LIVE_FINE } } : graphic
+})
+
 /**
  * Draws the shapes shown at `time` over `ctx`, whose canvas holds the frame at `pixel` video pixels per scene
  * pixel. `composite` is the frame as the scene drew it: where the holes are and how the camera stands; `sheet`

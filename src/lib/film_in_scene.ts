@@ -6,7 +6,7 @@ import { applyTracks, filmFade, filmPictures, filmShapes, planFilm, type FilmPla
 import { writeFilm } from './film_script'
 import { libraryPicture, libraryText, resolveLibraryFilm } from './film_library'
 import { drawCaptions, loadCaptionFonts } from './film_captions'
-import { drawGraphics, loadGraphicImages, type FilmImages } from './film_graphics'
+import { drawGraphics, drawnLive, loadGraphicImages, type FilmImages } from './film_graphics'
 import { FILMED_KEYS, NO_CURSOR, SETTING_KEYS, SLIDERS, clamp, fail, parseSettings, type Patch } from './agent_values'
 import { openingControl } from './opening'
 import { sceneHooks } from './scene_hooks'
@@ -149,7 +149,7 @@ export async function playInScene (source: unknown, options: SceneFilmOptions = 
   stopInScene({ keep: true })
   const moving = [...new Set([...plan.tracks.filter(track => track.target === 'settings').map(track => track.key), ...(plan.powers?.moves ?? [])])]
   playing = {
-    plan, view: { ...plan }, images, moving, loop: options.loop ?? true, zero: 0, second: 0, ended: false, overlay: makeOverlay(),
+    plan, view: { ...plan, graphics: drawnLive(plan.graphics) }, images, moving, loop: options.loop ?? true, zero: 0, second: 0, ended: false, overlay: makeOverlay(),
     width: window.innerWidth, height: window.innerHeight, before
   }
   // Before startAt writes the settings, so the page says nothing of the hole the film anchors

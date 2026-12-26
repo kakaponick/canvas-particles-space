@@ -17,7 +17,7 @@ import { tracksPart, type FilmTrack } from './film_track'
 import type { StreamTargetChunk } from 'mediabunny'
 import { applyTracks, filmFade, filmSpeed, loopTime, planFilm, type FilmPlan } from './film'
 import { createCrowd, crowdNotes, drawCaptions, loadCaptionFonts } from './film_captions'
-import { drawGraphics, loadGraphicImages, type FilmImages } from './film_graphics'
+import { drawGraphics, drawnLive, loadGraphicImages, type FilmImages } from './film_graphics'
 import { readPlanetMap } from './planet_map'
 import { readMagnetosphereTable } from './magnetosphere_load'
 import type { Magnetosphere } from './magnetosphere'
@@ -209,6 +209,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     checkCancelled()
     if (disposed || !awaited()) fail('The film was left while it was prepared')
   }
+  if (!measure) plan.graphics = drawnLive(plan.graphics)
   applyTracks(plan, 0)
   // The film as it was planned, for its programs to be told from: the plan's own settings are written as it plays
   let planned: FilmPlan = { ...plan, settings: { ...plan.settings } }

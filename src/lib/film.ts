@@ -2457,7 +2457,8 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                                (places ready to wear, with their boxes and shots: craft/shapes.md, "The Earth from an
                                orbit"; how a new one is made: films/pictures/earth_pieces.py); "detail": how strong
                                their shape finer than the map's pixel is (1, nature's), "fine": how finely a ray goes
-                               through them (1; 2 in a film, 3 where a frame stays long on them),
+                               through them (1; 2 in a film, 3 where a frame stays long on them; the page, which draws
+                               as it is watched, goes by 1 at most, a render by yours),
                                "sea": its water, whose waves mirror the sun and the sky, { "src", "box", "wind" }: a
                                map red where there is water and green the share of "wind" that blows there, "wind" in
                                m/s (${SEA_WIND}; all green, 3 is a narrow bright road under the sun, 12 a wide dull one; the
