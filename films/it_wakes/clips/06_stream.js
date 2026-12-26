@@ -1,6 +1,6 @@
 // Если она проснётся, clip 6 of films/it_wakes/it_wakes.json: the cone of radiation reaches the Magellanic Stream.
-// To scale: a radius is 1% of the short side and 1.67 kiloparsecs, the Galaxy's disc 9 radii (15 kpc), the Stream
-// 45 out (75 kpc), the cone 60 degrees wide and leaning 15 from the pole (Bland-Hawthorn et al., 2019).
+// To scale: 1% of the short side is 1.67 kiloparsecs, the Galaxy's disc 9% in radius (15 kpc), the Stream
+// 45% out (75 kpc), the cone 60 degrees wide and leaning 15 from the pole (Bland-Hawthorn et al., 2019).
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/it_wakes/clips/06_stream.js out.jpg -
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, input, speak */
 const LINES = {
@@ -88,18 +88,20 @@ const REACH = START + heard('stream', 'Потока', 0.32)
 const END = START + long('stream') + 0.5
 // The Stream is gas in space (gas.py), frayed filaments and clouds from the Magellanic Clouds under the pole and up the far
 // side: the field holds it, and hydrogen's red light and the cone are laid on it from the same measures, the Galaxy's
-// middle in their middle. A kiloparsec is KPC of the hole's radii, 6 of a file's thousandths of the short side
-const KPC = 6
+// middle in their middle. A kiloparsec is KPC of the short side. The hole is far too small to be seen from here, so there is
+// none, and what lies on the Galaxy's middle is laid at its place in the frame, 14 degrees over the camera's line
+const KPC = 0.006
 const SIDE = 240 * KPC
+const MIDDLE = [0.5, 0.5 - Math.tan(14 * Math.PI / 180) / 2]
 film({
   size: 'vertical', fps: 60, seed: 4, platforms: 'all', warmup: 2,
   settings: {
-    ringEnabled: false, lensingEnabled: false, blackHoleSize: 0.1, blackHoleY: 0.5, cameraLookPitch: -14, cameraYaw: 0, cameraPitch: -80, cameraFloat: 0,
+    ringEnabled: false, lensingEnabled: false, blackHoleSize: 0, gridLatticeUnit: 0.01, blackHoleY: 0.5, cameraLookPitch: -14, cameraYaw: 0, cameraPitch: -80, cameraFloat: 0,
     starsBrightness: 1, starDensity: 0.25, starsTwinkle: 0,
     galaxy: 1, galaxySize: 18, galaxyPace: 0, galaxyTilt: 180, galaxyTurn: 60,
     baseSpeed: 0, gravityStrength: 0, numParticles: 196500, baseBrightness: 0, particleSize: 2.4, particleSizeMin: 5, trailIntensity: 0.3,
     colorPalette: [{ r: 168, g: 186, b: 224, enabled: true, percent: 100 }],
-    shapeA: 'points:films/it_wakes/stream.f32', shape: 1, shapeFace: 1, shapeX: 0.5, shapeY: 0.374, shapeSize: 200 * KPC / 1000 * 1080 / 1920, shapeSpread: 0.004, shapeReach: 110, shapeCore: 3, shapeShare: 1, shapeGather: 0.001, shapeBounce: 0, shapeStir: 0, minOpacity: 0, particleLightSpread: 0,
+    shapeA: 'points:films/it_wakes/stream.f32', shape: 1, shapeFace: 1, shapeX: 0.5, shapeY: 0.374, shapeSize: 200 * KPC * 1080 / 1920, shapeSpread: 0.004, shapeReach: 110, shapeCore: 3, shapeShare: 1, shapeGather: 0.001, shapeBounce: 0, shapeStir: 0, minOpacity: 0, particleLightSpread: 0,
     bloom: 1.2, bloomThreshold: 0.5, filmGrain: 0.04
   }
 })
@@ -110,9 +112,9 @@ meanwhile(() => { until(START); to({ galaxyCore: 6000 }, 0.35, 'in'); to({ galax
 const ease = (s, from, seconds) => { const x = Math.min(1, Math.max(0, (s - from) / seconds)); return x * x * (3 - 2 * x) }
 const OVER = START + heard('stream', 'следы', 0.72)
 // The radiation runs out along the axis both ways, and goes out as the flare is over; the gas it fell on still glows
-draw({ kind: 'image', src: 'films/it_wakes/cone.webp', center: { hole: [0, 0] }, width: 'w', opacity: 'o', fade: 0.01,
+draw({ kind: 'image', src: 'films/it_wakes/cone.webp', center: MIDDLE, width: 'w', opacity: 'o', fade: 0.01,
   values: { w: s => SIDE * (0.06 + 0.94 * ease(s, START, REACH - START + 0.2)), o: s => ease(s, START, 0.3) * (1 - ease(s, OVER, 1.3)) } }, END)
-draw({ kind: 'image', src: 'films/it_wakes/stream_lit.webp', center: { hole: [0, 0] }, width: SIDE, opacity: 'o', fade: 0.01, values: { o: s => ease(s, REACH - 0.2, 1.3) } }, END)
+draw({ kind: 'image', src: 'films/it_wakes/stream_lit.webp', center: MIDDLE, width: SIDE, opacity: 'o', fade: 0.01, values: { o: s => ease(s, REACH - 0.2, 1.3) } }, END)
 shot('the cone and the Stream', () => {
   at(REACH, () => { caption('Магелланов\nПоток', END - REACH - 0.2, { at: [0.17, 0.6], font: 'unbounded', size: 0.028, weight: 600, color: INK, fade: 0.4 }) })
   at(START + 0.1, () => { caption('Галактика', END - START - 0.3, { at: [0.17, 0.372], font: 'noto', size: 0.032, color: '#d8dfe8', fade: 0.4 }) })
