@@ -14,10 +14,10 @@ import {
   gridVertexShaderSource, gridFragmentShaderSource, GRID_LINE_ROWS, GRID_LIGHT_ROWS, GRID_GHOST_ROWS
 } from './grid_shaders'
 import {
-  compositeVertexShaderSource, compositeFragmentShaderSource, compositeVariantSource, compositeVariantVertex, FALLING_VARIANT, SUPERNOVA_VARIANT, STARS_PER_CELL, STAR_RINGS, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT
+  compositeVertexShaderSource, compositeFragmentShaderSource, compositeVariantSource, compositeVariantVertex, FALLING_VARIANT, SUPERNOVA_VARIANT, STARS_PER_CELL, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT
 } from './composite_shader'
 import {
-  bloomBrightFragmentShaderSource, bloomDownFragmentShaderSource, bloomUpFragmentShaderSource, finishFragmentShaderSource, finishGrainFragmentShaderSource, BLOOM_ROWS, FINISH_ROWS
+  bloomBrightFragmentShaderSource, bloomDownFragmentShaderSource, bloomUpFragmentShaderSource, finishFragmentShaderSource, finishGrainFragmentShaderSource, finishPhotoFragmentShaderSource, BLOOM_ROWS, FINISH_ROWS, PHOTO_ROWS
 } from './finish_shaders'
 import {
   copyBuffer, copyBytes, copyPixels, copyTarget, createFieldFeedback, dropTarget, startFieldPrograms,
@@ -26,6 +26,7 @@ import {
 import { copyState, putState, type StateCopy } from './state_copy'
 import type { SceneColor } from './scene_color'
 import type { GradeSettings } from './grade'
+import type { PhotoLaid } from './film_look'
 import type { StepSettings } from './particle_simulation'
 import { fieldStepVertexShaderSource } from './field_step'
 import { STEP_ALL } from './step_gates'
@@ -171,7 +172,7 @@ export const COMPOSITE_COPIES = [
   'echoHoldThin', 'echoHoldThick', 'echoSwell', 'echoSwellMin', 'echoReach', 'lightCrossTime', 'lightPower',
   'echoPower', 'dustShock', 'dustBlowTime', 'dustShockOffset', 'dustShockSharpness', 'dustShockTint', 'dustLayers',
   'dustFineness', 'dustRoughness', 'dustEdge', 'dustContrast', 'dustGrain', 'dustGrainSize', 'remnantEmberAt',
-  'remnantWhiteness', 'remnantDeep', 'remnantDim', 'starsPlacement', 'starsPerCell', 'starsNeighbors',
+  'remnantWhiteness', 'remnantDeep', 'remnantDim', 'starsPlacement', 'starsPerCell',
   'starsCellWarp', 'starsSkyEven', 'skyCenter', 'skySize', 'cosmicWebWidth', 'cosmicWebGalaxies', 'cosmicWebSize',
   'cosmicWebFill', 'cosmicWebClusters', 'cosmicWebVoids', 'cosmicWebSuperContrast', 'plasmaGrain', 'plasmaMottle',
   ...NEBULA_LAID, 'nebulaFlash', 'nebulaFlashDecay', 'starsTwinkle', 'starsTwinkleSpeed', 'starsFaintest', 'starFlareDecay',
@@ -701,6 +702,8 @@ export interface FrameInput extends FieldInput, Record<FrameCopy, number> {
   flowSeed: number
   // The halo a camera spreads round whatever is bright, laid over the finished frame and the sheet
   bloom: BloomSettings
+  // A photograph's detector and filters (film_look.ts), laid on the whole frame before its grade
+  photo: PhotoLaid
   // The film's grade (grade.ts), the last thing done to the frame, the halo included
   grade: GradeSettings
   // The photons of the sheet's flash (photons.ts), drawn on the sheet over it
@@ -895,6 +898,7 @@ export interface RendererPrograms {
   bloomUp: ProgramBuild | null
   finish: ProgramBuild | null
   finishGrain: ProgramBuild | null
+  finishPhoto: ProgramBuild | null
   field: FieldPrograms
   shape: ShapePrograms
   // The laws the field's step was started with (step_gates.ts), the scene's first settings'
@@ -970,6 +974,7 @@ export function startRendererPrograms (gl: WebGL2RenderingContext, stepGates = S
     bloomUp: startProgram(gl, compositeVertexShaderSource, bloomUpFragmentShaderSource, position),
     finish: startProgram(gl, compositeVertexShaderSource, finishFragmentShaderSource, position),
     finishGrain: startProgram(gl, compositeVertexShaderSource, finishGrainFragmentShaderSource, position),
+    finishPhoto: startProgram(gl, compositeVertexShaderSource, finishPhotoFragmentShaderSource, position),
     field: startFieldPrograms(gl, fieldStepSource, stepGates),
     stepGates,
     shape: startShapePrograms(gl)
@@ -1028,10 +1033,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const bloomUpProgram = finishProgram(gl, built.bloomUp)
   const lastProgram = finishProgram(gl, built.finish)
   const grainProgram = finishProgram(gl, built.finishGrain)
-  const programs = [fadeProgram, particleProgram, orbitProgram, compositeProgram, gridProgram, latticeProgram, flowScanProgram, flowLookupProgram, orbitCutProgram, bloomBrightProgram, bloomDownProgram, bloomUpProgram, lastProgram, grainProgram]
+  const photoProgram = finishProgram(gl, built.finishPhoto)
+  const programs = [fadeProgram, particleProgram, orbitProgram, compositeProgram, gridProgram, latticeProgram, flowScanProgram, flowLookupProgram, orbitCutProgram, bloomBrightProgram, bloomDownProgram, bloomUpProgram, lastProgram, grainProgram, photoProgram]
 
   if (!fadeProgram || !particleProgram || !orbitProgram || !compositeProgram || !gridProgram || !latticeProgram || !flowScanProgram || !flowLookupProgram || !orbitCutProgram ||
-    !bloomBrightProgram || !bloomDownProgram || !bloomUpProgram || !lastProgram || !grainProgram) {
+    !bloomBrightProgram || !bloomDownProgram || !bloomUpProgram || !lastProgram || !grainProgram || !photoProgram) {
     for (const program of programs) {
       if (program) gl.deleteProgram(program)
     }
@@ -1230,13 +1236,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const FINISH_UNIFORMS = ['resolution', 'texel', 'fill', 'letterbox', 'gain', 'lift'] as const
   const lastUniforms = { ...getUniforms(gl, lastProgram, FINISH_UNIFORMS), ...rowUniforms(gl, lastProgram, FINISH_ROWS) }
   const grainUniforms = { ...getUniforms(gl, grainProgram, [...FINISH_UNIFORMS, 'filmGrain', 'time'] as const), ...rowUniforms(gl, grainProgram, FINISH_ROWS) }
+  const photoUniforms = { ...getUniforms(gl, photoProgram, [...FINISH_UNIFORMS, 'filmGrain', 'time'] as const), ...rowUniforms(gl, photoProgram, FINISH_ROWS), ...rowUniforms(gl, photoProgram, PHOTO_ROWS) }
   gl.useProgram(bloomBrightProgram)
   gl.uniform1i(gl.getUniformLocation(bloomBrightProgram, 'u_source'), TEXTURE_UNITS.frame)
   gl.useProgram(bloomDownProgram)
   gl.uniform1i(gl.getUniformLocation(bloomDownProgram, 'u_source'), TEXTURE_UNITS.bloom)
   gl.useProgram(bloomUpProgram)
   gl.uniform1i(gl.getUniformLocation(bloomUpProgram, 'u_source'), TEXTURE_UNITS.bloom)
-  for (const program of [lastProgram, grainProgram]) {
+  for (const program of [lastProgram, grainProgram, photoProgram]) {
     gl.useProgram(program)
     gl.uniform1i(gl.getUniformLocation(program, 'u_frame'), TEXTURE_UNITS.frame)
     gl.uniform1i(gl.getUniformLocation(program, 'u_bloom'), TEXTURE_UNITS.bloom)
@@ -3737,10 +3744,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         'steady', 1 - settings.starsTwinkle,
         'swing', settings.starsTwinkle,
         'rate', settings.starsTwinkleSpeed)
-      put3(gl, u.starGrid,
+      put2(gl, u.starGrid,
         'spread', Math.min(Math.max(settings.starsPlacement, 0), 1),
-        'perCell', Math.min(Math.max(Math.round(settings.starsPerCell), 1), STARS_PER_CELL),
-        'rings', Math.min(Math.max(Math.round(settings.starsNeighbors), 0), STAR_RINGS))
+        'perCell', Math.min(Math.max(Math.round(settings.starsPerCell), 1), STARS_PER_CELL))
       // Half a face's angle, scaled by the warp, and its tangent
       const warp = Math.min(Math.max(settings.starsCellWarp, 0.01), 1) * Math.PI / 4
       put3(gl, u.starSphere, 'angle', warp, 'tangent', Math.tan(warp), 'even', Math.min(Math.max(settings.starsSkyEven, 0), 1))
@@ -4198,10 +4204,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       own.orbitsShown = true
     }
     if (!frame.present) return
-    // A frame that blooms or is graded goes into a texture, the sheet with it, and the finish pass lays it
-    // on the screen; any other goes straight there
+    // A frame that blooms, is graded or takes a photograph's noise goes into a texture, the sheet with it, and the
+    // finish pass lays it on the screen; any other goes straight there
     const bloomed = frame.bloom.strength > 0
-    const finished = bloomed || frame.grade.on
+    const finished = bloomed || frame.grade.on || frame.photo.on
     prepareSupernova(frame)
     prepareDonor(frame)
     prepareEcho(frame.composite)
@@ -4270,7 +4276,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
     if (finished) {
       const halo = bloomed ? bloom(frame.bloom) : 0
-      finish(frame.bloom, halo, frame.grade, frame.composite, shown)
+      finish(frame.bloom, halo, frame.photo, frame.grade, frame.composite, shown)
     }
     if (shown && !screenPass.show(whole > 0)) leftOut++
   }
@@ -4401,16 +4407,16 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // at `halo` of its first level (0 with no bloom, and that level is not read), graded while the grade is
   // on, grained, kneed and dithered as it is cut to 8 bits. Bloom Color is a colour of the screen's numbers, its light
   // to the gamma
-  function finish (halo: BloomSettings, haloScale: number, grade: GradeSettings, film: CompositeSettings, shown: WebGLFramebuffer | null) {
+  function finish (halo: BloomSettings, haloScale: number, photo: PhotoLaid, grade: GradeSettings, film: CompositeSettings, shown: WebGLFramebuffer | null) {
     const first = bloomLevels[0]
     gl.disable(gl.BLEND)
     gl.bindFramebuffer(gl.FRAMEBUFFER, shown)
     gl.viewport(0, 0, width, height)
-    // The finish with the film's grain while there is grain (finishGrainFragmentShaderSource), so one with none
-    // works none of it out
-    const grained = film.filmGrain > 0
-    gl.useProgram(grained ? grainProgram : lastProgram)
-    const u = grained ? grainUniforms : lastUniforms
+    // The finish with a photograph's noise and filters while there are any (finishPhotoFragmentShaderSource), with the
+    // film's grain while there is grain (finishGrainFragmentShaderSource), so one with none works none of it out
+    const grained = photo.on ? photoUniforms : film.filmGrain > 0 ? grainUniforms : null
+    gl.useProgram(photo.on ? photoProgram : grained ? grainProgram : lastProgram)
+    const u = grained ?? lastUniforms
     setUniform2f(gl, u.resolution, width, height)
     setUniform2f(gl, u.texel, 0.5 / first.width, 0.5 / first.height)
     setUniform2f(gl, u.fill, first.fillX, first.fillY)
@@ -4424,8 +4430,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     put3(gl, u.knee, 'level', knee, 'room', 1 - knee, 'rate', decayRate(1 - knee))
     // The film's grain, which the composite left to the finish, at the composite's second
     if (grained) {
-      setUniform1f(gl, grainUniforms.filmGrain, film.filmGrain)
-      setUniform1f(gl, grainUniforms.time, film.time)
+      setUniform1f(gl, grained.filmGrain, film.filmGrain)
+      setUniform1f(gl, grained.time, film.time)
+    }
+    if (photo.on) {
+      put4(gl, photoUniforms.photo, 'full', photo.full, 'read', photo.read, 'seed.x', photo.seedX, 'seed.y', photo.seedY)
+      put4(gl, photoUniforms.aside, 'red.x', photo.redX * ratio, 'red.y', photo.redY * ratio, 'blue.x', photo.blueX * ratio, 'blue.y', photo.blueY * ratio)
     }
     if (grade.on) {
       put4(gl, u.grade, 'on', 1, 'contrast', grade.contrast, 'pivot', Math.max(grade.pivot, 0.001), 'saturation', grade.saturation)

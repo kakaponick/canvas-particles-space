@@ -1949,6 +1949,20 @@ export const SIMULATION_SETTING_SPECS = {
     // no thinner, only dimmer; 2 400, the frame's reach: a star past the corner of a 4K screen (2 203 px from
     // its middle) is wider than every picture
     starsSize: curved(spoken(spec('Size', 0.5, 2400, 0.05, px(2), 'Width of a star\'s point of light', { default: 1.55, gate: ['starsBrightness', 'skyLight'] }), 'Star Size'), 5),
+    // Ends: 0, none; 10, where the picture stops: the brightest burnt to white a tenth of their cell across
+    starBright: curved(spoken(spec('Bright Ones', 0, 10, 0.05, times(2), 'A few far brighter stars; 0 = none', { default: 0, gate: ['starsBrightness', 'skyLight'] }), 'Bright Stars'), 2),
+    // Ends: 0, a telescope with no vanes; 4, a cross past the cell a star is drawn in
+    starSpikes: spoken(spec('Spikes', 0, 4, 0.05, times(2), 'Cross a telescope draws round bright stars', { default: 1, gate: ['starsBrightness', 'starBright', 'skyLight'] }), 'Star Spikes'),
+    starSpikeTurn: spoken(spec('Spikes Turn', -45, 45, 1, deg(0), 'How the cross is turned', { default: 0, gate: ['starsBrightness', 'starBright', 'starSpikes', 'skyLight'] }), 'Star Spikes Turn'),
+    // Nature's: a filter's glass gives back some 1% of the light the detector throws at it. Ends: 0, none; 0.2, where the
+    // picture stops: a white star's disc is white too
+    starGhost: curved(spoken(spec('Ghost', 0, 0.2, 0.001, share(1), 'Share of a star\'s light in a disc by it', { default: 0, real: 0.01, gate: ['starsBrightness', 'starBright', 'skyLight'] }), 'Star Ghost'), 2),
+    // Ends: 1, a pixel: a disc no wider than the star; 2 400, the frame's reach: a disc past the corner of a 4K screen
+    // (2 203 px from its middle); drawn only within some 11 Star Spacings of its star (BRIGHT_RINGS)
+    starGhostSize: curved(spoken(spec('Ghost Size', 1, 2400, 1, px(0), 'Radius of the disc', { default: 60, gate: ['starsBrightness', 'starBright', 'starGhost', 'skyLight'] }), 'Star Ghost Size'), 4),
+    // Ends: -1, a disc in the frame's middle wherever its star is; 1, its own range: a disc as far past its star again;
+    // drawn only within some 11 Star Spacings of its star (BRIGHT_RINGS)
+    starGhostShift: spoken(spec('Ghost Offset', -1, 1, 0.005, share(1), 'How far from the star, by its way out', { default: 0.045, gate: ['starsBrightness', 'starBright', 'starGhost', 'skyLight'] }), 'Star Ghost Offset'),
     // Ends: 0, steady; 0.5, its own range: a star's swing reaches none at its bottom (1 - 2 × 50%), and past it
     // its light would go below none
     starsTwinkle: spoken(spec('Twinkle', 0, 0.5, 0.01, share(0), 'Share of a star\'s light that flickers', { default: 0.15, gate: ['starsBrightness', 'skyLight'] }), 'Star Twinkle'),
@@ -1960,9 +1974,6 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 1, its own range: a star or none to a cell, as Density draws; 4, frame time: the composite shader's
     // loop stops at STARS_PER_CELL, each star of a cell its own work at every pixel
     starsPerCell: spoken(spec('Per Cell', 1, 4, 1, count, 'Most stars a cell of the grid holds', { default: 1, gate: ['starsBrightness', 'skyLight'] }), 'Stars per Cell'),
-    // Ends: 0, its own range: a star's own cell alone; 2, frame time: the composite shader's loop stops at
-    // STAR_RINGS, 25 cells read at every pixel (9 at 1)
-    starsNeighbors: spoken(spec('Neighbors', 0, 2, 1, count, 'Higher: wide stars are not cut off', { default: 0, gate: ['starsBrightness', 'skyLight'] }), 'Star Neighbors'),
     starsCellWarp: spoken(spec('Cell Warp', 0, 1, 0.01, share(0), 'Cells of equal angles (1) or lengths', { default: 1, gate: ['starsBrightness', 'skyLight'] }), 'Star Cell Warp'),
     starsSkyEven: spoken(spec('Even Sky', 0, 1, 0.01, share(0), 'Star chance follows sky a cell covers', { default: 1, gate: ['starsBrightness', 'skyLight'] }), 'Star Even Sky'),
     skyCenter: spec('Sky Center', 0, 1, 0.01, share(0), 'Sky centred on screen (0) or field (1)', { default: 0 }),
@@ -2200,6 +2211,13 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none; 1, its own range: a grain whose swing is all of the frame's light, half of white either
     // way
     filmGrain: spoken(spec('Grain', 0, 1, 0.005, share(1), 'Flickering grain over the frame; 0 = none', { default: 0 }), 'Film Grain'),
+    // The noise of a count is its root, so this is one over the root of the electrons white frees: 1%, ten thousand of
+    // them. Ends: 0, none; 1, its own range: a single electron is white
+    photoNoise: curved(spoken(spec('Detector Noise', 0, 1, 0.001, share(1), 'Noise of a white pixel, % of its light', { default: 0 }), 'Photo Detector Noise'), 3),
+    // Ends: 0, a detector that counts single electrons; 100, nature's with room: the first telescopes' chips' some 30
+    photoReadNoise: curved(spoken(spec('Read Noise', 0, 100, 0.1, plain(1), 'Noise of the dark, in electrons', { default: 4, gate: ['photoNoise'] }), 'Photo Read Noise'), 2),
+    // Ends: 0, none; 2 400, the frame's reach: past the corner of a 4K screen (2 203 px from its middle)
+    photoFringe: curved(spoken(spec('Filter Offset', 0, 2400, 0.05, px(2), 'Red and blue moved aside, all over', { default: 0 }), 'Photo Filter Offset'), 5),
     // Ends: 0, none; 0.5, its own range: bars of half the screen each meet in the middle
     letterbox: spec('Letterbox', 0, 0.5, 0.005, share(1), 'Bar height top and bottom, % of screen', { default: 0 }),
     // Ends: 0, its own range: a power of none, the whole frame split as far as its corners (the renderer keeps

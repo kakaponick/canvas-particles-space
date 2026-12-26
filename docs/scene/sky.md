@@ -8,6 +8,20 @@ The holes, the pair's centre, the blast and a swallowed star's flare are places 
 - The sky is read where the bent ray points, through the camera's turn (`u_turnRight`, `u_turnDown`, `u_turnAhead`): the stars on a sphere round the camera (`sphereStar`), even in every direction, the nebula in its maps (`nebulaLight`, "The nebula"), the Lensed Grid on a box's faces (`skyFace`). The particles' tint takes the line of flight from the same turn (`u_flight`).
 - The sheet is a surface of the scene, the main hole's equator (`equator` in `advance`) lifted along the way it faces by the well's depth, so the well's bottom stands at the hole, seen through the camera's own pose as the particles are (`laySheet`), from any side and distance.
 
+## The bright stars
+
+A few far brighter stars among the background ones (`brightStars`, Bright Stars above 0), each as a telescope photographs it (`telescopeStar`): a point, the light the mirror scatters round it, and the cross its spider's vanes throw.
+
+- One stands to a cell of the sky's cube six Star Spacings wide (`cubeCell`), two thirds of that at the cube's corners, and past an edge of a face a pixel reads the next face's cells. It reads the nine cells round it, so at Sky Size 0 a glow and a cross are gone 4 Spacings from their star. With Ghost above 0 it reads up to three cells each way (`BRIGHT_RINGS`), of them those a star that shines there or throws its ghost there may stand in, and a ghost fades out 10.7 to 11.9 Spacings from its star, whatever Ghost Size and Ghost Offset ask.
+- Their light is spread as nature counts stars: ten times fainter, some ten times as many.
+- The glow falls as the cube of the way out and the cross as its square, so the cross shows as far out as the root of the star's light and the glow as its cube root: the brighter a star, the more it is its cross.
+- A bright star's ghost (`starGhost`, Ghost above 0) is the light its detector throws back and a filter returns out of focus: the telescope's mouth, a disc of Ghost Size with a ring at its rim and one round the second mirror's shadow, Ghost of the star's light spread over it. It stands off the star the way the star stands off the middle of the frame, by Ghost Offset of that way, so a program that draws stars by `telescopeStar` sets `frameAt`, where its pixel is from the frame's middle, before the first.
+- None is drawn by the falling camera, where a star is a point off a ray it works out itself, nor where the lens bends a ray 90 degrees or more off the camera's axis (`lensBehind`).
+
+Gated: by `u_starBright`, inside the background stars' own gate.
+
+Checked: by eye, no script.
+
 ## The nebula
 
 Clouds of turbulent gas and dust in two shells of space round the camera, lit by hot stars inside them (`nebula.ts`), each shell marched once along every direction of the sky into a cube map (`nebula_map.ts`), which the composite reads where the bent ray comes from.

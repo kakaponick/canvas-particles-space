@@ -1164,15 +1164,22 @@ function SettingsBody () {
             <SettingsGroup label="Stars">
               <SettingSlider field="starsSize" />
               <SettingSlider field="starsFaintest" />
+              <SettingSlider field="starBright" />
+              <SettingSlider field="starSpikes" />
+              <SettingSlider field="starSpikeTurn" />
               <SettingSlider field="starsTwinkle" />
               <SettingSlider field="starsTwinkleSpeed" />
               <SettingSlider field="starFlare" />
               <SettingSlider field="starFlareDecay" />
             </SettingsGroup>
+            <SettingsGroup label="Ghost">
+              <SettingSlider field="starGhost" />
+              <SettingSlider field="starGhostSize" />
+              <SettingSlider field="starGhostShift" />
+            </SettingsGroup>
             <SettingsGroup label="Placement">
               <SettingSlider field="starsPlacement" />
               <SettingSlider field="starsPerCell" />
-              <SettingSlider field="starsNeighbors" />
               <SettingSlider field="starsCellWarp" />
               <SettingSlider field="starsSkyEven" />
             </SettingsGroup>
@@ -1350,16 +1357,23 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="film">
-          {/* The bars, the dark corners, the grain and the fringe; then where the corners darken, how the fringe spreads and where highlights roll off */}
+          {/* The bars, the dark corners, the grain and the fringe; then a photograph's detector and filters; where the corners darken, how the fringe spreads and where highlights roll off */}
           <SettingSlider field="letterbox" />
           <SettingSlider field="vignette" />
           <SettingSlider field="filmGrain" />
           <SettingSlider field="lensFringe" />
           <SettingsFine>
-            <SettingSlider field="vignetteStart" />
-            <SettingSlider field="vignetteEnd" />
-            <SettingSlider field="lensFringeEase" />
-            <SettingSlider field="filmKnee" />
+            <SettingsGroup label="Telescope's Photograph">
+              <SettingSlider field="photoNoise" />
+              <SettingSlider field="photoReadNoise" />
+              <SettingSlider field="photoFringe" />
+            </SettingsGroup>
+            <SettingsGroup label="Lens and Film">
+              <SettingSlider field="vignetteStart" />
+              <SettingSlider field="vignetteEnd" />
+              <SettingSlider field="lensFringeEase" />
+              <SettingSlider field="filmKnee" />
+            </SettingsGroup>
           </SettingsFine>
         </SettingsSection>
       </>

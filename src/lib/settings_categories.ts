@@ -112,7 +112,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
   [
     { id: 'bloom', title: 'Bloom', icon: Sun, help: 'Glow round whatever is bright', on: state => state.bloom > 0, turn: { key: 'bloom', on: 1 } },
     { id: 'grade', title: 'Grade', icon: Palette, help: 'Light and colour of the whole picture', on: isGraded, off: 'Neutral · move a slider to grade' },
-    { id: 'film', title: 'Film Look', icon: Film, help: 'Letterbox, vignette, grain and fringe', on: state => state.letterbox > 0 || state.vignette > 0 || state.filmGrain > 0 || state.lensFringe > 0, turn: { key: 'vignette', on: 0.3, also: ['letterbox', 'filmGrain', 'lensFringe'] } }
+    { id: 'film', title: 'Film Look', icon: Film, help: 'Letterbox, vignette, grain, fringe, noise', on: state => state.letterbox > 0 || state.vignette > 0 || state.filmGrain > 0 || state.lensFringe > 0 || state.photoNoise > 0 || state.photoFringe > 0, turn: { key: 'vignette', on: 0.3, also: ['letterbox', 'filmGrain', 'lensFringe', 'photoNoise', 'photoFringe'] } }
   ]
 ]
 

@@ -67,7 +67,7 @@ import { createStreams, seedStreams } from './random'
 import { createSceneColor, readSceneColor } from './scene_color'
 import { WEB_STARS } from './cosmic_clock'
 import { createGrade } from './grade'
-import { layFilm } from './film_look'
+import { createPhoto, layFilm, layPhoto } from './film_look'
 import { layPlanet } from './planet_turn'
 import type { ShapeTable } from './shape_spec'
 import { createShapeStep, layShape } from './step_shape'
@@ -808,6 +808,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     flows: FLOW_KEYS.map(() => createFlowSettings()),
     flowSeed: 0,
     bloom: { strength: 0, threshold: 0, knee: 0, reach: 0, tail: 0, color: createSceneColor() },
+    photo: createPhoto(),
     grade: createGrade(),
     photons: createPhotonSettings(),
     beams: createBeamSettings(),
@@ -2019,6 +2020,7 @@ function layWaves (
   frame.cutZoom = cutZoomOf(state.cameraCutZoom)
   // The film look: the shake, the letterbox, the bloom and the grade, laid by its own module (film_look.ts)
   layFilm(composite, frame.bloom, frame.grade, own, state, shake, animationTime, dt, viewportHeight)
+  layPhoto(frame.photo, state, frame.fieldSeed)
 }
 
 // The sheet as it is drawn: the flash, its photons, the beams, the field's ring

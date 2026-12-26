@@ -91,7 +91,7 @@ const MODULES = [
   'webgl_shaders', 'screen_shaders', 'field_step', 'black_body', 'shift_light', 'star_surface', 'pulsar_beam', 'marks_program', 'magnetosphere', 'magnetosphere_table', 'base_speed',
   'field_feedback', 'shape_spec', 'simulation_specs', 'beams', 'photon_program', 'kerr_orbit', 'composite_shader', 'newborn_fall', 'newborn_swirl',
   'step_laws', 'step_kerr', 'step_birth', 'step_sheet', 'pair_metric', 'orbit_age', 'merger_fits', 'merger_attach', 'merger_ring', 'merger_phases', 'tidal_debris', 'flows',
-  'remnant_fit', 'remnant_table', 'last_stretch', 'blast_echo_moving', 'pair_clock', 'camera_pose', 'grade', 'composite_film', 'blast', 'cosmic_clock', 'light_time', 'step_retarded', 'texture_units', 'film_script', 'film',
+  'remnant_fit', 'remnant_table', 'last_stretch', 'blast_echo_moving', 'pair_clock', 'camera_pose', 'grade', 'film_look', 'composite_film', 'blast', 'cosmic_clock', 'light_time', 'step_retarded', 'texture_units', 'film_script', 'film',
   'supernova', 'supernova_knots', 'blast_dust', 'donor', 'donor_glsl',
   'line_shaders', 'step_chance', 'step_gates', 'step_shape', 'shape_census', 'shape_spread', 'preset_scenes', 'nebula', 'galaxy', 'galaxy_shaders', 'composite_sky', 'falling_camera', 'falling_spin', 'fall_light', 'gas_light', 'descent_camera', 'descent_look', 'scroll_motion', 'camera_hand', 'picture_numbers'
 ]

@@ -39,9 +39,9 @@ its default, nature's value or its end where the words say so.
 | Space Grid | [space-grid.md](knobs/space-grid.md) | the sheet's well; matter on the sheet; the lensed grid; the lattice; the horizon grid |
 | Sheet Light | [sheet-light.md](knobs/sheet-light.md) | a flash running over the sheet, its photons, two beams |
 | Sheet Marks | [sheet-marks.md](knobs/sheet-marks.md) | the path of light, the spin's axis, the drag's rings, the field's lines |
-| Background Stars | [stars.md](knobs/stars.md) | the stars and the sky's colour |
+| Background Stars | [stars.md](knobs/stars.md) | the stars, bright ones too, the sky's colour |
 | Galaxy, Nebula, Cosmic Web, Primordial Plasma | [galaxy.md](knobs/galaxy.md), [nebula.md](knobs/nebula.md), [web.md](knobs/web.md), [plasma.md](knobs/plasma.md) | a spiral galaxy, left or flown past, its core's flare, its echo; the sky's three layers |
-| Bloom, Grade, Film Look | [bloom.md](knobs/bloom.md), [grade.md](knobs/grade.md), [film.md](knobs/film.md) | the finish |
+| Bloom, Grade, Film Look | [bloom.md](knobs/bloom.md), [grade.md](knobs/grade.md), [film.md](knobs/film.md) | the finish, a telescope's noise |
 
 **Playback.** `frameRateCap`, `fpsCounter`, `renderScale`, `antialiasing` (a device's, in no preset) and
 `scrollSpeedStep` act on the live page alone.
@@ -87,7 +87,6 @@ which a shot is made of. The `Nature` preset puts every knob below at nature's v
 | A planet's mass | `planetMass` 0: beside a hole its size a planet weighs nothing | `planetMass` above 0, as Default has it, for a lens, a pull or a well that shows; `gridDepth` for a dish under a light planet |
 | A neutron star | a black body: `neutronBend` 1, `neutronShade` 0.6, `neutronDoppler` 1; its beams: `neutronBeamHeight` 1 | `neutronBend` 0, a flat ball; `neutronBeam`, radio as light; `neutronTurn` slowed; `neutronPeriod` past its own |
 
-The default field stands on nature's values (`gravityInertia`, `gravityFalloff`, `orbitalStrength`,
-`gravityReach` at their real values) and a flight: the streams bend toward the hole, the near ones swing round
-it, and behind it they cross into a narrow wake, gravitational focusing (a tracer at `gravityStrength` 5, 8 s
-of warm-up), and no disc forms (black-hole.md, "Gravity on the particles", says why and what brings one).
+The default field stands on nature's values and a flight: the streams bend toward the hole, the near ones swing
+round it, and behind it they cross into a narrow wake, gravitational focusing (a tracer at `gravityStrength` 5,
+8 s of warm-up), and no disc forms (black-hole.md, "Gravity on the particles", says why and what brings one).

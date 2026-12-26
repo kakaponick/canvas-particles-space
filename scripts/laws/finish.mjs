@@ -2,13 +2,15 @@
 // the programs' text and run for each pixel in doubles and as a card rounds them. A stop of Grade Exposure
 // doubles a pixel's light, Bloom Threshold is a level of light, the bright pass keeps the light of the frame's
 // area, and the halo of two sources over one another is the sum of their halos. The film's grain is laid after
-// the halo (F36): the halo is the same whatever the grain, and the grain the finish lays is the composite's.
+// the halo (F36): the halo is the same whatever the grain, and the grain the finish lays is the composite's. A
+// photograph's detector counts the light, so its noise is the count's root and the amplifier's error, and filters that
+// stand aside move red and blue and keep their light.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl, table } from '../mirrors/glsl_run.mjs'
 
 // A program's main for the pixel at u_fragCoord, its gl_FragCoord, which hands back what it writes in fragColor.
 // The finish's dither, half an 8-bit step of noise fixed to the pixel, is left out: it is no light
-const mainOf = text => 'uniform vec4 u_fragCoord;\nvec4 fragColor;\n' + cutFunction(text, 'main').text
+const mainOf = text => 'uniform vec4 u_fragCoord;\nvec4 fragColor;\nuniform vec3 u_light;\nuniform vec2 u_at;\n' + cutFunction(text, 'main').text
   .replaceAll('gl_FragCoord', 'u_fragCoord').replaceAll('gl_FragColor', 'fragColor').replace('color + dither', 'color').replace(/^.*float dither = .*$/m, '')
 const both = text => ({ exact: readGlsl(text), card: readGlsl(text, CARD) })
 
@@ -232,6 +234,84 @@ export default function finish ({ law }, m) {
         }
       }
     }
+  })
+
+  // The finish with a photograph's detector and filters, handed what layPhoto makes of the settings at a seed
+  const photographed = both(mainOf(m.webgl_shaders.finishPhotoFragmentShaderSource))
+  const laid = (settings, seed) => {
+    const photo = m.film_look.createPhoto()
+    m.film_look.layPhoto(photo, { photoNoise: 0, photoReadNoise: 0, photoFringe: 0, ...settings }, seed)
+    return { photo, handed: { u_photo: [photo.full, photo.read, photo.seedX, photo.seedY], u_aside: [photo.redX, photo.redY, photo.blueX, photo.blueY] } }
+  }
+  const numbersOf = lights => lights.map(part => part ** (1 / SCREEN_GAMMA))
+
+  law('A detector\'s noise is its count\'s root and its amplifier\'s error: a pixel\'s mean light stays, each color by itself, and no other noise is in it', t => {
+    const NOISE = 0.02
+    const READ = 4
+    const full = 1 / NOISE ** 2
+    for (const [how, run] of Object.entries(photographed)) {
+      const { handed } = laid({ photoNoise: NOISE, photoReadNoise: READ }, 7)
+      // Even fields from a dim sky to white, bright enough that none of the noise is cut off at black. The function that
+      // counts is read at 64 x 64 pixels, whose means lie within 4 of their own errors of the light
+      for (const level of [0.02, 0.2, 1]) {
+        const sums = [[0, 0], [0, 0], [0, 0]]
+        let together = 0
+        const count = 64 * 64
+        const spread = Math.sqrt(level / full + (READ / full) ** 2)
+        for (let y = 0; y < 64; y++) {
+          for (let x = 0; x < 64; x++) {
+            const got = run({}, '', ['detected(u_light, u_at).r', 'detected(u_light, u_at).g', 'detected(u_light, u_at).b'], { ...handed, u_light: [level, level, level], u_at: [x + 0.5, y + 0.5] })
+            for (let i = 0; i < 3; i++) {
+              sums[i][0] += got[i] - level
+              sums[i][1] += (got[i] - level) ** 2
+            }
+            together += (got[0] - level) * (got[1] - level)
+          }
+        }
+        for (const [i, [sum, square]] of sums.entries()) {
+          t.below(`${how}, light ${level}, channel ${'rgb'[i]}: how far the mean stands from the light, over its own error`, Math.abs(sum / count) / (spread / Math.sqrt(count)), 4)
+          t.within(`${how}, light ${level}, channel ${'rgb'[i]}: the noise over the root of the count and the amplifier's error together`, Math.sqrt(square / count) / spread, 1, 0.05)
+        }
+        t.below(`${how}, light ${level}: how far red's noise goes with green's`, Math.abs(together / count) / spread ** 2, 4 / Math.sqrt(count))
+      }
+    }
+    t.is('with Detector Noise and Filter Offset at 0 the finish is another program', laid({ photoReadNoise: READ }, 7).photo.on, false)
+  })
+
+  law('Filters that stand aside move red and blue and keep their light: each by Filter Offset at the most, green not at all, one way over the frame and another for another seed', t => {
+    const SIZE = 9
+    const spot = new Array(SIZE * SIZE * 3).fill(0)
+    for (let i = 0; i < 3; i++) spot[(4 * SIZE + 4) * 3 + i] = 0.6
+    const frame = table(SIZE, SIZE, numbersOf(spot), { channels: 3 })
+    for (const [how, run] of Object.entries(photographed)) {
+      for (const seed of [5, 6]) {
+        for (const offset of [0.3, 1.4]) {
+          const { photo, handed } = laid({ photoFringe: offset }, seed)
+          const [light, across, down] = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
+          for (let y = 0; y < SIZE; y++) {
+            for (let x = 0; x < SIZE; x++) {
+              const got = run({}, 'main();', ['fragColor.r', 'fragColor.g', 'fragColor.b'], {
+                ...OFF, ...handed, u_fragCoord: [x + 0.5, y + 0.5, 0, 1], u_resolution: [SIZE, SIZE], u_texel: [0.5, 0.5], u_frame: frame,
+                u_bloom: table(1, 1, [0, 0, 0], { channels: 3 }), u_knee: KNEES.none, u_filmGrain: 0, u_time: 0
+              }).map(number => lightOf(number, KNEES.none))
+              for (let i = 0; i < 3; i++) {
+                light[i] += got[i]
+                across[i] += got[i] * (x - 4)
+                down[i] += got[i] * (y - 4)
+              }
+            }
+          }
+          const where = `${how}, seed ${seed}, Filter Offset ${offset}`
+          const asked = [[-photo.redX, -photo.redY], [0, 0], [-photo.blueX, -photo.blueY]]
+          for (let i = 0; i < 3; i++) {
+            t.within(`${where}, channel ${'rgb'[i]}: the spot's light over what it was`, light[i] / 0.6, 1, ROUNDING)
+            t.below(`${where}, channel ${'rgb'[i]}: how far the spot's middle is from where its filter lays it, pixels`, Math.hypot(across[i] / light[i] - asked[i][0], down[i] / light[i] - asked[i][1]), 1e-4)
+            t.below(`${where}, channel ${'rgb'[i]}: how far the filter stands aside, over Filter Offset`, Math.hypot(...asked[i]) / offset, 1 + ROUNDING)
+          }
+        }
+      }
+    }
+    t.above('how far apart two seeds\' red filters stand, over Filter Offset', Math.hypot(laid({ photoFringe: 1 }, 5).photo.redX - laid({ photoFringe: 1 }, 6).photo.redX, laid({ photoFringe: 1 }, 5).photo.redY - laid({ photoFringe: 1 }, 6).photo.redY), 0.1)
   })
 
   law('A picture drawn finer than the screen is brought down with its light: each pixel of the screen the mean of the light over it', t => {

@@ -20,7 +20,7 @@ A list only where there is something to hold; no line over 1 000 characters and 
 | a particle's light; what the composite adds | [scene/light.md](scene/light.md) | One shift of light; A particle's light adds; What the composite draws adds in light |
 | matter in orbit and its gas | [scene/orbit.md](scene/orbit.md) | Matter in orbit is a gas, whose collisions are its viscosity; Matter in orbit is lit as a disc's gas; Matter in orbit is born at its age; A disc's gas is what its hole holds |
 | the field born and made anew | [scene/birth.md](scene/birth.md) | What leaves the field is made anew; The field is born as the stream; Each draw of chance is a stream of its own |
-| the scene's places and sky; the nebula; the cosmic web; the primordial plasma | [scene/sky.md](scene/sky.md) | The scene's places and sky; The nebula; The cosmic web; The primordial plasma |
+| the scene's places and sky; the bright stars; the nebula; the cosmic web; the primordial plasma | [scene/sky.md](scene/sky.md) | The scene's places and sky; The bright stars; The nebula; The cosmic web; The primordial plasma |
 | a spiral galaxy: its arms, gas, dust, stars, its middle's light and a flash's front | [scene/galaxy.md](scene/galaxy.md) | Its passes hand the composite one layer; Its arms are a wave the matter passes through; The heights are nature's, the steps follow them; Its middle lights the dust, and dust stands between |
 | the zoom and pan | [scene/zoom.md](scene/zoom.md) | The zoom |
 | what stands in front of the holes (the front layers) | [scene/front.md](scene/front.md) | Sides; The band; The image; One draw for both layers; The composite |
@@ -48,4 +48,4 @@ A list only where there is something to hold; no line over 1 000 characters and 
 | its merger and waves | [scene/waves.md](scene/waves.md) | The merger; The spiral wave; Every gravitational wave |
 | a struck hole's ringing (Ringdown Clock, Wobble Size, Pitch and Length) | [scene/ringing.md](scene/ringing.md) | A struck hole rings in its tones |
 | the orbiting stars | [scene/orbiting_stars.md](scene/orbiting_stars.md) | Orbiting stars; Gravity is the Schwarzschild geodesic's; The spin; The second hole; Far Clock; Capture is at the horizon's sphere |
-| the finish (the bloom, the grade), Render Scale and Antialiasing | [scene/finish.md](scene/finish.md) | The finish: the bloom and the grade; The finish works in light; The bloom; The grade works on the light before the knee; The frame is cut to 8 bits once; The picture is put on the screen |
+| the finish (the bloom, the grade, a photograph's detector and filters), Render Scale and Antialiasing | [scene/finish.md](scene/finish.md) | The finish: the bloom and the grade; The finish works in light; A photograph's detector and filters; The bloom; The grade works on the light before the knee; The frame is cut to 8 bits once; The picture is put on the screen |

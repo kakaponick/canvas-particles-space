@@ -1,6 +1,6 @@
-# The finish: the bloom and the grade
+# The finish: the bloom, the grade and a photograph's noise
 
-The frame's last pass, gated: while Bloom (`bloom`) is above 0 or the grade is off neutral (`frame.grade.on`), the composite and the sheet draw into a half-float texture (unit 9), and `finish` in the renderer lays it on the screen through one program (`finishFragmentShaderSource`): halo, grade, grain, knee, dither. With neither, the frame goes straight to the screen, no pass and no texture bound.
+The frame's last pass, gated: while Bloom (`bloom`) is above 0, the grade is off neutral (`frame.grade.on`) or a photograph's noise or filters are on (`frame.photo.on`), the composite and the sheet draw into a half-float texture (unit 9), and `finish` in the renderer lays it on the screen through one program, `finishFragmentShaderSource` or its variant with the grain or the photograph: a photograph's filters, halo, its detector's noise, grade, grain, knee, dither. With none of the three, the frame goes straight to the screen, no pass and no texture bound.
 
 Changes with it:
 
@@ -16,6 +16,17 @@ A lens's scatter spreads light, a convolution of it, and a stop of exposure doub
 - A colour of the finish's settings is the screen's numbers, its light to the gamma: Bloom Color's and Tint's light multiply the light.
 
 Checked: `pnpm test`, the laws of `scripts/laws/finish.mjs`: the bright pass's and the finish's mains run in doubles and as a card rounds them; "The film's grain is laid after the lens's halo": a pixel's halo the same at Film Grain 0 and 0.5 within 3e-8 of the screen's numbers in a card's floats (0.13 with the grain laid before it), and the grain the finish lays, graded or not, the composite's at that pixel and second within 3e-8.
+
+## A photograph's detector and filters
+
+`layPhoto` (`film_look.ts`) turns Detector Noise, Read Noise and Filter Offset into `frame.photo`, and while Detector Noise or Filter Offset is above 0 (Read Noise alone switches nothing) the finish is `finishPhotoFragmentShaderSource`, the film's grain in it too, over all the scene draws.
+
+- **Filter Offset**: red and blue are read aside from green by one shift each over the whole frame (`lightAside`), red's Filter Offset long and blue's half to all of it, whose ways are the seed's. A place between texels is the mix of the light of the four round it, never of their numbers.
+- **The detector** counts after the halo, which the lens spreads before it, and before the grade, which a colourist lays on what was counted: Exposure lifts the noise with the light. White frees 1 / Detector Noise² electrons; a light's count swings by its own root, and Read Noise adds the same at every light, each colour its own draws (`detected`). The count is a normal draw about its root, squared: the mean is the light's and the spread the count's from about one electron up.
+- The draws are the pixel's, the seed's and the second's fraction's (`fract(u_time)`), as the film grain's are: one film draws the same bytes, each frame of a second has its own noise, and the next second repeats it.
+- The letterbox's bars take neither the noise nor the filters.
+
+Checked: the laws "A detector's noise is its count's root and its amplifier's error" and "Filters that stand aside move red and blue and keep their light" (`scripts/laws/finish.mjs`).
 
 ## The bloom
 

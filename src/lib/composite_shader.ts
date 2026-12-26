@@ -30,8 +30,8 @@ import { CAMERA_WAVE_GLSL, CAMERA_WAVE_VECTORS } from './camera_wave'
 import { SHIFT_GLSL } from './shift_light'
 import { MODERN_VERTEX } from './stroke_shaders'
 
-// The most stars a cell of the sky holds and the most rings of neighbouring cells a star is drawn from (the tops of Stars per Cell and Star
-// Neighbours): the composite shader's loops stop there
+// The most stars a cell of the sky holds (the top of Stars per Cell) and the most rings of neighbouring cells a star is drawn from:
+// the composite shader's loops stop there
 export const STARS_PER_CELL = 4
 export const STAR_RINGS = 2
 
