@@ -11,9 +11,12 @@
       "agent": "Claude Code (T3 Code)",
       "at": "2026-12-25",
       "did": "wrote the reel after a short of 3Blue1Brown: its beats retold, the pull back drawn by the scene over real stars and galaxies, places in space as a shape of the field, Andromeda flown past as the scene's own galaxy"
+    },
+    {
+      "model": "claude-opus-5-6",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-26",
+      "did": "took its sound out, the narration with it: the lines are read as subtitles"
     }
-  ],
-  "audio": {
-    "tenfold.json": "audio/tenfold.m4a"
-  }
+  ]
 }

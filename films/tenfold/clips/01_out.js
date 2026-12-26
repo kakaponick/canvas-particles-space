@@ -12,7 +12,7 @@
 // and as it lies, then 65 536 real galaxies, and last the slice, laid flat on the frame (places.py). The field is those
 // stars and galaxies: a shape of places in space ("points:"), measured in metres, so the frame's size alone zooms it, and
 // their light falls as the inverse square of their distance.
-//   node .claude/skills/space-scene/scripts/space.mjs preview films/tenfold/clips/01_out.js out.jpg - --input films/voice/tenfold_lines.json
+//   node .claude/skills/space-scene/scripts/space.mjs preview films/tenfold/clips/01_out.js out.jpg - --input <a file holding the reel's own `input`>
 /* global film, set, to, wait, shot, caption, draw, drive, mark, now, at, meanwhile, input, speak, powers */
 const LINES = {
   ten: 'Каждые три секунды мир в кадре становится в десять раз больше.',
@@ -227,13 +227,11 @@ const MOON = 3.844e8
 // The light that left the Earth as the film began: a ball c t in radius, which the camera is inside of until it is farther
 // out than the light. From then its edge is a ring, r / sqrt(1 - (r / d)^2) wide where the camera stands d away
 {
-  let from = 0
+  let from = 1 // it leaves the Earth ahead of the camera, which stands off it on the first frame
   while (C * from >= away(from) * 0.985) from += 1 / 120
   const to = 19.5
   const wide = t => { const r = C * t; const u = Math.min(r / away(t), 0.985); return r / Math.sqrt(1 - u * u) }
-  mark('overtaken')
   at(from, () => {
-    mark('ring')
     draw({
       kind: 'circle', center: { metres: ['x', 'y'] }, radius: 'r', color: LIGHT, width: 0.005, glow: 'g', opacity: 'o', fade: 0, least: 0.0022,
       values: {
@@ -396,10 +394,7 @@ const TIMES = ['быстрее света', 'в 10 раз быстрее све�
   dot(() => [0, 0], T.here - 0.4, END, 0.0055, HOME, { glow: 2.5 })
 }
 
-// The seconds the pace changes at, for the sound, whose tone falls as fast as the frame grows
-for (const [name, second] of Object.entries({ brakes: BRAKES, passes: PASSES, leaves: LEAVES, gathers: LEAVES + GATHERS, slows: SLOWS, lands: LANDS })) at(second, () => mark(name))
-
-// ---- the voice ----
+// ---- the words, read as subtitles ----
 for (const name of Object.keys(LINES)) at(T[name], () => say(name))
 shot('from the Earth to the last planet', () => wait(20))
 shot('nothing, and nothing', () => wait(T.first - now()))
