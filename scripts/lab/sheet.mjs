@@ -40,6 +40,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { SEED, frontOf } from './sheet_front.mjs'
 import { PAIR_TABLES, laidTable, layPairTable } from './sheet_tables.mjs'
 import { sceneOf } from '../laws/stand_in.mjs'
+import { threads as processors } from '../threads.mjs'
 
 const ANGLES = 256
 const RADII = 128
@@ -148,7 +149,7 @@ if (!isMainThread) {
 
 // The jobs shared out among the machine's threads less two, each a share of every table; each answer to onResult
 async function share (folder, jobs, options, onResult, said) {
-  const threads = Math.max(1, os.availableParallelism() - 2)
+  const threads = Math.max(1, processors() - 2)
   const started = Date.now()
   let answered = 0
   const every = Math.max(1, Math.round(jobs.length / 20))

@@ -78,6 +78,7 @@ import { fork } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { podFirst } from './pod_first.mjs'
+import { threads } from './threads.mjs'
 import { KEPT, heldAt, keep, keptFile, keptRun, openWork, readsOf, recordReads, subjectKeys, sweepKept, tellWork, workRead } from './laws_kept.mjs'
 
 // The subjects, a file of scripts/laws/ each by its name, in the order their laws are printed
@@ -346,7 +347,7 @@ function shareNow () {
       // A run that has just ended, or is writing its file
     }
   }
-  return Math.max(1, Math.floor((os.availableParallelism() - RESERVED - taken) / Math.max(sharing, 1)))
+  return Math.max(1, Math.floor((threads() - RESERVED - taken) / Math.max(sharing, 1)))
 }
 
 // Runs the `shares` (a law by its place in `order`, and its case) over the bundle in `folder`, in `jobs`

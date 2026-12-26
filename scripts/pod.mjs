@@ -63,7 +63,7 @@ import { fileURLToPath } from 'node:url'
 import { api, deletePod, get } from './drama3_pod.mjs'
 import { findFfmpeg } from './ffmpeg.mjs'
 import { alive } from './turn.mjs'
-import { ROOM, folder, isGone, isShared, jobAt, jobEver, keyFile, logJob, login, look, quoted, readJson, rootOf, slashes, sshOptions, standing, takePlace, tickets, waits } from './pod_queue.mjs'
+import { ROOM, TOLD_ROOM, folder, isGone, isShared, jobAt, jobEver, keyFile, logJob, login, look, quoted, readJson, rootOf, slashes, sshOptions, standing, takePlace, tickets, waits } from './pod_queue.mjs'
 import { addPod, allOf, endPod, giveYes, leftOf } from './pod_yes.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -351,8 +351,8 @@ async function down (words) {
 
 // ---- Working on it ----
 
-function ask (pod, command, timeout = 40e3) {
-  const heard = spawnSync('ssh', [...sshOptions(pod), login(pod), command], { encoding: 'utf8', timeout })
+function ask (pod, command, timeout = 40e3, input = '') {
+  const heard = spawnSync('ssh', [...sshOptions(pod), login(pod), command], { encoding: 'utf8', timeout, input })
   if (heard.status !== 0) throw new Error(`the pod does not answer: ${heard.error?.message ?? heard.stderr.trim()}`)
   return heard.stdout.trim()
 }
@@ -624,10 +624,18 @@ async function run (words) {
     const jobs = path.join(folder(pod.name), 'jobs')
     fs.mkdirSync(jobs, { recursive: true })
     fs.writeFileSync(path.join(jobs, `${id}.json`), JSON.stringify(job))
-    // Both go as base64: the ssh of Git for Windows takes backslashes for its own
-    const start = Buffer.from(`${inner}\necho $? > ${at}/code\n`).toString('base64')
+    const start = Buffer.from(`${TOLD_ROOM}\n${inner}\necho $? > ${at}/code\n`).toString('base64')
     try {
-      ask(pod, `mkdir -p ${at} && cd ${at} && echo ${script('pod_run.sh')} | base64 -d > run.sh && echo ${start} | base64 -d > start.sh && { setsid nohup bash start.sh > out 2>&1 < /dev/null & echo $! > pid; }`)
+      // By the standard input, both as base64: the ssh of Git for Windows cuts a command line past some 8 kB (a check of 145
+      // mirrors, each named) and ends well, with nothing started
+      const born = ask(pod, 'bash -s', 40e3, `mkdir -p ${at} && cd ${at} || exit 1
+base64 -d > run.sh <<< ${script('pod_run.sh')}
+base64 -d > start.sh <<< ${start}
+setsid nohup bash start.sh > out 2>&1 < /dev/null &
+echo $! > pid
+cat pid
+`)
+      if (!/^\d+$/.test(born)) throw new Error(`no process of the job was born: ${born}`)
     } catch {
       throw await isGone(pod) ? ended(pod, job) : lostLine(pod, job)
     }

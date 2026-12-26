@@ -60,8 +60,18 @@ export function standing () {
 export const sshOptions = pod => ['-p', String(pod.port), '-i', slashes(keyFile(pod.name)), '-o', 'IdentitiesOnly=yes', '-o', 'StrictHostKeyChecking=accept-new', '-o', `UserKnownHostsFile=${slashes(path.join(folder(pod.name), 'known_hosts'))}`, '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=4', '-o', 'LogLevel=ERROR']
 export const login = pod => `${pod.user ?? 'root'}@${pod.host}`
 export const rootOf = pod => pod.root ?? '/w'
-// The processors and the memory a pod may use, which nproc and free tell of its whole host
-export const ROOM = 'CPUS=$(awk \'$1 != "max" { print int($1 / $2 + 0.5) }\' /sys/fs/cgroup/cpu.max 2> /dev/null); CPUS=${CPUS:-$(nproc)}; GB=$(awk \'$1 != "max" { print int($1 / 1e9) }\' /sys/fs/cgroup/memory.max 2> /dev/null); GB=${GB:-$(free -g | awk \'NR == 2 { print $2 }\')}'
+// The processors and the memory a pod was given, as CPUS and GB: its cgroup's quota, by the second version's files or the
+// first's, where nproc and free tell of its whole host. A pod given 12 read as one of 128 and ran 126 processes of laws at
+// once: the quota then stops every process of the pod for most of each tenth of a second, its neighbours' drawing too
+export const ROOM = `G=/sys/fs/cgroup
+CPUS=$(awk '$1 != "max" { print int($1 / $2 + 0.5) }' $G/cpu.max 2> /dev/null)
+CPUS=\${CPUS:-$(paste $G/cpu/cpu.cfs_quota_us $G/cpu/cpu.cfs_period_us 2> /dev/null | awk '$1 > 0 { print int($1 / $2 + 0.5) }')}
+CPUS=\${CPUS:-$(nproc)}
+GB=$(cat $G/memory.max $G/memory/memory.limit_in_bytes 2> /dev/null | awk '$1 != "max" && $1 < 1e15 { print int($1 / 1e9); exit }')
+GB=\${GB:-$(free -g | awk 'NR == 2 { print $2 }')}`
+// What tells a job's programs of it: this repository's scripts (threads.mjs), Go's (esbuild) and Python's
+export const TOLD_ROOM = `${ROOM}
+export SPACE_CPUS=$CPUS GOMAXPROCS=$CPUS OMP_NUM_THREADS=$CPUS NUMBA_NUM_THREADS=$CPUS`
 
 // A job leads a process group (pod.mjs, run), by which the pod's own turn at the card says whose it is
 const LOOK = `${ROOM}
