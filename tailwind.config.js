@@ -3,7 +3,9 @@ export default {
   darkMode: ['class'],
   content: [
     './index.html',
-    './src/**/*.{js,ts,jsx,tsx}'
+    './src/**/*.{js,ts,jsx,tsx}',
+    // Tables of numbers, a megabyte: no class stands there, and a build looked for one in every number
+    '!./src/lib/*_table.ts'
   ],
   theme: {
     extend: {

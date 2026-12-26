@@ -775,7 +775,7 @@ async function run (words) {
   const { id } = job
   try {
     const at = `${rootOf(pod)}/jobs/${id}`
-    const env = [`POD_ROOT=${rootOf(pod)}`, `POD_BACK=${job.back.join(' ')}`, `SPACE_STREAM=${films.length > 0 ? 1 : 0}`, 'SPACE_HERE=1', `SPACE_BASE=${baseOf(top)}`]
+    const env = [`POD_ROOT=${rootOf(pod)}`, `POD_KIN=${standing().filter(one => one.id !== pod.id).map(one => one.id).join(' ')}`, `POD_BACK=${job.back.join(' ')}`, `SPACE_STREAM=${films.length > 0 ? 1 : 0}`, 'SPACE_HERE=1', `SPACE_BASE=${baseOf(top)}`]
     const inner = ['env', ...env, 'bash', `${at}/run.sh`, job.folder, commit, bare ? 'bare' : pageless ? 'packages' : 'page', ...line].map(quoted).join(' ')
     // Written before it runs: whoever looks at the pod reads there whose job it is. What runs it goes along, so a pod raised
     // from another checkout runs it as this one says

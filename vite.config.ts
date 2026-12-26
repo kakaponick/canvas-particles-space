@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { execFile } from 'child_process'
 import { createRequire } from 'module'
 import { pathToFileURL } from 'url'
 
@@ -100,16 +101,22 @@ const LENGTH_FILE = /\.(?:js|json)$/i
 // planned here by the page's own planners (scripts/film_lengths.mjs), so the list tells a length without the
 // page fetching a film. A film that does not plan has none, and the build goes on
 function filmLengths (): Plugin {
-  const read = async () => {
-    const { filmLengths: plan } = await import(pathToFileURL(path.resolve(__dirname, 'scripts/film_lengths.mjs')).href) as {
-      filmLengths: (root: string) => Promise<{ lengths: Record<string, number> }>
-    }
-    return (await plan(__dirname)).lengths
-  }
+  // By a process of its own, started with the build: planning every film takes the processor for seconds, in which this
+  // one reads the page's modules
+  const read = () => new Promise<string>((resolve, reject) => {
+    execFile(process.execPath, [path.resolve(__dirname, 'scripts/film_lengths.mjs'), '--json'], { encoding: 'utf8', windowsHide: true }, (error, told) => { if (error) reject(error); else resolve(told) })
+  })
+  let started: Promise<string> | null = null
   return {
     name: 'film-lengths',
     resolveId: id => id === FILM_LENGTHS ? `\0${FILM_LENGTHS}` : null,
-    load: async id => id === `\0${FILM_LENGTHS}` ? `export default ${JSON.stringify(await read())}` : null,
+    buildStart () {
+      if (this.meta.watchMode) return
+      started = read()
+      // It is told where the module is loaded
+      started.catch(() => {})
+    },
+    load: async id => id === `\0${FILM_LENGTHS}` ? `export default ${await (started ?? read())}` : null,
     // A film written or changed while the dev server runs tells its new length at once
     configureServer (server) {
       const refresh = (file: string) => {
@@ -191,9 +198,31 @@ function openingFilm (): Plugin {
   }
 }
 
+const ICONS = /\/lucide-react\/dist\/esm\/lucide-react\.js$/
+// The icon package is one module that names its 1 600 icons, a module each: a build read every one of them, two thirds of
+// all the modules it read, to drop all but the few dozen the page draws. Only those the sources import stay named in it
+function drawnIcons (): Plugin {
+  return {
+    name: 'drawn-icons',
+    apply: 'build',
+    enforce: 'pre',
+    transform (code, id) {
+      if (!ICONS.test(id)) return null
+      const drawn = new Set<string>()
+      for (const file of fs.readdirSync(path.resolve(__dirname, 'src'), { recursive: true, encoding: 'utf8' })) {
+        if (!/\.tsx?$/.test(file)) continue
+        for (const [, names] of fs.readFileSync(path.resolve(__dirname, 'src', file), 'utf8').matchAll(/import (?:type )?\{([^}]*)\} from 'lucide-react'/g)) {
+          for (const name of names.split(',')) drawn.add(name.trim().replace(/^type /, '').split(' as ')[0])
+        }
+      }
+      return { code: code.split('\n').filter(line => !/from '\.\/icons\//.test(line) && !line.startsWith('export { index') ? true : [...line.matchAll(/default as (\w+)/g)].some(([, name]) => drawn.has(name))).join('\n'), map: null }
+    }
+  }
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), describePage(), filmTimes(), filmLengths(), openingFilm()],
+  plugins: [react(), drawnIcons(), describePage(), filmTimes(), filmLengths(), openingFilm()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src')

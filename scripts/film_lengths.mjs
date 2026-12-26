@@ -4,6 +4,7 @@
 // virtual:film-lengths), and scripts/film_stills.mjs for the second a film's still is drawn at.
 //
 //   node scripts/film_lengths.mjs        every film's length, and the films that do not plan
+//   node scripts/film_lengths.mjs --json     the lengths alone, for the build
 //
 // A film that does not plan has no length here, and the list shows none: films.mjs check and the audit, in
 // pnpm lint, are what say why
@@ -79,7 +80,10 @@ export async function filmLengths (root) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   const { lengths, failed } = await filmLengths(root)
-  for (const [name, seconds] of Object.entries(lengths).sort((a, b) => a[0].localeCompare(b[0]))) console.log(`${String(seconds).padStart(8)} s  ${name}`)
-  for (const [name, why] of Object.entries(failed)) console.log(`      none  ${name}: ${why}`)
-  console.log(`film lengths: ${Object.keys(lengths).length} films planned, ${Object.keys(failed).length} without a length`)
+  if (process.argv[2] === '--json') process.stdout.write(JSON.stringify(lengths))
+  else {
+    for (const [name, seconds] of Object.entries(lengths).sort((a, b) => a[0].localeCompare(b[0]))) console.log(`${String(seconds).padStart(8)} s  ${name}`)
+    for (const [name, why] of Object.entries(failed)) console.log(`      none  ${name}: ${why}`)
+    console.log(`film lengths: ${Object.keys(lengths).length} films planned, ${Object.keys(failed).length} without a length`)
+  }
 }

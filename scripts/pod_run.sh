@@ -49,20 +49,39 @@ if [ "$NEEDS" != bare ]; then
   if [ ! -L node_modules ]; then rm -rf node_modules && ln -s "$M/node_modules" node_modules; fi
 fi
 
-# A page is built once for each state of what it is built from, and shared by the folders that hold that state
+# A page is built once for each state of what it is built from, and shared by the folders that hold that state and by the
+# pods that stand (POD_KIN, their ids): each serves what it built on its port 8080, without the files of public/, which
+# every checkout holds
 if [ "$NEEDS" = page ]; then
-  KEY=$(git ls-tree "$COMMIT" src public index.html vite.config.ts tsconfig.json package.json pnpm-lock.yaml films/opening scripts/film_lengths.mjs | sha1sum | cut -c1-16)
+  KEY=$(git ls-tree "$COMMIT" src public index.html vite.config.ts tailwind.config.js postcss.config.js tsconfig.json package.json pnpm-lock.yaml films/opening scripts/film_lengths.mjs | sha1sum | cut -c1-16)
   exec 8> "$W/dist/$KEY.lock"
   flock 8
   if [ ! -f "$W/dist/$KEY/index.html" ]; then
-    echo "pod: building the page"
-    # A build that was cut short left its half in a folder of its own, which this one empties
-    pnpm exec vite build --outDir "$W/dist/$KEY.new" --emptyOutDir > "$AT.log" 2>&1 || { tail -30 "$AT.log"; exit 92; }
-    mv "$W/dist/$KEY.new" "$W/dist/$KEY"
+    # A build that was cut short left its half in a folder of its own
+    NEW=$W/dist/$KEY.new
+    rm -rf "$NEW" "$NEW".*
+    ASKED=
+    for KIN in $POD_KIN; do
+      curl -sfm 20 --connect-timeout 3 -o "$NEW.$KIN" "https://$KIN-8080.proxy.runpod.net/page-$KEY.tgz" &
+      ASKED="$ASKED $KIN:$!"
+    done
+    for ONE in $ASKED; do
+      # Only an archive that came whole
+      if wait "${ONE#*:}" && [ ! -d "$NEW" ]; then
+        mkdir "$NEW" && cp -r public/. "$NEW/" && tar xzf "$NEW.${ONE%:*}" -C "$NEW" && echo "pod: the page was built on another pod" || rm -rf "$NEW"
+      fi
+      rm -f "$NEW.${ONE%:*}"
+    done
+    if [ ! -d "$NEW" ]; then
+      echo "pod: building the page"
+      pnpm exec vite build --outDir "$NEW" --emptyOutDir > "$AT.log" 2>&1 || { tail -30 "$AT.log"; exit 92; }
+      (cd "$NEW" && tar cz --exclude-from=<(cd "$AT/public" && find . -type f) -f "$W/pub/$KEY.part" . && mv "$W/pub/$KEY.part" "$W/pub/page-$KEY.tgz")
+    fi
+    mv "$NEW" "$W/dist/$KEY"
   fi
   exec 8>&-
   touch "$W/dist/$KEY"
-  find "$W/dist" -mindepth 1 -maxdepth 1 -type d -mmin +120 -exec rm -rf {} +
+  find "$W/dist" "$W/pub" -mindepth 1 -maxdepth 1 \( -type d -o -name 'page-*' \) -mmin +120 -exec rm -rf {} +
   export SPACE_DIST=$W/dist/$KEY
 fi
 
