@@ -34,7 +34,7 @@ them.
   for, hours and dollars named, as `pod-swarm` and `film-voice` say) and before a download
   over a gigabyte (a model, a dataset, a library's snapshots: the internet goes through a phone; its size
   named). A plan leaves such a fetch out and lists it, with its size, among what is left.
-- **Defects are fixed in the task**: a bug, a broken check, a reviewer's blocker or major found while making
+- **Defects are fixed in the task**: a bug, a red check, a reviewer's blocker or major found while making
   or changing something is fixed without asking (a rented machine excepted) and named in the report. A
   question, an audit or a review the operator asked for only reports.
 - **A simplification** of a law is whatever does short of nature's: a term left out, a closed form that holds
@@ -60,26 +60,27 @@ them.
 
 ## Delegating, and the queue's dispatcher
 
-The **dispatcher** is the agent the operator talks to; a **delegate** is an agent it sends, in a thread of its own or
+The **dispatcher** is the agent the operator talks to; a **delegate** is one it sends, in a thread of its own or
 not. A **piece** is what one delegate finishes alone: files no other changes, and a check that says it is done.
-Cutting, briefing, proving and landing pieces is `pod-swarm`'s (steps 1, 4, 5 and 6), with a pod or without.
+Cutting, briefing, proving and landing pieces is `pod-swarm`'s.
 
-- **Delegate a piece** that can run beside your own work, as many at once as "Agents at once" (`docs/checks.md`) says.
-- **The operator's interrupt stops your delegates** and their commands in line, not a job a pod runs: send each on,
-  told what to send again and what to `follow`.
+- **Delegate a piece** that can run beside your work, as many as "Agents at once" (`docs/checks.md`) says.
+- **The operator's interrupt stops your delegates** and their commands in line, not a pod's jobs: send each on, to
+  `pod.mjs wait` and resend the rest.
 - **Nothing is computed on this machine** (the operator, 26.12.2026): `space.mjs`, `pnpm test` and the scripts
   that draw send themselves to the rented pods' queue; every other check, a build and your own scripts are sent ("The
   shared pods" there). The dispatcher
   1. before its thread's first job, a delegate's too, runs `node scripts/queue.mjs up` and gives `preview_open`
      the address, `reuseExistingTab: false`;
   2. raises a shared pod a job needs (`pod.mjs up shared --again`); no yes left, asks the operator for one, and for
-     the next (`shared-2`) when `pod.mjs status` shows that a job would outlast the pod, or that on every
-     shared one two wait for the card or a place (`pod-swarm`, step 2);
-  3. asks for a pod of its own for a search of hundreds of stills or a long film;
-  4. ends its own thread's jobs nobody needs: on a pod by `pod.mjs stop <job>`, since a job outlives its command here,
-     in line by killing the command.
-- **Wait by the notice** of a background job or a delegate, not in a `sleep` loop. A delegate's jobs end before its
-  report.
+     the next (`shared-2`) when `pod.mjs status` shows a job that would outlast the pod, two waiting for a
+     place, or two at every shared card (`pod-swarm`, step 2);
+  3. asks for a pod of its own for hundreds of stills or a long film;
+  4. ends its thread's needless jobs: on a pod by `pod.mjs stop <job>`, in line by killing them.
+- **Wait by the tool** (the operator, 26.12.2026; a hook holds it): a pod's command runs in the foreground, `pod.mjs
+  wait` hears out one still at work, a notice tells a delegate's end; its jobs end first.
+- **A photograph is matched by `photo_match.mjs`, on a budget** (the operator, 26.12.2026): at OVER its best is put
+  back and reported.
 
 ## Checking a change
 

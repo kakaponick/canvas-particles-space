@@ -6,7 +6,7 @@
 //   node space.mjs describe [word] [--category <id>]
 //   node space.mjs check <film> [out.json]  |  check <film> <film> ...
 //   node space.mjs preview <film> <out.jpg> [seconds,seconds,...] [--vary <key>=<value>,<value>,... | --variants <file.json>]
-//   node space.mjs still <film> <out.jpg> <second> [width]   one frame as the render makes it, with no label,
+//   node space.mjs still <film> <out.jpg> <second> [width] [<film> <out.jpg> <second> [width]] ...   one frame as the render makes it, with no label,
 //                                                          or shrunk to width pixels
 //   node space.mjs render <film> <out.mp4> [medium|high|max] [audio file]
 //
@@ -15,10 +15,10 @@
 // check writes the JSON a script comes to when it is given a place.
 // What it prints is read whole or sent to a file: piped into head, a run dies as the pipe closes, before it draws.
 // Several jobs of one command may follow one another on one line (check a.js b.js, preview a.js a.jpg -
-// b.js b.jpg -); the browser is then started once, where each call starts its own (about a second), but
-// each job still takes the machine's turn by itself, and other agents' drawing comes between them: the
-// seconds to read go into one preview's list, and only a frame wanted at full size is a job of its own. One
-// line holds one command word: two commands, or two stills, are two calls. A seconds list of "-" leaves the choice of
+// b.js b.jpg -, still a.json a.jpg 1 b.json b.jpg 1): one place on a pod and one browser serve them all, where
+// every further call costs a place and a browser of its own. Each job takes the card's turn by itself, and other agents' drawing comes
+// between them: the seconds to read go into one preview's list, and only a frame wanted at full size is a still. One
+// line holds one command word. A seconds list of "-" leaves the choice of
 // frames to the film: a frame of each shot, or nine spread over it. A preview prints the timeline a check
 // does, so a film about to be previewed needs no check of its own. A script and one .json film on a line read
 // as `check <film> [out.json]` and write the script's JSON over that file: check them in two calls.
@@ -54,7 +54,7 @@ const USAGE = [
   'node space.mjs describe [word] [--category <id>]',
   'node space.mjs check <film.json|film.js> [out.json]  |  check <film> <film> ...',
   'node space.mjs preview <film.json|film.js> <out.jpg> [seconds,seconds,...] [--vary <key>=<value>,<value>,... | --variants <file.json>]',
-  'node space.mjs still <film.json|film.js> <out.jpg> <second> [width]',
+  'node space.mjs still <film.json|film.js> <out.jpg> <second> [width] [<film> <out.jpg> <second> [width]] ...',
   'node space.mjs render <film.json|film.js> <out.mp4> [medium|high|max] [audio file]',
   'and --input <file.json> for what a script reads as input'
 ].join('\n')

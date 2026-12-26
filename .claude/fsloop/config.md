@@ -16,7 +16,7 @@ every other placeholder is the skill's.
 | test, one file | `node scripts/laws.mjs --subject <name>` — a file of `scripts/laws/` without `.mjs`; `node scripts/laws.mjs <words>` runs the laws whose sentence holds the words |
 | unit tests | `node scripts/laws.mjs --subject <name>,<name>` — the subjects `git grep -lE '\bm\.<module>\b' -- scripts/laws scripts/mirrors/rows.mjs` finds for each changed module of `src/lib/` and for `particle_store`: a file that `SUBJECTS` of `scripts/laws.mjs` lists is its own subject, `rows.mjs` is `mirrors`; a module left with no subject is reached by the suite alone |
 | guards | the lint command |
-| suite | `pnpm test` — in the background: it outlasts a foreground call |
+| suite | `pnpm test` |
 | build | `node scripts/pod.mjs run --pod shared --no-page -- pnpm build` — proves that it builds; no `dist/` comes back |
 | migrate | none — no database |
 | worker | none — a static page with no server of its own |
@@ -45,9 +45,9 @@ not name.
 - The tree goes over as it stands when its place comes: leave it unedited while the line says `waiting for a place`.
 - Exit 3: no verdict on the change, since no pod took the command or its pod ended in the middle. With no shared pod up,
   raise one by `withsecret RUN_POD -- node scripts/pod.mjs up shared --again` and send the command again. `up already` from
-  it: another agent raises the pod, so send yours once `node scripts/pod.mjs status` names it. `nothing is left of a yes`,
+  it: another agent raises the pod, so send yours, which waits for it. `nothing is left of a yes`,
   or `up` itself ending with 3 (no card came free): the step is OPEN, and a new yes is the operator's to give.
-- Exit 75: the connection was lost and the job may still run: `node scripts/pod.mjs follow <job>` takes it up.
+- Exit 75: the connection was lost and the job may still run: `node scripts/pod.mjs wait` takes it up.
 
 ## Landing
 

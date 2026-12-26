@@ -1,6 +1,8 @@
 {
   "env": {
-    "POSTIZ_API_URL": "https://postiz.xn--c6t.net/api"
+    "POSTIZ_API_URL": "https://postiz.xn--c6t.net/api",
+    "BASH_DEFAULT_TIMEOUT_MS": "600000",
+    "BASH_MAX_TIMEOUT_MS": "3600000"
   },
   "skillOverrides": {
     "evolve": "off",
@@ -38,6 +40,17 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/earlier_films.mjs\"",
+            "shell": "bash",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/waiting.mjs\"",
             "shell": "bash",
             "timeout": 10
           }

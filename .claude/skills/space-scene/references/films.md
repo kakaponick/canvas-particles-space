@@ -147,7 +147,8 @@ the site the film is silent all the same (`CLAUDE.md`, "Films").
   jobs: with seconds given the jobs follow each other bare (`preview a.js a.jpg 1,2 b.js b.jpg 3,4`). A drawing call queues behind the other agents' drawings and says when its wait
   begins and ends: read its output whole. After a fix, preview again only the films and seconds that
   changed.
-- A look matched to a reference is judged with a still beside the reference, fixing what differs; a
+- A look matched to a reference is judged with a still beside the reference, fixing what differs; to a photograph,
+  by `scripts/photo_match.mjs`, its header read first; a
   reviewer's note on looks is taken when it moves the still toward the reference (reviewers judging tiles
   drift from round to round).
 - With no `dist/` (a cloud session with no package registry), a change to `films/` alone is checked by

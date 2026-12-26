@@ -14,8 +14,8 @@
 //                                                on the same build: a run cut short in a long queue goes on from there
 //
 // A frame is a still of a film of 3 s at 640x360, drawn at 2 s through the space server (mcp/space_mcp.mjs,
-// for which this script holds the machine's turn itself, TURN_MS of stills at a time and then behind whoever waits:
-// start it in the background) on a shared pod (pod_first.mjs); one seed draws the
+// for which this script holds the machine's turn itself, TURN_MS of stills at a time and then behind whoever waits)
+// on a shared pod (pod_first.mjs); one seed draws the
 // same bytes every time, so two frames are compared by the hash of the JPEG the server returns. A JPEG at 0.9
 // can round a difference of a level or two in a smooth region away: a shut gate is held to "no difference
 // the eye could find", which is what an agent told `inert` needs.

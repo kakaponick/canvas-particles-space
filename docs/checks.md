@@ -132,10 +132,10 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   piece comes to this machine only for `lab.mjs hlsl`.
 - **The shared pods**: the rented pods named `shared`, `shared-2`, ... draw for every thread of this project through one
   queue (`scripts/pod_queue.mjs`), and count for it: this machine computes nothing but `lab.mjs hlsl`, whose compiler is
-  Windows' own.
+  Windows' own, and the scores of `photo_match.mjs`, whose budget is kept here.
   - A script that draws, and `pnpm test`, sends itself there, called plainly from the checkout's root. The header of
     `scripts/pod_first.mjs` says what its line may name, how a file it reads goes along, and which exit codes are no
-    check's answer. A piece with a pod of its own (`pod-swarm`) names it: `pod.mjs run --pod <pod> -- <command>`.
+    check's answer. A piece with a pod of its own (`pod-swarm`) names it: `SPACE_POD=<pod>` before the command.
   - Every other check (`step_pair.mjs`, `step_hash.mjs`, the audit, lint, a build) and a script of your own are sent by
     hand: `node scripts/pod.mjs run --pod shared --no-page -- <command>`, without `--no-page` for one that draws the page.
     Its header says what comes back: a build there proves that it builds and leaves no `dist/` here.
@@ -146,6 +146,10 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
     cuts by `node scripts/pod_film.mjs <reel.json> <out.mp4> --pods <pod>`, its parts side by side; any other by `node
     scripts/pod.mjs run --pod <pod> -- node .claude/skills/space-scene/scripts/space.mjs render <film> <out.mp4>`.
   - Two runs held against each other, by bytes or by seconds, are drawn on one pod, one after the other.
+  - A batch is sent whole, side by side in one call: the next free place goes to the checkout that holds the fewest
+    (`scripts/pod_queue.mjs`), so another's first command goes before the rest of yours. A place once taken is held to its
+    end, so laws and other runs of minutes go no more at once than "Agents at once" says. Stills go several to a
+    `space.mjs` line (its header), a line for each shared pod that is up.
   - With no shared pod up a script that draws ends with 3: whoever needs it, a delegate too, raises it (`withsecret
     RUN_POD -- node scripts/pod.mjs up shared --again`), and with no yes left the dispatcher asks for one (CLAUDE.md,
     "Delegating, and the queue's dispatcher"); the work waits for it. `down shared` and `down --all`

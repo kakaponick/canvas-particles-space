@@ -7,9 +7,8 @@
 // junction, then `git worktree remove --force` and `git branch -d` of its branch, which git refuses while
 // the branch is not merged. Run it from the main checkout or any other worktree but the one it drops.
 // Windows removes no folder a process stands in, and an agent whose T3 thread was made in the worktree stands
-// in it while its session lives: drop that one last; git forgets it and the removal throws before the
-// branch, so `git branch -d <branch>` follows from the main checkout, and the empty folder stays until the
-// session ends.
+// in it while its session lives: git forgets the worktree, its branch goes, and the empty folder stays until the
+// session ends, as this says.
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
@@ -49,8 +48,13 @@ function drop (given) {
     }
   }
   removeTree(path.join(tree, 'node_modules'))
-  git('worktree', 'remove', '--force', tree)
-  console.log(`removed ${tree}`)
+  try {
+    git('worktree', 'remove', '--force', tree)
+    console.log(`removed ${tree}`)
+  } catch (error) {
+    if (git('worktree', 'list', '--porcelain').split('\n').some(line => line.startsWith('worktree ') && path.resolve(line.slice(9)) === tree)) throw error
+    console.log(`git has forgotten ${tree}; its folder, empty, stays until the process that stands in it leaves`)
+  }
   if (!branch) return
   try {
     git('branch', '-d', branch)

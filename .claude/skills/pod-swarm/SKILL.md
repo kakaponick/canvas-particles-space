@@ -34,7 +34,7 @@ Write the pieces down, each with the files it changes, the check that says it is
   land it (step 6).
 - A piece that needs another's result waits for it, in a second round.
 - One computation over a range (a grid, seeds, a sweep of a knob) needs no delegates: cut the range, start each part
-  yourself in the background with `run --pod <pod>`, one a pod.
+  yourself with `run --pod <pod>`, one a pod, side by side in one call.
 - A pod carries up to three pieces: they compute side by side and take turns at its card. A piece that runs every law
   over and over has a pod to itself.
 - With no shared pod up, add a pod named `landing` to the plan: `land.mjs` runs a landing's checks on it, else on a
@@ -70,9 +70,9 @@ a pod that is up, whose last moment its output tells, or waits for one.
 ## 4. Hand out the pieces
 
 One delegate a piece, all started in one message, each in a worktree of its own (`delegate_task` with `isolation:
-"worktree"`; without T3 the Agent tool with `isolation: "worktree"`, whose branch may start behind master). The brief,
-where a piece with no pod of its own has, for the two paragraphs on the pod, `Your commands go to the shared pods:
-docs/checks.md, "The shared pods".`:
+"worktree"`; without T3 the Agent tool with `isolation: "worktree"`, whose branch may start behind master). The brief;
+for a piece with no pod of its own the paragraph `Your pod is` becomes `Your commands go to the shared pods:
+docs/checks.md, "The shared pods".`, and the others stay:
 
 ```
 <The piece's goal, and the check that says it is done.>
@@ -81,28 +81,30 @@ Start with `git merge --ff-only <commit>`, which `git log -1` then shows, and `p
 Your lines in the lists of scripts/laws.mjs, docs/checks.md, knobs.md and craft/start.md are a last commit of their own;
 name it in your report.
 
-A command sent to a pod is left in the background, and its notice is the only wait: `run` and `follow` end by
-themselves. `ended with <code>` and `was killed` are the command's end, and of a killed one nothing comes back. Exit
-code 75 is a lost connection, the job maybe still running: `follow <job>`. Exit code 3 is that nothing came of it: send
-it again.
+A command sent to a pod runs in the foreground to its end. Before your first one read `node scripts/pod.mjs --help`: how
+several go in one call, what a call that was cut leaves at work, what the exit codes 3 and 75 ask of you, what goes over
+and what comes back. Edit nothing while one says `waiting for a place`: the tree goes as the place comes.
 
-Your pod is <pod>, up until <hh:mm> МСК. From your worktree's root, in the background:
-  node scripts/pod.mjs run --pod <pod> [--no-page | --bare] [--detach] -- <command>
-Every command of the piece goes by that line, `pnpm test` and the scripts that draw too: called plainly, they go to a
-shared pod. `pod.mjs --help` says what goes over and what comes back. --detach is for a command longer than your
-background task may run; `follow` it in the background at once, to its end: what it wrote goes with the pod, ten minutes
-after the job ends. Prove the piece there as you write it: laws, lint, builds, shaders, mirrors, tracers, references.
-Nothing of the piece is computed on this machine but `lab.mjs hlsl`.
-A pod ends after five minutes without a command. If `run` says yours has ended, says no pod is up or names other pods,
-raise it once your next command is ready, in the background:
+Your pod is <pod>, up until <hh:mm> МСК. SPACE_POD=<pod> before each command, from your worktree's root, sends it there:
+  SPACE_POD=<pod> node scripts/pod.mjs run [--no-page | --bare] [--detach] -- <command>
+  SPACE_POD=<pod> pnpm test        so every script that sends itself: space.mjs, lab.mjs, gates.mjs, photo_match.mjs fit
+Without it they go to a shared pod. A pod ends after five minutes without a command. If `run` says yours has ended, says
+no pod is up or names other pods, raise it once your next command is ready, in the background, since it may look for a
+card for fifteen minutes, and send the command at once, which waits for the pod:
   withsecret RUN_POD -- node scripts/pod.mjs up <pod> --again
-`up already` means another delegate has raised it: send your command again in two minutes. It spends what is left of the
-operator's yes and no more; I raise and end pods in every other way. If nothing is left of the yes, no card comes, or
-`run` cannot reach yours twice, commit, end your turn and make that your first line: the work moves neither here nor to
-another pod by itself. Secrets stay on this machine.
+`up already` means another delegate has raised it or is raising it: your command waits all the same. It spends what is
+left of the operator's yes and no more; I raise and end pods in every other way. If nothing is left of the yes, no card
+comes, or `run` cannot reach yours twice, commit, end your turn and make that your first line: the work moves neither
+here nor to another pod by itself.
+
+Prove the piece on a pod as you write it: laws, lint, builds, shaders, mirrors, tracers, references. Nothing of it is
+computed on this machine but `lab.mjs hlsl` and the scores of `photo_match.mjs`. Secrets stay on this machine.
 Commit on your branch; I land it. Report the numbers that prove the piece, the stills to look at by path, and what of
 the tool failed, as it printed it.
 ```
+
+A piece that matches a look to a photograph names in its brief the photographs, the distance that is its goal, and this
+line: `Match it by scripts/photo_match.mjs, its header read first; done at the goal or at OVER, whichever comes first.`
 
 Done when every piece has a running delegate, and its task, pod and worktree are written beside it.
 
@@ -111,14 +113,19 @@ Done when every piece has a running delegate, and its task, pod and worktree are
 What changes under a running delegate reaches it only from you, so every one that runs is told the moment you know:
 - **a new word of the operator**, quoted whole with its time, and sent to the other threads it concerns too; a standing
   one is landed in CLAUDE.md as well;
-- **a tool mended on master** (`pod.mjs`, `land.mjs`, a check), by its commit: a delegate runs its own worktree's copy
-  until it commits its work and runs `git rebase master`, no command of its waiting for a place meanwhile.
+- **a tool mended on master** (`land.mjs`, a check), by its commit: a delegate runs its own worktree's copy until it
+  commits its work and runs `git rebase master`, no command of its waiting for a place meanwhile. `pod.mjs` needs
+  no word: it runs as master holds it.
 
 A delegate's end wakes you. Hold its numbers against the check of step 1 and look at its stills yourself, at once; a
-piece that falls short, or whose job still runs, goes back to its delegate. `down <pod>` as soon as every piece on it is
-proved and every job of it followed; a shared pod stays up until the operator's word or its own end. `node
-scripts/pod.mjs status` names the jobs nobody followed, and answers the operator's "what is going on" with the jobs
-running and the dollars so far.
+piece that falls short, or whose job still runs, goes back to its delegate. A piece matched to a
+photograph goes back once: give it passes first (in its worktree, `node scripts/photo_match.mjs more <photo> 4 "<why>"`),
+then one message with all that you, and any review you ordered, found. A difference of look found after that is named in
+the report; a defect is fixed all the same.
+
+`down <pod>` as soon as every piece on it is proved and every job of it followed; a shared pod stays up until the
+operator's word or its own end. `node scripts/pod.mjs status` names the jobs nobody followed, and answers the operator's
+"what is going on" with the jobs running and the dollars so far.
 
 A pod that ended by itself is raised by `up <pod> --again` by whoever has the next command for it, its delegate or you,
 and its lost jobs are run again. With nothing left of the yes its piece is named as not finished.
@@ -132,7 +139,7 @@ new word and mended tool.
    left: 0 of those`. Anything else is the first line of your answer: the pod's id, and that it is to be deleted in
    Runpod's console now. A shared one left up is named in the report with its last moment.
 2. Land the common part first, then the pieces one after another (`node scripts/land.mjs --drop`, from each piece's
-   worktree), each piece rid of the common commit by `git rebase --onto master <common commit>`, whose hash `git log
+   worktree, in the background, since its wait and its checks may outlast a call), each piece rid of the common commit by `git rebase --onto master <common commit>`, whose hash `git log
    master..HEAD` shows there, before its commits are folded: in a shared list that conflicts, master's text stays and
    the piece's lines are added to it. Then `down landing`, unless `land.mjs who` names another's.
 3. Report: the pieces, each with its result; the pods, each with card, cloud, $/h, minutes and dollars (one that got no

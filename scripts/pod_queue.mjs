@@ -4,6 +4,10 @@
 // fewest stand for the card. It is given to a pod only then, so a pod that is slow, or gone, holds nobody. At the pod
 // its drawing takes turns at the card with the others' there (turn.mjs, the pod's own).
 //
+// Next in the line is the checkout that holds the fewest places, and among its commands, or checkouts that hold as many,
+// the one that asked first: an agent that sends ten commands at once leaves the next place to one that sends its first.
+// Whoever has waited AGED_MS goes by the moment it asked, so nobody waits behind newcomers for long.
+//
 // A place is what one command may count on: a card draws one job at a time, while the others install, build the page or
 // count, so a pod has a place for each 2.5 processors and 8 GB it was given, 2 at least and 12 at most.
 //
@@ -35,6 +39,8 @@ const FIRST_POLL_MS = 3000
 // A pod answers in two seconds, one that is gone never: the wait for it is every waiter's
 const ANSWER_MS = 10e3
 const NEXT_POLL_MS = 250
+// How long a wait goes by whose turn it is, and not by who asked first
+const AGED_MS = 2 * 60e3
 // What a pod said of itself serves whoever is first in the line for this long: an answer takes two seconds, and seven
 // commands sent at once waited for one after another
 const SAID_MS = 5000
@@ -112,7 +118,20 @@ export const look = (pod, { keep } = {}) => new Promise(resolve => {
   })
 })
 // What this machine wrote of a job as it started it (pod.mjs, run)
-export const jobsAt = pod => { try { return fs.readdirSync(path.join(folder(pod.name), 'jobs')).map(file => readJson(path.join(folder(pod.name), 'jobs', file))).filter(Boolean) } catch { return [] } }
+// A job heard to its end changes no more, so its file is read once: a pod's folder holds hundreds
+const heardOnce = new Map()
+export function jobsAt (pod) {
+  const dir = path.join(folder(pod.name), 'jobs')
+  let names = []
+  try { names = fs.readdirSync(dir) } catch { return [] }
+  return names.map(name => {
+    const file = path.join(dir, name)
+    if (heardOnce.has(file)) return heardOnce.get(file)
+    const job = readJson(file)
+    if (job?.followed) heardOnce.set(file, job)
+    return job
+  }).filter(Boolean)
+}
 // The jobs this checkout sent in the last hours whose end nobody has heard
 export const runningFrom = top => standing().flatMap(jobsAt).filter(job => job.top === top && !job.followed && Date.now() - job.began < 3 * 3600e3).map(job => job.id)
 export const jobAt = (pod, id) => readJson(path.join(folder(pod.name), 'jobs', `${id}.json`))
@@ -171,6 +190,51 @@ export function tickets (say = () => {}) {
   })
 }
 
+// The places each checkout holds: its commands at work, by what this machine started and has not heard the end of (one sent
+// with --detach has no client, and holds its place while its pod names it no ended job), and those on their way
+function held (all) {
+  const places = new Map()
+  const add = top => places.set(top, (places.get(top) ?? 0) + 1)
+  for (const pod of standing().filter(one => isShared(one.name))) {
+    const ended = new Set(readJson(path.join(folder(pod.name), 'said.json'))?.told.ended)
+    for (const job of jobsAt(pod)) if (!job.followed && job.began >= pod.created && !ended.has(job.id)) add(job.top)
+  }
+  for (const one of all) if (one.pod) add(one.top)
+  return places
+}
+// Those of the tickets that wait, the next one first
+export function inTurn (all) {
+  const places = held(all)
+  const now = Date.now()
+  const aged = one => now - one.asked > AGED_MS
+  return all.filter(one => !one.pod).sort((a, b) => aged(b) - aged(a) || (aged(a) ? 0 : (places.get(a.top) ?? 0) - (places.get(b.top) ?? 0)) || (a.name < b.name ? -1 : 1))
+}
+
+// How long a line like this one runs, seconds: the median of the last day's of its script and the script's word, else of
+// its script. Undefined where none was run
+let usual = null
+function usually (line) {
+  const kinds = words => {
+    const at = words.findIndex(word => !/^(node|env|bash|-.*|\w+=.*)$/.test(word))
+    const script = (words[at] ?? '').split('/').at(-1)
+    return [`${script} ${words[at + 1] ?? ''}`, script]
+  }
+  if (!usual) {
+    usual = new Map()
+    for (const one of podsLog(Date.now() - 24 * 3600e3)) {
+      for (const kind of kinds(one.what.split(' '))) usual.set(kind, [...usual.get(kind) ?? [], (Date.parse(one.ended) - Date.parse(one.began)) / 1000])
+    }
+  }
+  const those = kinds(line).map(kind => usual.get(kind)).find(Boolean)?.sort((a, b) => a - b)
+  return those?.[those.length >> 1]
+}
+// When the next place comes, as words: by how long the commands at work usually run. Empty where nothing tells it
+export function expected (said) {
+  const left = said.filter(one => one.told && isShared(one.pod.name)).flatMap(one => one.told.running)
+    .map(({ job }) => job ? (usually(job.line) ?? NaN) - (Date.now() - job.began) / 1000 : NaN).filter(seconds => seconds > 0)
+  return left.length > 0 ? `; a place in about ${Math.max(1, Math.round(Math.min(...left)))} s` : ''
+}
+
 // How many on a pod draw, wait for its card or are on their way to: a card draws one at a time, however many places there are
 const atCard = ({ told, coming }) => told.running.filter(({ doing, job }) => doing !== 'works' || job?.draws).length + coming.filter(one => one.draws).length
 
@@ -196,8 +260,11 @@ export async function takePlace (mine, say = text => console.error(text), but = 
   let told = false
   let heard = null
   for (;;) {
-    const before = tickets(say).filter(one => one.name < name)
-    const first = !before.some(one => !one.pod)
+    const all = tickets(say)
+    const line = inTurn(all)
+    // The place of one whose own ticket is not written yet is its last
+    const ahead = line.findIndex(one => one.name === name)
+    const first = ahead === 0 || line.length === 0
     let taken = null
     if (first) {
       const up = pods()
@@ -221,7 +288,7 @@ export async function takePlace (mine, say = text => console.error(text), but = 
       const free = said.filter(one => one.told).map(one => {
         // A command whose process has started there stands among those running, its ticket not yet given back: a job's name
         // ends in the process that sent it (pod.mjs, run)
-        const coming = before.filter(other => other.pod === one.pod.name && !one.told.running.some(({ id }) => id.endsWith(other.pid.toString(36))))
+        const coming = all.filter(other => other.name !== name && other.pod === one.pod.name && !one.told.running.some(({ id }) => id.endsWith(other.pid.toString(36))))
         return { ...one, coming, free: one.told.places - one.told.running.length - coming.length }
       }).filter(one => one.free > 0).sort((a, b) => (mine.draws ? atCard(a) - atCard(b) : 0) || b.free - a.free || b.pod.until - a.pod.until)
       if (free.length > 0) {
@@ -229,9 +296,9 @@ export async function takePlace (mine, say = text => console.error(text), but = 
         if (told) say(`the place came after ${((Date.now() - asked) / 1000).toFixed(1)} s, on ${free[0].pod.name}`)
         return { ...free[0], asked, drop }
       }
-      taken = said.map(one => one.told ? `${one.pod.name} has all ${one.told.places} places taken` : `${one.pod.name} is not heard`).join(', ')
+      taken = said.map(one => one.told ? `${one.pod.name} has all ${one.told.places} places taken` : `${one.pod.name} is not heard`).join(', ') + expected(said)
     }
-    if (!told) say(`waiting for a place on the shared pods: ${taken || `${before.filter(one => !one.pod).length} before this one`}`)
+    if (!told) say(`waiting for a place on the shared pods: ${taken || `${ahead < 0 ? line.length : ahead} before this one`}`)
     told = true
     await sleep(first ? FIRST_POLL_MS : NEXT_POLL_MS)
   }

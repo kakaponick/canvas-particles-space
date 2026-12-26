@@ -797,19 +797,14 @@ async function land ({ drop }) {
   } finally {
     ticket.drop()
   }
-  if (drop && record.landed) dropTree(main, branch)
+  if (drop && record.landed) dropTree(main)
 }
 
-function dropTree (main, branch) {
+function dropTree (main) {
   process.chdir(main)
   const dropped = spawnSync(process.execPath, [path.join(main, 'scripts', 'worktree.mjs'), 'drop', root], { cwd: main, encoding: 'utf8' })
   process.stdout.write(`${dropped.stdout}${dropped.stderr}`)
-  if (dropped.status === 0) return
-  // Windows removes no folder a live process stands in, as the agent's own shell stands in its worktree
-  const deleted = tryGit(['branch', '-d', branch], main)
-  console.log(deleted.status === 0
-    ? `deleted branch ${branch}; the folder ${root} stays until the process standing in it leaves (worktree.mjs)`
-    : `the worktree was not dropped: drop it from the main checkout with node scripts/worktree.mjs drop ${root}`)
+  if (dropped.status !== 0) console.log(`the worktree was not dropped: drop it from the main checkout with node scripts/worktree.mjs drop ${root}`)
 }
 
 // --- The words that read ---

@@ -3,7 +3,7 @@
 //
 //   podFirst(import.meta.url)          before the script takes the turn or looks for a built page
 //
-// The script is run again on a shared pod with the same words, from the working tree as it stands when its place comes, and
+// The script is run again on a shared pod, or on the one SPACE_POD names, with the same words, from the working tree as it stands when its place comes, and
 // this process ends with its code. Two codes are not the script's: 3, nothing was drawn (no shared pod is up or answers, it
 // ended in the middle, or the line cannot go there; the message says which and what to do), and 75, the connection was lost
 // and the job may still run (the message says how to take it up).
@@ -48,15 +48,16 @@ export function podFirst (script, { page = true, back = [], tied } = {}) {
   const words = process.argv.slice(2).map(word => path.isAbsolute(word) ? path.relative(ROOT, word) || '.' : word)
   const outside = words.find(word => path.isAbsolute(word) || /^\.\.([\\/]|$)/.test(word))
   if (outside) refuse(`${outside} lies outside the checkout, whose files alone go to a pod: put it in scratch/`)
-  const unsent = words.find(isIgnoredFolder)
+  // A folder the script writes into may stand here from the run before
+  const unsent = words.find(word => !back.includes(word) && isIgnoredFolder(word))
   if (unsent) refuse(`${unsent} is a folder git ignores, which is not sent: name its files`)
   const extra = (process.env.SPACE_POD_WITH ?? '').split(',').filter(Boolean)
   const { status, error } = spawnSync(process.execPath, [
-    path.join(HERE, 'pod.mjs'), 'run', '--pod', 'shared', ...(page ? [] : ['--no-page']),
+    path.join(HERE, 'pod.mjs'), 'run', '--pod', process.env.SPACE_POD ?? 'shared', ...(page ? [] : ['--no-page']),
     ...back.flatMap(one => ['--back', one]), ...extra.flatMap(one => ['--with', one]),
     '--', 'node', slashes(path.relative(ROOT, fileURLToPath(script))), ...words
   ], { stdio: 'inherit' })
   if (error) throw error
-  if (status === NOTHING) refuse('no shared pod took it. Raise one while its yes lasts: `withsecret RUN_POD -- node scripts/pod.mjs up shared --again`; with no yes left the agent the operator talks to asks for one (the pod-swarm skill, steps 2 and 3); then run this again')
+  if (status === NOTHING) refuse(process.env.SPACE_POD ? `${process.env.SPACE_POD} did not take it (the line above says why)` : 'no shared pod took it. Raise one while its yes lasts: `withsecret RUN_POD -- node scripts/pod.mjs up shared --again`; with no yes left the agent the operator talks to asks for one (the pod-swarm skill, steps 2 and 3); then run this again')
   process.exit(status ?? 1)
 }

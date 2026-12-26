@@ -1,9 +1,24 @@
 // How far a picture of the scene is from a photograph, in numbers, and a search of knobs for the least distance.
 //
-//   node scripts/photo_match.mjs score <picture> <photo> [--crop x,y,w,h] [--photo-crop x,y,w,h]
+//   node scripts/photo_match.mjs score <picture> <photo> --film <film> [--crop x,y,w,h] [--photo-crop x,y,w,h]
+//   node scripts/photo_match.mjs check <picture> <photo> [--crop ...] [--photo-crop ...]
+//   node scripts/photo_match.mjs passes
 //   node scripts/photo_match.mjs pair <picture> <photo> <out.jpg> [--crop ...] [--photo-crop ...]
 //   node scripts/photo_match.mjs fit <film.json> <photo> --at <second> --knobs <key>[:<from>:<to>],... [--rounds 12]
 //        [--each 12] [--photo-crop ...] [--out scratch/fit]
+//   node scripts/photo_match.mjs more <photo> <passes> "<why>"
+//
+// A photograph has a budget of passes. A pass is one picture scored against it, or one whole `fit`, so a sweep of a knob is
+// a `fit`. The passes end at the distance the work was given for its goal, after PASSES of them, or once DRY in a row came
+// no nearer than the best before them by NEARER (the constants below). From then on the tool says OVER, and `score` and
+// `fit` of a new picture end with the code OVER. Each pass is kept in scratch/photo_match: its picture, its numbers, its
+// film (--film, the film the picture was drawn from) and the code it was drawn by, as a commit no branch holds.
+// At the end the best is put back by edits: `git diff <commit> -- src` shows them, since a checkout of src would undo what
+// landed meanwhile, and its kept film is laid over yours. `check` proves it (whether a picture stands where the best did;
+// no pass, so it serves after a rebase and another's change too), and it is reported with its distance and with what the
+// eye still finds in it; one that `fell` with the passes over is reported so. `more` gives passes anew, once a photograph,
+// by the word of whoever handed the work out. All of it is called plainly, `fit` too, which sends itself: under `pod.mjs
+// run` the passes made here are not seen. Another worktree that goes on with a photograph copies its folder of passes.
 //
 // A crop is told in shares of the picture. Both are brought to one size (SIDE on the short side), so frame the film as
 // the photograph is framed: what is a hair in one is to be a hair in the other. The distance is the mean of five parts,
@@ -15,16 +30,17 @@
 //   points   how many points of light there are, and how bright: stars, or the sand a broken thread falls into
 // Two photographs of one object give the floor: nothing is asked to come nearer than they stand to each other. The
 // measure knows nothing of the layout and of what a thing is, so a low distance is held against the pair (`pair`) by eye.
-// A pair is shown to the operator once it passes for the photograph: the distance at its goal, and at full size no
-// difference a stranger names at first glance (a blue NGC 290 of a few hundred stars was sent back). One on the way there
-// stays among the agents.
+// A pair is shown to the operator once it passes for the photograph (the distance at its goal, and at full size no
+// difference a stranger names at first glance), or as the best of a spent budget, called that, with its distance and what
+// is still off. One on the way there stays among the agents.
 //
 // fit draws stills of the film at --at with the knobs moved, keeps the better third of each round and draws the next
 // round about them (a cross-entropy search, each knob by itself, a wide range in its logarithm), and writes to --out the
-// best settings, its still, the pair and every try (tries.jsonl). It draws hundreds of stills: it goes to a shared
-// pod (pod_first.mjs) and takes the card's turn there a round at a time.
+// best settings, its still, the pair and every try (tries.jsonl). It draws hundreds of stills on a shared pod, or
+// on the one SPACE_POD names, and gives the card back every TURN_MS.
 import { Buffer } from 'node:buffer'
 import { spawnSync } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -41,6 +57,15 @@ const SIDE = 720
 const LEVELS = 6
 // Light under this (Oklab's lightness) is black sky: it has no hue to speak of
 const BLACK = 0.14
+// The budget (the header)
+const PASSES = 12
+const DRY = 4
+const NEARER = 0.01
+const PASSED = 'scratch/photo_match'
+// How long a search draws before it gives the card back to those who wait for it (gates.mjs's own)
+const TURN_MS = 20e3
+// Its end's own code, beside the pods' 3 and 75 (pod.mjs)
+const OVER = 4
 
 function findFfmpeg () {
   const exe = process.platform === 'win32' ? '.exe' : ''
@@ -274,13 +299,89 @@ function pair (picture, photo, out, crop, photoCrop) {
   if (made.status !== 0) throw new Error(`ffmpeg cannot lay the pair: ${made.stderr}`)
 }
 
+// ---- The budget ----
+
+const hashOf = file => crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex')
+const nameOf = file => path.basename(file, path.extname(file)).replace(/[^\w.-]/g, '-')
+// A pass is a file of its own, named by its moment, so those made on a pod lie beside those made here once they come back
+const folderOf = photo => path.join(ROOT, PASSED, `${nameOf(photo)}-${hashOf(photo).slice(0, 8)}`)
+const kept = folder => {
+  let names = []
+  try { names = fs.readdirSync(folder).filter(name => name.endsWith('.json') && !name.includes('.film.')).sort() } catch { return [] }
+  return names.map(name => ({ id: name.slice(0, -5), ...JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8')) }))
+}
+
+function standing (folder) {
+  const all = kept(folder)
+  const passes = all.filter(one => one.whole !== undefined)
+  const best = passes.reduce((least, one, at) => !least || one.whole < least.whole ? { ...one, at: at + 1 } : least, null)
+  // `more` counts anew from its moment, the best before it still the one to come nearer than
+  const from = all.findLastIndex(one => one.more)
+  const allowed = from < 0 ? PASSES : all[from].more
+  const since = all.slice(from + 1).filter(one => one.whole !== undefined).length
+  let near = Infinity
+  let dry = 0
+  for (const one of all) {
+    if (one.more) { dry = 0; continue }
+    if (one.whole < near - NEARER) { near = one.whole; dry = 0 } else { near = Math.min(near, one.whole); dry++ }
+  }
+  return { passes, best, allowed, since, dry, over: since >= allowed || dry >= DRY }
+}
+
+const bestSaid = (folder, { best }) => {
+  const own = fs.readdirSync(folder).filter(name => name.startsWith(best.id))
+  const film = own.find(name => name.includes('.film.'))
+  const picture = own.find(name => name !== film && !name.endsWith('.json'))
+  return `${best.whole.toFixed(3)} at pass ${best.at}: ${path.relative(ROOT, path.join(folder, picture)).replaceAll(path.sep, '/')}, its film ${film} beside it, its code \`git diff ${best.code} -- src\``
+}
+// On a pod the passes made before are not known: they are told of here, once what it kept has come back
+const ELSEWHERE = Boolean(process.env.SPACE_HERE)
+function tellBudget (folder) {
+  if (ELSEWHERE) return
+  const now = standing(folder)
+  if (now.over) console.log(`OVER, ${now.since >= now.allowed ? `all ${now.allowed} passes made` : `${now.dry} passes in a row brought it nearer by less than ${NEARER}`}. The best is ${bestSaid(folder, now)}. Put it back, prove it by \`check\` and report it with its distance and what the eye still finds (the header of photo_match.mjs)`)
+  else console.log(`pass ${now.since} of ${now.allowed}${now.dry > 0 ? `, ${now.dry} in a row no nearer, ${DRY} end it` : ''}; the best is ${bestSaid(folder, now)}`)
+}
+// Ends the process where the photograph's passes are over
+function refuseOver (photo) {
+  const folder = folderOf(photo)
+  if (!standing(folder).over) return
+  tellBudget(folder)
+  process.exit(OVER)
+}
+
+const git = (args, env = {}) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8', env: { ...process.env, ...env } }).stdout.trim()
+// The working tree, new files and all, as a commit no branch holds: nothing of the checkout or its index moves
+function codeNow () {
+  const index = path.join(os.tmpdir(), `photo-index-${process.pid}`)
+  const env = { GIT_INDEX_FILE: index }
+  try {
+    fs.copyFileSync(path.resolve(ROOT, git(['rev-parse', '--git-path', 'index'])), index)
+    git(['add', '-A'], env)
+    return git(['commit-tree', git(['write-tree'], env), '-p', 'HEAD', '-m', 'a pass of photo_match.mjs']).slice(0, 12)
+  } finally {
+    fs.rmSync(index, { force: true })
+  }
+}
+function keepPass (photo, picture, { parts, whole }, { film, tries } = {}) {
+  const folder = folderOf(photo)
+  fs.mkdirSync(folder, { recursive: true })
+  const id = `${String(Date.now()).padStart(15, '0')}-${crypto.randomBytes(3).toString('hex')}`
+  fs.copyFileSync(picture, path.join(folder, `${id}${path.extname(picture)}`))
+  if (typeof film === 'string') fs.copyFileSync(film, path.join(folder, `${id}.film${path.extname(film)}`))
+  else fs.writeFileSync(path.join(folder, `${id}.film.json`), JSON.stringify(film, null, 1))
+  fs.writeFileSync(path.join(folder, `${id}.json`), JSON.stringify({ whole, parts, drawn: hashOf(picture), of: picture, code: codeNow(), tries }))
+  return folder
+}
+
 // ---- The search ----
 
 // A knob's own range where the line gives none, off its slider
 function rangeOf (told_) {
   const [key, from, to] = told_.split(':')
-  if (to !== undefined) return { key, from: Number(from), to: Number(to) }
   const said = spawnSync(process.execPath, [SPACE, 'describe', key], { cwd: ROOT, encoding: 'utf8' }).stdout
+  if (!new RegExp(`^  ${key}  `, 'm').test(said)) throw new Error(`no setting ${key}: ${said.trim().split('\n')[0]}`)
+  if (to !== undefined) return { key, from: Number(from), to: Number(to) }
   const line = new RegExp(`^  ${key}  (-?[\\d.]+)\\.\\.(-?[\\d.]+), default (-?[\\d.]+)`, 'm').exec(said)
   if (!line) throw new Error(`${key} is no slider; give it as ${key}:<from>:<to>`)
   return { key, from: Number(line[1]), to: Number(line[2]), start: Number(line[3]) }
@@ -313,10 +414,16 @@ async function fit (film, photo, { at, knobs, rounds = 12, each = 12, photoCrop,
   const normal = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random())
   try {
     for (let round = 0; round < Number(rounds); round++) {
-      const release = await takeTurn('photo_match.mjs fit')
+      let release = await takeTurn('photo_match.mjs fit')
+      let taken = Date.now()
       const drawn = []
       try {
         for (let i = 0; i < Number(each); i++) {
+          if (Date.now() - taken > TURN_MS) {
+            release()
+            release = await takeTurn('photo_match.mjs fit')
+            taken = Date.now()
+          }
           // The first of a round stands where the search does, so the search never loses its place
           const point = space.map(one => Math.min(Math.max(one.middle + (i === 0 ? 0 : one.spread * normal()), 0), 1))
           drawn.push({ point, whole: await draw(Object.fromEntries(space.map((one, k) => [one.key, one.value(point[k])]))) })
@@ -344,6 +451,7 @@ async function fit (film, photo, { at, knobs, rounds = 12, each = 12, photoCrop,
   pair(still, photo, path.join(out, 'pair.jpg'), undefined, photoCrop)
   print(best.seen, goal, best)
   console.log(JSON.stringify(best.settings))
+  tellBudget(keepPass(photo, still, best, { film: { ...base, settings: { ...base.settings, ...best.settings } }, tries: Number(rounds) * Number(each) }))
 }
 
 // ---- The line ----
@@ -358,13 +466,41 @@ while (words.length > 0) {
 }
 const [command, one, photo, out] = plain
 if (command === 'score' && photo) {
+  // One picture scored again is no new pass
+  const again = kept(folderOf(photo)).some(pass => pass.drawn === hashOf(one))
+  if (!again) refuseOver(photo)
+  if (!again && !named.film) throw new Error('score wants --film <film>, the film the picture was drawn from: the best is put back by it')
   const [a, b] = [told(readPicture(one, named.crop)), told(readPicture(photo, named.photoCrop))]
-  print(a, b, distance(a, b))
+  const apartBy = distance(a, b)
+  print(a, b, apartBy)
+  tellBudget(again ? folderOf(photo) : keepPass(photo, one, apartBy, named))
+} else if (command === 'check' && photo) {
+  const { best } = standing(folderOf(photo))
+  if (!best) throw new Error(`no pass was made against ${photo}: score it first`)
+  const { whole } = distance(told(readPicture(one, named.crop)), told(readPicture(photo, named.photoCrop)))
+  const holds = whole < best.whole + NEARER
+  console.log(holds ? `holds: it stands where the best did (${best.whole.toFixed(3)}, pass ${best.at})` : `fell: ${whole.toFixed(3)}, where the best stood at ${best.whole.toFixed(3)} (pass ${best.at})`)
+  process.exitCode = holds ? 0 : 1
+} else if (command === 'passes') {
+  const all = path.join(ROOT, PASSED)
+  for (const name of fs.existsSync(all) ? fs.readdirSync(all) : []) {
+    console.log(`${name}: ${standing(path.join(all, name)).passes.map(pass => pass.whole.toFixed(3)).join(' ')}`)
+    tellBudget(path.join(all, name))
+  }
+} else if (command === 'more' && Number(photo) > 0 && out) {
+  const folder = folderOf(one)
+  fs.mkdirSync(folder, { recursive: true })
+  fs.writeFileSync(path.join(folder, `${String(Date.now()).padStart(15, '0')}-more.json`), JSON.stringify({ more: Number(photo), why: out }))
+  console.log(`${photo} passes more against ${one}: ${out}`)
 } else if (command === 'pair' && out) pair(one, photo, out, named.crop, named.photoCrop)
 else if (command === 'fit' && photo && named.at && named.knobs) {
+  refuseOver(photo)
+  // A word that is no setting is told here, before a pod is asked for
+  if (!ELSEWHERE) named.knobs.split(',').forEach(rangeOf)
+  if (!ELSEWHERE) process.on('exit', () => { if (standing(folderOf(photo)).best) tellBudget(folderOf(photo)) })
   podFirst(import.meta.url, { back: named.out ? [named.out] : [] })
   await fit(one, photo, named)
 } else {
-  console.error('node scripts/photo_match.mjs score | pair | fit (its header says how)')
+  console.error('node scripts/photo_match.mjs score | check | passes | pair | fit | more (its header says how)')
   process.exitCode = 2
 }
