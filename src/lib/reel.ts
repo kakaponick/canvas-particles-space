@@ -329,7 +329,7 @@ clips                        ${MAX_REEL_CLIPS} at most, ${MAX_REEL_SECONDS} s to
                              dissolve: this clip rises over the end of the one before, so the two play at once
                              for those seconds and the reel is that much shorter than its clips together.
 
-A clip in a reel draws the frames it draws alone, so a clip is made and checked by itself first. A preview
+A clip in a reel draws the scene it draws alone, so a clip is made and checked by itself first. A preview
 with no seconds is a storyboard: a frame from the middle of each clip, with its name. The sound, when a render
 is given one, lies under the whole reel.
 

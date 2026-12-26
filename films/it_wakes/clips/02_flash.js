@@ -1,4 +1,5 @@
-// Если она проснётся, clip 2 of films/it_wakes/it_wakes.json: the light of one flare crosses the Galaxy to us.
+// Если она проснётся, clip 2 of films/it_wakes/it_wakes.json: the light of one flare crosses the Galaxy to us. The
+// Galaxy is the scene's own, the flash its middle and a front of light that lights its gas as it goes.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/it_wakes/clips/02_flash.js out.jpg -
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, drive, input, speak */
 const LINES = {
@@ -28,53 +29,94 @@ const until = second => wait(Math.max(0, second - now()))
 const fact = (text, seconds, more = {}) => caption(text, seconds, { at: [0.5, 0.17], font: 'unbounded', size: 0.044, weight: 600, color: INK, accent: XRAY, fade: 0.35, ...more })
 // A quiet word beside what it names, or what a picture is
 const small = (text, seconds, more = {}) => caption(text, seconds, { at: [0.5, 0.225], font: 'noto', size: 0.037, color: '#c6d1df', fade: 0.35, ...more })
-// The Galaxy's middle, old warm stars, as a soft light: discs one in another, each a share of the light, so it has
-// no rim. `swell` is its size at each second, 1 the size given in the hole's radii
-const core = (radius, seconds, swell = () => 1) => [[1, 0.03], [0.88, 0.05], [0.77, 0.07], [0.67, 0.09], [0.57, 0.12], [0.48, 0.16], [0.4, 0.2], [0.32, 0.28], [0.24, 0.4], [0.16, 0.8]].forEach(([share, light], i) => {
-  draw({ kind: 'circle', center: { hole: [0, 0] }, radius: 'r', radiusY: 'ry', color: '#ffe9c8', fill: '#ffe9c8', fillOpacity: 1, width: 0.0002, opacity: light, fade: 0.01, ...(i === 9 ? { glow: 0.03 } : {}),
-    values: { r: s => radius * share * swell(s), ry: s => radius * share * 0.8 * swell(s) } }, seconds)
-})
-const bump = (s, from, rise, fall) => s < from ? 0 : s < from + rise ? (s - from) / rise : Math.exp(-(s - from - rise) / fall)
+// A light too bright for its size, as an eye or a telescope sees one: a white point whose glare thins evenly to nothing,
+// one picture, so it has no rings. `share` is its strength at each second, `reach` the glare's radius in the unit of its place
+const halo = (center, color, reach, share, seconds, values = {}, core = '#ffffff') => {
+  const stops = Array.from({ length: 41 }, (_, i) => {
+    const u = i / 40
+    const light = Math.min(1, 0.95 * Math.exp(-((u / 0.03) ** 2)) + 0.7 / (1 + (u / 0.1) ** 1.8)) * (1 - u * u) ** 2
+    return `<stop offset="${u}" stop-color="${u < 0.03 ? core : color}" stop-opacity="${light.toFixed(4)}"/>`
+  }).join('')
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="2048" viewBox="0 0 2 2"><defs><radialGradient id="g">${stops}</radialGradient></defs><circle cx="1" cy="1" r="1" fill="url(#g)"/></svg>`
+  draw({ kind: 'image', src: 'data:image/svg+xml,' + encodeURIComponent(svg), center, width: 'w', opacity: 'o', fade: 0.01,
+    values: { ...values, w: s => 2 * reach * (0.35 + 0.65 * share(s)), o: s => Math.min(1, 1.6 * share(s)) } }, seconds)
+}
+// The sky the Earth has: the Milky Way from the Sun's place, 26 700 light years from its middle, its bar 27 degrees off the
+// line to it (Tilt, Tilt Direction and Turn, worked out from layGalaxyView), leaning as it does over a horizon. Its middle
+// is far behind the scene, so where the frame shows it is the camera's turn alone: looking(x, y) puts it at that place
+const SKY = {
+  fieldEnabled: false, ringEnabled: false, lensingEnabled: false, blackHoleSize: 0.1, cameraFloat: 0,
+  galaxy: 0.65, galaxySize: 30000, galaxyAway: 26.7, galaxyTilt: 90, galaxyNode: -145, galaxyTurn: -82, galaxyPace: 0, galaxySeed: 4, galaxyHydrogenLight: 0,
+  starsBrightness: 1.6, starDensity: 0.35, starsTwinkle: 0, starsSize: 1.4, gradeContrast: 1.9, gradeExposure: 0, bloom: 1.2, bloomThreshold: 0.5, filmGrain: 0.04
+}
+const looking = (x, y) => ({ cameraYaw: Math.atan((0.5 - x) / 0.883) * 180 / Math.PI, cameraPitch: Math.atan((0.498 - y) / 0.497) * 180 / Math.PI })
+// The hole wherever it stands near: its gas is the field itself, in orbit by the hole's pull alone, colliding, glowing
+// by its heat, both its images seen along the bent rays. ASLEEP and AWAKE are how much light it gives and how hot
+// its inner ring is: nature's ratio is hundreds of millions, which no screen holds, so the words say it
+const HOLE = {
+  blackHoleSize: 5, blackHoleY: 0.5, cameraLookPitch: -7, ringEnabled: false, numParticles: 160000, baseSpeed: 0, fieldOrbit: 1, fieldOrbitRadius: 3.4, fieldOrbitSpread: 4.2,
+  fieldCollisions: 1, fieldPressure: 0.05, fieldOrbitHeat: 0.6, particleSize: 0.8, particleSizeMin: 0.8,
+  starsBrightness: 2, starDensity: 0.4, starsTwinkle: 0, starsSize: 1.4, nebula: 0.7, nebulaReach: 0, nebulaLit: 1, nebulaScatter: 2, nebulaDust: 6, nebulaSize: 24,
+  nebulaStarlight: '#d8a071', nebulaDrift: 0, bloom: 1.5, bloomThreshold: 0.4, filmGrain: 0.04
+}
+const ASLEEP = { lightEnergy: 0.09, discKelvin: 3600 }
+const AWAKE = { lightEnergy: 0.5, discKelvin: 8500 }
+// A flare: a hot spot on a circle 1.6 radii out, where GRAVITY followed one, seen by the same bent light as the disc,
+// its arm carried round with the gas; up in half a second and down in one, before it
+// turns away from us
+const FLARE = {
+  flowTrace: 1, flowTraceHeat: 0, flowTraceHide: 0, flowB: 0, flowBCount: 9000, flowBFrom: 1.6, flowBTo: 1.6, flowBSpread: 0.3, flowBSwirl: 0.6, flowBLife: 0.35, flowBTrail: 0.16,
+  flowBSize: 0.8, flowBThick: 0, flowBBell: 1, flowBArms: 1, flowBArmWidth: 0.04, flowBArmPitch: 90, flowBColor: '#ffe6c4'
+}
+const flare = (peak, start) => { at(start, () => { to({ flowB: peak }, 0.5, 'out'); to({ flowB: 0 }, 0.9, 'in') }) }
+const circling = (angle, end, period = 2.6) => {
+  while (now() < end - 0.05) {
+    const seconds = Math.min((180 - angle) / 360 * period, end - now())
+    to({ flowArmTurn: angle + seconds * 360 / period }, seconds, 'linear')
+    set({ flowArmTurn: -180 })
+    angle = -180
+  }
+}
+// The stars of its cluster, on orbits tipped every way
+const STARS = {
+  orbitCount: 26, orbitSize: 11, orbitEccentricity: 0.72, orbitSizeSpread: 0.6, orbitEccentricitySpread: 0.3, orbitInclination: 90, orbitTrail: 5, orbitStarSize: 3, orbitClosest: 6
+}
 // ---- end of the kit ----
-// The Galaxy to scale: a radius is 1% of the short side and 0.375 kiloparsecs, so the disc is 40 radii (15 kpc)
-// and the Sun stands 22 out (8.2 kpc). The flash is a thin shell of light; where it crosses the disc's plane it
-// is a ring, here flow C with its radius on a track
-const SUN = 22
-const SUN_AT = 230 * Math.PI / 180
+// To scale: the disc, 30 kiloparsecs, is WIDE per cent of the frame's short side; the Sun stands 8.2 out, 26 700 light
+// years from the middle. A place in its plane is told in the hole's radii, a tenth of a per cent each
+const WIDE = 128
+const SUN = 8.2 / 30 * WIDE * 10
+const SUN_AT = 236 * Math.PI / 180
+// Seen from its north, where it turns clockwise: Tilt 180, at which the bar lies at 180 less Turn; its near end is 27
+// degrees from the line to the Sun, on the side the longitudes grow to
+const TURN = 27 - 236 + 180
 const START = 0.5
 const ARRIVE = START + heard('flash', 'Земли', 0.72)
 const END = Math.max(ARRIVE + 1.1, START + long('flash') + 0.45)
 film({
   size: 'vertical', fps: 60, seed: 4, warmup: 0,
   settings: {
-    fieldEnabled: false, ringEnabled: false, lensingEnabled: false, gridSheet: 0.01, gridDepth: 0,
-    blackHoleSize: 1, blackHoleY: 0.42, cameraYaw: 0, cameraPitch: -58, cameraMoveIn: 14, cameraFloat: 0.3,
-    starsBrightness: 1.2, starDensity: 0.2, starsTwinkle: 0, flowDimmest: 0.12, flowTraceDoppler: 0,
-    flowA: 2, flowACount: 14000, flowAFrom: 21, flowATo: 21, flowASpread: 38, flowALife: 60, flowATrail: 0.6, flowASize: 1.5,
-    flowAThick: 0.03, flowAFalloff: 1, flowASwirl: 0.4, flowAColor: '#ffe2b8',
-    flowB: 2.4, flowBCount: 11000, flowBFrom: 23, flowBTo: 23, flowBSpread: 34, flowBArms: 4, flowBArmWidth: 0.22, flowBArmPitch: 13,
-    flowBLife: 4, flowBTrail: 0.6, flowBSize: 1.7, flowBThick: 0.03, flowBFalloff: 1, flowBSwirl: 0.4, flowBColor: '#cfe0ff',
-    flowC: 0, flowCCount: 9000, flowCFrom: 1, flowCTo: 1, flowCSpread: 1, flowCFalloff: 0, flowCSwirl: 0.02, flowCLife: 60,
-    flowCTrail: 0.5, flowCSize: 3, flowCThick: 0, flowCColor: XRAY,
-    bloom: 4, bloomThreshold: 0.35, filmGrain: 0.04
+    fieldEnabled: false, ringEnabled: false, lensingEnabled: false, gridSheet: 0.01, gridDepth: 0, blackHoleSize: 0.1, blackHoleY: 0.42, cameraYaw: -10, cameraPitch: -62, cameraFloat: 0.3,
+    starsBrightness: 0.5, starDensity: 0.2, starsTwinkle: 0, skyLight: 1,
+    galaxy: 1, galaxySize: WIDE, galaxyPace: 0, galaxyTilt: 180, galaxyTurn: TURN, colorLight: XRAY, galaxyFrontDepth: 3.5, galaxyFrontLight: 3,
+    bloom: 1.2, bloomThreshold: 0.5, filmGrain: 0.04
   }
 })
-core(5, END, s => 1 + 2.2 * bump(s, START + 0.35, 0.3, 0.7))
-const place = (dx, dy) => ({ sheet: [SUN * Math.cos(SUN_AT) + dx, SUN * Math.sin(SUN_AT) + dy] })
+const place = (dx, dy) => ({ sheet: [SUN * Math.cos(SUN_AT) + dx * 10, SUN * Math.sin(SUN_AT) + dy * 10] })
 const sun = place(0, 0)
-meanwhile(() => { to({ cameraPitch: -50, cameraMoveIn: 24 }, END) })
+meanwhile(() => { to({ cameraPitch: -50, cameraYaw: 6 }, END) })
 
 shot('the flash crosses the Galaxy', () => {
-  draw({ kind: 'circle', center: sun, radius: 0.55, fill: '#ffffff', color: '#ffffff', width: 0.002, glow: 0.012 }, END)
+  draw({ kind: 'circle', center: sun, radius: 5, fill: '#ffffff', color: '#ffffff', width: 0.002, glow: 0.012 }, END)
   caption('мы здесь', END, { at: place(0, -5), font: 'unbounded', size: 0.028, weight: 600, color: INK, plate: 'auto', fade: 0.4 })
   const run = ARRIVE - START - 0.6
+  meanwhile(() => { until(START + 0.3); to({ galaxyCore: 9000 }, 0.35, 'in'); to({ galaxyCore: 60 }, 2.2, 'out') })
   at(START + 0.6, () => {
-    set({ flowC: 6 })
     fact('*{#{years:0} 000} лет в пути', END - now(), { values: { years: s => 26 * Math.min(1, s / run) } })
-    drive({ flowCFrom: s => 1 + (SUN - 1) * s / run, flowCTo: s => 1 + (SUN - 1) * s / run }, END - now())
+    drive({ galaxyFront: s => 0.5 + 26.2 * s / run }, END - now())
   })
-  // The ring has reached us
-  at(ARRIVE, () => { draw({ kind: 'circle', center: sun, radius: 'r', color: XRAY, width: 0.003, glow: 0.02, opacity: 'o', values: { r: s => 0.6 + 5 * s, o: s => Math.max(0, 1 - s / 0.9) } }, 0.95) })
+  // The front has reached us
+  at(ARRIVE, () => { draw({ kind: 'circle', center: sun, radius: 'r', color: XRAY, width: 0.003, glow: 0.02, opacity: 'o', values: { r: s => 6 + 50 * s, o: s => Math.max(0, 1 - s / 0.9) } }, 0.95) })
   wait(START)
   say('flash')
   until(END)

@@ -2,12 +2,32 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on what a film shows and says: its looks, words, bodies, narration and the operator's notes, newest first.
 
+### Gas of wide dim particles turns green and dark (2026-12-26)
+- Missing: a light target that keeps a disc fainter than a hundredth of what already lies under it (R11F_G11F_B10F rounds it off, blue
+  first), and a particle whose disc fades to its edge. Meanwhile gas in a `points:` file is smooth by places laid evenly
+  (`evenly` in `films/it_wakes/gas.py`), then by fewer, brighter particles, and only then by a wider Min Size.
+- Where: the targets in `src/lib/particle_renderer.ts`; clips 6 and 7 of `films/it_wakes/`.
+
 ### Things of the world drawn where the scene's camera sees them (2026-12-26)
 - Missing: `{ space: [x, y, z] }` in metres and with no hole in the scene (it counts the hole's radii and is nowhere
   without one), and a circle that lies in a plane of that space.
 - Where: `{ space }` and `{ metres }` in `docs/film_rules/frame.md`, `sheetAroundPoint` in `src/lib/space_grid.ts`; the
   habit: `turned`, `seen` and `flat` of `films/tenfold/clips/01_out.js` work the camera out by hand, a circle as an
   ellipse with no perspective.
+
+### A shape at the Galaxy's middle, seen from inside it (2026-12-26)
+- Missing: a film's place at the galaxy's middle, and `measure()` telling where on the frame it stands: with `galaxyAway` set
+  it is far behind the hole's place, where `{ hole }` does not reach.
+- Where: `MARK_ANCHORS` in `src/lib/film.ts`, `layGalaxy` in `src/lib/galaxy.ts`; the habit: `looking` of
+  `films/it_wakes/clips/08_earth.js` turns the camera so that the middle comes to a place the script names, by the camera's
+  focal length read off a probe (`galaxyDust` 0, `galaxyCore` 3000).
+
+### Gas lit by a cone of light: a cloud of places in two colours (2026-12-26)
+- Missing: a color or a light of each place in a `points:` file, so that a part of the gas lights up as a front reaches it,
+  and a cone of soft light in space as a body of the scene.
+- Where: `src/lib/shape_spec.ts`; meanwhile `films/it_wakes/gas.py` draws the lit part and the cone as pictures from the
+  same measures, laid at the hole over a camera that stands still, and one particle's light is made another's
+  (`particleLightSpread`, `minOpacity`, `shapeStir` 0), or the gas is sand.
 
 ### Two galaxies in one shot (2026-12-26)
 - Missing: a second galaxy as a body, or a still written with its light as its alpha.

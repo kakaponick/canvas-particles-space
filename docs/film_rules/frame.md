@@ -19,10 +19,11 @@ shapes, the captions. Shapes and captions share one 2D canvas, never the scene's
 - **A line whose places all lie on the sheet** (`{ sheet }`) is laid along the sheet, sunk into the wells as the
   surface is (`onSheet`); a place with a `shift` stands at its point on the frame, so a line with one is drawn
   on the frame.
-- **A globe is a shape drawn in 3D** (`film_globe.ts`) on a small WebGL 2 canvas of its own, laid on the
-  shapes' canvas as a picture, so the scene's renderer and texture units never see it. Its canvas, program and
-  textures are made with the first globe and kept for the page's life; its map is read before the first frame
-  as a picture is (`PICTURE_KINDS`).
+- **A globe is a shape drawn in 3D** (`film_globe.ts`) on a WebGL 2 canvas of its own, which holds only the piece
+  of the ball on the frame and as far past it as its glow reaches (a near planet is wider than a canvas may be), laid on
+  the shapes' canvas as a picture, so the scene's renderer and texture units never see it. Its canvas, program and
+  textures are made with the first globe and kept for the page's life; its map, and that of its night's `lights`,
+  are read before the first frame as a picture is (`graphicPictures`).
 - **A body at the hole is the scene's planet**, not a shape (`planet`, docs/scene/planet.md "A planet in the hole's
   stead"); a globe is for a ball the scene cannot hold, away from the hole or a second one.
 

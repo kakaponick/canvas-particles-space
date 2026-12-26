@@ -12,6 +12,8 @@ export type NoteCode =
   | 'never-shown'
   // A pan with no zoom, which leaves the frame where it was
   | 'pan'
+  // A place on the space sheet, or in the space round the hole, in a film that lays no sheet
+  | 'sheet'
   // The frame's size and scale
   | 'frame'
   // Letters a face lacks

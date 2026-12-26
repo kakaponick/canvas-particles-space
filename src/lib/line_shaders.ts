@@ -1600,8 +1600,15 @@ ${DISC_SHIFT_GLSL}
       // Born on one of the arms, spread over its share of the gap to the next; the fall and the turn then
       // carry every particle born there along one streamline, so each arm is drawn as the spiral the flow's
       // own path winds. The arms stand still while the matter runs along them
-      float arm = floor(fract(seed.y * 7.0 + lives * 0.3819660) * u_arms_count);
-      float across = fract(seed.y + lives * 0.6180340) - 0.5;
+      // The arm and the place across it are the whole and the rest of one draw, so neither tells the other:
+      // each arm is filled evenly
+      float drawnArm = fract(seed.y + lives * 0.6180340) * u_arms_count;
+      float arm = min(floor(drawnArm), u_arms_count - 1.0);
+      float drawnAcross = drawnArm - arm;
+      // Thick in its middle and thinning to both sides, as a crest of matter is: a bell (the logistic one, its
+      // width at half its height the arm's), which an arm as wide as its gap gives up for an even circle
+      float crest = 0.002 + 0.996 * drawnAcross;
+      float across = mix(0.2836 * log(crest / (1.0 - crest)), drawnAcross - 0.5, u_arms_width);
       // An arm with a pitch is a logarithmic spiral: born farther out, born turned back by its wind
       turn = 2.0 * PI * (arm + across * u_arms_width) / u_arms_count + u_arms_turn + u_arms_wind * log(band);
     }

@@ -2,6 +2,16 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on previews, the film mode, reels, voices and the live page, newest first.
 
+### Two subtitles over each other in a dissolve (2026-12-26)
+- Missing: a `Crowded:` line for a line that starts while the clip before is still dissolving, its last subtitle under
+  the new one (the clip's first `say` waits for the transition's seconds meanwhile).
+- Where: `planReel` in `src/lib/reel.ts`; found at clip 7 of `films/it_wakes/`.
+
+### Captions under Instagram's header, told only by the finished render of the reel (2026-12-26)
+- Missing: `review.mjs sheets` drawing a reel's clips with the reel's `platforms` and `subtitles`, and a preview of a clip
+  that takes them and its `input` from the reel it names.
+- Where: `review.mjs`, `space.mjs preview`, `handDown` in `src/lib/reel.ts`; references/reels.md (the habit).
+
 ### The first drawing of every command compiled for a minute, its shaders kept from the last (2026-12-25)
 - Missing: the reason a browser given the kept `GPUCache` compiles the page's programs again, found on a machine
   no other agent draws on: one tracer drawn over and over leaves a folder half a megabyte larger each time and still

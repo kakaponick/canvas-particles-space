@@ -328,7 +328,7 @@ export interface FlowSettings {
   // that share of it is read along the paths of light, the rest is drawn as strokes as before
   traced: number
   // Spiral arms: how many a particle is born on (0 = anywhere round the band), and the share of the gap
-  // between two arms the births spread over (1 = evenly round, no arms)
+  // between two arms an arm is wide at half its density, thinning past it to both sides (1 = evenly round, no arms)
   arms: number
   armWidth: number
   // Radians the first arm stands at, the way a positive Swirl turns, from the flow's own first direction

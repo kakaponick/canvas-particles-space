@@ -113,11 +113,13 @@ Real black holes:
 - `gw150914.js`: the first gravitational wave heard: 36 and 29 solar masses closing by the real inspiral law
   over the sheet, the camera riding the smaller hole.
 - `ogle_0462.js`: the first lone black hole, drifting across the bulge's star field, found by its lens.
-- `it_wakes.json`: a vertical short with subtitles and no sound, Sagittarius A* asleep and awake, a clip to each picture: a hot spot
-  circling in the traced disc (one narrow arm of a flow, turned by `flowArmTurn`), a flash crossing the Galaxy as a
-  ring flow, X-rays as a column of the field that ends on the `planet`, a light echo, a cone of radiation (an outflow
-  on two arms in a polar plane) lighting an arc of the Magellanic Stream, two bubbles the field is gathered into and
-  `shapeSize` blows up, the Large Cloud riding the second hole into the disc.
+- `it_wakes.json`: a vertical short read as subtitles, Sagittarius A* asleep and awake: a disc of the field in orbit
+  (`HOLE`; clips 1, 5, 11), a hot spot circling in it (1, 11: one narrow arm of a traced flow, `flowTrace`, turned by
+  `flowArmTurn`, brightest where its gas flies toward us), a flash's front crossing the Galaxy (`galaxyFront`, 2, 10), the
+  Milky Way as the Earth's sky (3, 8; knobs/galaxy.md), a globe's cities by night (`lights`, 8, 9), the `Light Echo` preset
+  in one colour (4), gas standing in space, a file of places a script makes (`gas.py`): the Magellanic Stream, frayed, with
+  a soft cone of light laid over it as a picture (6), and two bubbles, thin shells `shapeSize` blows up (7); the Large
+  Cloud riding the second hole into the disc (10).
 
 The Fourth Dimension, published, in `fourth_dimension/` (`youtube.md` holds its release):
 

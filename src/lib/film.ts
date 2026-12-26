@@ -245,11 +245,13 @@ export interface FilmGraphic {
   frame: FilmNumber
   // A globe: the place of its world that faces the camera, degrees north and east; where its sun stands, in
   // shares of its radius from its middle (x right, y up; 1 out the terminator crosses the middle, 2 is behind
-  // it); the share of light its night side keeps; how much of its edge the air hazes, in the shape's colour;
+  // it); the share of light its night side keeps, and the map of the lights that shine there, '' for none; how
+  // much of its edge the air hazes, in the shape's colour;
   // and the degrees the camera swings round it when the viewer tilts the phone fully (film_globe.ts)
   face: readonly [FilmNumber, FilmNumber]
   light: readonly [FilmNumber, FilmNumber]
   night: FilmNumber
+  lights: string
   haze: FilmNumber
   parallax: number
   // A body: a regular solid in the space round the main hole that falls into it from rest as the shape
@@ -533,11 +535,13 @@ export const GRAPHIC_KEYS: Record<GraphicKind, readonly string[]> = {
   rect: ['center', 'size', 'round'],
   plot: ['box', 'x', 'y', 'points', 'series', 'xLabel', 'yLabel', 'labelSize', 'plate', 'upTo', 'marker'],
   image: ['src', 'center', 'grid', 'frame'],
-  globe: ['src', 'center', 'face', 'turn', 'light', 'night', 'haze', 'parallax'],
+  globe: ['src', 'center', 'face', 'turn', 'light', 'night', 'lights', 'haze', 'parallax'],
   body: ['shape', 'middle', 'reach', 'spin', 'pace', 'pieces', 'lens', 'redshift']
 }
 // The kinds read from a picture before the first frame
 export const PICTURE_KINDS: readonly GraphicKind[] = ['image', 'globe']
+// The pictures one shape is drawn from: its own, and a globe's of its lights
+export const graphicPictures = (graphic: FilmGraphic) => PICTURE_KINDS.includes(graphic.kind) ? [graphic.src, graphic.lights].filter(src => src !== '') : []
 // A globe's defaults: its sun high on the left, a night that keeps a trace of light, no air at its edge (a
 // tinted rim read as a glow), and the degrees its camera swings round it at the viewer's fullest tilt, of at
 // most MAX_PARALLAX
@@ -1240,6 +1244,7 @@ function readGraphics (source: unknown, duration: number, notes: PlanNote[], att
       face: [0, 0],
       light: [0, 0],
       night: 0,
+      lights: '',
       haze: 0,
       parallax: 0,
       body: 'cube',
@@ -1334,6 +1339,10 @@ function readGraphics (source: unknown, duration: number, notes: PlanNote[], att
       graphic.light = twoNumbers('light', '[dx, dy] in shares of the radius: where the sun stands over the ball', GLOBE_LIGHT)
       if (entry.turn !== undefined) graphic.turn = number('turn', 0)
       graphic.night = number('night', GLOBE_NIGHT)
+      if (entry.lights !== undefined) {
+        if (typeof entry.lights !== 'string' || entry.lights.trim() === '') fail(`${where}.lights takes the map of the globe's lights by night, laid as its src is`)
+        graphic.lights = entry.lights.trim()
+      }
       graphic.haze = number('haze', GLOBE_HAZE)
       graphic.parallax = entry.parallax === undefined ? GLOBE_PARALLAX : inRange(`${where}.parallax`, entry.parallax, -MAX_PARALLAX, MAX_PARALLAX, notes)
     } else {
@@ -1391,6 +1400,9 @@ function readGraphics (source: unknown, duration: number, notes: PlanNote[], att
 
 // The settings that turn a zoomed-in camera, which do nothing at a zoom of 1
 const CAMERA_PAN = ['cameraX', 'cameraY', 'cameraPair'] as const
+
+// Any of these above 0 lays the space sheet, by which a place on it or in the space round the hole is found
+const LAYS_SHEET = ['gridSheet', 'gridRide', 'gridFrontPhotons', 'gridBeams', 'lightPath', 'lightPathStraight', 'spinAxisLine', 'dragRings', 'fieldLines', 'neutronLoopLight'] as const
 
 // The settings a film sets or moves that change nothing in it: each one's gate or mode (setting_gates.ts),
 // read at every second the film's tracks (and its "powers", a few times a second) could open one at, with
@@ -1758,6 +1770,19 @@ export function planFilm (source: unknown): FilmPlan {
       }
     })
   }
+  // A place in the space round the hole is known while the scene lays its sheet (laySheetBeforeStep in space_grid.ts), and a
+  // body falls in that space
+  if (!LAYS_SHEET.some(key => settings[key] > 0 || tracks.some(track => track.key === key && track.values.some(value => value > 0)))) {
+    const lies = (place: FilmPlace | null) => place !== null && placePoints(place).some(point => point.anchor === 'sheet' || point.anchor === 'space')
+    const unseen = [
+      ...graphics.flatMap((graphic, index) => graphic.kind === 'body' || [...graphic.points, graphic.center].some(lies) ? [`graphics[${index}]`] : []),
+      ...captions.flatMap((caption, index) => typeof caption.at === 'object' && 'anchor' in caption.at && lies(caption.at) ? [`captions[${index}]`] : [])
+    ]
+    if (unseen.length > 0) {
+      notes.push(note('sheet', unseen[0], `${unseen.join(', ')}: a place on the sheet or in the space round the hole, and this film lays no sheet, so nothing is drawn there; ` +
+        'set gridSheet, 0.01 with gridDepth 0 for a sheet no one sees'))
+    }
+  }
   // Words a viewer cannot read in the time they are shown: a caption whose whole strength (its time less one
   // fade, each fade counting half) is shorter than a beat to find it and its letters at a quick reader's pace.
   // A caption whose strength is a value is left alone: its author drives it, as a counter's numbers are
@@ -2047,7 +2072,7 @@ export function filmShapes (plan: FilmPlan): Map<string, string> {
 // field, which the film mode and a film server find by their paths
 export function filmPictures (plan: FilmPlan): string[] {
   return [...new Set([
-    ...plan.graphics.filter(graphic => PICTURE_KINDS.includes(graphic.kind)).map(graphic => graphic.src),
+    ...plan.graphics.flatMap(graphicPictures),
     ...shapePictures(filmShapes(plan).keys())
   ])]
 }
@@ -2306,6 +2331,7 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                                "turn" (degrees about the line of sight; 0 has north up), "light": [dx, dy]
                                where the sun stands in shares of the radius (default [-0.4, 0.35]; 1 out lights
                                half, 2 lights it from behind), "night" (light its night side keeps, 0.06),
+                               "lights": a map laid as src is, of what shines where the sun is down (cities),
                                "haze" (air tinting its edge in "color", 0 none to 1), "parallax": degrees the camera
                                swings round it as a viewer tilts a phone fully in the film mode (20, up to
                                ${MAX_PARALLAX}; a render has no tilt). "glow" is a halo of air round it; face and light

@@ -6,8 +6,10 @@ Its keys are `space_guide`'s; `films/reel/reel.json` is one.
   and warm-up), or a stretch of a film that exists
   (`"film": "films/horizon/horizon.js"` with `from` and `to`). What one scene does by tracks stays one
   film: a reel's clips share nothing but the frame.
-- **Check each clip alone first**: in the reel it draws the same frames, so what is left to judge is the
-  joins.
+- **Check each clip alone first**: write the reel's `platforms` into the clip's own `film({ ... })` too and preview it
+  with its words (`--input`, a file of the clip's `input`), so a caption under a platform's header is a `Crowded:`
+  line there; without them neither its preview nor `review.mjs sheets`, which draws a reel's clips alone, tells of it.
+  In the reel it draws the same scene, so what is left to judge is the joins.
 - `from` is paid for: the seconds before it are stepped unseen, so a clip cut from near the end of a long
   film costs nearly the whole film.
 - **A cut wants a change the eye can name** (closer, another subject, another colour). Through black joins two

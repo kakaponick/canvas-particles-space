@@ -1,7 +1,8 @@
 // A film's globe: a ball wrapped in a map of a world, lit by a sun and seen in perspective-free 3D, drawn on a
 // small WebGL canvas of its own and laid onto the 2D canvas of the shapes (film_graphics.ts). The map is an
 // equirectangular picture, longitude -180..180 from its left edge to its right and latitude 90..-90 from its
-// top to its bottom, as maps of the Earth are published. The viewer's tilt of the phone (device_tilt.ts) swings
+// top to its bottom, as maps of the Earth are published. A second map, of its lights, shines on the side the sun
+// has left, as cities do. The viewer's tilt of the phone (device_tilt.ts) swings
 // the camera round the ball by the globe's Parallax, so it turns as a near thing does against the far sky.
 // Nothing here reads a clock or a store: a frame is its numbers, so one film draws the same globe every time
 // on one machine. The canvas and its program are made with the first globe and kept for the page's life.
@@ -35,25 +36,28 @@ export interface GlobePose {
 
 const VERTEX = `#version 300 es
 in vec2 a_corner;
+uniform vec4 u_window;   // the piece of the ball drawn, in its radii from its middle, y up: half its sides, then its own middle
 out vec2 v_at;
 void main () {
-  v_at = a_corner;
+  v_at = a_corner * u_window.xy + u_window.zw;
   gl_Position = vec4(a_corner, 0.0, 1.0);
 }`
 
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D u_map;
+uniform sampler2D u_lights; // what gives light of its own by night, where u_lit is 1
+uniform float u_lit;
 uniform mat3 u_turn;     // a direction seen from the camera (x right, y up, z toward it) as one on the world (z north)
 uniform vec3 u_light;    // the sun's direction, seen from the camera
-uniform vec4 u_look;     // the night's light, the haze, the half width of the edge in radii, the box's half side in radii
+uniform vec3 u_look;     // the night's light, the haze, the half width of the edge in radii
 uniform vec3 u_hazeColor;
 in vec2 v_at;
 out vec4 outColor;
 const float PI = 3.14159265358979;
 
 void main () {
-  vec2 p = v_at * u_look.w;
+  vec2 p = v_at;
   float away = length(p);
   // The ball's edge, smoothed over a pixel
   float inside = 1.0 - smoothstep(1.0 - u_look.z, 1.0 + u_look.z, away);
@@ -79,6 +83,14 @@ void main () {
   // The sun lights the ground as a matte surface does, the night keeps a share of it
   float sun = dot(normal, u_light);
   vec3 light = ground * (u_look.x + (1.0 - u_look.x) * max(sun, 0.0));
+  // The lights of its night: a night map paints the ground a dark blue under them, so only what is lit warm or
+  // white in it shines. They come on through the dusk, from the sun on the horizon to 12 degrees under it, the end
+  // of nautical twilight
+  if (u_lit > 0.5) {
+    vec3 lamps = textureGrad(u_lights, vec2(u, v), alongX, alongY).rgb;
+    float lamp = smoothstep(0.12, 0.6, lamps.r);
+    light += pow(lamps, vec3(2.2)) * lamp * (1.0 - smoothstep(-0.208, 0.0, sun));
+  }
   // The air is seen through more of itself toward the edge, and glows where the sun reaches it
   float slant = pow(1.0 - normal.z, 2.5);
   vec3 air = pow(u_hazeColor, vec3(2.2)) * smoothstep(-0.3, 0.6, sun);
@@ -92,7 +104,9 @@ interface GlobeGl {
   turn: WebGLUniformLocation | null
   light: WebGLUniformLocation | null
   look: WebGLUniformLocation | null
+  window: WebGLUniformLocation | null
   hazeColor: WebGLUniformLocation | null
+  lit: WebGLUniformLocation | null
   maps: WeakMap<ImageBitmap, WebGLTexture>
 }
 
@@ -124,13 +138,16 @@ function makeGl (): GlobeGl {
   gl.enableVertexAttribArray(0)
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
   gl.uniform1i(gl.getUniformLocation(program, 'u_map'), 0)
+  gl.uniform1i(gl.getUniformLocation(program, 'u_lights'), 1)
   return {
     canvas,
     gl,
     turn: gl.getUniformLocation(program, 'u_turn'),
     light: gl.getUniformLocation(program, 'u_light'),
     look: gl.getUniformLocation(program, 'u_look'),
+    window: gl.getUniformLocation(program, 'u_window'),
     hazeColor: gl.getUniformLocation(program, 'u_hazeColor'),
+    lit: gl.getUniformLocation(program, 'u_lit'),
     maps: new WeakMap()
   }
 }
@@ -196,28 +213,41 @@ export function globeTurn (pose: GlobePose) {
   return { turn: times(rolled, swing), sun: seen as [number, number, number] }
 }
 
-/** Draws the globe's ball onto `ctx` at its pose, from the map `picture`. */
-export function drawGlobe (ctx: CanvasRenderingContext2D, picture: ImageBitmap, pose: GlobePose) {
+/** Draws the globe's ball onto `ctx` at its pose, from the map `picture` and, if it has one, that of its `lights`. */
+export function drawGlobe (ctx: CanvasRenderingContext2D, picture: ImageBitmap, lights: ImageBitmap | null, pose: GlobePose) {
   if (pose.radius < 0.5) return
   if (!made || made.gl.isContextLost()) made = makeGl()
   const globe = made
   const { gl, canvas } = globe
-  // The ball and a pixel round it for its smoothed edge
-  const side = Math.ceil(pose.radius * 2 + 4)
-  if (canvas.width !== side || canvas.height !== side) {
-    canvas.width = side
-    canvas.height = side
+  // The ball and a pixel round it for its smoothed edge, and of that what the frame holds: a planet that fills the
+  // foot of a 4K frame is wider than a canvas may be, and one cut to that limit would be drawn stretched and cut flat.
+  // The air's glow is this piece's shadow, so the piece goes as far past the frame as the blur of it reaches back in
+  const half = pose.radius + 2
+  const past = Math.ceil(ctx.shadowBlur * 1.5)
+  const left = Math.max(Math.floor(pose.x - half), -past)
+  const top = Math.max(Math.floor(pose.y - half), -past)
+  const wide = Math.min(Math.ceil(pose.x + half), ctx.canvas.width + past) - left
+  const tall = Math.min(Math.ceil(pose.y + half), ctx.canvas.height + past) - top
+  if (wide <= 0 || tall <= 0) return
+  if (canvas.width !== wide || canvas.height !== tall) {
+    canvas.width = wide
+    canvas.height = tall
   }
-  gl.viewport(0, 0, side, side)
+  gl.viewport(0, 0, wide, tall)
   gl.clearColor(0, 0, 0, 0)
   gl.clear(gl.COLOR_BUFFER_BIT)
+  // The lights' map stays bound to its unit when the globe has none: u_lit keeps it from being read
+  gl.activeTexture(gl.TEXTURE1)
+  gl.bindTexture(gl.TEXTURE_2D, mapOf(globe, lights ?? picture))
+  gl.uniform1f(globe.lit, lights ? 1 : 0)
   gl.activeTexture(gl.TEXTURE0)
   gl.bindTexture(gl.TEXTURE_2D, mapOf(globe, picture))
   const { turn, sun } = globeTurn(pose)
   gl.uniformMatrix3fv(globe.turn, true, turn)
   gl.uniform3f(globe.light, sun[0], sun[1], sun[2])
-  gl.uniform4f(globe.look, Math.min(Math.max(pose.night, 0), 1), Math.min(Math.max(pose.haze, 0), 1), 0.5 / pose.radius, side / 2 / pose.radius)
+  gl.uniform3f(globe.look, Math.min(Math.max(pose.night, 0), 1), Math.min(Math.max(pose.haze, 0), 1), 0.5 / pose.radius)
+  gl.uniform4f(globe.window, wide / 2 / pose.radius, tall / 2 / pose.radius, (left + wide / 2 - pose.x) / pose.radius, (pose.y - top - tall / 2) / pose.radius)
   gl.uniform3f(globe.hazeColor, pose.hazeColor[0], pose.hazeColor[1], pose.hazeColor[2])
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-  ctx.drawImage(canvas, pose.x - side / 2, pose.y - side / 2, side, side)
+  ctx.drawImage(canvas, left, top)
 }

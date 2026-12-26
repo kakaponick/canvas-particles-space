@@ -908,11 +908,11 @@ const SHAPE_VALUES = {
   center: { hole: ['own', 0] }, radius: 'own', radiusY: 2, arc: [0, 'own'], size: [0.2, 0.1], round: 0.01,
   box: [0.1, 0.1, 0.3, 0.3], x: [0, 1], y: [0, 1], series: [{ points: [[0, 0], [1, 1]], color: '#ff0000' }], xLabel: 'r / r_{s}', yLabel: 'y',
   labelSize: 0.02, plate: 0.5, upTo: 'seconds', marker: 'own', src: 'data:image/png;base64,AAAA',
-  face: [20, 'own'], light: [-0.4, 'own'], night: 0.1, haze: 'own', parallax: 25, seen: [0, 1, 'own'], least: 0.002,
+  face: [20, 'own'], light: [-0.4, 'own'], night: 0.1, lights: 'data:image/png;base64,AAAA', haze: 'own', parallax: 25, seen: [0, 1, 'own'], least: 0.002,
   shape: 'cube', middle: [3, -1, 1], reach: 0.4, spin: [0, 10, 20], pace: 1, pieces: 4, lens: 0.5, redshift: 1,
   grid: [4, 2], frame: 'own'
 }
-const shapeFilm = (graphic, more = {}) => ({ duration: 4, settings: { companionSize: 0.5 }, graphics: [graphic], ...more })
+const shapeFilm = (graphic, more = {}) => ({ duration: 4, settings: { companionSize: 0.5, gridSheet: 0.01 }, graphics: [graphic], ...more })
 for (const kind of GRAPHIC_KINDS) {
   // A plot stands in its own axes, with no place a size is measured at, so it takes no "seen"; a body takes
   // none of a stroke's keys

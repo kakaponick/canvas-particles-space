@@ -3,7 +3,7 @@
 // hole, and any of its numbers can be read from the film as it plays, so a ring follows the setting it marks
 // and a dot walks along a curve with the number a caption counts. A film without shapes never comes here.
 import type { CompositeSettings } from './particle_renderer'
-import { PICTURE_KINDS, captionAlpha, captionValue, type FilmGraphic, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint } from './film'
+import { captionAlpha, captionValue, type FilmGraphic, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint, graphicPictures } from './film'
 import { drawMarked, fillRounded, placeOnFrame, plainFont, type FrameCrowd } from './film_captions'
 import { drawGlobe } from './film_globe'
 import { drawBody } from './film_body'
@@ -43,7 +43,7 @@ export type FilmImages = Map<string, ImageBitmap>
  */
 export async function loadGraphicImages (plan: FilmPlan, urls: Record<string, string> = {}): Promise<FilmImages> {
   const images: FilmImages = new Map()
-  const sources = [...new Set(plan.graphics.filter(graphic => PICTURE_KINDS.includes(graphic.kind)).map(graphic => graphic.src))]
+  const sources = [...new Set(plan.graphics.flatMap(graphicPictures))]
   await Promise.all(sources.map(async src => {
     try {
       images.set(src, await readPicture(src, urls))
@@ -471,7 +471,7 @@ export function drawGraphics (
       const picture = images.get(graphic.src)
       if (center && picture) {
         // The glow, the canvas's shadow, lies round the ball as a halo of its air
-        drawGlobe(ctx, picture, {
+        drawGlobe(ctx, picture, images.get(graphic.lights) ?? null, {
           x: center.x,
           y: center.y,
           // The camera's zoom carries a globe at a black hole; one on the frame grows by the viewer's zoom itself
