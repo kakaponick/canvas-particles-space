@@ -1,13 +1,16 @@
 import { memo, useEffect, useRef, useState, type ComponentType } from 'react'
+import { cn } from '@/lib/utils'
 import { loadSystemEditor, whenIdle } from '../../lib/mode_chunks'
 import { SIMULATION_SYSTEM_SPECS, type SimulationSystemKey } from '../../lib/simulation_specs'
-import { SYSTEM_MOST, readStarSystem, starSystemText } from '../../lib/star_system'
+import { SYSTEM_MOST, pastedSystem, readStarSystem } from '../../lib/star_system'
 import { systemCount, systemNames } from '../../lib/system_words'
 import { useParticleStore, type ParticleState } from '../../store/particle_store'
 import { resetRows, shiftOf } from '../../store/setting_changes'
 import { useWorkspace } from '../../store/workspace_store'
 import { revealSetting } from '../deck/hosts'
-import { RowGrip, RowReset } from './row_parts'
+import { resetMarks, useRowBack } from './row_back'
+import { rowName, type Away } from './row_name'
+import { RowGrip, RowReset, RowWas } from './row_parts'
 
 // The list's editor (system_editor.tsx) is a chunk of its own, so the page's first script does not carry it: fetched in
 // idle time once the page is up and built then into the list's row, so its card opens on it built. A card that shows
@@ -44,34 +47,38 @@ function SystemEditor ({ category }: { category: string }) {
 
 interface SettingSystemProps {
   field: SimulationSystemKey
-  // Where the row stands away from its category (setting_slider.tsx): there it is one line, the bodies by their names,
-  // and a press shows them in their card
-  away?: 'bench' | 'changed'
+  // Where the row stands away from its category (setting_slider.tsx): there it is one line, the bodies by their names, or in
+  // Changed by their count, which is told beside where it came from, and a press shows them in their card
+  away?: Away
 }
 
 // The row of a star system's list. In its category it says how many bodies the list holds, and under it stands the
 // editor; on the Bench and in Changed it is the row alone. Its menu copies the list as the text a film takes, and pastes
-// one back
+// one back, a film's keyframe of it too
 export const SettingSystem = memo(function SettingSystem ({ field, away }: SettingSystemProps) {
   const written = useParticleStore(state => state[field])
   const shift = useParticleStore(state => shiftOf(field, state))
   const rowRef = useRef<HTMLDivElement>(null)
   const { label, spokenName, hint, category } = SIMULATION_SYSTEM_SPECS[field]
-  const name = away === 'bench' ? spokenName : label
+  const name = rowName(field, { label, spokenName }, away)
+  const names = systemNames(written)
+  const count = systemCount(written)
+  const back = useRowBack(field)
+  // The listeners are attached once and read the way back from here
+  const way = useRef(back)
+  way.current = back
 
   useEffect(() => {
     const row = rowRef.current
     if (!row) return
-    const handleReset = () => resetRows({ key: field })
-    const handleCopy = (event: Event) => { (event as CustomEvent<{ text: string }>).detail.text = useParticleStore.getState()[field] }
+    const handleReset = () => { if (way.current) way.current.onReset(); else resetRows({ key: field }) }
+    const handleCopy = (event: Event) => { (event as CustomEvent<{ text: string }>).detail.text = useParticleStore.getState()[field] || '[]' }
     const handlePaste = (event: Event) => {
-      const { detail } = event as CustomEvent<{ text: string, taken?: boolean }>
-      try {
-        useParticleStore.setState({ [field]: starSystemText(detail.text) } as Partial<ParticleState>)
-        detail.taken = true
-      } catch {
-        // No list of bodies: the menu says so
-      }
+      const { detail } = event as CustomEvent<{ text: string, taken?: boolean, why?: string }>
+      const { system, why } = pastedSystem(detail.text)
+      detail.taken = system !== undefined
+      detail.why = why
+      if (system !== undefined) useParticleStore.setState({ [field]: system } as Partial<ParticleState>)
     }
     row.addEventListener('hint-reset', handleReset)
     row.addEventListener('hint-copy', handleCopy)
@@ -91,29 +98,33 @@ export const SettingSystem = memo(function SettingSystem ({ field, away }: Setti
       data-changed={shift ?? undefined}
       data-hint={hint}
       data-hint-label={away ? spokenName : `${spokenName} ${label}`}
-      data-hint-reset="none"
-      data-hint-value={systemCount(written)}
+      {...resetMarks(back, 'none')}
+      data-hint-value={count}
       data-hint-paste=""
     >
       <div className="row">
         <RowGrip settingKey={field} name={spokenName} />
         <div className="flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-rule px-0.5 max-md:h-11">
           <span data-row-name="" className="shrink-0 text-label text-ink/90">{name}</span>
-          {away
-            ? (
-              <button
-                type="button"
-                title={`${systemNames(written)}\nShow them in Star System`}
-                aria-label={`${systemNames(written)}: show them in Star System`}
-                onClick={event => revealSetting(field, undefined, event.currentTarget)}
-                className="row-value flex h-full min-w-0 items-center font-mono text-data font-medium decoration-ink-3 underline-offset-2 hover:underline"
-              >
-                <span className="truncate">{systemNames(written)}</span>
-              </button>
-            )
-            : <span data-row-value="" className="row-value shrink-0 font-mono text-data font-medium tabular-nums">{`${readStarSystem(written).length} of ${SYSTEM_MOST}`}</span>}
+          {/* In Changed a long name of a preset is cut, never the count beside it nor the line */}
+          <span className="flex h-full min-w-0 items-center gap-1.5 [&>[data-row-default]]:!flex-nowrap [&>[data-row-default]]:min-w-0">
+            <RowWas shown={shift !== null} value="none" now={count} back={back} />
+            {away
+              ? (
+                <button
+                  type="button"
+                  title={`${names}\nShow them in Star System`}
+                  aria-label={`${names}: show them in Star System`}
+                  onClick={event => revealSetting(field, undefined, event.currentTarget)}
+                  className={cn('row-value flex h-full items-center font-mono text-data font-medium decoration-ink-3 underline-offset-2 hover:underline', away === 'changed' ? 'shrink-0 tabular-nums' : 'min-w-0')}
+                >
+                  <span className="truncate">{away === 'changed' ? count : names}</span>
+                </button>
+              )
+              : <span data-row-value="" className="row-value shrink-0 font-mono text-data font-medium tabular-nums">{`${readStarSystem(written).length} of ${SYSTEM_MOST}`}</span>}
+          </span>
         </div>
-        <RowReset shown={shift !== null} name={spokenName} to="none" onReset={() => resetRows({ key: field })} />
+        <RowReset shown={shift !== null} name={spokenName} to="none" onReset={() => resetRows({ key: field })} back={back} />
       </div>
       {!away && <SystemEditor category={category} />}
     </div>

@@ -1,12 +1,11 @@
 import {
-  Suspense, lazy, memo, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode
+  memo, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode
 } from 'react'
 import { ChevronDown, ChevronUp, Ellipsis, Pin, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useBenchName } from '../../hooks/use_bench_name'
+import { useChanges } from '../../hooks/use_changes'
 import { useViewport } from '../../hooks/use_viewport'
-import { useParticleStore } from '../../store/particle_store'
-import { changesOf } from '../../store/setting_changes'
 import {
   BENCH_CARD, CHANGED_CARD, CLEAR_SHARE, COLUMN_REM, CONTROLS_CARD, MOST_COLUMNS, barPx, useWorkspace, type CardId, type Carried, type SheetSize
 } from '../../store/workspace_store'
@@ -15,6 +14,7 @@ import Bench from './bench'
 import { sortOf } from './cards'
 import ChangedList from './changed_list'
 import { hostOf, markContinued } from './hosts'
+import LatePart from './late_part'
 import { CONTROL_ROWS } from '../../lib/controls_help'
 
 // A card of the deck: one category of settings, the list of what stands off its defaults, or the Bench. It is
@@ -28,7 +28,7 @@ import { CONTROL_ROWS } from '../../lib/controls_help'
 // built here: the card takes in the element they were built into with the page (hosts.ts) and gives it back
 
 // The list of the mouse, the keys and the hand's settings: a chunk of its own, fetched when first opened
-const ControlsList = lazy(() => import('./controls_list'))
+const loadControls = () => import('./controls_list')
 
 // How near an edge a carried card joins its stack, a header's press is a drag once it moves this far, and a
 // card's margin from the window's edges, CSS pixels
@@ -73,9 +73,9 @@ function CategoryRows ({ id }: { id: CardId }) {
   return <div ref={ref} />
 }
 
-// How many of a card's settings stand off their defaults, beside its name: the one thing a rolled card says
+// How many of a card's settings were changed (use_changes.ts), beside its name: the one thing a rolled card says
 function CardCount ({ id, rolled }: { id: CardId, rolled: boolean }) {
-  const count = useParticleStore(state => id === CHANGED_CARD ? changesOf(state).total : id === BENCH_CARD || id === CONTROLS_CARD ? 0 : changesOf(state).byCategory[id] ?? 0)
+  const count = useChanges(changes => id === CHANGED_CARD ? changes.total : id === BENCH_CARD || id === CONTROLS_CARD ? 0 : changes.byCategory[id] ?? 0)
   const pinned = useWorkspace(state => state.pinned.length)
   if (id === CONTROLS_CARD) return null
   // Open, a category's first line says the count beside its reset, the Changed card's does, and the bar
@@ -188,9 +188,12 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
   const { keep, close, raise } = useWorkspace.getState()
 
   // A peek takes the focus as it opens, so the next Tab is its first control and Escape is its own; a row a
-  // search shows takes it from here a moment later (hosts.ts)
+  // search shows takes it from here a moment later (hosts.ts). The card of controls leaves it on the scene where the
+  // scene holds it: its keys are tried there (toggleControls)
   const cameAs = useRef(mode)
+  const leaves = useRef(id === CONTROLS_CARD)
   useLayoutEffect(() => {
+    if (leaves.current && document.activeElement instanceof HTMLCanvasElement) return
     // Once, as it comes: a kept card is not given the focus by standing there
     if (cameAs.current === 'peek' || cameAs.current === 'sheet') ref.current?.focus({ preventScroll: true })
   }, [])
@@ -389,6 +392,10 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
     if (covered) useWorkspace.getState().settle(id)
   }, [pushed, id, least, most, floating, width])
   const y = carried ? carried.y : mode === 'float' ? Math.min(Math.max(place?.y ?? top, bar), view.height - 40) : top
+  // Its foot ends over a film's transport and timeline as over the window's (--dock-foot), and its header stays over them;
+  // one in the hand goes anywhere
+  const foot = carried ? '0px' : 'var(--dock-foot)'
+  const at = carried ? `${y}px` : `min(${y}px, 100dvh - ${foot} - 40px)`
   const tall = mode === 'float' && !carried && !rolled && (place?.height ?? 0) > 0 ? place?.height : undefined
   const style: CSSProperties = mode === 'sheet'
     ? { ['--pane-columns' as string]: 1 }
@@ -399,9 +406,9 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
           width: `${columns * COLUMN_REM}rem`,
           maxWidth: `calc(100vw - ${2 * MARGIN}px)`,
           left: carried ? carried.x : mode === 'float' ? left(place?.x ?? MARGIN) : spot ?? wanted,
-          top: y,
+          top: at,
           height: tall,
-          maxHeight: `calc(100dvh - ${y + MARGIN}px)`,
+          maxHeight: `calc(100dvh - ${at} - ${MARGIN}px - ${foot})`,
           zIndex: mode === 'float' && !carried ? Math.max(rank, 0) + 1 : undefined
         }
         : {})
@@ -410,7 +417,7 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
   let body: ReactNode
   if (id === CHANGED_CARD) body = <ChangedList />
   else if (id === BENCH_CARD) body = <Bench />
-  else if (id === CONTROLS_CARD) body = <Suspense fallback={null}><ControlsList /></Suspense>
+  else if (id === CONTROLS_CARD) body = <LatePart load={loadControls} loading="Loading the list of controls" what="The list of controls" />
   else body = <CategoryRows id={id} />
 
   const sheetAt = SHEET_SIZES.indexOf(sheetSize)
@@ -491,8 +498,9 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
           <X aria-hidden="true" className="h-3.5 w-3.5" />
         </button>
       </header>
-      {/* Rolled, the rows are put away and stay built */}
-      <div data-card-body="" className={cn('scroll-quiet min-h-0 flex-1', rolled && 'hidden')}>{body}</div>
+      {/* Rolled, the rows are put away and stay built. The line over them stays as they scroll, and a row the focus
+          brings into sight stops under it */}
+      <div data-card-body="" className={cn('scroll-quiet min-h-0 flex-1 scroll-pt-[var(--settings-head)]', rolled && 'hidden')}>{body}</div>
       {/* The edges a floating card is sized by */}
       {mode === 'float' && !carried && !rolled && (
         <>

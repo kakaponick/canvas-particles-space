@@ -1,9 +1,9 @@
 # UX: the scene worked by hand
 
-CLAUDE.md's "UX" says how a UI change is judged and `docs/ux.md` holds the deck's rules; here is how the
-mouse, a finger and the keys work the scene, and what is drawn over it. `DESIGN.md` says what it looks like.
-A gesture or a key changed here changes its line in the card of controls (`controls_help.ts`), and a key the
-words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, `camera_keys.ts`).
+CLAUDE.md's "UX" says how a UI change is judged and `docs/ux.md` holds the patterns every panel shares; here
+is how the mouse, a finger and the keys work the scene, and what is drawn over it. `DESIGN.md` says what it
+looks like. A gesture or a key changed here changes its line in the card of controls (`controls_help.ts`), and
+a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, `camera_keys.ts`).
 
 ## A press on the scene
 
@@ -225,14 +225,14 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   - While it has the mouse a hole that follows the cursor goes to the middle of the view, the wheel zooms about the
     middle, the scene's keys work, a press does nothing and no hint stands over the picture.
   - One hold of the mouse is one step of the view's history, however long it rests.
-- **Looking round is the view's own history, apart from the setup's** (`byHand`, `viewBack` and `viewAgain`
-  of `setting_history.ts`). What the hand on the scene writes into the view's settings (`VIEW_KEYS`,
+- **Looking round is the view's own history, apart from the setup's** (`byHand`, `viewBack` and `viewAgain` of
+  `setting_history.ts`). What the hand on the scene writes into the view's settings (`VIEW_KEYS`,
   `setting_changes.ts`: those Home puts back, and Auto Orbit) is a step of the view, however it came: a drag,
   the wheel, a pinch, a key, the gizmo, the cluster's buttons, the hole framed, Home. Backspace on the focused
   scene goes to the view before and with Shift forward again, and the cluster's Previous view goes back, each
   said over the scene; a new look round drops the views ahead. Ctrl+Z and its twin are the setup's alone
-  (`docs/ux.md`, "Every step on the settings"): what the hand does to the hole (its place, its size, its
-  spin's axis, its depth), to the second hole and to the speed is theirs.
+  (`docs/ux_setups.md`, "Every step on the settings"): what the hand does to the hole (its place, its size,
+  its spin's axis, its depth), to the second hole and to the speed is theirs.
 - **A gesture is one step**: what a press writes until its lift, on the scene as on the gizmo, with the glide
   that follows it (`holdStep`); an ease is a step of its own, held open till it ends. A step closes at the
   lift, or as its glide or its ease ends (`sealStep`), so the next gesture is a step of its own however soon

@@ -3,6 +3,10 @@ import { Bookmark } from 'lucide-react'
 import { rowKindOf } from '../../store/setting_changes'
 import { SETTING_DRAG_TYPE, lastBench, useWorkspace } from '../../store/workspace_store'
 import type { SimulationColorKey, SimulationShapeKey, SimulationSliderKey, SimulationSwitchKey, SimulationSystemKey, SimulationTextKey } from '../../lib/simulation_specs'
+import type { Away } from '../controls/row_name'
+import BackgroundControl from '../controls/background_control'
+import { FrameRateSlider } from '../controls/frame_rate_control'
+import RenderScaleControl from '../controls/render_scale_control'
 import SettingSlider from '../controls/setting_slider'
 import SettingColor from '../controls/setting_color'
 import SettingShape, { SettingText } from '../controls/setting_shape'
@@ -16,9 +20,9 @@ import { SettingSystem } from '../controls/setting_system'
 // category show one value. Every preset has a Bench of its own (startBenches of workspace_store.ts), named in
 // the card's header; an empty one offers the settings of the Bench touched last
 
-// One setting away from its category, as the control its kind takes: on the Bench named in full, since its
-// category is not round it; in Changed, under its category's name, as its card names it
-export const BenchRow = memo(function BenchRow ({ settingKey, away = 'bench' }: { settingKey: string, away?: 'bench' | 'changed' }) {
+// One setting away from its category, on the Bench or in Changed, as the control its kind takes, named by where it
+// stands (row_name.ts)
+export const BenchRow = memo(function BenchRow ({ settingKey, away = 'bench' }: { settingKey: string, away?: Away }) {
   const kind = rowKindOf(settingKey)
   return (
     <div data-bench-row={settingKey}>
@@ -28,6 +32,9 @@ export const BenchRow = memo(function BenchRow ({ settingKey, away = 'bench' }: 
       {kind === 'system' && <SettingSystem field={settingKey as SimulationSystemKey} away={away} />}
       {kind === 'text' && <SettingText field={settingKey as SimulationTextKey} />}
       {kind === 'switch' && <SettingSwitch field={settingKey as SimulationSwitchKey} />}
+      {kind === 'background' && <BackgroundControl />}
+      {kind === 'frameRate' && <FrameRateSlider away={away} />}
+      {kind === 'renderScale' && <RenderScaleControl away={away} />}
     </div>
   )
 })

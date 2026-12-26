@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import { useInert } from '../../store/setting_inert'
-import { RowGrip, RowReset, WaitsFor, type RowPart } from './row_parts'
+import { resetMarks, useRowBack } from './row_back'
+import { RowGrip, RowReset, RowWas, WaitsFor, type RowPart } from './row_parts'
 
 interface ColorPickerInputProps extends RowPart {
   value: string
@@ -32,8 +33,9 @@ function ColorPickerInput ({ value, onChange, label, ariaLabel, description, res
   const rowRef = useRef<HTMLDivElement>(null)
   const inert = useInert(settingKey)
   // The listener is attached once and reads the current props from here
-  const live = useRef({ value, onChange, resetValue })
-  live.current = { value, onChange, resetValue }
+  const back = useRowBack(settingKey)
+  const live = useRef({ value, onChange, resetValue, back })
+  live.current = { value, onChange, resetValue, back }
   const moved = resetValue !== undefined && resetValue.toLowerCase() !== value.toLowerCase()
   const name = ariaLabel ?? label
 
@@ -42,8 +44,9 @@ function ColorPickerInput ({ value, onChange, label, ariaLabel, description, res
     if (!row) return
     // Reset from the context menu
     const handleReset = () => {
-      const { value: current, onChange: change, resetValue: reset } = live.current
-      if (reset !== undefined && reset !== current) change(reset)
+      const { value: current, onChange: change, resetValue: reset, back: way } = live.current
+      if (way) way.onReset()
+      else if (reset !== undefined && reset !== current) change(reset)
     }
     // Paste from the context menu: a colour as it is written, #rrggbb or #rgb, with or without the sign
     const handlePaste = (event: Event) => {
@@ -70,7 +73,7 @@ function ColorPickerInput ({ value, onChange, label, ariaLabel, description, res
       data-changed={moved ? 'moved' : undefined}
       data-hint={description}
       data-hint-label={description ? name : undefined}
-      data-hint-reset={description && resetValue !== undefined ? resetValue.toUpperCase() : undefined}
+      {...resetMarks(back, description ? resetValue?.toUpperCase() : undefined)}
       data-hint-value={description ? value.toUpperCase() : undefined}
       data-hint-paste={description ? '' : undefined}
       data-inert={inert}
@@ -85,12 +88,7 @@ function ColorPickerInput ({ value, onChange, label, ariaLabel, description, res
       >
         <span data-row-name="" className="min-w-0 flex-1 truncate text-label text-ink/90">{label}</span>
         {/* Off its default the row shows where it came from, before where it stands */}
-        {moved && (
-          <>
-            <span aria-hidden="true" data-row-default="" title={`Default ${resetValue.toUpperCase()}`} className="h-3.5 w-3.5 shrink-0 border border-ink/40 forced-colors:[forced-color-adjust:none]" style={{ backgroundColor: resetValue }} />
-            <span aria-hidden="true" className="font-mono text-micro text-ink-3">{'\u2192'}</span>
-          </>
-        )}
+        <RowWas shown={moved} value={resetValue?.toUpperCase() ?? ''} now={value.toUpperCase()} back={back} swatch />
         {/* Forced colours keep the swatch's own colour: it is the value, not decoration */}
         <span aria-hidden="true" className="h-3.5 w-3.5 shrink-0 border border-ink/40 forced-colors:[forced-color-adjust:none]" style={{ backgroundColor: value }} />
         <span aria-hidden="true" data-row-value="" className="shrink-0 font-mono text-data font-medium tabular-nums text-ink">{value.toUpperCase()}</span>
@@ -108,6 +106,7 @@ function ColorPickerInput ({ value, onChange, label, ariaLabel, description, res
         name={name}
         to={resetValue?.toUpperCase() ?? ''}
         onReset={() => { if (resetValue !== undefined) onChange(resetValue) }}
+        back={back}
       />
       {description && (
         <p id={descriptionId} hidden>

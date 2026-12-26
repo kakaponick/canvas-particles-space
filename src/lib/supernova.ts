@@ -229,6 +229,11 @@ export const SUPERNOVA_LOOK = [
 ] as const
 export type SupernovaLook = Record<typeof SUPERNOVA_LOOK[number], number> & { hydrogen: SceneColor, oxygen: SceneColor, sulphur: SceneColor, smoke: SceneColor }
 
+/** Whether a frame's haze between the shocks is drawn: while the ejecta they hold are hot, until the shock is old. */
+export const hazeShown = (look: Pick<SupernovaLook, 'supernovaHaze'>, frame: SupernovaFrame) => frame.stage > 1 && look.supernovaHaze > 0 && frame.shocked > 0 && frame.aged < 1
+/** Whether an old shock's threads are drawn. */
+export const threadsShown = (look: Pick<SupernovaLook, 'supernovaSheets'>, frame: SupernovaFrame) => frame.stage > 1 && frame.aged > 0 && look.supernovaSheets > 0
+
 // Where the picture's camera stands: the target's size and the camera's axis and focal length on it, device pixels;
 // the blast's place from the camera in its own axes (right, down, ahead) and the short side there, in one unit; and
 // the turn from the scene's axes to the camera's, a row an axis

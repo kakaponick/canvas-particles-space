@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { ArrowDown, ArrowUp, BookmarkMinus, BookmarkPlus, BookOpen, ClipboardPaste, Copy, LocateFixed, RotateCcw } from 'lucide-react'
 import { cn, isTextEntry } from '../../lib/utils'
 import { sayOverScene } from '../../store/scene_pointer_store'
-import { categoryOf, rowKindOf } from '../../store/setting_changes'
+import { BACKGROUND_ROW, categoryOf, rowKindOf } from '../../store/setting_changes'
 import { recordAs } from '../../store/setting_history'
 import { useWorkspace } from '../../store/workspace_store'
 import { settingsCategory } from '../../lib/settings_categories'
@@ -15,11 +15,13 @@ import { nameOfSetting, revealSetting } from '../deck/hosts'
 //   data-hint-label   the control's full name, the menu's title
 //   data-hint-reset   its default, formatted, when it can go back to one: the menu says it, and while the row
 //                     stands off it (data-changed) offers Reset, which sends the row a `hint-reset` event
+//   data-hint-off     it stands off what its Reset goes to, where that is a preset's value or a film's (row_back.ts)
 //   data-hint-value   its value as the row writes it, which Copy puts on the clipboard: Copy sends the row a
 //                     `hint-copy` event with that text, and a row whose value is written otherwise away from the page
 //                     (a list of bodies) puts its own in its place
 //   data-hint-paste   it takes a pasted text as its value: Paste sends the row a `hint-paste` event with the
-//                     clipboard's text, and the row marks the event taken where the text was a value
+//                     clipboard's text, and the row marks the event taken where the text was a value, or says `why` it
+//                     was none where it can
 //   data-hint-unit    what its unit counts, where the unit's sign does not say (simulation_specs.ts, unitNote)
 //   data-setting-key  the setting it sets, when it can be pinned to the Bench
 //   data-inert        the entry of its gate that holds it back while it changes nothing (setting_inert.ts)
@@ -76,7 +78,7 @@ function readRow (row: HTMLElement) {
     label: row.dataset.hintLabel ?? '',
     hint: row.dataset.hint ?? '',
     reset: row.dataset.hintReset,
-    changed: row.dataset.changed !== undefined,
+    changed: row.dataset.changed !== undefined || row.dataset.hintOff !== undefined,
     value: row.dataset.hintValue,
     pastes: row.dataset.hintPaste !== undefined,
     unit: row.dataset.hintUnit,
@@ -322,7 +324,8 @@ function HintMenu () {
   const items: Item[] = []
   // The way back is offered only where there is somewhere to go back from
   if (menu.reset !== undefined && menu.changed) {
-    values.push({ label: `Reset to ${menu.reset}`, icon: <RotateCcw />, keys: menu.source.querySelector('[role=slider]') ? 'Delete' : undefined, run: done(() => menu.source.dispatchEvent(new CustomEvent('hint-reset'))) })
+    // The key is the row's own slider's, not one of the rows under it (a star system's bodies)
+    values.push({ label: `Reset to ${menu.reset}`, icon: <RotateCcw />, keys: menu.source.querySelector('[role=slider]')?.closest('[data-hint]') === menu.source ? 'Delete' : undefined, run: done(() => menu.source.dispatchEvent(new CustomEvent('hint-reset'))) })
   }
   if (value !== undefined) {
     values.push({
@@ -342,9 +345,11 @@ function HintMenu () {
       run: done(() => {
         const { source, label } = menu
         navigator.clipboard.readText().then((text) => {
-          const detail: { text: string, taken?: boolean } = { text }
+          const detail: { text: string, taken?: boolean, why?: string } = { text }
           recordAs(`Paste into ${label}`, () => source.dispatchEvent(new CustomEvent('hint-paste', { detail })))
-          if (detail.taken) sayOverScene(label, source.dataset.hintValue ?? '')
+          // Once the row is drawn with the value it took
+          if (detail.taken) requestAnimationFrame(() => sayOverScene(label, source.dataset.hintValue ?? ''))
+          else if (detail.why) sayOverScene('Not pasted', detail.why, 6000)
           else sayOverScene(`The clipboard holds no value for ${label}`, text.trim().slice(0, 24))
         }, () => sayOverScene('Not pasted: the browser blocks the clipboard'))
       })
@@ -370,7 +375,8 @@ function HintMenu () {
     if (at >= 0) items.push({ label: 'Take off the Bench', icon: <BookmarkMinus />, run: done(() => unpin(key), !menu.onBench) })
   }
   // Asked for, the full explanation takes the hint's place and the menu stays open on it
-  const explained = key ?? menu.source.dataset.settingKey ?? (menu.part === undefined ? undefined : partKey(menu.part))
+  // (the background is three settings of the scene, and its hint says it all)
+  const explained = key === BACKGROUND_ROW ? undefined : key ?? menu.source.dataset.settingKey ?? (menu.part === undefined ? undefined : partKey(menu.part))
   const explainIt = () => {
     if (explained === undefined) return
     // The item goes as the text comes: the focus moves to the menu first, so it is not lost with it

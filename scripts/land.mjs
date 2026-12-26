@@ -708,7 +708,7 @@ async function land ({ drop }) {
   if (tryGit(['merge-base', '--is-ancestor', 'HEAD', 'master']).status === 0) throw new Error(`${branch} holds nothing master does not`)
   deleteStrays(root)
   judge()
-  if (shared().length === 0 && !podsUp().some(pod => pod.name === 'landing') && !leftOf('landing') && !leftOf('shared')) throw new Error('no pod `landing` or `shared` is up and neither can be raised by a yes that holds, and every check of a landing runs on one: ask the operator for `landing` (the pod-swarm skill, steps 2 and 3)')
+  if (!testChecks() && shared().length === 0 && !podsUp().some(pod => pod.name === 'landing') && !leftOf('landing') && !leftOf('shared')) throw new Error('no pod `landing` or `shared` is up and neither can be raised by a yes that holds, and every check of a landing runs on one: ask the operator for `landing` (the pod-swarm skill, steps 2 and 3)')
 
   const record = { branch, checkout: root, pid: process.pid, asked: at(Date.now()) }
   const ticket = takeTicket(record)

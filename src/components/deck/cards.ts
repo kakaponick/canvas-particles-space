@@ -1,6 +1,6 @@
 import { Bookmark, CircleHelp, ListRestart, type LucideIcon } from 'lucide-react'
 import { SETTINGS_CATEGORIES } from '../../lib/settings_categories'
-import { BENCH_CARD, CHANGED_CARD, CONTROLS_CARD, isListCard, type CardId } from '../../store/workspace_store'
+import { BENCH_CARD, CHANGED_CARD, COARSE, CONTROLS_CARD, isListCard, type CardId } from '../../store/workspace_store'
 
 // What each card of the deck is: its name, its icon, and whether it holds a category's rows; and whether what
 // it holds stands in columns, as a category's rows and the controls do
@@ -12,10 +12,13 @@ export interface Sort {
   columns: boolean
 }
 
+/** The card of controls by what it lists for this hand, wherever it is named */
+export const CONTROLS_TITLE = COARSE ? 'Touch gestures' : 'Mouse and keys'
+
 export function sortOf (id: CardId): Sort {
   if (id === CHANGED_CARD) return { title: 'Changed', icon: ListRestart, category: false, columns: false }
   if (id === BENCH_CARD) return { title: 'Bench', icon: Bookmark, category: false, columns: false }
-  if (id === CONTROLS_CARD) return { title: 'Mouse, touch and keys', icon: CircleHelp, category: false, columns: true }
+  if (id === CONTROLS_CARD) return { title: CONTROLS_TITLE, icon: CircleHelp, category: false, columns: true }
   const category = SETTINGS_CATEGORIES.find(entry => entry.id === id)
   return { title: category?.title ?? id, icon: category?.icon ?? Bookmark, category: true, columns: true }
 }

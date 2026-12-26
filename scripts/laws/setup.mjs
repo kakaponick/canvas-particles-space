@@ -1,0 +1,117 @@
+// A setup kept and passed on: the names presets take (src/lib/preset_names.ts), the file and the link a setup is read
+// from and what a link was laid over (src/lib/setup_file.ts), and one deck written by two tabs (src/lib/deck_merge.ts).
+// What the browser stores and what a press does is the page's own and is not held here.
+
+export default function setup ({ law }, m) {
+  const text = value => JSON.stringify(value)
+
+  law('A free name is the one asked for, or it with the first number no preset has, a copy of a copy counted on and not numbered twice, and never longer than a name may be', t => {
+    const { freeName } = m.preset_names
+    t.is('nothing has it', freeName(['Kerr'], 'Mine'), 'Mine')
+    t.is('one has it, in other letters', freeName(['kerr'], 'Kerr'), 'Kerr 2')
+    t.is('its copy stands too', freeName(['Kerr', 'Kerr 2'], 'Kerr'), 'Kerr 3')
+    t.is('a copy of a copy', freeName(['Kerr', 'Kerr 2'], 'Kerr 2'), 'Kerr 3')
+    t.is('a name as long as may be', freeName(['abcdefghijklmnopqrstuvwxyz012345'], 'abcdefghijklmnopqrstuvwxyz012345'), 'abcdefghijklmnopqrstuvwxyz0123 2')
+  })
+
+  law('A name is refused with its reason where it is empty, longer than 32 letters, a built-in preset\'s or another\'s, and a letter is one whatever it takes to store', t => {
+    const { nameProblem } = m.preset_names
+    const problem = name => nameProblem(name, ['Kerr'], ['Mine'])
+    t.is('a new name', problem(' Yours '), '')
+    t.is('no name', problem('  '), 'Type a name first')
+    t.is('of a built-in preset', problem('kerr'), 'A built-in preset has this name: type another')
+    t.is('of another preset', problem('mine '), 'Another preset has this name: type another')
+    t.is('32 letters', problem('a'.repeat(32)), '')
+    t.is('45 letters', problem('a'.repeat(45)), '32 letters at most: this has 45')
+    t.is('32 letters of two units each', problem('\u{1F30C}'.repeat(32)), '')
+    t.is('a name cut between its letters', m.simulation_presets.normalizePresetName('\u{1F30C}'.repeat(33)), '\u{1F30C}'.repeat(32))
+  })
+
+  law('A setup\'s file is called by its preset\'s name in any alphabet, so two files are told apart', t => {
+    const { fileNameOf } = m.preset_names
+    t.is('Latin', fileNameOf('Spiral Galaxy 2'), 'spiral-galaxy-2.space.json')
+    t.is('Cyrillic', fileNameOf('Моя дыра: №1'), 'моя-дыра-1.space.json')
+    t.is('no letter in it', fileNameOf('***'), 'setup.space.json')
+  })
+
+  law('What is not a setup is read as none: no JSON, no settings the scene has, another program\'s file, a film; a setup with nothing off its defaults is one, and so is the link that carries it', t => {
+    const { readSetup } = m.setup_file
+    const defaults = m.particle_store.useParticleStore.getState()
+    const read = (value, link = false) => readSetup(typeof value === 'string' ? value : text(value), defaults, link)
+    for (const [what, value] of [
+      ['words', 'hello'], ['a list', [1]], ['an empty object', {}], ['keys the scene has not', { colour: 'red', settings: { zoom: 3 } }],
+      ['another program\'s', { app: 'another', settings: { blackHoleSpin: 0.5 } }], ['a film', { duration: 20, settings: { blackHoleSpin: 0.5 }, tracks: {} }]
+    ]) t.is(what, read(value), null)
+    t.is('a link with keys the scene has not', read({ zoom: 3 }, true), null)
+    t.is('bare settings', read({ blackHoleSpin: 0.5 }).settings.blackHoleSpin, 0.5)
+    t.is('a file whose setup stands on its defaults', read({ app: 'canvas-particles-space', setup: 1, name: 'Default', settings: {} }).settings.blackHoleSpin, defaults.blackHoleSpin)
+    t.is('a link of the defaults', read({}, true).settings.blackHoleSpin, defaults.blackHoleSpin)
+    t.is('the preset the file names', read({ app: 'canvas-particles-space', setup: 1, name: 'Mine', settings: {} }).name, 'Mine')
+  })
+
+  law('Every preset of a file joins the saved or is named among those left out: one whose name is taken, by a saved one, a built-in one or one before it in the file, and one that cannot be read', t => {
+    const { joinPresets, readSetup } = m.setup_file
+    const defaults = m.particle_store.useParticleStore.getState()
+    const entry = name => ({ name, settings: { blackHoleSpin: 0.2 } })
+    const file = readSetup(text({ app: 'canvas-particles-space', setup: 1, name: 'x', settings: {}, presets: [entry('Mine'), entry('KERR'), entry('New'), entry('new '), { name: 'Broken' }, 7] }), defaults)
+    t.is('entries that cannot be read', file.unread, 2)
+    const { joined, left } = joinPresets(['Kerr', 'mine'], file.presets)
+    t.is('joined', text(joined.map(preset => preset.name)), text(['New']))
+    t.is('left out', text(left), text(['Mine', 'KERR', 'new']))
+  })
+
+  law('A link is laid over the viewer\'s own settings, which stay to go back to: through a second link where only the camera moved between them, else the settings as they were made since; nothing is kept of a page on its defaults', t => {
+    const { laidOver } = m.setup_file
+    const settings = sets => ({ ...m.simulation_presets.pickSimulationSettings(m.particle_store.useParticleStore.getState()), ...sets })
+    const view = new Set(['cameraZoom'])
+    const lay = (before, own, link) => laidOver(before, { settings: own, preset: 'mine' }, link, settings({}), view)
+    const [own, first, second] = [settings({ blackHoleSpin: 0.5 }), settings({ blackHoleSpin: 0.9 }), settings({ blackHoleSpin: 0.1 })]
+    t.is('on the defaults', lay(null, settings({}), first), null)
+    t.is('the same settings', lay(null, own, own), null)
+    const over = lay(null, own, first)
+    t.is('its own', over.own.settings.blackHoleSpin, 0.5)
+    t.is('and their preset', over.own.preset, 'mine')
+    t.is('a second link after a look round', lay(over, settings({ blackHoleSpin: 0.9, cameraZoom: 3 }), second).own.settings.blackHoleSpin, 0.5)
+    t.is('a second link after a change', lay(over, settings({ blackHoleSpin: 0.9, blackHoleSize: 20 }), second).own.settings.blackHoleSize, 20)
+    t.is('a second link after everything was put on its default', lay(over, settings({}), second)?.own.settings.blackHoleSpin, 0.5)
+    t.is('a second link after the way back', lay({ ...over, back: true }, settings({ blackHoleSpin: 0.9, cameraZoom: 3 }), second).own.settings.blackHoleSpin, 0.9)
+  })
+
+  law('Whether the viewer\'s own setup was written down beside a link\'s is told: not where the browser refuses it, so nothing is written over it; and nothing is lost where there is none to keep', t => {
+    const { readUnder, writeUnder } = m.setup_file
+    const defaults = m.simulation_presets.pickSimulationSettings(m.particle_store.useParticleStore.getState())
+    const under = { own: { settings: { ...defaults, blackHoleSpin: 0.5 }, preset: 'mine' }, link: { ...defaults, blackHoleSpin: 0.9 }, back: false }
+    // A browser's storage as a page has it: one that holds, one that is full, and one the browser keeps from the page
+    const box = () => {
+      const held = new Map()
+      return { getItem: key => held.get(key) ?? null, setItem: (key, value) => { held.set(key, value) }, removeItem: key => { held.delete(key) } }
+    }
+    const full = { ...box(), setItem: () => { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError') } }
+    const blocked = () => { throw new DOMException('Access is denied for this document.', 'SecurityError') }
+    const holds = box()
+    t.is('written', writeUnder(() => holds, under, defaults), true)
+    t.is('and read again', readUnder(() => holds, defaults, 'default').own.settings.blackHoleSpin, 0.5)
+    t.is('with its preset', readUnder(() => holds, defaults, 'default').own.preset, 'mine')
+    t.is('a full storage', writeUnder(() => full, under, defaults), false)
+    t.is('a blocked storage', writeUnder(blocked, under, defaults), false)
+    t.is('nothing of the viewer\'s, storage blocked', writeUnder(blocked, null, defaults), true)
+    t.is('gone back to, so it is the page\'s own again, storage blocked', writeUnder(blocked, { ...under, back: true }, defaults), true)
+    t.is('gone back to', [writeUnder(() => holds, { ...under, back: true }, defaults), readUnder(() => holds, defaults, 'default')].join(), 'true,')
+    t.is('a blocked storage, read', readUnder(blocked, defaults, 'default'), null)
+  })
+
+  law('Two tabs write one deck: what a tab changed is written, and what the other wrote since stays, each Bench, fold and pace of the hand on its own and the cards as one', t => {
+    const { mergedDeck } = m.deck_merge
+    const base = { open: ['camera'], places: { camera: { dock: 'left' } }, benches: { kerr: ['a'], old: ['b'] }, folded: ['x', 'y'], hand: { orbit: 1, zoom: 1 } }
+    const other = { open: ['camera', 'ring'], places: { camera: { dock: 'left' }, ring: { dock: 'right' } }, benches: { kerr: ['a', 'c'], old: ['b'], mine: ['d'] }, folded: ['y', 'z'], hand: { orbit: 2, zoom: 1 } }
+    t.is('nothing changed here', text(mergedDeck(base, base, other)), text(other))
+    t.is('nothing written there', text(mergedDeck(base, other, base)), text(other))
+    const own = { ...base, benches: { kerr: ['a'], nature: ['e'] }, folded: ['x', 'y', 'w'], hand: { orbit: 1, zoom: 3 } }
+    const merged = mergedDeck(base, own, other)
+    t.is('its Bench, one it took away, and the other tab\'s two', text(merged.benches), text({ kerr: ['a', 'c'], mine: ['d'], nature: ['e'] }))
+    t.is('the folds of both', text(merged.folded), text(['y', 'z', 'w']))
+    t.is('the hand of both', text(merged.hand), text({ orbit: 2, zoom: 3 }))
+    t.is('the cards of the tab that moved them', text([merged.open, merged.places]), text([other.open, other.places]))
+    t.is('one Bench changed in both is the one written last, touched last', text(mergedDeck(base, { ...base, benches: { ...base.benches, kerr: ['f'] } }, other).benches), text({ old: ['b'], mine: ['d'], kerr: ['f'] }))
+  })
+}

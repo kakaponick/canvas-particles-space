@@ -1,9 +1,10 @@
+import { sayWay, wayParts } from '../../lib/key_ways'
+
 // The keys and gestures of a mode as they are drawn, for the scene's card of them (deck/controls_list.tsx) and
 // the film player's sheet (film_player.tsx), and that sheet's list
 
 export interface ShortcutRow {
-  // The keys or the gesture, each drawn as a key; '…' between two stands for the ones between, and a word in
-  // parentheses is said as it is ('(drag)')
+  // The way to do it, as key_ways.ts reads it
   keys: string[]
   does: string
 }
@@ -13,15 +14,14 @@ export interface ShortcutGroup {
   keys: ShortcutRow[]
 }
 
-/** One way to do a thing: its keys as caps, its gesture in words */
+/** One way to do a thing: its keys as caps, a plus where they are held together and a slash where any of them does it, its gesture in words */
 export function Keys ({ keys }: { keys: readonly string[] }) {
   return (
-    <span className="inline-flex flex-wrap items-center gap-1">
-      {keys.map((key, index) => key === '…'
-        ? <span key={index} aria-hidden="true" className="text-ink-2">…</span>
-        : key.startsWith('(')
-          ? <span key={index} className="text-micro text-ink-2">{key.slice(1, -1)}</span>
-          : <kbd key={index} className="min-w-6 border border-ink/30 bg-ink/[0.06] px-1.5 py-0.5 text-center font-sans text-micro leading-4 text-ink">{key}</kbd>)}
+    <span className="relative inline-flex flex-wrap items-center gap-0.5">
+      <span className="sr-only">{sayWay(keys)}</span>
+      {wayParts(keys).map(({ kind, text }, index) => kind === 'key'
+        ? <kbd key={index} aria-hidden="true" className="min-w-5 border border-ink/30 bg-ink/[0.06] px-1 py-0.5 text-center font-sans text-micro leading-4 text-ink">{text}</kbd>
+        : <span key={index} aria-hidden="true" className={`text-micro text-ink-2 ${kind === 'words' && index > 0 ? 'ml-0.5' : ''}`}>{text}</span>)}
     </span>
   )
 }

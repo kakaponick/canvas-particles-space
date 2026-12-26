@@ -28,7 +28,9 @@ A star shines by the square of its distance, dimmed and reddened by the dust bef
 
 The stars and the dust are drawn into a light of their own and joined with the field's trails in `body_layer.ts`, the layer the galaxy draws into and the composite reads in the trails' stead, so a cluster takes no sampler of the composite's sixteen, the lens bends it and the holes stand before it. Its alpha is the share of the sky's light the bodies' dust lets by (`skyThrough`); the camera falling into the hole reads none. With a galaxy on, the galaxy is drawn first without the trails and the cluster over it.
 
-Gated: at Brightness 0 `layCluster` returns at once and nothing is drawn; the programs are started by the first frame that shows a cluster, or by a film's render (`startLarge`), and the volume of turbulence, 10 MB, by the first with dust in it.
+Gated: at Brightness 0 `layCluster` returns at once and nothing is drawn; the programs are started by the
+first frame that shows a cluster, or by a film's render where a frame of it shows one (`film_programs.ts`),
+and the volume of turbulence, 10 MB, by the first with dust in it.
 
 ## Its dust is lit by its brightest stars
 

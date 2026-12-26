@@ -14,11 +14,10 @@ hold). The code's comments say how each works; these are what a change keeps.
   its own second, so a fast one streaks as it does live.
 - **Its particles are stepped by the graphics card as the page's are**, so a film needs no workers and no
   header of the server, and its bytes are *deterministic*: two builds are compared on one machine.
-- **Its frames step with their own variant of the field's step** (`src/lib/step_gates.ts`): before the first
-  frame the player lays each frame's tracks, gathers the gates their settings turn on (`stepGatesOf`) and has the
-  scene wait for every variant they take (`expectSteps`, `waiting`), so no frame of a render steps on another's
-  text or waits for the driver. It waits so for the composite's parts beside a telescope's sky (`telescopeVariants`,
-  `expectTelescope`).
+- **Every program a film's frames take is made before its first frame** (`filmPrograms` of `film_programs.ts`,
+  handed to `scene.expect`): the step's variants (`src/lib/step_gates.ts`), the composite's and each effect's
+  own. The player waits for those alone, so no frame of a render steps on another's text or waits for the
+  driver.
 - **A film's context is never restored**: one the browser takes back stops the film with words that say so,
   while its shaders compile (`sceneBuilt`) or at the next frame (`drawFrame`), since a lost context reads
   every program unfinished and draws nothing. A context the browser refuses names its reason
@@ -33,9 +32,9 @@ hold). The code's comments say how each works; these are what a change keeps.
 - **A second scene of the same seed makes the blend** (`secondWork`), laid over the last frames by a rising
   share as a reel's dissolve is. Both read one `input`, so the hole, the grids and the camera coincide and only
   the fields dissolve; the fade, shapes and captions are drawn once over the mix.
-- **The second scene is made with the player**, never mid-film in a render, and only once the frames asked
-  for reach its work (`through`), so a preview of the earlier frames pays nothing; one that cannot be made
-  leaves a note and no blend.
+- **The second scene is made with the player**, once the first has its programs, never mid-film in a render,
+  and only once the frames asked for reach its work (`through`), so a preview of the earlier frames pays
+  nothing; one that cannot be made leaves a note and no blend.
 - **A scene is never restarted to serve again**, since `restart` leaves the pair, the camera's ease, the
   horizon's turn, the clouds' drift and the renderer's textures as they were: in the film mode `drawFrame(0)`
   after the last frame hands the film to the second scene (`wrap`) and makes a fresh one `LOOP_NEXT_MS` later.
@@ -56,8 +55,36 @@ hold). The code's comments say how each works; these are what a change keeps.
   those given beside it, then in `films/`, which `film_library.ts` bundles as lazy chunks by their path from
   `films/` on (a file's last name alone when unique). A new kind of film plays live once `loadFilm` and
   `makePlayer` know it.
-- **The film's card keeps one height for every film**, loading or not, so switching films moves nothing in
-  the panel; the transport stays, idle, while the next film loads.
+- **The film's card keeps one height for every film**, loading or not, so switching films moves nothing in the
+  panel; the transport stays, idle, while the next film loads. The card stands at the panel's foot and only
+  the library's rows scroll, between the search and it; under 768 px it stands over the library in one scroll.
+  What opens as a film plays stays open as another is picked, so no row pressed moves.
+- **A film left while it is made ready hands the driver nothing more** (`awaited` of `createFilmPlayer`), and
+  its context goes once the driver is done with what it has: a program thrown away under the compiler holds
+  the process every tab is drawn by.
+- **A video being made holds its film**: every way another would open or this one play is refused in one place
+  (`savingHolds`) in one text (`SAVING_HOLDS`), which what is dim for it says too. Closing the films asks
+  first (`closeAsks`), and so does the browser before a reload.
+- **How a save goes is said in one place at a time** (`use_save_stop.ts`, `film_save_stop.tsx`): on the line
+  held under Save MP4 in the film's card, or on a plate at the top of the picture where the card is out of
+  sight. Its end (`saveEnd`) stays on that line until the next save or film.
+- **A pasted text that does not read as a film leaves the film in hand** (`readsAsFilm`), as files of no kind
+  a film takes do; a `.json` or `.js` file is opened whatever it holds; a library film whose text does not
+  come is named over the stage with Try again (`unopened`).
+- **A film changed here is written down in Recent** (`keepFilm`): 0.6 s after its last change, and as the film
+  or the page is left. Every write reads what the browser holds first and changes its own part alone (`store`
+  in `film_store.ts`, `film_recent.ts`), so two tabs share one Recent. It holds the films changed here while
+  they fit `RECENT_ROOM` together (room for twelve of the longest), and six only opened; one that goes is
+  named, and a still is left out where it would cost a film its place (`recentPictured`). A row has its film's
+  frame (`takePicture`), length and source (`sourceWords`).
+- **A film from outside the library, or changed here, is named in place**, in the card and in Recent, by a
+  press on its name or the key a file is renamed by (`renameFilm`), a step of its history (`namesOver`); the
+  name is its file's and its video's. A copy of another film is called by that film's title with `edited`
+  after it (`editedName`), and one that comes under a name kept here takes the first number free
+  (`nameAsItComes`). The film in hand is named by `titleInHand` everywhere; Changed names the film its
+  settings are counted from.
+- **The library is one Tab stop** (`use_one_stop.ts`), Recent with it. Its search takes the words in any order
+  (`holdsWords`); the search, the folds and the scroll are kept in the store (`library`) for the way back.
 - **The stage is given and taken back by its own element** (`attachStage`, from the stage's ref in
   `film_player.tsx`), never by an effect's cleanup: StrictMode runs that twice in development and left a stage
   without a player.
@@ -86,13 +113,18 @@ panel): what a viewer of any video player reaches for is there and works as it d
 - **The picture answers the pointer**: a click plays and pauses, a double click and F go full screen (the
   toolbar's button too, `fullscreenTarget`); on a touch screen a tap plays and pauses and a double tap at a side
   seeks ten seconds. A key or a click answers in the middle of the picture (`flash`).
+- **The picture has the whole of its frame**, kept 60 px from the top only where, fitted, it would come under
+  the bar's end (`use_picture_room.ts`).
 - **Full screen gives the picture the screen**: the transport and the cursor step aside while the pointer rests
   and the film plays, and the film's title and chapter stand at the top while they show.
-- **The transport holds** the timeline (a reel's chapters named under the pointer; a drag scrubs, held still
-  until let go, `scrubFilm`), play, five seconds back and on, the next film, the sound and its loudness, the
-  time (played or left), a reel's chapter menu, the pace, the loop, the keys' sheet and full screen.
+- **The transport holds** the seek bar (a reel's chapters named under the pointer; a drag scrubs, held still
+  until let go, `scrubFilm`; it leaves while a film's timeline is open, whose ruler seeks in its place,
+  `film_seek.ts`), play, five seconds back and on, the next film, the sound and its loudness, the time (played
+  or left), a reel's chapter menu, the pace, the loop, the keys' sheet and full screen. Under 768 px the pace
+  and the loop leave it to an open timeline and to the way back from a turned view.
 - **The end offers the film again** and starts the next one after `UP_NEXT_S` unless the person touches
-  anything.
+  anything. A film with settings moved in it waits, and nothing lies over the picture while the timeline is
+  open.
 - **A film of two minutes or more opens where it was left** (`positions` in the store, forgotten at its end),
   and says so with a way back to its start.
 - **Escape closes the panel only with the focus in it**, so a press on the stage never ends the film.
@@ -105,9 +137,9 @@ panel): what a viewer of any video player reaches for is there and works as it d
 
 ## Every film seeks
 
-- **A seek goes from a copy**: the timeline, the buttons and the keys go to any frame, the render's. A scene
-  only goes forward, so `createLivePlayer` keeps copies along the film, and a seek puts back the nearest before
-  its frame and steps the rest unshown.
+- **A seek goes from a copy**: the seek bar, the timeline's ruler, the buttons and the keys go to any frame,
+  the render's. A scene only goes forward, so `createLivePlayer` keeps copies along the film, and a seek puts
+  back the nearest before its frame and steps the rest unshown.
 - **A copy is the player as one frame left it** (`save` in `scene.ts`, `film_render.ts`, `reel_render.ts`):
   what the main thread carries from step to step, copied whole by `state_copy.ts`; what the card keeps between
   frames, copied on the card; the film's settings and the title sprite in place.
@@ -131,9 +163,11 @@ panel): what a viewer of any video player reaches for is there and works as it d
 
 ## The viewer's camera
 
-- **A drag on a film or W A S D turn its camera round the hole** as the page's camera turns (`setLook`
-  adds the turn to Orbit and Elevation after the tracks). Playing, it eases back to the film's own a moment
-  after the last turn (at once with reduced motion, or with R); paused, it stays until play or R.
+- **A drag on a film or W A S D turn its camera round the hole** as the page's camera turns (`setLook` adds
+  the turn to Orbit and Elevation after the tracks). Playing, it eases back to the film's own a moment after
+  the last turn (at once with reduced motion, or with R); paused, it stays until play or R. With the timeline
+  open the first turn, zoom or setting moved pauses the film, and the turn stays until play, R or a seek,
+  which says that it was not kept.
 - **The turn only sees the scene**: the particles go on as they would, so a seek, a save or a turn back finds
   the film's own frames, and with no turn a render's arithmetic is unchanged.
 - **A globe turns the same way** (`setLook` hands the turn to `drawGraphics`). A reel gives the turn to its
@@ -172,37 +206,67 @@ panel): what a viewer of any video player reaches for is there and works as it d
 
 ## The film's settings
 
-- **A film's settings open in the Settings panel** (`startFilmSettings` in `film_session.ts`), in the films
-  panel's place, while the film plays on; the page's own settings are kept aside and not written down
-  (`holdSettingsPersistence`), and the panel shows the film's values as its tracks move them (`filmValues`).
+- **A film's settings open in its Simulation** (the row of that name in the film's card, `startFilmSettings`
+  in `film_session.ts`): the deck stands for the film while it plays on, the whole bar with the film's name
+  and the way back, the cards over the film, its stage under the bar and between the stacks (`--stage-left`,
+  `--stage-top`, `--dock-right`). The page's own settings are kept aside and not written down
+  (`holdSettingsPersistence`), and the cards show the film's values as its tracks move them (`filmValues`).
 - **A setting the viewer moves there is taken over** (`setOverrides`): it wins over the film and its tracks at
   every step, a seek included, so the film is the same film with it from its first frame; paused, the frame is
   drawn again with it from its tail.
 - **The player tells a change by comparing the settings it is handed with the ones it holds**, so
   `startFilmSettings` hands it a new object each time, never the one it wrote into; `kept` holds the film's own
   values for RESET.
-- **The changes belong to the film they were made in**: leaving the mode puts the page's settings back.
+- **The changes belong to the film they were made in**: leaving the mode puts the page's settings back, and
+  the settings moved in the film stay with it, its steps back too, for when the mode opens again.
 - **What is on the screen is what is saved**: Save MP4, the film file and its text write each changed setting
-  in as the film's starting value and drop its track (`bakedSource`, a reel's film clips too), under the
-  film's name with `-edited`.
+  in as the film's starting value and drop its track (`bakedSource`, a reel's film clips too), under the name
+  the changed film is kept by (`ownNameOf`).
 
 ## The timeline dock
 
 - **A film's timeline is a dock under its player** (`film_timeline.tsx`), opened and closed by the transport's
   Timeline button, which shows it open, or by T: a lane to each thing the film moves, named as its setting,
-  with its value at the playhead and its keys at their seconds. A picked key shows its second, its value and
-  its way of arriving in the dock's header, in the control its kind takes (a star system's list goes to Settings and
-  comes back by copy and paste). The keyboard does what a pointer
-  does to a key: the arrows move it a frame (ten with Shift), Delete takes it out, Enter goes to its second,
-  Ctrl+Z takes the last change back. What is wrong with a change is one line in the header, in the planner's
-  words. The film's Simulation row hands the deck to the film: the whole bar with the film's name and the way
-  back, the cards over the film, its stage under the bar and between the stacks (`--stage-left`,
-  `--stage-top`, `--dock-right`).
+  with its value at the playhead and its keys at their seconds.
+- **One picked key is edited in the dock's header**: its second, its value and its way of arriving, in the
+  control its kind takes and its setting's unit; a number past an end is taken as the end. A star system opens
+  its card over the film at the key's second, where Keep writes the change, and its list is copied and pasted.
+- **Several keys are picked** with Ctrl or Shift and a press (Ctrl+Space), and moved, copied, pasted at the
+  playhead on their lanes and taken out together, each act one step.
+- **The keyboard does what a pointer does to a key**: the arrows move it a frame (ten with Shift), Delete
+  takes it out, Enter goes to its second, Escape puts back one being moved, then lets the picked go. A lane is
+  one Tab stop: Ctrl with left and right goes along it, up and down to the lanes beside.
+- **A lane's name opens its menu**, which takes the lane out whole; a double click on the lane's time adds a
+  key at that second.
+- **Ctrl+Z takes the last change back**, and Ctrl+Shift+Z or Ctrl+Y puts it again, wherever the focus is but
+  in a field with typing not entered (`use_film_history.ts`).
+- **The dock's header keeps its height**: one line in it says what is wrong with a change, in the planner's
+  words, what the field in hand takes, or what Keep would write; on a phone it has two. A finger pastes by the
+  button in it (`film_paste_button.tsx`).
+- **Keep writes what the hand did at the second on screen** (`film_keep.ts`, `keepAt`; the key I): the
+  camera's turn and the settings moved in Simulation become keys there, from the film's own value at 0 where
+  no lane stood; at 0 they are the film's start. It stands in the dock's header, dim with its reason while
+  there is nothing to keep, and, while no timeline stands under the player, in the transport, there only while
+  it can keep. An angle past ±180 is two keys at the crossing's second, which the dock does not draw.
+- **The lanes' time zooms about the playhead** (Ctrl with the wheel, a pinch, + and -; `closestZoom`,
+  `zoomScroll`, `playheadScroll`): one wide stretch in a native scroller with `--zoom` its only number, so no
+  lane is drawn again. It stands still while a key is held.
+- **The dock is as tall as its lanes**, from two to its cap (`film_dock.ts`), and keeps its height while
+  another would carry the lane under the pointer away (`useStillHeight`). Under 768 px it takes the place of
+  the panel's strip and yields to a picture of 12rem; a reel, and the deck standing for the film, have none,
+  and T says why (`timelineUnfit`).
 - **The timeline shows the film as the planner read it and changes it through the planner**
-  (`film_timeline.tsx`, `film_timeline.ts`, `timeline_store.ts`): a change is made to a copy of the film's JSON
-  and handed to `editFilm` in `film_session.ts`, which reads it as any film is read; what the planner refuses
-  is shown in its own words and the film stays as it was, so the dock keeps no film of its own. A script's film
-  is changed as the JSON it comes to, kept as `<name>-edited.json`; each change can be undone (`history`).
+  (`film_timeline.tsx`, `film_timeline.ts`, `timeline_store.ts`): a change is made to a copy of the film's
+  JSON and handed to `editFilm` in `film_session.ts`, which reads it as any film is read; what the planner
+  refuses is shown in its own words and the film stays as it was, so the dock keeps no film of its own. A
+  script's film is changed as the JSON it comes to, kept under a name of its own (`ownNameOf`): the one it has
+  where it was made here or changed before, else a free one, new to each opening.
+- **Everything done to a film takes its turn in one line** (`filmEdits` in `film_steps.ts`): a change, a step
+  back or on, Keep, a reset, a save's start, another film's coming; each is an act on the film as it stands
+  then, so none made while another is read is lost. A step is a change or a setting moved (`FilmStep`), and
+  moves of a run are one (`gatherEdit`). A setting moved while a step is read stands over the film gone to, a
+  step of its own (`stepRead`); a turn let go by a seek is the last step while nothing is done since
+  (`turnLost`). A page that goes writes down what was asked for and not read yet (`leavePage`).
 - **A lane the plan made itself** (a journey's) is shown and not changed; a reel has no
   lanes. A new kind of thing on the timeline gets its lane in `readTimeline` and, to be changed, its keys in
   `sourceKeys`.
@@ -212,10 +276,10 @@ panel): what a viewer of any video player reaches for is there and works as it d
   field has the focus.
 - **A change of tracks, `speed` or `fade` keeps the player** (`retrack`): copies before the second the tracks
   part at (`tracksPart`) stay, so a change ahead of the playhead costs nothing.
-- **A new player is made, at the same second, where something made before the first frame came from what
-  changed**: a change from the film's first second on, a track of words, of `TITLE_DRAWN_KEYS` or of
-  `PREPARED_KEYS`, a lane added or taken out, another frame (`FRAME_KEYS`), any other key (`sameBut`), a looping
-  film, a journey, a change between two steps of a seek. Something new a player makes before its first frame
-  from a track joins `PREPARED_KEYS`.
+- **A new player is made, at the same second, behind the picture of the one that stands (`startPlayer`'s
+  `behind`), where something made before the first frame came from what changed**: a change from the film's
+  first second on, a track of words, of `TITLE_DRAWN_KEYS` or of `PREPARED_KEYS`, a lane added or taken out,
+  another frame (`FRAME_KEYS`), any other key (`sameBut`), a looping film, a journey, a change between two
+  steps of a seek. Something new a player makes before its first frame from a track joins `PREPARED_KEYS`.
 - **Measured** (`rapid`, 1080p at 60 fps, paused at 12 s, RTX 3070): a key ahead of the playhead 37 ms, the
   16th second's zoom key 295 ms, a new player 1557 ms, the frame the same pixel for pixel.

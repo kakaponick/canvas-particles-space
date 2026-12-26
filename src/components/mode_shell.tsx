@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { Clapperboard } from 'lucide-react'
-import { useFilmStore } from '../store/film_store'
+import { SAVING_HOLDS, useFilmStore } from '../store/film_store'
 import { FILMS_PANEL_ID, FILM_PARAM } from '../lib/film_page'
 import { loadFilmMode, loadFilmSession } from '../lib/mode_chunks'
 import { ModeLoading, Spinner } from './controls/pending'
@@ -72,6 +72,7 @@ export function FilmToggle ({ className, named = false }: { className: string, n
 export function FilmDrop () {
   const [over, setOver] = useState(false)
   const [taking, setTaking] = useState(false)
+  const saving = useFilmStore(state => state.saving !== null)
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has(FILM_PARAM)) void loadFilmSession().then(({ openFromAddress }) => openFromAddress())
@@ -100,7 +101,8 @@ export function FilmDrop () {
       setOver(false)
       const files = [...(event.dataTransfer?.files ?? [])]
       if (files.length === 0) return
-      setTaking(true)
+      // A drop over a video being saved is refused there, with the reason
+      setTaking(useFilmStore.getState().saving === null)
       void loadFilmSession()
         .then(({ openFiles }) => { void openFiles(files) })
         .finally(() => setTaking(false))
@@ -121,7 +123,7 @@ export function FilmDrop () {
   return (
     <div className="pointer-events-none fixed inset-3 z-[80] flex items-center justify-center rounded-sm border border-dashed border-ink bg-carbon/95">
       {over
-        ? <p aria-hidden="true" className="text-title font-semibold text-ink">Drop to play the film</p>
+        ? <p aria-hidden="true" className="text-title font-semibold text-ink">{saving ? SAVING_HOLDS : 'Drop to play the film'}</p>
         : (
           <p className="flex items-center gap-2 text-title font-semibold text-ink">
             <Spinner className="h-4 w-4" />

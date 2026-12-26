@@ -114,6 +114,9 @@
        middle, the hints and the line of a wait, centres on what they leave free */
     --dock-left: 0px;
     --dock-right: 0px;
+    /* How far a film's transport, with the timeline under it, reaches up from the window's foot (film_player.tsx): a
+       floating card ends over it */
+    --dock-foot: 0px;
     /* The height of the deck's bar along the top (deck/bar.tsx); a finger's height on a narrow screen */
     --bar: 2.5rem;
     /* The four sizes of the shell's type (tailwind.config.js) and the line of a row's text */
@@ -475,6 +478,18 @@ textarea {
 
 [data-card][data-columns='1'] {
   --settings-head: 2.5rem;
+}
+
+/* The strip and the save button over the presets stay as they scroll (preset_control.tsx): a row the focus brings into
+   sight stops under them, never behind */
+[data-card-body]:has([data-preset-top]) {
+  scroll-padding-top: calc(var(--settings-head) + 7rem + 1px);
+}
+
+@media (width < 768px) {
+  [data-card-body]:has([data-preset-top]) {
+    scroll-padding-top: calc(var(--settings-head) + 8rem + 1px);
+  }
 }
 
 .settings-note {
@@ -1079,5 +1094,78 @@ textarea {
   .scene-handles[data-hot='axis'] [data-handle='axis'] .scene-knob,
   .scene-handles[data-hot='depth'] [data-handle='depth'] .scene-knob {
     stroke: Highlight;
+  }
+}
+
+/* So are the seek bar, how far a video being saved has come (film_mode.tsx) and the mark of the last act in the card
+   of controls (controls_list.tsx): what is played or made is the system's highlight on a line of its grey */
+@media (forced-colors: active) {
+  .seek-track,
+  .seek-fill,
+  .seek-cut,
+  .seek-thumb,
+  .seek-done,
+  [data-save-progress] > div,
+  [data-control-last] > [aria-hidden] > span {
+    forced-color-adjust: none;
+  }
+
+  .seek-track,
+  [data-save-progress][aria-busy] > div {
+    background: GrayText;
+  }
+
+  .seek-fill,
+  .seek-done,
+  [data-save-progress]:not([aria-busy]) > div {
+    background: Highlight;
+  }
+
+  .seek-cut {
+    background: Canvas;
+  }
+
+  .seek-thumb,
+  [data-control-last] > [aria-hidden] > span {
+    background: CanvasText;
+  }
+
+  .seek-bar:focus-visible .seek-track {
+    box-shadow: 0 0 0 1px CanvasText;
+  }
+
+  .seek-bar:focus-visible .seek-thumb {
+    box-shadow: 0 0 0 2px Canvas, 0 0 0 4px CanvasText;
+  }
+}
+
+/* The timeline's marks are grounds, which forced colours would all turn into the page's: the playhead, a lane's line
+   and its keys keep theirs in the system's ink, a picked key filled where the others are hollow */
+@media (forced-colors: active) {
+  .timeline-now,
+  .timeline-span,
+  .timeline-key {
+    forced-color-adjust: none;
+  }
+
+  .timeline-now {
+    background: Highlight;
+  }
+
+  .timeline-span {
+    background: GrayText;
+  }
+
+  .timeline-key {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .timeline-key[aria-pressed='true'] {
+    background: CanvasText;
+  }
+
+  .timeline-key:focus-visible {
+    outline-color: Highlight;
   }
 }

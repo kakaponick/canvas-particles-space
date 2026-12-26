@@ -10,6 +10,7 @@ import { cameraAtHome } from '../lib/camera_keys'
 import { isDescending } from '../lib/descent_camera'
 import { readView, viewText } from '../lib/view_clip'
 import { enterDescent, hasHole, leaveDescent, lookInDescent, playDescent, setFreeFall } from '../store/descent_hand'
+import { CONTROLS_TITLE } from './deck/cards'
 
 // Gap between the menu and the point it opens at, and the menu's margin from the window's edges
 const OFFSET = 4
@@ -234,7 +235,7 @@ function SceneMenu () {
     ],
     [
       { label: 'Camera settings', icon: <SlidersHorizontal />, run: open('camera') },
-      { label: 'Mouse, touch and keys', icon: <Keyboard />, keys: '?', run: done(() => toggleControls(sceneCanvas()), false) }
+      { label: CONTROLS_TITLE, icon: <Keyboard />, keys: '?', run: done(() => toggleControls(sceneCanvas()), false) }
     ]
   ]
   // The keys the menu shows, as they do on the scene; Enter, Space and Home are a menu's own

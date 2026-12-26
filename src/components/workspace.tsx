@@ -142,11 +142,12 @@ function Workspace () {
       if (event.defaultPrevented || event.repeat || event.ctrlKey || event.altKey || event.metaKey || isTextEntry(event.target)) return
       const workspace = useWorkspace.getState()
       if (event.key === 'Escape' && !event.shiftKey) {
-        if (workspace.hidden) workspace.setHidden(false)
+        if (workspace.hidden && !films.open) workspace.setHidden(false)
         else workspace.closePeek()
         return
       }
-      if (filmsOwn || !workspace.hand.keys) return
+      // Over a film the deck is never put away, nothing is compared, and the question mark is the player's own list
+      if (filmsOwn || !workspace.hand.keys || (films.open && event.key !== '/')) return
       if (event.key === '/') {
         const palette = document.querySelector<HTMLInputElement>('[data-palette]')
         if (!palette) return

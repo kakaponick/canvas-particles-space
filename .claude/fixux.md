@@ -6,6 +6,37 @@ The operator, hours a day at a desktop monitor with a mouse, and a visitor who m
 under the pointer or learn which gesture does a thing; done, it has happened on the scene.
 
 - 26.12.2026: learning a gesture and trying it, 4 actions and 2 decisions → 2 and 1; pausing or copying the view over
-  a hole that follows the pointer, 4 actions → 2.
-- Next: a row of the card does its act on a press.
+  a hole that follows the pointer, 4 actions → 2. An act one press does is done by a press on its row, the focus staying
+  on it.
+- Next: a gesture (a drag, a wheel) shown on the scene by its row, for the acts no press can do.
+- Decided: nothing yet.
+
+## Films: the panel, the player, the timeline
+
+The operator directs films of the scene and takes them away as video, a visitor plays them; done, the film moves as
+meant and stands as a file.
+
+- 26.12.2026: a move of the camera directed, 16 actions and 4 decisions a number → 5 actions, nothing typed: the picture
+  is turned by hand at a second and Keep writes the keyframes. A film deep in the library saved as MP4, 5 actions → 3,
+  the scroll gone. The first film on a cold Windows browser, 250 s → 23 s. A film changed is lost by a reload → kept in
+  Recent under a name of its own, with its frame.
+- Next: a video goes on being made while Films is closed, and says how long it has left.
+- Decided: «прошлый рефактор UI/UX вообще не поработал с фильмами» (26.12.2026): films come first in this work.
+
+## Presets
+
+The operator keeps a setup and comes back to it among fifty; done, it is found by its picture and stands as it was.
+
+- 26.12.2026: a setup kept, 4 actions and no word that it was → 5 keys from anywhere, said, with a picture; found again
+  first in the list, where it stood last under 48 built-in ones. A link opened no longer writes over one's own settings.
+- Next: two setups looked at side by side, the picture of each as it moves.
+- Decided: nothing yet.
+
+## Changed
+
+The operator sees what was moved and puts it back; done, a row stands where it came from.
+
+- 26.12.2026: the path stays 2 actions; what it said wrong is gone: one way back to a row, by its reset, Delete, a double
+  click and its menu, over a preset and over a film alike.
+- Next: a row's way back tried by holding its reset, before it is taken.
 - Decided: nothing yet.

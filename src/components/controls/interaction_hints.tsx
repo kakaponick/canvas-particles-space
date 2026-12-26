@@ -1,11 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { markUsed, useScenePointerStore } from '../../store/scene_pointer_store'
 import { useParticleStore } from '../../store/particle_store'
 import { useFilmStore } from '../../store/film_store'
 import { toggleControls, useWorkspace } from '../../store/workspace_store'
 import { isDescending } from '../../lib/descent_camera'
+import { sayWay } from '../../lib/key_ways'
+import { useClearPlace } from '../../hooks/use_clear_place'
 import { useNarrow } from '../../hooks/use_narrow'
 import { useSceneWaits } from '../../hooks/use_scene_waits'
+import { CONTROLS_TITLE } from '../deck/cards'
 
 // How long the line says the viewer's switch of the hole, ms; a value the hand moved, and a word from
 // elsewhere, say how long themselves (scene_pointer_store.ts)
@@ -18,15 +21,7 @@ const isNote = (text: string) => text.split(/\s+/).filter(word => /^[A-Za-z+;',.
 // The gestures not tried yet that the line names at once, so they and the way to the sheet stand on one line
 // of the plate at a desktop's widths: the rest come as these retire
 const HINTS_AT_ONCE = 3
-// The line's room from the free frame's sides and from what it moves clear of, and the narrowest it is put in
-// beside a card before it goes above it instead, CSS pixels
-const SIDE_ROOM = 16
-const CLEAR_ROOM = 12
-const NARROWEST = 240
-// The nearest the line's plate comes to the window's edge, CSS pixels
-const EDGE_ROOM = 8
-// How long a card takes to come in (card-in, index.css), ms: the place is measured again once it stands
-const CARD_IN_MS = 200
+const SIZING = `${sayWay(['Alt'])} + scroll`
 
 const isTouchScreen = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
 
@@ -67,127 +62,24 @@ function useDeckFound () {
   }, [])
 }
 
-interface Box {
-  left: number
-  right: number
-  top: number
-  bottom: number
-}
-
-// The line's place: at the scene's foot, centred on what the stacks leave free, unless a card stands there (a
-// peek, a floating card, a phone's sheet) or the view's controls do: then on the free side of them, the side
-// that holds the middle or else the wider, and where neither has room for it, above them. Written to the
-// elements' own style, and measured when the deck changes, the window does or the line's words do, never a
-// frame; the first element is the line, the rest stand where it stands
-function useClearPlace (refs: readonly RefObject<HTMLElement | null>[]) {
-  const place = useRef(() => {})
-  place.current = () => {
-    const line = refs[0].current
-    if (!line) return
-    const width = window.innerWidth
-    const height = window.innerHeight
-    let left = 0
-    let right = width
-    for (const stack of document.querySelectorAll('[data-stack]')) {
-      const rect = stack.getBoundingClientRect()
-      if (rect.width === 0) continue
-      if (rect.left < width / 2) left = Math.max(left, rect.right)
-      else right = Math.min(right, rect.left)
-    }
-    const natural = Math.min(0.84 * width, right - left - 2 * SIDE_ROOM, 40 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16))
-    const middle = (left + right) / 2
-    const lineHeight = line.offsetHeight
-    // Its widest phrase with the plate's own padding
-    const style = getComputedStyle(line)
-    let widest = 0
-    for (const phrase of line.children) widest = Math.max(widest, (phrase as HTMLElement).offsetWidth)
-    widest += (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0)
-    const obstacles: Box[] = []
-    for (const element of document.querySelectorAll('[data-card], [data-scene-nav]')) {
-      if (element.closest('[data-stack]')) continue
-      const rect = element.getBoundingClientRect()
-      if (rect.width > 0 && rect.height > 0) obstacles.push(rect)
-    }
-    let bottom = width >= 640 ? 32 : 80
-    let spot: { centre: number, width: number } | null = null
-    let moved = false
-    for (let round = 0; round < 4 && !spot; round++) {
-      const top = height - bottom - lineHeight
-      const hits = obstacles.filter(box => box.top < height - bottom + CLEAR_ROOM && box.bottom > top - CLEAR_ROOM &&
-        box.right > left + SIDE_ROOM && box.left < right - SIDE_ROOM)
-      if (hits.length === 0) {
-        spot = { centre: middle, width: natural }
-        break
-      }
-      moved = true
-      let spans: [number, number][] = [[left + SIDE_ROOM, right - SIDE_ROOM]]
-      for (const box of hits) {
-        spans = spans.flatMap(([from, to]): [number, number][] => {
-          const cutFrom = box.left - CLEAR_ROOM
-          const cutTo = box.right + CLEAR_ROOM
-          if (cutTo <= from || cutFrom >= to) return [[from, to]]
-          return [[from, Math.min(to, cutFrom)], [Math.max(from, cutTo), to]].filter(([a, b]) => b > a) as [number, number][]
-        })
-      }
-      // A place beside them holds the line's widest phrase whole, which never breaks: narrower, the phrase
-      // would run out of the plate and under the card (large text)
-      const roomy = spans.filter(([from, to]) => to - from >= Math.max(Math.min(NARROWEST, natural), widest))
-      const span = roomy.find(([from, to]) => from <= middle && middle <= to) ?? roomy.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0]
-      if (span) {
-        const spanWidth = Math.min(span[1] - span[0], natural)
-        const centre = Math.min(Math.max(middle, span[0] + spanWidth / 2), span[1] - spanWidth / 2)
-        spot = { centre: Math.max(centre, EDGE_ROOM + spanWidth / 2), width: spanWidth }
-        break
-      }
-      bottom = height - Math.min(...hits.map(box => box.top)) + CLEAR_ROOM
-    }
-    // The line of a wait (scene_waits.tsx) stands where the hints stand, and a word said while the scene
-    // waits stands a line above it (data-raised)
-    const placed = [...refs.map(ref => ref.current), document.querySelector<HTMLElement>('[data-scene-waits]')]
-    for (const [index, element] of placed.entries()) {
-      if (!element) continue
-      // Unmoved, the line keeps the place its classes give it
-      element.style.left = moved && spot ? `${Math.round(spot.centre)}px` : ''
-      element.style.bottom = moved ? `${Math.round(bottom + (element.dataset.raised !== undefined ? RAISED : 0))}px` : ''
-      // The place is the most the line takes: its plate stays as wide as its words
-      if (index === 0) element.style.maxWidth = moved && spot ? `${Math.round(spot.width)}px` : ''
-    }
+// The scene's foot, between the stacks: the hints and what is said in their place stand clear of the cards and of the
+// view's controls there (use_clear_place.ts)
+function sceneFoot () {
+  const width = window.innerWidth
+  let left = 0
+  let right = width
+  for (const stack of document.querySelectorAll('[data-stack]')) {
+    const box = stack.getBoundingClientRect()
+    if (box.width === 0) continue
+    if (box.left < width / 2) left = Math.max(left, box.right)
+    else right = Math.min(right, box.left)
   }
-  // After every drawing of the line: its words may have changed its height
-  useLayoutEffect(() => place.current())
-  useEffect(() => {
-    let timer = 0
-    const again = () => {
-      place.current()
-      window.clearTimeout(timer)
-      timer = window.setTimeout(() => place.current(), CARD_IN_MS)
-    }
-    const cards = new ResizeObserver(() => place.current())
-    const watchCards = () => {
-      cards.disconnect()
-      for (const element of document.querySelectorAll('[data-card], [data-scene-nav]')) cards.observe(element)
-    }
-    const unsubscribe = useWorkspace.subscribe(() => {
-      // The deck draws its change first
-      requestAnimationFrame(() => {
-        watchCards()
-        again()
-      })
-    })
-    const line = refs[0].current
-    const own = new ResizeObserver(() => place.current())
-    if (line) own.observe(line)
-    window.addEventListener('resize', again)
-    watchCards()
-    return () => {
-      unsubscribe()
-      cards.disconnect()
-      own.disconnect()
-      window.clearTimeout(timer)
-      window.removeEventListener('resize', again)
-    }
-  }, [refs])
+  return { left, right, off: width >= 640 ? 32 : 80, from: { left: 0, off: 0 } }
 }
+// The line of a wait (scene_waits.tsx) stands where the hints stand, and a word said while the scene waits stands a line
+// above it (data-raised)
+const raised = (element: HTMLElement) => element.dataset.raised !== undefined ? RAISED : 0
+const FOOT = { region: sceneFoot, clearOf: '[data-card], [data-scene-nav]', also: '[data-scene-waits]', raised }
 
 // Bottom line of hints: while a hand carries the hole, how to let it go or take it back; while the mouse
 // rests on a hole it can pick up or on its rim, what it can do there; the scene's keys while it holds the
@@ -272,9 +164,9 @@ function InteractionHints () {
           : second
             ? ['Drag to place the second hole']
             : overEdge
-              ? ['Drag the rim to size the hole', 'Alt + scroll sizes it too']
+              ? ['Drag the rim to size the hole', `${SIZING} sizes it too`]
               : overHole
-                ? ['Drag to move the hole', 'Its rim or Alt + scroll sizes it', ...(mouseLook ? ['Click to look round'] : ['Click to let it follow', 'Double-click to frame it'])]
+                ? ['Drag to move the hole', `Its rim or ${SIZING} sizes it`, ...(mouseLook ? ['Click to look round'] : ['Click to let it follow', 'Double-click to frame it'])]
                 : keyboard
                   ? look ? [look, ...keys] : keys
                   : hints.filter((hint): hint is string => Boolean(hint)).slice(0, HINTS_AT_ONCE)
@@ -317,7 +209,7 @@ function InteractionHints () {
   const lineRef = useRef<HTMLDivElement>(null)
   const sayRef = useRef<HTMLParagraphElement>(null)
   const [refs] = useState(() => [lineRef, sayRef] as const)
-  useClearPlace(refs)
+  useClearPlace(refs, FOOT)
 
   // The line of hints leaves with the deck put away, which is for judging the picture with nothing over it,
   // and on a narrow screen while a card stands: there is no room for both over the hole. A word said (a step
@@ -352,24 +244,24 @@ function InteractionHints () {
             className={`relative whitespace-nowrap text-ink underline decoration-ink-3 decoration-1 underline-offset-[3px] transition-colors duration-100 hover:decoration-ink
               [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-x-2 [@media(pointer:coarse)]:before:-inset-y-2.5 [@media(pointer:coarse)]:before:content-[''] ${lineShown ? 'pointer-events-auto' : ''}`}
           >
-            {isTouchScreen ? 'Mouse, touch and keys' : '? for mouse and keys'}
+            {isTouchScreen ? CONTROLS_TITLE : `? for ${CONTROLS_TITLE.toLowerCase()}`}
           </button>
         )}
       </div>
       {/* The switch confirmed, or a moved value said, where the hints stand, so nothing over the scene overlaps
           it: the hole's own place moves, and the bar and the sheet hold the top and the foot. The hole's state
           is its mark's form: filled while the hole follows, hollow while it is anchored; a value has no mark
-          and is set as every number is */}
+          and is set as every number is. Words longer than a narrow screen go on under themselves */}
       <p
         ref={sayRef}
         aria-hidden="true"
         data-raised={waiting ? '' : undefined}
-        className={`fixed ${waiting ? 'bottom-32 sm:bottom-[4.75rem]' : 'bottom-20 sm:bottom-8'} left-[calc(50%_+_(var(--dock-left)_-_var(--dock-right))_/_2)] -translate-x-1/2 z-30 flex max-w-[84vw] items-center gap-2 whitespace-nowrap rounded-sm border border-rule-strong bg-carbon/85 px-3 py-1
+        className={`fixed ${waiting ? 'bottom-32 sm:bottom-[4.75rem]' : 'bottom-20 sm:bottom-8'} left-[calc(50%_+_(var(--dock-left)_-_var(--dock-right))_/_2)] -translate-x-1/2 z-30 flex w-max max-w-[min(84vw,calc(100vw_-_var(--dock-left)_-_var(--dock-right)_-_2rem))] flex-wrap items-center justify-center gap-x-2 break-words rounded-sm border border-rule-strong bg-carbon/85 px-3 py-1
           text-label leading-6 text-ink pointer-events-none transition-opacity ${sayable && (confirming || saying) ? 'opacity-100 duration-100' : 'opacity-0 duration-300'}`}
       >
         {spokeOfHole.current && <span className={`h-2 w-2 rounded-full border border-ink ${following ? 'bg-ink' : 'bg-transparent'}`} />}
         {/* What the hand moves now speaks over the switch it made before */}
-        {spokeOfHole.current ? holeSaid : said}
+        <span className="min-w-0">{spokeOfHole.current ? holeSaid : said}</span>
         {!spokeOfHole.current && saidValue !== '' && (isNote(saidValue)
           ? <span className="text-ink-2">{saidValue}</span>
           : <span className="font-mono text-data font-medium tabular-nums">{saidValue}</span>)}

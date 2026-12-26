@@ -186,10 +186,14 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     `rendererProgramsDone`), live meanwhile, its line counting them (`programsCount`); so does a context restored
     (`restoreContext`, then the page's `awaitPrograms` again).
   - A film's render waits for them without a GL call that waits (`sceneBuilt` in `film_render.ts`): it asks
-    `ready()` until the renderer is made, then `scene.waiting()`, which starts every program a frame drawn whole
-    may take and counts those the driver still compiles, until 0, and only then `ready(true)`. Asked at once,
-    `ready(true)` takes programs the driver is still compiling, and the step's compile holds the GPU process
-    past Chrome's watchdog and loses the context.
+    `ready()` until the renderer is made, then `scene.programs()`, which starts the programs the film's frames
+    take (`scene.expect`, told by `filmPrograms` of `film_programs.ts` from its settings, its tracks and what
+    the viewer has taken over) and counts those the driver has made, until all are, and only then
+    `ready(true)`: asked at once, it takes programs the driver is still compiling, and the step's compile
+    holds the GPU process past Chrome's watchdog and loses the context. The composite's variants among them
+    start beside the renderer's own programs (`startVariantsAhead`). A setting moved over a film that opens a
+    program not made is laid once the driver has it (`prepares` of `createFilmPlayer`, `askOverrides` of
+    `film_live.ts`), the film going on without it.
   - **No large program is started on speculation**, nor one that waits for nothing: a page closed, reloaded or
     left while the driver still compiles a program holds every tab of the browser until that compile ends
     (Chrome's trace: the GPU process's main thread in `GpuChannel::OnDestroyCommandBuffer`, inside it
@@ -198,10 +202,11 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     to the card compiler's rounding (`docs/step_cost.md`), and the cold page compiles the defaults' variant. The
     flows' programs, which no frame of the defaults draws, are built the first time a frame draws by each
     (`flowReady`, `startFlowProgram`, `startFlowMapProgram`, `startFlowCutProgram`), as the composite's variants are.
-  - **A law turned on builds its variant of the step**, started the first frame whose settings turn its gate on;
-    the page steps meanwhile with a compiled variant that keeps all it asks, or else with the one it stepped with,
-    which leaves the new law out, and `compiling` counts it (the scene's wait line). A frame drawn whole steps with
-    its own variant alone; a film's render waits for all its frames take before the first (`expectSteps`).
+  - **A law turned on builds its variant of the step**, started the first frame whose settings turn its gate
+    on; the page steps meanwhile with a compiled variant that keeps all it asks, or else with the one it
+    stepped with, which leaves the new law out, and `compiling` counts it (the scene's wait line). A frame
+    drawn whole steps with its own variant alone; a film's render waits for all its frames take before the
+    first (`scene.expect`).
   - A program an effect builds on first use is asked of the driver (`programDone`) before it is taken: on the
     page a frame that wants it while the driver compiles it, or before it is started (which that frame does),
     draws without the part, through the parts a variant keeps (`VARIANT_FALLBACK`). A scene asked `ready(true)`

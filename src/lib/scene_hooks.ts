@@ -7,7 +7,7 @@
 // scene has them, so such a film makes its shapes before its first frame. `measure` is the page's own too:
 // its scene's state in numbers (scene.measure), which the agent API asks for between frames and the loop never
 // calls; `system`, the star system's list as it flies and what took each body of it (scene.system), which the
-// panel's editor asks for; `past`, the steps of the field's past still to run (scene.past), which reads nothing back;
+// panel's editor asks for, and `filmSystem` the same of the film on show (film_session.ts), null while none is; `past`, the steps of the field's past still to run (scene.past), which reads nothing back;
 // `compiling`, the parts the page's last frame left out while the driver compiled their programs, or before
 // its first frame the scene's own programs the driver still compiles (scene.compiling); and
 // `step`, the page's scene stepped `count` times by `dt` seconds by the agent API, the page
@@ -20,7 +20,8 @@ export const sceneHooks: {
   makeShapes: ((written: readonly string[], urls: Record<string, string>) => Promise<void>) | null
   measure: ((from?: number, to?: number, light?: readonly [number, number, number, number]) => SceneMeasure) | null
   system: Scene['system'] | null
+  filmSystem: (() => Scene['system'] | null) | null
   past: (() => number) | null
   compiling: (() => number) | null
   step: ((count: number, dt: number, seed?: number) => number) | null
-} = { before: null, after: null, makeShapes: null, measure: null, system: null, past: null, compiling: null, step: null }
+} = { before: null, after: null, makeShapes: null, measure: null, system: null, filmSystem: null, past: null, compiling: null, step: null }

@@ -6,13 +6,15 @@ import { fail, type Patch } from './agent_values'
 import { MAX_SIDE, MIN_SIDE, filmPictures, planFilm, type FilmPlan } from './film'
 import { writeFilm } from './film_script'
 import { isReel, planReel } from './reel'
-import { createFilmPlayer, renderFilm, type FilmCopy, type FilmQuality } from './film_render'
+import { PROGRAMS_POLL_MS, createFilmPlayer, renderFilm, type FilmCopy, type FilmQuality } from './film_render'
+import { beginFilmWait } from './film_wait'
 import { createReelPlayer, renderReel, type ReelCopy } from './reel_render'
 import { baseName, libraryPicture, libraryText } from './film_library'
 import { useParticleStore } from '../store/particle_store'
 import { DEFAULT_PRESET } from '../store/preset_store'
 import { FILM_SETTING_KEYS } from './simulation_presets'
 import type { PlanNote } from './plan_notes'
+import type { Scene } from './scene'
 
 export type FilmKind = 'film' | 'reel'
 
@@ -202,9 +204,13 @@ interface FramePlayer {
   setTilt: (x: number, y: number) => void
   // The least size of a subtitle's letters in the canvas's pixels, from the next frame on
   setSubtitleFloor: (pixels: number) => void
-  // Settings the viewer took over, and the film's own values for the Settings panel; null with no scene
+  // Settings the viewer took over; what of them a frame can be drawn with now, and how many programs the rest wait for
+  // (createFilmPlayer's prepares); and the film's own values for the Settings panel, null with no scene
+  prepares: (values: Record<string, unknown>) => { now: Record<string, unknown>, left: number }
   setOverrides: (values: Record<string, unknown>) => void
   filmValues: (keys: readonly string[]) => Record<string, unknown> | null
+  // The star system as the frame on screen has it; null with no scene
+  system: () => Scene['system'] | null
   // A film's tracks as the timeline changed them (createFilmPlayer's retrack): the last frame left as it was,
   // or null where a new player is needed; a reel has no timeline to change
   retrack: ((next: LoadedFilm) => number | null) | null
@@ -235,11 +241,12 @@ interface Keeper {
 }
 
 // `first`: the frame the player is made for, so a reel opens the clip that frame is in first; `stepped` hears
-// each frame a reel moves on to unshown while it draws a later one
-async function makePlayer (film: LoadedFilm, pixel: number, first = 0, stepped?: (frame: number) => void): Promise<FramePlayer> {
+// each frame a reel moves on to unshown while it draws a later one; `opened`: the viewer's settings, whose programs are
+// waited for with the film's; `awaited`: whether anyone still waits for the player (createFilmPlayer)
+async function makePlayer (film: LoadedFilm, pixel: number, first: number, stepped: (frame: number) => void, opened: Record<string, unknown>, awaited: () => boolean): Promise<FramePlayer> {
   if (film.kind === 'film') {
     // A fresh plan each time: a player writes the tracks into its plan as it plays
-    const player = await createFilmPlayer(planFilm(film.source), pixel, film.images, Infinity, false)
+    const player = await createFilmPlayer(planFilm(film.source), pixel, film.images, Infinity, false, opened, awaited)
     const keeper: Keeper = {
       save: into => player.save(into as FilmCopy | null),
       load: copy => player.load(copy as FilmCopy),
@@ -253,10 +260,10 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0, stepped?:
       tail: player.fadeFrames,
       brightest: player.brightest
     }
-    return { canvas: player.canvas, stepsEvery: true, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, retrack: next => player.retrack(next.plan ?? planFilm(next.source)), filmValues: player.filmValues, wraps: player.wraps, keeper }
+    return { canvas: player.canvas, stepsEvery: true, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, prepares: player.prepares, setOverrides: player.setOverrides, retrack: next => player.retrack(next.plan ?? planFilm(next.source)), filmValues: player.filmValues, system: player.system, wraps: player.wraps, keeper }
   }
   const plan = planReel(film.source)
-  const player = await createReelPlayer(plan, pixel, { images: film.images, measure: false, stepped }, Math.min(first, plan.frames - 1))
+  const player = await createReelPlayer(plan, pixel, { images: film.images, measure: false, stepped, opened, awaited }, Math.min(first, plan.frames - 1))
   return {
     canvas: player.canvas,
     stepsEvery: false,
@@ -269,9 +276,11 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0, stepped?:
     holds: player.holds,
     setTilt: player.setTilt,
     setSubtitleFloor: player.setSubtitleFloor,
+    prepares: player.prepares,
     setOverrides: player.setOverrides,
     retrack: null,
     filmValues: player.filmValues,
+    system: player.system,
     // A reel goes round only when it is one looping film shown whole, as that film does
     wraps: player.wraps,
     keeper: {
@@ -328,6 +337,11 @@ export interface LiveOptions {
   loop?: boolean
   // Keeps copies of the film to seek from (Keeper); false steps every seek from the film's start, as a check
   keep?: boolean
+  // Settings the viewer has taken over already, which setOverrides then lays: the film waits for their programs with
+  // its own, before its first frame
+  opened?: Record<string, unknown>
+  // Whether the film is still waited for: left while it is made, it throws and lets its scene go (createFilmPlayer)
+  awaited?: () => boolean
 }
 
 // Seconds between two reports of the time while the film plays, so the panel re-renders a few times a second
@@ -375,7 +389,9 @@ interface PlayedCopy {
 // the picture follows it. A picture that falls behind holds the sound until it is back, as a video waits for
 // its data
 export async function createLivePlayer (film: LoadedFilm, pixel: number, report: (state: LiveState) => void, problem: (message: string) => void, options: LiveOptions = {}) {
-  let player = await makePlayer(film, pixel, 0, frame => stepped(frame))
+  let disposed = false
+  const awaited = () => !disposed && (options.awaited?.() ?? true)
+  let player = await makePlayer(film, pixel, 0, frame => stepped(frame), options.opened ?? {}, awaited)
   // The copies of the film, by the frame drawn when each was taken; -1 is the film before its first frame
   let keeper = options.keep === false ? null : player.keeper
   const kept = new Map<number, { copy: unknown, bytes: number }>()
@@ -437,7 +453,6 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
   let shown = -1
   let playing = false
   let held = false
-  let disposed = false
   // Work in flight (frames, a new player), so the clock never starts more beside it
   let busy = false
   // The clock: frame `anchorFrame` was on screen at `anchorAt`
@@ -970,10 +985,75 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
   const tilt = { x: 0, y: 0 }
   let subtitleFloor = 0
   let overrides: Record<string, unknown> = {}
+  // Settings the viewer took over that the film is not drawn with yet: the driver still makes the programs one of them
+  // opens, and the film goes on without it, the picture never held (prepares). Asked again PROGRAMS_POLL_MS apart
+  let asked: Record<string, unknown> | null = null
+  let askedAt = 0
+  // The wait the stage tells of meanwhile, and the most programs it was seen to wait for
+  let waited: ReturnType<typeof beginFilmWait> | null = null
+  let waitedFor = 0
+  // A player is being made in place of one that is gone: there is none to ask until it is
+  let renewing = false
+  const endWait = () => {
+    asked = null
+    waited?.end()
+    waited = null
+    waitedFor = 0
+  }
+  const askOverrides = (values: Record<string, unknown>) => {
+    asked = values
+    askedAt = performance.now()
+    if (renewing) return
+    const { now, left } = player.prepares(values)
+    layOverrides(now)
+    if (left === 0) {
+      endWait()
+      return
+    }
+    waited ??= beginFilmWait(askedAt)
+    waitedFor = Math.max(waitedFor, left)
+    waited.tell(waitedFor - left, waitedFor, Object.keys(values).filter(key => values[key] !== now[key]))
+  }
+  // Settings the viewer took over laid on the film, from the next frame on; a seek finds the film with them.
+  // Paused, the frame on screen is drawn again with them from its tail, the frames before it stepped on with
+  // them, which is the frame the film goes on from when it plays: the panel's change shows at once, as a turn
+  // does. With no copy to begin a tail from it shows from the next frame
+  const layOverrides = (values: Record<string, unknown>) => {
+    const changed = JSON.stringify(values) !== JSON.stringify(overrides)
+    overrides = values
+    player.setOverrides(values)
+    if (!changed) return
+    const ready = !playing && shown >= 0 && tailFits(shown)
+    // The tail is held aside while the copies go, then put back
+    const saved = { tail, tailAt, tailFor }
+    if (ready) tail = null
+    // The copies after the film's start were of the film without these settings, and the frame on screen
+    // goes on with them from here, not from the first frame
+    forgetAfterStart()
+    pure = false
+    stale = true
+    // The frames played were of the film without them
+    for (const entry of played) {
+      entry.pure = false
+      entry.stale = true
+    }
+    if (!playing && shown >= 0) lookMoved = true
+    if (!ready) return
+    tail = saved.tail
+    tailAt = saved.tailAt
+    tailFor = saved.tailFor
+    tailPure = false
+    tailStale = true
+  }
   const renew = async (first: number) => {
     player.dispose()
     forgetGone()
-    player = await makePlayer(film, pixel, first, frame => stepped(frame))
+    renewing = true
+    try {
+      player = await makePlayer(film, pixel, first, frame => stepped(frame), overrides, () => !disposed)
+    } finally {
+      renewing = false
+    }
     keeper = options.keep === false ? null : player.keeper
     keeper?.brightest()
     player.setLook(look.yaw, look.pitch, look.zoom)
@@ -1051,6 +1131,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick)
     if (busy || held) return
+    if (asked && now - askedAt >= PROGRAMS_POLL_MS) askOverrides(asked)
     if (wanted !== null) {
       seekTick()
       return
@@ -1185,39 +1266,16 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       subtitleFloor = pixels
       player.setSubtitleFloor(pixels)
     },
-    // Settings the viewer took over from the film, from the next frame on; a seek finds the film with them.
-    // Paused, the frame on screen is drawn again with them from its tail, the frames before it stepped on with
-    // them, which is the frame the film goes on from when it plays: the panel's change shows at once, as a turn
-    // does. With no copy to begin a tail from it shows from the next frame
+    // Settings the viewer took over from the film (layOverrides): at once, but one that opens a program the driver has
+    // not made, which the film goes on without until it is there
     setOverrides (values: Record<string, unknown>) {
-      const changed = JSON.stringify(values) !== JSON.stringify(overrides)
-      overrides = values
-      player.setOverrides(values)
-      if (!changed) return
-      const ready = !playing && shown >= 0 && tailFits(shown)
-      // The tail is held aside while the copies go, then put back
-      const saved = { tail, tailAt, tailFor }
-      if (ready) tail = null
-      // The copies after the film's start were of the film without these settings, and the frame on screen
-      // goes on with them from here, not from the first frame
-      forgetAfterStart()
-      pure = false
-      stale = true
-      // The frames played were of the film without them
-      for (const entry of played) {
-        entry.pure = false
-        entry.stale = true
-      }
-      if (!playing && shown >= 0) lookMoved = true
-      if (!ready) return
-      tail = saved.tail
-      tailAt = saved.tailAt
-      tailFor = saved.tailFor
-      tailPure = false
-      tailStale = true
+      askOverrides(values)
     },
     filmValues (keys: readonly string[]) {
       return player.filmValues(keys)
+    },
+    system () {
+      return player.system()
     },
     // The film with tracks the timeline changed. Where its player takes them (createFilmPlayer's retrack) the
     // scene, its warm-up and the copies up to the last frame the new tracks leave alone stay, and a frame on
@@ -1281,6 +1339,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     },
     dispose () {
       disposed = true
+      endWait()
       cancelAnimationFrame(raf)
       player.dispose()
       if (sound) {

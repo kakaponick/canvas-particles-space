@@ -21,12 +21,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/chrome.mjs` (`openBrowser`, `serve`), `scripts/preset_stills.mjs` (the start of the page to copy); the
   habit, in the first one's header.
 
-### A new control's rules in docs that had no room (2026-12-26)
-- Missing: `docs/ux.md` cut by what its reader changes (the bar and the cards; the rows and their menus; the presets and
-  the history), so a change to a setting reads its part: what such a change reads stands at its bound, and a line more
-  fails lint.
-- Where: `docs/ux.md`; `SETS` in `scripts/doc_sizes.mjs`, the habit over it.
-
 ### Where the camera stands as drawn, read by a check of the page (2026-12-24)
 - Missing: `window.space` giving the pose the last frame drew: `get()` gives Orbit Angle, without what Auto Orbit
   adds to it.
@@ -114,15 +108,16 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: a kept check of where the focus stands after Escape and after a peek's Close: a store's write is
   heard before React commits, so the card that goes still holds the focus when the write asks where it is,
   and "inside the card that goes" has to count as free.
-- Where: `shut` in `src/store/workspace_store.ts` (the habit, in its comment), `docs/ux.md` ("A list has a
-  peek of its own").
+- Where: `shut` in `src/store/workspace_store.ts` (the habit, in its comment), `docs/ux_deck.md` ("A list has
+  a peek of its own").
 
 ### A drag of the deck made with the browser's own mouse (2026-12-17)
 - Missing: `openBrowser` handing over the events its socket hears (what a draggable started comes in
   `Input.dragIntercepted`), and a kept check of the deck's drags: a card by its header, a row by its grip
   onto the Bench. A browser tool that drags takes elements of the accessibility tree alone, and a grip is
   hidden from it.
-- Where: `scripts/chrome.mjs` (the habit, in its header), `docs/ux.md` (the card's and the Bench's drags).
+- Where: `scripts/chrome.mjs` (the habit, in its header), `docs/ux_deck.md` (the card's drags),
+  `docs/ux_setups.md` (the Bench's).
 
 ### The scene's gestures driven through a dev server whose sources were being edited (2026-12-17)
 - Missing: a kept check of the scene's hand (the wheel, each button's drag and click, two fingers, read off
@@ -143,7 +138,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   own), so compactness is a number before the operator sees a panel half empty; a thread with no old panel
   in its context for a redesign asked "from nothing", since the one that had read the old panels rebuilt
   their skeleton.
-- Where: `docs/ux.md` ("A category is a card": as tall as what it holds), CLAUDE.md's "UX".
+- Where: `docs/ux_deck.md` ("A category is a card": as tall as what it holds), CLAUDE.md's "UX".
 
 ### A build's page driven over CDP from `vite preview` (2026-12-16)
 - Missing: `preview.host` in `vite.config.ts`, or a script that serves a worktree's `dist/` for a CDP run:

@@ -1,18 +1,27 @@
 // The settings as something to hand on: a link that carries them, a file to keep, and the file or link read
 // back. What is written is what stands off the defaults alone, as a saved preset is (preset_store.ts), so it
 // stays short and follows the defaults where it says nothing; what is read is checked as a saved preset is
-// (readSimulationSettings), so a file from an older page, or one edited by hand, still opens.
-import { changedSimulationSettings, pickSimulationSettings, readSimulationSettings, type SimulationPreset, type SimulationSettings } from '../lib/simulation_presets'
+// (readSimulationSettings), so a file from an older page, or one edited by hand, still opens. What is a setup and what
+// is none is setup_file.ts's to say.
+import { create } from 'zustand'
+import { changedSimulationSettings, pickSimulationSettings, sameSettingsBut, type SimulationPreset, type SimulationSettings } from '../lib/simulation_presets'
+import { fileNameOf } from '../lib/preset_names'
+import { sayWay } from '../lib/key_ways'
+import { SETUP_APP, laidOver, readSetup, readUnder, writeUnder, type LaidOver, type SetupRead } from '../lib/setup_file'
 import { ownSettings } from './own_settings'
 import { useParticleStore, type ParticleState } from './particle_store'
-import { DEFAULT_PRESET, activePresetOf, findPresetByName, usePresetStore } from './preset_store'
+import { BUILT_IN_PRESETS, DEFAULT_PRESET, DEFAULT_PRESET_ID, activePresetOf, findPresetByName, usePresetStore } from './preset_store'
 import { sayOverScene } from './scene_pointer_store'
-import { noteStep, recordAs } from './setting_history'
-import { giveBench, readBench, useWorkspace } from './workspace_store'
+import { VIEW_KEYS } from './setting_changes'
+import { lent, noteStep, recordAs } from './setting_history'
+import { holdForLink, settingsChanged } from './settings_persistence'
+import { bringsBack, keysOrTouch, takesBack } from './undo_words'
+import { cardShown, giveBench, readBench, useWorkspace } from './workspace_store'
 
 // The part of the address a linked setup travels in: after the hash, so no server ever sees it
 const LINK_PART = 'setup='
-const APP = 'canvas-particles-space'
+// How long a line of two or three facts is said, ms: what a file could not bring, what a link was laid over
+const LONG_LINE_MS = 6000
 
 interface SetupFile {
   app: string
@@ -23,8 +32,9 @@ interface SetupFile {
   settings: Record<string, unknown>
   // The settings on its Bench, by their keys, where it holds any
   bench?: readonly string[]
-  // The presets saved in this browser, with the same settings and the Bench of each
-  presets?: { name: string, settings: Record<string, unknown>, bench?: readonly string[] }[]
+  // The presets saved in this browser, with the same settings, the Bench and the still of each: about 7 KB a
+  // still, so a file holds them, and a link or a copied text does not
+  presets?: { name: string, settings: Record<string, unknown>, bench?: readonly string[], still?: string }[]
 }
 
 // A preset's Bench as a file holds it: left out where nothing is on it
@@ -33,7 +43,6 @@ const benchPart = (id: string) => {
   return bench.length > 0 ? { bench } : {}
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const changed = (settings: SimulationSettings) => changedSimulationSettings(settings, DEFAULT_PRESET.settings)
 // The viewer's own, where a comparison had put the preset's in the store
 const current = () => {
@@ -60,11 +69,24 @@ export function setupLink () {
   return url.href
 }
 
+// Puts a text on the clipboard and says so. Where the browser refuses it, the text stands selected in a field of the
+// Presets card, for the hand to copy
+async function copyOut (what: 'link' | 'settings', text: string, said: string, next: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    usePresetStore.setState({ refused: null })
+    sayOverScene(said, next, LONG_LINE_MS)
+  } catch {
+    usePresetStore.setState({ refused: { what, text } })
+    const workspace = useWorkspace.getState()
+    if (!cardShown(workspace, 'presets')) workspace.show('presets')
+    sayOverScene('The browser blocks the clipboard', keysOrTouch(`${sayWay(['Ctrl', 'C'])} copies the ${what} from Presets`, `Press and hold the ${what === 'link' ? 'link' : 'text'} in Presets to copy it`), LONG_LINE_MS)
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-refused]')?.focus())
+  }
+}
+
 export function copySetupLink () {
-  navigator.clipboard.writeText(setupLink()).then(
-    () => sayOverScene('Link copied', 'It opens the scene with these settings'),
-    () => sayOverScene('Not copied: the browser blocks the clipboard')
-  )
+  void copyOut('link', setupLink(), 'Link copied', 'It opens the scene with these settings')
 }
 
 /**
@@ -72,119 +94,229 @@ export function copySetupLink () {
  * is pasted, its `settings` what window.space.set takes, and kept as a .json it opens by Load file
  */
 export function copyPresetSettings ({ id, name, settings }: Readonly<SimulationPreset>) {
-  const file: SetupFile = { app: APP, setup: 1, name, settings: changed(settings), ...benchPart(id) }
-  navigator.clipboard.writeText(JSON.stringify(file, null, 2)).then(
-    () => sayOverScene('Settings copied', name),
-    () => sayOverScene('Not copied: the browser blocks the clipboard')
-  )
+  const file: SetupFile = { app: SETUP_APP, setup: 1, name, settings: changed(settings), ...benchPart(id) }
+  void copyOut('settings', JSON.stringify(file, null, 2), `Settings of ${name} copied`, 'Paste them into a .json file: Load file opens it')
 }
 
-interface SetupRead {
-  settings: SimulationSettings
-  // Empty where the file names none
-  bench: readonly string[]
-  presets: { name: string, settings: SimulationSettings, bench: readonly string[] }[]
+// The viewer's own setup under the settings a link brought, for as long as it is theirs to go back to
+export const useUnderLink = create<{ under: LaidOver | null }>()(() => ({ under: null }))
+
+// It is kept from the first change on, when the link's settings take the place of the viewer's in the storage, and
+// until they go back to it, put it away or lay another setup under a link
+const NOTHING_APART: ReadonlySet<string> = new Set()
+const storage = () => window.localStorage
+
+// Whether it was written down
+function keepUnder (under: LaidOver | null) {
+  useUnderLink.setState({ under })
+  return writeUnder(storage, under, DEFAULT_PRESET.settings)
 }
 
-// The settings a text holds, over the defaults; null where the text is no setup
-function readSetup (text: string): SetupRead | null {
-  let stored: unknown
-  try {
-    stored = JSON.parse(text)
-  } catch {
-    return null
+// The link the page was opened by stands in the address, and nothing of the viewer's was written over, until the first
+// change: a reload before it opens the same again. Where the browser refuses to write the viewer's own down beside the
+// link's, it stays so through every change
+let untouched = false
+// It was said that the browser refuses it
+let refusalSaid = false
+function holdOwn () {
+  untouched = true
+  holdForLink(true)
+}
+// The settings as they were left for the viewer's own, which a step taken back puts again
+let left: SimulationSettings | null = null
+
+function dropLinkPart () {
+  if (!window.location.hash.startsWith(`#${LINK_PART}`)) return
+  const url = new URL(window.location.href)
+  url.hash = ''
+  window.history.replaceState(window.history.state, '', url)
+}
+
+function touch () {
+  if (!untouched) return
+  if (!keepUnder(useUnderLink.getState().under)) {
+    if (refusalSaid) return
+    refusalSaid = true
+    // After the line of what was just done (a preset applied), which would stand in its place
+    queueMicrotask(() => sayOverScene('The browser refuses to store your changes', 'They end on reload: Save file in Presets keeps them', LONG_LINE_MS))
+    return
   }
-  if (!isRecord(stored)) return null
-  // A file of this page, or the bare settings a link or an agent wrote
-  const settings = isRecord(stored.settings) ? stored.settings : stored.app === undefined ? stored : null
-  if (!settings) return null
-  const presets = Array.isArray(stored.presets)
-    ? stored.presets.flatMap(entry => isRecord(entry) && typeof entry.name === 'string' && isRecord(entry.settings)
-      ? [{ name: entry.name, settings: readSimulationSettings(entry.settings, DEFAULT_PRESET.settings), bench: readBench(entry.bench) }]
-      : [])
-    : []
-  return { settings: readSimulationSettings(settings, DEFAULT_PRESET.settings), bench: readBench(stored.bench), presets }
+  untouched = false
+  dropLinkPart()
+  holdForLink(false)
+}
+
+// Follows whether the viewer stands on their own settings again
+function followUnder (state: ParticleState, previous: ParticleState) {
+  const { under } = useUnderLink.getState()
+  if (!under) return
+  if (!under.back && sameSettingsBut(state, under.own.settings, NOTHING_APART)) {
+    left = pickSimulationSettings(previous)
+    keepUnder({ ...under, back: true })
+  } else if (under.back && left && sameSettingsBut(state, left, NOTHING_APART) && !keepUnder({ ...under, back: false })) holdOwn()
 }
 
 /**
  * The settings a link brought, put over the page's own before the scene is up (main.tsx, after the stored
- * settings are back). The link's part leaves the address, so a reload keeps what the viewer does next; and
- * the page's own settings are one Ctrl+Z away. A link put into the address of the page as it stands (pasted
- * into the same tab) changes the address's last part alone and loads nothing: it is taken the same way, as
- * one step, and said
+ * settings are back), and said once it is; the page's own are one Ctrl+Z away, and in the Presets card after that.
+ * A link put into the address of the page as it stands (pasted into the same tab) changes the address's last part
+ * alone and loads nothing: it is taken the same way, as one step, and said
  */
 export function applyLinkedSetup () {
+  useUnderLink.setState({ under: readUnder(storage, DEFAULT_PRESET.settings, DEFAULT_PRESET_ID) })
   takeLinkedSetup(false)
   window.addEventListener('hashchange', () => takeLinkedSetup(true))
+  useParticleStore.subscribe((state, previous) => {
+    if (!state.openingOver || !previous.openingOver || lent() || !settingsChanged(state, previous)) return
+    followUnder(state, previous)
+    touch()
+  })
+  usePresetStore.subscribe((state, previous) => { if (state.activeId !== previous.activeId) touch() })
+}
+
+// Says it as the opening hands the scene over, since nothing is said over the scene before
+function sayOnceUp (said: string, next: string) {
+  if (useParticleStore.getState().openingOver) return sayOverScene(said, next, LONG_LINE_MS)
+  const stop = useParticleStore.subscribe((state) => {
+    if (!state.openingOver) return
+    stop()
+    sayOverScene(said, next, LONG_LINE_MS)
+  })
 }
 
 function takeLinkedSetup (standing: boolean) {
   const hash = window.location.hash.replace(/^#/, '')
   if (!hash.startsWith(LINK_PART)) return
-  const url = new URL(window.location.href)
-  url.hash = ''
-  window.history.replaceState(window.history.state, '', url)
-  let read: ReturnType<typeof readSetup> = null
+  let read: SetupRead | null = null
   try {
-    read = readSetup(unpack(hash.slice(LINK_PART.length)))
+    read = readSetup(unpack(hash.slice(LINK_PART.length)), DEFAULT_PRESET.settings, true)
   } catch {
     read = null
   }
   if (!read) {
-    if (standing) sayOverScene('The link holds no settings')
+    dropLinkPart()
+    sayOnceUp('Nothing changed: the link holds no settings', 'It may have been cut: copy it whole')
     return
   }
-  const settings = read.settings
-  if (standing) {
-    recordAs('the settings from a link', () => useParticleStore.setState(settings as Partial<ParticleState>))
-    sayOverScene('Settings from the link', 'Ctrl+Z brings yours back')
-    return
-  }
+  const { settings } = read
   const before = current()
-  useParticleStore.setState(settings as Partial<ParticleState>)
-  noteStep('the settings from a link', before as unknown as Record<string, unknown>, settings as unknown as Record<string, unknown>)
+  const preset = usePresetStore.getState().activeId
+  const lay = () => {
+    useParticleStore.setState(settings as Partial<ParticleState>)
+    // The link names no preset: the one in use is no more what these settings started from
+    usePresetStore.setState({ activeId: DEFAULT_PRESET_ID })
+  }
+  if (standing && lent()) {
+    // A film has the settings: the link's go to it, and the viewer's own are not touched
+    dropLinkPart()
+    recordAs('the settings from a link', () => useParticleStore.setState(settings as Partial<ParticleState>))
+    sayOverScene('Settings from the link', bringsBack('the film\'s'))
+    return
+  }
+  const under = laidOver(useUnderLink.getState().under, { settings: before, preset }, settings, DEFAULT_PRESET.settings, VIEW_KEYS)
+  if (standing) {
+    const kept = keepUnder(under)
+    if (!kept) {
+      refusalSaid = true
+      holdOwn()
+    }
+    recordAs('the settings from a link', lay)
+    // Held, it stays in the address, as when the page was opened by it: a reload opens the same again
+    if (kept) dropLinkPart()
+    touch()
+    sayOverScene('Settings from the link', !under ? takesBack(2) : kept ? `${bringsBack('yours')}; Presets keeps them too` : `${bringsBack('yours')}. The browser refuses to store what you change now: Save file in Presets keeps it`, LONG_LINE_MS)
+    return
+  }
+  holdOwn()
+  useUnderLink.setState({ under })
+  lay()
+  noteStep('the settings from a link', before as unknown as Record<string, unknown>, settings as unknown as Record<string, unknown>, preset, DEFAULT_PRESET_ID)
+  sayOnceUp(under ? 'Settings from the link, in place of yours' : 'Settings from the link', under ? `${bringsBack('yours')}; Presets keeps them too` : '')
+}
+
+/** Back to the viewer's own setup as it was before the link, one step */
+export function backUnderLink () {
+  const { under } = useUnderLink.getState()
+  if (!under) return
+  recordAs('the way back from the link', () => {
+    useParticleStore.setState(under.own.settings as Partial<ParticleState>)
+    usePresetStore.setState({ activeId: activePresetOf({ presets: usePresetStore.getState().presets, activeId: under.own.preset }).id })
+  })
+  sayOverScene('Your settings from before the link', bringsBack('the link\'s settings'))
+}
+
+/** Puts the viewer's setup from before the link away for good */
+export function forgetUnderLink () {
+  keepUnder(null)
+  sayOverScene('Deleted your settings from before the link')
 }
 
 /** Saves the settings as they stand, and the presets saved in this browser, as a file */
 export function exportSetup () {
-  const { presets } = usePresetStore.getState()
+  const { presets, stills } = usePresetStore.getState()
   const { id, name } = activePresetOf(usePresetStore.getState())
   const file: SetupFile = {
-    app: APP,
+    app: SETUP_APP,
     setup: 1,
     name,
     settings: changed(current()),
     ...benchPart(id),
-    ...(presets.length > 0 ? { presets: presets.map(preset => ({ name: preset.name, settings: changed(preset.settings), ...benchPart(preset.id) })) } : {})
+    ...(presets.length > 0 ? { presets: presets.map(preset => ({ name: preset.name, settings: changed(preset.settings), ...benchPart(preset.id), still: stills[preset.id] })) } : {})
   }
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }))
-  link.download = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'setup'}.space.json`
+  link.download = fileNameOf(name)
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   sayOverScene('Settings saved to a file', presets.length > 0 ? `with ${presets.length} saved ${presets.length === 1 ? 'preset' : 'presets'}` : '')
 }
 
+// What came of a file's presets: how many joined, how many did not and why
+function presetsRead (added: number, left: readonly string[], unread: number) {
+  const presets = (count: number) => `${count} ${count === 1 ? 'preset' : 'presets'}`
+  const out = left.length + unread
+  const why = [
+    ...(left.length === 0 ? [] : unread > 0 ? [`${left.length} with ${left.length === 1 ? 'a name' : 'names'} already taken`] : [`${left.length === 1 ? 'its name is' : 'their names are'} already taken`]),
+    ...(unread > 0 ? [`${left.length > 0 ? `${unread} ` : ''}unreadable`] : [])
+  ].join(', ')
+  const parts = [
+    ...(added > 0 ? [`${presets(added)} added`] : []),
+    ...(out > 0 ? [`${out === 1 && left.length === 1 ? `preset ${left[0]}` : added > 0 ? out : presets(out)} left out: ${why}`] : [])
+  ].join(', ')
+  return parts === '' ? '' : `${parts[0].toUpperCase()}${parts.slice(1)}. `
+}
+
 /**
- * Reads a file exportSetup wrote: its settings become the scene's, as one step, its Bench the one that stands
- * (Put the Bench back brings yours again), and its presets join the saved, each with its Bench
+ * Reads a file exportSetup wrote: its settings become the scene's, as one step, with the preset it names in use, or
+ * Default where there is none of the name, and its Bench the one that stands (Put the Bench back brings yours again);
+ * its presets join the saved, each with its Bench. A file that is no setup changes nothing
  */
 export async function importSetup (file: File) {
-  const read = readSetup(await file.text())
+  let read: SetupRead | null = null
+  try {
+    read = readSetup(await file.text(), DEFAULT_PRESET.settings)
+  } catch {
+    // The browser could not read the file
+  }
   if (!read) {
-    sayOverScene('Not a .space.json settings file', file.name.slice(0, 32))
+    sayOverScene('Nothing changed: not a settings file', 'Load file opens what Save file made', LONG_LINE_MS)
     return
   }
-  recordAs(`the import of ${file.name}`, () => useParticleStore.setState(read.settings as Partial<ParticleState>))
-  if (read.bench.length > 0) useWorkspace.getState().layBench(read.bench)
-  const before = usePresetStore.getState().presets
-  const added = usePresetStore.getState().addPresets(read.presets)
-  const { presets } = usePresetStore.getState()
-  for (const { name, bench } of read.presets) {
-    const preset = findPresetByName(presets, name)
-    if (preset && bench.length > 0 && !before.includes(preset)) giveBench(preset.id, bench)
+  const { settings, name, presets, unread } = read
+  const { added, left } = usePresetStore.getState().addPresets(presets)
+  for (const preset of added) {
+    const bench = readBench(presets.find(entry => entry.name === preset.name)?.bench)
+    if (bench.length > 0) giveBench(preset.id, bench)
   }
-  sayOverScene('Settings loaded', added > 0 ? `and ${added} ${added === 1 ? 'preset' : 'presets'}; Ctrl+Z brings yours back` : 'Ctrl+Z brings yours back')
+  const film = lent()
+  recordAs(`the import of ${file.name}`, () => {
+    useParticleStore.setState(settings as Partial<ParticleState>)
+    if (!film) usePresetStore.setState({ activeId: (findPresetByName([...BUILT_IN_PRESETS, ...usePresetStore.getState().presets], name) ?? DEFAULT_PRESET).id })
+    const { pinned, layBench } = useWorkspace.getState()
+    const bench = readBench(read?.bench)
+    if (bench.length > 0 && bench.join() !== pinned.join()) layBench(bench)
+  })
+  sayOverScene('Settings loaded', `${presetsRead(added.length, left, unread)}${bringsBack('your settings')}`, left.length + unread > 0 ? LONG_LINE_MS : undefined)
 }
 
 /** Asks for a settings file and reads it */

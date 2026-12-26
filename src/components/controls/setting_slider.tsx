@@ -6,6 +6,7 @@ import { shiftBetween } from '../../store/setting_changes'
 import { entryText, typedValue } from '../../lib/setting_entry'
 import { SIMULATION_SETTING_SPECS, unitNote, type SimulationSettingSpec, type SimulationSliderKey } from '../../lib/simulation_specs'
 import { PopMenu } from './pop_menu'
+import { rowName, type Away } from './row_name'
 import { SettingsRow, SettingsSwitch } from './settings_section'
 import SliderControl from './slider_control'
 
@@ -20,10 +21,9 @@ interface SettingSliderProps {
   // Only for a setting that does more than store its value (the hole's place also stops it following the
   // cursor); a slider without one sets its field
   setter?: NumberSetter
-  // Where the row stands away from its category, each place a row of its own with its own id: on the Bench
-  // it is named in full, its spoken name, since no category is round it; in Changed, under its category's
-  // name, as its card names it
-  away?: 'bench' | 'changed'
+  // Where the row stands away from its category, each place a row of its own with its own id and its own name
+  // (row_name.ts)
+  away?: Away
 }
 
 const AWAY_ID = { bench: 'pinned', changed: 'changed' } as const
@@ -40,7 +40,7 @@ function useNumber ({ field, setter = SETTERS[field], away }: SettingSliderProps
   const ownSetter = useParticleStore(state => (setter ? state[setter] : null))
   const setField = useCallback((next: number) => useParticleStore.setState({ [field]: next } as Partial<ParticleState>), [field])
   const spec = specOf(field)
-  return { value, onChange: ownSetter ?? setField, spec, name: away === 'bench' ? spec.spokenName ?? spec.label : spec.label, initial: defaults[field] }
+  return { value, onChange: ownSetter ?? setField, spec, name: rowName(field, spec, away), initial: defaults[field] }
 }
 
 // A number that is one of a few named options (the spec's `options`): the row names the one chosen and opens

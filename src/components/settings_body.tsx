@@ -1,16 +1,16 @@
 import { memo } from 'react'
 import { useParticleStore } from '../store/particle_store'
 import { HAND, HAND_PACE, useWorkspace } from '../store/workspace_store'
-import { PALETTE_ROW, defaultOf } from '../store/setting_changes'
-import { hexToRgb, rgbToHex } from '../lib/utils'
+import { PALETTE_ROW } from '../store/setting_changes'
 import { FLOW_KEYS } from '../lib/flows'
+import { PLAIN_SETTING_NAMES } from '../lib/simulation_specs'
+import BackgroundControl from './controls/background_control'
 import ColorPalette from './controls/color_palette'
 import SettingSlider from './controls/setting_slider'
 import SettingColor from './controls/setting_color'
 import SettingShape, { SettingText } from './controls/setting_shape'
 import SettingSwitch from './controls/setting_switch'
 import { SettingSystem } from './controls/setting_system'
-import ColorPickerInput from './controls/color_picker_input'
 import SettingsSection, { SettingsFine, SettingsGroup, SettingsBlock, SettingsRow, SettingsSwitch } from './controls/settings_section'
 import FrameRateControl, { MeasuredFps } from './controls/frame_rate_control'
 import RenderScaleControl from './controls/render_scale_control'
@@ -19,29 +19,6 @@ import PresetControl from './controls/preset_control'
 
 // Every row below is its own small component bound to its own setting, so moving one (or a click on the
 // scene, which switches Follow Pointer) re-renders that row and not the rows around it
-
-// The sky's colour as the scene starts with it, which the row marks itself off and returns to
-const BACKGROUND_DEFAULT = rgbToHex(defaultOf('backgroundR') as number, defaultOf('backgroundG') as number, defaultOf('backgroundB') as number)
-
-function BackgroundColorControl () {
-  const backgroundR = useParticleStore(state => state.backgroundR)
-  const backgroundG = useParticleStore(state => state.backgroundG)
-  const backgroundB = useParticleStore(state => state.backgroundB)
-  const setBackgroundColor = useParticleStore(state => state.setBackgroundColor)
-
-  return (
-    <ColorPickerInput
-      label="Background"
-      description="Color behind the scene"
-      resetValue={BACKGROUND_DEFAULT}
-      value={rgbToHex(backgroundR, backgroundG, backgroundB)}
-      onChange={(hex) => {
-        const rgb = hexToRgb(hex)
-        if (rgb) setBackgroundColor(rgb.r, rgb.g, rgb.b)
-      }}
-    />
-  )
-}
 
 // A setting, not a transport, so this one is a switch like the others; it is no part of a preset, so it
 // carries no mark
@@ -179,7 +156,7 @@ function SettingsBody () {
             <SettingSlider field="trailIntensity" />
           </SettingsGroup>
           <SettingsGroup label="Colors">
-            <SettingsBlock label="Particle Colors" hint="Palette of particle colors and how often each" rowKey={PALETTE_ROW}>
+            <SettingsBlock label={PLAIN_SETTING_NAMES[PALETTE_ROW] ?? PALETTE_ROW} hint="Palette of particle colors and how often each" rowKey={PALETTE_ROW}>
               <ColorPalette />
             </SettingsBlock>
           </SettingsGroup>
@@ -1245,7 +1222,7 @@ function SettingsBody () {
 
         <SettingsSection id="stars">
           {/* The color of the sky itself first, which shows with the stars off too */}
-          <BackgroundColorControl />
+          <BackgroundControl />
           <SettingSlider field="starTelescope" />
           <SettingSlider field="starsBrightness" />
           <SettingSlider field="starCount" />

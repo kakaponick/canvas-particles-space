@@ -1,7 +1,9 @@
-import { useLayoutEffect, useRef, type DragEvent as ReactDragEvent } from 'react'
+import { useContext, useLayoutEffect, useRef, type DragEvent as ReactDragEvent } from 'react'
 import { GripVertical, RotateCcw } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { SETTING_DRAG_TYPE, useWorkspace } from '../../store/workspace_store'
 import { waitsFor } from '../deck/hosts'
+import { RowBackContext, type RowBack } from './row_back'
 
 // The cells every row of a panel shares (index.css, .row): the mark and grip that lead it, and its way back
 // to the default at its end. Both keep their place whether or not they show, so a row holds still as its
@@ -68,14 +70,36 @@ export function WaitsFor ({ entry }: { entry: string }) {
   return <span ref={ref} />
 }
 
-// Where a row off its default came from, written before where it stands: a slider's number, a switch's side,
-// a colour's swatch
-export function RowWas ({ children }: { children: string }) {
+interface RowWasProps {
+  // Off its default
+  shown: boolean
+  // The default as the row writes it, or a colour's hex, which `swatch` draws
+  value: string
+  swatch?: boolean
+  // The value the row stands at, as it writes it: one that is written alike is not told from it
+  now?: string
+  // The row's way back where it is not to the default (useRowBack)
+  back: RowBack | null
+}
+
+// Where a row off its default came from, written before where it stands, with the arrow from one to the other: a
+// slider's number, a switch's side, a colour's swatch. Where the row is measured from something else (`back`) it is that
+// one's value under its name, with no arrow: the mark still measures from the default. One element, so what finds no
+// room for a part of it shows none of it
+export function RowWas ({ shown, value, swatch = false, now, back }: RowWasProps) {
+  const from = back?.was
+  if (from === null || (from === undefined && !shown)) return null
+  const stood = from?.value ?? value
+  if (stood === '' || stood === now) return null
   return (
-    <>
-      <span aria-hidden="true" data-row-default="" className="font-mono text-micro text-ink-3">{children}</span>
-      <span aria-hidden="true" className="font-mono text-micro text-ink-3">{'\u2192'}</span>
-    </>
+    <span aria-hidden="true" data-row-default="" className={cn('flex shrink-0 items-baseline gap-1.5 font-mono text-micro text-ink-3', from && 'mr-1')}>
+      {/* Cut letter by letter, so the name asks for no width where the row's own name needs it */}
+      {from && <span className="line-clamp-1 max-w-[5rem] break-all font-sans">{from.name}</span>}
+      {swatch
+        ? <span title={`${from ? from.name : 'Default'} ${stood}`} className="h-3.5 w-3.5 shrink-0 self-center border border-ink/40 forced-colors:[forced-color-adjust:none]" style={{ backgroundColor: stood }} />
+        : <span className="whitespace-nowrap">{stood}</span>}
+      {!from && <span>{'\u2192'}</span>}
+    </span>
   )
 }
 
@@ -86,22 +110,34 @@ interface RowResetProps {
   name: string
   to: string
   onReset: () => void
+  // The row has no key and no menu that does it (a row that only names its setting)
+  only?: boolean
+  // The row's way back where it is not to the default (useRowBack); left out, the one its list gives it
+  back?: RowBack | null
 }
 
-// The closing cell: one press back to the default, there only while the setting is off it. The keyboard has
-// Delete on the control and Reset in its menu, so this one is the pointer's and takes no Tab stop
-export function RowReset ({ shown, name, to, onReset }: RowResetProps) {
+// The closing cell: one press back to the default, there only while the setting is off it, or to what the row is measured
+// from in its place (`back`). The keyboard has Delete on the control and Reset in its menu, so this one is the pointer's
+// and takes no Tab stop, but where it is the only way back, and in a list of what was changed, which is read reset by reset
+export function RowReset ({ name, only = false, back, ...own }: RowResetProps) {
+  const given = useContext(RowBackContext)
+  const { shown, to, onReset } = back ?? given ?? own
+  const stops = only || given !== null
   if (!shown) return <span aria-hidden="true" />
   return (
     <button
       type="button"
-      tabIndex={-1}
+      tabIndex={stops ? 0 : -1}
       aria-label={`Reset ${name} to ${to}`}
       title={`Reset to ${to}`}
-      onClick={onReset}
+      onClick={(event) => {
+        // The button goes with what it put back: the focus it held passes to the row's control
+        if (stops) event.currentTarget.closest('.row')?.querySelector<HTMLElement>(':is([role="slider"], button, input, textarea):not([tabindex="-1"])')?.focus({ preventScroll: true })
+        onReset()
+      }}
       // A finger's target is the row's height, from the card's edge into the gap before the value: past the edge it would
       // give the card a sideways scroll
-      className="relative flex items-center justify-center text-ink-3 transition-colors duration-100 hover:text-ink
+      className="relative flex items-center justify-center text-ink-3 transition-colors duration-100 hover:text-ink focus-visible:-outline-offset-2
         [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:inset-y-0 [@media(pointer:coarse)]:before:-left-3 [@media(pointer:coarse)]:before:right-0 [@media(pointer:coarse)]:before:content-['']"
     >
       <RotateCcw aria-hidden="true" className="h-3 w-3" strokeWidth={2} />

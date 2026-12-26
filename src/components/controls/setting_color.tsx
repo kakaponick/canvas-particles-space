@@ -3,13 +3,14 @@ import { useParticleStore, type ParticleState } from '../../store/particle_store
 import { DEFAULT_PRESET } from '../../store/preset_store'
 import { SIMULATION_COLOR_SPECS, type SimulationColorKey, type SimulationColorSpec } from '../../lib/simulation_specs'
 import ColorPickerInput from './color_picker_input'
+import { rowName, type Away } from './row_name'
 
 const defaults = DEFAULT_PRESET.settings as Partial<Record<SimulationColorKey, string>>
 
 interface SettingColorProps {
   field: SimulationColorKey
-  // Where the row stands away from its category (setting_slider.tsx): named in full on the Bench alone
-  away?: 'bench' | 'changed'
+  // Where the row stands away from its category, by which it is named (row_name.ts)
+  away?: Away
 }
 
 // A color row bound to one color setting, as SettingSlider is to a number: changing the setting re-renders
@@ -23,7 +24,7 @@ const SettingColor = memo(function SettingColor ({ field, away }: SettingColorPr
 
   return (
     <ColorPickerInput
-      label={away === 'bench' ? spokenName ?? label : label}
+      label={rowName(field, { label, spokenName }, away)}
       ariaLabel={spokenName}
       description={hint}
       resetValue={defaults[field]}

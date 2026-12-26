@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -9,6 +9,9 @@ export interface MenuItem {
   // One of a set of which one holds: it is checked while it does
   checked?: boolean
   disabled?: boolean
+  // Why it cannot act now: it is dim, still reached, and says so in its title; pressed, `onSelect` says it where the
+  // surface speaks
+  blocked?: string
   // Cannot be taken back
   danger?: boolean
   // A rule over it, where a new run of items starts
@@ -23,8 +26,12 @@ interface PopMenuProps {
   className?: string
   // One of a run of controls that share a Tab stop (a toolbar): the arrows reach it, Tab passes the run
   roving?: boolean
+  // What the menu belongs to: a right click on it, or the Menu key inside it, opens the same menu at that place
+  around?: RefObject<HTMLElement>
 }
 
+// The items the keys reach
+const REACHED = '[role^="menuitem"]:not([data-off])'
 // Gap between the button and its menu, and the menu's margin from the window's edges
 const OFFSET = 4
 const EDGE = 8
@@ -32,8 +39,10 @@ const EDGE = 8
 // A button that opens a short menu under it: the arrows move through its items, Home and End go to its ends,
 // Enter takes one, Escape or a press outside closes it and the focus goes back to the button. The menu is
 // drawn over the page at its place, clear of whatever would cut it
-export function PopMenu ({ label, items, children, className, roving }: PopMenuProps) {
+export function PopMenu ({ label, items, children, className, roving, around }: PopMenuProps) {
   const [open, setOpen] = useState(false)
+  // Where a right click asked for it; under its button else
+  const [at, setAt] = useState<{ x: number, y: number } | null>(null)
   const [position, setPosition] = useState<{ left: number, top: number } | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -52,16 +61,28 @@ export function PopMenu ({ label, items, children, className, roving }: PopMenuP
       setPosition(null)
       return
     }
-    const anchor = button.getBoundingClientRect()
+    const anchor = at ? new DOMRect(at.x, at.y) : button.getBoundingClientRect()
     const { width, height } = menu.getBoundingClientRect()
-    const left = Math.max(EDGE, Math.min(anchor.right - width, window.innerWidth - width - EDGE))
+    const left = Math.max(EDGE, Math.min(at ? at.x : anchor.right - width, window.innerWidth - width - EDGE))
     const below = anchor.bottom + OFFSET + height <= window.innerHeight - EDGE
     setPosition({ left, top: below ? anchor.bottom + OFFSET : Math.max(EDGE, anchor.top - OFFSET - height) })
-  }, [open])
+  }, [open, at])
+
+  useEffect(() => {
+    const element = around?.current
+    if (!element) return
+    const ask = (event: MouseEvent) => {
+      event.preventDefault()
+      setAt({ x: event.clientX, y: event.clientY })
+      setOpen(true)
+    }
+    element.addEventListener('contextmenu', ask)
+    return () => element.removeEventListener('contextmenu', ask)
+  }, [around])
 
   // The focus goes in once the menu is drawn at its place
   useLayoutEffect(() => {
-    if (position) menuRef.current?.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')?.focus({ preventScroll: true })
+    if (position) menuRef.current?.querySelector<HTMLElement>(REACHED)?.focus({ preventScroll: true })
   }, [position])
 
   useEffect(() => {
@@ -93,7 +114,7 @@ export function PopMenu ({ label, items, children, className, roving }: PopMenuP
     const move = moves[event.key]
     if (move === undefined) return
     event.preventDefault()
-    const entries = [...event.currentTarget.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')]
+    const entries = [...event.currentTarget.querySelectorAll<HTMLElement>(REACHED)]
     if (entries.length === 0) return
     const at = entries.indexOf(document.activeElement as HTMLElement)
     const next = move === Infinity ? entries.length - 1 : move === -Infinity ? 0 : (at + move + entries.length) % entries.length
@@ -112,7 +133,7 @@ export function PopMenu ({ label, items, children, className, roving }: PopMenuP
         data-roving={roving ? '' : undefined}
         tabIndex={roving ? -1 : undefined}
         title={label}
-        onClick={() => setOpen(!open)}
+        onClick={() => { setAt(null); setOpen(!open) }}
         className={cn(
           'flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-ink-2 transition-colors duration-100 hover:bg-ink/10 hover:text-ink aria-expanded:bg-ink/15 aria-expanded:text-ink max-md:h-11 max-md:w-11',
           className
@@ -141,7 +162,9 @@ export function PopMenu ({ label, items, children, className, roving }: PopMenuP
                 type="button"
                 role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
                 aria-checked={item.checked}
-                aria-disabled={item.disabled || undefined}
+                aria-disabled={item.disabled || item.blocked !== undefined || undefined}
+                data-off={item.disabled ? '' : undefined}
+                title={item.blocked}
                 tabIndex={-1}
                 onClick={() => {
                   if (item.disabled) return
@@ -150,8 +173,8 @@ export function PopMenu ({ label, items, children, className, roving }: PopMenuP
                 }}
                 className={cn(
                   'flex h-7 w-full items-center gap-2 whitespace-nowrap pl-2 pr-4 text-left text-label transition-colors duration-100 max-md:h-11',
-                  'hover:bg-ink/10 focus-visible:bg-ink/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink aria-disabled:pointer-events-none aria-disabled:text-ink-3',
-                  item.danger ? 'text-danger' : 'text-ink/90 hover:text-ink focus-visible:text-ink'
+                  'hover:bg-ink/10 focus-visible:bg-ink/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink data-[off]:pointer-events-none',
+                  item.disabled || item.blocked !== undefined ? 'cursor-default text-ink-3' : item.danger ? 'text-danger' : 'text-ink/90 hover:text-ink focus-visible:text-ink'
                 )}
               >
                 <span aria-hidden="true" className="flex w-4 shrink-0 justify-center">{item.checked && <Check className="h-3.5 w-3.5" strokeWidth={2.25} />}</span>

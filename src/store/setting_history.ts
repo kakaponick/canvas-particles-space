@@ -15,10 +15,11 @@ import { systemCount, systemStep } from '../lib/system_words'
 import { useFilmStore } from './film_store'
 import { endsComparisonWith } from './own_settings'
 import { useParticleStore, type ParticleState } from './particle_store'
-import { activePresetOf, usePresetStore } from './preset_store'
-import { sayOverScene } from './scene_pointer_store'
+import { activePresetOf, keptPreset, usePresetStore, type KeptPreset } from './preset_store'
+import { markUsed, sayOverScene } from './scene_pointer_store'
 import { VIEW_KEYS, categoryOf } from './setting_changes'
 import { holdForComparison, settingsHeld } from './settings_persistence'
+import { putBench, useWorkspace } from './workspace_store'
 
 // Writes of one kind that follow each other this closely are one step: a drag writes at the pointer's rate,
 // a key held down at the keyboard's, the wheel's zoom frame by frame
@@ -28,6 +29,19 @@ const MOST_STEPS = 200
 
 type Values = Record<string, unknown>
 
+// A saved preset as a step finds it or leaves it, with its Bench; null where there is none
+type Kept = (KeptPreset & { bench: readonly string[] | undefined }) | null
+
+// The one saved preset a step wrote: saved, replaced, updated or deleted. The rest of the list is no part of
+// it, so what another page of the browser saved meanwhile stays
+interface PresetWrite {
+  id: string
+  before: Kept
+  after: Kept
+  // Its Bench was written with it
+  benched: boolean
+}
+
 export interface Step {
   // What each setting it moved held before it and holds after it
   before: Values
@@ -35,6 +49,11 @@ export interface Step {
   // The preset in use before and after, for a step that changed it
   presetBefore?: string
   presetAfter?: string
+  // The saved preset it wrote, for a step that wrote one (recordPreset)
+  wrote?: PresetWrite
+  // The Bench of the preset in use after it, where a named step laid another there: a file's, or the one that stood
+  // as its preset was deleted
+  bench?: { id: string, before: readonly string[] | undefined, after: readonly string[] | undefined }
   // What it is called, where its maker named it (a preset, a reset); a step read off the store is named by
   // what it moved (stepName)
   label?: string
@@ -100,7 +119,7 @@ const tell = () => {
 
 const same = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && JSON.stringify(a) === JSON.stringify(b))
 const unmoved = (step: Step) =>
-  Object.keys(step.before).every(key => same(step.before[key], step.after[key])) && step.presetBefore === step.presetAfter
+  !step.wrote && !step.bench && Object.keys(step.before).every(key => same(step.before[key], step.after[key])) && step.presetBefore === step.presetAfter
 
 function push (step: Step, done: Step[] = past, ahead: Step[] = future) {
   done.push(step)
@@ -157,8 +176,8 @@ export function byHand<Result> (run: () => Result): Result {
   }
 }
 
-// Whose the store is now: the viewer's own, or a film's
-const lent = () => settingsHeld() || useFilmStore.getState().inScene
+/** Whether the store is a film's now and not the viewer's: nothing done then is a step, and none is taken back */
+export const lent = () => settingsHeld() || useFilmStore.getState().inScene
 
 /** Starts keeping the steps; call once the stored settings have been applied (main.tsx) */
 export function startSettingHistory () {
@@ -235,11 +254,17 @@ export function sealStep () {
  * applied, a category put back on its defaults, a value pasted
  */
 export function recordAs<Result> (label: string, run: () => Result): Result {
-  if (group || applying || lent()) return run()
+  if (lent()) return run()
   // A preset applied, a reset, a paste: done to the viewer's own setup, never to the preset on show
-  endComparison()
+  if (!group && !applying) endComparison()
+  return recordStep(label, run)
+}
+
+function recordStep<Result> (label: string, run: () => Result): Result {
+  if (group || applying) return run()
   sealStep()
   const presetBefore = usePresetStore.getState().activeId
+  const benchesBefore = useWorkspace.getState().benches
   const step: Step = { before: {}, after: {}, label, kind: 'named', at: performance.now(), sealed: true }
   group = step
   try {
@@ -251,6 +276,8 @@ export function recordAs<Result> (label: string, run: () => Result): Result {
       step.presetBefore = presetBefore
       step.presetAfter = presetAfter
     }
+    const [before, after] = [benchesBefore[presetAfter], useWorkspace.getState().benches[presetAfter]]
+    if (step.wrote?.id !== presetAfter && !same(before, after)) step.bench = { id: presetAfter, before, after }
     if (!unmoved(step)) {
       push(step)
       tell()
@@ -258,14 +285,54 @@ export function recordAs<Result> (label: string, run: () => Result): Result {
   }
 }
 
-function apply (values: Values, preset: string | undefined) {
+const kept = (id: string): Kept => {
+  const preset = keptPreset(usePresetStore.getState(), id)
+  return preset && { ...preset, bench: useWorkspace.getState().benches[id] }
+}
+
+/**
+ * Runs what writes one saved preset (`write` gives its id, null where it wrote none) as one named step, which
+ * Ctrl+Z takes back whole: the preset's settings, its still, its Bench and the preset in use. The presets are the
+ * viewer's while a film has the settings too: a write then is a step as ever, which holds no setting of the scene and is
+ * taken back once Films is closed
+ */
+export function recordPreset (label: string, write: () => string | null): string | null {
+  if (!lent()) endComparison()
+  return recordStep(label, () => {
+    // The lists are never written in place, so what stood is what these hold
+    const stood = usePresetStore.getState()
+    const { benches } = useWorkspace.getState()
+    const id = write()
+    if (id !== null && group) {
+      const preset = keptPreset(stood, id)
+      const after = kept(id)
+      group.wrote = { id, before: preset && { ...preset, bench: benches[id] }, after, benched: benches[id] !== useWorkspace.getState().benches[id] }
+    }
+    return id
+  })
+}
+
+function apply (values: Values, preset: string | undefined, wrote?: { id: string, to: Kept, benched: boolean }) {
   applying = true
   try {
     useParticleStore.setState(values as Partial<ParticleState>)
-    if (preset !== undefined) usePresetStore.setState({ activeId: preset })
+    if (wrote) {
+      usePresetStore.getState().putPreset(wrote.id, wrote.to, preset)
+      if (wrote.benched) putBench(wrote.id, wrote.to?.bench)
+    } else if (preset !== undefined) usePresetStore.setState({ activeId: preset })
   } finally {
     applying = false
   }
+}
+
+// Goes a step back or on. What a preset it wrote has gained since (its still, which comes a moment after the
+// save, a row put on its Bench) is kept with the side that is left, for the way back to it; so is the Bench it laid
+function go (step: Step, back: boolean) {
+  const { wrote, bench } = step
+  if (wrote) wrote[back ? 'after' : 'before'] = kept(wrote.id)
+  if (bench) bench[back ? 'after' : 'before'] = useWorkspace.getState().benches[bench.id]
+  apply(back ? step.before : step.after, back ? step.presetBefore : step.presetAfter, wrote && { id: wrote.id, to: back ? wrote.before : wrote.after, benched: wrote.benched })
+  if (bench) putBench(bench.id, back ? bench.before : bench.after)
 }
 
 /** Takes the last step back; the step, or null when there is none */
@@ -275,7 +342,7 @@ export function undo (): Step | null {
   const step = past.pop()
   if (!step) return null
   step.sealed = true
-  apply(step.before, step.presetBefore)
+  go(step, true)
   future.push(step)
   tell()
   return step
@@ -287,7 +354,7 @@ export function redo (): Step | null {
   endComparison()
   const step = future.pop()
   if (!step) return null
-  apply(step.after, step.presetAfter)
+  go(step, false)
   past.push(step)
   tell()
   return step
@@ -306,6 +373,7 @@ export function viewBack () {
   viewsAhead.push(step)
   tell()
   sayOverScene('Previous view', 'Shift+Backspace goes forward')
+  markUsed('previous')
   return true
 }
 
@@ -321,6 +389,7 @@ export function viewAgain () {
   views.push(step)
   tell()
   sayOverScene('Next view')
+  markUsed('next')
   return true
 }
 
@@ -381,23 +450,27 @@ export function stepValues (step: Step, back: boolean): string {
 /** Takes the last step back and says so over the scene: Ctrl+Z, the bar's button, the deck's menu */
 export function takeBack () {
   const step = undo()
-  if (step) sayOverScene(`Undid ${stepName(step)}`, stepValues(step, true))
-  else sayOverScene('Nothing to undo')
+  if (step) {
+    sayOverScene(`Undid ${stepName(step)}`, stepValues(step, true))
+    markUsed('undo')
+  } else sayOverScene('Nothing to undo')
 }
 
 /** Puts again the step last taken back: Ctrl+Shift+Z or Ctrl+Y */
 export function putAgain () {
   const step = redo()
-  if (step) sayOverScene(`Redid ${stepName(step)}`, stepValues(step, false))
-  else sayOverScene('Nothing to redo')
+  if (step) {
+    sayOverScene(`Redid ${stepName(step)}`, stepValues(step, false))
+    markUsed('redo')
+  } else sayOverScene('Nothing to redo')
 }
 
 /**
  * A step made elsewhere than by a write the store saw: the settings a link brought, put over the viewer's own
- * before the scene was up. Ctrl+Z then brings the viewer's back
+ * before the scene was up, and the preset in use before and after it. Ctrl+Z then brings the viewer's back
  */
-export function noteStep (label: string, before: Values, after: Values) {
-  const step: Step = { before, after, label, kind: 'named', at: performance.now(), sealed: true }
+export function noteStep (label: string, before: Values, after: Values, presetBefore: string, presetAfter: string) {
+  const step: Step = { before, after, label, kind: 'named', at: performance.now(), sealed: true, ...(presetBefore === presetAfter ? {} : { presetBefore, presetAfter }) }
   if (unmoved(step)) return
   push(step)
   tell()
@@ -427,6 +500,7 @@ export function compare () {
   if (lent()) return
   if (endComparison()) {
     sayOverScene('Your settings')
+    markUsed('compare')
     return
   }
   const preset = activePresetOf(usePresetStore.getState())
@@ -441,4 +515,5 @@ export function compare () {
   apply(setupOf(pickSimulationSettings(preset.settings) as unknown as Values), undefined)
   useHistory.setState({ comparing: preset.name })
   sayOverScene(`Preset ${preset.name}, as it was saved`, 'Backslash brings yours back')
+  markUsed('compare')
 }

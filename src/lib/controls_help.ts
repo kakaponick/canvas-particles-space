@@ -1,17 +1,35 @@
 // What the mouse, a finger and the keys do on the scene and in the deck, as the card of them lists it
-// (deck/controls_list.tsx): by what is done, each once, with every way to do it beside it. The film player has a
-// list of its own (film_player.tsx)
+// (deck/controls_list.tsx): by what is done, each once, with every way to do it beside it, and which of them a press on
+// the row does. The film player has a list of its own (film_player.tsx)
 import type { InteractionsUsed } from '../store/scene_pointer_store'
+
+// What one press does whole, with no hand on the scene: the card calls what the key calls (controls_list.tsx)
+export type Press = 'front' | 'side' | 'top' | 'back' | 'left' | 'below' | 'reset' | 'previous' | 'next' | 'descent' | 'switch' | 'frame' | 'centre' |
+  'play' | 'hole' | 'edge' | 'sky' | 'undo' | 'redo' | 'compare' | 'hide'
+
+// One of the few presses a row holds: the word of the row that is pressed, its whole name, and its key
+export interface Aim {
+  word: string
+  name: string
+  press: Press
+  keys: string
+}
 
 export interface ControlRow {
   does: string
-  // The ways to do it, each drawn as a key, a word in parentheses said as it is ('(drag)')
+  // What it does in full, for one who hears the row without the one over it, where `does` goes on from that ('… finer')
+  said?: string
+  // The ways to do it, each written as key_ways.ts reads it
   mouse?: readonly string[]
   keys?: readonly string[]
-  // What a finger does instead: on a touch screen it is all the row says, and a row without it is left out
+  // What a finger does instead: on a touch screen it is all the row says, and a row that has neither it nor a press is
+  // left out
   touch?: readonly string[]
   // The gesture as the scene marks it (markUsed): the card marks the row of the one made last
   act?: keyof InteractionsUsed
+  // What a press on the row does; or, for a row of a few acts, on each of its words
+  press?: Press
+  aims?: readonly Aim[]
 }
 
 export interface ControlGroup {
@@ -27,25 +45,49 @@ export interface ControlState {
   descending: boolean
   trackpad: boolean
   mouseLook: boolean
+  // Single-key Shortcuts: off, the page's own keys do nothing and are not listed
+  keys: boolean
+  // Under 768 px, where some buttons stand behind another
+  narrow: boolean
 }
 
-const VIEW = ({ trackpad, mouseLook }: ControlState): ControlGroup => ({
+const ARROWS = ['←', '↑', '↓', '→'] as const
+
+const VIEW = ({ trackpad, mouseLook, narrow }: ControlState): ControlGroup => ({
   group: 'The view',
   rows: [
-    { does: 'Circle the hole', mouse: ['(drag)'], keys: ['← ↑ ↓ →'], touch: ['(swipe)'], act: 'orbit' },
+    { does: 'Circle the hole', mouse: ['(drag)'], keys: ARROWS, touch: ['(swipe)'], act: 'orbit' },
     ...(mouseLook ? [{ does: 'Look with the mouse, till Esc', mouse: ['(click)'] }] : []),
     { does: 'Zoom', mouse: [trackpad ? '(pinch)' : '(wheel)'], keys: ['+', '−'], touch: ['(pinch)'], act: 'zoom' },
-    { does: 'Zoom in on a point', mouse: ['(double-click)'], touch: ['(double-tap)'] },
-    { does: 'Slide', mouse: [trackpad ? '(two fingers)' : '(right-drag or Shift-drag)'], keys: ['I J K L'], touch: ['(two fingers)'], act: 'pan' },
+    { does: 'Zoom in on a point', mouse: ['(double-click)'], touch: ['(double-tap)'], act: 'point' },
+    { does: 'Slide', mouse: [trackpad ? '(two fingers)' : '(right-drag or Shift-drag)'], keys: ['I', 'J', 'K', 'L'], touch: ['(two fingers)'], act: 'pan' },
     { does: 'Roll', touch: ['(twist two fingers)'] },
-    { does: 'From the front, side, top', keys: ['1', '3', '7'], act: 'views' },
-    { does: '… opposite side', keys: ['Shift', '1', '3', '7'] },
-    { does: 'Reset view', mouse: ['(middle-click)'], keys: ['Home'] },
-    { does: 'Previous view', keys: ['Backspace'] },
-    { does: 'Next view', keys: ['Shift', 'Backspace'] },
-    { does: 'A finer step', keys: ['Shift', '(with a key above)'] },
+    {
+      does: 'From the front, side, top',
+      keys: ['1', '3', '7'],
+      act: 'views',
+      aims: [
+        { word: 'front', name: 'Look from the front', press: 'front', keys: '1' },
+        { word: 'side', name: 'Look from the side', press: 'side', keys: '3' },
+        { word: 'top', name: 'Look from the top', press: 'top', keys: '7' }
+      ]
+    },
+    {
+      does: '… back, left, below',
+      keys: ['Shift', '1', '3', '7'],
+      act: 'opposite',
+      aims: [
+        { word: 'back', name: 'Look from the back', press: 'back', keys: 'Shift+1' },
+        { word: 'left', name: 'Look from the left', press: 'left', keys: 'Shift+3' },
+        { word: 'below', name: 'Look from below', press: 'below', keys: 'Shift+7' }
+      ]
+    },
+    { does: 'Reset view', mouse: ['(middle-click)'], keys: ['Home'], touch: [narrow ? '(the double arrow, then the house)' : '(the house button)'], act: 'reset', press: 'reset' },
+    { does: 'Previous view', keys: ['Backspace'], act: 'previous', press: 'previous' },
+    { does: 'Next view', keys: ['Shift', 'Backspace'], act: 'next', press: 'next' },
+    { does: 'A finer step', keys: ['Shift', '(a key above)'] },
     { does: 'Flight speed', mouse: ['Shift', '(wheel)'], keys: ['PgUp', 'PgDn'], act: 'scroll' },
-    { does: 'Go down into the hole', keys: ['G'] }
+    { does: 'Go down into the hole', keys: ['G'], act: 'descent', press: 'descent' }
   ]
 })
 
@@ -53,17 +95,17 @@ const HOLE = ({ following }: ControlState): ControlGroup => ({
   group: 'The hole',
   note: following ? 'anchor it to drag it' : undefined,
   rows: [
-    { does: following ? 'Anchor it' : 'Let it follow the pointer', mouse: ['(click)'], keys: ['Enter'], act: 'click' },
-    { does: 'Frame it', mouse: ['(double-click)'], keys: ['F'], touch: ['(double-tap)'], act: 'frame' },
-    { does: 'Move it', mouse: ['(drag)'], keys: ['W A S D'], touch: ['(drag)'], act: 'drag' },
-    { does: '… along one line', mouse: ['Shift', '(drag)'] },
-    { does: '… with no snap to the middle', mouse: ['Alt', '(drag)'] },
+    { does: following ? 'Anchor it' : 'Let it follow the pointer', mouse: ['(click)'], keys: ['Enter'], act: 'click', press: 'switch' },
+    { does: 'Frame it', mouse: ['(double-click)'], keys: ['F'], touch: ['(double-tap)'], act: 'frame', press: 'frame' },
+    { does: 'Move it', mouse: ['(drag)'], keys: ['W', 'A', 'S', 'D'], touch: ['(drag)'], act: 'drag' },
+    { does: '… along one line', said: 'Move the hole along one line', mouse: ['Shift', '(drag)'], act: 'dragLine' },
+    { does: '… with no snap to the middle', said: 'Move the hole with no snap to the middle', mouse: ['Alt', '(drag)'], act: 'dragFree' },
     { does: 'Size it', mouse: ['(drag its edge)'], keys: ['[', ']'], act: 'size' },
-    { does: '… from anywhere on it', mouse: ['Alt', '(wheel)'] },
-    { does: 'Move it to the middle', keys: ['C'], act: 'centre' },
+    { does: '… from anywhere on it', said: 'Size the hole from anywhere on it', mouse: ['Alt', '(wheel)'], act: 'sizeWheel' },
+    { does: 'Move it to the middle', keys: ['C'], act: 'centre', press: 'centre' },
     { does: 'Aim its spin', mouse: ['(drag the axis tip)'], touch: ['(tap it, drag the tip)'], act: 'handle' },
-    { does: 'Set its Depth', mouse: ['(drag the knob)'], touch: ['(tap it, drag the knob)'] },
-    { does: 'Place the second hole', mouse: ['(drag it)'], touch: ['(drag it)'] }
+    { does: 'Set its Depth', mouse: ['(drag the knob)'], touch: ['(tap it, drag the knob)'], act: 'depth' },
+    { does: 'Place the second hole', mouse: ['(drag it)'], touch: ['(drag it)'], act: 'second' }
   ]
 })
 
@@ -71,10 +113,19 @@ const DESCENT: ControlGroup = {
   group: 'Down in the hole',
   rows: [
     { does: 'Go down or up', mouse: ['(wheel)'], keys: ['+', '−'], touch: ['(pinch)'], act: 'descend' },
-    { does: 'Go by itself, or stop', keys: ['Space'] },
-    { does: 'Look round', mouse: ['(drag)'], keys: ['← ↑ ↓ →'], touch: ['(swipe)'], act: 'gaze' },
-    { does: 'Look at the hole, its edge, the sky', keys: ['1', '3', '7'] },
-    { does: 'Leave the descent', keys: ['G'] }
+    { does: 'Go by itself, or stop', keys: ['Space'], act: 'play', press: 'play' },
+    { does: 'Look round', mouse: ['(drag)'], keys: ARROWS, touch: ['(swipe)'], act: 'gaze' },
+    {
+      does: 'Look at the hole, its edge, the sky',
+      keys: ['1', '3', '7'],
+      act: 'look',
+      aims: [
+        { word: 'hole', name: 'Look at the hole', press: 'hole', keys: '1' },
+        { word: 'edge', name: 'Look at the edge of the dark', press: 'edge', keys: '3' },
+        { word: 'sky', name: 'Look at the sky', press: 'sky', keys: '7' }
+      ]
+    },
+    { does: 'Leave the descent', keys: ['G'], act: 'descent', press: 'descent' }
   ]
 }
 
@@ -83,37 +134,46 @@ const SETTING: ControlGroup = {
   rows: [
     { does: 'What it does', mouse: ['(right-click)'], keys: ['Shift', 'F10'], touch: ['(press and hold)'] },
     { does: 'Change it', mouse: ['(drag)'], keys: ['←', '→'], touch: ['(drag sideways)'] },
-    { does: '… finer', mouse: ['Shift', '(drag)'], keys: ['Shift', '← →'] },
-    { does: '… with the wheel', mouse: ['(click it, then wheel)'] },
-    { does: '… by a tenth of its range', keys: ['PgUp', 'PgDn'] },
+    { does: '… finer', said: 'Change a setting finer', mouse: ['Shift', '(drag)'], keys: ['Shift', '←', '→'] },
+    { does: '… with the wheel', said: 'Change a setting with the wheel', mouse: ['(click it, then wheel)'] },
+    { does: '… by a tenth of its range', said: 'Change a setting by a tenth of its range', keys: ['PgUp', 'PgDn'] },
     { does: 'Lowest, highest', keys: ['Home', 'End'] },
     { does: 'Type a value', mouse: ['(click its number)'], keys: ['Enter'], touch: ['(tap its number)'] },
-    { does: 'Reset it', mouse: ['(double-click)'], keys: ['Delete'] }
+    { does: 'Reset it', mouse: ['(double-click)'], keys: ['Delete'], touch: ['(press and hold, then Reset)'] }
   ]
 }
 
-const PAGE: ControlGroup = {
-  group: 'Everywhere',
-  rows: [
-    { does: 'Find a setting or a command', keys: ['/'] },
-    { does: 'Undo', keys: ['Ctrl', 'Z'] },
-    { does: 'Redo', keys: ['Ctrl', 'Shift', 'Z'] },
-    { does: 'The scene\'s menu', mouse: ['(right-click)'], keys: ['Shift', 'F10'], touch: ['(press and hold)'], act: 'menu' },
-    { does: 'Compare with the preset', keys: ['\\'] },
-    { does: 'Hide the interface', keys: ['H'] },
-    { does: 'Close a card, take back a drag', keys: ['Esc'] },
-    { does: 'This card', keys: ['?'] }
-  ]
+const PAGE = ({ keys, narrow }: ControlState): ControlGroup => {
+  // A key alone, which the hand's Single-key Shortcuts turns off
+  const alone = (key: string) => keys ? [key] : undefined
+  const button = (arrow: string) => [narrow ? '(the … menu)' : `(the ${arrow} arrow in the bar)`]
+  return {
+    group: 'Everywhere',
+    rows: [
+      { does: 'Find a setting or a command', keys: alone('/') },
+      { does: 'Undo', keys: ['Ctrl', 'Z'], touch: button('back'), act: 'undo', press: 'undo' },
+      { does: 'Redo', keys: ['Ctrl', 'Shift', 'Z'], touch: button('forward'), act: 'redo', press: 'redo' },
+      { does: 'The scene\'s menu', mouse: ['(right-click)'], keys: ['Shift', 'F10'], touch: ['(press and hold)'], act: 'menu' },
+      { does: 'Compare with the preset', keys: alone('\\'), act: 'compare', press: 'compare' },
+      { does: 'Hide the interface', keys: alone('H'), act: 'hide', press: 'hide' },
+      { does: 'Close a card not kept open', keys: ['Esc'] },
+      { does: 'Cancel a drag', keys: ['Esc'] },
+      { does: 'This card', keys: alone('?') }
+    ]
+  }
 }
 
 /** The groups as the scene stands: down in the hole the hand moves neither the view nor the hole */
 export const controlGroups = (state: ControlState): ControlGroup[] =>
-  [...(state.descending ? [DESCENT] : [VIEW(state), HOLE(state)]), SETTING, PAGE]
+  [...(state.descending ? [DESCENT] : [VIEW(state), HOLE(state)]), SETTING, PAGE(state)]
 
 /** The ways a row lists for this hand: a finger's alone on a touch screen, else the mouse's and the keys' */
 export const waysOf = (row: ControlRow, touch: boolean): readonly (readonly string[])[] =>
   (touch ? [row.touch] : [row.mouse, row.keys]).filter(way => way !== undefined)
 
+/** Whether the row is this hand's: it has a way of its own to do it, or a press on the row does it */
+export const isListed = (row: ControlRow, touch: boolean) => row.press !== undefined || row.aims !== undefined || waysOf(row, touch).length > 0
+
 // How many rows the card lists at its longest, its settings among them, for the columns that keep it short
 // (deck/card.tsx), which it sets before the list has come
-export const CONTROL_ROWS = 50
+export const CONTROL_ROWS = 51

@@ -22,7 +22,7 @@
 // kept as the card keeps its texture units: `bound` the 2D texture each unit holds (a Map by the unit's number),
 // which a question for TEXTURE_BINDING_2D answers for the active one, and `made` the unit active at each
 // texStorage2D and texImage2D, in order
-function standIn (width, height, calls = null, units = null) {
+export function standIn (width, height, calls = null, units = null) {
   const constants = new Map()
   let active = 0
   // Each name's answer, made when it is first asked for: a frame asks for some thousands

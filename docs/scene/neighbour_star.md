@@ -58,5 +58,5 @@ The layers are read by the supernova's part of the composite (`SUPERNOVA_VARIANT
 camera falling into the hole, takes the neighbour's place (`prepareDonor`), and a frame with a neighbour leaves out what one with a blast does (supernova.md, "The
 blast lies in two layers, past its middle and before it").
 
-Gated: nothing is made, bound or drawn while `donor` is 0; a render compiles its programs with the rest (`startLarge`).
-Costs: `docs/frame_cost.md`, "A neighbour star".
+Gated: nothing is made, bound or drawn while `donor` is 0; a film's render starts its programs where a frame
+of it shows one (`film_programs.ts`). Costs: `docs/frame_cost.md`, "A neighbour star".

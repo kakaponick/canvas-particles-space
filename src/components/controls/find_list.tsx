@@ -1,0 +1,189 @@
+import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { Search, X } from 'lucide-react'
+import { cn } from '@/lib/utils'
+
+// A field that finds by what is typed, with the list of what it found under it: the deck's palette (deck/bar.tsx) and
+// the field a film's timeline takes a lane from (film_timeline.tsx). The arrows move along the list, Enter takes the
+// line they are on, the first one until then, Escape empties the field and, empty, leaves it. What answers comes
+// ranked by word_match.ts
+
+// How many results the list shows; past them it says how many more there are
+const MOST_HITS = 50
+// The room the list leaves under it inside what holds it, and the least it is given, CSS pixels
+const FOOT = 6
+const LEAST_ROOM = 84
+
+export interface FindLine {
+  key: string
+  name: string
+  // What a pointer resting on the line reads
+  title?: string
+  // What it is, for a script that looks for one
+  kind?: string
+  // What the line says at its right end, which stands on the ink while the line is the active one
+  facts: (active: boolean) => ReactNode
+}
+
+interface FindFieldProps<T> {
+  // What the field finds, said to a screen reader, and in the field while it is empty
+  label: string
+  placeholder: string
+  // What answers a query, the best first, and how one is written
+  find: (query: string) => T[]
+  line: (hit: T) => FindLine
+  onTake: (hit: T, field: HTMLInputElement | null) => void
+  // The list's words where nothing answers
+  nothing: string
+  // The key that brings the field, a key alone, which pressed in the field picks its words to type over
+  shortcut?: string
+  // The field's own marks for the page's keys and scripts
+  marks?: Record<`data-${string}`, string>
+  fieldRef?: RefObject<HTMLInputElement>
+  onFocus?: () => void
+  // The element the list stays inside of, by its selector among those round the field; the window's own height else
+  within?: string
+  className?: string
+  fieldClassName?: string
+  listClassName?: string
+}
+
+// A name with what was typed underlined in it, each word where it first stands
+function Marked ({ text, query }: { text: string, query: string }) {
+  const name = text.toLowerCase()
+  const found = query.trim().toLowerCase().split(/\s+/).map(word => ({ from: word ? name.indexOf(word) : -1, length: word.length }))
+    .filter(({ from }) => from >= 0).sort((a, b) => a.from - b.from)
+  const parts: ReactNode[] = []
+  let end = 0
+  for (const { from, length } of found) {
+    // Two words may answer in one place
+    const start = Math.max(from, end)
+    if (from + length <= start) continue
+    parts.push(text.slice(end, start), <span key={start} className="underline decoration-[1.5px] underline-offset-2">{text.slice(start, from + length)}</span>)
+    end = from + length
+  }
+  return <>{parts}{text.slice(end)}</>
+}
+
+export function FindField<T> ({ label, placeholder, find, line, onTake, nothing, shortcut, marks, fieldRef, onFocus, within, className, fieldClassName, listClassName }: FindFieldProps<T>) {
+  const [query, setQuery] = useState('')
+  const [active, setActive] = useState(0)
+  const [focused, setFocused] = useState(false)
+  const ownRef = useRef<HTMLInputElement>(null)
+  const inputRef = fieldRef ?? ownRef
+  const listRef = useRef<HTMLUListElement>(null)
+  const listId = useId()
+  const open = focused && query.trim() !== ''
+  const found = useMemo(() => open ? find(query) : [], [find, open, query])
+  const hits = found.slice(0, MOST_HITS)
+
+  // Inside what holds it the list is as tall as the room under the field, and scrolls there
+  useLayoutEffect(() => {
+    const list = listRef.current
+    const holder = within ? list?.closest(within) : null
+    if (list && holder) list.style.maxHeight = `${Math.max(LEAST_ROOM, holder.getBoundingClientRect().bottom - list.getBoundingClientRect().top - FOOT)}px`
+  }, [open, within])
+
+  const take = (hit: T) => {
+    setQuery('')
+    inputRef.current?.blur()
+    onTake(hit, inputRef.current)
+  }
+  const handleKey = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const next = Math.min(Math.max(active + (event.key === 'ArrowDown' ? 1 : -1), 0), Math.max(hits.length - 1, 0))
+      setActive(next)
+      listRef.current?.children[next]?.scrollIntoView({ block: 'nearest' })
+    } else if (event.key === 'Enter' && hits[active]) {
+      event.preventDefault()
+      take(hits[active])
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      if (query) setQuery('')
+      else event.currentTarget.blur()
+    } else if (event.key === shortcut) {
+      // The key that brings the search, pressed in it: its words picked, to type the next over them
+      event.preventDefault()
+      event.currentTarget.select()
+    }
+  }
+
+  return (
+    <div role="search" className={cn('relative flex items-stretch', className)}>
+      <label className={cn('flex min-w-0 flex-1 items-center gap-2 text-ink-2 focus-within:text-ink focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink', fieldClassName)}>
+        <Search aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+        <input
+          ref={inputRef}
+          type="text"
+          role="combobox"
+          aria-label={label}
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-activedescendant={open && hits[active] ? `${listId}-${active}` : undefined}
+          aria-keyshortcuts={shortcut}
+          autoComplete="off"
+          spellCheck={false}
+          {...marks}
+          placeholder={placeholder}
+          value={query}
+          onChange={(event) => { setQuery(event.target.value); setActive(0) }}
+          onFocus={() => { setFocused(true); onFocus?.() }}
+          onBlur={() => setFocused(false)}
+          onKeyDown={handleKey}
+          className="h-full min-w-0 flex-1 bg-transparent text-label text-ink placeholder:text-ink-2 [outline:none]"
+        />
+        {query
+          ? (
+            <button type="button" aria-label="Clear" tabIndex={-1} onMouseDown={event => event.preventDefault()} onClick={() => { setQuery(''); inputRef.current?.focus() }} className="flex h-6 w-6 shrink-0 items-center justify-center text-ink-2 hover:text-ink">
+              <X aria-hidden="true" className="h-3.5 w-3.5" />
+            </button>
+          )
+          : shortcut && <kbd aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center border border-rule-strong font-mono text-micro text-ink-2 max-md:hidden">{shortcut}</kbd>}
+      </label>
+      {/* How many were found, told to a screen reader as the list changes */}
+      <span role="status" className="sr-only">{open ? (found.length === 0 ? 'Nothing found' : `${found.length} found`) : ''}</span>
+      {open && (
+        <ul
+          ref={listRef}
+          id={listId}
+          role="listbox"
+          aria-label="Found"
+          data-find-list=""
+          // A press in the list must not take the focus from the field before it is taken as a choice
+          onMouseDown={event => event.preventDefault()}
+          className={cn('scroll-quiet absolute left-0 top-full z-[59] w-[32rem] border border-rule-strong bg-surface py-1', listClassName)}
+        >
+          {hits.length === 0 && <li className="px-3 py-2 text-micro text-ink-2">{nothing}</li>}
+          {hits.map((hit, index) => {
+            const { key, name, title, kind, facts } = line(hit)
+            return (
+              <li
+                key={key}
+                id={`${listId}-${index}`}
+                role="option"
+                aria-selected={index === active}
+                data-hit={kind ?? ''}
+                title={title}
+                onPointerMove={() => { if (index !== active) setActive(index) }}
+                onClick={() => take(hit)}
+                className={cn('flex h-7 cursor-default items-center gap-3 px-3 text-label max-md:h-11', index === active ? 'bg-ink text-carbon forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:[forced-color-adjust:none]' : 'text-ink')}
+              >
+                <span className="min-w-0 flex-1 truncate"><Marked text={name} query={query} /></span>
+                {facts(index === active)}
+              </li>
+            )
+          })}
+          {found.length > hits.length && (
+            <li role="presentation" data-more="" className="px-3 py-1.5 text-micro text-ink-2">{`${found.length - hits.length} more: add a word to narrow them`}</li>
+          )}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Where a found setting lives, at a line's right end */
+export function FoundIn ({ active, children }: { active: boolean, children: ReactNode }) {
+  return <span className={cn('w-[9.5rem] shrink-0 truncate text-right text-micro max-md:hidden', active ? 'text-carbon/75' : 'text-ink-2')}>{children}</span>
+}

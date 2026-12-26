@@ -1,18 +1,22 @@
 import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronRight, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { categoryPanelId, settingsCategory, type SettingsCategory } from '../../lib/settings_categories'
 import type { SettingsCategoryId } from '../../lib/simulation_specs'
+import { giveRowsBack, its, useChanges, useFilmTitle } from '../../hooks/use_changes'
 import { flipCategory, turnedOn } from '../../store/category_turn'
+import { useFilmStore } from '../../store/film_store'
 import { useParticleStore, type ParticleState } from '../../store/particle_store'
-import { changesOf, defaultOf, resetRows, shiftBetween, shiftOf, type Shift } from '../../store/setting_changes'
+import { categoryOf, defaultOf, resetRows, rowsTaken, shiftBetween, shiftOf, takenFromFilm, type Shift } from '../../store/setting_changes'
 import { sayOverScene } from '../../store/scene_pointer_store'
 import { recordAs } from '../../store/setting_history'
 import { useInert } from '../../store/setting_inert'
 import { usePending } from '../../store/setting_pending'
 import { useWorkspace } from '../../store/workspace_store'
+import { bringsBack } from '../../store/undo_words'
 import { hostOf } from '../deck/hosts'
+import { resetMarks, useRowBack } from './row_back'
 import { RowGrip, RowReset, RowWas, WaitsFor, type RowPart } from './row_parts'
 
 // A group's heading is one level under the heading it stands beneath: h3 under its card's h2 (deck/card.tsx),
@@ -91,8 +95,9 @@ export function SettingsRow ({
   const inert = useInert(settingKey)
   const pending = usePending(settingKey)
   const rowRef = useRef<HTMLDivElement>(null)
+  const back = useRowBack(settingKey)
   const reset = useRef(onReset)
-  reset.current = onReset
+  reset.current = back?.onReset ?? onReset
   const paste = useRef(onPaste)
   paste.current = onPaste
 
@@ -121,7 +126,7 @@ export function SettingsRow ({
       data-changed={shift ?? undefined}
       data-hint={help}
       data-hint-label={help ? spokenLabel : undefined}
-      data-hint-reset={help && onReset ? resetTo : undefined}
+      {...resetMarks(back, help && onReset ? resetTo : undefined)}
       data-hint-value={help ? valueText : undefined}
       data-hint-paste={help && onPaste ? '' : undefined}
       data-inert={inert}
@@ -137,11 +142,11 @@ export function SettingsRow ({
         <span data-row-name="" className="min-w-0 truncate text-label text-ink/90">{label}</span>
         <div className="flex shrink-0 items-center gap-2 self-stretch">
           {/* Off its default the row writes where it came from, as a slider does */}
-          {shift !== null && resetTo !== '' && <RowWas>{resetTo}</RowWas>}
+          <RowWas shown={shift !== null} value={resetTo} now={valueText} back={back} />
           {children(help ? helpId : undefined)}
         </div>
       </div>
-      <RowReset shown={shift !== null && onReset !== undefined} name={spokenLabel} to={resetTo} onReset={() => onReset?.()} />
+      <RowReset shown={shift !== null && onReset !== undefined} name={spokenLabel} to={resetTo} onReset={() => onReset?.()} back={back} />
       {/* Read with the control it describes, and out of the page's reading order, where it would be read twice.
           A setting that changes nothing as the scene stands says so there, as its dim name says it to the eye */}
       {help && (
@@ -297,35 +302,51 @@ export function SettingsFine ({ children }: SettingsFineProps) {
 
 interface ResetAllProps {
   count: number
-  // What is reset, for the button's name: "Black Hole", "every category"
-  what: string
+  // Whose settings they are, for the button's name: "Black Hole", "the camera"; none for a list of many categories'
+  of?: string
+  // What they go back to in place of the defaults, by its name: a preset, or the film the deck stands for
+  to?: string
+  // Says on its face that it goes to the defaults, where what stands over it names something else
+  spelt?: boolean
+  // No step of a history holds it, so no way back is promised (the hand's own settings)
+  step?: boolean
+  // Drawn as a row's own reset, in the last cell over the resets of the rows it puts back (a category's name in Changed)
+  cell?: boolean
   onReset: () => void
 }
 
-// Back to the defaults for every moved setting of a category, or of them all, at one press: the step is
-// taken back like any other (Ctrl+Z), and the line over the scene says so. It keeps its place and its width
+// Back to the defaults for every moved setting of a category, or of a list of them, at one press: the step is
+// taken back like any other (Ctrl+Z), and the line over the scene or the film says so. It keeps its place and its width
 // while there is nothing to reset, so what stands beside it never moves
-export function ResetAll ({ count, what, onReset }: ResetAllProps) {
-  if (count === 0) return <span aria-hidden="true" className="h-6 w-[4.5rem] shrink-0" />
-  const settings = `${count} ${count === 1 ? 'setting' : 'settings'}`
+export function ResetAll ({ count, of, to, spelt = false, step = true, cell = false, onReset }: ResetAllProps) {
+  const width = cell ? '' : spelt ? 'w-[7.75rem]' : 'w-[4.5rem]'
+  if (count === 0) return <span aria-hidden="true" className={cn('h-6 shrink-0', width)} />
+  const one = count === 1
+  const settings = `${count} ${one ? 'setting' : 'settings'}`
+  const where = to ?? (one ? 'its default' : 'their defaults')
+  const whose = of ? `${settings} of ${of}` : settings
+  const wayBack = step ? bringsBack(count) : ''
   return (
     <button
       type="button"
-      aria-label={`Reset ${settings} of ${what} to the defaults`}
-      title={`Back to the defaults: ${settings}. Ctrl+Z brings them back`}
+      aria-label={`Reset ${whose} to ${where}`}
+      title={`Back to ${where}: ${settings}${wayBack && `. ${wayBack}`}`}
       onClick={(event) => {
         // The button goes with what it reset; the focus stays in the panel
         event.currentTarget.closest<HTMLElement>('[data-card]')?.focus()
         onReset()
-        sayOverScene(`Reset ${settings} of ${what}`, 'Ctrl+Z brings them back')
+        sayOverScene(of && !spelt && !to ? `Reset ${whose}` : `Reset ${whose} to ${where}`, wayBack)
       }}
       className={cn(
-        'relative h-6 w-[4.5rem] shrink-0 rounded-sm border border-rule-strong text-micro font-medium tabular-nums text-ink-2 transition-colors duration-100 hover:border-ink-2 hover:text-ink',
-        // A finger's target reaches past the button's drawn edge
-        '[@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-2.5 [@media(pointer:coarse)]:before:content-[""]'
+        // A finger's target reaches past the button's drawn edge; in a row's cell, as a row's own does, never past the card's
+        'relative transition-colors duration-100 hover:text-ink [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:content-[""]',
+        cell
+          ? 'flex items-center justify-center self-stretch text-ink-3 focus-visible:-outline-offset-2 [@media(pointer:coarse)]:before:inset-y-0 [@media(pointer:coarse)]:before:-left-5 [@media(pointer:coarse)]:before:right-0'
+          : 'h-6 shrink-0 rounded-sm border border-rule-strong text-micro font-medium tabular-nums text-ink-2 hover:border-ink-2 [@media(pointer:coarse)]:before:-inset-2.5',
+        width
       )}
     >
-      {`Reset ${count}`}
+      {cell ? <RotateCcw aria-hidden="true" className="h-3 w-3" strokeWidth={2} /> : spelt ? `Reset ${count} to default` : `Reset ${count}`}
     </button>
   )
 }
@@ -339,19 +360,20 @@ function HeadTurn ({ category }: { category: SettingsCategory }) {
   const field = typeof turn === 'string' ? turn : null
   const initial = field ? defaultOf(field) as boolean : false
   const shift = field ? shiftBetween(on, initial) : null
+  const back = useRowBack(field ?? undefined)
   const ref = useRef<HTMLSpanElement>(null)
 
   // Reset from the context menu
   useEffect(() => {
     const element = ref.current
     if (!element || !field) return
-    const handleReset = () => useParticleStore.setState({ [field]: initial } as Partial<ParticleState>)
+    const handleReset = back?.onReset ?? (() => useParticleStore.setState({ [field]: initial } as Partial<ParticleState>))
     element.addEventListener('hint-reset', handleReset)
     return () => element.removeEventListener('hint-reset', handleReset)
-  }, [field, initial])
+  }, [field, initial, back])
 
   const marks = field
-    ? { 'data-changed': shift ?? undefined, 'data-head-switch': '', 'data-setting-key': field, 'data-hint': `Turns ${title} on and off`, 'data-hint-label': title, 'data-hint-reset': initial ? 'on' : 'off' }
+    ? { 'data-changed': shift ?? undefined, 'data-head-switch': '', 'data-setting-key': field, 'data-hint': `Turns ${title} on and off`, 'data-hint-label': title, ...resetMarks(back, initial ? 'on' : 'off') }
     : { 'data-head-turn': '', title: on ? `Turn off ${title}` : `Turn on ${title}` }
   return (
     <span ref={ref} {...marks} className="flex h-7 shrink-0 items-center gap-1.5">
@@ -384,8 +406,14 @@ function SettingsSection ({ id, action, plain = false, children }: SettingsSecti
   // What the line of a category with no switch says while it draws nothing
   const offNote = useParticleStore(state => (on && off && !on(state) ? off : null))
   // The rows of the card off their defaults, where the camera stands apart (setting_changes.ts): what its
-  // Reset puts back
-  const changed = useParticleStore(state => changesOf(state).byCategory[id] ?? 0)
+  // Reset puts back; over a film the rows taken over from it, which its Reset gives back
+  const changed = useChanges(changes => changes.byCategory[id] ?? 0)
+  const film = useFilmTitle()
+  const reset = () => {
+    const taken = takenFromFilm(useFilmStore.getState())
+    if (taken === null) recordAs(`the reset of ${title}`, () => resetRows({ category: id }))
+    else giveRowsBack(rowsTaken(taken).split(',').filter(key => categoryOf(key) === id))
+  }
   const stateId = useId()
 
   return createPortal(
@@ -397,7 +425,7 @@ function SettingsSection ({ id, action, plain = false, children }: SettingsSecti
           {offNote ?? help}
         </p>
         {action}
-        {!plain && <ResetAll count={changed} what={title} onReset={() => recordAs(`the reset of ${title}`, () => resetRows({ category: id }))} />}
+        {!plain && <ResetAll count={changed} of={title} to={film === null ? undefined : `${its(film)} own`} onReset={reset} />}
         {category.turn && <HeadTurn category={category} />}
       </div>
       <GroupPathContext.Provider value={id}>

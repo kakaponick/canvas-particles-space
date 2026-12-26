@@ -5,6 +5,7 @@ import { useShapeProblemStore } from '../../store/shape_problem_store'
 import { SIMULATION_SHAPE_SPECS, SIMULATION_TEXT_SPECS, type SimulationShapeKey, type SimulationTextKey } from '../../lib/simulation_specs'
 import { readShapeSpec, shapeOrField } from '../../lib/shape_spec'
 import { useInert } from '../../store/setting_inert'
+import { resetMarks, useRowBack } from './row_back'
 import { RowGrip, RowReset } from './row_parts'
 
 const defaults = DEFAULT_PRESET.settings as Partial<Record<SimulationShapeKey | SimulationTextKey, string>>
@@ -50,6 +51,7 @@ const TextRow = memo(function TextRow ({ field, kind }: { field: SimulationShape
   const rowRef = useRef<HTMLDivElement>(null)
   const { label, hint, problemOf } = kind
   const inert = useInert(field)
+  const way = useRowBack(field)
   const reset = defaults[field] ?? ''
   // An outside change (a preset, a film, the agent API) shows at once
   useEffect(() => setDraft(value), [value])
@@ -63,8 +65,13 @@ const TextRow = memo(function TextRow ({ field, kind }: { field: SimulationShape
     if (next === useParticleStore.getState()[field]) return
     useParticleStore.setState({ [field]: next } as Partial<ParticleState>)
   }
-  // Back to the default, the draft too when the setting already holds it
+  // Back to the default, the draft too when the setting already holds it; or to what the row is measured from in its place
   const putBack = () => {
+    if (way) {
+      setDraft(value)
+      way.onReset()
+      return
+    }
     setDraft(reset)
     if (useParticleStore.getState()[field] !== reset) useParticleStore.setState({ [field]: reset } as Partial<ParticleState>)
   }
@@ -88,7 +95,7 @@ const TextRow = memo(function TextRow ({ field, kind }: { field: SimulationShape
       data-changed={moved ? 'moved' : undefined}
       data-hint={hint}
       data-hint-label={label}
-      data-hint-reset={reset || kind.empty}
+      {...resetMarks(way, reset || kind.empty)}
       data-inert={inert}
     >
       <div className="row">
@@ -126,7 +133,7 @@ const TextRow = memo(function TextRow ({ field, kind }: { field: SimulationShape
               placeholder:font-normal placeholder:text-ink-3 ${unreadable === null ? 'text-ink' : 'text-danger'}`}
           />
         </label>
-        <RowReset shown={moved} name={label} to={reset || kind.empty} onReset={putBack} />
+        <RowReset shown={moved} name={label} to={reset || kind.empty} onReset={putBack} back={way && { ...way, onReset: putBack }} />
       </div>
       <p id={descriptionId} hidden>{`${hint}. Enter sets it, Shift+Enter starts a new line, Escape puts it back`}</p>
       {/* Always in its place, a line tall, so a problem that comes and goes moves no row; a screen reader

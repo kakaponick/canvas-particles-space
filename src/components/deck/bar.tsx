@@ -1,23 +1,30 @@
 import {
-  memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type FocusEvent as ReactFocusEvent,
+  memo, useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent, type RefObject
 } from 'react'
-import { Bookmark, CircleHelp, Ellipsis, ListRestart, Maximize, Menu, Minimize, Redo2, Search, Undo2, X } from 'lucide-react'
+import { Bookmark, CircleHelp, Ellipsis, ListRestart, Maximize, Menu, Minimize, Redo2, Undo2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useChanges, useFilmTitle } from '../../hooks/use_changes'
 import { useNarrow } from '../../hooks/use_narrow'
 import { useViewport } from '../../hooks/use_viewport'
-import { SETTINGS_CATEGORIES, SETTINGS_CATEGORY_RUNS, settingsCategory, type SettingsCategory } from '../../lib/settings_categories'
+import { SETTINGS_CATEGORIES, SETTINGS_CATEGORY_RUNS, type SettingsCategory } from '../../lib/settings_categories'
+import { rankByWords, type Sought } from '../../lib/word_match'
 import { flipCategory, turnedOn } from '../../store/category_turn'
 import { useFilmStore } from '../../store/film_store'
 import { useParticleStore } from '../../store/particle_store'
-import { changesOf, shiftOf } from '../../store/setting_changes'
-import { compare, lastStep, nextStep, putAgain, stepName, takeBack, useHistory, written } from '../../store/setting_history'
+import { shiftOf } from '../../store/setting_changes'
+import { compare, lastStep, nextStep, stepName, useHistory, written } from '../../store/setting_history'
 import { BENCH_CARD, CHANGED_CARD, COLUMN_REM, CONTROLS_CARD, SETTING_DRAG_TYPE, cardShown, toggleControls, useWorkspace, type CardId } from '../../store/workspace_store'
+import { useTimelineStore } from '../../store/timeline_store'
+import { REDO_KEYS, UNDO_KEYS, keysOrTouch, withKeys } from '../../store/undo_words'
+import { FindField, FoundIn, type FindLine } from '../controls/find_list'
+import { placeOf, soughtSetting } from '../controls/found_settings'
 import { MeasuredFps } from '../controls/frame_rate_control'
 import { PopMenu, type MenuItem } from '../controls/pop_menu'
 import { usePresetInUse } from '../../hooks/use_preset_in_use'
 import { FilmSettingsNote, FilmToggle } from '../mode_shell'
-import { COMMANDS, applyPresetSaid, presetChoices, toggleFullscreen, type Command } from './commands'
+import { CONTROLS_TITLE } from './cards'
+import { COMMANDS, applyPresetSaid, presetChoices, stepBack, stepOn, toggleFullscreen, type Command } from './commands'
 import { revealSetting, settingIndex, type Found } from './hosts'
 
 // The bar: the one line the deck is worked from, along the top of the scene, in three parts a Tab stops at
@@ -41,12 +48,13 @@ const FAMILY_HOLDS = [
   'The picture as a whole: bloom, grade and the look of film'
 ]
 
-const BAR_BUTTON = cn(
-  'flex h-full shrink-0 items-center gap-1.5 px-2.5 text-label text-ink-2 transition-colors duration-100 hover:bg-ink/10 hover:text-ink',
+// A button of the bar while what it opens is on show: inverse
+const SHOWN = cn(
   'focus-visible:-outline-offset-2 aria-expanded:bg-ink aria-expanded:text-carbon aria-expanded:focus-visible:outline-carbon',
   // The system's own pair, kept as written: left to the browser, its backplate would stand black under the label
   'forced-colors:aria-expanded:bg-[Highlight] forced-colors:aria-expanded:text-[HighlightText] forced-colors:aria-expanded:[forced-color-adjust:none]'
 )
+const BAR_BUTTON = cn('flex h-full shrink-0 items-center gap-1.5 px-2.5 text-label text-ink-2 transition-colors duration-100 hover:bg-ink/10 hover:text-ink', SHOWN)
 // A finger's width under 768 px and under a finger, in pixels: in rem, text set large pushed the bar's last
 // tools past the screen's edge
 const TOOL_BUTTON = cn(BAR_BUTTON, 'w-10 justify-center px-0 max-md:w-[44px] [@media(pointer:coarse)]:w-[44px]')
@@ -107,9 +115,12 @@ const offWord = (category: SettingsCategory, state: ReturnType<typeof useParticl
   return off.split(' · ')[0].toLowerCase()
 }
 
-// The preset in use, said in the Presets row of a menu: the one place it stands at every width
+// The preset in use, said in the Presets row of a menu: the one place it stands at every width. A film's settings
+// are of no preset
 function PresetWord () {
   const { name, changed } = usePresetInUse()
+  const ofFilm = useFilmStore(state => state.open)
+  if (ofFilm) return <span className="min-w-0 flex-1" />
   return <span data-preset-word="" className="min-w-0 flex-1 truncate text-micro text-ink-2">{changed ? `${name} · changed` : name}</span>
 }
 
@@ -118,7 +129,7 @@ function PresetWord () {
 function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (id: string) => void }) {
   const { id, title, icon: Icon } = category
   const word = useParticleStore(state => offWord(category, state))
-  const changed = useParticleStore(state => changesOf(state).byCategory[id] ?? 0)
+  const changed = useChanges(changes => changes.byCategory[id] ?? 0)
   const shown = useCardShown(id)
   const turned = useParticleStore(state => turnedOn(category, state))
   return (
@@ -129,7 +140,7 @@ function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (i
         data-menu-item=""
         data-category={id}
         tabIndex={-1}
-        title={turned === null ? category.help : `${category.help}\nPress Space to turn it ${turned ? 'off' : 'on'}`}
+        title={turned === null ? category.help : `${category.help}${keysOrTouch(`\nPress Space to turn it ${turned ? 'off' : 'on'}`, '')}`}
         aria-keyshortcuts={turned === null ? undefined : 'Space'}
         onClick={() => onOpen(id)}
         // The row is one stop of the arrows: Enter opens its card, Space is its switch's
@@ -213,7 +224,7 @@ function moveInMenu (event: ReactKeyboardEvent, menu: Element | null) {
 
 function FamilyTitle ({ index, open, onToggle, onEnter }: { index: number, open: boolean, onToggle: () => void, onEnter: () => void }) {
   const run = SETTINGS_CATEGORY_RUNS[index]
-  const changed = useParticleStore(state => run.reduce((sum, category) => sum + (changesOf(state).byCategory[category.id] ?? 0), 0))
+  const changed = useChanges(changes => run.reduce((sum, category) => sum + (changes.byCategory[category.id] ?? 0), 0))
   return (
     <button
       type="button"
@@ -342,12 +353,12 @@ function Families () {
 
 // Every family in one list under its button, for a bar too narrow to name them side by side: the same rows,
 // each family a group under its name, with the arrows, Home, End and a letter as any menu has them
-function AllFamilies () {
+function AllFamilies ({ named }: { named: boolean }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const changed = useParticleStore(state => changesOf(state).total)
+  const changed = useChanges(changes => changes.total)
   useEffect(() => {
     if (!open) return
     const handlePress = (event: PointerEvent) => { if (!ref.current?.contains(event.target as Node)) setOpen(false) }
@@ -381,7 +392,7 @@ function AllFamilies () {
         className={NAMED_BUTTON}
       >
         <Menu aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-        <span className="max-md:hidden">Categories</span>
+        {named && <span className="max-md:hidden">Categories</span>}
       </button>
       {open && (
         <div
@@ -414,104 +425,23 @@ type Hit =
   | { kind: 'preset', id: string, name: string, description: string }
   | { kind: 'command', command: Command }
 
-// How many results the list shows; past them it says how many more there are
-const MOST_HITS = 50
-
-// Whether two words are one slip of the hand apart: a letter missed, added, mistyped or swapped with its
-// neighbour
-function oneSlip (a: string, b: string) {
-  // The first letter is the one a hand gets right
-  if (Math.abs(a.length - b.length) > 1 || a[0] !== b[0]) return false
-  let i = 0
-  while (i < a.length && i < b.length && a[i] === b[i]) i++
-  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1) ||
-    (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2))
-}
-
-// How well a text answers one word of what was typed: its start best, a word's start next, inside one after
-// that, and last a word of five letters or more one slip away from the start of one of its words (a shorter
-// one is a slip away from too much); -1 where it does not
-function fit (text: string, word: string) {
-  const at = text.indexOf(word)
-  if (at >= 0) return at === 0 ? 0 : text[at - 1] === ' ' ? 1 : 2
-  if (word.length < 5) return -1
-  for (const part of text.split(' ')) {
-    for (const length of [word.length - 1, word.length, word.length + 1]) {
-      if (length <= part.length && oneSlip(part.slice(0, length), word)) return 3
-    }
-  }
-  return -1
-}
-
-// A name against every word typed: the sum of how each fits, less where the whole of what was typed is the
-// name itself; null where a word fits neither the name nor the texts round it. The less, the better
-function scoreOf (words: readonly string[], whole: string, name: string, around: string, far: string) {
-  let score = name === whole ? -3 : 0
-  for (const word of words) {
-    const inName = fit(name, word)
-    if (inName >= 0) score += inName
-    // Where it lives answers too, a slip of the hand forgiven there as in its name
-    else if (around !== '' && fit(around, word) >= 0) score += fit(around, word) === 3 ? 5 : 4
-    else if (far !== '' && far.includes(word)) score += 6
-    else return null
-  }
-  return score
-}
-
-function search (query: string): Hit[] {
-  const whole = query.trim().toLowerCase().replace(/\s+/g, ' ')
-  const words = whole.split(' ').filter(Boolean)
-  if (words.length === 0) return []
-  const scored: { hit: Hit, score: number }[] = []
+// Everything the palette can find, with what tells two that answer alike apart: a category before the rest, a setting
+// of a category that draws nothing after those of what draws, one already moved before the others
+function sought (): Sought<Hit>[] {
   const state = useParticleStore.getState()
-  // The categories that draw nothing as the scene stands: their settings answer after those of what draws
+  // The categories that draw nothing as the scene stands
   const idle = new Set(SETTINGS_CATEGORIES.filter(category => category.on && !category.on(state)).map(category => category.id as string))
-  for (const run of SETTINGS_CATEGORY_RUNS) {
-    for (const category of run) {
-      const score = scoreOf(words, whole, category.title.toLowerCase(), '', (category.help ?? '').toLowerCase())
-      if (score !== null) scored.push({ hit: { kind: 'category', id: category.id, title: category.title }, score: score - 1 })
-    }
-  }
-  for (const row of settingIndex()) {
-    const name = row.name.toLowerCase()
-    const label = row.label.toLowerCase()
-    const around = `${settingsCategory(row.category).title} ${row.group}`.toLowerCase()
-    const hint = row.hint.toLowerCase()
-    // By its full name, or by the short one its row shows, whichever answers better
-    const byName = scoreOf(words, whole, name, around, hint)
-    const byLabel = label === name ? null : scoreOf(words, whole, label, around, hint)
-    const score = byName === null ? byLabel : byLabel === null ? byName : Math.min(byName, byLabel)
-    // A setting of Fine Tuning after the ones that set the effect, one of a category that draws nothing after
-    // those of what draws, one already moved before the rest, a shorter name before a longer
-    if (score !== null) {
-      scored.push({
-        hit: { kind: 'setting', ...row },
-        score: score + (row.fine ? 0.5 : 0) + (idle.has(row.category) ? 0.75 : 0) - (shiftOf(row.key, state) ? 0.25 : 0) + name.length / 100
-      })
-    }
-  }
-  for (const preset of presetChoices()) {
-    const score = scoreOf(words, whole, preset.name.toLowerCase(), 'preset', preset.description.toLowerCase())
-    if (score !== null) scored.push({ hit: { kind: 'preset', ...preset }, score: score + 0.3 })
-  }
-  for (const command of COMMANDS) {
-    if (command.idle?.()) continue
-    const score = scoreOf(words, whole, command.label.toLowerCase(), (command.also ?? '').toLowerCase(), '')
-    if (score !== null) scored.push({ hit: { kind: 'command', command }, score: score + 0.2 })
-  }
-  return scored.sort((a, b) => a.score - b.score).map(entry => entry.hit)
+  return [
+    ...SETTINGS_CATEGORY_RUNS.flat().map(({ id, title, help }): Sought<Hit> => ({ item: { kind: 'category', id, title }, names: [title], far: help, lean: -1 })),
+    ...settingIndex().map(row => soughtSetting<Hit>({ kind: 'setting', ...row }, row, (idle.has(row.category) ? 0.75 : 0) - (shiftOf(row.key, state) ? 0.25 : 0))),
+    ...presetChoices().map((preset): Sought<Hit> => ({ item: { kind: 'preset', ...preset }, names: [preset.name], around: 'preset', far: preset.description, lean: 0.3 })),
+    ...COMMANDS.filter(command => !command.idle?.()).map((command): Sought<Hit> => ({ item: { kind: 'command', command }, names: [command.label], around: command.also, lean: 0.2 }))
+  ]
 }
+const search = (query: string) => rankByWords(query, sought())
 
 const hitName = (hit: Hit) => hit.kind === 'category' ? hit.title : hit.kind === 'command' ? hit.command.label : hit.name
 const hitKey = (hit: Hit) => hit.kind === 'category' ? `c:${hit.id}` : hit.kind === 'setting' ? `s:${hit.category}:${hit.key}` : hit.kind === 'preset' ? `p:${hit.id}` : `k:${hit.command.label}`
-
-// A name with what was typed underlined in it
-function Marked ({ text, query }: { text: string, query: string }) {
-  const word = query.trim().toLowerCase().split(/\s+/)[0] ?? ''
-  const at = word ? text.toLowerCase().indexOf(word) : -1
-  if (at < 0) return <>{text}</>
-  return <>{text.slice(0, at)}<span className="underline decoration-[1.5px] underline-offset-2">{text.slice(at, at + word.length)}</span>{text.slice(at + word.length)}</>
-}
 
 const SHIFT_SIGN = { up: '▴', down: '▾', moved: '▪' } as const
 
@@ -522,7 +452,7 @@ function HitFacts ({ hit, active }: { hit: Hit, active: boolean }) {
   if (hit.kind !== 'setting') {
     return (
       <span className={cn('shrink-0 truncate text-micro', quiet)}>
-        {hit.kind === 'category' ? 'Category' : hit.kind === 'preset' ? 'Preset' : hit.command.keys ? `Command · ${hit.command.keys}` : 'Command'}
+        {hit.kind === 'category' ? 'Category' : hit.kind === 'preset' ? 'Preset' : hit.command.keys ? keysOrTouch(`Command · ${hit.command.keys}`, 'Command') : 'Command'}
       </span>
     )
   }
@@ -538,9 +468,7 @@ function HitFacts ({ hit, active }: { hit: Hit, active: boolean }) {
           {shift && <span className="sr-only">, changed</span>}
         </span>
       )}
-      <span className={cn('w-[9.5rem] shrink-0 truncate text-right text-micro max-md:hidden', quiet)}>
-        {`${settingsCategory(hit.category).title}${hit.group && hit.group !== hit.name ? ` · ${hit.group}` : ''}`}
-      </span>
+      <FoundIn active={active}>{placeOf(hit)}</FoundIn>
     </>
   )
 }
@@ -550,129 +478,63 @@ function HitFacts ({ hit, active }: { hit: Hit, active: boolean }) {
 // with the arrows and Enter: a category opens its card, a setting is shown in its card with the focus on its
 // control, so the arrows move it at once, a preset is applied, a command done. A slash from anywhere comes
 // here
+const paletteLine = (hit: Hit): FindLine => ({
+  key: hitKey(hit),
+  name: hitName(hit),
+  kind: hit.kind,
+  title: hit.kind === 'setting' ? hit.hint : hit.kind === 'preset' ? hit.description : undefined,
+  facts: active => <HitFacts hit={hit} active={active} />
+})
+const PALETTE_MARKS = { 'data-palette': '' }
+
+function takeHit (hit: Hit, field: HTMLInputElement | null) {
+  if (hit.kind === 'category') useWorkspace.getState().show(hit.id, undefined, field)
+  else if (hit.kind === 'setting') revealSetting(hit.key, undefined, field)
+  else if (hit.kind === 'preset') applyPresetSaid(hit.id, hit.name)
+  else hit.command.run()
+}
+
 function Palette () {
   const view = useViewport()
-  const [query, setQuery] = useState('')
-  const [active, setActive] = useState(0)
-  const [focused, setFocused] = useState(false)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const listRef = useRef<HTMLUListElement>(null)
-  const found = useMemo(() => search(query), [query])
-  const hits = found.slice(0, MOST_HITS)
-  const open = focused && query.trim() !== ''
-
-  const take = (hit: Hit) => {
-    setQuery('')
-    inputRef.current?.blur()
-    if (hit.kind === 'category') useWorkspace.getState().show(hit.id, undefined, inputRef.current)
-    else if (hit.kind === 'setting') revealSetting(hit.key, undefined, inputRef.current)
-    else if (hit.kind === 'preset') applyPresetSaid(hit.id, hit.name, changesOf(useParticleStore.getState()).total > 0)
-    else hit.command.run()
-  }
-
-  const handleKey = (event: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      const next = Math.min(Math.max(active + (event.key === 'ArrowDown' ? 1 : -1), 0), Math.max(hits.length - 1, 0))
-      setActive(next)
-      listRef.current?.children[next]?.scrollIntoView({ block: 'nearest' })
-    } else if (event.key === 'Enter' && hits[active]) {
-      event.preventDefault()
-      take(hits[active])
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      if (query) setQuery('')
-      else event.currentTarget.blur()
-    } else if (event.key === '/') {
-      // The key that brings the search, pressed in it: its words picked, to type the next over them
-      event.preventDefault()
-      event.currentTarget.select()
-    }
-  }
-
   return (
-    <div role="search" className="relative flex h-full w-60 min-w-40 shrink items-stretch border-r border-rule-strong max-md:w-auto max-md:min-w-0 max-md:flex-1">
-      <label className="flex min-w-0 flex-1 items-center gap-2 pl-3 pr-2 text-ink-2 focus-within:text-ink focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink">
-        <Search aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-        <input
-          ref={inputRef}
-          type="text"
-          role="combobox"
-          aria-label="Find a setting, a category, a preset or a command"
-          aria-expanded={open}
-          aria-controls="palette-list"
-          aria-activedescendant={open && hits[active] ? `palette-hit-${active}` : undefined}
-          aria-keyshortcuts="/"
-          autoComplete="off"
-          spellCheck={false}
-          data-palette=""
-          // A phone's field holds the short word whole
-          placeholder={view.width < 30 * view.rem ? 'Find' : 'Find a setting'}
-          value={query}
-          onChange={(event) => { setQuery(event.target.value); setActive(0) }}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          onKeyDown={handleKey}
-          className="h-full min-w-0 flex-1 bg-transparent text-label text-ink placeholder:text-ink-2 [outline:none]"
-        />
-        {query
-          ? (
-            <button type="button" aria-label="Clear" tabIndex={-1} onMouseDown={event => event.preventDefault()} onClick={() => { setQuery(''); inputRef.current?.focus() }} className="flex h-6 w-6 shrink-0 items-center justify-center text-ink-2 hover:text-ink">
-              <X aria-hidden="true" className="h-3.5 w-3.5" />
-            </button>
-          )
-          : <kbd aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center border border-rule-strong font-mono text-micro text-ink-2 max-md:hidden">/</kbd>}
-      </label>
-      {/* How many were found, told to a screen reader as the list changes */}
-      <span role="status" className="sr-only">{open ? (found.length === 0 ? 'Nothing found' : `${found.length} found`) : ''}</span>
-      {open && (
-        <ul
-          ref={listRef}
-          id="palette-list"
-          role="listbox"
-          aria-label="Found"
-          // A press in the list must not take the focus from the field before it is taken as a choice
-          onMouseDown={event => event.preventDefault()}
-          className="scroll-quiet absolute left-0 top-full z-[59] max-h-[min(26rem,calc(100dvh-var(--bar)-1rem))] w-[32rem] max-w-[100vw] border border-t-0 border-rule-strong bg-surface py-1"
-        >
-          {hits.length === 0 && <li className="px-3 py-2 text-micro text-ink-2">Nothing matches. Try a setting&apos;s name or what it does (glow, spin, trail), a preset, or a command (undo, reset, link).</li>}
-          {hits.map((hit, index) => (
-            <li
-              key={hitKey(hit)}
-              id={`palette-hit-${index}`}
-              role="option"
-              aria-selected={index === active}
-              data-hit={hit.kind}
-              title={hit.kind === 'setting' ? hit.hint : hit.kind === 'preset' ? hit.description : undefined}
-              onPointerMove={() => { if (index !== active) setActive(index) }}
-              onClick={() => take(hit)}
-              className={cn('flex h-7 cursor-default items-center gap-3 px-3 text-label max-md:h-11', index === active ? 'bg-ink text-carbon forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:[forced-color-adjust:none]' : 'text-ink')}
-            >
-              <span className="min-w-0 flex-1 truncate">
-                <Marked text={hitName(hit)} query={query} />
-              </span>
-              <HitFacts hit={hit} active={index === active} />
-            </li>
-          ))}
-          {found.length > hits.length && (
-            <li role="presentation" data-more="" className="px-3 py-1.5 text-micro text-ink-2">{`${found.length - hits.length} more: add a word to narrow them`}</li>
-          )}
-        </ul>
-      )}
-    </div>
+    <FindField
+      label="Find a setting, a category, a preset or a command"
+      // A phone's field holds the short word whole
+      placeholder={view.width < 30 * view.rem ? 'Find' : 'Find a setting'}
+      find={search}
+      line={paletteLine}
+      onTake={takeHit}
+      nothing="Nothing matches. Try a setting's name or what it does (glow, spin, trail), a preset, or a command (undo, reset, link)."
+      shortcut="/"
+      marks={PALETTE_MARKS}
+      className="h-full w-60 min-w-40 shrink border-r border-rule-strong max-md:w-auto max-md:min-w-0 max-md:flex-1"
+      fieldClassName="pl-3 pr-2"
+      listClassName="max-h-[min(26rem,calc(100dvh-var(--bar)-1rem))] max-w-[100vw] border-t-0"
+    />
   )
 }
 
 // ---- What is not a category
 
+// The step that would be taken back (stepBack), by its name, and the one that would be put again. While the deck stands
+// for a film they are the film's own, as Ctrl+Z is there (use_film_history.ts), and none of the page's is offered
+function useSteps () {
+  const undos = useHistory(state => state.undos)
+  const redos = useHistory(state => state.redos)
+  const ofFilm = useFilmStore(state => state.open)
+  const filmStep = useTimelineStore(state => state.history[state.history.length - 1]?.label ?? '')
+  const filmNext = useTimelineStore(state => state.ahead[state.ahead.length - 1]?.label ?? '')
+  const page = undos > 0 ? lastStep() : null
+  const pageNext = redos > 0 ? nextStep() : null
+  return ofFilm
+    ? { last: filmStep, next: filmNext }
+    : { last: page ? stepName(page) : '', next: pageNext ? stepName(pageNext) : '' }
+}
+
 // The last step on the settings taken back, and put again (setting_history.ts): the pointer's twins of Ctrl+Z
 // and Ctrl+Shift+Z. Each names the step it would act on; with none it stays in its place, dim
 function History () {
-  const undos = useHistory(state => state.undos)
-  const redos = useHistory(state => state.redos)
-  const last = undos > 0 ? lastStep() : null
-  const next = redos > 0 ? nextStep() : null
+  const { last, next } = useSteps()
   return (
     <>
       <button
@@ -681,10 +543,10 @@ function History () {
         data-roving=""
         tabIndex={-1}
         aria-disabled={!last || undefined}
-        aria-label={last ? `Undo ${stepName(last)}` : 'Undo'}
+        aria-label={last ? `Undo ${last}` : 'Undo'}
         aria-keyshortcuts="Control+Z"
-        title={last ? `Undo ${stepName(last)} (Ctrl+Z)` : 'Nothing to undo (Ctrl+Z)'}
-        onClick={() => { if (last) takeBack() }}
+        title={withKeys(last ? `Undo ${last}` : 'Nothing to undo', UNDO_KEYS)}
+        onClick={() => { if (last) stepBack() }}
         className={cn(TOOL_BUTTON, QUIET, 'max-md:hidden')}
       >
         <Undo2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
@@ -695,10 +557,10 @@ function History () {
         data-roving=""
         tabIndex={-1}
         aria-disabled={!next || undefined}
-        aria-label={next ? `Redo ${stepName(next)}` : 'Redo'}
+        aria-label={next ? `Redo ${next}` : 'Redo'}
         aria-keyshortcuts="Control+Shift+Z"
-        title={next ? `Redo ${stepName(next)} (Ctrl+Shift+Z)` : 'Nothing to redo (Ctrl+Shift+Z)'}
-        onClick={() => { if (next) putAgain() }}
+        title={withKeys(next ? `Redo ${next}` : 'Nothing to redo', REDO_KEYS)}
+        onClick={() => { if (next) stepOn() }}
         className={cn(TOOL_BUTTON, QUIET, 'max-md:hidden')}
       >
         <Redo2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
@@ -721,7 +583,8 @@ function Count ({ count }: { count: number }) {
 }
 
 function ChangedButton ({ named }: { named: boolean }) {
-  const count = useParticleStore(state => changesOf(state).total)
+  const count = useChanges(changes => changes.total)
+  const film = useFilmTitle()
   const shown = useCardShown(CHANGED_CARD)
   return (
     <button
@@ -730,8 +593,8 @@ function ChangedButton ({ named }: { named: boolean }) {
       data-changed-button=""
       tabIndex={-1}
       aria-expanded={shown}
-      aria-label={`Changed: ${count} ${count === 1 ? 'setting' : 'settings'} not at the default`}
-      title="Settings that are not at their default"
+      aria-label={`Changed: ${count} ${count === 1 ? 'setting' : 'settings'} ${film === null ? 'not at the default' : `changed from ${film}`}`}
+      title={film === null ? 'Settings that are not at their default' : `Settings you changed from ${film}`}
       onClick={event => toggleCard(CHANGED_CARD, event.currentTarget)}
       className={NAMED_BUTTON}
     >
@@ -793,9 +656,9 @@ function Help () {
       data-help=""
       tabIndex={-1}
       aria-expanded={open}
-      aria-label="Mouse, touch and keys"
+      aria-label={CONTROLS_TITLE}
       aria-keyshortcuts="?"
-      title="Mouse, touch and keys (?)"
+      title={withKeys(CONTROLS_TITLE, '?')}
       onClick={event => toggleControls(event.currentTarget)}
       className={cn(TOOL_BUTTON, 'max-md:hidden')}
     >
@@ -826,9 +689,11 @@ function SceneFps () {
   return shown ? <MeasuredFps className="shrink-0 text-ink" /> : null
 }
 
-// The preset in use, as a document's name stands in its window's bar, with a word once the setup was changed
-// from it; a press opens the presets, where it is saved. Looking round changes no setup. It asks the bar for
-// its least width alone and grows to its name where there is room, so a long name folds nothing
+// The preset in use, as a document's name stands in its window's bar, with a mark after it once the setup was
+// changed from it, as an unsaved document has: a word would take the room of the name where the bar is short of
+// it, and the menu's row has one (PresetWord). A press opens the presets, where it is saved. Looking round
+// changes no setup. It asks the bar for its least width alone and grows to its name where there is room, so a
+// long name folds nothing
 function PresetInUse () {
   const { name, changed } = usePresetInUse()
   const shown = useCardShown('presets')
@@ -840,10 +705,10 @@ function PresetInUse () {
       aria-label={`Preset in use: ${name}${changed ? ', changed' : ''}. Open the presets`}
       title={changed ? `${name}, changed since it was applied: the presets save it` : `The preset in use: ${name}`}
       onClick={event => useWorkspace.getState().show('presets', event.currentTarget.getBoundingClientRect().left, event.currentTarget)}
-      className="flex h-6 w-0 min-w-[4.5rem] max-w-max grow items-center gap-1.5 px-1.5 text-micro text-ink-2 transition-colors duration-100 hover:text-ink"
+      className={cn('group flex h-6 w-0 min-w-[4.5rem] max-w-max grow items-center gap-1.5 px-1.5 text-micro text-ink-2 transition-colors duration-100 hover:text-ink', SHOWN)}
     >
-      <span className="truncate font-medium text-ink">{name}</span>
-      {changed && <span className="shrink-0">· changed</span>}
+      <span className="truncate font-medium text-ink group-aria-expanded:text-inherit">{name}</span>
+      {changed && <span aria-hidden="true" data-shift="moved" className="row-pip shrink-0 [--shift:currentColor]" />}
     </button>
   )
 }
@@ -854,9 +719,9 @@ function Comparing () {
   const preset = useHistory(state => state.comparing)
   if (!preset) return null
   return (
-    <button type="button" data-comparing="" onClick={compare} title="Bring your settings back (\)" className="flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap border border-ink px-2 text-micro font-medium text-ink">
+    <button type="button" data-comparing="" onClick={compare} title={withKeys('Bring your settings back', '\\')} className="flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap border border-ink px-2 text-micro font-medium text-ink">
       <span>{`Showing ${preset} as saved`}</span>
-      <kbd aria-hidden="true" className="font-mono">\</kbd>
+      <kbd aria-hidden="true" className="font-mono [@media(pointer:coarse)]:hidden">\</kbd>
     </button>
   )
 }
@@ -867,23 +732,21 @@ function DeckMenu () {
   const narrow = useNarrow()
   // Drawn again when what an item waits for changes
   useWorkspace(state => `${state.open.length},${state.pinned.length},${state.benchBefore.length},${state.peek !== null},${state.list !== null},${state.cardsBefore !== null}`)
-  useHistory(state => state.undos + state.redos)
-  const last = lastStep()
-  const next = nextStep()
+  const { last, next } = useSteps()
   const item = (label: string, more: Partial<MenuItem> = {}): MenuItem => {
     const command = COMMANDS.find(entry => entry.label === label)
-    return { label: command?.keys ? `${label}  (${command.keys})` : label, disabled: command?.idle?.() ?? false, onSelect: () => command?.run(), ...more }
+    return { label: withKeys(label, command?.keys), disabled: command?.idle?.() ?? false, onSelect: () => command?.run(), ...more }
   }
   // The menu holds what can be done as the deck stands: an item with nothing to act on (no step to take
   // back, no card to close, an empty Bench) is left out, and a group with none left takes its rule with it
   const groups: MenuItem[][] = [
     narrow
       ? [
-        { label: last ? `Undo ${stepName(last)}  (Ctrl+Z)` : 'Undo  (Ctrl+Z)', disabled: !last, onSelect: takeBack },
-        { label: next ? `Redo ${stepName(next)}  (Ctrl+Shift+Z)` : 'Redo  (Ctrl+Shift+Z)', disabled: !next, onSelect: putAgain }
+        { label: withKeys(`Undo ${last}`, UNDO_KEYS), disabled: !last, onSelect: stepBack },
+        { label: withKeys(`Redo ${next}`, REDO_KEYS), disabled: !next, onSelect: stepOn }
       ]
       : [],
-    [item('Compare with the preset in use'), ...(narrow ? [item('Mouse, touch and keys')] : []), item('Hide the interface')],
+    [item('Compare with the preset in use'), ...(narrow ? [item(CONTROLS_TITLE)] : []), item('Hide the interface')],
     [item('Close every card'), item('Put the cards back'), useWorkspace.getState().benchBefore.length > 0 ? item('Put the Bench back') : item('Empty the Bench')]
   ]
   const items = groups.map(group => group.filter(entry => !entry.disabled)).filter(group => group.length > 0)
@@ -942,12 +805,13 @@ function Bar ({ whole }: { whole: boolean }) {
   // What stands in the room between the families and the tools and cannot be cut short: the bar folds for it
   const comparing = useHistory(state => state.comparing)
   const fps = useParticleStore(state => state.fpsCounter)
-  const fold = useFold(ref, `${comparing ?? ''} ${fps}`)
+  // The deck stands for a film: its note is the film's name there, and the preset of the page is none of the film's
+  const filmNote = useFilmStore(state => state.open && state.tweaking)
+  const fold = useFold(ref, `${comparing ?? ''} ${fps} ${filmNote}`)
   const roving = useRoving(tools)
   const named = fold === 0 || fold === 2
   // A film on show has its own full screen, of its stage, in its transport: the page's leaves the bar then
   const filmLoaded = useFilmStore(state => state.entry !== null)
-  const filmNote = useFilmStore(state => state.open && state.tweaking)
   return (
     <header
       ref={ref}
@@ -962,15 +826,17 @@ function Bar ({ whole }: { whole: boolean }) {
         <>
           <Palette />
           <nav aria-label="Settings" className="relative flex h-full shrink-0 items-stretch">
-            {fold >= 2 ? <AllFamilies /> : <Families />}
+            {fold >= 2 ? <AllFamilies named={!filmNote || fold < MOST_FOLDED} /> : <Families />}
           </nav>
           {/* The film the deck stands for, the preset on show in place of the settings, and the room between
               the families and the bar's right end. It is never narrower than what it holds, which would lie
-              over the families unseen by the bar's measure; a film's title alone is cut short to fit */}
-          <div className={cn('flex flex-1 items-center justify-end gap-2 px-2 max-md:hidden', filmNote && 'min-w-0')}>
+              over the families unseen by the bar's measure; a film's note alone is cut short to fit: the bar folds
+              for the room it reads whole in, and folded to its marks leaves it its two buttons and its count, the
+              palette's field and the families' button giving way to them */}
+          <div className={cn('flex flex-1 items-center justify-end gap-2 max-md:hidden', filmNote && fold === MOST_FOLDED ? 'min-w-[12.875rem] px-1' : 'px-2', filmNote && fold < MOST_FOLDED && 'min-w-[22rem]')}>
             <SceneFps />
             {/* Folded to its marks the bar has no room for a name: the Presets row of the menu says it */}
-            {comparing ? <Comparing /> : fold < MOST_FOLDED && <PresetInUse />}
+            {!filmNote && (comparing ? <Comparing /> : fold < MOST_FOLDED && <PresetInUse />)}
             <FilmSettingsNote />
           </div>
         </>
@@ -986,8 +852,10 @@ function Bar ({ whole }: { whole: boolean }) {
         {whole && <History />}
         {whole && <ChangedButton named={named} />}
         {whole && <BenchButton named={named} />}
-        <FilmToggle className={cn(NAMED_BUTTON, 'whitespace-nowrap')} named={whole && named} />
-        {whole && <Help />}
+        {/* While the deck stands for a film its note is the way back to the films, and the transport has the film's own
+            list of keys. Under 768 px the note leaves the bar, and the way back stands here */}
+        <FilmToggle className={cn(NAMED_BUTTON, 'whitespace-nowrap', filmNote && 'md:hidden')} named={whole && named} />
+        {whole && !filmNote && <Help />}
         {(whole || !filmLoaded) && <Fullscreen />}
         {whole && <DeckMenu />}
       </div>

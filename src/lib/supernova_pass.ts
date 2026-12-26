@@ -13,7 +13,7 @@ import { HAZE_VOLUME, hazeFragment, hazeLayFragment } from './supernova_haze'
 import { THREAD_ROWS, THREAD_SHARE, THREAD_WAVES, netHigh, netTiles, threadFragment, threadLayFragment, threadWavesFragment } from './supernova_threads'
 import { CLOUD_ROWS, DUST_CLOUD, DUST_MAP, DUST_ROWS, DUST_SHADE, blastDustFragment, dustCloudFragment, dustMapFragment, dustShadeFragment, type BlastDust } from './blast_dust'
 import type { SceneColor } from './scene_color'
-import { bentShare, type SupernovaFrame, type SupernovaLook, type SupernovaView } from './supernova'
+import { bentShare, hazeShown, threadsShown, type SupernovaFrame, type SupernovaLook, type SupernovaView } from './supernova'
 import { SCREEN_GAMMA } from './shift_light'
 import { QUAD_VERTEX_COUNT } from './stroke_shaders'
 import { ARRAY_UNITS, TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
@@ -24,7 +24,7 @@ const STIRRED_A_FRAME = 4
 const CLOUD_KEYS = ['depth', 'hollows', 'tile', 'level', 'edge', 'curl', 'threads', 'contrast', 'rough', 'seed'] as const satisfies readonly (keyof BlastDust)[]
 
 // The passes in the order the driver is handed their programs, the parts a frame may do without after the body's, and each
-// part's own: a page waits for those its frame draws, not for all
+// part's own: a page waits for those its frame draws, not for all, and a film's render starts those its frames draw alone
 const PROGRAMS = {
   volume: [SUPERNOVA_VERTEX, supernovaVolumeFragment],
   knots: [SUPERNOVA_VERTEX, supernovaKnotsFragment],
@@ -47,43 +47,61 @@ const PARTS = {
   threads: ['waves', 'threads'],
   dust: ['dustMap', 'dustCloud', 'dustShade', 'dust']
 } as const satisfies Record<string, readonly ProgramName[]>
-type Part = keyof typeof PARTS
+export type SupernovaPart = keyof typeof PARTS
+type Taken<Names extends readonly ProgramName[]> = { [Index in keyof Names]: WebGLProgram }
 
-export type SupernovaPrograms = Record<ProgramName, ProgramBuild | null>
+/** The programs handed to the driver: null one that was taken or could not be made, no key one not started yet */
+export type SupernovaPrograms = Partial<Record<ProgramName, ProgramBuild | null>>
 
-/** Hands the passes' programs to the driver */
-export function startSupernovaPrograms (gl: WebGL2RenderingContext): SupernovaPrograms {
-  const quad = { a_position: ATTRIBUTE_LOCATIONS.position }
-  const started = Object.entries(PROGRAMS).map(([name, [vertex, fragment]]) => [name, startProgram(gl, vertex, fragment, name === 'knot' ? {} : quad)])
-  return Object.fromEntries(started) as SupernovaPrograms
+/** Hands a part's programs to the driver, those of `builds` left as they are */
+export function startSupernovaPart (gl: WebGL2RenderingContext, builds: SupernovaPrograms, part: SupernovaPart) {
+  for (const name of PARTS[part]) {
+    if (builds[name] !== undefined) continue
+    const [vertex, fragment] = PROGRAMS[name]
+    builds[name] = startProgram(gl, vertex, fragment, name === 'knot' ? {} : { a_position: ATTRIBUTE_LOCATIONS.position })
+  }
 }
 
-const hazeShown = (look: SupernovaLook, frame: SupernovaFrame) => frame.stage > 1 && look.supernovaHaze > 0 && frame.shocked > 0 && frame.aged < 1
-const threadsShown = (look: SupernovaLook, frame: SupernovaFrame) => frame.stage > 1 && frame.aged > 0 && look.supernovaSheets > 0
+/** Hands every part's programs to the driver */
+export function startSupernovaPrograms (gl: WebGL2RenderingContext): SupernovaPrograms {
+  const builds: SupernovaPrograms = {}
+  for (const part of Object.keys(PARTS) as SupernovaPart[]) startSupernovaPart(gl, builds, part)
+  return builds
+}
+
+// Whether the driver has a part's programs, which are started if they are not
+function partDone (gl: WebGL2RenderingContext, builds: SupernovaPrograms, part: SupernovaPart, parallel: KHR_parallel_shader_compile | null) {
+  startSupernovaPart(gl, builds, part)
+  for (const name of PARTS[part]) if (!programDone(gl, builds[name] ?? null, parallel)) return false
+  return true
+}
 
 /** Whether the driver has every program a frame's blast and dust are drawn by */
 export function supernovaReady (gl: WebGL2RenderingContext, builds: SupernovaPrograms, look: SupernovaLook, frame: SupernovaFrame, dusty: boolean, parallel: KHR_parallel_shader_compile | null) {
-  const done = (part: Part) => PARTS[part].every(name => programDone(gl, builds[name], parallel))
+  const done = (part: SupernovaPart) => partDone(gl, builds, part, parallel)
   return done('body') && (!hazeShown(look, frame) || done('haze')) && (!threadsShown(look, frame) || done('threads')) && (!dusty || done('dust'))
 }
 
 /**
- * The passes, their maps and layers made; null where the body's programs do not build. `builds` are startSupernovaPrograms'; the
- * other parts' are taken by the first frame that draws them, which on the page does without a part the driver still compiles.
+ * The passes, their maps and layers made; null where the body's programs do not build. `builds` are those started, all of them
+ * (startSupernovaPrograms) or a part at a time (startSupernovaPart); a part but the body is taken by the first frame that draws
+ * it, which on the page does without one the driver still compiles.
  */
 export function createSupernovaPass (gl: WebGL2RenderingContext, builds: SupernovaPrograms, parallel: KHR_parallel_shader_compile | null) {
   const programs: WebGLProgram[] = []
+  const start = (part: SupernovaPart) => { startSupernovaPart(gl, builds, part) }
   // A part's programs, each a call; null where one does not build
-  function finish<Names extends readonly ProgramName[]> (names: Names) {
-    const made = names.map(name => {
-      const program = finishProgram(gl, builds[name])
+  function finish<Name extends SupernovaPart> (part: Name) {
+    start(part)
+    const made = PARTS[part].map(name => {
+      const program = finishProgram(gl, builds[name] ?? null)
       builds[name] = null
       if (program) programs.push(program)
       return program
     })
-    return made.every(program => program !== null) ? made as { [Index in keyof Names]: WebGLProgram } : null
+    return made.every(program => program !== null) ? made as unknown as Taken<typeof PARTS[Name]> : null
   }
-  const body = finish(PARTS.body)
+  const body = finish('body')
   if (!body) {
     for (const program of programs) gl.deleteProgram(program)
     for (const build of Object.values(builds)) dropProgram(gl, build)
@@ -141,7 +159,7 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
 
   // The haze's part, its volume made with it, and the seed that is laid from
   function makeHaze () {
-    const made = finish(PARTS.haze)
+    const made = finish('haze')
     if (!made) return null
     const [lay, program] = made
     const texture = volumeOf(VOLUME_UNITS.supernovaHaze, gl.RG8, HAZE_VOLUME, gl.CLAMP_TO_EDGE, 1)
@@ -154,7 +172,7 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
 
   // An old shock's: the waves its front stands in (supernova_threads.ts), their value and their slope, and how they bend
   function makeThreads () {
-    const made = finish(PARTS.threads)
+    const made = finish('threads')
     if (!made) return null
     const [lay, program] = made
     const waves = volumeOf(VOLUME_UNITS.supernovaWaves, gl.RGBA16F, THREAD_WAVES, gl.REPEAT, 3)
@@ -170,7 +188,7 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
 
   // The dust's
   function makeDust () {
-    const made = finish(PARTS.dust)
+    const made = finish('dust')
     if (!made) return null
     const [map, cloud, shade, program] = made
     const uniforms = {
@@ -201,11 +219,7 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
   let threads: ReturnType<typeof makeThreads> | undefined
   let dusts: ReturnType<typeof makeDust> | undefined
   // Whether a part may be taken now: a frame drawn whole waits for the driver, the page's asks it
-  const may = (part: Part, whole: boolean) => {
-    if (whole) return true
-    for (const name of PARTS[part]) if (!programDone(gl, builds[name], parallel)) return false
-    return true
-  }
+  const may = (part: SupernovaPart, whole: boolean) => whole || partDone(gl, builds, part, parallel)
 
   // The dust's stirring and its cloud, made by the first frame that draws them, and what the cloud was laid from
   let dustMap: WebGLTexture | null = null
@@ -540,7 +554,7 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
     return left
   }
 
-  return { resize, draw, drawDust, bent, waiting, dispose, layers: () => layers }
+  return { resize, draw, drawDust, bent, start, waiting, dispose, layers: () => layers }
 }
 
 export type SupernovaPass = NonNullable<ReturnType<typeof createSupernovaPass>>

@@ -1,0 +1,232 @@
+// Which programs a film waits for before its first frame (src/lib/film_programs.ts). Direct3D's compiler takes some
+// twenty seconds over each variant of the composite, one after another, so a program named for nothing is a film that
+// comes that much later, and one left out holds the page still in the middle of it. Held on the scene itself, run on the
+// stand-in for the card: the film's list is handed to it, every program of the list built, and the film's frames played,
+// where every program handed to the driver from then on is one the list missed.
+import { sceneOf, standIn } from './stand_in.mjs'
+
+export default function filmPrograms ({ law }, m) {
+  const { filmPrograms, programsLacking, layableNow } = m.film_programs
+  const { PROGRAM_PARTS, filmProgramsTotal } = m.particle_renderer
+  const { planFilm, applyTracks } = m.film
+
+  const FPS = 30
+  const filmOf = (settings = {}, tracks = undefined, preset = undefined) =>
+    ({ duration: 2, fps: FPS, width: 640, height: 360, seed: 1, settings: { numParticles: 200, ...settings }, ...(preset ? { preset } : {}), ...(tracks ? { tracks } : {}) })
+  const partsOf = programs => Object.keys(PROGRAM_PARTS).filter(name => programs.parts.includes(name))
+  const text = values => values.join(', ') || 'none'
+
+  // A film's scene, handed its list and every program of it built, then its frames: the programs its wait started, and
+  // those a frame handed the driver after it, by the second it was drawn at
+  const played = source => {
+    const plan = planFilm(source)
+    const programs = filmPrograms(plan)
+    applyTracks(plan, 0)
+    const calls = []
+    const { scene, input } = sceneOf(m, plan.settings, { width: 640, height: 360, calls })
+    const linked = () => calls.filter(([name]) => name === 'linkProgram').length
+    input.settings = plan.settings
+    scene.expect(programs)
+    const told = scene.programs()
+    scene.waiting()
+    const started = linked()
+    const late = []
+    for (let index = 0; index < plan.frames; index++) {
+      calls.length = 0
+      applyTracks(plan, index / plan.fps)
+      scene.advance(index === 0 ? 0 : 1 / plan.fps, input)
+      if (linked() > 0) late.push(`${linked()} at ${(index / plan.fps).toFixed(2)} s`)
+    }
+    return { programs, started, told, late }
+  }
+
+  // The scenes a film may be made of: the defaults, each preset, and films that turn an effect on on the way
+  const half = (key, on) => ({ [key]: [[0, 0], [1, 0], [1.2, on]] })
+  const STAR = [{ name: 'Star', mass: 0.3, radius: 0.8, closest: 13, heat: 5800 }]
+  // The Blast Clock from before the blast past the age at which the reverse shock is through the ejecta: every part of a
+  // supernova comes on, the haze goes out again
+  const AGES = { blast: [[0, 0], [2, 16]] }
+  // A neutron star far out on a pair's orbit and a star seen near at the pair's centre
+  const APART = { neutronStar: 1, sun: 1, companionSize: 1, companionDistance: 60 }
+  const FILMS = [
+    ['the defaults', filmOf()],
+    ...['Nature', 'Schwarzschild', 'Kerr', 'White Hole', ...m.preset_scenes.SCENE_PRESETS.map(preset => preset.name)].map(name => [`the preset ${name}`, filmOf({}, undefined, name)]),
+    ['a neutron star half way', filmOf({}, half('neutronStar', 1))],
+    ['a neighbour star half way', filmOf({}, half('donor', 1))],
+    ['a star seen near half way', filmOf({}, half('sun', 1))],
+    ['a galaxy half way', filmOf({}, half('galaxy', 1))],
+    ['a star cluster half way', filmOf({}, half('cluster', 1))],
+    ['the traced disc half way', filmOf({ flowA: 1 }, half('flowTrace', 1))],
+    ['a blast half way', filmOf({}, half('blast', 2))],
+    ['a blast round a second hole half way', filmOf({ companionSize: 0.5 }, half('blast', 2))],
+    ['a supernova half way', filmOf({ supernova: 1 }, half('blast', 2))],
+    ['a supernova whose clock runs from the star to an old shock', filmOf({ supernova: 1, star: 1 }, AGES)],
+    ['the same with dust the flash lights, under a telescope\'s sky', filmOf({ supernova: 1, star: 1, dustVolume: 1, starTelescope: 1 }, AGES)],
+    ['a blast in thin gas that grows dense half way, the haze lit by it',filmOf({ supernova: 1, blast: 8 }, { supernovaGas: [[0, 0.01], [1, 0.01], [1.2, 3000]] })],
+    ['the haze between the shocks lit half way', filmOf({ supernova: 1, blast: 8, supernovaHaze: 0 }, half('supernovaHaze', 1))],
+    ['dust in space alone', filmOf({ dustVolume: 1 })],
+    ['dust in space half way', filmOf({}, half('dustVolume', 1))],
+    ['a fall into the hole half way', filmOf({}, half('cameraFall', 4))],
+    ['a second hole half way', filmOf({}, half('companionSize', 0.6))],
+    ['stars in orbit round a spin half way', filmOf({ orbitCount: 4 }, half('blackHoleSpin', 0.9))],
+    ['photons, beams, the field\'s ring and a path of light half way', filmOf({}, { ...half('gridFrontPhotons', 1), ...half('gridBeams', 1), ...half('lightPath', 1) })],
+    ['a star system come half way and gone after', filmOf({}, { starSystem: [[0, []], [1, STAR], [1.5, []]] })],
+    ['a star system seen by a falling camera', filmOf({ starSystem: STAR, cameraFall: 4 })],
+    // The heavy body holds the hole behind the camera, then swings it out before it
+    ['a neutron star a heavy body carries past the camera, under a telescope\'s sky', filmOf({
+      starTelescope: 1, neutronStar: 1, blackHoleSize: 6, starSystem: [{ name: 'Heavy', mass: 100, radius: 0.5, closest: 30, tilt: 90, phase: 0, heat: 5800 }]
+    })],
+    // Space that shrinks past its horizon shows no hole, and what stands at the centre all the same
+    ['a neutron star fed by a neighbour in a space that shrinks', filmOf({ neutronStar: 1, donor: 1, expansion: -2 })],
+    ['a neutron star behind a star seen near in a space that shrinks faster', filmOf({ neutronStar: 1, sun: 1, expansion: -8 })],
+    ['a neutron star in a supernova in a space that shrinks', filmOf({ neutronStar: 1, supernova: 1, blast: 2, expansion: -2 })],
+    ['a neutron star fed by a neighbour in a space that shrinks, under a telescope\'s sky', filmOf({ starTelescope: 1, neutronStar: 1, donor: 1, expansion: -2 })],
+    ['a neutron star fed by a neighbour as space begins to shrink half way', filmOf({ neutronStar: 1, donor: 1 }, half('expansion', -8))],
+    // A second hole, or a heavy body, carries the first off the centre: either may stand before the camera without the other
+    ['a neutron star a second hole carries past the camera, a star seen near between the two', filmOf(APART)],
+    ['the same under a telescope\'s sky', filmOf({ ...APART, starTelescope: 1 })],
+    ['a neutron star before a camera that has the star between the two behind it', filmOf({ ...APART, cameraYaw: 90, cameraLookYaw: 100 })],
+    ['the same with a telescope\'s sky', filmOf({ ...APART, cameraYaw: 90, cameraLookYaw: 100, starTelescope: 1 })],
+    // A hole that has not formed is none
+    ['a neutron star whose hole forms half way', filmOf({ neutronStar: 1, starTelescope: 1, sun: 1, blackHoleFormed: 0 }, half('blackHoleFormed', 1))]
+  ]
+
+  law('Every program a frame of a film is drawn with is built before its first frame: for the defaults, every preset and a film that turns an effect on half way, no frame hands the driver a program', FILMS, (t, [what, source]) => {
+    const { late } = played(source)
+    t.is(`${what}: programs a frame started`, late.join('; ') || 'none', 'none')
+  })
+
+  law('The film of the default scene waits for no program of an effect it has not: none of the supernova\'s, the neighbour star\'s, the echo\'s, the flows\', the sun\'s, the cluster\'s, the galaxy\'s and a star system\'s, and no variant of the composite', t => {
+    const programs = filmPrograms(planFilm(filmOf()))
+    const NOT = ['supernova', 'donor', 'echoTable', 'echoSheet', 'flows', 'disc', 'sun', 'cluster', 'galaxy', 'system']
+    t.is('parts it has not', text(partsOf(programs).filter(name => NOT.includes(name))), 'none')
+    t.is('variants of the composite', text([...programs.variants]), 'none')
+    t.is('variants of the step', programs.steps.length, 1)
+    t.is('the step\'s variant with a star system\'s bodies', programs.steps.some(gates => (gates & m.step_gates.STEP_SYSTEM) !== 0), false)
+  })
+
+  // 34 lays the neutron star over the layers, 32 the layers alone, 2 the star alone; 0, neither, every scene has
+  law('A film waits for the neutron star\'s variant of the composite and for the one without it only where the hole can go out of sight: a space that shrinks hides the hole alone, one that grows hides nothing, a camera that looks aside hides both at once, and a second hole parts them', [
+    ['a hole at rest', {}, '34'],
+    ['a space that shrinks', { expansion: -2 }, '32, 34'],
+    ['a space that grows', { expansion: 2 }, '34'],
+    ['a camera that looks aside', { cameraLookYaw: 100 }, '34'],
+    ['a second hole', { companionSize: 1 }, '2, 32, 34'],
+    ['a hole that has not formed', { blackHoleFormed: 0 }, '32']
+  ], (t, [what, settings, variants]) => {
+    const programs = filmPrograms(planFilm(filmOf({ neutronStar: 1, sun: 1, ...settings })))
+    t.is(`${what}: variants of the composite`, text([...programs.variants].sort((a, b) => a - b)), variants)
+  })
+
+  law('A film waits for what its tracks and the viewer\'s settings open and no more: an effect on by a track names its programs alone, one the viewer turns on over the film joins them, and one the viewer turns off leaves them', t => {
+    const plain = filmPrograms(planFilm(filmOf()))
+    const plan = planFilm(filmOf({}, half('donor', 1)))
+    const added = programs => text(partsOf(programs).filter(name => !plain.parts.includes(name)))
+    t.is('a neighbour star by a track', added(filmPrograms(plan)), 'donor')
+    t.is('the composite\'s variants with it', text([...filmPrograms(plan).variants]), '32')
+    t.is('and a galaxy by the viewer', added(filmPrograms(plan, { galaxy: 1 })), 'galaxy, donor')
+    t.is('the neighbour turned off by the viewer', added(filmPrograms(plan, { donor: 0 })), 'none')
+    const system = planFilm(filmOf({}, { starSystem: [[0, []], [1, STAR]] }))
+    t.is('a star system by a track', added(filmPrograms(system)), 'system')
+    t.is('the composite\'s variants with it', text([...filmPrograms(system).variants]), 'none')
+    t.is('the step\'s variants with it, before it comes and with its bodies', text(filmPrograms(system).steps.map(gates => gates & m.step_gates.STEP_SYSTEM)), '0, 32')
+    t.is('the system taken away by the viewer', added(filmPrograms(system, { starSystem: '' })), 'none')
+    // The planner's own settings are left as they were: the film mode's timeline reads them
+    t.is('the plan\'s neighbour star after it was read', plan.settings.donor, planFilm(filmOf({}, half('donor', 1))).settings.donor)
+  })
+
+  // At the defaults (10 suns, 1e51 erg, 20 atoms a cm^3) the shocks' own time is 1061 years, and the clock's days are
+  // 13.2 (e^(clock / 1.1) - 1): 189 days at 3, too young for either; 52 years at 8, a twentieth of that time, where the
+  // reverse shock heats the ejecta; 75 000 years at 16, long past it, where only an old shock's waves are left
+  law('A film with a supernova waits for the parts its frames draw and no other: the star, the fireball and the needles are the first, the haze joins while the ejecta between the shocks are hot, an old shock its waves, and the dust in space its volumes', [
+    ['the star before the blast', filmOf({ supernova: 1, star: 1 }), 'supernova'],
+    ['a young blast', filmOf({ supernova: 1, blast: 3 }), 'supernova'],
+    ['a remnant of half a century', filmOf({ supernova: 1, blast: 8 }), 'supernova, supernovaHaze'],
+    ['the same without its haze', filmOf({ supernova: 1, blast: 8, supernovaHaze: 0 }), 'supernova'],
+    ['an old remnant', filmOf({ supernova: 1, blast: 16 }), 'supernova, supernovaThreads'],
+    ['the same without its shock\'s light', filmOf({ supernova: 1, blast: 16, supernovaSheets: 0 }), 'supernova'],
+    ['the clock run through them all', filmOf({ supernova: 1, star: 1 }, AGES), 'supernova, supernovaHaze, supernovaThreads'],
+    ['the preset Supernova Remnant', filmOf({}, undefined, 'Supernova Remnant'), 'supernova, supernovaHaze'],
+    ['dust in space alone', filmOf({ dustVolume: 1 }), 'supernova, supernovaDust'],
+    ['a blast of the flat sheet\'s kind', filmOf({ blast: 8 }), 'none'],
+    ['a camera that falls into the hole', filmOf({ supernova: 1, blast: 8, dustVolume: 1, cameraFall: 4 }), 'none']
+  ], (t, [what, source, parts]) => {
+    t.is(`${what}: the supernova's parts`, text(partsOf(filmPrograms(planFilm(source))).filter(name => name.startsWith('supernova'))), parts)
+  })
+
+  law('A part of a supernova the viewer opens over the film is handed to the driver by the asking, before the frame that draws it, though the passes of the blast stand', t => {
+    const plan = planFilm(filmOf({ supernova: 1, blast: 3 }))
+    const calls = []
+    const { scene, input } = sceneOf(m, plan.settings, { width: 640, height: 360, calls })
+    const linkedBy = act => {
+      calls.length = 0
+      act()
+      return calls.filter(([name]) => name === 'linkProgram').length
+    }
+    scene.expect(filmPrograms(plan))
+    scene.waiting()
+    scene.advance(0, input)
+    scene.expect(filmPrograms(plan, { blast: 16, dustVolume: 1 }))
+    // An old shock's two programs and the dust's four
+    t.is('programs handed over by the asking', linkedBy(() => scene.waiting()), 6)
+    input.settings = { ...input.settings, blast: 16, dustVolume: 1 }
+    t.is('and by the frame that draws them', linkedBy(() => scene.advance(1 / FPS, input)), 0)
+  })
+
+  law('The count a wait is told by is the count of programs the driver is handed: for the defaults, a film of everything and a supernova', [
+    ['the defaults', filmOf()],
+    ['a supernova', filmOf({ supernova: 1, blast: 2 })],
+    ['the preset Supernova Remnant', filmOf({}, undefined, 'Supernova Remnant')],
+    ['a supernova whose clock runs from the star to an old shock', filmOf({ supernova: 1, star: 1, dustVolume: 1 }, AGES)],
+    ['dust in space alone', filmOf({ dustVolume: 1 })],
+    ['a star system',filmOf({ starSystem: STAR })],
+    ['a film of much', filmOf({ starSystem: STAR, galaxy: 1, cluster: 1, donor: 1, sun: 1, flowA: 1, flowTrace: 1, companionSize: 0.5, blast: 2, orbitCount: 3, blackHoleSpin: 0.9, gridFrontPhotons: 1, gridBeams: 1, lightPath: 1, nebula: 1 })]
+  ], (t, [what, source]) => {
+    const { programs, started, told } = played(source)
+    t.is(`${what}: programs its list is counted as`, filmProgramsTotal(programs, programs.steps[0]), started)
+    t.is(`${what}: the programs told as made on a card that has them all`, told.done, told.total)
+  })
+
+  // A film left meanwhile goes once the driver is done with what it was handed (makeFilmScene of film_render.ts): gone
+  // sooner, its programs would be thrown away under the compiler
+  law('Before its renderer is made a film counts every program the driver was handed for it, the composite\'s variants with the scene\'s own, and hands it none of its effects\' yet', t => {
+    const made = new Set()
+    const handed = []
+    const card = standIn(640, 360, null, null)
+    const gl = new Proxy(card, {
+      get: (_, key) => key === 'linkProgram' ? program => { handed.push(program) } : key === 'getProgramParameter' ? program => made.has(program) : card[key]
+    })
+    const plan = planFilm(filmOf({ supernova: 1, blast: 2 }))
+    const scene = m.scene.createScene(gl, 1, { settings: plan.settings, reducedMotion: false, tilt: { x: 0, y: 0 } })
+    const own = handed.length
+    const programs = filmPrograms(plan)
+    scene.expect(programs)
+    t.is('programs handed for the film beside the scene\'s own', handed.length - own, programs.variants.length)
+    t.is('programs it waits for', scene.waiting(), handed.length)
+    for (const program of handed.slice(0, own)) made.add(program)
+    t.is('and once the scene\'s own are made', scene.waiting(), programs.variants.length)
+    for (const program of handed) made.add(program)
+    t.is('and once all are', scene.waiting(), 0)
+    t.is('programs handed to the driver by the asking', handed.length - own, programs.variants.length)
+  })
+
+  law('A setting the viewer moves waits for its programs by itself: those that need none are laid at once, and the one that does stands as it stood until they are there', t => {
+    const plan = planFilm(filmOf())
+    const built = filmPrograms(plan)
+    const lay = (values, laid = {}) => JSON.stringify(layableNow(plan, values, laid, built))
+    t.is('a brightness beside a neighbour star turned on', lay({ starsBrightness: 2, donor: 1 }), JSON.stringify({ starsBrightness: 2 }))
+    t.is('a neighbour star made brighter while it stands', JSON.stringify(layableNow(plan, { donor: 0.7 }, { donor: 0.4 }, filmPrograms(plan, { donor: 1 }))), JSON.stringify({ donor: 0.7 }))
+    const system = m.star_system.starSystemText(STAR)
+    t.is('a brightness beside a star system given', lay({ starsBrightness: 2, starSystem: system }), JSON.stringify({ starsBrightness: 2 }))
+    const heavier = m.star_system.starSystemText([{ ...STAR[0], mass: 0.5 }])
+    t.is('a body made heavier while its system stands', JSON.stringify(layableNow(plan, { starSystem: heavier }, { starSystem: system }, filmPrograms(plan, { starSystem: system }))), JSON.stringify({ starSystem: heavier }))
+    // The clock tells with the star's mass, its energy and its gas together whether the shock is old
+    const blown = planFilm(filmOf({ supernova: 1, blast: 3 }))
+    const young = filmPrograms(blown)
+    t.is('a blast\'s clock moved while it is young', JSON.stringify(layableNow(blown, { blast: 4, starsBrightness: 2 }, { blast: 3 }, young)), JSON.stringify({ blast: 4, starsBrightness: 2 }))
+    t.is('and moved on to an old shock, beside a brightness', JSON.stringify(layableNow(blown, { blast: 16, starsBrightness: 2 }, { blast: 4 }, young)), JSON.stringify({ blast: 4, starsBrightness: 2 }))
+    t.is('parts the old shock adds', text(partsOf(filmPrograms(blown, { blast: 16 })).filter(name => !young.parts.includes(name))), 'supernovaThreads')
+    t.is('programs a neighbour star lacks', programsLacking(filmPrograms(plan, { donor: 1 }), built), true)
+    t.is('programs a brightness lacks', programsLacking(filmPrograms(plan, { starsBrightness: 2 }), built), false)
+  })
+}

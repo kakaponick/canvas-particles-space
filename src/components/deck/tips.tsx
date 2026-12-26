@@ -6,8 +6,11 @@ import { createPortal } from 'react-dom'
 // holds the keyboard's focus, and for a moment after a finger's long press, which then presses nothing. One
 // element for the page, mounted once; it reads the control it is shown for, so no control builds a tip
 
-// The controls that are marks: the bar's tools, a card's own buttons, the cluster over the scene
-const TIPPED = '[data-deck-bar] button[title], [data-card] > header button[title], [data-scene-nav] button[title]'
+// The marks of a film's timeline, whose titles name them; their names say which keyframe or lane they act on as well
+const DOCK_MARK = '[data-dock-mark]'
+// The controls that are marks: the bar's tools, a card's own buttons, a preset row's acts, the cluster over the scene,
+// the timeline's
+const TIPPED = `[data-deck-bar] button[title], [data-card] > header button[title], [data-preset-acts] button[title], [data-scene-nav] button[title], ${DOCK_MARK}`
 const LONG_PRESS_MS = 500
 const LONG_PRESS_SLOP = 8
 // How long a finger's tip stays after the finger lifts, ms
@@ -34,7 +37,7 @@ const tipOf = (control: Element): Tip | null => {
   // A control whose menu stands open under it: the menu is what it says
   if (control.getAttribute('aria-expanded') === 'true' && control.getAttribute('aria-haspopup') !== null) return null
   const title = control.getAttribute('title') ?? ''
-  const named = (control.textContent ?? '').trim() === '' ? (control.getAttribute('aria-label') ?? '').split(/[,:.]/)[0].trim() : ''
+  const named = (control.textContent ?? '').trim() === '' && !control.matches(DOCK_MARK) ? (control.getAttribute('aria-label') ?? '').split(/[,:.]/)[0].trim() : ''
   // One of the two may say the other already ('Enter fullscreen', 'Fullscreen'): the longer alone
   const [name, said] = [named.toLowerCase(), title.toLowerCase()]
   const text = !named || said.includes(name) ? title : name.includes(said) ? named : `${named}\n${title}`
@@ -106,9 +109,13 @@ function Tips () {
       event.preventDefault()
       event.stopPropagation()
     }
-    // A finger's long press on a control asks the browser for its own menu, which has nothing for a button
+    // A finger's long press on a control asks the browser for its own menu, which has nothing for a button; and a mark of
+    // the timeline stands on a lane, whose menu would open over what the press asked for
     const handleContextMenu = (event: MouseEvent) => {
-      if ((press || swallow) && (event.target as Element).closest(TIPPED)) event.preventDefault()
+      const control = press || swallow ? (event.target as Element).closest(TIPPED) : null
+      if (!control) return
+      event.preventDefault()
+      if (control.matches(DOCK_MARK)) event.stopPropagation()
     }
     const handleKeyDown = (event: KeyboardEvent) => {
       swallow = false

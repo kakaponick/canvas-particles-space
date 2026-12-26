@@ -89,8 +89,8 @@ function saveSettings () {
   }
 }
 
-// Runs on every store write, the frame rate readout included, so it only compares values
-function settingsChanged (state: ParticleState, previous: ParticleState) {
+/** Whether a write of the store moved a setting. Runs on every one, the frame rate readout included, so it only compares values */
+export function settingsChanged (state: ParticleState, previous: ParticleState) {
   for (const key of DEVICE_SETTING_KEYS) {
     if (state[key] !== previous[key]) return true
   }
@@ -117,10 +117,19 @@ export function holdForComparison (hold: boolean) {
   compared = hold
 }
 
-// Whether what stands in the store is another's and not the viewer's: the film mode's, a comparison's, or that
-// of a film played in the page's own scene (film_in_scene.ts), which writes it every frame and puts the
-// viewer's back when it stops. A page closed or reloaded under such a film opens with the viewer's own
-const lent = () => held || compared || useFilmStore.getState().inScene
+// A link opened as the page came lays its settings over the viewer's own (setup_share.ts), which stay written down
+// until the viewer changes something; what the link brought is written down from then on
+let linked = false
+let release = () => {}
+export function holdForLink (hold: boolean) {
+  linked = hold
+  if (!hold) release()
+}
+
+// Whether what stands in the store is another's and not the viewer's: the film mode's, a comparison's, a link's not
+// touched yet, or that of a film played in the page's own scene (film_in_scene.ts), which writes it every frame and
+// puts the viewer's back when it stops. A page closed or reloaded under such a film opens with the viewer's own
+const lent = () => held || compared || linked || useFilmStore.getState().inScene
 
 // Applies the stored settings and keeps them up to date; call before the first render
 export function startSettingsPersistence () {
@@ -145,6 +154,7 @@ export function startSettingsPersistence () {
       }
     }, SAVE_DELAY_MS)
   }
+  release = scheduleSave
   // A change made right before leaving the page must not wait for the delay
   const saveNow = () => {
     window.clearTimeout(saveTimer)

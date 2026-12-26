@@ -66,18 +66,24 @@ every texture is on at every draw.
 
 (`docs/render.md`, "The page never waits for a shader".)
 
-- A new program joins `startRendererPrograms`, or, when an effect builds it on first use, starts with the first
-  frame that wants it; a small one (some 30 KB of text at most, done a second after it starts) also in the
-  renderer's `prepare`, which the page calls a few seconds after the scene is up. A render starts them all before
-  its first frame (`waiting`, `startLarge`), in the order the page's defaults first draw them (`VARIANT_ORDER`), but of a telescope's sky
-  (`TELESCOPE_VARIANT`) those its film takes (`expectTelescope`), and a star system's where its film shows one
-  (`expectSystem`).
-- **A new variant** is a part's bit in `compositeVariantSource` and in `composite`'s wanted parts, its sums in
-  `VARIANT_FALLBACK` and its place in `VARIANT_ORDER`, by what the defaults draw first, and,
-  where a film may show it beside a telescope's sky, its setting in `TELESCOPE_BESIDE`, its sums in `telescopeVariants`
-  (`particle_renderer.ts`) and in the list `scripts/lab/shaders.js` gives `expectTelescope`, or a film blocks on its compile; **a new program an effect builds on first use** starts with the frame that wants it and in `startLarge` (or `startSmall`, which `prepare`
-  runs, where it is small), is counted by `waiting`, is taken through `programDone` unless the frame is whole, and
-  is dropped in `dispose`.
+- A new program joins `startRendererPrograms`, or, when an effect builds it on first use, starts with the
+  first frame that wants it; a small one (some 30 KB of text at most, done a second after it starts) also in
+  the renderer's `prepare`, which the page calls a few seconds after the scene is up. A render starts, before
+  its first frame, those its film's frames take (`film_programs.ts`) and no other; a frame that takes one the
+  list has not builds it there and then, which the page stands still for, and says so in the console in
+  development (`tellMissed`).
+- **A new variant** is a part's bit in `compositeVariantSource` and in `compositeVariant` (which `composite`
+  and `film_programs.ts` both ask), its sums in `VARIANT_FALLBACK` and its place in `VARIANT_ORDER`, by what
+  the defaults draw first. In `film_programs.ts` it is its setting in `OPENERS` and its flag in `addPrograms`,
+  under `holeSeen` for what is drawn at the hole and `centreSeen` for what is drawn at the centre, since a
+  frame may show one without the other. Its sum beside a telescope's sky goes into the lists of
+  `scripts/lab/shaders.js` and `scripts/lab/hlsl.js`, or the lab never builds it.
+- **A new program an effect builds on first use** starts with the frame that wants it, is counted by
+  `waiting`, is taken through `programDone` unless the frame is whole, and is dropped in `dispose`. It joins
+  the film's list by its part and count in `PROGRAM_PARTS`, its condition in `frameParts`, its start in
+  `partStart`, its setting in `OPENERS` (numbers that only together tell it, as a blast's age, are sampled a
+  frame: `BLAST_KEYS`) and its line in `addPrograms`. A film of
+  `scripts/laws/film_programs.mjs` that turns it on half way holds that the list has it.
 - **A shader several draws share charges every one of them for what it carries**: a varying costs from the corner on
   whether a pixel reads it or not, flat or smooth, and a solve one pass runs holds back every other vertex of its
   program. So what joins a shared shader is timed in a draw that does not use it (the lattice, the traced disc's map,

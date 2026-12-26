@@ -1,6 +1,8 @@
 import { create } from 'zustand'
+import { mergedBenches, mergedDeck, type Benches } from '../lib/deck_merge'
 import type { SimulationPreset } from '../lib/simulation_presets'
 import { BUILT_IN_PRESETS, DEFAULT_PRESET_ID, usePresetStore } from './preset_store'
+import { markUsed } from './scene_pointer_store'
 import { rowKindOf } from './setting_changes'
 
 // The deck as its user arranged it: the cards kept open and where each stands, the settings pinned to the
@@ -155,9 +157,6 @@ const STORAGE_KEY = 'deck-v1'
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const strings = (value: unknown) => Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
 
-// The settings of each preset's Bench, by the preset's id
-export type Benches = Readonly<Record<string, readonly string[]>>
-
 /** A Bench read from storage or a file: a setting a later version renamed or took out leaves it */
 export const readBench = (stored: unknown): readonly string[] => [...new Set(strings(stored))].filter(key => rowKindOf(key) !== null)
 
@@ -234,13 +233,34 @@ function read () {
   }
 }
 
+type StoredDeck = Pick<WorkspaceState, 'open' | 'places' | 'benches' | 'folded' | 'hand'>
+
+// The deck as this page and the storage last had it alike: what this page changed since is what a write changes
+// there, and what another page of this browser wrote stays. The Benches come in from there too; the cards, the
+// folds and the hand stay on this page as its user has them
+let alike: StoredDeck | null = null
+
 function write (state: WorkspaceState) {
   const { open, places, benches, folded, hand } = state
+  const own: StoredDeck = { open, places, benches, folded, hand }
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ open, places, benches, folded, hand }))
+    const next = window.localStorage.getItem(STORAGE_KEY) === null ? own : mergedDeck(alike ?? own, own, partsOf(read()))
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    alike = { ...own, benches: next.benches }
+    takeBenches(next.benches)
   } catch {
     // Storage blocked: the deck holds until the page reloads
   }
+}
+
+const partsOf = ({ open, places, benches, folded, hand }: StoredDeck): StoredDeck => ({ open, places, benches, folded, hand })
+
+// Puts the Benches of every page in this one's, the one that stands included
+function takeBenches (benches: Benches) {
+  const { benches: before, benchOf, pinned } = useWorkspace.getState()
+  if (JSON.stringify(benches) === JSON.stringify(before)) return
+  const standing = benches[benchOf] ?? []
+  useWorkspace.setState({ benches, ...(JSON.stringify(standing) === JSON.stringify(pinned) ? {} : { pinned: standing }) })
 }
 
 export const useWorkspace = create<WorkspaceState>((set, get) => {
@@ -252,6 +272,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
   const bench = (pinned: readonly string[], benchBefore: readonly string[] = []) =>
     save({ pinned, benchBefore, benches: withBench(get().benches, get().benchOf, pinned) })
   const first = typeof window === 'undefined' ? { open: [], places: {}, pinned: [], benches: {}, folded: [], hand: HAND } : read()
+  alike = partsOf(first)
   // What opened each peek, for the focus to go back to: what was named, or what held the focus as it opened. Where that is gone, or nothing held it, the focus goes to the scene, never
   // to the page's start
   const openers: Record<'peek' | 'list', HTMLElement | null> = { peek: null, list: null }
@@ -280,8 +301,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     if (!own || rects.length === 0) return true
     const gap = 8
     const { open, places } = get()
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-    const stacked = (side: Dock) => open.some(entry => entry !== id && places[entry]?.dock === side)
+    const page = getComputedStyle(document.documentElement)
+    const rem = parseFloat(page.fontSize) || 16
+    // Over a film's transport and its timeline, where they stand
+    const floor = window.innerHeight - gap - (parseFloat(page.getPropertyValue('--dock-foot')) || 0)
+    const stacked =(side: Dock) => open.some(entry => entry !== id && places[entry]?.dock === side)
     const from = gap + (stacked('left') ? COLUMN_REM * rem : 0)
     const to = window.innerWidth - gap - (stacked('right') ? COLUMN_REM * rem : 0)
     const covers = (x: number, y: number) => rects.some(rect => x < rect.right && x + own.width > rect.left && y < rect.bottom && y + own.height > rect.top)
@@ -297,7 +321,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     let best: { x: number, y: number, far: number } | null = null
     for (const y of ys) {
       for (const x of xs) {
-        if (x < from || x + own.width > to || y < top || y + own.height > window.innerHeight - gap || covers(x, y) || overHole(x)) continue
+        if (x < from || x + own.width > to || y < top || y + own.height > floor || covers(x, y) || overHole(x)) continue
         const far = Math.abs(x - next.x) + Math.abs(y - next.y)
         if (!best || far < best.far) best = { x, y, far }
       }
@@ -425,7 +449,10 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       save({ places: { ...places, [id]: { ...place, dock: middle < window.innerWidth / 2 ? 'left' : 'right', rolled: false } } })
     },
     setHand: (hand) => save({ hand: { ...get().hand, ...hand } }),
-    setHidden: (hidden) => set({ hidden }),
+    setHidden: (hidden) => {
+      set({ hidden })
+      if (hidden) markUsed('hide')
+    },
     setSheet: (sheet) => set({ sheet }),
     emptyBench: () => {
       const { pinned } = get()
@@ -464,6 +491,17 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
   }
 })
 
+// Another page of this browser wrote its deck: the Benches it changed are this one's too
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', ({ key, newValue }) => {
+    if (key !== STORAGE_KEY || newValue === null || alike === null) return
+    const { benches } = read()
+    const next = mergedBenches(alike.benches, useWorkspace.getState().benches, benches)
+    alike = { ...alike, benches }
+    takeBenches(next)
+  })
+}
+
 /** The preset whose Bench was touched last and holds something, beside the one in use: what an empty Bench offers */
 export function lastBench ({ benches, benchOf }: Pick<WorkspaceState, 'benches' | 'benchOf'>): Readonly<SimulationPreset> | null {
   const presets = [...BUILT_IN_PRESETS, ...usePresetStore.getState().presets]
@@ -479,6 +517,14 @@ export function giveBench (id: string, keys: readonly string[]) {
   const state = useWorkspace.getState()
   if (id === state.benchOf) return state.layBench(keys)
   useWorkspace.setState({ benches: { [id]: keys, ...state.benches } })
+  write(useWorkspace.getState())
+}
+
+/** Puts a preset's Bench as a step had it (setting_history.ts); none takes its entry away */
+export function putBench (id: string, keys: readonly string[] | undefined) {
+  const { benches, benchOf } = useWorkspace.getState()
+  const rest = Object.fromEntries(Object.entries(benches).filter(([of]) => of !== id))
+  useWorkspace.setState({ benches: keys ? { ...rest, [id]: keys } : rest, ...(id === benchOf ? { pinned: keys ?? [], benchBefore: [] } : {}) })
   write(useWorkspace.getState())
 }
 
@@ -505,6 +551,9 @@ export function startBenches () {
     // Saved in this very change: its entry is new, or written anew
     const saved = state.presets.find(preset => preset.id === id)
     const taken = saved !== undefined && id !== benchOf && !previous.presets.includes(saved)
+    // Another page's preset came or was written: this one's deck stands as it stood, and writes nothing over
+    // that page's
+    if (id === benchOf && Object.keys(kept).length === Object.keys(benches).length) return
     const own = taken ? pinned : kept[id] ?? []
     useWorkspace.setState({
       benches: taken ? withBench(kept, id, pinned) : kept,
@@ -520,7 +569,8 @@ export const cardShown = ({ peek, list, open }: WorkspaceState, id: CardId) => p
 /**
  * Opens the card of controls, or puts it away: the question mark, the bar's button, the scene's menu, the line of
  * hints. It opens at the left, whatever opened it, clear of the hole and of the view's controls it speaks of;
- * a deck put away comes back with it
+ * a deck put away comes back with it. The scene keeps or takes the focus, so the key just read works, and Escape
+ * closes the card from there; opened by the bar's button, or while a film stands over the scene, the card takes it
  */
 export function toggleControls (from: HTMLElement | null = null) {
   const state = useWorkspace.getState()
@@ -529,7 +579,9 @@ export function toggleControls (from: HTMLElement | null = null) {
     state.close(CONTROLS_CARD)
     return
   }
-  state.show(CONTROLS_CARD, undefined, from)
+  const scene = from?.closest('[data-deck-bar]') ? null : document.querySelector<HTMLElement>('canvas[role="application"][tabindex="0"]')
+  scene?.focus({ preventScroll: true })
+  state.show(CONTROLS_CARD, undefined, scene ?? from)
 }
 
 // The type a carried setting travels under, from a row's grip to the Bench

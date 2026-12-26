@@ -1,5 +1,5 @@
 import {
-  ATTRIBUTE_LOCATIONS, createProgram, finishProgram, startProgram, programDone, dropProgram, webgl2Context, type ProgramBuild
+  ATTRIBUTE_LOCATIONS, finishProgram, startProgram, programDone, dropProgram, webgl2Context, type ProgramBuild
 } from './gl_program'
 import {
   RIDE_ROWS
@@ -52,9 +52,9 @@ import { createClusterHand } from './star_cluster_pass'
 import { NEBULA_LAID } from './nebula'
 import { NEBULA_GAIN } from './composite_sky'
 import { createScreenPass, type SmaaTables } from './screen_pass'
-import { createSupernovaPass, startSupernovaPrograms, supernovaReady, type SupernovaPass, type SupernovaPrograms } from './supernova_pass'
+import { createSupernovaPass, startSupernovaPart, startSupernovaPrograms, supernovaReady, type SupernovaPart, type SupernovaPass, type SupernovaPrograms } from './supernova_pass'
 import type { BlastDust } from './blast_dust'
-import type { SupernovaLaid, SupernovaView } from './supernova'
+import { hazeShown, threadsShown, type SupernovaLaid, type SupernovaView } from './supernova'
 import { createDonorPass, startDonorPrograms, type DonorPass, type DonorPrograms } from './donor_pass'
 import type { DonorLaid } from './donor'
 import type { SunFrame } from './sun'
@@ -215,24 +215,80 @@ export function copyFrameSettings (frame: FrameInput, state: FrameCopied) {
 }
 
 /**
- * The parts of the composite (its variants without TELESCOPE_VARIANT) a film may show beside a telescope's sky, by the
- * settings it ever opens (`opens`, whether a key is on at any second): each sum of them stands in its frames at some moment.
- * None where no frame has a telescope.
+ * The programs an effect builds the first time it is drawn, but the composite's variants and the step's: each part by its
+ * name, with how many programs it is made of (scripts/laws/film_programs.mjs holds the counts). `supernova` is what a blast
+ * and the dust in space both take (PARTS of supernova_pass.ts, the body), `supernovaHaze`, `supernovaThreads` and
+ * `supernovaDust` its other parts. `flows` is the flows' strokes with the pass that times and cuts them, `disc` their
+ * strokes on the traced disc's map, which takes that pass too;`echoTable` a still pair's table and `echoSheet` a moving one's, both its passes and its light front's two;
+ * `system` a star system's passes, with the field's strokes under its bodies' depth.
+ * Which of them a frame takes is frameParts, and which a film's frames may, film_programs.ts.
  */
-export const TELESCOPE_BESIDE = ['starTelescope', 'blast', 'supernova', 'dustVolume', 'donor', 'sun', 'flowTrace', 'neutronStar', 'companionSize', 'cameraFall'] as const
-export function telescopeVariants (opens: (key: typeof TELESCOPE_BESIDE[number]) => boolean): number[] {
-  if (!opens('starTelescope')) return []
-  const echo = opens('blast') || opens('supernova')
-  const parts = [0]
-  const add = (bit: number, beside: (sum: number) => boolean = () => true) => { for (const sum of [...parts]) if (beside(sum)) parts.push(sum + bit) }
-  if (opens('flowTrace')) add(1)
-  if (opens('neutronStar')) add(2)
-  if (echo) add(4)
-  if (echo && opens('companionSize')) add(8, sum => (sum & 4) > 0)
-  // A supernova's layers, which a remnant's dust, a neighbour star and a star seen near are drawn into too
-  if (opens('supernova') || opens('dustVolume') || opens('donor') || opens('sun')) parts.push(...parts.filter(sum => (sum & 25) === 0).map(sum => SUPERNOVA_VARIANT + sum))
-  if (opens('cameraFall')) parts.push(FALLING_VARIANT)
-  return parts
+export const PROGRAM_PARTS = {
+  nebula: 2, galaxy: 6, cluster: 4, supernova: 5, supernovaHaze: 2, supernovaThreads: 2, supernovaDust: 4, donor: 2, sun: 8, flows: 2, disc: 1, echoTable: 1, echoSheet: 4,
+  photons: 1, beams: 1, fieldRing: 1, marks: 1, orbitFramed: 1, system: 3
+} as const
+export type ProgramPart = keyof typeof PROGRAM_PARTS
+const PART_NAMES = Object.keys(PROGRAM_PARTS) as ProgramPart[]
+// Each part's bit in a frame's sum of them
+const PART = Object.fromEntries(PART_NAMES.map((name, index) => [name, 1 << index])) as Record<ProgramPart, number>
+
+/** What a film's frames are drawn with beside the programs every scene has: the parts, the composite's variants and the step's (step_gates.ts) */
+export interface FilmPrograms {
+  readonly parts: readonly ProgramPart[]
+  readonly variants: readonly number[]
+  readonly steps: readonly number[]
+}
+
+/**
+ * The composite's variants but those with a telescope's sky, in the order the page's defaults first draw them: the echo
+ * (the opening's blast lights the dust), the traced disc and the star, then those of more parts, those with the echo
+ * first. A lab, which has no film, has them all built
+ */
+export const VARIANT_ORDER: readonly number[] = [
+  4, SUPERNOVA_VARIANT + 4, SUPERNOVA_VARIANT, SUPERNOVA_VARIANT + 2, SUPERNOVA_VARIANT + 6, 1, 2, 5, 6, 7, 3, 12, 13, 14, 15, FALLING_VARIANT
+]
+
+/** The parts a frame is drawn with, the sum of their bits, by the numbers the scene laid it in; allocates nothing */
+function frameParts (frame: FrameInput): number {
+  const c = frame.composite
+  let sum = (c.nebula > 0 ? PART.nebula : 0) | (frame.galaxy.brightness > 0 ? PART.galaxy : 0) | (frame.cluster.brightness > 0 ? PART.cluster : 0)
+  // A camera falling into the hole sees none of what stands in it (FALLING_VARIANT)
+  if (!(c.fallU > 0)) {
+    const { look, frame: blast } = frame.supernova
+    if (blast.stage !== 0 || frame.dust.on !== 0) sum |= PART.supernova
+    if (hazeShown(look, blast)) sum |= PART.supernovaHaze
+    if (threadsShown(look, blast)) sum |= PART.supernovaThreads
+    if (frame.dust.on !== 0) sum |= PART.supernovaDust
+    if (frame.donor.on !== 0) sum |= PART.donor
+    if (frame.sun.look.sun > 0) sum |= PART.sun
+  }
+  for (let slot = 0; slot < frame.flows.length; slot++) {
+    if (frame.flows[slot].brightness > 0 && frame.flows[slot].count > 0) sum |= PART.flows
+  }
+  if ((sum & PART.flows) > 0 && c.discShare > 0) sum |= PART.disc
+  if (c.echo > 0 && c.echoPair > 0 && c.echoTraced > 0) sum |= c.echoMoving > 0 ? PART.echoSheet : PART.echoTable
+  if (frame.grid.throat > 0) {
+    if (frame.photons.brightness > 0 && frame.photons.count > 0) sum |= PART.photons
+    if (frame.beams.brightness > 0) sum |= PART.beams
+    if (frame.fieldRing.brightness > 0) sum |= PART.fieldRing
+    if (frame.marks.count > 0) sum |= PART.marks
+  }
+  if (frame.orbitCount > 0 && frame.orbitFramed) sum |= PART.orbitFramed
+  // A falling camera's frame takes them too, though its picture shows no body (system_pass.ts)
+  if (frame.system.shown > 0) sum |= PART.system
+  return sum
+}
+
+/**
+ * The variant of the composite a frame wants, by what it shows: a telescope's sky, a camera falling into the hole, the
+ * layers a supernova, its dust, a neighbour star or a star seen near is drawn into, the traced disc, the neutron star,
+ * the echo and its pair in motion. The one home of which stand together: a frame asks it (composite) and so does a
+ * film's list (film_programs.ts). A falling camera's stands alone, and beside the layers there is no traced disc and no
+ * moving pair: wanted, they would be waited for in every frame
+ */
+export function compositeVariant (telescope: boolean, falls: boolean, layers: boolean, disc: boolean, star: boolean, echo: boolean, moving: boolean): number {
+  const parts = (star ? 2 : 0) + (echo ? 4 : 0)
+  return (telescope ? TELESCOPE_VARIANT : 0) + (falls ? FALLING_VARIANT : layers ? SUPERNOVA_VARIANT + parts : parts + (disc ? 1 : 0) + (echo && moving ? 8 : 0))
 }
 
 // Every length here is in CSS pixels; the renderer scales to device pixels
@@ -790,12 +846,9 @@ export interface ParticleRenderer {
   // How many programs a frame drawn whole may take that the driver still compiles, every one of them started by
   // the call: a film's render asks until it is 0 before its first frame, so no frame of it waits for the driver
   waiting: () => number
-  // The variants of the field's step (step_gates.ts) a film's frames take, which waiting then starts and counts
-  expectSteps: (gates: readonly number[]) => void
-  // The parts of the composite a film's frames may show beside a telescope's sky (telescopeVariants), started the same way
-  expectTelescope: (parts: readonly number[]) => void
-  // Whether a film's frames show a star system, whose passes' programs waiting then starts and counts
-  expectSystem: (shown: boolean) => void
+  // The programs a film's frames take (film_programs.ts), which waiting then starts and counts, and no other: before it
+  // is told, and for a lab, every one there is. Told anew, it starts those it has not
+  expect: (programs: FilmPrograms) => void
   // From now on every frame is drawn whole, waiting for the program of a part it shows that the driver still
   // compiles (a film's render, the labs); the page's frame leaves such a part out until the driver has it
   drawWhole: () => void
@@ -1045,6 +1098,17 @@ export function rendererProgramsDone (gl: WebGL2RenderingContext, programs: Rend
   return true
 }
 
+// How many programs every renderer is made of
+export const rendererProgramsTotal = (programs: RendererPrograms) => rendererBuilds(programs).filter(build => build !== null).length
+
+/** How many programs a film's frames take beside them, `first` the variant of the step the renderer is made with */
+export function filmProgramsTotal (programs: FilmPrograms, first: number) {
+  let total = programs.variants.length + programs.steps.filter(gates => gates !== first).length
+  for (const part of programs.parts) total += PROGRAM_PARTS[part]
+  // The disc's map and the flows' strokes share the pass that cuts them (PROGRAM_PARTS)
+  return total
+}
+
 // How many of the renderer's programs the driver has finished, and of how many, for the line the page shows
 // while it waits (scene_loading.tsx). Without KHR_parallel_shader_compile every one reads finished
 export function rendererProgramsCount (gl: WebGL2RenderingContext, programs: RendererPrograms) {
@@ -1054,14 +1118,35 @@ export function rendererProgramsCount (gl: WebGL2RenderingContext, programs: Ren
   return { done, total: builds.length }
 }
 
-// Throws started programs away without waiting for them: a scene closed before its renderer was made
-export function dropRendererPrograms (gl: WebGL2RenderingContext, programs: RendererPrograms) {
-  const { field, shape, stepGates, ...own } = programs
-  void stepGates
-  for (const build of [...Object.values(own), ...Object.values(field), ...Object.values(shape)]) dropProgram(gl, build)
+/**
+ * The composite's variants of a film's frames, by their number, handed to the driver beside the renderer's own programs,
+ * which the renderer takes over once it is made: the plain composite's compile holds the renderer half a minute on
+ * Direct3D, and a variant that began after it took as long again
+ */
+export type VariantBuilds = Map<number, ProgramBuild | null>
+const startVariantProgram = (gl: WebGL2RenderingContext, variant: number) =>
+  startProgram(gl, compositeVariantVertex(variant), compositeVariantSource(variant), { a_position: ATTRIBUTE_LOCATIONS.position })
+export function startVariantsAhead (gl: WebGL2RenderingContext, ahead: VariantBuilds, variants: readonly number[]) {
+  for (const variant of variants) if (!ahead.has(variant)) ahead.set(variant, startVariantProgram(gl, variant))
+}
+// How many of them the driver has made
+export function variantsDone (gl: WebGL2RenderingContext, ahead: VariantBuilds) {
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  let done = 0
+  for (const build of ahead.values()) if (programDone(gl, build, parallel)) done++
+  return done
 }
 
-export function createParticleRenderer (gl: WebGL2RenderingContext, built: RendererPrograms = startRendererPrograms(gl)): ParticleRenderer | null {
+// Throws started programs away without waiting for them: a scene closed before its renderer was made
+export function dropRendererPrograms (gl: WebGL2RenderingContext, programs: RendererPrograms, ahead: VariantBuilds) {
+  const { field, shape, stepGates, ...own } = programs
+  void stepGates
+  for (const build of [...Object.values(own), ...Object.values(field), ...Object.values(shape), ...ahead.values()]) dropProgram(gl, build)
+}
+
+export function createParticleRenderer (
+  gl: WebGL2RenderingContext, built: RendererPrograms = startRendererPrograms(gl), ahead: VariantBuilds = new Map()
+): ParticleRenderer | null {
   const position = { a_position: ATTRIBUTE_LOCATIONS.position }
   const fadeProgram = finishProgram(gl, built.fade)
   const particleProgram = finishProgram(gl, built.particle)
@@ -1333,9 +1418,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // together: each a program of its own so that every other frame runs the pass without them, built the first
   // time it is needed, its uniforms keeping their own last values. A variant is the sum of its parts: 1 the
   // disc, 2 the star, 4 the echo, 8 the echo's pair moving or spinning, which only a variant with the echo
-  // takes; 0 is compositeProgram. The first frame that wants one starts it (a render's, all of them before its
-  // first frame: waiting); on the page a part turned on is left out of the frame until the driver has its variant
-  // (variantComposite). FALLING_VARIANT stands apart, wanted alone
+  // takes; 0 is compositeProgram. The first frame that wants one starts it (a film's are started before its
+  // first frame, those its frames want: waiting); on the page a part turned on is left out of the frame until the
+  // driver has its variant (variantComposite). FALLING_VARIANT stands apart, wanted alone
   // The parts a variant keeps, most first, when the one wanted does not build or is not compiled yet
   // A supernova's part (SUPERNOVA_VARIANT), which a neighbour star's layers take too, is built beside the neutron star,
   // the echo and both: a traced disc or a pair's motion asked for with it is left out
@@ -1345,22 +1430,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     ...VARIANT_FALLBACK.slice(0, 5).map(parts => TELESCOPE_VARIANT + parts), ...VARIANT_FALLBACK.slice(1, 5),
     ...VARIANT_FALLBACK.slice(5).map(parts => TELESCOPE_VARIANT + parts), TELESCOPE_VARIANT, ...VARIANT_FALLBACK
   ]
-  // The variants a render starts before its first frame (startLarge), in the order the page's defaults first
-  // draw them: the echo (the opening's blast lights the dust), the traced disc and the star, then those of more
-  // parts, those with the echo first
-  const VARIANT_ORDER = [4, SUPERNOVA_VARIANT + 4, SUPERNOVA_VARIANT, SUPERNOVA_VARIANT + 2, SUPERNOVA_VARIANT + 6, 1, 2, 5, 6, 7, 3, 12, 13, 14, 15, FALLING_VARIANT] as const
-  // and each of them, and none, with the sky a telescope photographs (TELESCOPE_VARIANT), which a render starts only for
-  // the parts its film can show with one (expectTelescope), and the page with the first frame that wants it
+  // The variants there are: VARIANT_ORDER's, and each of them, and none, with the sky a telescope photographs
+  // (TELESCOPE_VARIANT). A film's render starts those its frames show (expect), and the page the one a frame wants
   const VARIANTS = TELESCOPE_VARIANT + SUPERNOVA_VARIANT + 7
   // A variant there is: every sum of the parts but the moving pair's without the echo
   const partsStand = (variant: number) => (variant >= SUPERNOVA_VARIANT && (variant & 25) === 0) || (variant > 0 && variant <= FALLING_VARIANT && ((variant & 8) === 0 || (variant & 4) > 0))
   const variantStands = (variant: number) => variant >= TELESCOPE_VARIANT ? variant === TELESCOPE_VARIANT || partsStand(variant - TELESCOPE_VARIANT) : partsStand(variant)
-  const VARIANT_SOURCES = Array.from({ length: VARIANTS }, (_, variant) => variantStands(variant) ? compositeVariantSource(variant) : '')
   const variantPrograms: (WebGLProgram | null)[] = Array.from({ length: VARIANTS }, (_, variant) => variant > 0 ? null : compositeProgram)
   const variantUniforms: (typeof compositeUniforms | null)[] = Array.from({ length: VARIANTS }, (_, variant) => variant > 0 ? null : compositeUniforms)
   const variantFailed = Array.from({ length: VARIANTS }, () => false)
   // A variant's program while the driver compiles it (the first frame that wants it, or a render's waiting)
-  const variantBuilds: (ProgramBuild | null)[] = Array.from({ length: VARIANTS }, () => null)
+  const variantBuilds: (ProgramBuild | null)[] = Array.from({ length: VARIANTS }, (_, variant) => ahead.get(variant) ?? null)
   // How the driver is asked whether a program is compiled (programDone); null where it cannot be
   const parallelCompile = gl.getExtension('KHR_parallel_shader_compile')
   // 1 once every frame is to be drawn whole (drawWhole: a film's render), a frame then waiting for the program
@@ -1689,14 +1769,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // when it started it
   function startVariant (variant: number) {
     if (!variantStands(variant) || variantPrograms[variant] || variantBuilds[variant] || variantFailed[variant]) return false
-    variantBuilds[variant] = startProgram(gl, compositeVariantVertex(variant), VARIANT_SOURCES[variant], position)
+    variantBuilds[variant] = startVariantProgram(gl, variant)
     if (!variantBuilds[variant]) variantFailed[variant] = true
     return !variantFailed[variant]
   }
   // Hands the driver the small programs an effect builds the first time it is on (the still pair's echo table,
   // the photons', the marks', the trails' brightest), so they compile on its threads while the scene runs and
   // that effect's first frames find them: each of 14 to 29 KB of text, done a second after it is started on the
-  // RTX 3070. The large ones start with the first frame that wants them (startLarge), never on speculation: a
+  // RTX 3070. The large ones start with the first frame that wants them, or a film's wait (partStart), never on speculation: a
   // page closed, reloaded or left while the driver still compiles a program holds every tab of the browser till
   // that compile ends, as the GPU process waits for it to let the context go, and the composite's variants (316
   // KB of text each, still compiling 15 s after they started) held a reload 17.4 s, the past's step (511 KB, some
@@ -1709,46 +1789,75 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     return true
   }
   function startSmall () {
-    if (!nebulaBuilds && !nebulaMaps && !nebulaFailed) nebulaBuilds = startNebulaPrograms(gl)
+    startNebula()
     galaxy.start()
-    if (!echoTableBuild && echoTableProgram === undefined) echoTableBuild = startProgram(gl, compositeVertexShaderSource, echoTableFragmentShaderSource, position)
+    startEchoTable()
     if (photonBuilds.length === 0 && photonDrawersLeft() === 3) {
       const build = startPhotonProgram(gl)
       if (build) photonBuilds.push(build)
     }
-    if (!marksBuild && marksDrawer === undefined) marksBuild = startMarksProgram(gl)
+    startMarks()
     // The pass that finds the trails' brightest light, for a paused film's tail (a film's scene starts it itself)
     startBrightest()
   }
-  // The large programs an effect builds on first use, every one, for a render whose frames are drawn whole
-  // (waiting): the composite's variants, the moving pair's sheet table and its light front, and the orbits'
-  // program round a spin. The step of the newborn's past is not among them: a past long enough to pay for its
-  // compile starts it (startPast in field_feedback.ts), and nothing waits for it
-  function startLarge () {
-    if (!supernovaBuilds && !supernovaPass && !supernovaFailed) supernovaBuilds = startSupernovaPrograms(gl)
-    if (!donorBuilds && !donorPass && !donorFailed) donorBuilds = startDonorPrograms(gl)
-    sun.start()
-    cluster.start()
-    for (const variant of VARIANT_ORDER) startVariant(variant)
-    for (const parts of telescopeParts) startVariant(TELESCOPE_VARIANT + parts)
-    startOrbitFramed()
-    for (const one of flowPrograms) startFlow(one)
-    for (let pass = 0; pass < 2; pass++) {
-      if (!echoSheetBuilds[pass] && echoSheetPrograms[pass] === undefined) {
-        echoSheetBuilds[pass] = startProgram(gl, compositeVertexShaderSource, ECHO_SHEET_SOURCES[pass], position)
+  function startNebula () {
+    if (!nebulaBuilds && !nebulaMaps && !nebulaFailed) nebulaBuilds = startNebulaPrograms(gl)
+  }
+  function startEchoTable () {
+    if (!echoTableBuild && echoTableProgram === undefined) echoTableBuild = startProgram(gl, compositeVertexShaderSource, echoTableFragmentShaderSource, position)
+  }
+  function startMarks () {
+    if (!marksBuild && marksDrawer === undefined) marksBuild = startMarksProgram(gl)
+  }
+  function startSupernova (part: SupernovaPart) {
+    if (supernovaPass) supernovaPass.start(part)
+    else if (!supernovaFailed) startSupernovaPart(gl, supernovaBuilds ??= {}, part)
+  }
+  // Starts a part's programs unless they are built, compiling or failed (waiting). The photons' drawers each take a
+  // program of their own from those started, so waiting starts as many as the parts not yet drawn
+  const partStart: Record<ProgramPart, () => void> = {
+    nebula: startNebula,
+    galaxy: galaxy.start,
+    cluster: cluster.start,
+    supernova: () => startSupernova('body'),
+    supernovaHaze: () => startSupernova('haze'),
+    supernovaThreads: () => startSupernova('threads'),
+    supernovaDust: () => startSupernova('dust'),
+    donor: () => { if (!donorBuilds && !donorPass && !donorFailed) donorBuilds = startDonorPrograms(gl) },
+    sun: sun.start,
+    flows: () => { startFlow(flowStrokes); startFlow(flowCut) },
+    disc: () => { startFlow(flowOnMap); startFlow(flowCut) },
+    echoTable: startEchoTable,
+    echoSheet: () => {
+      for (let pass = 0; pass < 2; pass++) {
+        if (!echoSheetBuilds[pass] && echoSheetPrograms[pass] === undefined) {
+          echoSheetBuilds[pass] = startProgram(gl, compositeVertexShaderSource, ECHO_SHEET_SOURCES[pass], position)
+        }
       }
-    }
-    startEchoFront()
+      startEchoFront()
+    },
+    photons: () => {},
+    beams: () => {},
+    fieldRing: () => {},
+    marks: startMarks,
+    orbitFramed: startOrbitFramed,
+    system: () => system.start()
   }
   // How many programs a frame drawn whole may take that the driver still compiles, every one of them started
-  // first: the small and the large, and a photons' program for each of their drawers not yet made. A film's
-  // render waits, asking again, until this is 0 before its first frame, so no frame of it waits for the driver;
-  // 0 where the driver cannot be asked (no KHR_parallel_shader_compile), or the context is lost
+  // first: those a film's frames take (expect), and with no film every one an effect builds on first use, the small
+  // and the large. A film's render waits, asking again, until this is 0 before its first frame, so no frame of it
+  // waits for the driver; 0 where the driver cannot be asked (no KHR_parallel_shader_compile), or the context is lost.
+  // The step of the newborn's past is not among them: a past long enough to pay for its compile starts it (startPast
+  // in field_feedback.ts), and nothing waits for it; nor, for a film, the trails' brightest (startBrightest)
   function waiting () {
     if (!parallelCompile || gl.isContextLost()) return 0
-    startSmall()
-    startLarge()
-    for (let left = photonDrawersLeft() - photonBuilds.length; left > 0; left--) {
+    if (!expected) startSmall()
+    const parts = expected?.parts ?? PART_NAMES
+    for (const part of parts) partStart[part]()
+    for (const variant of expected?.variants ?? VARIANT_ORDER) startVariant(variant)
+    const drawers = (photonDrawer === undefined && parts.includes('photons') ? 1 : 0) + (beamDrawer === undefined && parts.includes('beams') ? 1 : 0) +
+      (ringDrawer === undefined && parts.includes('fieldRing') ? 1 : 0)
+    for (let left = drawers - photonBuilds.length; left > 0; left--) {
       const build = startPhotonProgram(gl)
       if (build) photonBuilds.push(build)
     }
@@ -1761,23 +1870,28 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     for (const build of echoSheetBuilds) count(build)
     for (const { build } of flowPrograms) count(build)
     for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, echoFrontMarchBuild, echoFrontScatterBuild, nebulaBuilds?.reach ?? null, nebulaBuilds?.sky ?? null, ...Object.values(supernovaBuilds ?? {}), ...Object.values(donorBuilds ?? {})]) count(build)
-    // and the variants of the field's step its frames take (expectSteps)
-    if (systemExpected) system.start()
-    return left + (supernovaPass?.waiting() ?? 0) + galaxy.waiting() + cluster.waiting() + sun.waiting() + system.waiting() + field.waiting(stepsExpected)
+    // and the variants of the field's step its frames take
+    return left + (supernovaPass?.waiting() ?? 0) + galaxy.waiting() + cluster.waiting() + sun.waiting() + system.waiting() + field.waiting(expected?.steps ?? [])
   }
-  // The variants of the field's step a film's frames take (step_gates.ts), which waiting starts and counts
-  let stepsExpected: readonly number[] = []
-  function expectSteps (gates: readonly number[]) {
-    stepsExpected = gates
+  // The programs a film's frames take (film_programs.ts), which waiting starts and counts; null while no film is told of
+  let expected: FilmPrograms | null = null
+  let expectedParts = 0
+  function expect (programs: FilmPrograms) {
+    expected = programs
+    expectedParts = 0
+    for (const part of programs.parts) expectedParts |= PART[part]
   }
-  // The parts of the composite a film's frames may show beside a telescope's sky (telescopeVariants), which waiting starts
-  let telescopeParts: readonly number[] = []
-  function expectTelescope (parts: readonly number[]) {
-    telescopeParts = parts
+  // A film's frame that takes a program its film's list has not (film_programs.ts) builds it there and then, whole, and
+  // holds the page for the driver: said once for each, in development
+  const missed = new Set<string>()
+  function tellMissed (what: string) {
+    if (missed.has(what)) return
+    missed.add(what)
+    console.warn(`A film's frame took ${what}, which its list of programs has not (film_programs.ts): the page waited for the driver`)
   }
-  let systemExpected = false
-  function expectSystem (shown: boolean) {
-    systemExpected = shown
+  function tellMissedParts (parts: number, gates: number) {
+    for (const part of PART_NAMES) if ((parts & ~expectedParts & PART[part]) !== 0) tellMissed(`the programs of "${part}"`)
+    if (!expected?.steps.includes(gates)) tellMissed(`the field's step of gates ${gates}`)
   }
   // Every frame from now on drawn whole: a part whose program the driver still compiles is waited for
   function drawWhole () {
@@ -1794,8 +1908,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         if (start && startVariant(variant)) return null
         if (!variantBuilds[variant] || !programDone(gl, variantBuilds[variant], parallelCompile)) return null
       }
-      const build = variantBuilds[variant]
-      const program = build ? finishProgram(gl, build) : createProgram(gl, compositeVariantVertex(variant), VARIANT_SOURCES[variant], position)
+      const program = finishProgram(gl, variantBuilds[variant] ?? startVariantProgram(gl, variant))
       variantBuilds[variant] = null
       if (program) {
         variantPrograms[variant] = program
@@ -3416,8 +3529,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // The nebula's maps brought to the frame's settings (nebula_map.ts), made by the first frame that shows a nebula, whose
   // programs prepare or that frame starts: on the page the sky stands without it while the driver compiles them. Leaves
   // the screen bound
-  function prepareNebula (settings: CompositeSettings) {
-    if (settings.nebula <= 0 || nebulaFailed) return
+  function prepareNebula (settings: CompositeSettings, parts: number) {
+    if ((parts & PART.nebula) === 0 || nebulaFailed) return
     if (!nebulaMaps) {
       const started = !nebulaBuilds
       nebulaBuilds ??= startNebulaPrograms(gl)
@@ -3445,14 +3558,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // A supernova's two layers for the frame (supernova_pass.ts): its passes are made by the first frame that shows one,
   // on the page once the driver has their programs. A camera falling into the hole sees neither (FALLING_VARIANT), so
   // they are not drawn. Leaves the screen bound
-  function prepareSupernova (frame: FrameInput) {
+  function prepareSupernova (frame: FrameInput, parts: number) {
     supernovaShown = supernovaDue = false
     const { supernova, composite: c } = frame
-    if ((supernova.frame.stage === 0 && frame.dust.on === 0) || c.fallU > 0 || supernovaFailed) return
+    if ((parts & PART.supernova) === 0 || supernovaFailed) return
     supernovaDue = true
     if (!supernovaPass) {
       const started = !supernovaBuilds
-      supernovaBuilds ??= startSupernovaPrograms(gl)
+      // The page starts every part with the first, a frame drawn whole those it draws, as the pass takes them
+      supernovaBuilds ??= whole ? {} : startSupernovaPrograms(gl)
       if (!whole && (started || !supernovaReady(gl, supernovaBuilds, supernova.look, supernova.frame, frame.dust.on > 0, parallelCompile))) {
         leftOut++
         return
@@ -3501,9 +3615,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   // A neighbour star's two layers for the frame (donor_pass.ts), made and waited for as a supernova's are, after which it is
   // asked: a frame that shows a blast leaves the neighbour out, whose layers' place the blast's take. Leaves the screen bound
-  function prepareDonor (frame: FrameInput) {
+  function prepareDonor (frame: FrameInput, parts: number) {
     const { donor, composite: c } = frame
-    if (donor.on === 0 || supernovaShown || c.fallU > 0 || donorFailed) return
+    if ((parts & PART.donor) === 0 || supernovaShown || donorFailed) return
     if (!donorPass) {
       const started = !donorBuilds
       donorBuilds ??= startDonorPrograms(gl)
@@ -3549,19 +3663,18 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // The program with the traced disc while the disc is traced, and with the neutron star while one is drawn
     // (a part whose program does not build is left out); the size of the frame is set here for it, and skipped
     // for the plain one, which resize has told
-    const parts = (settings.discShare > 0 ? 1 : 0) + (settings.neutronStar > 0 && settings.horizon > 0 ? 2 : 0) + (settings.echo > 0 ? 4 : 0) +
-      (settings.echo > 0 && own.echoMovingOn > 0 ? 8 : 0)
-    // A supernova's variant has no traced disc and no moving pair: wanted, they would be waited for in every frame
-    const telescope = settings.starTelescope > 0.5 ? TELESCOPE_VARIANT : 0
+    const telescope = settings.starTelescope > 0.5
     // A supernova asked for whose passes the driver still compiles has its composite compiled meanwhile, and that alone, so
     // the gas and its sky come in one frame and not a part at a time
     const layered = supernovaShown || sun.shown
-    const wanted = telescope + (settings.fallU > 0 ? FALLING_VARIANT : layered || supernovaDue ? SUPERNOVA_VARIANT + (parts & 6) : parts)
+    const wanted = compositeVariant(telescope, settings.fallU > 0, layered || supernovaDue, settings.discShare > 0,
+      settings.neutronStar > 0 && settings.horizon > 0, settings.echo > 0, own.echoMovingOn > 0)
     const drawable = layered || !supernovaDue ? wanted : wanted - SUPERNOVA_VARIANT
+    if (import.meta.env?.DEV && whole > 0 && expected && wanted > 0 && !expected.variants.includes(wanted)) tellMissed(`the composite's variant ${wanted}`)
     // Where its program does not build, or on the page is still compiling, the most of its parts that has one:
     // the variant wanted is started if it is not, and the fewer parts only taken where they are compiled
     let variant = wanted > 0 && variantComposite(wanted, true) && drawable === wanted ? wanted : 0
-    for (const part of telescope > 0 ? TELESCOPE_FALLBACK : VARIANT_FALLBACK) {
+    for (const part of telescope ? TELESCOPE_FALLBACK : VARIANT_FALLBACK) {
       if (variant > 0) break
       const tried = drawable & part
       // The telescope's sky alone is what is left of any of its sums, and the last of them
@@ -4219,6 +4332,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   function render (frame: FrameInput) {
     leftOut = 0
+    const parts = frameParts(frame)
+    if (import.meta.env?.DEV && whole > 0 && expected) tellMissedParts(parts, frame.step.gates)
     // Whether or not this frame steps, so a step with no time in it (a film's first frame, the page's field
     // born into its own scene) finds them as the stream. A frame of no particles (drawIdle) leaves them be
     if (frame.fieldCount > 0) settle(frame)
@@ -4298,11 +4413,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       // The orbits' traces, the lattice and the flows share one layer of lines, and those in front of the
       // holes another
       const latticeShown = frame.lattice.brightness > 0
-      let flowsShown = false
-      for (let slot = 0; slot < frame.flows.length; slot++) {
-        if (frame.flows[slot].brightness > 0 && frame.flows[slot].count > 0) flowsShown = true
-      }
-      own.flowsLaid = flowsShown && frame.present
+      own.flowsLaid = (parts & PART.flows) > 0 && frame.present
       // Sheet Through Lens draws the sheet behind the holes into the same layer
       const sheetLensed = frame.grid.brightness > 0 && frame.grid.lensed > 0
       const linesShown = latticeShown || own.flowsLaid || sheetLensed
@@ -4330,7 +4441,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       }
       own.sheetLaid = sheetLensed
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-      if (own.flowsLaid && frame.composite.discShare > 0) drawDiscMap(frame)
+      if (own.flowsLaid && (parts & PART.disc) > 0) drawDiscMap(frame)
       // The last star gone, its traces go with it
       if (frame.orbitCount === 0) {
         if (!linesShown) clearLayer(lines)
@@ -4350,11 +4461,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // A flow is whole in the frame it is first asked for, a still one too: a frame that moves nothing and
     // is shown lays the flows into the layer of lines, over the orbits and the lattice if they are there
     if (!frame.updateScene && frame.present && !own.flowsLaid) {
-      let flowsShown = false
-      for (let slot = 0; slot < frame.flows.length; slot++) {
-        if (frame.flows[slot].brightness > 0 && frame.flows[slot].count > 0) flowsShown = true
-      }
-      if (flowsShown) {
+      if ((parts & PART.flows) > 0) {
         // The sides are those of the last stepped frame
         const inFront = own.frontSides
         // A layer that holds nothing yet starts black, with the lattice in it
@@ -4369,7 +4476,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         drawFlows(frame, front, target)
         gl.disable(gl.DEPTH_TEST)
         gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-        if (frame.composite.discShare > 0) drawDiscMap(frame)
+        if ((parts & PART.disc) > 0) drawDiscMap(frame)
         own.flowsLaid = true
         own.orbitsShown = true
         own.frontLinesShown = inFront
@@ -4390,11 +4497,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // finish pass lays it on the screen; any other goes straight there
     const bloomed = frame.bloom.strength > 0
     const finished = bloomed || frame.grade.on || frame.photo.on
-    prepareSupernova(frame)
-    prepareDonor(frame)
+    prepareSupernova(frame, parts)
+    prepareDonor(frame, parts)
     prepareSun(frame)
     prepareEcho(frame.composite)
-    prepareNebula(frame.composite)
+    prepareNebula(frame.composite, parts)
     // The trails lie over the last body drawn into the layer
     bodies.shown = false
     if (!cluster.ready(frame.cluster, whole > 0)) leftOut++
@@ -4412,9 +4519,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
     composite(frame.composite, frame.title, frame.background, !finished, finished ? finishFrameBuffer : shown)
     if (frame.grid.brightness > 0) drawGrid(frame.grid, frame.composite, sheetFront(frame), false)
-    const photonsShown = frame.photons.brightness > 0 && frame.photons.count > 0 && frame.grid.throat > 0
-    const beamsShown = frame.beams.brightness > 0 && frame.grid.throat > 0
-    const ringShown = frame.fieldRing.brightness > 0 && frame.grid.throat > 0
+    const photonsShown = (parts & PART.photons) > 0
+    const beamsShown = (parts & PART.beams) > 0
+    const ringShown = (parts & PART.fieldRing) > 0
     if (photonsShown || beamsShown || ringShown) {
       const c = frame.composite
       const zoom = Math.max(c.cameraZoom, 0.05)
@@ -4441,7 +4548,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       }
     }
     // Sheet Marks over the frame and the sheet, a line behind the main hole hidden inside the body's outline
-    if (frame.marks.count > 0 && frame.grid.throat > 0) {
+    if ((parts & PART.marks) > 0) {
       const c = frame.composite
       const zoom = Math.max(c.cameraZoom, 0.05)
       const radius = c.horizon * zoom * ratio * frame.marks.body
@@ -4897,7 +5004,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteTexture(flowLookupTexture)
     gl.deleteBuffer(stretchIndexBuffer)
     for (const program of programs) gl.deleteProgram(program)
-    for (let variant = 1; variant < VARIANT_SOURCES.length; variant++) {
+    for (let variant = 1; variant < VARIANTS; variant++) {
       const program = variantPrograms[variant]
       if (program) gl.deleteProgram(program)
       dropProgram(gl, variantBuilds[variant])
@@ -4940,5 +5047,5 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     dropTarget(gl, brightestTarget)
   }
 
-  return { resize, setSmooth: screenPass.setSmooth, setSmaaTables: screenPass.setTables, setTitle, setPlanetMap, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expectSteps, expectTelescope, expectSystem, drawWhole, save, load, layAgain, drop, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, fieldPreparePast: field.preparePast, dispose }
+  return { resize, setSmooth: screenPass.setSmooth, setSmaaTables: screenPass.setTables, setTitle, setPlanetMap, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expect, drawWhole, save, load, layAgain, drop, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, fieldPreparePast: field.preparePast, dispose }
 }

@@ -239,6 +239,7 @@ export const atLast = (state: ParticleState) => isDescending(state) && depthOf(s
 export function playDescent () {
   if (plays !== 0) {
     stopDescent()
+    markUsed('play')
     return
   }
   if (hoversLast(settings())) {
@@ -252,7 +253,7 @@ export function playDescent () {
   const down = descentDepth(state.cameraFall, end) > least + 0.05
   if (frame) stopDescent()
   send(down ? least : descentDepth(DESCENT_FROM, end), down ? 1 : -1)
-  markUsed('descend')
+  markUsed('play')
 }
 
 /** Hovering, or free fall; hovering from inside begins again above where nothing hovers */
@@ -277,6 +278,7 @@ export function lookInDescent (at: 'hole' | 'edge' | 'sky') {
   wantedLook = 0
   wantedTurn = state.cameraFallTurn
   if (!frame) send(goalNow())
+  markUsed('look')
 }
 
 /** A drag on the scene looks round: the sky goes with the pointer */
@@ -364,6 +366,7 @@ export function enterDescent () {
   wrote.cameraFallLook = 0
   wrote.cameraFallTurn = 0
   left = before
+  markUsed('descent')
 }
 
 /** Ends the descent: the view it began from again, or the preset's where it began from none */
@@ -375,6 +378,7 @@ export function leaveDescent () {
   if (lit && state.nebula === 1) back.nebula = 0
   else delete back.nebula
   recordAs('the way out of the hole', () => useParticleStore.setState({ ...back, cameraFall: 0 }))
+  markUsed('descent')
 }
 export const toggleDescent = () => isDescending(settings()) ? leaveDescent() : enterDescent()
 

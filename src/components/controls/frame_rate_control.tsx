@@ -1,6 +1,7 @@
 import { cn } from '@/lib/utils'
 import { FRAME_RATE_CAP_MAX, FRAME_RATE_CAP_MIN } from '@/lib/particle_simulation'
 import { useParticleStore } from '../../store/particle_store'
+import type { Away } from './row_name'
 import SettingSwitch from './setting_switch'
 import SliderControl from './slider_control'
 
@@ -28,13 +29,14 @@ export function MeasuredFps ({ className = 'text-ink-2' }: { className?: string 
   )
 }
 
-function FrameRateSlider () {
+export function FrameRateSlider ({ away }: { away?: Away }) {
   const frameRateCap = useParticleStore(state => state.frameRateCap)
   const setFrameRateCap = useParticleStore(state => state.setFrameRateCap)
 
   return (
     <SliderControl
-      id="frame-rate-cap"
+      id={`${away ? `${away}-` : ''}frame-rate-cap`}
+      settingKey="frameRateCap"
       label="FPS Limit"
       value={toPosition(frameRateCap)}
       min={MIN_FRAME_RATE}

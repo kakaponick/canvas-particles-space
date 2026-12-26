@@ -106,8 +106,8 @@ and by eye, the Supernova Remnant preset beside Webb's Cassiopeia A and the Crab
 
 Gated: with `dustVolume` 0, `supernova` 0 or no star and no blast draws no pass and lays no map. The first of the two to
 draw, the star or the dust, hands the driver the programs of both; the haze's volume, the old shock's waves and the
-dust's volumes wait for the first frame that draws them (`PARTS`, `supernova_pass.ts`); a film's render starts the
-programs whatever its settings (`startLarge`).
+dust's volumes wait for the first frame that draws them (`PARTS`, `supernova_pass.ts`); a film's render starts
+each part's programs where a frame of it shows one (`film_programs.ts`).
 
 **On the page a blast comes in one frame**, its gas, its haze and its sky together: the page shows it once the driver has
 the programs that frame draws (`supernovaReady`) and the composite's variant for it, which is started with them

@@ -21,9 +21,10 @@ import { createBeamShape, layPulsarBeams, measurePulsar } from './pulsar_beam'
 import { heatScale, layFlightTint } from './shift_light'
 import { PAIR_ROW, layCameraClimb } from './pair_metric'
 import {
-  copyFrameSettings, createParticleRenderer, dropRendererPrograms, rendererProgramsCount, rendererProgramsDone, startRendererPrograms, trailRate, type CompositeCopy,
-  type CompositeSettings, type FrameCopy, type FrameInput, type TitleCopy, type TitleSettings, type ParticleRenderer, type RendererCopy,
-  type RendererPrograms
+  copyFrameSettings, createParticleRenderer, dropRendererPrograms, filmProgramsTotal, rendererProgramsCount, rendererProgramsDone, rendererProgramsTotal, startRendererPrograms,
+  startVariantsAhead, trailRate, variantsDone, type CompositeCopy,
+  type CompositeSettings, type FrameCopy, type FrameInput, type TitleCopy, type TitleSettings, type FilmPrograms, type ParticleRenderer, type RendererCopy,
+  type RendererPrograms, type VariantBuilds
 } from './particle_renderer'
 import { PLACE_WORK } from './field_feedback'
 import { copyState, putState, type StateCopy } from './state_copy'
@@ -251,13 +252,13 @@ export interface Scene {
   // A film's render asks until it is 0 before it asks ready(true), so no frame waits for the driver; 0 with no
   // context
   waiting: () => number
-  // The variants of the field's step a film's frames take (stepGatesOf of each frame's settings), which waiting then
-  // starts and counts, so a film's render waits for every one before its first frame
-  expectSteps: (gates: readonly number[]) => void
-  // The composite's parts a film's frames may show beside a telescope's sky (telescopeVariants of particle_renderer.ts), the same way
-  expectTelescope: (parts: readonly number[]) => void
-  // Whether they show a star system, the same way
-  expectSystem: (shown: boolean) => void
+  // The programs a film's frames take beside every scene's own (film_programs.ts), which waiting then starts and counts,
+  // and no other
+  expect: (programs: FilmPrograms) => void
+  // How many programs the driver has made of all a film waits for, the renderer's own and the film's (expect). The
+  // composite's variants of the second are started with the first, the rest once the renderer is made. Asked as
+  // `waiting` is, which it calls
+  programs: () => { done: number, total: number }
   // The steps of the past under way in all, for how much of it is left; 0 while none is
   pastSpan: () => number
   // A frame with no time in it that only carries the newborn on through their past, as much of it as the
@@ -1159,18 +1160,18 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // The programs compile while the page goes on; the renderer is made from them once they are done (ready)
   // The field's step is started with the laws the scene's first settings run (step_gates.ts): another variant is
   // built when a frame's settings turn more on
-  let programs: RendererPrograms | null = startRendererPrograms(gl, stepGatesOf(input.settings))
+  const firstGates = stepGatesOf(input.settings)
+  let programs: RendererPrograms | null = startRendererPrograms(gl, firstGates)
+  // How many of them there are, and what a film's frames take beside them (expect)
+  const ownPrograms = rendererProgramsTotal(programs)
+  let expected: FilmPrograms | null = null
+  // The composite's variants of those, started before the renderer is made, which takes them over
+  const ahead: VariantBuilds = new Map()
   let renderer: ParticleRenderer | null = null
   let failed = false
   // Whether ready(true) was asked (advance's own wait for the renderer is not that ask): every renderer the
   // scene makes then draws its frames whole (drawWhole)
   let whole = false
-  // The variants of the field's step a film's frames take (expectSteps)
-  let stepsExpected: readonly number[] = []
-  // and the composite's parts beside a telescope's sky (expectTelescope)
-  let telescopeParts: readonly number[] = []
-  // and whether they show a star system (expectSystem)
-  let systemExpected = false
 
   // The scene's own objects (createSceneParts), each by its name
   const parts = createSceneParts(seed, input)
@@ -1314,16 +1315,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       rayImageMade = true
       return false
     }
-    renderer = createParticleRenderer(gl, programs)
+    renderer = createParticleRenderer(gl, programs, ahead)
     programs = null
+    ahead.clear()
     if (!renderer) {
       failed = true
       return false
     }
     if (whole) renderer.drawWhole()
-    renderer.expectSteps(stepsExpected)
-    renderer.expectTelescope(telescopeParts)
-    renderer.expectSystem(systemExpected)
+    if (expected) renderer.expect(expected)
     if (handed.titleSprite) renderer.setTitle(handed.titleSprite)
     if (handed.planetMap) renderer.setPlanetMap(handed.planetMap)
     if (handed.smaaTables) renderer.setSmaaTables(handed.smaaTables)
@@ -1332,11 +1332,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     return true
   }
 
-  // The renderer's programs the driver still compiles while it is not made; 0 with none started or no context
+  // The programs the driver still compiles while the renderer is not made, its own and a film's variants started ahead
+  // (expect); 0 with none started or no context
   function unbuilt () {
     if (!programs || gl.isContextLost()) return 0
     const count = rendererProgramsCount(gl, programs)
-    return count.total - count.done
+    return count.total - count.done + ahead.size - variantsDone(gl, ahead)
   }
 
   function drawIdle () {
@@ -1539,17 +1540,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     past,
     compiling: () => renderer ? renderer.compiling() : unbuilt(),
     waiting: () => renderer ? renderer.waiting() : unbuilt(),
-    expectSteps: (gates) => {
-      stepsExpected = gates
-      renderer?.expectSteps(gates)
+    expect: (asked) => {
+      expected = asked
+      if (renderer) renderer.expect(asked)
+      else if (programs && !gl.isContextLost()) startVariantsAhead(gl, ahead, asked.variants)
     },
-    expectTelescope: (parts) => {
-      telescopeParts = parts
-      renderer?.expectTelescope(parts)
-    },
-    expectSystem: (shown) => {
-      systemExpected = shown
-      renderer?.expectSystem(shown)
+    programs: () => {
+      const total = ownPrograms + (expected ? filmProgramsTotal(expected, firstGates) : 0)
+      if (renderer) return { done: total - renderer.waiting(), total }
+      return { done: programs && !gl.isContextLost() ? rendererProgramsCount(gl, programs).done + variantsDone(gl, ahead) : 0, total }
     },
     pastSpan: () => renderer ? renderer.fieldPastSpan() : 0,
     settle,
@@ -1575,6 +1574,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       renderer = null
       // Programs still compiling went with the context: the restored one builds its own
       programs = null
+      ahead.clear()
     },
     restoreContext: (from) => {
       // The programs go to the driver again and the renderer is made once it is done (ready), as on the first
@@ -1593,7 +1593,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     dispose: () => {
       renderer?.dispose()
       renderer = null
-      if (programs) dropRendererPrograms(gl, programs)
+      if (programs) dropRendererPrograms(gl, programs, ahead)
+      ahead.clear()
       programs = null
     }
   }

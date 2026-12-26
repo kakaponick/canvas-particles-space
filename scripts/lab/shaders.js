@@ -3,7 +3,8 @@
 // renderer and calls its prepare, as the page does, again until it says every program is started (its second
 // stage waits for the driver to finish the first), then its waiting, as a film's render does, and watches what they link: a program that joins either
 // is built here without a line of this file. A program's seconds run from its own link.
-import { createParticleRenderer, startFlowCutProgram, startFlowMapProgram, startFlowProgram, startRendererPrograms } from '../../src/lib/particle_renderer'
+import { TELESCOPE_VARIANT } from '../../src/lib/composite_shader'
+import { PROGRAM_PARTS, VARIANT_ORDER, createParticleRenderer, startFlowCutProgram, startFlowMapProgram, startFlowProgram, startRendererPrograms } from '../../src/lib/particle_renderer'
 import { startClusterPrograms } from '../../src/lib/star_cluster_pass'
 import { startSupernovaPrograms } from '../../src/lib/supernova_pass'
 import { startSunPrograms } from '../../src/lib/sun_pass'
@@ -157,23 +158,22 @@ export async function shaders (gl, known = []) {
     await pause()
   }
   // Those a render starts before its first frame and the page with the first frame that wants them (the composite's
-  // variants with the traced disc, a star, an echo, and the pair's tables)
-  // and with a telescope's sky, which a render starts for its own film alone: here beside nothing, each other part by itself
-  // and the most at once
-  renderer.expectTelescope?.([0, 1, 2, 4, 15, 16, 32, 38])
+  // variants with the traced disc, a star, an echo, and the pair's tables), every part there is, and the variants with a
+  // telescope's sky beside nothing, each other part by itself and the most at once
+  renderer.expect({ parts: Object.keys(PROGRAM_PARTS), variants: [...VARIANT_ORDER, ...[0, 1, 2, 4, 15, 16, 32, 38].map(parts => TELESCOPE_VARIANT + parts)], steps: [] })
   const prepared = linked.length
   while (renderer.waiting() > 0) {
     look(linked.slice(made))
     await pause()
   }
   for (const entry of linked.slice(prepared)) entry.name = `waiting: ${entry.asker}`
-  // and the field's step as a film's frames ask it (expectSteps), with none of its gates, with each alone and with a star
+  // and the field's step as a film's frames ask it (expect), with none of its gates, with each alone and with a star
   // system's beside each other: a law's text that reads what another's gate takes out builds in the whole step above and
   // in none of these
   const alone = [...Array(Math.round(Math.log2(STEP_ALL + 1))).keys()].map(bit => 1 << bit)
   for (const gates of new Set([0, ...alone, ...alone.map(gate => gate | STEP_SYSTEM)])) {
     const before = linked.length
-    renderer.expectSteps([gates])
+    renderer.expect({ parts: [], variants: [], steps: [gates] })
     while (renderer.waiting() > 0) {
       look(linked.slice(made))
       await pause()

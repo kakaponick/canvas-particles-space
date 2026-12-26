@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import type { Handle, HandlesSeen } from '../lib/hole_handles'
+import type { SceneStill } from '../lib/scene_still'
+import { sayOverFilm, useFilmStore } from './film_store'
 
 // The gestures on the scene the visitor has tried, so their hints retire one by one (interaction_hints.tsx)
 export interface InteractionsUsed {
@@ -9,6 +11,9 @@ export interface InteractionsUsed {
   click: boolean
   // Carried the hole: a drag, a finger, W A S D
   drag: boolean
+  // Carried it along one line, by a drag with Shift, or past the middle's hold, with Alt
+  dragLine: boolean
+  dragFree: boolean
   // Changed the speed: Shift with the wheel, Page Up or Page Down
   scroll: boolean
   // Turned the camera: a drag or a swipe away from the hole, the arrow keys
@@ -21,20 +26,47 @@ export interface InteractionsUsed {
   menu: boolean
   // Sent the hole to the middle: C, the scene's menu
   centre: boolean
-  // Brought a point or the hole to the middle of the view: a double click or tap, F, the button over the scene
+  // Brought the hole to the middle of the view: a double click or tap on it, F, the button over the scene
   frame: boolean
-  // Sized the hole by its edge, the square brackets or Alt with the wheel
+  // Zoomed in on a point: a double click or tap off the hole
+  point: boolean
+  // Sized the hole by its edge or the square brackets, or by Alt with the wheel
   size: boolean
+  sizeWheel: boolean
   // Looked from the front, the side or the top: the gizmo over the scene, 1 3 7
   views: boolean
+  // Looked from the side opposite one of those: the gizmo's hollow ends, 1 3 7 with Shift
+  opposite: boolean
+  // Put the camera back where the preset has it: Home, a middle click, the button over the scene
+  reset: boolean
+  // Went to the view before, and forward again: Backspace, with Shift, the button over the scene
+  previous: boolean
+  next: boolean
   // Opened the deck: a menu of the bar, the palette
   deck: boolean
-  // Dragged a handle on the hole: the tip of its spin's axis, the knob of its depth
+  // Dragged the tip of the spin's axis on the hole
   handle: boolean
-  // Went down toward the hole or back up in a descent: the wheel, two fingers, plus and minus, Space, its panel
+  // Dragged the knob of the hole's depth
+  depth: boolean
+  // Carried the second hole
+  second: boolean
+  // Went down into the hole or left it: G, the button over the scene, the menu
+  descent: boolean
+  // Went down toward the hole or back up in a descent: the wheel, two fingers, plus and minus, its panel
   descend: boolean
+  // Let a descent go by itself, or stopped it: Space, its panel
+  play: boolean
   // Looked round in a descent: a drag, a swipe, the arrow keys
   gaze: boolean
+  // Looked at the hole, its edge or the sky in a descent: 1 3 7, the menu
+  look: boolean
+  // Took a step on the settings back, and put it again
+  undo: boolean
+  redo: boolean
+  // Showed the preset in use beside the viewer's settings
+  compare: boolean
+  // Put the interface away
+  hide: boolean
 }
 
 // The side a view of the camera looks from (sceneHand.lookFrom)
@@ -96,9 +128,13 @@ interface ScenePointerState {
 // The gestures tried are kept with the browser, so a hint retired stays retired on the next visit
 const USED_KEY = 'scene-used-v1'
 const NOT_USED: InteractionsUsed = {
-  move: false, click: false, drag: false, scroll: false, orbit: false, zoom: false, pan: false, menu: false, centre: false, frame: false, size: false, views: false, deck: false,
-  handle: false, descend: false, gaze: false
+  move: false, click: false, drag: false, scroll: false, orbit: false, zoom: false, pan: false, menu: false, centre: false, frame: false, point: false, size: false, views: false,
+  opposite: false, reset: false, previous: false, next: false, deck: false, handle: false, depth: false, second: false, descent: false, descend: false, play: false, gaze: false, look: false,
+  undo: false, redo: false, compare: false, hide: false, dragLine: false, dragFree: false, sizeWheel: false
 }
+// A hint speaks of a gesture whatever it lands on: a double click, a handle, a hole dragged, a way down. The act that
+// one of these is retires the hint with the act the hint is kept by (interaction_hints.tsx)
+const RETIRES: Partial<Record<keyof InteractionsUsed, keyof InteractionsUsed>> = { point: 'frame', depth: 'handle', second: 'drag', play: 'descend', dragLine: 'drag', dragFree: 'drag', sizeWheel: 'size' }
 function readUsed (): InteractionsUsed {
   try {
     const kept = JSON.parse(localStorage.getItem(USED_KEY) ?? '{}') as Record<string, unknown>
@@ -145,16 +181,23 @@ useScenePointerStore.subscribe((state, previous) => {
 /** Marks a gesture as tried, from wherever it was (the canvas, the deck, the buttons over the scene) */
 export function markUsed (kind: keyof InteractionsUsed) {
   const { used, doing } = useScenePointerStore.getState()
-  if (!used[kind]) useScenePointerStore.setState({ used: { ...used, [kind]: true } })
+  const also = RETIRES[kind] ?? kind
+  if (!used[kind] || !used[also]) useScenePointerStore.setState({ used: { ...used, [kind]: true, [also]: true } })
   // A pointer that passes over the scene, or opens the deck, does nothing to it: `doing` changes with what the
   // hand does, never with each move of it
   if (kind !== doing && kind !== 'move' && kind !== 'deck') useScenePointerStore.setState({ doing: kind })
 }
 
+// How long a word stands where whoever says it does not ask for more, ms
+const SAID_MS = 2400
+
 // A word said where the hints stand, by whatever did something the picture may not show: a step taken back
-// or put again, a value copied or pasted, a preset applied. It is told to a screen reader too
-export const sayOverScene = (said: string, saidValue = '', ms = 2400) =>
-  useScenePointerStore.setState(state => ({ said, saidValue, saidFor: ms, spoken: true, told: state.told + 1 }))
+// or put again, a value copied or pasted, a preset applied. It is told to a screen reader too. While films are open the
+// scene's words are off the page, and it is said over the film's picture: whoever calls it need not ask which stands
+export function sayOverScene (said: string, saidValue = '', ms?: number) {
+  if (useFilmStore.getState().open) sayOverFilm(said, saidValue, ms)
+  else useScenePointerStore.setState(state => ({ said, saidValue, saidFor: ms ?? SAID_MS, spoken: true, told: state.told + 1 }))
+}
 
 // What the scene's menu does, which the canvas alone can do: it holds the hole's spring and the camera of the
 // last frame. The canvas sets them while it stands (particle_canvas.tsx), as the opening sets its control
@@ -175,6 +218,9 @@ export const sceneHand: {
   lookFrom?: (side: ViewSide) => void
   // Brings the hole to the middle of the view at a size that shows what is round it, eased
   frameHole?: () => void
+  // A still of the next frame the scene draws with nothing left out, for a preset (scene_still.ts); a paused
+  // scene is drawn once for it. Null where the scene is not the viewer's to see yet
+  takeStill?: () => Promise<SceneStill | null>
 } = {}
 
 // What the canvas saw in the frame it just drew, told to whoever draws over the scene without a render of

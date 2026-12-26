@@ -11,6 +11,7 @@ import {
 } from '../lib/star_system'
 import { TAKEN_BODY } from '../lib/system_motion'
 import { fieldName, fieldText } from '../lib/system_words'
+import { useFilmStore } from '../store/film_store'
 import { useParticleStore, type ParticleState } from '../store/particle_store'
 import { sayOverScene } from '../store/scene_pointer_store'
 import { sealStep } from '../store/setting_history'
@@ -18,6 +19,7 @@ import {
   above, add, duplicate, homeOf, isFull, kindOf, pulledBy, rename, roundable, setField, takeAway, toCentre, treeOf, widestPhase, type Added, type BodyKind, type Centre
 } from '../store/system_edits'
 import { holdSystem, letSystemGo, restartSystem } from '../store/system_hold'
+import { bringsBack } from '../store/undo_words'
 import ColorPickerInput from './controls/color_picker_input'
 import { PopMenu } from './controls/pop_menu'
 import { SettingsGroup, SettingsRow } from './controls/settings_section'
@@ -98,20 +100,21 @@ const DISC: Record<BodyKind, string> = { star: 'h-3 w-3', planet: 'h-[0.5625rem]
 // How often the editor asks the scene what became of the bodies while its card shows, ms
 const ASKED_MS = 500
 
-// What took each body, by its place in the list, as the scene last had it: 0 for one that flies. Asked for now and
-// then, since no frame tells React anything; one text, so an answer like the last draws nothing
-function useTaken (written: string, shown: boolean) {
+// What took each body, by its place in the list, as the scene last had it, or the film's at its second while the card
+// stands for one: 0 for one that flies. Asked for now and then, since no frame tells React anything; one text, so an
+// answer like the last draws nothing
+function useTaken (written: string, shown: boolean, film: boolean) {
   const [taken, setTaken] = useState('')
   useEffect(() => {
     if (!shown || written === '') return
     const ask = () => {
-      const { system } = sceneHooks
+      const system = film ? sceneHooks.filmSystem?.() : sceneHooks.system
       setTaken(system && system.written === written ? system.taken.join() : '')
     }
     ask()
     const timer = window.setInterval(ask, ASKED_MS)
     return () => window.clearInterval(timer)
-  }, [written, shown])
+  }, [written, shown, film])
   return taken === '' ? [] : taken.split(',').map(Number)
 }
 
@@ -132,6 +135,8 @@ interface BodyRowProps {
   passes: boolean
   // What it fell into, by name; empty while it flies
   into: string
+  // The card stands for a film, where nothing puts a fallen body back but an earlier second
+  film: boolean
   opened: boolean
   // The tree's one Tab stop
   stop: boolean
@@ -140,11 +145,11 @@ interface BodyRowProps {
 
 // A body of the list: a disc in its color, or in its heat's, as large as its kind is, its name under what it goes
 // round, and how near it comes to that. One that fell into another is a hollow disc and says into what
-const BodyRow = memo(function BodyRow ({ index, name, kind, depth, level, color, round, closest, passes, into, opened, stop, onOpen }: BodyRowProps) {
+const BodyRow = memo(function BodyRow ({ index, name, kind, depth, level, color, round, closest, passes, into, film, opened, stop, onOpen }: BodyRowProps) {
   // A name that says the kind itself ("Star 1") is not told it again
   const called = name.toLowerCase().startsWith(kind) ? name : `${name}, a ${kind},`
   const says = into !== ''
-    ? `${called} fell into ${into}: Restart puts it back`
+    ? `${called} fell into ${into}${film ? ' before this second of the film' : ': Restart puts it back'}`
     : round === '' ? `${called} is at the center` : `${called} ${passes ? 'passes' : 'goes round'} ${round}, ${closest} at its closest`
   const Fold = opened ? ChevronDown : ChevronRight
   return (
@@ -437,7 +442,8 @@ function SystemEditor ({ shown }: { shown: boolean }) {
   const weightless = useParticleStore(holdsNothing)
   const held = centre !== ''
   const middle: Centre = { hole: held, mass, clear }
-  const taken = useTaken(written, shown)
+  const film = useFilmStore(state => state.open)
+  const taken = useTaken(written, shown, film)
   const [open, setOpen] = useState<Opened | null>(null)
   const opened = placeOf(bodies, open)
   const [stop, setStop] = useState(-1)
@@ -521,7 +527,7 @@ function SystemEditor ({ shown }: { shown: boolean }) {
     const { name } = bodies[index]
     change(takeAway(bodies, index, held))
     if (index === opened) setOpen(null)
-    sayOverScene(`${name} removed`, 'Ctrl+Z brings it back')
+    sayOverScene(`${name} removed`, bringsBack())
     if (!byKey) return
     // The row that takes its place takes the focus, or the one before it, or the first button
     const left = bodies.length - 1
@@ -588,6 +594,11 @@ function SystemEditor ({ shown }: { shown: boolean }) {
       </Tool>
     )
   }
+  // A film's bodies stand where its second has them, the same each time it is played or saved: laid anew at another they
+  // would show what the film does not
+  const still = film
+    ? 'in a film the second on screen says where each body is. Go to an earlier second to see them where they were'
+    : bodies.length === 0 ? 'the list is empty: add a star or a planet first' : undefined
   const none = opened < 0 ? 'pick a body in the list first' : undefined
   const own = opened < 0 ? 'the opened body' : bodies[opened].name
 
@@ -625,6 +636,7 @@ function SystemEditor ({ shown }: { shown: boolean }) {
                   closest={fieldText('closest', body.closest)}
                   passes={body.eccentricity >= 1}
                   into={intoOf(index)}
+                  film={film}
                   opened={index === opened}
                   stop={index === stops}
                   onOpen={toggle}
@@ -647,7 +659,7 @@ function SystemEditor ({ shown }: { shown: boolean }) {
               <Tool does={`Duplicate ${own}, on an orbit beside it`} why={full ?? none} onPress={() => added(duplicate(bodies, opened, middle))}>Duplicate</Tool>
               <Tool does={`Remove ${own}`} why={none} onPress={() => remove(opened, false)}>Remove</Tool>
             </div>
-            <Tool does="Restart: every body goes back to where it starts" why={bodies.length === 0 ? 'the list is empty: add a star or a planet first' : undefined} onPress={restartSystem}>Restart</Tool>
+            <Tool does="Restart: every body goes back to where it starts" why={still} onPress={restartSystem}>Restart</Tool>
           </div>
         </div>
         <span aria-hidden="true" />

@@ -1,9 +1,13 @@
 // What the film mode's panel (film_mode.tsx) and its player (film_player.tsx) share beside their components
-import type { FilmEntry, FilmSaving } from '../store/film_store'
-import { libraryFilmOf } from './film_library'
-import { openFiles } from './film_session'
+import type { FilmSaving, SaveEnd } from '../store/film_store'
+import type { FilmSource } from './film_recent'
+import { libraryTitle, openFiles } from './film_session'
 
-const ACCEPT = '.json,.js,.png,.jpg,.jpeg,.webp,.gif,.avif,.f32,.m4a,.mp3,.wav,.ogg,.opus,.aac,.flac,.webm'
+// A button of the mode that cannot act now: dim in its own place under the pointer too, and pressed it says why, as its
+// title does (aria-disabled, never disabled)
+export const BLOCKED = 'aria-disabled:cursor-default aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-3'
+
+const ACCEPT ='.json,.js,.png,.jpg,.jpeg,.webp,.gif,.avif,.f32,.m4a,.mp3,.wav,.ogg,.opus,.aac,.flac,.webm'
 
 // m:ss, the way a player shows time; with tenths, m:ss.t, where a seek or a frame step must read
 export function clock (seconds: number, tenths = false) {
@@ -15,10 +19,14 @@ export function clock (seconds: number, tenths = false) {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
 }
 
-// What a film is called: a library film by its meta.json's title, another by the name it came under
-export function titleOf (entry: FilmEntry) {
-  const film = entry.origin === 'library' ? libraryFilmOf(entry.name) : null
-  return film?.title ?? entry.name
+/** Where a film from outside the library came from, in the words of its row in Recent and of its card */
+export function sourceWords (from: FilmSource | undefined, name: string, changed: boolean) {
+  // Kept there before a film said so itself
+  if (!from) return changed ? 'Changed here' : 'Opened here before'
+  if (from.origin === 'scene') return 'Made from the scene'
+  if (from.origin === 'paste') return changed ? 'Pasted, then changed' : 'Pasted'
+  if (from.origin === 'library') return `${changed ? 'Changed from' : 'From'} ${libraryTitle(from.name)}`
+  return changed ? `Changed from ${from.name}` : from.name === name ? 'Opened from a file' : `Opened from ${from.name}`
 }
 
 // One hidden picker for the page, so every Open button and the empty stage open the same dialog
@@ -43,19 +51,48 @@ let menuHoldsEscape = false
 export const playerHoldsEscape = () => menuHoldsEscape
 export const setMenuHoldsEscape = (holds: boolean) => { menuHoldsEscape = holds }
 
-
 // A save's guess at its time left needs this much behind it first: a share of the frames and some seconds
 const GUESS_AFTER_SHARE = 0.03
 const GUESS_AFTER_MS = 3000
 
-// What a save of the video is doing, in a few words for its bar and the stage's badge: making ready (with the
-// field's past while it runs), its share of the frames with the time left, or finishing the file
+// How much of its frames a save has made, in percent
+export const saveShare = (saving: FilmSaving) =>
+  saving.phase === 'preparing' ? 0 : saving.phase === 'finishing' ? 100 : Math.round(saving.frame / Math.max(1, saving.frames) * 100)
+
+// What a save of the video is doing, in the 45 characters its line holds: making ready (the field's past while it
+// runs, which says it by itself), its share of the frames with the time left, or finishing the file
 export function saveWords (saving: FilmSaving) {
-  if (saving.phase === 'preparing') return saving.pastWords ? `Preparing · ${saving.pastWords}` : 'Preparing'
-  if (saving.phase === 'finishing') return 'Finishing the file'
-  const share = Math.round(saving.frame / Math.max(1, saving.frames) * 100)
+  if (saving.phase === 'preparing') return saving.pastWords || 'Preparing the film'
+  if (saving.phase === 'finishing') return 'Finishing the video'
   const left = saveLeft(saving)
-  return left ? `${share}% · ${left}` : `${share}%`
+  return `${saveShare(saving)}% made${left && ` · ${left}`}`
+}
+
+// What the armed button beside it ends: the save alone, or the save with the films closed over it
+export function stopWords (saving: FilmSaving, closing: boolean) {
+  const at = saving.phase === 'preparing' ? '' : ` at ${saveShare(saving)}%`
+  return closing ? `Closing Films stops the video${at}: no file is made` : `Stopping${at || ' now'} leaves no video`
+}
+
+// Why a save failed, by what the engine or the browser said, as a cause a person can act on and what to do about it: the
+// two whole in the 57 characters the card's line holds. Anything else is said in the engine's own first line
+const SAVE_FAILURES: readonly (readonly [RegExp, string, string])[] = [
+  [/already being drawn/i, 'the page is making a video', 'Wait for it to end'],
+  [/encode the audio/i, 'its sound did not encode', 'Open the film alone'],
+  [/^The audio/i, 'unreadable sound', 'Open it with another sound'],
+  [/cannot encode/i, 'the frame is too large', 'Make the film smaller'],
+  [/WebGL/i, 'the graphics card stopped', 'Reload the page'],
+  [/allocation|out of memory|array length/i, 'out of memory', 'Choose a lower video quality'],
+  [/dynamically imported|module script|failed to fetch/i, 'video encoder missing', 'Check your connection']
+]
+
+// How a save ended, for its line and for the stage
+export function saveEndWords (end: SaveEnd) {
+  if (end.how === 'saved') return `Saved ${end.name}`
+  if (end.how === 'stopped') return 'Saving stopped: no video was made'
+  const known = SAVE_FAILURES.find(([said]) => said.test(end.why))
+  const [, cause, next] = known ?? [null, end.why.split('\n')[0].replace(/[.\s]+$/, ''), 'Press Save MP4 again']
+  return `Not saved: ${cause}. ${next}`
 }
 
 // How long a save of the video has left, from its pace so far: "about 2 min left", or '' while too early

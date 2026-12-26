@@ -128,9 +128,10 @@ prices an earlier look.
 ## UX
 
 Every panel reads well at its defaults and still lets the user change layout and look; a UI change is judged
-by readability, compactness and clarity first. Before a change to a panel (a card, a menu, a control, a slider, a
-hint, the presets, the history of steps, the film's timeline), read `docs/ux.md`; before one to how the scene is
-worked by hand or to what is drawn over it, `docs/ux_scene.md`.
+by readability, compactness and clarity first. Before a change to a panel (the bar, a card, a menu, a control,
+a slider, a hint, the palette, the presets, Changed, the Bench, the history of steps, the films panel and its
+timeline), read `docs/ux.md` and the file its table names for the part; before one to how the scene is worked
+by hand or to what is drawn over it, `docs/ux_scene.md`.
 
 ## Render performance
 

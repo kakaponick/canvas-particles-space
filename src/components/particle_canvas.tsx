@@ -7,6 +7,7 @@ import { NEEDS_WEBGL2 } from '../lib/gl_program'
 import { createScene, type Scene, type SceneInput, type ZoomSeen } from '../lib/scene'
 import { watchDeviceTilt } from '../lib/device_tilt'
 import { sceneHooks } from '../lib/scene_hooks'
+import { readStill, type SceneStill } from '../lib/scene_still'
 import { createOpening, openingControl } from '../lib/opening'
 import { TITLE_DRAWN_KEYS, titleStyleOf } from '../lib/title_life'
 import { renderTitleSprite, waitForTitleFont } from '../lib/title_draw'
@@ -532,6 +533,9 @@ function ParticleCanvas () {
     // the drawings asked for, so only the latest is kept
     let titleMade: TitleSprite | null = null
     let titleAsked = 0
+    // A still asked for and not yet drawn: whom it answers, and the answer all who asked wait for
+    let stillAsked: ((still: SceneStill) => void) | null = null
+    let stillComing: Promise<SceneStill> | null = null
 
     // The frame's input, the opening moved on by `dt` seconds; the star system's time stands while a hand sets one
     // of its orbits (system_hold.ts), once the settings are the viewer's own
@@ -834,6 +838,7 @@ function ParticleCanvas () {
       }
       scene.advance(dt, from)
       sceneHooks.after?.(scene)
+      if (stillAsked && scene.compiling() === 0) giveStill()
       // What the frame drew of the main hole, for whoever draws over the scene: numbers alone
       const tellHole = sceneSeen.hole
       if (tellHole) {
@@ -862,6 +867,26 @@ function ParticleCanvas () {
     // The scene is the viewer's once it is drawn and the opening hands it over: before that a gesture would
     // change what nothing shows yet
     const sceneIsLive = () => sceneUp && !canvasGl.isContextLost() && useParticleStore.getState().openingOver
+
+    // A still for a preset (sceneHand.takeStill): the loop reads it off the canvas in the task that drew it, the
+    // first frame after the ask that leaves nothing out; two asked before it are one
+    const giveStill = () => {
+      stillAsked?.({ address: readStill(canvas), settings: useParticleStore.getState() })
+      stillAsked = null
+      stillComing = null
+    }
+    const takeStill = () => {
+      // With no loop, a field whose past is still to run would take the whole of it in the one frame drawn here
+      if (!sceneIsLive() || (!frameId && scene.past(useParticleStore.getState()) > 0)) return Promise.resolve(null)
+      stillComing ??= new Promise(resolve => { stillAsked = resolve })
+      const coming = stillComing
+      if (!frameId) {
+        // No frame to wait for: one with no time in it, under the settings as they stand
+        scene.advance(0, readInput())
+        giveStill()
+      }
+      return coming
+    }
     // While the camera goes down into the hole the hand is the descent's (descent_hand.ts): nothing of the scene it would
     // take hold of is drawn
     const descending = () => isDescending(useParticleStore.getState())
@@ -1225,7 +1250,8 @@ function ParticleCanvas () {
       if (state.cameraSpin !== 0) sayLimit('Auto Orbit off', 'Backspace brings it back')
       else if (Math.abs(turned.cameraMoveRight) > reach || Math.abs(turned.cameraMoveUp) > reach || Math.abs(turned.cameraMoveIn) > reach) sayLimit('The camera moves no farther')
       sayTurn(turned.cameraYaw, turned.cameraPitch)
-      markUsed('orbit')
+      // An ease was marked by what asked for it: a side's view, a step of the buttons
+      if (easeKind === 'none') markUsed('orbit')
     }
 
     // A drag's turn: the pointer's way from the press at the viewer's pace (degrees a pixel) and way up, and
@@ -1348,7 +1374,6 @@ function ParticleCanvas () {
         zoomed.cameraMoveIn !== state.cameraMoveIn || zoomed.cameraRoll !== state.cameraRoll) writeByHand(zoomed)
       zoomWrote = zoomed.cameraZoom
       inWrote = zoomed.cameraMoveIn
-      markUsed('zoom')
     }
 
     // The reach as it now stands said: the zoom, or the camera's move in where it has backed off
@@ -1377,6 +1402,8 @@ function ParticleCanvas () {
     // over the scene. Out past the whole picture the camera backs off along Move In to its end. An end pushed
     // against is said once. `at` is when it was asked, the wheel's event's time
     const aimZoom = (factor: number, x: number, y: number, at = performance.now()) => {
+      // As it is asked, not as it goes: a double click has a mark of its own (zoomInAt)
+      markUsed('zoom')
       const tweening = zoomTweenId !== 0
       // The point held stays the same while the wheel turns in one place
       if (!tweening || x !== anchorAt.x || y !== anchorAt.y) holdPoint(x, y)
@@ -1539,6 +1566,7 @@ function ParticleCanvas () {
       const state = useParticleStore.getState()
       const change = homeChange(state, cameraHome())
       say('View reset')
+      markUsed('reset')
       if (Object.keys(change).length === 0) {
         stopMotion(true)
         return
@@ -1560,6 +1588,7 @@ function ParticleCanvas () {
         turnTo(state.cameraYaw + yawDegrees, state.cameraPitch + pitchDegrees)
         return
       }
+      markUsed('orbit')
       beginTurn()
       easeYawFrom = state.cameraYaw
       easeYawBy = yawDegrees
@@ -1578,7 +1607,7 @@ function ParticleCanvas () {
     const lookFromSide = (side: ViewSide) => {
       viewAngles(side, sideAngles)
       const state = useParticleStore.getState()
-      markUsed('views')
+      markUsed(side === 'back' || side === 'left' || side === 'bottom' ? 'opposite' : 'views')
       beginTurn()
       easeYawFrom = state.cameraYaw
       // Auto Orbit's turn on top of Orbit Angle is taken off, so the camera stands on that side
@@ -1640,13 +1669,16 @@ function ParticleCanvas () {
     // A double click or tap zooms toward the point it was on, or frames the hole where it was on the hole;
     // on a hole already as large as framing would show it, it zooms in on the hole, since it never zooms out
     const zoomInAt = (x: number, y: number, onHole: boolean) => {
-      markUsed('frame')
       limitSaid = ''
       scene.seeHole(holeSeen)
       const framed = holeSeen.radius >= FRAME_SHADOW_SHARE * Math.min(scene.width, scene.height) * 0.98
-      if (onHole && !framed) frameHole()
-      else if (onHole) aimZoom(DOUBLE_ZOOM, holeSeen.x, holeSeen.y)
+      if (onHole && !framed) {
+        frameHole()
+        return
+      }
+      if (onHole) aimZoom(DOUBLE_ZOOM, holeSeen.x, holeSeen.y)
       else aimZoom(DOUBLE_ZOOM, x, y)
+      markUsed('point')
     }
 
     // The scene's menu, opened at a point of the screen (scene_menu.tsx)
@@ -1681,7 +1713,7 @@ function ParticleCanvas () {
       if (holdY) toY = middleY
       if (holdX !== snappedX || holdY !== snappedY) tellSnap(holdX, holdY)
       headHole(toX, toY)
-      markUsed('drag')
+      markUsed(alongOne ? 'dragLine' : free ? 'dragFree' : 'drag')
     }
 
     // The hole sized by a drag of its edge, so the edge follows the pointer: its size times the pointer's
@@ -1762,7 +1794,7 @@ function ParticleCanvas () {
       else if (blackHoleDepth < state.threeDNearest * 100) sayLimit('Nearest Pivot lets the hole no nearer', SIMULATION_SETTING_SPECS.threeDNearest.format(state.threeDNearest))
       if (blackHoleDepth !== state.blackHoleDepth) useParticleStore.setState({ blackHoleDepth })
       sayHandle('depth', true)
-      markUsed('handle')
+      markUsed('depth')
     }
 
     // The second hole carried to under the pointer, as far from it as it was grabbed, in the plane the pair
@@ -1785,7 +1817,7 @@ function ParticleCanvas () {
       const companionPhase = Number((Math.round(wrapped / phase.step) * phase.step).toFixed(6))
       if (companionDistance !== state.companionDistance || companionPhase !== state.companionPhase) writeDrag(SECOND_STEP, { companionDistance, companionPhase })
       sayValue(`${distance.label} · ${phase.label}`, `${distance.format(companionDistance)} · ${phase.format(companionPhase)}`)
-      markUsed('drag')
+      markUsed('second')
     }
     // The pair turns on while a hand holds the second hole: a frame of the hand's own lays it under the
     // pointer again, as a glide's turns the camera
@@ -2143,6 +2175,7 @@ function ParticleCanvas () {
         if (rollingFrom !== rollingFrom && Math.abs(twist) > TWIST_STARTS) rollingFrom = twist
         const roll = rollingFrom === rollingFrom ? Math.round(wrapDegrees(rollFrom - (twist - rollingFrom)) * ROLL_GRAIN) / ROLL_GRAIN : NaN
         zoomCamera(zoomFrom * Math.max(Math.hypot(secondX - firstX, secondY - firstY), 1) / pinchFrom, roll)
+        markUsed('zoom')
         markUsed('pan')
         return
       }
@@ -2553,7 +2586,7 @@ function ParticleCanvas () {
       } else if (event.altKey) {
         if (pixels === 0) return
         sizeScroll.turn(0, pixels, at)
-        markUsed('size')
+        markUsed('sizeWheel')
       } else if (hand.trackpad && !event.ctrlKey) {
         // Two fingers carry the picture as they carry a page
         if (across !== 0 || pixels !== 0) slideScroll.turn(-across, -pixels, at)
@@ -2572,6 +2605,7 @@ function ParticleCanvas () {
     sceneHand.zoomBy = zoomBy
     sceneHand.lookFrom = lookFromSide
     sceneHand.frameHole = frameHole
+    sceneHand.takeStill = takeStill
 
     const handleMotionChange = () => {
       input.reducedMotion = motionQuery.matches
@@ -2788,6 +2822,7 @@ function ParticleCanvas () {
         delete sceneHand.zoomBy
         delete sceneHand.lookFrom
         delete sceneHand.frameHole
+        delete sceneHand.takeStill
       }
       canvas.removeEventListener('webglcontextlost', handleContextLost)
       canvas.removeEventListener('webglcontextrestored', handleContextRestored)

@@ -7,7 +7,7 @@ laws of the scene a film draws `docs/scene.md`'s.
 | The code | Its rules |
 |---|---|
 | The film and its plan: `src/lib/film.ts`, `film_powers.ts`, `film_track.ts`, `agent_values.ts`, `opening.ts`, the title's sprite (`title_sprite.ts`, `title_draw.ts`, the scene's `useTitle`) | [film_rules/plan.md](film_rules/plan.md) |
-| The film's scene and its player: `film_render.ts`, `film_live.ts`, `film_session.ts`, `film_mode.tsx`, `film_player.tsx`, `film_ui.ts`, `film_library.ts`, `film_timeline.ts(x)`, `timeline_store.ts`, and the mode's shell before its chunk loads (`mode_shell.tsx`, `film_page.ts`) | [film_rules/player.md](film_rules/player.md) |
+| The film's scene and its player: `film_render.ts`, `film_live.ts`, `film_session.ts`, `film_mode.tsx`, `film_player.tsx`, `film_ui.ts`, `film_library.ts`, `film_timeline.ts(x)`, `timeline_store.ts`, `film_store.ts`, `film_programs.ts`, `film_steps.ts`, `film_keep.ts`, `film_lane_edits.ts`, `film_recent.ts`, `film_seek.ts`, `film_dock.ts`, `film_key_editor.tsx`, `film_keep_button.tsx`, `film_save_stop.tsx`, and the mode's shell before its chunk loads (`mode_shell.tsx`, `film_page.ts`) | [film_rules/player.md](film_rules/player.md) |
 | Over the frame (fade, shapes, captions, subtitles, tilt): `film_graphics.ts`, `film_globe.ts`, `air_light.ts`, `film_body.ts`, `film_captions.ts`, `caption_text.ts`, `speech_chunks.ts`, `platform_zones.ts`, `device_tilt.ts`, `public/fonts`, `index.css` | [film_rules/frame.md](film_rules/frame.md) |
 | The films of the repository: `films/README.md`, `scripts/films.mjs` | below |
 | Scripts: `film_script.ts` | below |

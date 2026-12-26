@@ -1,14 +1,19 @@
+import { loadFilmSession } from '../../lib/mode_chunks'
 import { fullscreenTarget } from '../../lib/film_page'
 import { useFilmStore } from '../../store/film_store'
 import { useParticleStore } from '../../store/particle_store'
-import { BUILT_IN_PRESETS, usePresetStore } from '../../store/preset_store'
+import { BUILT_IN_PRESETS, activePresetOf, findPresetByName, usePresetStore } from '../../store/preset_store'
+import { changedFrom } from '../../hooks/use_preset_in_use'
 import { isDescending } from '../../lib/descent_camera'
+import { normalizePresetName, sameSettingsBut } from '../../lib/simulation_presets'
 import { enterDescent, hasHole, leaveDescent } from '../../store/descent_hand'
 import { sayOverScene, sceneHand } from '../../store/scene_pointer_store'
-import { resetRows } from '../../store/setting_changes'
-import { compare, putAgain, recordAs, takeBack } from '../../store/setting_history'
-import { copySetupLink, exportSetup, pickSetupFile } from '../../store/setup_share'
+import { VIEW_KEYS, resetRows } from '../../store/setting_changes'
+import { compare, lent, putAgain, recordAs, recordPreset, takeBack } from '../../store/setting_history'
+import { backUnderLink, copySetupLink, exportSetup, pickSetupFile, useUnderLink } from '../../store/setup_share'
+import { REDO_KEYS, UNDO_KEYS, bringsBack, takesBack } from '../../store/undo_words'
 import { BENCH_CARD, CHANGED_CARD, toggleControls, useWorkspace } from '../../store/workspace_store'
+import { CONTROLS_TITLE } from './cards'
 
 // What the deck does that is no setting: each thing once, by its name, for the palette to find and the deck's
 // menu to list, with the key that does the same where it has one
@@ -24,10 +29,99 @@ export interface Command {
   idle?: () => boolean
 }
 
-/** Applies a preset as one step, and says so over the scene: its card's row and the palette */
-export function applyPresetSaid (id: string, name: string, modified: boolean) {
+// The films are open: what is done is done to the film
+const overFilm = () => useFilmStore.getState().open
+
+// The film's steps come with the films, never with the page's first script
+const filmSteps = loadFilmSession
+
+/** Takes back the last step, the film's while films are open: the bar's button, the palette, the card of controls */
+export function stepBack () {
+  if (overFilm()) void filmSteps().then(({ undoStep }) => undoStep())
+  else takeBack()
+}
+
+/** Puts again the step last taken back, the film's while films are open */
+export function stepOn () {
+  if (overFilm()) void filmSteps().then(({ redoStep }) => redoStep())
+  else putAgain()
+}
+
+/** Applies a preset as one step, and says so: its card's row and the palette */
+export function applyPresetSaid (id: string, name: string) {
+  const changed = changedFrom(useParticleStore.getState(), activePresetOf(usePresetStore.getState()).settings)
   recordAs(`preset ${name}`, () => usePresetStore.getState().applyPreset(id))
-  sayOverScene(`Preset ${name}`, modified ? 'Ctrl+Z brings your changes back' : '')
+  sayOverScene(`Preset ${name}`, overFilm() ? takesBack() : changed ? bringsBack('your changes') : '')
+}
+
+// Asks for the picture of a preset just written, which comes with the next frame drawn whole: the write never
+// waits for it. While a film stands in front of the scene the page's own scene shows another setup, so there is none,
+// and one the preset had is of settings it no longer holds. Whether one was asked for
+function picturePreset (id: string) {
+  const { presets, setStill } = usePresetStore.getState()
+  const settings = presets.find(preset => preset.id === id)?.settings
+  if (!settings) return false
+  const { open, inScene } = useFilmStore.getState()
+  if (open || inScene || !sceneHand.takeStill) {
+    setStill(id, settings, null)
+    return false
+  }
+  usePresetStore.setState({ picturing: id })
+  void sceneHand.takeStill().then(async still => {
+    const own = still !== null && sameSettingsBut(still.settings, settings, VIEW_KEYS)
+    setStill(id, settings, own ? await still.address : null)
+  })
+  return true
+}
+
+// Says what was done to a preset, with its way back: the step is the page's own, so while a film has the settings
+// Ctrl+Z is the film's and comes to it once Films is closed
+const sayOfPreset = (said: string, back: string) => sayOverScene(said, `${back}${lent() ? ' once Films is closed' : ''}`)
+
+/** Saves the settings as a preset, one step, and says so */
+export function savePresetSaid (name: string) {
+  const replaces = findPresetByName(usePresetStore.getState().presets, name) !== undefined
+  const id = recordPreset(`the ${replaces ? 'replacement' : 'save'} of ${name}`, () => usePresetStore.getState().savePreset(name))
+  if (id === null) return
+  const without = picturePreset(id) ? '' : ', with no picture'
+  sayOfPreset(`${replaces ? 'Replaced' : 'Saved as'} ${name}${without}`, replaces ? bringsBack() : takesBack())
+}
+
+/** Writes the settings as they stand, and their picture, into a preset: one step, said as a save is */
+export function updatePresetSaid ({ id, name }: { id: string, name: string }) {
+  recordPreset(`the update of ${name}`, () => {
+    usePresetStore.getState().updatePreset(id)
+    return id
+  })
+  const without = picturePreset(id) ? '' : ', with no picture'
+  sayOfPreset(`Updated ${name}${without}`, takesBack())
+}
+
+/** Gives a preset another name, one step, said as a save is */
+export function renamePresetSaid ({ id, name }: { id: string, name: string }, to: string) {
+  recordPreset(`the rename of ${name}`, () => {
+    usePresetStore.getState().renamePreset(id, to)
+    return id
+  })
+  sayOfPreset(`Renamed to ${normalizePresetName(to)}`, takesBack())
+}
+
+/** Deletes a preset, one step, said as a save is; the Bench on show stays where it stands, whichever preset it was saved with */
+export function deletePresetSaid ({ id, name }: { id: string, name: string }) {
+  recordPreset(`the deletion of ${name}`, () => {
+    const { benchOf, pinned } = useWorkspace.getState()
+    usePresetStore.getState().deletePreset(id)
+    if (benchOf === id && pinned.length > 0) useWorkspace.getState().layBench(pinned)
+    return id
+  })
+  sayOfPreset(`Deleted ${name}`, bringsBack())
+}
+
+// Opens the Presets card with the field for a name open and the focus in it, once the card stands
+function namePreset () {
+  usePresetStore.setState({ naming: true })
+  useWorkspace.getState().show('presets', undefined, document.querySelector<HTMLElement>('[data-palette]'))
+  requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-preset-name]')?.focus())
 }
 
 export const toggleFullscreen = async () => {
@@ -40,11 +134,12 @@ export const toggleFullscreen = async () => {
 }
 
 export const COMMANDS: readonly Command[] = [
-  { label: 'Undo', keys: 'Ctrl+Z', also: 'back take', run: takeBack },
-  { label: 'Redo', keys: 'Ctrl+Shift+Z', also: 'again', run: putAgain },
-  { label: 'Compare with the preset in use', keys: '\\', also: 'before after', run: compare },
-  { label: 'Hide the interface', keys: 'H', also: 'clean picture deck', run: () => useWorkspace.getState().setHidden(true) },
-  { label: 'Mouse, touch and keys', keys: '?', also: 'help shortcuts keyboard controls hand turn pace zoom pace descent look pace sensitivity invert trackpad glide single-key', run: () => toggleControls() },
+  { label: 'Undo', keys: UNDO_KEYS, also: 'back take', run: stepBack },
+  { label: 'Redo', keys: REDO_KEYS, also: 'again', run: stepOn },
+  // The scene's own, which a film stands in front of
+  { label: 'Compare with the preset in use', keys: '\\', also: 'before after', idle: overFilm, run: compare },
+  { label: 'Hide the interface', keys: 'H', also: 'clean picture deck', idle: overFilm, run: () => useWorkspace.getState().setHidden(true) },
+  { label: CONTROLS_TITLE, keys: '?', also: 'help shortcuts mouse touch keyboard controls hand turn pace zoom pace descent look pace sensitivity invert trackpad glide single-key', idle: overFilm, run: () => toggleControls() },
   {
     label: 'Mouse Look on or off',
     also: 'camera cursor game free look round turn view sensitivity pointer lock',
@@ -63,8 +158,10 @@ export const COMMANDS: readonly Command[] = [
   },
   { label: 'Leave the descent', keys: 'G', also: 'out hole camera back exit', idle: () => !isDescending(useParticleStore.getState()), run: leaveDescent },
   { label: 'Copy a link to these settings', also: 'share url', run: copySetupLink },
+  { label: 'Save as a preset', also: 'keep name store', run: namePreset },
   { label: 'Save the settings to a file', also: 'export download presets', run: exportSetup },
   { label: 'Load settings from a file', also: 'import open presets', run: pickSetupFile },
+  { label: 'Back to your settings before the link you opened', also: 'own mine restore return shared', idle: () => useUnderLink.getState().under?.back ?? true, run: backUnderLink },
   {
     label: 'Reset every setting to its default',
     also: 'defaults all',
@@ -76,7 +173,15 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Put the cards back', also: 'layout restore', idle: () => useWorkspace.getState().cardsBefore === null, run: () => useWorkspace.getState().restoreCards() },
   { label: 'Empty the Bench', idle: () => useWorkspace.getState().pinned.length === 0, run: () => useWorkspace.getState().emptyBench() },
   { label: 'Put the Bench back', idle: () => useWorkspace.getState().benchBefore.length === 0, run: () => useWorkspace.getState().restoreBench() },
-  { label: 'Films', also: 'library player movie', run: () => useFilmStore.getState().setOpen(true) },
+  {
+    label: 'Films',
+    also: 'library player movie',
+    // From a film's Simulation, back to the films
+    run: () => {
+      useFilmStore.getState().setTweaking(false)
+      useFilmStore.getState().setOpen(true)
+    }
+  },
   { label: 'Full screen', also: 'fullscreen', run: () => { void toggleFullscreen() } },
   { label: 'Pause or resume the motion', also: 'motion play stop', run: () => useParticleStore.getState().togglePause() }
 ]

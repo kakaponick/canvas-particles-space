@@ -1,0 +1,76 @@
+# UX: the bar, the cards and the palette
+
+What the deck's bar, a card as a whole and the palette keep, read before a change to one of them, after
+`docs/ux.md`, which holds the patterns and the rows.
+
+- **Everything is opened from one bar** along the top of the scene (`deck/bar.tsx`), a Tab stop to each: the
+  palette, the families of categories as a menu bar, the preset in use, and a toolbar of what is no category:
+  undo, redo, Changed, the Bench, the films, the card of controls, full screen, the deck's menu. The arrows
+  move along a run and down a menu, Home and End go to its ends, a letter to a menu's next item of that
+  letter; the pointer moving along the bar with a menu open opens the next, and from inside a menu the
+  arrows left and right go into the next one, on its first row. A family's menu lists its
+  categories, each one arrow stop, with a mark while its card stands, its changed count and, where it can
+  be off, its switch, which Space flips; a category that draws nothing is in the second ink.
+- **The bar names the preset in use** (`PresetInUse`) between the families and the tools, with a small square
+  after it once the setup differs from it (`changedFrom`, the test of the preset's own row in its card too); a
+  press opens Presets, and it is inverse while that card stands. In a film's Simulation it names the film
+  alone, and Undo is the film's. It leaves once the bar is folded to its marks: the Presets row of the menu
+  says it at every width, in a word (`PresetWord`). The frame rate stands before it only while FPS Counter is
+  on, no place kept for it. Under 768 px the bar has neither.
+- **The bar folds by what it measures** (`useFold`), no width written down: first the tools lose their names,
+  then the families become one list behind one button and the names come back, then they go again. Under 768
+  px a tool is its sign with its count on the corner, and undo, redo and the sheet leave the bar for the
+  deck's menu. With a film on show and its panel open the bar is its right end alone; in the film's Simulation
+  it is whole but for the Films tool and `?`, which the film's note and the transport stand for, and short of
+  room the film's name is cut first, then Reset is its sign.
+- **A control drawn as a mark says its name** (`deck/tips.tsx`, one element for the page): the bar's tools, a
+  card's head buttons, a preset row's and the cluster's show their name and `title` beside them while they
+  hold the keyboard's focus, and for a moment after a finger's long press, which then presses nothing. A
+  menu's item shows its beside the menu, never over an item, and a button whose menu stands open shows none.
+- **A category is a card** (`deck/card.tsx`), and so are Changed, the Bench and the controls. A card is as wide as its
+  columns of rows (`COLUMN_REM`) and as tall as what it holds, up to the window: it never stands half empty.
+  Opened from the bar it is a peek under what opened it, clear of the stacks, which the next one replaces.
+  Kept by its pin it joins the stack along the nearer edge (the other, where a floating card covers the
+  nearer), one under another, the others rolled up where it would not stand whole; taken out by its header
+  or its menu it floats where it was put. Both outlast a reload (`workspace_store.ts`), and a stored card or
+  fold of a category that has gone into another opens as that one's (`STANDS_NOW`). A kept card rolls up to its
+  header, which says its count then alone: open, its first line does, and the bar the Bench's. Under 768 px one
+  card shows, a sheet along the bottom at one of the three heights its header sets.
+- **A list has a peek of its own**, so a setting picked in Changed or the Bench is shown in its card with the
+  list still there. A peek takes the focus as it opens, but the card of controls asked for by `?` or on the
+  scene, which leaves it there, so the key just read works; Escape puts away the one that holds the focus,
+  else the one opened last, and the focus it held returns to what opened it, or held the focus as it opened,
+  else to the scene (the scene's menu the same), never to the page's start.
+- **A card is placed and sized by the pointer and by the keys.** A drag of the header draws the column at
+  each edge and a line where the card would stand; Escape takes it back. The header's handle is the
+  keyboard's hold: the arrows move a floating card 16 px (1 with Shift), a docked one along its stack. The
+  header's menu docks and floats it, and sets a floating card's columns and height; a drag of the right
+  edge sets the columns too, of the foot the height. A floating category left alone has as many columns as keep it short.
+- **A card that floats keeps clear of the hole, the stacks and the kept cards.** The frame's middle is the
+  hole's, 0.11 of the window's shorter side to each side (`CLEAR_SHARE`): a peek that would lie across it
+  stands beside it (`besideMiddle`), and a category left alone takes no more columns than fit the side it
+  stands on, between the middle and the stack there (`aside`), and scrolls. A peek stands inside what the
+  stacks leave free; where a kept card floats in its place, or the peek opened before it stands there, it
+  takes the free place nearest (`spot`), and with none stays under its opener. Over a film a card ends above
+  the transport, and so above the timeline (`--dock-foot`).
+- **The floating cards share one layer**, in the order they were last pressed, inside what the stacks leave
+  free. One asked to float takes the nearest place free of the others and of the frame's middle
+  (`clearOf`); one a new stack or a narrower window pushes onto another takes such a place, or joins the
+  stack it is nearer (`settle`).
+- **Opening a card builds nothing.** Every category is built once, with the page, into an element of its own
+  (`deck/hosts.ts`) that a card takes in and gives back; the lists (Changed, the Bench) build the few rows
+  they show; the list of controls is a chunk of its own.
+- **The palette finds a setting, a category, a preset or a command by what is typed** (`/` from anywhere;
+  pressed inside it, `/` picks its words to type over): the categories' names, every setting's name, group,
+  category and hint, read off the rows themselves (a block of rows, `SettingsBlock`, says its own), the
+  presets' names and what they show, the deck's commands (`deck/commands.ts`). A word of five letters or more
+  is forgiven one slip after its first letter, in a name and in where a setting lives; of settings that answer
+  alike, one already moved comes first and one of a category that draws nothing last. A setting's line says
+  its value, with the sign of the way it stands off its default, and where it lives; a command's its key; 50
+  lines show, then how many more. The arrows and Enter take one, and every word typed is underlined where it
+  first stands in its name: a category opens its card, a setting is shown in its card with its groups
+  unfolded, its row outlined for a moment and the focus on its control; a preset is applied, a command done.
+- **The page's parts are named** (`app.tsx`): the scene is `main` under the one h1, the bar the banner, and
+  the first Tab offers the way past the scene to the palette. A card's name is an h2, a group's an h3.
+- **H puts the deck away**, the picture judged with nothing over it: the way back shows for a moment, then
+  under the pointer or the focus alone, and H or Escape brings the deck back. Over a film it does nothing.

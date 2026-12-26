@@ -78,7 +78,8 @@ its default and its residual, so a moved number shows itself where it stands.
 
 The system refuses the floating dev-GUI: a glass panel, one neon accent, every group in a box, a window as
 tall as the screen whatever it holds. This file says what the deck looks like and why; what it does is in
-`docs/ux.md`, what the hand does on the scene in `docs/ux_scene.md`, and who it is for in `PRODUCT.md`.
+`docs/ux.md` and the files its table names, what the hand does on the scene in `docs/ux_scene.md`, and who it
+is for in `PRODUCT.md`.
 
 **Key Characteristics:**
 - An achromatic shell: hue is data alone.
@@ -232,17 +233,17 @@ Files are under `src/components/`.
 A `surface` line over the scene with a strong hairline under it. A family's name and a tool are `ink-2` at
 rest, ink on a 10% ink ground under the pointer, inverse while its menu or its card is open; a tool with
 nothing to do (undo with no step) is `ink-3`. A count beside a name is Micro in Geist Mono in a slot that is
-there, blank, while it counts nothing; under 768 px it is a small inverse pill on the sign's corner, there while it counts
-something. A menu is a 16rem `surface` list under its name: icon, name, the mark of a card that stands, the
-count, and in a 3.5rem cell of its own the category's switch, the row's own pill, or the word of a category
-that has none and draws nothing; the name of a category that draws nothing is `ink-2`, and the Presets row
-says the preset in use after its name in Micro `ink-2`. The palette's list
-is the same ground, 32rem wide: the line under the arrows is inverse, what was typed is underlined in the
-name, a setting's value is Data in the colour of the way it moved, led by its sign, and where it lives is
-Micro. Between the families and the tools the bar names the preset in use in Micro, its name in 500 ink and
-"· changed" in `ink-2`, no narrower than 4.5rem and gone once the families fold into one button, with the
-frame rate before it in Data while FPS Counter is on; a comparison puts an ink-edged Micro chip in the
-preset's place.
+there, blank, while it counts nothing; under 768 px it is a small inverse pill on the sign's corner, there
+while it counts something. A menu is a 16rem `surface` list under its name: icon, name, the mark of a card
+that stands, the count, and in a 3.5rem cell of its own the category's switch, the row's own pill, or the word
+of a category that has none and draws nothing; the name of a category that draws nothing is `ink-2`, and the
+Presets row says the preset in use after its name in Micro `ink-2`. The palette's list is the same ground,
+32rem wide: the line under the arrows is inverse, what was typed is underlined in the name, a setting's value
+is Data in the colour of the way it moved, led by its sign, and where it lives is Micro. Between the families
+and the tools the bar names the preset in use in Micro, its name in 500 ink and, once it was changed, a row's
+square mark in the text's ink, inverse while its card is open, no narrower than 4.5rem and gone once the
+families fold into one button, with the frame rate before it in Data while FPS Counter is on; a comparison
+puts an ink-edged Micro chip in the preset's place.
 
 ### Card (`deck/card.tsx`)
 A `surface` block as large as what it holds: a `raised` header (its icon, which is the keyboard's handle,
@@ -264,13 +265,13 @@ stands.
 ### Other rows (`controls/settings_section.tsx`, `controls/setting_slider.tsx`, `controls/row_parts.tsx`)
 A switch (a pill 1.75 by 1rem), a choice (the option's name in Data with a chevron, which opens the list), a
 colour (a square swatch, its hex in Data) and a text stand on the row's grid over a hairline; a text keeps a
-Micro line under it for its problem, in `danger`. Off its default a switch or a choice is led by the
-default's side or name and an arrow, in Micro Geist Mono `ink-3`, a colour by its default's swatch and the
-arrow. The grip takes the mark's place and colour under the pointer or the focus; the reset is an `ink-3`
-icon in the last cell. A row whose setting changes nothing as
-the scene stands has its name in `ink-3`, and on its default its value, its needle and its notch too. A row
-whose change the scene is still building has a ring in the mark's place, 0.5rem, 1.5 px of `ink-3` with an
-ink top, turning once in 0.9 s and still under reduced motion.
+Micro line under it for its problem, in `danger`. Off its default a switch or a choice is led by the default's
+side or name and an arrow, in Micro Geist Mono `ink-3`, a colour by its default's swatch and the arrow; in a
+list measured from a preset, by the preset's name in Micro and its value, with no arrow. The grip takes the
+mark's place and colour under the pointer or the focus; the reset is an `ink-3` icon in the last cell. A row
+whose setting changes nothing as the scene stands has its name in `ink-3`, and on its default its value, its
+needle and its notch too. A row whose change the scene is still building has a ring in the mark's place,
+0.5rem, 1.5 px of `ink-3` with an ink top, turning once in 0.9 s and still under reduced motion.
 
 ### A star system's bodies (`system_editor.tsx`)
 A tree on the rows' grid under the hole's own line, an empty disc and its name in `ink-2`. A body is a disc in its
@@ -280,35 +281,45 @@ disc on a round `carbon` plate 3 px wider all round; one that fell into another 
 lines of outline buttons follow, 1.75rem tall (2.75rem under a finger), then a strong hairline over the fields.
 
 ### A category's rows (`controls/settings_section.tsx`, `deck/changed_list.tsx`)
-Over the rows one Micro line, `ink-2`, that says what the category is (in ink the state of one with no
-switch while it draws nothing: paused, neutral), with a Reset button and the switch at its right, and a strong hairline under it, on which every column's first row
-starts. In a card of one column its words take two lines of a like length, cut after that. A group is a
-strong hairline and a 600 Label heading, never a frame; a group of Fine Tuning is 500 in `ink-2`. In the
-Changed card the first line is the legend of the three marks, and a category's name is a Micro heading over
-its rows.
+Over the rows one Micro line, `ink-2`, that says what the category is (in ink the state of one with no switch
+while it draws nothing: paused, neutral), with a Reset button and the switch at its right, and a strong
+hairline under it, on which every column's first row starts. In a card of one column its words take two lines
+of a like length, cut after that. A group is a strong hairline and a 600 Label heading, never a frame; a group
+of Fine Tuning is 500 in `ink-2`. In the Changed card the first line says what the marks measure from over the
+legend of the three (above, below, other), with the Reset at its right while the list is one, and at the right
+of each part's name where it has parts; a part's name is a 600 Label heading, on two lines where the preset's
+name is long, and a category's an underlined Micro one, its reset the rows' own icon in the last cell. The
+palette is one line there: its name underlined, its colours as 14 px swatches. A part of a card that is still
+loading, or did not load, is one Micro line with its button (`deck/late_part.tsx`).
 
 ### Presets (`controls/preset_control.tsx`, `controls/preset_item.tsx`)
-Under the card's line, which holds no Reset here, a strip 4.125rem tall that keeps its place while the list
-scrolls: the preset's still, 6 by 3.375rem on `carbon` inside a hairline (a saved preset's plate says
-"saved" in Micro `ink-3`), beside three Micro lines at most, `ink-2` with the preset's name in ink. Then the
-save button and three outline buttons in
-Micro, words alone, and under them the list. A preset is a row on the cards' grid: the one in use has a 5 px
-dot in the leading cell, a 7% ink ground and its name in 500.
+Under the card's line, which holds no Reset here, a block that keeps its place while the list scrolls, a
+strong hairline at its foot: a strip 4.125rem tall with the preset's still, 6 by 3.375rem on `carbon` inside a
+hairline (a plate with no picture says "no picture" in Micro `ink-3`), beside four Micro lines at most,
+`ink-2` with the preset's name in ink; then the save button and its Micro line, a problem in `danger`. Under
+the block three outline buttons in Micro, words alone, and the list in the cards' folding groups. A preset is
+a row on the cards' grid, 2rem tall (2.75rem under a finger), with its still, 3 by 1.6875rem in a strong
+hairline: the one in use has a 5 px dot in the leading cell, a 7% ink ground and its name in 500. A name typed
+anew stands in a `carbon` field in the name's place, edged in ink, in `danger` while it is refused, the reason
+in Micro `danger` on `raised` under the row.
 
 ### Buttons, menus and tips (`controls/pop_menu.tsx`, `controls/hint_menu.tsx`, `deck/tips.tsx`)
-A button is an outline: a strong hairline and `ink-2`, ink under the pointer. Armed, a preset's delete
-turns `danger` on a 10% `danger` ground; a reset, which a step takes back, has no armed state. A menu is
-`raised` with a strong-hairline edge; a button whose menu is open holds a 15% ink ground. An item in the
-keyboard's focus is ringed in ink over its 10% ink ground, and is 2.75rem tall under a finger. An item that
-is one of a set carries a check while it holds; a row's menu names the control in 600 Label over its hint in
-`ink-2`, what its unit counts in `ink-2`, and its items lead with an `ink-3` icon and end with their key in
-`ink-3`, a hairline between runs of them. The name of a control drawn as a mark is a tip: Micro ink on `raised` with a strong-hairline edge,
-18rem at most, 6 px under its control, or over it where the window ends.
+A button is an outline: a strong hairline and `ink-2`, ink under the pointer. Armed, a delete, a recent film's
+removal and a save's stop turn `danger` on a 10% `danger` ground; a reset, which a step takes back, has no
+armed state. A menu is `raised` with a strong-hairline edge; a button whose menu is open holds a 15% ink
+ground. An item in the keyboard's focus is ringed in ink over its 10% ink ground, and is 2.75rem tall under a
+finger. An item that is one of a set carries a check while it holds; a row's menu names the control in 600
+Label over its hint in `ink-2`, what its unit counts in `ink-2`, and its items lead with an `ink-3` icon and
+end with their key in `ink-3`, a hairline between runs of them. The name of a control drawn as a mark is a
+tip: Micro ink on `raised` with a strong-hairline edge, 18rem at most, 6 px under its control, or over it
+where the window ends.
 
 ### The card of controls (`deck/controls_list.tsx`, `controls/shortcut_list.tsx`)
-A card like a category's: its groups under a strong hairline and a 600 Label name, a row 1.625rem tall with the
-act in Label at the left and its ways at the right, a gesture in Micro `ink-2`, a key a cap, Micro on a 6% ink
-ground with a 30% ink edge. The row of the last gesture is a 10% ink ground with a square in the mark's cell.
+A card like a category's: its groups under a strong hairline and a 600 Label name, a row 1.625rem tall with
+the act in Label at the left and its ways at the right, a gesture in Micro `ink-2`, a key a cap, Micro on a 6%
+ink ground with a 30% ink edge, 1.25rem wide at least, a plus or a slash in Micro `ink-2` between two. An act
+a press does has its name underlined in `ink-3`; one with nothing to do is `ink-3`. Such a row is 2.75rem tall
+under a finger. The row of the last act is a 10% ink ground with a square in the mark's cell.
 
 ### Over the scene (`scene_nav.tsx`, `scene_marks.tsx`, `controls/interaction_hints.tsx`, `scene_menu.tsx`)
 **The view's controls** are one cluster at the foot of the scene's right side: the gizmo, a 6rem square of
@@ -349,10 +360,20 @@ icon and, at the right, the key that does the same in Micro Geist Mono.
 ### Film mode (`film_mode.tsx`, `film_player.tsx`, `film_timeline.tsx`)
 The same world, in the shell's own inks, rules and plates: no ink or black at an opacity stands for text, an
 edge or a plate (the scrims over the film itself are the one black). The Films panel is a 340 px `surface`
-column, the film on show inverse; its library stands
-on shelves, each under a Micro `ink-2` name with its count. A transport button has no edge at rest and holds
-a 15% ink ground while on. The seek bar is a 4 px line that thickens to 6 px, its fill and handle `now`; the
-timeline's playhead is a 1 px `now` line, its keys hollow diamonds, filled when picked.
+column, the film on show inverse; its library stands on shelves, each under a Micro `ink-2` name with its
+count; a row of Recent has a Micro line under its name, where the film came from; a film's length ends its row
+in Micro Geist Mono. The film in hand stands at the column's foot under a strong hairline: its title in 600
+Label, two lines of what it is, its frame in Label, its actions, and a Micro line held for the save's word.
+What was done to the film is said at the picture's foot on 85% carbon with a strong hairline, a note after it
+in `ink-2`; a save out of the card's sight on such a plate at the picture's top, 38rem wide, so its button
+stays where it was pressed. A transport button has no edge at rest and holds a 15% ink ground while on. The
+seek bar is a 4 px line that thickens to 6 px, its fill and handle `now`; the timeline's playhead is a 1 px
+`now` line, its keys hollow diamonds, filled when picked; a key's press reaches 4 px past its mark, 12 under a
+finger. The dock's header is two rows of controls 1.5rem tall, side by side where they fit, and a Micro line;
+a stretch of the film is a `raised` plate, a lane's line `rule-strong`. A lane whose setting waits for another
+has its name in `ink-3`; a value the hand set for the whole film is `ink`, a keyframe's own `ink-2`. Under
+forced colours the playhead is Highlight, a picked key filled in CanvasText. The keys' list is in two columns
+from 1280 px.
 
 ## Do's and Don'ts
 

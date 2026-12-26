@@ -5,7 +5,9 @@
 import { SIMULATION_SETTING_SPECS } from './simulation_specs'
 import { useParticleStore } from '../store/particle_store'
 import { REFERENCE_FPS } from './units'
-import { TELESCOPE_BESIDE, TRAIL_DARK, TRAIL_MOST, getRenderingContext, telescopeVariants, trailRate } from './particle_renderer'
+import { TRAIL_DARK, TRAIL_MOST, getRenderingContext, trailRate, type FilmPrograms } from './particle_renderer'
+import { filmPrograms, layableNow, programsLacking, programsWith } from './film_programs'
+import { beginFilmWait } from './film_wait'
 import { createScene, type Scene, type SceneCopy, type SceneInput } from './scene'
 import { copyState, putState, type StateCopy } from './state_copy'
 import type { TitleSprite } from './title_sprite'
@@ -14,7 +16,6 @@ import { TITLE_DRAWN_KEYS, titleStyleOf } from './title_life'
 import { tracksPart, type FilmTrack } from './film_track'
 import type { StreamTargetChunk } from 'mediabunny'
 import { applyTracks, filmFade, filmSpeed, loopTime, planFilm, type FilmPlan } from './film'
-import { stepGatesOf } from './step_gates'
 import { createCrowd, crowdNotes, drawCaptions, loadCaptionFonts } from './film_captions'
 import { drawGraphics, loadGraphicImages, type FilmImages } from './film_graphics'
 import { readPlanetMap } from './planet_map'
@@ -107,8 +108,8 @@ const PREPARED_KEYS = new Set<string>([...TITLE_DRAWN_KEYS, 'planet'])
 const LOOP_WARM_PER_FRAME = 1
 // Milliseconds between two asks whether a new second scene's programs are compiled, in the film mode
 const LOOP_POLL_MS = 50
-// and whether a film's scene's programs are, before its first frame
-const PROGRAMS_POLL_MS = 100
+// and whether a film's scene's programs are, before its first frame, or those a setting the viewer moves opens
+export const PROGRAMS_POLL_MS = 100
 // Fades a stretch drawn again from a copy begins earlier than the light it must outlast (fadeFrames): its first
 // step's strokes, drawn where the copy's zoom jumps to the viewer's, are as old as the stretch and go too. They
 // are one frame's light, which the trails at the copy hold too, with what came before it, so the brightest of
@@ -127,6 +128,17 @@ function makeFilmScene (plan: FilmPlan, input: SceneInput) {
   const gl = getRenderingContext(glCanvas)
   if (typeof gl === 'string') return gl
   const scene = createScene(gl, plan.seed, input)
+  // A compile the driver has begun cannot be stopped, and a program thrown away under it is waited for by the process
+  // every tab is drawn by (ANGLE, Program::onDestroy: resolveLink). So the scene goes once the driver is done with what
+  // it was handed, at once where it is
+  const dispose = () => {
+    if (scene.waiting() > 0) {
+      setTimeout(dispose, PROGRAMS_POLL_MS)
+      return
+    }
+    scene.dispose()
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+  }
   return {
     glCanvas,
     scene,
@@ -134,10 +146,7 @@ function makeFilmScene (plan: FilmPlan, input: SceneInput) {
     // nothing drawn on it shows, and a film scene is never restored, so the film stops with words that say so
     lost: () => gl.isContextLost(),
     errors: () => glErrors(gl),
-    dispose: () => {
-      scene.dispose()
-      gl.getExtension('WEBGL_lose_context')?.loseContext()
-    }
+    dispose
   }
 }
 type FilmScene = Exclude<ReturnType<typeof makeFilmScene>, string>
@@ -150,31 +159,39 @@ const makeSecondScene = (plan: FilmPlan, input: SceneInput) => {
 // What a film's lost context is told by (FilmScene's lost)
 const CONTEXT_LOST = 'The browser took back the film\'s WebGL context: the graphics card was reset, or its watchdog stopped a task that held it.'
 
-// Waits, the page live meanwhile, until the driver has compiled every program `target`'s frames may take (its
-// renderer's, then those an effect builds on first use, and each variant of the field's step `steps` names, which
-// the film's frames take, each part `beside` names that they may show beside a telescope's sky, and a star system's passes
-// where `system` says they show one: scene.waiting), and then has its every frame drawn whole
-// (scene.ready(true)), which then waits for none. Asked at once, that wait held the GPU process through the
-// step's compile of minutes (575 s cold on the RTX 3070 since F43), past Chrome's watchdog, which lost the
+// Waits, the page live meanwhile, until the driver has compiled every program the film's frames take (its renderer's,
+// then `programs`, those the film's settings and tracks open: film_programs.ts), `tell` hearing how many it has of how
+// many, and then has its every frame drawn whole (scene.ready(true)), which then waits for none. Asked at once, that
+// wait held the GPU process through the step's compile of minutes (575 s cold on the RTX 3070 since F43), past Chrome's watchdog, which lost the
 // context: from 13.12.2026 every preview ended "its shaders did not build", and the next "WebGL 2 is not
 // available". False when the programs did not build; a context lost meanwhile fails, since a lost context
-// reads every program unfinished and none waiting, and the wait went on for ever
-async function sceneBuilt (made: FilmScene, steps: readonly number[], beside: readonly number[], system: boolean) {
+// reads every program unfinished and none waiting, and the wait went on for ever. `goesOn` throws once no one waits for
+// the film any more: what was not handed to the driver by then never is, so the next film's programs come behind fewer
+async function sceneBuilt (made: FilmScene, programs: FilmPrograms, goesOn: () => void, tell?: (done: number, total: number) => void) {
   const { scene: target } = made
   const wait = () => new Promise(resolve => setTimeout(resolve, PROGRAMS_POLL_MS))
+  // The programs still to come; the ask starts those the scene has not yet (scene.programs)
+  const left = () => {
+    const { done, total } = target.programs()
+    tell?.(done, total)
+    return total - done
+  }
   const holds = () => {
     if (made.lost()) fail(`${CONTEXT_LOST} It went while the film's shaders compiled.`)
-    checkCancelled()
+    goesOn()
   }
-  target.expectSteps(steps)
-  target.expectTelescope(beside)
-  target.expectSystem(system)
-  while (!target.ready()) {
+  // Asked before the renderer is made: one made for a film left would begin the programs of its effects
+  const ready = () => {
     holds()
+    return target.ready()
+  }
+  target.expect(programs)
+  while (!ready()) {
     if (target.failed() || !target.starting()) return false
+    left()
     await wait()
   }
-  while (target.waiting() > 0) {
+  while (left() > 0) {
     holds()
     await wait()
   }
@@ -184,9 +201,17 @@ async function sceneBuilt (made: FilmScene, steps: readonly number[], beside: re
 
 // The film's own scene and the canvas its finished frames land on, captions included. `through` is the last
 // frame the caller will draw: a looping film makes its second scene only when that reaches the frames the
-// second scene's work starts in, so a preview of its earlier frames pays nothing for it
-export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls?: Record<string, string>, through = Infinity, measure = true) {
+// second scene's work starts in, so a preview of its earlier frames pays nothing for it. `opened`: settings the
+// viewer has taken over already (setOverrides), whose programs are waited for with the film's own. `awaited`: whether
+// the film is still waited for; once it is not, the player being made throws at its next wait and lets its scene go
+export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls?: Record<string, string>, through = Infinity, measure = true, opened: Readonly<Record<string, unknown>> = {}, awaited: () => boolean = () => true) {
+  const goesOn = () => {
+    checkCancelled()
+    if (disposed || !awaited()) fail('The film was left while it was prepared')
+  }
   applyTracks(plan, 0)
+  // The film as it was planned, for its programs to be told from: the plan's own settings are written as it plays
+  let planned: FilmPlan = { ...plan, settings: { ...plan.settings } }
   const input: SceneInput = {
     settings: plan.settings,
     reducedMotion: false,
@@ -214,7 +239,8 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const warmFrom = Math.max(0, blendFrom - Math.ceil(warmSteps / LOOP_WARM_PER_FRAME))
   // The film's second the warm-up starts at, a little more than a lead-in before second 0
   const warmStart = -(lead + 1) / plan.fps - warmSteps / REFERENCE_FPS
-  let second: FilmScene | null = loops && through >= warmFrom ? makeSecondScene(plan, input) : null
+  const twoScenes = loops && through >= warmFrom
+  let second: FilmScene | null = null
   // Where the second scene is: started, warm-up steps taken, lead-in frames stepped
   let secondStarted = false
   let secondWarmed = 0
@@ -230,35 +256,25 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     dropSecond()
   }
   // A render waits for the programs here, so the first frame is drawn like every other
-  // Each variant of the field's step its frames take (step_gates.ts), from each frame's settings as its tracks lay them
-  const stepVariants = new Set<number>()
-  // and what they ever open of what the composite draws beside a telescope's sky (telescopeVariants)
-  const opened = new Set<string>()
-  // and whether they show a star system
-  let systemShown = false
-  for (let index = 0; index < plan.frames; index++) {
-    applyTracks(plan, index / plan.fps)
-    stepVariants.add(stepGatesOf(plan.settings))
-    for (const key of TELESCOPE_BESIDE) if (Number(plan.settings[key]) > 0) opened.add(key)
-    if (plan.settings.starSystem !== '') systemShown = true
-  }
-  const besideTelescope = telescopeVariants(key => opened.has(key))
-  applyTracks(plan, 0)
-  const built = await sceneBuilt(made, [...stepVariants], besideTelescope, systemShown).catch((error: unknown) => {
+  // The programs the driver has made of those a frame of the film takes: its own, then the ones the viewer's settings
+  // opened after them (prepares)
+  let programs = filmPrograms(planned, opened)
+  const waited = beginFilmWait(performance.now())
+  const scenes = twoScenes ? 2 : 1
+  try {
+    if (!await sceneBuilt(made, programs, goesOn, (done, total) => waited.tell(done, scenes * total))) fail('The scene could not start: its shaders did not build')
+    // Made once the first has its programs, which the driver then hands the second as they are: made together, each was
+    // compiled twice at once
+    if (twoScenes) second = makeSecondScene(plan, input)
+    if (twoScenes && !(second && await sceneBuilt(second, programs, goesOn, (done, total) => waited.tell(total + done, scenes * total)))) {
+      dropSecond()
+      plan.notes.push(note('loop', 'loop', 'loop: the second scene could not be made, so the film\'s end does not dissolve into its start'))
+    }
+  } catch (error) {
     dispose()
     throw error
-  })
-  if (!built) {
-    dispose()
-    fail('The scene could not start: its shaders did not build')
-  }
-  const secondBuilt = second ? await sceneBuilt(second, [...stepVariants], besideTelescope, systemShown).catch((error: unknown) => {
-    dispose()
-    throw error
-  }) : false
-  if (loops && through >= warmFrom && !secondBuilt) {
-    dropSecond()
-    plan.notes.push(note('loop', 'loop', 'loop: the second scene could not be made, so the film\'s end does not dissolve into its start'))
+  } finally {
+    waited.end()
   }
   scene.resize(plan.width, plan.height, pixel, true)
   second?.scene.resize(plan.width, plan.height, pixel, true)
@@ -522,7 +538,13 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const makeSecond = async () => {
     const next = makeSecondScene(plan, input)
     if (!next) return
-    const built = await sceneBuilt(next, [...stepVariants], besideTelescope, systemShown).catch(() => false)
+    let has: FilmPrograms
+    let built: boolean
+    // Again where a setting of the viewer's opened more programs meanwhile (prepares)
+    do {
+      has = programs
+      built = await sceneBuilt(next, has, goesOn).catch(() => false)
+    } while (built && !disposed && programsLacking(programs, has))
     if (disposed || !built || second) {
       next.dispose()
       return
@@ -578,6 +600,12 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   // slices they come in, so the first frame is the same bytes on every render
   const carryPast = async () => {
     for (let left = scene.settle(input); left > 0; left = scene.settle(input)) {
+      try {
+        goesOn()
+      } catch (error) {
+        dispose()
+        throw error
+      }
       followPast(filmPast, left, scene.pastSpan(), performance.now())
       progress.past = left
       progress.pastSteps = filmPast.span
@@ -627,6 +655,20 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   // a film shown small on the screen; a render and a save set none
   const setSubtitleFloor = (pixels: number) => {
     subtitleFloor = pixels
+  }
+  // What of `values`, the settings the viewer takes over, the film can be drawn with now, and how many programs the rest
+  // still wait for, handed to the driver by the call: a frame drawn whole takes a program there and then, so one with a
+  // setting whose programs are not made would hold the page for the driver. Asked again until none is left
+  const prepares = (values: Record<string, unknown>): { now: Record<string, unknown>, left: number } => {
+    const wanted = filmPrograms(planned, values)
+    if (disposed || !programsLacking(wanted, programs)) return { now: values, left: 0 }
+    const both = programsWith(programs, wanted)
+    scene.expect(both)
+    second?.scene.expect(both)
+    const left = scene.waiting() + (second?.scene.waiting() ?? 0)
+    if (left > 0) return { now: layableNow(planned, values, overrides, programs), left }
+    programs = both
+    return { now: values, left: 0 }
   }
   // The settings the viewer has taken over, by key, from the next step on; an empty object gives them back
   const setOverrides = (values: Record<string, unknown>) => {
@@ -751,6 +793,9 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     if (plan.speed && next.speed && !part(plan.speed, next.speed)) return null
     if (plan.fade && next.fade && !part(plan.fade, next.fade)) return null
     if (from <= 0) return null
+    // Tracks that open a program not made yet are a new player's, which waits for it behind this one's picture
+    if (programsLacking(filmPrograms(next, overrides), programs)) return null
+    planned = { ...next, settings: { ...next.settings } }
     // A track left as it was stays the one the player's own parts hold (the title's)
     plan.tracks = plan.tracks.map((before, index) => tracksPart(before, next.tracks[index]) === Infinity ? before : next.tracks[index])
     plan.speed = next.speed
@@ -769,11 +814,13 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     return values
   }
 
+  // The star system as the last frame drawn has it (scene.system), which the panel's editor asks for
+  const system = () => scene.system
   // What the last frame drawn left, for a preview to tell: the scene's particles, and the calls its contexts refused
   const field = () => fieldOf(scene.measure())
   const refused = () => [...errors(), ...(second?.errors() ?? [])]
 
-  return { canvas, drawFrame, dispose, field, refused, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, retrack, filmValues, wraps, save, load, drop, round, fadeFrames, brightest }
+  return { canvas, drawFrame, dispose, field, refused, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setSubtitleFloor, prepares, setOverrides, retrack, filmValues, system, wraps, save, load, drop, round, fadeFrames, brightest }
 }
 
 // A film player as one frame left it (createFilmPlayer's save): the scene it was of and that scene's copy, the
@@ -810,6 +857,8 @@ export async function exclusively<T> (frames: number, work: () => Promise<T>): P
     throw error
   } finally {
     busy = false
+    // A player made after it, the film mode's included, asks the same question as it waits for its shaders
+    cancelRequested = false
     useParticleStore.setState({ isPaused: wasPaused })
   }
 }

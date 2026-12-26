@@ -54,9 +54,9 @@ the interface exposes each term of them as a knob in physical units, where 1 is 
 - Gestures on the scene itself (the hole, the camera, the speed) and their keys (docs/ux_scene.md).
 - Films: a library, a player with chapters, speed, loop and full screen, a timeline of lanes and keys that can
   be edited, rendering to mp4, sharing.
-- Which setting sits in which category and group is frozen (the operator, 17.12.2026: "UX is kept as it is
-  for now"). What each control does is not: the operator's later word, "apply every finding of both audits",
-  opened it, and docs/ux.md says what each does.
+- Which setting sits in which category and group is frozen (the operator, 17.12.2026: "UX is kept as it is for
+  now"). What each control does is not: the operator's later word, "apply every finding of both audits",
+  opened it, and docs/ux.md, with the files its table names, says what each does.
 - Text of the interface is English; a film's own title is in its film's language.
 
 ## Brand Commitments
@@ -81,5 +81,5 @@ a source of functional requirements.
 
 Keyboard reach for every control and gesture, screen-reader names and values with units, the page's parts
 named, its headings in order and a way past the scene, single-key shortcuts that can be turned off,
-forced-colours support, reduced motion honoured, touch targets of 44 px on the narrow sheet (docs/ux.md
-holds these today).
+forced-colours support, reduced motion honoured, touch targets of 44 px on the narrow sheet (docs/ux.md and
+the files its table names hold these today).

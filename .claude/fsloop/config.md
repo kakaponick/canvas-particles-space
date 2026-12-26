@@ -90,12 +90,12 @@ Paths are under `src/components/` unless they begin with `src/`.
 
 | role | component |
 |---|---|
-| primitives | `ui/button.tsx`, `ui/slider.tsx`, `ui/sheet.tsx`; switch `controls/settings_section.tsx` (`SettingsSwitch`); select `controls/setting_slider.tsx`; text input `controls/setting_shape.tsx`; menu `controls/pop_menu.tsx`; tooltip `deck/tips.tsx`; dialog Radix Dialog, as `controls_sheet.tsx` uses it |
+| primitives | `ui/button.tsx`, `ui/slider.tsx`, `ui/sheet.tsx`; switch `controls/settings_section.tsx` (`SettingsSwitch`); select `controls/setting_slider.tsx`; text input `controls/setting_shape.tsx`; menu `controls/pop_menu.tsx`; tooltip `deck/tips.tsx`; dialog Radix Dialog, as the keys' sheet of `film_player.tsx` uses it |
 | status dot | — |
 | glossary tooltip | — |
 | blocked action | — a pattern, not a component: `aria-disabled` with its reason, `film_mode.tsx`, `deck/bar.tsx` |
-| confirm dialog / confirm button | `controls/preset_item.tsx`, armed in place |
-| toast | `sayOverScene` of `src/store/scene_pointer_store.ts`, shown by `controls/interaction_hints.tsx` |
+| confirm dialog / confirm button | `src/hooks/use_armed.ts`, armed in place, as `controls/preset_item.tsx` uses it |
+| toast | `sayOverScene` of `src/store/scene_pointer_store.ts`, shown by `controls/interaction_hints.tsx`; over a film `sayOverFilm`, shown by `film_player.tsx` |
 | empty state | — a pattern, not a component: the empty Bench, `deck/bench.tsx` |
 | fact list | `controls/shortcut_list.tsx` |
 | page header | `deck/bar.tsx` |
@@ -106,8 +106,9 @@ Paths are under `src/components/` unless they begin with `src/`.
 ## Design
 
 - `PRODUCT.md` · `DESIGN.md` · system: `src/components/ui/`, `tailwind.config.js`, `src/index.css` · build: — not recorded
-- the project's UI rules: `docs/ux.md`, the panels; `docs/ux_scene.md`, the hand on the scene and what is drawn over it; a run's `CONVENTIONS:`
-  lines go into the one of the two whose subject they are
+- the project's UI rules: `docs/ux.md`, the patterns and the rows, whose table names the file of each other
+  part; a run's `CONVENTIONS:` lines go into its "Patterns" where every panel shares them, into its "Rows" for
+  a row, else into the file its table names
 
 ## Shots
 

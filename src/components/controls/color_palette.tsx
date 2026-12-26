@@ -4,6 +4,7 @@ import { cn, hexToRgb, rgbToHex } from '../../lib/utils'
 import { useColorPaletteStore } from '../../hooks/use_color_palette_store'
 import { useParticleStore } from '../../store/particle_store'
 import { PALETTE_ROW, resetRows, shiftOf } from '../../store/setting_changes'
+import { useRowBack } from './row_back'
 import SliderControl from './slider_control'
 import ToggleButton from './toggle_button'
 
@@ -19,6 +20,8 @@ const ICON_BUTTON = 'flex h-[1.625rem] w-6 shrink-0 items-center justify-center 
 function ColorPalette () {
   const { colorPalette, addColor, removeColor, updateColor } = useColorPaletteStore()
   const moved = useParticleStore(state => shiftOf(PALETTE_ROW, state) !== null)
+  // Over a film the way back is to the film's own palette
+  const back = useRowBack(PALETTE_ROW)
   const pickers = useRef<(HTMLInputElement | null)[]>([])
   const [openPicker, setOpenPicker] = useState(-1)
   const listRef = useRef<HTMLDivElement>(null)
@@ -132,11 +135,12 @@ function ColorPalette () {
             onClick={(event) => {
               // The button goes with what it reset; the focus moves to its neighbour
               event.currentTarget.parentElement?.querySelector<HTMLElement>('[data-add-color]')?.focus()
-              resetRows({ key: PALETTE_ROW })
+              if (back) back.onReset()
+              else resetRows({ key: PALETTE_ROW })
             }}
-            aria-label="Reset the particle colors to the default palette"
-            title="Back to the default palette"
-            className={cn('h-7 w-[4.5rem] shrink-0 max-md:h-11', !moved && 'invisible')}
+            aria-label={`Reset the particle colors to ${back ? back.to : 'the default palette'}`}
+            title={`Back to ${back ? back.to : 'the default palette'}`}
+            className={cn('h-7 w-[4.5rem] shrink-0 max-md:h-11', !(back ? back.shown : moved) && 'invisible')}
           >
             <RotateCcw aria-hidden="true" className="h-3 w-3" />
             Reset

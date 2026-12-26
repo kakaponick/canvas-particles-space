@@ -6,9 +6,11 @@ import { shiftBetween } from '../../store/setting_changes'
 import { useInert } from '../../store/setting_inert'
 import { usePending } from '../../store/setting_pending'
 import { sayOverScene } from '../../store/scene_pointer_store'
+import { bringsBack } from '../../store/undo_words'
 import { wheelTurn } from '../../lib/scroll_motion'
 import { landValue, turnValue } from '../../lib/value_scroll'
-import { RowGrip, RowReset, WaitsFor, type RowPart } from './row_parts'
+import { resetMarks, useRowBack } from './row_back'
+import { RowGrip, RowReset, RowWas, WaitsFor, type RowPart } from './row_parts'
 
 interface SliderControlProps extends RowPart {
   id: string
@@ -208,6 +210,7 @@ function SliderControl ({
   entryText
 }: SliderControlProps) {
   const descriptionId = description ? `${id}-description` : undefined
+  const name = ariaLabel ?? label
   const rowRef = useRef<HTMLDivElement>(null)
   const inert = useInert(settingKey)
   const pending = usePending(settingKey)
@@ -219,6 +222,8 @@ function SliderControl ({
   const position = shareOf(value, min, max, curve) * 100
   // Off its default, and which way; a row with no default of its own is never marked
   const shift = resetValue === undefined ? null : shiftBetween(value, resetValue)
+  // Its way back where that is not to the default: to the preset in use, in Changed, or to the film
+  const back = useRowBack(settingKey)
   // The ticks as one path, a stroke down at each share of the axis (index.css, .axis-ticks). Not as
   // backgrounds of a gradient each: the browser builds what it draws a gradient with the first time a card
   // shows one and again the first time a row changes, 0.15 s each in its graphics process, which the scene's
@@ -244,8 +249,8 @@ function SliderControl ({
   const fieldText = (next: number) => entryText ? entryText(next) : String(next)
 
   // The listeners are attached once and read the current props from here
-  const live = useRef({ value, min, max, step, onChange, crossesZero, markValue, curve, whole, read })
-  live.current = { value, min, max, step, onChange, crossesZero, markValue, curve, whole, read }
+  const live = useRef({ value, min, max, step, onChange, crossesZero, markValue, curve, whole, read, back })
+  live.current = { value, min, max, step, onChange, crossesZero, markValue, curve, whole, read, back }
   const press = useRef<Press | null>(null)
 
   const thumb = () => containerRef.current?.querySelector<HTMLElement>('[role="slider"]') ?? null
@@ -302,8 +307,9 @@ function SliderControl ({
     const handleFocusOut = () => listen(false)
     // Reset and Paste from the context menu
     const handleReset = () => {
-      const { value: current, onChange: change, markValue: mark } = live.current
-      if (mark !== undefined && mark !== current) change(mark)
+      const { value: current, onChange: change, markValue: mark, back: way } = live.current
+      if (way) way.onReset()
+      else if (mark !== undefined && mark !== current) change(mark)
     }
     const handlePaste = (event: Event) => {
       const { value: current, onChange: change, read: reads } = live.current
@@ -361,7 +367,7 @@ function SliderControl ({
       const typed = plainNumber(editing)
       const end = next === max || next === min ? plainNumber(fieldText(next)) : null
       if (next !== null && typed !== null && end !== null && (next === max ? typed > end : typed < end)) {
-        sayOverScene(`${ariaLabel ?? label} set to ${formatValue(next)}`, 'the end of its range')
+        sayOverScene(`${name} set to ${formatValue(next)}`, 'the end of its range')
       }
     }
     closing.current = true
@@ -441,8 +447,18 @@ function SliderControl ({
     }
   }
 
+  // The row put back where its reset puts it, by a key or a double click: said, with the way back, since either may be a
+  // slip. The hand's own paces are no step of a history, and are promised none
+  const putBack = () => {
+    const to = back ? back.to : markValue === undefined ? '' : formatValue(markValue)
+    if (back ? !back.shown : markValue === undefined || value === markValue) return
+    if (back) back.onReset()
+    else if (markValue !== undefined) onChange(markValue)
+    sayOverScene(`${name} back to ${to}`, settingKey === undefined && part === undefined ? '' : bringsBack())
+  }
+
   // The keys of the focused slider, taken ahead of the slider's own: an arrow one step (a hundredth of a
-  // curved track), Page Up and Page Down ten, Home and End the ends, Delete or Backspace the default; Shift
+  // curved track), Page Up and Page Down ten, Home and End the ends, Delete or Backspace the row's way back; Shift
   // makes an arrow the finest step there is; Enter, F2 or a typed digit opens the number's field
   const handleKeys = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (editing !== null || event.ctrlKey || event.metaKey || event.altKey) return
@@ -457,15 +473,17 @@ function SliderControl ({
       openField(key)
       return
     }
+    if (key === 'Delete' || key === 'Backspace') {
+      if (!back && markValue === undefined) return
+      event.preventDefault()
+      event.stopPropagation()
+      putBack()
+      return
+    }
     let next: number
     if (key === 'Home') next = min
     else if (key === 'End') next = max
-    else if (key === 'Delete' || key === 'Backspace') {
-      if (markValue === undefined) return
-      next = markValue
-      // Said as the double click's reset is, with the way back
-      if (next !== value) sayOverScene(`${ariaLabel ?? label} back to ${formatValue(next)}`, 'Ctrl+Z brings it back')
-    } else {
+    else {
       const ahead = key === 'ArrowRight' || key === 'ArrowUp' || key === 'PageUp'
       const back = key === 'ArrowLeft' || key === 'ArrowDown' || key === 'PageDown'
       if (!ahead && !back) return
@@ -499,7 +517,6 @@ function SliderControl ({
   const tinted = fillColor
     ? { range: { backgroundColor: `color-mix(in srgb, ${fillColor} 16%, transparent)` }, needle: isDark(fillColor) ? undefined : fillColor }
     : null
-  const name = ariaLabel ?? label
   const defaultText = markValue === undefined ? undefined : formatValue(markValue)
 
   return (
@@ -510,7 +527,7 @@ function SliderControl ({
       data-changed={shift ?? undefined}
       data-hint={description}
       data-hint-label={description ? name : undefined}
-      data-hint-reset={description && markValue !== undefined ? defaultText : undefined}
+      {...resetMarks(back, description ? defaultText : undefined)}
       data-hint-value={description ? formatValue(value) : undefined}
       data-hint-paste={description ? '' : undefined}
       data-hint-unit={description ? unitNote : undefined}
@@ -526,13 +543,10 @@ function SliderControl ({
           has-[:focus]:bg-ink/[0.07] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ink"
         title={`${description ?? ''}${defaultText === undefined ? '' : `${description ? '\n' : ''}Default ${defaultText}`}${unitNote === undefined ? '' : `\n${unitNote}`}${idle === undefined ? '' : `\nChanges nothing now: ${idle}`}${pending === undefined ? '' : '\nThe scene is still preparing this: the picture shows it once it is ready'}` || undefined}
         onKeyDownCapture={handleKeys}
-        // A double click on the row puts it back on its default, as the faders of most tools do; on the number
-        // it is the field's own, which a click has opened
+        // A double click on the row puts it back, as the faders of most tools do; on the number it is the field's own,
+        // which a click has opened
         onDoubleClick={(event) => {
-          if (resetValue === undefined || value === resetValue || (event.target as Element).closest('[data-row-value], input')) return
-          onChange(resetValue)
-          // Said, with the way back: a double click may be a slip
-          sayOverScene(`${ariaLabel ?? label} back to ${formatValue(resetValue)}`, 'Ctrl+Z brings it back')
+          if (resetValue !== undefined && !(event.target as Element).closest('[data-row-value], input')) putBack()
         }}
         {...pointerHandlers}
       >
@@ -571,12 +585,7 @@ function SliderControl ({
           <span data-row-name="" className="min-w-0 truncate text-label text-ink/90">{label}</span>
           <span className={`flex shrink-0 items-baseline gap-1.5 whitespace-nowrap font-mono text-data tabular-nums ${editing !== null ? 'invisible' : ''}`}>
             {/* Off its default the row writes where it came from, before where it stands */}
-            {shift && defaultText !== undefined && (
-              <>
-                <span data-row-default="" className="text-micro text-ink-3">{defaultText}</span>
-                <span className="text-micro text-ink-3">{'→'}</span>
-              </>
-            )}
+            <RowWas shown={shift !== null} value={defaultText ?? ''} now={formatValue(value)} back={back} />
             {/* A click on the number opens its field */}
             <span data-row-value="" className="row-value pointer-events-auto cursor-text font-medium decoration-ink-3 underline-offset-2 hover:underline">{formatValue(value)}</span>
           </span>
@@ -614,6 +623,7 @@ function SliderControl ({
           name={name}
           to={resetValue === undefined ? '' : formatValue(resetValue)}
           onReset={() => { if (resetValue !== undefined) onChange(resetValue) }}
+          back={back}
         />
       )}
       {description && (
@@ -621,6 +631,7 @@ function SliderControl ({
           {description}
           {inert !== undefined && <WaitsFor entry={inert} />}
           {idle !== undefined && `. It changes nothing now: ${idle}`}
+          {shift !== null && `. Default ${defaultText}`}
         </p>
       )}
     </div>

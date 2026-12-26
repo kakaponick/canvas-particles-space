@@ -3,12 +3,13 @@
 // the upload in pieces, the sound and the contact sheet are the film renderer's own (film_render.ts).
 import { clamp, fail } from './agent_values'
 import {
-  DEFAULT_SHEET_FRAMES, MAX_SHEET_FRAMES, breathe, checkCancelled, createFilmPlayer, createSheet, encodeVideo, exclusively,
+  DEFAULT_SHEET_FRAMES, MAX_SHEET_FRAMES, PROGRAMS_POLL_MS, breathe, checkCancelled, createFilmPlayer, createSheet, encodeVideo, exclusively,
   framesAt, progress, readQuality, sheetLayout, stillSecond, stillSize, type PreviewOptions, type RenderOptions
 } from './film_render'
 import type { FilmCopy } from './film_render'
 import { planReel, type ReelClip, type ReelPlan } from './reel'
 import { note, type PlanNote } from './plan_notes'
+import type { Scene } from './scene'
 import { tilesTold, watchFilm, watchTiles, type TileNumbers } from './film_watch'
 
 // Hidden frames a clip is stepped through between two breaths of the page, on its way to the first one shown
@@ -23,6 +24,10 @@ export interface ReelOptions {
   // count of frames drawn already past it, so a copy taken there (save) goes on from it (the film mode keeps
   // copies there, as it does along a film's seek)
   stepped?: (frame: number) => void
+  // Settings the viewer has taken over already, whose programs each clip waits for with its own (createFilmPlayer)
+  opened?: Record<string, unknown>
+  // Whether the reel is still waited for, asked while a clip's player is made (createFilmPlayer)
+  awaited?: () => boolean
 }
 
 // What a reel needs of a clip's player: the canvas its frames land on, and a way to draw frame `index` of the
@@ -40,9 +45,13 @@ interface ClipPlayer {
   setTilt: (x: number, y: number) => void
   // The least size of a subtitle's letters, in the canvas's pixels (film_render.ts)
   setSubtitleFloor: (pixels: number) => void
-  // Settings the viewer took over, and the film's own values for a panel (film_render.ts)
+  // Settings the viewer took over, what of them the clip can be drawn with while the driver makes the programs the rest
+  // open, and the film's own values for a panel (film_render.ts)
+  prepares: (values: Record<string, unknown>) => { now: Record<string, unknown>, left: number }
   setOverrides: (values: Record<string, unknown>) => void
   filmValues: (keys: readonly string[]) => Record<string, unknown>
+  // The star system its last frame left (film_render.ts)
+  system: () => Scene['system']
   // What crowded a film clip's words on the frames it drew, its seconds moved on by `shift` (film_captions.ts)
   crowded: (shift: number) => string[]
   // The particles its last frame left, and the calls its contexts refused (film_render.ts)
@@ -71,9 +80,9 @@ export interface ReelCopy {
 }
 
 // A scene only goes forward, so every frame before the one shown is stepped
-async function makePlayer (clip: ReelClip, pixel: number, images?: Record<string, string>, measure = true): Promise<ClipPlayer> {
-  const player = await createFilmPlayer(clip.plan, pixel, images, Infinity, measure)
-  return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, field: player.field, refused: player.refused, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, filmValues: player.filmValues, crowded: player.crowded, wraps: player.wraps, save: player.save, load: player.load, drop: player.drop, round: player.round, fadeFrames: player.fadeFrames, brightest: player.brightest }
+async function makePlayer (clip: ReelClip, pixel: number, images: Record<string, string> | undefined, measure: boolean, opened: Record<string, unknown>, awaited?: () => boolean): Promise<ClipPlayer> {
+  const player = await createFilmPlayer(clip.plan, pixel, images, Infinity, measure, opened, awaited)
+  return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, field: player.field, refused: player.refused, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, prepares: player.prepares, setOverrides: player.setOverrides, filmValues: player.filmValues, system: player.system, crowded: player.crowded, wraps: player.wraps, save: player.save, load: player.load, drop: player.drop, round: player.round, fadeFrames: player.fadeFrames, brightest: player.brightest }
 }
 
 // The reel's player at `pixel` video pixels a film pixel. `first` is the first frame of the reel that will
@@ -96,7 +105,13 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
   // The clip the last frame drawn was of
   let current = 0
   const open = async (index: number) => {
-    const made = players[index] ?? (players[index] = await makePlayer(clips[index], pixel, options.images, options.measure ?? true))
+    let made = players[index]
+    if (!made) {
+      made = await makePlayer(clips[index], pixel, options.images, options.measure ?? true, { ...options.opened, ...overrides }, options.awaited)
+      // Settings taken over while it was made may open more programs
+      while (made.prepares(overrides).left > 0) await new Promise(resolve => setTimeout(resolve, PROGRAMS_POLL_MS))
+      players[index] = made
+    }
     made.setLook(look.yaw, look.pitch, look.zoom)
     made.setTilt(tilt.x, tilt.y)
     made.setSubtitleFloor(subtitleFloor)
@@ -256,12 +271,25 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
     subtitleFloor = pixels
     for (const player of players) player?.setSubtitleFloor(pixels)
   }
+  // What of `values` every clip open can be drawn with now, and the programs still to be made for the rest
+  const prepares = (values: Record<string, unknown>) => {
+    let now = values
+    let left = 0
+    for (const player of players) {
+      const its = player?.prepares(now)
+      if (!its) continue
+      now = its.now
+      left += its.left
+    }
+    return { now, left }
+  }
   const setOverrides = (values: Record<string, unknown>) => {
     overrides = values
     for (const player of players) player?.setOverrides(values)
   }
   // Null before a clip is open, and the panel keeps what it shows
   const filmValues = (keys: readonly string[]) => players[current]?.filmValues(keys) ?? null
+  const system = () => players[current]?.system() ?? null
 
   // A copy of the reel as its last frame left it, while one film clip alone is open; null otherwise
   const openCount = () => players.filter(player => player !== null).length
@@ -319,7 +347,7 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
   const field = () => players[current]?.field() ?? null
   const refused = () => players.flatMap(player => player?.refused() ?? [])
 
-  return { canvas, drawFrame, dispose, notes, crowded, field, refused, setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, filmValues, wraps, save, load, drop, step, round, fadeFrames, brightest }
+  return { canvas, drawFrame, dispose, notes, crowded, field, refused, setLook, looks, zooms, holds, setTilt, setSubtitleFloor, prepares, setOverrides, filmValues, system, wraps, save, load, drop, step, round, fadeFrames, brightest }
 }
 
 // Draws the whole reel into an mp4

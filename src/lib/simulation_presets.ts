@@ -80,9 +80,11 @@ export function changedSimulationSettings (current: SimulationSettings, defaults
   return changed
 }
 
-export function normalizePresetName (name: string) {
-  return name.trim().replace(/\s+/g, ' ').slice(0, PRESET_NAME_MAX_LENGTH)
-}
+/** A preset's name as typed, however long, its spaces put right */
+export const cleanPresetName = (name: string) => name.trim().replace(/\s+/g, ' ')
+
+/** The same, cut between two letters to what a name may be; a letter is one whatever it takes to store */
+export const normalizePresetName = (name: string) => [...cleanPresetName(name)].slice(0, PRESET_NAME_MAX_LENGTH).join('')
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 

@@ -1,17 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { PAST_HEAD, pastLeftWords, pastWords } from '../../lib/past_pace'
+import { stoodWords } from '../../lib/wait_words'
 import { useSceneWaits } from '../../hooks/use_scene_waits'
 import { usePreparedFor } from '../../store/setting_pending'
 import { Spinner } from './pending'
 
 // How long a screen reader's last word on a past ("settled") stays before the status is emptied, ms
 const SETTLED_SPOKEN_MS = 5000
-// How long the line has stood is shown once it has stood this long, s: as the first load's (scene_loading.tsx)
-const ELAPSED_AFTER_S = 3
-
-// How long the line has stood, in words; empty until that says anything
-const stoodWords = (seconds: number) =>
-  seconds < ELAPSED_AFTER_S ? '' : seconds < 60 ? ` ${seconds} s` : ` ${Math.floor(seconds / 60)} min ${seconds % 60} s`
 
 // The one line the page shows over the scene while it waits, where the hints stand, in their look, after the
 // page's turning ring: how far the field's past is, with what is left and how long that takes at the pace so

@@ -189,6 +189,31 @@ export function readStarSystem (written: string): readonly SystemBody[] {
 export const starSystemText = (value: unknown) =>
   writeStarSystem(typeof value === 'string' ? (value.trim() === '' ? NONE : readStarSystem(value.trim())) : readBodies(value))
 
+const NONE_PASTED = 'The clipboard holds no star system. Copy one from the menu of the Bodies row in Star System'
+
+/**
+ * The star system a pasted text holds, as its one text: the list, or a film's keyframe of it (clipText in
+ * film_timeline.ts), the first of several. For any other text `why` says what is wrong with it, to whoever pasted it
+ */
+export function pastedSystem (text: string): { system: string, why?: undefined } | { system?: undefined, why: string } {
+  let held: unknown
+  try {
+    held = JSON.parse(text)
+  } catch {
+    return { why: NONE_PASTED }
+  }
+  const keys = (held as { keyframes?: { starSystem?: unknown } } | null)?.keyframes?.starSystem
+  if (Array.isArray(keys)) held = Array.isArray(keys[0]) ? keys[0][1] : undefined
+  if (!Array.isArray(held)) return { why: NONE_PASTED }
+  try {
+    return { system: starSystemText(held) }
+  } catch (error) {
+    // What follows the mistake is told to whoever writes the list by its fields
+    const [mistake] = (error instanceof Error ? error.message : String(error)).split('; ')
+    return { why: `The list of bodies on the clipboard has a mistake: ${mistake}. Correct it, or copy another` }
+  }
+}
+
 /** Whether a text is a star system as written ('' included: none). */
 export function isStarSystem (value: unknown): value is string {
   if (typeof value !== 'string') return false
