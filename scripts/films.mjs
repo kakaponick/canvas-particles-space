@@ -18,11 +18,12 @@
 //                                                     "created" for the films that have none (every one when
 //                                                     none is named): when git first saw it, else now
 //   node scripts/films.mjs where <film>               the path of the film's own file
-//   node scripts/films.mjs audio <film>[/<take>] <sound file> [--for <file>] [--mono]
-//                                                     the film's sound for the page: the file (a wav, an mp3...)
-//                                                     made into audio/<name>.m4a, named in meta.json's "audio"
-//                                                     for the film's own file or the one --for names
-//                                                     (voices/ru.json); --mono for a voice alone
+//   node scripts/films.mjs audio <film> <sound file> [--for <file>] [--mono]
+//                                                     for the films of WITH_SOUND (below) alone, since any other
+//                                                     goes to production silent: the film's sound for the page,
+//                                                     the file (a wav, an mp3...) made into audio/<name>.m4a,
+//                                                     named in meta.json's "audio" for the film's own file or the
+//                                                     one --for names (voices/ru.json); --mono for a voice alone
 //   node scripts/films.mjs tidy [--dry]               moves the renders left loose in films/ into the out/ of
 //                                                     the film they are named after
 import fs from 'node:fs'
@@ -42,6 +43,9 @@ const NOT_FILMS = new Set(['voice', 'out', 'pictures'])
 const PARTS = ['clips', 'voices', 'posters']
 export const KINDS = ['film', 'reel']
 const META_KEYS = ['title', 'about', 'kind', 'film', 'created', 'made', 'brief', 'scores', 'audio', 'still']
+// The films the page plays a sound under; every other goes to production silent (CLAUDE.md, "Films"). A film whose sound
+// is taken out leaves the list, and none is added
+export const WITH_SOUND = new Set(['fourth_dimension', 'fourth_dimension_pop', 'showreel'])
 // The sound a film plays on the page: AAC in an MP4 box, which every current browser streams and decodes, its
 // index at the head so it plays before it is all there. Speech alone in one channel; a voice over music in two
 export const AUDIO_FILE = /\.m4a$/i
@@ -202,6 +206,9 @@ function checkFolder (folder, where, isTake, problems) {
     problems.push(`${where}/meta.json: "brief" names a file of the folder, the task every take is given`)
   }
   if (meta.scores !== undefined && !Array.isArray(meta.scores)) problems.push(`${where}/meta.json: "scores" is a list`)
+  if (!WITH_SOUND.has(slash(path.relative(filmsDir, folder))) && (meta.audio !== undefined || fs.existsSync(path.join(folder, 'audio')))) {
+    problems.push(`${where}: a film goes to production silent (CLAUDE.md, "Films"): move its sound to films/<film>/out/ of the main checkout, then take "audio" out of meta.json and audio/ out of git`)
+  }
   if (meta.audio !== undefined) {
     if (typeof meta.audio !== 'object' || meta.audio === null || Array.isArray(meta.audio)) {
       problems.push(`${where}/meta.json: "audio" maps a file of the folder to its sound: { "<film>.json": "audio/<name>.m4a" }`)
@@ -392,20 +399,21 @@ function findFfmpeg () {
     .map(dir => path.join(dir, `ffmpeg${exe}`)).find(file => fs.existsSync(file)) ?? null
 }
 
-// Makes `sound` (any file ffmpeg reads) the sound of `file`, a film of the folder `film` ("fourth_dimension_pop",
-// or "<film>/<take>"): audio/<name>.m4a beside it, AAC at the bitrate its channels ask (`mono` for a voice
+// Makes `sound` (any file ffmpeg reads) the sound of `file`, a film of the folder `film` ("fourth_dimension_pop"): audio/<name>.m4a beside it, AAC at the bitrate its channels ask (`mono` for a voice
 // alone, whose wav repeats one channel in two), named in the folder's meta.json under "audio". Returns the path
-// written. scripts/voice.mjs calls it after every mix, so the page plays the narration the mix made
+// written. scripts/voice.mjs calls it after a mix of a film of WITH_SOUND, so the page plays the narration the mix made
 export function attachAudio ({ film, file, sound, mono = false }) {
   const folder = folderOf(film)
+  const name = slash(path.relative(filmsDir, folder))
+  if (!WITH_SOUND.has(name)) throw new Error(`${name} goes to production silent (CLAUDE.md, "Films"): its sound stays in out/`)
   const meta = readMeta(folder)
   const own = file ?? meta.film
   if (!fs.existsSync(path.join(folder, own))) throw new Error(`${own} is not a film of ${slash(path.relative(root, folder))}`)
   if (!fs.existsSync(sound)) throw new Error(`No sound at ${sound}`)
   const ffmpeg = findFfmpeg()
   if (!ffmpeg) throw new Error('No ffmpeg: set SPACE_FFMPEG, or put it in ~/.space-film or on the PATH')
-  const name = `audio/${path.basename(own).replace(FILM_FILE, '')}.m4a`
-  const out = path.join(folder, name)
+  const sent = `audio/${path.basename(own).replace(FILM_FILE, '')}.m4a`
+  const out = path.join(folder, sent)
   fs.mkdirSync(path.dirname(out), { recursive: true })
   const made = spawnSync(ffmpeg, [
     '-hide_banner', '-loglevel', 'error', '-y', '-i', sound, '-vn',
@@ -413,8 +421,8 @@ export function attachAudio ({ film, file, sound, mono = false }) {
     // The index first, so the page plays it as it comes; no encoder's name or date, so the same sound is the same bytes
     '-movflags', '+faststart', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', out
   ], { encoding: 'utf8' })
-  if (made.status !== 0) throw new Error(`ffmpeg could not make ${name}: ${made.stderr.trim()}`)
-  meta.audio = { ...(meta.audio ?? {}), [slash(own)]: name }
+  if (made.status !== 0) throw new Error(`ffmpeg could not make ${sent}: ${made.stderr.trim()}`)
+  meta.audio = { ...(meta.audio ?? {}), [slash(own)]: sent }
   writeMeta(folder, meta)
   return out
 }

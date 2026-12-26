@@ -189,7 +189,7 @@ too. Every change keeps them:
 
 ## Films
 
-A film is a folder of `films/` (`films/README.md`), made by `node scripts/films.mjs new`; whoever makes or
-changes one adds its line in the same commit:
-`node scripts/films.mjs made <film> --model <id> --agent "<harness>" --did "<what>"`, and a new film its
-still (`films/README.md`). Before changing film code, read the file `docs/films.md` names for it and add a new rule there.
+A film is a folder of `films/` (its `README.md`), made by `films.mjs new`; a change to one adds its line (`films.mjs
+made`) in its commit, a new one its still. **A film goes to production silent** (the operator, 26.12.2026): no sound in
+git or on the site but `WITH_SOUND`'s (`scripts/films.mjs`), its lines as subtitles. Before changing film code, read the
+file `docs/films.md` names for it; a new rule goes there.

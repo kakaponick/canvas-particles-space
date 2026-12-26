@@ -29,9 +29,12 @@ a built key moment.
    }`), not a rewritten line. A phrase heard on a take's tail ("Продолжение следует...") is first read
    against the take's loudness (`silencedetect`, RMS every 0.1 s): words on a tail under -30 dB are the
    recognizer's. Done when every take says its line.
-5. **Mix** (`mix [voice]`), then render with that wav, and commit the `audio/*.m4a` it writes with the reel
-   it paces. **Mix again after every change of a clip's timing** (a shot lengthened, a pause, a line moved):
-   it takes seconds, and the old wav no longer lies under the picture.
+5. **Mix** (`mix [voice]`), then render with that wav into `films/<film>/out/<film>_voiced.mp4`. On the site the film is
+   silent (`CLAUDE.md`, "Films"): its file for that is the same render with the track taken out, not encoded again
+   (`ffmpeg -i <film>_voiced.mp4 -map 0:v -c copy -movflags +faststart <film>.mp4`). Commit the reel the takes pace, and
+   for a film of `WITH_SOUND` (`scripts/films.mjs`) the `audio/*.m4a` that `mix` wrote with it. **Mix again after every
+   change of a clip's timing** (a shot lengthened, a pause, a line moved): it takes seconds, and the old wav no longer
+   lies under the picture. Done when both files lie in `out/` and show the reel as committed.
 
 The first voice of `VOICES` is the film's own and paces `films/<film>/<film>.json`; another voice writes
 `films/<film>/voices/<voice>.json` and its own wav, rendered together. `mix`'s `.srt` and `.vtt` (the

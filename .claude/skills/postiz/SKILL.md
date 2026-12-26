@@ -8,8 +8,9 @@ metadata: {"openclaw":{"emoji":"🌎","requires":{"bins":[],"env":["POSTIZ_API_U
 # Posting through Postiz
 
 `postiz --help` and `postiz <command> --help` give every command and flag. A post goes out under the
-operator's name: confirm with the operator what goes where and when before a post is scheduled or published,
-and for a film narrated by Drama 3 say that its licence is non-commercial.
+operator's name: confirm with the operator what goes where and when before a post is scheduled or published.
+A film is posted from its render with no sound unless the operator names the version with sound; for one
+narrated by Drama 3 say that its licence is non-commercial.
 
 ## Steps
 

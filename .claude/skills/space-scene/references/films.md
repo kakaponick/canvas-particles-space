@@ -113,7 +113,8 @@ them. The engine already shoots as an operator would (the keys' default ease, th
 ## Sound
 
 A film is silent unless the request names sound; then the audio file named last on `space.mjs
-render`'s line lies under the picture from the first second.
+render`'s line lies under the picture from the first second, and that render stays in the film's `out/`: on
+the site the film is silent all the same (`CLAUDE.md`, "Films").
 
 ## Checking before rendering
 
