@@ -44,7 +44,7 @@ const CASE_MS = 45_000
 const COMPILE_MS = 10 * 60_000
 const SEEDS = 1000
 // A turn of the machine is given back after this long, for the others in the queue
-const TURN_MS = 3 * 60_000
+const TURN_MS = 20_000
 // Settings a case draws, before what opens their gates
 const FEWEST = 2
 const MOST = 7

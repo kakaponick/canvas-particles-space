@@ -64,6 +64,18 @@ import { floatProgram } from './glsl'
 // The scene's modules the rows read, each under its own name, as scripts/laws.mjs hands them to a law
 const m = { particle_store, supernova, supernova_knots, donor, donor_glsl, sun, sun_corona, base_speed, black_body, blast_echo, blast_echo_moving, camera_pose, camera_wave, companion, composite_shader, disc_heat, disc_kerr, disc_trace, falling_camera, falling_spin, field_step, flows, galaxy, galaxy_shaders, gas_light, kerr_orbit, kerr_shadow, kerr_trace, lens_trace, light_front, light_time, line_shaders, magnetosphere, magnetosphere_table, marks_program, merger_ring, orbit_age, orbiters, pair_clock, pair_metric, particle_simulation, photon_program, photons, pulsar_beam, ray_image, ring_modes, sheet_kerr, sheet_marks, shift_light, space_grid, star_surface, step_kerr, step_laws, tidal_debris, units, webgl_shaders }
 
+// The rows and the shaders' texts, laid once a page
+let laid = null
+const lay = () => (laid ??= { rows: mirrorRows(m), sources: shaderTexts(m) })
+
+/** The names of the rows named, each once, in the rows' order: all of them when none is named */
+export function mirrorNames (names = []) {
+  const { rows } = lay()
+  const unknown = names.filter(name => !rows.some(row => row.name === name))
+  if (unknown.length > 0) throw new Error(`no mirror is named ${unknown.join(', ')}: there are ${rows.map(row => row.name).join(', ')}`)
+  return [...new Set(rows.map(row => row.name))].filter(name => names.length === 0 || names.includes(name))
+}
+
 /**
  * Runs the rows named (all of them when none is) on the card of `gl` and returns for each what it found:
  * its name, law, tolerance and wait, how many inputs and numbers, how many numbers are over the tolerance,
@@ -72,10 +84,7 @@ const m = { particle_store, supernova, supernova_knots, donor, donor_glsl, sun, 
  * GLSL side's program as it was built.
  */
 export function mirrors (gl, names = [], { texts = false, widest = 5 } = {}) {
-  const rows = mirrorRows(m)
-  const sources = shaderTexts(m)
-  const unknown = names.filter(name => !rows.some(row => row.name === name))
-  if (unknown.length > 0) throw new Error(`no mirror is named ${unknown.join(', ')}: there are ${rows.map(row => row.name).join(', ')}`)
+  const { rows, sources } = lay()
   return rows.filter(row => names.length === 0 || names.includes(row.name)).map(row => {
     const told = {
       name: row.name, law: row.law, tolerance: row.tolerance, waits: row.waits ?? null,

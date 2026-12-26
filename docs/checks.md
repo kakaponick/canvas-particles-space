@@ -116,7 +116,7 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   server's previews and renders wait for one another, since a build measured beside another agent's Chrome
   measures that agent. The turn goes in the order it was asked for (the header says who waits for whom), and
   `node scripts/turn.mjs waits [--hours 24]` sums the waits by kind. A preview holds the turn a second or two,
-  `lab.mjs` for its compiles, a bench for its whole run (minutes), so start a bench once the task's previews
+  `lab.mjs disc` or `step` for its run, a bench for its whole run (minutes), so start a bench once the task's previews
   are done. A wait prints `waiting for ...`: a slow call is a call in the queue, so read a preview's output
   unfiltered. A new script that drives Chrome begins with `podFirst` (`scripts/pod_first.mjs`)
   and takes the turn too, unless it draws and links nothing (`lab.mjs hlsl`).

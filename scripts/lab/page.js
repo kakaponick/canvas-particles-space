@@ -3,7 +3,7 @@
 // it imports (esbuild) and reads each command's answer as JSON.
 import { readDisc } from './disc'
 import { seekField } from './seek'
-import { mirrors } from './mirrors'
+import { mirrorNames, mirrors } from './mirrors'
 import { shaders } from './shaders'
 import { stepField } from './step'
 import { readUnits } from './units'
@@ -20,9 +20,17 @@ export function card () {
   return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'a card it does not name'
 }
 
+// The mirrors are asked for a row at a time, all on one context: a browser keeps sixteen
+let mirrorContext = null
+const mirrorsContext = () => {
+  if (!mirrorContext || mirrorContext.isContextLost()) mirrorContext = context()
+  return mirrorContext
+}
+
+export { mirrorNames }
 export const run = {
   shaders: async known => JSON.stringify(await shaders(context(), known)),
-  mirrors: (names, options) => JSON.stringify(mirrors(context(), names, options)),
+  mirrors: (names, options) => JSON.stringify(mirrors(mirrorsContext(), names, options)),
   step: opts => JSON.stringify(stepField(context(), opts)),
   disc: opts => JSON.stringify(readDisc(context(), opts)),
   units: opts => JSON.stringify(readUnits(context(), opts)),

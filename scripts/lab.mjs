@@ -13,7 +13,8 @@
 // Each command first names the card its browser draws on and ends in a line that begins VERDICT, which is
 // its answer; it exits 1 when the answer is no. The commands but hlsl and sheet run on a pod
 // (pod_first.mjs), by Vulkan, a landing's too; the browser takes the card's turn (turn.mjs), as
-// the bench and the film server's previews do, so a slow start is a place in the queue.
+// the bench and the film server's previews do, so a slow start is a place in the queue. shaders and mirrors, which leave
+// the card idle, take none: they run beside others' drawing, though never beside a measurement.
 //
 // A page of your own beside these, with a shader of its own: the first WebGL context of a headless Chrome on a pod
 // is lost some 2.5 s after the start whatever it draws. Such a page draws a first frame, waits 3 s and, where
@@ -228,6 +229,7 @@ import { fileURLToPath } from 'node:url'
 import { findBrowser, openBrowser } from './chrome.mjs'
 import { ON_LINUX } from './mirrors/on_linux.mjs'
 import { podFirst } from './pod_first.mjs'
+import { threads } from './threads.mjs'
 import { getReady, takeTurn } from './turn.mjs'
 import { programsOf, treeOf as treeAt } from './land_owes.mjs'
 import { CACHE, compileAll } from './lab/hlsl_compile.mjs'
@@ -332,6 +334,40 @@ function tellShaders ({ programs, note, stood = 0 }) {
 
 const gapLine = ({ gap, gives, input, values }) =>
   `${short(gap)} in ${gives}: ${short(values[0])} against ${short(values[1])} at ${Object.entries(input).map(([name, value]) => `${name} ${short(value)}`).join(', ')}`
+
+// The programs' builds and the mirrors work the processor and wait for it: the card stood 3% busy over the 168 s of the
+// mirrors (RTX 3070). So they run beside others' drawing, though never beside a measurement (getReady), and the mirrors
+// in several browsers at once, each handed the next row as it ends one
+const mirrorBrowsers = rows => Math.max(1, Math.min(8, rows, Math.floor(threads() / 2) - 1))
+async function withBrowsers (count, script, act) {
+  const browsers = []
+  try {
+    for (const one of await Promise.allSettled(Array.from({ length: count }, () => openBrowser()))) {
+      if (one.status === 'fulfilled') browsers.push(one.value)
+    }
+    if (browsers.length === 0) throw new Error('no browser opened')
+    const cards = await Promise.all(browsers.map(async browser => {
+      await browser.evaluate(script)
+      return browser.evaluate('lab.card()')
+    }))
+    console.log(`on ${cards[0]}`)
+    return await act(browsers)
+  } finally {
+    await Promise.all(browsers.map(browser => browser.close()))
+  }
+}
+async function mirrorsOver (browsers, named, opts) {
+  const names = await browsers[0].evaluate(`lab.mirrorNames(${JSON.stringify(named)})`)
+  const told = []
+  let next = 0
+  await Promise.all(browsers.map(async browser => {
+    while (next < names.length) {
+      const at = next++
+      told[at] = JSON.parse(await browser.evaluate(`lab.run.mirrors(${JSON.stringify([names[at]])}, ${JSON.stringify(opts)})`))
+    }
+  }))
+  return told.flat()
+}
 
 function tellMirrors (rows, { texts, widest }) {
   const broken = []
@@ -786,18 +822,24 @@ try {
   if (names.some(name => name.startsWith('--'))) throw new Error(`mirrors has no option ${names.find(name => name.startsWith('--'))}`)
   const opts = command === 'step' ? stepOptions(rest) : command === 'disc' || command === 'units' ? discOptions(rest) : command === 'seek' ? seekOptions(rest) : null
   const script = await bundle()
+  if (command === 'shaders' || command === 'mirrors') {
+    await getReady(async () => {
+      ok = command === 'shaders'
+        ? await withBrowsers(1, script, async ([browser]) => {
+          console.log(`building every program${known.length > 0 ? ` that reads otherwise than at ${rest[1].slice(0, 8)}` : ''} cold: the composite pass takes the longest, half a minute and more on a slow or a busy card`)
+          return tellShaders(JSON.parse(await browser.evaluate(`lab.run.shaders(${JSON.stringify(known)})`)))
+        })
+        : await withBrowsers(mirrorBrowsers(names.length || Infinity), script, async browsers => tellMirrors(await mirrorsOver(browsers, names, { texts, widest }), { texts, widest }))
+    })
+    process.exit(ok ? 0 : 1)
+  }
   const browser = await getReady(() => openBrowser())
   let release = null
   try {
     release = await takeTurn(`lab.mjs ${command}`)
     await browser.evaluate(script)
     console.log(`on ${await browser.evaluate('lab.card()')}`)
-    if (command === 'shaders') {
-      console.log(`building every program${known.length > 0 ? ` that reads otherwise than at ${rest[1].slice(0, 8)}` : ''} cold: the composite pass takes the longest, half a minute and more on a slow or a busy card`)
-      ok = tellShaders(JSON.parse(await browser.evaluate(`lab.run.shaders(${JSON.stringify(known)})`)))
-    } else if (command === 'mirrors') {
-      ok = tellMirrors(JSON.parse(await browser.evaluate(`lab.run.mirrors(${JSON.stringify(names)}, ${JSON.stringify({ texts, widest })})`)), { texts, widest })
-    } else if (command === 'disc') {
+    if (command === 'disc') {
       ok = tellDisc({ ...JSON.parse(await browser.evaluate(`lab.run.disc(${JSON.stringify(opts)})`)), settings: opts.settings && JSON.stringify(opts.settings) })
     } else if (command === 'units') {
       ok = tellUnits(JSON.parse(await browser.evaluate(`lab.run.units(${JSON.stringify(opts)})`)))

@@ -325,8 +325,10 @@ const readKept = () => {
 }
 const drawn = new Map(keptIn ? readKept() : [])
 let stills = 0
-// The machine's turn, held over some fifty stills: the wait for each on its own came to ten times the drawing
-const TURN_MS = 3 * 60 * 1000
+// The machine's turn, held over some twenty stills: a turn of its own for each waits behind every other job as often, and
+// one of three minutes held up the stills of others, a second or two each, for as long (a night's jobs replayed: their
+// median from asked to drawn 94 s at three minutes, 60 at twenty seconds, this script's own the same)
+const TURN_MS = 20 * 1000
 let turn = null
 function giveTurn () {
   turn?.release()
