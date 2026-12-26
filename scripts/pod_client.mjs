@@ -780,6 +780,8 @@ async function run (words) {
       if (!pooled) throw fault(3, await isGone(pod) ? `${pod.name} has ended; ${RAISE(pod)}` : `the tree did not go to ${pod.name}: ${error.message}`)
       console.error(`pod: the tree did not go to ${pod.name}, so another is sought: ${error.message.split('\n').slice(-2).join(' ')}`)
       refused.add(pod.name)
+      // What it said a moment ago gives nobody else a place there
+      fs.rmSync(path.join(folder(pod.name), 'said.json'), { force: true })
     }
   }
   const { id } = job

@@ -41,12 +41,16 @@ const ANSWER_MS = 10e3
 const NEXT_POLL_MS = 250
 // How long a wait goes by whose turn it is, and not by who asked first
 const AGED_MS = 2 * 60e3
-// What a pod said of itself serves whoever is first in the line for this long: an answer takes two seconds, and seven
-// commands sent at once waited for one after another
+// A pod is asked again no sooner than this after it was asked last
 const SAID_MS = 5000
-// A pod that has stood idle for longer starts its time anew before a command goes there, so it does not end while the tree
-// is on its way
-const STOOD_S = 60
+// What it said gives places for this long: every command there is started from this machine and its end heard here, so
+// what has begun and ended since is known without a question, which takes two to five seconds
+const GOOD_MS = 30e3
+// How long the others are waited for once a pod that answered has a free place
+const LATE_MS = 1000
+// A pod this near the end of its idle time starts it anew before a command goes there, so it does not end while the tree is
+// on its way
+const ENDING_S = 90
 
 export const readJson = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null } }
 export const slashes = file => file.replace(/\\/g, '/')
@@ -146,24 +150,30 @@ export function jobEver (id) {
   return names.map(name => ({ pod: { name }, job: jobAt({ name }, id) })).find(({ job }) => job) ?? null
 }
 
-// What a pod said of itself at most SAID_MS ago, or says now, for the line: the commands sent to it since stand among those
-// running there, since every one of them is started from this machine and written down before it runs (jobsAt)
+// What a pod said of itself, asked at most `within` ago, with the commands sent to it since among those running there and
+// those whose end was heard since left out. Null when it was not asked by then
+function known (pod, within) {
+  const last = readJson(path.join(folder(pod.name), 'said.json'))
+  if (!last || last.id !== pod.id || Date.now() - last.at > within) return null
+  const jobs = jobsAt(pod)
+  const heard = new Set(jobs.filter(job => job.followed).map(job => job.id))
+  const there = new Set([...last.told.running.map(one => one.id), ...last.told.ended])
+  const since = jobs.filter(job => job.began >= last.at - ANSWER_MS && !job.followed && !there.has(job.id))
+  const running = [...last.told.running.filter(one => !heard.has(one.id)), ...since.map(job => ({ id: job.id, doing: 'works', job }))]
+  return { ...last.told, running, idle: last.told.idle + (running.length > 0 ? 0 : (Date.now() - last.at) / 1000) }
+}
 async function lately (pod) {
-  const file = path.join(folder(pod.name), 'said.json')
-  const last = readJson(file)
-  if (!last || last.id !== pod.id || Date.now() - last.at > SAID_MS) {
-    const at = Date.now()
-    const told = await look(pod)
-    if (told) {
-      const passing = `${file}.${process.pid}`
-      fs.writeFileSync(passing, JSON.stringify({ id: pod.id, at, told }))
-      try { fs.renameSync(passing, file) } catch { takeAway(passing) }
-    }
-    return told
+  const before = known(pod, SAID_MS)
+  if (before) return before
+  const at = Date.now()
+  const told = await look(pod)
+  if (told) {
+    const file = path.join(folder(pod.name), 'said.json')
+    const passing = `${file}.${process.pid}`
+    fs.writeFileSync(passing, JSON.stringify({ id: pod.id, at, told }))
+    try { fs.renameSync(passing, file) } catch { takeAway(passing) }
   }
-  const known = new Set([...last.told.running.map(one => one.id), ...last.told.ended])
-  const since = jobsAt(pod).filter(job => job.began >= last.at - ANSWER_MS && !job.followed && !known.has(job.id))
-  return { ...last.told, running: [...last.told.running, ...since.map(job => ({ id: job.id, doing: 'works', job }))] }
+  return told
 }
 
 // ---- The line ----
@@ -273,8 +283,29 @@ export async function takePlace (mine, say = text => console.error(text), but = 
     if (first) {
       const up = pods()
       if (up.length === 0) { drop(); return null }
-      const said = await Promise.all(up.map(async pod => ({ pod, told: await lately(pod) })))
-      for (const { pod } of said.filter(one => !one.told)) {
+      const freeOf = said => said.filter(one => one.told).map(one => {
+        // A command whose process has started there stands among those running, its ticket not yet given back: a job's name
+        // ends in the process that sent it (pod.mjs, run)
+        const coming = all.filter(other => other.name !== name && other.pod === one.pod.name && !one.told.running.some(({ id }) => id.endsWith(other.pid.toString(36))))
+        return { ...one, coming, free: one.told.places - one.told.running.length - coming.length }
+      }).filter(one => one.free > 0).sort((a, b) => (mine.draws ? atCard(a) - atCard(b) : 0) || b.free - a.free || b.pod.until - a.pod.until)
+      let said = up.map(pod => ({ pod, told: known(pod, GOOD_MS) }))
+      if (freeOf(said).length === 0) {
+        said = up.map(pod => ({ pod, told: undefined }))
+        await new Promise(resolve => {
+          let left = said.length
+          for (const one of said) {
+            void lately(one.pod).then(told => {
+              one.told = told
+              if (--left === 0) resolve()
+              else if (freeOf(said).length > 0) setTimeout(resolve, LATE_MS)
+            })
+          }
+        })
+      }
+      // Asked, and silent; one still asked, or not asked, is told of by nobody
+      for (const { pod } of said.filter(one => one.told === null && !known(one.pod, GOOD_MS))) {
+        if (freeOf(said).length > 0) break
         if (!await isGone(pod)) continue
         say(`${pod.name} has ended: the work goes past it`)
         fs.writeFileSync(silentFile(pod), '')
@@ -289,16 +320,12 @@ export async function takePlace (mine, say = text => console.error(text), but = 
         drop()
         return null
       }
-      const free = said.filter(one => one.told).map(one => {
-        // A command whose process has started there stands among those running, its ticket not yet given back: a job's name
-        // ends in the process that sent it (pod.mjs, run)
-        const coming = all.filter(other => other.name !== name && other.pod === one.pod.name && !one.told.running.some(({ id }) => id.endsWith(other.pid.toString(36))))
-        return { ...one, coming, free: one.told.places - one.told.running.length - coming.length }
-      }).filter(one => one.free > 0).sort((a, b) => (mine.draws ? atCard(a) - atCard(b) : 0) || b.free - a.free || b.pod.until - a.pod.until)
+      const free = freeOf(said)
       if (free.length > 0) {
         write({ pod: free[0].pod.name })
-        if (free[0].told.idle > STOOD_S && !await look(free[0].pod, { keep: true })) {
+        if (free[0].told.running.length + free[0].coming.length === 0 && free[0].told.idle > (free[0].pod.idle ?? 5) * 60 - ENDING_S && !await look(free[0].pod, { keep: true })) {
           // It ended a moment ago: the next round asks them all again
+          fs.rmSync(path.join(folder(free[0].pod.name), 'said.json'), { force: true })
           write()
           await sleep(FIRST_POLL_MS)
           continue
