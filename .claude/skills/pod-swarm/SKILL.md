@@ -120,15 +120,19 @@ What changes under a running delegate reaches it only from you, so every one tha
   commits its work and runs `git rebase master`, no command of its waiting for a place meanwhile. `pod.mjs` needs
   no word: it runs as master holds it.
 
-**A task that moves to a thread of its own with delegates at work already**: each stays tied to the old thread, which its
-end wakes and which any message sent to it once it has ended gives one more task.
-1. The old thread launches the new one with what step 4 wrote beside each piece of that task (its delegate, branch, pod
-   and worktree), then gives those delegates the new thread's id, to send their reports there (`t3_thread_send`) before
-   they end their turns.
-2. The new thread, the dispatcher from then on, proves and lands every piece. One that falls short goes to a delegate it
-   starts itself, from the old one's last commit; a new piece, to one started as step 4 says.
-3. The old thread leaves those pieces to the new one and, with no other work left, settles itself at the end of every
-   turn, one that a delegate's end woke it for included (`t3_thread_organize`, `settle`): its delegates work on.
+**A task that moves to a thread of its own with delegates at work already**: they end with the old thread, since T3 shows
+it at work to the operator, its clock running, for as long as one of them is, though its own work is done and it is
+settled.
+1. The old thread launches the new one with what step 4 wrote beside each piece (its delegate, pod and worktree, the pods
+   and worktrees now the new thread's to end and drop), then gives those delegates its id and tells them to finish the
+   check they are at, commit, send it (`t3_thread_send`) their last commit, what is proved, what is left and what was
+   ruled out, and end their turns. Woken by their ends, the old thread proves, lands and sends back nothing of that task.
+2. The new thread, the dispatcher from then on, gives what is left of each piece to a delegate it starts itself (step 4),
+   the report in its brief, whose first command becomes `git reset --hard <that commit>` (its worktree is new and holds no
+   work). An ended delegate gets no more messages: one would start the old thread's clock again.
+
+The move is done when every piece with work left has a delegate of the new thread's and the new thread reads the old one
+(`t3_thread_read`) as no longer `waiting`, unless delegates on its other work keep it there.
 
 A delegate's end wakes you. Hold its numbers against the check of step 1 and look at its stills yourself, at once; a
 piece that falls short, or whose job still runs, goes back to its delegate. A piece matched to a
