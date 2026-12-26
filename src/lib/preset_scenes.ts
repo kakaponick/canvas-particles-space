@@ -1,4 +1,4 @@
-// The scenes that come with the page beside its reference presets (preset_store.ts): thirty setups, one
+// The scenes that come with the page beside its reference presets (preset_store.ts): one setup
 // to a thing the engine draws, so that the list of presets reads as what the scene can do. Each is the
 // Default preset with the settings written here over it and the hole held at its place (no following of the
 // cursor), so a scene says only what it turns.
@@ -31,6 +31,18 @@ export interface ScenePreset {
 // ring's inner circle runs the other way round, so it is a hole in the fill
 const STAR_PATH = 'path:M50 0 Q56 44 100 50 Q56 56 50 100 Q44 56 0 50 Q44 44 50 0 Z'
 const RING_PATH = 'path:M0 50 A50 50 0 1 1 100 50 A50 50 0 1 1 0 50 Z M10 50 A40 40 0 1 0 90 50 A40 40 0 1 0 10 50 Z'
+
+// The sky a near star is photographed against: nothing else of the scene, the camera still
+const STAR_ALONE = {
+  fieldEnabled: false,
+  lensingEnabled: false,
+  ringEnabled: false,
+  blackHoleSize: 0,
+  starsBrightness: 0,
+  cameraYaw: 0,
+  cameraPitch: 0,
+  cameraFloat: 0
+} as const
 
 // A blast with none of its show: no field, no flash, light front, dust flare or wave, and the camera still
 const BLAST_ALONE = {
@@ -728,6 +740,44 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       starsBrightness: 1.4,
       starDensity: 0.22
     }
+  },
+
+  // A star seen near (knobs/sun.md), as the observatories photograph it: the whole disc in a solar telescope's gold, a
+  // large spot of it from close by, a red giant as an interferometer sees one, the Sun in the far ultraviolet, and an eclipse
+  {
+    id: 'sun',
+    name: 'Sun',
+    group: 'Bodies',
+    description: 'The Sun in white light through a solar telescope, its spots turning by',
+    sets: { ...STAR_ALONE, sun: 1.4, sunTint: 1, sunSize: 88, sunTilt: 6, sunLimb: 0.7 }
+  },
+  {
+    id: 'sunspot',
+    name: 'Sunspot',
+    group: 'Bodies',
+    description: 'A spot from near: black umbra, bright fibers, granules that boil round it',
+    sets: { ...STAR_ALONE, sun: 1, sunTint: 1, sunSize: 4000, sunLongitude: 7.75, sunTilt: 20.9, sunPace: 0 }
+  },
+  {
+    id: 'red-giant',
+    name: 'Red Giant',
+    group: 'Bodies',
+    description: 'A dying star as an interferometer sees it: a few huge cells, an uneven limb',
+    sets: { ...STAR_ALONE, sun: 1.25, sunTint: 2, sunSize: 69, sunKelvin: 3200, sunCells: 33, sunGranules: 1.5, sunSoft: 7, sunUneven: 1, sunBands: 1.1, sunLife: 0.02, sunSeed: 12, sunActivity: 0 }
+  },
+  {
+    id: 'sun-ultraviolet',
+    name: 'Sun in Ultraviolet',
+    group: 'Bodies',
+    description: 'Iron at a million degrees in gold: loops over active regions, plumes past the limb',
+    sets: { ...STAR_ALONE, sun: 1, sunSeen: 1, sunSize: 82, sunLongitude: 73, sunTilt: 5 }
+  },
+  {
+    id: 'eclipse',
+    name: 'Eclipse',
+    group: 'Bodies',
+    description: 'The Moon over the Sun: a white corona in rays and long streamers, a rim of red',
+    sets: { ...STAR_ALONE, sun: 1, sunSeen: 4, sunSize: 44.5, sunActivity: 0.2, sunSource: 2.2, sunStrands: 16, sunLongitude: 40, sunRoll: -12, sunRange: 1.15, sunCorona: 1.15, sunPace: 0, starsBrightness: 1 }
   },
   // Two holes 2.2 radii apart, a fifth past touching, that circle on the pair's own clock (Orbit Speed ends at 1,
   // E50) and never close (Inspiral 1 would merge them in some 3 s): a turn in 2.3 s, crests some 17 radii apart

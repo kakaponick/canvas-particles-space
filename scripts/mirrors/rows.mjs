@@ -65,6 +65,7 @@ export const shaderTexts = m => ({
   'photon program': m.photon_program.photonVertexShaderSource,
   'supernova knots': m.supernova_knots.supernovaKnotVertex,
   'neighbour star': m.donor_glsl.donorFragment,
+  'sun lines': m.sun_corona.sunLineFragment,
   // The light time's table, which the step will join after BEHIND_GLSL (F43), whose angleOf it takes
   'light time': '#version 300 es\n' + m.webgl_shaders.BEHIND_GLSL + m.light_time.LIGHT_TIME_GLSL
 })
@@ -99,6 +100,17 @@ function laid (rows) {
 const AWAY = [0.5, 1, 1.001, 1.01, 1.1, 1.5, 2, 3, 5, 10, 30, 100, 1000]
 
 export function mirrorRows (m) {
+  // A star's field by its numbers, laid once
+  const starFields = new Map()
+  const starField = (seed, activity, source) => {
+    const name = [seed, activity, source].join(' ')
+    if (!starFields.has(name)) {
+      const field = m.sun.createSunField()
+      m.sun.laySunField(field, { state: 0 }, seed, activity, 1, source)
+      starFields.set(name, field)
+    }
+    return starFields.get(name)
+  }
   // Two holes on the x axis, 6 and 20 apart, of sizes 2 and 1 (or 0.5), each taken no nearer than its floor,
   // light 20: bodies between them, near each floor, beside and far off, at rest, slow, fast and faster than
   // light by their own clocks. The holes stand still, or turn about their centre with the line between them
@@ -3449,6 +3461,30 @@ export function mirrorRows (m) {
       inputs: each({ x: [0.1, 0.537, 0.7, 1.35], y: [0.01, -0.3], z: [0.02, 0.25], share: [0.05, 0.41, 0.8] }),
       // Two roots and a square in a card's floats
       tolerance: 0.000002
+    },
+    {
+      name: 'sunField',
+      law: 'the magnetic field of a star seen near, gauss: its regions\' charges with their images in the source surface, over the dipole, and past that surface straight out',
+      sides: [
+        glsl('sun lines', 'sunField', {
+          run: 'vec3 b = sunField(vec3(x, y, z));', gives: ['b.x', 'b.y', 'b.z'],
+          uniforms: ({ seed, activity, source }) => {
+            const field = starField(seed, activity, source)
+            return { u_sunCharges: field.charges, u_sunMore: [0, seed, field.dipole, field.source] }
+          }
+        }),
+        ts('sun.ts', 'sunField', ({ x, y, z, seed, activity, source }) => [...m.sun.sunField(starField(seed, activity, source), x, y, z, new Float64Array(3))])
+      ],
+      // On the face, over a spot's middle, in the loops, by the source surface on both its sides and far past it; a
+      // busy star, a quiet one and one whose surface lies far out
+      inputs: later(() => [[34, 0.6, 2.5], [5, 0, 2.5], [12, 1, 4]].flatMap(([seed, activity, source]) => {
+        const [x, y, z] = starField(seed, activity, source).charges
+        const spot = Math.hypot(x, y, z)
+        return [[x / spot, y / spot, z / spot], [0.6, 0, 0.8], [0, 1.002, 0], [-0.7, 0.75, 0.3], [0.4, -1.1, 1.3], [1.9, 0.2, -1.4], [2.4, 1.6, 0.9], [-3, 4, 1]]
+          .map(([px, py, pz]) => ({ x: px, y: py, z: pz, seed, activity, source }))
+      })),
+      // A hundred and four charges summed in a card's floats, the nearest a hundredth of a radius under the surface
+      tolerance: 0.0005
     }
   ])
 }

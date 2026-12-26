@@ -109,6 +109,7 @@ const OPEN = {
   whiteHole: 1,
   planet: 1,
   donor: 1,
+  sun: 1,
   nebula: 1,
   galaxy: 1,
   galaxyFront: 24,
@@ -151,6 +152,12 @@ const SCENES = {
   ...Object.fromEntries(['supernovaHaze', 'supernovaHairs', 'supernovaWind', 'supernovaWindSize', 'supernovaHydrogenColor', 'supernovaOxygenColor',
     'supernovaSulphurColor', 'supernovaHazeColor', 'supernovaFilter'].map(key => [key, { blast: 10.3 }])),
   dustForward: { lightCrossTime: 18, echoPowerDecay: 30, echoDecay: 0.4 },
+  // A granule, a spot's fibres and what moves them show from near; a giant's colours part where its cells are huge; the
+  // faculae near the limb
+  ...Object.fromEntries(['sunGranules', 'sunLife', 'sunAge', 'sunPenumbra'].map(key => [key, { sunSize: 4000, sunLongitude: 7.75, sunTilt: 20.9, sunPace: 0, cameraYaw: 0, cameraPitch: 0, cameraFloat: 0 }])),
+  sunBands: { sunCells: 45 },
+  ...Object.fromEntries(['sunSource', 'sunLoops', 'sunStrands', 'sunNetwork', 'sunHoles', 'sunFilaments', 'sunCorona', 'sunCoronaHeight', 'sunRange'].map(key => [key, { sunSeen: 2, sunLongitude: 73 }])),
+  ...Object.fromEntries(['sunRays', 'sunSky'].map(key => [key, { sunSeen: 4, sunSize: 45 }])),
   // The camera's lean needs its swing, and what turns to face it a camera off the front
   ...Object.fromEntries(['cameraBankLag', 'cameraBankMax'].map(key => [key, { cameraSpin: 120 }])),
   shapeFace: { cameraYaw: 60 },

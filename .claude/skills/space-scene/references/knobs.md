@@ -1,15 +1,15 @@
 # Every knob, by the law it belongs to
 
-From an effect to its knobs: a file to each pane of the Settings panel in knobs/. Open the effect's file (the
-table below) before setting a key or writing a tracer; here is what all panes share.
+A file to each pane of the Settings panel, in knobs/. Open the effect's file (the table below) before setting a
+key or writing a tracer; here is what all panes share.
 
 A pane's file says what describe cannot: what a law **needs** that no setting says (something behind the hole
 to bend, matter that reaches the horizon, seconds of warm-up), its **keys** grouped by what they do, and how
 they act together, each trap told as cause -> what the frame shows. A key's range, default, unit, nature's
 value ("real"; "none" for a stand-in), gate and meaning at length are describe's: describe({ keys }), a
 filter word, or describe({ category }) with the pane's id. set() answers "inert" for a key whose gate is
-shut, and a film's plan for one shut at every second: a tracer that shows nothing has a shut gate, so open
-it before tuning anything else.
+shut, and a film's plan for one shut at every second: a tracer that shows nothing has a shut gate:
+open it first.
 
 Editing these files: a name in backticks is a key, an option of a choice, a word of a film's script,
 a preset, a font, a film size, a caption place or a file, and the audit (`scripts/audit.mjs`) fails one that
@@ -18,7 +18,7 @@ its default, nature's value or its end where the words say so.
 
 | The pane | Its file | What it holds |
 |---|---|---|
-| Presets | [presets.md](knobs/presets.md) | the reference presets and the scene presets; fonts, film sizes, caption places |
+| Presets | [presets.md](knobs/presets.md) | the presets; fonts, film sizes, caption places |
 | Playback | (below) | the page's own settings |
 | Camera | [three-d.md](knobs/three-d.md), [camera.md](knobs/camera.md) | its circle, head, moves and hand, the sheet as it sees it; zoom, pan, cuts, the pair it holds |
 | Particles | [particles.md](knobs/particles.md) | the flight; expansion; matter in orbit and its gas |
@@ -27,6 +27,7 @@ its default, nature's value or its end where the words say so.
 | Black Hole | [black-hole.md](knobs/black-hole.md) | gravity on the particles and what makes a ring or a disc; capture; spin (Kerr); a white hole; where the hole rests; what stands in front of the holes |
 | Neutron Star | [neutron-star.md](knobs/neutron-star.md) | in the hole's stead: its face, beams and field |
 | Planet | [planet.md](knobs/planet.md) | a mapped world in its stead |
+| Sun | [sun.md](knobs/sun.md) | a star seen near: the Sun's face and spots, its far ultraviolet (loops, coronal holes), an eclipse; a red giant |
 | Second Black Hole | [companion.md](knobs/companion.md) | its orbit, waves and merger |
 | Photon Ring | [photon-ring.md](knobs/photon-ring.md) | the ring round the shadow |
 | Gravitational Lensing | [lensing.md](knobs/lensing.md) | the lens and the Einstein ring; matter drawn where the rays show it (Ray Image) |

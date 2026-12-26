@@ -411,6 +411,62 @@ function SettingsBody () {
           </SettingsFine>
         </SettingsSection>
 
+        <SettingsSection id="sun">
+          {/* A star seen near: its light, what it is seen in, how large, its turn; the place of it that faces the camera, its
+            surface, its field and the gas on it; then its clocks and limb, the far ultraviolet and the eclipse, a giant */}
+          <SettingSlider field="sun" />
+          <SettingSlider field="sunSeen" />
+          <SettingSlider field="sunTint" />
+          <SettingSlider field="sunSize" />
+          <SettingSlider field="sunPace" />
+          <SettingsGroup label="Facing">
+            <SettingSlider field="sunLongitude" />
+            <SettingSlider field="sunTilt" />
+          </SettingsGroup>
+          <SettingsGroup label="Surface">
+            <SettingSlider field="sunKelvin" />
+            <SettingSlider field="sunGranules" />
+            <SettingSlider field="sunCells" />
+          </SettingsGroup>
+          <SettingsGroup label="Field">
+            <SettingSlider field="sunActivity" />
+            <SettingSlider field="sunSpots" />
+            <SettingSlider field="sunLoops" />
+            <SettingSlider field="sunCorona" />
+            <SettingSlider field="sunFilaments" />
+          </SettingsGroup>
+          <SettingsFine>
+            <SettingsGroup label="Facing">
+              <SettingSlider field="sunRoll" />
+              <SettingSlider field="sunClock" />
+              <SettingSlider field="sunSeed" />
+            </SettingsGroup>
+            <SettingsGroup label="Surface">
+              <SettingSlider field="sunLimb" />
+              <SettingSlider field="sunLife" />
+              <SettingSlider field="sunAge" />
+              <SettingSlider field="sunPenumbra" />
+              <SettingSlider field="sunFaculae" />
+            </SettingsGroup>
+            <SettingsGroup label="Corona">
+              <SettingSlider field="sunSource" />
+              <SettingSlider field="sunStrands" />
+              <SettingSlider field="sunNetwork" />
+              <SettingSlider field="sunHoles" />
+              <SettingSlider field="sunCoronaHeight" />
+              <SettingSlider field="sunRange" />
+              <SettingSlider field="sunRays" />
+              <SettingSlider field="sunSky" />
+            </SettingsGroup>
+            <SettingsGroup label="Giant">
+              <SettingSlider field="sunSoft" />
+              <SettingSlider field="sunUneven" />
+              <SettingSlider field="sunAir" />
+              <SettingSlider field="sunBands" />
+            </SettingsGroup>
+          </SettingsFine>
+        </SettingsSection>
+
         <SettingsSection id="companion">
           <SettingSlider field="companionSize" />
           <SettingSlider field="companionDistance" />

@@ -61,6 +61,7 @@ import { layDustEcho } from './blast_echo'
 import { createBlastDust, layBlastDust } from './blast_dust'
 import { createSupernovaLaid, laySupernova } from './supernova'
 import { createDonorLaid, layDonor } from './donor'
+import { createSunFrame, laySun } from './sun'
 import { discHeatPeak } from './disc_heat'
 import { createShadowShape, updateShadowShape } from './kerr_shadow'
 import { createStreams, seedStreams } from './random'
@@ -816,6 +817,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     marks: createSheetMarks(),
     step: settings,
     supernova: createSupernovaLaid(),
+    sun: createSunFrame(),
     dust: createBlastDust(),
     donor: createDonorLaid(),
     shape: createShapeStep()
@@ -1960,6 +1962,8 @@ function layFaces (
   laySupernova(p.frame.supernova, state, composite, blast, frontScale, shortSide)
   // The neighbour that feeds the body here, and its gas (donor.ts)
   layDonor(p.frame.donor, own, state, axisRight, axisUp, axisToward, pose, composite.neutronMagnet, horizon, centreScale, dt)
+  // A star seen near (sun.ts)
+  laySun(p.frame.sun, state, composite.turn, frontScale, shortSide, dt)
   const record = p.made.faces
   record.frontScale = frontScale
   return record as Made<Faces, 'faces'>

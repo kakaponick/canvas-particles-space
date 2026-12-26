@@ -17,7 +17,7 @@ import { COSMIC_KELVIN, LIGHT_SPEED, REFERENCE_FPS } from './units'
 // The categories of the Settings panel by id, in the rail's order (settings_categories.ts gives each its name,
 // its icon and its state): the thing of the scene a setting changes, and the pane its row stands in
 export const SETTINGS_CATEGORY_IDS = [
-  'presets', 'playback', 'camera', 'particles', 'shape', 'lighting', 'black-hole', 'neutron-star', 'planet', 'companion',
+  'presets', 'playback', 'camera', 'particles', 'shape', 'lighting', 'black-hole', 'neutron-star', 'planet', 'sun', 'companion',
   'photon-ring', 'lensing', 'orbiting-stars', 'neighbour-star', 'flows', 'supernova', 'ringdown', 'title', 'space-grid', 'sheet-light', 'sheet-marks',
   'stars', 'nebula', 'galaxy', 'web', 'plasma', 'bloom', 'grade', 'film'
 ] as const
@@ -237,6 +237,10 @@ function spec (label: string, min: number, max: number, step: number, [unit, dig
 const DESCENTS = ['hovering', 'free fall'] as const
 // Whose eye sees a supernova's lines, in the order of SUPERNOVA_FILTERS (supernova.ts)
 const SUPERNOVA_EYES = ['the eye', 'Hubble', 'Webb'] as const
+// Whose colours a near star is shown in (sunTint)
+const SUN_EYES = ['the eye', 'a solar telescope', 'an interferometer'] as const
+// What a near star is seen in (sunSeen): three lines of the far ultraviolet by their wavelength
+const SUN_LIGHTS = ['white light', '171 Å', '193 Å', '304 Å', 'an eclipse'] as const
 
 const choice = (label: string, options: readonly string[], hint: string, facts: Omit<SpecFacts, 'words'>): SpecDraft =>
   ({ label, min: 0, max: options.length - 1, step: 1, unit: 'choice', digits: 0, format: value => options[Math.round(value)] ?? options[0], hint, options, ...facts })
@@ -828,6 +832,72 @@ export const SIMULATION_SETTING_SPECS = {
     planetTwilightFull: spoken(spec('Twilight Full', 0, 1, 0.01, plain(2), 'Sun height (sine) the air glows fully at', { default: 0.6, gate: ['planet', 'planetHaze'] }), 'Planet Twilight Full'),
     // Ends: 0, still; 180°, its own range: a swing of half a turn round the planet
     planetParallax: curved(spoken(spec('Tilt Parallax', 0, 180, 1, deg(0), 'Swing round it at a phone\'s full tilt', { default: 20, gate: ['planet'] }), 'Planet Tilt Parallax'), 2)
+  }),
+  // A star seen near (sun.ts): the Sun by its defaults
+  ...within('sun', {
+    // Ends: 0, off; 8, where the picture stops: its face white
+    sun: curved(spoken(spec('Brightness', 0, 8, 0.01, times(2), 'A star near, at the hole\'s place; 0 = off', { default: 0 }), 'Sun Brightness'), 3),
+    sunSeen: spoken(choice('Seen in', SUN_LIGHTS, 'Its face, its hot gas, or its corona', { default: 0, gate: ['sun'] }), 'Sun Seen in'),
+    sunTint: spoken(choice('Colors by', SUN_EYES, 'The eye\'s, or a telescope\'s own', { default: 0, gate: ['sun', '!sunSeen'] }), 'Sun Colors by'),
+    // Ends: 1, the frame: a disc ten pixels across; 100 000, precision: a pixel of 1080p is then a kilometre of the Sun
+    sunSize: curved(spoken(spec('Size', 1, 100000, 0.1, percent(1), 'Its disc across, % of the short side', { default: 70, gate: ['sun'] }), 'Sun Size'), 5),
+    sunLongitude: spoken(spec('Longitude', -180, 180, 0.01, deg(2), 'The place of it that faces the camera', { default: 0, gate: ['sun'] }), 'Sun Longitude'),
+    sunTilt: spoken(spec('Latitude', -90, 90, 0.01, deg(2), 'The Sun\'s, from the Earth: up to 7.25°', { default: 0, gate: ['sun'] }), 'Sun Latitude'),
+    sunRoll: spoken(spec('Roll', -180, 180, 0.5, deg(1), 'Its north, turned from up', { default: 0, gate: ['sun'] }), 'Sun Roll'),
+    // Ends: 0, still; 25, the frame rate: a turn a second
+    sunPace: curved(spoken(spec('Turning', 0, 25, 0.01, plain(2), 'Days a second; the Sun turns in 25', { default: 0.2, gate: ['sun'] }), 'Sun Turning'), 3),
+    // Ends: 0, its own range; 365, its own range: fourteen turns
+    sunClock: spoken(spec('Days', 0, 365, 0.01, plain(2), 'Days it has turned; a film moves it', { default: 0, gate: ['sun'] }), 'Sun Days'),
+    // Ends: 0, still; 10, the frame rate: a granule's whole life in six frames
+    sunLife: curved(spoken(spec('Boiling', 0, 10, 0.001, perSecond(3), 'Lives of its granules a second', { default: 0.08, gate: ['sun', 'sunSeen|sunGranules'] }), 'Sun Boiling'), 3),
+    // Ends: 0 and 1 000, its own range: lives past it are other granules of the same kind
+    sunAge: curved(spoken(spec('Granule Clock', 0, 1000, 0.01, plain(2), 'In a granule\'s lives; a film moves it', { default: 0, gate: ['sun', 'sunSeen|sunGranules'] }), 'Sun Granule Clock'), 2),
+    // Ends: 2 000, the coldest stars; 50 000, the hottest
+    sunKelvin: curved(spoken(spec('Heat', 2000, 50000, 1, kelvin(0), 'Of its surface; a red giant 3 200', { default: 5772, real: 5772, gate: ['sun', '!sunSeen'] }), 'Sun Heat'), 2),
+    // Ends: 0, a flat disc, as telescopes' pictures are often levelled; 2, where the picture stops: a rim near black
+    sunLimb: spoken(spec('Limb Darkening', 0, 2, 0.01, times(2), 'Its rim against its middle; 1 = real', { default: 1, real: 1, gate: ['sun', '!sunSeen'] }), 'Sun Limb Darkening'),
+    // Ends: 0, smooth; 3, where the picture stops: every lane black
+    sunGranules: spoken(spec('Granules', 0, 3, 0.01, times(2), 'How far its boiling cells stand out', { default: 1, gate: ['sun', '!sunSeen'] }), 'Sun Granules'),
+    // Ends: 0.02, nature's: a white dwarf's side of the range; 100, nature's: a supergiant with a cell a radius wide
+    sunCells: curved(spoken(spec('Granule Size', 0.02, 100, 0.001, percent(3), '% of its radius; a red giant some 45', { default: 0.187, real: 0.187, gate: ['sun', '!sunSeen'] }), 'Sun Granule Size'), 5),
+    sunActivity: spoken(spec('Activity', 0, 1, 0.01, share(0), 'How many active regions; 0 = none', { default: 0.6, gate: ['sun'] }), 'Sun Activity'),
+    // Ends: 0, none; 4, nature's: the greatest spots seen
+    sunSpots: curved(spoken(spec('Spot Size', 0, 4, 0.01, times(2), 'Against a common spot; 0 = none', { default: 1, gate: ['sun', 'sunActivity'] }), 'Sun Spot Size'), 2),
+    // Ends: 0, none; 2, where the picture stops: threads white on black
+    sunPenumbra: spoken(spec('Spot Fibers', 0, 2, 0.01, times(2), 'Threads round a spot, seen from near', { default: 1, gate: ['sun', '!sunSeen', 'sunActivity', 'sunSpots'] }), 'Sun Spot Fibers'),
+    // Ends: 0, none; 6, where the picture stops: patches white at the limb
+    sunFaculae: curved(spoken(spec('Faculae', 0, 6, 0.01, times(2), 'Bright patches near the limb', { default: 1, gate: ['sun', '!sunSeen', 'sunActivity', 'sunSpots'] }), 'Sun Faculae'), 2),
+    // Ends: 0, round; 4, nature's: a supergiant's limb out by a tenth
+    sunUneven: curved(spoken(spec('Uneven Limb', 0, 4, 0.01, times(2), 'How far from round a giant is', { default: 0, gate: ['sun', '!sunSeen'] }), 'Sun Uneven Limb'), 2),
+    // Ends: 0, none; 10, where the picture stops: air as bright as the face
+    sunAir: curved(spoken(spec('Thin Air', 0, 10, 0.01, times(2), 'A giant\'s wide faint atmosphere', { default: 0, gate: ['sun', '!sunSeen'] }), 'Sun Thin Air'), 2),
+    // Ends: 0, sharp; 100, where the picture stops: a round blot
+    sunSoft: curved(spoken(spec('Softness', 0, 100, 0.1, percent(1), 'The telescope\'s blur, % of its radius', { default: 0, gate: ['sun'] }), 'Sun Softness'), 2),
+    // Ends: 0, one picture; 3, where the picture stops: three pictures that share no cell
+    sunBands: spoken(spec('Band Spread', 0, 3, 0.01, times(2), 'How far a giant\'s three colors differ', { default: 0.7, gate: ['sun', '!sunSeen', 'sunGranules'] }), 'Sun Band Spread'),
+    sunSeed: spoken(spec('Seed', 0, 999, 1, count, 'Another star of the same kind', { default: 34, gate: ['sun'] }), 'Sun Seed'),
+    // Ends: 1.5, nature's: below it the regions' own loops would be cut open; 5, where the picture stops: a plain dipole's far lines
+    sunSource: spoken(spec('Open Field From', 1.5, 5, 0.05, plain(2), 'Field runs straight out past; its radii', { default: 2.5, real: 2.5, gate: ['sun', 'sunSeen'] }), 'Sun Open Field From'),
+    // Ends: 0, none; 4, where the picture stops: the regions white
+    sunLoops: curved(spoken(spec('Loops', 0, 4, 0.01, times(2), 'Light of the gas on its field\'s lines', { default: 1, gate: ['sun', 'sunSeen'] }), 'Sun Loops'), 2),
+    // Ends: 0, none; 16, memory: nearly every line the scene keeps, twenty-one megabytes of them
+    sunStrands: spoken(spec('Threads', 0, 16, 0.1, plain(1), 'Lines of its field drawn, in thousands', { default: 14, gate: ['sun', 'sunSeen'] }), 'Sun Threads'),
+    // Ends: 0, an even face; 3, where the picture stops: black and white alone
+    sunNetwork: spoken(spec('Network', 0, 3, 0.01, times(2), 'How far the threads of its skin show', { default: 1, gate: ['sun', 'sunSeen'] }), 'Sun Network'),
+    // Ends: 0, none; 1, nature's: a hole black in 193
+    sunHoles: spoken(spec('Coronal Holes', 0, 1, 0.01, share(0), 'Dark where its field runs out', { default: 1, gate: ['sun', 'sunSeen'] }), 'Sun Coronal Holes'),
+    // Ends: 0, none; 4, where the picture stops: arches as bright as the face
+    sunFilaments: curved(spoken(spec('Prominences', 0, 4, 0.01, times(2), 'Cool gas held up: arches, dark threads', { default: 1, gate: ['sun', 'sunSeen'] }), 'Sun Prominences'), 2),
+    // Ends: 0, none; 5, where the picture stops: the glow drowns the face
+    sunCorona: curved(spoken(spec('Corona', 0, 5, 0.01, times(2), 'Light of the hot gas round it', { default: 1, gate: ['sun', 'sunSeen'] }), 'Sun Corona'), 2),
+    // Ends: 1, a rim as thin as the chromosphere; 60, where the picture stops: an even glow past the frame
+    sunCoronaHeight: curved(spoken(spec('Corona Height', 1, 60, 0.1, percent(1), 'Where its glow has thinned, % of radius', { default: 9, gate: ['sun', 'sunSeen', 'sunCorona'] }), 'Sun Corona Height'), 2),
+    // Ends: 0.3 and 4, where the picture stops: loops alone on black, all of it one grey
+    sunRange: curved(spoken(spec('Plate Range', 0.3, 4, 0.01, times(2), 'Higher: the faint shows by the bright', { default: 1, gate: ['sun', 'sunSeen'] }), 'Sun Plate Range'), 2),
+    // Ends: 0, a smooth glow; 4, where the picture stops: white hairs on black
+    sunRays: curved(spoken(spec('Rays', 0, 4, 0.01, times(2), 'How far an eclipse\'s rays stand out', { default: 1, gate: ['sun', 'sunSeen'] }), 'Sun Rays'), 2),
+    // Ends: 0, black; 4, where the picture stops: a sky as bright as the corona
+    sunSky: curved(spoken(spec('Eclipse Sky', 0, 4, 0.01, times(2), 'The dusk an eclipse is seen through', { default: 1, gate: ['sun', 'sunSeen'] }), 'Sun Eclipse Sky'), 2)
   }),
   ...within('companion', {
     // Ends: 0, none; 1 100, the frame's reach: past it the second hole is wider than the frame round the

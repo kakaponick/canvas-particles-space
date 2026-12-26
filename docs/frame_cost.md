@@ -273,6 +273,35 @@ node scripts/bench.mjs passes --rate 60 --seconds 3 --readback 8 --readback-pass
 - **The step's length**: a quarter of the disc's height however the ray slants. Measured along the ray instead, a slanted
   one took twice the steps.
 
+## A star seen near
+
+`sun_pass.ts` (`docs/scene/sun.md`). RTX 3070, Vulkan, a pod, 26.12.2026, read back (`--readback 8`), no field, ring, lens
+or hole; the composite takes 130 to 146 µs beside each.
+
+```
+node scripts/bench.mjs passes dist --readback 8 --readback-passes "composite,sun face,sun beam,sun strands,sun far" --rate 60 --seconds 3 --set '{"fieldEnabled":false,"lensingEnabled":false,"ringEnabled":false,"blackHoleSize":0,"sun":1,"sunSize":100}' ...
+```
+
+| **Now**, µs a frame | The face | The blur | The strands | The far picture |
+|---|---|---|---|---|
+| White light, `sunSize` 100: the disc fills the frame | 795 | | | |
+| A spot from near: `sunSize` 4000, `sunLongitude` 7.75, `sunTilt` 20.9 | 871 | | | |
+| A giant: `sunCells` 33, `sunBands` 1.1, `sunSize` 100; the blur at `sunSoft` 7 | 1 022 | 415 | | |
+| 171 Å, `sunSeen` 1, `sunSize` 100, `sunLongitude` 73 | | | 498 | 228 |
+| 304 Å, `sunSeen` 3, the same | | | 219 | 208 |
+| An eclipse: `sunSeen` 4, `sunSize` 44.5, `sunStrands` 16, `sunSource` 2.2, `sunRange` 1.15 | | | 2 137 | 208 |
+| The same, `sunSource` 3, its streamers longer | | | 2 752 | 205 |
+
+**What sets it.**
+- **The strands**: `sunStrands` thousand ribbons of 160 corners. The ultraviolet's are thin and mostly near the star; an
+  eclipse's are wide, fill the frame and are laid over one another, and each corner is eased over its neighbours.
+- **The face** is dropped outside the disc unless `sunAir` is above 0. A spot's fibres are two smears of 36 lookups, each
+  reading the field over 104 charges twice more than the pixel does, from 0.45 of the penumbra's field in, the umbra
+  included.
+- **What is laid on a change** is not in the table: the reach, the 80 places of the lines and the skin by `sunSeed`,
+  `sunActivity`, `sunSpots`, `sunSource`; the skin alone by `sunSeen`, `sunNetwork`, `sunHoles`, `sunFilaments`. A track on
+  one of them pays it every frame.
+
 ## Where a width's frame time ends it
 
 A width a quad is stamped at, for every particle or piece of a line, ends where its pass takes a 60 Hz frame

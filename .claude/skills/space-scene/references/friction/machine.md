@@ -2,6 +2,11 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on git, worktrees, the shell, browsers and downloads, newest first.
 
+### A shader's own page in a pod's headless Chrome (2026-12-26)
+- Missing: `scripts/lab.mjs` running a page of the caller's own, with its wait: the first WebGL context of a headless
+  Chrome on a pod is lost some 2.5 s after the start whatever it draws, which reads as a hang of the shader.
+- Where: `scripts/lab.mjs` (the habit, in its header).
+
 ### Where the camera stands as drawn, read by a check of the page (2026-12-24)
 - Missing: `window.space` giving the pose the last frame drew: `get()` gives Orbit Angle, without what Auto Orbit
   adds to it.

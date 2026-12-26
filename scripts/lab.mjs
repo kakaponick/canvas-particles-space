@@ -15,6 +15,10 @@
 // (pod_first.mjs), by Vulkan, a landing's too; the browser takes the card's turn (turn.mjs), as
 // the bench and the film server's previews do, so a slow start is a place in the queue.
 //
+// A page of your own beside these, with a shader of its own: the first WebGL context of a headless Chrome on a pod
+// is lost some 2.5 s after the start whatever it draws. Such a page draws a first frame, waits 3 s and, where
+// isContextLost(), makes its context anew before it blames the program.
+//
 // shaders builds every program the scene hands the driver: those startRendererPrograms starts, those the
 // renderer's prepare starts for an effect's first use, and those its waiting starts before a render's
 // first frame, the composite's variants (TRACED_DISC, a star, an echo) among them. It calls the three as

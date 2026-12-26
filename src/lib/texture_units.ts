@@ -103,7 +103,11 @@ export const CUBE_UNITS = {
   nebulaNear: TEXTURE_UNITS.shapeCensus,
   nebulaFar: TEXTURE_UNITS.shapeRows,
   // How a supernova's shock is folded along each direction (supernova_pass.ts), which its march alone reads
-  supernovaSheets: TEXTURE_UNITS.photons
+  supernovaSheets: TEXTURE_UNITS.photons,
+  // A near star's field at its surface, with whether each line runs out, and its skin in one wavelength (sun_pass.ts),
+  // which its own programs alone read
+  sunReach: TEXTURE_UNITS.planetMap,
+  sunSkin: TEXTURE_UNITS.rayImage
 } as const
 export const VOLUME_UNITS = {
   // What the eye sees of the light of the nebula's gas at each shift (gas_light.ts), which the composite's variant of the
@@ -112,7 +116,9 @@ export const VOLUME_UNITS = {
   // The turbulence a supernova's ejecta and the dust round it are cut from (supernova_pass.ts), which their marches alone read
   supernova: TEXTURE_UNITS.flashDelay,
   // The same turbulence as a close pair's gas and its neighbour's face are cut from (donor_pass.ts), which its march alone reads
-  donor: TEXTURE_UNITS.lightTime
+  donor: TEXTURE_UNITS.lightTime,
+  // The noise a near star's face is cut from (sun_pass.ts), which its own programs alone read
+  sunNoise: TEXTURE_UNITS.discMap
 } as const
 export const ARRAY_UNITS = {
   // How far the light of each of the nebula's stars goes, a layer to a star (nebula_map.ts), which its cubes are laid from
@@ -134,7 +140,16 @@ export const ARRAY_UNITS = {
   // before it (donor_pass.ts), whichever the frame shows (showLayers of particle_renderer.ts), which the composite reads, and the maps
   // of its knots, which their own program alone reads
   supernovaLayers: TEXTURE_UNITS.fresh,
-  supernovaKnots: TEXTURE_UNITS.freshFront
+  supernovaKnots: TEXTURE_UNITS.freshFront,
+  // A near star's light and what it lets through (sun_pass.ts), which the composite reads in the supernova's layers' stead
+  sunLayers: TEXTURE_UNITS.bloom,
+  // The same before a telescope's beam is laid over it, which the beam's program alone reads
+  sunPlate: TEXTURE_UNITS.frame,
+  // Its field's lines, every second place of each in one, and the light of the strands drawn along them, which its own
+  // programs alone read
+  sunEven: TEXTURE_UNITS.ringEnergy,
+  sunOdd: TEXTURE_UNITS.ringLight,
+  sunGlowing: TEXTURE_UNITS.flashDelay
 } as const
 
 // The units that hold a number another holds too: none, or tsc stops here and names them
