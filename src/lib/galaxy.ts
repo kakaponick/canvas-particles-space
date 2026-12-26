@@ -26,7 +26,8 @@
 //   A memory of each place's ionized share: a map of its own, a pass a frame.
 // - Its gas finer than 15 parsecs lies on the plane itself and, from the side, on upright sheets three kiloparsecs apart,
 //   not through the depth of the disc. It is off for a camera within some hundred parsecs of the plane, where a thread before
-//   another would slide past it, and between 80 and 86 degrees off the pole, where one gives way to the other. The gas as a
+//   another would slide past it, and from 78 degrees off the pole, where the clouds that break a lane up are its sheet's and
+//   not its own: as the camera sinks they slide along it, and from 87 to 89 the sheets take the lanes' place. The gas as a
 //   volume, its eight folds of noise worked out at every step: some 30 ms a frame.
 // - The knots of hydrogen the rays draw stand still in the wave's frame for their 14 million years, where nature's go round
 //   with the gas. It is off where a film watches one: at 4 kiloparsecs the matter moves some 1.2 past a knot in its life.

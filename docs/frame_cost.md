@@ -121,16 +121,18 @@ frame with no bloom, no grade and no photograph (`frame.photo.on`) takes no pass
 
 | RTX A4000, Vulkan, a pod (an RTX 3070 takes some four fifths of it), 1080p, 26.12.2026, `bench.mjs passes dist --rate 60 --seconds 2 --readback 8`; `galaxy` 1, `galaxyPace` 0 unless named, no field, ring, lens or hole; µs a frame | rays | map | shade | stars | join |
 |---|---|---|---|---|---|
-| Whole, face on (`galaxySize` 30, `cameraZoom` 3.2) | 4 719 | none | none | 119 | 36 |
-| 60 degrees off its pole, wider than the frame (45, 3.6), turning (`galaxyPace` 1) | 6 060 | 3 599 | 373 | 134 | 43 |
-| 80 degrees off its pole (45, 3.4) | 6 049 | none | none | 119 | 34 |
-| Edge on (`cameraPitch` 89) | 5 088 | none | none | 112 | 37 |
-| From close over it (`galaxySize` 128, `cameraPitch` 62) | 5 514 | none | none | 123 | 41 |
+| Whole, face on (`galaxySize` 30, `cameraZoom` 3.2) | 4 940 | none | none | 120 | 35 |
+| 60 degrees off its pole, wider than the frame (45, 3.6), turning (`galaxyPace` 1) | 6 231 | 2 935 | 368 | 127 | 40 |
+| 77 degrees off its pole (45, 3.4), the dearest of its angles; at 80, at 84 | 6 856; 6 456; 6 023 | none | none | 112 | 31 |
+| Edge on (`cameraPitch` 89) | 5 253 | none | none | 103 | 30 |
+| From close over it (`galaxySize` 128, `cameraPitch` 62) | 6 216 | none | none | 126 | 46 |
+| From close and low, its disc over the whole frame (128, 3.4, `cameraPitch` 84) | 16 452 | none | none | 158 | 45 |
 
 **What sets it.**
-- **The rays are their steps times the pixels the disc covers.** A ray up to 81 degrees off the pole reads the map
-  and the gas finer than it once; one nearer the edge reads the map (`STRIP_READS`) and the upright sheets at each step, so the
-  views nearest the edge cost the most for the pixels they cover. The gas blown off is read from a coarse level of the map
+- **The rays are their steps times the pixels the disc covers.** A ray up to 72 degrees off the pole reads the
+  map and the gas finer than it once; a lower one reads the map (`STRIP_READS`) at each step, and past 78 degrees the upright
+  sheets too, so the views nearest the edge cost the most for the pixels they cover: a frame full of the disc seen low, 2.6 times
+  the whole galaxy's. The gas blown off is read from a coarse level of the map
   at each step.
 - **24 steps hold the picture** (`STEPS`): 32 move 99% of the pixels by 2 of 255 at the most and take 17 to 37% more.
 - **The map and the shade are laid only on a frame whose clock or shape moved**, so `galaxyPace` 0 pays for neither and

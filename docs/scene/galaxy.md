@@ -43,7 +43,7 @@ Checked: no law holds the steps; an edge-on still enlarged round the plane shows
 
 ## Its gas is read at the pixel
 
-The map holds 15 parsecs a texel at the Sun's distance, a photograph's threads are finer. So a ray that meets the disc from up to 81 degrees off its pole reads the map once, where it goes through the plane, and there the third tile too (`fineOver`); the gas blown off is read from a coarse level of the map at each step. Each of the tile's channels is told against its mean, its top mip: the dust, the young light and the hydrogen keep the map's amounts, and a far galaxy its look.
+The map holds 15 parsecs a texel at the Sun's distance, a photograph's threads are finer. So each ray reads the third tile once, where it goes through the plane (`fineOver`), and up to 72 degrees off the pole the map there too; a lower ray reads the map at each step. The gas blown off is read from a coarse level of the map at each step. Each of the tile's channels is told against its mean, its top mip: the dust, the young light and the hydrogen keep the map's amounts, and a far galaxy its look.
 
 - **Nothing is like its neighbour**, which is what tells a photograph from a drawing: a stretch of dust is thin threads or soft billows, deep or a haze, and a thread thins and breaks along its way; a knot of hydrogen, a cluster and a star each draw a size, a light, a shape and a colour of their own, few great and many small.
 - **The dust** stands at three sizes, each on the one before.
@@ -53,14 +53,21 @@ The map holds 15 parsecs a texel at the Sun's distance, a photograph's threads a
   - Within a kiloparsec or two of the middle two or three soft bands wind in and nothing finer: the disc's turn has smeared it.
   - A column hides no more than its clouds cover (`CLOUDS`), so the thickest lane is brown, not black; where that cap is reached everywhere (thick dust all over a disc) its lanes sink into it.
 - **The hydrogen** is knots: a heart, white with its stars, and a broken shell about it, whose light goes by the square of the density, in heaps with gaps between them, half at the crest, half all along the arm. Those the rays draw stand still in the wave's frame for their 14 million years and blow away the dust round them; the clusters and clouds drawn as quads go round with the matter.
-- **From the side**, from 81 degrees off the pole and wholly from 86, the same tile stands on upright sheets three kiloparsecs apart (`standing`), each read where the ray goes through it: read at each step, a thread repeats as a ripple; summed along the ray, it is lost. The higher over the plane the fewer and the wider the threads are.
+- **One gas at every angle**: the arms and the lanes seen low are the plane's own, pressed together, up to the last two degrees. Three weights lead there, each a function of the slant alone.
+  - `apart`, 72 to 81 degrees off the pole: the finer gas is evened along the ray over the layer's height, no more than eight pixels of it, and a lane or a feather is no narrower than that; read sharp, they lie as straight hairs.
+  - `combed`, 78 to 85: the web and the knots, which the slant would comb into fibres, go over to their mean, and the tile's clouds on upright sheets three kiloparsecs apart (`standing`), as tall as they are wide, break the lanes up instead. A sheet is read where the ray goes through it: at each step a thread repeats as a ripple, summed along the ray it is lost.
+  - `upright`, 86.5 to 88.7: the sheets alone, where no arm can be told from another. The higher over the plane the fewer and the wider their threads.
+  - Seen from afar the last two take the slant of the whole galaxy (`slant`), from close by the ray's own: ray by ray a far galaxy's back half would go over before its front one, a seam across it.
 - **The plane from the side** is no ruled line. A cluster stands before the dust or behind it by its own draw, so no even row of them runs along the plane, and the sheet itself, with the wave and Raggedness, bends past 6 kiloparsecs, up on one side and down on the other.
-- **The grain** is the young stars too many to draw one by one, read at the scale a texel is a pixel at, two scales at once, so it does not grow as the camera nears; the old stars show little of theirs, least round the middle, and more from the side, where the halo is all theirs (`aside`: none from within 12 kiloparsecs, where they stand on no plane).
+- **The grain** is the young stars too many to draw one by one, read at the scale a texel is a pixel at, two scales at once, so it does not grow as the camera nears; the disc's old stars show little of theirs, least round the middle. From low the tile is pressed by powers of two along the ray, or its points lie as dashes.
+- **The halo's grain** is a share of the halo's own light (`olds`) in its own colour at every angle, on the plane through the middle that faces the camera: `HALO_GRAIN` of it, less as a pixel grows wider than `STAR_APART`, none from within 12 kiloparsecs, where its stars stand on no plane. It is read off another place of the tile than the disc's, or each star stands twice.
 - **Dust turns brown** as in a telescope's picture (Dust Reddening): Hubble's F814W, F555W and F435W stand farther apart than the eye's three, and 0 is the eye's.
 
 Changes with it: the third tile's web (r) and patches (b) are read by `fineOver`, `standing` and the stars' cloud quads, its knots (g) by the first two, its grain (a) by `grain`.
 
-Checked: no law holds it. `scripts/photo_match.mjs score` against photographs (not in the repository) of NGC 6744, M74 and NGC 891, framed as `.claude/skills/space-scene/references/knobs/galaxy.md` says ("A telescope's photograph"), reads 0.11 to 0.15; 0 is the same picture, and M101 stands 0.25 from M74.
+Checked: no law holds it. **A change of these shaders is looked at over the whole turn**, a still a degree of `cameraPitch` from 0 to 90 at two distances, and in a film of the turn: stills at the photographs' angles alone let by a galaxy that became another between 83 and 85. The change from frame to frame, with the picture's own shift taken off, has no peak between 72 degrees and 88.
+
+`scripts/photo_match.mjs score` against photographs (not in the repository) of NGC 6744, M74 and NGC 891, framed as `.claude/skills/space-scene/references/knobs/galaxy.md` says ("A telescope's photograph"), reads 0.11 to 0.15; 0 is the same picture, and M101 stands 0.25 from M74.
 
 ## Its middle lights the dust, and dust stands between
 
