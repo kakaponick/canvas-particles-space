@@ -122,15 +122,13 @@ export default function world ({ law }, m) {
     }
   })
 
-  // A scene whose hole follows a cursor 300 pixels off, whose camera circles and leans into the turn, and
-  // whose pair of spinning holes closes by its waves and precesses fast enough to be seen within the second
+  // Everything moves at once; the pair closes and precesses fast enough to be seen within a second
   const MOVING = {
     cameraSpin: 24, cameraBank: 0.6, cameraBankLag: 0.4, blackHoleFollowing: true,
     followFrequency: 6, followDamping: 0.3, companionSize: 0.5, companionDistance: 8, companionInspiral: 800, companionSpeed: 1,
     blackHoleSpin: 0.9, spinTilt: 50, companionOwnSpin: 0.7, companionSpinTilt: 120, companionPrecession: 1
   }
 
-  // The scene after one second in `frames` steps
   function secondIn (frames) {
     const { scene, input } = sceneOf(m, MOVING, { width: 1920, height: 1080 })
     const fromX = scene.hole.x
@@ -146,11 +144,10 @@ export default function world ({ law }, m) {
     }
   }
 
-  // The camera circles the point at the hole's depth on the line of flight (cameraPose); a hole that stands off
-  // that line, anchored aside or following the pointer, the hand's turn keeps where it is by moving the camera across
-  // its own axes as orbitShift says (camera_pose.ts, particle_canvas.tsx's turnTo): M d + v held, d the hole's place
-  // from that point in radii, (hole - vanishing point) over the shadow's radius at full size. Turned alone, the hole
-  // swings across the screen
+  // The camera circles the point at the hole's depth on the line of flight (cameraPose). A hole off that line (anchored
+  // aside, or following the pointer) the hand's turn keeps in place by moving the camera across its axes as orbitShift
+  // says (camera_pose.ts, particle_canvas.tsx's turnTo): M d + v held, d the hole from that point in radii, (hole -
+  // vanishing point) over the shadow's radius at full size. Turned alone, the hole swings across the screen
   law('A turn of the camera with orbitShift\'s move keeps a hole that stands off the line of flight where the camera sees it, as large: anchored a quarter of the frame from its middle, turned 60° round and 30° up, its place within 0.05 px and its shadow\'s radius within 1e-4 of itself, where the turn alone moves it over 100 px', t => {
     const { DEGREE } = m.units
     const { orbitShift } = m.camera_pose
@@ -262,10 +259,10 @@ export default function world ({ law }, m) {
     t.near('and a quarter turn in a frame is a cut', scene.frame.step.cameraPitchFrom / DEGREE, 90, 1e-6)
   })
 
-  // A handle on the hole (hole_handles.ts, particle_canvas.tsx): the tip of the spin's axis is drawn where the camera
-  // sees the axis Spin Tilt and Spin Axis lay (axisSeen of camera_pose.ts), and a drag of it lays the two whose axis
-  // the camera sees there (axisLaid). The scene's own sight of the spin, which its shadow, lens and ring are drawn
-  // by, is seeSpins' (companion.ts); the frame's turn is the pose's in the card's floats, which holds an angle to 1e-6
+  // A handle on the hole (hole_handles.ts, particle_canvas.tsx): the spin axis's tip is drawn where the camera sees the
+  // axis Spin Tilt and Spin Axis lay (axisSeen of camera_pose.ts), and a drag of it lays the two whose axis it sees
+  // there (axisLaid). The scene's own sight of the spin, which draws the shadow, lens and ring, is seeSpins'
+  // (companion.ts). The frame's turn is the pose's in the card's floats, which holds an angle to 1e-6
   law('The spin\'s axis a handle shows is the axis the scene sees, and a drag of its tip lays the axis shown there: axisSeen\'s lean from the line to the camera and its turn on the screen against the frame\'s own, within 1e-5 rad at rest and with the camera turned, rolled and looking aside; axisLaid of axisSeen gives Spin Tilt and Spin Axis back within a thousandth of a degree, the tip on the camera\'s side and on the far one', t => {
     const { DEGREE } = m.units
     const { axisSeen, axisLaid } = m.camera_pose
@@ -307,9 +304,9 @@ export default function world ({ law }, m) {
     t.near('and the Spin Axis it had', laid.spinAxis, 33, 1e-9)
   })
 
-  // A hand carries the second hole by the two settings that place it (particle_canvas.tsx's carrySecond): the pair
-  // turns in its own plane about the centre the two keep, where the hole's place puts it, so the point under the
-  // pointer is where the pointer's ray meets that plane, and the knobs move the pair by what they are moved (stepPair)
+  // A hand carries the second hole by the two settings that place it (carrySecond of particle_canvas.tsx): the pair
+  // turns in its own plane about its centre, where the hole's place puts it, so the point under the pointer is where
+  // the pointer's ray meets that plane, and the knobs move the pair by what they are moved (stepPair)
   law('A second hole carried to a point of the screen stands there: with the Distance and the Orbit Phase scene.placeSecondFor gives, the next frame draws it within 0.01 px of the point, the main hole the rest of the gap the other way from a centre that has not moved; with the camera at rest and turned, moved and zoomed, the plane tilted, the gap closed by Inspiral and the plane carried by precession', t => {
     const { secondOnScreen } = m.camera_pose
     const pairs = [
@@ -329,7 +326,7 @@ export default function world ({ law }, m) {
       t.above(`${what}: the second hole is drawn, its shadow's radius, px`, drawn.radius, 5)
       const before = scene.measure().pair
       if (settings.companionInspiral) t.above(`${what}: radii the waves have closed the gap below Distance`, input.settings.companionDistance - before.gap, 1e-3)
-      // The pair's centre on the screen before the carry: the two holes' places by their masses' shares
+      // The pair's centre in the scene before the carry: the two holes' places by their masses' shares
       const { step } = scene.frame
       const share = settings.companionSize / (1 + settings.companionSize)
       const centre = [0, 1, 2].map(axis => step[`holeWorld${'XYZ'[axis]}`] + (step[`companionWorld${'XYZ'[axis]}`] - step[`holeWorld${'XYZ'[axis]}`]) * share)
@@ -349,7 +346,6 @@ export default function world ({ law }, m) {
         t.near('the centre the pair keeps, moved, of the gap', Math.hypot(now[0] - centre[0], now[1] - centre[1], now[2] - centre[2]) / Math.hypot(step.companionWorldX - step.holeWorldX, step.companionWorldY - step.holeWorldY, step.companionWorldZ - step.holeWorldZ), 0, 1e-9)
       }
     }
-    // No second hole, and the two become one: no place to carry it to
     const { scene: lone, input: loneInput } = sceneOf(m, { fieldEnabled: false, companionSize: 0 })
     lone.advance(1 / REFERENCE_FPS, loneInput)
     t.is('with no second hole no place is given', lone.placeSecondFor(900, 500, placed), false)
@@ -358,9 +354,9 @@ export default function world ({ law }, m) {
     t.is('nor once the two are one', one.placeSecondFor(900, 500, placed), false)
   })
 
-  // Orbit Speed runs the pair's time, and at 0 it stands: the pair neither turns nor closes, whatever Inspiral says.
-  // The closing's span to any gap is then without end, and closedGap, its inverse, closes nothing; read as a root of
-  // 0 times that span it was no number, and the pair's gap with it
+  // Orbit Speed runs the pair's time; at 0 it neither turns nor closes, whatever Inspiral says. The closing's span to
+  // any gap is then infinite and closedGap, its inverse, must close nothing: taken as a root of 0 times that span it is
+  // NaN, and the gap with it
   law('A pair whose time stands closes nothing: at Orbit Speed 0 with Inspiral 300 a second of frames leaves the gap and the phase where they were, where Orbit Speed 1 closes it; closedGap of a closing of none, or of one with no top speed, is 0', t => {
     const { closedGap } = m.companion
     const settings = { ...AT_REST, fieldEnabled: false, companionSize: 0.7, companionDistance: 6, companionInspiral: 300 }
@@ -383,7 +379,7 @@ export default function world ({ law }, m) {
     const slow = secondIn(REFERENCE_FPS)
     const fast = secondIn(4 * REFERENCE_FPS)
     t.near('the scene\'s seconds, 240 steps against 60', fast.time, slow.time, 1e-12)
-    // The hole has moved on its spring, the camera leans, the pair has turned and closed: what is held moves
+    // Not vacuous: the hole moved on its spring, the camera leans, the pair turned and closed
     t.above('pixels the hole moved toward the cursor in the second', slow.moved, 100)
     t.above('the camera\'s lean into its turn, radians', Math.abs(slow.roll), 1e-3)
     t.above('r_s the pair\'s gap closed in the second', (8 - slow.pair.gap) * SHADOW_RADII, 0.1)
@@ -391,7 +387,6 @@ export default function world ({ law }, m) {
     t.near('the hole on the screen, y, of the view\'s width', fast.y / 1920, slow.y / 1920, 1e-6)
     const reach = Math.hypot(...slow.world)
     for (let axis = 0; axis < 3; axis++) t.near(`the hole in the scene, ${'xyz'[axis]}, of its distance`, fast.world[axis] / reach, slow.world[axis] / reach, 1e-6)
-    // The second hole stands where the pair's phase and the precession of its plane put it
     for (let axis = 0; axis < 3; axis++) t.near(`the second hole in the scene, ${'xyz'[axis]}, of the main one's distance`, fast.second[axis] / reach, slow.second[axis] / reach, 1e-6)
     t.within('the camera\'s roll, radians', fast.roll, slow.roll, 1e-6)
     t.within('the camera\'s turn round the hole, radians', fast.yaw, slow.yaw, 1e-6)
@@ -402,8 +397,8 @@ export default function world ({ law }, m) {
   law('The pair\'s phase over a step is the integral of Kepler\'s omega while Peters\' law closes the orbit, held below light or not, through Orbit Floor too', t => {
     const { closedPhase } = m.companion
     const kepler = 1.3
-    // The integral by the midpoint rule in a million steps, the gap where the time from the span (span^4 - a^4) /
-    // closing + (span - a) / top is the moment, found by halving, and the orbit held at the floor
+    // Midpoint rule, a million steps: at each moment the gap a where (span^4 - a^4) / closing + (span - a) / top equals
+    // it, found by halving, the orbit held at the floor
     const summed = (span, closing, floor, dt, top) => {
       const count = 1e6
       const h = dt / count
@@ -443,7 +438,6 @@ export default function world ({ law }, m) {
         stepPair(pair, 0.5, distance, 1, 0, 40, 1 / steps, (step + 1) / steps, 0.6, inspiral)
         precessPair(pair, 0.5, 1, 40, 1 / steps, 1, 0, 0.6, 0.8, 0.9, 0, 0, 0, 0.35, 0.2)
       }
-      // The way the plane faces and its own first direction, carried, and each spin by its own turn
       const shown = (turn, v) => {
         const out = new Float64Array(3)
         carry(pair.carried, turn, v[0], v[1], v[2], out, 0)
@@ -471,15 +465,15 @@ export default function world ({ law }, m) {
     }
   })
 
-  // Precession to the second post-Newtonian order (Kidder 1995, eq. 2.4, averaged over an orbit with each black
-  // hole's own quadrupole, Racine 2008) integrated finely in the scene's own frame and seconds: each spin turns at
-  // Omega_i = P / h^3 ((2 + 1.5 q_i) L m + 0.5 S_j - 1.5 (S_j . m) m - 1.5 q_i (S_i . m) m), q_1 = m2 / m1 and q_2 its
-  // inverse, the plane's normal m takes what they give, dm / dt = -(Omega_1 x S1 + Omega_2 x S2) / L, the waves
-  // taking L = lean sqrt(h) down along it; the plane's first direction e turns at m x dm / dt (the frame of least
-  // rotation); the orbit's phase at Kepler's rate k / h^1.5 in that plane; h the gap held at the Orbit Floor, the
-  // gap closing by Peters' law held below light up to where the horizons meet (E42): the time from the start
-  // (a0^4 - a^4) / C + (a0 - a) / w, a found by halving. Fourth-order Runge and Kutta, `fine` steps a frame: the kink at
-  // the floor holds it to the second order there, so a pair that reaches its floor fast takes 256 (16 left it 3e-6 off)
+  // Precession to the second post-Newtonian order (Kidder 1995, eq. 2.4, averaged over an orbit with each black hole's
+  // own quadrupole, Racine 2008) integrated finely in the scene's own frame and seconds: each spin turns at Omega_i = P
+  // / h^3 ((2 + 1.5 q_i) L m + 0.5 S_j - 1.5 (S_j . m) m - 1.5 q_i (S_i . m) m), q_1 = m2 / m1 and q_2 its inverse; the
+  // plane's normal m takes what they give, dm / dt = -(Omega_1 x S1 + Omega_2 x S2) / L, the waves taking L = lean
+  // sqrt(h) down along it; the plane's first direction e turns at m x dm / dt (the frame of least rotation); the
+  // orbit's phase at Kepler's rate k / h^1.5 in that plane; h the gap held at the Orbit Floor, closing by Peters' law
+  // held below light up to where the horizons meet: the time from the start (a0^4 - a^4) / C + (a0 - a) / w, a found by
+  // halving. Fourth-order Runge and Kutta, `fine` steps a frame: the kink at the floor holds it to the second order
+  // there, so a pair that reaches its floor fast takes 256 (16 leave it 3e-6 off)
   function finePrecession ({ size, distance, closest, inspiral, share, spin1, spin2, perSecond, frames, fine }) {
     const P = 2 * perSecond * share / 8
     const lean = size * Math.sqrt(2 / (1 + size))
@@ -602,12 +596,10 @@ export default function world ({ law }, m) {
     return states
   }
 
-  // The closest equal pair from half again its Orbit Floor at Inspiral 1 round the main hole at Spin 0.9, 100
-  // degrees off the orbit's axis, which reaches its floor and merges within the minute; Size 0.7 from Distance 8 at
-  // Inspiral 300 with both holes spinning off the axis, at Precession 1 and 40; and Size 0.5 from Distance 17 at
-  // Inspiral 300, both holes spinning off the axis, over a minute it does not merge in, where the second spin turns
-  // 1.8 times as fast as the main one, at Precession 1 and 40
-  // The Orbit Floor that holds two equal holes, their spins none along the orbit, 5.7 r_s apart (orbitFloor)
+  // CLOSEST_PAIR: the `closest` that puts two equal holes' Orbit Floor, their spins none along the orbit, 5.7 r_s apart
+  // (orbitFloor).
+  // PRECESSING: the closest equal pair reaches its floor and merges within the minute; Size 0.5 does not merge in its
+  // minute, its second spin turning 1.8 times as fast as the main one
   const CLOSEST_PAIR = 5.7 / m.companion.orbitFloor(1, 1, 0, 0)
   const PRECESSING = [
     ['the closest equal pair from half again its Orbit Floor at Inspiral 1, Spin 0.9 100 degrees off the axis', { size: 1, distance: 1.5 * 5.7 / SHADOW_RADII, closest: CLOSEST_PAIR, inspiral: 1, share: 1, spin1: [0.9 * Math.sin(1.745), 0, 0.9 * Math.cos(1.745)], spin2: [0, 0, 0], perSecond: 39, frames: 3600, fine: 8 }],

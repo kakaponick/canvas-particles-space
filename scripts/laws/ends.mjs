@@ -1,24 +1,26 @@
-// The ends of the sliders that a number of the code sets (src/lib/simulation_specs.ts, the "Ends:" comment
-// over a spec): what the code does at the end, held here so the end and the code do not drift apart. An end
-// read off stills or timed on the card is the comment's alone; an end the code's arithmetic gives is a law.
+// Slider ends a number of the code sets (the "Ends:" comment over a spec, src/lib/simulation_specs.ts), held here so
+// end and code do not drift apart. An end read off stills or timed on the card is that comment's alone; one the code's
+// arithmetic gives is a law.
 //
-// Finding an end off stills: a copy of dist/ whose spec() widens every range 64 times (a throwaway patch,
-// restored after the build), its page loaded once outside the turn (getReady of scripts/turn.mjs), the turn
-// taken per sweep, each `film.preview(..., { still: true })` raced against a timeout, the sweep stopped at the
-// first lost context. A width or size stamped by a quad a particle or a piece of a line is left out: frame
-// time ends it (docs/frame_cost.md, "Where a width's frame time ends it"). A still shows the title once it has
-// come in (`title` 1, `titleEntrance` 1, 2 s in; `titleLeave` 0.5 with an exit for its leaving) and a blast's
-// dust and echo at Blast Clock 0.5, before the matter front sweeps the dust away by 3.
-// Where stills never stop moving (a pattern drawn anew by chance at each value: Flow Arms, Nebula Curl, Sky
-// Size), the end is found in the code's arithmetic (a cell under a pixel, half a turn a frame, a search that
-// misses by half a pixel) and held here as a law; what runs on the main thread is timed in Node.
+// Finding an end off stills:
+// - a copy of dist/ whose spec() widens every range 64 times (a throwaway patch, restored after the build), its page
+//   loaded once outside the turn (getReady of scripts/turn.mjs), the turn taken per sweep
+// - each `film.preview(..., { still: true })` raced against a timeout; the sweep stops at the first lost context
+// - a width or size stamped by a quad a particle or a piece of a line is left out: frame time ends it
+//   (docs/frame_cost.md, "Where a width's frame time ends it")
+// - a still shows the title once it has come in (`title` 1, `titleEntrance` 1, 2 s in; `titleLeave` 0.5 with an exit
+//   for its leaving) and a blast's dust and echo at Blast Clock 0.5, before the matter front sweeps the dust away by 3
+// - where stills never stop moving (a pattern drawn anew by chance at each value: Flow Arms, Nebula Curl, Sky Size),
+//   the end is found in the code's arithmetic (a cell under a pixel, half a turn a frame, a search that misses by half
+//   a pixel) and held here as a law
+// - what runs on the main thread is timed in Node
 import { frameOf } from './stand_in.mjs'
 
 export default function ends ({ law }, m) {
   const { stepSpring } = m.black_hole_motion
   const { SIMULATION_SETTING_SPECS: specs } = m.simulation_specs
 
-  // A hole that follows the cursor, stepped over `seconds` at frames of `dt`, from a step of the cursor
+  // The followed hole's step response to the cursor
   const follow = (frequency, ratio, dt, seconds) => {
     const spring = { x: 0, y: 0, vx: 0, vy: 0 }
     let widest = 0
@@ -35,8 +37,8 @@ export default function ends ({ law }, m) {
     for (const frequency of [stiffness.min, stiffness.max]) {
       for (const ratio of [damping.min, 1, damping.max]) {
         for (const dt of [1 / 60, 6 / 60]) {
-          // An underdamped spring rings for about 4 / (ratio frequency) seconds a share e^-4 of the way out;
-          // a soft one creeps for 2 ratio / frequency a time constant: given 12 of whichever is longer
+          // 12 times the longer of: an underdamped spring's ring down to e^-4, about 4 / (ratio frequency) s; a soft
+          // one's time constant, 2 ratio / frequency
           const seconds = Math.min(12 * Math.max(4 / (ratio * frequency), 2 * ratio / frequency + 1 / frequency), 3600)
           const { left, widest } = follow(frequency, ratio, dt, seconds)
           t.below(`stiffness ${frequency}, damping ${ratio}, a frame of ${(dt * 1000).toFixed(1)} ms: the farthest it swung, in steps of the cursor`, widest, 2)
@@ -49,14 +51,14 @@ export default function ends ({ law }, m) {
   const defaults = m.particle_store.useParticleStore.getState()
 
   law('Size\'s bottom is a particle under a CSS pixel at Zoom\'s top, so every zoom can draw the field in points', t => {
-    // The stamp's width is Size at the hole's depth times Zoom (stroke_shaders.ts), and under a pixel it lays the
-    // light over the pixel: narrower is only dimmer
+    // Stamp width at the hole's depth: Size x Zoom (stroke_shaders.ts). Under a pixel its light is laid over the pixel:
+    // narrower is only dimmer
     t.below('CSS pixels wide at the hole\'s depth', specs.particleSize.min * specs.cameraZoom.max, 1)
   })
 
   law('Follow Damping\'s top is where the hole\'s place 2 s after a step of the cursor moves by under a quarter as the damping doubles, at the default stiffness', t => {
-    // The page's spring at 60 Hz frames, solved in closed form, so any frame rate gives the same; a still 2 s
-    // in is the picture's measure, as for the knobs read off stills (simulation_specs.ts)
+    // The spring is solved in closed form, so 60 Hz stands for any frame rate. 2 s in: the still knobs read off stills
+    // are measured by (simulation_specs.ts)
     const placeAt = ratio => {
       const spring = { x: 0, y: 0, vx: 0, vy: 0 }
       for (let frame = 0; frame < 120; frame++) stepSpring(spring, 1, 0, 1 / 60, defaults.followFrequency, ratio)
@@ -69,18 +71,18 @@ export default function ends ({ law }, m) {
   })
 
   const { LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII, noReturn } = m.units
-  // The frame's reach in CSS pixels and a 1080p frame's focal length, half its long side (the head of
-  // simulation_specs.ts, the sky's lens in particle_renderer.ts)
+  // CSS px: the frame's reach (head of simulation_specs.ts) and a 1080p frame's focal length, half its long side (the
+  // sky's lens, particle_renderer.ts)
   const REACH_PX = 2400
   const FOCAL_1080P = 960
   const stepPast = spec => spec.max + spec.step
 
-  // Radians space turns in a 60 Hz frame at the nearest a horizon takes (noReturn, in r_s), round the default
-  // hole at the fastest spin, in its equator, where it turns fastest: Kerr's omega there (spaceTurn, the
-  // step's twin in kerr_orbit.ts), radians for each r_s / c of a far camera's clock, the turn of what keeps no
-  // angular momentum about the axis; times Frame Drag and Drag Falloff powers of shadow / r, r held at r_s
-  // (dragAt in step_kerr.ts); c and r_s in short sides of the frame (LIGHT_SPEED a second, Size / 100 /
-  // SHADOW_RADII)
+  // Radians space turns in a 60 Hz frame at noReturn (r_s), the nearest a horizon takes, round the default hole at the
+  // fastest spin, in the equator, where it turns fastest:
+  // - Kerr's omega (spaceTurn in kerr_orbit.ts, the step's twin), the ZAMO's turn: radians per r_s / c of a far
+  //   camera's clock
+  // - times Frame Drag and Drag Falloff powers of shadow / r, r held at r_s (dragAt in step_kerr.ts)
+  // - c and r_s in short sides of the frame (LIGHT_SPEED a second, Size / 100 / SHADOW_RADII)
   const turnAtHorizon = (drag, falloff) => {
     const spin = specs.blackHoleSpin.max
     const nearest = noReturn(defaults.horizonScale, spin)
@@ -89,9 +91,8 @@ export default function ends ({ law }, m) {
     return drag * (SHADOW_RADII / Math.max(nearest, 1)) ** falloff * m.kerr_orbit.spaceTurn(nearest, 0, spin) * light / schwarzschild
   }
 
-  // The orbiting stars are taken where the field is (noReturn), stepped by the field's clock times Orbit Speed and
-  // turned by the same Frame Drag and Drag Falloff (bodyPull in orbiters.ts): at the default Orbit Speed theirs is
-  // this turn
+  // Orbiting stars are taken at noReturn like the field, run on the field's clock x Orbit Speed and are turned by the
+  // same Frame Drag and Drag Falloff (bodyPull in orbiters.ts): at the default Orbit Speed this turn is theirs
   law('Frame Drag\'s and Drag Falloff\'s tops turn space round the default hole under half a turn a 60 Hz frame at the nearest a horizon takes, at the fastest spin, the field\'s and the stars\' at the default Orbit Speed, and a step past either over it', t => {
     t.is('the stars\' clock against the field\'s at the default Orbit Speed', defaults.orbitSpeed, 1)
     t.below('Frame Drag at its top, Drag Falloff 0: radians a frame', turnAtHorizon(specs.frameDrag.max, 0), Math.PI)
@@ -109,9 +110,9 @@ export default function ends ({ law }, m) {
   })
 
   law('Grid Pull\'s top keeps the composite\'s search for the node a pixel shows within half a pixel of it round the default hole', t => {
-    // The search of composite_grid.ts in 32-bit floats: GRID_PULL_STEPS halvings of the span the node lies in
-    // and a straight line across the last, against the node found to the last bit; its miss on the screen is
-    // the miss in the node times how fast the pull moves a node's place there
+    // composite_grid.ts's search in f32 (GRID_PULL_STEPS halvings of the node's span, then linear across the last),
+    // against the node found to the last bit. Screen miss = the node's miss x how fast the pull moves a node's place
+    // there
     const steps = Number(/const int GRID_PULL_STEPS = (\d+);/.exec(m.composite_shader.compositeFragmentShaderSource)[1])
     const { dent } = m.space_grid
     const f32 = Math.fround
@@ -150,12 +151,12 @@ export default function ends ({ law }, m) {
     t.above('the widest miss a tenth past the top', worst(1.1 * specs.gridSkyPull.max), 0.5)
   })
 
-  // The default light path traced in a field `strength` times the hole's, as the scene hands the tracer its
-  // ends (sheet_marks.ts: y turned, Path Side 1 the light's right), and the widest gap between two paths: each
-  // point of one to the nearest piece of the other, both ways, in throat radii. Light Strength bends all the
-  // light on the sheet, the path with Light Front (LightMedium, light_front.ts), and its top is where the last
-  // of them stops: the path's picture stops near 50 (a doubling there moves it under a quarter of its move from
-  // the real field), Light Front's at the top (its spec's comment)
+  // The default light path in a field `strength` times the hole's:
+  // - its ends handed to the tracer as the scene hands them (sheet_marks.ts: y turned, Path Side 1 the light's right)
+  // - the gap between two paths is their Hausdorff distance, point to nearest piece, in throat radii
+  // - Light Strength bends all light on the sheet, the path and Light Front (LightMedium, light_front.ts); its top is
+  //   where the last of them stops changing: the path near 50 (a doubling there moves it under a quarter of its move
+  //   from the real field), Light Front at the top (its spec's comment)
   law('Light Strength\'s top lies past where the default light path stops: a doubling past it moves the path under a quarter of its move from the real field', t => {
     const side = defaults.lightPathSide < 0 ? 1 : -1
     const pathAt = strength => {
@@ -186,14 +187,13 @@ export default function ends ({ law }, m) {
   })
 
   law('Sky Size\'s top draws the default Star Spacing a pixel apart in a 1080p frame', t => {
-    // The stars stand Star Spacing apart on the sphere, which the frame shows focal / radius as wide
+    // On screen: Star Spacing x focal / the radius of the stars' sphere (Sky Size)
     t.near('the stars\' spacing at the top, CSS pixels', defaults.starCell * FOCAL_1080P / specs.skySize.max, 1, 1e-9)
   })
 
-  // The CSS pixels a cell of a cloud's noise spans at the top of each of its four knobs, and a step past it:
-  // the layers read the place at Cloud Size x fineness^k for k under the layers, the curl's noise at Cloud
-  // Size / Curl Size, the grain at the place the layers leave times Grain Size; the curl moves a place by
-  // Curl times its noise, whose slope is at most 1.5 a cell times the noise's spread
+  // CSS px a cell of a cloud's noise spans: layer k < layers, Cloud Size / fineness^k; the curl's noise, Cloud Size /
+  // Curl Size; the grain, read at the place the layers leave, Cloud Size / (fineness^layers x Grain Size). Curl moves a
+  // place by Curl x its noise, slope at most 1.5 a cell x the noise's spread
   const cloudCells = (t, cloud) => {
     const { scale, finer, layers, curlSize, spread } = cloud
     const finest = fineness => scale / fineness ** (layers - 1)
@@ -212,7 +212,7 @@ export default function ends ({ law }, m) {
   })
 
   law('The blast\'s dust is no finer than a pixel at the tops of Layer Fineness, Curl Size, Grain Size and Curl, at its defaults, and finer a step past each', t => {
-    // composite_show.ts: dust, read in CSS pixels, its curl's noise valueNoise, spread as it is
+    // composite_show.ts's dust, in CSS px; its curl reads valueNoise unscaled: spread 1
     cloudCells(t, {
       scale: defaults.dustScale, finer: defaults.dustFineness, layers: defaults.dustLayers, curlSize: defaults.dustWarpScale, spread: 1,
       fineness: specs.dustFineness, curlSizeSpec: specs.dustWarpScale, grainSize: specs.dustGrainSize, curl: specs.dustWarp
@@ -241,11 +241,12 @@ export default function ends ({ law }, m) {
   })
 
   law('Dust Swirl\'s top turns the fastest dust by under 4 096 radians, past which the last bit of the turn moves dust at the frame\'s reach more than half a pixel', t => {
-    // composite_show.ts, titleSource: a speck turns by u_titleSwirl x its fall x its winding, in 32-bit floats,
-    // whose turn is rounded to half its last bit, and dust r from the hole moves r times that. At the knob's
-    // unit (Orbital Force 40, gravity 1, the swirl the scene hands the composite), the fastest speck (its fall
-    // 1 + Spread), every part winding as the pivot does (Spiral Tightness 0), at the frame's reach: the device
-    // pixels from the middle of a 4K frame past its corner
+    // titleSource (composite_show.ts): a speck turns by u_titleSwirl x its fall x its winding in f32, the turn rounded
+    // to half its last bit; dust r from the hole moves r times that. Taken at:
+    // - Orbital Force 40, gravity 1: the knob's unit, the swirl as the scene hands it to the composite
+    // - the fastest speck, fall 1 + Spread
+    // - Spiral Tightness 0: every part winds as the pivot does
+    // - the frame's reach: device pixels from a 4K frame's middle past its corner
     const swirlAt = value => frameOf(m, { title: 1, titleLeave: 0.5, titleExit: 0, orbitalStrength: 40, titleSwirl: value }).title.swirl
     t.near('the swirl at Dust Swirl 1, radians', swirlAt(1), 0.35, 1e-9)
     const miss = value => 2 ** (Math.floor(Math.log2(swirlAt(value) * (1 + defaults.titleSpread))) - 24) * REACH_PX
@@ -254,30 +255,29 @@ export default function ends ({ law }, m) {
   })
 
   law('Skim Reach\'s bottom lies inside what the real horizon takes at every spin, and a step above it outside it at the fastest', t => {
-    // step_space.ts: a particle within Skim Reach of the shadow's radius lights the ring unless the horizon took
-    // it first, noReturn r_s out, SHADOW_RADII r_s to the shadow's radius; nearest at the fastest spin
+    // step_space.ts: a particle within Skim Reach of the shadow's radius (SHADOW_RADII r_s) lights the ring unless the
+    // horizon took it first, noReturn r_s out, nearest at the fastest spin
     const taken = noReturn(defaults.horizonScale, specs.blackHoleSpin.max) / SHADOW_RADII
     t.below('the bottom, radii', specs.ringFeedReach.min, taken)
     t.above('a step above it, radii', specs.ringFeedReach.min + specs.ringFeedReach.step, taken)
   })
 
   law('Halo Streak\'s top at the default Halo Size leaves the title\'s glow the room Halo Size\'s top does at the default streak', t => {
-    // title_draw.ts: the sprite leaves the glow 2 x Halo Size x Halo Streak of room beside the words, and past
-    // 1 140 px of it the default title's sprite is wider than its 4 096 px at a pixel ratio of 2 (the widest
-    // view drawn at 2, 1 414 CSS px, fits the words to 848 px in Unbounded at 59 px): both tops are that room
+    // title_draw.ts: the sprite leaves the glow 2 x Halo Size x Halo Streak of room beside the words. Past 1 140 px of
+    // it the default title's sprite passes 4 096 px at pixel ratio 2 (the widest view drawn at 2, 1 414 CSS px, fits
+    // the words to 848 px, Unbounded at 59 px): both tops are that room
     t.near('the glow\'s room at Halo Streak\'s top, CSS pixels', 2 * defaults.titleHaloRadius * specs.titleStreak.max,
       2 * specs.titleHaloRadius.max * defaults.titleStreak, 1e-9)
   })
 
   law('Orbit Reach\'s top is where a float stops telling a move at light\'s speed in a 60 Hz frame from its place to a hundredth, at the default size; the step makes matter in orbit anew past it in one place', t => {
-    // Matter flung out at light's speed takes a whole frame in one piece far out; its place is a float of the
-    // scene's coordinates, worst along the line of sight away from the camera, where the hole's depth adds to it
+    // Matter flung out at c moves a whole frame's way in one piece far out. Its place is a float in scene coordinates,
+    // worst away along the line of sight, where the hole's depth adds
     const step = frameOf(m, {}).step
     const worldPerPixel = step.holeDepth / step.focal
     const radius = step.holeRadius * worldPerPixel
     const light = m.particle_simulation.fieldLight(step) * worldPerPixel
-    // The most a move can lose to the rounding of its end: half the gap between two floats there, a float
-    // keeping 24 bits
+    // The most of a move lost to rounding its end: half the gap between two floats there, 24 bits each
     const lost = distance => {
       const place = Math.fround(Math.abs(step.holeWorldZ) + distance * radius)
       return 2 ** (Math.floor(Math.log2(place)) - 24) / light

@@ -1,5 +1,5 @@
-// The wheel's own numbers are read in one place, wheelTurn: a handler that reads them itself writes on the event, a jump a
-// notch beside everything that glides (docs/ux_scene.md, "The wheel")
+// The wheel's numbers are read in wheelTurn alone: a handler that reads them itself writes on the event, a jump a notch
+// beside everything that glides (docs/ux_scene.md, "The wheel")
 const WHEEL_SAID = 'Read the wheel by wheelTurn and move by it through createScroller (src/lib/scroll_motion.ts), or a slider\'s value through turnValue (src/lib/value_scroll.ts): never write on the event (docs/ux_scene.md, "The wheel").'
 
 module.exports = {
@@ -10,8 +10,8 @@ module.exports = {
     'plugin:@typescript-eslint/recommended',
     'plugin:react-hooks/recommended'
   ],
-  // src/components/ui is shadcn's generated code, kept as the generator writes it; scratch/ a task's own files
-  // that are not the change (CLAUDE.md, "Working here")
+  // src/components/ui is shadcn's, kept as generated; scratch/ holds a task's files that are not the change (CLAUDE.md,
+  // "Working here")
   ignorePatterns: ['dist', '.eslintrc.cjs', 'src/components/ui', 'scratch'],
   parser: '@typescript-eslint/parser',
   plugins: ['react-refresh'],

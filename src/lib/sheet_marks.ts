@@ -1,31 +1,25 @@
-// Sheet Marks: what a diagram draws round a body that physics places, worked out by the scene and drawn on the
-// space sheet's surface, or in the sheet's own space, so it rides the camera, the well and the body:
-//
-// - Light Path (lightPath): the path light takes from a source on the sheet to an observer on it, the ray of
-//   the same medium the flash's photons and Light Front run through (light_front.ts: for light a static hole
-//   is, in isotropic coordinates, the index n(ρ) = (1 + rs/4ρ)³ / (1 - rs/4ρ)), laid on the sheet by the
-//   sheet's own measure, where matter that far from the hole stands (sheetRadius there), and Straight Path,
-//   its twin: the straight way the light would take across the sheet with no body.
-//   Both are drawn in on one clock, the coordinate time of light, so the twin arrives first and what is left
+// Sheet Marks: a diagram's marks round a body that physics places, worked out by the scene and drawn on the space
+// sheet's surface, or in the sheet's own space, so they ride the camera, the well and the body:
+// - Light Path (lightPath): light's path from a source on the sheet to an observer on it, the ray of the medium the
+//   flash's photons and Light Front run through (light_front.ts: for light a static hole is, in isotropic coordinates,
+//   the index n(ρ) = (1 + rs/4ρ)³ / (1 - rs/4ρ)), laid on the sheet by the sheet's own measure, where matter that far
+//   from the hole stands (sheetRadius, light_front.ts). Straight Path, its twin, is the straight way across the sheet
+//   with no body. Both are drawn in on one clock, light's coordinate time, so the twin arrives first and what is left
 //   of the lensed path when it does is the delay the body adds (geometry and Shapiro's slowing together).
-// - Spin Axis Line (spinAxisLine): the spin's axis through the body and an arrow round it in the sense of the
-//   turn, from the spin's own knobs (Black Hole Spin, Spin Tilt, Spin Axis), standing in the sheet's space as
-//   the equator the sheet is a piece of stands: where the scene's axis is, which at Spin Tilt 0 stands square
-//   to the sheet as the hole's axis stands to its equator.
-// - Drag Rings (dragRings): rings on the sheet round the body whose arcs turn at the rate the scene's frame
-//   dragging carries matter round there (dragRate, the field step's law), the textbook's twisting of space.
-// - Field Lines (fieldLines): the lines of a neutron star's magnetic field, its dipole, which stands about its
-//   magnetic axis and turns with the star: closed loops from cap to cap (layDipoleLoop), twisted by a
-//   magnetar's currents (Field Twist) as nature's law twists them in the star's gravity (magnetosphere.ts), and
-//   those twisted loops' faint light where they scatter the surface's light (Loop Light), drawn along the same
-//   loops.
-//
-// What costs the main thread: the light's path is traced only when the source, the observer, the side, the
-// field or a star's surface change (a few milliseconds, `traceLightPath`); the axis and the rings' places only
-// when the spin, the equator or their knobs change, and a star's loops when the star or their knobs do; a frame
-// otherwise moves the rings' turn on and hands the renderer one draw per line, or one for all the copies of a
-// line turned about an axis: a ring's arcs, the loops of one shell of the field (marks_program.ts). With all of
-// them at 0 nothing here runs.
+// - Spin Axis Line (spinAxisLine): the spin's axis through the body and an arrow round it in the sense of the turn,
+//   from Black Hole Spin, Spin Tilt and Spin Axis, in the sheet's space as the equator the sheet is a piece of: at Spin
+//   Tilt 0 square to the sheet, as the hole's axis to its equator.
+// - Drag Rings (dragRings): rings on the sheet round the body whose arcs turn at the rate frame dragging carries matter
+//   round there (dragRate, the field step's law), the textbook's twisting of space.
+// - Field Lines (fieldLines): a neutron star's magnetic dipole, about its magnetic axis and turning with the star:
+//   closed loops from cap to cap (layDipoleLoop), twisted by a magnetar's currents (Field Twist) as nature's law twists
+//   them in the star's gravity (magnetosphere.ts), and those twisted loops' faint light where they scatter the
+//   surface's light (Loop Light), drawn along the same loops.
+// Main thread: the light's path is traced only when the source, observer, side, field or a star's surface change (a few
+// milliseconds, traceLightPath); the axis and the rings' places only when the spin, the equator or their knobs change,
+// a star's loops when the star or their knobs do. Otherwise a frame moves the rings' turn on and hands the renderer one
+// draw per line, or one for all copies of a line turned about an axis (a ring's arcs, one shell's loops;
+// marks_program.ts). With all of them at 0 nothing here runs.
 
 import { FRONT_RS, mediumFloor, mediumIn, mediumKerr, mediumOut, rayHold, rayStep, zoneIndexSlope, type LightMedium } from './light_front'
 import { kerrSheetNearest } from './sheet_kerr'
@@ -41,12 +35,11 @@ import { surfaceDepth } from './ray_image'
 import { blackBodyLight } from './black_body'
 import type { StepSettings } from './particle_simulation'
 
-// Points a line is drawn through, and the rows of the table the renderer uploads: a texel a point, its place
-// on the plane in throat radii (x along the plane's first direction, y along its second), its depth below the
-// hole's own in throat radii (lines in the sheet's space; a line on the surface takes the surface's), and how
-// far along the line it lies, in throat radii, which dashes are counted by. What memory and the vertex work
-// hold them to: 256 points follow the lensed path's bend a twentieth of a radius of run apart where it passes
-// the hole, however far apart its ends stand (traceLightPath lays them on a clock warped round that place)
+// A line's points, and the row layout of the table the renderer uploads, a texel a point: its place on the plane (x
+// along the plane's first direction, y along its second), depth below the hole's own (lines in the sheet's space; a
+// line on the surface takes the surface's) and distance along the line, by which dashes are counted, all in throat
+// radii. 256, held by memory and vertex work, puts the points a twentieth of a radius of run apart where the lensed
+// path bends by the hole, however far apart its ends stand (traceLightPath warps their clock round that place)
 export const MARK_POINTS = 256
 export const MAX_DRAG_RINGS = 6
 // Arcs a ring is drawn in, at most
@@ -57,30 +50,29 @@ export const MARK_ROW_AXIS = 2
 export const MARK_ROW_AXIS_BACK = 3
 export const MARK_ROW_TURN = 4
 export const MARK_ROW_RINGS = 5
-// A star's loops: the shells they are drawn in at most (a row a shell: every loop of one shell is the same loop
-// turned about the magnetic axis), and the loops round the axis in one shell at most
+// A star's loops: the most shells, a row each (a shell's loops are one loop turned about the magnetic axis), and the
+// most loops round the axis in one shell
 export const MAX_FIELD_FEET = 4
 export const MAX_FIELD_LINES = 12
 export const MARK_ROW_FIELD = MARK_ROW_RINGS + MAX_DRAG_RINGS
-// The field along those loops, a row a shell: at each point the log of the field over the pole's, times light's
-// climb from there (traceLoop), which their light is read by
+// A row a shell: at each point ln(field over the pole's, times light's climb from there) (traceLoop), which the loops'
+// light is read by
 export const MARK_ROW_FIELD_LIGHT = MARK_ROW_FIELD + MAX_FIELD_FEET
 export const MARK_ROWS = MARK_ROW_FIELD_LIGHT + MAX_FIELD_FEET
-// The most copies of one line a draw turns about an axis: a ring's arcs, the loops of one shell of the field
+// The most copies of one line a draw turns about an axis: a ring's arcs, a shell's loops
 export const MAX_MARK_COPIES = Math.max(MAX_RING_ARCS, MAX_FIELD_LINES)
-// The most draws a frame makes: both paths, both halves of the axis, its turn, a draw a ring, and a draw a shell
-// of the field and one more for its loops' light
+// Both paths, both halves of the axis, its turn, a draw a ring, and a draw a shell of the field and one more for its
+// loops' light
 export const MAX_MARK_DRAWS = 5 + MAX_DRAG_RINGS + 2 * MAX_FIELD_FEET
 
-// One draw of a frame: a line's row of the table and its last point, the stretch of it drawn (point indices,
-// fractional), its stroke's width and its arrowhead's barbs (CSS pixels; 0: none), its dashes (a dash and its
-// gap in throat radii along the line, 0: solid, and the dash's share), whether its points carry their own depth
-// (1) or lie on the surface (0), how many copies of it are drawn and the turn about the hole, round the sheet's
-// up, of each (its cosine and sine, four floats a copy as the card keeps them), and its colour at its brightness. A line laid in a frame
-// of its own (a star's dipole, about its magnetic axis) carries that frame's three directions in the sheet's
-// (`frame`, row by row; the sheet's own for every other line) and its copies turn about the third; a loop's
-// light carries the field at its pole over the resonant one (0: a plain line) and the row of its field along
-// it, and how soft its stroke's edge is (0: a hard line, 1: a bell)
+// One draw: a line's row of the table and its last point, the stretch drawn (fractional point indices), stroke width
+// and arrowhead barbs (CSS pixels; 0: none), dashes (a dash and its gap in throat radii along the line, 0: solid, and
+// the dash's share), whether points carry their own depth (1) or lie on the surface (0), how many copies and each one's
+// turn about the hole round the sheet's up (cos, sin; four floats a copy as the card keeps them), colour at its
+// brightness. A line laid in a frame of its own (a star's dipole, about its magnetic axis) carries that frame's three
+// directions in the sheet's (frame, row by row; the sheet's own otherwise), its copies turning about the third; a
+// loop's light carries the field at its pole over the resonant one (0: a plain line), its field's row, and how soft its
+// stroke's edge is (0: a hard line, 1: a bell)
 export interface MarkDraw {
   row: number
   last: number
@@ -103,8 +95,7 @@ export interface MarkDraw {
 }
 
 export interface SheetMarks {
-  // The table (MARK_ROWS rows of MARK_POINTS texels of four floats), and a count bumped whenever it changes,
-  // which the renderer uploads it on
+  // MARK_ROWS rows of MARK_POINTS texels of four floats; the renderer uploads it when version bumps
   table: Float32Array
   version: number
   // This frame's lines, the first `count` of them
@@ -128,11 +119,11 @@ export interface SheetMarks {
   // The body's outline in radii of the hole: the shadow, or a neutron star's surface; a line behind the body is
   // hidden inside it
   body: number
-  // What the table was last filled from, each line's own, so a frame that changes nothing fills nothing
+  // What each line was last filled from, so a frame that changes nothing fills nothing
   lightKey: Float64Array
   axisKey: Float64Array
   ringKey: Float64Array
-  // Each ring's distance in the equator, in the hole's radii, kept with the rings' places
+  // Each ring's distance in the equator, in the hole's radii
   ringAt: Float64Array
   // How far each ring has turned, radians, run up on the scene's clock
   turned: Float64Array
@@ -191,11 +182,10 @@ export function createSheetMarks (): SheetMarks {
   }
 }
 
-// The numbers a key holds: what a line was last made from
 const KEY_NUMBERS = 10
 
-// Whether the numbers in `key` are those given, writing them there when not. They are named, not gathered:
-// a frame calls this for every line while a mark is on, and a gathered list is an array made each call
+// Whether key holds the numbers given, writing them when not. Named, not a rest list, which allocates an array each
+// call: a frame calls this for every line while a mark is on
 export function keyChanged (key: Float64Array, a: number, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0, i = 0, j = 0) {
   if (key[0] === a && key[1] === b && key[2] === c && key[3] === d && key[4] === e && key[5] === f && key[6] === g && key[7] === h && key[8] === i && key[9] === j) return false
   key[0] = a
@@ -216,21 +206,20 @@ export function keyChanged (key: Float64Array, a: number, b = 0, c = 0, d = 0, e
 
 // The horizon's isotropic radius
 const HORIZON = FRONT_RS / 4
-// A step's length as a share of the ray's height above the horizon, in coordinate time: what the arithmetic's
-// precision asks for near the hole. Far from it the chord of a step bows from the path by r_s (0.02 ρ)² /
-// (8 ρ²), 2e-5 radii (4e-4 at Light Strength 20), so the path drawn through its steps shows no corner
+// A step's length in coordinate time, as a share of the ray's height above the horizon: precision's near the hole. Far
+// from it a step's chord bows from the path by r_s (0.02 ρ)² / (8 ρ²), 2e-5 radii (4e-4 at Light Strength 20): no
+// corner shows
 const STEP_SHARE = 0.02
-// The most steps a ray takes: a ray between two ends at the corner of their reach takes some 800, and one
-// that winds round the photon sphere is stopped there and counted as taken
+// A ray between two ends at the corner of their reach takes some 800; one that winds round the photon sphere is stopped
+// here and counted as taken
 const MOST_STEPS = 20000
 // Halvings of the aim the shooting takes: the ray then lands on the observer to far below a pixel
 const AIM_HALVINGS = 40
 
-// What the marks are worked out with, made with the scene (or by a law for its own calls) and handed down, so
-// a frame allocates nothing and two scenes share nothing: the medium's index and its slope over the index, n
-// and n'/n, at the ρ last asked (zoneIndexSlope, light_front.ts); a step's four slopes and the ray's (x, y, px,
-// py) it moves (rayStep); and the steps of the last ray shot with `record`, x, y and the coordinate time a row,
-// `count` of them
+// The marks' scratch, made with the scene (or by a law for its own calls) and handed down, so a frame allocates nothing
+// and two scenes share nothing. index: n and n'/n at the ρ last asked (zoneIndexSlope, light_front.ts); k, ray: a
+// step's four slopes and the (x, y, px, py) it moves (rayStep); raw: the steps of the last ray shot with record, x, y
+// and coordinate time a row, count of them
 export interface MarksWork {
   index: Float64Array
   k: Float64Array
@@ -250,10 +239,10 @@ export function createMarksWork (): MarksWork {
 }
 
 /**
- * One ray from (sx, sy) heading at `aim`: how far from the hole it is, less `rhoO`, where it has swept `need`
- * radians round the hole the way `side` gives (1: clockwise, the light passing the hole on its left), so 0 is
- * a ray through the observer. A ray the hole or a star's surface (`floor`) takes first gives -rhoO, one that
- * flies off first +Infinity: the farther from the hole a ray is aimed, the larger
+ * Shoots one ray from (sx, sy) heading at aim; returns its distance from the hole less rhoO where it has swept need
+ * radians the way side gives (1: clockwise, the light passing the hole on its left), so 0 is a ray through the
+ * observer. -rhoO if the hole or a star's surface (floor) takes it first, +Infinity if it flies off first: the farther
+ * from the hole it is aimed, the larger
  */
 function shoot (work: MarksWork, medium: LightMedium, sx: number, sy: number, aim: number, side: number, need: number, rhoO: number, floor: number, far: number, record: boolean): number {
   let x = sx
@@ -320,11 +309,10 @@ function shoot (work: MarksWork, medium: LightMedium, sx: number, sy: number, ai
 }
 
 /**
- * shoot's twin round a hole spinning at |spin| along the sheet's normal (above 0 turning the plane's first
- * direction toward its second), at the real strength: Kerr's light in the equator (sheet_light.ts), from (sx, sy)
- * on the sheet heading at `aim` in the frame there of a clock that does not turn against space, the circle
- * light runs round with the spin taking it. Its places and times stand on the sheet itself, and so does the
- * miss
+ * shoot's twin round a hole spinning at |spin| along the sheet's normal (above 0 turning the plane's first direction
+ * toward its second), at the real strength: Kerr's light in the equator (sheet_light.ts), aim taken at (sx, sy) in the
+ * frame of a clock that does not turn against space, the circle light runs round with the spin taking it. Places, times
+ * and the miss stand on the sheet itself
  */
 function shootKerr (work: MarksWork, sx: number, sy: number, aim: number, side: number, need: number, seenO: number, far: number, spin: number, record: boolean): number {
   const a = Math.abs(spin)
@@ -380,26 +368,25 @@ function shootKerr (work: MarksWork, sx: number, sy: number, aim: number, side: 
 }
 
 /**
- * The lensed path from a source at (sheetSX, sheetSY) to an observer at (sheetOX, sheetOY), throat radii on
- * the sheet from the hole, passing the hole on the light's left (`side` 1) or right (-1), through `through`
- * (LightMedium, light_front.ts), the medium Light Front and the photons run in: its points into `table` at
- * `row`, on the sheet, evenly in coordinate time, and that time; -1, with nothing written, when no ray from
- * that side reaches the observer. The ray runs in the medium, from the place of it the sheet shows at the
- * source to the one it shows at the observer (mediumIn), and each of its points is laid back on the sheet
- * (mediumOut). Round a hole spinning along the sheet's normal (the medium's spin above 0 turning the plane's
- * first direction toward its second) the light at the real strength is Kerr's in the equator (shootKerr), on
- * the sheet itself, and one stronger than life the medium's laid by Kerr's measure; the medium's floor, the
- * well's bottom or a star's surface, takes a ray that meets it, and a source or an observer at it or within
- * it has no path. Shoots the aim from straight at the hole (taken) to straight away
- * (flies off) by halves, so it costs some forty rays: a few milliseconds, run only when one of these changes.
- * The points stand evenly on a clock warped round the path's nearest approach to the hole, so they crowd where
- * the light bends and spread out where it runs straight: at time t = near + scale sinh(w), w even from the
- * source to the observer, `scale` the path's impact parameter on the sheet (at least the throat's radius).
- * `clock` gets near, scale and w at both ends (lightPoint reads a time of the path by them). From ends 8
- * radii out to ends at the corner of their reach (1 556 radii), the path's nearest point stands within 0.03%
- * of its impact parameter, and its place at half its time within 0.001 radii of the ray followed directly
- * (scripts/laws/sheet_measure.mjs). `work` is the scene's (createMarksWork); a law's call that gives none makes
- * its own
+ * The lensed path from a source at (sheetSX, sheetSY) to an observer at (sheetOX, sheetOY), throat radii on the sheet
+ * from the hole, passing the hole on the light's left (side 1) or right (-1), through the medium Light Front and the
+ * photons run in (LightMedium, light_front.ts). Writes its points into table at row, on the sheet, and returns its
+ * coordinate time; -1, writing nothing, when no ray from that side reaches the observer, or an end is at or within the
+ * medium's floor (the well's bottom or a star's surface, which takes a ray that meets it).
+ * - The ray runs in the medium, between the places of it the sheet shows at the two ends (mediumIn), its points laid
+ *   back on the sheet (mediumOut).
+ * - Round a spin along the sheet's normal (the medium's spin, above 0 turning the plane's first direction toward its
+ *   second) light at the real strength, with no zone and no star (mediumKerr), is Kerr's in the equator (shootKerr), on
+ *   the sheet itself; any other is the medium's, laid by Kerr's measure (a zone's flat plane as it stands).
+ * - The aim is shot by halves from straight at the hole (taken) to straight away (flies off), some forty rays: a few
+ *   milliseconds, run only when an end, the side or the medium changes.
+ * - The points are even on a clock warped round the nearest approach, crowding where the light bends: t = near + scale
+ *   sinh(w), w even from the source to the observer, scale the path's impact parameter on the sheet (at least the
+ *   throat's radius). clock gets near, scale and w at both ends (lightPoint reads a time of the path by them).
+ * - From ends 8 radii out to ends at the corner of their reach (1 556 radii), the nearest point stands within 0.03% of
+ *   the impact parameter, and the place at half its time within 0.001 radii of the ray followed directly
+ *   (scripts/laws/sheet_measure.mjs).
+ * - work is the scene's (createMarksWork); a law's call that gives none makes its own.
  */
 export function traceLightPath (table: Float32Array, row: number, sheetSX: number, sheetSY: number, sheetOX: number, sheetOY: number, side: number, through: LightMedium, clock: Float64Array,
   work: MarksWork = createMarksWork()): number {
@@ -409,7 +396,6 @@ export function traceLightPath (table: Float32Array, row: number, sheetSX: numbe
   const kerr = mediumKerr(through)
   const seenS = Math.hypot(sheetSX, sheetSY)
   const seenO = Math.hypot(sheetOX, sheetOY)
-  // The ends where the ray runs: in the medium, or round a spin at the real strength on the sheet itself
   const rhoS = kerr ? seenS : mediumIn(through, seenS)
   const rhoO = kerr ? seenO : mediumIn(through, seenO)
   const floor = kerr ? kerrSheetThroat(size) : mediumFloor(through)
@@ -441,11 +427,9 @@ export function traceLightPath (table: Float32Array, row: number, sheetSX: numbe
   const miss = fire(aimAt(high), true)
   // A root the halving closed on across a jump (the edge between taken and freed rays) reaches no observer
   if (!(Math.abs(miss) < 1e-3 * Math.max(rhoO, 1)) || work.count < 2) return -1
-  // The last point is the observer
   raw[3 * (work.count - 1)] = ox
   raw[3 * (work.count - 1) + 1] = oy
   const total = raw[3 * (work.count - 1) + 2]
-  // The clock: warped round the nearest approach, at the scale of its distance from the hole on the sheet
   let nearest = 0
   let least = Infinity
   for (let step = 0; step < work.count; step++) {
@@ -461,9 +445,6 @@ export function traceLightPath (table: Float32Array, row: number, sheetSX: numbe
   clock[1] = scale
   clock[2] = Math.asinh(-near / scale)
   clock[3] = Math.asinh((total - near) / scale)
-  // On that clock in coordinate time: the light's own pace, slow near the hole, at points that crowd where it
-  // bends. Each point is laid on the sheet where the sheet shows its place of the medium, and the line's
-  // length is counted there
   const base = row * MARK_POINTS * 4
   let at = 0
   let along = 0
@@ -495,9 +476,8 @@ export function traceLightPath (table: Float32Array, row: number, sheetSX: numbe
 }
 
 /**
- * The point, fractional, of the lensed path at `share` (0 to 1) of the light's time along it, on the clock
- * traceLightPath laid its points by: between the two points round that time, the share of the time between
- * them (the clock's own measure is no even one of time where the points spread out)
+ * The fractional point of the lensed path at share (0 to 1) of the light's time, on the clock traceLightPath laid its
+ * points by: linear in time between the two points round that time (the warped clock is uneven in time)
  */
 export function lightPoint (marks: SheetMarks, share: number): number {
   const clock = marks.lightClock
@@ -512,7 +492,6 @@ export function lightPoint (marks: SheetMarks, share: number): number {
   return before + Math.min(Math.max((time - from) / (to - from), 0), 1)
 }
 
-/** A straight line from (ax, ay, az) to (bx, by, bz) into `table` at `row`, evenly; returns its length */
 export function layStraight (table: Float32Array, row: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number): number {
   const base = row * MARK_POINTS * 4
   const length = Math.hypot(bx - ax, by - ay, bz - az)
@@ -526,7 +505,10 @@ export function layStraight (table: Float32Array, row: number, ax: number, ay: n
   return length
 }
 
-/** A circle of `radius` round the hole on the plane into `table` at `row`, from the first direction toward the second (`sense` 1) or away from it (-1) */
+/**
+ * A circle of `radius` round the hole on the plane into `table` at `row`: `sense` 1 from the first direction toward the
+ * second, -1 away
+ */
 export function layCircle (table: Float32Array, row: number, radius: number, sense: number) {
   const base = row * MARK_POINTS * 4
   for (let point = 0; point < MARK_POINTS; point++) {
@@ -539,10 +521,9 @@ export function layCircle (table: Float32Array, row: number, radius: number, sen
 }
 
 /**
- * The arc of the arrow round the axis into `table` at `row`: `arc` of a turn of radius `radius` about the unit
- * axis (ax, ay, az) at `height` along it, all in throat radii of the sheet's frame, turning the right-handed
- * way about the axis (the sense the spin turns), from where `start` radians round. `handed` is 1 when the
- * frame's three directions are right-handed, -1 when the way down was turned over
+ * The arrow's arc round the unit axis (ax, ay, az) into `table` at `row`: `arc` of a turn, of `radius`, at `height`
+ * along the axis, all in throat radii of the sheet's frame, right-handed about the axis (the spin's sense) from `start`
+ * radians. `handed` is 1 when the frame's three directions are right-handed, -1 when the way down was turned over
  */
 export function layTurn (table: Float32Array, row: number, ax: number, ay: number, az: number, height: number, radius: number, arc: number, start: number, handed: number) {
   // Two directions square to the axis, the second the axis times the first, so angles grow the way it turns
@@ -582,13 +563,12 @@ export function markPoint (table: Float32Array, row: number, share: number, out:
 // The drag's rate
 
 /**
- * The angle a second the scene's frame dragging carries matter round at `distance` in the equator of a hole
- * spinning at `spin` whose shadow is `shadow` across (the same unit, CSS pixels), for a Frame Drag of 1, with
- * the field's speed of light `light` in that unit a second: the field step's law, Kerr's turn of space
- * (spaceTurn in kerr_orbit.ts, which the step's GLSL twin of it mirrors), the turn by a far camera's clock of
- * what has no angular momentum about the axis, Lense-Thirring's c r_s^2 spin / (2 r^3) far out, with Drag
- * Falloff powers of the distance faster, held at the Schwarzschild radius as the step holds them (dragAt); the
- * mirror row dragRate holds it to the step's
+ * Radians a second the scene's frame dragging carries matter round at `distance` in the equator of a hole spinning at
+ * `spin`, for a Frame Drag of 1; `distance` and `shadow` (the shadow's radius) are CSS pixels, `light` the field's
+ * speed of light in pixels a second. The field step's law: Kerr's turn of space (spaceTurn in kerr_orbit.ts, which the
+ * step's GLSL twin of it mirrors), the far camera's turn of what has no angular momentum about the axis,
+ * Lense-Thirring's c r_s^2 spin / (2 r^3) far out, falling faster by Drag Falloff powers of the distance, held at the
+ * Schwarzschild radius as the step holds them (dragAt); the mirror row dragRate holds it to the step's
  */
 export function dragRate (distance: number, shadow: number, light: number, dragFalloff: number, spin: number): number {
   if (!(distance > 0) || !(shadow > 0)) return 0
@@ -598,12 +578,11 @@ export function dragRate (distance: number, shadow: number, light: number, dragF
 }
 
 /**
- * The distance in the hole's equator, in the hole's radii, of a body the sheet draws `seen` throat radii out
- * with its well `width` times the hole's (Well Width): the sheet stands where light whose nearest approach is
- * that distance is seen (sheetSpot in step_sheet.ts), b = r / sqrt(1 - r_s / r), solved for r: the throat's
- * rim, where the shadow's edge is drawn, is the photon sphere. Round a hole spinning at `spin` along the
- * sheet's normal the measure is Kerr's equator's, whose rim is the circle light runs round with the spin
- * (kerrSheetNearest). The mirror row sheetDistance holds it to sheetSpot
+ * The distance in the hole's equator, hole radii, of a body the sheet draws `seen` throat radii out with its well
+ * `width` times the hole's (Well Width): the sheet's measure b = r / sqrt(1 - r_s / r) (sheetSpot in step_sheet.ts)
+ * solved for r; the throat's rim, where the shadow's edge is drawn, is the photon sphere. Round a `spin` along the
+ * sheet's normal the measure is Kerr's equator's, its rim the circle light runs round with the spin (kerrSheetNearest).
+ * The mirror row sheetDistance holds it to sheetSpot
  */
 export function sheetDistance (seen: number, width: number, spin = 0): number {
   if (spin > 0) return kerrSheetNearest(seen, spin) / SHADOW_RADII * width
@@ -623,13 +602,12 @@ export function sheetDistance (seen: number, width: number, spin = 0): number {
 // A star's loops
 
 /**
- * A loop of a neutron star's field into `table` at `row`, from its north foot over the magnetic equator to its
- * south foot, in the dipole's own frame: z along the magnetic north pole, the loop crossing the equator in the
- * plane of its first direction. It crosses the equator `reach` star radii out and is the line of `field` there
- * (traceLoop in magnetosphere.ts): the dipole in the star's gravity untwisted, and twisted by a magnetar's
- * currents, which turn it round the axis, its feet against each other, and swell it. Lengths in `scale` (the
- * star's radius in throat radii), its points evenly in the colatitude; at each, in `lightRow`, the log of the
- * field there over the pole's times light's climb from there, which the loop's light is read by
+ * A loop of a neutron star's field into `table` at `row`, north foot over the magnetic equator to south foot, in the
+ * dipole's frame (z the magnetic north pole; it crosses the equator in the plane of the first direction): the line of
+ * `field` that crosses the equator `reach` star radii out (traceLoop in magnetosphere.ts), the dipole in the star's
+ * gravity, twisted or not by a magnetar's currents, which turn it round the axis, its feet against each other, and
+ * swell it. Lengths in `scale` (the star's radius in throat radii), points even in the colatitude; into `lightRow`,
+ * what its light is read by (MARK_ROW_FIELD_LIGHT)
  */
 export function layDipoleLoop (table: Float32Array, row: number, lightRow: number, reach: number, field: MagnetoField, trace: LoopTrace, scale: number) {
   traceLoop(field, reach, trace)
@@ -646,7 +624,7 @@ export function layDipoleLoop (table: Float32Array, row: number, lightRow: numbe
     const x = out * Math.cos(round)
     const y = out * Math.sin(round)
     const z = r * trace.cos[point]
-    // the length by its square root: Math.hypot of three takes their list, which the engine makes each call
+    // Not Math.hypot: with three it takes their list, which the engine allocates each call
     if (point > 0) along += Math.sqrt((x - lastX) * (x - lastX) + (y - lastY) * (y - lastY) + (z - lastZ) * (z - lastZ))
     lastX = x
     lastY = y
@@ -659,7 +637,6 @@ export function layDipoleLoop (table: Float32Array, row: number, lightRow: numbe
   }
 }
 
-/** Whether Sheet Marks draw anything of a star's magnetic field: its lines, or its twisted loops' light */
 export function marksFieldShown (state: SimulationSettings) {
   return state.neutronStar > 0 && (state.fieldLines > 0 || (state.neutronLoopLight > 0 && state.neutronTwist > 0))
 }
@@ -667,14 +644,13 @@ export function marksFieldShown (state: SimulationSettings) {
 // ---------------------------------------------------------------------------------------------------------
 // The frame's lines
 
-// What of the frame the marks are laid from, filled by the scene each frame: the shadow's radius (CSS pixels,
-// as the field's step takes it), Well Width, the spin the field is dragged by in the scene's coordinates (x
-// right, y down, z away from the camera; its length the spin times Frame Drag), the axis it turns about as a
-// unit vector (Spin Tilt and Spin Axis while there is no spin), the body's outline in radii of the hole, the
-// seconds the scene stepped; and a neutron star's dipole: its magnetic north pole and its meridian that has
-// turned with it in the scene's coordinates (starFrame), how deep the star is (r_s / R), its pole's field over the field that resonates with its light, the colour of that light, and the
-// table of its twisted magnetosphere once the page or a film's render has handed it over (null till then: a
-// twisted star's loops are not drawn without it)
+// The frame's numbers the marks are laid from, filled by the scene each frame: the shadow's radius (CSS pixels, as the
+// field's step takes it), Well Width, the spin the field is dragged by in the scene's coordinates (x right, y down, z
+// away from the camera; length the spin times Frame Drag), the unit axis it turns about (Spin Tilt and Spin Axis while
+// there is no spin), the body's outline in radii of the hole, the seconds the scene stepped. A neutron star's dipole:
+// magnetic north pole and the meridian turned with it, in the scene's coordinates (starFrame); depth r_s / R; its
+// pole's field over the field resonating with its light; that light's colour; the twisted magnetosphere's table once
+// the page or a film's render hands it over (null till then: a twisted star's loops are not drawn)
 export interface MarksView {
   shadow: number
   // The field's speed of light, CSS pixels a second
@@ -711,7 +687,6 @@ export function createMarksView (): MarksView {
   }
 }
 
-// A dash and its gap are as long as each other
 const DASH_SHARE = 0.5
 
 // One more draw of the frame: `copies` of a line, the first at `turn` about the hole and each next `between`
@@ -751,10 +726,8 @@ function addDraw (marks: SheetMarks, row: number, from: number, to: number, widt
 }
 
 /**
- * Lays this frame's lines out from the settings and the sheet as it lies (`grid`, laid out this frame), filling
- * the table again only where what a line is made from changed. With Light Path, Straight Path, Spin Axis Line,
- * Drag Rings and Field Lines all at 0, or no sheet, it draws nothing and does nothing else. `work` is what the
- * scene works them out with (createMarksWork)
+ * Lays this frame's lines from the settings and `grid`, which must be laid out this frame first, filling the table
+ * again only where what a line is made from changed. With no mark on, or no sheet, it does nothing else
  */
 export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: GridSettings, view: MarksView, work: MarksWork) {
   marks.count = 0
@@ -776,11 +749,10 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     const sy = -state.lightPathSourceY
     const ox = state.lightPathObserverX
     const oy = -state.lightPathObserverY
-    // Left of the light's way seen from above the sheet, whose places run their y away from that camera,
-    // is the right of it on the plane, whose second direction runs toward that camera
+    // The sheet's y runs away from a camera above, the plane's second direction toward it: left of the light's way
+    // there is right on the plane
     const side = state.lightPathSide < 0 ? 1 : -1
     const traced = state.lightPath > 0
-    // The medium Light Front and the photons run in (light_front.ts)
     const medium = grid.medium
     if (keyChanged(marks.lightKey, sx, sy, ox, oy, traced ? side : 0, medium.strength, medium.zone, medium.even, medium.star, medium.spin)) {
       marks.lightTime = traced ? traceLightPath(table, MARK_ROW_LIGHT, sx, sy, ox, oy, side, medium, marks.lightClock, work) : -1
@@ -789,7 +761,6 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     }
     marks.lit = marks.lightTime > 0
     const run = Math.min(Math.max(state.lightPathRun, 0), 1)
-    // Both are drawn in on the lensed light's clock, the straight one at light's speed with no body
     const clock = run * (marks.lit ? marks.lightTime : marks.straightTime)
     if (state.lightPathStraight > 0 && marks.straightTime > 0) {
       readSceneColor(marks.straightColor, state.lightPathStraightColor)
@@ -802,13 +773,11 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     }
   }
 
-  // The spin's axis in the sheet's frame: its two directions and the way its wells go down, row by row
   if (state.spinAxisLine > 0) {
     const e = grid.equator
     const ax = e[0] * view.axisX + e[1] * view.axisY + e[2] * view.axisZ
     const ay = e[3] * view.axisX + e[4] * view.axisY + e[5] * view.axisZ
     const az = e[6] * view.axisX + e[7] * view.axisY + e[8] * view.axisZ
-    // Whether the frame is right-handed, as the scene's own is, or the way down was turned over
     const handed = e[6] * (e[1] * e[5] - e[2] * e[4]) + e[7] * (e[2] * e[3] - e[0] * e[5]) + e[8] * (e[0] * e[4] - e[1] * e[3]) < 0 ? -1 : 1
     const body = view.body * holeShare
     const length = Math.max(state.spinAxisLength, view.body) * holeShare
@@ -831,9 +800,9 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     }
   }
 
-  // The rings: arcs on the surface that turn at the rate the field is dragged round at each ring's distance,
-  // by the share of the drag about the sheet's up. An angle runs from the plane's first direction toward its
-  // second, so a turn about the way down is a positive one
+  // Rings: arcs on the surface turning at the rate the field is dragged at each ring's distance, by the drag's share
+  // about the sheet's up. Angles run from the plane's first direction toward its second, so a turn about the way down
+  // is positive
   if (state.dragRings > 0) {
     const count = Math.min(Math.max(Math.round(state.dragRingCount), 1), MAX_DRAG_RINGS)
     const arcs = Math.min(Math.max(Math.round(state.dragRingArcs), 1), MAX_RING_ARCS)
@@ -843,7 +812,7 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     const about = e[6] * view.dragX + e[7] * view.dragY + e[8] * view.dragZ
     // A ring is laid the way it turns, so each arc's head leads
     const sense = about < 0 ? -1 : 1
-    // The rings' places, and with them the distance in the equator each is drawn for, which a search finds
+    // sheetDistance is a search, so each ring's distance is kept with its place
     if (keyChanged(marks.ringKey, count, inner, gap, sense, view.wellWidth, grid.spin)) {
       for (let ring = 0; ring < count; ring++) {
         const seen = inner * Math.pow(gap, ring)
@@ -857,21 +826,20 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     for (let ring = 0; ring < count; ring++) {
       const rate = dragRate(marks.ringAt[ring] * view.shadow, view.shadow, view.light, state.frameDragFalloff, view.spin) * about * state.dragRingPace
       marks.turned[ring] = (marks.turned[ring] + rate * view.dt) % (2 * Math.PI)
-      // A ring's arcs are one draw, each a turn of the first. Each ring's arcs start a little further round
-      // than the ring's inside it, so the heads do not line up
+      // A ring's arcs are one draw, each a turn of the first; each ring starts further round than the one inside it, so
+      // the heads do not line up
       addDraw(marks, MARK_ROW_RINGS + ring, 0, span, state.dragRingWidth, state.dragRingHead, 0, 0,
         marks.turned[ring] + 0.35 * ring * 2 * Math.PI / arcs, marks.ringColor, state.dragRings, arcs, 2 * Math.PI / arcs)
     }
   }
 
-  // A neutron star's dipole: loops from cap to cap about its magnetic axis, which turns with the star, so no
-  // row is laid again as it turns; the frame it is drawn in is. Line Count of them round the axis on
-  // each of Line Shells, the outermost crossing the magnetic equator Line Length out, the rest at even
-  // steps of the logarithm inside it. They stand on the star as it is seen, its rim the surface, so a loop
-  // leaves the ball where its cap is drawn. Field Twist twists them as the star's field holds it, out to the
-  // largest twist the star holds (magnetosphere.ts, from its table: none drawn till the table is handed
-  // over). Where they are twisted and Loop Light is on, each shell is drawn once more, wide and soft, in the
-  // surface's own light, as bright as its twist, where its field resonates with that light (loopLight)
+  // The dipole's loops: Line Count round the magnetic axis on each of Line Shells, the outermost crossing the magnetic
+  // equator Line Length out, the rest at even steps of the logarithm inside it. No row is laid again as the star turns,
+  // only the frame they are drawn in. They stand on the star as seen, its rim the surface, so a loop leaves the ball
+  // where its cap is drawn. Field Twist twists them as the star's field holds it, out to the largest twist the star
+  // holds (magnetosphere.ts, from its table: none drawn till it is handed over). Twisted with Loop Light on, each shell
+  // is drawn once more, wide and soft, in the surface's own light, as bright as its twist, where its field resonates
+  // with that light (loopLight)
   const twist = Math.max(state.neutronTwist, 0)
   if (field && (twist === 0 || view.magnetosphere)) {
     const e = grid.equator
@@ -900,7 +868,6 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     // The star's radius as it is seen, in throat radii, and the outermost loop's reach in its radii
     const scale = view.body * holeShare
     const outermost = Math.max(state.fieldLineLength / Math.max(view.body, 0.000001), 1.05)
-    // The star's field at its depth and twist, filled again only when either changes
     const tabled = view.magnetosphere && twist > 0 ? 1 : 0
     const magneto = marks.magneto
     if (keyChanged(marks.magnetoKey, view.starDepth, twist, tabled)) {
@@ -918,7 +885,7 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
         layDipoleLoop(table, row, lightRow, reach, magneto, marks.loop, scale)
         marks.version++
       }
-      // Each shell's loops start a little farther round than the one inside it, so they do not line up
+      // Shells start at different turns, so their loops do not line up
       const turn = 0.35 * slot * 2 * Math.PI / count
       if (glow > 0) {
         addDraw(marks, row, 0, last, state.neutronLoopWidth, 0, 0, 1, turn, view.loopColor, glow, count, 2 * Math.PI / count)
@@ -932,9 +899,8 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
   }
 }
 
-// The draw just added stands in the dipole's frame: its first direction (ex, ey, ez), its second (nx, ny,
-// nz) and its north pole (mx, my, mz), each in the sheet's; a loop's light, the row of its field along it
-// and the resonance (0: a plain line), and a soft stroke for it
+// Puts the draw just added in the dipole's frame: first direction e, second n, north pole m, each in the sheet's; a
+// loop's light gets its field row, the resonance (0: a plain line) and a soft stroke
 function dipoleDraw (marks: SheetMarks, mx: number, my: number, mz: number, ex: number, ey: number, ez: number, nx: number, ny: number, nz: number,
   lightRow: number, resonance: number) {
   const line = marks.draws[marks.count - 1]
@@ -963,12 +929,11 @@ export interface MarksHeld {
 }
 
 /**
- * Lays what Sheet Marks see of the scene (sheet_marks.ts): the traced path of light and its twin, the spin's
- * axis, the drag's rings, a star's magnetic field's lines. `horizon` the shadow's radius on the screen, `light` the
- * world's speed of light, `wellWidth` the well's, `planetAt` a planet's radius on the screen, `starSeen` a
- * star's surface as the lens sees it, `dt` the frame's length in seconds, `starTurn` scratch for the star's frame;
- * the hole's spin: its axis in the camera's right, up and toward (`sceneRight`, `sceneUp`, `sceneToward`, of
- * length `spinLength`), its a/M (`spin`), Spin Tilt and Spin Axis in radians while there is none (`ownTilt`, `ownAxis`).
+ * Fills `marksView` for the frame (MarksView says what each is). `horizon` the shadow's radius on the screen, `light`
+ * the world's speed of light, `planetAt` a planet's surface in hole radii, `starSeen` a star's surface as the lens sees
+ * it, `dt` the frame's seconds, `starTurn` scratch for the star's frame. The hole's spin: its axis in the camera's
+ * right, up and toward (`sceneRight`, `sceneUp`, `sceneToward`, of length `spinLength`), a/M (`spin`); Spin Tilt and
+ * Spin Axis in radians while there is none (`ownTilt`, `ownAxis`).
  */
 export function layMarksView (
   marksView: MarksView, state: SimulationSettings, settings: StepSettings, own: MarksHeld,
@@ -979,14 +944,12 @@ export function layMarksView (
   marksView.shadow = horizon
   marksView.light = light
   marksView.wellWidth = wellWidth
-  // The drag: the spin's axis times Frame Drag, and the spin the rings turn at Kerr's rate for, while the
-  // hole pulls (Frame Drag's gate)
+  // Dragged only while the hole pulls (Frame Drag's gate)
   const dragAxis = spin > 0 && settings.gravityStrength > 0 ? state.frameDrag / spinLength : 0
   marksView.dragX = sceneRight * dragAxis
   marksView.dragY = -sceneUp * dragAxis
   marksView.dragZ = -sceneToward * dragAxis
   marksView.spin = spin
-  // The axis the spin turns about, or Spin Tilt and Spin Axis while there is none
   marksView.spinning = spinLength > 0
   if (spinLength > 0) {
     marksView.axisX = sceneRight / spinLength
@@ -997,14 +960,11 @@ export function layMarksView (
     marksView.axisY = -Math.sin(ownTilt) * Math.cos(ownAxis)
     marksView.axisZ = -Math.cos(ownTilt)
   }
-  // The body a line behind it hides in: the shadow, a neutron star's surface or a planet's
   marksView.body = Math.max(state.neutronStar > 0 ? Math.max(state.neutronSurface, 1) : 1, planetAt)
   marksView.dt = dt
-  // A neutron star's dipole: its magnetic north pole and the meridian that has turned with it, in the
-  // scene's coordinates, made as the composite's face makes them (starFrame) from the same axis and a
-  // meridian that stood toward the scene's right, so its loops stand on the caps the face draws; how deep
-  // the star is; the field at its pole over the field that resonates with its light, and that light's
-  // colour as the screen shows it, a black body at its pole's heat at its brightest channel's full
+  // As the composite's face makes them (starFrame), from the same axis and a meridian that stood toward the scene's
+  // right, so the loops stand on the caps the face draws. The light's colour: a black body at the pole's heat as the
+  // screen shows it, its brightest channel full
   if (state.neutronStar > 0) {
     let toward = Math.cos(ownTilt)
     let right = -Math.sin(ownTilt) * Math.sin(ownAxis)

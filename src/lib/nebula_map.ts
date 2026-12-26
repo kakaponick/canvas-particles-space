@@ -1,15 +1,15 @@
-// The nebula's two maps on the card (nebula.ts): a cube of the sky for each shell of its gas, laid by two programs,
-// one that follows each lighting star's light through the gas round it (nebulaReachFragmentShaderSource), a layer of
-// an array to a star, and one that marches the shell along each direction with those (nebulaSkyFragmentShaderSource).
+// The nebula's two maps on the card (nebula.ts): a cube of the sky for each shell, laid by two programs: one follows
+// each lighting star's light through the gas round it (nebulaReachFragmentShaderSource, a layer of an array to a star),
+// one marches the shell along each direction with those (nebulaSkyFragmentShaderSource).
 //
-// The maps are what the settings alone say (NEBULA_LAID), so they are laid when one of those moves and never by a frame's
-// clock: the drift and the camera's turn only turn the direction a map is read in. A frame drawn whole (a film's)
-// lays them whole before it is drawn. On the page they come in three finenesses (STAGES), so no frame waits: the coarse
-// ones within the frame that asks, then the finer a draw a frame (a tile, or REACHES_A_FRAME stars' maps) while the last ones stand.
-//
-// A map is a level of its cube's: the finer is drawn into a level the reads leave out (TEXTURE_BASE_LEVEL), which joins
-// them once every face of it is there, its smaller levels made from it. Those are what a lens reads where it presses
-// the sky together.
+// - The maps are what the settings alone say (NEBULA_LAID): laid when one of those moves, never by a frame's clock. The
+//   drift and the camera's turn only turn the direction a map is read in.
+// - A frame drawn whole (a film's) lays them whole before it is drawn. The page lays them in three finenesses (STAGES),
+//   so no frame waits: the coarse ones within the frame that asks, then the finer a draw a frame (a tile, or
+//   REACHES_A_FRAME stars' maps) while the last ones stand.
+// - A map is a level of its cube's: the finer is drawn into a level the reads leave out (TEXTURE_BASE_LEVEL), which
+//   joins them once every face of it is there, its smaller levels made from it: those a lens reads where it presses the
+//   sky together.
 
 import { ATTRIBUTE_LOCATIONS, startProgram, type ProgramBuild } from './gl_program'
 import { getUniform, put2, put4, rowUniforms } from './gl_uniforms'
@@ -31,9 +31,9 @@ const vertexShaderSource = `#version 300 es
 const LEVELS = Math.log2(NEBULA_FACE) + 1
 // Texels across a star's map of how far its light goes: 2.8 degrees of its sky each in the middle
 const REACH_WIDTH = 128
-// A map's finenesses, coarse to fine: the level of the cube, the texels across a star's map and the steps its light is
-// followed by, the steps of a ray, and the texels across one draw, the most a frame gives the maps on the page (frame
-// time). The last two take the same maps of the stars, so the page ends at the map a film draws
+// A map's finenesses, coarse to fine: the cube's level, the texels across a star's map (reach) and the steps its light
+// is followed by, a ray's steps, and the texels across one draw (tile), the most a frame gives the maps on the page
+// (frame time). The last two take the same maps of the stars, so the page ends at the map a film draws.
 const STAGES = [
   { level: 4, reach: 32, followed: 32, steps: 32, tile: 64 },
   { level: 2, reach: REACH_WIDTH, followed: 64, steps: 48, tile: 256 },
@@ -66,7 +66,7 @@ export interface NebulaMaps {
   dispose: () => void
 }
 
-// A cube no map is laid into yet: a black texel a face stands in, so the composite's sampler always reads a whole texture
+// A black texel a face, standing in until a map is laid: the composite's sampler always reads a whole texture
 export function createNebulaCube (gl: WebGL2RenderingContext, unit: number) {
   const cube = gl.createTexture()
   gl.activeTexture(gl.TEXTURE0 + unit)
@@ -110,8 +110,8 @@ export function createNebulaMaps (gl: WebGL2RenderingContext, reachProgram: WebG
   gl.useProgram(skyProgram)
   gl.uniform1i(gl.getUniformLocation(skyProgram, 'u_nebulaReachMaps'), ARRAY_UNITS.nebulaReach)
 
-  // What the maps are laid from, and the shells it comes to. The maps are the settings' alone, so this is what the card
-  // holds and no state of the scene: a film that seeks finds them by its frame's own settings
+  // What the card's maps were laid from, and the shells it comes to. No state of the scene: a film that seeks finds its
+  // maps by its frame's own settings
   const held = new Float64Array(NEBULA_LAID.length).fill(NaN)
   const shells = [createNebulaShell(), createNebulaShell()]
   // The stage being laid, and how far: the stars whose maps are laid, then the draws of its faces, over both shells
@@ -172,7 +172,7 @@ export function createNebulaMaps (gl: WebGL2RenderingContext, reachProgram: WebG
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + face % 6, cubes[which], at.level)
       gl.scissor((tile % across) * at.tile, Math.floor(tile / across) * at.tile, at.tile, at.tile)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
-      // A map laid whole is hundreds of draws: handed over one at a time, so none holds the card long
+      // A whole map is hundreds of draws: handed over one at a time, so none holds the card long
       gl.flush()
       drawn++
     }
@@ -202,14 +202,12 @@ export function createNebulaMaps (gl: WebGL2RenderingContext, reachProgram: WebG
       starsLaid = drawn = 0
     }
     const at = STAGES[stage]
-    // The coarse maps are there within the frame that asks for them, and all of them in a frame drawn whole
     const now = whole || stage === 0
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
     gl.disable(gl.BLEND)
     if (layReaches(laid, at, now ? Infinity : REACHES_A_FRAME) && layFaces(laid, at, now ? Infinity : 1)) {
       stage++
       drawn = 0
-      // The finest maps take the stars' maps the ones before them were laid with
       if (stage >= STAGES.length || STAGES[stage].reach !== at.reach) starsLaid = 0
     }
     gl.enable(gl.BLEND)

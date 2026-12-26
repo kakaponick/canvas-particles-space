@@ -1,8 +1,6 @@
-// GW150914, the first gravitational wave ever heard: two black holes of 36 and 29 solar masses, 1.3 billion
-// light years away, merged on 14 September 2015. The companion is 29/36 of the main hole, so its size is
-// 0.8. The gap closes by the real inspiral law, r ∝ (t_merge − t)^¼, so the pair lingers wide and plunges
-// in the last seconds. The camera rides the smaller hole, rises off the sheet's side to straight above it, swings round, and is above it
-// when the merger folds the sheet into spiral arms.
+// GW150914, the first gravitational wave ever heard: two black holes of 36 and 29 solar masses, 1.3 billion light years
+// away, merged on 14 September 2015. The companion's size is 29/36 of the main hole's, 0.8. The gap closes by the real
+// inspiral law, r ∝ (t_merge − t)^¼, so the pair lingers wide and plunges in the last seconds.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/gw150914/gw150914.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/gw150914/gw150914.js films/gw150914/out/gw150914.mp4
 /* global film, set, to, drive, wait, shot, caption, meanwhile, slow */
@@ -37,7 +35,7 @@ shot('riding the smaller one', () => {
   caption('Каждый оборот пары даёт два гребня волны', 6, note)
   to({ cameraPair: 1 }, 2.5)
   wait(2.5)
-  // The camera rises to straight above the sheet as it pulls back
+  // cameraPitch 0 stands straight above the sheet
   to({ cameraPair: 0, cameraZoom: 1, cameraPitch: 0 }, 2)
 })
 

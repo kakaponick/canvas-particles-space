@@ -1,13 +1,12 @@
-// How long each film of films/ runs, in seconds by its folder's name, as the page's own planners plan it: a
-// film or its script by planFilm, a reel by planReel over its clips, each read
-// from its file with the input the reel hands it. The build reads it for the library's list (vite.config.ts,
-// virtual:film-lengths), and scripts/film_stills.mjs for the second a film's still is drawn at.
+// How long each film of films/ runs, in seconds by its folder's name, as the page's planners plan it: a film or script
+// by planFilm, a reel by planReel over its clips, each read with the input the reel hands it. The build reads it for
+// the library's list (vite.config.ts, virtual:film-lengths), scripts/film_stills.mjs for the second a still is drawn
+// at.
 //
 //   node scripts/film_lengths.mjs        every film's length, and the films that do not plan
 //   node scripts/film_lengths.mjs --json     the lengths alone, for the build
 //
-// A film that does not plan has no length here, and the list shows none: films.mjs check and the audit, in
-// pnpm lint, are what say why
+// A film that does not plan has no length, and the list shows none: films.mjs check and the audit (pnpm lint) say why
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -43,8 +42,6 @@ export { planReel } from ${source('reel.ts')}`,
  */
 export async function filmLengths (root) {
   const { planFilm, planReel, writeFilm } = await loadPlanners(root)
-  // A film's file as the planners take it: a script written, a JSON film read, and a reel's clips that name
-  // a file read the same way
   const read = (file, input) => {
     const text = fs.readFileSync(path.join(root, file), 'utf8')
     if (/\.js$/i.test(file)) return writeFilm(text, input).film

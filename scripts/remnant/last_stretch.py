@@ -42,7 +42,7 @@ import warnings
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# The folder's own module, which python -I leaves off the path
+# python -I leaves the script's folder off the path
 sys.path.insert(0, HERE)
 import stretch  # noqa: E402
 
@@ -114,8 +114,8 @@ def main ():
         c, sc = stretch.cubic_about(grid['chi2'], light)
         return float(sum(sa[i] * sb[j] * sc[k] * values[a + i, b + j, c + k] for i in range(4) for j in range(4) for k in range(4)))
 
-    # The orbital frequency a pair with these spins along the orbit meets at, and the M before the clock's 0 it
-    # meets
+    # turn.py's grid at spins along the orbit: the orbital frequency such a pair meets at, and the M before the clock's
+    # 0 it meets
     rate_of = lambda q, heavy, light: read(rates, q, heavy, light)
     met_of = lambda q, heavy, light: read(mets, q, heavy, light)
 
@@ -136,8 +136,8 @@ def main ():
         along = index % 3 == 0
         q = float(rng.uniform(1, 4))
         chiA, chiB = spin(0.8, along), spin(0.8, along)
-        # The pair laid 100 M before the peak, in the frame the model reads it in, and its last 100 M: the
-        # dynamics on the surrogate's own nodes (some 3 M apart at the end), read between them by splines
+        # The pair laid 100 M before the peak, in the model's frame, and its last 100 M: splines between the surrogate's
+        # own nodes (some 3 M apart at the end)
         nodes = (dim.tds > -125) & (dim.tds < 30)
         quat, phase, copA, copB = dim.get_dynamics(q, chiA, chiB, init_quat=np.array([1.0, 0, 0, 0]), init_orbphase=0.0, t_ref=BEFORE)
         curves = [CubicSpline(dim.tds[nodes], values[nodes]) for values in (*quat, phase, *copA.T, *copB.T)]
@@ -147,11 +147,10 @@ def main ():
             y[:4] /= np.linalg.norm(y[:4])
             return y
 
-        # The moment they meet: the time the pair's own orbital frequency, along its path, is under the one the
-        # pair with its spins' parts along the orbit meets at (the grid's, read at those parts as they then
-        # stand), counted from 30 M before the clock's 0, where it is under every frequency the grid holds for
-        # these pairs, to the last node the scene reads to. The one moment it comes up to that frequency, for
-        # every pair drawn here; the scene's moment is the same time, of the state as they meet (stretch.py, meets)
+        # The moment they meet, as the scene finds it (stretch.py, meets) but along the pair's own path: from 30 M
+        # before the clock's 0, where its orbital frequency is under every one the grid holds for these pairs, the time
+        # it stays under the grid's frequency at its spins' parts along the orbit as they then stand, to the last node
+        # the scene reads to. It comes up to that frequency once, for every pair drawn here
         def short (t):
             y = state_at(t)
             return float(stretch.rate(dynamics, t, q, y)[4]) - rate_of(q, y[7], y[10])
@@ -207,9 +206,9 @@ def main ():
         own = float(phases[met] - phases[start])
         moment = stretch.moment(dynamics, grid, q, heavy, light)
         scene, spins_off = carried(moment)
-        # The hole they leave, as the scene reads it: the mass and the spin the surrogate gives the state carried
-        # back, the spin brought back along that frame's axes, against the ones it gives the state they started
-        # from; and both read from the state as they meet, which is what the carry-back is for
+        # The hole they leave as the scene reads it, from the state carried back (the spin turned out by that frame),
+        # and as read from the state as they meet with no carry-back: each against the surrogate's for the state they
+        # started from
         back_a, back_b, frame, _ = stretch.carry(dynamics, q, moment, heavy, light)
         left_mass, mass_error = remnant.mf(q, chiA, chiB)
         left_spin, spin_error = remnant.chif(q, chiA, chiB)
@@ -219,7 +218,7 @@ def main ():
         lean = lambda u, v: math.degrees(math.acos(min(1.0, float(u @ v) / float(np.linalg.norm(u) * np.linalg.norm(v)))))
         right, _ = carried(before_peak)
         aligned, _ = carried(met_of(q, heavy[2], light[2]))
-        # Each spin's turn in the frame that follows the plane, from its part in the plane there
+        # Each spin's turn in the coprecessing frame, by its part in the plane
         angle = lambda v: math.atan2(v[1], v[0])
         turned = []
         for spins in (spinsA, spinsB):
@@ -276,7 +275,6 @@ def main ():
         with open(args.out, 'w') as file:
             json.dump(rows, file)
     if args.checks:
-        # The first pairs of each kind, for the laws (scripts/laws/pair.mjs)
         kept = [r['state'] for r in rows if r['along']][:args.checks] + [r['state'] for r in rows if not r['along']][:args.checks]
         with open(os.path.join(HERE, 'last_stretch.json'), 'w', newline='\n') as file:
             json.dump({

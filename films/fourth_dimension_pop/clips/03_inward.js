@@ -1,6 +1,9 @@
-// The fourth dimension as popular science, clip 3 of films/fourth_dimension_pop/fourth_dimension_pop.json: a lamp, a ball and a wall. The shadow on the wall cannot move toward the lamp, so that direction shows on the wall as growing and shrinking: in and out. One step up, a fourth direction would look like inward.
-// The narration sets the pace: LINES is what is said, say() marks where a line starts, and until a voice has
-// spoken the lines each takes what its words would (input.lines and input.cues bring a voice's own seconds).
+// The fourth dimension as popular science, clip 3 of films/fourth_dimension_pop/fourth_dimension_pop.json: a lamp, a
+// ball and a wall.
+// - The shadow cannot move toward the lamp, so that direction shows on the wall as growing and shrinking: in and out.
+//   One step up, a fourth direction would look like inward.
+// - The narration sets the pace: LINES is what is said, say() marks a line's start; input.lines and input.cues bring a
+//   voice's seconds, until then a line takes what its words would.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/fourth_dimension_pop/clips/03_inward.js out.jpg -
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, input */
 const LINES = {
@@ -30,9 +33,8 @@ const say = name => { mark('say:' + name); return long(name) }
 // The second of a line a word falls at: heard in the voice, or this share of the line until it is spoken
 const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share).toFixed(2)
 const until = second => wait(Math.max(0, second - now()))
-// The chapter's card on black; the picture comes up under its last CARD_FADE, and the first line follows at
-// CARD. The breaks between chapters ran 4.2 s of silence, 2.8 s of it the card: too long for the operator, so
-// the card is held 1.1 s and the picture comes up in 0.7 s
+// The chapter's card on black; the picture comes up under its last CARD_FADE, and the first line follows at CARD. A 2.8
+// s card, 4.2 s of silence between chapters, is too long for the operator
 const CARD_FADE = 0.7
 const CARD = 1.1 + CARD_FADE
 const chapter = (number, name) => {
@@ -61,8 +63,7 @@ film({
     blackHoleSize: 0,
     cameraYaw: 0,
     cameraPitch: 0,
-    // A quiet field of starlight behind the drawing: few, short, dim strokes, so the lamp, the ball and the
-    // shadow carry the picture
+    // A quiet field behind the drawing, so the lamp, the ball and the shadow carry the picture
     numParticles: 8000,
     baseSpeed: 0.018,
     trailIntensity: 0.3,
@@ -89,14 +90,14 @@ for (const name of Object.keys(LINES)) { plan[name] = second; second += long(nam
 const end = second + 1.2
 const cue = (name, word, share) => plan[name] + heard(name, word, share)
 
-// The side view, on the left: the lamp, the ball between, the wall seen edge on. x runs from the lamp to the
-// wall in shares of the frame's width, y is the frame's own; the ball's sideways place (z) does not show here
+// The side view, on the left, the wall edge on. x: lamp to wall, in shares of the frame's width; y: the frame's own;
+// the ball's sideways z does not show
 const LAMP = [0.1, 0.44]
 const WALL_X = 0.42
 const WALL = [0.2, 0.68]
 const BALL_R = 0.026
-// The wall face on, on the right, as the shadow lives on it: its middle, its half size (shares of the frame's
-// short side) and how much larger than in the side view it is drawn
+// The wall face on, on the right: its middle, its half size (shares of the frame's short side) and its magnification
+// over the side view
 const FACE = [0.73, 0.44]
 const FACE_HALF = [0.3, 0.24]
 const FACE_ZOOM = 1.15
@@ -124,7 +125,7 @@ const ball = t => {
   }
   return at
 }
-// Light from a point: the shadow on the wall is the ball scaled by how much nearer the lamp the ball is
+// A point source: central projection onto the wall
 const scale = t => (WALL_X - LAMP[0]) / (ball(t).x - LAMP[0])
 const sideBall = t => [part(ball(t).x), part(LAMP[1] + ball(t).y)]
 const shadowHalf = t => BALL_R * scale(t)
@@ -134,7 +135,7 @@ const faceRadius = t => part(BALL_R * scale(t) * FACE_ZOOM)
 
 const stroke = (points, color, more = {}) => ({ kind: 'line', points, color, width: 0.0035, fade: 0.4, ...more })
 const label = (text, seconds, at, color, more = {}) => caption(text, seconds, { at, size: 0.026, font: 'unbounded', color, plate: 0.35, fade: 0.4, ...more })
-// A drawing that reads the clip's own second at each frame: `values` turned from the shape's age to clip time
+// Turns `fns` of clip time into a shape's `values`, which are read by the shape's age
 const live = (born, fns) => Object.fromEntries(Object.entries(fns).map(([key, fn]) => [key, s => fn(born + s)]))
 
 // The scene steps back for the last line, where only the inward arrows stay
@@ -145,7 +146,6 @@ shot('wall', () => {
   const spoken = say('wall')
   status('math', spoken + REST)
   const left = panelsGone - now()
-  // The lamp: a warm point with a soft glow
   at(cue('wall', 'lamp', 0.33) - 0.3, () => {
     draw({ kind: 'circle', center: LAMP, radius: 0.05, fill: GOLD, color: GOLD, width: 0, fillOpacity: 0.18, fade: 0.4 }, panelsGone - now())
     draw({ kind: 'circle', center: LAMP, radius: 0.013, fill: '#fff6dd', color: GOLD, width: 0.002, fade: 0.4 }, panelsGone - now())
@@ -163,14 +163,13 @@ shot('wall', () => {
     for (const side of [-1, 1]) {
       draw(stroke([LAMP, ['wx', 'wy']], GOLD, { width: 0.0015, opacity: 0.5, values: live(born, { wx: () => WALL_X, wy: t => part(shadowMiddle(t) + side * shadowHalf(t)) }) }), panelsGone - now())
     }
-    // The shadow on the wall, edge on: a dark band across the wall's line
     draw(stroke([[WALL_X, 'sa'], [WALL_X, 'sb']], '#000000', { width: 0.016, values: live(born, { sa: t => part(shadowMiddle(t) - shadowHalf(t)), sb: t => part(shadowMiddle(t) + shadowHalf(t)) }) }), panelsGone - now())
     // The wall face on: what lives on it sees only this
     draw({ kind: 'rect', center: FACE, size: [FACE_HALF[0] * 2, FACE_HALF[1] * 2], color: SOFT, width: 0.002, fill: '#0b1018', fillOpacity: 0.85, round: 0.012, fade: 0.4 }, panelsGone - now())
     label('the wall, face on', panelsGone - now(), [FACE[0], FACE[1] - FACE_HALF[1] - 0.04], SOFT, { size: 0.022 })
     draw({ kind: 'circle', center: ['fx', 'fy'], radius: 'fr', fill: '#000000', color: SOFT, width: 0.0015, fade: 0.4, values: live(born, { fx: t => faceMiddle(t)[0], fy: t => faceMiddle(t)[1], fr: t => faceRadius(t) }) }, panelsGone - now())
   })
-  // Its two directions, drawn on the wall as the shadow takes them
+  // The wall's two directions, drawn as the shadow takes them
   const arrows = (color, a, b, name, at) => {
     draw(stroke([a, b], color, { arrow: 'both', width: 0.004, draw: 0.4 }), left - (now() - start))
     label(name, left - (now() - start), at, color, { size: 0.022 })
@@ -211,7 +210,7 @@ shot('inout', () => {
   const start = now()
   const spoken = say('inout')
   status('math', spoken + REST)
-  // On the wall face on: the direction it cannot point to, as it shows there
+  // The missing direction, as the wall shows it face on
   const ring = (inward, born) => {
     for (let k = 0; k < 8; k++) {
       const a = k * Math.PI / 4

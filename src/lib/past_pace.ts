@@ -1,7 +1,6 @@
-// How far the newborn's past has come (scene.past, scene.pastSpan; docs/scene.md, "The field is born as the
-// stream") and how long the rest will take at the pace so far, in words: for the line the page shows while it
-// runs (scene_waits.tsx) and for a film's render, which tells it (film_render.ts). It reads no clock: whoever
-// follows a past hands it the time
+// How far the newborn's past has come (scene.past, scene.pastSpan; docs/scene.md, "The field is born as the stream")
+// and how long the rest takes at the pace so far, in words: for the page's line while it runs (scene_waits.tsx) and a
+// film's render (film_render.ts). Reads no clock: the follower hands it the time
 
 export interface PastPace {
   // The past followed, by its steps in all, and when it was first seen with how many of them left

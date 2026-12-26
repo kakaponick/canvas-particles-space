@@ -163,8 +163,8 @@ m31 = near['name'] == 'MESSIER031'
 if m31.any():
     p = on_frame(unit(near['ra'], near['dec'])[m31] @ EQ_TO_GAL.T)[0] * near['distance'][m31][0]
     print('Andromeda, Mpc across, down, away:', np.round(p, 3))
-    # Its plane as the scene's Galaxy Tilt and Tilt Direction: its long axis 37.7 degrees east of north, its disc 77.5
-    # degrees off facing us, its north-west side the nearer
+    # Andromeda's plane as the scene's Galaxy Tilt and Tilt Direction: long axis 37.7 degrees east of north, disc 77.5
+    # degrees off facing us, north-west side the nearer
     sight = unit(near['ra'][m31][0], near['dec'][m31][0])
     east = np.cross([0, 0, 1], sight) / np.hypot(sight[0], sight[1])
     north = np.cross(sight, east)

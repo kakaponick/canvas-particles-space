@@ -1,16 +1,14 @@
-// The nebula (src/lib/nebula.ts, its maps nebula_map.ts, its drift and its light in composite_sky.ts): the Milky Way's
-// extinction against the published table, the gas's noise and its lognormal density, a star's light spent on the gas
-// it crosses against Stromgren's sphere, the stars a ray meets against the loops' room, the drift of the two shells,
-// and the maps laid when a setting moves and by no frame else. The GLSL is the passes' own text, cut out by name
-// (cut.mjs) and run in Node (glsl_run.mjs); where a law asks the light's path through a gas of its own, that
-// gas stands in for nebulaGas.
+// The nebula (src/lib/nebula.ts, nebula_map.ts, composite_sky.ts), held: the Milky Way's extinction against the
+// published table; the gas's noise and its lognormal density; a star's light spent on the gas it crosses against
+// Stromgren's sphere; the stars a ray meets against the loops' room; the drift of the two shells; maps laid when a
+// setting moves and by no frame else. The passes' own GLSL, cut out by name (cut.mjs), runs in Node (glsl_run.mjs);
+// where a law asks the light's path through a gas of its own, that stands in for nebulaGas
 import { cutFunction } from '../mirrors/cut.mjs'
 import { readGlsl, table } from '../mirrors/glsl_run.mjs'
 import { sceneOf } from './stand_in.mjs'
 
-// Cardelli, Clayton and Mathis (1989), Table 3: the extinction in Johnson's U, V, R and I over that in V at R_V = 3.1. In
-// B it is what R_V means, A_V / (A_B - A_V): 1 + 1 / 3.1, which their optical curve keeps, and their table, of an
-// earlier fit, prints as 1.337
+// Cardelli, Clayton and Mathis (1989), Table 3: A / A_V in Johnson's U, V, R and I at R_V = 3.1. B's is what R_V means,
+// A_V / (A_B - A_V): 1 + 1 / 3.1, which their optical curve keeps; their table, of an earlier fit, prints 1.337
 const BANDS = [['U', 2.78, 1.569], ['B', 2.27, 1 + 1 / 3.1], ['V', 1.82, 1], ['R', 1.43, 0.751], ['I', 1.11, 0.479]]
 
 export default function nebula ({ law }, m) {
@@ -52,7 +50,7 @@ export default function nebula ({ law }, m) {
     t.near('Roughness at nature\'s value is Kolmogorov\'s 2^(-1/3) on the slider\'s grid', specs.nebulaRoughness.real, N.KOLMOGOROV_KEPT, 0.006)
   })
 
-  // A star's light followed through a gas of the law's own: `gas` the body of a function of the place x, in clouds of size 1
+  // nebulaReach through the law's own gas: `gas` is the body of nebulaGas(x), x in clouds of size 1
   const reachThrough = gas => {
     const text = cutFunction(reachText, 'nebulaReach').text.replace(/float nebulaGas \(vec3 x, float layers\) \{[\s\S]*?\n {2}\}/, `float nebulaGas (vec3 x, float layers) { ${gas} }`)
     const run = readGlsl(text)
@@ -69,7 +67,7 @@ export default function nebula ({ law }, m) {
       t.within(`where its hard photons end, clouds, Star Reach ${reach}`, hard, reach * N.HARD_PHOTONS ** (1 / 3), 0.004)
     }
     t.within('a star of an eighth of the light, clouds', even({ light: 0.125 })[1], 0.4, 0.004)
-    // Four times the density takes sixteen times the photons to a volume
+    // Four times the density takes 4^1.2 times the photons to a volume
     t.within('through gas four times as dense, clouds', reachThrough('return 4.0;')({ width: 0 })[1], 0.8 / (4 ** 1.2) ** (1 / 3), 0.004)
   })
 

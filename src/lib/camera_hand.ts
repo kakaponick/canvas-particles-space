@@ -1,12 +1,11 @@
-// The camera under the viewer's hand: what a wheel, a drag or two fingers on the scene do to the camera's
-// settings, as camera_keys.ts says what a key does. The page's pointer (particle_canvas.tsx) calls these
-// between frames, with where the last frame laid its zoom (scene.seeZoom).
+// The camera under the viewer's hand: what a wheel, a drag or two fingers on the scene do to the camera's settings
+// (keys: camera_keys.ts). The page's pointer (particle_canvas.tsx) calls these between frames, with where the last
+// frame laid its zoom (scene.seeZoom).
 //
-// The zoom's law is layZoom's (camera_pose.ts): a point p of the picture stands on the screen at
-// z + (p - z) Z, where z is the zoom's fixed point, which the camera's look L moves from the centre c:
-// z = c + L / (1 - 1 / Z), kept inside the frame. So the look that holds a point p of the picture under a
-// point s of the screen at a zoom Z is L = (p Z - s - c (Z - 1)) / Z, which has no pole at Z = 1: there it
-// is clamped to nothing, as the whole picture has nowhere to look.
+// The zoom's law is layZoom's (camera_pose.ts): a point p of the picture stands on the screen at z + (p - z) Z, z the
+// zoom's fixed point, which the camera's look L moves from the centre c: z = c + L / (1 - 1 / Z), kept inside the
+// frame. So the look that holds p under a screen point s at zoom Z is L = (p Z - s - c (Z - 1)) / Z, with no pole at Z
+// = 1: there it is clamped to nothing, the whole picture having nowhere to look.
 import { SIMULATION_SETTING_SPECS } from './simulation_specs'
 import { scrollShare } from './scroll_motion'
 import type { ZoomSeen } from './scene'
@@ -22,20 +21,18 @@ export interface Pan {
   cameraY: number
 }
 
-// What the hand writes is finer than a slider's step, so a drag and a tween move the picture evenly; the
-// sliders show it rounded as they show any value
+// Finer than the sliders' steps, so a drag and a tween move the picture evenly; the sliders show it rounded
 const ZOOM_GRAIN = 1000
 const PAN_GRAIN = 1000
 const TURN_GRAIN = 10
-// Mouse Look: the degrees a CSS pixel of the mouse's way turns the camera by at its pace of 1, 750 to a quarter turn, and
-// the finer grain a turn that slow is written on
+// Mouse Look: degrees a CSS pixel of the mouse's way turns the camera at its pace of 1 (750 px a quarter turn), and the
+// finer grain so slow a turn is written on
 const LOOK_DEGREES_PER_PIXEL = 0.12
 const LOOK_GRAIN = 100
 const MOVE_GRAIN = 100
 
 const held = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high)
 
-/** A zoom inside the Zoom slider's range, on the hand's grain */
 export function fitZoom (zoom: number) {
   const { min, max } = SIMULATION_SETTING_SPECS.cameraZoom
   return Math.round(held(zoom, min, max) * ZOOM_GRAIN) / ZOOM_GRAIN
@@ -49,7 +46,6 @@ const fitPan = (radii: number) => {
 /** An angle brought round into -180 to 180 degrees: the short way round */
 export const wrapDegrees = (degrees: number) => ((degrees + 180) % 360 + 360) % 360 - 180
 
-/** The orbit's angle and the elevation, which both go round, on the hand's grain */
 export function fitTurn (yaw: number, pitch: number, out: { cameraYaw: number, cameraPitch: number }, grain = TURN_GRAIN) {
   out.cameraYaw = Math.round(wrapDegrees(yaw) * grain) / grain
   out.cameraPitch = Math.round(wrapDegrees(pitch) * grain) / grain
@@ -70,7 +66,6 @@ export function lookTurn (at: { cameraYaw: number, cameraPitch: number }, x: num
   at.cameraPitch = wrapDegrees(at.cameraPitch + y * LOOK_DEGREES_PER_PIXEL)
 }
 
-/** The two angles as Mouse Look writes them */
 export const fitLook = (at: { cameraYaw: number, cameraPitch: number }, out: { cameraYaw: number, cameraPitch: number }) => fitTurn(at.cameraYaw, at.cameraPitch, out, LOOK_GRAIN)
 
 /** A move of the camera across its own axes, radii, inside its slider's range */

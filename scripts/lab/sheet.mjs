@@ -1,35 +1,31 @@
 // The sheet table's survey: the Node side of `node scripts/lab.mjs sheet`, no browser and no card.
 //
-// The sheet table of the moving pair's echo (echoSheetFragmentShaderSource, blast_echo_moving.ts) is a search a
-// texel, and its time follows its slowest texels (F31, F38 of docs/physics_plan.md); the mirror rows sample a few
-// places a pair and the hard texels stand within a few tenths of a radian of a hole's direction, so a table is read
-// whole here. Each table's every texel (every `every`-th each way) is searched by the card's twin (movingLeg, in
-// doubles), its light, shots and march stages kept (MOVING_TALLY), in worker threads. Against it the blast's light
-// front over the sheet (sheet_front.mjs: F26's law, a place lit at the least of its images' times wherever light
-// reaches it; launches over the whole sky followed past every row's sphere, every crossing kept, halved where they
-// part, the search's lights handed in as the hint its bound halves on to beat), its sky shared out among the threads
-// in base triangles; and every texel the two read apart past the echo's bar of 0.02 of the light-time from the blast
-// found again in the fine steps: the front's light by Newton's steps from its launch and its triangle's corners where
-// it comes first or the search leaves the texel dark, the search's from its own launch (MOVING_FOUND) where it comes
-// first or the front has none. It tells, a table a line: the texels lit and dark, the shots, the slowest lit and dark
-// texels by stages; against the front the texels it reaches, those the search leaves dark or lights later, those it
-// lights by light the fine steps do not find, and the front's gaps: texels the search lights earlier or where the
-// front has none, the front's lights the fine steps did not find again (no light it vouches for: the search's stands),
-// and texels a triangle the front's halvings left could still light earlier than its light (`open`).
+// The sheet table of the moving pair's echo (echoSheetFragmentShaderSource, blast_echo_moving.ts) is a search a texel,
+// and its time follows its slowest texels. The mirror rows sample a few places a pair, and the hard texels stand within
+// a few tenths of a radian of a hole's direction, so a table is read whole here: every texel (every `every`-th each
+// way) is searched by the card's twin (movingLeg, in doubles) in worker threads, its light, shots and march stages kept
+// (MOVING_TALLY), against the blast's light front over the sheet (sheet_front.mjs); every texel the two read apart past
+// the echo's bar, 0.02 of the light-time from the blast, is found again in the fine steps, the search's light from its
+// own launch (MOVING_FOUND).
+//
+// It tells, a table a line: the texels lit and dark, the shots, the slowest lit and dark texels by stages; against the
+// front the texels it reaches, those the search leaves dark or lights later, those it lights by light the fine steps do
+// not find, and the front's gaps: texels the search lights earlier or where the front has none, the front's lights the
+// fine steps did not find again (the search's stands), and texels a triangle left by the halvings could still light
+// earlier (`open`).
 //
 // The front finds light that goes round a hole only as finely as its triangles are halved there (`--deep`, and
-// `--beyond` past it while its bound asks): the deeper, the more, so a texel it leaves dark or open is dark in nature
-// only as far as that depth tells, and its counts are read at the depth they were taken at. Its run time, all 22
-// tables at --deep 4 --far 5 --beyond 0: the search 264 s, the front 62 minutes and the fine steps 37 on 14 threads of
-// a machine the other agents held at 100% (13.12.2026; the front 33 minutes on one less loaded the run before).
-// `--keep` writes each table's texels, with the front's seed of each the search leaves dark or lights later (`apart`).
-// A change to the search is tried first at the texels F42 names, the front over their row alone (frontOf with
-// `rows`, some 2 minutes a row), before a whole run.
+// `--beyond` past it while its bound asks): a texel it leaves dark or open is dark in nature only as far as that depth
+// tells, and its counts are read at the depth they were taken at. Run time, all 22 tables at --deep 4 --far 5 --beyond
+// 0: the search 264 s, the front 62 minutes and the fine steps 37 on 14 threads of a machine held at 100% (the front 33
+// minutes on one less loaded). `--keep` writes each table's texels, with the front's seed of each the search leaves
+// dark or lights later (`apart`). Try a change to the search first on the texels round the close spinning pair, the
+// front over their row alone (frontOf with `rows`, some 2 minutes a row), before a whole run.
 //
-// The tables, 22 round ten pairs (F31's survey, 13.12.2026): the five of the mirror rows' moving pairs, two held
-// still with spins, three wider, each with the blast 75 r_s off and 25 r_s / c old, edge on with the sheet 13 r_s
-// behind the blast and face on with the sheet through it; and the bench's two (bench.mjs's sheet table, Blast
-// Clock 3 round Size 0.7 at Distance 8, turning, and with spins 0.9 and 0.7), laid as the scene lays them.
+// The tables, 22 round ten pairs: the five of the mirror rows' moving pairs, two held still with spins, three wider,
+// each with the blast 75 r_s off and 25 r_s / c old, edge on with the sheet 13 r_s behind the blast and face on with
+// the sheet through it; and the bench's two (bench.mjs's sheet table, Blast Clock 3 round Size 0.7 at Distance 8,
+// turning, and with spins 0.9 and 0.7), laid as the scene lays them.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -112,8 +108,8 @@ if (!isMainThread) {
       if (!fronts.has(t)) fronts.set(t, frontOf(m, pair, shape, front))
       const F = fronts.get(t)
       if (kind === 'front') {
-        // A share of the sky's base triangles: the first light each texel takes of their launches, the search's light
-        // the hint a triangle is halved past its depth to beat
+        // A share of the sky's base triangles: each texel's first light from their launches, the search's light the
+        // hint
         const whole = hints?.[t]
         const hint = whole ? new Float64Array(F.rows.length * ANGLES) : null
         if (hint) F.rows.forEach((row, j) => hint.set(whole.subarray(row * ANGLES, (row + 1) * ANGLES), j * ANGLES))
@@ -170,10 +166,12 @@ const pad = (value, width) => String(value).padStart(width)
 const where = texel => (texel ? `(${texel.column}, ${texel.row}) ${texel.shots} shots ${texel.stages} stages` : 'none')
 
 /**
- * The survey over the tables named (all 22 by default): every `every`-th texel each way searched, against the
- * blast's light front over every row (frontOf, sheet_front.mjs, its options `front`), each texel the two read apart
- * found again in the fine steps; `keep` a file the run's texels are written to as JSON. True where the search left
- * no texel the front lights dark, and lit none later or earlier.
+ * Surveys the tables named (all 22 by default): every `every`-th texel each way searched, against the blast's light
+ * front over every row (frontOf, sheet_front.mjs, its options `front`), each texel the two read apart found again in
+ * the fine steps; `keep` is a JSON file the run's texels are written to. Returns { complete, held }: `complete` where
+ * the front has no gap (a texel the search lights earlier than it or where it has none, a light of its not found again,
+ * a texel left open), `held` where besides the search leaves no texel the front lights dark or later and lights none
+ * the fine steps do not find.
  */
 export async function sheetSurvey ({ tables = null, every = 1, keep = null, front = {}, chunk = 20 } = {}) {
   const chosen = SHEET_TABLES.map((table, k) => k).filter(k => !tables || tables.includes(SHEET_TABLES[k].name))
@@ -184,7 +182,6 @@ export async function sheetSurvey ({ tables = null, every = 1, keep = null, fron
   const started = Date.now()
   const folder = await bundle()
   try {
-    // The search
     const runs = new Map(chosen.map(t => [t, { late: new Map(), shots: new Map(), stages: new Map(), dist: new Map(), launch: new Map() }]))
     const searchJobs = []
     for (const t of chosen) {
@@ -234,9 +231,8 @@ export async function sheetSurvey ({ tables = null, every = 1, keep = null, fron
       })
     }, 'the front, shares of the sky')
     const fronted = Date.now()
-    // Each texel the front lights that the search leaves dark or lights later, found again in the fine steps; and
-    // each the search lights earlier than the front or where it has none, the search's light found again there from
-    // its launch (where it is not, the light is the card's steps' and no gap of the front's)
+    // Polished: each texel the front lights that the search leaves dark or lights later. Confirmed: each the search
+    // lights earlier than the front or where it has none, its light found again in the fine steps from its own launch
     const polished = new Map(chosen.map(t => [t, new Map()]))
     const confirmed = new Map(chosen.map(t => [t, new Map()]))
     const polishJobs = []
@@ -279,8 +275,8 @@ export async function sheetSurvey ({ tables = null, every = 1, keep = null, fron
           if (!slowDark || texel.stages > slowDark.stages) slowDark = texel
         }
       }
-      // Against the front: where it reaches, the search's light dark, later or earlier; a texel the two read apart
-      // by its light found again in the fine steps, or the front's own where the fine steps found none
+      // Against the front, where it reaches: the search's light dark, later or earlier; a texel the two read apart is
+      // judged by the lights found again in the fine steps
       let reached = 0
       let darkLit = 0
       let later = 0
@@ -297,8 +293,8 @@ export async function sheetSurvey ({ tables = null, every = 1, keep = null, fron
         const row = Math.floor(key / ANGLES)
         const dist = run.dist.get(key)
         let first = ref.light.has(key) ? ref.light.get(key) : -1
-        // The search's light where it was found again in the fine steps; one that was not is no light, the search's
-        // fault and no gap of the front's
+        // A search light not found again in the fine steps is no light, but the card's steps': the search's fault and
+        // no gap of the front's
         let got = raw
         if (confirmed.get(t).has(key)) {
           const again = confirmed.get(t).get(key)

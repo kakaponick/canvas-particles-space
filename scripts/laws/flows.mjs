@@ -1,16 +1,16 @@
-// The flows (src/lib/flows.ts): matter told where to go, on a path of two powers, its fall and its turn. Under
-// Gravity Pace the path is the field's own (layPath): its matter on the field's circles drifting in as a thin
-// disc's viscosity lets it, or falling from rest at infinity where it does not turn, by Gravity, Pull Falloff,
-// Relativity and Far Clock, as the stars and the step move, round a spinning hole Kerr's in the spin's equator, laid
-// in a table the flow vertex shader reads (the mirror row pathAt holds that read to the path).
-//
-// layPath's units are handed over: lengths in the hole's Schwarzschild radii and times in r_s / c (`second` 1), so
-// GM is 1/2 and light's speed 1. A flow's radius is the shadow's, SHADOW_RADII of them, as the scene has it.
+// The flows (src/lib/flows.ts): matter told where to go, on a path of two powers, its fall and its turn. Under Gravity
+// Pace the path is the field's own (layPath), laid in a table the flow vertex shader reads (the mirror row pathAt holds
+// that read to the path):
+// - its matter on the field's circles drifting in as a thin disc's viscosity lets it, or falling from rest at infinity
+//   where it does not turn
+// - by Gravity, Pull Falloff, Relativity and Far Clock, as the stars and the step move; round a spinning hole Kerr's,
+//   in the spin's equator
+// layPath's units are handed over: lengths in r_s, times in r_s / c (`second` 1), so GM = 1/2 and c = 1. A flow's
+// radius is the shadow's, SHADOW_RADII r_s, as the scene has it
 import { frameOf } from './stand_in.mjs'
 
 const GM = 0.5
-// The flow: born twelve of its radii out and falling to one, the new flow's, a disc 6% thick that does not flare,
-// at the default Viscosity
+// A new flow's values: born 12 of its radii out, falling to 1, a disc 6% thick that does not flare, default Viscosity
 const FROM = 12
 const TO = 1
 const SPREAD = 4
@@ -21,10 +21,9 @@ export default function flows ({ law }, m) {
   const { createFlowSettings, layPath, pathTexel, PATH_TEXELS } = m.flows
   const { createOrbitTuning } = m.orbiters
   const { SHADOW_RADII, PHOTON_SPHERE } = m.units
-  // The path laid for the knobs given, its radius row as layPath sums it, in doubles (pathTexel; the table's floats
-  // are the mirror row pathAt's): the radii in r_s, the seconds (r_s / c) and radians from the farthest at each. The
-  // floats' last digits are some 5% of two texels' time apart near the plunge, where they read Schwarzschild's L at
-  // 2.5 r_s 7% off
+  // The path for the knobs given, its radius row summed in doubles as layPath does (pathTexel; the table's floats are
+  // the mirror row pathAt's): radii in r_s, seconds (r_s / c) and radians from the farthest. Floats' last digits are
+  // some 5% of two texels' time apart near the plunge, where they read Schwarzschild's L at 2.5 r_s 7% off
   const lay = ({ gravity = 1, falloff = 2, relativity = 0, farClock = 0, swirl = 1, from = FROM, to = TO, alpha = ALPHA, thick = THICK, spin = 0, growth = 0 } = {}) => {
     const flow = createFlowSettings()
     const laid = layPath(flow, from, to, SPREAD, SHADOW_RADII, 1, 1, { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), gravity, gravityFalloff: falloff, gravityRelativity: relativity }, farClock, swirl, alpha, thick, 1, spin, growth)
@@ -41,20 +40,17 @@ export default function flows ({ law }, m) {
     }
     return { laid, flow, radius, time: i => times[i], turn: i => turns[i] }
   }
-  // The rate the path turns at and the speed it moves in at, between the radius row's texels `i` and `i + 1`, at
-  // the radius between them
   const between = (path, i) => {
     const r = Math.sqrt(path.radius(i) * path.radius(i + 1))
     const time = path.time(i + 1) - path.time(i)
     return { r, turn: (path.turn(i + 1) - path.turn(i)) / time, fall: (path.radius(i) - path.radius(i + 1)) / time }
   }
-  // The radius row's texel nearest a radius `r` in r_s
   const texelAt = (path, r) => {
     let best = 0
     for (let i = 0; i < PATH_TEXELS - 1; i++) if (Math.abs(path.radius(i) - r) < Math.abs(path.radius(best) - r)) best = i
     return best
   }
-  // Three radii outside the last stable circle, in r_s
+  // r_s, outside the ISCO
   const RADII = [4, 8, 20]
 
   law('A flow at Gravity Pace 1 turns at the field\'s circle\'s rate at every radius: sqrt(GM / r^3) at Relativity and Far Clock both 0 or both 1, and by its own clock, sqrt(GM / r^3) / sqrt(1 - 1.5 r_s / r), at Relativity 1 and Far Clock 0 (E10)', t => {
@@ -104,8 +100,8 @@ export default function flows ({ law }, m) {
     t.is('at Pull Falloff 1, no path', lay({ falloff: 1, swirl: 0 }).laid, false)
   })
 
-  // In a growing space, H r_s / c 0.01: the hole's turnaround radius stands at (G M / H^2)^(1/3), 17.1 r_s, inside the
-  // flow's twelve radii, and Kottler's g_tt is f = 1 - r_s / r - (H r / c)^2
+  // H r_s / c = 0.01: the turnaround radius (G M / H^2)^(1/3), 17.1 r_s, lies inside the flow's 12 radii; f is
+  // Kottler's g_tt
   law('In a growing space a flow\'s path is Kottler\'s: with Swirl 0 it falls from rest at the turnaround radius R at sqrt(f(R) - f(r)) f(r) / f(R) by the camera\'s clock with Relativity, so its pace is 0 at the grown horizon, and a ring turns at sqrt(G M / r^3 - H^2) / sqrt(f(R)); its table reaches no farther out than R and ends at the photon sphere (E38)', t => {
     const { grownHorizon, holeWell, turnaroundLift, turnaroundRadius } = m.units
     const growth = 0.01
@@ -113,7 +109,7 @@ export default function flows ({ law }, m) {
     const f = r => 1 - 1 / r - (growth * r) ** 2
     const path = lay({ relativity: 1, farClock: 1, swirl: 0, growth })
     t.is('a path stands', path.laid, true)
-    // The table's reach in doubles as layPath works it out (flow.track), which the card's uniform takes as its float
+    // The table's reach in doubles (flow.track), as layPath works it out; the card's uniform is its float
     t.within('its farthest radius, the turnaround radius, in the flow\'s radii', path.flow.track[0], Math.log(R / SHADOW_RADII), 1e-9)
     t.within('its nearest, the photon sphere', path.flow.track[1], Math.log(PHOTON_SPHERE / SHADOW_RADII), 1e-9)
     for (const r of [4, 8]) {
@@ -138,8 +134,8 @@ export default function flows ({ law }, m) {
     t.is('a ring turns on its circles', lay({ to: FROM }).flow.pace[2], 0)
   })
 
-  // Round a spin at nature's knobs (createOrbitTuning's, Relativity 1 and Frame Drag 1): going with it at 0.9 and
-  // 0.998 and against it at 0.9; the equator's circle of light the flow's way, in r_s
+  // Nature's knobs (createOrbitTuning's: Relativity 1, Frame Drag 1). lightCircle: the equator's photon orbit the
+  // flow's way, r_s
   const { circleSpeed, lastOrbit, orbitRate, spaceTurn } = m.kerr_orbit
   const SPINS = [0.9, 0.998, -0.9]
   const lightCircle = spin => 1 + Math.cos(2 / 3 * Math.acos(-spin))

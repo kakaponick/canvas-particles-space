@@ -29,8 +29,8 @@ import { fileURLToPath } from 'node:url'
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const filmsDir = path.join(root, 'films')
 
-// Folders of films/ that are not films: the narration's takes, renders without a film, and the pictures the
-// engine draws itself (a film's "powers") and films may name too
+// The narration's takes, renders with no film, and the pictures the engine draws itself (a film's "powers"), which
+// films may name too
 const NOT_FILMS = new Set(['voice', 'out', 'pictures'])
 // The folders of a film that hold parts of it to play: a reel's clips, the reels another voice paces, posters
 const PARTS = ['clips', 'voices', 'posters']
@@ -56,7 +56,6 @@ export function readMeta (folder) {
   return JSON.parse(fs.readFileSync(file, 'utf8'))
 }
 
-// The film folders of films/, by name
 export function filmNames () {
   if (!fs.existsSync(filmsDir)) return []
   return fs.readdirSync(filmsDir, { withFileTypes: true })
@@ -96,10 +95,9 @@ export function findFilm (given) {
   return null
 }
 
-// Every file of films/ that is a film or a part of one, by its path in films/: the files at a film folder's
-// top (its own and any other cut of it), its clips/, voices/ and posters/, each take's files, and the loose
-// scratch films at the top of films/. Data a film reads (last_parsec's letters/) is none. The page's library
-// bundles the same files (PLAYABLE in src/lib/film_library.ts)
+// Every film or part of one, by its path in films/: a film folder's top files (its own and any other cut), its clips/,
+// voices/ and posters/, each take's files, and the loose scratch films at the top of films/; data a film reads
+// (last_parsec's letters/) is none. The page's library bundles the same files (PLAYABLE in src/lib/film_library.ts)
 export function filmFiles () {
   const found = []
   const add = (folder, depth) => {
@@ -140,8 +138,6 @@ const git = (...args) => {
   }
 }
 
-// ---- check ----
-
 function checkMade (made, where, problems) {
   if (!Array.isArray(made) || made.length === 0) {
     problems.push(`${where}: "made" is the list of who made the film, at least one line ({ model, at, did })`)
@@ -160,7 +156,6 @@ function checkMade (made, where, problems) {
   })
 }
 
-// One folder of a film or of a take: its meta.json and its own file
 function checkFolder (folder, where, isTake, problems) {
   let meta
   try {
@@ -246,8 +241,6 @@ export function checkFilms () {
   checkWritten(problems)
   return [...new Set(problems)]
 }
-
-// ---- the commands ----
 
 function options (words) {
   const named = {}
@@ -335,9 +328,9 @@ function made (name, named) {
   console.log(`${slash(path.relative(root, folder))}/meta.json: ${meta.made.length} lines in "made"`)
 }
 
-// When a film or a take in git was first committed, in milliseconds: the author's time of the first commit of
-// its meta.json or of its own file, that file followed through its renames (the films were moved into folders
-// on 2026-11-28, and their files keep the history from before); null for a folder git has not seen
+// When a film or a take was first committed, in milliseconds: the author's time of the first commit of its meta.json or
+// its own file, that file followed through its renames (films moved into folders keep their history); null for a folder
+// git has not seen
 function firstCommitted (folder) {
   const meta = readMeta(folder)
   const paths = [path.join(folder, 'meta.json'), ...(typeof meta.film === 'string' ? [path.join(folder, meta.film)] : [])]
@@ -346,8 +339,7 @@ function firstCommitted (folder) {
   return times.length > 0 ? Math.min(...times) * 1000 : null
 }
 
-// Gives "created" to the films and takes named (every one, when none is) that have none: when git first saw
-// the film, or now for a film not yet committed. The key goes before "made", where films.mjs new writes it
+// The "created" key goes before "made", where films.mjs new writes it
 function created (names) {
   const folders = names.length > 0
     ? names.map(folderOf)
@@ -366,8 +358,8 @@ function created (names) {
   console.log(`${given} film${given === 1 ? '' : 's'} given "created"`)
 }
 
-// Renders written straight into films/ (the habit of the flat layout) go to the out/ of the film whose name
-// they start with; one no film claims goes to films/out/. Only files out of git are moved
+// To the out/ of the film whose name the file starts with, films/out/ where no film claims it; only files out of git
+// are moved
 function tidy (dry) {
   const untracked = new Set((git('ls-files', '--others', 'films') ?? '').split('\n').filter(Boolean).map(file => file.split('/').pop()))
   const names = filmNames().sort((a, b) => b.length - a.length)

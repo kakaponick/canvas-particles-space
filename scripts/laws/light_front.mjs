@@ -1,12 +1,11 @@
-// Light on the sheet (src/lib/light_front.ts): the hole as a medium for light, and the field of the first
-// light's arrival that Light Front marches through it. Lengths are in throat radii (the shadow's radius),
-// and a time is the way light runs in it far from the hole.
+// Light on the sheet (src/lib/light_front.ts): the hole as a medium for light, and the field of the first light's
+// arrival that Light Front marches through it. Lengths are in throat radii (the shadow's radius), and a time is the way
+// light runs in it far from the hole.
 //
-// A ray is traced through the medium directly (mediumLeg in direct.mjs): from the flash, rF from the hole,
-// past the hole at the impact parameter b, out to a place rP from it. Its delay is its time less the straight
-// way D between the two. Far from the hole that is Shapiro's, one way: r_s ln((rF + rP + D) / (rF + rP - D)),
-// which is r_s ln(4 rF rP / b^2) once both stand far beyond b. scripts/light_front_check.mjs prints the same
-// numbers for any flash and ray.
+// A ray is traced through the medium (mediumLeg in direct.mjs) from the flash, rF from the hole, past it at the impact
+// parameter b, to a place rP from it. Its delay, its time less the straight way D, is far from the hole Shapiro's one
+// way, r_s ln((rF + rP + D) / (rF + rP - D)), which is r_s ln(4 rF rP / b^2) once both stand far beyond b.
+// scripts/light_front_check.mjs prints these for any flash and ray.
 import { mediumLeg, mediumTurn } from './direct.mjs'
 
 export default function lightFront ({ law }, m) {
@@ -14,11 +13,11 @@ export default function lightFront ({ law }, m) {
   const { SIMULATION_SETTING_SPECS: specs } = m.simulation_specs
   // The farthest Front Place sets the flash from the hole, in the medium: x and y at their ends
   const corner = mediumRadius(Math.hypot(specs.gridFrontX.max, specs.gridFrontY.max))
-  // The photon sphere's radius in the medium's own measure: no ray turns inside it
+  // The photon sphere's isotropic radius: no ray turns inside it
   const SPHERE = FRONT_RS * (2 + Math.sqrt(3)) / 4
 
-  // The ray from a flash `flash` from the hole that passes it at `impact` and is followed out to `out`: where
-  // it is then (the flash on the first axis), its time and the straight way from the flash
+  // The ray from a flash `flash` from the hole passing it at `impact`, followed to `out`: its place there (the flash on
+  // the first axis), its time and the straight way from the flash
   function traced (flash, impact, out) {
     const turn = mediumTurn(frontIndex, impact, SPHERE)
     const from = mediumLeg(frontIndex, impact, turn, flash)
@@ -31,7 +30,7 @@ export default function lightFront ({ law }, m) {
   const shapiro = (flash, out, straight) => FRONT_RS * Math.log((flash + out + straight) / (flash + out - straight))
 
   law('Light through the hole\'s medium runs late by Shapiro\'s delay, one way: r_s ln(4 rF rP / b^2) far beyond b', t => {
-    // A ray 20 radii from the hole, where the next order of the delay, r_s / b, is 1.9% of it
+    // b = 20 radii: the delay's next order, r_s / b, is 1.9% of it
     const impact = 20
     for (const far of [60, 100]) {
       const ray = traced(far, impact, far)
@@ -44,7 +43,6 @@ export default function lightFront ({ law }, m) {
     t.within('r_s, in the shadow\'s radius sqrt(27) / 2 r_s', FRONT_RS, 2 / Math.sqrt(27), 1e-12)
   })
 
-  // The field of a flash, read where a traced ray ends: the delay it holds there against the ray's
   const field = createFrontField()
   function delays (flash, reach, impact, out) {
     if (field.flash !== flash) field.solve(flash, reach, 0)
@@ -53,10 +51,9 @@ export default function lightFront ({ law }, m) {
   }
 
   law('Light Front\'s first light reaches a place past the hole as late as the ray through the medium does, where the ray passes near the hole, from a flash near it or as far as Front Place sets it', t => {
-    // A flash 10 radii from the hole, as the lag is shown, and 100, 1 000 and the corner of Front Place's reach
-    // away: rays that pass 1.5 and 3 radii from the hole, each read short of the line through the hole, past
-    // which the ray from the other side is the first (the farther the flash, the nearer the hole a ray
-    // crosses that line: from 1 556 radii out the ray 3 radii off crosses it 12 radii behind the hole)
+    // Flashes 10 radii out (as the lag is shown), 100, 1 000 and at Front Place's corner; rays passing 1.5 and 3 radii
+    // from the hole, read short of the line through the hole, past which the ray from the other side is first (from 1
+    // 556 radii out the ray 3 radii off crosses it 12 radii behind the hole; the farther the flash, the nearer)
     for (const flash of [10, 100, 1000, corner]) {
       for (const [impact, out] of [[1.5, 1.2], [1.5, 1.9], [3, 3.3], [3, 10], [3, 20]]) {
         const { ray, held, traced: delay } = delays(flash, 60, impact, out)
@@ -67,8 +64,8 @@ export default function lightFront ({ law }, m) {
   })
 
   law('Light Front\'s first light is the ray\'s on its way in and out, from a flash as far as Front Place sets it: the march differences only the delay over the straight way', t => {
-    // Within 0.05 radii (light_front.ts), along rays of every impact parameter from 1.1 radii to the flash's own
-    // distance, read on the way from the flash to the hole and out past it, short of the line through the hole
+    // light_front.ts's 0.05 radii: every impact parameter from 1.1 radii to the flash's distance, on the way in and out
+    // past the hole, short of the line through it
     for (const flash of [100, 1000, corner]) {
       field.solve(flash, 60, 0)
       let worst = 0
@@ -94,7 +91,6 @@ export default function lightFront ({ law }, m) {
   })
 
   law('Light Front\'s first light is as late as Shapiro\'s delay where the ray passes far from the hole', t => {
-    // A flash 30 radii from the hole and a ray 20 radii from it
     for (const out of [30, 60]) {
       const { ray, held } = delays(30, 60, 20, out)
       t.within(`the field's delay ${out} radii past the hole on the ray 20 radii from it, against r_s ln((rF + rP + D) / (rF + rP - D))`, held, shapiro(30, out, ray.straight), 0.02)

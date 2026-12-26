@@ -1,17 +1,15 @@
-// The text space_describe gives (space_mcp.mjs): what window.space.describe() and the presets return, laid
-// out a group to a heading. Its own module so the audit (.claude/skills/space-scene/scripts/audit.mjs) can
-// check that every group of describe() is told.
+// The text space_describe gives (space_mcp.mjs): what window.space.describe() and the presets return, a group to a
+// heading. A module of its own so the audit (.claude/skills/space-scene/scripts/audit.mjs) can check that every group
+// of describe() is told.
 
 const round = (value) => typeof value === 'number' ? Number(value.toFixed(4)) : value
 
-// What a film cannot set, so space_describe leaves it out: a film has no cursor and no device of its own.
-// The audit reads the list from here
+// What a film cannot set, so space_describe leaves it out: it has no cursor and no device of its own. audit.mjs and
+// scripts/fuzz.mjs read the list too
 export const FILMLESS = [
   'blackHoleFollowing', 'fpsCounter', 'frameRateCap', 'renderScale', 'antialiasing', 'scrollSpeedStep'
 ]
 
-// What a slider's spec knows beside its range: its unit and nature's value always, and with `whole` what it
-// needs to act
 function facts (entry, whole) {
   const told = []
   if (entry.unit && entry.unit !== 'none' && entry.unit !== 'choice') told.push(`unit ${entry.unit}`)
@@ -20,8 +18,7 @@ function facts (entry, whole) {
   return told
 }
 
-// `filter` is the word the settings were searched by and `category` the category they were taken from, as
-// the call gave them: either makes the answer the full one
+// `settings` come in already filtered: `filter` is the word they were searched by, `category` what they were taken from
 export function describeText (settings, presets, filter, category) {
   const full = Boolean(filter)
   const whole = full || Boolean(category)
@@ -35,7 +32,6 @@ export function describeText (settings, presets, filter, category) {
       '"real" is nature\'s value ("none": a stand-in that has none)' +
       (whole ? '; "needs" the settings that must be on for it to act ("a|b": either, "!a": off)' : ''))
     for (const entry of sliders) {
-      // A choice is a slider over its options, told by their names
       const range = entry.options
         ? `one of ${entry.options.map((option, index) => `${index} "${option}"`).join(' | ')}, default ${round(entry.default)}`
         : `${round(entry.min)}..${round(entry.max)}, default ${round(entry.default)}`
@@ -73,7 +69,6 @@ export function describeText (settings, presets, filter, category) {
     for (const entry of other) lines.push(`  ${entry.key}  ${entry.description}`)
   }
   const word = filter?.toLowerCase()
-  // A preset found by its name or description reads as the settings it sets
   const named = full ? presets.filter(preset => preset.name.toLowerCase().includes(word) || (preset.description ?? '').toLowerCase().includes(word)) : []
   if (named.length > 0) {
     lines.push('PRESETS  "preset": a starting point the film\'s "settings" go on top of')

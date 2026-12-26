@@ -1,8 +1,7 @@
-// A reel: several films played one after another into one video. A description with "clips" is one; each
-// clip is a film of its own, planned by planFilm on the reel's frame, so a clip in a reel draws the frames it
-// draws alone. This file
-// reads a reel and plans it: which frame of which clip stands at each frame of the reel, and how one clip
-// gives way to the next. reel_render.ts plays the plan.
+// A reel: films played one after another into one video; a description with "clips" is one. Each clip is a film of its
+// own, planned by planFilm on the reel's frame, so it draws the frames it draws alone. This file reads and plans a
+// reel: which frame of which clip stands at each of its frames, and how a clip gives way to the next; reel_render.ts
+// plays the plan.
 import { asBoolean, asNumber, clamp, fail, unknownKey, type Patch } from './agent_values'
 import { MAX_FPS, MIN_FPS, inRange, planFilm, readFrame, type FilmPlan } from './film'
 import { writeFilm } from './film_script'
@@ -22,8 +21,8 @@ const HEAVY_FPS = 60
 export const REEL_KEYS = ['size', 'width', 'height', 'scale', 'fps', 'oneScene', 'clips', 'platforms', 'subtitles']
 // The keys of a frame: they belong to the reel, and a clip's own give way to them
 const FRAME_KEYS = ['size', 'width', 'height', 'scale', 'fps']
-// What the reel hands every film clip: the platforms it is made for, which win over a clip's own, and how its
-// subtitles look, under what a clip says of its own (false from either draws none)
+// What the reel hands every film clip: its platforms, which win over the clip's, and how its subtitles look, under the
+// clip's own (false from either draws none)
 function handDown (film: Patch, reel: Patch): Patch {
   const handed: Patch = { ...film }
   if (reel.platforms !== undefined) handed.platforms = reel.platforms
@@ -45,8 +44,8 @@ export interface ReelClip {
   // The frame of the reel its first shown frame stands at
   start: number
   transition: ReelTransition
-  // Frames the arrival takes: of this clip alone for a cut (0), shared with the one before for a dissolve,
-  // split between the two for black
+  // Frames the arrival takes: 0 for a cut; a dissolve shares them with the clip before, black splits them between the
+  // two
   arrival: number
 }
 
@@ -60,8 +59,8 @@ export interface ReelPlan {
   clips: ReelClip[]
   // Never two scenes at once: every dissolve is played through black
   oneScene: boolean
-  // The reel is one looping film shown whole, which the film mode plays round as that film (its last frame
-  // running into its first); any other reel plays once
+  // One looping film shown whole: the film mode plays it round as that film (last frame into first); any other reel
+  // plays once
   loops: boolean
   // Seconds of the reel drawn from two clips at once
   overlap: number
@@ -183,7 +182,7 @@ export function planReel (source: unknown): ReelPlan {
         fail(`${where}.film takes the film: its JSON object, or its script as text`)
       }
 
-      // The frame is the reel's. A clip that names another is told, and the reel's is used
+      // The frame is the reel's: a clip that names another is told
       if (FRAME_KEYS.some(key => film[key] !== undefined)) {
         const own = attempt(() => {
           const silent: PlanNote[] = []
@@ -220,14 +219,13 @@ export function planReel (source: unknown): ReelPlan {
       if (!arriving) return null
       return { plan, name, fromFrame, count, start: 0, ...arriving }
     }, null)
-    // A clip that could not be read leaves its place empty, so the ones after it keep their numbers in what is told
+    // A clip not read is left out of `clips` and always told of
     if (clip) clips.push(clip)
     else if (problems.length === before) problems.push(`${where} could not be read`)
   })
 
-  // Where each clip stands on the reel. A dissolve lays the start of a clip over the end of the one before;
-  // nothing else shares a frame. A transition may take half of each clip it joins at most, so two never meet.
-  // It is worked out once every clip was read, whatever else is wrong
+  // Places the clips. Only a dissolve shares frames, a clip's start laid over the end of the one before. A transition
+  // takes half of each clip it joins at most, so two never meet. Done once every clip was read, whatever else is wrong
   if (clips.length === list.length) {
     clips.forEach((clip, index) => {
       const where = `clips[${index}]`
@@ -241,7 +239,7 @@ export function planReel (source: unknown): ReelPlan {
         reach(previous, clip.arrival, 'the clip before it')
         reach(clip, clip.arrival, 'this clip')
       } else if (clip.transition === 'black') {
-        // Half of it darkens the clip before, the rest lifts off this one; on the first clip all of it is its own
+        // Half darkens the clip before, the rest lifts off this one; the first clip takes all of it
         if (previous) reach(previous, Math.floor(clip.arrival / 2), 'the clip before it')
         reach(clip, previous ? clip.arrival - Math.floor(clip.arrival / 2) : clip.arrival, 'this clip')
       }

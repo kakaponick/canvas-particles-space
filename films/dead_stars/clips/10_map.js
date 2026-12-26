@@ -12,47 +12,47 @@ const LINES = {
 // ---- the film's kit: the same text in every clip of films/dead_stars/dead_stars.json ----
 const lines = input.lines ?? {}
 const cues = input.cues ?? {}
-// One colour for one thing in every clip: radio light, and what carries it, is the cold blue; gas and a living star
-// are warm; the record and its map are gold
+// One colour a thing in every clip: radio light and what carries it cold blue, gas and living stars warm, the record
+// and its map gold
 const RADIO = '#8fc6ff'
 const INK = '#eef2f7'
 const WARM = '#ffb46b'
 const GOLD = '#ecc874'
-// Until a voice has spoken a line it takes what its words would at 135 a minute
+// At 135 words a minute until a voice has spoken the line
 const long = name => lines[name] ?? +(LINES[name].split(/\s+/).length * 60 / 135).toFixed(1)
-// Marks where a line starts, which is where the voice is laid, and tells its length. A line no voice has spoken
-// yet is still drawn as subtitles, its words spread by their letters
+// Marks where the voice is laid and returns the line's length. A line not yet spoken is still drawn as subtitles, its
+// words spread by their letters
 const say = name => {
   mark('say:' + name)
   if (!input.words?.[name] && typeof speak === 'function') speak(LINES[name], long(name))
   return long(name)
 }
-// The second of a line a word falls at: heard in the voice, or this share of the line until it is spoken
+// The second of the line a word falls at: heard in the voice, else this share of it
 const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share).toFixed(2)
 const until = second => wait(Math.max(0, second - now()))
-// The one number of a shot, over the picture, and a quiet word under it or beside what it names
+// A shot's one number, and a quiet word under it or beside what it names
 const fact = (text, seconds, more = {}) => caption(text, seconds, { at: [0.5, 0.135], font: 'unbounded', size: 0.062, weight: 700, color: INK, accent: RADIO, fade: 0.3, ...more })
 const small = (text, seconds, more = {}) => caption(text, seconds, { at: [0.5, 0.19], font: 'noto', size: 0.033, color: '#c3cede', fade: 0.3, ...more })
-// The star: a neutron star's face under its dipole's heat, its magnetic axis TILT from the spin's, which stands up the
-// frame
+// The star: a neutron star's face under its dipole's heat, its magnetic axis TILT degrees from the spin's, which stands
+// up the frame
 const TILT = 45
 const STAR = {
   fieldEnabled: false, ringEnabled: false, lensingAbsorption: 0, blackHoleSize: 6, blackHoleY: 0.42,
-  // A spin too slow to shift any light, which lays the flows' equator across the axis
+  // Too slow to shift any light; lays the flows' equator across the axis
   blackHoleSpin: 0.01, orbitalSpinFollow: 1, orbitalSpinFollowCurve: 0,
   cameraYaw: 0, cameraPitch: 0, cameraFloat: 0, spinTilt: 75, spinAxis: 0,
   neutronStar: 1, neutronSurface: 1.6, neutronHeat: 1000000, neutronCaps: 3, neutronTilt: TILT, neutronSpot: 5000000, neutronSpotSize: 14, neutronTurn: 0,
   starsBrightness: 1.4, starDensity: 0.3, starsTwinkle: 0, bloom: 2, bloomThreshold: 0.4, filmGrain: 0.03
 }
 const LOOPS = { fieldLines: 1.3, fieldLineLength: 9, fieldLineFeet: 3, fieldLineCount: 8, fieldLineColor: '#86a8e8' }
-// Its two radio beams, light no eye sees: as wide as a young pulsar's of ten turns a second, whatever turn is shown. The
-// record holder's, at 716, would wind round it in a spiral
+// Beams as wide as a young pulsar's of ten turns a second, whatever turn is shown: the record holder's, at 716, would
+// wind round it in a spiral
 const BEAMS = { neutronBeam: 0.8, neutronPeriod: 0.1, neutronField: 12, neutronBeamColor: RADIO }
-// The same star through a lens twice as long, from twice as far: the camera stands farther off than a beam is seen to
-// reach, so one that swings toward it still runs out of the frame. Zooms beside it are doubled
+// The same star through a lens twice as long, from twice as far, beyond a beam's seen reach: one that swings toward the
+// camera still runs out of the frame. Zooms beside it are doubled
 const AFAR = { blackHoleSize: 3, skySize: 1920, fieldLineWidth: 1 }
-// The star turning `rate` times a second, its magnetic north pole at `from` degrees round the axis (0 right, 90 away from
-// the camera, 180 left, 270 toward it) as the film starts
+// `rate`: turns a second. `from`: the magnetic north pole's degrees round the axis at the start, 0 right, 90 away from
+// the camera, 180 left, 270 toward it
 const turning = (rate, from = 0) => set({ neutronTurn: rate, neutronPhase: (from + 180) % 360 - 180 })
 // ---- end of the kit ----
 const START = 0.3
@@ -61,18 +61,19 @@ const HOME = RECORD + long('record') + 0.35
 const END = HOME + long('home') + 2.4
 const DEG = Math.PI / 180
 const smooth = u => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v) }
-// The record's fourteen (W. R. Johnston's reading of the map): galactic longitude and latitude, distance in kiloparsecs
-// and period in seconds from the ATNF catalogue 2.6.0, and how far the record puts each, the Galaxy's middle at 100
+// The record's fourteen, as W. R. Johnston reads the map: name, galactic longitude and latitude, distance in
+// kiloparsecs and period in seconds (ATNF catalogue 2.6.0), and how far the record puts each, the Galaxy's middle at
+// 100
 const PULSARS = [
   ['B1727−47', 342.6, -7.7, 0.7, 0.829946, 27], ['B1451−68', 313.9, -8.5, 0.43, 0.263377, 2], ['B1240−64', 302.1, -1.5, 2, 0.388486, 56], ['B0833−45', 263.6, -2.8, 0.28, 0.089328, 15],
   ['B0950+08', 228.9, 43.7, 0.261, 0.253065, 1], ['B0823+26', 197, 31.7, 0.5, 0.530661, 2], ['B0531+21', 184.6, -5.8, 2, 0.033392, 18], ['B0525+21', 183.9, -6.9, 1.215, 3.745539, 11],
   ['B0329+54', 145, -1.2, 1.68, 0.71452, 7], ['B2217+47', 98.4, -7.6, 2.383, 0.538469, 10], ['B2016+28', 68.1, -4, 0.98, 0.557953, 3], ['B1933+16', 52.4, -2.1, 3.7, 0.358745, 40],
   ['B1929+10', 47.4, -3.9, 0.31, 0.226519, 1], ['B1642−03', 14.1, 26.1, 4, 0.387692, 4]
 ].map(([name, l, b, away, period, drawn]) => ({ name, period, drawn, l, x: away * Math.cos(b * DEG) * Math.cos(l * DEG), y: away * Math.cos(b * DEG) * Math.sin(l * DEG) }))
-// The Galaxy is the scene's own, seen from its north, where it turns clockwise (the engine's other face, Galaxy Tilt 180),
-// its middle SUN kiloparsecs to the right of the Sun, which stands at the hole's place. Its bar lies 28 degrees off the line
-// between them, the near end at the longitudes past 0 (Bland-Hawthorn and Gerhard 2016). Seen by a long lens, so the frame
-// is a flat map: a kiloparsec is wide(s) / ACROSS of its width
+// The scene's own Galaxy, seen from its north, where it turns clockwise (Galaxy Tilt 180, the engine's other face), its
+// middle SUN kiloparsecs right of the Sun, which stands at the hole's place. Its bar lies 28 degrees off the Sun-middle
+// line, the near end at the longitudes past 0 (Bland-Hawthorn and Gerhard 2016). A long lens makes the frame a flat
+// map: a kiloparsec is wide(s) / ACROSS of its width
 const ACROSS = 30
 const SUN = 8.2
 const LENS = 4
@@ -90,7 +91,6 @@ film({
     starsBrightness: 1, starDensity: 0.25, starsTwinkle: 0, bloom: 1.2, bloomThreshold: 0.6, filmGrain: 0.03
   }
 })
-// How brightly a pulsar of a period stands at second s: a short knock each turn, its glow gone in a tenth of a second
 const beat = (period, s) => { const since = ((s % period) + period) % period; return Math.exp(-since / 0.09) }
 const pulsars = seconds => PULSARS.forEach(pulsar => {
   const from = now()

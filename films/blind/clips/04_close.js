@@ -1,10 +1,8 @@
 // Blind, clip 4 of films/blind/blind.json: the breathing ring again, beside the list of what the engine gained.
-// The image kept: the ring on the right still breathing while the list builds on the left.
-// The question: what, in one frame, was added?
-// The turn: the list is over and the picture goes dark while the breath runs on.
-// The climax: the last line on black, said to the one who watches.
-// The ending: black.
-// Made blind: the ring is films/breath/breath.js's with the hole moved right for the words; not judged by eye.
+// - Image kept: the ring on the right still breathing while the list builds on the left.
+// - Question: what, in one frame, was added? Turn: the list is over and the picture goes dark while the breath runs on.
+// - Climax: the last line on black, said to the one who watches. Ending: black.
+// - Made blind, not judged by eye: the ring is films/breath/breath.js's, the hole moved right for the words.
 /* global film, set, to, wait, shot, caption, breathe */
 film({
   calm: true,

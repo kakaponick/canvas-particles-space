@@ -3,20 +3,18 @@
 //
 //   node scripts/worktree.mjs drop <worktree>
 //
-// stops its dev server (its own scripts/screen.mjs stop), removes its node_modules without walking a
-// junction, then `git worktree remove --force` and `git branch -d` of its branch, which git refuses while
-// the branch is not merged. Run it from the main checkout or any other worktree but the one it drops.
-// Windows removes no folder a process stands in, and an agent whose T3 thread was made in the worktree stands
-// in it while its session lives: git forgets the worktree, its branch goes, and the empty folder stays until the
-// session ends, as this says.
+// stops its dev server (its own scripts/screen.mjs stop), removes its node_modules without walking a junction, then
+// `git worktree remove --force` and `git branch -d` of its branch, which git refuses while it is not merged. Run it
+// from any worktree but the one it drops. Windows removes no folder a process stands in: the empty folder stays while
+// the session of an agent whose T3 thread was made there lives.
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-// Takes a folder away without following a link or a junction inside it: pnpm's node_modules is full of
-// junctions, and a removal that walks one empties the folder it points at
+// Follows no link or junction inside the folder: pnpm's node_modules is full of junctions, and a removal that walks one
+// empties the folder it points at
 export function removeTree (target) {
   const stat = fs.lstatSync(target, { throwIfNoEntry: false })
   if (!stat) return

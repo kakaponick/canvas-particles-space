@@ -1,18 +1,17 @@
 #!/usr/bin/env node
-// Builds the table of a spinning black hole's ringing (src/lib/ringdown_table.ts) from Leaver's continued
-// fractions (leaver.mjs): the fundamental quasinormal mode of each l from 2 to 5 and each m from -l to l,
-// M omega, at the spins of its nodes. A mode of m above 0 turns the way the hole does and one of m below 0
-// against it; the 2l + 1 modes of one l part as the hole spins, all being one at no spin. A merger's ringing
-// reads l = 2 to 5 (merger_ring.ts), a lone struck hole l = 2.
+// Builds src/lib/ringdown_table.ts by Leaver's continued fractions (leaver.mjs): M omega of the fundamental quasinormal
+// mode of each l from 2 to 5, m from -l to l, at the spins of its nodes. m > 0 turns the way the hole does, m < 0
+// against it; the 2l + 1 modes of one l, one at no spin, part as it spins. A merger's ringing reads l = 2 to 5
+// (merger_ring.ts), a lone struck hole l = 2.
 //
 //   node scripts/ringdown/build.mjs           solves the nodes and writes the module (some forty seconds)
 //
-// The nodes are Chebyshev's (Gauss-Lobatto) in u = sqrt(1 - spin), from the table's top spin to 0, in which
-// each mode is smooth at both ends: near an extremal hole it moves as sqrt(1 - spin^2) does, which u keeps
-// smooth. ringdown.ts reads them by barycentric interpolation, which with 40 nodes holds every mode the solver
-// gives to 3e-9 of itself, at seven spins between each two nodes (l = 2, m = 1 and l = 3, m = 2 bend most,
-// near the top). The solver agrees with the published tables of Berti, Cardoso and Starinets to some 1e-9
-// where they hold (scripts/laws/ringing.mjs); toward an extremal hole they part from it, the more the lower m.
+// The nodes are Chebyshev's (Gauss-Lobatto) in u = sqrt(1 - spin), from the table's top spin to 0: near an extremal
+// hole a mode moves as sqrt(1 - spin^2), which u keeps smooth. ringdown.ts reads them by barycentric interpolation,
+// which with 40 nodes holds every mode the solver gives to 3e-9 of itself, at seven spins between each two nodes (l =
+// 2, m = 1 and l = 3, m = 2 bend most, near the top). The solver agrees with the tables of Berti, Cardoso and Starinets
+// to some 1e-9 where they hold (scripts/laws/ringing.mjs); toward an extremal hole they part from it, the more the
+// lower m.
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -20,10 +19,9 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { kerrModes } from './leaver.mjs'
 
-// The table's shape: its least and greatest l, each with every m from -l to l, its nodes and its top spin,
-// past Black Hole Spin's top (0.998)
+// `top` lies past Black Hole Spin's top, 0.998
 export const TABLE = { least: 2, most: 5, nodes: 40, top: 0.999 }
-// Its modes in order, l from the least up and m from -l up, so mode (l, m) is the (l^2 - least^2 + l + m)-th
+// Modes by l, then m from -l up: mode (l, m) is the (l^2 - least^2 + l + m)-th
 export const tableModes = ({ least, most } = TABLE) => Array.from({ length: most - least + 1 }, (_, i) => least + i)
   .flatMap(l => Array.from({ length: 2 * l + 1 }, (_, j) => [l, j - l]))
 // Terms of the radial fraction: no mode moves past 2 000 by more than 1e-10, nor between 4 000 and 8 000 at
@@ -33,7 +31,6 @@ const TERMS = 4000
 const here = path.dirname(fileURLToPath(import.meta.url))
 const out = path.resolve(here, '../../src/lib/ringdown_table.ts')
 
-/** The spins of the table's nodes, node k at u = u0 + (1 - u0) (1 - cos(pi k / (N - 1))) / 2, from the top spin to 0. */
 export function nodeSpins ({ nodes, top } = TABLE) {
   const least = Math.sqrt(1 - top)
   const spins = []
@@ -46,7 +43,7 @@ export function nodeSpins ({ nodes, top } = TABLE) {
 
 function build () {
   const spins = nodeSpins()
-  // Solved from spin 0 up, by steps of 0.01 at most between the nodes, so each starts near the last
+  // From spin 0 up in steps of 0.01 at most, so each solve starts near the last
   const route = [...new Set([...spins, ...Array.from({ length: 100 }, (_, i) => i / 100)])].filter(a => a <= TABLE.top).sort((a, b) => a - b)
   const rows = []
   const modes = tableModes()

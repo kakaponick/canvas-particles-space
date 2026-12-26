@@ -1,29 +1,30 @@
-// A branch that puts back text a landing on master replaced, a silent revert of another task's work: what
-// land.mjs refuses before it takes a ticket (docs/checks.md, "A silent revert").
+// A branch that puts back text a landing on master replaced, a silent revert of another task's work: what land.mjs
+// refuses before it takes a ticket (docs/checks.md, "A silent revert").
 //
-// 16.12.2026: a worktree branched at 78b58b7d ran `git reset --soft master` three landings later and committed;
-// its tree kept 78b58b7d's text of every file those landings had changed, every check passed on the old text,
-// and 2ed8728b landed undoing 95a8ca10, 9cce7e8b and cb10f461. Git sees such a branch's base as master's tip,
-// so the landings it undoes are behind its base, never in its diff against master.
+// A worktree that ran `git reset --soft master` some landings later keeps the old text of every file those landings
+// changed, and every check passes on it. Git sees such a branch's base as master's tip, so the landings it undoes are
+// behind its base, never in its diff against master.
 //
-// The rule, hunk by hunk: for each file the branch's own commits change (base..HEAD), each hunk of each of the
-// last LANDINGS commits of master's first-parent history at the base that touched it is undone when the base
-// holds the hunk's new text, the branch's text no longer does, it holds the hunk's old text again, and of the
-// hunk's own lines (blank ones aside) at least half those it added are fewer in the branch's text than in the
-// base's and half those it took out more: a block the branch writes beside the landing's, ending as its context
-// does, gives the old text back at another place but leaves the landing's lines standing. A landing is undone
-// when UNDONE of its hunks, in all the files it changed, are: a line a later task takes out of a file is one
-// hunk of the landing that wrote it, which a task's own work does every day. A hunk later landings changed
-// again is no longer in the base and is never counted; a landing after the base is not the base's, so a branch
-// that changes other lines of a file master changed since is never counted either, nor an edit that undoes the
-// branch's own commit. An undo that is meant names the landing's hash in one of the branch's commit messages.
+// The rule, hunk by hunk:
+// - For each file the branch's own commits change (base..HEAD), each hunk of each of the last LANDINGS commits of
+//   master's first-parent history at the base that touched it is undone when the base holds the hunk's new text, the
+//   branch's text no longer does, it holds the hunk's old text again, and of the hunk's own lines (blank ones aside) at
+//   least half those it added are fewer in the branch's text than in the base's and half those it took out more. A
+//   block the branch writes beside the landing's, ending as its context does, gives the old text back at another place
+//   but leaves the landing's lines standing.
+// - A landing is undone when UNDONE of its hunks, in all the files it changed, are: a line a later task takes out of a
+//   file is one hunk of the landing that wrote it, which a task's own work does every day.
+// - Never counted: a hunk later landings changed again (it is no longer in the base); a landing after the base, so a
+//   branch that changes other lines of a file master changed since is not one; an edit that undoes the branch's own
+//   commit.
+// - An undo that is meant names the landing's hash in one of the branch's commit messages.
 import { execFileSync } from 'node:child_process'
 
-// The landings looked back over, per file: master took some 50 a day in December 2026, so this reaches back days
+// Landings looked back over, per file: at some 50 a day on master, days back
 const LANDINGS = 400
-// The share of a landing's hunks put back that undoes it. 16.12.2026, each of master's last 300 first-parent
-// commits judged against its parent: 2ed8728b put back 11 of 12, 3 of 3 and 36 of 38; every other commit 1 of
-// 2 at most, 1 of 36 to 1 of 441 the most of them
+// The share of a landing's hunks put back that undoes it. Judging each of master's last 300 first-parent commits
+// against its parent: the silent revert put back 11 of 12, 3 of 3 and 36 of 38; every other commit 1 of 2 at most, 1 of
+// 36 to 1 of 441 the most of them
 const UNDONE = 2 / 3
 
 function gitOut (args, cwd, input) {

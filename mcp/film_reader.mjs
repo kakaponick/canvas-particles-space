@@ -1,14 +1,13 @@
-// Films read in Node, with no browser and no turn on the machine: the guide, what can be set, and what a film will
-// be. It bundles src/lib/film_reading.ts with the esbuild vite carries and answers from that, so it reads the
-// checkout's sources as they stand, where a drawing reads dist/ as it was last built. The bundle is made at the
-// first question and again after a source changes.
+// Films read in Node, with no browser and no turn on the machine: the guide, what can be set, and what a film will be.
+// It bundles src/lib/film_reading.ts with the esbuild vite carries, at the first question and again after a source
+// changes, so it reads the checkout's sources as they stand, where a drawing reads dist/ as last built.
 //
 //   const reader = createReader(root)
 //   await reader.ask('checkFilm', film, input)     an export of film_reading.ts, called; what it throws is thrown here
 //   reader.close()
 //
-// A film's script is a program somebody wrote, so it runs in a process of its own (film_reader_child.mjs) that may
-// read its bundle and nothing else, starts no other process, and is killed when it does not answer (ANSWER_MS): a script
+// A film's script is a program somebody wrote, so it runs in a process of its own (film_reader_child.mjs) that may read
+// its bundle and nothing else, starts no other process, and is killed when it does not answer in ANSWER_MS: a script
 // that never ends costs one answer, not the server.
 import fs from 'node:fs'
 import os from 'node:os'
@@ -21,7 +20,7 @@ import { fileURLToPath } from 'node:url'
 const CHILD = path.join(path.dirname(fileURLToPath(import.meta.url)), 'film_reader_child.mjs')
 const ANSWER_MS = 30_000
 const BUNDLES = 'space-reader-'
-// A bundle lasts as long as its reader; one older than this was left by a reader that was killed
+// A bundle older than this was left by a reader that was killed
 const LEFT_MS = 24 * 3600 * 1000
 
 const changedAt = file => {
@@ -41,7 +40,6 @@ function sweepLeft () {
 }
 
 export function createReader (root) {
-  // The bundle's folder, the sources it was made of, and when
   let bundle = null
   let child = null
   let nextId = 0

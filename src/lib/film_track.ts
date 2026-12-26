@@ -1,33 +1,29 @@
-// A film's track and the value it has at a second: keyframes with the way each is arrived at. Apart from the
-// planner (film.ts), which is large, so the page's opening (opening.ts) moves its tracks from the first
-// script without it.
+// A film's track and its value at a second. Apart from the planner (film.ts), which is large, so the page's opening
+// (opening.ts) moves its tracks from the first script without it.
 export const EASES = ['ease', 'linear', 'in', 'out', 'hold'] as const
 export type Ease = typeof EASES[number]
 
 export interface FilmTrack {
   key: string
-  // What the key belongs to: the scene's settings, the film's own pace, the dark laid over its picture, or
-  // a caption's or a shape's own numbers
+  // 'speed': the film's pace; 'fade': the dark laid over its picture; 'caption': a caption's or a shape's own numbers
   target: 'settings' | 'speed' | 'fade' | 'caption'
   // A colour moves channel by channel
   color: boolean
-  // A switch: its values are 0 and 1, and it flips at a key's second instead of moving towards it
+  // A switch: 0 or 1, flips at a key's second instead of moving towards it
   toggle: boolean
-  // A shape of the field as written (shapeA, shapeB): its values are places in this list, and it switches at
-  // a key's second as a switch flips
+  // shapeA, shapeB as written: values index this list, switched as a toggle
   words?: string[]
-  // A choice (titleEntrance): its values are places in the setting's list of options, and it switches at a
-  // key's second as a switch flips
+  // A choice (titleEntrance): values index the setting's options, switched as a toggle
   choice?: boolean
   times: number[]
   values: number[]
   // How the value arrives at each key from the one before
   eases: Ease[]
-  // A camera's key glides: the speed it passes each key at, in units a second (glideSlopes); absent for
-  // every other key, whose "ease" starts and ends each move at rest
+  // A camera key's glide: its speed at each key, units a second (glideSlopes). Absent for other keys, whose "ease"
+  // starts and ends each move at rest
   slopes?: number[]
-  // A track that repeats: after its last key it plays its last `every` seconds again and again, to the
-  // film's end (trackValue folds the time); absent for a track that holds its last value
+  // Seconds: after its last key the track plays its last `every` seconds again and again to the film's end; absent, it
+  // holds the last value
   every?: number
 }
 
@@ -44,9 +40,9 @@ function mixColor (from: number, to: number, share: number) {
   return (channel(16) << 16) | (channel(8) << 8) | channel(0)
 }
 
-// The film's second from which two tracks of one key differ: Infinity when they are the same, 0 when they
-// differ from the film's first second on. A key changes the way to it from the key before, and a track holds
-// its first key's value until that key, so a first key that only moved leaves the seconds before it alone
+// The second from which two tracks of one key differ: Infinity if they are the same, 0 if they differ from the film's
+// first second on. A key changes the way to it from the key before, and a track holds its first value until its first
+// key, so a first key that only moved leaves the seconds before it alone
 export function tracksPart (before: FilmTrack, after: FilmTrack) {
   if (before.toggle !== after.toggle || before.color !== after.color || before.choice !== after.choice || before.every !== after.every || (before.words === undefined) !== (after.words === undefined)) return 0
   const held = (track: FilmTrack, index: number) => track.words ? track.words[track.values[index]] : track.values[index]
@@ -62,8 +58,6 @@ export function tracksPart (before: FilmTrack, after: FilmTrack) {
 export function trackValue (track: FilmTrack, time: number) {
   const { times, values, eases, every } = track
   const last = times.length - 1
-  // After its last key a repeating track plays its round again: the time folds back into the round's
-  // seconds, the round's own start where a round ends
   if (every !== undefined && time > times[last]) time = times[last] - every + (time - times[last]) % every
   if (time <= times[0]) return values[0]
   if (time >= times[last]) return values[last]
@@ -79,8 +73,8 @@ export function trackValue (track: FilmTrack, time: number) {
   if (track.toggle) return time < times[next] ? values[next - 1] : values[next]
   const span = times[next] - times[next - 1]
   const along = span > 0 ? (time - times[next - 1]) / span : 1
-  // A camera's "ease": a cubic through the two keys at the speeds it passes them, or, from rest to rest,
-  // the quintic whose acceleration is 0 at both ends too, so the move neither jolts away nor lands with a bump
+  // A camera's "ease": a cubic Hermite at the speeds it passes the two keys; rest to rest, the quintic with zero
+  // acceleration at both ends too, so it neither jolts away nor lands with a bump
   if (track.slopes && eases[next] === 'ease') {
     const from = values[next - 1]
     const to = values[next]

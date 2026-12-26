@@ -4,7 +4,6 @@ import { defaultOf, shiftBetween } from '../../store/setting_changes'
 import { PLAIN_SETTING_NAMES, type SimulationSwitchKey } from '../../lib/simulation_specs'
 import { SettingsRow, SettingsSwitch } from './settings_section'
 
-// The one-line hint of each switch, as its row shows it wherever it stands: in its category and on the Bench
 const SWITCH_HINTS: Record<SimulationSwitchKey, string> = {
   fieldEnabled: 'The field of particles that flies at you',
   blackHoleFollowing: 'Hole follows the pointer; click to switch',
@@ -15,9 +14,8 @@ const SWITCH_HINTS: Record<SimulationSwitchKey, string> = {
   antialiasing: 'SMAA: smooths stepped edges; softens stars'
 }
 
-// A row bound to one switch, as SettingSlider is to a number: switching it re-renders this row and no other
-// (a click on the scene switches Follow Pointer). On its default it carries no mark; off it, the mark of the
-// way it went, on or off
+// Bound to one switch: switching it re-renders this row and no other (a click on the scene switches Follow Pointer).
+// Off its default it carries the mark of the way it went, on or off
 const SettingSwitch = memo(function SettingSwitch ({ field }: { field: SimulationSwitchKey }) {
   const on = useParticleStore(state => state[field])
   const initial = defaultOf(field) as boolean

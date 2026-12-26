@@ -1,24 +1,24 @@
-// The text of a near star's passes but its white face's (sun_glsl.ts): what the far ultraviolet and an eclipse show of it,
-// all of it by the one field of sun.ts. sun_pass.ts makes and draws them.
+// The text of a near star's passes but its white face's (sun_glsl.ts): what the far ultraviolet and an eclipse show of
+// it, all by the one field of sun.ts. sun_pass.ts makes and draws them.
 //
-// - The reach (sunReachFragment): the field at each place of the surface and whether its line comes back down or runs out
-//   past the source surface, a cube laid when the field changes. Coronal holes stand where it runs out.
-// - The skin (sunSkinFragment): the surface in one wavelength, a cube laid when the field or the wavelength changes: the
-//   network, the mottling drawn out along the field's way over the surface, the patches of the regions, bright points.
-// - The lines (sunLineFragment): field lines followed from their feet, a step a draw, each draw reading the last one's
-//   places: two arrays of textures take turns, so none is read while it is drawn. Laid when the field changes.
-// - The strands (sunStrandVertex): each line as a ribbon a hair wide whose light adds to the rest, since the corona is
-//   thin: loops, the fans over a spot, the plumes of the poles, an eclipse's rays. With them go the cool threads of the
-//   prominences, which shine past the limb in 304 and stand dark before the face as filaments in every line.
-// - The far picture (sunFarFragment): the skin, the corona's even glow summed along the ray, the strands, and the colours
-//   the observatory shows that wavelength in. Or the eclipse: the Moon, and the corona about it.
+// - The reach (sunReachFragment): the field at each place of the surface and whether its line comes back down or runs
+//   out past the source surface, a cube laid when the field changes. Coronal holes stand where it runs out.
+// - The skin (sunSkinFragment): the surface in one wavelength, a cube laid when the field or wavelength changes: the
+//   network, mottling drawn out along the field's way over the surface, the regions' patches, bright points.
+// - The lines (sunLineFragment): field lines followed from their feet, a step a draw, each reading the last one's
+//   places: two arrays of textures take turns, so none is read while drawn. Laid when the field changes.
+// - The strands (sunStrandVertex): each line a hair-wide ribbon whose light adds, the corona being thin: loops, the
+//   fans over a spot, the poles' plumes, an eclipse's rays. With them the prominences' cool threads, which shine past
+//   the limb in 304 and stand dark before the face as filaments in every line.
+// - The far picture (sunFarFragment): the skin, the corona's even glow summed along the ray and the strands, in the
+//   colours the observatory shows that wavelength in. Or the eclipse: the Moon and the corona about it.
 //
 // Simplifications (the operator's standing word, 09.12.2026, taken 26.12.2026):
-// - The gas is laid on the field, not worked out: how bright a line is, and over which part of it, is a chance's, its fall
-//   with the height a set one, and the skin is noise drawn out along the field. It holds for how such a star looks, at no
-//   setting for what one place of it does; nature's law is the gas's heat and flow along every line, a simulation of days.
-// - Prominences stand where chance puts them, not over the line where the field turns over: the picture is wrong where a
-//   region's own line is looked at closely. Nature's law would search that line on the reach's cube, a pass more a field.
+// - The gas is laid on the field, not worked out: a line's brightness and where it is lit are chance's, its fall with
+//   height a set one, and the skin is noise drawn out along the field. Holds for how such a star looks, at no setting
+//   for what one place of it does; nature's law is the gas's heat and flow along every line, a simulation of days.
+// - Prominences stand where chance puts them, not over the line where the field turns over: wrong where a region's own
+//   line is looked at closely. Nature's law would search that line on the reach's cube, a pass more per field.
 
 import { REGION_CHARGES, SUN_REGIONS } from './sun'
 import { SUN_CELLS_GLSL, SUN_FIELD_GLSL, SUN_VIEW_GLSL } from './sun_glsl'
@@ -31,7 +31,7 @@ export const SUN_SKIN = 1024
 /** Lines a side of their textures, and the places of each */
 export const SUN_LINES_SIDE = 128
 export const SUN_LINE_POINTS = 80
-/** The threads of the prominences, drawn after the lines: so many prominences of so many threads */
+/** Prominences, and threads of each, drawn after the lines */
 export const SUN_PROMINENCES = 9
 export const PROMINENCE_THREADS = 150
 
@@ -56,7 +56,7 @@ const FACE_GLSL = `
   }
 `
 
-// One step along the field: the line's own way, by the midpoint, as long as the field is even there
+// A midpoint step along the field's line, as long as the field is even there
 const STEP_GLSL = `
   vec3 followed (vec3 at, float side) {
     float high = length(at) - 1.0;
@@ -108,8 +108,8 @@ ${SUPERNOVA_NOISE_GLSL}
 ${SUN_CELLS_GLSL}
   vec4 grainAt (vec3 p, float level) { return textureLod(u_sunNoise, p + 0.13 * u_sunMore_seed, level); }
 
-  // The way threads lie at a place: along the field over the surface where a region's is strong, elsewhere along the
-  // small fields of the network, which turn from one cell to the next
+  // The way threads lie: along the field over the surface where a region's is strong, else along the network's small
+  // fields, turning from cell to cell
   vec3 lie (vec3 at) {
     vec3 b = textureLod(u_sunReach, at, 0.0).xyz;
     vec3 way = 1.6 * b / (length(b) + 14.0) + 3.4 * (grainAt(at * 1.9, 2.0).xyw - 0.5);
@@ -117,8 +117,8 @@ ${SUN_CELLS_GLSL}
     return way / max(length(way), 1e-3);
   }
 
-  // The small regions of the quiet star, a few hundred over it, each two knots of light with an arc or two between, its
-  // strength a chance: most hardly seen, one in ten bright
+  // The quiet star's small regions, a few hundred: two knots of light with an arc or two between, strength by chance,
+  // most hardly seen, one in ten bright
   float smallRegions (vec3 at) {
     vec3 p = at * 6.4;
     ivec3 base = ivec3(floor(p));
@@ -135,7 +135,6 @@ ${SUN_CELLS_GLSL}
       vec2 q = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * vec2(dot(off, east), dot(off, north)) / wide;
       if (dot(q, q) > 9.0) continue;
       float strong = 0.06 + 0.85 * pow(a.w, 4.0);
-      // Knots at both ends, unequal, and arcs that bow to one side
       float knots = exp(-7.0 * dot(q - vec2(0.9, 0.0), q - vec2(0.9, 0.0))) + (0.3 + 0.6 * b.z) * exp(-9.0 * dot(q + vec2(0.9, 0.0), q + vec2(0.9, 0.0)));
       float bow = 1.0 - q.x * q.x, arcs = 0.0;
       for (int i = 0; i < 3; i++) {
@@ -153,8 +152,8 @@ ${SUN_CELLS_GLSL}
     float gauss = length(textureLod(u_sunReach, normalize(at + 0.018 * (grainAt(at * 6.1, 1.0).xyw - 0.5)), 0.5).xyz);
     // Noise at three sizes, each drawn out along the threads' way: its mean along a stretch of a line through the place
     float fine = 0.0, middle = 0.0, broad = 0.0, phase = 0.0, all = 0.0;
-    // The hot corona's streaks are long, the threads of the carpet and the network short, each longer in some places. None
-    // is shorter than three grains of the noise, whose own lattice would show as beads
+    // Long streaks for the hot corona, short threads for the carpet and network, longer in places; none under three
+    // grains of the noise, or its lattice shows as beads
     float longer = (u_sunLine_seen > 1.5 && u_sunLine_seen < 2.5 ? 0.0016 : 0.00062) * mix(1.0, 2.8, smoothstep(0.35, 0.68, grainAt(at * 1.6 + 0.9, 1.0).x));
     for (int side = -1; side <= 1; side += 2) {
       vec3 p = at;
@@ -205,8 +204,8 @@ ${SUN_CELLS_GLSL}
       light = mix(light, 0.030 + 0.07 * middle + 0.05 * fine, open * min(u_sunLine_holes, 1.0));
       light += 0.20 * point_ * smoothstep(0.42, 0.66, grainAt(at * 1.3 + 0.7, 0.0).x) + 0.48 * smallRegions(at);
     } else {
-      // Helium at fifty thousand: the network of the chromosphere, bright grains along the edges of cells
-      // Cells thirty thousand kilometers wide, a day old each, flows from whose middles sweep the field to their borders
+      // Helium at fifty thousand: the chromosphere's network, bright grains along the edges of cells thirty thousand
+      // kilometres wide, a day old each, whose flows from the middles sweep the field to the borders
       vec3 swept = at / 0.043 + 1.5 * (grainAt(at * 3.3, 1.0).xyw - 0.5) + 0.7 * (grainAt(at * 9.0, 0.5).xyw - 0.5);
       Cells cell = cellsAt(swept, 0.5, uint(u_sunMore_seed) + 59u, 4.0, 2.0);
       float border = smoothstep(0.86, 0.46, cell.leads) * smoothstep(0.34, 0.62, grainAt(at * 2.6 + 0.15, 0.5).x + 0.35 * (cell.lit - 0.5) + 0.18 * smoothstep(2.0, 40.0, gauss));
@@ -242,7 +241,7 @@ ${SUN_VIEW_GLSL}
 ${SUN_FIELD_GLSL}
 ${SUPERNOVA_NOISE_GLSL}
 ${STEP_GLSL}
-  // Two bells across a way
+  // Box-Muller
   vec2 bells (vec2 even) { return sqrt(-2.0 * log(max(even.x, 1e-6))) * vec2(cos(6.2831853 * even.y), sin(6.2831853 * even.y)); }
   void main () {
     ivec2 at = ivec2(gl_FragCoord.xy);
@@ -311,8 +310,8 @@ ${SUPERNOVA_NOISE_GLSL}
     ivec3 at = ivec3(id % ${SUN_LINES_SIDE}, id / ${SUN_LINES_SIDE}, point / 2);
     return (point & 1) == 0 ? texelFetch(u_sunEven, at, 0) : texelFetch(u_sunOdd, at, 0);
   }
-  // A line's place high up in an eclipse: the mean over its neighbours. At the source surface the field turns to the radial at
-  // once where it is weakest, as no wind turns it, and a streamer's points would each show a corner there
+  // A line's place, high up in an eclipse the mean over its neighbours: at the source surface the field turns radial at
+  // once where weakest, as no wind turns it, and a streamer's points would each show a corner there
   vec3 eased (int point) {
     vec3 at = placeAt(point).xyz;
     float share = u_sunLine_seen > 3.5 ? smoothstep(1.35, 2.1, length(at)) : 0.0;
@@ -324,8 +323,8 @@ ${SUPERNOVA_NOISE_GLSL}
   }
   vec3 seenFrom (vec3 star) { return vec3(dot(star, u_sunRight), dot(star, u_sunUp), dot(star, u_sunToward)); }
 
-  // A thread of a prominence: gas held up along a line of the surface where the field turns over, most of it lying along that
-  // line, some of it running down to the surface in barbs
+  // A thread of a prominence: gas held along a line of the surface, most of it lying along the line, some running down
+  // to the surface in barbs
   vec3 heldGas (int which, float along, out float light) {
     int group = which / ${PROMINENCE_THREADS};
     uint salt = uint(u_sunMore_seed) + 920u;
@@ -378,7 +377,7 @@ ${SUPERNOVA_NOISE_GLSL}
       ahead = heldGas(which, along + 0.02, unused);
       behind = here;
       v_light = light;
-      // Seven in ten are soft and broad, the gas between the fine ones
+      // More than half are soft and broad, the gas between the fine ones
       float soft = step(0.45, fract(float(which) * 0.618034));
       wide = mix(0.0013, 0.0042, soft);
       v_light *= mix(0.80, 0.30, soft);
@@ -402,22 +401,22 @@ ${SUPERNOVA_NOISE_GLSL}
       float beat = 0.55 + 0.45 * sin(FULL * (own.x + u_sunStar_lives * (0.05 + 0.07 * own.y)));
       float light;
       if (u_sunLine_seen > 3.5) {
-        // An eclipse: light scattered by electrons, whose number falls with the height as Baumbach and Allen found it, many
-        // times fewer on the lines that run out than under those that close
+        // An eclipse: light scattered by electrons, their number falling with height as Baumbach and Allen found, many
+        // times fewer on lines that run out than under those that close
         float r = 1.0 + high;
         light = (1.55 / pow(r, 6.0) + 2.99 / pow(r, 16.0)) / 4.576;
-        // A line that had to bend far to get out skirts a streamer, and holds most of the open corona's gas
+        // A line that bent far to get out skirts a streamer and holds most of the open corona's gas
         float bent = 1.0 - dot(normalize(foot.xyz), normalize(end.xyz));
-        // The slow wind's share of the gas, which thins the least: a hole has a fifth of what stands about a streamer
+        // The slow wind's share of the gas, which thins the least: most on the open lines that skirt a streamer (edge,
+        // 1.25), little in a hole (0.10), between the two on the closed gas (down, 0.5)
         float edge = smoothstep(0.02, 0.30, bent);
         light += 0.0079 / pow(r, 1.5) * mix(mix(0.10, 1.25, edge), 0.5, down);
         light *= mix(0.45 + 1.2 * edge * smoothstep(0.95, 0.45, bent), 0.42, down);
         light *= (0.12 + 1.9 * pow(own.z, 3.0)) * (0.22 + 1.5 * smoothstep(0.42, 0.62, textureLod(u_sunNoise, foot.xyz * 1.9 + 0.4, 0.0).x)) * (region ? mix(1.0, 0.25, down) : 1.0);
-        // Most of them broad and soft, some fine
-        // The closed gas under a streamer is even, the open one all rays
+        // Most broad and soft, some fine; the closed gas under a streamer is even, the open one all rays
         float fan = 0.0036 + 0.030 * pow(more.y, 3.0) + 0.030 * edge * more.z * more.z;
         fan = mix(fan, 0.030 + 0.070 * more.y, down);
-        // Its gas spreads as it goes: from half a radius up a ray widens, and past two radii out it is one with its neighbours
+        // A ray's gas spreads: it widens from half a radius up, and past two radii out is one with its neighbours
         fan = mix(fan, max(fan, 0.020 + 0.022 * more.z), (1.0 - down) * smoothstep(0.45, 1.5, high));
         wide = fan * (1.0 + 1.5 * high) * (0.7 + 0.6 * own.w);
         light *= 0.0050 / fan;
@@ -462,8 +461,8 @@ ${SUPERNOVA_NOISE_GLSL}
     vec3 seen = seenFrom(here), stretch = seenFrom(ahead) - seenFrom(behind);
     vec2 run = stretch.xy;
     float flat_ = max(length(run), 1e-6);
-    // A stretch seen aslant holds the light of its whole length. Seen end on it has no way across the picture to be a
-    // ribbon along: there it goes out, and the stretches on both sides cover its place
+    // A stretch seen aslant holds its whole length's light; seen end on it has no way across the picture to be a ribbon
+    // along: it goes out, its neighbours covering its place
     float slant = flat_ / max(length(stretch), 1e-6);
     v_light *= min(1.0 / max(slant, 0.1), 3.2 * slant);
     vec2 across = vec2(-run.y, run.x) / flat_;
@@ -476,7 +475,7 @@ ${SUPERNOVA_NOISE_GLSL}
   }
 `
 
-// A strand's light goes into red, a cool thread's gas into green where it stands before the face and into blue past the limb
+// Red: a strand's light; green, blue: a cool thread's, before the face and past the limb
 export const sunStrandFragment = `#version 300 es
   precision highp float;
   in vec3 v_seen;
@@ -521,8 +520,8 @@ ${declareRows(SUN_FAR_ROWS)}
     return warm;
   }
 
-  // The even glow along the ray past "at", from the near side of the star or from behind it: gas thinning by the height,
-  // more of it over regions, little over holes. What of it the threads do not draw one by one
+  // The even glow along the ray past "at", near side or behind: gas thinning with height, more over regions, little
+  // over holes; what the threads do not draw one by one
   float haze (vec2 at, float missSq) {
     // Helium's cool gas lies lower than the hot corona
     float height = u_sunGlow_height * (u_sunLine_seen > 2.5 ? 0.5 : 1.0);
@@ -548,8 +547,8 @@ ${declareRows(SUN_FAR_ROWS)}
   }
 
   vec4 glowAt (vec2 at, float level) { return textureLod(u_sunGlowing, vec3(at / u_sunTarget, 0.0), level); }
-  // The strands' light smoothed over a wide bell, with no trace of the smaller levels' texels: an eclipse's alone, for
-  // which those levels are made
+  // The strands' light under a wide bell, with no trace of the smaller mip levels' texels. An eclipse's alone: the
+  // levels are made for it
   float smoothed (vec2 at, float level) {
     float sum = 0.0, wide = exp2(level) * 0.75;
     for (int i = 0; i < 12; i++) {
@@ -567,11 +566,11 @@ ${declareRows(SUN_FAR_ROWS)}
     float broad = max(smoothed(place, level), 1e-6);
     float sharp = glowAt(place, 0.0).r;
     float ray = sharp / broad;
-    // An eclipse's picture is many exposures laid together, each part against the light about it: the corona's fall over a
-    // thousandfold is brought into one frame, and the rays stand out of it
+    // An eclipse's picture is many exposures laid together, each part against the light about it, so the corona's
+    // thousandfold fall fits one frame and the rays stand out
     float level_ = pow(broad, 1.0 / (3.0 * u_sunShow_range));
     float v = level_ * (1.0 + u_sunShow_rays * 0.34 * (ray - 1.0) / (1.0 + 0.45 * abs(ray - 1.0)));
-    // What stays of the rays far out is a ripple across them, waves of denser gas a few hundredths of a radius long
+    // Far out the rays keep a ripple across them: waves of denser gas a few hundredths of a radius long
     if (miss > 1.1) {
       vec2 way = at / miss;
       float bent = textureLod(u_sunNoise, vec3(way * 0.6, 0.35 * miss), 1.0).x - 0.5;
@@ -592,7 +591,7 @@ ${declareRows(SUN_FAR_ROWS)}
     float cover = smoothstep(moon + pixel, moon - pixel, miss);
     if (cover > 0.0) {
       float high = sqrt(max(1.0 - at.x * at.x / (moon * moon) - at.y * at.y / (moon * moon), 0.0));
-      // Its seas and craters in the Earth's light, no face of a map's but one of their kind
+      // The Moon's seas and craters: noise of their kind, not a map's
       vec3 p = vec3(at / moon, high);
       float seas = smoothstep(0.40, 0.62, textureLod(u_sunNoise, p * 0.26 + vec3(0.13, 0.62, 0.35), 0.8).x + 0.10 * (textureLod(u_sunNoise, p * 1.4, 0.0).x - 0.5));
       float pits = textureLod(u_sunNoise, p * 1.9 + 0.5, 0.0).w - 0.5, bright = smoothstep(0.80, 0.95, textureLod(u_sunNoise, p * 1.1 + 0.2, 0.0).w);
@@ -645,7 +644,7 @@ ${declareRows(SUN_FAR_ROWS)}
         skin /= 7.0;
       }
       float v = skin.r / 0.8;
-      // It is alive: light runs along the threads
+      // Light runs along the threads
       v *= 1.0 + 0.16 * sin(6.2831853 * (3.0 * skin.g + 0.13 * u_sunStar_lives));
       light = pow(max(v, 0.0), BEND);
       // Thin gas over the face adds up toward the limb, evenly to its very edge, where the glow past it takes over
@@ -656,7 +655,7 @@ ${declareRows(SUN_FAR_ROWS)}
     float shown_ = 1.0;
     float over = u_sunLine_seen < 1.5 ? 0.066 : (u_sunLine_seen < 2.5 ? 0.105 : 0.015);
     light += over * glow;
-    // Past the level the plate is shown from a faint strand is lost with the glow, a bright loop is not
+    // A faint strand under the plate's level is lost with the glow, a bright loop is not
     if (u_sunLine_seen > 1.5 && u_sunLine_seen < 2.5) shown_ = mix(1.0, max(smoothstep(0.03, 0.12, over * glow), smoothstep(0.10, 0.35, strands.r)), 1.0 - cover);
     light += (u_sunLine_seen > 2.5 ? 0.06 : (u_sunLine_seen > 1.5 ? 0.27 : 1.0)) * u_sunGlow_loops * strands.r * shown_;
     if (u_sunLine_seen > 2.5) light += u_sunLine_cool * 0.42 * (1.0 - exp(-1.3 * strands.b));

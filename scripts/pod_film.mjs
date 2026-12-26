@@ -1,18 +1,21 @@
-// A film rendered on several pods at once and joined here: a reel is cut where one clip follows another by a cut, each
-// part goes to the next free pod (pod.mjs) and comes back while it is encoded, and ffmpeg joins them without encoding
-// the picture again. A dissolve or a black between two clips keeps them in one part, and a film with no cut is one part.
+// A film rendered on several pods at once and joined here: a reel is split at its cuts, each part goes to the next free
+// pod (pod.mjs) and comes back as it encodes, ffmpeg joins them without re-encoding the picture. A dissolve or black
+// between two clips keeps them in one part; no cut, one part.
 //
 //   node scripts/pod_film.mjs <film or reel> <out.mp4> [--pods <pod>,<pod>,...] [--at-once 4] [--audio <file>] [--scale 2] [--quality medium]
 //
-// Run it from the root of the checkout whose page draws the film, the pods up (`pod.mjs up <pod> --encoder`). Every pod
-// that is up takes part unless --pods names them; a part for a shared pod goes to whichever of those has a place
-// (pod_queue.mjs), and takes turns at its card with the other threads' work. A pod draws --at-once parts side by side, since one film keeps a card
-// a quarter to a half busy: it waits for its page's one thread. The film it_wakes in 4K, 6 894 frames in four parts:
+// Run from the root of the checkout whose page draws the film, the pods up (`pod.mjs up <pod> --encoder`).
+// - Every pod that is up takes part unless --pods names them. A shared pod's part goes to whichever of those has a
+//   place (pod_queue.mjs), taking turns at its card with other threads' work.
+// - A pod draws --at-once parts side by side: one film keeps a card a quarter to a half busy, waiting on its page's one
+//   thread. The film it_wakes in 4K, 6 894 frames in four parts:
 //   RTX PRO 6000 Blackwell, $2.69/h     177 s, its four parts side by side; 114 s were the render, the rest its way here
 //   RTX 3090 and RTX A4000, $0.47/h     480 s, one part at a time on each (19 to 28 frames a second, and 7 to 11)
-// A card for models alone (H100, H200, A100) has no encoder and little that draws. --scale 2 is the same picture at twice the pixels, 4K of a film made at 1080p: a film
-// given a larger width and height instead draws its strokes and stars, told in pixels, that much finer. The sound stays
-// here and is laid under the whole. ffmpeg is the film server's: SPACE_FFMPEG, ~/.space-film, or the PATH.
+// - A card for models alone (H100, H200, A100) has no encoder and little that draws.
+// - --scale 2 is the same picture at twice the pixels, 4K of a 1080p film. A larger width and height in the film
+//   instead draws its strokes and stars, told in pixels, that much finer.
+// - Sound stays here, laid under the whole.
+// - ffmpeg is the film server's: SPACE_FFMPEG, ~/.space-film or the PATH.
 import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -60,8 +63,6 @@ if (pods.length === 0) {
   process.exit(3)
 }
 
-// ---- The parts ----
-
 const isJson = film.endsWith('.json')
 const whole = isJson ? JSON.parse(fs.readFileSync(film, 'utf8')) : null
 if (named.scale && !isJson) throw new Error('--scale is laid on a JSON film or reel; a script says its own')
@@ -71,7 +72,7 @@ fs.rmSync(folder, { recursive: true, force: true })
 fs.mkdirSync(folder, { recursive: true })
 const parts = []
 if (whole?.clips) {
-  // A cut is a clip with no transition: the frames on its two sides know nothing of each other
+  // Frames on the two sides of a cut know nothing of each other
   const { clips, ...rest } = whole
   let part = []
   const close = () => parts.push({ ...rest, clips: part })
@@ -96,10 +97,8 @@ const jobs = parts.map((part, index) => {
 const total = jobs.reduce((sum, job) => sum + job.seconds, 0)
 console.log(`${film}: ${total.toFixed(1)} s in ${jobs.length} part${jobs.length === 1 ? '' : 's'} (${jobs.map(job => job.seconds.toFixed(1)).join(', ')} s) on ${pods.join(', ')}`)
 
-// ---- The render ----
-
-// The longest first, each to the next pod that is free. A pod that failed a part takes no more of them, since it may be
-// gone, and the part goes to another
+// Longest first, each to the next free pod. A pod that failed a part may be gone: it takes no more, and the part goes
+// to another
 const began = Date.now()
 const since = from => ((Date.now() - from) / 1000).toFixed(0)
 const waiting = [...jobs].sort((a, b) => b.seconds - a.seconds)
@@ -110,13 +109,13 @@ const pod = (...args) => new Promise(resolve => {
   for (const pipe of [child.stdout, child.stderr]) pipe.on('data', bytes => { said += bytes })
   child.once('close', code => resolve({ code, said }))
 })
-// Sends to one pod go one after another: each is a commit of the whole tree, and the first brings a pod all the others need.
+// One send at a time to a pod: each is a commit of the whole tree, and the first brings the pod all the others need.
 // The shared pods are one line, whose wait holds up no other pod's
 const sends = new Map()
 async function render (name, job) {
   const asked = Date.now()
   // Detached, a part has a folder of its own there; on a pod of this film's own SPACE_TURN_HELD lets it draw beside the
-  // others, with no turn between them
+  // others with no turn between them
   const line = isShared(name) ? 'shared' : name
   const sent = (sends.get(line) ?? Promise.resolve()).then(() => pod('run', '--pod', name, '--detach', '--', ...(isShared(name) ? [] : ['env', 'SPACE_TURN_HELD=1']), 'node', SPACE, 'render', job.source, job.out, named.quality ?? 'medium'))
   sends.set(line, sent)
@@ -146,8 +145,6 @@ if (waiting.length > 0) {
   console.error(`pod_film: ${waiting.map(job => `part ${job.index + 1}`).join(', ')} did not come; what the pods said is in ${folder}`)
   process.exit(1)
 }
-
-// ---- The join ----
 
 fs.writeFileSync(`${folder}/parts.txt`, jobs.map(job => `file '${path.basename(job.out)}'`).join('\n'))
 fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true })

@@ -1,7 +1,7 @@
-// The table of a neutron star's twisted magnetosphere (magnetosphere.ts), as the page and a film's render read
-// it: a chunk of its own (magnetosphere_table.ts), fetched the first time a twisted star is shown, or before a
-// film's first frame, and handed to the scene (scene.setMagnetosphere), as a planet's map is. The scene reads no
-// network, and the page's first script carries none of it.
+// Reads the table of a neutron star's twisted magnetosphere (magnetosphere.ts) for the page and a film's render: a
+// chunk of its own (magnetosphere_table.ts), fetched the first time a twisted star is shown, or before a film's first
+// frame, and handed to the scene (scene.setMagnetosphere), as a planet's map is. The scene reads no network, and the
+// page's first script carries none of it.
 
 import { decodeMagnetosphere, type Magnetosphere } from './magnetosphere'
 import type { SimulationSettings } from './simulation_presets'

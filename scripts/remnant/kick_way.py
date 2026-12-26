@@ -57,22 +57,22 @@ import warnings
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# The folder's own module, which python -I leaves off the path
+# python -I leaves the script's folder off the path
 sys.path.insert(0, HERE)
 import stretch  # noqa: E402
 
 OUT = os.path.join(HERE, 'kick_way.json')
 TURN = os.path.join(HERE, 'turn.json')
 C_KM_S = 299792.458
-# The wave's samples, in M about the peak of its whole amplitude
+# In M about the peak of the whole amplitude
 START, END, STEP = -3000.0, 130.0, 0.1
-# arg(h_33 e^{3 i phi}) of a pair whose line from the lighter to the heavier stands at the phase phi
+# arg(h_33 e^{3 i phi}), phi the phase of the line from the lighter to the heavier
 HALF_TURN_33 = -math.pi / 2
-# The grid's ends in q, the fit's share of the scene's kick beginning at the first (REMNANT_TRAINED) and the wave's
-# model trained to the second, and its nodes between, even in ln q
+# Grid in q: the fit's share of the scene's kick begins at Q_FROM (REMNANT_TRAINED), the wave's model is trained to
+# Q_TO; nodes even in ln q
 Q_FROM, Q_TO, Q_NODES = 4.0, 8.0, 6
 
-# The models, loaded once and shared by the workers
+# Loaded once, before the Pool forks, so the workers share them
 wave = None
 remnant = None
 
@@ -189,8 +189,8 @@ def check (args):
         print(f'{name}, {args.pairs} pairs of q {q_from} to {q_to}: the wave\'s kick {np.sqrt(np.mean(np.square(apart))):.1f} km/s from it (rms; {max(apart):.1f} at most), its own error estimate {np.sqrt(np.mean(np.square(errors))):.1f} (rms); '
               f'{max(turned):.1f} degrees at most where it kicks at over 50 km/s ({len(turned)} pairs)', flush=True)
     print('without spin, the kick against the line as they meet: ' + ', '.join(f'q {q}: {said(complex(*as_met((q, 0, 0))))}' for q in (1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10)))
-    # Past the grid the scene has the kick at its last node fall as the masses' part of the fit (Gonzalez et al.
-    # 2007): held here to the wave's model where it extrapolates, at q = 10
+    # Past the grid the scene lets the last node's kick fall as the masses' part of the fit (Gonzalez et al. 2007):
+    # checked against the wave's model extrapolating to q = 10
     masses = lambda q: (q / (1 + q) ** 2) ** 2 * (q - 1) / (q + 1) * (1 - 0.93 * q / (1 + q) ** 2)
     off = []
     for heavy, light in ((0, 0), (-0.8, -0.8), (-0.8, 0.8), (-0.4, 0), (0.4, 0), (0.8, -0.8), (0.8, 0.8)):
@@ -209,14 +209,12 @@ def grid (args):
     ratios = [round(math.exp(math.log(Q_FROM) + (math.log(Q_TO) - math.log(Q_FROM)) * node / (Q_NODES - 1)), 6) for node in range(Q_NODES)]
     heavies, lights = spins['chi1'], spins['chi2']
     nodes = [(q, heavy, light) for q in ratios for heavy in heavies for light in lights]
-    # Pairs off the nodes: sixteen of the range the wave's model is trained in, eight past its spins
     rng = np.random.default_rng(28)
     pairs = [(float(rng.uniform(Q_FROM, Q_TO)), float(rng.uniform(-0.8, 0.8)), float(rng.uniform(-0.8, 0.8))) for _ in range(16)]
     for index in range(8):
         past = lambda: float(rng.uniform(0.8, 0.998) * rng.choice([-1, 1]))
         within = lambda: float(rng.uniform(-0.8, 0.8))
         pairs.append((float(rng.uniform(Q_FROM, Q_TO)), past() if index % 3 != 1 else within(), past() if index % 3 != 0 else within()))
-    # The models are loaded: the workers share them
     with Pool(min(args.workers, 3)) as pool:
         kicks = pool.map(as_met, nodes + pairs, chunksize=8)
     table = {'q': ratios, 'chi1': heavies, 'chi2': lights, 'kick': np.array(kicks[:len(nodes)]).reshape(len(ratios), len(heavies), len(lights), 2).tolist()}

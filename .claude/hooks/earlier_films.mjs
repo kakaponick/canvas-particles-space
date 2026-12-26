@@ -1,24 +1,20 @@
-// Holds the rule "Earlier films" of CLAUDE.md: the scene is built for the film made next, and no change
-// keeps, guards or prices the picture a film had before. Claude Code runs this as a hook
-// (.claude/settings.json) and it reads the event on stdin:
-// - Stop, SubagentStop: the answer an agent is about to end on. One that counts earlier films as a cost, or
-//   offers to hold the old look behind a flag or a preset, is sent back once to be said again.
-// - PreToolUse of Write and Edit: the text going into a file, so a rule, a comment or a check that keeps
-//   earlier films' bytes does not come back. Files of this folder are let through: they hold the patterns.
+// Holds "Earlier films" of CLAUDE.md: no change keeps, guards or prices the picture a film had before. A hook of Claude
+// Code (.claude/settings.json), the event on stdin:
+// - Stop, SubagentStop: an answer that counts earlier films as a cost, or offers to hold the old look behind a flag or
+//   a preset, is sent back once to be said again. Words in backticks, a code block or a quote line are not read there:
+//   that is how to quote them.
+// - PreToolUse of Write and Edit: the text going into a file. Files of this folder pass: they hold the patterns.
 // - PreToolUse of Bash: the message of a git commit.
-// Words inside backticks, a code block or a quote line are not read in an answer, which is how such words
-// are quoted. Any failure of the hook itself lets the event through.
 //
-// `node .claude/hooks/earlier_films.mjs --check <file>...` prints what it finds in files, one line each,
-// and exits 1 when it found something: the check for a change to the patterns.
+// `node .claude/hooks/earlier_films.mjs --check <file>...` prints what it finds, one line each, and exits 1 when it
+// found something: the check for a change to the patterns.
 import { readFileSync } from 'node:fs'
 
 const RU = '[а-яёa-z-]*'
 // Anything up to the end of the sentence; the dot of a file name is not one
 const GAP = '(?:[^.\\n]|\\.(?=\\S))'
 
-// Each pattern is one way of keeping or pricing an earlier look. Russian is what the answers are written in,
-// English what the rules, the comments and the commits are
+// One way of keeping or pricing an earlier look each. Russian for answers, English for rules, comments and commits
 const PATTERNS = [
   // «меняет вид существующих 3D-фильмов»
   new RegExp(`(меня|измен|сдвин|сдвиг|перерис|слома|затрон|поплыв)${RU}\\s+(вид|облик|картинк${RU}|байт${RU}|кадр${RU})\\s+(всех\\s+)?(существующ|прежн|стар|готов|снят|опубликованн)${RU}\\s+(3d-)?(фильм|ролик)`, 'iu'),
@@ -41,10 +37,9 @@ const PATTERNS = [
   /\bbackwards?[- ]compat\w*[^.\n]{0,60}\bfilms?\b/i
 ]
 
-// A sentence wrapped over lines is one line again; an empty line still parts two paragraphs
+// Patterns stop at a newline: wrapped lines are joined, paragraphs stay apart
 const unwrap = text => text.replace(/\r/g, '').split(/\n\s*\n/).map(part => part.replace(/\s*\n\s*/g, ' ')).join('\n')
 
-// An answer without what it quotes: code blocks, words in backticks, quote lines
 const unquoted = text => text.replace(/\r/g, '').replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ').replace(/^\s*>.*$/gm, ' ')
 
 export function findEarlierLook (text) {
@@ -78,7 +73,7 @@ function lastAnswer (input) {
 function judge (input) {
   const event = input.hook_event_name
   if (event === 'Stop' || event === 'SubagentStop') {
-    // Sent back once already: the second answer stands, so a false alarm costs one turn and no more
+    // Once sent back, the second answer stands: a false alarm costs one turn
     if (input.stop_hook_active) return null
     const found = findEarlierLook(unquoted(lastAnswer(input)))
     if (found.length === 0) return null

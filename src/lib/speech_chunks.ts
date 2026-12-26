@@ -1,8 +1,8 @@
-// The narration's words cut into subtitles: pieces of a line a viewer takes in at a glance, a few lines of a
-// few dozen letters at most, broken where speech breaks (a sentence's end, a comma, a pause) and never after a
-// word that leans on the next one. A film's subtitles (planSubtitles in film.ts) and the SRT and VTT the
-// narration's script writes (scripts/voice.mjs) are both cut here, so the two break a line at the same words.
-// It imports nothing and uses only types Node strips, so voice.mjs imports this very file.
+// The narration's words cut into subtitles: a few short lines a viewer takes in at a glance, broken where speech breaks
+// (a sentence's end, a comma, a pause), seldom after a word that leans on the next.
+// - A film's subtitles (planSubtitles in film.ts) and the narration script's SRT and VTT (scripts/voice.mjs) are both
+//   cut here, so both break at the same words.
+// - It imports nothing and uses only types Node strips, so voice.mjs imports this very file.
 
 // A word as it is said: its text as the line writes it, and the seconds it starts and ends at
 export interface SpokenWord {
@@ -25,9 +25,9 @@ export interface ChunkRoom {
   lines: number
 }
 
-// How a subtitle meets the voice: it comes this much before its first word, stays this much after its last
-// one when silence follows, bridges a silence shorter than `bridge` to the next one so the words do not
-// blink off and on, and stays on at least `least` seconds while the next one leaves room
+// How a subtitle meets the voice: lead, before its first word; hold, after its last when silence follows; bridge, a
+// shorter silence to the next is bridged so the words do not blink; least, seconds on screen at least, while the next
+// leaves room
 export interface ChunkTiming {
   lead: number
   hold: number
@@ -39,12 +39,11 @@ export const CHUNK_TIMING: ChunkTiming = { lead: 0.1, hold: 0.5, bridge: 0.8, le
 // The room the platforms' own subtitles keep to: two lines of 42 letters (the broadcasters' rule)
 export const PLATFORM_ROOM: ChunkRoom = { chars: 42, lines: 2 }
 
-// Signs that close a sentence or a clause, with the quotes and brackets that may follow them
 const SENTENCE_END = /[.!?…]["'»”’)\]]*$/
 const CLAUSE_END = /[,;:]["'»”’)\]]*$|^[—–-]$/
-// Words a subtitle or a line should not end on, since they lean on the word after them (prepositions,
-// conjunctions, articles, a negation, a word of degree: "так | сильно"), unless a sign closes them ("Это так."),
-// and words it should not start with, since they lean on the one before
+// Words not to end a subtitle or a line on, since they lean on the next (prepositions, conjunctions, articles, a
+// negation, a word of degree: "так | сильно"), unless a sign closes them ("Это так."); and words not to start one with,
+// since they lean on the previous
 const LEANS_ON_NEXT = new Set([
   'a', 'an', 'the', 'of', 'to', 'in', 'on', 'at', 'by', 'for', 'with', 'from', 'into', 'onto', 'and', 'or', 'but', 'nor', 'as',
   'if', 'that', 'than', 'not', 'no', 'my', 'your', 'our', 'their', 'his', 'her', 'its', 'this', 'these', 'those',
@@ -55,7 +54,6 @@ const LEANS_ON_NEXT = new Set([
   'так', 'такой', 'такая', 'такое', 'такие', 'очень', 'слишком', 'совсем', 'самый', 'самая', 'самое', 'самые', 'более', 'менее'
 ])
 const LEANS_ON_LAST = new Set(['же', 'ж', 'бы', 'б', 'ли', 'ль', 'то'])
-// A word a sign of a sentence's or a clause's end closes leans on nothing after it
 const CLOSED = /[.!?…,;:]["'»”’)\]]*$/
 const bare = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}'-]+/gu, '')
 const width = (words: SpokenWord[], from: number, to: number) => {
@@ -64,8 +62,6 @@ const width = (words: SpokenWord[], from: number, to: number) => {
   return letters
 }
 
-// What a break after word `at` costs: nothing at a sentence's end or the line's end, little at a clause's end
-// or in a pause of the voice, much after a word that leans on the next one or before one that leans back
 function breakCost (words: SpokenWord[], at: number) {
   if (at === words.length - 1) return 0
   const word = words[at].text
@@ -78,14 +74,13 @@ function breakCost (words: SpokenWord[], at: number) {
   return cost
 }
 
-// The lines a run of words is shown in: one when it fits, else the break that evens the lines out at the
-// cheapest place. Null when it cannot fit the room (one word wider than a line still goes alone)
+// A run of words' lines, as their first words' indices: one when it fits, else the cheapest break that evens them. Null
+// when it cannot fit the room (one word wider than a line still goes alone)
 function layLines (words: SpokenWord[], from: number, to: number, room: ChunkRoom): number[] | null {
   if (width(words, from, to) <= room.chars || to - from === 1) return [from]
   if (room.lines < 2) return null
   let best: number[] | null = null
   let bestCost = Infinity
-  // Each place a first line may end at, the rest laid the same way in one line fewer
   for (let cut = from + 1; cut < to; cut++) {
     const first = width(words, from, cut)
     if (first > room.chars && cut - from > 1) break
@@ -103,9 +98,8 @@ function layLines (words: SpokenWord[], from: number, to: number, room: ChunkRoo
 }
 
 /**
- * Cuts one spoken line into subtitles that fit the room, choosing the breaks that cost least over the whole
- * line: a subtitle that ends mid-thought, one too short to read or too long to hold still, and each subtitle
- * itself all cost something. Times are left to `timeChunks`.
+ * Cuts one spoken line into subtitles that fit the room, at the least cost over the whole line: ending mid-thought, too
+ * short to read, too long to hold still, and each subtitle itself all cost. Times are left to `timeChunks`.
  */
 export function chunkSpeech (words: SpokenWord[], room: ChunkRoom): SubtitleChunk[] {
   const count = words.length
@@ -147,11 +141,7 @@ export function chunkSpeech (words: SpokenWord[], room: ChunkRoom): SubtitleChun
   return chunks
 }
 
-/**
- * Sets when each of a film's subtitles is on the screen, in the order they are said: a little before its
- * first word, until the next one when the silence between them is short, else a little after its last word,
- * and never over the next one.
- */
+/** Sets when each subtitle is on the screen, by ChunkTiming, in the order said, never over the next one. */
 export function timeChunks (chunks: SubtitleChunk[], timing: ChunkTiming = CHUNK_TIMING): SubtitleChunk[] {
   const sorted = [...chunks].sort((a, b) => a.words[0].start - b.words[0].start)
   let before = -Infinity
@@ -168,19 +158,18 @@ export function timeChunks (chunks: SubtitleChunk[], timing: ChunkTiming = CHUNK
   return sorted
 }
 
-// A second as subtitle files write it: hours, minutes, seconds and milliseconds, the last after a comma in SRT
-// and a point in VTT
+// Time as subtitle files write it: milliseconds after a comma in SRT, a point in VTT
 function clock (seconds: number, point: string) {
   const total = Math.max(0, Math.round(seconds * 1000))
   const pad = (value: number, digits: number) => String(value).padStart(digits, '0')
   return `${pad(Math.floor(total / 3600000), 2)}:${pad(Math.floor(total / 60000) % 60, 2)}:${pad(Math.floor(total / 1000) % 60, 2)}${point}${pad(total % 1000, 3)}`
 }
 
-// The subtitles as an SubRip file, which every platform takes
+// SubRip, which every platform takes
 export const writeSrt = (chunks: SubtitleChunk[]) =>
   chunks.map((chunk, index) => `${index + 1}\n${clock(chunk.from, ',')} --> ${clock(chunk.to, ',')}\n${chunk.lines.join('\n')}\n`).join('\n')
 
-// The subtitles as a WebVTT file, the web's own, whose cue text reads &, < and > as its own marks
+// WebVTT, whose cue text reads &, < and > as marks of its own
 const vttText = (line: string) => line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 export const writeVtt = (chunks: SubtitleChunk[]) =>
   'WEBVTT\n\n' + chunks.map(chunk => `${clock(chunk.from, '.')} --> ${clock(chunk.to, '.')}\n${chunk.lines.map(vttText).join('\n')}\n`).join('\n')

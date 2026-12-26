@@ -1,5 +1,4 @@
-// Motion of the black hole on screen: a damped spring toward its target, critically damped unless told
-// otherwise, which makes it feel heavy.
+// The black hole's motion on screen: a damped spring to its target, critically damped by default, so it feels heavy
 
 import type { SimulationSettings } from './simulation_presets'
 
@@ -10,19 +9,18 @@ export interface Spring2D {
   vy: number
 }
 
-// Below this many radians of the spring's root over a step, cosh and sinh are taken by their series: their
-// next terms are under 1e-13 of the first
+// Radians of the spring's root over a step below which cosh and sinh go by series: the next terms are under 1e-13 of
+// the first
 const SERIES_ROOT = 1e-3
 
-// The step's two numbers along the spring's motion, written by springStep, cos then sine: u(t) = u0 cos + (v0
-// + zeta w u0) sine, v(t) = v0 cos - (zeta w v0 + w^2 u0) sine, the decay folded into both. A typed array,
-// which V8 writes a number into without boxing it
+// springStep's output, [cos, sine] with the decay folded in: u(t) = u0 cos + (v0 + zeta w u0) sine, v(t) = v0 cos -
+// (zeta w v0 + w^2 u0) sine. Typed, so V8 writes a number without boxing it
 const along = new Float64Array(2)
 
-// The damped oscillator u'' = -w^2 u - 2 zeta w u' solved over `dt`: with s^2 = zeta^2 - 1, cos is e^(-zeta w
-// t) cosh(w s t) and sine e^(-zeta w t) sinh(w s t) / (w s), their trigonometric twins below critical damping
-// and 1 and t at it. Above it the two exponentials are taken apart, the slower as e^(-w t / (zeta + s)), so a
-// stiff, heavily damped spring neither overflows nor loses its slow root to cancellation
+// u'' = -w^2 u - 2 zeta w u' over `dt`, s^2 = zeta^2 - 1: cos = e^(-zeta w t) cosh(w s t), sine = e^(-zeta w t) sinh(w
+// s t) / (w s); trigonometric below critical damping, 1 and t at it. Above it the exponentials are taken apart, the
+// slower as e^(-w t / (zeta + s)), so a stiff, heavily damped spring neither overflows nor loses its slow root to
+// cancellation
 function springStep (w: number, zeta: number, t: number) {
   const square = zeta * zeta - 1
   const s = Math.sqrt(Math.abs(square))
@@ -44,10 +42,9 @@ function springStep (w: number, zeta: number, t: number) {
   }
 }
 
-// `frequency` in radians per second; `damping` is the damping ratio: 1 is critically damped and reaches the
-// target without overshoot, below it the spring swings past and rings, above it creeps up. Solved in closed
-// form toward a target that stands still over the step, so the hole's place after a second is the same in 60
-// steps as in 240 (scripts/laws/world.mjs)
+// `frequency` in rad/s; `ratio`, the damping ratio: 1 reaches the target without overshoot, below it rings, above
+// creeps. Closed form toward a target held over the step: after a second the hole's place is the same in 60 steps as in
+// 240 (scripts/laws/world.mjs)
 export function stepSpring (spring: Spring2D, targetX: number, targetY: number, dt: number, frequency: number, ratio = 1) {
   if (!(dt > 0)) return
   if (!(frequency > 0)) {
@@ -70,7 +67,7 @@ export function stepSpring (spring: Spring2D, targetX: number, targetY: number, 
   spring.vy = cos * vy - sine * (lean * vy + stiffness * uy)
 }
 
-// The point the hole is pulled toward, CSS pixels, and whether a hand holds it (ScenePointer of scene.ts)
+// CSS pixels; `holding`: a hand holds it (ScenePointer of scene.ts)
 export interface HoleTarget {
   x: number
   y: number
@@ -83,21 +80,17 @@ export interface HoleAnchor {
   anchorY: number
 }
 
-// What a frame lays of the hole's place (Flown of scene.ts holds it): the frame's middle, CSS pixels
+// The frame's middle, CSS pixels, held by Flown of scene.ts
 export interface HoleCentre {
   centerX: number
   centerY: number
 }
 
-/**
- * Lays the frame's middle into `laid` and, unless Follow is on or a hand holds it, puts the hole's target at its
- * saved resting place: the spring (stepSpring) then pulls it there.
- */
+/** Aims the spring (stepSpring): at the saved resting place unless Follow is on or a hand holds the hole */
 export function aimHole (
   laid: HoleCentre, pointer: HoleTarget, own: HoleAnchor, following: boolean, viewportWidth: number, viewportHeight: number
 ) {
-  // The black hole: pulled toward its target on a spring.
-  // An anchored hole rests at its saved position, which a slider or a preset may have just moved
+  // Each frame, as a slider or a preset may have just moved the resting place
   const centerX = viewportWidth / 2
   const centerY = viewportHeight / 2
   if (!following && !pointer.holding) {
@@ -108,13 +101,12 @@ export function aimHole (
   laid.centerY = centerY
 }
 
-// Where the black hole rests: its saved position, CSS pixels, which the scene carries (its `own`)
+// CSS pixels, carried by the scene (its `own`)
 export interface HoleRest {
   anchorX: number
   anchorY: number
 }
 
-// Where the black hole rests: its saved position
 export function locateHole (own: HoleRest, state: SimulationSettings, width: number, height: number) {
   own.anchorX = state.blackHoleX * width
   own.anchorY = state.blackHoleY * height

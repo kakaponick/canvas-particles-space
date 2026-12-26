@@ -1,22 +1,23 @@
 // A close pair whose neighbour feeds the body at the hole's place (Neighbour Star, `donor` above 0), in numbers: where
-// its gas spills over, and the way it falls. donor_glsl.ts draws it, donor_pass.ts sends it.
+// its gas spills over, and which way it falls. donor_glsl.ts draws it, donor_pass.ts sends it.
 //
-// - The pair's own frame turns with it: the body at the hole's place at 0, the neighbour's middle at (1, 0, 0), the
-//   orbit's axis z, every length in the distance between them (Neighbour Distance).
-// - What a star at rest in that frame is shaped by is Roche's potential, both pulls and the frame's turning:
-//   W = m1 / |p| + m2 / |p - d| + ((x - m2)^2 + y^2) / 2, m1 + m2 = 1. A star that has swollen to the surface through the
-//   saddle between the two (Lagrange's first point) is drawn out into a drop, and its gas runs over at the drop's tip.
-// - From there it falls as anything thrown in that frame does, by both pulls, the frame's turning and Coriolis's force
-//   (Lubow and Shu 1975): streamPath steps that by Runge and Kutta and gives the stream's angle at even radii.
+// - The pair's frame turns with it: the body fed at 0, the neighbour's middle at (1, 0, 0), the orbit's axis z, lengths
+//   in Neighbour Distance.
+// - A star at rest there is shaped by Roche's potential, both pulls and the frame's turning: W = m1 / |p| + m2 / |p -
+//   d| + ((x - m2)^2 + y^2) / 2, m1 + m2 = 1. Swollen to the saddle between the two (Lagrange's first point), it is
+//   drawn out into a drop, and its gas runs over at the tip.
+// - From there gas falls by both pulls, the turning and Coriolis's force (Lubow and Shu 1975): streamPath steps it by
+//   Runge and Kutta and gives the stream's angle at even radii.
 //
-// Two simplifications, on the operator's standing word (09.12.2026, a decision is taken as recommended), taken 26.12.2026:
-// - The disc, the stream's thickness and the gas on the field's lines are laid, not solved. Their places, heats and speeds
-//   follow closed laws (Shakura and Sunyaev's T ~ r^-3/4, Kepler's turn, a dipole's lines); their eddies are noise carried
-//   by that turn. Left out are the disc's viscosity and its tides as a flow. It stops holding where a disc is no thin one,
-//   Thickness past some 0.1, whose gas drifts inward as it turns; where Disc Size passes 0.7 of the way, a disc its
+// Two simplifications, on the operator's standing word (09.12.2026, a decision is taken as recommended), taken
+// 26.12.2026:
+// - The disc, the stream's thickness and the gas on the field's lines are laid, not solved. Places, heats and speeds
+//   follow closed laws (Shakura and Sunyaev's T ~ r^-3/4, Kepler's turn, a dipole's lines); eddies are noise carried by
+//   that turn. Left out: the disc's viscosity and its tides as a flow. It stops holding where a disc is no thin one,
+//   Thickness past some 0.1, whose gas drifts inward as it turns; where Disc Size passes 0.7 of the way, a disc the
 //   neighbour's tide would warp; and in time, a disc's own outbursts. Nature's: hydrodynamics, a simulation in three
 //   dimensions a frame.
-// - The rays bend by a body that does not spin (Schwarzschild's), and the neighbour's own mass bends none. It stops holding
+// - Rays bend by a body that does not spin (Schwarzschild's), and the neighbour's mass bends none. It stops holding
 //   within some 3 r_s of a hole at Black Hole Spin past a half, where Kerr's drag moves the inner edge's image by some
 //   tenths of r_s; a star's bend is under 1e-5. Nature's: Kerr's geodesic, some twice the march's arithmetic a step.
 
@@ -24,14 +25,14 @@ import type { SimulationSettings } from './simulation_presets'
 import { starFrame } from './star_surface'
 import { DEGREE, SHADOW_RADII } from './units'
 
-/** The points the stream's angle is kept at, evenly spaced in radius from the first point in to PATH_IN of it */
+/** Even radii, from the first point in to PATH_IN of its distance, the stream's angle is kept at */
 export const PATH_POINTS = 16
-// How near the body the stream is followed, as a share of the first point's distance: inside its turning point it is the disc's
+// Share of the first point's distance the stream is followed in to: inside its turning point it is the disc's
 const PATH_IN = 0.3
 
 const pullAlong = (x: number, m2: number) => -(1 - m2) / (x * x) + m2 / ((1 - x) * (1 - x)) + x - m2
 
-/** Where Lagrange's first point lies between the two, from the body fed, for a neighbour `ratio` times its mass. */
+/** Lagrange's first point, from the body fed, for a neighbour `ratio` times its mass */
 export function firstPoint (ratio: number) {
   const m2 = ratio / (1 + ratio)
   let low = 1e-3
@@ -48,7 +49,6 @@ export function firstPoint (ratio: number) {
 export const rocheWell = (x: number, y: number, z: number, m2: number) =>
   (1 - m2) / Math.hypot(x, y, z) + m2 / Math.hypot(x - 1, y, z) + ((x - m2) * (x - m2) + y * y) / 2
 
-/** How far the neighbour's surface stands over its middle, along the orbit's axis: its pole. */
 export function polarRadius (level: number, m2: number) {
   let low = 1e-3
   let high = 0.8
@@ -60,7 +60,7 @@ export function polarRadius (level: number, m2: number) {
   return (low + high) / 2
 }
 
-/** The angle the stream has come round to at PATH_POINTS even radii, from the first point in to PATH_IN of it, into `into`. */
+/** The stream's angle at PATH_POINTS radii, into `into` */
 export function streamPath (ratio: number, into: Float32Array) {
   const m2 = ratio / (1 + ratio)
   const first = firstPoint(ratio)
@@ -169,8 +169,9 @@ export function createDonorLaid (): DonorLaid {
 const heading = new Float64Array(6)
 
 /**
- * Lays the pair for the frame's pass, a stage of advance (scene.ts) calls it: `axisX`, `axisY`, `axisZ` the spin's axis, about which
- * the two go round, and `pose` the camera's; `horizon` the hole's radius, CSS pixels; `magnet` a neutron star's north pole.
+ * Lays the pair for the frame's pass (a stage of advance, scene.ts). `axisX`, `axisY`, `axisZ`: the spin's axis, which
+ * the two go round; `pose`: the camera's; `horizon`: the hole's radius, CSS pixels; `magnet`: a neutron star's north
+ * pole
  */
 export function layDonor (
   laid: DonorLaid, own: { donorFlown: number }, state: DonorSettings, axisX: number, axisY: number, axisZ: number, pose: ArrayLike<number>,

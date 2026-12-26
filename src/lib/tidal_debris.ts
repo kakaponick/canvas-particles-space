@@ -1,52 +1,43 @@
 // A star torn by a hole's tides, and the debris it becomes (Tidal Radius of the Orbiting Stars; docs/scene/
 // orbiting_stars.md, "A star is torn where its size and mass say").
 //
-// - Where. A star of radius R and mass M_star is torn where the hole's tide across it matches its own pull,
-//   r_t = R (M_hole / M_star)^(1/3) (Hills 1975; Rees 1988): tidalRadius. A hole whose r_t lies inside its
-//   horizon swallows the star whole.
-// - How much. A pass takes as much of a star as its depth beta = r_t / r_p and the star's structure say
-//   (massLost, the hydrodynamic fits of Guillochon and Ramirez-Ruiz 2013): a star of index 1.5 loses its outer
-//   layers from beta 0.5 and is torn whole from 0.9, one of index 3 from 0.6 and 1.85.
-// - What is left. Stripped of the layers that pressed on it, the core settles to the hydrostatic star of the
-//   entropy its shells had in the star (remnantStar): its radius, the index of the polytrope as concentrated as
-//   it is, which the next pass's fits read, and its table of mass, which its next debris is placed by.
-// - How its mass lies. A star is a polytrope of index n (Star Index): its density rho_c theta^n, theta Lane and
-//   Emden's solution, theta'' + 2 theta' / xi + theta^n = 0, theta(0) = 1, theta'(0) = 0, its surface at the
-//   first zero xi_1 and the mass inside xi the share -xi^2 theta' of -xi_1^2 theta'(xi_1). n = 0 is a star of
-//   even density, 1.5 one that carries its heat by convection (a red dwarf, a white dwarf's degenerate gas), 3
-//   one that carries it by radiation (the Sun, in Eddington's standard model). starTable solves it once for an
-//   index and writes the star's radius cubed along its mass (starStep), the table a particle of the
-//   debris is placed by.
-// - The debris. At the moment it is torn each piece of the star keeps the star's velocity where it stands in
-//   the star (the frozen-in spread: Lacy, Townes and Hollenbach 1982; Rees 1988; Lodato, King and Pringle 2009):
-//   its energy differs from the star's by the hole's potential across the star, about G M_hole R / r_t^2 each
-//   way, so of a star on a parabola half the debris is bound and comes back. The particles of the field it
-//   becomes (Debris Share) are tracers of its mass: each stands at a place of the star drawn by its mass
-//   (debrisOffset) and moves at the star's velocity, sped or slowed along it by Debris Spread less 1 of the
-//   tide's energy across its place (debrisSpeed), so the spread is Debris Spread times nature's.
+// - Where. A star of radius R and mass M_star is torn where the hole's tide across it matches its own pull, r_t = R
+//   (M_hole / M_star)^(1/3) (Hills 1975; Rees 1988): tidalRadius. A hole whose r_t lies inside its horizon swallows the
+//   star whole.
+// - How much a pass takes: by its depth beta = r_t / r_p and the star's structure (massLost).
+// - What is left: the core settles to the hydrostatic star of the entropy its shells had in the star (remnantStar).
+// - How its mass lies: a polytrope of index n (Star Index), density rho_c theta^n, theta Lane and Emden's solution,
+//   theta'' + 2 theta' / xi + theta^n = 0, theta(0) = 1, theta'(0) = 0, the surface at the first zero xi_1 and the mass
+//   inside xi the share -xi^2 theta' of -xi_1^2 theta'(xi_1). n = 0 is a star of even density, 1.5 one that carries its
+//   heat by convection (a red dwarf, a white dwarf's degenerate gas), 3 one that carries it by radiation (the Sun, in
+//   Eddington's standard model). starTable tabulates it (starStep).
+// - The debris: as it is torn each piece keeps the star's velocity where it stands in the star (the frozen-in spread:
+//   Lacy, Townes and Hollenbach 1982; Rees 1988; Lodato, King and Pringle 2009), so its energy differs from the star's
+//   by the hole's potential across the star, about G M_hole R / r_t^2 each way: of a star on a parabola half the debris
+//   is bound and comes back. The field's particles it becomes (Debris Share) are tracers of its mass, each at a place
+//   of the star drawn by mass (debrisOffset), at the star's velocity sped or slowed along it by Debris Spread less 1 of
+//   the tide's energy across its place (debrisSpeed), so the spread is Debris Spread times nature's.
 //
 // debrisOffset and debrisSpeed are the GLSL twins' of step_birth.ts (the mirror rows of the same names).
 
 import { IDEAL_GAS_GAMMA } from './units'
 
-// The points of a star's table of mass: its radius cubed, as a share of the whole radius's cube, at even steps
-// (i + 1) / STAR_TABLE of starStep. Four to a vec4 of the step's u_starTable; the laws hold where its 64 points
-// place a tracer against Lane and Emden's solution itself (scripts/laws/stars.mjs)
+// The points of a star's table of mass: its radius cubed, as a share of the whole radius's cube, at even steps (i + 1)
+// / STAR_TABLE of starStep. Four to a vec4 of the step's u_starTable; scripts/laws/stars.mjs holds where its 64 points
+// place a tracer against Lane and Emden's solution
 export const STAR_TABLE = 64
-// Lane and Emden's solution is started this far from the centre, from its series, and stepped by RK4 in steps
-// of this share of 1 + xi: an index of 4.9 reaches its surface at xi_1 = 169 in some 5 100 steps, 3 ms on the
-// main thread for the two passes, its radius at a share of the mass within 2e-6 of the closed form's at index 1
-// (2e-7 at 2e-4 a step, which takes ten times as long)
+// LANE_START: where Lane and Emden's solution starts, from its series; LANE_STEP: its RK4 step, a share of 1 + xi.
+// Index 4.9 reaches its surface (xi_1 = 169) in some 5 100 steps, 3 ms on the main thread for the two passes; radius at
+// a share of the mass within 2e-6 of the closed form's at index 1 (2e-7 at 2e-4 a step, which takes ten times as long)
 const LANE_START = 1e-3
 const LANE_STEP = 1e-3
-// The largest index a star has an edge at: at 5 Lane and Emden's solution reaches 0 only at infinity
+// The largest index with an edge: at 5 Lane and Emden's solution reaches 0 only at infinity
 export const STAR_INDEX_MOST = 4.9
 
 /**
- * The step along a star's table of mass `mass` (a share of the whole) stands at, for a star of polytropic
- * index `index`: 1 - (1 - mass)^(1 / (n + 1)). Near the surface a polytrope's density falls as theta^n, so the
- * mass outside a radius goes as the power n + 1 of the depth and the radius cubed goes evenly with this step;
- * near the centre the density is even, the mass goes as the radius cubed, and so does this step.
+ * Where the share `mass` of a star of polytropic index `index` stands along its table, 0 to 1. Near the surface density
+ * falls as theta^n, so the mass outside a radius goes as the depth^(n + 1) and radius^3 goes evenly with this step;
+ * near the centre density is even, the mass goes as radius^3, and so does this step.
  */
 export const starStep = (mass: number, index: number) => 1 - Math.pow(Math.max(1 - mass, 0), 1 / (Math.min(Math.max(index, 0), STAR_INDEX_MOST) + 1))
 
@@ -62,7 +53,7 @@ const LANE_NEXT = 3
 const LANE_H = 6
 const LANE_FLOATS = 7
 
-// Starts Lane and Emden's solution of index `n` at LANE_START, from its series
+// From the series, at LANE_START
 function laneStart (lane: Float64Array, n: number) {
   const xi = LANE_START
   lane[LANE_XI] = xi
@@ -103,7 +94,6 @@ function laneStep (lane: Float64Array, n: number) {
   return ended
 }
 
-// Moves Lane and Emden's solution on to the end of its last step
 function laneOn (lane: Float64Array) {
   lane[LANE_XI] = lane[LANE_NEXT + LANE_XI]
   lane[LANE_THETA] = lane[LANE_NEXT + LANE_THETA]
@@ -113,10 +103,9 @@ function laneOn (lane: Float64Array) {
 const tableLane = new Float64Array(LANE_FLOATS)
 
 /**
- * Writes the table of a star of polytropic index `index` (0 to STAR_INDEX_MOST) into `out`, STAR_TABLE numbers:
- * its radius cubed, as a share of the cube of its whole radius, at each step (i + 1) / STAR_TABLE along
- * its mass (starStep). Returns the mean square of its radius over its mass, <r^2> / R^2: 3/5 for even density. Solves Lane and
- * Emden's equation twice (once for the surface and the whole mass, once for the table) and allocates nothing.
+ * Writes the table of a star of index `index`, 0 to STAR_INDEX_MOST, into `out`, STAR_TABLE numbers along its mass
+ * (starStep). Returns <r^2> / R^2 over its mass: 3/5 for even density. Solves Lane and Emden's equation twice (the
+ * surface and the whole mass, then the table); allocates nothing.
  */
 export function starTable (index: number, out: Float32Array | Float64Array) {
   const n = Math.min(Math.max(index, 0), STAR_INDEX_MOST)
@@ -164,25 +153,22 @@ export function starTable (index: number, out: Float32Array | Float64Array) {
 }
 
 /**
- * The distance a star is torn at by the tides of a body of mass `hole`, in the unit of `radius`: Tidal Radius
- * (`scale`, 1 nature's) times R (M_hole / M_star)^(1/3), the star of radius `radius` and mass `star` in the
- * body's unit of mass. 0, never, where any of them is 0 or below.
+ * The distance a body of mass `hole` tears a star of radius `radius` and mass `star` (the body's unit of mass) at, in
+ * radius's unit: Tidal Radius (`scale`, 1 nature's) times r_t. 0, never, where any of them is 0 or below.
  */
 export function tidalRadius (scale: number, radius: number, star: number, hole: number) {
   return scale > 0 && radius > 0 && star > 0 && hole > 0 ? scale * radius * Math.cbrt(hole / star) : 0
 }
 
-// How much of itself a star loses on one pass, by how deep it passes and how its mass lies: the fits of
-// Guillochon and Ramirez-Ruiz (2013, eqs. A9 and A10) to their hydrodynamic passes of polytropes, the mass a
-// pass leaves unbound to the star, Delta M / M = exp((a + b beta + c beta^2) / (1 + d beta + e beta^2)) of the
-// penetration beta = r_t / r_p; each fit from where its star first loses mass to where it is torn whole
-// (beta_d), the papers' own runs, nothing below and the whole star past it. Index 1.5 (gamma 5/3) loses mass from
-// beta 0.5 and is torn whole from 0.9, index 3 (gamma 4/3) from 0.6 and 1.85.
-// The operator's standing word of 09.12.2026, taken 12.12.2026 (E25): the fits stand in for the star's own
-// hydrodynamics. They leave out its spin, its shocks and the pass's relativity, and an index between 1.5 and 3 is
-// the two fits blended along beta / beta_d, the nearer fit outside them; they stop holding outside indices 1.5 to
-// 3, past beta 4 and for a pericentre within a few r_s. Nature's would cost a smoothed-particle run of each star's
-// pass, hours of a graphics card, far past a frame
+// The share of itself a star loses on one pass, by its penetration beta = r_t / r_p and how its mass lies: the fits of
+// Guillochon and Ramirez-Ruiz (2013, eqs. A9 and A10) to their hydrodynamic passes of polytropes, the mass left
+// unbound, Delta M / M = exp((a + b beta + c beta^2) / (1 + d beta + e beta^2)). Each fit runs from where its star
+// first loses mass to where it is torn whole (beta_d), the papers' own runs: nothing below, the whole star past it.
+// Index 1.5 (gamma 5/3) loses mass from beta 0.5, torn whole from 0.9; index 3 (gamma 4/3) from 0.6 and 1.85. The
+// operator's standing word of 09.12.2026, taken 12.12.2026: the fits stand in for the star's own hydrodynamics. Left
+// out: its spin, its shocks and the pass's relativity; an index between 1.5 and 3 is the two fits blended along beta /
+// beta_d, the nearer fit outside them. Stops holding outside indices 1.5 to 3, past beta 4 and for a pericentre within
+// a few r_s. Nature's would cost a smoothed-particle run of each star's pass, hours of a graphics card
 const LOST_SOFT = [3.1647, -6.3777, 3.1797, -3.4137, 2.4616, 0.5, 0.9] as const
 const LOST_STIFF = [12.996, -31.149, 12.865, -5.3232, 6.4262, 0.6, 1.85] as const
 // How far out a star's pass begins to take any of it, in its r_t: 1 / 0.5, where the softer fit begins
@@ -190,19 +176,18 @@ export const LOSS_REACH = 1 / Math.min(LOST_SOFT[5], LOST_STIFF[5])
 const SOFT_INDEX = 1.5
 const STIFF_INDEX = 3
 
-// A fit's share lost at penetration `beta`: its rows a..e, where it begins and where its star is torn whole
+// fit: a to e, the beta it begins at, beta_d
 function fitLost (beta: number, fit: readonly number[]) {
   if (beta < fit[5]) return 0
   if (beta >= fit[6]) return 1
   return Math.min(Math.exp((fit[0] + beta * (fit[1] + beta * fit[2])) / (1 + beta * (fit[3] + beta * fit[4]))), 1)
 }
 
-// How far from the soft fit to the stiff an index stands, 0 to 1
 const stiffness = (index: number) => Math.min(Math.max((index - SOFT_INDEX) / (STIFF_INDEX - SOFT_INDEX), 0), 1)
 
 /**
- * The penetration r_t / r_p from which a star of polytropic index `index` is torn whole, beta_d: 0.9 at 1.5
- * and below, 1.85 at 3 and above, and between the two in step with the index.
+ * beta_d, the beta = r_t / r_p a star of index `index` is torn whole from: 0.9 at 1.5 and below, 1.85 at 3 and above,
+ * linear between
  */
 export function tornWholeFrom (index: number) {
   const stiff = stiffness(index)
@@ -210,8 +195,8 @@ export function tornWholeFrom (index: number) {
 }
 
 /**
- * The share of its mass a star of polytropic index `index` loses passing a hole at `beta` = r_t / r_p: 0 till
- * its fit begins, 1 from beta_d (tornWholeFrom), between them the fits' Delta M / M (LOST_SOFT, LOST_STIFF).
+ * Delta M / M a star of index `index` loses at `beta` = r_t / r_p: 0 till its fit begins, 1 from beta_d
+ * (tornWholeFrom), between them the fits' (LOST_SOFT, LOST_STIFF).
  */
 export function massLost (beta: number, index: number) {
   if (!(beta > 0)) return 0
@@ -225,9 +210,8 @@ export function massLost (beta: number, index: number) {
 }
 
 /**
- * The radius, as a share of the star's, inside which the share `mass` of its mass lies, by the star's table
- * (starTable, for its polytropic `index`): where a piece drawn at that share stands (debrisOffset), and the
- * radius of the share `mass` of a star's mass as it stands.
+ * The radius, as a share of the star's, inside which the share `mass` of its mass lies, by its table (starTable of its
+ * `index`): where debrisOffset places a piece drawn at that share
  */
 export function massReach (mass: number, index: number, table: ArrayLike<number>) {
   const along = starStep(mass, index) * STAR_TABLE
@@ -239,13 +223,12 @@ export function massReach (mass: number, index: number, table: ArrayLike<number>
 
 // ---- What a pass leaves of a star, settled ----
 
-// The index whose polytrope's entropy is even in an ideal gas, 1 / (Gamma - 1): a convective star's. Above it a
-// star of ideal gas has its entropy rise outward, carrying its heat by radiation; below it an ideal gas's would
-// fall outward and the star would churn, so its gas is its index's own adiabat, 1 + 1 / n, stiffer than an ideal
-// gas (n = 0 incompressible)
+// 1 / (Gamma - 1), the index an ideal gas's entropy is even at: a convective star's. Above it an ideal gas's entropy
+// rises outward (heat by radiation); below it, it would fall and the star churn, so the gas is its index's own adiabat,
+// 1 + 1 / n, stiffer than an ideal gas (n = 0 incompressible)
 export const CONVECTIVE_INDEX = 1.5
-// A star's entropy along its mass, ln(P / rho^Gamma) of an ideal gas, in units G = M = R = 1 (starProfile): Lane
-// and Emden's solution at index 4.9 reaches its surface in some 5 100 steps of LANE_STEP
+// ln(P / rho^Gamma) of an ideal gas along the mass, units G = M = R = 1 (starProfile). PROFILE_MOST: index 4.9 reaches
+// its surface in some 5 100 steps of LANE_STEP
 const PROFILE_MOST = 8192
 const profileMass = new Float64Array(PROFILE_MOST)
 const profileEntropy = new Float64Array(PROFILE_MOST)
@@ -273,9 +256,9 @@ const INDEX_SOLVED = 1e-5
 let settledRadius = 0
 let settledCentre = 0
 
-// The entropy of a star of ideal gas and index `n` along its mass (profileMass, profileEntropy), solved when the
-// index changes: theta of Lane and Emden's solution makes P = 4 pi a^2 rho_c^2 theta^(n + 1) / (n + 1) and rho =
-// rho_c theta^n, a = R / xi_1, rho_c = xi_1^3 / (4 pi omega) of a star of mass and radius 1, omega = -xi_1^2 theta'(xi_1)
+// Solves profileMass and profileEntropy of a star of ideal gas and index `n` when the index changes: theta of Lane and
+// Emden's solution makes P = 4 pi a^2 rho_c^2 theta^(n + 1) / (n + 1) and rho = rho_c theta^n, a = R / xi_1, rho_c =
+// xi_1^3 / (4 pi omega) at mass and radius 1, omega = -xi_1^2 theta'(xi_1)
 function starProfile (n: number) {
   if (n === profileIndex) return
   const lane = profileLane
@@ -405,8 +388,8 @@ function polytropeConcentration (n: number) {
   return -surface / (3 * lane[LANE_NEXT + LANE_SLOPE])
 }
 
-// The root of `f` between `low` and `high`, where it changes sign, to `within` of the argument or `|f|` below
-// `small`: false position, the end that stays halved in weight (Illinois), so it converges as fast as the secant
+// Root of `f` on [`low`, `high`], where it changes sign, to `within` of the argument or `|f|` below `small`: Illinois
+// false position, as fast as the secant
 function rootBetween (f: (x: number) => number, low: number, high: number, within: number, small: number) {
   let fLow = f(low)
   let fHigh = f(high)
@@ -430,26 +413,24 @@ function rootBetween (f: (x: number) => number, low: number, high: number, withi
   return (low + high) / 2
 }
 
-// What remnantStar solves for, in names of its own: the mass kept, the concentration wanted
+// What remnantStar solves for: the mass kept, the concentration wanted
 let solvingKept = 0
 let solvingConcentration = 0
 const keptOff = (centre: number) => Math.log(settle(solvingKept, centre, 0, null) / solvingKept)
 const concentrationOff = (n: number) => Math.log(polytropeConcentration(n) / solvingConcentration)
 
 /**
- * What is left of a star of polytropic index `index` (Star Index) once a pass has taken all but the share `kept`
- * of its mass and it has settled, into `out`: its radius as a share of the star's, then the index of the
- * polytrope as concentrated as it is (rho_c / rho_mean), by which a pass's fits (massLost) read it; and its
- * table of mass, as starTable writes a star's along that index's steps, into `into` (`table` the star's own).
- * Stripped of the layers that pressed on it, the core swells or shrinks on its dynamical time to the hydrostatic
- * star its own gas makes, each shell keeping its entropy (Bandopadhyay, Coughlin and Nixon 2025, whose adiabatic
- * response FLASH and SPH runs of the stripped star match, its tidal heating two or three orders of magnitude
- * below; Hjellming and Webbink 1987): the entropy each shell had in the star, the pass's heat and spin left out.
- * At CONVECTIVE_INDEX and below the star's gas is its own adiabat, the remnant the same polytrope at the same K,
- * R ∝ M^((1 - n) / (3 - n)): a core of index 1.5 that kept half the mass stands at 2^(1/3) of the star's
- * radius, one of even density at the same density as the star. Above it the gas is ideal, its entropy rising
- * outward, and the remnant is integrated whole (settle), its central pressure solved so it holds the mass kept:
- * some 3 ms on the main thread, once a pass. Allocates nothing.
+ * What a star of polytropic index `index` (Star Index) that keeps the share `kept` of its mass settles to. Into `out`:
+ * radius as a share of the star's, then the index of the polytrope as concentrated as it is (rho_c / rho_mean), by
+ * which massLost reads it. Into `into`: its table of mass, as starTable writes along that index's steps (`table`: the
+ * star's own). Stripped of the layers that pressed on it, the core swells or shrinks on its dynamical time to the
+ * hydrostatic star its own gas makes, each shell keeping the entropy it had in the star (Bandopadhyay, Coughlin and
+ * Nixon 2025, whose adiabatic response FLASH and SPH runs of the stripped star match, its tidal heating two or three
+ * orders of magnitude below; Hjellming and Webbink 1987), the pass's heat and spin left out. At CONVECTIVE_INDEX and
+ * below the gas is its own adiabat, the remnant the same polytrope at the same K, R ∝ M^((1 - n) / (3 - n)): a core of
+ * index 1.5 that kept half the mass stands at 2^(1/3) of the star's radius, one of even density keeps the star's
+ * density. Above it the gas is ideal, its entropy rising outward, and the remnant is integrated whole (settle), its
+ * central pressure solved to hold the mass kept: some 3 ms on the main thread, once a pass. Allocates nothing.
  */
 export function remnantStar (index: number, kept: number, table: ArrayLike<number>, into: Float32Array | Float64Array, out: Float64Array) {
   const n = Math.min(Math.max(index, 0), STAR_INDEX_MOST)
@@ -478,7 +459,7 @@ export function remnantStar (index: number, kept: number, table: ArrayLike<numbe
   settle(kept, centre, 0, null)
   const radius = settledRadius
   solvingConcentration = settledCentre * 4 * Math.PI * radius * radius * radius / (3 * kept)
-  // Its concentration lies between a convective star's and the star's own
+  // The remnant's concentration lies between a convective star's and the star's own
   const own = solvingConcentration <= polytropeConcentration(CONVECTIVE_INDEX)
     ? CONVECTIVE_INDEX
     : solvingConcentration >= polytropeConcentration(n) ? n : rootBetween(concentrationOff, CONVECTIVE_INDEX, n, INDEX_SOLVED, 1e-9)
@@ -488,10 +469,10 @@ export function remnantStar (index: number, kept: number, table: ArrayLike<numbe
 }
 
 /**
- * Where a piece of a torn star stands from its centre, into `out`: drawn by its mass from the star's table
- * (starTable, for the star's polytropic `index`) by three numbers of [0, 1), the first the share of the mass
- * inside it, the next two its direction, evenly over the sphere. `radius` is the star's, in the unit `out`
- * takes. Of a star that loses the share L of itself the debris is its outer layers, the share drawn 1 - L + L u.
+ * Where a piece of a torn star stands from its centre, into `out`, in the unit of `radius`, the star's: drawn by its
+ * mass from the star's table (starTable, for its `index`) by three numbers of [0, 1), `mass` the share of the mass
+ * inside it, the next two its direction, evenly over the sphere. Of a star that loses the share L of itself the debris
+ * is its outer layers, the share drawn 1 - L + L u.
  */
 export function debrisOffset (
   radius: number, index: number, mass: number, upDraw: number, roundDraw: number, table: ArrayLike<number>, out: Float64Array
@@ -506,12 +487,11 @@ export function debrisOffset (
 }
 
 /**
- * The velocity of a piece of a torn star that stands `offset` from its centre, into `out`: the star's
- * `velocity`, its speed beside the body that tore it (`body`, that body's velocity) sped or slowed so the piece
- * has 2 kick . offset more of its square: `kick` is Debris Spread less 1 times the tide's energy across a unit
- * of place (the body's pull, the other way), over the square of that speed (scene.ts, tornAt in orbiters.ts).
- * A piece the kick would slow past rest stands still beside the body. Velocities in one unit, `offset` in the
- * unit `kick` is per.
+ * The velocity of a piece of a torn star that stands `offset` from its centre, into `out`: the star's `velocity`, its
+ * speed beside the body that tore it (`body`, its velocity) sped or slowed so the square of that speed grows by the
+ * factor 1 + 2 kick . offset. `kick`: (Debris Spread - 1) times the tide's energy across a unit of place (the body's
+ * pull, reversed), over the square of that speed (scene.ts, tornAt in orbiters.ts). A piece the kick would slow past
+ * rest stands still beside the body. Velocities in one unit, `offset` in the unit `kick` is per.
  */
 export function debrisSpeed (
   vx: number, vy: number, vz: number, bx: number, by: number, bz: number, kx: number, ky: number, kz: number, ox: number, oy: number, oz: number,

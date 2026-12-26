@@ -1,6 +1,7 @@
-// The fourth dimension as popular science, clip 12 of films/fourth_dimension_pop/fourth_dimension_pop.json: what is known, what is a guess and what is open, and the century of tests any new idea has to match.
-// The narration sets the pace: LINES is what is said, say() marks where a line starts, and until a voice has
-// spoken the lines each takes what its words would (input.lines and input.cues bring a voice's own seconds).
+// The fourth dimension as popular science, clip 12 of films/fourth_dimension_pop/fourth_dimension_pop.json: what is
+// known, what is a guess and what is open, and the century of tests any new idea has to match.
+// - The narration sets the pace: LINES is what is said, say() marks a line's start; input.lines and input.cues bring a
+//   voice's seconds, until then a line takes what its words would.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/fourth_dimension_pop/clips/12_known.js out.jpg -
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, input */
 const LINES = {
@@ -30,9 +31,8 @@ const say = name => { mark('say:' + name); return long(name) }
 // The second of a line a word falls at: heard in the voice, or this share of the line until it is spoken
 const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share).toFixed(2)
 const until = second => wait(Math.max(0, second - now()))
-// The chapter's card on black; the picture comes up under its last CARD_FADE, and the first line follows at
-// CARD. The breaks between chapters ran 4.2 s of silence, 2.8 s of it the card: too long for the operator, so
-// the card is held 1.1 s and the picture comes up in 0.7 s
+// The chapter's card on black; the picture comes up under its last CARD_FADE, and the first line follows at CARD. A 2.8
+// s card, 4.2 s of silence between chapters, is too long for the operator
 const CARD_FADE = 0.7
 const CARD = 1.1 + CARD_FADE
 const chapter = (number, name) => {
@@ -53,10 +53,10 @@ const LEAVE = 0.5
 const leave = () => { to({ fade: 1 }, LEAVE) }
 // ---- end of the kit ----
 
-// The picture behind the words is quiet: a small black hole low at the right with matter winding into it, a flow
-// said whole from the first frame, so the hole reads as a body with its own motion and the columns of text read
-// over the dark. The flow's count was swept here, 1500 / 3000 / 5000 / 8000 a second a step: 3000 reads as a
-// spiral of matter and keeps clear of the board; 5000 and up fill the lower right into a disc that pulls the eye
+// A quiet picture behind the words: a small hole low right with matter winding in, a flow whole from the first frame,
+// so it reads as a body with its own motion and the columns read over the dark. Flow count swept, 1500 / 3000 / 5000 /
+// 8000: 3000 reads as a spiral of matter keeping clear of the board; 5000 and up fill the lower right into a disc that
+// pulls the eye
 film({
   fps: 60,
   seed: 11,
@@ -84,7 +84,6 @@ film({
 })
 chapter('12', 'WHAT WE ACTUALLY KNOW')
 
-// Three columns: what was measured, what is guessed, what is open
 const COLUMNS = { known: 0.05, guess: 0.39, open: 0.66 }
 // The board fills the frame's upper two thirds
 const HEAD_Y = 0.24
@@ -100,7 +99,6 @@ shot('straight', () => {
   const spoken = say('straight')
   const start = now()
   const board = through('straight', 'facts', 'guess', 'unanswered')
-  // Three empty headings, one after another
   at(start + heard('straight', 'known', 0.45), () => heading('KNOWN', COLUMNS.known, GOLD, board - (now() - start)))
   at(start + heard('straight', 'guess', 0.85), () => {
     heading('A GUESS', COLUMNS.guess, W, board - (now() - start))

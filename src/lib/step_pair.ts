@@ -1,35 +1,36 @@
-// The field of two holes, still or moving, as the step's loop moves a body by it where both pull
-// (stepSpace in step_space.ts; the second hole's file of docs/scene.md, "The field of two holes"): the geodesic of their metric,
-// exact near either hole alone, still or moving, and first post-Newtonian in what the two share. Its space is
-// each hole's Schwarzschild space laid together, delta + sum of r_s / (r - r_s) n n. Its lapse squared, L = -g_00,
-// is the product of the holes' own, (1 - r_s1 / r1)(1 - r_s2 / r2), with Einstein, Infeld and Hoffmann's
-// interaction of a test body with two masses, r_s1 r_s2 / (2 r12) (1 / r1 + 1 / r2), and the term the space's
-// gauge asks of the two together, -r_s1 r_s2 / 2 (n1 . n2)(1 / r1^2 + 1 / r2^2), without which Einstein's
-// equations fail at that order (scripts/laws/pair.mjs). A hole that moves carries its own field, Lorentz-boosted
-// to its velocity, and adds -(r_s / 2)(n . w) / c^2 of its acceleration w to what the two share (E36,
-// step_pair_boost.ts): its first order in v is the shift -(r_s / r)(v + (n . v) n) / c, the gravitomagnetic
-// field, and the lapse's -(r_s / r)(v^2 + (n . v)^2 / 2) / c^2. A body moves on the metric's exact
-// geodesic, so it keeps what the metric keeps: a still pair's energy, E = -p_t, and round a circular pair, whose
-// field turns rigidly with it, E - Omega J (the helical symmetry), where each hole's own term summed kept neither.
-// It is Newton's pull of each hole at Pull Falloff 2, Relativity 1 and Gravity 1, where the step's law near a hole
-// is Schwarzschild's; past them the step keeps each hole's own term. Where a hole spins (at Frame Drag 1 and Drag
-// Falloff 0, nature's) each hole's own field is Kerr's, laid together as Schwarzschild's are here, and the loop
-// keeps a body's speed beside space's own there (pairWhirled of step_pair_whirl.ts, which pairWhirl hands the pair).
-// pair_metric.ts writes it again for the laws, and scripts/mirrors/rows.mjs holds the two together.
+// The field of two holes, still or moving, as the step's loop moves a body by it where both pull (stepSpace in
+// step_space.ts; docs/scene.md's second hole file, "The field of two holes"): the geodesic of their metric, exact near
+// either hole alone, still or moving, and first post-Newtonian in what the two share.
+// - Space: each hole's Schwarzschild space laid together, delta + sum of r_s / (r - r_s) n n.
+// - Lapse squared L = -g_00: the product of the holes' own, (1 - r_s1 / r1)(1 - r_s2 / r2), with Einstein, Infeld and
+//   Hoffmann's interaction of a test body with two masses, r_s1 r_s2 / (2 r12) (1 / r1 + 1 / r2), and the term the
+//   space's gauge asks of the two together, -r_s1 r_s2 / 2 (n1 . n2)(1 / r1^2 + 1 / r2^2), without which Einstein's
+//   equations fail at that order (scripts/laws/pair.mjs).
+// - A moving hole carries its own field, Lorentz-boosted to its velocity, and adds -(r_s / 2)(n . w) / c^2 of its
+//   acceleration w to what the two share (step_pair_boost.ts): to first order in v the shift -(r_s / r)(v + (n . v) n)
+//   / c, the gravitomagnetic field, and the lapse's -(r_s / r)(v^2 + (n . v)^2 / 2) / c^2.
+// - A body moves on the metric's exact geodesic, so it keeps what the metric keeps: a still pair's energy, E = -p_t,
+//   and round a circular pair, whose field turns rigidly with it, E - Omega J (the helical symmetry); each hole's own
+//   term summed keeps neither.
+// - It is Newton's pull of each hole at Pull Falloff 2, Relativity 1 and Gravity 1, where the step's law near a hole is
+//   Schwarzschild's; past them the step keeps each hole's own term.
+// - Where a hole spins (at Frame Drag 1 and Drag Falloff 0, nature's) each hole's own field is Kerr's, laid together
+//   the same way. Where a hole spins or moves, the loop keeps a body's speed beside space's own (pairWhirled of
+//   step_pair_whirl.ts, which pairWhirl hands the pair).
+// - Twin: pair_metric.ts for the laws, held together by scripts/mirrors/rows.mjs.
 import { PAIR_BOOST_GLSL } from './step_pair_boost'
 import { PAIR_KERR_GLSL } from './step_pair_kerr'
 import { PAIR_WHIRL_GLSL } from './step_pair_whirl'
 import { PAIR_HOLDS_GLSL } from './step_space_pair'
-// A hole's "size" here is its Schwarzschild radius as its pull gives it, 2 G M / c^2, and its "floor" the
-// nearest a distance from it is taken: its capture radius, and never nearer than PAIR_FLOOR of its size (units.ts,
-// which says why), nearer than which its field is held as it stands there (at Event Horizon 0 the capture radius is
-// 0, and a body that came within r_s was kicked to up to 1e14 c or NaN; orbiters.ts holds the stars' floors so too).
-// A body inside a floor leaves the metric for that hole's own law, Kerr's round a spinning hole, round a pair that
-// moves or spins in the hole's own frame (pairOwnFloor, step_space_pair.ts).
+// "size": a hole's Schwarzschild radius as its pull gives it, 2 G M / c^2. "floor": the nearest a distance from it is
+// taken, its field held as it stands there: its capture radius, never below PAIR_FLOOR of its size (units.ts says why;
+// orbiters.ts floors the stars' so too). At Event Horizon 0 the capture radius is 0, and unfloored a body within r_s is
+// kicked to up to 1e14 c or NaN. A body inside a floor leaves the metric for that hole's own law (Kerr's round a
+// spinning hole), round a moving or spinning pair in the hole's own frame (pairOwnFloor, step_space_pair.ts).
 
-// The pair's field as functions of plain values, each a text of its own: the step joins them below where they
-// stood, and the light of a blast round a pair that moves or spins takes a hole's place and the pull's parts for
-// a pull of its own (LIGHT_PULL_GLSL, blast_echo_moving.ts)
+// The pair's field as functions of plain values, each its own text: the step joins them in PAIR_GLSL below, and
+// blast_echo_moving.ts takes a hole's place and the pull's parts for the pull on a blast's light round a pair that
+// moves or spins (LIGHT_PULL_GLSL)
 export const PAIR_HOLE_GLSL = `  // A hole of the pair "before" the frame's end, standing at "own" now: moved back by the centre's "drift" and by
   // "share" (its share of the mass, signed toward the line's end it stands at) of the line "apart"'s turn
   // "turned"; its speed, its acceleration and that one's rate there, each the line's own rate of change at
@@ -52,12 +53,12 @@ export const PAIR_PULL_GLSL = `  // The space, the identity stretched by a1 and 
     return y - (n1 * (a1 * y1 * (1.0 + a2) - a1 * k * a2 * y2) + n2 * (a2 * y2 * (1.0 + a1) - a2 * k * a1 * y1)) / whole;
   }
 
-  // dt / dtau of a body moving at "velocity" by its own clock where L = -g_00 is "lapseSq", the shift "shift" and
-  // "stretched" its v h v: g u u = -c^2 solved, L c^2 T^2 - 2 T (B . v) - (c^2 + v h v) = 0. Its root is (c^2 + v h v)
-  // / (sqrt(D) - B . v), which holds inside a spin's ergosphere too, where L is below 0 and only what the turn of
-  // space carries round moves (B . v below 0); where B . v is above 0 it is written (B . v + sqrt(D)) / (L c^2), so
-  // neither form takes a number from one nearly as big. Held at L 1e-6 where B . v is above 0 and L is not, and at
-  // 1e6 where the root is none, a body at rest in the ergosphere, which no body is
+  // dt / dtau of a body moving at "velocity" by its own clock; L = -g_00 is "lapseSq", B the "shift", "stretched" its v
+  // h v. g u u = -c^2: L c^2 T^2 - 2 T (B . v) - (c^2 + v h v) = 0. The root (c^2 + v h v) / (sqrt(D) - B . v) holds in
+  // a spin's ergosphere too, where L is below 0 and only what the turn of space carries round moves (B . v below 0);
+  // where B . v is above 0 it is written (B . v + sqrt(D)) / (L c^2), so neither form subtracts nearly equal numbers. L
+  // held at 1e-6 where B . v is above 0 and L is not, the root at 1e6 where there is none (a body at rest in the
+  // ergosphere, which no body is)
   float pairTime (float lapseSq, vec3 shift, vec3 velocity, float stretched, float light) {
     float lightSq = light * light;
     float along = dot(shift, velocity);
@@ -68,11 +69,11 @@ export const PAIR_PULL_GLSL = `  // The space, the identity stretched by a1 and 
     return (lightSq + stretched) / max(sqrt(max(along * along + lapseSq * lightSq * (lightSq + stretched), 0.0)) - along, 0.000001 * lightSq);
   }
 
-  // pairTime's root, or with "other" the other root that runs forward (E49). Where L and B . v are both below 0 (beside a
-  // moving hole along its motion, out to 1.066 r_s at 0.21 c) both roots, (B . v +- sqrt(D)) / (L c^2), are above 0, and
-  // L c^2 T - B . v = -c U_0 tells them apart: pairTime's, which a body come from outside is on, has -U_0 above 0. They
-  // meet where U_0 is 0, which a path crosses onto the other, and a path keeps the root it is on (the record's word,
-  // alphaOf). Where there is no other root the root is pairTime's
+  // pairTime's root, or with "other" the other one that runs forward (pairTime's where there is none). Where L and B .
+  // v are both below 0 (beside a moving hole along its motion, out to 1.066 r_s at 0.21 c) both roots, (B . v +-
+  // sqrt(D)) / (L c^2), are above 0, told apart by L c^2 T - B . v = -c U_0: a body come from outside is on pairTime's,
+  // with -U_0 above 0. They meet where U_0 is 0, where a path crosses onto the other; a path keeps the root it is on
+  // (the record's word, alphaOf)
   float pairRoot (float lapseSq, vec3 shift, vec3 velocity, float stretched, float light, bool other) {
     float along = dot(shift, velocity);
     if (!other || lapseSq >= 0.0 || along >= 0.0) return pairTime(lapseSq, shift, velocity, stretched, light);
@@ -94,12 +95,11 @@ export const PAIR_PULL_GLSL = `  // The space, the identity stretched by a1 and 
       time * 2.0 * size / (r * r) * (n * vu - v * along);
   }
 
-  // The acceleration of a body "at" moving at "velocity" by its own clock, light's speed "light", between holes
-  // at "first" and "second" that move at "firstSpeed" and "secondSpeed" with accelerations "firstFall" and
-  // "secondFall" changing at "firstJerk" and "secondJerk": sizes.x and sizes.y their sizes, sizes.z and sizes.w
-  // their floors. Where a hole moves it carries its own field, and the pull is pairBoosted's (step_pair_boost.ts),
-  // each hole's part worked out in a loop to "two", 2, a count the compiler is not told; where neither does it is the
-  // static metric's geodesic, -h^-1 (Gamma of the space on v v + c^2 grad(L) / 2 (dt / dtau)^2)
+  // The acceleration by its own clock of a body "at" moving at "velocity", between holes at "first" and "second" with
+  // their speeds, accelerations and jerks; sizes.xy their sizes, sizes.zw their floors. Where a hole moves it is
+  // pairBoosted's (step_pair_boost.ts), each hole's part worked out in a loop to "two" (2, a count the compiler is not
+  // told); where neither does, the static metric's geodesic, -h^-1 (Gamma of the space on v v + c^2 grad(L) / 2 (dt /
+  // dtau)^2)
   vec3 pairPull (vec3 at, vec3 velocity, vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstFall, vec3 secondFall,
     vec3 firstJerk, vec3 secondJerk, vec4 sizes, float light, int two) {
     if (dot(firstSpeed, firstSpeed) + dot(secondSpeed, secondSpeed) + dot(firstFall, firstFall) + dot(secondFall, secondFall) > 0.0) {
@@ -126,8 +126,8 @@ export const PAIR_PULL_GLSL = `  // The space, the identity stretched by a1 and 
     float k = dot(n1, n2);
     float inverseSq = 1.0 / (r1 * r1) + 1.0 / (r2 * r2);
     vec3 line = -apart / gap;
-    // The lapse squared and its gradient where the body stands, with the growth's term within the pair's static frame
-    // in a growing space (pairGrown, E38)
+    // The lapse squared and its gradient, with the growth's term within a pair's static frame in a growing space
+    // (pairGrown)
     vec3 grown = at - pairGrown.y * first - pairGrown.z * second;
     float lapseSq = f1 * f2 + shared * (1.0 / r1 + 1.0 / r2) - across * (k * inverseSq + dot(line, n1) / (r1 * r1) - dot(line, n2) / (r2 * r2)) -
       pairGrown.x * dot(grown, grown);
@@ -206,13 +206,12 @@ export const PAIR_GLSL = `  // A pair where it stands at a moment, by the far ca
     vec3 secondSpin;
   };
 
-  // The axis and the rate, in .w, at which the line from "first" to "second" turned over the frame's "frame",
-  // the holes having moved at "firstSpeed" and "secondSpeed" on the average over it: the angle from where it
-  // stood to where it stands (angleOf of behind_glsl.ts, an arctangent by arithmetic: a card's own atan stood
-  // the rate 0.00013 off), so a circular pair's rate is its own whatever the frame's length. The line where
-  // it stood crossed with the line now is the line crossed with its move: so written, a slow pair's turn keeps
-  // a float's digits, where the two lines, nearly one, crossed left a turn of 0.001 a frame 0.00002 of itself
-  // off and one of 0.0001 a frame 0.0004, its axis as far astray
+  // The axis and, in .w, the rate at which the line from "first" to "second" turned over "frame", the holes having
+  // averaged "firstSpeed" and "secondSpeed" over it. The rate is the angle from where the line stood to where it
+  // stands, so a circular pair's is its own whatever the frame's length; by angleOf (behind_glsl.ts, an arctangent by
+  // arithmetic), as a card's own atan stands the rate 0.00013 off. The old line crossed with the new is written as the
+  // new line crossed with its move, which keeps a float's digits for a slow pair: the two nearly equal lines crossed
+  // put a turn of 0.001 a frame 0.00002 of itself off and one of 0.0001 a frame 0.0004, its axis as far astray
   vec4 pairTurned (vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, float frame) {
     vec3 apart = second - first;
     vec3 moved = (secondSpeed - firstSpeed) * frame;
@@ -223,9 +222,8 @@ export const PAIR_GLSL = `  // A pair where it stands at a moment, by the far ca
 
 ${PAIR_HOLE_GLSL}
 
-  // The masses as "masses": the centre drifts at what the holes' momenta give, and the two turn about it at the
-  // line's rate, a circle's motion, so a circular pair stands where it stood at every moment of the frame. The
-  // spins, chi along each axis, stand as they stand
+  // The centre drifts at what the holes' momenta give, and the two turn about it at the line's rate, a circle's motion,
+  // so a circular pair is where it was at every moment of the frame. The spins, chi along each axis, stay as they are
   PairTurn pairTurn (vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstSpin, vec3 secondSpin, vec2 masses, float frame) {
     vec2 shares = masses / max(masses.x + masses.y, 0.000001);
     return PairTurn(first, second, shares.x * firstSpeed + shares.y * secondSpeed, second - first, pairTurned(first, second, firstSpeed, secondSpeed, frame), shares,
@@ -247,29 +245,27 @@ ${PAIR_BOOST_GLSL}
 ${PAIR_PULL_GLSL}
 
 ${PAIR_WHIRL_GLSL}  // Whether a hole of the pair spins or moves, which asks the loop's whirled pieces (pairWhirled): near a moving
-  // hole, as round a spin, space's own velocity grows with the body's clock toward the horizon (E36)
+  // hole, as round a spin, space's own velocity grows with the body's clock toward the horizon
   bool pairWhirls (Pair pair) {
     return dot(pair.firstSpin, pair.firstSpin) + dot(pair.secondSpin, pair.secondSpin) + dot(pair.firstSpeed, pair.firstSpeed) +
       dot(pair.secondSpeed, pair.secondSpeed) > 0.0;
   }
 
 ${PAIR_HOLDS_GLSL}
-  // pairWhirled of the pair as the loop carries it
   vec3 pairWhirl (vec3 at, inout vec3 kept, bool own, bool fresh, bool other, vec3 closing, vec3 flow, vec3 rest, vec3 turned, Pair pair, vec4 sizes, float light,
     int two, int rounds, out vec3 carry, out float lapse, out vec3 turn, out vec3 hx, out vec3 hy, out vec3 hz) {
     return pairWhirled(at, kept, own, fresh, other, closing, flow, rest, turned, pair.first, pair.second, pair.firstSpeed, pair.secondSpeed, pair.firstFall, pair.secondFall,
       pair.firstSpin, pair.secondSpin, sizes, light, two, rounds, carry, lapse, turn, hx, hy, hz);
   }
 
-  // The pull a body "at" is given where a piece closes, beside the rest of what pushes it ("rest"): it asks
-  // the speed the closing kick leaves ("kept" carried by "closing", as stepSpace's kick carries it, kickOver:
-  // the flight "flow" making up what Inertia lets go), so it is taken at that speed, found by one round from the speed
-  // before the kick. Taken at the speed before it, the step's energy E^2 moved as its pieces did, 4 times less
-  // at pieces 4 times finer, a close pair's by up to 0.5 in 40 steps; one round more moves it as their square,
-  // 13 times less, by 0.04 at the step's own pieces, as one hole's does (0.05). "twice" is 2, a count the
-  // compiler is not told: a loop of a count it knows it writes out once a pass, and pairPull written twice
-  // compiled slower in every round, a median 16.2 s against 15.8 (docs/step_cost.md, "The step's cold compile"). Where a
-  // hole spins the loop takes pairWhirled in its place
+  // The pull on a body "at" where a piece closes, beside the rest of what pushes it ("rest"). It depends on the speed
+  // the closing kick leaves ("kept" carried by "closing" as stepSpace's kick carries it, kickOver, the flight "flow"
+  // making up what Inertia lets go), so it is taken at that speed, found by one round from the speed before the kick.
+  // Taken at the speed before it, the step's energy E^2 errs as the pieces do (4 times less at pieces 4 times finer; a
+  // close pair's by up to 0.5 in 40 steps); with the round it errs as their square (13 times less, 0.04 at the step's
+  // own pieces, as one hole's does, 0.05). "twice" is 2, a count the compiler is not told: a loop of a known count it
+  // writes out once a pass, and pairPull written twice compiled slower in every round, a median 16.2 s against 15.8
+  // (docs/step_cost.md, "The step's cold compile"). Where a hole spins the loop takes pairWhirled in its place
   vec3 pairClosed (vec3 at, vec3 kept, vec3 closing, vec3 flow, vec3 rest, Pair pair, vec4 sizes, float light, int twice) {
     vec3 pull = vec3(0.0);
     for (int turn = 0; turn < twice; turn++) {
@@ -282,7 +278,7 @@ ${PAIR_HOLDS_GLSL}
 
 ${PAIR_PACE_GLSL}
 
-  // pairPace of the pair as the loop carries it; where a hole spins a whirled piece reads its own clock (pairOwnTime)
+  // Where a hole spins a whirled piece reads its own clock instead (pairOwnTime)
   float pairClock (vec3 at, vec3 velocity, Pair pair, vec4 sizes, float light, int two) {
     return pairPace(at, velocity, pair.first, pair.second, pair.firstSpeed, pair.secondSpeed, pair.firstFall, pair.secondFall, sizes, light, two);
   }

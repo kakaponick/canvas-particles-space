@@ -1,15 +1,14 @@
-// The sheet's measure (src/lib/light_front.ts, "The sheet's measure"): light and matter as far from the hole
-// stand at one radius of the sheet. The sheet draws what lies r from the hole where light whose nearest
-// approach is r is seen, b = r / sqrt(1 - r_s / r): matter by sheetSpot in the step (step_sheet.ts), whose
-// inverse on the main thread is sheetDistance (sheet_marks.ts), and light by sheetRadius, which is rho n(rho)
-// in the medium light runs in. Lengths are in throat radii (the shadow's radius), and a time is the way
-// light runs in it far from the hole.
+// The sheet's measure (src/lib/light_front.ts, "The sheet's measure"): the sheet draws what is r from the hole where
+// light of nearest approach r is seen, b = r / sqrt(1 - r_s / r), so light and matter as far from the hole stand at one
+// radius: matter by sheetSpot in the step (step_sheet.ts; its inverse on the main thread, sheetDistance of
+// sheet_marks.ts), light by sheetRadius, rho n(rho) of the medium it runs in. Lengths are in throat radii (the shadow's
+// radius), a time is the way light runs in it far from the hole.
 //
-// The photons (photons.ts) and the light's path (sheet_marks.ts) are held against the ray followed directly
-// through the medium (mediumLeg and mediumAt in direct.mjs), whose impact parameter is its nearest approach to
-// the hole on the sheet: near the hole, and from as far as their knobs set them, read as far as their runs
-// reach. Light Front's field is read as the grid's shader reads it, at the place of the medium a place of the
-// sheet stands for; the shader's own lines run on the card and are not held here.
+// The photons (photons.ts) and the light's path (sheet_marks.ts) are held against the ray followed directly through the
+// medium (mediumLeg and mediumAt of direct.mjs), whose impact parameter is its nearest approach on the sheet: near the
+// hole and from as far as their knobs set them, read as far as their runs reach. Light Front's field is read as the
+// grid's shader reads it, at the medium's place a sheet's place stands for; the shader's own lines run on the card and
+// are not held here.
 import { mediumAt, mediumLeg, mediumTurn } from './direct.mjs'
 import { frameOf } from './stand_in.mjs'
 
@@ -94,16 +93,16 @@ export default function sheetMeasure ({ law }, m) {
   })
 
   law('A photon read from its table as the photon program reads it stands where the ray followed directly does, from a flash 100, 1 000 and 1 556 radii out to the end of Front Run', t => {
-    // Within 0.004 radii on the sheet (photons.ts: the chords between samples bow from the path by under 0.002
-    // radii, 0.003 round the photon sphere). Each photon passes the hole at its impact parameter, read before
-    // it gets there, as it passes, as it leaves and at the end of the run
+    // Within 0.004 radii on the sheet (photons.ts: chords between samples bow under 0.002 radii from the path, 0.003
+    // round the photon sphere). The impact parameter is read before the photon passes the hole, as it passes, as it
+    // leaves and at the run's end
     const index = frontIndex
     for (const seen of [100, 1000, corner]) {
       const flash = mediumRadius(seen)
       clockFor(flash)
       const core = clock.core
       for (const impact of [1.2, 3, 30, 300].filter(impact => impact < 0.9 * flash)) {
-        // Sent at the angle off the hole whose sine is b / (rho n): the ray keeps rho n sin of its angle to the radius
+        // Bouguer's invariant: rho n sin(angle to the radius) = b
         const aim = Math.PI - Math.asin(impact / (flash * index(flash)))
         t.is(`the photon from ${seen.toFixed(0)} radii out passing the hole at ${impact} is not taken`, tracePhoton(table, 0, flash, 0, aim, ticks), -1)
         const turn = mediumTurn(index, impact, SPHERE_RHO)
@@ -129,9 +128,8 @@ export default function sheetMeasure ({ law }, m) {
   law('The light\'s path passes the hole on the sheet at its impact parameter and takes the time of the ray followed directly, between ends near the hole and at the corner of their reach', t => {
     const marks = createSheetMarks()
     const path = new Float32Array(MARK_POINTS * 4)
-    // A ray of each impact parameter from a source to an observer, followed directly: the angle it sweeps round
-    // the hole and the time it takes. The ends 8 and 10 radii out in the medium, and as far as Source and
-    // Observer reach (the corner of their places)
+    // Rays followed directly from source to observer: the angle swept round the hole and the time taken. `far`: as far
+    // as Source and Observer reach, the corner of their places
     const far = mediumRadius(Math.hypot(specs.lightPathSourceX.max, specs.lightPathSourceY.max))
     for (const [near, out] of [[8, 10], [100, 1000], [far, far]]) {
       for (const impact of [1.2, 2, 4]) {
@@ -174,10 +172,10 @@ export default function sheetMeasure ({ law }, m) {
   })
 
   law('A beam of Sheet Beams has run the surface\'s own length along its lane, as far as Beam Run reaches from any start Beam Start sets', t => {
-    // The textbook's picture (beams.ts): a beam's run is the length of the dented surface along its lane, here
-    // summed by Simpson's rule over the plane, finely where the surface bends, and read back where it has run
-    // as far as the table's place, within 0.002 radii. The well 4 radii deep at the throat, its shape slowed
-    // time and curved space cut 200 radii out, the near beam 1.3 radii off the hole's line
+    // The textbook's picture (beams.ts): a beam's run is the dented surface's length along its lane, here summed by
+    // Simpson's rule, finely where it bends, and read back within 0.002 radii where it has run as far as the table's
+    // place. The well 4 radii deep at the throat, of slowed time and of curved space cut 200 radii out, the near beam
+    // 1.3 radii off the hole's line
     const { createBeamTrace, createBeamSettings } = m.beams
     const traceBeams = createBeamTrace()
     const { sheetDent } = m.space_grid
@@ -190,8 +188,6 @@ export default function sheetMeasure ({ law }, m) {
         traceBeams(rows, 2, beams, clock)
         const lane = beams.near
         const depth = x => beams.depth * sheetDent(Math.hypot(x, lane), 1, 0, shape, 200)
-        // The surface's length from the start to x, by Simpson's rule over steps a thousandth of the distance
-        // from the hole, a thousandth of a radius at least
         const lengthTo = x => {
           let length = 0
           let at = start
@@ -220,9 +216,8 @@ export default function sheetMeasure ({ law }, m) {
     }
   })
 
-  // Light Front's field as the grid's shader reads it (flashAt in grid_shaders.ts): a place of the sheet,
-  // `seen` radii from the hole and `degrees` round from the flash's side, is found in the medium and the
-  // field read there. And the straight way to it across the sheet from a flash `flash` radii out
+  // flashAt of grid_shaders.ts: the field at the sheet's place `seen` radii from the hole and `degrees` round from the
+  // flash's side, found in the medium. `across`: the straight way to it on the sheet from a flash `flash` radii out
   const radians = degrees => degrees * Math.PI / 180
   const readAt = (field, seen, degrees) => {
     const rho = mediumRadius(seen)
@@ -253,7 +248,7 @@ export default function sheetMeasure ({ law }, m) {
   })
 
   law('A field that ends at a zone is the plane\'s own, read where the sheet shows each place of the medium, and its light runs free across the sheet beyond the zone', t => {
-    // Strength 12 in a zone of 3.5 radii, spread evenly, the flash 8 radii out: the textbook's drawing
+    // The textbook's drawing
     const onSheet = createFrontField()
     const plane = createFrontField()
     const zoned = { ...real, strength: 12, zone: 3.5, even: 1 }
@@ -270,11 +265,9 @@ export default function sheetMeasure ({ law }, m) {
     }
   })
 
-  // B4: one medium (LightMedium) for Light Front, the photons and Light Path. A flash 10 radii out on the
-  // sheet's first axis sends photons over the near half circle; each is read on the sheet, where the medium
-  // lays it (mediumOut), at runs from 2 to 40 radii while it has not crossed the axis behind the hole, so the
-  // place is first reached along its own ray, and held to the front's time there as the grid reads it. Light
-  // Path from the flash to an observer behind the hole takes the front's time there by its sooner side
+  // Photons are read where the medium lays them (mediumOut), only until they cross the axis behind the hole, so each
+  // place is first reached along its own ray. Light Path to an observer behind the hole takes the front's time there by
+  // its sooner side
   law('One medium for all the light on the sheet: a photon reaches each place of the sheet at Light Front\'s time there within 2%, and so does Light Path its observer, at Light Strength 1 and 3, in a zone and round a star', t => {
     const { mediumIn, mediumOut } = m.light_front
     const field = createFrontField()
@@ -316,7 +309,6 @@ export default function sheetMeasure ({ law }, m) {
       }
       t.above(`${name}: places read`, count, 200)
       t.below(`${name}: the photons' worst gap from the front's time, a share of the run, over ${count} places (${where})`, worst, 0.02)
-      // The path from the flash to an observer behind the hole and to its side, by each side
       const observer = [-8, 6]
       let soonest = Infinity
       for (const side of [1, -1]) {
@@ -329,11 +321,11 @@ export default function sheetMeasure ({ law }, m) {
     }
   })
 
-  // The sheet laid by the scene itself (stand_in.mjs), on a 1080p frame round the default hole, read as
-  // SHEET_GLSL's sheetDepth reads it (sheetDepthAt, which the mirror sheetDepth holds to the shader)
+  // The scene's own sheet (stand_in.mjs), 1080p, default hole, read by sheetDepthAt as SHEET_GLSL's sheetDepth reads it
+  // (the mirror sheetDepth holds it to the shader)
   const laidSheet = settings => frameOf(m, { gridSheet: 1, ...settings }).grid
-  // Where the sheet stands for r (Schwarzschild radii) and Flamm's height there, in throat radii, the throat
-  // the shadow's edge of the hole whose well it is: b = r / sqrt(1 - r_s / r), w = 2 sqrt(r_s (r - r_s))
+  // r in r_s: where the sheet draws it and Flamm's height there, b = r / sqrt(1 - r_s / r), w = 2 sqrt(r_s (r - r_s)),
+  // in throat radii (the throat the shadow's edge of the well's hole)
   const seenAt = r => r / Math.sqrt(1 - 1 / r) / SHADOW_RADII
   const flamm = r => 2 * Math.sqrt(r - 1) / SHADOW_RADII
   // The nearest approach r of light seen at b, the largest root of r^3 = b^2 (r - r_s), by halving
@@ -374,12 +366,10 @@ export default function sheetMeasure ({ law }, m) {
     }
   })
 
-  // Kerr's equator in the hole's mass (M = 1, a = chi), written here from the metric and not read from
-  // sheet_kerr.ts: the impact parameter of light in the equator going round with the spin whose nearest
-  // approach is r, the radius of its circle (Bardeen, Press and Teukolsky 1972), and the equator's surface along
-  // one more direction, dz^2 = (r^2 / Delta - (dR / dr)^2) dr^2 with R^2 = r^2 + a^2 + 2 a^2 / r, its height
-  // from the horizon by the midpoint rule over 400 000 steps of v = sqrt(r - r+), in which it has no
-  // singularity
+  // Kerr's equator (M = 1, a = chi) from the metric, not read from sheet_kerr.ts: b of light going round with the spin
+  // at nearest approach r, its circle's radius (Bardeen, Press and Teukolsky 1972), and the equator's surface in one
+  // more direction, dz^2 = (r^2 / Delta - (dR / dr)^2) dr^2, R^2 = r^2 + a^2 + 2 a^2 / r, height from the horizon by
+  // midpoints over 400 000 steps of v = sqrt(r - r+), in which it has no singularity
   const kerrSeenAt = (r, a) => {
     const root = Math.sqrt(r * r - 2 * r + a * a)
     return (r * r + a * a + a * root) / (root + a)
@@ -422,8 +412,8 @@ export default function sheetMeasure ({ law }, m) {
     t.near('the spin along the sheet\'s normal the scene lays the sheet for', grid.spin, a, 1e-12)
     const throat = grid.throat
     const edge = kerrHeight(kerrNearestAt(grid.span / throat * THROAT_M, a), a)
-    // The equator's surface at three radii: inside the last stable orbit going with the spin (1.16 r_s), beside
-    // the photon sphere of a hole that does not spin and out where the hole's spin hardly shows
+    // Radii inside the last stable orbit with the spin (1.16 r_s), beside the photon sphere without spin, and where
+    // spin hardly shows
     for (const r of [0.9, 1.5, 6]) {
       const x = 2 * r
       t.within(`the depth ${r} r_s from the hole, in throat radii, against the equator's surface there`, sheetDepthAt(grid, kerrSeenAt(x, a) / THROAT_M * throat, 0) / throat, (edge - kerrHeight(x, a)) / THROAT_M, 0.01)
@@ -433,8 +423,7 @@ export default function sheetMeasure ({ law }, m) {
     t.within('the throat\'s rim the scene draws (kerrSheetThroat), r_s, against Bardeen\'s 1.422', m.sheet_kerr.kerrSheetThroat(a) * SHADOW_RADII, rim * SHADOW_RADII, 1e-9)
     t.within('  and that circle light runs round, r_s, against Bardeen\'s 0.779', kerrCircle(a) / 2, 0.7789, 1e-4)
     t.within('the depth inside the throat, against the depth at its rim', sheetDepthAt(grid, 0.5 * rim * throat, 0), sheetDepthAt(grid, rim * throat, 0), 1e-12)
-    // Light and matter as far from the hole: light at a place of its medium is laid where matter at its areal
-    // radius is drawn, round spins of 0.9 and 0.998
+    // Light at a place of the medium is laid where matter at its areal radius is drawn
     const areal = rho => rho * (1 + FRONT_RS / (4 * rho)) ** 2
     for (const spin of [0.9, 0.998]) {
       for (const rho of [0.5, 1, 3, 10, 60]) {
@@ -452,8 +441,7 @@ export default function sheetMeasure ({ law }, m) {
     const { kerrSheetThroat } = m.sheet_kerr
     const table = createRingTable()
     const count = 24
-    // Each well the rings are drawn on: of time, half way to curved space and of curved space, round a hole
-    // that does not spin and round spins of 0.9 and 0.998, by the sheet's own depth
+    // Well Shape: 0 the well of time, 1 curved space, 0.5 half way
     for (const [shape, spin] of [[0, 0], [0.5, 0], [1, 0], [0, 0.9], [1, 0.9], [1, 0.998]]) {
       const grid = laidSheet({ gridWellShape: shape, gridWellWidth: 1, gridDepth: 1, blackHoleSpin: spin, spinTilt: 0 })
       layRings(table, grid, count)

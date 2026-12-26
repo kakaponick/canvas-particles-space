@@ -1,22 +1,15 @@
 // Эхо опоздало. Задержка Шапиро.
 //
-// The image the viewer keeps: a ladder of bright fronts climbing the frame, each one nicked where it passed
-//   the black dot, and a thin line ahead of them where they would have been.
-// The question: send a signal past a mass and time its echo. Does it come back when the distance says it should?
-// The turn: nothing stands in the signal's way and it is late all the same: beside a mass time runs slower
-//   and the way is longer.
-// The climax: the same flash drawn as rays, which go round the hole on both sides and cross behind it.
-// The ending: two numbers: Venus in 1967, Cassini in 2002.
+// The image the viewer keeps: a ladder of bright fronts climbing the frame, each one nicked where it passed the black
+// dot, and a thin line ahead where they would have been.
+// The question: send a signal past a mass and time its echo. Does it come back when the distance says it should? The
+// turn: nothing stands in its way and it is late all the same: beside a mass time runs slower and the way is longer.
+// The climax: the same flash drawn as rays, round the hole on both sides, crossing behind it. The ending: two numbers,
+// Venus in 1967, Cassini in 2002.
 //
-// The seed it started from (antialgorithm, visual): photocopy zine; the method's own colours; upside down or
-// turned; stacked words; signal; an animal; a night bus; Mongolia; scissors.
-// So: toner black and paper white with a copier's grain, the frame turned a quarter so the signal runs up
-// it and once turned over, words in stacks, a bat as the one who signals, and the hole as the scissors
-// that nick every front. The bus and the steppe gave nothing true to this subject and were left out.
-//
-// The law is the scene's Light Front (knobs.md, section 9): the first arrival of a flash's light near a
-// Schwarzschild hole, at the real strength (1×), and its photons on the same paths. The front runs one way;
-// a radar's echo goes there and back, which the last card says.
+// The law is the scene's Light Front (knobs/sheet-light.md): the first arrival of a flash's light near a Schwarzschild
+// hole at the real strength (1×), and its photons on the same paths. The front runs one way; a radar's echo goes there
+// and back, which the last card says.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/late_echo/late_echo.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/late_echo/late_echo.js films/late_echo/out/late_echo.mp4
 /* global film, set, to, wait, shot, caption, draw, meanwhile */
@@ -27,16 +20,15 @@ film({
     fieldEnabled: false, starsBrightness: 0,
     // Straight above the sheet, the frame turned a quarter: the signal comes from under the frame and runs up it
     cameraYaw: 0, cameraPitch: 0, cameraFloat: 0, cameraBank: 0, cameraMoveIn: -6, cameraRoll: 90,
-    // The frame is turned a quarter, so the hole's place turns with it: these stand it right of the middle
-    // and a little above it, clear of the words
+    // The quarter turn turns the hole's place too: these stand it right of the middle, a little above, clear of the
+    // words
     blackHoleSize: 3, blackHoleX: 0.55, blackHoleY: 0.71, ringBrightness: 1.4, ringBase: 1,
     gridSheet: 0.3, gridCell: 2, gridRings: 0, gridDepth: 4, gridColor: '#ffffff',
-    // A train of five flashes from far off, so the fronts come in nearly straight; the ghost is the first
-    // front as it would run with no mass
+    // Flashes from far off, so the fronts come in nearly straight; the ghost is the first front with no mass
     gridFront: 4, gridFrontWidth: 1, gridFrontX: -60, gridFrontY: 0, gridFrontRun: 0, gridFrontColor: '#ffffff',
     gridFrontPulses: 5, gridFrontPulseGap: 3.5, gridFrontGhost: 1, gridFrontGhostColor: '#ffffff',
     gridPhotonCount: 3008, gridPhotonTrail: 4, gridPhotonColor: '#ffffff',
-    // A photocopy: no colour, hard contrast
+    // A photocopy
     gradeSaturation: 0, gradeContrast: 1.6, gradePivot: 0.2
   }
 })
@@ -69,7 +61,7 @@ shot('radar', () => {
   wait(6)
 })
 
-// They pass the mass: each front bends round it and falls behind the thin line of the front with no mass
+// Passing the mass, each front bends round it and falls behind the ghost
 shot('pass', () => {
   meanwhile(() => { to({ gridFrontRun: 80 }, 17, 'linear') })
   stack('У МАССЫ\nВРЕМЯ ИДЁТ\nМЕДЛЕННЕЕ,\nА ПУТЬ\nДЛИННЕЕ', 6.4)
@@ -79,8 +71,7 @@ shot('pass', () => {
   wait(10)
 })
 
-// A cut, as a copier enlarges a detail: the frame turned over and pushed in on the hole, and the train sent
-// past it once more: every front carries the same nick
+// A cut, as a copier enlarges a detail: the train sent past once more, every front with the same nick
 shot('nick', () => {
   set({ cameraRoll: -90, cameraZoom: 2.4, blackHoleX: 0.62, blackHoleY: 0.5, gridFrontRun: 62 })
   meanwhile(() => { to({ gridFrontRun: 80 }, 9, 'linear') })

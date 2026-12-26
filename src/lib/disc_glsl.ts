@@ -1,34 +1,26 @@
-// The traced disc, for the composite shader: discRay and discRadius of disc_trace.ts in GLSL ES 1.00, the
-// same steps under the same names, so one is checked against the other. What each step is and why it is
-// written the way it is, is told there; the comments here say only what the GPU adds.
-//
-// Round a hole that spins the same is discKerr, kerrDiscCrossings of disc_kerr.ts, and discShift is that of
-// disc_trace.ts.
-//
-// It is pasted into the composite fragment shader after KERR_GLSL, whose kerrSin and kerrCos (series, good
-// to float precision within a quarter turn) it takes in place of the GPU's own sin and cos, and whose kerrAim
-// gives a spinning hole's ray its numbers, and after the lens (composite_lens.ts), whose traceRoots gives a
-// ray that turns its roots with no arcsine of the GPU; the shader already has PI, nature's constants
-// (CRITICAL_IMPACT, SHADOW_RADII) and carlsonRF. Every loop has a fixed count: DISC_MEANS steps of the chain of
-// means, DISC_CROSSINGS crossings, DISC_KERR_STEPS steps of a spinning hole's ray.
+// The traced disc in GLSL ES 1.00 for the composite shader. Its twins, same steps under the same names, explain each
+// step (comments here add only the GPU's part):
+// - discRay, discRadius, discShift: disc_trace.ts
+// - discKerr, for a spinning hole: kerrDiscCrossings of disc_kerr.ts
+// Pasted after KERR_GLSL and the lens (composite_lens.ts). Takes:
+// - kerrSin, kerrCos (series, float precise within a quarter turn) instead of the GPU's sin and cos, and kerrAim for a
+//   spinning ray's numbers
+// - traceRoots: a turning ray's roots with no GPU arcsine
+// - PI, CRITICAL_IMPACT, SHADOW_RADII, carlsonRF
+// Loops have fixed counts: DISC_MEANS, DISC_CROSSINGS, DISC_KERR_STEPS
 import { DISC_COLD } from './disc_heat'
 import { DISC_KERR_CROSSINGS, DISC_KERR_STEPS, DISC_KERR_STRIDE } from './disc_kerr'
 import { DISC_CROSSINGS, DISC_MEANS } from './disc_trace'
 
-// A thin disc's heat (discHeat), one text for the traced disc here and for matter in orbit and on the sheet in
-// the field's step (LIGHT_GLSL of step_light.ts): each shader has SHADOW_RADII. The traced disc hands it a
-// distance in Schwarzschild radii and a shadow SHADOW_RADII of them; each caller hands the disc's inner edge
-// and the log2 of its hottest ring's flux, which the main thread works out when the edge changes
-// (discHeatPeak in disc_heat.ts, where the law is told)
+// discHeat, one text for the traced disc and for matter in orbit and on the sheet in the field's step (LIGHT_GLSL of
+// step_light.ts); both shaders have SHADOW_RADII. The traced disc passes a distance in Schwarzschild radii and shadow =
+// SHADOW_RADII; each caller passes the inner edge and log2 of its hottest ring's flux, worked out on the main thread
+// when the edge changes (discHeatPeak in disc_heat.ts, where the law is)
 export const DISC_HEAT_GLSL = `  // Disc Heat: how hot the gas of a thin disc is at "dist" from a hole whose shadow is "shadow" across, in
-  // doublings of the disc's hottest (0 there, below 0 everywhere else), for a disc whose inner edge, the last
-  // stable orbit of its gas, is "last" Schwarzschild radii out (3 round a hole that does not spin, nearer for
-  // a disc going round with a spin and farther for one against it: kerr_orbit.ts, lastOrbit) and whose
-  // hottest ring's flux is 2^peak. Novikov and Thorne's disc, its flux in Page and Thorne's closed form
-  // (disc_heat.ts, discFlux): 0 at the inner edge, none from inside it, where the gas plunges with no torque
-  // on it; the heat goes as the flux's fourth root. x is sqrt(r / M), a the spin of the equator's disc with
-  // that inner edge, x1 the largest root of x^3 - 3 x + 2 a from the GPU's acos and cos with a step of
-  // Newton's method after them, and the other two from it. discLogRest is ln(1 + y) - y (logRest)
+  // doublings of the disc's hottest (0 there, below 0 elsewhere). last: the inner edge, the gas's last stable orbit,
+  // Schwarzschild radii (3 with no spin, nearer going with a spin, farther against: kerr_orbit.ts, lastOrbit); 2^peak:
+  // the hottest ring's flux. Page and Thorne's flux (disc_heat.ts, discFlux), 0 at the inner edge and inside, the heat
+  // its fourth root. x = sqrt(r / M), a: the spin of the equator's disc with that edge. discLogRest is logRest
   float discLogRest (float y) {
     if (abs(y) < 0.1) return y * y * (-0.5 + y * (1.0 / 3.0 + y * (-0.25 + y * (0.2 + y * (-1.0 / 6.0 + y * (1.0 / 7.0 + y * (-0.125 + y / 9.0)))))));
     return log(1.0 + y) - y;
@@ -44,8 +36,7 @@ export const DISC_HEAT_GLSL = `  // Disc Heat: how hot the gas of a thin disc is
     float spread = sqrt(max(12.0 - 3.0 * x1 * x1, 0.0));
     float x2 = 0.5 * (spread - x1);
     float x3 = -0.5 * (spread + x1);
-    // The bracket as its rate at the edge, 0 there, times x - x0, and what each logarithm keeps past its first
-    // order (logRest of disc_heat.ts), which floats keep near the edge
+    // The bracket rewritten for float precision near the edge, as in discFlux (disc_heat.ts, logRest)
     float gap = x - x0;
     float edge = (x0 * x0 * x0 * x0 - 6.0 * x0 * x0 + 8.0 * a * x0 - 3.0 * a * a) / (x0 * (x0 * x0 * x0 - 3.0 * x0 + 2.0 * a));
     float bracket = edge * gap - 1.5 * a * discLogRest(gap / x0) - 0.5 * (
@@ -54,8 +45,8 @@ export const DISC_HEAT_GLSL = `  // Disc Heat: how hot the gas of a thin disc is
     return max(0.25 * (log2(max(flux, 1e-30)) - peak), ${DISC_COLD.toFixed(1)});
   }`
 
-// The shift of light from a disc's gas (discShift of disc_trace.ts), one text for the traced disc here and for
-// the flows drawn as strokes (flowLight of line_shaders.ts), which hand it the photon the way their light leaves
+// discShift (disc_trace.ts), one text for the traced disc and for flows drawn as strokes (flowLight of
+// line_shaders.ts), which pass the photon as their light leaves
 export const DISC_SHIFT_GLSL = `  // The shift of light from a disc's gas "r" M from the hole, for a photon of angular momentum "ell" about the
   // orbit's axis and radial momentum "pr", round the equator's spin "a" along that axis whose last stable orbit
   // is at x0^2 M: a circular orbit outside it, the plunge inside (discShift)
@@ -101,11 +92,10 @@ export const DISC_GLSL = `
     return vec2(sn, c * sn) * (mod(halves, 2.0) < 0.5 ? 1.0 : -1.0);
   }
 
-  // The radii, in Schwarzschild radii, at which the ray that leaves the camera at "slope" (tan(theta / 2)
-  // from the direction of the hole) crosses the equator, at phi0 and each half turn after it, and in "there"
-  // 1 where it still is there (discRadius's 0 is 0 there), and in "rising" 1 where the light climbs out on its
-  // way there to the camera, -1 where it falls (discRising). "u" is 1 / the camera's distance; "b" comes back
-  // as the ray's impact parameter
+  // Radii, Schwarzschild radii, where the ray leaving the camera at slope (tan(theta / 2), theta from the hole's
+  // direction) crosses the equator, at phi0 and each half turn after. there: 1 where the ray is still there (0 where
+  // discRadius gives 0). rising: 1 where the light climbs out on its way to the camera, -1 where it falls (discRising).
+  // u: 1 / the camera's distance; b returns the impact parameter
   vec3 discRadii (float slope, float u, float phi0, out float b, out vec3 there, out vec3 rising) {
     float sine = 2.0 * slope / (1.0 + slope * slope);
     bool inward = slope < 1.0;
@@ -165,9 +155,8 @@ export const DISC_GLSL = `
       end = 2.0 * quarter;
       rate = sqrt(scale) * (inward ? 1.0 : -1.0);
     }
-    // The radius is worked out whether or not the ray is still there, and "there" says which it is: the map
-    // is then read the same way by every pixel, so the GPU can tell how far apart its neighbours read it and
-    // take the level of detail that fits
+    // The radius is computed even where the ray is gone (there says which): every pixel then reads the map the same
+    // way, so the GPU sees how far apart neighbours read and picks the level of detail
     vec3 radii = vec3(0.0);
     there = vec3(0.0);
     rising = vec3(0.0);
@@ -176,9 +165,8 @@ export const DISC_GLSL = `
       rising[i] = (turns ? phi < start : inward) ? 1.0 : -1.0;
       float inverse;
       bool still;
-      // One call of discJacobi, on the argument the ray's kind takes: the compiler writes a call out where it
-      // stands, and this loop out for each crossing, and two calls took the traced disc's cold compile 5% longer
-      // (docs/composite_cost.md, "The traced disc's variant")
+      // One discJacobi call: the compiler inlines each call and unrolls this loop per crossing, and two calls made the
+      // traced disc's cold compile 5% longer (docs/composite_cost.md, "The traced disc's variant")
       float w = start + rate * phi;
       vec2 jacobi = discJacobi(turns ? quarter - rate * (phi - start) : w, meanA, meanB, meanEnd);
       if (turns) {
@@ -201,9 +189,8 @@ ${DISC_SHIFT_GLSL}
   const int DISC_KERR_STEPS = ${DISC_KERR_STEPS};
   const float DISC_KERR_STRIDE = ${DISC_KERR_STRIDE};
 
-  // The rates of the ray's u and du/dtau, its point n and velocity w on the unit sphere and its drag, per unit
-  // of Mino time (discRates of disc_kerr.ts): ray = (eta + lambda^2, a, lambda), poly = R / r^4's (square,
-  // cube, fourth)
+  // Rates per unit of Mino time of u, du/dtau, the sphere point n, velocity w and the drag (discRates of disc_kerr.ts);
+  // ray = (eta + lambda^2, a, lambda), poly = (square, cube, fourth) of R / r^4
   void discRates (vec2 uv, vec3 n, vec3 w, vec3 ray, vec3 poly, out vec2 duv, out vec3 dn, out vec3 dw, out float dd) {
     float u = uv.x;
     float a2 = ray.y * ray.y;
@@ -227,11 +214,10 @@ ${DISC_SHIFT_GLSL}
     return (6.0 * s2 - 6.0 * s) * y0 + (3.0 * s2 - 4.0 * s + 1.0) * h * d0 + (-6.0 * s2 + 6.0 * s) * y1 + (3.0 * s2 - 2.0 * s) * h * d1;
   }
 
-  // The crossings of the plane square to "normal" (kerrRoll's frame) by the ray of the pixel psi, chi (each as
-  // sine and cosine) of the camera hole = (spin, cos(incl), sin(incl), u), nearest the camera first
-  // (kerrDiscCrossings of disc_kerr.ts): the radii in M and "there", each place on the unit sphere, and the
-  // photon's angular momentum about the disc's axis and its p_r as it travels forward. A crossing is kept in
-  // its own variables, chosen by the count found so far, which an index of the card's ES 1.00 may not be
+  // kerrDiscCrossings (disc_kerr.ts): crossings, nearest first, of the plane square to normal (kerrRoll's frame) by the
+  // ray of pixel (psi, chi), each as sine and cosine, of camera hole = (spin, cos(incl), sin(incl), u). Out: radii in
+  // M, there, places on the unit sphere, the photon's angular momentum about the disc's axis and its p_r as it travels
+  // forward. Each crossing has its own variables, picked by the count found, as ES 1.00 may not index by that
   void discKerr (vec2 psi, vec2 chi, vec4 hole, vec3 normal, out vec3 radii, out vec3 there, out vec3 place0,
                  out vec3 place1, out vec3 place2, out vec3 momentum, out vec3 climb) {
     float a = hole.x;

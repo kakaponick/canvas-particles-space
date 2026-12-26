@@ -6,12 +6,10 @@ import { useFilmStore } from '../store/film_store'
 import { useParticleStore } from '../store/particle_store'
 import { useWorkspace } from '../store/workspace_store'
 
-// A descent's frame with nothing but black in it says why, in the middle of the black, with the ways out as buttons: the
-// settings can put the camera where no light comes to it (a slider, a pasted view, a look into the hole), and a black
-// screen alone looks like a broken page
+// Says why a descent's frame is all black, with the ways out as buttons: the settings can put the camera where no light
+// comes to it (a slider, a pasted view, a look into the hole), and a black screen alone looks like a broken page
 
-// How long the settings rest before the frame is judged, ms: a look passing over the dark is no black frame, and the
-// frame's points are asked once a move, not once a frame
+// The settings' rest before the frame is judged, ms: a look passing over the dark is no black frame
 const JUDGED_AFTER_MS = 250
 
 const BUTTON = 'flex h-8 items-center border border-rule-strong bg-carbon px-3 text-label text-ink transition-colors duration-100 hover:bg-ink hover:text-carbon max-md:h-11 [@media(pointer:coarse)]:h-11'

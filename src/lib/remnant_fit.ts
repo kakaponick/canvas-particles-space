@@ -1,36 +1,33 @@
-// The hole two leave, where numerical relativity holds it: NRSur7dq4Remnant (Varma et al. 2019, Phys. Rev.
-// Research 1 033015, arXiv:1905.09300; evaluated as surfinBH's Fit7dq4 evaluates it). Seven fits, the remnant's
-// mass in the pair's, its spin's three parts and its kick's three in c, each a Gaussian process regression over
-// the same 1 528 precessing runs of numerical relativity, trained to q = 4 and spins of 0.8 and extrapolating to
-// q = 6 and spins of 1. The scene reads all seven for the hole a merger leaves (kickPair in companion.ts).
+// The hole two leave, where numerical relativity holds it: NRSur7dq4Remnant (Varma et al. 2019, Phys. Rev. Research 1
+// 033015, arXiv:1905.09300; evaluated as surfinBH's Fit7dq4 does). Seven fits, the remnant's mass over the pair's, its
+// spin's three parts and its kick's three in c, each a Gaussian process regression over the same 1 528 precessing runs
+// of numerical relativity, trained to q = 4 and spins of 0.8 and extrapolating to q = 6 and spins of 1. The scene reads
+// all seven for the hole a merger leaves (kickPair in companion.ts).
 //
 // A fit's value at a pair is
 //
 //   offset + slope . x + sum over the runs of w_i exp(-sum_j h_j (x_j - X_ij)^2)
 //
-// x = [ln q, chiAx, chiAy, chiHat, chiBx, chiBy, chi_a] its inputs: q the heavier's mass over the lighter's, A
-// the heavier; chiHat = (chi_wt - 38 eta / 113 (chiAz + chiBz)) / (1 - 76 eta / 113) with chi_wt = (q chiAz +
-// chiBz) / (1 + q) the spin parameter of the phasing at leading order, and chi_a = (chiAz - chiBz) / 2. X_i are
-// the runs' inputs, h_j = 1 / (2 l_j^2) the kernel's lengths, w_i the regression's weights with the kernel's
-// constant and the data's scale in them, and the offset and slope the linear fit taken out before the regression
-// (scripts/remnant/build.py says how each is read out of the model's data, and holds this sum to surfinBH's own
-// evaluation at 400 points, 5e-8 of the fit's error estimate apart at most). The table is doubles: as 32-bit
-// floats the sum parts from surfinBH by up to 0.15 of that estimate (0.33 km/s of a kick), the weights running to
-// 1.2e4 against one another.
+// x = [ln q, chiAx, chiAy, chiHat, chiBx, chiBy, chi_a]: q the heavier's mass over the lighter's, A the heavier; chiHat
+// = (chi_wt - 38 eta / 113 (chiAz + chiBz)) / (1 - 76 eta / 113), chi_wt = (q chiAz + chiBz) / (1 + q) the phasing's
+// spin parameter at leading order; chi_a = (chiAz - chiBz) / 2. X_i are the runs' inputs, h_j = 1 / (2 l_j^2) the
+// kernel's lengths, w_i the regression's weights with the kernel's constant and the data's scale in them, offset and
+// slope the linear fit taken out before the regression (scripts/remnant/build.py says how each is read out of the
+// model's data, and holds this sum to surfinBH's own evaluation at 400 points, 5e-8 of the fit's error estimate apart
+// at most). The table is doubles: as 32-bit floats the sum parts from surfinBH by up to 0.15 of that estimate (0.33
+// km/s of a kick), the weights running to 1.2e4 against one another.
 //
-// The frame is the model's: the spins are read, and the remnant's spin and kick given, in the coorbital frame
-// 100 M before the peak of the pair's wave (of its whole amplitude), its z along the orbit's angular momentum, its
-// x from the lighter hole to the heavier, y = z cross x. The scene has a pair as the two meet, at the peak of
-// |h_22|: `leftAsMet` carries that state back to the model's moment by the dynamics of NRSur7dq4, the waveform
-// surrogate the frame is defined by (last_stretch.ts), reads the hole there and brings its spin and its kick
-// back. Where on the
-// model's clock the two meet is named by their orbital frequency, as a binary's epoch is: `meetRate` is the
-// orbital frequency at which the (2,2) of the pair with the same spins along the orbit peaks, 0.13 to 0.23 rad a
-// M, read off NRSur7dq4's wave and its dynamics on a grid over q 1 to 6 and both spins to 0.998
-// (scripts/remnant/turn.py), and the pair meets where its own orbital frequency, by the model's dynamics for its
-// own spins, comes up to that (meetMoment; meetsBefore in last_stretch.ts). Past q = 4 all of it extrapolates as
-// the remnant's fits do; past spins of 0.8 the fits and the run back do, and the moment is read by meetMoment's
-// rule.
+// The frame is the model's: spins are read, and the remnant's spin and kick given, in the coorbital frame 100 M before
+// the peak of the pair's wave (of its whole amplitude), z along the orbital angular momentum, x from the lighter hole
+// to the heavier, y = z cross x. The scene has a pair as the two meet, at the peak of |h_22|: `leftAsMet` carries that
+// state back to the model's moment by the dynamics of NRSur7dq4, the waveform surrogate that defines the frame
+// (last_stretch.ts), reads the hole there and brings its spin and kick back. Where on the model's clock the two meet is
+// named by their orbital frequency, as a binary's epoch is: `meetRate` is the orbital frequency at which the (2,2) of
+// the pair with the same spins along the orbit peaks, 0.13 to 0.23 rad a M, read off NRSur7dq4's wave and dynamics on a
+// grid over q 1 to 6 and both spins to 0.998 (scripts/remnant/turn.py), and the pair meets where its own orbital
+// frequency, by the model's dynamics for its own spins, comes up to that (meetMoment; meetsBefore in last_stretch.ts).
+// Past q = 4 all of it extrapolates as the remnant's fits do; past spins of 0.8 the fits and the run back do, and the
+// moment is read by meetMoment's rule.
 //
 // Past the model's reach the table holds the kick of a pair with its spins along the orbit, the momentum its wave
 // carries off (`waveKick`): NRHybSur3dq8's wave (Varma et al. 2019, arXiv:1812.07865) read by
@@ -44,16 +41,15 @@ export const REMNANT_FITS = 7
 export const REMNANT_MASS = 0
 export const REMNANT_SPIN = 1
 export const REMNANT_KICK = 4
-// The mass ratio the model is trained to, and the one it extrapolates to (its own limits, surfinBH's
-// soft_param_lims and hard_param_lims): its share of the scene's kick falls from whole to none between them
+// The mass ratios the model is trained to and extrapolates to: surfinBH's soft_param_lims and hard_param_lims
 export const REMNANT_TRAINED = 4
 export const REMNANT_REACH = 6
-// The spin the model's runs reach, its remnant's and its dynamics' alike (soft_param_lims again)
+// The spin the runs reach, the remnant's and the dynamics' alike (soft_param_lims)
 export const REMNANT_TRAINED_SPIN = 0.8
 // The mass ratio the wave's model is trained to, the last node of the grid its kick is read on (waveKick)
 export const WAVE_REACH = 8
-// How far from equal masses, in ln q, the holes named the other way round still share the kick (mirrorShare):
-// the model's runs begin at q = 1, and its kernel's length in ln q is 0.8, eight times this
+// How far from q = 1, in ln q, the other name still shares the kick (mirrorShare). The runs begin at q = 1, and the
+// kernel's length in ln q is 0.8, eight times this
 export const REMNANT_MIRROR = 0.1
 
 export interface Remnant {
@@ -82,7 +78,7 @@ export interface Remnant {
   stretch: Stretch
 }
 
-/** The table as the scene reads it: remnant_table.ts's text, doubles in base64 in build.py's order. */
+/** Reads remnant_table.ts's text: doubles in base64, in build.py's order. */
 export function decodeRemnant (text: string): Remnant {
   // A loop, not Uint8Array.from with a function called for each of 250 000 letters: 1 ms against 14, on the
   // page's main thread while the scene runs
@@ -123,7 +119,7 @@ export function decodeRemnant (text: string): Remnant {
   return { count, inputs, scales, slopes, offsets, weights, rateRatios, rateHeavy, rateLight, rates, kickRatios, kickHeavy, kickLight, kicks, stretch }
 }
 
-// A pair's inputs, laid by layInputs; and the three kick fits' sums in their exponents
+// A pair's inputs, laid by layInputs
 const params = new Float64Array(INPUTS)
 
 function layInputs (q: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
@@ -160,7 +156,7 @@ export function remnantFit (remnant: Remnant, fit: number, q: number, ax: number
   return value
 }
 
-// Lagrange's weights of the cubic through the four nodes about a value, each of the turn's three inputs in turn
+// Lagrange cubic weights, four for each grid input: ln q, the heavy spin, the light
 const shares = new Float64Array(12)
 
 // The first of the four nodes about `value` (held within the nodes), their weights into `shares` from `at`: the
@@ -182,21 +178,20 @@ function cubicAbout (nodes: Float64Array, value: number, at: number) {
 }
 
 /**
- * The orbital frequency a pair meets at, in rad a M: the one at which the (2,2) of the pair with the same spins
- * along the orbit peaks, the scene's moment, for the heavier's mass over the lighter's `q` (to REMNANT_REACH) and
- * their spins along the orbit's angular momentum, the heavier's `heavy` and the lighter's `light` (to Thorne's
- * 0.998 either way, the grid's ends). A cubic through the grid's four nodes about each.
+ * The orbital frequency, rad a M, a pair meets at: where the (2,2) of the pair with the same spins along the orbit
+ * peaks. `q` the heavier's mass over the lighter's (to REMNANT_REACH), `heavy` and `light` their spins along the
+ * orbital angular momentum (to Thorne's 0.998 either way, the grid's ends). A cubic through the grid's four nodes about
+ * each.
  *
- * A simplification, with its three facts: the frequency a pair with spins in the orbit's plane meets at is that
- * of the pair with the same spins along the orbit and none in the plane, as the merger's own tables read every
- * pair (merger_fits.ts), taken on 11.12.2026 under the operator's standing word (09.12.2026). What it leaves
- * out: what spins in the plane do to the frequency at which the pair's own (2,2), in the frame that follows the
- * plane, peaks. Where it stops holding: spins in the plane, where that curve's top stands 1.5 M from the aligned
- * pair's moment (the median over q to 4 and spins to 0.8; 5.2 nine in ten, either way), 0.26 rad of the line,
- * while the orbit reaches this frequency within 0.34 M of it; the top is flat, the amplitude within a hundredth
- * of it for 6.7 M (scripts/remnant/moment.py). With the spins along the orbit nothing is left out.
- * What nature's would cost: the merger of such a pair, its plunge and its ringing, from a model of its own wave
- * in place of the aligned pair's the merger's tables hold.
+ * A simplification, taken on 11.12.2026 under the operator's standing word (09.12.2026): a pair with spins in the
+ * orbit's plane meets at the frequency of the pair with the same spins along the orbit and none in the plane, as the
+ * merger's own tables read every pair (merger_fits.ts). Left out: what spins in the plane do to the frequency at which
+ * the pair's own (2,2), in the frame that follows the plane, peaks. It stops holding with spins in the plane: that
+ * curve's top stands 1.5 M from the aligned pair's moment (the median over q to 4 and spins to 0.8; 5.2 nine in ten,
+ * either way), 0.26 rad of the line, while the orbit reaches this frequency within 0.34 M of it; the top is flat, the
+ * amplitude within a hundredth of it for 6.7 M (scripts/remnant/moment.py). With the spins along the orbit nothing is
+ * left out. Nature's: the merger of such a pair, plunge and ringing, from a model of its own wave in place of the
+ * aligned pair's in the merger's tables.
  */
 export function meetRate (remnant: Remnant, q: number, heavy: number, light: number) {
   const { rateHeavy, rateLight, rates } = remnant
@@ -215,15 +210,13 @@ export function meetRate (remnant: Remnant, q: number, heavy: number, light: num
 }
 
 /**
- * The kick the wave of a pair with its spins along the orbit leaves the hole they become, in c, into `out`: along
- * the line from the lighter hole to the heavier as the two meet, then across it (the orbit's axis cross the
- * line), for the heavier's mass over the lighter's `q` and their spins along the orbit's angular momentum, the
- * heavier's `heavy` and the lighter's `light`. The momentum the modes of NRHybSur3dq8's wave carry off (Ruiz et
- * al. 2008) over the hole's mass, laid on the wave's own line at the top of |h_22|
- * (scripts/remnant/kick_way.py): 3.6 km/s rms from NRSur7dq4Remnant's kick at pairs of q to 4, that model's own
- * error estimate 3.2, and within 2.5 degrees of it. A cubic through the grid's four nodes about each, as
- * meetRate's; `q` is held to the grid's, REMNANT_TRAINED to WAVE_REACH, and the spins to Thorne's 0.998, past the
- * 0.8 the wave's model is trained to by its own extrapolation, as the remnant's fits are read there.
+ * The kick in c that the wave of a pair with spins along the orbit leaves the hole they become, into `out`: along the
+ * line from the lighter hole to the heavier as the two meet, then across it (the orbit's axis cross the line); `q`,
+ * `heavy`, `light` as meetRate's. The momentum the modes of NRHybSur3dq8's wave carry off (Ruiz et al. 2008) over the
+ * hole's mass, laid on the wave's own line at the top of |h_22| (scripts/remnant/kick_way.py): 3.6 km/s rms from
+ * NRSur7dq4Remnant's kick at pairs of q to 4, that model's own error estimate 3.2, and within 2.5 degrees of it. A
+ * cubic as meetRate's; `q` is held to the grid's, REMNANT_TRAINED to WAVE_REACH, and the spins to Thorne's 0.998, past
+ * the 0.8 the wave's model is trained to by its own extrapolation, as the remnant's fits are read there.
  */
 export function waveKick (remnant: Remnant, q: number, heavy: number, light: number, out: Float64Array) {
   const { kickHeavy, kickLight, kicks } = remnant
@@ -247,25 +240,24 @@ export function waveKick (remnant: Remnant, q: number, heavy: number, light: num
 }
 
 /**
- * How long before the peak of its wave's whole amplitude a pair meets, in M (negative after it), from its state as
- * the two meet: `q` the heavier's mass over the lighter's, `a` the heavier's spin and `b` the lighter's in the
- * frame they meet in. Where its own orbital frequency, by the model's dynamics, comes up to the one it meets at
- * (meetRate, meetsBefore in last_stretch.ts).
+ * How long before the peak of its wave's whole amplitude a pair meets, in M (negative after it), from its state as the
+ * two meet: `q` the heavier's mass over the lighter's, `a` the heavier's spin and `b` the lighter's in the meeting
+ * frame. It is where the pair's orbital frequency, by the model's dynamics, comes up to meetRate (meetsBefore in
+ * last_stretch.ts).
  *
- * A simplification past the spins the model is trained on, with its three facts, taken on 11.12.2026 under the
- * operator's standing word (09.12.2026): with a spin over REMNANT_TRAINED_SPIN, what the spins in the plane do to
- * the moment (the moment less that of the pair with the same spins along the orbit alone) is read with each such
- * spin held to that size along its own direction, and grown as each spin's size over it; the aligned pair's moment
- * stays the model's own at the full spins. What it leaves out: the model's own extrapolation of that shift.
- * Where it stops holding: a spin over 0.8 with a part in the plane. There the model's orbital frequency no longer
- * climbs all the way to the merger: from 20 M before the peak on it falls between two nodes for a state in six at
- * spins of 0.8 to 0.9, three in ten at 0.9 to 0.998 and one in two there with q over 4 (4 000 states each, drawn
- * any way; 16 of 4 000 at spins to 0.8), so the moment it names is not one. Where that frequency does climb the
- * two agree, 0.14 M rms at 0.8 to 0.9 and 0.34 at 0.9 to 0.998 of shifts of 2.1 and 2.5 (q to 4), and the same
- * rule a fifth inside the trained range, spins of 0.64 to 0.8 read at 0.64, foretells the model's own shift within
- * 0.19 M rms of its 1.5 (scripts/remnant/past_spins.py), and the moment of 24 pairs the model itself followed,
- * each spin read at four fifths of its size, within 0.11 of 0.70 (the laws). What nature's would cost: a surrogate
- * of precessing pairs trained past spins of 0.8, which no one has built.
+ * A simplification past the spins the model is trained on, taken on 11.12.2026 under the operator's standing word
+ * (09.12.2026): with a spin over REMNANT_TRAINED_SPIN, what the spins in the plane do to the moment (the moment less
+ * that of the pair with the same spins along the orbit alone) is read with each such spin held to that size along its
+ * own direction, and grown as each spin's size over it; the aligned pair's moment stays the model's own at the full
+ * spins. Left out: the model's own extrapolation of that shift. It stops holding with a spin over 0.8 that has a part
+ * in the plane. There the model's orbital frequency no longer climbs all the way to the merger: from 20 M before the
+ * peak on it falls between two nodes for a state in six at spins of 0.8 to 0.9, three in ten at 0.9 to 0.998 and one in
+ * two there with q over 4 (4 000 states each, drawn any way; 16 of 4 000 at spins to 0.8), so the moment it names is
+ * not one. Where that frequency does climb the two agree, 0.14 M rms at 0.8 to 0.9 and 0.34 at 0.9 to 0.998 of shifts
+ * of 2.1 and 2.5 (q to 4); the same rule a fifth inside the trained range, spins of 0.64 to 0.8 read at 0.64, foretells
+ * the model's own shift within 0.19 M rms of its 1.5 (scripts/remnant/past_spins.py), and the moment of 24 pairs the
+ * model itself followed, each spin read at four fifths of its size, within 0.11 of 0.70 (the laws). Nature's: a
+ * surrogate of precessing pairs trained past spins of 0.8, which no one has built.
  */
 export function meetMoment (remnant: Remnant, q: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
   const { stretch } = remnant
@@ -284,13 +276,12 @@ const carried = new Float64Array(15)
 const fitted = new Float64Array(REMNANT_FITS)
 
 /**
- * The hole a pair leaves, from its state as the two meet, into `out` from `offset` in the fits' order: its mass
- * in the pair's whole, then its spin (a/M) and its kick in c, both along the axes of the frame they meet in: its
- * x the line from the lighter hole to the heavier, its z the orbit's axis, y = z cross x; `q` the heavier's mass
- * over the lighter's, `a` the heavier's spin and `b` the lighter's in that frame. The state is carried back over
- * the pair's last 100 M to the frame the model reads (carryBack), and the model's spin and kick, given in that
- * frame, are laid along its axes as they stand in this one. Seven sums over the model's 1 528 runs, some 10 700
- * exponentials (docs/advance_cost.md, "The main thread's part": once a merger).
+ * The hole a pair leaves, from its state as the two meet, into `out` from `offset` in the fits' order: mass over the
+ * pair's whole, then spin (a/M) and kick in c, both along the axes of the meeting frame: x the line from the lighter
+ * hole to the heavier, z the orbit's axis, y = z cross x. `q` the heavier's mass over the lighter's, `a` the heavier's
+ * spin and `b` the lighter's in that frame. The state is carried back over the pair's last 100 M to the frame the model
+ * reads (carryBack), and the model's spin and kick are laid along its axes as they stand in this one. Seven sums over
+ * the model's 1 528 runs, some 10 700 exponentials, once a merger (docs/advance_cost.md, "The main thread's part").
  */
 export function leftAsMet (
   remnant: Remnant, q: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, out: Float64Array, offset: number
@@ -312,12 +303,12 @@ export function leftAsMet (
 }
 
 /**
- * The share of the kick read with the holes named the other way round, the lighter as the heavier at 1 / `q`:
- * two equal holes are the same pair by either name, and neither surrogate was told so. Over spins to 0.8 the two
- * names give kicks 49 km/s apart (rms; 404 at most). So at q = 1 the kick is the mean of the two names, the same
- * whichever hole Size calls the heavier, and the other name's share falls smoothly from that half to none at
- * ln q = REMNANT_MIRROR, as far below q = 1 as the fits and the dynamics are read (the grid of the frequency
- * they meet at ends at q = 1, and the other name's is read there).
+ * The share of the kick read with the holes named the other way round, the lighter as the heavier at 1 / `q`. Two equal
+ * holes are one pair by either name, and neither surrogate was told so: over spins to 0.8 the two names give kicks 49
+ * km/s apart (rms; 404 at most). So at q = 1 the kick is the mean of the two, the same whichever hole Size calls the
+ * heavier, and the other name's share falls smoothly from that half to none at ln q = REMNANT_MIRROR, as far below q =
+ * 1 as the fits and the dynamics are read (the grid of the meeting frequency ends at q = 1, and the other name's is
+ * read there).
  */
 export function mirrorShare (q: number) {
   const past = Math.min(Math.max(Math.log(q) / REMNANT_MIRROR, 0), 1)
@@ -325,9 +316,8 @@ export function mirrorShare (q: number) {
 }
 
 /**
- * The model's share of the scene's kick at the heavier's mass over the lighter's `q`: whole through the range
- * it is trained in, none past the range it extrapolates to, and between them falling smoothly (3 s^2 - 2 s^3),
- * so the kick moves with q and never jumps.
+ * The model's share of the scene's kick at `q`: whole to REMNANT_TRAINED, none past REMNANT_REACH, a smoothstep between
+ * (3 s^2 - 2 s^3), so the kick never jumps with q.
  */
 export function remnantShare (q: number) {
   const past = Math.min(Math.max((q - REMNANT_TRAINED) / (REMNANT_REACH - REMNANT_TRAINED), 0), 1)

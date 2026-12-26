@@ -1,43 +1,36 @@
-// The gas of matter in orbit (Collisions, Pressure): where a particle stands in the gas's map, one text
-// for the step and the census (GAS_GLSL); what the gas does to a particle in the step (gasMeet, gasPush),
-// which field_step.ts joins; and the passes that make the map before a step (takeGas in
-// field_feedback.ts): the census of the records and its means. The gas's own numbers go up in u_gas, named
-// here once (GAS)
+// The gas of matter in orbit (Collisions, Pressure).
+// - GAS_GLSL, one text for the step and the census: where a particle stands in the gas's map
+// - what the gas does to a particle in the step (gasMeet, gasPush), joined by field_step.ts
+// - the passes that make the map before a step (takeGas in field_feedback.ts): the census of the records and its means
+// - the gas's own numbers go up in u_gas, named once here (GAS)
 import { STEP_ALL, gatedText } from './step_gates'
 import { STEP_NUMBERS_GLSL, packed } from './step_numbers'
 import { KINDS_GLSL } from './step_record'
 import { HOLE_GLSL } from './step_laws'
 
-// The cells a side of the map of the gas of matter in orbit (field_feedback.ts), and the distance from the
-// main hole its innermost ring of cells starts at, in the hole's radii. The map is laid over the hole's
-// equator by the angle round the hole and the logarithm of the distance, a cell as long as it is wide: a
-// share 2 pi / GAS_SIDE of its distance from the hole, a twentieth, which is a thin disc's height over its
-// radius and how far a collision carries momentum. It reaches from inside the horizon to e^(2 pi) times
-// that, 160 radii. Finer cells hold too few particles each for a mean (a count the arithmetic holds), and
-// the map is made anew every frame, which the frame's time holds
+// The gas map's cells a side (field_feedback.ts) and the radius its innermost ring starts at, in the hole's radii,
+// inside the horizon. The map is laid over the hole's equator by angle and log distance, each cell square: 2 pi /
+// GAS_SIDE of its distance from the hole, a twentieth, a thin disc's height over its radius and how far a collision
+// carries momentum. It reaches e^(2 pi) times the inner radius, 160 radii. Finer cells hold too few particles for a
+// mean, and the map is made anew every frame, which the frame's time holds
 export const GAS_SIDE = 128
 const GAS_INNER = 0.3
 
-// The gas's own numbers, u_gas, as the step, the census and the means read them: Collisions, the rate its
-// speed relaxes to the mean round it at, in the orbit's angular speed; Pressure, its sound speed as a share
-// of a circular orbit's speed; and 1 while the field holds a gas, which is while either is above 0
+// u_gas, read by the step, the census and the means:
+// - Collisions: the rate a particle's speed relaxes to the mean round it, in the orbit's angular speed
+// - Pressure: the sound speed as a share of a circular orbit's speed
+// - 1 while the field holds a gas: while either is above 0
 const GAS = packed('u_gas', 'gas', ['collisions', 'pressure', 'on'])
-// The floats u_gas takes
 export const GAS_FLOATS = GAS.floats
 
-/**
- * Writes the gas's numbers into `out`, GAS_FLOATS floats, for u_gas: Collisions, Pressure, and whether the
- * field holds a gas this step.
- */
 export function fillGas (out: Float32Array, collisions: number, pressure: number, on: boolean) {
   out[GAS.slot.collisions] = collisions
   out[GAS.slot.pressure] = pressure
   out[GAS.slot.on] = on ? 1 : 0
 }
 
-// The gas of matter in orbit, one text for the field's step and the census of the gas: where a particle
-// stands in the map, and the share of the way to the mean its collisions take it in a frame. It declares
-// u_gas and reads the step's numbers (s_<name>) and a particle's kinds (KINDS_GLSL)
+// One text for the step and the census. Declares u_gas; reads the step's numbers (s_<name>) and a particle's kinds
+// (KINDS_GLSL)
 const GAS_GLSL = `
 ${GAS.glsl}  const int GAS_SIDE = ${GAS_SIDE};
   const float GAS_INNER = ${GAS_INNER};
@@ -53,22 +46,22 @@ ${GAS.glsl}  const int GAS_SIDE = ${GAS_SIDE};
     up = cross(swirl, right);
   }
 
-  // Whether matter that stands "from" off the main hole is its gas: with a second hole "toSecond" off the
-  // main one, only what is nearer the main hole. What circles the second hole stays a cloud of test
-  // particles: a map laid round the main hole knows nothing of a disc that turns about another centre
+  // With a second hole, "toSecond" off the main one, only matter nearer the main hole is its gas ("from" off it). What
+  // circles the second hole stays a cloud of test particles: a map laid round the main hole knows nothing of a disc
+  // turning about another centre
   bool gasOfMain (vec3 from, vec3 toSecond) {
     return !(b_size(1) > 0.0 && dot(from - toSecond, from - toSecond) < dot(from, from));
   }
 
-  // Whether it is bound to the main hole (boundTo), whose shadow's radius is "shadow" in scene units: the disc's
-  // gas is what the hole holds, and what flies off for good (a torn star's that escapes) is no disc's
+  // The disc's gas is what the hole holds (boundTo): what flies off for good (a torn star's that escapes) is no disc's.
+  // "shadow" in scene units
   bool gasBound (vec3 from, vec3 velocity, float shadow) {
     return boundTo(from, velocity, shadow * s_holeMass, lightIn(s_holeDepth / s_focal), vec3(s_spinRight, -s_spinUp, -s_spinToward), s_holeLift);
   }
 
-  // Where a particle of the record "at" stands off the main hole and how it moves beside it with the speed
-  // "speed" it keeps, as the loop sees it: by its place in the scene. "shadow" is the radius of the hole's
-  // shadow and "toSecond" the second hole off the main one, in scene units
+  // Where the record "at" keeping "speed" stands off the main hole and moves beside it, as the loop sees it, by its
+  // place in the scene. "shadow": the hole's shadow radius; "toSecond": the second hole off the main one; in scene
+  // units
   void gasStand (vec4 at, vec3 speed, out vec3 from, out vec3 velocity, out vec3 toSecond, out float shadow) {
     vec3 hole = vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ);
     from = at.xyz - hole;
@@ -77,16 +70,16 @@ ${GAS.glsl}  const int GAS_SIDE = ${GAS_SIDE};
     shadow = s_holeRadius * s_holeDepth / s_focal;
   }
 
-  // Where in the map a place of the equator "spot" (the hole's radii) lies, in cells from the map's corner:
-  // across by the angle round the hole, up by the logarithm of the distance. Below 0 outside the map
+  // "spot" (the hole's radii) in cells from the map's corner: x by the angle round the hole, y by the log of the
+  // distance; below 0 outside the map
   vec2 gasCell (vec2 spot) {
     float ring = log(max(length(spot), 0.000001) / GAS_INNER) / GAS_CELL;
     if (!(ring >= 0.0 && ring < float(GAS_SIDE))) return vec2(-1.0);
     return vec2(fract(atan(spot.y, spot.x) / 6.2831853) * float(GAS_SIDE), ring);
   }
 
-  // The angular speed of a circular orbit in Newton's pull "radii" hole radii from the main hole, in radians
-  // per 60 Hz frame, and its square: the pull the step pushes by (pullAt) over the distance, under the root
+  // A circular orbit's angular speed in Newton's pull, "radii" hole radii out, radians per 60 Hz frame, and its square:
+  // the step's pull (pullAt) over the distance
   float gasTurnSq (float radii) {
     float ratioSq = 1.0 / max(radii * radii, 0.000001);
     float fall = s_gravityFalloff == 2.0 ? ratioSq : pow(ratioSq, 0.5 * s_gravityFalloff);
@@ -96,50 +89,46 @@ ${GAS.glsl}  const int GAS_SIDE = ${GAS_SIDE};
     return sqrt(gasTurnSq(radii));
   }
 
-  // The share of the way to the mean speed of the gas round it a particle goes in this frame: its speed
-  // relaxes at Collisions times the orbit's angular speed there, so 1 - e^(-Collisions Omega t), the same at
-  // any frame rate
+  // The share of the way to the gas's mean speed round it a particle goes this frame: its speed relaxes at Collisions x
+  // the orbit's angular speed, so 1 - e^(-Collisions Omega t), the same at any frame rate
   float gasShare (float radii) {
     return 1.0 - exp(-gas_collisions * gasTurn(radii) * s_frameScale);
   }
 `
 
 export const GAS_STEP_GLSL = `  // ---- The gas of matter in orbit (Collisions, Pressure) ----
-  // Matter in orbit is a cloud of test particles until these make it a gas, which has two things a cloud
-  // has not. Gas at one place moves together: a particle's speed in the equator relaxes toward the mean of
-  // the matter round it, its speed along the radius toward theirs and its speed round the hole toward the
-  // turn they would make as one body with the angular momentum they hold. That takes nothing from the
-  // angular momentum of the whole, turns the motion of streams that cross into heat, which is lost, and in a
-  // disc that turns faster inside than outside it is viscosity: the inner matter is held back and falls in,
-  // the outer is sped up and carries the angular momentum out, so a ring spreads both ways. And gas pushes
-  // from where it is dense to where it is thin, by -c_s^2 grad(Sigma) / Sigma, c_s its sound speed and
-  // Sigma the matter over a patch of the equator.
-  // What the matter round a particle is, is read from a map made before the step from the records
-  // themselves (takeGas in field_feedback.ts): the census adds each particle into the four cells round its
-  // place, and the means are read back with the same four weights, which is what keeps the sum.
+  // Until Collisions and Pressure make it a gas, matter in orbit is a cloud of test particles. A gas has two things
+  // more.
+  // - gas at one place moves together: a particle's speed in the equator relaxes toward the mean of the matter round
+  //   it, along the radius toward theirs and round the hole toward the turn they would make as one body with the
+  //   angular momentum they hold. That keeps the whole's angular momentum, turns the motion of crossing streams into
+  //   heat, which is lost, and in a disc turning faster inside than out is viscosity: the inner matter is held back and
+  //   falls in, the outer is sped up and carries the angular momentum out, so a ring spreads both ways
+  // - gas pushes from dense to thin, by -c_s^2 grad(Sigma) / Sigma, c_s its sound speed, Sigma the matter over a patch
+  //   of the equator
+  // The matter round a particle is read from a map made before the step from the records (takeGas in
+  // field_feedback.ts): the census adds each particle into the four cells round its place, and the means are read back
+  // with the same four weights, which keeps the sum
 ${GAS_GLSL}
   uniform highp sampler2D u_gasMeans;   // the gas's means, a texel to a cell of its map (gasMeansFragmentShaderSource)
 
-  // What a frame found of the gas where a particle stands (gasMeet), which the loops' pieces push it by
-  // (gasPush)
+  // What gasMeet found where the particle stands, which the loops' pieces push it by (gasPush)
   struct Gas {
-    // The change of the logarithm of the gas's density there, per e-fold of the distance from the main hole
-    // and per radian round it, times Pressure squared; 0 for what is no gas
+    // d ln(density) per e-fold of the distance from the main hole (x) and per radian round it (y), times Pressure^2; 0
+    // for no gas
     vec2 grade;
     // The main hole's equator as the frame laid it out (gasPlane), which the pieces push along
     vec3 right;
     vec3 up;
   };
 
-  // What is found for matter that is no gas
   Gas noGas () {
     return Gas(vec2(0.0), vec3(0.0), vec3(0.0));
   }
 
-  // The gas's means where a particle stands at "spot" of the equator (the hole's radii), from the four cells
-  // round it by the weights the census added it with: the mean speed along the radius (radii per 60 Hz
-  // frame), the mean turn round the hole (radians per frame), the change of the mass in a cell per e-fold
-  // of the distance and per radian round the hole, and in "mass" that mass itself. False outside the map
+  // The gas's means at "spot" (the hole's radii), from the four cells round it by the census's weights. "means": speed
+  // along the radius (radii per 60 Hz frame), turn round the hole (radians per frame), the change of a cell's mass per
+  // e-fold of the distance and per radian round the hole; "mass": that mass. False outside the map
   bool gasAt (vec2 spot, out vec4 means, out float mass) {
     means = vec4(0.0);
     mass = 0.0;
@@ -156,22 +145,22 @@ ${GAS_GLSL}
       float weight = (nudge.x == 1 ? share.x : 1.0 - share.x) * (nudge.y == 1 ? share.y : 1.0 - share.y);
       int column = (corner.x + nudge.x + GAS_SIDE) % GAS_SIDE;
       means += weight * texelFetch(u_gasMeans, ivec2(column, row), 0);
-      // The mass stands in the map's second half, and is read only for the pressure
+      // The mass stands in the map's second half
       if (gas_pressure > 0.0) mass += weight * texelFetch(u_gasMeans, ivec2(column + GAS_SIDE, row), 0).r;
     }
     return true;
   }
 
-  // What the gas does to a particle of it this frame, read once where the frame finds it. Collisions: its
-  // speed in the equator goes the share gasShare of the way to the gas's mean there. The census weighed it
-  // by that share, so each particle's change is its weight times its distance from a mean of those weights,
-  // and the changes of the angular momentum add up to nothing. Pressure: the change of the logarithm of the
-  // density there, times Pressure squared, which the loops push it by (gasPush). The density is the mass in
-  // a cell over the cell's patch of the equator, which grows as the distance squared, so its logarithm
-  // changes by the change of the mass over the mass, less 2 an e-fold. Both are read with the census's
-  // weights, so a particle's own share of a cell pushes it nowhere, and the mass counts from one particle
-  // up (GAS_ONE): with less than a particle round it there is no gas to push. Gives what it found, for the
-  // loop that moves the particle
+  // What the gas does to a particle of it this frame, read once where the frame finds it; returns what it found for the
+  // loop that moves it.
+  // - Collisions: its speed in the equator goes gasShare of the way to the gas's mean. The census weighed it by that
+  //   share, so its change is its weight times its distance from a mean of those weights, and the changes of angular
+  //   momentum add up to nothing
+  // - Pressure: the change of the log density, times Pressure squared, which the loops push it by (gasPush). The
+  //   density is a cell's mass over its patch of the equator, which grows as the distance squared, so its log changes
+  //   by the mass's change over the mass, less 2 an e-fold
+  // Both are read with the census's weights, so a particle's own share of a cell pushes it nowhere; the mass counts
+  // from one particle up (GAS_ONE): with less than a particle round it there is no gas to push
   Gas gasMeet () {
     Gas gas = noGas();
     vec3 from;
@@ -183,7 +172,6 @@ ${GAS_GLSL}
     vec3 right;
     vec3 up;
     gasPlane(right, up);
-    // The loops' pieces push along the same plane (gasPush), which is laid out here once a frame
     gas.right = right;
     gas.up = up;
     vec2 spot = vec2(dot(from, right), dot(from, up)) / shadow;
@@ -201,13 +189,12 @@ ${GAS_GLSL}
     return gas;
   }
 
-  // Pressure: the push on a particle of the gas that stands "from" off the main hole, per 60 Hz frame
-  // squared in the unit of "from" and of the shadow's radius "shadow". -c_s^2 grad(Sigma) / Sigma with the
-  // sound speed Pressure times the speed of a circular orbit there, whose square over the distance is the
-  // orbit's turn squared times the distance: the hole's pull there, times Pressure squared, times the
-  // change of the logarithm of the density per e-fold of the distance and per radian round the hole, down
-  // the density. The change is the one the frame found and the plane the one it laid out ("gas"); the pull
-  // and the directions in the plane are the piece's own
+  // Pressure's push on a particle of the gas "from" off the main hole, per 60 Hz frame squared, in the unit of "from"
+  // and "shadow". It is -c_s^2 grad(Sigma) / Sigma with c_s Pressure times a circular orbit's speed there: c_s^2 over
+  // the distance is Pressure^2 times the orbit's turn squared times the distance, so the push is the hole's pull there
+  // times Pressure^2 times the log density's change per e-fold of the distance and per radian round the hole, down the
+  // density. The change and the plane are the frame's ("gas"); the pull and the directions in the plane are the piece's
+  // own
   vec3 gasPush (Gas gas, vec3 from, float shadow) {
     vec2 spot = vec2(dot(from, gas.right), dot(from, gas.up)) / shadow;
     float radii = max(length(spot), 0.000001);
@@ -217,14 +204,12 @@ ${GAS_GLSL}
   }
 `
 
-// The census of the gas of matter in orbit (Collisions, Pressure), taken before the step from the records
-// as they stand. Each particle of the main hole's gas is a point two cells across laid over the four cells
-// round its place in the map, and adds to each, by how near the cell's middle it stands: one (its mass),
-// and, weighed by the share of the way to the mean its collisions take it this frame (gasShare) times its
-// distance squared, its speed along the radius, its speed round the hole over its distance, and one. So a
-// cell's second and third sums over its fourth are the gas's mean speed along the radius and the turn its
-// matter would make as one body with the angular momentum it holds. The map has a spare column at each end
-// of the angle, where the points at the seam land; the means fold them back
+// The gas's census, before the step, from the records as they stand. Each particle of the main hole's gas is a point
+// two cells across over the four cells round its place, adding to each, by its nearness to the cell's middle: 1 (its
+// mass) and, weighed by gasShare times its distance squared, its speed along the radius, its speed round the hole over
+// its distance, and 1. So a cell's second and third sums over its fourth are the gas's mean speed along the radius and
+// the turn its matter would make as one body with its angular momentum. A spare column at each end of the angle takes
+// the points at the seam; the means fold them back
 export const gasCensusVertexShaderSource = gatedText(`#version 300 es
   precision highp float;
   precision highp int;
@@ -241,8 +226,8 @@ ${GAS_GLSL}
   void main () {
     gl_PointSize = 2.0;
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    // Matter born in orbit and a torn star's debris, which stepSpace moves, while the main hole holds it
-    // (gasBound): not the flight, what lives on the sheet or what a shape holds
+    // Gas: matter born in orbit and a torn star's debris, which stepSpace moves, while the main hole holds it; not the
+    // flight, what lives on the sheet or what a shape holds
     if (!isGas(a_place) || isClaimed(a_look)) return;
     vec3 from;
     vec3 velocity;
@@ -277,14 +262,14 @@ export const gasCensusFragmentShaderSource = `#version 300 es
   }
 `
 
-// The gas's means, which the step reads (gasAt), in a map twice as wide as the census's. A texel of its
-// first half is a cell: the mean speed along the radius, in the hole's radii per 60 Hz frame, and the mean
-// turn round the hole, in radians per frame, each the census's sum over its weights; then the change of the
-// cell's mass per e-fold of the distance and per radian round the hole, each the difference of the cells on
-// either side, three across the way with the middle one twice. A texel of the second half is that cell's
-// mass, smoothed over the nine cells round it. The change is of the mass itself and not of its logarithm,
-// so that read back with the census's weights a particle's own share of the cells cancels: a ring thinner
-// than a cell is not pushed by where it stands on the map
+// The means the step reads (gasAt), in a map twice as wide as the census's.
+// - a texel of the first half, a cell: the mean speed along the radius (hole radii per 60 Hz frame) and mean turn round
+//   the hole (radians per frame), each the census's sum over its weights; then the change of the cell's mass per e-fold
+//   of the distance and per radian round the hole, each a difference of the cells on either side, three across the way
+//   with the middle one twice
+// - a texel of the second half: that cell's mass smoothed over the nine cells round it
+// The change is of the mass, not its logarithm, so read back with the census's weights a particle's own share of the
+// cells cancels: a ring thinner than a cell is not pushed by where it stands on the map
 export const gasMeansFragmentShaderSource = `#version 300 es
   precision highp float;
   precision highp int;
@@ -294,8 +279,7 @@ ${GAS.glsl}  out vec4 means;
   const int GAS_SIDE = ${GAS_SIDE};
   const float GAS_CELL = 6.2831853 / float(GAS_SIDE);
 
-  // The census's sums in the cell "across" round the hole and "up" from the map's inner edge, the spare
-  // columns at the seam folded in; nothing past the map's inner and outer edges
+  // The census's sums of a cell ("across" round the hole, "up" from the inner edge), the seam's spare columns folded in
   vec4 sumsAt (int across, int up) {
     if (up < 0 || up >= GAS_SIDE) return vec4(0.0);
     int column = (across + GAS_SIDE) % GAS_SIDE;

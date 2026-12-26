@@ -1,20 +1,18 @@
-// The handles a hand takes the main hole by, where they stand on the screen (docs/ux_scene.md, "The handles on
-// the hole"): the tip of the spin's axis, whose way from the hole's middle is Spin Axis and whose length Spin
-// Tilt, and a knob on a rail beside the hole for its Depth. The canvas lays them for its pointer and for the
-// marks drawn over the scene (particle_canvas.tsx, scene_marks.tsx), so both read one place; the axis's own
-// geometry is camera_pose.ts's (axisSeen, axisLaid)
+// The main hole's drag handles on screen (docs/ux_scene.md, "The handles on the hole"): the tip of the spin's axis (its
+// way from the hole's middle is Spin Axis, its length Spin Tilt) and a knob on a rail beside the hole for Depth. The
+// canvas lays them for its pointer and for the scene's marks (particle_canvas.tsx, scene_marks.tsx), so both read one
+// place. The axis's geometry is camera_pose.ts's (axisSeen, axisLaid)
 import { axisSeen, type AxisSeen, type HoleOnScreen } from './camera_pose'
 
-// The axis at its whole length, side-on to the camera, reaches this many of the shadow's radii from the hole's
-// middle, and this many CSS pixels past the rim at least, so its tip stands clear of the rim, where a drag
-// sizes the hole; and never past this share of the frame's short side, so a hole that fills the frame keeps
-// its tip inside it
+// The whole axis, side-on: ARM_SHADOWS shadow radii from the middle, at least ARM_PAST_RIM CSS pixels past the rim (a
+// drag at the rim sizes the hole), at most ARM_MOST of the frame's short side (a frame-filling hole keeps its tip
+// inside)
 const ARM_SHADOWS = 1.5
 const ARM_PAST_RIM = 32
 const ARM_MOST = 0.4
-// The depth's rail lies along the tangent of a circle this many CSS pixels outside the rim, at the hole's
-// lower right, or on the side that has room for it: as long as this many of the shadow's radii, within these
-// CSS pixels, so a percent of Field Depth is no less than 0.7 px of the knob's way
+// Depth's rail: tangent to a circle RAIL_PAST_RIM CSS pixels outside the rim, at the lower right or the side with room;
+// RAIL_SHADOWS shadow radii long, within RAIL_LEAST to RAIL_MOST, so a percent of Field Depth is at least 0.7 px of
+// knob travel
 const RAIL_PAST_RIM = 30
 const RAIL_SHADOWS = 1.1
 const RAIL_LEAST = 72
@@ -30,9 +28,9 @@ const DIAGONAL = Math.SQRT1_2
 
 export type Handle = '' | 'axis' | 'depth'
 
-// Where the handles stand, CSS pixels: the axis's whole length and its tip, whether the tip is the end away
-// from the camera, the rail from the field's near end to its far and the knob on it, the way along the rail
-// (a unit vector, up the screen), and how far from the hole's middle a resting mouse shows them
+// CSS pixels. arm: the whole axis's length; far: the tip is the end away from the camera; near, far X and Y: the rail's
+// ends at the field's near and far; way: unit vector along the rail, up the screen; reach: from the hole's middle,
+// where a resting mouse shows them
 export interface HandlesSeen {
   x: number
   y: number
@@ -57,9 +55,8 @@ export const createHandles = (): HandlesSeen => ({
 })
 
 /**
- * Lays the handles of a hole drawn at `hole` into `out`: `width` and `height` the frame, `turn` the camera's
- * (the pose's first nine), `tilt`, `axis` and `depth` Spin Tilt, Spin Axis and Depth as the settings hold
- * them, `seen` scratch. Allocates nothing
+ * Lays the handles of `hole` into `out`. `width`, `height`: the frame; `turn`: the camera's (the pose's first nine);
+ * `tilt`, `axis`, `depth`: Spin Tilt, Spin Axis and Depth as the settings hold them; `seen`: scratch. Allocates nothing
  */
 export function layHandles (
   out: HandlesSeen, hole: HoleOnScreen, width: number, height: number, turn: ArrayLike<number>, tilt: number, axis: number, depth: number,
@@ -74,8 +71,8 @@ export function layHandles (
   out.tipX = hole.x + seen.x * arm
   out.tipY = hole.y + seen.y * arm
   out.far = seen.toward < 0
-  // The rail's middle stands on the diagonal from the hole's middle, on the side that has room for it; its
-  // way is the tangent there that runs up the screen, so the field's far end is drawn above its near one
+  // Rail's middle on the diagonal, on the side with room; its way is the tangent running up the screen, so the field's
+  // far end is above its near one
   const rail = Math.min(Math.max(radius * RAIL_SHADOWS, RAIL_LEAST), RAIL_MOST)
   const off = (radius + RAIL_PAST_RIM) * DIAGONAL
   const room = off + rail / 2 * DIAGONAL
@@ -106,6 +103,6 @@ export function handleAt (seen: HandlesSeen, x: number, y: number, slop: number)
   return knob <= slop ? 'depth' : ''
 }
 
-/** How far along the rail the point (`x`, `y`) lies from its near end, in percent of its length, past either end too */
+/** (`x`, `y`) along the rail from its near end, percent of its length, unclamped */
 export const alongRail = (seen: HandlesSeen, x: number, y: number) =>
   ((x - seen.nearX) * seen.wayX + (y - seen.nearY) * seen.wayY) / seen.rail * 100

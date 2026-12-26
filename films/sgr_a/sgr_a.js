@@ -1,9 +1,7 @@
-// Sagittarius A*, the black hole at the centre of the Milky Way: 4 million solar masses, 26 000 light years
-// away. S2 goes round it every 16 years on an ellipse of eccentricity 0.88; its orbit turns a little each
-// time (Schwarzschild precession, measured by GRAVITY in 2020). Here the turn is hundreds of times larger,
-// which the caption says, so the rosette builds in seconds. Then the S cluster fills in, the camera swings
-// over the plane of the orbits and dives at the shadow, where the traced lens copies every orbit into the
-// photon rings.
+// Sagittarius A*, the black hole at the centre of the Milky Way: 4 million solar masses, 26 000 light years away. S2
+// goes round it every 16 years on an ellipse of eccentricity 0.88; its orbit turns a little each time (Schwarzschild
+// precession, measured by GRAVITY in 2020). Here the turn is hundreds of times larger, which the caption says, so the
+// rosette builds in seconds. At the dive the traced lens copies every orbit into the photon rings.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/sgr_a/sgr_a.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/sgr_a/sgr_a.js films/sgr_a/out/sgr_a.mp4
 /* global film, set, to, drive, wait, shot, caption, meanwhile */

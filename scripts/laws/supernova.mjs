@@ -92,8 +92,8 @@ export default function supernova ({ law }, m) {
     }
   })
 
-  // The hand-over a film shows in one frame: the star's face, then the fireball. A ball that began inside the shock's
-  // radius, or lopsided at once, jumped 12% here
+  // The film's one-frame hand-over, the star's face to the fireball: a ball beginning inside the shock's radius, or
+  // lopsided at once, jumps here
   law('The fireball leaves the star\'s own rim, round, and the shock never steps back on the picture', t => {
     const settings = settingsOf(m)
     const frame = createSupernovaFrame()
@@ -115,8 +115,8 @@ export default function supernova ({ law }, m) {
     t.below('the furthest the shock steps back from one moment to the next, 0.02 s to 14 s of the clock, short sides', back, 0.002)
   })
 
-  // Free gas stands at its speed times its age, so the ball's own size is its place in the speeds times the days. The
-  // speeds of 17 plateau supernovae fall as t^-0.464 (Nugent and others 2006); a ball that ran in to nothing drew the
+  // Free gas stands at its speed times its age, so the ball's size is its place in the speeds times the days. 17
+  // plateau supernovae's speeds fall as t^-0.464 (Nugent and others 2006); a ball running in to nothing would draw the
   // blast as gas falling onto the star it left
   law('A fireball never shrinks while it is opaque, and goes clear at its plateau\'s end', t => {
     const settings = settingsOf(m)
@@ -156,8 +156,8 @@ export default function supernova ({ law }, m) {
     t.near('the star\'s days at 0 s', supernovaDays(0, 12, 1.1), 0, 1e-12)
   })
 
-  // The march takes the glow of the dust whole over a step, by its integral: a term lost there dims the ring or leaves
-  // it a dark middle, where all the dust on the line from the blast to the camera was struck at one moment
+  // The march takes the dust's glow over a step whole, by its integral: a term lost there dims the ring or leaves it a
+  // dark middle, where all the dust on the blast-camera line was struck at one moment
   law('A step of the echo\'s march holds the glow of the dust it crosses, struck at one moment or at many', t => {
     const run = readGlsl(cutFunction(m.blast_dust.blastDustFragment, 'glowing', ['from', 'to']).text)
     let widest = 0
@@ -177,9 +177,9 @@ export default function supernova ({ law }, m) {
     t.below('the widest gap between a step\'s glow and its mean summed finely, the glow at most 1', widest, 0.004)
   })
 
-  // An old shock's thread is the ray's length in a thin sheet, taken over a step in closed form. Held to that length
-  // summed finely over whole rays past a sphere, from one that misses it to one that crosses it squarely, a ripple on it
-  // or none; a step's ends lie anywhere against the fold, so each ray is taken from several first places
+  // A thread's brightness is the ray's length in a thin sheet, taken over a step in closed form; held to that length
+  // summed finely over whole rays past a sphere (from missing it to crossing squarely, rippled or not). A step's ends
+  // lie anywhere against the fold, so each ray starts from several first places
   law('A thread of an old shock is as bright as its ray is long in the sheet, and its lines stand in the order the gas cools', t => {
     const run = readGlsl(cutFunction(m.supernova_threads.threadFragment, 'sheetStep', ['d0', 's0', 'd1', 's1', 'h']).text)
     const stride = 0.0016

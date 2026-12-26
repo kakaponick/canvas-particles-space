@@ -1,24 +1,17 @@
 // Ничья. Где тяготение уступает расширению.
 //
-// The image the viewer keeps: a pale river of specks laid across the frame's diagonal; round a small ring
-//   in its middle they run inward, far from it they run away, and two marks stand where the two are even.
-// The question: space grows everywhere, so why do a galaxy, an orbit, a body not grow with it?
-// The turn: growth is no force that tears things; where a mass holds matter, the mass wins, and there is a
-//   distance at which the two are even.
-// The climax: space is made to grow faster, and the even places close in on the mass: it keeps less.
-// The ending: the number for our own neighbourhood, about three million light years.
+// The image the viewer keeps: a pale river of specks laid across the frame's diagonal; round a small ring in its middle
+// they run inward, far from it they run away, and two marks stand where the two are even.
+// The question: space grows everywhere, so why do a galaxy, an orbit, a body not grow with it? The turn: growth is no
+// force that tears things; where a mass holds matter, the mass wins, out to a distance where the two are even.
+// The climax: space is made to grow faster, and the even places close in on the mass: it keeps less. The ending: the
+// number for our own neighbourhood, about three million light years.
 //
-// The seed it started from (antialgorithm, visual): underwater photo; very pale and high key; strong
-// diagonal; only small type; share; two rivals; the water nearest the town; Morocco; ring.
-// So: the frame's black lifted to the pale green of shallow sea water and its specks lit like the grit in
-// a diver's lamp, the field drawn out into one current along the diagonal, every word small and in dark
-// ink, two rivals that share the current between them, and the ring of matter the mass keeps.
-//
-// The law is the scene's Expansion (knobs.md, "Expansion: space that grows") against its gravity: every
-// particle of the flight is carried from the middle by a share of its distance a second (Hubble's law), the
-// mass pulls it by Newton's law (Inertia 1, Falloff 2), and matter in orbit is bound and is not carried.
-// The two are even at r = (GM / H^2)^(1/3), which the marks are drawn at from the film's own G and H.
-// The scene's rate of growth is constant, as a universe of dark energy alone has it.
+// The law is the scene's Expansion (knobs/particles.md, "Expansion: space that grows") against its gravity: every
+// particle of the flight is carried from the middle by a share of its distance a second (Hubble's law), the mass pulls
+// it by Newton's law (Inertia 1, Falloff 2), and matter in orbit is bound and is not carried. The two are even at r =
+// (GM / H^2)^(1/3), where the marks are drawn from the film's own G and H. The rate of growth is constant, as a
+// universe of dark energy alone has it.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/standoff/standoff.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/standoff/standoff.js films/standoff/out/standoff.mp4
 /* global film, set, to, wait, shot, caption, draw, meanwhile */
@@ -102,8 +95,8 @@ shot('mass', () => {
 })
 
 shot('even', () => {
-  // The marks follow the growth as the next shots move it: its track eases from H to HFAST from the
-  // 18.5th second of their life over 5 s
+  // The marks follow the growth the later shots move: H to HFAST from second 18.5 of their life, over 5 s, as the
+  // 'faster' shot eases it
   const ease = u => u * u * (3 - 2 * u)
   marks(31, s => even(H + (HFAST - H) * ease(Math.min(1, Math.max(0, (s - 18.5) / 5)))))
   say('even', 5.4)

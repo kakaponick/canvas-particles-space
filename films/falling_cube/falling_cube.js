@@ -1,35 +1,27 @@
 // Куб, который не упал. Один предмет, одно падение: куб и чёрная дыра.
 //
-// The image the viewer keeps: a cube drawn out toward a black hole, a thin second picture of it on the far
-//   side of the shadow, its near end browning and going out at the shadow's edge.
-// The question: what happens to a solid thing that falls into a black hole?
-// The turn: it is neither crushed nor seen to go in. Each of its points falls along its own line toward the
-//   centre, so the cube lengthens and narrows; and by the camera's clock it never crosses.
-// The climax: the thread on the rim, dimming and reddening to nothing, with no word on the screen, while its
-//   picture that went round the hole does the same on the other side.
-// The ending: the rim empty, the camera drawing back, and one line: for us, outside, it is falling still.
+// - Image kept: a cube drawn out toward a black hole, a thin second picture of it past the shadow, its near end
+//   browning out at the shadow's edge.
+// - Question: what happens to a solid thing falling into a black hole? Turn: it is neither crushed nor seen to go in:
+//   each point falls along its own line to the centre, so the cube lengthens and narrows, and by the camera's clock
+//   never crosses.
+// - Climax: the thread on the rim dimming and reddening to nothing, no word on screen, its picture round the hole doing
+//   the same across. Ending: the rim empty, the camera drawing back, one line: for us, outside, it is falling still.
 //
-// The shots, one take, the camera with the cube from the first frame to the last:
-//   cube    the cube alone on black, then the stars under it; it is already falling, too slowly to see
-//   lines   four lines from its near corners to the hole's middle; the frame travels along them, widening,
-//           and the hole comes in from the right while the line about them is on the screen
-//   thread  the plunge: a pointer to the second picture while it is bright; the camera flies in on the
-//           hole, the lines drawn again from where the corners are now, and the cube runs out into a wedge
-//           between them as the words say so
-//   rim     the climax, no words: the near end has reached the shadow's edge and the rest is fed into it,
-//           dimming and reddening
-//   after   the camera draws back from the empty rim, two lines below it
+// Shots, one take, the camera with the cube throughout:
+// - cube: alone on black, then stars under it; already falling, too slowly to see.
+// - lines: from its near corners to the hole's middle; the frame travels along them, widening, the hole coming in from
+//   the right while the line about them shows.
+// - thread: the plunge: a pointer to the second picture while it is bright; the camera flies in, the lines drawn again
+//   from where the corners are, the cube running out into a wedge between them as the words say so.
+// - rim: no words: the near end at the shadow's edge, the rest fed into it.
+// - after: drawing back from the empty rim, two lines below it.
 //
-// Written blind on 13.12.2026, then read back and drawn the same day: every guess below was drawn and either
-// held or was changed, which its comment says. One reviewer's round (film-review) was applied.
-//
-// What is nature's here (knobs.md, "Nature and its stand-ins"; film_body.ts): the fall (each point on its
-// own radial geodesic of a hole that does not spin, Spin 0), the camera's clock (pace is one number for
-// the whole fall, so the slow start, the plunge and the dimming at the rim are the law's own), the body's
-// lens 1 and redshift 1, the sky's lens with Light Absorption 0. What is not: the photon ring's own faint
-// glow (Base Light, with nothing falling in: kept low so the shadow's edge can be seen), the four lines,
-// which are the points' paths in space drawn straight, a diagram's, where the cube's picture is bent; and
-// the body's key light, the scene's own (film_body.ts), which the camera's roll puts above the cube.
+// Nature's (knobs.md, "Nature and its stand-ins"; film_body.ts): the fall (each point on its own radial geodesic of a
+// hole with Spin 0), the camera's clock (pace is one number for the whole fall, so the slow start, the plunge and the
+// dimming at the rim are the law's own), the body's lens 1 and redshift 1, the sky's lens with Light Absorption 0. Not
+// nature's: the photon ring's faint glow (Base Light below); the four lines, the points' paths in space drawn straight,
+// a diagram's, where the cube's picture is bent; the body's key light, the scene's own (film_body.ts).
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/falling_cube/falling_cube.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/falling_cube/falling_cube.js films/falling_cube/out/falling_cube.mp4
 /* global film, set, to, wait, shot, caption, draw, drive, meanwhile, now */
@@ -43,8 +35,8 @@ const LINES = {
   still: 'Для нас, снаружи, он падает *{до сих пор}.'
 }
 
-// The colours: the cube a paper white, which the law dims and reddens by itself; the words a pale ink, a
-// stressed term and the pointer in the ember the cube's last light turns to; the lines a quiet grey-blue
+// The cube paper white, which the law dims and reddens by itself; a stressed term and the pointer in the ember its last
+// light turns to
 const CUBE = '#f4f1ea'
 const INK = '#eef2f6'
 const EMBER = '#ffb35c'
@@ -56,23 +48,21 @@ const mix = (a, b, share) => a + (b - a) * share
 const until = second => wait(Math.max(0, second - now()))
 
 // ---- the hole and the camera's distance ----
-// Black Hole Size 8, the default, which films/fourth_dimension_pop/clips/10_more.js drops its solids at. The
-// camera's circle is half the frame's long side over the shadow's radius from the hole (knobs/three-d.md):
-// 11.1 radii, and the frame at zoom 1 is twice that wide there. Pan X is in radii of that frame (scene.ts,
-// the shadow's radius at Black Hole Size), and so are the frame's measures below: a point seen at a lateral
-// offset L, at a depth D from the camera, stands AWAY * L / D from the frame's middle
+// Black Hole Size 8, the default, which films/fourth_dimension_pop/clips/10_more.js drops its solids at. The camera is
+// half the frame's long side over the shadow's radius from the hole (knobs/three-d.md): 11.1 radii; the frame at zoom 1
+// is twice that wide there. Pan X and the frame's measures below are in shadow radii on the frame (scene.ts, at Black
+// Hole Size): a point at lateral offset L and depth D from the camera is AWAY * L / D from the frame's middle
 const SIZE = 8
 const AWAY = (1920 / 2) / (SIZE / 100 * 1080)
 const WIDE = 2 * AWAY
-// r_s in a hole radius (film_body.ts, R_S_PER_RADIUS; 10_more.js writes it so)
+// r_s in a hole radius (film_body.ts, R_S_PER_RADIUS)
 const R_S = Math.sqrt(27) / 2
 
 // ---- the cube ----
-// It starts 6 radii (15.6 r_s) from the hole, on the side the rolled camera shows on the left, in the plane
-// of the camera's circle, with corners 0.6 radii from its middle (an edge of 0.69), turned 30 degrees about
-// the line to the hole so two of its long faces show and both ends stay square to the fall: it lengthens as
-// a square column. Drawn: at 6 radii the fall's 129 r_s / c fills 46 s at a pace that leaves the rim eight
-// seconds; at reach 0.6 the cube is a third of the frame's height at the opening lens
+// Starts 6 radii (15.6 r_s) out, on the side the rolled camera shows on the left, in its circle's plane, corners 0.6
+// radii from its middle (an edge of 0.69), turned 30 degrees about the line to the hole: two long faces show, both ends
+// stay square to the fall, and it lengthens as a square column. Drawn: at 6 radii the fall's 129 r_s / c fills 46 s at
+// a pace that leaves the rim eight seconds; at reach 0.6 the cube is a third of the frame's height at the opening lens
 const START = 6
 const REACH = 0.6
 const TURN = 30
@@ -84,12 +74,11 @@ const FAR = Math.hypot(START + HALF, ACROSS) * R_S
 const NEAR = (START - HALF) * R_S
 
 // ---- the fall as the camera sees it ----
-// The camera's time (r_s / c) at which a point falling from rest at r0 (r_s) is seen at r: the scene's own
-// sum (seenTimes in film_body.ts) in closed form. With r = r0 cos^2 e and Q = sqrt(r0 - 1) the scene
-// integrates dt / de = 2 Q r0^2 cos^4 e / (r0 cos^2 e - 1), whose integral from 0 is
-// ln((Q + tan e) / (Q - tan e)) + Q ((2 + r0) e + sqrt(r (r0 - r))); the light's way out, less r0's, is
-// added as the scene adds it. Checked against seenTimes at both ends' radii, down to 1e-4 r_s off the
-// horizon: 3e-7 apart at most
+// The camera's time (r_s / c) at which a point falling from rest at r0 (r_s) is seen at r: seenTimes of film_body.ts in
+// closed form. With r = r0 cos^2 e and Q = sqrt(r0 - 1) the scene integrates dt / de = 2 Q r0^2 cos^4 e / (r0 cos^2 e -
+// 1), whose integral from 0 is ln((Q + tan e) / (Q - tan e)) + Q ((2 + r0) e + sqrt(r (r0 - r))); the light's way out,
+// less r0's, is added as the scene adds it. Within 3e-7 of seenTimes at both ends' radii, down to 1e-4 r_s off the
+// horizon
 const seenTime = (r0, r) => {
   if (r >= r0) return 0
   const q = Math.sqrt(r0 - 1)
@@ -97,7 +86,7 @@ const seenTime = (r0, r) => {
   const e = Math.atan(tan)
   return Math.log((q + tan) / (q - tan)) + q * ((2 + r0) * e + Math.sqrt(r * (r0 - r))) - r - Math.log(r - 1) + r0 + Math.log(r0 - 1)
 }
-// The radius (r_s) seen at a time: bisection in ln(r - 1), as 10_more.js does it
+// The radius (r_s) seen at a time, by bisection in ln(r - 1)
 const seenRadius = (r0, time) => {
   if (time <= 0) return r0
   let low = Math.log(1e-6)
@@ -109,8 +98,8 @@ const seenRadius = (r0, time) => {
   }
   return 1 + Math.exp((low + high) / 2)
 }
-// The pace: the farthest corner is seen at DARK r_s, where the shift has left a tenth of its light and its
-// picture stands on the shadow's edge, FALL seconds after the cube appears. One pace for the whole fall
+// The pace: the farthest corner is seen at DARK r_s (a tenth of its light left, its picture on the shadow's edge) FALL
+// seconds after the cube appears
 const DARK = 2
 const FALL = 46
 const PACE = part(seenTime(FAR, DARK) / FALL)
@@ -122,33 +111,29 @@ const RIM = whenNear(DARK)
 const GONE = whenFar(1.5)
 
 // ---- the camera ----
-// It keeps to the plane the cube falls in (Pitch 0), so the cube, its thread and both its pictures lie on
-// the level line through the hole, and circles from a little on the cube's side of the hole to 35 degrees
-// past it: seen from beyond, the far picture is wider and the thread ends on the edge itself. The picture is
-// rolled half a turn, so the scene's key light for a body (film_body.ts, LIGHT, from below the frame at
-// Pitch 0) falls on the cube from above; the cube then starts on the hole's +x side, which the roll shows on
-// the left, and the circle's way past the hole is a rising Yaw. Drawn
+// Keeps to the fall's plane (Pitch 0): cube, thread and both pictures lie on the level line through the hole. Circles
+// from a little on the cube's side to 35 degrees past it: from beyond, the far picture is wider and the thread ends on
+// the edge itself. Rolled half a turn, so the scene's key light for a body (film_body.ts, LIGHT, from below the frame
+// at Pitch 0) falls from above; the cube starts on the hole's +x side, shown on the left, and the way past the hole is
+// a rising Yaw
 const YAW = [-8, 35]
 const ARC = 44
 const yawAt = s => mix(YAW[0], YAW[1], smooth(s / ARC))
 const ROLL = 180
-// How far to the cube's side of the hole on the frame a point of the cube's line is seen, `radius` radii
-// out, from a camera `away` radii from the hole: the camera's perspective, plus what the lens pushes a
-// picture out by (PUSH, 0.4 to 0.5 shadow radii by the weak lens's sum for a point 1.5 to 6 radii out),
-// never inside the shadow's edge. The shadow's radius on the frame goes as AWAY / away (3% less at the
-// nearest, where the camera's own well narrows it)
+// How far to the cube's side of the hole a point of its line, `radius` radii out, is seen from `away` radii:
+// perspective plus the lens's push (PUSH: 0.4 to 0.5 shadow radii by the weak lens's sum for 1.5 to 6 radii out), never
+// inside the shadow's edge. The shadow's frame radius goes as AWAY / away (3% less at the nearest, where the camera's
+// own well narrows it)
 const PUSH = 0.45
 const seenAside = (radius, yaw, away) => {
   const angle = yaw * Math.PI / 180
   const shadow = AWAY / away
   return Math.max(AWAY * radius * Math.cos(angle) / (away + radius * Math.sin(angle)) + PUSH * shadow, shadow)
 }
-// The frame a second asks for: from ROOM past the cube's far end to ROOM before its near end while it is
-// alone; then, over REVEAL, on to BEYOND shadow radii past the hole, with ROOM_LATE ones past the far end
-// (both as the shadow is seen, so the hole stays in the middle once the camera is nearest), so the
-// frame closes on the hole as the far end comes down to it. Its zoom is the frame's width over that
-// stretch, its pan the middle. REVEAL drawn: the hole's middle is in the frame by 13.4 s, under the line
-// that names it
+// The frame a second asks for: ROOM past both ends of the cube while it is alone; then over REVEAL on to BEYOND shadow
+// radii past the hole and ROOM_LATE past the far end (both as the shadow is seen, so the hole stays mid-frame once the
+// camera is nearest), closing on the hole as the far end comes down. Zoom: the frame's width over that stretch; pan:
+// its middle. REVEAL drawn: the hole's middle is in frame by 13.4 s, under the line naming it
 const ROOM = 2.4
 const ROOM_LATE = 1.3
 const BEYOND = 2.3
@@ -161,10 +146,9 @@ const askedAt = (s, away, [far, near]) => {
   const right = mix(seenAside(near, yaw, away) - ROOM, -BEYOND * AWAY / away, share)
   return { zoom: WIDE / (left - right), look: (left + right) / 2 }
 }
-// One lens from the moment the frame is widest: up to then the lens widens to bring the hole in (the cube
-// stays the subject, the frame travels), from then the camera flies in (Move In) as the frame asks to
-// close, a real approach whose lens and sky come nearer with it. It flies no nearer than CLOSEST, where the
-// shadow is FILL of the frame's height
+// To the widest frame the lens widens to bring the hole in (the cube the subject, the frame travelling); then one lens,
+// and the camera flies in (Move In) as the frame closes: a real approach, lens and sky nearing with it. No nearer than
+// CLOSEST, where the shadow is FILL of the frame's height
 const [LENS_AT, LENS] = (() => {
   let best = [REVEAL[0], Infinity]
   for (let s = REVEAL[0]; s <= RIM; s += 0.05) {
@@ -205,16 +189,16 @@ const poseAt = s => {
   pose.look = askedAt(s, away, radii).look
   return pose
 }
-// It holds on the empty rim this long after the last light, then draws back over PULL seconds to BACK times
-// its distance, the shadow's size halved, the hole coming to the frame's middle
+// Holds on the empty rim till HELD, then over PULL seconds draws back to BACK times the distance: the shadow halved,
+// the hole coming to mid-frame
 const HELD = GONE + 1.2
 const PULL = 9
 const BACK = 2
 const heldAway = poseAt(HELD).away
 const heldLook = poseAt(HELD).look
 const backAway = s => heldAway * mix(1, BACK, smooth(s / PULL))
-// The line under the empty rim waits until the shadow's foot is clear of it: the captions' block, two lines
-// at 0.875 of the height, starts near 0.835, so the shadow keeps under CLEAR of the height (its foot at 0.79)
+// The line under the empty rim waits for the shadow's foot to clear it: two caption lines at 0.875 of the height start
+// near 0.835, so the shadow keeps under CLEAR of the height (foot at 0.79)
 const CLEAR = 0.58
 const CLEARED = (() => {
   for (let s = 0; s <= PULL; s += 0.05) if (shareOfHeight(backAway(s)) <= CLEAR) return HELD + s
@@ -227,16 +211,14 @@ film({
   seed: 1,
   warmup: 0,
   settings: {
-    // The camera: 3D, circling the hole at the frame's middle, level with the fall, rolled half a turn, a
-    // hand's sway (10_more.js)
     fieldAtHole: 1,
     blackHoleX: 0.5,
     blackHoleY: 0.5,
     cameraPitch: 0,
     cameraRoll: ROLL,
     cameraFloat: 0.3,
-    // No field: the cube is the one thing that moves. Particles on Sheet keeps the sheet laid with nothing
-    // on it, which is the camera a body is seen by (FILM_GUIDE, "body"; 10_more.js after its sheet fades)
+    // No field: only the cube moves. Particles on Sheet keeps the sheet laid with nothing on it: the camera a body is
+    // seen by (FILM_GUIDE, "body")
     fieldEnabled: false,
     gridSheet: 0,
     gridRide: 1,
@@ -245,14 +227,12 @@ film({
     blackHoleSpin: 0,
     lensingEnabled: true,
     lensingAbsorption: 0,
-    // The photon ring with nothing falling in has no light of its own in nature. Drawn at Base Light 0 with
-    // the sky below, the shadow did not show at 1080p and the climax lost its edge, so the ring keeps a
-    // quarter of the default's glow (0.8), a stand-in that marks the edge and is never the brightest thing
-    // in the frame. No bright side on a hole that stands
+    // With nothing falling in, a photon ring has no light in nature. At Base Light 0 on this sky the shadow does not
+    // show at 1080p and the climax loses its edge, so the ring keeps a quarter of the default's glow (0.8): a stand-in
+    // that marks the edge, never the frame's brightest. A hole that stands has no bright side
     ringBase: 0.2,
     ringDoppler: 0,
-    // Stars on black, no nebula (10_more.js), denser and brighter than its 0.22 and 1.6 so the shadow is
-    // also the disc they leave
+    // Denser and brighter than 10_more.js's 0.22 and 1.6, so the shadow is also the disc the stars leave
     starsBrightness: 2.4,
     starDensity: 0.55,
     // Grain against bands on black (FILM_GUIDE's recipe); the corners a little down
@@ -262,10 +242,9 @@ film({
 })
 set({ fade: 1 })
 
-// The cube, from the first frame: it fades in on black, and falls from that second on
+// Drawn at second 0, from which its fall counts
 draw({ kind: 'body', shape: 'cube', middle: [START, 0, 0], reach: REACH, spin: [0, TURN, 0], color: CUBE, pace: PACE, pieces: 10, lens: 1, redshift: 1, fade: 1.2 }, GONE + 6)
 
-// The camera, under the whole film: the lens and the flight while the cube falls, then the draw back
 meanwhile(() => {
   drive({
     cameraYaw: s => part(yawAt(s)),
@@ -290,8 +269,8 @@ const guides = seconds => {
   const turn = TURN * Math.PI / 180
   const steps = Math.ceil(seconds * 8)
   for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-    // The corner where it starts: the cube's own across and up are the space's y and z here, up to their
-    // signs, which the four corners take all of (film_body.ts)
+    // The corner's start: the cube's across and up are space's y and z, up to signs, all of which the four corners take
+    // (film_body.ts)
     const corner = [START - HALF, (a * Math.cos(turn) + b * Math.sin(turn)) * HALF, (-a * Math.sin(turn) + b * Math.cos(turn)) * HALF]
     const out = Math.hypot(...corner)
     const values = { x: [], y: [], z: [] }
@@ -314,8 +293,8 @@ const HOLE_IN = (() => {
   }
   return LENS_AT
 })()
-// The second picture is bright while the lines first stand (drawn: 23 to 27 s), and dims after, so it is
-// pointed at then; the lines come again for the stretch from AGAIN, which the words name
+// The second picture is bright while the lines first stand (drawn: 23 to 27 s) and dims after: pointed at then. The
+// lines return at AGAIN for the stretch the words name
 const SECOND = 23.4
 const AGAIN = 29.6
 

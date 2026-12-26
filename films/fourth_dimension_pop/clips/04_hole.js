@@ -1,6 +1,7 @@
-// The fourth dimension as popular science, clip 4 of films/fourth_dimension_pop/fourth_dimension_pop.json: gravity points inward, and a black hole is where it is strongest: everything falls into it from every side.
-// The narration sets the pace: LINES is what is said, say() marks where a line starts, and until a voice has
-// spoken the lines each takes what its words would (input.lines and input.cues bring a voice's own seconds).
+// The fourth dimension as popular science, clip 4 of films/fourth_dimension_pop/fourth_dimension_pop.json: gravity
+// points inward, and a black hole is where it is strongest: everything falls into it from every side.
+// - The narration sets the pace: LINES is what is said, say() marks a line's start; input.lines and input.cues bring a
+//   voice's seconds, until then a line takes what its words would.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/fourth_dimension_pop/clips/04_hole.js out.jpg -
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, together, input */
 const LINES = {
@@ -28,9 +29,8 @@ const say = name => { mark('say:' + name); return long(name) }
 // The second of a line a word falls at: heard in the voice, or this share of the line until it is spoken
 const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share).toFixed(2)
 const until = second => wait(Math.max(0, second - now()))
-// The chapter's card on black; the picture comes up under its last CARD_FADE, and the first line follows at
-// CARD. The breaks between chapters ran 4.2 s of silence, 2.8 s of it the card: too long for the operator, so
-// the card is held 1.1 s and the picture comes up in 0.7 s
+// The chapter's card on black; the picture comes up under its last CARD_FADE, and the first line follows at CARD. A 2.8
+// s card, 4.2 s of silence between chapters, is too long for the operator
 const CARD_FADE = 0.7
 const CARD = 1.1 + CARD_FADE
 const chapter = (number, name) => {
@@ -55,20 +55,19 @@ film({
   fps: 60,
   seed: 4,
   settings: {
-    // No hole yet: a speck of one (the pull is measured in its radii), Einstein Radius 0 bends nothing, and
-    // the pull gathers the field to the centre from every side; with no flight of its own only what gravity
-    // moves is lit
-    // Straight on from the first frame, and the hole that comes is a body in space. The axis points at the
-    // camera (Spin Tilt 0), so the equator faces the screen until the camera climbs to it
+    // No hole yet, only a speck of one, since the pull is measured in its radii; lensingFormed 0 bends nothing. With no
+    // flight of its own, only what gravity moves is lit. Straight on from the first frame, and the hole that comes is a
+    // body in space. Spin Tilt 0 points the axis at the camera: the equator faces the screen until the camera climbs to
+    // it
     cameraYaw: 0,
     spinTilt: 0,
     blackHoleSize: 1,
-    // The accretion disc the hole is shown by: flow A in the equator, falling slowly inward, traced along the
-    // paths of light, so its far side rises over the shadow as an arch. Dark until the hole comes
+    // The accretion disc the hole is shown by: flow A in the equator, falling slowly inward, traced along light's
+    // paths, so its far side arches over the shadow. Dark until the hole comes
     flowA: 0,
     flowACount: 9000,
-    // The disc is born over a wide band (1.8 to 4.2 radii) and crowds as it closes in, so it is densest
-    // near the hole and thins out into the dark at its outer edge
+    // Born over 1.8 to 4.2 radii, crowding as it closes in: densest near the hole, thinning into the dark at its outer
+    // edge
     flowAFrom: 3,
     flowATo: 1.4,
     flowASpread: 2.4,
@@ -80,12 +79,11 @@ film({
     flowTrace: 1,
     lensingFormed: 0,
     ringBrightness: 0,
-    // Before the hole the matter falling to the centre from every side is flow B, turned to face the camera:
-    // born from 4 to 116 radii of the speck (past the frame's corners, so no edge of the band shows), falling
-    // from rest straight in along its radius, each particle its own fading stroke. The field drawn alone
-    // read as an even grain of dim dots with a small burst in the middle (review, 2:09–2:18). Flow B Count
-    // swept at this framing over 10000 / 16000 / 24000 / 32000: 10000 is streaks running in from the edges,
-    // 24000 and up a carpet
+    // Before the hole, the matter falling to the centre from every side is flow B, turned to face the camera: born 4 to
+    // 116 radii of the speck (past the frame's corners, so no band edge shows), falling from rest straight in, each
+    // particle its own fading stroke. The field alone reads as an even grain of dim dots with a small burst in the
+    // middle. Flow B Count swept at this framing, 10000 / 16000 / 24000 / 32000: 10000 reads as streaks running in from
+    // the edges, 24000 and up as a carpet
     flowB: 1.8,
     flowBCount: 10000,
     flowBFrom: 60,
@@ -98,10 +96,10 @@ film({
     flowBFace: 1,
     flowBThick: 0,
     flowBColor: '#e8dcc0',
-    // The field stays as a sparse dust under the flow, a few thousand particles, so the frame is not grain
+    // The field stays as a sparse dust under the flow, so the frame is not grain
     numParticles: 4000,
-    // Before the hole the pull is strong and kept (inertia 0.9), so the field is seen falling to the centre
-    // from every side while gravity is named
+    // Before the hole the pull is strong and kept (inertia 0.9): the field is seen falling to the centre from every
+    // side while gravity is named
     baseSpeed: 0,
     gravityStrength: 30,
     gravityReach: 200,
@@ -121,7 +119,7 @@ film({
 chapter('04', 'GRAVITY AT FULL POWER')
 
 const label = (text, seconds, place, color = INK) => caption(text, seconds, { size: 0.03, font: 'unbounded', color, fade: 0.4, ...place })
-// Where the hole arrives, on "where it is strongest": the arrows of the infall hold until it is there
+// When the hole arrives, on "where it is strongest"; the infall arrows hold until then
 let arrives = 0
 
 shot('suspect', () => {
@@ -129,10 +127,9 @@ shot('suspect', () => {
   const spoken = say('suspect')
   const end = start + spoken + 0.6
   arrives = end + heard('strongest', 'strongest', 0.45)
-  // Gravity named as the thing that points inward like the fourth direction is the hypothesis, as in chapter 01
+  // Gravity as what points inward like the fourth direction is the hypothesis, as in chapter 01
   status('idea', spoken + 0.6)
-  // Arrows from every side to the one centre the matter falls to, on the scene round the speck of a hole
-  // (30 to 12 of its radii), held over the line after until the hole arrives there
+  // Infall arrows round the speck, 30 to 12 of its radii, held into the next line until the hole arrives
   at(start + heard('suspect', 'inward', 0.45), () => {
     for (let k = 0; k < 8; k++) {
       const a = k * Math.PI / 4
@@ -151,19 +148,18 @@ shot('strongest', () => {
   const start = now()
   const spoken = say('strongest')
   status('known', spoken + 0.6)
-  // The infall thins over the line toward the hole's arrival, so the matter left in flight drains to the centre
-  // instead of vanishing at once
+  // flow B thins toward the arrival, so matter in flight drains to the centre instead of vanishing at once
   at(start, () => { to({ flowB: 0 }, Math.max(arrives - start + 1.2, 2.5)) })
-  // The hole arrives where everything was falling to, on "where it is strongest", and is grown by "A black hole"
+  // The hole is grown by the words "A black hole"
   at(arrives, () => {
     together(
       () => { to({ blackHoleSize: 8, gravityReach: 30, gravityStrength: 5, lensingFormed: 1, ringBrightness: 1.5, orbitalStrength: 20, gravityInertia: 0.6, starsBrightness: 2.2 }, 2.4, 'ease') },
-      // The field's long trails are cut short before the camera moves, or the move smears them into rain
+      // Trails are cut short before the camera moves, or it smears them into rain
       () => { to({ trailIntensity: 0.6, baseBrightness: 0.4 }, 0.6); to({ baseBrightness: 0.12 }, 1.4) },
-      // The disc lights as the field it grew out of dims, so the shadow reads black
+      // flow A lights as the field it grew out of dims, so the shadow reads black
       () => { to({ flowA: 0.7 }, 3) },
-      // and the camera climbs to the equator as it lights: the disc turns from a ring round the shadow to the
-      // edge-on disc with its arch, never held face on
+      // As it lights the camera climbs to the equator: the disc turns from a ring round the shadow into the edge-on
+      // disc with its arch, never held face on
       () => { wait(1.2); to({ cameraPitch: 78 }, 3, 'ease') }
     )
   })
@@ -179,10 +175,9 @@ shot('inward', () => {
   const spoken = say('inward')
   const end = start + spoken + 0.6
   status('known', spoken + 0.6)
-  // The camera flies in toward the hole, about a sixth of its way (11 radii off at this size)
+  // In by about a sixth of the way: the hole is 11 radii off at this size
   meanwhile(() => { to({ cameraMoveIn: 1.8 }, end - now()) })
-  // Everything falls inward, from every side: the arrows of chapter 03's last picture, now gravity's, on the
-  // hole and in the quiet ink, since this part is known
+  // Chapter 03's last arrows, now gravity's: on the hole, in the quiet ink, since this part is known
   at(start + heard('inward', 'inward', 0.2) - 0.3, () => {
     for (let k = 0; k < 8; k++) {
       const a = k * Math.PI / 4 + Math.PI / 8
@@ -192,7 +187,7 @@ shot('inward', () => {
     }
     keep('everything falls *{inward}, from every side', start + heard('inward', 'light', 0.7) - now())
   })
-  // and light too: the ring brightens where light circles the hole before it falls in
+  // Light too: the ring brightens where light circles the hole before falling in
   at(start + heard('inward', 'light', 0.7) - 0.2, () => {
     to({ ringBrightness: 4 }, 1)
     keep('not even light gets back out', end - now())

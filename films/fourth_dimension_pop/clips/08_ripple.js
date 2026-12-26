@@ -1,6 +1,7 @@
-// The fourth dimension as popular science, clip 8 of films/fourth_dimension_pop/fourth_dimension_pop.json: space that stretches can ripple, and in 2015 the ripple of two merging black holes was caught.
-// The narration sets the pace: LINES is what is said, say() marks where a line starts, and until a voice has
-// spoken the lines each takes what its words would (input.lines and input.cues bring a voice's own seconds).
+// The fourth dimension as popular science, clip 8 of films/fourth_dimension_pop/fourth_dimension_pop.json: space that
+// stretches can ripple, and in 2015 the ripple of two merging black holes was caught.
+// - The narration sets the pace: LINES is what is said, say() marks a line's start; input.lines and input.cues bring a
+//   voice's seconds, until then a line takes what its words would.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/fourth_dimension_pop/clips/08_ripple.js out.jpg -
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, input, hide, show */
 const LINES = {
@@ -30,9 +31,8 @@ const say = name => { mark('say:' + name); return long(name) }
 // The second of a line a word falls at: heard in the voice, or this share of the line until it is spoken
 const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share).toFixed(2)
 const until = second => wait(Math.max(0, second - now()))
-// The chapter's card on black; the picture comes up under its last CARD_FADE, and the first line follows at
-// CARD. The breaks between chapters ran 4.2 s of silence, 2.8 s of it the card: too long for the operator, so
-// the card is held 1.1 s and the picture comes up in 0.7 s
+// The chapter's card on black; the picture comes up under its last CARD_FADE, and the first line follows at CARD. A 2.8
+// s card, 4.2 s of silence between chapters, is too long for the operator
 const CARD_FADE = 0.7
 const CARD = 1.1 + CARD_FADE
 const chapter = (number, name) => {
@@ -53,11 +53,10 @@ const LEAVE = 0.5
 const leave = () => { to({ fade: 1 }, LEAVE) }
 // ---- end of the kit ----
 
-// What falls toward the hole on the sheet: swung round as it comes, a whirl that drains down the well's wall.
-// It is a flow laid on the sheet, said from the first frame: the particle field laid there draws only still
-// dots on the flat and leaves the wall bare. Its band and count were swept at this shot's framing (pitch -66,
-// depth 3 to 8): from 9 radii wide 6 it was a carpet over the whole flat at 5000 and more; from 5.5 wide 3,
-// 2500 lined the wall thinly and 5000 lines it with the grid's lines still seen through
+// The whirl draining down the well's wall, a flow on the sheet from the first frame: the particle field laid there
+// draws only still dots on the flat and leaves the wall bare. Swept at this framing (pitch -66, depth 3 to 8): from 9
+// radii wide 6, a carpet over the flat at 5000 and more; from 5.5 wide 3, 2500 lines the wall thinly, 5000 with the
+// grid's lines still seen through
 const WHIRL = {
   fieldEnabled: false, flowA: 1.3, flowACount: 5000, flowAFrom: 5.5, flowATo: 0.8, flowASpread: 3, flowASwirl: 0.7, flowALife: 8, flowATrail: 0.6, flowASize: 1.2,
   flowAColor: '#cfe6ff'
@@ -74,7 +73,7 @@ film({
     cameraMoveUp: 1.8,
     cameraFloat: 0,
     lensingEnabled: false,
-    // Stars on black, no nebula: its violet and pink read as stock space, and its dust muddied the frame
+    // No nebula: its violet and pink read as stock space, its dust muddies the frame
     starsBrightness: 1.4,
     starDensity: 0.22,
     ringDoppler: 0.6,
@@ -96,39 +95,34 @@ film({
     ...WHIRL
   }
 })
-// The mass of "stretch" is the black hole with its ring, as in chapters 05 to 07: the textbook's flat yellow
-// ball drawn over it went ("давай просто везде использовать черную дыру")
-// The well once it has stretched: deeper, and still a bowl the ball lies in. At depth 5.5 the throat's narrowing
-// neck stood over the ball like a stalk again (review 4, 3:31; at depth 8 too, the defect of chapter 05).
-// Swept at the end of "stretch" from depth 3: 4 and 4.3 keep the walls round the ball's upper half, at 4.6 the
-// neck starts to show above it, at 5 it stands over it
+// The stretched well: deeper, still a bowl the ball lies in (the mass is the black hole with its ring, as in chapters
+// 05 to 07). Swept at the end of "stretch" from depth 3: 4 and 4.3 keep the walls round the ball's upper half; at 4.6
+// the throat's neck shows above it; at 5, 5.5 and 8 it stands over the ball like a stalk
 const STRETCHED = { gridDepth: 4.3, cameraMoveUp: 2.2 }
 chapter('08', 'SPACE CAN RIPPLE')
 // The cut to the pair: black from this second
 const CUT = now() + long('stretch') + 1.4 + heard('small', 'curved', 0.18) - 0.6 + 0.35
 const part = value => +value.toFixed(4)
 
-// W runs down the left wall of the well, along its spoke from the flat sheet to the ball: laid on the sheet,
-// it sinks with the well as it deepens. The camera sees the throat as a tube standing over the ball,
-// whose wall the spoke runs down within a hundredth of a radius of the shadow's edge, so the line is cut finer
-// there and its head ends at 1.004 radii, just above the ball's outline. Its name stands above the line's
-// middle, clear of its tail, on a plate as dark as the matter under it needs
+// W down the left wall, on its spoke from the flat sheet to the ball, sinking as the well deepens. The camera sees the
+// throat as a tube standing over the ball, the spoke running down its wall within a hundredth of a radius of the
+// shadow's edge: the line is cut finer there, its head ending at 1.004 radii, just above the ball's outline. Its name
+// stands above the line's middle, clear of its tail
 const W_LINE = [4.6, 3.6, 2.8, 2.3, 2.0, 1.75, 1.6, 1.45, 1.3, 1.18, 1.1, 1.05, 1.02, 1.01, 1.004].map(away => ({ sheet: [-away, 0] }))
 const W_LABEL = { sheet: [-3.2, 0], shift: [0, 1.1] }
 
 shot('stretch', () => {
   const start = now()
   const spoken = say('stretch')
-  // The hypothesis does not deny curvature, which the clip then shows confirmed: it says how mass curves space
-  // (the old line, "mass does not curve space", set it against general relativity, review 5)
+  // The hypothesis does not deny curvature, which the clip then shows confirmed: it says how mass curves space. "Mass
+  // does not curve space" would set it against general relativity
   const curves = start + heard('stretch', 'curves', 0.37)
   const stretching = start + heard('stretch', 'stretching', 0.75)
   // The line holds a beat after it is said, so that W down the deepened well is read
   const end = start + spoken + 1.4
   status('idea', end - start - 0.2)
-  // The first caption has faded out before the second comes in (they lay on each other for 0.3 s, review 4),
-  // and is up long enough to read, 1.5 s whole between its fades (0.7 s was review 5's finding); both are wide
-  // enough that a word does not wrap alone
+  // The first caption fades out before the second comes in, and is up 1.5 s whole between its fades (0.7 s is too
+  // short); both are wide enough that a word does not wrap alone
   const einstein = curves - 0.3
   const hypothesis = Math.max(stretching - 0.4, einstein + 2.3)
   at(einstein, () => {
@@ -136,45 +130,41 @@ shot('stretch', () => {
   })
   at(hypothesis, () => {
     caption('hypothesis: by *{stretching} it along W', end - now(), { at: [0.76, 0.3], width: 0.46, size: 0.04, font: 'noto', accent: W, plate: 0.5, fade: 0.4 })
-    // The well deepens along W, and W is drawn down its wall, sinking with it
     meanwhile(() => { to(STRETCHED, 3, 'out') })
     draw({ kind: 'line', points: W_LINE, smooth: true, arrow: 'end', color: W, width: 0.0065, draw: 0.8, fade: 0.4 }, end - now())
   })
-  // Its name stands beside the wall once the well has nearly settled
+  // W's name, once the well has nearly settled
   at(hypothesis + 1.5, () => { caption('W', end - now(), { at: W_LABEL, size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 'auto' }) })
   wait(end - start)
 })
 
-// The pair on a wide sheet of square cells with nothing on it, seen low so the crests stand up: the
-// ripple is the whole picture. The wave was not seen until the merger (review, 5:02): 6 radii apart the pair
-// sends long, low crests, and on wells 3 deep any lift that raised them folded the throats. Swept a few
-// seconds a step at this framing: 4 radii apart, on wells 1.5 deep, waves 10 lifted 9 or 10 run spiral crests
-// across the whole sheet; lifted 13 or 14 they fold needles at the pair's middle at any clearing tried
+// A wide bare sheet of square cells, seen low so the crests stand up: the ripple is the whole picture. 6 radii apart
+// the pair sends long, low crests, and on wells 3 deep any lift that raises them folds the throats. Swept: 4 radii
+// apart on wells 1.5 deep, waves 10 lifted 9 or 10 run spiral crests across the sheet; lifted 13 or 14 they fold
+// needles at the pair's middle at any clearing
 const PAIR = {
   blackHoleSize: 3.5, cameraMoveUp: 0, gridRings: 0, gridCell: 3, gridDepth: 1.5, gridSpan: 1.8, gridFade: 0.5, gridRide: 0, gridSheet: 1, gridLine: 1.5,
   flowA: 0, companionSize: 0.8, companionDistance: 4, companionWaves: 0, gridWaveLift: 0,
-  // The wave is strongest right at the wells, where it folds the sheet into needles, so the sheet's lines fade
-  // in from each shadow. The wide clearing that hid the needles (3.6 out to 8) left the pair in a large soft
-  // black void with creases at its sides and a needle under it (review 4, 5:14 to 5:26). Swept on frames 14,
-  // 19, 26 and 29 s with the wave's strengths: clearing 1.6 to 3.5 and 2 to 4.5 at lift 6, waves 7 kept a
-  // smaller void, a needle and side creases; 1.3 to 2.5 at lift 5, waves 6 no void but white folds between
-  // the holes; 1.5 to 3.2 at lift 4, waves 6 a crease beside the pair; 1.6 to 3.6 at lift 3, waves 5 no void,
-  // no needle and only a faint pinch beside the middle. The throats glow a little more, so the middle reads
-  // as two wells
+  // The wave is strongest at the wells and folds the sheet into needles, so the lines fade in from each shadow; the
+  // throats glow a little more, so the middle reads as two wells. Swept (clearing from to, lift, waves):
+  // - 3.6 to 8: a large soft black void, creases at its sides, a needle under it
+  // - 1.6 to 3.5 and 2 to 4.5, 6, 7: a smaller void, a needle, side creases
+  // - 1.3 to 2.5, 5, 6: no void, white folds between the holes
+  // - 1.5 to 3.2, 4, 6: a crease beside the pair
+  // - 1.6 to 3.6, 3, 5: no void, no needle, a faint pinch beside the middle
   gridClearing: 1.6, gridClearingEdge: 3.6, gridThroatGlow: 2,
-  // A faster orbit and coarser cells: the crests come closer together, so the same low lift bends each cell
-  // line visibly and the spiral reads across the sheet (SWEPT, below)
+  // A fast orbit packs the crests, so a low lift bends each cell line visibly and the spiral reads across the sheet
+  // (sweep below)
   companionSpeed: 3
 }
-// "A ripple of space" and "space itself shook" each need a crest the eye sees: at lift 3 on cells of 2 with the
-// orbit at 2 the spiral was faint and nothing rippled for 15 s under those words (review 5, 11.8 to 27 s).
-// SWEPT on frames at 15, 20 and 25 s: a wider pair (5.5 or 6 apart) at lift 5, waves 6, clearing 1.3 to 2.5
-// folded white creases between the holes at every frame, with the camera at 74 too; waves 3 at lift 4 or 5
-// and the camera at 74 or 76 with cells of 3 kept clean wells but no crest read away from the pair; an orbit
-// at 4 on cells of 2 neither. The orbit at 3 on cells of 3 ripples the whole sheet: at lift 4 a crease of
-// pinched lines stood beside the pair at 15 and 20 s (clearing 1.6 out to 3.6 or 4.2, or 2 out to 4.5, which
-// also merged the two wells into one dark patch at 25 s), at lift 3 the far crests went faint again; lift 3.5
-// with the clearing's edge at 4.2 keeps the crests and softens the crease to a few converging lines
+// "A ripple of space" and "space itself shook" need a crest the eye sees: at lift 3, cells of 2 and orbit 2 the spiral
+// is faint and nothing ripples. Swept:
+// - 5.5 or 6 apart, lift 5, waves 6, clearing 1.3 to 2.5 (camera at 74 too): white creases between the holes
+// - waves 3, lift 4 or 5, camera 74 or 76, cells of 3: clean wells, no crest away from the pair
+// - orbit 4 on cells of 2: no crest either
+// - orbit 3 on cells of 3 ripples the whole sheet. Lift 4: a crease of pinched lines beside the pair (clearing 1.6 to
+//   3.6 or 4.2; 2 to 4.5 also merges the wells into one dark patch). Lift 3: the far crests go faint. Lift 3.5 with the
+//   clearing's edge at 4.2 keeps the crests and softens the crease to a few converging lines
 const LOUD = { companionDistance: 4, companionWaves: 6, gridWaveLift: 3.5, gridClearing: 1.6, gridClearingEdge: 4.2 }
 const WAVES = { companionWaves: LOUD.companionWaves, gridWaveLift: LOUD.gridWaveLift }
 
@@ -182,10 +172,8 @@ shot('small', () => {
   const start = now()
   const spoken = say('small')
   const ripple = start + heard('small', 'ripple', 0.45)
-  // "In Einstein's theory, curved space can also ripple": a cut through black at "curved" to two black holes
-  // circling on a wide sheet, their waves running out over it. The ball goes with the black, the pair comes
-  // with its rings, and the waves come up over a second and a half rather than at once. The ripples are general
-  // relativity's own, known physics, from the cut on: over the hypothesis's well the label would claim it
+  // A cut through black to the pair at "curved", its waves coming up rather than at once. The ripples are general
+  // relativity's own, so KNOWN PHYSICS from the cut on: over the hypothesis's well the label would claim it
   const cut = start + heard('small', 'curved', 0.18) - 0.6
   at(cut, () => {
     to({ fade: 1 }, 0.35)
@@ -197,12 +185,11 @@ shot('small', () => {
   at(ripple - 0.2, () => {
     caption('a *{ripple} of space', start + spoken + 0.6 - now(), { at: [0.5, 0.16], size: 0.045, font: 'unbounded', accent: GRID, fade: 0.4, plate: 0.55 })
   })
-  // "He predicted those ripples": Einstein predicted them, long before anyone caught one. It comes after the
-  // ripple's caption whatever the voice's seconds
+  // Comes after the ripple's caption whatever the voice's seconds
   at(Math.max(start + heard('small', 'predicted', 0.55), ripple + 0.6), () => {
     caption('predicted by Einstein · 1916', start + spoken + 0.6 - now(), { at: [0.5, 0.245], size: 0.032, font: 'noto', color: INK, fade: 0.4, plate: 0.5 })
-    // What the ripple tests, quietly, so that the hypothesis is not taken to be what was confirmed. It stays a
-    // little into "shake", whose captions leave its row free
+    // So that the hypothesis is not taken to be what was confirmed. It stays into "shake", whose captions leave its row
+    // free
     caption("a test of Einstein's theory, not of W", start + spoken + 1.8 - now(), { at: [0.5, 0.3], size: 0.024, font: 'noto', color: SOFT, fade: 0.4, plate: 0.45 })
   })
   wait(spoken + 0.6)
@@ -227,14 +214,12 @@ shot('source', () => {
   const spoken = say('source')
   const end = start + spoken + 0.6
   status('known', spoken + 0.4)
-  // The two close in slowly, then fast, and merge before the line ends; the waves run out over the sheet
   const merger = start + spoken - 0.8
   meanwhile(() => { to({ companionDistance: 0 }, spoken - 0.8, 'in') })
-  // The wave grows by itself as they close; its strengths come down against it, or the merger tears the sheet
+  // The wave grows by itself as they close: its strengths come down, or the merger tears the sheet
   meanwhile(() => { to({ gridWaveLift: 2, companionWaves: 3 }, spoken - 0.8, 'in') })
-  // The clearing closes while the pair closes, so the one hole has its throat drawn to the shadow at the
-  // merger: closed after it, a soft black pit three ring-widths wide stood round the merged hole until 30.6 s
-  // (review 5, 28.4 to 30.7 s)
+  // The clearing closes as the pair does, so the merged hole's throat is drawn to the shadow: closed after, a soft
+  // black pit three ring-widths wide stands round it
   at(merger - 2.5, () => { to({ gridClearing: 1.04, gridClearingEdge: 1.6 }, 2.5) })
   at(start + heard('source', 'thirty', 0.3), () => {
     caption('36 + 29 M_{☉}', end - now(), { at: [0.18, 0.2], size: 0.05, font: 'unbounded', color: GOLD, fade: 0.4, plate: 0.5 })
@@ -251,23 +236,21 @@ shot('proton', () => {
   const spoken = say('proton')
   const end = start + spoken + 0.6
   status('known', spoken + 0.4)
-  // The ringing has died: the wave is gone first, since on the steep throats it folds the sheet into white
-  // needles, and then the sheet closes round the one hole again, its throat drawn to the shadow
+  // Ringing over: the wave goes first, since on the steep throats it folds white needles, then the sheet closes round
+  // the one hole
   meanwhile(() => {
     to({ gridWaveLift: 0, companionWaves: 0 }, 1)
     to({ gridClearing: 1.04, gridClearingEdge: 1.2 }, 1)
   })
-  // The detector, on a dark card of its own beside the merged hole: laid over the hole, a bar and its numbers
-  // read as the hole stretching the bar, not as a detector 1.3 billion light years away (review, 5:23). It is
-  // drawn as LIGO is, an L of two equal arms from a beam splitter, and the passing wave stretches one arm while
-  // it squeezes the other, the end mirrors ticking in and out (the stretch drawn some 10^20 times larger)
+  // LIGO on its own dark card: over the merged hole, a bar and its numbers read as the hole stretching it, not as a
+  // detector 1.3 billion light years away. An L of two equal arms from a beam splitter; the passing wave stretches one
+  // as it squeezes the other (drawn some 10^20 times larger)
   at(start + heard('proton', 'kilometre', 0.4) - 0.2, () => {
     const seconds = end - now()
     const look = { color: INK, width: 0.005, fade: 0.4 }
     draw({ kind: 'rect', center: [0.79, 0.47], size: [0.62, 0.66], round: 0.012, color: '#46525a', width: 0.0012, fill: '#05070a', fillOpacity: 0.96, fade: 0.4 }, seconds)
     caption('4 km detector arms', seconds, { at: [0.79, 0.19], size: 0.026, font: 'unbounded', color: INK, fade: 0.4 })
-    // The corner, and the two arms' ends at rest: 0.17 of the width across and 0.30 of the height up are the
-    // same length on a 16:9 frame
+    // 0.17 of the width and 0.30 of the height are the same length on a 16:9 frame: the arms are equal
     const corner = [0.665, 0.62]
     const tick = s => Math.sin(2 * Math.PI * 1.4 * s)
     const values = { mx: s => part(0.835 + 0.008 * tick(s)), my: s => part(0.32 + 0.014 * tick(s)) }

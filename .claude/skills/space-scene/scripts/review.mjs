@@ -1,16 +1,14 @@
-// The review of a film the operator asks for (SKILL.md, "A film", step 7): draws the whole film as contact sheets, a frame every
-// `--every` seconds and at both ends of every shot, and writes what a reviewer needs beside them: for each sheet
-// its clip, the film's own seconds and the reel's, the shots, lines and captions in it, and the shapes drawn on
-// the frame rather than on the scene, which are the first suspects. The film-review agent (.claude/agents/
-// film-review.md) reads the sheets; this script reads nothing into them.
+// The review of a film the operator asks for (SKILL.md, "A film", step 7): draws the whole film as contact sheets, a
+// frame every `--every` seconds and at both ends of every shot, with a manifest of each sheet's clip, the film's and
+// the reel's seconds, shots, lines, captions, and the shapes drawn on the frame rather than on the scene. The
+// film-review agent (.claude/agents/film-review.md) reads the sheets; this script judges nothing.
 //   node .claude/skills/space-scene/scripts/review.mjs sheets <reel.json | film.js> [--input <lines.json>] [--every 1.5] [--clips 3,4]
 //   node .claude/skills/space-scene/scripts/review.mjs verdict <reel.json | film.js> pass|fail "<one line>"
 //   node .claude/skills/space-scene/scripts/review.mjs status [film]
-// Sheets go to .claude/skills/space-scene-workspace/review/<film>/ (out of git), the manifest to manifest.json
-// there. `verdict` records the reviewers' verdict for the film as it is now (verdict.json, with the time and the
-// hash of every clip's script and the reel), which `status` reads.
-// The tiles of a sheet, as of a preview, touch with no gap: a line that bends exactly on a tile's edge is two
-// frames' lines meeting, so a place is measured inside one tile, or on a single still (space.mjs still).
+// Sheets and manifest.json go to .claude/skills/space-scene-workspace/review/<film>/ (out of git). `verdict` records
+// the reviewers' verdict for the film as it is now (verdict.json, with the time), which `status` reads.
+// A sheet's tiles, as a preview's, touch with no gap: a line that bends exactly on a tile's edge is two frames' lines
+// meeting, so measure a place inside one tile, or on a still (space.mjs still).
 import crypto from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -22,12 +20,11 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
 const SPACE = path.join(root, '.claude/skills/space-scene/scripts/space.mjs')
 export const REVIEW_ROOT = path.join(root, '.claude/skills/space-scene-workspace/review')
-// Frames on one sheet: four across, three down, each 512 pixels wide
+// Four across, three down, each 512 pixels wide
 const PER_SHEET = 12
 
 const nameOf = file => path.basename(file).replace(/\.(json|js)$/, '')
 
-// The clips of a reel, or the film alone as one clip; each with the input its script reads
 export function clipsOf (file, input) {
   const full = path.resolve(root, file)
   if (full.endsWith('.json')) {
@@ -37,7 +34,7 @@ export function clipsOf (file, input) {
   return [{ index: 0, name: nameOf(file), film: path.relative(root, full).replace(/\\/g, '/'), input: input ? JSON.parse(fs.readFileSync(path.resolve(root, input), 'utf8')) : null, transition: null }]
 }
 
-// What a film's script and the reel are now: the verdict holds to these
+// A verdict holds while this hash of the reel and every clip's script stands
 export function fingerprint (file) {
   const hash = crypto.createHash('sha1')
   hash.update(fs.readFileSync(path.resolve(root, file)))
@@ -49,7 +46,7 @@ function space (args) {
   return execFileSync(process.execPath, [SPACE, ...args], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 })
 }
 
-// The timeline space.mjs check prints: the film's length and each entry with its span
+// Reads the timeline `space.mjs check` prints
 function timelineOf (clip, inputFile) {
   const text = space(['check', clip.film, ...(inputFile ? ['--input', inputFile] : [])])
   const length = Number(/The film: ([\d.]+) s/.exec(text)?.[1])
@@ -84,7 +81,7 @@ function sheets (file, { input, every, only }) {
     offset += length
     if (only && !only.includes(clip.index + 1)) continue
     const shots = entries.filter(entry => /^shot "/.test(entry.what)).map(entry => ({ name: /^shot "(.*)"$/.exec(entry.what)[1], from: entry.from, to: entry.to }))
-    // A frame every `every` seconds, and one just inside each end of every shot, where joins and arrivals break
+    // The ends of the shots too: joins and arrivals break there
     const seconds = new Set()
     for (let second = Math.min(every / 2, length); second < length; second += every) seconds.add(+second.toFixed(2))
     for (const shot of shots) {
@@ -110,7 +107,7 @@ function sheets (file, { input, every, only }) {
         shots: shots.filter(during).map(shot => shot.name),
         captions: entries.filter(item => during(item) && /^caption "/.test(item.what)).map(item => `${item.from}-${item.to} s ${item.what}`),
         crowded,
-        // The first suspects: a line, curve or arrow fixed to the frame while the scene under it moves or curves
+        // The first suspects: a stroke fixed to the frame while the scene under it moves or curves
         frameShapes: entries.filter(item => during(item) && /^draws (a line|a curve|an arrow)\b.* on the frame/.test(item.what)).map(item => `${item.from}-${item.to} s ${item.what}`)
       })
     }

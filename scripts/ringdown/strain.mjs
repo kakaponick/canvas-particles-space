@@ -1,47 +1,45 @@
 #!/usr/bin/env node
-// How strong a struck hole's wave is for each tone: the ratio of the strain far away to the horizon's shape,
-// solved from Teukolsky's equation for the five l = 2 fundamental tones over the spin, and written into
-// src/lib/ring_strain_table.ts, which ring_modes.ts reads once when a hole is struck.
+// The ratio of the strain far away to the horizon's shape for the five l = 2 fundamental tones of a struck hole, solved
+// from Teukolsky's equation over the spin and written into src/lib/ring_strain_table.ts (ring_modes.ts reads it once
+// when a hole is struck).
 //
 //   node scripts/ringdown/strain.mjs          solves the nodes and writes the module
 //   node scripts/ringdown/strain.mjs check    the checks alone: spin 0 against Zerilli's function, the axial
 //                                             wave's still horizon, the identities' constants
 //
-// The ratio Q of a tone, its l = 2 strain over its l = 2 shape: far away h = h_+ - i h_x is
-// (M / r) sum H_m -2Y_2m at the retarded time u = t - r*, and the horizon's shape, the share of its radius
-// that its intrinsic curvature stands for, eps = R^2 dRicci / (2 (l - 1) (l + 2)) with R^2 = r_+^2 + a^2 (a
-// surface r = R (1 + eps) of flat space has that curvature), is sum S_m Y_2m at the advanced time v = t + r*,
-// in coordinates that ride the horizon's generators; Q = H_m / S_m, a complex number for the tone of m, its
-// phase the wave's lag (r* the usual tortoise coordinate, 2M inside its logarithms). The one tensor of
-// merger_ring.ts took Q = c_2 = sqrt(6) / 2 at every tone and spin.
+// A tone's ratio Q = H_m / S_m, its l = 2 strain over its l = 2 shape. Far away h = h_+ - i h_x is (M / r) sum H_m
+// -2Y_2m at the retarded time u = t - r*. The horizon's shape eps = R^2 dRicci / (2 (l - 1) (l + 2)), R^2 = r_+^2 +
+// a^2, the share of its radius its intrinsic curvature stands for (a surface r = R (1 + eps) of flat space has that
+// curvature), is sum S_m Y_2m at the advanced time v = t + r*, in coordinates that ride the horizon's generators. Q is
+// complex, its phase the wave's lag (r* the usual tortoise coordinate, 2M inside its logarithms). The one tensor of
+// merger_ring.ts takes Q = c_2 = sqrt(6) / 2 at every tone and spin.
 //
-// The horizon of a spinning hole is not round, and a tone moves its curvature in every l, not in l = 2 alone:
-// the same curvature's part in each Y_lm is a share of the radius eps_l = R^2 dRicci_l / (2 (l - 1) (l + 2)),
-// and the table holds each tone's eps_4 / eps_2 beside its Q (SHAPE_L_MOST), which ring_modes.ts lays into the
-// oval on the picture. Its odd l are nought, which build() checks on every node.
+// A spinning hole's horizon is not round: a tone moves its curvature in every l, each Y_lm part a share eps_l = R^2
+// dRicci_l / (2 (l - 1) (l + 2)), and the table holds eps_4 / eps_2 beside Q (SHAPE_L_MOST), which ring_modes.ts lays
+// into the picture's oval. Its odd l are nought (build() checks every node).
 //
-// How it is solved, M = 1, signature (-+++), the Kinnersley tetrad as Dolan, Kavanagh and Wardell give it
-// (arXiv:2403.20311, section 1: psi_0 = C(l, m, l, m), psi_4 = C(n, mbar, n, mbar), zeta = r - i a cos theta):
-// 1. The tone and its separation constant by Leaver's continued fractions (leaver.mjs), and its radial and
-//    angular functions of spin weight -2 by the minimal solutions of the same recurrences. A real
-//    perturbation that rings in a tone holds two Teukolsky modes: the tone (m, omega) and its mirror
-//    (-m, -conj omega), zeta^4 psi_4 = A R S e^{-i omega t + i m phi} + B conj(R) S' e^{i conj(omega) t - i m phi}.
-// 2. Far away psi_4 = -(1/2) d^2 h / dt^2 (n = (d_t - d_r) / 2 there), so r h = 2 psi_4 r / omega^2 for each.
-//    The strike is taken as one whose wave is electric, the TT part of a real symmetric tensor as the scene
-//    draws it: H_{-m} = (-1)^m conj(H_m), which ties B to A (without spin, a polar wave, Zerilli's).
-// 3. psi_0 of the same perturbation by the Teukolsky-Starobinsky identity in its field form (their eq. 1.25a):
-//    l^4 zeta^4 psi_4 = (1/4) L_{-1} L_0 L_1 L_2 psi_0 - 3 M d_t conj(psi_0). Its radial part is D_0^4 R, its
-//    angular parts are solved here (L_n and its adjoint on spin-weighted harmonics), so that no normalisation
-//    is taken on trust.
-// 4. On the horizon psi_0 along the Killing generator chi = d_v + Omega_H d_phi (chi = Delta l / (2 (r^2 +
-//    a^2)) there) drives the shear, d_v sigma = kappa sigma - psi_0, and the shear the intrinsic metric along
-//    the generators, d_v q_AB = 2 sigma_AB: the expansion stays nought to first order, so the trace stays still.
-// 5. The curvature's change is D^A D^B dq_AB on the horizon's cross-section, ds^2 = Sigma_+ dtheta^2 +
-//    (r_+^2 + a^2)^2 sin^2 theta / Sigma_+ dphi^2: ethbar ethbar of dq's part along mbar mbar and eth eth of its
-//    part along m m, eth that surface's own.
-// Without spin the same ratio is solved a second way, from Zerilli's function and the metric in Regge and
-// Wheeler's gauge (Hopper and Evans 2010, eq. 52; Martel and Poisson 2005, eq. 82 and 83), the horizon's place
-// from the null condition (check()).
+// Method, M = 1, signature (-+++), the Kinnersley tetrad as Dolan, Kavanagh and Wardell give it (arXiv:2403.20311,
+// section 1: psi_0 = C(l, m, l, m), psi_4 = C(n, mbar, n, mbar), zeta = r - i a cos theta):
+// 1. The tone and its separation constant by Leaver's continued fractions (leaver.mjs), its radial and angular
+//    functions of spin weight -2 by the minimal solutions of the same recurrences. A real perturbation ringing in a
+//    tone holds two Teukolsky modes, the tone (m, omega) and its mirror (-m, -conj omega): zeta^4 psi_4 = A R S e^{-i
+//    omega t + i m phi} + B conj(R) S' e^{i conj(omega) t - i m phi}.
+// 2. Far away psi_4 = -(1/2) d^2 h / dt^2 (n = (d_t - d_r) / 2 there), so r h = 2 psi_4 r / omega^2 for each. The
+//    strike's wave is taken as electric, the TT part of a real symmetric tensor as the scene draws it: H_{-m} = (-1)^m
+//    conj(H_m), which ties B to A (without spin, a polar wave, Zerilli's).
+// 3. psi_0 of the same perturbation by the Teukolsky-Starobinsky identity in its field form (their eq. 1.25a): l^4
+//    zeta^4 psi_4 = (1/4) L_{-1} L_0 L_1 L_2 psi_0 - 3 M d_t conj(psi_0). Its radial part is D_0^4 R; its angular parts
+//    are solved here (L_n and its adjoint on spin-weighted harmonics), so no normalisation is taken on trust.
+// 4. On the horizon psi_0 along the Killing generator chi = d_v + Omega_H d_phi (chi = Delta l / (2 (r^2 + a^2)) there)
+//    drives the shear, d_v sigma = kappa sigma - psi_0, and the shear the intrinsic metric along the generators, d_v
+//    q_AB = 2 sigma_AB: the expansion stays nought to first order, so the trace stays still.
+// 5. The curvature's change is D^A D^B dq_AB on the horizon's cross-section, ds^2 = Sigma_+ dtheta^2 + (r_+^2 + a^2)^2
+//    sin^2 theta / Sigma_+ dphi^2: ethbar ethbar of dq's part along mbar mbar and eth eth of its part along m m, eth
+//    that surface's own.
+//
+// Without spin check() solves the ratio a second way, from Zerilli's function and the metric in Regge and Wheeler's
+// gauge (Hopper and Evans 2010, eq. 52; Martel and Poisson 2005, eq. 82 and 83), the horizon's place from the null
+// condition.
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -142,9 +140,9 @@ const TABLES = new Map()
 export function harmonics (s, m) {
   const key = `${s},${m}`
   if (!TABLES.has(key)) {
-    // sY_lm is (1 - x)^{a/2} (1 + x)^{b/2} P_n^(a,b)(x), a = |m + s|, b = |m - s|, n = l - max(|m|, |s|), up to
-    // its norm and sign: Jacobi's polynomials by their recurrence, which holds every l, normed on the nodes and
-    // signed as Goldberg's sum, whose cancellations lose digits past l of some twenty but never its sign
+    // sY_lm is (1 - x)^{a/2} (1 + x)^{b/2} P_n^(a,b)(x) up to norm and sign, a = |m + s|, b = |m - s|, n = l - max(|m|,
+    // |s|): Jacobi's polynomials by their recurrence, which holds every l, normed on the nodes and signed as Goldberg's
+    // sum, whose cancellations lose digits past l of some twenty but never its sign
     const least = Math.max(Math.abs(s), Math.abs(m))
     const ja = Math.abs(m + s)
     const jb = Math.abs(m - s)
@@ -187,8 +185,8 @@ export function coefficients (f, s, m) {
       }
       return [c0, c1]
   })
-  // The nodes round each value to 1e-16 of the largest, which raising and lowering would lift by l a step at
-  // the high l where the function itself has long faded: what lies below 1e-13 of the largest is dropped
+  // Below 1e-13 of the largest is dropped: the nodes round each value to 1e-16 of the largest, which raising and
+  // lowering would lift by l a step at high l, where the function itself has long faded
   const top = Math.max(...c.map(abs))
   return { least, c: c.map(v => (abs(v) < 1e-13 * top ? re(0) : v)) }
 }
@@ -223,9 +221,9 @@ const TERMS_ANGULAR = 80
 const TERMS_RADIAL = 60000
 
 /**
- * The mode of l = 2, m and omega (M = 1) with Teukolsky's separation constant A, at spin a: its angular
- * function S(theta) of spin weight -2 on the nodes (Leaver's series, a_0 = 1), and its radial function's
- * amplitudes, R -> G (r - r_+)^{2 - i sigma} at the horizon and R -> Z r^3 e^{i omega r*} far away.
+ * The l = 2 mode of m, omega (M = 1) with Teukolsky's separation constant A at spin a: its angular function S(theta) of
+ * spin weight -2 on the nodes (Leaver's series, a_0 = 1), and its radial function's amplitudes, R -> G (r - r_+)^{2 - i
+ * sigma} at the horizon, R -> Z r^3 e^{i omega r*} far away.
  */
 export function mode (a, m, omega, A) {
   const s = -2
@@ -287,14 +285,12 @@ export function ratioOf (f, g) {
 }
 
 /**
- * The ratio of strain to shape of the tone l = 2, m at spin a, whose omega and A (Teukolsky's separation
- * constant of spin weight -2) are given, for a strike whose wave is electric (or magnetic, `wave: -1`, which
- * leaves a hole without spin round). Returns Q = H_m / S_m and what the checks read.
+ * Q = H_m / S_m of the tone l = 2, m at spin a, given its omega and A (Teukolsky's, spin weight -2), for a strike whose
+ * wave is electric (`wave: -1` magnetic, which leaves a hole without spin round). Returns also what the checks read.
  */
 export function strainRatio (a, m, omega, A, { wave = 1 } = {}) {
   const one = mode(a, m, omega, A)
-  // The mirror (-m, -conj omega), its separation constant conj A: its angular function is conj S(pi - theta),
-  // its radial one conj R
+  // The mirror (-m, -conj omega), separation constant conj A: angular function conj S(pi - theta), radial conj R
   const two = { ...one, m: -m, omega: scale(conj(omega), -1), A: conj(A), S: one.S.map((_, j) => conj(one.S[mirrorIndex(j)])), G: conj(one.G), Z: conj(one.Z) }
   // Spin weight +2: S+ = L^+_{-1} L^+_0 L^+_1 L^+_2 S, and L_{-1} L_0 L_1 L_2 S+ = D S
   const plusOne = raiseFour(one, one.S)
@@ -431,11 +427,10 @@ export function zerilliRatio (omega) {
   const htt = add(scale(sub(scale(phi0, (lam + 1) / 2), K), Lam(2)), mul(scale(mul(I, omega), -2), K))
   // The horizon r = 2 + xi: g^{mu nu} N N = 0 gives d_v xi - kappa xi = -h_tt / 2, kappa = 1 / 4
   const xi = div(htt, scale(add(mul(I, omega), re(0.25)), 2))
-  // Its intrinsic metric 4 (1 + (xi + K) Y) Omega: the share of the radius (xi + K) / 2
+  // The horizon's intrinsic metric 4 (1 + (xi + K) Y) Omega: the share of the radius (xi + K) / 2
   const eps = scale(add(xi, K), 0.5)
-  // h_+ - i h_x = (Psi / r) [Y'' + 3 Y + (m / sin)(Y' - cot Y)] (Martel and Poisson, eq. 82 and 83), for Y = Y_22
-  // = sqrt(15 / (32 pi)) sin^2: Y'' + 3 Y + (2 / sin)(Y' - cot Y) = sqrt(15 / (32 pi)) (2 cos^2 - 2 sin^2 + 3
-  // sin^2 + 2 cos) = sqrt(15 / (32 pi)) (1 + cos)^2, which is sqrt 6 -2Y_22
+  // h_+ - i h_x = (Psi / r) [Y'' + 3 Y + (m / sin)(Y' - cot Y)] (Martel and Poisson, eq. 82 and 83); for Y = Y_22 =
+  // sqrt(15 / (32 pi)) sin^2 the bracket is sqrt(15 / (32 pi)) (1 + cos)^2, which is sqrt 6 -2Y_22
   const H = scale(Z, Math.sqrt(6))
   return { Q: div(H, eps), Z, eps, K, xi }
 }
@@ -501,8 +496,8 @@ function build () {
       if (row.checks.beyond > beyond.share) beyond = { share: row.checks.beyond, m, spin: row.spin }
     }
   }
-  // The strike's wave is electric: its shape is the same in the hole's two halves, and holds no odd l but the
-  // nodes' rounding, 2e-10 of l = 2's at most (l = 13, m = 2), far below the identities' own miss
+  // An electric wave's shape is the same in the hole's two halves: no odd l but the nodes' rounding, 2e-10 of l = 2's
+  // at most (l = 13, m = 2), far below the identities' own miss
   if (odd > 1e-9) throw new Error(`a shape of odd l holds ${odd.toExponential(2)} of l = 2's`)
   const text = `// How strong a struck hole's wave is for each of its tones, and the shape of its horizon, written by
 // scripts/ringdown/strain.mjs: never edited by hand (ring_modes.ts reads it). For each l = 2 fundamental tone,

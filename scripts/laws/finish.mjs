@@ -1,20 +1,21 @@
-// The finish works in light (docs/scene/finish.md, F35): the bright pass and the finish, their mains cut out of
-// the programs' text and run for each pixel in doubles and as a card rounds them. A stop of Grade Exposure
-// doubles a pixel's light, Bloom Threshold is a level of light, the bright pass keeps the light of the frame's
-// area, and the halo of two sources over one another is the sum of their halos. The film's grain is laid after
-// the halo (F36): the halo is the same whatever the grain, and the grain the finish lays is the composite's. A
-// photograph's detector counts the light, so its noise is the count's root and the amplifier's error, and filters that
-// stand aside move red and blue and keep their light.
+// The finish works in linear light (docs/scene/finish.md): the bright pass's and the finish's mains, cut out of the
+// programs' text and run per pixel in doubles and as a card rounds them. Held:
+// - a stop of Grade Exposure doubles a pixel's light; Bloom Threshold is a level of light
+// - the bright pass keeps the light of the frame's area; the halo of two sources over one another is the sum of their
+//   halos
+// - the film's grain is laid after the halo: the halo ignores it, and the finish lays the composite's grain
+// - a photograph's detector counts the light, so its noise is the count's root and the amplifier's error; filters that
+//   stand aside move red and blue and keep their light
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl, table } from '../mirrors/glsl_run.mjs'
 
-// A program's main for the pixel at u_fragCoord, its gl_FragCoord, which hands back what it writes in fragColor.
-// The finish's dither, half an 8-bit step of noise fixed to the pixel, is left out: it is no light
+// A program's main made callable: gl_FragCoord from u_fragCoord, its output in fragColor. The finish's dither (half an
+// 8-bit step of noise fixed to the pixel) is left out: it is no light
 const mainOf = text => 'uniform vec4 u_fragCoord;\nvec4 fragColor;\nuniform vec3 u_light;\nuniform vec2 u_at;\n' + cutFunction(text, 'main').text
   .replaceAll('gl_FragCoord', 'u_fragCoord').replaceAll('gl_FragColor', 'fragColor').replace('color + dither', 'color').replace(/^.*float dither = .*$/m, '')
 const both = text => ({ exact: readGlsl(text), card: readGlsl(text, CARD) })
 
-// The card's float keeps a light to some 1e-7 of itself, and a power is two roundings of it, one each way
+// A card's float keeps a light to some 1e-7 of itself; a power is two roundings of it, one each way
 const ROUNDING = 1e-5
 
 export default function finish ({ law }, m) {
@@ -23,20 +24,18 @@ export default function finish ({ law }, m) {
   const finished = both(mainOf(finishFragmentShaderSource))
   const bright = both(mainOf(bloomBrightFragmentShaderSource))
 
-  // Highlight Knee at its default, as the renderer sends it (decayRate in particle_renderer.ts), and a knee above
-  // every light drawn, which leaves the finish's numbers the gamma's alone
+  // The knee as the renderer sends it (decayRate in particle_renderer.ts). `none` lies above every light drawn, leaving
+  // the gamma alone
   const kneeAt = level => [level, 1 - level, -Math.fround(Math.fround(1 / Math.fround(1 - level)) * Math.fround(Math.LOG2E))]
   const defaults = m.particle_store.useParticleStore.getState()
   const KNEES = { default: kneeAt(defaults.filmKnee), none: [1000, 1, -1] }
-  // The light a screen's number stands for, the knee undone first
   const lightOf = (number, [level, room, rate]) => {
     const unkneed = number <= level ? number : level + Math.log2(1 - (number - level) / room) / rate
     return unkneed ** SCREEN_GAMMA
   }
-  // The halo's first level a texture of its own size here, the whole of its mip level (u_fill 1)
+  // u_fill 1: the halo's first level here is its whole texture
   const OFF = { u_tint: [0, 0, 0, 0], u_grade: [0, 1, 1, 1], u_gain: [1, 1, 1], u_lift: [0, 0, 0], u_letterbox: 0, u_fill: [1, 1] }
 
-  // The finish of one pixel whose light is `light`, the grade read from the settings at Grade Exposure `stops`
   const graded = (run, light, stops, knee) => {
     const grade = m.grade.createGrade()
     m.grade.readGrade(grade, { ...defaults, gradeExposure: stops, gradeContrast: 1, gradeSaturation: 1, gradeTemperature: m.grade.NEUTRAL_KELVIN, gradeTint: '#ffffff', gradeShadows: '#000000' })
@@ -57,7 +56,7 @@ export default function finish ({ law }, m) {
   law('A stop of Grade Exposure doubles a pixel\'s light, under the film\'s knee and through it', t => {
     for (const [how, run] of Object.entries(finished)) {
       for (const [kneeName, knee] of Object.entries(KNEES)) {
-        // Lights from the faint sky to past white, each channel apart
+        // Faint sky to past white
         for (const light of [[0.004, 0.01, 0.02], [0.05, 0.1, 0.2], [0.3, 0.25, 0.4], [1.2, 0.9, 1.5]]) {
           for (const stops of [-3, -1, 0, 0.5, 2]) {
             // Light the knee rolls within a twentieth of the room's top is past what a float lets the law undo
@@ -74,8 +73,7 @@ export default function finish ({ law }, m) {
     }
   })
 
-  // A frame of 12 x 12 pixels, its light in a few pixels away from the edges, halved by the bright pass into a
-  // level of 6 x 6
+  // The sources keep away from the edges; the bright pass halves FRAME into LEVEL
   const [FRAME, LEVEL] = [12, 6]
   const frameOf = sources => {
     const data = new Array(FRAME * FRAME * 3).fill(0)
@@ -84,7 +82,7 @@ export default function finish ({ law }, m) {
     }
     return data
   }
-  // The bright pass's level of the frame of `sources`, or of the frame of the screen's numbers handed
+  // `frame`, if handed, is in the screen's numbers and `sources` is ignored
   const halved = (run, sources, threshold, knee, frame = table(FRAME, FRAME, frameOf(sources).map(part => part ** (1 / SCREEN_GAMMA)), { channels: 3 })) => {
     const level = []
     for (let y = 0; y < LEVEL; y++) {
@@ -110,7 +108,7 @@ export default function finish ({ law }, m) {
         for (let i = 0; i < 3; i++) {
           let held = 0
           for (let at = i; at < level.length; at += 3) held += level[at]
-          // Each pixel's light less the threshold, its colour kept: the light times its brightest channel's share above
+          // The threshold is on the brightest channel and keeps the colour
           let above = 0
           for (const [, , light] of B) {
             const peak = Math.max(...light)
@@ -128,7 +126,6 @@ export default function finish ({ law }, m) {
       let widest = 0
       for (let at = 0; at < sum.length; at++) widest = Math.max(widest, Math.abs(sum[at] - a[at] - b[at]) / Math.max(sum[at], 1e-3))
       t.below(`${how}: the widest gap of the level from the sum of the two levels, over the level`, widest, ROUNDING)
-      // The finish lays each level's halo over a black frame at Bloom 1, its knee above all
       const laid = level => {
         const halo = table(LEVEL, LEVEL, level, { channels: 3 })
         const lights = []
@@ -154,16 +151,16 @@ export default function finish ({ law }, m) {
     }
   })
 
-  // The composite's grain at a pixel of its screen (y down) and second: its hash, cut from the composite's text,
-  // and the expression of the grain both programs are written with
+  // grainAt: the composite's grain at a pixel of its screen (y down) and a second, from its hash and the grain's
+  // expression both programs are written with
   const { compositeFragmentShaderSource, finishGrainFragmentShaderSource } = m.webgl_shaders
-  // The finish the renderer draws while Film Grain is above 0, and the one it draws at 0
+  // The finish drawn while Film Grain is above 0 (`finished` is the one at 0)
   const grainedFinish = both(mainOf(finishGrainFragmentShaderSource))
   const { GRAIN_GLSL } = m.composite_film
   const grainText = 'uniform vec2 u_screen;\nuniform float u_time;\nuniform float u_filmGrain;\n' + cutFunction(compositeFragmentShaderSource, 'hash12').text +
     `\nfloat grainAt (vec2 screen) { return ${GRAIN_GLSL}; }`
   const grains = both(grainText)
-  // A frame of light 0.1 (a screen's number of 0.35, which no grain to 0.5 takes below black) with B's sources on it
+  // BASE is a screen's number of 0.35: no grain up to 0.5 takes it below black
   const BASE = 0.1
   const lit = frameOf(B).map(part => part + BASE)
   const PIXELS = []
@@ -175,8 +172,8 @@ export default function finish ({ law }, m) {
     for (const how of Object.keys(finished)) {
       const grainAt = (x, y, grain, time) => grains[how]({}, '', ['grainAt(u_screen)'], { u_screen: [x + 0.5, FRAME - y - 0.5], u_time: time, u_filmGrain: grain })[0]
       for (const time of [0.37, 41.9]) {
-        // The finish's numbers at each pixel, Film Grain `grain`, with the halo or without, graded by `stops` or not.
-        // The frame is the composite's, which lays no grain on a finished frame (its knee's grain 0, held above)
+        // The input is the composite's frame, with no grain: on a finished frame the composite lays none (its knee's
+        // grain 0, held above)
         const finish = (grain, halo, stops) => {
           const numbers = []
           for (let y = 0; y < FRAME; y++) {
@@ -203,7 +200,6 @@ export default function finish ({ law }, m) {
             ...grain > 0 ? { u_filmGrain: grain, u_time: time } : {}
           }))
         }
-        // The halo in the screen's numbers: what it adds to a pixel over the same pixel with none
         const haloOf = grain => {
           const [on, off] = [finish(grain, true, 0), finish(grain, false, 0)]
           return on.map((pixel, at) => pixel.map((number, i) => number - off[at][i]))
@@ -219,7 +215,6 @@ export default function finish ({ law }, m) {
         }
         t.above(`${how}, second ${time}: the least halo of a pixel read, in the screen's numbers`, least, 1e-3)
         t.below(`${how}, second ${time}: the widest gap of a pixel's halo at Film Grain 0.5 from its halo at 0, in the screen's numbers`, widest, 1e-6)
-        // The grain laid on the finished pixel, graded or not: the pixel at Film Grain 0.5 less the pixel at 0
         for (const stops of [0, 1]) {
           const [bare, laid] = [finish(0, true, stops), finish(0.5, true, stops)]
           let gap = 0
@@ -236,7 +231,6 @@ export default function finish ({ law }, m) {
     }
   })
 
-  // The finish with a photograph's detector and filters, handed what layPhoto makes of the settings at a seed
   const photographed = both(mainOf(m.webgl_shaders.finishPhotoFragmentShaderSource))
   const laid = (settings, seed) => {
     const photo = m.film_look.createPhoto()
@@ -251,8 +245,8 @@ export default function finish ({ law }, m) {
     const full = 1 / NOISE ** 2
     for (const [how, run] of Object.entries(photographed)) {
       const { handed } = laid({ photoNoise: NOISE, photoReadNoise: READ }, 7)
-      // Even fields from a dim sky to white, bright enough that none of the noise is cut off at black. The function that
-      // counts is read at 64 x 64 pixels, whose means lie within 4 of their own errors of the light
+      // Even fields, dim sky to white, bright enough that black cuts off none of the noise. The counting function is
+      // read at 64 x 64 pixels, whose means lie within 4 of their own errors of the light
       for (const level of [0.02, 0.2, 1]) {
         const sums = [[0, 0], [0, 0], [0, 0]]
         let together = 0
@@ -315,7 +309,7 @@ export default function finish ({ law }, m) {
   })
 
   law('A picture drawn finer than the screen is brought down with its light: each pixel of the screen the mean of the light over it', t => {
-    // The pass's main, its read of a texel's light a table's
+    // The screen pass's main, smoothAt read from a table
     const text = `uniform sampler2D u_picture;
       uniform vec2 u_size;
       vec3 smoothAt (ivec2 at) { return texture2D(u_picture, (vec2(at) + 0.5) / u_size).rgb; }
@@ -325,7 +319,6 @@ export default function finish ({ law }, m) {
     for (const [how, run] of Object.entries(both(text))) {
       for (const finer of [1, 1.25, 1.5, 1.75, 2]) {
         const across = SCREEN * finer
-        // A light of its own in every texel, from black to past half of white
         const lights = Array.from({ length: across * across * 3 }, (_, i) => (i * 7919 % 101) / 101)
         const picture = table(across, across, lights, { channels: 3 })
         let widest = 0
@@ -333,7 +326,7 @@ export default function finish ({ law }, m) {
           for (let x = 0; x < SCREEN; x++) {
             const got = run({}, 'main();', ['color.r', 'color.g', 'color.b'], { u_fragCoord: [x + 0.5, y + 0.5, 0, 1], u_finer: [finer, finer], u_picture: picture, u_size: [across, across] })
             for (let i = 0; i < 3; i++) {
-              // The texels under the pixel, each by the part of it that lies there
+              // Area average of the texels under the pixel
               let mean = 0
               for (let v = 0; v < across; v++) {
                 for (let u = 0; u < across; u++) {

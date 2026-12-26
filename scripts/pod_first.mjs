@@ -1,17 +1,17 @@
-// A script that draws or counts sends itself to the rented pods (pod_queue.mjs): whoever calls it writes the line as if it
-// ran here, and this machine computes nothing.
+// A script that draws or counts sends itself to the rented pods (pod_queue.mjs): its line is written as if it ran here;
+// this machine computes nothing.
 //
 //   podFirst(import.meta.url)          before the script takes the turn or looks for a built page
 //
-// The script is run again on a shared pod, or on the one SPACE_POD names, with the same words, from the working tree as it stands when its place comes, and
-// this process ends with its code. Two codes are not the script's: 3, nothing was drawn (no shared pod is up or answers, it
-// ended in the middle, or the line cannot go there; the message says which and what to do), and 75, the connection was lost
-// and the job may still run (the message says how to take it up).
-//
-// SPACE_HERE=1 lets a script run where it stands: pod.mjs gives it to all it runs on a pod.
-// A line goes to a pod from the checkout's root, its files inside the checkout. What a file of the line reads in its turn
-// goes along only where git does not ignore it: name another by SPACE_POD_WITH=<path>,<path>. A build, a browser or a way of
-// drawing of this machine (SPACE_DIST, SPACE_WAY, ...) cannot go: another state of the page is drawn from a checkout of it.
+// - It reruns on a shared pod, or the one SPACE_POD names, with the same words, from the working tree as it stands when
+//   its place comes; this process ends with its code.
+// - Two codes are not the script's (the message says what to do): 3, nothing was drawn (no shared pod up or answering,
+//   it ended midway, or the line cannot go there); 75, the connection was lost and the job may still run.
+// - SPACE_HERE=1 lets a script run where it stands: pod.mjs gives it to all it runs on a pod.
+// - A line goes from the checkout's root, its files inside the checkout. What a file of the line reads in turn goes
+//   only where git does not ignore it: name another by SPACE_POD_WITH=<path>,<path>.
+// - A build, browser or way of drawing of this machine (SPACE_DIST, SPACE_WAY, ...) cannot go: draw another state of
+//   the page from a checkout of it.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -22,7 +22,7 @@ import { slashes } from './pod_queue.mjs'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
 const OF_THIS_MACHINE = ['SPACE_DIST', 'SPACE_WAY', 'CHROME_PATH', 'SPACE_ELECTRON', 'SPACE_FFMPEG', 'SPACE_BROWSER_ENCODER']
-// pod.mjs's own word too: nothing came of the command there
+// pod.mjs's code too: nothing came of the command there
 const NOTHING = 3
 
 const isIgnoredFolder = word => {
@@ -33,8 +33,8 @@ const isIgnoredFolder = word => {
   }
 }
 
-// `page`: whether the script draws the built page; `back`: the folders it writes into that its line does not name;
-// `tied`: why this line cannot leave this machine
+// `page`: the script draws the built page; `back`: folders it writes into that its line does not name; `tied`: why this
+// line cannot leave this machine
 export function podFirst (script, { page = true, back = [], tied } = {}) {
   if (process.env.SPACE_HERE || process.platform === 'linux') return
   const refuse = why => {
@@ -48,7 +48,7 @@ export function podFirst (script, { page = true, back = [], tied } = {}) {
   const words = process.argv.slice(2).map(word => path.isAbsolute(word) ? path.relative(ROOT, word) || '.' : word)
   const outside = words.find(word => path.isAbsolute(word) || /^\.\.([\\/]|$)/.test(word))
   if (outside) refuse(`${outside} lies outside the checkout, whose files alone go to a pod: put it in scratch/`)
-  // A folder the script writes into may stand here from the run before
+  // A folder of `back` may stand here from the run before
   const unsent = words.find(word => !back.includes(word) && isIgnoredFolder(word))
   if (unsent) refuse(`${unsent} is a folder git ignores, which is not sent: name its files`)
   const extra = (process.env.SPACE_POD_WITH ?? '').split(',').filter(Boolean)

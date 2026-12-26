@@ -1,6 +1,8 @@
-// The fourth dimension as popular science, clip 10 of films/fourth_dimension_pop/fourth_dimension_pop.json: what else W would explain, each said as a reading beside the known physics it reads: a body stretched thin falling into a hole, space growing between galaxies, galaxies spinning too fast for what we see.
-// The narration sets the pace: LINES is what is said, say() marks where a line starts, and until a voice has
-// spoken the lines each takes what its words would (input.lines and input.cues bring a voice's own seconds).
+// The fourth dimension as popular science, clip 10 of films/fourth_dimension_pop/fourth_dimension_pop.json: what else W
+// would explain, each a reading beside the known physics it reads: a body stretched thin falling into a hole, space
+// growing between galaxies, galaxies spinning too fast for what we see.
+// - The narration sets the pace: LINES is what is said, say() marks a line's start; input.lines and input.cues bring a
+//   voice's seconds, until then a line takes what its words would.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/fourth_dimension_pop/clips/10_more.js out.jpg -
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, input, hide, random, pick */
 const LINES = {
@@ -33,9 +35,8 @@ const say = name => { mark('say:' + name); return long(name) }
 // The second of a line a word falls at: heard in the voice, or this share of the line until it is spoken
 const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share).toFixed(2)
 const until = second => wait(Math.max(0, second - now()))
-// The chapter's card on black; the picture comes up under its last CARD_FADE, and the first line follows at
-// CARD. The breaks between chapters ran 4.2 s of silence, 2.8 s of it the card: too long for the operator, so
-// the card is held 1.1 s and the picture comes up in 0.7 s
+// The chapter's card on black; the picture comes up under its last CARD_FADE, and the first line follows at CARD. A 2.8
+// s card, 4.2 s of silence between chapters, is too long for the operator
 const CARD_FADE = 0.7
 const CARD = 1.1 + CARD_FADE
 const chapter = (number, name) => {
@@ -56,13 +57,13 @@ const LEAVE = 0.5
 const leave = () => { to({ fade: 1 }, LEAVE) }
 // ---- end of the kit ----
 
-// Three puzzles, each in two lines: the known physics under KNOWN PHYSICS in gold, then the hypothesis's reading
-// of it under HYPOTHESIS, W in red; the reading never offered as support for what general relativity or
-// cosmology already explain. Each has a picture of its own, and the clip goes through black between them
+// Three puzzles, two lines each: the known physics under KNOWN PHYSICS in gold, then the hypothesis's reading under
+// HYPOTHESIS, W in red. The reading is never offered as support for what general relativity or cosmology already
+// explain. Each has its own picture, through black between them
 
-// ---- the first picture: the well, and a body falling into it feet first ----
-// Chapter 09's sheet seen from the side, the hole at the bottom of its well, matter winding in on it: flow A
-// laid on the sheet, dimmer than chapter 09's so the falling body reads over it
+// ---- the first picture: the well, a body falling into it feet first ----
+// Chapter 09's sheet from the side, the hole at its bottom, matter winding in as flow A, dimmer than chapter 09's so
+// the falling body reads over it
 const GRID = '#4de3ff'
 const PITCH = -66
 const DEPTH = 5
@@ -73,8 +74,8 @@ film({
   seed: 10,
   warmup: 0,
   settings: {
-    // Beside the sheet (Field at Hole puts the point the camera circles on the hole), and the fall swings on
-    // from there with nothing cut
+    // Field at Hole puts the point the camera circles on the hole, so the fall swings on from beside the sheet with
+    // nothing cut
     fieldAtHole: 1,
     cameraYaw: 0,
     cameraPitch: PITCH,
@@ -82,7 +83,7 @@ film({
     cameraFloat: 0,
     fieldEnabled: false,
     lensingEnabled: false,
-    // Stars on black, no nebula: its violet and pink read as stock space
+    // No nebula: its violet and pink read as stock space
     starsBrightness: 1.6,
     starDensity: 0.22,
     ringDoppler: 0.6,
@@ -98,8 +99,7 @@ film({
     gridRide: 1,
     blackHoleSize: 8,
     blackHoleY: HOLE_Y,
-    // Chapter 09's whirl at the same framing (its count swept there: 5000 read as matter winding in with the
-    // grid through it), dimmed to WHIRL
+    // Chapter 09's whirl at the same framing, dimmed to WHIRL
     flowA: WHIRL,
     flowACount: 5000,
     flowAFrom: 7,
@@ -131,13 +131,12 @@ shot('others', () => {
   const spoken = say('others')
   const end = start + spoken + 0.6
   status('idea', spoken + 0.4)
-  // W, the well's depth, down its middle: in the space round the hole, from just under the flat sheet's
-  // height (z = DEPTH, the hole at the well's bottom) to near the bottom
+  // W down the well's middle, in the space round the hole: z = DEPTH is the flat sheet's height, the hole at the well's
+  // bottom
   at(start + 0.2, () => {
     draw({ kind: 'line', points: [{ space: [0, 0, part(DEPTH * 0.95)] }, { space: [0, 0, part(DEPTH * 0.15)] }], arrow: 'end', color: W, width: 0.006, draw: 0.6, fade: 0.4 }, end - now())
     caption('W', end - now(), { at: { space: [0.6, 0, part(DEPTH * 0.55)] }, size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 'auto' })
   })
-  // "a few other puzzles": named down the left, one after another
   PUZZLES.forEach((text, row) => {
     at(start + heard('others', 'puzzles', 0.6) + row * 0.35, () => {
       caption(text, end - now(), { at: listAt(row), anchor: 'left', size: 0.032, font: 'unbounded', color: SOFT, fade: 0.4, plate: 'auto' })
@@ -146,64 +145,57 @@ shot('others', () => {
   wait(spoken + 0.6)
 })
 
-// The body that falls is the five regular solids Kepler nested in 1596 to explain the spacing of the planets'
-// orbits round the Sun, gravity's architecture as he read it, a reading that failed as this chapter's readings
-// may. Here they are taken out of each other and laid in a line pointing at the hole, in his order by distance
-// from the middle: the octahedron (his Mercury) nearest, then the icosahedron, the dodecahedron, the
-// tetrahedron, and the cube (Jupiter and Saturn) farthest out.
-// They are solids, drawn lit and in depth, and they fall in the space round the hole, in three dimensions.
-// On the known physics the camera swings off the diagram's side round the hole
-// and comes to stand behind the line, over its shoulder, the way chapter 03's lamp stands
-// behind its ball: it looks past the solids, down the deep well, into the hole they fall at, and creeps in
-// after them.
-// The scene drops them (the shape
-// "body", film_body.ts): every point of a solid falls from rest straight at the hole's middle, on its own
-// line, by the radial geodesic of a Schwarzschild hole, so the tide shows twice: inside each solid, which
-// lengthens toward the hole and narrows across as its points' lines converge, and along the line, whose
-// nearest solid runs ahead while the farthest has hardly started. And they are seen as a camera would see
-// them: by its clock, so each slows as it nears the hole and freezes, flattened, against the horizon, never
-// crossing it; along the bent light, so near the hole a solid's picture wraps round the shadow's edge and a
-// thin second picture of it shows on the far side; reddening and dimming as its light climbs out, so a frozen
-// solid fades to black where it stands. The nearest freezes first and the others come down to it one after
-// another. On the hypothesis line W runs down the well's middle under them: in this picture the same pull
-// would be the well
-// The way the line comes in from, out of the hole's middle, in the space round it (film_body.ts). With
-// the hole not spinning, its equator faces the camera's first line of sight: x is to the right, y up
-// and z toward that camera, out of the well (its rim stands at z = Well Depth, the hole at its bottom). The
-// camera turns down (Camera Pitch below 0) to stand over the rim, out of the hole along [-0.08, -0.66, 0.75] at
-// CAMERA's first pose, so the well goes down the frame as the diagram's did: turned up, the well hangs over the hole
-// and W points up. The line lies 24 degrees off the camera's way, toward the frame's upper left, so the
-// camera sees it from behind and above, the solids receding down into the well toward the hole
+// The body that falls is the five regular solids Kepler nested in 1596 to explain the spacing of the planets' orbits
+// round the Sun (gravity's architecture as he read it, a reading that failed, as this chapter's may), taken out of each
+// other and lined up pointing at the hole in his order from the middle: octahedron (Mercury) nearest, then icosahedron,
+// dodecahedron, tetrahedron, cube (Jupiter and Saturn) farthest. Lit solids in depth, falling in three dimensions.
+// - Known physics: the camera swings off the diagram's side to stand behind the line, over its shoulder (as chapter
+//   03's lamp stands behind its ball), then round to the line's side and past the hole to its far side, zooming in
+//   (CAMERA, below).
+// - The scene drops them (shape "body", film_body.ts): every point falls from rest straight at the hole's middle by the
+//   radial geodesic of a Schwarzschild hole, so the tide shows twice: inside each solid, longer toward the hole and
+//   narrower across, and along the line, the nearest running ahead while the farthest has hardly started.
+// - Seen as a camera sees them: by its clock, so each slows and freezes, flattened, against the horizon, never
+//   crossing; along the bent light, its picture wrapping the shadow's edge with a thin second one on the far side;
+//   reddening and dimming as the light climbs out, so a frozen one fades to black. The nearest freezes first, the
+//   others one after another.
+// - On the hypothesis line W runs down the well's middle under them: here the same pull would be the well.
+// COME, below, is the way the line comes in from, out of the hole's middle, in the space round it (film_body.ts). With
+// the hole not spinning its equator faces the camera's first line of sight: x right, y up, z toward that camera, out of
+// the well (rim at z = Well Depth, the hole at its bottom). At CAMERA's first pose the camera stands over the rim,
+// along [-0.08, -0.66, 0.75] from the hole (Camera Pitch below 0), so the well goes down the frame as the diagram's
+// did: turned up, the well hangs over the hole and W points up. The line lies 24 degrees off the camera's way, toward
+// the upper left, seen from behind and above, the solids receding down the well
 const COME = (() => {
   const way = [-0.454, -0.484, 0.748]
   const size = Math.hypot(...way)
   return way.map(value => value / size)
 })()
-// Up off the line, as the scene stands a body's own up (film_body.ts): for the pulls drawn over the solids
+// "Up" off the line, as film_body.ts stands a body's own up: for the pulls drawn over the solids
 const LEVEL = (() => {
   const way = [COME[1], -COME[0], 0]
   const size = Math.hypot(...way)
   return way.map(value => value / size)
 })()
 const RISE = [LEVEL[1] * COME[2] - LEVEL[2] * COME[1], LEVEL[2] * COME[0] - LEVEL[0] * COME[2], LEVEL[0] * COME[1] - LEVEL[1] * COME[0]]
-// Each solid's reach (its corners' distance from its middle), the gap between two solids and where the
-// nearest one's middle starts, in hole radii
+// Hole radii. REACH: a solid's corners from its middle; GAP: between two solids; NEAREST: where the nearest one's
+// middle starts
 const REACH = 0.42
 const GAP = 0.25
 const NEAREST = 3.9
-// Seconds before the line's end at which the farthest solid's back is seen at FROZEN r_s, flattened onto the
-// horizon: the fall keeps one pace, set from how long the voice's two lines run, so every solid comes down
+// The farthest solid's back is seen at FROZEN r_s, flattened onto the horizon, LAST_IN seconds before the line's end.
+// One pace throughout, set from how long the two lines run, so every solid comes down
 const LAST_IN = 0.8
 const FROZEN = 1.15
-// How far the solids' light is shifted, of the real shift: enough that each reddens and dims as it nears the
-// hole and a frozen one fades out, not so much that one goes black before its picture wraps the shadow
+// Share of the real shift: enough that a nearing solid reddens and dims and a frozen one fades out, not so much that
+// one goes black before its picture wraps the shadow
 const SHIFT = 0.25
 // Seconds the line keeps falling, without words, after each of its two lines is said
 const HOLD = 2.6
 const HOLDW = 2.4
-// The fall as the camera sees it, the scene's own sum (seenTimes in film_body.ts): r_s in a hole radius, the
-// camera's time (r_s / c) at which a point falling from rest at r0 (r_s) is seen at r, its Schwarzschild time
-// (in the fall's angle e, r = r0 cos^2 e) plus the light's way out, and the radius seen at a time
+// Twin of seenTimes in film_body.ts. R_S: r_s in a hole radius. seenTime: the camera's time (r_s / c) when a point
+// falling from rest at r0 (r_s) is seen at r: its Schwarzschild time (in the fall's angle e, r = r0 cos^2 e) plus the
+// light's way out. Below it, the radius seen at a time
 const R_S = Math.sqrt(27) / 2
 const seenTime = (r0, r) => {
   const energy = Math.sqrt(1 - 1 / r0)
@@ -231,13 +223,11 @@ const seenRadius = (r0, time) => {
   }
   return 1 + Math.exp((low + high) / 2)
 }
-// The r_s / c of the camera's clock the fall runs through in a second of the film (set in the shot, from the
-// voice), and that clock at a second of it
+// PACE: camera time (r_s / c) per film second, set in the shot from the voice. fallTime: that clock at a film second
 let PACE = 1
 const fallTime = s => s * PACE
-// Kepler's order from the hole out, each turned about its own three directions so it shows its depth, with
-// its colour: the cube in the film's ink, the others in chapter 02's direction colours and the gold, which
-// mean nothing else in this picture
+// Kepler's order from the hole out: [shape, turn about its own three directions (shows its depth), colour]. The
+// direction colours of chapter 02 and the gold mean nothing else in this picture
 const LINE = [
   ['octahedron', [35, 0, 20], GOLD],
   ['icosahedron', [0, 20, 32], Z],
@@ -246,14 +236,11 @@ const LINE = [
   ['cube', [0, 25, 15], INK]
 ]
 const middles = LINE.map((solid, index) => NEAREST + index * (2 * REACH + GAP))
-// How long the camera takes to swing off the sheet's side, and its path: where it stands as the swing ends
-// (degrees round the hole and above it, radii moved in), then the seconds after the line is released at
-// which it reaches each next pose. It starts behind the line, over its shoulder, the whole line in the frame
-// and the diagram's well under it; as the sheet fades to what an eye would see (the shadow, the stars bent
-// round it, the solids) it swings round to the line's side, where each solid's stretch and narrowing show in
-// profile as it reaches the shadow and darkens there; and it comes round past the hole to its far side,
-// zooming in, so the last solids fall from beyond the hole and are seen as light bends them: two pictures
-// each, on opposite sides of the shadow, drawn out into thin arcs along its edge as they freeze
+// SWING: seconds to swing off the sheet's side. CAMERA: [seconds after the line is released, pose], the first where the
+// swing ends (degrees round the hole and above it, radii moved in). It starts over the line's shoulder, the whole line
+// and the diagram's well in frame; as the sheet fades it swings to the line's side, where each solid's stretch and
+// narrowing show in profile at the shadow; then past the hole to its far side, zooming in: the last solids fall from
+// beyond it, two pictures each on opposite sides of the shadow, drawn into thin arcs as they freeze
 const SWING = 2.6
 const CAMERA = [
   [0, { cameraYaw: 6, cameraPitch: -50, cameraMoveIn: -4, cameraZoom: 1 }],
@@ -270,20 +257,17 @@ shot('noodle', () => {
   const spoken = say('noodle')
   const end = start + spoken + 0.6 + HOLD
   status('known', spoken + 0.4 + HOLD)
-  // The diagram swings round the hole, its well kept deep, and the matter winding down it goes: the camera
-  // that saw the sheet at its tilt turns to the first pose and takes up a hand's sway
   meanwhile(() => { to({ ...CAMERA[0][1], cameraFloat: 0.3 }, SWING) })
   meanwhile(() => { to({ flowA: 0 }, SWING) })
   released = start + heard('noodle', 'Fall', 0.03) + 0.3
-  // The line lives through this line and the next, and ends in the hole
+  // The solids fall through this narration line and the next, into the hole
   falls = end + long('noodlew') + 0.6 + HOLDW - released
   PACE = seenTime((middles[LINE.length - 1] + REACH) * R_S, FROZEN) / (falls - LAST_IN)
   const rate = 24
   const steps = Math.ceil(falls * rate)
   const values = {}
   const keyed = name => { values[name] = values[name] ?? []; return values[name] }
-  // The pull on the nearest solid and on the farthest, as long as the pull, 1 / r^2, toward the hole's
-  // middle, drawn from a little over each solid
+  // Pull arrows on the nearest and farthest solid, length as 1 / r^2, toward the hole's middle
   const pull = radius => 18 / (radius * radius)
   const OVER = REACH + 0.3
   for (let step = 0; step <= steps; step++) {
@@ -300,22 +284,18 @@ shot('noodle', () => {
     }
   }
   at(released, () => {
-    // The scene drops them from here on, each from where it stands
     LINE.forEach(([shape, spin, color], index) => {
       draw({ kind: 'body', shape, middle: COME.map(value => part(value * middles[index])), reach: REACH, spin, color, pace: part(PACE), redshift: SHIFT, fade: 0.6 }, falls)
     })
   })
-  // The camera: as the swing ends it turns round the hole along CAMERA while the solids go in one after
-  // another. From 3 seconds into the fall the diagram gives way to the eye's view: the sheet fades out (Particles
-  // on Sheet keeps it laid, so the solids keep its camera), the Ray Traced lens bends the sky from where the
-  // camera stands, and the hole comes up to the frame's middle for the zoom round it; the second picture's dip
-  // turns the lens off
+  // 3 seconds into the fall the diagram gives way to the eye's view: the sheet fades (Particles on Sheet keeps it laid,
+  // so the solids keep its camera), the Ray Traced lens bends the sky, the hole comes to the frame's middle for the
+  // zoom. The next picture's dip turns the lens off
   meanwhile(() => {
     until(start + SWING)
     meanwhile(() => { until(released + 3); set({ lensingEnabled: true }); to({ gridSheet: 0, blackHoleY: 0.52 }, 4) })
     for (const [after, pose] of CAMERA.slice(1)) to(pose, released + (after === 'end' ? falls : after) - now(), 'ease')
   })
-  // "your feet are pulled harder than your head": the two pulls in gold, the nearest solid's the longer
   const pulled = start + heard('noodle', 'feet', 0.27)
   const stretched = start + heard('noodle', 'stretched', 0.62)
   at(pulled, () => {
@@ -335,8 +315,6 @@ shot('noodlew', () => {
   const spoken = say('noodlew')
   const end = start + spoken + 0.6 + HOLDW
   status('idea', spoken + 0.4 + HOLDW)
-  // "the well itself, pulling you along W": the diagram's well comes back, faint, round the shadow the
-  // solids freeze at, and W runs down its middle, the depth the hypothesis reads the pull as
   at(start + heard('noodlew', 'well', 0.4) - 1.2, () => { to({ gridSheet: 0.3 }, 1.2) })
   at(start + heard('noodlew', 'well', 0.4) - 0.3, () => {
     draw({ kind: 'line', points: [{ space: [0, 0, DEPTH * 0.5] }, { space: [0, 0, 0.6] }], arrow: 'end', color: W, width: 0.006, draw: 0.6, fade: 0.4 }, end - now())
@@ -349,28 +327,26 @@ shot('noodlew', () => {
 })
 
 // ---- the second picture: space growing between galaxies ----
-// The sheet flat, square cells and no well, seen from the side, nothing on it but galaxies. The hole stays
-// (hidden, it would take every place laid at it or on the sheet to its middle) but shrinks to a speck under the
-// middle galaxy, and its well is flattened; the places below are given in radii of the hole as it was (size 8)
-// and scaled by SCALE to the speck's. Space grows: the cells widen (Grid Spacing GROW times over the two lines) and
-// the galaxies on the sheet move apart with them, each keeping its own size, as bound galaxies do. A galaxy is a
-// small lit oval lying on the sheet, pale blue-white or warm, no violet
+// A flat sheet of square cells, no well, only galaxies on it. The hole stays (hidden, it would take every place laid at
+// it or on the sheet to its middle) but shrinks to a speck under the middle galaxy, its well flattened.
+// - The places below are in radii of the hole as it was (size 8), scaled by SCALE to the speck's.
+// - Space grows: Grid Spacing widens GROW times over the two lines and the galaxies move apart with it, each keeping
+//   its own size, as bound galaxies do.
+// - Galaxies are pale blue-white or warm, no violet.
 const FLAT_TILT = 62
 const CELL = 3
 const GROW = 1.7
-// Places on the sheet, in hole radii from the middle, before the growth
+// Places before the growth, from the middle, in size-8 hole radii
 const GALAXIES = [[0, 0], [-4.6, 2.2], [-2.1, -1.4], [-0.6, 3.6], [1.4, 0.8], [3.3, -1.8], [4.9, 2.9], [-3.9, -3.4], [2.6, 4.6], [0.3, -3.6], [-5.4, 0.2], [5.6, -0.5]]
 const PAIR = [2, 4]
 const SPECK = 1
 const SCALE = 8 / SPECK
 
-// A galaxy is drawn as its stars, points of light lying flat on the sheet (an oval with a shaded fill read as a
-// cheap sticker, the operator's note): most are spirals, a few round ellipticals. A spiral has two arms, each a
-// logarithmic spiral (pitch 17 degrees, as the Milky Way's arms) with its stars scattered about it, thinning and
-// dimming outward, round a dense warm core; an elliptical is a warm ball of stars thinning as a Gaussian. The
-// stars stand off the galaxy's place by `shift`, in the speck's radii, the disc turned in its own plane and
-// foreshortened by the sheet's tilt; every star rides the galaxy's place as space grows and keeps its offset,
-// as a bound galaxy does. Their scatter is the film's seeded chance, so the same film draws the same galaxies
+// A galaxy is its stars, points lying flat on the sheet (a shaded oval reads as a cheap sticker: the operator). Mostly
+// spirals: two logarithmic arms (pitch 17 degrees, the Milky Way's), stars scattered, thinning and dimming outward
+// round a dense warm core; a few warm ellipticals thinning as a Gaussian. Each star is off the galaxy's place by
+// `shift` (the speck's radii, the disc turned in its plane and foreshortened by the sheet's tilt) and keeps the offset
+// as space grows, as in a bound galaxy. The scatter is the film's seeded chance
 const GALAXY_RADIUS = 1.1 * SCALE
 const ELLIPTICAL = new Set([2, 6, 10])
 const ARM_STAR = ['#cfdcff', '#e4ecff', '#ffffff', '#bcd0ff']
@@ -385,8 +361,8 @@ const galaxyOf = index => {
     const b = along * Math.sin(turn) + across * Math.cos(turn)
     return [part(a * size), part(b * size * flatten)]
   }
-  // The unresolved light: five nested faint ovals, so it falls off with no edge; a circle lying on the tipped
-  // sheet is a level oval whatever the galaxy's own turn
+  // The unresolved light: nested faint ovals, so no edge; a circle on the tipped sheet is a level oval whatever the
+  // galaxy's turn
   const halo = (reach, color, light) => {
     for (const share of [0.3, 0.48, 0.65, 0.82, 1]) stars.push({ at: [0, 0], size: part(size * reach * share), sizeY: part(size * reach * share * flatten), color, light, glow: 0 })
   }
@@ -403,11 +379,10 @@ const galaxyOf = index => {
     return stars
   }
   const pitch = Math.tan(17 * Math.PI / 180)
-  // the disc's own unresolved light, faint and flattened with it
   halo(0.8, '#b8ccff', 0.028)
   for (let arm = 0; arm < 2; arm++) {
     for (let count = 0; count < 120; count++) {
-      // how far round the arm, its radius growing as e^(pitch t) from a tenth of the galaxy to its edge
+      // t: how far round the arm, r growing from a tenth of the galaxy to its edge
       const t = random() ** 0.8 * Math.log(10) / pitch
       const r = 0.1 * Math.exp(pitch * t)
       const angle = t + arm * Math.PI + gauss() * 0.25
@@ -451,7 +426,7 @@ shot('grows', () => {
       draw({ kind: 'circle', center: { sheet: ['gx', 'gy'], shift: star.at }, radius: star.size, ...oval, fill: star.color, color: star.color, width: 0, opacity: star.light, glow: star.glow, fade: 0.5, values }, over)
     }
   })
-  // Two of them with the way between them, its length as space grows; gone before the next line's drawing
+  // The way between two galaxies, its length growing; gone before the next line's drawing
   at(start + heard('grows', 'between', 0.25), () => {
     const [ax, ay] = GALAXIES[PAIR[0]]
     const [bx, by] = GALAXIES[PAIR[1]]
@@ -467,10 +442,10 @@ shot('grows', () => {
   wait(spoken + 0.6)
 })
 
-// The flat sheet as one slice of something that grows along W: the same patch of it drawn where it would be
-// later, further along W and wider, the corners joined, W down the middle. A point of the plane (x across, y
-// toward the camera, in size-8 radii) taken `down` size-8 radii down along W, the way a well goes, in the
-// space round the hole: the sheet lies flat at the hole's middle, so that is z below it in the speck's radii
+// The flat sheet as one slice of something that grows along W: the same patch drawn where it would be later, further
+// along W and wider, the corners joined. flatAt: a point x across, y toward the camera, `down` along W (size-8 radii)
+// as a place in the space round the hole; the flat sheet is at the hole's middle, so down is z below it in the speck's
+// radii
 const flatAt = (x, y, down) => ({ space: [part(x * SCALE), part(-y * SCALE), part(-down * SCALE)] })
 
 shot('growsw', () => {
@@ -502,21 +477,20 @@ shot('growsw', () => {
 })
 
 // ---- the third picture: a galaxy spinning too fast for what we see ----
-// A galaxy's disc lying on a sheet dented by it, seen from the side: flow A laid on the sheet, a wide band on
-// circles (From = To) turning at one speed at every radius (Turn Falloff 1, a flat rotation curve), as galaxies
-// are measured to turn; Kepler's 1.5 would have its outer part crawl. The hole stays hidden under a lit core.
-// Flow A Count swept at this framing a second a step, 2500 / 4000 / 6000 / 9000: 2500 reads as streaks turning
-// round the well with the sheet between them, from 4000 the disc is a solid carpet like a record
-// Seen nearly from the side, so a mass under the sheet hangs clear below the disc: at 64 degrees it projected
-// onto the disc's near edge and read as lying on it
+// Flow A on a sheet the galaxy dents, a wide band on circles (From = To) at one speed at every radius (Turn Falloff 1,
+// a flat rotation curve, as galaxies are measured to turn; Kepler's 1.5 would have its outer part crawl). The hole is
+// hidden under a lit core.
+// - Flow A Count, swept at this framing over 2500 / 4000 / 6000 / 9000: 2500 reads as streaks turning round the well,
+//   the sheet between them; from 4000 the disc is a solid carpet like a record.
+// - Seen nearly from the side, so a mass under the sheet hangs clear below the disc: at 64 degrees it projects onto the
+//   disc's near edge and reads as lying on it.
 const DISC_TILT = 76
-// The hole a speck at the galaxy's middle (at size 8 its shadow peeked out above the core), its well widened
-// as many times as it shrank (Well Width), so the dish is as wide as the size-8 well; the lengths below are in
-// radii of size 8, times GROWN for the speck's
+// The hole a speck (at size 8 its shadow peeks above the core), its well widened as many times as it shrank (Well
+// Width), so the dish is as wide as the size-8 well. Lengths below are size-8 radii, times GROWN
 const DISC_SIZE = 3
 const GROWN = 8 / DISC_SIZE
-// A galaxy dents the sheet into a shallow dish, not a black hole's throat: at depth 3 (size-8 radii) the throat
-// hung under the disc and its core sat at the bottom like a ball below the galaxy (the operator's note)
+// A shallow dish, not a throat: at depth 3 (size-8 radii) the throat hangs under the disc, its core like a ball below
+// the galaxy
 const DISC_DEPTH = 1.2
 dip(() => {
   set({
@@ -524,8 +498,8 @@ dip(() => {
     gridWellWidth: GROWN,
     gridCell: 4,
     gridRings: 40,
-    // 22 spokes, so none points at the camera or away from it: of 24, those two stood as one vertical line
-    // through the hole, down the W arrow and through the dashed mass under it ("тут тоже артефакты", 8:34)
+    // 22 spokes, so none points at the camera or away from it: of 24, those two make one vertical line through the
+    // hole, down the W arrow and through the dashed mass under it
     gridSpokes: 22,
     gridDepth: +(DISC_DEPTH * GROWN).toFixed(3),
     cameraPitch: -DISC_TILT,
@@ -553,19 +527,18 @@ shot('missing', () => {
   const end = start + spoken + 0.6
   const lasts = end + long('missingw') + 0.6 + long('reading') + 0.6 - start
   status('known', spoken + 0.4)
-  // The galaxy's core: a soft glow flattened into the disc's plane, wider than the hole's shadow it covers, with
-  // no hard edge, so it reads as light and not as a ball. One ellipse shaded to a dark rim was an opaque beige
-  // plate over the disc (the operator, 8:34): the glow is layers, each wider and fainter, the smallest opaque
-  // and still wider and taller than the hole's shadow
+  // The core's glow: layers in the disc's plane, each wider and fainter, so no hard edge, reading as light, not a ball
+  // (one ellipse shaded to a dark rim reads as an opaque beige plate over the disc). The smallest is opaque and still
+  // wider and taller than the hole's shadow
   for (let layer = 0; layer < 6; layer++) {
     const grow = 1 + layer * 0.5
     draw({ kind: 'circle', center: { hole: [0, 0] }, radius: part(0.45 * grow * GROWN), radiusY: part(0.4 * (1 + layer * 0.18) * GROWN), fill: '#fff3dc', fillOpacity: layer === 0 ? 1 : part(0.9 / (layer + 0.8)), color: '#fff3dc', width: 0, glow: layer === 0 ? 0.1 : 0, fade: 0.6 }, lasts)
   }
-  // The speed of the disc at each distance: what the matter we see would give (it falls off past the bright
-  // middle, as round a mass that is all inside) against what is measured (flat)
+  // Rotation curve: what the visible matter would give (falling off past the bright middle) against the measured flat
+  // one
   at(start + heard('missing', 'spin', 0.15), () => {
-    // The matter we see as a core of radius CORE: its speed sqrt(M(r) / r), M(r) ~ r^2 / (r^2 + CORE^2) (at its
-    // fullest at the core's edge, then falling as 1 / sqrt(r)); the measured speed rises with it and stays there
+    // Visible matter as a core of radius CORE: speed sqrt(M(r) / r), M(r) ~ r^2 / (r^2 + CORE^2), fullest at CORE, then
+    // falling as 1 / sqrt(r). The measured speed rises with it and stays
     const CORE = 1.8
     const speedSeen = r => 1.1 * Math.sqrt(2 * CORE * r / (r * r + CORE * CORE))
     const seen = []
@@ -591,10 +564,9 @@ shot('missingw', () => {
   const end = start + spoken + 0.6
   const lasts = end + long('reading') + 0.6 - start
   status('idea', spoken + 0.4)
-  // A faint mass under the well, off the sheet, along W: dashed, since nobody has seen it. It hangs in the
-  // space round the hole, 2.9 size-8 radii down from the dish's bottom, where the hole is, which at DISC_TILT
-  // stands it under the hole on the frame, clear of the disc's near edge; the arrow and the name are drawn
-  // from it on the frame
+  // Unseen mass off the sheet along W, dashed since nobody has seen it: in the space round the hole, 2.9 size-8 radii
+  // down from the dish's bottom, where the hole is, which at DISC_TILT stands it under the hole on the frame, clear of
+  // the disc's near edge. Arrow and name are placed from it on the frame
   const below = { space: [0, 0, part(-2.9 * GROWN)] }
   const MASS = 0.8 * GROWN
   const fromMass = shift => ({ ...below, shift: shift.map(part) })

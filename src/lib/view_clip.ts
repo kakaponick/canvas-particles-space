@@ -1,5 +1,5 @@
-// The view as text, for the clipboard: the camera's settings as one JSON object of the settings' own keys, so
-// a view copied from the scene's menu pastes back there, into another tab, or into window.space.set
+// The view as clipboard text: the camera's settings as one JSON object of the settings' own keys, so a view copied from
+// the scene's menu pastes back there, into another tab, or into window.space.set
 import { SIMULATION_SETTING_SPECS } from './simulation_specs'
 
 // What a view is: every setting that places or turns the camera. The camera's motion (Auto
@@ -11,7 +11,6 @@ const VIEW_NUMBERS = [
 type ViewNumber = typeof VIEW_NUMBERS[number]
 export type View = Partial<Record<ViewNumber, number>>
 
-/** The view of these settings, as the text the clipboard takes */
 export function viewText (settings: Record<ViewNumber, number>): string {
   const view: View = {}
   for (const key of VIEW_NUMBERS) view[key] = settings[key]
@@ -19,9 +18,9 @@ export function viewText (settings: Record<ViewNumber, number>): string {
 }
 
 /**
- * The view a text holds, or null when it holds none: an object with at least one of a view's settings, each a
- * number, held inside its slider's range. A key that is none of them is passed over, as a stored setup's is
- * (readSimulationSettings), so a view copied from an older page still opens
+ * The view a text holds, or null: an object with at least one of a view's settings, each a number, clamped to its
+ * slider's range. Other keys are passed over, as in a stored setup (readSimulationSettings), so an older page's view
+ * still opens
  */
 export function readView (text: string): View | null {
   let parsed: unknown

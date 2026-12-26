@@ -1,6 +1,6 @@
-// The pass that draws a close pair's neighbour and its gas (donor.ts, donor_glsl.ts) into two layers of light and of what
-// they let through, as a supernova's are (supernova_pass.ts) and read by the same part of the composite: what lies past the
-// body fed, and what lies before it. The rays are bent here (donor_glsl.ts), so the composite reads both straight.
+// Draws a close pair's neighbour and its gas (donor.ts, donor_glsl.ts) into two layers of light and of what they let
+// through, past the body fed and before it, as supernova_pass.ts does, read by the same part of the composite. The rays
+// are bent here (donor_glsl.ts), so the composite reads both straight
 
 import { ATTRIBUTE_LOCATIONS, finishProgram, startProgram, type ProgramBuild } from './gl_program'
 import { getUniform, put2, put4, rowUniforms, setUniform3f } from './gl_uniforms'
@@ -16,13 +16,12 @@ export interface DonorPrograms {
   march: ProgramBuild | null
 }
 
-/** Hands the pass's programs to the driver */
 export function startDonorPrograms (gl: WebGL2RenderingContext): DonorPrograms {
   const quad = { a_position: ATTRIBUTE_LOCATIONS.position }
   return { volume: startProgram(gl, SUPERNOVA_VERTEX, supernovaVolumeFragment, quad), march: startProgram(gl, SUPERNOVA_VERTEX, donorFragment, quad) }
 }
 
-/** The pass, its turbulence and layers made; null where a program does not build. `builds` are startDonorPrograms' */
+/** null where a program does not build. `builds`: startDonorPrograms' */
 export function createDonorPass (gl: WebGL2RenderingContext, builds = startDonorPrograms(gl)) {
   const volumeProgram = finishProgram(gl, builds.volume)
   const marchProgram = finishProgram(gl, builds.march)
@@ -31,7 +30,7 @@ export function createDonorPass (gl: WebGL2RenderingContext, builds = startDonor
     gl.deleteProgram(marchProgram)
     return null
   }
-  // The turbulence its gas and the neighbour's face are cut from, laid once, its coarser levels for what is seen small
+  // Turbulence for the gas and the neighbour's face, laid once; coarser levels for what is seen small
   const volume = gl.createTexture()
   gl.activeTexture(gl.TEXTURE0 + VOLUME_UNITS.donor)
   gl.bindTexture(gl.TEXTURE_3D, volume)
@@ -93,8 +92,7 @@ export function createDonorPass (gl: WebGL2RenderingContext, builds = startDonor
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   }
 
-  // Draws the frame's pair into the layers; leaves the page's blending as it found it, the screen bound, and the viewport
-  // to its caller
+  // Draws the frame's pair into the layers; leaves blending on and the screen bound, the viewport to its caller
   function draw (laid: DonorLaid, view: SupernovaView) {
     const { frame, look, turn, magnet, apart } = laid
     gl.bindFramebuffer(gl.FRAMEBUFFER, layersBuffer)

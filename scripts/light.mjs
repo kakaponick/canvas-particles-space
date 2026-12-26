@@ -1,31 +1,30 @@
 #!/usr/bin/env node
-// The light of the field against how many particles give it and the frame rate (docs/scene.md, "A particle's
-// light adds"): the trails' mean light over the frame, or over a patch of it, as the count and the rate change.
-// Light that adds holds it per particle at every count and every rate. Needs Node 22+, Chrome, Chromium or Edge,
-// and the page built (pnpm build).
+// The light of the field against how many particles give it and the frame rate (docs/scene.md, "A particle's light
+// adds"): the trails' mean light over the frame, or over a patch of it, as the count and the rate change. Light that
+// adds holds it per particle at every count and every rate. Needs Node 22+, Chrome, Chromium or Edge, and the page
+// built (pnpm build).
 //
 //   node scripts/light.mjs [<dist>] [--counts 1000,3000,10000,30000,100000] [--rates 60,240] [--warm 4]
 //                          [--over 2] [--seeds 11,12,13,14,15] [--patch x,y,w,h] [--set '<json>']
 //
-// It serves the build (the pod's, of this checkout as it stands) in headless Chrome at 1920x1080 with ?agent,
-// ends its opening and steps the paused page's scene itself at a fixed frame rate (window.space.step): for each
-// rate and count, the scene of --set on a black background with Particles at the count, from the start of each
-// seed, --warm seconds of the scene, then --over seconds more read eight times (window.space.measure({ light })),
-// whose mean over the reads and the seeds is the patch's light (a particle's light falls as the inverse square
-// of its distance, so the few nearest the camera carry much of a small field's and one seed swings it), behind the holes and in front of them together, in linear light. The patch is
-// in device pixels from the top left, the whole frame unless --patch names one. A line a count: the mean light
-// at each rate, that light per particle as a share of its value at the first count, and the last rate against
-// the first. The script goes to a shared pod (pod_first.mjs) and takes its turn at the
-// card there (turn.mjs), as every script that draws in Chrome does.
+// It serves the build (the pod's, of this checkout as it stands) in headless Chrome at 1920x1080 with ?agent, ends its
+// opening and steps the paused scene itself at a fixed frame rate (window.space.step): for each rate and count, the
+// scene of --set on black with that many Particles, from each seed's start, --warm seconds, then --over seconds more
+// read eight times (window.space.measure({ light })). The patch's light is the mean over the reads and the seeds (a
+// particle's light falls as the inverse square of its distance, so the few nearest the camera carry much of a small
+// field's and one seed swings it), behind and in front of the holes together, in linear light. The patch is in device
+// pixels from the top left, the whole frame unless --patch names one. A line a count: the mean light at each rate, that
+// light per particle as a share of its value at the first count, and the last rate against the first. The script goes
+// to a shared pod (pod_first.mjs) and takes its turn at the card there (turn.mjs), as every script that draws in Chrome
+// does.
 //
-// A new stamp, fade or composite is read back so before it is drawn anywhere else: `--counts 24000 --rates 60
-// --warm 1 --over 1` prints NaN for a layer a NaN poisoned, which a half-float trail keeps for ever and the
-// composite shows as black, while `lab.mjs shaders` and the mirrors pass. (A ratio that feeds asin or acos is
-// held within [-1, 1] wherever it divides: Direct3D divides by a reciprocal, so r / r comes out a hair over 1.)
-// A law of the trails is read at the ends of the knobs it reads too (--set '{"trailIntensity":0.02}' --rates
-// 60,240), and a rounding is modelled in Node before the card, a few lines that round to the format as
-// glsl_run.mjs rounds to 32 bits: near its steady level a trail's change in a frame rounds back to itself in
-// a half float, which a law in doubles never meets.
+// Read a new stamp, fade or composite back so before drawing it anywhere else: `--counts 24000 --rates 60 --warm 1
+// --over 1` prints NaN for a layer a NaN poisoned, which a half-float trail keeps for ever and the composite shows as
+// black, while `lab.mjs shaders` and the mirrors pass. (Hold a ratio that feeds asin or acos within [-1, 1] wherever it
+// divides: Direct3D divides by a reciprocal, so r / r comes out a hair over 1.) Read a law of the trails at the ends of
+// the knobs it reads too (--set '{"trailIntensity":0.02}' --rates 60,240), and model a rounding in Node before the
+// card, a few lines that round to the format as glsl_run.mjs rounds to 32 bits: near its steady level a trail's change
+// in a frame rounds back to itself in a half float, which a law in doubles never meets.
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
@@ -94,8 +93,6 @@ async function run () {
         const set = { ...extra, numParticles: count, backgroundR: 0, backgroundG: 0, backgroundB: 0 }
         const clamped = await evaluate(`JSON.stringify(window.space.set(${JSON.stringify(set)}).clamped)`)
         if (clamped !== '[]' && clamped !== '{}') console.log(`set clamped: ${clamped}`)
-        // Each seed from its start, the light the mean over the seeds: under the inverse square the few
-        // particles nearest the camera carry much of a small field's light, so one seed swings it
         const each = Math.max(1, Math.round(over * rate / READS)) + 1
         const bySeed = []
         for (const seed of seeds) {
@@ -113,8 +110,6 @@ async function run () {
         console.error(`  ${rate} Hz, ${count}: light ${light[`${rate} ${count}`].toExponential(4)}, by seed ${bySeed.map(value => value.toExponential(3)).join(' ')}`)
       }
     }
-    // The table: per count, the light at each rate, per particle against the first count, the last rate
-    // against the first
     const first = rates[0]
     const last = rates[rates.length - 1]
     console.log(['particles'.padStart(10), ...rates.flatMap(rate => [`light ${rate} Hz`.padStart(14), 'per particle'.padStart(13)]), ...(rates.length > 1 ? [`${last} / ${first}`.padStart(10)] : [])].join(' '))

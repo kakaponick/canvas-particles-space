@@ -1,52 +1,51 @@
-// A neutron star's twisted magnetosphere: the field outside the star where its currents twist its dipole, as
-// nature's law gives it, the loops of it Field Lines and Loop Light draw (layDipoleLoop in sheet_marks.ts), and
-// the angle it stands at to the star's surface, which the caps' heat goes by (fillSurfaceLean, star_surface.ts).
+// A neutron star's twisted magnetosphere: the field outside the star where its currents twist its dipole, the loops of
+// it Field Lines and Loop Light draw (layDipoleLoop in sheet_marks.ts), and its angle to the star's surface, which the
+// caps' heat goes by (surfaceHeat, star_surface.ts).
 //
-// The law. Outside the star the field is force-free and axisymmetric about the magnetic axis, in the star's own
-// curved space (Schwarzschild's metric, alpha^2 = 1 - r_s / r): the Grad-Shafranov equation of Kojima (2017),
-// his eq. 9, in u = R / r, mu = cos(theta), the flux Psi in units whose surface field at the pole is 2,
+// The law. Outside the star the field is force-free and axisymmetric about the magnetic axis, in the star's own curved
+// space (Schwarzschild's metric, alpha^2 = 1 - r_s / r): the Grad-Shafranov equation of Kojima (2017), his eq. 9, in u
+// = R / r, mu = cos(theta), the flux Psi in units whose surface field at the pole is 2,
 //   d_u(alpha^2 u^2 d_u Psi) + (1 - mu^2) d_mu^2 Psi + I I'(Psi) / (alpha^2 u^2) = 0,
-// with the surface flux and the current of the self-similar twisted dipole of Thompson, Lyutikov and Kulkarni
-// (2002, TLK): Psi(R, mu) = F_p(mu), I(Psi) = sqrt(C p / (1 + p)) Psi^(1 + 1/p), F_p and C_p theirs, so that at
-// r_s / R -> 0 the field is theirs, Psi = u^p F_p(mu). A static observer there measures (Kojima's eq. 6)
+// with the surface flux and the current of the self-similar twisted dipole of Thompson, Lyutikov and Kulkarni (2002,
+// TLK): Psi(R, mu) = F_p(mu), I(Psi) = sqrt(C p / (1 + p)) Psi^(1 + 1/p), F_p and C_p theirs, so that at r_s / R -> 0
+// the field is theirs, Psi = u^p F_p(mu). A static observer there measures (Kojima's eq. 6)
 //   B_r = -u^2 d_mu Psi,  B_theta = alpha u^3 d_u Psi / sin(theta),  B_phi = u I(Psi) / (alpha sin(theta)),
-// and a line of the flux psi turns round the axis by dphi / dtheta = I(psi) / (alpha^2 sin(theta) u^2 d_u Psi)
-// (his eq. 13). The field's twist is its most twisted line's, pole to pole: TLK's where r_s / R -> 0, whose most
-// twisted lines are those nearest the poles. Along the family, from the untwisted dipole (p = 1, Wasserman and
-// Shapiro's in the star's gravity) down, the twist rises to a largest value and falls: no static field holds
-// more (Kojima: "Beyond this, we could not find any static solutions"), and a magnetosphere twisted past it
-// opens and sheds the excess. The star holds 0.94 to 1.13 radians at the depths Star Surface makes; a twist
-// asked past its largest is drawn at its largest, the most a static field of that star holds.
+// and a line of the flux psi turns round the axis by dphi / dtheta = I(psi) / (alpha^2 sin(theta) u^2 d_u Psi) (his eq.
+// 13).
+// - The field's twist is its most twisted line's, pole to pole: TLK's where r_s / R -> 0, whose most twisted lines are
+//   those nearest the poles.
+// - Along the family, from the untwisted dipole (p = 1, Wasserman and Shapiro's in the star's gravity) down, the twist
+//   rises to a largest value and falls: no static field holds more (Kojima: "Beyond this, we could not find any static
+//   solutions"), and a magnetosphere twisted past it opens and sheds the excess. The star holds 0.94 to 1.13 radians at
+//   the depths Star Surface makes; a twist asked past its largest is drawn at its largest.
 //
-// The table. scripts/magnetosphere/build.mjs solves the law ahead of time (Newton's method, solve.mjs) at
-// depths r_s / R from Star Surface 6's to the photon sphere's 2/3 and at twists out to each depth's largest, even
-// in sigma = 1 - sqrt(1 - twist / largest), in which the field is smooth at both ends; a node holds p, C and
-// the field's modes over w, u = w^3 (3 - 2 w): Psi = u sum_l h_l(w) (1 - mu^2) P_l'(mu) for odd l, h the field
-// over a dipole's, finite out to u = 0 where the field is a dipole again; w's nodes reach far out as u^(1/3)
-// does and lie three times as close by the star, where a deep star's field changes fastest. The table is a
-// chunk of its own (magnetosphere_table.ts), which the page and a film's render fetch and hand to the scene
-// (setMagnetosphere), as a planet's map: the scene reads no network and its first script carries none of it.
-// Between nodes it is read by Catmull-Rom's cubic, in the depth and sigma, then in w, a node past an end standing
-// for the parabola through the last three. It holds the solved field to some 1e-4 of the flux and its loops to
-// some 1e-4 of their place (scripts/laws/field.mjs); the untwisted dipole needs no table and is read from its
-// closed form (fillDipole).
+// The table. scripts/magnetosphere/build.mjs solves the law ahead of time (Newton's method, solve.mjs) at depths r_s /
+// R from Star Surface 6's to the photon sphere's 2/3 and at twists out to each depth's largest, even in sigma = 1 -
+// sqrt(1 - twist / largest), in which the field is smooth at both ends; a node holds p, C and the field's modes over w,
+// u = w^3 (3 - 2 w): Psi = u sum_l h_l(w) (1 - mu^2) P_l'(mu) for odd l, h the field over a dipole's, finite out to u =
+// 0 where the field is a dipole again; w's nodes reach far out as u^(1/3) does and lie three times as close by the
+// star, where a deep star's field changes fastest.
+// - A chunk of its own (magnetosphere_table.ts), which the page and a film's render fetch and hand to the scene
+//   (setMagnetosphere): the scene reads no network.
+// - Read between nodes by Catmull-Rom's cubic, in the depth and sigma, then in w, a node past an end standing for the
+//   parabola through the last three. It holds the solved field to some 1e-4 of the flux and its loops to some 1e-4 of
+//   their place (scripts/laws/field.mjs). The untwisted dipole needs no table (fillDipole).
 //
-// A frame that moves the twist fills one field (fillTwisted: 4 x 4 nodes) and traces each shell's loop through
-// it (traceLoop: Newton's method in w for each point, a few reads of eight modes): nothing is allocated. It
-// also fills the star's own field and from it the field's lean at the surface (updateStarLean), whose slope in
-// u there it reads through the table's last five nodes: the angle the heat goes by is the solver's within
-// 1e-4 rad between the table's nodes (scripts/laws/field.mjs).
+// A frame that moves the twist fills one field (fillTwisted: 4 x 4 nodes) and traces each shell's loop through it
+// (traceLoop: Newton's method in w for each point, a few reads of eight modes): nothing is allocated. It also fills the
+// star's own field and from it the field's lean at the surface (updateStarLean), whose slope in u there it reads
+// through the table's last five nodes: the angle the heat goes by is the solver's within 1e-4 rad between the table's
+// nodes (scripts/laws/field.mjs).
 
 import { LEAN_CELLS, dipoleLean, dipoleRadial, type StarLean } from './star_surface'
 
-// The table's shape: its modes (odd l = 1 .. 2 MODES - 1) and its intervals of w. build.mjs writes this shape;
-// the table's header carries it, and readMagnetosphere refuses another
+// Modes (odd l = 1 .. 2 MODES - 1) and intervals of w: build.mjs writes this shape into the table's header, and
+// readMagnetosphere refuses another
 export const MAGNETO_MODES = 8
 export const MAGNETO_CELLS = 24
-// What the field at a magnetic pole is in the table's units (|F'(1)| = 2 at the surface)
+// The field at a magnetic pole in the table's units (|F'(1)| = 2 at the surface)
 const POLE_FIELD = 2
 
-/** The table, read from its floats: its shape, its depths, each depth's largest twist and p, and its nodes. */
 export interface Magnetosphere {
   depths: number
   twists: number
@@ -78,13 +77,12 @@ export function readMagnetosphere (floats: Float32Array): Magnetosphere {
   }
 }
 
-/** The table from the base64 of its floats (magnetosphere_table.ts). */
 export function decodeMagnetosphere (text: string): Magnetosphere {
   const bytes = Uint8Array.from(atob(text), c => c.charCodeAt(0))
   return readMagnetosphere(new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4))
 }
 
-/** One field: a star's depth and twist, its current, and its modes over w. Made once, filled in place. */
+/** Made once, filled in place */
 export interface MagnetoField {
   depth: number
   // the twist it holds (the asked one, or the star's largest past it) and the star's largest; 0 and 0 for the
@@ -98,9 +96,9 @@ export interface MagnetoField {
   dipole: number
   // 1 / F(r_s / R) of the dipole (dipoleRadial), its flux's scale
   dipoleScale: number
-  // h_l over w, a mode after a mode, each its MAGNETO_CELLS + 1 nodes with one more before and after them that
-  // stands for the parabola through the last three (3 y_0 - 3 y_1 + y_2), so a read of the cubic needs no test of
-  // the ends and keeps its third order there
+  // h_l over w, mode after mode: each mode's MAGNETO_CELLS + 1 nodes with one more before and after, standing for the
+  // parabola through the last three (3 y_0 - 3 y_1 + y_2), so a read of the cubic needs no test of the ends and keeps
+  // its third order there
   h: Float64Array
 }
 
@@ -114,9 +112,9 @@ export function createMagnetoField (): MagnetoField {
 // Catmull-Rom's weights at t of the four nodes i - 1 .. i + 2 round an interval
 const raw = new Float64Array(4)
 
-// The weights of the cubic at `x` (in node units, 0 .. count - 1, count at least 4) on four nodes in a row,
-// into w[0 .. 3], and the first of those nodes, which it returns. A node past an end stands for the parabola
-// through the last three (3 y_0 - 3 y_1 + y_2), folded into their weights
+// The cubic's weights at `x` (in node units, 0 .. count - 1, count at least 4) on four nodes in a row, into w[0 .. 3];
+// returns the first of those nodes. A node past an end stands for the parabola through the last three (3 y_0 - 3 y_1 +
+// y_2), folded into their weights
 function foldWeights (x: number, count: number, w: Float64Array) {
   const i = Math.min(Math.max(Math.floor(x), 0), count - 2)
   const t = Math.min(Math.max(x - i, 0), 1)
@@ -135,9 +133,9 @@ function foldWeights (x: number, count: number, w: Float64Array) {
     const node = i - 1 + j
     const weight = raw[j]
     if (node < 0) {
-      // A node before the first stands only where the first is node 0. Its places are written as numbers:
-      // -first is -0 there, an index the engine takes for no integer, so it threw the function's compiled
-      // code away at each such read and boxed every number of the next calls till it compiled it again
+      // A node before the first stands only where the first is node 0. Its places are written as numbers: -first is -0
+      // there, an index the engine takes for no integer, so it would throw the function's compiled code away at each
+      // such read and box every number of the next calls till it compiled it again
       w[0] += 3 * weight
       w[1] -= 3 * weight
       w[2] += weight
@@ -163,15 +161,15 @@ export function largestTwist (table: Magnetosphere, depth: number) {
 }
 
 /**
- * Fills `field` with the field of a star `depth` deep (r_s / R, held to the table's depths) twisted by `twist`
- * radians, its most twisted line's twist pole to pole, held to the star's largest.
+ * `depth` is r_s / R, held to the table's depths; `twist` is in radians, the most twisted line's pole to pole, held to
+ * the star's largest
  */
 export function fillTwisted (field: MagnetoField, table: Magnetosphere, depth: number, twist: number) {
   const d = Math.min(Math.max(depth, table.dMin), table.dMax)
   const x = (d - table.dMin) / (table.dMax - table.dMin) * (table.depths - 1)
   const firstDepth = foldWeights(x, table.depths, depthWeights)
-  // The star's largest twist, as largestTwist reads it, from the depth's weights it shares: a number handed
-  // back by a call is a box the engine makes for it, each frame the twist moves
+  // largestTwist written out, sharing the depth's weights: a number handed back by a call is a box the engine makes for
+  // it, each frame the twist moves
   let largest = 0
   for (let a = 0; a < 4; a++) largest += depthWeights[a] * table.ends[2 * (firstDepth + a)]
   const held = Math.min(Math.max(twist, 0), largest)
@@ -206,7 +204,6 @@ export function fillTwisted (field: MagnetoField, table: Magnetosphere, depth: n
   field.dipole = 0
 }
 
-// Each mode's values beyond its first and last nodes: the parabola through the last three
 function addEnds (h: Float64Array) {
   for (let a = 0; a < MAGNETO_MODES; a++) {
     const row = a * ROW
@@ -216,12 +213,11 @@ function addEnds (h: Float64Array) {
   }
 }
 
-/** u at the table's coordinate w: u = w^3 (3 - 2 w). */
 export function magnetoU (w: number) {
   return w * w * w * (3 - 2 * w)
 }
 
-/** w at u (0 <= u <= 1), by Newton's method from u's cube root, which lies at or above it. */
+/** Newton's method from u's cube root, which lies at or above w */
 export function magnetoW (u: number) {
   const target = Math.min(Math.max(u, 0), 1)
   let w = Math.cbrt(target)
@@ -234,8 +230,8 @@ export function magnetoW (u: number) {
 }
 
 /**
- * Fills `field` with the untwisted dipole of a star `depth` deep in its own gravity (Wasserman and Shapiro):
- * Psi = (1 - mu^2) u F(r_s / r) / F(r_s / R) (dipoleRadial), read from that closed form, which needs no table.
+ * Wasserman and Shapiro's untwisted dipole of a star in its own gravity: Psi = (1 - mu^2) u F(r_s / r) / F(r_s / R)
+ * (dipoleRadial), a closed form that needs no table
  */
 export function fillDipole (field: MagnetoField, depth: number) {
   field.h.fill(0)
@@ -258,16 +254,15 @@ const basis = new Float64Array(MAGNETO_MODES)
 // l (l + 1) of each mode
 const MODE_SQUARES = Float64Array.from({ length: MAGNETO_MODES }, (_, a) => (2 * a + 1) * (2 * a + 2))
 
-// Bonnet's recurrence two degrees at a time, from the odd l - 2 and the even l - 1 to the even l - 1 + 2 .. : for
-// each odd l = 2 a + 1 (a from 1), the factors of P_(l-1) = A mu P_(l-2) - B P_(l-3) and of P_l likewise
+// Bonnet's recurrence two degrees at a time: for each odd l = 2 a + 1 (a from 1), the factors of P_(l-1) = A mu P_(l-2)
+// - B P_(l-3) and of P_l likewise
 const STEP_EVEN = Float64Array.from({ length: MAGNETO_MODES }, (_, a) => (4 * a - 1) / (2 * a))
 const BACK_EVEN = Float64Array.from({ length: MAGNETO_MODES }, (_, a) => (2 * a - 1) / (2 * a))
 const STEP_ODD = Float64Array.from({ length: MAGNETO_MODES }, (_, a) => (4 * a + 1) / (2 * a + 1))
 const BACK_ODD = Float64Array.from({ length: MAGNETO_MODES }, (_, a) => (2 * a) / (2 * a + 1))
 
-// Where the field is read, mu and w: legendreAt and sumsAt take them from here. A number handed to a call the
-// engine does not fold into its caller is a box it makes for the call, and these are called thousands of times
-// a frame
+// mu and w, where legendreAt and sumsAt take them from: a number handed to a call the engine does not fold into its
+// caller is a box it makes for the call, and these are called thousands of times a frame
 const place = new Float64Array(2)
 const MU = 0
 const W = 1
@@ -294,9 +289,9 @@ function legendreAt () {
   }
 }
 
-// The sums over the modes at w, at the mu legendreAt was last called for: S = sum h_l B_l, its slope in w, and
-// T = sum h_l l (l + 1) P_l (for d_mu Psi = -u T). In a typed array: a number kept at a module's level is a box
-// the engine makes anew at each write, and these are written thousands of times a frame
+// sumsAt's sums at w and the mu of the last legendreAt: S = sum h_l B_l, its slope in w, T = sum h_l l (l + 1) P_l
+// (d_mu Psi = -u T). A typed array: a number kept at a module's level is a box the engine makes anew at each write, and
+// these are written thousands of times a frame
 const sums = new Float64Array(3)
 const S = 0
 const SLOPE = 1
@@ -304,9 +299,8 @@ const T = 2
 
 function sumsAt (field: MagnetoField) {
   if (field.dipole > 0) {
-    // The untwisted dipole: h_1 = F(r_s / r) / F(r_s / R), its slope in w F'(x) r_s / R du / dw. F and F' are
-    // written out here, as dipoleRadial has them, so no number is handed to a call: F = -3 L / x^3 with
-    // L = ln(1 - x) + x + x^2 / 2, F' = -3 F / x + 3 / (x (1 - x)), and their series where x is small
+    // The untwisted dipole: h_1 = F(r_s / r) / F(r_s / R). F and F' are dipoleRadial's (star_surface.ts), written out
+    // here with their series at small x, so no number is handed to a call
     const w = Math.min(Math.max(place[W], 0), 1)
     const x = Math.min(field.depth * w * w * w * (3 - 2 * w), 0.999)
     let radial = 1 + 0.75 * x + 0.6 * x * x
@@ -355,10 +349,7 @@ function sumsAt (field: MagnetoField) {
   sums[T] = sum
 }
 
-/**
- * The flux at (u, mu) and its slopes d_u Psi and d_mu Psi, into `out[0..2]`: Psi = u S(w), d_u Psi = S + u S' /
- * (du / dw), d_mu Psi = -u sum h_l l (l + 1) P_l(mu).
- */
+/** Into out[0..2]: Psi = u S(w), d_u Psi = S + u S' / (du / dw), d_mu Psi = -u sum h_l l (l + 1) P_l(mu) */
 export function fluxAt (field: MagnetoField, u: number, mu: number, out: Float64Array) {
   place[MU] = mu
   legendreAt()
@@ -375,10 +366,10 @@ export function fluxAt (field: MagnetoField, u: number, mu: number, out: Float64
 // ---------------------------------------------------------------------------------------------------------
 // The field at the surface, which the caps' heat goes by
 
-// The flux's slope in u at the surface from a field's modes, chi_l = u h_l: Lagrange's polynomial in u through
-// the table's last SURFACE_NODES nodes of w, d chi_l / du = sum_j SURFACE_SLOPE[j] h_l(w_j), w_j = 1 - j /
-// MAGNETO_CELLS. The cubic in w the loops are read by (sumsAt) bends with u(w), whose curve is strongest at the
-// surface (d^2 u / dw^2 = -6): its slope there is some 0.6% off the solver's, this one within 3e-5 of it
+// Weights of the flux's slope in u at the surface, chi_l = u h_l: Lagrange's polynomial in u through the table's last
+// SURFACE_NODES nodes of w, d chi_l / du = sum_j SURFACE_SLOPE[j] h_l(w_j), w_j = 1 - j / MAGNETO_CELLS. Not the loops'
+// cubic in w (sumsAt): that bends with u(w), whose curve is strongest at the surface (d^2 u / dw^2 = -6), and its slope
+// there is some 0.6% off the solver's, this one within 3e-5 of it
 const SURFACE_NODES = 5
 const SURFACE_SLOPE = surfaceSlopeWeights()
 
@@ -402,13 +393,12 @@ const surfaceFlux = new Float64Array(MAGNETO_MODES)
 const surfaceSlope = new Float64Array(MAGNETO_MODES)
 
 /**
- * Fills `leans` (StarLean's table) with how far the field of `field` leans from the normal at the star's
- * surface, at LEAN_CELLS + 1 cosines c from the magnetic north pole, 0 to 1, each cell its lean at its start
- * and the step to its end: the lean over the flat dipole's, squared, L = (tan Theta / (tan theta / 2))^2 =
- * 4 c^2 (B_theta^2 + B_phi^2) / ((1 - c^2) B_r^2), which the heat goes by (surfaceHeat). At u = 1, with
- * Psi = (1 - c^2) Q(c), Q = sum h_l P_l', d_u Psi = (1 - c^2) Q_s, Q_s = sum s_l P_l', and B_r = c R(c), R =
- * sum h_l l (l + 1) P_l / c: L = 4 (alpha^2 Q_s^2 + I_0^2 (1 - c^2)^(2/p) Q^(2 + 2/p) / alpha^2) / R^2, I(psi)
- * = I_0 psi^(1 + 1/p). The untwisted dipole's is dipoleLean squared everywhere, from its closed form.
+ * Fills `leans` (StarLean's table) with the field's lean from the normal at the star's surface, as the lean over the
+ * flat dipole's, squared, L = (tan Theta / (tan theta / 2))^2 = 4 c^2 (B_theta^2 + B_phi^2) / ((1 - c^2) B_r^2), which
+ * the heat goes by (surfaceHeat), at LEAN_CELLS + 1 cosines c from the magnetic north pole, 0 to 1, each cell its L at
+ * its start and the step to its end. At u = 1, with Psi = (1 - c^2) Q(c), Q = sum h_l P_l', d_u Psi = (1 - c^2) Q_s,
+ * Q_s = sum s_l P_l', and B_r = c R(c), R = sum h_l l (l + 1) P_l / c: L = 4 (alpha^2 Q_s^2 + I_0^2 (1 - c^2)^(2/p)
+ * Q^(2 + 2/p) / alpha^2) / R^2, I(psi) = I_0 psi^(1 + 1/p). The untwisted dipole's is dipoleLean squared everywhere
  */
 export function fillSurfaceLean (field: MagnetoField, leans: Float64Array) {
   if (field.dipole > 0) {
@@ -459,10 +449,9 @@ export function fillSurfaceLean (field: MagnetoField, leans: Float64Array) {
 const surfaceField = createMagnetoField()
 
 /**
- * Brings the table of the field's lean at a star's surface (StarLean) to the star's depth (r_s / R) and twist
- * (radians, held to the most the star holds): from the twisted field of its magnetosphere's table once that is
- * handed over, and the untwisted dipole's before it comes and at twist 0. Fills only when one of them changes,
- * and says whether it did.
+ * Brings `lean` to the star's `depth` (r_s / R) and `twist` (radians, held to the most the star holds): the twisted
+ * field once the magnetosphere's table is handed over, the untwisted dipole before it comes and at twist 0. Fills only
+ * when one of them changes, and returns whether it did
  */
 export function updateStarLean (lean: StarLean, table: Magnetosphere | null, depth: number, twist: number) {
   const tabled = table !== null && twist > 0 ? 1 : 0
@@ -501,9 +490,9 @@ export function createLoopTrace (points: number): LoopTrace {
 
 
 /**
- * Traces into `trace` the loop of `field` that crosses the magnetic equator `reach` star radii out, at its
- * points evenly in colatitude from its north foot, where it leaves the surface, to its south foot: its distance,
- * its turn round the axis (centred on its middle, so its feet are turned -twist / 2 and twist / 2) and its field.
+ * Traces into `trace` the loop of `field` that crosses the magnetic equator `reach` star radii out, its points evenly
+ * in colatitude from the north foot, where it leaves the surface, to the south. The turn round the axis is from its
+ * middle: its feet are turned -twist / 2 and twist / 2
  */
 export function traceLoop (field: MagnetoField, reach: number, trace: LoopTrace) {
   const points = trace.theta.length
@@ -542,12 +531,11 @@ export function traceLoop (field: MagnetoField, reach: number, trace: LoopTrace)
   const current = field.current > 0 ? field.current * Math.pow(Math.max(psi, 0), 1 + 1 / field.p) : 0
   const climb = 1 / (POLE_FIELD * Math.sqrt(1 - field.depth))
   const span = Math.PI - 2 * foot
-  // The north half, then the middle on the equator (k = half), half a step past the north half's last point
-  // when the points are even. At each: where the line stands, by Newton's method in w from the line through
-  // the last two points' w, kept inside the bracket where Psi - psi changes sign; then the field there, and the
-  // rate the line turns round the axis, dphi / dtheta = I(psi) / (alpha^2 sin(theta) u^2 d_u Psi), summed by the
-  // trapezoid in theta from the foot. Written out here, in one function: a number handed to or returned by a
-  // call the engine does not fold in is a box it makes each time
+  // The north half, then the middle on the equator (k = half), half a step past the north half's last point when the
+  // points are even. At each: where the line stands, by Newton's method in w from the line through the last two points'
+  // w, kept inside the bracket where Psi - psi changes sign; then the field there and the turn rate, dphi / dtheta =
+  // I(psi) / (alpha^2 sin(theta) u^2 d_u Psi), summed by the trapezoid in theta from the foot. One function: a number
+  // handed to or returned by a call the engine does not fold in is a box it makes each time
   let w = 1
   let before = 1
   let turned = 0
@@ -639,12 +627,11 @@ export function traceLoop (field: MagnetoField, reach: number, trace: LoopTrace)
 }
 
 /**
- * The share of its light a point of a twisted loop sends: a bell in the logarithm of its field over the field
- * that resonates with the surface's light there, whole where they are equal and a tenth where they are 8.6
- * times apart. `strength` is the log of the field over the pole's times light's climb from there (traceLoop),
- * `resonance` the field at the pole over the field that resonates with the surface's light there
- * (resonantField). 1 for `resonance` 0, a line that is no loop's light. The GLSL twin is loopLight
- * (marks_program.ts).
+ * The share of its light a point of a twisted loop sends: a bell in the logarithm of its field over the field that
+ * resonates with the surface's light there, whole where they are equal, a tenth where they are 8.6 times apart.
+ * `strength`: log of the field over the pole's times light's climb from there (traceLoop); `resonance`: the field at
+ * the pole over the resonant field there (resonantField), 0 for a line that is no loop's light, which gives 1. GLSL
+ * twin: loopLight (marks_program.ts)
  */
 export function loopLight (strength: number, resonance: number) {
   if (!(resonance > 0)) return 1

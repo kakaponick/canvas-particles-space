@@ -1,12 +1,12 @@
-// A popular-science film carried by its text: words on black, a definition with a stressed term, a formula,
-// a label on the scene, numbers that are read from the film as it plays, a list that builds.
+// A popular-science film carried by its text: words on black, a definition with a stressed term, a formula, a label on
+// the scene, numbers read from the film as it plays, a list that builds.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/horizon/horizon.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/horizon/horizon.js films/horizon/out/horizon.mp4
 /* global film, set, to, drive, wait, shot, caption, meanwhile */
 film({ seed: 21, preset: 'Schwarzschild', settings: { gridSky: 0.3, blackHoleX: 0.34 } })
 set({ fade: 1 })
 
-// The column of text beside the hole: the text face, lines starting from one edge
+// The column of text beside the hole
 const column = (y, more = {}) => ({ at: [0.72, y], width: 0.44, align: 'left', font: 'noto', size: 0.042, ...more })
 
 shot('question', () => {
@@ -27,8 +27,7 @@ shot('formula', () => {
   wait(6.5)
 })
 
-// The fall: the distance closes, and the scene's own time runs as slow as a far observer sees the faller's
-// clock run, dτ/dt = √(1 − r_s / r)
+// The scene's own time runs as slow as a far observer sees the faller's clock run: dτ/dt = √(1 − r_s / r)
 shot('fall', () => {
   const distance = u => 10 - 8.9 * u
   const pace = u => Math.sqrt(1 - 1 / distance(u))

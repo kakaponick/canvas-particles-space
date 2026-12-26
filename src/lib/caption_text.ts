@@ -1,7 +1,6 @@
-// The words of a film's caption, read once. A caption's text carries a few marks that popular science
-// needs and plain text cannot say: a raised or lowered part (r_{s}, c^{2}), a stressed term (*{event horizon})
-// and a number that is read from the film as it plays (#{cameraZoom:1}). Each mark is a sign and a brace, so
-// text without them, an underscore or an asterisk of its own included, is drawn as it always was.
+// A film caption's text, parsed once. Its marks: r_{s} lowered, c^{2} raised, *{event horizon} stressed,
+// #{cameraZoom:1} a number read from the film as it plays. Each is a sign and a brace, so an underscore or an asterisk
+// of the text's own stays plain.
 import { fail } from './agent_values'
 
 export interface CaptionRun {
@@ -23,7 +22,6 @@ function parseLine (line: string, where: string): CaptionRun[] {
     if (plain !== '') runs.push({ text: plain, shift, accent, value: null })
     plain = ''
   }
-  // Reads up to the brace that closes this part, or to the line's end, and returns where it stopped
   const read = (from: number, shift: CaptionRun['shift'], accent: boolean, inside: boolean): number => {
     let at = from
     while (at < line.length) {
@@ -59,10 +57,8 @@ function parseLine (line: string, where: string): CaptionRun[] {
   return runs
 }
 
-// A caption's lines, each as the runs it is drawn from
 export const parseCaption = (text: string, where: string): CaptionRun[][] => text.split('\n').map(line => parseLine(line, where))
 
-// The letters a caption shows, without its marks; a live number stands as a digit
 export const captionLetters = (lines: CaptionRun[][]) => lines.map(line => line.map(run => run.value ? '0' : run.text).join('')).join('\n')
 
 export const captionKeys = (lines: CaptionRun[][]) => [...new Set(lines.flatMap(line => line.flatMap(run => run.value ? [run.value.key] : [])))]
@@ -72,9 +68,9 @@ export function writeNumber (value: number, digits: number, comma: boolean) {
   return comma ? written.replace('.', ',') : written
 }
 
-// Every character the bundled faces of a caption can draw between them (the display face asked for, then
-// Noto Sans, Noto Sans Math and Noto Sans Symbols), read from the font files' own character maps: Latin,
-// Cyrillic, Greek, mathematics, arrows, the signs of the Sun, the planets and the stars. Hex ranges
+// Hex ranges of every character the bundled faces of a caption (the display face asked for, then Noto Sans, Noto Sans
+// Math and Noto Sans Symbols) can draw between them, read from the font files' character maps: Latin, Cyrillic, Greek,
+// mathematics, arrows, the signs of the Sun, planets and stars
 const COVERED = '20-7e a0-ff 131 152-153 190 1b5 237 2bb-2bc 2c6 2d4-2d5 2da 2dc 300-30c 310-312 315 31a 323 326-327 329 32c-333 338 33a 33f 346 34d ' +
   '370-377 37a-37f 384-38a 38c 38e-3a1 3a3-3e1 3f0-45f 490-491 4b0-4b1 606-60a 60c 627-628 62a-63a 641-64a 660-66c 66e-66f 6a1 6ba 6f0-6f9 1d46 ' +
   '2000-200b 2010 2013-201a 201c-201e 2020-2022 2025-2026 202f 2032-203a 203c 2040 2043-2044 2047 2050 2057 205f 20ac 20d0-20f0 2102 2107 210a-2113 ' +
@@ -93,7 +89,6 @@ const RANGES = COVERED.split(' ').map(range => {
   return [from, to ?? from] as const
 })
 
-// The characters of `text` that no bundled face of a caption holds, each once
 export function strangeLetters (text: string) {
   const strange = new Set<string>()
   for (const letter of text) {

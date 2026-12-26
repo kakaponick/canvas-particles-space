@@ -1,6 +1,6 @@
-// A black hole turns into a white one. Its shadow is black with the grid of its horizon across it, then lights up as
-// the surface of the horizon, the grid dark across the light; the sky behind it stays bent round it by the same lens;
-// and matter leaves the surface instead of falling in. A stand-in: the light is drawn flat, the outflow is a flow.
+// A black hole turns into a white one. Its shadow, black with the horizon's grid across it, lights up as the horizon's
+// surface, the grid dark across the light, and matter leaves it instead of falling in; the same lens bends the sky
+// behind throughout. A stand-in: the light is drawn flat, the outflow is a flow.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/white_hole/white_hole.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/white_hole/white_hole.js films/white_hole/out/white_hole.mp4
 /* global film, set, to, wait, shot, caption */

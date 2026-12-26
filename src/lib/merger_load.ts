@@ -1,7 +1,6 @@
-// The merger's phases (merger_attach.ts, the tables of SEOBNRv5HM's own run), as the page and a film's render read
-// them: a chunk of their own, fetched the first time a second hole is shown, or before a film's first frame, and
-// handed to the scene (scene.setMergerPhases), as a planet's map is. The scene reads no network, and the page's
-// first script carries none of them.
+// Loads merger_attach.ts, a chunk of its own, for the page (the first time a second hole is shown) and a film's render
+// (before its first frame), which hand it to the scene (scene.setMergerPhases) as a planet's map is: the scene reads no
+// network, and the page's first script carries none of the tables.
 
 import type { MergerPhases } from './merger_fits'
 

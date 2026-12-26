@@ -1,6 +1,6 @@
-// The machine's queue for the graphics card (scripts/turn.mjs) as a page: whose job draws now and how long it has left,
-// who waits and when each starts, and who held the card over the last hours. The rented cards stand beside it: each pod
-// that is up, what runs there, and who waits for a place on the shared ones (pod_queue.mjs).
+// The machine's queue for the graphics card (scripts/turn.mjs) as a page: whose job draws now and its time left, who
+// waits and when each starts, who held the card over the last hours; beside it each pod that is up, what runs there,
+// who waits for a place on the shared ones (pod_queue.mjs).
 //
 //   node scripts/queue.mjs [--port 4790]     serves the page at http://127.0.0.1:<port>, which follows the queue
 //   node scripts/queue.mjs up               serves the page in the background, if it is not served yet, from the main
@@ -8,14 +8,13 @@
 //   node scripts/queue.mjs print             the queue, once, as text
 //   node scripts/queue.mjs snapshot <file>   the page as a file that shows this moment
 //
-// It only reads: the turn's files, their processes and the log of the turns given back. It takes no turn, draws nothing
-// and takes no file away, so a file a killed process left is left to the waiters. A served page starts itself again when
-// its own script changes, so a landing shows at once.
-//
-// The operator knows a job by the thread it was started from, so the page says the thread's name, never a process, a
-// branch or a path. The agent that started the job is found up its chain of processes, or by the session the job wrote
-// beside its ticket (turn.mjs), and Claude Code keeps each session's name under its home (sessions/<process>.json).
-// That file goes with the agent, so the names seen are kept in names.json of the logs' folder, for the turns of the past.
+// - It only reads the turn's files, their processes and the log of turns given back: a file a killed process left is
+//   left to the waiters.
+// - A served page restarts itself when its own script changes, so a landing shows at once.
+// - The page names a job by its thread, as the operator knows it: never a process, branch or path.
+// - A job's agent is found up its chain of processes, or by the session the job wrote beside its ticket (turn.mjs).
+//   Claude Code keeps each session's name under its home (sessions/<process>.json), a file that goes with the agent:
+//   names seen are kept in names.json of the logs' folder, for past turns.
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -31,10 +30,10 @@ const run = promisify(execFile)
 const here = path.dirname(fileURLToPath(import.meta.url))
 const DIR = process.env.SPACE_TURN_DIR ?? os.tmpdir()
 const HOURS = 2
-// How many of a job's latest turns its usual length is the median of: few, since a change of the shaders or of the
-// machine's load moves them all
+// A job's usual length is the median of this many latest turns: few, since a change of the shaders or of the machine's
+// load moves them all
 const LATEST = 7
-// How many of them say how long a job that has run past its usual length is still likely to run
+// Latest turns that say how long a job past its usual length is still likely to run
 const LONGER = 60
 const PROCESSES_MS = 5000
 // How often the pods are asked while somebody looks: a question is a connection of its own over the network
@@ -46,13 +45,12 @@ const read = file => { try { return fs.readFileSync(file, 'utf8') } catch { retu
 const list = folder => { try { return fs.readdirSync(path.join(DIR, folder)).sort() } catch { return [] } }
 const firstLine = text => text.split('\n')[0]
 
-// ---- the processes ----
 let processes = new Map()
 let processesAt = 0
-// The numbers looked for and not found: a ticket a killed job left would else ask for a new list at every look
+// Pids looked for and not found: a ticket a killed job left would else ask for a new list at every look
 let missing = new Set()
 let reading = null
-// One list at a time, whoever asks: it takes seconds, beside the jobs that are measured
+// One list at a time, whoever asks: it takes seconds, beside jobs being measured
 async function freshProcesses (pids) {
   if (reading || Date.now() - processesAt > PROCESSES_MS || pids.some(pid => !processes.has(pid) && !missing.has(pid))) {
     reading ??= readProcesses().finally(() => { reading = null })
@@ -76,7 +74,7 @@ async function readProcesses () {
   processesAt = Date.now()
 }
 
-// A process and those that started it, up to the agent, whose own command says nothing of the job
+// Up to the agent, whose own command says nothing of the job
 function chainOf (pid) {
   const chain = []
   const ids = []
@@ -88,7 +86,6 @@ function chainOf (pid) {
   return { chain, ids, agent: null }
 }
 
-// ---- the checkouts ----
 const slashes = text => text.replaceAll('\\\\', '/').replaceAll('\\', '/').replace(/(^|[\s"'=(])\/([a-z])\//gi, (_, before, disk) => `${before}${disk.toUpperCase()}:/`).toLowerCase()
 let checkouts = []
 let checkoutsAt = 0
@@ -103,7 +100,7 @@ function readCheckouts () {
   main = checkouts[0]
   checkouts.sort((a, b) => b.path.length - a.path.length)
 }
-// The checkout a text names; the main one is a part of every other's name, so its path must end there
+// The main checkout's path begins every other's, so a match must end where the name in the text does
 function checkoutIn (text) {
   const flat = slashes(text)
   return checkouts.find(one => {
@@ -112,7 +109,7 @@ function checkoutIn (text) {
   }) ?? null
 }
 
-// The checkout that alone holds the scripts a command names from its own folder: a job of a shell that has ended names no
+// The one checkout that holds the scripts a command names by relative path: a job of a shell that has ended names no
 // checkout and leads to no agent
 const holding = new Map()
 function checkoutHolding (pid, chain) {
@@ -123,8 +120,7 @@ function checkoutHolding (pid, chain) {
   return found
 }
 
-// ---- the threads ----
-// The agents that run now, each by its process: its session's number and its name, from every home of Claude Code here
+// The agents running now, by process, from every home of Claude Code here
 let sessions = new Map()
 function readSessions () {
   sessions = new Map()
@@ -148,7 +144,7 @@ function readSessions () {
 // A checkout is a thread's while one thread alone works in it
 const claim = (claims, checkout, name) => { const key = keyOf(checkout?.path); if (key) claims.set(key, (claims.get(key) ?? new Set()).add(name)) }
 
-// The names seen, by session and by checkout: a turn of the past names both or the checkout alone
+// Names seen: a turn of the past names its session and checkout, or the checkout alone
 const kept = (() => { try { return { sessions: {}, checkouts: {}, ...JSON.parse(fs.readFileSync(NAMES_FILE, 'utf8')) } } catch { return { sessions: {}, checkouts: {} } } })()
 let keptChanged = false
 function keep (kind, key, name) {
@@ -172,8 +168,7 @@ const keyOf = folder => { const flat = slashes(folder ?? ''); return flat && fla
 // A turn that names its session is that session's; its checkout may be another's by now
 const threadOf = (session, folder) => (session ? kept.sessions[session] : kept.checkouts[keyOf(folder)])?.name ?? null
 
-// ---- what a job is, in words ----
-// Each says what it is done for in words its reader has: a name of a script is no answer
+// What a job is done for, in its reader's words: a script's name is no answer
 const NAMES = [
   [/^the presets' stills|^preset_stills/, 'Картинки для пресетов'], [/^film_stills/, 'Обложки роликов'],
   [/render$/, 'Рендер ролика'], [/preview$|stills?\b/, 'Пробные кадры'],
@@ -185,7 +180,6 @@ const NAMES = [
 ]
 const named = key => NAMES.find(([pattern]) => pattern.test(key))?.[1] ?? 'Собственная проверка агента'
 
-// The title of a film, as its folder in the job's checkout gives it
 const titleOf = (film, checkout) => {
   for (const folder of [checkout?.path, main?.path]) {
     const text = folder && read(path.join(folder, 'films', film, 'meta.json'))
@@ -195,9 +189,9 @@ const titleOf = (film, checkout) => {
 }
 
 const SCRIPT = /node(?:\.exe)?["']?\s+\S*scripts[\\/](lab|gates|bench|step_pair|fuzz|film_stills|preset_stills|light|measure)\.mjs["']?\s*(\w*)/
-// The job behind a process: `key`, what the log will call its turn, and what it is, in words
+// `key`: what the log will call its turn; `job`: what it is, in words
 function jobOf (what, chain, checkout) {
-  // A shell's line may name several scripts, so the turn's own word says which of them draws
+  // A shell's line may name several scripts: the turn's own word says which of them draws
   const command = !/^space_|^a job getting ready$/.test(what) ? null : chain.map(one => /space\.mjs["']?\s+(preview|still|render)\s+(.*)/s.exec(one)).find(Boolean)
   if (command) {
     const [, word, rest] = command
@@ -211,10 +205,9 @@ function jobOf (what, chain, checkout) {
 }
 const READYING = 'a job getting ready'
 
-// ---- the state ----
 const median = values => { const sorted = [...values].sort((a, b) => a - b); return sorted.length ? sorted[Math.floor(sorted.length / 2)] : null }
 
-// The turns of the last days, read again only when the log grew
+// Read again only when the log grew
 let turns = { size: -1, log: [] }
 function readTurns () {
   let size = 0
@@ -222,12 +215,12 @@ function readTurns () {
   if (size !== turns.size) turns = { size, log: readLog('turns.jsonl', Date.now() - NAMES_KEPT_MS).filter(one => one.kind !== 'ready') }
   return turns.log
 }
-// The look before this one, and what it says of the holder: one that follows another began after the look that still saw
-// the other, so a killed one's minutes are not the next one's
+// `looked`: the last look. `held.after`: the last look that still saw the previous holder; this one began after it, so
+// a killed one's minutes are not counted to this one
 let looked = 0
 let held = { pid: null, after: 0 }
 
-// What a pod is given that draws nothing, so the card's queue here never names it
+// Pod jobs that draw nothing, which the card's queue here therefore never names
 const COUNTS = [[/^node \S*laws\.mjs/, 'Проверка законов'], [/^pnpm test/, 'Проверка законов'], [/^pnpm lint/, 'Проверка кода'], [/^pnpm build/, 'Сборка страницы'], [/^python/, 'Расчёт']]
 // What each pod said of itself last, and when they were asked
 let pods = { at: 0, told: new Map() }
@@ -239,7 +232,7 @@ function askPods () {
   }
   return askingPods
 }
-// The rented cards as the page shows them. `answers` is null before a pod was heard, false when it did not answer
+// `answers`: null before a pod was heard, false when it did not answer
 function podsNow (now) {
   const whose = (session, folder, words) => {
     const line = (words ?? []).join(' ')
@@ -260,7 +253,7 @@ function podsNow (now) {
 const files = [fileURLToPath(import.meta.url), path.join(here, 'queue_page.html'), path.join(here, 'turn.mjs'), path.join(here, 'pod_queue.mjs')]
 const changed = file => { try { return fs.statSync(file).mtimeMs } catch { return 0 } }
 
-// `whole` waits for the pods' answers, which a page that asks each second gets at a later look
+// `whole` waits for the pods' answers; a page that asks each second gets them at a later look
 export async function state (whole = false) {
   const asked = askPods()
   if (whole) await asked
@@ -273,7 +266,7 @@ export async function state (whole = false) {
   })
   const before = ask()
   await freshProcesses([...before.tickets.map(one => one.pid), ...(before.holder ? [parseInt(before.holder)] : [])])
-  // The list took a while, so the moment is read from here on, all at once
+  // The list took seconds: the moment is read from here on, all at once
   const now = Date.now()
   const { holder, tickets } = ask()
   readCheckouts()
@@ -308,8 +301,9 @@ export async function state (whole = false) {
   let running = null
   if (holder && processes.has(parseInt(holder))) {
     const [pid, ...words] = firstLine(holder).split(' ')
-    // The turn's file is made as the turn is taken, and its beat moves its other times. Windows gives a file made within
-    // seconds of another of its name going the birth of that one, so the turn began no earlier than the last was given back
+    // The turn's file is made as the turn is taken; its beat moves the file's other times. NTFS tunneling gives a file
+    // made seconds after one of its name went that one's birth time, so the turn began no earlier than the last was
+    // given back
     const given = log.reduce((last, one) => Math.max(last, Date.parse(one.given)), 0)
     let since = now
     try { since = Math.max(given, fs.statSync(path.join(DIR, 'space-chrome-turn')).birthtimeMs) } catch { /* given back this moment */ }
@@ -324,7 +318,6 @@ export async function state (whole = false) {
     const left = over ? median((lengths[key] ?? all).slice(-LONGER).filter(length => length > runs).map(length => length - runs)) : usual(key) - runs
     running = { pid: +pid, thread, job, since, left, usual: usual(key), over: over && runs > 1.5 * usual(key) && runs - usual(key) > 60 }
   }
-  // Each starts when what is left of the one that draws and the usual length of each before it have passed
   let starts = running?.left ?? 0
   const queue = tickets.filter(one => processes.has(one.pid)).map(one => {
     const { thread, job, key } = seen(one.pid, one.what)
@@ -341,7 +334,6 @@ export async function state (whole = false) {
   saveKept()
   looked = now
 
-  // Whose the card was over the hours, the longest first, and how long nobody's
   const spent = new Map()
   for (const { thread, since, until = now } of [...past, ...(running ? [running] : [])]) spent.set(thread, (spent.get(thread) ?? 0) + (until - Math.max(from, since)) / 1000)
   const threads = [...spent].map(([thread, seconds]) => ({ thread, seconds })).sort((a, b) => b.seconds - a.seconds)
@@ -349,7 +341,6 @@ export async function state (whole = false) {
   return { now, page: changed(files[1]), hours: HOURS, running, queue, past, threads, free, rented }
 }
 
-// ---- ways to look ----
 const page = shot => fs.readFileSync(files[1], 'utf8').replace('/*SNAPSHOT*/null', () => shot ? JSON.stringify(shot).replaceAll('<', '\\u003c') : 'null')
 
 const minutes = seconds => seconds < 60 ? 'меньше минуты' : `${Math.round(seconds / 60)} мин`
@@ -370,7 +361,7 @@ function serve (port) {
   const server = http.createServer(async (request, response) => {
     // A page that asks each second would hold its connection, and the port, for good
     if (closing) response.setHeader('connection', 'close')
-    // Only a page of this address may ask: another site's name pointed at this machine is refused
+    // Refuses DNS rebinding: only a page of this address may ask
     if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(request.headers.host ?? '')) { response.writeHead(403).end(); return }
     const font = /^\/fonts\/([\w-]+\.woff2)$/.exec(request.url)?.[1]
     try {
@@ -395,8 +386,8 @@ function serve (port) {
   })
   server.listen(port, '127.0.0.1', () => console.log(`http://127.0.0.1:${port}`))
 
-  // Its own text changed (a landing, an edit) and stood through two looks, so no half of it is still to come: once the new
-  // one prints the queue, it takes this one's place
+  // A changed script (a landing, an edit) must stand through two looks, so no half of it is still to come, and print
+  // the queue before it takes this one's place
   const stamp = () => [files[0], files[2], files[3]].map(changed).join(' ')
   let tried = stamp()
   let seen = tried
@@ -417,7 +408,6 @@ function serve (port) {
   }, 5000)
 }
 
-// Whether the page is served at the port already
 const served = port => fetch(`http://127.0.0.1:${port}/state`, { signal: AbortSignal.timeout(10000) }).then(async answer => answer.ok && 'queue' in await answer.json(), () => false)
 async function up (port) {
   if (!await served(port)) {

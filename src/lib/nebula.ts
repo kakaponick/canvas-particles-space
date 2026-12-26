@@ -1,97 +1,91 @@
-// A nebula by the laws of a real one: turbulent gas, dust mixed into it, and the hot stars inside that light both.
-// It lies round the camera in two shells of space, the near clouds and the far (Depth times as far away), each
-// marched once along every direction of the sky into a cube map (nebula_map.ts), so a frame reads two texels.
+// A nebula: turbulent gas, dust mixed into it, and the hot stars inside that light both, in two shells round the
+// camera, the near clouds and the far (Depth times as far away), each marched once along every direction of the sky
+// into a cube map (nebula_map.ts), so a frame reads two texels.
 //
-// - The gas's density is lognormal, as supersonic turbulence leaves it: its logarithm is a Gaussian field whose
-//   width is the turbulence's Mach number's (gasWidth) and whose spectrum is Kolmogorov's (Roughness), part of it
-//   gathered into the sheets shocks leave (Filaments).
-// - A star ionises the gas out to where its photons are spent on the recombinations between, the integral of
-//   n^2 r^2 along each way from it (Stromgren 1939), so a dense clump stops them and stands dark, its shadow behind
-//   it, with a bright rim. The ionised gas shines as n^2: hydrogen's lines throughout, oxygen's [O III] where the
-//   hard photons last.
-// - Dust goes with the gas. It dims what lies behind it by the extinction curve of the Milky Way (dustDims), blue
-//   more than red, and scatters the stars' light toward the camera.
-//
-// What a map holds, a texel: hydrogen's light, oxygen's light, the starlight the dust scatters (the lighting stars
-// themselves among it), each as it leaves the shell toward the camera, and the dust's optical depth through the
-// shell in the green (V). Colours and brightness are laid over it by the composite, so they move no map.
-//
-// Lengths are in the shell's own distance from the camera, 1; L is a cloud's size in them, Cloud Size's angle.
+// - The gas's density is lognormal, as supersonic turbulence leaves it: its logarithm is a Gaussian field with the
+//   width of the turbulence's Mach number (gasWidth) and Kolmogorov's spectrum (Roughness), part of it gathered into
+//   the sheets shocks leave (Filaments).
+// - A star ionises the gas out to where its photons are spent on the recombinations between, the integral of n^2 r^2
+//   along each way from it (Stromgren 1939): a dense clump stops them and stands dark, its shadow behind it, with a
+//   bright rim. The ionised gas shines as n^2: hydrogen's lines throughout, [O III] where the hard photons last.
+// - Dust goes with the gas. It dims what lies behind by the Milky Way's extinction curve (dustDims), blue more than
+//   red, and scatters the stars' light toward the camera.
+// - A map's texel: hydrogen's light, oxygen's light, the starlight the dust scatters (the lighting stars among it),
+//   each as it leaves the shell toward the camera, and the dust's optical depth through the shell in the green (V). The
+//   composite lays colours and brightness over it, so they move no map.
+// - Lengths are in the shell's own distance from the camera, 1; L is a cloud's size in them, Cloud Size's angle.
 
 import { declareRows, type UniformRows } from './uniform_rows'
 
-// The share of a density contrast a halving of its size leaves, in Kolmogorov's turbulence: a spectrum of k^(-11/3)
-// in space holds an amplitude of k^(-1/3) in each octave
+// Kolmogorov: a spectrum of k^(-11/3) in space holds an amplitude of k^(-1/3) in each octave, so halving a size keeps
+// this share of the contrast
 export const KOLMOGOROV_KEPT = 2 ** (-1 / 3)
 
-// The width of the logarithm of the density at a Mach number: sigma^2 = ln(1 + b^2 M^2), with b = 0.4 for a
-// turbulence stirred both ways, along and across (Federrath, Klessen and Schmidt 2008)
+// The width of the log density at a Mach number: sigma^2 = ln(1 + b^2 M^2), b = 0.4 for mixed forcing, solenoidal and
+// compressive (Federrath, Klessen and Schmidt 2008)
 export const TURBULENT_FORCING = 0.4
 export const gasWidth = (mach: number) => Math.sqrt(Math.log(1 + (TURBULENT_FORCING * mach) ** 2))
 
-// How much the Milky Way's dust dims light of a wavelength (nanometres), as a multiple of how much it dims the
-// green (V): Cardelli, Clayton and Mathis (1989) at R_V = 3.1, their optical curve (303 to 909 nm)
+// Milky Way dust's extinction at a wavelength (nanometres) over that at V: Cardelli, Clayton and Mathis (1989) at R_V =
+// 3.1, their optical curve (303 to 909 nm)
 export function dustDims (nanometres: number) {
   const y = 1000 / nanometres - 1.82
   const a = 1 + y * (0.17699 + y * (-0.50447 + y * (-0.02427 + y * (0.72085 + y * (0.01979 + y * (-0.77530 + y * 0.32999))))))
   const b = y * (1.41338 + y * (2.28305 + y * (1.07233 + y * (-5.38434 + y * (-0.62251 + y * (5.30260 + y * -2.09002))))))
   return a + b / 3.1
 }
-// The wavelengths, nanometres, of hydrogen's red line (H-alpha) and oxygen's green one ([O III])
+// nm: H-alpha and [O III]
 export const HYDROGEN_LINE = 656.3
 export const OXYGEN_LINE = 500.7
-// Hydrogen's red line (H-alpha), oxygen's green one ([O III]) and the blue a hot star's scattered light is brightest
-// in: how much dust dims each of a map's three lights; and a screen's red, green and blue primaries, by which it
-// dims the stars behind
+// dustDims of a map's three lights (the two lines, and the blue a hot star's scattered light is brightest in) and of a
+// screen's red, green and blue primaries, which dim the stars behind
 export const LINES_DIMMED = [dustDims(HYDROGEN_LINE), dustDims(OXYGEN_LINE), dustDims(440)] as const
 export const SCREEN_DIMMED = [dustDims(612), dustDims(549), dustDims(464)] as const
 
-// How far forward dust throws the light it scatters, the mean cosine of the turn (Draine 2003, the green)
+// Dust's mean cosine of scattering in the green (Draine 2003)
 export const DUST_FORWARD = 0.54
-// The power of the neutral gas's density the ionised gas keeps: at some 10 000 K its turbulence is hardly faster than
-// its sound, so its contrasts are smoothed
+// Ionised density goes as the neutral to this power: at some 10 000 K the turbulence is hardly faster than sound, so
+// contrasts are smoothed
 const IONISED_KEEPS = 0.6
-// The share of its dust ionised gas keeps, the hot star's light having driven out or broken the rest
+// The share of its dust ionised gas keeps: the hot star's light drives out or breaks the rest
 const IONISED_DUST = 0.3
-// The share of a star's photons spent where its light still holds oxygen twice ionised (over 35.1 eV): the inner half
-// of a hot star's reach, as in the Rosette
+// The share of a star's photons spent where oxygen is still twice ionised (over 35.1 eV): the inner half of a hot
+// star's reach, as in the Rosette
 export const HARD_PHOTONS = 0.15
-// Oxygen's green line against hydrogen's red where both shine, and how much of that red it takes away: 500.7 nm lies
-// outside a screen's colours, whose sum for it (CIE 1931) takes 0.995 of red to 1 of green, and Nebula Oxygen Color
-// holds 0.69 of green
+// [O III] over H-alpha where both shine, and the share of that red it takes away: 500.7 nm lies outside a screen's
+// colours, whose sum for it (CIE 1931) takes 0.995 of red to 1 of green, and Nebula Oxygen Color holds 0.69 of green
 const OXYGEN_SHINES = 1.1
 const OXYGEN_HIDES = 0.75
-// How near a star the light on the dust still grows, clouds squared: nearer, a real star's glare hides it
+// Clouds squared: nearer a star the light on the dust stops growing, hidden in a real star's glare
 const GLARE = 0.2
 
-// Simplifications (the operator's standing word, 09.12.2026, taken 23.12.2026), each with what it leaves out, where it
-// parts from nature and what nature's law costs:
-// - A star's photons are counted together, HARD_PHOTONS cutting off its oxygen. Every star is as hot as the next so: no
+// Simplifications (the operator's standing word, 09.12.2026, taken 23.12.2026):
+// - A star's photons are counted together, HARD_PHOTONS cutting off its oxygen, so every star is as hot as the next: no
 //   nebula of cool stars all red, none of a white dwarf all teal, but by the colours. Each energy followed on its own
 //   takes a march of the stars' maps for each, some eight times their laying.
 // - Light is scattered once. Clouds deeper than Dust 5 stand darker inside than nature's; following it on is a march
 //   from every step to every side, hundreds of times the maps' laying.
 // - The dust between a star and a place is held as two depths along each way (nebulaReach), true for even gas: a clump
 //   past the second casts no shadow of its own. A depth for each step takes a map in three dimensions a star.
-// - The maps hold what a ray meets to its end, so all of the sky's stars lie behind the nebula. Some before it take
-//   the dust's depth read at each star's own distance, a third texture and a read a star.
+// - The maps hold what a ray meets to its end, so all of the sky's stars lie behind the nebula. Some before it take the
+//   dust's depth read at each star's own distance, a third texture and a read a star.
 
 // The most stars that light a shell, and the most of them a ray or a star's own map meets: the loops stop there
 // (frame time); scripts/laws/nebula.mjs holds that no ray meets more
 export const NEBULA_STARS = 96
 export const NEBULA_NEAR = 32
-// The clouds a star's own is wide each way on the average, Lit Share 1: one lighting star to a patch of sky this many
-// clouds square
+// Lit Share 1: one lighting star to a patch of sky this many clouds square
 const STAR_APART = 2.6
-// The fewest lighting stars of a shell, Lit Share 1: inside one cloud as wide as the sky stands a cluster of them
+// The fewest lighting stars of a shell at Lit Share 1: a cloud as wide as the sky holds a cluster
 const STARS_LEAST = 6
-// Clouds out from a star its reach is followed, at Star Reach and at the least, past which it has died away
+// A star's light is followed to REACH_FOLLOWED times Star Reach, at least REACH_LEAST, clouds: past that it has died
+// away
 const REACH_FOLLOWED = 2.2
 const REACH_LEAST = 2
-// Clouds out from a star the gas gathers round it, past which nothing of it is left (e^(-0.8 r^2) there is under a thousandth)
+// Clouds from a star past which its gathered gas is nothing: e^(-0.8 r^2) is under a thousandth there
 const GATHERED = 3
 
-// Every number the maps are laid from, by name: those of a shell the two passes take (rows of uniforms)
+// Every number the maps are laid from
 export const NEBULA_ROWS = {
   // A cloud's size L, the shell's nearest and farthest gas, and where in the noise it lies
   nebulaCloud: ['size', 'near', 'far', 'seed'],
@@ -115,7 +109,7 @@ export const NEBULA_LAID = [
 ] as const
 export type NebulaLaid = Readonly<Record<typeof NEBULA_LAID[number], number>>
 
-// A shell as its passes are handed it: its numbers and its stars, each its place and its light
+// A shell as its passes take it; stars: 4 floats each, place and light
 export interface NebulaShell {
   size: number
   near: number
@@ -128,13 +122,13 @@ export interface NebulaShell {
 export const createNebulaShell = (): NebulaShell => ({ size: 1, near: 0, far: 2, seed: 0, followed: 1, count: 0, stars: new Float32Array(4 * NEBULA_STARS) })
 
 const fract = (x: number) => x - Math.floor(x)
-// The steps of a sequence that spreads points evenly however many are taken (Roberts's R2, of the plastic number)
+// The plastic number: steps of Roberts's R2 sequence, which spreads points evenly however many are taken
 const PLASTIC = 1.324717957244746
 
-// Lays shell `which` (0 the near one, 1 the far) for `laid`: the far clouds are as large as the near ones and Depth times
-// as far, so they look that much smaller. Its lighting stars are spread evenly over the sky, one to STAR_APART
-// clouds each way at Lit Share 1, the last by the share of one it stands for, so none appears at once; few are
-// bright and most are faint, as stars are born
+// Lays shell `which` (0 near, 1 far) for `laid`. The far clouds are as large as the near and Depth times as far, so
+// they look that much smaller. Lighting stars are spread evenly over the sky, one to STAR_APART clouds each way at Lit
+// Share 1, the last by the share of one it stands for, so none appears at once; few are bright and most faint, as stars
+// are born.
 export function layNebulaShell (shell: NebulaShell, laid: NebulaLaid, which: number) {
   const size = laid.nebulaSize * Math.PI / 180 / (which > 0 ? Math.max(laid.nebulaDepth, 1) : 1)
   shell.size = size
@@ -157,15 +151,15 @@ export function layNebulaShell (shell: NebulaShell, laid: NebulaLaid, which: num
   }
 }
 
-// Texels across a face of a cube, a quarter turn of the sky: some two CSS pixels each in the middle of a 1080p frame.
-// Twice as many would take four times the memory (128 MB for both cubes now) and four times the laying
+// Texels across a cube face, a quarter turn of the sky: some two CSS pixels each mid-frame at 1080p. Twice as many take
+// four times the memory (128 MB for both cubes now) and four times the laying.
 export const NEBULA_FACE = 1024
-// The most places the card reads along the longer side of the sky a pixel takes in. A lens draws the sky out thin, so a pixel
-// beside a hole takes in a strip of it, many times longer than wide: read as a square it is a blur or a stitch of specks
+// The most samples along the long side of a pixel's footprint on the sky: beside a hole the lens draws it into a strip,
+// which read as a square is a blur or a stitch of specks
 export const STRIP_READS = 16
 
-// The layers of noise a map `texel` radians fine shows of clouds of `size`: each 2.03 times finer than the last from half
-// a cloud down to two texels, the last by its share, so a map drawn coarse is the fine one blurred
+// Noise layers a map of `texel` radians shows of clouds of `size`: from half a cloud, each NEBULA_FINER times finer,
+// down to two texels, the last by its share, so a coarse map is the fine one blurred
 export const NEBULA_FINER = 2.03
 export const NEBULA_LAYERS = 9
 export const nebulaLayers = (size: number, texel: number) =>
@@ -184,7 +178,6 @@ const number = (value: number) => {
   return /[.e]/.test(text) ? text : `${text}.0`
 }
 
-// What both passes share: the noise, the gas and the stars near a ray
 const NEBULA_COMMON_GLSL = `#version 300 es
   precision highp float;
   precision highp int;
@@ -193,8 +186,8 @@ ${declareRows(NEBULA_ROWS)}
   uniform vec4 u_nebulaStar[${NEBULA_STARS}];
   out vec4 laid;
 
-  // A corner's own direction of the noise, by its whole numbers alone (Jarzynski and Olano 2020, pcg3d), so every card
-  // draws the same clouds
+  // A noise corner's gradient, hashed from integers alone (pcg3d, Jarzynski and Olano 2020), so every card draws the
+  // same clouds
   vec3 nebulaCorner (ivec3 cell) {
     uvec3 v = uvec3(cell) * 1664525u + 1013904223u;
     v.x += v.y * v.z;
@@ -207,7 +200,7 @@ ${declareRows(NEBULA_ROWS)}
     return vec3(v) * ${number(2 / 4294967295)} - 1.0;
   }
 
-  // Gradient noise of a place in space, of mean 0 and width 1 (its own width, one over 5.2371, taken out)
+  // Gradient noise of mean 0 and width 1: 5.2371 is one over its raw width
   float nebulaNoise (vec3 p) {
     vec3 cell = floor(p);
     vec3 f = p - cell;
@@ -225,8 +218,8 @@ ${declareRows(NEBULA_ROWS)}
     return vec3(-0.8 * p.y - 0.6 * p.z, 0.8 * p.x + 0.36 * p.y - 0.48 * p.z, 0.6 * p.x - 0.48 * p.y + 0.64 * p.z);
   }
 
-  // The stars a stretch of a ray can meet, by their numbers: those within "most" clouds of it, whose light or whose gas
-  // may reach it, found once before its march
+  // The stars within "most" clouds of a stretch of ray, whose light or gas may reach it, into met: once before its
+  // march
   float met[${NEBULA_NEAR}];
   int metCount;
   void nebulaMeet (vec3 from, vec3 way, float first, float last, float most) {
@@ -242,9 +235,9 @@ ${declareRows(NEBULA_ROWS)}
     }
   }
 
-  // The logarithm of the density's swing at a place, a Gaussian field of mean 0 and width 1: layers of noise, each finer
-  // and by u_nebulaGas_kept fainter, those past the first partly folded into the thin sheets that shocks press gas
-  // into (e^(-2|v|) of a noise v, by its own mean and width)
+  // The log density's swing at a place, Gaussian of mean 0 and width 1: layers of noise, each finer and
+  // u_nebulaGas_kept fainter, those past the first partly folded into the thin sheets shocks press gas into (e^(-2|v|)
+  // of a noise v, by its own mean and width)
   float nebulaSwing (vec3 x, float layers) {
     vec3 p = 2.0 * x / u_nebulaCloud_size + 91.0 + u_nebulaCloud_seed;
     float sum = 0.0;
@@ -261,8 +254,8 @@ ${declareRows(NEBULA_ROWS)}
     return sum * u_nebulaGas_norm;
   }
 
-  // The gas's density at a place, 1 on the average inside a cloud. The clouds gather round the stars born of them, thin out
-  // past them without an edge, and end inside the shell; each star has blown its own hollow
+  // Gas density, 1 on the average inside a cloud. The clouds gather round the stars born of them, thin out past them
+  // without an edge and end inside the shell; each star has blown its own hollow.
   float nebulaGas (vec3 x, float layers) {
     float r = length(x);
     float rim = 0.35 * (u_nebulaCloud_far - u_nebulaCloud_near);
@@ -281,21 +274,19 @@ ${declareRows(NEBULA_ROWS)}
     vec3 q = 0.5 * x / u_nebulaCloud_size + 37.0 + u_nebulaCloud_seed;
     float thick = 0.8 * nebulaNoise(q) + 0.45 * nebulaNoise(nebulaTurned(q) * ${number(NEBULA_FINER)} + 5.1) + 2.2 * gathered;
     float cloud = inside * hollow / sqrt(1.0 + exp(min(4.0 * (u_nebulaDraw_level + 1.1 - thick), 40.0)));
-    // The haze ends where it is 0.004 of a cloud, thinning out to nothing there
+    // 0.004 taken off, so the haze thins to nothing where it is cut
     if (cloud <= 0.004) return 0.0;
     return (cloud - 0.004) * exp(u_nebulaGas_width * nebulaSwing(x, layers) - 0.5 * u_nebulaGas_width * u_nebulaGas_width);
   }
 
-  // The square of the ionised gas's density, which its light and its recombinations go by, for the neutral gas's density
-  // n there, over its mean
+  // The ionised gas's density squared, which its light and recombinations go by, over its mean; n is the neutral gas's
   float nebulaPairs (float n) {
     return pow(n, ${number(2 * IONISED_KEEPS)}) * exp(-${number(IONISED_KEEPS * (2 * IONISED_KEEPS - 1))} * u_nebulaGas_width * u_nebulaGas_width);
   }
 `
 
-// A star's own map: how far its light goes each way, in clouds, an octahedron's faces unfolded to a square with a texel
-// round it. Where its hard photons are spent, where the ionising ones are, and where dust has dimmed its light to
-// e^-0.7 and to e^-2.5
+// A star's map: how far its light goes each way, clouds, on an unfolded octahedron with a texel round it. x: where its
+// hard photons are spent; y: the ionising ones; z, w: where dust has dimmed its light to e^-0.7 and e^-2.5.
 export const nebulaReachFragmentShaderSource = NEBULA_COMMON_GLSL + `
   // The direction of a place on the unfolded octahedron, -1..1 each way, or past an edge the one it folds to
   vec3 nebulaUnfolded (vec2 p) {
@@ -306,9 +297,9 @@ export const nebulaReachFragmentShaderSource = NEBULA_COMMON_GLSL + `
     return normalize(way);
   }
 
-  // How far the light of the star at "from", "light" of a full one's, goes along "way", clouds. The photons it sends
-  // into a cone are spent on the recombinations in it, the integral of n^2 r^2: a full star's go
-  // u_nebulaLight_reach clouds through gas of the mean density
+  // How far, clouds, the light of the star at "from" ("light" of a full one's) goes along "way": where the
+  // recombinations, the integral of n^2 r^2, spend its photons; a full star's go u_nebulaLight_reach clouds through gas
+  // of the mean density
   vec4 nebulaReach (vec3 from, vec3 way, float light, float steps) {
     float most = u_nebulaStars_followed;
     vec4 ends = vec4(most);
@@ -371,8 +362,7 @@ export const nebulaSkyFragmentShaderSource = NEBULA_COMMON_GLSL + `
     return textureLod(u_nebulaReachMaps, vec3(texel / vec2(textureSize(u_nebulaReachMaps, 0).xy), u_nebulaStars_layer + i), 0.0);
   }
 
-  // The share of the light coming "along" (the cosine of its turn) that dust scatters to a square radian, times 4 pi: 1
-  // on the average (Henyey and Greenstein 1941)
+  // Henyey and Greenstein's phase function (1941) times 4 pi, so 1 on the average; "along" is the cosine of the turn
   float dustScatters (float along) {
     const float g = ${number(DUST_FORWARD)};
     return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * along, 1.5);
@@ -398,10 +388,10 @@ export const nebulaSkyFragmentShaderSource = NEBULA_COMMON_GLSL + `
       for (int j = 0; j < metCount; j++) {
         vec4 star = u_nebulaStar[int(met[j])];
         float away = length(star.xyz);
-        // The star itself, where the ray passes it: a point the map's texel spreads, its light the same in a coarse map as in
-        // the finest, with the glow round it, as wide in both
+        // The star itself, where the ray passes it: a point the map's texel spreads, as bright in a coarse map as in
+        // the finest, with a glow as wide in both
         if (t - away <= 0.5 * dt && t - away > -0.5 * dt) {
-          // gone two clouds out, before the ray's list of its stars ends
+          // The glow is gone two clouds out, before the ray's list of its stars ends
           vec3 off = way - star.xyz / away;
           float square = dot(off, off) / (u_nebulaDraw_texel * u_nebulaDraw_texel);
           float finest = ${number(Math.PI / 2 / NEBULA_FACE)} / u_nebulaDraw_texel;

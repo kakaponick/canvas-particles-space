@@ -1,40 +1,39 @@
-// A spiral galaxy, the Milky Way by its defaults, as a body of the scene: its stars, gas and dust in closed form, seen
-// from wherever the scene's camera stands. galaxy_shaders.ts holds its programs, galaxy_pass.ts draws them.
+// A spiral galaxy, the Milky Way by its defaults, as a body of the scene: stars, gas and dust in closed form, seen from
+// wherever the camera stands. galaxy_shaders.ts holds its programs, galaxy_pass.ts draws them.
+// - old stars: a disc with no edge that dies away by e every 3.3 kpc, a bulge and a bar (Gaussians, whose light along a
+//   ray is exact), a thin halo
+// - arms: a density wave, a pattern turning as one that stars and gas pass through; the gas meeting its crest is
+//   pressed into a lane of dust, and the stars made there light the arm past it, blue while young
+// - gas: turbulent by the nebula's law (nebula.ts): the log of its density a Gaussian field as wide as its Mach number
+//   says (gasWidth), each halving of size keeping Roughness of the contrast, Filaments of it in sheets. The disc turns
+//   at one speed at every radius past its core, shearing each cloud from birth to end into spurs and feathers; clouds
+//   are born and die, so the arms never wind up
+// - dust: dims what lies behind by the nebula's extinction (dustDims) and scatters the disc's light forward. The light
+//   of its very middle, and of a flash there, comes to each place through the dust between: visible light goes out
+//   along the plane, a hard X-ray crosses it
 //
-// - Its old stars are a disc that dies away by e every 3.3 kpc, a bulge and a bar (Gaussians whose light along a ray is
-//   exact), and a thin halo. The disc has no edge.
-// - Its arms are a density wave: a pattern that turns as one, which the stars and the gas pass through. The gas meets
-//   its crest and is pressed into a lane of dust; the stars made there light the arm past it, blue while they are young.
-// - Its gas is turbulent by the nebula's law (nebula.ts): the logarithm of its density a Gaussian field as wide as its
-//   Mach number says (gasWidth), each halving of size keeping Roughness of the contrast, Filaments of it in sheets. The
-//   disc turns at the same speed at every radius past its core, so it shears each cloud from its birth to its end: that
-//   makes the spurs and feathers. Clouds are born and die, so the arms never wind up.
-// - Its dust dims what lies behind it by the nebula's extinction (dustDims) and scatters the light of the disc forward. The
-//   light of its very middle, and of a flash there, comes to each place through the dust between: visible light goes out
-//   along the plane, a hard X-ray crosses it.
-//
-// Simplifications, taken as recommended by the operator's standing word (09.12.2026), each with what it leaves out, where
-// it stops holding and what nature's law would cost, by estimate:
-// - Its matter is set down, not moved: a pattern of arms that keeps its shape and its strength, clouds that are born,
-//   sheared and gone. Over some 1 000 million years a galaxy's arms fade and are made anew, and one that meets another is
-//   torn by its tide. A disc of a million bodies under their own gravity: some 10 ms a step on the card.
-// - The light its dust scatters is taken as the disc's own at that place, coming from the middle, scattered once. It is off
-//   where a dense cloud stands between the two (a lane's far side is too bright by up to its scattered share, a fifth of
-//   the light). Each place lit by the whole disc: a march of its own for each of some thirty directions, 100 ms a frame.
-// - The front's gas shines by the square of its density at once and fades with the way, where nature's fades with the time
-//   its atoms take to recombine, the denser the sooner. It matters where a film measures a cloud's fading by the clock.
-//   A memory of each place's ionized share: a map of its own, a pass a frame.
-// - Its gas finer than 15 parsecs lies on the plane itself and, from the side, on upright sheets three kiloparsecs apart,
-//   not through the depth of the disc. It is off for a camera within some hundred parsecs of the plane, where a thread before
-//   another would slide past it, and from 78 degrees off the pole, where the clouds that break a lane up are its sheet's and
-//   not its own: as the camera sinks they slide along it, and from 87 to 89 the sheets take the lanes' place. The gas as a
-//   volume, its eight folds of noise worked out at every step: some 30 ms a frame.
-// - The knots of hydrogen the rays draw stand still in the wave's frame for their 14 million years, where nature's go round
-//   with the gas. It is off where a film watches one: at 4 kiloparsecs the matter moves some 1.2 past a knot in its life.
-//   Knots carried round: a rotation a generation at each pixel, no further read.
-// - That finer gas is drawn to photographs, not by the turbulence's law: Roughness moves its web alone, Turbulence and
-//   Filaments nothing of it. It is off where a film turns those two to change its finest threads. The threads of a shocked
-//   gas solved for: a sheet of it a hundred cells deep, minutes on the card before the first frame.
+// Simplifications, taken as recommended by the operator's standing word (09.12.2026), each with what it leaves out,
+// where it stops holding and what nature's law would cost, by estimate:
+// - its matter is set down, not moved: arms that keep their shape and strength, clouds born, sheared and gone. Over
+//   some 1 000 million years a galaxy's arms fade and are made anew, and one that meets another is torn by its tide. A
+//   disc of a million bodies under their own gravity: some 10 ms a step on the card
+// - the light its dust scatters is the disc's own at that place, coming from the middle, scattered once. Off where a
+//   dense cloud stands between the two (a lane's far side is too bright by up to its scattered share, a fifth of the
+//   light). Each place lit by the whole disc: a march of its own for each of some thirty directions, 100 ms a frame
+// - the front's gas shines by the square of its density at once and fades with the way, where nature's fades with the
+//   time its atoms take to recombine, the denser the sooner. It matters where a film measures a cloud's fading by the
+//   clock. A memory of each place's ionized share: a map of its own, a pass a frame
+// - gas finer than 15 parsecs lies on the plane itself and, from the side, on upright sheets 3 kpc apart, not through
+//   the disc's depth. Off for a camera within some hundred parsecs of the plane, where a thread before another would
+//   slide past it, and from 78 degrees off the pole, where the clouds that break a lane up are its sheet's and not its
+//   own: as the camera sinks they slide along it, and from 87 to 89 the sheets take the lanes' place. The gas as a
+//   volume, its eight folds of noise at every step: some 30 ms a frame
+// - the knots of hydrogen the rays draw stand still in the wave's frame for their 14 million years, where nature's go
+//   round with the gas. Off where a film watches one: at 4 kiloparsecs the matter moves some 1.2 past a knot in its
+//   life. Knots carried round: a rotation a generation at each pixel, no further read
+// - that finer gas is drawn to photographs, not by the turbulence's law: Roughness moves its web alone, Turbulence and
+//   Filaments nothing of it. Off where a film turns those two to change its finest threads. The threads of a shocked
+//   gas solved for: a sheet of it a hundred cells deep, minutes on the card before the first frame
 //
 // Lengths are kiloparsecs, times millions of years.
 
@@ -43,18 +42,17 @@ import { createSceneColor, readSceneColor, type SceneColor } from './scene_color
 import type { SimulationSettings } from './simulation_presets'
 import { DEGREE, KPC_MYR_PER_KM_S, KPC_PER_KLY } from './units'
 
-/** The Milky Way's disc across, kiloparsecs, which Galaxy Size gives on the screen (Rix and Bovy 2013: some 30) */
+/** The Milky Way's disc across, kiloparsecs (Rix and Bovy 2013: some 30), which Galaxy Size gives on the screen */
 export const GALAXY_ACROSS = 30
 /** Its turn: 220 km/s in kiloparsecs a million years, the core within which it falls off, the arms' corotation */
 export const GALAXY_SPEED = 220 * KPC_MYR_PER_KM_S
 export const GALAXY_CORE = 2.6
 export const GALAXY_COROTATION = 8.5
-/** How fast its matter turns at `r` kiloparsecs, radians a million years: flat past the core. Mirrored in GLSL: turning in galaxy_shaders.ts */
+/** Radians a million years at `r` kiloparsecs: flat past the core. Mirrored in GLSL: turning in galaxy_shaders.ts */
 export const galaxyTurning = (r: number) => GALAXY_SPEED / Math.hypot(r, GALAXY_CORE)
-/** How fast its arms turn, as one, with the matter at their corotation */
 export const GALAXY_PATTERN = galaxyTurning(GALAXY_COROTATION)
 
-/** The settings the galaxy's programs take as they are, by the store's keys */
+/** Store keys the programs take as they are */
 export const GALAXY_COPIES = [
   'galaxyArms', 'galaxyPitch', 'galaxyWave', 'galaxyRagged', 'galaxyBar', 'galaxyBarLength', 'galaxyBulge', 'galaxyCore',
   'galaxyYoungLight', 'galaxyHydrogenLight', 'galaxyDust', 'galaxyScatter', 'galaxyRedden', 'galaxyMach', 'galaxyFilaments', 'galaxyRoughness',
@@ -63,14 +61,13 @@ export const GALAXY_COPIES = [
 ] as const
 export type GalaxyCopied = Record<typeof GALAXY_COPIES[number], number>
 
-/** What a frame hands the galaxy's pass */
 export interface GalaxyFrame extends GalaxyCopied {
-  /** Its brightness on the screen; 0 leaves it undrawn */
+  /** 0 leaves it undrawn */
   brightness: number
-  /** Its clock, millions of years, and how much of it it has turned by itself, carried from frame to frame */
+  /** Millions of years: its clock, and how much of that it turned by itself; carried from frame to frame */
   clock: number
   paced: number
-  /** The camera's place in the galaxy's frame, then its right, down and ahead there, each three numbers */
+  /** The camera in the galaxy's frame: its place, then its right, down and ahead, three numbers each */
   view: Float64Array
   /** The focal length and where straight ahead stands on the picture, CSS pixels */
   focal: number
@@ -86,16 +83,16 @@ const axes = new Float64Array(9)
 const tipped = new Float64Array(9)
 
 /**
- * The camera in the galaxy's frame, into `view`: its place, then the way its right, its down and its line of sight point.
- * `pose` is the scene's camera (cameraPose) about the depth `pivot`, `x`, `y`, `z` the galaxy's middle in the scene,
- * `unit` the scene's units a kiloparsec, `tilt` and `node` radians its plane is tipped by and round, `turn` radians its
- * arms have turned. At no tilt the resting camera looks down on its north, from which it turns anticlockwise.
+ * Lays `view` (GalaxyFrame's). `pose`: the scene's camera (cameraPose) about the depth `pivot`; `x`, `y`, `z`: the
+ * galaxy's middle in the scene; `unit`: the scene's units a kiloparsec; `tilt`, `node`: radians its plane is tipped by
+ * and round; `turn`: radians its arms have turned. At no tilt the resting camera looks down on its north, from where it
+ * turns anticlockwise.
  */
 export function layGalaxyView (
   view: Float64Array, pose: ArrayLike<number>, pivot: number, x: number, y: number, z: number, unit: number, tilt: number,
   node: number, turn: number
 ) {
-  // Its first two axes along its bar and across it, its third its north; the scene's y runs down and its z away
+  // Its axes: along the bar, across it, its north; the scene's y runs down and its z away
   const c = Math.cos(turn)
   const s = Math.sin(turn)
   axes[0] = c
@@ -129,7 +126,6 @@ export function layGalaxyView (
 /** How far the arms have turned at a clock, radians, from `asked` degrees */
 export const galaxyTurned = (clock: number, asked: number) => (GALAXY_PATTERN * clock + asked * DEGREE) % (2 * Math.PI)
 
-/** A frame of no galaxy */
 export function createGalaxyFrame (): GalaxyFrame {
   const copied = {} as GalaxyCopied
   for (const key of GALAXY_COPIES) copied[key] = 0
@@ -139,7 +135,7 @@ export function createGalaxyFrame (): GalaxyFrame {
   }
 }
 
-// Where the main hole stands in the scene and what the camera sees it through (StepSettings)
+// The fields of StepSettings a galaxy is placed by
 interface HolePlace {
   focal: number
   vanishX: number
@@ -150,8 +146,9 @@ interface HolePlace {
 }
 
 /**
- * Lays a frame's galaxy: at the main hole's place or Galaxy Across, Galaxy Down and Galaxy Away off it, Galaxy Size of
- * the frame's short side across where the resting camera sees the hole, turned by the time that has passed. `pose` and `pivot` are the camera's, `dt` the frame's seconds.
+ * Lays a frame's galaxy at the main hole's place, or Galaxy Across, Galaxy Down and Galaxy Away off it, Galaxy Size of
+ * the frame's short side across where the resting camera sees the hole, turned by the time that has passed. `pose`,
+ * `pivot`: the camera's; `dt`: the frame's seconds.
  */
 export function layGalaxy (
   frame: GalaxyFrame, state: SimulationSettings, place: HolePlace, pose: ArrayLike<number>, pivot: number, shortSide: number, dt: number

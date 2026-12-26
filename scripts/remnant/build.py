@@ -56,7 +56,7 @@ import h5py
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# The folder's own module, which python -I leaves off the path
+# python -I leaves the script's folder off the path
 sys.path.insert(0, HERE)
 import stretch  # noqa: E402
 
@@ -65,7 +65,7 @@ TABLE = os.path.join(ROOT, 'src', 'lib', 'remnant_table.ts')
 CHECKS = os.path.join(HERE, 'checks.json')
 TURN = os.path.join(HERE, 'turn.json')
 KICK = os.path.join(HERE, 'kick_way.json')
-# The fits in the table's order, each its group of the file
+# The table's order
 FITS = [('mf', None), ('chif', 0), ('chif', 1), ('chif', 2), ('vf', 0), ('vf', 1), ('vf', 2)]
 NAMES = ['mass', 'spin x', 'spin y', 'spin z', 'kick x', 'kick y', 'kick z']
 
@@ -188,8 +188,7 @@ def main ():
     if worst['doubles'].max() > 1e-6:
         raise SystemExit('the table read as the scene reads it parts from surfinBH')
 
-    # The checks: twelve points of the trained range, the first four chosen (equal holes without spin; a
-    # superkick; spins along the orbit; the trained range's corner), then drawn, and six where it extrapolates
+    # The first four chosen: equal holes without spin, a superkick, spins along the orbit, the trained range's corner
     rng = np.random.default_rng(1905)
     points = [
         (1.0, [0, 0, 0], [0, 0, 0]), (1.0, [0.8, 0, 0], [-0.8, 0, 0]), (2.0, [0, 0, 0.7], [0, 0, -0.5]),
@@ -222,7 +221,6 @@ def main ():
     dynamics_at = table.size + sum(part.size for part in grids)
     dynamics = stretch.read(args.dynamics)
     table = np.concatenate([table, *grids, stretch.laid(dynamics).astype(table.dtype)])
-    # The dynamics as the scene reads them back out of the table, against the model's own rates at each node
     held, end = stretch.unlaid(table.astype(float), dynamics_at)
     if end != table.size:
         raise SystemExit('the dynamics do not end where the table does')
@@ -242,7 +240,6 @@ def main ():
     print(f'the dynamics\' rates read from the table against gwsurrogate\'s at 200 states: {apart:.1e} apart at most')
     if apart > 1e-12 and not args.floats:
         raise SystemExit('the dynamics read as the scene reads them part from gwsurrogate')
-    # Pairs carried back as the scene carries them: eight of the trained range, four where the models extrapolate
     rng = np.random.default_rng(100)
     carried = []
     for index in range(12):
@@ -252,8 +249,8 @@ def main ():
         chiA, chiB, frame, phase = stretch.carry(held, q, met, heavy, light)
         carried.append({'q': q, 'rate': rate, 'met': met, 'moment': stretch.moment(held, grid, q, heavy, light), 'heavy': [float(v) for v in heavy], 'light': [float(v) for v in light], 'trained': index < 8,
                         'chiA': chiA.tolist(), 'chiB': chiB.tolist(), 'frame': frame.ravel().tolist(), 'turn': -phase})
-    # The moment the scene has a pair meet past the spins the model is trained on (stretch.py, `moment`): eight
-    # pairs, the heavier's spin, the lighter's or both grown past 0.8 along their own directions
+    # `moment` past the trained spins: the heavier's spin, the lighter's or both grown past 0.8 along their own
+    # directions
     past = []
     for index in range(8):
         q, heavy, light = drawn(rng, 6, 0.8)

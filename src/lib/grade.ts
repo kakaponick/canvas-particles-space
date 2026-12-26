@@ -1,28 +1,27 @@
-// The grade: the look a colourist gives a film, laid on the finished frame's light by the renderer's finish
-// pass (finishFragmentShaderSource in finish_shaders.ts, which says what each number does to the light). Here
-// the settings become the few numbers that pass takes, once a frame and without a loop: the exposure, the
-// temperature's white and Tint are one colour the light is multiplied by, and a frame none of them moves
-// is told so and takes no pass (GradeSettings.on).
+// The colour grade, laid on the finished frame's light by the finish pass (finishFragmentShaderSource in
+// finish_shaders.ts, which says what each number does). Here the settings become the few numbers that pass takes, once
+// a frame and without a loop: exposure, the temperature's white and Tint are one colour the light is multiplied by, and
+// a frame that moves none of the settings takes no pass (GradeSettings.on).
 import { LUMA } from './black_body'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
 import { SCREEN_GAMMA } from './shift_light'
 
-// The temperature at which the light is left as it is: daylight, the white a screen is made for
+// Daylight, the screen's white: the light is left as it is
 export const NEUTRAL_KELVIN = 6500
 
 export interface GradeSettings {
-  // Whether any setting stands off its neutral value; false leaves the frame as it is, with no pass for it
+  // False: no setting off neutral, no pass
   on: boolean
-  // What the light is multiplied by, each channel: 2^Exposure, the temperature's white and Tint's light together
+  // Per channel: 2^Exposure * the temperature's white * Tint's light
   gain: SceneColor
-  // The power the light is bent by, and the level of light that stays where it is
+  // The power the light is bent by, and the level it leaves unmoved
   contrast: number
   pivot: number
-  // The share of its own colour the light keeps over its luma: 0 black and white, above 1 richer
+  // Share of the colour kept over luma: 0 black and white, above 1 richer
   saturation: number
   // The colour black is lifted to (Shadows)
   lift: SceneColor
-  // Tint as read from its setting, the temperature the white was worked out for, and that white
+  // Tint as read; `white`, cached for `kelvin`
   tint: SceneColor
   kelvin: number
   white: SceneColor
@@ -39,8 +38,8 @@ export interface GradeState {
   gradeShadows: string
 }
 
-// Whether the settings grade the frame at all: the Settings panel's dot for the category. The scene asks the
-// same of the colours it has read (readGrade)
+// Whether the settings grade the frame at all, for the category's dot in the Settings panel. Twin: grade.on in
+// readGrade
 export const isGraded = (state: GradeState) =>
   state.gradeExposure !== 0 || state.gradeContrast !== 1 || state.gradeSaturation !== 1 ||
   state.gradeTemperature !== NEUTRAL_KELVIN || state.gradeTint.toLowerCase() !== '#ffffff' || state.gradeShadows !== '#000000'
@@ -57,9 +56,9 @@ export const createGrade = (): GradeSettings => ({
   white: createSceneColor()
 })
 
-// The colour of a black body at `kelvin`, as light, in the screen's three primaries with green at 1: Kim's
-// fit of the Planckian locus in CIE xy (1667 to 25 000 K, to 0.0001 of the true locus), carried to linear
-// sRGB. A colour the primaries cannot show (the reddest bodies) is cut at none of that primary
+// Black body at `kelvin` as linear sRGB light, green 1: Kim's fit of the Planckian locus in CIE xy (1667 to 25 000 K,
+// within 0.0001 of the true locus). A colour out of the primaries' gamut (the reddest bodies) is clamped to 0 in that
+// primary
 function blackBody (kelvin: number, into: SceneColor) {
   const t = Math.min(Math.max(kelvin, 1667), 25000)
   const x = t < 4000
@@ -70,7 +69,7 @@ function blackBody (kelvin: number, into: SceneColor) {
     : t < 4000
       ? ((-0.9549476 * x - 1.37418593) * x + 2.09137015) * x - 0.16748867
       : ((3.081758 * x - 5.8733867) * x + 3.75112997) * x - 0.37001483
-  // The luminance is 1, so X = x / y and Z = (1 - x - y) / y
+  // At luminance Y = 1
   const bigX = x / y
   const bigZ = (1 - x - y) / y
   const red = Math.max(3.2406 * bigX - 1.5372 - 0.4986 * bigZ, 0)
@@ -84,9 +83,8 @@ function blackBody (kelvin: number, into: SceneColor) {
 const daylight = createSceneColor()
 blackBody(NEUTRAL_KELVIN, daylight)
 
-// The white a light of `kelvin` turns the frame's white into, as light: a black body's colour over daylight's,
-// scaled so the white is as bright to the eye as it was (its luminance stays 1). 6500 K is white itself; lower
-// is the orange of a cool star or a lamp, higher the blue of a hot one
+// White at `kelvin`, linear light: the black body's colour over daylight's, its luminance kept at 1. 6500 K is white;
+// lower is the orange of a cool star or a lamp, higher the blue of a hot one
 export function kelvinWhite (kelvin: number, into: SceneColor) {
   blackBody(kelvin, into)
   const red = into.r / daylight.r
@@ -97,10 +95,8 @@ export function kelvinWhite (kelvin: number, into: SceneColor) {
   into.b = blue / luminance
 }
 
-// Reads the grade from the settings as they stand this frame. The white is worked out again only when the
-// temperature moves; the rest is a handful of comparisons, three powers and three multiplies. A stop of
-// exposure doubles the light (F35); Tint is a colour of the screen's numbers, so the light it lets through is
-// that colour to the gamma
+// Reads the grade from this frame's settings; the white is recomputed only when the temperature moves. A stop of
+// exposure doubles the light. Tint is in screen values: the light it passes is it to the gamma
 export function readGrade (grade: GradeSettings, state: GradeState) {
   const { tint, lift, white, gain } = grade
   readSceneColor(tint, state.gradeTint)

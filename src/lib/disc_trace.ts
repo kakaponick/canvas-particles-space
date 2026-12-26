@@ -1,27 +1,22 @@
-// The traced disc: where a ray of the Ray Traced lens (lens_trace.ts) crosses the main hole's equator, and how
-// far from the hole it is there. The composite shader carries the same arithmetic in GLSL (DISC_GLSL in
-// disc_glsl.ts, the same steps under the same names) and runs it for every pixel while the traced disc is
-// on; this copy, in double precision, is what the shader is checked against.
+// The traced disc: where a ray of the Ray Traced lens (lens_trace.ts) crosses the main hole's equator, and how far out.
+// DISC_GLSL of disc_glsl.ts runs the same steps under the same names for every pixel, checked against this
+// double-precision copy.
 //
-// A ray past a hole that does not spin keeps to the plane of the camera, the hole and its own direction.
-// Followed back from the camera it sweeps an angle phi round the hole, 0 at the camera, and its orbit obeys
-// (du/dphi)^2 = 1/b^2 - u^2 + u^3 = (u - u1)(u - u2)(u - u3), u = 1 / r in Schwarzschild radii. The equator
-// cuts that plane along a line through the hole, so the ray crosses it at phi0, phi0 + pi, phi0 + 2 pi and
-// so on, as long as it has not fallen in or gone off to infinity; what is new here is r at those angles.
-// It is a closed form in Jacobi's functions, for either kind of ray:
-// - A ray that turns (b above the photon sphere's, three real roots u1 < 0 < u2 <= u3) has
-//   u = u1 + (u2 - u1) sn^2(K - gamma (phi - phiClosest)), with gamma = sqrt(u3 - u1) / 2, parameter
-//   (u2 - u1) / (u3 - u1) and K its quarter period: u2, the nearest it comes, at phiClosest, and 0 at the end
-//   of its sweep. The roots and the sweep are traceSweep's, written so that none is the small difference of
-//   two large numbers.
-// - A ray that falls in, or one that faces away and only climbs out (b below it: one real root u1 < 0 and
-//   two complex ones m +- i n), has u = u1 + A (1 - cn(w)) / (1 + cn(w)), A^2 = (m - u1)^2 + n^2, with w =
-//   wCamera +- sqrt(A) phi and parameter (A + m - u1) / (2A) (Byrd and Friedman 239.00): u runs from u1 at
-//   w = 0 to infinity at w = 2K. It falls in at u = 1, the horizon.
-// Jacobi's functions come from the descending chain of arithmetic and geometric means (Numerical Recipes'
-// sncndn with a fixed count), which takes the complement of the parameter, a quantity that is never written
-// as 1 less something near 1 here: it is gap / (u3 - u1) for a ray that turns, and n^2 / (2 A (A + m - u1))
-// for one that does not, both small by themselves as the ray nears the photon sphere.
+// Past a hole that does not spin a ray stays in the plane of the camera, the hole and its direction. Followed back it
+// sweeps phi round the hole, 0 at the camera, with (du/dphi)^2 = 1/b^2 - u^2 + u^3 = (u - u1)(u - u2)(u - u3), u = 1 /
+// r in Schwarzschild radii. The equator cuts that plane in a line through the hole, so the ray crosses it at phi0, phi0
+// + pi, phi0 + 2 pi and so on until it falls in or goes off to infinity; r there is a closed form in Jacobi's
+// functions:
+// - a ray that turns (b above the photon sphere's, real roots u1 < 0 < u2 <= u3): u = u1 + (u2 - u1) sn^2(K - gamma
+//   (phi - phiClosest)), gamma = sqrt(u3 - u1) / 2, parameter (u2 - u1) / (u3 - u1), K its quarter period; u2, the
+//   nearest, at phiClosest, 0 at the sweep's end. Roots and sweep are traceSweep's, none a small difference of two
+//   large numbers
+// - a ray that falls in, or faces away and only climbs out (b below it: real u1 < 0, complex m +- i n): u = u1 + A (1 -
+//   cn(w)) / (1 + cn(w)), A^2 = (m - u1)^2 + n^2, w = wCamera +- sqrt(A) phi, parameter (A + m - u1) / (2A) (Byrd and
+//   Friedman 239.00); u runs from u1 at w = 0 to infinity at w = 2K, and falls in at u = 1, the horizon
+// Jacobi's functions come from the descending chain of arithmetic and geometric means (Numerical Recipes' sncndn, fixed
+// count), which takes the parameter's complement, never written as 1 less something near 1: gap / (u3 - u1) for a ray
+// that turns, n^2 / (2 A (A + m - u1)) otherwise, both small by themselves near the photon sphere.
 import { carlsonRF } from './quadrature'
 import { CRITICAL_IMPACT, LAST_ORBIT } from './units'
 import { FLOW_KEYS, type FlowSettings } from './flows'
@@ -32,22 +27,20 @@ import { heatScale } from './shift_light'
 import type { SceneColor } from './scene_color'
 import type { SimulationSettings } from './simulation_presets'
 
-// How many crossings a ray is followed through: the disc's direct picture, the one of light that went
-// round under the hole, and the first of the thin rings
+// The disc's direct picture, light that went round under the hole, the first of the thin rings
 export const DISC_CROSSINGS = 3
-// Steps of the chain of means. Six hold the functions to float precision down to a complement of 1e-6, a
-// ray about a millionth of the shadow's radius off its edge
+// Steps of the chain of means: 6 hold float precision down to a complement of 1e-6, a ray about a millionth of the
+// shadow's radius off its edge
 export const DISC_MEANS = 6
-// Texels along each side of the map of the equator the flows are drawn into, which spans the traced flows'
-// outer edge each way. 1024 holds a disc out to 5.6 black hole radii at 90 texels to a radius, about a
-// texel to a pixel of the screen for a hole 10% of a 1080p frame high, which is what the far side's arch
-// magnifies little more than that. The flows are drawn into the map face on, several times the area they
-// cover on the screen seen nearly edge on, so its fill is the disc's price: 2048 was four times it, 2.2 ms
-// a frame more at 1920x1080 for a disc of 30 000 particles, for streaks a little sharper
+// Texels per side of the equator's map the flows are drawn into, spanning the traced flows' outer edge each way. 1024
+// holds a disc to 5.6 black hole radii at 90 texels a radius, about a texel a screen pixel for a hole 10% of a 1080p
+// frame high; the far side's arch magnifies little more. The map is drawn face on, several times the area it covers on
+// screen near edge-on, so its fill is the disc's price: 2048 is four times it, 2.2 ms a frame more at 1920x1080 for a
+// disc of 30 000 particles, for streaks a little sharper
 export const DISC_MAP_SIZE = 1024
 
-// The chain of means for a parameter of this complement: the a's and the square roots of the b's it took,
-// and its last mean; K = PI / (2 end)
+// Chain of means for a parameter of this complement: the a's, the square roots of the b's and the last mean; K = PI /
+// (2 end)
 function means (complement: number, steps: number) {
   const meanA: number[] = []
   const meanB: number[] = []
@@ -95,15 +88,14 @@ function jacobi (t: number, chain: Means) {
 }
 
 export interface DiscRay {
-  // 1: the ray turns round the hole and goes off; 0: it falls in, or faces away and climbs out
+  // true: the ray turns round the hole and goes off; false: it falls in, or faces away and climbs out
   turns: boolean
-  // Its smallest root, and the factor of the Jacobi function: u2 - u1 for a ray that turns, A otherwise
+  // Smallest root; the Jacobi function's factor: u2 - u1 for a ray that turns, A otherwise
   u1: number
   scale: number
-  // The chain of means of its parameter
   chain: Means
-  // A ray that turns: gamma, the angle it comes nearest at and the angle it is gone at. One that does not:
-  // sqrt(A) times +1 inward or -1 outward, w at the camera, and 2K
+  // A ray that turns: gamma, the angle of its closest approach, the angle it is gone at. One that does not: sqrt(A)
+  // times +1 inward or -1 outward, w at the camera, 2K
   rate: number
   start: number
   end: number
@@ -111,9 +103,9 @@ export interface DiscRay {
 }
 
 /**
- * The orbit of the ray that leaves a camera 1 / u Schwarzschild radii from the hole at `slope`, tan(theta / 2)
- * of its angle theta from the direction of the hole, as the Ray Traced lens measures a pixel. A ray that
- * turns uses traceSweep's roots; one aimed inside the photon sphere is followed in, not taken just outside it
+ * Orbit of the ray leaving a camera 1 / u Schwarzschild radii out at slope = tan(theta / 2), theta from the hole's
+ * direction, as the Ray Traced lens measures a pixel. A turning ray takes traceSweep's roots; one aimed inside the
+ * photon sphere is followed in, not taken just outside it
  */
 export function discRay (slope: number, u: number, steps = 16): DiscRay {
   const sine = 2 * slope / (1 + slope * slope)
@@ -127,7 +119,6 @@ export function discRay (slope: number, u: number, steps = 16): DiscRay {
     const gap = 2 / Math.sqrt(3) * Math.sin(Math.PI / 3 - angle / 3)
     const spread = u2 - u1
     const away = 2 * Math.sqrt(u2) * carlsonRF(-u1 * gap, spread * gap, (gap + u2) * spread)
-    // cot theta from the slope: (1 - s^2) / 2s
     const cotangent = (1 - slope * slope) / (2 * slope)
     const left = u * u * (1 - u) * cotangent * cotangent / ((u - u1) * (u2 + gap - u))
     const near = 2 * Math.sqrt(left) * carlsonRF((u - u1) * gap, spread * gap, (gap + left) * spread)
@@ -137,13 +128,13 @@ export function discRay (slope: number, u: number, steps = 16): DiscRay {
       rate: 0.5 * Math.sqrt(gap + spread), start: closest, end: closest + away, inward
     }
   }
-  // The real root of u^3 - u^2 + 1/b^2, which is -1/3 on the photon sphere: 1/3 - cosh(y / 3) 2/3 with
-  // cosh y = 13.5 / b^2 - 1, the cosh written through the exponential
+  // Real root of u^3 - u^2 + 1/b^2 (-1/3 on the photon sphere): 1/3 - cosh(y / 3) 2/3, cosh y = 13.5 / b^2 - 1, the
+  // cosh written through the exponential
   const x = 13.5 / (b * b) - 1
   const grown = Math.cbrt(x + Math.sqrt((13.5 / (b * b) - 2) * (x + 1)))
   const u1 = (1 - grown - 1 / grown) / 3
-  // The other two are m +- i n; A^2 = (m - u1)^2 + n^2 = u1 (3 u1 - 2), and the complement of the parameter,
-  // (A - (m - u1)) / 2A, from n^2 = (1 - u1)(-3 u1 - 1) / 4 so that it is not a difference
+  // The other roots are m +- i n; A^2 = (m - u1)^2 + n^2 = u1 (3 u1 - 2); the parameter's complement, (A - (m - u1)) /
+  // 2A, from n^2 = (1 - u1)(-3 u1 - 1) / 4, so it is no difference
   const scale = Math.sqrt(u1 * (3 * u1 - 2))
   const lift = 0.5 * (1 - 3 * u1)
   const n2 = 0.25 * (1 - u1) * (-3 * u1 - 1)
@@ -161,8 +152,8 @@ export function discRay (slope: number, u: number, steps = 16): DiscRay {
 }
 
 /**
- * How far from the hole, in Schwarzschild radii, the ray is `phi` radians round from the camera; 0 where it
- * is no longer there: gone off to infinity, or fallen through the horizon
+ * The ray's distance, Schwarzschild radii, `phi` radians round from the camera; 0 once gone off to infinity or through
+ * the horizon
  */
 export function discRadius (ray: DiscRay, phi: number) {
   if (ray.turns) {
@@ -181,10 +172,9 @@ export function discRadius (ray: DiscRay, phi: number) {
 }
 
 /**
- * The crossings of the equator, nearest the camera first: for each, the radius (0: none) and the angle round
- * from the camera. `across` and `ahead` are the parts of the equator's axis along the pixel's direction from
- * the hole on the screen and along the line from the hole to the camera; the plane is crossed where
- * cos(phi) ahead + sin(phi) across = 0, first in (0, pi]
+ * Equator crossings, nearest first: radius (0: none) and angle round from the camera. `across`, `ahead`: the parts of
+ * the equator's axis along the pixel's direction from the hole on screen and along the line from the hole to the
+ * camera; crossed where cos(phi) ahead + sin(phi) across = 0, first in (0, pi]
  */
 export function discCrossings (slope: number, u: number, across: number, ahead: number) {
   const ray = discRay(slope, u)
@@ -199,9 +189,9 @@ export function discCrossings (slope: number, u: number, across: number, ahead: 
 }
 
 /**
- * Whether the light that crosses the equator `phi` radians round from the camera climbs out of the hole on its
- * way there (1) or falls toward it (-1): the ray followed back from the camera is then falling in, or climbing
- * out. A ray that turns falls before its closest approach and climbs after it; one that does not keeps its way
+ * 1 if the light crossing the equator `phi` radians round climbs out on its way to the camera, -1 if it falls: the
+ * reverse of the ray followed back. A ray that turns, followed back, falls before its closest approach and climbs
+ * after; one that does not keeps its way
  */
 export function discRising (ray: DiscRay, phi: number) {
   if (ray.turns) return phi < ray.start ? 1 : -1
@@ -209,14 +199,13 @@ export function discRising (ray: DiscRay, phi: number) {
 }
 
 /**
- * The shift g of light from a disc's gas `r` M from the hole, received far away, above 1 bluer and brighter,
- * for a photon whose angular momentum about the orbit's axis is `ell` and whose p_r is `pr` (per unit of its
- * energy at infinity, + climbing out), round the equator's spin `a` along that axis whose last stable orbit is
- * at x0^2 M (disc_heat.ts, discSpin). Outside it the gas is on a circular orbit, g = r^(3/4) sqrt(r^(3/2) - 3
- * r^(1/2) + 2 a) / (r^(3/2) + a - ell) (Cunningham 1975); inside it the gas plunges with the energy E and angular
- * momentum L of that last orbit, and g = 1 / (u^t - p_r u^r - ell u^phi), its u^t, u^phi and u^r Kerr's for E and
- * L in the equator (Bardeen, Press and Teukolsky 1972). The two meet at the last orbit, where u^r is 0. 0 where
- * Delta is: the gas there sends nothing out
+ * Shift g (above 1 bluer and brighter), seen far away, of light from disc gas `r` M out, for a photon of angular
+ * momentum `ell` about the orbit's axis and p_r `pr` (per unit energy at infinity, + climbing out), with the equator's
+ * spin `a` along that axis and its last stable orbit at x0^2 M (disc_heat.ts, discSpin).
+ * - outside it, a circular orbit: g = r^(3/4) sqrt(r^(3/2) - 3 r^(1/2) + 2 a) / (r^(3/2) + a - ell) (Cunningham 1975)
+ * - inside, plunging with that orbit's E and L: g = 1 / (u^t - p_r u^r - ell u^phi), Kerr's equatorial u^t, u^phi, u^r
+ *   for E and L (Bardeen, Press and Teukolsky 1972). The two meet at the last orbit, where u^r is 0
+ * - 0 where Delta is: the gas there sends nothing out
  */
 export function discShift (r: number, ell: number, pr: number, a: number, x0: number) {
   const x = Math.sqrt(r)
@@ -230,15 +219,15 @@ export function discShift (r: number, ell: number, pr: number, a: number, x0: nu
   if (delta <= 0) return 0
   const time = ((r * r + a * a + 2 * a * a / r) * energy - 2 * a * turn / r) / delta
   const around = ((1 - 2 / r) * turn + 2 * a * energy / r) / delta
-  // R(r) of the plunge, [E (r^2 + a^2) - a L]^2 - Delta [r^2 + (L - a E)^2], is r (1 - E^2)(r_ms - r)^3: a
-  // triple root at the last orbit, where R, its rate and its curvature are 0, and 1 - E^2 = 2 / (3 r_ms) there.
-  // Written so, it is no difference of two large numbers beside the last orbit
+  // The plunge's R(r) = [E (r^2 + a^2) - a L]^2 - Delta [r^2 + (L - a E)^2] = r (1 - E^2)(r_ms - r)^3: R, its rate and
+  // curvature vanish at the last orbit, where 1 - E^2 = 2 / (3 r_ms). Factored, it is no difference of two large
+  // numbers there
   const edge = x0 * x0
   const fall = -Math.sqrt(Math.max(r * 2 / (3 * edge) * (edge - r) ** 3, 0)) / (r * r)
   return Math.max(1 / (time - pr * fall - ell * around), 0)
 }
 
-// The composite's numbers of the traced disc a frame lays (layTracedDisc): the fields of them it writes and reads
+// The composite's fields layTracedDisc writes and reads
 export interface TracedDiscLaid {
   traceU: number
   horizon: number
@@ -255,18 +244,16 @@ export interface TracedDiscLaid {
   discSpin: number
 }
 
-// Which flows the traced disc takes, its map's reach and turn, and its gas round the spin, laid on the
-// composite; discAxis is the scene's scratch for the disc's axis, heatScratch its black body's colour
+// Lays the traced disc on the composite: which flows, the map's reach and turn, the gas round the spin. discAxis,
+// heatScratch: the scene's scratch for the disc's axis and its black body's colour
 export function layTracedDisc (
   composite: TracedDiscLaid, flows: readonly FlowSettings[], state: SimulationSettings, settings: { ride: number },
   massShare: number, placeRadius: number, spin: number, spinTilt: number, spinAxis: number, discAxis: Float64Array,
   heatScratch: SceneColor
 ): void {
-  // The traced disc takes the flows that lie in the main hole's equator: round the main hole, with no Tilt
-  // of their own, not turned to face the camera and not laid on the sheet. It is seen along the lens's paths of light, so it
-  // needs that lens and a hole in front of the camera; without them every flow is drawn as strokes. Its
-  // map reaches the farthest edge of the flows it takes, and it turns the way the brightest of them does
-  // Its radii and its map are the hole's, so round a planet lighter than the hole the flows stay strokes
+  // Takes the flows in the main hole's equator (ride > 0: laid on the sheet). Seen along the lens's light paths, so it
+  // needs that lens and a hole in front of the camera. Radii and map are the hole's: round a planet lighter than the
+  // hole the flows stay strokes. It turns the way the brightest flow does
   const traceShare = composite.traceU > 0 && composite.horizon > 0 && massShare >= 1 ? state.flowTrace : 0
   let discReach = 0
   let discBrightest = 0
@@ -300,9 +287,8 @@ export function layTracedDisc (
   composite.discTint = state.flowTraceTint
   composite.discHeat = state.flowTraceHeat
   composite.discHeatScale = heatScale(state.discKelvin, heatScratch)
-  // The disc's gas: its inner edge is the last stable orbit of the disc's tilt round the spin, its axis in the
-  // spin's frame (discAxisOfSpin), whose z is the cosine of that tilt; its heat Page and Thorne's at the
-  // equator's spin with that edge (disc_heat.ts)
+  // The gas: inner edge at the last stable orbit of the disc's tilt, z of its axis in the spin's frame (discAxisOfSpin)
+  // being that tilt's cosine; heat at the equator's spin with that edge (disc_heat.ts)
   if (composite.discShare > 0) {
     const turn = composite.discTurn
     discAxis[0] = turn[6]

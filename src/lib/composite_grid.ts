@@ -1,6 +1,6 @@
-// The composite pass's Lensed Grid: the grid on the sky behind the holes, drawn in towards them by the
-// lattice's law (DENT_GLSL) and bent by the lens as the stars are. composite_shader.ts joins these into the
-// pass's fragment shader; the laws are in docs/scene.md, "The space grid"
+// The composite pass's Lensed Grid, the sky's grid behind the holes, drawn in towards them by the lattice's law
+// (DENT_GLSL) and bent by the lens as the stars are; composite_shader.ts joins it into the fragment shader. Laws:
+// docs/scene.md, "The space grid"
 
 import { DENT_GLSL } from './sheet_glsl'
 import type { UniformRows } from './uniform_rows'
@@ -10,26 +10,24 @@ export const GRID_ROWS = {
   // How far the grid is drawn at every power of ten of its cell (0 the one grid), and the frame's short side in CSS
   // pixels
   gridDecades: ['share', 'side'],
-  // Device pixels a cell of the grid pulled in shrinks to before its lines start to merge into a haze, and those at
-  // which the haze is whole
+  // Device pixels of a pulled-in cell at which its lines start to merge into a haze, and at which the haze is whole
   gridHaze: ['from', 'to'],
-  // The grid's shape: the share by which it lies on the sky's sphere in latitudes and longitudes rather than on its
-  // box, the power of the slant its lines keep their width by, and on the sphere the radians between two
-  // latitudes and between two longitudes
+  // `sphere`: the share on the sky's sphere (latitudes, longitudes) rather than its box; `slant`: the power of the
+  // slant by which lines keep their width; `latitude`, `longitude`: radians between two of each on the sphere
   gridShape: ['sphere', 'slant', 'latitude', 'longitude']
 } as const satisfies UniformRows
 
 export const GRID_GLSL = `${DENT_GLSL}
-  // Where the Lensed Grid's pull draws a node this many pixels from the black hole: the lattice's law, the
-  // slowing of time in shadow radii times the Pull, taken as R -> R^2 / (R + wish), so no line folds over
+  // Where the pull draws a node away pixels from the hole: the lattice's law, time's slowing in shadow radii times the
+  // Pull, taken as R -> R^2 / (R + wish), so no line folds over
   float pulledIn (float away) {
     float wish = u_gridPull * (away >= u_horizon ? u_horizon * dent(away, u_horizon) : away);
     return away * away / (away + wish);
   }
 
-  // How bright the Lensed Grid's line is at a point miss CSS pixels of the screen from it, in cells of
-  // cellSeen CSS pixels, drawn squeeze times smaller by its pull: its lines keep their width, and where the
-  // pulled cells shrink to a few pixels they merge into a haze of the light they share
+  // A grid line's light miss CSS pixels from it, in cells of cellSeen CSS pixels drawn squeeze times smaller by the
+  // pull: lines keep their width, and where pulled cells shrink to a few pixels they merge into a haze of the light
+  // they share
   float gridLineLight (float miss, float cellSeen, float squeeze) {
     float line = clamp((0.5 * u_gridSkyLine - miss * u_cameraZoom / squeeze) * u_pixelRatio + 0.5, 0.0, 1.0);
     if (squeeze > 1.0) {
@@ -41,16 +39,14 @@ export const GRID_GLSL = `${DENT_GLSL}
 
 // main: the grid's light where the bent ray comes from
 export const GRID_MAIN = `    if (u_gridSky > 0.0) {
-      // A square grid on the sky, with a line through the sky's centre. It is read where the bent ray comes
-      // from, so the lens, the gravitational wave and the matter front bend it like the stars, and it widens
-      // where the lens magnifies
+      // A square grid on the sky, a line through its centre, read where the bent ray comes from: the lens, the
+      // gravitational wave and the matter front bend it like the stars, and it widens where the lens magnifies
       vec2 gridAt = cssPx;
       // How many times smaller than on the flat sky the grid is drawn here
       float squeeze = 1.0;
       if (u_gridPull > 0.0 && u_horizon > 0.0) {
-        // Drawn in towards the hole by the lattice's law: a node R from the hole is seen at
-        // R^2 / (R + wish), so this point shows the node that law brings here. The law never folds, so the
-        // node is found by halving the span it can lie in, then by the straight line across the last half
+        // Drawn in by the lattice's law: this point shows the node that law brings here. It never folds, so the node is
+        // found by bisection, then by the straight line across the last half
         vec2 fromHole = samplePx - u_hole;
         float seen = max(length(fromHole), 0.0001);
         float near = seen;
@@ -64,31 +60,30 @@ export const GRID_MAIN = `    if (u_gridSky > 0.0) {
         float slope = (far - near) / max(farMiss - nearMiss, 0.0001);
         float node = near - nearMiss * slope;
         gridAt = (u_hole + fromHole * (node / seen)) / u_pixelRatio;
-        // Along the way to the hole and across it the grid shrinks by different shares; its lines keep
-        // their width against the tighter one
+        // Radially and across the grid shrinks by different shares; its lines keep their width against the tighter one
         squeeze = max(slope, node / seen);
       }
       vec3 ray = bentRay(gridAt);
-      // The screen's stretch at this point over the middle's (gnomonic): its radial way 1 + m^2, the way
-      // across its root. Raised to Grid Slant, 0.75 the geometric mean of the two, it keeps the lines' width
+      // Gnomonic stretch here over the middle's: 1 + m^2 radially, its root across. Raised to Grid Slant (0.75 the
+      // geometric mean of the two) it keeps the lines' width
       vec2 fromMiddle = (gridAt - u_skyLens_centre) / u_skyLens_focal;
       float stretch = 1.0 + dot(fromMiddle, fromMiddle);
       float line = 0.0;
       if (u_gridShape_sphere < 1.0) {
-        // On the faces of the sky's box, with a line through the middle of each: a face seen at a slant is
-        // drawn smaller, by the screen's stretch over the face's
+        // The sky box's faces, a line through the middle of each: a face seen at a slant is drawn smaller, by the
+        // screen's stretch over the face's
         vec3 onFace = skyFace(ray, u_skyLens_radius);
         vec2 fromLine = abs(fract(onFace.xy / u_gridCell - 0.5) - 0.5) * u_gridCell;
         vec2 faceShare = onFace.xy / u_skyLens_radius;
         float slant = pow(stretch / (1.0 + dot(faceShare, faceShare)), u_gridShape_slant) * u_skyLens_focal / u_skyLens_radius;
         float boxLine = gridLineLight(min(fromLine.x, fromLine.y) * slant, u_gridCell * slant, squeeze);
         if (u_gridDecades_share > 0.0) {
-          // Every power of ten of the cell at once, each level lit and widened by its own cells' size on the
-          // screen alone, so a cell that shrinks tenfold and is set ten times larger again draws the same
-          // picture: a line shared by several levels takes the brightest. Four levels cover a cell of 2% to
-          // 40% of the short side, from the one that has faded to a single line through the middle. A level fades in
-          // as its cells grow from 0.6% to 6% of the side, a few pixels to some tens: precision, as finer lines alias
-          // (G9); its widening from 6% to 60% is the form of Grid Decades, which sets how much of it shows
+          // All powers of ten of the cell at once, each lit and widened by its own cells' size on the screen alone, so
+          // a cell shrunk tenfold and set ten times larger again draws the same picture; a line shared by levels takes
+          // the brightest. Four levels cover a cell of 2% to 40% of the short side, from the one faded to a single line
+          // through the middle. A level fades in as its cells grow from 0.6% to 6% of the side, a few pixels to some
+          // tens: precision, finer lines alias; its widening from 6% to 60% is the form of Grid Decades, which sets how
+          // much of it shows
           float decades = 0.0;
           float level = 0.1;
           for (int i = 0; i < 4; i++) {
@@ -104,8 +99,8 @@ export const GRID_MAIN = `    if (u_gridSky > 0.0) {
         line = (1.0 - u_gridShape_sphere) * boxLine;
       }
       if (u_gridShape_sphere > 0.0) {
-        // On the sphere, in latitudes about the scene's up and longitudes from straight ahead, a cell's
-        // angle apart; toward a pole every other longitude gives way each time the cells halve
+        // On the sphere: latitudes about the scene's up, longitudes from straight ahead, a cell's angle apart; toward a
+        // pole every other longitude gives way each time the cells halve
         vec3 dir = normalize(ray);
         float latitude = asin(clamp(-dir.y, -1.0, 1.0));
         float longitude = atan(dir.x, dir.z);

@@ -1,11 +1,10 @@
-// The pass that adds the light the step's particles leave to the photon rings (lightRing in
-// field_feedback.ts): the step writes where round a hole a capture or a skim lands and how much (deposit)
+// The pass that adds the light the step's particles leave to the photon rings (lightRing in field_feedback.ts): where
+// round a hole a capture or a skim lands, and how much (deposit)
 import { RING_BINS } from './ring_energy'
 import { KINDS_GLSL } from './step_record'
 
-// The light the step's captures leave in the photon rings: each lands in the bin of its direction round the
-// hole, the main hole's in the first row and the second hole's (a deposit below 0) in the second. The
-// composite pass spreads a bin over its neighbours when it reads a ring
+// Each deposit lands in the bin of its direction round the hole: the main hole's in the first row, the second's (below
+// 0) in the second. The composite pass spreads a bin over its neighbours when it reads a ring
 export const ringDepositVertexShaderSource = `#version 300 es
   precision highp float;
 

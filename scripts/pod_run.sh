@@ -1,18 +1,18 @@
 #!/bin/bash
 # One command of a checkout, on the pod (scripts/pod.mjs, `run`):
 #   run.sh <folder> <commit> <page | packages | bare> <command...>
-# The folder is laid out at the commit just pushed; its packages are installed where the lock file moved and its page is
-# built where the page's sources did, as the third word asks; the command runs in it. Commands run side by side: one whose
-# folder is taken makes its own, and what draws takes the pod's own turn at the card (turn.mjs). What the command wrote in
-# scratch/ or a folder of POD_BACK, or its line names, is copied into the job's own new/ beside its output, for the client
-# to fetch: the next command of the folder may lay it out anew before that. A folder made for one job alone (named by it)
-# is taken away after it.
+# The folder is laid out at the commit just pushed; as the third word asks, its packages are installed where the lock
+# file moved and its page is built where the page's sources did; the command runs in it.
+# - Commands run side by side: one whose folder is taken makes its own, named by the job and taken away after it. What
+#   draws takes the pod's own turn at the card (turn.mjs).
+# - What the command wrote in scratch/ or a folder of POD_BACK, or its line names, is copied into the job's own new/
+#   beside its output, for the client to fetch: the folder's next command may lay it out anew before that.
 W=${POD_ROOT:-/w}
 NAME=$1 COMMIT=$2 NEEDS=$3
 shift 3
 JOB=$PWD
 AT=$W/at/$NAME
-# What comes back is asked for however the command ends
+# The client asks for it however the command ends
 : > "$JOB/new.txt"
 finish () {
   if [[ $NAME == *".$(basename "$JOB")" ]]; then
@@ -38,8 +38,8 @@ wait_for_python_libraries () {
 }
 [ "$NEEDS" = bare ] && wait_for_python_libraries
 
-# The packages of one lock file are installed once on a pod, and every folder's node_modules points there: a copy in each
-# folder (330 MB) had filled a pod's disk
+# One lock file's packages are installed once a pod, each folder's node_modules a link to them: a copy in each (330 MB)
+# fills the pod's disk
 if [ "$NEEDS" != bare ]; then
   M=$W/modules/$(git rev-parse "$COMMIT:pnpm-lock.yaml")
   mkdir -p "$W/modules"
@@ -56,15 +56,14 @@ if [ "$NEEDS" != bare ]; then
   if [ ! -L node_modules ]; then rm -rf node_modules && ln -s "$M/node_modules" node_modules; fi
 fi
 
-# A page is built once for each state of what it is built from, and shared by the folders that hold that state and by the
-# pods that stand (POD_KIN, their ids): each serves what it built on its port 8080, without the files of public/, which
-# every checkout holds
+# A page is built once per state of its sources, shared by the folders that hold that state and by the standing pods
+# (POD_KIN, their ids): each serves what it built on its port 8080, without public/, which every checkout holds
 if [ "$NEEDS" = page ]; then
   KEY=$(git ls-tree "$COMMIT" src public index.html vite.config.ts tailwind.config.js postcss.config.js tsconfig.json package.json pnpm-lock.yaml films/opening scripts/film_lengths.mjs | sha1sum | cut -c1-16)
   exec 8> "$W/dist/$KEY.lock"
   flock 8
   if [ ! -f "$W/dist/$KEY/index.html" ]; then
-    # A build that was cut short left its half in a folder of its own
+    # Leftovers of a build cut short
     NEW=$W/dist/$KEY.new
     rm -rf "$NEW" "$NEW".*
     ASKED=

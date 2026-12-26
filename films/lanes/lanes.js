@@ -1,54 +1,31 @@
-// Полосы: a first-person ride in the traffic of an accretion disc. The disc is three lanes of matter, each a
-// flow at its own radius and in its own colour, turning at its own Kepler rate, so the inner lanes overtake
-// the outer ones as fast traffic overtakes slow. The camera is a rider low over the disc's plane, a hand's
-// breadth above it: it weaves inside a lane, leans into every swerve and pays each lean back with the
-// opposite one, changes lanes inward (each lane faster, brighter and hotter than the one before) while the
-// shadow and its lens loom larger, and, instead of falling in, is thrown out over the pole on the outflow
-// and looks back down at the lanes from above. One continuous scene, no cut and no caption.
+// Полосы: a first-person ride in the traffic of an accretion disc, three lanes of matter, each a flow at its own radius
+// and colour turning at its own Kepler rate, so inner lanes overtake outer ones. The rider weaves low over the disc,
+// changes lanes inward and, instead of falling in, is thrown out over the pole on the outflow. One continuous scene, no
+// cut and no caption. Colour follows the disc's temperature, hotter inward.
 //
-// The simulation carries the film as much as the camera does. The lanes themselves change under the
-// rider: they migrate inward, wind faster as the hole spins up (a lane's Swirl is Kepler's rate times the
-// frame dragging's share, 1 + 4.5 a / r^1.5, so the inner lane gains most), breathe in brightness, heat from
-// red through gold to blue-white, grow in count, and the inner lane peels off into a fall that lights the
-// photon ring. The hole's spin, the ring, the lens (taken from the camera's real place) and the bloom move
-// with them; the outflow's plane turns about the pole as a searchlight does.
+// The spin axis stands up the screen (Spin Tilt 90, Spin Axis 0) and the flows follow it fully (Swirl Follows Spin 1,
+// curve 0: any spin turns their plane to the equator), so the disc is level, Orbit Angle is the bearing round the hole
+// and Elevation the height over the plane. A bearing circling past a turn is Auto Orbit (cameraSpin, a rate), never a
+// yaw key, which wraps at 180.
 //
-// The spin's axis stands up the screen (Spin Tilt 90, Spin Axis 0) and the flows follow it fully
-// (Swirl Follows Spin 1, its curve 0, so any spin at all turns their plane to the hole's equator): the disc
-// is level, the camera's Orbit Angle is its bearing round the hole and its Elevation the height over the
-// plane. A bearing that circles for more than a turn is Auto Orbit (cameraSpin, a rate), never a yaw key,
-// which would wrap at 180.
-//
-// Colour comes from the disc's temperature, hotter inward: outer lane red-orange, middle gold, inner lane
-// pale yellow turning blue-white as the fall quickens; the outflow is white with a cold blue. The sky is
-// hydrogen red and oxygen teal, faint.
-//
-// Written without a preview: nothing here was drawn, checked or rendered, at the operator's word. Check
-// it before the first render. What to look at first: whether the lanes lie level (the spin axis up the screen),
-// which way the lanes turn against the rider (Swirl's sign and Auto Orbit's were not matched by a picture),
-// and whether the hole stays in the frame at the inner lane (Look Aside 34 degrees at 3 radii).
-//
-// Parameter changes (each value in a `to` or a `set` is a key, a driven value one per leg), counted by the
-// script's own arithmetic with the film calls stubbed out, not by the scene: 8 235 in all.
-//   camera, 12 legs a second for 62 s on 4 values (moveIn, moveRight, lookYaw, roll)       2 976
-//   the lanes, 5 legs a second for 78 s on 13 values (spin, 3 swirls, 6 radii, 3 lights)   5 070
-//   the outflow's turning plane (Node), 5 legs a second for 26 s                            132
-//   eased moves, colours, counts, ring, lens, bloom and the setups at second 0              ~60
-// So the simulation (lanes, spin, ring, outflow) is about 5 270 of them, 64 %, the camera 3 000.
+// Never drawn or rendered. Before the first render check whether the lanes lie level (the spin axis up the screen),
+// which way they turn against the rider (Swirl's sign and Auto Orbit's are matched by no picture) and whether the hole
+// stays in frame at the inner lane (Look Aside 34 degrees at 3 radii).
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/lanes/lanes.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/lanes/lanes.js films/lanes/out/lanes.mp4
 /* global film, set, to, wait, shot, meanwhile, at */
 
 const SIZE = 6
-// How far the camera circles from the hole, in its radii: half the frame's long side over the
-// shadow's radius (knobs.md section 11)
+// The camera's distance from the hole, in its radii: half the frame's long side over the shadow's radius
+// (knobs/three-d.md)
 const AWAY = 960 / (SIZE / 100 * 1080)
 const DEGREE = 180 / Math.PI
 const clamp = x => Math.min(Math.max(x, 0), 1)
 const smooth = x => { const u = clamp(x); return u * u * (3 - 2 * u) }
 // The second the outflow takes the outer lane's place, while that lane is dark
 const SWAP = 49.6
-// The camera's height over the disc's plane through the film is the main script's; the bearing is Auto Orbit
+// Distances at the start and after the throw, radii. The camera's elevation is the main script's, its bearing Auto
+// Orbit
 const FAR = 27
 const ABOVE = 28
 
@@ -130,8 +107,7 @@ const lanes = t => {
 // The outflow's plane turns once about the pole, as a searchlight does
 const searchlight = t => ({ flowANode: Math.min(-180 + 14 * (t - 49.8), 180) })
 
-// Plays `values(t)`, an object of the values at the film's second t, as straight legs of 1/rate s each, from
-// the second `from` to the second `until`
+// Plays `values(t)`, the values at film second t, as straight legs of 1/rate s, from second `from` to second `until`
 const sample = (rate, from, until, values) => {
   const step = 1 / rate
   const legs = Math.round((until - from) * rate)
@@ -141,7 +117,7 @@ const sample = (rate, from, until, values) => {
 film({
   size: '1080p', fps: 60, seed: 61, warmup: 0,
   settings: {
-    // 3D from the first frame; the flight is off, the lanes are all the matter there is
+    // The flight is off: the lanes are all the matter
     fieldEnabled: false, cameraYaw: -130, cameraPitch: 18, cameraSpin: 5,
     cameraFloat: 0.5, cameraBank: 0.2,
     // A hole that spins about the screen's vertical, its disc level
@@ -149,7 +125,7 @@ film({
     ringSpinFollow: 1, ringDoppler: 0.85, frameDrag: 6,
     ringBrightness: 1.2, ringGlow: 0.8, ringColor: '#fff2dc', ringColorApproaching: '#bfe3ff',
     ringColorReceding: '#ff6a2a', ringFeed: 1.5, flowRingFeed: 1, flowRingFlicker: 0.6,
-    // The sky: stars with a little blue, hydrogen red and oxygen teal behind them
+    // The sky
     starsBrightness: 2, starDensity: 0.2, nebula: 0.5, nebulaSize: 22.5,
     nebulaHydrogen: '#8a1f1c', nebulaOxygen: '#14606e', nebulaStarlight: '#ffd9a0',
     bloom: 0.9, bloomThreshold: 0.5, bloomReach: 0.05,
@@ -170,13 +146,11 @@ set({ fade: 1 })
 set(camera(0))
 set(lanes(0))
 
-// The camera's four driven values and the lanes' thirteen run under the whole film, on their own clocks
 meanwhile(() => { sample(12, 0, 62, camera) })
 meanwhile(() => { sample(5, 0, 78, lanes) })
 meanwhile(() => { wait(SWAP); sample(5, SWAP, 76, searchlight) })
 
-// The outer lane's slot becomes the outflow while the lane is dark: matter from 1.3 to 24 radii in a plane
-// that stands across the equator, a short life so each ray is short, white with a cold blue
+// The outer lane's slot becomes the outflow while the lane is dark; a short life keeps each ray short
 at(SWAP, () => {
   set({
     flowATilt: 90, flowASpread: 0.5, flowACount: 7000, flowALife: 2.4, flowATrail: 0.35, flowASize: 1.7,
@@ -185,18 +159,14 @@ at(SWAP, () => {
 })
 
 shot('the road', () => {
-  // Out beyond the outer lane and a little above the plane: three bands of matter, red-orange, gold and
-  // pale yellow, the inner ones turning visibly faster, the hole's flattened shadow and its lens on one
-  // side. The camera drops toward the plane and slides in
+  // Opening: from outside the lanes, a little above, the inner ones visibly faster, the shadow to one side
   meanwhile(() => { to({ fade: 0 }, 2.2) })
   meanwhile(() => { to({ ringBrightness: 1.5 }, 8) })
   to({ cameraPitch: 8 }, 8)
 })
 
 shot('the outer lane', () => {
-  // The rider settles in the outer lane, weaving across its width, the lane's strokes sweeping past the
-  // camera in long lines, the middle and inner lanes whirling on the far side of the hole. The lane heats
-  // from red to orange over the next half minute while the spin starts to wind
+  // In the outer lane: its strokes sweep past in long lines, the inner lanes whirl beyond the hole
   meanwhile(() => { to({ flowAColor: '#ff8a3d' }, 32) })
   meanwhile(() => { to({ cameraSpin: 9 }, 4) })
   meanwhile(() => { to({ flowBCount: 14000 }, 26) })
@@ -204,8 +174,7 @@ shot('the outer lane', () => {
 })
 
 shot('into the middle lane', () => {
-  // A swerve inward: lean left, then right to straighten. The middle lane is faster and brighter, gold
-  // turning to yellow-white, the hole larger and the lens bending the far side of the lanes higher over the
+  // Into the middle lane: faster and brighter, the hole larger, the lens lifting the lanes' far side higher over the
   // shadow
   meanwhile(() => { to({ flowBColor: '#ffd66b' }, 28) })
   meanwhile(() => { to({ cameraSpin: 15 }, 4) })
@@ -215,9 +184,8 @@ shot('into the middle lane', () => {
 })
 
 shot('the inner lane', () => {
-  // The last lane change, the sharpest. The inner lane is blue-white and fast; frame dragging has wound it
-  // well beyond its Kepler rate, and it peels off into a fall that winds into the hole: the photon ring
-  // brightens as it is fed. The shadow fills the left of the frame and the camera is almost in the plane
+  // The sharpest lane change. Frame dragging has wound the inner lane well past its Kepler rate; it peels off into the
+  // hole and feeds the photon ring. The shadow fills the frame's left
   meanwhile(() => { to({ cameraSpin: 25 }, 4) })
   meanwhile(() => { to({ flowRingFeed: 3, ringBrightness: 2.6, ringGlow: 1.5 }, 14) })
   meanwhile(() => { to({ flowCTrail: 0.3, flowBTrail: 0.45 }, 14) })
@@ -225,18 +193,15 @@ shot('the inner lane', () => {
 })
 
 shot('thrown out', () => {
-  // The outer lane has gone dark behind and returned as an outflow over the pole. The camera is flung
-  // up through the fan of rays, its strokes crossing the frame, leaning one way and then the other, the
-  // elevation rising from the plane to nearly the pole while the distance grows to 28 radii
+  // Thrown out up through the outflow's fan of rays, from the plane to nearly the pole, out to 28 radii
   meanwhile(() => { to({ cameraSpin: 7 }, 10) })
   meanwhile(() => { to({ flowCColor: '#7cc4ff', bloom: 0.9 }, 12) })
   to({ cameraPitch: 83 }, 12)
 })
 
 shot('from above', () => {
-  // Looking down on the disc: the middle lane a ring, the inner lane a spiral falling into the shadow,
-  // each turning at its own rate, the outflow's fan sweeping round the pole; the camera backs away
-  // slowly, tilts down to a third of the way up the sky and circles
+  // From above: the middle lane a ring, the inner a spiral falling into the shadow, the outflow's fan sweeping round
+  // the pole
   meanwhile(() => { to({ cameraMoveIn: AWAY - 34, cameraSpin: 4 }, 14.5) })
   meanwhile(() => { to({ flowBThick: 0.1 }, 12) })
   to({ cameraPitch: 58 }, 14.5)

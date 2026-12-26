@@ -1,8 +1,7 @@
-// OGLE-2011-BLG-0462, the first black hole found alone: 7.1 solar masses, about 5000 light years away,
-// drifting through the Galaxy at about 45 km/s with no star beside it to give it away. It was found by
-// the star behind it, which its lens brightened for some 270 days (Hubble and OGLE, published 2022). The
-// hole crosses the crowded star field of the bulge toward Sagittarius; the zoomed camera keeps the hole and
-// lets the sky slide past, so every background star swings round the Einstein ring as it goes by.
+// OGLE-2011-BLG-0462, the first black hole found alone: 7.1 solar masses, about 5000 light years away, drifting at
+// about 45 km/s, found as its lens brightened a star behind it for some 270 days (Hubble and OGLE, published 2022). It
+// crosses the crowded bulge star field toward Sagittarius; the zoomed camera keeps the hole and lets the sky slide
+// past, so every background star swings round the Einstein ring.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/ogle_0462/ogle_0462.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/ogle_0462/ogle_0462.js films/ogle_0462/out/ogle_0462.mp4
 /* global film, set, to, drive, wait, shot, caption, meanwhile */

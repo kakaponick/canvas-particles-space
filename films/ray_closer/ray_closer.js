@@ -1,14 +1,13 @@
-// The Ray Traced lens on a flight in. The lens sees the hole from the scene's camera, as far off as the frame
-// draws it, so one value, Black Hole Size, flies the camera from 190 to 2.5 Schwarzschild radii: the shadow
-// grows as it nears and the sky behind is drawn ever wider round it. The numbers on screen are worked out
-// from the same distance the scene is given.
+// The Ray Traced lens on a flight in: the lens sees from the scene's camera, as far off as the frame draws the hole, so
+// Black Hole Size alone flies it from 190 to 2.5 Schwarzschild radii. The numbers on screen are worked out from the
+// same distance the scene is given.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/ray_closer/ray_closer.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/ray_closer/ray_closer.js films/ray_closer/out/ray_closer.mp4
 /* global film, set, to, drive, wait, shot, caption, meanwhile */
 film({ fps: 60, seed: 12, preset: 'Schwarzschild', settings: { gridSky: 0.3, starsBrightness: 2.5, starDensity: 0.5 } })
 
-// The hole's size on a 1920 x 1080 frame for a camera r Schwarzschild radii away: its shadow's radius as the
-// frame projects it, sqrt(27) / 2 r_s over r, at the focal length half the long side, in % of the short side
+// blackHoleSize for a camera r Schwarzschild radii away, 1920 x 1080: the shadow's radius sqrt(27) / 2 r_s over r, at a
+// focal length of half the long side, % of the short side
 const sizeAt = r => 100 * Math.sqrt(27) / 2 * 960 / (r * 1080)
 const FAR = 190
 const NEAR = 2.5
@@ -18,7 +17,7 @@ const distance = s => {
   const u = Math.min(Math.max(s / FLIGHT, 0), 1)
   return FAR * Math.pow(NEAR / FAR, u * u * (3 - 2 * u))
 }
-// The shadow's angular size from there
+// The shadow's angular radius for a static camera there
 const shadowHalf = r => Math.asin(Math.sqrt(27) / 2 / r * Math.sqrt(1 - 1 / r))
 const degrees = a => a * 180 / Math.PI
 

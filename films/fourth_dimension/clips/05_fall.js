@@ -1,7 +1,7 @@
-// The fourth dimension, clip 5 of films/fourth_dimension/fourth_dimension.json: the fall. A spinning black hole in its lattice,
-// seen by a camera that circles it and then goes in until the shadow is all there is. The film ends in that
-// dark, on its own figure: a circle inside a circle, the one direction left drawn in red, and the title.
-// The narration sets the pace, as in clip 1 (fourth_dimension_ladder.js says how).
+// The fourth dimension, clip 5 of films/fourth_dimension/fourth_dimension.json: the fall.
+// - A camera circles a spinning black hole in its lattice, then goes in until the shadow is all there is. The film ends
+//   in that dark on its own figure: a circle inside a circle, the one direction left in red, and the title.
+// - The narration sets the pace, as in clip 1 (01_ladder.js says how).
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/fourth_dimension/clips/05_fall.js out.jpg - --input films/voice/fourth_dimension_lines.json
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, input */
 const lines = input.lines ?? {}
@@ -27,7 +27,7 @@ film({
     spinTilt: 70,
     spinAxis: 20,
     frameDrag: 5,
-    // A disc of matter in space: it keeps its speed along all three directions and circles the hole
+    // A disc in space: it keeps its speed in all three directions and circles the hole
     gravityInertia: 0.95,
     baseSpeed: 0.012,
     gravityStrength: 6,
@@ -69,20 +69,19 @@ shot('already falling', () => {
   const start = now()
   const spoken = say('falling', 9.7)
   const falling = start + heard('falling', 'falling', 8.3)
-  // The camera leaves its circle and goes in, until the shadow is all there is
   at(start + heard('falling', 'remember', 2.5), () => {
     to({ cameraMoveIn: 8.4, cameraZoom: 2.6, gridLattice: 0.7 }, falling + 1.6 - now(), 'in')
   })
   at(start + heard('falling', 'remember', 2.5) + 1.3, () => {
     caption('a direction you cannot point to', falling - 0.6 - now(), { at: [0.5, 0.84], size: 0.04, font: 'noto', plate: 0.6 })
   })
-  // The dark comes with the shadow: the picture is black as the camera arrives and the line ends
+  // The picture is black as the camera arrives and the line ends
   wait(Math.max(spoken - 1.2, falling + 0.4 - start))
   to({ fade: 1 }, 1.4)
 })
 
-// The last card, on the black the camera fell into. The frame is 16 wide and 9 high, and a radius is a share
-// of its height, so a point of a circle stands 9/16 of that far along the frame
+// The last card, on the black. A radius is a share of the frame's height, so across a 16:9 frame a circle's point
+// stands 9/16 of that
 shot('the fourth dimension', () => {
   const centre = [0.5, 0.36]
   const outer = 0.125

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-// A wait is shown once it has lasted this long, ms: one that ends sooner (a chunk already fetched, a planner's
-// quick answer) would only blink. As the film player's SEEK_BADGE_DELAY_MS
+// ms a wait lasts before it shows: a shorter one (a chunk already fetched, a planner's quick answer) would only blink.
+// As the film player's SEEK_BADGE_DELAY_MS
 export const PENDING_DELAY_MS = 300
 
 // True once `on` has held for `delay` ms, false as soon as it does not

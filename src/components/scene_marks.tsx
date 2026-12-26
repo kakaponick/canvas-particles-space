@@ -3,27 +3,28 @@ import { markUsed, sceneHand, sceneSeen, useScenePointerStore } from '../store/s
 import { useWorkspace } from '../store/workspace_store'
 import type { HandlesSeen } from '../lib/hole_handles'
 
-// What the pointer is on, drawn over the scene in one layer that takes no pointer but the arrow's: a ring on
-// the hole's shadow while a resting mouse is over the hole or a hand carries it, heavier while the mouse is on
-// its rim, where a drag sizes it, and the same ring on the second hole; the handles of the main hole while the
-// pointer is near it (hole_handles.ts): the spin's axis to its tip, and the depth's rail with its knob; a dashed
-// guide down and across the frame's middle while a carried hole holds on to it; and, while the hole's centre is
-// outside the window, an arrow at the frame's edge that points to it and frames it on a press. The canvas says
-// where it drew each once a frame (sceneSeen), and that is written straight to the SVG's own lengths and
-// transforms: no React, no string, nothing allocated
+// What the pointer is on, drawn over the scene in one layer that takes no pointer but the arrow's. The canvas tells
+// where it drew each once a frame (sceneSeen), written straight to the SVG's own lengths and transforms: no React, no
+// string, nothing allocated.
+// - A ring on either hole's shadow, under a resting mouse or in the hand, heavier on the main hole's rim, where a drag
+//   sizes it
+// - The main hole's handles while the pointer is near it (hole_handles.ts): the spin's axis to its tip, the depth's
+//   rail with its knob
+// - Dashed guides through the frame's middle while a carried hole holds on to them
+// - While the hole's centre is outside the window, an arrow at the frame's edge that points to it and frames it on a
+//   press
 
-// How far inside the free frame the arrow's middle stands from its edges, CSS pixels
+// From the free frame's edges to the arrow's middle, CSS pixels
 const ARROW_INSET = 28
-// Half the arrow's box at its largest, a finger's, CSS pixels
+// At its largest, a finger's, CSS pixels
 const ARROW_HALF = 22
-// The room the arrow leaves round the view's controls, CSS pixels
+// Round the view's controls, CSS pixels
 const ARROW_CLEAR = 8
-// Half the ticks across the depth's rail, CSS pixels: the field's near end is drawn wider than its far one, as
-// a road that runs away from the eye
+// Half the ticks across the depth's rail, CSS pixels: the near end wider than the far, as a road that runs away from
+// the eye
 const NEAR_TICK = 6
 const FAR_TICK = 2.5
 
-// A line's two ends and a circle's middle, written to the SVG's own lengths
 function setLine (line: SVGLineElement, x1: number, y1: number, x2: number, y2: number) {
   line.x1.baseVal.value = x1
   line.y1.baseVal.value = y1
@@ -63,8 +64,8 @@ function SceneMarks () {
     const arrowAt = arrow.transform.baseVal.getItem(0)
     const headTurn = head.transform.baseVal.getItem(0)
 
-    // The free frame the arrow keeps inside, under the bar, between the stacks and above a phone's sheet, and
-    // the view's controls it keeps clear of: measured on a change of the window or the deck, never a frame
+    // What the arrow keeps inside (under the bar, between the stacks, above a phone's sheet) and the view's controls it
+    // keeps clear of: measured when the window or the deck changes, never a frame
     const free = { left: 0, top: 0, right: 0, bottom: 0 }
     const nav = { left: 0, top: 0, right: 0, bottom: 0, there: false }
     const measure = () => {
@@ -93,7 +94,7 @@ function SceneMarks () {
       }
     }
 
-    // The last place the canvas told, and what is on show
+    // As the canvas last told
     let holeX = 0
     let holeY = 0
     let holeRadius = 0
@@ -122,8 +123,8 @@ function SceneMarks () {
       if (shown) placeRing()
     }
 
-    // The second hole's ring, the same way: where the canvas last told it (across, down, its radius), kept
-    // in an array so a frame's telling allocates no number, and whether it is wanted
+    // The second hole's ring as the canvas last told it (across, down, its radius): an array, so a frame's telling
+    // allocates no number
     const secondAt = new Float64Array(3)
     let secondWanted = false
     let secondShown = false
@@ -149,15 +150,14 @@ function SceneMarks () {
     }
     sceneSeen.second = seeSecond
 
-    // The handles: laid where the canvas tells, the axis from the hole's middle to its tip, dashed and its
-    // tip hollow while the tip is the end away from the camera; the rail from the field's near end to its
-    // far, a tick across each, and the knob on it
+    // The axis runs from the hole's middle to its tip, dashed and its tip hollow while the tip is the end away from the
+    // camera; the rail from the field's near end to its far, a tick across each
     let handlesWanted = false
     let handlesShown = false
     let handlesLaid = false
     let axisFar = false
-    // What was last written of the axis (the hole's middle, its tip) and of the rail (its near end, its far
-    // end, the knob): a frame that moves neither writes nothing, and the array takes its numbers unboxed
+    // Last written: the hole's middle, the axis's tip; the rail's near end, its far end, the knob. A frame that moves
+    // none writes nothing; the array takes its numbers unboxed
     const axisAt = new Float64Array(4)
     const railAt = new Float64Array(6)
     const showHandles = () => {
@@ -186,7 +186,7 @@ function SceneMarks () {
         railAt[2] = seen.farX
         railAt[3] = seen.farY
         for (let index = 0; index < rails.length; index++) setLine(rails[index], seen.nearX, seen.nearY, seen.farX, seen.farY)
-        // Across the rail: its way turned a quarter
+        // The rail's way turned a quarter
         const acrossX = -seen.wayY
         const acrossY = seen.wayX
         for (let index = 0; index < nearTicks.length; index++) {
@@ -208,8 +208,8 @@ function SceneMarks () {
     }
     sceneSeen.handles = seeHandles
 
-    // The arrow where the line from the free frame's middle to the hole meets the frame's edge, turned to the
-    // hole; off the view's controls along the edge it stands on
+    // Where the line from the free frame's middle to the hole meets its edge, moved off the view's controls along that
+    // edge
     const placeArrow = () => {
       const middleX = (free.left + free.right) / 2
       const middleY = (free.top + free.bottom) / 2
@@ -221,7 +221,6 @@ function SceneMarks () {
       let x = middleX + awayX * share
       let y = middleY + awayY * share
       if (nav.there && x > nav.left && x < nav.right && y > nav.top && y < nav.bottom) {
-        // Along a side edge it steps up or down past the controls, along the top or the foot sideways
         if (reachX <= reachY) y = nav.top - free.top > free.bottom - nav.bottom ? nav.top : nav.bottom
         else x = nav.left - free.left > free.right - nav.right ? nav.left : nav.right
       }
@@ -255,9 +254,8 @@ function SceneMarks () {
     }
     sceneSeen.hole = seeHole
 
-    // The rings, the handles and the guides follow the hand's state; with the deck put away only what a hand
-    // holds shows (a carried hole's ring and guides, a dragged handle), so the picture is judged with nothing
-    // over it. A dragged handle shows alone, and the one the pointer is on is marked
+    // With the deck put away only what a hand holds shows (a carried hole's ring and guides, a dragged handle): the
+    // picture is judged with nothing over it. A dragged handle shows alone, and the one the pointer is on is marked
     const guideAcross = guideAcrossRef.current
     const guideDown = guideDownRef.current
     const sync = () => {
@@ -269,7 +267,7 @@ function SceneMarks () {
       secondWanted = onSecond && (carrying || !hiddenDeck)
       showSecond()
       handlesWanted = handlesOn && (handling || !hiddenDeck)
-      // Handles put away are laid anew before they show again, where the hole then is
+      // Laid anew before they show again, where the hole then is
       if (!handlesOn) handlesLaid = false
       handles.dataset.hot = handle
       handles.dataset.held = handling ? handle : ''

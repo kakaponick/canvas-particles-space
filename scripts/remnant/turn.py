@@ -75,14 +75,14 @@ def by_seobnr (job):
         step = float(t_new[1] - t_new[0])
         count = len(whole[(2, 2)])
         times = t_new[0] + step * np.arange(count)
-        # The whole amplitude's peak, each mode with its mirror: the root of its slope beside the largest sample
+        # The whole amplitude's peak; the 2 counts each mode's mirror
         power = CubicSpline(times, sum(2 * np.abs(whole[mode]) ** 2 for mode in v5_attach.MODES))
         most = int(np.argmax(power(times)))
         roots = [float(t) for t in power.derivative().roots() if times[max(most - 1, 0)] <= t <= times[min(most + 1, count - 1)]]
         t_all = max(roots, key=lambda t: float(power(t))) if roots else float(times[most])
         phase = CubicSpline(times, np.unwrap(np.angle(whole[(2, 2)])))
         turn = -(float(phase(t_attach)) - float(phase(t_all - BEFORE))) / 2
-        # The orbit's own turn over the same span, the dynamical phase, for what the wave's stands from it
+        # The dynamical phase's turn over the same span, to measure how far the wave's stands from it
         dynamics = model.dynamics
         moments, first = np.unique(dynamics[:, 0], return_index=True)
         orbit = CubicSpline(moments, dynamics[first, 2])
@@ -105,14 +105,13 @@ def by_nrsur (job):
         dim = TOOLS['nrsur']
         chiA = np.array([0.0, 0.0, chi1])
         chiB = np.array([0.0, 0.0, chi2])
-        # The orbital phase on the surrogate's own nodes, the pair laid 100 M before the peak: with the spins
-        # along the orbit nothing precesses, and the phase is half the (2,2)'s
+        # The orbital phase on the surrogate's nodes, the pair laid 100 M before the peak: spins along the orbit precess
+        # nothing, so it is half the (2,2)'s phase
         _, phase, _, _ = dim.get_dynamics(q, chiA, chiB, init_quat=np.array([1.0, 0, 0, 0]), init_orbphase=0.0, t_ref=-BEFORE)
         near = (dim.tds > -BEFORE - 25) & (dim.tds < 30)
         orbit = CubicSpline(dim.tds[near], phase[near])
-        # The peak of |h_22| against the whole amplitude's, which the surrogate's clock starts at: the wave on
-        # a tenth of an M, each peak the root of its slope beside the largest sample. The orbital frequency at
-        # -100 M names the wave's epoch
+        # Peaks of |h_22| and of the whole amplitude (the surrogate's clock starts at the latter). The orbital frequency
+        # at -100 M names the wave's epoch
         times = np.arange(-25.0, 25.0, 0.1)
         _, h, _ = dim([q, chiA, chiB], fM_low=0, fM_ref=float(orbit.derivative()(-BEFORE)) / math.pi, timesM=times, ellMax=4,
                       precessing_opts={'init_quat': [1.0, 0, 0, 0], 'init_orbphase': 0.0})
@@ -125,9 +124,9 @@ def by_nrsur (job):
 
         t_22 = peak(np.abs(h[(2, 2)]) ** 2)
         t_all = peak(sum(np.abs(mode) ** 2 for mode in h.values()))
-        # On the model's own clock, whose 0 is the peak of the whole amplitude of the runs it was fitted to (the
-        # model's own modes, to l = 4, peak t_all from it): the turn to the (2,2)'s peak, and the orbital frequency
-        # there as the scene reads it, the frequency's fit between the nodes (stretch.py, rate)
+        # The model's clock has 0 at the whole amplitude's peak of the runs it was fitted to; t_all is where its own
+        # modes (to l = 4) peak off it. The turn runs to the (2,2)'s peak, and the orbital frequency there is read as
+        # the scene reads it (stretch.py, rate)
         turn = float(orbit(t_22)) - float(orbit(-BEFORE))
         state = np.concatenate([[1.0, 0, 0, 0, 0.0], chiA, chiB])
         rate = float(TOOLS['stretch'].rate(TOOLS['dynamics'], t_22, q, state)[4])

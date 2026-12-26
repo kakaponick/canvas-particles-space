@@ -1,21 +1,21 @@
 #!/usr/bin/env node
-// Proves a cut of a document: takes every sentence of a file before and after, and prints those that are in
-// one and not in the other. A cut that rewords nothing prints only what was written on purpose (a heading, a
-// list's lead-in), and no sentence of the file before.
+// Proves a cut of a document: prints the sentences of a file before and after that are in one and not in the other. A
+// cut that rewords nothing prints only what was written on purpose (a heading, a list's lead-in), and no sentence of
+// the file before.
 //
 //   node scripts/sentences.mjs <before> <after>
 //   node scripts/sentences.mjs --against <commit> <file>    the file at that commit against the file now
 //   node scripts/sentences.mjs --longest <file> [<chars>]   its longest paragraph, and those over <chars>
 //
-// After a rebase over someone's cut of a file you edited, take their file and run --against <your commit>:
-// what it prints first is what your edit said and their file lacks, to be put under the heading it belongs to.
+// After a rebase over someone's cut of a file you edited, take their file and run --against <your commit>: what it
+// prints first is what your edit said and their file lacks, to be put under its heading.
 //
-// What it takes as one sentence:
+// One sentence is:
 // - A heading, a list's item and a paragraph each hold whole sentences; lines wrapped under one are joined.
 // - An item nested under another runs on from it, so a sentence laid out as a list is one sentence still.
 // - A sentence is cut again at each semicolon outside brackets, so a clause given an item of its own is found.
-// - The marks of bold, a sentence's closing mark and the case of its first letter are not compared.
-// A paragraph, for --longest, is a heading, an item or a run of lines, with its marker and without its wrap.
+// - The marks of bold, a sentence's closing mark and the case of its first letter are not compared. A paragraph, for
+//   --longest, is a heading, an item or a run of lines, with its marker and without its wrap.
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import process from 'node:process'
@@ -70,7 +70,6 @@ const plain = clause => {
   return { plain: shown.charAt(0).toLowerCase() + shown.slice(1), shown }
 }
 
-// Every sentence of a text, as the header says one is taken
 export function sentencesOf (text) {
   const runs = []
   for (const { kind, depth, text: words } of paragraphsOf(text)) {

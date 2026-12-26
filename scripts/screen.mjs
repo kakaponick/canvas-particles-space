@@ -1,8 +1,8 @@
-// The operator's screen: one page the operator keeps open (in T3 Code's own browser), which shows whatever
-// simulation an agent or a subagent last put on it. Agents need only a shell: no browser tool of their own.
+// The operator's screen: one page the operator keeps open (in T3 Code's own browser), showing whatever simulation an
+// agent or a subagent last put on it. Agents need only a shell, no browser tool of their own.
 //
-//   node scripts/screen.mjs live <film> "<what>" --by "<who>"   from a worktree: its dev server (started once,
-//                                                          then reused) plays the film at ?live=, and
+//   node scripts/screen.mjs live <film> "<what>" --by "<who>"   from a worktree: its dev server, started afresh
+//                                                          each time, plays the film at ?live=, and
 //                                                          the screen shows it. <film> is a film's folder
 //                                                          (kerr_around), a part (fourth_dimension/clips/
 //                                                          02_well.js) or a scratch film (_lab_<name>.js)
@@ -23,13 +23,9 @@
 //                                                          worktree is removed)
 //   node scripts/screen.mjs status                          what the screen shows and the servers it knows
 //
-// The screen itself is http://127.0.0.1:5199/, a small server this script starts the first time it is
-// needed and leaves running. Its page asks every second what to show and puts it in a frame that fills it,
-// with one line above, pressed to the left: who shows what, when, from which branch and film, and a button
-// that lists the last few things shown to go back to. A film a worktree showed is played from that worktree's
-// dev server while it runs; once the worktree is gone (or its port serves another worktree) it is played from
-// the main checkout's, if master has that film, and otherwise the page says it can no longer be shown. The
-// state lives in the temporary folder, so a screen started again shows what it showed.
+// The screen is http://127.0.0.1:5199/, a small server this script starts when first needed and leaves running; its
+// page asks every second what to show. The state lives in the temporary folder, so a screen started again shows what it
+// showed.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -96,9 +92,9 @@ async function waitFor (port, seconds) {
   return false
 }
 
-// The screen's server, started detached the first time it is needed. It outlives the worktree that started
-// it, so it runs in the temporary folder: a process standing in a folder keeps Windows from removing it, and
-// a screen started from a worktree left that worktree's folder behind once worktree.mjs had emptied it
+// The screen's server, started detached when first needed. It outlives the worktree that started it, so it runs in the
+// temporary folder: a process standing in a folder keeps Windows from removing it, so worktree.mjs would leave an
+// emptied worktree's folder behind
 async function ensureScreen () {
   if (await answers(SCREEN_PORT)) return false
   const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'serve'], { detached: true, stdio: 'ignore', windowsHide: true, cwd: os.tmpdir() })
@@ -126,11 +122,10 @@ async function show (address, label, by) {
   console.log(`The screen (${SCREEN}/) shows ${address}${started ? '; the screen was started now, so open it once in T3 Code\'s browser' : ''}`)
 }
 
-// A checkout's dev server (this worktree's unless named). With `fresh`, one that runs is stopped and started
-// again on its port: Vite's watcher can miss files that git rewrites in one go (a rebase, a checkout, a stash
-// and its pop), and then serves a module older than the rest, such as a store without the settings its
-// newer specs ask for, which throws and leaves the page black. Without `fresh` (the screen playing an old
-// show from master) a server that answers is reused
+// A checkout's dev server (this worktree's unless named). With `fresh`, a running one is stopped and started again on
+// its port: Vite's watcher can miss files git rewrites in one go (a rebase, a checkout, a stash and its pop) and then
+// serves a module older than the rest, such as a store without the settings its newer specs ask for, which throws and
+// leaves the page black. Without `fresh` (the screen playing an old show from master) a server that answers is reused
 async function devServer (checkout = root, fresh = false) {
   const state = readState()
   const known = state.servers[checkout]
@@ -162,7 +157,6 @@ async function live (film, label, by) {
   const inFilms = path.relative(path.join(root, 'films'), found).replaceAll(path.sep, '/')
   const folder = inFilms.split('/')[0]
   const name = fs.existsSync(path.join(root, 'films', folder, 'meta.json')) && findFilm(folder) === found ? folder : inFilms
-  // The operator sees this worktree's whole page, so a branch behind master shows a page master has changed
   try {
     execFileSync('git', ['merge-base', '--is-ancestor', 'master', 'HEAD'], { cwd: root, stdio: 'ignore' })
   } catch {
@@ -194,8 +188,8 @@ const PAGE = `<!doctype html>
   body { display: flex; flex-direction: column }
   ::selection { background: #1f4652; color: #fff }
   :focus-visible { outline: 1px solid var(--focus); outline-offset: -1px }
-  /* One line from the left edge, read as a sentence: what is shown, who showed it, how long ago, from where.
-     Only the title gives way, with an ellipsis; the rest keeps its width */
+  /* One line read as a sentence: what is shown, who showed it, how long ago, from where. Only the title gives way, with
+     an ellipsis; the rest keeps its width */
   header { position: relative; flex: none; display: flex; align-items: center; height: 26px; background: var(--bar); border-bottom: 1px solid var(--line); white-space: nowrap }
   #open { flex: none; display: grid; place-items: center; width: 30px; height: 26px; padding: 0; border: 0; border-right: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer }
   #open:hover, #open[aria-expanded="true"] { background: var(--hover); color: var(--text) }
@@ -207,7 +201,7 @@ const PAGE = `<!doctype html>
   #by:empty { display: none }
   #by::before { content: '—'; margin-right: 6px }
   #source { font: 11px/1 ui-monospace, Consolas, monospace }
-  /* What was shown before: opened from the button at the left edge, under it */
+  /* What was shown before, opened under the button at the left edge */
   #history { position: absolute; top: 27px; left: 0; z-index: 2; width: min(560px, 100vw); max-height: 60vh; margin: 0; padding: 4px 0; overflow-y: auto; list-style: none; background: var(--bar); border: 1px solid var(--line); border-top: 0; box-shadow: 0 8px 24px rgb(0 0 0 / 0.5) }
   #history[hidden] { display: none }
   #history button { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 6px 10px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; white-space: nowrap; cursor: pointer }
@@ -397,10 +391,10 @@ const sameDir = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLo
 const serverOf = (state, dir) => Object.entries(state.servers).find(([checkout]) => sameDir(checkout, dir))?.[1]
 let mainStarting = null
 
-// Where a show plays from now. A film a worktree's dev server played (?live= or ?film= on this machine) is
-// played from that worktree's server as it runs now, on whatever port; once the worktree is gone or its
-// server is down, from the main checkout's if master has the film (started here the first time it is
-// needed); otherwise from nowhere, and the page says so. Any other address plays as it was given
+// Where a show plays from now. A film a worktree's dev server played (?live= or ?film= on this machine) is played from
+// that worktree's server, on whatever port it runs now; once the worktree is gone or its server down, from the main
+// checkout's if master has the film (started here when first needed); otherwise from nowhere, and the page says so. Any
+// other address plays as given
 function resolve (state, entry) {
   let address
   try {

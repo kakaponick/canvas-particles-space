@@ -1,16 +1,18 @@
-// The flight as the motion of the camera's and the holes' frame through the matter (docs/scene.md, "A change
-// of the flight pushes everything at once"): a change of it is that frame's acceleration, which every body
-// that moves in it and is not held to it feels at once as the same push, added as relativity adds speeds.
+// The flight is the camera's and the holes' frame moving through the matter (docs/scene.md, "A change of the flight
+// pushes everything at once"): a change of it accelerates that frame, and every body that moves in it and is not held
+// to it feels the same push at once, added as relativity adds speeds.
 //
-// The law itself is flightKick, written for the step (step_laws.ts) and for the stars (base_speed.ts), which
-// the mirror flightKick holds together; here its twin is held against the boost written with rapidities,
-// and the main thread against what it hands the card: the flight the field last flew at, beside the step's
-// own, so the step pushes every particle in the frame the flight changes in. Matter on the sheet takes the
-// part of the push in the sheet's plane (flightPush, step_sheet.ts, which pushes the field in space too),
-// which lives on the card alone: it is cut out of the step's text by name (cut.mjs) and worked out in Node
-// (glsl_run.mjs), in doubles and as a card rounds, on the numbers and the equator the scene hands the step.
+// Held here:
+// - flightKick, the law (step_laws.ts, and base_speed.ts for the stars; the mirror flightKick holds the two): its twin
+//   against the boost written with rapidities
+// - the main thread hands the card the flight the field last flew at beside the step's own: the step pushes every
+//   particle in the frame the flight changes in
+// - flightPush (step_sheet.ts), on the card alone: matter on the sheet takes the push's part in the sheet's plane; it
+//   pushes the field in space too. Cut out of the step's text by name (cut.mjs), run in Node (glsl_run.mjs), in doubles
+//   and as a card rounds, on the numbers and equator the scene hands the step
+//
 // What the step then does with it needs the card: `node scripts/lab.mjs step --before <flight> --records ...`
-// reads it back (docs/scene.md).
+// (docs/scene.md).
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
 import { frameOf, sceneOf } from './stand_in.mjs'
@@ -26,20 +28,19 @@ export default function flight ({ law }, m) {
   const { useParticleStore } = m.particle_store
   const defaults = useParticleStore.getState()
   const PARTICLES = defaults.numParticles
-  // The speed of light at the defaults, scene units a 60 Hz frame at the hole's depth (1080p, 16:9), which a
-  // speed in c, Base Speed's, is in the step's numbers
+  // c at the defaults, scene units a 60 Hz frame at the hole's depth (1080p, 16:9): turns Base Speed, in c, into the
+  // step's numbers
   const LIGHT = 1.2 * 1080 / 60 * (defaults.farZ * defaults.blackHoleDepth / 100) / (1920 / 2)
-  // The default flight and one twice as fast, in c (Base Speed) and in the step's numbers, scene units a frame
+  // FASTER in c; FLIGHT and FASTER_FLIGHT in scene units a frame
   const FASTER = 2 * defaults.baseSpeed
   const FLIGHT = defaults.baseSpeed * defaults.flightDirection * LIGHT
   const FASTER_FLIGHT = FASTER * defaults.flightDirection * LIGHT
   // A step's numbers are single floats
   const FLOAT = 1e-6
-  // The flight the newborn from `first` to `last` were made at, from the records they went up with (`sent`) and
-  // the numbers of the step they went up in: each goes up toward the hole at the speed its fall gave it and round
-  // it at the flight's (bornSpeed in particle_simulation.ts), so its angular momentum about the hole is the
-  // flight's, which over its distance from the line of flight through the hole and its share is the flight, scene
-  // units a frame. The least and the most of them, from those standing a hundred units or more aside
+  // Least and most flight (scene units a frame) the newborn `first` up to `last` were made at, from their records
+  // (`sent`) and their step's numbers. bornSpeed (particle_simulation.ts) sends each toward the hole at its fall's
+  // speed and round it at the flight's: flight = angular momentum about the hole / (distance from the line of flight
+  // through the hole x share). Only those 100 units or more aside
   const flightsMadeAt = (sent, first, last, step) => {
     let least = Infinity
     let most = -Infinity
@@ -58,8 +59,8 @@ export default function flight ({ law }, m) {
     return { least, most }
   }
 
-  // The boost written with rapidities, in doubles: a speed along the line of flight u_z = c a sinh z, a the
-  // share its speed across the line gives, goes to c a sinh(z - d), d the change of the flight's rapidity
+  // The boost in rapidities, in doubles: u_z = c a sinh z along the flight, a the share the speed across it gives, goes
+  // to c a sinh(z - d), d the change of the flight's rapidity
   const boosted = (ux, uy, uz, from, to, c) => {
     const across = Math.sqrt(1 + (ux * ux + uy * uy) / (c * c))
     const turn = Math.asinh(to / c) - Math.asinh(from / c)
@@ -98,15 +99,13 @@ export default function flight ({ law }, m) {
 
   law('Far below light\'s speed the push is the change of the flight, as Newton adds speeds, and with no speed of light it is that exactly', t => {
     const slow = flightKick(0.3, 0, -1.95, 1.5, 3, LIGHT)
-    // The boost's first terms past Newton's go as the squares of the speeds over light's
+    // The boost's first terms past Newton's go as (speed / c)^2
     t.near('a particle of the default flight, a step of the flight from 1.5 to 3 scene units a frame', slow, -1.95 - 1.5, 4 * (3.5 / LIGHT) ** 2 * 1.5)
     t.is('the same with no speed of light', flightKick(0.3, 0, -1.95, 1.5, 3, 0), -1.95 - 1.5)
   })
 
-  // The steps of the field a run of calls holds, each with the numbers its u_step was sent last and the
-  // equator its u_equator was (null before any): a draw with transform feedback, its first particle and how
-  // many it moves. The stand-in keeps a copy of every array it is handed (keptCalls), since the renderer fills
-  // one array of numbers anew for every step
+  // The field's steps in `calls`: each draw with transform feedback (first particle, count), the u_step numbers and
+  // u_equator sent last (null before any). keptCalls copies every array handed: the renderer refills one for every step
   function stepsIn (calls) {
     const steps = []
     let numbers = null
@@ -134,10 +133,9 @@ export default function flight ({ law }, m) {
   })
   const at = (input, settings) => ({ ...input, settings: { ...input.settings, ...settings } })
 
-  // Hubble's drag (hubbleDrag, the step's and its twin's, which the mirror hubbleDrag holds together): what a body
-  // keeps beside its flight, by its own clock, after space grew by a, worked out here on four-velocities: boosted
-  // by its flight's rapidity into the frame the flight is at rest in, its momentum there times 1 / a, its energy
-  // from that, and boosted back
+  // Reference for hubbleDrag (the step's and its twin's, mirror hubbleDrag): what a body keeps beside its flight, by
+  // its own clock, after space grew by a. On four-velocities: boost by the flight's rapidity into its rest frame,
+  // momentum x 1 / a, energy from that, boost back
   const dragOut = new Float64Array(3)
   function dragByRapidity (ux, uy, uz, flight, a, light) {
     const eta = Math.asinh(flight / light)
@@ -147,8 +145,8 @@ export default function flight ({ law }, m) {
     const restEnergy = Math.sqrt(1 + x * x + y * y + z * z)
     return [x * light, y * light, (Math.cosh(eta) * z - Math.sinh(eta) * restEnergy) * light]
   }
-  // Bodies of the flight at rest in it, a fast streak, one crossing the line of flight and one going round the
-  // hole faster than light by its own clock, at the default flight, a share 16 of it and the slider's end
+  // At each flight (default, 16 times it, the slider's end): a body at rest in it, a fast streak, one crossing the line
+  // of flight, one going round the hole faster than c by its own clock
   const DRAGGED = [1.5, 24, 300].flatMap(flight => [[0, 0, -flight], [0, 0, -16 * flight], [10, -5, -flight], [-60, 30, -80]].map(u => ({ u, flight })))
 
   law('As space grows by a, what a body keeps beside its flight falls as 1 / a, its momentum against space (Hubble\'s drag), at any speed: as the drag written with rapidities on its four-velocity, growing and shrinking', t => {
@@ -243,13 +241,13 @@ export default function flight ({ law }, m) {
     t.near('the least flight the field made anew was made at, by its angular momentum, scene units a frame', anew.least, FASTER_FLIGHT, 1e-4)
     t.near('the most', anew.most, FASTER_FLIGHT, 1e-4)
     const made = flownOf(stepsIn(calls).at(-1))
-    // (its records are newborn from 0, made at the step's flight: E53)
+    // Made anew, the records are newborn from 0, at the step's flight
     t.is('and its first step pushes it by nothing', made.before === made.speed && (made.newbornFrom >= PARTICLES || made.newbornFlight === made.speed), true)
   })
 
-  // Matter on the sheet: flightPush of the step's own text for a record on the sheet, in doubles and as a card
-  // rounds it, handed the step's numbers with its flight `to` and the equator as the renderer sends them. A
-  // record on the sheet keeps its speed in the hole's radii a 60 Hz frame, along the equator's two directions
+  // flightPush, cut from the step's text, on a record on the sheet, in doubles and as a card rounds: the step's numbers
+  // with its flight `to`, the equator as the renderer sends it. Such a record keeps its speed (sx, sy) in the hole's
+  // radii a 60 Hz frame, along the equator's two directions
   const kickText = cutFunction(m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL), 'flightPush').text
   const kickers = { exact: readGlsl(kickText), card: readGlsl(kickText, CARD) }
   const kickOnSheet = (how, numbers, equator, [sx, sy], from, to) => {
@@ -257,15 +255,14 @@ export default function flight ({ law }, m) {
     handed[STEP_SLOTS.speed] = to
     return kickers[how]({ sx, sy, from }, 'drift = vec4(sx, sy, 0.0, 0.0); flightPush(true, from);', ['drift.x', 'drift.y'], { u_step: handed, u_equator: equator })
   }
-  // The field's own lengths and light, from the step's numbers: a hole's radius and light's speed in scene
-  // units a frame, the world's where the hole pulls (lightIn)
+  // A hole's radius and c a frame, scene units, from the step's numbers: c the world's where the hole pulls (lightIn)
   const fieldOf = numbers => {
     const at = name => numbers[STEP_SLOTS[name]]
     const perPixel = at('holeDepth') / at('focal')
     return { radius: at('holeRadius') * perPixel, light: at('light') * perPixel }
   }
-  // The sheet's two numbers once the push the boost by rapidities gives a body moving so in the scene has
-  // lost its part across the plane of `equator` (its two directions, then the way it faces): the law
+  // The law: the sheet's (sx, sy) after the boost's push on a body moving so, less its part across the plane of
+  // `equator` (its two directions, then its normal)
   const inPlane = (numbers, equator, [sx, sy], from, to) => {
     const { radius, light } = fieldOf(numbers)
     const [ax, ay, az, bx, by, bz] = equator
@@ -277,8 +274,8 @@ export default function flight ({ law }, m) {
     const kept = [-across * nx, -across * ny, push - across * nz]
     return [sx + (kept[0] * ax + kept[1] * ay + kept[2] * az) / radius, sy + (kept[0] * bx + kept[1] * by + kept[2] * bz) / radius]
   }
-  // Speeds on the sheet as shares of light's: at rest, a circular orbit at 4 r_s (0.45 c) either way, one at
-  // 13 r_s (0.21 c, Disc Reach's default), a plunge, and a speed past light's by its own clock
+  // Shares of c: at rest, the circle at 4 r_s (0.45) either way, the one at 13 r_s (0.21, Disc Reach's default), a
+  // plunge, a speed past c by its own clock
   const SHEET_SPEEDS = [[0, 0], [0.447, 0], [0, -0.447], [-0.2085, 0.05], [0.3, -0.6], [0.9, 1.2]]
   // The step of a change from the default Base Speed to twice it with Particles on Sheet on, its numbers and equator
   const sheetChange = settings => {
@@ -290,8 +287,7 @@ export default function flight ({ law }, m) {
     scene.advance(1 / 60, at(input, { baseSpeed: FASTER }))
     return stepsIn(calls).at(-1)
   }
-  // The widest gap of flightPush from the law over SHEET_SPEEDS and FLIGHTS, against the larger of the speed
-  // and light's, and where
+  // flightPush's widest gap from the law over SHEET_SPEEDS x FLIGHTS, against the larger of the speed and c, and where
   const widestOnSheet = (how, numbers, equator, light) => {
     let widest = 0
     let where = ''
@@ -311,8 +307,7 @@ export default function flight ({ law }, m) {
   }
 
   law('Matter on the sheet takes the part of a change of the flight\'s push that lies in the sheet\'s plane, in the equator the scene hands the step of the change', t => {
-    // A spinning hole seen near side-on (Spin Tilt 80, the default) lays its equator, which the swirl
-    // follows, nearly along the line of flight
+    // Spin Tilt 80 (default), near side-on: the equator, which the swirl follows, lies nearly along the line of flight
     const change = sheetChange({ blackHoleSpin: 0.9 })
     t.is('the step of the change is handed the equator the sheet lies in', change.equator !== null, true)
     const { numbers, equator } = change
@@ -325,15 +320,15 @@ export default function flight ({ law }, m) {
     t.below('how far either stands off the plane across the swirl\'s axis, where matter is born in orbit', Math.max(Math.abs(dot(alongX, swirl)), Math.abs(dot(alongY, swirl))), 1e-6)
     t.above('the share of the line of flight lying in that plane', Math.hypot(alongX[2], alongY[2]), 0.5)
     t.within('the step\'s flight before, scene units a frame', numbers[STEP_SLOTS.flightBefore], FLIGHT, FLOAT)
-    // Light's speed in the hole's radii a frame, which the sheet's speeds are counted in
+    // c in the sheet's unit, the hole's radii a frame
     const field = fieldOf(numbers)
     const light = field.light / field.radius
     const exact = widestOnSheet('exact', numbers, equator, light)
     t.below(`the widest gap from the law in doubles, at ${exact.where}`, exact.widest, 1e-9)
-    // As the flightKick mirror holds a card: single floats keep the speeds to a few millionths of themselves
+    // f32 keeps the speeds to a few millionths of themselves, as the flightKick mirror holds a card
     const card = widestOnSheet('card', numbers, equator, light)
     t.below(`the widest gap from the law as a card rounds it, at ${card.where}`, card.widest, 0.00002)
-    // With no pull the field keeps the world's light, and the push is the one it takes with the pull
+    // With no pull the field keeps the world's c: the same push
     const still = Float32Array.from(numbers)
     still[STEP_SLOTS.gravityStrength] = 0
     const pulled = kickOnSheet('exact', numbers, equator, [0.1, 0], FLIGHT, 3)
@@ -378,9 +373,9 @@ export default function flight ({ law }, m) {
     })
   })
 
-  // The field's fastest at `settings` on the step's model, its speed by its own clock in c, after 1, 2, 4 ...
-  // `spans` spans of `span` steps from its birth; of its bodies `from` to `last` alone where asked, each stepped by its own
-  // record, number, step and seed, so the parts' fastest is the whole's
+  // The field's fastest at `settings` on the step's model, by its own clock in c, after 1, 2, 4 ... `spans` spans of
+  // `span` steps from birth, of bodies `from` to `last` alone if given. Each steps by its own record, number, step and
+  // seed, so the parts' fastest is the whole's
   function fastestOver (settings, span, spans, particles, from = 0, last = particles) {
     const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: particles })
     scene.advance(0, input, false)
@@ -406,8 +401,8 @@ export default function flight ({ law }, m) {
     return { fastest, settle: frame.fieldSettle, falls: settleFalls() }
   }
 
-  // Each scene's field with its swirl and with none, and each half of its MEDIUM_BODIES, a case of its own, run in any
-  // process of the run: a whole field took 52 s at Orbital Force -1 000 with no flight (14.12.2026)
+  // Each scene's field with and without its swirl, and each half of its MEDIUM_BODIES, is a case of its own, run in any
+  // process of the run: a whole field takes 52 s at Orbital Force -1 000 with no flight
   const MEDIUM_BODIES = 100
   const MEDIUM_PARTS = 2
   const MEDIUM = [
@@ -417,14 +412,12 @@ export default function flight ({ law }, m) {
   law('Orbital Force\'s medium gives no body an energy without end: the stream the flight\'s matter falls in, turning round the hole, draws a body toward its own speed and does work on it only while it is slower, so on the step\'s model over 128 spans of the newborn\'s past with no swirl (the crossings, or the falls with no flight; its past under Orbital Force is longer, E13h) the field\'s fastest, by its own clock, stays under twice what the same field reaches with no swirl, at Orbital Force 5 to 1 000, Relativity 0 and 1, with a flight and with none (E21: a push, it ran that speed to 2e16 c)',
     MEDIUM.flatMap(settings => [true, false].flatMap(swirls => Array.from({ length: MEDIUM_PARTS }, (_, k) => [settings, swirls, k]))),
     ([settings, swirls, k]) => {
-      // The past with no swirl: the crossings or the falls, and the falls where newborns are placed falling
       const { settle, falls } = fastestOver({ ...settings, orbitalStrength: 0 }, 1, 1, 1)
       const span = Math.max(settle || falls, 1)
       const to = (k + 1) * MEDIUM_BODIES / MEDIUM_PARTS
       return { span, fastest: fastestOver(swirls ? settings : { ...settings, orbitalStrength: 0 }, span, 128, MEDIUM_BODIES, k * MEDIUM_BODIES / MEDIUM_PARTS, to).fastest }
     },
     (t, parts) => MEDIUM.forEach((settings, at) => {
-      // The halves' fastest after each span, the fastest of both
       const joined = mine => ({ span: mine[0].span, fastest: mine[0].fastest.map((_, s) => Math.max(...mine.map(part => part.fastest[s]))) })
       const of = side => joined(parts.slice((2 * at + side) * MEDIUM_PARTS, (2 * at + side + 1) * MEDIUM_PARTS))
       const [{ span, fastest: swirled }, { fastest: still }] = [of(0), of(1)]
@@ -432,12 +425,14 @@ export default function flight ({ law }, m) {
       t.below(`${JSON.stringify(settings)}: the fastest over 128 spans of ${span} steps, c (with no swirl ${most.toPrecision(3)} c), under`, Math.max(...swirled), 2 * most)
     }))
 
-  // E9: growing space stretches the light of the flight's matter by as much as space grew while it came, 1 + z =
-  // e^(H t) (stretched of step_light.ts, cut out of the step's text and run as a card rounds it, on the numbers
-  // advance hands the step). In flat space a particle d from the camera, its light d / c on the way, holds Hubble's
-  // z = H d / c while z is small, and one whose light took de Sitter's time from a place now d away, ln(1 + H d / c) /
-  // H, writes 1 + H d / c exactly, growing and shrinking. Far Redshift multiplies the doublings. Which time the step
-  // hands it (the image's light time, seenStroke's lightLeft) needs the card: `node scripts/lab.mjs step`
+  // Growing space stretches the light of the flight's matter by as much as space grew while it came, 1 + z = e^(H t)
+  // (stretched of step_light.ts, cut from the step's text, run as a card rounds it, on the numbers advance hands the
+  // step). In flat space, for a particle d from the camera, its light d / c on the way:
+  // - small z: Hubble's z = H d / c
+  // - light that took de Sitter's ln(1 + H d / c) / H from a place now d away: 1 + z = 1 + H d / c exactly, growing and
+  //   shrinking
+  // Far Redshift multiplies the doublings. Which time the step hands it (the image's light time, seenStroke's
+  // lightLeft) needs the card: `node scripts/lab.mjs step`
   const stretchText = cutFunction(m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL), 'stretched').text
   const stretchRun = readGlsl(stretchText, CARD)
   law('Growing space reddens the flight\'s matter by Hubble\'s law: at Far Redshift 1 a particle d from the camera, its light d / c on the way, is shifted -log2(1 + H d / c) doublings within 1% while |H d / c| is at most 0.01, a place d away now in de Sitter\'s space exactly that to 1e-5 at H d / c from -0.9 to 3, its light 2^(Beaming shift), and Far Redshift 2 twice the doublings, as a card rounds it, on the numbers advance hands the step at Expansion 0.15, 1.2 and -1 with no hole', t => {
@@ -450,13 +445,11 @@ export default function flight ({ law }, m) {
         for (const key of ['expansion', 'expansionRedshift', 'particleBeam']) numbers[STEP_SLOTS[key]] = step[key]
         const H = step.expansion
         const shifted = time => stretchRun({ time }, 'float shifted = 0.0; float kept = stretched(time, shifted);', ['shifted', 'kept'], { u_step: numbers })
-        // Hubble's law, H d / c in light's d / c
         for (const x of [0.001, 0.005, 0.01]) {
           const z = Math.sign(H) * x
           const [shift] = shifted(z / H)
           t.within(`Expansion ${expansion}, Far Redshift ${redshift}: a particle at H d / c = ${z}, its shift against Hubble's -log2(1 + H d / c), doublings`, shift, -redshift * Math.log2(1 + z), 0.01)
         }
-        // De Sitter's: a place now d away whose light took ln(1 + H d / c) / H
         for (const z of H > 0 ? [0.5, 1, 3] : [-0.5, -0.9]) {
           const [shift, kept] = shifted(Math.log(1 + z) / H)
           const law = -redshift * Math.log2(1 + z)
@@ -467,11 +460,10 @@ export default function flight ({ law }, m) {
     }
   })
 
-  // E9 near a shrinking space's cone: light that took ever longer to come is blued without bound, and the step holds
-  // it where a float does (STRETCH_MOST of step_light.ts), so no stroke's light or colour is infinite: across
-  // Expansion's range, Far Redshift's and Beaming's, for light that took from a frame to the 50 000 frames a solve
-  // held at its line's reach left (Expansion -0.3, 16.12.2026) and on to 1e9, the doublings and the light stretched
-  // gives are numbers, at most 64 doublings and 2^64 of light, and nature's below that (the law above)
+  // Near a shrinking space's cone light that took ever longer is blued without bound; the step holds it where a float
+  // does (STRETCH_MOST of step_light.ts). Across Expansion's, Far Redshift's and Beaming's ranges, light that took from
+  // a frame to 1e9 (a solve held at its line's reach left 50 000 frames at Expansion -0.3) gives numbers: at most 64
+  // doublings and 2^64 of light, nature's below that (the law above)
   law('A shrinking space\'s blue keeps every stroke\'s light a number: stretched, at Expansion -215, -1 and -0.1 and 128, Far Redshift 1 and 10, Beaming 0, 4 and 48, for light that took 1 to 1e9 frames, gives a finite shift of at most 64 doublings and finite light of at most 2^64, and the shift of the law where it is under that, as a card rounds it, on the numbers advance hands the step with no hole', t => {
     for (const expansion of [-215, -1, -0.1, 128]) {
       for (const redshift of [1, 10]) {
@@ -493,13 +485,14 @@ export default function flight ({ law }, m) {
     }
   })
 
-  // E9's rest: matter in orbit takes the flight's stretch (the step's call stretches the field's matter whatever it
-  // is, flying or held in orbit), and the orbiting stars, the flows drawn as strokes and the traced disc take it over
-  // the straight line from where each is drawn to the camera: grownPerPixel's doublings a CSS pixel of the way
-  // (shift_light.ts), which the renderer hands the line programs over the device pixel (u_away_growth) and the
-  // composite times the lens's Schwarzschild radius in CSS pixels (u_discOrbit_growth). It must be stretched's
-  // shift for light that took the way over c, on the numbers advance hands the step. The programs' text that reads
-  // them needs the card: `node scripts/lab.mjs shaders` builds them
+  // The flight's stretch on the rest:
+  // - matter in orbit: the step's call stretches all the field's matter, flying or held in orbit
+  // - the orbiting stars, flows drawn as strokes and the traced disc: over the straight line from where each is drawn
+  //   to the camera, grownPerPixel's doublings a CSS pixel of the way (shift_light.ts), which the renderer hands the
+  //   line programs per device pixel (u_away_growth) and the composite times the lens's Schwarzschild radius in CSS
+  //   pixels (u_discOrbit_growth)
+  // It must be stretched's shift for light that took the way over c, on the numbers advance hands the step. The
+  // programs' text that reads them needs the card: `node scripts/lab.mjs shaders`
   law('Growing space reddens matter in orbit, the stars, the flows and the traced disc by the flight\'s law: the step\'s stretch takes matter in orbit, grownPerPixel times a way d CSS pixels long is stretched\'s shift for light d / c on the way within 1e-5 at Expansion 0.15, 1.2 and -1 and Far Redshift 1 and 2, nothing at Expansion 0, and the traced disc\'s growth a Schwarzschild radius is it times the camera\'s distance from the hole over that distance in the lens\'s radii', t => {
     const { grownPerPixel } = m.shift_light
     const stepText = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
@@ -523,7 +516,6 @@ export default function flight ({ law }, m) {
     }
     const { step } = frameOf(m, { blackHoleSize: 0, baseSpeed: 0, expansion: 0 })
     t.is('Expansion 0: no doublings a pixel', grownPerPixel(step.expansion, step.expansionRedshift, step.light), 0)
-    // The traced disc: a flow in the equator seen through the lens, in a growing space and in a shrinking one
     for (const expansion of [0.15, -1]) {
       const frame = frameOf(m, { expansion, flowA: 1, flowTrace: 1, lensingEnabled: true })
       const { composite, step: own } = frame
@@ -537,11 +529,11 @@ export default function flight ({ law }, m) {
     }
   })
 
-  // E9's last part: what the composite draws at the holes, the photon rings, the Horizon Grids, a white hole, a
-  // neutron star's surface and a planet, takes the same stretch over the straight line from its hole to the camera
-  // (u_holeStretch, composite_bodies.ts): grownPerPixel times the hole's distance in CSS pixels, and for the face of
-  // a star or a planet in the hole's stead its radius over that distance, by which each place of the face stands
-  // nearer or farther. The shader's text adds it to every shift drawn there; the programs themselves need the card
+  // What the composite draws at the holes (photon rings, Horizon Grids, a white hole, a neutron star's surface, a
+  // planet) takes the same stretch over the straight line from its hole to the camera (u_holeStretch,
+  // composite_bodies.ts): grownPerPixel x the hole's distance in CSS pixels; for the face of a star or a planet in the
+  // hole's stead also its radius over that distance, by which each place of the face stands nearer or farther. The
+  // shader's text adds it to every shift drawn there; the programs need the card
   law('Growing space reddens the photon rings, the Horizon Grid, a white hole, a neutron star\'s surface and a planet by the flight\'s law: the composite\'s stretch from the main hole is grownPerPixel times the straight line from it to the camera within 1e-9 at Expansion 0.15 and -1, a neutron star\'s and a planet\'s radius over that line is each body\'s radius times the camera\'s u its face is drawn from, all of it 0 at Expansion 0, and the bodies\' text adds the stretch to the shift of the rings, the grids, the white hole, the star\'s face and the planet', t => {
     const { grownPerPixel } = m.shift_light
     const { CRITICAL_IMPACT, SHADOW_RADII } = m.units
@@ -556,7 +548,7 @@ export default function flight ({ law }, m) {
       t.above(`Expansion ${expansion}: the hole drawn, its distance in CSS pixels`, away, 0)
       t.within(`Expansion ${expansion}: the main hole's doublings against grownPerPixel's times its ${away.toPrecision(4)} CSS pixels`,
         composite.stretchMain, grownPerPixel(own.expansion, own.expansionRedshift, own.light) * away, 1e-9)
-      // The camera the star's face is drawn from: the rim's impact parameter over its distance, over that parameter
+      // cameraU is 1 / camera distance: neutronReach = the rim's impact parameter / that distance
       const rim = starRim(BODIES.neutronSurface, BODIES.neutronStar)
       const cameraU = composite.neutronReach / (rim * CRITICAL_IMPACT)
       t.within(`Expansion ${expansion}: the star's radius over the camera's distance`, composite.stretchStar, starRadius(rim) * SHADOW_RADII * cameraU, 1e-9)
@@ -565,7 +557,7 @@ export default function flight ({ law }, m) {
     const { composite } = frameOf(m, { expansion: 0, ...BODIES })
     for (const key of ['stretchMain', 'stretchCompanion', 'stretchStar', 'stretchPlanet']) t.is(`Expansion 0: ${key}`, composite[key], 0)
     const text = m.composite_shader.compositeFragmentShaderSource
-    // Each ring hands its shift to ringLight, which adds its Doppler's (G2, 14.12.2026)
+    // Each ring hands its shift to ringLight, which adds its Doppler's
     t.is('the main ring\'s shift takes the main hole\'s stretch', text.includes('u_ringSide, u_ringDoppler, u_cameraClimb + u_holeStretch_main,'), true)
     t.is('ringLight adds the shift it is handed to the Doppler\'s', text.includes('float doppler, float shift, float lit) {') && text.includes('shift += log2((1.0 + 0.5 * doppler * facing)'), true)
     t.is('the main grid\'s', text.includes('float shift = u_cameraClimb + u_holeStretch_main;'), true)

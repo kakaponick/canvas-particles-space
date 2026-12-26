@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 // Things the scene has no law for (a probe, a clock, an observatory) as pictures a film lays over it: modelled and lit
-// by Bob (github.com/Bndrwe/bob), a headless modeller and path tracer, from a short script, with nothing behind them.
-// The script is the prop's source and is kept in git beside its picture, so a prop is changed by its text and comes out
-// the same again. How one is modelled and lit for the scene, and laid in a film: the space-scene skill's
-// references/craft/props.md.
+// by Bob (github.com/Bndrwe/bob), a headless modeller and path tracer, from a short script, nothing behind them. The
+// script, kept in git beside its picture, is the prop's source: change the text and it comes out the same again.
+// Modelling, lighting and laying one in a film: the space-scene skill's references/craft/props.md.
 //
 //   node scripts/prop.mjs new <film>|pictures <name>     films/<film>/props/<name>.pipe, or films/pictures/<name>.pipe for
 //                                                        any film: a script to start from
@@ -12,16 +11,15 @@
 //                                                        <name>.png beside the script, and the shape that draws it
 //   node scripts/prop.mjs check                          every prop's picture is its script's (part of pnpm lint)
 //
-// --frames draws the prop so many times over, `t` running from 0 to 1 in the script (the last frame one step short of
-// it, so a whole turn closes), laid in a grid on one picture; a film's "image" shows one of them by "frame", dissolving
-// from each to the next, which hides steps of about a degree. --size
-// is the longest side a frame is drawn at before what is clear round the prop is cut away, the same for every frame,
-// so the prop holds its place.
-//
-// What it prints is read: Bob's own warnings and each part that leaks, a prop the picture's border cuts, a picture with
-// something behind the prop. The picture carries what it was made from (a tEXt chunk), which `check` holds to the script:
-// it needs no Bob. Drawing needs `bob` on the PATH, in ~/.local/bin, or named by SPACE_BOB; it takes the processor for
-// seconds and no turn of the card.
+// - --frames draws it that many times, `t` running 0 to 1 in the script (the last frame one step short, so a whole turn
+//   closes), in a grid on one picture. A film's "image" shows one by "frame", dissolving from each to the next, which
+//   hides steps of about a degree.
+// - --size: the longest side a frame is drawn at before what is clear round the prop is cut away, the same for every
+//   frame, so the prop holds its place.
+// - Read what it prints: Bob's warnings, each leaking part, a prop the border cuts, a picture with something behind the
+//   prop.
+// - The picture carries what it was made from (a tEXt chunk), which `check` holds to the script without Bob.
+// - Drawing needs `bob` (PATH, ~/.local/bin, or SPACE_BOB); it takes the processor for seconds and no turn of the card.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -35,11 +33,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const FILMS = path.join(root, 'films')
 const NAME = /^[a-z][a-z0-9_]*$/
 const MADE = 'Prop'
-// The longest side of a picture a browser draws from without trouble, and a file past which a film's page waits for it
+// The longest side a browser draws from without trouble; the file past which a film's page waits for it
 const MOST_SIDE = 8192
 const HEAVY_BYTES = 4e6
 const MOST_FRAMES = 240
-// Clear pixels left round the prop, as a share of the frame, so a smoothed edge has something to fade into
+// A share of the frame left clear round the prop, for a smoothed edge to fade into
 const MARGIN = 0.01
 
 const usage = () => { throw new Error('node scripts/prop.mjs new <film>|pictures <name> | draft <file.pipe> | make <file.pipe> [--frames n] [--size n] [--spp n] [--set "name=value"] | check') }
@@ -93,7 +91,7 @@ function readFlags (words) {
   return { flags, rest }
 }
 
-// What Bob says of the model before it is drawn: its mistakes stop here, with their line
+// Bob checks the model before drawing it: its mistakes stop here, with their line
 function checkModel (file, set) {
   const { stdout, stderr } = runBob(['eval', '--json', ...set, path.basename(file)], path.dirname(file))
   let told
@@ -109,7 +107,6 @@ function checkModel (file, set) {
   }
 }
 
-// The frames as Bob draws them, in order
 function drawFrames (file, { frames, size, spp, set }) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'space-prop-'))
   try {
@@ -125,7 +122,7 @@ function drawFrames (file, { frames, size, spp, set }) {
   }
 }
 
-// The box every frame's prop stands in, and what is wrong with how it stands
+// One box for every frame; says what is wrong with how the prop stands
 function boxOf (pictures) {
   const { width, height } = pictures[0]
   let [left, top, right, bottom] = [width, height, -1, -1]
@@ -154,7 +151,7 @@ function boxOf (pictures) {
   }
 }
 
-// The frames cut to one box and laid in a full grid, near square, left to right and down
+// One box, a full grid, near square, left to right and down
 function layGrid (pictures) {
   const { left, top, right, bottom } = boxOf(pictures)
   const [wide, tall] = [right - left + 1, bottom - top + 1]
@@ -228,7 +225,6 @@ function start (film, name) {
   console.log(`Wrote ${fromRoot(file)}`)
 }
 
-// Every prop beside its script: a script changed since its picture was made, or never made, is a problem
 function check () {
   const scripts = fs.readdirSync(FILMS, { recursive: true }).map(String).filter(file => file.endsWith('.pipe') && !file.split(path.sep).includes('out')).map(file => path.join(FILMS, file))
   const problems = scripts.flatMap(file => {

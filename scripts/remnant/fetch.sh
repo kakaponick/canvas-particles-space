@@ -1,12 +1,12 @@
 #!/bin/bash
-# Fetches NRSur7dq4Remnant's fit data (Varma et al. 2019), 131 603 608 bytes, into a folder of its own in the
-# Linux home, and checks it against Zenodo's md5. A broken fetch is carried on from where it stopped.
+# Fetches NRSur7dq4Remnant's fit data (Varma et al. 2019), 131 603 608 bytes, resuming a broken fetch, and checks it
+# against Zenodo's md5.
 #   bash scripts/remnant/fetch.sh [folder, ~/e15/fit by default]
 # The scripts of this folder run under WSL, started from PowerShell (wsl.exe -d Ubuntu -- bash
-# /mnt/c/<checkout>/scripts/remnant/fetch.sh): Git Bash turns an argument that starts with a slash into a path
-# under its own folder before wsl.exe receives it. A run of minutes is started as scripts/ringdown/v5_attach.py's
-# header says, and what it prints goes to a file under /mnt/c, beside the checkout: the distro stops when its last
-# session ends and starts again with /tmp empty.
+# /mnt/c/<checkout>/scripts/remnant/fetch.sh): Git Bash turns an argument starting with a slash into a path under its
+# own folder before wsl.exe receives it. Start a run of minutes as scripts/ringdown/v5_attach.py's header says, its
+# output to a file under /mnt/c, beside the checkout: the distro stops when its last session ends and starts again with
+# /tmp empty.
 set -u
 folder="${1:-$HOME/e15/fit}"
 mkdir -p "$folder"

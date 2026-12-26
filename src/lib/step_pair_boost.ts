@@ -1,26 +1,28 @@
-// A hole of the pair that moves carries its own field (E36): near it the metric is the hole's own, Kerr's or
-// Schwarzschild's in its own frame (pairKerr of step_pair_kerr.ts), Lorentz-boosted to its velocity, a part of the
-// step's text that step_pair.ts joins between the field's own and pairPull. pairBoosted moves a body by it where a
-// hole moves or spins (pairPull and pairPace take it where a hole moves, pairSpun and pairSpunPace are it), and
-// pairWhirled of step_pair_whirl.ts writes the same for the speed beside space's own. Light for the blast's echo
-// moves by it in light's limit (blast_echo_moving.ts). pair_metric.ts writes it again (its header says the law,
-// "A hole that moves carries its own field"), scripts/mirrors/rows.mjs holds the two together, and
-// scripts/laws/pair.mjs that a body can move with a moving hole wherever it can round the boosted hole.
+// A hole of the pair that moves carries its own field: near it the metric is Kerr's or Schwarzschild's in the hole's
+// own frame (pairKerr of step_pair_kerr.ts), Lorentz-boosted to its velocity. A part of the step's text, which
+// step_pair.ts joins between the field's own and pairPull.
+// - pairBoosted moves a body by it where a hole moves or spins (pairPull and pairPace take it where a hole moves;
+//   pairSpun and pairSpunPace are it).
+// - pairWhirled of step_pair_whirl.ts writes the same for the speed beside space's own; the light of the blast's echo
+//   moves by it in light's limit (blast_echo_moving.ts).
+// - Twin: pair_metric.ts (its header states the law, "A hole that moves carries its own field"), held together by
+//   scripts/mirrors/rows.mjs; scripts/laws/pair.mjs holds that a body can move with a moving hole wherever it can round
+//   the boosted hole.
 
 export const PAIR_BOOST_GLSL = `  // Within a pair's static frame in a growing space (E38) the growth's term of the lapse squared, -(H R / c)^2, R the
-  // distance from that frame's centre, to the order the pair's own metric is taken: x (H / c)^2 in the scene's units,
-  // y and z the shares the main hole's and the second's places take in that centre (their masses' shares about the
+  // distance from that frame's centre, to the order the pair's own metric is taken. x is (H / c)^2 in the scene's
+  // units, y and z the shares the main and second holes' places take in that centre (their masses' shares about the
   // pair's centre, or 1 for the hole whose own turnaround radius holds the body); 0 elsewhere. stepSpace sets it as a
-  // body's frame opens (step_space_carry.ts), and the pair's lapse takes it (pairShared, pairPull, pairPace), so every
-  // other loop and program, which never sets it, keeps the metric with no growth.
-  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
-  // taken as recommended), 14.12.2026, E38 of docs/physics_plan.md: the growth's term stands in the lapse alone. What it
-  // leaves out: its term in the space, Kottler's g_rr = 1 / (1 - r_s / r - (H r / c)^2) beside each hole's
-  // Schwarzschild stretch, the radial length longer by some (H r / c)^2 / (1 - r_s / r) of itself. Where it stops
-  // holding: it grows with the growth and toward a grown horizon, worked out, not measured, some 4% of the radial
-  // length (9% of g_rr) 1.1 r_s from the main hole of the default pair at Expansion 3, and nothing at Expansion 0. What nature's
-  // law would cost: a third stretch about the frame's centre in the space's rows (spaceSolve's two become a 3 by 3
-  // solve, pairWhirled's rows a term more), some dozens of operations a piece within the frame
+  // body's frame opens (step_space_carry.ts) and the pair's lapse takes it (pairShared, pairPull, pairPace): every
+  // other loop and program never sets it and keeps the metric with no growth.
+  // A simplification, 14.12.2026, on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision
+  // is taken as recommended): the growth's term stands in the lapse alone.
+  // - Leaves out: its term in the space, Kottler's g_rr = 1 / (1 - r_s / r - (H r / c)^2) beside each hole's
+  //   Schwarzschild stretch, the radial length longer by some (H r / c)^2 / (1 - r_s / r) of itself.
+  // - Stops holding: it grows with the growth and toward a grown horizon; worked out, not measured, some 4% of the
+  //   radial length (9% of g_rr) 1.1 r_s from the main hole of the default pair at Expansion 3, nothing at Expansion 0.
+  // - Nature's law would cost: a third stretch about the frame's centre in the space's rows (spaceSolve's two become a
+  //   3 by 3 solve, pairWhirled's rows a term more), some dozens of operations a piece within the frame.
   vec3 pairGrown = vec3(0.0);
 
   // The gradient of the still lapse squared through hole "n", r from it and "size" across: its own lapse times
@@ -32,13 +34,12 @@ export const PAIR_BOOST_GLSL = `  // Within a pair's static frame in a growing s
       (line - 3.0 * dot(line, n) * n) * (sign * across / (r * r * r));
   }
 
-  // dt / dtau of a body moving at "velocity" by its own clock, or dt / dl of light by its affine parameter, where
-  // L = -g_00 is "lapseSq" and the shift "shift": g u u = -"rest", L c^2 T^2 - 2 T (B . v) - "free" = 0, "free" the
-  // body's c^2 (0 for light) and v h v. Its root is free / (sqrt(D) - B . v), which holds inside a spin's ergosphere
-  // too, where L is below 0 and only what the turn of space carries round moves (B . v below 0); where B . v is
-  // above 0 it is written (B . v + sqrt(D)) / (L c^2), so neither form takes a number from one nearly as big. Held
-  // at L 1e-6 where B . v is above 0 and L is not, and at 1e6 where the root is none, a body at rest in the
-  // ergosphere, which no body is
+  // dt / dtau of a body moving at "velocity" by its own clock, or dt / dl of light by its affine parameter; L = -g_00
+  // is "lapseSq", B the "shift". g u u = -"rest": L c^2 T^2 - 2 T (B . v) - "free" = 0, "free" the v h v and the body's
+  // c^2 (0 for light). The root free / (sqrt(D) - B . v) holds in a spin's ergosphere too, where L is below 0 and only
+  // what the turn of space carries round moves (B . v below 0); where B . v is above 0 it is written (B . v + sqrt(D))
+  // / (L c^2), so neither form subtracts nearly equal numbers. L held at 1e-6 where B . v is above 0 and L is not, the
+  // root at 1e6 where there is none (a body at rest in the ergosphere, which no body is)
   float pairRoot (float lapseSq, vec3 shift, vec3 velocity, float free, float lightSq) {
     float along = dot(shift, velocity);
     if (along > 0.0) {
@@ -121,7 +122,6 @@ export const PAIR_BOOST_GLSL = `  // Within a pair's static frame in a growing s
     hz += c0 * l0.z + cm * lm.z + cn * ln.z + vec3(0.0, 0.0, parts.y);
   }
 
-  // Lambda H' Lambda y, a hole's own part of the metric on y
   vec4 pairOwnOn (vec4 y, vec4 boost, float kappa, vec3 n, vec3 m, float lapse, vec4 parts) {
     return pairBoostOn(pairStillOn(pairBoostOn(y, boost, kappa), n, m, lapse, parts), boost, kappa);
   }
@@ -137,16 +137,16 @@ export const PAIR_BOOST_GLSL = `  // Within a pair's static frame in a growing s
     return -0.5 * U.x * U.x * (n * lapse.y + kerr * lapse.z) - U.x * ((n * byR.w + kerr * byJ.w) * round + parts.w * crossed) + 0.5 * space;
   }
 
-  // D'(d, y) - (0, G'(U')) of a hole's still field in its own frame: D' = (d . grad') H' y, the field's rate on y
-  // as the body meets it, d = u' + "carried", and G' = grad'(H' U' U' / 2) with U' = "own" = (y'^0, u') held, into
-  // "slope"; "gone" is U' - y in space, and "norm" the body's own eta(U', U') + H'(U', U') on this hole alone, which
-  // the pair's norm gives without this hole's terms (pairBoosted, pairWhirled), less what "leaning" says. Near a
-  // horizon the part along n holds P' (n . u')^2 / 2 + F' (y'^0)^2 / 2, thousands each where the sum is tens, and
-  // the float y'^0 is off by its last digit: with G = Delta / Sigma = 1 / (1 + P + W) it is written P' G X / 2 +
-  // (y'^0)^2 ((F - G)' - W' G^2) / 2 on paper, X = (1 + P + W)(n . u')^2 - G (y'^0)^2 = norm - (1 + W)|n x u'|^2 -
-  // V (m . u')^2 + 2 phi y'^0 (m . u') - (q / Sigma)(y'^0)^2, F - G = -q / Sigma and q = a^2 - j^2 / r^2 = |m|^2 /
-  // r^2, which is 0 without a spin, so a float holds what is left and not the two it was the difference of.
-  // "leaning" is P' G / 2, the rate of the part along n by "norm"
+  // D'(d, y) - (0, G'(U')) of a hole's still field in its own frame. D' = (d . grad') H' y is the field's rate on y as
+  // the body meets it, d = u' + "carried"; G' = grad'(H' U' U' / 2) with U' = "own" = (y'^0, u') held, into "slope".
+  // "gone" is U' - y in space. "norm" is the body's own eta(U', U') + H'(U', U') on this hole alone, which the pair's
+  // norm gives without this hole's terms (pairBoosted, pairWhirled), less what "leaning" says: "leaning" is P' G / 2,
+  // the rate of the part along n by "norm".
+  // Near a horizon the part along n holds P' (n . u')^2 / 2 + F' (y'^0)^2 / 2, thousands each where the sum is tens,
+  // and the float y'^0 is off by its last digit. So, with G = Delta / Sigma = 1 / (1 + P + W), it is written P' G X / 2
+  // + (y'^0)^2 ((F - G)' - W' G^2) / 2, X = (1 + P + W)(n . u')^2 - G (y'^0)^2 = norm - (1 + W)|n x u'|^2 - V (m .
+  // u')^2 + 2 phi y'^0 (m . u') - (q / Sigma)(y'^0)^2, F - G = -q / Sigma, q = a^2 - j^2 / r^2 = |m|^2 / r^2 (0 without
+  // a spin): a float holds what is left and not the two it was the difference of.
   vec4 pairStillMoved (vec3 carried, vec4 own, vec4 y, vec3 gone, vec3 n, float r, vec3 kerr, vec3 m, vec3 lapse, vec4 parts, vec4 byR, vec4 byJ,
     float norm, out vec3 slope, out float leaning) {
     vec3 u = own.yzw;
@@ -338,8 +338,7 @@ export const PAIR_BOOST_GLSL = `  // Within a pair's static frame in a growing s
     return -pairSolve(q.yzw, hx, hy, hz) - b * ((light * q.x - dot(b, q.yzw)) / (lightSq * max(lapseSq + dot(b, shift) / lightSq, 0.000001)));
   }
 
-  // The rate of a far camera's clock at which the body's own runs where a hole moves or spins, 1 / (dt / dtau) of the
-  // metric pairBoosted moves a body by, each hole's part worked out in a loop to "two", 2, as there
+  // d tau / dt of a body where a hole moves or spins, by the metric pairBoosted moves it by; the loop to "two" as there
   float pairBoostedPace (vec3 at, vec3 velocity, vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstFall, vec3 secondFall,
     vec3 firstSpin, vec3 secondSpin, vec4 sizes, float light, int two) {
     // (F1 - excess1)(F2 - excess2), each F in its hole's own frame less what its boost adds (pairExcess)
@@ -367,7 +366,7 @@ export const PAIR_BOOST_GLSL = `  // Within a pair's static frame in a growing s
     return 1.0 / pairRoot(lapseSq, shift, velocity, light * light + stretched, light * light);
   }
 
-  // pairBoosted's acceleration of a body where a hole spins, still or moving
+  // Where a hole spins, still or moving
   vec3 pairSpun (vec3 at, vec3 velocity, vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstFall, vec3 secondFall,
     vec3 firstJerk, vec3 secondJerk, vec3 firstSpin, vec3 secondSpin, vec4 sizes, float light, int two) {
     float time;
@@ -375,7 +374,6 @@ export const PAIR_BOOST_GLSL = `  // Within a pair's static frame in a growing s
       light, light * light, two, time);
   }
 
-  // pairBoostedPace where a hole spins
   float pairSpunPace (vec3 at, vec3 velocity, vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstFall, vec3 secondFall,
     vec3 firstSpin, vec3 secondSpin, vec4 sizes, float light, int two) {
     return pairBoostedPace(at, velocity, first, second, firstSpeed, secondSpeed, firstFall, secondFall, firstSpin, secondSpin, sizes, light, two);

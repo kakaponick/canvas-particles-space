@@ -1,52 +1,49 @@
-// The light echo of a blast on its dust (F11): light leaves the blast in every direction and lights a grain
-// of dust when it gets there, and the camera sees that grain lit once the grain's own light has come to it
-// along its path, bent by the hole the blast stands at. The dust is a sheet square to the line of sight, Dust
-// Depth from the blast toward the camera (where it lies is the scene's choice; a cloud of some thickness would
-// light at each grain's own depth, a march along the ray).
+// Light echo of a blast on its dust: a grain is seen lit once the blast's light has reached it and its own has come to
+// the camera, bent by the hole the blast stands at. The dust is a sheet square to the line of sight, Dust Depth from
+// the blast toward the camera (where it lies is the scene's choice; a thick cloud would light at each grain's own
+// depth, a march along the ray).
 //
-// Lengths are in the hole's Schwarzschild radii, or in any one unit where no hole bends the light; the camera
-// stands 1 / u from the blast, and a pixel looks theta off the blast's direction, slope = tan(theta) (the
-// scene's camera, cameraAt in lens_trace.ts). What a grain hands back: its place across the line of sight on
-// the pixel's side (below 0 on the other, where the ray went round the hole), its distance from the blast,
-// and tau, how much later than the blast's own light the camera sees it lit, all three in that unit. tau holds
-// the grain's whole delay, its distance from the blast included: a grain is seen lit while tau is within the
-// light's front, and struck while its distance plus the matter's speed times what tau adds to it is within the
-// matter's (it is struck when the matter has run its distance, and seen tau less that distance later): both
-// fronts grow at one pace from the blast.
+// Lengths in r_s, or any one unit where no hole bends the light. The camera stands 1 / u from the blast; a pixel looks
+// theta off it, slope = tan(theta) (cameraAt in lens_trace.ts). A grain hands back, in that unit:
+// - its place across the line of sight on the pixel's side (below 0 on the other, where the ray went round the hole);
+// - its distance r from the blast;
+// - tau, how much later than the blast's own light the camera sees it lit, its whole delay, r included. Both fronts
+//   grow evenly from the blast: a grain is seen lit while tau is within the light's front, struck while r + m (tau - r)
+//   is within the matter's (m its speed in light's: the matter runs r, and is seen tau - r later).
 //
-// Straight light (no hole, or the lens off): the grain where the ray meets the sheet, tau its two legs less
-// the camera's, |P| + |C - P| - |C|: an ellipsoid round the blast and the camera, the paraboloid
-// R^2 = (c t)^2 + 2 c t z of a far camera. Round a hole that does not spin (the blast at it, its light radial;
-// round one that spins, ECHO_KERR_GLSL below): the ray is followed from the camera in its own plane (u'' = 3/2 u^2 - u in the angle phi round the hole, r_s = 1)
-// until it meets the sheet, its time dt / dphi = 1 / (b u^2 (1 - u)) taken as the chords of its steps plus
-// what the clock adds past a chord, 1 / (b u (1 - u)) - b u / (1 + sqrt(1 + b^2 u^3)), which stays small
-// where u does, and tau is that time less the radial light's from the grain's radius r to the camera's,
-// (D - r) + ln((D - 1) / (r - 1)): the blast's own radial legs share their start, so how deep in the well its
-// light sets out cancels.
+// Straight light (no hole, or lens off): the grain where the ray meets the sheet, tau = |P| + |C - P| - |C|, an
+// ellipsoid round blast and camera; for a far camera the paraboloid R^2 = (c t)^2 + 2 c t z.
 //
-// In a growing space round a lone still hole the camera moves with the growth (F41 of docs/physics_plan.md,
-// McVittie's comoving observer, comovingRay of lens_trace.ts): a pixel theta off the hole's direction sees the ray
-// of b' whose path is Schwarzschild's, leaving the camera at the static direction s sin(theta), g D + s cos(theta)
-// (g = H r_s / c, s = sqrt(1 - 1 / D)), so the march is the same in that direction. The light's times are
-// McVittie's t, the time a place carried with the growth keeps (comovingLightTime of light_time.ts): the ray's,
-// (T - K+ of its leg out + K- of its leg in) / e, e = sqrt(1 - (g b')^2), and the blast's radial light's, the
-// radial Schwarzschild time less K of b' 0, both by MCVITTIE_LEG_GLSL; a ray past its nearest point that leaves
-// the growth's horizon has met its sky and lights no grain. The camera saw the blast's own light where its
-// comoving line stood then, nearer the hole: tau is the grain's light's arrival less that one, the ray's time plus
-// the blast's to the grain less its time to where the camera stood then, and that last is the radial time to the
-// camera now less the carry, the blast's light's time between the two places (echoLine below, the frame's). The
-// dust's motion leaves the lighting alone: the blast's light outruns a comoving line, by s^2 against it, so it has
-// lit every grain of the radius it reached, at rest or carried. The scene's clock is the step's far clock, which
-// along the camera's line runs dR / (g R pace) for McVittie's dR / (g R s) (shellPace of units.ts): tau is handed
-// back as that clock's run over it, so the fronts drawn on the scene's clock meet it.
+// Round a hole that does not spin, the blast at it, its light radial (a spinning one: ECHO_KERR_GLSL below): the ray is
+// followed from the camera in its plane, u'' = 3/2 u^2 - u in the angle phi round the hole (r_s = 1), to the sheet. Its
+// time dt / dphi = 1 / (b u^2 (1 - u)) is summed as the steps' chords plus the excess 1 / (b u (1 - u)) - b u / (1 +
+// sqrt(1 + b^2 u^3)), small where u is. tau is that less the radial light's time from the grain's r to the camera's D,
+// (D - r) + ln((D - 1) / (r - 1)): the blast's radial legs share their start, so its depth in the well cancels.
 //
-// In a shrinking space (g below 0; F41, 14.12.2026) the camera moves in with it, McVittie's metric at a steady H below
-// 0 being Kottler's sliced the other way in time: the same law with g of its sign, every leg's K turning with it. The
-// static direction a pixel carries to may lie past a quarter turn from the hole, a ray that left the camera outward,
-// its light come in from farther; the camera saw the blast's own light where its line stood then, farther out, so the
-// carry is below 0; and past the growth's horizon, the past region, where all, light too, moves in, the blast's light
-// never got, so no grain there is lit. A camera that stands past that horizon (skyOnly, layHolePulls of particle_simulation.ts) sees no echo: no
-// light of the blast or of its dust gets to the past region.
+// Growing space round a lone still hole: the camera moves with the growth (McVittie's comoving observer, comovingRay of
+// lens_trace.ts).
+// - A pixel theta off the hole sees Schwarzschild's path of b', leaving at the static direction s sin(theta), g D + s
+//   cos(theta) (g = H r_s / c, s = sqrt(1 - 1 / D)): the march in that direction is the same.
+// - Times are McVittie's t, which a place carried with the growth keeps (comovingLightTime of light_time.ts): the ray's
+//   (T - K+ of its leg out + K- of its leg in) / e, e = sqrt(1 - (g b')^2); the blast's radial light's, Schwarzschild's
+//   less K of b' 0; both by MCVITTIE_LEG_GLSL. A ray past its nearest point that leaves the growth's horizon has met
+//   its sky: no grain.
+// - The camera saw the blast's own light where its comoving line stood then, nearer the hole: tau = ray's time +
+//   blast's time to the grain - blast's time to that place, the last being the radial time to the camera now less the
+//   carry, the blast's light's time between the two places (echoLine below, the frame's).
+// - The dust's motion leaves the lighting alone: the blast's light outruns a comoving line, by s^2 against it, so it
+//   has lit every grain of the radius it reached, at rest or carried.
+// - The scene's clock is the step's far clock, which along the camera's line runs dR / (g R pace) for McVittie's dR /
+//   (g R s) (shellPace of units.ts): tau is handed back as that clock's run over it, so the fronts drawn on the scene's
+//   clock meet it.
+//
+// Shrinking space (g below 0): the camera moves in with it (McVittie at a steady H < 0 is Kottler's metric sliced the
+// other way in time): the same law with g's sign, every leg's K turning with it.
+// - The static direction may lie past a quarter turn from the hole: that ray left the camera outward, its light come in
+//   from farther.
+// - The camera saw the blast's own light farther out: carry below 0.
+// - Past the growth's horizon (the past region, where all, light too, moves in) the blast's light never got: no grain
+//   lit, and a camera standing there (skyOnly, layHolePulls of particle_simulation.ts) sees no echo.
 
 import type { UniformRows } from './uniform_rows'
 import { MCVITTIE_LEG_GLSL } from './light_time'
@@ -57,17 +54,18 @@ import { closingSpan, type Pair } from './companion'
 import { cameraAt } from './lens_trace'
 import type { SimulationSettings } from './simulation_presets'
 
-// The card's ray: a step of at most 0.3 radian round the hole, no more than the angle the ray has turned from
-// the blast's direction near the camera, where the ray barely bends, and never more than takes the ray halfway
-// out to infinity once it leaves the hole, and 32 steps at most, some 11 a pixel. Against the ray followed in
-// steps of 0.0001 rad, a grain's direction round the blast, its distance and its seen time hold within 0.8%
-// (scripts/mirrors/rows.mjs, "echoGrain, round a hole"; 0.78% over 6 900 pixels) for cameras from 29 to 3000
-// Schwarzschild radii and sheets from 190 radii behind the blast to 10 in front, rays within 5% of the shadow's
-// edge and the Einstein rings of the sheets behind included, but where a millionth of the pixel's angle moves the
-// grain by more than a thousandth (a grazing grain thousands of radii out). Its place across the line of sight in
-// r_s is a small offset of a far grain near the axis behind the hole: there the steps miss it by up to 0.07 r_s
-// (the Einstein ring of the sheet 190 radii behind from 770 r_s), 0.09 of a pixel. Frame time holds the step: at most 0.1 rad and 64 steps
-// held 0.17% and took the composite from 365 to 810 us at 1920 x 1080 on an RTX 3070 while a blast was out
+// The card's ray. A step: at most ECHO_STEP radians round the hole, no more than the ray has turned from the blast's
+// direction near the camera (it barely bends there), never past halfway to infinity on the way out. ECHO_STEPS caps
+// them; a pixel takes some 11.
+// - Against steps of 0.0001 rad, a grain's direction round the blast, distance and seen time hold within 0.8%
+//   (scripts/mirrors/rows.mjs, "echoGrain, round a hole"; 0.78% over 6 900 pixels): cameras 29 to 3000 r_s, sheets 190
+//   r_s behind the blast to 10 in front, rays within 5% of the shadow's edge and the Einstein rings of the sheets
+//   behind included; not where a millionth of the pixel's angle moves the grain by over a thousandth (a grazing grain
+//   thousands of radii out).
+// - A far grain near the axis behind the hole is a small offset across the line of sight, in r_s: missed by up to 0.07
+//   r_s, 0.09 pixel (Einstein ring of the sheet 190 r_s behind, from 770 r_s).
+// - Frame time sets the step: 0.1 rad and 64 steps held 0.17% and took the composite from 365 to 810 us (1920 x 1080,
+//   RTX 3070, blast out).
 export const ECHO_STEP = 0.3
 export const ECHO_STEPS = 32
 
@@ -77,9 +75,9 @@ export const ECHO_GLSL = `  // What light's clock adds past a chord of the ray, 
   }
 
 ${MCVITTIE_LEG_GLSL}
-  // The pace of a place carried with the growth by the step's far clock, at "r" r_s from the lone still hole the
-  // camera that moves with the growth sees (shellPace of units.ts), its turnaround radius u_echoGrowth_turn,
-  // u_echoGrowth_lift past the photon sphere; "within" for places inside that radius
+  // GLSL of shellPace (units.ts): far clock's pace of a place carried with the growth, "r" r_s from the lone still hole
+  // the comoving camera sees; turnaround radius u_echoGrowth_turn, u_echoGrowth_lift past the photon sphere; "within":
+  // places inside that radius
   vec4 echoPace (vec4 r, bool within) {
     float lift = u_echoGrowth_lift;
     float turn = u_echoGrowth_turn;
@@ -91,11 +89,12 @@ ${MCVITTIE_LEG_GLSL}
     return (2.0 * sqrt(lift * turn * (1.0 - 1.0 / r)) + (x - 1.0) * sqrt(x * (x + 2.0))) / (2.0 * lift + x * x);
   }
 
-  // The step's far clock's run along the comoving line of the camera at 1 / u over the last "back" r_s / c of
-  // McVittie's clock (echoLine's): where the line stood then, cosh^2 of artanh(s) less g back / 2 (comovingPast of
-  // lens_trace.ts), and the integral from there to the camera of dR / (g R pace), at Gauss-Legendre's eight points in
-  // ln(R - R_h) within the turnaround radius and eight past it, R_h the hole's horizon in the growth
-  // (u_echoGrowth_deep), where pace goes to 0 as R - R_h does; below 0 for a "back" below 0
+  // echoLine's far clock's run, on the card: along the camera's comoving line (camera at 1 / u), over the last "back"
+  // r_s / c of McVittie's clock; below 0 for "back" below 0.
+  // - The line then stood at cosh^2(artanh(s) - g back / 2) (comovingPast of lens_trace.ts).
+  // - Integral of dR / (g R pace) from there to the camera: Gauss-Legendre's eight points in ln(R - R_h) within the
+  //   turnaround radius, eight past it. R_h (u_echoGrowth_deep) is the hole's horizon in the growth, where pace goes to
+  //   0 as R - R_h does.
   float echoCarried (float back, float u, float g) {
     float deep = u_echoGrowth_deep;
     float turn = u_echoGrowth_turn;
@@ -128,8 +127,8 @@ ${MCVITTIE_LEG_GLSL}
     return (then < far ? run : -run) / g;
   }
 
-  // Where the comoving line of a place "from" r_s from the hole stood "back" r_s / c of McVittie's clock before
-  // (comovingPast of lens_trace.ts, as echoCarried takes the camera's), the horizon where it goes back no farther
+  // Where the comoving line of a place "from" r_s off stood "back" r_s / c of McVittie's clock before (comovingPast of
+  // lens_trace.ts, as echoCarried for the camera); 1, the horizon, where it goes back no farther
   float echoLineAt (float from, float back, float g) {
     float u = 1.0 / from;
     float s = sqrt(1.0 - u);
@@ -139,33 +138,32 @@ ${MCVITTIE_LEG_GLSL}
     return (1.0 + grown) * (1.0 + grown) / (4.0 * grown);
   }
 
-  // The blast's radial light's time out from "low" to "high" r_s by McVittie's clock: Schwarzschild's less the
-  // growth's share of its leg (MCVITTIE_LEG_GLSL, b' 0), as echoGrain's radial
+  // Blast's radial light's McVittie time out from "low" to "high" r_s: Schwarzschild's less the growth's share of its
+  // leg (MCVITTIE_LEG_GLSL, b' 0), as echoGrain's radial
   float echoRadial (float low, float high, float g) {
     float near = max(low, 1.000001);
     if (high <= near) return 0.0;
     return (high - near) + log((high - 1.0) / (near - 1.0)) - mcVittieLeg(1.0 / high, 1.0 / near, 0.0, 1.0, 1.0, false, g);
   }
 
-  // How far from the blast the grain a pixel shows stood when the blast's light lit it (F41's remainder, 14.12.2026),
-  // the distance the echo's fades take: dust carried with the growth was lit nearer, where its comoving line stood
-  // when the blast's light passed it. Its light left "from" r_s off "since" r_s / c of McVittie's clock after the
-  // blast's light passed there; "back" before that its line stood at echoLineAt, and the blast's light, which passed
-  // "from" since before its light left, stood back less since before that, echoRadial out from there: they meet where
-  // echoRadial(line, from) = back - since, a root light's outrunning the line makes one, found by the secant from back
-  // = since and back = since plus the light's time from where the line stood then, three steps. The camera at 1 / u
-  // reads "since" as the far clock's run "run" (the scene's clock the fronts are drawn by) along its own line: pace / s
-  // of it at the camera (echoPace), made the run echoCarried gives by one secant through 0.
-  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
-  // taken as recommended), 14.12.2026, F41's remainder. What it leaves out: the camera's line's move between the moment
-  // it saw the front at this pixel and now (the pixel's ray taken the same at both), and the root of the run and of
-  // the meeting past one and three secant steps. Where it stops holding: an echo seen over a share of the growth's
-  // time, 1 / H, since the front passed (Echo Decay against r_s / (c g), not measured: no tests, 13.12.2026). What
-  // nature's law would cost: the pixel's ray traced again at the moment the front passed, a second march a pixel.
-  // In a shrinking space (g below 0) the line moves in, so the grain was lit farther out, "back" below "since": the
-  // blast's light passed "from" first and met the line on its way out, the meeting where echoRadial(from, line) =
-  // since - back, the same root of the signed light time echoRadial(line, from) - echoRadial(from, line), the secant
-  // held to [0, since]
+  // How far from the blast a pixel's grain stood when the blast's light lit it, the distance the echo's fades take:
+  // dust carried with the growth was lit nearer, on its comoving line.
+  // - Its light left "from" r_s off, "since" r_s / c of McVittie's clock after the blast's light passed there; "back"
+  //   before leaving, its line stood at echoLineAt. The blast's light passed there where echoRadial(line, from) = back
+  //   - since: light outruns the line, so one root, by the secant from back = since and back = since + the light's time
+  //   from where the line stood then, three steps.
+  // - The camera at 1 / u reads "since" as the far clock's run "run" (the scene's clock, which draws the fronts) along
+  //   its own line: since = run times pace / s at the camera (echoPace), scaled to echoCarried's run by one secant
+  //   through 0.
+  // - Shrinking space (g below 0): the line moves in, so the grain was lit farther out, "back" below "since": the
+  //   meeting is echoRadial(from, line) = since - back, the same root of echoRadial(line, from) - echoRadial(from,
+  //   line), the secant held to [0, since].
+  //
+  // A simplification, by the operator's standing word of 09.12.2026, taken 14.12.2026. Left out: the camera's line's
+  // move between seeing the front at this pixel and now (one ray for both), and both roots past one and three secant
+  // steps. Stops holding: an echo seen over a share of the growth's time, 1 / H, since the front passed (Echo Afterglow
+  // against r_s / (c g), not measured). Nature's law: the pixel's ray traced again at the moment the front passed, a
+  // second march a pixel.
   float echoLit (float from, float run, float u, float g) {
     if (g == 0.0 || run <= 0.0 || from <= 1.0) return from;
     float camera = 1.0 / u;
@@ -192,12 +190,10 @@ ${MCVITTIE_LEG_GLSL}
     return max(echoLineAt(from, b, g), 1.0);
   }
 
-  // The grain of the blast's dust a pixel shows (blast_echo.ts): the pixel slope = tan(theta) off the blast's
-  // direction, the camera 1 / u from it, the sheet depth toward the camera, the share of the hole's bend shown.
-  // (its place across the line of sight on the pixel's side, its distance from the blast, tau), y below 0 where
-  // there is none. While the camera moves with the growth (F41, u_traceGrowth_growth not 0, below it while space
-  // shrinks) its ray is the path of the static direction it carries, its times McVittie's and tau the step's far
-  // clock's run over it
+  // The grain a pixel shows (blast_echo.ts's header): slope = tan(theta) off the blast, camera 1 / u from it, sheet
+  // depth toward the camera, traced the share of the hole's bend shown. Returns (place across the line of sight on the
+  // pixel's side, distance from the blast, tau), y below 0 for none. With u_traceGrowth_growth not 0 (below 0: space
+  // shrinks) the camera moves with the growth
   vec3 echoGrain (float slope, float u, float depth, float traced) {
     float facing = 1.0 / sqrt(1.0 + slope * slope);
     float far = 1.0 / u;
@@ -208,13 +204,12 @@ ${MCVITTIE_LEG_GLSL}
     float away = sqrt(depth * depth + across * across);
     vec3 straight = vec3(across, away, away + way - far);
     if (traced <= 0.0) return straight;
-    // The ray in its plane, phi from the camera's direction; the comoving camera's is the path of the static
-    // direction its own carries to, s sin(theta), g D + s cos(theta) (comovingRay)
+    // The ray in its plane, phi from the camera's direction; a comoving camera's as comovingRay's
     float g = u_traceGrowth_growth;
     float s = sqrt(1.0 - u);
     float bend = aside;
-    // A shrinking space's camera moves in, so the static direction may lie past a quarter turn from the hole: that
-    // ray leaves the camera outward, its light having come in from farther out ("outward")
+    // "outward": a shrinking space's static direction past a quarter turn from the hole, the ray leaving the camera
+    // outward, its light come in from farther out
     bool outward = false;
     if (g != 0.0) {
       vec2 still = vec2(s * aside, g * far + s * facing);
@@ -249,12 +244,9 @@ ${MCVITTIE_LEG_GLSL}
         float ray = time + length(vec2(at.x - depth, at.y - side)) + dt * share;
         float tau = ray - (far - from) - log((far - 1.0) / (from - 1.0));
         if (g != 0.0) {
-          // By McVittie's clock: the ray's legs, out from its nearest point to the camera and, past that point, in
-          // from the grain, whose light moves in only within the growth's horizon; the blast's radial light from the
-          // grain's radius to the camera's; the carry; then the far clock's run over it. Each leg's K takes g's sign:
-          // in a shrinking space (g below 0) time is turned, and past the growth's horizon, the past region, all moves
-          // in, so the blast's light, moving out, never got to a grain there and none is lit; a ray that left the
-          // camera outward is one leg, in from the grain
+          // McVittie's clock: the ray's legs (out from its nearest point to the camera; past that point, in from the
+          // grain, whose light moves in only within the growth's horizon), the blast's radial light from grain to
+          // camera, the carry, then the far clock's run over it. An outward ray is one leg, in from the grain
           float there = 1.0 / from;
           bool turned = w + (nw - w) * share < 0.0;
           bool beyond = there * there * (1.0 - there) <= g * g;
@@ -287,7 +279,7 @@ ${MCVITTIE_LEG_GLSL}
     return vec3(0.0, -1.0, 0.0);
   }`
 
-/** The grain a pixel slope = tan(theta) off the blast shows with straight light: echoGrain's own closed form. */
+/** echoGrain's closed form for straight light */
 export function echoStraight (slope: number, u: number, depth: number): [number, number, number] {
   const far = 1 / u
   if (depth >= far) return [0, -1, 0]
@@ -299,8 +291,8 @@ export function echoStraight (slope: number, u: number, depth: number): [number,
 }
 
 /**
- * The grain the same pixel shows round a hole the blast stands at, the ray followed in even steps of `step`
- * radians and its time as the plain integral of dt / dphi: the reference echoGrain is held to.
+ * Reference echoGrain is held to, round a hole the blast stands at: even steps of `step` radians, time the plain
+ * integral of dt / dphi
  */
 export function echoTraced (slope: number, u: number, depth: number, step = 0.0001): [number, number, number] {
   const far = 1 / u
@@ -345,23 +337,21 @@ export function echoTraced (slope: number, u: number, depth: number, step = 0.00
   return [0, -1, 0]
 }
 
-// The camera that moves with the growth on its comoving line (F41), at 1 / R_c of a lone still hole growing at g =
-// H r_s / c, back to where it stood a while before: by McVittie's clock t, which the line carries, dR / dt = g R s; by
-// the step's far clock dR / (g R pace) (shellPace of units.ts, its turnaround radius `lift` past the photon sphere);
-// and the blast's radial light's time between the two places, McVittie's dR / (s (s + g R)), the carry: the blast's
-// light reached where the camera stood then that much sooner than it would reach where it stands now. Summed in
-// z = ln(R - R_h), R_h (`deep`) the hole's horizon in the growth, where pace goes to 0 as R - R_h does, by Simpson's
-// rule in steps of ECHO_LINE_STEP down from the camera until the far clock's run (`byFar`) or McVittie's reaches
-// `target`; no deeper than ECHO_LINE_DEEPEST of R_h past it, where the far clock's run has no end. The last step is
-// cut where its own Simpson's sum of the clock read reaches what is left, by ECHO_LINE_CUTS of Newton's steps from
-// its share, so that the other two sums end at the same place: a cut by the share alone moved the carry by its
-// integrand's change against the clock's over the step, 1e-4 of it at Expansion 1.2 (14.12.2026). Hands [the far
-// clock's run, McVittie's, the carry] into `out`, in r_s / c.
-// In a shrinking space (g below 0; F41, 14.12.2026) the line moves in, so back along it the camera stood farther out:
-// the same sums with |g| for the clocks, up from the camera to within ECHO_LINE_DEEPEST of the growth's horizon at
-// `edge` r_s, past which the blast's light, moving out, never got (there McVittie's dR / (s (s + g R)) has no end),
-// the last step cut there; the blast's light reached the camera's line farther out later than where it stands now,
-// so the carry is handed below 0. `edge` is read only then
+// The comoving camera's line walked back: `camera` r_s from a lone still hole growing at g = H r_s / c. Hands [far
+// clock's run, McVittie's, the carry] into `out`, r_s / c.
+// - McVittie's clock t, which the line carries: dR / dt = g R s. Far clock: dR / (g R pace) (shellPace of units.ts,
+//   turnaround radius `lift` past the photon sphere).
+// - Carry: the blast's radial light's time between the two places, McVittie's dR / (s (s + g R)): it reached the old
+//   place that much sooner.
+// - Simpson's rule in z = ln(R - R_h) (R_h = `deep`, the hole's horizon in the growth, where pace goes to 0 as R - R_h
+//   does), steps of ECHO_LINE_STEP down from the camera until the far clock's run (`byFar`) or McVittie's reaches
+//   `target`; no deeper than ECHO_LINE_DEEPEST of R_h past it, where the far clock's run has no end.
+// - The last step is cut where its own Simpson's sum of the clock read reaches what is left (ECHO_LINE_CUTS Newton
+//   steps from its share), so the other two sums end there too: a cut by the share alone was off by 1e-4 of the carry
+//   at Expansion 1.2.
+// - Shrinking space (g below 0): the camera stood farther out: the same sums with |g| for the clocks, up to within
+//   ECHO_LINE_DEEPEST of the growth's horizon `edge` r_s (past it the blast's outgoing light never got, and McVittie's
+//   dR / (s (s + g R)) has no end), the last step cut there; the carry comes out below 0. `edge` is read only then.
 export const ECHO_LINE_STEP = 0.02
 export const ECHO_LINE_DEEPEST = 1e-6
 const ECHO_LINE_CUTS = 4
@@ -379,8 +369,8 @@ function lineCarry (r: number, g: number, deep: number) {
   return (r - deep) / (s * Math.max(s + g * r, 1e-12))
 }
 
-// Simpson's sums of one step of the line, h in z from z the way `way`, each integrand's value at z handed: into
-// linePiece, the far clock's, McVittie's and the carry's, then the three integrands at the step's end
+// One step's Simpson sums (h in z from z, the way `way`; each integrand's value at z handed in). linePiece: the sums
+// for far clock, McVittie's and carry, then the three integrands at the step's end
 const linePiece = new Float64Array(6)
 
 function lineStep (z: number, h: number, way: number, g: number, lift: number, deep: number, far: number, mc: number, carry: number) {
@@ -415,8 +405,7 @@ export function echoLine (camera: number, g: number, lift: number, deep: number,
     const left = target - out[read]
     const step = linePiece[read]
     if (step >= left) {
-      // The step's sum of the clock read is h times its integrand's mean, so Newton's steps on the cut, each taking
-      // the integrand at the cut's end for the sum's rate, settle on the place it reaches what is left
+      // Newton on the cut: the sum's rate in the cut is taken as the integrand at the cut's end
       let cut = h * left / step
       for (let k = 0; k < ECHO_LINE_CUTS; k++) {
         lineStep(z, cut, way, g, lift, deep, far, mc, carry)
@@ -440,11 +429,11 @@ export function echoLine (camera: number, g: number, lift: number, deep: number,
   return out
 }
 
-// How much later than Schwarzschild's the blast's radial light reaches a grain past the camera, out to `reach` r_s,
-// in a shrinking space (g below 0, F41): McVittie's dR / (s (s + g R)) less dR / s^2, |g| R / (s^2 (s - |g| R)), which
-// the frame's bound on its farthest grain's delay adds, since that light slows to a stop at the growth's horizon,
-// `edge` r_s; summed out to ECHO_LINE_DEEPEST short of it in y = ln(edge - R), where the term times edge - R is
-// smooth, by Simpson's rule in ECHO_OUT_PANELS. 0 while space grows, or with no grain past the camera
+// Extra delay over Schwarzschild's of the blast's radial light to a grain past the camera, out to `reach` r_s, in a
+// shrinking space (g below 0): McVittie's dR / (s (s + g R)) less dR / s^2, |g| R / (s^2 (s - |g| R)). The frame's
+// bound on its farthest grain's delay adds it, since that light slows to a stop at the growth's horizon, `edge` r_s.
+// Summed to ECHO_LINE_DEEPEST short of it in y = ln(edge - R), where the term times edge - R is smooth, by Simpson's
+// rule in ECHO_OUT_PANELS. 0 while space grows, or with no grain past the camera
 export const ECHO_OUT_PANELS = 32
 
 function outShare (y: number, g: number, edge: number) {
@@ -465,41 +454,39 @@ export function echoOutward (camera: number, reach: number, g: number, edge: num
   return sum * h / 3
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Round a spinning hole (F15): the camera's ray is Kerr's null geodesic, from the lens's camera (kerr_trace.ts: the
-// scene's camera at rest 1 / u Schwarzschild radii off, `incl` from the spin axis, a pixel psi from
-// forward and chi round it from right toward up), and the blast's light is the hole's outgoing principal null
-// rays, Kerr's radial light: dt / dr = (r^2 + a^2) / Delta whatever its latitude, so the blast's light-time
-// from the grain's radius r to the camera's D is the tortoise radius's difference, r*(D) - r*(r), and how deep
-// in the well it sets out cancels as round a hole that does not spin. Lengths are in M inside (Boyer-Lindquist
-// coordinates, a place r n of the unit sphere's n, the hole's frame: x toward the camera's meridian, z along the
-// spin), the grain handed back in Schwarzschild radii as echoGrain's.
+// Round a spinning hole.
+// - The camera's ray is Kerr's null geodesic from the lens's camera (kerr_trace.ts: the scene's camera at rest 1 / u
+//   r_s off, `incl` from the spin axis, a pixel psi from forward and chi round it from right toward up).
+// - The blast's light is Kerr's radial light, the outgoing principal null rays: dt / dr = (r^2 + a^2) / Delta at any
+//   latitude, so its time from the grain's r to the camera's D is the tortoise difference r*(D) - r*(r), and its depth
+//   in the well cancels as without spin.
+// - Lengths in M inside (Boyer-Lindquist, a place r n with n on the unit sphere; x toward the camera's meridian, z
+//   along the spin); the grain is handed back in r_s, as echoGrain's.
 //
-// The card's ray is followed backwards from the camera in Mino time, whose motions part: 1 / r by
-// v'' = v (square + v (3/2 cube + 2 fourth v)), from R(r) = (r^2 + a^2 - a lambda)^2 - Delta (eta + (lambda - a)^2)
-// (kerrClimb's polynomial), the latitude and the turn lambda / sin^2 as a point n rolling on the unit sphere
-// (kerrRoll), and the turn space adds, -a v (2 - a lambda v) / (1 - 2 v + a^2 v^2) (kerrClimb's), carried as an
-// angle round the axis. Its time is the chords of its steps plus what the clock adds past a chord, as echoGrain's:
-// dt / dMino less the flat speed of r n turned, both over v^2 = 1 / r^2. A step is echoGrain's in angle on the
-// sky: at most ECHO_STEP radian of the point's own turn and space's, no more than it has turned from the
-// pixel's direction near the camera, and never more than halfway out to infinity as it leaves. The point's
-// motion, which in Mino time is the latitude's alone, takes two half steps of its own a step, so its middle is
-// at hand for the radius's middle stages: in one step it left 4.4% in the grain's place across the line of
-// sight, in two 1.3%.
+// The card's ray, backwards in Mino time, where the motions part:
+// - v = 1 / r: v'' = v (square + v (3/2 cube + 2 fourth v)), from R(r) = (r^2 + a^2 - a lambda)^2 - Delta (eta +
+//   (lambda - a)^2) (kerrClimb's polynomial).
+// - latitude and the turn lambda / sin^2: a point n rolling on the unit sphere (kerrRoll).
+// - frame dragging's turn, -a v (2 - a lambda v) / (1 - 2 v + a^2 v^2) (kerrClimb's): an angle round the axis.
+// - time, as echoGrain's: the steps' chords plus the excess, dt / dMino less the flat speed of r n turned, both over
+//   v^2.
+// - a step, echoGrain's in angle on the sky: at most ECHO_STEP rad of the point's and space's turn, no more than turned
+//   from the pixel's direction near the camera, never past halfway to infinity leaving.
+// - n's motion (the latitude's alone in Mino time) takes two half steps a step, its middle at hand for the radius's
+//   middle stages: one step left 4.4% in the grain's place across the line of sight, two 1.3%.
 //
 // Against Hamilton's equations stepped finely (echoKerrTraced; scripts/mirrors/rows.mjs, "echoKerrGrain, round a
-// spinning hole"), at spins 0.5 and 0.9, cameras 29 and 770 r_s off, sheets 190 radii behind the blast to 5 in
-// front and pixels from 1.05 of the shadow's edge, a grain's direction round the blast, its distance and its
-// seen time hold within 1.4%; 0.2 rad held 0.5% and needed more than 48 steps near the edge. Rays near the
-// edge round a fast spin take more steps than echoGrain's 32: of 2 736 such pixels 24 found no grain at 36, 1 at
-// 44 and none at 48, where the march stops. Frame time holds the step: the composite while a blast is out round
-// a hole of spin 0.9 took 1 530 to 1 690 us at 1920 x 1080 on an RTX 3070, Schwarzschild's ray there 1 060 to
-// 1 350 (docs/composite_cost.md)
+// spinning hole"): at spins 0.5 and 0.9, cameras 29 and 770 r_s, sheets 190 r_s behind the blast to 5 in front, pixels
+// from 1.05 of the shadow's edge, a grain's direction round the blast, distance and seen time hold within 1.4%. Frame
+// time sets the step: 0.2 rad held 0.5% but needed over 48 steps near the edge. Rays near the edge round a fast spin
+// need more than echoGrain's 32: of 2 736 such pixels 24 found no grain at 36, 1 at 44, none at 48, where the march
+// stops. Composite, blast out, spin 0.9: 1 530 to 1 690 us (1920 x 1080, RTX 3070), Schwarzschild's ray there 1 060 to
+// 1 350 (docs/composite_cost.md).
 export const ECHO_KERR_STEPS = 48
 
 export const ECHO_KERR_GLSL = `  // The rates of the ray's radius, turn and clock by Mino time (blast_echo.ts): ray = (spin, lambda), path =
-  // (square, cube, fourth) of R's polynomial in v = 1 / r, v' = vp, n and w the point on the unit sphere and
-  // its velocity. Into dvp, the turn space adds and what the clock adds past the flat speed of the place r n
+  // path: (square, cube, fourth) of R's polynomial in v = 1 / r; vp = v'; n, w: the point on the unit sphere and its
+  // velocity. Out: dvp, frame dragging's turn, the clock's excess over the flat speed of r n
   void echoKerrRate (vec2 ray, vec3 path, float v, float vp, vec3 n, vec3 w, out float dvp, out float dturn, out float excess) {
     float a = ray.x;
     float a2 = a * a;
@@ -512,8 +499,7 @@ export const ECHO_KERR_GLSL = `  // The rates of the ray's radius, turn and cloc
     excess = (clock - sqrt(vp * vp + v * v * sky)) / (v * v);
   }
 
-  // The point on the unit sphere and its velocity carried h of Mino time on (kerrRoll's motion, one RK4 step):
-  // its motion is the latitude's alone, whatever the radius does
+  // One RK4 step of kerrRoll's motion, h of Mino time: the latitude's alone, whatever the radius
   void echoKerrRoll (float total, float a2, float h, inout vec3 n, inout vec3 w) {
     vec3 dw1 = -(total + 2.0 * a2 * n.z * n.z) * n + vec3(0.0, 0.0, a2 * n.z);
     vec3 n2 = n + 0.5 * h * w;
@@ -529,7 +515,7 @@ export const ECHO_KERR_GLSL = `  // The rates of the ray's radius, turn and cloc
     w += h / 6.0 * (dw1 + 2.0 * dw2 + 2.0 * dw3 + dw4);
   }
 
-  // The tortoise radius's difference r*(far) - r*(from) round a hole of spin a, in M: the radial light's time
+  // Radial light's time r*(far) - r*(from) (tortoise radius), spin a, in M
   float echoKerrRadial (float far, float from, float a2) {
     float outer = 1.0 + sqrt(1.0 - a2);
     float inner = a2 / outer;
@@ -537,10 +523,9 @@ export const ECHO_KERR_GLSL = `  // The rates of the ray's radius, turn and cloc
     return far - from + 2.0 * outer / span * log((far - outer) / (from - outer)) - 2.0 * inner / span * log((far - inner) / (from - inner));
   }
 
-  // The grain of the blast's dust a pixel shows round a spinning hole (blast_echo.ts): psi and chi as (sine,
-  // cosine), hole = (spin, cos(incl), sin(incl), 1 / the camera's distance in r_s), the sheet depth r_s toward the
-  // camera. (0, its distance from the blast, tau) in r_s, y below 0 where there is none, and its place across
-  // the line of sight along the camera's right and up
+  // echoGrain round a spinning hole (blast_echo.ts): psi, chi as (sine, cosine); hole = (spin, cos(incl), sin(incl), 1
+  // / the camera's distance in r_s); sheet depth r_s toward the camera. Returns (0, distance from the blast, tau) in
+  // r_s, y below 0 for none; "across": the grain's place along the camera's right and up
   vec3 echoKerrGrain (vec2 psi, vec2 chi, vec4 hole, float depth, out vec2 across) {
     across = vec2(0.0);
     float a = hole.x;
@@ -575,7 +560,6 @@ export const ECHO_KERR_GLSL = `  // The rates of the ray's radius, turn and cloc
       float speed = max(length(w) + abs(dturn), 1e-6);
       float h = min(${ECHO_STEP.toFixed(1)}, turned) / speed;
       if (vp < 0.0) h = min(h, 0.5 * v / -vp);
-      // The sphere's motion in two halves, so its middle is at hand for the radius's middle stages
       vec3 nHalf = n;
       vec3 wHalf = w;
       echoKerrRoll(total, a2, 0.5 * h, nHalf, wHalf);
@@ -631,12 +615,11 @@ export const ECHO_KERR_GLSL = `  // The rates of the ray's radius, turn and cloc
   }`
 
 /**
- * The reference echoKerrGrain is held to: the same pixel's ray round a spinning hole, Hamilton's equations of
- * Kerr's metric in Boyer-Lindquist coordinates (its inverse, H = g^(mu nu) p_mu p_nu / 2, differentiated by
- * central differences), stepped back from the camera by an affine parameter of `step` times the distance to the
- * horizon, cut where it meets the sheet to a millionth of a step, its time the coordinate time it has run:
- * [its place along the camera's right and up, its distance from the blast, tau], in Schwarzschild radii, or
- * null where none is seen. Shares no line with the card's Mino-time stepping, but the camera's frame.
+ * Reference echoKerrGrain is held to, sharing only the camera's frame with its Mino-time stepping: Hamilton's equations
+ * of Kerr in Boyer-Lindquist (H = g^(mu nu) p_mu p_nu / 2 of the inverse metric, central differences), stepped back by
+ * an affine parameter of `step` times the distance to the horizon, cut at the sheet to a millionth of a step; time is
+ * the coordinate time. Returns [place along the camera's right, up, distance from the blast, tau] in r_s, or null where
+ * none is seen
  */
 export function echoKerrTraced (psi: number, chi: number, spin: number, incl: number, u: number, depth: number, step = 0.0005) {
   const a = spin
@@ -647,11 +630,11 @@ export function echoKerrTraced (psi: number, chi: number, spin: number, incl: nu
   const ci = Math.cos(incl)
   const si = Math.sin(incl)
   const outer = 1 + Math.sqrt(1 - a2)
-  // The camera's frame, the static observer's (F33): covariant momenta of a photon of unit energy there coming
-  // from the pixel's direction (forward = -e_r, right = e_phi, up = -e_theta), so moving along e_r cos(psi) -
-  // e_phi sin(psi) cos(chi) + e_theta sin(psi) sin(chi). Its legs are d_t / sqrt(-g_tt), sqrt(Delta / Sigma) d_r,
-  // d_theta / sqrt(Sigma) and (d_phi - g_tphi / g_tt d_t) sqrt(-g_tt) / (sqrt(Delta) sin(theta)), so p_t is
-  // -sqrt(-g_tt) whichever way the photon comes and p_phi is (g_tphi + p^phi sqrt(Delta) sin(theta)) / sqrt(-g_tt)
+  // Static observer's frame: covariant momenta of a unit-energy photon coming from the pixel's direction (forward =
+  // -e_r, right = e_phi, up = -e_theta), moving along e_r cos(psi) - e_phi sin(psi) cos(chi) + e_theta sin(psi)
+  // sin(chi). Legs: d_t / sqrt(-g_tt), sqrt(Delta / Sigma) d_r, d_theta / sqrt(Sigma), (d_phi - g_tphi / g_tt d_t)
+  // sqrt(-g_tt) / (sqrt(Delta) sin(theta)); so p_t = -sqrt(-g_tt) from any direction and p_phi = (g_tphi + p^phi
+  // sqrt(Delta) sin(theta)) / sqrt(-g_tt)
   const sigma0 = far * far + a2 * ci * ci
   const delta0 = far * far - 2 * far + a2
   const still = Math.sqrt(1 - 2 * far / sigma0)
@@ -699,8 +682,8 @@ export function echoKerrTraced (psi: number, chi: number, spin: number, incl: nu
   }
   let y = [far, incl, 0, 0, Math.sqrt(sigma0 / delta0) * Math.cos(psi), Math.sqrt(sigma0) * Math.sin(psi) * Math.sin(chi)]
   for (let i = 0; i < 10000000; i++) {
-    // Backwards, the affine parameter runs down: a share of the distance to the horizon, and no more than the
-    // share of a radian in either angle, which a ray past the axis sweeps fast in phi
+    // Backwards the affine parameter runs down. The step is also capped at that share of a radian in either angle: past
+    // the axis a ray sweeps phi fast
     const now = rate(y)
     const h = -step * Math.min(y[0] - outer, 1 / (Math.abs(now[1]) + Math.abs(now[2])))
     const next = rk4(y, h)
@@ -729,29 +712,28 @@ export function echoKerrTraced (psi: number, chi: number, spin: number, incl: nu
   return null
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Round a pair (F13): the blast stands at the pair's centre, between the two holes, which do not spin, and light
-// keeps the field of two still holes the field's step keeps (pair_metric.ts): its space each hole's
-// Schwarzschild space laid together, h = 1 + sum r_s / (r - r_s) n n^T, its lapse squared the holes' own
-// multiplied, with Einstein, Infeld and Hoffmann's shared term and the term the space's gauge asks of the two,
-// -s1 s2 / 2 ((n1 - e) . n2 / r2^2 + (n2 + e) . n1 / r1^2), e the line from the main hole to the second (step_pair.ts
-// says why). Light's path is the metric's null geodesic,
-// followed by an affine parameter: its acceleration is pairMotion's in light's limit, its clock dt / dl = E / N^2.
+// Round a pair: the blast stands at the pair's centre, between two holes that do not spin, and light keeps the field of
+// two still holes the field's step keeps (pair_metric.ts):
+// - space each hole's Schwarzschild space laid together, h = 1 + sum r_s / (r - r_s) n n^T;
+// - lapse squared the holes' own multiplied, with Einstein, Infeld and Hoffmann's shared term and the term the space's
+//   gauge asks of the two, -s1 s2 / 2 ((n1 - e) . n2 / r2^2 + (n2 + e) . n1 / r1^2), e the line from the main hole to
+//   the second (step_pair.ts says why);
+// - light's path the null geodesic by an affine parameter: acceleration pairMotion's in light's limit, clock dt / dl =
+//   E / N^2.
 //
-// The camera's ray is followed in three dimensions from the camera to the sheet. The blast's own light is the
-// same all round the axis through both holes, which it stands on: a grain's light-time from the blast is a
-// function of its place along that axis and its distance from it alone, and light from the blast to a grain
-// stays in the plane of the axis and the grain. That plane's light is shot from the blast by its launch angle,
-// for a table over the angle round the blast and the distance from it (echoLeg), traced when the pair's shape
-// changes; the composite reads it where the camera's ray meets the sheet and where the camera stands.
+// The camera's ray is followed in 3D to the sheet. The blast stands on the axis through both holes, so its light is the
+// same all round it: a grain's light-time from the blast depends on its place along that axis and its distance from it
+// alone, and that light stays in the plane of the axis and the grain. It is shot in that plane by launch angle
+// (echoLeg) into a table over the angle round the blast and the distance from it, traced when the pair's shape changes;
+// the composite reads it where the camera's ray meets the sheet and where the camera stands.
 //
-// Lengths are in the main hole's Schwarzschild radii, places in the frame of the sky's camera (composite_lens.ts):
-// the camera at the origin, x to the right, y down, z ahead.
+// Lengths in the main hole's r_s, places in the sky camera's frame (composite_lens.ts): camera at the origin, x right,
+// y down, z ahead.
 
-// A step's share of its stride near the nearer hole (echoStride's), where that stride starts to grow in horizon
-// distances and the most it grows to, the steps the camera's ray takes at most, the shots
-// the blast's light is aimed with, and the miss, as a share of the distance, a shot is taken at (its time is
-// carried to the grain along the arrival time's gradient, so what the miss leaves is of its square)
+// In order: a step's share of its stride near the nearer hole (echoStride), camera's ray then blast's light; where the
+// stride starts to grow, in horizon distances, and its most; a march's most steps; shots aiming the blast's light; the
+// miss, a share of the distance, a shot is taken at (its time is carried to the grain along the arrival time's
+// gradient, the error left is the miss squared)
 export const ECHO_PAIR_STEP = 0.3
 export const ECHO_LEG_STEP = 0.3
 export const ECHO_NEAR = 4
@@ -759,24 +741,24 @@ export const ECHO_FAR_STRIDE = 1.5
 export const ECHO_PAIR_STEPS = 48
 export const ECHO_LEG_SHOTS = 20
 export const ECHO_LEG_AIM = 0.002
-// The table of the blast's light: its angles round the blast from the axis toward the second hole (0) to the
-// first (pi), and its distances, r = r0 (exp(span w) - 1) for w from 0 to 1, r0 a quarter of the gap and the
-// span reaching four times past the camera and the sheet; a texel where no light gets holds ECHO_NONE, far
-// enough below 0 that any share of it a read takes (Direct3D weighs in 256ths) leaves the read below 0
+// The blast's light table: angles round the blast from the axis toward the second hole (0) to the first (pi); distances
+// r = r0 (exp(span w) - 1), w from 0 to 1, r0 a quarter of the gap, span reaching four times past the camera and the
+// sheet. A texel no light reaches holds ECHO_NONE, so far below 0 that any share of it a read takes (Direct3D weighs in
+// 256ths) leaves the read below 0
 export const ECHO_TABLE_ANGLES = 128
 export const ECHO_TABLE_RADII = 128
 export const ECHO_NONE = -10000
 
 export const ECHO_PAIR_GLSL = `  // The pull on light in the field of two still holes (blast_echo.ts, pair_metric.ts in light's limit): the
-  // acceleration by its affine parameter of light at x moving at v, the holes at first.xyz and second.xyz with
-  // their r_s in .w, shared their s1 s2 / (2 gap); and the lapse squared and h(v, v) there. False at a horizon
+  // Into pull: light's acceleration by its affine parameter at x moving at v; holes at first.xyz and second.xyz, r_s in
+  // .w, shared = s1 s2 / (2 gap). Also the lapse squared and h(v, v). False at a horizon
   bool echoPull (vec3 x, vec3 v, vec4 first, vec4 second, float shared, out vec3 pull, out float lapseSq, out float stretched) {
     pull = vec3(0.0);
     lapseSq = 0.0;
     stretched = 0.0;
     vec3 d1 = x - first.xyz;
     vec3 d2 = x - second.xyz;
-    // 1 / r of each, and r: four divisions a call in all, the rest products
+    // Four divisions in the whole call, the rest products
     float inverse1 = inversesqrt(dot(d1, d1));
     float inverse2 = inversesqrt(dot(d2, d2));
     float r1 = dot(d1, d1) * inverse1;
@@ -809,7 +791,7 @@ export const ECHO_PAIR_GLSL = `  // The pull on light in the field of two still 
       across * (2.0 * k * cube1 - inverseSq * (inverse2 - k * inverse1) + r1 / gap * (cube2 - cube1) + 3.0 * line1 * cube1));
     float c2 = -0.5 * a2 * a2 / second.w * along2 * along2 + a2 * (speedSq - along2 * along2) * inverse2 + time * ((second.w * f1 - shared) * inverse2 * inverse2 +
       across * (2.0 * k * cube2 - inverseSq * (inverse1 - k * inverse2) - r2 / gap * (cube2 - cube1) - 3.0 * line2 * cube2));
-    // The space keeps the plane of the two radii: the acceleration p n1 + q n2
+    // The acceleration stays in the plane of the radii: p n1 + q n2
     float whole = (1.0 + a1) * (1.0 + a2) - a1 * a2 * k * k;
     pull = ((a1 * k * c2 - (1.0 + a2) * c1) * n1 + (a2 * k * c1 - (1.0 + a1) * c2) * n2) / whole;
     return true;
@@ -826,9 +808,8 @@ export const ECHO_PAIR_GLSL = `  // The pull on light in the field of two still 
     return dot(a, b) + first.w / (r1 - first.w) * dot(d1, a) * dot(d1, b) / q1 + second.w / (r2 - second.w) * dot(d2, a) * dot(d2, b) / q2;
   }
 
-  // One step of h of the affine parameter from x moving at v, its pull and lapse squared there handed in: the
-  // place and velocity it reaches, and light's clock, dt / dl = E / N^2, at its start, its middle (the two middle
-  // stages' mean) and its end. False where a stage reaches a horizon
+  // One RK4 step of h in the affine parameter; pull and lapse squared at x handed in. clocks: dt / dl = E / N^2 at its
+  // start, middle (the two middle stages' mean) and end. False where a stage reaches a horizon
   bool echoStep (vec3 x, vec3 v, float h, vec3 pull, float lapseSq, float energy, vec4 first, vec4 second, float shared,
     out vec3 nextX, out vec3 nextV, out vec3 clocks) {
     nextX = x;
@@ -856,33 +837,35 @@ export const ECHO_PAIR_GLSL = `  // The pull on light in the field of two still 
     return true;
   }
 
-  // How far a step may go near a hole r from it, of r_s size, at a share of 1: the distance to its horizon, and
-  // farther as its pull weakens past ECHO_NEAR horizon distances, RK4's error in a step growing as (h / r)^4
-  // times the pull's strength r_s / r, to ECHO_FAR_STRIDE times it: 6.1 steps a pixel round the default pair
-  // where the distance alone took 8.3, and tau 0.007 r_s from light followed finely where it grows unbounded
-  // left 2.6 r_s over a camera 770 r_s off, and a growth from 1.5 distances to twice left 0.04
+  // Most a step may go at share 1 near a hole of size r_s, r from it: the distance to its horizon, longer past
+  // ECHO_NEAR horizon distances as the pull weakens (RK4's step error grows as (h / r)^4 r_s / r), to ECHO_FAR_STRIDE
+  // times it. 6.1 steps a pixel round the default pair (8.3 by the distance alone), and tau 0.007 r_s from light
+  // followed finely; growth unbounded left 2.6 r_s over a camera 770 r_s off, growth from 1.5 distances to twice left
+  // 0.04
   float echoStride (float r, float size) {
     float t = (r - size) / size;
     return (r - size) * clamp(sqrt(sqrt(t / ${ECHO_NEAR.toFixed(1)})), 1.0, ${ECHO_FAR_STRIDE.toFixed(1)});
   }
 
-  // A step's path as the cubic of its two ends and their velocities (Hermite's), t from 0 to 1 along it
+  // Hermite cubic of a step's two ends and velocities, t from 0 to 1
   vec3 echoCurve (vec3 x, vec3 v, vec3 nextX, vec3 nextV, float h, float t) {
     float t2 = t * t;
     float t3 = t2 * t;
     return (2.0 * t3 - 3.0 * t2 + 1.0) * x + (t3 - 2.0 * t2 + t) * h * v + (3.0 * t2 - 2.0 * t3) * nextX + (t3 - t2) * h * nextV;
   }
 
-  // Light followed from x moving at v until it crosses the plane dot(x, way) = level from below, or, with way 0,
-  // the sphere |x| = level round the origin outward: 1 where it does, with its place, its velocity, its time and
-  // the angle round the origin in the xy plane it stands at, counted on from its launch's; -1 or -2 where the
-  // first hole or the second takes it, or it is lost within 1.5 r_s of one, or, toward the sphere, its heading
-  // has turned past half a turn (light that has gone round a hole, whose light reaches the sphere later than the
-  // light bent less), the hole it came closest to in its r_s; 0 where it is lost elsewhere. Each step is a share of the distance to the nearer horizon, and none takes it past the
-  // plane or the sphere by more than half that share of the nearer hole's distance. Its clock is Simpson's on
-  // the step's stages; the step that crosses is cut where its cubic (echoCurve) crosses, found by two secants,
-  // and its clock taken to there as the quadratic through the stages' clocks: a straight cut and a share of
-  // the step's clock left 0.015 r_s of a 17 r_s ray past the close pair, this 0.0001
+  // Light from x moving at v until it crosses the plane dot(x, way) = level from below, or, with way 0, the sphere |x|
+  // = level round the origin outward.
+  // - 1 where it does: its place, velocity, time and the angle round the origin in the xy plane, counted on from its
+  //   launch's.
+  // - -1 or -2 where the first or second hole takes it, it is lost within 1.5 r_s of one, or, toward the sphere, its
+  //   heading has turned past half a turn (gone round a hole, it reaches the sphere later than light bent less): the
+  //   hole it came closest to, in its r_s. 0 where lost elsewhere.
+  // - A step, a share of the distance to the nearer horizon, takes it past the plane or sphere by at most half that
+  //   share of the nearer hole's distance.
+  // - Clock: Simpson's on the step's stages. The crossing step is cut where its cubic (echoCurve) crosses, by two
+  //   secants, its clock taken there as the quadratic through the stages' clocks: a straight cut and a share of the
+  //   step's clock left 0.015 r_s of a 17 r_s ray past the close pair, this 0.0001.
   float echoMarch (vec3 x, vec3 v, vec4 first, vec4 second, float shared, vec3 way, float level, float share,
     out vec3 place, out vec3 heading, out float time, out float turn) {
     place = x;
@@ -891,7 +874,7 @@ export const ECHO_PAIR_GLSL = `  // The pull on light in the field of two still 
     turn = atan(v.y, v.x);
     float bent = 0.0;
     bool round = dot(way, way) == 0.0;
-    // The closest it has come to each hole in the hole's r_s, and which hole that makes the one it ran into
+    // Closest approach to each hole in its r_s, naming the one it ran into
     float close1 = length(x - first.xyz) / first.w;
     float close2 = length(x - second.xyz) / second.w;
     float taken = close1 < close2 ? -1.0 : -2.0;
@@ -910,7 +893,7 @@ export const ECHO_PAIR_GLSL = `  // The pull on light in the field of two still 
       if (i > 0) {
         if (!echoPull(x, v, first, second, shared, pull, lapseSq, stretched)) return taken;
       }
-      // Back on light's cone, so that its clock is the energy's: a change of the parameter alone
+      // Back onto the light cone, so the clock is the energy's: only the parameter changes
       float onCone = energy / sqrt(lapseSq * stretched);
       v *= onCone;
       pull *= onCone * onCone;
@@ -971,13 +954,13 @@ export const ECHO_PAIR_GLSL = `  // The pull on light in the field of two still 
     return length(x - first.xyz) < 1.5 * first.w || length(x - second.xyz) < 1.5 * second.w ? (close1 < close2 ? -1.0 : -2.0) : 0.0;
   }
 
-  // The blast's light, from the origin between two holes on the x axis (first.x < 0 < second.x), to the point
-  // (px, py) of their plane, py >= 0: how much later it gets there than its distance at c, or ECHO_NONE where
-  // none gets there. A ray launched at an angle psi from the axis toward the second hole reaches the point's
-  // distance the further round the more psi grows, up to rays the first hole takes, and the less round down to
-  // rays the second takes or bends round: psi is found between them a shot at a time (regula falsi, Anderson and
-  // Bjorck's: Illinois's halving took 20 shots where a ray round a hole stood at one end, this 17), and the time
-  // of a shot within ECHO_LEG_AIM of the distance carried to the point along the arrival time's gradient
+  // The blast's light from the origin, holes on the x axis (first.x < 0 < second.x), to (px, py) of their plane, py >=
+  // 0: how much later than its distance at c it gets there, or ECHO_NONE where none does.
+  // - A ray launched at psi from the axis toward the second hole reaches the point's distance the further round the
+  //   more psi grows, up to rays the first hole takes, and the less round down to rays the second takes or bends round:
+  //   psi is found between them by regula falsi (Anderson and Bjorck's: Illinois's halving took 20 shots where a ray
+  //   round a hole stood at one end, this 17).
+  // - A shot within ECHO_LEG_AIM of the distance has its time carried to the point along the arrival time's gradient.
   float echoLeg (float px, float py, vec4 first, vec4 second, float shared) {
     float dist = length(vec2(px, py));
     if (dist <= 0.0) return 0.0;
@@ -1008,11 +991,11 @@ export const ECHO_PAIR_GLSL = `  // The pull on light in the field of two still 
         time += echoMetric(place, heading, vec3(px, py, 0.0) - place, first, second) / sqrt(lapseSq * stretched);
         return max(time - dist, 0.0);
       }
-      // Past the root toward the first hole: a ray round the far side of the point, one the first hole took or
-      // bent round, or one lost on its way round
+      // Beyond the root, toward the first hole: round past the point, taken or bent round by the first hole, or lost on
+      // the way round
       bool beyond = finite ? miss > 0.0 : (state < 0.0 ? state > -1.5 : turn > aim);
-      // An end kept twice has its miss weighed down by how far the other end's has fallen (Anderson and
-      // Bjorck's), by half where either of those misses is no miss
+      // Anderson-Bjorck: an end kept twice has its miss scaled by how far the other end's has fallen, by half where
+      // either of those misses is no miss
       if (beyond) {
         if (side > 0.0) {
           float keep = finite && finiteHi ? 1.0 - miss / missHi : 0.5;
@@ -1044,12 +1027,12 @@ export const ECHO_PAIR_GLSL = `  // The pull on light in the field of two still 
     return ${ECHO_NONE.toFixed(1)};
   }`
 
-// The table's pass: a texel an angle and a distance round the blast, the pair's holes on the x axis
+// The table's pass: texels are angle and distance round the blast, the holes on the x axis
 export const echoTableFragmentShaderSource = `
   precision highp float;
 
-  // The holes along the axis from the blast: the first's distance, the second's, their r_s; and the shared
-  // term, r0 and the span of the distances (blast_echo.ts)
+  // Holes: each one's distance from the blast along the axis, then their r_s. Shape: shared term, r0 and the distances'
+  // span (blast_echo.ts)
   uniform vec4 u_echoTableHoles;
   uniform vec4 u_echoTableShape;
 
@@ -1071,10 +1054,9 @@ export const ECHO_PAIR_READ_GLSL = `  // A texel of the table, read at its centr
     return texture2D(u_echoTable, (texel + 0.5) / vec2(${ECHO_TABLE_ANGLES.toFixed(1)}, ${ECHO_TABLE_RADII.toFixed(1)})).r;
   }
 
-  // How much later than its distance at c the blast's light reaches the place rel from the blast, read from
-  // the table round the axis (blast_echo.ts); below 0 where it does not. The four texels round it are weighed as
-  // a linear read weighs them, those where no light gets left out, and it is none where the nearest is: a linear
-  // read took a share of such a texel and read none a whole texel past the band behind a hole where light gets
+  // The table's read at place rel from the blast (blast_echo.ts): the light's delay over its distance at c, below 0
+  // where none gets. Four texels weighed as a linear read would, no-light ones left out, none where the nearest is one:
+  // a linear read took a share of such a texel and read none a whole texel past the band behind a hole where light gets
   // nowhere, 0.27 r_s beyond it at the close pair's main hole
   float echoTableAt (vec3 rel, vec3 axis) {
     float along = dot(rel, axis);
@@ -1092,11 +1074,9 @@ export const ECHO_PAIR_READ_GLSL = `  // A texel of the table, read at its centr
     return nearest > 0.0 && weight > 0.0 ? dot(weights * lit, texels) / weight : ${ECHO_NONE.toFixed(1)};
   }
 
-  // The grain of the blast's dust the camera's ray along look (the camera's frame) meets round a pair, as
-  // echoGrain: (0, its distance from the blast, tau), y below 0 where none is seen, and its place. With
-  // straight light the ray meets the sheet straight and tau is |P - B| + |P| - |B|; bent, it is followed from
-  // the camera through the pair's field to the sheet, and tau is the blast's light-time to the grain, plus the
-  // grain's to the camera, less the blast's to the camera
+  // echoGrain round a pair, for the camera's ray along "look" (its frame): (0, distance from the blast, tau), y below 0
+  // where none is seen; "place": the grain's. Straight light: tau = |P - B| + |P| - |B|. Bent: the ray followed through
+  // the pair's field to the sheet, tau the light-times blast to grain + grain to camera - blast to camera
   vec3 echoPairGrain (vec3 look, out vec3 place) {
     vec3 way = normalize(look);
     vec3 blast = vec3(u_echoBlast_x, u_echoBlast_y, u_echoBlast_z);
@@ -1128,7 +1108,7 @@ export const ECHO_PAIR_READ_GLSL = `  // A texel of the table, read at its centr
     return mix(straight, vec3(0.0, from, from + there + time - u_echoBlast_far - here), u_echo_traced);
   }`
 
-/** The pair's light at x moving at v: its acceleration into `pull`, and [lapse squared, h(v, v)]; null at a horizon. */
+/** echoPull's twin: acceleration into `pull`, returns [lapse squared, h(v, v)]; null at a horizon */
 function pairLight (first: readonly number[], second: readonly number[], shared: number, x: readonly number[], v: readonly number[], pull: number[]) {
   const d1 = [x[0] - first[0], x[1] - first[1], x[2] - first[2]]
   const d2 = [x[0] - second[0], x[1] - second[1], x[2] - second[2]]
@@ -1149,7 +1129,6 @@ function pairLight (first: readonly number[], second: readonly number[], shared:
   const inverseSq = 1 / (r1 * r1) + 1 / (r2 * r2)
   const cube1 = 1 / (r1 * r1 * r1)
   const cube2 = 1 / (r2 * r2 * r2)
-  // The line from the main hole to the second is (r1 n1 - r2 n2) / gap: its part along each radius
   const gap = Math.hypot(second[0] - first[0], second[1] - first[1], second[2] - first[2])
   const line1 = (r1 - r2 * k) / gap
   const line2 = (r1 * k - r2) / gap
@@ -1179,10 +1158,10 @@ function pairMetric (first: readonly number[], second: readonly number[], x: rea
   return sum
 }
 
-/** How a march is taken: its step's share of the distance to the nearer horizon and its steps at most. */
+/** step: a share of the distance to the nearer horizon; steps: at most */
 export interface PairSteps { step: number, steps: number }
-// The card's, and the reference's: steps ten times finer, as many as they need, which hold a 17 r_s ray past the
-// close pair (Size 0.8 at Distance 4) to 5e-10 r_s of steps a thousand times finer, where the card's hold it to 0.0001
+// The card's, and the reference's: steps ten times finer, as many as needed, which hold a 17 r_s ray past the close
+// pair (Size 0.8 at Distance 4) to 5e-10 r_s of steps a thousand times finer, where the card's hold 0.0001
 export const PAIR_CARD: PairSteps = { step: ECHO_PAIR_STEP, steps: ECHO_PAIR_STEPS }
 export const LEG_CARD: PairSteps = { step: ECHO_LEG_STEP, steps: ECHO_PAIR_STEPS }
 export const PAIR_FINE: PairSteps = { step: ECHO_LEG_STEP / 10, steps: 100000 }
@@ -1194,7 +1173,7 @@ const length3 = (w: readonly number[]) => Math.hypot(w[0], w[1], w[2])
 /** echoStride's twin. */
 export const pairStride = (r: number, size: number) => (r - size) * Math.min(Math.max(Math.sqrt(Math.sqrt((r - size) / size / ECHO_NEAR)), 1), ECHO_FAR_STRIDE)
 
-/** echoMarch's twin: light from x moving at v to the plane dot(x, way) = level, or the sphere |x| = level with way 0. */
+/** echoMarch's twin */
 export function pairMarch (first: readonly number[], second: readonly number[], shared: number, x0: readonly number[], v0: readonly number[],
   way: readonly number[], level: number, { step, steps }: PairSteps = PAIR_CARD): PairHit {
   let x = [...x0]
@@ -1262,7 +1241,7 @@ export function pairMarch (first: readonly number[], second: readonly number[], 
       if (Math.abs(bent) > Math.PI) return { state: hole(), place: nextX, heading: nextV, time, turn }
     }
     if (next >= 0) {
-      // Cut where the step's cubic crosses (echoCurve's), by two secants
+      // echoCurve's twin, cut by two secants
       const curve = (t: number) => {
         const t2 = t * t
         const t3 = t2 * t
@@ -1298,9 +1277,8 @@ export function pairMarch (first: readonly number[], second: readonly number[], 
 }
 
 /**
- * echoLeg's twin: the blast's light from the origin, between the holes on the x axis at -d1 and d2 (r_s s1 and
- * s2), to (px, py), py >= 0: its time less its distance, or ECHO_NONE. With PAIR_FINE and a miss of a millionth,
- * the reference the table is held to.
+ * echoLeg's twin (the time less the distance, or ECHO_NONE), the holes at -d1 and d2 on the x axis, r_s s1 and s2. With
+ * PAIR_FINE and a miss of a millionth, the reference the table is held to
  */
 export function pairLeg (d1: number, d2: number, s1: number, s2: number, shared: number, px: number, py: number,
   steps: PairSteps = LEG_CARD, { shots = ECHO_LEG_SHOTS, aimed = ECHO_LEG_AIM } = {}) {
@@ -1359,18 +1337,17 @@ export function pairLeg (d1: number, d2: number, s1: number, s2: number, shared:
   return ECHO_NONE
 }
 
-// The places of the shape the table is traced for (echoTableShape) in its array: the holes' distances from the
-// blast, their r_s, the shared term, r0 and the span of the distances
+// Offsets in echoTableShape's array; s1, s2 are the holes' r_s
 export const ECHO_TABLE_SHAPE = { d1: 0, d2: 1, s1: 2, s2: 3, shared: 4, r0: 5, span: 6, length: 7 } as const
 
 // A length of the shape, rounded to a ten-thousandth of itself
 export const roundLength = (length: number) => Math.exp(Math.round(Math.log(length) * 10000) / 10000)
 
 /**
- * The shape of the table a frame's pair wants (echoPairFrame's), into `out` (ECHO_TABLE_SHAPE's places), allocating
- * nothing: its lengths rounded to a ten-thousandth of themselves, so a still pair keeps one table and a frame's
- * table is the same whatever frame came before it; r0 a quarter of the gap, and the distances out to four times
- * the camera's, the sheet's and the gap together, rounded up to a power of two.
+ * The table's shape for echoPairFrame's `frame`, into `out` (ECHO_TABLE_SHAPE), allocating nothing. Lengths rounded to
+ * a ten-thousandth, so a still pair keeps one table and a frame's table is the same whatever frame came before; r0 a
+ * quarter of the gap, distances out to four times the camera's, the sheet's and the gap together, rounded up to a power
+ * of two
  */
 export function echoTableShape (out: Float64Array, frame: Float64Array, depth: number) {
   const F = ECHO_PAIR_FRAME
@@ -1391,7 +1368,7 @@ export function echoTableShape (out: Float64Array, frame: Float64Array, depth: n
   return out
 }
 
-/** The table the pass traces, in TypeScript: a row a distance, ECHO_TABLE_ANGLES angles each (as texImage2D takes it). */
+/** The table pass in TypeScript: a row per distance of ECHO_TABLE_ANGLES angles (as texImage2D takes it) */
 export function echoTable (shape: ArrayLike<number>, steps: PairSteps = LEG_CARD) {
   const S = ECHO_TABLE_SHAPE
   const data = new Float32Array(ECHO_TABLE_ANGLES * ECHO_TABLE_RADII)
@@ -1405,22 +1382,21 @@ export function echoTable (shape: ArrayLike<number>, steps: PairSteps = LEG_CARD
   return data
 }
 
-// The places of the frame of a pair's echo (echoPairFrame) in its array
-// (and, round a pair that moves or spins, blast_echo_moving.ts's: its turn, its light's pace, its spins, the blast's
-// own light-time to the camera, the sheet table's axis and the pair's clock, PAIR_CLOCK's numbers)
+// Offsets in echoPairFrame's array; from `turn` on, blast_echo_moving.ts's (a pair that moves or spins): its turn, its
+// light's pace, spins, the blast's own light-time to the camera, the sheet table's axis and PAIR_CLOCK's numbers
 export const ECHO_PAIR_FRAME = {
   first: 0, second: 4, blast: 8, sheet: 12, look: 16, shared: 25, d1: 26, d2: 27, turn: 28, slow: 31, firstSpin: 32, secondSpin: 35, here: 38, axis: 39,
   clock: 42, length: 42 + PAIR_CLOCK.length
 } as const
 
 /**
- * The frame of the echo round a pair, into `out` (ECHO_PAIR_FRAME's places), allocating nothing: the main hole
- * along the unit way (mainX, mainY, mainZ) of the camera's frame mainFar of its r_s away, its r_s s1, the second
- * along its own way secondFar away, r_s s2, all in the main hole's r_s; the blast at their centre of mass, and
- * its distance; the sheet square to the blast's direction depth toward the camera, as its unit normal and level;
- * the camera's own frame, h^(-1/2) at the camera, which takes a direction it sees to the velocity light leaves
- * along (symmetric, by rows); the shared term; the holes' distances from the blast. False where the sheet
- * stands at or behind the camera.
+ * The echo's frame round a pair, into `out` (ECHO_PAIR_FRAME), allocating nothing; false where the sheet stands at or
+ * behind the camera.
+ * - In, lengths in the main hole's r_s: the main hole along the unit way (mainX, mainY, mainZ) of the camera's frame,
+ *   mainFar of its r_s away, r_s s1; the second along its own way, secondFar, s2.
+ * - Out: the blast at their centre of mass, and its distance; the sheet square to the blast's direction, depth toward
+ *   the camera, as unit normal and level; h^(-1/2) at the camera, which takes a seen direction to the velocity light
+ *   leaves along (symmetric, by rows); the shared term; the holes' distances from the blast.
  */
 export function echoPairFrame (out: Float64Array, mainX: number, mainY: number, mainZ: number, mainFar: number, s1: number,
   secondX: number, secondY: number, secondZ: number, secondFar: number, s2: number, depth: number) {
@@ -1446,13 +1422,13 @@ export function echoPairFrame (out: Float64Array, mainX: number, mainY: number, 
   out[F.sheet + 2] = bz / far
   out[F.sheet + 3] = far - depth
   const gap = Math.hypot(out[F.second] - out[F.first], out[F.second + 1] - out[F.first + 1], out[F.second + 2] - out[F.first + 2])
-  // Two that have merged stand at one place, the second's mass gone into the first's field
+  // gap 0: merged, the second's mass gone into the first's field
   out[F.shared] = gap > 0 ? s1 * s2 / (2 * gap) : 0
   out[F.d1] = gap * s2 / (s1 + s2)
   out[F.d2] = gap * s1 / (s1 + s2)
-  // h at the camera, 1 + a1 n1 n1^T + a2 n2 n2^T, has the ways to the holes in its plane: in the basis n1 and the
-  // unit e square to it in that plane it is [[1 + a1 + a2 k^2, a2 k m], [a2 k m, 1 + a2 m^2]], k = n1.n2 and
-  // m = n2.e; h^(-1/2) is 1 off that plane and the 2 x 2 one's on it
+  // h at the camera = 1 + a1 n1 n1^T + a2 n2 n2^T. In the basis of n1 and the unit e square to it in the plane of the
+  // ways to the holes it is [[1 + a1 + a2 k^2, a2 k m], [a2 k m, 1 + a2 m^2]], k = n1.n2, m = n2.e. h^(-1/2) is 1 off
+  // that plane and the 2 x 2's on it
   const a1 = s1 / (mainFar - s1)
   const a2 = s2 / (secondFar - s2)
   const k = mainX * secondX + mainY * secondY + mainZ * secondZ
@@ -1474,7 +1450,7 @@ export function echoPairFrame (out: Float64Array, mainX: number, mainY: number, 
   const p = 1 + a1 + a2 * k * k
   const q = a2 * k * m
   const r = 1 + a2 * m * m
-  // Its eigenvalues, and the turn of its eigenvectors in that basis
+  // The 2 x 2's eigenvalues and its eigenvectors' turn
   const mean = 0.5 * (p + r)
   const half = Math.hypot(0.5 * (p - r), q)
   const turn = 0.5 * Math.atan2(2 * q, p - r)
@@ -1501,10 +1477,9 @@ export function echoPairFrame (out: Float64Array, mainX: number, mainY: number, 
 }
 
 /**
- * The reference echoPairGrain is held to: the grain the camera's ray along `look` meets round a pair (the frame
- * echoPairFrame worked out), followed in steps ten times finer, and the blast's light shot to it and to the
- * camera to a millionth of the distance: [its place x, y, z, its distance from the blast, tau], or null where
- * none is seen.
+ * Reference echoPairGrain is held to, for the camera's ray along `look` in echoPairFrame's `frame`: steps ten times
+ * finer, the blast's light shot to the grain and to the camera to a millionth of the distance. [x, y, z, distance from
+ * the blast, tau], or null where none is seen
  */
 export function echoPairTraced (frame: Float64Array, look: readonly number[]) {
   const F = ECHO_PAIR_FRAME
@@ -1533,8 +1508,7 @@ export function echoPairTraced (frame: Float64Array, look: readonly number[]) {
   return [hit.place[0], hit.place[1], hit.place[2], from, from + there + hit.time - frame[F.blast + 3] - here]
 }
 
-// The composite's numbers of the light echo on the sheet of dust a frame lays (layDustEcho): the fields of them
-// it writes and reads
+// The composite's echo fields layDustEcho writes and reads
 export interface EchoLaid {
   echo: number
   echoPair: number
@@ -1579,8 +1553,7 @@ export interface EchoLaid {
   dustShockNow: number
 }
 
-// What layDustEcho reads of the scene's parts: the blast, the pair and its plane and spins, the camera's pose,
-// the world's light, and the scratch it works in (echoLined, sceneClock)
+// The scene's parts layDustEcho reads; echoLined and sceneClock are its scratch
 export interface EchoParts {
   blast: BlastFrame
   echoLined: Float64Array
@@ -1593,7 +1566,6 @@ export interface EchoParts {
   sceneClock: Float64Array
 }
 
-// What layDustEcho reads of the frame's clocks and size
 export interface EchoClocks {
   viewportWidth: number
   viewportHeight: number
@@ -1602,7 +1574,6 @@ export interface EchoClocks {
   state: SimulationSettings
 }
 
-// What layDustEcho reads of how the camera sees the holes' spins
 export interface EchoCamera {
   spinRight: number
   spinUp: number
@@ -1614,7 +1585,6 @@ export interface EchoCamera {
   companionSpin: number
 }
 
-// What layDustEcho reads of where the frame sees the holes and the blast
 export interface EchoSeen {
   composite: EchoLaid
   holeX: number
@@ -1645,23 +1615,21 @@ export function layDustEcho (
     composite, holeX, holeY, holeScale, centreX, centreY, centreScale, holeSeen, cameraU, companionScale, companionSlant
   } = sights
   const { frontScale } = faces
-  // The light echo on the sheet of dust (blast_echo.ts). Round one hole the blast stands at it, and its rays
-  // are the hole's: the camera stands where the lens's does (cameraU), in r_s of the mass that bends the light
-  // (a planet lighter than the hole bends it by its own, traceU), or with no hole as far as the frame's focal
-  // length times the slant of the blast's direction, in CSS pixels of the blast's depth, the sheet Dust Depth
-  // radii toward it (the lattice's stand-in for a radius with no hole). Round a pair (F13) it stands at their
-  // centre, between the two, and the rays are the pair's field's: each hole where its lens sees it, the main
-  // one 1 / cameraU of its r_s away with the mass that bends its light, the second 1 / companionU of its own,
-  // which are its size's share of the main one's, all in the main hole's r_s and those at the blast's depth.
-  // The light a grain gets is the blast's as far out as the grain stands, which the front and the echo fade
-  // by as they spread (their Fade, in seconds of the front's run), and the matter's flare by the share of
-  // its reach the front has spent there, however late the grain's light comes to the camera; so the variant
-  // is drawn while a grain on the frame may still be seen lit: while the light the nearest grain got is
-  // above what 8 bits show, and the front's seen run is short of the farthest grain's, at the frame's
-  // corner, twice its distance (its two legs less the camera's) and what the holes' bend may add, plus what
-  // the echo holds after the front has passed; or while the matter's flare on the nearest grain shows and its
-  // band may still stand on a grain of the frame. Once none may, the dust gives the frame no echo and no
-  // flare, which the flat front would draw in the blast's plane, seen at once
+  // Round one hole the blast stands at it, its rays the hole's: the camera stands where the lens's does (cameraU), in
+  // r_s of the bending mass (a planet lighter than the hole bends by its own, traceU). With no hole: the focal length
+  // times the slant of the blast's direction, in CSS pixels of the blast's depth, the sheet Dust Depth radii toward it
+  // (the lattice's stand-in for a radius).
+  // Round a pair the blast stands between the two, the rays the pair's field's: each hole where its lens sees it, the
+  // main one 1 / cameraU of its r_s away with the mass that bends its light, the second 1 / companionU of its own r_s
+  // (its size's share of the main one's), all in the main hole's r_s and those at the blast's depth.
+  // A grain gets the blast's light as of its distance from it, however late its own light reaches the camera: front and
+  // echo fade by that as they spread (their Fade, in seconds of the front's run), the matter's flare by the share of
+  // its reach spent there. So the variant is drawn while a grain on the frame may still be seen lit:
+  // - the light the nearest grain got shows in 8 bits and the front's seen run is short of the farthest grain's (at the
+  //   frame's corner twice its distance, its two legs less the camera's, plus the holes' bend) plus what the echo holds
+  //   after the front has passed;
+  // - or the matter's flare on the nearest grain shows and its band may still stand on a grain of the frame.
+  // Else no echo and no flare: the flat front would draw them in the blast's plane, seen at once.
   composite.echo = 0
   composite.echoPair = 0
   composite.echoMoving = 0
@@ -1671,13 +1639,12 @@ export function layDustEcho (
   composite.echoDeep = 0
   let grownEcho = false
   let dustDark = false
-  // A pair whose two had merged when the star exploded, or that the Merger Clock holds one, is one hole to the
-  // blast's light; one that merges while the light runs keeps its clock (F27), and with it the second hole's whole
-  // mass, as its light met it, whatever of it the main hole has taken since (`pair.companion`, never `pair.left`)
+  // A pair merged when the star exploded, or held one by the Merger Clock, is one hole to the blast's light. One
+  // merging while the light runs keeps its clock and the second's whole mass, as its light met it, whatever the main
+  // hole has taken since: `pair.companion`, never `pair.left`
   const secondRadius = pair.companion * pairUnit
   const echoPair = secondRadius > 0 && companionScale > 0 && holeSeen && state.merger <= 0 && (pair.since < 0 || state.blast > pair.since)
-  // A camera past the growth's horizon of a shrinking space (skyOnly, F41) stands in the past region, where all, light
-  // too, moves in: neither the blast's light nor its dust's gets there, so the dust gives it no echo and no flare
+  // skyOnly: the camera is in the past region of a shrinking space, where no light of the blast or its dust gets
   if (state.blast > 0 && skyOnly) dustDark = true
   else if (state.blast > 0 && (secondRadius === 0 || pair.since >= 0 || echoPair) && centreScale > 0) {
     let around = 0
@@ -1696,11 +1663,10 @@ export function layDustEcho (
       composite.echoTraced = composite.traceU > 0 ? composite.lensingFormed : 0
       composite.echoUnit = horizon * centreScale / SHADOW_RADII
       around = mass + secondSize
-      // A pair that moves or spins (F16, blast_echo_moving.ts) while its light is bent: the pair's turn, its
-      // axis times its rate, radians per r_s / c of the world's light, as the camera sees it turned (the sky
-      // camera's frame, x right, y down, z ahead, the scene's own through this frame's pose), none once the
-      // two are one; the blast's light's pace; how long ago the star exploded, in r_s / c; and each hole's
-      // spin as the lens sees it
+      // A moving or spinning pair with bent light (blast_echo_moving.ts): its turn (axis times rate, radians per r_s /
+      // c of the world's light; 0 once merged) in the sky camera's frame (x right, y down, z ahead) through this
+      // frame's pose; the blast's light's pace; time since the star exploded, r_s / c; each hole's spin as the lens
+      // sees it
       const lightTime = horizon / (SHADOW_RADII * world.light)
       const turning = pair.since >= 0 ? 0 : pair.omega * lightTime
       composite.echoTurnX = turning * (pose[0] * pairPlane[6] + pose[1] * pairPlane[7] + pose[2] * pairPlane[8])
@@ -1713,14 +1679,15 @@ export function layDustEcho (
       composite.echoSecondSpinX = seenRight * secondShare
       composite.echoSecondSpinY = -seenUp * secondShare
       composite.echoSecondSpinZ = -seenToward * secondShare
-      // The pair's clock (F27, pair_clock.ts), in the main hole's r_s as it stands (the lens's, the merger's
-      // growth in it) and r_s / c of the world's light: Kepler's rate, Peters' closing and the Orbit Floor as
-      // stepPair keeps them, the merger then (Infinity where the gap never closes, before now once they are one),
-      // the spins' precession as precessPair keeps it, the plane as precession has carried it and the line in
-      // it, the spins as it has turned them, each as the lens sees it and as precession weighs it, and the hole
-      // the two leave, its mass and spin as the closed forms hold them, Merger Spin and, once it is one, the kick
-      // it flies at by the pair's clock; all as they stand now, or as the merger left them; turned into the
-      // camera's frame as the turn is
+      // The pair's clock (pair_clock.ts), in the main hole's r_s as it stands (the lens's, the merger's growth in it)
+      // and r_s / c of the world's light, all as now or as the merger left them, turned into the camera's frame as the
+      // turn is:
+      // - Kepler's rate, Peters' closing and the Orbit Floor, as stepPair keeps them; the merger time (Infinity where
+      //   the gap never closes, before now once they are one);
+      // - precession as precessPair keeps it: the plane it has carried, the line in it, the spins as it has turned
+      //   them, each as the lens sees it and as precession weighs it;
+      // - the remnant: mass and spin by the closed forms, Merger Spin and, once merged, the kick it flies at by the
+      //   pair's clock.
       const C = PAIR_CLOCK
       const unit = 1 / pair.growth
       const size = state.companionSize
@@ -1750,8 +1717,8 @@ export function layDustEcho (
         sceneClock[C.kick + c] = merged ? Math.abs(state.companionSpeed) * (c === 0 ? pair.kickX : c === 1 ? pair.kickY : pair.kickZ) : 0
       }
       sceneClock[C.mergedSize] = merged || closing > 0 ? mass * (1 + size) * pair.remnant * unit : 0
-      // The spin the two leave, as mergeSpins has it from the spins as precession has turned them: the clock
-      // works it out again from the spins as it carries them to the merger
+      // The remnant's spin as mergeSpins has it from the precessed spins; the clock works it out again from the spins
+      // it carries to the merger
       sceneClock[C.mergedSpin] = sceneClock[C.mergedSize] > 0 ? pair.spin * pair.spinX : 0
       sceneClock[C.mergedSpin + 1] = sceneClock[C.mergedSize] > 0 ? pair.spin * pair.spinY : 0
       sceneClock[C.mergedSpin + 2] = sceneClock[C.mergedSize] > 0 ? pair.spin * pair.spinZ : 0
@@ -1770,9 +1737,7 @@ export function layDustEcho (
       composite.echoTraced = composite.traceU > 0 ? composite.lensingFormed : 0
       composite.echoUnit = horizon * holeScale / SHADOW_RADII * mass
       around = 1
-      // While the camera moves with the growth (F41) its rays to the dust are its own, their light's times McVittie's,
-      // and it saw the blast's own light where its comoving line stood then (echoGrain, echoLine of blast_echo.ts):
-      // nearer the hole while space grows, farther while it shrinks (traceGrowth below 0)
+      // A comoving camera: its rays and times are echoGrain's and echoLine's
       grownEcho = composite.echoTraced > 0 && composite.traceGrowth !== 0
     } else {
       const slant = Math.hypot(1, (centreX - settings.vanishX) / settings.focal, (centreY - settings.vanishY) / settings.focal)
@@ -1796,18 +1761,16 @@ export function layDustEcho (
     const corner = Math.hypot(sx, sy) / settings.focal
     const far = 1 / Math.max(composite.echoCamera, 1e-12)
     const reach = Math.hypot(composite.echoDepth, Math.max(far - composite.echoDepth, 0) * corner)
-    // Each hole's light-time grows by some 2 r_s ln of the distances, and a ray round a hole by its photon
-    // sphere's turn
+    // Per r_s of hole: Shapiro delay, some 2 ln of the distances, plus a ray's turn round the photon sphere
     const bend = around * (2 * Math.log(1 + far * reach) + 10)
-    // The farthest grain's delay, 2 reach + bend. While the camera moves with the growth (F41) by McVittie's clock
-    // that bound over e, e = sqrt(1 - (g b')^2) of the frame corner's ray, with the radial light's time to the
-    // camera, at most far + ln(far), times 1 / e - 1: the ray's leg out takes off its growth's share at least
-    // the radial light's, its term g / (u (e s u + g S)) the larger, and the leg in behind the hole is held by the
-    // second bend; plus the carry, then the step's far clock's run along the camera's line over it, the clock the
-    // front is drawn by (echoLine); no end where that line meets the hole's horizon first. While space shrinks the
-    // line goes back out, its end the growth's horizon (1 / traceHorizon), which the blast's light never passes, the
-    // carry is below 0, and a grain past the camera adds how much the radial light slows toward that horizon
-    // (echoOutward), the term no growing space has
+    // Farthest grain's delay, 2 reach + bend. Comoving camera (McVittie's clock): that bound over e = sqrt(1 - (g
+    // b')^2) of the frame corner's ray, plus the radial light's time to the camera (at most far + ln(far)) times 1 / e
+    // - 1 (the ray's leg out takes off its growth's share at least the radial light's, its term g / (u (e s u + g S))
+    // the larger; the leg in behind the hole is held by the second bend), plus the carry. Then the far clock's run
+    // along the camera's line over that (echoLine), the clock the front is drawn by: no end where the line meets the
+    // hole's horizon first. Shrinking space: the line goes back out, its end the growth's horizon (1 / traceHorizon),
+    // which the blast's light never passes; the carry is below 0; a grain past the camera adds the radial light's
+    // slowing toward that horizon (echoOutward).
     let delayMost = 2 * reach + bend
     if (grownEcho) {
       const g = composite.traceGrowth
@@ -1831,10 +1794,10 @@ export function layDustEcho (
       delayMost = echoLined[1] < most * (1 - 1e-9) ? Infinity : echoLined[0]
     }
     const holds = state.echoFloor > 0 ? Infinity : 7 * Math.max(state.echoHoldThin, state.echoHoldThick) * state.echoDecay * speed
-    // The matter front lights a grain r from the blast once it has run r, and is seen there while its radius
-    // is r + (Matter Speed)(tau - r): for a grain within the flare's reach and the frame corner's, (1 - s) r +
-    // s tau of that corner's at most. Its flare stands from Flare Place of the front's widths outside its
-    // middle to as many inside it as Flare Sharpness keeps above what 8 bits show, every width at Sharpness 0
+    // The matter strikes a grain r from the blast once it has run r, seen there while its radius is r + s (tau - r), s
+    // Matter Speed: at most (1 - s) r + s tau, over grains within the flare's reach and the frame corner's. The flare
+    // stands from Flare Place of the front's widths outside its middle to as many inside it as Flare Sharpness keeps
+    // above what 8 bits show; every width at Sharpness 0
     let struck = false
     if (struckNear) {
       const s = state.matterSpeed
@@ -1851,22 +1814,21 @@ export function layDustEcho (
   composite.dustShockNow = dustDark ? 0 : blast.dustShock
 }
 
-// The echo's packed uniforms in the composite (uniform_rows.ts), which composite_shader.ts declares: a row's components in the order they are packed
+// The composite's packed echo uniforms (uniform_rows.ts), declared by composite_shader.ts; a row's components in
+// packing order
 export const ECHO_ROWS = {
-  // The light echo on a sheet of dust (blast_echo.ts), in the variant that draws it: 1 / the camera's distance
-  // from the blast, the sheet's depth toward the camera, both in the hole's r_s (or in pixels at the blast's
-  // depth with no hole), the share of the hole's bend the light takes, and the device pixels of that unit at the
-  // blast's depth, the measure its fronts are drawn in
+  // The echo on the sheet (blast_echo.ts), in the variant that draws it: camera 1 / its distance from the blast and the
+  // sheet's depth toward it, both in the hole's r_s (with no hole, pixels at the blast's depth); the share of the
+  // hole's bend the light takes; device pixels of that unit at the blast's depth, which the fronts are drawn in
   echo: ['camera', 'depth', 'traced', 'unit'],
-  // Round one hole while the camera moves with the growth (F41, echoLine of blast_echo.ts), in that hole's r_s and
-  // r_s / c: the carry, how much sooner the blast's light reached where the camera stood when it saw the blast's own
-  // light than where it stands, below 0 while space shrinks; the turnaround radius's lift past the photon sphere and
-  // that radius, and the hole's horizon in the growth, which the step's far clock is counted by along the camera's line
+  // Round one hole, the camera comoving (echoLine of blast_echo.ts), in its r_s and r_s / c: carry, how much sooner the
+  // blast's light reached where the camera saw it from than where it stands now (below 0 shrinking); the turnaround
+  // radius's lift past the photon sphere, and that radius; deep, the hole's horizon in the growth, which the far clock
+  // is counted by along the camera's line
   echoGrowth: ['carry', 'lift', 'turn', 'deep'],
-  // Round a pair (F13, blast_echo.ts), in the main hole's r_s and the sky camera's frame: 1 while the echo is
-  // drawn round two holes, their shared term s1 s2 / (2 gap), and r0 and the span of the distances of the
-  // table of the blast's light; the holes' places and r_s; the blast's place and its distance; the sheet's unit
-  // normal and its level; the camera's own frame, h^(-1/2) at the camera, by rows
+  // Round a pair (blast_echo.ts), in the main hole's r_s and the sky camera's frame: on = 1 while the echo is drawn
+  // round two holes; shared = s1 s2 / (2 gap); r0 and span of the light table's distances; the holes' places and r_s;
+  // the blast's place and distance; the sheet's unit normal and level; the camera's frame h^(-1/2), by rows
   echoPair: ['on', 'shared', 'r0', 'span'],
   echoFirst: ['x', 'y', 'z', 'size'],
   echoSecond: ['x', 'y', 'z', 'size'],

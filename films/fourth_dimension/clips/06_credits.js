@@ -1,9 +1,9 @@
-// The fourth dimension, clip 6 of films/fourth_dimension/fourth_dimension.json: the credits of a studio that never was. The roll
-// does not go up the screen: it goes the way the film says everything goes, inward. Each department stands
-// over the black hole for a moment, bent by its lens, and falls in as dust; the hole grows by what it
-// swallowed and a counter keeps the tally. The last card says the truth: nobody above exists, the counter
-// runs back to nought and the hole gives the mass back.
-// The 320 names are every eighth pairing of two lists of forty, dealt so that no card repeats a name.
+// The fourth dimension, clip 6 of films/fourth_dimension/fourth_dimension.json: the credits of a studio that never was.
+// - The roll goes inward, not up: each department stands over the black hole, bent by its lens, and falls in as dust;
+//   the hole grows by what it swallowed and a counter keeps the tally.
+// - The last card says the truth: nobody above exists; the counter runs back to nought and the hole gives the mass
+//   back.
+// - The 320 names are dealt from two lists of forty so that no card repeats a name.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/fourth_dimension/clips/06_credits.js out.jpg
 /* global film, set, to, wait, shot, caption, title, now, at */
 const W = '#ff3b5c'
@@ -78,14 +78,13 @@ set({
   titleDust: 0.12, titleHalo: 0.25, titleFringe: 0, titlePush: 0, titleDrift: 430, titleHeat: 2.2, colorTitle: INK
 })
 
-// The crew: both lists are walked in steps that visit every name before any comes again, and each pass
-// through them starts somewhere else, so a card repeats no name and no pairing comes twice
+// The crew: both lists are walked in steps coprime to their length, offset anew each pass, so no card repeats a name
+// and no pairing comes twice
 const crew = []
 for (let index = 0; index < DEPARTMENTS.length * PER_CARD; index++) {
   crew.push(`${FIRST[(index * 11 + Math.floor(index / FIRST.length) * 17) % FIRST.length]} ${LAST[(index * 7 + Math.floor(index / LAST.length) * 3) % LAST.length]}`)
 }
 const widest = Math.max(...FIRST.map(name => name.length)) + 1 + Math.max(...LAST.map(name => name.length))
-// A card of names in columns: the title's face is the monospaced one, so padding lines the columns up
 const card = index => {
   const names = crew.slice(index * PER_CARD, (index + 1) * PER_CARD)
   const rows = []
@@ -99,9 +98,9 @@ const FALLS = 1.3
 const CARD = STANDS + FALLS + 0.1
 const fallen = [[0, 0]]
 const total = DEPARTMENTS.length * PER_CARD
-// The clip's length: a breath, the cards, the truth and what is real
+// A breath, the cards, the truth and what is real
 const LENGTH = 1.2 + DEPARTMENTS.length * CARD + 7.4 + 8.6
-// The tally, for the whole clip: its keys are written as the cards fall
+// The tally, all clip: `fallen` gets its keys later, as the cards fall
 caption('crew inside the hole: *{#{inside:0}}', LENGTH - 1.8, { at: [0.5, 0.86], size: 0.026, font: 'geistMono', color: SOFT, accent: GOLD, values: { inside: fallen } })
 
 shot('the crew', () => {
@@ -111,7 +110,6 @@ shot('the crew', () => {
     caption(name, STANDS + 0.2, { at: [0.5, 0.14], size: 0.03, font: 'unbounded', color: GOLD, fade: 0.25 })
     caption(did, STANDS + 0.2, { at: [0.5, 0.185], size: 0.023, font: 'noto', color: SOFT, fade: 0.25 })
     title(card(index), STANDS + FALLS, { entrance: 'Fades in', exit: 'Falls into the black hole', in: 0.3, out: FALLS })
-    // The hole takes the department, and is that much heavier: it swells with a gulp
     fallen.push([from + STANDS + FALLS * 0.85, (index + 1) * PER_CARD, 'hold'])
     at(from + STANDS + FALLS * 0.7, () => { to({ blackHoleSize: 5 + (index + 1) * 0.4 }, 0.55, 'spring') })
     wait(CARD)
@@ -120,7 +118,6 @@ shot('the crew', () => {
 
 shot('nobody above exists', () => {
   const from = now()
-  // The tally runs back and the hole gives the mass back: there was no crew
   const back = from + 4.2
   fallen.push([back, total], [back + 3, 0, 'out'])
   at(back, () => { to({ blackHoleSize: 5 }, 3, 'out') })

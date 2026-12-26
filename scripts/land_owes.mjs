@@ -1,14 +1,13 @@
-// What a change moves of what each long check reads: how land.mjs tells a check the change owes from one that
-// would read the same code as at master. A file's name says too much: a word of the interface, a comment or a
-// skill compiled all 31 programs on the card, in 66 of the 160 landings that ran `lab.mjs shaders` from 12 to
-// 23.12.2026, 8.5 hours in which it could find nothing.
+// What a change moves of what each long check reads: how land.mjs tells a check the change owes from one that would
+// read the same code as at master. By file names, a word of the interface, a comment or a skill would compile every
+// program on the card, to find nothing.
 //
 // Two trees are compared, each a folder with the src/ and scripts/ of one commit:
-// - programsOf: every program the renderer hands the driver, its two texts and what is set on it before its link,
-//   read in Node on a context that keeps them (a second): the programs `lab.mjs shaders` compiles, which calls the
-//   same functions.
-// - codeOf: the code an entry reaches, bundled, its comments left out and its packages by name: the same text runs the same way.
-// Whatever cannot be read or bundled counts as moved, so the check is run.
+// - programsOf: every program the renderer hands the driver, its two texts and what is set on it before its link, read
+//   in Node on a context that keeps them (a second): the programs `lab.mjs shaders` compiles, which calls the same
+//   functions.
+// - codeOf: the code an entry reaches, bundled, its comments left out and its packages by name: the same text runs the
+//   same way. Whatever cannot be read or bundled counts as moved, so the check is run.
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -18,7 +17,6 @@ import { pathToFileURL } from 'node:url'
 import { programKey } from './lab/program_key.js'
 
 const sha = text => crypto.createHash('sha256').update(text).digest('hex')
-/** The src/ and scripts/ of a commit, unpacked into a folder of `folder` */
 export function treeOf (commit, folder, root) {
   const tree = path.join(folder, 'before')
   fs.mkdirSync(tree)
@@ -45,7 +43,6 @@ export async function codeOf (tree, contents, root) {
   return sha(result.outputFiles[0].text)
 }
 
-/** Whether the code `contents` reaches reads otherwise in `now` than in `before` */
 export async function codeMoved (before, now, contents, root) {
   try {
     const [then, here] = await Promise.all([codeOf(before, contents, root), codeOf(now, contents, root)])

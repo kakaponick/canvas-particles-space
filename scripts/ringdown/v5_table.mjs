@@ -1,44 +1,41 @@
 #!/usr/bin/env node
-// Writes the scene's tables of SEOBNRv5HM at the merger (src/lib/merger_phases.ts) and the points the laws hold
-// the merger's ringing against (scripts/ringdown/v5_checks.json) from the tables v5_attach.py writes on a Linux
-// machine with pyseobnr (some 100 MB, kept outside the repository), one run or several whose points together make
-// both grids (E20's of 10.12.2026: the grid and checks whole, the near table's heavier spin 0.6625, and the near
-// table's switch, its dynamics solved to convergence; runs whose dynamics differ are not mixed), and prints what the tables leave at the check points, read through the scene's own attachModel:
+// Writes the scene's tables of SEOBNRv5HM at the merger (src/lib/merger_phases.ts) and the points the laws hold the
+// merger's ringing against (scripts/ringdown/v5_checks.json) from v5_attach.py's tables (a Linux machine with pyseobnr;
+// some 100 MB, kept outside the repository), one run or several whose points together make both grids (runs whose
+// dynamics differ are not mixed), and prints what the tables leave at the check points, read through the scene's own
+// attachModel:
 //
 //   node scripts/ringdown/v5_table.mjs <v5hm_attach.json> [<more runs>...]
 //   node scripts/ringdown/v5_table.mjs <runs>... --scratch <folder> [--thin <main|near>.<q|chi1|chi2>,...]
 //                                       [--drop <main|near>.<q|chi1|chi2>=<node>,...]
 //   node scripts/ringdown/v5_table.mjs --read <merger_phases.ts> <v5_checks.json>
 //
-// --scratch writes both files into a folder of their own instead, for a trial; --thin drops every other node of
-// the axes it names (their ends kept) and makes the dropped points the check points, where a step too long shows;
-// --drop drops the nodes it names alone (several --drop, several axes), read back the same way: where a table gives
-// up bytes at least cost;
-// --read prints what written tables leave at their check points, as the laws read them.
+// --scratch writes both files into a folder of their own instead, for a trial; --thin drops every other node of the
+// axes it names (their ends kept) and makes the dropped points the check points, where a step too long shows; --drop
+// drops the nodes it names alone (several --drop, several axes), read back the same way: where a table gives up bytes
+// at least cost; --read prints what written tables leave at their check points, as the laws read them.
 //
-// The check points are the first run's. What the scene reads (merger_attach.ts, attachModel), in two tables, the main
-// one below NEAR_FROM and the near one from it on, at each point of a grid (q, then the heavier's spin, then the
-// lighter's): the phase of (2,1), (3,3), (3,2), (4,4), (4,3) and (5,5) at its t_match in the frame where (2,2) stands
-// at pi at the peak, rel, where the model attaches there, as a signed byte of pi / 128 (half a step, 0.012 rad).
-// At the points within EXTENSION_REACH steps of one where the model attaches by another branch of its rule, and at
-// those whose (5,5) stands in its strip, more (the extension): the plunge D from the remnant's ISCO to the end of the
-// dynamics, as a signed 16-bit number of PLUNGE_STEP M; in the near table, each mode's phase attached at the end of
-// the dynamics (u = 0, dTpeak), STEP M earlier and STEP M later (2 STEP earlier where it stands less than STEP before
-// the end); in the main table, (5,5)'s at the end alone. And (5,5) with its corrections STRIP before the end (its
-// strip), at the extended points in it or within reach of a point where the model clips its attachment, where its
-// runs there stand within STRIP_TAME of the fits: its phase, and its amplitude and slope against the fits'. Where
-// the model clips its attachment, (5,5)'s phase at the point is the one 15 M past the end, its corrections' strip
-// left to those bytes. What the laws read: at the check points, each mode's rel and amplitude at its t_match, the
-// remnant the model takes, how far before the end it attached, and at the first of them the model's whole modes at
-// times from the peak (scripts/laws/merger.mjs).
-// A grid's steps are sized before a run, by check points where the table will be read, over the scene's whole
-// range: --thin on the last run (minutes, no pod). E12's 0.08 rad was measured at q 1 to 30 alone; past q 100 the
-// model attaches by another rule (branch in v5_attach.py), which puts kinks in every phase, and (2,1) missed by
-// 0.108. A trial of another reading is a change to attachModel judged by --scratch's or --read's numbers, never by
-// a copy of the reading (E19 judged a day of designs on one that weighed the points otherwise); a quantity is
-// drawn along a row of the grid before a cubic reads it (the end of the dynamics jumps between its stop conditions
-// at small q), and a jump between neighbouring points is run again across 0.001 of the axis, the model's steps
-// and the converged ones side by side, before it is taken for the model's (E20: (5,5)'s 0.39 rad were its steps).
+// The check points are the first run's. The bytes of the tables are laid out in the header written into
+// merger_phases.ts (below), which merger_attach.ts reads (attachModel). Every grid point keeps each mode's rel (but
+// (2,2)'s) at its t_match as a signed byte of pi / 128 (half a step, 0.012 rad). The extension goes to points within
+// EXTENSION_REACH steps of one where the model attaches by another branch of its rule, to those whose (5,5) stands in
+// its strip and to switched points whose phases move with the end; (5,5)'s strip to the extended points in it or within
+// reach of a point where the model clips its attachment, where its runs there stand within STRIP_TAME of the fits. What
+// the laws read: at the check points, each mode's rel and amplitude at its t_match, the remnant the model takes, how
+// far before the end it attached, and at the first of them the model's whole modes at times from the peak
+// (scripts/laws/merger.mjs).
+//
+// Habits:
+// - Size a grid's steps before a run, by check points where the table will be read, over the scene's whole range
+//   (--thin on the last run: minutes, no pod). An error measured at q 1 to 30 alone (0.08 rad) misses that past q 100
+//   the model attaches by another rule (branch in v5_attach.py), which puts kinks in every phase: (2,1) missed by
+//   0.108.
+// - Judge a trial of another reading as a change to attachModel, by --scratch's or --read's numbers, never by a copy of
+//   the reading, which may weigh the points otherwise.
+// - Draw a quantity along a row of the grid before a cubic reads it: the end of the dynamics jumps between its stop
+//   conditions at small q.
+// - Run a jump between neighbouring points again across 0.001 of the axis, the model's steps and the converged ones
+//   side by side, before taking it for the model's: (5,5)'s 0.39 rad were its steps.
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -53,21 +50,20 @@ const ROOT = path.resolve(here, '../..')
 const MODES = ['2,2', '2,1', '3,3', '3,2', '4,4', '4,3', '5,5']
 const KEPT = MODES.slice(1)
 const PHASE_STEP = Math.PI / 128
-// The plunge to 0.02 M: 16 bits hold +-655 M, the run of 10.12.2026 found -40 to 420
+// The plunge to 0.02 M: 16 bits hold +-655 M, found: -40 to 420
 const PLUNGE_STEP = 0.02
-// How many steps of a grid from a point of another branch a point keeps its extension: the cubic reads two points
-// either side of the step a query stands in, so a change within three steps reaches every point it reads
+// Grid steps from a point of another branch within which a point keeps its extension: the cubic reads two points either
+// side of the step a query stands in, so a change within three steps reaches every point it reads
 const EXTENSION_REACH = 3
-// The check points whose whole modes the laws read: the first of them, in the run's fixed order (E12's first, at
-// the same places)
+// The check points whose whole modes the laws read: the first of them, in the run's fixed order
 const SAMPLED = 40
 // Significant digits the checks keep: the laws hold the model to some 1e-4 at most
 const DIGITS = 7
 // The fine dynamics' span, where the model looks for t_ISCO (step_back 250 M on a grid of 0.1 M)
 const SPAN = 249.9
-// The most a strip's run may hold (5,5) off the fits, as a share of (2,2)'s fitted amplitude, for the point to keep
-// its strip: the run of 10.12.2026 found 0.014 at most where the model itself attaches in the strip, and up to
-// 4e5 at points that attach 8 to 19 M before the end, made to solve the corrections in the strip
+// The most a strip's run may hold (5,5) off the fits, as a share of (2,2)'s fitted amplitude, for the point to keep its
+// strip: 0.014 at most where the model itself attaches in the strip, up to 4e5 at points that attach 8 to 19 M before
+// the end
 const STRIP_TAME = 0.02
 // The near table's switch (v5_attach.py, switch_of), at its points within EXTENSION_REACH steps of one whose dynamics
 // end by another stop, from the orbital frequency's peak: dp_r/dt about its most, F ~ g_b - (t - t_b)^2 / K^2, whose
@@ -140,8 +136,8 @@ const rows = new Map(runs.flatMap(each => each.points.map(row => [key(row.q, row
 const switches = new Map(runs.flatMap(each => (each.switch ?? []).map(entry => [key(entry.q, entry.chi1, entry.chi2), entry])))
 const wrap = x => x - 2 * Math.PI * Math.round(x / (2 * Math.PI))
 
-// The fits, from merger_fits.ts, which reads no table: fitMerger without the model's phases (attachModel) leaves
-// the fits as they are
+// The fits, from merger_fits.ts, which reads no table: fitMerger without the model's phases (attachModel) leaves them
+// as they are
 const esbuild = createRequire(createRequire(path.join(ROOT, 'package.json')).resolve('vite'))('esbuild')
 const bundled = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'v5-table-')), 'fits.mjs')
 await esbuild.build({
@@ -171,8 +167,8 @@ let worstPi = 0
 let worstPredicted = 0
 const nodeOf = row => {
   const moved = Object.fromEntries(row.moved.map(entry => [entry.kind, entry]))
-  // Where the model's delay is positive it stops the dynamics short of their end; its run with them whole
-  // gives where it attached before the end of the whole dynamics, and the plunge to that end
+  // A positive delay stops the model's dynamics short of their end; its run with them whole gives where it attached
+  // before the whole dynamics' end, and the plunge to that end
   const whole = moved.whole
   const p = whole ? whole.p : row.branch.t_end - row.branch.t_predicted
   const plunge = whole ? whole.D_ext : row.branch.D_ext
@@ -229,15 +225,15 @@ const switchOf = (node, delay) => {
   const entry = switches.get(key(node.row.q, node.row.chi1, node.row.chi2))
   if (!entry?.ok) return { stop: 'failed' }
   // The stop that ends the frame gives its end itself (the radial momentum's least comes up to 18 M before the
-  // frequency's peak with the heavier near 0.95 past q 600, before the SWITCH_SPAN switch_of reads it over); the least
-  // radius past a byte's reach where the radial momentum's least comes first and earlier, at the byte's end, which
-  // leaves the first where it is (the 283 such near points of E20's run, the least radius 6.9 to 14.4 M early)
+  // frequency's peak with the heavier near 0.95 past q 600, earlier than the SWITCH_SPAN switch_of reads it over). A
+  // least radius past a byte's reach, where the radial momentum's least comes first and earlier, is held at the byte's
+  // end, which leaves the first where it is (283 such near points, the least radius 6.9 to 14.4 M early)
   const { g_b: gB, K } = entry
   const tB = Math.min(entry.t_b, 0)
-  // A crossing point, where the least comes in through the peak: no top of dp_r/dt within the span switch_of reads
-  // it over but at an end of it, and the least after the peak (the run with the frequency's peak held off), or a K
-  // below the record's; it keeps its least itself, after the peak where the frequency's peak comes first. Where F
-  // has neither a top nor a root within reach (it falls over the whole span) the point keeps its most and curvature
+  // A crossing point, where the least comes in through the peak: dp_r/dt has no top within the span switch_of reads it
+  // over but at an end of it, and the least comes after the peak (the run with the frequency's peak held off), or K is
+  // below the record's. It keeps its least itself, after the peak where the frequency's comes first. Where F has
+  // neither a top nor a root within reach (it falls over the whole span) the point keeps its most and curvature
   const span = runs.find(each => each.switch_span)?.switch_span
   const crossing = K == null || !(K > 0) || Math.log(K) < K_FROM ||
     (gB <= 0 && (entry.t_b > -1e-6 || entry.t_b < 1e-6 - span) && entry.c_p != null && entry.c_p > 0)
@@ -318,7 +314,6 @@ function tableOf (name, Q, C1, C2, kindOf, moves, switched) {
 }
 const near = grids.near
 const nearFrom = near.q[0]
-// A trial's grids: every other node of an axis dropped, its ends kept (--thin), or the nodes named (--drop)
 const thinned = (name, axis, nodes) => (thin.includes(`${name}.${axis}`) ? nodes.filter((_, i) => i % 2 === 0 || i === nodes.length - 1) : nodes)
   .filter(node => !(drop[`${name}.${axis}`] ?? []).includes(node))
 const gridOf = (name, grid) => ['q', 'chi1', 'chi2'].map(axis => thinned(name, axis, grid[axis]))
@@ -331,8 +326,8 @@ if (worstPi > 1e-9) throw new Error(`(2,2) stands ${worstPi} rad from pi`)
 // 0.001 M)
 if (worstPredicted > 0.01) throw new Error(`the rule misses the model's prediction by ${worstPredicted} M`)
 
-// (5,5)'s amplitude and slope in its strip, as shares of (2,2)'s fitted amplitude (per M for the slope): the most
-// of them where they are kept over 127, rounded up to two digits
+// AMPLITUDE_STEP and SLOPE_STEP: the most of (5,5)'s amplitude and slope in its strip where they are kept (shares of
+// (2,2)'s fitted amplitude, per M for the slope) over 127, rounded up to two digits
 const kept = [MAIN, NEAR].flatMap(table => table.nodes.filter((node, index) => table.stripped[index]))
 const AMPLITUDE_STEP = stepOf(kept.flatMap(node => node.amplitude.map(Math.abs)))
 const SLOPE_STEP = stepOf(kept.flatMap(node => node.slope.map(Math.abs)))
@@ -340,8 +335,7 @@ const inStrip = [MAIN, NEAR].flatMap(table => table.nodes.filter(node => node.in
 const mostInStrip = Math.max(...inStrip.flatMap(node => node.amplitude.map(Math.abs)))
 const wild = [MAIN, NEAR].flatMap(table => table.nodes.filter((node, index) => table.extended[index] && !node.tame)).length
 
-// Each table's bytes: the phases at every point; the extension at the extended ones, in order (the plunge and the
-// moved phases); (5,5)'s strip at the stripped ones, in order
+// Each table's bytes, as the header written below lays them out
 const STRIP_BYTES = run.strip.length * 3
 function bytesOf (table) {
   const record = 2 + (table.moves ? 3 * KEPT.length : 1)
@@ -445,9 +439,9 @@ export const SWITCHED = '${base64(nearBytes.switchBits)}'
 export const SWITCH = '${base64(nearBytes.switchBytes)}'
 `)
 
-// The check points: every one of the run's. A law held at a few of them hides what the rest find (the run of
-// 10.12.2026: at E12's 324, (4,3) missed by 0.054 rad and the place by 0.062 M; at all 2324, by 0.100 and 0.305)
-// A trial's (--thin, --drop) are the points its grids dropped, where the table is read back
+// The check points: every one of the run's, for a law held at a few of them hides what the rest find (at 324 of them
+// (4,3) missed by 0.054 rad and the place by 0.062 M; at all 2324, by 0.100 and 0.305). A trial's (--thin, --drop) are
+// the points its grids dropped, where the table is read back
 const droppedOf = (name, grid, read) => {
   const kept = gridOf(name, grid)
   const points = []
@@ -483,8 +477,8 @@ const checks = chosen.map((row, index) => {
     q: row.q, chi1: row.chi1, chi2: row.chi2, finalMass: round(row.final_mass), finalSpin: round(row.final_spin),
     turn: round(turn), rel: MODES.map(name => round(row.attach[name].rel)), amp: MODES.map(name => round(row.attach[name].amp))
   }
-  // How far before the end of its dynamics the model's prediction of the attachment stood, where its delay is
-  // negative and its dynamics run whole (where it is positive it stops them short of the end the table counts from)
+  // `before`: how far before its dynamics' end the model's prediction of the attachment stood, where its delay is
+  // negative and its dynamics run whole (a positive one stops them short of the end the table counts from)
   if (row.branch.NR_deltaT < 0) point.before = round(row.branch.t_end - row.branch.t_predicted)
   if (index < SAMPLED && row.ringdown) {
     point.ringdown = MODES.map(name => row.ringdown[name].map(sample => sample.map(round)))
@@ -515,10 +509,10 @@ console.log(`${path.relative(process.cwd(), CHECKS)}: ${checks.length} check poi
 
 await readOut(MODULE, checks)
 
-// What tables leave at check points, read through the scene's own attachModel and attachPlace (merger_attach.ts and
-// merger_fits.ts bundled with them), as scripts/laws/merger.mjs reads them: each mode's largest miss where it holds a
+// Prints what tables leave at check points, read through the scene's attachModel and attachPlace (merger_attach.ts,
+// merger_fits.ts bundled with it) as scripts/laws/merger.mjs reads them: each mode's largest miss where it holds a
 // tenth of its largest, the most strain a miss leaves against (2,2)'s, and the attachment's place against the model's
-// from NEAR_FROM to 150 and from 150. A trial's tables are judged by these, never by a copy of the reading
+// from q NEAR_FROM to 150 and from 150
 async function readOut (module, checks) {
   const nearFrom = Number(/export const NEAR_FROM = ([\d.]+)/.exec(fs.readFileSync(module, 'utf8'))[1])
   const esbuild = createRequire(createRequire(path.join(ROOT, 'package.json')).resolve('vite'))('esbuild')

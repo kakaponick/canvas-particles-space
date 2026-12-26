@@ -1,14 +1,13 @@
-// Prints the light front's field (src/lib/light_front.ts) beside a ray traced through the hole's medium, for
-// any flash and ray:
+// Prints the light front's field (src/lib/light_front.ts) beside a ray traced through the hole's medium, for any flash
+// and ray:
 // node scripts/light_front_check.mjs [flash distance] [impact parameter] [radii] [angles]
-// Lengths are in throat radii (the shadow's radius, the critical impact parameter b_c). The ray is
-// mediumLeg's (scripts/laws/direct.mjs, which says how it is summed). The field's arrival time along the ray
-// is printed beside the ray's own, and its delay over the straight distance D beside the weak-field Shapiro
-// delay of one way, rs ln((rF + rP + D) / (rF + rP - D)) (n = 1 + rs / r along the straight line), which is
-// rs ln(4 rF rP / b²) once both ends stand far beyond b, the straight line's nearest to the hole, and half
-// the radar echo's, the round trip. The ray's own impact parameter is not that b: bent by 2 rs / b, the ray
-// passes farther out than the line between its ends. This is the table to read a new grid or a new medium
-// by; the laws it shows, with their thresholds, are those of scripts/laws/light_front.mjs (`pnpm test`).
+// Lengths are in throat radii (the shadow's radius, the critical impact parameter b_c). The ray is mediumLeg's
+// (scripts/laws/direct.mjs, which says how it is summed). The field's arrival time along the ray is printed beside the
+// ray's own, and its delay over the straight distance D beside the one-way weak-field Shapiro delay rs ln((rF + rP + D)
+// / (rF + rP - D)) (n = 1 + rs / r along the straight line), half the radar echo's round trip, which is rs ln(4 rF rP /
+// b²) once both ends stand far beyond b, the straight line's nearest to the hole. The ray's own impact parameter is not
+// that b: bent by 2 rs / b, the ray passes farther out than the line between its ends. Read a new grid or medium by
+// this table; the laws it shows, with their thresholds, are those of scripts/laws/light_front.mjs (`pnpm test`).
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'

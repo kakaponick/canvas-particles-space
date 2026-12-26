@@ -1,22 +1,21 @@
 #!/usr/bin/env node
-// How a ringing hole's own field moves the picture at the camera: F46's size (docs/physics_plan.md). The camera
-// stands in the struck tone's field, its wave and its near zone; light from the sky reaches it through the same
-// field. Worked out whole, in harmonic gauge about flat space (bend.mjs's field), for a camera that moves as the
-// field moves a free body and keeps its gyroscopes' frame:
+// How a ringing hole's own field moves the picture at the camera, which stands in the struck tone's wave and near zone;
+// light from the sky reaches it through the same field. Worked out whole, in harmonic gauge about flat space
+// (bend.mjs's field), for a camera that moves as the field moves a free body and keeps its gyroscopes' frame:
 //
 //   node scripts/ringdown/camera_wave.mjs [D in M] [wobble]   the shift of the sky on a 1080p frame over time
 //
-// 1. The field of a real trace-free quadrupole I(t - r), M = 1: h̄_00 = 2 d_i d_j (I_ij / r), h̄_0i = 2 d_j (dI_ij
-//    / dt / r) lowered, h̄_ij = 2 d^2 I_ij / dt^2 / r; h_munu = h̄_munu + eta_munu h̄_00 / 2 (h̄ = -h̄_00).
-// 2. The camera: at rest at x_c before the strike, then free: dv_i / dt = -Gamma^i_00 = -(d_t h_0i - d_i h_00 /
-//    2). Its frame: e_j = d_j + (-h_ij / 2 + R_ij) d_i + (h_0j + v_j) d_t, R_ij = -int (d_j h_0i - d_i h_0j) / 2
-//    dt the gyroscopes' turn against the coordinates (Fermi and Walker's transport, first order).
-// 3. The light: p_mu = (-1, k) + dp_mu, dp_mu = (1/2) int d_mu h_kk dlambda along the unperturbed ray from where
-//    the field starts. Seen in the camera's frame it travels along e_j . p / (-u . p).
+// 1. The field of a real trace-free quadrupole I(t - r), M = 1: h̄_00 = 2 d_i d_j (I_ij / r), h̄_0i = 2 d_j (dI_ij / dt
+//    / r) lowered, h̄_ij = 2 d^2 I_ij / dt^2 / r; h_munu = h̄_munu + eta_munu h̄_00 / 2 (h̄ = -h̄_00).
+// 2. The camera: at rest at x_c before the strike, then free: dv_i / dt = -Gamma^i_00 = -(d_t h_0i - d_i h_00 / 2). Its
+//    frame: e_j = d_j + (-h_ij / 2 + R_ij) d_i + (h_0j + v_j) d_t, R_ij = -int (d_j h_0i - d_i h_0j) / 2 dt the
+//    gyroscopes' turn against the coordinates (Fermi-Walker transport, first order).
+// 3. The light: p_mu = (-1, k) + dp_mu, dp_mu = (1/2) int d_mu h_kk dlambda along the unperturbed ray from where the
+//    field starts. Seen in the camera's frame it travels along e_j . p / (-u . p).
 //
-// The shift of a direction, the seen less what the camera sees with no ring, is split into the light's own
-// bend on its way (dp) and the camera's frame (all the rest), and F9's far law (8 T / b^3 at the time the ray
-// passes the hole) is printed beside it.
+// The shift of a direction, seen less seen with no ring, is split into the light's own bend on its way (dp) and the
+// camera's frame (all the rest), and bend.mjs's far law (8 T / b^3 at the time the ray passes the hole) is printed
+// beside it.
 
 import process from 'node:process'
 import path from 'node:path'
@@ -28,9 +27,9 @@ export const OMEGA = [0.3736716844, -0.08896231569]
 export const Q_STILL = [-3.4896, -1.1333]
 export const KAPPA = toneQuadrupole(Q_STILL, OMEGA)
 
-// A quadrupole ringing as the scene strikes a hole without spin: shape S e^{-f t} sin(w t) P, P = f f - s s for
-// the strike's unit directions; I = S Re(kappa i e^{-i w u}) P, raised from nought over `rise` M by a smoothstep
-// so the front's step does not spoil the differences
+// As the scene strikes a hole without spin: shape S e^{-f t} sin(w t) P, P = f f - s s for the strike's unit
+// directions; I = S Re(kappa i e^{-i w u}) P, raised from 0 over `rise` M by a smoothstep, so the front's step does not
+// spoil the differences
 export function struckQuadrupole (S, P, { rise = 2, kappa = KAPPA, omega = OMEGA } = {}) {
   return u => {
     if (!(u > 0)) return null
@@ -46,7 +45,6 @@ export function struckQuadrupole (S, P, { rise = 2, kappa = KAPPA, omega = OMEGA
     const k0 = mulC(kappa, z)[0]
     const k1 = mulC(kappa, z1)[0]
     const k2 = mulC(kappa, z2)[0]
-    // The smooth rise, x = u / rise: g = x^3 (10 - 15 x + 6 x^2)
     let g = 1
     let g1 = 0
     let g2 = 0
@@ -63,14 +61,13 @@ export function struckQuadrupole (S, P, { rise = 2, kappa = KAPPA, omega = OMEGA
   }
 }
 
-/** The unit tensor f f - s s, nine numbers. */
 export function strikeTensor (f, s) {
   const out = []
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) out.push(f[i] * f[j] - s[i] * s[j])
   return out
 }
 
-/** h_munu of the quadrupole's field at (t, x): [h00, h01, h02, h03, h11, h12, h13, h22, h23, h33]. */
+/** h_munu at (t, x) as [h00, h01, h02, h03, h11, h12, h13, h22, h23, h33] */
 export function field (quad, t, x) {
   const r = Math.hypot(x[0], x[1], x[2])
   const parts = quad(t - r)
@@ -98,11 +95,10 @@ const kk = (h, k) => {
   return s
 }
 
-// Gauss and Legendre's 8 nodes on [-1, 1]
+// 8-point Gauss-Legendre on [-1, 1]
 const GX = [-0.9602898564975363, -0.7966664774136267, -0.5255324099163290, -0.1834346424956498, 0.1834346424956498, 0.5255324099163290, 0.7966664774136267, 0.9602898564975363]
 const GW = [0.1012285362903763, 0.2223810344533745, 0.3137066458778873, 0.3626837833783620, 0.3626837833783620, 0.3137066458778873, 0.2223810344533745, 0.1012285362903763]
 
-// d_mu of a function of (t, x) by central differences of step e
 function gradient (f, t, x, e) {
   const g = [0, 0, 0, 0]
   const at = (dt, d) => f(t + dt, [x[0] + d[0], x[1] + d[1], x[2] + d[2]])
@@ -118,8 +114,8 @@ function gradient (f, t, x, e) {
 }
 
 /**
- * dp_mu of light reaching the camera at x_c at time tObs travelling along the unit k, from where the field starts
- * (or from `from`, a lambda < 0 where it leaves a body) to the camera: (1/2) int d_mu h_kk dlambda.
+ * dp_mu = (1/2) int d_mu h_kk dlambda of light reaching x_c at tObs along the unit k, from where the field starts (or
+ * from lambda = `from` < 0, where it leaves a body)
  */
 export function lightKick (quad, xc, k, tObs, { from = -Infinity } = {}) {
   const hk = (t, x) => {
@@ -156,8 +152,8 @@ export function lightKick (quad, xc, k, tObs, { from = -Infinity } = {}) {
 }
 
 /**
- * The camera at x_c at time tObs: its velocity v and its gyroscopes' turn R (nine numbers), from the strike on,
- * and the field there.
+ * { v, R, h } at x_c at tObs: the camera's velocity and gyroscopes' turn (nine numbers), integrated from the strike on,
+ * and the field there
  */
 export function cameraState (quad, xc, tObs, { step = 0.05 } = {}) {
   const v = [0, 0, 0]
@@ -176,9 +172,7 @@ export function cameraState (quad, xc, tObs, { step = 0.05 } = {}) {
       const w = GW[i] * width / 2
       const g00 = gradient(comp(0), at, xc, e)
       const g0 = [1, 2, 3].map(c => gradient(comp(c), at, xc, e))
-      // dv_i / dt = -(d_t h_0i - d_i h_00 / 2)
       for (let a = 0; a < 3; a++) v[a] -= w * (g0[a][0] - g00[a + 1] / 2)
-      // R_ij = -int (d_j h_0i - d_i h_0j) / 2
       for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) R[3 * a + b] -= w * (g0[a][b + 1] - g0[b][a + 1]) / 2
     }
   }
@@ -186,8 +180,8 @@ export function cameraState (quad, xc, tObs, { step = 0.05 } = {}) {
 }
 
 /**
- * The direction the camera sees a ray arriving along k (travelling) in its own frame, less k: [the light's own
- * turn, the camera's frame's], each the part square to k, of the travelling direction.
+ * { light, frame }: how the direction of a ray arriving along k (travelling) turns in the camera's frame, the light's
+ * own turn and the frame's, each square to k
  */
 export function seenTurn (camera, kick, k) {
   const { v, R, h } = camera
@@ -205,8 +199,8 @@ export function seenTurn (camera, kick, k) {
 }
 
 /**
- * F9's far law for the same ray (bend.mjs): the turn of its travelling direction by a still quadrupole at the
- * time it passes the hole, (4 tr(I) n - 16 I_nn n + 8 I n) / b^3 with I on the plane square to k.
+ * bend.mjs's far law for the same ray: the turn of its travelling direction by a still quadrupole at the time it passes
+ * the hole, (4 tr(I) n - 16 I_nn n + 8 I n) / b^3, I on the plane square to k
  */
 export function farTurn (quad, xc, k, tObs) {
   const along = -(xc[0] * k[0] + xc[1] * k[1] + xc[2] * k[2])
@@ -230,8 +224,8 @@ export function farTurn (quad, xc, k, tObs) {
   return [0, 1, 2].map(a => (4 * tr * n[a] - 16 * Inn * n[a] + 8 * In[a]) / b3)
 }
 
-// A screen of `width` by `height`, focal length half the long side, looking along +z from x_c = (0, 0, -D): the
-// pixel's direction and the shift on the screen of a turn dn of the seen direction
+// A screen looking along +z from x_c = (0, 0, -D), focal length half the long side: a pixel's direction, and the screen
+// shift of a turn dn of the seen direction
 export function pixelDirection (px, py, focal) {
   const len = Math.hypot(px, py, focal)
   return [px / len, py / len, focal / len]
@@ -257,7 +251,6 @@ function main () {
   console.log(`camera ${D.toFixed(2)} M out, Wobble Size ${S}; shift on a ${width} x ${height} frame in px, [light, F9's far law, frame, the camera's: light + frame - far law]`)
   for (const [name, P] of Object.entries(strikes)) {
     const quad = struckQuadrupole(S, P)
-    // the strain at the camera, its TT part across the line of sight, over time
     let most = { at: 0, size: 0 }
     const rows = []
     for (let tObs = D + 2; tObs < D + 24; tObs += 1) {

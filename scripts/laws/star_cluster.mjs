@@ -72,7 +72,7 @@ vec3 lawPlace (float n, float seed) {
         else high = middle
       }
       for (const r of [0.25, 0.5, 1, 2, 4]) {
-        // Three deviations of a count of so many, the three sides of a star taken as one and a half stars
+        // 3 sigma of the count, a star's three sides counted as one and a half stars
         const share = within(r * low)
         t.near(`Core to Edge ${concentration}: the share of the stars within ${r} of that circle`, out.filter(far => far < r).length / out.length, share, 3 * Math.sqrt(share * (1 - share) / (1.5 * stars)) + 0.002)
       }
@@ -80,8 +80,8 @@ vec3 lawPlace (float n, float seed) {
   })
 
   law('A star cluster holds as many stars of each brightness as nature makes of the masses that shine so', t => {
-    // Kroupa's count of stars born above a mass, and the light of the measured main sequence (Pecaut and Mamajek 2013):
-    // a class, its mass in Suns, its absolute magnitude, at an age when none of them has left the sequence or is on its way
+    // Kroupa's count of stars born above a mass and the measured main sequence's light (Pecaut and Mamajek 2013):
+    // class, mass in Suns, absolute magnitude, at an age when none of them has left the sequence or is on its way off
     const above = mass => (mass > 0.5 ? 0 : 2 * (mass ** -0.3 - 0.5 ** -0.3) / 0.3) + (Math.max(mass, 0.5) ** -1.3 - turnoff ** -1.3) / 1.3
     const stars = 100000
     const { population, bins } = laid(600, 1, stars, 40)
@@ -100,8 +100,8 @@ vec3 lawPlace (float n, float seed) {
     const hyades = laid(625, 1.4, stars, 40)
     const giants = [...hyades.bins.kelvin].filter((_, i) => hyades.bins.mass[i] >= hyades.population.turnoff)
     t.near('625 million years old, as the Hyades: the coolest giant, kelvins', Math.min(...giants), 4900, 150)
-    // An old cluster's giants: the time a star spends on the horizontal branch over that above it, by the counts of
-    // fifteen globular clusters (Buzzoni and others 1983: 1.15 to a tenth or so)
+    // Time on the horizontal branch over that of the giants above it, by the counts of fifteen globular clusters
+    // (Buzzoni and others 1983: 1.15 to a tenth or so)
     const old = shapes(laid(12500, 0.02, 40000, 3).population, 40000)
     let [branch, higher] = [0, 0]
     let level = 0

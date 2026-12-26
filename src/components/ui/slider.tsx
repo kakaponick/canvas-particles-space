@@ -11,7 +11,7 @@ interface SliderProps extends React.ComponentPropsWithoutRef<typeof SliderPrimit
   // The thumb carries role="slider", so the name and the description go on it
   thumbLabel?: string
   thumbDescribedBy?: string
-  // What a screen reader says for the value, with its unit, instead of the raw number
+  // The value with its unit, for a screen reader
   thumbValueText?: string
   thumbKeyShortcuts?: string
   rangeClassName?: string

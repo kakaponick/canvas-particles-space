@@ -1,9 +1,7 @@
-// M87*, the first black hole ever imaged (Event Horizon Telescope, 10 April 2019): 6.5 billion solar masses,
-// 55 million light years away. Seen from Earth its spin axis is 17° off the line of sight and points away
-// (spinTilt 163); the jet runs to the right on the sky, so the spin's projection points left (spinAxis 108)
-// and the approaching limb, the bright one in the EHT image, is at the bottom (ringSide 288°, 5.05 on its slider). The camera
-// flies in from afar (the hole grows as it nears, the lens seeing it from the camera), circles the hole with the spin
-// axis standing in space, and comes back to where Earth sees it from.
+// M87*, the first black hole ever imaged (Event Horizon Telescope, 10 April 2019): 6.5 billion solar masses, 55 million
+// light years away. Seen from Earth its spin axis is 17° off the line of sight and points away (spinTilt 163); the jet
+// runs right on the sky, so the spin's projection points left (spinAxis 108) and the approaching limb, the bright one
+// in the EHT image, is at the bottom (ringSide 288°, 5.05 on its slider).
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/m87/m87.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/m87/m87.js films/m87/out/m87.mp4
 /* global film, set, to, drive, wait, shot, caption, meanwhile */

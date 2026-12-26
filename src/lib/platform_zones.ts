@@ -1,12 +1,12 @@
-// What the vertical video platforms lay over a film: their buttons, the name and caption of a post, their own
-// header. A film made for them ("platforms") keeps its words out of these places: its subtitles stand in the
-// middle they all leave free, and a caption drawn under one is told as the frames are drawn (film_captions.ts).
+// What vertical video platforms lay over a film: their buttons, a post's name and caption, their header. A film made
+// for them ("platforms") keeps its words out: its subtitles stand in the middle they all leave free, and a caption
+// drawn under one is told as the frames are drawn (film_captions.ts).
 //
-// No platform publishes a map for ordinary posts, and the guides that measure the apps disagree by a hundred
-// pixels and more (November 2026). The zones here are the larger organic measurements, on a 1080 x 1920 frame,
-// short of the ad specs (Meta's 269 px top and 672 px bottom for Reels ads, TikTok's 240 and 660 for In-Feed
-// ads, Google's 288 and 672 for vertical ads), which keep room for a call to action an ordinary post has not:
-// vidova.ai and creatora.be (organic), toolswebpro.com and reap.video (the ad files). Shares of the frame.
+// No platform publishes a map for ordinary posts, and the guides that measure the apps disagree by 100 px and more
+// (November 2026). These zones are the larger organic measurements on a 1080 x 1920 frame (vidova.ai, creatora.be),
+// short of the ad specs (toolswebpro.com, reap.video: Meta's Reels ads 269 px top and 672 bottom, TikTok's In-Feed ads
+// 240 and 660, Google's vertical ads 288 and 672), which keep room for a call to action an ordinary post has not.
+// Shares of the frame.
 
 export interface PlatformZone {
   // What lies there, in the words a note says it with
@@ -52,19 +52,17 @@ export const PLATFORMS = {
 export type PlatformName = keyof typeof PLATFORMS
 export const PLATFORM_NAMES = Object.keys(PLATFORMS) as PlatformName[]
 
-// The platforms' screen, its width over its height: the frame the places above are measured on
+// The frame the zones are measured on, width over height
 const SCREEN_ASPECT = 9 / 16
 
 /**
- * Where a platform's places fall on a frame `width` by `height`, in shares of that frame. The platforms show a
- * frame of another shape whole in their 9:16 screen, as large as it fits and centred between bars (a square or
- * a wide film letterboxed, a taller one pillarboxed), so a place is carried from the screen onto the picture
- * and cut at its edges, and a place that lies on a bar alone is not over the film at all. A 9:16 frame takes
- * the places as they are.
+ * A platform's zones on a `width` by `height` frame, in shares of it. Another shape is shown whole in the 9:16 screen,
+ * as large as fits, centred between bars (square or wide letterboxed, taller pillarboxed): a zone is carried from the
+ * screen onto the picture and cut at its edges, and one on a bar alone is not over the film.
  */
 export function zonesOnFrame (name: PlatformName, width: number, height: number): PlatformZone[] {
   const aspect = width / height
-  // The picture inside the screen, in shares of the screen: how wide and tall it shows, and where it starts
+  // The picture inside the screen, in shares of the screen
   const shownWidth = Math.min(1, aspect / SCREEN_ASPECT)
   const shownHeight = Math.min(1, SCREEN_ASPECT / aspect)
   const startX = (1 - shownWidth) / 2
@@ -85,10 +83,9 @@ export function zonesOnFrame (name: PlatformName, width: number, height: number)
 }
 
 /**
- * The middle every one of `platforms` leaves free on a frame `width` by `height` (9:16 when not given), in
- * shares of the frame: below their headers, above their captions, and inside their buttons where those reach
- * down beside it (`side`, the share from either edge a block centred on the frame keeps clear of). A place
- * that falls on the bars around a frame of another shape takes nothing of it (zonesOnFrame).
+ * The middle all of `platforms` leave free on a frame, in shares of it: below their headers, above their captions,
+ * inside their buttons where those reach down beside it. `side`: the share from either edge a block centred on the
+ * frame keeps clear of.
  */
 export function freeMiddle (platforms: readonly PlatformName[], width = 1080, height = 1920) {
   let top = 0

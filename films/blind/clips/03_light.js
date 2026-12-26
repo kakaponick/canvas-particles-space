@@ -1,11 +1,11 @@
 // Blind, clip 3 of films/blind/blind.json: the path of light the scene traces past a neutron star.
-// The image kept: a warm ray bending under a blue star on the sheet, its straight twin dashed beside it.
-// The question: who places the ray, the author's hand or the scene's law?
-// The turn: the source moves, and the ray, its twin and their labels move with it.
-// The climax: the ray straightening as the source moves away from the star, and bending back.
-// The ending: the source back where it began, the reel going through black.
-// Made blind: every setting is films/infographic_style/infographic_style.js's, tested there; the source moves
-// only away from the star (lightPathSourceY 1.75 to 0.3), since a ray aimed nearer would end on its surface.
+// - Image kept: a warm ray bending under a blue star on the sheet, its straight twin dashed beside it.
+// - Question: who places the ray, the author's hand or the scene's law? Turn: the source moves, and the ray, its twin
+//   and their labels move with it.
+// - Climax: the ray straightening as the source moves away from the star, and bending back. Ending: the source back
+//   where it began, through black.
+// - Made blind: every setting is films/infographic_style/infographic_style.js's, tested there. The source moves only
+//   away from the star (lightPathSourceY 1.75 to 0.3): a ray aimed nearer would end on its surface.
 /* global film, set, wait, shot, caption, draw, to, meanwhile, now, at */
 
 // The drag's rings round the star on the sheet, in the well's radii: the label stands by the outermost
@@ -37,19 +37,19 @@ film({
 set({ fade: 1 })
 
 const QUIET = '#9aa6b8'
-// Words in a corner or a column stand by their left edge, so a row starts where it is put
+// By the left edge, so a row starts where it is put
 const text = (more = {}) => ({ font: 'noto', size: 0.024, anchor: 'left', ...more })
-// A short leader from a point of the scene, both ends in that point's radii from it on the frame
+// Both ends in the radii of `place`, from it, on the frame
 const leader = (place, from, to) => ({ kind: 'line', points: [{ ...place, shift: from }, { ...place, shift: to }], color: '#ffffff', width: 0.0012, opacity: 0.8 })
-// What is happening, low on the left, clear of the ray, which ends low on the right
+// Low on the left, clear of the ray, which ends low on the right
 const says = (words, seconds) => caption(words, seconds, { at: [0.03, 0.9], anchor: 'left', size: 0.032, color: '#e4ecf6', fade: 0.6, font: 'noto', plate: 0.5, width: 0.5 })
 
-// The observatory stands at the observer and the dot at the source: both ride the ray's ends
+// The observatory at the observer, the dot at the source: both ride the ray's ends
 draw({ kind: 'image', src: 'films/infographic_style/observatory.png', center: { light: 1, shift: [-0.2, -1.07] }, width: 3.8 })
 draw({ kind: 'circle', center: { light: 0 }, radius: 0.08, fill: '#ffd9a0', color: '#ffd9a0', glow: 0.02 })
 
 shot('the light sets off', () => {
-  // The light reaches the observer in 3 s, at its own pace, as the picture comes up
+  // Linear: light keeps one pace
   meanwhile(() => { to({ lightPathRun: 1 }, 3, 'linear') })
   to({ fade: 0 }, 1)
   wait(2.3)
@@ -65,8 +65,8 @@ shot('the source moves', () => {
   wait(1)
 })
 
-// The names of things stay to the clip's last second, through both shots (a caption written inside a shot
-// ends with it): they are laid from the second the picture is up, each for the rest of the clip
+// A caption written inside a shot ends with it: the names are laid outside the shots, from the second the picture is
+// up, each to the clip's end
 const END = now()
 const UP = 1.3
 at(UP, () => {

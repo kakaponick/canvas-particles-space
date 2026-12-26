@@ -106,31 +106,29 @@ for name in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMB
 VERSION = '0.3.7'
 ENVIRONMENT = 'env'
 MODES = [(2, 2), (2, 1), (3, 3), (3, 2), (4, 4), (4, 3), (5, 5)]
-# The main table's grid, to the first q past NEAR_FROM: q denser where the odd modes rise from 0 and the phases
-# turn fastest, the spins denser towards 1, where the plunge lengthens and the phases against (2,2) turn by up to
-# a radian between 0.75 and 0.99
+# Main table's grid, to the first q past NEAR_FROM: q denser where the odd modes rise from 0 and the phases turn
+# fastest, spins denser towards 1, where the plunge lengthens and the phases against (2,2) turn by up to a radian
+# between 0.75 and 0.99
 GRID_Q = [1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.5, 8.0, 10.0, 13.0, 19.0, 30.0, 41.6]
 GRID_SPIN = [-0.998, -0.99, -0.9, -0.75, -0.5, -0.25, 0.0, 0.2, 0.4, 0.55, 0.7, 0.8, 0.87, 0.92, 0.95, 0.97, 0.98,
              0.99, 0.998]
-# The heavier's spin, on twice as many points: the phases turn with it most (the run of 09.12.2026 on the grid
-# above: halving its steps alone moved (3,3)'s strain at the peak from 0.020 to 0.061 of (2,2)'s and (4,3)'s
-# phase by 0.50 rad, the lighter's alone by 0.020 and 0.05), so each step of GRID_SPIN is halved for it
+# The heavier's spin turns the phases most, so each step of GRID_SPIN is halved for it: on the grid above, halving its
+# steps alone moved (3,3)'s strain at the peak from 0.020 to 0.061 of (2,2)'s and (4,3)'s phase by 0.50 rad, the
+# lighter's alone by 0.020 and 0.05
 GRID_CHI1 = sorted(set(GRID_SPIN + [round((a + b) / 2, 4) for a, b in zip(GRID_SPIN, GRID_SPIN[1:])]))
-# Less where the phases turn slowly, against the orbit, for the bytes the near table's switch and its two nodes
-# below take: E20's trials of 10.12.2026 (v5_table.mjs --drop) read the points of the heavier's -0.994, -0.99,
-# -0.945, -0.825, -0.625 and -0.375 back within 0.053 rad from the main table without them, and of -0.994, -0.99 and
-# -0.825 within 0.040 from the near one. Not the near table's -0.945: without it the attachment's place misses the
-# model's by 0.169 M at q 42.2, -0.95, -0.84, where the plunge bends with the heavier's spin; and one more between
-# 0.625 and 0.7, where (4,3) turns by 1.0 rad as the attachment moves 11 M at q some 180 (0.085 rad missed at q 179.5
-# without it)
+# Dropped where phases turn slowly against the orbit, to pay the bytes of the near table's switch and its two added
+# nodes: trials (v5_table.mjs --drop) read the points of the heavier's -0.994, -0.99, -0.945, -0.825, -0.625 and -0.375
+# back within 0.053 rad from the main table without them, and of -0.994, -0.99 and -0.825 within 0.040 from the near
+# one. The near table keeps -0.945 (without it the attachment's place misses the model's by 0.169 M at q 42.2, -0.95,
+# -0.84, where the plunge bends with the heavier's spin) and gets one more between 0.625 and 0.7, where (4,3) turns by
+# 1.0 rad as the attachment moves 11 M at q some 180 (0.085 rad missed at q 179.5 without it)
 MAIN_CHI1 = [chi for chi in GRID_CHI1 if chi not in (-0.994, -0.99, -0.945, -0.825, -0.625, -0.375)]
-# The near table's, from NEAR_FROM to the scene's reach (a second hole's Size runs to 1100 main hole radii):
-# even steps of 0.164 in ln q, the heavier's spins of the main table and seven of the lighter's, whose phases turn
-# little where it holds a thirtieth of the mass or less (E19's trials of 10.12.2026: reading the near table on
-# 7, 10 and 19 of them moved no mode's largest miss at the check points by more than 0.02 rad); and q 32.6, where
-# the radial momentum's least passes the orbital frequency's peak at moderate spins (q some 32 at 0.3, 0.55) and the
-# plunge to the peak, run on past the least, bends (62.12, 61.27, 61.89 and 62.77 M at q 30, 32, 33.5 and 35.3):
-# without it the attachment's place misses the model's by 0.121 M at q 37.4, 0.30, 0.50
+# The near table's, from NEAR_FROM to the scene's reach (a second hole's Size runs to 1100 main hole radii): even steps
+# of 0.164 in ln q and seven of the lighter's spins, whose phases turn little where it holds a thirtieth of the mass or
+# less (reading the near table on 7, 10 and 19 of them moved no mode's largest miss at the check points by more than
+# 0.02 rad); and q 32.6, where the radial momentum's least passes the orbital frequency's peak at moderate spins (q some
+# 32 at 0.3, 0.55) and the plunge to the peak, run on past the least, bends (62.12, 61.27, 61.89 and 62.77 M at q 30,
+# 32, 33.5 and 35.3): without it the attachment's place misses the model's by 0.121 M at q 37.4, 0.30, 0.50
 NEAR_FROM = 30.0
 GRID_NEAR_Q = [30.0, 32.6, 35.3, 41.6, 49.0, 57.7, 68.0, 80.1, 94.4, 111.2, 130.9, 154.2, 181.7, 214.0, 252.0, 296.9,
                349.7, 411.9, 485.2, 571.5, 673.1, 792.8, 933.9, 1100.0]
@@ -138,9 +136,8 @@ NEAR_SPIN = [-0.998, -0.75, 0.0, 0.55, 0.87, 0.97, 0.998]
 NEAR_CHI1 = sorted([chi for chi in GRID_CHI1 if chi not in (-0.994, -0.99, -0.825)] + [0.6625])
 QUICK_Q = [1.0, 3.0, 400.0, 700.0]
 QUICK_SPIN = [-0.5, 0.0, 0.8]
-# Check points of the main run's kind, drawn once from a fixed seed, where no file of them is given: q from 1 to
-# 1100 evenly in log q, the spins evenly over the grid's; then one more inside each step of the grid that holds
-# none of them
+# Check points where no --checks file gives them, drawn once from a fixed seed: q from 1 to 1100 evenly in log q, the
+# spins evenly over the grid's (checks())
 CHECKS = 300
 QUICK_CHECKS = 3
 CHECK_SEED = 20261209
@@ -157,10 +154,10 @@ INSPIRAL = 4000.0
 POINT_LIMIT = 300
 # Where the dynamics stop when handed r_stop < 0 (compute_dynamics_opt)
 WHOLE_STOP = 1.4
-# The dynamics solved to convergence (densify): the integrator's longest step over the fine dynamics, in M, and over
-# their last END_SPAN M, where the stop conditions are met at a step (E20's runs of 10.12.2026: against steps of
-# 0.005 M throughout, every mode's phase within 0.0007 rad and the attachment's place within 0.004 M at 60 points
-# over the range, for 2.4 times the model's own time a point)
+# Dynamics solved to convergence (densify): the integrator's longest step over the fine dynamics, in M, and over their
+# last END_SPAN M, where the stop conditions are met at a step. Against steps of 0.005 M throughout: every mode's phase
+# within 0.0007 rad and the attachment's place within 0.004 M at 60 points over the range, for 2.4 times the model's own
+# time a point
 DENSE_STEP = 0.1
 END_STEP = 0.005
 END_SPAN = 5.0
@@ -171,10 +168,9 @@ STOPS = {'if omega < omega_previous:': 'omega', 'if dprdt > 0:': 'pr', 'if drdt 
          'if omega_circ > 1:': 'circ', 'print("break status", status)': 'error'}
 # How far before the frequency's peak the radial momentum's slope is read for the switch (switch_of), in M
 SWITCH_SPAN = 15.0
-# How far past the model's own end a run with stops held off goes, in M, and how many steps it takes at most: the
-# frequency's peak comes up to 10.6 M after the radial momentum's least (q 1100, 0.998, 0.998), and with both held
-# off the integrator can creep on at r 1.78 for minutes, never reaching the least radius (q 30, 0.3, 0.55; E20's runs
-# of 10.12.2026)
+# How far past the model's own end a run with stops held off goes, in M, and its most steps: the frequency's peak comes
+# up to 10.6 M after the radial momentum's least (q 1100, 0.998, 0.998), and with both held off the integrator can creep
+# on at r 1.78 for minutes, never reaching the least radius (q 30, 0.3, 0.55)
 HOLD_REACH = 20.0
 HOLD_STEPS = 20000
 
@@ -299,7 +295,6 @@ def densify ():
         t0 = float(coarse[-1, 0])
         again = dict(kwargs, y_init=np.array(coarse[-1, 1:5]), max_step=DENSE_STEP)
         DENSE['stop'] = 'end'
-        # With stops held off, no further than HOLD_REACH past the model's own end (switch_of)
         DENSE['until'] = float(fine[-1, 0]) - t0 + HOLD_REACH if any(HOLD.values()) else math.inf
         DENSE['steps'] = HOLD_STEPS if any(HOLD.values()) else math.inf
         coarse2, fine2 = dense(omega0, H, RR, chi_1, chi_2, m_1, m_2, **again)
@@ -338,10 +333,9 @@ def setup (stock=False):
         integrate = getattr(v5, name)
 
         def whole (*args, _integrate=integrate, **kwargs):
-            # The integrator stops at WHOLE_STOP where it is handed r_stop < 0, so a model's own stop below it (0.98
-            # of the ISCO's radius round a remnant spinning faster than 0.97) is already whole: there a run handed -1
-            # ended up to 0.9 M before the model's own, attached by another end, and its (4,3) parted from the
-            # point's by 0.17 rad at q 49 (E20's runs of 10.12.2026)
+            # Handed r_stop < 0 the integrator stops at WHOLE_STOP, so a model's own stop below it (0.98 of the ISCO's
+            # radius round a remnant spinning faster than 0.97) is already whole: there a run handed -1 ends up to 0.9 M
+            # before the model's own, attaches by another end, and its (4,3) parts from the point's by 0.17 rad at q 49
             if WHOLE['on'] and not 0 < (kwargs.get('r_stop') or -1) < WHOLE_STOP:
                 kwargs['r_stop'] = -1
             return _integrate(*args, **kwargs)
@@ -415,7 +409,7 @@ def point (q, chi1, chi2, samples, shift=0.0, whole=False):
         value, rate = at(orbit_t, orbit_phi, when, False)
         orbit[key] = value
         orbit[key.replace('phi', 'omega')] = rate
-    # The whole modes stand on a grid from t_new[0] by dt; sample i at t_new[0] + i dt
+    # Sample i of the whole modes stands at t_new[0] + i dt
     dt = float(t_new[1] - t_new[0])
     count = len(whole_modes[(2, 2)])
     t_whole = t_new[0] + dt * np.arange(count)
@@ -428,9 +422,9 @@ def point (q, chi1, chi2, samples, shift=0.0, whole=False):
         phi = orbit['phi55'] if (l, m) == (5, 5) else orbit['phi']
         attach[f'{l},{m}'] = {'t_match': when - t_attach, 'amp': amp, 'damp': damp, 'phase': phase, 'omega': omega,
                               'psi': wrap(phase + m * phi)}
-    # The (2,2)'s phase from the waveform's start to t_attach, unwrapped, in the turn where it stands within half
-    # a turn of pi - 2 Phi at the start: the branch of its half, which end of its axis is the heavier's. It gives
-    # the turn alone; the phase is the one the model attaches to, read off the fine modes
+    # (2,2)'s phase from the waveform's start to t_attach, unwrapped, in the turn within half a turn of pi - 2 Phi at
+    # the start: the branch of its half, which end of its axis is the heavier's. It gives the turn alone; the phase is
+    # the one the model attaches to, read off the fine modes
     upto = min(count, int(np.searchsorted(t_whole, t_attach)) + 6)
     a22_series = np.unwrap(np.angle(whole_modes[(2, 2)][:upto]))
     phi0 = float(np.interp(t_whole[0], times, phases))
@@ -442,8 +436,8 @@ def point (q, chi1, chi2, samples, shift=0.0, whole=False):
     for (l, m) in MODES:
         entry = attach[f'{l},{m}']
         entry['rel'] = wrap(entry['phase'] - m / 2 * a22 + m / 2 * math.pi)
-    # The plunge from the ISCO's radius to the end of the dynamics; where they never reach it, the radius they
-    # still lack at the end over their radial speed there, below 0
+    # Plunge from the ISCO's radius to the dynamics' end; where they never reach it, negative: the radius still lacking
+    # at the end over the radial speed there
     r_isco = float(getattr(model, 'r_ISCO', float('nan')))
     t_end = float(dynamics[-1, 0])
     t_cross = crossing(times, dynamics[first, 1], r_isco)
@@ -457,10 +451,9 @@ def point (q, chi1, chi2, samples, shift=0.0, whole=False):
         'lag': lag, 'final_mass': float(TOOLS['final_mass'](m1, m2, chi1, chi2)),
         'final_spin': float(TOOLS['final_spin'](m1, m2, chi1, chi2, version='M3J4')),
         'orbit': orbit, 'attach': attach,
-        # How the model found its attachment (SEOBNRv5HM._evaluate_model): t_ISCO where r = r_ISCO of the
-        # remnant, the attachment it predicts from it (t_ISCO - NR_deltaT, with dTpeak), whether that overshot
-        # the dynamics' end and the end was taken instead (clipped), and the end itself: its time, r and orbital
-        # frequency, and the most that frequency reached; the fine dynamics' start; the plunge D_ext
+        # How the model found its attachment (SEOBNRv5HM._evaluate_model): it predicts t_ISCO - NR_deltaT (with dTpeak),
+        # t_ISCO where r = r_ISCO of the remnant; clipped where that overshot the dynamics' end and the end was taken.
+        # Then the end (time, r, orbital frequency), that frequency's most, the fine dynamics' start, the plunge D_ext
         'branch': {
             'clipped': bool(getattr(model, 'attachment_check', 0.0)),
             't_predicted': float(getattr(model, 't_attach_predicted', float('nan'))),
@@ -568,14 +561,14 @@ def switch_of (job):
     e = t_omega - frame['branch']['t_end']
     if g > 0 and frame['branch']['stop'] == 'pr':
         c_p = -e
-    # dp_r/dt = F as a parabola about its top, F ~ g_b - (t - t_b)^2 / K^2, whose first root is the radial momentum's
-    # least, t_b - sqrt(g_b) K. Where the least appears at a local most of F, or on its flat rise to the peak, as it
-    # rises through 0 (a tangency, q 46.8, 0.9956, -0.227), it moves as a root of g_b, which no cubic follows, while
-    # t_b, g_b and K stay smooth: the scene reads it so (merger_attach.ts, leastOf). Where it comes in through t_omega,
-    # F rising on steeply through the peak (q 44.5, 0.471, 0.38), K is undefined on the far side (F convex at the
-    # peak) and the scene reads c_p itself. The top: the first local most of F after the least where it comes
-    # (t_omega where F rises on to it), else the last before t_omega (else F's most over the span); K from the least
-    # where it comes, so that the root is the model's own, else from F's curvature at the top
+    # dp_r/dt = F as a parabola about its top, F ~ g_b - (t - t_b)^2 / K^2, first root the radial momentum's least, t_b
+    # - sqrt(g_b) K. Where the least appears as F rises through 0, at a local most of F or on its flat rise to the peak
+    # (a tangency, q 46.8, 0.9956, -0.227), it moves as a root of g_b, which no cubic follows, while t_b, g_b and K stay
+    # smooth: the scene reads it so (merger_attach.ts, leastOf). Where it comes in through t_omega, F rising steeply
+    # through the peak (q 44.5, 0.471, 0.38), K is undefined on the far side (F convex at the peak) and the scene reads
+    # c_p itself. The top: F's first local most after the least where it comes (t_omega where F rises on to it), else
+    # the last before t_omega (else F's most over the span); K from the least where it comes, so that the root is the
+    # model's own, else from F's curvature at the top
     inner = [i for i in range(1, len(values) - 1) if values[i - 1] < values[i] >= values[i + 1]]
     if g > 0:
         after = [i for i in inner if grid[i] - t_omega > c_p]
@@ -658,7 +651,7 @@ def checks (count, qs, chi1s, chi2s):
 def main ():
     parser = argparse.ArgumentParser(description='SEOBNRv5HM attachment phases over a grid')
     parser.add_argument('--out', default='v5hm_attach.json')
-    # One core left to the machine: 15 workers of a desktop's 16 threads took 19 GB and the desktop with them (E20)
+    # One core left to the machine: 15 workers on a desktop's 16 threads take 19 GB and the desktop with them
     parser.add_argument('--workers', type=int, default=max(1, (os.cpu_count() or 2) - 1))
     parser.add_argument('--quick', action='store_true', help='a grid of 36 points and 3 check points, to try the run')
     parser.add_argument('--checks', help='a v5_checks.json whose points to check at, in its order, instead of drawing them')
@@ -674,7 +667,7 @@ def main ():
     if argv[:1] == ['--']:
         argv = argv[1:]
     options = parser.parse_args(argv)
-    # At the lowest priority, so the machine stays usable while the model runs on every core but one
+    # Lowest priority, so the machine stays usable while the model runs
     if hasattr(os, 'nice'):
         os.nice(19 - os.nice(0))
     out = os.path.abspath(options.out)
@@ -765,9 +758,8 @@ def main ():
 
     points = run(grid, 'the grid')
     check_rows = run(check_jobs, 'the check points')
-    # Each point of the grid with the whole dynamics: where the model's delay is negative its own run is that; where
-    # it is positive the model stops the dynamics at 0.98 of the ISCO's radius, and a run with them whole attaches
-    # at the same time of the same orbit
+    # Each grid point with its dynamics whole: with a negative delay its own run is that; with a positive one the model
+    # stops them at 0.98 of the ISCO's radius, and a run with them whole attaches at the same time of the same orbit
     began = time.time()
     short = [index for index, row in enumerate(points) if row['ok'] and row['branch']['NR_deltaT'] > 0]
     wholes = dict(zip(short, run([(points[i]['q'], points[i]['chi1'], points[i]['chi2'], False, 0.0, True) for i in short],
@@ -811,8 +803,6 @@ def main ():
         stage(f'failed at q {row["q"]}, chi {row["chi1"]}, {row["chi2"]}: {row["error"]}')
     off = max((abs(wrap(row['attach']['2,2']['rel'] - math.pi)) for row in done), default=0.0)
     stage(f'(2,2) stands at pi to {off:.1e} rad at every point')
-    # The run with the whole dynamics attaches at the same time of the same orbit as the model's own, where its
-    # delay is positive: how far its phases part from the model's
     apart = max((abs(wrap(entry['modes'][key][0] - row['attach'][key]['rel'])) for row in points
                  for entry in row.get('moved', []) if entry['kind'] == 'whole' and entry['ok'] for key in entry['modes']),
                 default=0.0)

@@ -1,10 +1,9 @@
-// The star cluster on the card (star_cluster.ts, whose programs are star_cluster_shaders.ts's): what it keeps there and a
-// frame's draws.
+// The star cluster on the card (star_cluster.ts; programs in star_cluster_shaders.ts): its GPU state and a frame's
+// draws.
 //
-// The volume the dust is cut from is laid once, by the first frame with dust in it. A frame marches the dust and draws the
-// stars into a light of their own, the brightest first, and joins it with the field's trails in the layer the composite
-// reads in the trails' stead (body_layer.ts), over a galaxy where one is there. Everything is made by the first frame that
-// shows a cluster.
+// All is made by the first frame that shows a cluster, the dust's volume by the first with dust. A frame marches the
+// dust and draws the stars, brightest first, into a light of their own, and joins it with the field's trails, over a
+// galaxy where one is there, in the layer the composite reads in the trails' stead (body_layer.ts).
 
 import type { BodyLayer } from './body_layer'
 import { SKY_ROWS, STAR_SIZE, STAR_SPREAD, TELESCOPE_READS, TELESCOPE_SPREAD } from './composite_sky'
@@ -24,7 +23,6 @@ export const CLUSTER_PROGRAMS = ['volume', 'dust', 'stars', 'join'] as const
 export type ClusterBuilds = Record<typeof CLUSTER_PROGRAMS[number], ProgramBuild | null>
 export type ClusterBuilt = Record<typeof CLUSTER_PROGRAMS[number], WebGLProgram>
 
-/** Hands the cluster's programs to the driver */
 export function startClusterPrograms (gl: WebGL2RenderingContext): ClusterBuilds {
   const quad = { a_position: ATTRIBUTE_LOCATIONS.position }
   return {
@@ -37,7 +35,7 @@ export function startClusterPrograms (gl: WebGL2RenderingContext): ClusterBuilds
 
 // The least step of the picture a star's edge may leave, a level of 255
 const SEEN_STEP = 1 / 255
-// The share of the light a grain of the Milky Way's dust stops that it throws on (Draine 2003, the green)
+// The Milky Way dust's albedo in the green (Draine 2003)
 const GRAINS_THROW = 0.67
 // The level a star's halo fills up to, in light and as the picture shows it (telescopeStar, the green)
 const HALO_LIGHT = 0.42
@@ -131,15 +129,15 @@ export function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBui
     const focal = f.focal * zoom
     const lifts = f.clusterRange
     const scale = 1 / Math.asinh(lifts)
-    // Its layer keeps the picture's top in its first row, as the trails' does
+    // The layer keeps the picture's top in its first row, as the trails' does
     put4(gl, u.clusterEye, 'at.x', v[0], 'at.y', v[1], 'at.z', v[2], 'focal', focal)
     put4(gl, u.clusterRight, 'to.x', v[3], 'to.y', v[4], 'to.z', v[5], 'middleX', zoomX + (f.middleX - zoomX) * zoom)
     put4(gl, u.clusterDown, 'to.x', v[6], 'to.y', v[7], 'to.z', v[8], 'middleY', zoomY + (f.middleY - zoomY) * zoom)
     put4(gl, u.clusterAhead, 'to.x', v[9], 'to.y', v[10], 'to.z', v[11], 'seed', f.clusterSeed)
     put4(gl, u.clusterLight, 'stars', f.clusterStars, 'ranks', (CLUSTER_KINDS - 1) / Math.log(1 + f.clusterStars), 'exposure', f.exposure, 'least', SEEN_STEP / (scale * lifts))
     put2(gl, u.clusterCrowd, 'clumps', f.clusterClumps, 'segregation', f.clusterSegregation)
-    // The telescope, one for these stars and the sky's; its halo fills up to a level told on the picture's own scale, which
-    // this picture's curve lifts, so it is handed over as the light the curve brings to that level
+    // One telescope for these stars and the sky's. Its halo's fill level is on the picture's own scale, which this
+    // picture's curve lifts, so it is handed over as the light the curve brings to that level
     const point = f.clusterPoint * f.starsSize / STAR_SIZE
     put4(gl, u.starLook, 'radiusSq', STAR_SPREAD * point * point, 'steady', 0, 'swing', 0, 'rate', 0)
     for (let i = 0; i < TELESCOPE_READS.length; i++) {
@@ -151,13 +149,13 @@ export function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBui
     put2(gl, u.clusterTint, 'white', f.clusterWhite, 'deep', f.clusterColor)
     put4(gl, u.clusterCurve, 'lifts', lifts, 'scale', scale, 'trail', trail, 'ratio', ratio)
     const spread = TELESCOPE_SPREAD[f.starTelescope]
-    // The light of a star is TELESCOPE_SPREAD of its flux over the picture, and a square of the sky's side at a distance as
-    // many pixels as the focal length holds of it, so the distance goes out of a crowd's light
+    // A star puts TELESCOPE_SPREAD of its flux over the picture, and a unit of sky at a distance covers focal /
+    // distance pixels a side, so distance cancels from a crowd's light
     const undrawn = f.clusterStars * p.mean * p.unseen * spread * point * point
     const crowd = undrawn / (Math.PI * p.core * p.core * kingWithin(p.edge, p.edge)) * f.exposure / (focal * focal)
     put4(gl, u.clusterKing, 'core', 1 / (p.core * p.core), 'edge', 1 / Math.sqrt(1 + p.edge), 'light', crowd, 'kelvin', p.kinds[4 * CLUSTER_KINDS - 3])
-    // Its depth through the middle is Dust: a bell of dust holds 1.447 of its reach there. A grain throws a share of the
-    // light it stops, over the whole sphere round it: on the picture, over a star's own (TELESCOPE_SPREAD)
+    // Depth through the middle is Dust: a bell of dust holds 1.447 of its reach there. A grain throws a share of the
+    // light it stops over the whole sphere round it; on the picture, over a star's own (TELESCOPE_SPREAD)
     const reach = f.clusterDustSize
     put4(gl, u.clusterCloud, 'depth', f.clusterDust / (1.447 * reach), 'reach', 1 / (reach * reach), 'streaks', f.clusterStreaks, 'from', f.clusterSeed)
     put3(gl, u.clusterThrown, 'light', f.clusterDustLight * GRAINS_THROW * spread * point * point * f.exposure / (4 * Math.PI * focal * focal), 'blue', f.clusterDustColor, 'sheets', 1.6 / reach)
@@ -186,9 +184,9 @@ export function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBui
   }
 
   /**
-   * Draws the cluster over a picture of `width` by `height` device pixels, `ratio` of them a CSS pixel, into the layer:
-   * the trails, each unit of theirs `trail` of light, over it. `zoom` about `zoomX`, `zoomY` is the zoom the layers are
-   * drawn at. Leaves the screen bound, the viewport the picture's
+   * Draws the cluster into the layer for a picture `width` by `height` device pixels, `ratio` a CSS pixel, the trails
+   * over it, a unit of theirs `trail` of light. `zoom` about `zoomX`, `zoomY`: the zoom the layers are drawn at. Leaves
+   * the screen bound, the viewport the picture's
    */
   function draw (f: ClusterFrame, width: number, height: number, ratio: number, zoom: number, zoomX: number, zoomY: number, trail: number) {
     size(width, height)
@@ -208,7 +206,7 @@ export function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBui
     layer.open(width, height)
     gl.useProgram(built.join)
     send(joinUniforms, f, ratio, zoom, zoomX, zoomY, trail)
-    // Over a galaxy, whose light its dust dims
+    // Over a galaxy, whose light the cluster's dust dims
     if (layer.shown) {
       gl.enable(gl.BLEND)
       gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.SRC_ALPHA)
@@ -238,7 +236,7 @@ export interface ClusterHand {
   readonly stands: boolean
   /** Hands the programs to the driver, if they are not there yet */
   start: () => void
-  /** How many of them the driver still compiles */
+  /** Programs the driver still compiles */
   waiting: () => number
   /** Whether this frame's cluster can be drawn: true with none to draw, false while the page's driver is not done */
   ready: (frame: ClusterFrame, whole: boolean) => boolean

@@ -1,6 +1,7 @@
-// The fourth dimension as popular science, clip 2 of films/fourth_dimension_pop/fourth_dimension_pop.json: a point dragged into a line, a square and a cube: a dimension is one more direction.
-// The narration sets the pace: LINES is what is said, say() marks where a line starts, and until a voice has
-// spoken the lines each takes what its words would (input.lines and input.cues bring a voice's own seconds).
+// The fourth dimension as popular science, clip 2 of films/fourth_dimension_pop/fourth_dimension_pop.json: a point
+// dragged into a line, a square and a cube; a dimension is one more direction.
+// - The narration sets the pace: LINES is what is said, say() marks a line's start; input.lines and input.cues bring a
+//   voice's seconds, until then a line takes what its words would.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/fourth_dimension_pop/clips/02_ladder.js out.jpg -
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, input */
 const LINES = {
@@ -31,9 +32,8 @@ const say = name => { mark('say:' + name); return long(name) }
 // The second of a line a word falls at: heard in the voice, or this share of the line until it is spoken
 const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share).toFixed(2)
 const until = second => wait(Math.max(0, second - now()))
-// The chapter's card on black; the picture comes up under its last CARD_FADE, and the first line follows at
-// CARD. The breaks between chapters ran 4.2 s of silence, 2.8 s of it the card: too long for the operator, so
-// the card is held 1.1 s and the picture comes up in 0.7 s
+// The chapter's card on black; the picture comes up under its last CARD_FADE, and the first line follows at CARD. A 2.8
+// s card, 4.2 s of silence between chapters, is too long for the operator
 const CARD_FADE = 0.7
 const CARD = 1.1 + CARD_FADE
 const chapter = (number, name) => {
@@ -66,7 +66,7 @@ film({
     baseSpeed: 0.021,
     trailIntensity: 0.25,
     baseBrightness: 0.6,
-    // Stars on black, no nebula: its violet and pink read as stock space, and its dust muddied the frame
+    // No nebula: its violet and pink read as stock space, its dust muddies the frame
     starsBrightness: 1.4,
     starDensity: 0.2,
     colorPalette: [
@@ -78,8 +78,8 @@ film({
 chapter('02', 'WHAT IS A DIMENSION?')
 
 const ASPECT = 9 / 16
-// A point of space on the frame, as a cabinet drawing sees it: x straight to the right, y straight up, and z
-// away to the upper right at 30 degrees, shortened by half, so the square of x and y keeps its right angles
+// Cabinet projection onto the frame: x right, y up, z to the upper right at 30 degrees, halved, so the x–y square keeps
+// its right angles
 const DEPTH = 0.5
 const SLANT = Math.PI / 6
 const flat = (centre, size) => ([x, y, z]) => {
@@ -207,8 +207,8 @@ shot('fourth', () => {
   say('fourth')
   const middle = cube([0, 0, 0])
   const from = word('fourth', 'fourth', 0.3)
-  // A fourth arrow that finds nowhere to point: it swings round the cube and settles nowhere, and the field whirls
-  // The camera stays inside the field as it swings, so the frame stays full of streaks
+  // A fourth arrow swings round the cube and settles nowhere, the field whirling. The camera stays inside the field as
+  // it swings, so the frame stays full of streaks
   at(from - 0.3, () => { to({ cameraYaw: 90, cameraPitch: 0, baseSpeed: 0.053 }, 2.5) })
   const swing = s => 0.7 + 2.4 * s + 0.9 * Math.sin(2.6 * s)
   at(from, () => {

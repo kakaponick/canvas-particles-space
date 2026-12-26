@@ -1,13 +1,13 @@
-// The text of the pass that draws a close pair's neighbour, the gas it loses and the disc that gas falls through
-// (donor.ts gives the numbers and says what is a law and what is laid; donor_pass.ts makes and sends the pass).
+// Shader of the pass that draws a close pair's neighbour, the gas it loses and the disc that gas falls through
+// (numbers, and what is law and what is laid: donor.ts; the pass: donor_pass.ts).
 //
-// Each pixel's ray is followed through the pair's own frame, the body fed at 0 and the neighbour's middle at (1, 0, 0):
-// - the neighbour is a surface of Roche's potential, found by the slope of the potential, its face a black body's by the
-//   pull there, by the heat the body fed throws on it past the disc's shadow, and by its boiling cells and spots;
-// - the gas is marched, a step as long as the gas is thick there: the disc, the stream and the splash where it lands, each
-//   opaque by its depth, and the gas the body's field lifts off the disc's inner edge and drops on its magnetic poles.
-// The ray is light's own path in the body's gravity, so the disc's far side stands up behind the body as it is seen there.
-// What lies past the body fed is written apart from what lies before it, as a supernova's is, so that body stands between.
+// Each pixel's ray is followed through the pair's frame, the body fed at 0, the neighbour's middle at (1, 0, 0):
+// - the neighbour: a surface of Roche's potential, found by the potential's slope, its face a black body's by the pull
+//   there, by the heat the body fed throws on it past the disc's shadow, and by boiling cells and spots
+// - the gas, marched in steps as long as it is thick there: the disc, the stream and the splash where it lands, each
+//   opaque by its depth, and the gas the body's field lifts off the disc's inner edge and drops on its magnetic poles
+// The ray is light's own path in the body's gravity, so the disc's far side stands up behind the body. What lies past
+// the body fed is written apart from what lies before it, as a supernova's is, so the body stands between.
 
 import { BLACK_BODY_GLSL } from './black_body'
 import { PATH_POINTS } from './donor'
@@ -32,8 +32,8 @@ export const DONOR_ROWS = {
 
 // The most steps a ray takes: some 30 through empty space, 60 through the disc seen slanted, near all of them along its plane
 const STEPS = 260
-// The gas's eddies are carried round by Kepler's turn, which winds them up without end: two sets, each begun anew every
-// so many radians of the inner edge's turn and faded out before it is, so what is seen is always fresh and always trailing
+// Kepler's turn winds the gas's eddies without end: two sets, each begun anew every WOUND radians of the inner edge's
+// turn and faded out before that, so what is seen is always fresh and trailing
 const WOUND = 11
 
 export const donorFragment = `#version 300 es
@@ -54,13 +54,13 @@ ${declareRows(DONOR_ROWS)}
   const float TAU = 6.283185307;
 
 ${BLACK_BODY_GLSL}
-  // A body's light at "kelvin" as the picture's camera takes it: its own colour, 1 bright at the Sun's 5800 K and by the
-  // fourth root of how much brighter elsewhere, since no exposure holds a red star and a disc's inner edge both
+  // A black body's colour at "kelvin", brightness 1 at the Sun's 5800 K and elsewhere the fourth root of the true
+  // ratio: no exposure holds a red star and a disc's inner edge both
   vec3 hotLight (float kelvin) {
     vec3 light = blackBodyLight(kelvin) / 6.6e-5;
     return light * pow(max(dot(light, LUMA), 1e-5), -0.75);
   }
-  // What the molecules and the thick of cool gas take of its light, the blue first, from all of it at 0 to none at 1
+  // The take of molecules and thick cool gas from the light, blue first: full at 0, none at 1
   vec3 warm (float hot) { return pow(vec3(1.15, 0.50, 0.17), vec3(1.0 - hot)); }
   vec4 eddy (vec3 at, float level) { return textureLod(u_dnVolume, at, level); }
 
@@ -77,28 +77,27 @@ ${BLACK_BODY_GLSL}
 
   float thickAt (float r) { return u_dnDisc_thick * r * pow(max(r, 1e-3) / u_dnDisc_outer, 0.125); }
 
-  // The neighbour's face at p
   vec3 starFace (vec3 p, vec3 up, float pull, vec3 way, float pixel) {
     float square = clamp(-dot(up, way), 0.0, 1.0);
     vec3 q = (p - vec3(1.0, 0.0, 0.0));
-    // Its boiling: two sheets of cells that drift through each other, broad ones of many small ones
+    // Boiling: sheets of cells drifting through each other, broad cells of many small ones
     vec3 drift = vec3(0.0031, 0.0043, 0.0026) * u_dnGas_clock;
     float level = clamp(log2(pixel * 9.0 * 128.0), 0.0, 5.0);
     vec4 broad = eddy(q * 0.62 + 0.31, 0.0);
     vec4 wide = eddy(q * 1.55 + 0.035 * broad.xyz + drift, max(level - 2.5, 0.0));
     vec4 fine = eddy(q * 4.1 + 0.05 * wide.xyz - 1.7 * drift, max(level - 1.1, 0.0));
     vec4 grain = eddy(q * 9.7 + 0.06 * fine.xyz + 3.1 * drift, level);
-    // Cells of rising gas, bright, with dark lanes between them where it sinks: the creases of |noise|
+    // Bright rising cells, dark sinking lanes: the creases of |noise|
     vec4 speck = eddy(q * 21.0 + 0.05 * grain.xyz - 5.0 * drift, level + 1.1);
     float lanes = 0.70 * (fine.b - 0.34) + 1.05 * (grain.b - 0.34) + 0.95 * (speck.b - 0.34) + 0.45 * (wide.b - 0.34) + 0.5 * (broad.r - 0.5);
     // Spots: a dark heart and a paler rim combed outward, in the two belts a fast star wears them in
     float belt = exp(-pow((abs(q.z) - 0.17) / 0.11, 2.0));
     float mark = broad.g + 0.30 * (wide.g - 0.5) + 0.16 * (fine.g - 0.5) + 0.09 * belt;
     float rim = smoothstep(0.600, 0.640, mark) * u_dnStar_spots, heart = smoothstep(0.650, 0.690, mark) * u_dnStar_spots;
-    // Von Zeipel's law with a boiling star's power (Lucy 1967): where the pull is weak, at the drop's tip, it is cooler
+    // Von Zeipel's law with a convective star's exponent (Lucy 1967): cooler where the pull is weak, at the drop's tip
     float own = u_dnStar_kelvin * pow(clamp(pull / u_dnPair_pole, 0.002, 2.0), 0.08);
     own *= 1.0 + 0.30 * lanes - 0.13 * rim * (1.0 + 1.6 * (grain.r - 0.5)) - 0.17 * heart;
-    // The bright net round the cells shows toward the limb, where the eye looks over their lanes at their walls
+    // Toward the limb the cells' walls show over their lanes as a bright net
     own *= 1.0 + 0.10 * (1.0 - square) * smoothstep(0.40, 0.62, wide.g + 0.5 * (grain.b - 0.34));
     // The body fed heats the side that faces it, but for what stands in its disc's shadow
     float away = length(p);
@@ -111,10 +110,9 @@ ${BLACK_BODY_GLSL}
     // Eddington's grey air: the slanted ray comes from higher up, where it is cooler
     kelvin *= sqrt(sqrt(0.5 + 0.75 * square)) / 1.0574;
     vec3 light = hotLight(kelvin);
-    // The picture's own contrast of cells, whose heat alone would hardly show
+    // Extra contrast of cells: their heat alone would hardly show
     float lit = dot(light, LUMA);
     light *= pow(max(lit / dot(hotLight(u_dnStar_kelvin), LUMA), 0.02), 0.9);
-    // A cool star's molecules take the blue and some of the green, the more the cooler
     light *= warm(smoothstep(3300.0, 7600.0, kelvin));
     return 0.60 * light * mix(vec3(0.40, 0.20, 0.11), vec3(1.0), pow(square, 0.55));
   }
@@ -164,8 +162,8 @@ ${BLACK_BODY_GLSL}
   }
   float wrapped (float angle) { return angle - TAU * floor(angle / TAU + 0.5); }
 
-  // The way light heads after a step in the body's gravity, u'' = 3/2 r_s u^2 - u (Schwarzschild's) as a pull of
-  // 3/2 r_s h^2 / r^4 toward it, h^2 "whirl": its turn a kick in the middle of the step, where "p" is left
+  // Light's direction after a step in the body's gravity: Schwarzschild's u'' = 3/2 r_s u^2 - u, as a pull of 3/2 r_s
+  // h^2 / r^4 toward the body (h^2 = whirl), kicked mid-step, where p is left
   vec3 turned (inout vec3 p, vec3 go, float step_, float whirl) {
     p += 0.5 * step_ * go;
     float r2 = dot(p, p);
@@ -183,7 +181,7 @@ ${BLACK_BODY_GLSL}
     vec3 straight = dot(way, eye) / (off_ * off_) * eye;
     vec3 go = normalize(straight + (way - straight) / sqrt(1.0 - u_dnBody_bend / off_));
     float whirl = dot(cross(eye, go), cross(eye, go));
-    // A ray that goes by both the ball the gas lies in and the one the neighbour does, its bend allowed for, meets nothing
+    // A ray passing by both the gas's ball and the neighbour's, its bend allowed for, meets nothing
     float wide_ = u_dnPair_first + 0.02;
     float ahead_ = max(-dot(eye, go), 0.0), starward = max(dot(vec3(1.0, 0.0, 0.0) - eye, go), 0.0);
     if (length(eye + go * ahead_) > 1.15 * wide_ && length(eye + go * starward - vec3(1.0, 0.0, 0.0)) > 1.22 - u_dnPair_first) return;
@@ -233,7 +231,7 @@ ${BLACK_BODY_GLSL}
             p += go * to_;
             up = slope(p);
             pull = length(up);
-            // Under its own light it thins out, as gas that runs dry does: a dark ball is never left
+            // Its cover thins with its light, as gas running dry does: no dark ball is left
             float cover = min(u_dnStar_light, 1.0);
             sum.rgb += sum.a * cover * max(u_dnStar_light, 1.0) * starFace(p, -up / max(pull, 1e-4), pull, go, pixel);
             sum.a *= 1.0 - cover;
@@ -242,8 +240,9 @@ ${BLACK_BODY_GLSL}
             nearest = 1e9;
             if (cover > 0.99) break;
           } else if (gap > before && before < 0.10 && gap > beside) {
-            // The ray has gone by its rim: back to the nearest it came, where its slope along the ray is none. What is seen
-            // there is kept, not laid: by the neck between the two the way off is a rough one, and the ray may yet strike
+            // The ray has passed the rim: back to its closest approach, where the slope along the ray is 0. What is
+            // seen there is kept, not yet composited: by the neck between the two the estimate is rough, and the ray
+            // may still strike
             vec3 out_ = -up / max(pull, 1e-4);
             vec3 q = p - go * dot(out_, go) * length(p - vec3(1.0, 0.0, 0.0));
             up = slope(q);
@@ -263,7 +262,7 @@ ${BLACK_BODY_GLSL}
         }
       }
 
-      // As long as the gas is thick there, and over empty space as far as the gas is off
+      // A step as long as the gas is thick there, or as far as it is away
       float r = length(p.xy);
       float thick = max(thickAt(min(r, u_dnDisc_outer)), 0.0035);
       if (abs(p.z) > 5.2 * thick) read = false;
@@ -273,10 +272,10 @@ ${BLACK_BODY_GLSL}
       if (!gassy) clear_ = 1.0;
       // A quarter of the disc's height, however long a slanted ray is about it, and never past what the stream is wide
       float step_ = max(0.25 * thick / max(abs(go.z), 0.28), clear_);
-      // and into thick gas under half of its depth at a time, or its face shows the step
+      // and into thick gas under half an optical depth a step, or its face shows the steps
       if (heavy > 0.0) step_ = min(step_, max(0.4 / heavy, 0.05 * thick));
       if (u_dnFall_light > 0.0) {
-        // The curtains are thin shells of the field's lines: a step goes by how far the ray is from them
+        // The curtains are thin shells of field lines: step by the distance to them
         float over = dot(p, u_dnFall_pole) / ball, wide3 = max(1.0 - over * over, 0.02);
         step_ = min(step_, u_dnDisc_inner * (ball < 1.05 * u_dnDisc_inner ? 0.022 * wide3 + 0.35 * abs(ball / u_dnDisc_inner - 0.93 * wide3) : max(ball / u_dnDisc_inner - 1.05, 0.028)));
       }
@@ -297,13 +296,13 @@ ${BLACK_BODY_GLSL}
         float tall = thick * (1.0 + 0.40 * landed);
         float high = p.z / tall;
         if (abs(high) < 3.6) {
-          // Its eddies are read once, as the ray comes in, where it will meet the disc's shining face, higher the more it
-          // slants: a step along a slanted ray passes many of them, and read at each step they show the steps. A ray that runs
-          // along the disc goes through them instead, and reads them, coarser, as it goes
+          // The eddies are read once, as the ray comes in, where it will meet the disc's shining face (higher the more
+          // it slants): a slanted step passes many of them, and reading each step shows the steps. A ray running along
+          // the disc reads them as it goes, coarser
           float down = max(abs(go.z), 0.06), meets = smoothstep(0.10, 0.26, down);
           if (!read || meets < 1.0) {
             read = true;
-            // The face's height by the disc's where the ray crosses its plane, the same from whatever step it is read
+            // The face's height from the disc's where the ray crosses its plane, so the same from any step
             vec2 run_ = go.xy / down;
             float high_ = p.z * sign(go.z), face_ = thickAt(clamp(length(p.xy - run_ * high_), u_dnDisc_inner, u_dnDisc_outer));
             vec2 there = p.xy - meets * run_ * (high_ + (1.15 - 0.45 * log(down)) * face_);
@@ -330,7 +329,7 @@ ${BLACK_BODY_GLSL}
         float bend = (pathAngle(r + 0.004) - pathAngle(r - 0.004)) / 0.008;
         float off = r * wrapped(angle - pathAngle(r)) / sqrt(1.0 + r * r * bend * bend);
         float run = (u_dnPair_first - r) / u_dnPair_first;
-        // Its nozzle is a sound's reach wide; it draws together as it falls and frays at its edge
+        // The stream's nozzle is a sound's reach wide; it draws together as it falls and frays at the edge
         float wide = mix(0.021, 0.013, smoothstep(0.0, 0.5, run)) * (1.0 + 0.8 * exp(-run / 0.03));
         vec2 across = vec2(off, p.z) / wide;
         if (dot(across, across) < 14.0) {
@@ -339,7 +338,7 @@ ${BLACK_BODY_GLSL}
           vec4 thread = eddy(vec3(run * 1.7 - 2.0 * gone, 0.13 * across + 0.05 * broad.xy), 0.0);
           across += 1.5 * (broad.rg - 0.5) * smoothstep(0.02, 0.25, run);
           float held = exp(-0.5 * dot(across, across)) * exp(4.2 * (thread.r - 0.5) + 3.2 * (0.33 - thread.b) + 2.0 * (broad.b - 0.33));
-          // Over the disc's edge most of it is stopped; a little skims on above and below
+          // The disc's edge stops most of the stream; a little skims on above and below
           float skims = mix(0.10, 1.0, smoothstep(0.86 * u_dnDisc_outer, 1.06 * u_dnDisc_outer, r)) * smoothstep(0.45 * u_dnDisc_outer, 0.75 * u_dnDisc_outer, r);
           float part = 0.95 * held * skims / wide;
           float lit = 0.55 + 0.55 * smoothstep(1.5, -1.5, -across.x * 0.4 + dot(across, vec2(0.0, sign(p.z))) * -0.3);

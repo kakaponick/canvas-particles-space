@@ -1,8 +1,8 @@
-// The poster of The Fourth Dimension, take 3: the hypercube of the film's first clip (its shots "inward" and
-// "a hypercube"), the sign a viewer who searches for the fourth dimension knows, with what the film says of
-// it: the eight edges that join the cube to the cube inside it are arrows, and they point in.
-// The niche's tesseracts are solid models and shadows: this one is a drawing whose fourth edges are a direction.
-// A still for YouTube (films.md, section 17), staged for 4K: what the scene counts in pixels is twice the film's.
+// The poster of The Fourth Dimension, take 3.
+// - The hypercube of clip 1 (its shots "inward" and "a hypercube"), the sign a searcher for the fourth dimension knows,
+//   with what the film says of it: the eight edges joining the cube to the inner cube are arrows pointing in.
+// - The niche's tesseracts are solid models and shadows: this is a drawing whose fourth edges are a direction.
+// - A still for YouTube (space-scene's poster.md), staged for 4K: what the scene counts in pixels is twice the film's.
 //   node .claude/skills/space-scene/scripts/space.mjs still films/fourth_dimension/posters/poster3.js films/fourth_dimension_poster3.jpg 1.5
 /* global film, set, caption, draw, wait */
 const GOLD = '#ffc61a'
@@ -14,7 +14,7 @@ film({
   seed: 11,
   warmup: 6,
   settings: {
-    // The first clip's field: no hole, a flight through space seen a little from the side
+    // Clip 1's field: a flight through space, seen a little from the side
     blackHoleSize: 0,
     cameraYaw: 10,
     cameraPitch: 8,
@@ -26,7 +26,7 @@ film({
     nebula: 1.2,
     nebulaSize: 53.5,
     nebulaSparseness: 0,
-    // The clouds drift on to the part of the sky seen here, and their haze reaches every edge
+    // The drift picks this part of the sky; the clouds' haze reaches every edge
     nebulaDrift: 60,
     nebulaDriftAngle: -35,
     nebulaHydrogen: '#2b46d6',
@@ -58,14 +58,12 @@ const corners = []
 for (const x of [-0.5, 0.5]) for (const y of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) corners.push([x, y, z])
 const joined = (a, b) => a.filter((part, index) => part !== b[index]).length === 1
 const line = (from, to, look) => draw({ kind: 'line', points: [place(from), place(to)], fade: 0, ...look }, 2)
-// The cube and the cube inside it
 for (const [scale, width, opacity] of [[1, 0.0075, 1], [INNER, 0.005, 0.85]]) {
   corners.forEach((a, first) => corners.forEach((b, second) => {
     if (second > first && joined(a, b)) line(a.map(part => part * scale), b.map(part => part * scale), { color: INK, width, opacity })
   }))
 }
-// and the eight edges of the fourth direction, each an arrow from a corner of the cube toward the same corner
-// of the one inside: a glow under it, then the arrow
+// The fourth direction's eight edges: arrows from each corner of the cube to its twin inside, a glow under each
 for (const corner of corners) {
   const from = corner.map(part => part * 0.96)
   const to = corner.map(part => part * (INNER + 0.07))

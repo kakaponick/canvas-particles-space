@@ -1,17 +1,18 @@
-// Каждые три секунды вдесятеро, the one clip of films/tenfold/tenfold.json: a single pull back from the Earth to the edge
-// of a galaxy survey, ten times wider every three seconds, after the beats of a short of 3Blue1Brown.
+// Каждые три секунды вдесятеро, the one clip of films/tenfold/tenfold.json: a single pull back from the Earth to the
+// edge of a galaxy survey, ten times wider every three seconds, after the beats of a short of 3Blue1Brown.
 //
-// The film's idea. The image the viewer keeps: the ring of light that left the Earth with us, overtaken past the Moon and
-//   shrinking to nothing behind. The question: how far is it, really? The turn: the zoom we enjoyed is a cheat, billions of
-//   times faster than light, and that ring has not reached the Sun yet. The climax: every particle of the field takes the
-//   measured place of a real galaxy, the camera goes round what a telescope mapped, then one thin slice of that map shows
-//   its filaments, walls and voids. The ending: we are the point both wedges meet in, and all of it was learnt from here.
+// The film's idea. The image the viewer keeps: the ring of light that left the Earth with us, overtaken past the Moon
+// and shrinking to nothing behind. The question: how far is it, really? The turn: the zoom we enjoyed is a cheat,
+// billions of times faster than light, and that ring has not reached the Sun yet. The climax: the particles take the
+// measured places of real galaxies, the camera goes round what a telescope mapped, then one thin slice of that map
+// shows its filaments, walls and voids. The ending: we are the point both wedges meet in, and all of it was learnt from
+// here.
 //
-// Everything stands in one space, the Galaxy's axes with the Sun in the middle, seen by the scene's one camera: the
-// planets' plane as it leans to the Milky Way, the planets where they are on 25.12.2026, 65 536 real stars, Andromeda where
-// and as it lies, then 65 536 real galaxies, and last the slice, laid flat on the frame (places.py). The field is those
-// stars and galaxies: a shape of places in space ("points:"), measured in metres, so the frame's size alone zooms it, and
-// their light falls as the inverse square of their distance.
+// One space, the Galaxy's axes with the Sun in the middle, and one camera: the planets' plane as it leans to the Milky
+// Way, the planets where they are on 25.12.2026, 65 536 real stars, Andromeda where and as it lies, 65 536 real
+// galaxies, and last the slice, laid flat on the frame (places.py). The field is those stars and galaxies, a "points:"
+// shape measured in metres, so the frame's size alone zooms it, and their light falls as the inverse square of their
+// distance.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/tenfold/clips/01_out.js out.jpg - --input <a file holding the reel's own `input`>
 /* global film, set, to, wait, shot, caption, draw, drive, mark, now, at, meanwhile, input, speak, powers */
 const LINES = {
@@ -53,9 +54,8 @@ const DEG = Math.PI / 180
 // ---- the journey ----
 const L0 = 6.7
 const LAST = 25.68
-// Three seconds a power of ten (V a second), but for one stop: past Andromeda the camera brakes from BRAKES to PASSES, goes
-// on slowly for LINGERS while the galaxy it has just flown by draws away from it, and in GATHERS is at its pace again; then
-// it goes on to the second it slows for the survey
+// Three seconds a power of ten (V a second), but for one stop: past Andromeda the camera brakes from BRAKES to PASSES,
+// crawls for LINGERS as that galaxy draws away, regains its pace in GATHERS and holds it until it slows for the survey
 const V = 1 / 3
 const PACE = 0.0121
 const BRAKE = 3
@@ -82,7 +82,7 @@ T.ten = 0.5
 T.ring = Math.max(6.3, after('ten', T.ten))
 T.sun = Math.max(14.1, after('ring', T.ring))
 T.void = Math.max(19.4, after('sun', T.sun, 0.6))
-// Each on the second the ruler's cell becomes the next power of ten (0.4 of the short side)
+// Seconds the ruler's cell (0.4 of the short side) becomes the next power of ten
 const steps = n => 3 * (n - Math.log10(0.4) - L0)
 T.more = Math.max(steps(14), after('void', T.void))
 T.again = Math.max(steps(15), after('more', T.more))
@@ -124,9 +124,10 @@ const away = t => across(t) * 16 / 18
 
 // ---- the camera ----
 // [second, orbit angle, elevation]: the planets' plane, then the Galaxy's, level and seen from their north, 25 degrees
-// above them (the turn between the two falls in the void, where nothing shows it); then the Galaxy's plane from the side,
-// so the survey's wedges stand up and down the frame, and turn round its axis (SPIN). Between the two the camera goes round
-// the Galaxy, through its plane, until Andromeda lies on its way out, and past it leans aside, to see its disc from above
+// above them (the turn between them falls in the void, where nothing shows it); then the Galaxy's plane from the side,
+// so the survey's wedges stand up and down the frame, and turn round its axis (SPIN). In between the camera goes round
+// the Galaxy, through its plane, until Andromeda lies on its way out, and past it leans aside, to see its disc from
+// above
 const TURNS = [[0, -38, -117], [20.3, -38, -117], [28.4, 0, -62], [37.8, 0, -62], [45.8, -116.9, -36.93], [PASSES, -116.9, -36.93], [LEAVES, -116.9, -38.2], [LEAVES + 2, -116.9, -38.2], [LANDS, 0, -83], [CUT, 0, -97]]
 const SPIN = [[SLOWS - 2, 0], [SLOWS + 6, 26], [CUT, 88]]
 // The slice, at first aslant, then flat to the camera, slow enough that no galaxy streaks and the web stays sharp
@@ -204,7 +205,7 @@ const dot = (place, from, to, radius, color, more = {}) => at(from, () => draw({
 const when = (R, share, from = 0) => scale.when(R, share, from) ?? END
 const TILT = Math.abs(turned(NORTH, 0)[2]) // how round the planets' circles look
 
-// The Earth, wider than the frame on the film's first one, and a point by the time the ring is overtaken
+// The Earth, wider than the first frame, a point by the time the ring is overtaken
 const EARTH = 6.371e6
 draw({
   kind: 'globe', src: 'films/pictures/earth_map.jpg', center: { metres: [0, 0] }, width: 2 * EARTH, face: [-3.4, 43], turn: 4.4, light: [-0.45, 0.3], night: 0.05,
@@ -225,8 +226,8 @@ const MOON = 3.844e8
   label('орбита Луны', 6.9, 1.9, () => [0, MOON * TILT], -0.04, { size: 0.036 })
 }
 
-// The light that left the Earth as the film began: a ball c t in radius, which the camera is inside of until it is farther
-// out than the light. From then its edge is a ring, r / sqrt(1 - (r / d)^2) wide where the camera stands d away
+// The light that left the Earth as the film began: a ball of radius c t, the camera inside it until farther out than
+// the light; then its edge is a ring r / sqrt(1 - (r / d)^2) wide, the camera d away
 {
   let from = 1 // it leaves the Earth ahead of the camera, which stands off it on the first frame
   while (C * from >= away(from) * 0.985) from += 1 / 120
@@ -269,8 +270,8 @@ for (const [name, au, longitude, color] of PLANETS) {
   }
 }
 function share (R, t) { return R / across(t) }
-// The Sun: its photograph while it is more than a point, and its light, a point until the ball of near stars (NEAR metres
-// in radius) has shrunk to its size, and shrinking with the ball from then on
+// The Sun: its photograph while more than a point, and its light, a point until the ball of near stars (NEAR metres in
+// radius) shrinks to its size, then shrinking with it
 const NEAR = 7.7e18
 {
   const from = 12.8
@@ -286,11 +287,11 @@ const TO_GALAXIES = 44
 at(28.6, () => set({ fieldEnabled: true, shape: 1 }))
 at(TO_GALAXIES, () => set({ shapeA: 'points:films/tenfold/galaxies.f32', shapeMetres: 25 }))
 at(CUT, () => set({ shapeA: 'points:films/tenfold/slice.f32' }))
-// The camera's exposure: closed as the frame fills with more and more of them and as they stop streaking, since a point
-// that stands still lays all its light on one place. From SHRINKS on the ball of stars leaves by its size alone: its light
-// falls as its area on the frame does, so every patch of it stays as bright as it was, and from KINDLES slower, so it
-// gathers into a bright point before the Galaxy that comes up behind it; no wider than the Sun's point, it is covered by it
-// as the field goes over to the galaxies
+// The camera's exposure: closed as the frame fills with stars and as they stop streaking (a still point lays all its
+// light on one place). From SHRINKS the ball of stars leaves by its size alone: its light falls as its area on the
+// frame, so every patch of it stays as bright, and from KINDLES slower, so it gathers into a bright point before the
+// Galaxy that comes up behind it; no wider than the Sun's point, it is covered by it as the field goes over to the
+// galaxies
 const SHRINKS = 36
 const EASES = 0.65 // seconds the fall takes to come to its pace
 const KINDLES = 38.5
@@ -328,12 +329,11 @@ meanwhile(() => drive({ gridSky: t => 0.2 * smooth(t / 1) * (1 - smooth((t - 31.
 }
 
 // ---- the Milky Way, then Andromeda ----
-// The scene has one galaxy, and it is both, each at its true size for the frame and seen from the Sun's place. First the
-// Milky Way: its middle 26 700 light years off toward longitude 0, its bar 27 degrees from the line to us with the near end
-// on the side longitudes grow to. From its north, where this map is seen from, it turns clockwise, and the scene's galaxy
-// turns so when it lies face down (Tilt 180). Far enough to be a small picture of itself (milky_way.png, drawn by the scene
-// from the same side), it hands the galaxy over to Andromeda, half as wide again, whose plane lies in space as it was
-// measured (places.py prints its angles).
+// The scene's one galaxy is both, each at its true size for the frame, seen from the Sun's place. The Milky Way: its
+// middle 26 700 light years off toward longitude 0, its bar 27 degrees from the line to us, near end on the side
+// longitudes grow to. From its north, where this map is seen from, it turns clockwise, as the scene's galaxy does face
+// down (Tilt 180). Far enough to be a small picture of itself (milky_way.png, drawn by the scene from the same side),
+// it hands the galaxy over to Andromeda, half as wide again, its plane as measured (places.py prints its angles).
 const KPC = 3.0857e19
 const DISC = 30 * KPC
 const KLY = 1000 * YEAR_LIGHT
@@ -351,7 +351,7 @@ const SMALL = when(DISC * WIDER, 0.013, HANDS)
 meanwhile(() => drive({
   galaxy: t => t < HANDS ? smooth((t - 36.6) / 4.6) ** 1.6 * (1 - smooth((t - HANDS + 0.6) / 0.55)) : smooth((t - HANDS - 0.05) / 0.6) * (1 - smooth((t - SMALL) / 0.4)),
   galaxySize: t => Math.min(100000, Math.max(1, 100 * DISC * (t < HANDS ? 1 : WIDER) / across(t))),
-  // Its red clouds held back while the camera is among them, where each is a blot
+  // Hydrogen clouds held back while the camera is among them, where each is a blot
   galaxyHydrogenLight: t => 0.3 + 0.7 * smooth((t - 40.5) / 2.5)
 }, END))
 {
@@ -372,7 +372,7 @@ meanwhile(() => drive({
 dot(() => [0, 0], 55.3, LANDS + 2, 0.004, HOME, { glow: 2.5 })
 
 // ---- what the zoom hides: how fast the camera would have to go ----
-// It backs away as the frame grows, tenfold every three seconds, so its speed grows as much. A step of the ladder stands
+// It backs away as the frame grows, so its speed too grows tenfold every three seconds. A step of the ladder stands
 // from the second the speed passes it to the next one's
 const speed = t => (away(t + 0.01) - away(t - 0.01)) / 0.02 / C
 const TIMES = ['быстрее света', 'в 10 раз быстрее света', 'в 100 раз быстрее света', 'в 1000 раз быстрее света', 'в 10 тысяч раз быстрее', 'в 100 тысяч раз быстрее', 'в миллион раз быстрее',

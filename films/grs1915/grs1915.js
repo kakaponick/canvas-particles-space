@@ -1,13 +1,12 @@
-// GRS 1915+105, a black hole of about 12 solar masses in Aquila, 28 000 light years away, spinning at
-// a/M above 0.98. In its "rho" state its X-rays beat about once every 50 seconds, a light curve astronomers
-// call the heartbeat (RXTE; Neilsen, Remillard and Lee 2011): the inner disk fills with light until
-// radiation pressure tips it over, empties into the hole within seconds, and begins to fill again. The
-// film is one such beat in real time. The ring brightens and the vortex thickens while the camera closes
-// in by a few radii; at the beat the inner ring falls through the horizon, the ring flares, the flash
-// runs out across the stars and throws the camera back; then the quiet, and the next rise, cut off by the
-// end. The light curve in the corner is drawn in step: a schematic of the rho class, said so on screen.
-// The hole: spinTilt 66 and spinAxis 151 from its jets, the ring's bright side from the spin as seen
-// (ringSpinFollow), the particles' drag six times the physical share.
+// GRS 1915+105: about 12 solar masses, in Aquila, 28 000 light years away, spinning at a/M above 0.98. In its "rho"
+// state its X-rays beat about once every 50 seconds, the heartbeat (RXTE; Neilsen, Remillard and Lee 2011): the inner
+// disk fills with light until radiation pressure tips it over, empties into the hole within seconds and refills.
+// - The film is one beat in real time: the ring brightens and the vortex thickens while the camera closes in by a few
+//   radii; at the beat the inner ring falls through the horizon, the ring flares, the flash runs out across the stars
+//   and throws the camera back; then quiet and the next rise, cut off by the end. The corner's light curve is a
+//   schematic of the rho class, said so on screen.
+// - spinTilt 66 and spinAxis 151 from its jets, the ring's bright side from the spin as seen (ringSpinFollow), the
+//   particles' drag six times the physical share.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/grs1915/grs1915.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/grs1915/grs1915.js films/grs1915/out/grs1915.mp4
 /* global film, set, to, drive, wait, shot, caption, draw, fire, meanwhile, slow, at */
@@ -24,9 +23,9 @@ film({
 const BEAT = 45
 const EMPTY = BEAT + 1.5
 
-// The camera, one path through poses that never stops (see the Catmull-Rom below): second, then orbit
-// angle, elevation, roll, look aside, look up (degrees), move right, up and in (hole radii) and zoom.
-// It creeps in through the rise, is thrown back by the beat, and drifts in the quiet after
+// Camera poses, run through without stopping by the Catmull-Rom below: second, orbit angle, elevation, roll, look
+// aside, look up (degrees), move right, up and in (hole radii), zoom. It creeps in through the rise, is thrown back by
+// the beat, drifts in the quiet after
 const KEYS = [
   [0, -30, 6, -3, 10, -2, 0, 0, -3, 1.15],
   [15, -12, 12, -1, 6, -1, 0.3, 0.2, -1, 1.2],
@@ -59,8 +58,8 @@ camera.cameraRoll = s => path(3, s) + float(s, 0.4, 0.6, 1)
 camera.cameraLookYaw = s => path(4, s) + float(s, 0.3, 0.45, 2)
 camera.cameraLookPitch = s => path(5, s) + float(s, 0.2, 0.7, 0.5)
 
-// The rho light curve as a schematic, X-rays against seconds: low after a beat, a long rise that steepens,
-// a small dip, the spike, the fall to nothing, and the next rise
+// Schematic rho light curve, X-rays against seconds: low after a beat, a steepening rise, a small dip, the spike, the
+// fall to nothing, the next rise
 const rise = (s, from, to) => {
   const u = Math.min(Math.max((s - from) / (to - from), 0), 1)
   return 0.12 + 0.43 * u * u
@@ -80,7 +79,6 @@ const fact = { at: [0.04, 0.07], align: 'left', font: 'noto', size: 0.026, color
 const note = { at: [0.05, 0.86], align: 'left', width: 0.5, font: 'noto', size: 0.03, plate: 0.5 }
 
 meanwhile(() => { drive(camera, 60) })
-// The plot of the light curve, drawn up to the film's second
 draw({
   kind: 'plot', box: [0.66, 0.74, 0.3, 0.18], x: [0, 60], y: [0, 1], points: curve, plate: 0.5,
   upTo: 'seconds', marker: 'seconds', xLabel: 't, с', yLabel: 'рентген', labelSize: 0.018, color: '#9fd0ff'
@@ -98,14 +96,13 @@ shot('the quiet after a beat', () => {
 })
 
 shot('filling', () => {
-  // The inner ring fills: more of the stream is held round the hole and the ring burns brighter, slowly
-  // and then faster
+  // The inner ring fills, slowly and then faster
   to({ ringBase: 1.6, ringBrightness: 1.6, ringGlow: 0.9, gravityStrength: 4.5 }, BEAT - 14, u => u * u)
   at(24, () => caption('Внутренний диск копит свет, пока давление\nизлучения не сделает его неустойчивым', 9, note))
 })
 
 shot('the beat', () => {
-  // The light of the beat and its echo on the dust, with the camera's jolt: no glare, no matter front
+  // The beat's light, its echo on the dust and the camera's jolt: no glare, no matter front
   set({ lightPower: 2, echoPower: 0.5, cameraKick: 0.06, starFlare: 6, starFlareDecay: 0.8, lightCrossTime: 2.56, glarePeak: 0, waveRefraction: 0, burstPeak: 0 })
   blast()
   slow(0.3, () => {

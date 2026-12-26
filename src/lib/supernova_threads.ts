@@ -1,28 +1,25 @@
-// An old supernova remnant's threads, as the Veil Nebula shows them: the forward shock, folded and rippled, seen
-// nearly along itself, and the net of cooled gas behind it. A pass of its own (supernova_pass.ts draws it over the two
-// layers its march left), drawn while the shock is old (u_snShock_aged, supernova.ts).
+// An old supernova remnant's threads, as the Veil Nebula shows them: the forward shock, folded and rippled, seen nearly
+// along itself, and the net of cooled gas behind it. A pass of its own (supernova_pass.ts draws it over the two layers
+// its march left) while the shock is old (u_snShock_aged, supernova.ts).
 //
 // - The front is a surface: the shock's radius by direction, broad waves on it (Shock Folds) and ripples on those
-//   (Ripples), both read from one volume of smooth noise that holds its slope beside its value. Near the limb it is seen at
-//   some 14 degrees, so whatever lies on it is squeezed four times one way: it can draw ribbons, never a loop.
-// - The net is the gas that cooled behind the front and crumpled: a film folded as much one way as any other, where the
-//   waves pass one height, so seen through it is loops, cells and arcs. It is torn at three scales: crumpled again at a
-//   third of its size, and its light broken by two readings of the turbulence, finer still.
+//   (Ripples), both read from one volume of smooth noise that holds its slope beside its value. Near the limb it is
+//   seen at some 14 degrees, so whatever lies on it is squeezed four times one way: it can draw ribbons, never a loop.
+// - The net is torn at three scales: crumpled again at a third of its size, its light broken by two readings of the
+//   turbulence, finer still.
 // - The light is the length of the ray in the sheet (sheetStep). Between two steps the depth under the front is an arc
 //   known by its two ends and their slopes, and the light of an arc through a thin sheet has a closed form, so a fold
 //   is a line as sharp as the sheet is thin however long the step is.
-// - Behind the front the gas cools: oxygen's light first, hydrogen's a little behind it, sulphur's behind that
-//   (Cooling Depth). Three sheets are the front's: one that ran ahead through thin gas, faint, and the two bright ribbons.
-//   The net's lines part by clumps, not across a thread.
+// - Behind the front the gas cools (Cooling Depth). The net's lines part by clumps, not across a thread.
 // - What shines evenly over the face a photograph takes off with its sky, and what is brightest it holds down and lets
 //   spill into its other plates: Sheet Veil and Photo Stretch.
 //
 // A simplification (the operator's standing word, 09.12.2026): surfaces laid by noise and zones of set depths stand in
-// for the gas's own equations. Left out are the shock's true path through its clouds, the zones' own instabilities, whose
-// place the net's noise takes, and how each line's strength follows the shock's speed. It holds as a picture over the
-// whole of the knobs' ranges and tells no speed, heat or density of the gas anywhere; the zones' order and their light
-// along a ray are nature's. Nature's law is a cooling gas in three dimensions at a thousandth of the radius, hours of the
-// card for one moment.
+// for the gas's own equations. Left out are the shock's true path through its clouds, the zones' own instabilities,
+// whose place the net's noise takes, and how each line's strength follows the shock's speed. It holds as a picture over
+// the whole of the knobs' ranges and tells no speed, heat or density of the gas anywhere; the zones' order and their
+// light along a ray are nature's. Nature's law is a cooling gas in three dimensions at a thousandth of the radius,
+// hours of the card for one moment.
 //
 // Lengths are in the forward shock's mean radius.
 
@@ -102,9 +99,9 @@ export const SHEET_GLSL = `
   }
 `
 
-// The waves' volume, a slice a draw: three octaves of gradient noise that repeat, the value and its slope along the tile;
-// and in as many slices after them how the value bends along each side from texel to texel, by which a reading between texels
-// is smooth: not in a second target, which would have the program compiled again at its first draw (startProgram)
+// The waves' volume, a slice a draw: three octaves of repeating gradient noise, the value and its slope along the tile;
+// and in as many slices after them how the value bends along each side from texel to texel, by which a reading between
+// texels is smooth: not in a second target, which would recompile the program at its first draw (startProgram)
 export const threadWavesFragment = `#version 300 es
   precision highp float;
   precision highp int;
@@ -160,7 +157,7 @@ ${declareRows(THREAD_ROWS)}
   // Broad waves' tiles on a radius
   const float BROAD = 1.2;
   // The front's three sheets: how far in each lies where the front bulges, and its share of the ripples. The first ran
-  // ahead through thin gas and stands off alone; the other two are the front in its clouds, the bright ribbons
+  // ahead through thin gas, faint, and stands off alone; the other two are the front in its clouds, the bright ribbons
   const vec3 INNER = vec3(-0.034, 0.0, 0.0034);
   const vec3 RIPPLED = vec3(0.10, -0.40, 0.30);
   // The level the ripples are read at, whose finest wave is two steps long: a finer one falls between them
@@ -194,8 +191,8 @@ ${SHEET_GLSL}
     vec3 less = FIELD * (1.0 / times - 1.0);
     return mat3(1.0) + mat3(less * FIELD.x, less * FIELD.y, less * FIELD.z);
   }
-  // A photograph's stretch: the brightest held down by the area's own arc sine, its hue mostly kept, and oxygen's spilling
-  // over into the other lines' plates, so a bright ribbon's middle is white; the faintest let go with the sky
+  // A photograph's stretch: the brightest held down by asinh, hue mostly kept, and oxygen's spilling over into the
+  // other lines' plates, so a bright ribbon's middle is white; the faintest go with the sky
   vec3 developed (vec3 light) {
     float all = light.r + light.g + light.b, held = 1e-4 + 6.0 * u_snClouds_stretch;
     light += 3.0 * u_snClouds_stretch * light.x * smoothstep(0.3, 2.5, light.x) * vec3(0.30, 0.45, 0.55);
@@ -239,8 +236,8 @@ ${SHEET_GLSL}
     mat3 crests = TURNED * drawnOut(u_snGas_drawn), ripples = TURNED * TURNED * drawnOut(sqrt(u_snGas_drawn));
     vec3 broadMid = crests * mid * BROAD + 0.13, broadWay = crests * way * BROAD;
     vec3 fineMid = ripples * mid * u_snWaves_tiles + 0.31, fineWay = ripples * way * u_snWaves_tiles;
-    // Every ray stands at the same depths, or the waves' own rounding jitters each fold from pixel to pixel
-    // A step is a sixth of a ripple and no more than a third of a mesh, or the net falls between two
+    // Every ray stands at the same depths, or the waves' own rounding jitters each fold from pixel to pixel. A step is
+    // a sixth of a ripple and at most a third of a mesh, or the net falls between two
     float stride = max(shown > 0.0 ? min(u_snWaves_step, 0.064 / u_snNet_tiles) : u_snWaves_step, pixel);
     float t = max(-ceil(T / stride), ceil(-nearest / stride)) * stride;
     // The net is drawn out a little too, as all the gas there was swept one way
@@ -259,8 +256,8 @@ ${SHEET_GLSL}
       }
       vec3 crest = broadMid + broadWay * t, from = fract(crest * ${THREAD_WAVES}.0 - 0.5);
       vec4 broad = textureLod(u_snRipples, crest, 0.0);
-      // A card reads a straight line between texels, and those of the broad waves are wide enough apart to be seen as
-      // facets, a comb of threads side by side: the line is bent as the waves are
+      // A card reads a straight line between texels, and the broad waves' are far enough apart to show as facets, a
+      // comb of threads side by side: the line is bent as the waves are
       broad.x -= 0.5 * dot(from * (1.0 - from), textureLod(u_snBends, crest, 0.0).xyz);
       // How far outside the broad front this place stands, and how fast that changes along the ray
       float d = (miss * miss - 1.0 + t * t) / (r + 1.0) - (shape - 1.0) - u_snWaves_broad * broad.x;
@@ -303,8 +300,8 @@ ${SHEET_GLSL}
       vec4 meets = stand * stood * step(min(D0, D) - room, vec4(0.0)) * step(-tail, max(D0, D) + room);
       if (dot(meets, vec4(1.0)) > 0.0) {
         vec3 at = mid + way * t;
-        // The clouds it runs through, whose edges feather: what lies outside them is dark but for the outermost sheet and
-        // the net's faintest. The gas in them lies in streaks along the threads, so of a bundle a few carry the light
+        // The clouds it runs through, their edges feathered: outside them all is dark but the outermost sheet and the
+        // net's faintest. Their gas lies in streaks along the threads, so of a bundle a few carry the light
         vec4 cloud = textureLod(u_snVolume, at * 1.6, 0.0);
         vec4 patches = textureLod(u_snVolume, crests * at * 8.0 + 0.7, max(level - 2.1, 0.0));
         float inside = cloud.r + 0.35 * (patches.r - 0.5) - 0.76 + 0.52 * u_snClouds_cover;
@@ -379,8 +376,8 @@ export const threadLayFragment = `#version 300 es
   layout(location = 1) out vec4 near;
   uniform sampler2DArray u_snThreads;
   uniform vec2 u_snSize;
-  // A layer read by Catmull and Rom's spline, which keeps a thread as narrow as it was drawn, in five reads: the four
-  // corners' are next to nothing. A spline swings below its points beside a bright one, and light does not
+  // A layer read by Catmull and Rom's spline, which keeps a thread as narrow as drawn, in five reads: the four corners
+  // are next to nothing. A spline swings below its points beside a bright one, light does not
   vec4 layer (vec2 at, vec2 size, float side) {
     vec2 middle = floor(at * size - 0.5) + 0.5, f = at * size - middle;
     vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);

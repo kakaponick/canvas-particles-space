@@ -1,6 +1,7 @@
-// The fourth dimension as popular science, clip 9 of films/fourth_dimension_pop/fourth_dimension_pop.json: a neutron star at the bottom of its well, the well deepening until light cannot climb out: an object, not a hole.
-// The narration sets the pace: LINES is what is said, say() marks where a line starts, and until a voice has
-// spoken the lines each takes what its words would (input.lines and input.cues bring a voice's own seconds).
+// The fourth dimension as popular science, clip 9 of films/fourth_dimension_pop/fourth_dimension_pop.json: a neutron
+// star at the bottom of its well, the well deepening until light cannot climb out: an object, not a hole.
+// - The narration sets the pace: LINES is what is said, say() marks a line's start; input.lines and input.cues bring a
+//   voice's seconds, until then a line takes what its words would.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/fourth_dimension_pop/clips/09_object.js out.jpg -
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, input */
 const LINES = {
@@ -30,9 +31,8 @@ const say = name => { mark('say:' + name); return long(name) }
 // The second of a line a word falls at: heard in the voice, or this share of the line until it is spoken
 const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share).toFixed(2)
 const until = second => wait(Math.max(0, second - now()))
-// The chapter's card on black; the picture comes up under its last CARD_FADE, and the first line follows at
-// CARD. The breaks between chapters ran 4.2 s of silence, 2.8 s of it the card: too long for the operator, so
-// the card is held 1.1 s and the picture comes up in 0.7 s
+// The chapter's card on black; the picture comes up under its last CARD_FADE, and the first line follows at CARD. A 2.8
+// s card, 4.2 s of silence between chapters, is too long for the operator
 const CARD_FADE = 0.7
 const CARD = 1.1 + CARD_FADE
 const chapter = (number, name) => {
@@ -53,12 +53,11 @@ const LEAVE = 0.5
 const leave = () => { to({ fade: 1 }, LEAVE) }
 // ---- end of the kit ----
 
-// What falls toward the star on the sheet, swung round as it comes: a whirl that drains down the well's wall. It is
-// a flow laid on the sheet (the field laid on the sheet draws only still dots on the flat and leaves the wall bare),
-// said whole from the first frame. Its count was swept at each framing, 1500 / 3000 / 5000 / 8000 a second a step:
-// in the shallow well of "bottom" 3000 left the flat thin and 5000 read as matter winding in with the grid showing
-// through; in the deep well, from "deeper" on, the matter crowds the mouth and the long throat, and 6000 lines the
-// throat without turning the mouth into a carpet
+// The whirl draining down the well's wall, a flow on the sheet from the first frame: the particle field laid there
+// draws only still dots on the flat and leaves the wall bare. Count swept at each framing, 1500 / 3000 / 5000 / 8000:
+// in the shallow well of "bottom" 3000 leaves the flat thin and 5000 reads as matter winding in with the grid through
+// it; from "deeper" on the matter crowds the mouth and the long throat, where 6000 lines the throat without carpeting
+// the mouth
 const WHIRL = {
   fieldEnabled: false, flowA: 1.2, flowACount: 5000, flowAFrom: 7, flowATo: 0.8, flowASpread: 4, flowASwirl: 0.7, flowALife: 8,
   flowATrail: 0.6, flowASize: 1.2, flowAColor: '#aeeeff'
@@ -76,7 +75,7 @@ film({
     cameraMoveUp: 1.5,
     cameraFloat: 0,
     lensingEnabled: false,
-    // Stars on black, no nebula: its violet and pink read as stock space, and its dust muddied the frame
+    // No nebula: its violet and pink read as stock space, its dust muddies the frame
     starsBrightness: 1.6,
     starDensity: 0.22,
     ringDoppler: 0.6,
@@ -89,7 +88,6 @@ film({
     gridDepth: 2.5,
     gridRings: 40,
     gridCell: 4,
-    // the flow rides the sheet
     gridRide: 1,
     blackHoleSize: 8,
     companionSize: 0,
@@ -100,7 +98,7 @@ film({
 set({ vignette: 0.4 })
 chapter('09', 'WHAT A BLACK HOLE IS')
 
-// The star as a drawing over the hole: a white-hot ball and its glow, dark once light cannot climb out
+// The star drawn over the hole, dark once light cannot climb out
 const HOT = '#f3f8ff'
 const ball = (color, radius, glow, seconds) => draw({ kind: 'circle', center: { hole: [0, 0] }, radius, fill: color, color, width: 0.001, opacity: 'glow', fade: 1.2, values: { glow } }, seconds)
 let dark = 0
@@ -111,7 +109,7 @@ shot('bottom', () => {
   const end = start + spoken + 0.6
   // The star shines until the line after next says "dark"
   dark = end + long('deeper') + 0.6 + heard('dark', 'dark', 0.7)
-  // The star comes up with the picture under the chapter's card, so the hole is never seen bare before it
+  // The star comes up under the chapter's card, so the hole is never seen bare
   const lit = start - CARD_FADE
   at(lit, () => {
     const total = dark + 1.5 - lit
@@ -140,7 +138,6 @@ shot('bottom', () => {
 shot('deeper', () => {
   const start = now()
   const spoken = say('deeper')
-  // The mass counter climbs and the well deepens and steepens with it
   const masses = ['1.4', '1.8', '2.2', '2.6', '3']
   const from = start + heard('deeper', 'mass', 0.2)
   const span = spoken + 0.6 - heard('deeper', 'mass', 0.2)
@@ -152,7 +149,7 @@ shot('deeper', () => {
       caption(`${mass} M_{☉}`, +(step + 0.05).toFixed(2), { at: [0.24, 0.3], size: 0.07, font: 'unbounded', color: index ? INK : GOLD, fade: 0.05 })
     })
   })
-  // and the whirl gathers to the deeper well's own count
+  // The whirl gathers to the deeper well's own count
   at(from - 0.2, () => { to({ gridDepth: 9, cameraMoveUp: 3.3, flowACount: DEEP_COUNT }, span) })
   at(start + heard('deeper', 'deeper', 0.55), () => {
     caption('deeper, steeper', start + spoken + 0.6 - now(), { at: [0.76, 0.3], size: 0.04, font: 'unbounded', color: INK })
@@ -165,9 +162,9 @@ shot('dark', () => {
   const spoken = say('dark')
   const end = start + spoken + 0.6
   caption('3 M_{☉}', end - start, { at: [0.24, 0.3], size: 0.07, font: 'unbounded', color: INK })
-  // Light climbs the wall and falls back: each ray lies on the near wall of the well, leaves the star, rises
-  // as far as it can and turns back down to it a little further round. A place on the sheet is the well's
-  // radii from its middle, `angle` degrees round from the right toward the far side, so -90 faces the camera
+  // Rays on the near wall of the well: each leaves the star, climbs as far as it can and falls back a little further
+  // round. A sheet place is the well's radii from the middle, `angle` degrees from the right toward the far side, so
+  // -90 faces the camera
   const light = start + heard('dark', 'light', 0.35)
   // The whirl dims while the rays are read on the wall, and comes back once they are gone
   at(light - 0.9, () => { to({ flowA: 0.55 }, 0.6) })

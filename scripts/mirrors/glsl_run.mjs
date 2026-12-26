@@ -1,25 +1,27 @@
-// A GLSL function run in Node: a reader of the part of GLSL the scene's laws are written in, so a law's
-// text in a shader is worked out with no graphics card and held against its twin (rows.mjs, the mirrors
-// of `pnpm test`). It reads the text cut.mjs cuts out: functions, constants, uniforms (0 unless handed
-// over), floats, ints, bools, vectors of two to four floats or ints, arrays of floats or vectors and their constructors, `out` parameters, if, for,
-// while, the arithmetic and the built-in functions, and a 2D or 3D sampler a uniform is handed as a table (table
-// below), read by texture2D or texture as a card reads a texture of linear filtering clamped at its edges; a table
-// of words (a usampler2D's, the lines' table) is read a texel at a time by texelFetch at an ivec2, as the words it
-// holds, which uintBitsToFloat takes back to the floats whose bits they are. A uint and a uvec wrap at 32 bits as a
-// card's do, with ^, &, |, << and >> (the nebula's hash, nebulaCorner of nebula.ts). What it
-// does not read (a struct, a matrix, a built-in
-// function of ints, as min of two) it says by name and stops: a law that needs one is read once the reader has it,
-// or is written with what it reads (a float's floor for an int's min, a division for a shift). A function's
-// body is read when it is first called, so a whole program's main runs with the effects it leaves off unread
-// (the composite's, laws/light.mjs: gl_FragCoord and gl_FragColor renamed to a uniform and a global). A loop of the
-// step takes the `Stepped` struct, so its motion is read as a function of plain values the loop calls once
-// (`sheetFall` in step_sheet.ts: a place, a speed, which took it), run here frame after frame: 2 000 frames in
-// under a second (laws/sheet_matter.mjs).
-// So a new law of the step is written as such a function from the first, a struct only the loop's glue
-// (`pairPull` and `pairHoleAt` of step_pair.ts, which `pairClosed` and `pairAt` hand a `Pair`); a state of many
-// numbers goes as plain vectors (the pair's clock, five vec4s: clockParams of pair_clock.ts). It takes any name,
-// and the driver refuses those GLSL ES reserves (flat, smooth, layout, sample, input, output, filter): a local
+// A GLSL function run in Node: a reader of the part of GLSL the scene's laws are written in, so a law's text in a
+// shader is worked out with no graphics card and held against its twin (rows.mjs, the mirrors of `pnpm test`).
+//
+// It reads the text cut.mjs cuts out:
+// - functions, constants, uniforms (0 unless handed over), floats, ints, bools, vectors of two to four floats or ints,
+//   arrays of floats or vectors and their constructors, `out` parameters, if, for, while, the arithmetic and the
+//   built-in functions.
+// - a 2D or 3D sampler a uniform is handed as a table (table below), read by texture2D or texture as a card reads a
+//   texture of linear filtering clamped at its edges; a table of words (a usampler2D's, the lines' table) a texel at a
+//   time by texelFetch at an ivec2, as the words it holds, which uintBitsToFloat takes back to the floats whose bits
+//   they are.
+// - a uint and a uvec wrap at 32 bits as a card's do, with ^, &, |, << and >> (the nebula's hash, nebulaCorner of
+//   nebula.ts).
+// What it does not read (a struct, a matrix, a built-in function of ints, as min of two) it names and stops at: a law
+// that needs one waits for the reader to have it, or is written with what it reads (a float's floor for an int's min).
+// A function's body is read when first called, so a whole program's main runs with the effects it leaves off unread
+// (the composite's, laws/light.mjs: gl_FragCoord and gl_FragColor renamed to a uniform and a global). It takes any
+// name, while the driver refuses those GLSL ES reserves (flat, smooth, layout, sample, input, output, filter): a local
 // so named passes here and fails `node scripts/lab.mjs shaders`.
+// A loop of the step takes the `Stepped` struct, so write a new law of the step, from the first, as a function of plain
+// values the loop calls once (`sheetFall` in step_sheet.ts: a place, a speed, which took it), run here frame after
+// frame (2 000 frames in under a second, laws/sheet_matter.mjs). A struct stays in the loop's glue (`pairClosed` and
+// `pairAt` of step_pair.ts hold the `Pair`; the `pairPull` and `pairHoleAt` they call take plain vectors); a state of
+// many numbers goes as plain vectors (the pair's clock, five vec4s: clockParams of pair_clock.ts).
 //
 // It works a number out two ways:
 //   readGlsl(text)                 in doubles with JavaScript's own functions: what the text says
@@ -32,21 +34,21 @@
 //                                  below), so that sin(1e-7) is 0; a table sent as half floats holds each
 //                                  number to a half float's 11 bits, and a read between its points weighs
 //                                  them in 256ths, the least Direct3D 11 filters with
-// The second is a model of the card, not the card: its logarithm is a log2 good to an absolute 2^-23 (below), its
-// power JavaScript's rounded to a float, where a card's own differ in the last digit, and its sine and cosine part from a card's by as much
-// as they part from nature's, by a different number. `node scripts/lab.mjs mirrors` runs the rows on
+// The second is a model of the card, not the card: its logarithm is a log2 good to an absolute 2^-23 (below), its power
+// JavaScript's rounded to a float, where a card's own differ in the last digit, and its sine and cosine part from a
+// card's by as much as they part from nature's, by a different number. `node scripts/lab.mjs mirrors` runs the rows on
 // the card itself, which a change to a mirror's text or to this model owes (CLAUDE.md, "Checking a change").
-// Where a row's float gap comes from: cut its function from the shader's text with the intermediate you
-// suspect put in place of its result (`return vec4(q);`, a part's sum), and read it both ways at the row's
-// widest input: the part whose share of itself the card loses most is the one to write otherwise (E36 found
-// so a float's last digit of a unit vector times terms that cancel, and summed them as numbers first).
-// A built-in the model takes otherwise than the card is read off the card: a function of one line that calls
-// it, run through floatProgram of scripts/lab/glsl.js on a sweep of inputs (every quadrant, sizes from 1e-6
-// to 1e6, the ends), its floats handed back as their bits, and the compiler's expansion fitted to them here
-// until it gives those bits (atan2 below: its multiply-adds in one rounding, its ratio by the inverse).
-// Its speed: a text is written out as JavaScript (glsl_js.mjs), its names and types settled as it is, and Node compiles
-// that; what is left of a row's time is its twin's in TypeScript. A change to either file for speed keeps every bit: the
-// reader before and after run on the laws' own calls, each number compared by Object.is, then the laws' lines.
+// - A row's float gap: cut its function from the shader's text with the suspected intermediate in place of its result
+//   (`return vec4(q);`, a part's sum) and read it both ways at the row's widest input; the part whose share of itself
+//   the card loses most is the one to write otherwise (a unit vector times terms that cancel loses a float's last
+//   digit: sum them as numbers first).
+// - A built-in the model takes otherwise than the card is read off the card: a one-line function calling it, run
+//   through floatProgram of scripts/lab/glsl.js on a sweep of inputs (every quadrant, sizes from 1e-6 to 1e6, the
+//   ends), its floats handed back as their bits, and the compiler's expansion fitted to them here until it gives those
+//   bits (atan2 below: its multiply-adds in one rounding, its ratio by the inverse).
+// - Speed: what is left of a row's time once the text is compiled (glsl_js.mjs) is its twin's in TypeScript. A change
+//   to either file for speed keeps every bit: the reader before and after run on the laws' own calls, each number
+//   compared by Object.is, then the laws' lines.
 import { topOf, written } from './glsl_js.mjs'
 
 export const CARD = { single: true, direct3d: true }
@@ -76,8 +78,8 @@ class Uint {
 }
 
 const TYPES = new Set(['void', 'float', 'int', 'uint', 'bool', 'vec2', 'vec3', 'vec4', 'ivec2', 'ivec3', 'ivec4', 'uvec2', 'uvec3', 'uvec4'])
-// A sampler is a uniform's type alone: a table handed over, which texture2D and texture read; the lines' table is
-// words (usampler2D, TABLE_GLSL in line_shaders.ts), a table of `words` texelFetch reads (Gravity Pace's paths, pathRead)
+// A sampler is a uniform's type alone, handed a table; the lines' table is words (usampler2D, TABLE_GLSL in
+// line_shaders.ts), read by texelFetch (Gravity Pace's paths, pathRead)
 const SAMPLERS = new Set(['sampler2D', 'sampler3D', 'usampler2D', 'samplerCube'])
 const QUALIFIERS = new Set(['const', 'uniform', 'in', 'out', 'inout', 'attribute', 'varying', 'highp', 'mediump', 'lowp', 'flat', 'smooth', 'centroid'])
 const UNREAD = new Set(['struct', 'mat2', 'mat3', 'mat4', 'bvec2', 'bvec3', 'bvec4', 'switch', 'do'])
@@ -371,9 +373,6 @@ function parser (list) {
         }
         if (accept(';')) continue
         expect('{')
-        // A function's body is read when it is first called: a program's whole main calls functions whose
-        // effect the run leaves off, and what of them the reader does not read (a struct, a matrix)
-        // stops a run only once it is called
         const start = at
         for (let depth = 1; depth > 0; at++) {
           if (peek() === undefined) throw new Error(`the text ends in the middle of ${name}`)
@@ -425,12 +424,12 @@ const direct3d = round => {
   // a * b + c in one rounding, as the card works a multiply-add out
   const fused = (a, b, c) => round(a * b + c)
   const TERMS = [0.0208351, -0.085133, 0.180141, -0.3302995, 0.999866].map(round)
-  // atan(y, x): the polynomial of the lesser of |y| and |x| times the greater's inverse, taken from pi / 2 where
-  // |y| is the greater and from pi where x is below 0, the sign y's; ANGLE hands (0, 0) over as (0, 1). Read
-  // off the RTX 3070 on 12 544 pairs of every quadrant and size (11.12.2026): 12 474 give the card's bits, the
-  // rest its last digit, where the card's 1 / x is a digit off; 0.0000116 of a radian from nature's at worst,
-  // and 0.000134 of the angle where it is small. With every multiply-add rounded twice 11 794 gave them, with
-  // the lesser divided by the greater 11 412. atan(x) is atan(x, 1): 1 270 of 1 314 the card's bits
+  // atan(y, x): the polynomial of the lesser of |y| and |x| times the greater's inverse, taken from pi / 2 where |y| is
+  // the greater and from pi where x is below 0, the sign y's; ANGLE hands (0, 0) over as (0, 1). On 12 544 pairs of
+  // every quadrant and size read off the RTX 3070, 12 474 give the card's bits, the rest its last digit, where the
+  // card's 1 / x is a digit off; 0.0000116 of a radian from nature's at worst, 0.000134 of the angle where it is small.
+  // With every multiply-add rounded twice 11 794 gave them, with the lesser divided by the greater 11 412. atan(x) is
+  // atan(x, 1): 1 270 of 1 314 the card's bits
   const atan2 = (y, x) => {
     if (x === 0 && y === 0) x = 1
     const across = Math.abs(x)
@@ -464,10 +463,10 @@ function parsed (text) {
 function reader (single, polynomials, R) {
   const round = single ? Math.fround : value => value
   const inverse = polynomials ? direct3d(round) : { asin: Math.asin, acos: Math.acos, atan: Math.atan, atan2: Math.atan2 }
-  // A card's exponential and logarithm are its exp2 and log2 (exp(x) = exp2(x log2 e), log(x) = log2(x) ln 2), and
-  // its log2 is good to an absolute 2^-23, not to a share of the number, so that near 1 the logarithm keeps no digit
-  // of a difference under a float's step: on the RTX 3070 (12.12.2026) ln(0.99999988) / (0.99999988 - 1) read 0.683
-  // where it is 1, and Kahan's (e^x - 1) / ln(e^x) 1.19 at x = 1e-7, the compiler having taken ln(e^x) for x
+  // A card's exponential and logarithm are its exp2 and log2 (exp(x) = exp2(x log2 e), log(x) = log2(x) ln 2), and its
+  // log2 is good to an absolute 2^-23, not to a share of the number, so that near 1 the logarithm keeps no digit of a
+  // difference under a float's step: on the RTX 3070 ln(0.99999988) / (0.99999988 - 1) read 0.683 where it is 1, and
+  // Kahan's (e^x - 1) / ln(e^x) 1.19 at x = 1e-7, the compiler having taken ln(e^x) for x
   const log2 = polynomials ? x => Math.round(Math.log2(x) * 2 ** 23) / 2 ** 23 : Math.log2
 
   // A read of a table at the place x, y, z (0 to 1 across it), as a texture of linear filtering clamped at its
@@ -546,7 +545,7 @@ function reader (single, polynomials, R) {
         }
       }
     },
-    // uintBitsToFloat: the float whose 32 bits a word holds
+    // uintBitsToFloat
     fromBits (word) {
       bits.setUint32(0, word)
       return bits.getFloat32(0)

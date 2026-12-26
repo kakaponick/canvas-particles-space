@@ -1,16 +1,15 @@
 #!/usr/bin/env node
-// Times a magnetar's loops laid on the main thread as a checkout lays them, while Field Twist moves: a film that
-// moves the twist from 0 to 0.96 rad over 600 frames lays every shell again each frame (keyChanged in
-// sheet_marks.ts), four shells of the magnetar scene (Line Shells 4, the outermost ten star radii out) round a star
-// 0.284 deep (Star Surface 1.6). Five rounds after a warm-up; the median's microseconds a frame, and the
-// collections of the young heap while they ran (the engine collecting what the frames allocated), or, where
-// none ran, the heap the frames grew. A checkout whose star's caps go by the twisted field (updateStarLean)
-// has the same frames' refill of that lean timed after.
+// Times a magnetar's loops laid on the main thread as a checkout lays them, while Field Twist moves: a film moving the
+// twist from 0 to 0.96 rad over 600 frames lays every shell again each frame (keyChanged in sheet_marks.ts), four
+// shells of the magnetar scene (Line Shells 4, the outermost ten star radii out) round a star 0.284 deep (Star Surface
+// 1.6). Five rounds after a warm-up: the median's microseconds a frame, and the collections of the young heap while
+// they ran (what the frames allocated, collected), or, where none ran, the heap the frames grew. A checkout whose
+// star's caps go by the twisted field (updateStarLean) has the same frames' refill of that lean timed after.
 //
 //   node scripts/magnetosphere/lay_bench.mjs [<checkout>]     this checkout's, or another's (master's, before)
 //
-// A checkout from before the magnetosphere (layDipoleLoop of six numbers) lays the untwisted loop turned round
-// the axis, its points found by halving; one after fills the field from the table and traces each loop.
+// A checkout from before the magnetosphere (layDipoleLoop of six numbers) lays the untwisted loop turned round the
+// axis, its points found by halving; one after fills the field from the table and traces each loop.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -60,8 +59,7 @@ if (tabled) {
     for (let slot = 0; slot < 4; slot++) S.layDipoleLoop(rows, S.MARK_ROW_FIELD + slot, reaches[slot], depth, twist, 1.6)
   }
 }
-// A checkout whose star's heat goes by its twisted field refills the field's lean at the star's surface in the
-// same frames (updateStarLean: the star's own field from the table, then the lean at 129 cosines)
+// updateStarLean: the star's own field from the table, then its lean at 129 cosines
 let refill = null
 if (tabled && typeof m.magnetosphere.updateStarLean === 'function') {
   const M = m.magnetosphere
@@ -69,8 +67,8 @@ if (tabled && typeof m.magnetosphere.updateStarLean === 'function') {
   const lean = m.star_surface.createStarLean()
   refill = twist => M.updateStarLean(lean, table, depth, twist)
 }
-// The film's twists, and its frames in a function of their own: the module's own code runs once, in the
-// engine's interpreter, which makes a box of every number it works out, as no frame of the page does
+// The frames sit in a function of their own: module code runs once, in the engine's interpreter, which boxes every
+// number it works out, as no frame of the page does
 const twists = Float64Array.from({ length: 600 }, (_, f) => end * (f + 1) / 600)
 function film () {
   for (let f = 0; f < 600; f++) lay(twists[f])

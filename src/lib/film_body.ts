@@ -1,24 +1,17 @@
-// A film's solid body in the space round the main hole (the shape "body"): a regular solid, its faces cut
-// into small triangles, that falls into the hole from rest, every point of it on its own radial line, drawn
-// lit and in depth over the frame as the camera would see it.
-//
-// Its fall is the radial geodesic of a Schwarzschild hole from rest at each point's own radius. Points nearer
-// the hole run ahead, so the solid lengthens toward it, and each keeps its own line through the middle, so it
-// narrows across: the tide, from the fall alone. What the camera sees of it is three things more, each the
-// physics and each a knob that is 1 at the real thing:
-// - Time: a point is seen where it was when the light now reaching the camera left it, by the camera's own
-//   clock: its Schwarzschild time plus the light's way out. So the fall slows as it nears the horizon and
-//   never seems to cross it; the body freezes against it, flattened onto it (pace: r_s / c a second).
-// - The bending of light: every point is seen along the ray that comes from it to the camera, round the near
-//   side of the hole (its picture, pulled out round the shadow's edge) and round the far side (the second,
-//   thin picture on the other side of the hole), the orbit (du/dphi)^2 = 1/b^2 - u^2 + u^3 solved exactly,
-//   as the Ray Traced lens solves it (lens).
-// - The shift of its light: the climb out of the well and the Doppler of a fall away from the camera,
-//   g = sqrt(1 - r_s / r) / (gamma (1 - v cos psi)), its brightness as g^4, the blue lost before the red
-//   (redshift).
-//
-// Lengths in the space round the hole are in the hole's radii, which on the frame is the shadow's: b_c =
-// CRITICAL_IMPACT r_s. The physics runs in r_s.
+// A film's solid body round the main hole (the shape "body"): a regular solid, its faces cut into small triangles, that
+// falls into it from rest, drawn lit and in depth over the frame as the camera would see it.
+// - Fall: each point on its own radial line, the Schwarzschild geodesic from rest at its own radius. Nearer points run
+//   ahead, so the solid lengthens toward the hole and narrows across: the tide, from the fall alone.
+// - Time (pace, r_s / c a second): a point is seen where it was when the light now reaching the camera left it, by the
+//   camera's own clock (its Schwarzschild time plus the light's way out). So the body never seems to cross the horizon:
+//   it freezes and flattens onto it.
+// - Bending (lens, 1 the real thing): every point is seen along the rays round the near side of the hole (its picture,
+//   pulled out round the shadow's edge) and round the far side (the second, thin picture across the hole), the orbit
+//   (du/dphi)^2 = 1/b^2 - u^2 + u^3 solved exactly, as the Ray Traced lens does.
+// - Shift (redshift, 1 the real thing): the climb out of the well and the Doppler of a fall away from the camera, g =
+//   sqrt(1 - r_s / r) / (gamma (1 - v cos psi)), brightness g^4, the blue lost before the red.
+// Lengths round the hole are in the hole's radii, on the frame the shadow's: b_c = CRITICAL_IMPACT r_s. The physics
+// runs in r_s.
 import type { CompositeSettings } from './particle_renderer'
 import { carlsonRF } from './quadrature'
 import { CRITICAL_IMPACT, PHOTON_SPHERE } from './units'
@@ -27,12 +20,10 @@ import { sheetAroundSeen, type GridSettings } from './space_grid'
 export const BODY_SHAPES = ['tetrahedron', 'cube', 'octahedron', 'dodecahedron', 'icosahedron'] as const
 export type BodyShape = typeof BODY_SHAPES[number]
 
-// What a body is read from: its solid, where its middle starts (x, y as a sheet place's, z up off the hole's
-// equator, in the hole's radii), how far its corners reach from its middle, the degrees it is turned about its
-// own three directions (across the fall, along it, up), the r_s / c its fall runs through in one second of
-// the film by the camera's clock, how many pieces each edge of a face's triangles is cut into, how far its
-// pictures are bent by the hole (0 straight, 1 the real bending) and how far its light is shifted (0 none,
-// 1 the real shift)
+// A body: its solid; its middle at the start (x, y as a sheet place's, z up off the hole's equator, in the hole's
+// radii); reach, middle to corner; spin, degrees about its own three directions (across the fall, along it, up); pace,
+// the r_s / c its fall runs through in one second of film, by the camera's clock; pieces per edge of a face's triangle;
+// lens (0 straight, 1 real bending); redshift (0 none, 1 real shift)
 export interface BodyGraphic {
   body: BodyShape
   middle: readonly [number, number, number]
@@ -52,8 +43,8 @@ type Composite = Pick<CompositeSettings, 'cameraZoom' | 'zoomX' | 'zoomY' | 'sha
 export const R_S_PER_RADIUS = CRITICAL_IMPACT
 const CRITICAL = CRITICAL_IMPACT
 
-// The light: from above, the left and the camera's side, as the sheet is seen (x right, y away, z up); the
-// share every face keeps in the dark, and the share it takes facing the light
+// Key light from above, left and the camera's side (x right, y away, z up, as the sheet is seen); every face's share in
+// the dark, and the share it gains facing the light
 const LIGHT = (() => {
   const way = [-0.45, -0.55, 0.7]
   const size = Math.hypot(...way)
@@ -61,12 +52,11 @@ const LIGHT = (() => {
 })()
 const AMBIENT = 0.24
 const DIFFUSE = 0.76
-// The width in pixels of the stroke a piece's own colour spreads past its edge with, so neighbouring pieces
-// show no seam between them: half of it a side, past a pixel's half diagonal (0.71), so a pixel on a shared
-// edge is covered whole at any slope. At 0.6 the black behind showed through every edge, a faint lattice of
-// the pieces on each face of a 1080p render (films/falling_cube, 13.12.2026)
+// Width, pixels, of the stroke in a piece's own colour past its edge, hiding the seams: half of it, a side, passes a
+// pixel's half diagonal (0.71), so a shared edge's pixel is covered whole at any slope. At 0.6 the black shows through
+// as a lattice
 const SEAM = 1.5
-// The pieces' edges at most: a face's triangles cut finer than this cost frame time for no curve that shows
+// Finer cuts than this cost frame time for no curve that shows
 export const MAX_PIECES = 10
 
 const PHI = (1 + Math.sqrt(5)) / 2
@@ -95,8 +85,7 @@ const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2
 const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const unit = (a: number[]) => { const size = Math.hypot(a[0], a[1], a[2]) || 1; return a.map(value => value / size) }
 
-// The faces of a convex solid round the middle: each the loop of its corners, the way the clock does not go
-// seen from outside
+// Faces of a convex solid round the origin, each a loop of corners counterclockwise seen from outside
 function faces (points: number[][]): number[][] {
   const found = new Map<string, number[]>()
   const count = points.length
@@ -139,16 +128,16 @@ const turned = ([x, y, z]: number[], [a, b, c]: readonly [number, number, number
 interface Mesh {
   // Where each point starts, in the space round the hole (hole radii), three numbers a point
   rest: Float64Array
-  // Its radius there, in r_s
+  // Each point's start radius, r_s
   from: Float64Array
-  // For each point, TIMES samples of the camera's time it is seen at, from the start of its fall (r_s / c),
-  // and of ln(r - 1) then (r in r_s), from rest down to r = 1 + NEAREST_SEEN
+  // TIMES samples a point: the camera's time it is seen at (r_s / c, from its fall's start), and ln(r - 1) then (r in
+  // r_s), from rest to r = 1 + NEAREST_SEEN
   seenAt: Float64Array
   seenLog: Float64Array
   // Three points a piece
   pieces: Uint32Array
-  // Where each point is now (hole radii) and its radius (r_s), the share of its light's frequency that
-  // reaches the camera (g), and where its two pictures are seen on the frame, with how far (-1: not seen)
+  // Each point now: place (hole radii), radius (r_s), g (the share of its light's frequency that reaches the camera),
+  // and its two pictures on the frame as x, y, depth (depth -1: not seen)
   now: Float64Array
   radius: Float64Array
   shift: Float64Array
@@ -160,15 +149,14 @@ interface Mesh {
   light: Float64Array
 }
 
-// The samples of the camera's time a point is seen at, and the nearest to the horizon they reach, in r_s: a
-// point seen nearer is frozen against it, its light shifted to nothing
+// Time samples a point, and the nearest above the horizon they reach (r_s): nearer, a point is frozen against it, its
+// light shifted to nothing
 const TIMES = 64
 const NEAREST_SEEN = 1e-4
 
-// The camera's time (r_s / c) at which a point falling from rest at r0 (r_s) is seen passing each radius of
-// `radii` (falling), from the start of its fall: its Schwarzschild time, integrated in the fall's angle e
-// (dt / de = 2 r0^1.5 cos^2 e E / (1 - 1 / (r0 cos^2 e)), smooth up to the horizon), plus the light's way out,
-// less r0's (r* = r + ln(r - 1))
+// Into `out`, the camera's time (r_s / c, from the fall's start) at which a point fallen from rest at r0 (r_s) is seen
+// at each of the descending `radii`: Schwarzschild time, integrated in the fall's angle e (dt / de = 2 r0^1.5 cos^2 e E
+// / (1 - 1 / (r0 cos^2 e)), smooth up to the horizon), plus the light's way out, less r0's (r* = r + ln(r - 1))
 export function seenTimes (r0: number, radii: ArrayLike<number>, out: Float64Array, offset: number) {
   const energy = Math.sqrt(1 - 1 / r0)
   const scale = 2 * Math.pow(r0, 1.5) * energy
@@ -181,8 +169,8 @@ export function seenTimes (r0: number, radii: ArrayLike<number>, out: Float64Arr
   let e = 0
   for (let k = 0; k < radii.length; k++) {
     const next = Math.acos(Math.sqrt(Math.min(radii[k] / r0, 1)))
-    // Simpson over the step in 8 pieces: the radii are spaced evenly in ln(r - 1), so each step holds a like
-    // share of the rate's growth near the horizon
+    // 8 Simpson pieces a step do: radii even in ln(r - 1) give each step a like share of the rate's growth near the
+    // horizon
     const pieces = 8
     const width = (next - e) / pieces
     let sum = rate(e) + rate(next)
@@ -200,7 +188,6 @@ export function seenRadii (r0: number) {
   return Array.from({ length: TIMES }, (_, k) => 1 + Math.exp(first + (last - first) * k / (TIMES - 1)))
 }
 
-// A body's mesh, made once
 const meshes = new WeakMap<BodyGraphic, Mesh>()
 function meshOf (body: BodyGraphic): Mesh {
   const made = meshes.get(body)
@@ -221,7 +208,6 @@ function meshOf (body: BodyGraphic): Mesh {
       const a = middle
       const b = own[loop[side]]
       const c = own[loop[(side + 1) % loop.length]]
-      // The triangle cut into cut^2 pieces along its sides
       const first = points.length
       const index = (i: number, j: number) => first + (i * (2 * cut + 3 - i)) / 2 + j
       for (let i = 0; i <= cut; i++) {
@@ -270,9 +256,8 @@ function meshOf (body: BodyGraphic): Mesh {
   return mesh
 }
 
-// The radius (r_s) a point of the mesh is seen at, `time` (r_s / c of the camera's time) into its fall: its
-// samples' ln(r - 1), between the two it falls between (the time grows as -ln(r - 1) near the horizon, so the
-// line between them follows it); past the last sample it is frozen there
+// Radius (r_s) a mesh point is seen at, `time` (camera's, r_s / c) into its fall: linear in ln(r - 1) between samples,
+// as the time grows as -ln(r - 1) near the horizon; past the last it stays frozen
 function seenRadius (mesh: Mesh, point: number, time: number) {
   const at = mesh.seenAt
   const base = point * TIMES
@@ -291,8 +276,8 @@ function seenRadius (mesh: Mesh, point: number, time: number) {
 
 // ---- The bending of light: the orbit of a ray in r_s, u = 1 / r, (du/dphi)^2 = F(u) = 1/b^2 - u^2 + u^3
 
-// The roots u1 < 0 < u2 <= u3 of F for a ray that turns back (b above CRITICAL), written as lens_trace.ts writes
-// them, so none is the small difference of two large numbers; u2 is the ray's nearest approach
+// Roots u1 < 0 < u2 <= u3 of F for a turning ray (b above CRITICAL), as lens_trace.ts writes them: none a small
+// difference of large numbers. u2 is the nearest approach
 const roots = [0, 0, 0]
 function rootsOf (b: number) {
   const angle = 2 * Math.asin(Math.min(CRITICAL / b, 1))
@@ -302,8 +287,8 @@ function rootsOf (b: number) {
   roots[2] = 1 - roots[0] - roots[1]
   gap = 2 / Math.sqrt(3) * Math.sin(Math.PI / 3 - angle / 3)
 }
-// Radians a turning ray (roots set) sweeps between u and its nearest approach u2, in Carlson's form as
-// traceSweep writes it: the gap u3 - u2 from the roots' angle, not as a difference
+// Radians a turning ray sweeps between u and its nearest approach u2, after rootsOf: Carlson's form, as traceSweep
+// writes it, with the gap u3 - u2 from the roots' angle, not as a difference
 let gap = 0
 function tail (u: number) {
   const [u1, u2] = roots
@@ -312,8 +297,8 @@ function tail (u: number) {
   const spread = u2 - u1
   return 2 * Math.sqrt(left) * carlsonRF((u - u1) * gap, spread * gap, (gap + left) * spread)
 }
-// A ray that falls in has no root of F on its way, but comes close to one by the photon sphere as b nears the
-// critical: adaptive Simpson, its tolerance radians, and the depth it may halve to
+// A ray falling in meets no root of F but comes close to one by the photon sphere as b nears critical: adaptive
+// Simpson, its tolerance (radians) and halving depth
 const FALL_TOLERANCE = 1e-7
 const FALL_DEPTH = 24
 let inverse = 0
@@ -346,7 +331,7 @@ function sweepOut (b: number, from: number, u: number) {
   rootsOf(b)
   return tail(from) + tail(u)
 }
-// Rounds of bisection for a ray's b: each halves its error, and 40 hold it to a trillionth of its range
+// Bisection rounds for a ray's b: 40 hold it to a trillionth of its range
 const ROUNDS = 40
 // What a ray of impact parameter b sweeps from the camera (u = from) to u: on its way in (IN) or past its
 // nearest approach and back out (OUT)
@@ -355,7 +340,7 @@ const OUT = 1
 function sweepOf (way: number, b: number, from: number, u: number) {
   return way === IN ? sweepIn(b, from, u) : sweepOut(b, from, u)
 }
-// The b between low and high whose ray sweeps `sweep`, the sweep below it at low and above it at high
+// The b between low and high whose ray sweeps `sweep`; low's ray sweeps less, high's more
 function bisect (way: number, low: number, high: number, from: number, u: number, sweep: number) {
   for (let round = 0; round < ROUNDS; round++) {
     const middle = (low + high) / 2
@@ -364,14 +349,13 @@ function bisect (way: number, low: number, high: number, from: number, u: number
   }
   return (low + high) / 2
 }
-// The impact parameter of the ray that leaves the camera (u = from) and reaches u after sweeping `sweep`
-// radians round the hole, or -1 when none does (u not inside the camera's distance, or the ray would wind
-// round more often than a picture can be told apart)
+// b of the ray from the camera (u = from) that reaches u after `sweep` radians round the hole; -1 when none does (u not
+// inside the camera's distance, or more windings than a picture tells apart)
 function rayTo (from: number, u: number, sweep: number) {
   if (!(u > from * 1.0001)) return -1
   if (u <= 1 / PHOTON_SPHERE) {
-    // Outside the photon sphere: rays up to `reach` come at u on their way in, sweeping more the wider they
-    // aim; past their nearest approach, rays between the critical one and `reach` come at it on their way out
+    // Outside the photon sphere: rays up to `reach` pass u going in, sweeping more the wider they aim; those between
+    // the critical b and `reach` pass it again going out
     const reach = 1 / (u * Math.sqrt(1 - u)) * (1 - 1e-12)
     if (sweep <= sweepIn(reach, from, u)) return bisect(IN, 0, reach, from, u, sweep)
     const tightest = CRITICAL * (1 + 1e-9)
@@ -384,12 +368,11 @@ function rayTo (from: number, u: number, sweep: number) {
   return bisect(IN, 0, tightest, from, u, sweep)
 }
 
-// Shades a piece's colour is drawn in: its key light in LIT steps, its light's shift in SHIFTED steps; each
-// pair one string, made once for a body as it is first needed. Each step is under one 8-bit level of the
-// brightest channel, so a face whose pieces' light or shift lie across a step shows no seam: the key light
-// moves DIFFUSE / LIT of white a step, the shift's g^4 about 4 / SHIFTED of it near g = 1. At 32 steps each
-// a cube's face showed a diagonal seam where its two halves fell either side of a step, and the shift's
-// fall to the rim ran in bands up to an eighth of the light apart (films/falling_cube, 13.12.2026)
+// A piece's colour strings: key light in LIT steps, its light's shift in SHIFTED, each pair made once a body, when
+// first needed. A step is under one 8-bit level of the brightest channel (the key light moves DIFFUSE / LIT of white a
+// step, the shift's g^4 about 4 / SHIFTED near g = 1), so no seam shows where a face's pieces straddle a step. At 32
+// steps a cube's face shows a diagonal seam, and the shift's fall to the rim runs in bands up to an eighth of the light
+// apart
 const LIT = 256
 const SHIFTED = 1024
 const shadesOf = new WeakMap<BodyGraphic, string[]>()
@@ -408,7 +391,7 @@ function colourOf (body: BodyGraphic, light: number, shift: number) {
   const green = parseInt(body.color.slice(3, 5), 16)
   const blue = parseInt(body.color.slice(5, 7), 16)
   const shade = AMBIENT + DIFFUSE * lit / LIT
-  // Its brightness as g^4, the bluer channels dimming faster as its spectrum slides to the red
+  // Brightness g^4, the bluer channels dimming faster as the spectrum slides red
   const g = shifted / SHIFTED
   const power = 4 * body.redshift
   const colour = `rgb(${Math.round(red * shade * Math.pow(g, power))},${Math.round(green * shade * Math.pow(g, power * 1.25))},${Math.round(blue * shade * Math.pow(g, power * 1.5))})`
@@ -416,8 +399,8 @@ function colourOf (body: BodyGraphic, light: number, shift: number) {
   return colour
 }
 
-// A body seen through a fade is drawn whole on a layer of its own, then laid over the frame at the fade's
-// alpha, so its seams and its pieces do not show through one another
+// A faded body is drawn whole on its own layer, then laid over at the fade's alpha, so its pieces and seams do not show
+// through one another
 let layer: OffscreenCanvas | HTMLCanvasElement | null = null
 function layerOf (width: number, height: number) {
   if (!layer || layer.width !== width || layer.height !== height) {
@@ -429,8 +412,7 @@ function layerOf (width: number, height: number) {
 const seenPoint = { x: 0, y: 0, depth: 0 }
 const camera = [0, 0, 0]
 
-// Where the sheet's camera stands in the space round the hole (hole radii), from its pose: the point its
-// pose takes to the camera's own middle
+// The sheet's camera in the space round the hole (hole radii): the point its pose takes to the camera-space origin
 function cameraOf (sheet: GridSettings) {
   const p = sheet.pose
   const unit = sheet.throat / (sheet.wellWidth > 0 ? sheet.wellWidth : 1)
@@ -475,7 +457,6 @@ export function drawBody (ctx: CanvasRenderingContext2D, body: BodyGraphic, time
   const cy = camera[1]
   const cz = camera[2]
   const cameraAway = Math.hypot(cx, cy, cz)
-  // The camera's u (r_s), and the way from it to the hole's middle
   const uc = 1 / (cameraAway * R_S_PER_RADIUS)
   const hx = -cx / cameraAway
   const hy = -cy / cameraAway
@@ -490,7 +471,6 @@ export function drawBody (ctx: CanvasRenderingContext2D, body: BodyGraphic, time
     now[3 * point] = x
     now[3 * point + 1] = y
     now[3 * point + 2] = z
-    // Its light's shift: the climb out of the well and the Doppler of its fall, away from the camera's way
     const away = Math.hypot(x, y, z)
     const tx = cx - x
     const ty = cy - y
@@ -500,15 +480,13 @@ export function drawBody (ctx: CanvasRenderingContext2D, body: BodyGraphic, time
     const r0 = from[point]
     const speed = Math.sqrt(Math.max((1 / r - 1 / r0) / (1 - 1 / r0), 0))
     shift[point] = Math.sqrt(Math.max(1 - 1 / r, 0)) * Math.sqrt(1 - speed * speed) / (1 - speed * cosine)
-    // Where its light is seen. Straight: where the camera sees the point. Bent: the rays that reach it from
-    // the camera, round the near side (its picture) and round the far side (the second picture)
     seen[3 * point + 2] = -1
     seen2[3 * point + 2] = -1
     const straight = sheetAroundSeen(sheet, x, y, z, seenPoint)
     if (straight) onFrame(seen, 3 * point, composite, pixel)
     if (body.lens <= 0 || !straight) continue
-    // The plane of the camera, the hole and the point: the way toward the hole and, square to it, toward the
-    // point; the point's angle round the hole from the camera
+    // The camera-hole-point plane: h toward the hole, w square to it toward the point; angle, the point's round the
+    // hole from the camera
     const along = (x - cx) * hx + (y - cy) * hy + (z - cz) * hz
     let wx = x - cx - along * hx
     let wy = y - cy - along * hy
@@ -536,8 +514,7 @@ export function drawBody (ctx: CanvasRenderingContext2D, body: BodyGraphic, time
       const qz = cz + (cosine2 * hz + sign * sine * wz) * cameraAway
       if (!sheetAroundSeen(sheet, qx, qy, qz, seenPoint)) continue
       onFrame(into, 3 * point, composite, pixel)
-      // Its depth stays the point's own, for the order of drawing; the picture's place goes from the straight
-      // line to the bent one as `lens` goes to 1
+      // Depth stays the point's own, for the drawing order; the place goes from straight to bent as `lens` goes to 1
       into[3 * point + 2] = straightDepth
       if (image === 0) {
         seen[3 * point] = straightX + (seen[3 * point] - straightX) * body.lens
@@ -545,10 +522,9 @@ export function drawBody (ctx: CanvasRenderingContext2D, body: BodyGraphic, time
       }
     }
   }
-  // The pieces still to be seen, each with its depth, its light and the turn of its corners on the frame. The
-  // pieces' corners go round the way the clock does not, seen from outside, and the fall keeps that, so the
-  // nearest piece, which faces the camera, gives the turn every piece facing the camera has; the second
-  // picture is a mirror's, and its nearest piece gives its own
+  // Pieces to be seen, with depth, light and the turn of their corners on the frame. Corners go counterclockwise seen
+  // from outside, and the fall keeps that, so the nearest piece, which faces the camera, gives the turn of every facing
+  // piece; the mirrored second picture's nearest gives its own
   const faded = ctx.globalAlpha < 1
   const target = faded ? layerOf(ctx.canvas.width, ctx.canvas.height).getContext('2d') as CanvasRenderingContext2D : ctx
   if (faded) target.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)

@@ -1,20 +1,19 @@
-// The camera going down into the hole (falling_camera.ts) read off the settings alone, with no scene and no frame: how
-// deep its view goes, where the dark begins, and whether anything but the dark stands in its frame. The hand on the scene
-// (particle_canvas.tsx), the descent's panel and the film's check of a descent's pace (film_descent.ts) go by it
+// The descent camera (falling_camera.ts) read off the settings alone, with no scene or frame: how deep its view goes,
+// where the dark begins, whether anything but dark is in frame. Used by the hand on the scene (particle_canvas.tsx),
+// the descent's panel and the film's check of a descent's pace (film_descent.ts)
 import { cameraPose, POSE_SLOTS } from './camera_pose'
 import { createFallLaid, layFallView, type FallCamera, type FallPlace } from './falling_camera'
 import { fallSpunEnd } from './falling_spin'
 import type { SimulationSettings } from './simulation_presets'
 import { DEGREE } from './units'
 
-/** The settings a descent's view is read off */
 export type DescentSettings = FallPlace & Pick<SimulationSettings,
   'cameraYaw' | 'cameraPitch' | 'cameraRoll' | 'cameraLookYaw' | 'cameraLookPitch' | 'blackHoleSpin' | 'spinTilt' | 'spinAxis'>
 
-/** Whether the camera goes down into the hole: what layFall asks of the settings */
+/** The same test as layFall's */
 export const isDescending = (state: Pick<SimulationSettings, 'cameraFall' | 'blackHoleSize'>) => state.cameraFall > 0 && state.blackHoleSize > 0
 
-/** The falling camera of some settings, laid as the scene lays it (layFall): `lay` is false where it has no view */
+/** Laid as the scene lays it (layFall). lay: false where there is no view */
 export function createDescentCamera () {
   const laid = { ...createFallLaid(), turn: new Float64Array(9) }
   const pose = new Float64Array(POSE_SLOTS)
@@ -22,7 +21,7 @@ export function createDescentCamera () {
   return {
     laid,
     camera,
-    // The turn alone is asked for, so the point the camera circles is none
+    // Only the turn is wanted, so no point is circled
     lay (state: DescentSettings) {
       camera.roll = state.cameraRoll * DEGREE
       camera.lookYaw = state.cameraLookYaw * DEGREE
@@ -46,7 +45,7 @@ export function createDescentCamera () {
 }
 
 const own = createDescentCamera()
-// The settings with another look or distance, for a question asked of them
+// Scratch copy of the settings, with another look or distance
 const asked = {} as { -readonly [Key in keyof DescentSettings]: DescentSettings[Key] }
 const ASKED_KEYS = [
   'cameraFall', 'cameraFallFree', 'cameraFallLook', 'cameraFallTurn', 'cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraLookYaw', 'cameraLookPitch',
@@ -57,8 +56,8 @@ function ask (state: DescentSettings) {
 }
 
 /**
- * Where a descent's view ends, in Schwarzschild radii, and nothing but black is drawn from there down: hovering, where
- * nothing stands still; falling, the second horizon, and the middle of a hole that does not spin
+ * In r_s, nothing but black is drawn from there down: hovering, where nothing stands still; falling, the second
+ * horizon, or the middle of a still hole
  */
 export function descentEnd (state: DescentSettings, free = state.cameraFallFree > 0.5) {
   if (state.blackHoleSpin <= 0) return free ? 0 : 1
@@ -73,21 +72,21 @@ export function descentEnd (state: DescentSettings, free = state.cameraFallFree 
   return fallSpunEnd(state.blackHoleSpin, camera.spinToward / Math.hypot(camera.spinRight, camera.spinUp, camera.spinToward), free)
 }
 
-// The nearest a hand brings the camera to that end: hovering, the sky is a tenth of a degree across there, a pixel or two of
-// the frame, a point; falling, to the second horizon, whose light a card's floats hold no nearer; to the middle of a still
-// hole, a hundredth, where the picture stopped changing long before
+// Nearest a hand comes to that end, r_s. Hovering, the sky there is 0.1 degree across, a pixel or two; falling to the
+// second horizon, a card's floats hold its light no nearer; to a still hole's middle, the picture stopped changing long
+// before
 const HOVERS_FROM_END = 1e-7
 const FALLS_FROM_END = 0.002
 const FALLS_FROM_MIDDLE = 0.01
 export const descentLeast = (end: number, free: boolean) => end + (!free ? HOVERS_FROM_END : end > 0 ? FALLS_FROM_END : FALLS_FROM_MIDDLE)
 
-// What is left to the end from which the sky over a hovering camera, 13 degrees across there, closes to its point
+// r_s left to the end from which a hovering camera's sky, 13 degrees across there, closes to its point
 const CLOSES_FROM = 0.002
 
 /**
- * How far down a descent is, on a scale its picture changes evenly along: the logarithm of what is left to the end. Far away
- * the dark grows as 1 / r, and near the horizon the sky over a hovering camera closes as the root of what is left, which its
- * logarithm would follow for ever: from CLOSES_FROM it goes by that root, at the pace it came with, to nothing
+ * Depth on a scale the picture changes evenly along: ln of what is left to the end (far away the dark grows as 1 / r).
+ * Near the horizon a hovering camera's sky closes as sqrt(left), which ln would follow for ever, so from CLOSES_FROM it
+ * goes by that root, at the same pace, to nothing
  */
 export function descentDepth (distance: number, end: number) {
   const left = Math.max(distance - end, 0)

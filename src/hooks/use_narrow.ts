@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-// Below this width a panel is a sheet along the bottom of the screen: Tailwind's md
+// Below Tailwind's md a panel is a sheet along the bottom
 export const NARROW = '(max-width: 767px)'
 
 export function useNarrow () {

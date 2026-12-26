@@ -1,18 +1,16 @@
-// The quasinormal modes of a Kerr black hole by Leaver's continued fractions (Leaver 1985, Proc. R. Soc. A
-// 402, 285; the form of Berti, Cardoso and Starinets 2009, section 4): the Teukolsky equation of spin weight
-// s = -2 separates into an angular and a radial equation, each a three-term recurrence whose series converges
-// only where its continued fraction vanishes. The angular fraction gives the separation constant A for a
-// frequency; the radial one, with that A, vanishes at a quasinormal frequency. Both are solved here together
-// by Newton's method, the spin stepped up from 0 so that each spin starts from the last one's mode.
+// Kerr quasinormal modes by Leaver's continued fractions (Leaver 1985, Proc. R. Soc. A 402, 285, in the form of Berti,
+// Cardoso and Starinets 2009, section 4): Teukolsky's equation of spin weight s = -2 separates into angular and radial
+// three-term recurrences, whose series converge only where their continued fraction vanishes. The angular one gives the
+// separation constant A for a frequency; the radial one, with that A, vanishes at a quasinormal frequency. Both are
+// solved together by Newton's method, the spin stepped up from 0, each from the last one's mode.
 //
-// Leaver's units are 2M = 1: his a is a/M over 2 and his omega is 2 M omega. What this module hands out is in
-// the hole's mass: M omega, with e^{-i omega t}, so a mode that rings down has a negative imaginary part.
+// Leaver's units are 2M = 1: his a is a/M over 2, his omega 2 M omega. Handed out: M omega with e^{-i omega t}, so a
+// ringing-down mode has a negative imaginary part.
 //
-// Berti's published tables of these modes are https://centra.tecnico.ulisboa.pt/grit/Webpagecodes/l2.tar.gz
-// (n1l2m2.dat: a / M, M omega's two parts, A's two parts, every 0.0001 of spin up to 0.9999). They agree with
-// this solver to 1e-9 up to spin 0.9 and part from it past 0.95, the more the lower m, where this one gives
-// the same digits at 4 000 to 60 000 terms: a law takes a table only where it holds against this (SOLVED in
-// scripts/laws/ringing.mjs).
+// Berti's tables, https://centra.tecnico.ulisboa.pt/grit/Webpagecodes/l2.tar.gz (n1l2m2.dat: a / M, M omega's two
+// parts, A's two parts, every 0.0001 of spin up to 0.9999), agree with this solver to 1e-9 up to spin 0.9 and part from
+// it past 0.95, more the lower m, where this one gives the same digits at 4 000 to 60 000 terms: a law takes a table
+// only where it holds against this (SOLVED in scripts/laws/ringing.mjs).
 
 // A complex number is a pair [re, im]
 const add = (a, b) => [a[0] + b[0], a[1] + b[1]]
@@ -27,17 +25,17 @@ const I = [0, 1]
 const re = x => [x, 0]
 
 /**
- * The continued fraction beta_0 - alpha_0 gamma_1 / (beta_1 - alpha_1 gamma_2 / (beta_2 - ...)) of a three-term
- * recurrence, its terms given as functions of n, cut after `terms`: zero at the recurrence's minimal solution.
- * Its `inversion`-th inversion (Leaver 1985, eq. 14), beta_N - alpha_{N-1} gamma_N / (beta_{N-1} - ... alpha_0
- * gamma_1 / beta_0) - alpha_N gamma_{N+1} / (beta_{N+1} - ...), has the same roots, the N-th of them the one Newton's
- * method finds steadily: the N-th eigenvalue above the lowest.
+ * Continued fraction beta_0 - alpha_0 gamma_1 / (beta_1 - alpha_1 gamma_2 / (beta_2 - ...)) of a three-term recurrence,
+ * terms as functions of n, cut after `terms`: zero at the minimal solution. Its `inversion`-th inversion (Leaver 1985,
+ * eq. 14), beta_N - alpha_{N-1} gamma_N / (beta_{N-1} - ... alpha_0 gamma_1 / beta_0) - alpha_N gamma_{N+1} /
+ * (beta_{N+1} - ...), has the same roots, and Newton's method finds the N-th steadily: the N-th eigenvalue above the
+ * lowest.
  */
 function fraction (alpha, beta, gamma, terms, inversion = 0) {
   let tail = beta(terms)
   for (let n = terms - 1; n > inversion; n--) tail = sub(beta(n), div(mul(alpha(n), gamma(n + 1)), tail))
   if (inversion === 0) return sub(beta(0), div(mul(alpha(0), gamma(1)), tail))
-  // The part above N, alpha_N gamma_{N+1} / (beta_{N+1} - ...), and the finite part below it, from beta_0 up
+  // The part above N and the finite part below it, from beta_0 up
   const above = div(mul(alpha(inversion), gamma(inversion + 1)), tail)
   let below = beta(0)
   for (let n = 1; n <= inversion; n++) below = sub(beta(n), div(mul(alpha(n - 1), gamma(n)), below))
@@ -45,9 +43,8 @@ function fraction (alpha, beta, gamma, terms, inversion = 0) {
 }
 
 /**
- * The angular fraction of Leaver's eq. 21: zero when A is the separation constant of spin weight s, m and c = a
- * omega. Harmonic l is the (l - l_min)-th eigenvalue above the lowest, l_min = max(|m|, |s|), and is found steadily
- * on that inversion of the fraction.
+ * Angular fraction (Leaver's eq. 21): zero when A is the separation constant of s, m and c = a omega. Harmonic l is the
+ * (l - l_min)-th eigenvalue above the lowest, l_min = max(|m|, |s|), found steadily on that inversion.
  */
 function angular (A, c, s, m, terms, inversion = 0) {
   const { alpha, beta, gamma } = angularTerms(A, c, s, m)
@@ -55,8 +52,8 @@ function angular (A, c, s, m, terms, inversion = 0) {
 }
 
 /**
- * The terms of the angular recurrence (Leaver's eq. 20 and 21), alpha_n a_{n+1} + beta_n a_n + gamma_n a_{n-1} = 0,
- * whose minimal solution a_n makes S(u) = e^{c u} (1 + u)^{|m - s| / 2} (1 - u)^{|m + s| / 2} sum a_n (1 + u)^n.
+ * Angular recurrence (Leaver's eq. 20 and 21) alpha_n a_{n+1} + beta_n a_n + gamma_n a_{n-1} = 0, whose minimal
+ * solution a_n makes S(u) = e^{c u} (1 + u)^{|m - s| / 2} (1 - u)^{|m + s| / 2} sum a_n (1 + u)^n.
  */
 export function angularTerms (A, c, s, m) {
   const k1 = Math.abs(m - s) / 2
@@ -70,16 +67,15 @@ export function angularTerms (A, c, s, m) {
   return { alpha, beta, gamma }
 }
 
-/** The radial fraction of Leaver's eq. 25 and 26, in his units (2M = 1): zero at a quasinormal frequency w. */
+/** Radial fraction (Leaver's eq. 25 and 26), 2M = 1: zero at a quasinormal frequency w. */
 function radial (w, A, a, s, m, terms) {
   const { alpha, beta, gamma } = radialTerms(w, A, a, s, m)
   return fraction(alpha, beta, gamma, terms)
 }
 
 /**
- * The terms of the radial recurrence (Leaver's eq. 25 and 26, 2M = 1), whose minimal solution a_n makes
- * R(r) = e^{i w r} (r - r_-)^{-1 - s + i w + i sigma} (r - r_+)^{-s - i sigma} sum a_n ((r - r_+) / (r - r_-))^n,
- * sigma = (w r_+ - a m) / b.
+ * Radial recurrence (Leaver's eq. 25 and 26, 2M = 1), whose minimal solution a_n makes R(r) = e^{i w r} (r - r_-)^{-1 -
+ * s + i w + i sigma} (r - r_+)^{-s - i sigma} sum a_n ((r - r_+) / (r - r_-))^n, sigma = (w r_+ - a m) / b.
  */
 export function radialTerms (w, A, a, s, m) {
   const b = Math.sqrt(1 - 4 * a * a)
@@ -113,8 +109,8 @@ function newton (f, start, tolerance = 1e-13, steps = 60) {
 }
 
 /**
- * The separation constant A of spin weight s, harmonic l and m at c = a omega (in either unit: the product is
- * the same), from a guess; the fraction's terms grow with |c|.
+ * Separation constant A of s, l, m at c = a omega (the same in either unit), from a guess; the fraction's terms grow
+ * with |c|.
  */
 export function separation (c, s, l, m, guess, terms = 60) {
   const inversion = l - Math.max(Math.abs(m), Math.abs(s))
@@ -123,15 +119,14 @@ export function separation (c, s, l, m, guess, terms = 60) {
 }
 
 /**
- * The fundamental quasinormal mode (n = 0) of spin weight s = -2, harmonic l and m, of a hole of spin `spin`
- * (a / M), from a guess of M omega and of A: { omega: [re, im] in M omega, A }. `terms` cuts the radial fraction.
+ * Fundamental mode (n = 0), s = -2, of harmonic l, m at spin `spin` (a / M), from a guess of M omega and A: { omega:
+ * [re, im] in M omega, A }. `terms` cuts the radial fraction.
  */
 export function kerrMode (spin, l, m, guess, terms = 4000) {
   const s = -2
   const a = spin / 2
   let A = guess.A
   const residual = w => {
-    // Leaver's omega is 2 M omega; c = a omega is the same in both units
     A = separation(mul(re(a), w), s, l, m, A)
     return radial(w, A, a, s, m, terms)
   }
@@ -140,9 +135,9 @@ export function kerrMode (spin, l, m, guess, terms = 4000) {
   return { omega: scale(w, 0.5), A }
 }
 
-// The fundamental mode of a hole without spin for each l, M omega, from which a spin's modes are followed up:
-// Leaver's values (1985, Table 1; Berti, Cardoso and Starinets' n1l<l>m0.dat at a = 0) to seven digits, which
-// Newton's method then solves to the fraction's own precision
+// M omega of the spinless hole's fundamental mode per l, where a spin's modes are followed up from: Leaver 1985, Table
+// 1 (n1l<l>m0.dat of Berti, Cardoso and Starinets at a = 0), to seven digits; Newton's method solves them to the
+// fraction's precision
 const STILL_MODES = {
   2: [0.3736717, -0.0889623],
   3: [0.5994433, -0.0927030],
@@ -151,9 +146,8 @@ const STILL_MODES = {
 }
 
 /**
- * The fundamental mode of harmonic l and the given m at each spin of `spins`, which rise from 0, each started
- * from the modes before it: Schwarzschild's at spin 0 (STILL_MODES, A = l (l + 1) - 2), then the line through
- * the last two carried on to the next spin, which keeps Newton's method on this mode where the spin's step is long.
+ * Fundamental mode of l, m at each of `spins` (rising from 0): the first from STILL_MODES and A = l (l + 1) - 2, then
+ * each from the line through the last two, which keeps Newton's method on this mode where the spin's step is long.
  */
 export function kerrModes (spins, l = 2, m = 2, terms = 4000) {
   const still = STILL_MODES[l]

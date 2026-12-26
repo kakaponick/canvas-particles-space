@@ -1,13 +1,13 @@
-// The fourth dimension, clip 1 of films/fourth_dimension/fourth_dimension.json: the ladder of dimensions. A point is pulled into
-// a line, a square and a cube, each pull a new direction; the fourth pull has no direction left and goes
-// inward, a cube inside a cube, and the hypercube then turns through its fourth direction.
-// The narration sets the pace: input.lines holds the seconds each line is spoken for and input.cues the
-// second a word falls at (films/fourth_dimension/voice.mjs writes both), and say() marks where a line starts.
+// Clip 1 of films/fourth_dimension/fourth_dimension.json, the ladder of dimensions: a point pulled into a line, a
+// square and a cube, each pull a new direction; the fourth, with no direction left, goes inward (a cube inside a cube),
+// and the hypercube turns through its fourth direction.
+// The narration sets the pace: input.lines holds each line's spoken seconds, input.cues the second a word falls at
+// (films/fourth_dimension/voice.mjs writes both), and say() marks where a line starts.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/fourth_dimension/clips/01_ladder.js out.jpg - --input films/voice/fourth_dimension_lines.json
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, input */
 const lines = input.lines ?? {}
 const cues = input.cues ?? {}
-// Without the narration's lengths a line takes what its words would at 155 a minute
+// Without the narration's lengths: each guess is the line's words at 155 a minute
 const say = (name, guess) => { mark('say:' + name); return lines[name] ?? guess }
 const long = (name, guess) => lines[name] ?? guess
 const heard = (name, word, guess) => cues[name]?.[word] ?? guess
@@ -52,8 +52,8 @@ set({ fade: 1, letterbox: 0.11, vignette: 0.4, filmGrain: 0.04 })
 const ASPECT = 9 / 16
 const YAW = 0.52
 const PITCH = 0.34
-// A point of space on the frame, as an oblique drawing sees it: x to the right, y up, z away to the upper right.
-// `size` is one unit of space as a share of the frame's short side
+// Oblique projection of a point of space: x right, y up, z away to the upper right. `size`: one unit of space as a
+// share of the frame's short side
 const flat = (centre, size) => ([x, y, z]) => {
   const across = x * Math.cos(YAW) + z * Math.sin(YAW)
   const away = z * Math.cos(YAW) - x * Math.sin(YAW)
@@ -69,7 +69,6 @@ const origin = axes([0, 0, 0])
 
 shot('three directions', () => {
   meanwhile(() => { to({ fade: 0 }, 3) })
-  // A slow drift round the stream of particles while the question is asked
   meanwhile(() => { to({ cameraYaw: 24 }, 15) })
   wait(1.2)
   const start = now()
@@ -92,7 +91,7 @@ shot('three directions', () => {
 
 shot('a fourth?', () => {
   const spoken = say('fourth', 6.4)
-  // A fourth arrow that finds no place to point: it swings round the three and settles nowhere
+  // The fourth arrow finds no place to point, so it never settles
   const swing = s => 0.7 + 1.7 * s + 0.9 * Math.sin(2.3 * s)
   draw(stroke([origin, ['tipX', 'tipY']], W, {
     arrow: 'end',
@@ -107,16 +106,16 @@ shot('a fourth?', () => {
 // ---- the ladder ----
 
 const cube = flat([0.58, 0.5], 0.3)
-// How small the copy of the cube stands inside it, and what that makes of the fourth direction's perspective
+// The inner cube's size, and the perspective along the fourth direction that shrinks the far cube to it
 const INNER = 0.42
 const DEEP = 1 / INNER - 1
-// A corner while the figure is built: its sides pulled out this far, the copy shrunk this far
+// A corner during the build
 const built = ([x, y, z, w], [alongX, alongY, alongZ, copy]) => {
   const scale = w ? copy : 1
   return cube([(x * alongX - 0.5) * scale, (y * alongY - 0.5) * scale, (z * alongZ - 0.5) * scale])
 }
-// A corner of the finished hypercube turned by an angle from x toward the fourth direction, seen in perspective
-// along that direction: at 0 it is the built figure, at half a turn the inner cube is the outer one
+// A finished corner rotated by angle in the x-w plane, in perspective along w: 0 is the built figure, half a turn swaps
+// the inner and outer cubes
 const turned = ([x, y, z, w], angle) => {
   const across = (x - 0.5) * Math.cos(angle) - (w - 0.5) * Math.sin(angle)
   const deep = (x - 0.5) * Math.sin(angle) + (w - 0.5) * Math.cos(angle)
@@ -127,12 +126,12 @@ const STAGES = [[0, 0, 0, 1], [1, 0, 0, 1], [1, 1, 0, 1], [1, 1, 1, 1], [1, 1, 1
 const COLORS = [X, Y, Z, W]
 const corners = []
 for (let index = 0; index < 16; index++) corners.push([index & 1, (index >> 1) & 1, (index >> 2) & 1, (index >> 3) & 1])
-// The pull a corner is made by: the last direction it is moved along, none for the first point
+// The pull that makes a corner (-1: the first point)
 const madeBy = corner => corner.lastIndexOf(1)
 
 shot('a point', () => {
   const start = now()
-  // The seconds of the whole ladder, laid out first: every edge is drawn once and moves along them
+  // The whole ladder's seconds are laid out first: each edge is drawn once and moves through them
   let second = start
   const beat = (name, guess, rest) => { const from = second; second += long(name, guess) + rest; return from }
   const point = beat('point', 3.2, 0.7)
@@ -151,14 +150,14 @@ shot('a point', () => {
     { at: solid + 0.15, over: 1.5 },
     { at: inward + heard('inward', 'place', 2.9), over: 2.6 }
   ]
-  // The field of particles says what each step adds. In a point nothing can move, and the field goes dark;
-  // along a line everything runs one way, across the frame; the cube has depth, and the camera looks into it
+  // The field shows what each step adds: a point, nothing moves and it goes dark; a line, all runs one way, across the
+  // frame; a cube has depth, the camera looks into it
   at(point + 0.3, () => { to({ baseSpeed: 0 }, 1.6) })
   at(pulls[0].at, () => { to({ baseSpeed: 0.053, cameraYaw: 90, cameraPitch: 0 }, 1.6) })
   at(pulls[1].at, () => { to({ cameraYaw: 62, cameraPitch: 32 }, 1.6) })
   at(pulls[2].at, () => { to({ cameraYaw: 28, cameraPitch: 14, baseSpeed: 0.036 }, 1.6) })
   const born = corner => madeBy(corner) < 0 ? point + 0.3 : pulls[madeBy(corner)].at
-  // The way of one coordinate of a corner through the pulls that come after it is made
+  // A corner's keys for one coordinate, from its birth through the later pulls
   const path = (corner, part) => {
     const keys = madeBy(corner) < 0 ? [[born(corner), built(corner, STAGES[0])[part]]] : []
     for (let pull = Math.max(0, madeBy(corner)); pull < pulls.length; pull++) {
@@ -169,12 +168,12 @@ shot('a point', () => {
   }
   const spin = (ends - start) + 0.2
   const length = end - start
-  // The turn: once round through the fourth direction, starting and ending at rest
+  // Once round through the fourth direction, from rest to rest
   const angle = s => {
     const share = Math.min(1, Math.max(0, (s - spin) / (length - spin)))
     return 2 * Math.PI * share * share * (3 - 2 * share)
   }
-  // After the build a corner follows the turn, so its shapes are two: keyed while built, baked while turning
+  // Two shapes a corner: keyed while built, baked while turning
   const turnAt = start + spin
   const place = corner => ({
     building: { x: path(corner, 0), y: path(corner, 1) },
@@ -197,7 +196,7 @@ shot('a point', () => {
       const building = { ax: a.building.x, ay: a.building.y, bx: b.building.x, by: b.building.y }
       const turning = { ax: a.turning.x, ay: a.turning.y, bx: b.turning.x, by: b.turning.y }
       const first = Math.max(born(from), born(to))
-      // The fourth direction is drawn twice: a wide soft line under the line itself
+      // A glow under the fourth direction's edges
       const looks = way === 3 ? [{ width: 0.016, opacity: 0.22 }, { width: 0.0052 }] : [{}]
       for (const look of looks) {
         at(first, () => { draw(stroke(points, COLORS[way], { ...look, fade: 0, values: building }), turnAt - now()) })
@@ -206,7 +205,6 @@ shot('a point', () => {
     }
   })
 
-  // The count of dimensions beside the figure, and the name of what stands there
   const counted = [[point, 0], [pulls[0].at + 0.9, 1, 'hold'], [pulls[1].at + 0.9, 2, 'hold'], [pulls[2].at + 0.9, 3, 'hold'], [pulls[3].at + 1.6, 4, 'hold']]
   caption('*{#{count:0}}D', length, { at: [0.2, 0.44], size: 0.17, font: 'unbounded', accent: INK, values: { count: counted }, fade: 0.6 })
   const names = [['a point', point, pulls[0].at + 0.5], ['a line', pulls[0].at + 1, pulls[1].at + 0.5], ['a square', pulls[1].at + 1, pulls[2].at + 0.5],
@@ -248,14 +246,13 @@ shot('the rule', () => {
 shot('every direction is taken', () => {
   const start = now()
   const spoken = say('taken', 7.4)
-  // The cage of space behind the cube: its lines run along the three directions there are
+  // The lattice behind the cube: its lines run along the three directions there are
   meanwhile(() => { to({ gridLattice: 0.32 }, 3) })
   const corner = [-0.5, -0.5, -0.5]
   const ways = [['up', [0, 1.25, 0], Y, 2.9], ['sideways', [1.25, 0, 0], X, 3.6], ['forward', [0, 0, 1.25], Z, 4.4]]
-  // The camera whips so that the stream of particles runs the way each word says: up the frame, across it,
-  // and straight at the viewer
+  // The camera whips so the particle stream runs as each word says: up the frame, across it, straight at the viewer
   const views = { up: { cameraYaw: 0, cameraPitch: 80 }, sideways: { cameraYaw: 90, cameraPitch: 0 }, forward: { cameraYaw: 0, cameraPitch: 0 } }
-  // A voice that says the three words close together leaves a whip less than its 0.7 s: it takes what there is
+  // Words said close together leave a whip less than its 0.7 s: it takes what there is
   const whips = ways.map(([word, , , guess]) => [word, start + heard('taken', word, guess) - 0.35])
   whips.forEach(([word, second], index) => {
     const room = index + 1 < whips.length ? whips[index + 1][1] - second : 0.7
@@ -266,7 +263,7 @@ shot('every direction is taken', () => {
       draw(stroke([cube(corner), cube(corner.map((part, index) => part + way[index]))], color, { arrow: 'end', width: 0.009, draw: 0.35, fade: 0.35 }), 1.5)
     })
   }
-  // The fourth arrow again, looking for a way out of the cube from its middle
+  // The fourth arrow again, seeking a way out from the cube's middle
   const middle = cube([0, 0, 0])
   const from = heard('taken', 'every', 5.2)
   const swing = s => 2.4 + 2.1 * s + 0.8 * Math.sin(2.6 * s)
@@ -296,7 +293,7 @@ shot('a hypercube', () => {
   const spoken = say('hypercube', 4.8)
   at(start + heard('hypercube', 'red', 2.6), () => {
     const till = start + spoken + 0.6
-    // The label points at the middle of one red edge, between a corner of the cube and the same corner of its copy
+    // The middle of one red edge, from a cube corner to the copy's same corner
     const edge = cube([0.5, 0.5, 0.5].map(part => part * (1 + INNER) / 2))
     draw(stroke([[0.855, 0.3], [edge[0] + 0.012, edge[1] - 0.012]], W, { arrow: 'end', width: 0.004, draw: 0.4 }), till - now())
     caption('*{W}  the fourth dimension', till - now(), { at: [0.87, 0.25], size: 0.03, font: 'unbounded', accent: W, width: 0.22 })

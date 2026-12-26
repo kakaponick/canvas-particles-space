@@ -1,6 +1,6 @@
-// One film drawn several times over with a few of its settings changed, on one sheet: the sweep that picks a value.
-// Every variant is a film of its own (its warm-up, its field grown from the film's seed), so a look that grows is
-// grown for each, where a track that steps a knob would grow one step's field out of the last.
+// One film drawn on one sheet once per variant of a few settings: the sweep that picks a value. Each variant is a film
+// of its own (warm-up, field grown from the film's seed), so a look that grows is grown for each, where a track that
+// steps a knob would grow one step's field out of the last.
 import { breathe, checkCancelled, createFilmPlayer, createSheet, exclusively, framesAt, progress, sheetLayout, MAX_SHEET_FRAMES, type PreviewOptions } from './film_render'
 import { fail } from './agent_values'
 import { isObject, planFilm } from './film'
@@ -9,12 +9,11 @@ import { noteIn, type PlanNote } from './plan_notes'
 
 export const MAX_VARIANTS = 12
 const FRAMES_PER_BREATH = 24
-// What a variant changes beside the film's settings: where they start from, and the field's seed
+// Film keys, not settings, that a variant may change
 const FILM_KEYS = ['preset', 'seed']
 
 export interface VariantsOptions { variants?: unknown }
 
-// A variant's name on the sheet and in its lines: what it changes
 const nameOf = (patch: Record<string, unknown>) => {
   const words = Object.entries(patch).map(([key, value]) => `${key} ${typeof value === 'string' ? value : JSON.stringify(value)}`)
   return words.length > 0 ? words.join(', ') : 'as written'
@@ -44,8 +43,7 @@ function readVariants (film: unknown, variants: unknown) {
   return read
 }
 
-// Draws the film once for each variant, a row of the sheet to a variant where several seconds are asked for (`at`;
-// the film's middle when left out)
+// With several seconds in `at` (the film's middle when left out), a row of the sheet is a variant
 export async function previewVariants (film: unknown, variants: unknown, options: PreviewOptions) {
   if (options.still) fail('A still is one frame of one film; leave out "still" to draw variants')
   const read = readVariants(film, variants)
@@ -62,7 +60,6 @@ export async function previewVariants (film: unknown, variants: unknown, options
     const tiles: TileNumbers[] = []
     const names: string[] = []
     const crowded: string[] = []
-    // The first variant's frames, which the others are told against
     const firsts: TileCells[] = []
     for (const [row, { name, plan }] of read.entries()) {
       const player = await createFilmPlayer(plan, tileWidth / plan.width, options.images, last)
@@ -109,7 +106,6 @@ export async function previewVariants (film: unknown, variants: unknown, options
   })
 }
 
-// What every variant's plan says is said once, and the rest under the variant it is of
 function notesOf (read: { name: string, plan: { notes: PlanNote[] } }[]) {
   const everywhere = (told: PlanNote) => read.every(({ plan }) => plan.notes.some(other => other.message === told.message))
   return read.flatMap(({ name, plan }, index) => plan.notes.flatMap(told =>

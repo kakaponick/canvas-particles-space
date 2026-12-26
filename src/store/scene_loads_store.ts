@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
-// What the scene has asked for the first time a setting showed it and is still waiting for (particle_canvas.tsx).
-// Written when a wait starts or ends, never per frame
+// What the scene asked for when a setting first showed it and is still waiting for (particle_canvas.tsx). Written when
+// a wait starts or ends, never per frame
 interface SceneLoadsState {
   // What it loads (a planet's map, a magnetosphere's table, the merger's tables, a shape's places), each by the
   // words the page shows it under (scene_waits.tsx), counted, so two asks of one kind end with the second
@@ -13,7 +13,6 @@ interface SceneLoadsState {
 
 export const useSceneLoadsStore = create<SceneLoadsState>()(() => ({ loads: {}, preparing: 0 }))
 
-/** Whether the scene waits for anything a setting asked for */
 export const sceneWaits = ({ loads, preparing }: SceneLoadsState) => preparing > 0 || Object.keys(loads).length > 0
 
 // Starts a wait under `what`; the function it gives ends it, once however often it is called

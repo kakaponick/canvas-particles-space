@@ -1,47 +1,49 @@
-// The time a piece of the field's loop in space takes (stepSpace, step_space.ts), a block of its text that
-// step_space.ts joins where it stands, so the step's text is the one the loop would hold whole: the piece of the
-// far camera's time, its own time and its time s in it, found from its clock where it starts and where its move is
-// halfway, and with them a spinning hole's turn of the piece, read with the clock. It reads the loop's own names
-// (the holes' list, where the particle stands and what it keeps, the push that opens the piece, the constants a
-// spinning hole opened it with) and the laws' clocks (step_laws.ts, step_kerr.ts, step_pair.ts), and leaves the
-// loop piece, span, spanS, the clock and each spinning hole's turn of the piece for each frame of it (middle).
-// `own` writes the round of a body inside the floor of a hole of a pair that moves or spins (E67, E66), in that
-// hole's own frame, which the floor's loop runs (step_space_pair.ts): the pair's metric is not read, so its clock is
-// the frame's alone, Kerr's round a spinning hole with the constants the floor's loop opened the piece with (ownHeld),
-// its turn the piece's one (middle[0]); without it the text is the round of every other body, which holds none of the
-// frame's
+// The time a piece of stepSpace's loop in space takes, a block of its text that step_space.ts joins where it stands, so
+// the step's text is the one the loop would hold whole: the piece of the far camera's time, its own time and its time s
+// in it, from its clock where it starts and where its move is halfway, and with them a spinning hole's turn of the
+// piece, read with the clock.
+// - Reads the loop's own names and the laws' clocks (step_laws.ts, step_kerr.ts, step_pair.ts).
+// - Leaves the loop piece, span, spanS, the clock and each spinning hole's turn of the piece for each frame of it
+//   (middle).
+// - `own` writes the round of a body inside the floor of a hole of a pair that moves or spins, in that hole's own
+//   frame, which the floor's loop runs (step_space_pair.ts): the pair's metric is not read, so its clock is the frame's
+//   alone, Kerr's round a spinning hole with the constants the floor's loop opened the piece with (ownHeld), its turn
+//   the piece's one (middle[0]). Without it the text is the round of every other body, which holds none of the frame's.
 const spaceClockGlsl = (own: boolean) => `      // The piece it takes, of the far camera's time, and its own time and its time s in it. Its own clock
-      // runs at a pace of the far camera's (ownClock, round a spinning hole kerrClock; at Far Clock's share)
-      // and s at 1 / sPace of its own, and both change along the piece. The first round reads them where the piece
-      // starts, whose pace of s bounds it: the most s its own motion allows (pieceSpan), over that pace. While Far
-      // Clock slows the clock the pace's slope along s is read from there to where the move is halfway, and the far
-      // time is taken in s as the pace falls along it, an exponential of the far time (ownSpan: the tortoise radius's
-      // law, along which a fall nears a horizon evenly); the last round reads it again at the middle of the far
-      // time, where the turn is read with it. Read at the middle of the move alone, the pace ended a fall from rest
-      // within 0.3 of a frame of the geodesic's far camera only while the room bounded each piece, ten for each
-      // e-fold of the room a fall crossed; so taken, no room bounds a fall into a still hole (E35, 11.12.2026). Where
-      // the pace quickens along s (a climb out of the well) the piece is held to the far time of its most s (farSpan).
-      // In a moving hole's own frame (E67) its clock there is read where its move there is halfway, and the far
-      // camera's time is gamma (dt' + beta . dx' / c) of that frame's (ownPace).
-      // Where no clock changes (Far Clock 0) the move's middle is read once for a spinning hole's turn, and twice
-      // while Relativity changes s's pace. A middle is taken no nearer a hole that does not spin than the sphere that
-      // takes what reaches it, inside which its clock stops.
-      // A spinning hole's turn of the piece is its rate where the clock is read times the piece's s there, a turn
-      // for each frame of the far camera's: the turn's rate and the far camera's time both grow as 1 / Delta toward
-      // the horizon, and read at one place they leave the turn a far camera sees, radians of its own second, as
-      // smooth as nature has it: a / r_+ at the horizon whatever the body's constants. Summed from the piece's two
-      // ends beside a clock read at its middle, the two rules' errors added, a quarter of the square of the share of
-      // its room a piece crossed, and only the turn's speed bounded by the room hid it: a step of the past round 0.9
-      // took up to 175 rounds so (590 round 0.998) and ended 0.020 of its room from where finer pieces end it
-      // (scripts/laws/birth.mjs, "Near a lone spinning hole")
+      // runs at a pace of the far camera's (ownClock, round a spinning hole kerrClock; at Far Clock's share) and s at 1
+      // / sPace of its own, and both change along the piece.
+      // - The first round reads them where the piece starts, whose pace of s bounds it: the most s its own motion
+      //   allows (pieceSpan), over that pace.
+      // - While Far Clock slows the clock the pace's slope along s is read from there to where the move is halfway, and
+      //   the far time is taken in s as the pace falls along it, an exponential of the far time (ownSpan: the tortoise
+      //   radius's law, along which a fall nears a horizon evenly); the last round reads it again at the middle of the
+      //   far time, where the turn is read with it. So taken, no room bounds a fall into a still hole. Read at the
+      //   middle of the move alone, the pace ended a fall from rest within 0.3 of a frame of the geodesic's far camera
+      //   only while the room bounded each piece, ten for each e-fold of the room a fall crossed.
+      // - Where the pace quickens along s (a climb out of the well) the piece is held to the far time of its most s
+      //   (farSpan).
+      // - In a moving hole's own frame its clock there is read where its move there is halfway, and the far camera's
+      //   time is gamma (dt' + beta . dx' / c) of that frame's (ownPace).
+      // - Where no clock changes (Far Clock 0) the move's middle is read once for a spinning hole's turn, and twice
+      //   while Relativity changes s's pace.
+      // - A middle is taken no nearer a hole that does not spin than the sphere that takes what reaches it, inside
+      //   which its clock stops.
+      // - A spinning hole's turn of the piece is its rate where the clock is read times the piece's s there, a turn for
+      //   each frame of the far camera's. The turn's rate and the far camera's time both grow as 1 / Delta toward the
+      //   horizon, and read at one place they leave the turn a far camera sees, radians of its own second, as smooth as
+      //   nature has it: a / r_+ at the horizon whatever the body's constants. Summed from the piece's two ends beside
+      //   a clock read at its middle, the two rules' errors add, a quarter of the square of the share of its room a
+      //   piece crossed, which only bounding the turn's speed by the room hides: a step of the past round 0.9 took up
+      //   to 175 rounds so (590 round 0.998) and ended 0.020 of its room from where finer pieces end it
+      //   (scripts/laws/birth.mjs, "Near a lone spinning hole").
       float piece = left;
       float guess = 0.0;
       vec2 clock = vec2(1.0);
       bool spun = ${own ? 'ownOpened' : 'opened[0] || opened[1]'};
       int rounds = s_gravityFarClock > 0.0 || (s_gravityRelativity > 0.0 && spun) ? 2 : (spun ? 1 : 0);
       float middle[2] = float[2](0.0, 0.0);
-      // Whether it keeps its speed in McVittie's comoving frame round a lone still hole: a body space carries, not one
-      // the hole's static frame holds (E61)
+      // It keeps its speed in McVittie's comoving frame round a lone still hole: a body space carries, not one the
+      // hole's static frame holds
       bool comoved = pushed < 0.0;
       // The pace of s against the far camera's time where the piece starts, its slope along s, and the most s
       float start = 1.0;
@@ -102,8 +104,8 @@ ${own ? '' : `        for (int h = 0; h < holes; h++) {
 ` : ''}        // That frame's clock (comovingClock), at any distance, as space carries it at any distance
         if (s_gravityFarClock > 0.0 && comoved) clock.x = mix(1.0, comovingClock(comoving(there - centres[0]), normalize(there - centres[0]), moving, light), s_gravityFarClock);
         else if (s_gravityFarClock > 0.0 && !byMain && !bySecond && light > 0.0) clock.x = mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_gravityFarClock);
-        // Where both pull, the exact pair's clock is its metric's; elsewhere each hole's clock counts the slowing
-        // its speed alone gives (ownClock, kerrClock), which is one, and it is taken once (E13b)
+        // Where both pull, the exact pair's clock is its metric's; elsewhere each hole's clock counts the slowing its
+        // speed alone gives (ownClock, kerrClock), which is one, and it is taken once
 ${own ? '' : '#if STEP_PAIR\n'}        else if (s_gravityFarClock > 0.0 && byMain && bySecond && light > 0.0) clock.x = ${own ? '' : `paired ? mix(1.0, pairClock(there, moving,
           pairAt(turn, left - (guess > 0.0 ? 0.5 * piece : 0.0)), pairSizes, light, holes), s_gravityFarClock) :
           `}clock.x / mix(1.0, inversesqrt(1.0 + dot(${own ? 'motion, motion' : 'moving, moving'}) / (light * light)), s_gravityFarClock);
@@ -116,7 +118,7 @@ ${own ? '' : `#else
           if (inertial && nearest < 1.0e17) {
             // Its own motion by its room along the radius and its width any way; a spinning hole's turn, taken whole as
             // a turn, by its distance (pieceSpan); under Inertia below 1 the drag's error as the pull changes along the
-            // piece, the pull falling by Pull Falloff's powers and Relativity's two more (dragSpan, E64)
+            // piece, the pull falling by Pull Falloff's powers and Relativity's two more (dragSpan)
             most = pieceSpan(kept, length(force + openForce), toward, room, wide, nearest, turnSpeed, 1.0);
             if (s_gravityInertia < 1.0) {
               vec2 dragged = dragOf(orbiting, swirlRate);

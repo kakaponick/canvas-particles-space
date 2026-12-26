@@ -1,14 +1,13 @@
-// The viewer's tilt of a phone, from the browser's device orientation, for the film mode's parallax: where
-// the eye has moved to beside the screen, x to the right and y up, -1..1 at TILT_FULL degrees. The tilt is
-// measured from where the phone has rested lately (a rest that follows it over REST_SECONDS), so a phone held
-// at any angle, upright or flat, in either orientation, starts level and a held tilt settles back. It is the
-// turn between that rest and now, taken as one rotation (quaternions), so no angle of the phone's own (its
-// Euler angles, which jump as an upright phone passes the vertical) reaches it. Desktop browsers send no
-// orientation, and nothing is read until the first event.
+// Phone tilt from the device orientation, for film mode's parallax: where the eye has moved beside the screen, x right,
+// y up, -1..1 at TILT_FULL degrees.
+// - measured from a rest that follows the phone over REST_SECONDS, so any hold, upright or flat, starts level and a
+//   held tilt settles back
+// - the turn from rest to now as one quaternion rotation: the phone's Euler angles jump as an upright phone passes the
+//   vertical
+// - desktop browsers send no orientation: nothing is read until the first event
 import type { ViewerTilt } from './scene'
 
-// Degrees of turn that reach the fullest tilt, the seconds the rest takes to follow the phone, and the
-// seconds the tilt itself is smoothed over against the sensor's tremor
+// Degrees to full tilt; seconds the rest takes to follow the phone; seconds of smoothing against the sensor's tremor
 const TILT_FULL = 20
 const REST_SECONDS = 4
 const SMOOTH_SECONDS = 0.08
@@ -50,10 +49,7 @@ function toward (p: Quaternion, q: Quaternion, share: number): Quaternion {
 
 const screenAngle = () => (screen.orientation?.angle ?? (typeof window.orientation === 'number' ? window.orientation : 0)) * RADIAN
 
-/**
- * Starts reading the phone's tilt and hands it to `onTilt` as it changes; the returned function stops it.
- * Nothing is handed while the browser sends no orientation.
- */
+/** Hands the phone's tilt to `onTilt` as it changes; returns the stop */
 export function watchDeviceTilt (onTilt: (tilt: ViewerTilt) => void): () => void {
   let rest: Quaternion | null = null
   let last = 0
@@ -106,8 +102,8 @@ export function watchDeviceTilt (onTilt: (tilt: ViewerTilt) => void): () => void
 }
 
 /**
- * Asks for the phone's orientation where the browser wants a person's yes for it first (Safari on iOS), from
- * a click or a tap, which is the only time it may ask; elsewhere it does nothing.
+ * Asks permission for orientation where the browser needs it (Safari on iOS); call from a click or tap, the only time
+ * it may ask. Elsewhere a no-op
  */
 export function askDeviceTilt () {
   const ask = (window.DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> } | undefined)?.requestPermission

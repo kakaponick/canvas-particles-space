@@ -1,12 +1,12 @@
-// The last passes of a frame, which put the finished picture on the screen when it is not drawn there straight: drawn
-// finer than the screen (Render Scale), smoothed (Antialiasing), or both. screen_shaders.ts says what each works out.
-// With neither, `target` is the screen, no texture of this is made and no pass runs.
+// The frame's last passes, which put the picture on the screen when it is not drawn there straight: drawn finer than
+// the screen (Render Scale), smoothed (Antialiasing) or both; screen_shaders.ts says what each works out. With neither,
+// `target` is the screen, and no texture or pass of these exists.
 //
-// The picture is drawn into a texture of the screen's 8 bits, which its own finish has dithered already, so a frame
-// finer by nothing and not smoothed is the same bytes either way. Each texture is an array of one layer, on a unit whose
-// 2D texture none of these programs reads (ARRAY_UNITS). The programs start in the page's idle time (prepare) or
-// with the first frame that wants them; until the driver has them, and SMAA until its tables come (smaa_load.ts), the
-// picture is copied to the screen as the card scales one.
+// The picture is drawn into a texture of the screen's 8 bits, already dithered by its own finish, so a frame neither
+// finer nor smoothed is the same bytes either way. Each texture is an array of one layer, on a unit whose 2D texture
+// none of these programs reads (ARRAY_UNITS). The programs start in the page's idle time (prepare) or with the first
+// frame that wants them; until the driver has them, and SMAA until its tables come (smaa_load.ts), the card copies the
+// picture to the screen, scaled.
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
 import { getUniform, setUniform2f } from './gl_uniforms'
 import {

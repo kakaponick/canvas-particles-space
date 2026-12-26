@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// How a ringing hole bends light far from it: F9's far part (docs/physics_plan.md). Each l = 2 tone's mass
-// quadrupole, from its ratio of strain to shape Q (strain.mjs), and the bend it gives a ray that passes at an
-// impact parameter b, worked out two ways: along the ray through the tone's whole linear field, its near zone
-// and its wave, and by the closed form that field reduces to.
+// How a ringing hole bends light far from it: each l = 2 tone's mass quadrupole, from its strain-to-shape ratio Q
+// (strain.mjs), and its bend of a ray at impact parameter b, by the ray through the tone's whole linear field (near
+// zone and wave) and by the closed form that field reduces to.
 //
 //   node scripts/ringdown/bend.mjs          the far law's numbers: each tone's quadrupole at spins 0 to 0.998,
 //                                           its bend at 3 and 10 shadow radii and at the default Einstein ring
@@ -11,34 +10,33 @@
 //
 // M = 1, G = c = 1, signature (-+++), the field linear about flat space in harmonic gauge.
 //
-// 1. A tone's quadrupole. Far away a mass quadrupole I_ij(t) sends r h_ij = 2 d^2 I_ij^TT / dt^2 at the
-//    retarded time; in the sector e^{-i omega t}, h_+ - i h_x = h_ij mbar^i mbar^j, mbar = (e_theta - i e_phi)
-//    / sqrt 2. The STF tensor Y^{2m}_ij with Y_2m(n) = Y^{2m}_ij n^i n^j gives Y^{2m}_ij mbar^i mbar^j = c_2
-//    -2Y_2m, c_2 = sqrt(6) / 2 for every m (a rotation carries one m to the others). A tone whose horizon's
-//    shape is eps(n) = E_ij n^i n^j, E = S Y^{2m}, sends r h / M = Q S -2Y_2m (strain.mjs), so its
-//    quadrupole is I = kappa E, kappa = -Q / (2 c_2 omega^2), a complex number of M^3 for each tone and spin:
-//    the real field's is 2 Re(kappa E e^{-i omega t}) where its shape is 2 Re(E e^{-i omega t}).
-// 2. The bend along the ray. A null ray x = b + lambda k, t = t* + lambda turns by dk_a = (1/2) d_a int h_kk
-//    dlambda across it (a perpendicular to k), h_kk = h_munu k^mu k^nu the trace-reversed field's, which for
-//    a quadrupole outside its source is 2 D_i D_j [I_ij(t - r) / r] with D_i = d_i + k_i d_t
-//    (h^00 = 2 d_i d_j (I_ij / r), h^0i = -2 d_j (dI_ij / dt / r), h^ij = 2 d^2 I_ij / dt^2 / r): near zone and
-//    wave whole, no expansion in omega r. rayBend integrates it from the strike's front, where the field
-//    starts, out to a million b.
-// 3. The closed form. D_i = d_i(perpendicular) + k_i d/dlambda, and the parts along the ray are whole
-//    derivatives, which end where the field does: the bend is d_a d_b d_c of int I_bc(t* + lambda - r) / r
-//    dlambda = int I_bc(t* - tau) dtau / tau (lambda - r = -tau), whose b rides on its outgoing end alone, -2
-//    I_bc(t*) ln b. So the bend is a still quadrupole's at the time the ray passes the hole, whatever I does
-//    (Damour and Esposito-Farese 1998, gr-qc/9802019: the wave's own 1/r parts cancel along the ray), and the
-//    strike's front adds nothing that hangs on b. With T the trace-free part of I on the plane square to the
-//    ray and n the direction of b: the bend inward is 8 T_nn / b^3, across it 8 T_nt / b^3 toward t, against
-//    the hole's own 4 / b; its share of the hole's is 2 T_nn / b^2.
-// 4. An Einstein ring of a source far behind, seen from D, stands where the bend is b / D: the hole's own
-//    4 / b falls there as -1 / D, so the ring moves by half the share of the bend, db / b = T_nn / b^2.
+// 1. A tone's quadrupole. Far away a mass quadrupole I_ij(t) sends r h_ij = 2 d^2 I_ij^TT / dt^2 at the retarded time;
+//    in the sector e^{-i omega t}, h_+ - i h_x = h_ij mbar^i mbar^j, mbar = (e_theta - i e_phi) / sqrt 2. The STF
+//    tensor Y^{2m}_ij with Y_2m(n) = Y^{2m}_ij n^i n^j gives Y^{2m}_ij mbar^i mbar^j = c_2 -2Y_2m, c_2 = sqrt(6) / 2
+//    for every m (a rotation carries one m to the others). A tone whose horizon's shape is eps(n) = E_ij n^i n^j, E = S
+//    Y^{2m}, sends r h / M = Q S -2Y_2m (strain.mjs), so I = kappa E, kappa = -Q / (2 c_2 omega^2), complex, in M^3,
+//    for each tone and spin: the real field's is 2 Re(kappa E e^{-i omega t}) where its shape is 2 Re(E e^{-i omega
+//    t}).
+// 2. The bend along the ray. A null ray x = b + lambda k, t = t* + lambda turns by dk_a = (1/2) d_a int h_kk dlambda
+//    across it (a perpendicular to k), h_kk = h_munu k^mu k^nu the trace-reversed field's: for a quadrupole outside its
+//    source 2 D_i D_j [I_ij(t - r) / r] with D_i = d_i + k_i d_t (h^00 = 2 d_i d_j (I_ij / r), h^0i = -2 d_j (dI_ij /
+//    dt / r), h^ij = 2 d^2 I_ij / dt^2 / r), near zone and wave whole, no expansion in omega r. rayBend integrates it
+//    from the strike's front, where the field starts, out to a million b.
+// 3. The closed form. D_i = d_i(perpendicular) + k_i d/dlambda, and the parts along the ray are whole derivatives,
+//    which end where the field does: the bend is d_a d_b d_c of int I_bc(t* + lambda - r) / r dlambda = int I_bc(t* -
+//    tau) dtau / tau (lambda - r = -tau), whose b rides on its outgoing end alone, -2 I_bc(t*) ln b. So the bend is a
+//    still quadrupole's at the time the ray passes the hole, whatever I does (Damour and Esposito-Farese 1998,
+//    gr-qc/9802019: the wave's own 1/r parts cancel along the ray), and the strike's front adds nothing that hangs on
+//    b. With T the trace-free part of I on the plane square to the ray and n the direction of b: the bend inward is 8
+//    T_nn / b^3, across it 8 T_nt / b^3 toward t, against the hole's own 4 / b; its share of the hole's is 2 T_nn /
+//    b^2.
+// 4. An Einstein ring of a source far behind, seen from D, stands where the bend is b / D: the hole's own 4 / b falls
+//    there as -1 / D, so the ring moves by half the share of the bend, db / b = T_nn / b^2.
 //
-// What it leaves out (F9's remainder): the hole's own curvature along the ray, a share of order M / b of the
-// bend's change (0.1 at 3 shadow radii), the phase the strain takes over r* - r against flat space's
-// retarded time, and the whole of the light within some 3 shadow radii, where only the reconstructed metric
-// along the ray and the photon sphere's own orbits say how the shadow's edge wobbles.
+// Left out: the hole's own curvature along the ray, a share of order M / b of the bend's change (0.1 at 3 shadow
+// radii), the phase the strain takes over r* - r against flat space's retarded time, and all light within some 3 shadow
+// radii, where only the reconstructed metric along the ray and the photon sphere's own orbits say how the shadow's edge
+// wobbles.
 
 import process from 'node:process'
 import path from 'node:path'
@@ -60,7 +58,7 @@ export const C2 = Math.sqrt(6) / 2
 // The shadow's radius, the critical impact parameter, in M
 export const SHADOW = 3 * Math.sqrt(3)
 
-/** A tone's quadrupole over its horizon's shape, kappa = -Q / (2 c_2 omega^2), in M^3. */
+/** kappa, the quadrupole over the horizon's shape, in M^3 */
 export function toneQuadrupole (Q, omega) {
   return scale(div(Q, mul(omega, omega)), -1 / (2 * C2))
 }
@@ -83,14 +81,13 @@ export function harmonicTensor (m) {
   return m >= 0 ? t : t.map(v => scale(conj(v), k % 2 === 0 ? 1 : -1))
 }
 
-/** A complex tensor contracted with two complex vectors, a^i T_ij b^j. */
 export function contract (t, a, b) {
   let s = [0, 0]
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) s = add(s, mul(mul(a[i], t[3 * i + j]), b[j]))
   return s
 }
 
-/** A 3 x 3 tensor (nine numbers) turned by the rotation R (nine numbers, rows): R T R^T. */
+/** R T R^T; R is nine numbers by rows */
 export function turned (t, R) {
   const out = []
   for (let i = 0; i < 3; i++) {
@@ -104,8 +101,8 @@ export function turned (t, R) {
 }
 
 /**
- * The closed form: the bend of a ray along z passing at (bx, by), from a real quadrupole I (nine numbers) at
- * the time it passes. Returns [dk_x, dk_y], the turn of its direction, and the hole's own for scale.
+ * For a ray along z at (bx, by): { bend: [dk_x, dk_y], own }, the turn of its direction by the real quadrupole I (nine
+ * numbers) at the time it passes, and the hole's own turn for scale
  */
 export function farBend (I, bx, by) {
   const b = Math.hypot(bx, by)
@@ -139,7 +136,7 @@ function fieldAlong (quad, x, y, z, t) {
     4 * (kn(A2) / r + kn(A1) / (r * r)) + 2 * A2[8] / r
 }
 
-// Gauss and Legendre's 16 nodes and weights on [-1, 1]
+// 16-point Gauss-Legendre on [-1, 1]
 const GAUSS = (() => {
   const N = 16
   const x = []
@@ -162,10 +159,10 @@ const GAUSS = (() => {
   return { x, w }
 })()
 
-// int h_kk dlambda along the ray through (x, y), from the front (u = t0) to a million b. The ray's retarded
-// time is t* - tau, lambda = (b^2 - tau^2) / (2 tau), r = (b^2 + tau^2) / (2 tau), dlambda = r dtau / tau:
-// panels of a quarter in ln tau below tau = b, the outgoing leg, and of `panel` M above it, the incoming leg,
-// broken where the strike's rise ends, each with Gauss and Legendre's 16 nodes
+// int h_kk dlambda along the ray through (x, y), from the front (u = t0) to a million b. With tau, the retarded time
+// being t* - tau: lambda = (b^2 - tau^2) / (2 tau), r = (b^2 + tau^2) / (2 tau), dlambda = r dtau / tau. Panels of a
+// quarter in ln tau below tau = b (the outgoing leg) and of `panel` M above it (the incoming leg), broken where the
+// strike's rise ends
 function alongRay (quad, x, y, tStar, t0, { rise, panel }) {
   const b = Math.hypot(x, y)
   const c = tStar - t0
@@ -185,7 +182,6 @@ function alongRay (quad, x, y, tStar, t0, { rise, panel }) {
         const tau = logged ? Math.exp(v) : v
         const lambda = (b * b - tau * tau) / (2 * tau)
         const r = (b * b + tau * tau) / (2 * tau)
-        // dlambda = r dtau / tau = r d(ln tau)
         const jac = logged ? r : r / tau
         sum += GAUSS.w[i] * width / 2 * fieldAlong(quad, x, y, lambda, tStar + lambda) * jac
       }
@@ -194,7 +190,6 @@ function alongRay (quad, x, y, tStar, t0, { rise, panel }) {
   return sum
 }
 
-/** The bend along the ray, (1/2) grad of int h_kk across it, by a five-point difference. */
 export function rayBend (quad, bx, by, tStar, t0, { rise = 4, panel = 0.5 } = {}) {
   const b = Math.hypot(bx, by)
   const d = 1e-3 * b
@@ -206,9 +201,8 @@ export function rayBend (quad, bx, by, tStar, t0, { rise = 4, panel = 0.5 } = {}
 }
 
 /**
- * A real quadrupole 2 Re(kappa E e^{-i omega (t - t0)}) w(t - t0) for E (nine complex), started by w, a quintic
- * smooth step over `rise` M from t0 whose first two derivatives start at nought, so no shell of the field is
- * a delta. Hands back [I, I', I''] at u, or null before t0.
+ * 2 Re(kappa E e^{-i omega (t - t0)}) w(t - t0), E nine complex; w a quintic smoothstep over `rise` M from t0, its
+ * first two derivatives 0 at the start, so no shell of the field is a delta. Gives u => [I, I', I''], null before t0
  */
 export function struckQuadrupole (kappa, omega, E, t0, rise) {
   const KE = E.map(v => mul(kappa, v))
@@ -217,7 +211,6 @@ export function struckQuadrupole (kappa, omega, E, t0, rise) {
     if (s <= 0) return null
     const x = Math.min(s / rise, 1)
     const w = [x ** 3 * (10 - 15 * x + 6 * x * x), x < 1 ? 30 * x * x * (1 - x) ** 2 / rise : 0, x < 1 ? 60 * x * (1 - x) * (1 - 2 * x) / (rise * rise) : 0]
-    // e^{-i omega s} and its derivatives
     const e0 = [Math.exp(omega[1] * s) * Math.cos(omega[0] * s), -Math.exp(omega[1] * s) * Math.sin(omega[0] * s)]
     const mi = scale([omega[1], -omega[0]], 1)
     const e1 = mul(mi, e0)
@@ -234,13 +227,10 @@ export function struckQuadrupole (kappa, omega, E, t0, rise) {
   }
 }
 
-/** The same quadrupole at u, real, nine numbers. */
 export function quadrupoleAt (quad, u) {
   const p = quad(u)
   return p ? p[0] : new Array(9).fill(0)
 }
-
-// ---- The far law's numbers ----
 
 export async function tones (spins) {
   const { kerrModes } = await import('./leaver.mjs')
@@ -267,7 +257,6 @@ function rotation (tilt, turn) {
   return R
 }
 
-/** The closed form against the ray, for each tone at spins 0 and 0.9, at 3 and 10 shadow radii. */
 export function farAgainstRay (kappa, omega, m, b, { tilt = 0.7, turn = 0.4, angle = 0.9, after = b + 15 } = {}) {
   const E = turned(harmonicTensor(m), rotation(tilt, turn))
   const t0 = 0
@@ -283,8 +272,8 @@ export function farAgainstRay (kappa, omega, m, b, { tilt = 0.7, turn = 0.4, ang
 async function numbers () {
   const spins = [0, 0.6, 0.9, 0.998]
   const all = await tones(spins)
-  // The default scene's camera, 28.87 r_s = 57.74 M out, its Einstein ring 3.3419 seen shadow radii
-  // (lens_trace.ts's ringRatio, measured at HEAD), the shadow 85.22 px on a 1080p frame
+  // The default scene's camera, 28.87 r_s = 57.74 M out; its Einstein ring, 3.3419 seen shadow radii (lens_trace.ts's
+  // ringRatio); the shadow 85.22 px on a 1080p frame
   const D = 2 * 28.867513459481284
   const f = 1 - 2 / D
   const shadowSine = SHADOW * Math.sqrt(f) / D

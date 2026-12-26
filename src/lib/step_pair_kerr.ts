@@ -1,11 +1,12 @@
-// A hole's own still field, Kerr's, which the field of two holes is laid of where either spins or moves
-// (the second hole's file of docs/scene.md, "The field of two holes"): Kerr's metric in Boyer and Lindquist's coordinates, r the
-// distance from the hole and theta the angle from its axis, as the step's Kerr law has it (step_kerr.ts), its space
-// (Sigma / Delta) n n + (Sigma / r^2)(1 - n n) + (Sigma + r_s r) / (Sigma r^4) m m, m = a x r n with a Kerr's a along
-// the axis (chi r_s / 2), its lapse squared F = 1 - r_s r / Sigma and its turn of space, the shift -c r_s m / (Sigma
-// r); at no spin Schwarzschild's. step_pair_boost.ts boosts it to the hole's velocity and lays the two together;
-// pairSolve is the space of two solved.
-// pair_metric.ts writes it again for the laws, and scripts/mirrors/rows.mjs holds the two together.
+// A hole's own still field, of which the field of two holes is laid where either spins or moves (docs/scene.md's second
+// hole file, "The field of two holes"): Kerr's metric in Boyer and Lindquist's coordinates, r from the hole, theta from
+// its axis, as step_kerr.ts has it; Schwarzschild's at no spin.
+// - Space (Sigma / Delta) n n + (Sigma / r^2)(1 - n n) + (Sigma + r_s r) / (Sigma r^4) m m, m = a x r n, a Kerr's a
+//   along the axis (chi r_s / 2).
+// - Lapse squared F = 1 - r_s r / Sigma; the turn of space, the shift -c r_s m / (Sigma r).
+// - step_pair_boost.ts boosts it to the hole's velocity and lays the two together; pairSolve is the space of two
+//   solved.
+// - Twin: pair_metric.ts for the laws, held together by scripts/mirrors/rows.mjs.
 
 export const PAIR_KERR_GLSL = `  // One hole's own field where a body stands "from" it, Kerr's in Boyer and Lindquist's r: "size" its r_s,
   // "least" the nearest a distance is taken, "spin" chi along its axis. Into "n" the unit from it, "r" the
@@ -39,7 +40,7 @@ export const PAIR_KERR_GLSL = `  // One hole's own field where a body stands "fr
     byJ = vec4(sigmaJ * g, 2.0 * j / r4, hJ / r4, -parts.w * sigmaJ / sigma);
   }
 
-  // The space "y" is h of, with h's rows (h is its own transpose) "x", "y" and "z": h^-1 y by the cross products
+  // h^-1 y by cross products, h given by its rows (h is symmetric)
   vec3 pairSolve (vec3 y, vec3 hx, vec3 hy, vec3 hz) {
     vec3 cx = cross(hy, hz);
     return (cx * y.x + cross(hz, hx) * y.y + cross(hx, hy) * y.z) / dot(hx, cx);

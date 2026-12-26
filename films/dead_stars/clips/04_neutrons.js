@@ -11,47 +11,47 @@ const LINES = {
 // ---- the film's kit: the same text in every clip of films/dead_stars/dead_stars.json ----
 const lines = input.lines ?? {}
 const cues = input.cues ?? {}
-// One colour for one thing in every clip: radio light, and what carries it, is the cold blue; gas and a living star
-// are warm; the record and its map are gold
+// One colour a thing in every clip: radio light and what carries it cold blue, gas and living stars warm, the record
+// and its map gold
 const RADIO = '#8fc6ff'
 const INK = '#eef2f7'
 const WARM = '#ffb46b'
 const GOLD = '#ecc874'
-// Until a voice has spoken a line it takes what its words would at 135 a minute
+// At 135 words a minute until a voice has spoken the line
 const long = name => lines[name] ?? +(LINES[name].split(/\s+/).length * 60 / 135).toFixed(1)
-// Marks where a line starts, which is where the voice is laid, and tells its length. A line no voice has spoken
-// yet is still drawn as subtitles, its words spread by their letters
+// Marks where the voice is laid and returns the line's length. A line not yet spoken is still drawn as subtitles, its
+// words spread by their letters
 const say = name => {
   mark('say:' + name)
   if (!input.words?.[name] && typeof speak === 'function') speak(LINES[name], long(name))
   return long(name)
 }
-// The second of a line a word falls at: heard in the voice, or this share of the line until it is spoken
+// The second of the line a word falls at: heard in the voice, else this share of it
 const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share).toFixed(2)
 const until = second => wait(Math.max(0, second - now()))
-// The one number of a shot, over the picture, and a quiet word under it or beside what it names
+// A shot's one number, and a quiet word under it or beside what it names
 const fact = (text, seconds, more = {}) => caption(text, seconds, { at: [0.5, 0.135], font: 'unbounded', size: 0.062, weight: 700, color: INK, accent: RADIO, fade: 0.3, ...more })
 const small = (text, seconds, more = {}) => caption(text, seconds, { at: [0.5, 0.19], font: 'noto', size: 0.033, color: '#c3cede', fade: 0.3, ...more })
-// The star: a neutron star's face under its dipole's heat, its magnetic axis TILT from the spin's, which stands up the
-// frame
+// The star: a neutron star's face under its dipole's heat, its magnetic axis TILT degrees from the spin's, which stands
+// up the frame
 const TILT = 45
 const STAR = {
   fieldEnabled: false, ringEnabled: false, lensingAbsorption: 0, blackHoleSize: 6, blackHoleY: 0.42,
-  // A spin too slow to shift any light, which lays the flows' equator across the axis
+  // Too slow to shift any light; lays the flows' equator across the axis
   blackHoleSpin: 0.01, orbitalSpinFollow: 1, orbitalSpinFollowCurve: 0,
   cameraYaw: 0, cameraPitch: 0, cameraFloat: 0, spinTilt: 75, spinAxis: 0,
   neutronStar: 1, neutronSurface: 1.6, neutronHeat: 1000000, neutronCaps: 3, neutronTilt: TILT, neutronSpot: 5000000, neutronSpotSize: 14, neutronTurn: 0,
   starsBrightness: 1.4, starDensity: 0.3, starsTwinkle: 0, bloom: 2, bloomThreshold: 0.4, filmGrain: 0.03
 }
 const LOOPS = { fieldLines: 1.3, fieldLineLength: 9, fieldLineFeet: 3, fieldLineCount: 8, fieldLineColor: '#86a8e8' }
-// Its two radio beams, light no eye sees: as wide as a young pulsar's of ten turns a second, whatever turn is shown. The
-// record holder's, at 716, would wind round it in a spiral
+// Beams as wide as a young pulsar's of ten turns a second, whatever turn is shown: the record holder's, at 716, would
+// wind round it in a spiral
 const BEAMS = { neutronBeam: 0.8, neutronPeriod: 0.1, neutronField: 12, neutronBeamColor: RADIO }
-// The same star through a lens twice as long, from twice as far: the camera stands farther off than a beam is seen to
-// reach, so one that swings toward it still runs out of the frame. Zooms beside it are doubled
+// The same star through a lens twice as long, from twice as far, beyond a beam's seen reach: one that swings toward the
+// camera still runs out of the frame. Zooms beside it are doubled
 const AFAR = { blackHoleSize: 3, skySize: 1920, fieldLineWidth: 1 }
-// The star turning `rate` times a second, its magnetic north pole at `from` degrees round the axis (0 right, 90 away from
-// the camera, 180 left, 270 toward it) as the film starts
+// `rate`: turns a second. `from`: the magnetic north pole's degrees round the axis at the start, 0 right, 90 away from
+// the camera, 180 left, 270 toward it
 const turning = (rate, from = 0) => set({ neutronTurn: rate, neutronPhase: (from + 180) % 360 - 180 })
 // ---- end of the kit ----
 const PROTON = '#ff9552'
@@ -74,17 +74,15 @@ film({
     starsBrightness: 0, bloom: 1.4, bloomThreshold: 0.4, filmGrain: 0.03
   }
 })
-// Nucleons on a hexagonal lattice, three and a half rings, radius R each; loose at first, touching at the end
+// Nucleons on a hexagonal lattice, radius R each; loose at first, touching at the end
 const R = 1.65
 const rings = 4
 const places = []
 for (let q = -rings; q <= rings; q++) for (let r = -rings; r <= rings; r++) if (Math.abs(q + r) <= rings) places.push([2 * (q + r / 2), Math.sqrt(3) * r])
 const SQUEEZE = START + heard('press', 'протоны', 0.2)
 const TOUCH = START + heard('press', 'впритык', 0.77) + 0.3
-// How loose the lattice stands at second s
 const loose = s => 1 + 1.15 * (1 - Math.min(1, Math.max(0, s - 0.1) / TOUCH) ** 1.6)
-// The place between the formula and the subtitles, which a ball fades into and out of: from 12 radii under the middle to
-// 12.8 over it
+// Balls fade out past 12 radii under the middle and 12.8 over it: the formula and the subtitles stand there
 const seen = y => Math.min(1, Math.max(0, (y > 0 ? 12.8 - y : 12.2 + y) / 0.7))
 const SHOT = CUBE - 0.05
 shot('electrons driven into protons', () => {
@@ -104,7 +102,7 @@ shot('electrons driven into protons', () => {
     const left = s => never ? 1 : 1 - Math.min(1, Math.max(0, (s - taken) / 0.18))
     ball(NEUTRON, x, y, s => 1 - left(s), R * 0.97)
     ball(PROTON, x, y, left, R * 0.97)
-    // Its electron wanders, then is driven in
+    // The proton's electron wanders, then is driven in
     const a = random(6.28)
     const far = random(3.2, 4.6)
     const near = s => never ? 1 : 1 - smooth(Math.min(1, Math.max(0, (s - taken + 0.55) / 0.55)))

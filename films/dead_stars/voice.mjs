@@ -1,18 +1,16 @@
-// What times films/dead_stars/dead_stars.json, a reel with no sound (the operator, 26.12.2026): its subtitles go at the pace
-// a voice says them, and its pictures answer to that voice's words. What is said is each clip's own LINES, and the words
-// the picture answers to are the cues[line][word] it asks for, both read from the clips. The jobs are scripts/voice.mjs's,
-// spoken by VoiceStudio on this machine:
+// Times films/dead_stars/dead_stars.json, a reel with no sound (the operator, 26.12.2026): subtitles go at a voice's
+// pace, pictures answer to its words. What is said is each clip's own LINES, the words answered to the cues[line][word]
+// it asks for. The jobs are scripts/voice.mjs's, spoken by VoiceStudio on this machine:
 //   node films/dead_stars/voice.mjs          speaks the lines not yet spoken and writes their lengths into the reel
 //   node films/dead_stars/voice.mjs verify   shows where the words heard differ from the line
 //   node films/dead_stars/voice.mjs mix      writes films/dead_stars/out/dead_stars.wav, the voice alone, for a test
 //   node films/dead_stars/voice.mjs sample   makes the narrator (below), once
 // Clip 1's lines were reworded for a film with no sound, their words at the seconds of the ones they replaced.
 //
-// Two voices. narrator, the film's own, is nobody: OmniVoice draws a voice from a description (NARRATOR), says SAMPLE in
-// it, and every line is a clone of that recording; it is the narrator of films/it_wakes. surdin (speak surdin, mix
-// surdin) clones the operator's VoiceStudio profile "Владимир Сурдин" for a test video, the
-// operator's word of 25.12.2026: a real person's voice, so its reel, its sound and its render stay out of git and are
-// not published.
+// Two voices. narrator, the film's own, is nobody: OmniVoice draws a voice from a description (NARRATOR), says SAMPLE
+// in it, and every line clones that recording; it also narrates films/it_wakes. surdin (speak surdin, mix surdin)
+// clones the operator's VoiceStudio profile "Владимир Сурдин" for a test video (the operator's word of 25.12.2026): a
+// real person's voice, so its reel, sound and render stay out of git and are not published.
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'

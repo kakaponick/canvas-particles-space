@@ -1,21 +1,16 @@
-// The space sheet: a square grid drawn as a surface of the scene, dented where the black hole sits. The
-// sheet is a piece of the main hole's equator (the plane matter and the flows follow), lifted so that the
-// bottom of the hole's well is the hole, as a textbook draws it: a point of it is the hole's place, plus its
-// two coordinates in that plane, plus its depth in the well less the depth at the bottom, along the way the
-// plane faces, away from a camera that looks down the flight. Inside the throat, below the horizon, nothing
-// of it is drawn. The dent is drawn in the picture's own measure: a point of the sheet stands where light
-// passing the hole at that distance is seen, and lies as deep as time is slowed at the nearest that light
-// comes to the hole. Far away that is the Newtonian well. At the
-// shadow's edge the light skims the photon sphere, where a clock runs at 58% of its rate, and the sheet
-// stands vertical, because light seen any closer never came back (dent() in sheet_glsl.ts). Well Shape
-// draws it a share of the way toward the curving of space instead, Flamm's paraboloid in the same measure,
-// which has no bottom far away and is cut at the sheet's edge (sheetSpace()).
-// The sheet is seen through the camera's own pose, as a particle is, so it moves, turns and comes near with
-// everything else.
-// SHEET_GLSL in sheet_glsl.ts places and sees the surface; the grid program, the field's step and the flows
-// all read it from the numbers laid out here.
-// The lines are a static buffer of segments the grid vertex shader places, so the sheet costs the main
-// thread a few numbers per frame and nothing while it is off.
+// The space sheet: a square grid drawn as a surface of the scene, dented where the black hole sits.
+// - A piece of the main hole's equator (the plane matter and flows follow), lifted so that the bottom of the hole's
+//   well is the hole, as a textbook draws it: a point is the hole's place, plus its two coordinates in that plane, plus
+//   its depth in the well less the bottom's, along the way the plane faces, away from a camera that looks down the
+//   flight. Nothing is drawn inside the throat, below the horizon.
+// - The dent is the well of slowed time in the picture's measure, vertical at the shadow's edge (dent() in
+//   sheet_glsl.ts). Well Shape draws it partway toward the curving of space, Flamm's paraboloid in the same measure,
+//   which has no bottom far away and is cut at the sheet's edge (sheetSpace()).
+// - Seen through the camera's own pose, as a particle is, so it moves, turns and comes near with everything else.
+// - SHEET_GLSL (sheet_glsl.ts) places and sees the surface from the numbers laid out here, for the grid program, the
+//   field's step and the flows.
+// - The lines are a static buffer of segments the grid vertex shader places: the sheet costs the main thread a few
+//   numbers a frame, nothing while off.
 import { turnOnto } from './camera_pose'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
 import { createLightMedium, type LightMedium } from './light_front'
@@ -29,25 +24,20 @@ import type { StepSettings } from './particle_simulation'
 import { massWell } from './hole_stead'
 import { marksFieldShown } from './sheet_marks'
 
-// The well of slowed time's depth at the shadow's edge at Well Depth 1, in the hole's radii. Nature gives
-// that well no length: it is how far clocks are slowed, a share with no unit, so its depth is the scene's,
-// the look it has had since the sheet was made. The well of curved space has nature's own, Flamm's
-// paraboloid, and Well Depth 1 draws it so (sheetSpace)
+// In the hole's radii: the slowed-time well's depth at the shadow's edge at Well Depth 1. Nature gives that well no
+// length (a slowing of clocks has no unit), so the scene picks it; the curved-space well has nature's own, Flamm's
+// paraboloid, which Well Depth 1 draws (sheetSpace)
 export const TIME_WELL = 2.5
 
-// Lines on each side of the black hole, in both directions, and the pieces each line is drawn in
 export const GRID_LINES_PER_SIDE = 112
 export const GRID_SEGMENTS = 192
 export const GRID_INSTANCE_FLOATS = 4
 export const GRID_INSTANCE_COUNT = 2 * (2 * GRID_LINES_PER_SIDE + 1) * GRID_SEGMENTS
 
-// Slots of a pose: where its camera sends the plane's first direction, its focal length; the second
-// direction, its near plane; the way the well goes down, the x of the picture's centre; the plane's place
-// over the main hole, whose well's bottom is the hole, the y of the picture's centre. Directions and places
-// are in the camera's space (right, down, ahead), in units of the plane
+// The pose's slots, sent as SHEET_ROWS' sheetU, sheetV, sheetN, sheetO (sheet_glsl.ts), which say what each holds;
+// directions and places are in the camera's space (right, down, ahead), in units of the plane
 export const SHEET_POSE_SLOTS = 16
-// The sheet's waves: five slots of four numbers, then the ringing hole's terms, then the merger's table's first
-// sample and step and whether it is read (GridSettings.wave)
+// GridSettings.wave's layout: five slots of four, then the ringing hole's terms, then the merger's table
 const SHEET_RING_AT = 20
 const SHEET_MERGER_AT = SHEET_RING_AT + RING_TONES * RING_TERM_FLOATS
 const SHEET_WAVE_FLOATS = SHEET_MERGER_AT + 4
@@ -63,14 +53,13 @@ export interface GridSettings {
   // Width of a line where the camera looks, and the most it widens near the camera
   lineWidth: number
   lineScale: number
-  // The radii of a black hole's shadow inside which the lines are gone and beyond which they are whole
+  // Shadow radii: lines gone within clearFrom, whole beyond clearTo
   clearFrom: number
   clearTo: number
   // How many times the stretch a gravitational wave gives the sky lifts the sheet
   waveLift: number
-  // Rings drawn around the black hole in place of the square cells, at equal steps of the well's depth
-  // (0 keeps the cells), and the spokes across them; the share of the way the rings are moved from equal
-  // steps of depth to equal steps of radius
+  // Rings round the hole in place of square cells, at equal steps of the well's depth (0 keeps the cells), and spokes
+  // across them; ringSpacing: share of the way from equal steps of depth to equal steps of radius
   rings: number
   spokes: number
   ringSpacing: number
@@ -107,24 +96,20 @@ export interface GridSettings {
   frontGhostColor: SceneColor
   // The share of the sheet behind the holes drawn into the layer the lens reads, the rest over the frame
   lensed: number
-  // The sheet's waves for SHEET_GLSL, five slots of four, the ringing hole's terms and the merger's table's
-  // times (sendSheet): the ringing hole's wave, how it spreads, the pair's spiral wave, the pair's centre, the
-  // merger's front, then the terms, then the table's first sample, its step and whether it is read. Heights
-  // are already lifted by waveLift; a height of 0 is no wave
+  // SHEET_GLSL's waves, sent by sendSheet: five slots of four (the ringing hole's wave, how it spreads, the pair's
+  // spiral wave, the pair's centre, the merger's front), then the ringing hole's terms, then the merger table's first
+  // sample, step and whether it is read. Heights are already lifted by waveLift; 0 is no wave
   wave: Float32Array
-  // Particles on Sheet: the share of the slab the ride fades over, the slab's half thickness on the side the
-  // well goes down as a multiple of the near side's, the share of the waves the riders go with, and the most
-  // of a ridden stroke nearer than the near plane that is cut there rather than dropped
+  // Particles on Sheet: rideShape of RIDE_ROWS (sheet_glsl.ts)
   rideSoft: number
   rideFar: number
   rideWave: number
   rideCut: number
   // The pose the surface is seen through (SHEET_POSE_SLOTS)
   pose: Float32Array
-  // The main hole's well, at the middle of the plane: the radius it ends at round a hole of its mass that does
-  // not spin, the unit its measure is in (round a spin it ends at kerrSheetThroat of it, sheet_kerr.ts), and
-  // its depth there; the depth the hole itself stands at, the share of it the sheet is lifted by (1: the
-  // well's bottom)
+  // The main well, at the plane's middle. throat: where it ends round a non-spinning hole of its mass, the unit of its
+  // measure (round a spin it ends at kerrSheetThroat of it, sheet_kerr.ts); depth: its depth there; holeDepth: where
+  // the hole stands, by which the sheet is lifted (lift 1: the bottom)
   throat: number
   // A star's surface in place of the hole's horizon, in throat radii from the middle (0: a hole)
   star: number
@@ -141,8 +126,8 @@ export interface GridSettings {
   shape: number
   depth: number
   holeDepth: number
-  // Well Width: how many of the main hole's own radii one radius of its well is, so a place in the space round
-  // the hole is measured in the hole's radii, not the well's
+  // Well Width: the main hole's radii in one radius of its well; places round the hole are measured in the hole's
+  // radii, not the well's
   wellWidth: number
   // A second black hole's well where its place falls on the plane, from the main hole; a depth of 0 is none
   well2X: number
@@ -247,20 +232,19 @@ export function createGridInstances (): Float32Array {
 }
 
 /**
- * Lays the sheet out in the scene, into `grid`, seen through the camera's `pose` (camera_pose.ts, about the point
- * at `pivot` on the line of flight; its focal length `focal` and the vanishing point, CSS pixels). Places are in
- * scene units, `worldPerPixel` of them in a CSS pixel at the pivot's distance, and nothing nearer the camera than
- * `nearest` of them is drawn; `equator` is the plane's two directions and the way it faces, row by row. The main
- * hole stands at `holeX`..`holeZ` with its shadow `horizon` pixels at the pivot, its well `depthInRadii` of its
- * radii deep; a second one (radius above 0) at `companionX`..`companionZ`, the two turning round `pairX`..`pairZ`
- * in a plane facing `facingX`..`facingZ`, the way about which a pair turning the way that plane's angles run
- * turns. The pair's spiral wave turns with the line between the two wells, or `orbitShare` of the way toward the
- * orbit itself laid flat onto the plane (`orbitX`, `orbitY`, orbitOnSheet). The plane is lifted toward a camera
- * looking down the flight by `lift` of the main well's depth, and the second well is deep enough to reach its hole
- * `bottom` of the way from its own depth (0); `star` is a star's surface in the main well's stead, and `spin` the
- * main hole's spin along the plane's normal, whose equator the main well is (a star's well keeps none). The wells
- * are drawn `grid.shape` of the way from slowed time to curved space, the well of space cut at the sheet's edge,
- * `rim` of the main well's throat radii from the main hole.
+ * Lays the sheet out in the scene, into `grid`, seen through the camera's `pose` (camera_pose.ts, about the point at
+ * `pivot` on the line of flight; focal length `focal` and the vanishing point, CSS pixels). Places are scene units,
+ * `worldPerPixel` of them a CSS pixel at the pivot's distance; nothing nearer the camera than `nearest` of them is
+ * drawn. `equator`: the plane's two directions and the way it faces, row by row. The main hole stands at
+ * `holeX`..`holeZ`, its shadow `horizon` pixels at the pivot, its well `depthInRadii` of its radii deep; a second
+ * (radius above 0) at `companionX`..`companionZ`, the two turning round `pairX`..`pairZ` in a plane facing
+ * `facingX`..`facingZ`, the way about which a pair turning as that plane's angles run turns. The pair's spiral wave
+ * turns with the line between the two wells, or `orbitShare` of the way toward the orbit laid flat onto the plane
+ * (`orbitX`, `orbitY`, orbitOnSheet). The plane is lifted toward a camera looking down the flight by `lift` of the main
+ * well's depth; the second well is `bottom` of the way from its own depth (0) to one deep enough to reach its hole.
+ * `star`: a star's surface in the main well's stead; `spin`: the main hole's spin along the plane's normal (a star's
+ * well keeps none). The wells are drawn `grid.shape` of the way from slowed time to curved space, the well of space cut
+ * at the sheet's edge, `rim` main throat radii from the main hole.
  */
 export function laySheet (
   grid: GridSettings,
@@ -296,7 +280,6 @@ export function laySheet (
   spin: number,
   rim: number
 ) {
-  // The well goes down along the way the plane faces, on the side away from a camera that looks down the flight
   const down = equator[8] < 0 ? -1 : 1
   const out = grid.pose
   for (let row = 0; row < 3; row++) {
@@ -306,7 +289,6 @@ export function laySheet (
     out[row] = a * equator[0] + b * equator[1] + c * equator[2]
     out[4 + row] = a * equator[3] + b * equator[4] + c * equator[5]
     out[8 + row] = (a * equator[6] + b * equator[7] + c * equator[8]) * down
-    // The hole's place in the camera's space, in the plane's units
     out[12 + row] = (a * holeX + b * holeY + c * (holeZ - pivot) + pose[9 + row]) / worldPerPixel
   }
   out[3] = focal
@@ -320,9 +302,7 @@ export function laySheet (
   const spaceUnit = spaceScale(grid.wellWidth)
   const shapeShare = Math.min(Math.max(grid.shape, 0), 1)
   grid.holeDepth = grid.depth * lift * sheetDent(0, 1, star, shapeShare, rim, spaceUnit, grid.spin)
-  // The well's bottom stands at the hole: the plane is lifted along the way it faces by the depth there, so
-  // its flat part lies that much nearer a camera looking down the flight; by a share of it, the hole stands
-  // that share of the way down the well
+  // Lifts the plane by holeDepth against the way down, so the hole stands that far down its well
   for (let row = 0; row < 3; row++) out[12 + row] -= out[8 + row] * grid.holeDepth
   // The lines are counted from the point the camera circles
   const scale = 1 / worldPerPixel
@@ -338,16 +318,14 @@ export function laySheet (
     grid.well2X = onPlane(equator, 0, companionX - holeX, companionY - holeY, companionZ - holeZ) * scale
     grid.well2Y = onPlane(equator, 3, companionX - holeX, companionY - holeY, companionZ - holeZ) * scale
     grid.throat2 = companionRadius
-    // Its own depth, or as deep as its bottom must go to reach the hole: from the lifted plane, less what the
-    // main well has dented there, down to the hole's height off the equator the way the well goes
+    // The second well: its own depth, or deep enough to reach its hole: from the lifted plane, less the main well's
+    // dent there, down to the hole's height off the equator the way the well goes
     const height = onPlane(equator, 6, companionX - holeX, companionY - holeY, companionZ - holeZ) * down * scale
     const reached = Math.max(height + grid.holeDepth - grid.depth * sheetDent(Math.hypot(grid.well2X, grid.well2Y), horizon, star, shapeShare, rim * horizon, spaceUnit, grid.spin), 0)
     grid.depth2 = mix(depthInRadii * companionRadius, reached, bottom)
     grid.pairX = onPlane(equator, 0, pairX - holeX, pairY - holeY, pairZ - holeZ) * scale
     grid.pairY = onPlane(equator, 3, pairX - holeX, pairY - holeY, pairZ - holeZ) * scale
   }
-  // The pair's angle on the plane runs the way it turns in its own where the two face the same side, else the
-  // other way
   grid.pairTurn = onPlane(equator, 6, facingX, facingY, facingZ) < 0 ? -1 : 1
   grid.pairPhase = Math.atan2(grid.well2Y, grid.well2X)
   if (orbitShare > 0) {
@@ -360,10 +338,10 @@ export function laySheet (
 }
 
 /**
- * The direction the second hole stands in along its orbit, laid flat onto a plane facing `normalX`..
- * `normalZ`: the orbit's plane turned onto it by the shortest turn, so that it turns there at the pair's own
- * even pace, where its shadow on the plane sweeps round unevenly. `plane` is the pair's plane (two
- * directions, then the way it faces), `phase` the pair's angle; `out` takes the direction in the scene.
+ * The second hole's direction along its orbit, laid flat onto a plane facing `normalX`..`normalZ`: the orbit's plane
+ * turned onto it by the shortest turn, so it goes at the pair's own even pace (its shadow on the plane would sweep
+ * unevenly). `plane`: the pair's two directions, then the way it faces; `phase`: the pair's angle; `out`: the direction
+ * in the scene.
  */
 export function orbitOnSheet (plane: ArrayLike<number>, phase: number, normalX: number, normalY: number, normalZ: number, out: Float64Array) {
   const cos = Math.cos(phase)
@@ -376,23 +354,21 @@ export function orbitOnSheet (plane: ArrayLike<number>, phase: number, normalX: 
   turnOnto(plane[6], plane[7], plane[8], normalX * side, normalY * side, normalZ * side, x, y, z, out, 0)
 }
 
-// A direction of the scene along one of the equator's rows (0: its first direction, 3: its second, 6: the
-// way it faces)
+// A scene direction's component along an equator row (0: its first direction, 3: its second, 6: the way it faces)
 function onPlane (equator: ArrayLike<number>, row: number, x: number, y: number, z: number) {
   return x * equator[row] + y * equator[row + 1] + z * equator[row + 2]
 }
 
-// dent() of DENT_GLSL (sheet_glsl.ts): how deep the sheet lies this far from a hole whose shadow has the
-// radius `edge`, as a share of its depth at the shadow's edge
+// dent() of DENT_GLSL (sheet_glsl.ts): the sheet's depth this far from a hole of shadow radius `edge`, as a share of
+// its depth at the edge
 export function dent (away: number, edge: number) {
   if (!(edge > 0)) return 0
   const x = Math.min(edge / Math.max(away, edge), 1)
   return (1 - Math.sqrt(Math.max(1 - x / (3 * Math.cos(Math.acos(-x) / 3)), 0))) * 2.3660254
 }
 
-// sheetSlow() of SHEET_GLSL: dent() for the well of a star whose surface is seen `star` throat radii from
-// its middle (0: a hole), which closes in a round bottom within the surface, and for a hole spinning at `spin`
-// along the sheet's normal Kerr's equator's (sheet_kerr.ts)
+// sheetSlow() of SHEET_GLSL: dent() for a star's well (surface `star` throat radii out, 0: a hole), round-bottomed
+// within it, or Kerr's equator's round a hole spinning at `spin` along the sheet's normal (sheet_kerr.ts)
 export function sheetSlow (away: number, edge: number, star: number, spin = 0) {
   if (spin > 0 && !(star >= 1)) return edge > 0 ? kerrSheetSlowed(kerrSheetNearest(away / edge, spin), spin) * 2.3660254 : 0
   if (!(star >= 1) || away >= star * edge) return dent(away, edge)
@@ -404,9 +380,9 @@ export function sheetSlow (away: number, edge: number, star: number, spin = 0) {
   return (1 - (1.5 * Math.sqrt(1 - shallow) - 0.5 * Math.sqrt(Math.max(1 - shallow * within * within, 0)))) * 2.3660254
 }
 
-// sheetSpace() of SHEET_GLSL: the well of curved space, Flamm's paraboloid as deep as nature has it, in
-// throat radii (`edge`, the shadow's edge), its height at the sheet's edge `rim` (the unit of `away` and
-// `edge`) taken off; round a hole spinning at `spin` along the sheet's normal Kerr's equator (sheet_kerr.ts)
+// sheetSpace() of SHEET_GLSL: Flamm's paraboloid at nature's depth, in throat radii (`edge`, the shadow's edge), less
+// its height at the sheet's edge `rim` (in the unit of `away` and `edge`); Kerr's equator round a `spin` along the
+// sheet's normal (sheet_kerr.ts)
 export function sheetSpace (away: number, edge: number, star: number, rim: number, spin = 0) {
   if (!(edge > 0)) return 0
   if (spin > 0 && !(star >= 1)) {
@@ -435,19 +411,17 @@ export function sheetSpace (away: number, edge: number, star: number, rim: numbe
 }
 
 /**
- * The well of curved space's unit in the well of time's (u_sheetShape_scale): a throat radius of a well drawn
- * `wellWidth` times as wide as its hole's is this many of its depth, Well Depth times TIME_WELL of the hole's
- * own radii. So the well of space is the Flamm surface of a hole that many times larger, Well Depth times as
- * deep, and the well of time keeps its depth whatever Well Width is
+ * u_sheetShape_scale, the space well's unit in the time well's: a throat radius of a well `wellWidth` times its hole's,
+ * in depths of TIME_WELL hole radii. With Well Depth on the depth, the space well is the Flamm surface of a hole
+ * `wellWidth` times larger, Well Depth times as deep, and the time well keeps its depth whatever Well Width
  */
 export function spaceScale (wellWidth: number) {
   return (wellWidth > 0 ? wellWidth : 1) / TIME_WELL
 }
 
-// sheetDent() of SHEET_GLSL: how deep a well lies `away` from it, in its depth: the well of time as a share
-// of its depth at the shadow's edge, `shape` of the way toward the well of curved space, whose throat radii
-// are `scale` of that depth (spaceScale), its height at `rim` taken off (in the unit of `away` and `edge`),
-// round a hole spinning at `spin` along the sheet's normal
+// sheetDent() of SHEET_GLSL: a well's depth `away` from it, in its depth: `shape` of the way from slowed time's (a
+// share of that at the shadow's edge) to curved space's, its throat radii `scale` of that depth (spaceScale) and its
+// height at `rim` (in `away`'s unit) taken off; `spin` along the sheet's normal
 export function sheetDent (away: number, edge: number, star: number, shape = 0, rim = 1, scale = spaceScale(1), spin = 0) {
   const slow = sheetSlow(away, edge, star, spin)
   return shape > 0 ? slow + (scale * sheetSpace(away, edge, star, rim, spin) - slow) * shape : slow
@@ -459,8 +433,7 @@ export const RING_VECTORS = Math.ceil(GRID_LINES_PER_SIDE / 4)
 // edges, past what a float holds
 const RING_HALVINGS = 30
 
-// Sheet Rings' radii as the grid program reads them, the version that says they changed, and what they were
-// laid for (layRings)
+// Sheet Rings' radii for the grid program; `version` bumps when they change; `key`: what they were laid for (layRings)
 export interface RingTable {
   radii: Float32Array
   version: number
@@ -472,13 +445,11 @@ export function createRingTable (): RingTable {
 }
 
 /**
- * Lays Sheet Rings' radii into `table`, in the main well's throat radii (`grid.throat`, the round throat's):
- * ring k of `count` stands where the well lies k / (count + 1) of its depth at the throat's rim, its contour.
- * The well of slowed time round a hole that does not spin has it in closed form; toward curved space, or round a
- * spin (Kerr's equator, sheet_kerr.ts), it is found by halving sheetDent between the rim and four times the
- * sheet's edge. A ring is the same for every vertex of it, so it is laid here, once, and again only when the
- * count, Well Shape, the sheet's edge in throat radii, the well of space's unit or the spin changed. Returns
- * whether it laid them
+ * Lays Sheet Rings' radii into `table`, in the main well's throat radii (`grid.throat`, the round throat's): ring k of
+ * `count` is the contour where the well lies k / (count + 1) of its depth at the throat's rim. Closed form for slowed
+ * time round a hole that does not spin; toward curved space or round a spin (Kerr's equator, sheet_kerr.ts) sheetDent
+ * is halved between the rim and four times the sheet's edge. Laid here, not per vertex, and again only when the count,
+ * Well Shape, the edge in throat radii, the space well's unit or the spin change. Returns whether it laid them
  */
 export function layRings (table: RingTable, grid: GridSettings, count: number) {
   const rings = Math.min(Math.max(Math.floor(count), 0), GRID_LINES_PER_SIDE)
@@ -508,8 +479,8 @@ export function layRings (table: RingTable, grid: GridSettings, count: number) {
       }
       radius = 0.5 * (low + high)
     } else {
-      // dent() turned inside out: a share of the depth is a slowing of time, 1 - sqrt(1 - rs / nearest), and
-      // light that comes that near is seen at b = nearest / sqrt(1 - rs / nearest)
+      // dent() inverted: a share of the depth is a slowing of time, 1 - sqrt(1 - rs / nearest), and light coming that
+      // near is seen at b = nearest / sqrt(1 - rs / nearest)
       const kept = 1 - share / 2.3660254
       const sunk = 1 - kept * kept
       radius = 1 / (SHADOW_RADII * sunk * kept)
@@ -521,8 +492,8 @@ export function layRings (table: RingTable, grid: GridSettings, count: number) {
 }
 
 /**
- * sheetDepth() of SHEET_GLSL: how deep the wells of `grid` lie at a place of its plane, `alongX`, `alongY`
- * from the main hole in the plane's units, their waves left out
+ * sheetDepth() of SHEET_GLSL: the wells' depth of `grid` at (`alongX`, `alongY`) from the main hole, in the plane's
+ * units, their waves left out
  */
 export function sheetDepthAt (grid: GridSettings, alongX: number, alongY: number) {
   const scale = spaceScale(grid.wellWidth)
@@ -532,11 +503,10 @@ export function sheetDepthAt (grid: GridSettings, alongX: number, alongY: number
 }
 
 /**
- * Where a point lying on the sheet as it was last placed is seen on the scene's frame, in CSS pixels before
- * the scene camera's zoom and shake: `x`, `y` in the main well's radii from its middle, along the plane's
- * first direction and against its second (to the right and away from a camera at rest), sunk into the wells
- * as the surface is; their waves are left out. Null while no sheet is laid, and for a point nearer than its
- * near plane.
+ * Where a point on the sheet as last placed is seen on the scene's frame, CSS pixels before the scene camera's zoom and
+ * shake. `x`, `y`: main well radii from its middle, along the plane's first direction and against its second (right and
+ * away from a camera at rest); sunk into the wells as the surface is, waves left out. Null with no sheet laid, or
+ * nearer than the near plane.
  */
 export function sheetPoint (grid: GridSettings, x: number, y: number): { x: number, y: number } | null {
   if (!(grid.throat > 0)) return null
@@ -546,11 +516,11 @@ export function sheetPoint (grid: GridSettings, x: number, y: number): { x: numb
 }
 
 /**
- * Where a point of the space round the main hole is seen, through the camera the sheet is seen by: `x`, `y`,
- * `z` in the main hole's radii from its middle (Well Width divided out), x and y as sheetPoint's (to the right and away from
- * a camera at rest, in the hole's equator) and z up off that plane, against the way the wells go down. It
- * stands in the hole's own space whatever the sheet's dent, so a body falling into the hole falls in three
- * dimensions while the well is drawn flat, deep or not at all.
+ * A point of the space round the main hole, seen through the sheet's camera. `x`, `y`, `z`: main hole radii from its
+ * middle (Well Width divided out), x and y as sheetPoint's (right and away from a camera at rest, in the hole's
+ * equator), z up off that plane, against the way the wells go down. It stands in the hole's own space whatever the
+ * sheet's dent, so a body falling into the hole falls in three dimensions while the well is drawn flat, deep or not at
+ * all.
  */
 export function sheetAroundPoint (grid: GridSettings, x: number, y: number, z: number): { x: number, y: number } | null {
   if (!(grid.throat > 0)) return null
@@ -559,9 +529,8 @@ export function sheetAroundPoint (grid: GridSettings, x: number, y: number, z: n
 }
 
 /**
- * sheetAroundPoint with the point's distance from the sheet's camera, into `seen` (x, y as there, depth the
- * larger the farther): what a solid in the space round the hole is sorted by. False while no sheet is laid or
- * the point is behind the camera.
+ * sheetAroundPoint with the point's distance from the sheet's camera, into `seen` (depth larger the farther): what a
+ * solid in the space round the hole is sorted by. False with no sheet laid, or nearer than the near plane.
  */
 export function sheetAroundSeen (grid: GridSettings, x: number, y: number, z: number, seen: { x: number, y: number, depth: number }): boolean {
   if (!(grid.throat > 0)) return false
@@ -570,19 +539,18 @@ export function sheetAroundSeen (grid: GridSettings, x: number, y: number, z: nu
 }
 
 /**
- * Where a point of the sheet's own space is seen, as sheetPoint sees one of its surface: `x` along the plane's
- * first direction and `y` along its second, both in the main well's radii from its middle, `depth` below the
- * hole's own depth in those radii along the way the wells go down (a line standing through the body, as Sheet
- * Marks' spin axis does). Null while no sheet is laid, and for a point nearer than its near plane.
+ * A point of the sheet's own space, seen as sheetPoint sees one of its surface: `x`, `y` along the plane's first and
+ * second directions, main well radii from its middle, `depth` below the hole's own depth in those radii, the way the
+ * wells go down (a line standing through the body, as Sheet Marks' spin axis does). Null with no sheet laid, or nearer
+ * than the near plane.
  */
 export function sheetSpacePoint (grid: GridSettings, x: number, y: number, depth: number): { x: number, y: number } | null {
   if (!(grid.throat > 0)) return null
   return sheetSeenAt(grid, x * grid.throat, y * grid.throat, grid.holeDepth + depth * grid.throat)
 }
 
-// A place of the sheet's space, in the plane's units, seen through `pose` into `seen` (its distance from the
-// camera as depth); false for a place nearer than the near plane. sheetSeen and sheetScreen of SHEET_GLSL, held to
-// it by the mirror row sheetPose
+// sheetSeen and sheetScreen of SHEET_GLSL (mirror row sheetPose): a place of the sheet's space, in the plane's units,
+// through `pose` into `seen` (depth: distance from the camera); false nearer than the near plane
 function seenThrough (pose: ArrayLike<number>, alongX: number, alongY: number, depth: number, seen: { x: number, y: number, depth: number }): boolean {
   const seenZ = pose[2] * alongX + pose[6] * alongY + pose[10] * depth + pose[14]
   if (!(seenZ > pose[7])) return false
@@ -592,16 +560,15 @@ function seenThrough (pose: ArrayLike<number>, alongX: number, alongY: number, d
   return true
 }
 
-// A place of the sheet's space, in the plane's units, seen through its pose
 const seenAt = { x: 0, y: 0, depth: 0 }
 function sheetSeenAt (grid: GridSettings, alongX: number, alongY: number, depth: number): { x: number, y: number } | null {
   return seenThrough(grid.pose, alongX, alongY, depth, seenAt) ? { x: seenAt.x, y: seenAt.y } : null
 }
 
 /**
- * Sets what of the sheet does not hang on its pose, once it is laid (laySheet): the equator as Particles on
- * Sheet measures a height in it, and the lines, `cell` apart, reaching `spanSides` long screen sides from the
- * hole, fading out over the share `fade` of that.
+ * Sets what of the sheet does not hang on its pose, after laySheet: the equator as Particles on Sheet measures a height
+ * in it, and the lines, `cell` apart, reaching `spanSides` long screen sides from the hole, fading out over the share
+ * `fade` of that.
  */
 export function placeSheet (
   grid: GridSettings,
@@ -612,7 +579,6 @@ export function placeSheet (
   spanSides: number,
   fade: number
 ) {
-  // Particles on Sheet measures a height the way the well goes down
   const down = equator[8] < 0 ? -1 : 1
   grid.down = down
   for (let slot = 0; slot < 9; slot++) grid.equator[slot] = slot < 6 ? equator[slot] : equator[slot] * down
@@ -621,14 +587,12 @@ export function placeSheet (
   grid.fadeFrom = (1 - fade) * grid.span
 }
 
-// Between two numbers, by a share
 function mix (a: number, b: number, share: number) {
   return a + (b - a) * share
 }
 
-// The waves the sheet draws, as the scene hands them over (CompositeSettings): each one's reach is its strain's
-// h D / 2 times a shadow radius (the depth at the distance D times D, Wave Lift aside), its source's size and
-// its timing
+// The sheet's waves as the scene hands them over (CompositeSettings): each one's reach, its strain's h D / 2 times a
+// shadow radius (the depth at the distance D times D, Wave Lift aside), its source's size and its timing
 export interface SheetWaveSource {
   gravityWaveAmplitude: number
   gravityWaveTime: number
@@ -650,9 +614,8 @@ export interface SheetWaveSource {
 }
 
 /**
- * Sets the sheet's waves for this frame from `waves`, each lifted `waveLift` times as high: the wave of a
- * ringing hole, and the pair's spiral wave while there is a second well. Once a frame, after the sheet is
- * placed; the grid program, the field's step and the flows all read them (SHEET_GLSL)
+ * Sets the frame's waves from `waves`, lifted `waveLift` times as high: a ringing hole's, and the pair's spiral wave
+ * while there is a second well. Once a frame, after the sheet is placed
  */
 export function waveSheet (grid: GridSettings, waves: SheetWaveSource) {
   const wave = grid.wave
@@ -661,19 +624,17 @@ export function waveSheet (grid: GridSettings, waves: SheetWaveSource) {
     wave[0] = waves.gravityWaveAmplitude * grid.waveLift
     wave[1] = waves.gravityWaveTime
     wave[2] = waves.gravityWaveHandover
-    // The source's size: a floor of a pixel against a division by nothing
+    // Floors of 1 against division by 0
     wave[4] = Math.max(waves.gravityWaveRadius, 1)
     wave[5] = Math.max(waves.gravityWaveSpeed, 1)
-    // The ringing hole's terms, worked out along the sheet's two directions, or the merger's table, whose
-    // rows of the sheet the scene samples along them
+    // The merger table's sheet rows are sampled by the scene along the sheet's two directions
     wave.set(waves.ringSheet, SHEET_RING_AT)
     wave[SHEET_MERGER_AT] = waves.mergerStart
     wave[SHEET_MERGER_AT + 1] = waves.mergerStep
     wave[SHEET_MERGER_AT + 2] = waves.mergerOn
   }
   wave[11] = 1
-  // The pair's spiral trails the pair on the sheet as it does in its own plane: its arms turn the way the
-  // pair's angle runs on the sheet
+  // The spiral's arms turn the way the pair's angle runs on the sheet, trailing the pair as in its own plane
   if (waves.pairWave > 0 && grid.throat2 > 0 && grid.waveLift > 0) {
     wave[8] = waves.pairWave * grid.waveLift
     wave[9] = grid.pairPhase
@@ -688,10 +649,9 @@ export function waveSheet (grid: GridSettings, waves: SheetWaveSource) {
 }
 
 /**
- * sheetWave() of SHEET_GLSL: how far the waves of `grid` lift the sheet at a place of its plane, `alongX`,
- * `alongY` from the main hole in the plane's units, the merger's wave read from `table` (the table the
- * renderer sends, MERGER_ROWS rows of MERGER_SAMPLES texels). The laws read it, never a frame: it makes the
- * four samples of the merger's table it reads, Catmull-Rom's, as mergerWave() reads them, each call
+ * sheetWave() of SHEET_GLSL: the waves' lift of `grid` at (`alongX`, `alongY`) from the main hole, in the plane's
+ * units, the merger's read from `table` (the one the renderer sends: MERGER_ROWS rows of MERGER_SAMPLES texels),
+ * Catmull-Rom as mergerWave() reads it. For the laws, never a frame: it allocates the four samples each call
  */
 export function sheetWaveAt (grid: GridSettings, alongX: number, alongY: number, table: ArrayLike<number>) {
   const wave = grid.wave
@@ -747,19 +707,16 @@ function smoothstep (from: number, to: number, x: number) {
   return t * t * (3 - 2 * t)
 }
 
-// The uniforms SHEET_GLSL reads, the rows of its table (SHEET_ROWS in sheet_glsl.ts), by their names without
-// u_, as a program holds them
+// SHEET_GLSL's uniforms (SHEET_ROWS in sheet_glsl.ts), by name without u_, as a program holds them
 type SheetRows = typeof SHEET_ROWS
 type SheetRow = keyof SheetRows
 type SheetUniforms<U> = Record<SheetRow, U>
 type SheetSetter<U> = (uniform: U, x: number, y: number, z: number, w: number) => void
 
-// The names of those uniforms, for a program to look them up
 export const SHEET_UNIFORMS = Object.keys(SHEET_ROWS) as SheetRow[]
 
-// One row through a program's setter: each value after the name of its component. The names are for tsc and
-// the reader alone, held to the row's order, so a value in another component's place does not build; ''
-// is a component nothing reads
+// One row through a program's setter. Component names are for tsc and the reader: held to the row's order, so a value
+// in another component's place does not build; '' is read by nothing
 function put<U, Row extends SheetRow> (
   set: SheetSetter<U>, u: SheetUniforms<U>, row: Row,
   _a: SheetRows[Row][0], x: number, _b: SheetRows[Row][1], y: number, _c: SheetRows[Row][2], z: number, _d: SheetRows[Row][3], w: number
@@ -767,7 +724,6 @@ function put<U, Row extends SheetRow> (
   set(u[row], x, y, z, w)
 }
 
-// Hands the surface, its pose and its waves to a program that reads SHEET_GLSL, through that program's setter
 export function sendSheet<U> (set: SheetSetter<U>, u: SheetUniforms<U>, grid: GridSettings) {
   const pose = grid.pose
   put(set, u, 'sheetU', 'to.x', pose[0], 'to.y', pose[1], 'to.z', pose[2], 'focal', pose[3])
@@ -792,8 +748,7 @@ export function sendSheet<U> (set: SheetSetter<U>, u: SheetUniforms<U>, grid: Gr
   put(set, u, 'sheetShape', 'space', grid.shape, 'rim', grid.span, 'scale', spaceScale(grid.wellWidth), 'spin', grid.spin)
 }
 
-// The sheet as it is laid before the step (advance's stage laySheetAndPast in scene.ts): the record it hands the
-// stages after it
+// What advance's stage laySheetAndPast (scene.ts) lays before the step and hands the stages after it
 export interface SheetLaid {
   grid: GridSettings
   wellWidth: number
@@ -818,8 +773,8 @@ export interface SheetFlown {
   companionRadius: number
 }
 
-// The sheet laid before the particles are stepped, and the share of the field that rides it, told the step;
-// `nearDepth` is the nearest the camera anything of a hole is drawn. Allocates nothing
+// Lays the sheet before the particles are stepped and tells the step the share of the field that rides it; `nearDepth`
+// is the nearest the camera anything of a hole is drawn. Allocates nothing
 export function laySheetBeforeStep (
   frame: { grid: GridSettings }, settings: StepSettings, hole: { x: number, y: number }, pair: { phase: number },
   pose: Float64Array, equator: Float64Array, pairPlane: Float64Array, turned: Float64Array, clocks: SheetClocks,
@@ -830,23 +785,20 @@ export function laySheetBeforeStep (
   const { horizon, planetAt, massShare, kickedX, kickedY, kickedZ, companionRadius } = flown
   const { pivot } = camera
   const { holeScale } = sights
-  // The space sheet is a piece of the main hole's equator. It is laid out here, before the particles are
-  // stepped, because Particles on Sheet draws them on it. It is seen through the camera's own pose, as the
-  // particles are. Its well's bottom is on the hole
+  // Before the step, since Particles on Sheet draws the particles on the sheet
   const grid = frame.grid
   const onSheet = state.gridRide > 0 && horizon > 0
-  // A planet lighter than the hole dents the sheet as a hole that many times smaller would, which is the well
-  // of its mass, in slowed time and in curved space alike: Well Width times its share, the well's depth at
-  // its own throat kept. Held above nothing, where the sheet lies flat
+  // A planet lighter than the hole dents the sheet as a hole of its mass would, in slowed time and curved space alike:
+  // Well Width times its mass share, the well's depth at its own throat kept. Floored above 0, where the sheet lies
+  // flat
   const wellWidth = massWell(state.gridWellWidth, massShare)
-  // The main well's bottom: a star's surface, or a planet's, which has no throat under it, in the throat's radii
+  // The main well's bottom, in throat radii: a star's surface, or a planet's, which has no throat under it
   const wellStar = planetAt > 0 ? Math.max(state.neutronSurface, planetAt / wellWidth, 1) : state.neutronSurface
-  // The flash's photons ride the sheet too, drawn or not
-  // and so do Sheet Marks
+  // The flash's photons and Sheet Marks ride the sheet too, drawn or not
   const marked = state.lightPath > 0 || state.lightPathStraight > 0 || state.spinAxisLine > 0 || state.dragRings > 0 || marksFieldShown(state)
   if (state.gridSheet > 0 || onSheet || state.gridFrontPhotons > 0 || state.gridBeams > 0 || marked) {
     const worldPerPixel = pivot / settings.focal
-    // Well Shape: the wells drawn from slowed time toward curved space, whose well is cut at the sheet's edge
+    // wellRim: the sheet's edge in throat radii, where the well of curved space is cut
     grid.shape = state.gridWellShape
     grid.wellWidth = wellWidth
     const wellRim = state.gridSpan * Math.max(viewportWidth, viewportHeight) / Math.max(horizon * holeScale * wellWidth, 0.000001)
@@ -859,11 +811,10 @@ export function laySheetBeforeStep (
       orbitX = turned[0] * equator[0] + turned[1] * equator[1] + turned[2] * equator[2]
       orbitY = turned[0] * equator[3] + turned[1] * equator[4] + turned[2] * equator[5]
     }
-    // Well Width draws the main well as a hole that many times larger would dent it. Well Depth is a multiple
-    // of nature's depth: the well of time TIME_WELL of the hole's own radii deep at the shadow's edge, whatever
-    // Well Width is, the well of space that larger hole's Flamm surface (spaceScale). Round a spin the well is
-    // Kerr's equator for the spin's part along the sheet's normal, the one matter on the sheet moves by
-    // (sheetSpin in step_sheet.ts)
+    // Well Width draws the main well as a hole that many times larger would dent it, so Well Depth x TIME_WELL is
+    // divided by it: the time well stays that many of the hole's own radii deep whatever Well Width is, and the space
+    // well is that larger hole's Flamm surface (spaceScale). sheetSpin: the spin along the sheet's normal, whose Kerr
+    // equator the well is and which matter on the sheet moves by (sheetSpin in step_sheet.ts)
     const sheetSpin = settings.spinRight * equator[6] - settings.spinUp * equator[7] - settings.spinToward * equator[8]
     laySheet(
       grid, pose, pivot, settings.focal, settings.vanishX, settings.vanishY, worldPerPixel, nearDepth, equator,
@@ -875,10 +826,9 @@ export function laySheetBeforeStep (
     placeSheet(grid, equator, state.gridCell / 100 * shortSide, viewportWidth, viewportHeight, state.gridSpan, state.gridFade)
     grid.waveLift = state.gridWaveLift
   }
-  // Particles on Sheet: that share of the field lives on the sheet (stepSheet in field_step.ts), and the
-  // flows within Ride Depth of the equator are laid on it, as it lies now. Seen through the sheet of the
-  // frame before, as a stroke of the field is, every slow particle would be drawn as a long line while
-  // the camera moves
+  // Particles on Sheet: that share of the field lives on the sheet (stepSheet in step_sheet.ts), and the flows within
+  // Ride Depth of the equator are laid on it, as it lies now: seen through the sheet of the frame before, as a stroke
+  // of the field is, every slow particle would draw as a long line while the camera moves
   settings.ride = onSheet ? state.gridRide : 0
   settings.rideDepth = state.gridRideDepth * horizon
   settings.rideLensed = state.gridLensed
@@ -906,11 +856,9 @@ export interface GridSkyLaid {
  * `shortSide` CSS pixels.
  */
 export function layGridSky (composite: GridSkyLaid, state: SimulationSettings, massShare: number, shortSide: number) {
-  // The space grid: the flat one is read through the lens in the composite pass, the sheet is laid
-  // over the frame with its well under the black hole
   const gridCell = state.gridCell / 100 * shortSide
-  // Grid Zoom shrinks the lensed grid by powers of ten; with the decades only its part after the point,
-  // which they draw seamlessly, so the cell never grows back on a track's way between two keys
+  // Grid Zoom shrinks the lensed grid by powers of ten; with decades on, only its fraction, which they draw seamlessly,
+  // so the cell never grows back on a track's way between two keys
   const gridZoom = state.gridSkyDecades > 0 ? state.gridSkyZoom - Math.floor(state.gridSkyZoom) : state.gridSkyZoom
   composite.gridPull = state.gridSkyPull * massShare
   readSceneColor(composite.gridColor, state.gridColor)
@@ -920,8 +868,8 @@ export function layGridSky (composite: GridSkyLaid, state: SimulationSettings, m
 
 /**
  * Lays what the sheet's drawing reads of its lines, its light and Light Front's band, while the sheet is drawn:
- * `planetAt` a planet's radius on the screen (0 for none), `wellWidth` the well's, `flashX` and `flashY` the
- * flash's place from the main hole in the plane's units.
+ * `planetAt` a planet's surface in hole radii (0: none), `wellWidth` the well's, `flashX`, `flashY` the flash's place
+ * from the main hole in the plane's units.
  */
 export function laySheetLines (
   grid: GridSettings, state: SimulationSettings, planetAt: number, wellWidth: number, flashX: number, flashY: number
@@ -960,9 +908,8 @@ export function laySheetLines (
 }
 
 /**
- * Lays the sheet's waves (waveSheet) while anything draws the sheet or rides it: its lines, the field riding its
- * wave (`ride` the step's Ride), the photons, the beams, the field's ring (`ringShown` its brightness) or Sheet
- * Marks (`marked`).
+ * waveSheet while anything draws or rides the sheet: its lines, the field riding its wave (`ride`: the step's Ride),
+ * the photons, the beams, the field's ring (`ringShown`: its brightness) or Sheet Marks (`marked`).
  */
 export function waveRidden (
   grid: GridSettings, waves: SheetWaveSource, state: SimulationSettings, ride: number, ringShown: number, marked: boolean

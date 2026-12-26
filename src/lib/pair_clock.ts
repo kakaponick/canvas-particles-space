@@ -1,22 +1,19 @@
-// The pair's clock as light keeps it (F27): where the two holes of a pair stand, how they move and how each spins
-// at any moment of the pair's time, from the pair as it stands at one moment, by the laws the scene's pair keeps
-// from step to step (companion.ts): Peters' closing held below light, the time from the gap a to the merger
-// (a^4 - a_m^4) / C + (a - a_m) / w (closingSpan), with the phase Kepler's rate turns over it, omega = k / max(a, F)^1.5 (closedPhase's law, Orbit Floor F holding the rate); the orbit's plane and each
-// hole's spin carried by precession at the second post-Newtonian order (precessionTurn's law, E46): each spin at its
-// own rate about the orbit's angular momentum and the other spin, the plane taking what they give, with no turn of
-// its own about its normal, the phase counted in it so carried; and one hole from the moment the two merge, where
-// their horizons meet at the gap a_m, of the mass and spin the two leave as the spins stand then, moving at the waves' kick
-// once the scene holds one.
-//
-// What light needs of a hole is where it stands, its velocity, its acceleration and that one's rate (pair_metric.ts:
-// the metric's motion terms), and its spin. The places are the laws' own, and the rest their exact rates: the line
-// between the two is the plane's turn of the line laid in it, turned about the normal m by the phase, and turns at
-// Omega = m x dm / dt + omega m; its gap moves at a'; and each rate is the one before taken on, to the third rates of
-// a and omega and the second of Omega, whose rates are the precession's own taken on by Taylor's series of its
-// equations (precessionJet).
-//
-// Lengths in the units the clock is handed (the echo's: the main hole's r_s), times in the pair's own time of the
-// world's light (Orbit Speed in the rates).
+// The pair's clock as light keeps it: where a pair's holes stand, move and spin at any moment of its time, from the
+// pair at one moment, by the laws the scene's pair keeps step to step (companion.ts):
+// - Peters' closing held below light: from the gap a to the merger (a^4 - a_m^4) / C + (a - a_m) / w (closingSpan).
+// - Kepler's phase over it, omega = k / max(a, F)^1.5 (closedPhase's law; Orbit Floor F holds the rate).
+// - Precession at second post-Newtonian order of the orbit's plane and each hole's spin (precessionTurn's law): each
+//   spin at its own rate about the orbit's angular momentum and the other spin, the plane taking what they give, with
+//   no turn of its own about its normal; the phase counted in it so carried.
+// - One hole once the horizons meet at the gap a_m, of the mass and spin the two leave as the spins stand then, moving
+//   at the waves' kick once the scene holds one.
+// - Light needs a hole's place, velocity, acceleration, that one's rate (pair_metric.ts: the metric's motion terms) and
+//   spin. Places are the laws' own, the rest their exact rates: the line between the two, laid in the plane, takes the
+//   plane's turn and turns about its normal m by the phase, at Omega = m x dm / dt + omega m; the gap moves at a';
+//   rates go on to the third of a and omega and the second of Omega, by Taylor's series of the precession's equations
+//   (precessionJet).
+// - Lengths in the units the clock is handed (the echo's: the main hole's r_s), times in the pair's own time of the
+//   world's light (Orbit Speed in the rates).
 
 import {
   CARRIED, PRECESSION, carry, carryNone, closedGap, closingFloor, closingSpan, gapBefore, gapRates as closingRates, hofmannSpin, precessionAt, precessionBound,
@@ -26,19 +23,21 @@ import { finalMass } from './merger_fits'
 import { GAUSS_5_AT as NODES, GAUSS_5_WEIGHT as WEIGHTS } from './quadrature'
 import { MARK_ROWS } from './sheet_marks'
 
-// A clock at a moment, its "reference": first the law precession carries the plane and the spins by, in
-// PRECESSION's order: P, the precession's scale (0 while nothing turns); L's lean; the second's mass over the main
-// one's; C, the rate the gap's fourth power falls at (0 without Inspiral); when the two merge, t_c, from the reference
-// (Infinity: never; at or below 0: they are one already); the gap at the reference while C is 0; the Orbit Floor F;
-// the plane's normal m; the holes' spins as precession weighs them, S1 the main hole's chi and S2 the second's
-// (m2 / m1)^2 of its chi; the closing's top speed w and the gap a_m the two merge at. Then Kepler's k, signed, about the plane's normal; the line from the main hole to the
-// second in that plane; each hole's spin, chi along its axis, as the lens sees it; and the hole the two leave: its
-// size (0 where they never merge, whatever t_c says) and its spin, by the spins as they stand at the clock's own
-// moment, its place from the pair's centre at the reference and its velocity, the kick; and Merger Spin, the share
-// of nature's spin the orbit leaves in it (mergeSpins). m, the spins and the line as they stand at the clock's own
-// moment, the reference or the merger if that came first, which the clock carries them from. A number added here is
-// laid in each place a clock is laid from a pair: sceneClock (scene.ts), echoMovingFrame's refit (blast_echo_moving.ts),
-// clockOf (scripts/mirrors/rows.mjs) and steppedPair (scripts/laws/echo.mjs)
+// A clock at a moment, its "reference". First precession's law, in PRECESSION's order:
+// - P, the precession's scale (0: nothing turns); L's lean; the second's mass over the main one's
+// - C, the rate the gap's fourth power falls at (0 without Inspiral); t_c, the merger from the reference (Infinity:
+//   never; at or below 0: one already)
+// - the gap at the reference while C is 0; Orbit Floor F; the plane's normal m
+// - the spins as precession weighs them: S1 the main hole's chi, S2 the second's (m2 / m1)^2 of its chi
+// - the closing's top speed w; the gap a_m the two merge at
+// Then Kepler's k, signed, about the plane's normal; the line from the main hole to the second in that plane; each
+// hole's spin, chi along its axis, as the lens sees it; the hole the two leave: size (0: they never merge, whatever t_c
+// says), spin by the spins at the clock's own moment, place from the pair's centre at the reference, velocity (the
+// kick); Merger Spin, the share of nature's spin the orbit leaves in it (mergeSpins).
+// m, the spins and the line stand at the clock's own moment (the reference, or the merger if that came first) and are
+// carried from it. A number added here is laid wherever a clock is laid from a pair: sceneClock (scene.ts),
+// echoMovingFrame's refit (blast_echo_moving.ts), clockOf (scripts/mirrors/rows.mjs), steppedPair
+// (scripts/laws/echo.mjs)
 export const PAIR_CLOCK = {
   precess: PRECESSION.rate, lean: PRECESSION.lean, ratio: PRECESSION.ratio, closing: PRECESSION.closing, merger: PRECESSION.merger,
   gap: PRECESSION.gap, floor: PRECESSION.floor, base: PRECESSION.normal, own: PRECESSION.first, top: PRECESSION.top, meet: PRECESSION.meet,
@@ -89,7 +88,6 @@ export function clockPhase (clock: ArrayLike<number>, at: number, from: number, 
   const merger = clockMerger(clock, at)
   const w = clock[at + C.top]
   const meet = clock[at + C.meet]
-  // Above the floor until the gap falls to it
   const floorAt = closingFloor(rate, w, meet, F, merger)
   let swept = 0
   const until = Math.min(hi, floorAt)
@@ -104,25 +102,26 @@ export function clockPhase (clock: ArrayLike<number>, at: number, from: number, 
   return sign * swept
 }
 
-// The carried turn from a clock's own moment. No closed form holds, so it is carried from checkpoints CARRY_TURN
-// radians of precessionBound's turn apart, each span stepped in CARRY_PIECES pieces: on two ladders, one above the
-// floor in the root of the gap s, one at the floor (or at a gap that stands still) in time, the one the clock's own
-// moment is on laid from it and the other from where the floor is reached, each as far either way as it is asked.
-// Above the floor the checkpoints are laid by a measure (measureOf): the bound's reach and, where the closing's top
-// speed paces the gap (E42), the log of the root, CARRY_LOG apart, where the turn's rate by the root takes a term in
-// s^-5. Each checkpoint holds the turn and its first two rates by its ladder's place, the precession's own
-// (precessionJet), and the turn between two is Hermite's quintic of them, made a unit: the same however the moments
-// are asked, smooth across the checkpoints to the second rate (the clock against the scene's own steps: places within
-// 1.8e-8 r_s over Size 0.7 at Inspiral 300, both spinning, scripts/laws/echo.mjs; with checkpoints by the reach alone 1e-5, by the
-// moment 1e-3, the turn near a merger the gap's fourth root), and a moment as far back as the light asks costs what the
-// turn there does,
-// not its seconds; an asked moment a hundred flops, where stepping on from a checkpoint took twenty times the
-// equations' rates (the mirrors' rows registered in 15.9 s so, 10.2 on master). Past CHECKS a moment is carried on
-// from the last by carryFar. The clock they were laid for: its law's numbers
+// The turn carried from a clock's own moment. No closed form holds, so it is carried from checkpoints CARRY_TURN
+// radians of precessionBound's turn apart, each span stepped in CARRY_PIECES pieces:
+// - Two ladders: above the floor in the root of the gap s, at the floor (or at a gap that stands still) in time. The
+//   one the clock's own moment is on is laid from it, the other from where the floor is reached, each either way as far
+//   as asked.
+// - Above the floor laid by a measure (measureOf): the bound's reach and, where the closing's top speed paces the gap,
+//   the log of the root, CARRY_LOG apart (the turn's rate by the root takes a term in s^-5 there).
+// - Each holds the turn and its first two rates by its ladder's place (precessionJet); between two, Hermite's quintic
+//   of them, made a unit: the same however moments are asked, smooth across checkpoints to the second rate.
+// - Against the scene's own steps places are within 1.8e-8 r_s (Size 0.7 at Inspiral 300, both spinning,
+//   scripts/laws/echo.mjs); checkpoints by the reach alone give 1e-5, by the moment 1e-3 (near a merger the turn goes
+//   as the gap's fourth root).
+// - A moment as far back as light asks costs what the turn there does, not its seconds: some hundred flops, where
+//   stepping on from a checkpoint takes twenty times the equations' rates.
+// - Past CHECKS a moment is carried on from the last (carryFar).
+// checkKey: the law's numbers the checkpoints were laid for
 const CARRY_TURN = 0.1
 const CARRY_PIECES = 5
-// Over the closing pair of the clock's laws (Size 0.7 at Inspiral 300, both spinning) the clock stood 1.2e-7 r_s off
-// the scene's steps at 0.03, 4.2e-8 at 0.02 and 1.8e-8 at 0.015, the 1.6e-8 it stood at before E42
+// Off the scene's steps over the closing pair of the clock's laws (Size 0.7 at Inspiral 300, both spinning): 1.2e-7 r_s
+// at 0.03, 4.2e-8 at 0.02, 1.8e-8 at 0.015
 const CARRY_LOG = 0.015
 const CHECKS = 4096
 const STATE = CARRIED.length
@@ -136,8 +135,8 @@ const ladderDown = [0, 0]
 const ladderReach = [0, 0]
 const checkKey = new Float64Array(PRECESSION.length)
 let checkLaid = false
-// The bound on the turn's rate the checkpoints are laid by (precessionBound), the gap below the floor, the floor's
-// root and moment, and the turn where the second ladder starts
+// Bound on the turn's rate the checkpoints are laid by (precessionBound), the gap below the floor, the floor's root and
+// moment, and the turn the home ladder starts from
 const checkBound = new Float64Array(3)
 let checkStill = 0
 let checkFloorRoot = 0
@@ -157,11 +156,11 @@ function reachOn (ladder: number, x: number) {
   return ladder === 0 ? x : checkPace * x
 }
 
-// The measure the checkpoints above the floor are laid by at the root of the gap `s`: the bound's reach, and
-// CARRY_TURN / CARRY_LOG a unit of the log of the root weighed by the share of the closing's time the top speed
-// takes, (2 s / w) / (8 s^7 / C + 2 s / w), whose integral is ln s - ln(1 + 4 w s^6 / C) / 6: where the top speed
-// paces the gap the turn's rate by the root takes a term in s^-5, which Hermite's quintic follows only over spans of
-// the root short beside the root (none in the far past, where the share is none); and its rate by the root
+// Measure of the checkpoints above the floor at the root of the gap `s` (measureSlope: its rate by s): the bound's
+// reach plus CARRY_TURN / CARRY_LOG a unit of ln s weighed by the top speed's share of the closing's time, (2 s / w) /
+// (8 s^7 / C + 2 s / w), which integrates to ln s - ln(1 + 4 w s^6 / C) / 6. Where the top speed paces the gap the
+// turn's rate by the root takes a term in s^-5, which Hermite's quintic follows only over spans of the root short
+// beside the root (none in the far past, where the share is none)
 function measureOf (clock: ArrayLike<number>, at: number, s: number) {
   const k = 4 * clock[at + PAIR_CLOCK.top] / clock[at + PAIR_CLOCK.closing]
   const s6 = s * s * s * s * s * s
@@ -231,7 +230,6 @@ function checkRates (clock: ArrayLike<number>, at: number, ladder: number, j: nu
   precessionJet(clock, at, now, h0, h1, h2)
   for (let q = 0; q < STATE; q += 4) {
     const w = q === CARRIED.plane ? jPlane : q === CARRIED.first ? jw1 : jw2
-    // By the moment: q' into the second block, then q'' = 0.5 w' q + 0.5 w q' into the third
     turnTimes(w[0], w[1], w[2], turns, base + q, 0.5, turns, base + STATE + q)
     turnTimes(w[3], w[4], w[5], turns, base + q, 0.5, rates, 0)
     turnTimes(w[0], w[1], w[2], turns, base + STATE + q, 0.5, rates, 4)
@@ -282,7 +280,8 @@ function checkTo (clock: ArrayLike<number>, at: number, ladder: number, k: numbe
 // Scratch of the far turn: the vectors at its start
 const farHeld = new Float64Array(18)
 
-// A unit quaternion `turn` at `to` turned first by `angle` about the unit (kx, ky, kz) of the scene's frame
+// Turns the unit quaternion at `to` of `turn` further by `angle` about the unit (kx, ky, kz) of the scene's frame: a
+// vector is carried by the old turn first, then turned by the angle
 function turnBefore (turn: Float64Array, to: number, kx: number, ky: number, kz: number, angle: number) {
   const half = Math.sin(angle / 2)
   const aw = Math.cos(angle / 2)
@@ -305,22 +304,25 @@ function turnAll (kx: number, ky: number, kz: number, angle: number) {
 }
 
 
-// Past the last checkpoint of a ladder, CHECKS CARRY_TURN radians of turn from where it was laid, the turn the light
-// asks of a pair as far back as the march may go (a gap 160 r_s and more round the closest pair, 1e7 r_s / c back and
-// on, or a gap that stands still as long ago) is carried on from the last checkpoint at `from` to `to` (the root
-// above the floor, the moment at it) by simple precession (Apostolatos et al. 1994): the plane and both spins turned
-// as one about J = L m + S1 + S2 at (2 + 1.5 m2 / m1) |J| / h^3; above the floor averaged over a round, J kept, L's
-// cone opening as L grows, cos theta = (L + S . m) / |J|, the plane turned about J by the integral of the rate and
-// about J x m by theta's change, the twist k (lean s^3 / 3 + S . m s^2 / 2); at a gap that stands still exact.
-// A simplification, with its three facts, taken on 12.12.2026 under the operator's standing word (09.12.2026), as
-// E41 took the averaged form on the same day: what it leaves out is each spin's own rate and the spins' turn of each
-// other (the second spin's rate is (2 + 1.5 m1 / m2) / (2 + 1.5 m2 / m1) of the main one's, 1.8 at Size 0.5, so its
-// way about L there is lost within a round), and J's nutation, of order (M / a)^1.5: 3e-4 rad at 160 r_s, 2e-5 at
-// 1 000 round the closest equal pair, its spin 0.5 at 70 degrees to the orbit. Where it stops holding: nowhere
-// within CHECKS CARRY_TURN (409) radians of the clock's own moment, which every law's pair and a film's light span keep
-// to; beyond, light 160 r_s / c and more off a pair as wide stands as far from it, and the holes' spins steer none
-// of it. What nature's would cost: the turn's pieces over the whole of the light's way back, 5 a tenth of a radian,
-// 2e5 rad at 1e16 r_s / c: without bound
+// Past a ladder's last checkpoint, CHECKS CARRY_TURN radians of turn from where it was laid, carries the turn from
+// `from` to `to` (the root above the floor, the moment at it): what light asks of a pair as far back as the march may
+// go (a gap 160 r_s and more round the closest pair, 1e7 r_s / c back and on, or a gap that stands still as long ago).
+// Simple precession (Apostolatos et al. 1994): plane and both spins turned as one about J = L m + S1 + S2 at (2 + 1.5
+// m2 / m1) |J| / h^3.
+// - Above the floor, averaged over a round: J kept, L's cone opening as L grows, cos theta = (L + S . m) / |J|; the
+//   plane turned about J by the rate's integral, about J x m by theta's change, and by the twist k (lean s^3 / 3 + S .
+//   m s^2 / 2) - kw (lean / (3 s^3) + S . m / (4 s^4)), kw the top speed's part.
+// - At a gap that stands still: exact.
+// A simplification, taken on 12.12.2026 under the operator's standing word (09.12.2026):
+// - Left out: each spin's own rate and the spins' turn of each other (the second spin's rate is (2 + 1.5 m1 / m2) / (2
+//   + 1.5 m2 / m1) of the main one's, 1.8 at Size 0.5, so its way about L there is lost within a round), and J's
+//   nutation, of order (M / a)^1.5: 3e-4 rad at 160 r_s, 2e-5 at 1 000 round the closest equal pair, its spin 0.5 at 70
+//   degrees to the orbit.
+// - Stops holding: nowhere within CHECKS CARRY_TURN (409) radians of the clock's own moment, which every law's pair and
+//   a film's light span keep to; beyond, light 160 r_s / c and more off a pair as wide stands as far from it, and the
+//   holes' spins steer none of it.
+// - Nature's cost: the turn's pieces over the light's whole way back, 5 a tenth of a radian, 2e5 rad at 1e16 r_s / c:
+//   without bound.
 function carryFar (clock: ArrayLike<number>, at: number, ladder: number, from: number, to: number) {
   const C = PAIR_CLOCK
   const P = (2 + 1.5 * clock[at + C.ratio]) * clock[at + C.precess]
@@ -335,7 +337,8 @@ function carryFar (clock: ArrayLike<number>, at: number, ladder: number, from: n
   const sz = farHeld[5] + farHeld[8]
   const along = mx * sx + my * sy + mz * sz
   const square = sx * sx + sy * sy + sz * sz
-  // The plane's own directions turned back about its normal by the twist, before the turn about J moves the normal
+  // Turns the plane's directions back about its normal by the twist. Called after the other turns, about the normal as
+  // they leave it: the same as twisting before them
   const twistTurn = (twist: number) => {
     precessionAt(clock, at, carriedAt, 0, h, farHeld)
     turnBefore(carriedAt, CARRIED.plane, farHeld[0], farHeld[1], farHeld[2], -twist)
@@ -373,8 +376,8 @@ function carryFar (clock: ArrayLike<number>, at: number, ladder: number, from: n
     nz /= sine
     turnAll(nx, ny, nz, opening(to) - opening(from))
   }
-  // The turn about J, the integral of k s |J| over the root, in pieces each twice the last
-  // (bounded: a root of no number, or none at all, would double for ever)
+  // The turn about J, the integral of (k s + kw / s^5) |J| over the root, in pieces each twice the last (bounded: a
+  // root that is NaN or 0 would double for ever)
   let turned = 0
   let lo = from
   for (let piece = 0; piece < 2100 && lo !== to; piece++) {
@@ -492,8 +495,7 @@ function carriedTo (clock: ArrayLike<number>, at: number, tau: number) {
   return carriedAt
 }
 
-// What the clock's vectors are, carried: m, S1 and S2, and how fast each turns, with the turn they were carried by
-// in carriedAt
+// `now`: m, S1 and S2 as carriedAt carries them, then how fast each turns
 const now = new Float64Array(18)
 const hofmann = new Float64Array(4)
 
@@ -507,10 +509,9 @@ function leftMass (clock: ArrayLike<number>, at: number, vectors: ArrayLike<numb
   return q <= 1 ? finalMass(1 / q, mainAlong, secondAlong) : finalMass(q, secondAlong, mainAlong)
 }
 
-// The hole the two leave as the clock holds it, into mergedHeld: its size and its spin. Once they are one, or where
-// nothing turns, as the clock holds it; before, by the spins as precession has carried them to the merger: the
-// closed forms' (mergeSpins and leaveMass before the two are one) of those spins, the mass by its share of what the
-// spins at the clock's own moment leave
+// The hole the two leave into mergedHeld, size and spin. Once one, or where nothing turns, as the clock holds it;
+// before, the closed forms (mergeSpins and leaveMass before the two are one) of the spins precession carries to the
+// merger, the mass scaled by its share of what the spins at the clock's own moment leave
 function mergedHole (clock: ArrayLike<number>, at: number) {
   const C = PAIR_CLOCK
   const merger = clockMerger(clock, at)
@@ -575,9 +576,8 @@ function crossInto (to: number, a: number, b: number) {
   v[to + 2] = z
 }
 
-// Taylor's series of the precession about a moment, by its orders (precessionJet): m to the third, S1 and S2 to the
-// second, the spins' turns and the plane's to the second, each a vector a order; and the series of P / h^3, lean
-// sqrt(h) and its inverse to the second
+// precessionJet's Taylor series about a moment, a vector an order: m to the third; S1, S2 and the turns (spins',
+// plane's) to the second; P / h^3, lean sqrt(h) and its inverse to the second
 const JET = 4
 const jm = new Float64Array(3 * JET)
 const j1 = new Float64Array(3 * JET)
@@ -714,7 +714,6 @@ function layLine (clock: ArrayLike<number>, at: number, tau: number) {
   const merger = clockMerger(clock, at)
   const rate = clock[at + C.closing]
   const F = clock[at + C.floor]
-  // The gap and its rates
   let a = clock[at + C.gap]
   let da = 0
   let dda = 0
@@ -728,13 +727,10 @@ function layLine (clock: ArrayLike<number>, at: number, tau: number) {
   }
   const above = rate > 0 && a > F
   const held = Math.max(a, F)
-  // The orbit's rate and its rates
   const k = clock[at + C.kepler]
   const omega = k / (held * Math.sqrt(held))
   const dOmega = above ? -1.5 * omega * da / a : 0
   const ddOmega = above ? -1.5 * (dOmega * da + omega * dda - omega * da * da / a) / a : 0
-  // How far the orbit has turned since the clock's own moment, the reference or the merger, and the turn that
-  // carried the plane and the spins there
   const since = Math.min(0, merger)
   const phase = clockPhase(clock, at, since, tau)
   carriedTo(clock, at, tau)
@@ -793,7 +789,6 @@ export function clockHoles (clock: ArrayLike<number>, at: number, cx: number, cy
   const H = CLOCK_HOLES
   const merger = clockMerger(clock, at)
   if (tau >= merger) {
-    // One hole, of the mass and spin the two leave, carried by the kick
     const left = mergedHole(clock, at)
     for (let c = 0; c < 3; c++) {
       const kick = clock[at + C.kick + c]
@@ -818,7 +813,6 @@ export function clockHoles (clock: ArrayLike<number>, at: number, cx: number, cy
   const da = gapRates[1]
   const dda = gapRates[2]
   const ddda = gapRates[3]
-  // Each hole along the line by its share of the mass, the main one back along it
   const mass = size1 + size2
   for (let h = 0; h < 2; h++) {
     const share = h === 0 ? -size2 / mass : size1 / mass
@@ -845,10 +839,7 @@ export function clockHoles (clock: ArrayLike<number>, at: number, cx: number, cy
 // spin
 export const CLOCK_LINE = { line: 0, spins: 12, length: 18 } as const
 
-/**
- * The line a clock holds `tau` after its reference, before the merger: the unit line from the main hole to the
- * second and its three rates, and each hole's spin, into `out` (CLOCK_LINE). Allocates nothing.
- */
+/** The line a clock holds `tau` after its reference, before the merger, into `out` (CLOCK_LINE). Allocates nothing. */
 export function clockLineAt (clock: ArrayLike<number>, at: number, tau: number, out: Float64Array) {
   layLine(clock, at, tau)
   for (let k = 0; k < 12; k++) out[CLOCK_LINE.line + k] = v[U + k]
@@ -856,32 +847,32 @@ export function clockLineAt (clock: ArrayLike<number>, at: number, tau: number, 
   return out
 }
 
-// The clock's table, which the card reads where it would work the clock out (F27): the line from the main hole to
-// the second and each hole's spin at moments a step apart over the span the light asks the pair at, each with its
-// rates, from which the card lays them at any moment between by Hermite's quintic: the line from its value and its
-// first two rates, its rate from its first three, and so to its third from its third, fourth and fifth, each spin
-// from its value and two rates. The gap is the closing's own law on the card (clockGap), by Newton's steps. A column a
-// moment, each rate times the step to its power: rows 0 to 5 the line and its five rates in xyz, the main hole's
-// spin in the w of 0 to 2 and the second's in that of 3 to 5; rows 6 and 7 the main hole's spin's rate and second
-// rate, the second's rate in the w of 6 to 8, and its second rate in row 8. A table's moments in two runs, one
-// above the Orbit Floor and one below it, where the orbit's rate stops changing and its rates step, each run's ends
-// taken on its own side; the hole the two leave in the column after the last, its place from the centre at the
-// clock's reference and its size, its kick and the closing's top speed, and its spin. Two tables, the composite's and the sheet's, one above the
-// other.
-//
-// The step: a run's step turns the line or a spin by CLOCK_TURN at most, judged from its rates at CLOCK_PROBES
-// moments of the run; the line's fourth and fifth rates and the spins' two are the exact rates' differences over a
-// fiftieth of the step, in doubles. Over the scenes the composite is timed in and the stepped pairs of the clock's
-// laws (scripts/laws/echo.mjs, 11.12.2026), the table read in doubles held a hole's place, velocity and
-// acceleration within one of a float's roundings of themselves, 2^-24, the acceleration's rate within two and the
-// spins within 1.6, at 0.15 rad a step (0.25: the rate 8 and the spins 6.6); a card's floats add 1.6 to 144 times
-// that reading it, so the table is a float's reach of the clock, no law left out. A table needing more moments than
-// its columns takes a longer step, its error growing as the step's sixth power: the longest of those took 59.
+// The clock's table, which the card reads instead of working the clock out: the line from the main hole to the second
+// and each hole's spin at moments a step apart over the span the light asks the pair at, each with its rates, laid
+// between by Hermite's quintic: the line from its value and first two rates, its rate from its first three, and so to
+// its third from its third, fourth and fifth, each spin from its value and two rates. The gap is the closing's law on
+// the card (clockGap), by Newton's steps.
+// - A column a moment, each rate times the step to its power: rows 0 to 5 the line and its five rates in xyz, the main
+//   hole's spin in the w of 0 to 2 and the second's in that of 3 to 5; rows 6 and 7 the main hole's spin's rate and
+//   second rate, the second's rate in the w of 6 to 8, and its second rate in row 8.
+// - Moments in two runs, above the Orbit Floor and below it (where the orbit's rate stops changing and its rates step),
+//   each run's ends taken on its own side.
+// - The column after the last: the hole the two leave, its place from the centre at the clock's reference and its size,
+//   its kick and the closing's top speed, its spin.
+// - Two tables, the composite's and the sheet's, one above the other.
+// Step: turns the line or a spin by CLOCK_TURN at most, judged from its rates at CLOCK_PROBES moments of the run; the
+// line's fourth and fifth rates and the spins' two are the exact rates' differences over a fiftieth of the step, in
+// doubles. At 0.15 rad a step the table read in doubles holds a hole's place, velocity and acceleration within one
+// float rounding (2^-24) of themselves, the acceleration's rate within two, the spins within 1.6 (at 0.25: the rate 8,
+// the spins 6.6), over the composite's timed scenes and the stepped pairs of the clock's laws (scripts/laws/echo.mjs);
+// a card's floats add 1.6 to 144 times that reading it: a float's reach of the clock, no law left out. A table needing
+// more moments than its columns takes a longer step, the error growing as the step's sixth power: the longest of those
+// took 59.
 export const CLOCK_TABLE = { rows: 9, columns: 1024, tables: 2 } as const
-// The texture the two tables are sent on (TEXTURE_UNITS.clockTable) holds the Sheet Marks' lines below them
-// (sheet_marks.ts: MARK_ROWS rows of MARK_POINTS texels, 256 of its 1024 columns, from row CLOCK_MARKS_ROW), which
-// their program reads by texelFetch: two tables of one format no pass draws into, read at their texels' middles, on
-// one texture, so they take one unit and the echo's coarse grid has its own (G18). The clock's reads divide by its rows
+// The tables' texture (TEXTURE_UNITS.clockTable) also holds the Sheet Marks' lines below them (sheet_marks.ts:
+// MARK_ROWS rows of MARK_POINTS texels, 256 of its 1024 columns, from row CLOCK_MARKS_ROW), read by their program by
+// texelFetch: two tables of one format no pass draws into, read at their texels' middles, take one unit, and the echo's
+// coarse grid has its own. The clock's reads divide by its rows
 export const CLOCK_MARKS_ROW = CLOCK_TABLE.rows * CLOCK_TABLE.tables
 export const CLOCK_TEXTURE_ROWS = CLOCK_MARKS_ROW + MARK_ROWS
 const CLOCK_TURN = 0.15
@@ -902,19 +893,19 @@ export const CLOCK_SPAN = {
 // The rates and spins at the moments a sample's differences are taken at, by their place in the stencil
 const stencil = Array.from({ length: 4 }, () => new Float64Array(CLOCK_LINE.length))
 
-// What a run is laid by: the moment; or, above the floor, the gap, as x = -a, which the line and the spins run
-// smoothly in however fast the gap closes as the floor nears, and which a run takes where it needs fewer moments
-// so (the moment keeps a card's floats where the gap closes little over the run: a float's t_c - t moves the gap's
-// x by more than the moment's). The clock's merger, closing's rate, top speed and merging gap while a table is laid
+// A run is laid by the moment or, above the floor, by the gap as x = -a, in which the line and spins run smoothly
+// however fast the gap closes near the floor; taken where it needs fewer moments (where the gap closes little over the
+// run the moment keeps a card's floats: a float's t_c - t moves the gap's x by more than the moment's). lay*: the
+// clock's merger, closing's rate, top speed and merging gap while a table is laid
 let layMerger = 0
 let layClosing = 0
 let layTop = 0
 let layMeet = 0
 const runByGap = [false, false]
 
-// The line and the spins at `x` of a run laid by the gap (`byGap`) or by the moment into `out` (CLOCK_LINE), the
-// line's rates taken by x: by the gap the moment t_c less the closing's time from -x to the merger, and the rates by
-// t's of x, dt/dx = -4 x^3 / C + 1 / w and its two
+// The line and the spins at `x` of a run laid by the gap (`byGap`) or by the moment into `out` (CLOCK_LINE), the line's
+// rates taken by x: by the gap the moment is t_c less the closing's time from -x to the merger, and the rates go by t's
+// rates of x, dt/dx = -4 x^3 / C + 1 / w and its two
 function lineIn (clock: ArrayLike<number>, at: number, byGap: boolean, x: number, out: Float64Array) {
   if (!byGap) return clockLineAt(clock, at, x, out)
   clockLineAt(clock, at, layMerger - closingSpan(-x, layMeet, layClosing, layTop), out)
@@ -948,8 +939,8 @@ function turnRate (clock: ArrayLike<number>, at: number, byGap: boolean, x: numb
   return rate
 }
 
-// The number at `k` of the stencil's moments: its first rate by their differences, along the run (`side` 0),
-// forward from its first moment (1) or back from its last (-1), the moments `e` apart; and its second
+// First and second rates of the number at `k` by differences of the stencil's moments, `e` apart: central (`side` 0),
+// forward from a run's first moment (1) or back from its last (-1)
 function firstRate (k: number, side: number, e: number) {
   const s0 = stencil[0]
   const s1 = stencil[1]
@@ -1042,7 +1033,6 @@ export function clockTable (clock: ArrayLike<number>, at: number, from: number, 
   layClosing = rate
   layTop = clock[at + C.top]
   layMeet = clock[at + C.meet]
-  // The runs: above the floor to where it is reached, below it on to the merger or the span's end
   const end = Math.min(to, merger)
   const floorAt = closingFloor(rate, layTop, layMeet, F, merger)
   runOn[0] = from < Math.min(floorAt, end)
@@ -1052,8 +1042,6 @@ export function clockTable (clock: ArrayLike<number>, at: number, from: number, 
   runFrom[1] = Math.max(floorAt, from)
   runTo[1] = end
   span[S.split] = runOn[0] && runOn[1] ? floorAt : runOn[0] ? 1e30 : -1e30
-  // Each run's moments, from how fast the line and the spins turn over it; above the floor by the gap where that
-  // needs fewer
   for (let g = 0; g < 2; g++) {
     runCount[g] = 0
     runByGap[g] = false
@@ -1070,7 +1058,6 @@ export function clockTable (clock: ArrayLike<number>, at: number, from: number, 
       runTo[g] = gapTo
     }
   }
-  // A span longer than the columns: longer steps
   const room = CLOCK_TABLE.columns - 1
   if (runCount[0] + runCount[1] > room) {
     const share = (room - 4) / (runCount[0] + runCount[1])
@@ -1091,9 +1078,9 @@ export function clockTable (clock: ArrayLike<number>, at: number, from: number, 
     }
     column += n
   }
-  // The hole the two leave: its place from the centre at the reference and its size, its kick, its spin. The card
-  // reads it from the merger on, so a merger past the span (the precession carried to it would lay its checkpoints
-  // all the way there, 1.6 ms a frame of a pair at Inspiral 1 thousands of r_s / c from it) has the clock's own
+  // The card reads the merged hole from the merger on only, so a merger past the span has the clock's own: precession
+  // carried to it would lay checkpoints all the way there, 1.6 ms a frame of a pair at Inspiral 1 thousands of r_s / c
+  // from it
   holdMerged.fill(0)
   holdMerged[0] = clock[at + C.mergedSize]
   for (let c = 0; c < 3; c++) holdMerged[1 + c] = clock[at + C.mergedSpin + c]
@@ -1144,7 +1131,7 @@ export function clockMoved (clock: ArrayLike<number>, at: number, tau: number, o
   const since = Math.min(0, merger)
   const until = Math.min(tau, merger)
   const phase = clockPhase(clock, at, since, until)
-  // The hole the two leave: at the merger as it stands then; before it, its size as the spins then leave it
+  // The hole the two leave: from the merger on, mergedHole's; before it, its size and spin as the spins then leave them
   let size = clock[at + C.mergedSize]
   if (until >= merger) {
     mergedHole(clock, at)
@@ -1221,17 +1208,16 @@ export function clockTurned (clock: ArrayLike<number>, at: number, ax: number, a
   return out
 }
 
-// The clock as the card's functions take it, five rows of four (clockTableRows; CLOCK_SPAN): the rows of the turn from
-// the table's frame to the reader's, with C, the merger and the gap; the run above the floor and the run below.
-// Plain vectors and no struct, which the laws' reader of GLSL does not read (glsl_run.mjs)
+// The clock as the card's functions take it, five rows of four (clockTableRows; CLOCK_SPAN): plain vectors and no
+// struct, which the laws' reader of GLSL does not read (glsl_run.mjs)
 export const CLOCK_NAMES = ['X', 'Y', 'Z', 'A', 'B'] as const
 /** The clock's five parameters of a GLSL function, by `prefix`, and the same names as its arguments. */
 export const clockParams = (prefix = 'clock', out = '') => CLOCK_NAMES.map(name => `${out}vec4 ${prefix}${name}`).join(', ')
 export const clockArgs = (prefix = 'clock') => CLOCK_NAMES.map(name => `${prefix}${name}`).join(', ')
 const CLOCK_PARAMS = clockParams()
-// Newton's steps the card takes to the gap from above: over 1e-8 to 1e16 r_s / c before the merger of pairs from Size
-// 0.01 to 1 at Inspiral 1e-7 to 800, spins none to 0.998, a card's floats reach their rounding, 1.2e-7 of the gap,
-// in 5 and are 3.5e-5 off in 4 (12.12.2026); one more where a pair asks a step more
+// Newton's steps the card takes to the gap from above. Over 1e-8 to 1e16 r_s / c before the merger, Size 0.01 to 1,
+// Inspiral 1e-7 to 800, spins none to 0.998, a card's floats reach their rounding, 1.2e-7 of the gap, in 5 (3.5e-5 off
+// in 4); one more where a pair asks a step more
 const GAP_STEPS = 6
 const CLOCK_WIDTH = CLOCK_TABLE.columns.toFixed(1)
 const CLOCK_HEIGHT = CLOCK_TEXTURE_ROWS.toFixed(1)
@@ -1241,7 +1227,6 @@ export const CLOCK_ON_GLSL = (prefix = 'clock') => `(${prefix}A.z + ${prefix}B.z
 
 export const PAIR_CLOCK_GLSL = `  uniform sampler2D u_clockTable;
 
-  // A texel of the clock's table, by its column and its row
   vec4 clockRead (float column, float row) {
     return texture2D(u_clockTable, vec2((column + 0.5) / ${CLOCK_WIDTH}, (row + 0.5) / ${CLOCK_HEIGHT}));
   }
@@ -1252,17 +1237,15 @@ export const PAIR_CLOCK_GLSL = `  uniform sampler2D u_clockTable;
   }
 
   // clockHoles of pair_clock.ts read from the clock's table (clockTable): the pair the clock holds "tau" after its
-  // reference, its centre "centre" and the holes' sizes before they merge "masses": each hole's place, velocity,
-  // acceleration, that one's rate and spin, and their sizes (the second's 0 once the two are one). The line and
-  // the spins by Hermite's quintic between the two moments of the run "tau" falls in, held at a run's ends outside
-  // it; the gap the closed form's
+  // reference, about "centre"; "masses" the sizes before the merger, the second's "sizes" 0 after it. Line and spins by
+  // Hermite's quintic between the two moments of the run "tau" falls in, held at a run's ends outside it; the gap the
+  // closed form's
   void clockHoles (${CLOCK_PARAMS}, vec3 centre, vec2 masses, float tau, out vec3 p1, out vec3 p2, out vec3 v1, out vec3 v2, out vec3 w1,
     out vec3 w2, out vec3 j1, out vec3 j2, out vec3 s1, out vec3 s2, out vec2 sizes) {
     float merger = clockY.w;
     float count = clockA.z + clockB.z;
     float row = clockB.w;
     if (tau >= merger || count < 2.0) {
-      // One hole, of the mass and spin the two leave, carried by the kick
       vec4 left = clockRead(count, row);
       vec3 kick = clockRead(count, row + 1.0).xyz;
       p1 = centre + clockFrame(${clockArgs()}, left.xyz + kick * tau);
@@ -1289,7 +1272,7 @@ export const PAIR_CLOCK_GLSL = `  uniform sampler2D u_clockTable;
       float rate = clockX.w;
       float meet = clockZ.w;
       float top = clockRead(count, row + 1.0).w;
-      // Above the root, and down to it by Newton's steps: each part alone opens the gap more
+      // Start above the root (each part alone opens the gap more), then Newton's steps down to it
       float e = min(min(top * later, rate * later / (4.0 * meet * meet * meet)), sqrt(sqrt(rate * later)));
       for (int k = 0; k < ${GAP_STEPS}; k++) {
         a = meet + e;
@@ -1348,13 +1331,11 @@ export const PAIR_CLOCK_GLSL = `  uniform sampler2D u_clockTable;
     vec3 u1 = (q0 * a1.xyz + q1 * a2.xyz + q2 * a3.xyz + q3 * b3.xyz + q4 * b2.xyz + q5 * b1.xyz) * per;
     vec3 u2 = (q0 * a2.xyz + q1 * a3.xyz + q2 * a4.xyz + q3 * b4.xyz + q4 * b3.xyz + q5 * b2.xyz) * (per * per);
     vec3 u3 = (q0 * a3.xyz + q1 * a4.xyz + q2 * a5.xyz + q3 * b5.xyz + q4 * b4.xyz + q5 * b3.xyz) * (per * per * per);
-    // Each spin from itself and its two rates
     vec3 one = q0 * vec3(a0.w, a1.w, a2.w) + q1 * a6.xyz + q2 * a7.xyz + q3 * b7.xyz + q4 * b6.xyz + q5 * vec3(b0.w, b1.w, b2.w);
     vec3 two = q0 * vec3(a3.w, a4.w, a5.w) + q1 * vec3(a6.w, a7.w, a8.w) + q2 * a8.xyz + q3 * b8.xyz + q4 * vec3(b6.w, b7.w, b8.w) +
       q5 * vec3(b3.w, b4.w, b5.w);
-    // The line's rates by the moment from those by its run's x, -a or the moment itself: x's rates, and the chain
-    // rule. Written with no branch: a branch rewriting the rates compiled the sheet table's program 7 times as long
-    // (11.12.2026)
+    // The line's rates by the moment from those by its run's x (-a or the moment itself), by the chain rule. No branch:
+    // one rewriting the rates compiles the sheet table's program 7 times as long
     float x1 = byGap ? -da : 1.0;
     float x2 = byGap ? -dda : 0.0;
     float x3 = byGap ? -ddda : 0.0;
@@ -1367,7 +1348,6 @@ export const PAIR_CLOCK_GLSL = `  uniform sampler2D u_clockTable;
     vec3 d1 = clockFrame(${clockArgs()}, da * u0 + a * u1);
     vec3 d2 = clockFrame(${clockArgs()}, dda * u0 + 2.0 * da * u1 + a * u2);
     vec3 d3 = clockFrame(${clockArgs()}, ddda * u0 + 3.0 * dda * u1 + 3.0 * da * u2 + a * u3);
-    // Each hole along it by its share of the mass
     float share1 = -masses.y / (masses.x + masses.y);
     float share2 = masses.x / (masses.x + masses.y);
     p1 = centre + share1 * d0;

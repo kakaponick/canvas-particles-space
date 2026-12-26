@@ -4,17 +4,17 @@
 //   node scripts/doc_rot.mjs            the checks; exits 1 with what to do under each one that fails
 //   node scripts/doc_rot.mjs --counts   each counter's sum now and at the base, failing nothing
 //
-// A doc says what holds now; how it got there is the commit's. Each check holds one way the docs took history in:
-// - A counter is a sum over the docs that may not rise above the base's, the commit this branch left master at
-//   (`git merge-base HEAD master`; a pod, which has no master of ours, is told it by SPACE_BASE): the dates and the package ids in the rule docs, the paragraphs of docs/scene/
-//   over 600 characters, the lines of prose in a ledger's **Now**. A sum, so text moved between docs counts as
-//   before, and nobody is asked to cut another's text: only what the change itself adds is refused.
-// - A word of the operator that was lifted is named nowhere (LIFTED): its traces in the docs and the code are
-//   listed until they are gone.
+// A doc says what holds now; how it got there is the commit's. The checks:
+// - A counter is a sum over the docs that may not rise above the base's, the commit this branch left master at (`git
+//   merge-base HEAD master`; a pod, which has no master of ours, is told it by SPACE_BASE): the dates and the package
+//   ids in the rule docs, the paragraphs of docs/scene/ over 600 characters, the lines of prose in a ledger's **Now**.
+//   A sum, so text moved between docs counts as before and only what the change itself adds is refused.
+// - A lifted word of the operator (LIFTED) is named nowhere: its traces in the docs and the code are listed until they
+//   are gone.
 // - A path a doc names exists, and an id a law or a lab scene waits for has its line in docs/physics_plan.md.
 // - CLAUDE.md states no duration: how long the machine takes is what a command prints.
 //
-// A check is added here with what to do in its own message, a counter where the docs do not hold the rule yet.
+// A new check says what to do in its own message; it is a counter where the docs do not hold the rule yet.
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
@@ -24,13 +24,13 @@ import { paragraphsOf } from './sentences.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-// A word of the operator that no longer stands: the phrase its traces carry, and what a trace becomes. The change
-// that lifts a word enters it here, and lint then names every trace for that change to take out
+// `word` is the phrase a lifted word's traces carry, `now` what a trace becomes. The change that lifts a word enters it
+// here, and lint then names every trace for that change to take out
 const LIFTED = [
   { word: /word of 13\.12\.2026/, was: 'no tests', now: 'say only what is owed ("not run", "not measured"), with no date and no word' }
 ]
-// A trace inside a shader's text, where taking it out sends every driver the text to compile anew: it leaves with
-// the next change to that text, and this fails once it has, so the list holds only what is still there
+// Taking a trace out of a shader's text sends every driver the text to compile anew, so it leaves with the next change
+// to that text; this fails once it has, so the list holds only what is still there
 const IN_SHADER_TEXT = ['src/lib/line_shaders.ts', 'src/lib/step_kerr.ts']
 const PARAGRAPH = 600
 
@@ -41,7 +41,7 @@ const markdown = dir => {
     .map(file => path.join(dir, String(file)).replaceAll(path.sep, '/'))
     .filter(file => file.endsWith('.md'))
 }
-// What an agent is pointed at: doc_sizes.mjs holds the same files to their sizes
+// doc_sizes.mjs holds the same files to their sizes
 export const isAgentDoc = file => file.endsWith('.md') && (file === 'CLAUDE.md' || file === 'films/README.md' || file === 'public/index.md' ||
   file.startsWith('docs/') || /^\.claude\/skills\/[^/]+\//.test(file))
 export const agentDocs = () => [...new Set([
@@ -52,12 +52,11 @@ export const agentDocs = () => [...new Set([
 
 const isLedger = file => /^docs\/\w+_cost\.md$/.test(file)
 const isFriction = file => file.includes('/references/friction')
-// The rule docs: CLAUDE.md is the home of the operator's dated words, the plan of the ids, a ledger's row of the
-// day it was measured, and a friction entry's heading carries its day another way
+// Left out: CLAUDE.md, the home of the operator's dated words; physics_plan.md, of the ids; a ledger, whose row holds
+// the day it was measured. A friction entry's heading carries its day another way
 const isRuleDoc = file => isAgentDoc(file) && file !== 'CLAUDE.md' && file !== 'docs/physics_plan.md' && !isLedger(file)
 
 const found = (text, pattern) => text.match(pattern) ?? []
-// A ledger's prose under **Now**, down to **What sets it** or the next heading: its rows of a table are free
 function nowProse (text) {
   const lines = []
   let open = false
@@ -120,7 +119,7 @@ function counters () {
       const is = counter.items(read(file))
       gained += is.length - was.length
       if (is.length <= was.length) continue
-      // What this file holds more of than it did: each item less the times the base had it
+      // The items this file holds beyond those the base had, repeats counted
       const left = new Map()
       for (const item of was) left.set(item, (left.get(item) ?? 0) + 1)
       const fresh = is.filter(item => {
@@ -146,7 +145,6 @@ function sums () {
   }
 }
 
-// Where the lifted words still stand: the docs and the code an agent reads
 function lifted () {
   const files = [
     ...agentDocs(),
@@ -172,8 +170,8 @@ function lifted () {
   return traces
 }
 
-// A path a doc names in backticks, from the repository's root or, in a skill, from the skill's own folder: a
-// pattern, a placeholder or a folder is let through
+// From the repository's root or, in a skill, from the skill's own folder; a pattern, a placeholder or a folder is let
+// through
 const PATH = /`((?:docs|scripts|src|mcp|films|public|\.claude)\/[\w./-]+\.\w+)`/g
 function deadPaths () {
   const dead = []
@@ -189,7 +187,6 @@ function deadPaths () {
   return dead
 }
 
-// The ids the laws and the labs wait for, each with its line under "Laws waiting"
 function waitingIds () {
   const plan = read('docs/physics_plan.md')
   const register = /^## Laws waiting\n([\s\S]*?)(?=^## |$(?![\s\S]))/m.exec(plan)?.[1]
@@ -206,7 +203,7 @@ function waitingIds () {
   return [...named].filter(([id]) => !new RegExp(`^- \\*\\*${id}\\b`, 'm').test(register)).map(([id, file]) => `  ${id}, which ${file} waits for`)
 }
 
-// A friction entry says what is still missing and where: its story is the commit's (friction.md gives the shape)
+// friction.md gives the shape: what is still missing and where, the story being the commit's
 function frictionShape () {
   const odd = []
   for (const file of agentDocs().filter(file => /\/references\/friction\/[^/]+\.md$/.test(file))) {

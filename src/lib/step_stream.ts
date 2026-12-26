@@ -1,34 +1,34 @@
-// The stream's turn in a piece of the step (E23; docs/scene/birth.md, "The stream's own state"): Orbital
-// Force's medium turns round the swirl's axis through each hole and draws the flight's matter toward its speed
-// (kickOver of step_laws.ts), so a body the stream holds goes round a circle of the swirl's plane. A leapfrog
-// moves such a body along the chords of a polygon, and the drag, drawing its speed toward the stream's at the
-// polygon's corners, took the chords' outward lean for a push: a circle 1.5 r_s out round a hole of Size 5 at
-// Relativity 0 stood at 2.34 r_s after 300 steps, and under a strong draw (Orbital Force near 1 000) the pieces
-// held on circles what relativity's term lets fall in, for three times the stream's own cycle and more.
-//
-// The law is the step's, split otherwise: a piece's move is taken at a speed that turns at w about an axis
-// (dv / dtau = w x v, the move a helix) and its two kicks at the law less that turn (dv / dtau = a (flow - v) +
-// b (F + rate (flow + w_stream - v)) - w x v), each solved exactly, so the three still sum to the law whatever w
-// is, and the piece is of the second order as the leapfrog is. A body going round the axis at w is then a point
-// the kicks leave as it is and the move turns whole: a circle the stream holds stays, and what the drag holds
-// goes in as relativity's term draws it.
-//
-// The turn costs precision wherever it is not the body's own: turning the radial speed with the rest, the split
-// strays farther than the leapfrog from a path cut finer. So w is the body's own rate round the swirl's axis
-// through each hole, from the speed the closing kick left, no faster than the stream's there and none against
-// it, times the share of its speed across the axis that goes round it to the 48th power, the holes' weighed as
-// their draws are: whole on a circle, half where a body's speed out or in is an eighth of its speed across the
-// axis, and a fall is stepped as the leapfrog steps it. Read on the step's model against itself at 64 times its
-// pieces (11.12.2026), the farthest 28 far-end births' paths stray across Orbital Force 5 to ±1 000, Inertia,
-// Relativity, Pull Falloff, Swirl Speed, Far Clock and the hole aside: at the first power of the round share,
-// 12 births strayed farther than the leapfrog, up to 4.8 times through the plunge with the hole aside; at the
-// 16th 4, 1.19 at most; at the 48th, 25 as near or nearer and three within 1.006 (Pull Falloff 0 1.005, Swirl
-// Speed 1.3 1.004), the 32nd or the 64th each leaving one birth 1.03 or 1.02, the lower powers favouring Pull
-// Falloff 0 and the higher Swirl Speed 1.3. The share read before the closing kick left Pull Falloff 0 at 1.011.
+// The stream's turn in a piece of the step (docs/scene/birth.md, "The stream's own state"): Orbital Force's medium
+// turns round the swirl's axis through each hole and draws the flight's matter toward its speed (kickOver of
+// step_laws.ts), so a body the stream holds goes round a circle of the swirl's plane. A plain leapfrog moves it along
+// the chords of a polygon, and the drag, drawing its speed toward the stream's at the corners, takes the chords'
+// outward lean for a push: a circle 1.5 r_s out round a hole of Size 5 at Relativity 0 stood at 2.34 r_s after 300
+// steps, and under a strong draw (Orbital Force near 1 000) the pieces held on circles what relativity's term lets fall
+// in, for three times the stream's own cycle and more.
+// So the step's law is split: a piece's move is taken at a speed that turns at w about an axis (dv / dtau = w x v, a
+// helix) and its two kicks at the law less that turn (dv / dtau = a (flow - v) + b (F + rate (flow + w_stream - v)) - w
+// x v), each solved exactly, so the three still sum to the law whatever w is, and the piece is of the second order as
+// the leapfrog is. A body going round the axis at w is then a point the kicks leave as it is and the move turns whole:
+// a circle the stream holds stays, and what the drag holds goes in as relativity's term draws it.
+// The turn costs precision wherever it is not the body's own: turning the radial speed with the rest, the split strays
+// farther than the leapfrog from a path cut finer. So w is the body's own rate round the swirl's axis through each
+// hole, from the speed the closing kick left, no faster than the stream's there and none against it, times the share of
+// its speed across the axis that goes round it to the 48th power, the holes' weighed as their draws are: whole on a
+// circle, half where a body's speed out or in is an eighth of its speed across the axis, and a fall is stepped as the
+// leapfrog steps it.
+// The power, read on the step's model against itself at 64 times its pieces, as the farthest 28 far-end births' paths
+// stray across Orbital Force 5 to ±1 000, Inertia, Relativity, Pull Falloff, Swirl Speed, Far Clock and the hole aside:
+// - the first power of the round share: 12 births stray farther than the leapfrog, up to 4.8 times through the plunge
+//   with the hole aside
+// - the 16th: 4, 1.19 at most
+// - the 48th: 25 as near or nearer and three within 1.006 (Pull Falloff 0 1.005, Swirl Speed 1.3 1.004)
+// - the 32nd or the 64th each leave one birth 1.03 or 1.02, the lower powers favouring Pull Falloff 0 and the higher
+//   Swirl Speed 1.3
+// - the share read before the closing kick left Pull Falloff 0 at 1.011
 // Under a strong draw the turn stays: at Orbital Force 200 to ±1 000 0.02 to 0.75 of the leapfrog's stray, and a
-// far-end birth's cycle within 0 to 13 steps of the one pieces 64 times finer end it in, where the leapfrog's
-// ran on up to 5 111. With no stream, at Inertia 0 (nothing kept) and for matter in orbit there is no turn,
-// and a kick and a move are kickOver's and straight. The step's model (scripts/laws/step_model.mjs) is its twin in doubles.
+// far-end birth's cycle within 0 to 13 steps of the one pieces 64 times finer end it in, where the leapfrog's ran on up
+// to 5 111. With no stream, at Inertia 0 (nothing kept) and for matter in orbit there is no turn, and a kick and a move
+// are kickOver's and straight. The step's model (scripts/laws/step_model.mjs) is its twin in doubles.
 export const STREAM_GLSL = `
   // The share of the stream's turn round a hole "from" away (distSq its square) a piece turns a body keeping
   // "kept" at: its own rate round the swirl's unit axis, as a share of "stream", the stream's own (signed, about
@@ -74,10 +74,10 @@ export const STREAM_GLSL = `
     return swirl * (spin / rate);
   }
 
-  // sin(a) / a and (1 - cos a) / a of an angle "a", by their series below a radian: a card's sine is good to
-  // some 5e-7 of a radian whatever the angle, so its own of a piece's angle, a thousandth of a radian, gave the
-  // helix's chord to 5e-4 of itself (10.12.2026: a body near the hole parted 1e-4 from the step's model in ten
-  // frames where the step before held to 1e-6). Below a radian the series' last term is under 3e-8 of the first
+  // sin(a) / a and (1 - cos a) / a of an angle "a", by their series below a radian: a card's sine is good to some 5e-7
+  // of a radian whatever the angle, so its own of a piece's angle, a thousandth of a radian, gives the helix's chord to
+  // 5e-4 of itself (a body near the hole parted 1e-4 from the step's model in ten frames). Below a radian the series'
+  // last term is under 3e-8 of the first
   vec2 turnOf (float a) {
     if (a >= 1.0) return vec2(sin(a), 1.0 - cos(a)) / a;
     float sq = a * a;
@@ -87,10 +87,9 @@ export const STREAM_GLSL = `
 
   // A kick of "span" from the speed "kept" under Inertia, the flight "flow", the push "push" (the pull with the
   // stream's rate times its speed) and the medium at "rate" (kickOver), less the piece's turn "turn": the speed it
-  // leaves. Beside the flight, d = v - flow goes as d' = -g d - turn x d + q, q = b push - turn x flow, whose
-  // solution is d e^(-g span) turned back by the turn's angle and the integral of q so turned,
-  // Re(I) q_across + Im(I) axis x q with I = (1 - e^-z) / z span, z = (g + i |turn|) span, and q along the axis
-  // gained as kickOver gains it. With no turn, kickOver's own shares
+  // leaves. Beside the flight, d = v - flow goes as d' = -g d - turn x d + q, q = b push - turn x flow, whose solution
+  // is d e^(-g span) turned back by the turn's angle and the integral of q so turned, Re(I) q_across + Im(I) axis x q
+  // with I = (1 - e^-z) / z span, z = (g + i |turn|) span, and q along the axis gained as kickOver gains it
   vec3 streamKick (vec3 kept, vec3 flow, vec3 push, float span, bool whole, float rate, vec3 turn) {
     vec3 shares = kickOver(span, whole, rate);
     float size = length(turn);
@@ -101,7 +100,7 @@ export const STREAM_GLSL = `
     vec3 d = kept - flow;
     vec3 q = b * push - cross(turn, flow);
     vec2 z = vec2(a + b * rate, size) * span;
-    // The turn's sine and the cosine's distance from 1
+    // sin and 1 - cos of the turn's angle
     vec2 turned = turnOf(z.y) * z.y;
     vec2 integral;
     if (dot(z, z) < 0.01) {
@@ -120,8 +119,8 @@ export const STREAM_GLSL = `
       ((q - qAlong) * integral.x + cross(axis, q) * integral.y) * span;
   }
 
-  // The move of a piece of "span" at "moving", which turns at "turn" as it goes: what it moves the place by, a
-  // helix's chord, and "moving" turned by the piece's angle. With no turn, straight
+  // The move of a piece of "span" at "moving", which turns at "turn" as it goes: returns what it moves the place by, a
+  // helix's chord, and turns "moving" by the piece's angle
   vec3 streamMove (inout vec3 moving, vec3 turn, float span) {
     float size = length(turn);
     if (size <= 0.0) return moving * span;

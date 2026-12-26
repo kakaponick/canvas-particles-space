@@ -1,17 +1,15 @@
-// GLSL as JavaScript: the trees glsl_run.mjs parses, written out as one JavaScript function a run, which Node
-// compiles to the machine's code. A walk over the trees looked a name up in a Map at each read and made an object
-// of each vector: the mirrors' rows took a sixth of a fresh `pnpm test` so, and echo.mjs most of its own.
-//
-// Every value has the type GLSL gives it, told as the text is written out, so a sum of an int and a float, a float
-// handed to an int and a name nothing declares stop the run by name, as the driver would refuse them. A vector is
-// its parts, a JavaScript number each, and never an object; an array is a Float64Array of its parts one after
-// another. What the text's top level holds stands in the reader's stores: G its numbers, A its arrays, T the tables
-// its samplers read, R what a function hands back beside its first number.
-//
-// The arithmetic is the reader's own, in the text's own order: each operation is rounded where `single` rounds, a
-// sum of products from its first part on, a call's arguments before the call and its `out`s after it. What cannot
-// be written out (a struct, a function neither the text nor the reader has) throws where it stands and only when
-// it is reached: a whole program's main runs with the effects it leaves off unread.
+// GLSL as JavaScript: the trees glsl_run.mjs parses, written out as one JavaScript function a run, which Node compiles
+// to machine code. Compiled, not walked: a walk looking each name up in a Map and making an object of each vector took
+// a sixth of a fresh `pnpm test` in the mirrors' rows, and most of echo.mjs.
+// - Every value has the type GLSL gives it, told as the text is written out, so a sum of an int and a float, a float
+//   handed to an int and a name nothing declares stop the run by name, as the driver would refuse them.
+// - A vector is its parts, a JavaScript number each, never an object; an array is a Float64Array of its parts one after
+//   another. The text's top level stands in the reader's stores: G its numbers, A its arrays, T the tables its samplers
+//   read, R what a function hands back beside its first number.
+// - The arithmetic keeps the text's order: each operation is rounded where `single` rounds, a sum of products from its
+//   first part on, a call's arguments before the call and its `out`s after it. What cannot be written out (a struct, a
+//   function neither the text nor the reader has) throws where it stands and only when reached: a whole program's main
+//   runs with the effects it leaves off unread.
 
 class Unread extends Error {}
 
@@ -33,7 +31,7 @@ const named = ({ base, n, count }) => `${n === 1 ? base : `${{ float: 'vec', int
 const PLACES = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3, s: 0, t: 1, p: 2, q: 3 }
 const COMPARES = { '==': '===', '!=': '!==', '<': '<', '>': '>', '<=': '<=', '>=': '>=' }
 const BITWISE = new Set(['|', '^', '&', '<<', '>>'])
-// Two uints' sign, wrapped at 32 bits
+// Operators on two uints, wrapped at 32 bits
 const WHOLE = {
   '+': (a, b) => `(${a} + ${b}) >>> 0`, '-': (a, b) => `(${a} - ${b}) >>> 0`, '*': (a, b) => `Math.imul(${a}, ${b}) >>> 0`,
   '/': (a, b) => `Math.trunc(${a} / ${b}) >>> 0`, '%': (a, b) => `(${a} % ${b}) >>> 0`, '^': (a, b) => `(${a} ^ ${b}) >>> 0`,

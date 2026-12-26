@@ -1,8 +1,7 @@
-# pyseobnr's own fits at points of the plane (IV_fits.py, MR_fits.py, nr_utils.bbh_final_mass_non_precessing_UIB2016,
-# fits_Hamiltonian.NR_deltaT_NS + NR_deltaT),
-# as JSON: what src/lib/merger_fits.ts is held to (scripts/laws/merger.mjs). The fits are plain Python over
-# numpy, read from the package's source without installing it (pip download pyseobnr==0.3.7 --no-deps, and the
-# folder pyseobnr/ of the unpacked source):
+# pyseobnr's own fits (IV_fits.py, MR_fits.py, nr_utils.bbh_final_mass_non_precessing_UIB2016,
+# fits_Hamiltonian.NR_deltaT_NS + NR_deltaT) at points of the plane, as JSON: src/lib/merger_fits.ts is held to them
+# (scripts/laws/merger.mjs). Plain Python over numpy, read from the package's source without installing it (pip download
+# pyseobnr==0.3.7 --no-deps, and the folder pyseobnr/ of the unpacked source):
 #
 #   python v5_fits.py <the source's pyseobnr folder> scripts/ringdown/v5_fits.json
 import importlib.util

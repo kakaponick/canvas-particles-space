@@ -1,10 +1,10 @@
-// The live show's player: one scene on the open page that evolves stage by stage and is never cut (SKILL.md
-// beside this folder says how a show is told). The agent loads it from the dev server into the page:
+// The live show's player: one scene on the open page that evolves stage by stage and is never cut (how a show is told:
+// SKILL.md beside this folder). Load it from the dev server into the page:
 //
 //   await import('/.claude/skills/live-gen/scripts/player.js?' + Date.now())
 //
-// That opens the show from the scene as it stands, takes it over from a player already running, or goes on with
-// the one the page lost to a reload in the last ten minutes (it is kept in localStorage). It is window.liveGen from then on:
+// That opens the show from the scene as it stands, takes it over from a running player, or goes on with one lost to a
+// reload in the last ten minutes (localStorage). It is then window.liveGen:
 //
 //   tell(stages, when)   'after' the queue; 'now', cut in at this moment with the queue going on behind; or
 //                        'instead' of the queue. A line for each stage: ok, what to look at, or why it is REJECTED
@@ -16,15 +16,14 @@
 //   stop()               ends the show and puts the settings from before it back
 //   flow(letter, look), cam(see, pitch, spin, roll), k(kelvin)   short forms for writing stages
 //
-// A stage is { name, T, pre, to }. `to` eases settings from where they stand to a target over T seconds:
-// key: target, or key: [from, till, target] in shares of T, or key: { keys: [[second, value, ease?], ...] }.
-// `pre` is set at its start, for what shows nothing yet. With the queue empty the camera glides to rest and the
-// scene lives on by its own laws until more is told.
+// A stage is { name, T, pre, to }. `to` eases settings from where they stand over T seconds: key: target, key: [from,
+// till, target] in shares of T, or key: { keys: [[second, value, ease?], ...] }. `pre` is set at the stage's start, for
+// what shows nothing yet. With the queue empty the camera glides to rest and the scene lives on by its own laws.
 import { FILM_SETTING_KEYS } from '/src/lib/simulation_presets.ts'
 
 const KEY = 'live-gen'
 const PORT = 5198
-// How long a hand keeps the camera after its last touch, seconds
+// Seconds a hand keeps the camera after its last touch
 const HAND = 120
 const SHOTS = 40
 const s = window.space
@@ -35,20 +34,19 @@ const goal = v => Array.isArray(v) ? v[2] : v !== null && typeof v === 'object' 
 
 const known = s.describe({ fields: ['key', 'default'] })
 const DEFAULTS = Object.fromEntries([...known.sliders, ...known.toggles, ...known.colors, ...known.shapes].map(x => [x.key, x.default]))
-// Every setting a film takes
 const read = () => s.get([...FILM_SETTING_KEYS])
 
 // The film look the show opens with
 const CINEMA = { letterbox: 0.08, vignette: 0.4, filmGrain: 0.03, gradeContrast: 1.12, cameraFloat: 1, cameraBank: 0.25, lensFringe: 0, bloom: 1.2, bloomThreshold: 0.2 }
 
-// What was seen to spoil the picture past a value: [the value, what it does]
+// Seen to spoil the picture past a value: [the value, what it does]
 const SPOILS = {
   bloom: [1.6, 'light runs into white fog'],
   lensFringe: [0, 'points and thin strokes turn green'],
   neutronSpot: [0, 'hotter than its star it reads as white fog going round it'],
   orbitalStrength: [200, 'the frame burns white']
 }
-// What a flow's place is counted from: moved while the flow shows, every particle of it swings round at once
+// A flow's place is counted from these: moved while it shows, every particle of it swings round at once
 const PHASE = /^(flow[ABC])(Life|Swirl|Arms|Falloff)$/
 // Matter glows by its heat; nebulae and grids have colours of their own
 const HEAT = /^(flow[ABC]Color|gradeTint|ringColor|flightTint\w+|neutron\w*Color)$/
@@ -71,31 +69,29 @@ const flow = (letter, { kelvin = 6500, ...look } = {}) => Object.fromEntries([['
   ...Object.entries({ Count: 30000, From: 9, To: 1.3, Spread: 3, Swirl: 0.6, Life: 26, Trail: 1.6, Color: k(kelvin), Size: 1.2, Thick: 0.02, Tilt: 0, Arms: 0, Bell: 0, Falloff: 1.5, ...look }).map(([key, v]) => ['flow' + letter + key, v])])
 const cam = (see, cameraPitch, cameraSpin, cameraRoll = 0) => ({ see, cameraPitch, cameraSpin, cameraRoll })
 
-// A show left without stop() goes on after a reload; one left longer ago than this is over
 const LOST = 10 * 60 * 1000
 const kept = JSON.parse(localStorage.getItem(KEY) ?? 'null')
 const saved = kept && Date.now() - kept.at < LOST ? kept : null
 const old = window.liveGen
 const from = old ?? saved
-// The stage it was in is played again: from its start after a reload, whose settings were kept there, or from where
-// the scene stands. Left out, what it was to leave behind (a star gone, a shadow back) would never come
+// The stage cut off is played again, or what it was to leave behind (a star gone, a shadow back) never comes: after a
+// reload from its start (the settings saved are its start's), taken from a running player from where the scene stands
 const broken = from?.playing?.name ? [old ? { ...from.playing, pre: {} } : from.playing] : []
 const e = { stages: [], told: [], barred: {}, handUntil: 0, ...(from && { stages: [...broken, ...from.stages], told: from.told.filter(name => name !== broken[0]?.name), barred: from.barred, handUntil: old?.handUntil ?? 0 }), now: null, idle: 0, log: [], errors: [], shots: [], k, flow, cam }
 let state = old || !saved ? read() : { ...read(), ...saved.state }
 const save = () => localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), state, playing: e.playing, stages: e.stages, told: e.told, barred: e.barred }))
 
-// ---- The camera. It is a heavy thing of its own: the stages say only where it should come to, and it follows
-// through a lag and a critically damped spring, its speed carried from one stage into the next, so it never
-// starts or stops at a stage's edge. Distance, zoom and the hole's size go by their logarithms, as the eye reads
-// them. Lengths here are hundredths of the page's short side, as blackHoleSize is.
+// ---- The camera. Stages say only where it is to come to; it follows through a lag and a critically damped spring, its
+// speed carried from stage to stage, so it never starts or stops at a stage's edge. Distance, zoom and the hole's size
+// go by their logarithms, as the eye reads them. Lengths: hundredths of the page's short side, as blackHoleSize.
 const LAG = 1.5
 const SPRING = 1 / 1.8
 const POSE = ['cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraZoom', 'cameraMoveIn', 'cameraMoveRight', 'cameraMoveUp', 'cameraSpin']
 const STEERED = ['see', 'cameraPitch', 'cameraRoll', 'cameraZoom', 'cameraSpin', 'blackHoleSize']
-// The camera's home, half the page's long side from the hole (three-d.md)
+// Half the page's long side from the hole (three-d.md)
 const home = () => 50 * Math.max(innerWidth, innerHeight) / Math.min(innerWidth, innerHeight)
-// Its moves are counted in radii of the hole as it stands, and a merger grows that by the second hole's mass in a
-// moment: the hole two left is flown by its grown radius, and two that may still merge from home, by the lens
+// The camera's moves count in radii of the hole as it stands, and a merger grows that at once by the second hole's
+// mass: the merged hole is flown by its grown radius, a pair that may still merge from home, by the lens
 const grown = () => s.measure({}).pair.growth
 const mayMerge = settings => settings.companionSize > 0 && s.measure({}).pair.since < 0
 let flight = null
@@ -111,14 +107,14 @@ const flyTo = (stage, byLens) => {
   aim.pitch = clamp(to('cameraPitch') ?? aim.pitch, -84, 84)
   aim.roll = clamp(to('cameraRoll') ?? aim.roll, -15, 15)
   if (to('blackHoleSize') !== undefined) aim.size = Math.log(Math.max(0.3, to('blackHoleSize')))
-  // `see`: how many of the hole's radii reach from the middle to the page's nearer edge. The traced disc is
-  // darker the nearer the camera, so it is brought closer by the lens; all else by the camera itself
+  // `see`: the hole's radii from the middle to the page's nearer edge. The traced disc is darker the nearer the camera,
+  // so it is brought closer by the lens, all else by the camera
   const growth = grown(), hole = Math.exp(aim.size) * growth, see = to('see')
   if (see !== undefined) aim.zoom = Math.log(byLens ? Math.max(1, 50 / (hole * see)) : to('cameraZoom') ?? 1)
   else if (to('cameraZoom') !== undefined) aim.zoom = Math.log(to('cameraZoom'))
   if (see !== undefined) aim.dist = Math.log(hole * see * home() / 50 * Math.exp(aim.zoom))
   aim.dist = Math.max(aim.dist, Math.log(2.6 * hole))
-  // The orbit goes one way for six stages, then turns through a slow standstill
+  // Six stages one way, then a turn through a slow standstill
   if (stage.name && flight.legs++ % 6 === 5) { flight.way *= -1; aim.spin *= -1 }
   if (to('cameraSpin') !== undefined) aim.spin = flight.way * Math.min(14, Math.abs(to('cameraSpin')))
   const keys = Object.fromEntries([...POSE.slice(1), 'blackHoleSize'].map(key => [key, []])), { x, u, v } = flight, dt = 1 / 60, steps = Math.round(stage.T / dt)
@@ -135,7 +131,7 @@ const flyTo = (stage, byLens) => {
   }
   return keys
 }
-// The camera as it was at a second of the stage it flies, for a stage cut into
+// Sets the flight back to a second of its stage, for a stage cut into
 const flownTo = second => {
   const i = clamp(flight.path.findIndex(p => p.at >= second), 1, flight.path.length - 1), a = flight.path[i - 1], b = flight.path[i], share = clamp((second - a.at) / (b.at - a.at), 0, 1)
   for (const part of ['x', 'u', 'v']) for (const c of Object.keys(flight[part])) flight[part][c] = a[part][c] + (b[part][c] - a[part][c]) * share
@@ -147,7 +143,6 @@ const tracksOf = (stage, start, but) => Object.fromEntries(Object.entries(stage.
   const [a, b, target] = Array.isArray(v) ? v : [0, 1, v]
   return [key, [[0, start[key]], ...(a > 0 ? [[a * stage.T, start[key]]] : []), [b * stage.T, target]]]
 }))
-// The settings that change nothing in a state of the scene
 const shut = settings => new Set(s.film.check({ duration: 1, warmup: 0, settings }).inert.map(x => x.key))
 // What a gate does not tell: these show nothing while the brightness over them is 0
 const DARK = [
@@ -190,7 +185,7 @@ const add = stage => {
 }
 const taken = line => !line.includes(': REJECTED ')
 e.tell = (list, when = 'after') => {
-  // (a film writes each frame only what its tracks move, so what is lit now stays lit)
+  // A film writes each frame only what its tracks move, so what is lit now stays lit
   if (when === 'after') { const lines = list.map(add); save(); if (e.playing) s.set(lightAhead(e.playing)); return lines }
   const queue = e.stages, plannedWas = planned
   e.stages = []; planned = read()
@@ -208,7 +203,6 @@ e.bar = (key, why) => {
 }
 
 // ---- Looking
-// The page's own canvas, small, how bright it is, and how far it is from the last one looked at
 let last = null
 const look = () => new Promise(done => setTimeout(() => requestAnimationFrame(() => {
   const page = document.querySelector('main canvas'), canvas = document.createElement('canvas'), g = canvas.getContext('2d')
@@ -237,7 +231,7 @@ e.status = () => {
 }
 const apart = settings => Object.fromEntries(Object.entries(settings).filter(([key, v]) => JSON.stringify(v) !== JSON.stringify(DEFAULTS[key])))
 e.plan = () => ({ ends: apart(planned), told: e.told, barred: e.barred })
-// What the page had each second, so a frame the viewer liked can be set up again after the show has gone on
+// For was(): a frame the viewer liked can be set up again after the show has gone on
 const PAST = 900
 const past = old?.past ?? []
 e.past = past
@@ -271,9 +265,9 @@ const listen = () => {
   on('keydown', v => { if (!v.ctrlKey && !v.metaKey && !v.target.closest?.('input,textarea,[contenteditable],[role="menu"],[role="dialog"]') && keys.has(v.key.toLowerCase())) hand() })
 }
 
-// What comes in with the stages of the next seconds stands lit by its slider's least from the moment it is told, too
-// faint to see, so its programs are built by the time it is shown: on a page that has not drawn them before a flow and
-// the sheet take the driver 23 s together, and a stage whose effect is not built plays without it (`unbuilt`)
+// Effects of the next AHEAD seconds stand lit by their slider's least, too faint to see, so their programs are built in
+// time: on a fresh page a flow and the sheet take the driver 23 s together, and a stage whose effect is not built plays
+// without it (`unbuilt`)
 const AHEAD = 45
 const LIGHTS = { flowA: 0.01, flowB: 0.01, flowC: 0.01, nebula: 0.01, gridSheet: 0.01, gridSky: 0.01, gridLattice: 0.01, gridHorizon: 0.01, cosmicWeb: 0.01, fieldLines: 0.05 }
 let ahead = {}
@@ -287,8 +281,8 @@ const lightAhead = stage => {
   return ahead = lit
 }
 
-// The hole back to the middle of the page over a stage: the cursor it followed before the show, or a hand, may have left
-// it by an edge, where a stage's events pass out of the frame
+// Brings the hole back to the page's middle over a stage: the cursor it followed before the show, or a hand, may have
+// left it by an edge, where a stage's events leave the frame
 const centred = stage => Object.fromEntries(['blackHoleX', 'blackHoleY'].filter(key => !(key in stage.to) && Math.abs(state[key] - 0.5) > 0.001).map(key => [key, [[0, state[key]], [stage.T, 0.5]]]))
 
 const run = async () => {

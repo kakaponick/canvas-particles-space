@@ -1,8 +1,10 @@
-// The layer a body of the scene drawn by passes of its own hands the composite: the body's light with the field's trails
-// over it, and in its alpha the share of the sky's light the body lets by. The composite reads it in the trails' stead
-// (`point`), so a body takes no sampler of its sixteen and stands behind the holes' lens. One texture serves every such
-// body, the galaxy (galaxy_pass.ts) and the star cluster (star_cluster_pass.ts), which is laid over the galaxy, whichever
-// is nearer. Nothing of it is made until a frame shows one.
+// The layer a body drawn by passes of its own (galaxy_pass.ts, star_cluster_pass.ts) hands the composite: the body's
+// light with the field's trails over it, and in its alpha the share of the sky's light the body lets by.
+//
+// - The composite reads it in the trails' stead (`point`), so a body takes no sampler of its sixteen and stands behind
+//   the holes' lens.
+// - One texture serves both: the star cluster is laid over the galaxy, whichever is nearer.
+// - Nothing of it is made until a frame shows a body.
 
 import { TEXTURE_UNITS } from './texture_units'
 

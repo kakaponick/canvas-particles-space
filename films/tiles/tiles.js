@@ -1,22 +1,15 @@
 // Плитка. Игра: угадай, вращается ли чёрная дыра.
 //
-// The image the viewer keeps: a black hole's horizon tiled like the floor of a pool, the seams wound into a whirl.
-// The question: a black hole is black and has no marks on it; can anyone tell whether it turns?
-// The turn: the tiles were ours. A real horizon carries no marks and sheds no light, and the answer has to
-//   come from what is round the hole.
+// The image the viewer keeps: a black hole's horizon tiled like the floor of a pool, the seams wound into a whirl. The
+// question: a black hole has no marks on it; can anyone tell whether it turns? The turn: the tiles were ours. A real
+// horizon carries no marks and sheds no light, and the answer has to come from what is round the hole.
 // The climax: gas dropped straight at the hole comes round it in a spiral; stop the hole and the gas falls straight.
 // The ending: the spin's axis drawn through the hole, the one needle this compass has, and M87* read the same way.
 //
-// The seed it started from (antialgorithm, visual): mosaic tiles; very dark and low key; one detail very
-// close; cut out letters; guess; a machine; a public pool; Bavaria; compass.
-// So: the horizon's own map as tiles in the green of pool water, a frame that stays black but for them, a
-// camera that never leaves the shadow's edge, signs with their letters cut out of a tile as depth marks are
-// at a pool's edge, three rounds of a guessing game, and the axis as the compass's needle.
-//
-// What is nature's here and what is not (knobs.md, "Spin", "The horizon grid"): the shadow's shape, the ring's
-// bright side (Follow Spin) and the turn of space that carries the gas (Frame Drag 1) are the real things;
-// the tiles are the horizon's own map, which the film says is ours; Gravity 6 makes the gas quick enough to
-// see, which leans its spiral less than nature's pull would, not more.
+// Nature's (knobs/black-hole.md "Spin", knobs/space-grid.md "The horizon grid"): the shadow's shape, the ring's bright
+// side (Follow Spin) and the turn of space that carries the gas (Frame Drag 1). Not: the tiles, the horizon's own map,
+// which the film says is ours; Gravity 6 makes the gas quick enough to see, which leans its spiral less than nature's
+// pull would, not more.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/tiles/tiles.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/tiles/tiles.js films/tiles/out/tiles.mp4
 /* global film, set, to, wait, shot, caption, draw, meanwhile */
@@ -54,7 +47,7 @@ film({
     // The gas in the water's own colours
     colorPalette: [{ r: 214, g: 242, b: 236, enabled: true, percent: 65 }, { r: 57, g: 201, b: 189, enabled: true, percent: 35 }],
     starsBrightness: 0.5,
-    // Low key: a dark, firm frame with its black a shade toward the water
+    // Low key: the black a shade toward the water
     gradeExposure: -0.25, gradeContrast: 1.15, gradePivot: 0.3, gradeShadows: '#020807'
   }
 })
@@ -115,7 +108,6 @@ shot('ours', () => {
   wait(6.4)
 })
 
-// Round three: no tiles. The camera backs off the shadow and gas is dropped straight at a hole that stands
 shot('round three', () => {
   to({ fade: 1 }, 0.7)
   set({ blackHoleSpin: 0, fieldEnabled: true, cameraZoom: 1.7, gradeExposure: 0.3 })

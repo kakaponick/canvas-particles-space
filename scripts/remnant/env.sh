@@ -1,8 +1,8 @@
 #!/bin/bash
-# The Python that reads NRSur7dq4Remnant's fit (scripts/remnant/build.py): a venv in ~/e15/env over E19's
-# environment of conda-forge's pyseobnr (~/e19/env: numpy, scipy, h5py, lal, pyseobnr), with surfinBH and the
-# scikit-learn it evaluates its fits by added, some 15 MB of wheels. surfinBH is taken without what it names
-# beside them (lalsuite and gwsurrogate, which it reads only to evolve spins from another epoch).
+# A venv in ~/e15/env over ~/e19/env (conda-forge's pyseobnr: numpy, scipy, h5py, lal), with surfinBH, which reads
+# NRSur7dq4Remnant's fit, and the scikit-learn it evaluates fits by added, some 15 MB of wheels; turn.py --model seobnr
+# runs in it. surfinBH is taken without what it names beside them (lalsuite and gwsurrogate, which it reads only to
+# evolve spins from another epoch).
 #   bash scripts/remnant/env.sh
 set -eu
 base="${E15_BASE:-$HOME/e19/env/bin/python}"

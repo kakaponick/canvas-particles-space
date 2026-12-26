@@ -1,16 +1,16 @@
-// The Node side of `node scripts/lab.mjs hlsl`: ANGLE's HLSL of a shader (lab/hlsl.js) made whole, compiled by
-// the Windows SDK's fxc as Direct3D's compiler compiles it under Chrome, and its assembly counted.
+// The Node side of `node scripts/lab.mjs hlsl`: ANGLE's HLSL of a shader (lab/hlsl.js) made whole, compiled by the
+// Windows SDK's fxc as Direct3D's compiler compiles it under Chrome, and its assembly counted.
 //
-// What WEBGL_debug_shaders hands back is the shader before the link: ANGLE writes its inputs, its outputs and
-// the first lines of main at the link (`@@ VERTEX ATTRIBUTES @@`, `@@ VERTEX OUTPUT @@`, `@@ PIXEL OUTPUT @@`,
-// `@@ PIXEL MAIN PARAMETERS @@`, `@@ MAIN PROLOGUE @@`). fill writes them as the link does in kind: each input
-// copied into its static from a semantic, each output copied out, gl_FragCoord from SV_Position. The semantics'
-// numbers and the driver's position adjustment differ from the link's, a few moves at the ends of main; the body,
-// where a gate is kept or flattened and where the temporaries live, is the shader's own. The text is compiled as
-// Chrome's ANGLE compiles it first, with ANGLE_ENABLE_LOOP_FLATTEN defined, by `fxc /T vs_5_0` or `ps_5_0` at /O3.
-//
-// A result is kept by the hash of what was compiled (the filled text, fxc and its flags) in the temporary folder,
-// outside every checkout, so master's side of a comparison is compiled once and read after that.
+// - WEBGL_debug_shaders hands back the shader before the link, where ANGLE writes its inputs, outputs and the first
+//   lines of main (`@@ VERTEX ATTRIBUTES @@`, `@@ VERTEX OUTPUT @@`, `@@ PIXEL OUTPUT @@`, `@@ PIXEL MAIN PARAMETERS
+//   @@`, `@@ MAIN PROLOGUE @@`). fill writes them in kind: each input copied into its static from a semantic, each
+//   output copied out, gl_FragCoord from SV_Position.
+// - The semantics' numbers and the driver's position adjustment differ from the link's, a few moves at the ends of
+//   main; the body, where a gate is kept or flattened and where the temporaries live, is the shader's own.
+// - Compiled as Chrome's ANGLE compiles it first: ANGLE_ENABLE_LOOP_FLATTEN defined, `fxc /T vs_5_0` or `ps_5_0` at
+//   /O3.
+// - A result is kept by the hash of what was compiled (filled text, fxc, flags) in the temporary folder, outside every
+//   checkout, so master's side of a comparison is compiled once.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -21,7 +21,6 @@ import { spawn } from 'node:child_process'
 export const CACHE = path.join(fs.realpathSync.native(os.tmpdir()), 'space-hlsl-cache')
 const FLAGS = ['/O3', '/D', 'ANGLE_ENABLE_LOOP_FLATTEN=1']
 
-// fxc.exe of the newest Windows SDK, or FXC_PATH
 function sdkFxc () {
   if (process.env.FXC_PATH) return process.env.FXC_PATH
   const kits = 'C:/Program Files (x86)/Windows Kits/10/bin'
@@ -42,10 +41,10 @@ function sdkFxc () {
   throw new Error('no fxc.exe: install the Windows SDK (its "Windows SDK for Desktop C++ x86 Apps" part), or set FXC_PATH')
 }
 
-// fxc with the compiler Chrome links with: the SDK's fxc.exe copied beside Chrome's own d3dcompiler_47.dll, which
-// it loads from its own folder before the system's. `browser` is Chrome's executable; the SDK's alone where
-// Chrome carries no compiler of its own. On 12.12.2026 Chrome's (10.0.28000) and the SDK's (10.0.26100) gave the
-// step the same temporaries and slots, at /O0 to /O3 alike
+// fxc with the compiler Chrome links with: the SDK's fxc.exe copied beside Chrome's d3dcompiler_47.dll, which it loads
+// from its own folder before the system's. `browser` is Chrome's executable; the SDK's alone where Chrome carries no
+// compiler. Chrome's (10.0.28000) and the SDK's (10.0.26100) give the step the same temporaries and slots, at /O0 to
+// /O3 alike
 export function findFxc (browser) {
   const fxc = sdkFxc()
   if (process.env.FXC_PATH || !browser) return fxc
@@ -63,7 +62,6 @@ export function findFxc (browser) {
 
 const TYPE = '((?:float|int|uint|bool)(?:[234](?:x[234])?)?)'
 
-// The shader made whole: its placeholders written as the link writes them in kind
 export function fill (hlsl, stage) {
   const statics = prefix => [...hlsl.matchAll(new RegExp(`^static\\s+(?:nointerpolation\\s+)?${TYPE}\\s+(${prefix}\\w+)\\s*=`, 'gm'))].map(match => ({ type: match[1], name: match[2] }))
   const flat = type => /^(int|uint|bool)/.test(type) ? 'nointerpolation ' : ''
@@ -108,7 +106,6 @@ const FLOW = new Set(['if_nz', 'if_z', 'else', 'endif', 'loop', 'endloop', 'brea
 const MOVES = new Set(['mov', 'movc', 'swapc', 'nop'])
 const DIVISIONS = new Set(['div', 'udiv', 'rcp', 'ddiv', 'drcp'])
 
-// What an assembly listing of fxc (/Fc) says: its temporaries, slots and opcodes counted
 export function count (asm, hlsl) {
   const opcodes = {}
   let instructions = 0

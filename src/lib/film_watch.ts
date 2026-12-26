@@ -1,8 +1,9 @@
-// Watches a film's frames as they are drawn and tells them in numbers (picture_numbers.ts). A frame is halved on the
-// card until it is under twice the grid, laid into a sheet of small frames, and that sheet read back once it is
-// full: a read back a frame would hold the drawing, one in SHEET_FRAMES does not, and the film's own canvas is never
-// read. The card's errors are asked for as seldom, since asking waits for the card: a refused draw is told with the
-// frames it lies between.
+// A film's frames told in numbers (picture_numbers.ts) as they are drawn.
+// - a frame is halved on the card to under twice the grid and laid into a sheet of small frames, read back once per
+//   SHEET_FRAMES: a read back a frame would hold the drawing
+// - the film's own canvas is never read
+// - the card's errors are asked for as seldom, since asking waits for the card: a refused draw is told with the frames
+//   it lies between
 import { CELLS_ACROSS, createFilmNumbers, filmNumbersTold, motionBetween, percent, readFrameNumbers, type FilmPart, type FrameNumbers, type Motion } from './picture_numbers'
 import type { SceneMeasure } from './scene_measure'
 
@@ -14,7 +15,7 @@ const GL_ERRORS: Record<number, string> = {
   0x0506: 'INVALID_FRAMEBUFFER_OPERATION', 0x9242: 'CONTEXT_LOST'
 }
 
-// Every error the card holds against a context since it was last asked: a context keeps one of each kind
+// Drains the context's errors: it keeps one of each kind since last asked
 export function glErrors (gl: WebGL2RenderingContext): string[] {
   const found: string[] = []
   for (let error = gl.getError(); error !== gl.NO_ERROR && found.length < 8; error = gl.getError()) found.push(GL_ERRORS[error] ?? String(error))
@@ -83,8 +84,8 @@ export function watchFrames (
   return { see, flush, refused }
 }
 
-// A whole film watched as it is rendered: `draw` in place of the job's own, and what it was, in lines, at the end.
-// `parts` are its shots or a reel's clips
+// Call the returned `draw` in place of the job's own; `told` gives the film in lines at the end. `parts` are its shots
+// or a reel's clips
 export function watchFilm (
   canvas: HTMLCanvasElement, draw: (index: number) => unknown, errors: () => string[], fps: number, parts: readonly FilmPart[]
 ) {
@@ -108,17 +109,15 @@ export function watchFilm (
   }
 }
 
-// What a preview knows of one of its frames beside the picture
 export interface TileNumbers extends FrameNumbers {
   second: number
-  // The share of the frame that changed since the one before it on the sheet; in a sheet of variants, since the
-  // first variant's frame of the same second
+  // Share changed since the sheet's frame before; in a sheet of variants, since the first variant's frame of the same
+  // second
   changed: number | null
-  // The scene's particles as that frame left them (scene_measure.ts); null where no scene of particles drew it
+  // From scene_measure.ts; null where no scene of particles drew the frame
   field: { particles: number, kinds: Record<string, number>, rushed: number, unfinite: number, momentum: number | null, fastest: number | null } | null
   refused: string[]
 }
-// A frame's cells, to tell another frame against
 export interface TileCells { cells: Float32Array, columns: number, rows: number }
 
 export const fieldOf = (measured: SceneMeasure): NonNullable<TileNumbers['field']> => {
@@ -126,7 +125,7 @@ export const fieldOf = (measured: SceneMeasure): NonNullable<TileNumbers['field'
   return { particles, kinds: { ...kinds }, rushed, unfinite, momentum, fastest }
 }
 
-// The frames of a sheet, each read as it is laid there, so one full read back a frame is what it costs
+// Reads each frame as it is laid on the sheet: a full read back a frame
 export function watchTiles (source: HTMLCanvasElement, errors: () => string[]) {
   let heard: { numbers: FrameNumbers, motion: Motion | null, laid: TileCells } | null = null
   const watch = watchFrames(source, errors, (_frame, numbers, motion, laid) => {
@@ -143,7 +142,6 @@ export function watchTiles (source: HTMLCanvasElement, errors: () => string[]) {
   }
 }
 
-// Each frame of a sheet in a line; `names` go before the seconds in a sheet of variants
 export function tilesTold (tiles: readonly TileNumbers[], names?: readonly string[]) {
   return tiles.map((tile, index) => {
     const { light, middle, black, white, changed, field, refused, second } = tile

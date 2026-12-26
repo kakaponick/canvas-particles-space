@@ -1,18 +1,18 @@
-// The field of two holes, still or moving, either or both spinning: pairPull, pairPace and pairAt of step_pair.ts,
-// and where a hole spins pairWhirled of step_pair_whirl.ts (below, "Where a hole spins" and pairWhirled), written
-// again in TypeScript (pairClosed's round is the model's, scripts/laws/step_model.mjs), which the step moves a
-// body by where both pull (its header says what the metric is), the metric itself, for a law that it solves
-// Einstein's equations, and the energy and momentum a body has in it. The orbiting stars move by pairMotion
-// (orbiters.ts), the field by its twin, and where a hole spins by the same geodesic written for the speed beside
-// space's own (pairWhirled, which scripts/laws/pair.mjs holds to pairMotion), so one law moves both;
-// scripts/laws/step_model.mjs steps its model by them, and scripts/mirrors/rows.mjs holds them to the shader's text. Lengths and speeds in any one unit, with
-// light's speed `light`, and time in that unit's length over that speed; a hole is its place, its size
-// (2 G M / c^2), its floor (the nearest a distance from it is taken) and its spin (chi along its axis, as the
-// scene's spin is), and when it moves its velocity, acceleration and their rate of change, by the far camera's
-// clock.
-//
-// The main thread steps the stars by it every frame, so what it works with allocates nothing: a pair is one
-// row of numbers (PAIR_ROW), a body another, and what a point of the field is lives in this module's arrays.
+// The field of two holes, still or moving, either or both spinning.
+// - TypeScript twin of pairPull, pairPace and pairAt of step_pair.ts and, where a hole spins, of pairWhirled of
+//   step_pair_whirl.ts (below, "Where a hole spins" and pairWhirled); pairClosed's round is the model's
+//   (scripts/laws/step_model.mjs). The step moves a body by them where both pull (step_pair.ts's header says what the
+//   metric is).
+// - Also the metric itself, for a law that it solves Einstein's equations, and a body's energy and momentum in it.
+// - One law moves stars and field: the orbiting stars by pairMotion (orbiters.ts), the field by its twin, and where a
+//   hole spins by the same geodesic written for the speed beside space's own (pairWhirled, held to pairMotion by
+//   scripts/laws/pair.mjs). scripts/laws/step_model.mjs steps its model by them; scripts/mirrors/rows.mjs holds them to
+//   the shader's text.
+// - Lengths and speeds in any one unit, light's speed `light`, time in that length over that speed. A hole: place, size
+//   (2 G M / c^2), floor (the nearest a distance from it is taken), spin (chi along its axis, as the scene's), and when
+//   it moves velocity, acceleration and their rate, by the far camera's clock.
+// - Allocates nothing, as the main thread steps the stars by it every frame: a pair is one row of numbers (PAIR_ROW), a
+//   body another, a point of the field lives in module arrays.
 
 import { grownRest, kerrLapse } from './kerr_orbit'
 import { climbSeen, heldStill, kerrSeen, restWell } from './shift_light'
@@ -34,14 +34,13 @@ export interface PairHoles {
   jerks?: [Vec3, Vec3]
 }
 
-// A pair as one row of numbers: each hole's place, velocity, acceleration and that one's rate, three numbers
-// each, the main hole's first; their sizes and floors; light's speed; and the velocity and acceleration of the
-// frame a body's place and velocity are counted from (none: the coordinates' own; the orbiting stars count
-// theirs from the main hole, which moves); and each hole's spin, chi along its axis. pairRow lays one from
-// PairHoles; the stars fill theirs in place. Last, the line from the main hole to the second and its rate where
-// the holes' places are not the two ends of it, 0 elsewhere: the blast's light far from a turning pair takes each
-// hole's field from where the hole stood at the light's retarded moment, moving on from there (F25,
-// blast_echo_moving.ts), and the terms the two share from the line as they stood apart
+// A pair as one row of numbers, the main hole's first: places, velocities, accelerations, their rates (three numbers
+// each); sizes, floors; light's speed; velocity and acceleration of the frame a body's place and velocity are counted
+// from (none: the coordinates'; the orbiting stars count theirs from the main hole, which moves); spins, chi along each
+// axis. pairRow lays one from PairHoles; the stars fill theirs in place. Last, the line from the main hole to the
+// second and its rate, 0 unless the places are not its two ends: the blast's light far from a turning pair takes each
+// hole's field from where it stood at the light's retarded moment, moving on from there (blast_echo_moving.ts), and the
+// shared terms from the line as they stood apart
 export const PAIR_ROW = 47
 export const PAIR_PLACES = 0
 export const PAIR_SPEEDS = 6
@@ -79,8 +78,8 @@ export function pairRow (holes: PairHoles, light: number, frameSpeed?: ArrayLike
   return row
 }
 
-// Two vectors into a row, one after the other from `at`. With pairAt and its parts below it is written to make
-// nothing but what it hands back: the step's model lays a moving pair twice a piece of a particle's step
+// With pairAt and its parts below, allocates only what it hands back: the step's model lays a moving pair twice a piece
+// of a particle's step
 function layTwo (row: Float64Array, at: number, one: ArrayLike<number>, two: ArrayLike<number>) {
   for (let c = 0; c < 3; c++) {
     row[at + c] = one[c]
@@ -150,8 +149,8 @@ function pointOf (row: ArrayLike<number>, body: ArrayLike<number>) {
   const ay = apart[1]
   const az = apart[2]
   const inGap = 1 / Math.max(Math.sqrt(ax * ax + ay * ay + az * az), 0.000001)
-  // The line from the main hole to the second, e, and its rate: the gauge's term is each hole's space laid on the
-  // other's potential, less the part of it that would only move the other hole off its place
+  // e and its rate, for the gauge's term: each hole's space laid on the other's potential, less the part that would
+  // only move the other hole off its place
   const ex = ax * inGap
   const ey = ay * inGap
   const ez = az * inGap
@@ -165,7 +164,6 @@ function pointOf (row: ArrayLike<number>, body: ArrayLike<number>) {
   line[3] = (rx - ex * along) * inGap
   line[4] = (ry - ey * along) * inGap
   line[5] = (rz - ez * along) * inGap
-  // How fast the gap closes, and the terms the two share
   const closing = along
   const shared = 0.5 * s1 * s2 * inGap
   const across = 0.5 * s1 * s2
@@ -225,7 +223,7 @@ function pointOf (row: ArrayLike<number>, body: ArrayLike<number>) {
       point[GRAD + 1] += oy
       point[GRAD + 2] += oz
     }
-    // Its rate where the field stands still: the hole carries its part of the field with it, and the speed and
+    // The lapse's rate at a fixed point: the hole carries its part of the field with it, and the velocity and
     // acceleration the motion's part is taken with change
     rate -= vx * ox + vy * oy + vz * oz
     rate -= s * inLightSq * inR * (2 * vw + q * nw) + 0.5 * s * inLightSq * nJerk
@@ -269,12 +267,11 @@ function spaceSolve (from: Float64Array, at: number, to: Float64Array, toAt: num
   for (let c = 0; c < 3; c++) to[toAt + c] = from[at + c] - alpha * point[N + c] - beta * point[N + 3 + c]
 }
 
-// The body's velocity in the coordinates, U = u + F T, F the frame's, and dt / dtau = T into its fourth place,
-// from g U U = -c^2: (L c^2 - 2 B . F - F h F) T^2 - 2 T (B . u + F h u) - (c^2 + u h u) = 0, by the root the
-// step's pairTime takes (step_pair.ts says how it is written and held). It holds where L falls below 0 outside a
-// moving hole's horizon (along its motion, out to 1.021 r_s at 0.119 c and 1.066 at 0.21 c), as round a boosted
-// hole, where nature's lab clock does too; held at L 1e-6 there, the stars and the step's model took a clock the
-// card's step does not
+// The body's velocity in the coordinates, U = u + F T, F the frame's, and T = dt / dtau into its fourth place, from g U
+// U = -c^2: (L c^2 - 2 B . F - F h F) T^2 - 2 T (B . u + F h u) - (c^2 + u h u) = 0, by the root the step's pairTime
+// takes (step_pair.ts says how it is written and held). It holds where L < 0 outside a moving hole's horizon (along its
+// motion, out to 1.021 r_s at 0.119 c, 1.066 at 0.21 c), as round a boosted hole, where nature's lab clock does too; do
+// not hold L at 1e-6 there, or the stars and the step's model take a clock the card's step does not
 const moving = new Float64Array(4)
 function timeOf (row: ArrayLike<number>, body: ArrayLike<number>) {
   const lightSq = row[PAIR_LIGHT] * row[PAIR_LIGHT]
@@ -322,10 +319,10 @@ const symbols = new Float64Array(4)
 const solved = new Float64Array(6)
 
 /**
- * The geodesic's acceleration by the body's own clock, of the body `body` (its place, then its velocity by its own
- * clock, counted from the row's frame), into `out` from 0, in that frame; and the rate of a far camera's clock at
- * which its own runs, into `out[3]`. Where a hole spins or moves, `root` picks the root of its clock as pairClockFrom's
- * does (E49): a path that carries its dt / dtau keeps the root it is on, which pairTimeRate moves on.
+ * Geodesic acceleration by its own clock of `body` (place, then velocity by its own clock, from the row's frame) into
+ * `out` from 0, in that frame; dtau / dt, against a far camera's clock, into `out[3]`. Where a hole spins or moves
+ * `root` picks its clock's root as pairClockFrom's does: a path carrying its dt / dtau keeps its root (pairTimeRate
+ * moves it on).
  */
 export function pairMotion (row: ArrayLike<number>, body: ArrayLike<number>, out: Float64Array | number[], root = 0) {
   if (spins(row) || moves(row)) {
@@ -341,7 +338,7 @@ export function pairMotion (row: ArrayLike<number>, body: ArrayLike<number>, out
   const uy = moving[1]
   const uz = moving[2]
   const uSq = ux * ux + uy * uy + uz * uz
-  // Q_l = Gamma_l(alpha beta) u u and c Q_0, the Christoffel symbols of the first kind on the four-velocity
+  // Q_l = Gamma_l(alpha beta) u u and c Q_0
   let Q0 = -0.5 * lightSq * T * T * point[RATE] - lightSq * T * (ux * point[GRAD] + uy * point[GRAD + 1] + uz * point[GRAD + 2])
   for (let c = 0; c < 3; c++) symbols[c] = T * T * (point[SHIFT_RATE + c] + 0.5 * lightSq * point[GRAD + c])
   for (let a = 0; a < 2; a++) {
@@ -446,17 +443,19 @@ export function pairMetric (row: ArrayLike<number>, place: ArrayLike<number>, ou
 }
 
 /**
- * -g_00 of two holes, which light climbs out of (F34): pairLapse of step_light.ts written again (the mirror row
- * `pairLapse`), for the orbiting stars (orbiters.ts). `own` is the product of the holes' own wells as a body's
- * observers take them (1 - r_s / r, holeWell, kerrLapse; round a pair that moves or spins each in that hole's own
- * frame, F47, whose boosts count the holes' velocities, so the metric's terms of them are not taken twice); to it are
- * added the terms the two share, as pointOf lays L: Einstein, Infeld and Hoffmann's interaction, r_s1 r_s2 / (2 d)
- * (1 / r1 + 1 / r2), and the gauge's, -r_s1 r_s2 / 2 ((n1 . n2)(1 / r1^2 + 1 / r2^2) + e . n1 / r1^2 - e . n2 / r2^2);
- * and `carried`, what the holes' accelerations add, -(r_s / 2)(n . w) / c^2 of each (E36), which no boost counts.
- * `from1` and `from2` are the place from each hole, `line` the unit e from the main hole to the second, `gap` long,
- * `sizes` their r_s, all in one unit. Inside a horizon (`own` 0) nothing climbs out: 0. Round a pair one of whose
- * holes spins the cross terms of the two turns of space are left out, the simplification over the step's climb in
- * step_space_light.ts, its three facts dated there
+ * -g_00 of two holes, which light climbs out of: twin of pairLapse in step_light.ts (mirror row `pairLapse`), for the
+ * orbiting stars (orbiters.ts).
+ * - `own`: product of the holes' own wells as a body's observers take them (1 - r_s / r, holeWell, kerrLapse; round a
+ *   moving or spinning pair each in that hole's frame, whose boosts count the velocities, so the metric's terms of them
+ *   are not taken twice).
+ * - Plus the shared terms, as pointOf lays L: Einstein, Infeld and Hoffmann's interaction, r_s1 r_s2 / (2 d) (1 / r1 +
+ *   1 / r2), and the gauge's, -r_s1 r_s2 / 2 ((n1 . n2)(1 / r1^2 + 1 / r2^2) + e . n1 / r1^2 - e . n2 / r2^2).
+ * - `carried`: the holes' accelerations' part, -(r_s / 2)(n . w) / c^2 of each, which no boost counts.
+ * - `from1`, `from2`: place from each hole; `line`: unit e from the main hole to the second, `gap` long; `sizes`: r_s;
+ *   all in one unit.
+ * - Inside a horizon (`own` 0) nothing climbs out: 0.
+ * - Where a hole spins, the cross terms of the two turns of space are left out, the simplification over the step's
+ *   climb in step_space_light.ts, its three facts dated there.
  */
 export function pairLapse (own: number, carried: number, from1: ArrayLike<number>, from2: ArrayLike<number>, line: ArrayLike<number>, gap: number, sizes: ArrayLike<number>) {
   if (own <= 0) return 0
@@ -472,15 +471,16 @@ export function pairLapse (own: number, carried: number, from1: ArrayLike<number
 }
 
 // Where a hole spins (the field pairWhirled of step_pair_whirl.ts lays): each hole's own field is Kerr's in Boyer and
-// Lindquist's coordinates, r the distance from the hole and theta the angle from its axis, as the step's Kerr law
-// has it: its space (Sigma / Delta) n n + (Sigma / r^2)(1 - n n) + (Sigma + r_s r) / (Sigma r^4) m m, m = J x r n with
-// J Kerr's a along the axis (chi r_s / 2), laid together as Schwarzschild's are above; its lapse squared F = 1 - r_s
-// r / Sigma in the product of the lapses; its turn of space, the shift -c phi m, phi = r_s / (Sigma r); and a hole
-// that moves carries its field and adds its turn of space boosted, 2 v . B / c^2, to the lapse squared. At no spin
-// these are Schwarzschild's, which the path above works out at less cost, so a row whose holes do not spin takes it.
-// Each hole's own field where the body stands, OWN numbers a hole: n, r, J, m, F and its gradient, the space's P
-// along n n, W everywhere and V along m m, and phi, each with its gradient; all are functions of r and j = J . x,
-// whose gradients are n and J
+// Lindquist's coordinates (r from the hole, theta from its axis, as the step's Kerr law):
+// - space (Sigma / Delta) n n + (Sigma / r^2)(1 - n n) + (Sigma + r_s r) / (Sigma r^4) m m, m = J x r n, J Kerr's a
+//   along the axis (chi r_s / 2), laid together as Schwarzschild's are above
+// - lapse squared F = 1 - r_s r / Sigma, in the product of the lapses; turn of space: the shift -c phi m, phi = r_s /
+//   (Sigma r)
+// - a moving hole carries its field and adds its turn of space boosted, 2 v . B / c^2, to the lapse squared
+// At no spin these are Schwarzschild's, which the path above works out at less cost, so a row whose holes do not spin
+// takes it. OWN numbers a hole, its own field where the body stands: n, r, J, m, F and its gradient, the space's P
+// along n n, W everywhere and V along m m, and phi, each with its gradient; all functions of r and j = J . x, whose
+// gradients are n and J
 const OWN = 30
 const O_N = 0
 const O_R = 3
@@ -563,20 +563,22 @@ function gradOf (at: number, o: number, byR: number, byJ: number) {
   for (let c = 0; c < 3; c++) kerr[at + c] = byR * kerr[o + O_N + c] + byJ * kerr[o + O_J + c]
 }
 
-// A hole that moves carries its own field: near it the metric is the hole's own, Kerr's or Schwarzschild's in its
-// own frame, Lorentz-boosted to its velocity (E36). The boost Lambda takes the coordinates (c t, x) to the hole's,
-// t' = gamma (t - beta . x / c), x' = M (x - X) with M = 1 + kappa beta beta, kappa = gamma^2 / (gamma + 1),
-// beta = v / c; the hole's own part of the metric is Lambda H' Lambda, H' its still field where the body stands in its frame
-// (kerrAt): H'_00 = 1 - F, H'_0i = -phi m, H'_ij = K = P n n + W + V m m. It is exact for a hole that moves at
-// one velocity, and its first order in v is the motion's terms the field took before, -(r_s / r)(v^2 + (n . v)^2 /
-// 2) / c^2 in the lapse squared, -(r_s / r)(v + (n . v) n) in the shift and Kerr's 2 v . B / c^2: laid on the hole's
-// own space unboosted beside them, the space r_s / (r - r_s) n n parted from the boosted hole's where r_s v / c nears
-// r - r_s, and a body moving with the hole had to outrun light out to 1.2 r_s at 0.21 c. Lambda, its rate as the
-// hole's velocity changes (per c t: beta' = w / c^2) and M's, so a hole that is accelerated carries its field at the
-// velocity it has. What the two share, the product of their own parts of -g_00, A = (Lambda H' Lambda)_00 (each one's
-// 1 - F at no speed: ownHeld), Einstein, Infeld and Hoffmann's term, the gauge's and each moving hole's -(r_s / 2)
-// (n . w) / c^2, stays first post-Newtonian in the frame of the coordinates, L_I, and the lapse squared is L = 1 -
-// sum of A + L_I = (1 - A1)(1 - A2) + the rest: beside the other hole each keeps the zero of its own lapse alone.
+// A moving hole carries its own field: near it the metric is its own, Kerr's or Schwarzschild's in its frame,
+// Lorentz-boosted to its velocity.
+// - Lambda takes (c t, x) to the hole's: t' = gamma (t - beta . x / c), x' = M (x - X), M = 1 + kappa beta beta, kappa
+//   = gamma^2 / (gamma + 1), beta = v / c.
+// - Its own part of the metric is Lambda H' Lambda, H' its still field where the body stands in its frame (kerrAt):
+//   H'_00 = 1 - F, H'_0i = -phi m, H'_ij = K = P n n + W + V m m.
+// - Exact at one velocity; to first order in v it is the motion's terms, -(r_s / r)(v^2 + (n . v)^2 / 2) / c^2 in the
+//   lapse squared, -(r_s / r)(v + (n . v) n) in the shift, Kerr's 2 v . B / c^2. Do not lay those beside the hole's
+//   unboosted space instead: its r_s / (r - r_s) n n parts from the boosted hole's where r_s v / c nears r - r_s, and a
+//   body moving with the hole must outrun light out to 1.2 r_s at 0.21 c.
+// - Lambda's rate as the velocity changes (per c t: beta' = w / c^2), and M's: an accelerated hole carries its field at
+//   the velocity it has.
+// - What the two share stays first post-Newtonian in the coordinates' frame, L_I: the product of their own parts of
+//   -g_00, A = (Lambda H' Lambda)_00 (each one's 1 - F at no speed: ownHeld), Einstein, Infeld and Hoffmann's term, the
+//   gauge's and each moving hole's -(r_s / 2) (n . w) / c^2. L = 1 - sum of A + L_I = (1 - A1)(1 - A2) + the rest:
+//   beside the other hole each keeps the zero of its own lapse alone.
 const BOOST = 32
 const K_GAMMA = 0
 const K_BETA = 1
@@ -701,7 +703,6 @@ function stillSlope (own: ArrayLike<number>, o: number, U: ArrayLike<number>, at
   const jx = own[o + O_J]
   const jy = own[o + O_J + 1]
   const jz = own[o + O_J + 2]
-  // u x J
   const cross0 = uy * jz - uz * jy
   const cross1 = uz * jx - ux * jz
   const cross2 = ux * jy - uy * jx
@@ -826,7 +827,6 @@ function spunPointOf (row: ArrayLike<number>, body: ArrayLike<number>) {
   spun[S_H] = 1
   spun[S_H + 4] = 1
   spun[S_H + 8] = 1
-  // Each hole's own part, boosted
   let own = 0
   for (let a = 0; a < 2; a++) {
     const b = a * BOOST
@@ -842,7 +842,7 @@ function spunPointOf (row: ArrayLike<number>, body: ArrayLike<number>) {
       }
     }
   }
-  // What the two share, in the coordinates' frame: the lab's distances, n and r, each no nearer than its floor
+  // What the two share, in the coordinates' frame
   for (let a = 0; a < 2; a++) {
     const b = a * BOOST
     const length = Math.max(Math.sqrt(boosts[b + K_X] * boosts[b + K_X] + boosts[b + K_X + 1] * boosts[b + K_X + 1] + boosts[b + K_X + 2] * boosts[b + K_X + 2]), 0.000001)
@@ -947,10 +947,9 @@ function spunSolve (from: ArrayLike<number>, at: number, to: Float64Array, toAt:
 // Whether spunTime last found no root that runs forward (pairRootless)
 const rootless = new Uint8Array(1)
 
-// The body's velocity in the coordinates, U = u + F T, and T = dt / dtau into its fourth place, from g U U = -c^2:
-// (L c^2 - 2 B . F - F h F) T^2 - 2 T (B . u + F h u) - (c^2 + u h u) = 0. Its root is (c^2 + u h u) / (sqrt(D) -
-// B . u - F h u), which holds inside a spin's ergosphere, where L is below 0 (pairTime of step_pair.ts says how it
-// is written and held)
+// The body's velocity in the coordinates, U = u + F T, and T = dt / dtau into its fourth place, from g U U = -c^2: (L
+// c^2 - 2 B . F - F h F) T^2 - 2 T (B . u + F h u) - (c^2 + u h u) = 0. Root (c^2 + u h u) / (sqrt(D) - B . u - F h u),
+// which holds inside a spin's ergosphere, where L < 0 (pairTime of step_pair.ts says how it is written and held)
 function spunTime (row: ArrayLike<number>, body: ArrayLike<number>, root: number) {
   const lightSq = row[PAIR_LIGHT] * row[PAIR_LIGHT]
   let uhu = 0
@@ -1055,12 +1054,12 @@ function spunMotion (row: ArrayLike<number>, body: ArrayLike<number>, out: Float
 }
 
 /**
- * pairMotion of a body whose dt / dtau is known, `time`, and not read off its velocity, with d^2 t / dtau^2 into
- * `out[4]`: a path followed by its own clock carries dt / dtau along it. Where -g_00 is below 0 (a spin's ergosphere,
- * and beside a hole of a pair moving at 0.21 c along its motion out to 1.066 r_s) g U U = -c^2 has two roots that
- * run forward for one velocity by its own clock, and pairMotion takes the one a body come from outside is on, its
- * energy above 0; a body near a moving hole passes onto the other where the two meet (E43, docs/scene/companion.md), and
- * a law that follows its geodesic keeps the root its path is on.
+ * pairMotion of a body whose dt / dtau is `time`, not read off its velocity (a path followed by its own clock carries
+ * it), with d^2 t / dtau^2 into `out[4]`. Where -g_00 < 0 (a spin's ergosphere, and beside a hole of a pair moving at
+ * 0.21 c along its motion out to 1.066 r_s) g U U = -c^2 has two roots that run forward for one velocity by its own
+ * clock; pairMotion takes the one a body come from outside is on, energy above 0. A body near a moving hole passes onto
+ * the other where the two meet (docs/scene/companion.md), so a law following its geodesic keeps the root its path is
+ * on.
  */
 export function pairMotionTimed (row: ArrayLike<number>, body: ArrayLike<number>, time: number, out: Float64Array | number[]) {
   spunMotion(row, body, out, time)
@@ -1071,20 +1070,20 @@ export function pairMotionTimed (row: ArrayLike<number>, body: ArrayLike<number>
 export const pairTimeRate = () => timeRate[0]
 
 /**
- * Whether pairMotion last read, round a pair that spins or moves, a velocity whose clock has no root that runs
- * forward: -g_00 below 0 and B . u above 0, where it holds -g_00 at 1e-6 (light heading against a moving hole's shift
- * along its motion, within 1 / (1 - v) r_s of it); a path there carries its clock (pairMotionTimed)
+ * Whether pairMotion last read, round a moving or spinning pair, a velocity whose clock has no forward root: -g_00 < 0
+ * and B . u > 0, where it holds -g_00 at 1e-6 (light heading against a moving hole's shift along its motion, within 1 /
+ * (1 - v) r_s of it); a path there carries its clock (pairMotionTimed)
  */
 export const pairRootless = () => rootless[0] === 1
 
 /**
- * Whether the row's field is one a path's clock is carried through (pairMotionTimed's): a hole spins or moves. A
- * still pair of holes that do not spin has one root of g U U = -c^2 for any velocity outside both horizons, read
- * off the velocity at no cost to precision
+ * Whether a path's clock is carried through the row's field (pairMotionTimed): a hole spins or moves. A still pair of
+ * spinless holes has one root of g U U = -c^2 for any velocity outside both horizons, read off the velocity at no cost
+ * to precision
  */
 export const pairCarriesClock = (row: ArrayLike<number>) => spins(row) || moves(row)
 
-// pairMomenta where a hole spins
+// pairMomenta where a hole spins or moves
 function spunMomenta (row: ArrayLike<number>, body: ArrayLike<number>, out: Float64Array | number[]) {
   spunPointOf(row, body)
   spunTime(row, body, 0)
@@ -1095,7 +1094,7 @@ function spunMomenta (row: ArrayLike<number>, body: ArrayLike<number>, out: Floa
   for (let c = 0; c < 3; c++) out[c + 1] = spun[S_SHIFT + c] * T + spunStretched(moving, 0, c)
 }
 
-// pairMetric where a hole spins
+// pairMetric where a hole spins or moves
 function spunMetric (row: ArrayLike<number>, place: ArrayLike<number>, out: Float64Array | number[]) {
   spunPointOf(row, place)
   out[0] = -spun[S_L]
@@ -1106,9 +1105,9 @@ function spunMetric (row: ArrayLike<number>, place: ArrayLike<number>, out: Floa
   }
 }
 
-// The field of a spinning pair where a body stands, as the step's loop keeps it for a round (pairWhirled of
-// step_pair_whirl.ts): the lapse squared L and its gradient, the shift B, the space h by rows, b = h^-1 B (space's
-// own velocity there is -b), N^2 = L + b . B / c^2, the turn of space, and each hole's own field (OWN numbers)
+// The field of a pair that spins or moves where a body stands, as the step's loop keeps it for a round (pairWhirled of
+// step_pair_whirl.ts): lapse squared L and its gradient, shift B, space h by rows, b = h^-1 B (space's own velocity
+// there is -b), N^2 = L + b . B / c^2, the turn of space, each hole's own field (OWN numbers) and boost (BOOST)
 export const PAIR_FIELD = 23 + 2 * OWN + 2 * BOOST
 const F_L = 0
 const F_GRAD = 1
@@ -1183,9 +1182,9 @@ export function fieldSolve (field: ArrayLike<number>, from: ArrayLike<number>, a
 }
 
 /**
- * Light's speed (PAIR_CLOCK_LIGHT) and a body's dt / dtau (PAIR_CLOCK_TIME) as pairClockOf and pairClockFrom read and
- * write them: a number handed to or returned by a function V8 does not fold into its caller is boxed, and the stars
- * work these out some two thousand times a frame (docs/render.md, "The per-frame path allocates nothing")
+ * Light's speed (PAIR_CLOCK_LIGHT) and a body's dt / dtau (PAIR_CLOCK_TIME) for pairClockOf and pairClockFrom: V8 boxes
+ * a number passed to or from a function it does not inline, and the stars work these out some two thousand times a
+ * frame (docs/render.md, "The per-frame path allocates nothing")
  */
 export const pairClock = new Float64Array(2)
 export const PAIR_CLOCK_LIGHT = 0
@@ -1214,9 +1213,9 @@ export function pairOwnTime (field: ArrayLike<number>, light: number, speed: Arr
 
 /**
  * dt / dtau of a body in the field `field` moving at the three numbers of `u` at `at` by its own clock (pairTime of
- * step_pair.ts), light's speed pairClock's; into pairClock. With `root` below 0 the other root that runs forward
- * (pairRoot of step_pair.ts, E49), and above 0 the root nearest it, a dt / dtau the body's path carries; where there is
- * no other, pairTime's
+ * step_pair.ts), light's speed pairClock's; into pairClock. `root` below 0: the other root that runs forward (pairRoot
+ * of step_pair.ts); above 0: the root nearest it, a dt / dtau the body's path carries; where there is no other,
+ * pairTime's
  */
 export function pairClockFrom (field: ArrayLike<number>, u: ArrayLike<number>, at: number, root = 0) {
   const light = pairClock[PAIR_CLOCK_LIGHT]
@@ -1237,10 +1236,9 @@ export function pairClockFrom (field: ArrayLike<number>, u: ArrayLike<number>, a
 }
 
 /**
- * The root of L c^2 T^2 - 2 T a - f = 0 that runs forward, `lead` L c^2, `along` a (B . u and what a frame adds, not
- * above 0 here), `free` f: pairTime's, (c^2 + u h u) / (sqrt(D) - a), or by `root` the other, (a - sqrt(D)) / (L c^2),
- * which runs forward where L is below 0 too (pairRoot of step_pair.ts, E49): `root` below 0 that one, above 0 the one
- * nearer it
+ * The root of L c^2 T^2 - 2 T a - f = 0 that runs forward, `lead` L c^2, `along` a (B . u and what a frame adds),
+ * `free` f: pairTime's, (c^2 + u h u) / (sqrt(D) - a). Where L and a are below 0 the other, (a - sqrt(D)) / (L c^2),
+ * runs forward too (pairRoot of step_pair.ts): `root` below 0 takes it, above 0 the one nearer `root`
  */
 function rootOf (lead: number, along: number, free: number, lightSq: number, root: number) {
   const D = Math.sqrt(Math.max(along * along + lead * free, 0))
@@ -1251,8 +1249,8 @@ function rootOf (lead: number, along: number, free: number, lightSq: number, roo
 }
 
 /**
- * Whether a body keeping `w` (three numbers at `at`) in the field `field`, its dt / dtau `time`, light's speed `light`, has
- * its clock on the other root of the coordinates' (pairRootOther of step_pair_whirl.ts, E49): -c U_0 = c^2 N^2 T - B . w
+ * Whether a body keeping `w` (three numbers at `at`) in the field `field`, its dt / dtau `time`, light's speed `light`,
+ * has its clock on the other root of the coordinates' (pairRootOther of step_pair_whirl.ts): -c U_0 = c^2 N^2 T - B . w
  * below 0
  */
 export function pairRootOther (field: ArrayLike<number>, light: number, w: ArrayLike<number>, at: number, time: number) {
@@ -1284,12 +1282,11 @@ export function pairFieldTime (field: ArrayLike<number>, light: number, u: Array
 }
 
 /**
- * The rate of a body's momentum p_i = h u + B T by its own clock in the field `field` of the pair `row`, the body
- * moving at the three numbers of `u` at `at` with pairClock's dt / dtau, into `out` (pairHoleWhirl of step_pair_boost.ts):
- * the Lagrangian's slope where the body stands, g U U / 2's gradient with U = (c T, u) held. Each hole's own part is
- * its still field's G' = grad'(H' U' U' / 2) in its own frame, U' = Lambda U, carried back by M; what the two share
- * gives -c^2 T^2 grad(L_I) / 2. A moving pair's field changes under the body and asks no more of it here: its rate
- * is the energy's.
+ * dp_i / dtau of p_i = h u + B T in the field `field` of the pair `row`, the body moving at the three numbers of `u` at
+ * `at` with pairClock's dt / dtau, into `out` (pairHoleWhirl of step_pair_boost.ts): the Lagrangian's slope there,
+ * grad(g U U / 2) with U = (c T, u) held. Each hole's own part is its still field's G' = grad'(H' U' U' / 2) in its
+ * frame, U' = Lambda U, carried back by M; what the two share gives -c^2 T^2 grad(L_I) / 2. A moving pair's field
+ * changes under the body and asks no more of it here: its rate is the energy's.
  */
 export function pairPush (row: ArrayLike<number>, field: ArrayLike<number>, u: ArrayLike<number>, at: number, out: Float64Array | number[]) {
   const light = row[PAIR_LIGHT]
@@ -1309,10 +1306,10 @@ export function pairPush (row: ArrayLike<number>, field: ArrayLike<number>, u: A
 }
 
 /**
- * The rate of the space h on `w` (three numbers at `wAt`) as a body moving at `u` (at `uAt`) with pairClock's dt / dtau
- * meets it in the field `field` of the pair `row`, into `out`: (d h / dtau) w, each hole's (U . grad)(Lambda H' Lambda)
- * on (0, w): its still field's (d . grad') H' in its own frame, d the body's velocity there, and the rate of its
- * boost as the hole's velocity changes (pairStillMoved of step_pair_boost.ts).
+ * (d h / dtau) w into `out`, w three numbers at `wAt`, for a body moving at `u` (at `uAt`) with pairClock's dt / dtau
+ * in the field `field` of the pair `row`: each hole's (U . grad)(Lambda H' Lambda) on (0, w), its still field's (d .
+ * grad') H' in its frame, d the body's velocity there, and its boost's rate as its velocity changes (pairStillMoved of
+ * step_pair_boost.ts).
  */
 export function pairSlid (row: ArrayLike<number>, field: ArrayLike<number>, u: ArrayLike<number>, uAt: number, w: ArrayLike<number>, wAt: number, out: Float64Array | number[]) {
   const U0 = row[PAIR_LIGHT] * pairClock[PAIR_CLOCK_TIME]
@@ -1349,9 +1346,9 @@ export function pairSlid (row: ArrayLike<number>, field: ArrayLike<number>, u: A
 
 /**
  * The momentum p = h u, into `out`, of a body at the three numbers of `at` moving at those of `u` by its own clock
- * where the pair `row` stands still at its places and spins neither hole (pairStillMomentum of step_pair_whirl.ts):
- * the static space, the identity stretched by A = r_s / (r - r_s) along each hole's radius, r read no nearer than
- * the hole's floor (E53)
+ * where the pair `row` stands still at its places and spins neither hole (pairStillMomentum of step_pair_whirl.ts): the
+ * static space, the identity stretched by A = r_s / (r - r_s) along each hole's radius, r read no nearer than the
+ * hole's floor
  */
 export function pairStillMomentum (row: ArrayLike<number>, at: ArrayLike<number>, u: ArrayLike<number>, out: Float64Array | number[]) {
   for (let c = 0; c < 3; c++) out[c] = u[c]
@@ -1373,24 +1370,23 @@ const whirlSpeed = new Float64Array(3)
 const whirlOwn = new Float64Array(3)
 const whirlPush = new Float64Array(3)
 const whirlSlid = new Float64Array(3)
-// The pair as it stood still, and its field, for a fresh body's momentum where a hole spins (E54)
+// The pair as it stood still, and its field, for a fresh body's momentum where a hole spins
 const stillRow = new Float64Array(PAIR_ROW)
 const stillField = new Float64Array(PAIR_FIELD)
 
 /**
- * The field of the spinning pair `row` at `at`, into `field`, and the rate of the speed a body keeps beside space's
- * own there, w = u + b T, less the turn `turned` its piece's ride gives it, into `out` (pairWhirled of
- * step_pair_whirl.ts): h^-1 (F - (dh / dtau) w) - T turned x w, at the speed the closing kick leaves, `rounds` of it
- * from `kept` carried by the shares `closing` with the flight `flow` and the rest of the push `rest`; 0 rounds for
- * the field alone. `own` says that `kept` comes as the body's own speed u, which is made w in place; with `fresh`
- * a newborn's, made where the pair stood still, which keeps its momentum as the pair sets off: w = h^-1 p, p = h u
- * where neither hole spins (pairStillMomentum, E53), and where one does p = h u + B T of the still pair's field,
- * T by its root, the row's speeds, falls and jerks 0 (E54). `root` picks the root of u's clock as pairClockFrom's
- * does (E49).
+ * The field of the spinning pair `row` at `at` into `field`, and into `out` the rate of the speed a body keeps beside
+ * space's own, w = u + b T, less the turn `turned` its piece's ride gives it (pairWhirled of step_pair_whirl.ts): h^-1
+ * (F - (dh / dtau) w) - T turned x w, at the speed the closing kick leaves, `rounds` of it from `kept` carried by the
+ * shares `closing` with the flight `flow` and the rest of the push `rest`; 0 rounds: the field alone. `own`: `kept`
+ * comes as the body's own speed u, made w in place; with `fresh` a newborn's, made where the pair stood still, which
+ * keeps its momentum as the pair sets off: w = h^-1 p, p = h u where neither hole spins (pairStillMomentum), else h u +
+ * B T of the still pair's field, T by its root, the row's speeds, falls and jerks 0. `root` picks the root of u's clock
+ * as pairClockFrom's does.
  */
 export function pairWhirled (row: ArrayLike<number>, at: ArrayLike<number>, kept: number[] | Float64Array, own: boolean, closing: ArrayLike<number>, flow: ArrayLike<number>,
   rest: ArrayLike<number>, turned: ArrayLike<number>, rounds: number, field: Float64Array, out: Float64Array | number[], fresh = false, root = 0) {
-  // (the still field first: pairField lays the field's own and boosted parts in this module's numbers)
+  // The still field first: pairField lays the field's own and boosted parts in this module's numbers
   const still = own && fresh && spins(row) && moves(row)
   if (still) {
     stillRow.set(row)
@@ -1486,11 +1482,11 @@ export function pairHoleAt (own: ArrayLike<number>, drift: ArrayLike<number>, ap
 }
 
 /**
- * Where a pair stands `before` the frame's end, by the far camera's clock, and how it moves there (pairTurn and
- * pairAt of step_pair.ts): it stands at `first` and `second` now, having moved at `firstSpeed` and `secondSpeed` on
- * the average over the frame's `frame`, its masses as `masses`. Its centre drifts at what their momenta give and
- * the two turn about it at the angle the line between them turned over the frame, a circle's motion, so a
- * circular pair stands where it stood at every moment of the frame and a still one stands exactly still.
+ * Where a pair stands `before` the frame's end, by the far camera's clock, and how it moves there (pairTurn and pairAt
+ * of step_pair.ts): now at `first` and `second`, moved at `firstSpeed` and `secondSpeed` on the average over the
+ * frame's `frame`, masses `masses`. Its centre drifts at what their momenta give and the two turn about it at the angle
+ * their line turned over the frame, a circle's motion, so a circular pair stands where it stood at every moment of the
+ * frame and a still one stands exactly still.
  */
 export function pairAt (first: Vec3, second: Vec3, firstSpeed: Vec3, secondSpeed: Vec3, masses: [number, number], frame: number, before: number): PairMoving {
   const mass = Math.max(masses[0] + masses[1], 0.000001)
@@ -1512,15 +1508,13 @@ export function pairAt (first: Vec3, second: Vec3, firstSpeed: Vec3, secondSpeed
   }
 }
 
-// A moving hole's own frame, inside whose floor a body moves by the hole's own law (E67; step_space_pair.ts says the
-// law, its functions of the same names are the step's, and scripts/mirrors/rows.mjs holds the two together): the
-// hole's boost at the velocity `v`, beta = v / c and gamma; a place `from` the hole at one time of the coordinates
-// in its frame, x' = from + kappa (beta . from) beta, kappa = gamma^2 / (gamma + 1), and back; a 4-velocity
-// (c T, u) in its frame, u' and dt' / dtau (ownTimeOf, F47), and u' with its own dt' / dtau `own` back in the
-// coordinates; and the pace of the far
-// camera's clock at which a body's own runs, its clock `clock` there (dtau / dt') moving at `u` there, dt = gamma
-// (dt' + beta . dx' / c). Each writes into `out`, which may be its input
-// (beta^2 held at 0.999999, as the step's float holds it)
+// A moving hole's own frame, inside whose floor a body moves by the hole's own law (step_space_pair.ts says it; its
+// functions of the same names are the step's, held together by scripts/mirrors/rows.mjs): the hole's boost at velocity
+// `v`, beta = v / c and gamma; a place `from` the hole at one time of the coordinates into its frame, x' = from + kappa
+// (beta . from) beta, kappa = gamma^2 / (gamma + 1), and back; a 4-velocity (c T, u) into it, u' and dt' / dtau
+// (ownTimeOf), and u' with its dt' / dtau `own` back; and the far camera's clock pace of a body whose clock there is
+// `clock` (dtau / dt') moving at `u` there, dt = gamma (dt' + beta . dx' / c). Each writes into `out`, which may be its
+// input (beta^2 held at 0.999999, as the step's float holds it)
 export function pairBoostBy (v: ArrayLike<number>, light: number, out: number[] | Float64Array) {
   for (let c = 0; c < 3; c++) out[c] = v[c] / light
   out[3] = 1 / Math.sqrt(1 - Math.min(out[0] * out[0] + out[1] * out[1] + out[2] * out[2], 0.999999))
@@ -1553,13 +1547,13 @@ export function ownPace (clock: number, u: ArrayLike<number>, boost: ArrayLike<n
   return clock / (boost[3] * (1 + clock * (boost[0] * u[0] + boost[1] * u[1] + boost[2] * u[2]) / light))
 }
 
-// Inside a spinning hole's floor (E66) a body keeps the w of the step's Kerr law (kerrHeld's), Kerr's metric in Boyer
-// and Lindquist's r laid out flat: a body `at` from a hole spinning at `spin` about the unit `axis`, `rs` its
-// Schwarzschild radius, light's speed `light`. Its w from its u = dx / dtau and dt / dtau `time`, and its u from its w
-// and its energy `energy` (kerrHeld's x); step_space_pair.ts says the law, its functions of the same names are the
-// step's, and scripts/mirrors/rows.mjs holds the two together. Each writes into `out`, which may be its input.
-// kerrFrame lays r, a, r^2, Sigma, Delta and the way round the axis m into kerrFramed: the stars run these for every
-// star a frame round a spinning pair (pairSeen, ownStar), and the per-frame path allocates nothing
+// Inside a spinning hole's floor a body keeps the w of the step's Kerr law (kerrHeld's), Kerr's metric in Boyer and
+// Lindquist's r laid out flat: a body `at` from a hole spinning at `spin` about the unit `axis`, `rs` its Schwarzschild
+// radius, light's speed `light`. Its w from u = dx / dtau and dt / dtau `time`, its u from w and energy `energy`
+// (kerrHeld's x); step_space_pair.ts says the law, its functions of the same names are the step's, held together by
+// scripts/mirrors/rows.mjs. Each writes into `out`, which may be its input. kerrFrame lays r, a, r^2, Sigma, Delta and
+// the way round the axis m into kerrFramed, allocating nothing: the stars run these for every star a frame round a
+// spinning pair (pairSeen, ownStar)
 const kerrFramed = new Float64Array(8)
 const KF_R = 0
 const KF_A = 1
@@ -1608,15 +1602,15 @@ export function kerrMotion (at: ArrayLike<number>, w: ArrayLike<number>, energy:
   return out
 }
 
-// The motion a body of a pair that moves or spins is seen at (F47): pairSeen of step_light.ts, whose comment says the
-// law and the simplification it takes, the step's model's (scripts/laws/step_model.mjs) and an orbiting star's on the
-// pair's metric (stepOrbiters of orbiters.ts, its time reversed where the stars' runs backwards), and the mirror row
-// `pairSeen` holds the two together. Its 4-velocity (c T, u) in the pair's coordinates (`u`, `time`), its place from
-// each hole in that hole's own frame (`froms`, two rows of three; ownPlace), the holes' boosts (`boosts`, two rows of
-// four; pairBoostBy), shadows and lifts (the step's wellOf of each: holeWell at SHADOW_RADII times the distance over
-// the shadow), spins (`spins`, chi) and unit axes (`axes`, two rows of three), light's speed; into `out`, in light's
-// speed in the camera's frame, or `otherwise` where no well counts, and the turn of the observers who turn with
-// space round a spinning hole into `frame` (kerrSeen's, framed's), which is left as it was where no well counts
+// The motion a body of a moving or spinning pair is seen at: pairSeen of step_light.ts (its comment says the law and
+// simplification), for the step's model (scripts/laws/step_model.mjs) and an orbiting star on the pair's metric
+// (stepOrbiters of orbiters.ts, time reversed where the stars' runs backwards); held together by the mirror row
+// `pairSeen`. In: 4-velocity (c T, u) in the pair's coordinates (`u`, `time`); place from each hole in that hole's
+// frame (`froms`, two rows of three; ownPlace); boosts (`boosts`, two rows of four; pairBoostBy); shadows and lifts
+// (the step's wellOf of each: holeWell at SHADOW_RADII times the distance over the shadow); spins (`spins`, chi) and
+// unit axes (`axes`, two rows of three); light's speed. Into `out`, in light's speed in the camera's frame, or
+// `otherwise` where no well counts; into `frame` the turn of the observers turning with space round a spinning hole
+// (kerrSeen's, framed's), left as it was where no well counts
 const seenNear = new Float64Array(3)
 const seenOwn = [0, 0, 0]
 const seenTurn = new Float64Array(3)
@@ -1691,18 +1685,16 @@ export function layCameraClimb (
   settings: StepSettings, pose: ArrayLike<number>, pivot: number, climbPair: Float64Array, climbPlace: Float64Array,
   climbMetric: Float64Array
 ) {
-  // The camera's own climb: it stands at rest in the holes' wells, where its clock runs slower than a far one's,
-  // so all it sees comes in bluer by the root of -g_00 there, 1.018 times 28.9 r_s from the default hole at
-  // Redshift 1 (restWell, climbSeen), to the power of Redshift as a particle's climb is; the step, the lines and
-  // the composite take it. It stands at c - A^T b in the scene (cameraPose), by its true distance from each hole,
-  // the step's r_s of each, and round a spin by its angle from the axis as the step has it. Round two holes it is
-  // the pair's metric's (F34 of docs/physics_plan.md, 13.12.2026, where F29's product of the two wells stood):
-  // -g_00 where the camera stands (pairMetric of pair_metric.ts), the product of the holes' own with the terms the
-  // two share, Einstein, Infeld and Hoffmann's interaction and the gauge's, and where the holes move or spin the
-  // terms of their motion and Kerr's, at their speeds this frame (above) and the accelerations of their circle
-  // about their centre of mass, as the step's pairAt carries them. The camera stands at rest in the coordinates,
-  // so its clock runs sqrt(-g_00) of theirs, exactly, and a body at rest beside it, whose light the step climbs out
-  // of the same metric (pairLapse of step_light.ts), is seen unshifted
+  // The camera rests in the holes' wells, its clock slower than a far one's, so all it sees comes in bluer by the root
+  // of -g_00 there (1.018 times 28.9 r_s from the default hole at Redshift 1; restWell, climbSeen), to the power of
+  // Redshift as a particle's climb is; the step, the lines and the composite take it. It stands at c - A^T b in the
+  // scene (cameraPose), by its true distance from each hole (the step's r_s of each) and, round a spin, by its angle
+  // from the axis as the step has it. Round two holes it is the pair's metric's: -g_00 where the camera stands
+  // (pairMetric of pair_metric.ts), the holes' own product with the terms the two share (Einstein, Infeld and
+  // Hoffmann's interaction and the gauge's), and where the holes move or spin their motion's and Kerr's terms, at this
+  // frame's speeds (above) and their circle's accelerations about the centre of mass, as the step's pairAt carries
+  // them. At rest in the coordinates its clock runs sqrt(-g_00) of theirs, exactly, and a body at rest beside it, whose
+  // light the step climbs out of the same metric (pairLapse of step_light.ts), is seen unshifted
   let cameraClimb = 0
   if (settings.holeRadius > 0 && settings.gravityRedshift > 0 && settings.holeWorldX === settings.holeWorldX) {
     const perPixel = pivot / settings.focal / SHADOW_RADII
@@ -1776,12 +1768,12 @@ export function layCameraClimb (
         const axisZ = -(k === 0 ? settings.spinToward : settings.companionSpinToward)
         const spin = turns ? Math.sqrt(axisX * axisX + axisY * axisY + axisZ * axisZ) : 0
         const up = spin > 0 && dist > 0 ? (fromX * axisX + fromY * axisY + fromZ * axisZ) / (spin * dist) : 0
-        // The camera that moves with the growth (F41) keeps no clock at rest: its own runs shellPace of the step's far
-        // clock (McVittie's comoving observer, F / sqrt(F + (H D / c)^2 / g_0) within the turnaround radius, the
-        // free fall's count past it), which every particle's climb is counted against (wellOf of step_laws.ts), so all
-        // it sees comes in 1 / pace bluer, whichever way it comes; its well for climbSeen is pace^2. The light's
-        // stretch over its way (E9, stretched of step_light.ts, by McVittie's clock while this camera stands) carries
-        // the Doppler of the camera's carry against the static frame, so no term of its direction joins it
+        // A camera moving with the growth keeps no clock at rest: its own runs shellPace of the step's far clock
+        // (McVittie's comoving observer, F / sqrt(F + (H D / c)^2 / g_0) within the turnaround radius, the free fall's
+        // count past it), which every particle's climb is counted against (wellOf of step_laws.ts), so all it sees
+        // comes in 1 / pace bluer, whichever way it comes; its well for climbSeen is pace^2. The light's stretch over
+        // its way (stretched of step_light.ts, by McVittie's clock while this camera stands) carries the Doppler of the
+        // camera's carry against the static frame, so no term of its direction joins it
         const comovingClimb = k === 0 && settings.lensGrowth !== 0 && settings.holeLift > 0
         const pace = comovingClimb ? shellPace(dist / rs, settings.holeLift) : 0
         const well = comovingClimb ? pace * pace : k === 0 && spin > 0 && settings.spinGrowth > 0 ?

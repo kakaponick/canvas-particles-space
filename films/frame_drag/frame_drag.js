@@ -1,8 +1,8 @@
-// Frame dragging in the particle field, in 15 seconds: the space near a spinning hole carries what falls
-// in round with it. The hole stands still first and the particles fall straight; then it spins up with its
-// axis at the camera and their trails lean into a spiral; then the axis turns away from the camera and the
-// spiral is the mirrored one. The lens is off and the field does not fly, so the only motion on screen is
-// what gravity and the spin do; the camera is zoomed in, since the drag shows within a few radii.
+// Frame dragging in the particle field, in 15 seconds: a spinning hole carries what falls in round with it.
+// - Particles fall straight round the still hole; spun up with its axis at the camera, their trails lean into a spiral;
+//   with the axis turned away, the spiral is the mirrored one.
+// - Lens off and no flight, so only gravity and spin move anything; the camera is zoomed in, as the drag shows within a
+//   few radii.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/frame_drag/frame_drag.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/frame_drag/frame_drag.js films/frame_drag/out/frame_drag.mp4
 /* global film, set, to, drive, wait, shot, caption */

@@ -1,35 +1,33 @@
-// What a shape claims of the field (Shape): where the shape stands and which particles stand within its
-// reach, one text for the step and the census (SHAPE_SPOT_GLSL); the rank a claimed particle takes along
-// the shape's curve (claimRank) and whether a shape holds a particle this step (shapeTakes), which
-// field_step.ts joins; and the passes that count the field before a step that may claim (the census, its
-// rows and the tally), which shape_census.ts runs. What a shape
-// holds is moved by stepShape (step_shape.ts), which also names the shape's numbers (u_shape)
+// What a shape claims of the field (Shape).
+// - SHAPE_SPOT_GLSL, one text for the step and the census: where the shape stands and which particles are within its
+//   reach
+// - the rank a claimed particle takes along the shape's curve (claimRank) and whether a shape holds a particle this
+//   step (shapeTakes), joined by field_step.ts
+// - the passes that count the field before a step that may claim (the census, its rows and the tally), run by
+//   shape_census.ts
+// What a shape holds is moved by stepShape (step_shape.ts), which also names the shape's numbers (u_shape)
 import { SHAPE_CURVE } from './shape_spec'
 import { DRAWN_GLSL, STREAMS, streamGlsl } from './step_chance'
 import { STEP_NUMBERS_GLSL } from './step_numbers'
 import { KINDS_GLSL } from './step_record'
 import { SHAPE_NUMBERS_GLSL } from './step_shape'
 
-// The bins a side of the census of the field round a shape (shape_census.ts), and how many of the
-// curve's cells each holds, as the bits of a key below its bin's: a bin is a square of 16 cells a side
+// The census's bins a side (shape_census.ts), and the bits of a curve key below its bin's: a bin is a square of 16
+// cells a side
 export const SHAPE_CENSUS_SIDE = 64
 const CENSUS_SHIFT = Math.round(Math.log2(SHAPE_CURVE * SHAPE_CURVE / (SHAPE_CENSUS_SIDE * SHAPE_CENSUS_SIDE)))
 
-// What a shape claims, one text for the field's step and the census of the field round the shape
-// (shape_census.ts): where the shape stands, and which particles stand within its reach and where along its
-// curve. It declares u_shape, its numbers by their names (shape_<name>), and reads the step's numbers
-// (s_<name>) and u_pose
+// Declares u_shape, its numbers by name (shape_<name>), and reads the step's numbers (s_<name>) and u_pose
 export const SHAPE_SPOT_GLSL = `
 ${SHAPE_NUMBERS_GLSL}
-  // A particle's own number in [0, 1), the same in every step: the share of the field below which the shape
-  // holds it, the multiple of its number by a power of the plastic number, so any share of the field's
-  // numbers is spread as evenly as numbers come
+  // In [0, 1), the same in every step: the shape holds the particle while this is below the share it holds. Its number
+  // times a power of the plastic number, so any share of the field's numbers is spread as evenly as numbers come
   float ownShape () {
     return float((uint(gl_VertexID) * 2447445414u) >> 8u) / 16777216.0;
   }
 
-  // The share of the way from A to B this particle has gone at Morph "morph": each starts at a moment of its
-  // own, spread over Stagger of the morph, and covers its way in the rest
+  // This particle's share of the way from A to B at Morph "morph": each starts at its own moment within Stagger of the
+  // morph and covers its way in the rest
   float shapeMine (float morph) {
     float stagger = shape_stagger;
     if (stagger <= 0.0) return morph;
@@ -37,23 +35,22 @@ ${SHAPE_NUMBERS_GLSL}
     return clamp((morph - moment * stagger) / max(1.0 - stagger, 0.0001), 0.0, 1.0);
   }
 
-  // Whether the shape holds a particle that has gone this share of the way: an empty slot is the field,
-  // which keeps what has gone less than half way from an empty A, or more than half way to an empty B
+  // An empty slot is the field: it keeps what has gone less than half way from an empty A, or more than half way to an
+  // empty B
   bool shapeHolds (float mine) {
     return mine < 0.5 ? shape_countA > 0.0 : shape_countB > 0.0;
   }
 
-  // The cells a side of the Hilbert curve the shapes' places are laid along (shape_spread.ts), and the bins
-  // a side of the census, each the square of the curve's cells whose keys share all but their last
-  // CENSUS_SHIFT bits, numbered along the curve
+  // SHAPE_CURVE: cells a side of the Hilbert curve the shapes' places are laid along (shape_spread.ts). A census bin is
+  // the square of cells whose keys share all but their last CENSUS_SHIFT bits, so bins are numbered along the curve
   const int SHAPE_CURVE = ${SHAPE_CURVE};
   const int CENSUS_SIDE = ${SHAPE_CENSUS_SIDE};
   const int CENSUS_SHIFT = ${CENSUS_SHIFT};
 
-  // The shape in the scene as the camera of the pose given row by row faces it: where its middle stands, and
-  // a unit of its height across it, down it and toward its far side, the columns of "frame". It is laid on
-  // the screen at Depth of the black hole's, which is where it stands for the camera at rest (Orbit Angle and Elevation 0), and
-  // Face Camera turns it to face the camera as it stands
+  // The shape in the scene for the camera of the pose (pose0 to pose2, its rows): its middle, and in "frame"'s columns
+  // a unit of its height across it, down it and toward its far side. It is laid on the screen at Depth times the black
+  // hole's, where it stands for the camera at rest (Orbit Angle and Elevation 0); Face Camera turns it to face the
+  // camera as it stands
   void shapeFrame (vec4 pose0, vec4 pose1, vec4 pose2, out vec3 middle, out mat3 frame) {
     float depth = s_holeDepth * shape_depth;
     float toScene = depth / s_focal;
@@ -76,8 +73,7 @@ ${SHAPE_NUMBERS_GLSL}
     frame = mat3(across, down, away);
   }
 
-  // The place along the Hilbert curve over SHAPE_CURVE cells a side of the cell given, as shape_spread.ts
-  // lays the shapes' places along it (hilbertIndex there)
+  // Twin of hilbertIndex in shape_spread.ts, which lays the shapes' places along this curve
   int curveKey (ivec2 cell) {
     int x = cell.x;
     int y = cell.y;
@@ -99,21 +95,19 @@ ${SHAPE_NUMBERS_GLSL}
     return key;
   }
 
-  // Where the camera sees a point of the scene, the camera at the origin looking along z: through the pose,
-  // q = A (p - c) + b with c the pivot at the hole's depth
+  // In the camera's space (at its origin, looking along z): q = A (p - c) + b, c the pivot at the hole's depth
   vec3 seenAt (vec3 p) {
     vec3 d = p - vec3(0.0, 0.0, s_holeDepth);
     return vec3(dot(u_pose[0].xyz, d), dot(u_pose[1].xyz, d), dot(u_pose[2].xyz, d)) + vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
   }
 
-  // The shape's middle and frame as the camera sees them, in its own space
+  // In the camera's space
   void seenShape (vec3 middle, mat3 frame, out vec3 seenMiddle, out mat3 seenFrame) {
     seenMiddle = seenAt(middle);
     seenFrame = transpose(mat3(u_pose[0].xyz, u_pose[1].xyz, u_pose[2].xyz)) * frame;
   }
 
-  // Where the viewer sees a point, "seen" in the camera's space, on the plane of the shape seen at
-  // "seenMiddle" with "seenFrame": the point of that plane on the camera's ray through it; w is 0 for a point
+  // The point of the shape's plane on the camera's ray through "seen", all in the camera's space; w is 0 for a point
   // behind the camera or a ray that does not reach the plane
   vec4 ontoShape (vec3 seen, vec3 seenMiddle, mat3 seenFrame) {
     vec3 facing = cross(seenFrame[0], seenFrame[1]);
@@ -123,20 +117,19 @@ ${SHAPE_NUMBERS_GLSL}
     return onto > 0.0 ? vec4(seen * onto, 1.0) : vec4(0.0);
   }
 
-  // Whether the shape that gathers (A, or B while A is the field) is places in space, a cell of 0: one place is
-  // one star or one galaxy, so it is handed out by the particle's number (placeRank) and not by where the
-  // particle stands, which a camera would have to see
+  // Of the shape that gathers (A, or B while A is the field): places in space, a cell of 0, each one star or one
+  // galaxy, so they are handed out by the particle's number (placeRank), not by where it stands, which a camera would
+  // have to see
   bool shapeInSpace () {
     return (shape_countA > 0.0 ? shape_cellA : shape_cellB) <= 0.0;
   }
 
-  // How far the shape that gathers (A, or B while A is the field) reaches a particle at "p", as the share of
-  // Shape times Shape Share it claims there. It is reckoned where the particle is seen on the shape, its
-  // camera's ray carried to the shape's plane, so a particle at any depth that the viewer sees by the shape
-  // is near it: all of it over the shape's box, thinning with the distance from the box there to none at
-  // Reach, as a pull fades, so no edge of the field stands lit round the shape; 0 beyond, and behind the
-  // camera. "key" is its spot's place along the shape's curve, laid onto the box's rim from outside it. A shape
-  // of places in space reaches every particle alike
+  // How far the shape that gathers (A, or B while A is the field) reaches a particle at "p": the share of Shape times
+  // Shape Share it claims there. Read where the particle is seen on the shape's plane, so one at any depth that the
+  // viewer sees by the shape is near it: 1 over the shape's box, falling with the distance from it to 0 at Reach, as a
+  // pull fades, so no edge of the field stands lit round the shape; 0 beyond and behind the camera. "key" is the spot's
+  // place along the shape's curve, from outside the box laid onto its rim. A shape of places in space reaches every
+  // particle alike
   float shapeSpot (vec3 p, out int key) {
     key = 0;
     if (shapeInSpace()) return 1.0;
@@ -163,19 +156,17 @@ ${SHAPE_NUMBERS_GLSL}
   }
 `
 
-// The rank of a claim, read from the census's tally
 export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the census of what the shape is to claim and of the ranks it holds, summed (shape_census.ts)
 
-  // The tally of the census (shape_census.ts) at its index "index": in x and y how many of what the shape
-  // is still to claim stand before that bin along the curve and in it, in z and w how many of the particles
-  // it holds have their ranks before that share of the ranks and in it
+  // The tally at "index": x, y how many of what the shape is still to claim stand before that bin along the curve, and
+  // in it; z, w how many it holds have their ranks before that share of the ranks, and in it
   vec4 tallyAt (int index) {
     return texelFetch(u_shapeTally, ivec2(index % CENSUS_SIDE, index / CENSUS_SIDE), 0);
   }
 
-  // The rank of a particle in a shape of places in space, by its number in the field: with fewer particles than
-  // places each has one of its own, spread evenly along the curve, and with more every place has as many as
-  // any other, give or take one. In whole numbers, since a float would hand some places out twice
+  // A particle's rank in a shape of places in space, by its number in the field: with fewer particles than places each
+  // has its own, spread evenly along the curve; with more, every place has as many as any other, give or take one. In
+  // whole numbers: a float would hand some places out twice
   float placeRank () {
     uint places = uint(shape_countA > 0.0 ? shape_countA : shape_countB);
     uint field = uint(max(shape_field, 1.0));
@@ -184,12 +175,11 @@ export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the cens
     return (float(index) + 0.5) / float(places);
   }
 
-  // The rank of a particle the shape claims with its spot at "key" along the curve: its share of the way
-  // along the curve among what the shape is still to claim, as this frame's census counted it, within its
-  // bin a share of its own, laid over the ranks the particles it holds leave free, in their order. So what a
-  // shape claims fills its places evenly however the field round it lies and whatever it held before, a
-  // narrow field, one a hole has thinned, one a shape let go of a moment ago, each the free place nearest
-  // along the curve to its spot
+  // The rank of a particle claimed with its spot at "key": its share of the way along the curve among what is still to
+  // claim, as this frame's census counted it (within its bin a share of its own), laid over the ranks the held
+  // particles leave free, in their order. So what a shape claims fills its places evenly, each the free place nearest
+  // along the curve to its spot, however the field round it lies (a narrow one, one a hole has thinned, one a shape let
+  // go of a moment ago) and whatever it held before
   void claimRank (int key) {
     int bin = key >> CENSUS_SHIFT;
     vec4 here = tallyAt(bin);
@@ -200,10 +190,9 @@ export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the cens
     // With nothing counted, the spot's own share of the curve
     float rank = (float(key) + 0.5) / float(SHAPE_CURVE * SHAPE_CURVE);
     if (coming > 0.0) {
-      // How many of what is to come stand before it along the curve...
       float along = here.x + here.y * within;
-      // ...and the rank below which as many ranks are free, the ranks held spread evenly within each bin of
-      // them: free below r is r times the whole the shape will hold less what it holds below r
+      // The rank with "along" ranks free below it, the held spread evenly within each bin of them: free below r is r
+      // times the whole the shape will hold, less what it holds below r
       float low = 0.0;
       float high = 1.0;
       for (int i = 0; i < 16; i++) {
@@ -220,10 +209,9 @@ export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the cens
     claim(look, rank);
   }
 
-  // Whether a shape holds the particle this step (main in field_step.ts asks it once, before the loops), its
-  // share of the way along the morph into "mine". A shape holds the share of the rest of the field (not the
-  // sheet's) it is given, chosen by each particle's own number, while the morph has it in a shape and not in
-  // the field
+  // Whether a shape holds the particle this step, asked once by main (field_step.ts), before the loops; "mine" gets its
+  // share of the way along the morph. A shape holds its given share of the field off the sheet, chosen by each
+  // particle's own number, while the morph has it in a shape, not in the field
   bool shapeTakes (bool onSheet, out float mine) {
     mine = 0.0;
 #if STEP_SHAPE
@@ -232,13 +220,11 @@ export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the cens
       mine = shapeMine(shape_morph);
       shaped = shapeHolds(mine);
     }
-    // It claims a particle where it stands as it comes to hold it: as Shape times Shape Share passes the
-    // particle's own number over the share the shape reaches it by there (shapeSpot), or the morph passes its
-    // share of the way. One the shape held by those at the step before with no claim was not reached then and
-    // stays the field's, so the flight runs on through a shape that holds. One it does not hold is the
-    // field's, and a shape that gathers again claims it anew where it then stands
-    // A shape that holds as it held at the step before comes to hold nothing, and asks no particle where it
-    // stands
+    // It claims a particle where it stands as it comes to hold it: Shape times Shape Share passes the particle's own
+    // number over the shape's reach there (shapeSpot), or the morph passes its share of the way. One the step before's
+    // share and morph already reach, yet unclaimed, was not in reach then and stays the field's, so the flight runs on
+    // through a shape that holds. One it does not hold is the field's; a shape gathering again claims it anew where it
+    // then stands. A shape holding as at the step before comes to hold nothing and asks no particle where it stands
     if (shaped && !isClaimed(look)) {
       shaped = false;
       if (shape_heldBefore != shape_held || shape_morphBefore != shape_morph) {
@@ -261,15 +247,15 @@ export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the cens
   }
 `
 
-// The census of a shape that gathers, in two counts of one bin to a texel. Each particle the shape is still
-// to claim adds one to the first count, in the bin of its spot along the curve: one it does not hold, which
-// it did not pass over at the step before, and which it claims by the time the share it holds reaches Shape
-// Share, as the step claims (shapeTakes), from its own number and how far the shape reaches it. Each it
-// holds and goes on holding adds one to the second, in the bin of its rank. The claims rank themselves by
-// both (claimRank): what is to come, in the order of the curve, over the ranks what is held leaves free. A
-// census of the field round the shape that weighed each particle by how far the shape reaches it held only
-// while a particle's own number has nothing to do with where it stands: once a shape has let go of what it
-// held, that stands together, its numbers low, and such a gather crowded some places and left others empty
+// The census of a shape that gathers: a texel to a bin, two counts.
+// - the first: the particles still to be claimed, in the bin of their spot along the curve (not held, not passed over
+//   at the step before, claimed by the time the held share reaches Shape Share, as shapeTakes claims, from their own
+//   number and how far the shape reaches them)
+// - the second: those held that stay held, in the bin of their rank
+// claimRank lays what is to come, in the order of the curve, over the ranks the held leave free. Weighing each particle
+// of the field by how far the shape reaches it instead holds only while a particle's own number has nothing to do with
+// where it stands: what a shape has let go of stands together, its numbers low, and a gather of it crowds some places
+// and leaves others empty
 export const shapeCensusVertexShaderSource = `#version 300 es
   precision highp float;
   precision highp int;
@@ -285,8 +271,8 @@ ${SHAPE_SPOT_GLSL}
   void main () {
     gl_PointSize = 1.0;
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    // On the sheet by where it lives rather than by Particles on Sheet's share, which only a change of that
-    // share while a shape gathers tells apart
+    // By where it lives, not by Particles on Sheet's share: the two differ only if that share changes while a shape
+    // gathers
     if (isSheet(a_place)) return;
     float own = ownShape();
     int index;
@@ -331,8 +317,7 @@ export const shapeRowsFragmentShaderSource = `#version 300 es
   }
 `
 
-// The tally a claim reads, a texel to a bin (tallyAt in the step): of what is to come, how many the census
-// counted before the bin and in it; of what is held, how many before it and in it
+// The tally tallyAt reads in the step, a texel to a bin
 export const shapeTallyFragmentShaderSource = `#version 300 es
   precision highp float;
   uniform highp sampler2D u_census;

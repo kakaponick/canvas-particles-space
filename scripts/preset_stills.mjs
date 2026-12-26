@@ -1,14 +1,13 @@
-// The still of each built-in preset, which the Presets card shows beside the preset's description
-// (preset_control.tsx): public/presets/<id>.webp, 192 x 108, drawn by the page itself with nothing over the
-// scene. Run it when a built-in preset is added or the picture a preset draws changes. It draws on a shared pod
-// (pod_first.mjs), the page built there from the working tree:
+// The still of each built-in preset, shown beside its description on the Presets card (preset_control.tsx):
+// public/presets/<id>.webp, 192 x 108, drawn by the page with nothing over the scene. Run when a built-in preset is
+// added or its picture changes. Draws on a shared pod (pod_first.mjs), the page built there from the working tree:
 //
 //   node scripts/preset_stills.mjs                                         every built-in preset
 //   node scripts/preset_stills.mjs --only kerr,merger
 //   node scripts/preset_stills.mjs check                                   every built-in preset has its still
 //
-// A preset is drawn once the scene waits for nothing (its field's past run, its programs and tables in) and
-// then for SHOWN_S seconds more, so its matter has moved into the picture the preset is for
+// A preset is drawn once the scene waits for nothing (field's past run, programs and tables in) and SHOWN_S seconds
+// more, its matter moved into the picture the preset is for
 import { Buffer } from 'node:buffer'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -20,7 +19,7 @@ import { takeTurn } from './turn.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const folder = path.join(root, 'public', 'presets')
-// The frame the still is cut from, and what it is scaled by: 192 x 108, twice the size it is shown at
+// The still, 192 x 108 after SCALE, is twice the size it is shown at
 const WIDTH = 1280
 const HEIGHT = 720
 const SCALE = 0.15
@@ -28,7 +27,7 @@ const SHOWN_S = 7
 const WAIT_MOST_S = 240
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
-// The built-in presets' ids, read off the sources: the page's own, the reference ones and the scenes
+// Read off the sources, not off the page: `check` opens none
 function presetIds () {
   const ids = []
   for (const file of ['src/lib/simulation_presets.ts', 'src/lib/preset_scenes.ts', 'src/store/preset_store.ts']) {
@@ -59,7 +58,6 @@ const only = option('--only')?.split(',')
 const release = await takeTurn('the presets\' stills')
 const browser = await openBrowser({ width: WIDTH, height: HEIGHT })
 const { send, evaluate } = browser
-// Stopped by hand, the browser goes and the turn is given back
 process.once('SIGINT', () => { void browser.close().finally(() => { release(); process.exit(130) }) })
 try {
   await send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false })
@@ -74,7 +72,7 @@ try {
     await sleep(100)
     if (await evaluate('window.space.readout().openingOver')) break
   }
-  // Nothing over the scene: the deck and what stands with it put away (H), as a viewer judges a picture
+  // Nothing over the scene, as a viewer judges a picture: H puts away the deck and what stands with it
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'h', code: 'KeyH', windowsVirtualKeyCode: 72, text: 'h' })
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'h', code: 'KeyH', windowsVirtualKeyCode: 72 })
   await sleep(300)

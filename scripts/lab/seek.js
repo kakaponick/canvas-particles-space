@@ -1,16 +1,16 @@
 // A seek against a play: the page side of `node scripts/lab.mjs seek`.
 //
-// A film seeks by a copy of its scene (save and load in scene.ts, docs/film_rules/player.md "Every film
-// seeks"): what the scene carries from one step to the next that the copy leaves out comes back as it was
-// last, not as it was at the copy's frame, and a seek shows another frame than the play. This makes the scene
-// as a film's render does, from the page's defaults with `preset` and `settings` over it, on a view of 1280 x
-// 720, and steps it `frames` frames of 60 Hz, `then` laid over the settings from frame `change` on; it keeps a
-// copy after frame `at`. It reads the last frame's pixels, its measure(), the trails' light over the whole
-// frame with it, and every number of what the scene handed the renderer for it (scene.frame: the step's
-// settings, the composite's, the tables the scene lays; the particles' records, which go up as they are
-// born, and the palette, a sampler, left out), puts the copy back, steps the frames after `at` again under the
-// same settings, and reads them again. It returns both reads' differences: the numbers that are not the same,
-// by their path, and how many of the frame's bytes differ and by how much at most.
+// A film seeks by a copy of its scene (save and load in scene.ts, docs/film_rules/player.md "Every film seeks"): what
+// the scene carries from step to step that the copy leaves out comes back as it was last, not as at the copy's frame,
+// and a seek shows another frame than the play.
+//
+// The scene is drawn as a film's render does, from the page's defaults with `preset` and `settings` over them (`then`
+// too from frame `change` on), for `frames` frames, a copy kept after frame `at`; the copy is put back and the frames
+// after `at` stepped again under the same settings. Compared: the last frame's pixels, its measure() (the trails' light
+// over the whole frame with it) and every number the scene handed the renderer for it (scene.frame: the step's
+// settings, the composite's, the tables the scene lays; not the particles' records, which go up as they are born, nor
+// the palette, a sampler). Returned: the numbers that differ, by path, and how many of the frame's bytes differ and by
+// how much at most.
 import { createScene } from '../../src/lib/scene'
 import { useParticleStore } from '../../src/store/particle_store'
 import { BUILT_IN_PRESETS } from '../../src/store/preset_store'
@@ -25,10 +25,8 @@ function readFrame (gl) {
   return pixels
 }
 
-// What of the frame is not compared: the particles' records and the palette's sampler
 const UNREAD = new Set(['frame.field', 'frame.palette', 'frame.step.palette'])
 
-// Every leaf of a measure() or a frame by its path, a number or what it says
 function leaves (value, path, out) {
   if (UNREAD.has(path) || typeof value === 'function') return out
   if (value !== null && typeof value === 'object') {
@@ -41,7 +39,6 @@ function leaves (value, path, out) {
 
 const same = (a, b) => a === b || (Number.isNaN(a) && Number.isNaN(b))
 
-/** The frame and the measure() after `frames` frames, played and sought to from a copy after frame `at` */
 export function seekField (gl, { frames = 240, at = 120, preset = null, settings = {}, change = -1, then = {}, seed = 7 } = {}) {
   if (!(at > 0 && at < frames)) throw new Error(`the copy is taken after a frame between the first and the last: --at ${at} of --frames ${frames}`)
   const state = {}

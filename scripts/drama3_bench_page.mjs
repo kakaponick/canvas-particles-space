@@ -1,6 +1,5 @@
-// A page per voice of a scripts/drama3_bench.mjs run: its table of variants (speed, pace, words heard otherwise)
-// and one line said under every variant, the takes compressed to Opus and laid in the page, which stays under
-// 512 KB so it opens on its own. Writes <run>/<voice>.html.
+// A page per voice of a scripts/drama3_bench.mjs run: its table of variants and one line said under every variant, the
+// takes laid in the page as Opus. A page stays under 512 KB so it opens on its own. Writes <run>/<voice>.html.
 //   FFMPEG=<ffmpeg.exe> node scripts/drama3_bench_page.mjs films/voice/bench/<date> [line]
 // The line is one of the run's twelve; by default the one whose baseline take lasts nearest 8 s.
 import { execFileSync } from 'node:child_process'
@@ -43,7 +42,7 @@ for (const voice of Object.keys(NAMES)) {
   const line = asked ?? base.sort((a, b) => Math.abs(a.speech - 8) - Math.abs(b.speech - 8))[0]?.line
   const rows = report.summary.filter(row => row.voice === voice)
   const best = key => Math.min(...rows.map(row => row[key]).filter(value => value !== null))
-  // The bitrate that keeps every take of the line in 512 KB with room for the table
+  // Keeps every take of the line in 512 KB with room for the table; 1.34 is base64's growth
   const seconds = takes.filter(take => take.line === line && take.speech).reduce((sum, take) => sum + take.speech, 0)
   const kbps = Math.max(12, Math.min(32, Math.floor(400 * 1024 * 8 / 1.34 / seconds / 1000)))
   const said = takes.find(take => take.line === line && take.variant === 'base')

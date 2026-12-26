@@ -1,6 +1,5 @@
-// A planet in the black hole's stead (Planet above 0), as the scene turns it each frame: how the camera sees
-// the ball its map is wrapped on. The map itself is read by the page and by a film's render (planet_map.ts)
-// and handed over (scene.setPlanetMap); the composite pass draws the ball (planetBody, composite_planet.ts).
+// A planet in the black hole's stead (Planet above 0), turned each frame: how the camera sees the ball its map wraps.
+// planet_map.ts reads the map; the composite pass draws the ball (planetBody, composite_planet.ts).
 import { readSceneColor, type SceneColor } from './scene_color'
 import type { SimulationSettings } from './simulation_presets'
 
@@ -22,15 +21,17 @@ function times (a: Float64Array, b: Float64Array, out: Float64Array) {
 }
 
 /**
- * How the camera sees the planet this frame. `cameraTurn` is the camera's pose, row by row, where it sends
- * the scene's x, y and z (right, down, away) into its right, down and ahead (none straight on). The planet
- * stands in the scene as the rest camera (no turn) sees it: `latitude` and `longitude` the place of its map at
- * its middle, in degrees, `roll` its north turned on the picture the way a clock does not go, its sun at
- * `sunX` to the right and `sunY` above its middle in shares of its radius (1 away the terminator through its
- * middle, 2 behind it); the viewer's tilt swings the camera round it by `swingX` to the right and `swingY` up,
- * in degrees. Writes into `turn` the turn from a direction seen from the camera (right, up, toward it) to one
- * on the map's world (x at 0 degrees east on the equator, z north), row by row, into `sun` the sun's direction
- * seen from the camera the same way, and returns the map's u at the place facing the camera.
+ * How the camera sees the planet this frame.
+ * - `cameraTurn`: the camera's pose, row by row, that sends the scene's x, y, z (right, down, away) into its right,
+ *   down, ahead (identity: straight on)
+ * - the planet stands in the scene as the rest camera (no turn) sees it: `latitude`, `longitude` the map's place at its
+ *   middle, degrees; `roll` its north turned counterclockwise on the picture
+ * - its sun is `sunX` to the right and `sunY` above its middle, in shares of its radius: 1 away puts the terminator
+ *   through the middle, 2 puts the sun behind
+ * - the viewer's tilt swings the camera round it by `swingX` to the right and `swingY` up, degrees
+ * Writes into `turn` the turn from a direction seen from the camera (right, up, toward it) to one on the map's world (x
+ * at 0 degrees east on the equator, z north), row by row, into `sun` the sun's direction seen from the camera the same
+ * way, and returns the map's u at the place facing the camera.
  */
 export function turnPlanet (
   cameraTurn: ArrayLike<number>, latitude: number, longitude: number, roll: number, sunX: number, sunY: number,
@@ -38,8 +39,8 @@ export function turnPlanet (
 ) {
   const lat = latitude * DEGREE
   const lon = longitude * DEGREE
-  // At rest the camera's right is east at the place it faces, its up is north there, and it looks at it;
-  // then turned on the picture, so the picture's direction at the roll reads as north
+  // At rest the camera's right is east and its up north at the place it faces; then turned on the picture by the roll,
+  // so north reads that way
   const east0 = -Math.sin(lon)
   const east1 = Math.cos(lon)
   const north0 = -Math.sin(lat) * Math.cos(lon)
@@ -60,8 +61,8 @@ export function turnPlanet (
   facing[6] = north2 * s
   facing[7] = north2 * c
   facing[8] = out2
-  // From the camera (right, up, toward) into the rest camera's: the pose's turn taken back, both ends read
-  // with up for down and toward for away, D R^T D with D = diag(1, -1, -1)
+  // Camera (right, up, toward) to the rest camera's: D R^T D, the pose's R taken back, D = diag(1, -1, -1) reading up
+  // for down and toward for away
   for (let row = 0; row < 3; row++) {
     for (let column = 0; column < 3; column++) {
       seen[row * 3 + column] = (row === 0 ? 1 : -1) * (column === 0 ? 1 : -1) * cameraTurn[column * 3 + row]
@@ -85,7 +86,7 @@ export function turnPlanet (
   swing[8] = ca * cb
   times(seen, swing, partial)
   times(facing, partial, turn)
-  // The sun stands in the scene: from the rest camera into this one, the inverse of the turn above
+  // The sun is fixed in the scene: rest camera to this one, by `partial`'s inverse
   const reach = Math.min(Math.hypot(sunX, sunY), 2)
   const flat = reach <= 1 ? reach : 2 - reach
   const side = (reach <= 1 ? 1 : -1) * Math.sqrt(Math.max(1 - flat * flat, 0))
@@ -95,7 +96,6 @@ export function turnPlanet (
   for (let row = 0; row < 3; row++) {
     sun[row] = partial[row] * restX + partial[3 + row] * restY + partial[6 + row] * side
   }
-  // The place facing the camera: where the turn sends the direction toward it
   return Math.atan2(turn[5], turn[2]) / (2 * Math.PI) + 0.5
 }
 
@@ -116,16 +116,14 @@ export interface PlanetTurned {
 }
 
 /**
- * Lays a frame's planet in the hole's stead, a stage of advance (scene.ts) calls it: its turn run up by `dt`
- * seconds, and where it stands (`planetAt` its surface, 0 for none) seen through `seenTurn`, this frame's pose,
- * swung round by the viewer's tilt `tiltX`, `tiltY` unless `reducedMotion`, the page's.
+ * A stage of advance (scene.ts) calls it: runs the planet's turn up by `dt` seconds and lays it in the hole's stead,
+ * `planetAt` its surface (0: none), seen through `seenTurn`, this frame's pose; the viewer's tilt `tiltX`, `tiltY`
+ * swings it unless `reducedMotion`, the page's.
  */
 export function layPlanet (
   composite: PlanetLaid, own: PlanetTurned, state: SimulationSettings, seenTurn: ArrayLike<number>, planetAt: number, dt: number,
   tiltX: number, tiltY: number, reducedMotion: boolean
 ) {
-  // The planet in the hole's stead, as it stands in the scene, its turn run up on the scene's clock, seen
-  // through this frame's pose and swung round by the viewer's tilt
   own.planetTurned = (own.planetTurned + dt * state.planetSpin) % 360
   composite.planet = planetAt > 0 ? state.planet : 0
   if (planetAt > 0) {

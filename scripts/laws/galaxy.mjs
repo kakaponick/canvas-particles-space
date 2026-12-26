@@ -1,8 +1,8 @@
-// The galaxy (src/lib/galaxy.ts, its programs galaxy_shaders.ts, its passes galaxy_pass.ts): the dust between its middle
-// and a place, as the shade holds it and the march reads it, against the dust's own density summed along the way; its
-// size and its plane on the screen; what a frame lays anew. The GLSL is the passes' own text, cut out by name (cut.mjs)
-// and run in Node (glsl_run.mjs), a gas of the law's own in the map's stead. The turn's two texts are the row
-// `galaxyTurning` of scripts/mirrors/rows.mjs, the dust's extinction and the gas's width the nebula's (nebula.mjs).
+// The galaxy (src/lib/galaxy.ts, galaxy_shaders.ts, galaxy_pass.ts), held: the dust between its middle and a place, as
+// the shade holds it and the march reads it, against the dust's density summed along the way; its size and plane on the
+// screen; what a frame lays anew. The passes' own GLSL, cut out by name (cut.mjs), runs in Node (glsl_run.mjs), a gas
+// of the law's own for the map. Elsewhere: the turn's two texts, row `galaxyTurning` of scripts/mirrors/rows.mjs; the
+// dust's extinction and the gas's width, nebula.mjs
 import { cutFunction } from '../mirrors/cut.mjs'
 import { readGlsl, table } from '../mirrors/glsl_run.mjs'
 import { sceneOf } from './stand_in.mjs'
@@ -13,7 +13,7 @@ export default function galaxy ({ law }, m) {
   const shadeText = S.galaxyShadeFragmentShaderSource
   const constant = name => Number(new RegExp(`const float ${name} = ([\\d.]+);`).exec(shadeText)[1])
 
-  // The dust over a place and how high its sheet stands there, in rings with bare gaps between them
+  // The law's dust in rings: depth over a place, sheet height; lawOver is their GLSL twin
   const depthOver = r => 3 * Math.exp(-r / 6.2) * (1 + 0.6 * Math.sin(3 * r))
   const sheetAt = r => 0.05 * Math.sin(2 * r)
   const OVER = `vec4 lawOver (float row) {
@@ -22,7 +22,7 @@ export default function galaxy ({ law }, m) {
   }`
 
   law('The dust the light of a galaxy\'s middle meets on its way to a place is the disc\'s own, summed along the way, at any height, radius and Thickness', t => {
-    // The shade laid whole, a texel of each row, its layers side by side in a table the march's reading takes for the array
+    // The whole shade, a texel a row; its layers side by side in a table the march reads in the texture array's stead
     const main = cutFunction(shadeText, 'main').text
       .replaceAll('gl_FragCoord', 'u_fragCoord')
       .replace(/textureLod\(u_galaxyMap, vec3\(round, (.+?) \/ RING_SPAN, 0\.0\), 3\.0\)/g, 'lawOver($1 / RING_SPAN)')
@@ -73,7 +73,7 @@ export default function galaxy ({ law }, m) {
     }
     const along = summed(8.2, 0, 1)
     t.above('along the plane to the Sun\'s distance, the depth', along, 10)
-    // The front meets a share of it, a hard X-ray's (Front Dimming's real value), which comes through
+    // The front meets only a hard X-ray's share of the dust (Front Dimming's real value)
     const met = read({ x: 8.2, z: 0 }, '', ['shaded(vec3(x, 0.0, z))'], { u_shadeLaid: laid, u_galaxyBody: [1, 0, 0, 1], u_galaxyLight: [1, 1, 1, 1] })[0]
     const share = m.simulation_specs.SIMULATION_SETTING_SPECS.galaxyFrontDim.real
     t.near('the share of a hard X-ray\'s light let by there', Math.exp(-share * met), Math.exp(-share * along), 0.03)
@@ -97,7 +97,7 @@ export default function galaxy ({ law }, m) {
     const [left, right] = [place(face, [-edge, 0, 0]), place(face, [edge, 0, 0])]
     t.near('Size 40, facing the camera: its width, CSS pixels of a 1080p frame', Math.hypot(right[0] - left[0], right[1] - left[1]), 0.4 * 1080, 0.01)
     t.near('its middle from the hole\'s, CSS pixels', Math.hypot(place(face, [0, 0, 0])[0] - composite.holeX, place(face, [0, 0, 0])[1] - composite.holeY), 0, 0.01)
-    // Across and Down in its own light years, 3.26156 to the parsec
+    // Across and Down in light years, 3.26156 to a parsec
     const { galaxy: aside, composite: under } = frameWith({ galaxyAcross: 30, galaxyDown: -20 })
     const [asideX, asideY] = place(aside, [0, 0, 0])
     t.near('Across 30: its middle right of the hole, CSS pixels', asideX - under.holeX, 30 / 3.26156 / 30 * 0.4 * 1080, 0.01)
@@ -111,7 +111,7 @@ export default function galaxy ({ law }, m) {
     const { galaxy: tipped } = frameWith({ galaxyTilt: 90 })
     const spots = [0, 1, 2, 3, 4, 5].map(k => place(tipped, [edge * Math.cos(k), edge * Math.sin(k), 0]))
     t.near('Tilt 90: how far its rim stands off a line, CSS pixels', Math.max(...spots.map(spot => Math.abs(spot[1] - place(tipped, [0, 0, 0])[1]))), 0, 0.01)
-    // Elevation carries the camera round the galaxy as Tilt tips the galaxy before it
+    // Elevation carries the camera round the galaxy as Tilt tips it
     const { galaxy: above } = frameWith({ cameraPitch: 55 })
     t.near('from Elevation 55, its north off the line of sight, degrees', Math.acos(Math.abs(above.view[11])) * 180 / Math.PI, 55, 0.01)
     t.near('and its distance, over that straight on', place(above, [0, 0, 0])[2] / place(face, [0, 0, 0])[2], 1, 1e-6)
@@ -137,7 +137,7 @@ export default function galaxy ({ law }, m) {
     t.is('with the clock moved and no light in the middle', laidBy({ galaxyClock: 9, galaxyCore: 0, galaxyFront: 0 }), '0 1 0')
     t.is('and the light back', laidBy({ galaxyCore: 1 }), '0 0 1')
     t.is('with its own pace', laidBy({ galaxyPace: 2 }), '0 1 1')
-    // A film's seek goes on from the clock its copy was taken at, over the map a later frame laid
+    // A seek resumes the copy's clock over the map a later frame laid
     const copy = scene.save()
     const played = [laidBy({}), scene.frame.galaxy.clock].join(' at ')
     for (let i = 0; i < 20; i++) scene.advance(1 / 60, input)

@@ -1,16 +1,16 @@
-// How much light reaches the camera that goes down into the hole (falling_camera.ts), and the exposure that holds it.
+// Light reaching the camera that goes down into the hole (falling_camera.ts), and the exposure that holds it.
 //
-// - The sky's light comes bluer by the doublings each ray is shifted, and a body's of a heat T is one of g T
-//   (shift_light.ts): warm starlight is 200 times as bright to the eye 0.035 r_s over the horizon and 100 000 times a pixel
-//   from it, so no one exposure holds a descent.
-// - The cosmic microwave background, a black body of 2.725 K from every part of the sky at once. A camera that sees light
-//   shifted by g sees it at 2.725 g K: over some 1 000 K, the sky under a degree across, it outshines all the stars'
-//   light on dust, red, then white. It lies behind the sky, and no dust takes any of it: it crosses the dust as microwaves.
-// - The exposure lets through as much less as the sky the camera sees is brighter than the same sky unshifted, as an eye
-//   does once it is used to the light. How bright is the mean over all of the sky out to the dark's edge, of its brightness
-//   as the eye and the screen count it, the light to the power 1 / SCREEN_GAMMA: a mean of the light itself is the thin rim's
-//   beside the dark alone, and leaves the rest of a falling camera's sky black. Hovering, every ray is shifted alike and
-//   any mean is the same; falling, the sky overhead stays darker than the rim, as it is.
+// - Each ray's light comes bluer by its doublings, a body's of heat T as one of g T (shift_light.ts): warm starlight is
+//   200 times as bright to the eye 0.035 r_s over the horizon, 100 000 times a pixel from it, so no one exposure holds
+//   a descent.
+// - The cosmic microwave background, a 2.725 K black body from all the sky, is seen at 2.725 g K: over some 1 000 K,
+//   the sky under a degree across, it outshines all the stars' light on dust, red, then white. It lies behind the sky
+//   and crosses the dust as microwaves: no dust takes any of it.
+// - The exposure lets through as much less as the seen sky is brighter than the same sky unshifted, as an adapted eye
+//   does. Brightness is the mean over the sky out to the dark's edge of light^(1 / SCREEN_GAMMA), as eye and screen
+//   count it: a mean of the light itself is the thin rim's beside the dark alone and leaves the rest of a falling
+//   camera's sky black. Hovering, all rays shift alike and any mean is the same; falling, the overhead sky stays darker
+//   than the rim, as it is.
 import { BLACK_BODY_NITS, blackBodyLight, lightLuma } from './black_body'
 import { createSceneColor } from './scene_color'
 import { SCREEN_GAMMA } from './shift_light'
@@ -19,9 +19,9 @@ import { GAUSS_16_AT, GAUSS_16_WEIGHT } from './quadrature'
 import { SPUN_RAY, fallSpunAim } from './falling_spin'
 import { SUN_KELVIN } from './units'
 
-// The light the screen's full white stands for in a sky, candelas a square metre: a nebula's lit through and through by
-// its own star (NEBULA_GAIN of composite_sky.ts), so the heart of Orion's, 17 magnitudes a square arcsecond. The
-// background's light grows so fast with its heat that ten times this moves the heat it comes out at by a tenth
+// cd/m^2 the screen's full white stands for in a sky: a nebula lit through by its own star (NEBULA_GAIN of
+// composite_sky.ts), so the heart of Orion's, 17 magnitudes a square arcsecond. The background grows so fast with its
+// heat that ten times this moves the heat it comes out at by a tenth
 const FULL_NITS = 0.017
 
 /** The background's light over a black body's of this scene (blackBodyLight) */
@@ -30,10 +30,10 @@ export const BACKGROUND_GAIN = BLACK_BODY_NITS / FULL_NITS
 /** The most doublings light is shifted or lit by: far past what a screen tells, and within a card's floats */
 export const MOST_DOUBLINGS = 50
 
-/** What of the sky's light is lit by what heat (kelvin), each with its strength, and what shifts and lights it */
+/** The sky's lights, each its heat (kelvin) and strength, and what shifts and lights them */
 export interface FallLight {
-  // The starlight the nebula's dust scatters, the stars by their two tints, and what has no heat of its own (the web, the
-  // plasma, the grid), which is starlight of the Sun's
+  // dust: starlight the nebula's dust scatters; warm, cool: the stars' two tints; restShare: what has no heat of its
+  // own (the web, the plasma, the grid), taken as sunlight
   dust: number
   dustShare: number
   warm: number
@@ -56,14 +56,16 @@ const luma = (kelvin: number) => {
   return lightLuma(seen)
 }
 
-/** The doublings of its brightness to the eye the sky's light, at the screen's full white unshifted, comes in by where it is
- * seen `doublings` bluer, the background with it */
+/**
+ * The sky light's brightness to the eye, in doublings over the unshifted (at the screen's full white), seen `doublings`
+ * bluer, background included
+ */
 export function skyLevel (doublings: number, light: FallLight) {
   weigh(light)
   return levelWeighed(doublings, light)
 }
 
-// Each light's strength over all of theirs and over its own unshifted brightness, once for all the rays of a frame
+// Each light's share of all, over its own unshifted brightness; once a frame
 let dustGain = 0
 let warmGain = 0
 let coolGain = 0
@@ -94,15 +96,14 @@ function levelWeighed (doublings: number, light: FallLight) {
   return Math.log2(bright) + (light.beam - 4) * doublings
 }
 
-// Its light where a photon has `energy` far away for the 1 it has at the camera
+// The sky's level for a photon of `energy` far away per 1 at the camera
 const levelOf = (energy: number, light: FallLight) =>
   levelWeighed(Math.min(-light.redshift * Math.log2(Math.max(energy, 1e-6)), MOST_DOUBLINGS), light)
 
 // Half-planes round straight up the dark's edge is found in, over half a turn: north and south of the hole's turn are alike
 const HALF_PLANES = 8
-// The stretches of a half-plane's sky summed apart: over one, a line of the nebula's gas passes between the sum's points
+// Stretches a half-plane's sky is summed in: over one, a nebula's gas line passes between the sum's points
 const STRETCHES = 3
-// Halvings of the angle the edge is found by
 const EDGE_HALVINGS = 14
 const ray = new Float64Array(SPUN_RAY)
 
@@ -113,23 +114,19 @@ export interface FallStands {
   fallSpun: ArrayLike<number>
 }
 
-/**
- * The doublings of its light the sky the camera sees comes in by, the mean of all of it out to the dark's edge as the
- * screen counts brightness
- */
+/** The seen sky's level in doublings: its mean out to the dark's edge as the screen counts brightness */
 export function meanLevel (stands: FallStands, falls: boolean, light: FallLight) {
   const { fallFrame, fallEdge, fallSpun } = stands
   if (fallEdge < 0) return 0
   const spins = fallSpun[4] > 0
   weigh(light)
   if (!falls) return levelOf(spins ? Math.sqrt(1 - 2 * fallSpun[7] / fallSpun[8]) : fallFrame[0], light)
-  // The sum of the screen's numbers over 2^most, the largest met, so no Beaming passes a double's reach
+  // sum is of screen numbers over 2^most (the largest met), so no Beaming overflows a double
   let most = -Infinity
   let sum = 0
   let sky = 0
   const planes = spins ? HALF_PLANES : 1
-  // A photon's energy far away goes straight with the way it is seen: so much whatever the way, so much by its part up and
-  // so much by its part east
+  // A photon's energy far away is linear in the view: rest + byUp * up + byEast * east
   let rest = fallFrame[0]
   let byUp = fallFrame[1]
   let byEast = 0
@@ -154,7 +151,7 @@ export function meanLevel (stands: FallStands, falls: boolean, light: FallLight)
         if (fallSpunAim(Math.cos(edge + half), sine * north, sine * east, fallSpun, ray)) edge += half
       }
     }
-    // Over the cube root of what is left to the edge, beside which the light is brightest
+    // Integrated in the cube root of what is left to the edge, beside which the light is brightest
     const low = Math.cos(edge)
     for (let point = 0; point < 16 * STRETCHES; point++) {
       const k = point % 16

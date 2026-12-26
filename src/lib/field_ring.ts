@@ -1,16 +1,12 @@
-// The dashed circle Light Front draws round the main hole where its field for light ends (gridFrontField,
-// shown at gridFrontFieldLine): the textbook's "strong gravitational field" drawn as a zone. Each dash is one
-// row of a photon table (photons.ts layout), a short arc of the circle sampled by its length, so the photon
-// program draws it on the sheet's surface as it draws photons, hidden behind the hole's shadow; it is filled
-// once when the circle's radius changes, never per frame
+// The dashed circle Light Front draws round the main hole where its field for light ends (gridFrontField, its
+// brightness gridFrontFieldLine): the textbook's "strong gravitational field" as a zone. Each dash is a row of a photon
+// table (photons.ts layout), a short arc sampled by length, so the photon program draws it on the sheet's surface as it
+// draws photons, hidden behind the hole's shadow. Filled when the radius or the dash count changes, never per frame
 
 import { PHOTON_COLUMNS, PHOTON_SAMPLES, layTicks, setClock, type PhotonClock } from './photons'
 import { createPhotonSettings, type PhotonSettings } from './photon_program'
 import { readSceneColor } from './scene_color'
 import type { SimulationSettings } from './simulation_presets'
-
-// How many dashes go round the circle and the share of each dash's place they fill are knobs (Field Line Dashes,
-// Field Line Fill: gridFrontFieldDashes, gridFrontFieldDash), which the scene reads (G9)
 
 export interface FieldRingSettings extends PhotonSettings {
   // The circle's radius, in throat radii from the hole
@@ -25,8 +21,8 @@ export function createFieldRingSettings (): FieldRingSettings {
 const ticks = new Float64Array(PHOTON_SAMPLES)
 
 /**
- * Every dash into the table: row i starts at its own angle and runs along the circle, a sample at each run of
- * a clock that reaches the dash's length (the run it is drawn at), which it sets in `clock`
+ * Each dash into a table row, from its own angle along the circle: a sample at each tick of a clock that reaches the
+ * dash's length (the run it is drawn at), left in `clock`
  */
 export function traceFieldRing (table: Float32Array, count: number, ring: FieldRingSettings, clock: PhotonClock) {
   const radius = Math.max(ring.radius, 0.01)
@@ -48,8 +44,8 @@ export function traceFieldRing (table: Float32Array, count: number, ring: FieldR
 }
 
 /**
- * Lays the dashed circle where Light Front's field for light ends (Field Line), while the sheet has a throat
- * (`throat` its radius); its trace is made again (`version`) only when the field's reach moves.
+ * Lays the dashed circle where Light Front's field for light ends (Field Line), while the sheet has a throat (`throat`
+ * its radius); its trace is made again when the field's reach moves (`version`) or the dash count does.
  */
 export function layFieldRing (ring: FieldRingSettings, state: SimulationSettings, throat: number) {
   ring.brightness = throat > 0 && state.gridFrontField > 0 ? state.gridFrontFieldLine : 0

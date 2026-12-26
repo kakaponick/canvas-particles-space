@@ -1,6 +1,6 @@
-// The wheel in whatever scrolls on the page (a card, a stack, a menu, the film library), carried
-// as it is over the scene (scroll_motion.ts). One listener for all of them: a new list that scrolls asks for nothing. A
-// finger, the keys and the bar itself scroll as the browser has them, and so does everything under reduced motion
+// The wheel in whatever scrolls on the page (a card, a stack, a menu, the film library), eased as over the scene
+// (scroll_motion.ts). One listener for all: a new list that scrolls asks for nothing. A finger, the keys and the
+// scrollbar scroll as the browser has them, as does everything under reduced motion
 import { reducedMotion, scrolledBy, tickSeconds, wheelTurn } from './scroll_motion'
 
 interface Run {
@@ -13,7 +13,8 @@ interface Run {
 const runs = new Map<HTMLElement, Run>()
 let frame = 0
 let tickAt = 0
-// Another hand on the list (its bar, a key, a row brought into sight) has moved it by more than the browser's rounding
+// The browser's rounding of scrollTop, px: a move past it is another hand on the list (its bar, a key, a row brought
+// into sight)
 const ROUNDING = 1
 
 const roomOf = (list: HTMLElement) => list.scrollHeight - list.clientHeight
@@ -69,7 +70,6 @@ function handleWheel (event: WheelEvent) {
   frame = requestAnimationFrame(tick)
 }
 
-/** Every list of the page scrolls by the wheel as the scene does */
 export function startPanelScroll () {
   window.addEventListener('wheel', handleWheel, { passive: false })
   // A press takes hold of the list where it stands

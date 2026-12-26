@@ -1,15 +1,11 @@
 // The traced disc's map read back from the card: the page side of `node scripts/lab.mjs disc`.
 //
-// The map (drawDiscMap in particle_renderer.ts) is a texture the composite pass reads and no frame reads
-// back, and from 08.12 to 09.12.2026 it stayed empty but for its middle: the flows' program laid every
-// stroke there, the disc drew nothing on the page and in films, and no check saw it (friction.md). This
-// makes the scene itself, as a film's render does, from the Traced Disc preset with `settings` over it on a
-// view of 1280 x 720, steps it `frames` frames of 60 Hz, and reads the map off the unit the composite pass
-// reads it from (TEXTURE_UNITS.discMap) into a framebuffer of its own. It returns what the map holds: how
-// many of its texels a stroke covers, its light (the sum of its colour, a texel at full white 3), the share
-// of that light inside the horizon, where no matter of a disc can lie, the edges of the light's radii (its
-// 2nd and 98th hundredths) in the hole's radii against the reach of the flows the disc takes, and the
-// light in each eighth of the turn round the hole as a share of the whole.
+// The map (drawDiscMap in particle_renderer.ts) is a texture the composite reads and no frame reads back, so one empty
+// but for its middle draws no disc and nothing else sees it (friction.md). It is drawn as a film's render does, from
+// the Traced Disc preset with `settings` over it, and read off the unit the composite reads it from
+// (TEXTURE_UNITS.discMap). Returned: the texels a stroke covers; the light (sum of colour, a texel at full white 3);
+// its share inside the horizon, where no matter of a disc can lie; the radii at its 2nd and 98th hundredths, in the
+// hole's radii, against the reach of the flows the disc takes; and its share in each eighth of the turn round the hole.
 import { createScene } from '../../src/lib/scene'
 import { DISC_MAP_SIZE } from '../../src/lib/disc_trace'
 import { TEXTURE_UNITS } from '../../src/lib/texture_units'
@@ -21,7 +17,6 @@ const HEIGHT = 720
 const SEED = 7
 const PRESET = 'traced-disc'
 
-// The value of each texel of the map's top level, read as RGBA bytes
 function readMap (gl) {
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.discMap)
   const texture = gl.getParameter(gl.TEXTURE_BINDING_2D)
@@ -38,7 +33,7 @@ function readMap (gl) {
   return status === gl.FRAMEBUFFER_COMPLETE ? texels : null
 }
 
-// The hundredth `share` of the light's radii, the radii sorted with the light at each
+// The radius within which `share` of the light lies; `radii` sorted, `lights` the light at each
 function edge (radii, lights, total, share) {
   let sum = 0
   for (let i = 0; i < radii.length; i++) {
@@ -48,7 +43,6 @@ function edge (radii, lights, total, share) {
   return radii[radii.length - 1] ?? 0
 }
 
-/** The map after `frames` frames of the Traced Disc preset with `settings` over it */
 export function readDisc (gl, { frames = 60, settings = {} } = {}) {
   const preset = BUILT_IN_PRESETS.find(one => one.id === PRESET)
   if (!preset) throw new Error(`no preset ${PRESET}`)

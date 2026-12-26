@@ -1,12 +1,10 @@
 #!/bin/bash
-# The data a kick is read from past NRSur7dq4Remnant's reach, for a pair with its spins along the orbit to the
-# heavier at 8 times the lighter (scripts/remnant/kick_way.py), each into a folder of its own under ~/e15:
+# The data kick_way.py reads a kick from past NRSur7dq4Remnant's reach (spins along the orbit, the heavier up to 8 times
+# the lighter), each in a folder under ~/e15; the Python is env_dynamics.sh's.
 #   fit3/fit_3dq8.h5      NRSur3dq8Remnant (Varma et al. 2019, arXiv:1809.09125), the kick numerical relativity
-#                         found, 453 688 bytes, zenodo.org/records/1435751
+#                         found, 453 688 bytes
 #   hyb/NRHybSur3dq8.h5   NRHybSur3dq8 (Varma et al. 2019, arXiv:1812.07865), the pair's wave, which says how far
-#                         the line turns over the last 100 M, 212 935 992 bytes, zenodo.org/records/3348115
-# The Python is scripts/remnant/env_dynamics.sh's. A file already whole is left alone, a broken fetch carried on
-# from where it stopped.
+#                         the line turns over the last 100 M, 212 935 992 bytes
 #   bash scripts/remnant/env_wave.sh
 set -u
 failed=0

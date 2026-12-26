@@ -178,8 +178,8 @@ def dive(tell=print):
         seen = list(pool.map(picture, zooms, chunksize=4))
         whole = whole.result()
     spread = Spread(seen[0][0].shape)
-    # The frame holds as many dots as a stage can replace: of all the particles those in it, and as many more as leave it
-    # while it grows by one stage
+    # The frame holds only as many dots as a stage can replace: those in it, and as many more as leave it while it grows
+    # by one stage
     want = lambda light: light * (0.97 * COUNT / (1 + 2 * np.log(ZOOM) / STAGES) / light.sum())
     rng = np.random.default_rng(5)
     light, spot = whole

@@ -1,14 +1,12 @@
-// The guide of a film in parts an agent can read one at a time: a first page (GUIDE_FIRST), enough for a film of
-// one shot, and the topics it names, each a stretch of the whole guides (FILM_GUIDE in film.ts, SCRIPT_GUIDE in
-// film_script.ts, REEL_GUIDE in reel.ts). A topic holds no text of its own, so a change to the format is still
-// made in one place; the audit holds that the topics together are the whole guides and that the first page's film
-// plans without a note.
+// The film guide in parts for an agent: GUIDE_FIRST, enough for a film of one shot, and the topics it names, stretches
+// of FILM_GUIDE (film.ts), SCRIPT_GUIDE (film_script.ts) and REEL_GUIDE (reel.ts). A topic has no text of its own, so
+// the format changes in one place. The audit holds that the topics make up the whole guides.
 import { fail } from './agent_values'
 import { FILM_GUIDE } from './film'
 import { SCRIPT_GUIDE } from './film_script'
 import { REEL_GUIDE } from './reel'
 
-// Where each topic of the film's guide begins, in the order they stand in it; it runs to where the next begins
+// `opens`: where a topic begins in FILM_GUIDE; it runs to the next one's, so the list keeps the guide's order
 const FILM_TOPICS = [
   { topic: 'frame', opens: '', holds: 'duration, fps, size, scale, seed, preset, settings, warmup, loop, calm' },
   { topic: 'tracks', opens: '\n  "tracks": {', holds: 'keyframes and their eases, the clocks (blast, ringing, merger, title), speed, fade, shots' },
@@ -35,7 +33,7 @@ export const GUIDE_TOPICS: readonly { topic: string, holds: string, text: string
   { topic: 'reel', holds: 'several films in one video', text: REEL_GUIDE }
 ]
 
-// The film the first page shows, which the audit plans
+// The first page's film; the audit holds that it plans without a note
 export const GUIDE_FIRST_FILM = `{
   "duration": 8, "size": "720p", "warmup": 8,
   "preset": "Accretion Ring",
@@ -71,7 +69,6 @@ More, a topic a call: space_guide with "topic"
 ${GUIDE_TOPICS.map(({ topic, holds, text }) => `  ${topic.padEnd(9)}${holds} (${kilobytes(text)})`).join('\n')}
   all      the whole of it (${kilobytes(GUIDE_TOPICS.map(({ text }) => text).join(''))})`
 
-// The guide's first page, a topic of it, or all of it
 export function filmGuide (topic?: unknown): string {
   if (topic === undefined || topic === null || topic === '') return GUIDE_FIRST
   if (topic === 'all') return `${FILM_GUIDE}\n\n${SCRIPT_GUIDE}\n\n${REEL_GUIDE}`

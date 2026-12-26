@@ -50,7 +50,7 @@ const sheetVariants = cva(
 interface SheetContentProps
   extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
     VariantProps<typeof sheetVariants> {
-  // Leave the corner close button out, for a panel that places its own
+  // For a panel that places its own close button
   hideClose?: boolean
 }
 

@@ -1,7 +1,6 @@
-// A GLSL function run by itself on the graphics card: cut out of a shader's text by its name with all it
-// reads (scripts/mirrors/cut.mjs) and joined with a main that calls it on uniforms it is handed and writes
-// up to four numbers a draw into a float target of one pixel. The page side of `node scripts/lab.mjs
-// mirrors`, bundled with it.
+// One GLSL function run by itself on the card: cut from a shader's text by name with all it reads
+// (scripts/mirrors/cut.mjs), called by a main on uniforms it is handed, writing four numbers a draw into a one-pixel
+// float target. The page side of `node scripts/lab.mjs mirrors`, bundled with it.
 import { cutFunction, words } from '../mirrors/cut.mjs'
 
 /**
@@ -10,11 +9,10 @@ import { cutFunction, words } from '../mirrors/cut.mjs'
  *   inputs    the names of the floats the lines read, each a uniform handed over by `read`
  *   run       the lines that call the function
  *   gives     the float expressions read back, in order
- * `read(values)` sets the inputs (an object by name) and returns the numbers as a Float32Array;
- * `uniform(name, numbers)` sets a uniform of the cut text, and `uniform(name, table)` a sampler's texture
- * (a table of scripts/mirrors/glsl_run.mjs: filtered linearly, clamped at its edges, as half floats where
- * it says so, a 3D sampler's in its layers; a table of words as unsigned integers, unfiltered, which a usampler2D
- * reads by texelFetch). Throws the driver's words when it does not build.
+ * `read(values)` sets the inputs (an object by name) and returns the numbers as a Float32Array; `uniform(name,
+ * numbers)` sets a float, vector or array uniform of the cut text, `uniform(name, table)` a sampler's texture (a table
+ * of scripts/mirrors/glsl_run.mjs, filtered linearly and clamped at its edges; one of words unfiltered). Throws the
+ * driver's words when it does not build.
  */
 export function floatProgram (gl, source, { function: name, inputs, run, gives }) {
   const cut = cutFunction(source, name, [...words(run), ...gives.flatMap(words)])
@@ -61,7 +59,6 @@ export function floatProgram (gl, source, { function: name, inputs, run, gives }
   }
   for (const shader of shaders) gl.deleteShader(shader)
 
-  // One pixel of floats to write into, and a triangle that covers it
   if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('this browser draws into no float target (EXT_color_buffer_float)')
   const texture = gl.createTexture()
   gl.bindTexture(gl.TEXTURE_2D, texture)
@@ -94,9 +91,8 @@ export function floatProgram (gl, source, { function: name, inputs, run, gives }
     for (let index = 0; index < passes.length; index++) {
       gl.uniform1i(pass, index)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
-      // A draw WebGL refuses writes nothing and the pixel reads 0: a sampler of the cut text that was handed
-      // no table reads unit 0, where the target itself is bound, and a draw that reads its own target is
-      // refused
+      // A refused draw writes nothing and the pixel reads 0: a sampler of the cut text handed no table reads unit 0,
+      // where the target is bound, and a draw may not read its own target
       const refused = gl.getError()
       if (refused !== gl.NO_ERROR) throw new Error(`${name}, cut out, was not drawn (WebGL's error ${refused}): hand every sampler its text declares a table`)
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, pixel)
@@ -107,9 +103,9 @@ export function floatProgram (gl, source, { function: name, inputs, run, gives }
     return numbers
   }
 
-  // A sampler's table as a texture of its own unit, kept by the sampler's name and sent again only when the
-  // sampler is handed another table. Not by its location: getUniformLocation makes a new one at every call,
-  // so each read took a unit of its own, and past the card's last unit read the table of the last it bound
+  // Tables by the sampler's name, a unit each, sent again only when it is handed another. Not by location:
+  // getUniformLocation makes a new one at every call, so each read would take a unit of its own, and past the card's
+  // last unit read the last table bound
   const tables = new Map()
   const FORMATS = [null, ['RED', 'R16F', 'R32F'], ['RG', 'RG16F', 'RG32F'], ['RGB', 'RGB16F', 'RGB32F'], ['RGBA', 'RGBA16F', 'RGBA32F']]
   // A table of words (a usampler2D's): unsigned 32-bit integers, read by texelFetch alone, so no filtering
@@ -153,8 +149,6 @@ export function floatProgram (gl, source, { function: name, inputs, run, gives }
     gl.uniform1i(location, held.unit)
   }
 
-  // A uniform of the cut text, a float, a vector or an array of them, from its numbers in order; a sampler
-  // from its table
   function uniform (uniformName, numbers) {
     gl.useProgram(program)
     const location = gl.getUniformLocation(program, uniformName)
@@ -171,8 +165,8 @@ export function floatProgram (gl, source, { function: name, inputs, run, gives }
       }
     }
     const values = new Float32Array(typeof numbers === 'number' ? [numbers] : numbers)
-    // WebGL sets nothing, and leaves the uniform 0, for numbers that are not its own: a vec3 handed four, or
-    // an array handed part of an element
+    // WebGL sets nothing and leaves the uniform 0 for a count that is not its own: a vec3 handed four, or an array
+    // handed part of an element
     const width = type === gl.FLOAT_VEC4 ? 4 : type === gl.FLOAT_VEC3 ? 3 : type === gl.FLOAT_VEC2 ? 2 : 1
     if (array ? values.length % width !== 0 : values.length !== width) {
       throw new Error(`${name}, cut out: its uniform ${uniformName} takes ${width} numbers${array ? ' an element' : ''}, and was handed ${values.length}`)

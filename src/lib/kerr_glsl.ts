@@ -1,25 +1,24 @@
-// The Ray Traced lens of a black hole that spins, for the composite shader: kerrRay of kerr_trace.ts in
-// GLSL ES 1.00, the same steps under the same names, so one is debugged against the other. What each step is
-// and why it is written the way it is, is told there; the comments here say only what the GPU adds.
+// The Ray Traced lens of a spinning black hole for the composite shader: kerrRay of kerr_trace.ts in GLSL ES 1.00, the
+// same steps under the same names, so one is debugged against the other. Why each step is written as it is is told
+// there; here only what the GPU adds.
 //
-// It is pasted into the composite fragment shader, which already has PI and carlsonRF. Every loop has a
-// fixed count: seven duplications for each pair of Carlson integrals, four means for Jacobi's functions,
-// 24 Runge-Kutta steps for a ray with no turning point; for a ray followed back to the horizon, four
-// Gauss-Legendre points on each of eight stretches and 24 Runge-Kutta steps of its polar motion.
+// Pasted into the composite fragment shader, which has PI and carlsonRF. Every loop has a fixed count: seven
+// duplications for each pair of Carlson integrals, four means for Jacobi's functions, 24 Runge-Kutta steps for a ray
+// with no turning point; for a ray followed back to the horizon, four Gauss-Legendre points on each of eight stretches
+// of 1 / r and 24 Runge-Kutta steps of its polar motion.
 //
-// Float32 and the GPU's own asin, acos and atan (short polynomials, four digits) are what this guards against:
-// - no inverse trigonometric function of the GPU is used: kerrAtan halves its argument twice and sums a
-//   series, and the sines and cosines the roots and the final turn are built on are series as well;
-// - the cubic's discriminant is a polynomial in which the leading terms have been cancelled on paper;
-// - the smallest root of the cubic is taken from the product of the three, and every difference of two
-//   roots of R from a product of sines (r43, r32, r42), never by subtraction;
+// Guards against float32 and the GPU's asin, acos and atan (short polynomials, four digits):
+// - no GPU inverse trigonometry: kerrAtan halves its argument twice and sums a series, and the sines and cosines the
+//   roots and the final turn are built on are series too;
+// - the cubic's discriminant is a polynomial with the leading terms cancelled on paper;
+// - the cubic's smallest root comes from the product of the three, and every difference of two roots of R from a
+//   product of sines (r43, r32, r42), never by subtraction;
 // - the camera's distance from the turning point (d4) is R at the camera over the other three distances;
-// - 1 - x^2, 1 - k x^2 and 1 - n x^2 of Legendre's forms are each written as a product;
-// - sin^2 of the polar angle at the ends of its swing (low) is the small root of its own quadratic, and
-//   the phase at the camera takes its sine or its cosine, whichever is the smaller, from an identity;
-// - a whole number of half turns comes off the final angle with pi in two parts.
-// What is left is the discriminant itself, which is zero on the shadow's edge and so loses its digits
-// within about a thousandth of it.
+// - Legendre's 1 - x^2, 1 - k x^2 and 1 - n x^2 are each written as a product;
+// - sin^2 of the polar angle at the ends of its swing (low) is the small root of its own quadratic, and the phase at
+//   the camera takes its sine or cosine, whichever is smaller, from an identity;
+// - whole half turns come off the final angle with pi in two parts.
+// What is left is the discriminant, zero on the shadow's edge: it loses its digits within about a thousandth of it.
 export const KERR_GLSL = `
   float kerrAtan (float x) {
     bool flip = x > 1.0;
@@ -341,10 +340,9 @@ export const KERR_GLSL = `
     dcos2 = n.z * n.z;
   }
 
-  // kerrHorizonFrom of kerr_trace.ts: where a ray seen inside the shadow left the horizon, as the point of
-  // the unit sphere (toward the camera's meridian, along the hole's turn there, along the axis) in xyz, and
-  // in w how much longer than the camera's own time its light took, in M. The radius's integrals by
-  // Gauss-Legendre, four points on each of eight stretches of 1 / r; the polar motion in 24 Runge-Kutta steps
+  // kerrHorizonFrom of kerr_trace.ts: where a ray seen inside the shadow left the horizon, as the point of the unit
+  // sphere (toward the camera's meridian, along the hole's turn there, along the axis) in xyz; w: how much longer than
+  // the camera's own time its light took, in M
   vec4 kerrHorizonFrom (vec2 psi, vec2 chi, vec4 hole) {
     float a = hole.x;
     float a2 = a * a;
@@ -408,10 +406,9 @@ export const KERR_GLSL = `
     return vec4(n.x * cosTurn - n.y * sinTurn, n.x * sinTurn + n.y * cosTurn, n.z, lag + a2 * cos2);
   }
 
-  // The direction a ray came from, in the camera's (right, up, forward), for the pixel psi from forward and
-  // chi round it from right toward up; hole = (spin, cos(incl), sin(incl), 1 / the camera's distance in
-  // Schwarzschild radii). False for a ray that came out of the hole. A caller that has the sines and
-  // cosines at hand should give them to kerrRayFrom instead and spare the GPU's own sin and cos
+  // The direction a ray came from, in the camera's (right, up, forward), for the pixel psi off forward, chi round it
+  // from right toward up; hole = (spin, cos(incl), sin(incl), 1 / the camera's distance in Schwarzschild radii). False
+  // for a ray out of the hole. With sines and cosines at hand, call kerrRayFrom: it spares the GPU's sin and cos
   bool kerrRay (float psi, float chi, vec4 hole, out vec3 dir) {
     return kerrRayFrom(vec2(sin(psi), cos(psi)), vec2(sin(chi), cos(chi)), hole, dir);
   }

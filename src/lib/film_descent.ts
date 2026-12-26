@@ -1,7 +1,7 @@
-// How evenly the picture moves while a film's camera goes down into the hole (Descent, falling_camera.ts). What moves on
-// the frame is no one track's: the sky slides by the look's turn less what the bend gives back, so two smooth tracks can
-// stop the picture where they cancel, and an even distance rushes it near the horizon, where the dark closes over 45
-// degrees between 1.1 and 1. No still shows it, so the plan reads it off the law and tells the film
+// How evenly the picture moves as a film's camera goes down into the hole (Descent, falling_camera.ts), read off the
+// law and told in the plan's notes: no still shows it. No one track moves the picture: the sky slides by the look's
+// turn less what the bend gives back, so two smooth tracks can cancel and stop it, and an even distance rushes it near
+// the horizon, where the dark closes over 45 degrees between 1.1 and 1.
 import { trackValue, type FilmTrack } from './film_track'
 import { note, type PlanNote } from './plan_notes'
 import { createDescentCamera, type DescentSettings } from './descent_camera'
@@ -10,20 +10,19 @@ import { fallEdge, fallFrame, fallSeen } from './falling_camera'
 // Seconds between two readings, and the most readings of one stretch: a film may last an hour
 const READ_EVERY = 0.1
 const MOST_READINGS = 300
-// Points of the frame read across and down it, the seconds each one's drift is read over, the step on the picture (over the
-// focal length) that says how far the sky moves with a place on it, and how near the dark's edge none is read
+// ACROSS, DOWN: points of the frame read. MOMENT: seconds a point's drift is read over. STEP: a step on the picture,
+// over the focal length, for how the sky moves with a place on it. CLEAR: how near the dark's edge no point is read
 const ACROSS = 9
 const DOWN = 5
 const MOMENT = 1e-2
 const STEP = 1e-3
 const CLEAR = 0.03
-// The picture stops where it moves slower than this share of its pace on both sides, and that pace is this share of the
-// stretch's fastest at least
+// A stop: slower than STOP_SHARE of its pace on both sides, that pace at least STOP_COUNTS of the stretch's fastest
 const STOP_SHARE = 1 / 3
 const STOP_COUNTS = 0.15
-// It rushes where it moves this many times faster than it does on the average while it moves
+// A rush: this many times the mean pace while moving
 const RUSH = 3
-// A camera whose every move is slower than this share of its own fastest rests there by its keys: a stop that is meant
+// Every camera move below this share of its own fastest: the keys rest it there, a meant stop
 const RESTS = 0.05
 const DESCENT_KEYS = ['cameraFall', 'cameraFallLook', 'cameraFallTurn', 'cameraFallFree']
 
@@ -44,7 +43,6 @@ const CAMERA_KEYS = [
   'blackHoleSpin', 'spinTilt', 'spinAxis'
 ] as const satisfies readonly (keyof DescentSettings)[]
 
-// The camera of a moment of the film, from the film's own settings
 function createFilmCamera (valueOf: Values) {
   const camera = createDescentCamera()
   const values = CAMERA_KEYS.map(valueOf)
@@ -60,14 +58,14 @@ function createFilmCamera (valueOf: Values) {
 
 const edgeFrame = new Float64Array(4)
 
-// Where the dark's edge stands from straight up, for how fast the camera's way moves it: round a spin too, whose edge moves
-// as a still hole's; inside the horizon, where nothing hovers, the falling camera's
+// The dark edge's angle from straight up, for how fast the camera's way moves it. A spinning hole too: its edge moves
+// as a still one's. Inside the horizon, where nothing hovers, the falling camera's
 function edgeOf (u: number, free: boolean) {
   fallFrame(edgeFrame, u, free || u >= 1)
   return fallEdge(u, edgeFrame)
 }
 
-/** The picture's drift at every reading of a stretch, in frame's long sides a second; none while there is no descent */
+/** Drift at each reading of a stretch, in frame long sides a second; none with no descent */
 function readStretch (film: DescentFilm, from: number, to: number) {
   const valueOf: Values = key => {
     const track = film.tracks.find(entry => entry.key === key && entry.target === 'settings')
@@ -82,7 +80,7 @@ function readStretch (film: DescentFilm, from: number, to: number) {
   const every = Math.max(READ_EVERY, (to - from) / MOST_READINGS)
   const readings: Reading[] = []
   const points = ACROSS * DOWN
-  // The scene's direction at each point, a step right of it and a step down, and whether it is the sky's
+  // Per point, the scene's direction there, a step right and a step down, and whether it is the sky's
   const before = new Float64Array(9 * points)
   const seen = new Uint8Array(points)
   const after = new Float64Array(3)
@@ -120,7 +118,7 @@ function readStretch (film: DescentFilm, from: number, to: number) {
       const whole = Math.max(xx * yy - xy * xy, 1e-18)
       drifts.push(Math.hypot(yy * xt - xy * yt, xx * yt - xy * xt) / whole)
     }
-    // Their mean, but for a point where the sky winds up so that a hair of the way is all of its drift
+    // Mean without the outliers: where the sky winds up, a hair of the way is all of a point's drift
     const middle = drifts.sort((a, b) => a - b)[drifts.length >> 1] ?? 0
     const plain = drifts.filter(drift => drift <= 3 * middle)
     const free = falls(time) > 0.5
@@ -131,14 +129,13 @@ function readStretch (film: DescentFilm, from: number, to: number) {
   return readings
 }
 
-/** The seconds a film's descent stops at between two moves, and those it rushes at */
 export function descentBeats (film: DescentFilm) {
   const stops: number[] = []
   const rushes: number[] = []
   const tracks = film.tracks.filter(track => track.target === 'settings' && DESCENT_KEYS.includes(track.key))
   // A repeating move is a swing, which stops and turns back
   if (!tracks.some(track => track.key !== 'cameraFallFree') || tracks.some(track => track.every !== undefined)) return { stops, rushes }
-  // A held key and a change of motion cut the picture: what stands on each side of a cut is judged apart
+  // A held key or a change of motion cuts the picture: each side is judged apart
   const cuts = new Set([0, film.duration])
   for (const track of tracks) track.times.forEach((time, k) => {
     if (k > 0 && time < film.duration && track.values[k] !== track.values[k - 1] && (track.toggle || track.eases[k] === 'hold')) cuts.add(time)
@@ -176,7 +173,6 @@ export function descentBeats (film: DescentFilm) {
   return { stops, rushes }
 }
 
-/** Tells a film whose descent jerks: where its picture stops between two moves, and where it rushes */
 export function noteDescent (film: DescentFilm, notes: PlanNote[]) {
   const { stops, rushes } = descentBeats(film)
   if (stops.length + rushes.length === 0) return

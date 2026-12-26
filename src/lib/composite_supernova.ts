@@ -1,13 +1,13 @@
-// The composite's part that lays a supernova over the scene (SUPERNOVA, a variant of its own): the light of what lies
-// behind the blast's middle, read through the holes' lens, and of what lies before it, straight, each over what it lets
-// through (supernova_pass.ts draws the two layers; donor_pass.ts a neighbour star's in their place).
+// The composite's SUPERNOVA variant: lays the blast over the scene in two layers, behind its middle, read through the
+// holes' lens, and before it, straight, each over what it lets through. supernova_pass.ts draws the layers;
+// donor_pass.ts a neighbour star's in their place
 
 export const SUPERNOVA_UNIFORMS = `#ifdef SUPERNOVA
   uniform highp sampler2DArray u_supernovaLayers; // the light and, in the alpha, the share let through: behind the blast's middle, before it
   // The share of the sky's bend the far layer shows, being so near behind the lens (bentShare); 0: its pass bent its rays
   // itself (donor_pass.ts)
   uniform float u_layersBent;
-  // A layer at a point of the picture, its y down from the top as the page's; a ray past the picture's edge is read back off it
+  // A layer at a picture point, y down from the top as the page's; past the edge, mirrored
   vec4 supernovaLayer (vec2 layerPx, float side) {
     vec2 at = 1.0 - abs(1.0 - mod(layerPx / u_resolution, 2.0));
     return texture(u_supernovaLayers, vec3(at.x, 1.0 - at.y, side));

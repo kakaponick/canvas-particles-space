@@ -13,8 +13,7 @@ import { FilmDrop, FilmMode } from './components/mode_shell'
 import { prefetchModes } from './lib/mode_chunks'
 import { useFilmStore } from './store/film_store'
 
-// What is drawn over the particle scene to talk about it; the film mode stands in front of the scene and
-// has none of it
+// What talks about the scene, drawn over it; the film mode stands in front of the scene and has none of it
 function SceneOverlays () {
   const film = useFilmStore(state => state.open)
   if (film) return null
@@ -31,9 +30,9 @@ function SceneOverlays () {
   )
 }
 
-// The page's parts as a screen reader lists them: the scene is its main part, under the page's one heading,
-// and the deck's bar its banner (deck/bar.tsx). The scene comes first in the page, so the first Tab offers
-// the way past it to the settings, in sight only while it holds the focus
+// For a screen reader the scene is the page's main part, under its one heading, and the deck's bar its banner
+// (deck/bar.tsx). The scene comes first, so the first Tab offers the way past it to the settings, in sight only while
+// it holds the focus
 function App () {
   useEffect(prefetchModes, [])
   return (

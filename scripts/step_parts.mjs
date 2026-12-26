@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// No part of the field's step is over 400 lines (CLAUDE.md, "The step is its parts"): field_step.ts, the
-// step's door and its join, and every step_*.ts of src/lib. A part that grows past that is cut by what its
-// functions do, as a cut that moves no number: step_hash.mjs the same lines before and after, where the
-// step's text is to stay. `pnpm lint` runs this, so a part past the bound fails the lint and is named here
-// with its count. Lines are counted as `wc -l` counts them, but for the lines that mark a gate's text (`#if STEP_<GATE>`,
-// `#else`, `#endif`: src/lib/step_gates.ts), which hold no law.
+// No part of the field's step is over 400 lines (CLAUDE.md, "The step is its parts"): field_step.ts, its door and its
+// join, and every step_*.ts of src/lib. `pnpm lint` runs this.
+// - A part past the bound is cut by what its functions do, moving no number: step_hash.mjs prints the same lines before
+//   and after
+// - Lines are counted as `wc -l` counts them, but for a gate's marks (`#if STEP_<GATE>`, `#else`, `#endif`:
+//   src/lib/step_gates.ts), which hold no law
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'

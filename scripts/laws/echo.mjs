@@ -1,13 +1,16 @@
-// A blast's light echo round a pair that moves or spins (src/lib/blast_echo_moving.ts, F16): light on the null
-// geodesic of the pair's whole metric (pair_metric.ts), the holes where they stand at the light's own time.
+// A blast's light echo round a pair that moves or spins (src/lib/blast_echo_moving.ts): light on the null geodesic of
+// the pair's whole metric (pair_metric.ts), the holes where they stand at the light's own time.
 //
-// The march's pull is the step's own law in light's limit, held here against the metric's symbols worked out
-// in differences (christoffel of pair.mjs); the camera's ray, followed back against light, against the same
-// light followed forward; a still pair without spin against F13's own light (blast_echo.ts), which shares no
-// line with it; the holes' places along the light's time against the step's (pairHoleAt); the light the search
-// takes for a place against every image of the blast there; and the turn `advance` hands the composite pass
-// against the pair as the picture shows it turn (stand_in.mjs). The card's text is held to these in the
-// mirrors (mirrors/rows.mjs: echoMovingLeg, echoMovingGrain), against the same light followed finely.
+// Held here:
+// - the march's pull, the step's own law in light's limit, against the metric's symbols worked out in differences
+//   (christoffel of pair.mjs);
+// - the camera's ray, followed back against light, against the same light followed forward;
+// - a still pair without spin against blast_echo.ts's light, which shares no line with it;
+// - the holes' places along the light's time against the step's (pairHoleAt);
+// - the light the search takes for a place against every image of the blast there;
+// - the turn `advance` hands the composite pass against the pair as the picture shows it turn (stand_in.mjs).
+// The mirrors hold the card's text to these against the same light followed finely (mirrors/rows.mjs: echoMovingLeg,
+// echoMovingGrain).
 import { christoffel, FOUR } from './pair.mjs'
 import { AT_REST, sceneOf } from './stand_in.mjs'
 import { CARD, readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
@@ -20,17 +23,16 @@ export default function echo ({ law }, m) {
   const H = E.MOVING_HIT
   const { PAIR_FINE } = m.blast_echo
 
-  // The closest pair the scene turns (two holes of Size 1 touching at Orbit Floor: 5.7 r_s apart, a fifth of
-  // light's speed each), one of unequal holes, and the closest with both holes spinning off the orbit's axis
+  // 5.7 r_s is the closest the scene turns two holes of Size 1 (touching at Orbit Floor), a fifth of light's speed each
   const PAIRS = [
     ['two equal holes 5.7 r_s apart', {}],
     ['a second hole of half the size, 6 r_s off', { size: 0.5, gap: 6 }],
     ['two equal holes 5.7 r_s apart, their spins tilted', { spins: [[0.3, 0.2, 0.8], [0, -0.6, 0.5]] }]
   ]
 
-  // The row light at a place is pulled by (lightRow: each hole as the light hears it, F25) carried `dt` on along its
-  // own motion, each hole's place at its velocity, that at its acceleration, that at its rate, and the line between
-  // the holes at its rate: the field whose time's slope the march's symbols take
+  // lightRow's row (each hole as the light hears it) carried `dt` on along its own motion: each hole's place at its
+  // velocity, that at its acceleration, that at its rate, and the line between the holes at its rate. The field whose
+  // time's slope the march's symbols take
   const carried = (row, dt) => {
     const R = m.pair_metric
     const out = Float64Array.from(row)
@@ -189,11 +191,10 @@ export default function echo ({ law }, m) {
     t.below('the widest gap between the two, a hole\'s place, speed, acceleration and its rate', widest, 1e-12)
   })
 
-  // Round the pair that closes the hole the blast's light meets has come in from where it stood at the blast: the
-  // frame a search aims in, laid along a pole shorter than 1, was skewed, and its light stood up to 0.16 r_s / c off
-  // the first image at (30, -4, 2) (F37, 12.12.2026); the frame's pole is a unit direction since. Round the close
-  // spinning pair the light at (5, 3, 1) round the far side of the second hole comes 0.87 r_s / c before the light
-  // round the place's side, which the search took before F31 (12.12.2026)
+  // Round the pair that closes, the hole the blast's light meets has come in from where it stood at the blast: a
+  // search's frame laid along a pole shorter than 1 is skewed (light up to 0.16 r_s / c off the first image at (30, -4,
+  // 2)), so its pole is a unit direction. Round the close spinning pair the first light at (5, 3, 1) comes round the
+  // far side of the second hole, 0.87 r_s / c before the light round the place's side
   law('The blast\'s light a place is given is the first of the blast to get there: the search\'s light against every image of the blast at the place, found by Newton\'s method from launches all round the sky, behind a moving hole and beside it, round a pair on its circle, one whose holes spin and one that closes and precesses', [
     ['two equal holes 5.7 r_s apart on their circle', () => lightPair(E), [[30, -4, 2], [72.9, 24.1, 18.1], [-20.9, 3.3, 2.5]]],
     ['two equal holes 5.7 r_s apart, their spins tilted', () => lightPair(E, { spins: [[0.3, 0.2, 0.8], [0, -0.6, 0.5]] }), [[5, 3, 1], [30, -4, 2], [10, 10, 10]]],
@@ -274,7 +275,7 @@ export default function echo ({ law }, m) {
     const sent = new Map()
     for (const [name, args] of calls) if (name === 'uniform4f' && args[0]?.name) sent.set(args[0].name, args.slice(1))
     const named = [...E.echoSheetFragmentShaderSource.matchAll(/uniform vec4 (u_sheet\w+);/g)].map(found => found[1])
-    // Eight of the pair as it stood, and the rows of its clock (F27)
+    // Eight of the pair as it stood, and the rows of its clock
     const owed = 8 + E.SHEET_CLOCK_UNIFORMS.length
     t.is('the uniforms the pass\'s text names', named.length, owed)
     t.is('of them, those sent by their names', named.filter(name => sent.has(name)).length, owed)
@@ -347,9 +348,9 @@ export default function echo ({ law }, m) {
     t.below('the blast\'s own light-time to the camera, off its own, r_s / c', Math.max(0, ...cases.map(one => one.widestHere)), 0.002)
   })
 
-  // The sheet table's passes in 60 frames of a pair with a blast out, the Blast Clock held, or run with the scene
-  // where `runs`: each trace clears the table's colour once, four numbers (its depth after, one). The viewport at
-  // the table's size counted traces until the blast's light front (F42, 14.12.2026) set it twice a trace
+  // The sheet table's traces in 60 frames of a pair with a blast out, the Blast Clock held, or running with the scene
+  // where `runs`. A trace is counted by its clear of the table's colour, four numbers (its depth after, one): the
+  // viewport at the table's size is set twice a trace (the blast's light front)
   function sheetTraces (settings, runs = false) {
     const calls = []
     const { scene, input } = sceneOf(m, { companionSize: 0.7, blast: 3, ...settings }, { calls })
@@ -368,9 +369,9 @@ export default function echo ({ law }, m) {
     t.is('traces in 60 frames, that pair turning and the Blast Clock held', sheetTraces({}), 60)
   })
 
-  // The pair at the blast is the clock's (F27): where the main hole's spin turns the orbit's plane (Precession 1,
-  // nature's: 5e-5 rad a frame at Spin 0.9), or the waves close the gap (Inspiral 1), every frame's clock takes the
-  // pair back to one pair at the blast, which the frame's own axis took to another each frame (11.12.2026)
+  // The pair at the blast is the clock's: where the main hole's spin turns the orbit's plane (Precession 1, nature's:
+  // 5e-5 rad a frame at Spin 0.9), or the waves close the gap (Inspiral 1), every frame's clock takes the pair back to
+  // one pair at the blast (the frame's own axis takes it to another each frame)
   law('A pair whose plane its hole\'s spin turns, or whose gap the waves close, stood one way at the blast: with the Blast Clock running with the scene its sheet\'s table is traced once', t => {
     t.is('traces in 60 frames, a pair turning round a main hole of Spin 0.9, the Blast Clock running', sheetTraces({ blackHoleSpin: 0.9 }, true), 1)
     t.is('traces in 60 frames, that pair with the second hole at Spin 0.7 too, the Blast Clock running', sheetTraces({ blackHoleSpin: 0.9, companionOwnSpin: 0.7 }, true), 1)
@@ -505,11 +506,9 @@ export default function echo ({ law }, m) {
     t.below(`${name}: the acceleration's rate off its rate, of its largest`, worst[2] / scale[2], 1e-4)
   })
 
-  // The closest pair (two holes of Size 1 at their Orbit Floor, 5.7 r_s apart) at Inspiral 1 and 300, the main hole
-  // of Spin 0.9 100 degrees off the orbit's axis and precessing, and the same pair at Inspiral 300 with both holes
-  // at Spin 0.998 along it, whose horizons meet nearest: at Inspiral 300 Peters' law alone closes such a gap at 5.2 c
-  // and 800 c where the horizons meet; each at both ends of Orbit Speed (E50), read off its slider, whose time runs
-  // the pair against the world's light
+  // Both holes at Spin 0.998 along the axis have their horizons meet nearest: at Inspiral 300 Peters' law alone closes
+  // such a gap at 5.2 c and 800 c where the horizons meet. Each at both ends of Orbit Speed, read off its slider, whose
+  // time runs the pair against the world's light
   const { min: speedLeast, max: speedMost } = m.simulation_specs.SIMULATION_SETTING_SPECS.companionSpeed
   const LAST_SECONDS = [speedLeast, speedMost].flatMap(speed => [
     [`the closest pair at Inspiral 1, Spin 0.9 100 degrees off the axis, Orbit Speed ${speed}`, { ...CLOCK_PAIRS[0][1], speed }],
@@ -533,16 +532,16 @@ export default function echo ({ law }, m) {
     t.below(`${name}: the fastest hole, in light's speed`, fastest, 1)
   })
 
-  // The clock's table (clockTable of pair_clock.ts), which the card reads where it would work the clock out: its
-  // text read by the GLSL model in doubles, the table's own error, and as a card under Direct3D, with a card's
-  // floats, against the clock in doubles. The clocks: the scenes the composite is timed in (docs/composite_cost.md;
-  // the turning pair's clock is off, its holes on their circle), each over the light its composite's rays follow
-  // back, and the stepped pairs above over a run to half an r_s / c before their merger, closer than which a
-  // card's float of t_c - t holds the gap's rates to no better than the clock worked out on the card did. Each
-  // number of a hole against its largest over the run. Read in doubles the table held the place, the velocity and
-  // the acceleration within one of a float's roundings, 2^-24 of themselves, the acceleration's rate within two
-  // and the spins within 1.6 (bars of two and four); a card's floats make 1.6 to 144 times that of it (F27,
-  // 11.12.2026)
+  // The clock's table (clockTable of pair_clock.ts), which the card reads where it would work the clock out, against
+  // the clock in doubles: its text read by the GLSL model in doubles, the table's own error, and as a card under
+  // Direct3D, with a card's floats. The clocks:
+  // - the scenes the composite is timed in (docs/composite_cost.md; the turning pair's clock is off, its holes on their
+  //   circle), each over the light its composite's rays follow back;
+  // - the stepped pairs above, over a run to half an r_s / c before their merger, closer than which a card's float of
+  //   t_c - t holds the gap's rates no better than the clock worked out on the card did.
+  // Each number of a hole against its largest over the run. Read in doubles the table holds the place, the velocity and
+  // the acceleration within one of a float's roundings, 2^-24 of themselves, the acceleration's rate within two and the
+  // spins within 1.6 (bars of two and four); a card's floats make 1.6 to 144 times that of it
   const CLOCK_SCENES = [
     ['the pair round a main hole of Spin 0.9', { blackHoleSpin: 0.9 }],
     ['that pair with the second hole at Spin 0.7 too', { blackHoleSpin: 0.9, companionOwnSpin: 0.7 }],
@@ -595,7 +594,6 @@ export default function echo ({ law }, m) {
       })
       t.above(`${name}: the table's columns`, used, 1)
     }
-    // A float's rounding of a number, 2^-24 of it
     const rounding = 2 ** -24
     groups.forEach(([group], g) => {
       t.below(`read in doubles: a hole's ${group} off the clock's, of its largest over the run`, worst[0][g], (g < 3 ? 2 : 4) * rounding)
@@ -605,10 +603,10 @@ export default function echo ({ law }, m) {
     t.below('the columns the longest table took', columns, CLOCK_TABLE.columns)
   })
 
-  // The coarse grid of the camera's rays (F30, echoMovingSeen): the bench's two frames round a pair that moves or
-  // spins, laid as the renderer lays them from what `advance` hands it, each pixel of windows over the picture read
-  // as the composite reads it, the card's text of the read (echoGridBlend) run here on the grid's rays and its own
-  // ray followed by the march's twin at the card's share
+  // The coarse grid of the camera's rays (echoMovingSeen): the bench's two frames round a pair that moves or spins,
+  // laid as the renderer lays them from what `advance` hands it. Each pixel of windows over the picture is read as the
+  // composite reads it (the card's text of the read, echoGridBlend, run here on the grid's rays) against its own ray
+  // followed by the march's twin at the card's share
   const GRID_SCENES = [
     ['round the pair of Size 0.7 at Distance 8 that turns', { blast: 3, companionSize: 0.7 }],
     ['round it with the main hole at Spin 0.9 and the second at 0.7', { blast: 3, companionSize: 0.7, blackHoleSpin: 0.9, companionOwnSpin: 0.7 }]
@@ -709,8 +707,8 @@ export default function echo ({ law }, m) {
     t.below(`${name}: the share read dark whose own ray meets the sheet`, darkLit / facing, 0.001)
   })
 
-  // The far field of a turning pair (F25): the closest pair, two equal holes 5.7 r_s apart turning at 0.21 c each,
-  // its c / Omega 13.6 r_s, light heard from each hole's retarded moment past half of it
+  // The far field of a turning pair: the closest, two equal holes 5.7 r_s apart turning at 0.21 c each, its c / Omega
+  // 13.6 r_s, light heard from each hole's retarded moment past half of it
   law('Light hears each hole of a turning pair from where it stood at the light\'s retarded moment, |x - X(t - delay)| = delay, past c / Omega of it, as it stands within half of it, and the moment between joins the two without a step (F25): lightRow\'s rounds against the moment solved to the last digit', t => {
     const R = m.pair_metric
     const pair = lightPair(E)
@@ -739,7 +737,6 @@ export default function echo ({ law }, m) {
     t.above('places a hole is heard from past c / Omega', heard, 5)
     t.below('the farthest the moment solved stands off its equation, r_s', solved, 1e-9)
     t.below('the farthest the card\'s rounds leave the retarded moment off the one solved, r_s / c: within the ten-thousandth the sheet table\'s shape is rounded to', rounds, 1e-4)
-    // Within half c / Omega of both holes the light hears the pair as it stands
     let near = 0
     for (const x of [[2, 1, 0.4], [-3, 2, 1], [1, -2, -2]]) {
       const card = E.lightRow(pair, x, time, new Float64Array(R.PAIR_ROW))

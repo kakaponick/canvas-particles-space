@@ -105,7 +105,6 @@ def bubble(count, seed):
     wobble = noise((S, T), [110, 50, 22], 0.5, seed + 30)[at, turn]
     wobble *= np.sin(np.pi * z)
     radius = np.interp(z, s, outline) * (1 + 0.05 * wobble + 0.03 * rng.standard_normal(count) + 0.02 * rng.exponential(1, count) * (rng.random(count) < 0.3))
-    # A little of the gas is inside, not on the shell
     inside = rng.random(count) < 0.1
     radius = np.where(inside, radius * np.sqrt(rng.random(count)), radius)
     height = HIGH * z * (1 + 0.03 * wobble)
@@ -171,7 +170,6 @@ def stream(count, seed=11):
     size = 0.28 * (1 - layout.random(CLOUDS)) ** -0.62
     size = np.minimum(size, 2.6) * (1.1 - 0.6 * at)
     off = layout.standard_normal((CLOUDS, 2)) * width(at)[:, None] * 0.85
-    # One in six stands far off the rest
     off *= np.where(layout.random(CLOUDS) < 0.17, 2.4, 1)[:, None]
     mass = size ** 1.9
     pick = r.choice(CLOUDS, n, p=mass / mass.sum())
@@ -188,7 +186,7 @@ def stream(count, seed=11):
     depth[kinds == 2] = width(a) * 0.75 * r.standard_normal(n)
     middle, out = line(t)
     places = warped(np.concatenate([middle + out * side[:, None], depth[:, None]], 1))
-    # What runs ahead of the Clouds, over the disc's plane: the Leading Arm, a few torn clouds
+    # The Leading Arm, ahead of the Clouds over the disc's plane: a few torn clouds
     m = count // 45
     ARM = 110
     ahead = layout.random(ARM)

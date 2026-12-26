@@ -1,9 +1,8 @@
-// The page's opening: the film films/opening/opening.json, planned when the page is built (openingFilm in
-// vite.config.ts) and played here over the page's own settings, so the first script carries its tracks and
-// not the planner. While it plays the scene is handed a copy of the settings with the film's values written
-// over them; the store, the panel and what the browser has saved are never touched. Where a track comes back
-// to its setting's default, the page lands it on its own value instead, so a viewer who changed that setting
-// gets theirs; at its end the film hands the scene back whole.
+// The page's opening: films/opening/opening.json, planned when the page is built (openingFilm in vite.config.ts) and
+// played here over the page's own settings, so the first script carries its tracks and not the planner. While it plays
+// the scene is handed a copy of the settings with the film's values written over them; the store, the panel and what
+// the browser has saved are never touched. Where a track comes back to its setting's default, the page lands it on its
+// own value instead, so a viewer who changed that setting gets theirs; at its end the film hands the scene back whole.
 import plan from 'virtual:opening'
 import { easeShare, trackValue, type FilmTrack } from './film_track'
 import { colorToCss } from './scene_color'
@@ -20,7 +19,8 @@ export interface OpeningPlan {
   lands: boolean[]
 }
 
-// What the agent API does to the opening; the page's loop sets these while its scene is up
+// What the agent API, and a film played on the page, do to the opening; the page's loop sets these while its scene is
+// up
 export const openingControl: {
   replay: (() => void) | null
   skip: (() => void) | null
@@ -41,13 +41,14 @@ export interface Opening {
 
 export function createOpening (): Opening {
   const film = plan as OpeningPlan
-  // The settings the scene is handed while the opening plays: the page's, copied when they change
+  // The settings the scene is handed while the opening plays: the page's, copied when they change, with the film's
+  // start values over them
   const shown: Record<string, unknown> = {}
   let source: ParticleState | null = null
   let time = 0
   let over = false
-  // A colour track's value as last written and the text made of it, by track, so a colour that stands still
-  // makes no new text each frame
+  // A colour track's last value and the text made of it, by track: a colour that stands still makes no new text each
+  // frame
   const colorAt: number[] = []
   const colorText: string[] = []
 
@@ -58,8 +59,6 @@ export function createOpening (): Opening {
       over = true
       return state
     }
-    // The page's settings are copied when they change, with what the film sets at its start over them; the
-    // tracks then write only their own keys each frame
     if (state !== source) {
       Object.assign(shown, state)
       for (const key in film.settings) shown[key] = film.settings[key]

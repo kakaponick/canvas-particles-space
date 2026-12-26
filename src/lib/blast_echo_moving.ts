@@ -1,58 +1,48 @@
-// The light echo of a blast round a pair that moves or spins (F16): what blast_echo.ts draws round a still pair
-// without spin, with light on the null geodesic of the pair's whole metric (pair_metric.ts, step_pair.ts and
-// step_pair_kerr.ts; docs/scene/companion.md, "The field of two holes"): its shift, the holes' motion and each
-// one's turn of space, the lapse's motion terms and each hole's Kerr space, the holes where they stand at the
-// light's own time along its path.
+// The light echo of a blast round a pair that moves or spins: blast_echo.ts's, with light on the null geodesic of the
+// pair's whole metric (pair_metric.ts, step_pair.ts, step_pair_kerr.ts; docs/scene/companion.md, "The field of two
+// holes"), the holes where they stand at the light's own time along its path.
 //
-// Light's pull is the step's own law in light's limit. A body's acceleration on the metric's geodesic is
-// -Gamma(u, u), a square form of its four-velocity (dt / dl, u), and its dt / dl comes of g(u, u) = -c^2; at a
-// speed so far past light's that c^2 is lost in the last digit of c^2 + u h u, g(u, u) is 0 and the path is
-// light's. So light's pull at a velocity v is pairMotion's at LIGHT_LIMIT v, over LIGHT_LIMIT squared, and its
-// clock, dt / dl, 1 over LIGHT_LIMIT times the pace it gives: a power of two, so the scaling rounds nothing, and
-// these laws' text of the metric is not written again for light. The card's is, once: its pull and its clock are
-// one function written for light (LIGHT_PULL_GLSL), the step's own with c^2 out of the clock's root, so a stage
-// lays the metric once where the step's pull and pace asked in turn laid it twice; a mirror's row holds each to
-// the step's text asked at ECHO_LIGHT_LIMIT v. The camera's ray is followed back from the camera, against light:
-// the same curve with the velocity turned round, whose dt / dl is the root's other sign, so the pull is asked at
-// -v and the clock runs back.
-//
-// The pair moves while the light runs, about its centre of mass, where the blast stands: on its circle at the
-// frame's rate (pairHoleAt's, the step's), each hole's spin standing as it stands; or, where it closes (Inspiral),
-// its spins turn its plane (Precession) or it merges while the light is out, on the orbit the scene's pair keeps,
-// the pair's clock of pair_clock.ts (F27): Peters' gap and the phase it turns, the plane as precession carries it
-// and the spins with it, and from the merger the one hole the two leave, each hole's motion the closed forms'
-// exact rates. The blast's light runs Light Crossing times as slow as the world's (blast.ts), so the pair moves
-// that many times as far along its path; the field at each moment is the world's own.
-//
-// That field is the near zone's, which turns with the holes in the same instant however far off it stands, only
-// within c / Omega of a hole (F25): farther out a moving body bends and delays light as the body it was at the
-// retarded moment, t_r = t - |x - X(t_r)| / c in the world's light (Kopeikin and Schaefer 1999, the
-// Lienard-Wiechert potentials of the linear field), and the potentials there are those of a hole moving on
-// uniformly from where it stood then at the velocity it had then. So past RETARDED_FROM of c / Omega each hole is
-// heard where it stood at a moment between the light's own and its retarded one, the whole retarded one past
-// RETARDED_TO (hearAt): its place carried on from there at its velocity then, its acceleration faded out, so at the
-// join the field is the near zone's to its own order, the hole's place moved by half its acceleration times the
-// delay squared standing for the acceleration's term the near zone carries. The terms the two share take the line
-// between the holes as they stood at that moment (PAIR_APART of pair_metric.ts).
+// - Light's pull is the step's law in light's limit. A body's acceleration on the geodesic is -Gamma(u, u), square in
+//   its four-velocity (dt / dl, u), with dt / dl from g(u, u) = -c^2; where c^2 is lost in the last digit of c^2 + u h
+//   u, g(u, u) is 0 and the path is light's. So the pull at v is pairMotion's at LIGHT_LIMIT v over LIGHT_LIMIT
+//   squared, and dt / dl is 1 over LIGHT_LIMIT times the pace it gives: a power of two, so the scaling rounds nothing,
+//   and the metric is not written again for light.
+// - The card's is, once: LIGHT_PULL_GLSL gives pull and clock, the step's text with c^2 out of the clock's root, laying
+//   the metric once a stage where the step's pull and pace asked in turn lay it twice. A mirror's row holds each to the
+//   step's text at ECHO_LIGHT_LIMIT v.
+// - The camera's ray is followed against light: the same curve with the velocity turned round, its dt / dl the root's
+//   other sign, so the pull is asked at -v and the clock runs back.
+// - The pair moves while the light runs, about its centre of mass, where the blast stands: on its circle at the frame's
+//   rate (pairHoleAt's), its spins fixed; or, where it closes (Inspiral), its spins turn its plane (Precession) or it
+//   merges while the light is out, by the pair's clock (pair_clock.ts): Peters' gap and phase, plane and spins
+//   precessing, from the merger the one hole left, each motion the closed forms' exact rates.
+// - The blast's light runs Light Crossing times as slow as the world's (blast.ts), so the pair moves that many times as
+//   far along its path; the field at each moment is the world's own.
+// - The near zone's field turns with the holes in the same instant however far off, true only within c / Omega of a
+//   hole. Farther out a moving body bends and delays light as the body it was at the retarded time, t_r = t - |x -
+//   X(t_r)| / c in the world's light, moving on uniformly from there (Kopeikin and Schaefer 1999, the Lienard-Wiechert
+//   potentials of the linear field). So past RETARDED_FROM of c / Omega each hole is heard from a moment between the
+//   light's own and its retarded one, past RETARDED_TO from the retarded one (hearAt): its place carried on at its
+//   velocity then, its acceleration faded out. At the join the field is the near zone's to its own order: the hole's
+//   place, moved by half its acceleration times the delay squared, stands for the near zone's acceleration term.
 
-// The camera's clock is the scene's, set so that the blast's own light reaches the camera at Blast Clock 0: the
-// camera stands T later than the frame, T the light-time of the blast's own light to the camera, and its ray,
-// followed back, finds the pair of the frame where it has run T and the pair of later frames nearer the camera.
-// tau, how much later than the blast's own light a grain is seen lit, is the blast's light-time to the grain,
-// plus the grain's to the camera, less T, as round a still pair.
+// The scene's clock has the blast's own light reach the camera at Blast Clock 0: the camera stands T later than the
+// frame, T that light's time to it, and its ray, followed back, meets the pair of the frame where it has run T and of
+// later frames nearer the camera. tau, how much later than the blast's own light a grain is seen lit, is the blast's
+// light-time to the grain, plus the grain's to the camera, less T.
 //
-// The blast's light: the turn and a spin off the axis break the symmetry about the line through both holes, so
-// its table is laid over the dust's sheet itself, where every grain a pixel shows lies: an angle round the foot
-// of the blast on the sheet and a distance from it (ECHO_SHEET_ANGLES by ECHO_TABLE_RADII), each texel light
-// shot from the blast through the pair as it stood when the star exploded and turned on from there, aimed in two
-// angles (movingLeg). It is laid in the sheet's own frame, the blast's direction from the camera and the main
-// hole's from the blast as it stood then, which a camera turning about itself does not turn, and traced when
-// what it is traced for moves a ten-thousandth there (echoSheetShape): the pair as it stood at the blast, which
-// a circular pair's frames all give alike, the sheet's depth, or the line of sight past the pair. The camera's
-// distance along that line asks the blast's own shot to the camera again (sheetHere) and no trace.
+// The blast's light: the pair's turn and a spin off the axis break the symmetry about the line through both holes, so
+// its table lies over the dust's sheet itself, ECHO_SHEET_ANGLES round the foot of the blast by ECHO_TABLE_RADII from
+// it, each texel a shot from the blast through the pair as it turns on from the explosion, aimed in two angles
+// (movingLeg).
+// - Its frame is the sheet's own (the blast's direction from the camera, the main hole's from the blast at the
+//   explosion), which a camera turning about itself does not turn.
+// - It is traced again when its shape moves a ten-thousandth (echoSheetShape): the pair at the explosion, one for all a
+//   circular pair's frames, the sheet's depth, or the line of sight past the pair.
+// - The camera's distance along that line asks the blast's shot to the camera again (sheetHere) and no trace.
 //
-// Lengths in the main hole's Schwarzschild radii, times in them over the world's light, places in the frame of
-// the sky's camera (composite_lens.ts), as blast_echo.ts has them.
+// Lengths in the main hole's r_s, times in them over the world's light, places in the frame of the sky's camera
+// (composite_lens.ts).
 
 import type { UniformRows } from './uniform_rows'
 import {
@@ -73,22 +63,22 @@ import { PAIR_BOOST_GLSL } from './step_pair_boost'
 import { PAIR_KERR_GLSL } from './step_pair_kerr'
 import { CRITICAL_IMPACT, PHOTON_SPHERE, horizonRadius } from './units'
 
-// How far past light's speed the pull is asked, here in doubles (2^30: c^2 is lost under 2^-53 of the square), and
-// in the rows that hold the card's own text of light's pull to the step's, in floats (2^14, under 2^-24)
+// Times light's speed the pull is asked at: in doubles c^2 is lost under 2^-53 of the square; in floats, in the rows
+// that hold the card's light pull to the step's, under 2^-24
 const LIGHT_LIMIT = 2 ** 30
 export const ECHO_LIGHT_LIMIT = 2 ** 14
-// The table over the sheet: its angles round the foot of the blast, a whole turn, at the spacing the still
-// pair's table has over its half turn; the shots a texel is aimed with at most. A shot is taken where it lands
-// within the still pair's miss (ECHO_LEG_AIM of the distance), its time carried to the place along the ray by
-// light's clock there, as the still pair's is. A place behind a hole is sought on both sides of it and takes the
-// first light (F31, 12.12.2026): round a moving hole the far side's may come first, by up to 1.1 r_s / c round the
-// closing pair. 96: over every fourth texel each way of 22 tables round ten pairs a texel takes 3.6 to 10.8 shots on
-// the mean, and 14 of 44 881 stand dark or late; 48 leaves 19 more so, 32 leaves 313. The bound is the search's cost:
-// the table's time follows its slowest texels, those a hole leaves as their light gets there, lit at 48 to 96 shots,
-// and 943 of those tables' 720 896 that run to it dark, a few dozen a table by a hole (the table 2.0 to 2.3 times its
-// time at 32: F38 of docs/physics_plan.md). In nature light reaches every place a hole has left, there by going
-// round the hole past the half turn movingMarch leaves: the card lays the table from the blast's light front first
-// (ECHO_FRONT, F42), and the search runs only on the texels the front leaves dark
+// The sheet's table: its angles over a whole turn, at the still pair's spacing, and the shots a texel is aimed with at
+// most. A shot is taken where it lands within ECHO_LEG_AIM of the distance, its time carried to the place along the ray
+// by light's clock there.
+// - A place behind a hole is sought on both sides of it and takes the first light: round a moving hole the far side's
+//   may come first, by up to 1.1 r_s / c round the closing pair.
+// - 96: over every fourth texel each way of 22 tables round ten pairs a texel takes 3.6 to 10.8 shots on the mean, and
+//   14 of 44 881 stand dark or late; 48 leaves 19 more, 32 leaves 313.
+// - Its cost: the table's time follows its slowest texels, those a hole leaves as their light arrives (48 to 96 shots)
+//   and the 943 of 720 896 that spend the bound dark, 2.0 to 2.3 times the time at 32.
+// - In nature light reaches every place a hole has left, by going round the hole past movingMarch's half turn: the card
+//   lays the table from the blast's light front first (ECHO_FRONT), and the search runs only on the texels the front
+//   leaves dark.
 export const ECHO_SHEET_ANGLES = 256
 const ECHO_MOVING_SHOTS = 96
 // The search's own numbers (movingLeg), which hold its shots down and shape no picture: a launch's step at most,
@@ -104,43 +94,38 @@ const ECHO_MOVING_PROBE = 0.15
 const ECHO_MOVING_SWING = 0.8
 const ECHO_MOVING_SAME = 1e-3
 const ECHO_MOVING_LOOSE = 5
-// The share of a straight search's step that halved so far has stalled it: the place's light bends round the
-// nearer hole, sought in its planes. Run on to the shots' end, such a search took up to 96 shots by a hole, for
-// no light the sky's first image gives (F31, 12.12.2026)
+// A straight search whose step has halved to this share has stalled: the place's light bends round the nearer hole,
+// sought in its planes. Run on, it spends up to 96 shots for no light the sky's first image gives
 const ECHO_MOVING_STALL = 1 / 64
-// How near the hole's direction, as a share of the cone it takes, a place is sought from the other side once its
-// own side has found light: over every fourth texel each way of 22 tables round 10 pairs (5 that turn, 2 held still
-// with spins, 3 wider), a place whose first light came round the other side stood at most 0.54 of the cone from
-// the direction (F31, 12.12.2026); none round the pairs at gap 20.8, Distance 8's
+// A place within this share of the hole's cone from its direction is sought from the other side too once its own has
+// found light. Over every fourth texel each way of 22 tables round 10 pairs the other side's light came first at most
+// 0.54 of the cone out, and never at gap 20.8 (Distance 8)
 const ECHO_MOVING_SIDE = 0.7
-// A bracket's end that took no light holds a miss of ECHO_MOVING_UNLIT, read as lit below ECHO_MOVING_LIT (the
-// sheet table's text, where a flag would stand live through every shot's march)
+// The miss of a bracket's end that took no light, read as lit below ECHO_MOVING_LIT: a flag would stand live through
+// every march of the sheet table's text
 const ECHO_MOVING_UNLIT = 1e30
 const ECHO_MOVING_LIT = 1e20
-// How many radii of its circle from a hole a step is held to the hole's own speed (movingMarch)
+// Radii of its circle from a hole within which a step is held to the hole's own speed (movingMarch)
 const ECHO_MOVING_SWEEP = 8
-// Where a hole outruns the blast's light (F26: Light Crossing times Orbit Speed times the hole's speed, the
-// `outrun`, past 1) a hole passes the light more than once, and a place's first light may come by any of the
-// crossings (outrunSky). The march's steps then grow with the outrun: within ECHO_MOVING_SWEEP radii of its circle a
-// step is held to the hole's run, a share 1 / outrun of the stride, and everywhere to a radian of the holes' turn, a
-// light-time 1 / (Omega slow) a step, so both bounds ask steps in proportion to the outrun; the card's
-// (ECHO_MOVING_STEPS) times the outrun, up to ECHO_OUTRUN_MOST times (light slowed twenty times round the closest
-// pair: an outrun of 4.2; the products of F26's law, 10 and 20, ask 10 and 20 times). Past it the steps are spent
-// before the light gets there, and the light is lost as below it. Frame time holds the bound: the sheet table's pass
-// is traced when its shape changes, and an outrun's table is drawn a row a draw (particle_renderer.ts).
-// A simplification, the operator's yes under the standing word of 09.12.2026, taken 13.12.2026 (F26): it leaves out
-// light whose march wants more than ECHO_OUTRUN_MOST times the card's steps; it stops holding past an outrun of 20
-// (Light Crossing times Orbit Speed past 95 round the closest pair, past some 170 round Size 0.7 at Distance 8), where
-// light to the farther texels runs out of steps and they stand dark; nature's law, steps without bound, costs the
-// table's pass and sheetHere's shot in proportion to the outrun past it (unmeasured: no bench, the operator's word of
-// 13.12.2026)
+// A hole outruns the blast's light where the `outrun`, Light Crossing times Orbit Speed times its speed, is past 1: it
+// passes the light more than once, and a place's first light may come by any crossing (outrunSky). The march's steps
+// then grow with the outrun: within ECHO_MOVING_SWEEP radii of its circle a step is 1 / outrun of the stride, and
+// everywhere at most a radian of the holes' turn, a light-time of 1 / (Omega slow). So ECHO_MOVING_STEPS are taken
+// times the outrun, up to ECHO_OUTRUN_MOST times (light slowed twenty times round the closest pair: 4.2; the law's
+// cases: 10 and 20). Frame time holds the bound: the table is traced when its shape changes, an outrun's drawn a row a
+// draw (particle_renderer.ts).
+//
+// A simplification, the operator's yes under the standing word of 09.12.2026, taken 13.12.2026. It leaves out light
+// whose march wants more steps than that. It stops holding past an outrun of 20 (Light Crossing times Orbit Speed past
+// 95 round the closest pair, past some 170 round Size 0.7 at Distance 8), where light to the farther texels runs out of
+// steps and they stand dark. Nature's law, steps without bound, costs the table's pass and sheetHere's shot in
+// proportion to the outrun past it (unmeasured).
 export const ECHO_OUTRUN_MOST = 20
-// The sky's launches where a hole outruns the light (outrunSky): rings of ECHO_OUTRUN_RINGS polar angles round the
-// place's direction from the blast, each of twice as many launches round as its sine gives and its first again at
-// its end, so the ring's landings close; the search's shots at most, the scan's 90 among them; a candidate's bracket
-// along its ring at most, and its Newton's rounds of three shots at most, each nudge ECHO_OUTRUN_NUDGE radians across
-// the launch; how near the place a ring's landings pass between two neighbours for the light between them to be
-// sought, as a share of the two's spread; and the Newton steps halved at most before a candidate is left
+// outrunSky's launches: polar angles round the place's direction from the blast, a ring each, its first launch again at
+// its end so its landings close; the search's shots at most, the scan's 90 among them; a candidate's bracket along its
+// ring and its Newton rounds (three shots each) at most; a nudge, radians across the launch; how near the place two
+// neighbours' landings pass for the light between them to be sought, as a share of their spread; a Newton step's
+// halvings before a candidate is left
 const ECHO_OUTRUN_RINGS = 8
 const ECHO_OUTRUN_SHOTS = 192
 const ECHO_OUTRUN_BRACKET = 6
@@ -150,94 +135,90 @@ const ECHO_OUTRUN_CORRIDOR = 0.5
 const ECHO_OUTRUN_HALVINGS = 4
 // A hole is met a ten-thousandth outside its horizon, as the still pair's is
 const HORIZON_MET = 1.0001
-// The share of the time to the merger the search's aim takes the pair at, at most (movingLeg): the two as they last
-// stood apart, which aims a shot and shapes no picture
+// The latest movingLeg aims at the pair, as a share of the time to the merger: the two still apart. Shapes no picture
 const MERGER_SHY = 0.999999
-// How far a step of the card's share (ECHO_PAIR_STEP) turns each hole's velocity at most, radians: a step's pair-time
-// is held to that share of |v| / |w|, the time the hole takes to turn its velocity by one, as a step's length is held
-// to a share of the distance from a hole. A stride by distance alone left the field of a close fast pair turning
-// some 2 rad under a step far off: the camera's ray round two equal holes 5.7 r_s apart came 0.22 off the fine
-// light where the bar is 0.02, 0.0088 at half the share. Held to one radian, 0.0091 for 11% more steps, and round
-// the pair of Size 0.7 at Distance 8 no step more (F30, 12.12.2026)
+// How far a step of the card's share (ECHO_PAIR_STEP) turns each hole's velocity at most, radians: its pair-time is
+// held to that share of |v| / |w|. A stride by distance alone lets a close fast pair's field turn some 2 rad under a
+// step far off: the camera's ray round two equal holes 5.7 r_s apart comes 0.22 off the fine light (the bar 0.02),
+// 0.0088 at half the share. Held to one radian, 0.0091 for 11% more steps, none more round Size 0.7 at Distance 8
 const ECHO_MOVING_TURN = 1
-// Where a hole's field is heard from its retarded moment (F25): from RETARDED_FROM to RETARDED_TO times c / Omega
-// from the hole, Omega its turn's rate (|w| / |v|), the moment moves from the light's own to the retarded one by
-// smoothstep's share, the whole retarded one past it; the retarded moment found by Newton's steps on t_r = t -
-// |x - X(t_r)|, RETARDED.rounds lays of the pair a hole and stage, the last at the moment taken (the law's reference
-// asks more). Newton's first delay is the place's distance from the centre, which the answer lies within the hole's
-// circle of, then a step of Newton's on that circle as the hole turns now (its place from the centre turned back by
-// Omega delay, no lay). Over 3 000 places from half c / Omega to 2 000 r_s (14.12.2026), against the moment solved to
-// the last digit: that step leaves it 0.086 r_s / c off round the closest pair and 0.32 round Size 0.1 at 6 r_s, the
-// first lay 7.4e-5 and 9.4e-4, the second 5.9e-11 and 8.8e-9. The hole's own distance carried back along its velocity,
-// the start before, stood up to twice its circle off, and two lays left 3.4e-4 and 0.013. A step's pair-time is then held to its share of a
-// radian's turn of the moment heard, not of the light's own: light running out at the world's speed rides the
-// moment its field was sent at, and the turn's bound leaves its steps to the distance's.
-// A simplification, the operator's yes under the standing word of 09.12.2026, taken 13.12.2026 (F25). What it
-// leaves out: the pull is the geodesic of each hole's potentials with the moment it is heard at held where the
-// light stands, Kopeikin and Schaefer's without the slope of the retarded moment (each hole's acceleration's own
-// field, which summed over the two is the pair's wave, and the rate the moment heard runs at along the light); the
-// join, where the field is a blend of the near zone's and the retarded one's, nature's in neither; the terms the two
-// share heard from the line at the main hole's moment. Where it stops holding: the slope left out turns the light by
-// some of the wave's strain, 4 G mu v^2 / (c^4 r) with v the holes' speed apart (0.18 r_s / r round the closest
-// pair, 0.034 round Size 0.7 at Distance 8), against its bend of order r_s / b, and moves its light-time by that turn's square alone (Fermat's
-// principle: the potentials, which give the light-time to first order, are the retarded ones); the join lies from
-// 6.8 to 13.6 r_s of a hole of the closest pair, where the near zone's error is of order (Omega r)^2 of its motion
-// terms. Nature's law: the slope of the retarded moment in the symbols, each hole's field differentiated again with
-// its place moving at its acceleration times the delay and its velocity at its acceleration, a second pass of the
-// boosted hole's symbols a hole and stage, and the waves' own field from the holes' quadrupole beside it (not
-// measured)
+// Where a hole's field is heard from its retarded moment: from RETARDED_FROM to RETARDED_TO times c / Omega from the
+// hole, Omega = |w| / |v|, the moment moves from the light's own to the retarded one by smoothstep.
+// - t_r = t - |x - X(t_r)| is solved by Newton, RETARDED.rounds lays of the pair a hole and stage, the last at the
+//   moment taken (the law's reference asks more). It starts at the place's distance from the centre, within the hole's
+//   circle of the answer, then steps on that circle as the hole turns now (its place from the centre turned back by
+//   Omega delay, no lay).
+// - Over 3 000 places from half c / Omega to 2 000 r_s that step leaves the moment 0.086 r_s / c off round the closest
+//   pair and 0.32 round Size 0.1 at 6 r_s, the first lay 7.4e-5 and 9.4e-4, the second 5.9e-11 and 8.8e-9. Started from
+//   the hole's own distance carried back along its velocity, two lays leave 3.4e-4 and 0.013.
+// - A step's pair-time is held to its share of a radian's turn of the moment heard, not of the light's own: light
+//   running out at the world's speed rides the moment its field was sent at, so only the distance bounds its steps.
+//
+// A simplification, the operator's yes under the standing word of 09.12.2026, taken 13.12.2026.
+// - It leaves out the slope of the retarded moment, which Kopeikin and Schaefer keep: each hole's acceleration's own
+//   field (summed over the two, the pair's wave) and the rate the moment heard runs at along the light. The pull is the
+//   geodesic of each hole's potentials with that moment held where the light stands. The join blends the near zone's
+//   field and the retarded one's, nature's in neither, and the terms the two holes share are heard from the line at the
+//   main hole's moment.
+// - Where it stops holding: the slope would turn the light by some of the wave's strain, 4 G mu v^2 / (c^4 r) with v
+//   the holes' speed apart (0.18 r_s / r round the closest pair, 0.034 round Size 0.7 at Distance 8), against its bend
+//   of order r_s / b, and move its light-time by that turn's square alone (Fermat's principle: the potentials, which
+//   give the light-time to first order, are the retarded ones). The join lies from 6.8 to 13.6 r_s of a hole of the
+//   closest pair, where the near zone's error is of order (Omega r)^2 of its motion terms.
+// - Nature's law costs each hole's field differentiated again, its place moving at its acceleration times the delay and
+//   its velocity at its acceleration, a second pass of the boosted hole's symbols a hole and stage, and the waves' own
+//   field from the holes' quadrupole (not measured).
 const RETARDED_FROM = 0.5
 const RETARDED_TO = 1
 const RETARDED_ROUNDS = 3
 // A step that would cross an edge of a hole's join (RETARDED_FROM or RETARDED_TO over Omega from it) ends this share of
-// the edge's radius past it: smoothstep's second derivative steps there, and a step of Runge and Kutta's across that
-// loses its order. Round the closest pair the camera's ray at (0.2, 0.5) edge on, 13 r_s behind the blast, crossed the
-// second hole's outer edge in one step from 22.5 to 11.9 r_s of it, and its grain 59 r_s from the blast stood 0.0232 off
-// the fine light's (echoMovingGrain's row, the bar 0.02); at half the card's share the step that crossed it alone moved
-// the grain, and ended at the edge it moved none (14.12.2026)
+// the edge's radius past it: smoothstep's second derivative steps there, and a Runge-Kutta step across loses its order.
+// One step over the outer edge, from 22.5 to 11.9 r_s of a hole of the closest pair, puts a grain 59 r_s from the blast
+// 0.0232 off the fine light's (echoMovingGrain's row, the bar 0.02); ended at the edge, none
 const RETARDED_PAST = 0.01
 export const RETARDED = { rounds: RETARDED_ROUNDS }
-// The merger, where the pair's field is two holes on one side of a moment and one on the other: a step stops short of
-// it, at a share of the pair-time to it, until it stands within MERGER_NEAR r_s / c of it, and crosses it then in a
-// step of twice that, so no stage of a longer step stands across it. Stepped over, the stage that stood across it
-// moved the camera's ray past a merging pair by 0.029 of its place at any share; a reference four times finer moved
-// with it (F30, 12.12.2026)
+// The merger turns two holes into one in a moment: a step stops short of it, at a share of the pair-time to it, until
+// within MERGER_NEAR r_s / c, then crosses in a step of twice that, so no stage of a longer step stands across it. One
+// that does moves the camera's ray past a merging pair by 0.029 of its place at any share, a reference four times finer
+// with it
 const MERGER_NEAR = 0.001
 const MERGER_APPROACH = 0.9
-// Light followed toward the sheet's plane that heads away from it, outward from the pair's centre and farther out
-// than LEAVES_REACH times either hole's distance from it, is lost: what the pair can still turn it by is less than
-// the slope it leaves the plane at. A ray outward from the centre at d stays at least sqrt(d^2 + l^2) from it after
-// l more, so 2 R less from a hole, R the holes' reach (doubled for a pair its waves had wider apart earlier in its
-// clock); a pull of light at most LEAVES_PULL r_s / r^2 a hole at rest, (1 + v) / (1 - v) times that for one moving
-// at v, a bound past the boosted field's (light's bend by a moving hole is sqrt((1 + v) / (1 - v)) times a still
-// one's at most); its integral over the rest of the path at most pi / 2 sum r_s d / (d - 2 R)^2. Such a ray ran to
-// the loop's end for no grain: 2.2% of the camera's rays round the pair of spins 0.9 and 0.7, a quarter of the pulls
-// (F30, 12.12.2026). Holes outrunning LEAVES_SWIFT of light hold no stop
+// Light toward the sheet's plane that heads away from it, outward from the pair's centre and farther out than
+// LEAVES_REACH times either hole's distance from it, is lost once the pair can turn it by less than the slope it leaves
+// at.
+// - Outward at d, a ray stays at least sqrt(d^2 + l^2) from the centre after l more, so 2 R less from a hole, R the
+//   holes' reach (doubled for a pair its waves had wider apart earlier in its clock).
+// - A still hole pulls light by at most LEAVES_PULL r_s / r^2, one moving at v by at most (1 + v) / (1 - v) times that
+//   (its bend is at most sqrt((1 + v) / (1 - v)) times a still one's); the integral over the rest of the path is at
+//   most pi / 2 sum r_s d / (d - 2 R)^2.
+// - Without the stop such rays run to the loop's end for no grain: 2.2% of the camera's round the pair of spins 0.9 and
+//   0.7, a quarter of the pulls.
+// - Holes faster than LEAVES_SWIFT of light take no stop.
 const LEAVES_REACH = 8
 const LEAVES_PULL = 3
 const LEAVES_SWIFT = 0.9
-// Fewer camera rays (F30): a pass of the composite marches the ray of every second pixel each way into a texture of
-// their places on the sheet and light-times (echoMovingSeen), and the composite reads a pixel between them from the
-// four round it where a line between two rays misses the third by at most ECHO_GRID_BAR (r_s and r_s / c) along
-// either row and column of the twelve round its block, the error of the read there an eighth of that miss; where
-// they part, or some meet no sheet, the pixel marches its own ray. Half the bar the march itself is held to (0.02,
-// echoMovingGrain's mirror row), so a read stands within the bar of its own ray: over 80 windows of 16 by 16 pixels of
-// the bench's frames round the pair of Size 0.7 at Distance 8, turning and with spins 0.9 and 0.7, the widest read
-// 0.0041 r_s off its own ray's place and 0.0043 r_s / c off its time, and 70% of the pixels facing the sheet were read
-// so, a quarter more being the grid's own (scripts/laws/echo.mjs, "The coarse grid of the camera's rays").
-// A simplification, the operator's yes under the standing word of 09.12.2026, taken 12.12.2026 (F30): it leaves out
-// each pixel's own ray where its neighbours agree; it stops holding for features smaller than a block of two pixels
-// that its twelve rays do not see (a sliver of light between rays that all meet no sheet is read dark: 0.010 to
-// 0.020% of the pixels facing the sheet); nature's law, every pixel's own ray, costs the composite 22.3 to 22.5 ms a
-// frame round the pair of spins 0.9 and 0.7 on the RTX 3070, the grid and the pixels it leaves 5.8 to 6.1
-// (bench.mjs passes --rate 60, Blast Clock 3, 12.12.2026)
+// Fewer camera rays: a pass of the composite marches every second pixel's ray each way into a texture of places on the
+// sheet and light-times (echoMovingSeen). The composite reads a pixel between them from the four round it where the
+// read's error is at most ECHO_GRID_BAR (r_s and r_s / c): an eighth of the grid's second difference, the most along
+// either row for a pixel half across, along either column for half down, the two added for both, over the twelve rays
+// round its block; where they part, or some meet no sheet, the pixel marches its own ray. Half the march's own bar
+// (0.02, echoMovingGrain's mirror row), so a read stands within that of its own ray: over 80 windows of 16 by 16 pixels
+// round Size 0.7 at Distance 8, turning and with spins 0.9 and 0.7, the widest read stood 0.0041 r_s and 0.0043 r_s / c
+// off, 70% of the pixels facing the sheet were read so and a quarter more were the grid's own (scripts/laws/echo.mjs,
+// "The coarse grid of the camera's rays").
+//
+// A simplification, the operator's yes under the standing word of 09.12.2026, taken 12.12.2026. It leaves out each
+// pixel's own ray where its neighbours agree. It stops holding for features smaller than a block of two pixels that its
+// twelve rays do not see (a sliver of light between rays that all meet no sheet is read dark: 0.010 to 0.020% of the
+// pixels facing the sheet). Nature's law, every pixel's own ray, costs the composite 22.3 to 22.5 ms a frame round the
+// pair of spins 0.9 and 0.7 on the RTX 3070, the grid and the pixels it leaves 5.8 to 6.1 (bench.mjs passes --rate 60,
+// Blast Clock 3).
 export const ECHO_GRID_BAR = 0.01
 
 /**
- * Whether light `off` from the pair's centre, heading outward from it (`outward`, its place from the centre dotted
- * with its heading, at least 0) and away from the sheet's plane at the sine `away` of its slope, can no longer be
- * turned back to the plane by holes of r_s summing to `sizes` within `reach` of the centre, the faster running at
- * `swift` of light: the loop's end would hand it back lost (echoMovingMarch's leavesPair).
+ * Whether light `off` from the pair's centre, `outward` its place from it dotted with its heading, leaving the sheet's
+ * plane at the sine `away` of its slope, can no longer be turned back by holes of r_s summing to `sizes` within `reach`
+ * of the centre, the faster at `swift` of light (LEAVES_REACH). Twin: echoMovingMarch's leavesPair.
  */
 export function leavesPair (off: number, outward: number, away: number, reach: number, swift: number, sizes: number) {
   if (outward < 0 || away <= 0 || swift >= LEAVES_SWIFT || off < LEAVES_REACH * reach) return false
@@ -245,57 +226,53 @@ export function leavesPair (off: number, outward: number, away: number, reach: n
   return away > LEAVES_PULL * (1 + swift) / (1 - swift) * 0.5 * Math.PI * sizes * off / (room * room)
 }
 
-// A pair as light meets it: the holes' places at a moment, the centre they turn about, their sizes, the turn (its
-// axis times its rate, radians per r_s / c of the world's light), how many times slower than the world's the
-// light runs, and each hole's spin, chi along its axis; and the pair's clock (pair_clock.ts), which, where it closes,
-// turns its plane or merges, says where the holes stand at every other moment, the sizes before they merge
+// A pair as light meets it: the holes' places at a moment, the centre they turn about, their sizes before a merger;
+// `turn` the axis times the rate, radians per r_s / c of the world's light; `slow` how many times slower than the
+// world's the light runs; `spins` chi along each axis; `clock` (pair_clock.ts), which gives the holes at every other
+// moment where the pair closes, turns its plane or merges
 export const LIGHT_PAIR = { first: 0, second: 3, centre: 6, sizes: 9, turn: 11, slow: 14, spins: 15, clock: 21, length: 21 + PAIR_CLOCK.length } as const
 
-// What a march hands back: 1 where the light met the plane or the sphere, -1 or -2 where the first hole or the
-// second took it, 0 where it was lost; its place, its velocity, its light-time, and light's clock there
+// A march's result. `state`: 1 the light met the plane or the sphere, -1 or -2 the first or the second hole took it, 0
+// lost; `heading` its velocity, `clock` its dt / dl there
 export const MOVING_HIT = { state: 0, place: 1, heading: 4, time: 7, clock: 8, length: 9 } as const
 
-// The shots the twin's searches have taken and the stages its marches have stepped, for the sheet table's survey
-// (`node scripts/lab.mjs sheet`), which sets them to 0 before a texel and reads them after: the search's cost by
-// texel, since the table's time follows its slowest texels (F31, F38)
+// The shots and march stages of the twin's searches, set to 0 before a texel and read after it by the sheet table's
+// survey (`node scripts/lab.mjs sheet`): the table's time follows its slowest texels
 export const MOVING_TALLY = { shots: 0, stages: 0 }
-// The launch, a unit direction in the pair's frame from the blast, of the light movingLeg last took for a place (lab
-// tools: the sheet's survey finds it again in the fine steps)
+// The unit launch from the blast, in the pair's frame, of the light movingLeg last took (the sheet's survey finds it
+// again in the fine steps)
 export const MOVING_FOUND = new Float64Array(3)
 
-// The aim's launch `start` turned into the pair's frame, into MOVING_FOUND
+// (x, y, z) of the aim's frame, of any length, into MOVING_FOUND in the pair's
 function foundAt (x: number, y: number, z: number) {
   const l = Math.sqrt(x * x + y * y + z * z)
   for (let c = 0; c < 3; c++) MOVING_FOUND[c] = (x * basis[c] + y * basis[3 + c] + z * basis[6 + c]) / l
 }
 
-// The card's steps for the blast's light (the camera's ray takes the same count at the still pair's share of the
-// stride): the still pair's share, and twice its steps at most, which light slowed five times and more spends by
-// the holes that outrun it; where a hole outruns the light the sheet table's marches take these times the outrun
+// The blast's light: the still pair's share of a stride and twice its steps at most, which light slowed five times and
+// more spends by the holes that outrun it; past an outrun of 1 the sheet table's marches take these times it
 // (ECHO_OUTRUN_MOST)
 const ECHO_MOVING_STEPS = 2 * ECHO_PAIR_STEPS
 export const MOVING_LEG_CARD: PairSteps = { step: ECHO_LEG_STEP, steps: ECHO_MOVING_STEPS }
-// The camera's ray in the composite (echoMovingRay): the still pair's share of a stride and the moving loop's steps
+// The camera's ray in the composite (echoMovingRay)
 export const MOVING_CAMERA_CARD: PairSteps = { step: ECHO_PAIR_STEP, steps: ECHO_MOVING_STEPS }
-// The references' steps, four times as fine as the still pair's (PAIR_FINE): the field of a turning pair changes
-// as the pair turns, each moving hole's own field boosted (E36), which a stride by the distance to the holes alone
-// does not follow far from them, the more the slower the light. Round two equal holes 5.7 r_s apart at Light
-// Crossing 3, light sent 30 r_s out and followed back came back 3.2e-4 r_s off the blast at PAIR_FINE's step,
-// 8.2e-5 at half of it and 2.2e-5 at a quarter. The habit: a reference is run at twice its fineness on the inputs it
-// is added for; across a merger, before steps stopped short of it (F30), this one and twice as fine stood 0.17 r_s
-// of a grain's place apart, the card's march and the reference stepping over it alike
+// The references' steps: a turning pair's field, each moving hole's boosted, changes in a way a stride by the distance
+// to the holes does not follow far off, the less the slower the light. Round two equal holes 5.7 r_s apart at Light
+// Crossing 3, light sent 30 r_s out and followed back comes 3.2e-4 r_s off the blast at PAIR_FINE's step, 8.2e-5 at
+// half of it, 2.2e-5 at a quarter. Run a reference at twice its fineness on the inputs it is added for: it may err as
+// the card's march does (both stepping over a merger, 0.17 r_s of a grain's place)
 export const MOVING_FINE: PairSteps = { step: PAIR_FINE.step / 4, steps: 4 * PAIR_FINE.steps }
 
-/** The nearest light's distance from a hole is taken: its horizon met, the hole's r_s `size` and its spin chi along its axis. */
+/** The nearest light is taken to a hole of r_s `size` and spin chi along its axis: its horizon met. */
 export const lightFloor = (size: number, spinX: number, spinY: number, spinZ: number) => HORIZON_MET * size * horizonRadius(Math.sqrt(spinX * spinX + spinY * spinY + spinZ * spinZ))
 
-// The pair's row where the light stands (pair_metric.ts), a body, what pairMotion hands back, and the march's
-// own numbers: a frame allocates none of them
+// Scratch, so a frame allocates none: `row` the pair's where the light stands (pair_metric.ts), `motion` pairMotion's
+// result
 const row = new Float64Array(PAIR_ROW)
 const body = new Float64Array(6)
 const motion = new Float64Array(5)
 const pull = new Float64Array(3)
-// The rate of light's clock, d(dt / dl) / dl, where lightAt last laid it (0 round a still pair that does not spin)
+// d(dt / dl) / dl where lightAt last laid it, 0 round a still pair that does not spin
 const ticking = new Float64Array(1)
 const near = new Float64Array(2)
 const at = new Float64Array(3)
@@ -308,9 +285,9 @@ const nextAt = new Float64Array(3)
 const nextGoing = new Float64Array(3)
 const cutAt = new Float64Array(3)
 const holes = new Float64Array(CLOCK_HOLES.length)
-// The row light is pulled by, each hole where its field is heard from (hearAt), and the pair laid at a hole's
-// retarded moment; each hole's share of that moment, its delay, the slope of the share along the distance times
-// the delay, and its unit direction and speed where heard, for the swing a step is held to (swingOf); and the swing
+// `heard`: the row light is pulled by, each hole where its field is heard from (hearAt); `sounded`: the pair at a
+// hole's retarded moment. By hole: that moment's share, its delay, the share's slope along the distance times the
+// delay, its direction and speed where heard, for the swing a step is held to (swingOf)
 const heard = new Float64Array(PAIR_ROW)
 const sounded = new Float64Array(PAIR_ROW)
 const heardShare = new Float64Array(2)
@@ -318,19 +295,17 @@ const heardDelay = new Float64Array(2)
 const heardSlope = new Float64Array(2)
 const heardFrom = new Float64Array(6)
 const heardSpeed = new Float64Array(6)
-// The line from the main hole to the second and its rate at each hole's moment heard, as they stand where it is not
+// By hole: the line from the main hole to the second and its rate at the moment that hole is heard at, else now
 const heardLines = new Float64Array(12)
 const swing = new Float64Array(2)
 
 /**
- * The pair's row `after` the moment `pair` holds it at, by the world's clock, into `row`: each hole turned about
- * the centre by the turn's rate, a circle's motion, with its speed, its acceleration and that one's rate there
- * (pairHoleAt's law, which a law of pnpm test holds this to), the nearest a distance is taken its horizon met.
+ * The pair's row `after` the moment `pair` holds, by the world's clock: each hole on its circle with its speed, its
+ * acceleration and that one's rate (pairHoleAt's law, which pnpm test holds this to), its floor its horizon met.
  */
 export function layLightPair (pair: ArrayLike<number>, after: number, into: Float64Array = row) {
   const P = LIGHT_PAIR
   if (clockOn(pair, P.clock)) {
-    // The pair's clock: the gap, the phase and the plane at that moment, or the one hole the two leave
     const H = CLOCK_HOLES
     clockHoles(pair, P.clock, pair[P.centre], pair[P.centre + 1], pair[P.centre + 2], pair[P.sizes], pair[P.sizes + 1], after, holes)
     for (let c = 0; c < 6; c++) {
@@ -397,31 +372,30 @@ export function layLightPair (pair: ArrayLike<number>, after: number, into: Floa
 }
 
 /**
- * How many times a radian of a hole's turn a step's pair-time may take, `near` from the hole that circles `circle`
- * from the centre: 1 within ECHO_MOVING_SWEEP of its circle, its distance over that past it. A hole's turn by a radian
- * moves it by its circle, which turns its field at the light by circle / near of it: the bound held to the light's own
- * turn kept a step to a radian of the hole's however far, some 6 r_s a step at Light Crossing 3 round the closest
- * pair, and 96 steps took the blast's light no farther than 500 r_s (F25's sphere of 1 000, 14.12.2026)
+ * Radians of a hole's turn a step's pair-time may take, `near` from the hole that circles `circle` from the centre: 1
+ * within ECHO_MOVING_SWEEP of its circle, more past it, as a radian's turn moves the hole by its circle and turns its
+ * field at the light by circle / near. Held to one radian however far off, a step is some 6 r_s at Light Crossing 3
+ * round the closest pair, and 96 steps take the blast's light no farther than 500 r_s
  */
 export function echoLever (near: number, circle: number) {
   return Math.max(1, near / Math.max(ECHO_MOVING_SWEEP * circle, 0.000001))
 }
 
-/** The share of a hole's field heard from its retarded moment at `turned`, its turn's rate times the distance (RETARDED_FROM). */
+/** The share of a hole's field heard from its retarded moment, `turned` its distance over c / Omega. */
 export function retardedShare (turned: number) {
   const s = Math.min(Math.max((turned - RETARDED_FROM) / (RETARDED_TO - RETARDED_FROM), 0), 1)
   return s * s * (3 - 2 * s)
 }
 
 /**
- * The row light at `x` is pulled by, `time` after the pair's moment, into `heard`, from `row`, which layLightPair
- * laid at that time (F25): a hole that turns at Omega (|w| / |v|) farther than RETARDED_FROM times c / Omega from x is
- * heard from the moment m = t - share delay, its delay solved by Newton's steps on delay = |x - X(t - delay)| from
- * the place's distance from the centre and a step on the hole's circle as it turns now, `rounds` lays of the pair, the last at m: its place there carried on at
- * its velocity then for share delay, that velocity, its acceleration and that one's rate times 1 - share^2, its spin
- * then (its size and floor as it stands, which change only at a merger); and the line between the holes and its rate as they stood at the main
- * hole's moment, joined to the second's over the main's join by its share (heardLines).
- * A still pair, a hole that does not turn and a place near the pair are heard as they stand.
+ * The row light at `x` is pulled by, `time` after the pair's moment, into `heard`; layLightPair must have laid `row` at
+ * that time. A still pair, a hole that does not turn and a place near the pair are heard as they stand; a hole turning
+ * at Omega farther than RETARDED_FROM c / Omega from x is heard from m = t - share delay, delay = |x - X(t - delay)|
+ * solved in `rounds` lays, the last at m:
+ * - its place at m carried on at its velocity then for share delay, that velocity and its spin then; its acceleration
+ *   and that one's rate times 1 - share^2; its size and floor now, which change only at a merger
+ * - the line between the holes and its rate at the main hole's moment, joined to the second's over the main's join
+ *   (heardLines)
  */
 function hearAt (pair: ArrayLike<number>, x: ArrayLike<number>, time: number, rounds = RETARDED.rounds) {
   heard.set(row)
@@ -446,8 +420,6 @@ function hearAt (pair: ArrayLike<number>, x: ArrayLike<number>, time: number, ro
     const omega = Math.sqrt(fall / run)
     const share = retardedShare(omega * far)
     if (!(share > 0)) continue
-    // Newton's start, the place's distance from the centre, then a step of Newton's on the hole's circle as it turns
-    // now (its place from the centre turned back by Omega delay, no lay); then a step a lay
     const centred = Math.hypot(x[0] - pair[LIGHT_PAIR.centre], x[1] - pair[LIGHT_PAIR.centre + 1], x[2] - pair[LIGHT_PAIR.centre + 2])
     const cosine = Math.cos(omega * centred)
     const sine = Math.sin(omega * centred)
@@ -488,14 +460,12 @@ function hearAt (pair: ArrayLike<number>, x: ArrayLike<number>, time: number, ro
     }
     heardShare[a] = share
     heardDelay[a] = delay
-    // d share / d distance times the delay, smoothstep's slope
     const s = Math.min(Math.max((omega * far - RETARDED_FROM) / (RETARDED_TO - RETARDED_FROM), 0), 1)
     heardSlope[a] = 6 * s * (1 - s) / (RETARDED_TO - RETARDED_FROM) * omega * delay
   }
-  // The line at the main hole's moment, joined over its join to the second's: taken from the first hole heard, it
-  // stepped where the main's join began beside a second heard from its own moment, the pull by 2% of itself, three
-  // times its change over a step of 0.03 r_s round the closest pair, and the camera's ray past it 2.5% off the fine
-  // light at the card's steps (echoMovingGrain's row, 14.12.2026)
+  // Taken from the first hole heard, the line would step where the main's join begins beside a second heard from its
+  // own moment: the pull by 2%, three times its change over a step of 0.03 r_s round the closest pair, and the camera's
+  // ray past it 2.5% off the fine light at the card's steps (echoMovingGrain's row)
   if (heardShare[0] > 0 || heardShare[1] > 0) {
     const main = heardShare[0]
     for (let c = 0; c < 6; c++) heard[(c < 3 ? PAIR_APART : PAIR_APART_RATE - 3) + c] = main * heardLines[c] + (1 - main) * heardLines[6 + c]
@@ -503,24 +473,23 @@ function hearAt (pair: ArrayLike<number>, x: ArrayLike<number>, time: number, ro
   return heard
 }
 
-/**
- * The row `pair` pulls light at `x` by `time` after its moment, into `into` (PAIR_ROW numbers): each hole as the light
- * hears it (F25), its retarded moment solved in `rounds` lays.
- */
+/** hearAt's row at `x`, `time` after the moment `pair` holds, into `into` (PAIR_ROW numbers). */
 export function lightRow (pair: ArrayLike<number>, x: ArrayLike<number>, time: number, into: Float64Array, rounds = RETARDED.rounds) {
   layLightPair(pair, time)
   into.set(hearAt(pair, x, time, rounds))
   return into
 }
 
-/** The delay lightRow last found to each hole's retarded moment, r_s / c of the world's light, where it heard the hole from there (the laws). */
+/**
+ * lightRow's last delay to each hole's retarded moment, r_s / c of the world's light, for the laws; an older one where
+ * the hole was heard as it stands.
+ */
 export const LIGHT_ROW_DELAYS: ArrayLike<number> = heardDelay
 
-// How many times faster than the light's own pair-time the moment each hole is heard at runs along the light, into
-// `swing`: light at dx / dl = `v`, its pair-time running at `paced` by its affine parameter (with light or against
-// it), the moment m = t - share delay, its rate (1 - share) dt / dl + share dt_r / dl - delay d share / dl, dt_r / dl
-// = (dt / dl - n . v) / (1 - n . V) (V the hole's velocity then), the share's rate along the distance's; 1 where the
-// hole is heard as it stands
+// How many times faster than the light's own pair-time the moment each hole is heard at runs along light at dx / dl =
+// `v`, whose pair-time runs at `paced` by its affine parameter (with light or against it): m = t - share delay runs at
+// (1 - share) dt / dl + share dt_r / dl - delay d share / dl, dt_r / dl = (dt / dl - n . v) / (1 - n . V), V the hole's
+// velocity then
 function swingOf (v: ArrayLike<number>, paced: number) {
   for (let a = 0; a < 2; a++) {
     const share = heardShare[a]
@@ -542,18 +511,18 @@ function swingOf (v: ArrayLike<number>, paced: number) {
   }
 }
 
-// The pair's row at `time` and how far `x` stands from each hole there, into `near`; then, outside both
-// horizons, the pull on light moving at `v` (against it where `sense` is -1) into `pull`, each hole as the light
-// hears it (hearAt), and light's clock, dt / dl, returned, with each hole's swing (swingOf) and the clock's rate
-// (`ticking`); -1 at a horizon. The clock is the root of g U U = 0 read off the velocity, but where no root runs
-// forward: along a moving hole's motion, out to 1 / (1 - v) r_s, the pair's metric has g_tt above 0 and light there
-// runs with the hole in the coordinates. Coming head on its dx / dl turns through 0 where g_tt is 0, the root read off
-// it 0 over 0 there, and a stage past that place with its velocity not yet turned has none: the root held there gave
-// the light a clock of some 1e15 and stepped the pair that far (F25's law at Light Crossing 3, 14.12.2026). There the
-// clock is `carried`, the one the light carries from where its step started, the root there moved on at the
-// geodesic's rate (pairMotionTimed), whose lapse is the slices', N^2 = -g_00 + b . B, above 0 outside a horizon. Only
-// there: in the field each hole is heard in from its retarded moment the geodesic's rate is not the root's, and a
-// clock carried from the blast to 50 r_s stood 2.4% off the root at any fineness of the steps
+// Lays the pair's row at `time`, the distances of `x` from its holes into `near` and, outside both horizons, the pull
+// on light moving at `v` (against it where `sense` is -1) into `pull`, each hole as the light hears it, with its swing
+// and the clock's rate (`ticking`). Returns light's clock dt / dl, -1 at a horizon.
+//
+// The clock is the root of g U U = 0 read off the velocity, but where no root runs forward. Along a moving hole's
+// motion, out to 1 / (1 - v) r_s, g_tt is above 0 and light runs with the hole in the coordinates: coming head on, its
+// dx / dl turns through 0 where g_tt is 0, the root there 0 over 0, and a stage past it with its velocity not yet
+// turned has none. The root held there gives a clock of some 1e15 and steps the pair that far, so the clock is
+// `carried` from where the light's step started, moved on at the geodesic's rate (pairMotionTimed), whose lapse is the
+// slices', N^2 = -g_00 + b . B, above 0 outside a horizon. Only there: in the field heard from retarded moments the
+// geodesic's rate is not the root's, and a clock carried from the blast to 50 r_s stands 2.4% off the root at any
+// fineness of the steps
 function lightAt (pair: ArrayLike<number>, x: Float64Array, v: Float64Array, time: number, sense: number, carried = 0) {
   layLightPair(pair, time)
   for (let a = 0; a < 2; a++) {
@@ -572,7 +541,7 @@ function lightAt (pair: ArrayLike<number>, x: Float64Array, v: Float64Array, tim
   pairMotion(field, body, motion)
   const rootless = carries && carried > 0 && pairRootless()
   if (rootless) pairMotionTimed(field, body, LIGHT_LIMIT * carried, motion)
-  // (by the light's own parameter, which runs against the body's where `sense` is -1)
+  // By the light's own parameter, which runs against the body's where `sense` is -1
   ticking[0] = carries ? sense * (rootless ? motion[4] : pairTimeRate()) / (LIGHT_LIMIT * LIGHT_LIMIT) : 0
   for (let c = 0; c < 3; c++) pull[c] = motion[c] / (LIGHT_LIMIT * LIGHT_LIMIT)
   const clock = 1 / (LIGHT_LIMIT * motion[3])
@@ -582,9 +551,8 @@ function lightAt (pair: ArrayLike<number>, x: Float64Array, v: Float64Array, tim
 }
 
 // How far by its affine parameter light at `x` moving at `v`, its pair-time running at `paced`, may step before it
-// stands RETARDED_PAST of an edge's radius past the nearer edge of a turning hole's join it heads for (Infinity where
-// it heads for none), each hole where lightAt laid it: the rate the light leaves the hole at, the hole's run along the
-// line between them taken off the light's own
+// stands RETARDED_PAST past the nearer edge it heads for of a turning hole's join (the holes lightAt's), Infinity where
+// it heads for none
 const edge = new Float64Array(1)
 function edgeOf (x: ArrayLike<number>, v: ArrayLike<number>, paced: number) {
   let most = Infinity
@@ -613,9 +581,8 @@ const askedAt = new Float64Array(3)
 const askedGoing = new Float64Array(3)
 
 /**
- * The march's pull and clock by themselves, for the laws: light at `x` moving at `v` through the pair `time`
- * after its moment, with light or against it (`sense` 1 or -1); the pull into `out`, light's clock returned, -1
- * at a horizon.
+ * lightAt's pull and clock for the laws, `time` after the pair's moment, with light at `sense` 1 and against it at -1;
+ * the clock returned, -1 at a horizon.
  */
 export function lightPull (pair: ArrayLike<number>, x: ArrayLike<number>, v: ArrayLike<number>, time: number, sense: number, out: Float64Array | number[]) {
   for (let c = 0; c < 3; c++) {
@@ -627,7 +594,6 @@ export function lightPull (pair: ArrayLike<number>, x: ArrayLike<number>, v: Arr
   return clock
 }
 
-// What a march hands back, into `hit` (MOVING_HIT), and its state
 function leave (hit: Float64Array | number[], state: number, place: Float64Array, heading: Float64Array, time: number, clock: number) {
   const H = MOVING_HIT
   hit[H.state] = state
@@ -641,14 +607,12 @@ function leave (hit: Float64Array | number[], state: number, place: Float64Array
 }
 
 /**
- * echoMovingMarch's twin: light from `x0` moving at `v0` (by its affine parameter) through the pair `pair`
- * (LIGHT_PAIR), which stands `t0` after its own moment as the light sets out, with light where `sense` is 1 and
- * against it where it is -1, to the plane dot(x, way) = level, or the sphere |x| = level with way 0, which light
- * whose heading has turned past `turns` radians does not reach (half a turn, the card's: F42 of
- * docs/physics_plan.md); into `hit` (MOVING_HIT), and its state returned. A step is the still pair's (pairMarch of
- * blast_echo.ts: its stride, its cut where the step's cubic crosses, its clock Simpson's), with the pair's time one
- * more number the step carries: each of its four stages lays the pair where it stands then. No step crosses an edge
- * of a turning hole's join (edgeOf).
+ * echoMovingMarch's twin: light from `x0` moving at `v0` (by its affine parameter) through `pair` (LIGHT_PAIR), which
+ * stands `t0` after its own moment as the light sets out, with light at `sense` 1 and against it at -1, to the plane
+ * dot(x, way) = level, or with way 0 the sphere |x| = level, which light whose heading has turned past `turns` radians
+ * does not reach (the card's: half a turn); into `hit` (MOVING_HIT), its state returned. A step is pairMarch's of
+ * blast_echo.ts (its stride, its cut where the step's cubic crosses, its clock Simpson's), each of its four stages
+ * laying the pair where it stands then.
  */
 export function movingMarch (pair: ArrayLike<number>, x0: ArrayLike<number>, v0: ArrayLike<number>, t0: number, sense: number,
   way: ArrayLike<number>, level: number, { step, steps }: PairSteps, hit: Float64Array | number[], turns = Math.PI) {
@@ -671,8 +635,8 @@ export function movingMarch (pair: ArrayLike<number>, x0: ArrayLike<number>, v0:
   let size2 = pair[P.sizes + 1]
   let gap = (round ? Math.sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]) : at[0] * way[0] + at[1] * way[1] + at[2] * way[2]) - level
   let h = 0
-  // Light's clock where the step starts, the mean of its two middle stages' and where it ends; the clock it carries
-  // where the step starts and where a stage stands, and the sum of its rates (lightAt says why it is carried)
+  // Light's clock where the step starts, and the mean of its two middle stages'; the clock lightAt is handed where the
+  // step starts and where a stage stands, and the sum of its rates
   let first = 0
   let middle = 0
   let stage = 0
@@ -690,8 +654,6 @@ export function movingMarch (pair: ArrayLike<number>, x0: ArrayLike<number>, v0:
     if (stage === 0) {
       const speed = Math.sqrt(going[0] * going[0] + going[1] * going[1] + going[2] * going[2])
       if (!round && gap < 0) {
-        // Light headed off the plane past what the pair can bend it back by is lost there, as the loop's end
-        // would hand it back (leavesPair)
         let reach = 0
         let swiftest = 0
         let off = 0
@@ -716,12 +678,9 @@ export function movingMarch (pair: ArrayLike<number>, x0: ArrayLike<number>, v0:
           return leave(hit, 0, at, going, time, 0)
         }
       }
-      // How fast each hole runs by this light's clock, where that is faster than the light, and how near the hole
-      // a step is held to it: a hole no nearer than ECHO_MOVING_SWEEP times its distance from the centre stays as
-      // far whatever it runs; a hole that is none (the second, once the two are one) holds no step. And how long
-      // each takes to turn its velocity by a radian, |v| / |w|, which a step's pair-time is held to, over the swing
-      // of the moment the light hears the hole at (F25: 1 near the pair), times the hole's lever past
-      // ECHO_MOVING_SWEEP of its circle (echoLever)
+      // A step within ECHO_MOVING_SWEEP times a hole's distance from the centre is held to the hole's run where that is
+      // faster than the light by the light's clock; its pair-time to `turning`, |v| / |w| over the swing of the moment
+      // heard, times echoLever. A hole that is none (the second, once the two are one) holds no step
       h = Infinity
       let turning = Infinity
       for (let a = 0; a < 2; a++) {
@@ -739,11 +698,8 @@ export function movingMarch (pair: ArrayLike<number>, x0: ArrayLike<number>, v0:
         if (run > 0 && fall > 0) turning = Math.min(turning, Math.sqrt(run / fall) / swing[a] * echoLever(near[a], Math.sqrt(circle)))
       }
       h *= step / speed
-      // A step's pair-time, slow times its light-time, at most its share of a radian's turn of each hole
-      // (ECHO_MOVING_TURN), and short of the merger until it stands at it (MERGER_NEAR)
       const paced = Math.max(slow * clock, 1e-6)
       h = Math.min(h, ECHO_MOVING_TURN * step / ECHO_PAIR_STEP * turning / paced)
-      // and no step across an edge of a hole's join (RETARDED_PAST)
       h = Math.min(h, edge[0])
       const ahead = sense * (clockMerger(pair, P.clock) - t)
       if (ahead > 0) h = Math.min(h, (ahead > MERGER_NEAR ? MERGER_APPROACH * ahead : 2 * MERGER_NEAR) / paced)
@@ -780,8 +736,8 @@ export function movingMarch (pair: ArrayLike<number>, x0: ArrayLike<number>, v0:
       }
       const next = (round ? Math.sqrt(nextAt[0] * nextAt[0] + nextAt[1] * nextAt[1] + nextAt[2] * nextAt[2]) : nextAt[0] * way[0] + nextAt[1] * way[1] + nextAt[2] * way[2]) - level
       if (round) {
-        // How far the heading has turned, whichever way: past half a turn the light has gone round a hole, and
-        // gets to the sphere later than light bent less
+        // Turned past half a turn, whichever way, light has gone round a hole and gets to the sphere later than light
+        // bent less
         const cx = going[1] * nextGoing[2] - going[2] * nextGoing[1]
         const cy = going[2] * nextGoing[0] - going[0] * nextGoing[2]
         const cz = going[0] * nextGoing[1] - going[1] * nextGoing[0]
@@ -789,7 +745,7 @@ export function movingMarch (pair: ArrayLike<number>, x0: ArrayLike<number>, v0:
         if (bent > turns) return leave(hit, close1 < close2 ? -1 : -2, nextAt, nextGoing, time, 0)
       }
       if (next >= 0) {
-        // Cut where the step's cubic crosses (echoCurve's), by two secants
+        // The crossing of the step's cubic (echoCurve's), by two secants
         let share = -gap / (next - gap)
         let lo = 0
         let gapLo = gap
@@ -834,18 +790,17 @@ export function movingMarch (pair: ArrayLike<number>, x0: ArrayLike<number>, v0:
   return leave(hit, near[0] < 1.5 * size1 || near[1] < 1.5 * size2 ? (close1 < close2 ? -1 : -2) : 0, at, going, time, 0)
 }
 
-// The pair in the frame a place's shots are aimed in, what a shot's march hands back, and the aim: the place
-// along the frame's axis and off it, its distance, the start a launch is stepped from and the two steps across
-// it, a shot's miss, and the launch the search found; each
-// hole's direction from the blast where the blast's light meets it, and how far from the blast it stands
+// The pair from the blast (fromCentre), a shot's hit, and the aim: the place along the frame's axis and off it, its
+// distance, a launch's start and its two steps across, a shot's miss, the launch the search found; each hole's
+// direction and distance from the blast where the blast's light meets it (meetAt)
 const legPair = new Float64Array(LIGHT_PAIR.length)
 const legHit = new Float64Array(MOVING_HIT.length)
 const launch = new Float64Array(3)
 const turned = new Float64Array(3)
 const ORIGIN = new Float64Array(3)
-// The launch of the light outrunSky found, while the search runs on (MOVING_FOUND's)
+// outrunSky's launch, kept while the search runs on over MOVING_FOUND
 const skyFound = new Float64Array(3)
-// The steps a march takes where a hole outruns the light, laid by movingLeg, which a frame allocates none of
+// movingLeg's steps where a hole outruns the light, held here so a frame allocates none
 const outrunSteps: PairSteps = { step: 0, steps: 0 }
 const ROUND = new Float64Array(3)
 const AIM = { px: 0, py: 1, dist: 2, start: 3, across: 6, lifted: 9, off: 12, out: 13, miss: 14, found: 15, length: 18 } as const
@@ -854,10 +809,9 @@ const poles = new Float64Array(6)
 const away = new Float64Array(2)
 const basis = new Float64Array(9)
 
-// Where the blast's light meets each hole: the hole's direction from the blast once the pair has turned for as
-// long as light takes over the hole's distance, a circle about the blast, into poles; the distance into away.
-// The light a hole bends lies round this direction, as round a still hole's it lies round the hole's own: a ray
-// through the hole's middle runs on straight, in the hole's frame and so in any
+// Each hole's direction from the blast, once the pair has turned for as long as light takes over the hole's distance (a
+// circle about the blast), into poles; that distance into away. The light a hole bends lies round this direction, as
+// round a still hole's own: a ray through the hole's middle runs on straight in the hole's frame, and so in any
 function meetAt (pair: ArrayLike<number>) {
   const P = LIGHT_PAIR
   for (let a = 0; a < 2; a++) {
@@ -866,13 +820,11 @@ function meetAt (pair: ArrayLike<number>) {
     const ry = pair[from + 1] - pair[P.centre + 1]
     const rz = pair[from + 2] - pair[P.centre + 2]
     const far = Math.max(Math.sqrt(rx * rx + ry * ry + rz * rz), 1e-9)
-    // Light that meets the pair once the two are one meets the one hole: the shots are aimed round the two as they
-    // last stood
+    // Light that comes after the merger meets the one hole: aimed round the two as they last stood
     const merger = clockMerger(pair, P.clock)
     layLightPair(pair, merger > 0 ? Math.min(pair[P.slow] * far, MERGER_SHY * merger) : pair[P.slow] * far)
-    // A unit direction: a pair that closes has brought the hole in from where it stood at the blast, and a pole
-    // shorter than 1 skewed the frame the shots are aimed in (F37: 3e-3 r_s / c between the card's leg and this one
-    // at (5, 3, 1) round the closing pair, which turns its clock by a matrix where this turns the clock's vectors)
+    // Normalized: a pair that closes has brought the hole in since the blast, and a pole shorter than 1 skews the frame
+    // the shots are aimed in
     const mx = row[PAIR_PLACES + 3 * a] - pair[P.centre]
     const my = row[PAIR_PLACES + 3 * a + 1] - pair[P.centre + 1]
     const mz = row[PAIR_PLACES + 3 * a + 2] - pair[P.centre + 2]
@@ -884,8 +836,8 @@ function meetAt (pair: ArrayLike<number>) {
   }
 }
 
-// The pair from its centre, into legPair: the shots march in the pair's own frame from the blast, as the card's
-// do (F37), a launch turned out of the aim's frame and where it lands turned back into it (shoot)
+// Into legPair: the shots march in the pair's own frame from the blast, as the card's do, and shoot turns a launch out
+// of the aim's frame and its landing back into it
 function fromCentre (pair: ArrayLike<number>) {
   const P = LIGHT_PAIR
   for (let k = 0; k < P.length; k++) legPair[k] = pair[k]
@@ -896,10 +848,9 @@ function fromCentre (pair: ArrayLike<number>) {
   }
 }
 
-// Lays the frame the shots to the place (toX, toY, toZ) are aimed in: x the direction in which the blast's light
-// meets the hole `hole` (1 the main one, else the second: meetAt's), y toward the place's side of it, z square
-// to both, the blast at the origin; the frame into basis and the place into aim. False where the place is the
-// blast's own
+// Lays the frame the shots to (toX, toY, toZ) are aimed in, the blast at its origin: x the direction the blast's light
+// meets `hole` in (1 the main one, else the second: meetAt's), y toward the place's side of it, z square to both; into
+// basis, the place into aim. False where the place is the blast's own
 function aimAt (pair: ArrayLike<number>, toX: number, toY: number, toZ: number, hole: number) {
   const P = LIGHT_PAIR
   const relX = toX - pair[P.centre]
@@ -951,8 +902,8 @@ function aimAt (pair: ArrayLike<number>, toX: number, toY: number, toZ: number, 
   return true
 }
 
-// The launches a search steps among: the direction `polar` from the frame's axis and `round` about it from the
-// place's side, and the two steps across it, along the polar angle and round the axis
+// The launch a search steps from, `polar` from the frame's axis and `round` about it from the place's side, and its two
+// steps, `across` along the polar angle and `lifted` round the axis
 function startAt (polar: number, round: number) {
   const sine = Math.sin(polar)
   const cosine = Math.cos(polar)
@@ -969,15 +920,13 @@ function startAt (polar: number, round: number) {
   aim[AIM.lifted + 2] = c
 }
 
-// One shot at the place aimAt laid: light launched along the start moved `a` and `b` of its two steps across, as
-// far as the place's distance; the march's state, its hit into legHit, and where it landed its miss as angles,
-// along the place's polar angle and out of its plane, and whole (2 where it landed past a right angle from the
-// place, where the two say nothing)
+// One shot at aimAt's place, from the start moved `a` and `b` of its two steps, as far as the place's distance: returns
+// the march's state, the hit in legHit in the aim's frame. Where it landed, its miss as angles: `off` along the place's
+// polar angle, `out` out of its plane, `miss` whole, 2 past a right angle from the place, where the two say nothing
 function shoot (a: number, b: number, steps: PairSteps) {
   const H = MOVING_HIT
   MOVING_TALLY.shots++
   for (let c = 0; c < 3; c++) launch[c] = aim[AIM.start + c] + a * aim[AIM.across + c] + b * aim[AIM.lifted + c]
-  // Marched in the pair's frame, and where it landed and its heading turned back into the aim's
   for (let c = 0; c < 3; c++) turned[c] = launch[0] * basis[c] + launch[1] * basis[3 + c] + launch[2] * basis[6 + c]
   const state = movingMarch(legPair, ORIGIN, turned, 0, 1, ROUND, aim[AIM.dist], steps, legHit)
   for (let k = 0; k < 2; k++) {
@@ -1001,8 +950,8 @@ function shoot (a: number, b: number, steps: PairSteps) {
   return state
 }
 
-// How much later than its distance at c the light of a shot that landed gets to the place: its time carried on to
-// the place along the ray, by light's clock where it landed
+// How much later than its distance at c a landed shot's light gets to the place, carried on along the ray by light's
+// clock where it landed
 function landed () {
   const H = MOVING_HIT
   const hx = legHit[H.heading]
@@ -1012,18 +961,16 @@ function landed () {
   return Math.max(legHit[H.time] + legHit[H.clock] * along - aim[AIM.dist], 0)
 }
 
-// The half angle of the cone a still hole alone takes of light sent from `far` from it, its r_s `size`: its
-// photon sphere's rays, where the sender sees them (the shadow of lens_trace.ts, seen from the blast), a right
-// angle from within the photon sphere
+// The half angle of the cone a still hole alone takes of light sent from `far` from it, its r_s `size`: its photon
+// sphere's rays (the shadow of lens_trace.ts, seen from the blast), a right angle from within that sphere
 function takenCone (size: number, far: number) {
   const u = size / far
   return u < 1 / PHOTON_SPHERE ? Math.asin(Math.min(CRITICAL_IMPACT * u * Math.sqrt(1 - u), 1)) : 0.5 * Math.PI
 }
 
 /**
- * How far the fastest hole outruns the blast's light (F26): Light Crossing times Orbit Speed, the pair's `slow`,
- * times the hole's speed where the blast's light meets the second hole, as meetAt last laid the pair into the row
- * (a hole that is none, the second once the two are one, left out). Past 1 a hole passes the light more than once.
+ * The fastest hole's speed over the blast's light's: `slow`, Light Crossing times Orbit Speed, times its speed where
+ * the light meets the second hole, as meetAt last laid `row`. Past 1 a hole passes the light more than once.
  */
 function outrunOf (pair: ArrayLike<number>) {
   let swiftest = 0
@@ -1040,8 +987,8 @@ function outrunOf (pair: ArrayLike<number>) {
 const outrunPair = new Float64Array(LIGHT_PAIR.length)
 
 /**
- * How far the fastest hole of a sheet's shape outruns the blast's light (outrunOf): past 1 its table is traced by
- * the pass that seeks the light over the whole sky (echoSheetOutrunShaderSource), below by the search alone.
+ * outrunOf a sheet's shape: past 1 its table is traced by the pass that seeks the light over the whole sky
+ * (echoSheetOutrunShaderSource), below by the search alone.
  */
 export function echoSheetOutrun (shape: ArrayLike<number>) {
   sheetPair(outrunPair, shape)
@@ -1049,8 +996,7 @@ export function echoSheetOutrun (shape: ArrayLike<number>) {
   return outrunOf(outrunPair)
 }
 
-// One shot of outrunSky along the launch (x, y, z) of the aim's frame: the march's state, and in aim its miss
-// (AIM.off and AIM.out, AIM.miss 2 past a right angle from the place)
+// shoot along (x, y, z) of the aim's frame
 function skyLaunch (x: number, y: number, z: number, steps: PairSteps) {
   aim[AIM.start] = x
   aim[AIM.start + 1] = y
@@ -1063,18 +1009,18 @@ function skyLaunch (x: number, y: number, z: number, steps: PairSteps) {
 }
 
 /**
- * The first light found over the whole sky where a hole outruns the blast's light (F26), at the place aimAt laid:
- * how much later than its distance at c it gets there, or ECHO_NONE where none was found. The launches over the
- * sky kept as their landings and inverted: rings of launches round the place's direction from the blast
- * (ECHO_OUTRUN_RINGS), and wherever the landings of two neighbours on a ring pass the place within
- * ECHO_OUTRUN_CORRIDOR of their spread, a light between them is sought: first along the ring, a bracket on the
- * landing's run along the line the two landed on (Illinois' false position), then from the bracket's nearest
- * landing by Newton's steps on both of the launch's angles, the slopes by nudges, a step of at most
- * ECHO_MOVING_REACH, halved where it lands nowhere or misses by half as much again. Light a hole has passed, or
- * that crossed the place's sphere and came back, lands where the hole has carried it: the ring's landings jump there,
- * and the place between two jumps is sought as one beside them. Every shot that lands within the miss `miss` of
- * the place gives its light, and the least is taken. One loop, a shot a round, as the card's (echoOutrunSky) is,
- * where the march is written out once: phase 0 the scan, 1 the bracket, 2 Newton's launch, 3 and 4 its nudges.
+ * The first light over the whole sky where a hole outruns the blast's light, at aimAt's place: how much later than its
+ * distance at c it gets there, or ECHO_NONE where none was found. Twin: echoOutrunSky.
+ * - Rings of launches round the place's direction from the blast (ECHO_OUTRUN_RINGS). Where two neighbours' landings
+ *   pass the place within ECHO_OUTRUN_CORRIDOR of their spread, a light between them is sought: along the ring by
+ *   Illinois' false position on the landing's run along the line the two landed on, then from the nearest landing by
+ *   Newton on both of the launch's angles, the slopes by nudges, a step of at most ECHO_MOVING_REACH, halved where it
+ *   lands nowhere or misses by half as much again.
+ * - Light a hole has passed, or that crossed the place's sphere and came back, lands where the hole has carried it: a
+ *   ring's landings jump there, and the place between two jumps is sought as one beside them.
+ * - Every shot that lands within `miss` of the place gives its light, and the least is taken.
+ * - One loop, a shot a round, as the card's is, where the march is written out once: phase 0 the scan, 1 the bracket, 2
+ *   Newton's launch, 3 and 4 its nudges.
  */
 function outrunSky (steps: PairSteps, miss: number) {
   const dist = aim[AIM.dist]
@@ -1114,7 +1060,6 @@ function outrunSky (steps: PairSteps, miss: number) {
     let polar = Math.PI * (ring + 0.5) / ECHO_OUTRUN_RINGS
     let count = Math.max(1, Math.floor(2 * ECHO_OUTRUN_RINGS * Math.sin(polar) + 0.5))
     if (phase === 0 && k > count) {
-      // The ring closed: the next, its landings afresh
       ring++
       k = 0
       prevOff = ECHO_MOVING_UNLIT
@@ -1122,7 +1067,6 @@ function outrunSky (steps: PairSteps, miss: number) {
       polar = Math.PI * (ring + 0.5) / ECHO_OUTRUN_RINGS
       count = Math.max(1, Math.floor(2 * ECHO_OUTRUN_RINGS * Math.sin(polar) + 0.5))
     }
-    // The launch: on the ring, at its k-th angle or the bracket's; Newton's, or one of its nudges across it
     const angle = phase === 0 ? 2 * Math.PI * (k + 0.5) / count : phase === 1 ? lo + (hi - lo) * -fLo / (fHi - fLo) : 0
     const wide = Math.abs(backX) < 0.9
     let ux = wide ? 0 : backZ
@@ -1166,7 +1110,6 @@ function outrunSky (steps: PairSteps, miss: number) {
       }
     }
     if (phase === 0) {
-      // The scan: the landings of this launch and the last on the ring, and the place between them
       if (lands && !hit && k > 0 && prevOff < ECHO_MOVING_LIT) {
         const dOff = off - prevOff
         const dLift = lift - prevLift
@@ -1194,7 +1137,7 @@ function outrunSky (steps: PairSteps, miss: number) {
       prevAngle = angle
       k++
     } else if (phase === 1) {
-      // The bracket along the ring: its ends where the landing runs short of the place and past it
+      // `lo` lands short of the place, `hi` past it
       taken++
       if (lands) {
         const missed = Math.sqrt(off * off + lift * lift)
@@ -1218,7 +1161,6 @@ function outrunSky (steps: PairSteps, miss: number) {
       if (hit) phase = 0
       else if (!lands || taken >= ECHO_OUTRUN_BRACKET) {
         if (bestAngle >= 0) {
-          // Newton's from the bracket's nearest landing
           const sine = Math.sin(polar)
           backX = Math.cos(polar) * tx - sine * Math.cos(bestAngle) * ty
           backY = Math.cos(polar) * ty + sine * Math.cos(bestAngle) * tx
@@ -1233,7 +1175,6 @@ function outrunSky (steps: PairSteps, miss: number) {
         } else phase = 0
       }
     } else if (phase === 2) {
-      // Newton's launch: kept where it lands nearer, else its step halved back
       const missed = Math.sqrt(off * off + lift * lift)
       if (hit) phase = 0
       else if (!lands || missed > 1.5 * prevMiss) {
@@ -1261,7 +1202,6 @@ function outrunSky (steps: PairSteps, miss: number) {
         phase = 4
       }
     } else {
-      // The slopes whole: the step on both angles, at most ECHO_MOVING_REACH
       const offW = (off - baseOff) / ECHO_OUTRUN_NUDGE
       const liftW = (lift - baseLift) / ECHO_OUTRUN_NUDGE
       const whole = offU * liftW - offW * liftU
@@ -1285,39 +1225,32 @@ function outrunSky (steps: PairSteps, miss: number) {
 }
 
 /**
- * echoMovingLeg's twin: the blast's light from the pair's centre to the place (toX, toY, toZ), through the pair
- * `pair` (LIGHT_PAIR) as it turns on from the moment it holds, which is the blast's: how much later it gets
- * there than its distance at c, or ECHO_NONE where none gets there.
- *
- * A place no hole stands before is aimed at straight, and the launch's two angles are found together (Broyden's
- * method: the slopes of the miss by the launch, moved by what each shot finds; a step of at most
- * ECHO_MOVING_REACH; a shot a hole takes, or that misses by half as much again as the last, is taken again at
- * half the step).
- *
- * A hole stands before a place within the cone the hole takes of the blast's light and ECHO_MOVING_CLEAR past
- * it, and that cone lies round the direction in which the light meets the hole, not the one the hole stood in at
- * the blast (meetAt). Light for such a place is sought in planes through that direction: in each the launch's
- * angle from the direction that lands at the place's angle in the plane (pairLeg's bracket, Anderson and
- * Bjorck's, between the rays the hole takes and those that land farther out), and from plane to plane the turn
- * round the direction where that light lands in the plane, by the secant on its miss out of it, the first turn
- * ECHO_MOVING_PROBE. Round a hole that moves or spins the light that reaches the place leaves in a plane turned
- * from the place's by up to some two radians, and the miss out of the plane turns with the plane by as little as a
- * twentieth of the turn by a place near the hole's direction, where a step on both angles at once ran off or
- * stalled (F31, 12.12.2026). The search starts from the place's side, then from the other, and the place takes
- * the first light: round a moving hole the far side's may come first, by up to 1.1 r_s / c round the closing
- * pair. Where both found one light the other is sought from opposite it, and where neither found any, from
- * square to the place's side either way. A plane is left once its light bent less than the place asks gets as
- * far as the place's distance no sooner than the light in hand: its own comes later.
- *
- * A plane's bracket spent, its light is taken within ECHO_MOVING_LOOSE misses of the place's angle in it, and a
- * search's planes spent, within ECHO_MOVING_LOOSE misses out of it: its time is carried to the place along the
- * ray, and what the miss leaves is its square. It is one loop, a shot a round, as the card's text is, where the
- * march is written out once.
- *
- * Where a hole outruns the light (outrunOf past 1, F26) the light the hole has passed, or that crossed the place's
- * sphere and came back, lands where no plane round the hole's direction finds it: the place is sought first over
- * the whole sky (outrunSky), and the search's planes are left once they get no sooner than its light. Every march
- * then takes the card's steps times the outrun, ECHO_OUTRUN_MOST times at most.
+ * echoMovingLeg's twin: the blast's light from the pair's centre to (toX, toY, toZ), through `pair` (LIGHT_PAIR) as it
+ * turns on from the moment it holds, the blast's: how much later it gets there than its distance at c, or ECHO_NONE
+ * where none does. One loop, a shot a round, as the card's text is, where the march is written out once.
+ * - A place no hole stands before is aimed at straight, the launch's two angles found together (Broyden's method, a
+ *   step of at most ECHO_MOVING_REACH, halved where a hole takes the shot or it misses by half as much again as the
+ *   last).
+ * - A hole stands before a place within the cone it takes of the blast's light and ECHO_MOVING_CLEAR past it, a cone
+ *   round the direction the light meets the hole in, not the one it stood in at the blast (meetAt). Light for such a
+ *   place is sought in planes through that direction: in each, the launch's angle that lands at the place's angle in
+ *   the plane (pairLeg's bracket, Anderson and Bjorck's, between the rays the hole takes and those that land farther
+ *   out); from plane to plane, the turn round the direction, by the secant on the miss out of the plane, the first turn
+ *   ECHO_MOVING_PROBE.
+ * - A step on both angles at once runs off or stalls there: round a hole that moves or spins the light leaves in a
+ *   plane turned from the place's by up to some two radians, and near the hole's direction the miss out of the plane
+ *   turns by as little as a twentieth of the plane's turn.
+ * - The search starts from the place's side, then from the other, and the place takes the first light. Where both found
+ *   one light the other is sought from opposite it, where neither found any, from square to the place's side either
+ *   way. A plane is left once its light bent less than the place asks gets as far as the place's distance no sooner
+ *   than the light in hand: its own comes later.
+ * - A plane's bracket spent, its light is taken within ECHO_MOVING_LOOSE misses of the place's angle in it, and a
+ *   search's planes spent, within as many out of it: its time is carried to the place along the ray, and the error left
+ *   is the miss's square.
+ * - Where a hole outruns the light (outrunOf past 1), light the hole has passed, or that crossed the place's sphere and
+ *   came back, lands where no plane finds it: the place is sought first over the whole sky (outrunSky), and the
+ *   search's planes are left once they get no sooner than its light. Every march then takes the card's steps times the
+ *   outrun, ECHO_OUTRUN_MOST times at most.
  */
 export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, toZ: number, card: PairSteps = MOVING_LEG_CARD,
   shots = ECHO_MOVING_SHOTS, miss = ECHO_LEG_AIM) {
@@ -1336,21 +1269,18 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
   if (dist <= 0) return 0
   const cone1 = takenCone(pair[P.sizes], away[0])
   const cone2 = takenCone(pair[P.sizes + 1], away[1])
-  // The hole the place stands behind, farther from the blast than the hole and within its cone: 2 the second, 1
-  // the main one, 0 neither (a place before a hole is aimed at straight: its light leaves along the hole's
-  // direction, round which no plane turns)
+  // 2 the second hole, 1 the main one, 0 neither: a place nearer the blast than a hole is aimed at straight, its light
+  // leaving along the hole's direction, round which no plane turns
   const from1 = Math.acos(Math.max(-1, Math.min(1, (relX * poles[0] + relY * poles[1] + relZ * poles[2]) / dist)))
   const from2 = Math.acos(Math.max(-1, Math.min(1, (relX * poles[3] + relY * poles[4] + relZ * poles[5]) / dist)))
   let behind = dist > away[1] && from2 < cone2 + ECHO_MOVING_CLEAR ? 2 : dist > away[0] && from1 < cone1 + ECHO_MOVING_CLEAR ? 1 : 0
   aimAt(pair, toX, toY, toZ, behind)
-  // The light over the whole sky where a hole outruns it, and its launch
   const sky = outrun > 1 ? outrunSky(steps, miss) : ECHO_NONE
   for (let c = 0; c < 3; c++) skyFound[c] = MOVING_FOUND[c]
-  // How far off the frame's axis the place stands
+  // The place's angle off the frame's axis
   let place = Math.atan2(aim[AIM.py], aim[AIM.px])
-  // Straight at a place no hole stands before: both of the launch's angles together, the last shot that landed
-  // (its two angles, its miss and how late its light), whether there is one, the slopes of the miss by the angles,
-  // and the share of a step taken
+  // The straight aim: the last shot kept (its two angles, its miss, how late its light), the slopes of the miss by the
+  // angles, and the share of a step taken
   let straight = behind === 0
   let started = false
   let goodA = 0
@@ -1363,12 +1293,10 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
   let outByA = 0
   let outByB = 1
   let shrink = 1
-  // Round a hole, in a plane through the hole's direction turned `turn` round it from the place's: the launch's
-  // angle `polar` from that direction, bracketed between `lo` and `hi` (their misses, whether each landed, the end
-  // kept last), the shots this plane has taken, and the shot that landed nearest the place's angle in it (its
-  // angle, its misses in the plane and out of it, and how late its light). The turn is found by the secant on
-  // the miss out of the plane: the rounds taken, the last plane's turn and miss, and the angle the next plane's
-  // bracket starts at (below 0: its own start)
+  // The search in a plane through the hole's direction, turned `turn` round it from the place's: the launch's angle
+  // `polar` from that direction, bracketed between `lo` and `hi` (`side` the end kept last), the plane's shots so far,
+  // and the one that landed nearest the place's angle in it (`best`). The turn's secant: the last plane's turn and miss
+  // out of it, and `fromA`, where the next plane's bracket starts (below 0: its own start)
   let fresh = true
   let polar = 0
   let lo = 0
@@ -1379,8 +1307,8 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
   let finiteHi = false
   let side = 0
   let taken = 0
-  // How the landing's angle in a plane moves with the launch's, from two shots of a bracket, kept from plane to plane
-  // (1 till two have landed), and the bracket's last shot that landed
+  // How the landing's angle in a plane moves with the launch's, by two shots of a bracket, kept from plane to plane (1
+  // till two have landed), and the bracket's last shot that landed
   let bend = 1
   let landedA = 0
   let landedOff = 0
@@ -1395,9 +1323,8 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
   let lastTurn = 0
   let lastOut = 0
   let fromA = -1
-  // Which search: 0 from the place's side, 1 from the other, 2 from opposite the light both found, 3 and 4 from
-  // square to the place's side where neither found any; what each found (its light, the plane's turn and the
-  // launch's angle), and the first light of all
+  // 0 from the place's side, 1 from the other, 2 from opposite the light both found, 3 and 4 from square to the place's
+  // side where neither found any
   let search = 0
   let nearLate = ECHO_NONE
   let nearTurn = 0
@@ -1444,7 +1371,7 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
         started = true
       } else {
         if (lands) {
-          // The slopes, moved by what this shot found that they did not say (Broyden's), the shot kept or not
+          // Broyden's update, the shot kept or not
           const movedA = a - goodA
           const movedB = b - goodB
           const moved = movedA * movedA + movedB * movedB
@@ -1455,11 +1382,10 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
           outByA += moreOut * movedA
           outByB += moreOut * movedB
         }
-        // A shot that misses by half as much again as the last kept is not kept, and the step is halved
         if (!lands || aim[AIM.off] * aim[AIM.off] + aim[AIM.out] * aim[AIM.out] > 2.25 * (goodOff * goodOff + goodOut * goodOut)) {
           shrink *= 0.5
           if (shrink < ECHO_MOVING_STALL) {
-            // Stalled: light that gets there bends round a hole, sought round the nearer
+            // Stalled: the place's light bends round the nearer hole
             behind = from2 < from1 ? 2 : 1
             aimAt(pair, toX, toY, toZ, behind)
             place = Math.atan2(aim[AIM.py], aim[AIM.px])
@@ -1484,8 +1410,7 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
     // The place's angle from the hole's direction in the plane
     const within = Math.atan2(aim[AIM.py] * cos, aim[AIM.px])
     if (fresh) {
-      // The bracket: from the hole's direction to the other hole's cone; the first shot where the last plane's
-      // light was found, or ECHO_MOVING_CLEAR outside the cone or the place's angle
+      // The bracket ends at the cone of the other hole, which stands opposite
       const cone = behind === 2 ? cone2 : cone1
       lo = 0
       hi = Math.PI - (behind === 2 ? cone1 : cone2)
@@ -1501,9 +1426,8 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
     startAt(polar, turn)
     const state = shoot(0, 0, steps)
     taken++
-    // Where it landed: its angle from the hole's direction in the plane, counted on through that direction to the
-    // far side and through the opposite one past half a turn, past the place's; and how far out of the plane past
-    // the place
+    // The landing's angle in the plane past the place's, counted on through the hole's direction to the far side (below
+    // 0) and through the opposite one past half a turn
     const finite = state > 0
     const qx = legHit[H.place]
     const qy = legHit[H.place + 1]
@@ -1525,12 +1449,12 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
         bestLate = landed()
       }
       if (Math.abs(off) < miss && aim[AIM.miss] < 2) ended = 1
-      // Light bent less than the place asks that gets as far as the place's distance no sooner than the light in
-      // hand got to the place: this plane's light is later
+      // Light bent less than the place asks already comes no sooner than the light in hand: this plane's, bent more,
+      // comes later
       else if (off > 0 && earliest >= 0 && legHit[H.time] - dist >= earliest) ended = -1
     }
     if (ended === 0) {
-      // The bracket (pairLeg's): its far end where the light landed past the place or the other hole took it
+      // pairLeg's bracket: light the other hole took counts as landed past the place
       if (finite ? off > 0 : state < 0 && state !== -behind) {
         if (side > 0) {
           const keep = finite && finiteLo && finiteHi ? 1 - off / missHi : 0.5
@@ -1552,7 +1476,7 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
       }
       if (finiteLo && finiteHi && missHi !== missLo) polar = lo + (hi - lo) * -missLo / (missHi - missLo)
       else {
-        // One end's light landed: as far on as its miss over the bend says, no farther than half way to the other end
+        // Only one end's light landed: on by its miss over the bend, no farther than half way to the other end
         const half = 0.5 * (lo + hi)
         const next = polar - off / bend
         polar = finite && next > lo && next < hi && (off > 0 ? next > half : next < half) ? next : half
@@ -1561,13 +1485,10 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
       ended = hasBest && Math.abs(bestOff) < ECHO_MOVING_LOOSE * miss ? 1 : -2
     }
     fresh = true
-    // The plane's light ended: the place's own where it lands within the miss out of the plane too, or within
-    // ECHO_MOVING_LOOSE of it once the rounds are spent; else the next plane's turn by the secant, the first
-    // ECHO_MOVING_PROBE on, no step past ECHO_MOVING_SWING
     let found = false
     let done = ended < 0
     if (ended < -1 && rounds > 0 && rounds + 1 < ECHO_MOVING_ROUNDS) {
-      // A plane past the last whose bracket found no light: the first turn the other way, else half way back
+      // No light in a plane after the first: the first turn taken the other way, else half way back
       turn = rounds === 1 ? lastTurn - ECHO_MOVING_PROBE : 0.5 * (lastTurn + turn)
       rounds++
       done = false
@@ -1607,22 +1528,18 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
     // The place's side takes half the shots at most, so the other's is sought
     if (search === 0 && i + 1 >= shots >> 1) done = true
     if (!done) continue
-    // The next search, or none
     rounds = 0
     if (search === 0) {
-      // The other side's light comes first only for a place near the hole's direction (ECHO_MOVING_SIDE)
       if (nearLate >= 0 && place >= ECHO_MOVING_SIDE * (behind === 2 ? cone2 : cone1)) break
       search = 1
       turn = Math.PI
       fromA = nearLate >= 0 ? nearA : -1
     } else if (search === 1) {
       if (nearLate >= 0 && (otherLate < 0 || Math.abs(nearLate - otherLate) < ECHO_MOVING_SAME)) {
-        // The other side found no light, or the place's side's: from opposite that
         search = 2
         turn = nearTurn + Math.PI
         fromA = otherLate >= 0 ? otherA : -1
       } else if (nearLate < 0 && otherLate < 0) {
-        // Neither found any: from square to the place's side, either way
         search = 3
         turn = 0.5 * Math.PI
         fromA = -1
@@ -1641,12 +1558,11 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
   return found
 }
 
-// The reference's launches over the sky (movingLegFine): rings of SKY_RINGS polar angles, each of twice as many
-// launches round as its sine gives; Newton's steps from each, at most SKY_ROUNDS, a step of at most SKY_REACH
-// radians, to SKY_LANDED of the distance in the card's steps, then to FINE_LANDED in the fine ones; two images
-// apart by SKY_APART radians of launch are two, and a launch stepped within SKY_HEADED of one found is that one's
-// (7 rings and 0.05 gave the first light of 10 rings and 0.01 at the mirror rows' 35 places within 4e-12 r_s / c, in
-// 0.6 of the time)
+// The reference's launches over the sky (movingLegFine): SKY_RINGS rings of 2 SKY_RINGS sin(polar) launches; from each
+// at most SKY_ROUNDS Newton steps of at most SKY_REACH radians, landing within SKY_LANDED of the distance in the card's
+// steps, then FINE_LANDED in the fine ones. Two images SKY_APART radians of launch apart are two; a launch stepped
+// within SKY_HEADED of one found is that one's. 7 rings and 0.05 give the first light of 10 rings and 0.01 at the
+// mirror rows' 35 places within 4e-12 r_s / c, in 0.6 of the time
 const SKY_RINGS = 7
 const SKY_ROUNDS = 25
 const SKY_REACH = 0.2
@@ -1654,17 +1570,17 @@ const SKY_LANDED = 1e-6
 const FINE_LANDED = 1e-9
 const SKY_APART = 1e-3
 const SKY_HEADED = 0.05
-// The rings a survey may ask the reference for at most (movingLegFine's `rings`), and the turn its march leaves
-// light at, set by movingLegFine for its shots
+// The most `rings` a survey may ask movingLegFine for, and the turn, radians, its march leaves light at, which it sets
+// for its shots
 export const SKY_MOST = 64
 let skyTurns = Math.PI
 const skyHit = new Float64Array(MOVING_HIT.length)
 const skyImages = new Float64Array(3 * SKY_MOST * 2 * SKY_MOST)
 const skyAt = { off: 0, out: 0, late: 0 }
 
-// One shot of the reference from the blast along (dx, dy, dz) to the sphere through the place `to` (the pair from
-// its centre, legPair): false where it lands nowhere or past a right angle from the place, else its miss across the
-// place's direction along e1 and e2 and how late its light gets to the place, into skyAt
+// One shot of the reference from the blast along (dx, dy, dz) to the sphere through the place `to`, taken from the
+// pair's centre (legPair): false where it lands nowhere or past a right angle from the place, else into skyAt its miss
+// along e1 and e2, as a share of the distance, and how late its light gets there
 function skyShot (to: ArrayLike<number>, e1: ArrayLike<number>, e2: ArrayLike<number>, dx: number, dy: number, dz: number, steps: PairSteps) {
   const H = MOVING_HIT
   const dist = Math.hypot(to[0], to[1], to[2])
@@ -1687,12 +1603,11 @@ function skyShot (to: ArrayLike<number>, e1: ArrayLike<number>, e2: ArrayLike<nu
   return true
 }
 
-// Newton's steps from the launch `d` (unit, changed in place) until it lands within `landed` of the place, the
-// slopes by differences: whether it did, the late of its light in skyAt
+// Newton's steps from the launch `d` (unit, changed in place) until it lands within `landed` of the place, its light's
+// late in skyAt; false where it does not, or heads for one of the first `known` images
 function skyNewton (to: ArrayLike<number>, e1: ArrayLike<number>, e2: ArrayLike<number>, d: number[], steps: PairSteps, landed: number, known = 0) {
   const NUDGE = 1e-6
   for (let round = 0; round < SKY_ROUNDS; round++) {
-    // Headed for a launch already found: its image is that one's
     for (let j = 0; j < known; j++) {
       if (Math.hypot(d[0] - skyImages[3 * j], d[1] - skyImages[3 * j + 1], d[2] - skyImages[3 * j + 2]) < SKY_HEADED) return false
     }
@@ -1728,7 +1643,6 @@ function skyNewton (to: ArrayLike<number>, e1: ArrayLike<number>, e2: ArrayLike<
       da *= SKY_REACH / reach
       db *= SKY_REACH / reach
     }
-    // A step that lands nowhere, or misses by half as much again, is halved
     let share = 1
     for (; share > 0.005; share *= 0.5) {
       const tx = d[0] + share * (da * ux + db * wx)
@@ -1749,12 +1663,11 @@ function skyNewton (to: ArrayLike<number>, e1: ArrayLike<number>, e2: ArrayLike<
 }
 
 /**
- * The reference's leg, which shares no line with movingLeg's search (F31: one that started from that search's
- * launch shared its defects, a later image taken for the first): every image of the blast at the place, found by
- * Newton's steps from launches all round the sky in the card's steps, each then found again in steps finer
- * (MOVING_FINE) to a thousand millionth of the distance; how much later than its distance at c the first of them
- * gets there, or ECHO_NONE where none does. `rings` of launches (SKY_MOST at most), and light left once its heading
- * has turned past `turns` radians: half a turn, the card's march, or more for light that goes round a hole (F42).
+ * The reference's leg. It shares no line with movingLeg's search: started from that search's launch it shared its
+ * defects, a later image taken for the first. Every image of the blast at the place is found by Newton's steps from
+ * launches all round the sky in the card's steps, then again in the fine ones (MOVING_FINE); returns how much later
+ * than its distance at c the first gets there, or ECHO_NONE where none does. Light is lost once its heading has turned
+ * past `turns` radians: half a turn as in the card's march, more for light that goes round a hole.
  */
 export function movingLegFine (pair: ArrayLike<number>, toX: number, toY: number, toZ: number, rings = SKY_RINGS, turns = Math.PI) {
   const P = LIGHT_PAIR
@@ -1795,17 +1708,15 @@ export function movingLegFine (pair: ArrayLike<number>, toX: number, toY: number
   return first < 0 ? first : Math.max(first, 0)
 }
 
-// The shape the sheet's table is traced for (echoSheetShape): the holes from the blast as they stood when the
-// star exploded, their sizes, the pair's turn, how slow the light, the spins; the sheet's normal (toward the
-// camera's side: the blast's direction from the camera), how far toward the camera it lies from the blast, and
-// the direction its angles are counted from; the camera from the blast; r0 and the span of the distances; and the
-// pair's clock at the blast (PAIR_CLOCK's numbers)
+// echoSheetShape's layout: the holes from the blast at the explosion, their r_s, the pair's turn, how many times slower
+// the light runs, the spins; the sheet's normal (the blast's direction from the camera), its depth from the blast
+// toward the camera, the axis its angles are counted from; the camera from the blast; r0 and the span of the distances
+// (sheetPlace); PAIR_CLOCK's numbers at the blast
 export const ECHO_SHEET = {
   first: 0, second: 3, sizes: 6, turn: 8, slow: 11, spins: 12, normal: 18, depth: 21, axis: 22, camera: 25, r0: 28, span: 29, clock: 30,
   length: 30 + PAIR_CLOCK.length
 } as const
 
-// A vector of the shape, rounded: its length to a ten-thousandth of itself and its direction to a ten-thousandth
 function roundVector (out: Float64Array, to: number, x: number, y: number, z: number) {
   const length = Math.sqrt(x * x + y * y + z * z)
   const rounded = length > 0 ? roundLength(length) : 0
@@ -1814,44 +1725,38 @@ function roundVector (out: Float64Array, to: number, x: number, y: number, z: nu
   out[to + 2] = length > 0 ? Math.round(z / length * 10000) / 10000 * rounded : 0
 }
 
-// The pair as it stood at the blast, in the camera's frame, while a shape is laid: the holes from the blast, their
-// spins, the turn, and the clock held at the blast
+// The pair at the blast, in the camera's frame: the holes from the blast and their spins, the turn, the clock
 const atBlast = new Float64Array(12)
 const turnBlast = new Float64Array(3)
 const clockBlast = new Float64Array(PAIR_CLOCK.length)
 const holesBlast = new Float64Array(CLOCK_HOLES.length)
 
-// A number of the shape rounded to a ten-thousandth of itself, either sign
 const roundSigned = (x: number) => x === 0 || !Number.isFinite(x) ? x : Math.sign(x) * roundLength(Math.abs(x))
 
 /**
- * The shape of the table a frame's moving pair wants (the frame echoPairFrame and echoMovingFrame laid), into
- * `out` (ECHO_SHEET's places), allocating nothing; and into the frame (its `axis`) the direction the table's
- * angles are counted from, in the camera's frame.
+ * The table's shape a frame's moving pair wants (the frame echoPairFrame and echoMovingFrame laid), into `out`
+ * (ECHO_SHEET), and into the frame's `axis` the direction the table's angles are counted from, in the camera's frame.
+ * Allocates nothing.
  *
- * The shape is laid in the sheet's own frame, which a camera that turns about itself does not turn: z the sheet's
- * normal, the blast's direction from the camera; y the main hole's direction from the blast as it stood when the
- * star exploded, laid into the sheet; x square to both, a quarter turn before it. (Where that hole stands on the
- * line of sight, y is the turn's axis laid into the sheet, and with no turn the camera's right.) The table's
- * angles are counted from x, so the two holes' sides of the sheet, where a texel's shots are many, lie in the
- * middle of the table's halves: counted from the hole's side, those texels across the table's seam, a trace read
- * 3% longer on the card (docs/frame_cost.md). In that frame: the pair taken back from the
- * frame's moment to the blast's, `since` r_s / c of the world's light before (a circle turned back about its axis,
- * or its clock run back), each hole's place from the blast, the turn, the light's pace, the spins and the clock,
- * rounded to a ten-thousandth, so a pair every frame takes back to one place keeps one table however the camera
- * sways, and a frame's table is the same whatever
- * frame came before it; the sheet's depth and the camera's distance rounded so too, the sheet's normal (0, 0, 1)
- * and its axis (1, 0, 0); r0 a quarter of the gap and the distances out to four times the camera's, the sheet's
- * and the gap's together, rounded up to a power of two, as the still pair's (echoTableShape). The rounding moves
- * the light-time read at a grain by 0.0002 r_s / c and the blast's own to the camera by 0.00019, of the table's
- * bar of 0.02 (scripts/laws/echo.mjs). With `exact` nothing is rounded: the pair the reference follows.
+ * - It is laid in the sheet's own frame, which a camera turning about itself does not turn: z the sheet's normal, the
+ *   blast's direction from the camera; y the main hole's direction from the blast at the explosion, laid into the sheet
+ *   (where that hole stands on the line of sight, the turn's axis, and with no turn the camera's right); x a quarter
+ *   turn before y.
+ * - The angles are counted from x, so the two holes' sides of the sheet, where a texel's shots are many, lie in the
+ *   middle of the table's halves: across its seam they make the trace 3% longer (docs/frame_cost.md).
+ * - The pair is taken back from the frame's moment to the blast's, `since` r_s / c of the world's light before, and
+ *   every number rounded to a ten-thousandth, so a table is the same whatever frame came before and however the camera
+ *   sways. The rounding moves the light-time read at a grain by 0.0002 r_s / c and the blast's own to the camera by
+ *   0.00019, the table's bar 0.02 (scripts/laws/echo.mjs).
+ * - The distances run out to four times the camera's, the sheet's and the gap's together, rounded up to a power of two
+ *   as echoTableShape's.
+ * - `exact` rounds nothing: the pair the reference follows.
  */
 export function echoSheetShape (out: Float64Array, frame: Float64Array, depth: number, since: number, exact = false) {
   const F = ECHO_PAIR_FRAME
   const S = ECHO_SHEET
   const clocked = clockOn(frame, F.clock)
   if (clocked) {
-    // The pair's clock taken back to the blast: the holes, their spins and the turn as they stood then
     clockMoved(frame, F.clock, -since, clockBlast, 0)
     clockHoles(frame, F.clock, 0, 0, 0, frame[F.first + 3], frame[F.second + 3], -since, holesBlast)
     for (let c = 0; c < 6; c++) {
@@ -1860,7 +1765,7 @@ export function echoSheetShape (out: Float64Array, frame: Float64Array, depth: n
     }
     clockTurn(clockBlast, 0, turnBlast, 0)
   } else {
-    // A circle: the frame's pair turned back about its own axis
+    // A circle, turned back about its axis
     const rate = Math.sqrt(frame[F.turn] ** 2 + frame[F.turn + 1] ** 2 + frame[F.turn + 2] ** 2)
     const nx = rate > 0 ? frame[F.turn] / rate : 0
     const ny = rate > 0 ? frame[F.turn + 1] / rate : 0
@@ -1884,8 +1789,8 @@ export function echoSheetShape (out: Float64Array, frame: Float64Array, depth: n
   const ox = turnBlast[0]
   const oy = turnBlast[1]
   const oz = turnBlast[2]
-  // The sheet's frame: its normal f, and the first of the main hole's place, the turn's axis, the camera's right
-  // and its down that stands a millionth of itself off the line of sight, laid into the sheet
+  // f, the sheet's normal. Into it is laid the first of the main hole's place, the turn's axis, the camera's right and
+  // its down that stands a millionth of itself off the line of sight
   const fx = frame[F.sheet]
   const fy = frame[F.sheet + 1]
   const fz = frame[F.sheet + 2]
@@ -1908,8 +1813,7 @@ export function echoSheetShape (out: Float64Array, frame: Float64Array, depth: n
       break
     }
   }
-  // That direction is the frame's y, and its x a quarter turn before it (y cross f), which keeps the two holes'
-  // sides of the sheet off the table's seam
+  // That is y; x = y cross f keeps the two holes' sides of the sheet off the table's seam
   const bx = ax
   const by = ay
   const bz = az
@@ -1958,7 +1862,6 @@ export function echoSheetShape (out: Float64Array, frame: Float64Array, depth: n
   out[S.axis] = 1
   out[S.axis + 1] = 0
   out[S.axis + 2] = 0
-  // The camera stands the blast's distance back along the sheet's normal
   out[S.camera] = 0
   out[S.camera + 1] = 0
   out[S.camera + 2] = -(exact ? frame[F.blast + 3] : roundLength(frame[F.blast + 3]))
@@ -1968,7 +1871,6 @@ export function echoSheetShape (out: Float64Array, frame: Float64Array, depth: n
   const reach = 2 ** Math.ceil(Math.log2(4 * (frame[F.blast + 3] + Math.abs(depth) + d1 + d2)))
   out[S.r0] = r0
   out[S.span] = Math.log(1 + reach / r0)
-  // The clock as it stood at the blast, in the sheet's frame: none for a circle; rounded as the rest
   const C = PAIR_CLOCK
   if (!clocked) out.fill(0, S.clock, S.clock + C.length)
   else {
@@ -1984,8 +1886,8 @@ export function echoSheetShape (out: Float64Array, frame: Float64Array, depth: n
 }
 
 /**
- * A place of the camera's frame as the sheet's table has it (the frame echoSheetShape laid its axis into): from
- * the blast, along the sheet's axis, across it and along its normal, into `out`.
+ * (x, y, z) of the camera's frame from the blast, in the sheet's (along its axis, across it, along its normal), into
+ * `out`; echoSheetShape must have laid the frame's axis.
  */
 export function sheetRel (out: Float64Array | number[], frame: ArrayLike<number>, x: number, y: number, z: number) {
   const F = ECHO_PAIR_FRAME
@@ -2004,7 +1906,7 @@ export function sheetRel (out: Float64Array | number[], frame: ArrayLike<number>
   return out
 }
 
-/** The pair a sheet's shape holds, as light meets it (LIGHT_PAIR), the blast at the origin, into `out`. */
+/** A sheet's shape as a LIGHT_PAIR, the blast at the origin. */
 export function sheetPair (out: Float64Array, shape: ArrayLike<number>) {
   const P = LIGHT_PAIR
   const S = ECHO_SHEET
@@ -2023,7 +1925,7 @@ export function sheetPair (out: Float64Array, shape: ArrayLike<number>) {
   return out
 }
 
-/** The place of the sheet's table at `column` angles and `row` distances, from the blast, into `out`. */
+/** Where a texel of the sheet's table stands from the blast, in the shape's frame, into `out`. */
 export function sheetPlace (out: Float64Array | number[], shape: ArrayLike<number>, column: number, row: number) {
   const S = ECHO_SHEET
   const angle = 2 * Math.PI * column / ECHO_SHEET_ANGLES
@@ -2043,7 +1945,6 @@ export function sheetPlace (out: Float64Array | number[], shape: ArrayLike<numbe
 }
 
 const shapePair = new Float64Array(LIGHT_PAIR.length)
-// The steps of the frame's one shot to the camera (sheetHere)
 const HERE_STEPS: PairSteps = { step: 0.5 * ECHO_LEG_STEP, steps: 400 }
 const texelAt = new Float64Array(3)
 
@@ -2055,9 +1956,9 @@ export function sheetTexel (shape: ArrayLike<number>, column: number, row: numbe
 }
 
 /**
- * How much later than its distance at c the blast's own light reaches the camera through the pair a sheet's
- * shape holds: the frame's one shot, worked out when the shape changes, in steps half the card's and aimed to a
- * millionth, allocating nothing.
+ * How much later than its distance at c the blast's own light reaches the camera through the pair of a sheet's shape: a
+ * frame's one shot, taken only when the shape changes, its steps half the card's and its aim a millionth. Allocates
+ * nothing.
  */
 export function sheetHere (shape: ArrayLike<number>) {
   const S = ECHO_SHEET
@@ -2065,7 +1966,7 @@ export function sheetHere (shape: ArrayLike<number>) {
   return movingLeg(shapePair, shape[S.camera], shape[S.camera + 1], shape[S.camera + 2], HERE_STEPS, 60, 1e-6)
 }
 
-// The metric at the camera, the camera's space and the two matrices its root is found with
+// Scratch: the metric at the camera, and the two matrices of Denman and Beavers' root with their inverses
 const metric = new Float64Array(10)
 const rootY = new Float64Array(9)
 const rootZ = new Float64Array(9)
@@ -2073,7 +1974,6 @@ const inverseY = new Float64Array(9)
 const inverseZ = new Float64Array(9)
 const framePair = new Float64Array(LIGHT_PAIR.length)
 
-// The inverse of the 3 x 3 `a`, by rows, into `out`
 function inverse3 (a: Float64Array, out: Float64Array) {
   const c0 = a[4] * a[8] - a[5] * a[7]
   const c1 = a[5] * a[6] - a[3] * a[8]
@@ -2090,7 +1990,7 @@ function inverse3 (a: Float64Array, out: Float64Array) {
   out[8] = (a[0] * a[4] - a[1] * a[3]) * whole
 }
 
-/** The pair of a frame as light meets it (LIGHT_PAIR), in the camera's frame at the frame's moment, into `out`. */
+/** A frame's pair as a LIGHT_PAIR, in the camera's frame at the frame's moment. */
 export function frameLightPair (out: Float64Array, frame: ArrayLike<number>) {
   const F = ECHO_PAIR_FRAME
   const P = LIGHT_PAIR
@@ -2110,16 +2010,16 @@ export function frameLightPair (out: Float64Array, frame: ArrayLike<number>) {
 }
 
 /**
- * What a moving or spinning pair adds to the frame echoPairFrame laid, into `frame`, allocating nothing: the
- * pair's turn (its axis times its rate, radians per r_s / c of the world's light, in the camera's frame), how
- * many times slower than the world's the blast's light runs, each hole's spin (chi along its axis), and `here`,
- * how much later than its distance at c the blast's own light reaches the camera (sheetHere). The camera's own
- * frame is then the moving pair's: it stands still in the coordinates, and its space is the metric's on its rest
- * space, h + B B^T / L with B the shift and L the lapse squared, as the pair stands at the camera's moment, the
- * blast's light-time after the frame's; the frame's look is that space's inverse root, which takes a direction
- * the camera sees to the velocity light arrives along (found by Denman and Beavers' iteration). `clock` is the
- * pair's clock at the frame (pair_clock.ts), none for a circle: held to the frame's own pair while the two are
- * apart, its gap and line the frame's and its closing what reaches the merger the scene's puts.
+ * What a moving or spinning pair adds to the frame echoPairFrame laid, into `frame`, allocating nothing.
+ *
+ * - `turn` is the axis times the rate, radians per r_s / c of the world's light, in the camera's frame; `slow` how many
+ *   times slower than the world's the blast's light runs; a spin chi along its axis; `here` sheetHere's.
+ * - `look` becomes the moving pair's. The camera stands still in the coordinates, its space the metric's on its rest
+ *   space, h + B B^T / L (B the shift, L the lapse squared), the pair as it stands at the camera's moment, the blast's
+ *   light-time after the frame's. `look` is that space's inverse root (Denman and Beavers' iteration): it takes a
+ *   direction the camera sees to the velocity light arrives along.
+ * - `clock` (pair_clock.ts), none for a circle, is held to the frame's own pair while the two are apart: its gap and
+ *   line the frame's, its closing what reaches the merger at the scene's moment.
  */
 export function echoMovingFrame (frame: Float64Array, turnX: number, turnY: number, turnZ: number, slow: number,
   firstSpinX: number, firstSpinY: number, firstSpinZ: number, secondSpinX: number, secondSpinY: number, secondSpinZ: number, here: number,
@@ -2128,8 +2028,6 @@ export function echoMovingFrame (frame: Float64Array, turnX: number, turnY: numb
   const C = PAIR_CLOCK
   if (clock) {
     for (let c = 0; c < C.length; c++) frame[F.clock + c] = clock[c]
-    // The clock held to the frame's own pair while the two are apart: its gap and line the frame's, its merger
-    // where the scene's closing puts it
     const merger = clockMerger(frame, F.clock)
     const ax = frame[F.second] - frame[F.first]
     const ay = frame[F.second + 1] - frame[F.first + 1]
@@ -2137,7 +2035,7 @@ export function echoMovingFrame (frame: Float64Array, turnX: number, turnY: numb
     const gap = Math.sqrt(ax * ax + ay * ay + az * az)
     if (clockOn(frame, F.clock) && merger > 0 && gap > 0) {
       frame[F.clock + C.gap] = gap
-      // The closing's rate that takes the frame's gap to the merging gap by then, at the closing's top speed
+      // closingSpan solved for the closing that takes the frame's gap to the merging gap in the time left
       const meet = frame[F.clock + C.meet]
       const room = merger - (gap - meet) / frame[F.clock + C.top]
       if (frame[F.clock + C.closing] > 0 && Number.isFinite(merger) && gap > meet && room > 0) {
@@ -2188,18 +2086,17 @@ const tracedShape = new Float64Array(ECHO_SHEET.length)
 const tracedPair = new Float64Array(LIGHT_PAIR.length)
 const tracedHit = new Float64Array(MOVING_HIT.length)
 const tracedLook = new Float64Array(3)
-// The shape the camera's own light was last found for, and that light: a frame's grains share it
+// The shape tracedHere was found for: a frame's grains share that light
 const tracedHereShape = new Float64Array(ECHO_SHEET.length).fill(NaN)
 let tracedHere = ECHO_NONE
 const tracedRel = new Float64Array(3)
 
 /**
- * The reference echoMovingGrain is held to: the grain the camera's ray along `look` meets round a moving or
- * spinning pair (the frame echoPairFrame and echoMovingFrame laid), the blast `since` r_s / c of the world's
- * light before the frame, the sheet `depth` toward the camera: the ray followed back in steps forty times finer
- * through the pair where it stands at each moment, and the blast's light shot to the grain and to the camera
- * through the pair as it stood at the blast, unrounded, to a hundred millionth of the distance: [its place x, y,
- * z, its distance from the blast, tau], or null where none is seen.
+ * The reference echoMovingGrain is held to: the grain the camera's ray along `look` meets round the pair of a frame
+ * (echoPairFrame and echoMovingFrame laid it), the blast `since` r_s / c of the world's light before it, the sheet
+ * `depth` toward the camera. The ray is followed back through the pair where it stands at each moment, in steps forty
+ * times finer than the card's; the blast's light to the grain and to the camera is movingLegFine's, through the pair at
+ * the blast, unrounded. [x, y, z, distance from the blast, tau], or null where none is seen.
  */
 export function echoMovingTraced (frame: Float64Array, look: readonly number[], depth: number, since: number) {
   const F = ECHO_PAIR_FRAME
@@ -2235,9 +2132,8 @@ export function echoMovingTraced (frame: Float64Array, look: readonly number[], 
 }
 
 /**
- * Where a place `rel` from the blast, on the sheet, falls in the sheet's table: its column of angles, which may
- * run past either end of the turn, and its row of distances, into `out` (sheetPlace's inverse, echoSheetAt's own
- * reading).
+ * sheetPlace's inverse, as echoSheetAt reads the table: the column of angles, below 0 for half the turn, and the row of
+ * distances of a place on the sheet, `rel` from the blast, into `out`.
  */
 export function sheetCell (out: Float64Array | number[], shape: ArrayLike<number>, relX: number, relY: number, relZ: number) {
   const S = ECHO_SHEET
@@ -2258,26 +2154,23 @@ export function sheetCell (out: Float64Array | number[], shape: ArrayLike<number
   return out
 }
 
-// The pair's field of step_pair.ts, step_pair_kerr.ts and step_pair_boost.ts as the composite and the table's pass
-// take it, GLSL ES 1.00: a loop there runs to a count the compiler is told, so the holes' loops, which the step runs
-// to a count it is not told (a cold compile's cut, docs/step_cost.md), run to 2. Light takes a hole's place at a
-// moment and the parts the step's pull is made of (pairOwn, pairHeld, pairKerr, pairBoosted and theirs)
+// The pair's field of step_pair.ts, step_pair_kerr.ts and step_pair_boost.ts for the composite and the table's pass.
+// GLSL ES 1.00 wants a loop's count known to the compiler, so the holes' loops, which the step runs to a count it is
+// not told (a cold compile's cut, docs/step_cost.md), run to 2
 const PAIR_LIGHT_GLSL = `${TURN_GLSL}
 
 ${[PAIR_HOLE_GLSL, PAIR_KERR_GLSL.trimEnd(), PAIR_BOOST_GLSL.trimEnd(), PAIR_PULL_GLSL].join('\n\n').split('k < two;').join('k < 2;')}`
 
 const SHEET_SIZE = `vec2(${ECHO_SHEET_ANGLES.toFixed(1)}, ${ECHO_TABLE_RADII.toFixed(1)})`
 
-// Light's own pull and clock in that field, written for light alone: the step's pairPull with its pace (pairPace),
-// and pairSpun with pairSpunPace where a hole spins, at c 1 and in light's limit, where the body's own c^2 leaves
-// the root of its clock and no other term does. One function hands back both, so the metric where the light
-// stands is worked out once a stage and not a second time for the clock (the step's two asked one after the
-// other cost the composite a tenth more and the sheet's table an eighth to a fifth, docs/frame_cost.md, "The
-// composite"). A second text of the metric's geodesic: scripts/mirrors/rows.mjs holds each to the step's own,
-// asked at ECHO_LIGHT_LIMIT v and taken over its square ("lightPull" and "lightSpun")
+// The step's pairPull with pairPace, and pairSpun with pairSpunPace where a hole spins, written again for light at c 1,
+// the body's c^2 out of the clock's root. One function hands back both, so a stage lays the metric once: the step's two
+// asked in turn cost the composite a tenth more and the sheet's table an eighth to a fifth (docs/frame_cost.md, "The
+// composite"). Twin: the step's own text, to which scripts/mirrors/rows.mjs holds each, asked at ECHO_LIGHT_LIMIT v and
+// taken over its square ("lightPull" and "lightSpun")
 export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by its affine parameter where L = -g_00 is "lapseSq", the shift "shift"
-  // and "stretched" its v h v, c 1: g u u = 0 solved, L T^2 - 2 T (B . v) - v h v = 0, pairTime's root with the
-  // body's own c^2 gone, in the same two forms and held where they are
+  // and "stretched" v h v, c 1: the root of L T^2 - 2 T (B . v) - v h v = 0, in pairTime's two forms and held where
+  // they are
   float lightTime (float lapseSq, vec3 shift, vec3 velocity, float stretched) {
     float along = dot(shift, velocity);
     if (along > 0.0) {
@@ -2287,8 +2180,8 @@ export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by it
     return stretched / max(sqrt(max(along * along + lapseSq * stretched, 0.0)) - along, ${(0.000001 / ECHO_LIGHT_LIMIT).toExponential(4)});
   }
 
-  // pairKerr's field of one hole for light, the same terms with each distance's inverse taken once and multiplied
-  // (four divisions where pairKerr's text writes some twenty: a division is the card's slowest arithmetic, F30)
+  // pairKerr's field of one hole, each distance's inverse taken once and multiplied: four divisions where pairKerr's
+  // text writes some twenty, a division the card's slowest arithmetic
   void lightKerr (vec3 from, float size, float least, vec3 spin, out vec3 n, out float r, out vec3 kerr, out vec3 m, out vec3 lapse,
     out vec4 parts, out vec4 byR, out vec4 byJ) {
     float placed = max(length(from), 0.000001);
@@ -2345,9 +2238,9 @@ export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by it
     return n * (-shared * inRSq + across * 2.0 * k * inR3) - (otherN - k * n) * (across * inverseSq * inR) + (line - 3.0 * dot(line, n) * n) * (sign * across * inR3);
   }
 
-  // pairShared's L_I for light, c 1, each distance's inverse taken once; "apart" the main hole less the second and
-  // "parting" its rate, the second's velocity less the main hole's: the places' and the speeds' differences, or the
-  // line as the two stood where the light hears each hole from its retarded moment (F25)
+  // pairShared's L_I at c 1, each distance's inverse taken once. "apart" is the main hole less the second, "parting"
+  // the second's velocity less the main hole's; where the light hears a hole from its retarded moment, both are as the
+  // two stood then
   float lightShared (vec3 at, vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstFall, vec3 secondFall, vec3 firstJerk,
     vec3 secondJerk, vec4 sizes, vec2 held, vec3 heldGrad1, vec3 heldGrad2, vec2 heldRates, vec3 apart, vec3 parting, out vec3 gradient, out float rate) {
     vec3 d1 = at - first;
@@ -2377,14 +2270,11 @@ export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by it
       0.5 * (sizes.x * dot(n1, firstFall) + sizes.y * dot(n2, secondFall));
   }
 
-  // pairBoosted's light, c 1 and no rest, into "pull", with its clock, dt / dl, returned: the same terms in the same
-  // order, each hole laid once (lightHole, Kerr's field and the boost) and kept for both of its parts, where the
-  // step's loops lay it a second time to hold its temporaries down; the composite's march holds them (F30). Its
-  // own texts of the hole, Kerr's field, what the holes share and the space's solve take each inverse once. "apart"
-  // and "parting" the line between the holes and its rate, as lightShared takes them. The clock is the root read off
-  // the velocity, but where none runs forward (-g_00 below 0 and B . v above 0) the one the light carries, "carried",
-  // where that is above 0; its rate by the light's parameter into "carriedRate" (the march's lightAt says why: F25 at
-  // Light Crossing 3, 14.12.2026)
+  // pairBoosted at c 1 and no rest, into "pull"; returns the clock, dt / dl. The terms stand in its order, but each
+  // hole is laid once (lightHole) and kept for both its parts: the step's loops lay it twice to hold their temporaries
+  // down, and the composite's march has room for them. "apart" and "parting" are lightShared's. The clock is the root
+  // read off the velocity; where none runs forward (-g_00 below 0 and B . v above 0) it is "carried", if that is above
+  // 0. Its rate by the light's parameter goes into "carriedRate" (lightAt says why)
   float lightBoosted (vec3 at, vec3 velocity, vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstFall, vec3 secondFall,
     vec3 firstJerk, vec3 secondJerk, vec3 firstSpin, vec3 secondSpin, vec4 sizes, vec3 apart, vec3 parting, float carried, out vec3 pull,
     out float carriedRate) {
@@ -2425,7 +2315,7 @@ export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by it
     q += pairHoleSymbols(U, boost1, rate1, kappas1, drift1, n1, r1, kerr1, m1, lapse1, parts1, byR1, byJ1, norm, leans1, on1);
     q += pairHoleSymbols(U, boost2, rate2, kappas2, drift2, n2, r2, kerr2, m2, lapse2, parts2, byR2, byJ2, norm, leans2, on2);
     q -= leans1 * on2 + leans2 * on1;
-    // pairSolve's h^-1 on the shift and on Q, by the cross products and the determinant's inverse once
+    // pairSolve's h^-1 on the shift and on Q, the determinant's inverse taken once
     vec3 cx = cross(hy, hz);
     vec3 cy = cross(hz, hx);
     vec3 cz = cross(hx, hy);
@@ -2436,10 +2326,9 @@ export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by it
     return time;
   }
 
-  // Light's acceleration by its affine parameter between two holes, into "pull", and its clock, dt / dl, returned:
-  // where a hole moves pairBoosted's in light's limit, c 1 and no rest; where neither does the static metric's
-  // geodesic, pairPull's -h^-1 Q at c 1 with lightTime's dt / dl, and that dt / dl in place of pairPace. "at" where
-  // the light stands and "velocity" its dx / dl; the holes as pairPull takes them
+  // Light's acceleration by its affine parameter between two holes, into "pull"; returns its clock, dt / dl. Where
+  // neither hole moves it is the static metric's geodesic, pairPull's -h^-1 Q at c 1, with lightTime's dt / dl in place
+  // of pairPace. "velocity" is dx / dl; the holes as pairPull takes them
   float lightPull (vec3 at, vec3 velocity, vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstFall, vec3 secondFall,
     vec3 firstJerk, vec3 secondJerk, vec4 sizes, out vec3 pull) {
     if (dot(firstSpeed, firstSpeed) + dot(secondSpeed, secondSpeed) + dot(firstFall, firstFall) + dot(secondFall, secondFall) > 0.0) {
@@ -2464,7 +2353,6 @@ export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by it
     float k = dot(n1, n2);
     float inverseSq = 1.0 / (r1 * r1) + 1.0 / (r2 * r2);
     vec3 line = -apart / gap;
-    // The lapse squared and its gradient where the light stands
     float lapseSq = f1 * f2 + shared * (1.0 / r1 + 1.0 / r2) - across * (k * inverseSq + dot(line, n1) / (r1 * r1) - dot(line, n2) / (r2 * r2));
     vec3 gradient = pairOwn(n1, n2, r1, sizes.x, f2, shared, across, k, inverseSq, line, -1.0) + pairOwn(n2, n1, r2, sizes.y, f1, shared, across, k, inverseSq,
       line, 1.0);
@@ -2481,8 +2369,7 @@ export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by it
     return time;
   }
 
-  // The same where a hole spins, "firstSpin" and "secondSpin" chi along each one's axis: pairBoosted's in light's
-  // limit, each hole's own field Kerr's
+  // The same where a hole spins, "firstSpin" and "secondSpin" chi along each one's axis
   float lightSpun (vec3 at, vec3 velocity, vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstFall, vec3 secondFall,
     vec3 firstJerk, vec3 secondJerk, vec3 firstSpin, vec3 secondSpin, vec4 sizes, out vec3 pull) {
     float unused;
@@ -2490,34 +2377,30 @@ export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by it
       first - second, secondSpeed - firstSpeed, 0.0, pull, unused);
   }`
 
-// The moving pair's light, its march's loop `most` times the card's steps at most: past 1 the march is handed its
-// steps (the sheet table's pass where a hole outruns the light, F26), at 1 it takes the card's
+// The moving pair's light, its march's loop `most` times the card's steps at most: at 1 it takes the card's, past 1 it
+// is handed its steps (the sheet table's pass where a hole outruns the light)
 const echoMovingGlsl = (most: number) => `${ECHO_MOVING_PULL_GLSL}
 
 ${echoMovingMarchGlsl(most)}`
 
-// The pair's light up to its march: the pull, the holes where they stand, the moment each is heard at, which the
-// march and the blast's light front (ECHO_FRONT) share
+// What the march and the blast's light front (ECHO_FRONT) share
 const ECHO_MOVING_PULL_GLSL = `${PAIR_LIGHT_GLSL}
 
 ${LIGHT_PULL_GLSL}
 
 ${PAIR_CLOCK_GLSL}
 
-  // Whether light "off" from the pair's centre, heading outward from it ("outward", at least 0) and away from the
-  // sheet's plane at the sine "away" of its slope, can no longer be turned back to the plane by holes of r_s summing
-  // to "sizes" within "reach" of the centre, the faster running at "swift" of light (leavesPair's, LEAVES_REACH)
+  // leavesPair's twin
   bool echoLeavesPair (float off, float outward, float away, float reach, float swift, float sizes) {
     if (outward < 0.0 || away <= 0.0 || swift >= ${LEAVES_SWIFT.toFixed(2)} || off < ${LEAVES_REACH.toFixed(1)} * reach) return false;
     float room = off - 2.0 * reach;
     return away > ${(LEAVES_PULL * 0.5 * Math.PI).toFixed(6)} * (1.0 + swift) / (1.0 - swift) * sizes * off / (room * room);
   }
 
-  // The pair "after" its own moment: the holes at "first" and "second" then turned about "centre" by "turned" (the
-  // axis, and the rate in .w), sizes.xy their r_s and sizes.zw the nearest a distance from each is taken, its
-  // horizon met, each one's spin chi along its axis; or, where its clock moves it as a circle would not, the holes
-  // its clock lays (pair_clock.ts), the sizes.xy theirs before they merge. Each hole's place, velocity,
-  // acceleration, that one's rate and spin, and their sizes and nearest distances into "held"
+  // The pair "after" its own moment, out: each hole's place, velocity, acceleration, that one's rate and spin (chi
+  // along its axis), and into "held" the holes' "sizes" then: .xy their r_s, .zw the nearest a distance from each is
+  // taken, its horizon met. The holes at "first" and "second" turn about "centre" by "turned" (the axis, the rate in
+  // .w), or stand where the pair's clock lays them (pair_clock.ts), sizes.xy then theirs before they merge
   void echoMovingHoles (float after, vec3 first, vec3 second, vec3 centre, vec4 sizes, vec4 turned, vec3 firstSpin, vec3 secondSpin,
     ${clockParams()}, out vec3 at1, out vec3 at2, out vec3 speed1, out vec3 speed2, out vec3 fall1, out vec3 fall2, out vec3 jerk1, out vec3 jerk2,
     out vec3 spin1, out vec3 spin2, out vec4 held) {
@@ -2536,9 +2419,9 @@ ${PAIR_CLOCK_GLSL}
     held = sizes;
   }
 
-  // How many times faster than the light's own pair-time, "paced" by its affine parameter, the moment a hole is heard
-  // at runs along light at dx / dl = v (swingOf's): "share" of its retarded moment, "slope" that share's slope along
-  // the distance times the delay, "from" the place from the hole where it stood then and "speed" its velocity then
+  // swingOf's twin for one hole: "paced" the light's pair-time by its affine parameter, "share" the hole's share of its
+  // retarded moment, "slope" that share's slope along the distance times the delay, "from" the place from the hole at
+  // that moment, "speed" its velocity then
   float echoSwing (float share, float slope, vec3 from, vec3 speed, vec3 v, float paced) {
     if (share <= 0.0) return 1.0;
     float inFar = 1.0 / max(length(from), 0.000001);
@@ -2547,9 +2430,8 @@ ${PAIR_CLOCK_GLSL}
     return max(abs(rate) / max(abs(paced), 1.0e-12), 0.000001);
   }
 
-  // How far by its affine parameter light "near" a hole that turns a radian in "turns" of the world's time, leaving it
-  // at "rate", may step before it stands RETARDED_PAST of an edge's radius past the nearer edge of the hole's join it
-  // heads for (edgeOf's); 1.0e30 where it heads for none
+  // edgeOf's twin for one hole: "near" the distance from it, "turns" the world's time it turns a radian in, "rate" the
+  // light's leaving it; 1.0e30 where it heads for no edge
   float echoEdge (float near, float turns, float rate) {
     float most = 1.0e30;
     for (int k = 0; k < 2; k++) {
@@ -2560,22 +2442,16 @@ ${PAIR_CLOCK_GLSL}
     return most;
   }
 
-  // Light in the field of a pair that moves or spins (blast_echo_moving.ts): the pull on light at x moving at v
-  // by its affine parameter, with it where "sense" is 1 and against it where it is -1, and its clock, dt / dl,
-  // returned; -1 at a horizon. The pair stands "after" its own moment, as echoMovingHoles lays it. The pull and the
-  // clock are light's own (lightPull, lightBoosted where a hole spins or is heard from its retarded moment); "near"
-  // is the distance from each hole, "held" the holes' sizes and nearest distances, "run" how fast each runs and how
-  // far it stands from the centre, and "turning" the least time either takes to turn its velocity by a radian,
-  // |v| / |w|, over the swing of the moment it is heard at, the light "slow" times slower than the world's.
-  // Past RETARDED_FROM of c / Omega from a hole the light hears it from its retarded moment (F25, hearAt's): Newton's
-  // steps on the delay from the place's distance from the centre and a step on the hole's circle, a lay of the pair each,
-  // then the pair laid at the moment taken, the hole carried on from there at its velocity then, its acceleration
-  // and that one's rate faded by 1 - share^2, its spin then; the line between the two as they stood at the first
-  // heard hole's moment; "edge", how far by its parameter the light may step before it stands RETARDED_PAST of an
-  // edge's radius past the nearer edge of a turning hole's join it heads for (edgeOf's). Round a pair that moves or
-  // spins the clock's rate by the light's parameter goes into "carriedRate", and where no root runs forward the clock
-  // is "carried", the one the light carries (lightAt of the march's twin says why); round a still pair that does not
-  // spin the rate is 0
+  // The pull on light at x moving at v by its affine parameter, with it where "sense" is 1 and against it where -1;
+  // returns its clock, dt / dl, -1 at a horizon. Twin: lightAt with hearAt, swingOf and edgeOf.
+  // - The pair stands "after" its own moment (echoMovingHoles), the light "slow" times slower than the world's.
+  // - "near": the distance from each hole; "held": the holes' sizes and nearest distances; "run": their speeds, then
+  //   their distances from the centre.
+  // - "turning": the least pair-time a hole takes to turn its velocity by a radian, |v| / |w| times its lever, over the
+  //   swing of the moment it is heard at.
+  // - "edge": how far by its parameter the light may step before it stands RETARDED_PAST past an edge it heads for.
+  // - "carriedRate": the clock's rate by the light's parameter, 0 round a still pair that does not spin; "carried": the
+  //   clock where no root runs forward (lightAt says why).
   float echoMovingPull (vec3 x, vec3 v, float after, float sense, float slow, vec3 first, vec3 second, vec3 centre, vec4 sizes, vec4 turned,
     vec3 firstSpin, vec3 secondSpin, ${clockParams()}, float carried, out vec3 pull, out vec2 near, out vec4 held, out vec4 run, out float turning,
     out float edge, out float carriedRate) {
@@ -2599,12 +2475,12 @@ ${PAIR_CLOCK_GLSL}
     float fell2 = dot(fall2, fall2);
     vec2 turns = vec2(run.x > 0.0 && fell1 > 0.0 ? run.x * inversesqrt(fell1) : 1.0e30,
       held.y > 0.0 && run.y > 0.0 && fell2 > 0.0 ? run.y * inversesqrt(fell2) : 1.0e30);
-    // Each hole's lever past ECHO_MOVING_SWEEP of its circle (echoLever)
+    // echoLever of each hole
     vec2 lever = max(near / max(${ECHO_MOVING_SWEEP.toFixed(1)} * run.zw, vec2(0.000001)), vec2(1.0));
     turning = min(turns.x * lever.x, turns.y * lever.y);
     edge = 1.0e30;
     if (near.x <= held.z || near.y <= held.w) return -1.0;
-    // Each hole's share of its retarded moment, by its turn's rate times its distance
+    // retardedShare of each hole
     vec2 reached = clamp((near / turns - ${RETARDED_FROM.toFixed(4)}) * ${(1 / (RETARDED_TO - RETARDED_FROM)).toFixed(4)}, 0.0, 1.0);
     vec2 share = reached * reached * (3.0 - 2.0 * reached);
     vec3 apart = at1 - at2;
@@ -2613,11 +2489,10 @@ ${PAIR_CLOCK_GLSL}
     vec3 from2 = x - at2;
     vec3 then1 = speed1;
     vec3 then2 = speed2;
-    // The rate the light leaves each hole at where it stands, and the hole's run along the line between them, for "edge"
+    // For "edge", by hole: the rate the light leaves it at, and the hole's own speed along the line to the light
     vec2 leaving = vec2(dot(from1, v), dot(from2, v)) / near;
     vec2 trailing = vec2(dot(from1, speed1), dot(from2, speed2)) / near;
-    // Newton's start, the place's distance from the centre, then a step of Newton's on each hole's circle as it
-    // turns now, its place from the centre turned back by the delay over turns, no lay
+    // Newton's start and its step on each hole's circle, no lay of the pair (RETARDED_FROM's comment)
     float centred = length(x - centre);
     vec2 cosine = cos(centred / turns);
     vec2 sine = sin(centred / turns);
@@ -2696,7 +2571,7 @@ ${PAIR_CLOCK_GLSL}
       ticking = lightPull(x, sense * v, at1, at2, speed1, speed2, fall1, fall2, jerk1, jerk2, held, pull);
     }
     if (heard) {
-      // The moment heard runs along the light at its swing (echoSwing): the share's slope times the delay
+      // The share's slope along the distance, times the delay
       vec2 slope = 6.0 * reached * (1.0 - reached) * ${(1 / (RETARDED_TO - RETARDED_FROM)).toFixed(4)} / turns * delay;
       float paced = sense * slow * ticking;
       turning = min(turns.x * lever.x / echoSwing(share.x, slope.x, from1, then1, v, paced), turns.y * lever.y / echoSwing(share.y, slope.y, from2, then2, v, paced));
@@ -2707,19 +2582,18 @@ ${PAIR_CLOCK_GLSL}
     return ticking;
   }`
 
-// The march of the pair's light, its loop `most` times the card's steps at most
 const echoMovingMarchGlsl = (most: number) => `  // Light followed from x0 moving at v0 through that pair, which stands t0 after its moment as the light sets
-  // out and turns on "slow" times as far as the light's own time runs, until it crosses the plane dot(x, way) =
-  // level from below, or, with way 0, the sphere |x| = level round the origin outward: 1 where it does, with its
-  // place, its velocity, its light-time and light's clock there; -1 or -2 where the first hole or the second
-  // takes it, or it is lost within 1.5 r_s of one, or, toward the sphere, its heading has turned past half a
-  // turn; 0 where it is lost elsewhere. The still pair's march (echoMarch) with the pair's time one more number
-  // a step carries, each of its four stages laying the pair where it stands then; the stages are rounds of one
-  // loop, so the pull is written out once. A step near a hole that outruns the light is held to the hole's speed,
-  // where the hole stands as the step starts; a hole that is none, the second once the two are one, holds none.
-  // A step's pair-time is held to its share of a radian's turn of each hole as the light hears it (ECHO_MOVING_TURN,
-  // over echoSwing's swing), crosses no edge of a hole's join (RETARDED_PAST) and stops short of the
-  // merger, clockY.w, until it stands at it, as movingMarch's
+  // out and turns on "slow" times as far as the light's own time runs, until it crosses the plane dot(x, way) = level
+  // from below, or, with way 0, the sphere |x| = level round the origin outward. Returns 1 where it crosses, with its
+  // place, velocity, light-time and light's clock there; -1 or -2 where the first hole or the second takes it, or it is
+  // lost within 1.5 r_s of one, or, toward the sphere, its heading has turned past half a turn; 0 where it is lost
+  // elsewhere. Twin: movingMarch.
+  // - echoMarch with the pair's time one more number a step carries, each of its four stages laying the pair where it
+  //   stands then; the stages are rounds of one loop, so the pull is written out once.
+  // - A step near a hole that outruns the light is held to the hole's speed, where the hole stands as the step starts
+  //   (the second hole, once the two are one, holds none); its pair-time to a share of a radian's turn of each hole as
+  //   the light hears it (ECHO_MOVING_TURN, over echoSwing's swing). It crosses no edge of a hole's join
+  //   (RETARDED_PAST) and stops short of the merger, clockY.w, until it stands at it.
   float echoMovingMarch (vec3 x0, vec3 v0, float t0, float sense, vec3 way, float level, float share, ${most > 1 ? 'float steps, ' : ''}vec3 first, vec3 second, vec3 centre,
     vec4 sizes, vec4 turned, float slow, vec3 firstSpin, vec3 secondSpin, ${clockParams()}, out vec3 place, out vec3 heading, out float time,
     out float clock) {
@@ -2743,8 +2617,8 @@ const echoMovingMarchGlsl = (most: number) => `  // Light followed from x0 movin
     float close2 = 1.0e30;
     float gap = (round ? length(at) : dot(at, way)) - level;
     float h = 0.0;
-    // Light's clock where the step starts, and the mean of its two middle stages'; the clock it carries where the
-    // step starts and where a stage stands, and the sum of its rates (movingMarch's)
+    // Light's clock where the step starts, and the mean of its two middle stages'; the clock carried where the step
+    // starts and where a stage stands, and the sum of its rates
     float begun = 0.0;
     float middle = 0.0;
     float carried = 0.0;
@@ -2769,8 +2643,6 @@ ${most > 1 ? '      if (float(i) >= 4.0 * steps) break;\n' : ''}      vec3 pull;
       if (stage == 0) {
         float speed = length(going);
         if (!round && gap < 0.0) {
-          // Light headed off the plane past what the pair can bend it back by is lost there, as the loop's end
-          // hands it back
           vec3 off = at - centre;
           bool second = held.y > 0.0;
           if (echoLeavesPair(length(off), dot(off, going), -dot(going, way) / speed, max(run.z, second ? run.w : 0.0),
@@ -2815,7 +2687,6 @@ ${most > 1 ? '      if (float(i) >= 4.0 * steps) break;\n' : ''}      vec3 pull;
         vec3 nextGoing = going + h / 6.0 * (sumGoing + pull);
         float next = (round ? length(nextAt) : dot(nextAt, way)) - level;
         if (round) {
-          // How far the heading has turned, whichever way
           bent += atan(length(cross(going, nextGoing)), dot(going, nextGoing));
           if (bent > ${Math.PI}) {
             place = nextAt;
@@ -2867,8 +2738,8 @@ ${most > 1 ? '      if (float(i) >= 4.0 * steps) break;\n' : ''}      vec3 pull;
 
 export const ECHO_MOVING_GLSL = echoMovingGlsl(1)
 
-// The sheet table's search, and where a hole outruns the light (`outrun`, F26) the sky's before it, every march
-// taking the card's steps times the outrun, ECHO_OUTRUN_MOST times at most
+// The sheet table's search; with `outrun` the sky's before it, every march then taking the card's steps times the
+// outrun, ECHO_OUTRUN_MOST times at most
 const echoMovingLegGlsl = (outrun: boolean) => `  // The half angle of the cone a still hole alone takes of light sent from "far" from it, its r_s "size": its
   // photon sphere's rays as the sender sees them, a right angle from within the photon sphere
   float echoMovingCone (float size, float far) {
@@ -2876,12 +2747,12 @@ const echoMovingLegGlsl = (outrun: boolean) => `  // The half angle of the cone 
     return u < ${1 / PHOTON_SPHERE} ? asin(min(${CRITICAL_IMPACT} * u * sqrt(1.0 - u), 1.0)) : ${0.5 * Math.PI};
   }
 
-  // The frame the shots to the place "to" are aimed in: x along "pole", y toward the place's side of it, z
-  // their cross, the blast, the pair's centre "centre", at the origin; how far off x the place stands, an angle.
-  // The shots march in the pair's own frame, a launch turned out of this one and where it lands turned back, so
-  // the march reads the pair as it is handed (F37: the pair turned into this frame, some forty numbers, stood
-  // live through every shot's march, the sheet table's program at 125 temporaries); and z, the place's two
-  // numbers along x and y, are worked out again each shot from x, y and that angle (F31, below)
+  // aimAt's twin: the frame the shots to the place "to" are aimed in, x along "pole", y toward the place's side of it,
+  // z their cross, the blast ("centre") at the origin; returns how far off x the place stands, radians. Little is left
+  // live through every shot's march:
+  // - the shots march in the pair's own frame, a launch turned out of this one and its landing back: the pair turned
+  //   into this frame is some forty numbers (with them the sheet table's program stood at 125 temporaries)
+  // - z, and the place along x and y, are worked out again each shot from x, y and that angle
   float echoMovingAim (vec3 to, vec3 pole, vec3 centre, out vec3 ex, out vec3 ey) {
     vec3 rel = to - centre;
     float dist = length(rel);
@@ -2902,24 +2773,20 @@ const echoMovingLegGlsl = (outrun: boolean) => `  // The half angle of the cone 
   }
 
 ${outrun ? OUTRUN_SKY_GLSL : ''}  // The blast's light from the pair's centre to the place "to", through the pair as it turns on from the moment
-  // it is handed at, the blast's: how much later it gets there than its distance at c, or ECHO_NONE where none
-  // gets there (movingLeg of blast_echo_moving.ts says how it is aimed: straight where no hole stands before the
-  // place, both of the launch's angles found together; round a hole that does, in planes through the direction
-  // in which the light meets it, from either side, the first light taken). One loop, a shot a round, so the march
-  // is written out once.
+  // it is handed at, the blast's: how much later it gets there than its distance at c, or ECHO_NONE where none gets
+  // there. Twin: movingLeg, which says how it is aimed. One loop, a shot a round, so the march is written out once.
   //
-  // What the search carries from shot to shot stands live through each shot's march: a flag is a number past its
-  // range (a shot not yet landed, an angle below 0, a miss of ECHO_MOVING_UNLIT), the straight search and the
-  // planes' share no number, and what a shot can work out again from those carried is worked out again (F31,
-  // 12.12.2026: the components live into the march's loop 199 -> 179, at the most 382 -> 362, master's 171 and
-  // 354; the bench read it within the scatter, 3.94 against 4.05 ms a frame of traces round Size 0.7 turning)
+  // What the search carries from shot to shot stands live through each shot's march. So a flag is a number past its
+  // range (a shot not yet landed, an angle below 0, a miss of ECHO_MOVING_UNLIT), the straight search keeps its last
+  // shot in the planes' numbers, and what a shot can work out again from those carried is worked out again: components
+  // live into the march's loop 199 -> 179, at the most 382 -> 362, the frame's time within the scatter
   float echoMovingLeg (vec3 to, vec3 first, vec3 second, vec3 centre, vec4 sizes, vec4 turned, float slow, vec3 firstSpin, vec3 secondSpin,
     ${clockParams()}) {
     vec3 rel = to - centre;
     float dist = length(rel);
     if (dist <= 0.0) return 0.0;
-    // Where the blast's light meets each hole: its direction once the pair has moved for as long as light takes
-    // over the hole's distance (the two as they last stood where they merge before)
+    // Where the blast's light meets each hole (meetAt says why there), the two as they last stood where they merge
+    // before
     float far1 = max(length(first - centre), 0.000000001);
     float far2 = max(length(second - centre), 0.000000001);
     float merger = clockY.w < 1.0e29 ? ${MERGER_SHY} * clockY.w : 1.0e30;
@@ -2950,25 +2817,22 @@ ${outrun ? `    // How far the fastest hole outruns the light (outrunOf), as the
     float steps = ${ECHO_MOVING_STEPS.toFixed(1)} * clamp(outrun, 1.0, ${ECHO_OUTRUN_MOST.toFixed(1)});
 ` : ''}    float cone1 = echoMovingCone(sizes.x, far1);
     float cone2 = echoMovingCone(sizes.y, far2);
-    // The hole the place stands behind, farther from the blast than the hole and within its cone: 2 the second,
-    // 1 the main one, 0 neither, where the place is aimed at straight
+    // 2 the second hole, 1 the main one, 0 neither, where the place is aimed at straight
     float from1 = acos(clamp(dot(rel, pole1) / dist, -1.0, 1.0));
     float from2 = acos(clamp(dot(rel, pole2) / dist, -1.0, 1.0));
     float behind = dist > far2 && from2 < cone2 + ${ECHO_MOVING_CLEAR} ? 2.0 : dist > far1 && from1 < cone1 + ${ECHO_MOVING_CLEAR} ? 1.0 : 0.0;
     vec3 ex;
     vec3 ey;
-    // How far off the frame's axis the place stands
     float stands = echoMovingAim(to, behind == 1.0 ? pole1 : pole2, centre, ex, ey);
 ${outrun ? `    // The light over the whole sky where a hole outruns it
     float sky = outrun > 1.0 ? echoOutrunSky(ex, ey, stands, dist, steps, first, second, centre, sizes, turned, slow, firstSpin, secondSpin, ${clockArgs()}) :
       ${ECHO_NONE.toFixed(1)};
 ` : ''}    // Straight at a place no hole stands before: both of the launch's angles together, the last shot that
-    // landed (its two angles and its miss; none while "shrink", the share of a step taken, is 0), and the slopes
-    // of the miss by the angles. Round a hole, in a plane through the hole's direction turned "turn" round it from
-    // the place's: the launch's angle "polar" from that direction, bracketed between "lo" and "hi" (their misses,
-    // ECHO_MOVING_UNLIT where the end took no light, and the end kept last), the shots this plane has taken (below
-    // 0 till its bracket is laid). The straight search's angles, misses and slopes are the planes' bracket and
-    // the bend and last landing below, which the bracket lays afresh
+    // landed (its angles in "lo" and "hi", its miss in "landedOff" and "bestOff", which a bracket lays afresh; none
+    // while "shrink", the share of a step taken, is 0), and the slopes of the miss by the angles. Round a hole, in a
+    // plane through the hole's direction turned "turn" round it from the place's: the launch's angle "polar" from that
+    // direction, bracketed between "lo" and "hi" (their misses, ECHO_MOVING_UNLIT where the end took no light; "side"
+    // the end kept last), and the shots this plane has taken, below 0 till its bracket is laid
     float polar = 0.0;
     float lo = 0.0;
     float hi = 0.0;
@@ -2981,12 +2845,11 @@ ${outrun ? `    // The light over the whole sky where a hole outruns it
     float outByA = 0.0;
     float outByB = 1.0;
     float shrink = 0.0;
-    // How the landing's angle in a plane moves with the launch's, from two shots of a bracket, kept from plane to
-    // plane (1 till two have landed); the bracket's last shot that landed (below 0: none); and the shot that
-    // landed nearest the place's angle in it (below 0: none), its misses in the plane and out of it, and how late
-    // its light, or the straight search's. The turn is found by the secant on the miss out of the plane: the
-    // rounds taken, the last plane's turn and miss, and the angle the next plane's bracket starts at (below 0: its
-    // own start)
+    // How the landing's angle in a plane moves with the launch's, by two shots of a bracket, kept from plane to plane
+    // (1 till two have landed); the bracket's last shot that landed and the one nearest the place's angle in it (angles
+    // below 0: none), its misses in the plane and out of it and how late its light, or the straight search's. The
+    // turn's secant: the rounds taken, the last plane's turn and miss out of it, and where the next plane's bracket
+    // starts (below 0: its own start)
     float bend = 1.0;
     float landedA = -1.0;
     float landedOff = 0.0;
@@ -2999,9 +2862,9 @@ ${outrun ? `    // The light over the whole sky where a hole outruns it
     float lastTurn = 0.0;
     float lastOut = 0.0;
     float fromA = -1.0;
-    // Which search: 0 from the place's side, 1 from the other, 2 from opposite the light both found, 3 and 4
-    // from square to the place's side where neither found any; the light the first two found, the plane the
-    // first found it in, and the first light of all
+    // 0 from the place's side, 1 from the other, 2 from opposite the light both found, 3 and 4 from square to the
+    // place's side where neither found any. The light the first two found, the first's plane, and the first light of
+    // all
     float search = 0.0;
     float nearLate = ${ECHO_NONE.toFixed(1)};
     float nearTurn = 0.0;
@@ -3037,8 +2900,7 @@ ${outrun ? `    // The light over the whole sky where a hole outruns it
           b = hi + shrink * moreB;
         }
       } else if (taken < 0.0) {
-        // The bracket: from the hole's direction to the other hole's cone; the first shot where the last plane's
-        // light was found, or ECHO_MOVING_CLEAR outside the cone or the place's angle
+        // The bracket ends at the cone of the other hole, which stands opposite
         float cone = behind == 2.0 ? cone2 : cone1;
         lo = 0.0;
         hi = ${Math.PI} - (behind == 2.0 ? cone1 : cone2);
@@ -3050,7 +2912,7 @@ ${outrun ? `    // The light over the whole sky where a hole outruns it
         landedA = -1.0;
         bestA = -1.0;
       }
-      // The launch: straight at the place moved a and b across, or at the bracket's angle in the plane
+      // Straight at the place, moved "a" and "b" across, or at the bracket's angle in the plane
       vec3 launch = behind == 0.0 ? vec3(cos(stands) - a * sin(stands), sin(stands) + a * cos(stands), b) :
         vec3(cos(polar), sin(polar) * cosTurn, sin(polar) * sinTurn);
       vec3 ez = cross(ex, ey);
@@ -3058,15 +2920,14 @@ ${outrun ? `    // The light over the whole sky where a hole outruns it
       vec3 heading;
       float time;
       float ticking;
-      // Marched in the pair's frame from the blast, and landed turned back into the aim's
       float state = echoMovingMarch(vec3(0.0), launch.x * ex + launch.y * ey + launch.z * ez, 0.0, 1.0, vec3(0.0), dist, ${ECHO_LEG_STEP.toFixed(2)},${outrun ? ' steps,' : ''}
         first - centre, second - centre, vec3(0.0), sizes, turned, slow, firstSpin, secondSpin, ${clockArgs()}, landed, heading, time, ticking);
       ez = cross(ex, ey);
       landed = vec3(dot(landed, ex), dot(landed, ey), dot(landed, ez));
       heading = vec3(dot(heading, ex), dot(heading, ey), dot(heading, ez));
-      // Its miss as angles, along the place's polar angle and out of its plane, and whole (2 where it landed
-      // past a right angle from the place); and how late its light, its time carried on to the place along the
-      // ray by light's clock where it landed
+      // The miss as angles: "off" along the place's polar angle, "lift" out of its plane, "miss" whole, 2 past a right
+      // angle from the place. "lateNow": how late its light, carried on to the place along the ray by light's clock
+      // where it landed
       vec3 q = landed / dist;
       vec2 t = aimed / dist;
       float off = q.y * t.x - q.x * t.y;
@@ -3085,7 +2946,7 @@ ${outrun ? `    // The light over the whole sky where a hole outruns it
           }
         } else {
           if (lands) {
-            // The slopes, moved by what this shot found that they did not say (Broyden's), the shot kept or not
+            // Broyden's update, the shot kept or not
             float movedA = a - lo;
             float movedB = b - hi;
             float span = movedA * movedA + movedB * movedB;
@@ -3096,11 +2957,10 @@ ${outrun ? `    // The light over the whole sky where a hole outruns it
             outByA += moreOut * movedA;
             outByB += moreOut * movedB;
           }
-          // A shot that misses by half as much again as the last kept is not kept, and the step is halved
           if (!lands || off * off + lift * lift > 2.25 * (landedOff * landedOff + bestOff * bestOff)) {
             shrink *= 0.5;
             if (shrink < ${ECHO_MOVING_STALL}) {
-              // Stalled: light that gets there bends round a hole, sought round the nearer
+              // Stalled: the place's light bends round the nearer hole
               behind = from2 < from1 ? 2.0 : 1.0;
               stands = echoMovingAim(to, behind == 1.0 ? pole1 : pole2, centre, ex, ey);
               bend = 1.0;
@@ -3118,9 +2978,8 @@ ${outrun ? `    // The light over the whole sky where a hole outruns it
         continue;
       }
       taken += 1.0;
-      // Where it landed: its angle from the hole's direction in the plane, counted on through that direction to
-      // the far side and through the opposite one past half a turn, past the place's; and how far out of the
-      // plane past the place
+      // The landing's angle in the plane past the place's, counted on through the hole's direction to the far side
+      // (below 0) and through the opposite one past half a turn
       bool finite = state > 0.0;
       float landing = atan(q.y * cosTurn + q.z * sinTurn, q.x);
       float past = finite ? landing + (landing < polar - ${Math.PI} ? ${2 * Math.PI} : 0.0) - within : 0.0;
@@ -3137,12 +2996,12 @@ ${outrun ? `    // The light over the whole sky where a hole outruns it
           bestLate = lateNow;
         }
         if (abs(past) < ${ECHO_LEG_AIM} && miss < 2.0) ended = 1.0;
-        // Light bent less than the place asks that gets as far as the place's distance no sooner than the light
-        // in hand got to the place: this plane's light is later
+        // Light bent less than the place asks already comes no sooner than the light in hand: this plane's, bent more,
+        // comes later
         else if (past > 0.0 && earliest >= 0.0 && time - dist >= earliest) ended = -1.0;
       }
       if (ended == 0.0) {
-        // The bracket (echoLeg's): its far end where the light landed past the place or the other hole took it
+        // echoLeg's bracket: light the other hole took counts as landed past the place
         bool both = finite && abs(missLo) < ${ECHO_MOVING_LIT.toExponential(1)} && abs(missHi) < ${ECHO_MOVING_LIT.toExponential(1)};
         if (finite ? past > 0.0 : state < 0.0 && state != -behind) {
           if (side > 0.0) {
@@ -3164,7 +3023,7 @@ ${outrun ? `    // The light over the whole sky where a hole outruns it
         if (abs(missLo) < ${ECHO_MOVING_LIT.toExponential(1)} && abs(missHi) < ${ECHO_MOVING_LIT.toExponential(1)} && missHi != missLo) {
           polar = lo + (hi - lo) * -missLo / (missHi - missLo);
         } else {
-          // One end's light landed: as far on as its miss over the bend says, no farther than half way to the other end
+          // Only one end's light landed: on by its miss over the bend, no farther than half way to the other end
           float midway = 0.5 * (lo + hi);
           float next = polar - past / bend;
           polar = finite && next > lo && next < hi && (past > 0.0 ? next > midway : next < midway) ? next : midway;
@@ -3173,13 +3032,10 @@ ${outrun ? `    // The light over the whole sky where a hole outruns it
         ended = bestA >= 0.0 && abs(bestOff) < ${ECHO_MOVING_LOOSE * ECHO_LEG_AIM} ? 1.0 : -2.0;
       }
       taken = -1.0;
-      // The plane's light ended: the place's own where it lands within the miss out of the plane too, or within
-      // ECHO_MOVING_LOOSE of it once the rounds are spent; else the next plane's turn by the secant, the first
-      // ECHO_MOVING_PROBE on, no step past ECHO_MOVING_SWING
       bool found = false;
       bool done = ended < 0.0;
       if (ended < -1.0 && rounds > 0.0 && rounds + 1.0 < ${ECHO_MOVING_ROUNDS.toFixed(1)}) {
-        // A plane past the last whose bracket found no light: the first turn the other way, else half way back
+        // No light in a plane after the first: the first turn taken the other way, else half way back
         turn = rounds == 1.0 ? lastTurn - ${ECHO_MOVING_PROBE} : 0.5 * (lastTurn + turn);
         rounds += 1.0;
         done = false;
@@ -3214,22 +3070,19 @@ ${outrun ? `    // The light over the whole sky where a hole outruns it
       // The place's side takes half the shots at most, so the other's is sought
       if (search == 0.0 && i + 1 >= ${ECHO_MOVING_SHOTS >> 1}) done = true;
       if (!done) continue;
-      // The next search, or none, its bracket started where this one's light was found (a search ends on the
-      // shot that finds its light)
+      // The next search, or none. Its bracket starts where this one found light: a search ends on the shot that finds
+      // it
       rounds = 0.0;
       fromA = found ? bestA : -1.0;
       if (search == 0.0) {
-        // The other side's light comes first only for a place near the hole's direction (movingLeg's)
         if (nearLate >= 0.0 && stands >= ${ECHO_MOVING_SIDE.toFixed(4)} * (behind == 2.0 ? cone2 : cone1)) break;
         search = 1.0;
         turn = ${Math.PI};
       } else if (search == 1.0) {
         if (nearLate >= 0.0 && (otherLate < 0.0 || abs(nearLate - otherLate) < ${ECHO_MOVING_SAME})) {
-          // The other side found no light, or the place's side's: from opposite that
           search = 2.0;
           turn = nearTurn + ${Math.PI};
         } else if (nearLate < 0.0 && otherLate < 0.0) {
-          // Neither found any: from square to the place's side, either way
           search = 3.0;
           turn = ${0.5 * Math.PI};
         } else {
@@ -3245,14 +3098,12 @@ ${outrun ? `    // The light over the whole sky where a hole outruns it
     ${outrun ? 'float found =' : 'return'} behind == 0.0 ? (shrink > 0.0 && landedOff * landedOff + bestOff * bestOff < ${(ECHO_MOVING_LOOSE * ECHO_LEG_AIM) ** 2} ? bestLate : ${ECHO_NONE.toFixed(1)}) : earliest;
 ${outrun ? '    return sky >= 0.0 && (found < 0.0 || sky < found) ? sky : found;\n' : ''}  }`
 
-// The sky's search where a hole outruns the light (outrunSky's text), joined to the leg only there
+// outrunSky's twin, joined to the leg only where a hole outruns the light
 const OUTRUN_SKY_GLSL = `  // The first light found over the whole sky where a hole outruns the blast's light (F26; outrunSky of
-  // blast_echo_moving.ts says how): at the place "stands" from the axis ex in the plane of ex and ey, "dist" from the
-  // blast, each march of "steps" steps at most; how much later than its distance at c it gets there, or ECHO_NONE
-  // where none was found. Rings of launches round the place's direction, and wherever two neighbours' landings pass
-  // the place within ECHO_OUTRUN_CORRIDOR of their spread, a bracket along the ring and Newton's steps on both of
-  // the launch's angles from its nearest landing. One loop, a shot a round, so the march is written out once: phase 0
-  // the scan, 1 the bracket, 2 Newton's launch, 3 and 4 its nudges
+  // blast_echo_moving.ts says how). The place is "stands" radians from the axis ex in the plane of ex and ey, "dist"
+  // from the blast, and a march takes "steps" steps at most; returns how much later than its distance at c the light
+  // gets there, or ECHO_NONE where none was found. One loop, so the march is written out once: phase 0 the scan, 1 the
+  // bracket, 2 Newton's launch, 3 and 4 its nudges
   float echoOutrunSky (vec3 ex, vec3 ey, float stands, float dist, float steps, vec3 first, vec3 second, vec3 centre, vec4 sizes, vec4 turned,
     float slow, vec3 firstSpin, vec3 secondSpin, ${clockParams()}) {
     vec3 ez = cross(ex, ey);
@@ -3387,7 +3238,7 @@ const OUTRUN_SKY_GLSL = `  // The first light found over the whole sky where a h
           phase = bestAngle >= 0.0 ? 2.0 : 0.0;
         }
       } else if (phase == 2.0) {
-        // Newton's launch: kept where it lands nearer, else its step halved back
+        // Newton's launch: its step halved back where it lands nowhere or misses by half as much again as the kept one
         float missed = length(at);
         if (hit) {
           phase = 0.0;
@@ -3431,11 +3282,11 @@ const OUTRUN_SKY_GLSL = `  // The first light found over the whole sky where a h
 export const SHEET_CLOCK_UNIFORMS = ['sheetClockX', 'sheetClockY', 'sheetClockZ', 'sheetClockA', 'sheetClockB'] as const
 
 /**
- * The composite's table of the frame's clock (clockTable of pair_clock.ts), into `data` and `span`: over the light
- * the camera's rays follow back, from the blast, `since` before the frame, which no grain is lit before, and as long
- * before that as a hole the rays pass may be heard from (heardBefore, the blast's distance from the camera the
- * farthest they stand), to the camera's moment, the blast's own light-time to it on. The columns it fills. Allocates
- * nothing.
+ * The composite's table of the frame's clock (clockTable of pair_clock.ts), into `data` and `span`; returns the columns
+ * it fills. Allocates nothing. It spans the light the camera's rays follow back: from `since` before the frame, the
+ * blast, before which no grain is lit, and as long before that as a hole the rays pass may be heard from (heardBefore,
+ * the blast's distance from the camera the farthest they stand), to the camera's moment, the blast's light-time to it
+ * on.
  */
 export function frameClockTable (frame: ArrayLike<number>, since: number, data: Float32Array, span: Float64Array) {
   const F = ECHO_PAIR_FRAME
@@ -3446,17 +3297,17 @@ export function frameClockTable (frame: ArrayLike<number>, since: number, data: 
 }
 
 /**
- * How long before the blast's light first stands `far` from the blast, by the pair's time, a hole the light hears
- * may be heard from (F25): by the holes' circle, `reach` from the blast, and where the blast's light is faster than
- * the world's (`slow` below 1, Light Crossing under 1) by 1 - slow of the distance too. The clock's tables reach that
- * far back, so the card lays a hole heard there as the closed forms do.
+ * How long before the blast's light first stands `far` from the blast, by the pair's time, a hole it hears may be heard
+ * from: twice `reach`, the holes' distance from the blast, plus, where the blast's light is faster than the world's
+ * (`slow` below 1, Light Crossing under 1), 1 - slow of `far`. The clock's tables reach that far back, so the card lays
+ * a hole heard there as the closed forms do.
  */
 export const heardBefore = (slow: number, far: number, reach: number) => Math.max(0, 1 - slow) * far + 2 * reach
 
 /**
- * The sheet table's own table of the clock its shape holds at the blast, its rows after the composite's, into
- * `data` and `span`: from as long before the blast as a hole may be heard from (heardBefore) to twice its light's
- * run to the farthest texel, past which no light the table keeps lands. The columns it fills. Allocates nothing.
+ * The sheet pass's table of the clock its shape holds at the blast, into `data` and `span`, its rows after the
+ * composite's: from heardBefore ahead of the blast to twice its light's run to the farthest texel, past which no light
+ * the table keeps lands. Returns the columns it fills. Allocates nothing.
  */
 export function sheetClockTable (shape: ArrayLike<number>, data: Float32Array, span: Float64Array) {
   const S = ECHO_SHEET
@@ -3503,45 +3354,45 @@ ${echoMovingLegGlsl(outrun)}
 export const echoSheetFragmentShaderSource = echoSheetSource(false)
 export const echoSheetOutrunShaderSource = echoSheetSource(true)
 
-// The blast's light front over the sheet (F42 by way B, the decision of 14.12.2026 under the operator's standing
-// word of 09.12.2026; F26's law: a place is lit at the least of its images' times wherever light reaches it). The
-// table is laid from the front itself, as the lab's reference front is (scripts/lab/sheet_front.mjs): launches over
+// The blast's light front over the sheet: a place is lit at the least of its images' times wherever light reaches it.
+// The table is laid from the front itself, as the lab's reference front is (scripts/lab/sheet_front.mjs): launches over
 // the whole sky, each followed by the march's own pull and steps (echoMovingPull, ECHO_LEG_STEP) past every sphere a
-// row of the table stands on, each crossing kept, outward and inward, however often the light has gone round a
-// hole and with no cut at half a turn; then the triangles between neighbouring launches laid on each row, a texel
-// inside a triangle's three landings lit at their weighted time, and the least of all its crossings its first
-// light. A place a hole has left is lit as one a hole outran: by the light that goes round the hole, which the
-// search's planes miss. The search (echoMovingLeg) runs after it only on the texels no triangle lit (the depth the
-// front leaves, ECHO_FRONT), so it seeks no light the front found.
+// row stands on, every crossing kept, outward and inward, however often the light has gone round a hole, with no cut at
+// half a turn; then the triangles between neighbouring launches are laid on each row, a texel inside a triangle's three
+// landings lit at their weighted time, the least of its crossings its first light. So a place a hole has left is lit by
+// the light that goes round the hole, which the search's planes miss. The search (echoMovingLeg) runs after, only on
+// the texels no triangle lit (the depth the front leaves, ECHO_FRONT).
 //
-// The sky's launches: `down` + 1 rings of polar angle from the sheet's foot direction (the blast's own toward the
-// sheet, -normal), poles included, each of `across` launches round it and its first again at its end, so a
-// triangle's corners stand at fixed offsets in the launches' records (n, n + 1, n + W, n + W + 1, W = across + 1).
-// A march keeps the first `kept` crossings of each of `band` rows' spheres, and whether it made more; the march is
-// run a band of rows at a time, its records the words a transform feedback keeps (no texture, no unit). The
-// thresholds are the lab's: a triangle whose rays cross the row alike (as many times, each the same way) is laid
-// where its landings stand within `rough` radians; one whose rays do not, as far as they go together (each
-// crossing up to it the same way, its landings within `spread`, or `stretch` times the launches' spread and
-// `widest`); on a row past the holes' (twice their reach and 12 r_s from the blast) a crossing whose three times
-// stand farther apart than the slowest light crosses its landings and 0.05 r_s / c is two wavefronts' and lights
-// nothing. A light lasts `late` r_s / c past the band's farthest sphere's distance at c, and within 1.5 horizons of
-// a hole `hover` r_s / c, as the lab's.
-// A simplification, the agent's under the operator's standing word of 09.12.2026, taken 14.12.2026 (F42, way B).
-// What it leaves out: the lab's halvings, a triangle halved where its rays part down to where they cross alike,
-// here a fixed sky of 512 by 256 launches (0.012 rad apart round the equator, half a texel's angle); a light in a
-// sliver of launches narrower than that (by a photon sphere, where neighbouring launches part) lights no triangle,
-// and its texel is the search's; a triangle about the sheet's foot direction (wider than a radian round it) or
-// across the table's seam of angle lays no texel past the seam, which the search takes. Where it stops holding: by
-// the holes' photon spheres, more the closer and faster the pair, and over texels a few hundredths of a radian
-// from the foot. Nature's law, the halvings on the card, wants a pass that lays the triangles' own list as they part,
-// some 5.9 million rays round the survey's pairs (33 minutes on the lab's 14 threads), past what a trace can take;
-// the front's own cost is taken, not measured
+// - The sky's launches: `down` + 1 rings of polar angle from the sheet's foot direction (-normal, the blast's toward
+//   the sheet), poles included, each of `across` launches round it and its first again at its end, so a triangle's
+//   corners stand at fixed offsets in the launches' records (n, n + 1, n + W, n + W + 1; W = across + 1).
+// - A march keeps the first `kept` crossings of each of `band` rows' spheres, and whether it made more. It runs a band
+//   of rows at a time, its records the words a transform feedback keeps (no texture, no unit).
+// - The thresholds are the lab's. A triangle whose rays cross the row alike (as many times, each the same way) is laid
+//   where its landings stand within `rough` radians; one whose rays do not, as far as they go together (each crossing
+//   up to it the same way, its landings within `spread`, or `stretch` times the launches' spread and `widest`).
+// - On a row past the holes' (twice their reach and 12 r_s from the blast) a crossing whose three times stand farther
+//   apart than the slowest light crosses its landings and 0.05 r_s / c is two wavefronts' and lights nothing.
+// - A light lasts `late` r_s / c past the band's farthest sphere's distance at c, and `hover` r_s / c within 1.5
+//   horizons of a hole, as the lab's.
+//
+// A simplification, the agent's under the operator's standing word of 09.12.2026, taken 14.12.2026.
+// - It leaves out the lab's halvings, a triangle halved where its rays part down to where they cross alike: the sky is
+//   fixed at 512 by 256 launches (0.012 rad apart round the equator, half a texel's angle). A light in a sliver of
+//   launches narrower than that (by a photon sphere, where neighbouring launches part) lights no triangle; a triangle
+//   about the sheet's foot direction, wider than a radian round it, is not laid; one across the table's seam of angle
+//   lays no texel past it. The search takes those texels.
+// - Where it stops holding: by the holes' photon spheres, more the closer and faster the pair, and over texels a few
+//   hundredths of a radian from the foot.
+// - Nature's law, the halvings on the card, wants a pass that lays the triangles' own list as they part: some 5.9
+//   million rays round the survey's pairs (33 minutes on the lab's 14 threads), past what a trace can take. The front's
+//   own cost is not measured.
 export const ECHO_FRONT = {
   across: 512, down: 256, band: 8, kept: 3,
   rough: 0.5, spread: 0.03, stretch: 1.25, widest: 0.25, late: 64, hover: 16,
-  // A crossing kept in two words, a band's records in a launch's (bytes), the draws a band's march is cut into at
-  // the card's steps (each held under a driver's watchdog), and how wide in angle round the sheet's foot a triangle
-  // is left to the search
+  // - words, stride (bytes): a launch's record of a band, two words a crossing kept
+  // - draws: what a band's march is cut into at the card's steps, each held under a driver's watchdog
+  // - pole: a triangle wider than this in angle round the sheet's foot, rad, is left to the search
   words: 0, stride: 0, draws: 4, pole: 1
 }
 ECHO_FRONT.words = ECHO_FRONT.band * ECHO_FRONT.kept * 2
@@ -3561,12 +3412,12 @@ export const ECHO_FRONT_ATTRIBUTES = {
 const FRONT_EMPTY = 0x3FFFFFFF
 
 /**
- * A row of the sheet table as the front's scatter is sent it, into `out`: its texels' polar angle from the sheet's
- * foot direction, the radius of its sphere round the blast, the slowest light on that sphere (0 on a row by the
- * holes, within twice their reach and 12 r_s of the blast, where the test of one wavefront's times is not made),
- * and how a light-time is laid in depth (over the farthest sphere and `late` past it). The slowest light is the weak
- * field's coordinate speed of light, 1 less the holes' r_s over their least distance from the sphere, 5% under it
- * (the lab's is the least over 400 places of the sphere, 5% under). Allocates nothing.
+ * A row of the sheet table as the front's scatter is sent it, into `out`: its texels' polar angle from the sheet's foot
+ * direction, the radius of its sphere round the blast, the slowest light on that sphere, and how a light-time is laid
+ * in depth (over the farthest sphere and `late` past it). The slowest light is the weak field's coordinate speed, 1
+ * less the holes' r_s over their least distance from the sphere, 5% under it (the lab takes the least over 400 places
+ * of the sphere, 5% under); 0 on a row within twice the holes' reach and 12 r_s of the blast, where the test of one
+ * wavefront's times is not made. Allocates nothing.
  */
 export function frontRow (out: Float64Array, shape: ArrayLike<number>, row: number) {
   const S = ECHO_SHEET
@@ -3582,8 +3433,8 @@ export function frontRow (out: Float64Array, shape: ArrayLike<number>, row: numb
   return out
 }
 
-// GLSL ES 1.00's text of the pair's light in a GLSL ES 3.00 shader: the clock's table read by texture() at high
-// precision, and the march's flag "round", a function's name in 3.00, named again
+// GLSL ES 1.00's pair light in a GLSL ES 3.00 shader: the clock's table read by texture() at high precision, and the
+// march's flag "round", a function's name in 3.00, renamed
 const es3 = (text: string) => text.split('uniform sampler2D u_clockTable').join('uniform highp sampler2D u_clockTable').replace(/texture2D\(/g, 'texture(')
   .replace(/\bround\b/g, 'roundSphere')
 
@@ -3638,12 +3489,12 @@ ${ECHO_FRONT_VARYINGS.map(name => `  flat out uvec4 ${name};`).join('\n')}
     frontCount[b] = count + 1;
   }
 
-  // Light launched from the blast along v0 through the pair (echoMovingMarch's steps and pull, the pair "slow" times
-  // as far as the light's own time, the outrun's steps), with no cut at half a turn: each crossing of the band's
-  // spheres kept (frontKeep), the step's cubic cut at the sphere by two secants and its clock carried to there as
-  // the march's. It ends where a hole takes it, where it hovers within 1.5 horizons of a hole for
-  // ${ECHO_FRONT.hover} r_s / c, where it heads out past the band's farthest sphere and 8 times the holes' reach,
-  // ${ECHO_FRONT.late} r_s / c past that sphere's distance at c, or where its steps are spent
+  // echoMovingMarch's steps and pull (the pair "slow" times as far as the light's own time, the outrun's steps) with no
+  // cut at half a turn: each crossing of the band's spheres kept (frontKeep), the step's cubic cut at the sphere by two
+  // secants and its clock carried to there as the march's. Light from the blast along v0 ends where a hole takes it,
+  // where it hovers within 1.5 horizons of a hole for ${ECHO_FRONT.hover} r_s / c, where it heads out past the band's
+  // farthest sphere and 8 times the holes' reach, ${ECHO_FRONT.late} r_s / c past that sphere's distance at c, or where
+  // its steps are spent
   void echoFrontMarch (vec3 v0, float firstRow, float steps, vec3 first, vec3 second, vec4 sizes, vec4 turned, float slow, vec3 firstSpin,
     vec3 secondSpin, vec3 down, vec3 axis, vec3 side, float r0, float span, float depth, ${clockParams()}) {
     float radii[${ECHO_FRONT.band}];
@@ -3849,7 +3700,6 @@ ${Object.keys(ECHO_FRONT_ATTRIBUTES).map(name => `  in ${name.startsWith('a_lead
     return acos(clamp(dot(a, b), -1.0, 1.0));
   }
 
-  // The widest of three directions' angles apart
   float frontSpread (vec3 a, vec3 b, vec3 c) {
     return max(max(frontAngle(a, b), frontAngle(b, c)), frontAngle(c, a));
   }
@@ -3970,11 +3820,10 @@ export const ECHO_MOVING_READ_GLSL = `  // A texel of the sheet's table, read at
     return nearest > 0.0 && weight > 0.0 ? dot(weights * lit, texels) / weight : ${ECHO_NONE.toFixed(1)};
   }
 
-  // The march of the camera's ray along look (the camera's frame) round a pair that moves or spins: where it meets
-  // the sheet and its light-time from the camera there, (place, time), the time below 0 where it meets none or the
-  // echo is drawn straight. The ray is followed back from the camera, against light, through the pair where it
-  // stands at each moment of it: the camera's clock is the frame's and the blast's own light-time to the camera
-  // on, so the pair stands that much past the frame's as the ray sets out and turns back along it
+  // Where the camera's ray along look (the camera's frame) meets the sheet round a pair that moves or spins, and its
+  // light-time from the camera there: (place, time), the time below 0 where it meets none or the echo is drawn
+  // straight. The camera's clock is the frame's and the blast's light-time to the camera on, so the ray, followed back
+  // against light, sets out with the pair that much past the frame's
   vec4 echoMovingRay (vec3 look) {
     vec3 way = normalize(look);
     vec3 facing = vec3(u_echoSheet_x, u_echoSheet_y, u_echoSheet_z);
@@ -3996,11 +3845,10 @@ export const ECHO_MOVING_READ_GLSL = `  // A texel of the sheet's table, read at
     return vec4(grain, time);
   }
 
-  // The grain of the blast's dust the camera's ray along look meets round a pair that moves or spins, as
-  // echoPairGrain: (0, its distance from the blast, tau), y below 0 where none is seen, and its place, from what
-  // the ray's march found ("marched", as echoMovingRay hands it). tau is the blast's light-time to the grain, read
-  // from the sheet's table, plus the grain's to the camera, less the blast's to the camera, which the frame works
-  // out (u_echoMoving_here)
+  // echoPairGrain round a pair that moves or spins, from what the ray's march found ("marched", as echoMovingRay hands
+  // it): (0, the grain's distance from the blast, tau), y below 0 where none is seen, and its place. tau is the blast's
+  // light-time to the grain (the sheet's table) plus the grain's to the camera, less the blast's to the camera, which
+  // the frame works out (u_echoMoving_here)
   vec3 echoMovingFinish (vec3 look, vec4 marched, out vec3 place) {
     vec3 way = normalize(look);
     vec3 blast = vec3(u_echoBlast_x, u_echoBlast_y, u_echoBlast_z);
@@ -4021,25 +3869,23 @@ export const ECHO_MOVING_READ_GLSL = `  // A texel of the sheet's table, read at
     return mix(straight, vec3(0.0, from, from + there + marched.w - u_echoBlast_far - u_echoMoving_here), u_echo_traced);
   }
 
-  // The grain the pixel's own ray meets: the march and what it finds (echoMovingRay, echoMovingFinish)
   vec3 echoMovingGrain (vec3 look, out vec3 place) {
     return echoMovingFinish(look, echoMovingRay(look), place);
   }
 
-  // How far a straight line from l to r misses c, in place and in light-time, whichever is the more: a second
-  // difference along the coarse grid
+  // The second difference along the coarse grid, in place and in light-time, whichever is the more
   float echoGridBend (vec4 l, vec4 c, vec4 r) {
     vec4 bend = l - 2.0 * c + r;
     return max(length(bend.xyz), abs(bend.w));
   }
 
-  // The coarse grid's read for a pixel among four of its rays (F30's fewer rays): each ray (place, time) as
-  // echoMovingRay hands it, "row0" four along the block's first row, from the one before its first corner to the
-  // one past its second, "row1" the second row's, "up0" and "down0" the rays above and below the first column's
-  // corners, "up1" and "down1" the second column's; "share" where the pixel stands in the block, 0 or a half each
-  // way. The corners laid between, where a line between two of them misses the middle by at most ECHO_GRID_BAR,
-  // its error there an eighth of the grid's second difference, the most of either row's or column's; no light,
-  // time -1, where all twelve meet none; time -2 where they part, which its own ray decides
+  // The coarse grid's read for a pixel among four of its rays, each ray (place, time) as echoMovingRay hands it: a0..a3
+  // along the block's first row, from the one before its first corner to the one past its second, b0..b3 the second
+  // row's, "up0" and "down0" the rays above and below the first column's corners, "up1" and "down1" the second
+  // column's; "share" where the pixel stands in the block, 0 or a half each way. The corners laid between, where a line
+  // between two of them misses the middle by at most ECHO_GRID_BAR, its error there an eighth of the grid's second
+  // difference, the most of either row's or column's; no light, time -1, where all twelve meet none; time -2 where they
+  // part, which its own ray decides
   vec4 echoGridBlend (vec4 a0, vec4 a1, vec4 a2, vec4 a3, vec4 b0, vec4 b1, vec4 b2, vec4 b3, vec4 up0, vec4 down0, vec4 up1, vec4 down1, vec2 share) {
     vec4 edge = vec4(-0.5);
     float dark = dot(step(vec4(a0.w, a1.w, a2.w, a3.w), edge) + step(vec4(b0.w, b1.w, b2.w, b3.w), edge) + step(vec4(up0.w, down0.w, up1.w, down1.w), edge), vec4(1.0));
@@ -4080,23 +3926,22 @@ export const ECHO_MOVING_READ_GLSL = `  // A texel of the sheet's table, read at
 
 // The moving echo's packed uniforms in the composite (uniform_rows.ts), which composite_shader.ts declares
 export const ECHO_MOVING_ROWS = {
-  // Round a pair that moves or spins (F16, blast_echo_moving.ts), in the variant that draws it: the pair's turn,
-  // its axis and its rate in radians per r_s / c of the world's light; how many times slower than the world's
-  // the blast's light runs, how much later than its distance at c the blast's own light reaches the camera, and
-  // the nearest a distance from each hole is taken, its horizon met; each hole's spin, chi along its axis; and
-  // the direction the sheet's table counts its angles from
+  // Uniforms of the variant that draws a moving or spinning pair: the turn's axis and its rate, radians per r_s / c of
+  // the world's light; slow, how many times slower than the world's the blast's light runs; here, how much later than
+  // its distance at c the blast's own light reaches the camera; the floors, the nearest a distance from each hole is
+  // taken, its horizon met; each spin, chi along its axis; the axis the sheet's table counts its angles from
   echoTurn: ['x', 'y', 'z', 'rate'],
   echoMoving: ['slow', 'here', 'firstFloor', 'secondFloor'],
   echoFirstSpin: ['x', 'y', 'z'],
   echoSecondSpin: ['x', 'y', 'z'],
   echoSheetAxis: ['x', 'y', 'z'],
-  // The coarse grid of the camera's rays (F30, echoMovingSeen): 1 in its pass, 1 while it is drawn for the frame, and its
+  // The coarse grid of the camera's rays (echoMovingSeen): 1 in its pass, 1 while it is drawn for the frame, and its
   // texels across and down
   echoGrid: ['pass', 'on', 'width', 'height'],
-  // The pair's clock at the frame, its table's rows (clockTableRows of pair_clock.ts, frameClockTable of
-  // blast_echo_moving.ts): the turn from the table's frame to the camera's with the closing's rate, the merger and
-  // the gap; the run above the Orbit Floor, its first moment, steps a unit of time, moments and where the floor is
-  // reached; the run below it and the table's first row
+  // The pair's clock at the frame, its table's rows (clockTableRows of pair_clock.ts, frameClockTable): X, Y, Z the
+  // turn from the table's frame to the camera's with the closing's rate, the merger and the gap; A the run above the
+  // Orbit Floor: its first moment, steps a unit of time, moments and where the floor is reached; B the run below it and
+  // the table's first row
   echoClockX: ['way.x', 'way.y', 'way.z', 'closing'],
   echoClockY: ['way.x', 'way.y', 'way.z', 'merger'],
   echoClockZ: ['way.x', 'way.y', 'way.z', 'gap'],

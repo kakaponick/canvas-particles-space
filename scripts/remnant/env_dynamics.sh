@@ -1,8 +1,7 @@
 #!/bin/bash
-# The Python that follows a pair's last 100 M by NRSur7dq4's own dynamics (scripts/remnant/last_stretch.py): an
-# environment of conda-forge's gwsurrogate in ~/e15/gws (36 MB of packages beside those E19's environment
-# left in micromamba's cache), surfinBH beside it, and the surrogate's data, NRSur7dq4.h5 of
-# zenodo.org/records/3455886 (17 479 528 bytes, md5 8e033ba4e4da1534b3738ae51549fb98), in ~/e15/nrsur.
+# The Python that follows a pair's last 100 M by NRSur7dq4's own dynamics (scripts/remnant/last_stretch.py):
+# conda-forge's gwsurrogate and surfinBH in ~/e15/gws (36 MB of packages beyond what ~/e19/env left in micromamba's
+# cache), and the surrogate's data, NRSur7dq4.h5 of zenodo.org/records/3455886 (17 479 528 bytes), in ~/e15/nrsur.
 #   bash scripts/remnant/env_dynamics.sh
 set -eu
 mamba="${E15_MAMBA:-$HOME/e19/bin/micromamba}"

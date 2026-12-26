@@ -1,9 +1,8 @@
-// The Ray Traced lens up close: a dive to the shadow's edge, where light that circled the hole once and twice
-// lies in rings, each e^π ≈ 23 times thinner than the one before. What lights them is the orbiting stars: their
-// traces lie right round the hole, so every ring holds a copy of them, as a real hole's rings hold its disc.
-// The frame is tall, so at the end the rings stand in it as bands. For a camera 21 Schwarzschild radii away the
-// lens puts them at 1.0011 to 1.0273 shadow radii (once round) and 1.00005 to 1.0011 (twice), as lens_trace.ts
-// finds them; the drawn photon ring is off, so that only the traced light is there.
+// The Ray Traced lens up close: a dive to the shadow's edge, where light that circled the hole once and twice lies in
+// rings, each e^π ≈ 23 times thinner than the one before. The orbiting stars light them: their traces lie round the
+// hole, so every ring holds a copy, as a real hole's rings hold its disc. For a camera 21 Schwarzschild radii away
+// lens_trace.ts puts them at 1.0011 to 1.0273 shadow radii (once round) and 1.00005 to 1.0011 (twice). The drawn photon
+// ring is off: only the traced light is there.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/ray_deeper/ray_deeper.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/ray_deeper/ray_deeper.js films/ray_deeper/out/ray_deeper.mp4
 /* global film, set, to, wait, shot, caption, together */
@@ -16,8 +15,7 @@ film({
   }
 })
 
-// The frame's half width in shadow radii, which is how far the camera may pan at a zoom (it stops at the
-// edge of the picture, which is nothing at 1)
+// The frame's half width in shadow radii. The camera pans no farther than the picture's edge: nowhere at zoom 1
 const HALF = 540 / (SIZE / 100 * 1080)
 const reach = zoom => 0.97 * HALF * (1 - 1 / zoom)
 // The traces are bright right up to the frame's top, so the words stand on a plate
@@ -50,7 +48,7 @@ shot('rings', () => {
   wait(6.5)
 })
 
-// The camera slides up along the rings, which stand in the tall frame as bands, and the picture goes dark
+// Up along the rings, which stand in the tall frame as bands
 shot('along', () => {
   together(() => { to({ cameraY: 0.7 }, 4, 'linear') }, () => { wait(2.5); to({ fade: 1 }, 1.5) })
 })

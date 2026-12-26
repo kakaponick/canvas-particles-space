@@ -1,10 +1,9 @@
-// The galaxy on the card (galaxy.ts, whose programs are galaxy_shaders.ts's): what it keeps there and a frame's draws.
-//
-// The tiles are laid when the seed or the gas's law moves, the disc's map and the shade its dust casts round the middle
-// when the galaxy's clock or its shape does, and
-// a frame marches the rays, draws the stars and joins both with the field's trails into one layer, which the composite
-// reads in the trails' stead: so the galaxy takes no sampler of the composite's sixteen and stands behind the lens.
-// Everything is made by the first frame that shows a galaxy.
+// The galaxy on the card (galaxy.ts; programs in galaxy_shaders.ts).
+// - tiles are laid when the seed or the gas's law moves; the disc's map, and the shade its dust casts round the middle,
+//   when the galaxy's clock or shape does
+// - a frame marches the rays, draws the stars and joins both with the field's trails into one layer, which the
+//   composite reads in the trails' stead: so the galaxy takes none of the composite's sixteen samplers and stands
+//   behind the lens
 
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
 import { getUniform, put4, rowUniforms, setUniform2f, setUniform1f } from './gl_uniforms'
@@ -22,9 +21,9 @@ import { QUAD_VERTEX_COUNT } from './stroke_shaders'
 import { ARRAY_UNITS, TEXTURE_UNITS } from './texture_units'
 import { DEGREE, KPC_PER_KLY } from './units'
 
-// Reads of the map along the longer side of the strip of the disc a step takes in; a longer strip is read coarser
+// Max anisotropy: reads along the longer side of the strip of the disc a step takes in; a longer strip is read coarser
 const STRIP_READS = 8
-// Steps of a ray across the slab of the gas: the picture stands still past these
+// Steps of a ray across the slab of the gas: more leave the picture as it is
 const STEPS = 24
 // The light at which the picture's curve reaches white, against a disc whose middle gives 1 seen from above
 const WHITE_LIGHT = 5
@@ -33,7 +32,6 @@ export const GALAXY_PROGRAMS = ['tile', 'map', 'shade', 'march', 'stars', 'join'
 export type GalaxyBuilds = Record<typeof GALAXY_PROGRAMS[number], ProgramBuild | null>
 export type GalaxyBuilt = Record<typeof GALAXY_PROGRAMS[number], WebGLProgram>
 
-/** Hands the galaxy's programs to the driver */
 export function startGalaxyPrograms (gl: WebGL2RenderingContext): GalaxyBuilds {
   const attributes = { a_position: ATTRIBUTE_LOCATIONS.position }
   const over = (fragment: string) => startProgram(gl, galaxyScreenVertexShaderSource, fragment, attributes)
@@ -49,9 +47,9 @@ export function startGalaxyPrograms (gl: WebGL2RenderingContext): GalaxyBuilds {
 
 export interface GalaxyPass {
   /**
-   * Draws the galaxy over a picture of `width` by `height` device pixels, `ratio` of them a CSS pixel, into its layer
-   * (body_layer.ts): the trails, each unit of theirs `trail` of light, over it. `zoom` about `zoomX`, `zoomY` is
-   * the zoom the layers are drawn at. Leaves the screen bound, the viewport the picture's
+   * Draws into its layer (body_layer.ts) the galaxy and the trails over it, each unit of theirs `trail` of light.
+   * `width`, `height`: the picture's device pixels, `ratio` of them a CSS pixel; `zoom` about `zoomX`, `zoomY`: the
+   * layers' zoom. Leaves the screen bound, the viewport the picture's
    */
   draw: (frame: GalaxyFrame, width: number, height: number, ratio: number, zoom: number, zoomX: number, zoomY: number, trail: number) => void
   dispose: () => void
@@ -90,7 +88,6 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
   const map = array(ARRAY_UNITS.galaxyMap, GALAXY_MAP_WIDTH, GALAXY_MAP_HEIGHT, 1, Math.log2(GALAXY_MAP_WIDTH) + 1, true)
   const tileBuffers = [framed(tiles, 0), framed(tiles, 1), framed(tiles, 2)]
   const mapBuffer = framed(map, 0)
-  // The shade's layers, laid in one draw
   const shade = array(ARRAY_UNITS.galaxyShade, GALAXY_SHADE_WIDTH, GALAXY_SHADE_HEIGHT, GALAXY_SHADE_LAYERS, 1, true)
   const shadeBuffer = gl.createFramebuffer()
   gl.bindFramebuffer(gl.FRAMEBUFFER, shadeBuffer)
@@ -142,7 +139,6 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
   let cornersFor = 0
 
   type Uniforms = typeof marchUniforms
-  // A colour of the store's, the screen's numbers, as light
   function putColour (uniform: Uniforms['galaxyOld'] | Uniforms['galaxyYoung'] | Uniforms['galaxyHydrogen'], colour: SceneColor) {
     put4(gl, uniform, 'colour.r', colour.r ** SCREEN_GAMMA, 'colour.g', colour.g ** SCREEN_GAMMA, 'colour.b', colour.b ** SCREEN_GAMMA, '', 0)
   }
@@ -168,11 +164,9 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
     put4(gl, u.galaxyFlash, 'colour.r', f.flash.r ** SCREEN_GAMMA, 'colour.g', f.flash.g ** SCREEN_GAMMA, 'colour.b', f.flash.b ** SCREEN_GAMMA, 'dim', f.galaxyFrontDim)
   }
 
-  // What the tiles and the map were last laid from
   const tileKey = new Float64Array(3).fill(NaN)
   const mapKey = new Float64Array(9).fill(NaN)
   const moved = new Float64Array(9)
-  // Whether the map has moved since the shade was laid from it
   let shadeOld = true
   function keep (key: Float64Array) {
     let same = true
@@ -224,7 +218,7 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
-  // The shade, while there is a light in the middle to dim
+  // Only while there is a light in the middle to dim
   function layShade (f: GalaxyFrame) {
     if (!shadeOld || (f.galaxyCore <= 0 && (f.galaxyFront <= 0 || f.galaxyFrontLight <= 0))) return
     shadeOld = false
@@ -291,9 +285,9 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
 }
 
 export interface GalaxyHand {
-  /** Hands the programs to the driver, if they are not there yet */
+  /** A second call does nothing */
   start: () => void
-  /** How many of them the driver still compiles */
+  /** Programs the driver still compiles */
   waiting: () => number
   /** Draws a frame's galaxy into its layer (GalaxyPass); false where the page's driver is not done with its programs */
   draw: (frame: GalaxyFrame, whole: boolean, width: number, height: number, ratio: number, zoom: number, zoomX: number, zoomY: number, trail: number) => boolean

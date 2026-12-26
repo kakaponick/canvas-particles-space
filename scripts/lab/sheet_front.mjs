@@ -1,43 +1,20 @@
-// The blast's light front over the sheet (F26's law, F42's reference): a place is lit at the least of its images'
-// times wherever light reaches it. The front is the blast's light cone, its null geodesics through the pair's
-// metric (blast_echo_moving.ts: lightPull, the march's own pull and clock, the holes where they stand at the
-// light's time), launched over the whole sky and followed in time past every sphere a row of the sheet's table
-// stands on, each crossing kept, outward and inward, however often the light has gone round a hole.
+// The blast's light front over the sheet, the sheet table's reference: a place is lit at the least of its images' times
+// wherever light reaches it. The front is the blast's light cone, its null geodesics through the pair's metric
+// (blast_echo_moving.ts: lightPull, the march's own pull and clock, the holes where they stand at the light's time),
+// launched over the whole sky and followed in time past every sphere a row of the sheet's table stands on, each
+// crossing kept, outward and inward, however often the light has gone round a hole.
 //
-// The launches are a triangulated sky (an icosahedron's faces halved `base` times), and a triangle is halved again
-// where its three rays do not cross a row's sphere alike (a hole took one, or one came back in past it), or land
-// farther apart than `spread` radians and than `stretch` times their launches or `widest`: by the holes (rows within
-// twice the holes' reach and 12 r_s of the blast) down to `deep` halvings more, finest where launches skim a hole's
-// photon sphere and the landings fan out, elsewhere `far`. A triangle a row's halvings are spent on, its rays crossing
-// it alike, is that row's landing triangle, unless its landings stand wider than `rough` (straddling a photon sphere,
-// its flat landings stood over texels its launches do not reach): each texel of the row inside it (its direction a sum
-// of the three landings' with weights of one sign, `slack` of the sum below 0 to close the seams halved and unhalved
-// neighbours leave) is lit at the weighted time, and the least of all its crossings is its first light. On a row past
-// the holes' a crossing whose three times stand farther apart than the slowest light on the sphere crosses their
-// landings is two wavefronts' (rays past either side of a hole) and lights nothing: weighted together they lit
-// texels 0.00 r_s / c late where light takes 6.9.
-//
-// Where a row's halvings are spent and its rays still part, the crossings they make together up to there (in the
-// order of time, the same rows' spheres, one wavefront's) light the row as an alike triangle's do: a ray that crosses
-// the place's sphere and then meets a hole parts from its neighbours only after the crossing that lights the place,
-// and dropping the triangle left 12 of row 20's 13 texels round the close spinning pair face on that the search
-// lights first. Past the last crossing made together (the anchor) a texel's light gets no sooner than the least time
-// there (less the three's spread) and the distance on, less the landings' spread, at the fastest light by the holes
-// (`fastest`); a triangle that could bring no texel light earlier than the one known (the front's own, or the
-// search's handed in as a hint) by the echo's `bar` is closed, one that could is halved on, by the holes, up to
-// `beyond` halvings more, and where they are spent each texel it could light so is left open with the least it could
-// be late by. A texel inside a hole the whole time light could get there asks no light (`forGood`). A light is then
-// found again by Newton's steps, in the front's steps from its weighted launch and from its triangle's corners (where
-// the map folds inside the triangle the weighted launch lands off the image), then in the fine steps (`polish`), so a
-// texel's light is the light's own, not the table's.
-//
-// The ray is the march's equation stepped by Runge and Kutta's four stages in its affine parameter, the light-time a
-// fourth number of the state: a step's length the still pair's stride from the nearer hole over light's speed, held
-// to the hole's own run within 8 radii of its circle and to a radian's turn of each hole at the card's share, short of
-// the merger (movingMarch's bounds); its share `share` of the stride the card's for the triangles (0.3; against the
-// fine steps a ray's landings stood within 0.008 rad and 0.05 r_s / c round the pair held still with spins 0.9 and
-// 0.7, 40 rays to 512 r_s), MOVING_FINE's for `polish`. A ray ends where a hole takes it, where it has left the last sphere outward
-// past 8 times the holes' reach from the centre, or at `late` r_s / c past the last sphere's light-time.
+// - The launches are a triangulated sky (an icosahedron's faces halved `base` times). A triangle is halved again where
+//   its three rays do not cross a row's sphere alike (`same`; a hole took one, or one came back in past it): by the
+//   holes (rows within twice the holes' reach and 12 r_s of the blast) down to `deep` halvings more, finest where
+//   launches skim a hole's photon sphere and the landings fan out, elsewhere `far` (`refine`).
+// - A triangle whose rays cross a row alike is that row's landing triangle, unless too wide (`rough`): it lights the
+//   texels inside its landings (`invert`).
+// - Where a row's halvings are spent and its rays still part, the triangle lights as far as they go together, and is
+//   then closed, halved on, or its texels are left open (`refine`).
+// - A light is then found again by Newton's steps (`polish`), so a texel's light is the light's own, not the table's.
+// - A ray is the march's equation stepped by Runge and Kutta's four stages in its affine parameter, the light-time a
+//   coordinate of its state (`stepAt`, `march`).
 
 const ICOSA = (() => {
   const g = (1 + Math.sqrt(5)) / 2
@@ -140,8 +117,11 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
     out[6] = clock
     return true
   }
-  // A step's length at the state y: the march's own bounds (movingMarch), at the share asked; whether the light
-  // stands within 1.5 horizons of a hole into `hovering`
+  // A step's length at the state y, the march's own bounds (movingMarch) at share `part`: the still pair's stride from
+  // the nearer hole over light's speed, held to the hole's own run within 8 radii of its circle, to a radian's turn of
+  // each hole at the card's share, and short of the merger. `hovering` is set within 1.5 horizons of a hole. The
+  // triangles' `share` is 0.3, the card's (against the fine steps a ray's landings stand within 0.008 rad and 0.05 r_s
+  // / c, 40 rays to 512 r_s round the pair held still with spins 0.9 and 0.7); `polish` takes MOVING_FINE's
   let hovering = false
   const stepAt = (state, clock, part) => {
     hovering = false
@@ -194,7 +174,9 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
   /**
    * A ray launched along the unit `d` at share `part`: each crossing of a followed sphere, in order of time, as
    * [sphere's index, landing's unit direction (3), light-time, 1 outward or -1 inward] in `crossings`, stopped once
-   * `stop(j, count)` says so after a crossing; its end: 1 left outward, -1 a hole took it, 0 out of time or steps.
+   * `stop(j, count)` says so after a crossing. Its end: 1 left outward past 8 times the holes' reach from the centre
+   * (1.05 `cap` where that is more), -1 a hole took it, 0 `late` r_s / c past `cap`'s light-time or out of steps, 2
+   * stopped.
    */
   const march = (d, part = share, stop = null, cap = outer) => {
     const ends = Math.max(1.05 * cap, 8 * reach)
@@ -205,10 +187,10 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
     let r = 0
     let counts = null
     if (stop) counts = new Int32Array(chosen.length)
-    // Light by a horizon winds round it ever faster in Boyer and Lindquist's angle as it nears it, in ever shorter
-    // steps that never meet the floor: past `hover` r_s / c of its light-time within 1.5 horizons of a hole (some two
-    // turns of a still hole's photon sphere: light that then gets out is so much later than its distance at c), or its
-    // speed past a million, it is the hole's, as the card's march counts light within 1.5 r_s that its steps leave there
+    // Light by a horizon winds round it ever faster in Boyer and Lindquist's angle, in ever shorter steps that never
+    // meet the floor: past `hover` r_s / c of light-time within 1.5 horizons of a hole (some two turns of a still
+    // hole's photon sphere: light that then gets out is so much later than its distance at c) it is the hole's, as the
+    // card's march counts light within 1.5 r_s that its steps leave there
     let near = 0
     for (let i = 0; i < most; i++) {
       if (!rate(y, k1)) return { crossings, end: -1 }
@@ -423,14 +405,16 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
       into[2] = ray.sorted[5 * k + 2]
       return into
     }
-    // Whether three crossings, the ka-th, kb-th and kc-th of rays a, b and c by row, of row j's sphere, are one
-    // wavefront's: the same way, their landings no farther apart than `spread` radians, or than `stretch` times their
-    // launches where no wider than `widest`, and on a row past the holes' (`nearby`) their times no farther apart than
-    // the slowest light on the sphere crosses the landings' chord, and 0.05 r_s / c (by the holes, row 20 round the
-    // close spinning pair face on, the test dropped 20 lights of 256 the fine steps find, and the slowest light there
-    // is the floor's, which says nothing) (a front's time along the sphere changes no faster than light runs; two
-    // rays past either side of a hole land side by side at times apart, and a time weighted between them stood
-    // before light at c could get there)
+    // Whether the ka-th, kb-th and kc-th crossings by row of rays a, b and c, of row j's sphere, are one wavefront's:
+    // - the same way, out or in;
+    // - landings no farther apart than `spread` radians, or than `stretch` times their launches where no wider than
+    //   `widest`;
+    // - on a row past the holes' (`nearby`), times no farther apart than the slowest light on the sphere crosses the
+    //   landings' chord, and 0.05 r_s / c: a front's time along the sphere changes no faster than light runs. Two rays
+    //   past either side of a hole land side by side at times apart, and a time weighted between them stands before
+    //   light at c could get there (0.00 r_s / c late where light takes 6.9).
+    // By the holes the times are not tested: the slowest light there is the floor's, which says nothing, and on row 20
+    // round the close spinning pair face on the test dropped 20 lights of 256 the fine steps find.
     const same = (a, b, c, ka, kb, kc, j, launched) => {
       if (a.sorted[5 * ka + 3] !== b.sorted[5 * kb + 3] || a.sorted[5 * ka + 3] !== c.sorted[5 * kc + 3]) return false
       const landed = angleOf(landing(a, ka, L[0]), landing(b, kb, L[1]), landing(c, kc, L[2]))
@@ -508,8 +492,10 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
     }
     const inverse = new Float64Array(9)
     const step = 2 * Math.PI / ANGLES
-    // The texels inside the triangle's landings on each sphere its rays cross alike, lit at the weighted time
-    // (only the first `upto`: those the rays make together)
+    // The texels inside the triangle's landings on each sphere its rays cross alike (only the first `upto`: those the
+    // rays make together), lit at the weighted time, the least of all its crossings a texel's first light. Inside: the
+    // texel's direction is a sum of the three landings' with weights of one sign, `slack` of the sum below 0 to close
+    // the seams halved and unhalved neighbours leave
     const invert = (a, b, c, j, upto = Infinity) => {
       {
         const n = a.count[j]
@@ -522,9 +508,9 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
           const p = landing(a, ka, L[0])
           const q = landing(b, kb, L[1])
           const r = landing(c, kc, L[2])
-          // A triangle its last halving leaves spread wider than `rough` is no landing triangle: straddling a hole's
-          // photon sphere, its flat landings stood over texels its launches do not reach, at times they do not take;
-          // nor are the times of two wavefronts (rays past either side of a hole) weighted together
+          // No landing triangle where spread wider than `rough`: straddling a hole's photon sphere, its flat landings
+          // stand over texels its launches do not reach, at times they do not take. Nor are the times of two wavefronts
+          // (rays past either side of a hole) weighted together
           const spreadNow = angleOf(p, q, r)
           if (spreadNow > rough || !oneTime(a, b, c, ka, kb, kc, j, spreadNow)) continue
           // The inverse of the matrix whose columns are the three landings
@@ -571,9 +557,12 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
       }
     }
     // A triangle's rows still to be refined, as far as each row's depth; the rest inverted. Past its depth a row the
-    // rays do not cross alike is inverted as far as they go together, and halved on while some texel's light could
-    // still come from it earlier than the one known, up to `beyond` halvings more: where they are spent, the texels
-    // it could still light so are left open, marked with the least they could be late by
+    // rays do not cross alike is inverted as far as they go together: a ray that crosses the place's sphere and then
+    // meets a hole parts from its neighbours only after the crossing that lights the place (the triangle dropped
+    // instead, 12 of the 13 texels of row 20 that the search lights first round the close spinning pair face on stay
+    // unlit). It is then halved on while some texel's light could still come from it earlier than the one known, by the
+    // holes up to `beyond` halvings more: where they are spent, the texels it could still light so are left open,
+    // marked with the least they could be late by
     const refine = (a, b, c, level, pending) => {
       deepest = Math.max(deepest, level)
       const launched = angleOf(a.d, b.d, c.d)

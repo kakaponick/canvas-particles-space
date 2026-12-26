@@ -2,12 +2,11 @@ import { forwardRef, type ButtonHTMLAttributes } from 'react'
 import { cn } from '@/lib/utils'
 
 interface ToggleButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  // On or off for a toggle; left out for a plain action, which then announces no pressed state
+  // Left out for a plain action, which then announces no pressed state
   active?: boolean
 }
 
-// The shell's quiet button: an outline that takes the ink while its option is on, or a plain outlined action
-// without `active`. Forced colours drop the fill, so there an option that is on takes the system's highlight
+// The shell's quiet button. Forced colours drop the fill, so there an option that is on takes the system's highlight
 const ToggleButton = forwardRef<HTMLButtonElement, ToggleButtonProps>(function ToggleButton ({ active, className, type = 'button', ...props }, ref) {
   return (
     <button

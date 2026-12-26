@@ -1,25 +1,21 @@
-// The numbers of a merger's ringing that numerical relativity fixes, as SEOBNRv5HM fits them (Pompili et al.
-// 2023, arXiv:2303.18039, the model LIGO, Virgo and KAGRA read their signals with): what each of its seven
-// modes, (2,2), (2,1), (3,3), (3,2), (4,4), (4,3) and (5,5), is at the moment it is matched to its ringing,
-// and the free coefficients of the ringing's ansatz (merger_ring.ts, eqs. 50-55). A merger is the heavier
-// hole of mass m1 and the lighter of m2, q = m1 / m2 >= 1, their spins along the orbit's axis chi1 and chi2.
+// The numbers of a merger's ringing that numerical relativity fixes, as SEOBNRv5HM fits them (Pompili et al. 2023,
+// arXiv:2303.18039, the model LIGO, Virgo and KAGRA read their signals with): each of its seven modes where it is
+// matched to its ringing, and the free coefficients of the ringing's ansatz (merger_ring.ts, eqs. 50-55). A merger is
+// the heavier hole of mass m1 and the lighter of m2, q = m1 / m2 >= 1, their spins along the orbit's axis chi1 and
+// chi2.
 //
-// The input values (Appendix C, eqs. 158-199) are each mode's amplitude |h_lm| / nu at t_match, its rate,
-// and its frequency, the rate of its phase, which runs back (negative) for m > 0: numerical relativity's, to
-// which the model's inspiral is held there by its non-quasicircular corrections. The free coefficients
-// (Appendix D, eqs. 200-227) shape each mode's amplitude and phase from t_match to its tone. t_match is the
-// peak of |h22| for every mode but (5,5), matched 10 M before (eq. 23). Each mode's phase there, which the
-// model takes from its inspiral and no paper gives in closed form, is read from a table of the model's own
-// run (attachModel, merger_attach.ts: a chunk of its own, which the scene is handed).
-//
-// The fits are transcribed from pyseobnr 0.3.7, the model's own code (eob/fits/IV_fits.py and MR_fits.py),
-// by its Python syntax tree: no coefficient or expression was retyped, and each is grouped as the Python
-// groups it. scripts/laws/merger.mjs holds them against pyseobnr's own evaluation at points of the plane.
-//
-// The remnant's mass is Jimenez-Forteza et al.'s fit (2017, arXiv:1611.00332, UIB2016, eq. 28 with the
-// coefficients of its v2), which the model uses; its spin is the scene's (mergeSpins, Hofmann, Barausse and
-// Rezzolla 2016). The mixing of a spinning hole's tones between the harmonics of l (eq. 61) is Berti and
-// Klein's fit (2014, arXiv:1408.1860, eq. 11), with the model's signs (Mehta et al. 2019, footnote 4).
+// - Input values (Appendix C, eqs. 158-199): each mode's amplitude |h_lm| / nu at t_match, its rate, and its frequency,
+//   the rate of its phase, negative for m > 0: numerical relativity's, to which the model's inspiral is held there by
+//   its non-quasicircular corrections.
+// - Free coefficients (Appendix D, eqs. 200-227): shape each mode's amplitude and phase from t_match to its tone.
+// - t_match is the peak of |h22| for every mode but (5,5), matched 10 M before (eq. 23). Each mode's phase there, which
+//   the model takes from its inspiral and no paper gives in closed form, is read from a table of the model's own run
+//   (attachModel, merger_attach.ts).
+// - The fits are transcribed from pyseobnr 0.3.7, the model's own code (eob/fits/IV_fits.py and MR_fits.py), by its
+//   Python syntax tree: no coefficient or expression was retyped, and each is grouped as the Python groups it.
+//   scripts/laws/merger.mjs holds them against pyseobnr's own evaluation at points of the plane.
+// - The remnant's mass is finalMass, its spin the scene's (mergeSpins, Hofmann, Barausse and Rezzolla 2016). The mixing
+//   of a spinning hole's tones between the harmonics of l (eq. 61) is mixing.
 
 // The modes, in the order of every array here: l, then m
 export const MERGER_MODES = 7
@@ -67,24 +63,23 @@ export function createMergerFits (): MergerFits {
   }
 }
 
-// What reads each mode's phase at its t_match from the tables of the model's own run: merger_attach.ts, a chunk
-// of its own, 292 KB, which the page and a film's render fetch and hand to the scene (merger_load.ts)
+// attachModel of merger_attach.ts, a chunk which the page and a film's render hand to the scene (merger_load.ts)
 export interface MergerPhases {
   attachModel: (fits: MergerFits) => MergerFits
 }
 
 /**
- * Evaluates every fit for a merger of mass ratio `q` (m1 / m2, at least 1) and the heavier's and the lighter's
- * spins along the orbit's axis, into `out`, each mode's phase from the model's tables `phases` (attachModel).
+ * Every fit for a merger of mass ratio `q` (m1 / m2, at least 1) and the heavier's and the lighter's spins along the
+ * orbit's axis, into `out`, each mode's phase from the model's tables `phases` (attachModel).
  *
- * Without them (null: the page has not had them yet) the merger rings with the phases of none: (2,2) at pi as
- * ever, every other mode at 0 at its t_match, and (5,5)'s amplitude and slope the fits'. The scene builds its
- * ringing again the frame they come (scene.ts, `mergerAsked`), so from then on it is the model's. A
- * simplification, taken by the operator's standing word of 09.12.2026 on 12.12.2026 (G12): it leaves out each
- * higher mode's phase, the model's inspiral's, up to half a turn off, and (5,5)'s strip, where the model attaches
- * at its dynamics' end; it holds at no q or spin, and stands only on the page, for a merger between the first
- * frame a second hole is shown and the frame the chunk comes (a film's render waits for it, the laws are handed
- * it); nature's is the tables in the first script, 292 KB on every visit, or a merger that stalls for them.
+ * Without them (null: the page has not had them yet) (2,2) is at pi as ever, every other mode at 0 at its t_match, and
+ * (5,5)'s amplitude and slope are the fits'. The scene builds its ringing again the frame they come (scene.ts,
+ * `mergerAsked`). A simplification, taken by the operator's standing word of 09.12.2026 on 12.12.2026:
+ * - It leaves out each higher mode's phase, the model's inspiral's, up to half a turn off, and (5,5)'s strip, where the
+ *   model attaches at its dynamics' end.
+ * - It holds at no q or spin, and stands only on the page, for a merger between the first frame a second hole is shown
+ *   and the frame the chunk comes (a film's render waits for it, the laws are handed it).
+ * - Nature's is the tables in the first script, 292 KB on every visit, or a merger that stalls for them.
  */
 export function fitMerger (q: number, chi1: number, chi2: number, out: MergerFits, phases: MergerPhases | null) {
   const nu = q / ((1 + q) * (1 + q))
@@ -116,8 +111,8 @@ export function fitMerger (q: number, chi1: number, chi2: number, out: MergerFit
 const peakScratch = new Float64Array(MERGER_MODES)
 
 /**
- * The strain of (2,2) at the peak of a merger of mass ratio `q` and spins `chi1` and `chi2` along the orbit's
- * axis, |h22| at t_match in r h / M (nu times its fit): how strongly a pair of them rings, against two others.
+ * |h22| at t_match in r h / M (nu times its fit) for mass ratio `q` and spins `chi1`, `chi2` along the orbit's axis:
+ * how strongly a pair rings, against another
  */
 export function peakStrain (q: number, chi1: number, chi2: number) {
   amplitudesAt(q, chi1, chi2, peakScratch)
@@ -125,9 +120,8 @@ export function peakStrain (q: number, chi1: number, chi2: number) {
 }
 
 /**
- * Each mode's amplitude at t_match over nu for a merger of mass ratio `q` and spins `chi1` and `chi2` along the
- * orbit's axis, into `out`; from the variables of the fits (IV_fits.py, MR_fits.py): nu, delta (dm), and the
- * spin combinations that make the odd-m modes vanish for two equal holes of equal spin.
+ * Each mode's amplitude at t_match over nu, into `out`, from the fits' variables (IV_fits.py, MR_fits.py): nu, delta
+ * (dm), and the spin combinations that make the odd-m modes vanish for two equal holes of equal spin
  */
 export function amplitudesAt (q: number, chi1: number, chi2: number, out: Float64Array) {
   const nu = q / ((1 + q) * (1 + q))
@@ -142,7 +136,7 @@ export function amplitudesAt (q: number, chi1: number, chi2: number, out: Float6
   return out
 }
 
-// Appendix C, eqs. 165-171: each mode's amplitude at t_match over nu (IV_fits.py, habs), (2,2), (2,1), (3,3), (3,2), (4,4), (4,3), (5,5)
+// Appendix C, eqs. 165-171: amplitude at t_match over nu (IV_fits.py, habs)
 function amplitudeFits (nu: number, chi: number, dm: number, chi33: number, chi21A: number, chi44A: number, out: Float64Array) {
   out[0] = Math.abs(71.97969776036882 * nu ** 4 - 13.357614022313522 * nu ** 3 * chi - 46.87585958426211 * nu ** 3 + 0.6198894451782566 * nu ** 2 * chi ** 2 + 7.194264161892297 * nu ** 2 * chi + 12.440404909323101 * nu ** 2 + 0.4301467306907815 * nu * chi ** 3 - 1.743135467834136 * nu * chi - 0.868289357632428 * nu - 0.08493901280736431 * chi ** 3 - 0.020826214295672954 * chi ** 2 + 0.1869399114678491 * chi + 1.4670966347991181)
   out[1] = Math.abs(-(dm * (-0.43142624218620174 + 0.18934641483478895 * nu + -1.0679206708714077 * nu ** 2 + -0.012705592101243156 * chi21A + 0.049896513254659894 * chi21A ** 2 + -0.08635569747750282 * nu * chi21A ** 2) + chi21A * (0.28559662955708426 + -0.16866785018894728 * nu) + dm * 0.03317471960170524 * chi21A ** 3))
@@ -153,7 +147,7 @@ function amplitudeFits (nu: number, chi: number, dm: number, chi33: number, chi2
   out[6] = Math.abs(0.12546778737729275 * dm + -0.46214165382986366 * dm * nu + 1.0938116770996684 * dm * nu ** 2 + 0.06275728238909935 * chi33 + -0.7627762053397953 * chi33 * nu + 3.965851967106404 * chi33 * nu ** 2 + -7.402839191483687 * chi33 * nu ** 3)
 }
 
-// Appendix C, eqs. 172-178: the rate of each mode's amplitude at t_match over nu (IV_fits.py, hdot), (2,2), (2,1), (3,3), (3,2), (4,4), (4,3), (5,5)
+// Appendix C, eqs. 172-178: the amplitude's rate at t_match over nu (IV_fits.py, hdot)
 function slopeFits (nu: number, chi: number, dm: number, chi33: number, chi21D: number, chi44D: number, out: Float64Array) {
   out[0] = 0.0
   out[1] = dm * (0.006742551578105149 + -0.029700111038235357 * nu) + 0.008255672129873798 * Math.abs(-dm * (0.8154821332503585 + 1.2355885773365995 * nu + 5.471011368680218 * nu ** 2) + chi21D) + dm * (-0.00806371942464999 + 0.023534029208221174 * nu) * chi21D
@@ -165,9 +159,8 @@ function slopeFits (nu: number, chi: number, dm: number, chi33: number, chi21D: 
 }
 
 /**
- * |omega_22| at the peak of a merger of mass ratio `q` and spins `chi1` and `chi2` along the orbit's axis, radians
- * a unit of the pair's whole mass M (G M / c^3): the frequency (2,2) starts its ringing at, which the pair's chirp
- * runs on into (orbitFloor, companion.ts). Allocates nothing.
+ * |omega_22| at the peak, radians per G M / c^3 of the pair's whole mass M: where (2,2)'s ringing starts, and what the
+ * pair's chirp runs into (orbitFloor, companion.ts). Allocates nothing.
  */
 export function peakFrequency (q: number, chi1: number, chi2: number) {
   const nu = q / ((1 + q) * (1 + q))
@@ -175,7 +168,7 @@ export function peakFrequency (q: number, chi1: number, chi2: number) {
   return -peakRate(nu, (chi1 + chi2) / 2 + (chi1 - chi2) / 2 * dm / (1 - 2 * nu))
 }
 
-// Appendix C, eqs. 186-192: the rate of each mode's phase at t_match (IV_fits.py, omega), (2,2), (2,1), (3,3), (3,2), (4,4), (4,3), (5,5)
+// Appendix C, eqs. 186-192: the phase's rate at t_match (IV_fits.py, omega)
 function frequencyFits (nu: number, chi: number, out: Float64Array) {
   out[0] = peakRate(nu, chi)
   out[1] = -1.9651574559990794 * nu ** 3 - 0.16885361554827885 * nu ** 2 * chi + 0.5308504174695993 * nu ** 2 + 0.07734281111269736 * nu * chi ** 2 + 0.15938183067714695 * nu * chi - 0.23790378797676692 * nu - 0.010090167495054826 * chi ** 3 - 0.0241095708601797 * chi ** 2 - 0.04763491663090872 * chi - 0.17652608750683202
@@ -186,12 +179,12 @@ function frequencyFits (nu: number, chi: number, out: Float64Array) {
   out[6] = 13.813860020624064 * nu ** 3 - 3.0457597325553762 * nu ** 2 * chi - 6.616110197718984 * nu ** 2 + 0.8027592725668853 * nu * chi ** 2 + 1.4347099559410412 * nu * chi + 0.47247403131411786 * nu - 0.09162925213075371 * chi ** 3 - 0.24664558041625298 * chi ** 2 - 0.3295906846524437 * chi - 0.5893411326439466
 }
 
-// (2,2)'s frequency at t_match, the first of eqs. 186-192 (IV_fits.py, omega): below 0, its phase running back
+// (2,2)'s at t_match, the first of eqs. 186-192 (IV_fits.py, omega): below 0, its phase running back
 function peakRate (nu: number, chi: number) {
   return 5.893523296177077 * nu ** 4 + 3.7514558049196545 * nu ** 3 * chi - 3.3493053620947255 * nu ** 3 - 0.9714093262519423 * nu ** 2 * chi ** 2 - 1.6973430239436997 * nu ** 2 * chi + 0.28539204856044564 * nu ** 2 + 0.24194837236629313 * nu * chi ** 3 + 0.5180142701805208 * nu * chi ** 2 + 0.25096450064948544 * nu * chi - 0.31709602351033533 * nu - 0.01525897668158244 * chi ** 4 - 0.06692658483513916 * chi ** 3 - 0.0871517604568457 * chi ** 2 - 0.09133931944098934 * chi - 0.2685414392185026
 }
 
-// Appendix D: c_{1,f} of each mode (MR_fits.py), (2,2), (2,1), (3,3), (3,2), (4,4), (4,3), (5,5)
+// Appendix D: c_{1,f} (MR_fits.py)
 function c1fFits (nu: number, chi: number, out: Float64Array) {
   out[0] = -4.238246400992723 * nu ** 4 + 1.867977656306456 * nu ** 3 * chi + 2.04371156181773 * nu ** 3 + 0.01316051994812337 * nu ** 2 * chi ** 2 - 0.7024881299879675 * nu ** 2 * chi - 0.4069922465325372 * nu ** 2 + 0.06284152952186423 * nu * chi ** 3 + 0.049387912397301066 * nu * chi ** 2 + 0.0338852775814739 * nu * chi + 0.05358902726316703 * nu - 0.0017767400411303719 * chi ** 4 - 0.018908151134871907 * chi ** 3 - 0.01931426101231131 * chi ** 2 - 0.011611501267732778 * chi + 0.08625435880606085
   out[1] = -2.9347351464018456 * nu ** 3 + 0.1974668864922419 * nu ** 2 * chi + 1.0091061288226486 * nu ** 2 + 0.17346184748365778 * nu * chi ** 2 - 0.11272119541174477 * nu - 0.028873368834477026 * chi ** 2 - 0.02613896776381971 * chi + 0.09988905108470733
@@ -202,7 +195,7 @@ function c1fFits (nu: number, chi: number, out: Float64Array) {
   out[6] = -5.966891054564529 * nu ** 3 - 0.2068113905304722 * nu ** 2 * chi + 1.76927984136388 * nu ** 2 + 0.059747882691951144 * nu * chi ** 2 + 0.055077702507980546 * nu * chi - 0.05527152193316976 * nu - 0.009957319037455583 * chi ** 3 - 0.021459675861597406 * chi ** 2 - 0.01452795510255428 * chi + 0.08036815955900285
 }
 
-// Appendix D: c_{2,f} of each mode (MR_fits.py), (2,2), (2,1), (3,3), (3,2), (4,4), (4,3), (5,5)
+// Appendix D: c_{2,f} (MR_fits.py)
 function c2fFits (nu: number, chi: number, out: Float64Array) {
   out[0] = -63.28645899089733 * nu ** 4 + 2.0029472530346792 * nu ** 3 * chi + 44.33138899436394 * nu ** 3 - 3.556172939223886 * nu ** 2 * chi ** 2 - 5.585850576543833 * nu ** 2 * chi - 9.529573272831332 * nu ** 2 + 1.0218751845428895 * nu * chi ** 3 + 1.970081881218345 * nu * chi ** 2 + 1.8377244838900464 * nu * chi + 1.155695225252354 * nu - 0.2034803251432791 * chi ** 3 - 0.26429701927331617 * chi ** 2 - 0.2707603718756142 * chi - 0.5287627954830512
   out[1] = -54.917584651609246 * nu ** 3 - 20.79282498761616 * nu ** 2 * chi + 16.466311844058264 * nu ** 2 + 6.867745607266905 * nu * chi + 0.42631595523344307 * nu + 0.18348940531384578 * chi ** 3 + 0.10572967980814535 * chi ** 2 - 0.4849479136829399 * chi - 0.9220803867797247
@@ -213,7 +206,7 @@ function c2fFits (nu: number, chi: number, out: Float64Array) {
   out[6] = -1887.5911018770275 * nu ** 4 - 28.49927819685527 * nu ** 3 * chi + 794.1347113664942 * nu ** 3 + 1.638344846838309 * nu ** 2 * chi ** 2 + 3.7303398348716437 * nu ** 2 * chi - 107.01082409113081 * nu ** 2 + 1.8537225608870858 * nu * chi + 6.321169579978304 * nu + 0.11970254052165903 * chi ** 4 - 0.06472473552861609 * chi ** 2 - 0.2252833941361597 * chi - 1.5074828160951323
 }
 
-// Appendix D: d_{1,f} of each mode (MR_fits.py), (2,2), (2,1), (3,3), (3,2), (4,4), (4,3), (5,5)
+// Appendix D: d_{1,f} (MR_fits.py)
 function d1fFits (nu: number, chi: number, out: Float64Array) {
   out[0] = -28.423701011399217 * nu ** 4 + 4.113462898396891 * nu ** 3 * chi + 20.719873620220245 * nu ** 3 + 1.0333521503065528 * nu ** 2 * chi ** 2 - 1.6529243035877552 * nu ** 2 * chi - 6.0756786851136395 * nu ** 2 + 0.047305244882219835 * nu * chi ** 3 - 0.25435086099337345 * nu * chi ** 2 + 0.0908341098771731 * nu * chi + 0.7800925945392806 * nu - 0.013320569794516407 * chi ** 4 - 0.024203355614948303 * chi ** 3 - 0.007846822453462764 * chi ** 2 + 0.13575780102779125
   out[1] = 42.71553360276344 * nu ** 4 - 10.648526424352202 * nu ** 3 * chi - 18.28060258075289 * nu ** 3 - 0.8772007974020078 * nu ** 2 * chi ** 2 + 4.104918010138249 * nu ** 2 * chi + 2.236592079090343 * nu ** 2 + 0.3986214709129438 * nu * chi ** 3 + 0.4145528504178446 * nu * chi ** 2 - 0.7235761457204345 * nu * chi - 0.048094020928385425 * nu + 0.01846697992790377 * chi ** 4 - 0.050498834127342254 * chi ** 3 - 0.06827724811631768 * chi ** 2 + 0.039226730167777404 * chi + 0.16335041746961707
@@ -224,7 +217,7 @@ function d1fFits (nu: number, chi: number, out: Float64Array) {
   out[6] = 9.018545641404403 * nu ** 3 + 0.8717989103437405 * nu ** 2 * chi - 5.00948762747146 * nu ** 2 + 0.16807146230986744 * nu * chi ** 2 - 0.23005664661285466 * nu * chi + 0.6063125875447843 * nu - 0.02153736690702942 * chi ** 3 - 0.05026259943312909 * chi ** 2 + 0.1506221813322409
 }
 
-// Appendix D: d_{2,f} of each mode (MR_fits.py), (2,2), (2,1), (3,3), (3,2), (4,4), (4,3), (5,5)
+// Appendix D: d_{2,f} (MR_fits.py)
 function d2fFits (nu: number, chi: number, out: Float64Array) {
   out[0] = Math.exp(-352.24938296898455 * nu ** 4 + 9.057306357310214 * nu ** 3 * chi + 275.8434992020998 * nu ** 3 + 23.975132253988164 * nu ** 2 * chi ** 2 - 5.268296189081326 * nu ** 2 * chi - 81.48331396357356 * nu ** 2 - 3.3988576649127644 * nu * chi ** 3 - 10.06495407151063 * nu * chi ** 2 + 0.4645532269228004 * nu * chi + 11.184575858893105 * nu - 0.16311291088251592 * chi ** 4 + 0.7288163703575561 * chi ** 3 + 1.2114999080794129 * chi ** 2 + 0.562690343727276 * chi + 0.03570970180918431)
   out[1] = Math.exp(91.26918293911697 * nu ** 3 + 6.446670349040129 * nu ** 2 * chi - 27.32975068389123 * nu ** 2 - 1.1973628344851963 * nu * chi ** 2 - 5.630562768658024 * nu * chi + 1.1012623382235784 * nu + 0.8140850522101709 * chi ** 3 + 0.5606223745755893 * chi ** 2 + 0.949585688442855 * chi + 1.0407612827305277)
@@ -236,11 +229,9 @@ function d2fFits (nu: number, chi: number, out: Float64Array) {
 }
 
 /**
- * NR_deltaT: the model's fit of how far before the remnant's ISCO its attachment stands, in M, at mass ratio `q`
- * and the spins `chi1` and `chi2` along the orbit's axis (below 0 after it): the non-spinning part and the
- * spinning one, NR_deltaT_NS(nu) + NR_deltaT(nu, ap, am) of pyseobnr's fits_Hamiltonian.py (eqs. 89 and 90 of
- * the SEOBNRv5HM notes), ap = m1 chi1 + m2 chi2 and am = m1 chi1 - m2 chi2 in the binary's mass, as
- * SEOBNRv5HM.__call__ adds them. It grows as nu^(-1/5).
+ * NR_deltaT, M: the model's fit of how far before the remnant's ISCO it attaches (below 0: after). NR_deltaT_NS(nu) +
+ * NR_deltaT(nu, ap, am) of pyseobnr's fits_Hamiltonian.py (eqs. 89 and 90 of the SEOBNRv5HM notes), added as
+ * SEOBNRv5HM.__call__ adds them; grows as nu^(-1/5).
  */
 export function attachDelay (q: number, chi1: number, chi2: number) {
   const m1 = q / (1 + q)
@@ -254,9 +245,10 @@ export function attachDelay (q: number, chi1: number, chi2: number) {
 }
 
 /**
- * The remnant's mass in the binary's: 1 - E_rad, the energy radiated by Jimenez-Forteza et al.'s fit (2017,
- * arXiv:1611.00332, eq. 28, coefficients of its v2: Tables VII-X of LIGO-P1600270-v4), as pyseobnr evaluates
- * it (bbh_final_mass_non_precessing_UIB2016). Symmetric under exchanging the holes with their spins.
+ * The remnant's mass in the binary's, 1 - E_rad: Jimenez-Forteza et al.'s fit of the energy radiated (2017,
+ * arXiv:1611.00332, UIB2016, eq. 28, coefficients of its v2: Tables VII-X of LIGO-P1600270-v4), which the model uses,
+ * as pyseobnr evaluates it (bbh_final_mass_non_precessing_UIB2016). Symmetric under exchanging the holes with their
+ * spins.
  */
 export function finalMass (q: number, chi1: number, chi2: number) {
   const m1 = q / (1 + q)
@@ -309,17 +301,17 @@ export function finalMass (q: number, chi1: number, chi2: number) {
   return 1 - radiated
 }
 
-// Berti and Klein's fit of a mixing coefficient's part (2014, eq. 11): p1 |j|^p2 + p3 |j|^p4
+// One part, real or imaginary, of a mixing coefficient by Berti and Klein's fit (2014, eq. 11)
 function mixingFit (j: number, p1: number, p2: number, p3: number, p4: number) {
   const a = Math.abs(j)
   return p1 * a ** p2 + p3 * a ** p4
 }
 
 /**
- * The mixing coefficient mu_{m l l'} of a hole of spin `spin`, its real and imaginary parts into `out`: how
- * much of the spheroidal tone of l' rings in the spherical harmonic of l (eq. 57), for the four the model
- * reads, m = 2 (l, l' of 2 and 3) and m = 3 (3 and 4); Berti and Klein's fit with the coefficients of their
- * tables (pyseobnr's auxiliary_functions_modemixing.py), mu_{232} and mu_{343} with the model's sign.
+ * mu_{m l l'} of a hole of spin `spin`, real and imaginary parts into `out`: how much of the spheroidal tone of l'
+ * rings in the spherical harmonic of l (eq. 57). Those the model reads: m = 2 (l' <= l of 2 and 3), m = 3 (of 3 and 4).
+ * Berti and Klein's fit (2014, arXiv:1408.1860, eq. 11) with the coefficients of their tables (pyseobnr's
+ * auxiliary_functions_modemixing.py), mu_{232} and mu_{343} with the model's sign (Mehta et al. 2019, footnote 4).
  */
 export function mixing (m: number, l: number, lp: number, spin: number, out: Float64Array) {
   const j = spin

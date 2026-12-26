@@ -1,36 +1,32 @@
-// The camera that goes down into a hole that spins (Kerr), falling_camera.ts's law with the turn in it. Beside a hole at
-// rest three things are new.
-// - Nothing stands still near it. Space goes round with the hole, and inside the ergosphere, Sigma < 2 r (out to 1 r_s from
-//   the middle in the equator, down to the horizon over a pole), faster than light: a hovering camera's view ends there,
-//   its sky drawn together toward the side the turn comes from.
-// - The sky winds as the camera goes down, the dark is flat on the side that turns toward it, and its edge is another for
+// The camera going down into a spinning (Kerr) hole: falling_camera.ts's law with the turn in it. New beside a hole at
+// rest:
+// - Inside the ergosphere, Sigma < 2 r (out to 1 r_s in the equator, down to the horizon over a pole), space goes round
+//   faster than light: a hovering camera's view ends there, its sky drawn together toward the side the turn comes from.
+// - The sky winds as the camera goes down, and the dark is flat on the side that turns toward it, its edge another for
 //   each ray's turn.
-// - A fall ends at a second horizon, r- = (1 - sqrt(1 - a^2)) / 2 r_s, not at the middle. Light that goes round with the
-//   hole piles up there without end and comes from below. What lies past it is no one's to say: Kerr's inside is unstable
-//   there (Poisson and Israel 1990), so there the view ends.
-//
-// Lengths are in M (half r_s), the camera at (r, theta) and at the azimuth 0 it had far away. Its legs are (up, north,
-// east): up the way out, north against theta, east with the turn. A falling camera is Doran's (2000), let go from rest far
-// away with no turn of its own: theta stays, its azimuth in the coordinates that run through the horizon is the integral of
-// a dr / (r^2 + a^2 + sqrt(2 r (r^2 + a^2))). A hovering one is the static observer. Both are one boost off the pair of
-// light rays the hole singles out (fallSpunFrame): `kappa` along them, then `gamma` and `beta` east. None divides by 0 at
-// the horizon, and at spin 0 both are falling_camera.ts's own two.
-//
-// A ray keeps its energy E, its turn lambda and Carter's K = eta + (lambda - a)^2, per E (fallSpunAim); its light is seen
-// 1 / E times bluer. It comes from the sky by a rule with no search in it: the light that circles the hole for ever with
-// this lambda does so at one radius, 1 + x, x the one root above 0 of x^3 + (a^2 + a lambda - 3) x = 2 (1 - a^2), and has
-// there one K. A camera within that radius sees the sky along rays that come in with less; one outside it sees it along all
-// that come in and those going out with more, which turned.
-//
-// From far away to the camera (fallSpunSky) the radius and the latitude part in Mino time. The radius's integral is taken
-// over w, 1 / r = v0 + d sinh(w) by the two roots that near each other at the edge, or from the turning point by its cosh,
-// where a ray that circles many times is as smooth as one that passes. The latitude is a point on the unit sphere, great
-// circles and a^2 z's pull by turns, two pulls a step at Gauss's places, two steps a radian.
+// - A fall ends at the second horizon, r- = (1 - sqrt(1 - a^2)) / 2 r_s, not at the middle: light that goes round with
+//   the hole piles up there without end, coming from below. Kerr's inside is unstable (Poisson and Israel 1990), so the
+//   view ends there.
+// Lengths are in M (half r_s), the camera at (r, theta) and at the azimuth 0 it had far away.
+// - Legs (up, north, east): the way out, against theta, with the turn.
+// - Falling is Doran's (2000) camera, let go from rest far away with no turn of its own: theta stays, its azimuth in
+//   horizon-crossing coordinates is the integral of a dr / (r^2 + a^2 + sqrt(2 r (r^2 + a^2))). Hovering is the static
+//   observer. Both are one boost off the pair of light rays the hole singles out (fallSpunFrame): `kappa` along them,
+//   then `gamma` and `beta` east. Neither divides by 0 at the horizon; at spin 0 they are falling_camera.ts's two.
+// - A ray keeps energy E, turn lambda and Carter's K = eta + (lambda - a)^2, per E (fallSpunAim); its light is seen 1 /
+//   E times bluer.
+// - Whether it comes from the sky needs no search: light of this lambda circles for ever at one radius, 1 + x (x the
+//   one root above 0 of x^3 + (a^2 + a lambda - 3) x = 2 (1 - a^2)), with one K. A camera within it sees sky along rays
+//   with less K; one outside, along all that come in and those going out with more, which turned.
+// - From far away to the camera (fallSpunSky) radius and latitude part in Mino time. The radius's integral runs over w,
+//   1 / r = v0 + d sinh(w) by the two roots that near each other at the edge, or by cosh from the turning point, so a
+//   ray that circles many times is as smooth as one that passes. The latitude is a point on the unit sphere, great
+//   circles and a^2 z's pull by turns: two pulls a step at Gauss's places, two steps a radian.
 import { GAUSS_16_AT, GAUSS_16_WEIGHT } from './quadrature'
 import type { UniformRows } from './uniform_rows'
 
-// How near a hovering camera comes to where nothing stands still, 1 - 2 r / Sigma: the sky is under a pixel of a 4K frame
-// there. And a falling one to the second horizon, a share of r-: nearer, a card's floats no longer hold what is left
+// A hovering camera's least 1 - 2 r / Sigma, where the sky is under a pixel of a 4K frame; a falling one's least r, in
+// r-: nearer, a card's floats no longer hold what is left
 const STANDS_LEAST = 1e-8
 const INNER_LEAST = 1.01
 // The most steps of the latitude: a ray that needs more is a hair off the dark's edge
@@ -38,11 +34,13 @@ const ROLL_STEPS = 48
 // Gauss's two places of a step
 const ROLL_AT = 0.5 - Math.sqrt(3) / 6
 
-/** What a frame holds: kappa, gamma, beta, the azimuth, then a, cos and sin of theta, r, Sigma and Delta */
+/** A frame's layout: kappa, gamma, beta, azimuth, a, cos theta, sin theta, r, Sigma, Delta */
 export const SPUN_FRAME = 10
 
-/** Lays the camera 1 / u r_s from the middle of a hole of spin `a`, `cosine` that of its angle from the spin's axis, into
- * `into` (SPUN_FRAME). False where there is no such camera */
+/**
+ * Into `into` (SPUN_FRAME), the camera 1 / u r_s from the middle of a hole of spin `a`, `cosine` that of its angle from
+ * the spin axis. False where there is no such camera
+ */
 export function fallSpunFrame (into: Float64Array | number[], u: number, a: number, cosine: number, falls: boolean) {
   const r = 2 / u
   const sine = Math.sqrt(Math.max(1 - cosine * cosine, 0))
@@ -62,7 +60,7 @@ export function fallSpunFrame (into: Float64Array | number[], u: number, a: numb
     into[0] = Math.sqrt(round) / (round + Math.sqrt(2 * r * round))
     into[1] = Math.sqrt(round / sigma)
     into[2] = a * sine / Math.sqrt(round)
-    // Over q, 1 / r = q^2, where the fall from rest far away is smooth
+    // Integrated over q, 1 / r = q^2, where the fall from rest far away is smooth
     const top = Math.sqrt(1 / r)
     let turned = 0
     for (let k = 0; k < 16; k++) {
@@ -82,7 +80,7 @@ export function fallSpunFrame (into: Float64Array | number[], u: number, a: numb
   return stands
 }
 
-/** The distance, Schwarzschild radii, fallSpunFrame's camera has a view down to: none stands or falls under it */
+/** Least distance, r_s, at which fallSpunFrame's camera has a view, standing or falling */
 export function fallSpunEnd (a: number, cosine: number, falls: boolean) {
   const root = Math.sqrt(1 - a * a)
   if (falls) return 0.5 * INNER_LEAST * a * a / (1 + root)
@@ -91,9 +89,11 @@ export function fallSpunEnd (a: number, cosine: number, falls: boolean) {
   return 0.5 * Math.max(half + Math.sqrt(half * half - a * a * cosine * cosine), 1 + root)
 }
 
-/** What a ray holds: how far its K stands from the circling light's, over their sum (above 0 with less), its energy,
- * lambda, K, eta + lambda^2, its ways along theta and round the axis at the camera, its way in, and whether the camera
- * stands outside the circling light */
+/**
+ * A ray's layout: (K_c - K) / (|K_c| + K), K_c the circling light's (above 0 with less K); energy; lambda; K; eta +
+ * lambda^2; its ways along theta and round the axis at the camera; its way in; whether the camera is outside the
+ * circling light
+ */
 export const SPUN_RAY = 9
 
 /** The ray the camera of `frame` sees along (up, north, east), a unit vector, into `ray` (SPUN_RAY): whether it comes from
@@ -109,10 +109,10 @@ export function fallSpunAim (up: number, north: number, east: number, frame: Arr
   const sigma = frame[8]
   const delta = frame[9]
   const size = Math.sqrt(sigma)
-  // The light's own way is against the look; its energy and its way east before the boost, then its two parts along the
-  // hole's own light rays, the smaller as what is left of the larger
-  // Beside the ergosphere the sky draws together against the turn, where east and beta are a hair off -1 and 1: what is left
-  // of each is taken from what is not near it, so a card's floats hold it
+  // The light goes against the look. Its energy and way east before the boost, then its two parts along the hole's own
+  // light rays, the smaller as what is left of the larger. Near the ergosphere the sky draws together against the turn,
+  // east a hair off -1 and beta off 1: 1 + east and 1 - beta are taken from numbers not near them, so a card's floats
+  // hold them
   const against = east < 0 ? (up * up + north * north) / (1 - east) : 1 + east
   const slack = 1 / (gamma * gamma * (1 + beta))
   const energy = gamma * (slack + beta * against)
@@ -139,7 +139,7 @@ export function fallSpunAim (up: number, north: number, east: number, frame: Arr
   inward /= far
   const lambda = sine * (round + a * sine)
   const carter = round * round + polar * polar
-  // The circling light's radius: Newton's steps from above, where they pass it never
+  // The circling light's radius, 1 + x: Newton's steps from above never pass it
   const pull = a * a + a * lambda - 3
   const rest = 2 * (1 - a * a)
   let x = Math.sqrt(Math.max(-pull, 0)) + Math.cbrt(rest)
@@ -197,7 +197,7 @@ export function fallSpunSky (frame: ArrayLike<number>, ray: ArrayLike<number>, o
   const lay = (v: number, moves: number, weight: number) => {
     const first = 1 + (a * a - a * lambda) * v * v
     mino += weight
-    // What the azimuth turns by past -a: one form for each sign of the first, neither a difference of two near
+    // Azimuth's turn past -a: one form for each sign of `first`, neither subtracting near numbers
     drag += weight * (first > 0 ? a * carter * v * v / (first + moves) : a * (first - moves) / (1 - 2 * v + a * a * v * v))
   }
   // Where R is least between the two roots that near each other, and how it bends there
@@ -263,8 +263,8 @@ export function fallSpunSky (frame: ArrayLike<number>, ray: ArrayLike<number>, o
   out[2] = Math.sin(turned) * point[0] + Math.cos(turned) * point[1]
 }
 
-// The packed uniforms of the camera round a hole that spins (uniform_rows.ts): its frame (fallSpunFrame), and its north
-// and east in the camera's own frame (right, down, ahead)
+// Uniform rows (uniform_rows.ts) round a spinning hole: the frame (fallSpunFrame), and north and east in the camera's
+// own frame (right, down, ahead)
 export const FALL_SPUN_ROWS = {
   fallHole: ['spin', 'cos', 'sin', 'r'],
   fallSpun: ['kappa', 'gamma', 'beta', 'azimuth'],
@@ -274,11 +274,11 @@ export const FALL_SPUN_ROWS = {
 
 const four = (values: readonly number[], from: number) => `vec4(${values.slice(from, from + 4).map(value => value.toFixed(10)).join(', ')})`
 
-// The law's text on the card, twins of fallSpunAim and fallSpunSky, four of Gauss's places at once. After KERR_GLSL, whose
-// series are the sines and cosines here
+// GLSL twins of fallSpunAim and fallSpunSky, four Gauss places at once. Goes after KERR_GLSL, whose series sines and
+// cosines it uses
 export const FALL_SPUN_GLSL = `  // The ray the camera sees along way = (up, north, east): kept = (lambda, K, eta + lambda^2, its energy far away),
-  // moves = (its way along theta, round the axis and in at the camera, 1 where the camera stands outside the light that
-  // circles for ever). Returns how far its K stands under that light's, over their sum
+  // moves = (way along theta, round the axis and in at the camera, 1 if the camera stands outside the light circling
+  // for ever). Returns (K_c - K) / (|K_c| + K), K_c that light's K
   float fallSpunAim (vec3 way, out vec4 kept, out vec4 moves) {
     float a = u_fallHole_spin;
     float size = sqrt(u_fallNorth_sigma);
@@ -412,7 +412,7 @@ export const FALL_SPUN_GLSL = `  // The ray the camera sees along way = (up, nor
       fallSpunRoll(${ROLL_AT.toFixed(10)} * time, at, way);
     }
     float round = u_fallSpun_azimuth - drag + a * mino;
-    // A whole number of half turns off it, pi in two parts, as the lens's Kerr ray takes them
+    // Whole half turns taken off, pi in two parts, as the lens's Kerr ray does
     float halves = floor(round / PI + 0.5);
     float within = round - halves * 3.140625 - halves * 9.67653589793e-4;
     float flip = mod(halves, 2.0) > 0.5 ? -1.0 : 1.0;
@@ -428,14 +428,13 @@ export const FALL_SPUN_GLSL = `  // The ray the camera sees along way = (up, nor
     return vec3(dot(view, u_fall_up), dot(view, u_fallNorth_way), dot(view, u_fallEast_way));
   }
 
-  // The sky through a pixel round a hole that spins: how much of the pixel it fills, its light's energy far away, and
-  // where its light comes from and how that moves with the pixel in the falling camera's globals (FALL_GLOBALS)
+  // Sky through a pixel, spinning hole: returns the share it fills, sets its light's energy far away and, in the
+  // falling camera's globals (FALL_GLOBALS), where the light comes from and how that moves with the pixel
   float fallSpunSeen (vec2 frag, float px, out float energy) {
     vec4 kept;
     vec4 moves;
     vec4 aside;
     vec4 other;
-    // A five-hundredth of a radian, in the picture's pixels
     float reach = 0.002 * u_skyLens_focal * u_pixelRatio;
     float open = fallSpunAim(fallSpunWay(frag), kept, moves);
     float side = moves.w > 0.5 ? -1.0 : 1.0;
@@ -466,13 +465,15 @@ export const FALL_SPUN_GLSL = `  // The ray the camera sees along way = (up, nor
     vec3 alongY = (fallSpunSky(opened, aside, other) - look) * (u_pixelRatio / pace.y);
     lensLook = look.x * u_fall_up + look.y * u_fallNorth_way + look.z * u_fallEast_way;
     lensBehind = 1.0;
-    // Two ways square to it on the sky, and what a step along each is on the picture: the two steps taken back
+    // A basis square to look on the sky; the picture's step per step along each is the Jacobian of the two steps above,
+    // inverted
     vec3 first = normalize(abs(look.x) < 0.7 ? vec3(0.0, -look.z, look.y) : vec3(look.z, 0.0, -look.x));
     vec3 second = cross(look, first);
     fallAlong = first.x * u_fall_up + first.y * u_fallNorth_way + first.z * u_fallEast_way;
     fallRound = second.x * u_fall_up + second.y * u_fallNorth_way + second.z * u_fallEast_way;
     vec4 turnedBy = vec4(dot(alongX, first), dot(alongY, first), dot(alongX, second), dot(alongY, second));
-    // How the sky goes by with a pixel toward the edge, which it nears as a logarithm over the step too, and along it
+    // The sky's motion per pixel toward the edge, logarithmic by it across the difference step too (logStep), and along
+    // the edge
     vec2 toSky = rise / steep;
     vec3 inward = alongX * toSky.x + alongY * toSky.y;
     inward -= dot(inward, look) * look;

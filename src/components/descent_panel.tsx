@@ -11,10 +11,10 @@ import { useParticleStore, type ParticleState } from '../store/particle_store'
 import { useScenePointerStore } from '../store/scene_pointer_store'
 import { useWorkspace } from '../store/workspace_store'
 
-// The descent's own controls, where the view's stand while the camera is the scene's own (scene_nav.tsx): how deep it is
-// and past what, a gauge of the way down to where the view ends, how it goes, and the way out. Where it looks is a drag's,
-// the keys' and the menu's: the camera keeps the sky in the frame by itself (descent_hand.ts). What the
-// hand moves each frame (the number, the gauge) is written from the store straight to the elements, and renders nothing
+// The descent's own controls, in place of the view's (scene_nav.tsx): the depth, a gauge of the way down to the view's
+// end, how it goes, the way out. Where it looks is a drag's, the keys' and the menu's: the camera keeps the sky in the
+// frame by itself (descent_hand.ts). What the hand moves each frame is written from the store straight to the elements,
+// and renders nothing
 
 const BUTTON = cn(
   'flex h-8 items-center justify-center gap-1.5 px-2 text-label text-ink-2 transition-colors duration-100 hover:bg-ink/10 hover:text-ink',
@@ -24,10 +24,9 @@ const BUTTON = cn(
 )
 const ICON = 'h-4 w-4 shrink-0'
 
-/** The horizon of the hole, Schwarzschild radii */
+/** Schwarzschild radii */
 const horizonOf = (state: ParticleState) => 0.5 * (1 + Math.sqrt(1 - state.blackHoleSpin ** 2))
 
-// What the camera is past, in the fewest words
 function placeOf (state: ParticleState, end: number) {
   const { cameraFall: distance, cameraFallFree: free } = state
   if (distance <= end) return free > 0.5 ? 'Too deep to be drawn' : 'Too deep to hover'
@@ -38,7 +37,7 @@ function placeOf (state: ParticleState, end: number) {
   return 'Above the horizon'
 }
 
-// The distance as its slider writes it, with the digits that still tell it from where hovering ends
+// As its slider writes it, with the digits that still tell it from where hovering ends
 function distanceSaid (state: ParticleState, end: number) {
   const said = SIMULATION_SETTING_SPECS.cameraFall.format(state.cameraFall)
   const left = state.cameraFall - end
@@ -46,7 +45,7 @@ function distanceSaid (state: ParticleState, end: number) {
   return said.replace(/[\d.]+/, state.cameraFall.toFixed(Math.min(Math.ceil(-Math.log10(left)) + 1, 7)))
 }
 
-// The gauge's scale: the way down as the picture changes along it (descentDepth), 0 the farthest and 1 the view's end
+// The way down as the picture changes along it (descentDepth), 0 the farthest and 1 the view's end
 function scaleOf (state: ParticleState) {
   const end = descentEnd(state)
   const top = descentDepth(SIMULATION_SETTING_SPECS.cameraFall.max, end)
@@ -119,7 +118,6 @@ function Gauge () {
       className="relative mx-3 h-9 cursor-ew-resize touch-none select-none max-md:h-11 [@media(pointer:coarse)]:h-11"
     >
       <div className="absolute inset-x-0 top-3 h-px bg-ink-3" />
-      {/* From the horizon on the way is inside the hole */}
       <div ref={inside} className="absolute right-0 top-[11px] h-[3px] bg-ink-3" />
       <div ref={passed} className="absolute left-0 top-3 h-px bg-ink" />
       <div ref={photons} title="The photon sphere" className="absolute top-2 h-[9px] w-px bg-ink-3" />

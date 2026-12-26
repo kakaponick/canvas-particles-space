@@ -1,9 +1,7 @@
-// The blast of the composite's show (src/lib/composite_show.ts): what its matter front does to the dust. The
-// law is the composite's own text, its function cut out by name (cut.mjs) and worked out in Node
-// (glsl_run.mjs), so it is held with no graphics card; the uniforms are handed as the renderer sends them
-// (particle_renderer.ts). Places are the composite's pixels from the blast, the front's middle and width
-// any two; the dust's cloud itself is noise and stands outside the law, which reads the light a unit of it
-// gives.
+// The blast's matter front on the dust (src/lib/composite_show.ts). The law is the composite's own function, cut out by
+// name (cut.mjs) and run in Node (glsl_run.mjs), so it holds with no graphics card; uniforms as the renderer sends them
+// (particle_renderer.ts). Places are composite pixels from the blast, the front's middle and width any two. The dust
+// cloud is noise, outside the law, which reads the light a unit of it gives.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { readGlsl } from '../mirrors/glsl_run.mjs'
 import { sceneOf } from './stand_in.mjs'
@@ -21,13 +19,12 @@ function leftByLaw (d, sweep) {
   return 1 - sweep * (1 - t * t * (3 - 2 * t))
 }
 
-// The flare as the knobs set it, on dust that is all there: Matter Lights Dust at Flare Place of the front's
-// widths outside its middle, falling as exp(-Sharpness x^2) a width x from there
+// On dust that is all there: the flare peaks at Matter Lights Dust, Flare Place widths outside the front's middle, and
+// falls as exp(-Sharpness x^2) a width x from there
 const flareByLaw = (d, { shock, offset, sharpness }) => shock * Math.exp(-sharpness * ((d - MIDDLE) / WIDTH - offset) ** 2)
 
-// A slow matter front on a sheet of dust at depth, as films/dust_echo has it: a star with no hole in the
-// frame's middle, a camera that stands still, the echo's glow let go (Echo Stays Lit 0) and the matter at a
-// supernova's ejecta's pace, its flare at Flare Place and Flare Sharpness's defaults
+// As films/dust_echo: a slow matter front on a sheet of dust at depth, a star with no hole mid-frame, a still camera,
+// Echo Stays Lit 0, matter at a supernova ejecta's pace, Flare Place and Flare Sharpness at their defaults
 const SLOW_FRONT = {
   fieldEnabled: false, blackHoleFormed: 0, lensingFormed: 0, ringFormed: 0, blackHoleX: 0.5, blackHoleY: 0.5,
   cameraYaw: 0, cameraPitch: 0, cameraFloat: 0, cameraBank: 0, starsTwinkle: 0,
@@ -40,11 +37,11 @@ const SLOW_TICK = 0.1
 const SLOW_PIXEL = 12
 
 export default function blast ({ law }, m) {
-  // The dust the front leaves (dustLeft) is cut out beside the flare, which reads it, so a flare that did
-  // not would still be read, and show the light it gives dust that is gone
+  // struckDust is cut out with dustLeft, which it reads: a flare that did not read it would still run, and show the
+  // light it gives dust that is gone
   const run = readGlsl(cutFunction(m.webgl_shaders.compositeFragmentShaderSource, 'struckDust', ['d', 'shock', 'dustLeft']).text)
-  // The light of a unit of the cloud `d` from the blast where the front strikes it (struckDust), Matter Lights
-  // Dust as the renderer sends it (u_dustShockNow), or as the light echo's grain has it there
+  // struckDust: the light of a unit of cloud `d` from the blast where the front strikes it, `shock` as the renderer
+  // sends it (u_dustShockNow) or as the light echo's grain has it there
   const struck = (d, knobs = {}) => {
     const { shock, offset, sharpness, sweep } = { ...DEFAULTS, ...knobs }
     return run({ d, shock }, '', ['struckDust(d, shock)'], {
@@ -55,7 +52,6 @@ export default function blast ({ law }, m) {
       u_dustFlare: [offset, -sharpness * Math.LOG2E, 0.5]
     })[0]
   }
-  // The places across the front, from three widths inside its middle to three outside
   const across = Array.from({ length: 61 }, (_, i) => MIDDLE + WIDTH * (i / 10 - 3))
 
   law('Dust is lit only where it is: the matter front\'s flare (Matter Lights Dust) lights the dust Matter Clears Dust leaves, and none it has wiped out', t => {
@@ -81,11 +77,11 @@ export default function blast ({ law }, m) {
     t.below(`the widest gap between the flare's light and the flare as set times the dust left, over ${3 * 4 * across.length} places at Matter Clears Dust 0, 0.5 and 1 and Flare Place -1 to 1`, widest, 1e-9)
   })
 
-  // The echo's variant (BLAST_ECHO) is drawn while advance says a grain of the frame may be seen lit: the scene
-  // run on the stand-in hands the composite the gate and the numbers the variant reads, and the flare is
-  // worked out here as the variant works it out, at the grain a pixel's straight ray meets (echoStraight, the
-  // closed form of echoGrain with no hole), seen struck while the front's radius is r + (Matter Speed)(tau - r),
-  // and as the flat front draws it without the variant, at the pixel's own distance from the blast
+  // The echo's variant (BLAST_ECHO) is drawn while advance says a grain of the frame may be seen lit. The scene on the
+  // stand-in hands the composite that gate and the numbers the variant reads; the flare is worked out here as the
+  // variant does, at the grain a pixel's straight ray meets (echoStraight, echoGrain's closed form with no hole),
+  // struck while the front's radius is r + (Matter Speed)(tau - r), and as the flat front draws it without the variant,
+  // at the pixel's own distance from the blast
   law('A slow matter front is seen striking a sheet at depth by the grain\'s delay for as long as its flare shows on the frame: the echo\'s variant is drawn on every frame where the flare it draws shows, and the frames it is not drawn on give the dust no flare in the blast\'s plane, at Echo Stays Lit 0 on sheets before a star and behind it', SLOW_SHEETS, (t, dustDepth) => {
     const { FADED } = m.blast
     const { echoStraight } = m.blast_echo

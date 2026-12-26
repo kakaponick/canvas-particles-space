@@ -1,5 +1,5 @@
-// SMAA's tables (smaa_table.ts), as the page reads them: a chunk of its own, fetched the first time Antialiasing is on and
-// handed to the scene (scene.setSmaaTables), as the surrogate of the hole two leave is (remnant_load.ts)
+// SMAA's tables (smaa_table.ts) for the page: a chunk of their own, fetched when Antialiasing is first on and handed to
+// the scene (scene.setSmaaTables), like the merged hole's surrogate (remnant_load.ts)
 import { AREA_HEIGHT, AREA_WIDTH, SEARCH_HEIGHT, SEARCH_WIDTH } from './screen_shaders'
 import type { SmaaTables } from './screen_pass'
 
@@ -18,7 +18,6 @@ async function decodeTables (packed: string): Promise<SmaaTables> {
 
 let reading: Promise<SmaaTables> | null = null
 
-/** Reads the tables once for the page's life; a failed read is tried again at the next call. */
 export function readSmaaTables (): Promise<SmaaTables> {
   if (!reading) {
     reading = import('./smaa_table')

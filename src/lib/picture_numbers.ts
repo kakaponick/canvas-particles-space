@@ -1,13 +1,11 @@
-// A film's picture in numbers, for an agent that has not looked yet: each frame shrunk to a grid of cells
-// (film_watch.ts does that on the card), and here, with no page, how light it is and where, how much of it is black,
-// how far it moved since the frame before, and over a whole film where it is black, stands still, jumps in light,
-// rushes or stops. scripts/laws/picture.mjs holds the arithmetic on patterns whose motion is known.
+// A film's picture in numbers, for an agent that has not looked: film_watch.ts shrinks each frame to a grid of cells on
+// the card; here, with no page, each frame's light, black and motion, and over the whole film where it is black, stands
+// still, jumps in light, rushes or stops. scripts/laws/picture.mjs holds the arithmetic on patterns of known motion.
 //
-// Light is the frame's as shown, its sRGB codes weighed as the eye weighs them, 0 black to 1 white: what a viewer
-// is given, not the scene's linear light (measure()'s `light` is that).
+// Light is of the frame as shown, its sRGB codes weighed as the eye weighs them, 0 black to 1 white: not the scene's
+// linear light (that is measure()'s `light`).
 
 export const CELLS_ACROSS = 96
-// A cell the eye reads as black, and one burnt to white
 const BLACK = 8 / 255
 const WHITE = 250 / 255
 // A cell that changed: past what the eye tells of one step to the next
@@ -15,17 +13,17 @@ const CHANGED = 6 / 255
 
 export interface FrameNumbers {
   light: number
-  // The shares of the frame that are black and white
+  // Shares of the frame
   black: number
   white: number
-  // Where the light's middle stands, in shares of the frame from its top left; null in a black frame
+  // The light's centroid, in shares of the frame from its top left; null in a black frame
   middle: [number, number] | null
-  // The cells' bytes as one number: two frames drawn alike have the same
+  // A hash of the cells' bytes: equal in two frames drawn alike
   print: number
 }
 
-// Reads the frame laid at `left`, `top` of an RGBA picture `stride` pixels wide; its cells' light goes into `cells`,
-// each the mean of its 3 by 3 (1 2 1 each way), so an edge spans cells and its slope says how far it moved
+// Reads the frame at `left`, `top` of an RGBA picture `stride` pixels wide; its cells' light goes into `cells`,
+// smoothed 3 by 3 (1 2 1 each way): an edge then spans cells, and its slope says how far it moved
 export function readFrameNumbers (
   rgba: ArrayLike<number>, stride: number, left: number, top: number, columns: number, rows: number, cells: Float32Array, scratch: Float32Array
 ): FrameNumbers {
@@ -78,13 +76,13 @@ function smooth (from: Float32Array, columns: number, rows: number, into: Float3
 }
 
 export interface Motion {
-  // The mean change of a cell's light, and the share of the cells that changed by more than the eye passes over
+  // A cell's mean absolute change of light, and the share of cells past CHANGED
   moved: number
   changed: number
-  // How far the picture went as a whole, the mean over the frame in shares of its width: the slide, the zoom and the
-  // turn that together say best what changed where the light has a slope (dI = -(grad I . v), least squares). What
-  // moves every way at once (a crowd of particles, a flicker) adds up to none of them. It reads a move of up to a
-  // cell or two, under two hundredths of the width; past that the picture has passed its own slopes and it reads less
+  // The picture's move as a whole, its mean over the frame in shares of the width: the slide, zoom and turn that
+  // together best explain the change where the light has a slope (dI = -(grad I . v), least squares). Motion every way
+  // at once (a crowd of particles, a flicker) adds up to none. It reads a move of up to a cell or two, under two
+  // hundredths of the width; past that the picture has passed its own slopes and it reads less
   pace: number
 }
 
@@ -163,21 +161,21 @@ const PLACES = 6
 // A film's frames as they were drawn, a number a frame each
 export interface FilmNumbers { light: number[], black: number[], white: number[], moved: number[], pace: number[] }
 export const createFilmNumbers = (): FilmNumbers => ({ light: [], black: [], white: [], moved: [], pace: [] })
-// A named stretch of the film (a shot, a reel's clip), its frames from `from` up to `to`, which is the next one's
+// A shot or a reel's clip: frames from `from` up to `to`, the next one's first
 export interface FilmPart { name: string, from: number, to: number }
 
-// A frame is black when all but this share of it is, and a black or still stretch is told from so many seconds on
+// A frame is black when at least this share of it is; a black or still stretch is told from these many seconds on
 const BLACK_FRAME = 0.995
 const BLACK_SECONDS = 0.5
 const STILL_SECONDS = 1
 // A frame stands still when its cells changed by less than this on the average: a thirtieth of an 8-bit level
 const STILL = 1 / 255 / 30
-// A step of the whole frame's light from one frame to the next a viewer is startled by, and how far apart two are told
+// A one-frame step of the whole frame's light that startles a viewer; two closer than JUMPS_APART, s, are told as one
 const JUMP = 0.04
 const JUMPS_APART = 0.5
 const MOST_TOLD = 4
-// The picture's pace is read over windows this long, against its part's average while it moves: it rushes at this many
-// times that (as a descent does, film_descent.ts) and stops under this share of it
+// Pace is read over windows of these seconds against the part's average while moving (over MOVES of its fastest):
+// rushes at RUSH times that, as in film_descent.ts, stops under STOP of it
 const WINDOW = 0.5
 const RUSH = 3
 const STOP = 1 / 3
@@ -193,7 +191,6 @@ const mean = (values: number[], from = 0, to = values.length) => {
 const round = (value: number, digits: number) => String(Number(value.toFixed(digits)))
 export const percent = (share: number) => `${round(share * 100, share < 0.1 ? 2 : 1)}%`
 
-// The film's numbers in the lines a render tells
 export function filmNumbersTold (numbers: FilmNumbers, fps: number, parts: readonly FilmPart[]): string[] {
   const { light, black, white, moved, pace } = numbers
   const frames = light.length
@@ -259,7 +256,6 @@ export function filmNumbersTold (numbers: FilmNumbers, fps: number, parts: reado
   return lines
 }
 
-// Where the picture of one part rushes, and where it stops on its way
 function uneven (part: FilmPart, pace: number[], isBlack: (frame: number) => boolean, fps: number, frames: number, second: (frame: number) => string) {
   const span = Math.max(1, Math.round(WINDOW * fps))
   const windows: { from: number, to: number, pace: number }[] = []

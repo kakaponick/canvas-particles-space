@@ -1,14 +1,12 @@
-// A shape of the field (Shape A, Shape B; shape_spec.ts says how one is written) turned into the places its
-// particles gather at: the shape is drawn on a 2D canvas and its places are spread over the drawing
-// (shape_spread.ts) by a worker of its own (shape_worker.ts), so the scene's frames do not wait for them.
-// Words are drawn as the title is (title_draw.ts), in the title's look as it stands; a picture is
-// read as a film's pictures are (picture.ts). A file of places in space ('points:') is not drawn: the worker
-// takes its places as they are.
+// A shape of the field (Shape A, Shape B; shape_spec.ts says how one is written) turned into the places its particles
+// gather at: drawn on a 2D canvas, its places spread over the drawing (shape_spread.ts) by a worker of its own
+// (shape_worker.ts), so the scene's frames do not wait. Words are drawn as the title is (title_draw.ts), in its look as
+// it stands; a picture is read as a film's are (picture.ts). A file of places in space ('points:') is not drawn: the
+// worker takes its places as they are.
 //
-// The scene reads no network and no window: the page makes a table when a shape first shows and a film's
-// render makes every one it names before its first frame, and each hands it over (scene.setShape), as the
-// planet's map is handed over. Drawing one holds the main thread a few milliseconds, once per shape; its
-// pixels are read back by the worker.
+// The scene reads no network and no window: the page makes a table when a shape first shows, a film's render every one
+// it names before its first frame, and each hands it to scene.setShape, as a planet's map. Drawing one holds the main
+// thread a few milliseconds, once per shape; the worker reads its pixels back.
 import { readPicture } from './picture'
 import { readShapeSpec, type ShapeLook, type ShapeSpec, type ShapeTable } from './shape_spec'
 import type { ShapeReading } from './shape_spread'
@@ -22,7 +20,6 @@ const MASK_SIDE = 1024
 // title's sprite leaves its own)
 const MASK_MARGIN = 8
 
-// A drawn shape: the canvas it is drawn on, and how its pixels are read
 interface Drawn {
   canvas: HTMLCanvasElement
   reading: ShapeReading
@@ -38,7 +35,6 @@ function canvasOf (width: number, height: number) {
 }
 
 async function drawText (text: string, look: ShapeLook, fontTimeoutMs: number): Promise<Drawn> {
-  // As the title is drawn, with no glow, the widest line MASK_SIDE pixels wide
   const style = { ...look, text, size: 1, maxWidth: MASK_SIDE, haloRadius: 0, haloStreak: 1 }
   await waitForTitleFont(style, fontTimeoutMs)
   const { canvas, width } = renderTitleSprite(style, MASK_SIDE, 1)

@@ -1,47 +1,46 @@
-// A star cluster as a body of the scene, a globular one by its defaults, an open one or the Pleiades by its knobs: its
-// stars drawn one by one from the laws a real cluster keeps, seen from wherever the scene's camera stands.
-// star_cluster_shaders.ts holds its programs, star_cluster_pass.ts draws them.
+// A star cluster as a body of the scene, globular by default, open or the Pleiades by its knobs: its stars drawn one by
+// one from the laws a real cluster keeps, seen from wherever the scene's camera stands. star_cluster_shaders.ts holds
+// its programs, star_cluster_pass.ts draws them.
 //
 // - Where its stars stand: King's law (1962), a core as dense as its middle and a thinning past it to the edge the
 //   galaxy's tide cuts, by the space density whose projection it is. The heavier stars sink to the middle; a young
 //   cluster still stands in the clumps it was born in.
-// - What its stars are: one age, one share of metals, so its colour-magnitude diagram is an isochrone. How many stars of
-//   each mass are born is Kroupa's law (2001); how long each lives, Hurley, Pols and Tout's (2000); what a mass shines,
-//   the measured main sequence (Pecaut and Mamajek 2013). A star whose time is up is a giant for as long as each stage of
-//   it lasts: the red branch, the horizontal one, a supergiant.
+// - What its stars are: one age and one share of metals, so its colour-magnitude diagram is an isochrone. Births by
+//   mass: Kroupa (2001); lifetimes: Hurley, Pols and Tout (2000); light by mass: the measured main sequence (Pecaut and
+//   Mamajek 2013). A star whose time is up is a giant as long as each stage lasts: the red branch, the horizontal one,
+//   a supergiant.
 // - What a star shows: a black body's light of its heat, by the square of the distance, dimmed and reddened by the dust
 //   on the way, through a telescope's point.
 //
 // Simplifications, taken as recommended by the operator's standing word (09.12.2026) on 26.12.2026, each with what it
 // leaves out, where it stops holding and what nature's law would cost, by estimate:
-// - The stages past the main sequence are closed forms of the light, the heat and the time of each, fitted to the
-//   diagrams of real clusters. They leave out the bumps and gaps of a stage, up to some 300 K and half a magnitude. Held
-//   against photographs at Age 12 and 40 with Metals 0 and -0.7, and at 12 500 and 13 000 with -0.85 and -2; between
-//   those ages only against the Hyades' giants (scripts/laws/star_cluster.mjs), and past Metals 0.15 against none.
-//   Tables of stellar evolution read between their tracks: a megabyte or two, fetched when a cluster is first shown.
-// - The stars stand still. In the core a star crosses a cluster in a hundred thousand years, which no film's time holds.
-//   Their orbits under their own gravity: some 10 ms a step on the card.
-// - Dust throws a star's light once and dims it on its way to the camera, not on its way from the star: true while the
-//   cloud is thin, as the Pleiades' is, a depth under 1. A march to every star from every step: ten times the pass.
+// - The stages past the main sequence are closed forms of each one's light, heat and time, fitted to the diagrams of
+//   real clusters. Left out: a stage's bumps and gaps, up to some 300 K and half a magnitude. Held against photographs
+//   at Age 12 and 40 with Metals 0 and -0.7, and at 12 500 and 13 000 with -0.85 and -2; between those ages only
+//   against the Hyades' giants (scripts/laws/star_cluster.mjs), past Metals 0.15 against none. Stellar evolution tables
+//   read between their tracks: a megabyte or two, fetched when a cluster is first shown.
+// - The stars stand still. In the core a star crosses a cluster in a hundred thousand years, which no film's time
+//   holds. Their orbits under their own gravity: some 10 ms a step on the card.
+// - Dust throws a star's light once and dims it on its way to the camera, not from the star: true while the cloud is
+//   thin, as the Pleiades' is, a depth under 1. A march to every star from every step: ten times the pass.
 // - The eight brightest stars alone light the dust: half of all the stars' light in the Pleiades, a twenty-fifth in a
 //   cluster of thousands like NGC 290, whose dust would stay too dark. Eight more would add a third to the dust's pass.
-// - The glow of the stars too faint to be drawn is King's law round the middle, one for them all. It leaves out their clumps
-//   and how the heavy have sunk, so it stops holding with Clumps or Heavy Stars Sink above 0 at a small Depth, where much of
-//   the light is undrawn. A law for each clump: nine more a pixel of the join.
-// - A star is dimmed by the cloud's veils, not by the threads before it: true at Streaks 0, and at any while the dust is
-//   thin. A search for every sheet on its way: the dust's march again for each star, a hundred thousand times.
-// - The threads of the dust bend round a star as the lines of a stream round a ball, a closed form. It leaves out the
-//   grains' own sorting by size and the shock where the light stops them; it holds for the shape of the threads, not for how
-//   much dust stands where. The gas, the field and the grains stepped together: a volume solved ahead, minutes a cluster.
+// - The glow of the stars too faint to be drawn is King's law round the middle, one for them all. Left out: their
+//   clumps and how the heavy have sunk, so it stops holding with Clumps or Heavy Stars Sink above 0 at a small Depth,
+//   where much of the light is undrawn. A law for each clump: nine more a pixel of the join.
+// - A star is dimmed by the cloud's veils, not by the threads before it: true at Streaks 0, and at any while the dust
+//   is thin. A search for every sheet on its way: the dust's march again for each star, a hundred thousand times.
+// - The threads of the dust bend round a star as a stream's lines round a ball, a closed form. Left out: the grains'
+//   sorting by size and the shock where the light stops them; it holds for the threads' shape, not for how much dust
+//   stands where. The gas, the field and the grains stepped together: a volume solved ahead, minutes a cluster.
 //
-// Lengths are in the radius that holds half the cluster's stars as they are seen on the sky (some 3 parsecs in nature),
-// times in millions of years, light in the Sun's.
+// Lengths are in the radius that holds half the cluster's stars as seen on the sky (some 3 parsecs in nature), times in
+// millions of years, light in the Sun's.
 
 import { BLACK_BODY_HEATS, BLACK_BODY_WEIGHTS, LUMA } from './black_body'
 import { layGalaxyView } from './galaxy'
 import type { SimulationSettings } from './simulation_presets'
 
-/** The most stars drawn one by one */
 export const CLUSTER_STARS_MOST = 600000
 /** Points of the tables the programs draw stars from */
 export const CLUSTER_KINDS = 64
@@ -65,7 +64,7 @@ export interface ClusterFrame extends ClusterCopied {
   focal: number
   middleX: number
   middleY: number
-  /** What a star's light is multiplied by, over the square of its distance (clusterExposure) */
+  /** What a star's light is multiplied by, over the square of its distance (layCluster) */
   exposure: number
   population: ClusterPopulation
   /** What the population was last laid from, and the scratch it is laid in */
@@ -95,8 +94,7 @@ export function kingDensity (x: number, edge: number) {
 
 // ---- What the stars are ----
 
-// A star's lifetime by the powers it is fitted by in log10 of its share of metals over the Sun's (Hurley, Pols and Tout
-// 2000, their a1 to a5)
+// Hurley, Pols and Tout's (2000) a1 to a5 of a star's lifetime, each a polynomial in log10 of its metals over the Sun's
 const LIFE = [
   [1.593890e3, 2.053038e3, 1.231226e3, 2.327785e2],
   [2.706708e3, 1.483131e3, 5.772723e2, 7.411230e1],
@@ -109,7 +107,7 @@ function readLife (metals: number) {
   const zeta = Math.log10(metals)
   for (let i = 0; i < 5; i++) life[i] = LIFE[i][0] + zeta * (LIFE[i][1] + zeta * (LIFE[i][2] + zeta * LIFE[i][3]))
 }
-/** How long a star of `mass` Suns burns the hydrogen of its core, millions of years, for the metals last read */
+/** Millions of years a star of `mass` Suns burns its core's hydrogen, for the metals last read (readLife) */
 function lifeOf (mass: number) {
   const m2 = mass * mass
   const m4 = m2 * m2
@@ -130,17 +128,17 @@ export function turnoffMass (age: number, metals: number) {
   return Math.sqrt(low * high)
 }
 
-// The main sequence as it is measured: a mass, the logarithm of its light, its heat (Pecaut and Mamajek 2013)
+// The measured main sequence (Pecaut and Mamajek 2013): mass, log of light, heat
 const SEQUENCE = [
   [0.08, -3.4, 2400], [0.12, -2.95, 2900], [0.2, -2.25, 3200], [0.4, -1.62, 3520], [0.57, -1.12, 3850], [0.7, -0.75, 4450],
   [0.82, -0.46, 5100], [1, 0, 5772], [1.2, 0.33, 6200], [1.45, 0.75, 6800], [1.8, 1.1, 8000], [2.3, 1.55, 9800], [3, 2.0, 11700],
   [4, 2.45, 14200], [5.5, 2.95, 17200], [7.5, 3.4, 20500], [10, 3.8, 24000], [15, 4.3, 29000], [20, 4.63, 33000], [32, 5.1, 38500], [60, 5.75, 44500], [120, 6.25, 50000]
 ]
-// The light's logarithm and the heat of the star last read (sequence, stage)
+// The last readSequence: log of light, heat
 const shone = new Float64Array(2)
 function readSequence (mass: number, metals: number) {
-  // With fewer metals a star is hotter and brighter, as one heavier would be: 1.56 times at a 56th of the Sun's, which
-  // sets the turn of an old cluster's sequence at its 6 500 K
+  // Fewer metals make a star hotter and brighter, as a heavier one: 1.56 times its mass at a 56th of the Sun's metals,
+  // which puts an old cluster's turn-off at its 6 500 K
   const as = Math.min(Math.max(mass * metals ** -0.11, SEQUENCE[0][0]), 120)
   let i = 1
   while (i < SEQUENCE.length - 1 && SEQUENCE[i][0] < as) i++
@@ -151,7 +149,7 @@ function readSequence (mass: number, metals: number) {
   shone[1] = t0 * (t1 / t0) ** part
 }
 
-/** The light the eye sees of a star, the logarithm of it over the Sun's whole light: `light` its own, a logarithm, at a heat */
+/** The log of the eye's light of a star over the Sun's whole light, at a heat: `light` the log of its own */
 export function seenLight (light: number, kelvin: number) {
   let sum = 0
   for (let k = 0; k < 3; k++) sum += LUMA[k] * BLACK_BODY_WEIGHTS[k] / Math.expm1(BLACK_BODY_HEATS[k] / kelvin)
@@ -160,7 +158,7 @@ export function seenLight (light: number, kelvin: number) {
 }
 const SUN_SEEN = LUMA.reduce((sum, share, k) => sum + share * BLACK_BODY_WEIGHTS[k] / Math.expm1(BLACK_BODY_HEATS[k] / 5772), 0) / 5772 ** 4
 
-/** How many stars are born of a mass, to a mass (Kroupa 2001) */
+/** Stars born per unit mass (Kroupa 2001) */
 const born = (mass: number) => mass < 0.5 ? 2 * mass ** -1.3 : mass ** -2.3
 
 const BINS_SEQUENCE = 260
@@ -208,9 +206,9 @@ const createBins = (): Bins => ({
 })
 
 /**
- * The stars of a cluster `age` millions of years old with `metals` over the Sun's, into its tables: `stars` of them, down
- * to `depth` magnitudes under the turn of its sequence, `giants` times as many past it as nature leaves, `hotOnes` blue
- * stragglers for each star of the horizontal branch. Its core and edge by `concentration`, the logarithm of their ratio
+ * Lays into `into`'s tables a cluster `age` million years old with `metals` over the Sun's: `stars` of them, down to
+ * `depth` magnitudes under the turn of its sequence, `giants` times as many past it as nature leaves, `stragglers` blue
+ * stragglers for each star of the horizontal branch. Its core and edge by `concentration`, the log of their ratio
  */
 export function layPopulation (into: ClusterPopulation, bins: Bins, age: number, metals: number, stars: number, depth: number, giants: number, stragglers: number, concentration: number) {
   const { weight, light, kelvin, mass, hot, order } = bins
@@ -225,8 +223,8 @@ export function layPopulation (into: ClusterPopulation, bins: Bins, age: number,
     hot[used] = isHot
     used++
   }
-  // The stars that still burn hydrogen, and the light ones of a young cluster that have yet to begin: those shrink along
-  // the giants' heat, brighter than they will be, for some 30 million years at the Sun's mass (Hayashi 1961)
+  // The stars still burning hydrogen, and a young cluster's light ones yet to begin: those shrink along the giants'
+  // heat, brighter than they will be, for some 30 million years at the Sun's mass (Hayashi 1961)
   const lightest = 0.08
   const step = Math.log(turn / lightest) / BINS_SEQUENCE
   let atTurn = 0
@@ -380,8 +378,10 @@ export function layPopulation (into: ClusterPopulation, bins: Bins, age: number,
 }
 
 const PLACE_STEPS = 1500
-/** The share of the stars held within the way out of point `at` (0 to 1) of the table: fine at the middle, where the share
- *  goes by the cube of the way, and at the edge, where the last few stand far apart (kingRadius of the shaders undoes it) */
+/**
+ * The share of the stars within the way out of table point `at` (0 to 1): fine at the middle, where the share goes by
+ * the cube of the way, and at the edge, where the last few stand far apart (the shaders' kingRadius undoes it)
+ */
 const shareWithin = (at: number) => at < 0.5 ? 4 * at ** 3 : 1 - 2 * (1 - at) ** 2
 // The ways out of King's law at each point's share, in the radius that holds half of the stars as they are seen on the sky
 function layPlaces (into: ClusterPopulation, concentration: number) {
@@ -397,7 +397,7 @@ function layPlaces (into: ClusterPopulation, concentration: number) {
   const core = 1 / Math.sqrt(0.5 * (low + high))
   into.core = core
   into.edge = edge
-  // Steps even in the hyperbolic arc sine of the way out, so a core a hundredth of a cluster is as fine as its rim
+  // Steps even in asinh of the way out, so a core a hundredth of a cluster is as fine as its rim
   const span = Math.asinh(Math.sqrt(edge))
   const held = (i: number) => {
     const r = Math.sinh((i + 0.5) / PLACE_STEPS * span)
@@ -422,14 +422,15 @@ function layPlaces (into: ClusterPopulation, concentration: number) {
 
 // ---- A frame of it ----
 
-/** The light one Sun's worth of the cluster's mean star gives the camera `away` from its middle: the mean of one over the
- *  square of the distance over all of them, each a shell of its own radius */
+/**
+ * The mean of 1 / distance^2 over the stars from a camera `away` from the middle, each star a shell of its own radius
+ */
 export function clusterNearness (population: ClusterPopulation, away: number) {
   let sum = 0
   for (let point = 1; point < CLUSTER_KINDS; point++) {
     const r = 0.5 * (population.more[4 * point] + population.more[4 * point - 4])
     const share = shareWithin(point / (CLUSTER_KINDS - 1)) - shareWithin((point - 1) / (CLUSTER_KINDS - 1))
-    // The mean over a shell, its logarithm's end at the shell itself held a tenth of its radius off
+    // A shell's mean; the log's pole at the shell itself is softened by a tenth of its radius
     const soft = 0.01 * r * r
     const near = Math.max(away, 0.02 * r)
     sum += share * Math.log(((near + r) ** 2 + soft) / ((near - r) ** 2 + soft)) / (4 * near * r)
@@ -442,7 +443,6 @@ const EXPOSED_FROM = 20
 /** The light of the faintest star drawn, seen from afar, of the light that makes the picture white */
 export const FAINTEST_SHOWN = 0.02
 
-/** A frame of no cluster */
 export function createClusterFrame (): ClusterFrame {
   const copied = {} as ClusterCopied
   for (const key of CLUSTER_COPIES) copied[key] = 0
@@ -492,8 +492,8 @@ export function layCluster (
   frame.middleY = place.vanishY
   const unit = state.clusterSize / 200 * shortSide * pivot / place.focal
   layGalaxyView(frame.view, pose, pivot, place.holeWorldX, place.holeWorldY, place.holeWorldZ, unit, 0, 0, 0)
-  // Exposed as a photograph is, for the light that reaches the camera from all of it: so it is as bright on the picture
-  // from any distance and any one star by the square of its own
+  // At Exposure Follows 1, exposed as a photograph, for all the light reaching the camera: the cluster as bright on the
+  // picture from any distance, a star by the square of its own distance
   const { view, population } = frame
   const away = Math.sqrt(view[0] * view[0] + view[1] * view[1] + view[2] * view[2])
   const follows = state.clusterFollows

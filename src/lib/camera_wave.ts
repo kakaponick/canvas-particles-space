@@ -1,31 +1,33 @@
-// The camera in a ringing hole's own field (F46 of docs/physics_plan.md): the struck hole's wave and near zone
-// reach the camera and the light it sees by, so every direction it sees is moved. Worked out whole, linear
-// about flat space in harmonic gauge (scripts/ringdown/camera_wave.mjs follows the light through the field
-// itself): the camera is moved by the field as a free body is and keeps its gyroscopes' frame (Fermi and
-// Walker's transport), and the light's turn on its way, (1/2) int d h_kk dlambda along the ray from the sky,
-// reduces to the field at the camera alone. With F_ij = I_ij(t - r) / r and D_i = d_i + k_i d_t, h_kk = 2 D_i
-// D_j F_ij; the parts of D along the ray are whole derivatives along it, which leave their value at the camera,
-// and the rest is the third derivative across the ray of G(tau_c) = int I(t_p - tau) dtau / tau from the
-// camera's tau_c = D (1 - cos theta), whose t_p, the time the ray passes the hole, a shift across the ray
-// leaves: only tau_c moves. So the whole turn is the quadrupole and its two derivatives at the camera's own
-// retarded time t - D, with its time integral J in the camera's slow drift, and nothing along the ray.
+// The camera in a ringing hole's own field (docs/physics_plan.md): the struck hole's wave and near zone reach the
+// camera and the light it sees by, so every direction it sees is moved.
+// - Worked out whole, linear about flat space in harmonic gauge (scripts/ringdown/camera_wave.mjs follows the light
+//   through the field itself): the camera is moved as a free body is and keeps its gyroscopes' frame (Fermi and
+//   Walker's transport), and the light's turn on its way, (1/2) int d h_kk dlambda along the ray from the sky, reduces
+//   to the field at the camera alone.
+// - With F_ij = I_ij(t - r) / r, D_i = d_i + k_i d_t and h_kk = 2 D_i D_j F_ij, the parts of D along the ray are whole
+//   derivatives along it, leaving their value at the camera; the rest is the third derivative across the ray of
+//   G(tau_c) = int I(t_p - tau) dtau / tau from the camera's tau_c = D (1 - cos theta). A shift across the ray leaves
+//   t_p, the time the ray passes the hole: only tau_c moves. So the whole turn is the quadrupole and its two
+//   derivatives at the camera's own retarded time t - D, with its time integral J in the camera's slow drift, and
+//   nothing along the ray.
+// - The far part, the near zone's turn 8 T / b^3 at the time the ray passes the hole, the lens draws with the hole's
+//   curvature (ringBend). This is the rest: the whole less that far law at t_p = t - D + tau_c, the quadrupole there
+//   read from the tones.
+// - Nought until the wave reaches the camera, falling off farther out. On a 1080p frame from the default camera, 57.7 M
+//   out: up to 0.71 px at the default Wobble Size and 2.0 px at its top at Wobble Pitch 1, 0.053 px at the default
+//   Wobble Pitch 0.28 (the quadrupole is kappa at nature's tone, as ringBend's, so the wave goes as the square of the
+//   drawn pitch).
 //
-// The far part of it, the near zone's turn 8 T / b^3 at the time the ray passes the hole, is F9's (ringBend),
-// which the lens draws with the hole's curvature; this is the rest: the whole less that far law at t_p = t - D
-// + tau_c, the quadrupole there read from the tones. It is nought until the wave reaches the camera, and falls
-// off as the camera stands farther out: on a 1080p frame from the default camera, 57.7 M out, up to 0.71 px at
-// the default Wobble Size and 2.0 px at its top at Wobble Pitch 1, 0.053 px at the default Wobble Pitch 0.28 (the
-// quadrupole is kappa at nature's tone, as ringBend's, so its wave goes as the square of the drawn pitch).
-//
-// Simplification, taken 13.12.2026 by the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a
-// decision is taken as recommended). What it leaves out: the hole's own curvature along the ray and at the
-// camera (the field is laid about flat space, and the ray's b is D sin(theta), not Schwarzschild's), the
-// strike's own front, which a smooth strike leaves out (the scene's starts its tones at once), and the camera's
-// drift in place, a parallax of 2 |dI/dt| / D^2 on the hole's own image. Where it stops holding: as M / D grows,
-// a share of order M / D of the turn (1.7% from the default camera, 25% from the nearest the scene allows, 2
-// r_s); the drift, 2 |dI/dt| / D^2 of the hole's direction, some 0.05 px at Wobble Pitch 1. What nature's law would cost: the
-// linear field reconstructed about Schwarzschild's or Kerr's metric along each ray to the camera (F9's Target)
-// and the camera's tetrad in it, a table over the camera's distance besides b and the angle.
+// Simplification, taken 13.12.2026 by the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here").
+// - Leaves out: the hole's own curvature along the ray and at the camera (the field is laid about flat space, and the
+//   ray's b is D sin(theta), not Schwarzschild's); the strike's own front, which a smooth strike leaves out (the
+//   scene's starts its tones at once); the camera's drift in place, a parallax of 2 |dI/dt| / D^2 on the hole's own
+//   image.
+// - Stops holding as M / D grows, by a share of order M / D of the turn (1.7% from the default camera, 25% from the
+//   nearest the scene allows, 2 r_s); the drift, 2 |dI/dt| / D^2 of the hole's direction, is some 0.05 px at Wobble
+//   Pitch 1.
+// - Nature's law would cost: the linear field reconstructed about Schwarzschild's or Kerr's metric along each ray to
+//   the camera and the camera's tetrad in it, a table over the camera's distance besides b and the angle.
 
 import { SHADOW_RADII } from './units'
 import { RING_TONES, type Ring } from './ring_modes'
@@ -63,9 +65,9 @@ function seenTensor (re: ArrayLike<number>, im: ArrayLike<number>, at: number, t
 }
 
 /**
- * The camera's wave a frame: `since` seconds after the strike, M `mass` seconds of light, the camera `distance`
- * M from the hole, Wobble Size `wobble`, the pose's turn (nine, rows right, down, ahead). Fills `out`
- * (CAMERA_WAVE_FLOATS) and says whether the camera stands in the field; all nought while it does not.
+ * A frame's camera wave, into `out` (CAMERA_WAVE_FLOATS): `since` seconds after the strike, M `mass` seconds of light,
+ * the camera `distance` M from the hole, Wobble Size `wobble`, `turn` the pose's nine (rows right, down, ahead). False,
+ * and all nought, while the camera is not in the field.
  */
 export function cameraWave (
   ring: Ring, since: number, mass: number, distance: number, wobble: number, turn: ArrayLike<number>, out: Float32Array
@@ -86,7 +88,7 @@ export function cameraWave (
       product[6 + part] = kRe * sIm + kIm * sRe
     }
     seenTensor(product, product, 0, turn)
-    // Its rate in 1 / M, and the tone now at the camera: A e^{-s t}, s = fade + i pitch
+    // Rates in 1 / M; the tone now at the camera is A e^{-s t}, s = fade + i pitch
     const fade = ring.fade[term] * mass
     const pitch = ring.pitch[term] * mass
     const u = reached / mass
@@ -115,8 +117,8 @@ export function cameraWave (
   return true
 }
 
-// The camera's wave as GLSL: the uniform's array and cameraWaveSeen, the direction the camera would see with no
-// ring for the one it sees. The TypeScript twin is cameraWaveSeen below; the mirror row cameraWave holds them
+// GLSL: the uniform and cameraWaveSeen. Its TypeScript twin is cameraWaveSeen below; mirror row cameraWave holds the
+// two
 export const CAMERA_WAVE_GLSL = `  uniform vec4 u_cameraWave[${CAMERA_WAVE_VECTORS}];
 
   // A symmetric tensor of six (xx, xy, xz, yy, yz, zz) on a vector
@@ -124,8 +126,8 @@ export const CAMERA_WAVE_GLSL = `  uniform vec4 u_cameraWave[${CAMERA_WAVE_VECTO
     return vec3(t[0] * v.x + t[1] * v.y + t[2] * v.z, t[1] * v.x + t[3] * v.y + t[4] * v.z, t[2] * v.x + t[4] * v.y + t[5] * v.z);
   }
 
-  // The direction n seen by a camera standing in a ringing hole's field, ahead the hole's direction from it
-  // (camera_wave.ts): the direction that camera would see the same light at with no ring
+  // n: a direction seen in a ringing hole's field (camera_wave.ts), ahead: the camera's direction to the hole. Returns
+  // where the same light would be seen with no ring
   vec3 cameraWaveSeen (vec3 n, vec3 ahead) {
     float D = u_cameraWave[${4 * RING_TONES + 1}].z;
     vec3 k = -n;
@@ -199,7 +201,7 @@ export const CAMERA_WAVE_GLSL = `  uniform vec4 u_cameraWave[${CAMERA_WAVE_VECTO
     vec3 frame = -0.5 * pull - i2k / D - dot(spin, k) * p + mu * spin;
     vec3 whole = light + frame;
     whole -= k * dot(k, whole);
-    // F9's far law at the time the ray passes the hole, which the lens draws
+    // The lens's far law (ringBend) at the time the ray passes the hole
     float b = D * sqrt(qq);
     vec3 nb = q / sqrt(qq);
     vec3 ipn = waveOn(ip, nb);
@@ -304,17 +306,17 @@ export function cameraWaveSeen (data: ArrayLike<number>, n: readonly number[], a
 }
 
 /**
- * Lays the camera's place in the struck hole's own field once its wave gets there into `out`, nought while it
- * does not: `oval` whether the horizon rings on the picture, `since` seconds since the strike, `shadowRadius`
- * CSS pixels, `lensCamera` the camera's distance in the shadow's radii, `light` the world's speed of light,
- * `wobble` Wobble Size, `turn` the camera's right, down and ahead in the scene.
+ * Lays the camera's wave into `out`, nought until it stands in the struck hole's field: `oval` whether the horizon
+ * rings on the picture, `since` seconds since the strike, `shadowRadius` CSS pixels, `lensCamera` the camera's distance
+ * in the shadow's radii, `light` the world's speed of light, `wobble` Wobble Size, `turn` the camera's right, down and
+ * ahead in the scene.
  */
 export function layCameraWave (
   ring: Ring, oval: boolean, since: number, shadowRadius: number, lensCamera: number, light: number, wobble: number,
   turn: ArrayLike<number>, out: Float32Array
 ) {
-  // The camera stands in the struck hole's own field once its wave gets there (camera_wave.ts): M in seconds of
-  // the world's light, as the tones are, and the camera's distance in M, where the lens sees the hole from
+  // M in seconds of the world's light, as the tones are; the camera's distance in M is where the lens sees the hole
+  // from
   const massTime = Math.max(shadowRadius, 4) / (2 * SHADOW_RADII * light)
   if (!(oval && ring.rings && since > 0 && lensCamera > 0 && light > 0 &&
     cameraWave(ring, since, massTime, 2 * lensCamera, wobble, turn, out))) {

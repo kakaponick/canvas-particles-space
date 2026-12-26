@@ -1,5 +1,5 @@
-// Keeps a one-off long frame from moving the scene by everything it missed. A stall on the main thread
-// then passes unnoticed, while a display or device that is lastingly slower keeps its true speed.
+// A one-off long frame (a stall on the main thread) does not move the scene by all it missed; a lastingly slower
+// display or device keeps its true speed.
 
 // A frame this many times longer than the recent ones counts as a stall
 const STALL_FACTOR = 2.5
@@ -13,7 +13,6 @@ export function createFramePacer (): FramePacer {
   return { typicalMs: 1000 / 60 }
 }
 
-// Returns the time this frame should advance the scene by
 export function pacedFrameMs (pacer: FramePacer, elapsedMs: number): number {
   const stallMs = pacer.typicalMs * STALL_FACTOR
   const pacedMs = elapsedMs > stallMs ? pacer.typicalMs : elapsedMs

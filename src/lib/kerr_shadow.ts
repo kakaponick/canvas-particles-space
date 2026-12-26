@@ -1,20 +1,17 @@
-// The outline of a spinning black hole's shadow, as the camera sees it. A hole that does not spin casts a
-// round shadow; spin flattens the side that turns toward the camera and pushes the shadow toward the other
-// one (the shape Bardeen worked out in 1973). The edge is worked out from the photon orbits by shadowCurve
-// (kerr_trace.ts) and kept as its radius at every direction around the hole, in radii of the round shadow
-// a hole of the same mass would cast from the same place, so Black Hole Size keeps its meaning: it is the
-// mass, and spin changes the shape around it.
+// A spinning black hole's shadow outline as the camera sees it: flat on the side turning toward the camera, pushed to
+// the other (Bardeen 1973). shadowCurve (kerr_trace.ts) works the edge out from the photon orbits; it is kept as a
+// radius in every direction, in radii of the round shadow the same mass casts from the same place, so Black Hole Size
+// stays the mass and spin only changes the shape around it.
 //
-// The table is laid out in the hole's own angles: chi from the screen's right toward its up when the spin
-// axis points up. On the screen it is turned by the axis angle. The composite shader reads it as a texture
-// (unit 4) and draws the shadow and the photon ring along it; the particles are captured on the circle that
-// fits it best; a caption that points at the shadow starts on it.
+// The table is in the hole's own angles: chi from the screen's right toward its up with the spin axis up; on screen it
+// is turned by the axis angle. The composite shader reads it as a texture (unit 4) for the shadow and the photon ring,
+// behind_glsl.ts for what lies behind the hole, and a caption pointing at the shadow starts on it.
 import { shadowAngle } from './lens_trace'
 import { shadowCurve } from './kerr_trace'
 
 export const SHADOW_SAMPLES = 128
-// A camera this much nearer or farther redraws the outline: its shape changes slowly with the distance,
-// and a hole growing in (Black Hole Formed) would otherwise redraw it every frame
+// A camera nearer or farther by this share redraws the outline: the shape changes slowly with distance, and a hole
+// growing in (Black Hole Formed) would redraw it every frame
 const DISTANCE_STEP = 0.02
 
 export interface ShadowShape {
@@ -28,7 +25,7 @@ export interface ShadowShape {
   centerRight: number
   centerUp: number
   radius: number
-  // Counts the changes of the table, so the renderer uploads it only when it changed
+  // Counts the table's changes: the renderer uploads it only on one
   version: number
 }
 
@@ -38,8 +35,8 @@ export function createShadowShape (): ShadowShape {
 
 const edge = new Float32Array(SHADOW_SAMPLES)
 
-// Brings the outline up to date for this spin, inclination (radians between the spin axis and the camera)
-// and camera (u = 1 / its distance in Schwarzschild radii). Returns whether it changed
+// Updates the outline for `spin`, `inclination` (radians, spin axis to camera) and `u` = 1 / the camera's distance in
+// Schwarzschild radii; returns whether it changed
 export function updateShadowShape (shape: ShadowShape, spin: number, inclination: number, u: number) {
   if (spin <= 0) {
     if (shape.spin === 0) return false
@@ -79,8 +76,8 @@ export function updateShadowShape (shape: ShadowShape, spin: number, inclination
   return true
 }
 
-// The edge's radius, in round-shadow radii, toward a direction on the screen: `angle` from the screen's
-// right toward its up, with the spin axis turned `axis` from up toward the left
+// The edge's radius, in round-shadow radii, toward `angle` (from the screen's right toward its up), the spin axis
+// turned `axis` from up toward the left
 export function shadowScaleAt (shape: ShadowShape, angle: number, axis: number) {
   if (shape.spin === 0) return 1
   const turns = (angle - axis) / (2 * Math.PI)

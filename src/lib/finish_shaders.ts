@@ -1,63 +1,54 @@
-// The bloom (particle_renderer.ts, bloom): the finished frame, the sheet over it included, is drawn into a
-// texture, and its light above Bloom Threshold is halved in size again and again, each level blurred a little
-// on the way down and on the way back up, and added over the frame. Each level's blur is the dual filter's
-// (Bjørge, SIGGRAPH 2015): five taps down, eight up, so a level costs a quarter of the one above it. Both
-// passes, and the finish that lays the halo over the frame, draw the full-screen quad with
-// compositeVertexShaderSource and place their texel by gl_FragCoord, so a level of any size reads its source
-// at the same place on the frame.
-//
-// The levels are the mip levels of one texture on its one unit (G18, particle_renderer.ts, sizeFinish): a pass
-// draws into level k and reads k - 1, the texture's base and top level, so no frame binds a texture. A mip level
-// is half the one above rounded down and a bloom level half the one above rounded up, so each level lies in the
-// lower corner of its mip level, which is as large or larger: a pass reads its source's own share of the mip
-// level's texels (u_fill), the place clamped to the middles of the source's edge texels, which reads what
-// CLAMP_TO_EDGE reads from a texture of the source's own size (levelAt).
-//
-// All of it works in light (F35, 12.12.2026): a lens's scatter spreads light, a convolution of it, so the
-// halo of two sources over one another is the sum of their halos, and a stop of exposure doubles the light.
-// The finished frame holds the composite's screen's numbers with no knee (the renderer leaves the knee to the
-// finish while a frame is finished, UNKNEED there): the bright pass makes each of its texels light, the
-// levels hold light, and the finish makes the frame light, adds the halo, grades it, and takes the gamma and
-// the film's knee once.
-//
-// The film's grain is laid after the halo (F36, 12.12.2026): a camera's lens scatters the light before its film
-// takes it, so the composite lays no grain on a frame the finish takes (u_knee_grain 0, composite_film.ts), and
-// the finish lays it on the light the lens and the grade gave, the composite's text at the same pixel and
-// second. The halo so spreads none of it, and Grade Exposure leaves it as it is. The grain is a program of its
-// own (finishGrainFragmentShaderSource), drawn while Film Grain is above 0: Direct3D flattens a branch this
-// small, and the finish with none would work the hash out for every pixel (lab.mjs hlsl: 15 math, a temporary)
-//
-// What a photograph's detector and filters do to the whole picture, whatever is in it, is a third program
-// (finishPhotoFragmentShaderSource), drawn while Detector Noise or Filter Offset is above 0. Red and blue are read a
-// little aside, as filters that stand each in its own place lay them, then the halo comes, then the detector counts the
-// light: before the grade, so an exposure raised lifts the noise with the light, as it does a photograph's
+// The bloom (particle_renderer.ts, bloom): the finished frame, the sheet over it included, goes into a texture; its
+// light above Bloom Threshold is halved level by level, blurred on the way down and back up, and added over the frame.
+// - each level's blur is the dual filter's (Bjørge, SIGGRAPH 2015): five taps down, eight up, a level costing a quarter
+//   of the one above
+// - both passes and the finish draw the full-screen quad with compositeVertexShaderSource and place texels by
+//   gl_FragCoord, so a level of any size reads its source at the same place on the frame
+// - the levels are the mips of one texture on its one unit (particle_renderer.ts, sizeFinish): a pass draws into level
+//   k and reads k - 1, set as the texture's base and top level, so no frame binds a texture. A mip level is half the
+//   one above rounded down, a bloom level half rounded up, so each lies in the lower corner of its mip, as large or
+//   larger: a pass reads its source's own share of the mip's texels (u_fill), clamped to the middles of the source's
+//   edge texels, as CLAMP_TO_EDGE would on a texture of its own size (levelAt)
+// - all of it works in light: a lens's scatter is a convolution of light, so the halos of two sources add and a stop of
+//   exposure doubles the light. The finished frame holds the composite's screen numbers with no knee (UNKNEED: the
+//   renderer leaves the knee to the finish): the bright pass makes them light, and the finish adds the halo, grades,
+//   and takes the gamma and the film's knee once
+// - the grain is laid after the halo, as a camera's lens scatters the light before its film takes it: the composite
+//   lays none on a frame the finish takes (u_knee_grain 0, composite_film.ts), and the finish lays it on the light the
+//   lens and the grade gave, the composite's text at the same pixel and second; the halo spreads none of it and Grade
+//   Exposure leaves it as it is. It is a program of its own (finishGrainFragmentShaderSource), drawn while Film Grain
+//   is above 0: Direct3D flattens a branch this small, and the finish with none would work the hash out for every pixel
+//   (lab.mjs hlsl: 15 math, a temporary)
+// - a photograph's detector and filters, whatever is in the picture, are a third program
+//   (finishPhotoFragmentShaderSource), drawn while Detector Noise or Filter Offset is above 0: red and blue are read a
+//   little aside, then the halo comes, then the detector counts the light, before the grade, so a raised exposure lifts
+//   the noise with the light, as on a photograph
 
 import { LUMA } from './black_body'
 import { GRAIN_GLSL, HASH_GLSL, KNEE_GLSL } from './composite_film'
 import { SCREEN_GAMMA } from './shift_light'
 import { declareRows, type UniformRows } from './uniform_rows'
 
-// The bright pass's packed uniform (uniform_rows.ts)
 export const BLOOM_ROWS = {
   // The threshold and the knee, levels of light, and 1 / (4 knee)
   bright: ['threshold', 'knee', 'quarter']
 } as const satisfies UniformRows
 
-// The finish's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
+// Each row's components in packing order (uniform_rows.ts)
 export const FINISH_ROWS = {
-  // Bloom times Bloom Color's light, over the summed weights of the levels; 1 while there is a halo, 0 with none
+  // halo: Bloom times Bloom Color's light, over the levels' summed weights; on: 1 with a halo, 0 with none
   tint: ['halo.r', 'halo.g', 'halo.b', 'on'],
-  // 1 while the frame is graded (0 = as it is), the contrast, the level of light it turns about, the saturation
+  // on: 1 while the frame is graded, 0 = as it is; pivot: the level of light the contrast turns about
   grade: ['on', 'contrast', 'pivot', 'saturation'],
-  // The film's knee, Highlight Knee, which the finish takes in the composite's stead: the level, the room
-  // above it, the rate for exp2 (softKnee, composite_film.ts)
+  // Highlight Knee, which the finish takes in the composite's stead (softKnee, composite_film.ts): the level, the room
+  // above it, the rate for exp2
   knee: ['level', 'room', 'rate']
 } as const satisfies UniformRows
 
-// The uniforms of a photograph's detector and filters (uniform_rows.ts), of the finish that lays them alone
+// Of the finish that lays a photograph's detector and filters, alone
 export const PHOTO_ROWS = {
-  // The electrons a pixel of white light frees in the detector (0: no noise), its amplifier's error in electrons, and the
-  // scene's seed's part of the draws, two offsets of the hash's place
+  // full: electrons a pixel of white light frees (0: no noise); read: the amplifier's error, electrons; seed: the scene
+  // seed's offsets of the hash's place
   photo: ['full', 'read', 'seed.x', 'seed.y'],
   // How far aside red and blue are read, device pixels
   aside: ['red.x', 'red.y', 'blue.x', 'blue.y']
@@ -85,7 +76,7 @@ ${declareRows(BLOOM_ROWS)}
 
 ${GAMMA_GLSL}
 
-  // The light of the frame's texel at \`at\`, its middle, above the threshold
+  // at: a texel's middle
   vec3 brightLight (vec2 at) {
     vec3 light = pow(max(texture2D(u_source, at).rgb, 0.0), vec3(SCREEN_GAMMA));
     float peak = max(light.r, max(light.g, light.b));
@@ -102,8 +93,8 @@ ${GAMMA_GLSL}
   }
 `
 
-// Halves a level into the next: five taps, each at the corner of four texels, the middle weighed four times,
-// a light already
+// Halves a level into the next: five taps, each at the corner of four texels, the middle weighted four times; it reads
+// light already
 export const bloomDownFragmentShaderSource = `
   precision highp float;
 
@@ -112,8 +103,7 @@ export const bloomDownFragmentShaderSource = `
   uniform vec2 u_target;   // the size of the level drawn, in its pixels
   uniform vec2 u_fill;     // the share of its mip level's texels across and down the source's own size takes
 
-  // The source's light at "at", a place on a texture of the source's own size: in its share of its mip level,
-  // held to the middles of its edge texels, half a texel of its own size "edge" in from its sides
+  // at, and edge = half a texel, are on a texture of the source's own size
   vec3 levelAt (vec2 at, vec2 edge) {
     return texture2D(u_source, clamp(at, edge, 1.0 - edge) * u_fill).rgb;
   }
@@ -128,8 +118,8 @@ export const bloomDownFragmentShaderSource = `
   }
 `
 
-// Doubles a level back: the tent of eight taps round the place, which the renderer adds into the level
-// above at u_weight, the share Bloom Tail gives the wider halo
+// Doubles a level back: a tent of eight taps, added into the level above at u_weight, the share Bloom Tail gives the
+// wider halo
 export const bloomUpFragmentShaderSource = `
   precision highp float;
 
@@ -139,8 +129,6 @@ export const bloomUpFragmentShaderSource = `
   uniform float u_weight;
   uniform vec2 u_fill;     // the share of its mip level's texels across and down the source's own size takes
 
-  // The source's light at "at", a place on a texture of the source's own size: in its share of its mip level,
-  // held to the middles of its edge texels, half a texel of its own size "edge" in from its sides
   vec3 levelAt (vec2 at, vec2 edge) {
     return texture2D(u_source, clamp(at, edge, 1.0 - edge) * u_fill).rgb;
   }
@@ -156,26 +144,21 @@ export const bloomUpFragmentShaderSource = `
   }
 `
 
-// The finish (particle_renderer.ts, finish): the last pass of a frame that blooms or is graded. It reads the
-// finished frame, the sheet over it included, from a half-float texture, makes it light, adds the bloom's halo
-// (the first level doubled back by the same tent, times Bloom and Bloom Color's light over the levels' summed
-// weights), grades the light, takes the gamma, lays the film's grain, takes the film's knee and writes it to the
-// screen with a dither.
-//
-// The grade is the colourist's, on the light before the film's knee rolls its highlights off, so a raised
-// exposure or a warm white fills the room above the knee as the scene's own light does and never clips. There
-// the light is multiplied by the gain (the exposure, a doubling a stop, the temperature's white and Tint's
-// light, one colour), bent about the pivot by the contrast (a power, so black stays black), and mixed with
-// its luminance by the saturation; after the knee, Shadows lifts black toward its colour and leaves white
-// alone. The letterbox's bars stay black through all of it.
-//
-// The dither is half an 8-bit step of noise fixed to the pixel: the frame comes here in half floats, so this
-// is the one place it is cut to 8 bits, and a slow dark gradient (a wide faint halo, a sky the grade lifted)
-// is broken into the two levels it lies between instead of bands, drawing the same bytes each time; a pixel
-// that stands at a level stays there, so black stays black. It is for the page: a video's encoder smooths it
-// away (docs/scene/finish.md), and a film that must not band takes grain. Its hash is the grain's, with no sine:
-// GLSL leaves the sine of a large number to the card, and Chrome on Vulkan (an RTX 3070) gives none past 65504,
-// which left the picture black above the line a sine's hash crosses it on
+// The finish (particle_renderer.ts, finish), the last pass of a frame that blooms or is graded: it makes the finished
+// half-float frame (sheet included) light, adds the bloom's halo (the first level doubled back by the same tent, times
+// Bloom and Bloom Color's light over the levels' summed weights), grades, takes the gamma, lays the film's grain, takes
+// the film's knee and writes with a dither.
+// - the grade is the colourist's, on the light before the knee rolls its highlights off, so a raised exposure or a warm
+//   white fills the room above the knee as the scene's own light does and never clips: the light times the gain
+//   (exposure, a doubling a stop, with the temperature's white and Tint's light), bent about the pivot by the contrast
+//   (a power, so black stays black), mixed with its luminance by the saturation; after the knee, Shadows lifts black
+//   toward its colour and leaves white alone. The letterbox's bars stay black through all of it
+// - the dither is half an 8-bit step of noise fixed to the pixel, at the one place the half floats are cut to 8 bits: a
+//   slow dark gradient (a wide faint halo, a lifted sky) breaks into its two levels instead of bands, the same bytes
+//   each time, and a pixel standing at a level stays there, so black stays black. It is for the page: a video's encoder
+//   smooths it away (docs/scene/finish.md), and a film that must not band takes grain
+// - its hash is the grain's, with no sine: GLSL leaves the sine of a large number to the card, and Chrome on Vulkan (an
+//   RTX 3070) gives none past 65504, so a sine's hash leaves the picture black past the line it crosses that
 export const finishFragmentShaderSource = `
   precision highp float;
 
@@ -201,13 +184,13 @@ ${HASH_GLSL}
 #ifdef PHOTO
 ${declareRows(PHOTO_ROWS)}
 
-  // The light of the frame's texel whose middle is "at", device pixels
+  // at: a texel's middle, device pixels
   vec3 texelLight (vec2 at) {
     return pow(max(texture2D(u_frame, at / u_resolution).rgb, 0.0), vec3(SCREEN_GAMMA));
   }
 
-  // The frame's light "aside" device pixels from this one: of the four texels round the place, each made light at its
-  // middle, since a tap between them would blend the screen's numbers
+  // aside: device pixels. Each of the four texels round the place is made light at its middle, then mixed: a tap
+  // between them would blend the screen's numbers
   vec3 lightAside (vec2 aside) {
     vec2 at = gl_FragCoord.xy + aside - 0.5;
     vec2 part = fract(at);
@@ -223,13 +206,12 @@ ${declareRows(PHOTO_ROWS)}
     return fract((p3.xxy + p3.yzz) * p3.zyx);
   }
 
-  // What a detector counts of a light at a place of its draws, each color by itself: so many electrons as the light frees,
-  // whose number swings by its root, and the amplifier's error, the same in the dark as in the light. A normal draw taken
-  // about the root of the count and squared swings by it, with its mean the light's and its longer side the brighter,
-  // as a count's is. A simplification (the operator's standing word, 09.12.2026, taken 26.12.2026): electrons come
-  // whole, which this leaves out; it holds from about one electron in
-  // the pixel up, a light of Detector Noise squared, and under it the amplifier's error covers the steps. Poisson's own
-  // draw takes a loop of some ten steps a color at every dark pixel
+  // A detector's count of a light, each color by itself: the electrons the light frees, whose number swings by its
+  // root, plus the amplifier's error, the same in the dark as in the light. A normal draw taken about the root of the
+  // count and squared swings by it, its mean the light's and its longer side the brighter, as a count's is. A
+  // simplification (the operator's standing word, 09.12.2026, taken 26.12.2026): electrons come whole, which this
+  // leaves out; it holds from about one electron in the pixel up, a light of Detector Noise squared, and under it the
+  // amplifier's error covers the steps. Poisson's own draw takes a loop of some ten steps a color at every dark pixel
   vec3 detected (vec3 light, vec2 at) {
     vec3 far = sqrt(-2.0 * log(1.0 - hash32(at)));
     vec3 round_ = 6.2831853 * hash32(at + vec2(173.1, 59.7));
@@ -238,8 +220,7 @@ ${declareRows(PHOTO_ROWS)}
   }
 #endif
 
-  // The halo's first level at "at", a place on a texture of its own size, as the bloom's passes read a level
-  // (levelAt): in its share of its mip level, held to the middles of its edge texels
+  // As the bloom's levelAt, for the halo's first level
   vec3 haloAt (vec2 at) {
     return texture2D(u_bloom, clamp(at, u_texel, 1.0 - u_texel) * u_fill).rgb;
   }
@@ -272,8 +253,7 @@ ${declareRows(PHOTO_ROWS)}
       light = max(mix(vec3(dot(light, vec3(${LUMA.join(', ')}))), light, u_grade_saturation), 0.0);
     }
     vec3 color = pow(max(light, 0.0), vec3(1.0 / SCREEN_GAMMA));
-    // The film's grain on the light the lens and the grade gave, as the composite lays it on its screen's numbers,
-    // at the composite's place of the pixel (y down); the bars dim it as they dim the frame
+    // As the composite lays it on its screen's numbers, at the composite's place of the pixel (y down)
 #ifdef FILM_GRAIN
     vec2 screen = vec2(gl_FragCoord.x, u_resolution.y - gl_FragCoord.y);
     color = max(color + ${GRAIN_GLSL} * clear, 0.0);
@@ -288,7 +268,5 @@ ${declareRows(PHOTO_ROWS)}
   }
 `
 
-// The finish with the film's grain, drawn while Film Grain is above 0
 export const finishGrainFragmentShaderSource = '#define FILM_GRAIN\n' + finishFragmentShaderSource
-// The finish of a photograph, its detector's noise and its filters' offset, and the film's grain where there is any
 export const finishPhotoFragmentShaderSource = '#define PHOTO\n' + finishGrainFragmentShaderSource

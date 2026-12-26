@@ -1,27 +1,20 @@
 // Пролёт. Что остаётся от звезды, прошедшей слишком близко.
 //
-// The image the viewer keeps: seen from straight above, a comma of glowing gas where a star was: one tail
-//   wound round the hole, the other leaving the frame.
-// The question: a star passes too close to a black hole. Does it fall in?
-// The turn: it neither falls in nor flies on. Its gas splits into two teams: the side that was nearer the hole
-//   lost energy and is bound, the far side gained it and leaves.
-// The climax: the bound team comes back round, closes a ring and falls: the flare a telescope sees.
-// The ending: the other team leaves the frame for good; and a hole a hundred times heavier takes such a star whole.
+// - Image kept: from straight above, a comma of glowing gas where a star was: one tail wound round the hole, the other
+//   leaving the frame.
+// - Question: a star passes too close to a black hole; does it fall in? Turn: it neither falls in nor flies on: its gas
+//   splits into two teams, the side nearer the hole lost energy and is bound, the far side gained it and leaves.
+// - Climax: the bound team comes back, closes a ring and falls: the flare a telescope sees. Ending: the other team
+//   leaves for good; a hole a hundred times heavier takes such a star whole.
+// - Look: as a satellite sees a storm, in false colour, the instrument's margin down the left edge with its words
+//   vertical, colours from a kitchen in Lagos, the gas a brigade that splits, the subject's own numbers.
 //
-// The seed it started from (antialgorithm, visual): satellite image; colours of food; seen from straight
-// above; type set vertically; swap; a team that does not get along; a hotel kitchen; Nigeria; numbers or
-// data from the subject.
-// So: one pass seen from straight above, as a satellite sees a storm, in false colour, with the instrument's
-// margin down the left edge and its words set vertically; the heat's colours taken from a kitchen in Lagos
-// (palm oil, pepper, plantain, yam; the type in the green of okra); a star's gas as a brigade that splits;
-// and the numbers the subject gives: 24 Schwarzschild radii, a million and a hundred million Suns.
-//
-// The law is the scene's tidal disruption (knobs.md, "Tidal disruption: a star torn into the field"): the
-// star is gone where it crosses the tidal radius, 24 r_s for a Sun round a hole of a million Suns
-// (R (M / m)^(1/3) over r_s), and its debris flies on in the field's gravity, the Schwarzschild geodesic's,
-// at the stars' own clock (Gravity 1). The film's, and said on screen: the star's orbit is a long ellipse
-// where nature's is nearly a parabola, and the debris's energy is spread 30 times what a real star's width
-// gives (orbitTidalSpread), so both tails stand in one frame.
+// The law is the scene's tidal disruption (knobs.md, "Tidal disruption: a star torn into the field"): the star is gone
+// where it crosses the tidal radius (R (M / m)^(1/3) over r_s; 24 r_s for a Sun round a hole of a million Suns, TIDAL
+// below), and its debris flies on in the field's gravity, the Schwarzschild geodesic's, at the stars' own clock
+// (Gravity 1). The film's, and said on screen: the star's orbit is a long ellipse where nature's is nearly a parabola,
+// and the debris's energy is spread 30 times what a real star's width gives (orbitTidalSpread), so both tails stand in
+// one frame.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/flyby/flyby.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/flyby/flyby.js films/flyby/out/flyby.mp4
 /* global film, set, to, wait, shot, caption, draw, meanwhile, at, now */
@@ -55,7 +48,7 @@ film({
     orbitInclination: 0, orbitClosest: 4, orbitTrail: 4, orbitStarSize: 6, orbitFadeIn: 0,
     // The Sun round a hole of a million Suns, torn at its tidal radius
     orbitTidal: 1, orbitStarRadius: -0.63, orbitStarMass: -6, orbitStarIndex: 3, orbitTidalShare: 0.5, orbitTidalSpread: 30,
-    // Its debris in the field's gravity alone: no flight, no swirl, every speed kept
+    // The debris under gravity alone: no flight, no swirl, every speed kept
     baseSpeed: 0, gravityReach: 200, gravityInertia: 1, orbitalStrength: 0,
     numParticles: 40000, trailIntensity: 0.04, baseBrightness: 2.6, fieldOrbitHeat: 0.1,
     particleLightSpread: 0.5,
@@ -70,15 +63,14 @@ film({
     gradeSaturation: 1.45, gradeContrast: 1.1, gradePivot: 0.2, gradeExposure: 0.4, gradeShadows: '#070402'
   }
 })
-// The pass before the film: the star's fall from far out runs four times faster under the title
+// The long fall in runs four times faster, under the title
 set({ fade: 1, speed: 4, filmGrain: 0.04 })
 
 const vertical = words => words.split('').join('\n')
 const say = (line, seconds, more = {}) => caption(LINES[line], seconds, { at: [0.56, 0.925], font: 'noto', size: 0.034, width: 0.74, plate: 'auto', ...more })
 const tag = (words, seconds, more = {}) => caption(words, seconds, { font: 'noto', size: 0.024, color: OKRA, fade: 0.5, ...more })
 
-// The instrument's margin, down the left edge for the whole pass: its name set vertically, a bar ten
-// Schwarzschild radii long, the heat's colours
+// The instrument's margin, down the left edge for the whole pass
 const margin = seconds => {
   draw({ kind: 'line', points: [[0.085, 0.05], [0.085, 0.95]], color: OKRA, width: 0.0012, opacity: 0.55, fade: 0.8 }, seconds)
   tag(vertical('ПРОЛЁТ'), seconds, { at: [0.045, 0.2], size: 0.03, weight: 700 })

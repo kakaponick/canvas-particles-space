@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// The tools of the space MCP server from a shell, and the way a film is drawn: on a shared pod. Run it from the
-// checkout's root. Needs Node 22+.
+// The space MCP server's tools from a shell, and the way a film is drawn: on a shared pod. Run it from the checkout's
+// root. Needs Node 22+.
 //
 //   node space.mjs guide [topic]
 //   node space.mjs describe [word] [--category <id>]
@@ -10,36 +10,35 @@
 //                                                          or shrunk to width pixels
 //   node space.mjs render <film> <out.mp4> [medium|high|max] [audio file]
 //
-// A film is a .json file, a script that plays it forward (a .js file), or a film's folder (films/waltz,
-// whose meta.json names its file). "--input <file.json>" anywhere on the line is what a script reads as input.
-// check writes the JSON a script comes to when it is given a place.
-// What it prints is read whole or sent to a file: piped into head, a run dies as the pipe closes, before it draws.
-// Several jobs of one command may follow one another on one line (check a.js b.js, preview a.js a.jpg -
-// b.js b.jpg -, still a.json a.jpg 1 b.json b.jpg 1): one place on a pod and one browser serve them all, where
-// every further call costs a place and a browser of its own. Each job takes the card's turn by itself, and other agents' drawing comes
-// between them: the seconds to read go into one preview's list, and only a frame wanted at full size is a still. One
-// line holds one command word. A seconds list of "-" leaves the choice of
-// frames to the film: a frame of each shot, or nine spread over it. A preview prints the timeline a check
-// does, so a film about to be previewed needs no check of its own. A script and one .json film on a line read
-// as `check <film> [out.json]` and write the script's JSON over that file: check them in two calls.
+// - A film: a .json file, a .js script that plays it forward, or a film's folder (films/waltz; its meta.json names the
+//   file). "--input <file.json>", anywhere on the line, is what a script reads as input.
+// - check writes the JSON a script comes to when given a place. A script and one .json film on a line read as `check
+//   <film> [out.json]` and write the script's JSON over that file: check them in two calls.
+// - Read the output whole or send it to a file: piped into head, a run dies as the pipe closes, before it draws.
+// - A line holds one command word, and several of its jobs may follow one another (check a.js b.js, preview a.js a.jpg
+//   - b.js b.jpg -, still a.json a.jpg 1 b.json b.jpg 1): one place on a pod and one browser serve them all, where each
+//   further call costs its own.
+// - Each job takes the card's turn by itself, and other agents' drawing comes between: put the seconds to read into one
+//   preview's list; a still only for a frame wanted at full size.
+// - A seconds list of "-" leaves the frames to the film: one a shot, or nine spread over it. A preview prints check's
+//   timeline, so no check is needed before it.
+// - guide, describe and check read src/ in Node: under a second, no browser, no turn. preview, still and render go to a
+//   shared pod (scripts/pod_first.mjs), which builds the page from the working tree.
+// - The page before a change is drawn from a worktree at that commit, one after the other on one pod: another card
+//   draws other bytes.
+// - --vary draws the film once for each value of a setting, each grown on its own, on one sheet; --variants takes a
+//   file with a list of patches, several settings each.
+// - "Picture:" is each frame in numbers, or over a render every frame's.
 //
-// guide, describe and check read src/ in Node, in under a second, with no browser and no
-// turn. preview, still and render go to a shared pod (scripts/pod_first.mjs), which builds the page from the working tree.
-// The page before a change is drawn from a worktree at that commit, one after the other on one pod: another card draws
-// other bytes.
-//
-// --vary draws the film once for each value of a setting, each grown on its own, on one sheet; --variants takes a file
-// with a list of patches, several settings each. Picture: is each frame in numbers, or over a render every frame's.
-//
-// A preview and a still are JPEG at 0.9 and a render H.264, which smooth away what lies under about two 8-bit
-// levels: a dither or a faint grain is judged in a frame of the render (`ffmpeg -ss <second> -i film.mp4
-// -frames:v 1 frame.png`), and two builds' sheets are compared drawn as PNG (in the page, before
-// film.preview, HTMLCanvasElement.prototype.toDataURL made to answer 'image/png'), never as JPEGs, whose
-// blocks move whole for a level's difference. A still's part is read by ffmpeg, `crop=w:h:x:y` before
-// `signalstats,metadata=print:key=lavfi.signalstats.YAVG` (two sides of a ring in boxes mirrored about its middle); ffmpeg is the film server's
-// (SPACE_FFMPEG, ~/.space-film, or the PATH), which may be on no PATH. A ring's radius is read off one row of
-// pixels through its middle (`-vf format=rgb24,crop=1920:1:0:540:exact=1 -f rawvideo -pix_fmt rgb24`): without
-// the format a JPEG's halved chroma rounds a crop one pixel high to none.
+// A preview and a still are JPEG at 0.9, a render H.264: both smooth away what lies under about two 8-bit levels.
+// - Judge a dither or a faint grain in a frame of the render (`ffmpeg -ss <second> -i film.mp4 -frames:v 1 frame.png`).
+// - Compare two builds' sheets drawn as PNG (in the page, before film.preview, HTMLCanvasElement.prototype.toDataURL
+//   made to answer 'image/png'), never as JPEGs, whose blocks move whole for a level's difference.
+// - A still's part is read by ffmpeg, `crop=w:h:x:y` before `signalstats,metadata=print:key=lavfi.signalstats.YAVG` (a
+//   ring's two sides in boxes mirrored about its middle). ffmpeg is the film server's (SPACE_FFMPEG, ~/.space-film, or
+//   the PATH), which may be on no PATH.
+// - A ring's radius is read off one row of pixels through its middle (`-vf format=rgb24,crop=1920:1:0:540:exact=1 -f
+//   rawvideo -pix_fmt rgb24`): without the format a JPEG's halved chroma rounds a one-pixel-high crop to none.
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
@@ -72,14 +71,12 @@ function findRoot () {
 const isScript = file => /\.[cm]?js$/i.test(file)
 const isFilm = file => isScript(file) || file.toLowerCase().endsWith('.json')
 
-// A film's folder (films/<film>, films/README.md) stands for the film's own file, named by its meta.json
 function filmFileOf (given) {
   const meta = path.join(given, 'meta.json')
   if (!fs.existsSync(given) || !fs.statSync(given).isDirectory() || !fs.existsSync(meta)) return given
   return path.join(given, JSON.parse(fs.readFileSync(meta, 'utf8')).film)
 }
 
-// The film a file holds, as the tools take it: a script as its text, a JSON film as its object
 function readFilm (given, input) {
   const file = filmFileOf(given)
   try {
@@ -91,7 +88,6 @@ function readFilm (given, input) {
   }
 }
 
-// What --vary or --variants asks a preview to draw the film with, taken off the line; none without them
 function readVariants (words) {
   const varied = words.indexOf('--vary')
   if (varied >= 0) {
@@ -114,7 +110,6 @@ function readVariants (words) {
   }
 }
 
-// One tool call for each job named on the command line
 function readJobs (command, given) {
   const words = [...given]
   let input
@@ -129,11 +124,9 @@ function readJobs (command, given) {
     }
   }
   if (command === 'guide') return [{ tool: 'space_guide', args: words[0] ? { topic: words[0] } : {} }]
-  // The film drawn once for each value of a setting, or for each patch of settings in a file
   const variants = readVariants(words)
   if (variants && command !== 'preview') throw new Error('--vary and --variants are a preview\'s')
   if (command === 'describe') {
-    // One pane of the Settings panel by its id, with or without a word to search it for
     const at = words.indexOf('--category')
     const category = at >= 0 ? words.splice(at, 2)[1] : undefined
     if (at >= 0 && !category) throw new Error('--category takes the id of a category, e.g. black-hole')
@@ -142,8 +135,7 @@ function readJobs (command, given) {
   const jobs = []
   if (command === 'check') {
     if (words.length === 0) throw new Error('check takes <film.json|film.js> [out.json], or several films')
-    // The JSON a script comes to is written only for one script and its place: in a list of films a .json
-    // word is a film, never a file to write over
+    // In a list of films a .json word is a film, never a file to write over
     const [film, out] = words
     if (words.length === 2 && isScript(film) && out.toLowerCase().endsWith('.json')) {
       jobs.push({ tool: 'space_check', args: { ...readFilm(film, input), out: path.resolve(out) }, name: path.basename(film) })
@@ -167,7 +159,7 @@ function readJobs (command, given) {
       const [film, out, second, width] = words.slice(at, at + 4)
       if (!film || !out || !/^\d+(\.\d+)?$/.test(second ?? '')) throw new Error('still takes <film> <out.jpg> <second> [width]')
       const args = { ...readFilm(film, input), at: [Number(second)], still: true }
-      // A whole number after the second is the width to shrink it to; the next job starts with a film's path
+      // A whole number after the second is the width; the next job starts with a film's path
       const shrunk = width !== undefined && /^\d+$/.test(width)
       if (shrunk) args.stillWidth = Number(width)
       jobs.push({ tool: 'space_preview', args, out: path.resolve(out), name: path.basename(film) })
@@ -246,9 +238,9 @@ try {
   console.error('FAILED:', error.message)
   process.exitCode = 1
 } finally {
-  // Closing its input is how the server is told to leave; it then closes its browser and removes the profile
+  // Tells the server to leave: it then closes its browser and removes the profile
   server.stdin.end()
-  // The timer is let go once the server has left: a pending one would hold this process for its ten seconds
+  // A pending timer would hold this process for its ten seconds
   let timer
   await Promise.race([
     new Promise(resolve => server.once('exit', resolve)),

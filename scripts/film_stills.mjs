@@ -1,18 +1,16 @@
-// The still of each film of films/, which the film mode's library shows beside the film's title
-// (film_mode.tsx): public/films/<folder>.jpg, 192 x 108, one frame as the render makes it, drawn by the film
-// server on a shared pod (pod_first.mjs). Run it when a film is made, or when what
-// a film draws changes:
+// The still of each film of films/, shown beside its title in the film mode's library (film_mode.tsx):
+// public/films/<folder>.jpg, 192 x 108, one frame as the render makes it, drawn by the film server on a shared pod
+// (pod_first.mjs). Run it when a film is made, or when what a film draws changes:
 //
 //   node scripts/film_stills.mjs                       every film that has no still yet
 //   node scripts/film_stills.mjs --only waltz,breath   these films, drawn again
 //   node scripts/film_stills.mjs --all                 every film, drawn again
 //   node scripts/film_stills.mjs check                 every film has its still
 //
-// The frame is the film's second a third of the way in, 12 s in at most, so a still costs a short run of the
-// film (under a minute of the machine's turn for most). A frame that says little (a black one, a white one,
-// a title alone: its JPEG is under THIN_BYTES) is tried again half-way and three quarters in, 30 and 60 s in
-// at most, and the frame with the most in it is kept. A film names its own second as "still" in its
-// meta.json (films/README.md)
+// The frame is taken a third of the way in, 12 s in at most, so a still costs a short run of the film (under a minute
+// of the machine's turn for most). A frame that says little (a black one, a white one, a title alone: its JPEG is under
+// THIN_BYTES) is tried again half-way and three quarters in, and the fullest is kept. A film names its own second as
+// "still" in its meta.json (films/README.md)
 import { Buffer } from 'node:buffer'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -27,8 +25,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const films = path.join(root, 'films')
 const folder = path.join(root, 'public', 'films')
 const WIDTH = 192
-// Where in a film its still is taken, as a share of its length with the latest second: the first, and those
-// tried after it while the frame says little
+// Share of the film's length and the latest second: the first try, then those for a frame that says little
 const TRIES = [[1 / 3, 12], [1 / 2, 30], [3 / 4, 60]]
 // A 192-pixel JPEG under this many bytes is a frame with next to nothing in it
 const THIN_BYTES = 4000

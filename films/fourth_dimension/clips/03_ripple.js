@@ -1,12 +1,11 @@
-// The fourth dimension, clip 3 of films/fourth_dimension/fourth_dimension.json: what follows if the well is real. Space is
-// stretched along W, not curved: the well grows deeper and the line of W down its wall grows with it. What
-// stretches can ripple: two black holes close in on each other and the sheet carries their wave away, the
-// one measured in 2015. And the bottom of the well is where an object rests: a neutron star in a shallow
-// well, a black hole in a deep one, the same kind of thing. No singularity, no wormhole, no white hole.
-// A wave leaves only what moves: nothing here is fired at a hole at rest.
-// The narration sets the pace, as in clip 1 (fourth_dimension_ladder.js says how); the sheet is drawn in
-// rings with its matter lying on it, and what is drawn on it is laid there by the film's { sheet } places, as
-// in clip 2 (02_well.js).
+// The fourth dimension, clip 3 of films/fourth_dimension/fourth_dimension.json: what follows if the well is real.
+// - Space is stretched along W, not curved: the well deepens and the line of W down its wall grows with it. What
+//   stretches can ripple: two black holes close in and the sheet carries their wave away, the one measured in 2015. The
+//   bottom of the well is where an object rests: a neutron star in a shallow well, a black hole in a deep one, the same
+//   kind of thing. No singularity, no wormhole, no white hole.
+// - A wave leaves only what moves: nothing is fired at a hole at rest.
+// - The narration sets the pace, as in clip 1 (01_ladder.js says how). The sheet is drawn in rings, its matter lying on
+//   it; drawings are laid on it by { sheet } places, as in clip 2 (02_well.js).
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/fourth_dimension/clips/03_ripple.js out.jpg - --input films/voice/fourth_dimension_lines.json
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, drive, input */
 const lines = input.lines ?? {}
@@ -21,17 +20,16 @@ const SOFT = '#c9d4f0'
 const GRID = '#4de3ff'
 const GOLD = '#ffd27a'
 
-// The matter on the sheet (Particles on Sheet): a disc in the hole's equator, circling, that Viscosity winds
-// in until it crosses the last stable orbit, a ring on the throat's wall, and plunges down the wall into the
-// shadow, as gas round a real hole does. It reaches over the sheet, 12 radii. Its trails are short: a camera
-// that tilts moves every particle on the screen, and a long trail would draw that as rain. Every particle is
-// drawn as wide and as bright as the next, and dimly, so that the sheet's lines show through the disc
+// Matter on the sheet (Particles on Sheet): an equatorial disc that Viscosity winds in to the ISCO, a ring on the
+// throat's wall, then down the wall into the shadow, as gas round a real hole. It reaches over the sheet. Short trails:
+// a tilting camera moves every particle, and long trails draw that as rain. All equally wide and bright, and dim, so
+// the sheet's lines show through
 const WHIRL = {
   gridRideOrbit: 1, fieldViscosity: 0.04, gravityStrength: 4, gravityReach: 12, trailIntensity: 0.5,
   depthFade: 0, minOpacity: 0.1, particleSize: 2, particleSizeMin: 2, baseBrightness: 0.6
 }
-// The sheet as a textbook draws it, seen from the side, with that matter on it. The hole stays the scene's middle,
-// and a camera moved up (in hole radii) stands it lower in the frame
+// The textbook's sheet from the side, with that matter. The hole stays the scene's middle: cameraMoveUp (hole radii)
+// stands it lower in the frame
 const TEXTBOOK = { gridRings: 40, gridCell: 4, cameraPitch: -66, gridRide: 1, blackHoleSize: 8, companionSize: 0, companionWaves: 0, ...WHIRL }
 
 film({
@@ -66,7 +64,7 @@ film({
 })
 set({ letterbox: 0.11, vignette: 0.4, filmGrain: 0.04 })
 
-// A caption or a drawing whose seconds come out of the narration is left out when they leave it no time
+// Seconds that come out of the narration: a caption or drawing left no time is skipped
 const cap = (text, seconds, look) => { if (seconds > 0.15) caption(text, seconds, look) }
 const sketch = (shape, seconds) => { if (seconds > 0.15) draw(shape, seconds) }
 
@@ -94,19 +92,17 @@ shot('not curved: stretched', () => {
   const spoken = say('stretch', 7.7)
   const stretches = said + heard('stretch', 'stretches', 5.9)
   const end = said + spoken + 1.4
-  // The well grows deeper under the word, and the camera follows its bottom; and it turns from the
-  // textbook's well of slowed time into space itself stretched along W, Flamm's funnel, which slopes all the
-  // way out to the sheet's edge
+  // Under the word the well deepens, the camera following its bottom, and the textbook's well of slowed time turns into
+  // space itself stretched along W: Flamm's funnel, sloping all the way to the sheet's edge
   const depth = track([[start, 3], [stretches - 0.2, 3], [stretches + 3.2, 9, 'out']])
   const rise = track([[start, 2], [stretches - 0.2, 2], [stretches + 3.2, 3.5, 'out']])
   const shape = track([[start, 0], [stretches - 0.2, 0], [stretches + 3.2, 1]])
   meanwhile(() => { drive({ gridDepth: s => depth(start + s), cameraMoveUp: s => rise(start + s), gridWellShape: s => shape(start + s) }, end - start) })
-  // The words stand beside the well, clear of the line of W that runs down its other wall
+  // Beside the well, clear of the line of W down its other wall
   const SIDE = [0.77, 0.43]
   cap('Einstein: mass *{curves} space', stretches - 0.5 - said, { at: SIDE, width: 0.34, size: 0.042, font: 'noto', accent: GRID, plate: 0.55 })
   at(stretches - 0.2, () => {
     cap('this hypothesis: mass *{stretches} space, along *{W}', end - now(), { at: SIDE, width: 0.34, size: 0.042, font: 'noto', accent: W, plate: 0.55 })
-    // The line of W runs down the wall of the well and grows with it, laid on the sheet as it is drawn
     const PIECES = 14
     const radius = index => 1 + (4 - 1) * (1 - index / PIECES) ** 2
     for (let index = 0; index < PIECES; index++) {
@@ -126,7 +122,7 @@ shot('not curved: stretched', () => {
 
 // ---- what stretches can ripple ----
 
-// The wave of two bodies closing in: it rises in pitch and strength up to the merger and rings away after it
+// An inspiral's chirp: pitch and strength rise to the merger, then ring away
 const MERGER = 0.78
 const chirp = []
 for (let step = 0; step <= 520; step++) {
@@ -141,8 +137,8 @@ for (let step = 0; step <= 520; step++) {
 
 shot('two black holes', () => {
   const start = now()
-  // A sheet of square cells, wide and with nothing on it: the ripple is the whole picture. The two are small in
-  // the frame, far enough from the camera for the wave to be seen leaving them
+  // A wide, bare sheet of square cells: the ripple is the whole picture. The two are small, far enough for the wave to
+  // be seen leaving them
   set({
     blackHoleSize: 3.5, cameraMoveUp: 0, gridRings: 0, gridCell: 3, cameraPitch: -60, gridDepth: 4, gridSpan: 3, gridFade: 0.5, gridRide: 0,
     baseBrightness: 0, companionSize: 0.8, companionDistance: 6, companionWaves: 3, gridWaveLift: 30
@@ -153,8 +149,7 @@ shot('two black holes', () => {
   const proton = start + spoken + 0.9
   const merger = proton + 0.4
   const end = proton + long('proton', 4.6) + 1.8
-  // They close in slowly at first and fast at the end, and the wave grows as they do; it is drawn lower as
-  // it grows, so that the sheet round the merger stays a surface
+  // The wave is drawn lower (gridWaveLift) as it grows, so the sheet round the merger stays a surface
   meanwhile(() => { to({ companionDistance: 0 }, merger - start, 'in') })
   meanwhile(() => { to({ gridWaveLift: 11, companionWaves: 1.6 }, merger - start, 'in') })
   meanwhile(() => { to({ cameraPitch: -56 }, end - start) })
@@ -181,7 +176,7 @@ shot('a thousandth of a proton', () => {
 
 // ---- the bottom of the well ----
 
-// A star as a drawing over the hole: a white-hot ball with its glow, which cools to an ember and goes dark
+// A star drawn over the hole: white-hot with a glow, cooling to an ember, then dark
 const WHITE_HOT = '#f3f8ff'
 const ORANGE = '#ff9a3c'
 const EMBER = '#b3261e'
@@ -211,9 +206,8 @@ shot('a neutron star', () => {
   nothing = object + long('object', 11.7) + 0.9
   well = nothing + heard('nothing', 'well', 12.3)
   const end = nothing + long('nothing', 16) + 1.6
-  // The star shines until its light cannot climb out: white, then orange, then an ember, then nothing, and it
-  // is dark by the word "black hole", however fast the line is read. As the line calls the black hole an
-  // object, the ember shows again, faintly, and stays
+  // The star shines until its light cannot climb out: white, orange, ember, nothing. Dark by the word "black hole",
+  // however fast the line is read. As the line calls it an object, a faint ember returns and stays
   const cools = light - 0.3
   const span = Math.max(black - 0.2 - cools, 1.5)
   const orange = cools + span * 0.36
@@ -233,14 +227,14 @@ shot('a neutron star', () => {
 })
 
 shot('a black hole is an object', () => {
-  // "Add more mass": the well grows deeper, and nothing else about the picture changes
+  // "Add more mass": the well deepens, and nothing else changes
   const spokenObject = say('object', 11.7)
   at(object + heard('object', 'deeper', 1.9) - 1.4, () => { to({ gridDepth: 8, cameraMoveUp: 3.3 }, 4.2) })
   at(light - 0.3, () => { to({ ringGlow: 0.6 }, 2.6) })
   at(black - 0.2, () => {
     cap('a black hole', nothing - 0.4 - now(), { at: 'hole', angle: 25, size: 0.03, font: 'unbounded', color: INK })
   })
-  // The hypothesis's own words: a black hole is as simple an object as a neutron star
+  // The hypothesis's own words
   at(thing - 0.2, () => {
     cap('not a hole in space: *{an object}, as simple as a neutron star', nothing - 0.4 - now(), { at: [0.5, 0.2], size: 0.04, font: 'noto', accent: GOLD })
   })
@@ -248,9 +242,8 @@ shot('a black hole is an object', () => {
 })
 
 shot('nothing has to break', () => {
-  // The three things the equations promised and nobody has found, named one after another and then struck
-  // out together under the hypothesis's own verdict: in our nature they are most likely impossible, which is
-  // less than "there are none"
+  // Three things the equations promise and nobody has found, named, then struck out together. The hypothesis's verdict,
+  // weaker than "there are none": in our nature most likely impossible
   const spokenNothing = say('nothing', 16)
   const verdict = nothing + heard('nothing', 'likely', 8.1)
   const named = (word, guess, text, row, width) => {
@@ -269,7 +262,6 @@ shot('nothing has to break', () => {
     cap('in our nature', well - 0.2 - now(), { at: [0.8, 0.615], size: 0.03, font: 'noto', color: INK, fade: 0.3 })
     cap('*{most likely impossible}', well - 0.2 - now(), { at: [0.8, 0.675], size: 0.036, font: 'noto', accent: W, fade: 0.3 })
   })
-  // "Only a well": the camera rises a little and takes the whole of it in, and what rests at its bottom is named
   at(well - 0.4, () => { to({ cameraPitch: -60, cameraMoveUp: 2.8 }, 3.2) })
   at(nothing + heard('nothing', 'simple', 13.4) - 0.2, () => {
     cap('a simple object', nothing + spokenNothing + 1.2 - now(), { at: 'hole', angle: 25, size: 0.03, font: 'unbounded', color: INK })

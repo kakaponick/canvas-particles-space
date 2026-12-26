@@ -1,16 +1,15 @@
 // Blind, clip 1 of films/blind/blind.json: the title on black, then a ring of matter that breathes 4-7-8.
-// The image kept: a ring round a dark shadow swelling and settling at the pace of a breath.
-// The question: can a film be made by an agent that never sees a frame of it?
-// The turn: the words name the breath only once it is already running; the picture kept the pace first.
-// The climax: the second round, each part of the breath named as it happens.
-// The ending: the round closes and the reel goes through black to the next clip.
-// Made blind: the setup is films/breath/breath.js's, tested there; nothing here was judged by eye.
+// - Image kept: a ring round a dark shadow swelling and settling at a breath's pace.
+// - Question: can an agent that never sees a frame make a film? Turn: the words name the breath only once it runs; the
+//   picture kept the pace first.
+// - Climax: the second round, each part of the breath named as it happens. Ending: the round closes, the reel goes
+//   through black to the next clip.
+// - Made blind, not judged by eye: the setup is films/breath/breath.js's, tested there.
 /* global film, set, to, wait, shot, caption, breathe */
 film({
   calm: true,
   seed: 3,
   warmup: 8,
-  // A ring of matter (the guide's recipe), as films/breath/breath.js sets it
   settings: { gravityInertia: 0.92, orbitalStrength: 90, gravityStrength: 5, gravityReach: 8, baseSpeed: 0.03, trailIntensity: 0.08 }
 })
 set({ fade: 1 })
@@ -18,7 +17,7 @@ set({ fade: 1 })
 const IN = 4
 const HOLD = 7
 const OUT = 8
-// One repeating track for each value, running under the whole clip from its first second
+// One repeating track a value, under the whole clip from its first second
 const round = breathe({ cameraZoom: [1, 1.12], ringBrightness: [1, 1.6] }, { in: IN, hold: HOLD, out: OUT })
 
 const INK = '#e4ecf6'

@@ -1,9 +1,7 @@
-// A film's finished frames as the bytes an encoder outside the browser takes. The frame is turned into
-// NV12 on the graphics card (a plane of luma, then the two chromas side by side at half the size: 1.5
-// bytes a pixel in place of 4) and read back from there without waiting for it: the read of one frame is
-// started and collected a few frames later, when the card has it ready.
-// Only the film server's own browser has such an encoder (`window.spaceEncoder`, mcp/local_encoder.cjs),
-// so a visitor's page never makes a packer.
+// A film's finished frames as NV12 bytes for an encoder outside the browser: turned on the graphics card (a plane of
+// luma, then the two chromas side by side at half the size, 1.5 bytes a pixel in place of 4) and read back without
+// waiting, one frame's read collected a few frames later. Only the film server's browser has such an encoder
+// (`window.spaceEncoder`, mcp/local_encoder.cjs), so a visitor's page never makes a packer.
 
 // What the film server's browser gives the page: ffmpeg with its input open, taking frames as they come
 export interface LocalEncoderJob {
@@ -21,9 +19,9 @@ export interface LocalEncoderJob {
 }
 
 export interface LocalEncoder {
-  // Hands a frame over; settles when the encoder has taken it, and only then may the bytes be written again
+  // Settles once the encoder has taken the frame; only then may `bytes` be written again
   write: (bytes: Uint8Array) => Promise<void>
-  // Ends the film and waits for the file; the file's size in bytes
+  // Waits for the file; its size in bytes
   close: () => Promise<number>
   // Stops the encoder and takes away what it wrote
   cancel: () => void
@@ -44,9 +42,9 @@ const VERTEX = `#version 300 es
   }
 `
 
-// NV12 in an RGBA target a quarter as wide as the frame: a texel carries four bytes of a row. The rows of
-// luma come first, from the top of the picture, then the rows of chroma, U and V in turn, each the mean of
-// a block of 2x2 pixels, which the texture's own filter takes at the block's middle. BT.709, video range
+// NV12 in an RGBA target a quarter as wide as the frame: a texel is four bytes of a row. Luma rows first, top down,
+// then chroma rows, U and V in turn, each the mean of a 2x2 block, which the texture's filter takes at the block's
+// middle. BT.709, video range
 const PACK = `#version 300 es
   precision highp float;
   uniform sampler2D u_frame;
@@ -73,11 +71,11 @@ const PACK = `#version 300 es
   }
 `
 
-// A frame this packer can turn into NV12: four bytes of a row to a texel, two rows of luma to one of chroma
+// NV12: four bytes of a row to a texel, two luma rows to a chroma row
 export const packable = (width: number, height: number) => width % 4 === 0 && height % 2 === 0
 
 export interface FramePacker {
-  // How many bytes a frame is
+  // A frame's size
   bytes: number
   slots: number
   // Starts the read of the frame now on the source canvas into a slot

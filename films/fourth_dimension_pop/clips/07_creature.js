@@ -1,6 +1,7 @@
-// The fourth dimension as popular science, clip 7 of films/fourth_dimension_pop/fourth_dimension_pop.json: a flat creature in the sheet calls what it cannot see gravity, and we may be that creature.
-// The narration sets the pace: LINES is what is said, say() marks where a line starts, and until a voice has
-// spoken the lines each takes what its words would (input.lines and input.cues bring a voice's own seconds).
+// The fourth dimension as popular science, clip 7 of films/fourth_dimension_pop/fourth_dimension_pop.json: a flat
+// creature in the sheet calls what it cannot see gravity, and we may be that creature.
+// - The narration sets the pace: LINES is what is said, say() marks a line's start; input.lines and input.cues bring a
+//   voice's seconds, until then a line takes what its words would.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/fourth_dimension_pop/clips/07_creature.js out.jpg -
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, input, hide */
 const LINES = {
@@ -30,9 +31,8 @@ const say = name => { mark('say:' + name); return long(name) }
 // The second of a line a word falls at: heard in the voice, or this share of the line until it is spoken
 const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share).toFixed(2)
 const until = second => wait(Math.max(0, second - now()))
-// The chapter's card on black; the picture comes up under its last CARD_FADE, and the first line follows at
-// CARD. The breaks between chapters ran 4.2 s of silence, 2.8 s of it the card: too long for the operator, so
-// the card is held 1.1 s and the picture comes up in 0.7 s
+// The chapter's card on black; the picture comes up under its last CARD_FADE, and the first line follows at CARD. A 2.8
+// s card, 4.2 s of silence between chapters, is too long for the operator
 const CARD_FADE = 0.7
 const CARD = 1.1 + CARD_FADE
 const chapter = (number, name) => {
@@ -53,38 +53,31 @@ const LEAVE = 0.5
 const leave = () => { to({ fade: 1 }, LEAVE) }
 // ---- end of the kit ----
 
-// The matter is flows, said from the first frame: the particle field laid on the sheet draws only still dots,
-// and the field drains or, with a drift to refill it, streaks the whole frame one way as the camera turns.
-// On the sheet seen from straight above, what lies on it slides along the spokes toward the hole, with nothing
-// to swing it round: a flow laid on the sheet, sliding in from the first frame and lit brighter once the
-// creature drops something.
-// The matter is drawn near the hole only, born 5 to 8 radii out: born 9 to 15 it was a fine grey speckle over
-// the whole frame, video noise with nothing sliding in (review, 4:28). Its count was swept at this framing
-// (from above, depth 4, lit at 1.4), a second a step: 3000 is sparse specks, 6000 reads as streaks sliding in
-// along the spokes with the rings clear, 12000 a veil over the rings
+// The matter is flows from the first frame, the particle field off. Seen from straight above, a flow on the sheet
+// slides along the spokes toward the hole, nothing swinging it round, lit brighter once the creature drops something.
+// It is born near the hole only: born 9 to 15 radii out it is a grey speckle over the frame, video noise with nothing
+// sliding in. Count swept at this framing (from above, depth 4, lit 1.4): 3000 is sparse specks, 6000 streaks along the
+// spokes with the rings clear, 12000 a veil over the rings
 const SLIDE = { flowACount: 6000, flowAFrom: 5, flowATo: 0.9, flowASpread: 3, flowASwirl: 0, flowALife: 5, flowATrail: 0.6, flowASize: 1.2, flowAThick: 0, flowAColor: '#cfe6ff' }
-// What falls in space: straight in from every side. Three flows tipped 60 degrees from one another, each a thick
-// slab of fall, fill a ball round the hole whose strokes all point at it; they are lines in the scene, so the
-// camera's turn shows their depth and does not smear them into rain. The band and count were swept at this
-// framing: from 10 radii wide 7 the near matter streaked the whole frame like a starburst; from 5.5 wide 3 the
-// fall stays inside the lattice's ball, 2500 a flow reads as matter falling in, 5000 crowds the lattice out.
-// Wide 3, its outer strokes still raked the frame's sides as grey streaks once the camera turned (review,
-// 4:44): from 4.5 wide 1.5 they stay round the ball, which hides what falls inside 1.9 radii
+// Falling in space: three flows tipped 60 degrees apart, thick slabs filling a ball round the hole with strokes all
+// pointing at it; being lines in the scene, a turning camera shows their depth without rain. Band and count swept:
+// - From 10, Spread 7: the near matter streaks the frame as a starburst
+// - 5.5, 3: inside the lattice's ball, but the outer strokes rake the frame's sides grey once the camera turns
+// - 4.5, 1.5: round the ball, which hides what falls inside 1.9 radii
+// - 2500 a flow reads as matter falling in, 5000 crowds the lattice out
 const FALL = { From: 4.5, To: 0.9, Spread: 1.5, Swirl: 0, Life: 6, Trail: 0.4, Size: 1.2, Thick: 0.5, Bell: 1, Color: '#d8e4ff' }
 const FALLING_LIGHT = 0.8
-// The falling matter's light and trail at the end of "chair": at 0.6 and 0.3 a still at 41.3 s shows fine
-// strokes falling in round the ball and no rain
+// The falling matter at the end of "chair": fine strokes falling in round the ball, no rain
 const CHAIR_LIGHT = 0.6
 const CHAIR_TRAIL = 0.3
-// The lattice of 3D space: sparse and big-celled enough to read as cells, not a scribble of lines at every
-// angle (review, 4:44: 0.6 bright, cells of 1 radius, pulled in at 8, it was a tangle with knots at the hole)
+// Sparse and big-celled, to read as cells, not a scribble: at 0.6, with cells of 1 radius pulled in at 8, a tangle with
+// knots at the hole
 const LATTICE = 0.38
-// Seconds into the 2.8 s ease off the sheet's axis that the lattice starts to come up, while the sheet still fades: stills
-// at 0.6 s steps from 29.6 s show the sheet, the sheet going with the matter coming, the lattice arriving with
-// no cross, and the lattice, with no stretch of the ball alone on black
+// Seconds into the 2.8 s ease off the sheet's axis when the lattice starts up, the sheet still fading: no blurred cross
+// and no stretch of the ball alone on black
 const LATTICE_IN = 0.7
-// The mass is the black hole with its ring, as in chapters 05 and 06: the textbook's flat yellow ball drawn over
-// it went ("давай просто везде использовать черную дыру"). What slides in stops EDGE radii out, past the ring
+// The mass is the black hole with its ring, as in chapters 05 and 06 (the operator's choice over a drawn yellow ball).
+// What slides in stops EDGE radii out, past the ring
 const EDGE = 1.1
 const falling = (flow, count, tilt, node) => ({
   ...Object.fromEntries(Object.entries(FALL).map(([key, value]) => ['flow' + flow + key, value])),
@@ -112,21 +105,18 @@ film({
     gridSpan: 0.6,
     gridFade: 0.3,
     gridRide: 1,
-    // The lattice of 3D space, once it comes: a ball of fine cells the camera sees from outside, drawn in hard
-    // toward the hole. Its near half is drawn too, fading toward the camera, and its far half dims, so the
-    // camera's turn shows the cells at their depths sliding past one another
+    // A ball of cells seen from outside: the near half drawn too, fading toward the camera, the far half dimmed, so the
+    // turn shows cells at their depths sliding past one another
     gridLatticeCell: 2.2,
     gridLatticeWarp: 0,
     gridLatticeLine: 2.4,
-    // Three of the bigger cells out, about as far as six of the old ones reached: swept at the frame of "chair"
-    // (yaw 20, pitch 32, 2 radii in), cells of 1.6 four out still crossed in a tangle, 2.2 three out reads as
-    // cubes, 2.8 is too few lines to make a space
+    // Swept at the frame of "chair" (yaw 20, pitch 32, 2 radii in): cells of 1.6 four out cross in a tangle, 2.2 three
+    // out reads as cubes, 2.8 is too few lines to make a space
     gridLatticeReach: 3,
     gridLatticeNear: 0.85,
     gridLatticeNearEdge: 0.4,
     gridLatticeFar: 0.25,
     threeDFrontDepth: 2,
-    // Short, so the lattice can come soon after the sheet goes ("us")
     cameraYaw: 0,
     cameraPitch: 0,
     cameraFloat: 0,
@@ -139,10 +129,10 @@ film({
 chapter('07', 'THE FLAT CREATURE')
 
 
-// The creature: a round body with two eyes, out on the sheet to the right of the well, in hole radii
+// The creature's place, hole radii: out on the sheet right of the well
 const HOME = [5, 2]
-// Pale silver: apart from the gold mass of chapter 05, the axes' orange and green and the cyan sheet, and no
-// lilac, the stock colour of generated pictures
+// Pale silver: apart from the axes' orange and green and the cyan sheet, and no lilac, the stock colour of generated
+// pictures
 const CREATURE = '#e3e8ef'
 const near = (dx, dy) => ({ hole: [HOME[0] + dx, HOME[1] + dy] })
 const creature = seconds => {
@@ -151,7 +141,7 @@ const creature = seconds => {
   draw({ kind: 'circle', center: near(0.18, 0.15), radius: 0.09, fill: '#101830', color: '#101830', fade: 0.5 }, seconds)
 }
 const part = value => +value.toFixed(3)
-// Where a thing let go at [x, y] ends its slide down the spoke it lies on: at the hole's edge, toward the centre
+// Where a thing let go at [x, y] ends its slide: the hole's edge, on its spoke
 const spoke = (x, y) => { const k = (EDGE + 0.2) / Math.hypot(x, y); return [part(x * k), part(y * k)] }
 const SLIDE_SECONDS = 1.4
 // The flat picture lasts until just before the line that leaves it says three
@@ -175,7 +165,7 @@ shot('lives', () => {
     caption('Y', axesEnd - now(), { at: near(0, 3.5), size: 0.034, font: 'unbounded', color: Y, fade: 0.4 })
   })
   at(start + heard('lives', 'all', 0.95), () => {
-    // It holds into the next line, long enough to be read (to the line's end alone it was up 1.2 s)
+    // Held into the next line: to this line's end alone it is up 1.2 s, too short to read
     caption('2 directions, no more', start + spoken + 0.6 - now() + 2, { at: [0.5, 0.12], size: 0.03, font: 'unbounded', color: INK, fade: 0.4 })
   })
   wait(spoken + 0.6)
@@ -189,8 +179,7 @@ shot('blind', () => {
   at(start + heard('blind', 'see', 0.12), () => {
     caption('?', end - now() + long('word') * 0.4, { at: near(-1.1, 1.0), size: 0.07, font: 'unbounded', color: INK, fade: 0.4 })
   })
-  // Everything it drops slides toward the same spot: two pebbles let go beside it slide down their own spokes,
-  // faster as they go, and are gone at the shadow; the matter on the sheet, faint till now, is lit sliding in
+  // Two pebbles slide down their spokes into the shadow, and the matter on the sheet, faint till now, is lit sliding in
   at(start + heard('blind', 'drops', 0.72), () => {
     const dropped = now()
     const pebble = (from, into, late) => {
@@ -223,8 +212,8 @@ shot('us', () => {
   const start = now()
   const spoken = say('us')
   status('idea', spoken + 0.6)
-  // The question stays long enough to be read, past the camera's turn, and holds until the new space is named
-  // in its place (a gap of 0.3 s left the frame without words, review 5)
+  // The question holds past the camera's turn until the new space is named in its place: a gap leaves the frame without
+  // words
   const asked = start + heard('us', 'creature', 0.5) - 0.3
   const named = Math.max(asked + 2.6, flatEnd + 0.8)
   at(asked, () => {
@@ -233,15 +222,13 @@ shot('us', () => {
   at(named, () => {
     caption('2D sheet  →  3D space', start + spoken + 0.6 - now() + 1.5, { at: [0.5, 0.12], size: 0.036, font: 'unbounded', color: INK, fade: 0.4 })
   })
-  // The sheet goes and its matter with it; space gets its third dimension: a lattice, drawn inward, and matter
-  // falling in from every side. The lattice's pull is whole at once, gentle enough that the cells round the
-  // mass stay square (at 8 they curled into knots at the hole), and the lattice comes up only once the camera
-  // has left the line of flight: seen down that line, its rows piled into a blurred cross
-  // through the hole. The lens stays off: the mass is the textbook's ball, as in chapters 05 and 06. The sheet
-  // fading over 1.4 s and the lattice up 1.9 s into a 2.6 s ease left 2 s of the ball alone on black (review
-  // 4, 4:31), and the sheet gone at the turn with the lattice 1 s into the ease still left 1.4 s (review 5,
-  // 29.6 to 31.6 s). The sheet's matter goes before the turn, the sheet itself fades over the first part of
-  // the ease, tipping away, and the lattice comes up as it goes: one cross-fades into the other
+  // The sheet cross-fades into a lattice with matter falling in from every side: its matter goes before the turn, the
+  // sheet fades as it tips away and the lattice comes up as it goes, or the ball stands alone on black.
+  // - The lattice's pull is whole at once, gentle enough that cells round the mass stay square (at 8 they curl into
+  //   knots at the hole).
+  // - The lattice comes up only once the camera has left the line of flight: seen down it, the rows pile into a blurred
+  //   cross through the hole.
+  // - The lens stays off: the mass is the textbook's ball, as in chapters 05 and 06.
   at(flatEnd - 0.9, () => { to({ flowA: 0 }, 0.9) })
   at(flatEnd - 0.3, () => { to({ gridSheet: 0 }, 1.5) })
   at(flatEnd, () => { set({ gridRide: 0, ...falling('A', FALLING_COUNT, 0, 0) }) })
@@ -260,19 +247,17 @@ shot('chair', () => {
   const spoken = say('chair')
   const end = start + spoken + 0.6
   status('idea', spoken + 0.6)
-  // The camera rises and comes a little nearer as it turns back, so the lattice's near layers slide past its far
-  // ones and the space reads as deep. The yaw stays on one side of 45 degrees: across it a cube of cells is
-  // its own mirror image and the turn reads as no change
-  // At pitch 40 and 3 radii in the falling matter streaked the frame like rain and the lattice tangled (review
-  // 4, 4:47). Swept at this end framing, the matter's light and trail with it: yaw 14, pitch 32, 2 in, light
-  // 0.8 still rained; 1 in, light 0.45 left a few streaks above the ball; yaw 20, pitch 26, 1 in, light 0.45,
-  // trail 0.25 reads as cubes, but the matter falling in was then all but gone (review 5, 36 to 42.6 s): light
-  // CHAIR_LIGHT and trail CHAIR_TRAIL
+  // The camera rises and comes nearer as it turns back, so near layers slide past far ones and the space reads deep.
+  // - Yaw stays on one side of 45 degrees: across it a cube of cells is its own mirror image and the turn reads as no
+  //   change.
+  // - At pitch 40 and 3 radii in, the falling matter rains and the lattice tangles.
+  // - Swept at this end framing: yaw 14, pitch 32, 2 in, light 0.8 rains; 1 in, light 0.45 leaves a few streaks above
+  //   the ball; yaw 20, pitch 26, 1 in, light 0.45, trail 0.25 reads as cubes but the falling matter is all but gone.
+  //   Hence CHAIR_LIGHT and CHAIR_TRAIL.
   meanwhile(() => { to({ cameraYaw: 20, cameraPitch: 26, cameraMoveIn: 1 }, spoken + 0.6) })
   meanwhile(() => { to({ flowA: CHAIR_LIGHT, flowB: CHAIR_LIGHT, flowC: CHAIR_LIGHT, flowATrail: CHAIR_TRAIL, flowBTrail: CHAIR_TRAIL, flowCTrail: CHAIR_TRAIL }, 1.5) })
-  // The well we cannot see drops into a fourth direction: W is no one way of our space, it points inward
-  // from every side at once, and the arrows ride the hole as the camera turns round it, ending at the mass's
-  // edge; started at 3.2 radii or more the lowest ran through the caption at the foot of the frame
+  // W is no one way of our space: it points inward from every side at once. The arrows ride the hole as the camera
+  // turns, ending at the mass's edge; started at 3.2 radii or more, the lowest runs through the foot caption
   at(start + heard('chair', 'fourth', 0.18), () => {
     for (let index = 0; index < 8; index++) {
       const angle = index * Math.PI / 4
@@ -283,25 +268,21 @@ shot('chair', () => {
     caption('W', end - now(), { at: { hole: [-3.5, 3.5] }, size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 0.5 })
   })
   at(start + heard('chair', 'point', 0.45), () => {
-    // The hypothesis does not own weight: it only says what weight would be if W is real
+    // The hypothesis only says what weight would be if W is real
     keep('If W is real, you feel it as *{weight}.', end - now())
   })
-  // A figure on a chair, pressed down
   at(start + heard('chair', 'feel', 0.72), () => {
     const seconds = end - now()
     const look = { color: INK, width: 0.004, draw: 0.5, fade: 0.4 }
-    // A dark card behind it, so it reads over the lattice, clear of the frame's edge (at 0.86 it stood 1.6% in)
+    // The figure's dark card, so it reads over the lattice, clear of the frame's edge (at 0.86 it stands 1.6% in)
     const x = value => part(value - 0.03)
     draw({ kind: 'rect', center: [x(0.86), 0.52], size: [0.44, 0.6], round: 0.012, color: '#46525a', width: 0.0012, fill: '#05070a', fillOpacity: 0.96, fade: 0.4 }, seconds)
-    // The chair: seat, two legs, back
     draw({ kind: 'line', points: [[x(0.805), 0.62], [x(0.875), 0.62]], ...look }, seconds)
     draw({ kind: 'line', points: [[x(0.805), 0.62], [x(0.805), 0.72]], ...look }, seconds)
     draw({ kind: 'line', points: [[x(0.875), 0.62], [x(0.875), 0.72]], ...look }, seconds)
     draw({ kind: 'line', points: [[x(0.875), 0.62], [x(0.875), 0.48]], ...look }, seconds)
-    // The figure sits on the seat, in front of the chair's back: torso down to the seat, the seat itself under
-    // the thigh, and the thigh drawn on from the seat's front edge to the knee, then shin, foot, arm. Drawn 0.02
-    // above the seat it floated (review 4); drawn along the whole seat 4 px above it, it doubled the seat's line
-    // (review 5)
+    // The figure sits on the seat, the seat's line serving as its thigh, drawn on only from the front edge to the knee.
+    // A thigh 0.02 above the seat floats; one along the whole seat, 4 px above, doubles the seat's line
     const hip = 0.62
     draw({ kind: 'circle', center: [x(0.835), 0.435], radius: 0.022, color: INK, width: 0.004, fade: 0.4 }, seconds)
     draw({ kind: 'line', points: [[x(0.835), 0.47], [x(0.835), hip]], ...look }, seconds)
@@ -309,8 +290,8 @@ shot('chair', () => {
     draw({ kind: 'line', points: [[x(0.765), hip], [x(0.765), 0.72]], ...look }, seconds)
     draw({ kind: 'line', points: [[x(0.765), 0.72], [x(0.745), 0.72]], ...look }, seconds)
     draw({ kind: 'line', points: [[x(0.835), 0.51], [x(0.8), 0.57]], ...look }, seconds)
-    // The weight presses the figure into the seat: the arrow runs from the hip down through the seat, between
-    // the chair's legs (drawn above the head it pointed at the head; started under the seat it touched nobody)
+    // The arrow runs from the hip down through the seat, between the legs: above the head it points at the head,
+    // started under the seat it touches nobody
     draw({ kind: 'line', points: [[x(0.845), hip], [x(0.845), 0.75]], arrow: 'end', color: W, width: 0.007, draw: 0.5, fade: 0.4 }, seconds)
     caption('weight', seconds, { at: [x(0.845), 0.78], size: 0.03, font: 'unbounded', color: W, fade: 0.4 })
   })

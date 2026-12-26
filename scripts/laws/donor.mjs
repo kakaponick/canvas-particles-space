@@ -40,8 +40,8 @@ export default function donor ({ law }, m) {
     }
   })
 
-  // The same fall with no turning frame: the two bodies go round, and a thing let go at the saddle, moving with it, is
-  // pulled by each where it then stands. No Coriolis's force and no potential to share
+  // No turning frame: the two bodies go round, and a thing let go at the saddle, moving with it, is pulled by each
+  // where it then stands. No Coriolis's force and no potential to share
   law('The stream follows what the first point lets go, seen from a frame that does not turn', t => {
     for (const ratio of RATIOS) {
       const m2 = ratio / (1 + ratio)

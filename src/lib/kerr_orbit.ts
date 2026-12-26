@@ -1,50 +1,43 @@
-// Matter round a black hole that spins (Kerr): the law the field's step moves it by (step_laws.ts and
-// step_kerr.ts write the same arithmetic in GLSL, function for function, and the mirrors of `pnpm test` hold
-// the two together), the law the orbiting stars follow (orbiters.ts steps them by it), and the numbers of its
-// orbits the rest of the scene reads: where the last stable orbit stands, how fast space turns, how fast a
-// circle goes round.
-// Beside kerr_trace.ts, which is light's.
+// Matter round a spinning (Kerr) black hole: the law the field's step moves it by (step_laws.ts and step_kerr.ts write
+// the same arithmetic in GLSL, function for function; the mirrors of `pnpm test` hold the two together), the law of the
+// orbiting stars (orbiters.ts steps them by it), and the orbit numbers the rest of the scene reads: the last stable
+// orbit, how fast space turns, how fast a circle goes round. Light's is kerr_trace.ts.
 //
-// Lengths are in the hole's Schwarzschild radii and speeds in light's, so GM = 1/2 and the hole's a = spin / 2,
-// `spin` being its a / M (chi, 0 to 0.998). A place round the hole is its Boyer-Lindquist r, theta and phi about
-// the spin's axis laid out as a flat place: r its distance from the hole, theta its angle from the axis. So the
-// horizon is a sphere (horizonRadius in units.ts), and at no spin the coordinates are Schwarzschild's, which
-// the scene laid out the same way before it knew the spin.
+// Lengths are in the hole's Schwarzschild radii, speeds in light's, so GM = 1/2 and a = spin / 2, `spin` being a / M
+// (chi, 0 to 0.998). A place is Boyer-Lindquist r, theta, phi about the spin's axis laid out flat (r from the hole,
+// theta from the axis), so the horizon is a sphere (horizonRadius in units.ts), and at no spin the coordinates are
+// Schwarzschild's.
 //
-// A body's motion is the place and a vector w beside it: along the radius, dr / ds; across it, p_theta / r and
-// L / (r sin theta), its momentum about the middle and its angular momentum about the axis each over its arm.
-// s is a time of its own, ds = (r^2 / Sigma) dtau with Sigma = r^2 + a^2 cos^2 theta, Mino's time times r^2.
-// At no spin s is the body's own time and w its own velocity, the state the scene kept before. In s Kerr's
+// A body's motion is its place and a vector w: along the radius, dr / ds; across it, p_theta / r and L / (r sin theta),
+// its momentum about the middle and angular momentum about the axis each over its arm. ds = (r^2 / Sigma) dtau, Sigma =
+// r^2 + a^2 cos^2 theta (Mino's time times r^2); at no spin s is the body's own time and w its velocity. In s Kerr's
 // geodesic, exactly, is
-//   - w moving the place in a straight line, as in empty space;
-//   - a pull, the gradient of V = -GM / r + a^2 (1 - E^2)(1 + cos^2 theta) / (2 r^2) - GM K / r^3 + a^2 Q / (2 r^4)
-//     (kerrPull), along the radius and along the axis;
-//   - a turn of the place and of w together about the spin's axis at a (2 GM r E - a L) / (r^2 Delta)
-//     (kerrTurn), Delta = r^2 - 2 GM r + a^2, which moves nothing nearer or farther;
-// E, L, K and Q being the body's energy, its angular momentum about the axis and Carter's two constants
-// (kerrHeld), which the geodesic keeps. The radial part is d^2 r / ds^2 = d/dr [R(r) / (2 r^4)], Carter's
-// R(r) of the geodesic in Mino's time (dr / dlambda)^2 = R, and the polar part Carter's Theta; the straight
-// move gives the share of them that empty space gives, and the pull the rest. Held while a step is taken, the
-// constants make the pull a potential's, separable in r and theta, so a leapfrog keeps Carter's torus.
-// Checked: `pnpm test` (scripts/laws/kerr_matter.mjs) holds circles, the last stable orbits and a tilted
-// orbit to Kerr's closed forms and to the geodesic followed directly.
+// - w moving the place in a straight line, as in empty space;
+// - a pull, the gradient of V = -GM / r + a^2 (1 - E^2)(1 + cos^2 theta) / (2 r^2) - GM K / r^3 + a^2 Q / (2 r^4)
+//   (kerrPull), along the radius and along the axis;
+// - a turn of place and w together about the spin's axis at a (2 GM r E - a L) / (r^2 Delta) (kerrTurn), Delta = r^2 -
+//   2 GM r + a^2, which moves nothing nearer or farther.
+// E, L, K and Q are the body's energy, angular momentum about the axis and Carter's two constants (kerrHeld), which the
+// geodesic keeps. Radially d^2 r / ds^2 = d/dr [R(r) / (2 r^4)], R Carter's ((dr / dlambda)^2 = R in Mino's time), and
+// the polar part is Carter's Theta: the straight move gives empty space's share of them, the pull the rest. With the
+// constants held over a step the pull is a potential's, separable in r and theta, so a leapfrog keeps Carter's torus.
+// Checked: `pnpm test` (scripts/laws/kerr_matter.mjs) holds circles, the last stable orbits and a tilted orbit to
+// Kerr's closed forms and to the geodesic followed directly.
 import { LAST_ORBIT, leastCapture } from './units'
 
 // G M in the unit: a Schwarzschild radius is 2 G M / c^2
 const GM = 0.5
 
 /**
- * The radius of the last stable circular orbit round a hole spinning at `spin`, in Schwarzschild radii, for
- * an orbit whose angular momentum leans `tilt` from the spin's axis, as a cosine: 1 going round with the hole
- * in its equator (Bardeen, Press and Teukolsky 1972: 3 r_s at no spin, 0.62 at 0.998), -1 against it (4.5 at
- * 0.998), and between them the orbits tilted out of the equator, which stay at one r and swing in theta
- * (spherical orbits), cos i = L / sqrt(L^2 + Q): the one where Carter's R, its slope and its curvature are 0
- * together, the least energy among the spherical orbits of that tilt (a polar orbit round a hole spinning at
- * 1, Stone, Loeb and Berger 2013: (1 + sqrt 3 + sqrt(3 + 2 sqrt 3)) / 2 r_s, 2.64). It is found by Newton's
- * method in r, E and J = sqrt(L^2 + Q), carried from the orbit in the equator going against the spin in steps
- * of a tenth of a radian of the tilt, so it stays on that family; a frame asks for it with each hole's spin
- * and the disc's tilt, and the last two answers are kept (about 30 microseconds a new one). It holds for
- * every spin below 1; at 1 the orbits going with the spin near its equator meet the horizon.
+ * The radius, r_s, of the last stable circular orbit round a hole of `spin`, for an orbit leaning `tilt` (cosine) from
+ * the spin's axis: 1 in the equator with the spin (Bardeen, Press and Teukolsky 1972: 3 r_s at no spin, 0.62 at 0.998),
+ * -1 against it (4.5 at 0.998), between them spherical orbits (one r, swinging in theta), cos i = L / sqrt(L^2 + Q):
+ * where Carter's R, its slope and curvature are 0 together, the least energy among those of that tilt (a polar orbit at
+ * spin 1, Stone, Loeb and Berger 2013: (1 + sqrt 3 + sqrt(3 + 2 sqrt 3)) / 2 r_s, 2.64). Newton's method in r, E and J
+ * = sqrt(L^2 + Q), carried from the equatorial orbit against the spin in steps of 0.1 radian of tilt, so it stays on
+ * that family. A frame asks with each hole's spin and the disc's tilt: the last two answers are kept (about 30
+ * microseconds a new one). Holds for every spin below 1; at 1 the orbits going with the spin near the equator meet the
+ * horizon.
  */
 export function lastOrbit (spin: number, tilt = 1) {
   const a = Math.min(Math.abs(spin), 1)
@@ -53,7 +46,7 @@ export function lastOrbit (spin: number, tilt = 1) {
   if (along >= 1) return equatorLast(a, 1)
   if (along <= -1) return equatorLast(a, -1)
   for (let k = 0; k < 2; k++) if (kept[3 * k] === a && kept[3 * k + 1] === along) return kept[3 * k + 2]
-  // In units of M within, from the circle in the equator going against the spin
+  // In units of M from here; starts at the equatorial circle against the spin
   let r = 2 * equatorLast(a, -1)
   const root = Math.sqrt(r)
   const free = Math.sqrt(r * root - 3 * root - 2 * a)
@@ -83,7 +76,7 @@ export function lastOrbit (spin: number, tilt = 1) {
       const j0 = (radial[0] - f0) / hJ
       const j1 = (radial[1] - f1) / hJ
       const j2 = (radial[2] - f2) / hJ
-      // The step by Cramer's rule: the columns are the slopes along r, E and J
+      // Cramer's rule; columns: the slopes along r, E and J
       const det = r0 * (e1 * j2 - j1 * e2) - e0 * (r1 * j2 - j1 * r2) + j0 * (r1 * e2 - e1 * r2)
       const dr = (f0 * (e1 * j2 - j1 * e2) - e0 * (f1 * j2 - j1 * f2) + j0 * (f1 * e2 - e1 * f2)) / det
       const dE = (r0 * (f1 * j2 - j1 * f2) - f0 * (r1 * j2 - j1 * r2) + j0 * (r1 * f2 - f1 * r2)) / det
@@ -101,18 +94,18 @@ export function lastOrbit (spin: number, tilt = 1) {
   kept[6] = slot
   return 0.5 * r
 }
-// The last two tilted orbits found, each its spin, its tilt and its radius, and which was found last
+// The last two tilted orbits as (spin, tilt, radius), then which was found last
 const kept = new Float64Array([NaN, NaN, 0, NaN, NaN, 0, 1])
 
-// The last stable orbit in the equator, in Schwarzschild radii, going with the spin (sign 1) or against it
+// Equatorial ISCO, r_s: with the spin (sign 1) or against it
 function equatorLast (a: number, sign: number) {
   const z1 = 1 + Math.cbrt(1 - a * a) * (Math.cbrt(1 + a) + Math.cbrt(1 - a))
   const z2 = Math.sqrt(3 * a * a + z1 * z1)
   return 0.5 * (3 + z2 - sign * Math.sqrt((3 - z1) * (3 + z1 + 2 * z2)))
 }
 
-// Carter's radial function R(r) of a spherical orbit, its slope and its curvature, in units of M, for the
-// energy E and J = sqrt(L^2 + Q) at the tilt whose cosine is `cos` (L = J cos i, Q = J^2 sin^2 i)
+// Carter's R(r), its slope and curvature (units of M), for energy E and J = sqrt(L^2 + Q) at tilt cosine `cos`: L = J
+// cos i, Q = J^2 sin^2 i
 const radial = new Float64Array(3)
 function carterR (r: number, a: number, E: number, J: number, cos: number) {
   const L = J * cos
@@ -126,13 +119,11 @@ function carterR (r: number, a: number, E: number, J: number, cos: number) {
 }
 
 /**
- * Kerr's constants of the orbit round a hole spinning at `spin` that turns back at `near` and `far`
- * Schwarzschild radii from it (one radius for a circle, which off the equator is a spherical orbit), whose
- * angular momentum leans `tilt` from the spin's axis as a cosine, cos i = L / sqrt(L^2 + Q), into `out` as
- * kerrHeld gives them: E, L, K and Q. Schwarzschild's orbit of those turning points, `momentumSq` its L^2, is
- * carried to the spin in ten steps by Newton's method in E and J = sqrt(L^2 + Q) on Carter's R, 0 at both
- * turning points (at a circle's one, R and its slope). False where the spin leaves no such orbit bound, or a
- * circle there is inside the last stable orbit.
+ * Writes into `out`, as kerrHeld does (E, L, K, Q), the constants of the orbit turning back at `near` and `far` r_s
+ * (equal: a circle, off the equator a spherical orbit), leaning `tilt` (cos i = L / sqrt(L^2 + Q)) at `spin`.
+ * Schwarzschild's orbit of those turning points, `momentumSq` its L^2, is carried to the spin in ten Newton steps in E
+ * and J = sqrt(L^2 + Q) on Carter's R, 0 at both turning points (at a circle's one, R and its slope). False where the
+ * spin leaves no such orbit bound, or a circle there is inside the last stable orbit.
  */
 export function orbitHeld (near: number, far: number, tilt: number, spin: number, momentumSq: number, out: Float64Array) {
   const circle = far - near < 1e-3 * far
@@ -166,8 +157,8 @@ export function orbitHeld (near: number, far: number, tilt: number, spin: number
     }
   }
   if (!(E < 1)) return false
-  // Bound between its turning points: R above 0 between them, and a circle's curvature below 0, outside the
-  // last stable orbit of its tilt (inside it a body asked to circle falls in)
+  // Bound: R above 0 between the turning points, a circle's curvature below 0, outside the last stable orbit of its
+  // tilt (inside it a body asked to circle falls in)
   carterR(circle ? r1 : 0.5 * (r1 + r2), most, E, J, cos)
   if (circle ? !(radial[2] < 0) : !(radial[0] > 0)) return false
   const L = 0.5 * J * cos
@@ -180,11 +171,10 @@ export function orbitHeld (near: number, far: number, tilt: number, spin: number
 }
 
 /**
- * The motion w (the header's) of a body at `x`..`z` from a hole spinning at `spin` about the unit axis
- * `ax`..`az`, on the orbit of the constants `held` (orbitHeld's), into `out`: along the radius sqrt(R) / r^2,
- * outward where `outward` is above 0; across it sqrt(Theta) / r, away from the axis where `polar` is above 0,
- * Carter's Theta held at 0 past the orbit's turning latitude; round the axis L / (r sin theta). A place on
- * the axis has no way round it, and the body there none of L.
+ * The motion w (header) of a body at `x`..`z` on the orbit of the constants `held` (orbitHeld's), the hole spinning at
+ * `spin` about the unit axis `ax`..`az`, into `out`: along the radius sqrt(R) / r^2, outward where `outward` is above
+ * 0; across it sqrt(Theta) / r, away from the axis where `polar` is above 0, Theta held at 0 past the orbit's turning
+ * latitude; round the axis L / (r sin theta). On the axis there is no way round it, and the body there has none of L.
  */
 export function orbitMotion (x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, held: ArrayLike<number>, outward: number, polar: number, out: Float64Array) {
   const a = 0.5 * Math.min(Math.abs(spin), 1)
@@ -203,7 +193,7 @@ export function orbitMotion (x: number, y: number, z: number, ax: number, ay: nu
   const around = sinTheta > 1e-9 ? L / (r * sinTheta) : 0
   const theta = sinTheta > 1e-9 ? Q - cosTheta * cosTheta * (a * a * (1 - E * E) + L * L / (sinTheta * sinTheta)) : 0
   const across = Math.sqrt(Math.max(theta, 0)) / r
-  // Round the axis: axis x place; away from it: the place's own direction less the axis's share, over sin theta
+  // Unit vectors round the axis, and away from it (e_theta)
   const roundX = sinTheta > 1e-9 ? (ay * uz - az * uy) / sinTheta : 0
   const roundY = sinTheta > 1e-9 ? (az * ux - ax * uz) / sinTheta : 0
   const roundZ = sinTheta > 1e-9 ? (ax * uy - ay * ux) / sinTheta : 0
@@ -218,11 +208,10 @@ export function orbitMotion (x: number, y: number, z: number, ax: number, ay: nu
 }
 
 /**
- * How fast space turns round a hole spinning at `spin`, `r` from it and `cosTheta` from its axis as a cosine:
- * omega = 2 G M a r / A, A = (r^2 + a^2)^2 - a^2 Delta sin^2 theta, in radians for each r_s / c of a far camera's
- * clock. It is the turn of a body that has no angular momentum about the axis, and of the frame that does not
- * turn against space there; far out Lense-Thirring's 2 G J / (c^2 r^3), and at the horizon the hole's own
- * turn. Nothing is held: inside the horizon A still has its value, and the scene takes what reaches it.
+ * Frame-dragging rate `r` from a hole spinning at `spin`, `cosTheta` the cosine from its axis: omega = 2 G M a r / A, A
+ * = (r^2 + a^2)^2 - a^2 Delta sin^2 theta, radians per r_s / c of a far camera's clock. The turn of a body with no
+ * angular momentum about the axis (the ZAMO's); far out Lense-Thirring's 2 G J / (c^2 r^3), at the horizon the hole's
+ * own turn. Not held: inside the horizon A still has its value, and the scene takes what reaches it.
  */
 export function spaceTurn (r: number, cosTheta: number, spin: number) {
   const a = 0.5 * spin
@@ -233,9 +222,9 @@ export function spaceTurn (r: number, cosTheta: number, spin: number) {
 }
 
 /**
- * How fast a circular orbit `r` out in the equator goes round a hole spinning at `spin` (negative: the orbit
- * goes against the hole's turn), in radians for each r_s / c of a far camera's clock: Omega = sqrt(G M) /
- * (r^1.5 + a sqrt(G M)), Kepler's at no spin and far out. Signed as the spin is.
+ * Angular speed of a circular equatorial orbit at `r` (`spin` negative: against the hole's turn), radians per r_s / c
+ * of a far camera's clock: Omega = sqrt(G M) / (r^1.5 + a sqrt(G M)), Kepler's at no spin and far out. A magnitude: the
+ * sense is the caller's.
  */
 export function orbitRate (r: number, spin: number) {
   const a = 0.5 * spin
@@ -244,11 +233,10 @@ export function orbitRate (r: number, spin: number) {
 }
 
 /**
- * The speed round the hole a body on a circular orbit `r` out in the equator keeps (w's part round the axis,
- * L / r, in the speed of light), round a hole spinning at `spin` (negative: the orbit goes against it):
- * sqrt(G M) (r^2 - 2 a sqrt(G M r) + a^2) / (r^1.75 sqrt(r^1.5 - 3 G M sqrt(r) + 2 a sqrt(G M))), at no spin
- * sqrt(G M / (r - 3 G M)), the speed the step's circularSpeed gives. Inside the photon orbit there is no circle:
- * the speed of one that stays a tenth of the way out from it.
+ * w's part round the axis, L / r in units of c, on a circular equatorial orbit at `r` (`spin` negative: against the
+ * hole): sqrt(G M) (r^2 - 2 a sqrt(G M r) + a^2) / (r^1.75 sqrt(r^1.5 - 3 G M sqrt(r) + 2 a sqrt(G M))); at no spin
+ * sqrt(G M / (r - 3 G M)), as the step's circularSpeed. Inside the photon orbit there is no circle: the root's argument
+ * is floored at 0.1 r^1.5.
  */
 export function circleSpeed (r: number, spin: number) {
   const a = 0.5 * spin
@@ -259,14 +247,13 @@ export function circleSpeed (r: number, spin: number) {
 }
 
 /**
- * Kerr's constants of a body `x`..`z` from a hole spinning at `spin` about the unit axis `ax`..`az`, moving at
- * w = `wx`..`wz` (the state the header gives), into `out`: its energy per mass E, its angular momentum about the
- * axis L, and Carter's K and Q. E is what the body's own clock, normalised, leaves of the time it keeps:
- * E = omega L + sqrt(D) / A, D = A (r^4 w_r^2 + Delta (Sigma + |x cross w|^2)) - a^2 Delta L^2 (Sigma + 2 G M r),
- * which has a root for any w outside the horizon. A place nearer than the nearest a horizon takes (leastCapture
- * in units.ts) is taken as there, along its radius, by this and the laws below: only a scene with no horizon
- * (Event Horizon 0) lets a body come so near. In a lone spinning hole's static frame in a growing space (`grown`,
- * GROWN's, its push above 0) Kerr and de Sitter's (grownHeld).
+ * Into `out`: E (energy per mass), L (angular momentum about the axis), Carter's K and Q, of a body at `x`..`z` moving
+ * at w = `wx`..`wz` (header), the hole spinning at `spin` about the unit axis `ax`..`az`. E from normalising the body's
+ * clock: E = omega L + sqrt(D) / A, D = A (r^4 w_r^2 + Delta (Sigma + |x cross w|^2)) - a^2 Delta L^2 (Sigma + 2 G M
+ * r), which has a root for any w outside the horizon. This and the laws below take a place nearer than leastCapture
+ * (units.ts) as there, along its radius: only a scene with no horizon (Event Horizon 0) lets a body so near. With
+ * `grown` (GROWN's, push above 0: a lone spinning hole's static frame in a growing space) Kerr and de Sitter's
+ * (grownHeld).
  */
 export function kerrHeld (x: number, y: number, z: number, wx: number, wy: number, wz: number, ax: number, ay: number, az: number, spin: number, out: Float64Array, grown?: ArrayLike<number>) {
   if (grown && grown[0] > 0) {
@@ -300,11 +287,10 @@ export function kerrHeld (x: number, y: number, z: number, wx: number, wy: numbe
 }
 
 /**
- * Kerr's pull on a body `x`..`z` from the hole with the constants `held` (kerrHeld's), as shares of Newton's
- * pull G M / r^2, into `out`: [0] the part along the radius beyond Newton's own, that has the spin squared or
- * none (Relativity's), [1] the part along the radius that changes sign with the spin, the push the turning of
- * space gives what goes round with it or against it (Frame Drag's), [2] the part along the axis, toward the
- * equator for what is bound. The pull is -(G M / r^2) ((1 + [0] + [1]) x / r + [2] axis).
+ * Kerr's pull on a body at `x`..`z` with the constants `held` (kerrHeld's), as shares of Newton's G M / r^2, into
+ * `out`: [0] radial beyond Newton's, even in the spin (Relativity's); [1] radial, odd in the spin: turning space's push
+ * on what goes with it or against it (Frame Drag's); [2] along the axis, toward the equator for what is bound. The pull
+ * is -(G M / r^2) ((1 + [0] + [1]) x / r + [2] axis).
  */
 export function kerrPull (x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, held: ArrayLike<number>, out: Float64Array, grown?: ArrayLike<number>) {
   const a = 0.5 * spin
@@ -323,8 +309,8 @@ export function kerrPull (x: number, y: number, z: number, ax: number, ay: numbe
   out[0] = 3 * (K - odd) / r2 - 2 * a2 * Q / (GM * r2 * r) - a2 * bound * (1 + 2 * cosTheta * cosTheta) / (GM * r)
   out[1] = 3 * odd / r2
   out[2] = a2 * bound * cosTheta / (GM * r)
-  // Kerr and de Sitter's terms of the spin and the growth (grownHeld says why); the growth's own push, H^2 r, is the
-  // caller's, which no share of Relativity takes
+  // Kerr and de Sitter's spin-growth terms (GROWN); the growth's own push, H^2 r, is the caller's, and no share of
+  // Relativity takes it
   if (push > 0) {
     const cosSq = cosTheta * cosTheta
     out[0] += push * a2 * (K * (1 + 2 * cosSq) - 3 * a2 * cosSq * cosSq) / (GM * r)
@@ -333,10 +319,9 @@ export function kerrPull (x: number, y: number, z: number, ax: number, ay: numbe
 }
 
 /**
- * How fast the hole turns a body `x`..`z` from it with the constants `held` round its axis, radians for each
- * r_s / c of s, into `out`: [0] the turn of space itself, the frame that does not turn against space carried
- * round at omega (spaceTurn) for the time it keeps, 2 G M a (E - omega L) / (r Delta) (Frame Drag's), and [1]
- * the rest of the hole's turn of its place, a (2 G M r E - a L) / (r^2 Delta) less that (Relativity's).
+ * The hole's turn of a body at `x`..`z` with the constants `held` round its axis, radians per r_s / c of s, into `out`:
+ * [0] space's own, omega (spaceTurn) over the time it keeps, 2 G M a (E - omega L) / (r Delta) (Frame Drag's); [1] the
+ * rest, a (2 G M r E - a L) / (r^2 Delta) less [0] (Relativity's).
  */
 export function kerrTurn (x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, held: ArrayLike<number>, out: Float64Array, grown?: ArrayLike<number>) {
   if (grown && grown[0] > 0) {
@@ -357,11 +342,10 @@ export function kerrTurn (x: number, y: number, z: number, ax: number, ay: numbe
 }
 
 /**
- * Round a lone spinning hole in a growing space (E38), the square of the rate a clock that does not turn against
- * space keeps `r` from it and `cosTheta` from its axis, against the camera's: Kerr and de Sitter's alpha^2 = Delta_r
- * Delta_theta Sigma / (Xi^2 A) over its value at the turnaround radius on the axis, `reach`, which is `top` / Xi^2
- * (spunGrowth of units.ts), read no farther out than that radius and held under 1; `push` is (H r_s / c)^2, above 0.
- * The step's grownLapse is its twin.
+ * Round a lone spinning hole in a growing space, Kerr and de Sitter's alpha^2 = Delta_r Delta_theta Sigma / (Xi^2 A), a
+ * ZAMO clock's squared rate `r` from it and `cosTheta` from its axis, over its value at the turnaround radius on the
+ * axis (the camera's), `reach`, which is `top` / Xi^2 (spunGrowth of units.ts); read no farther out than `reach` and
+ * held under 1; `push` is (H r_s / c)^2, above 0. The step's grownLapse is its twin.
  */
 export function grownLapse (r: number, cosTheta: number, spin: number, push: number, reach: number, top: number) {
   const a2 = 0.25 * spin * spin
@@ -376,10 +360,9 @@ export function grownLapse (r: number, cosTheta: number, spin: number, push: num
 }
 
 /**
- * The square of the rate a clock at rest keeps there, against the camera's, round that hole: Kerr and de Sitter's
- * -g_tt = (Delta_r - Delta_theta a^2 sin^2 theta) / (Xi^2 Sigma) over the same top, read no farther out than
- * `reach`; 0 inside the ergosphere, where nothing stays at rest. Kerr's 1 - r_s r / Sigma at no growth (restWell of
- * shift_light.ts), which the camera's own climb reads (scene.ts).
+ * The same for a clock at rest: -g_tt = (Delta_r - Delta_theta a^2 sin^2 theta) / (Xi^2 Sigma) over the same `top`,
+ * read no farther out than `reach`; 0 inside the ergosphere, where nothing stays at rest. At no growth Kerr's 1 - r_s r
+ * / Sigma (restWell of shift_light.ts), which the camera's own climb reads (scene.ts).
  */
 export function grownRest (r: number, cosTheta: number, spin: number, push: number, reach: number, top: number) {
   const a2 = 0.25 * spin * spin
@@ -391,34 +374,34 @@ export function grownRest (r: number, cosTheta: number, spin: number, push: numb
   return Math.min(Math.max((deltaR - deltaT * a2 * (1 - cosSq)) / ((x2 + a2 * cosSq) * top), 0), 1)
 }
 
-// ---- Kerr and de Sitter's geodesic, in a lone spinning hole's static frame (E38) ----
-// Round a lone spinning hole in a growing space, within its turnaround radius on the axis, a body keeps its speed in
-// the hole's static frame, Boyer and Lindquist's coordinates of Kerr and de Sitter's metric (Carter 1968), laid out
-// flat as Kerr's are (the header), with the growth g = H r_s / c, push = g^2: Delta_r = (r^2 + a^2)(1 - push r^2) - r,
-// Delta_theta = 1 + push a^2 cos^2 theta, Xi = 1 + push a^2. In Mino's time (dtau = Sigma dlambda) a geodesic keeps
-// (dr / dlambda)^2 = R = Xi^2 ((r^2 + a^2) E - a L)^2 - Delta_r (r^2 + K), (dtheta / dlambda)^2 = Theta = Delta_theta
-// (K - a^2 cos^2 theta) - Xi^2 (a E sin^2 theta - L)^2 / sin^2 theta, dt / dlambda = Xi (Xi E A - a F Xi L) /
-// (Delta_r Delta_theta) and dphi / dlambda = Xi^2 (a P / Delta_r - (a E sin^2 theta - L) / (Delta_theta sin^2
-// theta)), A = Delta_theta (r^2 + a^2)^2 - Delta_r a^2 sin^2 theta, F = Delta_theta (r^2 + a^2) - Delta_r = push (r^2
-// + a^2) Sigma + r (2 G M r at no growth) and P = (r^2 + a^2) E - a L (Hackmann, Kagramanova, Kunz and Laemmerzahl
-// 2010). Its constants are kept as Xi E and Xi L, in which Xi leaves R and Theta + (Xi L)^2 / sin^2 theta: w round
-// the axis is Xi L / (r sin theta), so the body's angular momentum about the axis in the flat layout, |x cross w| along
-// it, is kept as round Kerr, and the geodesic in s (ds = r^2 dlambda) is again w moving the place straight, the
-// gradient of V = -(R / r^4 + (Theta + (Xi L)^2 / sin^2 theta) / r^2) / 2 and a turn about the axis. V is Kerr's with
-// Xi E for E, less push (r^2 + a^2 (K (1 + cos^2 theta) - a^2 cos^4 theta) / r^2) / 2: the growth's push H^2 r, and
-// terms of the spin and the growth (kerrPull adds them). Kerr's every law at push 0.
-// What the step and the path take it with, in the hole's Schwarzschild radii: [0] the push (H r_s / c)^2, [1] the
-// turnaround radius on the axis and [2] Delta_r / (r^2 + a^2) there (spunGrowth of units.ts), the camera's clock being
-// a clock at rest there, and [3] the sphere the grown horizon takes at, where its terms hold r
+// Kerr and de Sitter's geodesic, in a lone spinning hole's static frame. Round such a hole in a growing space, within
+// its turnaround radius on the axis, a body keeps its speed in the static frame: Boyer-Lindquist coordinates of the
+// Kerr and de Sitter metric (Carter 1968), laid out flat as Kerr's are (header), growth g = H r_s / c, push = g^2:
+// Delta_r = (r^2 + a^2)(1 - push r^2) - r, Delta_theta = 1 + push a^2 cos^2 theta, Xi = 1 + push a^2. In Mino's time
+// (dtau = Sigma dlambda) a geodesic keeps (dr / dlambda)^2 = R = Xi^2 ((r^2 + a^2) E - a L)^2 - Delta_r (r^2 + K),
+// (dtheta / dlambda)^2 = Theta = Delta_theta (K - a^2 cos^2 theta) - Xi^2 (a E sin^2 theta - L)^2 / sin^2 theta, dt /
+// dlambda = Xi (Xi E A - a F Xi L) / (Delta_r Delta_theta) and dphi / dlambda = Xi^2 (a P / Delta_r - (a E sin^2 theta
+// - L) / (Delta_theta sin^2 theta)), with A = Delta_theta (r^2 + a^2)^2 - Delta_r a^2 sin^2 theta, F = Delta_theta (r^2
+// + a^2) - Delta_r = push (r^2 + a^2) Sigma + r (2 G M r at no growth) and P = (r^2 + a^2) E - a L (Hackmann,
+// Kagramanova, Kunz and Laemmerzahl 2010).
+// Its constants are kept as Xi E and Xi L, which takes Xi out of R and of Theta + (Xi L)^2 / sin^2 theta: w round the
+// axis is Xi L / (r sin theta), so the body's angular momentum about the axis in the flat layout, |x cross w| along it,
+// is kept as round Kerr, and the geodesic in s (ds = r^2 dlambda) is again w moving the place straight, the gradient of
+// V = -(R / r^4 + (Theta + (Xi L)^2 / sin^2 theta) / r^2) / 2 and a turn about the axis. V is Kerr's with Xi E for E,
+// less push (r^2 + a^2 (K (1 + cos^2 theta) - a^2 cos^4 theta) / r^2) / 2: the growth's push H^2 r, and terms of the
+// spin and the growth (kerrPull adds them). Kerr's every law at push 0.
+// GROWN, what the step and the path take it with, in the hole's Schwarzschild radii: [0] the push (H r_s / c)^2, [1]
+// the turnaround radius on the axis and [2] Delta_r / (r^2 + a^2) there (spunGrowth of units.ts), the camera's clock
+// being a clock at rest there, and [3] the sphere the grown horizon takes at, where its terms hold r
 export const GROWN = 4
 
 /**
- * A body's constants `x`..`z` from the hole moving at w = `wx`..`wz`, in that frame (`grown`, GROWN's), into `out`:
- * Xi E, Xi L, Carter's K and K - (Xi L - a Xi E)^2 (Kerr's Q at no growth). Xi E solves the mass shell: Xi^2 A E^2 -
- * 2 Xi^2 a F L E + Xi^2 a^2 Delta_theta L^2 = Delta_theta (r^4 w_r^2 + Delta_r Sigma) + Delta_r |x cross w|^2, whose
- * root is (a F l + sqrt(A (Delta_theta (r^4 w_r^2 + Delta_r Sigma) + Delta_r |x cross w|^2) - a^2 l^2 Delta_r
+ * Constants of a body at `x`..`z` moving at w = `wx`..`wz` in that frame (`grown`, GROWN's), into `out`: Xi E, Xi L,
+ * Carter's K and K - (Xi L - a Xi E)^2 (Kerr's Q at no growth); kerrHeld at push 0. Xi E solves the mass shell: Xi^2 A
+ * E^2 - 2 Xi^2 a F L E + Xi^2 a^2 Delta_theta L^2 = Delta_theta (r^4 w_r^2 + Delta_r Sigma) + Delta_r |x cross w|^2,
+ * whose root is (a F l + sqrt(A (Delta_theta (r^4 w_r^2 + Delta_r Sigma) + Delta_r |x cross w|^2) - a^2 l^2 Delta_r
  * (Delta_theta Sigma + F))) / A, l = Xi L; K = (|x cross w|^2 + a^2 (Xi E)^2 sin^2 theta - 2 a Xi E l) / Delta_theta +
- * a^2 cos^2 theta. Kerr's kerrHeld at push 0.
+ * a^2 cos^2 theta.
  */
 export function grownHeld (x: number, y: number, z: number, wx: number, wy: number, wz: number, ax: number, ay: number, az: number, spin: number, grown: ArrayLike<number>, out: Float64Array) {
   const push = grown[0]
@@ -452,10 +435,10 @@ export function grownHeld (x: number, y: number, z: number, wx: number, wy: numb
 }
 
 /**
- * The hole's turn of a body with the constants `held` (grownHeld's) in that frame, radians for each r_s / c of s, into
- * `out`: [0] the turn of space, omega = a F / A for the time t the body keeps, Xi a F (Xi E - omega Xi L) / (r^2
- * Delta_r Delta_theta) (Frame Drag's), [1] the rest of dphi / ds beyond the flat layout's own, (a / r^2) (Xi P Xi /
- * Delta_r - (Xi E Xi - push a Xi L) / Delta_theta) less that (Relativity's). Kerr's kerrTurn at push 0.
+ * kerrTurn in that frame (`held`: grownHeld's), radians per r_s / c of s, into `out`: [0] space's turn, omega = a F / A
+ * over the time t the body keeps, Xi a F (Xi E - omega Xi L) / (r^2 Delta_r Delta_theta) (Frame Drag's); [1] the rest
+ * of dphi / ds beyond the flat layout's own, (a / r^2) (Xi P Xi / Delta_r - (Xi E Xi - push a Xi L) / Delta_theta) less
+ * [0] (Relativity's). Kerr's kerrTurn at push 0.
  */
 export function grownTurn (x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, held: ArrayLike<number>, grown: ArrayLike<number>, out: Float64Array) {
   const push = grown[0]
@@ -481,10 +464,9 @@ export function grownTurn (x: number, y: number, z: number, ax: number, ay: numb
 }
 
 /**
- * The pace of the clocks a body with the constants `held` (grownHeld's) keeps in that frame, into `out`: [0] its own
- * against the camera's, a clock at rest at the turnaround radius on the axis, dtau / dt over that clock's dT / dt,
- * root(top) / Xi: Sigma Delta_r Delta_theta / ((Xi E A - a F Xi L) root(top)), and [1] its own against s, Sigma / r^2.
- * Kerr's kerrClock at push 0; at rest on the axis the root of grownLapse.
+ * kerrClock in that frame (`held`: grownHeld's), into `out`: [0] dtau / dt over the camera clock's dT / dt = root(top)
+ * / Xi (at rest at the turnaround radius on the axis): Sigma Delta_r Delta_theta / ((Xi E A - a F Xi L) root(top)); [1]
+ * dtau / ds = Sigma / r^2. Kerr's kerrClock at push 0; at rest on the axis the root of grownLapse.
  */
 export function grownClock (x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, held: ArrayLike<number>, grown: ArrayLike<number>, out: Float64Array) {
   const push = grown[0]
@@ -506,12 +488,11 @@ export function grownClock (x: number, y: number, z: number, ax: number, ay: num
 }
 
 /**
- * The pace of the clocks a body `x`..`z` from the hole with the constants `held` is moved by, into `out`:
- * [0] its own clock against a far camera's, dtau / dt = Sigma Delta / (A E - 2 G M a r L), which is (1 - r_s /
- * r) / E at no spin, and [1] its own clock against s, dtau / ds = Sigma / r^2. In a lone spinning hole's static
- * frame in a growing space (`grown`, GROWN's, its push above 0) Kerr and de Sitter's (grownClock); in the space the
- * growth carries round that hole (`still` false), the stand-in the step's kerrClock dates: [0] alpha / gamma, Kerr's
- * alpha taken out and Kerr and de Sitter's put in (grownLapse).
+ * Clock rates a body at `x`..`z` with the constants `held` is moved by, into `out`: [0] dtau / dt against a far
+ * camera's, Sigma Delta / (A E - 2 G M a r L), (1 - r_s / r) / E at no spin; [1] dtau / ds = Sigma / r^2. With `grown`
+ * (GROWN's, push above 0), in a lone spinning hole's static frame in a growing space, Kerr and de Sitter's
+ * (grownClock); in the space the growth carries round that hole (`still` false), the stand-in the step's kerrClock
+ * dates: [0] alpha / gamma, Kerr's alpha taken out and Kerr and de Sitter's put in (grownLapse).
  */
 export function kerrClock (x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, held: ArrayLike<number>, out: Float64Array, grown?: ArrayLike<number>, still = true) {
   if (grown && grown[0] > 0 && still) {
@@ -534,11 +515,10 @@ export function kerrClock (x: number, y: number, z: number, ax: number, ay: numb
 }
 
 /**
- * The square of the rate a clock that does not turn against space keeps `r` from a hole spinning at `spin`
- * and `cosTheta` from its axis as a cosine, against a far camera's: alpha^2 = Sigma Delta / A, which is 1 -
- * r_s / r at no spin. Its light climbs out of the well by alpha, so the light of a body there arrives alpha
- * times redder and alpha^2 times dimmer. 0 at the horizon and inside it. Round a lone spinning hole in a growing
- * space (`grown`, GROWN's), Kerr and de Sitter's (grownLapse).
+ * alpha^2, a ZAMO clock's squared rate against a far camera's, `r` from a hole spinning at `spin`, `cosTheta` the
+ * cosine from its axis: Sigma Delta / A, 1 - r_s / r at no spin, 0 at the horizon and inside. Light climbs out of the
+ * well by alpha: a body's light there arrives alpha times redder and alpha^2 times dimmer. With `grown` (GROWN's), Kerr
+ * and de Sitter's (grownLapse).
  */
 export function kerrLapse (r: number, cosTheta: number, spin: number, grown?: ArrayLike<number>) {
   if (grown && grown[0] > 0) return grownLapse(r, cosTheta, spin, grown[0], grown[1], grown[2])

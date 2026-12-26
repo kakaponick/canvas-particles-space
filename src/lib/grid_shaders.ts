@@ -5,34 +5,31 @@ import { RING_VECTORS } from './space_grid'
 import { STROKE_REACH } from './stroke_shaders'
 import { declareRows, type UniformRows } from './uniform_rows'
 
-// The packed uniforms of the sheet's lines, which the vertex shader reads (uniform_rows.ts): a row's
-// components in the order they are packed
+// Packed uniforms (uniform_rows.ts) of the sheet's lines, read by the vertex shader
 export const GRID_LINE_ROWS = {
-  // Cell size, how far from the black hole the lines reach, the place the lines are counted from
+  // Cell size; reach from the black hole; where the lines are counted from
   lines: ['cell', 'span', 'anchor.x', 'anchor.y'],
-  // Line width where the focal length is the distance, the most a line widens near the camera, the distance
-  // from the black hole the lines begin to fade out at
+  // Line width at the focal length's distance; most widening near the camera; distance from the hole where the fade
+  // begins
   sheet: ['width', 'widen', 'fadeFrom', ''],
-  // The camera the sheet is drawn for: centre of its zoom, the zoom, unused (the scene camera's over the
-  // frame, the layer's into the layer the lens reads)
+  // The camera drawn for: centre of its zoom and zoom; the scene camera's over the frame, the layer's into the layer
+  // the lens reads
   lens: ['centre.x', 'centre.y', 'zoom', ''],
-  // Rings drawn around the black hole in place of the square cells (0 = the cells), lines through the hole
-  // drawn across them, the share of the way the rings are moved from equal steps of depth to equal radii;
-  // unused
+  // Rings round the hole in place of square cells (0 = cells); lines through the hole across them; even: share of the
+  // way from equal depth steps to equal radii
   rings: ['count', 'spokes', 'even', ''],
-  // How many times brighter a line is at a throat (0 = even), the power of the slowing of time it follows,
-  // the light the holes shed on the sheet (0 = none), the shadow radii it falls to half at
+  // Extra gain of a line at a throat (0 = even); power of the slowing of time it follows; the holes' light on the sheet
+  // (0 = none); shadow radii where that falls to half
   glow: ['throat', 'curve', 'light', 'reach'],
-  // A flash running over the lines: its band's brightness (0 = none), where it flashed on the plane from the
-  // main hole, how long its light has run
+  // A flash over the lines: band brightness (0 = none), where it flashed on the plane from the main hole, how far its
+  // light has run
   flash: ['light', 'at.x', 'at.y', 'run'],
-  // The band's rise ahead of the run and its tail behind it, how many flashes go off one after another and
-  // the run between them
+  // Band's rise ahead of the run and tail behind; number of flashes and the run between them
   flashShape: ['lead', 'tail', 'pulses', 'gap'],
-  // Its delay field (light_front.ts): ln of the innermost radius solved, in throat radii; nodes per unit of
-  // that logarithm; nodes per radian; and round a spin, where the field is Kerr's on the sheet's own places
-  // over the whole circle, the way the spin turns the plane's first direction toward its second (1) or back
-  // (-1), 0 for the medium's half circle
+  // The flash's delay field (light_front.ts): ln of the innermost radius solved, in throat radii; nodes per unit of
+  // that log; nodes per radian; turn: round a spin, where the field is Kerr's on the sheet's own places over the whole
+  // circle, the way the spin turns the plane's first direction toward its second (1) or back (-1); 0 for the medium's
+  // half circle
   flashField: ['inner', 'perLog', 'perRadian', 'turn']
 } as const satisfies UniformRows
 
@@ -42,8 +39,7 @@ export const GRID_GHOST_ROWS = {
   flashGhost: ['colour.r', 'colour.g', 'colour.b', 'on']
 } as const satisfies UniformRows
 
-// The packed uniforms of the sheet's light, which the fragment shader reads (uniform_rows.ts): a row's
-// components in the order they are packed
+// Packed uniforms (uniform_rows.ts) of the sheet's light, read by the fragment shader
 export const GRID_LIGHT_ROWS = {
   // Rgb at the sheet's brightness
   color: ['light.r', 'light.g', 'light.b', ''],
@@ -53,14 +49,14 @@ export const GRID_LIGHT_ROWS = {
   shadow2: ['centre.x', 'centre.y', 'radius', ''],
   // Height of the drawing buffer, height of each letterbox bar
   frame: ['height', 'letterbox'],
-  // The shadow radii inside which a line is gone and beyond which it is whole
+  // Shadow radii: a line is gone inside "from", whole beyond "to"
   clearing: ['from', 'to'],
   // The share drawn of a piece behind the holes, and of one in front of them
   kept: ['behind', 'front']
 } as const satisfies UniformRows
 
-// The space sheet (space_grid.ts), drawn over the finished frame: the surface of SHEET_GLSL seen through its
-// pose. Lengths on the sheet are in the plane's units, places on the screen in CSS pixels
+// The space sheet (space_grid.ts), drawn over the finished frame: the surface of SHEET_GLSL seen through its pose.
+// Lengths on the sheet are in the plane's units, places on screen in CSS pixels
 export const gridVertexShaderSource = `
   attribute vec2 a_position;  // quad corner: x picks the end of the piece, y the side
   attribute vec4 a_gridLine;  // line number counted from the black hole, start and end along the line (-1..1), 1 = runs along the plane's first direction
@@ -84,19 +80,17 @@ ${MEASURE_GLSL}
 ${declareRows(GRID_GHOST_ROWS)}
   varying vec2 v_flash;       // how lit by the flash, 0 to 1, and by its ghost, where its light would be with no hole
 
-  // How lit by the flash a place of the plane is, 0 to 1. Its light reaches the place at the time the
-  // eikonal field of the hole's medium gives (light_front.ts). The light runs in the medium, and the sheet
-  // shows a place of it by its own measure, where matter that far from the hole stands: so the place and
-  // the flash are found in the medium (mediumRadius), the straight way between them is worked out there,
-  // and the delay over it is read from the field solved round the main hole with the flash on its first
-  // axis, the place turned into that frame by its angle from the flash's side, mirrored across it. The
-  // light runs as fast as on a flat sheet far from the hole, bends round it, lags over it and closes behind
-  // it; the well's bottom, the throat and what the sheet draws within it, is no place of the medium and is
-  // never lit. The band rises smoothly over its lead ahead of the run and fades behind it as the square of
-  // what is left of its tail
-  // The band's light at a place a distance behind the run (negative ahead of it)
+  // flashAt: how lit by the flash a place of the plane is, 0 to 1. Its light arrives when the eikonal field of the
+  // hole's medium says (light_front.ts). The sheet shows a place of the medium by its own measure, where matter that
+  // far from the hole stands: so place and flash are found in the medium (mediumRadius), the straight way between them
+  // is worked out there, and its delay read from the field solved round the main hole with the flash on its first axis
+  // (the place turned into that frame by its angle from the flash's side, mirrored across it). The light runs as fast
+  // as on a flat sheet far from the hole, bends round it, lags over it and closes behind it; the throat and what the
+  // sheet draws within it are no place of the medium, never lit.
+  // flashBand: the band's light a distance "behind" the run (negative ahead): rises smoothly over "lead" ahead, fades
+  // behind as the square of what is left of "tail"
   float flashBand (float behind, float lead, float tail) {
-    // The floors keep a band with no lead or no tail off a division by zero
+    // Floors: no division by zero with no lead or no tail
     if (behind < 0.0) {
       float rise = clamp(1.0 + behind / max(lead, 0.0001), 0.0, 1.0);
       return rise * rise * (3.0 - 2.0 * rise);
@@ -105,7 +99,7 @@ ${declareRows(GRID_GHOST_ROWS)}
     return left * left;
   }
 
-  // The light of the train of flashes at a place a distance behind the first one's run: the nearest flash's band
+  // The train of flashes "behind" the first one's run: the nearest flash's band
   float flashTrain (float behind, float lead, float tail) {
     if (u_flashShape_pulses > 1.0 && behind > 0.0) behind -= u_flashShape_gap * clamp(floor((behind + lead) / u_flashShape_gap), 0.0, u_flashShape_pulses - 1.0);
     return flashBand(behind, lead, tail);
@@ -116,21 +110,19 @@ ${declareRows(GRID_GHOST_ROWS)}
     float run = u_flash_run;
     float lead = u_flashShape_lead;
     float tail = u_flashShape_tail;
-    // Light takes no less time between two places than the straight way across the sheet is long (it crosses
-    // the sheet's plane no faster than light far away), so a place that way leaves ahead of the band is dark
-    // unread
+    // Light takes no less time than the straight way across the sheet is long (it crosses the plane no faster than far
+    // light): a place that far ahead of the band is dark, the field unread
     if (straight > run + lead) return vec2(0.0);
-    // The ghost: the first flash's band where its light would stand with no hole, the straight way across
-    // the sheet and no delay (one ring, not the train: a train of ghosts would weave through the train of fronts)
+    // Ghost: the first flash's band with no hole (straight way, no delay); one ring, as a train of ghosts would weave
+    // through the train of fronts
     float ghost = u_flashGhost_on > 0.0 ? flashBand(run - straight, lead, tail) : 0.0;
     float throat = u_sheetWell_throat;
     float seen = length(at) / throat;
     float rim = sheetRim() / throat;
     if (seen <= rim) return vec2(0.0, ghost);
-    // The place and the flash in the medium, in the plane's units: each as far from the hole as the measure
-    // says, the same way from it. Round a spin the field stands on the sheet's own places, over the whole
-    // circle from the flash's side, its angle growing the way the spin turns, and its radii measured from
-    // KERR_FIELD_FROM of the rim (sheet_light.ts)
+    // Place and flash in the medium, plane's units: each as far from the hole as the measure says, the same way from
+    // it. Round a spin the field stands on the sheet's own places, over the whole circle from the flash's side, angle
+    // growing the way the spin turns, radii measured from KERR_FIELD_FROM of the rim (sheet_light.ts)
     float turn = u_flashField_turn;
     float rho = turn != 0.0 ? seen : mediumRadius(seen, u_sheetShape_spin);
     float node = (log(turn != 0.0 ? seen - ${KERR_FIELD_FROM} * rim : rho) - u_flashField_inner) * u_flashField_perLog;
@@ -144,8 +136,8 @@ ${declareRows(GRID_GHOST_ROWS)}
     return vec2(flashTrain(run - way - delay * throat, lead, tail), ghost);
   }
 
-  // The radius of ring k of the n the sheet is drawn with, at k / (n + 1) of the way down the well, so the
-  // rings are its contour lines: laid on the main thread once for every vertex of a ring (layRings)
+  // Ring k of n lies k / (n + 1) of the way down the well, so the rings are its contour lines: radii laid on the main
+  // thread (layRings)
   float contour (float k) {
     int ring = int(k + 0.5) - 1;
     int at = ring / 4;
@@ -155,27 +147,26 @@ ${declareRows(GRID_GHOST_ROWS)}
     return radius * u_sheetWell_throat;
   }
 
-  // A hole's light on the sheet a distance from it, for a light that falls to half at "reach": 1 at the
-  // hole and as the square of the distance far off
+  // A hole's light at "dist": 1 at the hole, half at "reach", inverse square far off
   float shed (float dist, float reach) {
     return reach * reach / (reach * reach + dist * dist);
   }
 
-  // A point of the sheet, given from the black hole on the plane: where it lies in the space of the
-  // sheet's camera, and how lit it is; "glow" takes the gain on the sheet's colour there and the holes' light
+  // A point of the sheet, "fromHole" on the plane: xyz in the sheet camera's space, w its fade at the lines' reach;
+  // glow.x the gain on the sheet's colour there, glow.y the holes' light
   vec4 onSurface (vec2 fromHole, out vec2 glow) {
     float r = length(fromHole);
     float depth = sheetDepth(fromHole) + sheetWave(fromHole);
     glow = vec2(1.0, 0.0);
-    // At a throat the line glows by the slowing of time there, the share dent() gives: 1 at the shadow's
-    // edge, where the sheet stands vertical, and falling as 1 / r far off, with no depth needed to show it
+    // Lines glow by the slowing of time at a throat (sheetSlow, dent for the second hole: 1 at the shadow's edge, where
+    // the sheet stands vertical, 1 / r far off), no depth needed to show it
     if (u_glow_throat > 0.0) {
       float slowed = u_sheetWell_throat > 0.0 ? sheetSlow(r, u_sheetWell_throat, u_sheetWell_star, u_sheetShape_spin) : 0.0;
       if (u_sheetWell2_radius > 0.0) slowed = max(slowed, dent(length(fromHole - u_sheetWell2_at), u_sheetWell2_radius));
       glow.x += u_glow_throat * pow(clamp(slowed, 0.0, 1.0), u_glow_curve);
     }
-    // Each hole lights the sheet round it: the main one from where it stands in its well, so its throat's
-    // wall is lit nearest, a second one across the plane, each by its own radii
+    // Each hole lights the sheet round it, by its own radii: the main one from where it stands in its well (its
+    // throat's wall lit nearest), a second one across the plane
     if (u_glow_light > 0.0) {
       if (u_sheetWell_throat > 0.0) glow.y += shed(length(vec3(fromHole, depth - u_sheetWell_stands)), u_glow_reach * u_sheetWell_throat);
       if (u_sheetWell2_radius > 0.0) glow.y += shed(length(fromHole - u_sheetWell2_at), u_glow_reach * u_sheetWell2_radius);
@@ -184,12 +175,11 @@ ${declareRows(GRID_GHOST_ROWS)}
     return vec4(sheetSeen(fromHole, depth), 1.0 - smoothstep(u_sheet_fadeFrom, u_lines_span, r));
   }
 
-  // Inside a throat the sheet lies below the horizon, where light from it does not come back, and it is not
-  // drawn from any side: the part of a piece of the plane inside the circle round "centre" is dropped, and a
-  // piece that crosses the circle ends on it, so every line comes down the wall to the horizon's ring at the
-  // well's full depth. Without the cut the inside would lie flat at that depth, a disc at the bottom that
-  // the hole's shadow covers only while the well's bottom is the hole and the camera looks down, and a piece
-  // from the wall to that disc would cut across the steepest part of the wall at a height of its own
+  // Inside a throat the sheet is below the horizon, whence no light returns, and is never drawn: a piece of the plane
+  // is cut at the circle round "centre", so every line comes down the wall to the horizon's ring at the well's full
+  // depth. Uncut, the inside would be a flat disc at that depth, which the shadow covers only while the well's bottom
+  // is the hole and the camera looks down, and a piece from the wall to that disc would cut across the steepest part of
+  // the wall at a height of its own
   bool outsideThroat (inout vec2 a, inout vec2 b, vec2 centre, float radius) {
     vec2 fromA = a - centre;
     vec2 fromB = b - centre;
@@ -197,7 +187,7 @@ ${declareRows(GRID_GHOST_ROWS)}
     float insideB = dot(fromB, fromB) - radius * radius;
     if (insideA >= 0.0 && insideB >= 0.0) return true;
     if (insideA < 0.0 && insideB < 0.0) return false;
-    // Where along the piece it is the radius from the centre: |fromA + t (b - a)| = radius
+    // t where |fromA + t (b - a)| = radius
     vec2 step = b - a;
     float square = dot(step, step);
     float lean = dot(fromA, step);
@@ -207,29 +197,28 @@ ${declareRows(GRID_GHOST_ROWS)}
     return true;
   }
 
-  // Both throats' cuts of a piece of the plane; false when nothing of it is left. A star has no throat: its
-  // sheet goes on over its round bottom
+  // Cuts a piece by both throats; false when nothing is left. A star has no throat: its sheet goes on over its round
+  // bottom
   bool outsideThroats (inout vec2 a, inout vec2 b) {
     if (u_sheetWell_throat > 0.0 && !SHEET_STAR && !outsideThroat(a, b, vec2(0.0), sheetRim())) return false;
     if (u_sheetWell2_radius > 0.0 && !outsideThroat(a, b, u_sheetWell2_at, u_sheetWell2_radius)) return false;
-    // What lies within a planet's surface is inside the planet: drawn, it would cross the planet's face
+    // Inside a planet's surface nothing is drawn: it would cross the planet's face
     if (u_body > 0.0 && !outsideThroat(a, b, vec2(0.0), u_body)) return false;
     return true;
   }
 
-  // Where a point of the camera's space is drawn on the frame, the scene camera's zoom and shake with the
-  // rest of it, and how much wider than at the focal length's distance a line is drawn there
+  // Where a camera-space point lands on the frame, with the scene camera's zoom and shake; z: how much wider than at
+  // the focal length's distance a line is drawn there
   vec3 onFrame (vec3 seen) {
     vec2 point = u_lens_centre + (sheetScreen(seen) - u_jolt - u_lens_centre) * u_lens_zoom;
     return vec3(point, u_sheetU_focal / seen.z * u_lens_zoom);
   }
 
-  // Where a piece starts and ends along its line, from the line's nearest approach to the main hole, for a
-  // line that passes it "offset" away. Pieces crowd toward that approach as the square of their number,
-  // short where the sheet curves and long far off. A line through the throat starts at the throat's edge
-  // instead, so no piece is spent inside it, and since the well's depth grows there as the square root of
-  // the distance from the edge, the pieces step down the wall in even steps of depth to the horizon's ring.
-  // Over a star's round bottom the line runs on from its middle
+  // A piece's ends along a line passing "offset" from the main hole, counted from its nearest approach. Pieces crowd
+  // toward it as the square of their number: short where the sheet curves, long far off. A line through the throat
+  // starts at its edge, so no piece is spent inside; the depth grows there as the root of the distance from the edge,
+  // so the pieces step down the wall in even steps of depth to the horizon's ring. Over a star's round bottom the line
+  // runs on from its middle
   vec2 alongLine (float offset) {
     float rim = sheetRim();
     float start = !SHEET_STAR && rim > abs(offset) ? sqrt(rim * rim - offset * offset) : 0.0;
@@ -249,11 +238,11 @@ ${declareRows(GRID_GHOST_ROWS)}
     vec2 firstAt;
     vec2 lastAt;
     if (u_rings_count > 0.0 && u_sheetWell_throat > 0.0) {
-      // Rings and spokes around the black hole in place of the square cells. A line the count leaves out
-      // is put past the sheet's reach, where it is dropped below
+      // Rings and spokes round the hole in place of square cells. A line past the count is put beyond the sheet's reach
+      // and dropped below
       if (crosswise) {
-        // A ring lies at one depth, its contour; moved toward equal steps of radius it lies that share of
-        // the way to its even place between the shadow's edge and the outermost contour, which stays
+        // A ring is a depth contour; u_rings_even moves it that share of the way to its equal-radius place between the
+        // shadow's edge and the outermost contour, which stays
         across = a_gridLine.x < 1.0 || a_gridLine.x > u_rings_count ? 2.0 * u_lines_span : 0.0;
         float k = clamp(a_gridLine.x, 1.0, u_rings_count);
         float radius = contour(k);
@@ -291,8 +280,7 @@ ${declareRows(GRID_GHOST_ROWS)}
     v_front = 0.0;
     v_glow = vec2(1.0, 0.0);
     v_flash = vec2(0.0);
-    // What lies nearer than the camera's near plane is cut off where the piece crosses it, as a stroke of
-    // the field is
+    // Cut at the camera's near plane, as the field's strokes are
     float near = u_sheetV_near;
     if (!kept || abs(across) > u_lines_span || (first.z < near && last.z < near) || first.w + last.w <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -306,8 +294,8 @@ ${declareRows(GRID_GHOST_ROWS)}
       if (first.z < near) { first = cut; firstGlow = cutGlow; firstAt = cutAt; }
       else { last = cut; lastGlow = cutGlow; lastAt = cutAt; }
     }
-    // A piece whose middle is nearer the camera than the nearer hole passes in front of the holes, and no
-    // shadow clears it. The main hole stands in its well, at its depth there, in the sheet camera's space
+    // A piece whose middle is nearer than the nearer hole passes in front of the holes: no shadow clears it. The main
+    // hole stands at its well's depth, in the sheet camera's space
     if (u_front > 0.0 && first.z + last.z < 2.0 * u_front * (u_sheetO_at.z + u_sheetN_to.z * u_sheetWell_stands)) v_front = 1.0;
     vec3 from = onFrame(first.xyz);
     vec3 to = onFrame(last.xyz);
@@ -318,7 +306,7 @@ ${declareRows(GRID_GHOST_ROWS)}
     vec2 direction = len > 0.0001 ? delta / len : vec2(1.0, 0.0);
     vec2 normal = vec2(-direction.y, direction.x);
 
-    // Lines thinner than a pixel are drawn one pixel wide and dimmed by the area they would cover
+    // Thinner than a pixel: drawn one pixel wide, dimmed by the area it would cover
     float end = a_position.x * 0.5 + 0.5;
     float width = u_sheet_width * u_pixelRatio * min(mix(from.z, to.z, end), u_sheet_widen);
     float drawWidth = max(width, 1.0);
@@ -333,7 +321,7 @@ ${declareRows(GRID_GHOST_ROWS)}
     v_halfWidth = halfWidth;
     v_alpha = mix(first.w, last.w, end) * width / drawWidth;
     v_glow = mix(firstGlow, lastGlow, end);
-    // A corner of the quad stands at one end of the piece, so the flash is measured to that end alone
+    // A corner stands at one end of the piece: the flash is measured to that end alone
     if (u_flash_light > 0.0) v_flash = flashAt(end < 0.5 ? firstAt : lastAt);
 
     // The screen has its first row at the top
@@ -362,8 +350,8 @@ ${declareRows(GRID_GHOST_ROWS)}
     float beyondEnds = max(0.0, -min(v_ends.x, v_ends.y));
     float alpha = v_alpha * clamp(v_halfWidth + 0.5 - length(vec2(beyondEnds, v_across)), 0.0, 1.0);
     vec2 screen = vec2(gl_FragCoord.x, u_frame_height - gl_FragCoord.y);
-    // Over the frame the sheet behind the holes is drawn less what is drawn through the lens, and into the
-    // layer the lens reads, where the shadow covers it, nothing in front of them
+    // A piece behind the holes is split: its lensed share goes into the layer the lens reads, the rest over the frame;
+    // one in front is drawn over the frame alone
     alpha *= v_front < 0.5 ? u_kept_behind : u_kept_front;
     // A line behind the black hole does not cross its shadow or its ring; one in front of the holes does
     if (v_front < 0.5) {

@@ -1,12 +1,13 @@
-// A rented machine that speaks a film's lines in Fish Audio Drama 3, from start to deletion, in one command:
-// a Runpod pod of scripts/drama3_server.sh with its servers, then the film's voice script speaking the lines not
-// yet spoken on them (DRAMA3_SERVERS), then the pod deleted whatever happened, and what it cost. The skill
-// film-voice says when to use it; the global runpod-rent skill says how the account and its money are handled.
+// Speaks a film's lines in Fish Audio Drama 3 on a rented machine, from start to deletion: a Runpod pod of
+// scripts/drama3_server.sh, the film's voice script speaking the lines not yet spoken on its servers (DRAMA3_SERVERS),
+// then the pod deleted whatever happened, and what it cost. The skill film-voice says when to use it; the global
+// runpod-rent skill, how the account and its money are handled.
 //   RUNPOD_KEY_FILE=<file holding a Runpod API key> node scripts/drama3_pod.mjs <film> [voice,voice,...] [--set <DRAMA3_SET>] [--deadline <minutes>] [--dry]
-// <film> names films/<film>/voice.mjs; [voice] one or more of its VOICES, comma-separated, spoken one after another
-// on the same pod (its first by default). --dry lists what would be spoken and rents nothing. The key is read inside this process and never printed.
+// <film> names films/<film>/voice.mjs; [voice] one or more of its VOICES, comma-separated, spoken one after another on
+// the same pod (its first by default). --dry lists what would be spoken and rents nothing. The key is read inside this
+// process and never printed.
 // --deadline: minutes after which the pod deletes itself if this process has not (DRAMA3_DEADLINE in
-// scripts/drama3_server.sh); 90 by default, five times the longest narration so far (17.9 min).
+// scripts/drama3_server.sh); 90 by default, five times the longest narration (17.9 min).
 import './net_ipv4.mjs'
 import { Buffer } from 'node:buffer'
 import { spawn } from 'node:child_process'
@@ -16,18 +17,18 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-// The cards a pod may take, in order, the next tried when one is out of stock: the prebuilt server runs on
-// compute capability 7.5 to 9.0 (no Blackwell), and 80 GB holds three Q4_K_S servers
+// In the order they are tried when one is out of stock. The prebuilt server runs on compute capability 7.5 to 9.0 (no
+// Blackwell), and 80 GB holds three Q4_K_S servers
 export const GPUS = ['NVIDIA A100-SXM4-80GB', 'NVIDIA A100 80GB PCIe', 'NVIDIA H100 PCIe', 'NVIDIA H100 NVL']
-// The servers' ports: 8080 up, skipping 8082, where the machine serves its stages, card and logs
+// 8082 is skipped: the machine serves its stages, card and logs there
 export const PORTS = [8080, 8081, 8083, 8084]
 const BOOT_LIMIT = 20 * 60e3
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 export const keyOf = () => process.env.SECRET_RUN_POD ?? fs.readFileSync(process.env.RUNPOD_KEY_FILE ?? '', 'utf8').trim()
 
-// Runpod's REST API v2 (the global runpod-rent skill's api.md), as the key `withsecret RUN_POD --` lays in the
-// environment, or the one in RUNPOD_KEY_FILE
+// Runpod's REST API v2 (the global runpod-rent skill's api.md); the key is the one `withsecret RUN_POD --` lays in the
+// environment, or RUNPOD_KEY_FILE's
 export async function api (method, route, body) {
   const response = await fetch('https://api.runpod.io' + route, { method, headers: { Authorization: `Bearer ${keyOf()}`, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })
   const text = await response.text()
@@ -43,9 +44,8 @@ export async function get (url, ms = 8000) {
 }
 
 /**
- * Rents a pod of scripts/drama3_server.sh holding the servers of `set` (DRAMA3_SET, `<package>:<perf mode>` each),
- * on the first of GPUS in stock. Returns the pod with the card it took, its servers' addresses and the address
- * of its status files.
+ * Rents the first of GPUS in stock for the servers of `set` (DRAMA3_SET, `<package>:<perf mode>` each), `deadline` in
+ * minutes. Returns the pod with its `card`, its `servers`' addresses and `status`, the address of its status files.
  */
 export async function startDrama3Pod (name, set, deadline = 90) {
   const script = fs.readFileSync(path.join(root, 'scripts', 'drama3_server.sh'), 'utf8').replace(/\r\n/g, '\n')
@@ -73,7 +73,7 @@ export async function startDrama3Pod (name, set, deadline = 90) {
   throw new Error('none of the cards is free')
 }
 
-// Deletes a pod, trying again while the network fails: a pod left running bills by the second
+// Tries again while the network fails: a pod left running bills by the second
 export async function deletePod (id) {
   for (let attempt = 1; ; attempt++) {
     try {
@@ -88,7 +88,6 @@ export async function deletePod (id) {
   }
 }
 
-// Waits until every server answers its health check
 export async function waitForServers (pod, created = Date.now()) {
   for (;;) {
     if (Date.now() - created > BOOT_LIMIT) throw new Error('the servers did not answer in 20 minutes')
@@ -109,7 +108,7 @@ async function main () {
   const voices = voice ? voice.split(',') : [null]
   const script = path.join(root, 'films', film, 'voice.mjs')
   if (!fs.existsSync(script)) throw new Error(`no ${path.relative(root, script)}`)
-  // A job of the voice script (speak on the servers named, or plan: the lines it would speak, asking no server)
+  // `job`: speak on the servers named, or plan, which lists the lines it would speak and asks no server
   const runOne = (job, servers, one) => new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [script, job, ...(one ? [one] : [])], { cwd: root, stdio: 'inherit', env: { ...process.env, DRAMA3_SERVERS: servers.join(',') } })
     child.on('exit', code => code === 0 ? resolve() : reject(new Error(`the voice script${one ? ` (${one})` : ''} stopped with ${code}`)))
@@ -119,8 +118,8 @@ async function main () {
     for (const one of voices) await runOne('plan', [], one).catch(error => console.log(error.message))
     return
   }
-  // Every voice is planned before a pod is rented, so a voice that cannot be spoken (a silent sample, a line
-  // the reel does not name) stops here and not on a pod already booted and billing
+  // Planned before a pod is rented, so a voice that cannot be spoken (a silent sample, a line the reel does not name)
+  // stops here and not on a pod already billing
   for (const one of voices) await runOne('plan', [], one)
   keyOf()
   const created = Date.now()

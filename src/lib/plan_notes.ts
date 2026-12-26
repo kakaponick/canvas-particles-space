@@ -1,8 +1,8 @@
-// What a plan tells an agent about the film it was given (a film, a reel, a script): each
-// note says what kind of thing it is (its code, which an agent can act on without reading the sentence), the
-// setting or the part of the film it is about (a key, or a path such as 'captions[2]'; null for the film as
-// a whole) and the sentence an agent reads. What is shown as text (the space server's "Adjusted:" line, the
-// film mode's list) is the messages
+// What a plan tells an agent about its film, reel or script. A note has:
+// - a code, its kind, which an agent acts on without reading the sentence
+// - what it is about: a setting's key or a path such as 'captions[2]', null for the film as a whole
+// - the sentence an agent reads; what is shown as text (the space server's "Adjusted:" line, the film mode's list) is
+//   these messages
 export type NoteCode =
   // A number moved into its range or onto its slider's step
   | 'range' | 'step'
@@ -47,5 +47,5 @@ export interface PlanNote {
 
 export const note = (code: NoteCode, key: string | null, message: string): PlanNote => ({ code, key, message })
 
-// A note of a part (a reel's clip) told in the whole: its sentence opens on where the part stands
+// For a note of a part (a reel's clip) told in the whole
 export const noteIn = (where: string, told: PlanNote): PlanNote => ({ ...told, message: `${where}: ${told.message}` })

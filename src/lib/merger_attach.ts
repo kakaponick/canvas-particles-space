@@ -1,9 +1,6 @@
-// Each mode's phase at a merger's t_match, read from the tables of SEOBNRv5HM's own run (merger_phases.ts), and
-// where the model attaches its ringing (attachModel, attachPlace). With its tables a chunk of its own, 292 KB:
-// the page fetches it the first time a second hole is shown, and a film's render before the first frame of a film
-// that ever has one, and each hands it to the scene (scene.setMergerPhases, merger_load.ts), as a planet's map is.
-// The scene reads no network and its first script carries none of it; fitMerger (merger_fits.ts) reads it through
-// what it is handed, and says what a merger rings with before it comes.
+// Each mode's phase at a merger's t_match and where SEOBNRv5HM attaches its ringing (attachModel, attachPlace), from
+// the tables of the model's own run (merger_phases.ts). A chunk of its own, 292 KB, which merger_load.ts fetches and
+// hands to the scene; fitMerger (merger_fits.ts) says what a merger rings with before it comes.
 
 import { EARLY_55, MERGER_MODES, MODE_22, MODE_55, amplitudesAt, attachDelay, type MergerFits } from './merger_fits'
 import {
@@ -12,12 +9,7 @@ import {
   NEAR_STRIPPED, NEAR_TABLE, PLUNGE_STEP, SLOPE_STEP, SPAN, STEP, STRIP, SWITCH, SWITCHED, T_B_STEP
 } from './merger_phases'
 
-// The tables of the model's run (merger_phases.ts gives the bytes), the main one below NEAR_FROM and the near one
-// from it on: at each point, q slowest, then chi1, then chi2, the phase of each mode but (2,2) where the model
-// attaches there, as a signed byte of pi / 128; at the points its EXTENDED names, in its EXTENSION, the plunge D,
-// 16 bits of PLUNGE_STEP, then in the near table each mode's phase attached at the end, STEP M earlier and STEP
-// later, and in the main one (5,5)'s at the end; at the points its STRIPPED names, in its STRIP, (5,5) in its
-// strip; ln q and the spins the coordinates the cubic runs in
+// The tables' layout: merger_phases.ts. They keep each mode's phase but (2,2)'s; the cubic runs in ln q and the spins.
 const KEPT = MERGER_MODES - 1
 const STRIP_BYTES = STRIP.length * 3
 const decode = (text: string) => Int8Array.from(atob(text), c => (c.charCodeAt(0) << 24) >> 24)
@@ -34,8 +26,7 @@ interface PhaseTable {
   // Where each point's (5,5) in its strip stands in `strip`, or -1
   strip: Int8Array
   stripAt: Int32Array
-  // Whether the table's points keep their phases at the end, STEP later and STEP earlier (the near one), or
-  // (5,5)'s alone (the main one)
+  // The near table: each mode's phase at the end, STEP later and STEP earlier; the main one: (5,5)'s alone
   moves: boolean
   // Each point's place in SWITCH, or -1 (the main table's all -1)
   switchAt: Int32Array
@@ -60,14 +51,14 @@ function phaseTable (q: readonly number[], chi1: readonly number[], chi2: readon
     switchAt: moves ? placesOf(SWITCHED, count, SWITCH_BYTES) : new Int32Array(count).fill(-1)
   }
 }
-// The near table's switch, at the points SWITCHED sets: where the model's dynamics would end by each stop that ends
-// them there, from the orbital frequency's peak t_omega (merger_phases.ts)
+// A switch (near table, the points SWITCHED sets): where each stop would end the model's dynamics there, from the
+// orbital frequency's peak t_omega (bytes: merger_phases.ts)
 const SWITCH_BYTES = 6
 const SWITCHES = decode(SWITCH)
 const MAIN = phaseTable(MAIN_Q, MAIN_CHI1, MAIN_CHI2, MAIN_TABLE, MAIN_EXTENDED, MAIN_EXTENSION, MAIN_STRIPPED, MAIN_STRIP, false)
 const NEAR = phaseTable(NEAR_Q, NEAR_CHI1, NEAR_CHI2, NEAR_TABLE, NEAR_EXTENDED, NEAR_EXTENSION, NEAR_STRIPPED, NEAR_STRIP, true)
-// A point's switch, at its place in SWITCHES, from t_omega in M: dp_r/dt about its most, F ~ g_b - (t - t_b)^2 / K^2,
-// its time t_b, its height g_b and its width K, or at a crossing point the least itself; and the least radius's time
+// A switch's readers, at its place in SWITCHES, times in M from t_omega: dp_r/dt about its most, F ~ g_b - (t - t_b)^2
+// / K^2 (time t_b, height g_b, width K), or at a crossing point the least itself; and the least radius's time
 const switchCrossing = (at: number) => (SWITCHES[at] & 0xff) === CROSSING
 const switchTop = (at: number) => -(SWITCHES[at] & 0xff) * T_B_STEP
 const switchHeight = (at: number) => {
@@ -77,26 +68,22 @@ const switchHeight = (at: number) => {
 const switchWidth = (at: number) => Math.exp(K_FROM + ((SWITCHES[at + 3] & 0xff) | ((SWITCHES[at + 4] & 0xff) << 8)) * K_STEP)
 const switchRadius = (at: number) => SWITCHES[at + 5] * C_R_STEP
 const switchCrossed = (at: number) => ((SWITCHES[at + 3] & 0xff) | (SWITCHES[at + 4] << 8)) * C_P_STEP
-// The radial momentum's least, F's first root, where g_b > 0; where it is not, t_b, where the least first appears
-// as g_b passes 0: the end of the dynamics by that stop. The least moves as a root of g_b there (q 46.8, 0.9956,
-// -0.227: from 1.7 M before t_omega to 2.8 at q 47.0 and 5.1 at q 49), which no cubic follows, while t_b, g_b and K
-// are smooth, so the query's is read from theirs (E20's runs of 10.12.2026: at q 50.3 the end read from the cubic of
-// the points' leasts missed the model's by 1.0 M, (4,3)'s phase by 0.19 rad)
+// The radial momentum's least, F's first root where g_b > 0; else t_b, where the least first appears as g_b passes 0:
+// that stop's end of the dynamics. Going as sqrt(g_b), the least follows no cubic (spins 0.9956, -0.227: from 1.7 M
+// before t_omega at q 46.8 to 2.8 at q 47.0 and 5.1 at q 49), while t_b, g_b and K are smooth, so the query's is read
+// from theirs: the cubic of the points' leasts missed the end by 1.0 M at q 50.3, (4,3)'s phase by 0.19 rad.
 const leastOf = (top: number, height: number, width: number) => height > 0 ? top - Math.sqrt(height) * width : top
-// Where the least comes in through t_omega instead, dp_r/dt rising on steeply through the peak (q 44.5, 0.471, 0.38:
-// no top of it within SWITCH_SPAN, its least after t_omega where the frequency's peak comes first), the least moves
-// smoothly itself, and a point there keeps it (CROSSING); a query reads the least by the cubic of the points' leasts
-// wherever one of them crosses
+// Where instead the least comes in through t_omega, dp_r/dt rising steeply through the peak (q 44.5, spins 0.471, 0.38:
+// no top of it within SWITCH_SPAN; the least is after t_omega where the frequency's peak comes first), it moves
+// smoothly, and the point keeps it (CROSSING). A query with a crossing point reads the least by the cubic of the
+// points' leasts.
 const pointLeast = (at: number) => switchCrossing(at) ? switchCrossed(at) : leastOf(switchTop(at), switchHeight(at), switchWidth(at))
-// Where the dynamics end, from t_omega: the first of its peak, the radial momentum's least where it comes, and the
-// least radius
+// The dynamics' end, from t_omega: the first stop to come (0 is the frequency's peak)
 const endOf = (least: number, radius: number, height: number) => Math.min(0, height > 0 ? least : Infinity, radius)
-// From this q on a near point is moved to the query's own u, not to where it would attach by the query's branch:
-// there the end of the dynamics is the peak of the orbital frequency, smooth in q and the spins, so u is; below it
-// the end jumps between the dynamics' stop conditions as q and the spins change (5.5 M at q 1.43), while the plunge
-// from the ISCO and the delay do not, and a point taken to the query's branch with its own plunge lands where the
-// model would attach it (the run of 10.12.2026: (4,3) missed by 0.21 rad at q 50 moved to u, 0.05 by the branch,
-// and the other way past q 150)
+// From this q on a near point is moved to the query's own u: the dynamics end at the orbital frequency's peak there,
+// smooth in q and the spins, and so is u. Below it the end jumps between stop conditions (5.5 M at q 1.43) while the
+// plunge from the ISCO and the delay do not, so a point taken by the query's branch with its own plunge lands where the
+// model would attach it. (4,3)'s miss at q 50: 0.21 rad moved to u, 0.05 by the branch; past q 150 the other way round.
 const U_FROM = 150
 // A point's phase in u is read through its runs no nearer each other than GAP (but its own and the one at the end),
 // the run at the end only where its own stands END_GAP or more before it: the phases are a byte of pi / 128, and a
@@ -108,8 +95,7 @@ const U_FROM = 150
 const GAP = 4
 const END_GAP = 1
 
-// Scratch, laid once: each coordinate's four points and their weights, a point's amplitudes, the sums, the table
-// the last query read and whether it reads the rule, and a point's runs in u
+// Scratch, allocated once
 const qAt = new Int32Array(4)
 const qWeight = new Float64Array(4)
 const aAt = new Int32Array(4)
@@ -119,14 +105,14 @@ const bWeight = new Float64Array(4)
 const pointAmplitude = new Float64Array(MERGER_MODES)
 const sumRe = new Float64Array(MERGER_MODES)
 const sumIm = new Float64Array(MERGER_MODES)
-// The query's place: its table, its plunge, and where every point the cubic reads keeps its switch, the stop its
-// dynamics end by (0 the frequency's peak, 1 the radial momentum's least, 2 the least radius) and that end from t_omega
+// The query's place. switching: every point the cubic reads keeps its switch; only then are stop (0 the frequency's
+// peak, 1 the radial momentum's least, 2 the least radius) and end (from t_omega) set.
 const placed = { table: MAIN, plunge: 0, switching: false, stop: 0, end: 0 }
 const sampleU = new Float64Array(4)
 const samplePhase = new Float64Array(4)
 
-// The cubic between the points `nodes` (rising, unevenly spaced) at x, held at the ends: Hermite's, with each
-// point's slope from its neighbours (Catmull and Rom's on even spacing), as weights on four points
+// Weights on four points (at, weight) of the cubic Hermite through `nodes` (rising, unevenly spaced) at x, held at the
+// ends; each point's slope from its neighbours (Catmull-Rom on even spacing)
 function cubicWeights (nodes: readonly number[], x: number, at: Int32Array, weight: Float64Array) {
   const last = nodes.length - 1
   const v = Math.min(Math.max(x, nodes[0]), nodes[last])
@@ -153,14 +139,13 @@ function cubicWeights (nodes: readonly number[], x: number, at: Int32Array, weig
 
 const wrapAngle = (angle: number) => angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI))
 
-// The quadratic through (x0, y0), (x1, y1), (x2, y2) at x
 function quadraticAt (x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, x: number) {
   return y0 * (x - x1) * (x - x2) / ((x0 - x1) * (x0 - x2)) + y1 * (x - x0) * (x - x2) / ((x1 - x0) * (x1 - x2)) +
     y2 * (x - x0) * (x - x1) / ((x2 - x0) * (x2 - x1))
 }
 
-// Lagrange's polynomial through the first `count` of sampleU and samplePhase, at u, the three nearest u where there
-// are four
+// Lagrange's polynomial at u through the first `count` of sampleU and samplePhase; of four only the three nearest u
+// (the farthest is overwritten)
 function samplesAt (count: number, u: number) {
   if (count > 3) {
     let far = 0
@@ -191,22 +176,20 @@ const plungeAt = (table: PhaseTable, at: number) => ((table.extension[at] & 0xff
 const byteAngle = (value: number) => value * Math.PI / 128
 
 /**
- * Where SEOBNRv5HM attaches its merger-ringdown, how far before the end of its dynamics (the orbital frequency's
- * peak), in M, for a binary whose plunge from the remnant's ISCO to that end is `plunge` and whose delay fit is
- * `delay` (attachDelay): p = min(D, SPAN) + NR_deltaT, below 0 where its prediction overshoots the end. The rule
- * of SEOBNRv5HM._evaluate_model: it predicts t_ISCO - NR_deltaT, looks for t_ISCO only in its fine dynamics, the
- * last SPAN M (held at their start where the plunge is longer, at the end where the ISCO is never reached), and
- * attaches at the end where the prediction overshoots it, u = max(0, p).
+ * p, in M: how far before the end of its dynamics SEOBNRv5HM attaches its merger-ringdown, below 0 where its prediction
+ * overshoots the end (the model then attaches at the end: u = max(0, p)). p = min(max(D, 0), SPAN) + NR_deltaT: D is
+ * `plunge`, from the remnant's ISCO to the end; NR_deltaT is `delay` (attachDelay). SEOBNRv5HM._evaluate_model's rule:
+ * it predicts t_ISCO - NR_deltaT and looks for t_ISCO only in its fine dynamics, the last SPAN M (held at their start
+ * where the plunge is longer, at the end where the ISCO is never reached).
  */
 export function attachBefore (plunge: number, delay: number) {
   return Math.min(Math.max(plunge, 0), SPAN) + delay
 }
 
 /**
- * How far before the end of its dynamics SEOBNRv5HM attaches at mass ratio `q` and the spins `chi1` and `chi2`
- * along the orbit's axis, in M (attachBefore): the plunge read by the cubic from the table, the delay from the
- * model's fit; NaN where a point the cubic reads keeps no plunge, away from where the rule changes, where the
- * phases are read without it. Leaves the cubic's weights in the scratch, for attachModel.
+ * attachBefore for mass ratio `q` and spins `chi1`, `chi2` along the orbit's axis: the plunge by the cubic from the
+ * table, the delay from the model's fit. NaN where a point the cubic reads keeps no plunge (away from where the rule
+ * changes: the phases are read without it). Leaves the cubic's weights and `placed` for attachModel.
  */
 export function attachPlace (q: number, chi1: number, chi2: number) {
   const table = q < NEAR_FROM ? MAIN : NEAR
@@ -216,9 +199,8 @@ export function attachPlace (q: number, chi1: number, chi2: number) {
   cubicWeights(table.chi1, chi1, aAt, aWeight)
   cubicWeights(table.chi2, chi2, bAt, bWeight)
   placed.table = table
-  // The plunge to each point's own end; where every point keeps its switch, the shift of that end to t_omega, each
-  // stop's end from it, by the cubic: dp_r/dt about its most, or the least itself where a point crosses, and the
-  // least radius
+  // By the cubic: the plunge to each point's own end and, where every point keeps its switch, the shift of that end to
+  // t_omega and each stop's end from there
   let switching = true
   let crossing = false
   let plunge = 0
@@ -258,8 +240,8 @@ export function attachPlace (q: number, chi1: number, chi2: number) {
   }
   placed.switching = switching
   if (switching) {
-    // The query's end, the first of the stops as the cubic reads them, and its plunge to that end: the plunge to
-    // t_omega, smooth where the end jumps, less the end
+    // The query's plunge: the plunge to t_omega, smooth where the end jumps, plus the query's end (<= 0), the first of
+    // the stops as the cubic reads them
     if (!crossing) least = leastOf(top, height, width)
     const end = endOf(least, radius, height)
     placed.stop = end === 0 ? 0 : height > 0 && end === least ? 1 : 2
@@ -271,50 +253,46 @@ export function attachPlace (q: number, chi1: number, chi2: number) {
 }
 
 /**
- * Each mode's phase at its t_match, into `fits.phase`, and (5,5)'s amplitude and slope there, into its fits:
- * SEOBNRv5HM's own, in the frame where (2,2) stands at pi at the peak of |h22| and whose x runs from the
- * lighter hole to the heavier, the end of (2,2)'s axis that was the heavier body's while the orbit led the wave
- * (the (2,2) at pi is the quadrupole of two holes on a line, which the scene's pair drew until then). The one
- * place the merger's ringing takes its phases from.
+ * SEOBNRv5HM's own phase of each mode at its t_match into `fits.phase`, and (5,5)'s amplitude and slope there into its
+ * fits. Frame: (2,2) at pi at the peak of |h22|, x from the lighter hole to the heavier, the end of (2,2)'s axis that
+ * was the heavier body's while the orbit led the wave ((2,2) at pi is the quadrupole of two holes on a line, as the
+ * scene draws the pair until then). The one place the merger's ringing takes its phases from.
  *
- * The model starts each mode's ringing at the phase its inspiral has at t_match, which no paper gives in closed
- * form, and from its inspiral's amplitude and slope there, which its NQC corrections hold to the fits wherever
- * they are solved where the mode is matched. scripts/ringdown/v5_attach.py ran pyseobnr 0.3.7 over the scene's
- * whole range, q 1 to 1100 and both spins along the orbit's axis from -0.998 to 0.998 (10.12.2026), its dynamics
- * solved to convergence (as the model solves them, its integrator's steps put up to 0.39 rad of noise into (5,5)
- * between spins 0.001 apart, through its NQC corrections, E20), following
- * (2,2)'s phase from the inspiral's start to the peak, where it has fallen up to 15 rad behind the orbit's (so
- * the end of its axis is told by following it, not by the orbit there), and v5_table.mjs keeps each mode's
- * phase against (2,2)'s (merger_phases.ts).
- *
- * Where the model attaches follows its own rule (attachBefore), which changes along q and the spins: past q 100
- * with the heavier spinning against the orbit, and in corners at small q, its t_ISCO is held at the start of its
- * fine dynamics, and its attachment at the end of its dynamics. The phases are smooth in q, the spins and the
- * attachment's distance u before the end, but u has a kink at each change, which a cubic in q and the spins alone
- * rounds. So where every point the cubic reads stands within its reach of such a change (attachPlace), the
- * attachment is read by the rule, the plunge D by the cubic and the delay from the model's fit, and each point of
- * the near table is moved in u to where the model would attach it by the query's branch of the rule (from U_FROM
- * on, to the query's u), by Lagrange's polynomial through the three nearest of the model's runs at its own
- * attachment, at the end, STEP M earlier and STEP later (GAP and END_GAP say which).
- *
- * The end of the model's dynamics is the first of its stops: the orbital frequency's peak t_omega, the radial
- * momentum's least and the least radius. Where the ISCO is never reached or the model clips its attachment, it
- * attaches from that end, so every phase jumps or bends where the first stop changes (q some 47 with the heavier
- * near 0.998, some 32 to 45 at moderate spins), and the plunge D to the end bends wherever it does. Near such a change
- * each point of the near table keeps where its dynamics would end by each stop (its switch, from runs of the model
- * with the other stops held off): the query's end is the first of its stops as the cubic reads them, its plunge the
- * cubic's to t_omega less that end, and each point is moved to where the model would attach it from the query's end
- * (to the query's own time before t_omega where it attaches from the end, which the phases follow smoothly: at q
- * 50.3, 0.9956, -0.227, (4,3) 0.671 rad against the model's 0.681). (5,5) is matched 10 M before the end where the
- * model clips its attachment, and its NQC
- * corrections are solved at the prediction less 10 M, held to 10 M before the end: where the prediction overshoots
- * the end by less than 10 M (its strip) they stand b = p + 10 before the end while the mode is matched 10 M before
- * it, which moves its phase by up to 0.75 rad and its amplitude and slope off the fits; there each point that
- * keeps it gives (5,5) by its quadratic in b, through the model's runs with its corrections 0.5, 5 and 10 M before
- * the end. At the run's 2324 check points, q 1 to 1100, every mode's phase holds the model's within the bounds
- * scripts/laws/merger.mjs gives ((4,3) 0.076 rad at most) and the attachment's place from q 30 within 0.06 M. Between the points each mode is read as its phasor, its amplitude from the fits
- * (amplitudeFits) times e^{i phase}, by the cubic in ln q and the spins, which passes through a mode's zero where
- * its phase turns half a turn.
+ * - The model starts a mode's ringing from its inspiral's phase at t_match, which no paper gives in closed form, and
+ *   from its amplitude and slope there, which its NQC corrections hold to the fits wherever they are solved where the
+ *   mode is matched.
+ * - The tables: scripts/ringdown/v5_attach.py ran pyseobnr 0.3.7 over the scene's whole range, q 1 to 1100 and both
+ *   spins along the orbit's axis from -0.998 to 0.998, its dynamics solved to convergence (as the model solves them,
+ *   integrator steps put up to 0.39 rad of noise into (5,5) between spins 0.001 apart, through NQC). It follows (2,2)'s
+ *   phase from the inspiral's start to the peak, where it has fallen up to 15 rad behind the orbit's, so the axis's end
+ *   is told by following it, not by the orbit there. v5_table.mjs keeps each mode's phase against (2,2)'s
+ *   (merger_phases.ts).
+ * - The attachment rule (attachBefore) changes along q and the spins: past q 100 with the heavier spinning against the
+ *   orbit, and in corners at small q, t_ISCO is held at the start of the fine dynamics and the attachment at the
+ *   dynamics' end. Phases are smooth in q, the spins and u (the attachment's distance before the end), but u has a kink
+ *   at each change, which a cubic in q and the spins rounds. So where every point the cubic reads is within reach of a
+ *   change (attachPlace), the attachment is read by the rule (the plunge D by the cubic, the delay from the model's
+ *   fit), and each near-table point is moved in u to where the model would attach it by the query's branch (from U_FROM
+ *   on, to the query's u), through the model's runs at its own attachment, at the end, STEP M earlier and STEP later
+ *   (GAP, END_GAP).
+ * - The dynamics end at the first of their stops: the orbital frequency's peak t_omega, the radial momentum's least,
+ *   the least radius. Where the ISCO is never reached or the attachment is clipped, it is counted from that end, so
+ *   every phase jumps or bends where the first stop changes (q some 47 with the heavier near 0.998, some 32 to 45 at
+ *   moderate spins), and the plunge D to the end bends wherever it does. Near such a change each near-table point keeps
+ *   its switch, where each stop would end its dynamics (from runs with the other stops held off): the query's end is
+ *   the first stop as the cubic reads them, its plunge the cubic's to t_omega less that end, and each point is moved to
+ *   where the model would attach it from the query's end (where it attaches from the end, to the query's own time
+ *   before t_omega, which the phases follow smoothly: at q 50.3, 0.9956, -0.227, (4,3) 0.671 rad against the model's
+ *   0.681).
+ * - Where the model clips its attachment, (5,5) is matched 10 M before the end, its NQC corrections solved at the
+ *   prediction less 10 M, held to 10 M before the end. So where the prediction overshoots the end by less than 10 M
+ *   (the strip) they stand b = p + 10 before the end while the mode is matched 10 M before it: its phase moves by up to
+ *   0.75 rad, its amplitude and slope off the fits. There each point that keeps it gives (5,5) by its quadratic in b,
+ *   through the runs with its corrections 0.5, 5 and 10 M before the end.
+ * - At the run's 2324 check points, q 1 to 1100: every mode's phase within the bounds scripts/laws/merger.mjs gives
+ *   ((4,3) 0.076 rad at most), the attachment's place from q 30 within 0.06 M.
+ * - Between points each mode is read as its phasor, its amplitude from the fits (amplitudeFits) times e^{i phase}, by
+ *   the cubic in ln q and the spins, which passes through a mode's zero where its phase turns half a turn.
  */
 export function attachModel (fits: MergerFits) {
   const before = attachPlace(fits.q, fits.chi1, fits.chi2)
@@ -323,8 +301,8 @@ export function attachModel (fits: MergerFits) {
   const chi2s = table.chi2.length
   const rule = !Number.isNaN(before)
   const plunge = placed.plunge
-  // The branch of the rule the query attaches by: clipped to the end, or counted from its t_ISCO, which is the
-  // end where the ISCO is never reached, the ISCO, or the fine dynamics' start where the plunge is longer
+  // The query's branch of the rule: clipped to the end, or counted from t_ISCO, which is the end where the ISCO is
+  // never reached (0), the ISCO (1) or the fine dynamics' start where the plunge is longer (2)
   const clipped = before < 0
   const branch = plunge < 0 ? 0 : plunge <= SPAN ? 1 : 2
   const strip = before >= -EARLY_55 && before < 0
@@ -358,10 +336,10 @@ export function attachModel (fits: MergerFits) {
           const delay = attachDelay(q, chi1, chi2)
           own = Math.max(0, attachBefore(pointPlunge, delay))
           if (switching) {
-            // The point's dynamics ended by the query's stop: its end from t_omega there, and from its own end; its
-            // plunge to it; where it would attach before it by the query's branch, and so before its own end. Where
-            // the query attaches from its end (from U_FROM on, clipped, or the ISCO never reached), at the query's own
-            // time before t_omega: there the attachment moves with the end, and the phases follow it smoothly
+            // End the point's dynamics by the query's stop, find where it would attach before that end by the query's
+            // branch, and count that from its own end. Where the query attaches from its end (from U_FROM on, clipped,
+            // the ISCO never reached), take the query's own time before t_omega: the attachment moves with the end
+            // there, and the phases follow it smoothly.
             const s = table.switchAt[index]
             const pointHeight = switchHeight(s)
             const point = pointLeast(s)
@@ -381,8 +359,8 @@ export function attachModel (fits: MergerFits) {
         for (let mode = 1; mode < MERGER_MODES; mode++) {
           let phase = byteAngle(table.core[at + mode - 1])
           if (mode === MODE_55 && strip && s >= 0) {
-            // (5,5) in its strip: its corrections b = p + 10 before the end, matched 10 M before it, by the quadratic
-            // through its phases there and 10 M before the end, each in the turn nearest the last
+            // (5,5) in its strip: the quadratic in b through its runs at STRIP and 10 M before the end, the STRIP ones
+            // unwrapped to the turn nearest the latter
             const deep = byteAngle(table.extension[extra + (table.moves ? 2 + MODE_55 - 1 : 2)])
             const first = deep + wrapAngle(byteAngle(table.strip[s]) - deep)
             const second = deep + wrapAngle(byteAngle(table.strip[s + 1]) - deep)
@@ -390,9 +368,8 @@ export function attachModel (fits: MergerFits) {
             amplitude += weight * quadraticAt(STRIP[0], table.strip[s + 2] * AMPLITUDE_STEP, STRIP[1], table.strip[s + 3] * AMPLITUDE_STEP, EARLY_55, 0, b)
             slope += weight * quadraticAt(STRIP[0], table.strip[s + 4] * SLOPE_STEP, STRIP[1], table.strip[s + 5] * SLOPE_STEP, EARLY_55, 0, b)
           } else if (moved) {
-            // The point's phase moved to `target` through its runs at its own attachment, at the end (u = 0), STEP
-            // M earlier and STEP later (2 STEP earlier where it stands less than STEP before the end), each in the
-            // turn nearest its own
+            // Move the point's phase to `target` through its runs at `own`, at the end (u = 0), STEP M earlier and STEP
+            // later (2 STEP earlier where own is under STEP), each unwrapped to the turn nearest its own phase
             sampleU[0] = own
             samplePhase[0] = phase
             let count = 1

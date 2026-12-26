@@ -1,15 +1,13 @@
 // Which texture each sampler reads on a unit: the page side of `node scripts/lab.mjs units`.
 //
-// Every texture keeps a unit no other texture takes, bound once when it is made (TEXTURE_UNITS, G18 of
-// docs/physics_plan.md): the title on its own, the lines' table on its own, the light time's table on its own,
-// and the targets no shader reads made on a unit kept for making them, which no sampler points at. A texture
-// read on another's unit draws nothing wrong that a still shows at once: the composite would read the table as
-// the title, or a trace its title as its table. This makes the scene as a film's render does, from the Traced
-// Disc preset with the traced disc off, stars round the hole and a title, on a view of 1280 x 720, steps it
-// `frames` frames of 60 Hz, and at every draw reads the texture bound on each unit `units` names for each
-// sampler of the program in use that reads that unit. It returns, a unit at a time, each sampler's textures (as
-// numbers, one a texture) and how many draws read it: a unit holds when each sampler reads one texture there
-// and no texture is read by two samplers.
+// Every texture keeps a unit no other takes, bound once when it is made (TEXTURE_UNITS), and the targets no shader
+// reads are made on a unit kept for making them, which no sampler points at. A texture read on another's unit draws
+// nothing wrong that a still shows at once: the composite would read the table as the title, or a trace its title as
+// its table. The scene is drawn as a film's render does, from the Traced Disc preset with the traced disc off, stars
+// round the hole and a title, and at every draw the texture on each unit `units` names is read for each sampler of the
+// program in use that reads that unit. Returned, a unit at a time: each sampler's textures (as numbers, one a texture)
+// and how many draws read it. A unit holds when each sampler reads one texture there and no texture is read by two
+// samplers.
 import { createScene } from '../../src/lib/scene'
 import { TEXTURE_UNITS } from '../../src/lib/texture_units'
 import { useParticleStore } from '../../src/store/particle_store'
@@ -22,7 +20,6 @@ const PRESET = 'traced-disc'
 const SCENE = { flowTrace: 0, threeDImage: 1, orbitCount: 16, orbitSize: 3, orbitTrail: 3, title: 1 }
 const SAMPLERS = new Set(['SAMPLER_2D', 'INT_SAMPLER_2D', 'UNSIGNED_INT_SAMPLER_2D'])
 
-/** The textures each sampler read on `units` over `frames` frames of the scene, with `settings` over it */
 export function readUnits (gl, { frames = 30, units = ['title', 'lineTable', 'lightTime', 'make'], settings = {} } = {}) {
   const preset = BUILT_IN_PRESETS.find(one => one.id === PRESET)
   if (!preset) throw new Error(`no preset ${PRESET}`)
@@ -34,7 +31,6 @@ export function readUnits (gl, { frames = 30, units = ['title', 'lineTable', 'li
     return TEXTURE_UNITS[name]
   })
   const samplerTypes = new Set([...SAMPLERS].map(type => gl[type]))
-  // A program's samplers on the watched units, by its uniforms' names, found once a program
   const samplersOf = new Map()
   const samplers = program => {
     if (samplersOf.has(program)) return samplersOf.get(program)

@@ -1,9 +1,8 @@
-// A spinning (Kerr) black hole seen from a camera that flies over it from pole to pole. Over the pole the
-// shadow is round and only the lensed sky shows the spin, wound round the hole; from the equator the side
-// that rushes toward the camera is flat and the shadow is pushed the other way; over the other pole the sky
-// winds the other way. The photon ring is brightest on the side coming toward us, and only as much as that
-// side's motion is along the line of sight: Doppler contrast as the sine of the tilt, the bright side at
-// 180° from the axis. The frame is square: the hole is an object turned on a stand.
+// A spinning (Kerr) black hole seen from a camera that flies over it from pole to pole. Over a pole the shadow is round
+// and only the lensed sky shows the spin, wound round the hole, one way over one pole and the other way over the other;
+// from the equator the side rushing toward the camera is flat and the shadow pushed the other way. The photon ring is
+// brightest on the side coming toward us, only as much as that side moves along the line of sight: Doppler contrast as
+// the sine of the tilt, the bright side at 180° from the axis. Square frame: the hole is an object turned on a stand.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/kerr_around/kerr_around.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/kerr_around/kerr_around.js films/kerr_around/out/kerr_around.mp4
 /* global film, set, to, drive, wait, shot, caption, meanwhile */

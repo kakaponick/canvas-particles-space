@@ -1,48 +1,34 @@
-// За дырой не спрячешься: an eclipse that fails. One star on a circle round a black hole, seen from 3° above
-// the circle's plane by a camera that never moves, drawn where the hole's rays show it (Ray Image 1).
-//   The image the viewer keeps: a star going behind a black hole and, instead of vanishing, rising over the
-//     shadow as an arc while a second arc comes round underneath.
-//   The question: a star's orbit takes it behind a black hole. When does it disappear?
-//   The turn: it does not. Its light bends round both sides of the hole: two pictures of one star, one over
-//     the shadow and one under it, the longest just when the star is most hidden.
-//   The climax: the star exactly behind the hole, seen twice at once, an arc over the shadow and an arc under it.
-//   The ending: time runs at its own pace again and the star's trace stays lit, so one more turn draws the
-//     whole orbit as the hole shows it: its far half lifted over the shadow and laid under it, a ring round it.
+// За дырой не спрячешься: an eclipse that fails. One star on a circle round a black hole, seen from 3° above the
+// circle's plane by a camera that never moves, drawn where the hole's rays show it (Ray Image 1).
+//   The image: a star going behind a black hole and, instead of vanishing, rising over the shadow as an arc while a
+//     second arc comes round underneath.
+//   The question: when does a star whose orbit takes it behind a black hole disappear? The turn: it does not, its light
+//     bends round both sides; the two pictures are longest just when the star is most hidden.
+//   The ending: at the scene's own pace the trace stays lit, and one more turn draws the whole orbit as the hole shows
+//     it: its far half lifted over the shadow and laid under it, a ring round it.
 // Shots, each with one subject, the star:
-//   orbit       4.6 s at the scene's own pace, its trace 1.5 s long: the star swings round the right end of its
-//               orbit, crosses the shadow in front of the hole and reaches the left end. The viewer learns the
-//               orbit is seen on edge.
-//   question    7.8 s, 6 times slower, the trace drawn in to the star's own short tail: it creeps from the left
-//               end toward the hole.
-//   no eclipse  8.6 s, 25 times slower: a second star lights on the shadow's right edge, and where the black
-//               disc should take the first it lifts along the shadow's left side.
-//   two arcs    7.6 s, 80 times slower: the star exactly behind 2.2 s in (the film's second 24), the arcs
-//               lined up over and under the shadow at 26.5, each about 20° of the ring and its tail.
-//   apart       8.7 s, 25 times slower, then back to the scene's own pace: the arcs shrink back into two stars
-//               as it leaves the line.
-//   trace       12.9 s at the scene's own pace, Trail 20 s: a whole turn, the passage in 0.4 s (second 44.3),
-//               the orbit drawn and held 3 s; its trace, not the star, closes the ring round the shadow.
-// What stands on screen in the slow shots is the star itself: the trace is in to its shortest, 0.05 s of the
-// scene's time, a tail of 2.4° of the orbit. An instant picture never closes into a ring here, since from 3°
-// above the plane the star passes 0.54 r_s from the line through the hole; the ring is the last shot's trace.
-// The hole is a black disc on a sky of faint stars, the drawn photon ring off: the only light near it is the
-// star's. Its colour changes round the orbit by its own motion (Doppler 1, Beaming 4, the preset's): blue white
-// and bright at the right end, where it comes toward the camera, warm and dimmer at the left.
+//   orbit       4.6 s, own pace, trace 1.5 s: round the right end, in front of the hole, to the left end (seen on edge)
+//   question    7.8 s, 6 times slower, the trace drawn in to the star's own tail: it creeps toward the hole
+//   no eclipse  8.6 s, 25 times slower: a second star lights on the shadow's right edge; the first, where the black
+//               disc should take it, lifts along the left side
+//   two arcs    7.6 s, 80 times slower: exactly behind 2.2 s in (the film's second 24), the arcs lined up at 26.5, each
+//               about 20° of the ring and its tail
+//   apart       8.7 s, 25 times slower, then own pace: the arcs shrink back into two stars
+//   trace       12.9 s, own pace, Trail 20 s: a whole turn, the passage in 0.4 s (second 44.3), the orbit held 3 s;
+//               its trace, not the star, closes the ring
+// In the slow shots the trace is at its shortest, 0.05 s of scene time, 2.4° of the orbit: what moves is the star
+// itself. An instant picture never closes into a ring here (from 3° above the plane the star passes 0.54 r_s from the
+// line through the hole); the ring is the last shot's trace. The drawn photon ring is off, so the only light near the
+// hole is the star's: blue-white and bright at the right end, where it comes toward the camera, warm and dimmer at the
+// left (Doppler 1, Beaming 4, the preset's).
 //
 // Where the star is: with the field off the scene's first random numbers after the seed are the star's own
-// (spawnOrbiter in src/lib/orbiters.ts), and the sixth is where along its orbit it is born. Seed 1895507011
-// makes that number 63 / 2^32, the orbit's right end as the camera sees it; Node Spread 0 and Inclination 0
-// leave the other five nothing to say. From there it goes toward the camera: in front of the hole a quarter
-// turn on, behind it three quarters on (`star` counts its degrees from birth). A turn is Kepler's by the far
-// camera's clock (Far Clock 1), 2 pi sqrt(r^3 / GM) with GM = c^2 r_s / 2: 7.64 s for a circle 10.39 r_s out,
-// the scene's light crossing 38.97 r_s a second at Size 8%. The warm-up runs 7/8 of a turn, so the film opens
-// on a star that has just left the far side, in the dark of the fade.
-//   Checked on stills with the trace at its shortest (13.12.2026), on the film as it then ran: at 0.96 s the star
-// at the right end; at 2.87 s in front of the shadow 4 px short of its middle (0.4° of the orbit); and straight
-// behind it 0.1 s after the second reckoned for it, the two arcs' middles 7° of the ring short of the shadow's
-// top and bottom there: 0.25° of the orbit. The arcs, tails and all, stand symmetric over and under the shadow
-// later (LINED): on the review's sheets at 80 times slower the lower arc's middle crossed the shadow's bottom
-// 1.1° past straight behind and the upper's its top 1.8° past.
+// (spawnOrbiter in src/lib/orbiters.ts), the sixth its birth place along the orbit. Seed 1895507011 makes it 63 / 2^32,
+// the orbit's right end as the camera sees it; Node Spread 0 and Inclination 0 leave the other five nothing to say.
+// From there it goes toward the camera: in front of the hole a quarter turn on, behind it three quarters on (`star`
+// counts its degrees from birth). A turn is Kepler's by the far camera's clock (Far Clock 1), 2 pi sqrt(r^3 / GM) with
+// GM = c^2 r_s / 2: 7.64 s for a circle 10.39 r_s out, light crossing 38.97 r_s a second at Size 8%. The warm-up runs
+// 7/8 of a turn, so the film opens, in the dark of the fade, on a star just past the far side.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/no_hiding/no_hiding.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/no_hiding/no_hiding.js films/no_hiding/out/no_hiding.mp4
 /* global film, set, to, wait, shot, caption, meanwhile */
@@ -69,7 +55,7 @@ const LINED = BEHIND + 1.5
 film({
   size: '1080p', fps: FPS, seed: 1895507011, preset: 'Schwarzschild', warmup: WARMUP,
   settings: {
-    // The star alone: no field (which also leaves the seed's first numbers to the star), no drawn ring
+    // No field also leaves the seed's first numbers to the star
     fieldEnabled: false, ringEnabled: false, blackHoleSize: SIZE,
     orbitCount: 1, orbitSize: ORBIT, orbitEccentricity: 0, orbitSizeSpread: 0, orbitEccentricitySpread: 0,
     orbitInclination: 0, orbitNodeSpread: 0, orbitTrail: 1.5, orbitStarSize: 5,
@@ -104,8 +90,8 @@ const pass = seconds => {
   wait(seconds)
   star += seconds * pace * ROUND
 }
-// The scene's time eases to another pace. A frame is stepped by the pace at its own second, which adds half
-// a frame of the change to the time the ramp holds
+// Eases the scene's pace. A frame is stepped by the pace at its own second, which adds half a frame of the change to
+// the ramp's time
 const ease = (next, seconds) => {
   to({ speed: next }, seconds, 'linear')
   star += (seconds * (pace + next) / 2 + (next - pace) / (2 * FPS)) * ROUND
@@ -132,7 +118,6 @@ shot('orbit', () => {
   ease(1 / 6, 0.8)
 })
 
-// The trace is drawn in to the star's own tail: from here on what moves on screen is the star
 shot('question', () => {
   meanwhile(() => to({ orbitTrail: 0 }, 2))
   caption('замедлено в 6 раз', secondsTo(BEHIND - 20) - 0.1, slowed)
@@ -144,8 +129,8 @@ shot('question', () => {
   ease(1 / 25, 0.6)
 })
 
-// The second picture is named while it lights on the shadow's edge, the first answers the question while the
-// straight line from the camera would have put the star inside the shadow, within 14.5° of straight behind it
+// The second picture is named as it lights on the shadow's edge; the first answers the question while the straight line
+// from the camera would have put the star inside the shadow, within 14.5° of straight behind
 shot('no eclipse', () => {
   caption('замедлено в 25 раз', secondsTo(BEHIND - 2) - 0.1, slowed)
   meanwhile(() => {
@@ -160,8 +145,8 @@ shot('no eclipse', () => {
   ease(1 / 80, 0.6)
 })
 
-// The climax, 80 times slower: the line comes as the star stands straight behind the hole and holds until the
-// arcs, tails and all, have stood symmetric over and under the shadow (LINED) a while
+// The climax: the line holds until the arcs, tails and all, have stood symmetric over and under the shadow (LINED) a
+// while
 shot('two arcs', () => {
   caption('замедлено в 80 раз', secondsTo(BEHIND + 3.2) - 0.1, slowed)
   until(BEHIND)
@@ -180,8 +165,6 @@ shot('apart', () => {
   ease(1, 2)
 })
 
-// One more turn at the scene's own pace, the trace kept: the passage behind the hole takes 0.4 s of it, and the
-// orbit it draws is held 3 s before the fade
 shot('trace', () => {
   const from = star
   set({ orbitTrail: 20 })

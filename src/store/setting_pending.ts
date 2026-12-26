@@ -1,9 +1,8 @@
-// Which settings the viewer moved whose effect the scene is still preparing: a setting turned on for the first
-// time may wait for its programs or its tables (scene_loads_store.ts), on some cards for many seconds, and
-// until they come the picture does not answer the hand. The row that asked says so itself (its mark turns,
-// index.css `[data-pending]`), beside the line over the scene, which names it (scene_waits.tsx). The settings
-// are those of the step taken just before the wait began, or just before one more part joined it
-// (setting_history.ts), the one that asked for it; the wait's end clears them
+// Which settings the viewer moved whose effect the scene is still preparing: a setting turned on for the first time may
+// wait many seconds on some cards for its programs or tables (scene_loads_store.ts), the picture not answering the
+// hand. The row that asked says so (its mark turns, index.css `[data-pending]`), as does the line over the scene, which
+// names it (scene_waits.tsx). The settings are those of the step taken just before the wait began, or just before one
+// more part joined it (setting_history.ts); the wait's end clears them
 import { create } from 'zustand'
 import { sceneWaits, useSceneLoadsStore } from './scene_loads_store'
 import { lastStep, stepName, type Step } from './setting_history'
@@ -46,7 +45,7 @@ useSceneLoadsStore.subscribe((state, previous) => {
   else if (!now && before) usePendingStore.setState(NONE)
 })
 
-/** Whether a row's setting waits for the scene to prepare what it asked for, for its `data-pending` */
+/** A row's `data-pending` while what its setting asked for is prepared */
 export const usePending = (key: string | undefined) => usePendingStore(state => (key !== undefined && state.pending[key] === true ? '' : undefined))
 
 /** The one setting the scene prepares the effect of, by name; null where there is no one such */

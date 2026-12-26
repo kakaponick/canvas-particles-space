@@ -1,8 +1,8 @@
-// The Russian narration of films/fourth_dimension_pop/fourth_dimension_pop.json: each clip's lines, by the names the clips call
-// them by, spelled the way they are spoken (numbers in words, W as «дубль-вэ»). CUES gives, for each word the
-// picture answers to (the clip's own English word), the word of the Russian line said at that moment, in the
-// form the line has; fourth_dimension_pop_voice.mjs makes them the 'word|слово' cues of scripts/voice.mjs.
-// A Russian word the recognizer writes in figures has them after a bar: 'шестьдесят|60'.
+// The Russian narration of films/fourth_dimension_pop/fourth_dimension_pop.json: each clip's lines under the names the
+// clips call them by, spelled as spoken (numbers in words, W as «дубль-вэ»). CUES gives, for each word the picture
+// answers to (the clip's English word), the Russian word said then, in the form the line has; voice.mjs makes them the
+// 'word|слово' cues of scripts/voice.mjs. A Russian word the recognizer writes in figures has them after a bar:
+// 'шестьдесят|60'
 export const LINES = {
   // 01 which way is down?
   drop: 'Отпустите мяч, и он падает. Каждый раз. Никто не удивляется.',

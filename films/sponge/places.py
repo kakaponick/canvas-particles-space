@@ -222,11 +222,10 @@ if __name__ == '__main__':
     asked.add_argument('--only', help='some of the names, a comma between them')
     asked = asked.parse_args()
     names = [n for n in NAMES if not asked.only or n in asked.only.split(',')]
-    # Each file is its own work, so they are made side by side
     with ProcessPoolExecutor(min(6, max(1, (os.cpu_count() or 2) // 2))) as pool:
         made = dict(zip(names, pool.map(make, names)))
     for name, place in made.items():
-        # Seven hundredths of a thousandth of what the shape shows is under a tenth of a pixel, and packs to half
+        # A rounding under a tenth of a pixel on screen, and the file packs to half
         fine = np.abs(place).max() / 16384
         place = np.round(place / fine) * fine
         place.astype('<f4').tofile(os.path.join(asked.out, name + '.f32'))

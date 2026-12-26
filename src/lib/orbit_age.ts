@@ -1,27 +1,24 @@
-// Matter in orbit's own past (E13c, docs/scene.md, "Matter in orbit is born at its age"). A share of the field
-// is born in orbit (Orbit Birth, orbitBirth in step_birth.ts): in its band round the main hole, at the speed of
-// the circle through its place scattered by Orbit Scatter, lifted off the equator by Orbit Thickness. A stream
-// gives birth all along, so what the camera finds of it has lived every age: born all at once, it went round
-// in step for good, a ring that breathed in and out with no end (Orbit Drag 0, Orbit Spread 0, Thickness 0.5:
-// its counts by height 8 to 18 standard deviations apart at any two times on the step's model, 10.12.2026).
-//
-// Where the step moves it by gravity alone, round one hole that neither spins nor moves, with no gas
-// (Orbit Drag 0, orbitPlaced), the main thread places it at its age (placeOrbit): its orbit, a plane
-// one under the step's own law (the pull falling by Pull Falloff, relativity's term, Far Clock's pace), is a
-// one-dimensional integral between its turning points, and it stands at an age even over its turn, with the
-// turn of its long axis even too where the orbit does not close. What a horizon takes or Orbit Reach makes anew
-// is made anew in its band at once, so a slot that can be born on an orbit that stays ends on one; where none
-// stays (Pull Falloff 3 and up, where no circle is stable), a slot holds each orbit as long as it lasts, at an
-// age even over that span. Elsewhere the card carries it (orbitSpan): its births spread over the past's steps
-// (orbitWaits in step_birth.ts), for ORBIT_SPANS of its own longest time.
-//
-// Round a spin (E13e), at nature's knobs (kerrExact of field_laws.ts), the step moves it on Kerr's geodesic, whose radial and
-// polar motions separate in Mino's time by Carter's constant: its turning points are trace's on Carter's R, its
-// polar swing a closed form, and it is placed on its torus at an even far time (kerrPlaced) where every birth
-// of its class stays, and carried for its longest time otherwise (kerrOrbitTime), the turn of its plane about
-// the spin's axis among them; matter on the sheet the same in the equator of the spin's part along its normal
-// (Q = 0), by the one-dimensional integrals above with Kerr's R, turn and clock. Off nature's knobs the step
-// mixes Kerr's terms in by shares, which keep no such constant, and both keep the falls.
+// Matter in orbit's own past (docs/scene.md, "Matter in orbit is born at its age").
+// - A share of the field is born in orbit (Orbit Birth, orbitBirth in step_birth.ts): in a band round the main hole, at
+//   circle speed scattered by Orbit Scatter, lifted off the equator by Orbit Thickness.
+// - A stream gives birth all along, so what the camera finds has lived every age: born all at once it goes round in
+//   step for good, a ring breathing in and out without end.
+// - Placed at its age on the main thread (placeOrbit) where gravity alone moves it, round one hole neither spinning nor
+//   moving, no gas (Orbit Drag 0, orbitPlaced): a plane orbit under the step's own law (Pull Falloff, relativity's
+//   term, Far Clock's pace) is a one-dimensional integral between its turning points; age even over its turn, and the
+//   turn of its long axis even where the orbit does not close.
+// - What a horizon takes or Orbit Reach makes anew is born in its band at once, so a slot that can be born on a staying
+//   orbit ends on one. Where none stays (Pull Falloff 3 and up, no stable circle) a slot holds each orbit as long as it
+//   lasts, age even over that span.
+// - Elsewhere the card carries it (orbitSpan) for ORBIT_SPANS of its own longest time, births spread over the past's
+//   steps (orbitWaits in step_birth.ts).
+// - Round a spin at nature's knobs (kerrExact of field_laws.ts) the step moves it on Kerr's geodesic, radial and polar
+//   motions separate in Mino's time by Carter's constant: turning points from trace on Carter's R, polar swing in
+//   closed form. Placed on its torus at an even far time (kerrPlaced) where every birth of its class stays, else
+//   carried for its longest time (kerrOrbitTime), the turn of its plane about the spin's axis among them.
+// - On the sheet the same, in the equator of the spin's part along its normal (Q = 0), by the one-dimensional integrals
+//   above with Kerr's R, turn and clock.
+// - Off nature's knobs the step mixes Kerr's terms in by shares, which keep no such constant: both keep the falls.
 import {
   edgePull, fieldLight, ROUNDING, type ParticleField, type StepSettings, SETTLE_SCALE, settleFalls, settleSteps, type SpawnSettings
 } from './particle_simulation'
@@ -36,8 +33,8 @@ import { fallCarries } from './newborn_fall'
 import { STREAM_NONE, STREAM_PLACED, STREAM_REDRAWN, streamKind } from './newborn_swirl'
 import type { FieldInput } from './field_feedback'
 
-// What matter in orbit's past is (orbitKind): none in the field, placed at its age on the main thread, carried
-// by the card for its own span, or the whole of the field's past
+// orbitKind: none in the field; placed at its age on the main thread; carried by the card for its own span; the field's
+// whole past
 export const ORBIT_NONE = 0
 export const ORBIT_PLACED = 1
 export const ORBIT_CARRIED = 2
@@ -48,15 +45,13 @@ export const ORBIT_PENDING = 4
 // The card carries matter in orbit's births over this many of its longest times (orbitTime): measured on the
 // step's model (scripts/laws/birth.mjs)
 export const ORBIT_SPANS = 1
-// Nodes of an orbit's integral between its turning points, by tanh-sinh's rule (r = (a + b) / 2 + (b - a) / 2
-// tanh(pi / 2 sinh t), t over [-NODE_REACH, NODE_REACH]), which reads a turning point's square root and the long
-// while a birth near a circle that does not stay hovers there alike: the first node lies 1e-9 of the way from
-// an end. CELLS is the count of cells between nodes
+// Nodes of an orbit's tanh-sinh integral between turning points, r = (a + b) / 2 + (b - a) / 2 tanh(pi / 2 sinh t), t
+// in [-NODE_REACH, NODE_REACH]: it reads a turning point's square root and the long hover of a birth near a circle that
+// does not stay alike. The first node lies 1e-9 of the way from an end
 const NODES = 97
 const NODE_REACH = 3.4
 const CELLS = NODES - 1
-// Births drawn before a slot of a class that can stay takes one that stays, and births a class that cannot
-// is weighed over
+// Most draws a slot tries, for a birth that stays or, where none of its class does, one by its span (drawHeld)
 const TRIES = 65536
 // How near its start, in shares of its radius, a fall from rest is read off its first way (sweep)
 const FROM_REST = 1e-6
@@ -65,9 +60,8 @@ const SAMPLES = 1024
 const GRID = 32
 const LIFTS = 5
 const STAY_LEAST = 0.05
-// The widest step in the log of the radius a search for an orbit's turning point takes: a barrier narrower
-// than a hundredth of its radius, where a birth's energy lies within some 1e-4 of the barrier's top, is
-// stepped over
+// Widest step in ln r of the turning-point search: a barrier narrower than a hundredth of its radius (a birth's energy
+// within some 1e-4 of its top) is stepped over
 const SEARCH_STEP = 0.01
 
 // A number in [0, 1) from a word, as the card draws one (drawn in step_chance.ts)
@@ -81,22 +75,22 @@ function drawn (word: number) {
 /** Whether particle `i` is matter in orbit at a share of `share` (ownOrbit in step_chance.ts). */
 export const ownOrbit = (i: number, share: number) => drawn(streamWord(STREAMS.orbit, i)) < share
 
-// The numbers the class's kind and span were last worked out from, which a field grown at the same numbers
-// finds again without working them out (a count dragged up adds newborn frame after frame)
+// The numbers kind and span were last worked out from: a field grown at the same ones reuses them (a dragged-up count
+// adds newborn every frame)
 const KEYS = 32
 const asked = new Float64Array(KEYS).fill(NaN)
 let kind = ORBIT_NONE
 let span = 0
 
 /**
- * What matter in orbit's past is at `step`, the frame's numbers: one of ORBIT_NONE to ORBIT_WHOLE, and with
- * ORBIT_CARRIED the far time it is carried over (orbitSpan). Asked as newborn go up, never by a frame that has
- * none: it lays the numbers placeOrbit reads, and draws SAMPLES births where they are placed.
+ * Matter in orbit's past at `step`: ORBIT_NONE to ORBIT_WHOLE (ORBIT_CARRIED: far time in orbitSpan); ORBIT_PENDING
+ * where `work` ran out. Call only as newborn go up, never by a frame with none: it lays the numbers placeOrbit reads
+ * and draws SAMPLES births where they are placed.
  */
 export function orbitKind (step: StepSettings, work = Infinity) {
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
   if (!(step.fieldOrbit > 0) || !(step.gravityStrength > 0) || !(step.holeRadius > 0) || !placed) return ORBIT_NONE
-  // Where a law moves it that the step alone holds (`orbit` of field_laws.ts) its past is the field's whole one
+  // A law the step alone holds (`orbit` of field_laws.ts): the field's whole past
   if (!placingHolds('orbit', step)) return ORBIT_WHOLE
   const now = [step.holeDepth, step.focal, step.holeRadius, step.holeMass, step.gravityFalloff, step.gravityStrength, step.light,
     step.gravityRelativity, step.gravityFarClock, step.captureRadius, step.orbitReach, step.fieldOrbitRadius, step.fieldOrbitSpread, step.fieldOrbitThick,
@@ -129,11 +123,10 @@ function * orbitJob (step: StepSettings): Generator<void, void, void> {
   span = placed ? 0 : ORBIT_SPANS * longest
 }
 
-// The kind being worked out (orbitJob, sheetJob), one class at a time, and the class it is for (-1: none). Asked
-// with a budget, a job goes on for that much of the law's evaluations (orbitSpent) and stops after the orbit it
-// is tracing, so a frame waits on it no longer than its slice; the next ask with the same numbers takes it on
-// from there, and one with other numbers, or for the other class, begins anew. Whether each class's kind and
-// span are those of the numbers last asked
+// The job working out a kind (orbitJob, sheetJob), one class at a time; jobClass its class (-1: none). With a budget it
+// runs that many law evaluations (orbitSpent), stopping after the orbit it is tracing, so a frame waits no longer than
+// its slice. The same numbers next resume it; others, or the other class, begin anew. orbitDone, sheetDone: the class's
+// kind and span are those of the numbers last asked
 let job: Generator<void, void, void> | null = null
 let jobClass = -1
 let orbitDone = false
@@ -153,9 +146,9 @@ function drive (work: number) {
 /** The far time, 60 Hz frames, the card carries matter in orbit over where orbitKind last gave ORBIT_CARRIED. */
 export const orbitSpan = () => span
 
-// The scene's numbers for its births in orbit, as orbitBirth reads them, laid by prepareOrbits; and its law's,
-// which the sheet's class (prepareSheet) lays in its own measure: the two classes keep their law's numbers
-// apart (LAWS), and each of the functions below that reads them takes the class's first (use)
+// Births in orbit's numbers as orbitBirth reads them (prepareOrbits), and the law's, which prepareSheet lays for the
+// sheet in its own measure. The classes keep their law's numbers apart (laws): placeOrbit and placeSheet take theirs by
+// use
 let cls = 0
 let unit = 0
 let radiusPx = 0
@@ -180,10 +173,10 @@ const hole = new Float64Array(3)
 const swirl = new Float64Array(3)
 const first = new Float64Array(3)
 const across = new Float64Array(3)
-// The share of births whose orbit stays, and the longest span of one that does not, over SAMPLES births
+// Share of births whose orbit stays (stayShare); the longest span of one that does not, over SAMPLES births
 let staying = 0
 let longest = 0
-// A birth: its place from the hole and the way round, scene units, and its speed
+// A birth: place from the hole (scene units; the sheet's, hole radii), way round, speed
 const born = new Float64Array(7)
 // An orbit from a turning point: its inner and outer radius, whether it stays, which way it first goes, its
 // angular momentum, and the cumulative far time and angle over the cells between them
@@ -199,8 +192,7 @@ const GONE = -1
 const OUT = 3
 const MOMENTUM = 4
 
-// A class's law, kept while the other's is laid: n, A, light, rel, clockShare, rs, capture, madeAnew, closed,
-// staying, longest
+// A class's law, kept while the other's is laid, in keep's order
 const LAW = 14
 const laws = [new Float64Array(LAW), new Float64Array(LAW)]
 function keep () {
@@ -226,14 +218,16 @@ function use (c: number) {
   kAxis = law[13]
 }
 
-// Round a hole that spins (E13e), at nature's knobs (Pull Falloff 2, Relativity 1, Gravity 1, Frame Drag 1, Drag
-// Falloff 0), the step moves matter on Kerr's geodesic (step_kerr.ts, kerr_orbit.ts), and the sheet's in the
-// equator of the spin's part along its normal: Carter's R in the Schwarzschild radius r_s = kRs of the class's
-// unit, a = ka, half that spin (0: no spin, the law above), about the normal's way kAxis. There s, ds = (r^2 /
-// Sigma) dtau, is a body's own time in its equator, and (dr/ds)^2 = R(r) / r^4, R = P^2 - Delta (r^2 + K), P = E
-// (r^2 + a^2) - a L, Delta = r^2 - r + a^2; it turns about the axis at (a P / Delta - a E + L) / r^2; its clock
-// runs at r^2 Delta / (A E - a r L) of a far camera's, A = (r^2 + a^2)^2 - a^2 Delta (kerrClock), at Far Clock's
-// share. A birth's constants (kerrHeld) are kE, kL and kK, and kSign the way it goes round the axis
+// Round a spin at nature's knobs (Pull Falloff 2, Relativity 1, Gravity 1, Frame Drag 1, Drag Falloff 0) the step moves
+// matter on Kerr's geodesic (step_kerr.ts, kerr_orbit.ts), the sheet's in the equator of the spin's part along its
+// normal. In the class's Schwarzschild radius r_s = kRs, a = ka, half that spin (0: no spin, the law above), about the
+// normal's way kAxis:
+// - (dr/ds)^2 = R(r) / r^4, R = P^2 - Delta (r^2 + K), P = E (r^2 + a^2) - a L, Delta = r^2 - r + a^2; ds = (r^2 /
+//   Sigma) dtau, a body's own time in its equator
+// - turn about the axis: (a P / Delta - a E + L) / r^2
+// - clock against a far camera's: r^2 Delta / (A E - a r L), A = (r^2 + a^2)^2 - a^2 Delta (kerrClock), at Far Clock's
+//   share
+// - a birth's constants (kerrHeld): kE, kL, kK; kSign the way it goes round the axis
 let ka = 0
 let kRs = 1
 let kAxis = 1
@@ -242,10 +236,10 @@ let kL = 0
 let kK = 0
 let kSign = 1
 const kHeld = new Float64Array(4)
-// How far Carter's R at g stands over the birth's, which is its turning point (R 0 there): R is E^2 - 1 of g^4, g^3, kB
-// of g^2 and K of g, so the difference has g - g0 as a factor, and written so it keeps its digits. Taken as carter(g)
-// less carter(g0) it lost all of them round a planet, 10^7 r_s from its middle: two numbers of 10^28 apart by 10^12
-// (E^2 - 1 and the turn balance the pull there to a part in 10^16), and a circle read as one that never stays or ends
+// Carter's R at g less that at the birth, its turning point (R 0 there). R = (E^2 - 1) g^4 + g^3 + kB g^2 + K g +
+// const, so the difference factors by g - g0 and keeps its digits: carter(g) - carter(g0) loses them all 10^7 r_s from
+// a planet's middle (two numbers of 10^28 apart by 10^12, as E^2 - 1 and the turn balance the pull there to a part in
+// 10^16), and a circle reads as one that never stays or ends
 let kBorn = 0
 let kW = 0
 let kB = 0
@@ -260,9 +254,9 @@ function carterOver (g: number) {
   const g0 = kBorn
   return (g - g0) * (kW * (g + g0) * (g * g + g0 * g0) + g * g + g * g0 + g0 * g0 + kB * (g + g0) + kK)
 }
-// The constants of a birth r0 out in the class's plane, going round at v0 the way the class's births go. The
-// plane is round about the hole, so the way is born[]'s, whatever radius it was drawn at, or a scan's (stayShare)
-// before any: out along the plane's first direction, round the way Orbit Sense turns (sheetBorn)
+// Constants of a birth r0 out in the class's plane, going round at v0 the class's way. The plane is round about the
+// hole, so the way is born[]'s at any radius; before any birth (stayShare's scan), out along the plane's first
+// direction, round as Orbit Sense turns (sheetBorn)
 function kerrBirth (r0: number, v0: number) {
   spent++
   if (cls === 0) {
@@ -363,26 +357,24 @@ export function circularSpeed (dist: number, pull: number, light: number, relati
   return Math.sqrt(newton / Math.max(1 - share, 0.1))
 }
 
-// The speed of the circle through r in the scene's pull
 const circleAt = (r: number) => ka > 0 ? light * circleSpeed(r / kRs, 2 * ka * kPrograde) : circularSpeed(r, A * Math.pow(r, -n), light, rel)
 // Whether the class's births go round the way the spin turns (+1) or against it (-1)
 let kPrograde = 1
 
-// ---- Matter in orbit round a spin (E13e): Kerr's geodesic in space, at nature's knobs ----
-// Off the equator r keeps its law in the step's time s (ds = r^2 dlambda, Mino's lambda): (dr/ds)^2 = R / r^4,
-// so trace finds its turning points as on the sheet. u = cos theta, from the spin's axis kAxis3, swings
-// between -umax and umax by Carter's Theta, (du/dlambda)^2 = (1 - u^2) Q - u^2 (beta (1 - u^2) + L^2), beta =
-// a^2 (1 - E^2): with u = umax sin chi, chi runs on as dlambda = dchi / sqrt(C - B sin^2 chi), umax^2 = z, the
-// lesser root of beta z^2 - (Q + L^2 + beta) z + Q, C = Q + L^2 + beta - beta z and B = beta z. Round the axis
-// it turns at a P / Delta - a E + L / (1 - u^2) a lambda, and a far camera's clock runs dt / dlambda = Sigma /
-// mix(1, Sigma Delta / (A E - a r L), Far Clock), the step's (kerrClock, the s of its pieces). A birth's Q is kQ
+// ---- Matter in orbit round a spin: Kerr's geodesic in space, at nature's knobs ----
+// - Off the equator r keeps its law in the step's time s (ds = r^2 dlambda, Mino's lambda): (dr/ds)^2 = R / r^4, so
+//   trace finds its turning points as on the sheet.
+// - u = cos theta from the spin's axis kAxis3 swings between -umax and umax by Carter's Theta: (du/dlambda)^2 = (1 -
+//   u^2) Q - u^2 (beta (1 - u^2) + L^2), beta = a^2 (1 - E^2).
+// - u = umax sin chi: dlambda = dchi / sqrt(C - B sin^2 chi); umax^2 = z, the lesser root of beta z^2 - (Q + L^2 +
+//   beta) z + Q; C = Q + L^2 + beta - beta z, B = beta z.
+// - Turn about the axis, a unit of lambda: a P / Delta - a E + L / (1 - u^2).
+// - A far camera's dt / dlambda = Sigma / mix(1, Sigma Delta / (A E - a r L), Far Clock), the step's (kerrClock, the s
+//   of its pieces).
+// - kQ: a birth's Q.
 const kAxis3 = new Float64Array([0, 0, 1])
 let kQ = 0
 
-// The speed matter born in orbit at born[]'s place starts at round a spin, along its way round (orbitSpeed of
-// step_kerr.ts at nature's knobs): the speed whose constants hold Carter's R still at its birth, R'(r0) = 0, a
-// circle, or off the equator a spherical orbit, by the secant method from Kerr's circle for the spin as the
-// orbit's plane has it, to the doubles' precision (the step's four rounds, to a float's)
 function kerrSpeed () {
   spent += 8
   return kerrOrbitSpeed(born[0], born[1], born[2], born[3], born[4], born[5], kAxis3[0], kAxis3[1], kAxis3[2], 2 * ka, kRs, light)
@@ -390,12 +382,12 @@ function kerrSpeed () {
 
 const speedHeld = new Float64Array(4)
 /**
- * The speed matter born in orbit at `x`..`z` from a hole spinning at `spin` about the unit axis `ax`..`az`,
- * going round along the unit `rx`..`rz` across the radius, starts at, in the units of the place and of light
- * `light`, the hole's Schwarzschild radius `rs` (orbitSpeed of step_kerr.ts at nature's knobs, its twin): the
- * speed whose constants hold Carter's R still at the birth, R'(r) = 4 E r P - (2 r - 1)(r^2 + K) - 2 r Delta = 0,
- * which is a circle, or off the equator a spherical orbit; by the secant method from Kerr's circle for the spin
- * as the orbit's plane has it, to the doubles' precision.
+ * The speed a birth round a spin starts at: the one whose constants hold Carter's R still at the birth, R'(r) = 4 E r P
+ * - (2 r - 1)(r^2 + K) - 2 r Delta = 0, a circle, or off the equator a spherical orbit (twin: orbitSpeed of
+ * step_kerr.ts at nature's knobs, four rounds, to a float's precision). By the secant method from Kerr's circle for the
+ * spin as the orbit's plane has it, to the doubles' precision.
+ * `x`..`z` from the hole; `spin` about the unit axis `ax`..`az`; `rx`..`rz` the unit way round across the radius; `rs`
+ * the Schwarzschild radius; the speed in the units of the place and of light `light`.
  */
 export function kerrOrbitSpeed (x: number, y: number, z: number, rx: number, ry: number, rz: number, ax: number, ay: number, az: number, spin: number, rs: number, light: number) {
   const r0 = Math.hypot(x, y, z)
@@ -477,8 +469,8 @@ function radiusAt (lam: number) {
   return from + (to - from) * f
 }
 
-// Its polar motion: umax^2 (zPolar), C and B, and Mino's lambda over chi from 0 to each of POLAR cells of a
-// whole turn (the midpoint's rule, which over a whole period of a smooth integrand is exact to the doubles)
+// The birth's polar motion: zPolar (umax^2), C, B, and Mino's lambda over chi to each of POLAR cells of a whole turn
+// (midpoint's rule, exact to the doubles over a whole period of a smooth integrand)
 const POLAR = 64
 const polarLam = new Float64Array(POLAR + 1)
 let zPolar = 0
@@ -513,11 +505,10 @@ function chiAt (lam: number) {
   return (lo + f) * 2 * Math.PI / POLAR
 }
 
-// Places slot `i` of matter in orbit round a spin at its age, into kerrState (its place from the hole and its
-// speed, the scene's units): a birth of the class, every one of which stays (kerrOrbitPlaced), on its torus at an
-// even far time: its radial and polar phases even in Mino's lambda and kept at dt / dlambda of their most, and
-// its turn about the spin's axis even, which the turn of its plane about that axis (Lense-Thirring's, and the
-// rest of Kerr's) evens over the ages
+// Places slot `i` of matter in orbit round a spin at its age, into kerrState (place from the hole, speed; scene units).
+// A birth of the class, all of which stay (kerrOrbitPlaced), on its torus at an even far time: radial and polar phases
+// even in Mino's lambda, kept with chance dt / dlambda over its most; the turn about the spin's axis even, as the
+// plane's turn (Lense-Thirring's and the rest of Kerr's) evens it over the ages
 const kerrState = new Float64Array(6)
 const motion = new Float64Array(3)
 function kerrPlaced (i: number, seed: number) {
@@ -590,10 +581,9 @@ function kerrPlaced (i: number, seed: number) {
   kerrState[5] = motion[2] * light
 }
 
-// Whether matter in orbit round a spin can be placed (kerrPlaced): Orbit Drag 0, a hole that does not move, every
-// birth of its band on an orbit that stays (traced over its band's radii, lifts, scatter's ends and middle and
-// sixteen angles round it, and SAMPLES births drawn), and every orbit within the field: no farther from the hole
-// than the camera's plane or the far end, as its plane turns about the spin's axis
+// Whether kerrPlaced can place: Orbit Drag 0, a still hole, every birth of the band on a staying orbit (a grid of
+// births and SAMPLES drawn), every orbit no farther from the hole than the camera's plane or the far end, as its plane
+// turns about the spin's axis
 function * kerrOrbitPlaced (step: StepSettings): Generator<void, boolean, void> {
   if (step.fieldViscosity !== 0) return false
   if (step.holeVelX !== 0 || step.holeVelY !== 0 || step.holeVelZ !== 0) return false
@@ -625,9 +615,9 @@ function * kerrOrbitPlaced (step: StepSettings): Generator<void, boolean, void> 
   return true
 }
 
-// The far times of the birth path holds that stays, 60 Hz frames, into periods: its radial turn, its polar turn
-// and the turn of its plane about the spin's axis, 2 pi / ||Omega_phi| - Omega_theta|, each from Mino's
-// frequencies and the far clock's mean over its torus (Gamma)
+// For the staying birth in `path`, into periods (far time, 60 Hz frames): radial turn, polar turn, the turn of its
+// plane about the spin's axis, 2 pi / ||Omega_phi| - Omega_theta|, from Mino's frequencies and the far clock's mean
+// over its torus (Gamma)
 const periods = new Float64Array(3)
 function kerrPeriods (r0: number) {
   kerrPolar()
@@ -652,8 +642,8 @@ function kerrPeriods (r0: number) {
   }
   gamma /= weight
   phiR /= circle ? 1 : halfR
-  // The polar part, L / (1 - u^2) over the polar turn, chi taken through tan chi = tan psi / sqrt(1 - z), on
-  // which it is smooth however near the axis the orbit passes
+  // The polar part, L / (1 - u^2) over the polar turn, chi taken through tan chi = tan psi / sqrt(1 - z): smooth in psi
+  // however near the axis the orbit passes
   let phiT = 0
   const lamT = polarLam[POLAR]
   if (kL !== 0 && zPolar < 1) {
@@ -675,12 +665,13 @@ function kerrPeriods (r0: number) {
 }
 
 /**
- * The longest time of matter in orbit round a spin (kerrPeriods), 60 Hz frames: over SAMPLES births each one's
- * radial and polar turn where it stays and the turn of its plane about the spin's axis where nothing winds it in
- * first (Orbit Drag 0, or 1 / (2 pi Orbit Drag) turns), or how long it lasts where it does not; a circle that does
- * not stay, ROUNDING e-folds of its going off; the turn of the circle going with the spin at the band's outer
- * edge, and Orbit Drag's winding; and where some stay and some do not, the births a slot takes to come on one that
- * stays, ln SAMPLES over the share that stays of the longest that does not.
+ * Longest time of matter in orbit round a spin, far time in 60 Hz frames, the most of:
+ * - over SAMPLES births, a staying one's radial and polar turns and its plane's turn about the spin's axis
+ *   (kerrPeriods), that last cut at Orbit Drag's winding, 1 / (2 pi Orbit Drag) turns (none at 0)
+ * - one that does not stay: how long it lasts; a circle that does not stay, ROUNDING e-folds of its going off
+ * - the turn of the circle going with the spin at the band's outer edge, and Orbit Drag's winding
+ * - at Orbit Drag 0 with some staying and some not, the longest that does not times ln SAMPLES over the share that
+ *   stays: the births a slot takes to come on one that stays
  */
 function * kerrOrbitTime (viscosity: number): Generator<void, number, void> {
   const edge = Math.max(outer * radiusPx, lowest) * unit * Math.sqrt(1 + thick * thick)
@@ -735,13 +726,12 @@ function turnRate (r: number, L: number) {
   return kSign * (light / kRs) * (ka * P / delta - ka * kE + kL) / (g * g)
 }
 
-// How many times the law has been asked for a speed (radialSq) since the module was loaded: the work of placing,
-// which a frame's slice of it is counted in (orbitSpent; send in field_feedback.ts)
+// Law evaluations (radialSq's and Kerr's) since the module was loaded: the work of placing, which a frame's slice of it
+// is counted in (orbitSpent; send in field_feedback.ts)
 let spent = 0
-/** The work placing has done so far, in the law's evaluations: a count that only grows. */
 export const orbitSpent = () => spent
 
-// Its speed squared from the radius at r, on the orbit that turns at r0 with angular momentum squared L2
+// Radial speed squared at r on the orbit turning at r0 with angular momentum squared L2
 function radialSq (r: number, r0: number, L2: number) {
   spent++
   if (ka > 0) {
@@ -751,7 +741,7 @@ function radialSq (r: number, r0: number, L2: number) {
   return 2 * (potential(r0) - potential(r)) + 2 * (termPotential(r0, L2) - termPotential(r, L2)) + L2 * (1 / (r0 * r0) - 1 / (r * r))
 }
 
-// Far Clock's pace at r for a speed from the radius squared ur2 and round it ut2, in light's (ownClock)
+// Far Clock's pace at r for the radial and round speeds squared ur2, ut2, in light's (ownClock)
 function pace (r: number, ur2: number, ut2: number) {
   if (!(clockShare > 0)) return 1
   if (ka > 0) {
@@ -775,7 +765,7 @@ function circleTime (r: number) {
   return 2 * Math.PI * r / v / pace(r, 0, light > 0 ? v * v / (light * light) : 0)
 }
 
-// Draws a birth in orbit (orbitBirth) into `born` with `chance`: in space, or on the sheet (sheetDrawn)
+// Draws a birth in orbit (orbitBirth) into `born` with `chance`: in space, or on the sheet (sheetBorn)
 function drawBirth () {
   if (cls === 1) {
     const ua = chance()
@@ -789,8 +779,8 @@ function drawBirth () {
   bornFrom(ua, angle, lift, chance())
 }
 
-// A birth into `born` from the numbers it is drawn from: its place in its band `ua`, its angle, its lift in
-// [-1, 1] (in space) and its scatter `us`, each in [0, 1)
+// A birth into `born` from its draws: place in its band `ua` and scatter `us`, each in [0, 1]; angle in radians; lift
+// `height` in [-1, 1] (in space)
 function bornFrom (ua: number, angle: number, height: number, us: number) {
   if (cls === 1) {
     sheetFrom(ua, angle, us)
@@ -843,14 +833,14 @@ function trace (r0: number, v0: number) {
     out = up > down ? 1 : -1
     circle = Math.abs(up - down) <= 1e-3 * Math.abs(up + down)
   } else {
-    // Which way it first goes: out where the pull and the term pull less than the turn needs
+    // Which way it first goes: out where the pull with relativity's term is less than the turn needs
     const pulled = A * Math.pow(r0, -n) * (1 + (rel > 0 ? 3 * rel * L2 / (light * light * r0 * r0) : 0))
     const slope = L2 / (r0 * r0 * r0) - pulled
     out = slope > 0 ? 1 : -1
     circle = Math.abs(slope) <= 1e-12 * pulled
   }
   path[OUT] = out
-  // A circle: the turn's two radii are one, where it stays if its neighbours are turning points on either side
+  // A circle stays, stable, where the speed from the radius is gone on both sides
   if (circle) {
     path[LO] = r0
     path[HI] = r0
@@ -862,8 +852,8 @@ function trace (r0: number, v0: number) {
   const most = Math.abs(Math.log(end / r0))
   let before = 0
   let turn = -1
-  // Steps in the log of the radius growing from a billionth by thirds to SEARCH_STEP, then SEARCH_STEP each, so
-  // a turning point beside a circle and the band relativity's barrier leaves are both found
+  // Steps in ln r grow from a billionth by thirds to SEARCH_STEP, then stay there: a turning point beside a circle and
+  // the band relativity's barrier leaves are both found
   for (let x = 1e-9; ; x = x < SEARCH_STEP ? x * 1.3 : x + SEARCH_STEP) {
     const at = Math.min(x, most)
     if (radialSq(r0 * Math.exp(out * at), r0, L2) < 0) {
@@ -896,9 +886,9 @@ function sweep (r0: number) {
   const L2 = L * L
   const c2 = light * light
   const h = 2 * NODE_REACH / CELLS
-  // A fall from rest (Sheet Orbit 0) has no speed round to be held off 0 by, and its first nodes lie within a
-  // rounding of its start, where its speed squared reads 0: there it grows as the way fallen, so it is read off a
-  // millionth of its radius on (FROM_REST)
+  // A fall from rest (Sheet Orbit 0) has no speed round to be held off 0 by, and its first nodes lie within a rounding
+  // of its start, where speed squared reads 0: there it grows as the way fallen, so is read off a millionth of the
+  // radius on (FROM_REST)
   const near = L2 === 0 ? Math.min(FROM_REST * r0, b - a) : 0
   const gathers = near > 0 ? radialSq(r0 + path[OUT] * near, r0, 0) / near : 0
   let time = 0
@@ -924,7 +914,6 @@ function sweep (r0: number) {
     time += own / clock
     angle += turnRate(rr, L) * own
   }
-  // The whole, on the last node
   times[CELLS] = time
   angles[CELLS] = angle
 }
@@ -954,10 +943,9 @@ function along (t: number, r0: number) {
   at[2] = Math.sqrt(Math.max(radialSq(r, r0, L * L), 0))
 }
 
-// Whether the births of the class can each be placed: every orbit they can be born on keeps within the field
-// (the camera's plane and the far end, which make anew what reaches them by a turn of its plane no integral
-// gives), and at Orbit Scatter 0 every circle of the band stays, since one that does not the card leaves only
-// by its rounding
+// Whether the class's births can be placed: every orbit they can be born on keeps within the field (the camera's plane
+// and the far end make anew what reaches them by a turn of its plane no integral gives), and at Orbit Scatter 0 every
+// circle of the band stays, since the card leaves one that does not only by its rounding
 function * orbitPlaced (step: StepSettings): Generator<void, boolean, void> {
   if (step.fieldViscosity !== 0) return false
   if (step.holeVelX !== 0 || step.holeVelY !== 0 || step.holeVelZ !== 0) return false
@@ -978,9 +966,8 @@ function * orbitPlaced (step: StepSettings): Generator<void, boolean, void> {
       yield
     }
   }
-  // An orbit keeps to its plane, which leans off the swirl's equator by no more than its birth's lift does: so
-  // it reaches no farther along the line of sight than its radius times the sine of the plane's most lean from
-  // the camera's
+  // An orbit keeps its plane, which leans off the swirl's equator by no more than its birth's lift: it reaches no
+  // farther along the line of sight than its radius times the sine of the plane's most lean from the camera's
   const lean = Math.min(Math.acos(Math.min(Math.abs(swirl[2]), 1)) + Math.atan(thick), Math.PI / 2)
   const deep = reach * Math.sin(lean)
   if (!(hole[2] - deep > 0) || !(hole[2] + deep < step.farZ)) return false
@@ -988,18 +975,21 @@ function * orbitPlaced (step: StepSettings): Generator<void, boolean, void> {
 }
 
 /**
- * The longest time of the class at the numbers prepareOrbits laid, by the far camera's clock in 60 Hz frames:
- * the longest of SAMPLES births' own, each its turn between its turning points where it stays and otherwise the
- * time it lasts until a horizon takes it or Orbit Reach makes it anew (a circle that does not stay, which the
- * card leaves by its rounding, ROUNDING e-folds of its going off); the turn of the circle at its band's outer
- * edge; and the time Orbit Drag `viscosity` takes to wind it in from there, 1 / (2 pi Orbit Drag) of those turns.
+ * Longest time of the class prepareOrbits or prepareSheet laid, by the far camera's clock in 60 Hz frames, the most of:
+ * - over SAMPLES births: a staying one's turn between its turning points, else its time until a horizon takes it or
+ *   Orbit Reach makes it anew (a circle that does not stay, which the card leaves by its rounding: ROUNDING e-folds of
+ *   its going off)
+ * - the circle's turn at the band's outer edge
+ * - Orbit Drag `viscosity`'s winding in from there, 1 / (2 pi Orbit Drag) of those turns
+ * - at Orbit Drag 0 with a share under STAY_LEAST staying, ln SAMPLES / share of the longest a birth that does not stay
+ *   lasts
  */
 function * orbitTime (viscosity: number): Generator<void, number, void> {
   const edge = cls === 1 ? sheetOuter : Math.max(outer * radiusPx, lowest) * unit * Math.sqrt(1 + thick * thick)
   const turn = circleTime(edge)
   let longest = turn
-  // The longest a birth lasts that does not stay: a class of which a share under STAY_LEAST stays settles as
-  // its slots are born on one of those, ln SAMPLES / staying births each
+  // lasts: the longest of the births that do not stay. A class with under STAY_LEAST staying settles as its slots come
+  // on one that stays, ln SAMPLES / share births each
   let lasts = 0
   word = 0x7f4a7c15
   for (let k = 0; k < SAMPLES; k++) {
@@ -1011,7 +1001,8 @@ function * orbitTime (viscosity: number): Generator<void, number, void> {
     else if (path[LO] === path[HI]) {
       if (path[STAYS] === 1) own = circleTime(r0)
       else {
-        // ṙ grows as lambda (r - r0) off a circle that does not stay, lambda^2 its speed squared's curvature
+        // ṙ grows as lambda (r - r0) off a circle that does not stay, lambda^2 half the second derivative of its speed
+        // squared
         const L2 = path[MOMENTUM] * path[MOMENTUM]
         const h = 1e-3 * r0
         const curve = (radialSq(r0 + h, r0, L2) + radialSq(r0 - h, r0, L2)) / (h * h)
@@ -1030,11 +1021,11 @@ function * orbitTime (viscosity: number): Generator<void, number, void> {
   return Math.max(longest, viscosity > 0 ? turn / (2 * Math.PI * viscosity) : 0)
 }
 
-// ---- Matter on the sheet (Particles on Sheet, E13d): the same law in the main hole's equator, in its radii ----
+// ---- Matter on the sheet (Particles on Sheet): the same law in the main hole's equator, in its radii ----
 
-// A particle on the sheet that flies this many times Disc Reach from the hole is made anew (SHEET_ESCAPE in
-// step_sheet.ts): held by memory, not a look (G9), as the field's particles are a fixed number, and one flown past
-// where the sheet is drawn is one the picture loses
+// A sheet particle this many Disc Reaches from the hole is made anew (SHEET_ESCAPE in step_sheet.ts). Held by memory,
+// not a look: the field's particles are a fixed number, and one flown past where the sheet is drawn is one the picture
+// loses
 export const SHEET_ESCAPE = 1.6
 
 // The sheet's band (sheetBorn in step_birth.ts) and Sheet Orbit, in the hole's radii
@@ -1046,11 +1037,10 @@ let sheetOrbit = 1
 export const ownSheet = (i: number, share: number) => drawn(streamWord(STREAMS.sheet, i)) < share
 
 /**
- * The radius inside which the main hole's well on the sheet takes a particle, in the hole's radii (sheetWell
- * in step_sheet.ts): the photon sphere of the hole the well is drawn for, round a spin along the sheet's
- * normal the circle light runs round with it, or the sphere of no return where that lies farther out
- * (kerrSheetTaken), at the share of the hole's radius the throat
- * stands at (Well Width); a star's surface in its stead, where it stands at or above 1.
+ * Radius, in hole radii, inside which the main hole's well on the sheet takes a particle (sheetWell in step_sheet.ts):
+ * the photon sphere of the hole the well is drawn for, round a spin along the sheet's normal the prograde light circle
+ * or, where farther out, the sphere of no return (kerrSheetTaken), at the throat's share of the hole's radius (Well
+ * Width). A star's surface instead where step.sheet.star is 1 or above.
  */
 export function sheetBottom (step: StepSettings) {
   const width = step.sheet.throat / Math.max(step.holeRadius, 1e-6)
@@ -1111,9 +1101,8 @@ function sheetFrom (ua: number, angle: number, us: number) {
   born[6] = circleAt(r) * sheetOrbit * spread
 }
 
-// Whether the sheet's births can each be placed: in the plane no orbit leaves the field but past the escape,
-// which a turning point gives; at Orbit Scatter 0 and Sheet Orbit 1 every circle of the band stays (orbitPlaced
-// says why); the share that stays and the longest span of one that does not, over SAMPLES births
+// Whether the sheet's births can be placed: in the plane no orbit leaves the field but past the escape, which a turning
+// point gives; at Orbit Scatter 0 and Sheet Orbit 1 every circle of the band must stay (orbitPlaced says why)
 function * sheetPlaced (step: StepSettings): Generator<void, boolean, void> {
   if (step.fieldViscosity !== 0 || step.sheet.star >= 1) return false
   if (scatter === 0 && sheetOrbit === 1) {
@@ -1132,9 +1121,9 @@ let sheetKindWas = ORBIT_NONE
 let sheetSpanWas = 0
 
 /**
- * What the sheet's matter's past is at `step` (orbitKind for the sheet): ORBIT_NONE with none on it, ORBIT_WHOLE
- * where a law moves it that the step alone holds (`sheet` of field_laws.ts), and otherwise placed at its age or carried
- * over its span (sheetSpan). Asked as newborn go up, never by a frame that has none.
+ * orbitKind for the sheet: ORBIT_NONE with none on it, ORBIT_WHOLE under a law the step alone holds (`sheet` of
+ * field_laws.ts), else placed or carried over sheetSpan; ORBIT_PENDING where `work` ran out. Call only as newborn go
+ * up.
  */
 export function sheetKind (step: StepSettings, work = Infinity) {
   if (!(step.ride > 0) || !(step.holeRadius > 0) || !(step.gravityStrength > 0)) return ORBIT_NONE
@@ -1173,9 +1162,8 @@ function * sheetJob (step: StepSettings): Generator<void, void, void> {
 export const sheetSpan = () => sheetSpanWas
 
 /**
- * Places particle `i` of `field`, a slot of the sheet (ownSheet), at its age on its orbit in the equator, where
- * sheetKind gives ORBIT_PLACED, and writes its record's state into `out` and `bits` from `at` on, as placeOrbit
- * does: its place in the hole's radii and SHEET_SHARE, its speed in radii a 60 Hz frame.
+ * placeOrbit for a slot of the sheet (ownSheet), on its equatorial orbit where sheetKind gave ORBIT_PLACED: writes its
+ * state into `out` and `bits` from `o` on, place in hole radii with SHEET_SHARE, speed in radii a 60 Hz frame.
  */
 export function placeSheet (field: ParticleField, i: number, seed: number, out: Float32Array, bits: Uint32Array, o: number) {
   use(1)
@@ -1205,12 +1193,10 @@ export function placeSheet (field: ParticleField, i: number, seed: number, out: 
   bits[o + 10] = (field.color[i] & 0xffffff) | COLOR_KEPT
 }
 
-// The share of the class's births whose orbit stays (staying), over a grid of what a birth is drawn from, GRID
-// points of its place in its band and of its scatter each and in space LIFTS of its lift, each weighed by how
-// often a birth is drawn there: a share no sample of births would find is found. Where none stays and where
-// STAY_LEAST or more does, its births are placed (true): those that do not, held each for as long as it lasts,
-// the longest of SAMPLES births' spans (longest); those that do, drawn until one is, some 1 / staying draws.
-// Between, too few stay to draw and too many to leave out, and the card carries it (orbitTime)
+// The share of births that stay (staying; stayShare reads it over a grid of what a birth is drawn from, so finds one no
+// sample of births would). Where none stays, or STAY_LEAST or more does, the class is placed (true): a staying birth is
+// drawn until found, some 1 / staying draws; where none stays each is held as long as it lasts. Between, too few stay
+// to draw and too many to leave out: the card carries it (orbitTime)
 function * weigh (): Generator<void, boolean, void> {
   staying = yield * stayShare()
   word = 0x9e3779b9
@@ -1230,13 +1216,12 @@ function * weigh (): Generator<void, boolean, void> {
   return staying === 0 || staying >= STAY_LEAST
 }
 
-// Where none of a class's births stays, a slot holds each birth for as long as it lasts, so it is found on one
-// as often as that one is drawn times its span. Drawn whole that is a draw kept at its span's share of the
-// longest, which near a circle that does not stay, whose births hover there long, kept one draw in some
-// thirty. So the grid of stayShare is laid once with each cell's mass, how often a birth is drawn in it times
-// the span of the one at its middle (cellMass, summed up to each cell), a cell is drawn by its mass, and a birth
-// in it kept at its span's share of CELL_HEAD times the middle's: a birth that lasts longer than that is kept
-// as if it lasted that long, which only a cell a circle that does not stay runs through holds
+// Where none of a class's births stays, a slot holds each as long as it lasts, so is found on one as often as it is
+// drawn times its span. Rejecting against the longest span keeps one draw in some thirty (births near a circle that
+// does not stay hover there long), so stayShare's grid is laid once with each cell's mass, how often a birth is drawn
+// in it times the span of its middle one (cellSums, summed up to each cell): a cell is drawn by its mass, and a birth
+// in it kept at its span's share of CELL_HEAD times the middle's. A longer one is kept as if it lasted that long: only
+// a cell a circle that does not stay runs through holds one
 const CELL_COUNT = GRID * LIFTS * GRID
 const CELL_HEAD = 2
 const cellSums = [new Float64Array(CELL_COUNT), new Float64Array(CELL_COUNT)]
@@ -1270,7 +1255,7 @@ function * layCells (): Generator<void, void, void> {
   }
 }
 
-// Draws a birth that none of whose class stays holds as long as it lasts, into `born`, traced and swept
+// A birth of a class none of which stays, drawn by how long it lasts into `born`, traced and swept
 function drawHeld () {
   const sums = cellSums[cls]
   const spans = cellSpans[cls]
@@ -1329,7 +1314,7 @@ function * stayShare (): Generator<void, number, void> {
   return stays / all
 }
 
-// The chances of a birth placed or drawn: a word of its own and the card's draw from it
+// chance()'s word, stepped and read as the card's stream is
 let word = 0
 // The first word of slot `i`'s birth of the class in use for the scene's `seed`
 const placedWord = (i: number, seed: number) =>
@@ -1340,10 +1325,9 @@ function chance () {
 }
 
 /**
- * Places particle `i` of `field`, a slot of matter in orbit (ownOrbit), at its age on its orbit, as the past
- * leaves it where orbitKind gives ORBIT_PLACED (prepareOrbits first), and writes its record's state into `out`
- * and `bits` (a view of the same floats) from `at` on: place and speed share 0, kept speed and alpha, phase,
- * claim and colour, the colour, alpha and phase the scene gave it. `seed` is the scene's.
+ * Places slot `i` of matter in orbit (ownOrbit) at its age, where orbitKind gave ORBIT_PLACED (prepareOrbits first):
+ * writes its record's state into `out` and `bits` (a view of the same floats) from `o` on: place, speed share 0, speed,
+ * alpha, phase, claim 0, colour (alpha, phase and colour as the scene gave them). `seed` is the scene's.
  */
 export function placeOrbit (field: ParticleField, i: number, seed: number, out: Float32Array, bits: Uint32Array, o: number) {
   use(0)
@@ -1392,8 +1376,6 @@ export function placeOrbit (field: ParticleField, i: number, seed: number, out: 
 function aged (i: number, seed: number) {
   word = placedWord(i, seed)
   let r0 = 0
-  // A class that can stay ends on an orbit that stays: what a horizon takes or Orbit Reach makes anew is born
-  // again in its band, until it is born on one. One that cannot holds each orbit for as long as it lasts
   if (staying === 0 && cellSums[cls][CELL_COUNT - 1] > 0) {
     drawHeld()
     r0 = Math.hypot(born[0], born[1], born[2])
@@ -1424,7 +1406,6 @@ function aged (i: number, seed: number) {
       const swept = path[OUT] > 0 ? at[1] : whole - at[1]
       angle = going ? swept : 2 * whole - swept
       radial = (going ? 1 : -1) * path[OUT] * at[2]
-      // An orbit that does not close turns its long axis each pass, which over its ages is even
       if (!closed) angle += chance() * Math.PI * 2
     } else {
       along(fromInner(chance() * half), r0)
@@ -1451,21 +1432,19 @@ export type PastFrame = Pick<FieldInput,
 // The newborn's past, under the step's numbers of this frame (advance's stage laySheetAndPast in scene.ts): how
 // it is carried, told the frame; `held` keeps the work its classes spent. Allocates nothing
 export function layNewbornPast (settings: StepSettings, spawn: SpawnSettings, frame: PastFrame, held: { kindSpent: number }) {
-  // How long the step carries newborn through their past before they are first stepped or shown, under the
-  // numbers gathered above: the renderer does it whenever newborn go up, a frame with no time in it too. Where
-  // every newborn falls from rest toward one hole, the main thread carries them through it by the fall itself
-  // as they go up (newborn_fall.ts), and under Orbital Force with no flight it places them in the stream's
-  // state (newborn_swirl.ts): the card runs none of it. Where no meridian plane holds there (a spin's axis or
-  // the swirl's off the line of flight) the card runs the stream's state in passes, whose steps the far end's
-  // births give as the newborn go up (fieldRedrawn)
+  // How long newborn are carried through their past before first stepped or shown; run whenever newborn go up, on a
+  // frame with no time too. Where every newborn falls from rest toward one hole the main thread carries each by the
+  // fall itself (newborn_fall.ts), and under Orbital Force with no flight places it in the stream's state
+  // (newborn_swirl.ts): the card runs none of it. Where no meridian plane holds there (a spin's axis or the swirl's off
+  // the line of flight) the card runs the stream's state in passes, their steps given by the far end's births as
+  // newborn go up (fieldRedrawn)
   const pastSteps = settleSteps(settings, spawn)
   const fell = fallCarries(settings, spawn, pastSteps)
   const stream = fell ? STREAM_NONE : streamKind(settings, spawn)
   const placed = fell || stream === STREAM_PLACED
-  // Matter in orbit and on the sheet each ask a past of their own (orbit_age.ts), worked out only as newborn go
-  // up: placed at their age on the main thread, carried by the card over their own span, or the field's whole
-  // past, the falls. The field's past is the longest its classes ask. A frame of the past (settle) works them
-  // out for its budget of work, one class at a time, and the newborn wait until both are (fieldPending)
+  // Matter in orbit and on the sheet each ask their own past, worked out only as newborn go up; the field's past is the
+  // longest its classes ask. A frame of the past (settle) works them out within its budget of work, one class at a
+  // time, and newborn wait for both (fieldPending)
   const newborn = frame.fieldBorn < frame.fieldCount
   const spentBefore = orbitSpent()
   const orbit = newborn ? orbitKind(settings, frame.fieldWork) : ORBIT_NONE

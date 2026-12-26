@@ -1,23 +1,13 @@
-// Погружение: a showcase of the 3D scene, one unbroken descent from hyperspace into the shadow. The camera
-// never stands still: it comes out of a jump along the flight, steps off the axis to see the flight as a
-// column round the hole, rises over the disc that column winds into, flies past the spinning hole through
-// the plane of its disc, circles a cloud of stars on tilted orbits, watches two holes merge, and dives into
-// an accretion disc seen as light sees it until the shadow takes the frame.
-//
-// Colour comes from the physics: the flight's Doppler blue ahead and red at the edges, hydrogen red and
-// oxygen teal in the nebula, a gold disc with a cyan fall, the traced disc's approaching side blue-white and
-// its receding side red. A slow throb of bloom runs under the whole film.
-//
-// The paths no ease draws are functions (drive, 60 keys a second): the roll of the jump (841 keys), the
-// fly-by (4 values, 3 364) and the dive (4 values, 3 364); with about 130 eased moves and setups between
-// shots and the bloom's 72 beats (144 keys) the film is about 7 800 parameter changes over 145 seconds.
+// Погружение: a showcase of the 3D scene, one unbroken descent from hyperspace into the shadow. Colour comes from the
+// physics: the flight's Doppler shift, hydrogen red and oxygen teal in the nebula, the traced disc's approaching side
+// blue-white and its receding side red. The paths no ease draws are functions (drive).
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/immersion/immersion.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/immersion/immersion.js films/immersion/out/immersion.mp4
 /* global film, set, to, drive, wait, shot, caption, meanwhile, fire, slow, at, now */
 film({
   size: '1080p', fps: 60, seed: 2026, warmup: 3,
   settings: {
-    // 3D from the first frame, looking straight along the flight
+    // Looking straight along the flight
     cameraYaw: 0, cameraPitch: 0, cameraFloat: 0.4, cameraBank: 0.18,
     // The jump: a dense, fast flight tinted by its Doppler shift
     numParticles: 60000, baseSpeed: 1.778, trailIntensity: 0.1, baseBrightness: 1.6,
@@ -29,7 +19,7 @@ film({
       { r: 255, g: 196, b: 120, percent: 25 },
       { r: 255, g: 130, b: 80, percent: 15 }
     ],
-    // The sky: hydrogen red and oxygen teal over bright stars
+    // The sky, the hole and the bloom
     starsBrightness: 2, nebula: 0.6, nebulaSize: 25,
     nebulaHydrogen: '#b3202a', nebulaOxygen: '#127a7a', nebulaStarlight: '#ffcf8a',
     blackHoleSize: 7, ringBrightness: 2, ringGlow: 1,
@@ -47,12 +37,12 @@ film({
 
 const smooth = u => u * u * (3 - 2 * u)
 const DEGREE = 180 / Math.PI
-// How far the camera circles from the hole, in its radii: half the frame's long side over the shadow's
-// radius (knobs.md section 11)
+// The camera's distance from the hole, in its radii: half the frame's long side over the shadow's radius
+// (knobs/three-d.md)
 const away = size => 960 / (size / 100 * 1080)
 
-// The field as a disc (films.md, section 16, "circle in a disc"): inertia keeps the orbits, the swirl
-// lays them in the plane across the flight
+// The field as a disc (craft/field.md, "circle in a disc"): inertia keeps the orbits, the swirl lays them in the plane
+// across the flight
 const DISC_LOOK = {
   gravityInertia: 0.95, baseSpeed: 0.018, gravityStrength: 6, gravityReach: 12, orbitalStrength: 80,
   trailIntensity: 0.08
@@ -69,16 +59,13 @@ const through = change => {
 set({ fade: 1 })
 
 shot('прыжок', () => {
-  // The flight at 60 rushes out of the hole's place, blue ahead and red at the edges, and slows out of
-  // the jump while the camera sways through two barrel rolls
   meanwhile(() => { to({ fade: 0 }, 2) })
   meanwhile(() => { wait(7); to({ baseSpeed: 0.148 }, 7, 'out') })
   drive({ cameraRoll: s => 45 * Math.sin(2 * Math.PI * s / 7) }, 14)
 })
 
 shot('колонна', () => {
-  // Off the axis the flight is a column streaming past the hole; gravity takes it and starts to wind it
-  // into a disc, and the gold ring lights round the shadow
+  // Off the axis the flight is a column streaming past the hole, and DISC_LOOK's gravity winds it into a disc
   meanwhile(() => { wait(6); to(DISC_LOOK, 4) })
   meanwhile(() => { wait(8); to({ flowA: 1.6 }, 4) })
   to({ cameraYaw: 75, cameraPitch: 12 }, 7)
@@ -86,9 +73,7 @@ shot('колонна', () => {
 })
 
 shot('диск', () => {
-  // A flash at the hole, and the fall and the outflow join the ring. The camera climbs over the disc,
-  // then drops almost into its plane, where the near side crosses the shadow and the lens lifts the far
-  // side over it
+  // Almost in the disc's plane its near side crosses the shadow and the lens lifts the far side over it
   set({ lightPower: 0, echoPower: 0 })
   blast()
   meanwhile(() => { to({ flowB: 1.4, flowC: 1.8 }, 3) })
@@ -98,9 +83,8 @@ shot('диск', () => {
 })
 
 shot('пролёт', () => {
-  // The hole spins up and drags its disc round; the camera lines up on the axis and flies past the
-  // shadow 3.2 radii to its side, its head turned to hold the hole and banking into the turn, until it
-  // hangs just before the disc's plane, the ring of matter edge on beside it
+  // Past the shadow, the head turned to hold the hole, the camera banking into the turn, to hang just before the disc's
+  // plane, the ring of matter edge on beside it
   meanwhile(() => { to({ blackHoleSpin: 0.95, spinTilt: 25, frameDrag: 5, ringDoppler: 0.85 }, 4) })
   to({ cameraYaw: 0, cameraPitch: 0 }, 4)
   const AWAY = away(7)
@@ -125,8 +109,7 @@ through(() => {
 })
 
 shot('орбиты', () => {
-  // Stars swing past the hole on tilted ellipses, each in a plane of its own, and the spin turns those
-  // planes; the camera circles the cloud in one long move
+  // Each star's ellipse lies in a plane of its own, and the spin turns those planes
   to({ cameraYaw: -40, cameraPitch: 25 }, 7)
   to({ cameraYaw: 40, cameraPitch: 45, cameraMoveIn: 3 }, 7)
   to({ cameraYaw: 110, cameraPitch: 20, cameraMoveIn: 1 }, 6)
@@ -139,7 +122,7 @@ through(() => {
     companionWaves: 2.5, gridSky: 0.3, gridColor: '#3d7bff', nebula: 0.9, starsBrightness: 2.4,
     ringBrightness: 2.5, ringGlow: 1.2,
     cameraYaw: 25, cameraPitch: 15, cameraMoveIn: 0,
-    // A ring of matter round each hole: gold round the main one, cyan round the second
+    // A ring round each hole: gold round the main one, cyan round the second
     flowA: 1.6, flowACount: 2500, flowAFrom: 2.4, flowATo: 2.4, flowASpread: 0.9, flowASwirl: 1.4,
     flowALife: 8, flowAPair: -1,
     flowB: 1.6, flowBCount: 2500, flowBFrom: 2.4, flowBTo: 2.4, flowBSpread: 0.9, flowBSwirl: 1.4,
@@ -148,9 +131,7 @@ through(() => {
 })
 
 shot('слияние', () => {
-  // Two holes on a tilted orbit close in, faster with every turn, passing one before the other; their
-  // rings go out as they touch, the merged hole rings in slow motion and the camera pulls back from the
-  // wave crossing the lensed grid
+  // The rings go out as the holes touch; the camera pulls back from the wave crossing the lensed grid
   meanwhile(() => { to({ cameraYaw: -30, cameraPitch: 5 }, 16) })
   meanwhile(() => { wait(13.5); to({ flowA: 0, flowB: 0 }, 2) })
   to({ companionDistance: 0 }, 16, 'in')
@@ -160,8 +141,7 @@ shot('слияние', () => {
 })
 
 through(() => {
-  // An accretion disc as light sees it (the guide's recipe "A disc as light sees it"), 10 degrees above
-  // its plane, its Doppler sides blue-white and red
+  // The film guide's recipe "A disc as light sees it", from 10 degrees above the disc's plane
   set({
     companionSize: 0, gridSky: 0, nebula: 0.35, starsBrightness: 1.6, blackHoleSize: 10, ringBrightness: 1.5,
     flowTrace: 1, flowTraceTint: 1, ringColorApproaching: '#bfe6ff', ringColorReceding: '#ff5a1f',
@@ -172,8 +152,6 @@ through(() => {
 })
 
 shot('погружение', () => {
-  // The camera comes up to the disc, then falls: faster and faster, rolling, until the shadow fills the
-  // frame
   to({ cameraMoveIn: 0 }, 4)
   const NEAR = away(10) - 0.7
   meanwhile(() => { wait(12); to({ fade: 1 }, 2) })
@@ -189,7 +167,7 @@ shot('титр', () => {
   wait(4.5)
 })
 
-// A slow throb of bloom under the whole film, one beat every two seconds
+// A slow throb of bloom under the whole film
 const END = now()
 at(0, () => {
   while (now() + 2 <= END) {

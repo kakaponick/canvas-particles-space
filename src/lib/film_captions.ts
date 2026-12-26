@@ -1,13 +1,11 @@
-// Captions of a film, drawn over a finished frame on a 2D canvas: lines of text at a place on the frame,
-// or a label with a line pointing at the black hole's shadow or its Einstein ring, wherever the camera
-// has put them. The text is what popular science is written in: raised and lowered parts, stressed terms,
-// numbers read from the film as it plays, Greek and mathematics, words that arrive one at a time.
+// A film's captions, drawn on a 2D canvas over a finished frame: text at a place on the frame, or a label with a line
+// to the black hole's shadow or Einstein ring, wherever the camera has put them. Raised and lowered parts, stressed
+// terms, numbers read from the film as it plays, Greek and mathematics, words arriving one at a time.
 import { TITLE_FONTS } from './title_sprite'
 import type { CompositeSettings } from './particle_renderer'
 import { shadowScaleAt } from './kerr_shadow'
 import { MIN_CONTRAST, PLATE_CONTRAST, captionAlpha, captionValue, type FilmCaption, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint } from './film'
 
-// What captions need of the frame: where the black hole and the camera stand, for a caption that points
 export type CaptionFrame = Pick<CompositeSettings, 'letterbox' | 'cameraZoom' | 'holeX' | 'holeY' | 'horizon' | 'einstein' |
   'companionRadius' | 'companionX' | 'companionY' | 'shakeX' | 'shakeY' | 'zoomX' | 'zoomY' | 'shadowShape' | 'spinAxis'>
 import { captionLetters, writeNumber, type CaptionRun } from './caption_text'
@@ -16,38 +14,34 @@ import { MARK_POINTS, MARK_ROW_LIGHT, MARK_ROW_STRAIGHT, lightPoint, markPoint, 
 import { PLATFORMS, zonesOnFrame, type PlatformName, type PlatformZone } from './platform_zones'
 
 const LINE_HEIGHT = 1.3
-// Shares of the frame's short side: room kept from the frame's edges, and how far a label stands from
-// what it points at
+// Shares of the frame's short side
 const SAFE_MARGIN = 0.06
 const LABEL_REACH = 0.09
-// Gap between a pointer line and the letters it leads to, in letter heights
+// Between a pointer line and its letters, in letter heights
 const LABEL_GAP = 0.5
-// A raised or lowered part: its letters as a share of the line's, and how far it leaves the line, in the
-// line's letter heights
+// Raised and lowered parts: their size as a share of the line's, their shift in the line's letter heights
 const SCRIPT_SIZE = 0.62
 const RAISED = -0.34
 const LOWERED = 0.2
-// The faces behind the one a caption asks for: text with Greek, mathematics, the signs of the sky. They are
-// bundled, so a letter the caption's own face lacks is the same letter on every machine
+// Fallback faces (text with Greek, mathematics, astronomical signs), bundled so a letter the caption's face lacks is
+// the same on every machine
 const BEHIND = '"Noto Sans", "Noto Sans Math", "Noto Sans Symbols", system-ui, sans-serif'
 
-// What crowds the words of a film, found as its frames are drawn: two captions on one another, a stroke of a
-// shape through a caption, a platform's interface over one, or a picture too bright under one to read it.
-// The film's shapes hand over the strokes of each frame (drawGraphics), the captions check their blocks
-// against them, against each other and against the platforms' places, and measure the light under them a
-// few times a second (CONTRAST_RATE); each meeting is kept once with the first and last second it was seen
-// at, a faint caption with the worst it read at, for the preview, the render and the review to print
+// What crowds a film's words, found as frames are drawn and printed by preview, render and review: captions on one
+// another, a shape's stroke through one, a platform's interface over one, a picture too bright under one. drawGraphics
+// hands over each frame's strokes; the light is measured CONTRAST_RATE times a second; each meeting is kept once with
+// its first and last second, a faint caption also with its worst contrast.
 export interface FrameCrowd {
   strokes: { graphic: number, what: string, points: (readonly [number, number])[] }[]
   found: Map<string, { what: string, from: number, to: number }>
   faint: Map<number, { name: string, worst: number, cure: string, from: number, to: number }>
-  // The last slot of CONTRAST_RATE each caption's light was measured in
+  // By caption index: the CONTRAST_RATE slot its light was last measured in
   measured: Map<number, number>
 }
 
 export const createCrowd = (): FrameCrowd => ({ strokes: [], found: new Map(), faint: new Map(), measured: new Map() })
 
-// What was found, one to a line, its seconds moved on by `shift`: a reel's clip tells them in the reel's seconds
+// `shift`, seconds, turns a reel clip's times into the reel's
 export function crowdNotes (crowd: FrameCrowd, shift = 0): string[] {
   const moved = (second: number) => Number((second + shift).toFixed(2))
   const when = (from: number, to: number) => from === to ? `at ${moved(from)}` : `${moved(from)}-${moved(to)}`
@@ -58,19 +52,18 @@ export function crowdNotes (crowd: FrameCrowd, shift = 0): string[] {
   ]
 }
 
-// The darkest an automatic plate gets (the contrasts it answers to are MIN_CONTRAST and PLATE_CONTRAST in
-// film.ts), and how many times a second of the film the light is measured for the note alone
+// An automatic plate's darkest share. CONTRAST_RATE: measurements a second of film for the faint note alone; an auto
+// plate measures every frame
 const MAX_AUTO_PLATE = 0.85
 const CONTRAST_RATE = 4
-// The share of the picture under the words, brightest first, the plate answers to: the brightest tenth
+// The plate answers to this share of the picture under the words, the brightest
 const BRIGHT_SHARE = 0.1
-// The picture is measured on a copy this many cells wide, its height in proportion: a cell of 17 px of a 1080
-// px frame averages out the stars and keeps a lit line of the sheet
+// Width in cells of the copy the light is measured on, height in proportion: a 17 px cell of a 1080 px frame averages
+// out the stars and keeps a lit line of the sheet
 const LIGHT_COLUMNS = 64
 
-// The light of each cell of the frame as the eye weighs it (relative luminance, linear), measured on a small
-// copy made on the graphics card and read from a canvas of its own: the frame's own canvas is never read
-// back, so it stays on the card
+// Each cell's relative luminance, linear. The frame is copied small on the graphics card and read back through a second
+// canvas: the frame's own canvas is never read back, so it stays on the card
 interface FrameLight { cells: Float32Array, columns: number, rows: number, width: number, height: number }
 let lightCopy: HTMLCanvasElement | null = null
 let lightRead: HTMLCanvasElement | null = null
@@ -81,14 +74,14 @@ const LINEAR = Float32Array.from({ length: 256 }, (_, value) => {
 const luminance = (red: number, green: number, blue: number) => 0.2126 * LINEAR[red] + 0.7152 * LINEAR[green] + 0.0722 * LINEAR[blue]
 const colorLight = (color: string) => luminance(parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16))
 
-// The rounded block last drawn (fillRounded), kept since a plate stands for seconds
+// fillRounded's last block, kept: a plate stands for seconds
 let rounded: HTMLCanvasElement | null = null
 let roundedAs = ''
 
 /**
- * Fills a rounded block in the canvas's fill colour, a plain one, by way of a small canvas the processor draws. Its path filled on the
- * film's own canvas left a line a pixel wide, a fifth to a quarter darker, round everything drawn since the picture, on
- * the driver a pod draws by (an RTX A4000 under Vulkan).
+ * Fills a rounded block in the canvas's fill colour (a plain one) through a small CPU-drawn canvas: a path filled on
+ * the film's own canvas leaves a line a pixel wide, a fifth to a quarter darker, round everything drawn since the
+ * picture (a pod's RTX A4000 under Vulkan).
  */
 export function fillRounded (ctx: CanvasRenderingContext2D, left: number, top: number, width: number, height: number, radius: number) {
   const x = Math.floor(left)
@@ -96,7 +89,7 @@ export function fillRounded (ctx: CanvasRenderingContext2D, left: number, top: n
   const as = [left - x, top - y, width, height, radius, ctx.fillStyle].join(' ')
   rounded ??= document.createElement('canvas')
   if (as !== roundedAs) {
-    // A size given anew clears the canvas; a pixel is left round the block for its soft edge
+    // Setting a size clears the canvas; the spare pixel round the block holds its soft edge
     rounded.width = Math.ceil(width) + 3
     rounded.height = Math.ceil(height) + 3
     const block = rounded.getContext('2d', { willReadFrequently: true })
@@ -110,7 +103,6 @@ export function fillRounded (ctx: CanvasRenderingContext2D, left: number, top: n
   ctx.drawImage(rounded, x - 1, y - 1)
 }
 
-// The grid of the last frame measured, its cells kept for the next frame of the same shape
 let measured: FrameLight | null = null
 const sizeTo = (canvas: HTMLCanvasElement, width: number, height: number) => {
   if (canvas.width !== width) canvas.width = width
@@ -144,7 +136,6 @@ function measureLight (ctx: CanvasRenderingContext2D): FrameLight | null {
   return measured
 }
 
-// The light of the brightest tenth of the picture under a block of the frame
 const under = new Float32Array(LIGHT_COLUMNS * LIGHT_COLUMNS * 4)
 function brightUnder (light: FrameLight, block: Block) {
   const left = Math.max(0, Math.floor(block.left / light.width * light.columns))
@@ -160,8 +151,8 @@ function brightUnder (light: FrameLight, block: Block) {
   return sorted[Math.min(count - 1, Math.floor(count * (1 - BRIGHT_SHARE)))]
 }
 
-// A dark plate of share `plate` laid over the picture darkens its colour by that share, and its light as the
-// colour's 2.2th power (sRGB's curve, near enough)
+// A black plate of opacity `plate` scales the encoded colour by 1 - plate, so linear light by its 2.2th power (sRGB's
+// curve, near enough)
 const platedLight = (light: number, plate: number) => light * (1 - plate) ** 2.2
 const contrastOf = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 
@@ -173,8 +164,6 @@ function autoPlate (text: number, bright: number) {
   return Math.min(MAX_AUTO_PLATE, 1 - (most / bright) ** (1 / 2.2))
 }
 
-// What would make a faint caption read: dark words are not helped by a dark plate, an automatic plate at its
-// darkest has nothing more to give, and any other caption is helped by one
 const FAINT_CURES = {
   dark: 'a dark plate cannot help dark words; lighter words, or a darker place',
   darkest: 'its plate is at its darkest; a darker place',
@@ -195,12 +184,10 @@ function noteFaint (crowd: FrameCrowd, index: number, name: string, contrast: nu
   }
 }
 
-// A share of a letter's height the blocks may touch by before they count as on one another: the room a
-// descender or an accent takes outside its line
+// Overlap allowed, as a share of letter height: a descender's or an accent's room outside its line
 const CROWD_SLACK = 0.15
 
-// The places of a film's platforms on its frame (zonesOnFrame), worked out again only when the platforms or the
-// frame's shape change, so the frames of a film read the same list
+// zonesOnFrame, cached by the list's identity and the frame's size; NO_PLATFORMS is one array for that
 const NO_PLATFORMS: readonly PlatformName[] = []
 const zoneCache: { platforms: readonly PlatformName[] | null, width: number, height: number, zones: { platform: string, zone: PlatformZone }[] } =
   { platforms: null, width: 0, height: 0, zones: [] }
@@ -223,11 +210,10 @@ function noteCrowd (crowd: FrameCrowd, key: string, what: string, time: number) 
 
 interface Block { left: number, top: number, right: number, bottom: number }
 
-// Whether a segment passes through a block: an end inside it, or a crossing of one of its sides
 function crosses (block: Block, [ax, ay]: readonly [number, number], [bx, by]: readonly [number, number]) {
   const inside = (x: number, y: number) => x > block.left && x < block.right && y > block.top && y < block.bottom
   if (inside(ax, ay) || inside(bx, by)) return true
-  // Clipped against the block's four sides, the segment keeps a stretch inside it (Liang-Barsky)
+  // Liang-Barsky
   let enter = 0
   let leave = 1
   const dx = bx - ax
@@ -245,18 +231,18 @@ function crosses (block: Block, [ax, ay]: readonly [number, number], [bx, by]: r
   return true
 }
 
-// A subtitle is named by its second, since the film did not write it among its captions
+// A subtitle is named by its second: the film's own captions[] does not list it
 const captionName = (index: number, caption: FilmCaption) =>
   `${caption.subtitle ? `the subtitle at ${Number(caption.from.toFixed(2))} s` : `captions[${index}]`} "${caption.text.replace(/\n/g, ' ').slice(0, 32)}"`
 
 function captionFont (caption: FilmCaption, size: number) {
-  // The bundled faces have no italic of their own, so the browser leans the upright one
+  // No italic is bundled: the browser leans the upright face
   const style = `${caption.italic ? 'italic ' : ''}${caption.weight} ${size}px`
   if (caption.font === 'system') return `${style} system-ui, sans-serif`
   return caption.font === 'noto' ? `${style} ${BEHIND}` : `${style} "${TITLE_FONTS[caption.font].family}", ${BEHIND}`
 }
 
-// Where the composite pass put a black hole on the frame, and how long one of its radii is there
+// Where the composite pass put a black hole, and its radius there, video pixels
 export function holeOnFrame (composite: CaptionFrame, pixel: number, second: boolean) {
   const zoom = composite.cameraZoom
   const sceneX = second ? composite.companionX : composite.holeX
@@ -269,10 +255,10 @@ export function holeOnFrame (composite: CaptionFrame, pixel: number, second: boo
 }
 
 /**
- * A place of a caption or a shape on a frame `width` by `height` video pixels: where it is, and how long
- * its unit is there (the hole's radius, or the frame's short side). Null for a place at a second black hole
- * while there is none, unless `orMain` puts it at the main one instead, and for a place on the space sheet
- * (`sheet`, as the scene last laid it) while there is no sheet or the point is behind its camera.
+ * A caption's or shape's place on a frame `width` by `height` video pixels, and its unit's length there: the frame's
+ * short side at a frame place, a metre at a metres place, else the hole's radius. Null at the second black hole while
+ * there is none (`orMain`: the main one instead), and on the sheet (`sheet`, as the scene last laid it) with no sheet,
+ * behind its camera, or on a Sheet Marks line not drawn.
  */
 export function placeOnFrame (
   place: FilmPlace, read: (value: FilmNumber) => number, composite: CaptionFrame, pixel: number, width: number, height: number, orMain = false,
@@ -282,13 +268,11 @@ export function placeOnFrame (
     const share = Math.min(Math.max(read(place.share), 0), 1)
     const from = share < 1 ? placeOnFrame(place.from, read, composite, pixel, width, height, orMain, sheet, marks) : null
     const to = share > 0 ? placeOnFrame(place.to, read, composite, pixel, width, height, orMain, sheet, marks) : null
-    // An end that is not there (a sheet not laid) leaves the place at the other
     if (!from || !to) return from ?? to
     return { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share, unit: from.unit + (to.unit - from.unit) * share }
   }
   const point = pointOnFrame(place, read, composite, pixel, width, height, orMain, sheet, marks)
   if (!point || !place.shift) return point
-  // A drawing standing at the point: moved on the frame in the point's own unit, y up
   return { x: point.x + read(place.shift[0]) * point.unit, y: point.y - read(place.shift[1]) * point.unit, unit: point.unit }
 }
 
@@ -298,7 +282,7 @@ function pointOnFrame (
 ): { x: number, y: number, unit: number } | null {
   if (place.anchor === 'frame') return { x: read(place.x) * width, y: read(place.y) * height, unit: Math.min(width, height) }
   if (place.anchor === 'metres') {
-    // Metres at the frame's size as the tracks left it, from a point of the frame, which the camera does not carry
+    // Metres from a point of the frame, 10^frameMetres of them across its short side; the camera does not move them
     const [fromX, fromY] = place.origin ?? [0.5, 0.5]
     const unit = Math.min(width, height) * Math.pow(10, -read('frameMetres'))
     return { x: fromX * width + read(place.x) * unit, y: fromY * height - read(place.y) * unit, unit }
@@ -322,8 +306,8 @@ function pointOnFrame (
   return { x: hole.x + read(place.x) * hole.radius, y: hole.y - read(place.y) * hole.radius, unit: hole.radius }
 }
 
-// A place on the sheet, or along one of Sheet Marks' lines as the scene last laid them, before the scene
-// camera's zoom and shake; null while that line is not drawn
+// A place on the sheet or along one of Sheet Marks' lines as last laid, before the scene camera's zoom and shake; null
+// while that line is not drawn
 const along = new Float64Array(2)
 function markOrSheetPoint (anchor: 'sheet' | 'light' | 'straight' | 'axis', x: number, y: number, sheet: GridSettings, marks: SheetMarks | null) {
   if (anchor === 'sheet') return sheetPoint(sheet, x, y)
@@ -335,21 +319,18 @@ function markOrSheetPoint (anchor: 'sheet' | 'light' | 'straight' | 'axis', x: n
   }
   if (anchor === 'light' && !marks.lit) return null
   if (anchor === 'straight' && !(marks.straightTime > 0)) return null
-  // A share of the lensed path is one of the light's time, whose points crowd where it bends (lightPoint); the
+  // On the lensed path `x` is a share of the light's time, and its points crowd where it bends (lightPoint); the
   // straight path's are even
   if (anchor === 'light') markPoint(marks.table, MARK_ROW_LIGHT, lightPoint(marks, x) / (MARK_POINTS - 1), along)
   else markPoint(marks.table, MARK_ROW_STRAIGHT, x, along)
-  // The marks' plane runs along its second direction, a sheet place's y against it
+  // The marks' second direction runs against a sheet place's y
   return sheetPoint(sheet, along[0], -along[1])
 }
 
-// The plain text face at a size: a plot's labels and numbers
+// A plot's labels and numbers
 export const plainFont = (size: number) => `500 ${size}px ${BEHIND}`
 
-/**
- * One line of words with raised and lowered parts, in the plain text face, its middle at `y`. `align` says
- * which of its ends, or its middle, stands at `x`.
- */
+/** `y` is the line's middle; `align` says which of its ends, or its middle, stands at `x` */
 export function drawMarked (
   ctx: CanvasRenderingContext2D, line: CaptionRun[], x: number, y: number, size: number, color: string, accent: string, align: 'left' | 'center' | 'right'
 ) {
@@ -370,32 +351,31 @@ export function drawMarked (
   })
 }
 
-// A stretch of a line drawn in one go: a word, or the part of a word that is raised, lowered or stressed
+// Drawn in one go: a word, or its raised, lowered or stressed part
 interface Piece {
   text: string
   shift: CaptionRun['shift']
   accent: boolean
-  // From the line's left edge, and how wide it is
+  // `x` is from the line's left edge
   x: number
   width: number
-  // Its place in the caption's order of words and letters, for words that arrive one at a time or are said
+  // Place in the caption's order of words and letters, for reveal and `spoken`
   word: number
   letter: number
   letters: number
-  // The stressed term it belongs to, in the order they are written; -1 when it is not stressed
+  // Its stressed term's index in written order; -1 when not stressed
   term: number
 }
 
 interface Line {
   pieces: Piece[]
   width: number
-  // The whole line as one string when nothing in it is raised, lowered or stressed
+  // The whole line, null if any part is raised, lowered or stressed
   plain: string | null
-  // The line of the caption as written it was broken from
+  // Index of the written line it was broken from
   row: number
 }
 
-// A caption as it fits the frame, kept from one frame to the next while its words and its room stay the same
 interface Fit {
   key: string
   size: number
@@ -412,14 +392,13 @@ const fitted = new WeakMap<FilmCaption, Fit>()
 const isPlain = (word: Fragment[]) => word.every(part => part.shift === 0 && !part.accent)
 const wordText = (word: Fragment[]) => word.map(part => part.text).join('')
 
-// Breaks a line that is wider than the room at its spaces. Letters shrink only when a single word is
-// still too wide, so the words never leave the frame whatever was written. A subtitle's lines are the plan's
-// (planSubtitles cut them to its lines and the SRT's rules) and never break again: drawn on a narrower frame
-// than they were cut for (the page's own scene in a narrow window) or in letters wider than the plan counted,
-// its letters shrink instead, so it never grows a third line. `read` gives a run's words
+// Breaks an over-wide line at its spaces; letters shrink only when a single word is still too wide. A subtitle's lines
+// are planSubtitles' (cut to its lines and the SRT's rules) and never break again, so it never grows a third line: on a
+// narrower frame than cut for (the page's own scene in a narrow window), or in letters wider than the plan counted, its
+// letters shrink.
 function layOut (ctx: CanvasRenderingContext2D, caption: FilmCaption, size: number, room: number, read: (run: CaptionRun) => string) {
-  // Each line as words, a word as the parts it is drawn from; a stressed term is a stretch of stressed runs,
-  // counted as stressedTerms in film.ts counts them
+  // Words as their drawn parts. A stressed term is a stretch of stressed runs, counted as film.ts's stressedTerms
+  // counts them
   let terms = -1
   const source = caption.lines.map(line => {
     const words: Fragment[][] = [[]]
@@ -449,7 +428,7 @@ function layOut (ctx: CanvasRenderingContext2D, caption: FilmCaption, size: numb
     }
     const space = measure(' ', 0)
     const widthOf = (parts: Fragment[]) => parts.reduce((sum, part) => sum + measure(part.text, part.shift), 0)
-    // Plain words are measured as the one string they are drawn as; a line with marks is the sum of its parts
+    // A plain line is drawn as one string, so it is measured as one
     const lineWidth = (line: Fragment[][]) => line.every(isPlain)
       ? measure(line.map(wordText).join(' '), 0)
       : line.reduce((sum, parts) => sum + widthOf(parts), 0) + space * (line.length - 1)
@@ -483,7 +462,7 @@ function layOut (ctx: CanvasRenderingContext2D, caption: FilmCaption, size: numb
           letters += count
         }
         x += space
-        // Two spaces in a row leave an empty word, which is no word to arrive or be said
+        // A double space leaves an empty word, not one to arrive or be said
         if (parts.length > 0) words++
       }
       const plain = line.every(isPlain) ? line.map(wordText).join(' ') : null
@@ -500,7 +479,6 @@ function layOut (ctx: CanvasRenderingContext2D, caption: FilmCaption, size: numb
 const steady = new WeakMap<FilmCaption, { room: number, width: number }>()
 
 function fitCaption (ctx: CanvasRenderingContext2D, plan: FilmPlan, caption: FilmCaption, time: number, size: number, room: number, frame: CaptionFrame): Fit {
-  // The words as they read at this second: a live number is written out
   const live = caption.lines.some(line => line.some(run => run.value))
   const write = (run: CaptionRun, value: number) => run.value ? writeNumber(value, run.value.digits, run.value.comma) : run.text
   const read = (run: CaptionRun) => run.value ? write(run, captionValue(plan, caption, run.value.key, time, frame)) : run.text
@@ -512,7 +490,6 @@ function fitCaption (ctx: CanvasRenderingContext2D, plan: FilmPlan, caption: Fil
   if (live) {
     let widest = steady.get(caption)
     if (!widest || widest.room !== room) {
-      // Each number written the longest way it will be: at the keys of its own track, or of the scene's
       const longest = (run: CaptionRun) => {
         if (!run.value) return run.text
         const name = run.value.key
@@ -529,7 +506,7 @@ function fitCaption (ctx: CanvasRenderingContext2D, plan: FilmPlan, caption: Fil
   return result
 }
 
-// Faces a film's captions need, loaded before the first frame so no frame is drawn in a fallback face
+// Loaded before the first frame, or it is drawn in a fallback face
 export function loadCaptionFonts (plan: Pick<FilmPlan, 'captions'> & Partial<Pick<FilmPlan, 'graphics'>>): Promise<unknown> {
   const loads = plan.captions
     .filter(caption => caption.font !== 'system')
@@ -538,7 +515,6 @@ export function loadCaptionFonts (plan: Pick<FilmPlan, 'captions'> & Partial<Pic
       const live = caption.lines.some(line => line.some(run => run.value))
       return document.fonts.load(captionFont(caption, 32), captionLetters(caption.lines) + (live ? '0123456789.,-' : '')).catch(() => undefined)
     })
-  // A plot's labels and the numbers at the ends of its axes are in the plain text face
   for (const graphic of plan.graphics ?? []) {
     if (graphic.kind !== 'plot') continue
     const letters = [graphic.xLabel, graphic.yLabel].map(line => line ? captionLetters([line]) : '').join('') + '0123456789.,-'
@@ -548,13 +524,10 @@ export function loadCaptionFonts (plan: Pick<FilmPlan, 'captions'> & Partial<Pic
 }
 
 /**
- * Draws the captions shown at `time` over `ctx`, whose canvas holds the frame at `pixel` video pixels per
- * scene pixel. `composite` is the frame as the scene drew it: where the hole is and how the camera stands;
- * `sheet` the space sheet as it laid it, for words on it. `picture` says whether `ctx`'s canvas holds the
- * picture the words lie over, which the light under them is measured on: the page's own scene draws its
- * words on a canvas of their own, with nothing under them to measure, and so no automatic plate.
- * `least` is the size in `ctx`'s pixels a subtitle's letters are drawn at when the frame's share would be
- * smaller: the film mode's, for a film shown small on the screen; a render and a preview give none.
+ * `pixel`: video pixels per scene pixel. `composite`, `sheet`: the frame and the space sheet as the scene drew them.
+ * `picture` false: `ctx`'s canvas does not hold the picture under the words (the page's own scene draws them on a
+ * canvas of their own), so no light is measured and there is no automatic plate. `least`: the smallest letters of a
+ * subtitle, `ctx` pixels, for a film shown small (the film mode); render and preview give none.
  */
 export function drawCaptions (
   ctx: CanvasRenderingContext2D, plan: FilmPlan, time: number, composite: CaptionFrame, pixel: number, sheet: GridSettings | null = null,
@@ -567,13 +540,11 @@ export function drawCaptions (
   const alphaOf = (caption: FilmCaption) => captionAlpha(caption, time) *
     Math.min(Math.max(typeof caption.opacity === 'number' ? caption.opacity : captionValue(plan, caption, caption.opacity, time, composite), 0), 1)
 
-  // The light of the picture under the words, measured before any caption is drawn, on a frame where a
-  // caption's plate follows it, or a caption is due to be checked for being faint
+  // Measured before any caption is drawn, so no words are in the light
   const slot = Math.floor(time * CONTRAST_RATE)
   const lit = picture && plan.captions.some((caption, index) => caption.plate === 'auto' ? alphaOf(caption) > 0 : crowd !== null && crowd.measured.get(index) !== slot && alphaOf(caption) >= 0.5)
   const light = lit ? measureLight(ctx) : null
 
-  // The blocks of the words already drawn on this frame, for the ones after to be checked against
   const blocks: { index: number, caption: FilmCaption, block: Block }[] = []
   for (const [index, caption] of plan.captions.entries()) {
     const alpha = alphaOf(caption)
@@ -598,12 +569,10 @@ export function drawCaptions (
     ctx.textAlign = 'center'
 
     if (typeof caption.at === 'object' && 'anchor' in caption.at) {
-      // The words are centred on a point of the scene and ride with it
       const read = (value: FilmNumber) => typeof value === 'number' ? value : captionValue(plan, caption, value, time, composite)
       const point = placeOnFrame(caption.at, read, composite, pixel, width, height, true, sheet, marks)
-      // A place on the sheet while none is laid, or behind its camera, shows nothing
       if (!point) {
-        // Nothing to measure either, until its next slot
+        // Counted as measured for this slot, or every frame of it would read the light for this caption
         crowd?.measured.set(index, slot)
         ctx.restore()
         continue
@@ -611,7 +580,6 @@ export function drawCaptions (
       x = point.x
       y = point.y
     } else if (caption.at === 'hole' || caption.at === 'einstein' || caption.at === 'companion') {
-      // Where the composite pass put the black hole on the frame
       const second = caption.at === 'companion' && composite.companionRadius > 0
       const hole = holeOnFrame(composite, pixel, second)
       const angle = caption.angle * Math.PI / 180
@@ -620,7 +588,6 @@ export function drawCaptions (
       const edge = (second
         ? composite.companionRadius
         : caption.at === 'einstein' && composite.einstein > 0 ? composite.einstein : shadow) * composite.cameraZoom * pixel
-      // A label can start anywhere around the hole it points at, in that hole's radii: an orbit, a distance
       const radius = caption.radius === null ? edge : hole.radius * caption.radius
       const dirX = Math.cos(angle)
       const dirY = -Math.sin(angle)
@@ -650,23 +617,20 @@ export function drawCaptions (
       y = margin + blockHeight / 2
     } else if (caption.at !== 'center') {
       x = caption.at[0] * width
-      // A subtitle stands on its y by its last line, so one of one line and one of two share their bottom
+      // A subtitle's `y` is its bottom, so one of one line and one of two share it
       y = caption.at[1] * height - (caption.subtitle ? blockHeight / 2 : 0)
     }
-    // A block given its edge stands there by that edge: a legend's rows, a column inside a plate
     const pointing = caption.at === 'hole' || caption.at === 'einstein' || caption.at === 'companion'
     if (caption.anchor && !pointing && caption.at !== 'bottom' && caption.at !== 'top' && caption.at !== 'center') ctx.textAlign = caption.anchor
 
-    // The words stay inside the frame, whatever they point at and however far the camera has moved in. Under a
-    // letterbox they keep inside the picture, but words given a place of their own in a bar keep it there, as
-    // a scope film's subtitles stand in its bar: the frame's safe margin alone holds them
+    // The words stay in the frame, and under a letterbox in the picture; words given their own place may stand in a bar
+    // (a scope film's subtitles), held by the safe margin alone
     const left = ctx.textAlign === 'center' ? x - widest / 2 : ctx.textAlign === 'right' ? x - widest : x
     x += Math.max(margin - left, 0) - Math.max(left + widest - (width - margin), 0)
     const room = Array.isArray(caption.at) ? SAFE_MARGIN * shortSide : margin
     y = Math.min(Math.max(y, room + blockHeight / 2), Math.max(height - room - blockHeight / 2, room + blockHeight / 2))
     const blockLeft = ctx.textAlign === 'center' ? x - widest / 2 : ctx.textAlign === 'right' ? x - widest : x
-    // Words that are there to be read are checked for what crowds them: other words, the shapes' strokes,
-    // and the interface of each platform the film is made for
+    // Only words there to be read are checked
     if (crowd && alpha >= 0.5) {
       const slack = size * CROWD_SLACK
       const block = { left: blockLeft + slack, top: y - blockHeight / 2 + slack, right: blockLeft + widest - slack, bottom: y + blockHeight / 2 - slack }
@@ -679,8 +643,6 @@ export function drawCaptions (
           noteCrowd(crowd, `g${stroke.graphic}-${index}`, `${stroke.what} runs through ${captionName(index, caption)}`, time)
         }
       }
-      // One line for each kind of thing it lies under, with every platform that puts one there, at the places
-      // they take on this frame's shape
       const zones = platformZones(plan.platforms ?? NO_PLATFORMS, plan.width, plan.height)
       const under = zones.length > 0 ? new Map<string, string[]>() : null
       for (const { platform, zone } of zones) {
@@ -691,7 +653,6 @@ export function drawCaptions (
       blocks.push({ index, caption, block })
     }
 
-    // The plate: as written, or as dark as the picture under the words needs this frame
     const pad = size * 0.6
     const plateBlock = { left: blockLeft - pad, top: y - blockHeight / 2 - pad * 0.6, right: blockLeft + widest + pad, bottom: y + blockHeight / 2 + pad * 0.6 }
     const bright = light ? brightUnder(light, plateBlock) : 0
@@ -712,8 +673,8 @@ export function drawCaptions (
       ctx.restore()
     }
 
-    // Words that arrive one at a time: how many of them are there by now, or, at their own seconds, whether
-    // the last has arrived
+    // `shown`: units there by now. With `revealAt`, all or none (whether the last has arrived): each piece fades in at
+    // its own second below
     const local = time - caption.from
     const units = caption.reveal === 'letters' ? letters : caption.reveal === 'words' ? words : lines.length
     const timed = caption.revealAt
@@ -721,7 +682,7 @@ export function drawCaptions (
       : timed ? (local >= timed[timed.length - 1] + REVEAL_FADE ? 1 : 0)
         : Math.min(Math.max(local / caption.revealOver, 0), 1)
     const shown = arrived * units
-    // When a piece's word or line arrives: what a stressed term in it waits for before it is stressed
+    // When a piece arrives; a stressed term waits for it before it is stressed
     const arrival = (piece: Piece, row: number, index: number) => !caption.reveal || caption.reveal === 'letters'
       ? (caption.reveal === 'letters' ? piece.letter / Math.max(letters, 1) * caption.revealOver : caption.fade)
       : timed ? timed[caption.reveal === 'words' ? piece.word : row] ?? 0
@@ -733,7 +694,6 @@ export function drawCaptions (
     lines.forEach((line, index) => {
       const lineY = y + (index - (lines.length - 1) / 2) * lineHeight
       if (line.plain !== null && arrived >= 1 && caption.align === null && !caption.spoken) {
-        // A plain line that is all there is one string, drawn as it always was
         ctx.textAlign = placed
         ctx.globalAlpha = alpha
         ctx.font = whole
@@ -761,8 +721,8 @@ export function drawCaptions (
         ctx.font = piece.shift === 0 ? whole : small
         const left = lineLeft + piece.x
         const baseline = lineY + (piece.shift > 0 ? RAISED : piece.shift < 0 ? LOWERED : 0) * size
-        // The word being said, then a stressed term from its second on: how far its emphasis has played, and
-        // the pieces it takes the eye with (the word's, or the term's on this line)
+        // The word being said wins, else a stressed term from its second on. `played`: emphases into it, -1 before;
+        // `byTerm`: what takes the eye is the term's pieces on this line, else the word's
         let played = -1
         let sweep = 1
         let byTerm = false
@@ -797,18 +757,17 @@ export function drawCaptions (
   }
 }
 
-// How long a word or a line given its own second takes to come in
+// Seconds a word or line given its own second takes to come in
 const REVEAL_FADE = 0.15
-// How much a growing word swells at most, and the share of a space it may take of the words beside it (a long
-// term swells less, so it never runs into them); the ink of a word in a box
+// GROW: a growing word's most swell. GROW_ROOM: the share of each neighbouring space it may take, so a long term swells
+// less and never runs into them. BOX_INK: a boxed word's letters
 const GROW = 0.12
 const GROW_ROOM = 0.6
 const BOX_INK = '#0b0d12'
 const easeOut = (share: number) => 1 - (1 - share) * (1 - share)
 
-// The light of a caption's words as they read against the picture, kept with the caption: the dimmer of its
-// two colours when a term is stressed or a word said in the accent, except in a box, where the stressed word
-// is dark ink on the accent
+// The light of a caption's words against the picture: the dimmer of its two colours when any is drawn in the accent,
+// except in a box, whose stressed word is dark ink on the accent
 const lightOfWords = new WeakMap<FilmCaption, number>()
 function wordsLight (caption: FilmCaption) {
   const kept = lightOfWords.get(caption)
@@ -820,11 +779,10 @@ function wordsLight (caption: FilmCaption) {
 }
 
 /**
- * A stressed piece of a caption, `played` emphases into its emphasis (0 when it starts, 1 when it has played;
- * Infinity for a term stressed throughout), drawn at its left edge and baseline on the line at `lineY`.
- * `groupLeft` and `groupWide` are the stretch of the line its word or term takes: what grows about its middle,
- * what a line is drawn under, the colour runs across and a box is laid behind, all by the first piece of it.
- * `sweep` is the share of that stretch the colour has run across.
+ * Draws a stressed piece at `left`, `baseline` on the line at `lineY`. `played`: emphases into it, 0 at the start, 1
+ * played, Infinity for a term stressed throughout. `groupLeft`, `groupWide`: the stretch of the line its word or term
+ * takes, which grow swells about the middle of and the underline, colour sweep and box cover; the first piece draws the
+ * underline and the box. `sweep`: share of the stretch the colour has run across.
  */
 function drawEmphasis (
   ctx: CanvasRenderingContext2D, caption: FilmCaption, text: string, left: number, baseline: number, lineY: number,
@@ -834,7 +792,6 @@ function drawEmphasis (
   const first = left <= groupLeft + 0.5
   const kind = caption.emphasis
   if (kind === 'color') {
-    // The colour comes over the word as it plays
     ctx.fillStyle = caption.color
     if (share < 1) ctx.fillText(text, left, baseline)
     ctx.globalAlpha = alpha * share
@@ -842,7 +799,6 @@ function drawEmphasis (
     ctx.fillText(text, left, baseline)
     ctx.globalAlpha = alpha
   } else if (kind === 'grow') {
-    // It swells and settles back about the middle of its word or term, so the line around it stays where it was
     const room = GROW_ROOM * 2 * ctx.measureText(' ').width / Math.max(groupWide, 1)
     const scale = 1 + Math.min(GROW, room) * Math.sin(Math.PI * share)
     const middle = groupLeft + groupWide / 2
@@ -853,7 +809,6 @@ function drawEmphasis (
     ctx.fillText(text, left - middle, 0)
     ctx.restore()
   } else if (kind === 'underline') {
-    // A line drawn under the whole term, left to right
     ctx.fillStyle = caption.accent
     ctx.fillText(text, left, baseline)
     if (!first) return
@@ -862,7 +817,6 @@ function drawEmphasis (
     ctx.fillRect(groupLeft, lineY + size * 0.6, groupWide * easeOut(share), Math.max(1, size * 0.07))
     ctx.restore()
   } else if (kind === 'sweep') {
-    // The colour runs across the term left to right: over its emphasis, or over the seconds the word is said
     const across = Math.min(Math.max(sweep, 0), 1)
     ctx.fillStyle = caption.color
     ctx.fillText(text, left, baseline)
@@ -874,7 +828,6 @@ function drawEmphasis (
     ctx.fillText(text, left, baseline)
     ctx.restore()
   } else {
-    // A box in the accent colour comes up behind the term, and its letters turn dark on it
     if (first) {
       const pad = size * 0.14
       ctx.save()

@@ -16,37 +16,35 @@ import { cameraPose, POSE_SLOTS } from '../lib/camera_pose'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
 import { DEGREE } from '../lib/units'
 
-// The view's controls drawn over the scene, at the foot of its right side clear of the docked stack (a
-// phone's: a column under the bar, clear of the sheet): what a drag, the wheel and the keys do to the camera,
-// for a single pointer, a finger and the keyboard alike. Over them the gizmo: the scene's three axes as the
-// camera sees them, each end a way to look from that side, the whole of it a place to turn the camera from.
-// Under it the hole's following, the zoom, the hole framed and the camera brought home. One Tab
-// stop, the arrows along it; nothing in it moves or changes size when a state changes
+// The view's controls over the scene: what a drag, the wheel and the keys do to the camera, for a single pointer, a
+// finger and the keyboard alike.
+// - At the foot of its right side, clear of the docked stack; on a phone a column under the bar, clear of the sheet
+// - Top to bottom: the gizmo (the scene's axes as the camera sees them; an end looks from that side, a drag anywhere on
+//   it turns the camera), the hole's following, the zoom, the hole framed, the camera brought home
+// - Nothing moves or changes size when a state changes
 
 type Settings = ReturnType<typeof useParticleStore.getState>
 
-// A press on a plus or a minus zooms by this factor
+// Per press of a plus or a minus
 const ZOOM_FACTOR = 1.5
-// A press on a step turns the camera by this many degrees
+// Degrees per press of a turn step
 const TURN_STEP = 15
-// A drag on the gizmo turns the camera by this many degrees a CSS pixel: its few pixels across carry a turn
-// the scene's own drag takes three times the pixels for (ORBIT_DEGREES_PER_PIXEL of particle_canvas.tsx)
+// Degrees per CSS pixel of drag: the gizmo is a few pixels across, so some three times the rate of the scene's own drag
+// (ORBIT_DEGREES_PER_PIXEL of particle_canvas.tsx)
 const GIZMO_DEGREES_PER_PIXEL = 1
 // A press is a click until it moves this far, CSS pixels; a finger a little further (docs/ux_scene.md)
 const SLOP = 4
 const FINGER_SLOP = 10
-// Half an end's target, CSS pixels: an end stands this far and a little more inside the gizmo's edge
+// Half an end's target, CSS pixels
 const END_HALF = 12
-// An end drawn this close behind a nearer one, CSS pixels, has its letter under the nearer end's disc and
-// goes: half a target's width. A lettered end's disc is 16 px, so farther off than this the nearer disc
-// stops short of the letter behind it and both read, as at the view the scene opens in, where the right
-// end stands 15 px from the front one
+// CSS pixels, half a target's width: an end this close behind a nearer one goes, its letter being under that one's 16
+// px disc. Farther off both read, as in the opening view, the right end 15 px from the front one
 const END_CLEAR = END_HALF
 
-// The six ends of the gizmo: the side each looks from, the direction it stands in from the hole in the scene's
-// own axes (x right, y down, z away from the camera at rest), and the key on the focused scene that does the
-// same. The three a key alone gives carry the axes' letters, right-handed with y up: X to the right, Y up, Z
-// toward the camera at rest, so the front is Z. Their opposites, Shift with the key, are smaller and hollow
+// The gizmo's six ends: the side looked from, its direction from the hole in the scene's axes (x right, y down, z away
+// from the camera at rest), its key on the focused scene. The three on a plain key carry the axes' letters,
+// right-handed with y up: X right, Y up, Z toward the resting camera, so the front is Z. Their opposites, Shift with
+// the key, are smaller and hollow
 interface End {
   side: ViewSide
   letter: string
@@ -65,11 +63,11 @@ const ENDS: readonly End[] = [
   { side: 'bottom', letter: '', x: 0, y: 1, z: 0, keys: 'Shift+7', shown: 'Shift+7' }
 ]
 const MAIN_ENDS = 3
-// What a gizmo's end tells the cluster as it steps out of sight or back
+// A gizmo's end stepped out of sight or back, told to useRoving
 const COVER_EVENT = 'nav-cover'
 
-// One Tab stop for the cluster, the arrows along it whichever way they point, Home and End to its ends: the
-// control last in focus keeps the stop, the first one until then. Each control of the run carries data-roving
+// One Tab stop over the data-roving controls: any arrow steps along them, Home and End jump to the ends; the control
+// last focused keeps the stop, the first until then
 function useRoving (ref: RefObject<HTMLElement | null>) {
   const last = useRef<HTMLElement | null>(null)
   const items = () => [...(ref.current?.querySelectorAll<HTMLElement>('[data-roving]') ?? [])].filter(item => item.getClientRects().length > 0 && item.dataset.covered === undefined)
@@ -79,8 +77,8 @@ function useRoving (ref: RefObject<HTMLElement | null>) {
     for (const item of run) item.tabIndex = item === stop ? 0 : -1
   }
   useLayoutEffect(settle)
-  // A gizmo's end stepped out of sight or back (the gizmo draws outside React): the stop is set again, and
-  // the focus an end held as it stepped out goes to the first control that shows
+  // The gizmo draws outside React, so an end's step out or back sets the stop again; focus held by an end as it was
+  // covered goes to the first control that shows
   useLayoutEffect(() => {
     const root = ref.current
     if (!root) return
@@ -115,7 +113,6 @@ function useRoving (ref: RefObject<HTMLElement | null>) {
   }
 }
 
-// A turn of the camera by the gizmo and its steps
 const turn = (yaw: number, pitch: number, eased = true) => sceneHand.turnBy?.(yaw, pitch, eased)
 
 function lookFrom (side: ViewSide) {
@@ -123,10 +120,8 @@ function lookFrom (side: ViewSide) {
   sceneHand.lookFrom?.(side)
 }
 
-// The axes of the scene as the camera's turn shows them (cameraPose, with no move: the gizmo turns, it never
-// slides), written straight to the elements whenever a turn of the camera changes, never through React: each
-// end where its direction falls across and down the screen, the nearer over the farther and the farther
-// dimmer, and a line from the hole to each lettered end. A drag on it turns the camera by the pointer's movement
+// The scene's axes as the camera's turn shows them (cameraPose with no move: the gizmo turns, never slides), written
+// straight to the elements when a turn changes, never through React
 function Gizmo () {
   const tileRef = useRef<HTMLDivElement>(null)
   const endRefs = useRef<(HTMLButtonElement | null)[]>([])
@@ -137,7 +132,6 @@ function Gizmo () {
     const tile = tileRef.current
     if (!tile) return
     const pose = new Float64Array(POSE_SLOTS)
-    // Where each end was last drawn and how far toward the camera, to tell the ones another stands over
     const drawnX = new Float64Array(ENDS.length)
     const drawnY = new Float64Array(ENDS.length)
     const drawnToward = new Float64Array(ENDS.length)
@@ -149,7 +143,7 @@ function Gizmo () {
         const { x, y, z } = ENDS[index]
         const across = (pose[0] * x + pose[1] * y + pose[2] * z) * reach
         const down = (pose[3] * x + pose[4] * y + pose[5] * z) * reach
-        // How far the end stands toward the camera, -1 to 1
+        // -1 to 1, toward the camera
         const toward = -(pose[6] * x + pose[7] * y + pose[8] * z)
         drawnX[index] = across
         drawnY[index] = down
@@ -166,8 +160,7 @@ function Gizmo () {
           line.y2.baseVal.value = half + down
         }
       }
-      // An end another stands over, nearer the camera and closer than a target is wide, steps out: two
-      // targets never share a place, and its side stays on its key and in the scene's menu
+      // A covered end steps out; its side stays on its key and in the scene's menu
       for (let index = 0; index < ENDS.length; index++) {
         let covered = false
         for (let other = 0; other < ENDS.length && !covered; other++) {
@@ -178,8 +171,6 @@ function Gizmo () {
         if (end && (end.dataset.covered !== undefined) !== covered) {
           if (covered) end.dataset.covered = ''
           else delete end.dataset.covered
-          // The cluster's one Tab stop, and the focus if this end held it, go to an end that shows
-          // (SceneNav hears it): only as an end steps out or back, never a frame
           end.dispatchEvent(new CustomEvent(COVER_EVENT, { bubbles: true }))
         }
       }
@@ -197,8 +188,8 @@ function Gizmo () {
     }
   }, [])
 
-  // A press is a click until it moves past the slop: on an end the end's own click looks from its side. Past
-  // the slop it is a drag, captured by the gizmo, which then clicks nothing
+  // Past the slop the gizmo captures the pointer, so the drag clicks nothing; under it an end's own click looks from
+  // its side
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     press.current = {
@@ -215,7 +206,7 @@ function Gizmo () {
       held.dragging = true
       event.currentTarget.setPointerCapture(event.pointerId)
     }
-    // Each move at once: the camera follows the pointer, and the press makes the drag one step
+    // Not eased, so the camera follows the pointer; the drag is one history step
     turn((event.clientX - held.lastX) * GIZMO_DEGREES_PER_PIXEL * held.across, (event.clientY - held.lastY) * GIZMO_DEGREES_PER_PIXEL, false)
     held.lastX = event.clientX
     held.lastY = event.clientY
@@ -271,8 +262,8 @@ function Gizmo () {
 const BUTTON = cn(
   'relative flex size-8 items-center justify-center text-ink-2 transition-colors duration-100 hover:bg-ink/10 hover:text-ink',
   'focus-visible:-outline-offset-2 aria-pressed:bg-ink/15 aria-pressed:text-ink aria-disabled:cursor-default aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent',
-  // Forced colours would paint the pressed ground and keep the system's own ink on it: the pressed state takes
-  // the pair the system gives a selection, so its face still reads
+  // Forced colours would keep the system's ink on a painted pressed ground: pressed takes the selection's pair, so its
+  // face reads
   'forced-colors:aria-pressed:[forced-color-adjust:none] forced-colors:aria-pressed:bg-[Highlight] forced-colors:aria-pressed:text-[HighlightText] forced-colors:aria-disabled:text-[GrayText]',
   'max-md:size-11 [@media(pointer:coarse)]:size-11'
 )
@@ -306,8 +297,8 @@ function NavButton ({ label, title, keys, pressed, disabled, onPress, children }
   )
 }
 
-// A step of the turn round the gizmo: a finger and the keyboard turn the camera without a drag. Under a mouse
-// it shows while the cluster is hovered or holds the focus, its place kept the while (index.css)
+// A step of the turn, for a finger and the keyboard, which turn without a drag. Under a mouse it shows only while the
+// cluster is hovered or focused, its place kept (index.css)
 function Step ({ area, label, title, keys, yaw, pitch, children }: { area: string, label: string, title: string, keys: string, yaw: number, pitch: number, children: ReactNode }) {
   return (
     <button
@@ -327,8 +318,8 @@ function Step ({ area, label, title, keys, yaw, pitch, children }: { area: strin
   )
 }
 
-// The zoom's factor beside the plus and the minus while it is not 1, written from the store straight to the
-// element, so a wheel's zoom renders nothing of React's; its place is kept whether or not it shows
+// The zoom's factor while not 1, written straight to the element so a wheel's zoom renders no React; its place is kept
+// while hidden
 function ZoomFactor () {
   const ref = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
@@ -356,11 +347,10 @@ function SceneNav () {
   const views = useHistory(state => state.views)
   const ref = useRef<HTMLDivElement>(null)
   const roving = useRoving(ref)
-  // On a narrow screen the cluster is the gizmo and the hole's following until it is asked for the rest (index.css):
-  // the picture is small there, and a finger turns, zooms and slides it by itself
+  // On a narrow screen only the gizmo and the hole's following until more is asked (index.css): the picture is small,
+  // and a finger turns, zooms and slides it anyway
   const [more, setMore] = useState(false)
-  // The cluster stays out of a film's way while one plays in the scene, and leaves with the deck put away
-  // and gives its place to the descent's panel while the camera goes down into the hole (descent_panel.tsx)
+  // While the camera goes down into the hole, descent_panel.tsx takes its place
   const descending = useParticleStore(isDescending)
   const enterable = useParticleStore(hasHole)
   const shown = openingOver && !filmInScene && !hidden && !descending

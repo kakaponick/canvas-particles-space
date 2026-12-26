@@ -1,6 +1,5 @@
-// Light of the photon ring fed by the simulation: matter that falls into the black hole or skims past
-// it leaves energy at its direction around the ring. The energy fades over time and the whole pattern
-// turns with the flow; the composite shader reads it as a one-row texture.
+// The photon ring's light fed by the simulation: matter that falls into the hole or skims past it leaves energy at its
+// direction round the ring. It fades and turns with the flow; the composite shader reads it as a one-row texture.
 import { readSceneColor, type SceneColor } from './scene_color'
 import type { SimulationSettings } from './simulation_presets'
 
@@ -14,7 +13,7 @@ export interface RingEnergy {
   texels: Uint8Array
   // Radians the stored pattern has turned
   phase: number
-  // How many times the ring was fed all the way round, which is what makes each feeding uneven its own way
+  // Feeds all the way round so far: each one's unevenness is seeded from it
   fed: number
 }
 
@@ -29,9 +28,8 @@ export function clearRingEnergy (ring: RingEnergy) {
   ring.fed = 0
 }
 
-// Adds energy in the direction (x, y) from the black hole, spread over three neighbouring bins: a half and a
-// quarter each side, the tent that keeps a deposit from showing the bins' edges, held by precision (the ring's
-// RING_BINS directions, G9), not a look
+// Adds energy in the direction (x, y) from the hole as a tent over three bins, so a deposit shows no bin edges: held in
+// the code for precision (RING_BINS directions), not a look
 export function depositRingEnergy (ring: RingEnergy, x: number, y: number, amount: number) {
   const turns = (Math.atan2(y, x) - ring.phase) / FULL_TURN
   const index = Math.floor((turns - Math.floor(turns)) * RING_BINS) & BIN_MASK
@@ -40,10 +38,9 @@ export function depositRingEnergy (ring: RingEnergy, x: number, y: number, amoun
   ring.bins[(index - 1) & BIN_MASK] += amount * 0.25
 }
 
-// Adds energy all the way round the ring, as matter that falls in from every side leaves it: a flow
-// (flows.ts) has no particle to follow in, so what it brings is shared out, 1 less to 1 more `flicker`
-// times its even share to each direction (Ring Flicker, a half by default), so the ring flickers as it does
-// under the field
+// Shares energy out all round the ring, as matter falling in from every side leaves it: a flow (flows.ts) has no
+// particle to follow in. Each direction gets 1 - `flicker` to 1 + `flicker` times its even share (`flicker` is Ring
+// Flicker), so the ring flickers as under the field
 export function feedRing (ring: RingEnergy, amount: number, flicker: number) {
   const spread = Math.min(Math.max(flicker, 0), 1)
   const share = amount / RING_BINS
@@ -72,23 +69,20 @@ export function stepRingEnergy (ring: RingEnergy, dt: number, afterglow: number,
   }
 }
 
-// The share of the ring's light a frame of `dt` seconds keeps, `afterglow` seconds per e-fold: what the step leaves
-// in the ring fades with it
+// What the field's step leaves in the ring fades by the share a frame of `dt` s keeps, `afterglow` s per e-fold
 export function ringKeep (dt: number, afterglow: number) {
   return Math.exp(-dt / Math.max(afterglow, 0.01))
 }
 
-// The photon ring and its glow are drawn out to this many shadow radii from the hole. That holds a glow
-// reaching up to RING_GLOW_HELD radii and a line whose light ends within RING_LINE_HELD of its widths off
-// the shadow's edge (its offset and RING_FADES bells of its softness, where a bell has faded out); a glow
-// set wider, as many reaches away, or a line set further off or softer gets the room it needs
+// Shadow radii from the hole the photon ring and its glow are drawn to. It holds a glow up to RING_GLOW_HELD radii and
+// a line whose light ends within RING_LINE_HELD of its widths off the shadow's edge (its offset and RING_FADES bells of
+// its softness, where a bell has faded out); a wider glow, or a line set farther off or softer, gets the room it needs
 export const RING_REACH = 1.6
 const RING_GLOW_HELD = 0.2
 const RING_LINE_HELD = 2.5
 const RING_FADES = 3
 
-// The composite's numbers of the two holes' photon rings a frame lays (layRing): the fields of them it writes
-// and reads
+// The composite's fields layRing writes and reads
 export interface RingLaid {
   horizon: number
   discShare: number
@@ -119,7 +113,6 @@ export interface RingCamera {
   companionSpinAxis: number
 }
 
-// The two holes' photon rings, their sides, their feed and their reach, laid on the composite
 export function layRing (
   composite: RingLaid, state: SimulationSettings, ringEnergy: RingEnergy, camera: RingCamera, cameraClimb: number,
   ringPower: number, ringFed: boolean, pixelRatio: number, cameraZoom: number
@@ -130,10 +123,10 @@ export function layRing (
   composite.ringDoppler = state.ringDoppler
   composite.ringSide = roll === 0 ? state.ringSide : state.ringSide + roll
   composite.cameraClimb = cameraClimb
-  // Follow Spin takes the bright side from the spin as the camera sees it, the circle, the head, the roll
-  // and a merger's spin included: the limb coming toward the camera lies a half turn from the axis on the
-  // screen, and the contrast grows as the sine of the axis's angle to the line of sight, Doppler Contrast
-  // side-on. Between 0 and 1 the two sides are blended as arrows of their contrast
+  // Follow Spin takes the bright side from the spin as the camera sees it (circle, head, roll and a merger's spin
+  // included): the limb coming toward the camera lies a half turn from the axis on the screen, and the contrast grows
+  // as the sine of the axis's angle to the line of sight, Doppler Contrast side-on. Between 0 and 1 the two sides blend
+  // as vectors of their contrasts
   const follow = spin > 0 ? state.ringSpinFollow : 0
   if (follow > 0) {
     const seenSide = Math.PI + spinAxis
@@ -143,9 +136,9 @@ export function layRing (
     composite.ringDoppler = Math.hypot(x, y)
     if (composite.ringDoppler > 0) composite.ringSide = Math.atan2(y, x)
   }
-  // The second hole's ring takes the main ring's sides, Ring Sides times as strong, and with Follow Spin
-  // the side its own spin turns toward the camera, the same way. Its contrast stops at the main ring's top,
-  // 1: past it the tint would run beyond the ring's two colours, and past 2 the dim side below black
+  // The second hole's ring: the main ring's side, Ring Sides times as strong, and with Follow Spin its own spin's side,
+  // the same way. Contrast stops at the main ring's top, 1: past it the tint would run beyond the ring's two colours,
+  // and past 2 the dim side below black
   let secondDoppler = Math.min(state.ringDoppler * state.companionRingSides, 1)
   let secondSide = roll === 0 ? state.ringSide : state.ringSide + roll
   const secondFollow = companionSpin > 0 && secondDoppler > 0 ? state.ringSpinFollow : 0
@@ -160,10 +153,10 @@ export function layRing (
   composite.companionRingDoppler = secondDoppler
   composite.companionRingSide = secondSide
   composite.ringPhase = ringEnergy.phase
-  // The ring is the second and later images of what shines round the hole. The traced disc draws its own
-  // (discLight follows each ray through DISC_CROSSINGS crossings, the later ones at the shadow's edge), so
-  // the line's light with nothing falling in gives way to the disc's share, and what is left is the
-  // captures' glow, a look. The second hole's ring, which the disc does not cross round, keeps it
+  // The ring is the second and later images of what shines round the hole. The traced disc draws its own (discLight
+  // follows each ray through DISC_CROSSINGS crossings, the later ones at the shadow's edge), so the line's light with
+  // nothing falling in gives way to the disc's share, leaving the captures' glow, a look. The second hole's ring, which
+  // the disc does not cross round, keeps it
   const ringBase = ringFed ? state.ringBase : 1
   composite.ringBase = ringBase * (1 - composite.discShare)
   composite.companionRingBase = ringBase

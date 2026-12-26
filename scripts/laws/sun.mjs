@@ -8,7 +8,6 @@ const LUMA = [0.2126, 0.7152, 0.0722]
 
 export default function sun ({ law }, m) {
   const { createSunField, laySunField, sunField, sunPotential, laySunTurn, createSunFrame, laySun, SUN_TURN_DAYS, UMBRA_GAUSS, PENUMBRA_GAUSS, REGION_CHARGES } = m.sun
-  // The stars of three seeds, quiet and active, over two source surfaces
   const stars = [[34, 0.6, 2.5], [12, 1, 2.5], [5, 0.1, 3]].map(([seed, activity, source]) => {
     const field = createSunField()
     laySunField(field, { state: 0 }, seed, activity, 1, source)
@@ -23,8 +22,8 @@ export default function sun ({ law }, m) {
   const at = (field, p) => [...sunField(field, ...p, new Float64Array(3))]
   const size = v => Math.hypot(...v)
 
-  // The continuum at 550 nm (Cox, Allen's Astrophysical Quantities, 2000, 14.7): I(mu) / I(1) = 1 - 0.93 (1 - mu) + 0.23 (1 - mu^2).
-  // A grey atmosphere is no model of the Sun's lines, so it is held to within a twentieth, down to a cosine of 0.2
+  // The continuum at 550 nm (Cox, Allen's Astrophysical Quantities, 2000, 14.7). A grey atmosphere models no spectral
+  // lines, so it is held within a twentieth, down to a cosine of 0.2
   law('A star\'s limb darkens as the Sun\'s does, and turns redder toward it', t => {
     const run = readGlsl(cutFunction(m.sun_glsl.sunFaceFragment, 'calm').text)
     const calm = (mu, limb) => run({ mu }, 'vec3 c = calm(mu);', ['c.r', 'c.g', 'c.b'], { u_sunStar: [5772, limb, 1, 0] })
@@ -65,8 +64,8 @@ export default function sun ({ law }, m) {
     t.below('the widest gap between the field twice as far out and a quarter of it', thinned, 1e-12)
   })
 
-  // A line's two ends say how much the potential falls along it: the sum of the field over its length. The card follows each
-  // in SUN_LINE_POINTS steps by `followed`, drawn here from the shader's own text, against one a hundred times finer
+  // The potential's fall between a line's two ends is the field summed over its length. The card's `followed`
+  // (SUN_LINE_POINTS steps, its text from the shader) against steps a hundred times finer
   law('A line of a star\'s field followed on the card comes down where the potential says, and at the other pole', t => {
     const field = createSunField()
     const pole = [0.05, -0.05].map(a => [0.97 * Math.sin(a), 0, 0.97 * Math.cos(a)])
@@ -117,7 +116,7 @@ export default function sun ({ law }, m) {
         const [x, y, z, q] = field.charges.subarray(4 * k, 4 * k + 4)
         if (field.weights[k] < 0.999) continue
         const deep = 1 - Math.hypot(x, y, z)
-        // By itself, over flat ground: the upright field q d / (d^2 + s^2)^(3/2), the whole of it q / (d^2 + s^2)
+        // A charge alone over flat ground: the upright field q d / (d^2 + s^2)^(3/2), the whole of it q / (d^2 + s^2)
         const reach = strong => {
           let [near, off] = [0, 1]
           for (let i = 0; i < 60; i++) {

@@ -65,7 +65,7 @@ ${TELESCOPE_GLSL}
   }
 `
 
-/** What star number `i` of the cluster is and where it stands; the numbers of the tables are star_cluster.ts's */
+/** Star `i`: its kind and place. The tables are star_cluster.ts's */
 export const CLUSTER_STAR_GLSL = `${SUPERNOVA_NOISE_GLSL}
   const int POINTS = ${CLUSTER_KINDS};
   uniform vec4 u_clusterKinds[${CLUSTER_KINDS}];
@@ -85,8 +85,8 @@ export const CLUSTER_STAR_GLSL = `${SUPERNOVA_NOISE_GLSL}
     return mix(u_clusterMore[j].x, u_clusterMore[j + 1].x, at - low);
   }
 
-  // The light of star "i" over the faintest's and its heat: its rank among the drawn by brightness gives both, the
-  // brightest first, each star somewhere within its own rank
+  // Star "i"'s light over the faintest's and its heat, both from its rank by brightness (the brightest first), each
+  // star somewhere within its own rank
   vec2 starKind (int i, vec4 a, out float mass) {
     float rank = float(i) + a.x;
     float at = min(log(1.0 + rank) * u_clusterLight_ranks, float(POINTS - 1));
@@ -100,7 +100,7 @@ export const CLUSTER_STAR_GLSL = `${SUPERNOVA_NOISE_GLSL}
   vec3 starPlace (int i, vec4 b, float mass, uint seed) {
     vec3 way = wayOf(b.xy);
     vec4 c = chance(uvec4(uint(i), 2u, seed, 5u));
-    // A heavy star moves slower and keeps nearer the middle, by the root of its mass where the stars share their energy evenly
+    // Equipartition: a heavy star moves slower and keeps nearer the middle, by the root of its mass
     float out_ = kingRadius(b.z) * pow(mass, -0.5 * u_clusterCrowd_segregation);
     vec3 at = way * out_;
     if (c.x < u_clusterCrowd_clumps) {
@@ -186,16 +186,16 @@ ${CLOUD_GLSL}
     return 0.62 * wide + 0.34 * sin(2.3 * at.zxy + 1.6 * wide.yzx);
   }
 
-  // The share of the dust in threads lies in thin sheets, folded, one over another: which sheet a place is at, a whole
-  // number on one, "u_clusterThrown_sheets" of them to a unit of way
+  // The dust's share in threads lies in thin folded sheets, one over another. The sheet a place is at, a whole number
+  // on one, "u_clusterThrown_sheets" of them a unit of way
   float sheetAt (vec3 p) {
     return dot(p + 0.55 * swells(0.8 * p + 7.0), vec3(0.23, -0.17, 0.958)) * u_clusterThrown_sheets;
   }
 
-  // Where a place lies among the threads: across them, along them, and which weave of them it is in. The cloud drifts by the
-  // stars it lights, and each parts it as far off as the pressure of its light holds the drift (by the root of its light):
-  // so round each star the threads run a way of their own and bend about it, as a stream does about a ball. Between two the
-  // ways pass into one another, by the light of each there
+  // A place among the threads: across, along, and which weave. The cloud drifts past the stars it lights, and each
+  // parts it as far off as the pressure of its light holds the drift (by the root of its light): round each star the
+  // threads run a way of their own and bend about it, as a stream about a ball, and between two the ways pass into one
+  // another, by the light of each there
   vec3 combed (vec3 p) {
     const vec3 ACROSS = vec3(0.42, -0.88, -0.21);
     const vec3 ALONG = vec3(0.88, 0.45, -0.13);
@@ -218,9 +218,9 @@ ${CLOUD_GLSL}
     return sum / all;
   }
 
-  // The threads of a sheet at a place, 1 on the mean: two weaves of fine ones laid over each other a little aslant, and
-  // broader ones under both, cut from the turbulence drawn out along them. "wide" is a pixel's width there, and each is read
-  // as fine as a pixel shows. Each reading drifts through the volume as it crosses the threads, so none comes back
+  // A sheet's threads at a place, 1 on the mean: two weaves of fine ones laid a little aslant, broader ones under both,
+  // cut from the turbulence drawn out along them. "wide": a pixel's width there; each is read as fine as a pixel shows.
+  // Each reading drifts through the volume as it crosses the threads, so none comes back
   float threadsAt (vec3 p, float sheet, float wide) {
     vec3 from = u_clusterCloud_from * vec3(0.271, 0.419, 0.137) + 0.37 * sheet;
     vec3 comb = combed(p + 0.52 * swells(p + 1.7 * sheet) + 0.10 * swells(2.3 * p - 0.9 * sheet));
@@ -235,8 +235,8 @@ ${CLOUD_GLSL}
     return exp(2.6 * (one - 0.5) + 2.6 * (other - 0.5) + 3.4 * (broad - 0.5) - 0.1);
   }
 
-  // How much of four stars' light a grain turns to the camera (Henyey and Greenstein 1941), forward the most: "to" the way
-  // along the ray to where it passes each nearest, "near" how near
+  // Share of four stars' light a grain turns to the camera (Henyey and Greenstein 1941), forward the most. "to": along
+  // the ray to where it passes each nearest; "near": how near
   vec4 turned (vec4 to, vec4 near) {
     const float G = ${DUST_FORWARD};
     vec4 bend = inversesqrt(1.0 + G * G - 2.0 * G * to * inversesqrt(to * to + near * near));
@@ -295,7 +295,6 @@ ${CLOUD_GLSL}
       vec4 next1 = atan((t0 + deep - past1) / near1);
       vec4 next2 = atan((t0 + deep - past2) / near2);
       if (soft > 0.0) {
-        // The soft share, whose light over a step is exact however near a star it runs
         float depth = soft * 0.5 * (cloud + clouded);
         vec4 lit1 = give1 * (next1 - done1) * turned(past1 - t, near1);
         vec4 lit2 = give2 * (next2 - done2) * turned(past2 - t, near2);
@@ -308,8 +307,8 @@ ${CLOUD_GLSL}
       float over = sheetAt(eye + (t0 + deep) * way);
       float sheet = max(floor(under), floor(over));
       if (u_clusterCloud_streaks > 0.0 && floor(under) != floor(over)) {
-        // Where the ray goes through a sheet, sought twice between the step's ends; the more aslant, the more dust it meets,
-        // but where it only grazes a fold, which ends there and shows no edge
+        // The ray's crossing of a sheet, sought twice between the step's ends. The more aslant, the more dust it meets,
+        // except grazing a fold, which ends there and shows no edge
         float at = t0 + (sheet - under) / (over - under) * deep;
         float met = sheetAt(eye + at * way);
         float steep = (sheetAt(eye + (at + 0.1 * deep) * way) - met) / (0.1 * deep);
@@ -367,7 +366,7 @@ ${CLOUD_GLSL}
     if (ahead < 1e-4) return;
     vec2 px = vec2(dot(off, u_clusterRight_to), dot(off, u_clusterDown_to)) * (u_clusterEye_focal / ahead) + vec2(u_clusterRight_middleX, u_clusterDown_middleY);
     frameAt = px - 0.5 * u_resolution / u_clusterCurve_ratio;
-    // By the square of its distance. Past what a half float holds there is only white
+    // Capped: past what a half float holds there is only white
     float flux = min(u_clusterLight_exposure * kind.x / dot(off, off), 2e4);
     vec3 tint = seenTint(kind.y);
     if (u_clusterCloud_depth > 0.0) {
@@ -411,7 +410,7 @@ ${declareRows({ starLook: SKY_ROWS.starLook, clusterCurve: CLUSTER_ROWS.clusterC
 
 ${TELESCOPE_GLSL}
   void main () {
-    // It fades at its quad's edge, so no square shows
+    // Faded at the quad's edge, so no square shows
     vec2 out_ = abs(v_off) / v_flux.y;
     float fades = 1.0 - smoothstep(0.85, 1.0, max(out_.x, out_.y));
     starOwn = v_own;
@@ -461,8 +460,8 @@ ${CLUSTER_GLOW_GLSL}
     vec3 way = normalize(u_clusterRight_to * ((px.x - u_clusterRight_middleX) / u_clusterEye_focal)
       + u_clusterDown_to * ((px.y - u_clusterDown_middleY) / u_clusterEye_focal) + u_clusterAhead_to);
     vec3 all = min(light.rgb + v_glow * kingAlong(u_clusterEye_at, way) * light.a, 65504.0);
-    // A photograph's scale: the arc sine of the light (Lupton and others 2004), each of its colours by itself, so what is
-    // past white burns white and keeps its colour in the glow round it
+    // A photograph's scale: asinh of the light (Lupton and others 2004), each colour by itself, so what is past white
+    // burns white and keeps its colour in the glow round it
     vec3 shown = asinh(all * u_clusterCurve_lifts) * u_clusterCurve_scale;
     vec3 trails = clamp(texelFetch(u_trails, texel, 0).rgb, 0.0, 65504.0) * u_clusterCurve_trail;
     joined = vec4(pow(shown, vec3(SCREEN_GAMMA)) + trails, light.a);

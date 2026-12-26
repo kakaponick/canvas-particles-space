@@ -1,6 +1,5 @@
-// A colour setting as the scene draws it. The store keeps a colour as '#rrggbb'; the scene and the
-// renderer want its three channels from 0 to 1. A SceneColor is made once with the scene and read from its
-// setting every frame, which costs one string comparison while the setting stands still.
+// A colour setting as the scene draws it: the store's '#rrggbb' as three channels from 0 to 1. A SceneColor is made
+// once with the scene and read from its setting every frame, at one string comparison while the setting stands still.
 export interface SceneColor {
   // The setting's text these channels were read from
   source: string
@@ -11,7 +10,6 @@ export interface SceneColor {
 
 export const createSceneColor = (): SceneColor => ({ source: '', r: 1, g: 1, b: 1 })
 
-// Reads the colour setting `hex` into `color`
 export function readSceneColor (color: SceneColor, hex: string) {
   if (color.source === hex) return
   color.source = hex

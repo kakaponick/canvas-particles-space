@@ -1,6 +1,5 @@
-// The narration of films/fourth_dimension/fourth_dimension.json, a reel: each line is spoken by VoiceStudio on this machine in
-// the voice of the profile named below, and the film waits for it, since every clip reads the length of its
-// lines as input and marks the second each one starts at (say() in the clips). The jobs are scripts/voice.mjs's:
+// The narration of films/fourth_dimension/fourth_dimension.json, a reel, in the voice of the profile below. The jobs
+// are scripts/voice.mjs's:
 //   node films/fourth_dimension/voice.mjs          speaks the lines not yet spoken and writes their lengths
 //                                                  into the reel, as each clip's input
 //   node films/fourth_dimension/voice.mjs verify   shows where the words heard differ from the line
@@ -11,17 +10,16 @@ import { voiceFilm } from '../../scripts/voice.mjs'
 // The delivery: without it the profile speaks at 220 words a minute, with it at about 155
 const DELIVERY = 'Speak slowly and calmly, in a low voice full of wonder, like the narrator of a space documentary. Pause between sentences.'
 
-// The engines the film is spoken by: the one VoiceStudio is asked for, what it is told beside the line, and
-// what tells its takes and files from the film's own. The film's voice is the first.
+// Engines: what VoiceStudio is asked for, what it is told beside the line, and what sets its takes and files apart. The
+// first is the film's voice
 const VOICES = {
   // CosyVoice 3 takes its delivery in words
   cosyvoice: { engine: 'cosyvoice', fields: { instruct: DELIVERY }, own: true },
-  // OmniVoice takes only tags for a delivery. It speaks this profile at 250 words a minute; speed 0.6 brings
-  // that to the narrator's 150 and keeps the pauses it makes between sentences. A line spoken sentence by
-  // sentence lost the ends of its one-word sentences ("Length." was heard as "link"). 48 steps is the
-  // setting the profile's owner rated best by ear. A take can begin with the last words of the profile's own
-  // sample ("verify" shows them, heard before the line): such a line is given a seed of its own in `seeds`
-  // and is spoken again
+  // OmniVoice takes only tags for a delivery, and speaks this profile at 250 words a minute: speed 0.6 brings the
+  // narrator's 150 and keeps its pauses between sentences. Spoken sentence by sentence, a one-word sentence loses its
+  // end ("Length." heard as "link"). 48 steps is what the profile's owner rated best by ear. A take can begin with the
+  // last words of the profile's sample ("verify" shows them before the line): give that line a seed in `seeds` and
+  // speak it again
   omnivoice: { engine: 'omnivoice', fields: { num_step: '48', speed: '0.6' }, seeds: { falling: 11 } }
 }
 
@@ -74,8 +72,8 @@ const LINES = {
   falling: 'But the next time you feel your own weight, remember. There may be a direction you cannot point to. And you are already falling into it.'
 }
 
-// The words the picture answers to: the second each is said at goes to the clips as input.cues[line][word].
-// A word the recognizer tends to mishear names what it hears instead after a bar
+// Cue words: each one's second reaches the clips as input.cues[line][word]. After a bar, what the recognizer tends to
+// hear instead
 const CUES = {
   taught: ['length', 'width|with', 'height'],
   taken: ['up', 'sideways', 'forward', 'every'],

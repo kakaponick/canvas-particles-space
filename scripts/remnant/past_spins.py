@@ -30,7 +30,7 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# The folder's own module, which python -I leaves off the path
+# python -I leaves the script's folder off the path
 sys.path.insert(0, HERE)
 import stretch  # noqa: E402
 

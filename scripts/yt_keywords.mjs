@@ -1,24 +1,24 @@
 #!/usr/bin/env node
-// The raw keyword core of a YouTube film: what people type into YouTube's search about its subject, and how
-// crowded each phrase is. No key and no dependencies; it reads two public pages of YouTube's.
+// The raw keyword core of a YouTube film: what people type into YouTube's search about its subject, and how crowded
+// each phrase is. No key and no dependencies; it reads two public pages of YouTube's.
 //
 //   node scripts/yt_keywords.mjs "fourth dimension,black hole,tesseract" [--serp 40] [--lang en] [--out dir]
 //
-// 1. Suggest: each seed is typed into YouTube's search box as it is and followed by every letter and digit
-//    (37 asks a seed), and what the box offers is kept. A phrase offered for more seeds, more letters and
-//    higher up in the list is one more people type: `hits` and `best` (its best place, 0 the top).
-// 2. Search: the `--serp` phrases most offered (40 by default) are searched, and the first 20 videos of each
-//    are kept: views, age, length, channel. `views_med` is their median views, `per_day_med` their median
-//    views a day, `exact` how many of them carry the whole phrase in their title (the competition for it).
+// 1. Suggest: YouTube's search box is asked each seed as it is and followed by every letter and digit. A phrase offered
+//    for more seeds, more letters and higher up in the list is one more people type: `hits` and `best` (its best place,
+//    0 the top).
+// 2. Search: the `--serp` phrases most offered (40 by default) are searched, the first 20 videos of each kept.
+//    `views_med` is their median views, `per_day_med` their median views a day, `exact` how many carry the whole phrase
+//    in their title (the competition for it).
 //
-// The most offered phrases are often noise (a song, a game, a typo), so the usual second pass searches the
-// phrases a reader picked from suggest.csv, one a line:
+// The most offered phrases are often noise (a song, a game, a typo), so the usual second pass searches the phrases a
+// reader picked from suggest.csv, one a line:
 //
 //   node scripts/yt_keywords.mjs --search picked.txt [--out dir]
 //
-// Writes suggest.csv, serp.csv (a row a phrase) and videos.csv (a row a video) into --out (yt-keywords/ by
-// default, kept out of git). The choice of the main and the second phrases is left to whoever reads them:
-// the youtube-seo skill. The address of the suggestions is not an official API, so asks are spaced out.
+// Writes suggest.csv, serp.csv (a row a phrase) and videos.csv (a row a video) into --out (yt-keywords/ by default,
+// kept out of git), for the youtube-seo skill to choose from. The suggestions' address is no official API, so asks are
+// spaced out.
 import './net_ipv4.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -32,7 +32,6 @@ const option = (name, fallback) => {
 const lang = option('lang', 'en')
 const out = path.resolve(option('out', 'yt-keywords'))
 const serpCount = Number(option('serp', 40))
-// The phrases to search, one a line, picked by hand from suggest.csv: no suggesting then
 const searchFile = option('search', null)
 const picked = searchFile
   ? fs.readFileSync(searchFile, 'utf8').split(/\r?\n/).map(line => line.trim().toLowerCase()).filter(Boolean)
@@ -70,7 +69,7 @@ async function suggest (query) {
   return offered.map(phrase => phrase.toLowerCase().trim())
 }
 
-// The videos of the first page of results, read from the data the page is drawn from
+// The first page of results alone, from the data the page is drawn from
 async function search (phrase) {
   const html = await fetchText(`https://www.youtube.com/results?search_query=${encodeURIComponent(phrase)}&hl=${lang}`)
   const start = html.indexOf('var ytInitialData = ')
@@ -99,7 +98,7 @@ async function search (phrase) {
   return videos.slice(0, 20)
 }
 
-// "3 years ago" or "3y ago" in days; a stream's "Streamed 2 weeks ago" too
+// "3 years ago", "3y ago" or a stream's "Streamed 2 weeks ago"
 function ageInDays (text) {
   const match = /(\d+)\s*(mo|y|w|d|h|min|m|s)/.exec(text)
   if (!match) return null
@@ -117,7 +116,6 @@ const writeCsv = (file, rows) => {
   fs.writeFileSync(path.join(out, file), rows.map(row => row.map(cell).join(',')).join('\n') + '\n')
 }
 
-// 1. Suggest, unless the phrases to search were picked already
 const found = new Map()
 const tails = ['', ...'abcdefghijklmnopqrstuvwxyz0123456789']
 let asked = 0
@@ -140,7 +138,6 @@ process.stdout.write('\n')
 const ranked = [...found].sort(([, a], [, b]) => b.seeds.size - a.seeds.size || b.hits - a.hits || a.best - b.best)
 if (!picked) writeCsv('suggest.csv', [['phrase', 'seeds', 'hits', 'best'], ...ranked.map(([phrase, entry]) => [phrase, entry.seeds.size, entry.hits, entry.best])])
 
-// 2. Search
 const serp = [['phrase', 'hits', 'views_med', 'per_day_med', 'exact', 'top_views', 'top_title']]
 const videoRows = [['phrase', 'place', 'id', 'title', 'channel', 'views', 'days', 'per_day', 'length']]
 const chosen = picked ? picked.map(phrase => [phrase, found.get(phrase) ?? { hits: '' }]) : ranked.slice(0, serpCount)

@@ -1,6 +1,6 @@
-// A film's picture in numbers (src/lib/picture_numbers.ts), on patterns drawn here whose light and motion are known:
-// what a preview and a render tell an agent that has not looked. Whether the card hands the frames over whole
-// (film_watch.ts) is seen in a render's own lines, and is not held here.
+// A film's picture in numbers (src/lib/picture_numbers.ts), what a preview and a render tell an agent that has not
+// looked, on patterns of known light and motion. Whether the card hands frames over whole (film_watch.ts) shows in a
+// render's own lines, not held here.
 
 export default function picture ({ law }, m) {
   const { CELLS_ACROSS, readFrameNumbers, motionBetween, filmNumbersTold } = m.picture_numbers
@@ -8,8 +8,8 @@ export default function picture ({ law }, m) {
   const ROWS = COLUMNS * 9 / 16
   const STRIDE = COLUMNS + 7
 
-  // Soft blobs on a dark ground, and a frame of them slid by `across` and `down` cells, grown `zoom` times and turned by
-  // `turn` round the frame's middle, as RGBA bytes inside a wider picture
+  // Soft blobs on a dark ground, slid `across` and `down` cells, grown `zoom` times and turned `turn` round the middle;
+  // RGBA bytes inside a wider picture
   const waveAt = (x, y) => 0.5 + 0.25 * Math.sin(x * 0.42) + 0.25 * Math.sin(y * 0.42)
   function frameOf ({ across = 0, down = 0, zoom = 1, turn = 0, bright = 180, noise = 0 } = {}) {
     const rgba = new Uint8ClampedArray(STRIDE * (ROWS + 3) * 4).fill(255)
@@ -45,7 +45,7 @@ export default function picture ({ law }, m) {
     t.near('one lit cell: its place down', lone.middle[1], 9.5 / ROWS, 1e-6)
     t.is('a frame drawn twice has one print', still.numbers.print, read(frameOf()).numbers.print)
     t.is('and another frame another', still.numbers.print === read(frameOf({ across: 0.5 })).numbers.print, false)
-    // How far a place goes on the average over the frame, in cells, worked out place by place
+    // Mean distance a place goes over the frame, in cells, place by place
     const meanOf = ({ across = 0, down = 0, zoom = 1, turn = 0 }) => {
       let far = 0
       for (let row = 0; row < ROWS; row++) {
@@ -69,7 +69,6 @@ export default function picture ({ law }, m) {
   law('a render tells where its picture is black, stands still, jumps in light, rushes and stops', t => {
     const FPS = 30
     const seconds = (from, to, value) => frame => frame >= from * FPS && frame < to * FPS ? value : null
-    // Ten seconds moving at one pace, with a second of black, two of stillness, a flash, a rush and a stop laid in
     const laid = [
       seconds(0, 1, { light: 0, black: 1, moved: 0, pace: 0 }), seconds(3, 5, { moved: 0, pace: 0 }),
       seconds(7, 7.5, { pace: 0.008 }), seconds(9, 10, { pace: 0.0002 }), seconds(6, 6 + 1 / FPS, { light: 0.4 })

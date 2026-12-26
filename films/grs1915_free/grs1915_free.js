@@ -1,9 +1,6 @@
-// GRS 1915+105 again (films/grs1915/grs1915.js), shot with a camera that leaves its circle round the hole: it
-// opens looking away into the stream and swings its head onto the hole, pushes in with a slow roll, flies
-// past the shadow 3.2 radii to its side with its head turned to keep the hole in frame, drops under it,
-// comes back to Earth's view close to the flattened limb in slow motion, and pulls away. The hole is the
-// same: 12 solar masses, spin 0.98, seen at 66° with the jets along position angle 151°. The ring takes its
-// bright side from the spin as the camera sees it (ringSpinFollow), Doppler Contrast 0.9 side-on.
+// GRS 1915+105 again (films/grs1915/grs1915.js), shot with a camera that leaves its circle round the hole. The hole is
+// the same: 12 solar masses, spin 0.98, seen at 66° with the jets along position angle 151°. The ring takes its bright
+// side from the spin as the camera sees it (ringSpinFollow), Doppler Contrast 0.9 side-on.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/grs1915_free/grs1915_free.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/grs1915_free/grs1915_free.js films/grs1915_free/out/grs1915_free.mp4
 /* global film, set, to, drive, wait, shot, caption, slow, meanwhile */
@@ -18,8 +15,7 @@ film({
   }
 })
 
-// How far the camera circles from the hole, in its radii: half the frame's long side over the shadow's
-// radius, 960 / (9% of 1080)
+// The camera's distance from the hole, in its radii: half the frame's long side over the shadow's radius
 const AWAY = 960 / (0.09 * 1080)
 const DEGREE = 180 / Math.PI
 const smooth = u => u * u * (3 - 2 * u)
@@ -43,8 +39,7 @@ shot('the vortex', () => {
 })
 
 shot('fly-by', () => {
-  // Beside the hole and level with it, then on past it, the head turned to hold the hole in the middle
-  // and the camera banking into the turn
+  // Past the hole, the head turned to keep it in the middle and the camera banking into the turn
   const right = s => 3.2 * smooth(Math.min(s / 4, 1))
   const ahead = (s, u) => 4 + (AWAY - 0.3 - 4) * smooth(u)
   const look = (s, u) => -Math.atan2(right(s), AWAY - ahead(s, u)) * DEGREE

@@ -337,7 +337,6 @@ export function createSolver ({ d, modes = 16, nodes = 32, cells = 160, power = 
       const a2 = 1 - d * u
       const up = Math.pow(u, p)
       const row = (i - 1) * K
-      // Psi at the nodes
       const b = base ? up : 0
       for (let j = 0; j < M; j++) {
         let s = b * P.Fj[j]
@@ -515,7 +514,7 @@ export function createSolver ({ d, modes = 16, nodes = 32, cells = 160, power = 
     return { ok: false }
   }
 
-  // chi's modes at u by cubic interpolation in v (Catmull-Rom on the points, chi = 0 at both ends)
+  // chi's modes at u, Catmull-Rom on the points in v; 0 at u = 0, at the surface 0 with `base`, else TLK's F projected
   function chiAt (chi, u, a) {
     const vv = Math.pow(Math.min(Math.max(u, 0), 1), 1 / k)
     const x = vv * N
@@ -561,7 +560,7 @@ export function createSolver ({ d, modes = 16, nodes = 32, cells = 160, power = 
 // ---------------------------------------------------------------------------------------------------------
 // Lines of a solved field
 
-/** u where Psi(u, mu) = psi on the line, by bisection then Newton, or -1 if the line does not reach mu. */
+/** u where Psi(u, mu) = psi on the line, by bisection, or -1 if the line does not reach mu. */
 export function lineAt (solver, chi, psi, mu) {
   // Psi rises from 0 at u = 0; where it passes psi first
   let lo = 0

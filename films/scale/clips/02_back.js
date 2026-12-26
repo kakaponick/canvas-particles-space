@@ -1,14 +1,12 @@
-// Sixty-one orders, the way back: from the edge of the observable universe to the Big Bang. The frame keeps
-// what we see today at one size on the screen while time runs back, so its real size is what the frame's height
-// reads: the observable universe is a / 1 as large as now, a = 2.725 K / T, the temperature of the plasma that
-// fills it. The frame's size is the film's "powers" with no bodies (the universe is plasma all the way back),
-// whose ruler (the lensed grid in powers of ten, as in the first clip) runs back down the orders: 10^26 metres
-// at the wall of the microwave background, 10^18 at the birth of helium, a metre at the end of inflation,
-// smaller than a proton before it, and down to the Planck length the film began at.
+// Sixty-one orders, the way back: from the edge of the observable universe to the Big Bang. What we see today is held
+// at one size on screen while time runs back, so the frame's height reads its real size: a times today's, a = 2.725 K /
+// T of the plasma that fills it. The size is the film's "powers" with no bodies (the universe is plasma all the way
+// back), its ruler (the lensed grid in powers of ten, as in the first clip) running down: 10^26 metres at the wall of
+// the microwave background, 10^18 at the birth of helium, a metre at the end of inflation, smaller than a proton before
+// it, down to the Planck length the film began at.
 //
-// Looking further is looking back: past the galaxies stands the wall where the young universe's light was let
-// go, and beyond it hotter plasma to the Big Bang's horizon (the Primordial Plasma layer). Going back, the
-// galaxies go out, the wall closes in, and the plasma heats from an orange 3000 K through white to blue.
+// Looking further is looking back: past the galaxies stands the wall where the young universe's light was let go, and
+// beyond it hotter plasma to the Big Bang's horizon (the Primordial Plasma layer).
 /* global film, drive, wait, caption, draw, meanwhile, at, to, powers */
 film({
   size: '1080p', fps: 60, seed: 61, preset: 'Schwarzschild',
@@ -35,8 +33,8 @@ const KEYS = [
 ]
 const END = 70
 
-// The frame's size glides through the keys; its ruler, the counter and the bar of one cell, runs from the
-// clip's first frame, as the first clip leaves it, and goes before the closing card
+// The ruler (counter and one-cell bar) runs from the first frame, as the first clip leaves it, and goes before the
+// closing card
 powers({ keys: KEYS, bodies: [], ruler: { to: 66.5, unit: 'м', label: 'одна клетка сетки' } })
 const W = 1080 / 1920
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi)
@@ -45,8 +43,8 @@ const smooth = u => {
   return c * c * (3 - 2 * c)
 }
 const rad = a => a * Math.PI / 180
-// What we see today, on the screen: the observable universe's radius as the first clip leaves it, and the
-// wall of the microwave background inside it (45.7 of its 46.5 billion light years)
+// On screen, as the first clip leaves them: the observable universe's radius and the wall of the microwave background
+// inside it (45.7 of its 46.5 billion light years)
 const SEEN = 4.40e26 / Math.pow(10, 27.35)
 const WALL = SEEN * 45.7 / 46.5
 
@@ -65,8 +63,8 @@ meanwhile(() => drive({
   // Brighter as it heats, and a flash at the Planck era before the dark
   plasma: s => 1 + 0.3 * smooth((s - 18) / 30) + 1.5 * smooth((s - 61) / 2.5)
 }, END))
-// The plasma's colour as it heats: an orange 3000 K, as the wall is seen, then a yellow-white, a white 6500 K and
-// a blue-white past 20 000 K (the colours of a black body)
+// Black-body colours as it heats: orange 3000 K (as the wall is seen), yellow-white, white 6500 K, blue-white past 20
+// 000 K
 meanwhile(() => {
   wait(18)
   to({ plasmaColor: '#ffb46b', plasmaHotColor: '#ffb46b' }, 2)
@@ -85,7 +83,7 @@ const note = { at: 'bottom', font: 'noto', size: 0.03, plate: 0.55, fade: 0.5 }
 const named = (text, from, to) => at(from, () => caption(text, to - from, name))
 const noted = (text, from, to) => at(from, () => caption(text, to - from, note))
 
-// What we see today, held at one size while it shrinks in metres: a dashed edge, kept until inflation runs back
+// What we see today: a dashed edge, until inflation runs back
 at(6, () => {
   draw({ kind: 'circle', center: [0.5, 0.5], radius: SEEN, color: WHITE, width: 0.0016, dash: [0.008, 0.008], opacity: 'o', values: { o: s => 0.8 * smooth(s / 1) * (1 - smooth((s - 42) / 1.5)) } }, 44)
   caption('всё, что мы видим сегодня', 41, {

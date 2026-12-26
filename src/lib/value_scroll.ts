@@ -1,6 +1,5 @@
-// A slider's value turned by the wheel, carried as everything the wheel moves is (scroll_motion.ts): a notch moves a goal
-// along the slider's steps, and the value goes to it through what lies between them and lands on it. The wheel is one
-// hand, so one value moves at a time
+// A slider's value turned by the wheel (scroll_motion.ts): a notch moves a goal along the slider's steps, the value
+// goes to it and lands. One wheel, so one value moves at a time
 import { createScroller } from './scroll_motion'
 
 export interface WheelValue {
@@ -51,7 +50,7 @@ const scroller = createScroller((_x, y) => {
   return !there
 })
 
-/** Moves the goal of a value to what `next` makes of it, `at` the wheel event's time */
+/** `next`: the new goal from the old; `at`: the wheel event's time */
 export function turnValue (read: () => WheelValue, next: (from: number) => number, at: number) {
   if (run?.read !== read) landValue()
   const { value, step } = read()
@@ -65,7 +64,7 @@ export function turnValue (read: () => WheelValue, next: (from: number) => numbe
   scroller.turn(0, pixels, at)
 }
 
-/** Ends the motion at its goal, a value of the slider's own; of the one `read` tells, or of any */
+/** Lands on the goal: the value that `read` tells, or any */
 export function landValue (read?: () => WheelValue) {
   if (!run || (read && run.read !== read)) return
   const held = run

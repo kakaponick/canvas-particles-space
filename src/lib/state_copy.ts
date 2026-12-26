@@ -1,10 +1,11 @@
-// A copy of a graph of plain numbers, taken at one moment and put back later in place: what a scene and a film
-// player hold on the main thread when a film keeps a frame to seek to (film_live.ts). Plain objects, arrays and
-// typed arrays are copied all the way down; anything else (a class, a Map, a WebGL object, a canvas, a function)
-// and every object named in `byReference` is kept by reference, so what is compared by identity (a palette, a
-// shape's places, a title) comes back as the very object it was. An object reached twice is copied once and
-// comes back once, so two names for one array stay one array. Putting it back writes every object, array and
-// typed array of the graph in place, as the object it was when copied: code that holds one keeps holding it.
+// A copy of a graph of plain numbers, taken at one moment and put back later in place: what a scene and a film player
+// hold on the main thread when a film keeps a frame to seek to (film_live.ts).
+// - Plain objects, arrays and typed arrays are copied all the way down; anything else (a class, a Map, a WebGL object,
+//   a canvas, a function) and every object named in `byReference` is kept by reference, so what is compared by identity
+//   (a palette, a shape's places, a title) comes back as the very object it was.
+// - An object reached twice is copied once and comes back once: two names for one array stay one array.
+// - Putting back writes every object, array and typed array in place, as the object it was when copied: code that holds
+//   one keeps holding it.
 
 const OBJECT = 0
 const ARRAY = 1
@@ -69,7 +70,7 @@ export function copyState (roots: readonly object[], byReference: ReadonlySet<un
 
 const isCopy = (value: unknown): value is Copy => typeof value === 'object' && value !== null && 'kind' in value && 'of' in value
 
-// Writes the graph back as it was copied; a key added to one of its objects since is taken away
+// Writes the graph back; a key added to one of its objects since is taken away
 export function putState (state: StateCopy) {
   const done = new Set<Copy>()
   const put = (value: unknown): unknown => {

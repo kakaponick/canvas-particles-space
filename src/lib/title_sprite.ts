@@ -1,8 +1,7 @@
-// The title's sprite, as the scene takes it (scene.useTitle): two masks in one opaque bitmap, the letters in
-// the red channel and their glow, the same letters blurred, in the green one. The composite shader turns the
-// letters into dust that the explosion's light front lights up, so the sprite carries only shapes.
-// This module says what a sprite is and what it is drawn from, with no canvas made and no face waited for, so
-// the scene, the planner and the audit read it anywhere; title_draw.ts draws one, on the page's side.
+// The title's sprite as scene.useTitle takes it: two masks in one opaque bitmap, the letters in the red channel, their
+// glow (the letters blurred) in the green. The composite shader turns the letters into dust that the explosion's light
+// front lights up, so the sprite carries only shapes. No canvas made or face waited for here, so the scene, the planner
+// and the audit read it anywhere; title_draw.ts draws one on the page's side.
 
 export const TITLE_FONTS = {
   unbounded: { family: 'Unbounded', label: 'UNBOUNDED' },

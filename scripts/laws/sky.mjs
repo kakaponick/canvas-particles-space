@@ -1,18 +1,16 @@
-// The sky's map of the universe (src/lib/cosmic_clock.ts; webSeen of the composite, composite_sky.ts): the
-// universe's clock from Friedmann's equation with Planck's numbers, the share of today's stars made by an age
-// from Madau and Dickinson's history of star formation (2014, eq. 15), and the cosmic web inside the plasma's
-// wall seen as it stood when its light left. The engine sums its clock over the root of the scale factor; it is
-// held here against a sum of this file's own over the log of the scale factor, and the web's light is the
-// composite's own text, cut out by name (cut.mjs) and run in Node (glsl_run.mjs), handed what the renderer sends.
+// The sky's map of the universe (src/lib/cosmic_clock.ts; webSeen of the composite, composite_sky.ts): the universe's
+// clock from Friedmann's equation with Planck's numbers, the share of today's stars made by an age from Madau and
+// Dickinson's history of star formation (2014, eq. 15), and the cosmic web inside the plasma's wall seen as it stood
+// when its light left. The engine sums its clock over sqrt(a); here it is held against a sum over ln a, and the web's
+// light is the composite's own text (cut.mjs, glsl_run.mjs), handed what the renderer sends.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { readGlsl } from '../mirrors/glsl_run.mjs'
 
-// The sum's steps of ln a, from a = 1e-9, deep in the radiation's era, where the way and the age are their
-// closed forms there (a / sqrt(radiation), a^2 / 2 sqrt(radiation)), to today
+// Steps of ln a from a = 1e-9, deep in the radiation era, where way = a / sqrt(radiation) and age = a^2 / 2
+// sqrt(radiation), to today
 const STEPS = 200000
 const FIRST = Math.log(1e-9)
-// The plasma's wall on the screen, CSS pixels from the sky's centre, and the depth, mottles and mottling the
-// renderer sends beside it (which webSeen does not read)
+// The wall in CSS px from the sky's centre; webSeen does not read the depth, mottles and mottling sent beside it
 const WALL = 500
 
 // The clock summed in ln a by the trapezoid: way (c / H0), age (1 / H0) and stars made (Madau and Dickinson's

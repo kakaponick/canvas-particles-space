@@ -1,14 +1,15 @@
-// The camera that falls into the hole (src/lib/falling_camera.ts): where each ray it sees comes from, how much bluer its
-// light is and where the hole's dark begins, against the photon followed directly back from the camera in the rain's own
-// coordinates (Painleve 1921, Gullstrand 1922: ds^2 = -dt^2 + (dr + v dt)^2 + r^2 dphi^2, v = sqrt(r_s / r)), which run
-// through the horizon; and against the static camera's sweep outside it, one frame carried into the other.
+// The falling camera (src/lib/falling_camera.ts): where each ray it sees comes from, its blueshift and where the hole's
+// dark begins, against
+// - the photon followed back from the camera in Gullstrand-Painleve (rain) coordinates, regular through the horizon
+//   (1921, 1922: ds^2 = -dt^2 + (dr + v dt)^2 + r^2 dphi^2, v = sqrt(r_s / r))
+// - outside the horizon, the static camera's sweep, one frame carried into the other
 
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl, table } from '../mirrors/glsl_run.mjs'
 
-// The photon seen at psi from straight up by the camera falling at r0, followed back by Runge and Kutta's fourth order on
-// its Hamiltonian: the angle it swept from far away, null where it comes from inside. What is left of the way past
-// `far`, where the hole bends nothing, is a straight line's
+// RK4 on the Hamiltonian, back along the photon the camera falling at r0 sees at psi from straight up: the angle swept
+// from far away, null where it comes from inside. Past `far`, where the hole bends nothing, the rest is a straight
+// line's
 function followed (psi, r0) {
   const far = 3e4
   const energy = 1 + Math.sqrt(1 / r0) * Math.cos(psi)
@@ -36,8 +37,8 @@ function followed (psi, r0) {
   return null
 }
 
-// Round a hole that spins: Kerr and Schild's own coordinates, Cartesian and one through both horizons (lengths in M, the
-// spin along z), where the light's Hamiltonian is flat space's less 2 H (l . p)^2. The radius, f = 2 H and l at a place
+// Kerr-Schild coordinates (Cartesian, regular through both horizons, lengths in M, spin along z), where the light's
+// Hamiltonian is flat space's less 2 H (l . p)^2: r, f = 2 H and l at a place
 function kerrSchild ([x, y, z], a) {
   const b = x * x + y * y + z * z - a * a
   const r2 = 0.5 * (b + Math.sqrt(b * b + 4 * a * a * z * z))
@@ -48,10 +49,10 @@ const plus = (one, two, times) => one.map((value, k) => value + times * two[k])
 const dot = (one, two) => one.reduce((sum, value, k) => sum + value * two[k], 0)
 const cross = (one, two) => [one[1] * two[2] - one[2] * two[1], one[2] * two[0] - one[0] * two[2], one[0] * two[1] - one[1] * two[0]]
 
-// The photon the camera at `r0`, `theta` and the azimuth `phi` sees along (up, north, east), followed back by Runge and
-// Kutta's fourth order: the direction it comes from and its energy there, null where it comes from no sky. The camera's
-// legs are laid here from the metric and its velocity alone: north against theta, east the gradient of the azimuth it
-// keeps (Doran's, falling) or the turn's own way (hovering), up what is left
+// RK4 back along the photon the camera at (`r0`, `theta`, `phi`) sees along (up, north, east): the direction it comes
+// from and its energy there, null where it comes from no sky. The camera's legs are laid from the metric and its
+// velocity alone: north against theta; east the gradient of the azimuth it keeps (Doran's, falling) or the turn's own
+// way (hovering); up what is left
 function kerrFollowed ({ a, r0, theta, phi, falls }, [up, north, east]) {
   const [s, c, sp, cp] = [Math.sin(theta), Math.cos(theta), Math.sin(phi), Math.cos(phi)]
   const from = [(r0 * cp - a * sp) * s, (r0 * sp + a * cp) * s, r0 * c]
@@ -59,7 +60,6 @@ function kerrFollowed ({ a, r0, theta, phi, falls }, [up, north, east]) {
   const l4 = [1, ...here.l]
   const metric = (one, two) => -one[0] * two[0] + one[1] * two[1] + one[2] * two[2] + one[3] * two[3] + here.f * dot(l4, one) * dot(l4, two)
   const unit = way => way.map(value => value / Math.sqrt(metric(way, way)))
-  // A step of r, of theta and of the azimuth
   const byR = [0, s * cp, s * sp, c]
   const byTheta = [0, (r0 * cp - a * sp) * c, (r0 * sp + a * cp) * c, -r0 * s]
   const byPhi = [0, -from[1], from[0], 0]
@@ -67,7 +67,7 @@ function kerrFollowed ({ a, r0, theta, phi, falls }, [up, north, east]) {
   const fall = Math.sqrt(2 * r0 * round)
   let still
   if (falls) {
-    // dr = -sqrt(2 r (r^2 + a^2)) / Sigma of its own time, and as much time as leaves it the energy 1 of rest far away
+    // dr / dtau = -sqrt(2 r (r^2 + a^2)) / Sigma, and the dt that gives energy 1, at rest far away
     const pace = -fall / (r0 * r0 + a * a * c * c)
     const moves = plus(byR.map(value => pace * value), byPhi, pace * a / (round + fall))
     const time = [1, 0, 0, 0]
@@ -89,7 +89,7 @@ function kerrFollowed ({ a, r0, theta, phi, falls }, [up, north, east]) {
   let toUp = square(byR)
   toUp = plus(toUp, toNorth, -metric(toUp, toNorth))
   toUp = unit(plus(toUp, toEast, -metric(toUp, toEast)))
-  // Its own way is against the look
+  // Light travels against the look
   const way = plus(plus(plus(still, toUp, -up), toNorth, -north), toEast, -east)
   const along = here.f * dot(l4, way)
   const pt = -way[0] + along
@@ -132,7 +132,6 @@ export default function fall ({ law }, m) {
   const { SPUN_FRAME, fallSpunAim, fallSpunFrame, fallSpunSky } = m.falling_spin
   const { traceSweep } = m.lens_trace
   const { SHADOW_RADII } = m.units
-  // What the camera r away counts a photon by, in free fall and hovering
   const falling = r => { const frame = [0, 0, 0, 0]; fallFrame(frame, 1 / r, true); return frame }
   const hovering = r => { const frame = [0, 0, 0, 0]; fallFrame(frame, 1 / r, false); return frame }
 
@@ -152,7 +151,6 @@ export default function fall ({ law }, m) {
       t.is(`from ${r} r_s a ray a thousandth short of the edge comes from the sky`, followed(edge - 0.001, r) === null ? 1 : 0, 0)
       t.is('and one a thousandth past it does not', followed(edge + 0.001, r) === null ? 1 : 0, 1)
     }
-    // At the horizon tan(psi / 2) = b_c; at the middle half of the view
     t.near('its edge at the horizon, 2 atan(b_c)', fallEdge(1, falling(1)), 2 * Math.atan(SHADOW_RADII), 1e-12)
     t.near('its edge at a millionth of r_s, a quarter turn', fallEdge(1e6, falling(1e-6)), Math.PI / 2, 0.003)
   })
@@ -161,9 +159,9 @@ export default function fall ({ law }, m) {
     for (const r of [20, 3, 2, 1.6]) {
       const v = Math.sqrt(1 / r)
       for (const psi of [0.3, 1, 1.8]) {
-        // Special relativity's aberration, the camera at rest seeing the one that falls pass at v
+        // Aberration: the camera at rest sees the falling one pass at v
         const still = Math.acos((Math.cos(psi) + v) / (1 + v * Math.cos(psi)))
-        // The static sweep of a ray that only climbs out is four points of Gauss's, good to some 2e-5 this near
+        // traceSweep of a ray that only climbs out is a 4-point Gauss rule, good to some 2e-5 this near
         t.near(`from ${r} r_s at ${psi} from straight up`, fallSweep(Math.sin(psi), Math.cos(psi), 1 / r, falling(r)), traceSweep(Math.PI - still, 1 / r), 5e-5)
       }
     }
@@ -172,7 +170,7 @@ export default function fall ({ law }, m) {
   law('Light falls in after the camera redder from straight up, by its fall and no more: half its frequency at the horizon', t => {
     t.near('its doublings from straight up at the horizon', fallDoublings(1, falling(1)), -1, 1e-12)
     for (const r of [20, 3, 1.6]) {
-      // The static camera's climb and the Doppler shift of the fall past it, met one after the other
+      // Gravitational blueshift at the static camera, then the Doppler shift of the fall past it
       const v = Math.sqrt(1 / r)
       for (const psi of [0, 1, 2]) {
         const still = (Math.cos(psi) + v) / (1 + v * Math.cos(psi))
@@ -182,7 +180,7 @@ export default function fall ({ law }, m) {
   })
 
   law('The hovering camera sees the static camera\'s sky, down to the horizon, where it closes to a point and no camera hovers', t => {
-    // Below the photon sphere too, where the static lens stops: against the falling camera there, carried back to rest
+    // Below the photon sphere too, where the static lens stops: hovering against falling there, carried back to rest
     for (const r of [20, 3, 1.6, 1.4, 1.1, 1.01]) {
       const v = Math.sqrt(1 / r)
       const edge = fallEdge(1 / r, hovering(r))
@@ -202,7 +200,7 @@ export default function fall ({ law }, m) {
   law('A line and a star\'s tint keep their light unshifted, and a line past the red or the blue is seen no more', t => {
     const { lineLight } = m.gas_light
     const into = { r: 0, g: 0, b: 0 }
-    // CIE 1931's own V at the two lines of a nebula and the green's peak
+    // CIE 1931 V at H-alpha, [O III] and V's green peak
     for (const [nanometres, bright] of [[656.3, 0.0733], [500.7, 0.3323], [555, 1]]) t.near(`how bright ${nanometres} nm is to the eye`, lineLight(nanometres, into), bright, 0.06)
     lineLight(656.3, into)
     t.above('the red line\'s red over its green', into.r / Math.max(into.g, 1e-9), 10)
@@ -230,18 +228,18 @@ export default function fall ({ law }, m) {
     }
     const taken = gasTaken(...colours[0].map(channels), new Float64Array(GAS_TAKEN))
     const bright = (kind, g) => m.black_body.lightLuma(gasSeen(taken, kind, Math.log2(g), into))
-    // CIE 1931's V at the two green lines and where they go to a tenth redder, 556 and 551 nm
+    // CIE 1931 V at the two green lines, at rest and a tenth redder (556 and 551 nm)
     t.within('the oxygen a tenth redder, over itself', bright(1, 0.9) / bright(1, 1), (3.838 + 1.282 * 0.996) / (3.838 * 0.3323 + 1.282 * 0.2627), 0.05)
     // Two lines alone go dark here, between 0.6 and 0.7 and past 1.7
     let least = Infinity
     for (let g = 0.3; g <= 3; g *= 1.02) least = Math.min(least, bright(0, g) / bright(0, 1))
     t.above('the hydrogen\'s gas at its darkest from 0.3 to 3 times its frequency, over itself', least, 0.2)
-    // Hydrogen's step at Balmer's edge over its eleventh line, whose light is 0.0397 of H-beta's (Liu et al. 2001): 0.112 an angstrom at
-    // 10 000 K, which Kramers's law overshoots by a tenth
+    // Balmer's step over hydrogen's eleventh line (0.0397 of H-beta's light, Liu et al. 2001): 0.112 an angstrom at 10
+    // 000 K, which Kramers's law overshoots by a tenth
     t.within('its glow\'s step at 364.6 nm, a nanometre', gasGlow(364.5) - gasGlow(364.8), 0.0446, 0.15)
   })
 
-  // The camera r (r_s) from the middle of a hole of spin a, `tilt` degrees from its axis, and what it sees along a way
+  // r in r_s, `tilt` in degrees from the spin axis
   const spun = (r, a, tilt, falls) => {
     const frame = new Array(SPUN_FRAME).fill(0)
     const stands = fallSpunFrame(frame, 1 / r, a, Math.cos(tilt * Math.PI / 180), falls)
@@ -279,7 +277,7 @@ export default function fall ({ law }, m) {
         shift = Math.max(shift, Math.abs(seen.energy - met.energy))
       }
       if (r === 0.6 && a === 0.9) {
-        // Light all but at rest against the hole's own way out, which no sky sent: its turn is too great to have come in
+        // Light all but at rest against the hole's own way out: its turn is too great to have come from any sky
         for (const east of [-0.6, -0.63, -0.66, -0.7]) parted += (spunSeen(camera, [-Math.sqrt(1 - east * east), 0, east]) === null) === (kerrFollowed(camera, [-Math.sqrt(1 - east * east), 0, east]) === null) ? 0 : 1
       }
       const name = `${falls ? 'falling' : 'hovering'} ${r} r_s from spin ${a}, ${tilt} degrees from its axis`
@@ -313,18 +311,16 @@ export default function fall ({ law }, m) {
   law('No camera hovers inside the ergosphere, and none falls past the second horizon', t => {
     t.is('over the equator of spin 0.9 one hovers at 1.001 r_s', spun(1.001, 0.9, 90, false).stands ? 1 : 0, 1)
     t.is('and none at 0.999', spun(0.999, 0.9, 90, false).stands ? 1 : 0, 0)
-    // The horizon of spin 0.9 is at 0.718 r_s, the second at 0.282
+    // Spin 0.9's horizons: 0.718 and 0.282 r_s
     t.is('over its pole one hovers at 0.72', spun(0.72, 0.9, 0, false).stands ? 1 : 0, 1)
     t.is('and none at 0.717', spun(0.717, 0.9, 0, false).stands ? 1 : 0, 0)
     t.is('one falls at 0.29', spun(0.29, 0.9, 90, true).stands ? 1 : 0, 1)
     t.is('and none is drawn at 0.28', spun(0.28, 0.9, 90, true).stands ? 1 : 0, 0)
-    // Beside the ergosphere the sky draws together toward the side the turn comes from
     const beside = spun(1.0005, 0.9, 90, false)
     t.is('beside the ergosphere the sky lies against the turn', spunSeen(beside, [0.05, 0, -0.99875]) ? 1 : 0, 1)
     t.is('and none of it straight up', spunSeen(beside, [1, 0, 0]) ? 1 : 0, 0)
   })
 
-  // The settings of a descent read with no scene (src/lib/descent_camera.ts)
   const { createDescentCamera, descentDepth, descentEnd, descentLeast, distanceAt } = m.descent_camera
   const { aimOnSky, descentSight } = m.descent_look
   const settingsOf = given => ({
@@ -413,7 +409,7 @@ export default function fall ({ law }, m) {
           const now = at(depth)
           const turnedThere = aimed(settingsOf({ ...given, cameraFall: distanceAt(depth, end), cameraFallLook: now.look, cameraFallTurn: now.turn }), look, turn)
           trembles = Math.max(trembles, Math.abs(turnedThere.look - now.look), Math.abs(turnedThere.turn - now.turn))
-          // A step the look moves over 2 degrees in, cut in ten: a jump would lie whole in one of them
+          // A step turning the look over 2 degrees is cut in ten: a jump would lie whole in one tenth
           const whole = before ? apart(wayOfLook(before), wayOfLook(now)) / D : 0
           if (whole > 2) {
             let most = 0
@@ -470,7 +466,6 @@ export default function fall ({ law }, m) {
       fallSpunFrame(frame, 1 / r, a, Math.cos(tilt), falls)
       return { fallFrame: [0, 0, 0, 0], fallEdge: 1, fallSpun: frame }
     }
-    // Every ray of the sky counted by itself, on a grid of angles
     const ray = []
     const counted = stands => {
       const spins = stands.fallSpun[4] > 0
@@ -501,8 +496,8 @@ export default function fall ({ law }, m) {
     t.near('hovering, the light of all the sky is one ray\'s', meanLevel(still(1.01, false), false, light), skyLevel(-0.5 * Math.log2(1 - 1 / 1.01), light), 1e-9)
     t.near('and beside the equator of a spinning hole too', meanLevel(spun(1.01, 0.95, Math.PI / 2, false), false, light), skyLevel(-0.5 * Math.log2(1 - 1 / 1.01), light), 1e-9)
     t.near('far from the hole the exposure is the picture\'s own', meanLevel(still(1e6, false), false, light), 0, 1e-4)
-    // What a black body is to the eye, millions of candelas a square metre: Planck's law through the CIE 1931 observer's
-    // curve, summed every 20 nm from its table
+    // Black bodies' luminance, Mcd/m^2: Planck's law through the CIE 1931 observer's curve, summed every 20 nm from its
+    // table
     const seen = { r: 0, g: 0, b: 0 }
     for (const [kelvin, bright] of [[3000, 30.25], [5772, 1846], [1e5, 568400]]) {
       m.black_body.blackBodyLight(kelvin, seen)
@@ -511,8 +506,7 @@ export default function fall ({ law }, m) {
   })
 
   law('A pixel beside the dark holds the mean of the sky it takes in, and one ray of it does not', t => {
-    // The falling variant's own text, a map of the sky drawn by a formula in place of the nebula's: a card reads a strip of
-    // a map as reads along it, averaged
+    // The falling variant's text, its nebula map a formula; a card reads a strip of a map as reads along it, averaged
     const text = m.composite_shader.compositeFallingFragmentShaderSource.replaceAll('textureGrad(map, ', 'stripOf(') + `
       vec4 skyAt (vec3 way) { return vec4(0.5 + 0.5 * sin(5.0 * way.x + 3.0 * way.y + 1.0), 0.5 + 0.5 * sin(9.0 * way.y - 4.0 * way.z), 0.5 + 0.5 * sin(2.0 * way.z + 7.0 * way.x), 1.0); }
       vec4 stripOf (vec3 way, vec3 along, vec3 aside) {
@@ -561,7 +555,7 @@ export default function fall ({ law }, m) {
         // By how much of the pixel's light a read is out, the sky's own swing 1
         const gap = got => Math.max(...[0, 1, 2].map(i => Math.abs(got[i] - mean[i]))) * sum[3] / PARTS
         const where = `${falls ? 'falling' : 'hovering'} at ${r} r_s, ${off} pixels from the dark`
-        // The piece at the edge is read straight, where the sky goes by without end: that is what is left
+        // What is left is the piece at the edge, read straight where the sky goes by without end
         t.below(`${where}: the averaged pixel from the mean of ${PARTS} rays`, gap(seen(read, x, mapped)), 0.025)
         t.below('and in a card\'s floats', gap(seen(onCard, x, mapped)), 0.025)
         if (off === 0.3) t.above('and one ray of it', gap(pointAt(x, 1)), 0.25)
@@ -598,8 +592,8 @@ export default function fall ({ law }, m) {
     fallSeen(lay(90, {}, 1, 1e7, 10), -Math.tan(10 * Math.PI / 180), 0, 0.01, moved)
     t.below('and 10 degrees to the left once it turns 10 degrees to the right', apart(star, moved), 2e-3)
     seen('a turn leaves straight up where it was', lay(90, {}, 1, 0.5, 70), 0, -1, 0)
-    // The spin's axis: one that points along the picture's up, seen level with the hole ahead, is the camera's north, and
-    // the turn goes to its right, as the lens has it
+    // As the lens has it: a spin axis up the picture, seen level with the hole ahead, is the camera's north, the turn
+    // to its right
     const spins = { spin: 0.9, spinUp: 0.9 }
     const legs = lay(0, spins)
     t.below('the north along the picture\'s up', apart(legs.fallNorth, [0, -1, 0]), 1e-12)

@@ -4,15 +4,15 @@ export default {
   content: [
     './index.html',
     './src/**/*.{js,ts,jsx,tsx}',
-    // Tables of numbers, a megabyte: no class stands there, and a build looked for one in every number
+    // Tables of numbers, a megabyte: no classes there, but a build would search every number for one
     '!./src/lib/*_table.ts'
   ],
   theme: {
     extend: {
       colors: {
-        // The shell has no hue of its own: the picture beside it is judged by eye, and a tinted surround
-        // would move what its white looks like. Three steps of carbon, two rules, three inks: the third still
-        // reads as text (4.5 to 1 and over) on every ground of the shell, a row under the pointer included
+        // The shell has no hue: the picture beside it is judged by eye, and a tinted surround would shift its white.
+        // Three steps of carbon, two rules, three inks: the third still reads as text (4.5 to 1 and over) on every
+        // ground of the shell, a row under the pointer included
         carbon: '#0b0b0b',
         surface: '#121212',
         raised: '#1b1b1b',
@@ -21,8 +21,8 @@ export default {
         ink: '#e9e7e2',
         'ink-2': '#b4b2ad',
         'ink-3': '#8f8e8a',
-        // Hue is data alone, one colour to a job. A setting above its default and one below it, in the
-        // scene's own Doppler tints (Flight Tint Ahead and Behind): light from what comes and what goes
+        // Hue is data alone, one colour a job. A setting above its default or below takes the scene's Doppler tints
+        // (Flight Tint Ahead and Behind): light from what comes and what goes
         up: '#8fbcff',
         down: '#ff9169',
         // Time: a film's playhead and the played part of its seek bar

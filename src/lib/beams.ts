@@ -1,12 +1,9 @@
-// Sheet Beams (gridBeams): two beams of light that run along the space sheet's dented surface at one pace,
-// side by side across the main hole's well, the textbook's picture of why light past a mass comes late: the
-// far beam keeps to the flat sheet, the near one runs down the well's wall and back up, so the same run along
-// the surface takes it less far ahead. A picture, not general relativity's delay (that is Light Front's
-// eikonal, light_front.ts): here only the sheet's drawn depth lengthens the way, and the beams go straight
-// across the plane, unbent. Each beam fills one row of a photon table (photons.ts layout), so the photon
-// program draws it, riding the sheet as the photons do: on the table's clock, its core where the beams cross
-// the well's line, so the table holds them as far as Beam Run reaches from any start Beam Start sets. It is
-// filled when the beams' lanes, their start or the well change, never per frame while they stand
+// Sheet Beams (gridBeams): two beams of light along the space sheet's dented surface at one pace, side by side across
+// the main hole's well. The textbook picture of why light past a mass comes late: the far beam keeps to the flat sheet,
+// the near one runs down the well's wall and up, so the same run takes it less far.
+// - A picture, not general relativity's delay (Light Front's eikonal, light_front.ts): only the sheet's drawn depth
+//   lengthens the way, and the beams cross the plane straight, unbent
+// - Each fills a row of a photon table (photons.ts layout), drawn by the photon program, riding the sheet as photons do
 
 import { LONGEST_RUN, PHOTON_COLUMNS, PHOTON_SAMPLES, layTicks, setClock, type PhotonClock } from './photons'
 import { kerrSheetThroat } from './sheet_kerr'
@@ -15,31 +12,29 @@ import { readSceneColor } from './scene_color'
 import type { SimulationSettings } from './simulation_presets'
 import { createPhotonSettings, type PhotonSettings } from './photon_program'
 
-// The step the walk along the surface takes across the plane, in throat radii: far finer than a tick of run
-// near the well, and WALK_SHARE of the distance from it farther out, where the surface's slope falls with the
-// distance (as its inverse square under slowed time, its root under curved space) and a step's chord leaves
-// the surface's length by its curvature squared: both beams are walked to the end of their table in some 2 ms
-// from any start, 1 100 radii out included, and stand within 0.002 radii of the surface's own length
+// The walk's step across the plane, throat radii: WALK_STEP near the well, far finer than a tick of run, and WALK_SHARE
+// of the distance farther out, where the surface's slope falls with distance (as r^-2 under slowed time, r^-1/2 under
+// curved space) and a chord misses the surface's length by its curvature squared. Both beams walk to their table's end
+// in some 2 ms from any start, 1 100 radii out included, within 0.002 radii of the surface's own length
 // (scripts/laws/sheet_measure.mjs)
 const WALK_STEP = 0.004
 const WALK_SHARE = 0.002
 
 export interface BeamSettings extends PhotonSettings {
-  // Where both beams start across the plane, in throat radii from the hole along its first direction, and how
-  // far from the hole's line each runs, in throat radii (the near beam on one side, the far one on the other)
+  // Throat radii: `start` along the plane's first direction from the hole; `near`, `far` each beam's distance from the
+  // hole's line, on opposite sides
   start: number
   near: number
   far: number
-  // The well's depth at the throat in throat radii, and a star's surface in throat radii (0: a hole), as the
-  // sheet's dent takes them
+  // Throat radii, as sheetDent takes them: the well's depth at the throat; a star's surface, 0 for a hole
   depth: number
   star: number
-  // Well Shape and the sheet's edge in throat radii, as the surface is drawn, and the well of space's unit in
-  // the depth's (spaceScale in space_grid.ts)
+  // As the surface is drawn: Well Shape, the sheet's edge in throat radii, and the space well's unit in the depth's
+  // (spaceScale in space_grid.ts)
   shape: number
   rim: number
   scale: number
-  // The main hole's spin along the sheet's normal, whose equator the surface is (GridSettings.spin)
+  // Main hole's spin along the sheet's normal (GridSettings.spin); the surface is its equator
   spin: number
 }
 
@@ -47,15 +42,13 @@ export function createBeamSettings (): BeamSettings {
   return { ...createPhotonSettings(), start: -12, near: 1.3, far: 8, depth: 0, star: 0, shape: 0, rim: 1, scale: spaceScale(1), spin: 0 }
 }
 
-// The depth of the sheet at a place, in throat radii, as SHEET_GLSL's sheetDepth gives it for the main hole
-// under `beams`' well
+// Twin of sheetDepth in SHEET_GLSL: the main hole's depth under `beams`' well, throat radii
 function depthAt (x: number, y: number, beams: BeamSettings) {
   return beams.depth * sheetDent(Math.hypot(x, y), 1, beams.star, beams.shape, beams.rim, beams.scale, beams.spin)
 }
 
-// One beam into table row `row`: its place across the plane at each of the table's runs `ticks` along the
-// surface, starting at (start, lane) and running along the plane's first direction. A beam that meets the
-// throat, `throatRim` throat radii from the hole, stops there
+// Fills row `row` with the beam's place across the plane at each run of `ticks` along the surface, from (start, lane)
+// along the first direction. At the throat, `throatRim` throat radii out, it stops
 function walk (table: Float32Array, row: number, start: number, lane: number, beams: BeamSettings, ticks: Float64Array, throatRim: number) {
   const base = row * PHOTON_COLUMNS * 2
   let x = start
@@ -75,7 +68,6 @@ function walk (table: Float32Array, row: number, start: number, lane: number, be
       }
       const nextZ = depthAt(nextX, lane, beams)
       const step = Math.hypot(across, nextZ - z)
-      // The last step is cut where the run reaches the sample, so the sample stands on it
       if (run + step >= target) {
         const share = (target - run) / step
         x += across * share
@@ -98,10 +90,10 @@ function walk (table: Float32Array, row: number, start: number, lane: number, be
 }
 
 /**
- * What lays both beams into a table, on a clock centred where they cross the well's line and reaching
- * LONGEST_RUN, which it sets in `clock`: row 0 the near one, row 1 the far one on the other side of the hole,
- * so it never runs across the near one's dip on the screen. Each is made with the drawer that fills its table
- * (the renderer's, or a law's), with the runs of the table being walked its own
+ * Makes a filler of both beams' table, each with its own `ticks` scratch (the renderer's, a law's). It centres `clock`
+ * where they cross the well's line, reaching LONGEST_RUN, so the table holds them as far as Beam Run reaches from any
+ * Beam Start. Row 0 the near beam, row 1 the far one on the other side of the hole, so it never crosses the near one's
+ * dip on screen
  */
 export function createBeamTrace () {
   const ticks = new Float64Array(PHOTON_SAMPLES)
@@ -115,8 +107,8 @@ export function createBeamTrace () {
 }
 
 /**
- * Lays the sheet's two beams (Sheet Beams) on the sheet as `grid` lies, its throat, dent and spin; their trace is
- * made again (`version`) only when what it runs along moves.
+ * Lays Sheet Beams on the sheet as `grid` lies (throat, dent, spin); retraced (`version`) only when what they run along
+ * moves
  */
 export function layBeams (beams: BeamSettings, grid: GridSettings, state: SimulationSettings) {
   beams.brightness = grid.throat > 0 ? state.gridBeams : 0

@@ -1,5 +1,5 @@
-// Губка Менгера, clip 5 of films/sponge/sponge.json: the cut goes on for ever. The camera nears a point of the face that the
-// cut comes back to every second step, over one sponge that stands still: no place in the frame moves (dive.py).
+// Губка Менгера, clip 5 of films/sponge/sponge.json: the cut goes on for ever. The camera nears a point of the face
+// that the cut comes back to every second step (dive.py).
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/sponge/clips/05_dive.js out.jpg -
 /* global film, set, wait, shot, drive, mark, now, at, meanwhile, input, speak */
 const LINES = {
@@ -9,11 +9,11 @@ const LINES = {
 // ---- the film's kit: what a clip of films/sponge/sponge.json shares with the others ----
 const lines = input.lines ?? {}
 // One colour for one thing in every clip: what the cube is made of is warm, its surface is cold, paint is gold
-// The particles are white and the grade gives them their colour, since it can change along a clip
+// White particles, coloured by the grade, which can change along a clip
 const matter = '#ffb478'
 const surface = '#8cc8ff'
 const white = [{ r: 255, g: 255, b: 255, enabled: true, percent: 100 }]
-// A line stands as long as the reel says (its `lines`), or what its words take at 150 a minute
+// A line lasts what the reel's `lines` say, or its words at 150 a minute
 const long = name => lines[name] ?? +(LINES[name].split(/\s+/).length * 60 / 150).toFixed(1)
 // Marks where a line starts, which its subtitles follow, and tells its length
 const say = name => {
@@ -21,11 +21,10 @@ const say = name => {
   if (!input.words?.[name] && typeof speak === 'function') speak(LINES[name], long(name))
   return long(name)
 }
-// The second of a line a word falls at, as the reel says (its `cues`), or this share of the line
 const until = second => wait(Math.max(0, second - now()))
-// The sponge is the field itself: each particle stands at one place of it (places.py), three to a place at first. What a step
-// takes out is let go and falls; it is less of the particles than of the volume, since the 5 % left of them would draw no wall.
-// The camera stands where the places were seen from
+// The sponge is the field itself: each particle stands at one place of it (places.py), three to a place at first. A
+// step lets go a smaller share of the particles than of the volume: the 5 % the volume keeps would draw no wall. The
+// camera stands where the places were seen from
 const YAW = -48
 const PITCH = 24
 // The head turned down lifts the sponge clear of the subtitles and moves no wall in front of another, as a step aside would
@@ -47,14 +46,14 @@ const LIGHT = 1.05
 const SIZE = 1.9
 const END = START + long('more') + 0.6
 const NEAR = Math.log10(1080 / (0.235 * 1920))
-// The camera comes 27 times nearer one point of a face. The sponge stands still: its places are worked out by dive.py, the
-// zoom cut into STAGES stages, and only a particle that has left the frame, or that a wall has come before, takes a new
-// place, at its own moment of the morph from one stage's file to the next (Stagger 1)
+// The camera comes ZOOM times nearer one point of a face over a sponge that stands still: dive.py works out its places
+// in STAGES stages, and only a particle that has left the frame, or that a wall has come before, takes a new place, at
+// its own moment of the morph between stage files (Stagger 1)
 const STAGES = 9
 const ZOOM = 27
 const RUN = 0.35
-// How far the way in has come at a second of the clip, 0 to 1: it sets off gently and holds an even pace, that is an even
-// number of times nearer a second
+// The share of the way in done at clip second s, 0 to 1: sets off gently, then an even pace, an even number of times
+// nearer a second
 const EASE = 1.2
 const run = s => (s <= RUN ? 0 : s < RUN + EASE ? (s - RUN) ** 2 / (2 * EASE) : s - RUN - EASE / 2)
 const come = s => Math.min(1, run(s) / run(END))

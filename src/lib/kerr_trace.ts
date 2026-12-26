@@ -1,33 +1,27 @@
-// The Ray Traced lens of a black hole that spins (Kerr): the exact path of light past it, the reference for
-// the copy the composite shader runs for every pixel (KERR_GLSL in kerr_glsl.ts, the same steps line by line).
-// Beside lens_trace.ts, which is the hole that does not spin: there a ray keeps to one plane and one integral
-// gives its sweep; here the hole drags space round with it, the ray leaves its plane, and its path is three
-// integrals, of which two are of the third kind (Carlson's R_J).
+// The Ray Traced lens of a spinning (Kerr) black hole: light's exact path, the reference for the composite shader's
+// copy (KERR_GLSL in kerr_glsl.ts, the same steps line by line). lens_trace.ts is the hole that does not spin: there a
+// ray keeps to one plane and one integral gives its sweep; here frame dragging takes it out of the plane, and its path
+// is three integrals, two of the third kind (Carlson's R_J).
 //
-// Inside, lengths are in M (half a Schwarzschild radius) and the coordinates are Boyer-Lindquist's. A ray
-// keeps two numbers for its whole path: lambda, its angular momentum about the spin axis, and eta, Carter's
-// constant, both per unit of energy. They split the motion in two: R(r) = (r^2 + a^2 - a lambda)^2 -
-// Delta (eta + (lambda - a)^2) carries the radius, Theta = eta + a^2 cos^2 - lambda^2 cot^2 the polar angle,
-// and Mino time, the integral of dr / sqrt(R), ties them together.
-//
-// The camera is the scene's, at rest (u along d/dt, F33), at 1 / u Schwarzschild radii, `incl` from the spin
-// axis: the observer whose clock F29 shifts all it sees by (restWell in shift_light.ts). It looks at the hole:
-// forward = -e_r, up = -e_theta (toward the north pole), right = e_phi, the legs of its own frame, which against
-// the frame of the observer who turns with space there (a ZAMO) moves against the spin at
-// v = 2 a r sin(incl) / (Sigma sqrt(Delta)), 0.060 of light's speed 3 r_s off in the equator of spin 0.9 and
-// 5.5e-4 at 28.9 r_s: its sky is that motion's aberration of the ZAMO's. Nothing stays at rest inside the
-// ergosphere, Sigma < 2 r (r_s r / Sigma > 1), which reaches 1 r_s from the hole in the equator; no camera the
-// scene hands a Kerr ray stands there, every one held at least CLOSEST_CAMERA (2 r_s) off (cameraAt in
-// lens_trace.ts), where v is at most 0.17 at spin 0.998. A pixel is (psi, chi): psi from forward, chi round
-// forward from right toward up. A ray is followed backwards from the camera, and what comes back is the
-// direction it came from at infinity, in that same basis.
-//
-// A ray that turns round outside the hole (R has four real roots, the outermost the turning point) is taken
-// in closed form: the radius by Legendre's substitution on the roots, the polar angle by Jacobi's functions.
-// A ray that only climbs out with no turning point (looking away from the hole, inside the mirror image of
-// the shadow) is a short smooth path with no closed form worth its cases (the roots are complex there, and
-// rays that never cross the equator live only there), so it is stepped: 24 Runge-Kutta steps of a point on
-// the unit sphere, which has no trouble at the poles.
+// - Lengths inside are in M (half a Schwarzschild radius), coordinates Boyer-Lindquist's. A ray keeps lambda (angular
+//   momentum about the spin axis) and eta (Carter's constant), both per unit of energy: R(r) = (r^2 + a^2 - a lambda)^2
+//   - Delta (eta + (lambda - a)^2) carries the radius, Theta = eta + a^2 cos^2 - lambda^2 cot^2 the polar angle, and
+//   Mino time, the integral of dr / sqrt(R), ties them.
+// - The camera is the scene's, at rest (u along d/dt) at 1 / u Schwarzschild radii, `incl` from the spin axis: the
+//   observer whose clock shifts all it sees (restWell in shift_light.ts). It looks at the hole: forward = -e_r, up =
+//   -e_theta (toward the north pole), right = e_phi, its own frame's legs. Against the ZAMO's frame there it moves
+//   against the spin at v = 2 a r sin(incl) / (Sigma sqrt(Delta)) (0.060 of light's speed 3 r_s off in the equator of
+//   spin 0.9, 5.5e-4 at 28.9 r_s): its sky is the ZAMO's with that motion's aberration.
+// - Nothing stays at rest inside the ergosphere, Sigma < 2 r (r_s r / Sigma > 1), which reaches 1 r_s in the equator;
+//   every camera handed a Kerr ray is held at CLOSEST_CAMERA (2 r_s) or farther (cameraAt in lens_trace.ts), where v is
+//   at most 0.17 at spin 0.998.
+// - A pixel is (psi, chi): psi from forward, chi round forward from right toward up. A ray is followed backwards from
+//   the camera; what comes back is the direction it came from at infinity, in that basis.
+// - A ray that turns outside the hole (R has four real roots, the outermost the turning point) is taken in closed form:
+//   the radius by Legendre's substitution on the roots, the polar angle by Jacobi's functions.
+// - A ray that only climbs out (looking away from the hole, inside the mirror image of the shadow) is a short smooth
+//   path with no closed form worth its cases (its roots are complex, and rays that never cross the equator live only
+//   there), so it is stepped: 24 Runge-Kutta steps of a point on the unit sphere, which has no trouble at the poles.
 import { SHADOW_RADII } from './units'
 import { GAUSS_4_UNIT_AT as GAUSS_AT, GAUSS_4_UNIT_WEIGHT as GAUSS_WEIGHT, carlsonRF } from './quadrature'
 
@@ -37,21 +31,21 @@ const HALF_PI = 0.5 * Math.PI
 const PI_HIGH = 3.140625
 const PI_LOW = 9.67653589793e-4
 const SQRT3 = Math.sqrt(3)
-// The camera never stands exactly on the spin axis, where its right and up have no meaning in these
-// coordinates: this far off it nothing is seen of the difference
+// On the spin axis the camera's right and up have no meaning in these coordinates: it is held this far off, where
+// nothing shows
 const SIN_FLOOR = 1e-5
-// Nor does a ray pass exactly through the axis, where its turn round it would be 0 times infinity
+// Keeps a ray off the axis itself, where its turn round it is 0 times infinity
 const ELL_FLOOR = 1e-6
-// Nor does it lie exactly in the equator's plane, where the polar swing has no amplitude to divide by
+// Keeps a ray off the equator's plane itself, where the polar swing has no amplitude to divide by
 const ETA_FLOOR = 1e-14
-// Nor does it lie exactly on the shadow's edge: the least third of the angle that parts the two outer roots
+// Keeps a ray off the shadow's edge itself: the least third of the angle that parts the two outer roots
 const EDGE_FLOOR = 1e-5
 const CARLSON_STEPS = 7
 const MEAN_STEPS = 4
 const CLIMB_STEPS = 24
 
-// The arctangent of x >= 0, to the last digits of a float. The GPU's own is a short polynomial, good to four
-// digits, and the roots of R are built on this angle; so the argument is halved twice and a series does the rest
+// atan(x), x >= 0, to a float's last digits: the GPU's own short polynomial is good to four, and the roots of R are
+// built on this angle, so the argument is halved twice and a series does the rest
 function kerrAtan (x: number) {
   const flip = x > 1
   let t = flip ? 1 / x : x
@@ -73,7 +67,7 @@ function kerrCos (x: number) {
   return 1 - x2 / 2 * (1 - x2 / 12 * (1 - x2 / 30 * (1 - x2 / 56 * (1 - x2 / 90 * (1 - x2 / 132 * (1 - x2 / 182 * (1 - x2 / 240)))))))
 }
 
-// Carlson's R_C(1, 1 + e): arctan(sqrt e) / sqrt e, which for e < 0 is the same with the hyperbolic arctangent
+// Carlson's R_C(1, 1 + e) = atan(sqrt e) / sqrt e, atanh for e < 0
 function kerrArc (e: number) {
   if (Math.abs(e) < 0.06) return 1 + e * (-1 / 3 + e * (0.2 + e * (-1 / 7 + e * (1 / 9 + e * (-1 / 11 + e / 13)))))
   if (e > 0) {
@@ -99,8 +93,8 @@ function kerrTail (x: number, y: number, z: number, p: number, scale: number) {
   return scale * (1 - 3 * e2 / 14 + e3 / 6 + 9 * e2 * e2 / 88 - 3 * e4 / 22 - 9 * e2 * e3 / 52 + 3 * e5 / 26) / (mean * Math.sqrt(mean))
 }
 
-// Carlson's R_F(x, y, z) with R_J(x, y, z, p) and R_J(x, y, z, q) from one run of the duplication, which
-// they share: the integrals of the first and the third kind. Left in carlF, carlJ1 and carlJ2
+// R_F(x, y, z), R_J(x, y, z, p) and R_J(x, y, z, q), the integrals of the first and third kind, from one shared
+// duplication, into carlF, carlJ1, carlJ2
 let carlF = 0
 let carlJ1 = 0
 let carlJ2 = 0
@@ -140,9 +134,9 @@ function kerrCarlson (x: number, y: number, z: number, p: number, q: number) {
   carlJ2 = kerrTail(x, y, z, q, scale) + 6 * sumQ
 }
 
-// Jacobi's sn and cn for the parameter whose complement kerrMeans was given, by the descending chain of
-// arithmetic and geometric means (Numerical Recipes' sncndn with a fixed count: the parameter of a ray that
-// turns round the hole is below 0.05, and four steps are exact for it). The quarter period is PI / (2 meanEnd)
+// Jacobi's sn and cn by the descending AGM chain, for the parameter whose complement kerrMeans got (Numerical Recipes'
+// sncndn at a fixed count: a turning ray's parameter is below 0.05, where four steps are exact). The quarter period is
+// PI / (2 meanEnd)
 const meanA = new Float64Array(MEAN_STEPS)
 const meanB = new Float64Array(MEAN_STEPS)
 let meanEnd = 1
@@ -182,14 +176,12 @@ function kerrJacobi (t: number) {
   jacobiCn = c * jacobiSn
 }
 
-// How fast a ray with no turning point climbs: the rates of change of the point of the unit sphere it is
-// over (n), that point's velocity in Mino time (w) and the turn the spinning hole has dragged it through,
-// all per step of s, where 1 / r = reach (1 - s^2) runs from the camera to infinity: the square puts the
-// short steps at the camera, next to which the path is bent most (the photon orbits lie just inside the
-// nearest camera, and against 24 even steps this is 30 times closer to the truth there). On the sphere the point
-// moves as a free one would (speed^2 = eta + lambda^2 + a^2 n_z^2) with a pull toward the poles, a^2 n_z
-// across the meridian; nothing in it is singular at a pole, as theta and phi would be. Reads climbState,
-// writes climbRate
+// Rates per s of a ray with no turning point: of the point of the unit sphere it is over (n), that point's velocity in
+// Mino time (w) and the frame-drag turn. 1 / r = reach (1 - s^2) runs from the camera to infinity: the square puts the
+// short steps at the camera, where the path bends most (the photon orbits lie just inside the nearest camera; 30 times
+// closer to the truth there than 24 even steps). On the sphere the point moves as a free one (speed^2 = eta + lambda^2
+// + a^2 n_z^2) with a pull toward the poles, a^2 n_z across the meridian; nothing is singular at a pole, as theta and
+// phi would be. Reads climbState, writes climbRate
 const climbState = new Float64Array(7)
 const climbTrial = new Float64Array(7)
 const climbRate = new Float64Array(7)
@@ -216,15 +208,15 @@ function kerrClimb (s: number, y: Float64Array) {
   climbRate[6] = -pace * climbSpin * v * (2 - climbSpin * climbLambda * v) / (1 - 2 * v + a2 * v * v)
 }
 
-// The direction a ray came from, for the pixel (psi, chi) of a camera `incl` from the spin axis of a hole of
-// this spin (a / M, 0 to 0.998), 1 / u Schwarzschild radii from it: `out` gets its three parts along the
-// camera's right, up and forward. False for a ray that came out of the hole
+// The direction a ray came from, into `out` (the camera's right, up, forward), for the pixel (psi, chi) of a camera
+// `incl` from the spin axis of a hole of this spin (a / M, 0 to 0.998), 1 / u Schwarzschild radii away. False for a ray
+// out of the hole
 export function kerrRay (psi: number, chi: number, spin: number, incl: number, u: number, out: Float64Array | number[]) {
   return kerrRayFrom(Math.sin(psi), Math.cos(psi), Math.sin(chi), Math.cos(chi), spin, Math.cos(incl), Math.sin(incl), u, out)
 }
 
-// The numbers a ray keeps, from the pixel it is seen in: lambda, Carter's eta, and on the way lambda /
-// sin(incl), p_theta and R at the camera. Left in aimLambda, aimEta, aimEll, aimPolar and aimRadial
+// A pixel's ray constants: lambda, Carter's eta, and on the way lambda / sin(incl), p_theta and R at the camera. Into
+// aimLambda, aimEta, aimEll, aimPolar, aimRadial
 let aimLambda = 0
 let aimEta = 0
 let aimEll = 0
@@ -233,31 +225,29 @@ let aimRadial = 0
 function kerrAim (sinPsi: number, cosPsi: number, sinChi: number, cosChi: number, a: number, ci: number, si: number, u: number) {
   const a2 = a * a
   const rr = 2 / u
-  // The camera's frame: Sigma and Delta of the metric, and Sigma (-g_tt), the square of its clock's rate
-  // against a far one's times Sigma, above 0 wherever a camera can stand at rest
+  // rest = Sigma (-g_tt): Sigma times the squared rate of the camera's clock against a far one's, above 0 wherever a
+  // camera can stand at rest
   const sigma = rr * rr + a2 * ci * ci
   const delta = rr * rr - 2 * rr + a2
   const rest = sigma - 2 * rr
-  // lambda / sin(incl), which stays finite on the axis where lambda is 0. The camera at rest counts a photon's
-  // energy E / sqrt(-g_tt) whichever way it comes, and its part along right, the static frame's e_phi leg
-  // (d_phi - g_tphi / g_tt d_t) / sqrt(g_phiphi - g_tphi^2 / g_tt), is lambda (-g_tt) + g_tphi over
-  // sqrt(Delta) sin(incl) of it; g_tphi = -2 a r sin^2 / Sigma is the turn of space the camera stands against
+  // lambda / sin(incl), finite on the axis where lambda is 0. The camera at rest counts a photon's energy E /
+  // sqrt(-g_tt) whichever way it comes, and its part along right, the static frame's e_phi leg (d_phi - g_tphi / g_tt
+  // d_t) / sqrt(g_phiphi - g_tphi^2 / g_tt), is lambda (-g_tt) + g_tphi over sqrt(Delta) sin(incl) of it; g_tphi = -2 a
+  // r sin^2 / Sigma is the turn of space the camera stands against
   let ell = -(sinPsi * cosChi * Math.sqrt(delta) * sigma + 2 * a * rr * si) / rest
   if (Math.abs(ell) < ELL_FLOOR) ell = ell < 0 ? -ELL_FLOOR : ELL_FLOOR
   aimEll = ell
   aimLambda = si * ell
-  // p_theta and R at the camera follow from the part of the ray's direction along up and along forward, by
-  // that energy, sqrt(Sigma / (Sigma - 2 r)). R at the camera is kept in this form, a square, and never
-  // worked out again from lambda and eta
+  // p_theta and R at the camera from the ray's parts along up and forward, times that energy, sqrt(Sigma / (Sigma - 2
+  // r)). R there stays in this form, a square, never recomputed from lambda and eta
   aimPolar = sigma * sinPsi * sinChi / Math.sqrt(rest)
   aimRadial = sigma * sigma * delta * cosPsi * cosPsi / rest
   aimEta = aimPolar * aimPolar + ci * ci * (ell * ell - a2)
 }
 
 /**
- * The numbers a ray keeps, for the pixel (psi, chi) of a camera at `sinIncl` (floored) from the axis of a hole
- * spinning at `a`, 1 / u Schwarzschild radii from it, into `out`: lambda, eta, lambda / sin(incl), p_theta at
- * the camera and R there (kerrAim), for a caller that follows the ray itself (the traced disc, disc_kerr.ts)
+ * kerrAim into `out` (lambda, eta, lambda / sin(incl), p_theta and R at the camera), `sinIncl` floored here, for a
+ * caller that follows the ray itself (the traced disc, disc_kerr.ts)
  */
 export function kerrAimInto (
   sinPsi: number, cosPsi: number, sinChi: number, cosChi: number, a: number, cosIncl: number, sinIncl: number, u: number,
@@ -271,7 +261,7 @@ export function kerrAimInto (
   out[4] = aimRadial
 }
 
-// The same from the sines and cosines, which is what a pixel has at hand
+// kerrRay from the sines and cosines, which a pixel has at hand
 export function kerrRayFrom (
   sinPsi: number, cosPsi: number, sinChi: number, cosChi: number,
   spin: number, cosIncl: number, sinIncl: number, u: number, out: Float64Array | number[]
@@ -292,11 +282,10 @@ export function kerrRayFrom (
   const square = a2 - lambda * lambda - eta
   const cube = 2 * (eta + (lambda - a) * (lambda - a))
   const fourth = -a2 * eta
-  // Its roots by Euler: r = (+-sqrt z1 +- sqrt z2 +- sqrt z3) / 2 for the roots z of the cubic
-  // z^3 + 2 square z^2 + (square^2 - 4 fourth) z - cube^2. Lengths are scaled so the numbers stay near 1
-  // (b^12 would not fit a float32), and the cubic's discriminant is written out as a polynomial, where its
-  // leading terms cancel on paper rather than in the arithmetic. Near the shadow's edge it is still the
-  // small difference it has to be: it is zero on the edge
+  // R's roots by Euler: r = (+-sqrt z1 +- sqrt z2 +- sqrt z3) / 2 for the roots z of the cubic z^3 + 2 square z^2 +
+  // (square^2 - 4 fourth) z - cube^2. Lengths are scaled to keep the numbers near 1 (b^12 would not fit a float32), and
+  // the cubic's discriminant is a polynomial whose leading terms cancel on paper, not in the arithmetic. Near the
+  // shadow's edge it is still a small difference: zero on it
   const size2 = Math.abs(eta) + lambda * lambda + a2 + 1e-12
   const size = Math.sqrt(size2)
   const sq = square / size2
@@ -314,13 +303,11 @@ export function kerrRayFrom (
   let rest = 0
   let rho = 0
   if (turns) {
-    // The cubic's angle, a third of which places its roots, and what it lacks to half a turn. Both are
-    // wanted near 0: `third` is the gap between the two outer roots of R, which closes at the shadow's edge,
-    // `rest` the gap between the two inner ones, which closes far from the hole
+    // The cubic's angle (a third of it places the roots) and its supplement. `third`, the gap of R's two outer roots,
+    // closes at the shadow's edge; `rest`, that of the inner two, far from the hole: both are wanted near 0
     const angle = kerrAtan(Math.sqrt(discriminant) / Math.max(Math.abs(along), 1e-30))
-    // On the edge itself the two outer roots are one and the integrals below run off to infinity; a ray is
-    // never taken closer to it than this. A ray facing away from the hole that is this close to the mirror
-    // image of the edge has nothing to gain from the roots and is stepped instead
+    // On the edge the two outer roots are one and the integrals below diverge: a ray is never taken closer than this. A
+    // ray facing away that is this close to the edge's mirror image gains nothing from the roots and is stepped
     const open = (along > 0 ? angle : PI - angle) / 3
     third = Math.max(open, EDGE_FLOOR)
     rest = (along > 0 ? PI - angle : angle) / 3
@@ -335,8 +322,8 @@ export function kerrRayFrom (
   let q2 = 0
   let q3 = 0
   if (turns) {
-    // The smallest z from the product of the three, cube^2, and every difference of two roots of R as a
-    // product of sines: none is the small difference of two large numbers
+    // z3 from the product of the three (cube^2), and root differences as products of sines: none is the small
+    // difference of two large numbers
     const z3 = cu * cu / (z1 * z2)
     q1 = Math.sqrt(z1)
     q2 = Math.sqrt(z2)
@@ -358,16 +345,16 @@ export function kerrRayFrom (
     q3 *= size
     const r41 = q1 + q2
     const r31 = q1 + q3
-    // The camera's distance from each root. From the turning point it is R at the camera over the other
-    // three, not a difference: a ray leaving square to the hole is at its turning point already
+    // The camera's distance from each root. From the turning point it is R at the camera over the other three, not a
+    // difference: a ray leaving square to the hole is there already
     const d1 = rr + 0.5 * (q1 + q2 + q3)
     const d2 = rr + 0.5 * (r32 - q3)
     const d3 = rr - 0.5 * (r32 + q3)
     const d4 = radial / (d1 * d2 * d3)
     const inner4 = r4 - a2 / horizon
     const outer4 = r4 - horizon
-    // Legendre's x^2 = (r - r4) r31 / ((r - r3) r41) makes of the integrals over r the standard three. At
-    // infinity and at the camera 1 - x^2, 1 - k x^2 and 1 - n x^2 are each a product with r43 in it
+    // Legendre's x^2 = (r - r4) r31 / ((r - r3) r41) turns the integrals over r into the standard three. At infinity
+    // and at the camera 1 - x^2, 1 - k x^2 and 1 - n x^2 are each a product with r43 in it
     const xFar = Math.sqrt(r31 / r41)
     kerrCarlson(r43 / r41, r43 / r42, 1, r43 / outer4, r43 / inner4)
     let first = xFar * carlF
@@ -375,24 +362,22 @@ export function kerrRayFrom (
     let thirdInner = xFar * xFar * xFar * carlJ2 / 3
     const xNear = Math.sqrt(d4 * r31 / (d3 * r41))
     kerrCarlson(r43 * d1 / (d3 * r41), r43 * d2 / (d3 * r42), 1, r43 * (rr - horizon) / (outer4 * d3), r43 * (rr - a2 / horizon) / (inner4 * d3))
-    // A ray that leaves the camera toward the hole goes down to the turning point and out; one that leaves
-    // away from it has that first stretch behind it
+    // Toward the hole a ray goes down to the turning point and out; away from it, that first stretch is behind
     const inward = cosPsi > 0 ? 1 : -1
     first += inward * xNear * carlF
     thirdOuter += inward * xNear * xNear * xNear * carlJ1 / 3
     thirdInner += inward * xNear * xNear * xNear * carlJ2 / 3
     const front = 2 / Math.sqrt(r31 * r42)
-    // Mino time of the whole path, and the integrals of 1 / (r - horizon) over it for the outer and the
-    // inner horizon, each as 1 / (r4 - horizon) less a term that is 0 at the turning point; the turn the
-    // hole drags the ray through is their sum in partial fractions
+    // Mino time of the whole path, and its integrals of 1 / (r - horizon) for the outer and inner horizons, each 1 /
+    // (r4 - horizon) less a term 0 at the turning point; the frame-drag turn is their partial-fraction sum
     const mino = front * first
     const outerSweep = (mino - r41 * r43 / (r31 * outer4) * front * thirdOuter) / outer4
     const innerSweep = (mino - r41 * r43 / (r31 * inner4) * front * thirdInner) / inner4
     const drag = a * ((2 * horizon - a * lambda) * outerSweep - (2 * a2 / horizon - a * lambda) * innerSweep) / (2 * Math.sqrt(1 - a2))
 
-    // The polar angle swings between +-acos(sqrt(top)): cos(theta) = sqrt(top) cos(phase), and the phase
-    // is Jacobi's amplitude of Mino time. `low` is sin^2 at the swing's ends, from the quadratic for sin^2
-    // so that it keeps its digits when the ray passes by a pole
+    // The polar angle swings between acos(+-sqrt(top)): cos(theta) = sqrt(top) cos(phase), the phase Jacobi's amplitude
+    // of Mino time. `low`, sin^2 at the swing's ends, comes from the quadratic for sin^2, to keep its digits when the
+    // ray passes by a pole
     const etaUp = Math.max(eta, ETA_FLOOR)
     const total = etaUp + a2 + lambda * lambda
     const root = Math.sqrt((etaUp + a2 - lambda * lambda) * (etaUp + a2 - lambda * lambda) + 4 * etaUp * lambda * lambda)
@@ -401,8 +386,8 @@ export function kerrRayFrom (
     const low = 2 * lambda * lambda / (total + root)
     const parameter = a2 * top / (a2 * top + rate2)
     const squeeze = a2 * top / rate2
-    // The phase at the camera: its sine from Theta there, which is p_theta^2, and its cosine from the
-    // camera's latitude; whichever is the smaller is the one that is trusted
+    // The phase at the camera: sine from Theta there, p_theta^2, cosine from the camera's latitude; the smaller is
+    // trusted
     const sin2 = Math.min(polar * polar * si * si * rate2 / ((a2 * ci * ci + rate2) * etaUp), 1)
     let sinStart = Math.sqrt(sin2)
     let cosStart = (ci < 0 ? -1 : 1) * Math.sqrt(1 - sin2)
@@ -423,8 +408,8 @@ export function kerrRayFrom (
     const odd = halves - 2 * Math.floor(0.5 * halves) > 0.5 ? -1 : 1
     const sn = jacobiSn
     const cn = jacobiCn
-    // The integral of 1 / sin^2(theta) over the path, Legendre's third kind measured from the equator, with
-    // the whole swings between the two ends counted in
+    // Integral of 1 / sin^2(theta) over the path: Legendre's third kind from the equator, plus the whole swings between
+    // the ends
     kerrCarlson(sn * sn, 1 + squeeze * cn * cn, 1, low + top * sn * sn, 1)
     let sweepEnd = -(sn < 0 ? -1 : 1) * cn * (carlF + top * cn * cn * carlJ1 / 3)
     const swings = sn < 0 ? halves - 1 : halves
@@ -495,14 +480,13 @@ export function kerrRayFrom (
   return true
 }
 
-// The stretches of 1 / r the fall to the horizon is cut
-// into, the integrand being steepest where the ray passes the photon orbits just inside the shadow's edge;
-// and the Runge-Kutta steps of Mino time its polar motion is followed in
+// Stretches of 1 / r for the fall to the horizon (the integrand is steepest at the photon orbits, just inside the
+// shadow's edge); Runge-Kutta steps of Mino time for its polar motion
 const HORIZON_PANELS = 8
 const ROLL_STEPS = 24
 
-// The point of the unit sphere a ray is over and its velocity, per unit of Mino time, as kerrClimb has it
-// with the radius taken out, and cos^2 of the polar angle. Reads a y of seven, writes rollRate
+// kerrClimb with the radius taken out: rates per Mino time of the sphere point, its velocity and the integral of cos^2
+// theta. Reads a y of seven, writes rollRate
 const rollTrial = new Float64Array(7)
 const rollRate = new Float64Array(7)
 const rollSum = new Float64Array(7)
@@ -518,23 +502,21 @@ function kerrRoll (total: number, a2: number, y: Float64Array) {
   rollRate[6] = y[2] * y[2]
 }
 
-// Where a ray seen inside the shadow left the horizon, for the pixel (psi, chi) of the same camera as
-// kerrRayFrom. `out` gets the point of the unit sphere over which it left, along the camera's meridian
-// (toward the camera), along the way the hole turns there and along the spin axis, and in out[3] how much
-// longer than the camera's own time the light took, in M; all in outgoing Kerr coordinates.
+// Where a ray seen inside the shadow left the horizon, for the pixel (psi, chi) of the same camera as kerrRayFrom, in
+// outgoing Kerr coordinates. `out` gets the point of the unit sphere it left over, along the camera's meridian (toward
+// the camera), along the way the hole turns there and along the spin axis; out[3]: how much longer than the camera's
+// own time the light took, in M.
 //
-// Followed backwards, such a ray falls from the camera to the horizon with no turning point, so Mino time
-// and the radius's two integrals are smooth integrals over 1 / r, taken by Gauss-Legendre. The polar motion
-// is not taken in closed form: seen from near a pole the middle of the shadow is made of rays with eta < 0,
-// which never cross the equator and which kerrRayFrom's Jacobi swing has no form for, so it is followed as
-// kerrClimb follows it, a point rolling on the unit sphere, here in even steps of Mino time.
+// Followed backwards, such a ray falls to the horizon with no turning point, so Mino time and the radius's two
+// integrals are smooth integrals over 1 / r, by Gauss-Legendre. The polar motion is not in closed form: near a pole the
+// shadow's middle is rays with eta < 0, which never cross the equator and have no form in kerrRayFrom's Jacobi swing,
+// so it rolls on the unit sphere as in kerrClimb, in even steps of Mino time.
 //
-// Boyer-Lindquist's phi and t run off to infinity at the horizon, a ray winding round it for ever as it
-// falls. The light that comes out of it left the horizon's past sheet, where the outgoing coordinates are
-// regular: phi less the integral of a / Delta dr, t less that of (r^2 + a^2) / Delta dr. In them the radial
-// part of the turn, a P / Delta - a - a sqrt(R) / Delta, is a K / (P + sqrt(R)) - a, with P = r^2 + a^2 -
-// a lambda and K = eta + (lambda - a)^2, finite at the horizon (as (P^2 - R) / Delta is K); the time's is the
-// same with r^2 + a^2 in place of a, plus a lambda - a^2 sin^2(theta). The horizon's generators turn at
+// Boyer-Lindquist's phi and t diverge at the horizon, a falling ray winding round it for ever. Its light left the past
+// horizon, where the outgoing coordinates are regular: phi less the integral of a / Delta dr, t less that of (r^2 +
+// a^2) / Delta dr. In them the radial part of the turn, a P / Delta - a - a sqrt(R) / Delta, is a K / (P + sqrt(R)) -
+// a, with P = r^2 + a^2 - a lambda and K = eta + (lambda - a)^2, finite at the horizon (as (P^2 - R) / Delta is K); the
+// time's is the same with r^2 + a^2 in place of a, plus a lambda - a^2 sin^2(theta). The horizon's generators turn at
 // Omega_H = a / (2 r+) in these coordinates
 const rollState = new Float64Array(7)
 export function kerrHorizonFrom (
@@ -552,7 +534,7 @@ export function kerrHorizonFrom (
   const cube = 2 * (eta + (lambda - a) * (lambda - a))
   const fourth = -a2 * eta
   const reach = 0.5 * cube
-  // 1 / r from the camera to the horizon. In it dr / sqrt(R) is dv / s, s^2 = R / r^4
+  // v = 1 / r from the camera to the horizon: dr / sqrt(R) = dv / s, s^2 = R / r^4
   const near = 0.5 * u
   const span = (1 / (1 + Math.sqrt(1 - a2)) - near) / HORIZON_PANELS
   let mino = 0
@@ -599,8 +581,8 @@ export function kerrHorizonFrom (
     for (let j = 0; j < 7; j++) rollState[j] += h / 6 * (rollSum[j] + rollRate[j])
   }
   const length = Math.sqrt(rollState[0] * rollState[0] + rollState[1] * rollState[1] + rollState[2] * rollState[2])
-  // The sphere carries the turn the polar motion makes; the radius's part turns the point after it, the
-  // opposite way to phi's own sweep, since the ray is followed backwards
+  // The sphere holds the polar motion's turn; the radius's part turns the point after it, against phi's own sweep, the
+  // ray being followed backwards
   const sinTurn = Math.sin(-drag)
   const cosTurn = Math.cos(-drag)
   out[0] = (rollState[0] * cosTurn - rollState[1] * sinTurn) / length
@@ -609,8 +591,8 @@ export function kerrHorizonFrom (
   out[3] = lag + a2 * rollState[6]
 }
 
-// The two numbers a ray circling the hole at radius r keeps, the spherical photon orbits: every ray on the
-// shadow's edge winds onto one of them. Left in edgeLambda and edgeEta
+// lambda and eta of the spherical photon orbit at radius r, into edgeLambda, edgeEta; every ray on the shadow's edge
+// winds onto one
 let edgeLambda = 0
 let edgeEta = 0
 function photonOrbit (r: number, a: number) {
@@ -618,12 +600,10 @@ function photonOrbit (r: number, a: number) {
   edgeEta = -r * r * r * (r * r * r - 6 * r * r + 9 * r - 4 * a * a) / (a * a * (r - 1) * (r - 1))
 }
 
-// The shadow's edge as this camera sees it: the angle from forward to the edge, written into `out` for
-// `chiSamples` directions round forward, chi = 2 PI k / chiSamples. The rays of the edge are those that wind
-// onto a photon orbit, between the one that turns with the hole (closest in) and the one against it; each
-// orbit's lambda and eta, put through the camera's frame backwards, is a point of the edge, and the points are
-// found again at the even steps of chi by halving. The edge is the same above and below the equator's line.
-// 128 directions take about 0.1 ms
+// The shadow's edge as this camera sees it: the angle from forward to it, into `out` for `chiSamples` directions, chi =
+// 2 PI k / chiSamples. Its rays wind onto the photon orbits from the prograde one (closest in) to the retrograde one;
+// each orbit's lambda and eta, put back through the camera's frame, is a point of the edge, found again at even chi by
+// halving. The edge is the same above and below the equator's line. 128 directions take about 0.1 ms
 export function shadowCurve (spin: number, incl: number, u: number, chiSamples: number, out: Float32Array) {
   const rr = 2 / u
   if (spin < 1e-6) {
@@ -639,8 +619,8 @@ export function shadowCurve (spin: number, incl: number, u: number, chiSamples: 
   const delta = rr * rr - 2 * rr + a2
   const rest = sigma - 2 * rr
   const cot2 = ci * ci / (si * si)
-  // The orbits this camera can see are those whose rays reach its latitude: Theta >= 0 there. They lie
-  // between two radii either side of the orbit that passes over the poles (lambda = 0)
+  // The camera sees the orbits whose rays reach its latitude (Theta >= 0 there): the radii between two either side of
+  // the polar orbit (lambda = 0)
   let near = 2 * (1 + Math.cos(2 / 3 * Math.acos(-a)))
   let far = 2 * (1 + Math.cos(2 / 3 * Math.acos(a)))
   let lo = near
@@ -673,8 +653,8 @@ export function shadowCurve (spin: number, incl: number, u: number, chiSamples: 
   const half = Math.floor(chiSamples / 2)
   for (let k = 0; k <= half; k++) {
     const chi = 2 * PI * k / chiSamples
-    // The orbit whose point of the edge lies at this chi. The radius runs along a cosine, which spreads the
-    // points evenly where the edge meets the equator's line
+    // The orbit whose edge point is at this chi. The radius runs along a cosine, spreading the points evenly where the
+    // edge meets the equator's line
     let from = 0
     let to = PI
     let across = 0

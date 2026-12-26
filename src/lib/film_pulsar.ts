@@ -1,8 +1,7 @@
-// When a pulsar's radio beam passes an observer, for a script to draw the telescope's record from and lay its knocks
-// by: the script's word pulsar() (film_script.ts). The scene turns the star frame by frame, so the turn is added up
-// here over the film's own frames as its player steps them, and the beam's light at the observer is the law the scene
-// draws it by (beamShare in pulsar_beam.ts), from the same axes and camera: `measure().pulsar` of a scene stepped as
-// far says the same (scripts/laws/bodies.mjs).
+// When a pulsar's radio beam passes an observer, for the script word pulsar() (film_script.ts): the telescope's record
+// and its knocks. Twin of the scene: the star's turn is added up over the film's frames as its player steps them, and
+// the light at the observer is the law the scene draws it by (beamShare in pulsar_beam.ts), from the same axes and
+// camera, so `measure().pulsar` of a scene stepped as far says the same (scripts/laws/bodies.mjs).
 import { applyTracks, filmSpeed, type FilmPlan } from './film'
 import { cameraPose, holeFrame, pivotOf, POSE_SLOTS, seenAtHole } from './camera_pose'
 import { starRim } from './hole_stead'
@@ -12,7 +11,7 @@ import { surfaceDepth } from './ray_image'
 import { starFrame } from './star_surface'
 import { CRITICAL_IMPACT, DEGREE, REFERENCE_FPS } from './units'
 
-// The settings a beam's place hangs on: a script that moves one after pulsar() has read past that second is told so
+// A script that moves one of these at a second pulsar() has already read past is told so
 export const PULSAR_KEYS = [
   'speed', 'neutronStar', 'neutronSurface', 'neutronBend', 'neutronTilt', 'neutronTurn', 'neutronPhase', 'neutronField', 'neutronPeriod',
   'neutronBeamHeight', 'spinTilt', 'spinAxis', 'blackHoleSize', 'blackHoleFormed', 'blackHoleX', 'blackHoleY', 'blackHoleDepth', 'farZ',
@@ -22,27 +21,27 @@ export const PULSAR_KEYS = [
 // A pass counts from this share of the beam's middle's light at the observer
 const LEAST_PASS = 0.01
 
-// Where an observer stands: at the camera, at a place round the star in black hole radii (right, up and toward a camera
-// at rest), or `away` radii out where the north beam's middle comes by at `round` degrees about the star's axis (0
-// where the star's own turn begins, the scene's right)
+// `at`: the camera, or a place round the star in black hole radii (right, up, toward a camera at rest). `round`: `away`
+// radii out, where the north beam's middle comes by at `round` degrees about the star's axis (0 where the star's own
+// turn begins, the scene's right)
 export type PulsarObserver = { at: 'camera' } | { at: readonly [number, number, number] } | { round: number, away: number }
 
 export interface PulsarReading {
   // The share of its middle's light the nearer beam sends the observer at a second of the film, 0 to 1
   flux: (second: number) => number
-  // The seconds between two of the film at which a beam's middle comes nearest the observer, those that light it
+  // The seconds from `from` to `to` at which a beam's middle comes nearest the observer, of the beams that light it
   passes: (from: number, to: number) => number[]
   // The observer's place on the picture at a second, in the hole's radii, as { hole: [x, y] } takes it
   place: (second: number) => [number, number]
 }
 
 /**
- * Reads the beams of the star of `planOf()`'s film (the film as far as the script has written it: asked again when it
- * may have changed) at `observer`.
+ * `planOf`: the film as far as the script has written it, asked again for each reading; a changed plan starts the sums
+ * over
  */
 export function readPulsar (planOf: () => FilmPlan, observer: PulsarObserver): PulsarReading {
   let plan: FilmPlan | null = null
-  // The star's turn and the camera's own circling at each frame of the film, radians, added up as far as was asked
+  // The star's turn and the camera's circling at each frame, radians, summed as far as asked
   let turns: number[] = []
   let circles: number[] = []
   const shape = createBeamShape()
@@ -64,11 +63,11 @@ export function readPulsar (planOf: () => FilmPlan, observer: PulsarObserver): P
     return now
   }
 
-  // Adds the turn up to a frame, as the film's player steps it (stepScene in film_render.ts)
+  // Twin of stepScene (film_render.ts): the turn summed up to a frame
   const reachFrame = (own: FilmPlan, index: number) => {
     if (turns.length === 0) {
       applyTracks(own, 0)
-      // The warm-up, and a looping film's lead-in, at the turn the film starts with
+      // The warm-up and a looping film's lead-in turn at the first frame's rates
       const lead = own.loop > 0 ? Math.max(1, Math.min(own.frames - 1, Math.round(own.loop * own.fps))) + 1 : 0
       const before = Math.round(own.warmup * REFERENCE_FPS) / REFERENCE_FPS + lead / own.fps
       turns.push(before * own.settings.neutronTurn * 2 * Math.PI)
@@ -91,8 +90,8 @@ export function readPulsar (planOf: () => FilmPlan, observer: PulsarObserver): P
     }
   }
 
-  // The beam at the observer at a second: its share of light, how far its azimuth runs ahead of the observer's
-  // (radians, unwrapped with the star's turn) and the observer's place on the picture
+  // At a second: `share` of light, `ahead` the beam's azimuth over the observer's (radians, unwrapped with the star's
+  // turn), `x`, `y` the observer on the picture
   const read = (second: number) => {
     const own = film()
     const at = Math.max(second, 0) * own.fps
@@ -116,8 +115,8 @@ export function readPulsar (planOf: () => FilmPlan, observer: PulsarObserver): P
     const pivot = pivotOf(state)
     const unit = pivot / focal
     const move = state.blackHoleSize / 100 * Math.min(width, height) * unit
-    // Its lean into its own swing (Camera Bank) and its float in the hand are left to the scene: neither moves the light,
-    // and they turn a place by a few degrees
+    // The camera's lean into its swing (Camera Bank) and its float in the hand are left to the scene: neither moves the
+    // light, and they turn a place by a few degrees
     cameraPose(
       state.cameraYaw * DEGREE + circled, state.cameraPitch * DEGREE, state.cameraRoll * DEGREE, state.cameraLookYaw * DEGREE, state.cameraLookPitch * DEGREE,
       state.cameraMoveRight * move, state.cameraMoveUp * move, state.cameraMoveIn * move, pivot, pose
@@ -175,7 +174,7 @@ export function readPulsar (planOf: () => FilmPlan, observer: PulsarObserver): P
       out.y = -(seen(holeX + place[0] * size, holeY - place[1] * size, -place[2] * size, 1) / depthAt - hy / hz) / edge
     }
     out.share = Math.abs(beamShare(x, y, z, r, camera, spin, magnet, shape))
-    // The observer's azimuth about the axis from the meridian the star turns from, less the beam's
+    // The observer's azimuth is from the meridian the star turns from; `ahead` is the beam's less it
     starFrame(axis[0], axis[1], axis[2], 1, 0, 0, 0, 0, frame)
     const zero = new Float64Array(3)
     looked(frame[0], frame[1], frame[2], zero)
@@ -191,8 +190,8 @@ export function readPulsar (planOf: () => FilmPlan, observer: PulsarObserver): P
       const { x, y } = read(second)
       return [x, y]
     },
-    // The north beam's middle comes by where it runs whole turns ahead, the south's half a turn on: each half turn it
-    // goes through between two frames is one pass, found by halving
+    // The north beam's middle comes by where `ahead` is whole turns, the south's half a turn on: each half turn crossed
+    // between two frames is one pass, found by halving
     passes: (start, end) => {
       const found: number[] = []
       const step = 1 / film().fps
@@ -201,7 +200,7 @@ export function readPulsar (planOf: () => FilmPlan, observer: PulsarObserver): P
       for (let second = start; second < end - 1e-9; second += step) {
         const next = Math.min(second + step, end)
         const after = half(next)
-        // The observer's own azimuth comes round from 180 to -180 degrees: no turn of the star's
+        // A jump is the observer's azimuth wrapping from 180 to -180 degrees, no turn of the star's
         if (Math.abs(after - before) < 1.5) {
           const way = Math.sign(after - before)
           const first = way > 0 ? Math.floor(before) + 1 : Math.ceil(before) - 1

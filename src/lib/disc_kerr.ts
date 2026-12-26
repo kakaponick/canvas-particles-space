@@ -1,48 +1,40 @@
-// The traced disc round a hole that spins: where a ray of the Ray Traced lens of a spinning hole (kerr_trace.ts)
-// crosses the disc's plane, how far from the hole, and what the photon carries there for the gas's shift. The
-// composite shader runs the same steps under the same names (discKerr in DISC_GLSL of disc_glsl.ts) for every
-// pixel of the disc while the hole spins; this copy, in double precision, is what the shader is held to.
+// The traced disc round a spinning hole: where a ray of its Ray Traced lens (kerr_trace.ts) crosses the disc's plane,
+// how far out, and what the photon carries there for the gas's shift. discKerr (DISC_GLSL of disc_glsl.ts) runs the
+// same steps under the same names for every pixel of the disc while the hole spins, held to this double-precision copy.
 //
-// Round a spinning hole a ray leaves its plane, so the plane of the disc is crossed where the ray's place,
-// followed back from the camera, changes side, and no longer every half turn. The ray is followed in Mino time
-// tau (d tau = d(affine) / Sigma), in which Kerr's equations part into the radius's and the polar angle's:
-// - the radius as u = M / r, whose (du/dtau)^2 is Q(u) = R(r) / r^4 = 1 + square u^2 + cube u^3 + fourth u^4,
-//   a polynomial with no end at infinity, taken as u'' = Q'(u) / 2 so a turning point is passed as any other;
-// - the polar angle as kerrRoll has it, the point of the unit sphere the ray is over and its velocity, which
-//   has no trouble at the poles;
-// - the turn the hole drags the ray through, a (2 r - a lambda) / Delta, after the sphere's own.
-// All three are stepped together by Runge and Kutta's fourth order, DISC_KERR_STEPS steps of a fixed share of
-// a radian of the ray's sweep round the hole (DISC_KERR_STRIDE / sqrt(eta + lambda^2 + a^2)) and of the drag's
-// turn, which beside the horizon winds the ray round faster than it sweeps, no longer than
-// that share of the horizon's u on a ray that falls nearly straight in, and on a ray that climbs out no longer
-// than that share of its distance, so an outgoing ray is followed outward at any distance. A crossing is found where the place's height over the disc's plane changes sign within a step,
-// at the root of the cubic through its height and rate at the step's two ends (Hermite's), and the radius,
-// the place on the sphere and the drag are taken there by the same cubic.
+// The ray leaves its plane, so it crosses the disc's where its place, followed back from the camera, changes side, not
+// every half turn. In Mino time tau (d tau = d(affine) / Sigma) Kerr's equations part into the radius's and the polar
+// angle's:
+// - the radius as u = M / r, (du/dtau)^2 = Q(u) = R(r) / r^4 = 1 + square u^2 + cube u^3 + fourth u^4, a polynomial
+//   with no end at infinity, taken as u'' = Q'(u) / 2 so a turning point passes as any other
+// - the polar angle as in kerrRoll: the point of the unit sphere the ray is over and its velocity, no trouble at the
+//   poles
+// - the turn the hole drags the ray through, a (2 r - a lambda) / Delta, after the sphere's own
+// All three are stepped together by Runge and Kutta's fourth order, DISC_KERR_STEPS steps sized at the loop. A crossing
+// is where the height over the disc's plane changes sign within a step, at the root of the cubic through height and
+// rate at the step's ends (Hermite's); radius, place on the sphere and drag are taken there by the same cubic.
 //
-// This is nature's ray, solved: the steps' error is the method's and the float's, held by the laws in
-// scripts/laws/rays.mjs (against the closed form of the hole that does not spin, against kerrRayFrom's
-// direction at infinity, and against the same steps taken a hundred times finer).
+// Nature's ray, solved: the error is the method's and the floats', held by scripts/laws/rays.mjs (against the closed
+// form with no spin, kerrRayFrom's direction at infinity, and steps 100 times finer).
 //
-// Lengths are in M within; the frame is kerrRoll's: x toward the camera's meridian, y the way the hole turns
-// there, z along the spin.
+// Lengths in M; the frame is kerrRoll's: x toward the camera's meridian, y the way the hole turns there, z along the
+// spin.
 import { kerrAimInto } from './kerr_trace'
 
-// Steps a ray is followed through, and the share of a radian of its sweep each takes: 32 of 0.35, eleven
-// radians, carry a ray once and three quarters round, past the third crossing of any plane through the hole
-// for a ray that winds onto the photon orbits, and hold its crossings to about a thousandth of a radius there
-// (scripts/laws/rays.mjs). Each step is four of the ray's rates: the pass's price is their count
+// Steps, and the share of a radian of its sweep each takes: 32 of 0.35, eleven radians, carry a ray once and three
+// quarters round, past the third crossing of any plane through the hole for a ray winding onto the photon orbits, and
+// hold its crossings to about a thousandth of a radius there (scripts/laws/rays.mjs). Each step is four of the ray's
+// rates: the pass's price is their count
 export const DISC_KERR_STEPS = 32
 export const DISC_KERR_STRIDE = 0.35
-// How many crossings are kept, the disc's direct picture, the one of light that went round under the hole and
-// the first of the thin rings, as the traced disc takes them round a hole that does not spin
+// As DISC_CROSSINGS (disc_trace.ts)
 export const DISC_KERR_CROSSINGS = 3
-// The numbers out holds for each crossing: its radius in M (0: none), its place on the unit sphere (three),
-// the photon's angular momentum about the disc's axis and its p_r, per unit of its energy at infinity, as it
-// travels forward in time, and 1 where it is there; then, after the crossings, the place on the sphere and
-// u = M / r the ray was left at
+// out holds per crossing: radius in M (0: none), place on the unit sphere (three), the photon's angular momentum about
+// the disc's axis and p_r, per unit energy at infinity, travelling forward in time, and 1 where it is there; after the
+// crossings, the place on the sphere and u = M / r where the ray was left
 export const DISC_KERR_FLOATS = 7
-// Delta / r^2 is held above this in the drag's rate: a ray a step takes through the horizon is no longer
-// followed, and its last step's drag is not read
+// Floor of Delta / r^2 in the drag's rate: a ray a step takes through the horizon is dropped, and that step's drag is
+// not read
 const DELTA_FLOOR = 1e-4
 
 const aim = new Float64Array(5)
@@ -91,10 +83,9 @@ function hermiteRate (y0: number, d0: number, y1: number, d1: number, h: number,
 }
 
 /**
- * The crossings of the plane square to `normal` (a unit vector in kerrRoll's frame) by the ray of the pixel
- * (psi, chi), as sines and cosines, of a camera `incl` from the axis of a hole spinning at `spin`, 1 / u
- * Schwarzschild radii from it, nearest the camera first, into `out` (DISC_KERR_FLOATS a crossing, then the
- * place and u the ray was left at). `steps` and `stride` are the shader's unless a law asks finer
+ * Crossings, nearest first, of the plane square to `normal` (unit, kerrRoll's frame) by the ray of pixel (psi, chi), as
+ * sines and cosines, of a camera `incl` from the axis of a hole spinning at `spin`, 1 / u Schwarzschild radii out. Into
+ * `out`, DISC_KERR_FLOATS a crossing. `steps`, `stride`: the shader's unless a law asks finer
  */
 export function kerrDiscCrossings (
   sinPsi: number, cosPsi: number, sinChi: number, cosChi: number, spin: number, cosIncl: number, sinIncl: number,
@@ -136,9 +127,10 @@ export function kerrDiscCrossings (
     for (let j = 0; j < 10; j++) before[j] = state[j]
     discRates(state)
     for (let j = 0; j < 10; j++) beforeRate[j] = rate[j]
-    // A share of a radian of the sweep and of the drag's turn, which winds a ray round without end at the
-    // horizon; of the horizon's u on the way in, for a ray aimed nearly at the hole, which sweeps nothing; and
-    // of the distance on the way out
+    // h: DISC_KERR_STRIDE over sqrt(eta + lambda^2 + a^2), a share of a radian of the sweep, and no more than that
+    // share of the drag's turn (it winds a ray round without end at the horizon), of the horizon's u going in (a ray
+    // aimed nearly at the hole sweeps nothing) and of the distance going out, so a ray is followed outward to any
+    // distance
     const fall = state[1] * state[1] / (reach * reach)
     const out2 = state[1] < 0 ? state[1] * state[1] / (state[0] * state[0]) : 0
     const h = stride / Math.sqrt(rollTotal + a2 + rate[8] * rate[8] + fall + out2)
@@ -233,9 +225,9 @@ export function kerrDiscCrossings (
 }
 
 /**
- * The disc's axis `axis`, in the camera's right, down and ahead, in kerrRoll's frame for a spin seen `tilt`
- * from the line to the camera and turned `turn` on the screen (the lens's u_spin), into `out`: its z is the
- * cosine of the disc's tilt from the spin's equator, 1 for a disc going round with the spin in it
+ * The disc's `axis` (camera's right, down, ahead) into kerrRoll's frame, into `out`, for a spin seen `tilt` from the
+ * line to the camera and turned `turn` on screen (the lens's u_spin). out z: cosine of the disc's tilt from the spin's
+ * equator, 1 for a disc in it going with the spin
  */
 export function discAxisOfSpin (axis: ArrayLike<number>, tilt: number, turn: number, out: Float64Array | number[]) {
   const ci = Math.cos(tilt)

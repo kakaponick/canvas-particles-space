@@ -1,10 +1,10 @@
-// What stands in the main hole's stead (src/lib/hole_stead.ts): a planet with a mass of its own and a
-// neutron star with a surface. The numbers advance hands the lens, the sheet and the step, each against the
-// law it stands for: the lens against the ray followed directly (direct.mjs), the well against the slowing
-// of time, the surface against its grazing ray. Lengths are in shadow radii unless a line says otherwise.
-//
-// What the graphics card does with these numbers (the step's pull by the mass it is handed, the composite's
-// lens, the star's face) is shader text, which Node does not run: not held here.
+// What stands in the main hole's stead (src/lib/hole_stead.ts): a planet with a mass of its own, a neutron star with a
+// surface.
+// - Held: the numbers advance hands the lens, the sheet and the step, the lens against the ray followed directly
+//   (direct.mjs), the well against the slowing of time, the surface against its grazing ray.
+// - Lengths are in shadow radii unless a line says otherwise.
+// - Not held: what the card does with these numbers (the step's pull by the mass it is handed, the composite's lens,
+//   the star's face) is shader text, which Node does not run.
 import { sweepFrom } from './direct.mjs'
 import { AT_REST, frameOf, sceneOf } from './stand_in.mjs'
 
@@ -18,8 +18,7 @@ export default function bodies ({ law }, m) {
   const { traceSweep, ringRatio, shadowAngle, cameraAt } = m.lens_trace
   const { sheetDent } = m.space_grid
 
-  // How far a ray is bent on its whole way past a body: what it sweeps round it beyond the straight line's
-  // half turn less the angle it left the camera at
+  // The ray's whole bend: its sweep beyond a straight line's, pi - theta
   const bend = (theta, u) => traceSweep(theta, u) - (Math.PI - theta)
   // The angle from the direction of the body at which a camera at 1 / u sees a ray of the impact parameter b
   const aimed = (b, u) => Math.asin(b * u * Math.sqrt(1 - u))
@@ -32,14 +31,13 @@ export default function bodies ({ law }, m) {
     t.is('1 / the camera\'s distance handed the Ray Traced lens', massCamera(0.1, bodyMass(planetAt, 0)), 0)
     t.is('the Einstein radius at Planet Mass 1, where a hole has 1.7', massEinstein(1.7, bodyMass(planetAt, 1), 0.1), 1.7)
     t.is('1 / the camera\'s distance at Planet Mass 1, where a hole has 0.1', massCamera(0.1, bodyMass(planetAt, 1)), 0.1)
-    // With no planet the knob is nothing's: a hole and a neutron star have the whole mass
+    // With no planet Planet Mass does nothing: a hole and a neutron star have the whole mass
     t.is('the share with no planet, at Planet Mass 0', bodyMass(planetRadius(0, 1.5), 0), 1)
     t.is('the share a planet has at Planet Mass 0.3', bodyMass(planetAt, 0.3), 0.3)
   })
 
   law('Light passing a planet of a quarter of the mass is bent as round a hole that light, a quarter as far where the field is weak', t => {
-    // The camera 1000 r_s of the hole away, a ray passing 50 r_s of the hole from the middle: the same camera
-    // and the same ray, counted in the Schwarzschild radius of the lighter body
+    // The same camera and ray, counted in the lighter body's Schwarzschild radius
     const camera = 1 / 1000
     const share = 0.25
     const theta = aimed(50, camera)
@@ -47,16 +45,15 @@ export default function bodies ({ law }, m) {
     t.within('radians the ray sweeps, against the ray followed directly past a body that light', traceSweep(theta, own), sweepFrom(own, theta), 1e-6)
     // The weak field bends by 2 r_s / b, so by the share; the next order, 15 pi / 16 (r_s / b)^2, is the 2%
     t.within('its bend, in the bend the hole gives the same ray', bend(theta, own) / bend(theta, camera), share, 0.03)
-    // A tenth of the mass, a ray 20 r_s out: the same law nearer in
+    // The same law nearer in
     t.within('the bend of a tenth of the mass 20 r_s out, in the bend of the hole', bend(aimed(20, camera), massCamera(camera, 0.1)) / bend(aimed(20, camera), camera), 0.1, 0.07)
   })
 
   law('The Einstein radius of a lighter planet is where its own rays close: the ray aimed there comes out straight behind it', t => {
-    // The camera's picture is in tan(angle), and its scale is the hole's: the shadow a hole casts from there
-    // stands 1 shadow radius from the middle. So a radius on the picture, in shadow radii, is this angle
+    // The picture is in tan(angle) at the hole's scale: a hole's shadow seen from there stands 1 shadow radius from the
+    // middle
     const angleAt = (radius, camera) => Math.atan(radius * Math.tan(shadowAngle(camera)))
-    // From where the scene's camera stands round the default hole (Size 8% on a 1920 x 1080 frame, 28.9 r_s
-    // away), from 2 r_s, the nearest, and from far away
+    // The default camera: Size 8% on a 1920 x 1080 frame, 28.9 r_s away
     const defaultCamera = cameraAt(0.08 * 1080 / SHADOW_RADII, 960)
     for (const [camera, name] of [[defaultCamera, 'the default camera'], [0.5, 'the nearest camera'], [1e-3, 'a camera 1000 r_s away']]) {
       const ring = ringRatio(camera)
@@ -92,10 +89,9 @@ export default function bodies ({ law }, m) {
   })
 
   law('The sheet under a planet is the well of its mass: as deep as that mass slows time there, and flat at none', t => {
-    // The sheet tells a place by where it is seen. A ray seen b from a body grazes the radius R with
-    // R / sqrt(1 - r_s / R) = b, found here by halving, and there time runs slow by 1 - sqrt(1 - r_s / R),
-    // which the sheet counts in a hole's at its shadow's edge, the photon sphere, 1.5 r_s. In the body's own
-    // Schwarzschild radius, which is the share of the hole's
+    // The sheet tells a place by where it is seen: a ray seen b from a body grazes R with R / sqrt(1 - r_s / R) = b
+    // (found by halving), where time runs slow by 1 - sqrt(1 - r_s / R), which the sheet counts in a hole's at its
+    // shadow's edge, the photon sphere, 1.5 r_s. In the body's own r_s, the share of the hole's
     const slowed = (seen, share) => {
       const b = seen * SHADOW_RADII / share
       let low = 1.5
@@ -129,9 +125,8 @@ export default function bodies ({ law }, m) {
     t.below('that floor, as a share of the pull of the hole', stepMass(0), 1e-5)
   })
 
-  // The scene itself, run in Node (stand_in.mjs): what advance hands the composite pass, the step and the
-  // sheet for a frame. The camera straight on, the Lensed Grid behind, the sheet laid, so that every
-  // number a body's mass goes into is worked out
+  // Camera straight on, Lensed Grid behind, sheet laid, so that advance works out every number a body's mass goes into
+  // (run on stand_in.mjs)
   const STRAIGHT = { ...AT_REST, gridSky: 0.6, gridSkyPull: 1, gridSheet: 1 }
   const PLANET = { ...STRAIGHT, planet: 1, planetSurface: 1.5 }
 
@@ -144,7 +139,7 @@ export default function bodies ({ law }, m) {
     t.is('the planet is drawn', none.composite.planet, 1)
     t.is('the share of the mass the step is handed, its floor', none.step.holeMass, LEAST_MASS)
     t.is('the Well Width the sheet is laid with, its floor', none.grid.wellWidth, LEAST_WELL)
-    // The same scene with the planet as heavy as the hole, and with the hole itself: one lens
+    // A planet as heavy as the hole, and the hole itself: one lens
     const whole = frameOf(m, { ...PLANET, planetMass: 1 })
     const hole = frameOf(m, STRAIGHT)
     t.above('the Einstein radius at Planet Mass 1, pixels', whole.composite.einstein, 1)
@@ -162,8 +157,7 @@ export default function bodies ({ law }, m) {
       const seen = frameOf(m, { ...PLANET, planetMass: share }).composite
       t.within(`the lens's camera at Planet Mass ${share}, in the one a hole has`, seen.traceU / hole.traceU, share, 1e-12)
       t.is(`the picture's scale at Planet Mass ${share} is the one a hole has`, seen.traceScale, hole.traceScale)
-      // A place einstein pixels from the middle is seen this far from the direction of the planet, through the
-      // camera's focal length (u_trace.y)
+      // traceScale is the focal length (u_trace.y)
       const theta = Math.atan(seen.einstein / seen.traceScale)
       t.near(`radians swept by the ray aimed at the ring handed at Planet Mass ${share}`, traceSweep(theta, seen.traceU), Math.PI, 1e-6)
       t.below('that ring, in the ring a hole has', seen.einstein / hole.einstein, 1)
@@ -186,7 +180,6 @@ export default function bodies ({ law }, m) {
     t.within('the sphere the step takes matter at, in the shadow\'s radii', space.step.captureRadius / space.step.holeRadius, radius, 1e-12)
     const settled = frameOf(m, STAR, { frames: 120 })
     t.within('the sphere it takes matter at two seconds on, the same', settled.step.captureRadius / settled.step.holeRadius, radius, 1e-12)
-    // With no star the horizon's own sphere, which matter flew on to through the star before
     const hole = frameOf(m, STRAIGHT)
     t.within('the sphere with no star, r_s', hole.step.captureRadius / hole.step.holeRadius * SHADOW_RADII, leastCapture(0), 1e-12)
     // The surface alone, with no ball drawn, takes matter too
@@ -198,8 +191,8 @@ export default function bodies ({ law }, m) {
     t.above('degrees round the star its rim shows', space.composite.neutronEdge * 180 / Math.PI, 115)
     t.is('the depth at Surface Bend 0, a flat ball', frameOf(m, { ...STAR, neutronBend: 0 }).composite.neutronDepth, 0)
     t.within('the depth at Surface Bend 0.5', frameOf(m, { ...STAR, neutronBend: 0.5 }).composite.neutronDepth, 0.5 * surfaceDepth(1.4), 1e-12)
-    // The camera it is seen from, the lens's (1 / traceU r_s off): the rim's ray reaches it at the sine
-    // b sqrt(1 - r_s / D) / D, so the rim stands at tan of that angle on the picture, as the shadow does at its own
+    // From the lens's camera, D = 1 / traceU r_s away, the rim's ray arrives at sine b sqrt(1 - r_s / D) / D, so the
+    // rim stands at tan of that angle on the picture, as the shadow does at its own
     const camera = space.composite.traceU
     t.above('1 / the camera\'s distance the lens is handed, r_s', camera, 0)
     const rimSine = 1.4 * SHADOW_RADII * camera * Math.sqrt(1 - camera)
@@ -297,7 +290,7 @@ export default function bodies ({ law }, m) {
     }
     const frame = frameOf(m, { ...DEEP, neutronCaps: 2.5 })
     t.within('the conduction ratio handed for Cap Contrast 2.5 (u_neutronHeat_chi)', frame.composite.neutronChi, 2.5 ** -4, 1e-12)
-    // The untwisted star's table of its field's lean: (G / F)^2 at every point, no step between them
+    // Pairs of (G / F)^2 and its step to the next, 0 for the untwisted star
     const handed = frame.composite.neutronLean.table
     const points = Array.from({ length: LEAN_CELLS }, (_, k) => handed[2 * k])
     t.within('the least of the field\'s lean handed, squared (the merger table\'s last row)', Math.min(...points), lean * lean, 1e-9)
@@ -368,7 +361,6 @@ export default function bodies ({ law }, m) {
     const out = new Float64Array(6)
     starFrame(spin[0], spin[1], spin[2], 1, 0, 0, 1, 0.5, out)
     t.near('the meridian square to the axis', out[0] * spin[0] + out[1] * spin[1] + out[2] * spin[2], 0, 1e-9)
-    // A turn: the pole goes round the axis and comes back
     starFrame(0, 1, 0, 1, 0, 0, 0, 0.5, out)
     const start = Array.from(out.slice(3))
     starFrame(0, 1, 0, 1, 0, 0, Math.PI / 2, 0.5, out)
@@ -389,7 +381,8 @@ export default function bodies ({ law }, m) {
     // A star of 12 km: r_s over its radius
     const well = PULSAR_RS_KM / 12
     t.within('the light cylinder at a second, km: c P / 2 pi', lightCylinder(1, well) * 12, 47713.45, 1e-6)
-    // 40 stars of 10 km at Pdot 1e-15, which a dipole of 6.4e19 sqrt(P Pdot) gauss brakes at
+    // At a second and Pdot 1e-15, which a dipole of 6.4e19 sqrt(P Pdot) gauss brakes at, the radio leaves 400 km up, 40
+    // radii of a 10 km star
     t.within('the height the radio leaves at, km, at a second and Pdot 1e-15', emissionHeight(1, Math.log10(6.4e19 * Math.sqrt(1e-15))), 400, 1e-9)
     t.within('at 0.0014 s it is that times 0.0014^0.30', emissionHeight(0.0014, Math.log10(6.4e19 * Math.sqrt(0.0014 * 1e-15))), 400 * 0.0014 ** 0.3, 1e-9)
     const slow = layBeamShape(1, 12, 1, well, 1, createBeamShape())
@@ -410,7 +403,7 @@ export default function bodies ({ law }, m) {
       const shape = layBeamShape(period, gauss, 1, well, 1, createBeamShape())
       const edge = angleOf(beamWidth(shape.height, shape))
       const lean = Math.atan(0.5 * Math.tan(edge) * dipoleLean(well / shape.height))
-      // u'' = 1.5 well u^2 - u, followed in thousandths of the way with Runge and Kutta's fourth order
+      // u'' = 1.5 well u^2 - u, by Runge and Kutta's fourth order
       const b = shape.height * Math.sin(lean) / Math.sqrt(1 - well / shape.height)
       let [u, v, phi] = [1 / shape.height, -Math.cos(lean) / b, 0]
       const h = beamSweep(shape.height, lean, well) / 4000
@@ -465,8 +458,8 @@ export default function bodies ({ law }, m) {
         for (const [theta, aside] of [[0.01, 0], [0.03, 0], [0.1, 0.05], [0.3, 0], [0.04, 2.5], [0.2, Math.PI]]) {
           const side = [Math.cos(toBeam + aside), Math.sin(toBeam + aside)]
           const b = Math.sin(theta) * camera / Math.sqrt(1 - well / camera)
-          // The ray by its angle round the star in even steps, twenty thousand of a whole turn, the light of each the
-          // beams' share there over r^2 and their width, its length r^2 dphi / b
+          // The ray by its angle round the star in even steps, the light of each the beams' share there over r^2 and
+          // their width, times its length r^2 dphi / b
           let [u, v, phi, sum] = [1 / camera, Math.cos(theta) / b, 0, 0]
           const h = Math.PI / 20000
           while (u > 0 && u < 1) {

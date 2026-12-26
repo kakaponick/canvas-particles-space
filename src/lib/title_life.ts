@@ -1,8 +1,6 @@
-// The title's life, read off two numbers: Title (`title`), how far it has arrived, and Leaving
-// (`titleLeave`), how far it has left, each in the way its choice sets (Arrives, Leaves). Nothing here keeps
-// time: a film moves the two along tracks, and the same values draw the same title.
-// Where the title stands in a frame, round the camera's zoom, and what its dust takes of the hole's pull, is
-// layTitle, which a stage of advance (scene.ts) calls.
+// The title's life off two numbers: Title (`title`), how far it has arrived, and Leaving (`titleLeave`), how far it has
+// left, each the way its choice sets (Arrives, Leaves). No time of its own: a film moves the two along tracks, and the
+// same values draw the same title. layTitle lays where it stands in a frame and what its dust takes of the hole's pull.
 import type { SimulationSettings } from './simulation_presets'
 import { TITLE_FONTS, type TitleFontKey, type TitleSprite, type TitleStyle } from './title_sprite'
 
@@ -22,7 +20,6 @@ export const TITLE_DRAWN_KEYS = [
   'titleFont', 'titleUppercase', 'titleSize', 'titleMaxWidth', 'titleLineHeight', 'titleWeight', 'titleTracking', 'titleHalo', 'titleHaloRadius', 'titleStreak'
 ] as const satisfies readonly (keyof SimulationSettings)[]
 
-// The look the title's words are drawn in, from the settings, with words of its own when given
 export function titleStyleOf (state: SimulationSettings, text = state.titleText): TitleStyle {
   return {
     text,
@@ -33,7 +30,6 @@ export function titleStyleOf (state: SimulationSettings, text = state.titleText)
     size: state.titleSize,
     maxWidth: state.titleMaxWidth,
     lineHeight: state.titleLineHeight,
-    // No glow, no blur to draw
     haloRadius: state.titleHalo > 0 ? state.titleHaloRadius : 0,
     haloStreak: state.titleStreak
   }
@@ -79,9 +75,9 @@ export function sampleTitle (state: SimulationSettings, life: TitleLife) {
     life.alpha = 0
     return life
   }
-  // Lit by the light front, the title stands as dark dust and Title is how much of it there is. Nothing
-  // else arrives at a constant rate: arrivals rush in and settle, departures hang and then go. Gathering
-  // from dust and coming out of the hole are the fall into the hole played backwards
+  // Lit by the light front, the title is dark dust and Title how much of it there is. Nothing else arrives at a
+  // constant rate: arrivals rush in and settle, departures hang and then go. Gathering from dust and coming out of the
+  // hole are the fall into the hole played backwards
   let alpha = arrived
   if (entrance === 1) {
     // Fading in, the title also settles back from slightly too large
@@ -100,7 +96,6 @@ export function sampleTitle (state: SimulationSettings, life: TitleLife) {
   }
   if (leaving > 0) {
     if (exit === 0) {
-      // It hangs for a moment, then goes faster and faster
       life.dissolve = leaving
       life.fall = Math.pow(leaving, state.titleFallEase)
       life.grain = state.titleGrain
@@ -123,8 +118,7 @@ export function sampleTitle (state: SimulationSettings, life: TitleLife) {
   return life
 }
 
-// The crumbling title follows the black hole's gravity: at these settings the dust travels Dust Pull and
-// turns by this many radians at Dust Swirl 1
+// At this gravity the crumbling title's dust travels Dust Pull
 const TITLE_REFERENCE_GRAVITY = 1
 // The Orbital Force at which Dust Swirl 1 turns the dust by TITLE_SWIRL_RADIANS, the knob's unit; at nature's
 // 0, the default, the dust falls straight
@@ -154,11 +148,10 @@ function keepInside (center: number, half: number, inset: number, size: number) 
   return low > high ? size / 2 : Math.min(Math.max(center, low), high)
 }
 
-// The title's layout in a frame, a stage of advance (scene.ts) calls it: where its words stand, in CSS pixels,
-// round the point the camera's zoom leaves where it is, and what its dust takes of the black hole's pull. The
-// words never leave the frame: whatever the title's position, its size, the screen's shape, the camera's zoom
-// and the letterbox bars, they stay clear of the bars and the screen's edges. A title flying past the camera is
-// the one exception, it is meant to outgrow the screen. Numbers alone are handed, so a frame allocates nothing
+// A stage of advance (scene.ts): where the title's words stand, CSS pixels, round the point the camera's zoom leaves
+// where it is, and what its dust takes of the black hole's pull. Whatever the title's position and size, the screen's
+// shape, the zoom and the letterbox bars, the words stay clear of the bars and the screen's edges; only a title flying
+// past the camera outgrows the screen. Numbers alone are handed, so a frame allocates nothing
 export function layTitle (
   title: TitleLaid, life: TitleLife, sprite: TitleSprite | null, state: SimulationSettings,
   viewportWidth: number, viewportHeight: number, shortSide: number, centerX: number, centerY: number,
@@ -182,7 +175,6 @@ export function layTitle (
   title.y = titleY
   title.reveal = life.reveal
   title.dissolve = life.dissolve
-  // The crumbling dust follows the black hole's own settings: no hole, no pull
   const pullLimit = state.titlePullLimit
   title.pull = horizon > 0 ? Math.min(Math.max(gravity / TITLE_REFERENCE_GRAVITY, -pullLimit), pullLimit) : 0
   title.swirl = title.pull * Math.min(Math.max(orbitalStrength / TITLE_REFERENCE_ORBIT, -pullLimit), pullLimit) *

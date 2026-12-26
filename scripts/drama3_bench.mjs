@@ -1,15 +1,17 @@
 // A benchmark of Fish Audio Drama 3's settings on our film: twelve lines of films/fourth_dimension_pop (one per
-// chapter), each voice saying them in its own language, under a baseline and, one axis at a time, its variants:
-// the package (Q2_K, Q3_K_S against Q4_K_S), the perf mode (off against cuda_perf), temperature, top_p, the seed,
-// the sample's length (its first 5 and 10 s, cut at a word, against the whole) and a delivery written as tags.
-// Two pods on Runpod (scripts/drama3_server.sh): one holds two baseline servers for the request-level variants,
-// the other a server per model-level variant. Each take is timed against the length of its speech, each pod is
-// deleted whatever happened, and then VoiceStudio writes every take down to count the words heard otherwise.
-// Everything goes to films/voice/bench/<date>/ (out of git): the takes, results.json.
+// chapter), each voice in its own language, under a baseline and variants one axis at a time: the package (Q2_K, Q3_K_S
+// against Q4_K_S), the perf mode (off against cuda_perf), temperature, top_p, the seed, the sample's length (its first
+// 5 and 10 s, cut at a word, against the whole) and a delivery written as tags.
+// - Two pods on Runpod (scripts/drama3_server.sh), deleted whatever happened: one holds two baseline servers for the
+//   request-level variants, the other a server per model-level variant.
+// - Each take is timed against the length of its speech; then VoiceStudio writes every take down to count the words
+//   heard otherwise.
+// - Everything goes to films/voice/bench/<date>/ (out of git): the takes, results.json.
+//
 //   RUNPOD_KEY_FILE=<file holding a Runpod API key> node scripts/drama3_bench.mjs [--dry]
 // --dry cuts the samples and lists the jobs without renting anything.
-// VoiceStudio (VOICESTUDIO_URL, default http://127.0.0.1:3900) gives the voices' recordings and writes the takes
-// down: run it while no other client works it.
+// VoiceStudio (VOICESTUDIO_URL, default http://127.0.0.1:3900) gives the voices' recordings and writes the takes down:
+// run it while no other client works it.
 import './net_ipv4.mjs'
 import { Buffer } from 'node:buffer'
 import fs from 'node:fs'
@@ -23,15 +25,15 @@ import * as ru from '../films/fourth_dimension_pop/ru.mjs'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const STUDIO = process.env.VOICESTUDIO_URL ?? 'http://127.0.0.1:3900'
 const NAMES = ['opposite', 'pattern', 'copy', 'anatomy', 'textbook', 'rings', 'blind', 'source', 'bold', 'ruler', 'facts', 'edge']
-// The kind of claim each line makes on the screen, for the delivery that follows it
+// The kind of claim each line makes, for tag_status
 const STATUS = { opposite: 'known', pattern: 'math', copy: 'math', anatomy: 'known', textbook: 'known', rings: 'math', blind: 'idea', source: 'known', bold: 'idea', ruler: 'idea', facts: 'known', edge: 'idea' }
 const STATUS_TAG = { known: '[plain and matter-of-fact] ', math: '[clear and patient] ', idea: '[leaning in, a little excited] ' }
 const VOICES = {
   theo: { profile: 'Theo', language: 'en' },
   ru: { profile: 'YouTube · QxkFrDTCKxg_3594f32f', language: 'ru' }
 }
-// The pods and their servers (DRAMA3_SET), and each variant: its pod and server, what the request adds, the
-// sample it clones, the tag before each line
+// A pod's servers, as DRAMA3_SET takes them; a variant's `server` is an index there, its `sample` the seconds of the
+// recording it clones
 const PODS = { base: 'Q4_K_S:cuda_perf,Q4_K_S:cuda_perf', model: 'Q4_K_S:off,Q3_K_S:cuda_perf,Q2_K:cuda_perf' }
 const VARIANTS = {
   base: { pod: 'base' },
@@ -55,7 +57,7 @@ const LINE_LIMIT = 5 * 60e3
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const seconds = ms => +(ms / 1000).toFixed(1)
 const words = text => text.toLowerCase().replace(/ё/g, 'е').replace(/\[[^\]]*\]/g, ' ').replace(/[^\p{L}\p{N}' ]+/gu, ' ').split(/\s+/).filter(Boolean)
-// A 16-bit WAV's rate, its frames' size and where its sound lies
+// 16-bit WAV; `block` is a frame's bytes, `start` and `size` the sound's
 function wavOf (wav) {
   const rate = wav.readUInt32LE(24)
   const block = wav.readUInt16LE(32)
@@ -87,7 +89,6 @@ async function transcribe (wav, language) {
   return response.json()
 }
 
-// The voices' recordings, whole and cut at the last word that ends by 5 and by 10 s, with their words
 async function samplesOf (voice, out) {
   const profiles = await (await fetch(STUDIO + '/profiles')).json()
   const found = profiles.find(profile => profile.name === voice.profile)
@@ -105,8 +106,6 @@ async function samplesOf (voice, out) {
 }
 
 
-// One pod's work: wait for its servers, load each with one line, then speak every job, each server taking the
-// next job meant for it
 async function work (name, jobs, info) {
   const created = Date.now()
   const pod = await startDrama3Pod(`drama3-bench-${name}`, PODS[name])
@@ -176,7 +175,6 @@ const samples = {}
 for (const [key, voice] of Object.entries(VOICES)) samples[key] = await samplesOf({ ...voice, key }, out)
 console.log('samples:', Object.entries(samples).map(([key, each]) => `${key} ${each.full.seconds}/${each[10].seconds}/${each[5].seconds} s`).join(', '))
 
-// Every take: a job for its pod, the first take of each server loading the model
 const takes = []
 const jobs = { base: [], model: [] }
 for (const [variant, plan] of Object.entries(VARIANTS)) {
@@ -192,10 +190,10 @@ for (const [variant, plan] of Object.entries(VARIANTS)) {
     }
   }
 }
-// Each pod's jobs in groups, one after another, its servers working a group side by side. A warm-up line on every
-// server goes first, untimed. A model-level variant is timed alone on the card, so its speed is its own: the
-// baseline on the first base server, then each model server in turn; the request-level variants, which change
-// what is said rather than how fast, share both base servers
+// Groups run one after another, a pod's servers side by side within one. A warm-up line on every server goes first,
+// untimed. A model-level variant is timed alone on the card, so its speed is its own: the baseline on the first base
+// server, then each model server in turn. The request-level variants change what is said, not how fast, and share both
+// base servers
 const warm = (pod, count) => Array.from({ length: count }, (_, server) => ({ ...jobs[pod][0], result: {}, file: path.join(out, 'warm', `${pod}_${server}.wav`), label: 'warm-up', server }))
 const baseline = jobs.base.filter(job => job.result.variant === 'base').map(job => ({ ...job, server: 0 }))
 const rest = jobs.base.filter(job => job.result.variant !== 'base').map((job, index) => ({ ...job, server: index % 2 }))
@@ -212,8 +210,8 @@ for (const failed of (await Promise.allSettled(Object.keys(jobs).map(name => wor
 const left = (await api('GET', '/v2/pods')).pods.map(each => each.id)
 console.log(`Pods left on the account: ${left.length}`)
 
-// The longest pause inside a take, in seconds: 20 ms frames under -40 dBFS, its leading and trailing silence
-// left out. A model stuck in silence shows here as a pause of seconds where a speaker breathes in half a second
+// The longest pause inside a take, seconds: 20 ms frames under -40 dBFS, the silence at both ends left out. A model
+// stuck in silence shows as a pause of seconds, where a speaker breathes in half a second
 function pauseOf (wav) {
   const { rate, block, start, size } = wavOf(wav)
   const frame = Math.round(rate * 0.02)
@@ -227,8 +225,7 @@ function pauseOf (wav) {
   for (let at = loud.indexOf(true), quiet = 0; at >= 0 && at <= loud.lastIndexOf(true); at++) longest = Math.max(longest, quiet = loud[at] ? 0 : quiet + 1)
   return +(longest * 0.02).toFixed(2)
 }
-// VoiceStudio writes each take down. The recognizer writes number words as figures and «дубль-вэ» as W in
-// every variant alike: realOff counts the words heard otherwise but those
+// The recognizer writes number words as figures and «дубль-вэ» as W in every variant alike: realOff leaves those out
 for (const take of takes) {
   const file = path.join(out, take.voice, take.variant, `${take.line}.wav`)
   if (!fs.existsSync(file)) continue
@@ -242,7 +239,6 @@ for (const take of takes) {
   take.extra = got.filter(word => !said.includes(word))
   take.wordsPerMinute = +(said.length / take.speech * 60).toFixed(0)
 }
-// Each variant of each voice in a row
 const summary = []
 for (const variant of Object.keys(VARIANTS)) {
   for (const voice of Object.keys(VOICES)) {

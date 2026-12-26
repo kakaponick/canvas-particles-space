@@ -1,41 +1,42 @@
-// A pulsar's two radio beams (Radio Beams above 0), which stand on a neutron star's magnetic poles: their shape
-// and turn as nature has them, and the light the composite draws them by (PULSAR_GLSL here, joined by
-// composite_shader.ts). Its laws are in scripts/laws/bodies.mjs; docs/scene/neutron_star.md, "Its two radio beams".
+// A pulsar's two radio beams (Radio Beams above 0), on a neutron star's magnetic poles: their shape and turn as nature
+// has them, and the light the composite draws them by (PULSAR_GLSL here, joined by composite_shader.ts). Laws in
+// scripts/laws/bodies.mjs; docs/scene/neutron_star.md, "Its two radio beams".
 //
-// - The bundle of open lines. The star's field turns with it out to the light cylinder, R_LC = c P / 2 pi, where it
-//   would turn at light's speed. A line that closes inside it carries no current away; those that reach it are
-//   open, and the pulsar's particles stream out along them. The last closed line of a dipole in the star's gravity
-//   (star_surface.ts) keeps sin^2(theta) F(r_s / r) / r = F(r_s / R_LC) / R_LC, so the bundle is sin^2(theta) = (r /
-//   R_LC) F(r_s / R_LC) / F(r_s / r) wide: a cap under two degrees across for a pulsar of a second, flaring as r^1.5.
-// - The height the radio leaves at. Kijak and Gil (2003, eq. 6) measured it in pulsars from 1.4 ms to 5 s:
-//   r = 40 (10 km) nu^-0.26 Pdot^0.07 P^0.30, nu in GHz (1 here), P in seconds and Pdot in 1e-15; a dipole's braking
-//   gives Pdot from Dipole Field, B_pole = 6.4e19 sqrt(P Pdot) gauss. Emission Height is its multiple.
-// - The cone. Radio leaves there along the field's lines and flies on as light: the bundle's edge heads out at the
-//   field's lean from the radius, tan = tan(theta) / 2 times the star's gravity's (dipoleLean), so the beam opens to
-//   some 1.5 theta, rho = 1.24 deg sqrt(r / 10 km) P^-1/2 where it is narrow, and straightens. Its edge is the null
-//   geodesic from that height: the angle it heads to is the ray's own (beamSweep), and the path between is taken as
-//   the straight line that leaves the height and arrives at that angle.
-// - Its turn. What is seen r out left the height (r - r_em) / c ago, when the beam stood that much less far round,
-//   and headed out turned forward by the height's own speed (aberration), so the beam trails its pole by (r -
-//   r_em)^2 / (r R_LC), 0 at the height where it leaves along the turning line. Its light then flies to the camera, so
-//   a place nearer the camera is seen later than one farther, by its lead of light over R_LC.
-// - Its light. The light through a beam is one all the way out, so it thins as one over the area, r^2 2 (1 -
-//   cos(edge)), and across it falls as a bell to a thousandth at the last open line, the level at which Kijak and Gil
-//   read the edge. No eye sees radio: what is drawn is that light scattered evenly by a thin even dust that ends at
-//   Beam Reach, as a lighthouse's beam is seen in haze, in Beam Color. Along a ray of impact parameter b a length is
-//   r^2 dphi / b (its angular momentum, which gravity keeps), so the r^2 leaves the sum.
+// - The open bundle. The star's field turns with it out to the light cylinder, R_LC = c P / 2 pi, where it would turn
+//   at light's speed. A line closing inside it carries no current away; those that reach it are open, and the pulsar's
+//   particles stream out along them. The last closed line of a dipole in the star's gravity (star_surface.ts) leaves
+//   the bundle sin^2(theta) = (r / R_LC) F(r_s / R_LC) / F(r_s / r) wide: a cap under two degrees across for a pulsar
+//   of 1 s, flaring as r^1.5.
+// - The height the radio leaves at. Kijak and Gil (2003, eq. 6), measured in pulsars from 1.4 ms to 5 s: r = 40 (10 km)
+//   nu^-0.26 Pdot^0.07 P^0.30, nu in GHz (1 here), P in seconds, Pdot in 1e-15. Pdot comes from Dipole Field by dipole
+//   braking, B_pole = 6.4e19 sqrt(P Pdot) gauss. Emission Height multiplies r.
+// - The cone. Radio leaves along the field lines and flies on as light: the bundle's edge heads out at the field's lean
+//   from the radius, tan = tan(theta) / 2 times the star's gravity's factor (dipoleLean), so the beam opens to some 1.5
+//   theta, rho = 1.24 deg sqrt(r / 10 km) P^-1/2 where narrow, and straightens. Its edge is the null geodesic from that
+//   height, heading to the ray's own angle (beamSweep), the path between taken as the straight line that leaves the
+//   height and arrives at that angle.
+// - Its turn. What is seen r out left the height (r - r_em) / c ago, when the beam stood that much less far round, and
+//   headed out turned forward by the height's own speed (aberration): the beam trails its pole by (r - r_em)^2 / (r
+//   R_LC), 0 at r_em, where it leaves along the turning line. Its light then flies to the camera, so a nearer place is
+//   seen later than a farther one, by its lead of light over R_LC.
+// - Its light. The light through a beam is the same all the way out, so it thins as one over the area, r^2 2 (1 -
+//   cos(edge)); across, a bell falling to a thousandth at the last open line, the level at which Kijak and Gil read the
+//   edge. No eye sees radio: drawn is that light scattered evenly by a thin even dust ending at Beam Reach, as a
+//   lighthouse's beam is seen in haze, in Beam Color. Along a ray of impact parameter b a length is r^2 dphi / b
+//   (angular momentum, which gravity keeps), so r^2 leaves the sum.
 //
 // Three simplifications, on the operator's standing word (09.12.2026), taken 25.12.2026:
-// - The dipole is a static one, its last open line the aligned star's, and the height's own speed is taken at its first
-//   order. Left out: the turning field's sweep back near the light cylinder and the cap's shape at a tilt. It stops
-//   holding where r_em nears R_LC, under some 10 ms (0.45 of it at 1.4 ms; 0.008 at a second). Nature's: the open
-//   lines of the retarded vacuum dipole or of a force-free field solved for each tilt, a table and its read a step.
-// - The light's delays are the straight way's: Shapiro's is left out, some r_s (ln(r / R) + 1) / R_LC of a turn's
-//   radian, 0.2 rad at 1.4 ms and under 0.001 from 0.3 s up. Nature's: the time summed along the march and the
-//   radial ray's beside it, a logarithm a step.
-// - A second hole neither hides nor bends the beams, and growing space's own pull does not bend them (the camera that
-//   moves with it is). It stops holding with a second hole before the beams, or within some r_s of them. Nature's: the
-//   march through the pair's field, some 1 000 us a frame (docs/composite_cost.md, the echo round a pair).
+// - A static dipole, its last open line the aligned star's, and the height's own speed at first order. Left out: the
+//   turning field's sweep back near the light cylinder and the cap's shape at a tilt. It stops holding where r_em nears
+//   R_LC, under some 10 ms (r_em / R_LC is 0.45 at 1.4 ms, 0.008 at 1 s). Nature's: the open lines of the retarded
+//   vacuum dipole or of a force-free field solved for each tilt, a table and its read a step.
+// - The light's delays are the straight way's: Shapiro's is left out, some r_s (ln(r / R) + 1) / R_LC radians of the
+//   turn, 0.2 rad at 1.4 ms and under 0.001 from 0.3 s up. Nature's: the time summed along the march and the radial
+//   ray's beside it, a logarithm a step.
+// - A second hole neither hides nor bends the beams, and growing space's own pull does not bend them (a camera that
+//   moves with the growth is followed). It stops holding with a second hole before the beams, or within some r_s of
+//   them. Nature's: the march through the pair's field, some 1 000 us a frame (docs/composite_cost.md, the echo round a
+//   pair).
 //
 // Lengths are in the star's own radius, as Surface Bend draws it, unless a name says otherwise; `well` is r_s / R.
 
@@ -49,45 +50,43 @@ import { DEGREE, LIGHT_KM_S, PULSAR_RS_KM } from './units'
 import { declareRows, type UniformRows } from './uniform_rows'
 import type { SimulationSettings } from './simulation_presets'
 
-// Kijak and Gil's height at a pulsar of a second braking at 1e-15, in km, and its powers of the period and of its
-// growth
+// Kijak and Gil's height, km, at P = 1 s and Pdot 1e-15, and its powers of P and Pdot
 const HEIGHT_KM = 400
 const HEIGHT_PERIOD = 0.3
 const HEIGHT_BRAKING = 0.07
 // Gauss at the pole for each root of a second: a dipole's braking of a star of 10 km and 1e45 g cm^2
 const BRAKING_GAUSS = 6.4e19
-// The highest the radio leaves, in light cylinders: there the last open line of a dipole runs level, square to its axis,
-// and past it turns back
+// The highest the radio leaves, in light cylinders: there a dipole's last open line runs square to its axis, and past
+// it turns back
 const LEVEL = 2 / 3
-// The share of its middle's light a beam has at its last open line
+// A beam's middle's light over that at its last open line
 const EDGE_LIGHT = 1000
-// How far out the light is given by Radio Beams, in star radii: its middle, seen from the side, is as bright as Beam
-// Color there at 1
+// Radio Beams 1 makes a beam's middle, seen from the side this many star radii out, as bright as Beam Color
 const LIT_AT = 10
-// The most steps the march takes: at a period of a second some 20 a pixel, 60 through a beam; under 5 ms, where the
-// beams wind round the star again and again, all of them, which leaves the sum 2% off
+// The march's most steps: at a period of 1 s some 20 a pixel, 60 through a beam; under 5 ms, the beams wound round and
+// round the star, all of them, and the sum is then 2% off
 const BEAM_STEPS = 64
-// The edge a beam has at least, in pixels of the screen: its bell's half width is then half a pixel, the least the
-// pixels show as an even line
+// A beam's least edge, in screen pixels: its bell's half width is then half a pixel, the least that shows as an even
+// line
 const BEAM_PIXELS = 1.9
-// Reaches out from the star past which the dust sends no light (its share there 0.002)
+// In Beam Reaches: past it the dust sends no light (share 0.002)
 const BEAM_OUT = 2.5
 
 // The beams' packed uniforms, declared in the programs with a neutron star (NEUTRON_STAR)
 export const BEAM_ROWS = {
-  // Their light (0 = none), 1 / the light cylinder's radius, below 0 where the star turns against its spin, the height
-  // the radio leaves at and how far out the dust that shows them reaches
+  // Their light (0 = none); 1 / R_LC, below 0 where the star turns against its spin; the radio's height; the dust's
+  // reach
   beam: ['light', 'lag', 'height', 'reach'],
-  // Past that height, the edge: the cosine and sine of the angle it heads to, the closest its straight line passes the
-  // star's middle; under it, sin^2 of the edge over the distance far from the star (F(r_s / R_LC) / R_LC)
+  // Past that height the edge: cos and sin of the angle it heads to, and how close its straight line passes the star's
+  // middle. Under it, F(r_s / R_LC) / R_LC: the edge's sin^2 per radius far from the star
   beamEdge: ['cos', 'sin', 'bend', 'open'],
   // The star: r_s over its radius for its field, whatever Surface Bend draws, and the camera's distance
   beamStar: ['well', 'camera']
 } as const satisfies UniformRows
 
-/** The beams' shape round a star, laid by layBeamShape. */
+/** Laid by layBeamShape */
 export interface BeamShape {
-  // 1 / the light cylinder's radius, a turn against the spin below 0
+  // 1 / R_LC, below 0 for a turn against the spin
   lag: number
   height: number
   // The angle the edge heads to, its cosine and sine, and the closest its straight line passes the middle
@@ -101,19 +100,18 @@ export interface BeamShape {
 
 export const createBeamShape = (): BeamShape => ({ lag: 0, height: 1, opening: 0, cos: 1, sin: 0, bend: 0, open: 0, well: 0 })
 
-/** The light cylinder's radius of a star of `period` seconds, `well` deep, in its radii: c P / 2 pi. */
+/** R_LC = c P / 2 pi in star radii: `period` in seconds, `well` = r_s / R. */
 export const lightCylinder = (period: number, well: number) => LIGHT_KM_S * period / (2 * Math.PI) * well / PULSAR_RS_KM
 
-/** The height a pulsar's radio leaves at (Kijak and Gil 2003), km: its period, seconds, and its dipole's 10^gauss. */
+/** Kijak and Gil's (2003) emission height, km: `period` in seconds, `logGauss` the log10 of the dipole's gauss. */
 export function emissionHeight (period: number, logGauss: number) {
   const braking = (10 ** logGauss / BRAKING_GAUSS) ** 2 / period
   return HEIGHT_KM * (braking / 1e-15) ** HEIGHT_BRAKING * period ** HEIGHT_PERIOD
 }
 
 /**
- * How far round the star a ray turns from `from` radii out to far away, in radians, one that leaves there at the
- * angle `lean` from the radius as the static observer sees it: the null geodesic, integral of du / sqrt(1 / b^2 - u^2
- * + well u^3) from 0 to 1 / from.
+ * Radians a ray turns round the star from `from` radii out to far away, leaving at `lean` from the radius as a static
+ * observer sees it: the null geodesic's integral of du / sqrt(1 / b^2 - u^2 + well u^3) from 0 to 1 / from.
  */
 export function beamSweep (from: number, lean: number, well: number) {
   const sine = Math.sin(lean)
@@ -161,9 +159,9 @@ export function beamWidth (r: number, shape: BeamShape) {
 }
 
 /**
- * How far round the star's axis past its pole, in radians, a beam is seen `r` radii out by a camera `camera` radii
- * off, at a place whose angle at the star's middle from the line to the camera has the cosine `toward`: the lead of
- * its light over the light of the surface under it, less what the beam trails. The GLSL twin is beamTurn.
+ * Radians round the star's axis past its pole that a beam is seen `r` radii out by a camera `camera` radii off,
+ * `toward` the cosine of the place's angle at the star's middle from the line to the camera: the lead of its light over
+ * that of the surface under it, less what the beam trails. GLSL twin: beamTurn.
  */
 export function beamTurn (r: number, toward: number, camera: number, shape: BeamShape) {
   const lead = (at: number) => at * (2 * camera * toward - at) / (camera + Math.sqrt(Math.max(camera * camera + at * at - 2 * camera * at * toward, 0)))
@@ -172,9 +170,9 @@ export function beamTurn (r: number, toward: number, camera: number, shape: Beam
 }
 
 /**
- * The square of the way (a chord of the unit sphere) from the direction `x`, `y`, `z` to the beam's axis as it is seen
- * `r` radii out, the north beam's with `pole` 1 and the south's with -1; the rest beamShare's arguments. Each is taken
- * to its own axis: 4 less the other's is the difference of two near numbers, a float's rounding of a narrow beam's edge.
+ * Squared chord of the unit sphere from the direction `x`, `y`, `z` to the axis of the north beam (`pole` 1) or the
+ * south (-1) as seen `r` radii out; the rest as beamShare's. Each beam to its own axis: 4 less the other's is a
+ * difference of near numbers, which a float rounds away at a narrow beam's edge.
  */
 function beamAway (
   pole: number,
@@ -205,11 +203,10 @@ export function beamShare (
 }
 
 /**
- * The light a ray of the camera gathers from both beams, before their brightness: `right`, `up` the way across the
- * picture it passes the star's middle, `sine` and `cosine` its angle from the star's direction as a static camera
- * there sees it, `depth` how deep the star's gravity bends it (Surface Bend's share of the well), `beam` Beaming,
- * `blur` the square of the width a pixel spreads it to. The GLSL twin is beamLight, whose comments tell its steps;
- * `fine` cuts them for a law that holds both to the sum.
+ * The light a camera's ray gathers from both beams, before their brightness. `right`, `up`: the way across the picture
+ * it passes the star's middle; `sine`, `cosine`: its angle from the star's direction as a static camera there sees it;
+ * `depth`: Surface Bend's share of the well; `beam`: Beaming; `blur`: the square of the width a pixel spreads it to.
+ * GLSL twin: beamLight, whose comments tell the steps; `fine` cuts them for a law that holds both to the sum.
  */
 export function beamLight (
   right: number, up: number, sine: number, cosine: number, camera: number, depth: number, reach: number, beam: number,
@@ -269,10 +266,9 @@ export const PULSAR_UNIFORMS = `${declareRows(BEAM_ROWS)}
   uniform vec3 u_beamColor;      // the colour a pulsar's radio beams are drawn in`
 
 export const PULSAR_GLSL = `#ifdef NEUTRON_STAR
-  // 2 (1 - cos) of the angle of a beam's edge from its axis r star radii out (pulsar_beam.ts): under the height the
-  // radio leaves at, the last open line of the star's dipole, whose radial field its gravity raises F times (Wasserman
-  // and Shapiro, dipoleRadial in star_surface.ts, by its series where the closed form is a small difference); over it,
-  // the straight line on
+  // 2 (1 - cos) of a beam's edge angle r star radii out. Under the radio's height, the last open line of the dipole,
+  // its radial field raised F times by the star's gravity (Wasserman and Shapiro, dipoleRadial in star_surface.ts, by
+  // its series where the closed form is a small difference); over it, the straight line on
   float beamWidth (float r) {
     if (r > u_beam_height) {
       float q = u_beamEdge_bend / r;
@@ -284,31 +280,31 @@ export const PULSAR_GLSL = `#ifdef NEUTRON_STAR
     return 2.0 * s2 / (1.0 + sqrt(1.0 - s2));
   }
 
-  // The lead of light from r out over light from the star's middle, toward the cosine of its angle at the star from the
-  // line to the camera
+  // Lead of light from r over light from the star's middle; toward: the cosine of the angle at the star from the line
+  // to the camera
   float beamLead (float r, float toward) {
     float d = u_beamStar_camera;
     return r * (2.0 * d * toward - r) / (d + sqrt(max(d * d + r * r - 2.0 * d * r * toward, 0.0)));
   }
 
-  // How far round the axis past its pole a beam is seen r out: the lead of its light over that of the surface under it,
-  // less what the beam trails since its light left the height, as light and turned on by the height's own speed
+  // How far round the axis past its pole a beam is seen r out: its light's lead over that of the surface under it, less
+  // what it trails since its light left the height, as light turned on by the height's own speed
   float beamTurn (float r, float toward) {
     float beyond = max(r - u_beam_height, 0.0);
     return u_beam_lag * (beamLead(r, toward) - beamLead(1.0, toward) - beyond * beyond / r);
   }
 
-  // The light a ray gathers from both beams, before their brightness. "across" is the way over the picture it passes
-  // the star's middle (right, up), sine and cosine its angle from the star's direction as a static camera there sees it;
-  // "spin" the axis the star turns about and "magnet" its magnetic north pole, both right, up and toward the camera as
-  // seen from the star. The ray is the null geodesic of the star's gravity as Surface Bend draws it, u = 1 / r and v its
-  // slope along phi / b, phi the angle round the star and b its impact parameter, by which a ray at the star's middle
-  // is no special case: u'' = b^2 (1.5 well u^2 - u), the straight part turned whole a step and the pull a kick at its
-  // two ends. A length along it is r^2 of that measure, which the light's thinning by 1 / r^2 takes. A step is a third
-  // of the beam's edge inside one, and as far as the nearer one can come outside, by the rate the ray and the beam's
-  // own turn along it move against each other; it ends on the star's surface, or where the dust does. A beam thinner
-  // than a pixel is drawn as wide as one ("blur", the square of that width at the star, in its radii), its light over
-  // that width, so it runs whole and as bright as it covers
+  // The light a ray gathers from both beams, before their brightness. "across": the way over the picture it passes the
+  // star's middle (right, up); sine, cosine: its angle from the star's direction as a static camera there sees it;
+  // "spin", "magnet": the axis of turning and the magnetic north pole, right, up, toward the camera, seen from the
+  // star. The ray is the star's null geodesic as Surface Bend draws it, in u = 1 / r and v its slope along phi / b (phi
+  // the angle round the star, b the impact parameter), so a ray at the star's middle is no special case: u'' = b^2 (1.5
+  // well u^2 - u), the straight part turned whole a step and the pull a kick at its two ends. A length along it is r^2
+  // of that measure, which the light's 1 / r^2 thinning takes. A step is a third of the beam's edge inside one, outside
+  // as far as the nearer one can come, by the rate the ray and the beam's turn along it move against each other; it
+  // ends on the star's surface or where the dust does. A beam thinner than a pixel is drawn as wide as one ("blur",
+  // that width squared at the star, in its radii), its light over that width, so it runs whole and as bright as it
+  // covers
   float beamLight (vec2 across, float sine, float cosine, float blur, vec3 spin, vec3 magnet) {
     float d = u_beamStar_camera;
     float well = u_neutronBend_depth;
@@ -330,7 +326,6 @@ export const PULSAR_GLSL = `#ifdef NEUTRON_STAR
     for (int i = 0; i < BEAM_STEPS; i++) {
       float r = 1.0 / u;
       float turn = beamTurn(r, c);
-      // The place's way from the star, and from it to each beam's axis
       vec3 way = vec3(s * across, c);
       vec3 axis = still + cos(turn) * first + sin(turn) * second;
       float north = dot(way - axis, way - axis);
@@ -388,8 +383,8 @@ export const PULSAR_GLSL = `#ifdef NEUTRON_STAR
 
 // What the beams hand the composite (CompositeSettings of particle_renderer.ts holds it)
 export interface BeamLaid {
-  // The factor their light is drawn by (0: none), their shape, how far out the dust that shows them reaches, the
-  // camera's distance and their colour, the screen's numbers
+  // The factor their light is drawn by (0: none), their shape, the dust's reach, the camera's distance, their colour in
+  // the screen's numbers
   beamLight: number
   beamShape: BeamShape
   beamReach: number
@@ -398,8 +393,8 @@ export interface BeamLaid {
 }
 
 /**
- * What measure() says of a frame's beams (PulsarMeasure of scene_measure.ts): their shape, and the share of its
- * middle's light the nearer sends the camera, its axes seen as the composite sees them, along the line to the star.
+ * measure()'s beams of a frame (PulsarMeasure, scene_measure.ts): their shape, and the nearer beam's share of its
+ * middle's light toward the camera, the axes seen as the composite sees them, along the line to the star.
  */
 export function measurePulsar (
   composite: BeamLaid & { holeX: number, holeY: number, neutronSpin: Float64Array, neutronMagnet: Float64Array },
@@ -430,7 +425,7 @@ export function layPulsarBeams (composite: BeamLaid, state: SimulationSettings, 
   composite.beamLight = 0
   if (!(state.neutronBeam > 0) || !(well > 0) || !(reachSeen > 0)) return
   const shape = layBeamShape(state.neutronPeriod, state.neutronField, state.neutronBeamHeight, well, state.neutronTurn, composite.beamShape)
-  // The star's radius as it is drawn, in shadow radii: its rim's, less what its gravity widens it by
+  // starSeen * drawn: the drawn radius, shadow radii; the rim's less its gravity's widening
   const drawn = Math.sqrt(1 - depth)
   composite.beamReach = Math.max(state.neutronBeamReach / (starSeen * drawn), 0.01)
   composite.beamCamera = 1 / (reachSeen * drawn)

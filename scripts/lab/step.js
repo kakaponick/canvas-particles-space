@@ -1,19 +1,17 @@
-// The field's own step on the graphics card, run on made-up records and read back: the check in numbers
-// of a law of the step, which nothing in the scene reads back. The page side of `node scripts/lab.mjs
-// step`, whose header lists the options.
+// The field's own step on the graphics card, run on made-up records and read back: the check in numbers of a law of the
+// step, which nothing in the scene reads back. The page side of `node scripts/lab.mjs step`, whose header lists the
+// options.
 //
-// It builds the step's programs from the source, steps a ring of matter in orbit four radii (`radius`) round a hole
-// the camera at rest sees straight on, in the hole's plane, with the gas's census and means before each
-// step as field_feedback.ts takes them, and returns
-// lines: the ring's inner and outer edge by eighths of the turn (the 2nd and 98th hundredths of its
-// distances from the hole, in the hole's radii), its mean radius there, its angular momentum, and before
-// each such line its inner edge by 64ths with its largest jump between neighbours, which tells a ragged
-// edge from a lopsided ring. With `records` it steps those particles instead and returns each one's
-// record as the step wrote it. Each reading ends in the records' bytes as one number, which tells two texts
-// of the step apart: with `steps` the step of the newborn's past runs instead, that many steps a draw, and
-// leaves the same number a draw a step does when it writes the same bytes. With `passes` the flight's particles
-// stand waiting at the far end and the steps are a past run in passes (redrawStands in step_birth.ts), each
-// reading told by how many wait, go their cycle and stand kept.
+// - The step's programs are built from the source. By default they step a ring of matter in orbit four radii (`radius`)
+//   round a hole the camera at rest sees straight on, in the hole's plane, with the gas's census and means before each
+//   step as field_feedback.ts takes them (`ringLines` says what is read).
+// - With `records` it steps those particles instead and returns each one's record as the step wrote it.
+// - Each reading ends in the records' bytes as one number, which tells two texts of the step apart. With `steps` the
+//   step of the newborn's past runs instead, that many steps a draw, and leaves the same number a draw a step does when
+//   it writes the same bytes.
+// - With `passes` the flight's particles stand waiting at the far end and the steps are a past run in passes
+//   (redrawStands in step_birth.ts), each reading told by how many wait, go their cycle and stand kept.
+//
 // A new law of the step gets its option here and its numbers from here.
 import * as step from '../../src/lib/field_step'
 import { createStepSettings } from '../../src/lib/particle_simulation'
@@ -74,13 +72,13 @@ function ringSums (back, count, settings, R) {
 
 const moved = (now, start) => `${now >= start ? '+' : ''}${((now / start - 1) * 100).toFixed(4)}%`
 
-// The line told of the whole ring: its mean radius and angular momentum, each beside what it was at the start
 function wholeLine ({ mean, momentum }, start, steps) {
   return `${steps} steps, the whole ring: mean radius ${mean.toFixed(5)} (${moved(mean, start.mean)} of the start), L ${momentum.toFixed(2)} (${moved(momentum, start.momentum)})`
 }
 
-// The two lines told of the ring as the step left it: its inner edge by 64ths, then its edges, mean radius
-// and angular momentum by eighths
+// Two lines of the ring as the step left it: its inner edge by 64ths with its largest jump between neighbours (a ragged
+// edge against a lopsided ring), then by eighths of the turn its inner and outer edges (the 2nd and 98th hundredths of
+// its distances from the hole, in the hole's radii), mean radius and angular momentum
 function ringLines (back, count, settings, R, steps) {
   const FLOATS = step.FIELD_FLOATS
   const sectors = Array.from({ length: 8 }, () => [])
@@ -149,9 +147,8 @@ function aimLines (back, count, aim, steps) {
   ]
 }
 
-// Each record as the step left it, a line a particle, its parts by name
-// The records' bytes as one number (FNV-1a over their 32-bit words): two texts of the step that leave them
-// the same bytes give the same
+// The records' bytes as one number (FNV-1a over their 32-bit words): two texts of the step that leave them the same
+// bytes give the same
 function recordsHash (back) {
   let hash = 2166136261
   for (const word of new Uint32Array(back.buffer, back.byteOffset, back.length)) hash = Math.imul(hash ^ word, 16777619) >>> 0
@@ -211,10 +208,10 @@ export function stepField (gl, opts = {}) {
   const FLOATS = step.FIELD_FLOATS
   const STRIDE = FLOATS * 4
 
-  // The scene's numbers: the hole 36 px across its shadow at the middle of a 1280 x 720 frame, at the depth
-  // where a unit of the scene is a CSS pixel, taking matter at its horizon's sphere (Event Horizon 1). G0 is
-  // the pull at the shadow's edge, CSS pixels a frame squared, which Gravity 1 gives a world whose light is
-  // LIGHT0 CSS pixels a frame (edgePull in step_laws.ts)
+  // The scene's numbers: a shadow of 36 px radius at the middle of a 1280 x 720 frame, at the depth where a unit of the
+  // scene is a CSS pixel (with `engine`: 72 px on 1600 x 900, focal 800, depth 1500), the hole taking matter at its
+  // horizon's sphere (Event Horizon 1). G0 is the pull at the shadow's edge, CSS pixels a frame squared, which Gravity
+  // 1 gives a world whose light is LIGHT0 CSS pixels a frame (edgePull in step_laws.ts)
   const R = opts.engine ? 72 : 36
   const G0 = opts.engine ? 0.86605 : (2 * Math.PI / 660) ** 2 * 125 * R
   const LIGHT0 = Math.sqrt(2 * SHADOW_RADII * G0 * R)
@@ -231,13 +228,12 @@ export function stepField (gl, opts = {}) {
         farZ: 5000, orbitalStrength: 40, gravityRedshift: 1, particleDoppler: 1, particleBeam: 4, particleDopplerTint: 1, companionX: 800, companionY: 450
       }
     : {}, opts.settings ?? {})
-  // --aim: the flight's particles shot through the hole at that many of its horizon's widths a 60 Hz frame,
-  // by the speed they keep (Inertia 1) across the view, or with --slide by the flight itself toward the
-  // camera (Base Speed) at Inertia 0, where the flight is what a particle moves at, born with it as rebirth
-  // gives it; none is born in orbit when it is made anew. With --sheet, particles on the sheet shot across the
-  // well's bottom in the hole's equator, in the hole's radii (the well's throat one radius out, Well Width 1);
-  // the sheet holds its matter under the field's speed of light, so the world's light is raised until the
-  // speed they are shot at is 0.9 of it, with the pull it gives the hole at Gravity 1
+  // --aim: the flight's particles shot through the hole, that many of its horizon's widths a 60 Hz frame: across the
+  // view by the speed they keep (Inertia 1), or with --slide toward the camera by the flight itself (Base Speed) at
+  // Inertia 0, born with it as rebirth gives it; none is born in orbit when made anew. With --sheet, sheet particles
+  // shot across the well's bottom in the hole's equator, in the hole's radii (the well's throat one radius out, Well
+  // Width 1); the sheet holds its matter under the field's speed of light, so the world's light, and with it the pull
+  // Gravity 1 gives the hole, is raised until their speed is 0.9 of it
   const bottom = PHOTON_SPHERE / SHADOW_RADII
   const capture = opts.sheet ? bottom : settings.captureRadius * settings.holeDepth / settings.focal
   const aim = opts.aim > 0
@@ -254,10 +250,9 @@ export function stepField (gl, opts = {}) {
   const [passSpan, passCount] = opts.passes ?? [0, 0]
   if (passSpan > 0) Object.assign(settings, { inertia: 1, orbitShare: 0, speed: 0 }, opts.settings ?? {})
   if (aim && opts.sheet) settings.light = aim.speed * R / 0.9
-  // The ring laid here goes round counterclockwise seen from the camera, against the swirl's axis away from it:
-  // what a horizon takes is born again (orbitBirth) going the ring's way, so its sum of L reads what the horizon
-  // took and not a newborn turned back (E4: at orbitSense 1 a ring the gas spread read L -176% after 3 000 steps
-  // of frameScale 6)
+  // The ring laid here goes round counterclockwise seen from the camera, against the swirl's axis away from it: what a
+  // horizon takes is born again (orbitBirth) going the ring's way, so its sum of L reads what the horizon took and not
+  // a newborn turned back (at orbitSense 1 a ring the gas spread read L -176% after 3 000 steps of frameScale 6)
   if (!opts.shaderBirth && !aim && !opts.records && passSpan === 0) settings.orbitSense = -1
   const numbers = new Float32Array(step.STEP_VECTOR_COUNT * 4)
   step.fillStepNumbers(numbers, settings, 400, 0)
@@ -348,9 +343,9 @@ export function stepField (gl, opts = {}) {
   const units = TEXTURE_UNITS
   const sumsTarget = target(units.gasSums, SIDE + 2, SIDE)
   const meansTarget = target(units.gasMeans, SIDE * 2, SIDE)
-  // Stand-ins for the textures the step's other samplers read, each on its own unit: a sampler left at unit 0
-  // beside one of another kind there makes WebGL refuse every draw with INVALID_OPERATION, which the step's last
-  // check reads as error 1282
+  // Stand-ins for the textures the step's other samplers read, each on its own unit: a sampler left at unit 0 beside
+  // one of another kind there makes WebGL refuse every draw with INVALID_OPERATION (error 1282 at the step's last
+  // check)
   for (const unit of [units.shadowShape, units.shapePlaces, units.shapeTally, units.rayImage, units.lightTime]) target(unit, 1, 1)
   const collisions = opts.collisions ?? (aim ? 0 : 4)
   const pressure = opts.pressure ?? 0

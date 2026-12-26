@@ -1,6 +1,5 @@
-// A film read without drawing it: what check, describe and the guide answer. The page's window.space answers with
-// these (scene_api.ts), and so does the film server from Node, with no browser (mcp/film_reader.mjs bundles this
-// module), so nothing here, or in what it imports, may need a page.
+// A film read without drawing it: check, describe and the guide, for window.space (scene_api.ts) and for the film
+// server in Node (mcp/film_reader.mjs bundles this module). So nothing here, or in what it imports, may need a page.
 import { BUILT_IN_PRESETS, DEFAULT_PRESET, usePresetStore } from '../store/preset_store'
 import { describeSettings, type DescribeQuery } from './describe_settings'
 import { filmPictures, planFilm } from './film'
@@ -12,7 +11,6 @@ import { stepGatesOf } from './step_gates'
 export { filmGuide } from './film_guide'
 export { writeFilm }
 
-// A film as it was given: the object itself, or what a script writes, with what the script had to adjust
 export function readFilm (source: unknown, input?: unknown): { film: unknown, notes: PlanNote[] } {
   if (typeof source !== 'string') return { film: source, notes: [] }
   const written = writeFilm(source, input)
@@ -27,7 +25,6 @@ const frameOf = (plan: { duration: number, fps: number, frames: number, width: n
   height: plan.height * plan.scale
 })
 
-// What a reel will be, without drawing it
 function checkReel (source: unknown) {
   const plan = planReel(source)
   return {
@@ -41,8 +38,7 @@ function checkReel (source: unknown) {
   }
 }
 
-// What the film will be, without drawing it: its frame, its length and what was adjusted. A description with clips
-// is a reel: several films in one video (reel.ts)
+// A description with clips is a reel, several films in one video (reel.ts)
 export function checkFilm (source: unknown, input?: unknown) {
   if (isReel(source)) return checkReel(source)
   const read = readFilm(source, input)
@@ -53,14 +49,12 @@ export function checkFilm (source: unknown, input?: unknown) {
     shots: plan.shots.map(shot => shot.name),
     tracks: plan.tracks.map(track => track.key),
     captions: plan.captions.length,
-    // What happens when, one line each, in the order it happens
     timeline: plan.timeline,
-    // The pictures it draws, its "powers" ones and its shapes' included, which a film server hands the page
-    // by their paths
+    // A film server hands these to the page by their paths; "powers" and shapes' pictures included
     pictures: filmPictures(plan),
     notes: [...read.notes, ...plan.notes],
-    // The sliders its settings gave that were moved onto their sliders, and the settings it sets or moves that
-    // change nothing in it (its gate shut throughout), each told among the notes too
+    // `clamped`: settings given outside their sliders and moved onto them; `inert`: settings it sets or moves that
+    // change nothing (their gate shut throughout). Both are told among the notes too
     clamped: plan.clamped,
     inert: plan.inert
   }
@@ -70,17 +64,16 @@ export function checkFilm (source: unknown, input?: unknown) {
 // share the programs a card compiles for minutes (scripts/fuzz.mjs)
 export const stepVariantOf = (film: unknown) => stepGatesOf(planFilm(film).settings)
 
-// What a preset sets apart from the Default preset, so a preset reads as the knobs it turns
+// Only what differs from the Default preset, so a preset reads as the knobs it turns
 function presetChanges (settings: object): Record<string, unknown> {
   const base = DEFAULT_PRESET.settings as unknown as Record<string, unknown>
   return Object.fromEntries(Object.entries(settings).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(base[key])))
 }
 
-// Every preset with the settings it sets apart from Default, the user's own after the built-in ones
 export const listPresets = () => [...BUILT_IN_PRESETS, ...usePresetStore.getState().presets].map(({ id, name, description, settings }) =>
   ({ id, name, ...(description ? { description } : {}), sets: presetChanges(settings) }))
 
-// The settings as a film starts from them: the defaults, whatever a page is set to
+// From the defaults, as a film starts, whatever a page is set to
 export function describeDefaults (query?: string | DescribeQuery) {
   const defaults = DEFAULT_PRESET.settings as unknown as Record<string, unknown>
   return describeSettings(query, defaults, defaults)

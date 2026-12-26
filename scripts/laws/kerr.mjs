@@ -8,27 +8,25 @@ export default function kerr ({ law }, m) {
   const { kerrRay, shadowCurve } = m.kerr_trace
   const { SHADOW_RADII } = m.units
 
-  // The shadow's edge as a camera sees it, the angle from its forward at `samples` directions round it
+  // The shadow's edge as the camera sees it: degrees round its forward in, the angle from forward out
   const SAMPLES = 360
   const edgeOf = (spin, incl, u) => {
     const edge = new Float32Array(SAMPLES)
     shadowCurve(spin, incl, u, SAMPLES, edge)
     return degrees => edge[Math.round(degrees) % SAMPLES]
   }
-  // The angle between two directions, by their cross product: an arccosine loses a small angle to rounding
+  // atan2 of the cross product: an arccosine loses a small angle to rounding
   const between = (a, b) => Math.atan2(
     Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]),
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   )
 
   law('A spinning hole\'s ray comes from the direction the ray followed directly does', t => {
-    // A hole of spin 0.9 seen from 30 r_s, 60 degrees off its axis. Ten rays by how far from the camera's
-    // forward they leave, in the shadow's edge that way, and the angle round forward from the way the hole
-    // turns: two within 1% of the edge, on the side that turns toward the camera and the side that turns
-    // away, six farther out, and two that leave facing away from the hole. None is aimed straight above or
-    // below the hole's centre (90 or 270 degrees round): a ray through the spin's axis has lambda 0, which
-    // the engine holds a millionth off it (ELL_FLOOR), and within 1% of the edge that moves the direction
-    // by up to 1e-4 radians
+    // Spin 0.9 from 30 r_s, 60 degrees off the axis. Rays as [share of the shadow's edge that way, angle round forward
+    // from the way the hole turns]: two within 1% of the edge (the side turning toward the camera and the side away),
+    // six farther out, two facing away from the hole. None at 90 or 270 degrees: a ray through the spin's axis has
+    // lambda 0, which the engine holds a millionth off (ELL_FLOOR), moving a ray within 1% of the edge by up to 1e-4
+    // radians
     const SPIN = 0.9
     const INCL = 60 * DEGREE
     const CAMERA = 1 / 30
@@ -45,11 +43,10 @@ export default function kerr ({ law }, m) {
       t.below(`radians between the two directions of the ray ${name}`, between(out, direct), 1e-6)
     }
     for (const [name, psi, chi] of RAYS) held(name, psi, chi, CAMERA)
-    // From 3 r_s the shadow is 25 to 58 degrees wide, and a ray that leaves inside its mirror image has no
-    // turning point: the engine steps it, where the ten above are closed forms
+    // From 3 r_s the shadow is 25 to 58 degrees wide. A ray inside its mirror image has no turning point: the engine
+    // steps it, where the ten above are closed forms
     held('170 degrees from forward, 300 round, from 3 r_s', 170 * DEGREE, 300 * DEGREE, 1 / 3)
     held('160 degrees from forward, 45 round, from 3 r_s', 160 * DEGREE, 45 * DEGREE, 1 / 3)
-    // Inside the edge a ray came out of the hole
     for (const chi of [0, 90, 180, 270]) {
       const psi = 0.99 * edge(chi)
       t.is(`the ray 0.99 of the edge, ${chi} degrees round, came out of the hole for both`, !kerrRay(psi, chi * DEGREE, SPIN, INCL, CAMERA, out) && kerrSky(psi, chi * DEGREE, SPIN, INCL, CAMERA) === null, true)
@@ -57,11 +54,10 @@ export default function kerr ({ law }, m) {
   })
 
   law('Round a spinning hole the lens\'s camera stands at rest, as the scene\'s does', t => {
-    // F33: the camera at rest in the equator of spin 0.9, 3 and 29 r_s off, where a camera that turned with space
-    // (a ZAMO) would move round the axis at 0.060 and 5.5e-4 of light's speed against it and see its sky
-    // aberrated by as much. kerrSky builds the static observer's frame from the metric's own components; the
-    // engine has it in closed form (kerrAim). Rays from just outside the shadow's edge on either side of the spin
-    // to far out, and two that leave facing away from the hole
+    // The camera at rest in the equator of spin 0.9, 3 and 29 r_s off, where a ZAMO would move round the axis at 0.060
+    // and 5.5e-4 c against it and see its sky aberrated by as much. kerrSky builds the static frame from the metric's
+    // components, the engine in closed form (kerrAim). Rays from just outside the shadow's edge on either side of the
+    // spin to far out, and two facing away
     const SPIN = 0.9
     const INCL = 90 * DEGREE
     const out = [0, 0, 0]
@@ -81,12 +77,11 @@ export default function kerr ({ law }, m) {
       t.is(`rays both follow to the sky from ${far} r_s, of ${rays.length}`, seen, rays.length)
       t.below(`radians between the engine's ray and the one followed directly from the camera at rest ${far} r_s off, the widest`, widest, 1e-4)
     }
-    // Inside the ergosphere nothing stands at rest: the direct ray has no camera there
     t.is('a camera 0.9 r_s off in the equator of spin 0.9, inside the ergosphere, has no frame at rest', kerrSky(1, 0, SPIN, INCL, 1 / 0.9), null)
   })
 
   law('A Kerr shadow at spin 0 is a circle of sqrt(27) / 2 Schwarzschild radii', t => {
-    // A far camera sees a length b at the angle b / distance, a near one at asin(b u sqrt(1 - u))
+    // A static camera at u = r_s / distance sees impact parameter b at asin(b u sqrt(1 - u))
     const CAMERA = 1 / 30
     const radius = angle => Math.sin(angle) / (CAMERA * Math.sqrt(1 - CAMERA))
     const still = edgeOf(0, 60 * DEGREE, CAMERA)
@@ -99,8 +94,8 @@ export default function kerr ({ law }, m) {
     t.within('the outline\'s least radius at spin 0, r_s', least, Math.sqrt(27) / 2, 1e-6)
     t.within('its most', most, Math.sqrt(27) / 2, 1e-6)
     t.within('SHADOW_RADII, the engine\'s name for it', SHADOW_RADII, Math.sqrt(27) / 2, 1e-12)
-    // The outline a spinning hole's orbits of light give, as the spin goes to nothing: the same circle, moved
-    // across by 2 a sin(incl) G M / c^2, which is a sin(incl) Schwarzschild radii
+    // To first order in a small spin the light orbits' outline is Schwarzschild's circle moved across by 2 a sin(incl)
+    // G M / c^2 = a sin(incl) r_s
     const spin = 1e-3
     const slow = edgeOf(spin, 60 * DEGREE, CAMERA)
     const shift = spin * Math.sin(60 * DEGREE)
@@ -112,7 +107,6 @@ export default function kerr ({ law }, m) {
       off = Math.max(off, Math.abs(Math.hypot(x, y) - Math.sqrt(27) / 2))
     }
     t.below('the farthest the outline at spin 0.001 stands from that circle moved by the spin, r_s', off, 1e-4)
-    // And the rays agree: just outside the circle a ray comes from the sky, just inside it out of the hole
     const out = [0, 0, 0]
     let wrong = 0
     for (let chi = 0; chi < 360; chi += 45) {
@@ -124,10 +118,9 @@ export default function kerr ({ law }, m) {
   })
 
   law('The echo\'s Kerr reference at spin 0 meets the sheet where Schwarzschild\'s ray does, as late', t => {
-    // echoKerrTraced, Hamilton's equations of Kerr's metric from the lens's camera (blast_echo.ts), shares no
-    // line with echoTraced, Schwarzschild's orbit equation in the angle round the hole: at a spin of 1e-7 the
-    // two give one grain. The default hole's camera and one of 0.3%, the sheet 190 and 5 radii behind the blast,
-    // at it and 5 in front, pixels from 1.05 of the shadow's angle to eight times it
+    // Two solvers that share no line, echoKerrTraced (Hamilton's equations of Kerr's metric from the lens's camera,
+    // blast_echo.ts) and echoTraced (Schwarzschild's orbit equation in the angle round the hole), give one grain at a
+    // spin of 1e-7. Cameras: the default hole's and one of 0.3%
     const { echoKerrTraced, echoTraced } = m.blast_echo
     const { shadowAngle } = m.lens_trace
     let widest = 0

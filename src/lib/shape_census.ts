@@ -1,9 +1,8 @@
-// A shape the field gathers into, as the step's runner (field_feedback.ts) is handed it: its places on the card,
-// its numbers sent to the step (u_shape), and the census of the field round it before a step that may claim, its
-// rows summed and the tally the step reads (claimRank in step_claim.ts). The runner knows it only as FieldClaims;
-// the renderer makes it and hands it in, and tells it the shape a frame lays (use) before the field is stepped.
-// Its GL objects are made here, which the renderer calls inside createParticleRenderer, so a restored context
-// builds them again with the rest.
+// A shape the field gathers into, as the step's runner (field_feedback.ts) is handed it: its places on the card, its
+// numbers sent to the step (u_shape) and, before a step that may claim, the census of the field round it, its rows
+// summed and the tally the step reads (claimRank in step_claim.ts). The runner knows it only as FieldClaims; the
+// renderer makes it, inside createParticleRenderer so that a restored context builds its GL objects again, hands it in,
+// and tells it each frame's shape (use) before the field is stepped.
 import { ATTRIBUTE_LOCATIONS, finishProgram, startProgram, type ProgramBuild } from './gl_program'
 import { TEXTURE_UNITS } from './texture_units'
 import { COVER_VERTEX, floatTarget, type FieldClaims } from './field_feedback'

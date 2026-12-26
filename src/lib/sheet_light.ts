@@ -1,45 +1,41 @@
-// Light on the sheet round a spinning hole (docs/scene/space_grid.md, "Light on the sheet round a spinning hole
-// runs in Kerr's equator"): the null geodesics of Kerr's equator, which the photons (photons.ts), Light Path
-// (sheet_marks.ts) and Light Front's field (light_front.ts) run along while the main hole spins along the sheet's
-// normal. Round a spin the hole is no medium of one index: a far camera's clock times light by
-// dt = sqrt(gamma_ij dx^i dx^j) + beta_i dx^i (Kerr's optical geometry, a Randers metric), so light runs round the
-// hole faster with the spin than against it; inside the ergosphere it cannot run against it at all. Its rays are
-// followed here as they are, by their constants.
-//
-// A ray of the equator keeps its energy, 1, and its angular momentum, its impact parameter b (b > 0 going round
-// with the spin). In Mino time (d lambda_M = d lambda / r^2) its radius, turn and clock run at (M = 1, a = chi)
+// Light on the sheet round a spinning hole (docs/scene/space_grid.md, "Light on the sheet round a spinning hole runs in
+// Kerr's equator"): the null geodesics of Kerr's equator, run by the photons (photons.ts), Light Path (sheet_marks.ts)
+// and Light Front's field (light_front.ts) while the main hole spins along the sheet's normal.
+// - Round a spin the hole is no medium of one index: a far camera's clock times light by dt = sqrt(gamma_ij dx^i dx^j)
+//   + beta_i dx^i (Kerr's optical geometry, a Randers metric), so light runs round the hole faster with the spin than
+//   against it; inside the ergosphere it cannot run against it at all. Its rays are followed as they are, by their
+//   constants.
+// - A ray of the equator keeps its energy, 1, and its angular momentum, its impact parameter b (b > 0 going round with
+//   the spin). In Mino time (d lambda_M = d lambda / r^2), at M = 1, a = chi:
 //   dr = p,   dp = R'(r) / 2 = 2 r P - (r - 1) (b - a)^2,   dphi = a P / Delta + b - a,
 //   dt = (r^2 + a^2) P / Delta + a (b - a),   with P = r^2 + a^2 - a b, Delta = r^2 - 2 r + a^2,
-// and p^2 = R = P^2 - Delta (b - a)^2 (Carter 1968; Bardeen, Press and Teukolsky 1972), which a step holds p to
-// away from a turning point. A ray is stepped by the far camera's clock, each rate over dt, which keeps the rates
-// smooth through the nearest approach, where p passes through 0. A step goes no farther than STEP_SHARE of the
-// ray's height above the horizon in r and STEP_SHARE of a radian in phi, rising to FAR_SHARE far out, as the
-// medium's rays of photons.ts are stepped. A ray sets out from a place of the sheet in a direction of a clock
-// that does not turn against space there (a ZAMO's frame): the flash shines evenly in its own frame.
-//
-// Places stand on the sheet by its measure (sheet_kerr.ts): what lies r from the hole is drawn where light
-// going round with the spin whose nearest approach is r is seen, so light and matter as far from the hole stand
-// at one place, as they do round a hole that does not spin. The sheet's angle is the equator's phi, turning the
-// plane's first direction toward its second where the spin along its normal does (`spin` above 0; below, the
-// other way round). Light that comes within the circle light runs round with the spin, the throat's rim on the
-// sheet, is taken there, as matter is at the well's bottom. Lengths here are in throat radii (the round throat's,
-// SHADOW_RADII r_s), and a time is the way light runs in it far from the hole; inside, in M.
+//   and p^2 = R = P^2 - Delta (b - a)^2 (Carter 1968; Bardeen, Press and Teukolsky 1972).
+// - A ray is stepped by the far camera's clock, each rate over dt, which keeps the rates smooth through the nearest
+//   approach, where p passes through 0.
+// - Places stand on the sheet by its measure (sheet_kerr.ts): what lies r from the hole is drawn where light going
+//   round with the spin whose nearest approach is r is seen, so light and matter as far from the hole stand at one
+//   place, as round a hole that does not spin.
+// - The sheet's angle is the equator's phi, turning the plane's first direction toward its second where the spin along
+//   its normal does (spin above 0; below, the other way round).
+// - Light within the circle light runs round with the spin, the throat's rim on the sheet, is taken there, as matter is
+//   at the well's bottom.
+// - Lengths are in throat radii (the round throat's, SHADOW_RADII r_s), and a time is the way light runs in it far from
+//   the hole; inside, in M.
 import { kerrSheetBottom, kerrSheetNearest, kerrSheetSeen, kerrSheetThroat } from './sheet_kerr'
 import { SHADOW_RADII } from './units'
 
 // The round throat's radius in the hole's mass, GM / c^2: the unit of the sheet's places and of its times
 const THROAT_M = 2 * SHADOW_RADII
 
-// A step's reach as a share of the ray's height above the horizon and of a radian of its turn: what the
-// arithmetic's precision asks for near the hole, rising to FAR_SHARE past some FAR_FROM M, where the hole's
-// pull falls as the square of the distance (photons.ts steps the medium's rays alike). A ray from a flash 1 556
-// radii out round the hole and out again takes some 600 steps
+// A step's reach as a share of the ray's height above the horizon and of a radian of its turn: precision's near the
+// hole, rising to FAR_SHARE past some FAR_FROM M, where the hole's pull falls as 1 / r^2 (photons.ts steps the medium's
+// rays alike). A ray from a flash 1 556 radii out, round the hole and out again, takes some 600 steps
 const STEP_SHARE = 0.02
 const FAR_SHARE = 0.05
 const FAR_FROM = 50
 
-// The ray being followed: its constants, a = chi and b, the horizon and the circle light runs round with the
-// spin (in M), and its place, Mino momentum and the far camera's time, with their rates by that time
+// The ray being followed: a = chi, b, the horizon and the circle light runs round with the spin (in M); at is
+// kerrRay's, rate its rates by the far camera's time
 let spinA = 0
 let rayB = 0
 let horizon = 2
@@ -51,7 +47,7 @@ let rayClock = 1
 // One RK4 step's stages: r, p, phi
 const k = new Float64Array(12)
 
-// The rates of r, p and phi by the far camera's clock at (r, p), into k at slot; returns dt / d lambda_M
+// Rates of r, p and phi by the far camera's clock at (r, p), into k at slot; returns dt / d lambda_M
 function rates (r: number, p: number, slot: number) {
   const a = spinA
   const ab = rayB - a
@@ -65,9 +61,9 @@ function rates (r: number, p: number, slot: number) {
 }
 
 /**
- * Sets out a ray `r` M from a hole spinning at `spin` (chi, 0 to 1) in the equator, at the angle `psi` from
- * straight out in the frame of a clock that does not turn against space there, above 0 toward the spin's
- * turn: its impact parameter b = L / E with L = sqrt(g_phiphi) sin(psi) and E = alpha + omega L. Returns b
+ * Sets out a ray r M from a hole spinning at spin (chi, 0 to 1) in the equator, at the angle psi from straight out in
+ * the frame of a clock that does not turn against space there (the flash shines evenly in its own frame), above 0
+ * toward the spin's turn: b = L / E with L = sqrt(g_phiphi) sin(psi) and E = alpha + omega L. Returns b
  */
 export function kerrRayStart (r: number, spin: number, psi: number) {
   const a = Math.min(Math.max(spin, 0), 0.99999)
@@ -97,14 +93,13 @@ export const kerrRay = at
 /** The ray's rates by the far camera's clock where it stands: dr / dt, dp / dt, dphi / dt */
 export const kerrRayRate = rate
 
-/** Whether the ray has come within the circle light runs round with the spin, which takes it */
 export function kerrRayTaken () {
   return !(at[0] > circle)
 }
 
 /**
- * Moves the ray one step on by the far camera's clock, no longer than `most` M of it: one RK4 step of the
- * rates over dt, p then held to sqrt(R) away from a turning point. Returns the step's length in time
+ * One RK4 step by the far camera's clock, no longer than `most` M of it, p then held to sqrt(R) away from a turning
+ * point. Returns its length in time
  */
 export function kerrRayStep (most: number, coarse = 1) {
   const r = at[0]
@@ -170,49 +165,43 @@ export function kerrRadialTime (from: number, far: number, spin: number) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Light Front's field round a spin. The time of the flash's first light at each place of the sheet is laid from
-// its rays themselves: a fan of them sent from the flash, each followed by its constants and its crossings of
-// the field's radii taken by a cubic through the step's ends and rates, and between two neighbouring rays the
-// light at the places of a radius between their crossings by its delay over the straight way across the sheet,
-// which is smooth and small, read along the circle; the earliest of all is the first light. Where two
-// neighbours part (by more than a node's angle or a node's time where both cross a radius, or one comes a node
-// nearer the hole or goes a node farther than the other, or the hole takes one alone) a ray between them is
-// sent, again, until no neighbours part or they are KERR_LEAST_GAP apart: so the rays crowd where the light
-// bends, near the circles it runs round, and as finely from a far flash as from a near one. A ray that comes
-// near the hole and goes out again crosses a radius once each way: between a ray that crosses it and a
-// neighbour that never comes so near, the place where the light only touches the radius lies between its two
-// crossings, which bound it. A ray stops where the hole takes it, past the field's reach, or once it has gone
-// three turns round the hole. Neighbours are split first where the places between them would go uncovered
-// (WIDEST, FOLD_NODES), in the order they were found to part, then, round by round, where the two delays they lay
-// a first light between part (DELAY_PART): light that wound round the hole and comes later than another's is
-// never split for, though its time grows fast along the circle. So a field sends some 600 to 1 000 rays, from
-// a flash 3 radii out or 1 556, round a hole that does not spin or one at 0.998.
+// Light Front's field round a spin: the time of the flash's first light at each place of the sheet, laid from its rays.
+// - A fan of rays from the flash, each followed by its constants, its crossings of the field's radii taken by a cubic
+//   through the step's ends and rates.
+// - Between two neighbouring rays, the light at the places of a radius between their crossings is read along the circle
+//   by its delay over the straight way across the sheet (smooth and small); the earliest of all is the first light.
+// - Where neighbours part (parted) a ray is sent between them, until none part or they are KERR_LEAST_GAP apart: rays
+//   crowd where the light bends, near the circles it runs round, and as finely from a far flash as from a near one.
+// - Split first are neighbours that leave places between them uncovered (WIDEST, FOLD_NODES), in the order found to
+//   part; then, round by round, those that lay a first light with delays that part (DELAY_PART), and again any of
+//   theirs that part. Light that wound round the hole and comes later than another's is never split for, though its
+//   time grows fast along the circle.
+// - A field sends some 600 to 1 000 rays, from a flash 3 radii out or 1 556, round a hole that does not spin or one at
+//   0.998.
 
 // The rays sent at first, evenly round the flash, and the most a field sends
 const FIRST_RAYS = 256
 export const KERR_FIELD_RAYS = 4096
-// The least gap between two rays' directions at the flash, radians: past it neighbours are no longer split
+// Radians between two rays at the flash, below which neighbours are not split
 const KERR_LEAST_GAP = 1e-9
-// How far round the hole a ray is followed, radians: deep in the ergosphere of a fast spin, where all light is
-// swept round with the spin, light reaches the radii next to the rim only after winding (at 0.998, past a turn
-// and a half to the field's innermost radius, a third of its places unreached at that), so the field is
-// followed three turns, past which the light at every place had come sooner another way
+// Radians. Deep in a fast spin's ergosphere all light is swept round with the spin and reaches the radii next to the
+// rim only after winding (at 0.998, followed a turn and a half, a third of the innermost radius's places are
+// unreached); past three turns the light at every place had come sooner another way
 const MOST_TURN = 6 * Math.PI
 // The innermost radius of the field, as a share of the rim's past it: precision's, the light within it coming
 // from ever more turns; 0.0005 radii at 0.9, a 2 000th of the throat, which no frame shows
 const RIM_ROOM = 0.001
-// The field's radii are even in the logarithm of the distance from KERR_FIELD_FROM of the rim's radius: they
-// crowd next to the rim, where the light's time climbs as the logarithm of the distance from it (it winds
-// ever longer before it gets there), and spread out far off, where the delay is smooth. Even in the
-// logarithm of the radius itself, the time between the two nodes nearest the rim round 0.998 rose by 2
-// radii, and a place between them read 7% late
+// The field's radii are even in ln(r - KERR_FIELD_FROM of the rim's radius): crowded next to the rim, where light's
+// time climbs as the logarithm of the distance from it (it winds ever longer to get there), and spread far off, where
+// the delay is smooth. Even in ln(r) instead, round 0.998 the time rises by 2 radii between the two nodes nearest the
+// rim, and a place between them reads 7% late
 export const KERR_FIELD_FROM = 0.99
 // The most steps a ray takes
 const MOST_STEPS = 20000
-// How far two neighbours' crossings of a radius may stand apart before a ray is sent between them: in angle,
-// in nodes' angles (the light between them is read along the circle by its delay, which is smooth), and, where
-// they lay the first light, in the delay, throat radii; and how many nodes nearer the hole or farther out one
-// may come than the other
+// How far neighbours may part before a ray is sent between them. WIDEST: their crossings of a radius, in nodes' angles
+// (the light between is read along the circle by its delay, which is smooth). DELAY_PART: the delays of a pair that
+// lays a first light, throat radii. FOLD_NODES: how many nodes nearer the hole or farther out one may come than the
+// other
 const WIDEST = 12
 const DELAY_PART = 0.1
 const FOLD_NODES = 6
@@ -222,10 +211,10 @@ const REFINE_ROUNDS = 2
 // step's ends and rates
 const COARSE = 2.5
 
-// The field's rays: each one's direction at the flash, its neighbour on the side its angle grows, and where it
-// crosses each radius going in and going out (phi, the far camera's time in M), with the nodes it crossed so:
-// in, from the flash's radius down to inLow; out, from outLow up to outHigh (outLow -1: none); and how it
-// ended (rayGone): 0 past the field's reach, 1 taken, 2 stopped for the way it had gone round
+// Per ray: direction at the flash; neighbour on the side its angle grows; crossings of each radius going in and going
+// out (phi, the far camera's time in M); the nodes crossed, going in from the flash's radius down to inLow, going out
+// from outLow up to outHigh (outLow -1: none); its end (rayGone): 0 past the field's reach, 1 taken, 2 stopped past
+// MOST_TURN
 let fieldRadii = 0
 let crossIn = new Float32Array(0)
 let timeIn = new Float32Array(0)
@@ -246,8 +235,8 @@ let flashNode = 0
 let flashR = 0
 let flashSeen = 0
 
-// The far camera's time and phi where a step from (r0, phi0, t0) with rates (dr0, dphi0) to (r1, phi1, t0 + h)
-// with (dr1, dphi1) crosses r = target, by the cubic through its ends: into cut
+// Into cut: phi and the far camera's time where a step from (r0, phi0, t0) to (r1, phi1, t0 + h) crosses r = target, by
+// the cubic through its ends and rates (dr, dphi)
 const cut = new Float64Array(2)
 function crossing (target: number, r0: number, r1: number, dr0: number, dr1: number, phi0: number, phi1: number, dphi0: number, dphi1: number, t0: number, h: number) {
   const m0 = h * dr0
@@ -267,7 +256,6 @@ function crossing (target: number, r0: number, r1: number, dr0: number, dr1: num
   cut[1] = t0 + s * h
 }
 
-// Follows the field's ray `slot` from the flash at `psi`, recording its crossings
 function traceFieldRay (slot: number, psi: number) {
   const radii = fieldRadii
   const row = slot * radii
@@ -287,8 +275,7 @@ function traceFieldRay (slot: number, psi: number) {
     const dr0 = rate[0]
     const dphi0 = rate[2]
     const h = kerrRayStep(1e30, COARSE)
-    // The radii the step crossed before the hole took it are crossed all the same: next to the rim they stand
-    // closer than a step
+    // Radii the step crossed before the hole took it still count: next to the rim they stand closer than a step
     const taken = kerrRayTaken()
     const r1 = at[0]
     if (going < 0) {
@@ -331,10 +318,9 @@ function wayAt (node: number, phi: number) {
   return Math.sqrt(Math.max(seen * seen + flashSeen * flashSeen - 2 * seen * flashSeen * Math.cos(phi), 0))
 }
 
-// Whether rays k and l part so that the places between them are not covered: where both cross a radius, their
-// crossings more than WIDEST nodes' angles apart; or one comes more than FOLD_NODES nodes nearer the hole or
-// goes as much farther out, or is taken alone. Two rays both stopped for the way they had gone round end where
-// they end: what lies past it is no first light
+// Whether the places between rays k and l go uncovered: crossings of a radius more than WIDEST nodes' angles apart; one
+// comes more than FOLD_NODES nodes nearer the hole or goes as much farther out; or one ends otherwise than the other
+// (taken alone). Two rays both stopped past MOST_TURN end where they end: what lies past is no first light
 function parted (k: number, l: number, widest: number) {
   if (Math.abs(inLow[k] - inLow[l]) > FOLD_NODES || rayGone[k] !== rayGone[l]) return true
   if ((outLow[k] < 0) !== (outLow[l] < 0)) return true
@@ -354,9 +340,9 @@ function parted (k: number, l: number, widest: number) {
   return false
 }
 
-// The first light's delay along radius `node` between two crossings of the pair whose first ray is `pair`,
-// (phi, time in M) a and b: the nodes of the rows between them take the delay over the straight way read
-// between theirs, where it is earlier, and keep which pair laid it and how far its two delays stand apart
+// Between crossings a and b (phi, time in M) of radius node by the pair whose first ray is pair: the rows' nodes
+// between take the delay over the straight way interpolated from theirs, where it is earlier, and keep which pair laid
+// it and how far its two delays stand apart
 let laying: Float32Array = new Float32Array(0)
 let layRows = 0
 let layPair = new Int32Array(0)
@@ -387,7 +373,6 @@ function layBetween (node: number, phiA: number, timeA: number, phiB: number, ti
   }
 }
 
-// Lays the first light at each node from every pair of neighbours among the `count` rays
 function layField (count: number, widest: number) {
   const radii = fieldRadii
   for (let k = 0; k < count; k++) {
@@ -417,13 +402,11 @@ function layField (count: number, widest: number) {
 }
 
 /**
- * Light Front's field round a hole spinning at `spin` (chi, its size) along the sheet's normal, for a flash
- * `flash` throat radii from the hole on the sheet, out to `reach`: into `delay`, `radii` a row and `rows` rows
- * of angle from -pi to pi round the hole from the flash's side (above 0 with the spin), the first light's time
- * less the straight way across the sheet, in throat radii (`unreached` where none comes). The radii are even in
- * the logarithm of the distance from KERR_FIELD_FROM of the throat's rim; their ends go into `ends` (ln of
- * each), and that shift of the radius after them. Returns the rays sent, 0 for a flash at the throat or within
- * it
+ * Light Front's field for a flash flash throat radii from the hole on the sheet, out to reach, round a hole spinning at
+ * spin (chi, its size) along the sheet's normal. Into delay, radii a row and rows rows of angle from -pi to pi round
+ * the hole from the flash's side (above 0 with the spin): the first light's time less the straight way across the
+ * sheet, in throat radii (unreached where none comes). Into ends: ln of the radii's two ends, then their shift
+ * (KERR_FIELD_FROM of the rim). Returns the rays sent, 0 for a flash at the throat or within it
  */
 export function solveKerrField (delay: Float32Array, radii: number, rows: number, flash: number, reach: number, spin: number, unreached: number, ends: Float64Array) {
   const a = Math.min(Math.abs(spin), 0.99999)
@@ -453,8 +436,6 @@ export function solveKerrField (delay: Float32Array, radii: number, rows: number
   ends[0] = inner
   ends[1] = outer
   ends[2] = shift
-  // The fan; the rays between neighbours that part; then, round by round, between the neighbours that laid a
-  // node's first light with delays more than DELAY_PART apart, and again between any of theirs that part
   let count = FIRST_RAYS
   const angle = 2 * Math.PI / (rows - 1)
   const widest = WIDEST * angle
@@ -473,7 +454,7 @@ export function solveKerrField (delay: Float32Array, radii: number, rows: number
     rayNext[ray] = (ray + 1) % FIRST_RAYS
     splits[tail++ % queue] = ray
   }
-  // Sends a ray between k and its neighbour; false once the field sends no more
+  // Sends a ray between k and its neighbour; false at KERR_FIELD_RAYS rays or a gap below KERR_LEAST_GAP
   const split = (k: number) => {
     const l = rayNext[k]
     let gap = rayPsi[l] - rayPsi[k]

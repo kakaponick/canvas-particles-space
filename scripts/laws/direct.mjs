@@ -1,10 +1,9 @@
-// Light followed directly: the paths the engine's closed forms and tables are held against. Each is the
-// textbook's equation stepped by Runge-Kutta's fourth-order rule in short steps, with nothing of the
-// engine's own arithmetic in it, so an agreement is not one text read twice.
+// Light followed directly, for the engine's closed forms and tables to be held against: the textbook's equation stepped
+// by Runge-Kutta's fourth-order rule in short steps, with none of the engine's arithmetic in it, so an agreement is not
+// one text read twice.
 
-// A ray past a hole without spin: u = r_s / r against the angle phi it has swept round the hole obeys
-// u'' + u = 1.5 u^2, with (u')^2 = 1 / b^2 - u^2 + u^3 for the impact parameter b in Schwarzschild radii.
-// One step of `h` radians of the state [u, u'], in place
+// A ray past a hole without spin: u = r_s / r against the angle phi swept round the hole obeys u'' + u = 1.5 u^2, with
+// (u')^2 = 1 / b^2 - u^2 + u^3, b the impact parameter in r_s. One step of `h` radians of the state [u, u'], in place
 export function stepRay (ray, h) {
   const u = ray[0]
   const w = ray[1]
@@ -19,7 +18,7 @@ export function stepRay (ray, h) {
   ray[1] = w + h * (k1 + 2 * k2 + 2 * k3 + k4) / 6
 }
 
-// Steps of the angle the rays here are followed in: a thousandth of a radian holds u to 1e-12
+// A step of the rays' angle, radians: holds u to 1e-12
 const RAY_STEP = 1e-3
 
 /**
@@ -39,11 +38,10 @@ export function rayAt (u, w, phi) {
 }
 
 /**
- * The impact parameter of the ray from a camera far away that passes the point at 1 / `u` Schwarzschild
- * radii, `psi` radians round the hole from the camera's direction, without a turn round the hole: the ray
- * with u = 0 and u' = 1 / b at the camera, found by halving b. A nearer ray stands nearer the hole at every
- * angle of its first half turn, so the one that passes the point lies between one that passes inside it and
- * one that passes outside.
+ * The impact parameter, r_s, of the ray from a camera far away that passes the point at 1 / `u` r_s, `psi` radians
+ * round the hole from the camera's direction, without a turn round the hole: u = 0 and u' = 1 / b at the camera, b
+ * found by halving. A nearer ray stands nearer the hole at every angle of its first half turn, so the one through the
+ * point lies between one that passes inside it and one outside.
  */
 export function impactThrough (u, psi) {
   let inside = 1e-3
@@ -64,7 +62,7 @@ export function slopeFrom (u, theta) {
   return u * Math.sqrt(1 - u) * Math.cos(theta) / Math.sin(theta)
 }
 
-// Steps of the angle a ray's time is followed in: its time to 1e-9 r_s / c over a turn and a half
+// A step of the angle a ray's time is followed in: its time to 1e-9 r_s / c over a turn and a half
 const TIME_STEP = 5e-4
 
 /**
@@ -97,13 +95,12 @@ export function rayTimeFrom (camera, theta, phi) {
 }
 
 /**
- * How long light takes from the point at 1 / `u`, `phi` radians round the hole from a camera at 1 / `camera`,
- * to that camera, along the ray that sweeps `phi` from the camera to it (`phi` past pi the image the other way
- * round the hole): { time, b }, its ray found by halving the angle it leaves the camera at. A ray leaving
- * nearer the hole stands nearer it at every angle of its sweep, so the one through the point lies between one
- * that passes inside it, or falls in, and one that passes outside, or is gone. A delay's size on the picture
- * is counted from the light leaving the hole's depth now: a delay every body shares only moves the scene's
- * clock. Some 0.1 s an image.
+ * How long light takes from the point at 1 / `u`, `phi` radians round the hole from a camera at 1 / `camera`, to that
+ * camera, along the ray that sweeps `phi` from the camera (`phi` past pi the image the other way round): { time, b },
+ * the ray found by halving the angle it leaves the camera at (nearer the hole it stands nearer at every angle, so the
+ * one through the point lies between one that passes inside it, or falls in, and one outside, or gone). A delay's size
+ * on the picture is counted from the light leaving the hole's depth now: a delay every body shares only moves the
+ * scene's clock. Some 0.1 s an image.
  */
 export function lightTimeTo (camera, u, phi) {
   let inside = 1e-9
@@ -172,15 +169,14 @@ export function ringThrough (u) {
   return halved(u, sweep => sweep > Math.PI)
 }
 
-// A ray past a hole that spins (Kerr), in Boyer-Lindquist's coordinates with M = 1 and the photon's energy
-// 1. It keeps lambda, its angular momentum about the spin's axis, and eta, Carter's constant. In Mino time
-// (d gamma = d affine / Sigma) the radius and the polar angle part: with u = 1 / r,
+// A ray past a hole that spins (Kerr), in Boyer-Lindquist's coordinates with M = 1 and unit photon energy. It keeps
+// lambda, its angular momentum about the spin's axis, and eta, Carter's constant. In Mino time (d gamma = d affine /
+// Sigma) the radius and the polar angle part: with u = 1 / r,
 //   (u')^2 = 1 + c2 u^2 + c3 u^3 + c4 u^4,  c2 = a^2 - lambda^2 - eta, c3 = 2 (eta + (lambda - a)^2), c4 = -a^2 eta
 //   (theta')^2 = eta + a^2 cos^2 - lambda^2 cot^2
 //   phi' = lambda / sin^2 + a u (2 - a lambda u) / (1 - 2 u + a^2 u^2)
-// and the first two are stepped as second-order equations, u'' and theta'' the halves of those right sides'
-// derivatives, which takes them through their turning points with no sign to choose. u reaches 0, infinity,
-// in a finite Mino time.
+// and the first two are stepped as second-order equations, u'' and theta'' halves of those right sides' derivatives,
+// which takes them through their turning points with no sign to choose. u reaches 0, infinity, in a finite Mino time.
 function kerrRates (y, a, lambda, c2, c3, c4, out) {
   const u = y[0]
   const sin = Math.sin(y[2])
@@ -209,18 +205,17 @@ function stepKerr (y, h, a, lambda, c2, c3, c4) {
 }
 
 /**
- * The direction on the sky the light of a pixel came from, for a camera at rest (u along d/dt, the static
- * observer) at 1 / `u` Schwarzschild radii, `incl` radians from the spin's axis, looking at the hole. The pixel
- * is `psi` from the camera's forward, `chi` round it from the camera's right (the way the hole turns) toward
- * its up (the north pole). Returns the direction's parts along right, up and forward, or null for a ray that
- * came out of the hole, or for a camera inside the ergosphere, where nothing stays at rest.
+ * The direction on the sky a pixel's light came from, for a camera at rest (u along d/dt, the static observer) at 1 /
+ * `u` r_s, `incl` radians from the spin's axis, looking at the hole. The pixel is `psi` from the camera's forward,
+ * `chi` round it from its right (the way the hole turns) toward its up (the north pole). Returns the direction's parts
+ * along right, up and forward, or null for a ray out of the hole, or for a camera inside the ergosphere, where nothing
+ * stays at rest.
  *
- * The photon reaches the camera flying against the pixel's direction: in the camera's frame its four-momentum
- * is e_0 + cos psi e_r + sin psi sin chi e_theta - sin psi cos chi e_phi, of unit energy there. The frame is
- * built from the metric's own components: e_0 = d_t / sqrt(-g_tt), e_r = d_r / sqrt(g_rr), e_theta =
- * d_theta / sqrt(g_thth), and e_phi the part of d_phi square to e_0, (d_phi - g_tphi / g_tt d_t) over its
- * length. The momentum is lowered by the metric, lambda = p_phi / -p_t, and the path is then followed back in
- * Mino time until u runs out.
+ * The photon arrives flying against the pixel's direction: in the camera's frame its four-momentum is e_0 + cos psi e_r
+ * + sin psi sin chi e_theta - sin psi cos chi e_phi, of unit energy there, with e_0 = d_t / sqrt(-g_tt), e_r = d_r /
+ * sqrt(g_rr), e_theta = d_theta / sqrt(g_thth), and e_phi the part of d_phi square to e_0, (d_phi - g_tphi / g_tt d_t)
+ * over its length. It is lowered by the metric, lambda = p_phi / -p_t, and the path is followed back in Mino time until
+ * u runs out.
  */
 export function kerrSky (psi, chi, spin, incl, u) {
   const a = spin
@@ -275,12 +270,11 @@ export function kerrSky (psi, chi, spin, incl, u) {
 
 /**
  * The ray of kerrSky's pixel followed back from the camera to where it crosses 1 / `reach` (M = 1), on its way in
- * (`crossing` 0) or out again past its nearest point (1): its angular momentum `lambda` and Carter's `eta` per unit
- * of energy far away, and there its polar angle `theta`, its angle `phi` swept round the axis from the camera's
- * meridian, and the photon's covariant p_r and p_theta on its way to the camera. null where it never gets there.
- * A shift's size round a spin is read off its crossings: each is a place on an orbit of that radius and the photon's
- * p there, so 1 / (-p . u) for any body there (F28's size, and the friction log's "A shift's size round a spinning
- * hole").
+ * (`crossing` 0) or out again past its nearest point (1): its angular momentum `lambda` and Carter's `eta` per unit of
+ * energy far away, and there its polar angle `theta`, its angle `phi` swept round the axis from the camera's meridian,
+ * and the photon's covariant p_r and p_theta on its way to the camera. null where it never gets there. A shift's size
+ * round a spin is read off its crossings: each is a place on an orbit of that radius and the photon's p there, so 1 /
+ * (-p . u) for any body there (the friction log's "A shift's size round a spinning hole").
  */
 export function kerrReach (psi, chi, spin, incl, u, reach, crossing = 0) {
   const a = spin
@@ -356,12 +350,11 @@ function stepKerrTime (y, h, a, lambda, c2, c3, c4) {
 }
 
 /**
- * kerrReach's ray with its time: the pixel `psi`, `chi` of a camera at rest 1 / `u` M from a hole of the spin
- * `spin`, `incl` from its axis, followed back to where it crosses 1 / `reach` (on its way in, `crossing` 0, or out
- * again past its nearest point, 1). { theta, phi, time, turned }: where it crosses (phi round the axis from the
- * camera's meridian), the far clock's time the light takes from there to the camera, in M / c, and the angle its
- * place turned round the hole on the way, seen from the hole (a primary image's under pi). null where it never gets
- * there. The time a spinning hole's image takes (F45: kerrImageTime of light_time.ts)
+ * kerrReach's ray with its time, for the pixel `psi`, `chi` of a camera at rest 1 / `u` M from a hole of spin `spin`: {
+ * theta, phi, time, turned } at the crossing, phi round the axis from the camera's meridian, time the far clock's from
+ * there to the camera, in M / c, turned the angle the place turned round the hole on the way, seen from the hole (a
+ * primary image's under pi). null where it never gets there. The time a spinning hole's image takes (kerrImageTime of
+ * light_time.ts)
  */
 export function kerrTimeReach (psi, chi, spin, incl, u, reach, crossing = 0) {
   const a = spin
@@ -417,11 +410,10 @@ export function kerrTimeReach (psi, chi, spin, incl, u, reach, crossing = 0) {
 }
 
 /**
- * Light through a medium whose index depends on the distance from one point alone: a ray of impact parameter
- * `impact` keeps rho n sin(angle to the radius) = impact, turns at `turn`, where rho n is the impact
- * parameter, and from there out to the radius `out` sweeps d(angle) = b d(rho) / (rho sqrt(m^2 - b^2)) and
- * takes dt = m^2 d(rho) / (rho sqrt(m^2 - b^2)), m = rho n. Summed by Simpson's rule over s, rho = turn + s^2,
- * which takes the turn's square root out of both.
+ * Light through a medium whose index depends on the distance from one point alone: a ray of impact parameter `impact`
+ * keeps rho n sin(angle to the radius) = impact, turns at `turn`, where rho n = impact, and from there out to the
+ * radius `out` sweeps d(angle) = b d(rho) / (rho sqrt(m^2 - b^2)) and takes dt = m^2 d(rho) / (rho sqrt(m^2 - b^2)), m
+ * = rho n. Simpson's rule over s, rho = turn + s^2, which takes the turn's square root out of both.
  */
 export function mediumLeg (index, impact, turn, out, steps = 20000) {
   const slowness = rho => rho * index(rho)
@@ -444,7 +436,7 @@ export function mediumLeg (index, impact, turn, out, steps = 20000) {
   return { sweep: sweep * h / 3, time: time * h / 3 }
 }
 
-/** Where a ray of that impact parameter turns: the radius outside `sphere` at which rho n is the impact parameter. */
+/** Where the ray turns: the radius outside `sphere` at which rho n is the impact parameter. */
 export function mediumTurn (index, impact, sphere) {
   let lo = sphere
   let hi = impact * 2 + sphere
@@ -457,10 +449,9 @@ export function mediumTurn (index, impact, sphere) {
 }
 
 /**
- * Where light sent from `from` (the radius it starts at, on the first axis) past the hole at the impact
- * parameter `impact`, turning at `turn` (mediumTurn), stands `time` after it was sent: [radius, angle swept
- * round the hole], on the way in while `time` is short of the leg from the start to the turn, and out after.
- * The radius is found by halving, each guess's leg summed by mediumLeg in `steps`.
+ * [radius, angle swept round the hole] of light sent from the radius `from` (on the first axis) past the hole at impact
+ * parameter `impact`, turning at `turn` (mediumTurn), `time` after it was sent: on the way in while `time` is short of
+ * the leg to the turn, out after
  */
 export function mediumAt (index, impact, turn, from, time, steps = 4000) {
   const inward = mediumLeg(index, impact, turn, from, steps)

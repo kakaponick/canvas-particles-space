@@ -1,8 +1,11 @@
 #!/bin/bash
 # The start of a rented pod that draws for this repository: scripts/pod.mjs rents it and hands it this file and
-# pod_run.sh. This process is the pod: as it ends, Runpod deletes the pod (restarts.terminateOnExit), with no key and
-# no network of the pod's own. It ends at POD_UNTIL (epoch seconds), after POD_IDLE seconds without a command (idle_limit),
-# or a minute after its start failed. The stages and the start's log are served on port 8080.
+# pod_run.sh.
+# - This process is the pod: as it ends, Runpod deletes the pod (restarts.terminateOnExit), with no key and no network
+#   of the pod's own.
+# - It ends at POD_UNTIL (epoch seconds), after POD_IDLE seconds without a command (idle_limit), or a minute after its
+#   start failed.
+# - Port 8080 serves the stages and the start's log.
 W=/w
 mkdir -p $W/pub $W/at $W/dist /root/.ssh /run/sshd
 cd $W || exit 1
@@ -17,10 +20,9 @@ get_ready () {
   echo "$PUBLIC_KEY" > /root/.ssh/authorized_keys
   chmod 700 /root/.ssh && chmod 600 /root/.ssh/authorized_keys
   echo "$RUN_B64" | base64 -d > run.sh
-  # Chrome, Node, Electron and the repository, whose git is the image's, come while the system's own lists do: each is
-  # another server's. The clone is whole, some seconds more than its last commit alone: a push to a clone cut short takes
-  # every older commit for one the pod holds, sends nothing of it, and is refused ("unresolved deltas", "missing necessary
-  # objects")
+  # These come while apt-get reads its lists, each from another server; git is the image's. The clone is whole, some
+  # seconds more than its last commit alone: a push to a shallow clone takes every older commit for one the pod holds,
+  # sends nothing of it, and is refused ("unresolved deltas", "missing necessary objects")
   git clone -q --bare "$REPO" repo.git & REPO_COMES=$!
   curl -sSfLo chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb & CHROME=$!
   curl -sSfLo node.tar.xz "https://nodejs.org/dist/$NODE/node-$NODE-linux-x64.tar.xz" & NODE_COMES=$!
@@ -33,8 +35,8 @@ get_ready () {
   wait $NODE_COMES && tar -xJf node.tar.xz -C /usr/local --strip-components=1 && rm node.tar.xz || fail node
   npm install -g --silent "pnpm@$PNPM" || fail pnpm
 
-  # The driver's graphics half comes into the container by NVIDIA_DRIVER_CAPABILITIES=all; where a host leaves it
-  # out, it is laid in from NVIDIA's own package of the same version
+  # The driver's graphics half comes by NVIDIA_DRIVER_CAPABILITIES=all; where a host leaves it out, it is laid in from
+  # NVIDIA's package of the same version
   stage card
   if ! ldconfig -p | grep -q libGLX_nvidia; then
     V=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -1)
@@ -52,7 +54,8 @@ get_ready () {
     cp nv/nvidia_icd.json /etc/vulkan/icd.d/
     cp nv/10_nvidia.json /usr/share/glvnd/egl_vendor.d/
   fi
-  # Chrome as every script of the repository finds it (CHROME_PATH, pod_run.sh), by Vulkan, since OpenGL builds the scene for a minute
+  # Chrome where every script of the repository looks for it (CHROME_PATH, pod_run.sh); by Vulkan, since OpenGL builds
+  # the scene for a minute
   cat > /usr/local/bin/chrome-card <<'E'
 #!/bin/bash
 exec /usr/bin/google-chrome --no-sandbox --use-angle=vulkan --enable-features=Vulkan --disable-vulkan-surface "$@"
@@ -71,7 +74,7 @@ E
 
   stage repository
   wait $REPO_COMES || fail repository
-  # Its idle time is counted from here
+  # Idle time counts from here
   touch used
   stage ready
   # The pod already takes commands while these two come
@@ -82,8 +85,8 @@ E
 
 encoder () {
   # The card's own H.264 encoder, by Electron and ffmpeg where the film server looks for them (findLocalEncoder in
-  # mcp/space_mcp.mjs): Chrome on Linux encodes 4K on one processor, a frame in half a second and more. Electron with
-  # Chrome's --enable-features=Vulkan copies each 4K frame in 240 ms, without it in 6, so it goes without
+  # mcp/space_mcp.mjs): Chrome on Linux encodes 4K on one processor, a frame in half a second and more. Electron goes
+  # without Chrome's --enable-features=Vulkan: with it a 4K frame's copy takes 240 ms, without it 6
   HOST=/root/.space-film/electron
   mkdir -p $HOST.new
   apt-get install -y -qq --no-install-recommends ffmpeg && wait $ELECTRON_COMES &&
@@ -105,8 +108,8 @@ E
   fi
 }
 
-# How long it may stand without a command: twice POD_IDLE before its first one, while its agents are briefed, and while a
-# result stands that nobody has fetched (pod.mjs marks a fetched one `taken`), whose client may have lost its connection
+# How long it may stand without a command: twice POD_IDLE before its first one, while its agents are briefed, and while
+# a result nobody has fetched stands (pod.mjs marks a fetched one `taken`): its client may have lost its connection
 idle_limit () {
   local JOB ANY=
   for JOB in jobs/*/; do

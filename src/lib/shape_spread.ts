@@ -1,10 +1,9 @@
-// A shape's places spread over its drawn mask (shape_table.ts draws it): SHAPE_POINTS places, one to a square
-// of a grid, each at a place of its own in its square, as densely as the mask is light, laid in the order of
-// a Hilbert curve over the square its box stands in, so places near in the list stand near on the shape. The
-// field's step reads a particle's place from its rank in that list, which is its own spot's place along the
-// same curve where the shape claimed it (claimRank in field_step.ts), and a particle of the same rank stands
-// at the same share of the way along the curve in either shape, which is what lets one shape melt into
-// another. This module touches no page: shape_worker.ts runs it off the main thread.
+// A shape's places spread over its drawn mask (shape_table.ts draws it): SHAPE_POINTS of them, as dense as the mask is
+// light, in the order of a Hilbert curve over the square its box stands in, so places near in the list stand near on
+// the shape. The field's step reads a particle's place by its rank in that list, which, where the shape claimed it, is
+// its own spot's place along the same curve (claimRank in field_step.ts); one rank stands the same share of the way
+// along the curve in either shape, which lets one shape melt into another. Touches no page: shape_worker.ts runs it off
+// the main thread.
 import { createRandom, nextRandom } from './random'
 import { SHAPE_CURVE as CURVE_SIDE, SHAPE_POINTS, type ShapeTable } from './shape_spec'
 
@@ -107,10 +106,10 @@ export function spreadOver (drawing: ShapeDrawing): ShapeTable {
   const unit = 1 / boxHeight
   const middleX = left + boxWidth / 2
   const middleY = top + boxHeight / 2
-  // One try in each square of a grid as fine as the shape holds SHAPE_POINTS of them, at a place of its own in
-  // the square, taken as often as the mask is light there: as even as a grid, with none of its lines. A
-  // sequence of low discrepancy left its lattice's columns in a narrow stroke. What the tries take beyond
-  // SHAPE_POINTS is dropped evenly (a reservoir), so no part of the shape loses more than another
+  // One try in each square of a grid as fine as the shape holds SHAPE_POINTS of them, at a place of its own in the
+  // square, taken as often as the mask is light there: as even as a grid, with none of its lines (a sequence of low
+  // discrepancy leaves its lattice's columns in a narrow stroke). Tries beyond SHAPE_POINTS are dropped evenly (a
+  // reservoir), so no part of the shape loses more than another
   const square = Math.max(Math.sqrt(ink / 255 / SHAPE_POINTS), Math.sqrt(boxWidth * boxHeight / MAX_TRIES))
   const columns = Math.ceil(boxWidth / square)
   const rows = Math.ceil(boxHeight / square)

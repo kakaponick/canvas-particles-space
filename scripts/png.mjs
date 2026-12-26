@@ -1,5 +1,5 @@
-// A PNG read and written in Node with nothing but zlib, for a script that lays pictures together (prop.mjs): 8 bits a
-// channel, RGB or RGBA, no interlace, which is what a renderer writes. Its tEXt chunks are read and written as pairs.
+// PNG in Node with nothing but zlib, for a script that lays pictures together (prop.mjs): 8 bits a channel, RGB or
+// RGBA, no interlace, as a renderer writes. tEXt chunks are read and written as pairs.
 //
 //   readPng(bytes)                   { width, height, rgba, texts }
 //   readPng(bytes, { pixels: false })   the size and the texts alone
@@ -9,7 +9,6 @@ import { Buffer } from 'node:buffer'
 
 const SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
 
-// The three neighbours' guess a PNG's fourth filter takes: the one nearest left + above - corner
 function paeth (left, above, corner) {
   const guess = left + above - corner
   const [a, b, c] = [Math.abs(guess - left), Math.abs(guess - above), Math.abs(guess - corner)]
@@ -80,7 +79,7 @@ export function writePng ({ width, height, rgba }, texts = {}) {
   let line = new Uint8Array(stride)
   for (let y = 0; y < height; y++) {
     line.set(rgba.subarray(y * stride, (y + 1) * stride))
-    // A clear pixel's colour is nothing's: written 0, it packs away
+    // A clear pixel's colour is unseen: written 0, it packs away
     for (let i = 0; i < stride; i += 4) if (line[i + 3] === 0) line.fill(0, i, i + 3)
     const cost = [0, 0, 0, 0, 0]
     for (let i = 0; i < stride; i++) {
@@ -98,7 +97,7 @@ export function writePng ({ width, height, rgba }, texts = {}) {
         cost[filter] += rest < 128 ? rest : 256 - rest
       }
     }
-    // The filter whose rests are the smallest, as PNG's own advice has it
+    // The PNG specification's heuristic: the least sum of absolute residuals
     const best = cost.indexOf(Math.min(...cost))
     raw[y * (stride + 1)] = best
     raw.set(tried[best], y * (stride + 1) + 1)

@@ -1,26 +1,28 @@
-// Kerr and de Sitter's law round a lone spinning hole in a growing space, in the hole's static frame (E38 of
-// docs/physics_plan.md): the step's Kerr pieces as they are within its turnaround radius on the axis, where a body
-// keeps its speed beside the hole and space carries nothing (step_space_carry.ts hands it over as it crosses). The
-// law and its derivation are kerr_orbit.ts's, its twin function for function (GROWN, grownHeld, grownTurn,
-// grownClock, and kerrPull's terms of the growth); HOLE_GLSL of step_laws.ts joins this text above kerrHeld, which
-// reads it, as kerrPull, kerrTurn and kerrClock of step_kerr.ts do. Round a pair the same pieces hold for a spinning
-// hole within the pair's static frame, each hole's own push read in (grownFor), and a body's w there is had from its u
-// and back as Kerr's is (grownBeside, grownMotion, which kerrBeside and kerrMotion of step_space_pair.ts hand on to)
+// Kerr and de Sitter's law round a lone spinning hole in a growing space, in the hole's static frame: the step's Kerr
+// pieces within its turnaround radius on the axis, where a body keeps its speed beside the hole and space carries
+// nothing (step_space_carry.ts hands it over as it crosses).
+// - twin, function for function: kerr_orbit.ts (GROWN, grownHeld, grownTurn, grownClock, kerrPull's terms of the
+//   growth), which holds the law and its derivation
+// - HOLE_GLSL of step_laws.ts joins this text above kerrHeld, which reads it, as kerrPull, kerrTurn and kerrClock of
+//   step_kerr.ts do
+// - round a pair the same pieces hold for a spinning hole within the pair's static frame, each hole's own push read in
+//   (grownFor); a body's w there is had from its u and back as Kerr's is (grownBeside, grownMotion, which kerrBeside
+//   and kerrMotion of step_space_pair.ts hand on to)
 
 export const GROWN_GLSL = `  // The growth's push (H r_s / c)^2 while the body the step moves keeps its speed in a lone spinning hole's static
-  // frame in a growing space, else 0: stepSpace sets it as a frame of a body opens (step_space_carry.ts), and Kerr's
-  // pieces read it (kerrHeld, kerrPull, kerrTurn, kerrClock), so every other loop, which never sets it, keeps Kerr's
+  // frame in a growing space, else 0. stepSpace sets it as a body's frame opens (step_space_carry.ts); a loop that
+  // never sets it keeps Kerr's pieces
   float grownFrame = 0.0;
-  // and the sphere its grown horizon takes at and the top of its well on the axis (s_spinCapture, s_spinTop round a lone
-  // hole), with it
+  // With it: the radius its grown horizon takes at and its well's top on the axis (s_spinCapture, s_spinTop round a
+  // lone hole)
   float grownCapture = 0.0;
   float grownTop = 1.0;
-  // Round a pair within its static frame in a growing space each hole's own (grownPair): x its push (H r_s / c)^2 by
-  // its own mass, 0 for a hole that does not spin, y that sphere and z that top, its well's at its own turnaround radius
-  // on its axis (s_pairMainSpun, s_pairSecondSpun); stepSpace sets them as a body's frame opens there
-  // (step_space_carry.ts), and grownFor(k) makes hole k's the pieces' before a loop reads them round it, so a spinning
-  // hole of a pair takes Kerr and de Sitter's pieces there as a lone one does. The growth's own push, about the frame's
-  // centre, is the loop's (pairGrown), not spunPull's
+  // Round a pair within its static frame in a growing space (grownPair), each hole's own in grownHoles: x its push (H
+  // r_s / c)^2 by its own mass, 0 if it does not spin, y the sphere its grown horizon takes a body at, z the top of its
+  // well on its axis, at its own turnaround radius (s_pairMainPush, s_pairMainCapture, s_pairMainTop; the second's
+  // alike). stepSpace sets them as a body's frame opens there (step_space_carry.ts); grownFor(k) makes hole k's the
+  // pieces' before a loop reads them round it, so a spinning hole of a pair takes Kerr and de Sitter's pieces as a lone
+  // one does. The growth's push about the frame's centre is the loop's (pairGrown), not spunPull's
   bool grownPair = false;
   vec3 grownHoles[2] = vec3[2](vec3(0.0, 0.0, 1.0), vec3(0.0, 0.0, 1.0));
 
@@ -31,10 +33,9 @@ export const GROWN_GLSL = `  // The growth's push (H r_s / c)^2 while the body t
     grownTop = grownHoles[k].z;
   }
 
-  // Kerr and de Sitter's metric (Carter 1968) at a body "at" from the hole, in its Schwarzschild radii, round a spin
-  // of "spin" about the unit "axis", with the push grownFrame: x the radius, held no nearer than the sphere the grown
-  // horizon takes at (grownCapture), y the cosine of its angle from the axis, z Delta_r = (r^2 + a^2)(1 - push r^2) -
-  // r and w Delta_theta = 1 + push a^2 cos^2 theta. Kerr's Delta and 1 at push 0
+  // Kerr and de Sitter's metric (Carter 1968) at "at" from the hole (its r_s), spin "spin" about the unit "axis", push
+  // grownFrame: x the radius, held no nearer than grownCapture; y the cosine of its angle from the axis; z Delta_r, w
+  // Delta_theta. Kerr's Delta and 1 at push 0
   vec4 grownPlace (vec3 at, vec3 axis, float spin) {
 #if STEP_GROW
     float a2 = 0.25 * spin * spin;
@@ -78,9 +79,9 @@ export const GROWN_GLSL = `  // The growth's push (H r_s / c)^2 while the body t
 #endif
   }
 
-  // Its pull with the constants "held" (grownHeld's), as kerrPull's shares of Newton's G M / r^2: Kerr's with Xi E for
-  // E, and V's terms of the spin and the growth, push a^2 (K (1 + cos^2 theta) - a^2 cos^4 theta) / (2 r^2), along the
-  // radius and the axis. The growth's own push, H^2 r, is spunPull's, which no share of Relativity takes
+  // Its pull with grownHeld's "held", as kerrPull's shares of Newton's G M / r^2: Kerr's with Xi E for E, and V's terms
+  // of the spin and the growth, push a^2 (K (1 + cos^2 theta) - a^2 cos^4 theta) / (2 r^2), along the radius and the
+  // axis. The growth's own push, H^2 r, is spunPull's, which no share of Relativity takes
   vec3 grownPull (vec3 at, vec3 axis, float spin, vec4 held) {
 #if STEP_GROW
     float a = 0.5 * spin;

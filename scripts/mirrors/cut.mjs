@@ -1,16 +1,15 @@
-// A GLSL function cut out of a shader's text by its name, with all it reads: what a mirror runs by itself
-// (rows.mjs), in Node (glsl_run.mjs, `pnpm test`); a page can hand the same text to the graphics card.
+// A GLSL function cut out of a shader's text by its name, with all it reads: what a mirror runs by itself (rows.mjs),
+// in Node (glsl_run.mjs, `pnpm test`); a page can hand the same text to the graphics card.
 //
-// cutFunction finds the function in the text the driver is given (a whole program's source, so a law is
-// found wherever its part lives), and takes with it what it names, and what those name: the functions it
-// calls, the constants, the uniforms, the structs, the #defines. Nothing is found by a line or a place,
-// only by a name, so a cut that moves or renames what is round the function leaves a mirror standing.
-// A parameter's name is the function's own and is not followed; a local's is followed: a function cut out names its
-// locals apart from the program's functions (a local `drawn` in the step takes in `drawn` of step_chance.ts, whose
-// bitwise hash the reader stops at).
-// A law that hands a uniform the function no longer reads (the text as it was before a change, run once to
-// see the law fail) names in the third argument the functions that declare it (`['d', 'dustLeft']` in
-// scripts/laws/blast.mjs): readGlsl refuses a uniform its text does not declare.
+// cutFunction finds the function in the text the driver is given (a whole program's source, so a law is found wherever
+// its part lives) and takes with it what it names, and what those name: the functions it calls, the constants,
+// uniforms, structs and #defines. All by name, never by a line or a place, so moving or renaming what is round the
+// function leaves a mirror standing.
+// - A parameter's name is the function's own and is not followed; a local's is followed, so a cut function's locals are
+//   named apart from the program's functions (a local `drawn` in the step takes in `drawn` of step_chance.ts).
+// - A law that hands a uniform the function no longer reads (the text as it was before a change, run once to see the
+//   law fail) names in the third argument the functions that declare it (`['d', 'dustLeft']` in
+//   scripts/laws/blast.mjs): readGlsl refuses a uniform its text does not declare.
 
 const IDENTIFIER = /[A-Za-z_]\w*/g
 // What a shader is handed from its stage's neighbours. A cut function is run in a fragment shader of its
@@ -141,8 +140,8 @@ function read (piece) {
   if (/^precision\b/.test(piece)) return { names: [], text: piece, always: true }
   if (piece.endsWith('}')) {
     const name = /(\w+)\s*\(([^)]*)\)/.exec(piece)
-    // Its parameters are its own names over the whole body, never the program's: pieceImage's `main` took in
-    // the program's main, and with it every function of the flow's shader and its struct
+    // Parameters are the function's own, never the program's: a parameter `main` (pieceImage's) would take in the
+    // program's main, and every function of its shader and their struct
     const own = new Set(name ? apart(name[2], ',').map(one => /(\w+)\s*(?:\[[^\]]*\]\s*)*$/.exec(one.trim())?.[1]).filter(Boolean) : [])
     return { names: name ? [name[1]] : [], text: piece, function: true, own }
   }

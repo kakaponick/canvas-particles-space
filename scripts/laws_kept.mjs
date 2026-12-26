@@ -1,33 +1,33 @@
-// The laws' kept runs (scripts/laws.mjs): a law whose inputs are the same as at a run that held it is printed
-// from that run, marked as kept, and not run again; and the long work of a law that does run, kept by its numbers.
+// The laws' kept runs (scripts/laws.mjs): a law whose inputs are those of a run that held it is printed from that run,
+// marked kept, and not run again; and the long work of a law that does run is kept by its numbers.
 //
-// What a law reads, its key, is told for its subject, not for the law alone: every law of a subject shares it.
-// - The subject's file and every script it imports, followed from file to file (its helpers: stand_in.mjs,
-//   step_model.mjs, the mirrors' reader of GLSL, ...), their comments left out.
-// - The code of the scene those files reach: of each module of the bundle they name (`m.<module>`, any `.<name>` of
-//   MODULES) the exports they name, and all that these read, as esbuild writes them out with the rest shaken off
-//   (reachedCode). So a constant added to units.ts, a knob's hint or a function no law of the subject calls moves no
-//   key. A module handed on whole, or read by a name worked out as it runs, is taken whole (exportsNamed); a script
-//   that reaches the bundle so (`m[...]`, `{ ... } = m`, `Object.keys(m)`) takes every module.
-// - What the runner adds to every law: the code of scripts/laws.mjs, but its lists of subjects and modules, and of
+// A law's key is its subject's, shared by every law of the subject:
+// - the subject's file and every script it imports, followed file to file (helpers: stand_in.mjs, step_model.mjs, the
+//   mirrors' reader of GLSL, ...), comments left out.
+// - the scene code those reach: of each bundle module they name (`m.<module>`, any `.<name>` of MODULES) the exports
+//   they name and all those read, as esbuild writes them out tree-shaken (reachedCode), so a constant added to
+//   units.ts, a knob's hint or an uncalled function moves no key. A module handed on whole, or read by a computed name,
+//   is taken whole (exportsNamed); a script reaching the bundle so (`m[...]`, `{ ... } = m`, `Object.keys(m)`) takes
+//   every module.
+// - what the runner adds to every law: the code of scripts/laws.mjs (less its lists of subjects and modules) and of
 //   this file, esbuild's and Node's versions, the platform. A package's code is in what is reached.
-// - Each file the laws' processes read through fs while the subject's laws were entered and run (readFileSync,
+// - each file the laws' processes read through fs while the subject's laws were entered and run (readFileSync,
 //   readdirSync, existsSync, statSync: the remnant's and the ringing's checks, the card's page of the mirrors): its
-//   bytes, a folder's names, or that nothing is there. A file a subject's own code read
-//   keys that subject; one a script read that another subject imports too, or a helper read, keys every subject,
-//   since a law of another subject may take what it read from that script's cache.
-// A law's own text is not told from its subject's: one law added to birth.mjs runs every law of birth.mjs again. So
-// a subject whose laws take minutes and never make the scene stands in a file that does not import stand_in.mjs
-// (echo_first.mjs), and most changes leave it kept.
+//   bytes, a folder's names, or that nothing is there. A file a subject's own code read keys that subject; one read by
+//   a script another subject imports too, or by a helper, keys every subject, since another subject's law may take what
+//   it read from that script's cache.
+// A law's own text is not told from its subject's: a law added to birth.mjs reruns every law of birth.mjs. So a subject
+// whose laws take minutes and never make the scene stands in a file that does not import stand_in.mjs (echo_first.mjs),
+// and most changes leave it kept.
 //
-// Kept: a law that held, waits or holds now, never a broken one, and a law over cases once every case ended so.
-// The kept runs stand outside the repository, a file a law in the temporary folder's KEPT, the newest of each
-// law; those no run has read for KEPT_DAYS go.
+// Kept: a law that held, waits or holds now, never a broken one; a law over cases once every case ended so. The kept
+// runs stand outside the repository, a file a law in the temporary folder's KEPT, the newest of each law; those no run
+// has read for KEPT_DAYS go.
 //
-// Work kept by its numbers (keptWork): the scene is in the key of nearly every law, and most changes move it, but a
-// newborn's past, the most of a run, is the step's model run on the numbers the scene hands it. So the model keeps
-// a long run of its records by the model's own code and by every number it is handed: the law is run, its scene
-// made and its numbers read anew, and a past that was run on the same numbers is read, not run.
+// keptWork: the scene is in the key of nearly every law and most changes move it, but a newborn's past, most of a run,
+// is the step's model run on the numbers the scene hands it. So the model keeps a long run of its records by its own
+// code and every number it is handed: the law runs, its scene made and its numbers read anew, and a past already run on
+// those numbers is read, not run.
 import { Buffer } from 'node:buffer'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -70,10 +70,9 @@ export function heldAt (file) {
   return `file ${sha(bytesOf(file))}`
 }
 
-// The files the laws read through fs while `on`, each as its path, the script whose code asked for it (null for
-// Node's own or a frame it cannot name) and the subject the process was entering or running (`subject`), a line
-// of `read` each. Node's loader reads a script it imports through fs too: that read is the import's, which the
-// subjects' scripts key (scriptsOf), and is left out
+// Records the files read through fs while `on`, a line of `read` each: the path, the script whose code asked (null:
+// Node's own, or a frame it cannot name) and the subject being entered or run (`subject`). Node's loader reads imported
+// scripts through fs too; those are left out, the subjects' scripts keying them (scriptsOf)
 export function recordReads () {
   const read = new Set()
   const state = { on: false, subject: -1, read }
@@ -205,14 +204,14 @@ export function readsOf (lines, subjects, scripts) {
   return of.map(files => [...new Set([...files, ...every])].sort())
 }
 
-// A law's place among the kept runs: its subject's key, its name, and which of the laws of that name it is
+// `twin`: which of the laws of that name it is
 export function keptFile (key, name, twin) {
   return path.join(KEPT, `${sha(`${key}\n${name}\n${twin}`).slice(0, 40)}.json`)
 }
 
-// A law's kept run, if one stands and every file its run read holds what it held then: a path from the root of
-// the run's tree is read in the tree at `root`, so a worktree whose files are another's takes its kept runs. `held`
-// keeps what each path holds from one law to the next: every law asked for the same fifteen files, 27 MB of them
+// A law's kept run, if every file its run read still holds what it held: a path from that run's tree root is read under
+// `root`, so a worktree with another's files takes its kept runs. `held` caches what each path holds from one law to
+// the next (every law asked for the same fifteen files, 27 MB)
 export function keptRun (file, root, held) {
   const text = readOr(file)
   if (!text) return null
@@ -243,7 +242,6 @@ export function keep (file, result, read) {
   fs.renameSync(passing, file)
 }
 
-// Takes away the kept runs no run has read for KEPT_DAYS, looking once every SWEEP_MS
 export function sweepKept () {
   const swept = path.join(KEPT, 'swept')
   try {
@@ -295,7 +293,6 @@ export function workRead () {
   return told
 }
 
-// A value by its bits: a number's own digits, a typed array's bytes, an object's fields by name
 function bitsOf (value) {
   if (typeof value === 'number') return Object.is(value, -0) ? '-0' : String(value)
   if (ArrayBuffer.isView(value)) return `${value.constructor.name} ${sha(Buffer.from(value.buffer, value.byteOffset, value.byteLength))}`
@@ -312,8 +309,8 @@ export function fieldsNamed (worker, settings) {
 }
 
 /**
- * The typed arrays `into` as `run` leaves them, by the code of `worker` and every number of `numbers`, which with the
- * arrays as they stand hold all that `run` reads: read from a run that was kept, or run and kept.
+ * Leaves the typed arrays `into` as `run` would, from a kept run or by running and keeping it: `numbers` and the arrays
+ * as they stand must hold all that `run` reads (keyed with the code of `worker`)
  */
 export function keptWork (worker, numbers, into, run) {
   const about = known?.work.get(worker)

@@ -1,5 +1,5 @@
-// Если она проснётся, clip 11 of films/it_wakes/it_wakes.json: the hole of the first clip, asleep again. The way in
-// run back: from the shadow out through the orbits of its stars, a last flare as the question is asked.
+// Если она проснётся, clip 11 of films/it_wakes/it_wakes.json: the hole of the first clip, asleep again; its way in run
+// back.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/it_wakes/clips/11_end.js out.jpg -
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, drive, input, speak */
 const LINES = {
@@ -10,20 +10,20 @@ const LINES = {
 // ---- the film's kit: the same text in every clip of films/it_wakes/it_wakes.json ----
 const lines = input.lines ?? {}
 const cues = input.cues ?? {}
-// One colour for one thing in every clip: X-rays are the cold blue, whether they fly, echo or fall on the
-// Earth; hydrogen they light is its own red; starlight and hot gas are warm
+// The same colours in every clip: X-rays cold blue, whether they fly, echo or fall on the Earth; the hydrogen they
+// light its own red; starlight and hot gas warm
 const XRAY = '#9fd8ff'
 const INK = '#eef2f7'
-// Until a voice has spoken a line it takes what its words would at 135 a minute
+// A line no voice has spoken yet lasts its words at 135 a minute
 const long = name => lines[name] ?? +(LINES[name].split(/\s+/).length * 60 / 135).toFixed(1)
-// Marks where a line starts, which is where the voice is laid, and tells its length. A line no voice has spoken
-// yet is still drawn as subtitles, its words spread by their letters
+// Marks where a line starts, where its voice is laid, and returns its length. A line no voice has spoken yet is still
+// drawn as subtitles, its words spread by their letters
 const say = name => {
   mark('say:' + name)
   if (!input.words?.[name] && typeof speak === 'function') speak(LINES[name], long(name))
   return long(name)
 }
-// The second of a line a word falls at: heard in the voice, or this share of the line until it is spoken
+// Seconds into the line: from the voice, or this share of the line until it is spoken
 const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share).toFixed(2)
 const until = second => wait(Math.max(0, second - now()))
 // The one number of a shot, over the picture
@@ -42,18 +42,18 @@ const halo = (center, color, reach, share, seconds, values = {}, core = '#ffffff
   draw({ kind: 'image', src: 'data:image/svg+xml,' + encodeURIComponent(svg), center, width: 'w', opacity: 'o', fade: 0.01,
     values: { ...values, w: s => 2 * reach * (0.35 + 0.65 * share(s)), o: s => Math.min(1, 1.6 * share(s)) } }, seconds)
 }
-// The sky the Earth has: the Milky Way from the Sun's place, 26 700 light years from its middle, its bar 27 degrees off the
-// line to it (Tilt, Tilt Direction and Turn, worked out from layGalaxyView), leaning as it does over a horizon. Its middle
-// is far behind the scene, so where the frame shows it is the camera's turn alone: looking(x, y) puts it at that place
+// The Earth's sky: the Milky Way from the Sun's place, 26 700 light years from its middle, its bar 27 degrees off the
+// line to it (Tilt, Tilt Direction and Turn, worked out from layGalaxyView), leaning as over a horizon. Its middle is
+// far behind the scene, so the camera's turn alone places it in the frame: looking(x, y)
 const SKY = {
   fieldEnabled: false, ringEnabled: false, lensingEnabled: false, blackHoleSize: 0.1, cameraFloat: 0,
   galaxy: 0.65, galaxySize: 30000, galaxyAway: 26.7, galaxyTilt: 90, galaxyNode: -145, galaxyTurn: -82, galaxyPace: 0, galaxySeed: 4, galaxyHydrogenLight: 0,
   starsBrightness: 1.6, starDensity: 0.35, starsTwinkle: 0, starsSize: 1.4, gradeContrast: 1.9, gradeExposure: 0, bloom: 1.2, bloomThreshold: 0.5, filmGrain: 0.04
 }
 const looking = (x, y) => ({ cameraYaw: Math.atan((0.5 - x) / 0.883) * 180 / Math.PI, cameraPitch: Math.atan((0.498 - y) / 0.497) * 180 / Math.PI })
-// The hole wherever it stands near: its gas is the field itself, in orbit by the hole's pull alone, colliding, glowing
-// by its heat, both its images seen along the bent rays. ASLEEP and AWAKE are how much light it gives and how hot
-// its inner ring is: nature's ratio is hundreds of millions, which no screen holds, so the words say it
+// The hole wherever it stands near: its gas is the field, in orbit by the hole's pull alone, both its images seen along
+// the bent rays. ASLEEP and AWAKE are its light and its inner ring's heat: nature's ratio is hundreds of millions,
+// which no screen holds, so the words say it
 const HOLE = {
   blackHoleSize: 5, blackHoleY: 0.5, cameraLookPitch: -7, ringEnabled: false, numParticles: 160000, baseSpeed: 0, fieldOrbit: 1, fieldOrbitRadius: 3.4, fieldOrbitSpread: 4.2,
   fieldCollisions: 1, fieldPressure: 0.05, fieldOrbitHeat: 0.6, particleSize: 0.8, particleSizeMin: 0.8,
@@ -62,9 +62,8 @@ const HOLE = {
 }
 const ASLEEP = { lightEnergy: 0.09, discKelvin: 3600 }
 const AWAKE = { lightEnergy: 0.5, discKelvin: 8500 }
-// A flare: a hot spot on a circle 1.6 radii out, where GRAVITY followed one, seen by the same bent light as the disc,
-// its arm carried round with the gas; up in half a second and down in one, before it
-// turns away from us
+// A flare: a hot spot on a circle 1.6 radii out, where GRAVITY followed one, its arm carried round with the gas
+// (circling), out before it turns away from us
 const FLARE = {
   flowTrace: 1, flowTraceHeat: 0, flowTraceHide: 0, flowB: 0, flowBCount: 9000, flowBFrom: 1.6, flowBTo: 1.6, flowBSpread: 0.3, flowBSwirl: 0.6, flowBLife: 0.35, flowBTrail: 0.16,
   flowBSize: 0.8, flowBThick: 0, flowBBell: 1, flowBArms: 1, flowBArmWidth: 0.04, flowBArmPitch: 90, flowBColor: '#ffe6c4'

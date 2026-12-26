@@ -1,13 +1,12 @@
-// The narration of films/it_wakes/it_wakes.json, a reel: what is said is each clip's own LINES, and the words its
-// picture answers to are the cues[line][word] it asks for, both read from the clips. The jobs are
-// scripts/voice.mjs's, spoken by VoiceStudio on this machine:
+// Narration of films/it_wakes/it_wakes.json, a reel: each clip's own LINES, and the cues[line][word] its picture asks
+// for, are read from the clips. The jobs are scripts/voice.mjs's, spoken by VoiceStudio on this machine:
 //   node films/it_wakes/voice.mjs          speaks the lines not yet spoken and writes their lengths into the reel
 //   node films/it_wakes/voice.mjs verify   shows where the words heard differ from the line
 //   node films/it_wakes/voice.mjs mix      writes films/it_wakes/out/it_wakes.wav: give it to space_render
 //   node films/it_wakes/voice.mjs sample   makes the narrator (below), once
 //
-// The narrator is nobody: OmniVoice draws a voice from a description (NARRATOR), says SAMPLE in it, and every line
-// is a clone of that recording, so the film holds no real person's voice and one voice from end to end.
+// The narrator is nobody: OmniVoice draws a voice from a description (NARRATOR), says SAMPLE in it, and every line is a
+// clone of that recording: no real person's voice, one voice end to end.
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'

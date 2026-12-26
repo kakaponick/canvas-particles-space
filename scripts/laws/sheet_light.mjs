@@ -1,29 +1,28 @@
-// Light on the sheet round a spinning hole (src/lib/sheet_light.ts): Kerr's light in the equator, which the
-// photons, Light Path and Light Front's field run along while the main hole spins along the sheet's normal.
-// Lengths are in throat radii (the round throat's, SHADOW_RADII r_s), and a time is the way light runs in it far
-// from the hole.
+// Light on the sheet round a spinning hole (src/lib/sheet_light.ts): Kerr's light in the equator, which the photons,
+// Light Path and Light Front's field run along while the main hole spins along the sheet's normal. Lengths in throat
+// radii (the round throat's, SHADOW_RADII r_s), a time the way light runs in it far from the hole.
 //
-// The reference shares no line with the scene's: Kerr's metric in the equator in Boyer-Lindquist coordinates
-// (M = 1), its inverse found by inverting the t-phi block as numbers, Hamilton's equations H = g^(mu nu) p_mu
-// p_nu / 2 with dp_r / d lambda by central differences, stepped by RK4 in the affine parameter at a thousandth
-// of the height above the horizon and of a radian; the photon set out in the frame of a clock that does not
-// turn against space (a ZAMO's tetrad, built here from the metric) at an angle from straight out, its energy
-// at infinity then scaled to 1. The circles light runs round are Bardeen, Press and Teukolsky's (1972):
-// r = 2 (1 + cos(2 acos(-+a) / 3)), b = -(r^3 - 3 r^2 + a^2 r + a^2) / (a (r - 1)).
+// The reference shares no line with the scene's:
+// - Kerr's metric in the equator in Boyer-Lindquist coordinates (M = 1), its inverse found by inverting the t-phi block
+//   as numbers
+// - Hamilton's equations H = g^(mu nu) p_mu p_nu / 2 with dp_r / d lambda by central differences, stepped by RK4 in the
+//   affine parameter at a thousandth of the height above the horizon and of a radian
+// - the photon set out in a ZAMO's frame (a clock that does not turn against space; its tetrad built here from the
+//   metric) at an angle from straight out, its energy at infinity then scaled to 1
+// - the circles light runs round are Bardeen, Press and Teukolsky's (1972): r = 2 (1 + cos(2 acos(-+a) / 3)), b = -(r^3
+//   - 3 r^2 + a^2 r + a^2) / (a (r - 1))
 
 export default function sheetLight ({ law }, m) {
   const { SHADOW_RADII } = m.units
   const { traceKerrPhoton, PHOTON_SAMPLES, PHOTON_COLUMNS, createPhotonClock, setClock, layTicks } = m.photons
   const { createFrontField, createLightMedium } = m.light_front
-  // The medium of the hole's own field round spin a (LightMedium)
   const realAt = a => ({ ...createLightMedium(), spin: a })
   const { traceLightPath, MARK_POINTS } = m.sheet_marks
   const { kerrSheetSeen, kerrSheetThroat, kerrSheetNearest } = m.sheet_kerr
   const THROAT_M = 2 * SHADOW_RADII
 
-  // The equator's metric at r round spin a: g_tt, g_tphi, g_phiphi, g_rr
+  // The equator's g_tt, g_tphi, g_phiphi, g_rr
   const metric = (r, a) => [-(1 - 2 / r), -2 * a / r, r * r + a * a + 2 * a * a / r, r * r / (r * r - 2 * r + a * a)]
-  // Its inverse: the t-phi block by the 2 x 2 inverse, and g^rr
   const inverse = (r, a) => {
     const [tt, tp, pp, rr] = metric(r, a)
     const det = tt * pp - tp * tp
@@ -34,8 +33,8 @@ export default function sheetLight ({ law }, m) {
     const [itt, itp, ipp, irr] = inverse(r, a)
     return 0.5 * (itt - 2 * itp * L + ipp * L * L + irr * pr * pr)
   }
-  // The photon set out r from the hole at psi from straight out in a ZAMO's frame (above 0 with the spin): its
-  // p_r and L for an energy at infinity of 1
+  // p_r and L, for an energy at infinity of 1, of the photon set out r from the hole at psi from straight out in a
+  // ZAMO's frame, above 0 with the spin
   const launch = (r, a, psi) => {
     const [tt, tp, pp, rr] = metric(r, a)
     const omega = -tp / pp
@@ -73,7 +72,7 @@ export default function sheetLight ({ law }, m) {
       if (visit(y[0], y[1], y[2])) return
     }
   }
-  // Bardeen's circles: with the spin (sign 1) and against it (-1), r and b in M
+  // Bardeen's circles, r and b in M: sign 1 with the spin, -1 against it
   const circleOf = (a, sign) => {
     const r = 2 * (1 + Math.cos(2 * Math.acos(-sign * a) / 3))
     return { r, b: -(r * r * r - 3 * r * r + a * a * r + a * a) / (a * (r - 1)) }
@@ -89,7 +88,7 @@ export default function sheetLight ({ law }, m) {
     for (const a of [0.9, 0.998]) {
       for (const sign of [1, -1]) {
         const circle = circleOf(a, sign)
-        // The angle at the flash a ZAMO sends light of that b at, inward: by halving on the launch written here
+        // The angle at the flash a ZAMO sends light of that b at, inward: by the launch written here
         let low = 0
         let high = Math.PI
         const target = circle.b
@@ -135,11 +134,11 @@ export default function sheetLight ({ law }, m) {
     }
   })
 
-  // A ray is first light until it turns back round the hole (one sent against the spin is dragged round with it
-  // near the hole, and light from the other side came sooner) or has gone three quarters of a turn; no ray
-  // comes anywhere sooner than the first light. Within a radius of run from the flash the field is held in
-  // radii, as the medium's is (light_front.mjs): there its nodes, a third of a radius apart 10 radii out, read
-  // the kink the delay has at the flash, and 2% of a fifth of a radius is no length they resolve
+  // A ray is first light until it turns back round the hole (one sent against the spin is dragged round with it near
+  // the hole, and light from the other side came sooner) or has gone three quarters of half a turn. Within a radius of
+  // run from the flash the field is held in radii, as the medium's is (light_front.mjs): there its nodes, a third of a
+  // radius apart 10 radii out, read the kink the delay has at the flash, and 2% of a fifth of a radius is no length
+  // they resolve
   law('Round a spinning hole Light Front\'s first light reaches places of the sheet within 2% of the time a ray followed directly in Kerr\'s equator does once the light has run a radius, and within 0.01 radii before, rays going round with the spin and against it, in and out, from flashes 3, 10 and 100 radii out round spins of 0.9 and 0.998, and no ray comes sooner', t => {
     const field = createFrontField()
     for (const a of [0.9, 0.998]) {
@@ -193,8 +192,7 @@ export default function sheetLight ({ law }, m) {
     const table = new Float32Array(MARK_POINTS * 4)
     const clock = new Float64Array(4)
     for (const a of [0.9, 0.998]) {
-      // Source and observer on either side of the hole, as far from it and in line with it, so the two ways
-      // round are as long
+      // Source and observer in line on either side of the hole, as far from it, so the two ways round are as long
       const sx = -12
       const sy = 0
       const ox = 12
@@ -205,7 +203,7 @@ export default function sheetLight ({ law }, m) {
         const way = side > 0 ? 'against the spin' : 'with the spin'
         t.above(`round ${a}: a path round the hole ${way}`, time, 0)
         times[side] = time
-        // The ray followed directly, aimed by halving so it reaches the observer's radius at the observer's angle
+        // The ray followed directly, aimed to reach the observer's radius at the observer's angle
         const r0 = 2 * kerrSheetNearest(Math.hypot(sx, sy), a)
         const rO = 2 * kerrSheetNearest(Math.hypot(ox, oy), a)
         const from = Math.atan2(sy, sx)

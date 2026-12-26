@@ -8,36 +8,38 @@
 //        [--each 12] [--photo-crop ...] [--out scratch/fit]
 //   node scripts/photo_match.mjs more <photo> <passes> "<why>"
 //
-// A photograph has a budget of passes. A pass is one picture scored against it, or one whole `fit`, so a sweep of a knob is
-// a `fit`. The passes end at the distance the work was given for its goal, after PASSES of them, or once DRY in a row came
-// no nearer than the best before them by NEARER (the constants below). From then on the tool says OVER, and `score` and
-// `fit` of a new picture end with the code OVER. Each pass is kept in scratch/photo_match: its picture, its numbers, its
-// film (--film, the film the picture was drawn from) and the code it was drawn by, as a commit no branch holds.
-// At the end the best is put back by edits: `git diff <commit> -- src` shows them, since a checkout of src would undo what
-// landed meanwhile, and its kept film is laid over yours. `check` proves it (whether a picture stands where the best did;
-// no pass, so it serves after a rebase and another's change too), and it is reported with its distance and with what the
-// eye still finds in it; one that `fell` with the passes over is reported so. `more` gives passes anew, once a photograph,
-// by the word of whoever handed the work out. All of it is called plainly, `fit` too, which sends itself: under `pod.mjs
-// run` the passes made here are not seen. Another worktree that goes on with a photograph copies its folder of passes.
+// A photograph has a budget of passes: a pass is one picture scored against it, or one whole `fit` (a sweep of a knob
+// is a `fit`).
+// - Passes end at the goal distance the work was given, after PASSES of them, or once DRY in a row came no nearer than
+//   the best before them by NEARER: then OVER, and `score` and `fit` of a new picture end with the code OVER.
+// - Each pass is kept in scratch/photo_match: picture, numbers, film (--film, the one the picture was drawn from) and
+//   code, as a commit no branch holds.
+// - At the end put the best back: its code by edits off `git diff <commit> -- src` (a checkout of src would undo what
+//   landed since), its kept film over yours. `check` proves a picture stands where the best did; no pass, so it serves
+//   after a rebase or another's change too.
+// - Report the best with its distance and what the eye still finds in it; one that `fell` with the passes over is
+//   reported so.
+// - `more` gives passes anew, once a photograph, by the word of whoever handed the work out.
+// - Call all of it plainly, `fit` too, which sends itself: passes under `pod.mjs run` are not seen here.
+// - Another worktree going on with a photograph copies its folder of passes.
 //
-// A crop is told in shares of the picture. Both are brought to one size (SIDE on the short side), so frame the film as
-// the photograph is framed: what is a hair in one is to be a hair in the other. The distance is the mean of five parts,
-// each 0 for the same and about 1 where two pictures have nothing in common in it:
+// A crop is in shares of the picture. Both pictures are brought to SIDE on the short side, so frame the film as the
+// photograph is (a hair in one is to be a hair in the other). Distance: the mean of five parts, each 0 for the same and
+// about 1 with nothing in common:
 //   light    how bright the frame is from its darkest twentieth to its brightest two hundredth
 //   colour   which hues stand, how deep, in what share of the light, the faint half and the bright half each by itself
 //   detail   how much stands at each size, from a pixel to a sixteenth of the frame, the points of light taken out
 //   threads  at each size, whether it runs along a line (threads, sheets) or every way (blots), and how bunched it is
 //   points   how many points of light there are, and how bright: stars, or the sand a broken thread falls into
-// Two photographs of one object give the floor: nothing is asked to come nearer than they stand to each other. The
-// measure knows nothing of the layout and of what a thing is, so a low distance is held against the pair (`pair`) by eye.
-// A pair is shown to the operator once it passes for the photograph (the distance at its goal, and at full size no
-// difference a stranger names at first glance), or as the best of a spent budget, called that, with its distance and what
-// is still off. One on the way there stays among the agents.
+// - Floor: two photographs of one object; nothing is asked nearer than they stand to each other.
+// - The measure knows neither layout nor what a thing is: judge a low distance by eye on the `pair`.
+// - Show the operator a pair once it passes for the photograph (distance at goal, and at full size no difference a
+//   stranger names at first glance), or as the best of a spent budget, called that, with its distance and what is still
+//   off. One on the way stays among the agents.
 //
-// fit draws stills of the film at --at with the knobs moved, keeps the better third of each round and draws the next
-// round about them (a cross-entropy search, each knob by itself, a wide range in its logarithm), and writes to --out the
-// best settings, its still, the pair and every try (tries.jsonl). It draws hundreds of stills on a shared pod, or
-// on the one SPACE_POD names, and gives the card back every TURN_MS.
+// fit draws stills at --at with the knobs moved, keeps each round's better third and draws the next about them
+// (cross-entropy search, each knob by itself, a wide range in its logarithm). --out gets the best settings, its still,
+// the pair and every try (tries.jsonl). Hundreds of stills: on a shared pod or the one SPACE_POD names.
 import { Buffer } from 'node:buffer'
 import { spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
@@ -52,19 +54,19 @@ import { takeTurn } from './turn.mjs'
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const SPACE = path.join(ROOT, '.claude', 'skills', 'space-scene', 'scripts', 'space.mjs')
-// The short side both pictures are measured at, and the sizes of detail told, each twice the last
+// The short side both pictures are measured at; each size of detail is twice the last
 const SIDE = 720
 const LEVELS = 6
-// Light under this (Oklab's lightness) is black sky: it has no hue to speak of
+// Oklab lightness under which a pixel is black sky, with no hue
 const BLACK = 0.14
 // The budget (the header)
 const PASSES = 12
 const DRY = 4
 const NEARER = 0.01
 const PASSED = 'scratch/photo_match'
-// How long a search draws before it gives the card back to those who wait for it (gates.mjs's own)
+// A search gives the card back to those waiting after this long, as gates.mjs does
 const TURN_MS = 20e3
-// Its end's own code, beside the pods' 3 and 75 (pod.mjs)
+// An exit code of its own, apart from the pods' 3 and 75 (pod.mjs)
 const OVER = 4
 
 function findFfmpeg () {
@@ -75,11 +77,9 @@ function findFfmpeg () {
   return found
 }
 
-// ---- A picture read ----
-
 const cropOf = told => told ? `crop=${['iw', 'ih', 'iw', 'ih'].map((side, at) => `${side}*${Number(told.split(',')[[2, 3, 0, 1][at]])}`).join(':')},` : ''
 
-// A file's (or bytes') pixels at the measure's size, its lightness and its two colours in Oklab
+// `source` is a path or the file's bytes; L, A, B are Oklab's
 function readPicture (source, crop) {
   const input = Buffer.isBuffer(source) ? { args: ['-i', 'pipe:0'], input: source } : { args: ['-i', source] }
   const size = `${cropOf(crop)}scale=w='if(gt(iw,ih),-2,${SIDE})':h='if(gt(iw,ih),${SIDE},-2)':flags=area`
@@ -103,16 +103,14 @@ function readPicture (source, crop) {
   return { width, height, L, A, B }
 }
 
-// ---- What is told of it ----
-
 const QUANTILES = [0.05, 0.25, 0.5, 0.75, 0.9, 0.97, 0.995]
 function quantiles (values, at) {
   const sorted = Float32Array.from(values).sort()
   return at.map(q => sorted.length ? sorted[Math.min(Math.floor(q * sorted.length), sorted.length - 1)] : 0)
 }
 
-// The hues of one half of the light: a map of Oklab's two colours, each pixel by its light, smoothed over the step
-// two hues are told apart by. The map's sum is 1
+// The hues of one half of the light: an Oklab (a, b) map of sum 1, each pixel weighted by its lightness, smoothed over
+// HUE_STEP, the step two hues are told apart by
 const HUES = 41
 const HUE_STEP = 0.016
 function hues ({ L, A, B }, from, to) {
@@ -128,7 +126,6 @@ function hues ({ L, A, B }, from, to) {
   return { share: sum, map: blurred(map.map(v => v / Math.max(sum, 1e-9)), HUES, HUES, 2) }
 }
 
-// A picture smoothed by `times` passes of the 1 2 1 kernel each way
 function blurred (values, width, height, times = 1) {
   let from = Float32Array.from(values)
   for (let pass = 0; pass < times; pass++) {
@@ -153,8 +150,8 @@ function blurred (values, width, height, times = 1) {
 
 const RING = 5
 const AROUND = [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]].map(([x, y]) => [Math.round(x * RING), Math.round(y * RING)])
-// The points of light: brighter than everything near them, and falling away on every side, which a thread does not along
-// itself. Gives how far each stands out, and the picture with them taken out down to what lies round them
+// Points of light: brighter than all near them and falling away on every side, which a thread does not along itself.
+// Gives how far each stands out, and the picture with them cut down to what lies round them
 function points ({ width, height, L }) {
   const found = []
   const left = Float32Array.from(L)
@@ -188,8 +185,8 @@ const halved = (values, width, height) => {
   return [out, w, h]
 }
 
-// At one size of detail: how strong it is, how bunched (1 for noise all over, more for a few strong threads on nothing)
-// and how far it runs along lines (0 every way alike, 1 all along one line), told where it stands
+// One size of detail: strength; bunching (pi / 2, 1.6, for noise all over, more for a few strong threads on nothing);
+// how far it runs along lines (structure tensor coherence: 0 every way alike, 1 all along one line)
 function band (values, width, height) {
   const smooth = blurred(values, width, height, 2)
   let square = 0
@@ -246,15 +243,13 @@ function told (picture) {
   }
 }
 
-// ---- Two of them held together ----
-
 const mean = values => values.reduce((sum, v) => sum + v, 0) / values.length
 const apart = (one, other) => one.map.reduce((sum, v, i) => sum + Math.abs(v - other.map[i]), 0) / 2
 const octaves = (one, other) => Math.abs(Math.log2(Math.max(one, 1e-5) / Math.max(other, 1e-5)))
 
 function distance (a, b) {
   const parts = {
-    // A quarter of the way from black to white is as far as two pictures of anything lie on the whole
+    // Two pictures of anything lie at most a quarter of black to white apart on the whole
     light: mean(a.light.map((v, i) => Math.abs(v - b.light[i]))) / 0.25,
     colour: (apart(a.faint, b.faint) + apart(a.bright, b.bright)) / 2,
     detail: mean(a.bands.map((one, i) => octaves(one.strong, b.bands[i].strong))) / 2,
@@ -265,7 +260,6 @@ function distance (a, b) {
 }
 
 const HUE_NAMES = ['red', 'orange', 'gold', 'yellow', 'green', 'green', 'teal', 'cyan', 'blue', 'blue', 'violet', 'rose']
-// The hues that hold most of the light, by name and share
 function hueWords ({ map }) {
   const by = new Map()
   for (let y = 0; y < HUES; y++) {
@@ -299,11 +293,9 @@ function pair (picture, photo, out, crop, photoCrop) {
   if (made.status !== 0) throw new Error(`ffmpeg cannot lay the pair: ${made.stderr}`)
 }
 
-// ---- The budget ----
-
 const hashOf = file => crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex')
 const nameOf = file => path.basename(file, path.extname(file)).replace(/[^\w.-]/g, '-')
-// A pass is a file of its own, named by its moment, so those made on a pod lie beside those made here once they come back
+// Each pass is a file named by its moment: those made on a pod lie beside those made here once they come back
 const folderOf = photo => path.join(ROOT, PASSED, `${nameOf(photo)}-${hashOf(photo).slice(0, 8)}`)
 const kept = folder => {
   let names = []
@@ -315,7 +307,7 @@ function standing (folder) {
   const all = kept(folder)
   const passes = all.filter(one => one.whole !== undefined)
   const best = passes.reduce((least, one, at) => !least || one.whole < least.whole ? { ...one, at: at + 1 } : least, null)
-  // `more` counts anew from its moment, the best before it still the one to come nearer than
+  // `more` counts anew; the best before it stays the one to come nearer than
   const from = all.findLastIndex(one => one.more)
   const allowed = from < 0 ? PASSES : all[from].more
   const since = all.slice(from + 1).filter(one => one.whole !== undefined).length
@@ -334,7 +326,7 @@ const bestSaid = (folder, { best }) => {
   const picture = own.find(name => name !== film && !name.endsWith('.json'))
   return `${best.whole.toFixed(3)} at pass ${best.at}: ${path.relative(ROOT, path.join(folder, picture)).replaceAll(path.sep, '/')}, its film ${film} beside it, its code \`git diff ${best.code} -- src\``
 }
-// On a pod the passes made before are not known: they are told of here, once what it kept has come back
+// A pod knows none of the earlier passes: the budget is told here, once what the pod kept has come back
 const ELSEWHERE = Boolean(process.env.SPACE_HERE)
 function tellBudget (folder) {
   if (ELSEWHERE) return
@@ -342,7 +334,6 @@ function tellBudget (folder) {
   if (now.over) console.log(`OVER, ${now.since >= now.allowed ? `all ${now.allowed} passes made` : `${now.dry} passes in a row brought it nearer by less than ${NEARER}`}. The best is ${bestSaid(folder, now)}. Put it back, prove it by \`check\` and report it with its distance and what the eye still finds (the header of photo_match.mjs)`)
   else console.log(`pass ${now.since} of ${now.allowed}${now.dry > 0 ? `, ${now.dry} in a row no nearer, ${DRY} end it` : ''}; the best is ${bestSaid(folder, now)}`)
 }
-// Ends the process where the photograph's passes are over
 function refuseOver (photo) {
   const folder = folderOf(photo)
   if (!standing(folder).over) return
@@ -351,7 +342,7 @@ function refuseOver (photo) {
 }
 
 const git = (args, env = {}) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8', env: { ...process.env, ...env } }).stdout.trim()
-// The working tree, new files and all, as a commit no branch holds: nothing of the checkout or its index moves
+// The working tree, new files and all, as a commit no branch holds; checkout and index stay as they are
 function codeNow () {
   const index = path.join(os.tmpdir(), `photo-index-${process.pid}`)
   const env = { GIT_INDEX_FILE: index }
@@ -374,9 +365,7 @@ function keepPass (photo, picture, { parts, whole }, { film, tries } = {}) {
   return folder
 }
 
-// ---- The search ----
-
-// A knob's own range where the line gives none, off its slider
+// With no range in the line, a knob takes its slider's
 function rangeOf (told_) {
   const [key, from, to] = told_.split(':')
   const said = spawnSync(process.execPath, [SPACE, 'describe', key], { cwd: ROOT, encoding: 'utf8' }).stdout
@@ -391,7 +380,7 @@ async function fit (film, photo, { at, knobs, rounds = 12, each = 12, photoCrop,
   const base = JSON.parse(fs.readFileSync(film, 'utf8'))
   const goal = told(readPicture(photo, photoCrop))
   const space = knobs.split(',').map(rangeOf).map(({ key, from, to, start }) => {
-    // A range of more than a decade above 0 is walked in its logarithm; one that starts at 0, in its square
+    // Over more than a decade above 0 a knob is walked in its logarithm, from 0 in its square root
     const [into, back] = from > 0 && to / from > 10 ? [Math.log, Math.exp] : from === 0 && to > 1 ? [Math.sqrt, v => v * v] : [v => v, v => v]
     const [lo, hi] = [into(from), into(to)]
     const now = base.settings?.[key] ?? start ?? back((lo + hi) / 2)
@@ -454,8 +443,6 @@ async function fit (film, photo, { at, knobs, rounds = 12, each = 12, photoCrop,
   tellBudget(keepPass(photo, still, best, { film: { ...base, settings: { ...base.settings, ...best.settings } }, tries: Number(rounds) * Number(each) }))
 }
 
-// ---- The line ----
-
 const words = process.argv.slice(2)
 const named = {}
 const plain = []
@@ -495,7 +482,7 @@ if (command === 'score' && photo) {
 } else if (command === 'pair' && out) pair(one, photo, out, named.crop, named.photoCrop)
 else if (command === 'fit' && photo && named.at && named.knobs) {
   refuseOver(photo)
-  // A word that is no setting is told here, before a pod is asked for
+  // A word that is no setting is told before a pod is asked for
   if (!ELSEWHERE) named.knobs.split(',').forEach(rangeOf)
   if (!ELSEWHERE) process.on('exit', () => { if (standing(folderOf(photo)).best) tellBudget(folderOf(photo)) })
   podFirst(import.meta.url, { back: named.out ? [named.out] : [] })

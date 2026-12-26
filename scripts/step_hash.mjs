@@ -1,24 +1,22 @@
-// The SHA-256 of every shader source the field's step exports (src/lib/field_step.ts), which tells a cut of
-// the step that changes nothing from one that changes its text: run it before and after, and the lines are
-// the same or they are not.
+// SHA-256 of every shader source the field's step exports (src/lib/field_step.ts): run before and after a cut of the
+// step, the same lines mean its text is unchanged.
 //
 //   node scripts/step_hash.mjs            a line to each source: its hash, its name, its length
 //   node scripts/step_hash.mjs --text     also writes each source into step_hash/ of the temp folder, to diff
 //   node scripts/step_hash.mjs --gates 0,4   also the frame's step of each variant named by its gates' sum
 //                                          (src/lib/step_gates.ts), the text a scene with those gates steps with
 //
-// Every checkout writes --text into the same folder: copy it aside after each run, before the next writes.
-// A commit's text needs a checkout of it (git worktree add --detach, pnpm install --offline); one spare
-// worktree moved with `git checkout --detach <commit>` serves every commit after.
+// Every checkout writes --text into the same folder: copy it aside after each run, before the next writes. A commit's
+// text needs a checkout of it (git worktree add --detach, pnpm install --offline); one spare worktree moved with `git
+// checkout --detach <commit>` serves every commit after.
 //
-// It bundles the module with the esbuild Vite carries, as the audit does (audit.mjs of the space-scene
-// skill), so it needs no browser and no build: a second or two. The step's vertex shader is a function of
-// the two texts it is joined with; it is hashed as field_feedback.ts builds it, with RIDE_GLSL and
-// BEHIND_GLSL of webgl_shaders.ts, and with two marks in their stead, which is the step's own text alone,
-// and again as the step of the newborn's past (`steps`, the same text round a loop). It hashes the checkout
-// it stands in: a comparison with another runs it there too.
-// The last two lines are what else the module exports (the names, and the values of what is no function)
-// and the numbers fillStepNumbers writes for the settings createStepSettings makes of the store's defaults.
+// It bundles the module with the esbuild Vite carries, as the audit does (audit.mjs of the space-scene skill): no
+// browser, no build, a second or two. The step's vertex shader is a function of the two texts it is joined with; it is
+// hashed as field_feedback.ts builds it, with RIDE_GLSL and BEHIND_GLSL of webgl_shaders.ts, with two marks in their
+// stead (the step's own text alone), and again as the step of the newborn's past. It hashes the checkout it stands in:
+// a comparison with another runs it there too. The last two lines are what else the module exports (the names, and the
+// values of what is no function) and the numbers fillStepNumbers writes for the settings createStepSettings makes of
+// the store's defaults.
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -27,8 +25,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-// It hashes the checkout it stands in and takes no other: a word it does not know would leave a comparison
-// with another tree reading this one twice
+// No other words: one it does not know would leave a comparison with another tree reading this one twice
 const words = process.argv.slice(2)
 const gatesAt = words.indexOf('--gates')
 const variants = gatesAt >= 0 ? (words[gatesAt + 1] ?? '').split(',').filter(Boolean).map(Number) : []

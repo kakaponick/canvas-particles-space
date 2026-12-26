@@ -1,13 +1,12 @@
-// The narration of films/fourth_dimension_pop/fourth_dimension_pop.json, a reel: what is said is each clip's own LINES, and the words
-// its picture answers to are the cues[line][word] it asks for, both read from the clips (linesOfReel). The jobs
-// are scripts/voice.mjs's:
+// The narration of films/fourth_dimension_pop/fourth_dimension_pop.json, a reel: each clip's own LINES and the
+// cues[line][word] its picture asks for, read from the clips (linesOfReel). The jobs are scripts/voice.mjs's:
 //   DRAMA3_SERVERS=<url>,<url> node films/fourth_dimension_pop/voice.mjs   speaks the lines not yet spoken
 //   node films/fourth_dimension_pop/voice.mjs verify                       shows where the words heard differ
 //   node films/fourth_dimension_pop/voice.mjs mix                          writes films/fourth_dimension_pop/out/fourth_dimension_pop.wav
 //   node films/fourth_dimension_pop/voice.mjs plan                         lists the lines not yet spoken
-// A second word names another voice of VOICES below ("speak omnivoice", "mix omnivoice"); "speak ru" writes the
-// reel paced by the Russian narration, films/fourth_dimension_pop/voices/ru.json, and "mix ru" its sound; the Russian
-// voices usachev and surdin pace films/fourth_dimension_pop/voices/usachev.json and _surdin.json the same way.
+// A second word names another voice of VOICES below ("speak omnivoice", "mix omnivoice"); "speak ru" writes the reel
+// paced by the Russian narration, films/fourth_dimension_pop/voices/ru.json, and "mix ru" its sound; the Russian voices
+// usachev and surdin pace films/fourth_dimension_pop/voices/usachev.json and surdin.json the same way.
 import fs from 'node:fs'
 import process from 'node:process'
 import { linesOfReel, voiceFilm } from '../../scripts/voice.mjs'
@@ -23,9 +22,9 @@ const ruCues = Object.fromEntries(Object.entries(ru.CUES).map(([name, pairs]) =>
   return [name, Object.entries(pairs).sort((a, b) => at(a[1]) - at(b[1])).map(([key, word]) => `${key}|${word}`)]
 }))
 
-// The kind of claim each line makes, as its clip labels it on the screen: the status('kind') that follows the
-// line's say('name'), and every later line of its clip while a label held to the clip's end (end - now()) stays
-// up. A line that claims nothing (a question, a thought experiment) has none
+// Each line's claim kind as its clip labels it: the status('kind') after its say('name'), and every later line of that
+// clip while a label held to the clip's end (end - now()) stays up. A line that claims nothing (a question, a thought
+// experiment) has none
 const statusOf = {}
 const labelled = new Set()
 for (const clip of JSON.parse(fs.readFileSync(new URL('./fourth_dimension_pop.json', import.meta.url), 'utf8')).clips) {
@@ -43,12 +42,10 @@ for (const clip of JSON.parse(fs.readFileSync(new URL('./fourth_dimension_pop.js
     }
   }
 }
-// The Russian delivery, in Drama 3's bracketed tags: each line read the way its label reads (measured physics
-// plainly, geometry patiently, the hypothesis leaning in, the open question quietly), as the benchmark's
-// "tag by status" did. The 4D explanation of clips 02–03 is built towards a "wow" on the last word of 03,
-// "inward", instead: WOW picks the build (a: hushed wonder, b: open delight, c: only the status tags and
-// pauses written as punctuation); every build's takes stay in films/voice/, so trying another needs no machine
-// for the lines already spoken
+// Russian delivery in Drama 3's bracketed tags, each line read by its label (the benchmark's "tag by status"). The 4D
+// explanation of clips 02–03 is built instead toward a "wow" on 03's last word, "inward": WOW picks the build (a:
+// hushed wonder, b: open delight, c: only the status tags and pauses written as punctuation). Every build's takes stay
+// in films/voice/, so trying another needs no machine for the lines already spoken
 const STATUS_TAG = { known: '[plain and matter-of-fact]', math: '[clear and patient]', idea: '[leaning in, a little excited]', open: '[quieter, thoughtful, leaving it open]' }
 const WOW = {
   a: {
@@ -100,9 +97,9 @@ const VOICES = {
   // OmniVoice in VoiceStudio, as in films/fourth_dimension/voice.mjs: speed 0.6 brings the profile's
   // 250 words a minute to a narrator's 150
   omnivoice: { engine: 'omnivoice', fields: { num_step: '48', speed: '0.6' } },
-  // The Russian narration (fourth_dimension_pop_ru.mjs) in Drama 3, cloning the VoiceStudio profile of a
-  // Russian speaker. top_p 0.97 sounded much better than 0.8 in the benchmark (scripts/drama3_bench.mjs), and
-  // the delivery by status worked well there; say() adds it, with the build towards the 4D "wow"
+  // ru.mjs in Drama 3, cloning a Russian speaker's VoiceStudio profile. top_p 0.97 sounds much better than 0.8
+  // (scripts/drama3_bench.mjs), where the delivery by status also worked well; say() adds it, with the build towards
+  // the 4D "wow"
   ru: {
     engine: 'drama3',
     fields: { options: { top_p: 0.97 } },
@@ -140,9 +137,9 @@ const VOICES = {
       text: 'Ничего подобного мы даже не представляли себе, что можно запустить в космос. Дело в том, что для запуска телескоп должен быть небольшим, компактным, чтобы его можно было всунуть под обтекатель ракеты.'
     }
   },
-  // The English narration in the same settings, cloning the English speaker of the VoiceStudio profile
-  // "YouTube · sQUILVdbo4Y_55637575" from its recording copied out of git (films/voice/en2_sample.wav): the
-  // profile's own words write "spacetime" half in Cyrillic, and Drama 3 is given the words the recording says
+  // English in the same settings, cloning the speaker of the VoiceStudio profile "YouTube · sQUILVdbo4Y_55637575" from
+  // its recording copied out of git (films/voice/en2_sample.wav): the profile's own words write "spacetime" half in
+  // Cyrillic, so Drama 3 is given the words the recording says
   en2: {
     engine: 'drama3',
     fields: { options: { top_p: 0.97 } },

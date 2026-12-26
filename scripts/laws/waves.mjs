@@ -13,8 +13,8 @@ export default function waves ({ law }, m) {
   // A sheet with one wave on it as waveSheet lays it: its source SOURCE pixels across, the pair's middle at PAIR
   const SOURCE = 40
   const PAIR = [5, -3]
-  // A speed at which the times a wave is met at below are whole binary fractions, which a 32-bit float, as the
-  // card is sent the time, holds exactly
+  // At this speed the times the waves are met at are whole binary fractions, exact in the 32-bit float the card is sent
+  // the time in
   const SPEED = 320
   const table = Float32Array.from({ length: MERGER_ROWS * MERGER_SAMPLES * 4 }, (_, at) => Math.sin(0.37 * at + 0.5) * (0.2 + (at % 7) / 5))
   function sheetOf (kind, since) {
@@ -48,7 +48,6 @@ export default function waves ({ law }, m) {
     })
     return grid
   }
-  // The lift at the distance r from the source's middle in the direction angle
   const lift = (kind, since, r, angle) => {
     const from = kind === 'pair' ? PAIR : [0, 0]
     return sheetWaveAt(sheetOf(kind, since), from[0] + r * Math.cos(angle), from[1] + r * Math.sin(angle), table)

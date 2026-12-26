@@ -1,15 +1,15 @@
-# films/dead_stars/moscow.png: Moscow at night from the ISS (NASA, ISS064-E-24687, 20.01.2021, in the public domain) as
-# clip 2 lays it round the star, seen from straight above and to the star's own scale.
+# films/dead_stars/moscow.png: Moscow at night from the ISS (NASA, ISS064-E-24687, 20.01.2021, public domain) as clip 2
+# lays it round the star: seen from straight above, to the star's own scale.
 #   python films/dead_stars/moscow.py <iss064e024687~orig.jpg from images-assets.nasa.gov>
-# The photograph is taken aslant: SLANT undoes it. Its scale is the ring road's, KM pixels a kilometre along the
-# photograph's rows: an ellipse of 39.4 by 29.6 km, 109 km round, passes through its north-west, south-west and
-# south-east sides at once. The picture is cut out over the star, which the scene draws, and fades to its edges.
+# SLANT undoes the photograph's slant. Its scale is the ring road's, KM pixels a kilometre along the photograph's rows:
+# an ellipse of 39.4 by 29.6 km, 109 km round, passes through its north-west, south-west and south-east sides at once.
+# The picture is cut out over the star, which the scene draws, and fades to its edges.
 import sys
 from PIL import Image
 import numpy as np
 
 SLANT, KM, KREMLIN = 1.35, 62.0, (2664, 1735)
-# The frame's 1080 pixels hold 48 km: a star 24 km across is half of it (STAR its rim in the picture's pixels)
+# The frame's 1080 pixels hold 48 km, so a star 24 km across is half of it; STAR is its rim in the picture's pixels
 SCALE = 22.5 / KM
 WIDTH, UP, DOWN = 1080, 800, 960
 STAR = 270

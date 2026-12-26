@@ -1,17 +1,15 @@
-// The making of a WebGL program: the context it is made in, the attribute locations every program shares, and
-// a program handed to the driver, asked about and thrown away. No shader's text stands here but the words that name its
-// version, so a law's module may build its program from it (photon_program.ts, marks_program.ts).
+// Making a WebGL program: the context, the attribute locations every program shares, and a program handed to the
+// driver, asked about and dropped. No shader text here but the version lines, so a law's module may build its program
+// with it (photon_program.ts, marks_program.ts).
 
-// The browser's words, in the webglcontextcreationerror it fires inside getContext, when it gives a site no
-// WebGL because a context of the site was lost (Chrome: "Web page caused context loss and was blocked", after
-// the graphics card was reset or its watchdog stopped a task that held it). It keeps to that until it is
-// started again, whatever the card can do
+// Chrome's words in the webglcontextcreationerror it fires inside getContext once it gives a site no WebGL for a lost
+// context ("Web page caused context loss and was blocked", after a graphics card reset or its watchdog stopping a task
+// that held it). It holds until the browser is restarted, whatever the card can do
 const SITE_BLOCKED = /context loss and was blocked/i
 // What helps where the browser gives no WebGL 2 for want of it
 export const NEEDS_WEBGL2 = 'Turn on hardware acceleration in the browser\'s settings, or open the page in an up-to-date browser.'
 
-// A WebGL 2 context of the canvas, or, where the browser gives none, why, in words for the viewer: what the
-// browser said and what then helps
+// The canvas's WebGL 2 context, or why there is none, worded for the viewer: what the browser said and what helps
 export function webgl2Context (canvas: HTMLCanvasElement, attributes: WebGLContextAttributes): WebGL2RenderingContext | string {
   let said = ''
   const hear = (event: Event) => { said = (event as WebGLContextEvent).statusMessage }
@@ -23,9 +21,10 @@ export function webgl2Context (canvas: HTMLCanvasElement, attributes: WebGLConte
   return `${said ? `The browser gave no WebGL 2 context: "${said}".` : 'The browser gave no WebGL 2 context and said no reason.'} ${NEEDS_WEBGL2}`
 }
 
-// Attribute locations shared by every program; location 0 is always the full-screen quad. All 16 a context is
-// sure of hold one, so the step's when each image's light left a particle (fieldLightLeft) shares the ring
-// deposit's: no program reads both, and each reads the field's records through a vertex array of its own
+// Shared by the programs that draw from this table, where 0 is always the full-screen quad. A context is sure of 16
+// locations (0 to 15), and only 14 is free. The trails' sum and table programs number their own, in vertex arrays of
+// their own. fieldLightLeft (the step's: when each image's light left a particle) shares the ring deposit's location:
+// no program reads both, and each reads the field's records through its own vertex array
 export const ATTRIBUTE_LOCATIONS = {
   position: 0,
   segment: 1,
@@ -45,13 +44,13 @@ export const ATTRIBUTE_LOCATIONS = {
   orbitFrame: 15
 } as const
 
-// What reads a text written in the words of GLSL ES 1.00 as 3.00, a vertex shader's and a fragment shader's
+// Headers that build GLSL ES 1.00 text as 3.00: vertex, fragment
 export const MODERN_VERTEX = '#version 300 es\n#define attribute in\n#define varying out\n#define texture2D texture\n'
 export const MODERN_FRAGMENT = '#version 300 es\n#define varying in\n#define texture2D texture\n#define textureCube texture\n#define gl_FragColor drawnColor\nout highp vec4 drawnColor;\n'
 
-// Every text is built at full precision, whatever a driver may take for less. As GLSL ES 3.00: in 1.00 gl_FragCoord is mediump
-// by the language itself, and a card that takes it at its word (an RTX A4000 under Vulkan) counts it in 16 bits, so from 1024
-// on one column is read twice and the next never. And with sampler2D and samplerCube highp, which either version holds lowp until told: the
+// Everything builds at full precision, whatever a driver may take for less. As GLSL ES 3.00: 1.00 makes gl_FragCoord
+// mediump, and a card that takes that at its word (an RTX A4000 under Vulkan) counts it in 16 bits, so from 1024 on one
+// column is read twice and the next never. With sampler2D and samplerCube highp, lowp in either version until told: the
 // same drivers gave a table of full floats back in 16 bits
 const built = (text: string, header: string) => (text.startsWith('#version') ? text : header + text).replace('\n', '\nprecision highp sampler2D;\nprecision highp samplerCube;\n')
 
@@ -62,18 +61,17 @@ export interface ProgramBuild {
   fragment: WebGLShader
 }
 
-// Hands a program to the driver with fixed attribute locations and asks nothing back, so the driver compiles
-// it while the next ones are handed over: a status asked right after a compile or a link makes the page wait
-// for that one shader alone. finishProgram asks; null only when WebGL could not make the objects.
-// Chrome on Direct3D compiles a fragment shader here for its first output alone, and one drawn into several targets once more
-// at its first draw, on the thread every tab is drawn by (its trace: D3DCompile on CrGpuMain, 11 s for a supernova's maps):
-// so a long shader that lays maps writes one target a draw
+// Hands a program to the driver with fixed attribute locations and asks nothing, so it compiles while the next ones are
+// handed over: a status asked right after a compile or a link makes the page wait for that one shader. finishProgram
+// asks; null only when WebGL could not make the objects. Chrome on Direct3D compiles a fragment shader here for its
+// first output alone, and one drawn into several targets once more at its first draw, on the thread that draws every
+// tab (D3DCompile on CrGpuMain, 11 s for a supernova's maps): so a long shader that lays maps writes one target a draw
 export function startProgram (
   gl: WebGL2RenderingContext,
   vertexSource: string,
   fragmentSource: string,
   attributes: Record<string, number>,
-  // What a transform feedback keeps of the vertex shader's outputs, in the order they are written
+  // Vertex outputs transform feedback keeps, in this order
   feedback?: readonly string[]
 ): ProgramBuild | null {
   // Lets the driver compile on threads of its own (KHR_parallel_shader_compile); asking for it is enough
@@ -119,9 +117,8 @@ export function finishProgram (gl: WebGL2RenderingContext, build: ProgramBuild |
   return null
 }
 
-// Whether the driver is done with a started program, so that finishProgram will not wait for it: asked of
-// KHR_parallel_shader_compile ("parallel", the context's own), which answers at once; a driver that cannot be
-// asked, and a build WebGL could not make, are done
+// Whether finishProgram would not wait: asked of KHR_parallel_shader_compile ("parallel", the context's own), which
+// answers at once. A driver that cannot be asked, and a build WebGL could not make, count as done
 export function programDone (gl: WebGL2RenderingContext, build: ProgramBuild | null, parallel: KHR_parallel_shader_compile | null) {
   return !build || !parallel || (gl.getProgramParameter(build.program, parallel.COMPLETION_STATUS_KHR) as boolean)
 }
@@ -134,8 +131,7 @@ export function dropProgram (gl: WebGL2RenderingContext, build: ProgramBuild | n
   gl.deleteProgram(build.program)
 }
 
-// Compiles and links one program and waits for it; a set of programs built together is started with
-// startProgram, all of them, before the first is finished
+// Builds one program and waits. For several, startProgram them all before finishing the first
 export function createProgram (
   gl: WebGL2RenderingContext,
   vertexSource: string,

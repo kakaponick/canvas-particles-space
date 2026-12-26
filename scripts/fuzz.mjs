@@ -15,19 +15,18 @@
 //   node scripts/fuzz.mjs show <seed>                    the film of one seed, drawn nowhere
 //   node scripts/fuzz.mjs check [<file> ...]             the kept cases again (scripts/fuzz_cases/)
 //
-// Needs the page built (pnpm build), Node 22+ and Chrome, Chromium or Edge; it goes to a shared pod (pod_first.mjs)
-// and takes its turn at the card there. A broken case
-// is made small (settings are left out while it still breaks) and kept in scripts/fuzz_cases/ by its seed: the change
-// that mends it lands the file too, and `check` holds it from then on. One seed is one film for as long as the settings
-// and their ranges stand, so a case is kept by its film and not by its seed.
+// Needs the page built (pnpm build), Node 22+ and Chrome, Chromium or Edge; it goes to a shared pod (pod_first.mjs) and
+// takes its turn at the card there. A broken case is made small (settings are left out while it still breaks) and kept
+// in scripts/fuzz_cases/ by its seed: the change that mends it lands the file too, and `check` holds it from then on.
+// The file holds the film, as one seed is one film only while the settings and their ranges stand.
 //
-// A scene draws in a second or two once its step is compiled, and a variant of the step this build has not run compiles
-// for a minute or more (step_gates.ts): so a run stays in one variant, and --from a seed of another reads that one. The
-// minutes and CASE_MS count drawing, not compiling.
+// A variant of the step this build has not run compiles for a minute or more (step_gates.ts), after which a scene draws
+// in a second or two: so a run stays in one variant (--from a seed of another reads that one), and the minutes and
+// CASE_MS count drawing, not compiling.
 //
-// Reading it: a line a scene that does not hold, `BROKEN <what>`, or `slow`, one that was not drawn in CASE_MS (a field
-// whose past takes minutes): it says nothing of the scene, and the browser is started anew. What it cannot see: a wrong
-// picture that is wrong the same way twice; that is a law's.
+// A line is a scene that does not hold: `BROKEN <what>`, or `slow`, one not drawn in CASE_MS (a field whose past takes
+// minutes), which says nothing of the scene; the browser is started anew. It cannot see a picture wrong the same way
+// twice: that is a law's.
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
@@ -83,7 +82,7 @@ function filmOf (seed, { sliders, toggles }, presets) {
     if (min === undefined) return open || chance() < 0.5
     const top = Math.min(max, HELD[key] ?? max)
     const where = chance()
-    // An end, or anywhere between; a gate is opened in the upper half, where it surely is open
+    // A gate is set in the upper half of its range, where it surely is open
     const value = open ? (Math.max(min, 0) + top) / 2 + chance() * (top - Math.max(min, 0)) / 2 : where < 0.2 ? min : where < 0.4 ? top : min + chance() * (top - min)
     return Number(Math.min(top, min + Math.round((value - min) / step) * step).toFixed(6))
   }
@@ -135,7 +134,6 @@ async function brokenBy (films, film, hear) {
   return null
 }
 
-// The film server under a clock: a case it does not answer in CASE_MS costs its browser, and the next starts another
 let films = null
 let turn = null
 async function hold () {

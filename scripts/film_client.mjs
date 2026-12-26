@@ -16,7 +16,7 @@ export function startFilms (root) {
   const server = spawn(process.execPath, [path.join(root, 'mcp', 'space_mcp.mjs')], { cwd: root, stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, SPACE_TURN_HELD: '1' } })
   const gone = new Promise(resolve => server.once('exit', resolve))
   const waiting = new Map()
-  // What hears how far each call is, by its token
+  // Progress listeners by token
   const hearing = new Map()
   let nextId = 1
   readline.createInterface({ input: server.stdout }).on('line', line => {

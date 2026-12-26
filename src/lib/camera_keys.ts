@@ -1,6 +1,6 @@
-// The camera from the keyboard: what a key pressed on the focused scene does to the camera's settings, and
-// the words a screen reader hears for it. The ranges, the steps and the names are the sliders' own
-// (simulation_specs.ts), so the keys and the Settings panel never disagree.
+// The camera from the keyboard: what a key on the focused scene does to the camera's settings, and what a screen reader
+// hears for it. The ranges, the steps and the names are the sliders' own (simulation_specs.ts), so the keys and
+// Settings never disagree.
 import { SIMULATION_SETTING_SPECS } from './simulation_specs'
 import { uprightAt, wrapDegrees } from './camera_hand'
 import type { ViewSide } from '../store/scene_pointer_store'
@@ -14,10 +14,8 @@ export type CameraKey = typeof CAMERA_KEYS[number]
 export type CameraSettings = Record<CameraKey, number>
 export type CameraChange = Partial<Record<CameraKey, number>>
 
-// An arrow turns the camera by this many degrees; with Shift, by the fine step
 const TURN_DEGREES = 5
 const FINE_TURN_DEGREES = 1
-// Plus and minus zoom by this share; with Shift, by one step of the Zoom slider
 const ZOOM_SHARE = 1.1
 
 // The keys the scene takes, for aria-keyshortcuts
@@ -30,48 +28,42 @@ export const CAMERA_KEYS_HELP = 'The arrow keys circle the camera around the bla
   'switches it between following the cursor and anchored; C anchors it in the middle. Page Up and Page Down change the speed. G takes the camera down into the hole and back: there plus and minus go down and up, Space goes by itself, the arrow keys look round, and 1, 3 and 7 look at the hole, at the edge of its dark and at the sky. Shift makes each ' +
   'step finer. Shift+F10 opens the scene\'s menu. Escape puts back a black hole being dragged and a camera being turned or moved.'
 
-// What a key does to the black hole and the flight on the focused scene, the pointer's gestures that are no
-// camera's (particle_canvas.tsx): W A S D move the hole, by the key's place on the keyboard whatever its
-// letter; Enter and Space switch it as a click does; C sends it to the middle; Page
-// Up and Page Down change the speed as the wheel does
+// Keys for the pointer's gestures that are no camera's, on the hole and the flight (particle_canvas.tsx): Enter and
+// Space as a click, Page Up and Page Down as the wheel. Letters go by the key's place on the keyboard, whatever it
+// types
 export type HoleKey = 'up' | 'left' | 'down' | 'right' | 'switch' | 'centre' | 'faster' | 'slower' | 'larger' | 'smaller'
 const HOLE_CODES: Record<string, HoleKey> = {
   KeyW: 'up', KeyA: 'left', KeyS: 'down', KeyD: 'right', KeyC: 'centre', BracketRight: 'larger', BracketLeft: 'smaller'
 }
 const HOLE_NAMED: Record<string, HoleKey> = { Enter: 'switch', ' ': 'switch', PageUp: 'faster', PageDown: 'slower' }
 export const holeKeyOf = (code: string, key: string): HoleKey | null => HOLE_CODES[code] ?? HOLE_NAMED[key] ?? null
-// The way each moving key steps the hole on the screen, across and down
+// A moving key's step of the hole on the screen, [across, down]
 export const HOLE_KEY_STEPS: Record<'up' | 'left' | 'down' | 'right', readonly [number, number]> = {
   up: [0, -1], left: [-1, 0], down: [0, 1], right: [1, 0]
 }
 
-// I J K L slide the view, by the keys' places on the keyboard whatever their letters, as W A S D move the hole:
-// what a drag with the right or the middle button does (particle_canvas.tsx)
+// I J K L, by their places on the keyboard, slide the view as a drag with the right or the middle button does
+// (particle_canvas.tsx)
 export type Slide = 'up' | 'left' | 'down' | 'right'
 const SLIDE_CODES: Record<string, Slide> = { KeyI: 'up', KeyJ: 'left', KeyK: 'down', KeyL: 'right' }
 export const slideOf = (code: string): Slide | null => SLIDE_CODES[code] ?? null
-// The camera moves by this many black hole radii a press; with Shift, by the fine step
 const MOVE_RADII = 0.5
 const FINE_MOVE_RADII = 0.1
 
-// The digits that look from one side of the hole, by the keys' places on the keyboard and on the number pad,
-// as Blender's do: 1 the front, 3 the right, 7 the top, and with Shift the side opposite
+// Blender's view digits, by their places on the keyboard and the number pad: [plain, with Shift]
 const VIEW_CODES: Record<string, readonly [ViewSide, ViewSide]> = {
   Digit1: ['front', 'back'], Numpad1: ['front', 'back'],
   Digit3: ['right', 'left'], Numpad3: ['right', 'left'],
   Digit7: ['top', 'bottom'], Numpad7: ['top', 'bottom']
 }
 export const viewOf = (code: string, other: boolean): ViewSide | null => VIEW_CODES[code]?.[other ? 1 : 0] ?? null
-// G goes down into the hole, and leaves it
 export const descends = (code: string) => code === 'KeyG'
-// F frames the hole
 export const framesHole = (code: string) => code === 'KeyF'
 
-// Where each side puts the camera, Orbit Angle and Elevation in degrees: the front looks along the flight,
-// a quarter turn takes it to a side, and the top and the bottom are the poles
-// themselves. The camera looks along (cos pitch sin yaw, sin pitch, cos pitch cos yaw)
-// (cameraTurn of camera_pose.ts) and stands opposite, so it stands on the scene's right, its +x, at a
-// quarter turn back: the side the gizmo over the scene then draws nearest (scene_nav.tsx)
+// Orbit Angle and Elevation, degrees, of each side: the front looks along the flight, the top and the bottom are the
+// poles. The camera looks along (cos pitch sin yaw, sin pitch, cos pitch cos yaw) (cameraTurn of camera_pose.ts) and
+// stands opposite, so a quarter turn back puts it on the scene's right, +x: the side the gizmo over the scene then
+// draws nearest (scene_nav.tsx)
 export function viewAngles (side: ViewSide, out: { yaw: number, pitch: number }) {
   out.yaw = side === 'back' ? 180 : side === 'right' ? -90 : side === 'left' ? 90 : 0
   out.pitch = side === 'top' ? 90 : side === 'bottom' ? -90 : 0
@@ -80,7 +72,6 @@ export const VIEW_NAMES: Record<ViewSide, string> = {
   front: 'From the front', back: 'From the back', left: 'From the left', right: 'From the right', top: 'From above', bottom: 'From below'
 }
 
-// A value moved onto its slider's step and held inside its range
 function fit (key: CameraKey, value: number): number {
   const { min, max, step } = SIMULATION_SETTING_SPECS[key]
   const stepped = min + Math.round((value - min) / step) * step
@@ -160,19 +151,16 @@ export function slideChange (way: Slide, fine: boolean, camera: CameraSettings):
 export const describeSlide = (camera: CameraSettings) =>
   `${named('cameraMoveRight', camera.cameraMoveRight)}, ${named('cameraMoveUp', camera.cameraMoveUp)}`
 
-/** Whether the camera stands where Home puts it */
 export function cameraAtHome (camera: CameraSettings, home: Partial<Record<CameraKey, number>>) {
   for (const name of CAMERA_KEYS) {
-    // A pan moves nothing while the whole picture shows
     if ((name === 'cameraX' || name === 'cameraY') && !canPan(camera)) continue
-    // Nor does how a descent goes while there is none
+    // With no descent, how one goes moves nothing
     if (DESCENT_KEYS.has(name) && name !== 'cameraFall' && camera.cameraFall === 0) continue
     if (home[name] !== undefined && home[name] !== camera[name]) return false
   }
   return true
 }
 
-/** The settings Home puts back, those that stand elsewhere */
 export function homeChange (camera: CameraSettings, home: Partial<Record<CameraKey, number>>): CameraChange {
   const change: CameraChange = {}
   for (const name of CAMERA_KEYS) {
@@ -184,7 +172,7 @@ export function homeChange (camera: CameraSettings, home: Partial<Record<CameraK
 
 const named = (key: CameraKey, value: number) => `${SIMULATION_SETTING_SPECS[key].label} ${SIMULATION_SETTING_SPECS[key].format(value)}`
 
-/** Where the camera is after a key, in the sliders' words: the pair the key belongs to */
+/** Where the camera is after a key, in the sliders' words */
 export function describeCamera (key: string, camera: CameraSettings): string {
   if (key === 'Home') return 'Camera reset'
   if (key.startsWith('Arrow')) return `${named('cameraYaw', camera.cameraYaw)}, ${named('cameraPitch', camera.cameraPitch)}`

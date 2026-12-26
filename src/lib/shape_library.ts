@@ -19,8 +19,7 @@ export function createShapeLibrary (): ShapeLibrary {
   return { tables: new Map(), shown: [null, null], kept: new Set() }
 }
 
-// Takes the places of a shape as it is written. The oldest go first, never one a slot shows or one kept: half a
-// megabyte of places each
+// Takes the places of a shape as it is written; the oldest go first, never one a slot shows or one kept
 export function keepShape (library: ShapeLibrary, written: string, table: ShapeTable | null, kept: boolean) {
   const { tables, shown } = library
   tables.delete(written)
@@ -32,7 +31,6 @@ export function keepShape (library: ShapeLibrary, written: string, table: ShapeT
   }
 }
 
-// Whether the library has the places of a shape as it is written (none for no shape)
 export function hasShape (library: ShapeLibrary, written: string) {
   return written.length === 0 || library.tables.has(written)
 }

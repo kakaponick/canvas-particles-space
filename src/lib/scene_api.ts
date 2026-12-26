@@ -1,11 +1,9 @@
-// The scene for AI agents (and the console): window.space describes, reads and changes every simulation
-// setting. It wraps the store the animation loop already reads, so it adds nothing to the frame; the UI
-// and saved settings follow every change by themselves. Values are checked against the same registry the
-// Settings panel is built from.
+// window.space, the scene for AI agents and the console: it describes, reads and changes every simulation setting. It
+// wraps the store the animation loop already reads, so it adds nothing to the frame, and the UI and saved settings
+// follow every change. Values are checked against the registry the Settings panel is built from.
 //
-// Loaded in development, and on any build with ?agent in the address. An agent reaches it through a browser
-// tool that evaluates scripts in the page (the chrome-devtools MCP server in .mcp.json), and takes
-// screenshots with that tool.
+// Loaded in development, and on any build with ?agent in the address. An agent reaches it through a browser tool that
+// evaluates scripts in the page and takes screenshots (the chrome-devtools MCP server in .mcp.json).
 import { useParticleStore, type ParticleColor, type ParticleState } from '../store/particle_store'
 import { BUILT_IN_PRESETS, DEFAULT_PRESET, usePresetStore } from '../store/preset_store'
 import { ALL_SETTING_KEYS, SETTING_KEYS, fail, findPreset, parseSettings, pickKeys, type Patch } from './agent_values'
@@ -91,9 +89,6 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
                            again after every reload. Stop puts back the settings from before unless keep
 Colours take '#rrggbb'; choices take an option index or its name.`
 
-// Simulation settings
-
-// Every setting as it stands, or the part asked for (describe_settings.ts)
 function describe (query?: string | DescribeQuery) {
   return describeSettings(
     query,
@@ -108,8 +103,8 @@ function getSettings (keys?: string | string[]) {
 }
 
 // Checks every value first and applies them all in one store update, so the scene and the panel see one change.
-// What it answers: the keys applied, the sliders' values it moved onto their sliders, and the settings of the
-// patch that change nothing in the scene as it now stands, each with what it waits for (setting_gates.ts)
+// `inert`: the patch's settings that change nothing in the scene as it stands, each with what it waits for
+// (setting_gates.ts)
 function setSettings (patch: Patch) {
   const { next, clamped } = parseSettings(patch, ALL_SETTING_KEYS)
   useParticleStore.setState(next)
@@ -171,7 +166,6 @@ export const sceneApi = {
       return { applied: preset.name }
     }
   },
-  // The page's opening (opening.ts): the film films/opening over the page's own settings
   opening: {
     replay: () => {
       if (!openingControl.replay) fail('The scene is not up yet')
@@ -196,8 +190,6 @@ export const sceneApi = {
       hidden: document.hidden
     }
   },
-  // The scene's state in numbers (scene_measure.ts), asked for between frames: the field's records are read
-  // back from the graphics card for it
   measure: (span?: { from?: number, to?: number, light?: true | readonly number[] }) => {
     if (!sceneHooks.measure) fail('The scene is not up yet')
     const from = span?.from
@@ -213,7 +205,6 @@ export const sceneApi = {
     return sceneHooks.measure(from, to, patch)
   },
   frames: waitFrames,
-  // The scene stepped by the page itself at a fixed frame rate, the page paused first (scene_hooks.ts)
   step: (count: number, options?: { rate?: number, seed?: number }) => {
     if (!sceneHooks.step) fail('The scene is not up yet')
     const rate = options?.rate ?? REFERENCE_FPS
@@ -224,11 +215,8 @@ export const sceneApi = {
     return { steps: sceneHooks.step(count, 1 / rate, seed), rate }
   },
   film: {
-    // The guide's first page, or a topic it names ('all': the whole of it)
     guide: filmGuide,
-    // The film a script writes: the JSON the other calls take, and the seconds the script marked
     script: (source: unknown, input?: unknown) => writeFilm(source, input),
-    // What the film will be, without drawing it: its frame, its length and what was adjusted
     check: checkFilm,
     preview: async (film: unknown, options?: PreviewOptions & ReelOptions & VariantsOptions & { input?: unknown }) => {
       if (isReel(film)) {
@@ -251,7 +239,6 @@ export const sceneApi = {
     },
     progress: filmProgress,
     cancel: cancelFilm,
-    // The film played inside this page's scene rather than on the film mode's stage (film_in_scene.ts)
     live: (film: unknown, options?: SceneFilmOptions) => playInScene(film, options),
     liveStop: (options?: { keep?: boolean }) => stopInScene(options),
     liveTime: sceneFilmTime

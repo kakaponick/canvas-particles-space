@@ -1,16 +1,16 @@
-// The light of what has a heat (src/lib/black_body.ts): a black body's colour and brightness in the screen's
-// primaries, held against Planck's whole spectrum seen through the CIE 1931 observer. The observer's three
-// curves are the multi-lobe fit of Wyman, Sloan and Shirley (2013, its table 1), within some 1% of the
-// tabulated ones, and sRGB's matrix carries them to the screen's linear primaries. And one shift of light
-// (src/lib/shift_light.ts): the brightness every program gives a shifted light, and a black body seen shifted.
-// A thin disc's heat (discHeat, DISC_HEAT_GLSL of src/lib/disc_glsl.ts), the one text the traced disc and the
-// field's step both run: Novikov and Thorne's disc, its closed form held against Page and Thorne's integral,
-// and the text cut out of each shader and run in Node against disc_heat.ts.
+// The light of what has a heat:
+// - src/lib/black_body.ts: a black body's colour and brightness in the screen's linear primaries (by sRGB's matrix),
+//   against Planck's whole spectrum through the CIE 1931 observer, its three curves the multi-lobe fit of Wyman, Sloan
+//   and Shirley (2013, its table 1), within some 1% of the tabulated ones
+// - src/lib/shift_light.ts: the brightness every program gives a shifted light, and a black body seen shifted
+// - a thin disc's heat (discHeat, DISC_HEAT_GLSL of src/lib/disc_glsl.ts), one text for the traced disc and the field's
+//   step: Novikov and Thorne's disc, its closed form against Page and Thorne's integral, and the text cut out of each
+//   shader, run in Node against disc_heat.ts
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
 import { frameOf } from './stand_in.mjs'
 
-// Planck's second radiation constant, hc / k, in metre kelvins
+// hc / k, m K
 const C2 = 1.4387769e-2
 
 // The CIE 1931 2-degree observer, from 360 to 830 nm
@@ -24,8 +24,7 @@ const observer = nm => [
   1.217 * lobe(nm, 437.0, 11.8, 36.0) + 0.681 * lobe(nm, 459.0, 26.0, 13.8)
 ]
 
-// A black body at `kelvin` through the observer, a nanometre at a time, in sRGB's linear primaries: its scale
-// is its own, so only ratios of it are read
+// A black body through the observer, sRGB's linear primaries; the scale is arbitrary: read only its ratios
 function planckLight (kelvin) {
   let X = 0
   let Y = 0
@@ -62,7 +61,7 @@ export default function heat ({ law }, m) {
 
   law('A black body\'s brightness goes as Planck\'s spectrum\'s through the eye, within 2.5% from 3000 K to 10 million, a million kelvin\'s 1', t => {
     const million = luma(planckLight(MILLION))
-    // To the six figures its weights are written to
+    // lightLuma's weights have six figures
     t.within('the luminance of a body of a million kelvin', lightLuma(blackBodyLight(MILLION, { source: '', r: 0, g: 0, b: 0 })), 1, 1e-5)
     for (const kelvin of [3000, 4000, 5800, 10000, 30000, 1e5, 1e7]) {
       t.within(`the luminance at ${kelvin} K over a million kelvin's`, luma(engine(kelvin)), luma(planckLight(kelvin)) / million, 0.025)
@@ -70,15 +69,15 @@ export default function heat ({ law }, m) {
   })
 
   law('Far above 100 000 K a black body\'s light goes as its heat, Rayleigh and Jeans\'s tail, and from a million kelvin its colour is one blue white', t => {
-    // Planck's law there is the heat times 1 - x / 2, x = hc / (lambda k T): the light goes as the heat to
-    // that order, which is 1.2% at a million kelvin in the visible and a thousandth at a hundred million
+    // Rayleigh-Jeans to its next order: Planck's law there is T (1 - x / 2), x = hc / (lambda k T); the x / 2 is 1.2%
+    // at a million kelvin in the visible, a thousandth at a hundred million
     const million = luma(engine(MILLION))
     const rayleighJeans = (hot, cold) => hot / cold * (1 - 26000 / (2 * hot)) / (1 - 26000 / (2 * cold))
     t.within('the luminance at a hundred million kelvin over ten million\'s', luma(engine(1e8)) / luma(engine(1e7)), 10, 0.002)
     t.within('at ten million over a million\'s, the next order of Planck\'s law in', luma(engine(1e7)) / million, rayleighJeans(1e7, 1e6), 0.002)
     t.within('at a hundred thousand over a million\'s, the same', luma(engine(1e5)) / million, rayleighJeans(1e5, 1e6), 0.02)
-    // Its colour comes to Rayleigh and Jeans's: Planck's spectrum moves it 0.006 from a hundred thousand
-    // kelvin to ten million, and less than a thousandth from a million
+    // The colour tends to Rayleigh and Jeans's: Planck's spectrum moves it 0.006 between a hundred thousand kelvin and
+    // ten million, under 0.001 from a million
     const [x, y] = chromaticity(engine(1e7))
     const [ox, oy] = chromaticity(engine(1e6))
     t.near('the colour\'s r share at a million kelvin against ten million', ox, x, 0.001)
@@ -86,8 +85,8 @@ export default function heat ({ law }, m) {
     t.above('the blue over the red at a million kelvin', engine(MILLION)[2] / engine(MILLION)[0], 3)
   })
 
-  // One shift of light (shift_light.ts): every program that draws shifted light reads shiftLight, cut out of
-  // each here; the colour of what has a heat is heatColor, which the mirror row holds to its twin
+  // Every program that draws shifted light reads shiftLight (shift_light.ts), cut out of each here; a heat's colour is
+  // heatColor, which the mirror row holds to its twin
   const { heatColor, heatScale } = m.shift_light
   const step = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
   const PROGRAMS = {
@@ -108,8 +107,7 @@ export default function heat ({ law }, m) {
         t.within(`${name}: the light at g = ${g} over g^4`, run({ doublings: Math.log2(g), beam: frame.composite.particleBeam }, '', ['shiftLight(doublings, beam)'])[0] / g ** 4, 1, 1e-12)
       }
     }
-    // The climb out of the well: at Redshift 1 light from a body at rest is g = sqrt(1 - r_s / r) times redder,
-    // the climb's root, and keeps g^4 of its light
+    // At Redshift 1 a body at rest: its frequency x g = sqrt(1 - r_s / r), the climb's root, and its light x g^4
     const climbed = readGlsl(cutFunction(step, 'climbedBy').text)
     const { STEP_SLOTS, STEP_VECTOR_COUNT } = m.field_step
     const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
@@ -121,9 +119,9 @@ export default function heat ({ law }, m) {
       t.within(`the climb's light at g = ${g} over g^4`, kept / g ** 4, 1, 1e-12)
       t.near(`its doublings at g = ${g}`, shifted, Math.log2(g), 1e-12)
     }
-    // A disc's gas at T, a share of Disc Temperature, seen at g: the step lights it by g^4 and (T / T_hot)^4, the
-    // stroke colours it heatColor(g T) times heatScale, and the two make Planck's at g T, as bright to the eye at
-    // T_hot unshifted as Light Energy says
+    // Disc gas at T (a share of Disc Temperature) seen at g: the step lights it g^4 (T / T_hot)^4, the stroke colours
+    // it heatColor(g T) x heatScale, together Planck's at g T, at T_hot unshifted as bright to the eye as Light Energy
+    // says
     const hottest = frame.step.discKelvin
     const scratch = { source: '', r: 0, g: 0, b: 0 }
     const scale = heatScale(hottest, scratch)
@@ -142,11 +140,10 @@ export default function heat ({ law }, m) {
     t.within('the luminance of gas at the hottest ring, unshifted', lightLuma(heatColor(hottest, scratch)) * scale, 1, 1e-12)
   })
 
-  // F20: the orbiting stars and the flows drawn as strokes are shifted by the step's own text (starLight and
-  // flowLight of line_shaders.ts, which join MOTION_LIGHT_GLSL of step_light.ts), cut out of their programs. A
-  // star's end carries its motion and climb (orbiters.ts); the camera looks down +z at a hole 1 000 device
-  // pixels off, a star at the hole's place, its light leaving along -z, so a motion u toward the camera is
-  // g = gamma + u
+  // The orbiting stars and flows drawn as strokes are shifted by the step's own text (starLight and flowLight of
+  // line_shaders.ts, which join MOTION_LIGHT_GLSL of step_light.ts), cut from their programs. A star's end carries its
+  // motion and climb (orbiters.ts). The camera looks down +z at a hole 1 000 device pixels off, the star at its place,
+  // light leaving along -z: a motion u toward the camera is g = gamma + u
   law('The orbiting stars and the flows drawn as strokes take the shift: at the defaults a star\'s light is g^4 of its unshifted light at g = 0.5, 1 and 2, its climb included, and a flow\'s g is the traced disc\'s (discShift) round a hole that does not spin, on its circular orbits and its plunge, either way round', t => {
     const frame = frameOf(m, {})
     t.is('Particle Doppler the stars are handed, nature\'s', frame.step.particleDoppler, 1)
@@ -155,7 +152,6 @@ export default function heat ({ law }, m) {
     const star = readGlsl(cutFunction(m.webgl_shaders.orbitVertexShaderSource, 'starLight').text, CARD)
     const light = [frame.step.particleDoppler, frame.step.gravityRedshift, frame.step.particleBeam, 0]
     for (const g of [0.5, 1, 2]) {
-      // By its motion alone, far from the hole, and with a climb of g = 0.8 out of its well
       for (const climbG of [1, 0.8]) {
         const own = g / climbG
         const u = 0.5 * (own - 1 / own)
@@ -166,10 +162,10 @@ export default function heat ({ law }, m) {
         t.near(`its doublings`, shifted, Math.log2(g), 1e-5)
       }
     }
-    // What the main thread hands the orbit program (orbiters.ts): a star on the circle of 6 r_s round a hole
-    // that does not spin, its row's light read back from its half floats as the program unpacks them, is its
-    // speed round the hole as the observer at rest beside it counts it, 1 / sqrt(r / r_s - 1.5) in light's for
-    // GM = 0.5, and its climb's doublings 0.5 log2(1 - r_s / r), each to a half float's 2^-11
+    // What orbiters.ts hands the orbit program: for a star on the circle of 6 r_s round a still hole, its row's light,
+    // unpacked from half floats as the program does, is its u = gamma v as the static observer beside it counts it, 1 /
+    // sqrt(2 (r / r_s - 1.5)) c (GM = 0.5), and its climb's doublings 0.5 log2(1 - r_s / r), each to a half float's
+    // 2^-11
     const { createOrbiters, createOrbitTuning, createStarBodies, stepOrbiters, STRETCH_FLOATS, STRETCH_FRAME, STRETCH_LIGHT } = m.orbiters
     const orbiters = createOrbiters(m.random.createRandom(1))
     const tuning = { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), orbitSizeSpread: 0, orbitEccentricitySpread: 0, orbitInclination: 0, orbitEscape: Infinity }
@@ -181,7 +177,7 @@ export default function heat ({ law }, m) {
     fly(0)
     orbiters.x[0] = 6
     orbiters.y[0] = orbiters.z[0] = orbiters.vx[0] = orbiters.vz[0] = 0
-    // Schwarzschild's circle of 6 r_s by its own clock: u_phi = L / r = 1 / sqrt(r / r_s - 1.5), r in r_s, GM = 0.5
+    // Schwarzschild's circle of 6 r_s by its own clock: u_phi = L / r = 1 / sqrt(2 (r / r_s - 1.5)), GM = 0.5
     orbiters.vy[0] = 1 / Math.sqrt(2 * (6 - 1.5))
     fly(0.01)
     const unpack = slot => {
@@ -197,11 +193,10 @@ export default function heat ({ law }, m) {
     const r = Math.hypot(orbiters.x[0], orbiters.y[0], orbiters.z[0])
     t.within('the star\'s speed its row hands over, over the circle\'s', Math.hypot(ux, uy, uz) / (1 / Math.sqrt(2 * (r - 1.5))), 1, 1e-3)
     t.within('its climb\'s doublings, over 0.5 log2(1 - r_s / r)', climbed / (0.5 * Math.log2(1 - 1 / r)), 1, 1e-3)
-    // A flow in the camera's plane round a hole 1 000 device pixels ahead, 100 device pixels to a Schwarzschild
-    // radius, the hole 300 device pixels below the vanishing point: at a point on the hole's right its light leaves
-    // toward the camera, along -z, a little left and up;
-    // its orbit runs along +y or -y (Swirl's sign). The traced disc's g for that photon is discShift with its
-    // angular momentum about the orbit's axis ell = r n_phi / sqrt(1 - 2 / r) and p_r = n_r / (1 - 2 / r), in M
+    // A flow in the camera's plane round a hole 1 000 device pixels ahead, 100 device pixels to r_s, the hole 300
+    // device pixels below the vanishing point. At a point on the hole's right its light leaves along -z, a little left
+    // and up; its orbit runs along +y or -y (Swirl's sign). The traced disc's g for that photon is discShift with ell =
+    // r n_phi / sqrt(1 - 2 / r), its angular momentum about the orbit's axis, and p_r = n_r / (1 - 2 / r), in M
     const flowText = m.webgl_shaders.flowVertexShaderSource
     const flow = readGlsl(cutFunction(flowText, 'flowLight').text, CARD)
     const discText = m.webgl_shaders.compositeDiscFragmentShaderSource
@@ -225,10 +220,10 @@ export default function heat ({ law }, m) {
     }
   })
 
-  // Novikov and Thorne's disc (disc_heat.ts): Page and Thorne's flux in closed form (their eq. 15n) against the
-  // integral it is worked from (eq. 15a), f = -Omega' / (E - Omega L)^2 times the integral from the last stable
-  // orbit of (E - Omega L) L' dr, F ~ f / r, over Kerr's circular orbits in the equator (Bardeen, Press and
-  // Teukolsky 1972), in M, its rates by differences and its integral by Simpson's rule
+  // Novikov and Thorne's disc (disc_heat.ts): Page and Thorne's closed-form flux (eq. 15n) against its integral (eq.
+  // 15a), F ~ f / r, f = -Omega' / (E - Omega L)^2 x the integral from the ISCO of (E - Omega L) L' dr, over Kerr's
+  // circular equatorial orbits (Bardeen, Press and Teukolsky 1972), in M; rates by differences, the integral by
+  // Simpson's rule
   const { discFlux, discHeat: heatOf, discHeatPeak, discSpin } = m.disc_heat
   const { lastOrbit } = m.kerr_orbit
   const circle = (r, a) => {
@@ -251,7 +246,6 @@ export default function heat ({ law }, m) {
     const c = circle(r, a)
     return -rate(r, a, 'omega') / (c.energy - c.omega * c.turn) ** 2 * sum * h / 3 / r
   }
-  // The top of a flux between the edge and four times it, by golden sections
   const top = (flux, edge) => {
     const gold = 0.5 * (Math.sqrt(5) - 1)
     let low = edge
@@ -277,8 +271,8 @@ export default function heat ({ law }, m) {
       t.within(`where the flux is at its most, spin ${spin * sense}, in M`, closedTop, integralTop, 0.01)
       if (spin === 0) t.within('where it is at its most round no spin, in M', closedTop, 9.55, 0.01)
       t.is(`the closed form's flux at the last stable orbit, spin ${spin * sense}`, closed(edge), 0)
-      // Gas let go at the edge passes no torque on, so the flux starts from 0 as (r - r_in)^2: a ten-thousandth
-      // of the edge's radius out it is the integral's within a ten-millionth of its top
+      // No torque at the inner edge, so the flux starts from 0 as (r - r_in)^2: 1e-4 of r_in out it is the integral's
+      // within 1e-7 of its top
       t.near(`a ten-thousandth of the edge's radius out, as a share of its top, spin ${spin * sense}`, closed(edge * 1.0001) / closed(closedTop), integral(edge * 1.0001) / integral(integralTop), 1e-7)
       const peakClosed = closed(closedTop)
       const peakIntegral = integral(integralTop)
@@ -290,9 +284,9 @@ export default function heat ({ law }, m) {
   })
 
   law('A disc\'s heat, one text for the traced disc and the field\'s step, is the fourth root of that flux in doublings of its hottest ring, the coldest the floor, as disc_heat.ts gives it', t => {
-    // The one text of discHeat (DISC_HEAT_GLSL), cut out of each shader that carries it and called as its caller
-    // calls it: the traced disc with a distance in Schwarzschild radii, the step with a distance beside a
-    // shadow's radius in pixels, each with the disc's inner edge and its hottest flux
+    // discHeat (DISC_HEAT_GLSL) cut out of each shader and called as that shader calls it: the traced disc with a
+    // distance in r_s, the step with a distance beside a shadow's radius in pixels, both with the disc's inner edge and
+    // hottest flux
     const composite = readGlsl(cutFunction(m.webgl_shaders.compositeDiscFragmentShaderSource, 'discHeat', ['SHADOW_RADII']).text)
     const step = readGlsl(cutFunction(m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL), 'discHeat').text)
     const { SHADOW_RADII } = m.units

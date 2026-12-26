@@ -1,24 +1,23 @@
-// The space lattice: lines along all three axes of the scene around the black hole, drawn in towards it by
-// gravity, the classic picture of curved space in three dimensions. Like the sheet it is a diagram: every
-// node is pulled towards the hole by as much as time is slowed where it stands, the measure the sheet's well
-// uses, so the lattice is straight far away and tightest at the shadow's edge. The lines stay where they are
-// in the scene while the black hole moves through them.
-// The lines are a static buffer of pieces that the lattice vertex shader bends and sets in front of the
-// camera, through its pose. They are drawn into the layer the
-// orbits' traces live in, which the composite pass reads through the lens, so the lattice behind the hole
-// is bent by it and the shadow covers it. The buffer is made the first time the lattice is shown, and the
-// lattice costs the main thread a few numbers a frame while it is on and nothing while it is off.
+// The space lattice: lines along the scene's three axes round the black hole, drawn in by gravity, the classic picture
+// of curved space in three dimensions.
+// - A diagram, like the sheet: each node is pulled toward the hole by as much as time is slowed where it stands (the
+//   sheet well's measure), so it is straight far off and tightest at the shadow's edge.
+// - The lines stay put in the scene while the hole moves through them.
+// - A static buffer of pieces the lattice vertex shader bends and sets before the camera through its pose, made when
+//   first shown.
+// - Drawn into the orbit traces' layer, which the composite reads through the lens, so the lattice behind the hole is
+//   bent by it and the shadow covers it.
+// - The main thread: a few numbers a frame while it is on, nothing while off.
 import { POSE_SLOTS } from './camera_pose'
 import type { SimulationSettings } from './simulation_presets'
 import type { StepSettings } from './particle_simulation'
 
-// Lines on each side of the black hole across each axis, and the pieces each line is drawn in
 export const LATTICE_LINES_PER_SIDE = 12
 export const LATTICE_SEGMENTS = 48
 export const LATTICE_INSTANCE_FLOATS = 4
 
-// The pieces of the lines that lie no more than this many lines from the black hole across, on all three
-// axes: the buffer holds them first, so a lattice that reaches less far draws only the start of it
+// The pieces of the lines within this many lines of the hole across, on all three axes: the buffer holds them first, so
+// a lattice that reaches less far draws only its start
 export function latticeInstancesWithin (lines: number) {
   const across = 2 * lines + 1
   return 3 * across * across * LATTICE_SEGMENTS
@@ -33,8 +32,8 @@ export interface LatticeSettings {
   // How far from the black hole the lines reach, and the distance from it they begin to fade out at
   reach: number
   fadeFrom: number
-  // The lines on each side of the hole the reach needs, the most a cell's lines lie off it included; the
-  // renderer draws the pieces of these alone (latticeInstancesWithin)
+  // The lines a side the reach needs, the most a cell's lines lie off the hole included; the renderer draws these alone
+  // (latticeInstancesWithin)
   lines: number
   // How strongly the nodes are pulled in: the slowing of time in shadow radii, times this; 0 leaves the
   // lines straight
@@ -54,9 +53,9 @@ export interface LatticeSettings {
   companionY: number
   companionZ: number
   companionEdge: number
-  // The camera: its pose (cameraPose: a turn, row-major 3 × 3, around the point at `pivot` on the line of
-  // flight, then the offset in the camera's space), its focal length and the vanishing point in CSS pixels,
-  // and the distance under which lines fade out as they come close to it
+  // The camera: its pose (cameraPose: a turn, row-major 3 × 3, round the point at `pivot` on the line of flight, then
+  // the offset in the camera's space), focal length and vanishing point (CSS pixels), and the distance under which near
+  // lines fade out
   turn: Float64Array
   pivot: number
   focal: number
@@ -67,8 +66,8 @@ export interface LatticeSettings {
   gone: number
   // The share of their light lines far behind the point the camera circles keep
   farthest: number
-  // Width of a line in CSS pixels, the same at any zoom, and how much brighter than the grids' colour a
-  // line is at full brightness: the lattice is read among the particles, not laid over them
+  // Line width, CSS pixels at any zoom; gain: brightness over the grids' colour at full brightness, since the lattice
+  // is read among the particles, not laid over them
   lineWidth: number
   gain: number
 }
@@ -109,10 +108,9 @@ export function createLatticeSettings (): LatticeSettings {
   }
 }
 
-// One record per piece of a line: its two line numbers across the line, counted from the black hole, the
-// piece's number along it, and the axis the line runs along (0 = x, 1 = y, 2 = z). The lines come in shells
-// round the hole, the nearer first: shell k holds those whose farther line number is k, so the first
-// latticeInstancesWithin(k) records are the lines within k of it
+// A record per piece: the line's two numbers across it, counted from the hole, the piece's number along it, its axis (0
+// = x, 1 = y, 2 = z). Shells round the hole, the nearer first: shell k holds the lines whose farther number is k, so
+// the first latticeInstancesWithin(k) records are the lines within k of it
 export function createLatticeInstances (): Float32Array {
   const instances = new Float32Array(LATTICE_INSTANCE_COUNT * LATTICE_INSTANCE_FLOATS)
   let offset = 0
@@ -135,7 +133,6 @@ export function createLatticeInstances (): Float32Array {
   return instances
 }
 
-// The share of a cell a coordinate lies past the lattice line just below it
 export function latticeAnchor (offset: number, cell: number) {
   const cells = offset / cell
   return cells - Math.floor(cells)
@@ -149,8 +146,8 @@ export function layLattice (
   lattice: LatticeSettings, state: SimulationSettings, settings: StepSettings, pose: Float64Array, pivot: number,
   shadowRadius: number, shortSide: number, horizon: number, companionRadius: number
 ) {
-  // The lattice stands in the scene around the black hole and is seen by the camera. Its cells are counted
-  // in the hole's full radius, so it is there before the hole forms; the pull grows with the hole
+  // Cells are counted in the hole's full radius, so the lattice is there before the hole forms; the pull grows with the
+  // hole
   lattice.brightness = state.gridLattice
   if (state.gridLattice > 0) {
     const worldPerPixel = pivot / settings.focal
@@ -161,10 +158,8 @@ export function layLattice (
     lattice.companionX = settings.companionWorldX
     lattice.companionY = settings.companionWorldY
     lattice.companionZ = settings.companionWorldZ
-    // With no black hole the cells are measured from a shadow that is a share of the short side
     const unit = (shadowRadius > 0 ? shadowRadius : state.gridLatticeUnit * shortSide) * worldPerPixel
     lattice.cell = state.gridLatticeCell * unit
-    // No farther than its lines go
     lattice.reach = state.gridLatticeReach * lattice.cell
     lattice.fadeFrom = (1 - state.gridLatticeFade) * lattice.reach
     lattice.warp = state.gridLatticeWarp
@@ -173,14 +168,13 @@ export function layLattice (
     lattice.anchorX = latticeAnchor(lattice.holeX, lattice.cell)
     lattice.anchorY = latticeAnchor(lattice.holeY, lattice.cell)
     lattice.anchorZ = latticeAnchor(lattice.holeZ - pivot, lattice.cell)
-    // Line n across lies n less its anchor cells from the hole, and one past the reach is not lit
+    // Line n across lies (n - anchor) cells from the hole; one past the reach is not lit
     const reachCells = state.gridLatticeReach
     lattice.lines = Math.min(LATTICE_LINES_PER_SIDE, Math.floor(reachCells + Math.max(lattice.anchorX, lattice.anchorY, lattice.anchorZ)))
     lattice.pivot = pivot
     lattice.focal = settings.focal
     lattice.vanishX = settings.vanishX
     lattice.vanishY = settings.vanishY
-    // The lines fade out as they come nearer the camera than a share of the distance to that point
     lattice.near = pivot * state.gridLatticeNear
     lattice.gone = lattice.near * state.gridLatticeNearEdge
     lattice.farthest = state.gridLatticeFar

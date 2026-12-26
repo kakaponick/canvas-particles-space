@@ -1,9 +1,9 @@
-// The orbiting stars (src/lib/orbiters.ts): the field's law of gravity, at nature's knobs Schwarzschild's
-// geodesic round either hole, stepped by a leapfrog.
+// The orbiting stars (src/lib/orbiters.ts): the field's law of gravity, at nature's knobs Schwarzschild's geodesic
+// round either hole, stepped by a leapfrog.
 //
-// Units are the module's own: Schwarzschild radii and the speed of light, so GM is 1/2 and a time is in
-// r_s / c. The laws are those of a star's own clock (Far Clock 0) but where one names the far camera's: by it a
-// substep's length is taken from the pace at both of its ends, so the leapfrog stays its own mirror.
+// Units are the module's own: r_s and c, so GM is 1/2 and a time is in r_s / c. Laws are by a star's own clock (Far
+// Clock 0) but where one names the far camera's: by it a substep's length comes from the pace at both its ends, keeping
+// the leapfrog time-reversible.
 import { sceneOf } from './stand_in.mjs'
 const GM = 0.5
 
@@ -20,20 +20,20 @@ export default function stars ({ law, waiting }, m) {
   const TURN = [1, 0, 0, 0, 1, 0]
   const palette = createPaletteSampler([])
 
-  // One star and the way to fly it. Lengths are handed over so that a Schwarzschild radius is a pixel and
-  // light crosses one in a second: `seconds` is then r_s / c, and its sign the way the star's time runs.
-  // `size` and `eccentricity` are the orbit the star is born on (shadow radii, and no spread), in the scene's
-  // x and y; `farClock` is Far Clock; `mass` is the mass of what stands at the hole as a share of the hole's
-  // (a planet's own); `capture` the surface the main body takes it at, none by default; `second` what differs of
-  // the second hole (none by default, StarBody, its `capture` in its own r_s, as advance hands it); `knobs` what differs of the field's knobs (OrbitTuning), which
-  // a law may change between frames (star.tuning); `spin` the main hole's, chi along its axis; `growth` H r_s / c
-  // of a growing space round the main hole (none by default).
-  // It is never far enough to be replaced, so the star flown is the star read until a surface takes it
+  // One star to fly. A Schwarzschild radius is a pixel and light crosses it in a second: `seconds` is r_s / c, its sign
+  // the way the star's time runs. It is never far enough to be replaced, so the star flown is the star read until a
+  // surface takes it.
+  //
+  // - `size`, `eccentricity`: the orbit it is born on (shadow radii, no spread), in the scene's x and y
+  // - `mass`: what stands at the hole, a share of the hole's (a planet's own); `capture`: the surface the main body
+  //   takes it at
+  // - `second`: what differs of the second hole (StarBody, its `capture` in its own r_s, as advance hands it); `knobs`:
+  //   what differs of the field's knobs (OrbitTuning; `star.tuning` may change between frames)
+  // - `spin`: the main hole's, chi along its axis; `growth`: H r_s / c of a growing space round the main hole
   function createStar ({ size = 4, eccentricity = 0.5, farClock = 0, mass = 1, capture = 0, second = {}, knobs = {}, spin = [0, 0, 0], growth = 0 } = {}) {
     const orbiters = createOrbiters(createRandom(1))
     const tuning = { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), orbitSizeSpread: 0, orbitEccentricitySpread: 0, orbitInclination: 0, orbitEscape: Infinity, ...knobs }
-    // The bodies the stars read (StarBody): the main hole at the origin, its Schwarzschild radius its mass, and the
-    // second, taking at its `capture` times its Schwarzschild radius
+    // StarBody rows: the main hole at the origin, then the second
     const bodies = createStarBodies()
     Object.assign(bodies[0], { mass, radius: mass, taken: capture, spinX: spin[0], spinY: spin[1], spinZ: spin[2] })
     const { capture: secondCapture = 0, ...secondRow } = second
@@ -63,9 +63,8 @@ export default function stars ({ law, waiting }, m) {
       orbiters,
       second: pair,
       tuning,
-      // Its speed along the radius from a point `cx` along x (the main hole at 0), its angular momentum per mass
-      // and the geodesic's energy, u_r^2 / 2 - GM / r + L^2 / (2 r^2) - GM L^2 / r^3, which is u^2 / 2 - GM / r -
-      // GM L^2 / r^3
+      // Radial speed from (cx, 0) (main hole at 0), angular momentum per mass and the geodesic's energy u_r^2 / 2 - GM
+      // / r + L^2 / (2 r^2) - GM L^2 / r^3 = u^2 / 2 - GM / r - GM L^2 / r^3
       alongFrom (cx) { return ((orbiters.x[0] - cx) * orbiters.vx[0] + orbiters.y[0] * orbiters.vy[0]) / Math.hypot(orbiters.x[0] - cx, orbiters.y[0]) },
       get along () { return star.alongFrom(0) },
       get momentum () { return orbiters.x[0] * orbiters.vy[0] - orbiters.y[0] * orbiters.vx[0] },
@@ -80,9 +79,8 @@ export default function stars ({ law, waiting }, m) {
     return star
   }
 
-  // The angles round a point `cx` along x at which a star flown `frame` at a time turns from falling to rising
-  // (between two frames, by the straight line through the two), and when, until there are `count` of them; and
-  // the nearest and the farthest it came
+  // Pericentres round (cx, 0): angle and time where a star flown `frame` at a time turns from falling to rising (by the
+  // straight line between two frames), until `count` of them; and the nearest and farthest it came
   function pericentres (star, cx, count, frame) {
     const angles = []
     const times = []
@@ -111,8 +109,7 @@ export default function stars ({ law, waiting }, m) {
     return { angles, times, nearest, farthest }
   }
 
-  // The longest a frame may be for the leapfrog to keep its finest step, 24 of 0.12 r_s / c, and a frame as
-  // the scene's is at the defaults
+  // The longest frame the leapfrog flies at its finest step, 24 of 0.12 r_s / c; and the scene's frame at the defaults
   const LONGEST_FRAME = 2.88
   const FRAME = 0.65
 
@@ -120,8 +117,6 @@ export default function stars ({ law, waiting }, m) {
     const a = 500
     const e = 0.5
     const star = createStar({ size: a / SHADOW_RADII, eccentricity: e })
-    // The angle round the hole at each pericentre: where the speed along the radius turns from inward to
-    // outward, between two frames, by the straight line through the two
     const passes = []
     let nearest = Infinity
     let farthest = 0
@@ -149,7 +144,7 @@ export default function stars ({ law, waiting }, m) {
   })
 
   law('Along a star\'s orbit the geodesic\'s energy stays within 0.1% of itself over 1000 turns, with no drift, and L to rounding', t => {
-    // The orbit a star has at the defaults: 4 shadow radii, e 0.5, which passes 5.2 r_s from the hole
+    // The default orbit (4 shadow radii, e 0.5): pericentre 5.2 r_s
     const star = createStar()
     const a = 4 * SHADOW_RADII
     const turn = 2 * Math.PI * Math.sqrt(a * a * a / GM)
@@ -178,7 +173,7 @@ export default function stars ({ law, waiting }, m) {
   })
 
   law('Round a planet of a quarter of the mass of the hole a star keeps its orbit and takes twice as long over it', t => {
-    // Far out, where the orbit is Kepler's: a = 200 r_s, T = 2 pi sqrt(a^3 / GM), and GM a quarter of the hole's
+    // Far out the orbit is Kepler's, T = 2 pi sqrt(a^3 / GM)
     const a = 200
     const e = 0.5
     const share = 0.25
@@ -212,10 +207,9 @@ export default function stars ({ law, waiting }, m) {
     t.below('how far it is from the straight line, r_s', Math.hypot(star.x - (10 + 0.01 * flown), star.y - 0.2 * flown), 1e-9)
   })
 
-  // A circle at r has L^2 = GM r^2 / (r - 1.5 r_s). The star keeps the circle's velocity and stands 1% nearer
-  // the hole: it has a hundredth less angular momentum than the circle there. A push along the radius alone
-  // does not tell: the leapfrog's own error at 0.12 r_s / c a step acts as a ten-thousandth more angular
-  // momentum, and a circle inside 3 r_s left outward is a bound whirl (2.9 swings out to 3.24 and back)
+  // A circle at r has L^2 = GM r^2 / (r - 1.5 r_s). Standing 1% nearer at the circle's velocity, the star has 1% less L
+  // than the circle there. A radial push alone would not tell: the leapfrog's error at 0.12 r_s / c a step acts as a
+  // ten-thousandth more L, and a circle inside 3 r_s left outward is a bound whirl (2.9 swings out to 3.24 and back)
   const nudged = r => {
     const star = createStar()
     star.put(0.99 * r, 0, 0, Math.sqrt(GM / (r - 1.5)))
@@ -240,10 +234,10 @@ export default function stars ({ law, waiting }, m) {
     t.above('the nearest the circle of 4 r_s comes in 50 turns, r_s', nearest, 3.3)
   })
 
-  // E40: round a still hole in a growing space a star moves in its static frame, Kottler's, where the growth pushes
-  // it out by H^2 r: a circle's speed by the star's own clock is then sqrt((GM - (H r_s / c)^2 r^3) / (r - 3/2)),
-  // and stable circles stand only while Lambda M^2 < 16 / 15^4 (Stuchlik and Hledik), (H r_s / c)^2 < 4 (2 / 15)^4:
-  // H r_s / c 0.0154 is Expansion 0.6 round the default hole
+  // Round a still hole in a growing space a star moves in its static frame, Kottler's, where the growth pushes it out
+  // by H^2 r: a circle's speed by the star's own clock is sqrt((GM - (H r_s / c)^2 r^3) / (r - 3/2)), and stable
+  // circles stand only while Lambda M^2 < 16 / 15^4 (Stuchlik and Hledik), (H r_s / c)^2 < 4 (2 / 15)^4: H r_s / c
+  // 0.0154 is Expansion 0.6 round the default hole
   law('In a growing space a star keeps Kottler\'s circle round a still hole: at H r_s / c 0.0154 one on the circle of 6 r_s at its speed stays within 0.1% of it for 20 turns, by its own clock and a far camera\'s, where one at the speed of the circle of no growth leaves it by over 5%; and one let go at rest 1.2 times the turnaround radius out is pushed away', t => {
     const growth = 0.0154
     const turnAtGrown = r => 2 * Math.PI * r / Math.sqrt((GM - growth * growth * r ** 3) / (r - 1.5))
@@ -265,7 +259,6 @@ export default function stars ({ law, waiting }, m) {
     t.above('where a star let go at rest 1.2 times the turnaround radius out stands after 100 r_s / c, over where it started', star.r / out, 1.05)
   })
 
-  // How far from its place a star of the default orbit is after a thousand frames forward and a thousand back
   const thereAndBack = (t, farClock, margin) => {
     const star = createStar({ farClock })
     const x = star.x
@@ -281,9 +274,9 @@ export default function stars ({ law, waiting }, m) {
   law('By the far camera\'s clock too (Far Clock 1) a thousand frames forward and a thousand back return a star to its place', t => thereAndBack(t, 1, 1e-6))
 
   law('A star round a second hole of a quarter of the main one\'s mass, a = 500 of its r_s, e = 0.5, turns by 6 pi G M2 / (c^2 a (1 - e^2)) a pass, Schwarzschild\'s rate for that hole\'s mass', t => {
-    // The second hole a million r_s off, where the main hole's tide on the orbit is some 1e-7 of the second's
-    // pull; the star at its pericentre round the second hole with Newton's speed there, so the geodesic's
-    // apocentre comes out nearer than Newton's, and the law is read with the orbit's own a and e
+    // At 1e6 r_s the main hole's tide is some 1e-7 of the second's pull. The star starts at its pericentre round the
+    // second with Newton's speed, so the geodesic's apocentre comes out nearer than Newton's: the law is read with the
+    // orbit's own a and e
     const share = 0.25
     const apart = 1e6
     const a = 500 * share
@@ -307,10 +300,10 @@ export default function stars ({ law, waiting }, m) {
     t.within('radians a pass, against the law with its next order', turned, first * (1 + (18 + ownE * ownE) * GM * share / (4 * own * (1 - ownE * ownE))), 1e-3)
   })
 
-  // A close pair (E24): the main hole and a second of half its mass 10 r_s apart, under 10 of the main one's sizes,
-  // each taken at the nearest its horizon takes (leastCapture); and a star 20 r_s from their centre at 0.6 of the circle's speed, which
-  // passes 4.1 r_s from a hole. Where both pull at nature's knobs a star moves on the pair's own metric (pairMotion);
-  // at Relativity a millionth of a millionth under 1 it moves by the two pulls added, each hole's own term
+  // A close pair: a second hole of half the main's mass 10 r_s apart (under 10 of the main one's sizes); a star 20 r_s
+  // from their centre at 0.6 of the circle's speed passes 4.1 r_s from a hole. At nature's knobs it moves on the pair's
+  // own metric (pairMotion); at Relativity a millionth of a millionth under 1 (SUMMED), by the two pulls added, each
+  // hole's own term
   const CLOSE = { apart: 10, mass: 0.5 }
   const SUMMED = { gravityRelativity: 1 - 1e-12 }
   const closeStar = (knobs = {}, farClock = 0) => {
@@ -415,9 +408,9 @@ export default function stars ({ law, waiting }, m) {
     t.above('the farthest the two pulls added put it from the geodesic, r_s', run(SUMMED, 0.12, 1000), 1)
   })
 
-  // The close pair where both spin (E26): the main hole at 0.9 along the orbit's normal, the second at 0.7 with its
-  // axis tilted 60 degrees toward the line between them, at Frame Drag 1 and Drag Falloff 0, where a star moves on
-  // the pair's own metric, each hole's Kerr space laid with the other's (E18)
+  // Both holes spinning: the main 0.9 along the orbit's normal, the second 0.7 tilted 60 degrees toward the line
+  // between them. At Frame Drag 1 and Drag Falloff 0 a star moves on the pair's metric, each hole's Kerr space laid
+  // with the other's
   const SPINS = { main: [0, 0, 0.9], second: [0.7 * Math.sin(Math.PI / 3), 0, 0.7 * Math.cos(Math.PI / 3)] }
   const spunStar = (knobs = {}, farClock = 0) => {
     const star = createStar({
@@ -460,16 +453,17 @@ export default function stars ({ law, waiting }, m) {
     t.within(`its own time over the far camera's, against pairMotion's (${out[3].toFixed(6)})`, along / 1e-6, out[3], 1e-5)
   })
 
-  // Near a spinning hole of a close pair (E33): the main hole at 0.9, or the second, of half its mass, at 0.998, a
-  // star in that hole's equator 1.6 of its r_s out, going round with the spin at Newton's circle's speed or 0.6 of
-  // it, or falling from rest, flown frames of the scene's default by its own clock and by a far camera's, at the
-  // stars' own pieces and at pieces 4 times finer (OrbitTuning's fine). Each frame is held to the pair's geodesic
-  // followed by RK4 from where the frame started (pairMotion, the frame in 1 000 parts), as a share of its room, its
-  // distance from the nearer horizon, until the geodesic comes within a fiftieth of a horizon's radius of one; its
-  // E^2 (pairEnergySq) until it comes inside a floor, 400 frames at most; and a star flown back as many frames as it
-  // flew forward before it came inside a floor or a surface took it, 100 at most, from where the frame before the
-  // first that came within 3 horizon radii started, as a share of its room there (inside a floor the hole's own law
-  // moves it to the frame's end, E66, which no frame run back from there mirrors)
+  // Near a spinning hole of a close pair: a star in that hole's equator 1.6 of its r_s out, round with the spin at
+  // Newton's circle's speed or 0.6 of it, or falling from rest; frames of the scene's default by its own clock and by a
+  // far camera's, at the stars' pieces and at 4 times finer (OrbitTuning's fine).
+  //
+  // - each frame, as a share of its room (distance from the nearer horizon), against the pair's geodesic by RK4 from
+  //   the frame's start (pairMotion, the frame in 1 000 parts), until the geodesic comes within a fiftieth of a
+  //   horizon's radius of one
+  // - E^2 (pairEnergySq) until it comes inside a floor, 400 frames at most
+  // - the star flown back as many frames as forward before a floor or a surface (100 at most), from the start of the
+  //   frame before the first within 3 horizon radii, as a share of its room there; inside a floor the hole's own law
+  //   moves it to the frame's end, which no frame run back from there mirrors
   const WHIRLS = [
     { name: 'round the main hole at 0.9', spins: [[0, 0, 0.9], [0, 0, 0]], hole: 0 },
     { name: 'round the second at 0.998', spins: [[0, 0, 0], [0, 0, 0.998]], hole: 1 }
@@ -544,10 +538,9 @@ export default function stars ({ law, waiting }, m) {
     return { off, moved, back, near: near !== null }
   }
 
-  // Before E33 the stars moved here by pairMotion, the whirl in the speed they keep, in substeps of 0.12 r_s / c:
-  // a frame ended up to 1.22 of its room from the geodesic, E^2 moved up to 0.43, and once 6.7e11; a frame run
-  // back missed by up to 5e22 of its room. Keeping w and riding the whirl, 8.5e-3, 8.8e-3, and 0.44 at most (over
-  // 100 frames of a bound orbit round 0.998 at Far Clock 0, 6.8e-3 at pieces 4 times finer), the rest 2.5e-3
+  // A star keeps w and rides the whirl: with the whirl in the kept speed, moved by pairMotion in 0.12 r_s / c substeps,
+  // a frame ends more than its room off and E^2 runs away. Measured at most (frame, E^2, run back): 8.5e-3, 8.8e-3 and
+  // 0.44 (over 100 frames of a bound orbit round 0.998 at Far Clock 0, 6.8e-3 at pieces 4 times finer), the rest 2.5e-3
   law(`Between two holes where one spins a star keeps its speed beside space's own and rides the whirl whole, as the field's step does: near a spinning hole of a close pair (the main hole at 0.9; the second, of half its mass, at 0.998) a star going round or falling from 1.6 of its r_s out comes within 3 horizon radii, each frame ends within a fiftieth of its room of the pair's geodesic followed by RK4, its E^2 moves under 0.03, as the step's does, and 8 times less or more at pieces 4 times finer (16 for the leapfrog's second order); and flown back as far as it flew, by its own clock and by the far camera's, it misses where it started 8 times less or more at pieces 4 times finer: it runs back as it ran forward, to its pieces' order`, t => {
     for (const pair of WHIRLS) {
       for (const speed of [1, 0.6, 0]) {
@@ -598,9 +591,8 @@ export default function stars ({ law, waiting }, m) {
     t.below('how far it is from where it was carried back, a share of it', Math.hypot(after[3] - before[3], after[4] - before[4], after[5] - before[5]) / Math.hypot(before[3], before[4], before[5]), 1e-9)
   })
 
-  // A star aimed at the hole from 3 to 30 r_s out, falling from rest or faster, straight or a little aside, at
-  // Black Hole Size 1%, where a 60 Hz frame is 5.2 r_s / c: taken on its way in, its last frame before the
-  // surface still falling, and never coming out on the other side
+  // Stars aimed at the hole, from rest or faster, at Black Hole Size 1%, where a 60 Hz frame is 5.2 r_s / c: taken on
+  // the way in, still falling in the last frame, never out on the other side
   const fallsIn = (t, farClock) => {
     const frame = LIGHT_SPEED / REFERENCE_FPS / (0.01 / SHADOW_RADII)
     const capture = noReturn(1, 0)
@@ -678,7 +670,6 @@ export default function stars ({ law, waiting }, m) {
     }
     t.within('at Tidal Radius 2, r_s', Math.hypot(...tornWhere({ knobs: { ...star, orbitTidal: 2 } }).slice(0, 3)), 10, 1e-9)
     t.within('round a planet of a quarter of the hole\'s mass, 0.5 (250)^(1/3) r_s', Math.hypot(...tornWhere({ mass: 0.25, knobs: star }).slice(0, 3)), 0.5 * Math.cbrt(250), 1e-9)
-    // The second hole, a quarter of the main one's mass, 300 r_s out: its r_t is 0.5 (250)^(1/3) r_s
     const second = { mass: 0.25, x: 300, radius: 0.25 }
     const bySecond = tornWhere({ second, at: [300, 0], knobs: star })
     t.within('round a second hole of a quarter of the mass, 0.5 (250)^(1/3) of the main hole\'s r_s', Math.hypot(bySecond[0] - 300, bySecond[1], bySecond[2]), 0.5 * Math.cbrt(250), 1e-9)
@@ -693,8 +684,8 @@ export default function stars ({ law, waiting }, m) {
   law('A star\'s table of mass places a piece within 0.2% of its radius of where Lane and Emden\'s solution has its share of the mass, and gives its mean square radius', t => {
     const table = new Float64Array(STAR_TABLE)
     const place = new Float64Array(3)
-    // The radius inside which a share of the mass lies: R u^(1/3) at index 0, and at index 1, whose density goes
-    // as sin(pi r) / (pi r), where sin(pi r) - pi r cos(pi r) = pi u
+    // The radius holding a mass share u, in R: u^(1/3) at index 0; at index 1 (density sin(pi r) / (pi r)), where
+    // sin(pi r) - pi r cos(pi r) = pi u
     const exact = [
       [0, u => Math.cbrt(u), 3 / 5],
       [1, u => {
@@ -750,8 +741,7 @@ export default function stars ({ law, waiting }, m) {
   }
 
   law('A star torn on a parabola leaves debris whose energy spreads by G M R / r_t^2 each way, half of it bound; Debris Spread multiplies the spread', t => {
-    // R 1 r_s and a millionth of the hole's mass: r_t 100 r_s, where the spread is 5e-5 c^2 and relativity's
-    // part of it some 1 / r_t
+    // r_t 100 r_s: the spread is 5e-5 c^2, relativity's part of it some 1 / r_t
     const sun = { starRadius: 1, starMass: 1e-6, index: 0 }
     const spread = GM * 1 / (100 * 100)
     const even = debrisFrom({ knobs: sun, pericentre: 50 })
@@ -772,19 +762,18 @@ export default function stars ({ law, waiting }, m) {
     t.below('at Debris Spread 0: half its width, in G M R / r_t^2', none.debris.halfWidth / spread, 0.05)
   })
 
-  // ---- A pass that takes part of a star (E25) ----
+  // ---- A pass that takes part of a star ----
 
-  // The share of its mass a polytrope loses passing at beta = r_t / r_p, the fits of Guillochon and Ramirez-Ruiz
-  // (2013, eqs. A9 and A10) as the paper prints them: gamma 5/3 (index 1.5) from beta 0.5, torn whole from 0.9;
-  // gamma 4/3 (index 3) from 0.6, torn whole from 1.85
+  // Share of its mass a polytrope loses passing at beta = r_t / r_p, the fits of Guillochon and Ramirez-Ruiz (2013,
+  // eqs. A9 and A10) as printed: SOFT gamma 5/3 (index 1.5), STIFF gamma 4/3 (index 3), each [a, b, c, d, e, begins,
+  // whole]
   const fitLost = (beta, [a, b, c, d, e, begins, whole]) =>
     beta < begins ? 0 : beta >= whole ? 1 : Math.exp((a + b * beta + c * beta * beta) / (1 + d * beta + e * beta * beta))
   const SOFT = [3.1647, -6.3777, 3.1797, -3.4137, 2.4616, 0.5, 0.9]
   const STIFF = [12.996, -31.149, 12.865, -5.3232, 6.4262, 0.6, 1.85]
 
-  // A star of index `index`, R 1 r_s and a millionth of the hole's mass (r_t 100 r_s), on the geodesic's parabola
-  // whose pericentre is `pericentre` r_s, from 400 r_s out; flown frames of 1 r_s / c until it is 400 r_s out again
-  // or gone. What every tearing left, the star's share of its mass and radius at the end, and whether it lived
+  // A star (r_t 100 r_s unless `knobs` say) on the geodesic's parabola with pericentre `pericentre` r_s, flown until as
+  // far out again or gone. Returns every tearing, the share of mass and radius left, and whether it lived
   function passOf ({ index, pericentre, knobs = {}, spin, from = 400, frame = 1 }) {
     const table = new Float64Array(STAR_TABLE)
     starTable(index, table)
@@ -807,7 +796,6 @@ export default function stars ({ law, waiting }, m) {
   }
 
   law('A star passing near r_t loses the share of its mass the hydrodynamic fits give and flies on, and is torn whole only as deep as its index says', t => {
-    // Index 3 at r_t / 1.5: some half of it is lost and it flies on, its pericentre where the parabola puts it
     const sun = passOf({ index: 3, pericentre: 100 / 1.5 })
     t.is('index 3 at r_t / 1.5: lives', sun.lived, true)
     t.within('index 3 at r_t / 1.5: its pericentre, r_s', sun.nearest, 100 / 1.5, 2e-3)
@@ -834,16 +822,15 @@ export default function stars ({ law, waiting }, m) {
     // Between the two fits beta_d goes with the index, and the share lost stays between theirs at one beta / beta_d
     t.is('index 2.25 at r_t / 1.3: lives', passOf({ index: 2.25, pericentre: 100 / 1.3 }).lived, true)
     t.is('index 2.25 at r_t / 1.4: torn whole', passOf({ index: 2.25, pericentre: 100 / 1.4 }).lived, false)
-    // Round a hole spinning at 0.9 along the orbit's normal, r_t 5 r_s: the pericentre is Carter's R's, the nearest the
-    // pass flies
+    // Round a spinning hole the pericentre is Carter's R's: the share lost is the fit's at the nearest it flew
     const spun = passOf({ index: 3, pericentre: 5 / 1.5, spin: [0, 0, 0.9], knobs: { starRadius: 0.05 }, from: 20, frame: 0.02 })
     t.is('index 3 round spin 0.9 at r_t 5 r_s: lives', spun.lived, true)
     t.within('index 3 round spin 0.9: the share lost, the fit\'s at the nearest it flew', 1 - spun.share, fitLost(5 / spun.nearest, STIFF), 0.01)
   })
 
-  // The debris of the pass `pass` (passOf's) drawn as the card draws it (burstBirth in step_birth.ts), its pieces'
-  // share of the mass inside them from the outer share the pass took: its energies as measure() reads them, and
-  // the innermost piece, in the star's radii
+  // The debris of `pass` (passOf's) as the card draws it (burstBirth, step_birth.ts), the pieces' enclosed mass shares
+  // taken from the outer share the pass took. Returns the energies as measure() reads them and the innermost piece, in
+  // the star's radii
   function partialDebris ({ tearings, table }, index) {
     const torn = tearings[0]
     const lost = torn[12]
@@ -863,8 +850,8 @@ export default function stars ({ law, waiting }, m) {
   }
 
   law('The debris of a partial pass is the star\'s outer layers, its energy spread by G M R / d^2 each way where it came apart: at r_t past beta 1, at its pericentre short of it', t => {
-    // Index 3 at r_t / 1.5, torn at r_t: of a polytrope the spread's edges are few, and its deviation is G M R / r_t^2
-    // times the root of a third of the outer layers' <r^2> / R^2, here summed over the table
+    // Of a polytrope the spread's edges are few: its deviation is G M R / r_t^2 times the root of a third of the outer
+    // layers' <r^2> / R^2, summed over the table
     const sun = passOf({ index: 3, pericentre: 100 / 1.5 })
     const deep = partialDebris(sun, 3)
     t.within('index 3 at r_t / 1.5: the radius torn, r_s', deep.torn[13], 1, 1e-12)
@@ -875,7 +862,7 @@ export default function stars ({ law, waiting }, m) {
     for (let j = 0; j < shares; j++) squares += massReach(1 - deep.lost * (j + 0.5) / shares, 3, sun.table) ** 2 / shares
     t.within('index 3 at r_t / 1.5: the deviation of its energy, in G M R / r_t^2 (<r^2>_outer / 3 R^2)^(1/2)', deep.debris.deviation / (GM / (100 * 100) * Math.sqrt(squares / 3)), 1, 0.1)
     t.near('index 3 at r_t / 1.5: its share bound', deep.debris.bound, 0.5, 0.025)
-    // Even density at r_t / 0.7, torn at its pericentre: the half-width E7's law gives there, G M R / r_p^2
+    // Even density at r_t / 0.7 is torn at its pericentre: half-width G M R / r_p^2
     const even = passOf({ index: 0, pericentre: 100 / 0.7 })
     const grazed = partialDebris(even, 0)
     t.within('even density at r_t / 0.7: torn at its pericentre, r_s', Math.hypot(...grazed.torn.slice(0, 3)), 100 / 0.7, 2e-3)
@@ -883,7 +870,7 @@ export default function stars ({ law, waiting }, m) {
     t.within('even density at r_t / 0.7: half the width of its energy, in G M R / r_p^2', grazed.debris.halfWidth / (GM * 0.49 / (100 * 100)), 1, 0.1)
   })
 
-  // ---- What a pass leaves of a star, settled (E48) ----
+  // ---- What a pass leaves of a star, settled ----
 
   // The star of index `n` as Lane and Emden's solution gives it, G = M = R = 1, stepped finer than the engine's
   // (2e-4 of 1 + xi): its mass, ln of its entropy in an ideal gas, ln(P / rho^(5/3)), at each step, and its
@@ -1012,9 +999,8 @@ export default function stars ({ law, waiting }, m) {
     }
   })
 
-  // A star of index `index`, R 1 r_s and a millionth of the hole's mass (r_t 100 r_s), let go at the far end of the
-  // bound geodesic whose turning points are `pericentre` and `apocentre`, flown frames of 1 r_s / c through two
-  // pericentres: what every tearing left, and the star's share, radius and index after each
+  // passOf's star, let go at the apocentre of the bound geodesic with these turning points and flown through two
+  // pericentres: every tearing, and the star's share, radius and index after each
   function passesOf ({ index, pericentre, apocentre }) {
     const table = new Float64Array(STAR_TABLE)
     starTable(index, table)
@@ -1034,7 +1020,6 @@ export default function stars ({ law, waiting }, m) {
         after.push({ share: star.orbiters.starShare[0], reach: star.orbiters.starReach[0], index: star.orbiters.starIndex[0] })
       }
       if (star.age === 0) break
-      // A pericentre passed where it turns from falling to rising
       if (inward && star.along > 0) turns++
       inward = star.along < 0
     }
@@ -1042,8 +1027,8 @@ export default function stars ({ law, waiting }, m) {
   }
 
   law('What a pass leaves of a star takes its next pass at the same pericentre as the star it settled to: one of index 1.5 that lost the fit\'s share swells by (M\' / M)^(-1/3), and goes deeper', t => {
-    // Index 1.5 at r_t / 0.7 on an orbit whose far end, 1.5 times its pericentre, lies outside the star's 2 r_t and
-    // inside what is left's: its next pass is decided where it turns in again
+    // The apocentre, 1.5 pericentres, is outside the star's 2 r_t and inside what is left's: the next pass is decided
+    // where it turns in again
     const soft = passesOf({ index: 1.5, pericentre: 100 / 0.7, apocentre: 150 / 0.7 })
     t.is('index 1.5 at r_t / 0.7: tearings over two pericentres', soft.tearings.length, 2)
     t.within('index 1.5 at r_t / 0.7: the share its first pass takes', soft.tearings[0][12], fitLost(0.7, SOFT), 0.01)
@@ -1069,7 +1054,7 @@ export default function stars ({ law, waiting }, m) {
   })
 
   law('A star whose orbit reaches past where the hole\'s tides begin to take any of it, 2 r_t, is born outside it, so its pass is decided coming in', t => {
-    // Orbits of a = 52 r_s, e = 0.9: from 5.2 to 99 r_s, and a star of r_t 20 r_s
+    // Orbits of a = 52 r_s, e = 0.9: from 5.2 to 99 r_s; r_t 20 r_s
     const orbiters = createOrbiters(createRandom(3))
     const tuning = { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), orbitSizeSpread: 0, orbitEccentricitySpread: 0, orbitInclination: 0, orbitClosest: 1.3, orbitEscape: Infinity, starRadius: 0.2, starMass: 1e-6 }
     const bodies = createStarBodies()
@@ -1083,11 +1068,10 @@ export default function stars ({ law, waiting }, m) {
     t.above('the nearest born, r_s', nearest, 40)
   })
 
-  // The closest stars the knobs make, 128 at Orbit Size's and Closest Pass's lowest and Eccentricity's highest, round
-  // a hole that does not spin and round one of spin 0.998 with half of them going against it; and the Sun round
-  // Sagittarius A* on orbits of 26 r_s, torn by the tides outside the horizon as it comes in (inside 2 r_t, 17.8
-  // r_s, the closest are torn as they are born). Each at both ends of Orbit Speed, read off its slider. The
-  // fastest at 1: 0.26 c, 0.70 c (a star the flight pushed, at 399 r_s) and 0.39 c, its debris 0.30 c
+  // The closest stars the knobs make (128, Orbit Size and Closest Pass lowest, Eccentricity highest), and the Sun round
+  // Sagittarius A*, torn by the tides outside the horizon as it comes in (inside 2 r_t, 17.8 r_s, the closest are torn
+  // at birth). Each at both ends of Orbit Speed, read off its slider. The fastest at 1: 0.26 c, 0.70 c (a star the
+  // flight pushed, at 399 r_s) and 0.39 c, its debris 0.30 c
   const FASTEST_STARS = []
   for (const [name, knobs] of [
     ['the closest stars round a hole that does not spin', {}],
@@ -1143,17 +1127,11 @@ export default function stars ({ law, waiting }, m) {
     t.below(`${name}, Orbit Speed ${speed}: the fastest debris, in light's speed`, debris, 1)
   })
 
-  // Inside PAIR_FLOOR of a horizon of a pair on its metric a star moves by that hole's own law in its frame (E66,
-  // ownStar of orbiters.ts), as the field's bodies do, and the hole takes it where its light is lost (leastCapture),
-  // not at the floor. Round the still close pair, the second hole spinning at 0.3 and 0.998 about z: a star let go at
-  // rest 4 of its r_s out along its axis takes the far camera's time of Kerr's axial geodesic from the floor to where
-  // its light is lost (birth.mjs's sum, "A fall along the axis of a spinning hole of a still pair"), within a tenth and
-  // a frame (the main hole, 20 of the second's r_s away, slows that clock some twentieth more); and stars sent past it
-  // from 8 of its r_s out at 0.6 c of proper speed, in its equator and 30 degrees off it, with the spin and against,
-  // aimed from straight at it to 3 of its r_s aside, are taken or gone out of the floor within 40 of its r_s / c of the
-  // far camera's time after they came into it: none circles there. Held at the floor, the stars were taken there (6.2
-  // and 13.5 frames of the scene early along the axis, E31's reading of the field), and held nearer, Kerr's field kept
-  // bodies circling where Kerr has no circle that holds
+  // Inside PAIR_FLOOR of a horizon of a pair on its metric a star moves by that hole's own law in its frame (ownStar,
+  // orbiters.ts), as the field's bodies do, and is taken where its light is lost (leastCapture): taken at the floor it
+  // goes frames early, and a floor held nearer keeps bodies circling in Kerr's field where Kerr has no circle that
+  // holds. The axial fall is birth.mjs's sum ("A fall along the axis of a spinning hole of a still pair"), held within
+  // a tenth and a frame: the main hole slows that clock some twentieth more
   const floorStar = (spin, place, speed) => {
     const star = createStar({
       capture: LEAST, farClock: 1,
@@ -1193,7 +1171,6 @@ export default function stars ({ law, waiting }, m) {
       t.above(`spin ${spin}: the frames it stood inside the floor before it was taken`, gone - entered, 1)
       t.near(`spin ${spin}: the far camera's time from ${PAIR_FLOOR} of its horizon to where it is taken, ${(kerr * rs).toFixed(3)} r_s / c by Kerr's geodesic along its axis`,
         (gone - entered) * frame, kerr * rs, 0.1 * kerr * rs + frame)
-      // The passes
       let longest = 0
       let came = 0
       for (const tilt of [0, 30]) {
@@ -1220,13 +1197,10 @@ export default function stars ({ law, waiting }, m) {
     }
   })
 
-  // Round a moving pair the metric near either hole alone is its own boosted to its velocity (E36), whose geodesic in
-  // the hole's own frame is Schwarzschild's, slowed to nothing by the far camera's clock, t = gamma (t' + beta . x' /
-  // c) (birth.mjs, "A fall into a hole of a moving pair"). The default pair's holes, equal, 21 r_s apart, each at some
-  // 0.11 c (Size 1, Distance 8), turned between frames on their circle round their centre: a star let go at rest in
-  // either hole's own frame 4 r_s from it on the side away from the other takes that far time from the floor to where
-  // the hole takes it, within a tenth and a frame (the other hole slows that clock some 3% more). Held at the floor the
-  // field's bodies crossed it in 1.375 frames of the scene where the geodesic takes 6.19 (E67's reading)
+  // Near either hole of a moving pair the metric is its own boosted to its velocity: in the hole's frame the geodesic
+  // is Schwarzschild's, slowed to nothing by the far camera's clock, t = gamma (t' + beta . x' / c) (birth.mjs, "A fall
+  // into a hole of a moving pair"). The default pair (Size 1, Distance 8) turns on its circle between frames; the other
+  // hole slows that clock some 3% more
   law('A star falling into a hole of a moving pair takes the far camera\'s time of the hole\'s own boosted geodesic from PAIR_FLOOR of its horizon to where it is taken: round two equal holes 21 r_s apart on their circle, each at some 0.11 c, a star let go at rest in either hole\'s own frame 4 r_s from it on the side away from the other, within a tenth and a frame', t => {
     const { pairBoostBy, ownPlace } = m.pair_metric
     const apart = 21
@@ -1279,14 +1253,11 @@ export default function stars ({ law, waiting }, m) {
     }
   })
 
-  // Near a moving hole a star keeps its clock's root from one frame to the next (E49), as a field's body does (birth.mjs,
-  // "Near a hole of a pair that moves a body keeps its clock's root"): beside a hole moving at 0.21 c -g_00 is below 0
-  // along its motion out to 1.066 r_s, where one velocity by a star's own clock has two clocks, which meet where U_0 is 0,
-  // and a star that falls past there is on the other. Its path carries its dt / d tau (Orbiters' clockKept, starClock),
-  // and pairMotion takes the root nearest it. Two equal holes 5.7 r_s apart on their circle, each at some 0.21 c, the
-  // closest pair's speed: a star let go at rest in the second hole's own frame 3, 2 and 1.5 r_s ahead of it along its
-  // motion falls through that band to the floor. Its dt / d tau where each frame ends moves on smoothly from the one the
-  // frame before ended with, where the other root lies 0.66 off it at the most (E43's measure)
+  // Beside a hole moving at 0.21 c (the closest pair's speed) -g_00 is below 0 along its motion out to 1.066 r_s: one
+  // velocity by a star's own clock has two clocks there, which meet where U_0 = 0, and a star falling past is on the
+  // other. So its path carries its dt / d tau (clockKept of Orbiters, starClock) and pairMotion takes the root nearest
+  // it, as for a field body (birth.mjs, "Near a hole of a pair that moves a body keeps its clock's root"). The other
+  // root lies 0.66 off it at the most
   waiting('E31', 'Near a hole of the closest pair a falling star keeps its clock\'s root from one frame to the next: round two equal holes 5.7 r_s apart on their circle, each at some 0.21 c, a star let go at rest in the second hole\'s own frame 3, 2 and 1.5 r_s ahead of it along its motion, read each 200th of r_s / c to where the hole takes it, its dt / d tau where a frame ends lies within a tenth of the one the frame before ended with, and it stands outside the floor within 1.066 r_s ahead of the hole for some of those frames', t => {
     const { pairBoostBy, ownPlace, labPlace } = m.pair_metric
     const apart = 5.7
@@ -1332,18 +1303,18 @@ export default function stars ({ law, waiting }, m) {
     t.above('the frames a star stood outside the floor within 1.066 r_s ahead of the hole', band, 0)
   })
 
-  // Round a pair on its metric that moves or spins a star's light reads its motion in the holes' own frames, as a field's
-  // body's does (F47, pairSeen of pair_metric.ts; birth.mjs, "Outside the floor of a hole of a moving pair a falling body
-  // is seen shifted as its speed in the hole's own frame says"). The pair of the law above: a star let go at rest in a
-  // hole's own frame 4 r_s from it (the main hole's away from the other, a spinning second's along its axis) falls in
-  // that frame as Schwarzschild's or Kerr's axial geodesic says, at gamma v = sqrt(E^2 / alpha^2 - 1) by the observer
-  // beside the hole, alpha^2 = Delta / (r^2 + a^2) in r_s and E^2 that at 4 r_s; that is boosted with the hole into the
-  // camera's frame and counted by the other hole's observer along its radius (round its axis too where it spins, its turn
-  // added). Its time run backwards, the picture is the time reversed: the fall's history rising to rest, the holes'
-  // motion and the whole count turned round. Read each frame, outside the floor and inside it, from where it was let go
-  // to where the hole takes it, along five ways to the eye, lit at half of white at the brightest the law sees it, at a
-  // gamma of 2.2; at Beaming 0 the shift turns its colour alone, a channel a level for each 255th of a doubling. Its
-  // climb is out of the pair's metric (F34), both wells taken at its distances in their frames
+  // Round a pair on its metric that moves or spins a star's light reads its motion in the holes' own frames, as a field
+  // body's does (pairSeen of pair_metric.ts; birth.mjs, "Outside the floor of a hole of a moving pair a falling body is
+  // seen shifted as its speed in the hole's own frame says"). The default pair, 21 r_s apart. A star let go at rest in
+  // a hole's frame 4 r_s from it (the main's away from the other, a spinning second's along its axis) falls there as
+  // Schwarzschild's or Kerr's axial geodesic, at gamma v = sqrt(E^2 / alpha^2 - 1) by the observer beside the hole,
+  // alpha^2 = Delta / (r^2 + a^2) in r_s, E^2 that at 4 r_s; that is boosted with the hole into the camera's frame and
+  // counted by the other hole's observer along its radius (where it spins, round its axis too, its turn added). With
+  // time run backwards the picture is time reversed: the history rising to rest, the holes' motion and the whole count
+  // turned round. Read each frame, outside the floor and in, until the hole takes it, along five ways to the eye, lit
+  // at half of white at the brightest the law sees it, at a gamma of 2.2; at Beaming 0 the shift turns its colour
+  // alone, a channel a level for each 255th of a doubling. The climb is out of the pair's metric, both wells at its
+  // distances in their frames
   waiting('E31', 'Round a pair on its metric that moves or spins an orbiting star is seen shifted as its speed in the nearer hole\'s own frame says, within a step of an 8-bit channel at Beaming 0 and 4: round two equal holes 21 r_s apart on their circle, each at some 0.11 c, a star let go at rest in either hole\'s own frame 4 r_s from it, the main hole\'s away from the other, read each frame to where the hole takes it; with its time run backwards; and with the second spinning at 0.9 about the pair\'s axis, the second\'s star let go along that axis', t => {
     const { pairBoostBy, ownPlace, labSpeedOf } = m.pair_metric
     const { SCREEN_GAMMA, heldStill, kerrSeen } = m.shift_light
@@ -1404,8 +1375,6 @@ export default function stars ({ law, waiting }, m) {
           const r = Math.hypot(...froms[k])
           const well = (r * r - r + a * a) / (r * r + a * a)
           if (!(well > LEAST_CLIMB)) break
-          // The fall's history: inward where its time runs forwards, outward where backwards, by the observer beside
-          // the hole, boosted with it, and counted by the other's observer; then the picture's, turned round
           const gammaV = Math.sqrt(Math.max(energySq - well, 0) / well)
           const toward = froms[k].map(c => -way * c / r)
           const law = Float64Array.from(labSpeedOf(toward.map(c => c * gammaV), Math.sqrt(energySq / well), boosts[k], 1, [0, 0, 0]))
@@ -1417,10 +1386,10 @@ export default function stars ({ law, waiting }, m) {
           const seenFrame = [...star.orbiters.drawnLight.subarray(4, 7)]
           const lawSeen = [...law].map(c => way * c)
           const lawTurn = [...lawFrame].map(c => way * c)
-          // Its climb, out of the pair's metric (F34): each well at its distance in that hole's frame, Kerr's on the axis
-          // round the spinning hole, with the terms the two share, Einstein, Infeld and Hoffmann's interaction and the
-          // gauge's, e the unit line from the main hole to the second, and each hole's acceleration's -(r_s / 2)(n . w) /
-          // c^2, either hole at half of the circle's, rate^2 times the line toward the other
+          // Climb out of the pair's metric: each well at its distance in that hole's frame (Kerr's on the axis round
+          // the spinning hole), with the terms the two share, Einstein, Infeld and Hoffmann's interaction and the
+          // gauge's (e the unit line from the main hole to the second), and each hole's acceleration's -(r_s / 2)(n .
+          // w) / c^2, either hole at half of the circle's: rate^2 times the line toward the other
           const wellOf = h => {
             const d = Math.hypot(...froms[h])
             if (!(spins[h] > 0)) return 1 - 1 / d
@@ -1463,11 +1432,9 @@ export default function stars ({ law, waiting }, m) {
     }
   })
 
-  // F34: round a pair an orbiting star's light climbs out of the pair's metric, as the field's particles' does
-  // (pairLapse of step_light.ts, its twin in pair_metric.ts): sqrt(-g_00) where it stands, which pairMetric gives,
-  // the product of the holes' wells with the terms the two share. Two equal still holes 10 r_s apart, a star let go at
-  // rest 4 r_s behind the main one and 4 to its side, read each frame of its fall; the product of the wells, which the
-  // stars took before, stands some 0.005 of a doubling off the metric's where it starts
+  // An orbiting star climbs out of the pair's metric as the field's particles do (pairLapse of step_light.ts, its twin
+  // in pair_metric.ts): sqrt(-g_00) (pairMetric), the product of the wells with the terms the two share; the bare
+  // product is some 0.005 of a doubling off where it starts
   law('Round a still pair an orbiting star climbs out of the pair\'s metric, as the field does: two equal still holes 10 r_s apart, a star let go at rest 4 r_s behind the main one and 4 to its side, its climb\'s doublings those of -g_00 of pairMetric where it stands within 1e-9 each frame of 100 of its fall, where the product of the two wells stands off them by over 1e-3', t => {
     const { pairRow, pairMetric } = m.pair_metric
     const apart = 10
@@ -1494,11 +1461,11 @@ export default function stars ({ law, waiting }, m) {
     t.above('and the product of the two wells\' off them', productOff, 1e-3)
   })
 
-  // F41: round a lone still hole in a growing space the scene takes the comoving camera, whose hole is "lighter" of
-  // the one Size draws, and the step pulls with that mass (holeMass); the stars circle the same hole, so their well,
-  // its lift and the growth's push are that hole's. Read off the row advance hands the renderer: each star's place
-  // at the stretch's end, in the stars' unit (Size's r_s), and the climb its light ends with, the high half of the
-  // row's fourth light slot, a half float of its doublings at Redshift 1
+  // Round a lone still hole in a growing space the scene takes the comoving camera, whose hole is "lighter" than the
+  // one Size draws; the step pulls with that mass (holeMass) and the stars circle it: their well, its lift and the
+  // growth's push are that hole's. From advance's row: each star's place at the stretch's end, in Size's r_s, and the
+  // climb its light ends with, the high half of the row's fourth light slot, a half float of its doublings at Redshift
+  // 1
   const halfValue = bits => {
     const exponent = (bits >>> 10) & 0x1f
     const fraction = bits & 0x3ff

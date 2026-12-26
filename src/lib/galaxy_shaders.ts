@@ -1,29 +1,28 @@
-// The galaxy's programs (galaxy.ts says the law, galaxy_pass.ts draws them):
+// The galaxy's GLSL ES 3.00 programs (law: galaxy.ts; drawn by galaxy_pass.ts):
 //
-// - the tiles (galaxyTileFragmentShaderSource): the turbulence of the disc's gas, three square patterns that repeat, laid
-//   once for a seed: two the map is made of, and one finer than it, read at the pixel;
-// - the map (galaxyMapFragmentShaderSource): the disc seen from above in rings, what stands over each place of its
-//   plane, laid when the galaxy's clock or its shape moves;
-// - the shade (galaxyShadeFragmentShaderSource): how much dust the light of the galaxy's middle meets on its way to each
-//   place, laid with the map;
-// - the march (galaxyMarchFragmentShaderSource): each pixel's ray through the disc, the bar and the halo, the light
-//   they give and the dust that takes it;
-// - the stars (galaxyStarVertexShaderSource): its clusters, its clouds of hydrogen and its brightest stars, each a light of
-//   its own;
-// - the join (galaxyJoinFragmentShaderSource): the galaxy's light on the screen's scale, the field's trails over it.
+// - tiles (galaxyTileFragmentShaderSource): turbulence of the disc's gas, three square repeating patterns laid once for
+//   a seed: two make the map, a finer third is read at the pixel;
+// - map (galaxyMapFragmentShaderSource): the disc from above in rings, what stands over each place of its plane; relaid
+//   when the galaxy's clock or shape moves;
+// - shade (galaxyShadeFragmentShaderSource): the dust the middle's light meets on its way to each place; laid with the
+//   map;
+// - march (galaxyMarchFragmentShaderSource): each pixel's ray through disc, bar and halo: light given, and taken by
+//   dust;
+// - stars (galaxyStarVertexShaderSource): clusters, hydrogen clouds and brightest stars, each a light of its own;
+// - join (galaxyJoinFragmentShaderSource): the galaxy's light on the screen's scale, the field's trails over it.
 //
 // Lengths are kiloparsecs in the galaxy's own frame: x and y its plane, turning with its arms, z its north. Times are
-// millions of years. GLSL ES 3.00
+// millions of years.
 
 import { GALAXY_CORE, GALAXY_COROTATION, GALAXY_SPEED, GALAXY_PATTERN } from './galaxy'
 import { dustDims, SCREEN_DIMMED } from './nebula'
 import { SCREEN_GAMMA } from './shift_light'
 import { declareRows, type UniformRows } from './uniform_rows'
 
-/** Rows and columns of the disc's map: rings from the middle out, places round each */
+/** The disc's map: rows are rings from the middle out, columns places round */
 export const GALAXY_MAP_WIDTH = 4096
 export const GALAXY_MAP_HEIGHT = 2048
-/** Rows and columns of the shade: rings from the middle out, places round each; the ways it is laid along, by their slope, four a layer */
+/** The shade: rows are rings, columns places round; each layer holds four of the slopes it is laid along */
 export const GALAXY_SHADE_WIDTH = 512
 export const GALAXY_SHADE_HEIGHT = 128
 export const GALAXY_SHADE_LAYERS = 4
@@ -35,38 +34,37 @@ export const GALAXY_EDGE = 25
 export const GALAXY_STARS_MOST = 400000
 
 export const GALAXY_ROWS = {
-  // The camera's place in the galaxy's frame; the focal length, device pixels
+  // Camera's place in the galaxy's frame; focal length, device pixels
   galaxyEye: ['at.x', 'at.y', 'at.z', 'focal'],
   // The camera's right, down and ahead in the galaxy's frame; where straight ahead stands on the picture, device pixels
   galaxyRight: ['to.x', 'to.y', 'to.z', 'middleX'],
   galaxyDown: ['to.x', 'to.y', 'to.z', 'middleY'],
   galaxyAhead: ['to.x', 'to.y', 'to.z', 'steps'],
-  // The zoom the layers are drawn at: its fixed point, device pixels, and the zoom
+  // The layers' zoom: its fixed point, device pixels, and factor
   galaxyZoom: ['centre.x', 'centre.y', 'zoom', 'seed'],
-  // Its clock; the arms, how open they are (the cotangent of their pitch), how far they stand out
+  // Clock; arm count; wind, the cotangent of their pitch; how far they stand out
   galaxyWave: ['clock', 'arms', 'wind', 'strength'],
-  // How far the arms break up; the bar's length against the Milky Way's, its share of its light; the bulge's light
+  // How far the arms break up; the bar's length and light against the Milky Way's; the bulge's light
   galaxyShape: ['ragged', 'barLength', 'bar', 'bulge'],
-  // The light of its middle, of its young stars, of its hydrogen; the dust's depth
+  // Lights of the middle, young stars, hydrogen; the dust's depth
   galaxyLight: ['core', 'young', 'hydrogen', 'dust'],
-  // The width of the logarithm of its gas's density; the light its dust scatters and how far forward
+  // Width of the logarithm of the gas's density; dust's scattered light and how far forward it goes
   galaxyGas: ['width', 'scatter', 'forward', 'reddens'],
-  // The disc's thickness against nature's; the stars drawn one by one: how many, their light
+  // Disc thickness against nature's; the single stars' number and light
   galaxyBody: ['thick', 'stars', 'starLight', 'brightness'],
-  // How the light is put on the screen's scale: the light the curve bends at, one over the curve at white;
-  // the field's trails; one over the light at white
+  // To the screen's scale: the light the curve bends at, 1 / curve at white; the field's trails; 1 / light at white
   galaxyCurve: ['bend', 'scale', 'trail', 'glare'],
-  // The light front from its middle: how far it has gone, how deep the light behind it, its strength, how much of the
-  // way to the camera its light takes
+  // Light front from the middle: distance gone, depth of the light behind it, strength, how much of its light's extra
+  // way to the camera delays it
   galaxyFront: ['reach', 'depth', 'strength', 'delay'],
   galaxyOld: ['colour.r', 'colour.g', 'colour.b', ''],
   galaxyYoung: ['colour.r', 'colour.g', 'colour.b', ''],
   galaxyHydrogen: ['colour.r', 'colour.g', 'colour.b', ''],
-  // The front's light, and how much of the dust's depth in the visible it meets on its way out
+  // The front's colour; dim: the share of the visible dust depth it meets on its way out
   galaxyFlash: ['colour.r', 'colour.g', 'colour.b', 'dim']
 } as const satisfies UniformRows
 
-// The bands a telescope's picture is made of, against its green: Hubble's F814W, F555W and F435W
+// A telescope's picture: Hubble's F814W, F555W and F435W, dimming against its green
 const TELESCOPE_DIMMED = [dustDims(806), dustDims(536), dustDims(433)].map((times, _, all) => times / all[1])
 
 const number = (value: number) => Number.isInteger(value) ? value.toFixed(1) : String(value)
@@ -86,51 +84,51 @@ export const galaxyScreenVertexShaderSource = `#version 300 es
   }
 `
 
-// What the map, the march and the stars share
+// Shared by the map, shade, march and star programs
 const FRAME_GLSL = `${declareRows(GALAXY_ROWS)}
 
   const float TAU = 6.28318530718;
   const float EDGE = ${number(GALAXY_EDGE)};
-  // Within this radius the map's rings stand evenly, past it by the same share of the radius each
+  // Map rings by asinh(r / RINGS): even within RINGS, logarithmic past it
   const float RINGS = 1.0;
   const float RING_SPAN = ${number(Math.asinh(GALAXY_EDGE))};
-  // The rotation curve: 220 km/s, kiloparsecs in a million years, flat past the bar, which carries what is inside it
-  // round with itself; how fast the arms turn, with the stars ${GALAXY_COROTATION} kiloparsecs out
+  // Rotation curve: 220 km/s (here kiloparsecs a million years), flat past the bar, which carries what is inside it
+  // round; PATTERN: the arms turn with the stars ${GALAXY_COROTATION} kiloparsecs out
   const float SPEED = ${number(GALAXY_SPEED)};
   const float CORE = ${number(GALAXY_CORE)};
   const float PATTERN = ${number(GALAXY_PATTERN)};
-  // The heights of the layers, each a sech^2: twice the length it dies away over far from the plane. The old stars' 300
-  // parsecs and the thick disc's 900 (Juric and others 2008), some of the bright ones' younger and so nearer the plane
+  // Layer heights, each the h of sech^2(z/h): twice the length it dies away over far from the plane. Old stars 300
+  // parsecs, thick disc 900 (Juric and others 2008), some of the bright ones' younger and so nearer the plane
   const float OLD_HEIGHT = 0.46;
   const float THICK_HEIGHT = 1.6;
-  // The stars born within the last thousand million years, which give half the disc's visible light, stand no higher than
-  // a hundred parsecs (Bovy and others 2012): the dust among them can hide them whole
+  // Stars born in the last thousand million years, half the disc's visible light, stand no higher than 100 parsecs
+  // (Bovy and others 2012): the dust among them can hide them whole
   const float THICK = 0.18;
   const float THIN_HEIGHT = 0.15;
   const float THIN = 0.5;
-  // The young stars and the dust lie in thinner sheets, which rise and sink about the plane (the map); the gas they have
-  // blown off it stands higher, a share of it all
+  // Young stars and dust lie in thinner sheets, which rise and sink about the plane (the map); THROWN of the gas, blown
+  // off them, stands higher
   const float YOUNG_SHEET = 0.060;
   const float DUST_SHEET = 0.075;
   const float THROWN_HEIGHT = 0.45;
   const float THROWN = 0.42;
 
-  // How fast matter at radius r turns, radians in a million years. Mirrored on the main thread: galaxyTurning in galaxy.ts
+  // Angular speed at radius r, radians a million years. Twin on the main thread: galaxyTurning in galaxy.ts
   float turning (float r) {
     return SPEED / sqrt(r * r + CORE * CORE);
   }
 
-  // How much the dust dims the picture's red, green and blue against its green: at 0 the eye's, at 1 a telescope's
+  // Dust dimming of red, green, blue against green: reddens 0 the eye's, 1 a telescope's
   vec3 dimming () {
     return max(mix(${vec3(SCREEN_DIMMED.map(times => times / SCREEN_DIMMED[1]))}, ${vec3(TELESCOPE_DIMMED)}, u_galaxyGas_reddens), 0.0);
   }
 
-  // The same against the arms, which stand still in the galaxy's frame
+  // Against the arms, which stand still in the galaxy's frame
   float drifting (float r) {
     return turning(r) - PATTERN;
   }
 
-  // How young stars thin out with the radius, the disc's edge with them
+  // Young stars' radial profile, the disc's edge in it
   float making (float r) {
     return exp(-r / 4.4) / (1.0 + exp((r - 15.0) / 1.5));
   }
@@ -142,8 +140,8 @@ const FRAME_GLSL = `${declareRows(GALAXY_ROWS)}
   }
 `
 
-// Where the shade holds what: its rings stand evenly within SHADE_NEAR of the middle and by the same share of the radius each past
-// it, and its ways out of the middle by the arc sine of their slope, the closest along the plane
+// The shade's coordinates: rings by asinh(r / SHADE_NEAR), ways out of the middle by asinh(slope / SLOPE_NEAR), closest
+// along the plane
 const SHADE_SLOPES = 4 * GALAXY_SHADE_LAYERS
 const SHADE_GLSL = `  const float SHADE_NEAR = 0.15;
   const float SHADE_SPAN = ${number(Math.asinh(GALAXY_EDGE / 0.15))};
@@ -193,10 +191,10 @@ ${HASH_GLSL}
     return 4.6358 * mix(mix(corner[0], corner[1], u.x), mix(corner[2], corner[3], u.x), u.y);
   }
 
-  // The swing of the logarithm of the gas's density, of width 1: the nebula's own law (nebulaSwing in nebula.ts), layers
-  // of noise each twice as fine and "kept" as strong, those past the first folded into sheets by their share. The disc
-  // shows a column of its gas: of clouds smaller than it is thick (past "thin" of them a tile) a column holds many, whose
-  // swings cancel, so each finer layer loses the root of a half more
+  // Swing of the logarithm of the gas's density, width 1: the nebula's law (nebulaSwing in nebula.ts), octaves each
+  // "kept" as strong, those past the first folded into sheets by the share "sheets". Past "thin" cells a tile, clouds
+  // are smaller than the disc is thick: a column holds many, whose swings cancel, so each finer octave loses a further
+  // root of a half
   float swing (vec2 q, float first, int octaves, float kept, float sheets, float thin, uint salt) {
     float sum = 0.0;
     float size = 1.0;
@@ -213,8 +211,7 @@ ${HASH_GLSL}
     return sum / sqrt(all);
   }
 
-  // Threads of dust: the folds of a noise, long and thin, on four scales, each bent by a finer noise and let in and out
-  // by a wider one; 0 between them, some 1 along one
+  // Dust threads from a noise's folds: 0 between them, about 1 along one
   float threads (vec2 q, float first, uint salt) {
     float sum = 0.0;
     float size = 1.0;
@@ -232,9 +229,8 @@ ${HASH_GLSL}
     return sum;
   }
 
-  // A web of threads: the folds of a noise, each finer one let in where the one before stood high, so a thread grows
-  // branches and the open places stay open (the ridged multifractal; Ebert and others, "Texturing and Modeling", 2003).
-  // The steeper its folds, the thinner a thread
+  // Ridged multifractal (Ebert and others, "Texturing and Modeling", 2003): each finer fold is let in where the one
+  // before stood high, so a thread branches and open places stay open. The higher "steep", the thinner a thread
   float web (vec2 q, float first, float steep, uint salt) {
     float sum = 0.0;
     float held = 1.0;
@@ -251,8 +247,8 @@ ${HASH_GLSL}
     return sum;
   }
 
-  // The glowing knots round new stars: a filled heart and a broken shell about it, few wide ones and many small, the wide
-  // the brighter, each stretched and hollowed its own way; in the second number the clusters that light them
+  // Glowing knots round new stars (filled heart, broken shell; few wide and bright, many small): .x the knots, .y the
+  // clusters that light them
   vec2 knots (vec2 q, float cells, uint salt) {
     vec2 at = q * cells;
     vec2 cell = floor(at);
@@ -277,7 +273,7 @@ ${HASH_GLSL}
     return sum;
   }
 
-  // The grain of the stars too many to be drawn one by one: a star in each cell of two texels, few bright ones, many faint
+  // Grain of the stars too many to draw one by one: one in each cell of two texels, few bright, many faint
   float sand (vec2 texel, uint salt) {
     vec2 at = texel * 0.5;
     vec2 cell = floor(at);
@@ -294,14 +290,13 @@ ${HASH_GLSL}
   void main () {
     vec2 q = gl_FragCoord.xy * u_tile.z;
     if (u_tile.x > 1.5) {
-      // The third is what the map is too coarse for, read at the pixel, each of the four told against its own mean: the web
-      // of the dust; the knots of glowing hydrogen; the patches the young stars stand in; the grain of the
-      // stars too many to draw
+      // Tile 2, finer than the map, read at the pixel, each channel told against its own mean: r the dust's web, g
+      // glowing hydrogen's knots, b the young stars' patches, a the grain of the stars too many to draw
       vec2 bent = vec2(swing(q, 4.0, 6, 0.62, 0.0, 1e9, 1511u), swing(q, 4.0, 6, 0.62, 0.0, 1e9, 1523u));
       vec2 rough = vec2(swing(q, 32.0, 5, 0.75, 0.0, 1e9, 1531u), swing(q, 32.0, 5, 0.75, 0.0, 1e9, 1543u));
       vec2 w = q + 0.020 * bent + 0.0024 * rough;
       float patchy = swing(q, 3.0, 4, 0.7, 0.0, 1e9, 1553u);
-      // Every stretch of it is its own: here threads, thin or broad, there soft billows, here deep, there a haze
+      // Each region its own mix: "own" of threads (thin or broad) against billows, "deep" of depth against haze
       float own = 0.5 + 0.5 * tanh(1.2 * swing(q + 0.01 * bent, 5.0, 4, 0.7, 0.0, 1e9, 1637u));
       float deep = 0.5 + 0.5 * tanh(1.2 * swing(q + 0.01 * bent, 8.0, 4, 0.7, 0.0, 1e9, 1657u));
       float steep = mix(0.65, 1.45, own);
@@ -319,15 +314,15 @@ ${HASH_GLSL}
       );
       return;
     }
-    // The first tile is the widest clouds', the second the nearer ones'; "thin" cells of a tile are as wide as the disc is
-    // thick, some 200 parsecs
+    // Tile 0 holds the widest clouds, tile 1 the nearer ones; "thin" cells of a tile are as wide as the disc is thick,
+    // some 200 parsecs
     bool first = u_tile.x < 0.5;
     float thin = first ? 45.0 : 18.0;
     uint salt = first ? 0u : 500u;
     vec2 bend = vec2(swing(q, 5.0, 4, 0.6, 0.0, 1e9, salt + 11u), swing(q, 5.0, 4, 0.6, 0.0, 1e9, salt + 23u));
     vec2 fine = vec2(swing(q, 24.0, 3, 0.6, 0.0, 1e9, salt + 31u), swing(q, 24.0, 3, 0.6, 0.0, 1e9, salt + 43u));
     vec2 w = q + 0.012 * bend + 0.0022 * fine;
-    // The clouds' swing; their threads; how high the sheet of gas stands there; the widest swells
+    // r the clouds' swing, g their threads, b the gas sheet's height there, a the widest swells
     light = vec4(
       swing(w, 4.0, 9, u_tileGas.x, u_tileGas.y, thin, salt + 53u),
       threads(q, first ? 4.0 : 5.0, salt + 1000u),
@@ -341,12 +336,12 @@ export const galaxyMapFragmentShaderSource = `${HEAD}
 ${FRAME_GLSL}
 ${HASH_GLSL}
   uniform sampler2DArray u_galaxyTiles;
-  // The dust's depth over a place, seen from above, in the green; its young stars' light; where new stars light their
-  // gas; how high the sheet of gas and young stars stands there, kiloparsecs
+  // r dust depth seen from above, in the green; g young stars' light; b where new stars light their gas; a height of
+  // the gas and young stars' sheet there, kiloparsecs
   out vec4 over;
 
-  // A pattern the disc carries: it is born even, the disc's turn shears it as it ages, and it goes; two generations
-  // half a life apart stand at once, so it never winds up. "size" kiloparsecs a tile, "youngest" the age it shows at
+  // A pattern the disc carries: born unsheared, sheared by the disc's turn as it ages, then gone; two generations half
+  // a life apart stand at once, so it never winds up. "size": kiloparsecs a tile; "youngest": the age it shows at
   vec4 carried (vec2 p, float r, float layer, float size, float life, float youngest, uint salt) {
     vec4 sum = vec4(0.0);
     float all = 0.0;
@@ -370,7 +365,7 @@ ${HASH_GLSL}
     vec2 p = r * vec2(cos(round), sin(round));
 
     float ragged = u_galaxyShape_ragged;
-    // The wave's own unevenness stands in its frame: wide swells that bend the arms and thin them
+    // Wide swells that bend and thin the arms: the wave's own unevenness, standing in its frame
     vec4 swell = texture(u_galaxyTiles, vec3(p / 21.0 + 0.31, 0.0));
     vec4 swellFine = texture(u_galaxyTiles, vec3(p.yx / 8.3 + 0.73, 0.0));
     float barEnd = 4.3 * max(u_galaxyShape_barLength, 0.05);
@@ -378,16 +373,15 @@ ${HASH_GLSL}
     vec4 wide = carried(p, r, 0.0, 9.0, 100.0, 16.0, 1u);
     vec4 near = carried(p, r, 1.0, 3.6, 40.0, 6.0, 2u);
 
-    // How far round past the crest of the wave a place stands, a share of the way to the next arm: the gas meets the
-    // crest, is pressed into a lane, and makes the stars that light the arm past it
+    // past: how far past the wave's crest, as a share of the way to the next arm. The gas meets the crest, is pressed
+    // into a lane and makes the stars that light the arm past it
     float arms = max(u_galaxyWave_arms, 1.0);
     float phase = arms * (round + log(max(r, 0.2) / barEnd) * u_galaxyWave_wind);
     phase += ragged * (0.65 * swell.a + 0.55 * swellFine.a + 0.20 * wide.r);
     float turns = phase / TAU;
     float past = fract(turns);
     float which = mod(floor(turns), arms);
-    // Every second arm is the weaker, as the Milky Way's are; where two of unlike strength meet the change is let in
-    // across the gap between them
+    // Every second arm is weaker, as the Milky Way's are; the change between unlike arms is spread across the gap
     float major = arms > 2.5 ? mix(1.0, 0.55, mod(which, 2.0)) : 1.0;
     float next = arms > 2.5 ? mix(1.0, 0.55, mod(which + 1.0, 2.0)) : 1.0;
     float strong = mix(major, next, smoothstep(0.62, 0.94, past));
@@ -404,21 +398,21 @@ ${HASH_GLSL}
     float lit = (1.0 - exp(-past / 0.09)) * exp(-past / 0.22) * 2.4 + 0.3 * exp(-before / 0.06);
     float ridge = exp(-abs(past - 0.05) / 0.04);
 
-    // The gas: thinner inside the bar, whose ends its ring stands round, and reaching out 1.4 times as far as the
-    // young stars do (Xilouris and others 1999), so seen edge on it stands before them
+    // Gas: thinner inside the bar, ringed round its ends; reaches 1.4 times as far as the young stars (Xilouris and
+    // others 1999), so edge on it stands before them
     float sweep = smoothstep(0.45 * barEnd, 1.05 * barEnd, r);
     float disc = 0.80 * exp(-r / 6.2) * mix(mix(0.55, 0.42, min(u_galaxyShape_bar, 1.0)), 1.0, sweep) / (1.0 + exp((r - 17.0) / 1.6));
-    // Turbulence spreads its density by powers of e (gasWidth), its threads over the clouds
-    // Round the middle the disc's turn has long smeared both out
+    // Lognormal turbulence (gasWidth), threads over the clouds; round the middle the disc's turn has long smeared both
+    // out
     float calm = smoothstep(0.7, 2.4, r);
     float cloud = (0.75 * wide.r + 0.55 * near.r) * mix(0.35, 1.0, calm);
     float spread = 0.42 * u_galaxyGas_width;
     float clouds = exp(spread * cloud - 0.5 * spread * spread);
     float threads = mix(0.45, wide.g + 0.9 * near.g, calm);
-    // Seen from above it is some 3.5 deep toward the middle and 1 at the Sun (Popescu and others 2011)
+    // Dust depth from above: some 3.5 toward the middle, 1 at the Sun (Popescu and others 2011)
     float gas = 5.4 * disc * (0.42 + 1.8 * pressed * lane) * (0.22 * clouds + 2.6 * u_galaxyGas_width * threads * threads * mix(1.0, clouds, 0.5));
 
-    // The bar drags its gas into two lanes along its leading sides, that end in a ring round the middle
+    // The bar's two dust lanes along its leading sides, ending in a ring round the middle
     float barLane = 0.0;
     if (u_galaxyShape_bar > 0.0) {
       float way = sign(p.x) * p.y;
@@ -430,23 +424,23 @@ ${HASH_GLSL}
       barLane *= min(u_galaxyShape_bar, 2.0) * (0.25 * clouds + 1.5 * threads) * 2.0;
     }
 
-    // The young stars go with the gas behind the crest, with a few between the arms where its clouds gather
+    // Young stars: behind the crest with the gas, a few between the arms where its clouds gather
     float made = making(r) * mix(0.03, 1.0, sweep);
     float gathered = exp(0.62 * wide.r + 0.20 * near.r - 0.22);
     float young = made * (0.10 + 0.14 * clamp(wide.r + 0.2, 0.0, 3.0) + 1.75 * strong * lit) * gathered;
-    // Its gas is lit in heaps with gaps between them, half of it at the crest, half all along the arm
+    // Lit gas comes in heaps with gaps, half at the crest, half all along the arm
     float heaps = 2.4 * smoothstep(0.1, 1.5, 0.7 * near.r + 0.8 * near.a);
     float birth = strong * (0.5 * ridge + 0.45 * lit) * gathered * heaps;
-    // The sheet waves by itself, and past 6 kiloparsecs bends up on one side and down on the other, as the Milky Way's
+    // The sheet's own ripples, and past 6 kiloparsecs the Milky Way's warp: up on one side, down on the other
     float bends = ragged * min(u_galaxyWave_strength, 1.0) * 0.010 * pow(max(r - 6.0, 0.0), 1.3) * sin(round - 0.6);
     over = vec4(gas + barLane, young, birth, 0.062 * (0.95 * wide.b + 0.35 * near.b) + bends);
   }
 `
 
-// The dust between the galaxy's middle and a place, in the green: a ray from the middle climbs evenly, so it is known by the way round
-// it takes and its slope, and the depth up to a ring is the sum of the rings' before it. Each texel adds them up for
-// sixteen slopes at once, the disc's thickness 1 (a disc "thick" times as high holds a ray's depth at a slope "thick"
-// times as low). The middle's own stars, 45 parsecs, hold no dust before them
+// Dust depth, in the green, from the galaxy's middle to a place. A ray from the middle climbs evenly, so its azimuth
+// and slope name it, and the depth to a ring is the sum of the rings' before it. A texel sums sixteen slopes at once,
+// for disc thickness 1 (one "thick" times as high has a ray's depth at slope / thick). The sum starts at SOURCE, the
+// middle's own stars (45 parsecs): no dust before them
 export const galaxyShadeFragmentShaderSource = `${HEAD}
 ${FRAME_GLSL}
 ${SHADE_GLSL}
@@ -459,8 +453,8 @@ ${SHADE_GLSL}
   const int ROWS = ${GALAXY_SHADE_HEIGHT};
   const float SOURCE = 0.045;
 
-  // The density of a sech^2 layer of height "h" at four heights: a ring climbs a twentieth of the height it stands at, so
-  // its middle stands for it
+  // Density of a sech^2 layer of height "h" at four heights. A ring's midpoint stands for it: a ray climbs a twentieth
+  // of its height across one
   vec4 layers (vec4 z, float h) {
     vec4 up = exp(clamp(abs(z) / h, 0.0, 20.0));
     vec4 both = up + 1.0 / up;
@@ -501,7 +495,7 @@ ${SHADE_GLSL}
   }
 `
 
-// The share of a sech^2 layer of height "h" between two heights, over the way between them: its mean density there
+// Mean density of a sech^2 layer of height "h" between heights "from" and "to"
 const LAYER_GLSL = `  float layer (float from, float to, float h) {
     float across = to - from;
     if (abs(across) < 0.02 * h) {
@@ -519,7 +513,7 @@ ${SHADE_GLSL}
   uniform sampler2DArray u_galaxyTiles;
   uniform sampler2DArray u_galaxyShade;
 ${HASH_GLSL}
-  // The light that reaches the camera, and the share of the light behind the galaxy its dust lets by, in the green
+  // rgb: light reaching the camera; a: the share of the light behind the galaxy its dust lets by, in the green
   out vec4 light;
 
   const int STEPS_MOST = 192;
@@ -527,24 +521,24 @@ ${HASH_GLSL}
   // dust's light past it, so no line shows where it ends
   const float FOLD = 0.10;
   const float SLAB = 1.60;
-  // Steps on either side of that slab, and how many more where the ray runs along it
+  // Steps each side of the slab; more where the ray runs along it
   const float OUTSIDE_LEAST = 4.0;
   const float OUTSIDE_MORE = 8.0;
-  // The longest way a step takes along the disc, and by how much of the way from the camera a step may be longer than none
+  // A step's longest way along the disc (ALONG); it may be LEAST plus GROWS times its distance from the camera
   const float ALONG = 0.65;
   const float GROWS = 0.16;
   const float LEAST = 0.02;
-  // The light of hydrogen against its new stars'; how far the grain of the stars swings
+  // Hydrogen's light against its new stars'; the swing of the stars' grain
   const float GLOWS = 2.0;
   const float GRAIN = 0.5;
-  // The halo's stars' own, against its light, and the width of a pixel, kiloparsecs, past which they run together
+  // The halo's grain against its light; the pixel width, kiloparsecs, past which its stars run together
   const float HALO_GRAIN = 0.8;
   const float STAR_APART = 0.009;
   // The depth across the disc past which more dust stands behind the same clouds
   const float CLOUDS = 2.3;
-  // The depth of dust, or the young stars' light, under which a step's gas is not read finer
+  // Dust depth, or young stars' light, under which a step's gas is not read finer
   const float SEEN = 0.004;
-  // How far the threads seen from the side stand out: the power their density is taken to
+  // The power the side-view threads' density is raised to
   const float STANDS = 0.8;
 
 ${LAYER_GLSL}
@@ -554,7 +548,7 @@ ${LAYER_GLSL}
     return sign(x) * sqrt(1.0 - exp(-xx * (1.2732395 + a) / (1.0 + a)));
   }
 
-  // The gas over a place "wide" kiloparsecs across, a third at the least, as the dust thrown off it stands high
+  // The gas averaged over "wide" kiloparsecs, a third at least: the dust thrown off it stands high
   float overWide (vec2 p, float wide) {
     float r = length(p);
     float texels = ${number(GALAXY_MAP_WIDTH)} / TAU * max(wide, 0.33) / (r + 0.33);
@@ -564,7 +558,7 @@ ${LAYER_GLSL}
   vec4 overAt (vec2 p, vec2 way, float wide, float deep) {
     float r2 = dot(p, p) + 1e-6;
     float r = sqrt(r2);
-    // The strip of the plane the pixel takes in over the step, as the map's own: the card reads along it, and takes a
+    // The pixel's footprint on the plane over the step, in map coordinates: anisotropic filtering reads along it, at a
     // coarser level where it is longer than its reads reach
     vec2 along = way * max(deep, wide);
     vec2 aside = vec2(-way.y, way.x) * wide;
@@ -578,41 +572,41 @@ ${LAYER_GLSL}
     return textureGrad(u_galaxyMap, vec3(at, 0.0), a, b);
   }
 
-  // The third tile's kiloparsecs along the plane and across an upright one; how long its gas lasts, how old it is seen
-  // first, millions of years
+  // The third tile's size, kiloparsecs, on the plane and on an upright sheet; its gas's life and first-seen age,
+  // millions of years
   const float FINE = 6.0;
   const vec2 STANDING = vec2(3.6, 4.2);
   const float FINE_LIFE = 26.0;
   const float FINE_YOUNG = 6.0;
-  // How long a knot glows, as its hottest stars do; the lanes: how far apart they lie, in e-folds of the radius, how far
-  // the gas's swells bend them, how much of the web they gather
+  // A knot glows as long as its hottest stars. Lanes: their spacing in e-folds of the radius, how far the gas's swells
+  // bend them, how much of the web they gather
   const float KNOT_LIFE = 14.0;
   const float LANES = 0.24;
   const float BENT = 0.85;
   const float BENDS = 2.0;
   const float LANED = 0.85;
 
-  // The gas finer than the map holds, over a place of the disc: the dust's web, the hydrogen's knots, the young stars'
-  // patches, each against its mean. "a" and "b" are the ways across the disc the pixel takes in.
-  // - The lanes run with the wave: long ridges along the arms' own spirals, closer toward the middle, where they wind in.
-  // - Feathers leave them across the arm, every kiloparsec or so, the farther out the wider apart.
-  // - The web lies on both, carried as the map's gas is (carried): sheared by the disc's turn, two generations at once.
-  //   Where the wave has gathered no gas, between the arms, it is all but even; within a kiloparsec or two of the middle two or
-  //   three soft bands wind in and nothing finer.
-  // - The knots stand where the wave has just lit them, too short a time for the disc to shear them
-  // "low" is how far a ray takes in a stretch of the plane and not a point of it: a lane and a feather are no narrower than that.
-  // "combed" is how far it presses the plane's finest into straight fibres: the web and the knots go over to their mean there,
-  // and the clouds of the upright sheets, as tall as they are wide, stand in it for them; the lanes and feathers stay
+  // Gas finer than the map, over a place of the disc: dust, hydrogen's knots, young stars' patches, each against its
+  // mean. "a", "b": the pixel's footprint on the disc.
+  // - Lanes run with the wave: long ridges along the arms' own spirals, closer toward the middle, where they wind in.
+  // - Feathers leave them across the arm, every kiloparsec or so, wider apart farther out.
+  // - The web lies on both, carried as the map's gas is (carried): sheared, two generations at once. All but even
+  //   between the arms, where the wave has gathered no gas; within a kiloparsec or two of the middle two or three soft
+  //   bands wind in and nothing finer.
+  // - Knots stand where the wave has just lit them, too briefly for the disc to shear them.
+  // - "low": how far a ray takes in a stretch of the plane and not a point: a lane and a feather are no narrower than
+  //   that.
+  // - "combed": how far it presses the plane's finest into straight fibres: web and knots go to their mean, the upright
+  //   sheets' clouds (as tall as wide) stand in for them; lanes and feathers stay.
   vec3 fineOver (vec2 p, vec2 a, vec2 b, vec4 over, vec4 even, float low, float combed) {
     float r2 = max(dot(p, p), 1e-4);
     float r = sqrt(r2);
-    // How far across the lanes a place stands, the lanes a whole number to a turn; the gas's own swells, as wide against the
-    // radius everywhere, bend and break them, so they join and part. A lane is a ridge, faded into its mean where the pixel
-    // is wider than it
+    // Phase across the lanes, a whole number to a turn; the gas's swells, as wide against the radius everywhere, bend
+    // and break them, so they join and part. A lane is a ridge, faded into its mean under a wider pixel
     float wind = max(u_galaxyWave_wind, 0.2);
     float count = max(floor(TAU / (LANES * wind) + 0.5), 1.0);
     vec2 round_ = vec2(atan(p.y, p.x), log(r));
-    // A low ray evens them over all it runs along, or they would tear the lanes into hairs
+    // A low ray evens the swells over all it runs along, or they tear the lanes into hairs
     float evened = mix(sqrt(length(a) * length(b)), length(a), low) / r;
     vec4 bends = textureLod(u_galaxyTiles, vec3(round_ * (BENDS / TAU) + 0.23, 1.0), log2(max(evened * (BENDS / TAU * ${number(GALAXY_TILE)}), 1.0)));
     float winds = round_.x + wind * round_.y;
@@ -633,7 +627,7 @@ ${LAYER_GLSL}
     float held = over.r * exp(r / 6.2);
     float dense = smoothstep(0.8, 3.4, held);
     float lanes = LANED * shown * min(u_galaxyWave_strength, 1.0) * mix(0.4, 1.0, dense);
-    // A feather is a ridge too, along a spiral far more open than the arms'
+    // Feathers: ridges along spirals far more open than the arms'
     const float FEATHERS = 26.0;
     const float OPEN = 0.9;
     vec4 stirs = textureLod(u_galaxyTiles, vec3(round_ * (5.0 / TAU) + 0.61, 1.0), log2(max(evened * (5.0 / TAU * ${number(GALAXY_TILE)}), 1.0)));
@@ -678,9 +672,9 @@ ${LAYER_GLSL}
     return vec3(mix(bands, dust, smoothstep(0.9, 2.0, r)), mix(lit / even.g, 1.0, 0.6 * combed), mix(1.0, spurs.y, mix(0.35, 1.0, dense) * (1.0 - 0.4 * combed)));
   }
 
-  // The same gas seen from the side stands on upright sheets three kiloparsecs apart, read where the ray goes through each
-  // and let in from one to the next, so a thread keeps its edge and is not lost among a dozen behind it. "eye" and "way"
-  // have the axis across the sheets first
+  // The same gas seen from the side, on upright sheets three kiloparsecs apart, read where the ray goes through each
+  // and blended from one to the next: a thread keeps its edge, not lost among a dozen behind it. "eye", "way": the axis
+  // across the sheets first
   vec3 standing (vec3 eye, vec3 way, float at, float pixel, uint salt) {
     const float APART = 3.0;
     float s = at / APART;
@@ -707,19 +701,19 @@ ${LAYER_GLSL}
     return sum;
   }
 
-  // The grain of the stars too many to be drawn one by one, over a place of the plane it is seen on: at any distance the
-  // brightest stand out by themselves, so the tile is read at the scale a texel is a pixel at across "b", two scales at once, and evened along "a"
+  // Grain of the stars too many to draw, at a place of the plane it is seen on. At any distance the brightest stand out
+  // by themselves, so the tile is read where a texel spans a pixel across "b" (two scales at once) and evened along "a"
   vec3 grain (vec2 p, vec2 a, vec2 b) {
     float scale = log2(max(length(b), 1e-5) * ${number(GALAXY_TILE)});
     float under = floor(scale);
     float to = exp2(-under);
     float near = textureGrad(u_galaxyTiles, vec3(p * to, 2.0), a * to, b * to).a;
     float far = textureGrad(u_galaxyTiles, vec3(p * 0.5 * to + 0.31, 2.0), a * 0.5 * to, b * 0.5 * to).a;
-    // Some of them red, some blue: the two scales' stars stand for the two
+    // The two scales' difference tints some stars red, some blue
     return max(mix(near, far, scale - under) + (near - far) * vec3(0.13, 0.0, -0.13), 0.0);
   }
 
-  // The dust between the middle and a place, in the green, off the shade
+  // Dust depth from the middle to "at", in the green, off the shade
   float shaded (vec3 at) {
     float r = max(length(at.xy), 1e-4);
     float slope = at.z / (r * u_galaxyBody_thick);
@@ -731,7 +725,7 @@ ${LAYER_GLSL}
     vec4 high = in4 > 2.5 ? textureLod(u_galaxyShade, where + vec3(0.0, 0.0, 1.0), 0.0).rrrr : low.gbaa;
     vec4 pick = 1.0 - min(abs(in4 - vec4(0.0, 1.0, 2.0, 3.0)), 1.0);
     float climbs = slope * u_galaxyBody_thick;
-    // Off the plane the depth falls as one over the slope, so between two slopes its logarithm runs straight
+    // Off the plane depth goes as 1 / slope: its logarithm is linear between two slopes
     vec2 met = log(max(vec2(dot(low, pick), dot(high, pick)), 1e-6));
     return exp(mix(met.x, met.y, k - under)) * sqrt(1.0 + climbs * climbs) / u_galaxyBody_thick * u_galaxyLight_dust;
   }
@@ -748,14 +742,14 @@ ${LAYER_GLSL}
       + u_galaxyDown_to * ((px.y - u_galaxyDown_middleY) / u_galaxyEye_focal) + u_galaxyAhead_to;
     float size = 1.0 / length(way);
     way *= size;
-    // A pixel's width, a length for each of the way to it
+    // A pixel's width per unit of distance
     float pixel = size / (u_galaxyEye_focal * u_galaxyZoom_zoom);
-    // A ray that runs along the plane climbs by a part of a pixel at the least: by more, a long lens shows it as a seam
+    // A ray along the plane climbs at least a part of a pixel: more would show as a seam under a long lens
     float climbs = min(0.0006, 0.25 * pixel);
     if (abs(way.z) < climbs) way.z = way.z < 0.0 ? -climbs : climbs;
     vec3 eye = u_galaxyEye_at;
 
-    // The stretch of the ray through the galaxy's bounds, a drum
+    // Clip to the galaxy's bounding drum
     const float TOP = 7.0;
     float wayAcross = max(dot(way.xy, way.xy), 1e-9);
     float b = dot(eye.xy, way.xy);
@@ -770,9 +764,9 @@ ${LAYER_GLSL}
     float to = min((-b + root) / wayAcross, faceOut);
     if (to <= from) return;
 
-    // The old stars of the middle as Gaussians of their own lengths, breadths and heights (a multi-Gaussian expansion,
-    // Emsellem, Monnet and Bacon 1994), each one's light over any stretch of the ray exact: the middle itself, the
-    // bulge in two and the bar; the bar's long thin part, the halo in three, each twice as wide as the last
+    // Old stars of the middle as a multi-Gaussian expansion (Emsellem, Monnet and Bacon 1994), each one's light over
+    // any stretch of the ray exact. A: the middle itself, the bulge in two, the bar. B: the bar's long thin part, the
+    // halo in three, each twice as wide as the last
     float stretch = u_galaxyShape_barLength;
     vec4 longA = 1.0 / vec4(0.045, 0.24, 0.62, 1.45 * stretch);
     vec4 wideA = 1.0 / vec4(0.045, 0.22, 0.50, 0.56);
@@ -795,9 +789,9 @@ ${LAYER_GLSL}
     vec4 rateB = sqrt(0.5 * qa);
     vec4 gainB = massB * exp(-0.5 * max(qc - qb * middleB, 0.0)) * 0.8862269 / rateB;
 
-    // The gas and the young stars lie within a slab: a step in it is a share of the height it starts from, so they stand
-    // thick where the ray crosses the plane, no longer along the disc than ALONG and near the camera a share of the way
-    // from it. Above and below stand the old stars alone, whose light a few steps hold
+    // Gas and young stars lie within a slab. A step there is a share of the height it starts from, so steps crowd where
+    // the ray crosses the plane; no longer along the disc than ALONG, and near the camera a share of the way from it.
+    // Outside stand the old stars alone: a few steps hold their light
     float slab = SLAB * u_galaxyBody_thick;
     float slabIn = clamp((-sign(way.z) * slab - eye.z) / way.z, from, to);
     float slabOut = clamp((sign(way.z) * slab - eye.z) / way.z, from, to);
@@ -806,10 +800,10 @@ ${LAYER_GLSL}
     float outside = OUTSIDE_LEAST + floor(OUTSIDE_MORE * (1.0 - smoothstep(0.12, 0.36, abs(way.z))));
     if (slabOut <= slabIn) outside *= 2.0;
     float nearest = clamp(-b / wayAcross, from, to);
-    // How far the ray runs along the layer and not across it, none of it to 72 degrees off the pole; how much of the finest gas it
-    // sees on the upright sheets, over the plane's own arms and lanes; and, within some two degrees of the edge, how much of them
-    // too, where no arm can be told from another. The whole of a galaxy seen from afar goes over at once: ray by ray its far half
-    // would before its near one
+    // apart: how far the ray runs along the layer, none of it to 72 degrees off the pole. combed: how much of the
+    // finest gas it sees on the upright sheets, over the plane's own arms and lanes. upright: within some two degrees
+    // of edge on, how much of those too, where no arm can be told from another. A galaxy seen from afar goes over at
+    // once: ray by ray its far half would before its near one
     float away = length(eye);
     float slant = mix(abs(way.z), abs(eye.z) / max(away, 1e-4), smoothstep(20.0, 50.0, away));
     float apart = smoothstep(0.30, 0.15, abs(way.z));
@@ -822,28 +816,28 @@ ${LAYER_GLSL}
     float after = 0.0;
     vec2 wayFlat = way.xy / sqrt(wayAcross);
 
-    // The gas, the map's and the finer, is read once a ray, where it goes through the plane. A low ray runs long in the layer: the map
-    // is read at each of its steps then, and the finer gas evened along it over the layer's height, so the arms and the lanes are
-    // the plane's own at every angle, pressed together
+    // Gas, map and finer, is read once a ray, where it goes through the plane. A low ray runs long in the layer: then
+    // the map is read at each step and the finer gas evened along the ray over the layer's height, so arms and lanes
+    // are the plane's own at every angle, pressed together
     vec4 even = max(texelFetch(u_galaxyTiles, ivec3(0, 0, 2), ${Math.log2(GALAXY_TILE)}), 1e-4);
     float ahead = -eye.z / way.z;
     float meets = clamp(ahead, from, to);
     vec3 fine = vec3(1.0);
     vec2 crossing = eye.xy + meets * way.xy;
     vec4 over = vec4(0.0);
-    // From within the layer every ray meets the plane at the camera, at one thread and one place of the map: there the finer gas
-    // is its mean, and the map is read along the ray at any angle
+    // From inside the layer every ray meets the plane at the camera, at one thread and one place of the map: the finer
+    // gas is then its mean, and the map is read along the ray at any angle
     float seen = smoothstep(0.0, high, ahead);
     float stepped = max(apart, 1.0 - seen);
     if (upright < 1.0 && dot(crossing, crossing) < 400.0) {
-      // From close by the layer is many pixels high: there the gas is evened over some of them alone, until the slant combs it
+      // Close by, the layer is many pixels high: the gas is evened over only some of them until the slant combs it
       float along = (pixel * meets + apart * mix(min(high, 8.0 * pixel * meets), high, combed)) / abs(way.z);
       over = overAt(crossing, wayFlat, pixel * meets, along);
       fine = mix(vec3(1.0), fineOver(crossing, wayFlat * along, vec2(-wayFlat.y, wayFlat.x) * pixel * meets, over, even, apart, combed), seen);
     }
 
     vec3 DIMS = dimming();
-    // The young stars' light that reaches the camera, and the halo's and the bulge's outskirts'
+    // blues: young stars' light reaching the camera; olds: the halo's and bulge's outskirts'
     float blues = 0.0;
     float olds = 0.0;
     vec3 through = vec3(1.0);
@@ -883,9 +877,9 @@ ${LAYER_GLSL}
       float r = length(at.xy);
       float cut = 1.0 / (1.0 + exp((r - 17.0) / 1.6));
       float thick = u_galaxyBody_thick;
-      // The old disc, bluer as it goes out
+      // The old disc, bluer outward
       float thickDisc = exp(-r / 3.3) * cut * THICK * layer(z0, z1, THICK_HEIGHT * thick) * deep;
-      // Seen low over the plane, the stars of the thick disc stand in the halo's place
+      // Low over the plane the thick disc's stars stand in the halo's place
       olds += through.g * apart * thickDisc * 1.35;
       float oldDisc = thickDisc + exp(-r / 3.3) * cut * ((1.0 - THIN) * layer(z0, z1, OLD_HEIGHT * thick) + THIN * layer(z0, z1, THIN_HEIGHT * thick)) * deep;
       vec3 oldLight = mix(u_galaxyOld_colour, vec3(0.84, 0.89, 1.06), smoothstep(2.0, 9.0, r));
@@ -896,11 +890,10 @@ ${LAYER_GLSL}
         float sheet = over.a * thick;
         float bright = layer(z0 - sheet, z1 - sheet, YOUNG_SHEET * thick) * deep;
         vec3 stood = vec3(1.0);
-        // Neither is read where a step holds too little of the gas to show it
         float lofted = THROWN * layer(z0, z1, THROWN_HEIGHT * thick) * deep;
         if (combed > 0.0 && lofted * over.r + bright * over.g > SEEN) stood = raised(eye, way, at, pixel) / even.rgb;
-        // Over the arms its clouds only break the plane's gas up; at the edge they are all there is of it. The higher over the plane
-        // the fewer they are and the wider
+        // Over the arms the sheets' clouds only break up the plane's gas; edge on they are all of it. Higher over the
+        // plane the clouds are fewer and wider
         vec3 broken = mix(vec3(1.0), pow(stood, vec3(0.5, 0.6, 0.4)) * vec3(1.08, 0.9, 1.04), combed);
         stood = pow(stood, vec3(STANDS * (1.0 + 0.35 * smoothstep(0.12, 0.7, abs(at.z))), 0.6, 1.4)) * vec3(1.0, 0.3, 0.6);
         vec3 here = mix(fine * broken, stood, upright);
@@ -911,35 +904,34 @@ ${LAYER_GLSL}
         blues += through.g * youngs;
         // Hydrogen round its new stars, which shines by the square of its density
         gives += mix(u_galaxyHydrogen_colour, vec3(0.94, 0.92, 1.0), 0.85 * here.g / (here.g + 7.0)) * (over.b * making(r) * here.g * GLOWS * bright * u_galaxyLight_hydrogen * u_galaxyLight_young);
-        // A column's dust is clouds with gaps between them, finer than the picture: however thick, it lets by what the gaps do
+        // A column's dust is clouds with gaps finer than the picture: however thick, it lets by what the gaps do
         float column = CLOUDS * (1.0 - exp(-over.r * here.r / CLOUDS));
         float above = lofted > SEEN ? overWide(at.xy, 0.8 * deep * sqrt(wayAcross)) : 0.0;
-        // The dust blown off stands far over the place where the ray goes through the plane, whose lanes are not its own
+        // Blown-off dust stands far above where the ray crosses the plane: that spot's lanes are not its own
         float blown = CLOUDS * (1.0 - exp(-above * mix(here.r, broken.r, apart) / CLOUDS));
         float thrown = lofted * mix(blown, above * stood.r, upright);
         float depth = u_galaxyLight_dust * (column * (1.0 - THROWN) * layer(z0 - sheet, z1 - sheet, DUST_SHEET * thick) * deep + thrown);
         dims = depth * DIMS;
-        // The disc's light its dust turns to the camera, forward the most (Henyey and Greenstein 1941): it comes from the
-        // middle, where most of it is given
+        // Scattering, mostly forward (Henyey and Greenstein 1941); the disc's light is taken to come from the middle,
+        // where most of it is given
         float g = u_galaxyGas_forward;
         float turns = -dot(at, way) / max(length(at), 0.05);
         float sends = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * turns, 1.5);
         gives += (oldLight * exp(-r / 3.3) + u_galaxyYoung_colour * (0.30 * exp(-r / 4.4))) * dims * (u_galaxyGas_scatter * 0.16 * sends);
-        // The middle itself lights the dust too, the less the farther, by the square of the way: its Gaussian's whole
-        // light over the sphere it has spread to
+        // The middle lights the dust too: its Gaussian's whole light over the sphere it has spread to (inverse square)
         float away2 = dot(at, at);
         float middle = u_galaxyLight_core * 0.0012 * u_galaxyGas_scatter * sends / (away2 + 0.01);
-        // Either is dimmed by the dust it has come through (the shade), read where it would show at all
+        // Both are dimmed by the dust on their way (the shade), read only where they would show
         float met = middle > 0.0004 || u_galaxyFront_strength > 0.0 ? shaded(at) : 0.0;
         if (middle > 0.0004) gives += u_galaxyOld_colour * dims * exp(-met * DIMS) * middle;
         if (u_galaxyFront_strength > 0.0) {
-          // The light front: what its light has reached throws some of it to the camera, seen as late as that light
-          // is longer on its way than the middle's
+          // Light front: what its light has reached throws some to the camera, as late as that path is longer than the
+          // middle's
           float away = sqrt(away2);
           float late = u_galaxyFront_delay * (0.5 * (t0 + t1) - length(eye));
           float since = u_galaxyFront_reach - away - late;
-          // It thins out by the square of the way it has gone, 1 at four kiloparsecs, and the gas it lights shines by the
-          // square of its density: "clump" is that against the disc's own there
+          // Inverse square of the way gone, 1 at four kiloparsecs; the gas it lights shines as density squared: "clump"
+          // is that against the disc's own there
           float clump = min(over.r * here.r / (0.68 * exp(-r / 6.2) + 0.01), 4.0);
           gives += u_galaxyFlash_colour * (u_galaxyFront_strength * depth * clump * 16.0 / (away2 + 0.25)
             * smoothstep(-0.25, 0.25, since) * exp(-max(since, 0.0) / u_galaxyFront_depth - met * u_galaxyFlash_dim));
@@ -953,22 +945,22 @@ ${LAYER_GLSL}
       t0 = t1;
       z0 = z1;
     }
-    // The grain of its stars: on the plane the young ones', the old disc's too even to show much of theirs. The halo's stands on the
-    // plane through the middle that faces the camera, a share of the halo's own light in its own colour at every angle
+    // Stars' grain: on the plane the young ones' (the old disc's is too even to show much). The halo's stands on the
+    // plane through the middle that faces the camera, a share of its own light in its own colour at every angle
     float grainy = GRAIN * sqrt(min(u_galaxyBody_starLight, 4.0)) * min(u_galaxyBody_stars, 1.0);
     if (grainy > 0.0) {
       vec3 sand = vec3(0.0);
-      // None where the ray goes through the plane past the disc, the halo alone giving its light there, or does not meet it, nor on
-      // a low ray that meets it by the camera, where one point of the tile would be drawn out into a stripe
+      // No grain where the ray crosses the plane past the disc (the halo alone lights there) or never, nor on a low ray
+      // that crosses by the camera: one tile point would stretch into a stripe
       float onto = (1.0 - upright) * smoothstep(360.0, 200.0, dot(crossing, crossing));
       onto *= ahead > 0.0 ? mix(1.0, smoothstep(0.1, 0.4, ahead), apart) : 0.0;
       if (onto > 0.0) {
-        // A star of the tile is some two and a half pixels across, and a slanting ray presses it flat: the tile is evened along the
-        // ray by as much as leaves it round, its swing kept up to a slant of four
+        // A tile's star is some two and a half pixels across and a slanting ray flattens it: the tile is evened along
+        // the ray until round, its swing kept up to a slant of four
         float slants = 1.0 / abs(way.z);
-        // Lower it would be evened away: there the tile is drawn out along the ray by powers of two, two at once. It turns with the
-        // ray round the middle, so a pixel takes in as much of it across as it would at the middle's distance, and lies askew where
-        // the ray goes past the middle and not toward it: there the first way stays
+        // Lower it would be evened away: there the tile is drawn out along the ray by powers of two, two at once. It
+        // turns with the ray round the middle, so a pixel takes in as much across as at the middle's distance, but lies
+        // askew where the ray passes the middle by: there the first way stays
         vec2 lies = vec2(dot(crossing, vec2(-wayFlat.y, wayFlat.x)), dot(crossing, wayFlat));
         float across = max(abs(dot(eye.xy, wayFlat)), 0.25 * meets);
         float drawn = apart * smoothstep(0.25, 0.5, across / meets) * smoothstep(1.0, 0.4, abs(lies.x) / (meets * slants));
@@ -987,20 +979,20 @@ ${LAYER_GLSL}
         sand = onto * (points / even.a - 1.0) * (u_galaxyYoung_colour * blues + (0.04 + 0.14 * smoothstep(2.0, 6.0, length(crossing))) * sum);
       }
       float middle = -dot(eye, way);
-      // From within the halo or close by it its stars stand all round, on no plane: there it shows none. The more of them a pixel
-      // holds, the evener they are, as the root of their number
+      // Within or close by the halo its stars stand all round, on no plane: no grain there. The more a pixel holds, the
+      // evener they are, as the root of their number
       float far = smoothstep(12.0, 30.0, middle) * min(STAR_APART / max(middle * pixel, 1e-6), 1.0);
       if (far > 0.0) {
         vec3 side = eye + middle * way;
-        // Off another place of the tile than the disc's, or each star would stand twice, a few pixels apart
+        // Read at another place of the tile than the disc's, or each star shows twice, a few pixels apart
         vec2 faces = vec2(dot(side, u_galaxyRight_to), dot(side, u_galaxyDown_to)) + vec2(5.17, 2.63);
         sand += far * HALO_GRAIN * (grain(faces, vec2(middle * pixel, 0.0), vec2(0.0, middle * pixel)).g / even.a - 1.0) * olds * u_galaxyOld_colour;
-        // Of the disc seen from the side the ray meets its stars at every distance: they stand on that plane too
+        // Edge on, the ray meets the disc's stars at every distance: they stand on that plane too
         if (upright > 0.0) sand += upright * far * (grain(faces, vec2(middle * pixel, 0.0), vec2(0.0, middle * pixel)) / even.a - 1.0) * (u_galaxyYoung_colour * blues + 0.74 * max(sum - olds * u_galaxyOld_colour, 0.0));
       }
       sum = max(sum + sand * grainy, 0.0);
     }
-    // No brighter than half floats hold with the stars' light over it, its colour kept: Core at its end is
+    // Half floats' limit, with room for the stars' light over it, colour kept: Core at its end exceeds it
     light = vec4(sum * min(1.0, 60000.0 / max(max(sum.r, sum.g), max(sum.b, 1.0))), through.g);
   }
 `
@@ -1013,10 +1005,10 @@ ${HASH_GLSL}
   uniform float u_pixelRatio;
   out vec2 v_at;
   flat out vec3 v_light;
-  // Where in the gas's pattern a cloud of hydrogen is cut from; below 0 a point of light
+  // Where in the gas's pattern a hydrogen cloud is cut from; x < 0: a point of light
   flat out vec3 v_cloud;
 
-  // A young star's colour, its own: most from deep blue to white, one in ten a red supergiant
+  // A young star's own colour: one in ten a red supergiant, the rest deep blue to white
   vec3 starry (float own) {
     return own > 0.9 ? vec3(1.25, 0.72, 0.42) : u_galaxyYoung_colour * mix(vec3(0.92, 0.98, 1.06), vec3(1.2, 1.1, 0.92), own * own * 1.2);
   }
@@ -1030,8 +1022,8 @@ ${HASH_GLSL}
   }
 
   void main () {
-    // The lights come by families of 32: a cluster's glow, two clouds of hydrogen, 16 stars of the cluster, 6 blue
-    // giants of the field and 7 red ones of the old stars
+    // Lights in families of 32, in order: a cluster's glow, two hydrogen clouds, 16 stars of the cluster, 6 blue giants
+    // of the field, 7 red old stars
     int light = gl_VertexID >> 2;
     int one = light & 31;
     uint family = uint(light >> 5);
@@ -1053,7 +1045,7 @@ ${HASH_GLSL}
     float glows = 0.0;
     float width = 0.0;
     vec4 over;
-    // How much of the dust before it a cluster stands behind, against the mean, seen from the side
+    // Dust before a cluster seen from the side, against the mean
     float veil = 1.0;
     if (one < 19 && one != 2) {
       vec3 g = draw3(uvec3(family, 11u, seed));
@@ -1080,7 +1072,7 @@ ${HASH_GLSL}
         width = 1.4 * spread;
         colour = u_galaxyYoung_colour;
       } else if (one == 1) {
-        // The hydrogen its hottest stars light, beside it where the gas still is
+        // Hydrogen its hottest stars light, beside it where the gas still is
         middle += spread * vec2(bell(a.x, a.y), bell(b.x, b.y));
         over = overAt(middle, 1.0);
         glows = 0.60 * smoothstep(0.10, 0.9, over.b) * min(power, 2.5) * u_galaxyLight_hydrogen;
@@ -1117,7 +1109,7 @@ ${HASH_GLSL}
       if (r > 20.0) return;
       vec2 middle = turned(vec2(r, 0.0), TAU * a.z + drifting(r) * u_galaxyWave_clock);
       over = overAt(middle, blue ? 1.0 : 2.0);
-      // Cut a thousandth short of the layer's end, where the last of them leave no edge
+      // Cut a thousandth short of the layer's end, so the last stars leave no edge
       float tall = atanh(clamp(1.998 * b.x - 0.999, -0.999, 0.999));
       if (blue) {
         float made = over.g / (making(r) * mix(0.03, 1.0, smoothstep(1.9, 4.5, r)) + 1e-4) * 0.45;
@@ -1140,8 +1132,8 @@ ${HASH_GLSL}
     vec2 px = vec2(dot(off, u_galaxyRight_to), dot(off, u_galaxyDown_to)) * (u_galaxyEye_focal / ahead) + vec2(u_galaxyRight_middleX, u_galaxyDown_middleY);
     px = u_galaxyZoom_centre + (px - u_galaxyZoom_centre) * u_galaxyZoom_zoom;
 
-    // The dust between it and the camera: the column where its light goes through the sheet, which for a star high over the
-    // plane seen from low over it is far from its own place; of the sheet it stands in, the part on the camera's side
+    // Dust to the camera: the column read where the light crosses the sheet (for a high star seen from low, far from
+    // its own place); of the sheet it stands in, only the camera's side
     float slope = off.z / sqrt(far2);
     float height = at.z - over.a * thick;
     float side = 0.5 * (1.0 + (slope < 0.0 ? -1.0 : 1.0) * tanh(height / (DUST_SHEET * thick)));
@@ -1151,8 +1143,8 @@ ${HASH_GLSL}
     float depth = column * u_galaxyLight_dust * min(side / max(abs(slope), 0.03), 12.0) * mix(veil, 1.0, smoothstep(0.07, 0.3, abs(slope)));
     colour *= exp(-depth * dimming());
 
-    // A star's light is spread over a point of the lens's own width, never less than a pixel's; a wide light keeps its
-    // brightness, and past that point its light
+    // A star spreads over the lens's point, never under a pixel; a wide light keeps its brightness, and under the
+    // point's width its total light
     float focal = u_galaxyEye_focal * u_galaxyZoom_zoom;
     float point = max(0.55 * u_pixelRatio, 0.55);
     float wide2 = width * width * focal * focal / far2;
@@ -1183,8 +1175,8 @@ export const galaxyStarFragmentShaderSource = `${HEAD}
     float away = dot(v_at, v_at);
     float shape = exp(-0.5 * away);
     if (v_cloud.x >= 0.0) {
-      // A cloud of hydrogen shines by the square of its density: seen wide enough, the web of the gas's own pattern, bright
-      // knots and arcs that thin out into nothing
+      // Hydrogen shines as density squared: a cloud seen wide enough shows the gas's web, bright knots and arcs
+      // thinning to nothing
       vec2 at = v_cloud.xy + v_at * 0.021;
       vec4 gas = texture(u_galaxyTiles, vec3(at, 2.0));
       vec2 bend = texture(u_galaxyTiles, vec3(v_cloud.yx + v_at * 0.009, 1.0)).rb;
@@ -1207,12 +1199,12 @@ ${declareRows({ galaxyCurve: GALAXY_ROWS.galaxyCurve, galaxyBody: GALAXY_ROWS.ga
   void main () {
     ivec2 texel = ivec2(gl_FragCoord.xy);
     vec4 light = min(texelFetch(u_galaxyRays, ivec3(texel, 0), 0), 65504.0);
-    // A galaxy's middle is ten thousand times as bright as its edge: a picture of one takes the arc sine of its light
-    // (Lupton and others 2004), the colours kept but in the brightest, which fill a plate in every band and go white
+    // A galaxy's middle is ten thousand times as bright as its edge: pictures take the asinh of its light (Lupton and
+    // others 2004), colours kept but in the brightest, which fill a plate in every band and go white
     float all = max(dot(light.rgb, LUMA), 1e-7);
     float shown = asinh(all / u_galaxyCurve_bend) * u_galaxyCurve_scale * u_galaxyBody_brightness;
-    // What outshines the picture's white eight times over is a light the lens itself spreads: it goes on as it is, for the
-    // bloom to take, where the arc sine would leave a quasar no brighter than the bulge round it
+    // Past eight times white the light goes on linear, for the bloom to take (the lens spreads it): asinh alone would
+    // leave a quasar no brighter than its bulge
     float over = max(all * u_galaxyCurve_glare - 8.0, 0.0) * u_galaxyBody_brightness;
     vec3 colour = mix(light.rgb / all, vec3(1.0), 0.8 * smoothstep(0.78, 1.05, shown)) * (over + pow(shown, ${number(SCREEN_GAMMA)}));
     vec3 trails = clamp(texelFetch(u_trails, texel, 0).rgb, 0.0, 65504.0) * u_galaxyCurve_trail;

@@ -1,9 +1,9 @@
-// The text of a near star's face in white light (sun.ts says what it is, sun_pass.ts draws it), and what its passes share:
-// where a pixel falls on the star, the star's field, and a volume of noise.
+// The text of a near star's face in white light (sun.ts says what it is, sun_pass.ts draws it) and what its passes
+// share: where a pixel falls on the star, the star's field, a volume of noise.
 //
-// - The face is a closed form of the place on the star, read afresh at each pixel, so it holds from the whole disc down to
-//   a single spot: granules are the cells of points strewn in space and cut by the surface, each born, grown and gone in
-//   its own time; a spot is where the field says; its fibres are noise drawn out along the field's own way.
+// - The face is a closed form of the place on the star, read afresh at each pixel, so it holds from the whole disc down
+//   to a single spot. Granules: cells of points strewn in space and cut by the surface, each born, grown and gone in
+//   its own time. A spot is where the field says; its fibres are noise drawn out along the field's way.
 // - What is finer than a pixel is left at its mean, so a far disc shows no sand.
 
 import { BLACK_BODY_GLSL } from './black_body'
@@ -66,8 +66,8 @@ export const SUN_FIELD_GLSL = `
     }
     return b * thinned;
   }
-  // The same near the surface, without the images, which are thousands of times farther than a spot's charge
-  // "pore" the upright field of the pores by themselves, which are told apart: "b" is all the rest
+  // sunField near the surface, without the images, which are thousands of times farther than a spot's charge.
+  // pore: the upright field of the pores by themselves, which are told apart; returned: all the rest.
   vec3 sunFieldNear (vec3 at, out float pore) {
     float m = u_sunMore_dipole * 0.5;
     vec3 b = (3.0 * m * at.y) * at - vec3(0.0, m, 0.0), small = vec3(0.0);
@@ -83,10 +83,11 @@ export const SUN_FIELD_GLSL = `
   vec3 sunFieldNear (vec3 at) { float pore; return sunFieldNear(at, pore); }
 `
 
-// The colours of the observatories' pictures, by the light alone. The solar telescopes' gold, read off the DKIST's and the
-// SDO's: "v" is its green, 0 in a spot's middle and 0.6 in a granule's mean, its red a power of that and its blue the
-// fifth. An interferometer's picture of a giant is three bands of the near infrared laid as red, green and blue: brown at
-// the limb, rose over the face, white where the gas is hottest, each colour by the light of its own band
+// The colours of the observatories' pictures, by the light alone.
+// - gold: the solar telescopes', read off the DKIST's and the SDO's. v is its green, 0 in a spot's middle and 0.6 in a
+//   granule's mean
+// - rose: an interferometer's picture of a giant, three bands of the near infrared laid as red, green and blue, each by
+//   the light of its own band: brown at the limb, rose over the face, white where the gas is hottest
 export const SUN_TINT_GLSL = `
   vec3 gold (float v) {
     float g = clamp(v, 0.0, 1.0);
@@ -108,9 +109,9 @@ export const SUN_CELLS_GLSL = `
     // The cell's own light, a chance, shared with its neighbours' as the cells are
     float lit;
   };
-  // The cells of points strewn one to a unit cube, each with a life of its own: a point comes, its granule grows over its
-  // neighbours', and goes, and the next stands elsewhere. Every point's share falls smoothly with its distance and ends a
-  // unit out, so a cell is round at its corners and no search ends short of one; "uneven" sets the sizes apart
+  // Points strewn one to a unit cube, each with a life of its own: it comes, its granule grows over its neighbours',
+  // and goes, and the next stands elsewhere. A point's share falls smoothly with distance and ends a unit out, so a
+  // cell is round at its corners and no search ends short of one. uneven sets the sizes apart
   Cells cellsAt (vec3 p, float lives, uint salt, float sharp, float uneven) {
     ivec3 base = ivec3(floor(p));
     vec3 f = p - vec3(base);
@@ -152,14 +153,14 @@ ${SUN_TINT_GLSL}
   const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
 ${SUN_CELLS_GLSL}
-  // The noise's lattice lies along the star's axes, and so near the frame's; what a pore's narrow field is pressed by reads
-  // it askew, or the pore is slit along the frame's own lines
+  // The noise's lattice lies along the star's axes, near the frame's: what presses a pore's narrow field reads it
+  // askew, or the pore is slit along the frame's lines
   const mat3 ASKEW = mat3(0.6666667, -0.6666667, 0.3333333, 0.3333333, 0.6666667, 0.6666667, -0.6666667, -0.3333333, 0.6666667);
   // How far the finest lane, "size" of the radius wide, is still seen by a pixel "foot" across
   float shown (float size, float foot) { return smoothstep(1.6, 0.45, foot / size); }
 
-  // The granules' light about 1 at a place of the face: bright cells of rising gas, their middles a little dimmer than their
-  // shoulders, dark narrow lanes where it sinks
+  // The granules' light, about 1: bright cells of rising gas, their middles a little dimmer than their shoulders, dark
+  // narrow lanes where it sinks
   float granules (vec3 star, float foot, float field) {
     float size = u_sunCell_size;
     float seen = shown(size * 0.55, foot);
@@ -196,8 +197,8 @@ ${SUN_CELLS_GLSL}
     way = way * cos(swept) + cross(up, way) * sin(swept);
     return way / max(length(way), 1e-3);
   }
-  // Fibres: grains of light strewn over the spot, each drawn out along the way from it, brightest at its inner end and dying
-  // away outward over "reach". Gives their light, and how much of it is a grain itself
+  // Fibres: grains of light strewn over the spot, drawn out along the way from it, brightest at the inner end and dying
+  // outward over reach. Returns their light and the grains' own part
   vec2 fibresAt (vec3 star, vec3 b, float size, float reach, float shift) {
     float sum = 0.0, head = 0.0, all = 0.0;
     vec3 at = star, way = fibreWay(star, b);
@@ -291,7 +292,6 @@ ${SUN_CELLS_GLSL}
         place_ += along * u_sunCell_size * torn * (1.5 * (rip.w - 0.5) + 1.1 * (rip.x - 0.5));
       }
       float cells = granules(place_, foot, min(strong, 1.0));
-      // Past a third of the penumbra's field the cells are squeezed and dimmed
       float fine = u_sunCell_size * 0.16;
       float seen = shown(fine * 1.4, foot);
       vec2 fibre = vec2(0.24, 0.0), broad = fibre;
@@ -299,7 +299,6 @@ ${SUN_CELLS_GLSL}
         fibre = fibresAt(star, b, fine, u_sunCell_size * 2.3, 0.17);
         broad = fibresAt(star, b, fine * 1.9, u_sunCell_size * 3.4, 0.61);
       }
-      // Two ranks of them, one over the other
       float threads = smoothstep(0.10, 0.56, fibre.x) * 0.62 + smoothstep(0.10, 0.58, broad.x) * 0.50;
       float edgeNoise = 0.55 * (threads - 0.55);
       float soft = clamp(0.5 * foot / u_sunCell_size, 0.09, 0.40);
@@ -331,7 +330,6 @@ ${SUN_CELLS_GLSL}
         float grain = textureLod(u_sunNoise, star * (0.55 / (u_sunCell_size * 13.0)), 0.0).w - 0.5;
         s += u_sunCell_granules * (1.0 - inPenumbra) * 0.16 * grain * smoothstep(0.35, 1.0, foot / u_sunCell_size);
       }
-      // The gold of the observatories is by the light alone
       if (u_sunSeen_tint > 0.5) light = gold(0.62 * s * mix(1.0, dot(light, LUMA), 0.8) * pow(u_sunStar_bright, 0.4545));
       else light *= s * u_sunStar_bright;
     }
@@ -347,8 +345,8 @@ ${SUN_CELLS_GLSL}
   }
 `
 
-// The picture as a telescope with a beam of its own takes it, the last thing done to it: each pixel the mean of what
-// lies round it by a bell "u_sunBeam" device pixels wide, read from the picture's own smaller levels
+// A telescope's beam, the last thing done to the picture: each pixel the mean of what lies round it by a bell u_sunBeam
+// device pixels wide, read from the picture's smaller levels
 export const sunBeamFragment = `#version 300 es
   precision highp float;
   precision highp sampler2DArray;

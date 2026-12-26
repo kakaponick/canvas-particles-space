@@ -22,8 +22,8 @@ SG_ANGLE = 47.1
 H0 = 70.0
 N = 2048
 FLOOR = 0.7  # the narrowest a galaxy is drawn, pixels of its level: below it a point
-# E Mpc, then the slab's half thickness in Mpc and the light's gain, set at a few levels and read between them
-# on a log scale: the far levels hold many more galaxies a pixel, so less gain each
+# (E Mpc, slab half thickness Mpc, light gain) at a few levels, read between on a log scale: far levels hold many more
+# galaxies a pixel, so less gain each
 ANCHORS = [(0.5, 1.0, 3.5), (2, 2.0, 4.0), (8, 5.0, 4.8), (32, 10.0, 4.0), (128, 15.0, 1.1), (512, 25.0, 0.65)]
 def along(E, k):
     x = math.log2(E)
@@ -120,10 +120,9 @@ for c in rows(mrs_path):
     size = min(max(5 * 10 ** (-0.4 * (absk + 23.55) * 0.35), 0.3), 10.0)
     mrs.append((l, b, dist, weight, size))
 print('2MRS', len(mrs))
-# The survey keeps only galaxies brighter than K = 11.75, so it thins with distance and a map of it puts us at
-# the middle of a ball. Each galaxy stands for the light too faint to be seen beside it: of a Schechter
-# luminosity function (M* = -23.55 in K, alpha = -1) a survey sees the share exp(-Lmin / L*) of the light, so a
-# galaxy's light is multiplied by how much less is seen at its distance than at 20 Mpc, and spread wider
+# The survey keeps only galaxies brighter than K = 11.75, so it thins with distance and its map puts us at the middle of
+# a ball. Of a Schechter luminosity function (M* = -23.55 in K, alpha = -1) it sees the share exp(-Lmin / L*) of the
+# light, so each galaxy's light is multiplied by how much less is seen at its distance than at 20 Mpc, and spread wider
 def seen(dist):
     return 10 ** (-0.4 * (11.75 - 5 * math.log10(dist * 1e5) + 23.55))
 def thinning(dist):
@@ -141,7 +140,7 @@ print('clones', len(clones))
 everything = galaxies + mrs + clones
 
 placed = []
-# Past the survey's reach the map fades out, from 150 to 230 Mpc: the film's cosmic web goes on from there
+# The map fades out past the survey's reach: the film's cosmic web goes on from there
 REACH_IN, REACH_OUT = 150.0, 230.0
 def smooth(u):
     u = min(max(u, 0.0), 1.0)

@@ -1,15 +1,14 @@
-// The fourth dimension, clip 4 of films/fourth_dimension/fourth_dimension.json: how the hypothesis could be tested, staged as
-// the experiment itself. The Earth lies at the bottom of its own well, with space falling in along every
-// spoke. On the wall of that well stands the clock that was built in 2021: a cloud of strontium atoms a
-// millimetre tall, whose top ticks faster than its bottom. From that clock to a ruler: a wire of
-// superconductor one light-second long, laid out to scale, three quarters of the way to the Moon, and
-// crossed by a photon in one real second. Wound into a coil it is timed twice, by a camera that flies from
-// the Earth out to where the well is almost flat, and the two answers are run as a race: relativity's, where
-// both photons arrive together, and the hypothesis's, where the coil far out is the longer one. The author's
-// own later notes leave that open, and the clip shows them.
-// The Earth is NASA's photograph from Apollo 17 (AS17-148-22727, public domain), cut out onto a clear ground
-// as films/fourth_dimension/earth.png.
-// The narration sets the pace, as in clip 1 (fourth_dimension_ladder.js says how).
+// The fourth dimension, clip 4 of films/fourth_dimension/fourth_dimension.json: how the hypothesis could be tested,
+// staged as the experiment.
+// - The Earth at the bottom of its well, space falling in along every spoke; on the wall the clock built in 2021, a
+//   strontium cloud a millimetre tall whose top ticks faster than its bottom.
+// - From clock to ruler: a superconductor wire one light-second long, to scale, three quarters of the way to the Moon,
+//   crossed by a photon in one real second. Wound into a coil it is timed twice, by a camera flying from the Earth to
+//   where the well is almost flat, and the answers race: relativity's, both photons arrive together; the hypothesis's,
+//   the far coil is the longer. The author's later notes leave it open, and the clip shows them.
+// - The Earth: NASA's Apollo 17 photograph (AS17-148-22727, public domain), cut out onto a clear ground as
+//   films/fourth_dimension/earth.png.
+// - The narration sets the pace, as in clip 1 (01_ladder.js says how).
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/fourth_dimension/clips/04_experiment.js out.jpg - --input films/voice/fourth_dimension_lines.json
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, input */
 const lines = input.lines ?? {}
@@ -33,8 +32,8 @@ const PITCH = -62
 const cap = (text, seconds, options) => { if (seconds > 0.15) caption(text, seconds, options) }
 const sketch = (shape, seconds) => { if (seconds > 0.15) draw(shape, seconds) }
 const part = value => +value.toFixed(4)
-// A point of the sheet `across` radii to the right of the hole's middle, on the line through it, as the
-// scene draws the sheet; what stands at it on the frame is `shift` from it in the hole's radii, y up
+// `across`: radii right of the hole's middle, on the sheet's line through it. `shift`: from that point on the frame,
+// hole radii, y up
 const onSheet = (across, shift) => shift ? { sheet: [part(across), 0], shift } : { sheet: [part(across), 0] }
 
 // ---- the three framings of the Earth ----
@@ -42,8 +41,8 @@ const onSheet = (across, shift) => shift ? { sheet: [part(across), 0], shift } :
 
 // Near: the Earth fills a tenth of the frame, and the camera can go up to its edge
 const NEAR = { blackHoleSize: 8, blackHoleX: 0.5, cameraMoveUp: 1.3, gridDepth: 2, gridSpan: 0.6, gridRings: 40, particleSize: 1.2, particleSizeMin: 1.2 }
-// To scale: a light-second is 47.06 radii of the Earth and the Moon stands 60.34 away, so the Earth is small,
-// and the sheet has all the rings it can, to reach that far
+// To scale: a light-second is 47.06 Earth radii and the Moon 60.34, so the Earth is small and the sheet has all the
+// rings it can, to reach that far
 const SCALE = { blackHoleSize: 2.2, blackHoleX: 0.12, cameraMoveUp: 4.5, gridDepth: 1.2, gridSpan: 2.4, gridRings: 112, particleSize: 1.8, particleSizeMin: 1.8 }
 // Two places: the Earth at the left with a deeper well, and room far out on the flat of the sheet
 const TWO = { blackHoleSize: 4, blackHoleX: 0.22, cameraMoveUp: 3.5, gridDepth: 3, gridSpan: 2, gridRings: 72, particleSize: 1.8, particleSizeMin: 1.8 }
@@ -60,10 +59,9 @@ film({
     numParticles: 10000,
     lensingEnabled: false,
     ringEnabled: false,
-    // Space falling inward along every spoke, as the hypothesis has it: matter on the sheet born at rest
-    // (Sheet Orbit 0), each particle straight into the well, gently, for a planet. They are few, thin and of
-    // the sheet's own colour, so that the rings of the well show through them: many wide white ones cover its
-    // far wall like a veil
+    // The hypothesis's space falling in along every spoke: sheet matter born at rest (Sheet Orbit 0) goes straight into
+    // the well, gently for a planet. Few, thin and of the sheet's colour, so the rings show through: many wide white
+    // ones veil the far wall
     colorPalette: [{ r: 120, g: 222, b: 255, enabled: true, percent: 70 }, { r: 235, g: 246, b: 255, enabled: true, percent: 30 }],
     gridRideOrbit: 0,
     gravityStrength: 3,
@@ -99,16 +97,15 @@ const farAt = tPhoton + heard('photon', 'time', 8.4) - 0.2
 const tAnswers = Math.max(tPhoton + long('photon', 9.1) + 0.8, farAt + RUN + 0.7)
 const tQuestion = tAnswers + long('answers', 14.2) + 0.9
 const tNotes = tQuestion + 1.4
-// The author's two notes are read at the reader's pace, whatever the voice's: the second is written 2.6 s
-// after the first, and both stay 3.2 s once written out. The last line waits for them
+// The author's two notes are read at the reader's pace, not the voice's: the second is written 2.6 s after the first,
+// and both stay 3.2 s once written out. The last line waits for them
 const NOTE_WRITTEN = [1.8, 2.2]
 const NOTE_TWO = 1 + 2.6
 const tOne = Math.max(tQuestion + long('question', 8.6) + 0.6, tNotes + NOTE_TWO + NOTE_WRITTEN[1] + 3.2 + 0.5)
 const tLast = tOne + long('one', 5.4) + 0.5
 const END = tLast + 3.8
 
-// The Earth, for the whole clip: a little wider than the shadow it covers. It steps back while the author's
-// notes are read
+// A little wider than the shadow it covers; steps back while the author's notes are read
 draw({
   kind: 'image', src: 'films/fourth_dimension/earth.png', center: { hole: [0, 0] }, width: 2.62, opacity: 'lit',
   values: { lit: [[0, 1], [tNotes, 1], [tNotes + 1, 0.1], [tOne - 0.8, 0.1], [tOne + 0.4, 1]] }
@@ -144,8 +141,8 @@ function wound (made, seconds, { wind = 0, color = COLD, width = 0.0034 } = {}) 
     })
   })
 }
-// A photon through a coil: `share` is how far along it is at a second of its own; a coil standing on the
-// sheet (`foot`) is drawn in radii of the Earth from there, the others on the frame
+// A photon through a coil: `share(s)` is how far along at its own second s. A coil standing on the sheet (`foot`) is
+// drawn in Earth radii from there, the others in frame coordinates
 function photon (made, share, seconds) {
   const spot = (x, y) => made.foot === undefined ? [x, y] : onSheet(made.foot, [x, y])
   const size = made.foot === undefined ? [0.0085, 0.022] : [0.16, 0.42]
@@ -167,10 +164,10 @@ shot('a millimetre', () => {
   const millimetre = start + heard('test', 'millimetre', 10)
   // The camera goes up to the edge of the Earth, where the wall of its well rises
   at(clock - 2.6, () => { to({ cameraZoom: 3, cameraX: 1.5, cameraY: -0.3, gridSheet: 0.7 }, 3.4) })
-  // The clock of 2021: a cloud of atoms held by a beam of light in a stack of sheets, a millimetre from its
-  // foot to its head. It stands in the well, its foot the deeper; each sheet blinks, the higher the faster.
-  // It stays while the next line names it, until the camera leaves. Its place is the hole's: against the wall,
-  // which rises within a radius and a tenth of the Earth's middle to the flat sheet a radius above it
+  // The 2021 clock: atoms held by a light beam in a stack of sheets, a millimetre foot to head, the foot deeper; each
+  // sheet blinks, the higher the faster. Stays while the next line names it, until the camera leaves. Placed by the
+  // hole, not the sheet: against the wall, which within 1.1 radii of the Earth's middle rises to the flat sheet a
+  // radius above it
   at(clock + 0.5, () => {
     const life = tPull + 0.4 - now()
     const SHEETS = 13
@@ -220,8 +217,8 @@ shot('the atomic ruler', () => {
     wound(made, far + 2.2 - now(), { wind: 2.2, width: 0.004 })
     cap('a coil of superconductor', far + 2.2 - now(), { at: [0.5, 0.185], size: 0.028, font: 'unbounded', color: INK, fade: 0.5 })
   })
-  // and laid out: a wire from the Earth along the sheet, which runs down a little into the Earth's well. Its
-  // length and the Moon's distance in radii of the Earth, and the middle of the wire, where the words stand
+  // and laid out: a wire from the Earth along the sheet, running a little down into its well. REACH, MOON in Earth
+  // radii; the words stand at MIDDLE
   const REACH = 1 + 299792.458 / 6371
   const MOON = 384400 / 6371
   const MIDDLE = REACH / 2
@@ -254,7 +251,6 @@ shot('the atomic ruler', () => {
     cap('light crosses it in *{1 second}', end + 0.6 - now(), { at: [0.5, 0.835], size: 0.034, font: 'noto', accent: GOLD, plate: 0.65 })
   })
   at(second - 0.5, () => {
-    // Along the wire on the sheet, from its first point to its end in the second
     const along = share => part(1.5 + (REACH - 1.5) * Math.min(Math.max(share, 0), 1))
     // Twice: once as the word is said, and once more to be watched
     for (const from of [0, 2.2]) {
@@ -272,16 +268,15 @@ shot('the atomic ruler', () => {
 
 // ---- the photon, on Earth and far out ----
 
-// The two coils of the experiment, the same coil in two places: beside the Earth, down in its well, and far
-// out on the flat of the sheet, about 20 radii of the Earth away on the screen. Each stands on its foot, a
-// point of the sheet (in radii of the Earth from its middle, to the right), and is drawn from there on the
-// frame in radii of the Earth
+// One coil in two places: beside the Earth, down in its well, and far out on the flat sheet, about 20 Earth radii away
+// on the screen. Each stands on its `foot`, a sheet point (Earth radii right of the middle), and is drawn from there on
+// the frame in Earth radii
 const COIL = { length: 4.4, radius: 0.78, lean: 0.36, turns: 7 }
 const here = { ...coil({ ...COIL, at: (along, up) => [part(0.48 + along), part(0.15 + up)] }), foot: 1.02 }
 const there = { ...coil({ ...COIL, at: (along, up) => [part(along), part(0.5 + up)] }), foot: 19.5 }
 const holes = made => ({ ...made, arcs: made.arcs.map(arc => ({ ...arc, points: arc.points.map(shift => onSheet(made.foot, shift)) })) })
-// Where the camera looks to see each of them, in radii of the Earth from it: the far coil's foot stands 20
-// to the right of the Earth and 2.6 above it on the frame, as the sheet is seen at PITCH with TWO's well
+// Camera targets, Earth radii from the Earth. At PITCH with TWO's well the far coil's foot stands 20 right and 2.6
+// above it on the frame
 const AT_EARTH = { cameraX: 2.7, cameraY: 0.7 }
 const FAR_OUT = { cameraX: 22.2, cameraY: 2.9 }
 
@@ -291,7 +286,6 @@ shot('on Earth and far out', () => {
   const end = tAnswers
   const onEarth = start + heard('photon', 'earth', 1.4)
   const inSpace = start + heard('photon', 'space', 4.6)
-  // Closer again, on the Earth and the coil beside it, down in the well
   at(start - 1.1, () => { to({ ...TWO, cameraZoom: 2, ...AT_EARTH }, 2.4) })
   at(start - 0.6, () => {
     // The two leave the scene when the race comes forward
@@ -302,11 +296,10 @@ shot('on Earth and far out', () => {
     photon(here, upTo(RUN), RUN + 0.5)
     cap('on Earth, deep in the well\n*{#{t:3} s}', inSpace + 0.6 - now(), { at: onSheet(here.foot, [0.48 + COIL.length / 2, -2.1]), size: 0.026, font: 'noto', accent: GOLD, plate: 0.6, values: { t: [[now(), 0], [now() + RUN, 1, 'linear']] } })
   })
-  // The camera flies out along the sheet to the same coil, far from the Earth. The trails are cut short for
-  // the flight, which would draw them as rain, and stay short where little moves
+  // Trails are cut short for the flight, which would draw them as rain, and stay short where little moves
   at(inSpace - 1.7, () => { to({ trailIntensity: 0.5 }, 0.3) })
   at(inSpace - 1.4, () => { to(FAR_OUT, 3.4) })
-  // Its stopwatch waits at nought until the photon is sent
+  // The far stopwatch reads nought until the photon is sent
   at(Math.min(inSpace + 2.2, farAt - 0.3), () => {
     cap('far out, where the well is almost flat\n*{#{t:3} s} ?', end - 0.4 - now(), { at: onSheet(there.foot, [COIL.length / 2, -1.3]), size: 0.026, font: 'noto', accent: GOLD, plate: 0.6, values: { t: [[farAt, 0], [farAt + RUN, 1, 'linear']] } })
   })
@@ -316,8 +309,8 @@ shot('on Earth and far out', () => {
 
 // ---- one coil, two answers: a race ----
 
-// The same coil twice on the frame, one above the other from one starting line: far out above, on Earth
-// below, as the well has them. The lower one starts beside the Earth itself
+// The coil twice on the frame from one starting line: far out above, on Earth below, as the well has them; the lower
+// starts beside the Earth itself
 const LANE = { from: 0.27, length: 0.44, far: 0.37, earth: 0.635 }
 const lane = (y, stretch = 1, skip = 0) => coil({
   length: LANE.length * stretch, radius: 0.058, lean: 0.36, turns: Math.round(12 * stretch), at: (along, up) => [part(LANE.from + skip + along), part(y - up)]
@@ -331,7 +324,6 @@ shot('two answers', () => {
   const hypothesis = start + heard('answers', 'hypothesis', 4.9)
   const more = start + heard('answers', 'more', 12.6)
   const board = tNotes + 0.2
-  // The camera draws back and the scene dims: the two coils come forward as a diagram
   at(start - 0.7, () => { to({ cameraZoom: 1, cameraX: 0, cameraY: 0, fade: 0.62 }, 1.3) })
   const earthLane = lane(LANE.earth)
   const farLane = lane(LANE.far)
@@ -368,8 +360,8 @@ shot('two answers', () => {
     cap('not squeezed: *{longer}', board - now(), { at: [LANE.from + LANE.length * (1 + MORE) / 2, LANE.far - 0.105], size: 0.024, font: 'unbounded', color: SOFT, accent: W, fade: 0.4 })
   })
   at(raced, () => {
-    // The photon far out follows the coil as it is drawn: the coil of the Earth, then the part it has more.
-    // Both at the speed of light: when the one on Earth is through, the one far out has the rest still to go
+    // The far photon runs the Earth coil's length, then the part it has more (`rest`). Both at light speed: when the
+    // one on Earth is through, the far one has the rest to go
     const whole = { along: share => share * MORE <= 1 ? farLane.along(share * MORE) : rest.along((share * MORE - 1) / (MORE - 1)) }
     photon(whole, upTo(SECOND * MORE), board - now())
     photon(earthLane, upTo(SECOND), board - now())
@@ -385,7 +377,7 @@ shot('two answers', () => {
 
 shot('an open question', () => {
   say('question', 8.6)
-  // The author's own later notes on this design, as they were written
+  // The author's later notes on this design, verbatim
   at(tNotes, () => {
     to({ fade: 0.85 }, 1)
     const life = tOne - 0.5 - now()
@@ -395,7 +387,6 @@ shot('an open question', () => {
       cap('*{08.10.2023}   Gravitational time dilation is mistakenly linked\nto the compression of baryonic matter.', tOne - 0.5 - now(), { at: [0.5, 0.56], size: 0.038, font: 'noto', accent: GOLD, color: INK, reveal: 'letters', revealOver: NOTE_WRITTEN[1], fade: 0.5 })
     })
   })
-  // "One coil. One photon. One second, or a little more": back to the experiment itself, far out
   at(tOne - 0.6, () => {
     to({ fade: 0, cameraZoom: 2, ...FAR_OUT }, 1.6)
     wound(holes(there), END - now(), { wind: 1.2 })

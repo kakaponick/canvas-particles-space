@@ -3,15 +3,14 @@ import { useParticleStore } from '../store/particle_store'
 import { BUILT_IN_PRESETS, DEFAULT_PRESET, usePresetStore } from '../store/preset_store'
 import { VIEW_KEYS } from '../store/setting_changes'
 
-// Whether the setup was changed from a preset's, where the camera stands apart: looking round changes no
-// setup. The last answer is kept: the store tells of every update, the measured frame rate's included
+// Changed from a preset's settings, the camera aside: looking round changes no setup. The last answer is kept: the
+// store reports every update, the measured frame rate's too
 let last: { state: unknown, settings: unknown, changed: boolean } | null = null
 export function changedFrom (state: SimulationSettings, settings: SimulationSettings) {
   if (last?.state !== state || last.settings !== settings) last = { state, settings, changed: !sameSettingsBut(state, settings, VIEW_KEYS) }
   return last.changed
 }
 
-/** The preset in use by its name, and whether the setup was changed from it: the bar's line of what is on */
 export function usePresetInUse () {
   const presets = usePresetStore(state => state.presets)
   const activeId = usePresetStore(state => state.activeId)

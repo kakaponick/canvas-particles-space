@@ -1,15 +1,13 @@
-// The fourth dimension, clip 2 of films/fourth_dimension/fourth_dimension.json: the well. A star collapses into a black hole
-// under the title, and the picture we have of one, seen straight on, tips over into the picture every
-// textbook draws: a sheet of rings and spokes with a well in it, its axes X, Y and W, its matter lying on
-// it and going down it. The camera goes down the well, then rises over it: the well is gone, and its depth
-// is the rings crowding toward the centre, W the line between an outer circle and an inner one. A flat
-// creature of the sheet knows only that it slides inward; then the sheet gets its third dimension back, a
-// lattice of space, and the lattice is drawn inward too, into a fourth.
-// It is one move of one camera from the hole to the lattice (cameraPitch): the sheet is drawn in
-// rings (gridRings), the particles lie on it (gridRide), and what is drawn over it is laid on it by the
-// film's places on the sheet ({ sheet }) and in the space round the hole ({ space }), which the scene sees
-// through its own camera.
-// The narration sets the pace, as in clip 1 (fourth_dimension_ladder.js says how).
+// The fourth dimension, clip 2 of films/fourth_dimension/fourth_dimension.json: the well.
+// - A star collapses into a black hole under the title; our picture of one, seen straight on, tips into the textbook's:
+//   a sheet of rings and spokes with a well, axes X, Y and W, its matter going down it. The camera goes down the well,
+//   then rises: from above the depth is the rings crowding toward the centre, W the line from an outer circle to an
+//   inner one. A flat creature of the sheet knows only that it slides inward; then the sheet gets its third dimension
+//   back, a lattice of space, drawn inward into a fourth.
+// - Hole to lattice is one move of one camera (cameraPitch). The sheet is drawn in rings (gridRings), particles lie on
+//   it (gridRide); drawings are laid on it by { sheet } places, and in the space round the hole by { space }, which the
+//   scene sees through its own camera.
+// - The narration sets the pace, as in clip 1 (01_ladder.js says how).
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/fourth_dimension/clips/02_well.js out.jpg - --input films/voice/fourth_dimension_lines.json
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, opening, drive, input */
 const lines = input.lines ?? {}
@@ -30,8 +28,8 @@ film({
   settings: {
     blackHoleSize: 8,
     numParticles: 40000,
-    // What falls toward the hole keeps most of the speed gravity gives it and is swung round: a bright ring
-    // of matter gathers round the shadow, as round a real black hole
+    // Matter keeps most of gravity's speed and is swung round: a bright ring gathers round the shadow, as round a real
+    // black hole
     gravityInertia: 0.92,
     orbitalStrength: 90,
     gravityStrength: 5,
@@ -57,11 +55,11 @@ film({
     gridCell: 4,
     gridDepth: 0,
     gridRings: 40,
-    // The hole stands low in the frame over a tilted sheet: the field is born round it, so the well fills on
-    // every side, and the camera circles it where it stands
+    // The hole stands low under a tilted sheet: the field is born round it, so the well fills on every side, and the
+    // camera circles it where it stands
     fieldAtHole: 1,
     gridSpokes: 24,
-    // The sheet is a disc of space round the well, as a textbook draws it, so nothing of it lies under the hole
+    // A disc of space round the well, as textbooks draw it: none of it lies under the hole
     gridSpan: 0.6,
     gridFade: 0.3,
     gridLatticeCell: 1.6,
@@ -76,14 +74,14 @@ set({ fade: 0 })
 
 // ---- a star, and what is left of it ----
 
-// The star brightens for this long under the first line and goes off as the line ends; every later moment of
-// the opening is moved out by as much as the explosion is
+// The star brightens this long under the first line and explodes as it ends. LATER: how far the opening's later moments
+// move with the explosion
 const COLLAPSE = 3.6
 const LATER = COLLAPSE - 0.6
 let holeSaid = 0
 let holeSpoken = 0
-// Before the star explodes there is no hole, no field and a dim sky; the title waits in the dark as dust for
-// the blast's light, in cold anamorphic glass: thin wide-set letters with long flares and colour fringes
+// Until the blast: no hole, no field, a dim sky. The title waits in the dark as dust for the blast's light, in cold
+// anamorphic glass: thin wide-set letters, long flares, colour fringes
 set({
   blastBirth: 1, blackHoleFormed: 0, lensingFormed: 0, ringFormed: 0, skyLight: 0.35,
   titleText: 'THE FOURTH\nDIMENSION', title: 1, titleExit: 'Falls into the black hole',
@@ -104,8 +102,8 @@ shot('the fourth dimension', () => {
   // The next line begins while the hole is taking the title
   holeSaid = start + COLLAPSE + 3.5
   at(holeSaid, () => { holeSpoken = say('hole', 8.8) })
-  // The opening, as tracks from this second: the star brightens and explodes, its light crosses the frame
-  // and lights the title, the hole forms and rings, and takes the title
+  // The opening from this second: the star brightens and explodes, its light crosses the frame and lights the title,
+  // the hole forms, rings and takes the title
   at(start + 0.2, () => { blast({ star: COLLAPSE - 0.2 }) })
   at(start + COLLAPSE, () => {
     meanwhile(() => { to({ skyLight: 1 }, 1.5) })
@@ -117,13 +115,13 @@ shot('the fourth dimension', () => {
   at(start + 1.75 + LATER, () => { ringdown() })
   at(start + 2.9 + LATER, () => { to({ titleLeave: 1 }, 2.4, 'linear') })
   wait(5.8 + LATER)
-  // The fringe of the anamorphic glass leaves with the opening: the grid and the lattice to come are
-  // drawings, and their lines stay single to the frame's corners
+  // The anamorphic fringe leaves with the opening: the grid and lattice to come are drawings, their lines single to the
+  // frame's corners
   meanwhile(() => { to({ lensFringe: 0 }, 1.5) })
 })
 
 shot('a black hole', () => {
-  // The stars come once the fringe is gone, so their traces are single lines from the first
+  // Stars only once the fringe is gone, so their traces are single lines
   at(now() + 1.5, () => { set({ orbitCount: 7 }) })
   const end = holeSaid + (lines.hole ?? 8.8) + 0.8
   meanwhile(() => { to({ cameraZoom: 1.7 }, end - now()) })
@@ -137,7 +135,7 @@ shot('a black hole', () => {
   wait(end - now())
 })
 
-// A caption or a drawing whose seconds come out of the narration is left out when they leave it no time
+// Seconds that come out of the narration: a caption or drawing left no time is skipped
 const cap = (text, seconds, look) => { if (seconds > 0.15) caption(text, seconds, look) }
 const sketch = (shape, seconds) => { if (seconds > 0.15) draw(shape, seconds) }
 
@@ -158,10 +156,9 @@ const track = keys => second => {
 
 // ---- the textbook picture, and the camera that goes over it ----
 
-// One camera move from here to the lattice: the picture of the hole we have tips over into the textbook
-// well, the camera goes down the well, rises over it, nods to it, comes down beside a creature of the
-// sheet. So the seconds of every line are worked out first, and the camera, the well's depth and the hole's
-// place follow them
+// One camera move from here to the lattice (the picture tips into the textbook well, goes down it, rises, nods, comes
+// down beside a creature of the sheet), so every line's seconds are worked out first; camera, well depth and hole place
+// follow them
 const long = (name, guess) => lines[name] ?? guess
 const SHEET = now()
 let second = SHEET
@@ -208,11 +205,10 @@ meanwhile(() => {
 })
 
 const part = value => +value.toFixed(4)
-// A point of the sheet, [across, toward, level] in the well's radii from the hole (to the right and toward
-// the camera), as a place of the film and the values it reads: on the surface as the scene draws it
-// ({ sheet }), or, given a level, in the space round the hole ({ space }) that share of the well's depth down
-// from the flat sheet's height (0 that height, 1 the bottom), following the depth's track from `born` on.
-// `name` is its height's name among the values
+// A sheet point as [film place, values it reads]. across, toward: the well's radii from the hole, right and toward the
+// camera. Without level, on the drawn surface ({ sheet }); with it, in space round the hole ({ space }), that share of
+// the depth down from the flat sheet (0 its height, 1 the bottom), following depth's track from `born`. `name`: its
+// height's key in the values
 const placeOf = ([across, toward, level], born, name) => level === undefined
   ? [{ sheet: [across, -toward] }, {}]
   : [{ space: [across, -toward, name] }, { [name]: s => part(depth(born + s) * (1 - level)) }]
@@ -225,23 +221,21 @@ function onSheet (from, to, look, seconds) {
   sketch({ kind: 'line', points: [a, b], ...look, ...withValues({ ...aValues, ...bValues }) }, seconds)
 }
 
-// The matter on the sheet (Particles on Sheet): a disc in the hole's equator, circling, that Viscosity winds
-// in until it crosses the last stable orbit, a ring on the throat's wall, and plunges down the wall into the
-// shadow, as gas round a real hole does. It reaches over the sheet, 12 radii. Its trails are short: a camera
-// that tilts moves every particle on the screen, and a long trail would draw that as rain. Every particle is
-// drawn as wide and as bright as the next, and dimly, so that the sheet's lines show through the disc
+// Matter on the sheet (Particles on Sheet): an equatorial disc that Viscosity winds in to the ISCO, a ring on the
+// throat's wall, then down the wall into the shadow, as gas round a real hole. It reaches over the sheet. Short trails:
+// a tilting camera moves every particle, and long trails draw that as rain. All equally wide and bright, and dim, so
+// the sheet's lines show through
 const WHIRL = {
   gridRideOrbit: 1, fieldViscosity: 0.04, gravityStrength: 4, gravityReach: 12, trailIntensity: 0.5,
   depthFade: 0, minOpacity: 0.1, particleSize: 2, particleSizeMin: 2, baseBrightness: 0.6
 }
-// and matter with nothing to swing it round: born at rest, it goes straight in along the spokes, and what
-// still circles loses its turn to a thick Viscosity and follows
+// Matter with nothing to swing it round: born at rest, it goes straight in along the spokes; a thick Viscosity takes
+// the turn from what still circles
 const INFALL = { gridRideOrbit: 0, fieldViscosity: 0.2, gravityStrength: 6, trailIntensity: 0.05, minOpacity: 0.2, baseBrightness: 0.5 }
 
 shot('the textbook well', () => {
   const spoken = say('textbook', 7.7)
-  // The lens belongs to the picture we have; the textbook's has none, and its matter comes to live on the
-  // sheet, particle by particle
+  // The textbook's picture has no lens; its matter moves onto the sheet particle by particle
   set({ orbitCount: 0 })
   meanwhile(() => { to({ lensingFormed: 0, cameraZoom: 1, gridRide: 1, ...WHIRL }, 1.5) })
   at(SHEET + 1.5, () => { set({ lensingEnabled: false }) })
@@ -286,8 +280,7 @@ shot('X, Y and W', () => {
 
 shot('taken literally', () => {
   const spoken = say('literally', 5.1)
-  // Taken literally, the well is where things go: the disc loses its turn faster, and more of it plunges
-  // down the throat
+  // "Literally": the well is where things go, so more of the disc loses its turn and plunges
   meanwhile(() => { to({ fieldViscosity: 0.1, gridRideOrbit: 0.7, baseBrightness: 0.8 }, spoken) })
   cap('*{W}: not a picture, a direction', spoken + 0.3, { at: [0.5, 0.86], size: 0.036, font: 'unbounded', accent: W, plate: 0.6 })
   wait(spoken + 0.8)
@@ -295,7 +288,7 @@ shot('taken literally', () => {
 
 shot('down into what?', () => {
   const spoken = say('down', 4.8)
-  // The camera goes down the well: the sheet leaves by the top of the frame, and under the hole there is nothing
+  // Down the well the sheet leaves by the top of the frame, and under the hole is nothing
   at(tDown + heard('down', 'down', 1.9) + 1.2, () => {
     const rest = riseAt - now()
     sketch({ kind: 'line', points: [{ hole: [0, -1.25] }, { hole: [0, -2.9] }], arrow: 'end', color: W, width: 0.0065, dash: true, draw: 0.8, fade: 0.4 }, rest)
@@ -312,10 +305,9 @@ shot('rise above the sheet', () => {
   wait(tVanished - now())
 })
 
-// The line of W the camera finds again: it runs down the wall of the well, and from above it is the line
-// between the outer circle and the inner one. Seen from straight above the flat of the sheet stands nearer the
-// camera than the hole by the well's depth, which draws it larger: the outer circle at 2.5 radii is 4.4 hole
-// radii across on the frame at depth 6, inside the letterbox, where one at 4 ran off its top and bottom
+// W again: down the well's wall, from above the line between the outer and inner circle. Seen from straight above, the
+// flat sheet is nearer the camera than the hole by the well's depth, so drawn larger: at depth 6 the outer circle at
+// 2.5 radii is 4.4 hole radii across on the frame, inside the letterbox; at 4 it runs off top and bottom
 const R_OUT = 2.5
 const R_IN = 1.08
 const WALL_PIECES = 14
@@ -343,7 +335,7 @@ shot('its depth is not gone', () => {
   wait(spoken + 0.9)
 })
 
-// The hypercube of clip 1 as a small drawing, for the rhyme: a cube inside a cube, the fourth edges red
+// Clip 1's hypercube drawn small, for the rhyme: a cube inside a cube, the fourth edges red
 const ASPECT = 9 / 16
 const drawing = (centre, size) => ([x, y, z]) => {
   const across = x * Math.cos(0.52) + z * Math.sin(0.52)
@@ -376,7 +368,6 @@ const ring = radius => Array.from({ length: 72 }, (_, index) => {
 shot('a circle inside a circle', () => {
   const spoken = say('circle', 12.3)
   const end = tCreature - 0.4
-  // "It simply points inward": with nothing to swing it round, the matter goes straight in along the spokes
   at(tCircle + heard('circle', 'inward', 3.5) - 0.4, () => { to(INFALL, 2) })
   at(tCircle + heard('circle', 'circle', 5.1), () => {
     sketch({ kind: 'line', close: true, smooth: true, points: ring(R_OUT), color: INK, width: 0.004, draw: 0.9, fade: 0.4 }, end - now())
@@ -397,22 +388,21 @@ shot('a flat creature', () => {
   const spoken = say('creature', 14.6)
   const end = tWe + 0.4
   const creature = '#ffd27a'
-  // Where it lives on the sheet, in front of the well and to the right, and how far out; it slides in, and
-  // down, when the line says so
+  // The creature's angle round the well, radians: in front, to the right
   const way = 0.5
-  // 3 radii out it stands inside the frame from above; at 5 the nearer camera drew it on the letterbox
+  // At 3 radii it is inside the frame from above; at 5 the nearer camera puts it on the letterbox
   const out = track([[tCreature, 3], [slideAt, 3], [slideAt + 3, 1.02, 'in']])
   meanwhile(() => { to({ ...WHIRL, baseBrightness: 0.5 }, 2) })
   at(tCreature + 1.2, () => {
     const born = now()
-    // Its place on the sheet, x across and y away from the camera
+    // The creature's sheet place: x across, y away from the camera
     const values = { x: s => part(out(born + s) * Math.cos(way)), y: s => part(-out(born + s) * Math.sin(way)) }
     sketch({ kind: 'circle', center: { sheet: ['x', 'y'] }, radius: 0.2, fill: creature, color: creature, fade: 0.5, values }, end - born)
     cap('a flat creature', lookAt - 0.2 - born, { at: { sheet: ['x', 'y'], shift: [2, -0.7] }, values, size: 0.028, font: 'unbounded', color: creature })
   })
   // "It cannot look down into the well": we can, so the camera comes down beside it
   at(lookAt + 3.2, () => {
-    // A voice that goes on to the next sentence at once leaves this caption no time to be read: it is left out
+    // A voice that goes straight on to the next sentence leaves no time to read this caption
     if (slideAt - 0.2 - now() > 1.2) cap('what it cannot see', slideAt - 0.2 - now(), { at: [0.5, 0.86], size: 0.034, font: 'unbounded', color: INK, plate: 0.6 })
   })
   // Everything slides the same way, and the matter of the sheet hardest of all
@@ -422,24 +412,20 @@ shot('a flat creature', () => {
 
 // ---- the switch: one dimension up ----
 
-// What falls in space: straight in from every side, with a slow drift of the field that brings new matter
+// Falling in space: straight in from every side; a slow drift of the field brings new matter
 const FALLING = { orbitalStrength: 0, gravityInertia: 0.5, gravityStrength: 7, gravityReach: 18, baseSpeed: 0.007, baseBrightness: 1.3, trailIntensity: 0.06 }
 
 shot('we are that creature', () => {
   const spoken = say('we', 4.4)
-  // The sheet lies flat again and goes, and its matter is let off it
   meanwhile(() => { to({ gridSheet: 0, gravityStrength: 6 }, FLAT) })
-  // By now the hole has taken every particle at least once, and each came back at the far end of the field:
-  // seen from the side they would be one cloud there. Nearly all of them are let go and made anew, at every
-  // depth, while the picture is all but empty
+  // By now the hole has taken every particle, and each came back at the field's far end: one cloud, seen from the side.
+  // So nearly all are let go and made anew, at every depth, while the picture is all but empty
   at(tWe + FLAT, () => { set({ gridRide: 0, numParticles: 500, baseBrightness: 0 }) })
   at(tWe + FLAT + 0.04, () => { set({ numParticles: 30000 }) })
-  // It gets its third dimension back: the camera swings off the line of flight and the grid is a lattice
   at(Math.max(tWe + heard('we', 'three', 3) - 1.3, tWe + FLAT + 0.05), () => {
-    // The swing of the camera is a cut for the trails: streaked, every particle near the hole would cross the frame
+    // The camera's swing is a cut for the trails: streaked, every particle near the hole would cross the frame
     set({ cameraCutTurn: 0, depthFade: 1, minOpacity: 0.02, particleSize: 3, particleSizeMin: 0.3 })
-    // In space nothing swings the matter round: it falls toward the hole from every side, along the lines
-    // the lattice is about to be drawn in by
+    // Matter falls toward the hole from every side, along the lines the lattice is about to be drawn in by
     to({ cameraYaw: 30, cameraPitch: 16, cameraFloat: 0.3, gridLattice: 1, ...FALLING }, 2.8)
     at(now() + 0.2, () => { set({ cameraCutTurn: 0.35 }) })
   })
@@ -477,8 +463,7 @@ shot('inward, everywhere', () => {
 shot('weight', () => {
   const start = now()
   const spoken = say('weight', 4.6)
-  // Nothing is fired here: a hole at rest sends out no wave. The matter falls harder, and the camera falls
-  // with it
+  // Nothing is fired: a hole at rest sends out no wave
   meanwhile(() => { to({ gravityStrength: 11, baseBrightness: 1.8 }, 2.2) })
   meanwhile(() => { to({ cameraMoveIn: 6.5, cameraYaw: 150 }, spoken + 2.4, 'in') })
   at(start + heard('weight', 'weight', 3.9) - 0.2, () => {

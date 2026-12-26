@@ -1,26 +1,26 @@
 // A count law's chance: how often two readings of one field read past the law's bar.
 //
-// A law of a field reads two fields' counts bin by bin over groups of bins (by distance, by speed, by the way it
-// goes) and holds their widest gap under a bar in standard deviations of the two counts' noise, |a - b| / √(a + b).
-// Over some fifty bins a bar of 3.5 is read past by chance far more often than one bin's 4.7e-4: 1.0 to 1.9% of the
-// draws a scene at six seeds (E62, 13.12.2026). The chance here is read on the law's own bodies:
-// - where the law reads the same bodies twice (before and after a carry, placed and carried through their past),
-//   each body's two readings swapped at even odds, which keeps what a body's two readings share: unswapped, a pool
-//   of the model's own bodies read its own noise as a drift, 4.4% past 3.5 where swapped it read 0.8% (E62);
-// - where it reads two fields of bodies of their own, the bodies of both dealt again into two of their sizes.
-// Each draw is read as the law reads its field, and the share of draws whose widest gap reaches the bar is the
-// chance that a field that is the one it is held against breaks the law. A law of several scenes breaks by chance
-// at about the sum of its scenes' shares.
+// A law of a field holds the widest gap of two fields' counts, bin by bin over groups of bins (by distance, by speed,
+// by the way it goes), under a bar in standard deviations of the two counts' noise, |a - b| / √(a + b). Over some fifty
+// bins a bar of 3.5 is passed by chance far more often than one bin's 4.7e-4: 1.0 to 1.9% of the draws a scene at six
+// seeds. The chance is read on the law's own bodies:
+// - where the law reads the same bodies twice (before and after a carry, placed and carried through their past), each
+//   body's two readings swapped at even odds, which keeps what they share (unswapped, a pool of the model's own bodies
+//   reads its own noise as a drift: 4.4% past 3.5 where swapped it reads 0.8%);
+// - where it reads two fields of bodies of their own, both fields' bodies dealt again into two of their sizes.
+// Each draw is read as the law reads its field, and the share of draws whose widest gap reaches the bar is the chance
+// that a field that is the one it is held against breaks the law. A law of several scenes breaks by chance at about the
+// sum of its scenes' shares.
 //
 // A body's reading is a row of bytes, its bin in each group, NONE where it counts in none of a group's bins.
 //
 //   SPACE_LAW_CHANCE=100000 node scripts/laws.mjs --fresh <words>
 //
-// runs the laws the words name with each reading of a field followed by the share of that many draws that read
-// past its bar (the laws of birth.mjs that read a field through fieldBar). Run it before a new law of a field is
-// written, and give the law the bar and the bodies that bring its chance under once in 1 000 a law. The words name
-// one phrase: laws of several are read by a run a phrase, side by side. A law over parts reads its chance where it
-// joins them, in one process, minutes a reading of 10 000 bodies.
+// runs the laws the words name, each reading of a field followed by the share of that many draws that read past its bar
+// (the laws of birth.mjs that read a field through fieldBar). Run it before a new law of a field is written, and give
+// the law the bar and the bodies that bring its chance under once in 1 000 a law. The words name one phrase: laws of
+// several are read by a run a phrase, side by side. A law over parts reads its chance where it joins them, in one
+// process, minutes a reading of 10 000 bodies.
 
 export const NONE = 255
 
@@ -36,7 +36,6 @@ function wordsOf (seed) {
   }
 }
 
-// The counts of each group's bins over a field's rows, a list a group
 export function countsOf (bins, sizes) {
   const counts = sizes.map(size => new Array(size).fill(0))
   for (let o = 0; o < bins.length; o += sizes.length) {
@@ -45,7 +44,6 @@ export function countsOf (bins, sizes) {
   return counts
 }
 
-// Rows of several fields one after another
 export function joinBins (list) {
   const joined = new Uint8Array(list.reduce((sum, bins) => sum + bins.length, 0))
   let at = 0

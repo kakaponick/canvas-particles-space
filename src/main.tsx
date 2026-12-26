@@ -14,9 +14,9 @@ startSettingHistory()
 applyLinkedSetup()
 startPanelScroll()
 
-// The agent API (window.space): always in development, and on a deployed build with ?agent in the address.
-// It is a separate chunk, so visitors without ?agent never download it. Agents reach it through a browser
-// tool such as the chrome-devtools MCP server in .mcp.json
+// The agent API (window.space): always in development, and on a deployed build with ?agent. A separate chunk, so
+// visitors without ?agent never download it. Agents reach it through a browser tool such as the chrome-devtools MCP
+// server in .mcp.json
 if (import.meta.env.DEV || new URLSearchParams(window.location.search).has('agent')) {
   void import('./lib/scene_api').then(({ installSceneApi }) => installSceneApi())
 }

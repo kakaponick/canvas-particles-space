@@ -1,12 +1,11 @@
-// The photon program: draws the photons of the space sheet's flash (photons.ts) as strokes on the sheet, over
-// the finished frame after the sheet's lines, riding its surface as the lit lines do. Each photon is
-// PHOTON_PIECES pieces of its own path, from where it is at the run's time back along its trail, read from
-// the table `tracePhotons` filled, which stands on the graphics card as a texture: places of the medium light
-// runs in, which the program lays on the sheet by the sheet's own measure (MEASURE_GLSL in light_front.ts),
-// where matter that far from the hole stands. The main thread traces the table again when the place the
-// scene traces from (followFlash in photons.ts) or the count changes, and draws it moved to where the flash
-// stands; a frame hands over a few uniforms and one instanced draw. Off (Photons 0), nothing of it is
-// traced, bound or drawn
+// Draws the photons of the space sheet's flash (photons.ts) as strokes on the sheet, over the finished frame after the
+// sheet's lines, riding its surface as the lit lines do.
+// - A photon is PHOTON_PIECES pieces of its path, from where it is at the run's time back along its trail, read from
+//   the table `tracePhotons` filled, a texture: places of the medium light runs in, laid on the sheet by its measure
+//   (MEASURE_GLSL in light_front.ts), where matter that far from the hole stands.
+// - The main thread traces the table again only when the place the scene traces from (followFlash in photons.ts) or the
+//   count changes, and draws it moved to where the flash stands; a frame is a few uniforms and one instanced draw.
+// - Off (Photons 0), nothing of it is traced, bound or drawn.
 
 import { ATTRIBUTE_LOCATIONS, createProgram, finishProgram, startProgram, type ProgramBuild } from './gl_program'
 import { getUniforms, put4, rowUniforms, setUniform1f, setUniform4f, type CachedUniform } from './gl_uniforms'
@@ -19,11 +18,10 @@ import { MAX_PHOTONS, PHOTON_COLUMNS, PHOTON_CORE_AFTER, PHOTON_CORE_BEFORE, PHO
 import { MEASURE_GLSL, copyMedium, createLightMedium, mediumIn, mediumKerr, sameField, type LightMedium } from './light_front'
 import { createSceneColor, type SceneColor } from './scene_color'
 
-// The pieces a photon's trail is drawn in: what the vertex work holds it to. A photon held at the photon
-// sphere runs round the throat's rim a radian for each radius of run, and a straight piece cuts inside the
-// rim by its angle squared over 8 of the rim's radius: 32 keep a trail a whole turn long, 6.3 radii, within
-// half a percent of it (under a line's width: 0.9 px of a rim of 173 px at 720p, where 16 cut 3.8 px), and
-// the default trail of 2 radii within a twentieth of a percent
+// Pieces of a photon's trail; the vertex work holds it to this. At the photon sphere a photon runs round the throat's
+// rim a radian per radius of run, and a straight piece cuts inside the rim by its angle squared over 8 of the rim's
+// radius: 32 keep a trail a whole turn long, 6.3 radii, within half a percent of it (under a line's width: 0.9 px of a
+// rim of 173 px at 720p, where 16 cut 3.8 px), and the default trail of 2 radii within a twentieth of a percent
 const PHOTON_PIECES = 32
 
 // The packed uniforms the photons' vertex shader reads (uniform_rows.ts), a row's components in the order
@@ -54,9 +52,9 @@ export const PHOTON_LIGHT_ROWS = {
   shadow: OVER_FRAME_ROWS.shadow
 } as const satisfies UniformRows
 
-// The table's clock, the text of tickAt and tickTime in photons.ts: the sample a run stands at and the run at
-// a sample, PHOTON_TICK apart round the core and spreading past it. A mirror of pnpm test holds the two texts
-// together (photonTick in scripts/mirrors/rows.mjs)
+// GLSL text of tickAt and tickTime in photons.ts, the table's clock: the sample a run stands at and the run at a
+// sample, PHOTON_TICK apart round the core, spreading past it. A mirror of pnpm test holds the two together (photonTick
+// in scripts/mirrors/rows.mjs)
 const PHOTON_CLOCK_GLSL = `
   const float TICK = ${PHOTON_TICK};
   const float CORE_BEFORE = ${PHOTON_CORE_BEFORE.toFixed(1)};
@@ -159,7 +157,6 @@ ${PHOTON_CLOCK_GLSL}
     }
     // A piece nearer the camera than the holes passes in front of their shadow; one behind it is hidden by it
     if (u_hole_front > 0.0 && first.z + last.z < 2.0 * u_hole_front * (u_sheetO_at.z + u_sheetN_to.z * u_sheetWell_stands)) v_front = 1.0;
-    // What lies nearer than the camera's near plane is cut off where the piece crosses it
     if (first.z < near || last.z < near) {
       vec3 cut = mix(first, last, (near - first.z) / (last.z - first.z));
       if (first.z < near) first = cut;
@@ -223,10 +220,9 @@ export interface PhotonSettings {
   brightness: number
   // How many photons the flash sends
   count: number
-  // Where the flash went off on the sheet, in throat radii from the main hole (x along the plane's first
-  // direction, y along its second, as sheetPoint takes them; the scene holds it on the sheet), where on the
-  // sheet the photons are traced from (photons.ts, followFlash; NaN: nowhere yet), and how far its light has
-  // run, in throat radii of coordinate time
+  // Where the flash went off on the sheet, in throat radii from the main hole (x along the plane's first direction, y
+  // along its second, as sheetPoint takes them; the scene holds it on the sheet), and where on the sheet the photons
+  // are traced from (photons.ts, followFlash; NaN: nowhere yet)
   x: number
   y: number
   traceX: number
@@ -235,8 +231,8 @@ export interface PhotonSettings {
   // second (GridSettings.spin times its spinSense): round a spin at the real strength the flash's photons are
   // Kerr's light, traced on the sheet (traceKerrPhotons)
   spin: number
-  // The medium the flash's photons are traced in (light_front.ts), the one Light Front and Light Path run in,
-  // as last traced (followFlash); its spin is `spin`
+  // The medium the flash's photons are traced in (light_front.ts), Light Front's and Light Path's too, as last traced
+  // (followFlash); its spin is `spin`. `run`: how far the flash's light has run, in throat radii of coordinate time
   medium: LightMedium
   run: number
   // How far back along its path a photon's trail reaches, in radii of run; the width of a stroke in CSS pixels;
@@ -244,7 +240,6 @@ export interface PhotonSettings {
   trail: number
   width: number
   fade: number
-  // Their colour
   color: SceneColor
   // Bumped by whoever fills the settings when what the table is filled from changes in a way x, y and the count
   // do not say (Sheet Beams' lanes and well); 0 for the flash's photons
@@ -256,16 +251,15 @@ export function createPhotonSettings (): PhotonSettings {
 }
 
 export interface PhotonDrawer<S extends PhotonSettings = PhotonSettings> {
-  // Draws the photons over what is bound, through the sheet as `grid` lays it, at the scene camera's zoom
-  // (centre zoomX, zoomY, in CSS pixels) and shake, hidden behind the main hole's shadow (where the frame has it
-  // and the radii the clearing takes, in device pixels; a radius of 0: no shadow) unless nearer the camera than
-  // the holes (front, as the sheet takes it), their light, in the screen's numbers, the share `seen` the
-  // camera's own climb out of the holes' wells gives all it sees. Traces them first when the flash's place or
-  // the count changed
+  // Draws the photons over what is bound, through the sheet as `grid` lays it, at the scene camera's zoom (centre
+  // zoomX, zoomY, CSS pixels) and shake, hidden behind the main hole's shadow (where the frame has it and the radii the
+  // clearing takes, device pixels; radius 0: no shadow) unless nearer the camera than the holes (front, as the sheet
+  // takes it). Their light, in the screen's numbers, takes the share `seen` the camera's climb out of the holes' wells
+  // gives all it sees. Traces them first when the flash's place or the count changed
   draw: (photons: S, grid: GridSettings, zoomX: number, zoomY: number, zoom: number, shakeX: number, shakeY: number,
     width: number, height: number, pixelRatio: number, shadow: readonly [number, number, number, number], front: number, seen: number) => void
-  // Forgets what the table was traced for, so the next draw traces it again: the scene went back to a copy of
-  // itself (load in scene.ts), where a version may stand for another table
+  // The scene went back to a copy of itself (load in scene.ts), where a version may stand for another table: the next
+  // draw traces the table again
   forget: () => void
   dispose: () => void
 }
@@ -284,11 +278,11 @@ function traceFlash (table: Float32Array, count: number, photons: PhotonSettings
   tracePhotons(table, count, photons.traceX * share, photons.traceY * share, clock, medium)
 }
 
-// The photons', the beams' and the field ring's tables, one texture on the photons' unit (G18), so no draw binds
-// one in another's place: PHOTON_BLOCKS blocks of `rows` rows one above the other, a drawer's from row
-// block * rows. Grown for the most photons a drawer asks, at least doubling, by a new image on the unit, no
-// binding; `grown` counts the growths, after each of which every drawer sends its table, kept on the main thread,
-// into its block again. Three blocks of MAX_PHOTONS rows are 12 288, within the 16 384 a desktop card takes
+// One texture on the photons' unit holds the photons', beams' and field ring's tables, so no draw binds one in
+// another's place: PHOTON_BLOCKS blocks of `rows` rows, a drawer's from row block * rows. Grown for the most photons a
+// drawer asks, at least doubling, by a new image on the unit, no binding; `grown` counts the growths, after each of
+// which every drawer sends its table, kept on the main thread, into its block again. Three blocks of MAX_PHOTONS rows
+// are 12 288, within the 16 384 a desktop card takes
 export interface PhotonTables {
   rows: number
   grown: number
@@ -310,8 +304,7 @@ export function createPhotonTables (gl: WebGL2RenderingContext): PhotonTables {
   return { rows: 1, grown: 0, dispose: () => gl.deleteTexture(texture) }
 }
 
-// The tables grown to hold `count` rows a block, on the photons' unit, which holds their texture; what they held is
-// gone, and each drawer sends its own again
+// Grows the tables to `count` rows a block; what they held is gone, and each drawer sends its own again
 function growTables (gl: WebGL2RenderingContext, tables: PhotonTables, count: number) {
   tables.rows = Math.min(Math.max(count, 2 * tables.rows), MAX_PHOTONS)
   tables.grown++
@@ -337,8 +330,6 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
   started: ProgramBuild | null = null): PhotonDrawer<S> | null {
   const program = started ? finishProgram(gl, started) : createProgram(gl, photonVertexShaderSource, photonFragmentShaderSource, { a_position: ATTRIBUTE_LOCATIONS.position })
   if (!program) return null
-  // Each uniform is sent only when its value changed (gl_uniforms.ts): the sheet's through sendSheet, the
-  // photons' own by their rows
   const u = {
     ...getUniforms(gl, program, SHEET_UNIFORMS),
     ...rowUniforms(gl, program, PHOTON_ROWS),
@@ -373,7 +364,6 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
     if (photons.run <= 0 || Number.isNaN(photons.traceX)) return
     const x = photons.traceX
     const y = photons.traceY
-    // The photons, the beams and the field's circle each have a block of the one table on this unit
     if (count > tables.rows) growTables(gl, tables, count)
     const traced = x !== tracedX || y !== tracedY || count !== tracedCount || photons.version !== tracedVersion || photons.spin !== tracedSpin || !sameField(photons.medium, tracedMedium)
     if (traced) {

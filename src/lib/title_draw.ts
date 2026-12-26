@@ -1,8 +1,7 @@
-// Draws the title's sprite (title_sprite.ts) on a 2D canvas, once its face has the glyphs. This is the page's
-// side of the title: the page draws a sprite when the title's words, its look or the view's size change
-// (particle_canvas.tsx), a film's render before its first frame (film_render.ts), and each hands it to the
-// scene (scene.useTitle), which reads no document and waits for no face. A shape's words are drawn the same
-// way (shape_table.ts).
+// Draws the title's sprite (title_sprite.ts) on a 2D canvas, once its face has the glyphs. The page's side: the page
+// draws when the title's words, its look or the view's size change (particle_canvas.tsx), a film's render before its
+// first frame (film_render.ts), and each hands the sprite to scene.useTitle, which reads no document and waits for no
+// face. A shape's words are drawn the same way (shape_table.ts).
 import { TITLE_FONTS, titleLines, type TitleSprite, type TitleStyle } from './title_sprite'
 
 // Every WebGL device takes a texture this large; a wide glow lowers the bitmap's resolution instead
@@ -45,7 +44,6 @@ export function renderTitleSprite (style: TitleStyle, viewportWidth: number, pix
   const lineHeight = fontSize * style.lineHeight
   const haloRadius = Math.max(style.haloRadius, 0)
   const haloStreak = Math.max(style.haloStreak, 1)
-  // The box leaves room for the glow on every side
   const width = Math.ceil(targetWidth + fontSize + 2 * haloRadius * haloStreak)
   const height = Math.ceil(lineHeight * lines.length + fontSize * 0.4 + 2 * haloRadius)
   const scale = Math.min(pixelRatio, MAX_BITMAP_SIZE / width, MAX_BITMAP_SIZE / height)
@@ -69,9 +67,8 @@ export function renderTitleSprite (style: TitleStyle, viewportWidth: number, pix
   drawLines(ctx, '#f00')
 
   if (haloRadius > 0) {
-    // The glow is the letters' shadow, the one blur every engine draws. The letters themselves are
-    // drawn off the bitmap so only the shadow lands on it. Drawing them squeezed sideways and
-    // stretching the result back makes the blur as many times wider than tall
+    // The glow is the letters' shadow, the one blur every engine draws; the letters are drawn off the bitmap so only
+    // the shadow lands. Drawn squeezed sideways and stretched back, the blur is as many times wider than tall
     const blurred = document.createElement('canvas')
     blurred.width = Math.max(Math.ceil(canvas.width / haloStreak), 1)
     blurred.height = canvas.height
@@ -93,7 +90,7 @@ export function renderTitleSprite (style: TitleStyle, viewportWidth: number, pix
   return { canvas, width, height, textWidth: targetWidth, textHeight: lineHeight * lines.length }
 }
 
-/** The title's sprite for a view `viewportWidth` CSS pixels wide, drawn once its face is ready or the wait is over. */
+/** `viewportWidth`: CSS pixels */
 export async function makeTitleSprite (style: TitleStyle, viewportWidth: number, pixelRatio: number, fontTimeoutMs: number): Promise<TitleSprite> {
   await waitForTitleFont(style, fontTimeoutMs)
   return renderTitleSprite(style, viewportWidth, pixelRatio)

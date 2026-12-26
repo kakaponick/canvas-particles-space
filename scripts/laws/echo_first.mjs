@@ -2,7 +2,7 @@
 // the search takes for a texel of the sheet's table against the first of every image of the blast there, found by
 // launches over the whole sky, and against the front of its light laid over the sheet (../lab/sheet_front.mjs).
 //
-// They take minutes and read the light's own laws alone: nothing here makes the scene or imports a script that does
+// These take minutes and read the light's own laws alone: nothing here makes the scene or imports a script that does
 // (stand_in.mjs), so a change of the scene leaves them kept (laws_kept.mjs). A law of the echo that makes the scene, or
 // takes seconds, is echo.mjs's.
 import { PAIR_TABLES, layPairTable } from '../lab/sheet_tables.mjs'
@@ -13,11 +13,12 @@ export default function echoFirst ({ law, waiting }, m) {
   const P = E.LIGHT_PAIR
   const H = E.MOVING_HIT
 
-  // The sheet's tables of the close spinning pair (F31): its blast 75 r_s from the camera, 25 r_s / c old, the pair
-  // edge on with the sheet 13 r_s behind the blast, where places stand within a twentieth of a radian of a hole's
-  // direction, and face on with the sheet through the blast, where places stand beside the holes; every sixteenth
-  // column and eighth row, offset into the table, the first light from the sky in its rings of 8 (every eighth texel
-  // each way held the same: 1 024 texels, the farthest 6.5e-4 off, 325 s of the processor)
+  // The close spinning pair's tables, its blast 75 r_s from the camera and 25 r_s / c old:
+  // - edge on, the sheet 13 r_s behind the blast, where places stand within a twentieth of a radian of a hole's
+  //   direction;
+  // - face on, the sheet through the blast, where places stand beside the holes.
+  // Every sixteenth column and eighth row, offset into the table, the first light from the sky in its rings of 8 (every
+  // eighth texel each way held the same: 1 024 texels, the farthest 6.5e-4 off, 325 s of the processor)
   const SPUN = { size: 1, gap: 5.7, slow: 1, spins: [[0.3, 0.2, 0.8], [0, -0.6, 0.5]] }
   const SPUN_TABLES = [['edge on, the sheet 13 r_s behind the blast', 1, -13], ['face on, the sheet through the blast', 0, 0]]
     .flatMap(([name, edge, depth]) => [0, 1, 2, 3].map(part => [`${name}, columns ${part * 64 + 4} to ${part * 64 + 52}`, { edge, depth, columns: [part * 64 + 4, part * 64 + 64] }]))
@@ -55,16 +56,16 @@ export default function echoFirst ({ law, waiting }, m) {
     t.below(`${name}: the farthest one's light-time off the first image's, as a share of the light-time from the blast`, widest, 0.02)
   })
 
-  // The blast's light front over the sheet (scripts/lab/sheet_front.mjs, F42's reference): round the close spinning
-  // pair turning face on with the sheet through the blast (the survey's p2-face), its row 22, 2.5 r_s from the blast
-  // by the main hole's circle; its texel 80 a place 1.1 r_s from the main hole's
-  // centre as the star exploded, inside a still hole's photon sphere, which the hole leaves as the pair turns, and
-  // whose light goes round the hole as it leaves: out past the place's sphere, back in and out again
+  // The blast's light front over the sheet (scripts/lab/sheet_front.mjs): round the close spinning pair turning face on
+  // with the sheet through the blast (the survey's p2-face), its row 22, 2.5 r_s from the blast by the main hole's
+  // circle. Its texel 80 is a place 1.1 r_s from the main hole's centre as the star exploded, inside a still hole's
+  // photon sphere, which the hole leaves as the pair turns, and whose light goes round the hole as it leaves: out past
+  // the place's sphere, back in and out again
   const FRONT_TABLE = 'p2-face'
   const FRONT_ROW = 22
   const FRONT_COLUMN = 80
-  // Its light as that front found it (13.12.2026: 7.638 r_s / c after its distance at c, in the fine steps from the
-  // front's launch at three halvings by the holes; four leave the fine light where it was, and the card's search dark)
+  // r_s / c after the distance at c, as that front found it in the fine steps from its launch at three halvings by the
+  // holes; four leave the fine light where it was, and the card's search dark
   const FRONT_LIGHT = 7.638
   law('Light that goes round a hole lights a place the hole has left: round the close spinning pair turning face on, the blast\'s light front over the sheet lights a texel inside the main hole\'s photon sphere as the star exploded, which the search leaves dark, by light that crosses the place\'s sphere a third time, found again in the fine steps (F42)', t => {
     const { shape, pair } = layPairTable(m, PAIR_TABLES.find(table => table.name === FRONT_TABLE))
@@ -82,12 +83,11 @@ export default function echoFirst ({ law, waiting }, m) {
     t.within('its light found again in the fine steps, r_s / c after its distance at c', fine, FRONT_LIGHT, 0.01)
     t.above('the row\'s texels the front lights, of 256', lit, 220)
   })
-  // The card's table is laid from the front itself (F42 by way B, 14.12.2026: ECHO_FRONT of blast_echo_moving.ts), a
-  // fixed sky of launches with no halvings, laid at the lab's thresholds, the search only where it lays no light. Its
-  // stand-in here is the reference front with no halving past its base sky (base 7: launches some 0.009 rad apart,
-  // the card's 0.012 round the equator), each texel at the weighted time of the triangle that lights it first. Its
-  // 327 680 triangles are 32 cases of neighbours, the least light of them the texel's: the sky as one case took
-  // 364 s (14.12.2026)
+  // The card lays the table from the front itself (ECHO_FRONT of blast_echo_moving.ts): a fixed sky of launches with no
+  // halvings, at the lab's thresholds, the search only where it lays no light. Its stand-in here is the reference front
+  // with no halving past its base sky (base 7: launches some 0.009 rad apart, the card's 0.012 round the equator), each
+  // texel at the weighted time of the triangle that lights it first. Its 327 680 triangles are 32 cases of neighbours,
+  // the least light of them the texel's: the sky as one case takes 364 s
   const FIXED_SKY = { rows: [FRONT_ROW], base: 7, deep: 0, far: 0 }
   const FIXED_PARTS = 32
   waiting('F42', 'The sheet table lights a place the hole has left by the light that goes round the hole: round the close spinning pair turning face on, the blast\'s light front laid on a fixed sky with no halvings, as the card lays the table, lights the texel by the main hole within the echo\'s bar of 0.02 of the light-time from the blast of the 7.638 r_s / c after its distance at c the reference front finds', Array.from({ length: FIXED_PARTS }, (_, k) => k), part => {
@@ -106,17 +106,16 @@ export default function echoFirst ({ law, waiting }, m) {
     t.below('off the reference front\'s, as a share of the light-time from the blast', Math.abs(got - FRONT_LIGHT) / (Math.hypot(...at) + FRONT_LIGHT), 0.02)
   })
 
-  // Where a hole outruns the blast's light (F26): the closest pair, two equal holes 5.7 r_s apart turning at 0.21 c
-  // each, its light slowed so Light Crossing times Orbit Speed times a hole's speed is 10 and 20. A hole passes the
-  // light more than once, and a place's first light may come by any crossing of its sphere: the reference's launches
-  // over the whole sky in rings of 8, Newton's from each, in steps half the card's share and twice as many as the
-  // search's at that outrun, their light followed past half a turn (two whole turns: light that goes round a hole as
-  // it passes). Places in the orbit's plane 4 and 12 r_s from the blast every eighth of a turn, and 3 r_s off it
+  // Where a hole outruns the blast's light: the closest pair, two equal holes 5.7 r_s apart turning at 0.21 c each, its
+  // light slowed so Light Crossing times Orbit Speed times a hole's speed is 10 and 20. A hole passes the light more
+  // than once, and a place's first light may come by any crossing of its sphere: the reference's launches over the
+  // whole sky in rings of 8, Newton's from each, in steps half the card's share and twice as many as the search's at
+  // that outrun, their light followed past half a turn (two whole turns: light that goes round a hole as it passes)
   const OUTRUN_PLACES = [4, 12].flatMap(far => [0, 3].flatMap(lift => Array.from({ length: 8 }, (_, k) => [
     far * Math.cos(Math.PI * (k + 0.5) / 4), far * Math.sin(Math.PI * (k + 0.5) / 4), lift
   ])))
-  // A case each outrun and place, their counts added and their widest the widest: the places of
-  // an outrun as one case took 348 s (14.12.2026)
+  // A case each outrun and place, their counts added and their widest the widest: an outrun's places as one case take
+  // 348 s
   const OUTRUNS = [10, 20]
   const OUTRUN_CASES = OUTRUNS.flatMap(outrun => OUTRUN_PLACES.map((_, part) => [outrun, part]))
   waiting('F26', 'Where a hole outruns the blast\'s light every place the blast\'s light reaches is lit at its first light: round the closest pair, Light Crossing times Orbit Speed times a hole\'s speed 10 and 20, the search against the first of every image from launches over the whole sky followed past half a turn, within the echo\'s bar of 0.02 of the light-time from the blast', OUTRUN_CASES, ([outrun, part]) => {
@@ -148,15 +147,13 @@ export default function echoFirst ({ law, waiting }, m) {
     }
   })
 
-  // F25's Done when: light from the blast to spheres 50 to 1 000 r_s round the closest pair, at Light Crossing 1 and
-  // 3, in the card's steps with the card's rounds of the retarded moment, against the same launches followed in steps
-  // forty times finer with the moment solved to the last digit; launches clear of the holes, in and off the orbit's
-  // plane and along its axis. A launch's reference is held at twice its fineness (14.12.2026): light both take to the
-  // sphere within the bars, or both see the same hole take, settles it, and the card's light does the same. At Light
-  // Crossing 3 the holes run at 0.63 of the light: the second takes the launch along 0.3,1,0.1 and the first the launch
-  // along -0.4,-0.9,0.3, in both references and the card's steps, light carrying its clock where no root runs forward (lightAt of
-  // blast_echo_moving.ts); held at the root's floor, a stage past g_tt's 0 by the second hole stepped the card's light
-  // onto the sphere and the references forty and eighty times finer 47 r_s apart
+  // Launches clear of the holes, in and off the orbit's plane and along its axis, in the card's steps with the card's
+  // rounds of the retarded moment. A launch's reference is held at twice its fineness: light both take to the sphere
+  // within the bars, or both see the same hole take, settles it, and the card's light does the same. At Light Crossing
+  // 3 the holes run at 0.63 of the light: the second takes the launch along 0.3,1,0.1 and the first the launch along
+  // -0.4,-0.9,0.3, in both references and the card's steps, light carrying its clock where no root runs forward
+  // (lightAt of blast_echo_moving.ts). Held at the root's floor instead, a stage past g_tt's 0 by the second hole lands
+  // the card's light and the references forty and eighty times finer 47 r_s apart on the sphere
   law('Far from a turning pair the card\'s steps hold the blast\'s light through the field each hole sent at its retarded moment (F25): light from the blast to spheres 50 to 1 000 r_s round the closest pair, at Light Crossing 1 and 3, against the same launch followed in steps forty times finer with the retarded moment solved to the last digit, its light-time within the row\'s bar of 0.01 and its landing within the aim\'s miss of 0.002 of the distance', t => {
     const card = new Float64Array(H.length)
     const fine = new Float64Array(H.length)

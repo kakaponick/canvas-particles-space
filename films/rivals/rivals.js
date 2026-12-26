@@ -1,43 +1,25 @@
-// Соперники: two rival black holes that borrow matter from each other, and every gain costs them. One
-// continuous scene, one pair, 82 seconds, no cut: the physics is what moves.
+// Соперники: two rival black holes that borrow matter from each other, and every gain costs them. One continuous scene,
+// one pair, 82 seconds, no cut: the physics is what moves.
 //
-// The idea. Hole A (main, a ring of fire-orange matter) and hole B (the companion, a ring of ice-blue matter)
-// pass matter back and forth in twelve transfers, faster and faster. The matter in transit is a third flow,
-// a small bright ring that hops along the line between the holes (flowCPair slides from the giver's hole to
-// the taker's) and collapses into the taker. The taker is rewarded: its ring brightens, thickens, widens and
-// turns faster, its spin goes up (accretion spins a hole up), the pair's mass shifts toward it, a bloom flash
-// marks the moment. The cost is the pair's: every transfer drops companionDistance a step and the distance
-// also creeps lower in between, so by Kepler's law the pair turns faster with every gift; the waves grow, the
-// pull on the field strengthens, the lens widens. Colours mix as matter passes: both flows slide, a twelfth
-// of the way at each transfer, from fire and ice toward the warm and cold white that light of both colours
-// would add up to. After the last transfer both holes grab at once, the distance plunges to 0 over 8.5 s
-// (the pair whips round, the swirl of both rings climbs with it), they merge, the merged hole rings in slow
-// motion, and the one hole that is left wears both colours: two rings crossing at it in the pale fire and
-// ice, its ring's approaching side ice-blue and its receding side orange (Doppler).
+// The idea. Hole A (main, fire-orange ring) and hole B (the companion, ice-blue ring) pass matter back and forth in
+// twelve transfers, faster and faster; the matter in transit is a third flow, a small ring that hops along the line
+// between the holes (flowCPair slides from the giver's hole to the taker's) into the taker. The taker is rewarded: its
+// ring brightens, thickens, widens and turns faster, its spin goes up (accretion spins a hole up), the pair's mass
+// shifts toward it. The cost is the pair's: every transfer drops companionDistance a step, and it creeps lower in
+// between, so by Kepler's law the pair turns faster with every gift. Both flows slide a twelfth of the way at each
+// transfer from fire and ice toward the warm and cold white that light of both would add to. After the last, both grab
+// at once, the distance plunges to 0 over 8.5 s, they merge and ring, and the one hole wears both colours, its ring's
+// approaching side ice-blue and receding side orange (Doppler).
 //
-// The tether. The camera is a cable between the two holes: it hangs between them (cameraMoveIn takes it from
-// the far view in to a few radii from the pair's centre), cameraPair slides the view to the hole that is
-// taking, and from 34 s to 58 s cameraYaw is driven by the orbit's own phase, integrated in the script from
-// the same distance and speed the film plays (the law is stepPair's: Kepler, omega = speed * 1.2 * 2.598 /
-// (size / 100) * sqrt(1 / orbit^3) with orbit = distance * 2.598 in main radii), so the camera twists back
-// and forth as a cable would, once for every two turns of the pair, faster as the pair closes. Pitch and
-// roll lean slowly under it. The camera only serves the physics: about a fifth of the keys.
+// The tether. The camera is a cable between the holes: cameraMoveIn hangs it between them, cameraPair slides the view
+// to the taker, and from 34 s to 58 s cameraYaw is driven by the orbit's own phase, integrated in the script from the
+// distance and speed the film plays (stepPair's Kepler: omega = speed * 1.2 * 2.598 / (size / 100) * sqrt(1 / orbit^3),
+// orbit = distance * 2.598 in main radii), once for every two turns of the pair.
 //
-// Colours: fire #ff6a14 and ice #14b8ff, the colours of the two sides of a Doppler-shifted ring and of
-// hydrogen red and oxygen teal in the sky behind; the nebula is red and teal over bright stars, the lensed
-// grid a deep blue. No violet, lilac or pink.
+// Colours: fire #ff6a14 and ice #14b8ff, the two sides of a Doppler-shifted ring and the hydrogen red and oxygen teal
+// of the sky behind; a deep blue grid. No violet, lilac or pink.
 //
-// Key tally, counted by hand (the film was written without a preview or a check and has not been run):
-//   companionDistance, one drive over 66.3 s ................. 3 978  the cost, the whole law of the film
-//   flowCPair, 12 hops of 1.3 s (78 keys each) ................ 936   the matter crossing
-//   swirl of both rings, one drive over 8.5 s, 2 values ....... 1 020  the plunge
-//   cameraYaw, one drive over 24 s ............................ 1 440  the cable's twist
-//   12 transfers, 22 values each, an anchor and a target ....... 528
-//   12 transfers, the hop's brightness, fall, colour, the bloom 180
-//   the camera's eased lanes (zoom, in, pitch, roll, pair) ..... 110
-//   the plunge, the merger and the ending, the pair's speed .... 75
-//   total about 8 270 parameter changes; about 6 200 of them are the physics (distance, hops, swirl,
-//   transfers), about 1 550 the camera.
+// Never run: written without a preview or a check.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/rivals/rivals.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/rivals/rivals.js films/rivals/out/rivals.mp4
 /* global film, set, to, drive, wait, shot, caption, meanwhile, slow, at, now */
@@ -57,7 +39,7 @@ const SIZE = 6.5 // blackHoleSize at the start, the pair's time scale
 film({
   size: '1080p', fps: 60, seed: 77, warmup: 8,
   settings: {
-    // 3D from the first frame, looking along the flight with the camera well out from the pair
+    // Looking along the flight, the camera well out from the pair
     cameraYaw: 0, cameraPitch: 10, cameraFloat: 0.5, cameraBank: 0.14,
     cameraZoom: 1, cameraPair: 0, cameraMoveIn: 0,
     // The pair: equal holes on a tilted orbit; the plane precesses with the spins
@@ -76,11 +58,10 @@ film({
     // The lens, the rings, the halo
     ringBrightness: 2, ringGlow: 0.8, ringDoppler: 0.2,
     bloom: 1.1, bloomThreshold: 0.5, bloomReach: 0.05,
-    // The sky: hydrogen red and oxygen teal over bright stars, the lensed grid a box of blue lines
+    // The sky and its lensed grid
     starsBrightness: 2, nebula: 0.5, nebulaSize: 25, nebulaHydrogen: '#a8281a', nebulaOxygen: '#127a7a',
     nebulaStarlight: '#ffcf8a', gridSky: 0.3, gridColor: '#4a86ff',
-    // A ring of matter round each hole, in its colour; the third flow is the matter in transit, dark until
-    // a transfer sends it across
+    // A ring round each hole; flow C is the matter in transit, dark until a transfer
     flowPairPlane: 1,
     flowA: 1.4, flowACount: 3500, flowAFrom: 2.6, flowATo: 2.6, flowASpread: 0.8, flowASwirl: 1.3,
     flowALife: 7, flowATrail: 0.9, flowASize: 1.3, flowAColor: FIRE, flowAPair: -1,
@@ -102,8 +83,8 @@ const BEATS = [
   [38.5, 'A', 0.8], [42, 'B', 0.7], [45, 'A', 0.6], [47.8, 'B', 0.55], [50.4, 'A', 0.5], [53, 'B', 0.45]
 ]
 
-// The gap as a polyline: a creep before each transfer, a step during it; then the plunge. The same function
-// drives companionDistance and the camera's phase, so they agree
+// The gap: a creep before each transfer, a step during it, then the plunge. Drives both companionDistance and the
+// camera's phase, so they agree
 const KNOTS = [[0, D0]]
 {
   const total = BEATS.reduce((sum, beat) => sum + beat[2], 0)
@@ -188,10 +169,8 @@ BEATS.forEach(([t, takes], i) => {
   const bloomRest = 1.1 + 0.03 * i
   pairLane.push([t + 0.8, around(takes)])
   at(t, () => {
-    // The gift lights the taker's ring: a flash of bloom that settles
     meanwhile(() => { to({ bloom: 2.2 }, 0.25, 'out'); to({ bloom: bloomRest }, 1.6, 'in') })
-    // The matter in transit: a small ring lights at the giver, in the giver's colour, slides along the line
-    // to the taker and takes its colour on the way, then falls into it and goes dark
+    // The matter in transit: from the giver to the taker, taking the taker's colour, into it
     meanwhile(() => {
       set({ flowCPair: around(giver), flowCColor: giverColour })
       to({ flowC: 2 }, 0.3, 'out')
@@ -208,8 +187,7 @@ BEATS.forEach(([t, takes], i) => {
 
 set({ fade: 1 })
 
-// The cost: the gap, one law for the whole film. A creep and a step for each transfer, a pause after the
-// twelfth, then the plunge to nothing
+// The cost, one law for the whole film
 meanwhile(() => { drive({ companionDistance: s => gap(s) }, DRIVE_END) })
 // Kepler turns the pair faster as the gap falls; the rate of its time rises too
 at(0, () => { to({ companionSpeed: 1.5 }, 50, 'linear'); to({ companionSpeed: 2 }, 16, 'linear') })
@@ -221,7 +199,7 @@ lane('cameraPitch', [[0, 10], [8, 22], [20, 8], [34, 28], [46, -12], [58, 20], [
 lane('cameraRoll', [[12, 8], [24, -10], [40, 14], [52, -16], [60, 25], [66, 0], [76, -8], [82, 0]])
 lane('cameraPair', [...pairLane.slice(1), [59, 0], [82, 0]], 0)
 lane('cameraYaw', [[8, 18], [20, -25], [34, 30]])
-// 34 to 58 s: the cable's twist, once for every two turns of the pair, faster as the pair closes
+// The cable's twist: once for every two turns of the pair
 at(34, () => {
   drive({
     cameraYaw: s => {
@@ -232,8 +210,7 @@ at(34, () => {
 })
 lane('cameraYaw', [[66, 45], [76, 100], [82, 150]], 58)
 
-// The plunge: both holes grab at once. The pull, the waves, the lens, the spins and both rings go up, the
-// rings' swirl climbs with the pair's turn, and the sky's grid lights
+// The plunge: both holes grab at once
 at(PLUNGE_AT, () => {
   meanwhile(() => {
     drive({
@@ -251,41 +228,36 @@ at(PLUNGE_AT, () => {
 })
 // The merged hole's ring takes both colours: ice on the side turning to us, fire on the other
 at(62, () => { to({ ringDoppler: 0.85, ringColorApproaching: '#6fe0ff', ringColorReceding: '#ff6a1a' }, 6) })
-// What is left: two rings crossing at the one hole, in the pale fire and ice, its spin still high
+// What is left: two rings crossing at the one hole
 at(MERGED_AT, () => {
   meanwhile(() => { to({ flowBTilt: 70, flowASwirl: 1.8, flowBSwirl: 1.8, flowA: 2.2, flowB: 2.2 }, 4) })
   meanwhile(() => { to({ flowAFrom: 3.6, flowATo: 3.6, flowBFrom: 3, flowBTo: 3, bloom: 1.4 }, 5) })
 })
 
 shot('двое', () => {
-  // Two equal holes on a tilted orbit 13 radii apart, a ring of fire round one and of ice round the other,
-  // the field a dust the pair's gravity leans toward them; the camera far out, drifting in
+  // The opening: two equal holes, a ring of fire and one of ice, the camera far out, drifting in
   to({ fade: 0 }, 2.5)
   wait(8)
 })
 
 shot('долги', () => {
-  // Six transfers: the giver's ring dims and narrows, a small white ring hops along the line between the
-  // holes taking the taker's colour and drops into it; the taker's ring blooms, thickens and turns faster,
-  // and the gap falls a step. The view slides to the taker each time and the camera swings in
+  // Six transfers
   wait(26)
 })
 
 shot('ускорение', () => {
-  // Six more, every three seconds and closer: the pair's turn quickens (about 5 s a turn at the end), its
-  // waves stretch the grid and the nebula, the camera, now between them, twists with the orbit
+  // Six more, about every 3 s: the pair's turn quickens, its waves stretch the grid and the nebula, the camera between
+  // them
   wait(23.5)
 })
 
 shot('провал', () => {
-  // Both grab; the gap falls from 3.2 radii to nothing, the turn whips round, the rings spin up, the shadows
-  // touch and become one oval
+  // Both grab: the gap falls to nothing, the shadows touch and become one oval
   wait(MERGED_AT - PLUNGE_AT)
 })
 
 shot('одна', () => {
-  // The merged hole rings in slow motion, its spin drags the field, two rings cross at it in the pale fire
-  // and ice, its Doppler ring ice on one side and orange on the other; the camera backs away and rises
+  // The end: the merged hole rings in slow motion; the camera backs away and rises
   wait(0.4)
   slow(0.3, () => { wait(3.6) })
   wait(2)

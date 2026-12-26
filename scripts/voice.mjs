@@ -1,7 +1,6 @@
-// The narration of a film that is a reel: each line is spoken by VoiceStudio on this machine in the voice of
-// a profile, and the film waits for it, since every clip reads the length of its lines as input and marks
-// the second each one starts at (say() in the clips). A film's own script in its folder names what is said
-// and by whom and calls voiceFilm, which reads the job from the command line:
+// The narration of a film that is a reel: VoiceStudio on this machine speaks each line in a profile's voice, and every
+// clip reads its lines' lengths as input and marks the second each starts at (say() in the clips). A film's own script
+// in its folder names what is said and by whom and calls voiceFilm, which reads the job from the command line:
 //   node films/<film>/voice.mjs          speaks the lines not yet spoken and writes their lengths, their cue
 //                                        words' seconds and every word's seconds into the reel, as each clip's
 //                                        input (the words become the clip's subtitles at its say: marks)
@@ -13,13 +12,13 @@
 //                                        platforms' own players. The film goes to production silent
 //   node films/<film>/voice.mjs plan     lists the lines not yet spoken and checks a voice's sample, asking no
 //                                        server: what a rented machine would be given
-// A second word names another of the film's voices: "speak omnivoice" writes a copy of the reel paced by that
-// voice's takes, films/<film>/voices/omnivoice.json, and "mix omnivoice" its sound; the film stays as it is.
-// Takes are kept in films/voice/, so only a changed line is spoken again.
-// A film that is one script (films/<film>/<film>.js, no reel) is voiced as a reel of that one clip: its LINES
-// and its say() marks are read from the script, its lengths go only to films/voice/, and its sound is laid
-// at the seconds it marks, so a line must end before the next one starts.
-// VOICESTUDIO_URL=http://host:port names another VoiceStudio.
+// - A second word names another of the film's voices: "speak omnivoice" writes a copy of the reel paced by that voice's
+//   takes, films/<film>/voices/omnivoice.json, "mix omnivoice" its sound; the film stays as it is
+// - Takes are kept in films/voice/: only a changed line is spoken again
+// - A film that is one script (films/<film>/<film>.js, no reel) is voiced as a reel of that one clip, by the script's
+//   LINES and say() marks: its lengths go only to films/voice/, and its sound is laid at the seconds it marks, so a
+//   line must end before the next one starts
+// - VOICESTUDIO_URL=http://host:port names another VoiceStudio
 import './net_ipv4.mjs'
 import { Buffer } from 'node:buffer'
 import { execFileSync } from 'node:child_process'
@@ -29,29 +28,25 @@ import path from 'node:path'
 import process from 'node:process'
 import vm from 'node:vm'
 import { fileURLToPath } from 'node:url'
-// The film's own cutter of subtitles, so the SRT and VTT break a line where a film's subtitles do (Node strips
-// its types as it loads it)
+// The film's own cutter: the SRT and VTT break a line where a film's subtitles do (Node strips its types as it loads
+// it)
 import { PLATFORM_ROOM, chunkSpeech, timeChunks, writeSrt, writeVtt } from '../src/lib/speech_chunks.ts'
 
 const STUDIO = process.env.VOICESTUDIO_URL ?? 'http://127.0.0.1:3900'
 const RATE = 48000
-// The level every take is brought to, and the most the mix may reach
+// The root mean square of every take, and the mix's peak
 const VOICE_LEVEL = 0.11
 const PEAK = 0.95
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const films = path.join(root, 'films')
 const takes = path.join(films, 'voice')
-// A film's own reel in its folder (films/README.md)
 const reelOf = film => path.join(films, film, `${film}.json`)
-// A reel, or a film that is one script read as a reel of that one clip
 function readReel (film, file = reelOf(film)) {
   if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'))
   if (fs.existsSync(path.join(films, film, `${film}.js`))) return { clips: [{ film: `films/${film}/${film}.js` }] }
   throw new Error(`No reel at ${file}`)
 }
-
-// ---- wav ----
 
 function readWav (file, bytes = fs.readFileSync(file)) {
   let rate = 0
@@ -76,7 +71,7 @@ function readWav (file, bytes = fs.readFileSync(file)) {
   throw new Error(`${file}: no sound in it`)
 }
 
-// How loud a sound is, as the root mean square of its samples (0.003 is about -50 dB)
+// Root mean square; 0.003 is about -50 dB
 const loudness = ({ mono }) => {
   let power = 0
   for (const sample of mono) power += sample * sample
@@ -84,9 +79,9 @@ const loudness = ({ mono }) => {
 }
 const decibels = level => 20 * Math.log10(level + 1e-9)
 
-// How loud a sound's pauses are, in dB: the 5th percentile of its 20 ms frames. A clean recording falls below
-// -50 dB between phrases (the 34 s sample of meditation_4d: -70); music, hiss or another voice under the speech
-// keeps them above it (pink noise at a tenth of that sample's loudness: -46)
+// In dB: the 5th percentile of its 20 ms frames. A clean recording falls below -50 dB between phrases (the 34 s sample
+// of meditation_4d: -70); music, hiss or another voice under the speech keeps it above (pink noise at a tenth of that
+// sample's loudness: -46)
 function pausesOf ({ rate, mono }) {
   const hop = Math.round(rate * 0.02)
   const levels = []
@@ -99,9 +94,9 @@ function pausesOf ({ rate, mono }) {
   return levels[Math.floor(levels.length * 0.05)] ?? -120
 }
 
-// The median pitch of a voice, in hertz, by autocorrelation over its voiced stretches (40 ms frames every
-// 20 ms, 70 to 400 Hz): about 85 to 155 Hz for most men's voices and 165 to 255 for most women's, so a clone
-// whose pitch is far from its sample's is not speaking in that voice. Null when nothing in it is voiced
+// Median, in hertz, by autocorrelation over the voiced stretches (40 ms frames every 20 ms, 70 to 400 Hz); null when
+// nothing is voiced. Most men's voices stand at 85 to 155 Hz, most women's at 165 to 255: a clone far from its sample's
+// pitch is not speaking in that voice
 function pitchOf ({ rate, mono }) {
   const frame = Math.round(rate * 0.04)
   const hop = Math.round(rate * 0.02)
@@ -154,8 +149,8 @@ function writeWav (file, mono) {
   fs.writeFileSync(file, Buffer.concat([header, data]))
 }
 
-// A take at the film's rate, without the silence the engine leaves at its ends, at the level of the others;
-// `lead` is the seconds cut from its start
+// At the film's rate and VOICE_LEVEL, without the silence the engine leaves at the ends; `lead` is the seconds cut from
+// the start
 function voiceOf (file) {
   const { rate, mono } = readWav(file)
   let from = 0
@@ -184,18 +179,16 @@ function voiceOf (file) {
   return voice
 }
 
-// A line's words as a recognizer writes them, in any alphabet; ё is written е as often as not
+// As a recognizer writes them, in any alphabet; ё is written е as often as not
 const words = text => text.toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}' ]+/gu, ' ').split(/\s+/).filter(Boolean)
 
-// The words of a line as it is written, each with the seconds it is said at in its take, `lead` cut from the
-// take's start and `length` its end: what the recognizer heard is matched to the line word by word (the
-// longest run of the same words in the same order), and a word heard otherwise, or not at all, takes the
-// place its letters give it between the words around it. [word, start, end], to the hundredth
+// [word, start, end] of each word of a line as written, in seconds of its take to the hundredth, `lead` cut from the
+// take's start and `length` its end. What the recognizer heard is matched to the line by their longest common
+// subsequence; a word heard otherwise, or not at all, takes the place its letters give it between the words around it
 export function wordTimes (text, heard, lead, length) {
   const written = text.trim().split(/\s+/).filter(Boolean)
   const keys = written.map(word => words(word).join(''))
   const got = heard.map(([word]) => word)
-  // The longest common run, read back from its table
   const table = Array.from({ length: written.length + 1 }, () => new Int32Array(got.length + 1))
   for (let a = written.length - 1; a >= 0; a--) {
     for (let b = got.length - 1; b >= 0; b--) {
@@ -216,7 +209,6 @@ export function wordTimes (text, heard, lead, length) {
       b++
     }
   }
-  // A word not matched lies between the matched ones around it, by its letters
   const letters = written.map(word => Array.from(word).length + 1)
   for (let a = 0; a < written.length;) {
     if (starts[a] !== null) { a++; continue }
@@ -240,12 +232,9 @@ export function wordTimes (text, heard, lead, length) {
   })
 }
 
-// ---- what a reel's clips say ----
-
-// The lines a reel's clips hold (each clip's own LINES) and the words its picture answers to (every
-// cues[line][word] a clip asks for), read by playing each script with words that do nothing but keep the
-// time. So a line is written once, in the clip that says it, and a cue is a word the clip itself names.
-// A word is kept as the clip writes it, which is the name it will look it up by
+// The lines a reel's clips hold (each clip's own LINES) and the words its picture answers to (every cues[line][word] a
+// clip asks for), read by playing each script with words that only keep the time: a line is written once, in the clip
+// that says it. A cue is kept as the clip writes it, the name it will look it up by
 export function linesOfReel (film) {
   const reel = readReel(film)
   const lines = {}
@@ -271,7 +260,7 @@ export function linesOfReel (film) {
       wait: pass,
       to: (values, seconds) => pass(seconds),
       drive: (values, seconds) => pass(seconds),
-      // A breath takes no time and returns a round's seconds, which a clip waits on
+      // Takes no time and returns a round's seconds, which a clip waits on
       breathe: (values, parts) => ['in', 'hold', 'out', 'rest'].reduce((sum, part) => sum + Math.max(0, Number(parts?.[part]) || 0), 0),
       shot: (name, work) => play(work),
       slow: (speed, work) => play(work),
@@ -286,14 +275,14 @@ export function linesOfReel (film) {
         clock = end
       },
       now: () => clock,
-      // The journey through the powers of ten takes no time; its frame's size is asked only by what plays
+      // Takes no time; its frame's size is asked only by what plays
       powers: () => ({ L: () => 0, share: () => 0, when: () => null }),
       random: () => 0.5,
       pick: list => list[0],
       spring: share => share
     }
     try {
-      // A clip with no LINES says nothing (credits): the name is then not there to return
+      // A clip with no LINES says nothing (credits)
       const own = new vm.Script(`(function () { ${source}\n; return typeof LINES === 'object' ? LINES : {} })()`, { filename: clip.film })
         .runInNewContext(stage, { timeout: 20000 })
       for (const [name, text] of Object.entries(own)) {
@@ -304,7 +293,7 @@ export function linesOfReel (film) {
       throw new Error(`${clip.film} could not be read for its lines: ${error.message}`)
     }
   }
-  // A cue is heard after the one before it, so the words go in the order the line says them
+  // In the order the line says them: a cue is looked for after the one before it
   const cues = {}
   for (const [name, set] of Object.entries(asked)) {
     if (!(name in lines)) continue
@@ -316,21 +305,20 @@ export function linesOfReel (film) {
   return { lines, cues }
 }
 
-// ---- the three jobs ----
-
-// film: the name of the reel's folder in films/. lines: what is said, by the name the clips call it by,
-// spelled the way it is spoken. cues: the words the picture answers to, { line: ['word', ...] }: the second
-// each is said at goes to the clips as input.cues[line][word]; a word the recognizer tends to mishear names
-// what it hears instead after a bar ('w|double'), or in `heardAs` ({ w: ['double'] }).
-// profile, language, seed, delivery: the VoiceStudio profile that speaks, and how.
-// voices: the engines the film is spoken by: the one VoiceStudio is asked for, what it is told beside the
-// line, and what tells its takes and files from the film's own (`own`). The film's voice is the first. A voice
-// with `servers` is spoken by audio.cpp servers instead (a rented machine: scripts/drama3_server.sh), its `engine`
-// the model's id there, cloning the profile's own recording; they speak at once, a line each.
-// A voice may name its own VoiceStudio `profile`. A voice in another language names its `language` and its own
-// `lines`, by the same names, and its `cues`, each
-// 'word|the same word in its language' (as written in its line): the clips look the second up by the first.
-// takes: what the names of the film's takes in films/voice/ begin with
+// - film: the name of the reel's folder in films/
+// - lines: what is said, by the name the clips call it by, spelled the way it is spoken
+// - cues: the words the picture answers to, { line: ['word', ...] }: the second each is said at goes to the clips as
+//   input.cues[line][word]. A word the recognizer mishears names what it hears instead after a bar ('w|double'), or in
+//   `heardAs` ({ w: ['double'] })
+// - profile, language, seed, delivery: the VoiceStudio profile that speaks, and how
+// - voices: the engines, the film's own voice first: the one VoiceStudio is asked for, what it is told beside the line,
+//   and what tells its takes and files from the film's own (`own`)
+// - a voice's `servers`: audio.cpp servers speak it instead (a rented machine: scripts/drama3_server.sh), at once, a
+//   line each, cloning the profile's recording; `engine` is the model's id there
+// - a voice's `profile`: a VoiceStudio profile of its own
+// - a voice's `language`, its `lines` by the same names, its `cues`, each 'word|the same word in its language' (as
+//   written in its line): the clips look the second up by the first
+// - takes: what the names of the film's takes in films/voice/ begin with
 export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, heardAs = {}, profile: FILM_PROFILE, language: FILM_LANGUAGE, seed: SEED, delivery: DELIVERY, voices: VOICES, takes: TAKES = 'fd_' }) {
   const VOICE_NAME = process.argv[3] ?? Object.keys(VOICES)[0]
   const VOICE = VOICES[VOICE_NAME]
@@ -338,12 +326,8 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
   const LINES = VOICE.lines ?? FILM_LINES
   const CUES = VOICE.cues ?? FILM_CUES
   const LANGUAGE = VOICE.language ?? FILM_LANGUAGE
-  // A voice may be another VoiceStudio profile's: its name
   const PROFILE = VOICE.profile ?? FILM_PROFILE
-  // What this voice's files end in: nothing for the film's own
   const OF_VOICE = VOICE.own ? '' : '_' + VOICE_NAME
-  // The film, whose clips every voice plays, and the reel this voice paces: the film itself for its own
-  // voice, a copy in the film's voices/ for another
   const filmFile = reelOf(film)
   const reelFile = VOICE.own ? filmFile : path.join(films, film, 'voices', `${VOICE_NAME}.json`)
   const lengthsFile = path.join(takes, `${film}${OF_VOICE}_lines.json`)
@@ -356,23 +340,22 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
     }
   }
 
-  // A take is named by what made it, never by where: a server's address changes with every machine. The
-  // VoiceStudio voice a film was first spoken by keeps the names its takes had before there were voices
   const NAMED = new Map(Object.entries(LINES).map(([name, text]) => [text, name]))
   const seedOf = text => VOICE.seeds?.[NAMED.get(text)] ?? SEED
-  // What a server's model is given for a line: the line itself, or what the voice's say(name, text) makes of it
-  // (Drama 3's bracketed delivery tags around and inside it). The words heard are checked against the line
+  // What the model is given: the line itself, or what the voice's say(name, text) makes of it (Drama 3's bracketed
+  // delivery tags around and inside it). The words heard are checked against the line
   const inputOf = text => VOICE.say?.(NAMED.get(text), text) ?? text
-  // The film's own VoiceStudio voice names a take by its delivery; a line given a seed of its own in `seeds` adds
-  // it, and so does a line its say() gives another form, so it is spoken again while every other take keeps its name
+  // Named by what made it, never by where: a server's address changes with every machine. The film's own VoiceStudio
+  // voice keeps its own list of fields, or its takes on disk lose their names; a line's own seed (`seeds`) or say()
+  // form joins it only where it differs, so that line alone is spoken again
   const madeBy = (profile, text) => VOICE.own && !VOICE.servers
     ? [profile, LANGUAGE, SEED, DELIVERY, text, ...(seedOf(text) !== SEED ? [seedOf(text)] : []), ...(inputOf(text) !== text ? [inputOf(text)] : [])]
     : [profile, LANGUAGE, seedOf(text), VOICE.engine, VOICE.fields, inputOf(text)]
   const takeFile = (profile, text) => path.join(takes, TAKES + crypto.createHash('sha1').update(JSON.stringify(madeBy(profile, text))).digest('hex').slice(0, 12) + '.wav')
 
-  // The profile's own recording and its words, which a voice of an audio.cpp server is given with every line;
-  // a voice with a `sample` ({ audio: a WAV path from the repository's root, text: its words, word for word })
-  // takes that recording instead, on a server or in VoiceStudio, and no VoiceStudio profile
+  // The recording cloned with every line, and its words: the profile's own, or the voice's `sample` ({ audio: a WAV
+  // path from the repository's root, text: its words, word for word }), on a server or in VoiceStudio, with no
+  // VoiceStudio profile
   let sample = null
   async function sampleOf (profile) {
     if (sample) return sample
@@ -388,8 +371,7 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
     return sample
   }
 
-  // One take from an audio.cpp server (VOICE.servers, the addresses of its /v1/audio/speech): the line, the
-  // seed, and the profile's recording to clone
+  // One take from an audio.cpp server, `server` its address from VOICE.servers
   async function serverTake (profile, name, text, server) {
     const file = takeFile(profile, text)
     const { data, text: said } = await sampleOf(profile)
@@ -405,8 +387,8 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
     return file
   }
 
-  // One take: a line is spoken once and read from films/voice/ after that. The engine is named in the request,
-  // which leaves the one chosen in VoiceStudio as it is
+  // Spoken once, read from films/voice/ after that. The engine is named in the request, which leaves the one chosen in
+  // VoiceStudio as it is
   async function take (profile, name, text) {
     const file = takeFile(profile, text)
     if (fs.existsSync(file)) return file
@@ -417,7 +399,6 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
     const form = new FormData()
     form.set('text', inputOf(text))
     form.set('language', LANGUAGE)
-    // A voice with a `sample` of its own is cloned from that recording, and VoiceStudio's profiles stay as they are
     if (VOICE.sample) {
       form.set('ref_audio', new Blob([fs.readFileSync(path.join(root, VOICE.sample.audio))], { type: 'audio/wav' }), 'sample.wav')
       form.set('ref_text', VOICE.sample.text)
@@ -439,12 +420,11 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
     return file
   }
 
-  // What names the voice in its takes: the VoiceStudio profile's id, or what a sample holds
+  // What names the voice in its takes: the VoiceStudio profile's id, or the sample's hash
   async function profileId () {
     if (VOICE.sample) {
-      // A silent sample still clones: the model is given no voice and speaks in its own (a cut whose fade
-      // counted from the source's start once sent 12.8 s of silence to a rented machine, and 66 takes came
-      // back in a man's voice). So a sample is heard before anything is spoken or rented, plan included
+      // A silent sample still clones: the model is given no voice and speaks in its own. So a sample is heard before
+      // anything is spoken or rented, plan included
       const file = path.join(root, VOICE.sample.audio)
       const sound = readWav(file)
       if (loudness(sound) < 0.003) throw new Error(`${VOICE.sample.audio} is silent (${decibels(loudness(sound)).toFixed(0)} dB): cut it again before speaking`)
@@ -456,8 +436,8 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
     return found.id
   }
 
-  // What VoiceStudio hears in a take, with the seconds each word starts and ends at (takes written down before
-  // the subtitles kept the start alone); kept beside the take
+  // What VoiceStudio hears in a take, with the seconds each word starts and ends at, kept beside the take; an old kept
+  // file holds the start alone
   async function heardIn (file) {
     const kept = file.replace(/\.wav$/, '.words.json')
     if (fs.existsSync(kept)) return JSON.parse(fs.readFileSync(kept, 'utf8'))
@@ -475,8 +455,8 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
     return heard
   }
 
-  // Each spoken line's words as written, with the seconds they are said at in its take (wordTimes): from what
-  // the recognizer heard, or, for a take it cannot write down now (no VoiceStudio), spread by their letters
+  // Each spoken line's words as written, with the seconds they are said at in its take (wordTimes); of a take that
+  // cannot be written down now (no VoiceStudio), spread by their letters
   async function wordsOfLines (profile) {
     const result = {}
     const guessed = []
@@ -499,7 +479,6 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
   async function speak () {
     fs.mkdirSync(takes, { recursive: true })
     const profile = await profileId()
-    // Several servers speak at once, each taking the next line not yet spoken
     if (VOICE.servers) {
       const left = Object.entries(LINES).filter(([, text]) => !fs.existsSync(takeFile(profile, text)))
       await Promise.all(VOICE.servers.map(async server => {
@@ -512,12 +491,12 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
       const voice = voiceOf(await take(profile, name, text))
       lengths[name] = +(voice.length / RATE).toFixed(2)
       total += lengths[name]
-      // A take far slower than speech has silence in it the voice never left (Drama 3 can stall at a
-      // sentence's end): verify shows its words, and a seed of its own in `seeds` speaks it again
+      // Far slower than speech, a take has silence in it (Drama 3 can stall at a sentence's end): a seed of its own in
+      // `seeds` speaks it again
       const pace = words(text).length / lengths[name] * 60
       if (pace < 100) console.warn(`  ${name} goes at ${pace.toFixed(0)} words a minute: listen for a long silence in it`)
     }
-    // The cues are asked for after every line is spoken: the recognizer and the voice push each other off the card
+    // After every line is spoken: the recognizer and the voice push each other off the card
     const cues = {}
     for (const [name, wanted] of Object.entries(CUES)) {
       const file = takeFile(profile, LINES[name])
@@ -527,7 +506,6 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
       let after = -1
       for (const word of wanted) {
         const [key, ...others] = word.split('|')
-        // The word as the recognizer writes it, and what it is known to hear in its place
         const spoken = words(key).join('')
         const takenFor = [spoken, ...others.map(other => words(other).join('')), ...(heardAs[spoken] ?? [])]
         const found = said.findIndex(([each], index) => index > after && takenFor.includes(each))
@@ -539,14 +517,13 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
         cues[name][key] = +Math.max(0, said[found][1] - lead).toFixed(2)
       }
     }
-    // Every word of every line with the seconds it is said at: the film's subtitles, which a clip's "say:" mark
-    // reads from its input
+    // The film's subtitles, which a clip's "say:" mark reads from its input
     const wordsSaid = await wordsOfLines(profile)
     fs.writeFileSync(lengthsFile, JSON.stringify({ lines: lengths, cues, words: wordsSaid }, null, 1) + '\n')
     console.log(`${Object.keys(LINES).length} lines, ${total.toFixed(1)} s of speech. Wrote ${lengthsFile}`)
     if (fs.existsSync(filmFile)) {
-      // Another voice's reel is the film's clips over again with that voice's lengths, so a change to the
-      // film's clips reaches the copy the next time it is spoken
+      // Written anew from the film's reel, so a change to the film's clips reaches another voice's copy the next time
+      // it is spoken
       const reel = JSON.parse(fs.readFileSync(filmFile, 'utf8'))
       // Each clip is given the lines its own script names, written on one line of the reel
       const given = []
@@ -604,7 +581,7 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
     console.log(`The voice: the takes' median pitch ${spoken.toFixed(0)} Hz, the sample's ${own.toFixed(0)} Hz${apart > 4 ? ` — ${apart.toFixed(0)} semitones apart: the takes are not in the sample's voice, listen before using them` : ''}`)
   }
 
-  // The second each clip of the reel starts at, and the seconds its script marked
+  // `marks`: the second of the reel each line starts at
   function reelMarks () {
     const reel = readReel(film, reelFile)
     const space = path.join(root, '.claude', 'skills', 'space-scene', 'scripts', 'space.mjs')
@@ -661,8 +638,8 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
     fs.mkdirSync(path.dirname(out), { recursive: true })
     writeWav(out, sound)
     console.log(`Wrote ${out}: ${order.length} lines over ${duration.toFixed(1)} s`)
-    // The narration's subtitles for the platforms' own players, at the seconds the takes are laid at: each line
-    // cut as a film's subtitles are, into pieces of two lines of 42 letters at most
+    // At the seconds the takes are laid at, cut as a film's subtitles are, into pieces of two lines of 42 letters at
+    // most
     const wordsSaid = await wordsOfLines(profile)
     const chunks = timeChunks(order.flatMap(name => chunkSpeech(wordsSaid[name].map(([text, start, end]) => ({ text, start: marks[name] + start, end: marks[name] + end })), PLATFORM_ROOM)))
     for (const [kind, write] of [['srt', writeSrt], ['vtt', writeVtt]]) {
@@ -672,8 +649,6 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
     }
   }
 
-  // The lines this voice has not spoken yet and their words, asking no server: what a rented machine would be
-  // given, to count before it is rented
   async function plan () {
     const profile = await profileId()
     const left = Object.entries(LINES).filter(([, text]) => !fs.existsSync(takeFile(profile, text)))

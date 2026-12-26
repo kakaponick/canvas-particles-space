@@ -1,22 +1,21 @@
-// The last parsec. Two galaxies merge, and their black holes settle into the common centre as a pair. They
-// close in only by throwing out the stars that pass between them, each of which leaves faster than it came and
-// takes a share of the orbit with it; once the stars that can pass are spent, the pair stalls about a parsec
-// apart, where gravitational waves alone would take some 35 ages of the universe to finish it. In 2023 the
-// pulsar timing arrays heard a hum that such pairs most likely make, so they do get through, and how is open.
+// The last parsec. Two galaxies merge and their black holes settle at the centre as a pair, closing in only by throwing
+// out the stars that pass between them, each leaving faster and taking a share of the orbit. With those stars spent the
+// pair stalls about a parsec apart, where gravitational waves alone would take some 35 ages of the universe to finish
+// it. In 2023 the pulsar timing arrays heard a hum such pairs most likely make: they do get through, and how is open.
 //
-// The look is a draughtsman's: the sheet as a square mesh, seen from far below, so that the two wells hang
-// from it like a ceiling over the camera, in cold colours only, with the notes written by hand on the drawing
-// (films/last_parsec/letters.py draws them; the scene's caption faces are all set type).
+// The look is a draughtsman's: the sheet as a square mesh seen from far below, a ceiling over the camera with the two
+// wells hanging from it, cold colours only, notes written by hand (films/last_parsec/letters.py draws them; the scene's
+// caption faces are all set type).
 //
-// The stars are the field's particles, at rest until the pair's pull moves them: with all their speed kept
-// (Inertia 1) and no swirl of the scene's own, those that pass near the moving pair leave faster than they
-// came, and burn brighter for it, since a particle is as bright as it is fast. What is thrown out is not made
-// again near the pair, so the cloud round it empties by itself. The pair does not feel what it throws: its
-// approach is keyed here, a step for each stretch of throwing, and stops when the stars do.
+// The stars are the field's particles, at rest until the pair's pull moves them: with all their speed kept (Inertia 1)
+// and no swirl of the scene's own, those passing near the moving pair leave faster and burn brighter, since a particle
+// is as bright as it is fast. What is thrown out is not made again near the pair, so the cloud empties by itself. The
+// pair does not feel what it throws: its approach is keyed here, a step per stretch of throwing, and stops when the
+// stars do.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/last_parsec/last_parsec.js out.jpg
 /* global film, set, to, wait, shot, draw, now, at, meanwhile */
 
-// The width of each note, in shares of the frame's short side, as films/last_parsec/letters/letters.json gives it
+// Note widths, shares of the frame's short side, from films/last_parsec/letters/letters.json
 const WIDE = {
   title: 0.6051, merged: 0.6255, heavy: 0.2227, light: 0.2426, stars: 0.4171, pass: 0.4921, takes: 0.4671, shrinks: 0.0662, empty: 0.4083,
   stall: 0.1157, period: 0.3111, waves: 0.4199, age: 0.3324, hum: 0.6898, through: 0.3986, how: 0.3144
@@ -28,15 +27,14 @@ const LEAD = '#9cc6ff'
 function note (name, center, seconds, fade = 0.5) {
   draw({ kind: 'image', src: `films/last_parsec/letters/${name}.png`, center, width: WIDE[name], fade }, seconds)
 }
-// The main hole's radius on the screen, in shares of the short side, as this camera sees it (from the stills);
-// a place at a hole measures in its own radii, and the second hole's are 0.7 of these
+// The holes' radii on screen, shares of the short side, read from stills at this camera. A place at a hole is measured
+// in that hole's radii; the second's is 0.7 of the first's
 const RADIUS = { hole: 0.033, companion: 0.033 * 0.7 }
 // A note that rides one of the holes, with no leader
 function pinned (name, hole, away, seconds) {
   draw({ kind: 'image', src: `films/last_parsec/letters/${name}.png`, center: { [hole]: away }, width: +(WIDE[name] / RADIUS[hole]).toFixed(2), fade: 0.5 }, seconds)
 }
-// A note that rides one of the holes, `away` radii from its centre, with a leader line from the shadow's edge
-// toward it, as a drawing's callout
+// A note riding one of the holes, `away` radii from its centre, a leader from the shadow's edge toward it
 function callout (name, hole, away, seconds) {
   const [x, y] = away
   const length = Math.hypot(x, y)
@@ -50,12 +48,12 @@ film({
   seed: 4,
   warmup: 0.5,
   settings: {
-    // Seen from far below: the camera behind the sheet's far side, turned over, so the sheet is a ceiling
-    // and each well hangs from it toward the camera with its hole at the tip
+    // From below: the camera behind the sheet's far side, turned over, each well hanging toward it with its hole at the
+    // tip
     cameraYaw: 180,
     cameraPitch: -65,
     cameraRoll: 180,
-    // The mesh: square cells, which both wells dent alike (the rings and spokes are the main hole's alone)
+    // Square cells, which both wells dent alike; rings and spokes follow the main hole alone
     gridSheet: 0.55,
     gridRings: 0,
     gridCell: 3,
@@ -73,7 +71,7 @@ film({
     ringColor: '#e4f0ff',
     ringColorApproaching: '#eef7ff',
     ringColorReceding: '#3f63ff',
-    // The stars of the old cores: at rest until the pair moves them, keeping all the speed it gives
+    // The stars of the old cores
     numParticles: 5000,
     baseSpeed: 0,
     gravityInertia: 1,
@@ -121,7 +119,7 @@ shot('the pair, and the stars round it', () => {
 
 shot('thrown out', () => {
   const start = now()
-  // The gap as a drawing's dimension, from centre to centre, and the steps it takes
+  // The gap as a drawing's dimension line, and its steps
   draw({ kind: 'line', points: [{ hole: [0, 0] }, { companion: [0, 0] }], arrow: 'both', color: LEAD, width: 0.0014, draw: 0.8, fade: 0.5 }, 39)
   meanwhile(() => {
     wait(2)
@@ -147,8 +145,8 @@ shot('stalled', () => {
 })
 
 shot('the hum', () => {
-  // The camera goes on down and away from the pair, which is left as it is. The hum itself is not drawn: the
-  // scene's waves are a merger's, a ringing hole's or this pair's own, and none of them is the hum of many
+  // The hum is not drawn: the scene's waves are a merger's, a ringing hole's or this pair's own, none the hum of many
+  // pairs
   meanwhile(() => { to({ cameraMoveIn: -14 }, 18, 'linear') })
   note('hum', [0.5, 0.85], 6.5)
   wait(7)

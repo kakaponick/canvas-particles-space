@@ -1,12 +1,10 @@
-// The mirrors: a law the scene writes twice, in GLSL for the graphics card and again in TypeScript or in a
-// second shader, says one thing in both. The rows are scripts/mirrors/rows.mjs, whose header gives a row's
-// shape. Here the shader's function is cut out of its program's text by its name (cut.mjs) and read in Node
-// (glsl_run.mjs), so the two texts are held together with no graphics card:
-// - in doubles, where the two say one thing to a millionth (SAID), or a side that reads a table to the
-//   table's own reach (the row's `said`): a constant or a step changed on one side shows here first;
-// - as a card under Direct3D works it out, in 32-bit floats and with that compiler's polynomials for asin,
-//   acos and atan, within the row's own tolerance. This is a model of the card: `node scripts/lab.mjs
-//   mirrors` runs the rows on the card itself.
+// The mirrors: a law written twice, in GLSL and again in TypeScript or a second shader, says one thing in both. The
+// rows are scripts/mirrors/rows.mjs, whose header gives a row's shape. The shader's function is cut out of its
+// program's text by name (cut.mjs) and read in Node (glsl_run.mjs), so the two are held with no graphics card:
+// - in doubles, to a millionth (SAID), or a side that reads a table to the table's reach (the row's `said`): a constant
+//   or a step changed on one side shows here first
+// - as a card under Direct3D works it out (32-bit floats, that compiler's polynomials for asin, acos and atan), within
+//   the row's tolerance: a model of the card; `node scripts/lab.mjs mirrors` runs the rows on the card itself
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { cutFunction, words } from '../mirrors/cut.mjs'
@@ -18,8 +16,8 @@ const short = value => (typeof value === 'number' && Number.isFinite(value) ? St
 export default function mirrors ({ law, waiting }, m) {
   const texts = shaderTexts(m)
   for (const row of mirrorRows(m)) {
-    // A side as a function of an input: the shader's function read in Node, or the TypeScript one itself, whose numbers
-    // are the same however the shader is read and are the most of a row's time: they are worked out once an input
+    // A TypeScript side is worked out once an input: its numbers are the same however the shader is read, and are most
+    // of a row's time
     const twins = row.sides.map(() => [])
     const sides = how => row.sides.map((side, k) => {
       if (!side.glsl) {
@@ -56,8 +54,8 @@ export default function mirrors ({ law, waiting }, m) {
 
   law('The card\'s lab bundles every module the mirrors\' rows read, so `lab.mjs mirrors` runs each row on the card', t => {
     // The rows read the scene's modules as m.<module>; the card's page hands them its own m, its imports
-    // (scripts/lab/mirrors.js). A module a row reads that the page does not bundle fails that row on the card
-    // alone, where `pnpm test`, whose m is scripts/laws.mjs's, holds it
+    // (scripts/lab/mirrors.js). A module it does not bundle fails the row on the card alone, while `pnpm test`, whose m
+    // is scripts/laws.mjs's, holds it
     const read = file => fs.readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8')
     const wanted = new Set([...read('../mirrors/rows.mjs').matchAll(/\bm\.(\w+)/g)].map(match => match[1]))
     const page = read('../lab/mirrors.js').match(/const m = \{([^}]*)\}/)

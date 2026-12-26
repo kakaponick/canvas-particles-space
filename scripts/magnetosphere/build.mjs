@@ -1,23 +1,23 @@
 #!/usr/bin/env node
 // Builds the table of a neutron star's twisted magnetosphere (src/lib/magnetosphere_table.ts) from the solver
-// (solve.mjs): the field solved ahead of time over the star's depth r_s / R, across the depths Star Surface
-// makes, and over the twist, out to the largest twist each star's static field holds.
+// (solve.mjs): the field solved ahead over the star's depth r_s / R, across the depths Star Surface makes, and over the
+// twist, out to the largest each star's static field holds.
 //
 //   node scripts/magnetosphere/build.mjs            builds the table and writes the module (minutes, in parallel)
 //   node scripts/magnetosphere/build.mjs --one <i>  solves depth node i and prints it as JSON (the builder's worker)
 //
-// The twist of a field is that of its most twisted line, pole to pole (Kojima's measure, twice his pole to
-// equator; TLK's where r_s / R goes to 0, whose most twisted lines are those nearest the poles). Along the
-// family of TLK's surface flux and current, from the untwisted dipole (p = 1) down, it rises to a largest
-// value and falls again: no static field of more twist exists for that star (Kojima: "Beyond this, we could not
-// find any static solutions"), and that largest twist ends the star's row of the table.
+// A field's twist is its most twisted line's, pole to pole (Kojima's measure, twice his pole to equator; TLK's where
+// r_s / R goes to 0, whose most twisted lines are those nearest the poles). Along the family of TLK's surface flux and
+// current, from the untwisted dipole (p = 1) down, it rises to a largest value and falls again: no static field of more
+// twist exists for that star (Kojima: "Beyond this, we could not find any static solutions"), and that largest twist
+// ends the star's row of the table.
 //
-// A row's nodes are even in sigma = 1 - sqrt(1 - twist / largest), in which the field is smooth at both ends
-// (p moves as the square root of what is left of the twist near the largest); its nodes are even in the depth
-// from Star Surface 6's to Star Surface 1's, the photon sphere's 2/3. A node holds p and C of the current and
-// the field's modes over u: Psi = u sum_l h_l(w) (1 - mu^2) P_l'(mu), l = 1, 3, .. 2 MODES - 1, at even steps of
-// w, u = w^3 (3 - 2 w), h the field over a dipole's, which is finite and smooth out to u = 0 where the field is a
-// dipole; w's steps reach far out as u^(1/3)'s do and lie three times as close by the star.
+// A row's nodes are even in sigma = 1 - sqrt(1 - twist / largest), in which the field is smooth at both ends (p moves
+// as the square root of what is left of the twist near the largest); the depth nodes are even from Star Surface 6's to
+// Star Surface 1's, the photon sphere's 2/3. A node holds p and C of the current and the field's modes over u: Psi = u
+// sum_l h_l(w) (1 - mu^2) P_l'(mu), l = 1, 3, .. 2 MODES - 1, at even steps of w, u = w^3 (3 - 2 w), h the field over a
+// dipole's, finite and smooth out to u = 0 where the field is a dipole; w's steps reach far out as u^(1/3)'s do and lie
+// three times as close by the star.
 
 import fs from 'node:fs'
 import os from 'node:os'
@@ -112,7 +112,6 @@ export function createFamily (d, { cells = SOLVER.cells, nodes = SOLVER.nodes, p
     const chi = Float64Array.from(kept.get(q))
     solver.setIndex(p)
     if (solver.newton(chi) >= 0) return chi
-    // halve toward it from q
     const middle = 0.5 * (q + p)
     if (Math.abs(p - q) < 1e-5) throw new Error(`Newton failed at depth ${d}, p ${p}`)
     kept.set(middle, from(q, middle))

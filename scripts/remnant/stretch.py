@@ -21,7 +21,7 @@ import math
 
 import numpy as np
 
-# How long before the peak of the whole amplitude the remnant's surrogate reads a pair, in M: a node of the model
+# M from the whole amplitude's peak at which the remnant's surrogate reads a pair: a node of the model
 BEFORE = -100.0
 # A node's fits in the model's own order (its fit_data_batch), the h5 group's names
 RATES = ['omega_orb_0', 'omega_orb_1', 'omega', 'chiA_0', 'chiA_1', 'chiA_2', 'chiB_0', 'chiB_1', 'chiB_2']
@@ -201,7 +201,7 @@ def meets (dynamics, q, wanted, heavy, light):
                     far = middle
             return 0.5 * (near + far) - low if below else high - 0.5 * (near + far)
 
-        # Where the cubic turns within the step: the roots of its slope, a x^2 + b x + c
+        # Where the cubic turns within the step: the roots of its slope
         a = 3 * third
         b = 2 * (bend - third * (before + width))
         c = slope_before - bend * before + third * before * width

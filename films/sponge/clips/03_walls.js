@@ -12,12 +12,12 @@ const cues = input.cues ?? {}
 // One colour for one thing in every clip: what the cube is made of is warm, its surface is cold, paint is gold
 const INK = '#eef2f7'
 const SURFACE = '#8fd0ff'
-// The particles are white and the grade gives them their colour, since it can change along a clip
+// White particles, coloured by the grade, which can change along a clip
 const matter = '#ffb478'
 const surface = '#8cc8ff'
 const white = [{ r: 255, g: 255, b: 255, enabled: true, percent: 100 }]
 const places = name => 'points:films/sponge/' + name + '.f32'
-// A line stands as long as the reel says (its `lines`), or what its words take at 150 a minute
+// A line lasts what the reel's `lines` say, or its words at 150 a minute
 const long = name => lines[name] ?? +(LINES[name].split(/\s+/).length * 60 / 150).toFixed(1)
 // Marks where a line starts, which its subtitles follow, and tells its length
 const say = name => {
@@ -25,14 +25,14 @@ const say = name => {
   if (!input.words?.[name] && typeof speak === 'function') speak(LINES[name], long(name))
   return long(name)
 }
-// The second of a line a word falls at, as the reel says (its `cues`), or this share of the line
+// Seconds into the line: from the reel's `cues`, or this share of the line
 const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share).toFixed(2)
 const until = second => wait(Math.max(0, second - now()))
-// The share of the cube left after n steps, and how many times its surface has grown
+// How many times its surface has grown after n steps
 const area = n => (2 * (20 / 9) ** n + 4 * (8 / 9) ** n) / 6
-// The sponge is the field itself: each particle stands at one place of it (places.py), three to a place at first. What a step
-// takes out is let go and falls; it is less of the particles than of the volume, since the 5 % left of them would draw no wall.
-// The camera stands where the places were seen from
+// The sponge is the field itself: each particle stands at one place of it (places.py), three to a place at first. A
+// step lets go a smaller share of the particles than of the volume: the 5 % the volume keeps would draw no wall. The
+// camera stands where the places were seen from
 const YAW = -48
 const PITCH = 24
 // The head turned down lifts the sponge clear of the subtitles and moves no wall in front of another, as a step aside would

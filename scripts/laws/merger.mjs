@@ -1,9 +1,10 @@
-// A merger's ringing: SEOBNRv5HM's numbers at the peak (src/lib/merger_fits.ts, its phases from the table of the
-// model's own run, merger_attach.ts and merger_phases.ts, which the page hands the scene) and the ringing built from them about the remnant's spin
-// (src/lib/merger_ring.ts), held against pyseobnr 0.3.7: its fits evaluated at points of the plane
-// (scripts/ringdown/v5_fits.json, v5_fits.py) and its whole waveform at points between the table's
-// (scripts/ringdown/v5_checks.json, from v5_attach.py's run through v5_table.mjs); and the table of its wave as
-// the card holds it every frame of a merger (src/lib/scene.ts, read through stand_in.mjs).
+// A merger's ringing against pyseobnr 0.3.7:
+// - SEOBNRv5HM's numbers at the peak (src/lib/merger_fits.ts; phases from the table of the model's run,
+//   merger_attach.ts and merger_phases.ts, which the page hands the scene) and the ringing built from them about the
+//   remnant's spin (src/lib/merger_ring.ts)
+// - its fits at points of the plane (scripts/ringdown/v5_fits.json, v5_fits.py), its whole waveform between the table's
+//   points (scripts/ringdown/v5_checks.json, from v5_attach.py's run through v5_table.mjs)
+// - the wave's table as the card holds it every frame of a merger (src/lib/scene.ts, through stand_in.mjs)
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,20 +25,19 @@ export default function merger ({ law, waiting }, m) {
   const sphere = (l, mode) => 2 * (l * l - 4 + l + mode)
   const UNIT_OVAL = 2 * Math.sqrt(Math.PI / 5)
 
-  // Vectors
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
   const unit = a => { const n = Math.hypot(...a); return a.map(x => x / n) }
   let seed = 11
   const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
-  // One stream once ran through the laws in their order. Each law that draws begins its own where that one stood
-  // as the law began, so its draws are the same alone, after any other law and in any process of the run
+  // Each law that draws sets its seed (drawsFrom), so its draws are the same alone, after any other law and in any
+  // process of the run
   const drawsFrom = state => { seed = state }
   const randomUnit = () => unit([random() - 0.5, random() - 0.5, random() - 0.5])
   const frameOf = ring => [[...ring.frame.slice(0, 3)], [...ring.frame.slice(3, 6)], [...ring.frame.slice(6, 9)]]
 
-  // -2 times the stretch along the tangent t at the direction n of the strain held as spherical modes in the
-  // frame (x, y, z), from the modes of l in `ls`: -2 Re(h e^{2 i alpha}), alpha the angle of t from e_theta
+  // -2 x the stretch along the tangent t at the direction n of the strain in spherical modes of l in `ls`, frame (x, y,
+  // z): -2 Re(h e^{2 i alpha}), alpha t's angle from e_theta
   function stretch (modes, frame, n, t, ls = [2, 3, 4, 5]) {
     const nf = frame.map(axis => dot(axis, n))
     const tf = frame.map(axis => dot(axis, t))
@@ -61,7 +61,7 @@ export default function merger ({ law, waiting }, m) {
     return -2 * (re * Math.cos(2 * alpha) - im * Math.sin(2 * alpha))
   }
 
-  // The orbit's axis and the line they met on, at random; the spin along the axis, or leaning from it
+  // L, the orbit's axis, and u, the line they met on, at random; `lean`, the spin off L
   const L = randomUnit()
   const u = unit(cross(L, randomUnit()))
   const lean = (angle, toward = 0.6) => {
@@ -70,8 +70,7 @@ export default function merger ({ law, waiting }, m) {
   }
 
   law('A merger\'s numbers at its peak are SEOBNRv5HM\'s fits as pyseobnr 0.3.7 evaluates them: each of its seven modes\' amplitude, rate and frequency at t_match, its ringing\'s four free coefficients, the remnant\'s mass, and the delay of its attachment from the remnant\'s ISCO, at twelve points from equal holes to q = 1100 and spins of 0.998', t => {
-    // Transcribed by the Python syntax tree, each expression grouped as Python groups it: they part by the last
-    // bits of a double alone
+    // Transcribed by the Python syntax tree, grouped as Python groups: they differ by a double's last bits alone
     const fits = createMergerFits()
     const worst = {}
     for (const point of FITS.points) {
@@ -89,9 +88,9 @@ export default function merger ({ law, waiting }, m) {
     for (const [key, off] of Object.entries(worst)) t.below(`${key}: the most any part of it misses pyseobnr's, a share of it (of 0.001 where it is less)`, off, 1e-13)
   })
 
-  // Each mode's phase at its t_match read from the model's tables (merger_fits.ts, attachModel) against the
-  // model's at the check points of both runs: the most it misses by where the mode holds a tenth of its
-  // largest, and the most strain it leaves, 2 |h_lm| sin(miss / 2) against |h22|
+  // Each mode's phase at t_match from the model's tables (merger_fits.ts, attachModel) against the model's at the check
+  // points of both runs: the worst miss where the mode holds a tenth of its largest, and the worst strain it leaves, 2
+  // |h_lm| sin(miss / 2) against |h22|
   const phaseMisses = (() => {
     let held
     return () => {
@@ -123,8 +122,8 @@ export default function merger ({ law, waiting }, m) {
     const { SHADOW_RADII } = m.units
     const { horizonGap } = m.companion
     const fits = createMergerFits()
-    // The pair, the spins' tilt (180 lays a spin along a pair turning at Orbit Speed above 0) and the floor's share of
-    // the gap the shadows touch at, (1 + Size) radii, as docs/scene/companion.md quotes it
+    // `share`: the floor over the gap the shadows touch at, (1 + Size) radii, as docs/scene/companion.md quotes it.
+    // Tilt 180 lays a spin along a pair turning at Orbit Speed above 0
     for (const [name, size, spin, along, share] of [
       ['two equal holes without spin', 1, 0, 1, 0.604], ['two equal holes, both at Spin 0.8 along the orbit', 1, 0.8, 1, 0.527],
       ['two equal holes, both at Spin 0.8 against the orbit', 1, 0.8, -1, 0.662], ['q = 4', 0.25, 0, 1, 0.651],
@@ -138,13 +137,11 @@ export default function merger ({ law, waiting }, m) {
       })
       scene.advance(1 / 60, input)
       const { floor, omega: farRate } = scene.measure().pair
-      // Inside the floor, outside where the horizons meet: the turn held at the floor's rate
       const meet = horizonGap(size, spin, spin) / SHADOW_RADII
       input.settings.companionDistance = (floor + meet) / 2
       scene.advance(1 / 60, input)
       const inside = scene.measure().pair
       t.within(`${name}: the pair's rate inside the floor against Kepler's at the floor`, inside.omega, farRate * (far / floor) ** 1.5, 1e-9)
-      // 2 Omega at the floor in the pair's whole mass M, (1 + Size) / 2 r_s: 2 (M / a)^(3/2)
       const M = (1 + size) / 2
       const q = size <= 1 ? 1 / size : size
       fitMerger(q, along * spin, along * spin, fits, null)
@@ -154,15 +151,15 @@ export default function merger ({ law, waiting }, m) {
   })
 
   law(`Each mode of a merger starts its ringing at the phase SEOBNRv5HM's inspiral gives it against (2,2)'s, read between the points of the model's tables by the model's rule of attachment: at the ${CHECKS.checks.length} check points of its run, q 1 to 1100, every mode's phase holds the model's, and every mode leaves at most 0.022 of (2,2)'s strain at the peak`, t => {
-    // merger_fits.ts, attachModel: 0.08 rad at most where a mode holds a tenth of its largest, 0.45 for (5,5),
-    // whose phase 10 M before the peak against (2,2)'s at it turns fastest over the plane; through the kinks of
-    // the attachment too (past q 100 with the heavier spinning against the orbit, and corners at small q), where
-    // the cubic alone rounded (4,3)'s by 0.155 rad and (5,5)'s by 0.851 and 0.037 of the strain (E12's tables).
-    // The model's dynamics solved to convergence (v5_attach.py, densify): as the model solves them its steps put
-    // up to 0.39 rad into (5,5) between spins 0.001 apart, 0.026 of the strain at q 15.65 (E19's tables). Through
-    // the stop that ends the model's dynamics where it changes (merger_fits.ts, the near table's switch): read across
-    // the change, (4,3) missed by 0.102 rad at q 50.3, 0.9956, -0.227, where the radial momentum's least first comes
-    // before the frequency's peak (E20)
+    // The bounds of merger_fits.ts, attachModel: 0.08 rad where a mode holds a tenth of its largest, 0.45 for (5,5),
+    // whose phase 10 M before the peak against (2,2)'s at it turns fastest over the plane. What they rest on:
+    // - the attachment's kinks (past q 100 with the heavier spinning against the orbit, corners at small q): the cubic
+    //   alone rounds (4,3)'s by 0.155 rad, (5,5)'s by 0.851 and 0.037 of the strain
+    // - the model's dynamics solved to convergence (v5_attach.py, densify): as the model solves them its steps put up
+    //   to 0.39 rad into (5,5) between spins 0.001 apart, 0.026 of the strain at q 15.65
+    // - the stop that ends the model's dynamics where it changes (merger_fits.ts, the near table's switch): read across
+    //   the change, (4,3) misses by 0.102 rad at q 50.3, 0.9956, -0.227, where the radial momentum's least first comes
+    //   before the frequency's peak
     const { strain, miss, pinned } = phaseMisses()
     t.near('(2,2) at the peak, its phase', pinned, 0, 1e-12)
     for (let mode = 1; mode < MERGER_MODES; mode++) {
@@ -172,10 +169,10 @@ export default function merger ({ law, waiting }, m) {
     }
   })
 
-  // The attachment's place by the rule against the model's own, at the check points from `from` to `to` whose
-  // dynamics run whole and where the rule is read: merger_fits.ts, attachPlace, min(D, 249.9) + NR_deltaT, which
-  // the model clips at 0 (and (5,5)'s corrections 10 M before), read where every point the cubic reads keeps its
-  // plunge (NaN elsewhere). A tenth of an M moves (4,3)'s phase some 0.01 rad, at its fastest rate in u
+  // The attachment's place by the rule against the model's own, at the check points from `from` to `to` whose dynamics
+  // run whole: merger_fits.ts, attachPlace, min(D, 249.9) + NR_deltaT, which the model clips at 0 (and (5,5)'s
+  // corrections 10 M before), read only where every point the cubic reads keeps its plunge (NaN elsewhere). A tenth of
+  // an M moves (4,3)'s phase some 0.01 rad at its fastest rate in u
   const placeMisses = (t, from, to) => {
     const { attachPlace } = m.merger_attach
     let worst = 0
@@ -195,20 +192,19 @@ export default function merger ({ law, waiting }, m) {
     t.above('check points whose dynamics run whole where the rule is read', counted, 100)
     t.below(`the most the place misses the model's, in M (at q ${where?.q}, ${where?.chi1}, ${where?.chi2})`, worst, 0.1)
   }
-  // From q 150 the near table's points move to the query's own u, so the place decides every mode's phase; from
-  // q 30 the model's dynamics end by the frequency's peak or the radial momentum's least, and the plunge to the end
-  // bends where that changes, which the near table's switch reads (read across, 0.303 M at q 44.5, 0.471, 0.379,
-  // E20); below q 30 the end of the dynamics jumps between their stop conditions and the plunge with it, which the
-  // cubic rounds by up to 4.1 M (q 3.1, the run of 10.12.2026), and there the rule reads (5,5)'s strip alone, which
-  // the law over the phases holds
+  // - from q 150 the near table's points move to the query's own u, so the place decides every mode's phase
+  // - from q 30 the model's dynamics end by the frequency's peak or the radial momentum's least, and the plunge bends
+  //   where that changes, which the near table's switch reads (read across: 0.303 M at q 44.5, 0.471, 0.379)
+  // - below q 30 their end jumps between stop conditions and the plunge with it: the cubic rounds by up to 4.1 M (q
+  //   3.1), and the rule reads (5,5)'s strip alone there, held by the law over the phases
   const { NEAR_FROM } = m.merger_phases
 
   law('The merger-ringdown attaches where SEOBNRv5HM attaches it: from q 30, its distance before the end of the dynamics, by the model\'s rule from the plunge the table holds and the delay of its fit, is the model\'s own at every check point whose dynamics run whole and where the rule is read, within a tenth of an M', t => placeMisses(t, NEAR_FROM, Infinity))
 
   law('The phases each mode starts at are the model\'s own over the whole range the scene reaches: its tables reach q = 1100 and spins of -0.998 and 0.998 along the orbit\'s axis, the main one from equal holes past NEAR_FROM and the near one from it, and every step of their grids where each is read holds some of its check points', t => {
-    // The scene's reach: q is the heavier's mass over the lighter's, a second hole's Size where it is the
-    // heavier and 1 / Size where the main one is, Size at its least step above 0 at most; each hole's spin
-    // reaches Thorne's 0.998, along the orbit's axis either way; past the ends the cubic holds the last point
+    // The scene's reach: q, the heavier's mass over the lighter's, is the second hole's Size where it is the heavier
+    // and 1 / Size where the main one is (Size's least step above 0 at most); each spin reaches Thorne's 0.998 along
+    // the orbit's axis either way. Past its ends the cubic holds the last point
     const { NEAR_FROM, MAIN_Q, MAIN_CHI1, MAIN_CHI2, NEAR_Q, NEAR_CHI1, NEAR_CHI2 } = m.merger_phases
     const specs = m.simulation_specs.SIMULATION_SETTING_SPECS
     const reachQ = Math.max(specs.companionSize.max, 1 / specs.companionSize.step)
@@ -222,8 +218,8 @@ export default function merger ({ law, waiting }, m) {
       t.above(`the largest spin of the ${name}, against the scene's ${reachSpin}`, nodes[nodes.length - 1], reachSpin * (1 - 1e-12))
       t.below(`the least spin of the ${name}, against the scene's -${reachSpin}`, nodes[0], -reachSpin * (1 - 1e-12))
     }
-    // A step of a grid with no check point in it, among the queries its table reads, is a step whose cubic nothing
-    // holds; the main table's steps of q past NEAR_FROM are read by no query
+    // A grid step a query reads with no check point in it is a cubic nothing holds. No query reads the main table's
+    // steps of q past NEAR_FROM
     const unchecked = (nodes, values) => nodes.slice(1).filter((top, at) => !values.some(value => value > nodes[at] && value < top)).length
     const main = CHECKS.checks.filter(point => point.q < NEAR_FROM)
     const near = CHECKS.checks.filter(point => point.q >= NEAR_FROM)
@@ -235,10 +231,10 @@ export default function merger ({ law, waiting }, m) {
 
   law('The hole two leave rings as SEOBNRv5HM rings: its wave from the peak to 50 M after is the model\'s own at 40 points of the plane, about a spin along their orbit\'s axis mode by mode, (5,5) from its start 10 M before the peak, and about a spin against it as the stretch along any direction', t => {
     drawsFrom(877356698)
-    // The model's whole modes, turned to the frame where (2,2) stands at pi and to the scene's sign and scale,
-    // against the ringing built from the fits, the model's own phases at each point and the remnant's spin it
-    // takes. They part by what the model's inspiral holds at t_match against its fits, which its
-    // non-quasicircular corrections hold it to (least for (5,5) at large q), and by the spline it reads them with
+    // The model's whole modes, turned to the frame where (2,2) stands at pi and to the scene's sign and scale, against
+    // the ringing built from the fits, the model's own phases at each point and the remnant spin it takes. They differ
+    // by what the model's inspiral holds at t_match off its fits, which its non-quasicircular corrections hold it to
+    // (least for (5,5) at large q), and by the spline it reads them with
     const fits = createMergerFits()
     const ring = createMergerRing()
     const modes = new Float64Array(SPHERE_MODES * 2)
@@ -271,7 +267,7 @@ export default function merger ({ law, waiting }, m) {
       } else {
         against++
       }
-      // The stretch: the model's seven modes and their mirrors about L, h_{l,-m} = (-1)^l conj(h_lm)
+      // The model's seven modes and their mirrors about L: h_{l,-m} = (-1)^l conj(h_lm)
       point.ringdown[0].forEach(([time], sample) => {
         if (time < -0.5) return
         mergerModes(ring, time, false, modes)
@@ -311,7 +307,7 @@ export default function merger ({ law, waiting }, m) {
       fitMerger(q, chi1, chi2, fits, phases)
       buildMergerRing(tilted, fits, fits.finalMass, spin, ...lean(angle), ...L, ...u)
       buildMergerRing(aligned, fits, fits.finalMass, spin, ...L, ...L, ...u)
-      // l to 4 at the peak, where every mode but (5,5) starts; l = 5 at (5,5)'s start, 10 M before
+      // Every mode but (5,5) starts at the peak, (5,5) 10 M before
       for (const [time, ls] of [[0, [2, 3, 4]], [-10, [5]]]) {
         mergerModes(tilted, time, false, spinModes)
         mergerModes(aligned, time, false, orbitModes)
@@ -354,8 +350,8 @@ export default function merger ({ law, waiting }, m) {
   })
 
   law('At the peak the hole two leave is drawn out along the line they met on and drawn in across it, and its modes, none of m = 0, leave it as tall as it was along its orbit\'s axis', t => {
-    // Its (2,2) part alone is the unit oval, 1 of its radius along the line and -1 across; the higher modes,
-    // a third of it at most, move each end apart from the other where the heavier and the lighter stood
+    // The (2,2) part alone is the unit oval, 1 of its radius along the line, -1 across; the higher modes, a third of it
+    // at most, move the ends where the heavier and the lighter stood apart from each other
     const fits = createMergerFits()
     const ring = createMergerRing()
     for (const [q, chi1, chi2] of [[1, 0, 0], [3, 0, 0], [10, 0.5, -0.3]]) {
@@ -376,7 +372,7 @@ export default function merger ({ law, waiting }, m) {
       buildMergerRing(ring, fits, fits.finalMass, spin, ...lean(leaning), ...L, ...u)
       return ring
     }
-    // A hole made anew for each read, so nothing of it is kept from a read before
+    // A new ring each read: nothing cached from an earlier one
     const afresh = (...built) => buildInto(createMergerRing(), ...built)
     const first = [3, 0.6, -0.4, 0.75, 0.7]
     const second = [1, 0.2, 0.2, 0.69, 0.1]
@@ -393,8 +389,8 @@ export default function merger ({ law, waiting }, m) {
       planeRows(hole, ...p, ...q, table, 0)
       return table
     }
-    // Each read first leaves something kept, of the first hole at 5 M round the plane (a, b), then asks for what
-    // differs from it in one thing, against the same worked out on a hole made anew
+    // keep() fills the ring's cache (the first hole at 5 M round the plane (a, b)); each read then asks for what
+    // differs in one thing, against the same on a fresh ring
     const keep = () => {
       buildInto(ring, ...first)
       shapeOf(ring, 5, a, b)
@@ -423,8 +419,7 @@ export default function merger ({ law, waiting }, m) {
 
   law('The table the shaders read holds the merger\'s wave: the eleven harmonics of its samples joined by the cubic give the slide worked out at the time, along any direction of a plane, to 1e-4 of the unit oval\'s', t => {
     drawsFrom(2135603493)
-    // Catmull-Rom's cubic holds a tone whose radians a sample stay below 0.5 to 0.1% of its amplitude
-    // (merger_ring.ts, MERGER_SAMPLES)
+    // Catmull-Rom holds a tone below 0.5 rad a sample to 0.1% of its amplitude (merger_ring.ts, MERGER_SAMPLES)
     const fits = createMergerFits()
     const ring = createMergerRing()
     fitMerger(3, 0.6, -0.4, fits, phases)
@@ -456,9 +451,9 @@ export default function merger ({ law, waiting }, m) {
     const defaults = m.particle_store.useParticleStore.getState()
     const FLOATS = MERGER_ROWS * MERGER_SAMPLES * 4
     const UNIT = mergedUnit(m)
-    // The most a sample of the three rows from `row` parts from the law's over the samples first to last, a
-    // share of the largest of its twelve texels: a sample never laid, or laid for directions the sheet has
-    // left, parts by a share of its own size wherever on the table it stands
+    // The most a sample of the three rows from `row` parts from the law's, samples `first` to `last`, as a share of the
+    // largest of its own twelve texels: a sample never laid, or laid for directions the sheet has left, shows wherever
+    // on the table it is
     function parted (card, want, row, first, last) {
       let most = 0
       for (let at = first; at <= last; at++) {
@@ -484,7 +479,7 @@ export default function merger ({ law, waiting }, m) {
       const calls = []
       const { scene, input } = sceneOf(m, settings, { calls })
       const seen = scene.frame.composite
-      // The table as the card holds it, what the renderer last sent, and the law's rows
+      // `card`: what the renderer last sent; `want`: the law's rows
       const card = new Float32Array(FLOATS)
       const want = new Float32Array(FLOATS)
       const sheet = new Float64Array(6).fill(NaN)
@@ -510,14 +505,13 @@ export default function merger ({ law, waiting }, m) {
             t.within('the second of its first sample, from the moment they met', seen.mergerStart, ring.start * UNIT, 1e-12)
             t.within('the seconds from one sample to the next', seen.mergerStep, ring.step * UNIT, 1e-12)
           }
-          // Frames enough for the table's last sample to cross a 1080p frame's diagonal twice over
+          // Frames enough for the table's last sample to cross a 1080p diagonal twice
           limit = 120 * (seen.mergerStart + MERGER_SAMPLES * seen.mergerStep + Math.hypot(1920, 1080) / Math.max(seen.gravityWaveSpeed, 1))
         }
         if (!seen.mergerOn) {
           ended = shown > 0
           continue
         }
-        // The sheet's rows, whole, worked out again whenever its equator moves
         const equator = scene.frame.grid.equator
         if (sheet.some((value, at) => value !== equator[at])) {
           for (let at = 0; at < 6; at++) sheet[at] = equator[at]
@@ -549,7 +543,6 @@ export default function merger ({ law, waiting }, m) {
       }
       return off / size
     }
-    // The numbers of two frames that are not the same, through their objects and arrays
     const differing = (a, b) => {
       if (typeof a === 'number') return Object.is(a, b) ? 0 : 1
       if (ArrayBuffer.isView(a)) {
@@ -572,7 +565,7 @@ export default function merger ({ law, waiting }, m) {
     late.scene.setMergerPhases(m.merger_attach)
     handed.scene.advance(1 / 60, handed.input)
     late.scene.advance(1 / 60, late.input)
-    // The table's version counts its layings, which tell the renderer to send it: the late scene's has one more
+    // mergerVersion counts the table's layings, on which the renderer sends it: the late scene's has one more
     const { mergerVersion, ...seen } = late.scene.frame.composite
     const { mergerVersion: handedVersion, ...handedSeen } = handed.scene.frame.composite
     t.is('the frame they come, the table laid again', mergerVersion, handedVersion + 1)

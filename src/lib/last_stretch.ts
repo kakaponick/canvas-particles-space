@@ -1,35 +1,31 @@
-// A pair's last 100 M before its wave peaks, run back: what carries the pair as the scene has it, at the moment
-// the two meet, to the state NRSur7dq4Remnant reads it in, 100 M before the peak (remnant_fit.ts). Over that
-// stretch both spins turn about the orbit's axis, the heavier's some 1.2 rad and the lighter's 2.6 (the medians
-// over q 1 to 4 and spins to 0.8), and the axis tilts 0.2 rad, so a kick read from the spins as they meet is off
-// by about its own size.
+// A pair's last 100 M before its wave peaks, run back: carries the pair, as the scene has it when the two meet, to the
+// state NRSur7dq4Remnant reads, 100 M before the peak (remnant_fit.ts). Over that stretch both spins turn about the
+// orbit's axis, the heavier's some 1.2 rad and the lighter's 2.6 (medians over q 1 to 4, spins to 0.8), and the axis
+// tilts 0.2 rad, so a kick read from the spins at meeting is off by about its own size.
 //
-// The law is the model's own, the dynamics of NRSur7dq4 (Varma et al. 2019, arXiv:1905.09300; gwsurrogate's
-// DynamicsSurrogate), the waveform surrogate the remnant's frame is defined by. Its state is the frame that
-// follows the orbit's plane (a unit quaternion), the orbital phase in that frame, and both spins in it. At each
-// of its time nodes it holds nine fits of the state's rates: the plane's angular velocity along the coorbital x
-// and y, the orbital frequency, and each spin's rate along the coorbital x, y and z. A fit is a sum of
-// coefficients times a product of powers of seven inputs, [ln q laid on -1 to 1 over the trained range, chiAx,
-// chiAy, chiHat, chiBx, chiBy, chi_a] in the coorbital frame (remnant_fit.ts has chiHat and chi_a), to the third
-// power in q and the second in each of the rest. Between two nodes the rate is the cubic through the four nodes
-// round the moment, as the model takes it where it steps off its nodes.
-//
-// The table (remnant_table.ts, scripts/remnant/build.py) holds the nodes from the one before -100 M to the fourth
-// after the peak, 8 M after it, twenty-two of them with 18 164 terms, read out of the model's own data, their
-// rates the same as gwsurrogate's to 2e-16. `meetsBefore` finds the moment the two meet on the model's clock, by
-// the pair's orbital frequency; `carryBack` steps from it to each node before it in turn and so to the node at
-// -100 M, each step Runge and Kutta's of the fourth order; one step a node is the same as four to 0.1 km/s of a
-// kick. Run forwards by the model itself, from the state this gives to the moment they meet, a pair comes back
-// within 0.016 of each spin's part (scripts/remnant/last_stretch.py). Past q = 4 and spins of 0.8 the fits
-// extrapolate as the remnant's do.
+// - The law is the dynamics of NRSur7dq4 itself (Varma et al. 2019, arXiv:1905.09300; gwsurrogate's DynamicsSurrogate),
+//   the waveform surrogate that defines the remnant's frame. State: the frame following the orbit's plane (a unit
+//   quaternion), the orbital phase in it, both spins in it.
+// - Each time node holds nine fits of the state's rates: the plane's angular velocity along coorbital x and y, the
+//   orbital frequency, each spin's rate along coorbital x, y and z. A fit sums coefficients times products of powers of
+//   [ln q laid on -1 to 1 over the trained range, chiAx, chiAy, chiHat, chiBx, chiBy, chi_a] in the coorbital frame
+//   (chiHat, chi_a as in remnant_fit.ts), to the third power in q and the second in the rest. Between nodes the rate is
+//   the cubic through the four round the moment, as the model takes it off its nodes.
+// - The table (remnant_table.ts, scripts/remnant/build.py) holds the nodes from the one before -100 M to the fourth
+//   after the peak, 8 M after it: twenty-two with 18 164 terms, from the model's own data, their rates gwsurrogate's to
+//   2e-16.
+// - meetsBefore finds the moment the two meet on the model's clock, by the pair's orbital frequency; carryBack steps
+//   from it node by node to -100 M, fourth-order Runge-Kutta, one step a node (the same as four to 0.1 km/s of a kick).
+// - Run forwards by the model itself from the result to the meeting, a pair comes back within 0.016 of each spin's part
+//   (scripts/remnant/last_stretch.py). Past q = 4 and spins of 0.8 the fits extrapolate as the remnant's do.
 
-// The state: the plane's quaternion, the orbital phase, the heavier's spin and the lighter's
+// State layout: plane's quaternion, orbital phase, heavier's spin, lighter's
 const STATE = 11
 const PHASE = 4
 const HEAVY = 5
 const LIGHT = 8
-// A node's fits, in the model's order: the plane's angular velocity along x and y, the orbital frequency, the
-// heavier's spin's rate along x, y and z, the lighter's
+// A node's fits, in the model's order: the plane's angular velocity x, y; orbital frequency; heavier's spin rate x, y,
+// z; lighter's
 const RATES = 9
 const ORBIT = 2
 const INPUTS = 7
@@ -39,13 +35,13 @@ const SPIN_POWERS = 3
 const POWERS = RATIO_POWERS + (INPUTS - 1) * SPIN_POWERS
 
 export interface Stretch {
-  // The nodes' times, in M from the peak of the wave's whole amplitude; the second is the one 100 M before it
+  // Node times, M from the peak of the wave's whole amplitude; the second is 100 M before it
   times: Float64Array
   // q's input: offset + slope ln q
   offset: number
   slope: number
-  // Where each node's each fit begins among the terms (nodes x RATES of them and the end), each term's
-  // coefficient, and where in the row of powers each of its seven factors stands
+  // starts: each fit's first term (nodes x RATES, then the end); coefs: per term; places: where in the row of powers
+  // each of its seven factors stands
   starts: Int32Array
   coefs: Float64Array
   places: Uint8Array
@@ -95,8 +91,7 @@ export function decodeStretch (table: Float64Array, at: number): Stretch {
   return { times, offset, slope, starts, coefs, places, orbits: new Float64Array(nodes) }
 }
 
-// The step's scratch: the state, a trial state, Runge and Kutta's four rates, the four nodes' rates a cubic
-// reads, the row of powers and a node's nine fits
+// The step's scratch; around: the four nodes' rates the cubic reads
 const state = new Float64Array(STATE)
 const trial = new Float64Array(STATE)
 const rates = new Float64Array(4 * STATE)
@@ -104,8 +99,7 @@ const around = new Float64Array(4 * STATE)
 const powers = new Float64Array(POWERS)
 const fitted = new Float64Array(RATES)
 
-// The row of powers of the fits' inputs, for the heavier's mass over the lighter's `q` and both spins in the
-// coorbital frame
+// Lays the row of powers for the mass ratio `q`, heavier over lighter, and both spins in the coorbital frame
 function layPowers (stretch: Stretch, q: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
   const eta = q / ((1 + q) * (1 + q))
   const weighted = (q * az + bz) / (1 + q)
@@ -134,8 +128,7 @@ function fitAt (stretch: Stretch, node: number, fit: number) {
   return total
 }
 
-// The state's rate by a node's fits, for the heavier's mass over the lighter's `q` and the state `y`, into `out`
-// from `to` (gwsurrogate's get_time_deriv_from_index)
+// The rate of state `y` by one node's fits, into `out` from `to` (gwsurrogate's get_time_deriv_from_index)
 function nodeRate (stretch: Stretch, node: number, q: number, y: Float64Array, out: Float64Array, to: number) {
   const cos = Math.cos(y[PHASE])
   const sin = Math.sin(y[PHASE])
@@ -145,7 +138,7 @@ function nodeRate (stretch: Stretch, node: number, q: number, y: Float64Array, o
     y[LIGHT] * cos + y[LIGHT + 1] * sin, -y[LIGHT] * sin + y[LIGHT + 1] * cos, y[LIGHT + 2]
   )
   for (let fit = 0; fit < RATES; fit++) fitted[fit] = fitAt(stretch, node, fit)
-  // The plane's angular velocity in the plane's own frame turns its quaternion: q' = q (0, w_x, w_y, 0) / 2
+  // Quaternion: q' = q (0, w_x, w_y, 0) / 2, w in the plane's own frame
   const planeX = fitted[0] * cos - fitted[1] * sin
   const planeY = fitted[0] * sin + fitted[1] * cos
   out[to] = -0.5 * y[1] * planeX - 0.5 * y[2] * planeY
@@ -161,9 +154,9 @@ function nodeRate (stretch: Stretch, node: number, q: number, y: Float64Array, o
   out[to + LIGHT + 2] = fitted[8]
 }
 
-// The orbital frequency over one step of the nodes, less the frequency sought: the cubic through the four nodes
-// round the step as Newton writes it, its value at the first of them and the three divided differences, then the
-// first node's time and the third's from the step's start, the second's (underIn's scratch)
+// The orbital frequency over one step less the one sought, as Newton writes the cubic through the four nodes round it:
+// the value at the first node, three divided differences, the first and third nodes' times from the step's start, the
+// second node (underIn's scratch)
 const cubic = new Float64Array(6)
 
 // That cubic `x` M past the step's start
@@ -171,8 +164,8 @@ function cubicAt (x: number) {
   return cubic[0] + (x - cubic[4]) * (cubic[1] + x * (cubic[2] + (x - cubic[5]) * cubic[3]))
 }
 
-// How long of the stretch from `from` to `to` past the step's start, which the cubic does not turn in, it is
-// under 0: all of it, none, or to its one crossing, halved sixty times to the last bit of an M
+// How much of `from` to `to`, M past the step's start, the cubic, not turning inside, is under 0: all, none, or up to
+// its one crossing, halved sixty times to the last bit of an M
 function underBetween (from: number, to: number) {
   const first = cubicAt(from) < 0
   if (first === (cubicAt(to) < 0)) return first ? to - from : 0
@@ -205,8 +198,8 @@ function underIn (stretch: Stretch, cell: number, rate: number) {
   cubic[3] = third
   cubic[4] = before
   cubic[5] = width
-  // Where it turns within the step: the roots of its slope, a x^2 + b x + c, the larger sum first so that
-  // neither root is a difference of two near numbers
+  // Its turns within the step: roots of the slope a x^2 + b x + c, the larger sum first, so neither is a difference of
+  // near numbers
   const a = 3 * third
   const b = 2 * (bend - third * (before + width))
   const c = slopeBefore - bend * before + third * before * width
@@ -224,18 +217,16 @@ function underIn (stretch: Stretch, cell: number, rate: number) {
 }
 
 /**
- * How long before the peak of its wave's whole amplitude a pair meets, in M (negative after it): the moment the
- * pair, in the state it meets in, comes up to the orbital frequency `rate`, the one the scene's pair meets at
- * (remnant_fit.ts, meetRate). A binary's epoch is named by its orbital frequency, as the model names its own
- * reference epoch (gwsurrogate's _get_t_from_omega): the orbital frequency's fit is read at each node for the
- * one state, `q` the heavier's mass over the lighter's, `a` the heavier's spin and `b` the lighter's in the
- * frame they meet in, and between two nodes it is the cubic through the four round the moment. The moment is
- * the time that frequency is under `rate`, counted from the node at -100 M to the last a cubic has two nodes
- * either side of: where the frequency climbs all the way, as it does for every pair of the range the model is
- * trained in (600 of them, scripts/remnant/last_stretch.py), the one moment it comes up to `rate`; past that
- * range, a spin over 0.8, the fits of two nodes may fall out of step and the frequency dip, and the time under
- * `rate` still moves smoothly with every knob, where the first moment it passes `rate`, or the last, would leap.
- * A frequency it never comes up to is held at the last of those nodes.
+ * How long before the peak of its wave's whole amplitude a pair meets, in M (negative after): when, in the state it
+ * meets in, it comes up to the orbital frequency `rate`, the one the scene's pair meets at (meetRate in
+ * remnant_fit.ts). A binary's epoch is named by its orbital frequency, as the model names its reference epoch
+ * (gwsurrogate's _get_t_from_omega). `q`: heavier over lighter; `a`, `b`: their spins in the meeting frame. The
+ * frequency's fit is read at each node for that one state, cubic between nodes; the moment is the time the frequency is
+ * under `rate`, counted from the -100 M node to the last a cubic has two nodes either side of. Where it climbs all the
+ * way, as for every pair of the model's trained range (600 of them, scripts/remnant/last_stretch.py), that is the one
+ * moment it comes up to `rate`; past that range, a spin over 0.8, the nodes' fits may fall out of step and the
+ * frequency dip, and the time under `rate` still moves smoothly with every knob, where the first moment it passes
+ * `rate`, or the last, would leap. A frequency never reached is held at the last of those nodes.
  */
 export function meetsBefore (stretch: Stretch, q: number, rate: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
   const { times, orbits } = stretch
@@ -246,7 +237,7 @@ export function meetsBefore (stretch: Stretch, q: number, rate: number, ax: numb
   return -(times[1] + under)
 }
 
-// The state's rate at the moment `t` between two nodes: Lagrange's cubic through the four nodes round it
+// The state's rate at moment `t`: Lagrange's cubic through the four nodes round it
 function rateBetween (stretch: Stretch, t: number, q: number, y: Float64Array, out: Float64Array, to: number) {
   const { times } = stretch
   let cell = 0
@@ -264,13 +255,12 @@ function rateBetween (stretch: Stretch, t: number, q: number, y: Float64Array, o
 }
 
 /**
- * A pair's state carried back from the moment the two meet, `met` M before the peak of its wave's whole
- * amplitude (meetsBefore), to 100 M before that peak. In go the heavier's mass over the lighter's `q` and the
- * heavier's spin `a` and the lighter's `b` in the frame they meet in: its x the line from the lighter hole to
- * the heavier, its z the orbit's axis, y = z cross x. Out come, into `out`: both spins in the coorbital frame
- * 100 M before the peak, which the remnant's surrogate reads (6), then that frame's x, y and z in the frame they
- * meet in (9). Returns the radians the pair's line turned between the two moments. Some 170 nodes' fits, 0.9
- * million products (docs/advance_cost.md, "The main thread's part": once a merger).
+ * A pair's state carried back from the moment the two meet, `met` M before the peak of the wave's whole amplitude
+ * (meetsBefore), to 100 M before it. In: `q`, heavier over lighter, and their spins `a`, `b` in the meeting frame: x
+ * from the lighter hole to the heavier, z the orbit's axis, y = z cross x. Into `out`: both spins in the coorbital
+ * frame at -100 M, which the remnant's surrogate reads (6), then that frame's x, y, z in the meeting frame (9). Returns
+ * the radians the pair's line turned between. Some 170 nodes' fits, 0.9 million products, once a merger
+ * (docs/advance_cost.md, "The main thread's part").
  */
 export function carryBack (
   stretch: Stretch, q: number, met: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, out: Float64Array
@@ -307,8 +297,7 @@ export function carryBack (
     for (let part = 0; part < STATE; part++) {
       state[part] += step / 6 * (rates[part] + 2 * rates[STATE + part] + 2 * rates[2 * STATE + part] + rates[3 * STATE + part])
     }
-    // The quaternion's length and each spin's size are the motion's own: put back after each step, as the model
-    // puts them
+    // The quaternion's length and each spin's size are the motion's own: restored after each step, as the model does
     const length = Math.hypot(state[0], state[1], state[2], state[3])
     for (let part = 0; part < 4; part++) state[part] /= length
     const heavyNow = Math.hypot(state[HEAVY], state[HEAVY + 1], state[HEAVY + 2])
@@ -320,7 +309,7 @@ export function carryBack (
     from = times[node]
     fromNode = node
   }
-  // The coorbital frame there is the plane's turned by the orbital phase about its own axis
+  // Coorbital frame: the plane's, turned by the orbital phase about its own axis
   const cos = Math.cos(state[PHASE])
   const sin = Math.sin(state[PHASE])
   out[0] = state[HEAVY] * cos + state[HEAVY + 1] * sin

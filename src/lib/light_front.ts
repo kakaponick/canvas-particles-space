@@ -1,63 +1,59 @@
-// The flash of Light Front (gridFront) on the space sheet, as light from a flash runs near a Schwarzschild
-// hole. For light a static hole is a medium: in isotropic coordinates space is conformally flat, light keeps
-// to Fermat's principle with the index n(ρ) = (1 + rs / 4ρ)³ / (1 - rs / 4ρ), and the coordinate time it
-// takes is its optical path, t = ∫ n dl. Far from the hole n is 1 and a run of L radii is L radii. Lengths
-// in the medium are in throat radii: the critical impact parameter, 3√3 / 2 rs, is the shadow's radius, the
-// throat, so rs is 2 / (3√3) of one and the horizon stands at rs / 4. The sheet's plane is not the
-// isotropic plane: it shows a place of the medium where light whose nearest approach is that place is
-// seen (the sheet's measure, below). The time T at which the flash's first light reaches a place solves
-// the eikonal equation |∇T| = n with T = 0 at the flash; this module solves it by fast marching, once each
-// time the flash's distance from the hole changes, never per frame. Its first light bends round the hole,
-// lags by the Shapiro delay along rays that pass near it and closes behind it from both sides, meeting on
-// the line from the flash through the hole with a cusp, the start of the Einstein ring's caustic.
-//
-// The field depends on the flash's distance alone and turns with its direction, so it is solved in the
-// hole's frame with the flash on the first axis, on a polar grid mirrored across that axis: angles from the
-// flash's side, 0 to π, and radii evenly spaced in their logarithm, closest where the light bends. In
-// (u = ln ρ, θ) the plane's metric is ρ² (du² + dθ²), conformal, so the equation stays isotropic there,
-// T_u² + T_θ² = (ρ n)², and the march is the plain one on an even grid, second order where two known nodes
-// stand in a row (Sethian 1999). What it marches is the delay: T is the straight way from the flash in the
-// flash's own index, worked out exactly with its slopes, plus τ, and the upwind differences are τ's alone
-// (the factored eikonal, Fomel, Luo and Zhao 2009). The straight way is light's whole path in an even
-// medium, so the cone round the flash and the run across a far sheet carry no error of the grid's, which
-// on T itself grew with the run (a flash 1 556 radii out came 5 radii early beside it and a radius late past
-// the hole), and what the march gets wrong is the hole's part only: along rays of every impact parameter, on
-// their way in and out, the first light stands within 0.003 radii of the ray followed directly for a flash
-// 60 radii out or nearer and within 0.04 for one as far as Front Place sets it (scripts/laws/light_front.mjs
-// holds 0.05). The nodes round the flash are set by the straight way, along which the index is averaged.
-// scripts/light_front_check.mjs checks the field against rays traced through the medium.
-// What it hands the renderer is the delay, T less the straight distance in the medium, in throat radii: small
-// and smooth, so a half float holds it and linear filtering reads it between the nodes; the grid vertex
-// shader finds a place of the sheet in the medium (mediumRadius) and adds the straight distance back,
-// worked out exactly.
+// The flash of Light Front (gridFront) on the space sheet: light from a flash near a Schwarzschild hole.
+// - For light a static hole is a medium: in isotropic coordinates space is conformally flat, light keeps to Fermat's
+//   principle with the index n(ρ) = (1 + rs / 4ρ)³ / (1 - rs / 4ρ), and its coordinate time is the optical path t = ∫ n
+//   dl. Far off n is 1 and a run of L radii is L radii.
+// - Lengths in the medium are in throat radii: the critical impact parameter, 3√3 / 2 rs, is the shadow's radius, the
+//   throat, so rs is 2 / (3√3) of one and the horizon stands at rs / 4.
+// - The sheet's plane is not the isotropic plane: it shows a place of the medium where light whose nearest approach is
+//   that place is seen (the sheet's measure, below).
+// - The first light's arrival T solves the eikonal equation |∇T| = n, T = 0 at the flash, by fast marching, once each
+//   time the flash's distance from the hole changes, never per frame. It bends round the hole, lags by the Shapiro
+//   delay on rays passing near, and closes behind it from both sides, meeting on the flash-hole line in a cusp, the
+//   start of the Einstein ring's caustic.
+// - The field depends on the flash's distance alone and turns with its direction: it is solved in the hole's frame, the
+//   flash on the first axis, on a polar grid mirrored across that axis (angles 0 to π from the flash's side, radii even
+//   in their logarithm, closest where light bends). In (u = ln ρ, θ) the metric ρ² (du² + dθ²) is conformal, so T_u² +
+//   T_θ² = (ρ n)²: the plain march on an even grid, second order where two known nodes stand in a row (Sethian 1999).
+// - Factored eikonal (Fomel, Luo and Zhao 2009): T is the straight way from the flash in the flash's own index, exact
+//   with its slopes, plus τ, and the upwind differences are τ's alone. That way is light's whole path in an even
+//   medium, so the cone round the flash and the run across a far sheet carry no grid error (on T itself it grows with
+//   the run: at a flash 1 556 radii out, 5 radii early beside it and a radius late past the hole); only the hole's part
+//   errs. Along rays of every impact parameter, in and out, the first light stands within 0.003 radii of the ray
+//   followed directly for a flash 60 radii out or nearer, within 0.04 for one as far as Front Place sets it
+//   (scripts/laws/light_front.mjs holds 0.05).
+// - The nodes round the flash are set by the straight way, along which the index is averaged.
+// - scripts/light_front_check.mjs checks the field against rays traced through the medium.
+// - The renderer gets the delay, T less the straight distance in the medium, in throat radii: small and smooth, so a
+//   half float holds it and linear filtering reads it between the nodes. The grid vertex shader finds a sheet's place
+//   in the medium (mediumRadius) and adds the straight distance back, worked out exactly.
 import { kerrSheetNearest, kerrSheetSeen } from './sheet_kerr'
 import { solveKerrField } from './sheet_light'
 import { PHOTON_SPHERE, SHADOW_RADII } from './units'
 
-// The field's nodes: angles from the flash's side over 0..π, and radii out from the innermost one. What the
-// time of a solve holds them to (light_front_check.mjs prints both)
+// The field's nodes: angles from the flash's side over 0..π, radii out from the innermost. The time of a solve limits
+// them (light_front_check.mjs prints both)
 export const FRONT_FIELD_ANGLES = 112
 export const FRONT_FIELD_RADII = 192
-// The rows the field's texture holds: the medium's half circle takes the first FRONT_FIELD_ANGLES, the whole
-// circle of the sheet round a spin (solveKerrField, sheet_light.ts) all of them
+// Texture rows: the medium's half circle takes the first FRONT_FIELD_ANGLES, the whole circle of the sheet round a spin
+// (solveKerrField, sheet_light.ts) all
 export const FRONT_FIELD_ROWS = 2 * FRONT_FIELD_ANGLES
 
 // The Schwarzschild radius in throat radii, and the horizon's isotropic radius
 export const FRONT_RS = 1 / SHADOW_RADII
 const HORIZON = FRONT_RS / 4
 
-// The photon sphere's isotropic radius, in throat radii: ρ = (r - rs / 2 + sqrt(r (r - rs))) / 2 at its
-// r of 1.5 rs, which is rs (2 + √3) / 4, 0.359
+// Photon sphere's isotropic radius, throat radii: ρ = (r - rs / 2 + sqrt(r (r - rs))) / 2 at r = 1.5 rs, rs (2 + √3) /
+// 4 = 0.359
 export const SPHERE_RHO = FRONT_RS * (PHOTON_SPHERE - 0.5 + Math.sqrt(PHOTON_SPHERE * (PHOTON_SPHERE - 1))) / 2
 
-// The innermost radius solved, in throat radii: inside the photon sphere, where no ray from outside turns
-// back out, so nothing of the sheet is reached through what lies within: a consequence of the law, under
-// SPHERE_RHO (0.359) by a margin the solve's grid needs (G9)
+// Innermost radius solved, throat radii, inside the photon sphere: no ray from outside turns back out there, so nothing
+// of the sheet is reached through what lies within, a consequence of the law. Under SPHERE_RHO (0.359) by a margin the
+// solve's grid needs
 const FIELD_FLOOR = 0.3
 
-// The radius the flash's nodes are set within by the straight way, in nodes' spacings: far enough out for the
-// march's second-order steps to start from the cone's own shape, near enough that the light's bend there
-// is far below the band's width
+// The flash's nodes set by the straight way lie within this many nodes' spacings: far enough out for the march's
+// second-order steps to start from the cone's shape, near enough that the light's bend there is far below the band's
+// width
 const SOURCE_NODES = 4
 
 // A delay for a place no light reaches, which a half float still holds
@@ -70,10 +66,9 @@ export function frontIndex (rho: number): number {
 }
 
 /**
- * The time light takes straight along a radius of the hole's medium from `near` out to `far`, both in throat
- * radii outside the horizon: ∫ n dρ. With q = rs / 4ρ, n = -q² + 4q + 1 + 8q² / (1 - q), so n dρ is the
- * change of rs / 4 (q - 4 ln q + 1 / q + 8 ln(1 - q)); far from the hole that is the way plus rs ln(far / near),
- * Shapiro's delay
+ * ∫ n dρ: light's time straight along a radius from `near` to `far`, throat radii outside the horizon. With q = rs /
+ * 4ρ, n = -q² + 4q + 1 + 8q² / (1 - q), so n dρ is the change of rs / 4 (q - 4 ln q + 1 / q + 8 ln(1 - q)); far off
+ * that is the way plus rs ln(far / near), Shapiro's delay
  */
 export function radialRun (near: number, far: number): number {
   const at = (rho: number) => {
@@ -83,25 +78,24 @@ export function radialRun (near: number, far: number): number {
   return at(far) - at(near)
 }
 
-// The sheet's measure. The sheet stands where light that passes the hole is seen: what lies a distance r
-// from the hole (the areal radius, r = ρ (1 + rs / 4ρ)²) is drawn at the impact parameter of light whose
-// nearest approach is r, b = r / sqrt(1 - rs / r), which is where the step draws matter (sheetSpot in
-// step_sheet.ts). In the medium's own terms that is ρ n(ρ): a ray keeps ρ n sin ψ, its impact parameter, and
-// at its nearest approach it runs across the radius. So a place of the medium is laid on the sheet n times
-// farther from the hole, light running round the hole crosses the sheet's plane as fast as light far away,
-// and light running toward or away from it more slowly, at no speed at all at the throat. ρ n is least at
-// the photon sphere, where it is the throat's radius, 1: within it no light turns back, the sheet has no
-// place, and what is there stands at the well's bottom, the throat, as matter does.
-// Round a hole spinning at `spin` along the sheet's normal the sheet is Kerr's equator, and its measure the
-// impact parameter of light going round with the spin (kerrSheetSeen, sheet_kerr.ts): a place of the medium
-// is laid where matter as far from the hole stands, at its areal radius r. At the real strength the light
-// round a spin runs in Kerr's equator itself (sheet_light.ts): its field is laid on the sheet's own places over
-// the whole circle, since light going round with the spin and against it part. A hole whose pull on light is
-// drawn stronger than life (Light Strength) is the textbook's picture, and its medium stays Schwarzschild's
-// round a spin as well, laid by Kerr's measure, so the light it takes at its photon sphere stands outside the
-// throat, at kerrSheetSeen(1.5 r_s): 0.781 of the round throat's radius at a spin of 0.9 and 0.770 at 0.998,
-// the throat 0.547 and 0.406. A field that ends at a zone is laid on the sheet's own plane instead
-// (LightMedium, below).
+// The sheet's measure: the sheet stands where light passing the hole is seen. What lies r from the hole (areal radius,
+// r = ρ (1 + rs / 4ρ)²) is drawn at the impact parameter of light whose nearest approach is r, b = r / sqrt(1 - rs /
+// r), where the step draws matter (sheetSpot in step_sheet.ts). In the medium's terms that is ρ n(ρ): a ray keeps ρ n
+// sin ψ, its impact parameter, and at its nearest approach runs across the radius.
+// - A place of the medium is laid n times farther from the hole: light running round the hole crosses the sheet's plane
+//   as fast as light far away, light running toward or away from it more slowly, not at all at the throat.
+// - ρ n is least at the photon sphere, the throat's radius, 1: within it no light turns back, the sheet has no place,
+//   and what is there stands at the well's bottom, the throat, as matter does.
+// - Round a hole spinning at `spin` along the sheet's normal the sheet is Kerr's equator, measured by the impact
+//   parameter of light going round with the spin (kerrSheetSeen, sheet_kerr.ts): a place of the medium is laid where
+//   matter as far from the hole stands, at its areal radius r.
+// - At the real strength the light round a spin runs in Kerr's equator itself (sheet_light.ts), its field laid on the
+//   sheet's own places over the whole circle, since light going round with the spin and against it part.
+// - A hole whose pull on light is drawn stronger than life (Light Strength), the textbook's picture, keeps
+//   Schwarzschild's medium round a spin too, laid by Kerr's measure, so the light its photon sphere takes stands
+//   outside the throat, at kerrSheetSeen(1.5 r_s): 0.781 of the round throat's radius at a spin of 0.9 and 0.770 at
+//   0.998, the throat 0.547 and 0.406.
+// - A field that ends at a zone is laid on the sheet's own plane instead (LightMedium, below).
 
 /** Where the sheet shows a place of the medium `rho` from the hole, both in throat radii: ρ n(ρ), the throat for a place within the photon sphere; round a hole spinning at `spin` along the sheet's normal where matter at its areal radius stands */
 export function sheetRadius (rho: number, spin = 0): number {
@@ -111,15 +105,13 @@ export function sheetRadius (rho: number, spin = 0): number {
 }
 
 /**
- * The place of the medium the sheet shows `seen` from the hole, both in throat radii: sheetRadius the other
- * way, the photon sphere for the throat and for what the sheet draws within it. The nearest approach r of
- * light seen at b is the largest root of r³ = b² (r - rs), rs / r = x / (3 cos(acos(-x) / 3)) with x = 1 / b
- * (dent in sheet_glsl.ts), and ρ follows from r = ρ (1 + rs / 4ρ)²
+ * sheetRadius the other way, both in throat radii: the photon sphere for the throat and for what the sheet draws within
+ * it. Light seen at b comes nearest at r, the largest root of r³ = b² (r - rs): rs / r = x / (3 cos(acos(-x) / 3)) with
+ * x = 1 / b (dent in sheet_glsl.ts), and ρ follows from r = ρ (1 + rs / 4ρ)²
  */
 export function mediumRadius (seen: number, spin = 0): number {
   let r: number
   if (spin > 0) {
-    // Round a spin what the sheet draws within the medium's photon sphere stands at its bottom
     const nearest = kerrSheetNearest(seen, spin)
     if (!(nearest > PHOTON_SPHERE)) return SPHERE_RHO
     r = nearest * FRONT_RS
@@ -131,12 +123,12 @@ export function mediumRadius (seen: number, spin = 0): number {
   return 0.5 * (r - 0.5 * FRONT_RS + Math.sqrt(r * (r - FRONT_RS)))
 }
 
-// The same two for a shader that lays light on the sheet (the photon program) or finds a place of the sheet
-// in the medium (the grid's): one text beside the functions it says again, held to them by the mirror rows
-// sheetRadius and mediumRadius. Radii are in throat radii
+// GLSL twins of sheetRadius and mediumRadius, held by the mirror rows of those names, for the photon program (lays
+// light on the sheet) and the grid's (finds a place of the sheet in the medium). Radii in throat radii
 export const MEASURE_GLSL = `  // The sheet's measure for light (light_front.ts): where the sheet shows a place of the medium "rho" from
-  // the hole, rho n(rho), the throat for a place within the photon sphere; round a hole spinning at "spin"
-  // along the sheet's normal where matter at its areal radius stands (kerrSheetSeen)
+  // sheetRadius of light_front.ts: a place of the medium "rho" from the hole shows at rho n(rho), the throat within the
+  // photon sphere; round a hole spinning at "spin" along the sheet's normal, where matter at its areal radius stands
+  // (kerrSheetSeen)
   float sheetRadius (float rho, float spin) {
     float held = max(rho, ${SPHERE_RHO});
     float q = ${HORIZON} / held;
@@ -160,16 +152,16 @@ export const MEASURE_GLSL = `  // The sheet's measure for light (light_front.ts)
   }
 `
 
-// The index all the light on the sheet runs in (Light Front, the photons, Light Path): the hole's own, its
-// excess over 1 made `strength` times stronger (1: the real hole; above, a field for light drawn as the
-// textbook draws it, larger than life) and, with a zone (`zone` throat radii, 0: none), easing to nothing over
-// its outer tenth, so outside it light runs free. With a zone, `even` (0 to 1) spreads that share of the
-// slowing evenly across it, at the excess the hole has halfway out: light slows as soon as it enters, as
-// through a ball of glass, which is how the textbook draws it. Into `out` the index and its slope over it,
-// n and n'(ρ) / n, what a ray's equation reads (photons.ts, sheet_marks.ts).
-// ZONE_EASE, the outer share the zone eases over, is held by precision (G9): a zone's edge is a step of the index,
-// whose slope a ray's equation reads, and a step has none a march can take; over a tenth the slope stays within
-// what a ray's steps resolve. ZONE_EVEN_AT is `even`'s unit: the share of the zone whose excess `even` spreads
+// The index all light on the sheet runs in (Light Front, the photons, Light Path).
+// - `strength` makes the hole's excess over 1 that many times stronger (1: the real hole; above, light drawn larger
+//   than life, as the textbook draws it).
+// - `zone` (throat radii, 0: none): the index eases to nothing over its outer tenth, so outside it light runs free.
+// - `even` (0 to 1, with a zone) spreads that share of the slowing evenly across the zone, at the excess the hole has
+//   halfway out: light slows as soon as it enters, as through the textbook's ball of glass.
+// - `out` gets n and n'(ρ) / n, what a ray's equation reads (photons.ts, sheet_marks.ts).
+// - ZONE_EASE, the outer share eased over, is held by precision: a zone's edge is a step of the index, whose slope a
+//   ray's equation reads and no march can take; over a tenth the slope stays within what a ray's steps resolve.
+// - ZONE_EVEN_AT is `even`'s unit: the share of the zone whose excess `even` spreads
 export const ZONE_EASE = 0.1
 export const ZONE_EVEN_AT = 0.5
 export function zoneIndexSlope (rho: number, strength: number, zone: number, even: number, out: Float64Array) {
@@ -196,29 +188,23 @@ export function zoneIndexSlope (rho: number, strength: number, zone: number, eve
 }
 
 const indexAt = new Float64Array(2)
-/** The index alone (zoneIndexSlope), as Light Front's march reads it */
 export function zoneIndex (rho: number, strength: number, zone: number, even = 0): number {
   zoneIndexSlope(rho, strength, zone, even, indexAt)
   return indexAt[0]
 }
 
-// The medium all the light on the sheet runs through, one for Light Front's field, the flash's photons and
-// Light Path, made by the scene each frame (advance) and handed to the three, so they never part: its
-// strength, zone and evenness (zoneIndexSlope), the floor that takes light, and the spin whose equator the
-// sheet is. What takes light is the throat's rim, the photon sphere, from which no light falling in returns,
-// or a star's surface standing outside it (mediumFloor). Where the sheet shows a place of it:
-// - The hole's own field, however strong (no zone), is laid by the sheet's measure (sheetRadius): its places
-//   stand where matter as far from the hole does, Kerr's measure round a spin.
-// - A field that ends at a zone is the textbook's glass ball in flat space, and the sheet is that flat
-//   space: a place of the medium stands at its own radius. Neither measure of an index works there. The hole's
-//   own, ρ n(ρ), is no measure of flat space (beyond the zone it lays a straight ray as a curve, every place
-//   r_s farther out), and the zone's own index's, ρ n_zone(ρ), folds where the field eases out (it falls
-//   along the outer tenth for a zone under about 4 radii at strength 1, two places at one radius). The light
-//   inside the zone then stands nearer the hole than matter as far, as the textbook draws it; agreed by the
-//   operator's standing word (09.12.2026) on 11.12.2026, B4.
-// - Round a spin at the real strength with no zone and no star (`mediumKerr`) the light is Kerr's in its
-//   equator (sheet_light.ts), on the sheet's own places; a field drawn stronger or ending at a zone keeps the
-//   static hole's medium, laid by Kerr's measure.
+// The medium all light on the sheet runs through, one for Light Front's field, the flash's photons and Light Path, made
+// by the scene each frame (advance) and handed to the three, so they never part. Where the sheet shows a place of it:
+// - The hole's own field, however strong (no zone): by the sheet's measure (sheetRadius), where matter as far from the
+//   hole stands, Kerr's measure round a spin.
+// - A field that ends at a zone is the textbook's glass ball in flat space, and the sheet is that flat space: a place
+//   stands at its own radius. Neither index's measure works there. The hole's own, ρ n(ρ), is no measure of flat space
+//   (beyond the zone it lays a straight ray as a curve, every place r_s farther out), and the zone's, ρ n_zone(ρ),
+//   folds where the field eases out (it falls along the outer tenth for a zone under about 4 radii at strength 1, two
+//   places at one radius). So light inside the zone stands nearer the hole than matter as far, as the textbook draws
+//   it; agreed by the operator's standing word (09.12.2026) on 11.12.2026.
+// - Round a spin at the real strength with no zone and no star (`mediumKerr`) the light is Kerr's in its equator
+//   (sheet_light.ts), on the sheet's own places; otherwise it keeps the static hole's medium.
 export interface LightMedium {
   // How many times the hole's excess index over 1, at least 1
   strength: number
@@ -264,11 +250,10 @@ function raySlope (medium: LightMedium, index: Float64Array, k: Float64Array, x:
 }
 
 /**
- * The ray's integrator for all the light on the sheet, the flash's photons (photons.ts) and Light Path
- * (sheet_marks.ts): `ray`, its (x, y, px, py), moved on by one Runge-Kutta step of the fourth order of h in
- * coordinate time through `medium`. `index` (two numbers) and `k` (sixteen, a step's four slopes) are its
- * work, the caller's, so a frame allocates nothing; `index` holds the last slope's. The caller then holds
- * |p| = n (rayHold), or takes the ray at its floor first
+ * One RK4 step of h in coordinate time through `medium`, for all the light on the sheet, the flash's photons
+ * (photons.ts) and Light Path (sheet_marks.ts): moves `ray`, its (x, y, px, py). `index` (two numbers) and `k`
+ * (sixteen, a step's four slopes) are the caller's scratch, so a frame allocates nothing; `index` is left at the last
+ * slope's. The caller then holds |p| = n (rayHold), or takes the ray at its floor first
  */
 export function rayStep (medium: LightMedium, ray: Float64Array, h: number, index: Float64Array, k: Float64Array) {
   const x = ray[0]
@@ -293,7 +278,7 @@ export function rayHold (medium: LightMedium, ray: Float64Array, rho: number, in
   ray[3] *= fix
 }
 
-/** Whether the light of `medium` is Kerr's in the equator (sheet_light.ts): round a spin, at the real strength, with no zone and no star */
+/** Whether the light of `medium` is Kerr's in the equator (sheet_light.ts) */
 export function mediumKerr (medium: LightMedium): boolean {
   return medium.spin !== 0 && medium.strength === 1 && !(medium.zone > 0) && !(medium.star >= 1)
 }
@@ -324,14 +309,11 @@ export function mediumFloor (medium: LightMedium): number {
   return star > 0 ? Math.max(mediumRadius(star, Math.abs(medium.spin)), SPHERE_RHO) : SPHERE_RHO
 }
 
-// The intervals of Simpson's rule the run straight down the radius is summed over, even in ln ρ: the index is
-// smooth there, its zone's ease and all, and 256 hold the run to well under a tick of the photons' clock
+// Simpson's intervals for mediumRun, even in ln ρ, where the index is smooth, its zone's ease and all: 256 hold the run
+// to well under a tick of the photons' clock
 const RUN_INTERVALS = 256
 
-/**
- * The time light takes straight down a radius of `medium` from `rho` throat radii out to its floor: ∫ n dρ,
- * radialRun's closed form for the real hole
- */
+/** ∫ n dρ: light's time straight down a radius of `medium` from `rho` throat radii to its floor */
 export function mediumRun (medium: LightMedium, rho: number): number {
   const floor = mediumFloor(medium)
   if (!(rho > floor)) return 0
@@ -348,10 +330,9 @@ export function mediumRun (medium: LightMedium, rho: number): number {
 }
 
 export interface FrontField {
-  // The delay at each node, the arrival time less the straight distance from the flash, in throat radii:
-  // FRONT_FIELD_RADII a row, one row an angle, from the flash's side (0) to the far side (π); round a spin
-  // (turn 1) the radii are the sheet's own and the straight way the sheet's, twice as many rows from -π to π,
-  // above 0 the way the spin turns
+  // Arrival less the straight distance from the flash, throat radii: a row of FRONT_FIELD_RADII per angle, from the
+  // flash's side (0) to the far side (π). Round a spin (turn 1) the radii and the straight way are the sheet's, twice
+  // as many rows, -π to π, above 0 the way the spin turns
   readonly delay: Float32Array
   // 0 for the medium's field, 1 for the sheet's round a spin
   turn: number
@@ -362,24 +343,24 @@ export interface FrontField {
   outer: number
   // The flash's distance from the hole the field was solved for, in throat radii; 0 while none is solved
   flash: number
-  // Solves the field for a flash `flash` throat radii from the hole, out to `reach` and in to `floor` (a
-  // star's surface, which takes the light that meets it; the photon sphere's floor at least), in the index
-  // zoneIndex gives for `strength`, `zone` and `even` (1, 0 and 0: the real hole). False, with no field, when the flash
-  // is not outside the floor. Every radius is the medium's
+  // Solves for a flash `flash` throat radii from the hole, out to `reach` and in to `floor` (a star's surface, which
+  // takes the light meeting it; FIELD_FLOOR at least), in zoneIndex's index for `strength`, `zone` and `even` (1, 0 and
+  // 0: the real hole). False, with no field, unless the flash is more than 5% outside the floor. Every radius is the
+  // medium's
   solve: (flash: number, reach: number, floor: number, strength?: number, zone?: number, even?: number) => boolean
-  // The same for what is set on the sheet, every radius the sheet's, as the grid's shader reads it: on the
-  // medium's nodes, each for the place of the sheet the measure shows it at, in `medium` (LightMedium), the
-  // one the photons and Light Path run in. The hole's own field, however strong, is solved in the medium,
-  // from the place of it the sheet shows at the flash. A field that ends at a zone is the textbook's, with
-  // flat space beyond it, which is the sheet's own plane (mediumFlat): it is solved on that plane as it is and
-  // handed over on the medium's nodes, each holding the arrival at its place of the sheet less the straight
-  // way to it in the medium. False for a flash at the floor or within it, which takes its light. Round a hole
-  // spinning along the sheet's normal the measure is Kerr's (sheetRadius), and the hole's own field at its
-  // real strength is Kerr's equator's, solved on the sheet by its rays (solveKerrField): its turn 1
+  // solve for what is set on the sheet, every radius the sheet's, as the grid's shader reads it: on the medium's nodes,
+  // each for the place of the sheet the measure shows it at, in `medium` (LightMedium), the one the photons and Light
+  // Path run in. False for a flash at the floor or within it, which takes its light.
+  // - The hole's own field, however strong, is solved in the medium, from the place of it the sheet shows at the flash.
+  // - A field ending at a zone is the textbook's, with flat space beyond it, the sheet's own plane (mediumFlat): solved
+  //   on that plane as it is and handed over on the medium's nodes, each holding the arrival at its place of the sheet
+  //   less the straight way to it in the medium.
+  // - Round a spin along the sheet's normal the measure is Kerr's (sheetRadius), and the hole's own field at its real
+  //   strength is Kerr's equator's, solved on the sheet by its rays (solveKerrField): turn 1
   solveSheet: (flash: number, reach: number, medium: LightMedium) => boolean
-  // The arrival time at a place of the medium given from the hole, in throat radii, the flash on the first
-  // axis, read between the nodes as the shader reads it: for checks; round a spin (turn 1) a place of the sheet,
-  // the spin turning the first axis toward the second
+  // For checks: the arrival at (x, y) from the hole, throat radii, the flash on the first axis, read between the nodes
+  // as the shader reads it. A place of the medium; round a spin (turn 1) of the sheet, the spin turning the first axis
+  // toward the second
   arrival: (x: number, y: number) => number
 }
 
@@ -396,12 +377,12 @@ export function createFrontField (radii = FRONT_FIELD_RADII, angles = FRONT_FIEL
   const heap = new Int32Array(count)
   const place = new Int32Array(count)
   let heapSize = 0
-  // The straight way from the flash at each node in the flash's own index, and its slopes along u and θ:
-  // the part of T worked out exactly, so that only τ = T less it is differenced
+  // The straight way at each node in the flash's own index and its slopes along u and θ, exact: only τ = T less it is
+  // differenced
   const way = new Float64Array(count)
   const wayU = new Float64Array(count)
   const wayT = new Float64Array(count)
-  // Per radius: the radius and ρ n there; per angle: its cosine and sine
+  // slowness is ρ n
   const radius = new Float64Array(radii)
   const slowness = new Float64Array(radii)
   const cosine = new Float64Array(angles)
@@ -412,7 +393,7 @@ export function createFrontField (radii = FRONT_FIELD_RADII, angles = FRONT_FIEL
     sine[j] = Math.sin(j * angleStep)
   }
   let logStep = 1
-  // The ends of the field round a spin, ln of its innermost and outermost radius
+  // solveKerrField's ends of the field round a spin: ln of its innermost and outermost radius, and its shift
   const kerrEnds = new Float64Array(3)
 
   function rise (at: number) {
@@ -460,18 +441,16 @@ export function createFrontField (radii = FRONT_FIELD_RADII, angles = FRONT_FIEL
     return j
   }
 
-  // The arrival time at node (i, j) from its known neighbours. Along each axis the upwind neighbour is the
-  // known one with the earlier arrival (between equals, the one with a second known node beyond it, which
-  // gives a second-order difference: (3τ - 4τ1 + τ2) / 2h is a first-order one toward (4τ1 - τ2) / 3 over
-  // 2h / 3). With T = way + τ and τ differenced toward that neighbour on each axis, T_u = p - s (τ - a) / h and
-  // T_θ = q - s' (τ - b) / k, where p and q are the straight way's slopes and s, s' the neighbours' sides (-1
-  // below, 1 above): T_u² + T_θ² = m² with both axes when the root's slopes run away from both neighbours.
-  // Else one axis, T's slope across it nothing (T_u = -s m), as the plain march takes it, whichever gives the
-  // earlier time: light then runs along that axis, and a time so found is never earlier than light's, so a
-  // later update from both axes can only lower it. Taking the straight way's slope across instead is no such
-  // bound where light has bent from the straight way (behind the hole, beside the flash), and the march kept
-  // those early times: 0.2 to 1 radius early round a flash 10 radii out, at any grid. The angles are mirrored
-  // at 0 and π, so a node past either is the one as far inside
+  // The arrival at node (i, j) from its known neighbours. On each axis the upwind neighbour is the known one with the
+  // earlier arrival (between equals, the one with a second known node beyond it, which gives a second-order difference:
+  // (3τ - 4τ1 + τ2) / 2h is a first-order one toward (4τ1 - τ2) / 3 over 2h / 3). With T = way + τ and τ differenced
+  // toward that neighbour on each axis, T_u = p - s (τ - a) / h and T_θ = q - s' (τ - b) / k, p and q the straight
+  // way's slopes, s, s' the neighbours' sides (-1 below, 1 above): T_u² + T_θ² = m² with both axes when the root's
+  // slopes run away from both neighbours. Else one axis with T's slope across it nothing (T_u = -s m), as the plain
+  // march takes it, whichever gives the earlier time: light then runs along that axis, a time so found is never earlier
+  // than light's, and a later update from both axes can only lower it. Taking the straight way's slope across instead
+  // is no such bound where light has bent from the straight way (behind the hole, beside the flash), and the march
+  // keeps those early times: 0.2 to 1 radius early round a flash 10 radii out, at any grid
   function update (i: number, j: number) {
     const node = j * radii + i
     const row = j * radii
@@ -646,8 +625,7 @@ export function createFrontField (radii = FRONT_FIELD_RADII, angles = FRONT_FIEL
         return true
       }
       if (!(flash > 1) && !(spin > 0)) return false
-      // The march reaches in to FIELD_FLOOR within the photon sphere, from which no light returns: a hole's
-      // floor is the field's own
+      // 0 for a hole: solve clamps to FIELD_FLOOR, within the photon sphere, from which no light returns
       if (!mediumFlat(medium)) return field.solve(mediumRadius(flash, spin), mediumRadius(reach, spin), medium.star >= 1 ? floor : 0, medium.strength)
       if (!field.solve(flash, reach, floor, medium.strength, medium.zone, medium.even)) return false
       // The plane's field, read at the place of the sheet each node of the medium stands for

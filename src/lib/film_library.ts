@@ -1,16 +1,14 @@
-// The films of this repository (films/, one folder each: films/README.md), bundled with the page so the film
-// mode can play them: each file is a chunk of its own, fetched only when it is opened, so a visitor who never
-// opens one downloads none. Of their meta.json files the page holds the title, the kind and the file, for the
-// library's list, and when each film was created, which the build reads (FILM_TIMES); the rest (the line about
-// the film, who made it) is fetched when a film is opened. Their pictures come along by address. A file a film
-// or a reel names (films/<film>/clips/01_down.js) is found here by its path, as the film server finds it in
-// the repository.
+// The repository's films (films/, one folder each: films/README.md), bundled with the page for the film mode.
+// - each file is a chunk of its own, fetched when opened, so a visitor who opens none downloads none
+// - of meta.json the page holds title, kind, file and when the film was created, which the build reads (FILM_TIMES);
+//   the rest comes when the film mode opens
+// - pictures come by address
+// - a file a film or a reel names (films/<film>/clips/01_down.js) is found by its path, as the film server finds it in
+//   the repository
 
 import FILM_TIMES from 'virtual:film-times'
 
-// What is played: a film folder's own files, its clips, voices and posters, its takes, and the scratch films
-// loose at the top of films/; the same files scripts/films.mjs counts (filmFiles). The narration's takes and
-// the renders are none
+// Twin of filmFiles (scripts/films.mjs). The narration's takes (films/voice) and the renders are not played
 const TEXTS = import.meta.glob<string>([
   '/films/*.{json,js}',
   '/films/*/*.{json,js}',
@@ -25,15 +23,14 @@ const PICTURES = import.meta.glob<string>([
   '!/films/voice/**',
   '!/films/**/out/**'
 ], { query: '?url', import: 'default' })
-// The keys of each film's meta.json the list needs, as named imports, so the rest of the file stays out of the
-// page; the whole of each comes in one chunk when the film mode opens (loadLibraryDetails)
+// Named imports keep the rest of each meta.json out of the page; loadLibraryDetails brings the whole
 const TITLES = import.meta.glob<string>('/films/*/meta.json', { eager: true, import: 'title' })
 const KINDS = import.meta.glob<LibraryKind>('/films/*/meta.json', { eager: true, import: 'kind' })
 const FILES = import.meta.glob<string>('/films/*/meta.json', { eager: true, import: 'film' })
 
 export type LibraryKind = 'film' | 'reel'
 
-// Who made a film: one line per sitting of work (films/README.md)
+// One line per sitting of work (films/README.md)
 export interface MadeLine {
   model: string
   agent?: string
@@ -43,22 +40,22 @@ export interface MadeLine {
   last?: string
 }
 
-// What a film's meta.json tells beside its title: its line, and who made it (a take's own makers for a take)
+// From a film's meta.json
 export interface FilmDetails {
   about: string
   made: MadeLine[]
 }
 
-// A file of a film to play besides the film itself: a reel's clip, another voice's reel, a poster, a take
+// A film's other playable file: a reel's clip, another voice's reel, a poster, a take
 export interface LibraryPart {
-  // Its path in films/, which opens it
+  // In films/
   path: string
   // What the list shows: "clips/01_down"
   label: string
 }
 
 export interface LibraryFilm {
-  // The folder's name, which the address names
+  // The folder's name, or a scratch film's file without extension: what the address calls it
   name: string
   title: string
   kind: LibraryKind | null
@@ -67,20 +64,18 @@ export interface LibraryFilm {
   parts: LibraryPart[]
 }
 
-// The name a path ends in, which is how files given beside a film are matched: "films/horizon/horizon.js" is
-// horizon.js
+// How files given beside a film are matched: "films/horizon/horizon.js" is horizon.js
 export const baseName = (path: string) => path.trim().replace(/\\/g, '/').split('/').pop()?.toLowerCase() ?? ''
 
-// A path as the library keys it: from films/ on, in lower case. "films/horizon/horizon.js", "/films/horizon/
-// horizon.js" and "horizon/horizon.js" are one file
+// A path as the library keys it, from films/ on, in lower case: "films/horizon/horizon.js", "/films/horizon/horizon.js"
+// and "horizon/horizon.js" are one file
 const keyOf = (path: string) => path.trim().replace(/\\/g, '/').replace(/^(?:.*\/)?films\//, '').replace(/^\/+/, '').toLowerCase()
 
 const byKey = <T>(files: Record<string, T>) => new Map(Object.entries(files).map(([path, value]) => [keyOf(path), value]))
 const texts = byKey(TEXTS)
 const pictures = byKey(PICTURES)
 
-// A file found by its last name alone, when only one file has it: the way a film written before the folders
-// named its parts
+// For a film that names a part by its last name alone
 function byBaseName<T> (files: Map<string, T>, name: string) {
   const base = baseName(name)
   const found = [...files.keys()].filter(key => baseName(key) === base)
@@ -109,31 +104,26 @@ function libraryFilms (): LibraryFilm[] {
       .map(key => ({ path: key, label: withoutExtension(key.slice(folder.length + 1)) }))
     return { name: folder, title: titles.get(folder) ?? folder, kind: kinds.get(folder) ?? null, path: own, parts }
   })
-  // Scratch films loose at the top of films/
   for (const key of texts.keys()) {
     if (key.includes('/')) continue
     films.push({ name: withoutExtension(key), title: key, kind: null, path: key, parts: [] })
   }
-  // The newest first, by when each was created (FILM_TIMES: a folder's meta.json "created", a scratch film's
-  // file's date), a film with neither last; films of one moment by their titles, as a shelf is (a leading
-  // article is not where a title files)
+  // FILM_TIMES: a folder's meta.json "created", a scratch film's file date
   const time = (film: LibraryFilm) => (film.path.includes('/') ? FILM_TIMES.films[film.name] : FILM_TIMES.scratch[film.path]) ?? -Infinity
   return films.sort((a, b) => (time(b) - time(a) || 0) ||
     shelfKey(a.title).localeCompare(shelfKey(b.title)) || a.name.localeCompare(b.name))
 }
 
-// What the page reads of a meta.json beyond the three keys it holds
 interface MetaRead {
   about?: unknown
   made?: unknown
 }
 
-// Every meta.json read, by its folder, once their chunk has come; null before
+// Every meta.json by folder; null until their chunk has come
 let metas: Map<string, MetaRead> | null = null
 let metasComing: Promise<void> | null = null
 
-// Fetches every film's meta.json, in one chunk, once: the film mode asks as it opens, so a film's card has
-// its line and its makers when the film is chosen
+// Brings every meta.json; the film mode calls it as it opens, so a chosen film's card has its line and its makers
 export function loadLibraryDetails () {
   metasComing ??= import('./film_library_details').then(({ META_TEXTS }) => {
     metas = new Map()
@@ -148,11 +138,11 @@ export function loadLibraryDetails () {
   return metasComing
 }
 
-// Whether the meta files have come (loadLibraryDetails), so a film with no line has none rather than not yet
+// Once loadLibraryDetails has come: a film with no line has none, not one still coming
 export const libraryDetailsCame = () => metas !== null
 
-// The line and the makers of the film a path in films/ is of (the take's own makers for a take's file): null
-// for a file of no folder, or before loadLibraryDetails has brought them
+// About and makers of the film a path in films/ is of, a take's own makers for a take's file; null for a loose file or
+// before loadLibraryDetails
 export function libraryDetails (path: string): FilmDetails | null {
   const key = keyOf(path)
   if (!metas || !key.includes('/')) return null
@@ -167,11 +157,10 @@ export function libraryDetails (path: string): FilmDetails | null {
   }
 }
 
-// What the library offers to play: every film and reel in films/, with its parts
 export const LIBRARY: readonly LibraryFilm[] = libraryFilms()
 
-// The path of a film in films/ that a name points to: a path ("films/horizon/horizon.js", "horizon/horizon"),
-// a film's folder ("horizon"), or a file's last name when only one file has it; null when none
+// `name`: a path ("films/horizon/horizon.js", "horizon/horizon"), a film's folder ("horizon") or a file's last name
+// only one file has; null when none
 export function resolveLibraryFilm (name: string): string | null {
   const key = keyOf(name).replace(/\/+$/, '')
   if (key === '') return null
@@ -181,7 +170,6 @@ export function resolveLibraryFilm (name: string): string | null {
   return byBaseName(texts, key)
 }
 
-// The film folder a path in films/ belongs to, or null for a loose one
 export function libraryFilmOf (path: string): LibraryFilm | null {
   const key = keyOf(path)
   if (!key.includes('/')) return null
@@ -189,15 +177,12 @@ export function libraryFilmOf (path: string): LibraryFilm | null {
   return LIBRARY.find(film => film.name === folder) ?? null
 }
 
-// What the address calls a film of the library: its folder's name for a folder's own file, else its path
-// without the extension ("fourth_dimension_pop/clips/01_down")
 export function addressName (path: string) {
   const key = keyOf(path)
   const folder = key.split('/')[0]
   return entries.get(folder) === key ? folder : withoutExtension(key)
 }
 
-// The text of a film in the library, or null when it has none of that name
 export async function libraryText (name: string): Promise<string | null> {
   const key = resolveLibraryFilm(name)
   const load = key ? texts.get(key) : undefined

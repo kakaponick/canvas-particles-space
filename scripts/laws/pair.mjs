@@ -1,41 +1,40 @@
-// The pair of black holes (src/lib/companion.ts): its orbit, the spin and the tone of the hole it leaves, and
-// the second hole's lens as `advance` hands it to the composite pass (src/lib/scene.ts, read through
-// stand_in.mjs). A horizon's ringing itself is ringing.mjs's.
+// The pair of black holes (src/lib/companion.ts): its orbit, the spin and tone of the hole it leaves, and the second
+// hole's lens as `advance` hands it to the composite pass (src/lib/scene.ts, through stand_in.mjs). A horizon's ringing
+// is ringing.mjs's.
 //
-// The pair's unit is the main hole's Schwarzschild radius and the speed of light, G m1 = 1/2: its gap in
-// them is `pair.gap` times SHADOW_RADII, and a second of the scene is `clock` of r_s / c: the world's light over
-// the main hole's r_s, which the scene hands stepPair (holeTime in units.ts, halved).
+// Units: the main hole's r_s and c, G m1 = 1/2. The gap in them is `pair.gap` x SHADOW_RADII; a second of the scene is
+// `clock` of r_s / c, the world's light over the main hole's r_s, which the scene hands stepPair (holeTime in units.ts,
+// halved).
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AT_REST, frameOf, sceneOf } from './stand_in.mjs'
 import { ringThrough, shadowThrough } from './direct.mjs'
 
-// The checks of the hole two leave (scripts/remnant): surfinBH's own evaluation of NRSur7dq4Remnant and
-// SEOBNRv5HM's own turn (checks.json, by build.py and turn.py), and pairs followed over their last 100 M by
-// NRSur7dq4's own dynamics (last_stretch.json, by last_stretch.py)
+// The remnant's checks (scripts/remnant): surfinBH's evaluation of NRSur7dq4Remnant and SEOBNRv5HM's turn (checks.json,
+// by build.py and turn.py), and pairs followed over their last 100 M by NRSur7dq4's dynamics (last_stretch.json, by
+// last_stretch.py)
 const remnantChecks = name => JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../remnant', name), 'utf8'))
 
-// The main hole's shadow as a share of the screen's short side, the scene's default
+// The scene's default shadow, a share of the short side
 const SHADOW_SHARE = 0.08
 
-// Two equal holes that are one from the first step (Distance 0), seen straight on with nothing else on: the
-// plane they circled faces the camera, its two directions the picture's right and down, and the sheet is laid
-// so its equator can be read. Their spins of 0.8 lie along the way they turned (Spin Tilt 180:
-// the scene's z runs away from the camera, the way a pair turning clockwise to the eye turns about) or in
-// the plane they circled, both the same way
+// Two equal holes one from the first step (Distance 0), straight on with nothing else: their orbit's plane faces the
+// camera, its two directions the picture's right and down, and the sheet is on so its equator can be read. Spins of
+// 0.8, both one way: ALONG the turn (Spin Tilt 180: the scene's z runs away from the camera, the axis of a pair turning
+// clockwise to the eye) or ACROSS, in the plane
 export const MERGED = { ...AT_REST, fieldEnabled: false, companionSize: 1, companionDistance: 0, gridSheet: 1 }
 export const ALONG = { ...MERGED, blackHoleSpin: 0.8, spinTilt: 180, companionOwnSpin: 0.8, companionSpinTilt: 180 }
 export const ACROSS = { ...MERGED, blackHoleSpin: 0.8, spinTilt: 90, spinAxis: 0, companionOwnSpin: 0.8, companionSpinTilt: 90, companionSpinAxis: 0 }
-// The spins as the scene lays them (its y runs down, its z away from the camera) and the way the pair turned
+// The spins as the scene lays them (y down, z away from the camera); `along` is the way the pair turned
 export const SPINS = { along: [0, 0, 0.8], across: [0, -0.8, 0] }
 
 /**
- * The hole two equal holes of the same `spins` leave, as a law builds it from what the scene was given:
- * SEOBNRv5HM's fits for their spins along the orbit's axis (the scene's z), carried about the spin they leave,
- * from the line they met on at the angle `met` of the picture, taken from the lighter hole to the heavier (the
- * main one, which is no lighter: the line runs back from the second). `m` is the laws' bundle; `phases` what reads
- * the modes' phases, the model's tables (merger_attach.ts) unless given, or null for the phases of none
+ * The hole two equal holes of the same `spins` leave, built from what the scene was given: SEOBNRv5HM's fits for their
+ * spins along the orbit's axis (the scene's z), carried about the spin they leave. `met`: the angle on the picture of
+ * the line they met on, from the lighter hole to the heavier (the main one, no lighter: the line runs back from the
+ * second). `m`: the laws' bundle. `phases`: what reads the modes' phases, the model's tables (merger_attach.ts) by
+ * default, null for none
  */
 export function leftRing (m, spins, met, phases = m.merger_attach) {
   const left = m.companion.createPair()
@@ -48,15 +47,13 @@ export function leftRing (m, spins, met, phases = m.merger_attach) {
   return { left, ring, chi }
 }
 
-// An M of the pair in seconds of the scene, M the two equal holes' whole mass, the unit the model's fits are in:
-// a hole of it would have a shadow SHADOW_SHARE of a 1080p frame's short side twice over, 2 SHADOW_RADII M
-// across (the one drawn once they are one is less by what their waves carried), and light crosses LIGHT_SPEED
-// short sides a second at Orbit Speed 1
+// One M (the two equal holes' whole mass, the unit of the model's fits) in seconds of the scene: a hole of M has a
+// shadow of twice SHADOW_SHARE of a 1080p frame's short side, 2 SHADOW_RADII M across (the one drawn once they are one
+// is less by what the waves carried), and light crosses LIGHT_SPEED short sides a second at Orbit Speed 1
 export const mergedUnit = m => 2 * SHADOW_SHARE * 1080 / (2 * m.units.SHADOW_RADII * m.units.LIGHT_SPEED * 1080)
 
-// A metric's slopes and symbols in differences, for the laws of a field (those of two holes below, and of the
-// light in it, echo.mjs)
-// d/dX^mu of f (a number or nested arrays of them) at X, in fourth-order differences of step h
+// A metric's slopes and symbols in differences, for the laws of a field (of two holes below, and of the light in it,
+// echo.mjs). slope: d f / dX^mu at X (f a number or nested arrays), fourth-order differences of step h
 const slope = (f, X, mu, h) => {
   const at = k => f(X.map((x, i) => (i === mu ? x + k * h : x)))
   const [a, b, c, d] = [at(-2), at(-1), at(1), at(2)]
@@ -80,7 +77,6 @@ const inverse4 = g => {
   return rows.map(row => row.slice(4))
 }
 export const FOUR = [0, 1, 2, 3]
-// Gamma^l_(mu nu) of the metric at X
 export const christoffel = (metric, X, h) => {
   const up = inverse4(metric(X))
   const d = FOUR.map(mu => slope(metric, X, mu, h))
@@ -91,22 +87,22 @@ export default function pair ({ law, waiting }, m) {
   const { createPair, mergeSpins, precessPair, stepPair } = m.companion
   const { SHADOW_RADII, LIGHT_SPEED } = m.units
 
-  // A second hole of half the main one's mass, 8 radii away, round a hole 8% of the screen's short side: the
-  // scene's defaults but for the mass, which is none there. Inspiral 1 is nature's
+  // The scene's defaults with a second hole of half the mass (none by default), 8 radii off a hole 8% of the short
+  // side. Inspiral 1 is nature's
   const SIZE = 0.5
   const DISTANCE = 8
   const CLOSEST = 1
   const clock = LIGHT_SPEED * SHADOW_RADII / SHADOW_SHARE
-  // Peters' law in these units: d(a^4) / dt = -(256 / 5) G^3 m1 m2 (m1 + m2) / c^5 = -6.4 size (1 + size); held below
-  // light (E42), the gap closing no faster than w, at which the lighter hole, M / m1 of the gap's speed from its
-  // centre, meets light's speed with the turn at its fastest, Kepler's at the larger of the Orbit Floor and the gap
-  // the horizons meet at, r_s + size r_s without spin
+  // Peters' law in these units: d(a^4) / dt = -(256 / 5) G^3 m1 m2 (m1 + m2) / c^5 = -6.4 size (1 + size). Held below
+  // light: the gap closes no faster than w, at which the lighter hole (M / m1 of the gap's speed from its centre) meets
+  // c with the turn at its fastest, Kepler's at the larger of the Orbit Floor and the gap where the horizons meet (r_s
+  // + size r_s without spin)
   const closing = 6.4 * SIZE * (1 + SIZE)
   const MEET = 1 + SIZE
   const TOP = Math.sqrt(((1 + SIZE) / Math.max(1, SIZE)) ** 2 - (1 + SIZE) / 2 / Math.max(m.companion.orbitFloor(SIZE, CLOSEST, 0, 0), MEET))
   const span = (a0, a1) => (a0 ** 4 - a1 ** 4) / closing + (a0 - a1) / TOP
 
-  // The pair after `seconds` of the scene in frames of `dt`; the step of no length before them sets the gap
+  // The pair after `seconds` of the scene in frames of `dt`; the dt 0 step before them sets the gap
   function flown (seconds, dt) {
     const pair = createPair()
     stepPair(pair, SIZE, DISTANCE, 1, 0, clock, 0, 0, CLOSEST, 1)
@@ -134,10 +130,10 @@ export default function pair ({ law, waiting }, m) {
   })
 
   law('No hole of a pair moves at or past light (E42, E50): every hole speed the scene hands the step over the last second before the closest pair merges and the frame it merges in, at Inspiral 1 and 300 and at both ends of Orbit Speed, below light\'s; the frame the two holes\' places become their centre\'s is a cut, both at no speed (E57)', t => {
-    // Two holes of Size 1 at their Orbit Floor, 5.7 r_s apart, the main one of Spin 0.9 100 degrees off the
-    // orbit's axis, precessing; Orbit Speed's ends read off its slider, whose time runs the pair against the world's
-    // light. The floor is worked out from the spin along the orbit, -0.9 cos 100 degrees the way the pair turns
-    // (Spin Tilt 180 lays it along a pair turning at Orbit Speed above 0), which precession keeps for one spin
+    // Size 1 at the Orbit Floor, 5.7 r_s apart, the main one of Spin 0.9 100 degrees off the orbit's axis, precessing,
+    // at Orbit Speed's two ends, whose time runs the pair against the world's light. The floor comes from the spin
+    // along the orbit, -0.9 cos 100 degrees the way the pair turns (Spin Tilt 180 lays it along a pair turning at Orbit
+    // Speed above 0), which precession keeps for one spin
     const { min, max } = m.simulation_specs.SIMULATION_SETTING_SPECS.companionSpeed
     for (const [inspiral, speed] of [[1, min], [1, max], [300, min], [300, max]]) {
       const along = (speed > 0 ? 1 : -1) * -0.9 * Math.cos(100 * Math.PI / 180)
@@ -169,8 +165,8 @@ export default function pair ({ law, waiting }, m) {
   law('No hole of a pair moves at or past light at Orbit Speed\'s ends (E50): two holes from Size 0.01 to the slider\'s top, at the lowest Orbit Floor and the highest Inspiral, spinning or not, each below light\'s speed at every gap from where their horizons meet out to ten times it', t => {
     const specs = m.simulation_specs.SIMULATION_SETTING_SPECS
     const { horizonGap } = m.companion
-    // The world's light runs perSecond r_s a second; each gap is a pair's first step, of no length, whose
-    // velocities are the turn and the closing at that gap
+    // `perSecond`: r_s the world's light runs a second. Each gap is a pair's first step (dt 0), whose velocities are
+    // the turn and the closing there
     const perSecond = 39
     for (const speed of [specs.companionSpeed.min, specs.companionSpeed.max]) {
       let fastest = 0
@@ -203,20 +199,20 @@ export default function pair ({ law, waiting }, m) {
     }
   })
 
-  // The spin of the hole two leave, signed along the orbit's axis, for a second hole of `size` times the main
-  // one's mass and their own spins `main` and `second` along that axis: the scene's mergeSpins
+  // mergeSpins' remnant spin, signed along the orbit's axis: `size` the second hole's mass over the main's, `main` and
+  // `second` their spins along that axis
   const left = (size, main, second, share = 1) => {
     const pair = createPair()
     mergeSpins(pair, size, share, 0, 0, main, 0, 0, second, 0, 0, 1)
     return { pair, signed: pair.spin * Math.sign(pair.spinZ) }
   }
 
-  // Healy, Lousto and Zlochower (2014, PRD 90 104004), "The final remnant mass and spin", the remnant's spin
-  // by its isolated horizon: their runs Q<q>_<a small>_<a large> of mass ratio q = m small / m large and the
-  // two spins along the orbit, the large hole's -2/3 and 5/6 at q = 1/3 and 1/6 as their initial data give
-  // them, and the q = 0.1 run (0.261 +- 0.002). Hofmann, Barausse and Rezzolla fitted their law to these among
-  // 246 runs with spins along the orbit, and their fit (n_M = 1, n_J = 2) leaves residuals of mean -0.000215
-  // and rms 0.00198, the runs' own scatter (0.002, the mean difference between twin runs of two groups)
+  // Healy, Lousto and Zlochower (2014, PRD 90 104004), "The final remnant mass and spin", the remnant's spin by its
+  // isolated horizon: their runs Q<q>_<a small>_<a large>, q = m small / m large, spins along the orbit (the large
+  // hole's -2/3 and 5/6 at q = 1/3 and 1/6 as their initial data give them), and the q = 0.1 run (0.261 +- 0.002).
+  // Hofmann, Barausse and Rezzolla fitted their law to these among 246 such runs; their fit (n_M = 1, n_J = 2) leaves
+  // residuals of mean -0.000215 and rms 0.00198, the runs' own scatter (0.002, the mean difference between twin runs of
+  // two groups)
   const HLZ = [
     [1, 0, 0, 0.686419], [1, 0, 0.4, 0.745985], [1, 0, 0.6, 0.774671], [1, 0, 0.8, 0.802619], [1, 0.2, 0.8, 0.830671],
     [1, 0.4, -0.4, 0.685844], [1, 0.4, 0.8, 0.857465], [1, -0.6, 0.6, 0.685258], [1, -0.8, 0.8, 0.684235],
@@ -245,14 +241,12 @@ export default function pair ({ law, waiting }, m) {
     }
     t.below('the mean of the scene\'s spin - the runs\', against the fit\'s scatter', Math.abs(sum / HLZ.length), SCATTER)
     t.below('the rms of the scene\'s spin - the runs\', against the fit\'s own over its 246 runs', Math.sqrt(squares / HLZ.length), SCATTER)
-    // Its k_00 is held so that two equal holes without spin leave what Scheel et al. (2009) measured
+    // k_00 is set so two equal spinless holes leave what Scheel et al. (2009) measured
     t.near('two equal holes without spin: 0.68646 +- 0.00004 (Scheel et al. 2009)', left(1, 0, 0).signed, 0.68646, 0.00004)
-    // Either hole may be the larger
     t.near('the same pair with the second hole the larger, at q = 1/2', left(2, 0.8, -0.4).signed, left(0.5, -0.4, 0.8).signed, 1e-12)
   })
 
-  // A test body's last stable orbit round a hole of spin a (Bardeen, Press and Teukolsky 1972): its energy and
-  // angular momentum there, per unit of its mass
+  // ISCO energy and angular momentum per unit mass at spin a (Bardeen, Press and Teukolsky 1972)
   function isco (a) {
     const z1 = 1 + Math.cbrt(1 - a * a) * (Math.cbrt(1 + a) + Math.cbrt(1 - a))
     const z2 = Math.sqrt(3 * a * a + z1 * z1)
@@ -283,7 +277,7 @@ export default function pair ({ law, waiting }, m) {
       const second = [a2 * Math.sin(gamma) * Math.cos(turn), a2 * Math.sin(gamma) * Math.sin(turn), a2 * Math.cos(gamma)]
       const pair = createPair()
       mergeSpins(pair, q, 1, ...main, ...second, 0, 0, 1)
-      // Their law by its own words: l from a_tot and a_eff at the effective angles, |a_fin| from the five terms
+      // The paper's own form: l from a_tot and a_eff at the effective angles, |a_fin| from the five terms
       const nu = q / (1 + q) ** 2
       const along1 = a1 * slanted(beta)
       const along2 = a2 * slanted(gamma)
@@ -296,13 +290,12 @@ export default function pair ({ law, waiting }, m) {
       const cosAlpha = (main[0] * second[0] + main[1] * second[1] + main[2] * second[2]) / (a1 * a2)
       const size = Math.sqrt(a1 ** 2 + a2 ** 2 * q ** 4 + 2 * a1 * a2 * q * q * cosAlpha + 2 * (along1 + along2 * q * q) * l * q + l * l * q * q) / (1 + q) ** 2
       t.near(`|a_fin| at q = ${q}, spins ${a1} and ${a2} at ${beta.toFixed(2)} and ${gamma.toFixed(2)} rad`, pair.spin, size, 1e-12)
-      // It points the way the spins, each by the square of its share of the mass, and the orbit's l nu add
       const add = [0, 1, 2].map(axis => (main[axis] + second[axis] * q * q) / (1 + q) ** 2 + (axis === 2 ? l * nu : 0))
       const length = Math.hypot(...add)
       t.near('its axis, along the orbit\'s', pair.spinZ, add[2] / length, 1e-12)
       t.near('its axis, across', pair.spinX, add[0] / length, 1e-12)
     }
-    // Held to Thorne's 0.998 however much Merger Spin asks of the orbit
+    // Clamped to Thorne's 0.998 whatever Merger Spin asks of the orbit
     t.is('the spin of two holes of 0.998 with Merger Spin 28', left(1, 0.998, 0.998, 28).pair.spin, 0.998)
   })
 
@@ -318,7 +311,7 @@ export default function pair ({ law, waiting }, m) {
     }
   })
 
-  // Frames of a sixtieth after the merger at which the hole is read, and an M of the pair in seconds
+  // AFTER is in frames of 1/60 s past the merger
   const AFTER = 30
   const MERGED_UNIT = mergedUnit(m)
 
@@ -327,7 +320,7 @@ export default function pair ({ law, waiting }, m) {
     const { peakStrain } = m.merger_fits
     const defaults = m.particle_store.useParticleStore.getState()
     const time = AFTER / 60
-    // The horizon's shape on the picture is its mean and h_1 to h_5 (re, im): the odd ones are h_1, h_3, h_5
+    // A horizon's shape on the picture: mean, then h_1 to h_5 (re, im); odd: h_1, h_3, h_5
     const odd = shape => Math.max(...[1, 2, 5, 6, 9, 10].map(at => Math.abs(shape[at])))
     for (const [way, settings] of [['along', ALONG], ['across', ACROSS]]) {
       const meeting = sceneOf(m, settings)
@@ -338,26 +331,25 @@ export default function pair ({ law, waiting }, m) {
       const lean = Math.acos(left.spinZ) * 180 / Math.PI
       const most = defaults.ringdownAmplitude * defaults.companionOval * peakStrain(1, chi, chi) / peakStrain(1, 0, 0)
       t.within(`spins ${way}: an M of the pair in seconds, as the composite steps through the table`, after.mergerStep / ring.step, MERGED_UNIT, 1e-12)
-      // The pair's picture is its plane seen straight on: the horizon read along the picture's right and down.
-      // The pass is handed 32-bit floats
+      // The plane seen straight on: the horizon read along the picture's right and down. The pass gets 32-bit floats
       const shapes = []
       for (const [when, seen, since] of [['as they meet', met, 0], [`${time} s on`, after, time]]) {
         const want = mergerShape(ring, since / MERGED_UNIT, 1, 0, 0, 0, 1, 0, most, new Float64Array(11), 0)
         const off = Math.max(...want.map((part, at) => Math.abs(seen.holeOval[at] - part)))
         t.below(`spins ${way} (the hole they leave spins ${left.spin.toFixed(4)}, ${lean.toFixed(2)} degrees from their axis), ${when}: the eleven harmonics of its shape against the model's, a share of Merger Oval's`, off / most, 1e-6)
-        // The modes of odd l that are shapes, (3,3) and (5,5), are none for equal holes, and (3,2), (2,1) and
-        // (4,3) twist the horizon without changing its shape; of l = 2 and 4 only m of even order reach the
-        // plane round the axis they turned about
+        // Equal holes have no (3,3) or (5,5), the odd-l modes that are shapes; (3,2), (2,1) and (4,3) twist the horizon
+        // without changing its shape; of l = 2 and 4 only m of even order reach the plane round the axis they turned
+        // about
         t.below(`spins ${way}, ${when}: its harmonics of odd order, a share of Merger Oval's`, odd(seen.holeOval) / most, 1e-9)
         shapes.push(seen.holeOval)
       }
       if (way === 'along') {
         for (const [at, shape] of shapes.entries()) t.below(`spins along, ${at ? `${time} s on` : 'as they meet'}: its mean, a share of Merger Oval's`, Math.abs(shape[0]) / most, 1e-9)
       } else {
-        // The lean is Hofmann, Barausse and Rezzolla's sum of the spins and the orbit (held above), some 30
-        // degrees. As they meet Wigner's rotation leaves the shape the orbit's, where the model has no mode of
-        // m = 0; its modes about the leaning spin then ring at tones of their own, and what of them turns as
-        // m = 0 about the axis they turned about no longer cancels: the outline breathes
+        // The lean is Hofmann, Barausse and Rezzolla's sum of the spins and the orbit (held above), some 30 degrees. As
+        // they meet Wigner's rotation leaves the shape the orbit's, where the model has no m = 0 mode; its modes about
+        // the leaning spin then ring at tones of their own, and what of them turns as m = 0 about the axis they turned
+        // about no longer cancels: the outline breathes
         t.near('spins across: its lean from their axis, degrees', lean, 30, 0.5)
         t.below('spins across, as they meet: its mean, a share of Merger Oval\'s', Math.abs(shapes[0][0]) / most, 1e-9)
         t.above(`spins across, ${time} s on: its mean, a share of Merger Oval's`, Math.abs(shapes[1][0]) / most, 1e-3)
@@ -375,17 +367,16 @@ export default function pair ({ law, waiting }, m) {
       const on = { fieldEnabled: false, cameraFloat: 0, gridSheet: 1, ...settings }
       const before = frameOf(m, on, { frames: 20 })
       const now = frameOf(m, on, { frames: 21 })
-      // The angle the sheet draws the pair at, and the way it runs from one frame to the next; a crest at the
-      // distance d from the middle stands at that angle less the pitch times d (sheetWave in sheet_glsl.ts)
+      // The angle the sheet draws the pair at, and the way it runs frame to frame; a crest d from the middle stands at
+      // that angle less pitch x d (sheetWave in sheet_glsl.ts)
       const runs = (a, b) => Math.sign(Math.atan2(Math.sin(b - a), Math.cos(b - a)))
       const sheetRuns = runs(before.grid.wave[9], now.grid.wave[9])
       t.is(`${name}: on the sheet the crest farther out stands back against the way the pair runs`, Math.sign(now.grid.wave[10]), sheetRuns)
     }
   })
 
-  // The energy two holes without spin radiate, over their whole mass, by Barausse, Morozova and Rezzolla's fit
-  // (2012, ApJ 758 63, eq. 18 at a spin of 0, where E_isco = sqrt(8) / 3 and p0 = 0.04827):
-  // (1 - sqrt(8) / 3) nu + 4 nu^2 (4 p0 + sqrt(8) / 3 - 1), 0.5436 nu^2, nu = m1 m2 / M^2
+  // E radiated over the whole mass by holes without spin: Barausse, Morozova and Rezzolla's fit (2012, ApJ 758 63, eq.
+  // 18 at a spin of 0, where E_isco = sqrt(8) / 3 and p0 = 0.04827), nu = m1 m2 / M^2
   const radiated = size => {
     const nu = size / (1 + size) ** 2
     return (1 - Math.sqrt(8) / 3) * nu + 4 * nu * nu * (4 * 0.04827 + Math.sqrt(8) / 3 - 1)
@@ -393,9 +384,9 @@ export default function pair ({ law, waiting }, m) {
 
   law('The hole two leave weighs what they weighed less what their waves carried away, (1 + q) (1 - E / M) of the main hole: one mass for its shadow, its lens, the field\'s pull and its ringing', t => {
     const { finalMass } = m.merger_fits
-    // Each hole as advance hands it: its shadow as the frame projects it (SHADOW_RADII r_s at its distance) to
-    // the composite, and its radius to the field's step, whose pull goes as it (G M = c^2 r_s / 2), and the
-    // lens's camera, r_s over its distance, which the lens traces the hole's rays from: each goes as the mass
+    // What advance hands of each hole, each going as its mass: to the composite its shadow as the frame projects it
+    // (SHADOW_RADII r_s at its distance); to the field's step its radius, whose pull goes as it (G M = c^2 r_s / 2); to
+    // the lens r_s over its camera's distance, which the hole's rays are traced from
     const seen = settings => {
       const frame = frameOf(m, settings)
       return { shadow: frame.composite.holeProjected, step: frame.step.holeRadius, lens: frame.composite.traceU }
@@ -420,12 +411,11 @@ export default function pair ({ law, waiting }, m) {
     }
   })
 
-  // The hole two leave against a lone hole of its mass, spin and axis (the fits' own, off measure()), number by
-  // number over what a frame hands the card: a second hole still handed beside the grown one pulls the field and
-  // bends light with its mass twice, and the camera's climb out of two holes at one place, whose shared term goes
-  // as one over the gap (pairMetric), stood at -10.5 doublings from the frame they became one: every light drawn
-  // some 1e12 times too faint, a black picture for good (23.12.2026). What a merger has of its own stands
-  // apart: the wave of its ringing and of the pair, and the step's variant, a pair's text while the knob asks for one
+  // The remnant against a lone hole of its mass, spin and axis (the fits', off measure()), number by number over what a
+  // frame hands the card. A second hole still handed beside the grown one would pull and bend light with its mass
+  // twice, and the camera's climb out of two holes at one place, whose shared term goes as one over the gap
+  // (pairMetric), would draw every light black. MERGER_OWN is what a merger has of its own: the wave of its ringing and
+  // of the pair, and the step's variant, a pair's text while the knob asks for one
   const MERGER_OWN = ['composite.mergerStart', 'composite.mergerStep', 'composite.pairFrontSoft', 'composite.pairPitch', 'step.gates']
   const numbersOf = (value, at, out, depth = 0) => {
     if (typeof value === 'number' || typeof value === 'boolean') out.set(at, [Number(value), 1e-9])
@@ -456,8 +446,8 @@ export default function pair ({ law, waiting }, m) {
     const left = played({ companionSize: 1, companionDistance: 0, ...settings })
     const { growth, spin, since } = left.measure().pair
     t.above(`${name}: the seconds since they met`, since, 0)
-    // The way the spin they leave points, as Spin Tilt and Spin Axis lay one: off the step's spin, the scene's y up and
-    // z toward the camera
+    // Spin Tilt and Spin Axis of the spin they leave, off the step's (spinRight, spinUp, spinToward): y up, z toward
+    // the camera
     const { spinRight, spinUp, spinToward } = left.frame.step
     const tilt = spin > 0 ? Math.acos(Math.max(-1, Math.min(1, spinToward / Math.hypot(spinRight, spinUp, spinToward)))) / DEG : 0
     const around = spin > 0 ? Math.atan2(-spinRight, spinUp) / DEG : 0
@@ -477,8 +467,8 @@ export default function pair ({ law, waiting }, m) {
     t.is(`${name}: of the ${want.size} numbers a frame hands, those that are not the lone hole's`, apart.slice(0, 20).join(', ') || 'none', 'none')
   })
 
-  // Each hole's radius as the field's step and the lens are handed it goes as its mass (r_s = 2 G M / c^2): in the main
-  // hole's before it grew, their sum is what the frame pulls and bends light by
+  // Radii handed the step and lens go as mass (r_s = 2 G M / c^2): in the main hole's before it grew, their sum is what
+  // the frame pulls and bends light by
   law('As two close into one, what the frame pulls and bends light by goes from the two\'s whole mass to the mass of the hole they leave and is never more: the main hole grows by no more than the second one loses, from their shadows touching to their horizons meeting, and the second is gone as they meet', [0.25, 0.9, 1, 3], (t, size) => {
     const { SHADOW_RADII } = m.units
     const touching = 1 + size
@@ -488,7 +478,6 @@ export default function pair ({ law, waiting }, m) {
     let least = Infinity
     let rises = 0
     let before = Infinity
-    // From the shadows touching to a hundredth past the horizons' meeting, the pair standing at each gap
     for (let place = 0; place <= 20; place++) {
       const gap = touching - (touching - meeting) * place / 20 * 1.01
       const { scene, input } = sceneOf(m, { cameraFloat: 0, blackHoleSize: 4, companionSize: size, companionDistance: gap, companionSpeed: 0, ringdownAmplitude: 0, companionWaves: 0 })
@@ -507,11 +496,10 @@ export default function pair ({ law, waiting }, m) {
     t.below(`Size ${size}: the most their mass rises over a twentieth of the overlap, main holes`, rises, 1e-9)
   })
 
-  // Lousto, Zlochower, Dotti and Volonteri's kick (2012, PRD 85 084015, eq. 12), transcribed here from the
-  // paper on its own, in km/s: q the lighter's mass over the heavier's, the spins (a/M) of the heavier and the
-  // lighter as vectors, the orbit's axis and the line from the lighter to the heavier at the peak, which the
-  // fit's phi_Delta is measured from, its e1 standing 120 degrees behind it (toward the line cross the axis),
-  // where the momentum of its wave kicks a pair without spin
+  // Lousto, Zlochower, Dotti and Volonteri's kick (2012, PRD 85 084015, eq. 12), transcribed from the paper on its own,
+  // km/s. q: the lighter's mass over the heavier's; heavy, light: spins (a/M) as vectors; axis: the orbit's; line: from
+  // the lighter to the heavier at the peak. phi_Delta is measured from line; e1 stands 120 degrees behind it (toward
+  // line x axis), where the momentum of its wave kicks a pair without spin
   function lzdvKick (q, heavy, light, axis, line) {
     const eta = q / (1 + q) ** 2
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -528,7 +516,7 @@ export default function pair ({ law, waiting }, m) {
     const e2 = across.map((v, i) => Math.cos(way) * v - Math.sin(way) * line[i])
     return [0, 1, 2].map(i => (vm + vPerp * Math.cos(xi)) * e1[i] + vPerp * Math.sin(xi) * e2[i] + vPar * axis[i])
   }
-  // The scene's kick in km/s, for a second hole of `size` times the main one's mass
+  // The scene's kickPair in km/s; `size` the second hole's mass over the main's
   const C_KM_S = m.units.LIGHT_KM_S
   const sceneKick = (size, main, second, axis, line) => {
     const pair = createPair()
@@ -543,8 +531,8 @@ export default function pair ({ law, waiting }, m) {
   law('The kick\'s fit, which stands until the surrogate\'s table comes and whose superkick stands past the surrogate\'s reach, is Lousto, Zlochower, Dotti and Volonteri\'s (2012): two equal holes of spin a at theta to the orbit, their spins in its plane opposed along the line they fell along, reach the most of their Table VII at the angle it gives; holes without spin reach 175 km/s near q = 1:3 (Gonzalez et al. 2007); a light hole falling in kicks by nothing', t => {
     const axis = [0, 0, 1]
     const line = [1, 0, 0]
-    // Their Table VII, eq. 7's columns: a, theta at the most, the most in km/s, read as they printed them: theta
-    // in whole degrees, the speed to the km/s (a = 0.5 reads 1955.5 at 70 degrees, which they print 1955)
+    // Their Table VII, eq. 7's columns: a, theta at the most, the most in km/s, as printed: theta in whole degrees, the
+    // speed to the km/s (a = 0.5 reads 1955.5 at 70 degrees, printed 1955)
     for (const [a, angle, most] of [[0.1, 86, 369], [0.5, 70, 1955], [0.707, 61, 2968], [0.91, 54, 4232], [1, 51, 4915]]) {
       let best = [0, 0]
       for (let degrees = 0; degrees <= 90; degrees++) {
@@ -561,8 +549,7 @@ export default function pair ({ law, waiting }, m) {
     }
     t.near('holes without spin: the most it kicks, km/s', best[1], 175, 0.5)
     t.near('at the mass ratio', best[0], 1 / 3, 0.04)
-    // The kick goes as the square of the symmetric mass ratio: at Size's least, under 1 km/s, a pixel of a 1080p
-    // frame in four minutes
+    // The kick goes as eta^2: at Size's least, under 1 km/s, a pixel of a 1080p frame in four minutes
     t.below('a hole of 1/1100 of the main one\'s mass, spins of 1 opposed in the plane: km/s', Math.hypot(...sceneKick(1 / 1100, spinAt(1, 51 * DEG, Math.PI), spinAt(1, 51 * DEG, 0), axis, line)), 1)
   })
 
@@ -577,7 +564,6 @@ export default function pair ({ law, waiting }, m) {
       const got = sceneKick(size, main, second, axis, line)
       const law = lzdvKick(Math.min(size, 1 / size), heavy, light, axis, line)
       t.near(`Size ${size}: the kick against the fit's, km/s`, Math.hypot(...got.map((v, i) => v - law[i])), 0, 1e-9 * Math.max(Math.hypot(...law), 1))
-      // Rodrigues' turn about the axis
       const turn = (v, angle) => {
         const along = (v[0] * axis[0] + v[1] * axis[1] + v[2] * axis[2]) * (1 - Math.cos(angle))
         const across = cross(axis, v)
@@ -597,19 +583,19 @@ export default function pair ({ law, waiting }, m) {
   const remnant = R.decodeRemnant(m.remnant_table.REMNANT_TABLE)
   const CHECKS = remnantChecks('checks.json')
   const STRETCH = remnantChecks('last_stretch.json')
-  // The M before the peak of the whole amplitude a pair meets, its spins in the frame it meets in: where its own
-  // orbital frequency comes up to the one the scene's pair meets at (past spins of 0.8 by meetMoment's rule)
+  // The M before the peak of the whole amplitude at which a pair meets, spins in its meeting frame: where its orbital
+  // frequency reaches the one the scene's pair meets at (past spins of 0.8 by meetMoment's rule)
   const metOf = (q, heavy, light) => R.meetMoment(remnant, q, ...heavy, ...light)
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
-  // The scene's kick once it holds the surrogate's table, in km/s
+  // The scene's kick with the surrogate's table, km/s
   const tableKick = (size, main, second, axis, line) => {
     const pair = createPair()
     m.companion.kickPair(pair, size, ...main, ...second, ...axis, ...line, remnant)
     return [pair.kickX, pair.kickY, pair.kickZ].map(v => v * C_KM_S)
   }
-  // The surrogate's kick alone for the heavier's mass over the lighter's q, in km/s: the pair as it meets carried
-  // back over its last 100 M, the model's vector read there and brought back (leftAsMet), along the scene's axes
+  // The surrogate's kick alone, km/s, on the scene's axes; q the heavier over the lighter. leftAsMet carries the pair
+  // as it meets back over its last 100 M, reads the model's vector there and brings it back
   const surrogateKick = (q, heavy, light, axis, line) => {
     const across = cross(axis, line)
     const out = new Float64Array(R.REMNANT_FITS)
@@ -618,10 +604,9 @@ export default function pair ({ law, waiting }, m) {
     return [0, 1, 2].map(i => (kick[0] * line[i] + kick[1] * across[i] + kick[2] * axis[i]) * C_KM_S)
   }
   const told = p => `q ${p.q.toFixed(3)}, spins of ${Math.hypot(...(p.chiA ?? p.heavy)).toFixed(2)} and ${Math.hypot(...(p.chiB ?? p.light)).toFixed(2)}`
-  // The hole the scene leaves for a pair as it meets, as advance reads it (kickPair, then mergeSpins and
-  // leaveMass): its mass in the pair's whole, its spin (a/M) along the scene's axes at Merger Spin `orbit`, its
-  // kick in km/s, and what the surrogate adds to the closed forms' mass and spin; by the surrogate's table or,
-  // with none, by the closed forms alone
+  // The hole the scene leaves, as advance reads it (kickPair, then mergeSpins and leaveMass), by the surrogate's
+  // `table` or, with none, the closed forms: its mass in the pair's whole, spin (a/M) on the scene's axes at Merger
+  // Spin `orbit`, kick in km/s, and what the surrogate adds to the closed forms' mass and spin
   const leftBy = (table, size, main, second, axis, line, orbit = 1) => {
     const pair = createPair()
     m.companion.kickPair(pair, size, ...main, ...second, ...axis, ...line, table)
@@ -634,18 +619,17 @@ export default function pair ({ law, waiting }, m) {
     }
   }
   const leanBetween = (a, b) => Math.acos(Math.min(1, dot(a, b) / Math.hypot(...a) / Math.hypot(...b))) / DEG
-  // The kick the wave of a pair with its spins along the orbit leaves, by the scene's table, in km/s along the line
-  // the two meet on and across it, for the heavier's mass over the lighter's q
+  // The kick of the wave of a pair with spins along the orbit, by the scene's table, km/s along the meeting line and
+  // across it; q the heavier over the lighter
   const wavePlane = (q, heavy, light) => {
     const out = new Float64Array(2)
     R.waveKick(remnant, q, heavy, light, out)
     return [out[0] * C_KM_S, out[1] * C_KM_S]
   }
-  // The masses' part of the fit, in km/s, for the lighter's mass over the heavier's (Gonzalez et al. 2007)
+  // The fit's mass term (Gonzalez et al. 2007), km/s; q the lighter over the heavier
   const massesPart = q => 1.2e4 * (q / (1 + q) ** 2) ** 2 * (1 - q) / (1 + q) * (1 - 0.93 * q / (1 + q) ** 2)
-  // What stands past the surrogate's reach, written out here, in km/s: in the orbit's plane the wave's kick for
-  // the spins' parts along the orbit, past the wave's own reach its kick there falling as the masses' part does;
-  // along the axis the fit's superkick
+  // The kick past the surrogate's reach, written out, km/s: in the orbit's plane the wave's kick for the spins' parts
+  // along the orbit, falling past the wave's own reach as the masses' part does; along the axis the fit's superkick
   const beyondKick = (q, heavy, light, axis, line) => {
     const across = cross(axis, line)
     const plane = wavePlane(Math.min(q, R.WAVE_REACH), dot(heavy, axis), dot(light, axis))
@@ -673,8 +657,8 @@ export default function pair ({ law, waiting }, m) {
     const across = cross(axis, line)
     const laid = v => [0, 1, 2].map(i => v[0] * line[i] + v[1] * across[i] + v[2] * axis[i])
     const carried = new Float64Array(15)
-    // The kick by its parts, in c along the line, across it and along the axis: the moment they meet, the state
-    // carried back from it, the model's three fits there, each along its axis of the model's frame
+    // The kick from its parts, in c, along the line, across it and the axis: the moment they meet, the state carried
+    // back from it, the model's three fits there, each along its axis of the model's frame
     const byParts = (q, heavy, light) => {
       S.carryBack(remnant.stretch, q, metOf(q, heavy, light), ...heavy, ...light, carried)
       const kick = [0, 1, 2].map(part => R.remnantFit(remnant, R.REMNANT_KICK + part, q, ...carried.subarray(0, 6)))
@@ -682,15 +666,15 @@ export default function pair ({ law, waiting }, m) {
     }
     const pairs = [...CHECKS.carry.points.filter(p => p.trained), { q: 1, heavy: [0.3, -0.5, 0.2], light: [-0.6, 0.1, 0.4] }]
     pairs.forEach((p, index) => {
-      // The second hole is the heavier at every other pair; Size 1 names the main hole the heavier, a hair over it
-      // the second
+      // Every other pair the second hole is the heavier: Size 1 names the main hole the heavier, a hair over it the
+      // second
       const secondHeavier = index % 2 === 1
       const [main, second] = secondHeavier ? [laid(p.light), laid(p.heavy)] : [laid(p.heavy), laid(p.light)]
       const got = tableKick(secondHeavier ? Math.max(p.q, 1 + 1e-12) : 1 / p.q, main, second, axis, line)
       let want = byParts(p.q, p.heavy, p.light)
       const equal = p.q === 1
       if (equal) {
-        // Named the other way round the line runs the other way: the frame turned half round about the axis
+        // Swapped names turn the line round: the frame half a turn about the axis
         const other = byParts(1, [-p.light[0], -p.light[1], p.light[2]], [-p.heavy[0], -p.heavy[1], p.heavy[2]])
         want = [(want[0] - other[0]) / 2, (want[1] - other[1]) / 2, (want[2] + other[2]) / 2]
       }
@@ -750,15 +734,15 @@ export default function pair ({ law, waiting }, m) {
     ['no spin', [0, 0, 0], [0, 0, 0]], ['spins along the orbit, 0.7 and -0.5', [0, 0, 0.7], [0, 0, -0.5]],
     ['spins of 0.8 in the plane, opposed along the line', [0.8, 0, 0], [-0.8, 0, 0]], ['spins of 0.99 any way', [0.6, -0.5, 0.6], [-0.55, 0.6, 0.55]]
   ]
-  // A case a set of spins, 2 200 kicks of the surrogate each, some 30 s, and one for the two equal holes
+  // A case per spin set, 2 200 surrogate kicks each (some 30 s), and one for two equal holes
   law('Past q = 4 the surrogate\'s share of the kick, and of the mass and the spin of the hole two leave, falls smoothly to none at q = 6, where the wave\'s kick with the fit\'s superkick and the closed forms stand alone, past q = 4 its reading of the kick what the spins in the plane add, laid on the wave\'s: a step of a thousandth in q moves the kick by no more than the two\'s own steps and a five-hundredth of the most they disagree by from q = 4 to 6, the blend never carries the kick farther from the surrogate\'s reading than the other stands, and without spin the kick\'s size never leaves the span between the two\'s by a km/s; what the surrogate adds to the mass and to the spin steps by under a five-hundredth of the most the two disagree by from q = 4 to 5.5; at equal masses the kick, the mass and the spin are the same whichever hole Size calls the heavier', [0, 1, 2, 3, 'equal'], (t, index) => {
     const [axis, line] = [BLEND_AXIS, BLEND_LINE]
     if (index !== 'equal') {
       const [name, heavy, light] = BLEND_SETS[index]
       const blend = q => leftBy(remnant, 1 / q, heavy, light, axis, line)
       const beyond = q => beyondKick(q, heavy, light, axis, line)
-      // The surrogate's reading: its kick to q = 4; past it what the spins in the plane add by its reading (its kick
-      // less the aligned pair's), laid on the wave's kick with what it stood off that by at q = 4
+      // The surrogate alone: its kick to q = 4; past it the wave's, plus what in-plane spins add by its reading (its
+      // kick less the aligned pair's), plus how far the aligned pair stood off the wave at q = 4
       const across = cross(axis, line)
       const heavyAlong = axis.map(v => v * dot(heavy, axis))
       const lightAlong = axis.map(v => v * dot(light, axis))
@@ -778,17 +762,16 @@ export default function pair ({ law, waiting }, m) {
       t.near(`${name}: at q = 4 the kick against the surrogate's alone, km/s`, apart(whole.kick, alone(4)), 0, 1e-6)
       t.near(`${name}: at q = 6 the kick against the wave's with the fit's superkick, km/s`, apart(none.kick, beyond(6)), 0, 1e-6)
       t.near(`${name}: at q = 6 what the surrogate adds to the closed forms' mass and spin`, Math.hypot(none.massOff, ...none.spinOff), 0, 1e-15)
-      // A step of the blend past the larger of the two's own steps; the most the two disagree by; the blend's
-      // distance from the surrogate's as a share of the other's; and how far the kick's size leaves the span
-      // between the two's
+      // `step`: the blend's step past both's own; `disagree`: the most they differ; `carried`: its distance from the
+      // surrogate's over theirs apart; `left`: how far its size leaves their span
       let step = 0
       let disagree = atFour
       let carried = 0
       let left = 0
       let massStep = 0
       let spinStep = 0
-      // The most the surrogate's mass and spin stand off the closed forms' while it has a share worth dividing by:
-      // what it adds over its share
+      // The surrogate's mass and spin off the closed forms' (what it adds over its share), the most while the share is
+      // worth dividing by
       let massApart = Math.abs(whole.massOff)
       let spinApart = Math.hypot(...whole.spinOff)
       let last = blend(3.9)
@@ -823,20 +806,20 @@ export default function pair ({ law, waiting }, m) {
       t.below(`${name}: the largest step of what it adds to the spin, a share of the ${spinApart.toExponential(1)} they disagree by at most (${Math.hypot(...whole.spinOff).toExponential(1)} at 4)`, spinStep / spinApart, 0.002)
       return
     }
-    // Two equal holes: a hair either side of Size 1 the heavier's name passes from the main hole to the second,
-    // and the line from the lighter to the heavier turns round with it
+    // A hair either side of Size 1 the heavier's name passes to the second hole, and the line from lighter to heavier
+    // turns round
     for (const [name, main, second] of BLEND_SETS.slice(1)) {
       const mainHeavier = leftBy(remnant, 1 - 1e-9, main, second, axis, line)
       const secondHeavier = leftBy(remnant, 1 + 1e-9, main, second, axis, line.map(v => -v))
-      // The surrogate's own two names, which the scene's kick is the mean of
+      // The surrogate under either naming; the scene's kick is their mean
       const one = surrogateKick(1, main, second, axis, line)
       const other = surrogateKick(1, second, main, axis, line.map(v => -v))
       t.near(`${name}: the kick a hair either side of Size 1, km/s (the model's two names ${apart(one, other).toFixed(1)} km/s apart, of ${Math.hypot(...one).toFixed(0)})`, apart(mainHeavier.kick, secondHeavier.kick), 0, 1e-5)
       t.near(`${name}: the mass a hair either side of Size 1, of the pair's`, mainHeavier.mass, secondHeavier.mass, 1e-9)
       t.near(`${name}: the spin a hair either side of Size 1`, apart(mainHeavier.spin, secondHeavier.spin), 0, 1e-8)
     }
-    // Without spin they are kicked by nothing: in the plane the two names cancel, and along the axis the model's
-    // own residue is left, within its error estimate there
+    // Without spin no kick: in the plane the two names cancel; along the axis the model's residue is left, within its
+    // error estimate there
     const quiet = tableKick(1, [0, 0, 0], [0, 0, 0], axis, line)
     t.near('two equal holes without spin: the kick in the plane, km/s', Math.hypot(quiet[0], quiet[1]), 0, 1e-9)
     t.below('two equal holes without spin: the kick, km/s, under the fit\'s error estimate there', Math.hypot(...quiet), Math.hypot(...CHECKS.points[0].kick_error) * C_KM_S)
@@ -904,8 +887,8 @@ export default function pair ({ law, waiting }, m) {
     }
   })
 
-  // The state a pair reaches as the two meet, by NRSur7dq4's own dynamics, kicked by the scene, against the kick
-  // the surrogate owes the state it started from, in km/s; and what the law allows between them
+  // metOff: a pair's state as it meets (by NRSur7dq4's dynamics), kicked by the scene, against the kick the surrogate
+  // owes the state it started from, km/s; metAllowed: what the law allows between them
   const metOff = p => apart(tableKick(1 / p.q, p.heavy, p.light, p.axis, p.line), p.kick.map(v => v * C_KM_S))
   const metAllowed = p => 0.05 * Math.hypot(...p.kick) * C_KM_S + Math.hypot(...p.kick_error) * C_KM_S
 
@@ -928,8 +911,8 @@ export default function pair ({ law, waiting }, m) {
       const light = parts(p.light)
       const met = metOf(p.q, heavy, light)
       t.near(`${told(p)}: the M before the peak they meet, against the pair's own along its path (${p.met.toFixed(3)})`, met, p.met, 0.1)
-      // The moment of the pair with the same spins along the orbit and none in the plane, which a pair with
-      // spins in the plane does not meet at
+      // Spins in the plane move the meeting from that of the aligned pair (same spins along the orbit, none in the
+      // plane)
       if (Math.abs(S.meetsBefore(remnant.stretch, p.q, R.meetRate(remnant, p.q, heavy[2], light[2]), 0, 0, heavy[2], 0, 0, light[2]) - p.met) > 0.1) apart++
       S.carryBack(remnant.stretch, p.q, met, ...heavy, ...light, carried)
       t.below(`${told(p)}: the most a part of either spin is off the one it was laid with`, Math.max(...[...p.started.chiA, ...p.started.chiB].map((v, i) => Math.abs(v - carried[i]))), 0.02)
@@ -956,8 +939,8 @@ export default function pair ({ law, waiting }, m) {
       const parts = v => [dot(v, p.line), dot(v, across), dot(v, p.axis)]
       const heavy = parts(p.heavy)
       const light = parts(p.light)
-      // The rule with the pair's own spins for the trained ones: the moment of the pair with the full spins along
-      // the orbit, and the shift read at four fifths of each spin, grown by the two sizes' ratios
+      // meetMoment's rule on trained spins: the aligned pair's moment at the full spins, plus the shift read at INSIDE
+      // of each spin, grown by both sizes' ratios
       const a = heavy.map(v => v * INSIDE)
       const b = light.map(v => v * INSIDE)
       const rate = R.meetRate(remnant, p.q, a[2], b[2])
@@ -1027,17 +1010,17 @@ export default function pair ({ law, waiting }, m) {
   law('Through advance the hole two leave flies at the kick by the pair\'s clock from the merger on, its velocity in the world\'s light, and the second hole it took in, the pair\'s centre and the hole on the screen with it: the surrogate\'s kick where the scene held its table as the two became one, the fit\'s where it did not, past the surrogate\'s reach the wave\'s in the orbit\'s plane with the fit\'s superkick, and a table handed in mid flight moves no hole; a spin moved after the merger moves the kick; the hole\'s mass and spin are the surrogate\'s with its kick and the closed forms\' without, and the closed forms\' until the two are one', t => {
     const speed = m.particle_store.useParticleStore.getState().companionSpeed
     const mergerSpin = m.particle_store.useParticleStore.getState().companionSpin
-    // Two equal holes one from the start, seen straight on: the plane they turn in is the picture's,
-    // its axis the scene's z the way they turned. Their spins of 0.9 at 51 degrees to it, their parts in the
-    // plane opposed along the picture's right: a superkick, along the axis, toward or from the camera. A second
-    // hole of 0.4 without spin, kicked in the plane, on the picture; and one of a tenth, past the surrogate's reach
+    // Each pair one from the start, straight on: the orbit's plane is the picture's, its axis the scene's z. SUPER:
+    // spins of 0.9 at 51 degrees to it, parts in the plane opposed along the picture's right: a superkick along the
+    // axis. UNEQUAL: a second hole of 0.4 without spin, kicked in the plane, on the picture. TENTH: past the
+    // surrogate's reach
     const SUPER = { ...AT_REST, fieldEnabled: false, companionSize: 1, companionDistance: 0, companionPrecession: 0, blackHoleSpin: 0.9, spinTilt: 129, spinAxis: 90, companionOwnSpin: 0.9, companionSpinTilt: 129, companionSpinAxis: 270 }
     const UNEQUAL = { ...AT_REST, fieldEnabled: false, companionSize: 0.4, companionDistance: 0, companionPrecession: 0, blackHoleSpin: 0, companionOwnSpin: 0 }
     const TENTH = { ...SUPER, companionSize: 0.1 }
-    // The spins as the scene lays them from Spin Tilt and Spin Axis (its y runs down, its z away from the camera)
+    // Spin Tilt and Spin Axis as the scene lays them: y down, z away from the camera
     const laid = (a, tilt, around) => [-a * Math.sin(tilt * DEG) * Math.sin(around * DEG), -a * Math.sin(tilt * DEG) * Math.cos(around * DEG), -a * Math.cos(tilt * DEG)]
-    // The kick a scene of these settings owes, km/s, for the angle its pair met at: the fit's as the paper has
-    // it, or with the table the scene's own kick (the laws above hold it to surfinBH's)
+    // The kick a scene of these settings owes, km/s, for the angle `met` its pair met at: the paper's fit, or with
+    // `handed` the scene's table kick (held to surfinBH's above)
     const owed = (settings, met, handed) => {
       const main = laid(settings.blackHoleSpin, settings.spinTilt ?? 0, settings.spinAxis ?? 0)
       const second = laid(settings.companionOwnSpin, settings.companionSpinTilt ?? 0, settings.companionSpinAxis ?? 0)
@@ -1084,8 +1067,7 @@ export default function pair ({ law, waiting }, m) {
       t.near(`${name}: the second hole it took in moved with it, scene units`, Math.hypot(...after.second.map((v, i) => v - before.second[i] - moved[i])), 0, 1e-9 * Math.hypot(...want))
       const onScreen = after.screen.map((v, i) => v - before.screen[i])
       t.near(`${name}: the pair's centre moved on the screen with the hole, px`, Math.hypot(...after.centre.map((v, i) => v - before.centre[i] - onScreen[i])), 0, 1e-9)
-      // Its mass and its spin through the frame: the closed forms' where the table had not come or does not
-      // reach, the surrogate's where it had
+      // Mass and spin through the frame: the surrogate's where the table had come and reaches, else the closed forms'
       const size = settings.companionSize
       const main = laid(settings.blackHoleSpin, settings.spinTilt ?? 0, settings.spinAxis ?? 0)
       const second = laid(settings.companionOwnSpin, settings.companionSpinTilt ?? 0, settings.companionSpinAxis ?? 0)
@@ -1095,9 +1077,8 @@ export default function pair ({ law, waiting }, m) {
       t.near(`${name}: the hole's mass in the pair's whole, against ${settings === TENTH ? 'the closed form\'s' : handed ? 'the surrogate\'s' : 'the closed form\'s'}`, shown.growth / (1 + size), leaves.mass, 1e-12)
       t.near(`${name}: its spin, the same`, shown.spin, Math.hypot(...leaves.spin), 1e-12)
       if (settings !== SUPER || !handed) continue
-      // The table handed in mid flight moves no hole: the two were kicked by the fit and fly on at it. Parted
-      // and met again with the table there, they are kicked by the surrogate; and a copy of the scene made before
-      // the table came is put back with the fit's kick
+      // A table handed in mid flight moves no hole: the two were kicked by the fit and fly on at it. Parted and met
+      // again they get the surrogate's kick; a copy of the scene from before the table is put back with the fit's
       const late = sceneOf(m, settings)
       for (let frame = 0; frame < 30; frame++) late.scene.advance(1 / 60, late.input)
       const kept = late.scene.save()
@@ -1112,7 +1093,7 @@ export default function pair ({ law, waiting }, m) {
       const lateMoved = flight(late, 120)
       t.above('the fit\'s kick and the surrogate\'s for this pair part, a share of the surrogate\'s', apart(fitWant, want) / Math.hypot(...want), 0.1)
       t.near('the table handed half a second after the merger: the hole\'s way over the next 2 s, against the fit\'s it was kicked by', Math.hypot(...lateMoved.map((v, i) => v - fitWant[i])) / Math.hypot(...fitWant), 0, 1e-9)
-      // Its mass and its spin with it: the closed forms' it was left with, which the surrogate's stand off
+      // Mass and spin too stay the closed forms', which the surrogate's stand off
       const closedLeft = leftBy(null, size, main, second, [0, 0, 1], line, mergerSpin)
       const lateShown = late.scene.measure().pair
       t.above('the surrogate\'s mass and the closed form\'s for this pair part, of the pair\'s mass', Math.abs(leaves.mass - closedLeft.mass), 1e-4)
@@ -1137,8 +1118,8 @@ export default function pair ({ law, waiting }, m) {
       const turnedWant = owed(turned, met, true).map(flown)
       t.above('the main hole\'s spin turned a quarter round after the merger: the kick it owes moved, a share of it', apart(turnedWant, want) / Math.hypot(...want), 0.1)
       t.near('its way over the next 2 s, against the surrogate\'s for the spins as they now lie', Math.hypot(...turnedMoved.map((v, i) => v - turnedWant[i])) / Math.hypot(...turnedWant), 0, 1e-9)
-      // Until the two are one the hole they would leave is the closed forms', the table there or not: two whose
-      // shadows overlap, half a second on
+      // Before the two are one the hole they would leave is the closed forms', table or not: overlapping shadows, half
+      // a second on
       const apartStill = { ...settings, companionDistance: 1 }
       const without = sceneOf(m, apartStill)
       const withTable = sceneOf(m, apartStill)
@@ -1156,8 +1137,8 @@ export default function pair ({ law, waiting }, m) {
   })
 
   law('A merger the Merger Clock holds at a second is the merger played to that second: the pair met at Orbit Phase rings, sends its wave and flies as the one whose waves spent its gap, the clock carries on from there when it stops, and a pair once one turns no more', t => {
-    // Unequal holes closing by their own waves, spins along and across the orbit: a ringing of odd m, a spin
-    // that leans and a kick out of the plane. Precession off, so the spins stand as the knobs lay them in both
+    // Unequal holes closing by their own waves, spins along and across the orbit: odd m in the ringing, a leaning spin,
+    // a kick out of the plane. Precession off, so both scenes' spins stand as the knobs lay them
     const PLAYED = {
       ...AT_REST, fieldEnabled: false, gridSheet: 1, companionSize: 0.6, companionDistance: 3,
       companionInspiral: 200, companionPrecession: 0, blackHoleSpin: 0.7, spinTilt: 180, companionOwnSpin: 0.5,
@@ -1172,7 +1153,7 @@ export default function pair ({ law, waiting }, m) {
     }
     const at = played.scene.measure().pair
     t.above('seconds since the merger played to', at.since, 0.5)
-    // The angle they met at, as Orbit Phase takes it: degrees within the knob's range
+    // The angle they met at, wrapped to Orbit Phase's range
     const turn = 2 * Math.PI
     const met = ((at.phase % turn) + turn + Math.PI) % turn - Math.PI
     const seek = sceneOf(m, { ...PLAYED, companionPhase: met * 180 / Math.PI, merger: at.since })
@@ -1185,7 +1166,7 @@ export default function pair ({ law, waiting }, m) {
         screen: [composite.holeX, composite.holeY], front: composite.pairFront, wave: composite.gravityWaveTime
       }
     }
-    // The composite pass is handed 32-bit floats: its numbers are held to their rounding
+    // The composite is handed 32-bit floats: held to their rounding
     const same = (when, a, b) => {
       t.near(`${when}: seconds since they met`, b.pair.since, a.pair.since, 1e-12)
       t.near(`${when}: the angle they met at, radians round`, Math.cos(b.pair.phase - a.pair.phase), 1, 1e-15)
@@ -1219,17 +1200,17 @@ export default function pair ({ law, waiting }, m) {
     t.is('the carried turns of the plane and the spins after a step past the merger, against none', Array.from(pair.carried).join(' '), '1 0 0 0 1 0 0 0 1 0 0 0')
   })
 
-  // A pair that stands still, a second hole 24 radii from a main one 5% of the short side, with nothing else
-  // on; seen straight on the two stand at one depth, the pivot's
+  // A still pair, nothing else on, the main hole 5% of the short side: straight on, both stand at one depth, the
+  // pivot's
   const STILL = { cameraFloat: 0, companionSpeed: 0, companionWaves: 0, fieldEnabled: false, companionDistance: 24, blackHoleSize: 5 }
   const STRAIGHT = { ...STILL, cameraYaw: 0, cameraPitch: 0 }
 
   law('The second hole\'s Einstein ring and shadow are the ones the ray followed directly draws from where it stands, as the main one\'s are from where that stands, each on the plane square to its hole\'s direction, as advance hands them to the composite pass', t => {
     const { CRITICAL_IMPACT } = m.units
-    // A hole's camera, 1 / r_s from it: the r_s the frame draws at its distance (its projected shadow over
-    // CRITICAL_IMPACT), the slant of its direction off the camera's axis making it farther than its depth. The
-    // frame is 1920 x 1080, its middle the camera's axis. Each ring and shadow is handed on the plane square to
-    // its hole's direction, where the composite measures it (D6)
+    // `first`, `second`: each hole's r_s over the camera's distance, from the r_s the frame draws (projected shadow
+    // over CRITICAL_IMPACT), farther than its depth by the slant of its direction off the camera's axis, the middle of
+    // 1920 x 1080. Each ring and shadow is handed on the plane square to its hole's direction, where the composite
+    // measures it
     const slantOf = (x, y, focal) => Math.hypot(1, (x - 960) / focal, (y - 540) / focal)
     const rings = (name, settings) => {
       const seen = frameOf(m, settings).composite
@@ -1243,8 +1224,8 @@ export default function pair ({ law, waiting }, m) {
       t.near(`${name}: the second shadow, pixels, against the edge the ray followed directly draws from there`, seen.companionRadius, focal * shadowThrough(second), 0.01)
       return seen
     }
-    // At one depth, the pair seen straight on, the camera 18 r_s from the main hole (Size 5%) and the second
-    // hole off to the side, the farther for it; two equal holes stand alike either side of the axis
+    // Straight on, at one depth, the camera 18 r_s from the main hole (Size 5%), the second off to the side and farther
+    // for it; two equal holes stand alike either side of the axis
     for (const size of [0.25, 0.5, 1, 2]) {
       const seen = rings(`Size ${size} at one depth`, { ...STRAIGHT, companionSize: size })
       if (size === 1) {
@@ -1257,13 +1238,12 @@ export default function pair ({ law, waiting }, m) {
       ['with the lens half formed', { lensingFormed: 0.5 }], ['round a hole of Size 2, its camera farther off', { blackHoleSize: 2 }]
     ]
     for (const [way, over] of ways) rings(`Size 0.25 ${way}`, { ...STRAIGHT, companionSize: 0.25, ...over })
-    // At two depths, from either side of an orbit 8 radii wide, one hole stands well before the other
+    // From either side of an orbit 8 radii wide, one hole stands well before the other
     for (const yaw of [90, -90]) rings(`Size 0.25 seen from ${yaw} degrees round`, { ...STILL, cameraYaw: yaw, cameraPitch: 0, companionSize: 0.25, companionDistance: 8 })
   })
 
   law('Front Reach counts the nearer hole\'s own Einstein rings, in its shadow\'s radii', t => {
-    // Front Reach 2: twice the ring. Each hole's is the ring its camera sees, in the radii of the shadow that
-    // camera sees
+    // Front Reach 2 is twice the ring: the one the hole's camera sees, in the radii of the shadow it sees
     for (const [yaw, secondNearer] of [[90, false], [-90, true]]) {
       const frame = frameOf(m, { ...STILL, cameraYaw: yaw, cameraPitch: 0, companionSize: 0.25, companionDistance: 8, threeDFrontReach: 2 })
       const seen = frame.composite
@@ -1273,11 +1253,10 @@ export default function pair ({ law, waiting }, m) {
     }
   })
 
-  // The field of two holes (pair_metric.ts, the step's pairPull and pairWhirled): a pair of masses 1 and 0.5 (G = 1) 10
-  // apart about their centre at the origin, on Kepler's circle, at twice its rate, or standing still, each hole
-  // spinning at `spins` (chi along its axis) or not; its metric at a time and a place, as a 4 x 4 in (c t, x, y, z).
-  // Kepler's circle has (G M / c^2) / gap of 0.0015 at light 10, its holes at 2.6% and 5.2% of light's speed: first
-  // post-Newtonian is its order, and what it leaves out is of the next
+  // fieldOf: the field of two holes (pair_metric.ts, the step's pairPull and pairWhirled), its 4 x 4 metric at a time
+  // and place in (c t, x, y, z): masses 1 and 0.5 (G = 1) 10 apart about the origin, on Kepler's circle at `turn` times
+  // its rate (0 stands still), spinning at `spins` (chi along the axis). At light 10, Kepler's circle has (G M / c^2) /
+  // gap = 0.0015, holes at 2.6% and 5.2% of c: first post-Newtonian is its order, what it leaves out is of the next
   const fieldOf = (light, turn, spins = [[0, 0, 0], [0, 0, 0]]) => {
     const masses = [1, 0.5]
     const total = masses[0] + masses[1]
@@ -1300,7 +1279,6 @@ export default function pair ({ law, waiting }, m) {
     }
     return { holesAt, metric }
   }
-  // R_(mu nu) at X
   const ricci = (metric, X, h) => {
     const G = christoffel(metric, X, h)
     const dG = FOUR.map(mu => slope(Y => christoffel(metric, Y, h), X, mu, h))
@@ -1308,7 +1286,6 @@ export default function pair ({ law, waiting }, m) {
       FOUR.reduce((inner, s) => inner + G[l][l][s] * G[s][mu][nu] - G[l][nu][s] * G[s][mu][l], 0), 0)))
   }
   const FIELD_POINTS = [[0, 6, 1], [4, -3, 2], [-8, 1, -1], [2, 2, 4]]
-  // Spins: none; the main hole's at 0.9 and the second's at 0.7 along the orbit's axis; and both tilted off it (E18)
   const SPUN = [
     ['no spin', [[0, 0, 0], [0, 0, 0]]], ['spins along the orbit\'s axis', [[0, 0, 0.9], [0, 0, 0.7]]],
     ['spins tilted', [[0.27, -0.45, 0.731], [0, 0.56, 0.42]]]
@@ -1336,8 +1313,8 @@ export default function pair ({ law, waiting }, m) {
     }
   })
 
-  // How far pairMotion lies from the geodesic of pairMetric worked out in differences, and its clock from c / u^0,
-  // round a pair turning at 1.3 times Kepler's rate at light 4, its holes spinning at `spins`
+  // How far pairMotion lies from the geodesic of pairMetric in differences, and its clock from c / u^0: a pair at 1.3
+  // times Kepler's rate at light 4, holes spinning at `spins`
   function geodesicOff (spins) {
     const light = 4
     const { holesAt, metric } = fieldOf(light, 1.3, spins)
@@ -1364,15 +1341,15 @@ export default function pair ({ law, waiting }, m) {
     return { off, clockOff }
   }
 
-  // Kerr's metric in Boyer and Lindquist's coordinates on (c t, x, y, z), r = |x| and theta from the unit `axis`, of
-  // r_s `size` and Kerr's a `a`: g_tt, g_t phi, g_rr, g_theta theta and g_phi phi from their own form, carried by
-  // d r = n . dx, r d theta = theta-hat . dx and r sin(theta) d phi = phi-hat . dx; with `beta` the hole moving at
-  // that share of light's, the metric Lorentz-boosted to it, at the moment it stands at the origin
+  // Kerr's metric in Boyer-Lindquist coordinates on (c t, x, y, z), r = |x|, theta from the unit `axis`, r_s `size`,
+  // Kerr's a `a`: g_tt, g_t phi, g_rr, g_theta theta, g_phi phi carried by d r = n . dx, r d theta = theta-hat . dx, r
+  // sin(theta) d phi = phi-hat . dx. `beta`: the hole moving at that share of c, the metric Lorentz-boosted, at the
+  // moment it stands at the origin
   function kerrMetric (x, size, a, axis, beta = [0, 0, 0]) {
     const speed = Math.hypot(...beta)
     const gamma = 1 / Math.sqrt(1 - speed * speed)
     const along = beta.map(c => (speed > 0 ? c / speed : 0))
-    // The hole's own coordinates of the frame's: X' = Lambda X
+    // X' = Lambda X, the hole's own coordinates
     const boost = [[gamma, ...beta.map(c => -gamma * c)], ...[0, 1, 2].map(i => [-gamma * beta[i], ...[0, 1, 2].map(j => (i === j ? 1 : 0) + (gamma - 1) * along[i] * along[j])])]
     const own = [0, 1, 2].map(i => boost[i + 1][1] * x[0] + boost[i + 1][2] * x[1] + boost[i + 1][3] * x[2])
     const r = Math.hypot(...own)
@@ -1402,7 +1379,7 @@ export default function pair ({ law, waiting }, m) {
     let off = 0
     for (const chi of [0.5, 0.998]) {
       for (const axis of [[0, 0, 1], [0.48, -0.6, 0.64]]) {
-        // The second hole a billion away and a trillionth across
+        // A second hole far off and tiny: the first one alone
         const holes = { first: [0, 0, 0], second: [1e9, 0, 0], sizes: [size, 1e-12], floors: [0, 0], spins: [axis.map(c => c * chi), [0, 0, 0]] }
         for (const x of [[3, 0.2, 0.1], [0.1, 2.5, 1.5], [-2, -1.5, 2.7], [1, 1, 4], [0.05, -0.03, 2.4]]) {
           m.pair_metric.pairMetric(m.pair_metric.pairRow(holes, light), x, out)
@@ -1428,8 +1405,8 @@ export default function pair ({ law, waiting }, m) {
     let inside = 0
     let off = 0
     let clockOff = 0
-    // Between the horizon (1.06) and the ergosphere's surface (2 in the equator), each moving round with the turn
-    // of space at speeds by its own clock of light's and more
+    // Between the horizon (1.06) and the ergosphere (2 in the equator), moving round with space's turn at c and more by
+    // their own clocks
     for (const [x, y, z] of [[1.5, 0, 0], [0, 1.3, 0.2], [-1.2, 0.6, -0.3], [0.9, -1.4, 0.1]]) {
       for (const [round, outward] of [[3, 0], [6, 0.5], [9, -1], [15, 0], [25, 2], [40, -3]]) {
         const across = Math.hypot(x, y)
@@ -1441,7 +1418,7 @@ export default function pair ({ law, waiting }, m) {
         const room = along * along - g[0][0] * (light * light + stretched)
         if (!(g[0][0] > 0) || !(room > 0)) continue
         inside++
-        // The root that runs on from outside the ergosphere, where -g_00 is above 0
+        // The root that continues from outside the ergosphere (-g_00 > 0)
         const u0 = (along + Math.sqrt(room)) / -g[0][0]
         const G = christoffel(metric, X, 1e-4)
         const U = [u0, ...u]
@@ -1456,17 +1433,17 @@ export default function pair ({ law, waiting }, m) {
     t.below('the farthest its clock\'s rate lay from c / u^0 there, as a share', clockOff, 1e-12)
   })
 
-  // The step's whirled pieces (E33) keep a body's speed beside space's own, w = u + b T = h^-1 p, which stays of the
-  // order of light's where u, by the body's own clock, grows without bound toward a horizon, and take w's rate from
-  // pairWhirled. Along the geodesic pairMotion follows, w's own change is that rate: read here by differences of the
-  // body's own time, the pair carried on by the far camera's time meanwhile
+  // The step's whirled pieces keep a body's speed beside space's own, w = u + b T = h^-1 p, of the order of c where u,
+  // by the body's own clock, grows without bound toward a horizon, and take w's rate from pairWhirled. Along the
+  // geodesic pairMotion follows, w changes at that rate: read by differences of the body's time, the pair carried on by
+  // the far camera's time meanwhile
   law('Where a hole of a pair spins, the rate of the speed a body keeps beside space\'s own, w = u + b T, is the geodesic\'s: pairWhirled with no turn taken out against the change of w along the path pairMotion gives, by differences of the body\'s own time, round a pair turning at 1.3 times Kepler\'s rate and a still one, their spins along the orbit\'s axis and tilted, and inside the ergosphere of a spin of 0.998 for a body of energy above 0, within a millionth; and w is the momentum over the space, h w = p, its dt / dtau the four-velocity\'s', t => {
     const { pairWhirled, pairField, pairFieldTime, pairOwnTime, pairMotion, pairMomenta, pairRow, fieldStretch, PAIR_FIELD, PAIR_FIELD_CARRY } = m.pair_metric
     const field = new Float64Array(PAIR_FIELD)
     const out = [0, 0, 0, 0]
     const momenta = [0, 0, 0, 0]
-    // How far the rate of w lies from its change along the geodesic for a body at `place` keeping `w` at the moment
-    // `time`, `rowAt` the pair's row at a moment; how far h w lies from p; and -g_00 there
+    // For a body at `place` keeping `w` at the moment `time` (`rowAt`: the pair's row at a moment): how far w's rate
+    // lies from its change along the geodesic, how far h w from p, and -g_00 there
     const offOf = (rowAt, time, light, place, w) => {
       const row = rowAt(time)
       pairField(row, place, field)
@@ -1514,10 +1491,10 @@ export default function pair ({ law, waiting }, m) {
         t.below(`${spun}, ${name}: the farthest dt / dtau of w lay from pairMotion's, as a share`, clockOff, 1e-12)
       }
     }
-    // Between the horizon of a spin of 0.998 (1.06) and its ergosphere's surface (2 in the equator). There g u u =
-    // -c^2 has two roots that run forward for one u, the body's energy above 0 and below it: w tells them apart
-    // and u does not, and pairMotion and the step's u made w (pairTime) take the one a body come from outside is
-    // on, its energy above 0. A w of energy below 0 is left out here: its u would be read as the other body's
+    // Inside the ergosphere of a spin of 0.998 (horizon 1.06, surface 2 in the equator), g u u = -c^2 has two forward
+    // roots for one u, of energy above 0 and below: w tells them apart, u does not. pairMotion and pairTime (the step's
+    // u made w) take the one a body from outside is on, energy above 0, so a w of energy below 0 is left out: its u
+    // would be read as the other body's
     const light = 3
     const lone = pairRow({ first: [0, 0, 0], second: [1e9, 0, 0], sizes: [2, 1e-12], floors: [0, 0], spins: [[0, 0, 0.998], [0, 0, 0]] }, light)
     let [inside, off, momentumOff, clockOff] = [0, 0, 0, 0]
@@ -1537,15 +1514,12 @@ export default function pair ({ law, waiting }, m) {
     t.below('the farthest dt / dtau of w lay from pairMotion\'s there, as a share', clockOff, 1e-10)
   })
 
-  // Beside a hole of a pair moving at 0.21 c -g_00 falls below 0 along its motion out to 1.066 r_s, and there, as
-  // in a spin's ergosphere, g U U = -c^2 has two roots that run forward for one velocity by its own clock: two
-  // bodies at one place with one u and two clocks, and two w. pairMotion takes the one a body come from outside is
-  // on; a body that falls past where the two meet is on the other (E43: the step's pieces read 0.57 of their room
-  // off a geodesic followed by RK4 so, at every fineness of the pieces, its root taken anew from u at each part).
-  // pairMotionTimed carries dt / dtau along the path, so a law that follows a geodesic there keeps its root: here the
-  // rate of w along that path against pairWhirled, on both roots, by differences of the body's own time. From 1.01
-  // horizons out: nearer, the differences' own error reaches the bar at no spin (6e-7 at 1.002, by rounding at a
-  // step 3 times shorter and as its square at one 3 times longer), and the law's room is a fifth of it from 1.01
+  // Out to 1.066 r_s along its motion, as in a spin's ergosphere, two bodies at one place have one u by their own
+  // clocks but two clocks and two w. pairMotion takes the root of a body come from outside; one fallen past where the
+  // two meet is on the other, so pairMotionTimed carries dt / dtau along the path (a root taken anew from u at each
+  // part leaves the geodesic, however fine the parts). r from 1.01 horizons: nearer, the differences' own error reaches
+  // the bar at no spin (6e-7 at 1.002, worse by rounding at a step 3 times shorter and as its square at one 3 times
+  // longer); from 1.01 it is a fifth of the bar
   law('Beside a hole of a pair moving at 0.21 c, where -g_00 is below 0 along its motion, the rate of the speed a body keeps beside space\'s own, w = u + b T, is the geodesic\'s on either root of g U U = -c^2 for its velocity by its own clock: pairWhirled with no turn taken out against the change of w along the path pairMotionTimed gives, dt / dtau carried by its own rate, within a millionth, at no spin and at Spin 0.9; and more than 12 of the bodies read there are on the root pairMotion does not take', t => {
     const { pairWhirled, pairField, pairOwnTime, pairFieldTime, pairMotionTimed, pairRow, PAIR_FIELD, PAIR_FIELD_CARRY } = m.pair_metric
     const field = new Float64Array(PAIR_FIELD)
@@ -1613,11 +1587,10 @@ export default function pair ({ law, waiting }, m) {
     }
   })
 
-  // Nature's hole carries its field (E36): the vector it moves along, (1, v / c), is null where its own g_00 is,
-  // at its horizon, or round a spin at its ergosphere, both of them contracted along v and nowhere farther out.
-  // A hole's own field laid unboosted beside motion terms of first order in v parted from it where r_s v / c nears
-  // r - r_s, and a body moving with the hole had to outrun light out to 1.116 r_s round a hole at 0.119 c and
-  // 1.202 round one at 0.21 c, where bodies clung for good and their speed grew past a float's range
+  // Nature's hole carries its field: (1, v / c), the vector it moves along, is null only where its own g_00 is, at the
+  // horizon (round a spin, the ergosphere), contracted along v. A hole's field laid unboosted beside motion terms of
+  // first order in v breaks this where r_s v / c nears r - r_s: a body moving with the hole must outrun light there,
+  // clings for good, and its speed grows past a float's range
   law('A body can move with a moving hole of a pair wherever it can round that hole boosted: g(k, k) < 0 for the hole\'s k = (1, v / c) at every place from PAIR_FLOOR of its horizon out to 3 r_s where the Lorentz-boosted Schwarzschild or Kerr metric has it below 0, a hole alone at the speeds of the default pair\'s second hole (0.119 c) and of the closest pair\'s (0.21 c), at no spin and at Spin 0.9', t => {
     const size = 1
     const out = new Float64Array(10)
@@ -1651,10 +1624,9 @@ export default function pair ({ law, waiting }, m) {
     }
   })
 
-  // Beside the other hole a moving hole keeps its horizon where it stands alone: the two holes' parts of -g_00
-  // multiply, as their still lapses do. Laid with the still lapses multiplied and each boost's excess added
-  // beside them, the slices' lapse fell to 0 outside a moving hole's horizon beside the other (-0.0067 at 1.02
-  // horizons, Spin 0.9 at 0.21 c, gap 5.8 r_s), and the step's model threw a body there to 2.5e21 c
+  // The two holes' parts of -g_00 multiply, as their still lapses do, so a moving hole keeps its horizon where it
+  // stands alone. Still lapses multiplied with each boost's excess added beside them let the slices' lapse fall to 0
+  // outside that horizon, where the step throws a body far past c
   law('Beside the other hole a moving hole keeps its own lapse: N^2 = L + B h^-1 B / c^2 of the coordinates\' slices, at every place from PAIR_FLOOR of its horizon to 3 horizons in its own frame, is at least half the lone hole\'s there, the two holes at gaps of 5.8 and 12 r_s moving apart at 0.21 and 0.119 c, at no spin and at Spin 0.9', t => {
     const out = new Float64Array(10)
     const lapseOf = (row, x) => {

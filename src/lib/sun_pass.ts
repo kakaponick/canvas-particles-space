@@ -1,7 +1,7 @@
-// A near star's passes on the card (sun.ts, sun_glsl.ts, sun_corona.ts): the volume of noise its face is cut from, laid
-// once; for the ultraviolet and an eclipse the field's cubes and lines, laid when the field changes; and each frame its
-// picture into two layers the composite reads as it reads a supernova's (composite_supernova.ts): light and, in the
-// alpha, the share of what lies behind that it lets through.
+// A near star's passes on the card (sun.ts, sun_glsl.ts, sun_corona.ts): the noise volume its face is cut from, laid
+// once; for the ultraviolet and an eclipse the field's cubes and lines, laid when the field changes; each frame its
+// picture into two layers the composite reads as it reads a supernova's (composite_supernova.ts): light and, in alpha,
+// the share of what lies behind that passes.
 
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
 import { getUniform, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f } from './gl_uniforms'
@@ -29,7 +29,7 @@ export function startSunPrograms (gl: WebGL2RenderingContext): SunPrograms {
   return Object.fromEntries(NAMES.map(name => [name, startProgram(gl, name === 'strand' ? sunStrandVertex : SUPERNOVA_VERTEX, TEXTS[name], name === 'strand' ? {} : quad)])) as SunPrograms
 }
 
-/** The passes, their maps and layers made; null where a program does not build */
+/** null where a program does not build */
 export function createSunPass (gl: WebGL2RenderingContext, builds = startSunPrograms(gl)) {
   const programs = Object.fromEntries(NAMES.map(name => [name, finishProgram(gl, builds[name])])) as Record<SunProgram, WebGLProgram>
   if (NAMES.some(name => !programs[name])) {
@@ -49,8 +49,7 @@ export function createSunPass (gl: WebGL2RenderingContext, builds = startSunProg
   // The picture before a telescope's beam is laid over it, with its smaller levels; made by the first frame that blurs
   let plate: WebGLTexture | null = null
   const plateBuffer = gl.createFramebuffer()
-  // What the ultraviolet and an eclipse are drawn from, made by the first frame that shows one: the field at the surface,
-  // the skin, the lines' two arrays and the layer of the strands' light
+  // What the ultraviolet and an eclipse are drawn from, made by the first frame that shows one
   let farMade = false
   const reach = gl.createTexture()
   const skin = gl.createTexture()
@@ -291,7 +290,7 @@ export function createSunPass (gl: WebGL2RenderingContext, builds = startSunProg
     }
   }
 
-  /** Draws the frame's star into the layers; leaves the page's blending as it found it, the screen bound, and the viewport to its caller */
+  /** Leaves the page's blending as found, the screen bound, the viewport to its caller */
   function draw (frame: SunFrame) {
     layNoise()
     const distant = frame.look.sunSeen > 0
@@ -362,7 +361,7 @@ export function createSunHand (gl: WebGL2RenderingContext, parallel: KHR_paralle
     get shown () { return shown },
     start,
     waiting,
-    /** Draws the star where there is one and it is not `hidden`; false while the driver still compiles its programs, so it is left out of the frame */
+    /** False while the driver still compiles the programs: the star is left out of the frame */
     draw (frame: SunFrame, whole: boolean, width: number, height: number, hidden: boolean) {
       shown = false
       if (frame.look.sun <= 0 || hidden || failed) return true

@@ -71,8 +71,6 @@ def marks (job):
     theirs = tops(power(aligned))
     rate = orbit.derivative()
     wanted = float(aligned_orbit.derivative()(theirs[0]))
-    # Where the pair's own orbital frequency reaches the aligned pair's at its peak: the first such moment on
-    # a hundredth of an M
     fine = np.arange(-30.0, 15.0, 0.01)
     past = np.nonzero(rate(fine) >= wanted)[0]
     reached = float(fine[past[0]]) if len(past) else float('nan')
@@ -81,7 +79,7 @@ def marks (job):
         'own': own[0], 'own_tops': len(own), 'flat': float((power(h) >= 0.9801 * power(h).max()).sum() * (near[-1] - near[0]) / (len(near) - 1)), 'aligned': theirs[0], 'aligned_tops': len(theirs),
         'whole': tops(whole(h))[0], 'aligned_whole': tops(whole(aligned))[0],
         'reached': reached, 'rate': wanted,
-        # The line's angle from the one mark to the other, by the pair's own orbital phase
+        # The line's angle between the two marks, by the pair's own orbital phase
         'phase_peak': float(orbit(own[0]) - orbit(theirs[0])), 'phase_reached': float(orbit(reached) - orbit(theirs[0])) if len(past) else float('nan')
     }
 

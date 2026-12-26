@@ -1,33 +1,33 @@
-// A star seen near, as a body of the scene (Sun above 0): the Sun as solar telescopes photograph it, and the giants whose
-// faces have been imaged. Here are its numbers: the magnetic field its spots, loops and streamers all follow, its limb,
-// its turn and the picture's view of it. sun_glsl.ts and sun_corona.ts are the text of its passes, sun_pass.ts makes and
-// draws them.
+// A star seen near, as a body of the scene (Sun above 0): the Sun as solar telescopes photograph it, and the giants
+// whose faces have been imaged. Its numbers: the magnetic field its spots, loops and streamers all follow, its limb,
+// its turn and the picture's view of it. The passes' text is sun_glsl.ts and sun_corona.ts; sun_pass.ts makes and draws
+// them.
 //
-// - The field is a potential one in closed form (SunField, sunField): each active region is ten magnetic charges a
-//   little under the surface, plus and minus alike in sum, over a dipole along the star's axis. Past the source surface,
-//   Open Field From radii out, the wind draws every line straight out (Schatten, Wilcox and Ness 1969; Altschuler and Newkirk
-//   1969). A charge q at c with its image, -q Rs / c at c Rs^2 / c^2, holds the potential at nought on that sphere, as
-//   an earthed ball does, so the field meets it square: the same boundary as those authors', with no sum of harmonics.
-// - A spot is where this field is strong: its umbra where the upright part passes 1867 gauss (Jurcak and others 2018), its
-//   penumbra out to where the whole of it falls under PENUMBRA_GAUSS.
-// - The limb darkens by the grey atmosphere of Eddington: a ray that meets the surface at cosine mu shows the heat at the
-//   depth mu, T^4 = 3/4 Teff^4 (mu + 2/3), and each colour of it is a black body's (calm, sun_glsl.ts).
+// - The field: potential, in closed form (SunField, sunField). Each active region is ten magnetic charges a little
+//   under the surface, plus and minus alike in sum, over a dipole along the star's axis. Past the source surface, Open
+//   Field From radii out, the wind draws every line straight out (Schatten, Wilcox and Ness 1969; Altschuler and
+//   Newkirk 1969). A charge q at c with its image, -q Rs / c at c Rs^2 / c^2, holds the potential at 0 on that sphere,
+//   as an earthed ball does, so the field meets it square: those authors' boundary, with no sum of harmonics.
+// - A spot is where the field is strong: umbra where the upright part passes UMBRA_GAUSS, penumbra out to where the
+//   whole field falls under PENUMBRA_GAUSS.
+// - Limb darkening by Eddington's grey atmosphere: a ray that meets the surface at cosine mu shows the heat at depth
+//   mu, T^4 = 3/4 Teff^4 (mu + 2/3); each colour of it is a black body's (calm, sun_glsl.ts).
 //
 // Simplifications (the operator's standing word, 09.12.2026, taken 26.12.2026):
-// - The view's rays run parallel, as a telescope's far from a star do: no part of the limb is hidden by nearness. It stops
+// - The view's rays run parallel, as a telescope's far from a star do: no part of the limb is hidden by nearness. Stops
 //   holding for a camera within some tens of the star's radii; nature's law is a ray's own eye, the same cost.
-// - The star turns as one body. The Sun's equator turns in 25 days and its poles in some 34 (Snodgrass and Ulrich 1990), so
-//   a region keeps its place only over a turn or two; nature's law would lay the field and its maps anew every frame,
-//   some 20 ms of the card.
-// - The field has no currents: loops are not twisted, and nothing erupts. It holds for a quiet region at every setting,
-//   never for a flare or an eruption; nature's law steps a plasma's equations over the whole corona, which no frame can run.
+// - The star turns as one body. The Sun's equator turns in 25 days and its poles in some 34 (Snodgrass and Ulrich
+//   1990), so a region keeps its place only over a turn or two; nature's law would lay the field and its maps anew
+//   every frame, some 20 ms of the card.
+// - The field has no currents: loops are not twisted, nothing erupts. Holds for a quiet region at every setting, never
+//   for a flare or an eruption; nature's law steps a plasma's equations over the whole corona, which no frame can run.
 
 import { createRandom, nextRandom, streamSeed, type Random } from './random'
 import type { SimulationSettings } from './simulation_presets'
 
 const DEGREE = Math.PI / 180
 
-/** The Sun's radius, kilometres, and a granule of it across, as a share of it: 1300 km from middle to middle */
+/** Kilometres. SUN_GRANULE: a granule across, 1300 km middle to middle, in Sun radii */
 export const SUN_RADIUS_KM = 695700
 export const SUN_GRANULE = 1300 / SUN_RADIUS_KM
 
@@ -35,10 +35,10 @@ export const SUN_GRANULE = 1300 / SUN_RADIUS_KM
 export const UMBRA_GAUSS = 1867
 /** The whole field at a penumbra's outer edge, gauss */
 export const PENUMBRA_GAUSS = 900
-// The field at the middle of a grown spot, gauss: with its flux it says how deep its charge lies
+// Gauss at a grown spot's middle; with its flux it sets the charge's depth
 const SPOT_GAUSS = 3000
 
-/** How far out the wind draws every line straight, the star's radii (Altschuler and Newkirk 1969) */
+/** The source surface, in the star's radii (Altschuler and Newkirk 1969) */
 export const SOURCE_SURFACE = 2.5
 
 /** The most active regions, the charges of each, and the wide weak ones that stand for the remains of older regions */
@@ -52,7 +52,7 @@ export const SUN_CHARGES = SUN_REGIONS * REGION_CHARGES + WIDE_CHARGES
 /** The star's magnetic field: `count` charges, each its place in the star's radii and its strength in gauss of a radius squared; the dipole's field at the poles, gauss; and how far out the source surface lies */
 export interface SunField {
   charges: Float32Array
-  /** How far each charge stands out of the surface's own noise: a region's share of the light its loops give */
+  /** How far each charge's region stands, 0 to 1; 0 for the wide charges */
   weights: Float32Array
   count: number
   dipole: number
@@ -70,8 +70,8 @@ const smooth = (from: number, to: number, x: number) => {
 
 const bell = (random: Random) => nextRandom(random) + nextRandom(random) + nextRandom(random) - 1.5
 
-// The star's axes: y its north, z the way longitude 0 faces, x a quarter turn on. A place at `latitude` and `longitude`,
-// radians, `r` out
+// The star's axes: y north, z toward longitude 0, x a quarter turn on. `latitude` and `longitude` radians, `r` radii
+// out
 function place (field: SunField, at: number, latitude: number, longitude: number, r: number, charge: number, weight: number) {
   const { charges, weights } = field
   const c = Math.cos(latitude)
@@ -83,14 +83,14 @@ function place (field: SunField, at: number, latitude: number, longitude: number
 }
 
 /**
- * Lays the field of the star `seed`: `activity`, 0 to 1, says how many regions stand and how strong the dipole is, `spots`
- * how wide a spot is against the Sun's, `source` the source surface. Regions stand at 13 to 29 degrees either side of the equator (Spoerer),
- * the leading pole nearer to it and of opposite signs north and south (Joy, Hale). Allocates nothing.
+ * Lays the field of the star `seed`. `activity`, 0 to 1: how many regions stand and how strong the dipole is; `spots`:
+ * a spot's width against the Sun's; `source`: the source surface. Regions stand 13 to 29 degrees either side of the
+ * equator (Spoerer), the leading pole nearer to it, its sign opposite north and south (Joy, Hale). Allocates nothing.
  */
 export function laySunField (field: SunField, random: Random, seed: number, activity: number, spots: number, source: number) {
   random.state = streamSeed(seed, 'sun')
   field.source = source
-  // The dipole is strongest when the regions are fewest: some 10 gauss at the poles, down to 1
+  // Gauss at the poles, strongest when the regions are fewest
   field.dipole = 1 + 9 * (1 - activity) ** 2
   let at = 0
   for (let k = 0; k < SUN_REGIONS; k++) {
@@ -107,8 +107,8 @@ export function laySunField (field: SunField, random: Random, seed: number, acti
     const born = (k + 0.35) / SUN_REGIONS
     // At no activity none stands, the first, which grows from the start, too
     const stands = smooth(born - 0.12, born + 0.12, activity * 1.08) * Math.min(activity / 0.05, 1)
-    // A spot grows at one field: its flux with its size's square, its charge as deep as it is wide. The depth has a floor
-    // and the flux none, so a spot of no size has no field
+    // A spot grows at one field: flux as size^2, charge as deep as it is wide. The depth has a floor, the flux none: a
+    // spot of no size has no field
     const broad = size * spots * Math.sqrt(stands)
     const deep = Math.max(broad, 1e-3)
     const flux = SPOT_GAUSS * broad * broad * north
@@ -136,14 +136,14 @@ export function laySunField (field: SunField, random: Random, seed: number, acti
     put(-apart / 2 - 0.03 * wide + 0.05 * wide * bell(random), 0.05 * wide * bell(random), 0.022 + 0.014 * nextRandom(random), -behind * (1 - uneven))
     put(apart / 2 + 0.05 * wide * bell(random), 0.045 * wide * bell(random), 0.018 + 0.012 * nextRandom(random), ahead)
     put(0.045 * wide * bell(random), 0.045 * wide * bell(random), 0.014 + 0.010 * nextRandom(random), wrong)
-    // Pores about the two leading spots, to one side of the smaller and to the other, their field just short of an umbra's
+    // Pores about the two leading spots, on either side of the smaller one, their field just short of an umbra's
     for (let pore = 0; pore < REGION_PORES; pore++) {
       const way = side + (pore % 2 === 0 ? 1 : -1) * (0.55 + 0.55 * nextRandom(random))
       const off = (1.9 + 0.55 * pore + 0.6 * nextRandom(random)) * size
       put(apart / 2 + off * Math.cos(way), off * Math.sin(way), 0.25 * deep * (0.8 + 0.5 * nextRandom(random)), pores / REGION_PORES)
     }
   }
-  // What older regions left: wide weak patches everywhere, their sum nought, which part the quiet Sun into open and closed
+  // The wide charges, summing to 0, part the quiet Sun into open and closed
   let sum = 0
   for (let k = 0; k < WIDE_CHARGES; k++) {
     const latitude = Math.asin(1.7 * nextRandom(random) - 0.85)
@@ -157,7 +157,7 @@ export function laySunField (field: SunField, random: Random, seed: number, acti
   field.count = at
 }
 
-/** The field at x, y, z, gauss, into `out`; past the source surface it runs straight out and falls by the square of the way */
+/** Gauss, into `out`; past the source surface it runs straight out and falls as 1 / r^2 */
 export function sunField ({ charges, count, dipole, source }: SunField, x: number, y: number, z: number, out: Float64Array) {
   let r = Math.hypot(x, y, z)
   let thinned = 1
@@ -168,7 +168,7 @@ export function sunField ({ charges, count, dipole, source }: SunField, x: numbe
     z *= source / r
     r = source
   }
-  // The dipole and its image: the potential m y (1 / r^3 - 1 / Rs^3), m so that the pole's own field is `dipole`
+  // The dipole and its image: potential m y (1 / r^3 - 1 / Rs^3), m making the pole's field `dipole`
   const m = dipole / (2 + 1 / source ** 3)
   const inner = m / r ** 3
   let bx = 3 * inner * y * x / (r * r)
@@ -217,19 +217,19 @@ export const SUN_LOOK = [
 export type SunLook = Record<typeof SUN_LOOK[number], number>
 
 // What a frame hands the passes. The renderer lays `x`, `y` and `radius`, the disc's middle and radius on the target in
-// device pixels, y down, from the disc's radius in the scene's own
+// device pixels, y down, from reach
 export interface SunFrame {
   look: SunLook
   field: SunField
-  /** The settings the field was laid from, so what is traced through it is laid anew with it */
+  /** The settings the field was laid from: what is traced through it is laid anew with it */
   from: Float64Array
   random: Random
-  /** The star's own axes: the way the picture's right, its up and the way to the camera point there */
+  /** The ways of the picture's right, up and toward the camera in the star's own axes */
   turn: Float64Array
   /** The time in a granule's lives */
   lives: number
   pacedDays: number
-  /** Longitude, Days and Seed as the star was last aimed, which that turn counts from */
+  /** Longitude, Days and Seed as the star was last aimed, which pacedDays counts from */
   aimed: Float64Array
   pacedLives: number
   /** The disc's radius, CSS pixels at the depth of the scene's middle before the zoom */
@@ -252,9 +252,9 @@ export function createSunFrame (): SunFrame {
 export const SUN_TURN_DAYS = 25.38
 
 /**
- * The star's axes as the picture sees them, into `out`: right, up and toward the camera, each a way in the star's own
- * axes. `scene` is the turn from the scene's axes to the camera's, a row an axis (right, down, ahead); `longitude` and
- * `latitude`, radians, are the place of the star the resting camera faces, `roll` its north turned from up.
+ * Into `out`: the picture's right, up and toward the camera, each in the star's own axes. `scene`: the turn from the
+ * scene's axes to the camera's, a row an axis (right, down, ahead); `longitude` and `latitude`, radians: the place of
+ * the star the resting camera faces; `roll`: its north turned from up.
  */
 export function laySunTurn (out: Float64Array, scene: ArrayLike<number>, longitude: number, latitude: number, roll: number) {
   for (let k = 0; k < 3; k++) {
@@ -273,7 +273,10 @@ export function laySunTurn (out: Float64Array, scene: ArrayLike<number>, longitu
   }
 }
 
-/** Lays a frame's star, a stage of advance (scene.ts): `scale` how much larger it is seen than at the depth the camera rests at, `dt` the frame's seconds */
+/**
+ * A stage of advance (scene.ts). `scale`: how much larger the star is seen than at the camera's resting depth; `dt`:
+ * the frame's seconds
+ */
 export function laySun (frame: SunFrame, state: SimulationSettings, scene: ArrayLike<number>, scale: number, shortSide: number, dt: number) {
   frame.look.sun = scale > 0 ? state.sun : 0
   const { aimed } = frame
@@ -283,7 +286,7 @@ export function laySun (frame: SunFrame, state: SimulationSettings, scene: Array
   }
   frame.pacedDays += state.sunPace * dt
   frame.pacedLives += state.sunLife * dt
-  // A view aimed anew, or a star that comes on, shows the place it names: the turn of its own begins again from there
+  // Aimed anew, or coming on, the star shows the place named: its own turn starts again
   if (aimed[0] !== state.sunLongitude || aimed[1] !== state.sunClock || aimed[2] !== state.sunSeed) {
     aimed[0] = state.sunLongitude
     aimed[1] = state.sunClock

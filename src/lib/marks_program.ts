@@ -1,10 +1,10 @@
-// The marks program: draws the lines of Sheet Marks (sheet_marks.ts) over the finished frame, after the sheet's
-// lines, each riding the sheet's surface as its lit lines do or standing in the sheet's own space. A line is a
-// row of the marks' table, which stands on the graphics card as a texture uploaded only when the scene changes
-// it; a frame hands each line a few uniforms and one instanced draw of its pieces and its arrowhead's two
-// barbs, and a line drawn several times about an axis (a ring's arcs, the loops of one shell of a star's field)
-// is that one draw too, each copy at a turn of its own: a draw a copy was up to 96 draws for the field's
-// lines. Off (Light Path, Spin Axis Line, Drag Rings and Field Lines at 0) nothing of it is bound or drawn
+// The marks program: draws the lines of Sheet Marks (sheet_marks.ts) over the finished frame, after the sheet's lines,
+// each riding the sheet's surface as its lit lines do or standing in the sheet's own space.
+// - A line is a row of the marks' table, a texture on the card uploaded only when the scene changes it.
+// - A frame hands each line a few uniforms and one instanced draw of its pieces and its arrowhead's two barbs; a line
+//   drawn several times about an axis (a ring's arcs, the loops of one shell of a star's field) is that one draw too,
+//   each copy at a turn of its own: a draw a copy would be up to 96 draws for the field's lines.
+// - Off (Light Path, Spin Axis Line, Drag Rings and Field Lines at 0) nothing of it is bound or drawn
 
 import { ATTRIBUTE_LOCATIONS, createProgram, finishProgram, startProgram, type ProgramBuild } from './gl_program'
 import { getUniforms, put4, rowUniforms, setUniform3f, setUniform4f, type CachedUniform } from './gl_uniforms'
@@ -16,8 +16,8 @@ import { MARK_POINTS, MARK_ROWS, MAX_MARK_COPIES, type SheetMarks } from './shee
 import { CLOCK_MARKS_ROW } from './pair_clock'
 import { TEXTURE_UNITS } from './texture_units'
 
-// The packed uniforms Sheet Marks' vertex shader reads (uniform_rows.ts), a row's components in the order
-// they are packed: the frame, the scene camera's zoom and shake as the photons read them, then a line's own
+// The vertex shader's packed uniforms (uniform_rows.ts), a row's components in packing order: the frame, the scene
+// camera's zoom and shake as the photons read them, then a line's own
 export const MARKS_ROWS = {
   frame: OVER_FRAME_ROWS.frame,
   lens: OVER_FRAME_ROWS.lens,
@@ -32,8 +32,8 @@ export const MARKS_ROWS = {
   style: ['width', 'barb', 'free', 'front']
 } as const satisfies UniformRows
 
-// Those its fragment shader reads: the line's colour, the frame's height, the main hole with the radii of
-// the body's outline, and the dashes
+// The fragment shader's: the line's colour, the frame's height, the main hole with the radii of the body's outline, and
+// the dashes
 export const MARKS_LIGHT_ROWS = {
   color: OVER_FRAME_ROWS.color,
   frame: OVER_FRAME_ROWS.frame,
@@ -61,17 +61,15 @@ ${SHEET_GLSL}
   out float v_light;          // a stroke thinner than a pixel is dimmed by the area it would cover
   out float v_lit;            // the share of its light a star's twisted loop sends here (loopLight); 1 for any other line
 
-  // The share of its light a point of a star's twisted loop sends (loopLight in magnetosphere.ts): a bell in
-  // the logarithm of the field there over the field that resonates with the surface's light there, strength
-  // the log of the field over the pole's times light's climb from there, as the loop's row of its field holds it
+  // GLSL twin of loopLight (magnetosphere.ts). strength: the log of the field over the pole's times light's climb from
+  // there, as the loop's row of its field holds it
   float loopLight (float strength) {
     float off = log(u_glow_resonance) + strength;
     return exp(-0.5 * off * off);
   }
 
-  // The line's point at a fractional index, in the sheet camera's space, turned as this copy is about the
-  // line's own third direction and carried from the line's frame into the sheet's, and its length along the
-  // line and its light
+  // The line's point at a fractional index, in the sheet camera's space: turned as this copy is about the line's own
+  // third direction and carried from the line's frame into the sheet's. Sets alongAt and litAt
   float alongAt;
   float litAt;
   vec2 turn;
@@ -109,7 +107,7 @@ ${SHEET_GLSL}
     v_light = 0.0;
     v_lit = 0.0;
     float last = u_line_last;
-    // The instances are the copies' pieces and barbs, a copy after a copy
+    // Instances run copy after copy, each its pieces then its two barbs
     int each = int(last) + 2;
     int copy = gl_InstanceID / each;
     float piece = float(gl_InstanceID - copy * each);
@@ -134,7 +132,7 @@ ${SHEET_GLSL}
       alongSecond = alongAt;
       litSecond = litAt;
     } else {
-      // The arrowhead's two barbs, back from the head along the way the line comes in
+      // The arrowhead's two barbs
       if (u_style_barb <= 0.0 || u_line_to <= u_line_from) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         return;
@@ -219,12 +217,11 @@ ${declareRows(MARKS_LIGHT_ROWS)}
 `
 
 export interface MarksDrawer {
-  // Draws the frame's lines over what is bound, through the sheet as `grid` lays it, at the scene camera's
-  // zoom (centre zoomX, zoomY, in CSS pixels) and shake, a line behind the main hole hidden inside its body
-  // (where the frame has it and the radii, in device pixels; a radius of 0: nothing hidden) unless nearer the
-  // camera than the holes (front, as the sheet takes it), their light, in the screen's numbers, the share `seen`
-  // the camera's own climb out of the holes' wells gives all it sees. Uploads the table first when the scene
-  // changed it
+  // Draws the frame's lines over what is bound, through the sheet as `grid` lays it, at the scene camera's zoom (centre
+  // zoomX, zoomY, in CSS pixels) and shake. A line behind the main hole is hidden inside its body (`body`: where the
+  // frame has it and the radii, in device pixels; a radius of 0: nothing hidden) unless nearer the camera than the
+  // holes (`front`, as the sheet takes it). `seen`: the share of their light, in the screen's numbers, that the
+  // camera's own climb out of the holes' wells gives all it sees. Uploads the table first when the scene changed it
   draw: (marks: SheetMarks, grid: GridSettings, zoomX: number, zoomY: number, zoom: number, shakeX: number, shakeY: number,
     width: number, height: number, pixelRatio: number, body: readonly [number, number, number, number], front: number, seen: number) => void
   // Forgets which table is on the card, so the next draw uploads it again: the scene went back to a copy of
@@ -239,14 +236,12 @@ export function startMarksProgram (gl: WebGL2RenderingContext) {
 }
 
 /**
- * The marks program; null when it does not build. Made inside createParticleRenderer, which makes the texture its
- * table is sent on: the pair's clock's (TEXTURE_UNITS.clockTable), from row CLOCK_MARKS_ROW
+ * null when the program does not build. Made inside createParticleRenderer, which makes the texture the table is sent
+ * on: the pair's clock's (TEXTURE_UNITS.clockTable), from row CLOCK_MARKS_ROW
  */
 export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramBuild | null = null): MarksDrawer | null {
   const program = started ? finishProgram(gl, started) : createProgram(gl, marksVertexShaderSource, marksFragmentShaderSource, { a_position: ATTRIBUTE_LOCATIONS.position })
   if (!program) return null
-  // Each uniform is sent only when its value changed (gl_uniforms.ts): the sheet's through sendSheet, the
-  // lines' own by their rows
   const u = {
     ...getUniforms(gl, program, [...SHEET_UNIFORMS, 'lineX', 'lineY', 'lineZ'] as const),
     ...rowUniforms(gl, program, MARKS_ROWS),

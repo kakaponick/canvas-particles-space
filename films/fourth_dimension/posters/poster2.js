@@ -1,9 +1,9 @@
-// The poster of The Fourth Dimension, take 2, without words: the well of the film's second clip seen from
-// straight above (its shots "its depth is not gone" and "a circle inside a circle"), where the well is gone
-// and its depth is the rings crowding toward the hole, with matter closing on it from every side. The viewer
-// looks down the way the title asks about.
-// The niche's posters show a well from the side or a tesseract: none looks down one.
-// A still for YouTube (films.md, section 17), staged for 4K: what the scene counts in pixels is twice the film's.
+// The poster of The Fourth Dimension, take 2, without words.
+// - The well of clip 2 from straight above (its shots "its depth is not gone" and "a circle inside a circle"): the well
+//   is gone, its depth the rings crowding toward the hole, matter closing on it from every side. The viewer looks down
+//   the way the title asks about.
+// - The niche shows a well from the side or a tesseract: nobody looks down one.
+// - A still for YouTube (space-scene's poster.md), staged for 4K: what the scene counts in pixels is twice the film's.
 //   node .claude/skills/space-scene/scripts/space.mjs still films/fourth_dimension/posters/poster2.js films/fourth_dimension_poster2.jpg 1.5
 /* global film, set, wait */
 film({
@@ -50,7 +50,7 @@ film({
     nebula: 1.2,
     nebulaSize: 53.5,
     nebulaSparseness: 0,
-    // The clouds drift on to the part of the sky seen here, and their haze reaches every edge
+    // The drift picks this part of the sky; the clouds' haze reaches every edge
     nebulaDrift: 80,
     nebulaDriftAngle: 0,
     nebulaHydrogen: '#2b46d6',

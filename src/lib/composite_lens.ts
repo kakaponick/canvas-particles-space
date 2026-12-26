@@ -1,7 +1,7 @@
-// The composite pass's lens: where the ray through a pixel comes from once the holes have bent it. The
-// Ray Traced sweep round a hole that does not spin and the ray past one that does (kerr_glsl.ts), followed for
-// each hole from the scene's camera (tracedLook). composite_shader.ts joins these into the pass's fragment shader; the laws are in
-// docs/scene.md, "The lens"
+// The composite pass's lens, where the ray through a pixel comes from once the holes have bent it: the Ray Traced sweep
+// round a hole that does not spin and the ray past one that does (kerr_glsl.ts), followed for each hole from the
+// scene's camera (tracedLook). composite_shader.ts joins these into the fragment shader; laws: docs/scene.md, "The
+// lens"
 
 import { KERR_GLSL } from './kerr_glsl'
 import { RING_BEND_GLSL } from './ring_modes'
@@ -12,11 +12,11 @@ export const LENS_ROWS = {
   // The sky's centre on the picture and the focal length the camera sees it through, then the radius of its
   // sphere, CSS pixels
   skyLens: ['centre.x', 'centre.y', 'focal', 'radius'],
-  // Ray Traced lens: 1 / the camera's distance in Schwarzschild radii (0 = no lens), pixels of 2 tan(angle /
-  // 2) from the hole, share of the bend shown
+  // Ray Traced lens: 1 / the camera's distance in Schwarzschild radii (0 = no lens), pixels of tan(angle) from the
+  // hole, share of the bend shown
   trace: ['camera', 'scale', 'share', ''],
-  // The camera that moves with the growth (F41): the hole's growth H r_s / c (0 = a static camera, no growth, a
-  // shrinking space, a spin or a pair) and 1 / the growth's own horizon in its r_s (growthHorizon of lens_trace.ts)
+  // The camera that moves with the growth: the hole's H r_s / c (below 0 in a shrinking space; 0 = static: no growth, a
+  // spin or a pair) and 1 / the growth's own horizon in its r_s (growthHorizon of lens_trace.ts)
   traceGrowth: ['growth', 'horizon'],
   // The hole's spin a/M (0 = none), cosine and sine of its axis's angle to the line to the camera, turn of
   // the axis on screen from up toward the left
@@ -30,7 +30,7 @@ export const LENS_ROWS = {
   pairDepth: ['throughSecond', 'throughMain', 'nearer']
 } as const satisfies UniformRows
 
-// The lens's camera as the pass knows it, declared before the sky's text, which reads the bent ray
+// Declared before the sky's text, which reads the bent ray
 export const LENS_GLOBALS = `  // The direction the bent ray comes from, in the camera's frame, and 1 where the camera's picture cannot hold
   // it (90 degrees and more off its axis), where the sky is read along it rather than at a point of the picture
   vec3 lensLook;
@@ -39,10 +39,9 @@ export const LENS_GLOBALS = `  // The direction the bent ray comes from, in the 
   float secondFell;`
 
 export const LENS_GLSL = `  // The lens's pixel-to-ray rule, one text for every ray the composite follows from a camera (the lens, the
-  // second hole's, the traced disc's discLight, a shadow's horizonAim, the ring's bend, the blast's echo): a
-  // pixel whose place on the plane square to a hole's direction is "slope" focal lengths from it is seen at the
-  // angle theta of that tangent, psi = (sin theta, cos theta) worked out from lengths, never through the GPU's
-  // own sin and cos
+  // second hole's, the traced disc's discLight, a shadow's horizonAim, the ring's bend, the blast's echo): a pixel
+  // "slope" focal lengths from a hole's direction, on the plane square to it, is seen at the angle of that tangent, psi
+  // = (sin theta, cos theta) from lengths, never through the GPU's own sin and cos
   vec2 slopeAngle (float slope) {
     return vec2(slope, 1.0) / sqrt(1.0 + slope * slope);
   }
@@ -55,9 +54,8 @@ export const LENS_GLSL = `  // The lens's pixel-to-ray rule, one text for every 
     return vec2(across.y * axis.x - across.x * axis.y, across.x * axis.x + across.y * axis.y);
   }
 
-  // The scene's camera, which the lens sees through (D2 of docs/physics_plan.md): the sky's (skyRay), its
-  // centre u_skyLens_centre and focal length u_skyLens_focal, CSS pixels. A point of the picture, device
-  // pixels, as a direction in the camera's frame, x to the right and y down
+  // The scene's camera, the sky's (skyRay): centre u_skyLens_centre, focal length u_skyLens_focal, CSS pixels. A point
+  // of the picture, device pixels, as a direction in the camera's frame, x right, y down
   vec3 cameraRay (vec2 devicePx) {
     return vec3(devicePx / u_pixelRatio - u_skyLens_centre, u_skyLens_focal);
   }
@@ -91,19 +89,18 @@ export const LENS_GLSL = `  // The lens's pixel-to-ray rule, one text for every 
     return lookPoint(look);
   }
 
-  // The same of the second hole (D6, 10.12.2026): a point of the picture, device pixels, on the plane square
-  // to its direction (u_companionAhead), device pixels from it, where its shadow, its ring, its grid and its
-  // bend are measured as the main hole's are, so one off the camera's axis is drawn as a perspective camera
-  // draws a sphere there, longer along the way from the frame's middle than across it
+  // seenFromHole for the second hole (u_companionAhead): its shadow, ring, grid and bend are measured there as the main
+  // hole's are, so off the camera's axis it is drawn as a perspective camera draws a sphere, longer along the way from
+  // the frame's middle than across it
   vec2 seenFromCompanion (vec2 devicePx) {
     vec3 ray = cameraRay(devicePx);
     return u_skyLens_focal * u_pixelRatio * vec2(dot(ray, u_companionRight), dot(ray, u_companionDown)) / max(dot(ray, u_companionAhead), 0.0001);
   }
 
-  // The direction (sine and cosine from the hole's) at which a static camera 1 / u r_s from a still hole growing at g
-  // would see the path the camera that moves with the growth there sees at psi: comovingRay of lens_trace.ts, s sin,
-  // g / u + s cos, s = sqrt(1 - u); psi itself at no growth (F41). The traced disc, the Horizon Grid and a ringing
-  // hole's bend follow that path as the static camera's
+  // Where a static camera 1 / u r_s from a still hole growing at g would see the path the growth's moving camera there
+  // sees at psi (sine and cosine from the hole's direction): comovingRay of lens_trace.ts, s sin, g / u + s cos, s =
+  // sqrt(1 - u); psi at no growth. The traced disc, the Horizon Grid and a ringing hole's bend follow that path as the
+  // static camera's
   vec2 comovingStill (vec2 psi, float u, float g) {
     if (g == 0.0) return psi;
     float s = sqrt(1.0 - u);
@@ -113,9 +110,9 @@ export const LENS_GLSL = `  // The lens's pixel-to-ray rule, one text for every 
 
 ${RING_BEND_GLSL}
 
-  // The way a ray escapes, look in the camera's frame, turned by weight of the bend a ringing hole's
-  // quadrupole gives it (ringBend): toward the hole's direction within its plane, and across that plane. The
-  // quadrupole comes in the camera's right, down and ahead and is read in the hole's own frame
+  // The escape direction look (camera's frame) turned by weight of a ringing hole's quadrupole bend (ringBend): toward
+  // the hole's direction in the ray's plane, and across that plane. The quadrupole comes in the camera's right, down
+  // and ahead and is read in the hole's frame
   vec3 ringBent (vec3 look, vec2 psi, vec2 side, float weight) {
     // I's rows, and I times each of the hole's own directions
     vec3 Ix = vec3(u_ringBend_xx, u_ringBendRest_xy, u_ringBendRest_xz);
@@ -134,8 +131,8 @@ ${RING_BEND_GLSL}
     return normalize(look - turn.x * away + turn.y * across);
   }
 
-  // Carlson's symmetric elliptic integral R_F(x, y, z), by duplication: seven steps hold to float precision
-  // even beside the photon sphere, where it runs off to infinity
+  // Carlson's R_F(x, y, z) by duplication: seven steps hold float precision even beside the photon sphere, where it
+  // runs off to infinity
   float carlsonRF (vec3 v) {
     for (int i = 0; i < 7; i++) {
       vec3 root = sqrt(v);
@@ -148,8 +145,8 @@ ${RING_BEND_GLSL}
     return (1.0 + (e2 / 24.0 - 0.1 - 3.0 * e3 / 44.0) * e2 + e3 / 14.0) / sqrt(mean);
   }
 
-  // The ray past a spinning hole (kerr_glsl.ts): kerrRay(psi, chi, hole, out dir), and the arctangent, sine
-  // and cosine to a float's last digits that the roots below are built on
+  // kerr_glsl.ts: kerrRay(psi, chi, hole, out dir) past a spinning hole, and the arctangent, sine and cosine to a
+  // float's last digits the roots below are built on
   ${KERR_GLSL}
 
   // dphi/du of a ray climbing out through 1 / v
@@ -157,15 +154,14 @@ ${RING_BEND_GLSL}
     return b / sqrt(1.0 - b * b * v * v * (1.0 - v));
   }
 
-  // The roots u1 < 0 < u2 <= u3 of the orbit of a ray whose impact parameter b is above the photon sphere's,
-  // as traceSweep in lens_trace.ts takes them from the angle 2 asin(b_c / b), with gap = u3 - u2. The GPU's
-  // asin is a short polynomial good to 0.00007 (asin(0) is 0.0000675), which is the whole of that angle for a
-  // ray that passes far from the hole; so, as in the Kerr ray, no inverse trigonometric function of the GPU
-  // is used, nor its sin and cos. With beta = asin(b_c / b) / 3 and gamma = acos(b_c / b) / 3, which add up
-  // to pi / 6: u1 = -4/3 sin(beta) sin(pi/6 + gamma), u2 = 4/3 sin(beta) cos(gamma) and gap = 4/sqrt(3)
-  // sin(gamma) cos(gamma). beta is small far from the hole and gamma beside the photon sphere, so the smaller
-  // of the two is kerrAtan of its half angle's tangent, each written as no difference, and the other pi / 6
-  // less it, a twelfth of a turn at least; kerrSin and kerrCos (series) give the sines
+  // The roots u1 < 0 < u2 <= u3 of the orbit of a ray with b above the photon sphere's, and gap = u3 - u2, as
+  // traceSweep in lens_trace.ts takes them from the angle 2 asin(b_c / b). The GPU's asin is a short polynomial good
+  // only to 0.00007 (asin(0) is 0.0000675), an error as large as the whole of that angle for a ray far from the hole,
+  // so, as in the Kerr ray, no inverse trigonometry of the GPU is used, nor its sin and cos. With beta = asin(b_c / b)
+  // / 3 and gamma = acos(b_c / b) / 3, adding to pi / 6: u1 = -4/3 sin(beta) sin(pi/6 + gamma), u2 = 4/3 sin(beta)
+  // cos(gamma), gap = 4/sqrt(3) sin(gamma) cos(gamma). beta is small far from the hole and gamma beside the photon
+  // sphere, so the smaller of the two is kerrAtan of its half angle's tangent, each written as no difference, and the
+  // other pi / 6 less it, at least pi / 12; kerrSin and kerrCos (series) give the sines
   void traceRoots (float b, out float u1, out float u2, out float gap) {
     float root = sqrt((b - CRITICAL_IMPACT) * (b + CRITICAL_IMPACT));
     // tan(asin(b_c / b) / 2) and tan(acos(b_c / b) / 2)
@@ -182,20 +178,19 @@ ${RING_BEND_GLSL}
     gap = 2.3094011 * sinGamma * cosGamma;
   }
 
-  // Radians a ray travels round a black hole that does not spin, from the camera at 1 / u Schwarzschild radii
-  // until it is off to infinity, for a ray that leaves the camera theta from the direction of the hole,
-  // handed as psi = (sin theta, cos theta). Its orbit obeys (du/dphi)^2 = 1/b^2 - u^2 + u^3; the roots
-  // u1 < 0 < u2 <= u3 are written so that none is the small difference of two large numbers (traceRoots), and
-  // u2 is the closest the ray comes. The same sweep, explained, is traceSweep in lens_trace.ts. A ray aimed
-  // inside the photon sphere is taken just outside it: the shadow covers it. The angle comes as its sine and
-  // cosine worked out from lengths, never through the GPU's sin and cos, which are good to some 1e-7 radians
-  // whatever the angle: of the 2.65e-5 a ray just outside the shadow leaves at from a camera 100 000 r_s away,
-  // 0.36%, which near the photon sphere's b moved the sweep by 0.2 radians
+  // Radians a ray travels round a hole that does not spin, from the camera at 1 / u Schwarzschild radii to infinity,
+  // for a ray leaving it theta from the hole's direction, psi = (sin theta, cos theta). Its orbit obeys (du/dphi)^2 =
+  // 1/b^2 - u^2 + u^3; the roots u1 < 0 < u2 <= u3 are written so that none is a small difference of two large numbers
+  // (traceRoots), and u2 is the closest the ray comes. Explained at traceSweep in lens_trace.ts. A ray aimed inside the
+  // photon sphere is taken just outside it: the shadow covers it. psi is worked out from lengths, never through the
+  // GPU's sin and cos, good to some 1e-7 radians whatever the angle: of the 2.65e-5 a ray just outside the shadow
+  // leaves at from a camera 100 000 r_s away, 0.36%, which near the photon sphere's b would move the sweep by 0.2
+  // radians
   float traceSweep (vec2 psi, float u) {
     float b = psi.x / (u * sqrt(1.0 - u));
     bool inward = psi.y > 0.0;
-    // A ray aimed at or inside the photon sphere is taken a hair outside it: at its b the sweep's integral has
-    // no end, so 1.00001 is precision's (G9), and the shadow covers what it moves
+    // At the photon sphere's b the sweep's integral has no end: a ray at or inside it is taken a hair outside (1.00001
+    // is precision's), under the shadow
     if (inward) b = max(b, CRITICAL_IMPACT * 1.00001);
     if (b > CRITICAL_IMPACT) {
       float u1;
@@ -204,9 +199,8 @@ ${RING_BEND_GLSL}
       traceRoots(b, u1, u2, gap);
       float spread = u2 - u1;
       float away = 2.0 * sqrt(u2) * carlsonRF(vec3(-u1 * gap, spread * gap, (gap + u2) * spread));
-      // How far the ray still has to fall, u2 - u, from the orbit's equation at the camera rather than as a
-      // difference: a ray leaving square to the hole is at its closest already, and the difference is lost
-      // there in the rounding of floats
+      // u2 - u from the orbit's equation at the camera, not as a difference: a ray leaving square to the hole is at its
+      // closest already, where the difference is lost in the rounding of floats
       float cotangent = psi.y / psi.x;
       float left = u * u * (1.0 - u) * cotangent * cotangent / ((u - u1) * (u2 + gap - u));
       float near = 2.0 * sqrt(left) * carlsonRF(vec3((u - u1) * gap, spread * gap, (gap + left) * spread));
@@ -225,18 +219,17 @@ ${RING_BEND_GLSL}
       0.6521452 * (traceClimb(b, low + span * 0.3300095) + traceClimb(b, low + span * 0.6699905)));
   }
 
-  // The camera that moves with the growth (F41 of docs/physics_plan.md; comovingSweep in lens_trace.ts says why):
-  // radians its ray at psi = (sin theta, cos theta) from the hole's direction sweeps round a still hole growing at
-  // u_traceGrowth_growth, from the camera at 1 / u to its sky, the growth's horizon at 1 / u_traceGrowth_horizon.
-  // Its path is Schwarzschild's of b' (Islam 1983), which leaves the camera at the static direction s sin(theta),
-  // g D + s cos(theta) (comovingRay), Kottler's energy E = s + g D cos(theta). Over the roots of that path
-  // (traceRoots), F(x) = the integral from 1 / x to the nearest point, 2 sqrt(u2 - x) R_F((x - u1) gap, spread gap,
-  // (gap + u2 - x) spread), as traceSweep's "near"; the sweep is F(u) + F(h) for a ray that passes the hole inward,
-  // F(h) - F(u) for one that leaves outward (the camera within the growth's horizon), F(u) - F(h) for E at or below
-  // 0 (the camera past it, the ray reaching it from outside), which lens_trace.ts writes as traceSweep less the leg
-  // from the horizon on. How far the ray still has to fall at the horizon, u2 - h, comes from the orbit's equation
-  // there, (u2 - h)(h - u1)(u3 - h) = (E / L)^2, as at the camera, and never as a difference. Below the photon
-  // sphere's b' the ray turns nowhere: its span by traceSpan
+  // The camera that moves with the growth (comovingSweep in lens_trace.ts says why): radians its ray at psi = (sin
+  // theta, cos theta) from the hole's direction sweeps round a still hole growing at u_traceGrowth_growth, from the
+  // camera at 1 / u to its sky, the growth's horizon at 1 / u_traceGrowth_horizon. Its path is Schwarzschild's of b'
+  // (Islam 1983), which leaves the camera at the static direction s sin(theta), g D + s cos(theta) (comovingRay),
+  // Kottler's energy E = s + g D cos(theta). Over the roots of that path (traceRoots), F(x) = the integral from 1 / x
+  // to the nearest point, 2 sqrt(u2 - x) R_F((x - u1) gap, spread gap, (gap + u2 - x) spread), as traceSweep's "near";
+  // the sweep is F(u) + F(h) for a ray that passes the hole inward, F(h) - F(u) for one that leaves outward (the camera
+  // within the growth's horizon), F(u) - F(h) for E at or below 0 (the camera past it, the ray reaching it from
+  // outside), which lens_trace.ts writes as traceSweep less the leg from the horizon on. How far the ray still has to
+  // fall at the horizon, u2 - h, comes from the orbit's equation there, (u2 - h)(h - u1)(u3 - h) = (E / L)^2, as at the
+  // camera, and never as a difference. Below the photon sphere's b' the ray turns nowhere: its span by traceSpan
   float comovingSweep (vec2 psi, float u) {
     float g = u_traceGrowth_growth;
     float h = u_traceGrowth_horizon;
@@ -250,7 +243,7 @@ ${RING_BEND_GLSL}
     // (E / L)^2, L = sin(theta) / u
     float rest = energy * u / max(psi.x, 0.000001);
     rest *= rest;
-    // A ray aimed inside the photon sphere is taken just outside it, as traceSweep takes it: the shadow covers it
+    // As in traceSweep, a ray aimed inside the photon sphere is taken just outside it
     if (inward && b <= CRITICAL_IMPACT * 1.00001) {
       b = CRITICAL_IMPACT * 1.00001;
       rest = max(1.0 / (b * b) - g * g, 0.0);
@@ -271,44 +264,42 @@ ${RING_BEND_GLSL}
     }
     return energy <= 0.0 ? traceSpan(b, u, h) : traceSpan(b, h, u);
   }
-  // The direction in the camera's frame a ray comes from once a black hole has bent it, as Ray Traced follows it
-  // (G2 of docs/physics_plan.md): each body's lens the same law from the scene's camera, its own camera 1 / u of its
-  // Schwarzschild radii away. The ray leaves the camera psi = (sin theta, cos theta) from the hole's direction
-  // "ahead", toward "side" on the plane square to it (right and down); "spin" is the hole's a/M, the cosine and sine
-  // of its axis's angle to the line to the camera and the axis's turn on screen from up toward the left; "growth" the
-  // hole's while the camera moves with the growth (F41; 0 for the static camera); "share" Lens Formed's share of the
-  // bend shown. "fell" is made 1 where the ray falls in
+  // The direction in the camera's frame a ray comes from once a hole has bent it: every body's lens is this law from
+  // the scene's camera, that body's camera 1 / u of its Schwarzschild radii away. The ray leaves at psi = (sin theta,
+  // cos theta) from the hole's direction "ahead", toward "side" on the plane square to it (right and down); "spin" is
+  // the hole's a/M, the cosine and sine of its axis's angle to the line to the camera and the axis's turn on screen
+  // from up toward the left; "growth" the hole's while the camera moves with the growth (0 for the static camera);
+  // "share" Lens Formed's share of the bend. "fell" is made 1 where the ray falls in
   vec3 tracedLook (vec2 psi, float theta, vec2 side, vec3 ahead, vec3 right, vec3 down, vec4 spin, float u, float growth, float share, inout float fell) {
     if (spin.x > 0.0) {
-      // A spinning hole: the ray no longer keeps to one plane, so it is followed in both of the camera's angles,
-      // chi measured from the axis's right toward its up, and the scene is read from the direction it escapes to
-      // (kerrRayFrom). The angles go in and come out as sines and cosines worked out from lengths, never through
-      // the GPU's own atan, sin and cos, which cost the ray a hundred times its precision
+      // A spinning hole: the ray leaves its plane, so it is followed in both of the camera's angles, chi measured from
+      // the axis's right toward its up, and the scene is read from the direction it escapes to (kerrRayFrom). The
+      // angles go in and come out as sines and cosines from lengths: the GPU's own atan, sin and cos would cost the ray
+      // a hundred times its precision
       vec2 axis = vec2(cos(spin.w), sin(spin.w));
       vec2 chi = spinAngle(side, axis);
       vec3 escape;
       vec3 look = ahead;
       if (kerrRayFrom(psi, chi, vec4(spin.xyz, u), escape)) {
-        // Forward along the hole's direction, and the sideways part turned back to the picture, whose y runs down
+        // Forward along the hole's direction, the sideways part turned back to the picture (y down)
         vec2 sideways = vec2(escape.x * axis.x - escape.y * axis.y, -(escape.x * axis.y + escape.y * axis.x));
         look = escape.z * ahead + sideways.x * right + sideways.y * down;
       } else fell = 1.0;
       vec3 own = psi.y * ahead + psi.x * (side.x * right + side.y * down);
       return mix(own, look, share);
     }
-    // The angle from the hole's direction the ray comes from: in a growing space round a lone still hole by the
-    // camera that moves with the growth, its sky the growth's horizon (F41); in a shrinking space the camera that
-    // moves in with it, growth below 0, within that horizon (F41's remainder)
+    // The angle from the hole's direction the ray comes from. Round a lone still hole in a growing space, by the camera
+    // that moves with the growth, its sky the growth's horizon; in a shrinking space (growth below 0), by the camera
+    // that moves in with it, within that horizon
     float sweep = growth != 0.0 ? comovingSweep(psi, u) : traceSweep(psi, u);
     float cameFrom = mix(theta, PI - sweep, share);
     return cos(cameFrom) * ahead + sin(cameFrom) * (side.x * right + side.y * down);
   }
 
-  // How far on the picture, device pixels, the second hole's lens moves the ray seen at the point "seen" of the
-  // picture, which is fromCompanion on its plane (seenFromCompanion): the ray followed round it from the scene's
-  // camera, as the main hole's is (tracedLook), with its own camera's distance, its spin, and the sky read by
-  // direction where the bent ray leaves what the picture holds. The plane holds no place from 90 degrees on, where
-  // the angle comes from the ray itself, as the main lens takes it. secondFell is made 1 where the ray falls in
+  // How far, device pixels, the second hole's lens moves the ray seen at the picture's point "seen", fromCompanion on
+  // its plane (seenFromCompanion): followed round it as the main hole's is (tracedLook), with its own camera's distance
+  // and spin, the sky read by direction where the bent ray leaves the picture. From 90 degrees on the plane holds no
+  // place and the angle comes from the ray itself, as in the main lens. secondFell is made 1 where the ray falls in
   vec2 companionMoved (vec2 fromCompanion, vec2 seen) {
     float slope = length(fromCompanion) / u_companionTrace_scale;
     float theta = atan(slope);
@@ -336,18 +327,16 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
     // which Light Absorption reads
     float bend = 0.0;
     if (u_einstein > 0.0 && LENS_TRACED) {
-      // The ray through this pixel is followed round the black hole from the scene's camera (tracedLook), and the
-      // scene is read from the direction it comes from, seen through the same camera. Inside the shadow
-      // every ray falls in and the shadow covers it. The Einstein ring, the mirrored image inside it and the
-      // thinner rings of light that went round the hole once or more all come out of the sweep
+      // tracedLook follows the ray, and the scene is read from the direction it comes from, through the same camera.
+      // Inside the shadow every ray falls in, under the shadow. The Einstein ring, the mirrored image inside it and the
+      // thinner rings of light that went round once or more all come out of the sweep
       float ratio = u_einstein / max(dist, 0.0001);
       bend = ratio * ratio;
       if (dist > shadowEdge) {
-        // The pixel's angle from the hole: its place on the plane square to the hole's direction is F tan(theta),
-        // its sine and cosine worked out from lengths, never through the GPU's own sin and cos (traceSweep). The
-        // plane holds no place from 90 degrees on, where seenFromHole takes the ray's depth no nearer than
-        // 0.0001, and a frame that reaches that far from a hole off its axis was bent there as if the ray stood
-        // at 90: there the angle, 0 to pi, comes from the ray itself (bodyAngle)
+        // The pixel's angle from the hole: its place on the plane square to the hole's direction is F tan(theta), sine
+        // and cosine from lengths, not the GPU's (traceSweep). From 90 degrees on the plane holds no place
+        // (seenFromHole takes the ray's depth no nearer than 0.0001), and a frame reaching that far from a hole off its
+        // axis would be bent as at 90: there the angle, 0 to pi, comes from the ray itself (bodyAngle)
         float slope = dist / u_trace_scale;
         float theta = atan(slope);
         vec2 psi = slopeAngle(slope);
@@ -365,10 +354,10 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
       }
     }
 
-    // The second black hole bends the ray on top of the first, followed round it as the first's is (companionMoved).
-    // Farther than the first, it is seen where the first one's lens shows it, moved by the share of that lens's bend
-    // it lies behind; nearer, its bend was worked out first and what the first was not seen through is added here.
-    // Each is measured on the plane square to its direction (seenFromCompanion)
+    // The second hole bends the ray on top of the first (companionMoved). Farther than the first, it is seen where the
+    // first's lens shows it, moved by the share of that bend it lies behind; nearer, its bend was worked out first, and
+    // what the first was not seen through is added here. Each is measured on the plane square to its direction
+    // (seenFromCompanion)
     float companionDist = 0.0;
     // Its shadow's edge in this direction: round, or the outline of its own spin, as the main hole's (shadowEdgeOf)
     float companionEdge = u_companion_radius;
@@ -388,6 +377,6 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
 
 // main: the light the lens's pull takes round the shadow
 export const ABSORB_MAIN = `    // Light is lost in proportion to the lens's pull. Subtracting takes faint light first, so a dark
-    // zone opens around the shadow and grows with absorption, lens radius and falloff: a look, taken from the
-    // screen's numbers, so the light is made them and back
+    // zone opens around the shadow and grows with absorption, lens radius and falloff: a look, taken in screen numbers,
+    // so the light is converted to them and back
     if (bend > 0.0 && u_lensingAbsorption > 0.0) color = screenLight(pow(color, vec3(1.0 / SCREEN_GAMMA)) - 0.5 * bend * u_lensingAbsorption);`

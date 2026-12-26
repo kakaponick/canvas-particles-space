@@ -1,6 +1,6 @@
-// Where a camera going down into the hole looks: what of the sky it sees, as one shape on the sphere round it, and the
-// look and turn that keep that shape in its frame. All of it goes by the camera's place and the look a hand left it,
-// never by where it looks now: an aim that read the look it moves would send it back and forth for ever
+// Where the descent camera looks: the sky it sees, as one shape on the sphere round it, and the look and turn that keep
+// it in frame. Goes by the camera's place and the look a hand left, never by the current look: an aim reading the look
+// it moves would swing back and forth for ever
 import { createDescentCamera, type DescentSettings } from './descent_camera'
 import { fallSeen } from './falling_camera'
 import { fallSpunAim, SPUN_RAY } from './falling_spin'
@@ -11,21 +11,21 @@ import { DEGREE } from './units'
 type Way = Float64Array
 const way = () => new Float64Array(3)
 
-// The rays the sky's edge is followed along round a place in it, the step out along each, degrees, and the halvings of the
-// last: a thousandth of the smallest sky a hand leaves
+// Rays from a place in the sky to its edge, the step along each (degrees), halvings of the last step: to a thousandth
+// of the smallest sky a hand leaves
 const RAYS = 24
 const OUT_STEP = 10
 const HALVINGS = 18
-// The parts the way from the hand's look to the sky's middle is walked in
+// Steps of the walk from the hand's look to the sky's middle
 const PARTS = 72
-// The share of the frame's half height the dark's edge is let over its middle while the hole is small, and goes under it
-// as the sky closes
+// Share of the frame's half height the dark's edge may go above its middle while the hole is small; it goes below as
+// the sky closes
 const EDGE_OFF = 0.6
-// A sky whose middle is under the first share of the frame's half height off straight up is looked at straight up, where a
-// turn after it would only spin the picture, and one past the second at its middle
+// The sky's middle off straight up, in shares of the frame's half height: under UPRIGHT look straight up (a turn after
+// it would only spin the picture), past LEANS at the middle
 const UPRIGHT = 0.3
 const LEANS = 0.9
-// The sine of the look under which Turn is less and less the direction's and more the hand's: at the vertical it has none
+// Sine of the look under which Turn passes from the direction's to the hand's: at the vertical a direction has none
 const STEEP = 0.1
 
 const camera = createDescentCamera()
@@ -78,8 +78,8 @@ function towardOf (look: number, turn: number, out: Way) {
   return out
 }
 
-// A place in the sky, into `heart`: where the light comes from that falls in along the hole's own ray, straight up to a
-// camera that does not go round with the hole (fallSpunFrame's boost turns it against the turn). The sky closes round it
+// heart: a place in the sky, where light falling in along the hole's own ray comes from, straight up to a camera not
+// going round with the hole (fallSpunFrame's boost turns it against the turn). The sky closes round it
 function findSky () {
   const { fallUp, fallEast, fallSpun } = camera.laid
   for (let k = 0; k < 3; k++) heart[k] = fallUp[k] / fallSpun[1] - fallSpun[2] * fallEast[k]
@@ -87,9 +87,9 @@ function findSky () {
 }
 
 /**
- * The sky the camera sees, as `stand` laid it: its middle into `middle`, and the radius, radians, of the round cap as large.
- * Round a spin its edge is followed from a place in it, and the two are integrals over what that edge holds, so both move as
- * smoothly as the camera does
+ * Of the sky `stand` laid: its middle into `middle`; returns the radius, radians, of the round cap as large. Round a
+ * spin its edge is followed from a place in it, and both are integrals over what the edge holds, so they move as
+ * smoothly as the camera
  */
 function skyShape (middle: Way) {
   middle.set(UP)
@@ -134,7 +134,7 @@ const level = way()
 const path = Array.from({ length: PARTS + 1 }, way)
 const walked = new Float64Array(PARTS + 1)
 
-// The way from the hand's look to the goal, bent the way Look goes up from there where the two are nearly opposite
+// From the hand's look to the goal, bent the way Look goes up from there where the two are nearly opposite
 function placeOn (share: number, bend: number, out: Way) {
   for (let k = 0; k < 3; k++) out[k] = (1 - share) * left[k] + share * goal[k] + 4 * bend * share * (1 - share) * level[k]
   return unit(out)
@@ -142,8 +142,7 @@ function placeOn (share: number, bend: number, out: Way) {
 
 export interface Aim { look: number, turn: number }
 
-// A direction is two pairs of Look and Turn, the camera upright in one and upside down in the other (Look under 0, `side`
-// -1): it keeps the one the hand has
+// A direction has two Look and Turn pairs, the camera upright or upside down (Look under 0, `side` -1): keep the hand's
 function tell (at: Way, turn: number, side: number, out: Aim) {
   const across = Math.hypot(at[0], at[1])
   out.look = side * Math.atan2(across, at[2]) / DEGREE
@@ -152,13 +151,13 @@ function tell (at: Way, turn: number, side: number, out: Aim) {
 }
 
 /**
- * Look and Turn, degrees, of a camera that keeps the sky in a frame `half` degrees from its middle to its edge, into `out`.
- * - `free`: the look and turn a hand left it, and as the dark comes over them, on toward the sky's middle just as far as
- *   keeps the dark's edge in the frame: at the hole while it stands whole in the frame, on its edge where that is level, at the
- *   sky's middle as it closes.
- * - `edge`: the dark's edge on the side that turn looks to.
- * - `sky`: the sky's middle.
- * Where the camera has no view it is the hand's own
+ * Look and Turn, degrees, that keep the sky in a frame `half` degrees from middle to edge, into `out`. With no view,
+ * the hand's own.
+ * - `free`: the hand's, and as the dark comes over them, toward the sky's middle just far enough to keep the dark's
+ *   edge in frame: at the hole while it is whole in frame, on its edge where that is level, at the sky's middle as it
+ *   closes
+ * - `edge`: the dark's edge on the side `turn` looks to
+ * - `sky`: the sky's middle
  */
 export function aimOnSky (state: DescentSettings, kind: 'free' | 'edge' | 'sky', look: number, turn: number, half: number, out: Aim) {
   out.look = look
@@ -184,7 +183,7 @@ export function aimOnSky (state: DescentSettings, kind: 'free' | 'edge' | 'sky',
     placeOn(index / PARTS, bend, path[index])
     walked[index] = walked[index - 1] + angleOf(path[index - 1], path[index])
   }
-  // How far along the way the sky begins: behind the hand's look where that is in it already
+  // begins: how far along the way the sky starts, behind (negative) if the hand's look is in it already
   let begins = walked[PARTS]
   if (seesSky(left)) {
     // The way's own heading at the hand's look, and back along it to the dark

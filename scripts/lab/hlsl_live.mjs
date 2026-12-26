@@ -1,25 +1,22 @@
-// The temporaries' components live through a shader's loops, read off fxc's assembly: the side of
-// `node scripts/lab.mjs hlsl --loops` that walks it (F37, 12.12.2026). A program whose values stand live through a
-// long loop holds the card's registers the whole loop: the moving echo's sheet table, 125 temporaries with the pair
-// turned into its aim's frame carried through every shot's march, read 5.1 ms a trace where its lanes are 1.4.
+// The temporaries' components live through a shader's loops, read off fxc's assembly, for `node scripts/lab.mjs hlsl
+// --loops`. A value live through a long loop holds the card's registers the whole loop, and the pass slows (the moving
+// echo's sheet table, the pair turned into its aim's frame carried through every shot's march: 125 temporaries, 5.1 ms
+// a trace where its lanes are 1.4).
 //
-// Each instruction's reads and writes by component: a write mask's components are written (a partial write keeps
-// the rest), a source's swizzle read at the components the write mask names (dp2, dp3 and dp4 read two, three and
-// four; a texture's coordinates three), an index inside brackets read too. The control flow is the assembly's own,
-// structured: if, else, loop, break, breakc, continue, continuec, ret. Liveness is the usual backward fixed point
-// over it, by component, path-blind (a value read on any path from here is live here), so what it counts is what
-// the compiler must keep, a register allocator's lower bound: fxc's temporaries times four is its upper one.
-//
-// loopsOf(text) hands back each loop, outermost first in the order written: its first and last line, its slots,
-// the components live into it (at its `loop`, which the round's back edge joins) and the most live at any of its
-// instructions, with that instruction's line. Proven on F37's sheet table (12.12.2026): the march's loop 204 live
-// into it and 387 at the most at master, 171 and 354 with the march in the pair's frame, fxc's temporaries 125 and
-// 108; the composite's moving march 107 and 289.
+// - Reads and writes by component: a write mask's components are written (a partial write keeps the rest); a source's
+//   swizzle is read at the components the write mask names (dp2, dp3 and dp4 read two, three and four; a texture's
+//   coordinates three); an index inside brackets is read too.
+// - The control flow is the assembly's own, structured: if, else, loop, break, breakc, continue, continuec, ret.
+// - Liveness is the usual backward fixed point over it, by component, path-blind (a value read on any path from here is
+//   live here): what the compiler must keep, a register allocator's lower bound, fxc's temporaries times four being its
+//   upper one.
+// - loopsOf(text) hands back each loop, outermost first in the order written: its first and last line, its slots, the
+//   components live into it (at its `loop`, which the round's back edge joins) and the most live at any of its
+//   instructions, with that instruction's line.
 const ALL = 'xyzw'
 const NO_DEST = /^(if_nz|if_z|breakc_nz|breakc_z|continuec_nz|continuec_z|retc_nz|retc_z|discard_nz|discard_z|discard)$/
 const TWO_DEST = new Set(['sincos', 'udiv', 'imul', 'umul', 'swapc'])
 
-// An instruction's operands, split at the commas outside brackets and parentheses
 function operands (rest) {
   const out = []
   let depth = 0
@@ -42,7 +39,6 @@ const register = operand => {
 }
 const indices = operand => [...operand.matchAll(/\[\s*r(\d+)\.([xyzw])/g)].map(match => match[1] + match[2])
 
-// The instructions after the declarations, each with its line, opcode, reads and writes
 function instructions (text) {
   const list = []
   let started = false

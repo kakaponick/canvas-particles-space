@@ -26,10 +26,9 @@ function markdownToHtml (markdown: string) {
   }).join('\n')
 }
 
-// The page's own HTML says what the page is to a reader that runs no script (an agent that fetches the
-// address as text, a browser with scripts off): public/index.md is put, as plain markup, where the scene
-// will stand, so the description is written once. It is markup and not a <noscript>, because the text
-// extractors such agents use throw a <noscript> away
+// public/index.md goes into the page's HTML as plain markup where the scene will stand, so a reader that runs no script
+// (an agent fetching the address as text, a browser with scripts off) learns what the page is, from a description
+// written once. Not a <noscript>: the text extractors such agents use throw it away
 function describePage (): Plugin {
   return {
     name: 'describe-page',
@@ -45,13 +44,12 @@ const FILMS = path.resolve(__dirname, 'films')
 // What of films/ the times are read from: a film folder's meta.json, a scratch film loose at the top
 const TIMED_FILE = /^(?:[^/]+\/meta\.json|[^/]+\.(?:js|json))$/i
 
-// When each film of films/ was created, in milliseconds, for the order of the page's library
-// (film_library.ts): a film folder's from its meta.json's "created" (films/README.md), by the folder's name; a
-// scratch film's (a draft of the live page, out of git, with no meta.json) from its file's date on disk, by the
-// file's name, a date that is its own since a draft lives only on the disk it was written on (a file system
-// that keeps no creation date gives the last change). Read here and not imported from each meta.json, so a
-// film without "created" goes to the list's end rather than failing the build: films.mjs check, in pnpm lint,
-// is what asks for it, and says how to give it
+// When each film of films/ was created, in milliseconds, for the order of the page's library (film_library.ts): a
+// folder's from its meta.json's "created" (films/README.md), by the folder's name; a scratch film's (a draft of the
+// live page, out of git, with no meta.json) from its file's date on disk, by the file's name, its own since a draft
+// lives only on that disk (a file system that keeps no creation date gives the last change). Read here, not imported
+// from each meta.json, so a film without "created" goes to the list's end rather than failing the build: films.mjs
+// check, in pnpm lint, asks for it and says how to give it
 function readFilmTimes () {
   const films: Record<string, number> = {}
   const scratch: Record<string, number> = {}
@@ -79,7 +77,7 @@ function filmTimes (): Plugin {
     name: 'film-times',
     resolveId: id => id === FILM_TIMES ? `\0${FILM_TIMES}` : null,
     load: id => id === `\0${FILM_TIMES}` ? `export default ${JSON.stringify(readFilmTimes())}` : null,
-    // A film made, changed or removed while the dev server runs takes its place in the library at once
+    // Keeps the library current while the dev server runs
     configureServer (server) {
       const refresh = (file: string) => {
         if (!TIMED_FILE.test(path.relative(FILMS, file).replace(/\\/g, '/'))) return
@@ -101,8 +99,8 @@ const LENGTH_FILE = /\.(?:js|json)$/i
 // planned here by the page's own planners (scripts/film_lengths.mjs), so the list tells a length without the
 // page fetching a film. A film that does not plan has none, and the build goes on
 function filmLengths (): Plugin {
-  // By a process of its own, started with the build: planning every film takes the processor for seconds, in which this
-  // one reads the page's modules
+  // In its own process, started with the build: planning every film takes the processor for seconds, in which this one
+  // reads the page's modules
   const read = () => new Promise<string>((resolve, reject) => {
     execFile(process.execPath, [path.resolve(__dirname, 'scripts/film_lengths.mjs'), '--json'], { encoding: 'utf8', windowsHide: true }, (error, told) => { if (error) reject(error); else resolve(told) })
   })
@@ -113,7 +111,7 @@ function filmLengths (): Plugin {
     buildStart () {
       if (this.meta.watchMode) return
       started = read()
-      // It is told where the module is loaded
+      // A failure is told where the module is loaded
       started.catch(() => {})
     },
     load: async id => id === `\0${FILM_LENGTHS}` ? `export default ${await (started ?? read())}` : null,
@@ -134,11 +132,10 @@ function filmLengths (): Plugin {
 const OPENING = 'virtual:opening'
 const OPENING_FILM = path.resolve(FILMS, 'opening/opening.json')
 
-// The page's opening is a film, films/opening/opening.json, played over the page's own settings
-// (src/lib/opening.ts). It is planned here, by the planner films are planned by (planFilm, bundled for Node
-// as the audit bundles it), so the page's first script carries its tracks and not the planner: what the film
-// sets at its start, its tracks as planned, the second its first shot ends at (the scene is the viewer's
-// from then on) and, for each track, whether it comes back to its setting's default
+// The page's opening is a film, films/opening/opening.json, played over the page's own settings (src/lib/opening.ts).
+// Planned here by planFilm (bundled for Node as the audit bundles it), so the page's first script carries its tracks
+// and not the planner: what the film sets at its start, its tracks as planned, the second its first shot ends at (the
+// scene is the viewer's from then on) and, for each track, whether it comes back to its setting's default
 async function planOpening () {
   const esbuild = createRequire(createRequire(import.meta.url).resolve('vite'))('esbuild') as { build: (options: Record<string, unknown>) => Promise<unknown> }
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'space-opening-')), 'planner.mjs')
@@ -199,8 +196,8 @@ function openingFilm (): Plugin {
 }
 
 const ICONS = /\/lucide-react\/dist\/esm\/lucide-react\.js$/
-// The icon package is one module that names its 1 600 icons, a module each: a build read every one of them, two thirds of
-// all the modules it read, to drop all but the few dozen the page draws. Only those the sources import stay named in it
+// The icon package is one module that names its 1 600 icons, a module each: a build would read every one, two thirds of
+// its modules, to drop all but the few dozen the page draws. Only those the sources import stay named in it
 function drawnIcons (): Plugin {
   return {
     name: 'drawn-icons',
@@ -220,7 +217,6 @@ function drawnIcons (): Plugin {
   }
 }
 
-// https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react(), drawnIcons(), describePage(), filmTimes(), filmLengths(), openingFilm()],
   resolve: {
