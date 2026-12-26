@@ -5,7 +5,7 @@
 
 import { ATTRIBUTE_LOCATIONS, finishProgram, startProgram, type ProgramBuild } from './gl_program'
 import { getUniform, put2, put3, put4, rowUniforms, setUniform2f, setUniform3f, setUniform4f } from './gl_uniforms'
-import { KNOTS_MOST, KNOTS_SIDE, supernovaKnotFragment, supernovaKnotVertex, supernovaKnotsFragment } from './supernova_knots'
+import { KNOTS_MAPS, KNOTS_MOST, KNOTS_SIDE, supernovaKnotFragment, supernovaKnotVertex, supernovaKnotsFragment } from './supernova_knots'
 import {
   SUPERNOVA_ROWS, SUPERNOVA_VERTEX, SUPERNOVA_VOLUME, supernovaMarchFragment, supernovaVolumeFragment
 } from './supernova_glsl'
@@ -101,7 +101,7 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
   const knots = gl.createTexture()
   gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.supernovaKnots)
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, knots)
-  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA32F, KNOTS_SIDE, KNOTS_SIDE, 3)
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA32F, KNOTS_SIDE, KNOTS_SIDE, KNOTS_MAPS)
   for (const name of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.NEAREST)
   let layers = gl.createTexture()
   let threadLayers = gl.createTexture()
@@ -198,20 +198,11 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
     slices(volumeProgram!, seed, SUPERNOVA_VOLUME, SUPERNOVA_VOLUME, slice => gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, volume, 0, slice))
     gl.activeTexture(gl.TEXTURE0 + VOLUME_UNITS.supernova)
     gl.generateMipmap(gl.TEXTURE_3D)
-    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
-    slices(wavesProgram!, seed, THREAD_WAVES, THREAD_WAVES, slice => {
-      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, waves, 0, slice)
-      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, bends, 0, slice)
-    })
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, null, 0, 0)
+    slices(wavesProgram!, seed, 2 * THREAD_WAVES, THREAD_WAVES, slice => gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, slice < THREAD_WAVES ? waves : bends, 0, slice % THREAD_WAVES))
     gl.activeTexture(gl.TEXTURE0 + VOLUME_UNITS.supernovaWaves)
     gl.generateMipmap(gl.TEXTURE_3D)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-    const maps = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2]
-    maps.forEach((attachment, layer) => gl.framebufferTextureLayer(gl.FRAMEBUFFER, attachment, knots, 0, layer))
-    gl.drawBuffers(maps)
-    slices(knotsProgram!, seed, 1, KNOTS_SIDE, () => {})
-    for (const attachment of maps.slice(1)) gl.framebufferTextureLayer(gl.FRAMEBUFFER, attachment, null, 0, 0)
+    slices(knotsProgram!, seed, KNOTS_MAPS, KNOTS_SIDE, map => gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, knots, 0, map))
     gl.enable(gl.BLEND)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }

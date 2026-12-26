@@ -78,7 +78,10 @@ export const SUPERNOVA_NOISE_GLSL = `
   }
   vec4 chance (uvec4 v) { return vec4(pcg(v)) * 2.3283064365386963e-10; }
   vec3 slopeAt (ivec3 cell, int period, uint salt) {
-    if (period > 0) cell = ((cell % period) + period) % period;
+    // Direct3D's compiler works out a division by a period of 0 written in the call before it drops the branch, refuses
+    // the shader (X4010) at its first draw and the browser takes the context back: so it divides by 1 at least
+    int cells = max(period, 1);
+    if (period > 0) cell = ((cell % cells) + cells) % cells;
     return chance(uvec4(cell + 512, salt)).xyz * 2.0 - 1.0;
   }
   // (value, slope), the value within some 0.7 of 0

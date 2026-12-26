@@ -13,11 +13,12 @@ import * as scene from 'scene'
 
 const { createParticleRenderer, startRendererPrograms } = scene
 
-// The function that asked for a program, read off the stack: the one above startProgram
+// The function that asked for a program, read off the stack: the one above startProgram, or the next with a start in its name
+// where that one has none (a list's programs, startSunPrograms)
 function asker () {
   const frames = (new Error().stack ?? '').split('\n').map(line => /^\s*at (?:async )?(?:new )?(?:Object\.)?([\w$]+) /.exec(line)?.[1])
   const start = frames.indexOf('startProgram')
-  return (start >= 0 && frames[start + 1]) || 'a caller it does not name'
+  return (start >= 0 && (frames[start + 1] || frames.slice(start + 1).find(name => /^start/.test(name ?? '')))) || 'a caller it does not name'
 }
 
 /**
@@ -95,6 +96,12 @@ export function translate (gates) {
     // named by what it is, not by its stage, so two trees' programs meet by name
     for (let calls = 0; renderer.prepare() === false && calls < 10; calls++);
     for (const entry of linked.slice(made)) entry.name = entry.asker === 'prepare' ? `prepare${ownName(entry)}` : entry.asker === 'startVariant' ? 'prepare' : `prepare: ${entry.asker}`
+    // and those the page starts with the first frame that wants them, which a render's waiting starts at once (lab/shaders.js):
+    // the composite's variants, a telescope's sky among them, a supernova's programs, a near star's, a neighbour's, a cluster's
+    const prepared = linked.length
+    renderer.expectTelescope?.([0, 1, 2, 4, 15, 16, 32, 38])
+    for (let calls = 0; renderer.waiting?.() > 0 && calls < 10; calls++);
+    for (const entry of linked.slice(prepared)) entry.name = `waiting: ${entry.asker}`
   } catch (error) {
     note = `the renderer's own programs were read and those its prepare starts were not: ${error.message ?? error}`
   }

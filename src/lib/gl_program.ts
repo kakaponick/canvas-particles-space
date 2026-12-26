@@ -64,7 +64,10 @@ export interface ProgramBuild {
 
 // Hands a program to the driver with fixed attribute locations and asks nothing back, so the driver compiles
 // it while the next ones are handed over: a status asked right after a compile or a link makes the page wait
-// for that one shader alone. finishProgram asks; null only when WebGL could not make the objects
+// for that one shader alone. finishProgram asks; null only when WebGL could not make the objects.
+// Chrome on Direct3D compiles a fragment shader here for its first output alone, and one drawn into several targets once more
+// at its first draw, on the thread every tab is drawn by (its trace: D3DCompile on CrGpuMain, 11 s for a supernova's maps):
+// so a long shader that lays maps writes one target a draw
 export function startProgram (
   gl: WebGL2RenderingContext,
   vertexSource: string,

@@ -177,6 +177,9 @@
 // (lab/hlsl_compile.mjs, CACHE): master's side is compiled once, and a run whose texts were compiled before
 // takes seconds. A first run of every program took 171 s on 12.12.2026 (35 programs, 70 shaders), the step 62 s,
 // the past's and the moving echo's variants 130 to 171 each; the SDK's own compiler took two to three times as long.
+// The habit: a new or changed shader is compiled here once, `--only` the function that starts it (startSupernovaPrograms):
+// the pods build by Vulkan, which takes what Direct3D's compiler refuses (a division by a 0 it can work out, X4010, in a
+// branch never taken too), and Chrome then calls the program linked and loses the context at its first draw.
 // The habit: a gate, a dormant branch or a reshape is read here before any bench, the change against master
 // (`node scripts/lab.mjs hlsl master . --only field.step`); a path whose effect is off costs nothing when it
 // holds master's temporaries and slots or fewer and keeps its branch (docs/checks.md, "A cost and its chase").

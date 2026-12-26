@@ -103,14 +103,14 @@ export const SHEET_GLSL = `
 `
 
 // The waves' volume, a slice a draw: three octaves of gradient noise that repeat, the value and its slope along the tile;
-// and beside it how the value bends along each side from texel to texel, by which a reading between texels is smooth
+// and in as many slices after them how the value bends along each side from texel to texel, by which a reading between texels
+// is smooth: not in a second target, which would have the program compiled again at its first draw (startProgram)
 export const threadWavesFragment = `#version 300 es
   precision highp float;
   precision highp int;
   uniform float u_slice;
   uniform float u_salt;
-  layout(location = 0) out vec4 laid;
-  layout(location = 1) out vec4 bent;
+  out vec4 laid;
 ${SUPERNOVA_NOISE_GLSL}
   vec4 waves (vec3 p) {
     uint salt = uint(u_salt) + 301u;
@@ -119,10 +119,14 @@ ${SUPERNOVA_NOISE_GLSL}
   }
   void main () {
     const float TEXEL = 1.0 / ${THREAD_WAVES}.0;
-    vec3 p = vec3(gl_FragCoord.xy, u_slice + 0.5) * TEXEL;
-    laid = waves(p);
+    bool bends = u_slice > ${THREAD_WAVES}.0 - 0.5;
+    vec3 p = vec3(gl_FragCoord.xy, (bends ? u_slice - ${THREAD_WAVES}.0 : u_slice) + 0.5) * TEXEL;
+    if (!bends) {
+      laid = waves(p);
+      return;
+    }
     vec2 on = vec2(0.5 * TEXEL, 0.0);
-    bent = vec4(waves(p + on.xyy).y - waves(p - on.xyy).y, waves(p + on.yxy).z - waves(p - on.yxy).z, waves(p + on.yyx).w - waves(p - on.yyx).w, 0.0) * TEXEL;
+    laid = vec4(waves(p + on.xyy).y - waves(p - on.xyy).y, waves(p + on.yxy).z - waves(p - on.yxy).z, waves(p + on.yyx).w - waves(p - on.yyx).w, 0.0) * TEXEL;
   }
 `
 

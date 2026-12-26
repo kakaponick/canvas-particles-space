@@ -27,6 +27,8 @@ import { BESIDE, SUPERNOVA_NOISE_GLSL, SUPERNOVA_ROWS, SUPERNOVA_SHAPE_GLSL, SUP
 /** Texels a side of the strokes' three maps, and so the most strokes there are */
 export const KNOTS_SIDE = 1024
 export const KNOTS_MOST = KNOTS_SIDE * KNOTS_SIDE
+/** The maps a stroke is read from, a layer each */
+export const KNOTS_MAPS = 3
 // The stretches of one thread, texels side by side
 const STRETCHES = 16
 // The grains of one wisp
@@ -37,14 +39,14 @@ const DRIFT = 'vec3(0.9, -0.7, 0.8)'
 
 // Lays the strokes, a texel each: the speed its first end left with (the ejecta's edge 1; for a knot of the old ring its
 // place in it) and its light; what it is made of (-1 oxygen, 1 sulphur's group), its hydrogen, how dense it is (under 0 a
-// knot of the ring) and a chance, over it which walls it hangs on (0, 1, 2: WALLS); the speed its other end left with, and how high its flames stand, under 0 (0, a grain)
+// knot of the ring) and a chance, over it which walls it hangs on (0, 1, 2: WALLS); the speed its other end left with, and how high its flames stand, under 0 (0, a grain).
+// A map a draw, "u_slice" the one: several targets at once would be compiled again at the first draw (startProgram)
 export const supernovaKnotsFragment = `#version 300 es
   precision highp float;
   precision highp int;
+  uniform float u_slice;
   uniform float u_salt;
-  layout(location = 0) out vec4 place;
-  layout(location = 1) out vec4 made;
-  layout(location = 2) out vec4 ends;
+  out vec4 laid;
 ${SUPERNOVA_NOISE_GLSL}
   const float TAU = 6.28318530718;
   vec3 anyWay (vec2 u) {
@@ -79,7 +81,7 @@ ${SUPERNOVA_NOISE_GLSL}
     way = normalize(way - share * move * min(1.0, 0.35 / max(length(move), 1e-4)) / size);
   }
 
-  void main () {
+  void lay (out vec4 place, out vec4 made, out vec4 ends) {
     uint index = uint(gl_FragCoord.x) + uint(gl_FragCoord.y) * ${KNOTS_SIDE}u;
     uint salt = uint(u_salt) + 211u;
     uint chain = index / ${STRETCHES}u, k = index % ${STRETCHES}u;
@@ -188,6 +190,11 @@ ${SUPERNOVA_NOISE_GLSL}
     made = vec4(clamp(layer, -1.0, 1.0), loose ? 1.0 : 0.7 * smoothstep(0.40, 0.66, noised(here * 3.1 + 5.5, 0, salt + 79u).x), loose ? 0.9 : 0.4 * r2.z * r2.z, min(crest ? whose.y : w1.x, 0.9999) + float(kind));
     // How high the flames stand here, under 0; 0, a grain
     ends = vec4(to * ahead, crest ? -(0.007 + 0.034 * smoothstep(-0.25, 0.45, noised(here * 3.7 + 7.7, 0, salt + 83u).x)) * (0.45 + 0.9 * whose.z) : 0.0);
+  }
+  void main () {
+    vec4 place, made, ends;
+    lay(place, made, ends);
+    laid = u_slice < 0.5 ? place : (u_slice < 1.5 ? made : ends);
   }
 `
 
