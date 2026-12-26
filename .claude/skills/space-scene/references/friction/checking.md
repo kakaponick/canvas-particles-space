@@ -3,8 +3,9 @@
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node but the mirrors, the labs, stills read for numbers, the ends of sliders, newest first.
 
 ### A body looked at over its whole turn (2026-12-26)
-- Missing: `space.mjs turn <film> <key> <from> <to>`: a still a step on one sheet, for two builds side by side, and the
-  picture's change from frame to frame over the angle, its own shift taken off, with the angle of the greatest named. A
+- Missing: `space.mjs turn <film> <key> <from> <to>`: a still a step on one sheet, for two builds side by side, from each
+  distance the shader takes another way at and from within the body, and the picture's change from frame to frame over
+  the angle, its own shift taken off, with the angle of the greatest named. A
   shader that goes from one law to another over a few degrees passes every still on either side of them.
 - Where: `.claude/skills/space-scene/scripts/space.mjs`; the habit: `docs/scene/galaxy.md`, "Checked" under "Its gas is read
   at the pixel": one film with `"linear"` on the angle's key, its stills by `preview`, its frames compared.

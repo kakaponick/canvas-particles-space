@@ -708,12 +708,13 @@ ${LAYER_GLSL}
   }
 
   // The grain of the stars too many to be drawn one by one, over a place of the plane it is seen on: at any distance the
-  // brightest stand out by themselves, so the tile is read at the scale a texel is a pixel at, two scales at once
-  vec3 grain (vec2 p, float wide) {
-    float scale = log2(max(wide, 1e-5) * ${number(GALAXY_TILE)});
+  // brightest stand out by themselves, so the tile is read at the scale a texel is a pixel at across "b", two scales at once, and evened along "a"
+  vec3 grain (vec2 p, vec2 a, vec2 b) {
+    float scale = log2(max(length(b), 1e-5) * ${number(GALAXY_TILE)});
     float under = floor(scale);
-    float near = textureLod(u_galaxyTiles, vec3(p * exp2(-under), 2.0), scale - under).a;
-    float far = textureLod(u_galaxyTiles, vec3(p * exp2(-under - 1.0) + 0.31, 2.0), 0.0).a;
+    float to = exp2(-under);
+    float near = textureGrad(u_galaxyTiles, vec3(p * to, 2.0), a * to, b * to).a;
+    float far = textureGrad(u_galaxyTiles, vec3(p * 0.5 * to + 0.31, 2.0), a * 0.5 * to, b * 0.5 * to).a;
     // Some of them red, some blue: the two scales' stars stand for the two
     return max(mix(near, far, scale - under) + (near - far) * vec3(0.13, 0.0, -0.13), 0.0);
   }
@@ -835,8 +836,8 @@ ${LAYER_GLSL}
     float seen = smoothstep(0.0, high, ahead);
     float stepped = max(apart, 1.0 - seen);
     if (upright < 1.0 && dot(crossing, crossing) < 400.0) {
-      // From close by, a thread is wider on the picture than the layer is high to it: there the gas is evened over some pixels alone
-      float along = (pixel * meets + apart * min(high, 8.0 * pixel * meets)) / abs(way.z);
+      // From close by the layer is many pixels high: there the gas is evened over some of them alone, until the slant combs it
+      float along = (pixel * meets + apart * mix(min(high, 8.0 * pixel * meets), high, combed)) / abs(way.z);
       over = overAt(crossing, wayFlat, pixel * meets, along);
       fine = mix(vec3(1.0), fineOver(crossing, wayFlat * along, vec2(-wayFlat.y, wayFlat.x) * pixel * meets, over, even, apart, combed), seen);
     }
@@ -962,14 +963,26 @@ ${LAYER_GLSL}
       float onto = (1.0 - upright) * smoothstep(360.0, 200.0, dot(crossing, crossing));
       onto *= ahead > 0.0 ? mix(1.0, smoothstep(0.1, 0.4, ahead), apart) : 0.0;
       if (onto > 0.0) {
-        // On a disc seen low its points would lie as dashes: the tile is pressed by powers of two along the ray, two at once
-        vec3 points = apart < 1.0 ? grain(crossing, meets * pixel / sqrt(abs(way.z))) : vec3(0.0);
-        if (apart > 0.0) {
-          vec2 lies = vec2(dot(crossing, vec2(-wayFlat.y, wayFlat.x)), dot(crossing, wayFlat));
-          float press = clamp(-log2(abs(way.z)), 1.0, 5.0);
+        // A star of the tile is some two and a half pixels across, and a slanting ray presses it flat: the tile is evened along the
+        // ray by as much as leaves it round, its swing kept up to a slant of four
+        float slants = 1.0 / abs(way.z);
+        // Lower it would be evened away: there the tile is drawn out along the ray by powers of two, two at once. It turns with the
+        // ray round the middle, so a pixel takes in as much of it across as it would at the middle's distance, and lies askew where
+        // the ray goes past the middle and not toward it: there the first way stays
+        vec2 lies = vec2(dot(crossing, vec2(-wayFlat.y, wayFlat.x)), dot(crossing, wayFlat));
+        float across = max(abs(dot(eye.xy, wayFlat)), 0.25 * meets);
+        float drawn = apart * smoothstep(0.25, 0.5, across / meets) * smoothstep(1.0, 0.4, abs(lies.x) / (meets * slants));
+        vec3 points = vec3(0.0);
+        if (drawn < 1.0) {
+          points = grain(crossing, wayFlat * pixel * meets * (2.5 * slants - 1.5), vec2(-wayFlat.y, wayFlat.x) * pixel * meets);
+          points = even.a + (points - even.a) * sqrt(min(slants, 4.0));
+        }
+        if (drawn > 0.0) {
+          float press = clamp(log2(meets * slants / across), 0.0, 6.0);
           float least = floor(press);
-          vec3 pressed = mix(grain(lies * vec2(1.0, exp2(-least)), meets * pixel), grain(lies * vec2(1.0, exp2(-least - 1.0)), meets * pixel), press - least);
-          points = mix(points, pressed, apart);
+          vec2 wide = vec2(across * pixel, 0.0);
+          vec3 pressed = mix(grain(lies * vec2(1.0, exp2(-least)), wide, wide.yx), grain(lies * vec2(1.0, exp2(-least - 1.0)), wide, wide.yx), press - least);
+          points = mix(points, pressed, drawn);
         }
         sand = onto * (points / even.a - 1.0) * (u_galaxyYoung_colour * blues + (0.04 + 0.14 * smoothstep(2.0, 6.0, length(crossing))) * sum);
       }
@@ -981,9 +994,9 @@ ${LAYER_GLSL}
         vec3 side = eye + middle * way;
         // Off another place of the tile than the disc's, or each star would stand twice, a few pixels apart
         vec2 faces = vec2(dot(side, u_galaxyRight_to), dot(side, u_galaxyDown_to)) + vec2(5.17, 2.63);
-        sand += far * HALO_GRAIN * (grain(faces, middle * pixel).g / even.a - 1.0) * olds * u_galaxyOld_colour;
+        sand += far * HALO_GRAIN * (grain(faces, vec2(middle * pixel, 0.0), vec2(0.0, middle * pixel)).g / even.a - 1.0) * olds * u_galaxyOld_colour;
         // Of the disc seen from the side the ray meets its stars at every distance: they stand on that plane too
-        if (upright > 0.0) sand += upright * far * (grain(faces, middle * pixel) / even.a - 1.0) * (u_galaxyYoung_colour * blues + 0.74 * max(sum - olds * u_galaxyOld_colour, 0.0));
+        if (upright > 0.0) sand += upright * far * (grain(faces, vec2(middle * pixel, 0.0), vec2(0.0, middle * pixel)) / even.a - 1.0) * (u_galaxyYoung_colour * blues + 0.74 * max(sum - olds * u_galaxyOld_colour, 0.0));
       }
       sum = max(sum + sand * grainy, 0.0);
     }
