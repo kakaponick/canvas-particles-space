@@ -111,7 +111,6 @@ shot('the core shrinks and spins up', () => {
   until(CRAB)
 })
 shot('a young pulsar in what its star threw out', () => {
-  mark('crab')
   to({ nebula: 0.4, spinAxisLine: 0, blackHoleY: 0.42 }, 0.9)
   const dozens = START + heard('skater', 'десятки', 0.79) - 0.2
   at(dozens, () => {

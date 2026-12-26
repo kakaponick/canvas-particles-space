@@ -1,15 +1,16 @@
-// О чём стучат мёртвые звёзды, clip 1 of films/dead_stars/dead_stars.json: the sound, and the star that makes it. A
+// О чём стучат мёртвые звёзды, clip 1 of films/dead_stars/dead_stars.json: the beat, and the star that makes it. A
 // pulsar turning, its two radio beams going round with it; then the number of its turns.
 //
-// The film's idea. The image the viewer keeps: a white-hot ball sweeping two beams round like a lighthouse, a knock
-//   each time one passes. The question: what is this sound? The turn: the star does not beat, it turns, and we stand
-//   where its beam goes by (clip 7). The climax: a neighbour's gas spins it up until the knocks run together into the
-//   very note the film opened on (clip 9). The ending: fourteen such rhythms, and the Sun in the middle of them.
+// The film's idea. The image the viewer keeps: a white-hot ball sweeping two beams round like a lighthouse. The
+//   question: what beats so evenly? The turn: the star does not beat, it turns, and we stand where its beam goes by
+//   (clip 7). The climax: a neighbour's gas spins it up to the very number the film opened on (clip 9). The ending:
+//   fourteen such rhythms, and the Sun in the middle of them.
+//   The film has no sound (the operator, 26.12.2026): its lines are its subtitles.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/dead_stars/clips/01_pulse.js out.jpg -
 /* global film, set, to, wait, shot, caption, mark, now, at, meanwhile, input, speak */
 const LINES = {
-  hook: 'Послушайте. Это не машина и не шум в эфире. Это бьётся мёртвая звезда.',
-  spin: 'Её радиосигнал перевели в звук: 716 оборотов в секунду. Быстрее не крутится ни один известный пульсар.'
+  hook: 'Посмотрите. Это не машина и не шум в эфире. Это бьётся мёртвая звезда.',
+  spin: 'Её радиосигнал выдаёт и скорость: 716 оборотов в секунду. Быстрее не крутится ни один известный пульсар.'
 }
 
 // ---- the film's kit: the same text in every clip of films/dead_stars/dead_stars.json ----
@@ -68,9 +69,8 @@ const END = SPIN + long('spin') + 0.35
 turning(TURN, 305)
 meanwhile(() => { to({ cameraZoom: 2.5 }, SPIN + 1, 'out'); to({ cameraZoom: 3 }, END - SPIN - 1) })
 
-shot('the sound, before a word', () => {
-  mark('hum')
-  at(0.1, () => { small('радиосигнал, переведённый в звук', SPIN - 0.3, { at: [0.5, 0.135], color: RADIO, plate: 'auto' }) })
+shot('the star, before a word', () => {
+  at(0.1, () => { small('радиолучи, невидимые глазу', SPIN - 0.3, { at: [0.5, 0.135], color: RADIO, plate: 'auto' }) })
   wait(HEAR)
   say('hook')
   until(SPIN)

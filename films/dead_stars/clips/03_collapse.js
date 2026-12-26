@@ -111,7 +111,6 @@ shot('a giant and its core', () => {
 shot('the blast', () => {
   meanwhile(() => { for (const [clock, seconds] of CLOCK) to({ blast: clock }, seconds, 'linear') })
   wait(BREAKS)
-  mark('blast')
   small('после взрыва: день #{day:0}', END - now() - 0.1, { at: [0.5, 0.135], size: 0.038, color: INK, plate: 'auto', values: { day: s => {
     let clock = CLOCK[0][0]
     let left = s

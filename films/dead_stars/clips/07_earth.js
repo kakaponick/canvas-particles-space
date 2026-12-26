@@ -1,6 +1,6 @@
 // О чём стучат мёртвые звёзды, clip 7 of films/dead_stars/dead_stars.json: the turn of the film. The star does not beat, it
 // turns: the Earth stands on the round its beam goes, once a turn the beam passes over it, and the radio telescope's
-// record is the beam's light there (pulsar). Each spike is heard (sound.mjs reads the knock marks).
+// record is the beam's light there (pulsar).
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/dead_stars/clips/07_earth.js out.jpg -
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, input, speak, pulsar */
 const LINES = {
@@ -67,8 +67,7 @@ const sky = pulsar({ round: 0, away: AWAY })
 const earth = sky.place(0)
 const noise = i => 0.035 * (Math.sin(i * 12.9898) * 43758.5453 % 1)
 shot('the beam passes over the Earth', () => {
-  sky.passes(0, END - 0.05).forEach((second, i) => at(second, () => {
-    mark('knock:' + (i + 1))
+  sky.passes(0, END - 0.05).forEach(second => at(second, () => {
     // The Earth lit by the beam as it passes
     draw({ kind: 'circle', center: { hole: earth }, radius: 'r', color: RADIO, width: 0.006, glow: 0.03, opacity: 'on', fade: 0, values: { r: s => 2.5 + 0.4 * s / 0.7, on: s => Math.max(0, 1 - s / 0.7) } }, 0.7)
   }))

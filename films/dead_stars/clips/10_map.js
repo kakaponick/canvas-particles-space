@@ -1,6 +1,6 @@
 // О чём стучат мёртвые звёзды, clip 10 of films/dead_stars/dead_stars.json: the map home. The Galaxy with the fourteen
 // pulsars of the Voyagers' golden record at their true places, each blinking at its own period (the slowest 3.7 s, the
-// fastest 33 thousandths: sound.mjs beats them too); the record; its lines grown to the true distances, and the Sun.
+// fastest 33 thousandths); the record; its lines grown to the true distances, and the Sun.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/dead_stars/clips/10_map.js out.jpg -
 /* global film, set, to, wait, shot, caption, draw, drive, mark, now, at, meanwhile, input, speak */
 const LINES = {
@@ -99,7 +99,6 @@ const pulsars = (seconds, place, size) => PULSARS.forEach((pulsar, i) => {
 const inGalaxy = pulsar => [KPC * (pulsar.x - SUN), KPC * pulsar.y]
 
 shot('fourteen clocks in the Galaxy', () => {
-  mark('clocks')
   at(RECORD + 0.6, () => { set({ flowA: 1.1, flowB: 1.7, flowC: 1.6, flowASize: 1.2, flowBSize: 1.5 }) })
   meanwhile(() => { to({ blackHoleSize: 0.8, blackHoleX: 0.68 }, RECORD - now() + 0.4) })
   pulsars(RECORD + 0.25, inGalaxy, 1.05)

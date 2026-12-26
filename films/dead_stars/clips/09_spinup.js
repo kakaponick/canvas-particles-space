@@ -1,6 +1,6 @@
 // О чём стучат мёртвые звёзды, clip 9 of films/dead_stars/dead_stars.json, its climax: where 716 turns come from. A pulsar in
 // a pair: the neighbour fills its Roche lobe and spills over, the gas goes round in a disc and lands, and its turning
-// adds up. The knocks run together into a note, and it is the note of the first clip (sound.mjs reads the same sum).
+// adds up to the number of the first clip.
 // While gas falls the radio is off, as real pulsars have it; when the neighbour is spent the beams come on.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/dead_stars/clips/09_spinup.js out.jpg -
 /* global film, set, to, wait, shot, caption, draw, drive, mark, now, at, meanwhile, input, speak */
@@ -109,7 +109,6 @@ shot('gas from a neighbour', () => {
   until(MILL)
 })
 shot('the stream spins it up', () => {
-  mark('spinup')
   meanwhile(() => { wait(0.4); to({ cameraZoom: 3, blackHoleX: 0.46 }, TOP - now() - 0.2) })
   fact('*{#{turns:0}}', END - MILL - 0.05, { size: 0.12, at: [0.5, 0.163], plate: 'auto', values: { turns: s => turns(MILL + s) } })
   small('оборотов в секунду', END - MILL - 0.05, { at: [0.5, 0.218], size: 0.042, color: INK, plate: 'auto' })
@@ -117,7 +116,6 @@ shot('the stream spins it up', () => {
   // The neighbour's gas runs out, nothing heats its near side any more, and the beams come on
   at(TOP - 0.5, () => { to({ donorStream: 0, donorDisc: 0, donorFall: 0, donorHeated: 0 }, 0.7) })
   at(LIT, () => {
-    mark('radio')
     set({ ...BEAMS, neutronBeam: 0, fieldLineLength: 9, fieldLineFeet: 3, fieldLineCount: 8, fieldLineColor: '#86a8e8' })
     meanwhile(() => { to({ neutronBeam: BEAMS.neutronBeam, fieldLines: 1.3, bloom: 2, bloomThreshold: 0.4 }, 0.4) })
   })

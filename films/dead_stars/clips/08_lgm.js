@@ -1,5 +1,5 @@
 // О чём стучат мёртвые звёзды, clip 8 of films/dead_stars/dead_stars.json: how the first one was found. Cambridge's field of
-// wires in 1967, then the pen's record of it: CP 1919, a pulse every 1.337 s, in real time (the knocks are heard).
+// wires in 1967, then the pen's record of it: CP 1919, a pulse every 1.337 s, in real time.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/dead_stars/clips/08_lgm.js out.jpg -
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, input, speak */
 const LINES = {
@@ -64,8 +64,7 @@ film({
 })
 const beats = []
 for (let s = FIRST; s < END - 0.1; s += PERIOD) beats.push(s)
-beats.forEach((second, i) => at(second, () => { mark('beat:' + (i + 1)) }))
-// The pulsar in the sky, seen by nobody: a point that shows where the knocks come from
+// The pulsar in the sky, seen by nobody: a point that shows where the beats come from
 draw({ kind: 'circle', center: [0.62, 0.285], radius: 0.0035, color: RADIO, fill: RADIO, fillOpacity: 1, width: 0.0005, glow: 0.05, opacity: 'on', fade: 0,
   values: { on: s => 0.25 + 0.75 * Math.max(0, ...beats.map(b => s < b ? 0 : Math.exp(-(s - b) / 0.16))) } }, PAPER + 0.3)
 
