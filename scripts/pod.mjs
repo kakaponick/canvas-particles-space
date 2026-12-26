@@ -567,7 +567,8 @@ async function run (words) {
   const session = process.env.CLAUDE_CODE_SESSION_ID
   const pooled = name === undefined ? standing().some(one => isShared(one.name)) : isShared(name)
   const jobFor = () => {
-    const id = `${checkout.replace(/^canvas-particles-space-?/, '') || 'main'}-${Date.now().toString(36).slice(-6)}`
+    // The process too: a landing starts its checks in one millisecond, and two jobs of one name push one ref
+    const id = `${checkout.replace(/^canvas-particles-space-?/, '') || 'main'}-${Date.now().toString(36).slice(-6)}${process.pid.toString(36)}`
     // Beside another command of its checkout it has a folder of its own there; where this machine does not know of the other,
     // pod_run.sh finds the folder taken
     const beside = place && [...place.told.running.map(one => one.job), ...place.coming].some(one => one?.folder === checkout)
