@@ -52,7 +52,7 @@ export { describeSettings, DESCRIBE_FIELDS } from ${source('lib/describe_setting
 export { FLOW_KEYS } from ${source('lib/flows.ts')}
 export { TITLE_FONTS } from ${source('lib/title_sprite.ts')}
 export { TITLE_DRAWN_KEYS } from ${source('lib/title_life.ts')}
-export { planFilm, applyTracks, trackValue, filmPictures, CALM_LIGHT_KEYS, CALM_REFUSED_KEYS, MAX_DURATION, FILM_SIZES, CAPTION_PLACES, SCENE_READINGS, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED } from ${source('lib/film.ts')}
+export { planFilm, applyTracks, trackValue, filmPictures, CALM_LIGHT_KEYS, CALM_REFUSED_KEYS, MAX_DURATION, FILM_SIZES, CAPTION_PLACES, SCENE_READINGS, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED, GLOBE_REFUSED } from ${source('lib/film.ts')}
 export { PLATFORMS, PLATFORM_NAMES, freeMiddle } from ${source('lib/platform_zones.ts')}
 export { writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE } from ${source('lib/film_script.ts')}
 export { planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS } from ${source('lib/reel.ts')}
@@ -97,7 +97,7 @@ const {
   CURSOR_SETTING_KEYS,
   SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS, SETTING_KEYS, FILMED_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings,
   TITLE_FONTS, TITLE_DRAWN_KEYS, planFilm, FILM_SIZES, CAPTION_PLACES, SCENE_READINGS, CALM_REFUSED_KEYS,
-  CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED,
+  CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED, GLOBE_REFUSED,
   useParticleStore, BUILT_IN_PRESETS, DEFAULT_PRESET, NATURE_PRESET, SCHWARZSCHILD_PRESET, KERR_PRESET, writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE,
   planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS,
   trackValue, CALM_LIGHT_KEYS, MAX_DURATION, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, PLATFORMS, PLATFORM_NAMES,
@@ -908,15 +908,15 @@ const SHAPE_VALUES = {
   center: { hole: ['own', 0] }, radius: 'own', radiusY: 2, arc: [0, 'own'], size: [0.2, 0.1], round: 0.01,
   box: [0.1, 0.1, 0.3, 0.3], x: [0, 1], y: [0, 1], series: [{ points: [[0, 0], [1, 1]], color: '#ff0000' }], xLabel: 'r / r_{s}', yLabel: 'y',
   labelSize: 0.02, plate: 0.5, upTo: 'seconds', marker: 'own', src: 'data:image/png;base64,AAAA',
-  face: [20, 'own'], light: [-0.4, 'own'], night: 0.1, lights: 'data:image/png;base64,AAAA', haze: 'own', parallax: 25, seen: [0, 1, 'own'], least: 0.002,
+  face: [20, 'own'], light: [-0.4, 'own'], night: 0.1, lights: 'data:image/png;base64,AAAA', near: { src: 'data:image/png;base64,AAAA', box: [-20, -10, 70, 75] }, air: 'own', ozone: 'own', exposure: 'own', contrast: 1.3, clear: 0.5, parallax: 25, seen: [0, 1, 'own'], least: 0.002,
   shape: 'cube', middle: [3, -1, 1], reach: 0.4, spin: [0, 10, 20], pace: 1, pieces: 4, lens: 0.5, redshift: 1,
   grid: [4, 2], frame: 'own'
 }
 const shapeFilm = (graphic, more = {}) => ({ duration: 4, settings: { companionSize: 0.5, gridSheet: 0.01 }, graphics: [graphic], ...more })
 for (const kind of GRAPHIC_KINDS) {
   // A plot stands in its own axes, with no place a size is measured at, so it takes no "seen"; a body takes
-  // none of a stroke's keys
-  const keys = [...GRAPHIC_COMMON.filter(key => key !== 'kind' && !(kind === 'plot' && key === 'seen') && !(kind === 'body' && BODY_REFUSED.includes(key))), ...(GRAPHIC_KEYS[kind] ?? [])]
+  // none of a stroke's keys, a globe no glow or colour
+  const keys = [...GRAPHIC_COMMON.filter(key => key !== 'kind' && !(kind === 'plot' && key === 'seen') && !(kind === 'body' && BODY_REFUSED.includes(key)) && !(kind === 'globe' && GLOBE_REFUSED.includes(key))), ...(GRAPHIC_KEYS[kind] ?? [])]
   const missing = keys.filter(key => !(key in SHAPE_VALUES))
   if (missing.length > 0) {
     problem(`the audit has no value for the shape key ${missing.join(', ')} of "${kind}": add one to SHAPE_VALUES`)

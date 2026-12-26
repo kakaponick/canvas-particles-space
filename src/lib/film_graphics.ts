@@ -470,8 +470,8 @@ export function drawGraphics (
       const center = at(graphic.center)
       const picture = images.get(graphic.src)
       if (center && picture) {
-        // The glow, the canvas's shadow, lies round the ball as a halo of its air
-        drawGlobe(ctx, picture, images.get(graphic.lights) ?? null, {
+        const near = graphic.near ? images.get(graphic.near.src) : undefined
+        drawGlobe(ctx, picture, images.get(graphic.lights) ?? null, near && graphic.near ? { picture: near, box: graphic.near.box } : null, {
           x: center.x,
           y: center.y,
           // The camera's zoom carries a globe at a black hole; one on the frame grows by the viewer's zoom itself
@@ -482,8 +482,11 @@ export function drawGraphics (
           lightX: read(graphic.light[0]),
           lightY: read(graphic.light[1]),
           night: read(graphic.night),
-          haze: read(graphic.haze),
-          hazeColor: [1, 3, 5].map(start => parseInt(graphic.color.slice(start, start + 2), 16) / 255) as [number, number, number],
+          air: read(graphic.air),
+          ozone: read(graphic.ozone),
+          exposure: read(graphic.exposure),
+          contrast: read(graphic.contrast),
+          clear: read(graphic.clear),
           // A drag to the right carries the surface to the right: the camera swings the other way
           swingX: (viewer?.tilt.x ?? 0) * graphic.parallax - (viewer?.look.yaw ?? 0),
           swingY: (viewer?.tilt.y ?? 0) * graphic.parallax + (viewer?.look.pitch ?? 0)

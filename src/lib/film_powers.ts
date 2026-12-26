@@ -14,6 +14,7 @@
 import { SLIDERS, asNumber, clamp, fail, unknownKey, type Patch } from './agent_values'
 import { FLOW_KEYS } from './flows'
 import { note, type PlanNote } from './plan_notes'
+import { EARTH_KM } from './units'
 
 const POWERS_KEYS = ['keys', 'at', 'bodies', 'ruler', 'flows']
 export const POWERS_BODIES = ['plasma', 'web', 'galaxies', 'milkyWay', 'neighbours', 'stars', 'sun', 'earth', 'man', 'cell', 'atom'] as const
@@ -43,7 +44,7 @@ const BODY_NAMES: Record<PowersBody, string> = {
 const MPC = 3.086e22
 const LY = 9.461e15
 const SUN = 6.957e8
-const EARTH = 6.371e6
+const EARTH = EARTH_KM * 1000
 const MAN = 0.85
 const CELL = 3.9e-6
 const BOHR = 5.29e-11
@@ -596,7 +597,7 @@ export function planPowers (source: PowersSource, film: PowersFilm): PowersParts
   }
   if (bodies.has('earth')) {
     shape('earth', EARTH, 0.002, 0.9, {
-      kind: 'globe', src: 'films/pictures/earth_map.jpg', center: middle, width: 2 * EARTH, face: [-3.4, 43], turn: 4.4, light: [-0.45, 0.3], night: 0.05, parallax: 25
+      kind: 'globe', src: 'films/pictures/earth_map.jpg', center: middle, width: 2 * EARTH, face: [-3.4, 43], turn: 4.4, light: [-0.45, 0.3], night: 0.01, air: 1, exposure: 0.55, contrast: 1.2, clear: 0.9, parallax: 25
     })
   }
   if (bodies.has('man')) {

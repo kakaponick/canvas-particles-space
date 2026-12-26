@@ -2,6 +2,11 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on what a film shows and says: its looks, words, bodies, narration and the operator's notes, newest first.
 
+### An Earth with a painted rim, sent back by the operator (2026-12-26)
+- Missing: the globe's air (`src/lib/air_light.ts`) on the scene's own planet, whose Air is still a tint of its rim toward one
+  colour (`composite_planet.ts`); and a globe seen in perspective from a height, as from the space station.
+- Where: `u_planet_air` in `src/lib/composite_planet.ts`; `src/lib/film_globe.ts`.
+
 ### Gas of wide dim particles turns green and dark (2026-12-26)
 - Missing: a light target that keeps a disc fainter than a hundredth of what already lies under it (R11F_G11F_B10F rounds it off, blue
   first), and a particle whose disc fades to its edge. Meanwhile gas in a `points:` file is smooth by places laid evenly

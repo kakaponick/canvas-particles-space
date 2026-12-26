@@ -116,7 +116,8 @@ Real black holes:
 - `it_wakes.json`: a vertical short read as subtitles, Sagittarius A* asleep and awake: a disc of the field in orbit
   (`HOLE`; clips 1, 5, 11), a hot spot circling in it (1, 11: one narrow arm of a traced flow, `flowTrace`, turned by
   `flowArmTurn`, brightest where its gas flies toward us), a flash's front crossing the Galaxy (`galaxyFront`, 2, 10), the
-  Milky Way as the Earth's sky (3, 8; knobs/galaxy.md), a globe's cities by night (`lights`, 8, 9), the `Light Echo` preset
+  Milky Way as the Earth's sky (3, 8; knobs/galaxy.md), a globe's cities by night (`lights`, 8), its air by day and at
+  sunset (`air`, 3, 8, 9), the ozone thinning out of it (`ozone`, 9), the `Light Echo` preset
   in one colour (4), gas standing in space, a file of places a script makes (`gas.py`): the Magellanic Stream, frayed, with
   a soft cone of light laid over it as a picture (6), and two bubbles, thin shells `shapeSize` blows up (7); the Large
   Cloud riding the second hole into the disc (10).

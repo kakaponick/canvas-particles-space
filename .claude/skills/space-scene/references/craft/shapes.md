@@ -64,10 +64,16 @@
   from Apollo 17 (NASA), its disc 0.78 of the half side; `films/pictures/sun.png`, the Sun in white light
   from SDO (NASA, 28.11.2026), its disc the whole picture; `films/infographic_style/observatory.png`, a
   generated observatory; `films/graphics/ring.png`, a framed picture of the photon ring;
-  `films/pictures/probe.png`, a space probe that turns (craft/props.md). A `globe` wraps
-  `films/pictures/earth_map.jpg`, its `lights` `films/it_wakes/earth_night.jpg`. Use one before
+  `films/pictures/probe.png`, a space probe that turns (craft/props.md). Use one of these before
   drawing a body as a shaded circle, which reads as a sticker. Say in a caption what a picture is when it is
   not the scene's own: a diagram, an observation, a simulation.
+- **The Earth as a `globe`**: `src` `films/pictures/earth_map.jpg`, one real day with its clouds; `lights`
+  `films/it_wakes/earth_night.jpg`; `air: 1`, with the guide's `exposure`, `contrast` and `clear`. Facing Europe, the Near
+  East or Africa north of 8 degrees south and over 2600 pixels wide in the render, where that map runs out, it takes
+  `near`: `films/pictures/earth_near.jpg`, `box` [-21, -8, 70, 75]. `films/pictures/earth_map.py` draws both anew from the
+  day it is given, for every film that wraps them. Its air is shown by the globe's own keys, never by shapes over it: more
+  of it by a larger `width`, brighter by `exposure`; the blue of its edge at a low sun is the ozone's and fades as `ozone`
+  falls (`films/it_wakes/clips/09_air.js`).
 - A body that is not a black hole (a planet, a star seen as a disc) is a picture over the hole: an image
   centred at `{ hole: [0, 0] }` with `lensingEnabled` and `ringEnabled` false, while the hole under it still
   pulls the particles; its size and what else to turn off: craft/recipes.md, "A body over a hole".

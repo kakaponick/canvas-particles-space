@@ -85,68 +85,75 @@ const STARS = {
 const START = 0.2
 const END = START + long('air') + 0.7
 const HIT = START + heard('air', 'озоновому', 0.62)
-const OZONE = '#7ff0c8'
+// The blue the ozone gives the edge of the Earth at sunset, for its name
+const OZONE = '#8fc0ff'
 // Beside the lit Earth the sky is black, with its few brightest stars, as every photograph from orbit has it
 film({ size: 'vertical', fps: 60, seed: 4, platforms: 'all', warmup: 0, settings: { ...SKY, galaxy: 0, starsBrightness: 1.3, starDensity: 0.1, gradeContrast: 1 } })
-// The Earth's edge: a ball 3.4 short sides wide whose top stands at 0.6 of the frame's height; heights over it in
-// short sides, the air drawn some ten times as thick as it is
-const R = 1.7
-const TOP = 0.6
+// The Earth's edge as the space station's crew photographs it. First the day, the air a thin line: a ball R short sides in
+// radius whose top stands at TOP of the frame's height. Then the station flies on into the sunset, 30 degrees south over the
+// empty Sahara, and the lens closes in on the air. Nothing is thicker than it is: a kilometre is R / 6371
+const FLIES = HIT - 1.5
+const ease = (s, from, seconds) => { const x = Math.min(1, Math.max(0, (s - from) / seconds)); return x * x * (3 - 2 * x) }
+const flown = s => ease(s, FLIES, 1.7)
+const R = s => 1.7 * (20 / 1.7) ** flown(s)
+const TOP = s => 0.6 - 0.04 * flown(s)
 const HIGH = 1920 / 1080
-const middle = [0.5, TOP + R / HIGH]
-const AIR = 0.2
-const over = (x, height) => TOP + (R - Math.sqrt((R + height) ** 2 - (x - 0.5) ** 2)) / HIGH
-// The air, thinning upward by its own scale height: each layer a whole number of steps wide, so one ends just where
-// another begins and they lie as one light
-const LAYERS = 60
-const OVER = 6
-const hex = i => '#' + [63 + 80 * Math.exp(-i / 12), 134 + 62 * Math.exp(-i / 12), 250].map(c => Math.round(c).toString(16).padStart(2, '0')).join('')
-for (let i = LAYERS - 1; i >= -OVER; i--) {
-  const height = AIR * i / LAYERS
-  draw({ kind: 'circle', center: middle, radius: R + height, arc: [55, 125], color: hex(Math.max(i, 0)), width: OVER * AIR / LAYERS, opacity: 0.15 * Math.exp(-Math.max(i, 0) / 16), fade: 0 }, END)
+const blend = (s, from, to) => from + (to - from) * flown(s)
+// The Sun goes down evenly, by its angle from the camera's line: from 44 degrees, high on the right, to 158, a degree under the
+// edge of the Earth. A globe's `light` tells the angle by its sine, counted on past 1 behind the ball. As the camera comes down to
+// the ground it sees it through more air, and the print takes more of its blue off: else the sand turns lilac
+const sun = s => {
+  const angle = blend(s, 43.8, 157.7) * Math.PI / 180
+  const turn = blend(s, 37.4, -1.8) * Math.PI / 180
+  const reach = angle < Math.PI / 2 ? Math.sin(angle) : 2 - Math.sin(angle)
+  return [reach * Math.cos(turn), reach * Math.sin(turn)]
 }
-// Evening on the Earth of today: the sun stands to the west, and past the dusk the cities are lit
-// There from the first frame, as the air is: with any fade they are not in it, and the cut blinks black
-draw({ kind: 'globe', src: 'films/pictures/earth_map.jpg', lights: 'films/it_wakes/earth_night.jpg', center: middle, width: 2 * R, face: [-24, 'east'], light: [-0.85, 0.12], night: 0.03, haze: 0.8, color: '#7fb8ff', fade: 0, values: { east: s => 20 + 0.8 * s } }, END)
-// The ozone, a soft shell in the air: it holds until the word, then thins, and in some places nearly goes
-const thins = (s, start, left) => s < start ? 1 : Math.max(left, 1 - (1 - left) * (s - start) / 1.6)
-for (let i = 0; i < 20; i++) {
-  const width = 0.066 * (1 - i / 20)
-  draw({ kind: 'circle', center: middle, radius: R + 0.062, arc: [55, 125], color: OZONE, width, opacity: 'o', fade: 0, values: { o: s => 0.045 * thins(s, HIT + 0.2, 0.12) } }, END)
-}
-// The X-rays come from the Galaxy's middle, all one way: thin, many, each ending where the air takes it, in a
-// flash that fades
+// The frame's height at which a place `km` over the ground stands, x across
+const over = (s, x, km) => TOP(s) + (R(s) - Math.sqrt((R(s) * (1 + km / 6371)) ** 2 - (x - 0.5) ** 2)) / HIGH
+// The air is the engine's own law (src/lib/air_light.ts). The blue of its edge at sunset is the ozone's, which takes the orange out
+// of the light on its long way in: as the ozone goes, from the word on, the blue goes with it
+draw({ kind: 'globe', src: 'films/pictures/earth_map.jpg', near: { src: 'films/pictures/earth_near.jpg', box: [-21, -8, 70, 75] }, center: [0.5, 'y'], width: 'w',
+  face: ['north', 'east'], light: ['sunX', 'sunY'], night: 0, air: 1, ozone: 'ozone', exposure: 'stops', contrast: 'print', clear: 'dehaze', fade: 0,
+  values: {
+    y: s => TOP(s) + R(s) / HIGH, w: s => 2 * R(s), north: s => blend(s, -35, -66) - 0.4 * s, east: s => 19 - 0.5 * s, sunX: s => sun(s)[0], sunY: s => sun(s)[1],
+    stops: s => blend(s, 0.55, 1.5), print: s => blend(s, 1.2, 1.15), dehaze: s => 1 + 0.6 * Math.min(1, 4 * flown(s)), ozone: s => 1 - 0.65 * ease(s, HIT + 0.5, 1.8)
+  } }, END)
+// The X-rays come from the Galaxy's middle, all one way: thin, many, each ending where the air takes it, 30 to 80
+// kilometres up, in a flash that fades
 const RAYS = 420
 const LEAN = 0.16
 for (let i = 0; i < RAYS; i++) {
   const x = -0.05 + 1.1 * random()
+  const km = 30 + 50 * random()
   const born = -1.4 + (END + 1.2) * i / RAYS
-  const stop = over(x, AIR * (0.5 + 0.45 * random()))
   const speed = 0.8 + 0.5 * random()
-  const lands = born + (stop + 0.1) / speed
-  if (lands < 0.05 || born > END - 0.1) continue
-  // None runs through the words, which stand over the middle from HIT on
-  if (lands > HIT - 0.2 && x + LEAN * (stop - 0.142) * HIGH > 0.24 && x + LEAN * (stop - 0.142) * HIGH < 0.76 && born + 0.05 / speed > HIT - 0.6) continue
-  const from = Math.max(0, born)
   const light = 0.35 + 0.6 * random()
-  const y = s => Math.min(stop, -0.1 + speed * (s + from - born))
-  const xAt = height => x + LEAN * (stop - height) * HIGH
-  const tail = (s, length) => Math.min(stop - 0.0005, y(s) - length)
+  const stop = s => over(s, x, km)
+  const head = s => -0.1 + speed * (s - born)
+  let lands = born
+  while (head(lands) < stop(lands)) lands += 1 / 240
+  if (lands < 0.05 || born > END - 0.1) continue
+  const xAt = (s, height) => x + LEAN * (stop(s) - height) * HIGH
+  // None runs through the words over the layer, which stand over the middle from HIT on
+  if (lands > HIT - 0.2 && xAt(lands, 0.46) > 0.2 && xAt(lands, 0.46) < 0.8) continue
+  const from = Math.max(0, born)
   at(from, () => {
     for (const length of [0.07, 0.058, 0.046, 0.034, 0.022, 0.01]) {
+      const y = s => Math.min(stop(s), head(s))
+      const tail = s => Math.min(stop(s) - 0.0005, y(s) - length)
       draw({ kind: 'line', points: [['a', 'b'], ['c', 'd']], color: '#cfe9ff', width: 0.0018, opacity: +(0.32 * light).toFixed(3), fade: 0.01,
-        values: { a: s => xAt(tail(s, length)), b: s => tail(s, length), c: s => xAt(y(s)), d: y } }, Math.min(lands + 0.05, END) - from)
+        values: { a: s => xAt(s + from, tail(s + from)), b: s => tail(s + from), c: s => xAt(s + from, y(s + from)), d: s => y(s + from) } }, Math.min(lands + 0.05, END) - from)
     }
   })
   if (lands < END - 0.1) {
     at(lands, () => {
-      draw({ kind: 'circle', center: [x, stop], radius: 'r', color: XRAY, fill: '#e8f6ff', width: 0.001, glow: 'g', opacity: 'o', fade: 0.01,
-        values: { r: s => 0.0035 * Math.max(0.05, 1 - s / 0.6), g: s => 0.05 * Math.max(0.05, 1 - s / 0.6), o: s => Math.min(1, light * 1.6 * Math.max(0, 1 - s / 0.6)) } }, Math.min(0.6, END - lands))
+      draw({ kind: 'circle', center: [x, 'y'], radius: 'r', color: XRAY, fill: '#e8f6ff', width: 0.001, glow: 'g', opacity: 'o', fade: 0.01,
+        values: { y: s => stop(s + lands), r: s => 0.0035 * Math.max(0.05, 1 - s / 0.6), g: s => 0.05 * Math.max(0.05, 1 - s / 0.6), o: s => Math.min(1, light * 1.6 * Math.max(0, 1 - s / 0.6)) } }, Math.min(0.6, END - lands))
     })
   }
 }
 shot('the air', () => {
-  at(HIT - 0.2, () => { fact('*{озоновый слой}', END - now() - 0.1, { accent: OZONE, plate: 'auto', at: [0.5, 0.142] }) })
+  at(HIT - 0.2, () => { fact('*{озоновый слой}', END - now() - 0.1, { accent: OZONE, plate: 'auto', at: [0.5, 0.462] }) })
   wait(START)
   say('air')
   until(END)

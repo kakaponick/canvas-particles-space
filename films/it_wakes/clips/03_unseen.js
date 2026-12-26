@@ -106,7 +106,7 @@ const glint = s => Math.min(1, 0.05 + 0.95 * Math.max(0, (s - 0.6) / (PEAK - 0.6
 halo(['mx', 'my'], XRAY, 0.75, glint, END, { mx: s => middle(s)[0], my: s => middle(s)[1] })
 // The Earth under it, morning over Africa, the last of the night in the west
 // There from the first frame: with any fade it is not in it, and the cut blinks
-draw({ kind: 'globe', src: 'films/pictures/earth_map.jpg', center: [0.5, 'y'], width: 2.3, face: [-18, 'east'], light: [0.72, 0.25], night: 0.03, haze: 0.8, color: '#7fb8ff', glow: 0.02, fade: 0,
+draw({ kind: 'globe', src: 'films/pictures/earth_map.jpg', near: { src: 'films/pictures/earth_near.jpg', box: [-21, -8, 70, 75] }, center: [0.5, 'y'], width: 2.3, face: [-18, 'east'], light: [0.72, 0.25], night: 0.01, air: 1, exposure: 0.55, contrast: 1.2, clear: 0.9, fade: 0,
   values: { y: s => 1.16 - 0.03 * s / END, east: s => 20 + 5 * s / END } }, END)
 
 shot('a glint in X-rays', () => {

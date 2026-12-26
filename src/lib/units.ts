@@ -362,6 +362,8 @@ export const PULSAR_RS_KM = 1.4 * 2.95325
 // A megaparsec in km, a billion Julian years in seconds
 const MEGAPARSEC_KM = 3.0857e19
 const BILLION_YEARS_S = 3.15576e16
+// The Earth's radius, its mean, in km
+export const EARTH_KM = 6371
 // The Hubble time, 1 / H0, in billions of years
 export const HUBBLE_GYR = MEGAPARSEC_KM / HUBBLE_KM_S_MPC / BILLION_YEARS_S
 // What a galaxy is measured in: the kiloparsecs a speed of 1 km/s goes in a million years, and those in a thousand light years

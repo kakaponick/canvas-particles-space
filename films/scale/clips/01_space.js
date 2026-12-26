@@ -3,7 +3,7 @@
 // back from there to the Big Bang. The journey is the film's "powers" (src/lib/film_powers.ts): its keys are the
 // log of the frame's height in metres, and it draws on the way every body it knows at its true size, the
 // ruler (the lensed grid in powers of ten, with the counter and the bar of one cell), the background stars,
-// the Earth (NASA's Blue Marble on a globe), the Sun (SDO's photograph), a man, a red blood cell, the atom
+// the Earth (a day of NASA's satellite pictures on a globe), the Sun (SDO's photograph), a man, a red blood cell, the atom
 // with its electron's cloud, the Sun's real neighbours, the Milky Way of three flows on circular orbits at its
 // flat rotation curve (the hole carried to its centre), the real galaxies of two catalogues in eleven levels,
 // the cosmic web round them and the young universe's plasma past the wall of the microwave background.
@@ -364,9 +364,9 @@ noted('Первая признанная чёрная дыра, 1972 год.\nВ
 
 // --- The Earth and the Sun ----------------------------------------------------------------------------------
 
-// The Earth is powers' globe in NASA's Blue Marble; the Sun its SDO photograph of a day in November 2026
+// The Earth is powers' globe in a day of VIIRS pictures; the Sun its SDO photograph of a day in November 2026
 named('Земля\n12 742 км', 66, 70.5)
-credit('карта NASA Blue Marble', 66, 70.5)
+credit('снимки NASA, спутники Suomi NPP и NOAA-20', 66, 70.5)
 body(MOON, { color: WHITE, dash: [0.006, 0.006], width: 0.0014, peak: 0.8 }, 0.85, 0.004)
 tag('орбита Луны', 72.5, 76.5, edge(MOON, 42), 42, WHITE, t => share(SUN, t) - share(MOON, t) + 0.04)
 named('Солнце\n1,39 млн км', 72, 76.3)

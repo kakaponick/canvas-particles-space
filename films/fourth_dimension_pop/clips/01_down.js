@@ -53,7 +53,7 @@ const LEAVE = 0.5
 const leave = () => { to({ fade: 1 }, LEAVE) }
 // ---- end of the kit ----
 
-// The Earth is a globe wrapped in NASA's Blue Marble with its clouds (films/pictures/earth_map.jpg),
+// The Earth is a globe wrapped in a day of NASA's satellite pictures, clouds and all (films/pictures/earth_map.jpg),
 // centred on the hole, 2.04 radii wide, so its limb stands 1.02 radii out (the ball rests on it, the falls and
 // the downs end at it). It faces Africa, as Apollo 17's photograph did, turned so Tokyo lies just over the
 // limb along its arrow at 40 degrees and Buenos Aires along the other at 220: the two cities are 165 degrees

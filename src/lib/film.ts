@@ -245,14 +245,20 @@ export interface FilmGraphic {
   frame: FilmNumber
   // A globe: the place of its world that faces the camera, degrees north and east; where its sun stands, in
   // shares of its radius from its middle (x right, y up; 1 out the terminator crosses the middle, 2 is behind
-  // it); the share of light its night side keeps, and the map of the lights that shine there, '' for none; how
-  // much of its edge the air hazes, in the shape's colour;
-  // and the degrees the camera swings round it when the viewer tilts the phone fully (film_globe.ts)
+  // it); the share of light its night side keeps, and the map of the lights that shine there, '' for none; a finer
+  // map of a piece of its world, with its sides in degrees; its air and the ozone in it, multiples of the Earth's
+  // own (air_light.ts); the stops it is
+  // exposed by, the contrast it is printed with and how many times the noon veil the print takes off; and the degrees the camera swings round it when the viewer tilts the phone fully (film_globe.ts)
   face: readonly [FilmNumber, FilmNumber]
   light: readonly [FilmNumber, FilmNumber]
   night: FilmNumber
   lights: string
-  haze: FilmNumber
+  near: { src: string, box: readonly [number, number, number, number] } | null
+  air: FilmNumber
+  ozone: FilmNumber
+  exposure: FilmNumber
+  contrast: FilmNumber
+  clear: FilmNumber
   parallax: number
   // A body: a regular solid in the space round the main hole that falls into it from rest as the shape
   // appears, drawn lit and in depth (film_body.ts): its solid, where its middle starts (x, y as a sheet
@@ -535,19 +541,21 @@ export const GRAPHIC_KEYS: Record<GraphicKind, readonly string[]> = {
   rect: ['center', 'size', 'round'],
   plot: ['box', 'x', 'y', 'points', 'series', 'xLabel', 'yLabel', 'labelSize', 'plate', 'upTo', 'marker'],
   image: ['src', 'center', 'grid', 'frame'],
-  globe: ['src', 'center', 'face', 'turn', 'light', 'night', 'lights', 'haze', 'parallax'],
+  globe: ['src', 'center', 'face', 'turn', 'light', 'night', 'lights', 'near', 'air', 'ozone', 'exposure', 'contrast', 'clear', 'parallax'],
   body: ['shape', 'middle', 'reach', 'spin', 'pace', 'pieces', 'lens', 'redshift']
 }
 // The kinds read from a picture before the first frame
 export const PICTURE_KINDS: readonly GraphicKind[] = ['image', 'globe']
-// The pictures one shape is drawn from: its own, and a globe's of its lights
-export const graphicPictures = (graphic: FilmGraphic) => PICTURE_KINDS.includes(graphic.kind) ? [graphic.src, graphic.lights].filter(src => src !== '') : []
-// A globe's defaults: its sun high on the left, a night that keeps a trace of light, no air at its edge (a
-// tinted rim read as a glow), and the degrees its camera swings round it at the viewer's fullest tilt, of at
+// The pictures one shape is drawn from: its own, a globe's of its lights and its finer one
+export const graphicPictures = (graphic: FilmGraphic) => PICTURE_KINDS.includes(graphic.kind) ? [graphic.src, graphic.lights, graphic.near?.src ?? ''].filter(src => src !== '') : []
+// A globe's defaults: its sun high on the left, a night that keeps a trace of light, no air (its map may be of any
+// world), and the degrees its camera swings round it at the viewer's fullest tilt, of at
 // most MAX_PARALLAX
 const GLOBE_LIGHT = [-0.4, 0.35] as const
 const GLOBE_NIGHT = 0.06
-const GLOBE_HAZE = 0
+const GLOBE_AIR = 0
+// The keys of a shape that mean nothing to a globe: its edge glows by its air
+export const GLOBE_REFUSED = ['glow', 'color']
 const GLOBE_PARALLAX = 20
 // The pieces each side of a body's face triangles is cut into, unless a film says
 const BODY_PIECES = 5
@@ -1245,7 +1253,12 @@ function readGraphics (source: unknown, duration: number, notes: PlanNote[], att
       light: [0, 0],
       night: 0,
       lights: '',
-      haze: 0,
+      near: null,
+      air: 0,
+      ozone: 1,
+      exposure: 0,
+      contrast: 1,
+      clear: 0,
       parallax: 0,
       body: 'cube',
       middle: [0, 0, 0],
@@ -1325,6 +1338,7 @@ function readGraphics (source: unknown, duration: number, notes: PlanNote[], att
       graphic.lens = clamp(entry.lens === undefined ? 1 : asNumber(`${where}.lens`, entry.lens), 0, 1)
       graphic.redshift = clamp(entry.redshift === undefined ? 1 : asNumber(`${where}.redshift`, entry.redshift), 0, 4)
     } else if (kind === 'globe') {
+      for (const key of GLOBE_REFUSED) if (entry[key] !== undefined) fail(`${where}.${key}: a globe takes no ${key}; the light at its edge is its air's ("air": 1 is the Earth's)`)
       if (typeof entry.src !== 'string' || entry.src.trim() === '') fail(`${where}.src takes the globe's map: an equirectangular picture, longitude -180..180 left to right and latitude 90..-90 top to bottom`)
       graphic.src = entry.src.trim()
       graphic.center = place('center')
@@ -1343,7 +1357,20 @@ function readGraphics (source: unknown, duration: number, notes: PlanNote[], att
         if (typeof entry.lights !== 'string' || entry.lights.trim() === '') fail(`${where}.lights takes the map of the globe's lights by night, laid as its src is`)
         graphic.lights = entry.lights.trim()
       }
-      graphic.haze = number('haze', GLOBE_HAZE)
+      if (entry.near !== undefined) {
+        const { src, box } = isObject(entry.near) ? entry.near : { src: undefined, box: undefined }
+        if (typeof src !== 'string' || src.trim() === '' || !Array.isArray(box) || box.length !== 4) {
+          fail(`${where}.near takes { "src": a finer map of a piece of the world, "box": [west, south, east, north] } in degrees`)
+        }
+        const [west, south, east, north] = box.map((side, at) => asNumber(`${where}.near.box[${at}]`, side))
+        if (!(west >= -180 && east <= 180 && west < east && south >= -90 && north <= 90 && south < north)) fail(`${where}.near.box: west to east within -180..180, south to north within -90..90`)
+        graphic.near = { src: src.trim(), box: [west, south, east, north] }
+      }
+      graphic.air = number('air', GLOBE_AIR)
+      graphic.ozone = number('ozone', 1)
+      graphic.exposure = number('exposure', 0)
+      graphic.contrast = number('contrast', 1)
+      graphic.clear = number('clear', 0)
       graphic.parallax = entry.parallax === undefined ? GLOBE_PARALLAX : inRange(`${where}.parallax`, entry.parallax, -MAX_PARALLAX, MAX_PARALLAX, notes)
     } else {
       const box = entry.box
@@ -2332,10 +2359,17 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                                where the sun stands in shares of the radius (default [-0.4, 0.35]; 1 out lights
                                half, 2 lights it from behind), "night" (light its night side keeps, 0.06),
                                "lights": a map laid as src is, of what shines where the sun is down (cities),
-                               "haze" (air tinting its edge in "color", 0 none to 1), "parallax": degrees the camera
-                               swings round it as a viewer tilts a phone fully in the film mode (20, up to
-                               ${MAX_PARALLAX}; a render has no tilt). "glow" is a halo of air round it; face and light
-                               take names, so a values track spins it
+                               "near": { "src", "box": [west, south, east, north] } a finer map of a piece of it, its
+                               sides in degrees, "air": the Earth's air as light goes through it, a multiple of the
+                               real one (0, none; 1 veils the ground toward the edge, draws the thin blue line past it
+                               and reddens a low sun's light), "ozone": the ozone in it (1), seen as the blue of the
+                               edge at a low sun, "exposure": stops (0; an Earth in its air 0.55 by day, 1.5 for its
+                               edge at sunset), "contrast" (1, what the lens saw; 1.2 what a camera prints), "clear":
+                               how many times the noon air's veil the print takes off, white left white (0; 0.9 as
+                               photographs from orbit are printed, up to 1.6 where the ground is seen aslant), "parallax":
+                               degrees the camera swings round it as a viewer tilts a phone fully in the film mode
+                               (20, up to ${MAX_PARALLAX}; a render has no tilt); face and light take names, so a
+                               values track spins it. A globe takes no "glow" or "color"
                              body: a solid in the space round the main hole that falls into it, drawn lit and
                                in depth, seen as the sheet is, by the scene's camera (the sheet must be laid: Sheet above
                                0, or Particles on Sheet on). "shape" one of

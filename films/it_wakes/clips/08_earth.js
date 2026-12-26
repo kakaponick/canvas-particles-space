@@ -106,7 +106,7 @@ const xrays = s => 0.8 * ease(s, LANDS - 0.2, 0.8)
 halo(['mx', 'my'], XRAY, 0.24, xrays, END, there)
 halo([0.2, 0.2], XRAY, 0.24, xrays, END)
 // Lit from where the Sun stands in the frame; past the dusk its cities are lit
-draw({ kind: 'globe', src: 'films/pictures/earth_map.jpg', lights: 'films/it_wakes/earth_night.jpg', center: [0.5, 'y'], width: 0.86, face: [28, 'east'], light: [-0.72, 0.4], night: 0.03, haze: 0.7, color: '#7fb8ff', glow: 0.025, fade: 0.01,
+draw({ kind: 'globe', src: 'films/pictures/earth_map.jpg', near: { src: 'films/pictures/earth_near.jpg', box: [-21, -8, 70, 75] }, lights: 'films/it_wakes/earth_night.jpg', center: [0.5, 'y'], width: 0.86, face: [28, 'east'], light: [-0.72, 0.4], night: 0.01, air: 1, exposure: 0.55, contrast: 1.2, clear: 0.9, fade: 0.01,
   values: { y: s => 1.5 - 1 * ease(s, LANDS - 0.9, 1.7), east: s => 44 - 2.2 * s } }, END)
 shot('what gets through', () => {
   at(LANDS + 0.4, () => {

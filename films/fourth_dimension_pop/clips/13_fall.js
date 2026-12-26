@@ -51,7 +51,7 @@ const LEAVE = 0.5
 const leave = () => { to({ fade: 1 }, LEAVE) }
 // ---- end of the kit ----
 
-// The Earth stands over the hole, the globe of chapter 01 (NASA's Blue Marble with its clouds, facing Africa,
+// The Earth stands over the hole, the globe of chapter 01 (a day of NASA's satellite pictures, facing Africa,
 // lit from the upper left, swung round by a phone's tilt), a little wider than the shadow it covers, with the
 // lens and the ring off and space falling in on it from every side. The camera really goes down into the
 // Earth's well: it starts near, face on to the Earth (the globe as large as a hole of SEEN would be), backs off
@@ -234,7 +234,7 @@ shot('credits', () => {
   wait(1.6)
   caption('Every picture in this film is a real-time particle simulation, directed from code', CREDITS - 3.3, { at: [0.5, 0.875], size: 0.026, font: 'noto', color: INK, plate: 0.4, fade: 0.8 })
   wait(0.8)
-  caption('Earth: NASA Blue Marble', CREDITS - 4.1, { at: [0.5, 0.925], size: 0.024, font: 'noto', color: SOFT, plate: 0.4, fade: 0.8 })
+  caption('Earth: NASA GIBS, VIIRS', CREDITS - 4.1, { at: [0.5, 0.925], size: 0.024, font: 'noto', color: SOFT, plate: 0.4, fade: 0.8 })
   wait(CREDITS - 3.5)
 })
 

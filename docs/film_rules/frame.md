@@ -20,10 +20,16 @@ shapes, the captions. Shapes and captions share one 2D canvas, never the scene's
   surface is (`onSheet`); a place with a `shift` stands at its point on the frame, so a line with one is drawn
   on the frame.
 - **A globe is a shape drawn in 3D** (`film_globe.ts`) on a WebGL 2 canvas of its own, which holds only the piece
-  of the ball on the frame and as far past it as its glow reaches (a near planet is wider than a canvas may be), laid on
-  the shapes' canvas as a picture, so the scene's renderer and texture units never see it. Its canvas, program and
-  textures are made with the first globe and kept for the page's life; its map, and that of its night's `lights`,
-  are read before the first frame as a picture is (`graphicPictures`).
+  of the ball and its air on the frame (a near planet is wider than a canvas may be), laid on
+  the shapes' canvas as a picture, so the scene's renderer and texture units never see it. Its canvas, programs and
+  the air's maps are made with the first globe and kept for the page's life, a world's map as it is first drawn; its map, that of its night's `lights` and the finer
+  one of a piece of it (`near`) are read before the first frame as a picture is (`graphicPictures`).
+- **A globe's edge is lit by its air alone** (`air`; `src/lib/air_light.ts`, whose header gives the law and what it leaves
+  out). Neither the code nor a film draws a rim, a glow or a layer's band over it; how a film shows more of it: the
+  skill's `craft/shapes.md`. A change of the law or of its colours is looked at beside photographs. The space station's,
+  `https://images.nasa.gov/details/<id>`: by day iss064e052447 and iss028e014970, at sunset iss023e057948, at sunrise
+  iss040e008344. The whole Earth's on the day of the map, 3 April 2025, the same clouds and all:
+  `https://epic.gsfc.nasa.gov/?date=2025-04-03`, whose sands, seas and woods the globe's are read against place by place.
 - **A body at the hole is the scene's planet**, not a shape (`planet`, docs/scene/planet.md "A planet in the hole's
   stead"); a globe is for a ball the scene cannot hold, away from the hole or a second one.
 
