@@ -88,7 +88,7 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   category's, a family's, a card's, Changed's and its reset of every category), as "changed" beside the
   preset does. The view goes back by Home, Previous view or a row's own reset, and the Changed card says how
   many stand off in one line under its list.
-- **A setting the scene is still building says so in its row** (`setting_pending.ts`): while the scene loads
+- **A setting the scene is still preparing says so in its row** (`setting_pending.ts`): while the scene loads
   or compiles what a step asked for (`scene_loads_store.ts`), the rows of the step the hand made on a row at
   most 2.5 s before show a turning ring in the mark's place (`[data-pending]`), and a slider's title or
   another row's description says why. A named step (a preset, a reset, a paste) marks no row.

@@ -299,7 +299,7 @@ function HintMenu () {
       label: `Copy ${value}`,
       icon: <Copy />,
       run: done(() => {
-        navigator.clipboard.writeText(value).then(() => sayOverScene('Copied', value), () => sayOverScene('The browser kept the clipboard closed'))
+        navigator.clipboard.writeText(value).then(() => sayOverScene('Copied', value), () => sayOverScene('Not copied: the browser blocks the clipboard'))
       })
     })
   }
@@ -313,8 +313,8 @@ function HintMenu () {
           const detail: { text: string, taken?: boolean } = { text }
           recordAs(`Paste into ${label}`, () => source.dispatchEvent(new CustomEvent('hint-paste', { detail })))
           if (detail.taken) sayOverScene(label, source.dataset.hintValue ?? '')
-          else sayOverScene(`Not a value of ${label}`, text.trim().slice(0, 24))
-        }, () => sayOverScene('The browser kept the clipboard closed'))
+          else sayOverScene(`The clipboard holds no value for ${label}`, text.trim().slice(0, 24))
+        }, () => sayOverScene('Not pasted: the browser blocks the clipboard'))
       })
     })
   }
@@ -347,7 +347,7 @@ function HintMenu () {
         // The item goes as the text comes: the focus moves to the menu first, so it is not lost with it
         menuRef.current?.focus({ preventScroll: true })
         setMore('')
-        explain(explained).then(text => setMore(text || 'Nothing more is written about it.'), () => setMore('The explanation could not be loaded.'))
+        explain(explained).then(text => setMore(text || 'Nothing more is written about it.'), () => setMore('The explanation did not load. Open this menu again to retry.'))
       }
     })
   }

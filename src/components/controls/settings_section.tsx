@@ -140,7 +140,7 @@ export function SettingsRow ({ label, help, children, className, settingKey, shi
           {help}
           {inert !== undefined && <WaitsFor entry={inert} />}
           {shift !== null && resetTo !== '' && `. Default ${resetTo}`}
-          {pending !== undefined && '. The scene is still building what this asked for'}
+          {pending !== undefined && '. The scene is still preparing this'}
         </p>
       )}
     </div>
@@ -342,7 +342,7 @@ function HeadTurn ({ category }: { category: SettingsCategory }) {
 
   const marks = field
     ? { 'data-changed': shift ?? undefined, 'data-head-switch': '', 'data-setting-key': field, 'data-hint': `Turns ${title} on and off`, 'data-hint-label': title, 'data-hint-reset': initial ? 'on' : 'off' }
-    : { 'data-head-turn': '', title: on ? `Take ${title} out of the picture` : `Bring ${title} into the picture` }
+    : { 'data-head-turn': '', title: on ? `Turn off ${title}` : `Turn on ${title}` }
   return (
     <span ref={ref} {...marks} className="flex h-7 shrink-0 items-center gap-1.5">
       {field && <span aria-hidden="true" className="row-pip" />}

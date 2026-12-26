@@ -147,7 +147,7 @@ function NowLoaded () {
   const made = !film || !details ? '' : makers.length > 0 ? `Made by ${makers.join(', ')}` : 'Maker not recorded'
   const factsLine = facts
     ? `${KIND_LABELS[facts.kind]} · ${facts.width}×${facts.height} · ${facts.fps} fps${facts.audio ? ' · sound' : ''}`
-    : status === 'failed' ? 'Did not load: the stage says why' : 'Reading the film…'
+    : status === 'failed' ? 'Did not load: the player says why' : 'Reading the film…'
   const notes = facts?.notes ?? []
   const hasDetails = made !== '' || notes.length > 0
   const open = hasDetails && detailsOf === entry.name
@@ -171,7 +171,7 @@ function NowLoaded () {
                 <span className="block h-2 w-11/12 animate-pulse bg-ink/10 motion-reduce:animate-none" />
                 <span className="block h-2 w-3/5 animate-pulse bg-ink/10 motion-reduce:animate-none" />
               </span>
-              <span className="sr-only">Loading the film's line</span>
+              <span className="sr-only">Loading the film's description</span>
             </>
           )
           : about}
@@ -193,9 +193,9 @@ function NowLoaded () {
             : made && <p>{made}</p>}
           {notes.length > 0 && (
             <>
-              <p className="pt-1 text-micro text-ink-3">Planner notes · {notes.length}</p>
+              <p className="pt-1 text-micro text-ink-3">Notes on the film · {notes.length}</p>
               {/* A long list scrolls in its own box, so the actions under the card stay in reach */}
-              <ul aria-label="Planner notes" tabIndex={0} className="-mr-2 flex max-h-40 list-disc flex-col gap-1 overflow-y-auto pl-4 pr-2 focus-visible:outline focus-visible:outline-1 focus-visible:outline-ink">
+              <ul aria-label="Notes on the film" tabIndex={0} className="-mr-2 flex max-h-40 list-disc flex-col gap-1 overflow-y-auto pl-4 pr-2 focus-visible:outline focus-visible:outline-1 focus-visible:outline-ink">
                 {notes.map((told, index) => <li key={index}>{told.message}</li>)}
               </ul>
             </>
@@ -490,7 +490,7 @@ function LibraryRow ({ film, current, parts }: { film: LibraryFilm, current: str
 }
 
 // The library's search: a film by its title, folder or line, a part by its name. Escape clears it first
-const SEARCH_HINT = 'Finds a film by its title, line or part'
+const SEARCH_HINT = 'Finds a film by title, description or part name'
 function LibrarySearch ({ query, onQuery, found }: { query: string, onQuery: (query: string) => void, found: number }) {
   const hintId = useId()
   return (
@@ -896,7 +896,7 @@ function CopyButton ({ label, done, hint, off, copy, icon }: { label: string, do
             <span className="sr-only">{label}</span>
           </Button>
           <span role="status" className="sr-only">
-            {copied ? done : result === 'failed' ? 'Could not copy: the browser kept the clipboard closed' : ''}
+            {copied ? done : result === 'failed' ? 'Not copied: the browser blocks the clipboard' : ''}
           </span>
         </>
       )}

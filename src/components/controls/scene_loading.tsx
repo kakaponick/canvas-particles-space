@@ -49,7 +49,7 @@ function SceneLoading ({ count }: { count: ProgramsCount | null }) {
         <p className="scene-loading-head">Building the scene</p>
         {/* Three lines from the first, as index.html's, so the ring never moves as one fills */}
         <p className="scene-loading-more">{parts.join(' · ') || ' '}</p>
-        <p className="scene-loading-more">{seconds >= NOTE_AFTER_S ? 'Only on a first visit' : ' '}</p>
+        <p className="scene-loading-more">{seconds >= NOTE_AFTER_S ? 'Faster next time' : ' '}</p>
       </div>
       <p role="status" className="sr-only">{shown ? 'Loading the scene' : 'The scene is ready'}</p>
     </div>

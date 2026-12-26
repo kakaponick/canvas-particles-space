@@ -32,10 +32,10 @@ import { revealSetting, settingIndex, type Found } from './hosts'
 // The families the categories come in (SETTINGS_CATEGORY_RUNS), named for the bar, each with what it holds
 const FAMILIES = ['View', 'Particles', 'Bodies', 'Events', 'Space', 'Sky', 'Image']
 const FAMILY_HOLDS = [
-  'Presets, the playback and the camera',
+  'Presets, playback and the camera',
   'The field of particles, its shape and its light',
-  'The black hole and what stands in its stead or round it',
-  'What plays out on a clock: a supernova, the ringdown, a title',
+  'The black hole, what can replace it and what circles it',
+  'What unfolds in time: a supernova, the ringdown, a title',
   'Curved space drawn: its grids, the light on them and their marks',
   'What lies behind the scene: stars, nebula, the cosmic web, the plasma',
   'The picture as a whole: bloom, grade and the look of film'
@@ -129,7 +129,7 @@ function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (i
         data-menu-item=""
         data-category={id}
         tabIndex={-1}
-        title={turned === null ? category.help : `${category.help}\nSpace switches it ${turned ? 'off' : 'on'}`}
+        title={turned === null ? category.help : `${category.help}\nPress Space to turn it ${turned ? 'off' : 'on'}`}
         aria-keyshortcuts={turned === null ? undefined : 'Space'}
         onClick={() => onOpen(id)}
         // The row is one stop of the arrows: Enter opens its card, Space is its switch's
@@ -161,7 +161,7 @@ function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (i
               tabIndex={-1}
               aria-checked={turned}
               aria-label={`Draw ${title}`}
-              title={turned ? `Take ${title} out of the picture` : `Bring ${title} into the picture`}
+              title={turned ? `Turn off ${title}` : `Turn on ${title}`}
               onClick={() => flipCategory(category)}
               className="group/switch flex h-full w-full items-center justify-end pr-2.5 focus-visible:-outline-offset-2"
             >
@@ -730,8 +730,8 @@ function ChangedButton ({ named }: { named: boolean }) {
       data-changed-button=""
       tabIndex={-1}
       aria-expanded={shown}
-      aria-label={`Changed: ${count} ${count === 1 ? 'setting' : 'settings'} off the defaults`}
-      title="What stands off its default"
+      aria-label={`Changed: ${count} ${count === 1 ? 'setting' : 'settings'} not at the default`}
+      title="Settings that are not at their default"
       onClick={event => toggleCard(CHANGED_CARD, event.currentTarget)}
       className={NAMED_BUTTON}
     >
@@ -814,7 +814,7 @@ function Fullscreen () {
     return () => document.removeEventListener('fullscreenchange', handleChange)
   }, [])
   return (
-    <button type="button" data-roving="" tabIndex={-1} onClick={() => { void toggleFullscreen() }} aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'} title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'} className={TOOL_BUTTON}>
+    <button type="button" data-roving="" tabIndex={-1} onClick={() => { void toggleFullscreen() }} aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'} title={isFullscreen ? 'Exit full screen' : 'Full screen'} className={TOOL_BUTTON}>
       {isFullscreen ? <Minimize aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} /> : <Maximize aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />}
     </button>
   )
@@ -890,7 +890,7 @@ function DeckMenu () {
   const items = groups.map(group => group.filter(entry => !entry.disabled)).filter(group => group.length > 0)
     .flatMap((group, index) => group.map((entry, at): MenuItem => ({ ...entry, rule: index > 0 && at === 0 })))
   return (
-    <PopMenu label="The deck" items={items} className={TOOL_BUTTON} roving>
+    <PopMenu label="Interface" items={items} className={TOOL_BUTTON} roving>
       <Ellipsis aria-hidden="true" className="h-4 w-4" />
     </PopMenu>
   )
@@ -979,7 +979,7 @@ function Bar ({ whole }: { whole: boolean }) {
       <div
         ref={tools}
         role="toolbar"
-        aria-label="The scene and the deck"
+        aria-label="The scene and the interface"
         onFocusCapture={roving.onFocusCapture}
         onKeyDown={roving.onKeyDown}
         className={cn('flex shrink-0 items-stretch divide-x divide-rule-strong', whole && 'border-l border-rule-strong')}

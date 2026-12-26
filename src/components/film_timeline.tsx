@@ -219,7 +219,7 @@ const Lane = memo(function Lane ({ lane, timeline, source, picked }: LaneProps) 
     const time = useFilmStore.getState().time
     const made = addKey(source, lane, time, trackValue(lane.track, time), plan)
     if (made) void apply(source, made.next, { lane: lane.id, index: made.index })
-    else useTimelineStore.getState().setProblem(`${lane.name} already has a key at ${clock(time, true)}`)
+    else useTimelineStore.getState().setProblem(`${lane.name} already has a keyframe at ${clock(time, true)}`)
   }
 
   return (
@@ -231,8 +231,8 @@ const Lane = memo(function Lane ({ lane, timeline, source, picked }: LaneProps) 
           type="button"
           disabled={!lane.editable}
           onClick={add}
-          aria-label={`Add a key to ${lane.name} at the playhead`}
-          title={lane.editable ? 'Add a key at the playhead' : 'The film\'s plan makes this lane itself'}
+          aria-label={`Add a keyframe to ${lane.name} at the playhead`}
+          title={lane.editable ? 'Add a keyframe at the playhead' : 'The film makes this lane by itself: it cannot be edited here'}
           className="flex h-5 w-5 shrink-0 items-center justify-center border border-rule-strong text-ink-2 outline-none hover:border-ink hover:text-ink focus-visible:border-ink disabled:opacity-30"
         >
           <Plus aria-hidden="true" className="h-3 w-3" />
@@ -245,9 +245,9 @@ const Lane = memo(function Lane ({ lane, timeline, source, picked }: LaneProps) 
           <span
             className="absolute inset-y-1 truncate border-x border-ink-3 bg-ink/10 px-1 leading-4 text-ink-2"
             style={{ left: shareOf(times[0], duration), width: `${Math.max((times[times.length - 1] - times[0]) / duration, 0) * 100}%` }}
-            title={`${times.length} keys from ${clock(times[0], true)} to ${clock(times[times.length - 1], true)}: too many to show one by one`}
+            title={`${times.length} keyframes from ${clock(times[0], true)} to ${clock(times[times.length - 1], true)}: too many to show one by one`}
           >
-            {times.length} keys
+            {times.length} keyframes
           </span>
         )}
         {times.length <= MOST_KEYS && times.map((time, index) => {
@@ -262,7 +262,7 @@ const Lane = memo(function Lane ({ lane, timeline, source, picked }: LaneProps) 
               onPointerUp={keyUp}
               onPointerCancel={() => { press.current = null; setHeld(null) }}
               onKeyDown={event => keyKey(event, index)}
-              aria-label={`${lane.name}, key ${index + 1} of ${times.length}: ${valueWords(lane, lane.track.values[index])} at ${clock(shown, true)}`}
+              aria-label={`${lane.name}, keyframe ${index + 1} of ${times.length}: ${valueWords(lane, lane.track.values[index])} at ${clock(shown, true)}`}
               aria-pressed={isPicked}
               title={`${valueWords(lane, lane.track.values[index])} · ${clock(shown, true)}${index > 0 ? ` · ${lane.track.eases[index]}` : ''}`}
               className={cn(
@@ -291,7 +291,7 @@ function KeyEditor ({ lane, index, timeline, source }: { lane: TimelineLane, ind
   const onEnter = (event: ReactKeyboardEvent<HTMLInputElement>) => { if (event.key === 'Enter') event.currentTarget.blur() }
   const fresh = `${lane.id}:${index}:${lane.track.times[index]}:${value}`
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label={`${lane.name}, key ${index + 1}`}>
+    <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label={`${lane.name}, keyframe ${index + 1}`}>
       <span className="truncate text-ink">{lane.name}</span>
       <label className="flex items-center gap-1 text-ink-3">
         at
@@ -364,7 +364,7 @@ function KeyEditor ({ lane, index, timeline, source }: { lane: TimelineLane, ind
           {EASES.map(ease => <option key={ease} value={ease} className="bg-surface">{ease}</option>)}
         </select>
       )}
-      <Button variant="outline" size="icon" aria-label="Delete the key" title="Delete the key (Delete)" onClick={() => { void apply(source, removeKey(source, lane.id, index), null) }} className="h-6 w-6 rounded-sm">
+      <Button variant="outline" size="icon" aria-label="Delete the keyframe" title="Delete the keyframe (Delete)" onClick={() => { void apply(source, removeKey(source, lane.id, index), null) }} className="h-6 w-6 rounded-sm">
         <Trash2 aria-hidden="true" className="h-3 w-3" />
       </Button>
     </div>
@@ -381,8 +381,8 @@ function AddLane ({ timeline, source }: { timeline: Timeline, source: Patch }) {
     <>
       <input
         list="film-timeline-keys"
-        placeholder="Add a lane: a setting"
-        aria-label="Add a lane for a setting, by its key"
+        placeholder="Add a lane: pick a setting"
+        aria-label="Add a lane: pick a setting"
         onFocus={() => setListing(true)}
         onBlur={() => setListing(false)}
         onChange={(event) => {
@@ -451,13 +451,13 @@ function FilmTimeline () {
             <AddLane timeline={timeline} source={source} />
             {lane && key !== null
               ? <KeyEditor lane={lane} index={key} timeline={timeline} source={source} />
-              : <span className="truncate text-ink-3">Pick a key to change it; drag it to another second</span>}
+              : <span className="truncate text-ink-3">Pick a keyframe to change it, or drag it to another second</span>}
           </>
         )}
         {reading && (
           <span className="flex items-center gap-1.5 text-ink-2">
             <Spinner className="h-3 w-3" />
-            <span role="status">Reading the change…</span>
+            <span role="status">Applying your change…</span>
           </span>
         )}
         {problem && <p role="alert" className="basis-full truncate text-danger" title={problem}>{problem}</p>}

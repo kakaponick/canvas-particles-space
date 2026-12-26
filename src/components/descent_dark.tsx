@@ -26,17 +26,17 @@ const WORDS: Record<Exclude<DescentSight, 'sky'>, Words> = {
   hovers: {
     why: 'Nothing can hover this deep',
     more: 'No light reaches a camera held here, so the frame is black.',
-    ways: [{ label: 'Fall freely instead', run: () => rescueDescent(true) }, { label: 'Rise to where it can', run: () => rescueDescent(false) }, LEAVE]
+    ways: [{ label: 'Free fall instead', run: () => rescueDescent(true) }, { label: 'Rise to where it can hover', run: () => rescueDescent(false) }, LEAVE]
   },
   inner: {
-    why: 'The view ends above this',
-    more: 'Past the second horizon of a spinning hole nothing is drawn.',
-    ways: [{ label: 'Rise to where it ends', run: () => rescueDescent(false) }, LEAVE]
+    why: 'Nothing is drawn this deep',
+    more: 'The picture ends at the second horizon of a spinning hole.',
+    ways: [{ label: 'Rise back into view', run: () => rescueDescent(false) }, LEAVE]
   },
   unlit: {
     why: 'Nothing lights the sky',
     more: 'A descent shows the sky alone, and its stars and clouds are off.',
-    ways: [{ label: 'Light the Nebula', run: lightSky }, LEAVE]
+    ways: [{ label: 'Turn on the Nebula', run: lightSky }, LEAVE]
   },
   dark: {
     why: 'The hole fills the view',

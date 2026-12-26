@@ -520,7 +520,7 @@ function SliderControl ({
         ref={containerRef}
         className="axis h-[1.625rem] touch-pan-y transition-colors duration-100 hover:bg-ink/[0.05] max-md:h-11
           has-[:focus]:bg-ink/[0.07] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ink"
-        title={`${description ?? ''}${defaultText === undefined ? '' : `${description ? '\n' : ''}Default ${defaultText}`}${unitNote === undefined ? '' : `\n${unitNote}`}${pending === undefined ? '' : '\nThe scene is still building what this asked for: the picture shows it once it has'}` || undefined}
+        title={`${description ?? ''}${defaultText === undefined ? '' : `${description ? '\n' : ''}Default ${defaultText}`}${unitNote === undefined ? '' : `\n${unitNote}`}${pending === undefined ? '' : '\nThe scene is still preparing this: the picture shows it once it is ready'}` || undefined}
         onKeyDownCapture={handleKeys}
         // A double click on the row puts it back on its default, as the faders of most tools do; on the number
         // it is the field's own, which a click has opened

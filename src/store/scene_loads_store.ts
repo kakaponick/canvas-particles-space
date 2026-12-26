@@ -1,16 +1,20 @@
 import { create } from 'zustand'
 
-// What the scene has asked for the first time a setting showed it and is still waiting for (particle_canvas.tsx):
-// a planet's map, a magnetosphere's table, the merger's tables, a shape's places, and the
-// programs of a part the driver still compiles. Each by the words the page shows it under (scene_waits.tsx),
-// counted, so two asks of one kind end with the second. Written when an ask starts or ends, never per frame
+// What the scene has asked for the first time a setting showed it and is still waiting for (particle_canvas.tsx).
+// Written when a wait starts or ends, never per frame
 interface SceneLoadsState {
+  // What it loads (a planet's map, a magnetosphere's table, the merger's tables, a shape's places), each by the
+  // words the page shows it under (scene_waits.tsx), counted, so two asks of one kind end with the second
   loads: Record<string, number>
-  // How many parts a wait the page finds by asking still has to come, by its words: said after them
-  parts: Record<string, number>
+  // How many parts of the picture wait for the driver to compile their programs. The page shows no such count
+  // (a part is nothing a viewer knows): it names the setting that asked (setting_pending.ts)
+  preparing: number
 }
 
-export const useSceneLoadsStore = create<SceneLoadsState>()(() => ({ loads: {}, parts: {} }))
+export const useSceneLoadsStore = create<SceneLoadsState>()(() => ({ loads: {}, preparing: 0 }))
+
+/** Whether the scene waits for anything a setting asked for */
+export const sceneWaits = ({ loads, preparing }: SceneLoadsState) => preparing > 0 || Object.keys(loads).length > 0
 
 // Starts a wait under `what`; the function it gives ends it, once however often it is called
 export function startSceneLoad (what: string) {
@@ -26,15 +30,7 @@ export function startSceneLoad (what: string) {
   }
 }
 
-// Holds a wait under `what` while `on` is true: for one the page finds by asking (the programs compiling),
-// with how many of its parts are still to come, where it can count them
-let held: Record<string, (() => void) | undefined> = {}
-export function holdSceneLoad (what: string, on: boolean, parts = 0) {
-  const count = on ? parts : 0
-  if ((useSceneLoadsStore.getState().parts[what] ?? 0) !== count) useSceneLoadsStore.setState(state => ({ parts: { ...state.parts, [what]: count } }))
-  if (on && !held[what]) held[what] = startSceneLoad(what)
-  else if (!on && held[what]) {
-    held[what]!()
-    held = { ...held, [what]: undefined }
-  }
+// How many parts still compile, which the page finds by asking
+export function holdPreparing (parts: number) {
+  if (useSceneLoadsStore.getState().preparing !== parts) useSceneLoadsStore.setState({ preparing: parts })
 }

@@ -30,9 +30,9 @@ const horizonOf = (state: ParticleState) => 0.5 * (1 + Math.sqrt(1 - state.black
 // What the camera is past, in the fewest words
 function placeOf (state: ParticleState, end: number) {
   const { cameraFall: distance, cameraFallFree: free } = state
-  if (distance <= end) return free > 0.5 ? 'Past the view\'s end' : 'Too deep to hover'
+  if (distance <= end) return free > 0.5 ? 'Too deep to be drawn' : 'Too deep to hover'
   if (distance < horizonOf(state)) return 'Inside the horizon'
-  if (hoversLast(state)) return 'As low as it can hover'
+  if (hoversLast(state)) return 'Lowest place to hover'
   if (state.blackHoleSpin <= 0 && distance < 1.05) return 'Just above the horizon'
   if (state.blackHoleSpin <= 0 && distance < PHOTON_SPHERE) return 'Under the photon sphere'
   return 'Above the horizon'
@@ -205,7 +205,7 @@ function DescentPanel () {
       </div>
       <Gauge />
       <div className="flex border-t border-rule-strong">
-        <Press title={plays !== 0 ? 'Stop here (Space)' : atEnd ? 'Go back up by itself (Space)' : falls ? 'Nothing hovers lower: let go, through the horizon and on inside (Space)' : 'Go down by itself (Space)'} keys="Space" onPress={playDescent} className="flex-1 border-r border-rule-strong text-ink">
+        <Press title={plays !== 0 ? 'Stop here (Space)' : atEnd ? 'The camera goes back up by itself (Space)' : falls ? 'Nothing hovers lower: let go, through the horizon and on inside (Space)' : 'The camera goes down by itself (Space)'} keys="Space" onPress={playDescent} className="flex-1 border-r border-rule-strong text-ink">
           {plays !== 0
             ? <Pause aria-hidden="true" className={ICON} strokeWidth={1.75} />
             : atEnd ? <ArrowUp aria-hidden="true" className={ICON} strokeWidth={1.75} /> : <ArrowDown aria-hidden="true" className={ICON} strokeWidth={1.75} />}

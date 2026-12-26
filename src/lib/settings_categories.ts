@@ -48,7 +48,7 @@ export interface CategoryStrength {
 // category, not a group of another's (CLAUDE.md, UX)
 export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = [
   [
-    { id: 'presets', title: 'Presets', icon: BookMarked, help: 'Every setting, saved in this browser' },
+    { id: 'presets', title: 'Presets', icon: BookMarked, help: 'Ready-made scenes and the ones you saved' },
     { id: 'playback', title: 'Playback', icon: Gauge, help: 'Motion, frame rate and graphics', on: state => !state.isPaused, off: 'Paused · Scene Motion is off' },
     { id: 'camera', title: 'Camera', icon: Camera, help: 'Its place round the hole, zoom and pan' }
   ],
@@ -59,8 +59,8 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
   ],
   [
     { id: 'black-hole', title: 'Black Hole', icon: Eclipse, help: 'The hole, its spin, its pull and its place' },
-    { id: 'neutron-star', title: 'Neutron Star', icon: Atom, help: 'A hot, magnetised star in the hole\'s stead', on: state => state.neutronStar > 0 || state.neutronSurface > 0, turn: { key: 'neutronStar', on: 1, also: ['neutronSurface'] } },
-    { id: 'planet', title: 'Planet', icon: Earth, help: 'A mapped world in the hole\'s stead', on: state => state.planet > 0, turn: { key: 'planet', on: 1 } },
+    { id: 'neutron-star', title: 'Neutron Star', icon: Atom, help: 'A hot, magnetised star in place of the hole', on: state => state.neutronStar > 0 || state.neutronSurface > 0, turn: { key: 'neutronStar', on: 1, also: ['neutronSurface'] } },
+    { id: 'planet', title: 'Planet', icon: Earth, help: 'A mapped world in place of the hole', on: state => state.planet > 0, turn: { key: 'planet', on: 1 } },
     { id: 'sun', title: 'Sun', icon: SunDim, help: 'A star seen near: the Sun, or a red giant', on: state => state.sun > 0, turn: { key: 'sun', on: 1 } },
     { id: 'companion', title: 'Second Black Hole', icon: Blend, help: 'A second hole in orbit, and the merger', on: state => state.companionSize > 0, turn: { key: 'companionSize', on: 0.8 } },
     { id: 'photon-ring', title: 'Photon Ring', icon: Torus, help: 'The thin ring of light round the shadow', on: state => state.ringEnabled, turn: 'ringEnabled' },
@@ -113,7 +113,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
   ],
   [
     { id: 'bloom', title: 'Bloom', icon: Sun, help: 'Glow round whatever is bright', on: state => state.bloom > 0, turn: { key: 'bloom', on: 1 } },
-    { id: 'grade', title: 'Grade', icon: Palette, help: 'Light and colour of the whole picture', on: isGraded, off: 'Neutral · move a slider to grade' },
+    { id: 'grade', title: 'Grade', icon: Palette, help: 'Light and color of the whole picture', on: isGraded, off: 'Neutral · move a slider to grade' },
     { id: 'film', title: 'Film Look', icon: Film, help: 'Letterbox, vignette, grain, fringe, noise', on: state => state.letterbox > 0 || state.vignette > 0 || state.filmGrain > 0 || state.lensFringe > 0 || state.photoNoise > 0 || state.photoFringe > 0, turn: { key: 'vignette', on: 0.3, also: ['letterbox', 'filmGrain', 'lensFringe', 'photoNoise', 'photoFringe'] } }
   ]
 ]

@@ -29,7 +29,7 @@ interface TextKind {
   empty: string
 }
 
-const shapeKind = (field: SimulationShapeKey): TextKind => ({ ...SIMULATION_SHAPE_SPECS[field], problemOf: shapeProblem, settle: shapeOrField, empty: 'the field' })
+const shapeKind = (field: SimulationShapeKey): TextKind => ({ ...SIMULATION_SHAPE_SPECS[field], problemOf: shapeProblem, settle: shapeOrField, empty: 'no shape' })
 const wordsKind = (field: SimulationTextKey): TextKind => {
   const { label, hint, maxLength } = SIMULATION_TEXT_SPECS[field]
   return { label, hint, problemOf: text => text.length > maxLength ? `At most ${maxLength} letters` : null, settle: text => text, empty: 'no words' }

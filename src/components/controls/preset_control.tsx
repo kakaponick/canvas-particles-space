@@ -110,7 +110,7 @@ function PresetControl () {
         onSave={savePreset}
         className="ml-6 mt-2 w-[calc(100%-1.5rem)] justify-center"
       />
-      <div role="group" aria-label="Pass the settings on" className="mb-3 ml-6 mt-1 flex gap-1">
+      <div role="group" aria-label="Share the settings" className="mb-3 ml-6 mt-1 flex gap-1">
         <button type="button" title="Copy a link that opens the scene with these settings" onClick={copySetupLink} className={SHARE_BUTTON}>
           <span className="truncate">Copy link</span>
         </button>

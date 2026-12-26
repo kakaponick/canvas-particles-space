@@ -382,7 +382,7 @@ export const toggleDescent = () => isDescending(settings()) ? leaveDescent() : e
 export function lightSky () {
   if (!barren(settings())) return
   lit = true
-  recordAs('the Nebula lit', () => useParticleStore.setState({ nebula: 1 }))
+  recordAs('the Nebula turned on', () => useParticleStore.setState({ nebula: 1 }))
 }
 
 // A camera deeper than this falls into a sky that is a line, Schwarzschild radii

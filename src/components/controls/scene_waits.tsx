@@ -1,35 +1,43 @@
 import { useEffect, useRef, useState } from 'react'
 import { PAST_HEAD, pastLeftWords, pastWords } from '../../lib/past_pace'
 import { useSceneWaits } from '../../hooks/use_scene_waits'
+import { usePreparedFor } from '../../store/setting_pending'
 import { Spinner } from './pending'
 
 // How long a screen reader's last word on a past ("settled") stays before the status is emptied, ms
 const SETTLED_SPOKEN_MS = 5000
+// How long the line has stood is shown once it has stood this long, s: as the first load's (scene_loading.tsx)
+const ELAPSED_AFTER_S = 3
+
+// How long the line has stood, in words; empty until that says anything
+const stoodWords = (seconds: number) =>
+  seconds < ELAPSED_AFTER_S ? '' : seconds < 60 ? ` ${seconds} s` : ` ${Math.floor(seconds / 60)} min ${seconds % 60} s`
 
 // The one line the page shows over the scene while it waits, where the hints stand, in their look, after the
 // page's turning ring: how far the field's past is, with what is left and how long that takes at the pace so
-// far, and what the scene loads, each on a line of its own; it fades out once nothing is waited for. A narrow
+// far, and what the scene loads or prepares, by the name of the setting that asked, with how long that has
+// taken, each on a line of its own; it fades out once nothing is waited for. A narrow
 // screen breaks the past's line between what it is doing and how much is left, never inside either. A screen
 // reader hears the past when it comes, at each quarter and when the scene is ready, not at every change,
 // and what loads as it starts
 function SceneWaits () {
-  const { left, seconds, settling, names, parts } = useSceneWaits()
-  const loading = names.length > 0
-  const shown = settling || loading
+  const { left, seconds, settling, waiting, loads, preparing } = useSceneWaits()
+  const preparedFor = usePreparedFor()
+  const shown = settling || waiting
+  // Whole seconds the scene has loaded or prepared
+  const [stood, setStood] = useState(0)
   // The words stay through the fade once the wait is through
   const past = useRef('')
-  const loads = useRef('')
+  const waits = useRef('')
   if (settling) past.current = pastLeftWords(left, seconds)
   else if (shown) past.current = ''
-  // A wait that counts its parts is being built, and says how many are still to come; the rest are loaded.
-  // A screen reader hears what is waited for as it starts, never each part's count
-  const loaded = names.filter(name => !(parts[name] > 0))
-  const built = names.filter(name => parts[name] > 0)
-  const loadedWords = loaded.length > 0 ? [`Loading ${loaded.join(', ')}`] : []
-  if (loading) {
-    loads.current = [...loadedWords.map(words => `${words}…`), ...built.map(name => `Building ${name}: ${parts[name]} ${parts[name] === 1 ? 'part' : 'parts'} left`)].join(' · ')
-  } else if (shown) loads.current = ''
-  const heard = [...loadedWords, ...built.map(name => `Building ${name}`)].join(', ')
+  // A screen reader hears what is waited for as it starts, never the seconds
+  const said = []
+  if (loads.length > 0) said.push(`Loading ${loads.join(', ')}`)
+  if (preparing) said.push(`Preparing ${preparedFor ?? 'the new effects'}`)
+  if (waiting) waits.current = said.map(words => `${words}…`).join(' · ') + stoodWords(stood)
+  else if (shown) waits.current = ''
+  const heard = said.join(', ')
   const [spoken, setSpoken] = useState('')
   // The quarter of the past last spoken, 4 its first; 0 while none is told
   const quarter = useRef(0)
@@ -50,6 +58,14 @@ function SceneWaits () {
     return () => window.clearTimeout(timer)
   }, [settling, left, seconds])
 
+  useEffect(() => {
+    if (!waiting) return
+    setStood(0)
+    const began = performance.now()
+    const timer = window.setInterval(() => setStood(Math.floor((performance.now() - began) / 1000)), 1000)
+    return () => window.clearInterval(timer)
+  }, [waiting])
+
   return (
     <>
       <div
@@ -64,7 +80,7 @@ function SceneWaits () {
           {past.current && (
             <p><span className="whitespace-nowrap">{PAST_HEAD}:</span> <span className="whitespace-nowrap">{past.current}</span></p>
           )}
-          {loads.current && <p>{loads.current}</p>}
+          {waits.current && <p>{waits.current}</p>}
         </div>
       </div>
       <p role="status" className="sr-only">{spoken}</p>

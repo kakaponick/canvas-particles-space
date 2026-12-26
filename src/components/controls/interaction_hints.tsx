@@ -203,7 +203,7 @@ function InteractionHints () {
   const openingOver = useParticleStore(state => state.openingOver)
   const filmInScene = useFilmStore(state => state.inScene)
   const waits = useSceneWaits()
-  const waiting = waits.settling || waits.names.length > 0
+  const waiting = waits.settling || waits.waiting
   const hidden = useWorkspace(state => state.hidden)
   const narrow = useNarrow()
   // A card stands: on a narrow screen it is the sheet along the foot
@@ -243,8 +243,8 @@ function InteractionHints () {
         orbit,
         !used.zoom && 'Scroll to zoom',
         !used.pan && 'Right-drag to slide the view',
-        following && !used.move && 'Move to bend light',
-        following && !used.click && !mouseLook && 'Click to anchor',
+        following && !used.move && 'Move the pointer to move the hole',
+        following && !used.click && !mouseLook && 'Click to anchor the hole',
         !following && !used.drag && 'Drag the hole',
         !following && !used.size && 'Drag its rim to size it',
         !following && !used.handle && 'Rest on the hole for its handles',
@@ -253,12 +253,12 @@ function InteractionHints () {
         !used.scroll && 'Shift + scroll for speed'
       ]
   // The keys most used on the focused scene; the sheet, a key away, lists them all
-  const keys = descending ? ['+ − go down and up', 'Space goes by itself', 'Arrows look round', 'G leaves'] : [
+  const keys = descending ? ['+ − go down and up', 'Space lets the camera go down', 'Arrows look round', 'G leaves the descent'] : [
     'Arrows circle the hole',
     '+ − zoom',
     'F frames the hole',
-    following ? 'Enter anchors' : 'Enter follows',
-    'Home resets'
+    following ? 'Enter anchors the hole' : 'Enter lets the hole follow',
+    'Home resets the view'
   ]
   // The hand on the hole speaks before the keys: a mouse resting on it is about to use it
   const phrases = handling
@@ -274,7 +274,7 @@ function InteractionHints () {
             : overEdge
               ? ['Drag the rim to size the hole', 'Alt + scroll sizes it too']
               : overHole
-                ? ['Drag to move the hole', 'Its rim or Alt + scroll sizes it', ...(mouseLook ? ['Click to look round'] : ['Click to pick it up', 'Double-click to frame it'])]
+                ? ['Drag to move the hole', 'Its rim or Alt + scroll sizes it', ...(mouseLook ? ['Click to look round'] : ['Click to let it follow', 'Double-click to frame it'])]
                 : keyboard
                   ? look ? [look, ...keys] : keys
                   : hints.filter((hint): hint is string => Boolean(hint)).slice(0, HINTS_AT_ONCE)
@@ -325,7 +325,7 @@ function InteractionHints () {
   const sayable = openingOver && !filmInScene
   const shown = sayable && !waiting && !hidden && !(narrow && carded)
   const lineShown = shown && !looking && !confirming && !saying && (phrases.length > 0 || sheet)
-  const holeSaid = following ? 'Black hole follows the cursor' : 'Black hole anchored'
+  const holeSaid = following ? 'Black hole follows the pointer' : 'Black hole anchored'
   return (
     <>
       <div
@@ -352,7 +352,7 @@ function InteractionHints () {
             className={`relative whitespace-nowrap text-ink underline decoration-ink-3 decoration-1 underline-offset-[3px] transition-colors duration-100 hover:decoration-ink
               [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-x-2 [@media(pointer:coarse)]:before:-inset-y-2.5 [@media(pointer:coarse)]:before:content-[''] ${lineShown ? 'pointer-events-auto' : ''}`}
           >
-            {isTouchScreen ? 'Every control' : '? for every control'}
+            {isTouchScreen ? 'Mouse, touch and keys' : '? for mouse and keys'}
           </button>
         )}
       </div>

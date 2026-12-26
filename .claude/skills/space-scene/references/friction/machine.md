@@ -7,6 +7,13 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   Chrome on a pod is lost some 2.5 s after the start whatever it draws, which reads as a hang of the shader.
 - Where: `scripts/lab.mjs` (the habit, in its header).
 
+### What the page says while an effect compiles, photographed on a pod (2026-12-26)
+- Missing: `scripts/chrome.mjs` holding the programs an effect links for some seconds. A pod's Chrome compiles in
+  an instant and has no `KHR_parallel_shader_compile`, so `readout().compiling` stays 0 there. Meanwhile a check
+  gives the page that extension through `Page.addScriptToEvaluateOnNewDocument` and answers "not done" for what is
+  linked once the scene has been built twice (its first context is lost, the entry above).
+- Where: `openBrowser` in `scripts/chrome.mjs`, `src/components/controls/scene_waits.tsx`.
+
 ### Where the camera stands as drawn, read by a check of the page (2026-12-24)
 - Missing: `window.space` giving the pose the last frame drew: `get()` gives Orbit Angle, without what Auto Orbit
   adds to it.

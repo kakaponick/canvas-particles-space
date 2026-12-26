@@ -195,7 +195,7 @@ export function startSettingHistory () {
       for (const key of moved) from[key] = back[key]
       const stepped = changed.filter(key => !same(from[key], now[key]))
       if (stepped.length > 0) note(stepped, from, now, performance.now())
-      sayOverScene('Your settings again', 'with what you just moved')
+      sayOverScene('Your settings again', 'with your last change')
       return
     }
     note(changed, then, now, performance.now())

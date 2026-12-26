@@ -33,7 +33,7 @@ function LooseRow ({ settingKey, changed }: { settingKey: string, changed: boole
 function Legend () {
   return (
     <span className="flex min-w-0 flex-1 items-center gap-3 truncate text-micro text-ink-3">
-      <span className="flex items-center gap-1.5"><span aria-hidden="true" data-shift="up" className="row-pip [--shift:theme(colors.up)]" />above</span>
+      <span className="flex items-center gap-1.5"><span aria-hidden="true" data-shift="up" className="row-pip [--shift:theme(colors.up)]" />above default</span>
       <span className="flex items-center gap-1.5"><span aria-hidden="true" data-shift="down" className="row-pip [--shift:theme(colors.down)]" />below</span>
       <span className="flex items-center gap-1.5"><span aria-hidden="true" className="row-pip [--shift:theme(colors.ink)]" />changed</span>
     </span>
@@ -54,12 +54,14 @@ function ChangedList () {
 
   return (
     <div>
-      <div className="sticky top-0 z-[5] flex h-7 items-center gap-2 border-b border-rule bg-surface pl-3 pr-1.5">
-        <Legend />
-        <ResetAll count={now.length} what="every category" onReset={() => recordAs('the reset of every category', () => resetRows('all'))} />
-      </div>
+      {rows.length > 0 && (
+        <div className="sticky top-0 z-[5] flex h-7 items-center gap-2 border-b border-rule bg-surface pl-3 pr-1.5">
+          <Legend />
+          <ResetAll count={now.length} what="every category" onReset={() => recordAs('the reset of every category', () => resetRows('all'))} />
+        </div>
+      )}
       {rows.length === 0
-        ? <p className="px-3 py-3 text-micro leading-4 text-ink-3">Every setting stands on its default. Move one and it is listed here, with the way back.</p>
+        ? <p className="px-3 py-3 text-micro leading-4 text-ink-3">Every setting is at its default. Change one and it is listed here, with its reset.</p>
         : (
           <div className="pb-2">
             {rows.map((key, index) => {
@@ -80,7 +82,7 @@ function ChangedList () {
         )}
       {view > 0 && (
         <p data-changed-view="" className="truncate border-t border-rule px-3 py-2 text-micro leading-4 text-ink-2">
-          {`${view} camera ${view === 1 ? 'setting' : 'settings'} off, not listed · Home resets ${view === 1 ? 'it' : 'them'}`}
+          {`${view} camera ${view === 1 ? 'setting' : 'settings'} changed, not listed · Home resets ${view === 1 ? 'it' : 'them'}`}
         </p>
       )}
     </div>

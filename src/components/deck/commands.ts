@@ -53,7 +53,7 @@ export const COMMANDS: readonly Command[] = [
       setHand({ mouseLook: !hand.mouseLook })
     }
   },
-  { label: 'Reset the view', keys: 'Home', also: 'camera back', run: () => sceneHand.resetView?.() },
+  { label: 'Reset view', keys: 'Home', also: 'camera back', run: () => sceneHand.resetView?.() },
   {
     label: 'Go down into the hole',
     keys: 'G',
@@ -78,7 +78,7 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Put the Bench back', idle: () => useWorkspace.getState().benchBefore.length === 0, run: () => useWorkspace.getState().restoreBench() },
   { label: 'Films', also: 'library player movie', run: () => useFilmStore.getState().setOpen(true) },
   { label: 'Full screen', also: 'fullscreen', run: () => { void toggleFullscreen() } },
-  { label: 'Pause or run the scene', also: 'motion play stop', run: () => useParticleStore.getState().togglePause() }
+  { label: 'Pause or resume the motion', also: 'motion play stop', run: () => useParticleStore.getState().togglePause() }
 ]
 
 /** The presets by their names, built-in and saved, for the palette */

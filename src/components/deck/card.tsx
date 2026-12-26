@@ -314,7 +314,7 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
   }
 
   const kept = mode === 'float' || mode === 'stack'
-  const columnWords = ['As many as keep it short', 'One column', 'Two columns', 'Three columns', 'Four columns']
+  const columnWords = ['Columns to fit', 'One column', 'Two columns', 'Three columns', 'Four columns']
   // The menu holds what can be chosen where the card stands: in a stack a card is one column and as tall as
   // what it holds, so its columns and its height are a floating card's alone, and no more columns than fit
   // the window. Its close is the header's own button
@@ -330,8 +330,8 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
       : []),
     ...(sized
       ? [
-        { label: 'As tall as what it holds', checked: (place?.height ?? 0) === 0, rule: true, onSelect: () => keep(id, { height: 0 }) },
-        { label: 'Half the window tall', checked: (place?.height ?? 0) > 0, onSelect: () => keep(id, { height: Math.round(view.height / 2) }) }
+        { label: 'Height to fit', checked: (place?.height ?? 0) === 0, rule: true, onSelect: () => keep(id, { height: 0 }) },
+        { label: 'Half the window high', checked: (place?.height ?? 0) > 0, onSelect: () => keep(id, { height: Math.round(view.height / 2) }) }
       ]
       : [])
   ]
@@ -495,7 +495,7 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
           )}
           <span
             aria-hidden="true"
-            title="Drag: shorter or taller; double-click: as tall as what it holds"
+            title="Drag: shorter or taller; double-click: height to fit"
             onPointerDown={startResize('foot')}
             onDoubleClick={() => keep(id, { height: 0 })}
             className="absolute inset-x-0 -bottom-1 h-2 cursor-ns-resize touch-none"

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Times a magnetar's loops laid on the main thread as a checkout lays them, while Field Twist moves: a film that
 // moves the twist from 0 to 0.96 rad over 600 frames lays every shell again each frame (keyChanged in
-// sheet_marks.ts), four shells of the magnetar scene (Line Feet 4, the outermost ten star radii out) round a star
+// sheet_marks.ts), four shells of the magnetar scene (Line Shells 4, the outermost ten star radii out) round a star
 // 0.284 deep (Star Surface 1.6). Five rounds after a warm-up; the median's microseconds a frame, and the
 // collections of the young heap while they ran (the engine collecting what the frames allocated), or, where
 // none ran, the heap the frames grew. A checkout whose star's caps go by the twisted field (updateStarLean)

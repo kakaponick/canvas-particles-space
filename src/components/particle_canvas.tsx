@@ -47,7 +47,7 @@ import { setShapeProblem } from '../store/shape_problem_store'
 import { createPastPace, followPast } from '../lib/past_pace'
 import { usePastStore } from '../store/past_store'
 import SceneLoading, { type ProgramsCount } from './controls/scene_loading'
-import { holdSceneLoad, startSceneLoad } from '../store/scene_loads_store'
+import { holdPreparing, startSceneLoad } from '../store/scene_loads_store'
 
 // What the hand on the scene writes into the store: where it puts the camera is a step of the view's own
 // history, apart from the settings' (setting_history.ts, byHand)
@@ -202,14 +202,21 @@ const RESTORE_WAIT_MS = 3000
 const COMPILING_ASKED_MS = 500
 // How long a scene that stands still waits before it draws its picture again with a program the driver was compiling
 const STILL_AGAIN_MS = 100
-// What that line names each wait by
+// What that line names each load by
 const LOAD_NAMES = {
   planet: 'the planet\'s map',
-  magnetosphere: 'the magnetosphere',
-  merger: 'the merger\'s tables',
-  shape: 'a shape',
-  programs: 'what was turned on'
+  magnetosphere: 'the neutron star\'s magnetic field',
+  merger: 'the black hole merger'
 } as const
+// A shape's words as that line quotes them are cut to this many letters
+const SHAPE_WORDS_MOST = 24
+
+// What that line names a shape by: its words, or what it is drawn from
+function shapeName (written: string) {
+  if (!drawnInLook(written)) return written.trim().startsWith('image:') ? 'the shape\'s picture' : 'the shape'
+  const words = written.trim().replace(/^text:/, '').replace(/\s+/g, ' ').trim()
+  return `the shape “${words.length > SHAPE_WORDS_MOST ? `${words.slice(0, SHAPE_WORDS_MOST).trimEnd()}…` : words}”`
+}
 // The scene's programs as the page first renders, before the driver is asked how far it is
 const NOTHING_BUILT: ProgramsCount = { done: 0, total: 0 }
 // What the canvas is, for a screen reader and for an agent that reads the page instead of seeing it
@@ -574,7 +581,7 @@ function ParticleCanvas () {
           for (const kept of shapesMade.keys()) if (!scene.hasShape(kept)) shapesMade.delete(kept)
         }
       }
-      const loaded = startSceneLoad(LOAD_NAMES.shape)
+      const loaded = startSceneLoad(shapeName(written))
       const making = import('../lib/shape_table')
         .then(({ makeShapeTable }) => makeShapeTable(written, look, urls, TITLE_FONT_TIMEOUT_MS))
         .then(table => {
@@ -1068,7 +1075,7 @@ function ParticleCanvas () {
     const takeMouse = () => {
       if (looking || lookAsked || !sceneIsLive()) return
       if (useParticleStore.getState().isPaused) {
-        sayOverScene('The scene is paused', 'Mouse Look waits for Scene Motion')
+        sayOverScene('The scene is paused', 'Mouse Look needs Scene Motion on')
         return
       }
       dropRetake()
@@ -1085,7 +1092,7 @@ function ParticleCanvas () {
       lookAsked = false
       const wait = lookTakenAt + RELOCK_MS - performance.now()
       if (wait > 0) lookAgainId = window.setTimeout(takeMouse, wait)
-      else sayOverScene('The browser kept the mouse', 'Click the scene to look round')
+      else sayOverScene('Mouse Look did not start', 'Click the scene to try again')
     }
     const beginLook = () => {
       lookAsked = false
@@ -1132,7 +1139,7 @@ function ParticleCanvas () {
         return
       }
       const state = useParticleStore.getState()
-      if (state.cameraSpin !== 0) sayLimit('Auto-rotation off', 'Backspace brings it back')
+      if (state.cameraSpin !== 0) sayLimit('Auto Orbit off', 'Backspace brings it back')
       if (movedElsewhere(lookWrote)) {
         lookAt.cameraYaw = state.cameraYaw
         lookAt.cameraPitch = state.cameraPitch
@@ -1211,8 +1218,8 @@ function ParticleCanvas () {
       if (turned.cameraYaw !== state.cameraYaw || turned.cameraPitch !== state.cameraPitch || turned.cameraMoveRight !== state.cameraMoveRight ||
         turned.cameraMoveUp !== state.cameraMoveUp || turned.cameraMoveIn !== state.cameraMoveIn || state.cameraSpin !== 0) writeByHand(turned)
       const reach = SIMULATION_SETTING_SPECS.cameraMoveRight.max - MOVE_END_SLACK
-      if (state.cameraSpin !== 0) sayLimit('Auto-rotation off', 'Backspace brings it back')
-      else if (Math.abs(turned.cameraMoveRight) > reach || Math.abs(turned.cameraMoveUp) > reach || Math.abs(turned.cameraMoveIn) > reach) sayLimit('The camera\'s move ends here')
+      if (state.cameraSpin !== 0) sayLimit('Auto Orbit off', 'Backspace brings it back')
+      else if (Math.abs(turned.cameraMoveRight) > reach || Math.abs(turned.cameraMoveUp) > reach || Math.abs(turned.cameraMoveIn) > reach) sayLimit('The camera moves no farther')
       sayTurn(turned.cameraYaw, turned.cameraPitch)
       markUsed('orbit')
     }
@@ -1677,8 +1684,8 @@ function ParticleCanvas () {
     // distance from its middle over the press's
     const sizeByEdge = (x: number, y: number) => {
       const size = sizeFrom * Math.max(Math.hypot(x - edgeX, y - edgeY), 1) / edgeFrom
-      if (size < SMALLEST_HAND_SIZE) sayLimit('Smallest size the hand gives it')
-      else if (size > SIMULATION_SETTING_SPECS.blackHoleSize.max) sayLimit('Largest size')
+      if (size < SMALLEST_HAND_SIZE) sayLimit('Dragging makes the hole no smaller')
+      else if (size > SIMULATION_SETTING_SPECS.blackHoleSize.max) sayLimit('The hole gets no larger')
       sizeHole(size)
       markUsed('size')
     }
@@ -1748,7 +1755,7 @@ function ParticleCanvas () {
       const blackHoleDepth = onStep(wanted, spec)
       if (wanted < spec.min - spec.step) sayLimit('The field\'s near end')
       else if (wanted > spec.max + spec.step) sayLimit('The field\'s far end')
-      else if (blackHoleDepth < state.threeDNearest * 100) sayLimit('No nearer than Nearest Pivot', SIMULATION_SETTING_SPECS.threeDNearest.format(state.threeDNearest))
+      else if (blackHoleDepth < state.threeDNearest * 100) sayLimit('Nearest Pivot lets the hole no nearer', SIMULATION_SETTING_SPECS.threeDNearest.format(state.threeDNearest))
       if (blackHoleDepth !== state.blackHoleDepth) useParticleStore.setState({ blackHoleDepth })
       sayHandle('depth', true)
       markUsed('handle')
@@ -1766,8 +1773,8 @@ function ParticleCanvas () {
       let asked = placed.distance
       if (placed.gap < touching) {
         asked += touching - placed.gap
-        sayLimit('The shadows touch here', 'Distance brings them closer')
-      } else if (asked > distance.max) sayLimit('Distance ends here')
+        sayLimit('The shadows touch here', 'The Distance slider brings them closer')
+      } else if (asked > distance.max) sayLimit('The holes go no farther apart')
       // Up to the grain, so a hole held at the touching gap is never under it
       const companionDistance = Math.min(Math.max(Math.ceil(asked * DISTANCE_GRAIN - 1e-6) / DISTANCE_GRAIN, distance.min), distance.max)
       const wrapped = wrapDegrees(placed.phase)
@@ -1841,7 +1848,7 @@ function ParticleCanvas () {
       const state = useParticleStore.getState()
       moved.cameraMoveRight = fitMove(right)
       moved.cameraMoveUp = fitMove(up)
-      if (Math.abs(moved.cameraMoveRight - right) > MOVE_END_SLACK || Math.abs(moved.cameraMoveUp - up) > MOVE_END_SLACK) sayLimit('The camera\'s move ends here')
+      if (Math.abs(moved.cameraMoveRight - right) > MOVE_END_SLACK || Math.abs(moved.cameraMoveUp - up) > MOVE_END_SLACK) sayLimit('The camera moves no farther')
       if (moved.cameraMoveRight !== state.cameraMoveRight || moved.cameraMoveUp !== state.cameraMoveUp) writeByHand(moved)
       saySlide(moved.cameraMoveRight, moved.cameraMoveUp)
     }
@@ -2410,7 +2417,7 @@ function ParticleCanvas () {
       if (event.key === 'Backspace') {
         event.preventDefault()
         const went = event.shiftKey ? viewAgain() : viewBack()
-        if (status) status.textContent = went ? (event.shiftKey ? 'The next view' : 'The view before') : 'No other view'
+        if (status) status.textContent = went ? (event.shiftKey ? 'Next view' : 'Previous view') : 'No other view'
         return
       }
       if (descends(event.code)) {
@@ -2467,7 +2474,7 @@ function ParticleCanvas () {
         let said = ''
         if (holeKey === 'switch') {
           switchHole()
-          said = useParticleStore.getState().blackHoleFollowing ? 'The black hole follows the cursor' : 'The black hole is anchored'
+          said = useParticleStore.getState().blackHoleFollowing ? 'The black hole follows the pointer' : 'The black hole is anchored'
         } else if (holeKey === 'centre') {
           centreHole()
           said = 'The black hole is anchored in the middle'
@@ -2720,7 +2727,7 @@ function ParticleCanvas () {
     // (while the scene's own programs compile, the line of scene_loading.tsx counts them instead)
     const compilingId = window.setInterval(() => {
       const parts = scene.starting() ? 0 : scene.compiling()
-      holdSceneLoad(LOAD_NAMES.programs, parts > 0, parts)
+      holdPreparing(parts)
     }, COMPILING_ASKED_MS)
 
     return () => {
@@ -2786,7 +2793,7 @@ function ParticleCanvas () {
       window.clearTimeout(prepareId)
       window.clearTimeout(restoreWaitId)
       window.clearInterval(compilingId)
-      holdSceneLoad(LOAD_NAMES.programs, false)
+      holdPreparing(0)
       scene.dispose()
     }
   }, [])
@@ -2812,7 +2819,7 @@ function ParticleCanvas () {
       <SceneLoading count={unsupported !== null ? null : building} />
       {unsupported !== null && (
         <div role="alert" className="fixed inset-0 flex items-center justify-center p-8 text-center text-label text-ink">
-          This experience needs WebGL 2. {unsupported}
+          The scene needs WebGL 2. {unsupported}
         </div>
       )}
     </>

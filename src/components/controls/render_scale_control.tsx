@@ -20,7 +20,7 @@ function RenderScaleControl () {
       formatValue={formatScale}
       onChange={setRenderScale}
       resetValue={RENDER_SCALE_LEAST}
-      description="Finer than the screen; 2\u00d7 = 4\u00d7 the pixels"
+      description="Finer than the screen; 2× = 4× the pixels"
     />
   )
 }

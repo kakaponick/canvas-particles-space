@@ -454,7 +454,7 @@ function SceneNav () {
         <div className="nav-group">
           <NavButton
             label="Go down into the hole"
-            title={enterable ? 'Go down into the hole and see the sky from there (G)' : 'No black hole to go down to'}
+            title={enterable ? 'Go down into the hole and see the sky from there (G)' : 'No black hole to go down to: raise Black Hole Size'}
             keys="G"
             disabled={!enterable}
             onPress={enterDescent}

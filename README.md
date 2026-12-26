@@ -187,7 +187,7 @@ and meaning; `window.space.describe()` reads the same text. The groups:
   particles are captured, the depth it sits at, **Spin** with the tilt and direction of its axis (a spinning
   hole's shadow flattens on the side turning toward the camera and shifts the other way, the photon ring follows
   it, the orbiting stars and the particles near the hole are dragged round, the particles as hard as **Frame Drag** says, and so is the light), **Gravity**, **Orbital Force**, **Inertia** (how much of the speed gravity gives the particles they keep: at 0 the classic look, near 1 they swing past the hole along bent paths), **Gravity Reach** (in black hole
-  radii), Follow Cursor and how stiffly it follows, and its resting position
+  radii), Follow Pointer and how stiffly it follows, and its resting position
 - **Second Black Hole**: a companion of **Size** (in main hole radii, 0 = none) at **Distance** from the main
   one. The two circle their common centre at the rate Kepler's law gives, faster as they close in (**Orbit
   Speed** scales it, its sign is the direction), each with its own shadow, lens, ring, gravity and well in the

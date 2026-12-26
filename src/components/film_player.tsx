@@ -193,7 +193,7 @@ const SHORTCUTS: ShortcutGroup[] = [
     group: 'Films',
     keys: [
       { keys: ['F'], does: 'Full screen; or double-click the film' },
-      { keys: ['T'], does: 'The timeline: the film\'s keys, to see and change' },
+      { keys: ['T'], does: 'The timeline: see and change the film\'s keyframes' },
       { keys: ['Shift', 'N'], does: 'Next film of the library' },
       { keys: ['Shift', 'P'], does: 'Previous film of the library' },
       { keys: ['/'], does: 'Search the library' },
@@ -1068,11 +1068,11 @@ function StageMessage () {
   if (status === 'failed') {
     return (
       <div role="alert" className="pointer-events-auto flex max-w-xl flex-col items-center gap-3 text-center">
-        <p className="text-title font-semibold text-ink">{needs.length > 0 ? 'Files missing' : 'The film did not load'}</p>
+        <p className="text-title font-semibold text-ink">{needs.length > 0 ? 'The film needs more files' : 'The film did not load'}</p>
         <pre className="max-h-[40vh] overflow-auto whitespace-pre-wrap text-left text-label leading-5 text-ink">{problem}</pre>
         <Button variant="outline" onClick={pickFiles} className={ACTION}>
           <FolderOpen aria-hidden="true" className="h-3.5 w-3.5" />
-          {needs.length > 0 ? 'Open the files' : 'Open another film'}
+          {needs.length > 0 ? 'Open the missing files' : 'Open another film'}
         </Button>
       </div>
     )

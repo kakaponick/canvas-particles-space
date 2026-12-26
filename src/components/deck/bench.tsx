@@ -1,6 +1,5 @@
 import { memo, useRef, useState, type DragEvent as ReactDragEvent } from 'react'
 import { Bookmark } from 'lucide-react'
-import { useBenchName } from '../../hooks/use_bench_name'
 import { rowKindOf } from '../../store/setting_changes'
 import { SETTING_DRAG_TYPE, lastBench, useWorkspace } from '../../store/workspace_store'
 import type { SimulationColorKey, SimulationShapeKey, SimulationSliderKey, SimulationSwitchKey, SimulationTextKey } from '../../lib/simulation_specs'
@@ -56,7 +55,7 @@ function TakeBench () {
   return (
     <button
       type="button"
-      title={`Copies the ${count} ${count === 1 ? 'setting' : 'settings'} of that Bench here, their values as they stand`}
+      title={`Puts its ${count} ${count === 1 ? 'setting' : 'settings'} on this Bench; no value changes`}
       onClick={(event) => {
         const list = event.currentTarget.closest('[data-bench]')
         useWorkspace.getState().layBench(benches[from.id])
@@ -64,7 +63,7 @@ function TakeBench () {
       }}
       className="flex h-7 max-w-full items-center border border-rule-strong px-2 text-micro font-medium text-ink-2 transition-colors duration-100 hover:border-ink-2 hover:text-ink max-md:h-11"
     >
-      <span className="truncate">{`Take the Bench of ${from.name}`}</span>
+      <span className="truncate">{`Copy the Bench of ${from.name}`}</span>
       <span aria-hidden="true" className="ml-1.5 shrink-0 font-mono tabular-nums">{count}</span>
     </button>
   )
@@ -72,7 +71,6 @@ function TakeBench () {
 
 function Bench () {
   const pinned = useWorkspace(state => state.pinned)
-  const name = useBenchName()
   const carrying = useWorkspace(state => state.carrying !== null)
   const listRef = useRef<HTMLDivElement>(null)
   // Where the carried row would land, as the line's place down the list; null while none is over it
@@ -106,7 +104,7 @@ function Bench () {
           // An empty Bench says how a setting comes to it
           <div className={`mx-4 flex flex-col items-center gap-2 border border-dashed px-4 py-6 text-center transition-colors duration-100 ${carrying ? 'border-ink bg-ink/10' : 'border-rule-strong'}`}>
             <Bookmark aria-hidden="true" className="h-4 w-4 text-ink-3" strokeWidth={1.75} />
-            <p className="text-label text-ink">{`Nothing on the Bench of ${name} yet`}</p>
+            <p className="text-label text-ink">No settings here yet</p>
             <p className="text-micro leading-4 text-ink-3">
               <span className="[@media(pointer:coarse)]:hidden">Drag a setting here by the grip at the start of its row, or right-click it and choose Add to the Bench.</span>
               <span className="hidden [@media(pointer:coarse)]:inline">Press and hold a setting and choose Add to the Bench.</span>

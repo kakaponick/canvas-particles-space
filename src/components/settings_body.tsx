@@ -17,7 +17,7 @@ import SliderControl from './controls/slider_control'
 import PresetControl from './controls/preset_control'
 
 // Every row below is its own small component bound to its own setting, so moving one (or a click on the
-// scene, which switches Follow Cursor) re-renders that row and not the rows around it
+// scene, which switches Follow Pointer) re-renders that row and not the rows around it
 
 // The sky's colour as the scene starts with it, which the row marks itself off and returns to
 const BACKGROUND_DEFAULT = rgbToHex(defaultOf('backgroundR') as number, defaultOf('backgroundG') as number, defaultOf('backgroundB') as number)
@@ -215,7 +215,7 @@ function SettingsBody () {
             <SettingShape field="shapeA" />
             <SettingShape field="shapeB" />
           </SettingsGroup>
-          <SettingsGroup label="Gather">
+          <SettingsGroup label="Amount">
             <SettingSlider field="shape" />
             <SettingSlider field="shapeShare" />
             <SettingSlider field="shapeReach" />
@@ -243,7 +243,7 @@ function SettingsBody () {
             <SettingSlider field="shapeStirRateSpread" />
             <SettingSlider field="shapeStirClockwise" />
             <SettingSlider field="shapeStagger" />
-            <SettingsGroup label="In space">
+            <SettingsGroup label="In Space">
               <SettingSlider field="shapeDepth" />
               <SettingSlider field="shapeFace" />
               <SettingSlider field="shapeMetres" />
@@ -359,7 +359,7 @@ function SettingsBody () {
           <SettingSlider field="neutronSpotSize" />
           <SettingSlider field="neutronTurn" />
           <SettingSlider field="neutronPhase" />
-          <SettingsGroup label="Radio beams">
+          <SettingsGroup label="Radio Beams">
             <SettingSlider field="neutronBeam" />
             <SettingSlider field="neutronPeriod" />
             <SettingSlider field="neutronBeamHeight" />
@@ -617,7 +617,7 @@ function SettingsBody () {
           <SettingSlider field="donorHeat" />
           <SettingSlider field="donorHeated" />
           <SettingSlider field="donorSpots" />
-          <SettingsGroup label="Falling gas">
+          <SettingsGroup label="Falling Gas">
             <SettingSlider field="donorStream" />
             <SettingSlider field="donorFall" />
             <SettingSlider field="donorFlow" />
@@ -1037,7 +1037,7 @@ function SettingsBody () {
             <SettingSlider field="gridHorizon" />
             <SettingSlider field="gridHorizonCells" />
           </SettingsGroup>
-          <SettingsGroup label="Shared">
+          <SettingsGroup label="All Grids">
             <SettingColor field="gridColor" />
             <SettingSlider field="gridCell" />
           </SettingsGroup>

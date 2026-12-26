@@ -32,23 +32,24 @@ const sceneCanvas = () => document.querySelector<HTMLCanvasElement>('canvas[role
 // of the lift comes at once, ms
 const KEEPS_FOCUS_MS = 700
 
-const CLIPBOARD_CLOSED = 'The browser kept the clipboard closed'
+const NOT_COPIED = 'Not copied: the browser blocks the clipboard'
+const NOT_PASTED = 'Not pasted: the browser blocks the clipboard'
 
 // The camera's settings put on the clipboard as text (view_clip.ts), and a view read back from it as one step
 // of the history, so Ctrl+Z takes the whole of it back; a text that holds no view changes nothing and says so
 function copyView () {
-  navigator.clipboard.writeText(viewText(useParticleStore.getState())).then(() => sayOverScene('View copied'), () => sayOverScene(CLIPBOARD_CLOSED))
+  navigator.clipboard.writeText(viewText(useParticleStore.getState())).then(() => sayOverScene('View copied'), () => sayOverScene(NOT_COPIED))
 }
 function pasteView () {
   navigator.clipboard.readText().then((text) => {
     const view = readView(text)
     if (!view) {
-      sayOverScene('No view on the clipboard', text.trim().slice(0, 24))
+      sayOverScene('The clipboard holds no view', text.trim().slice(0, 24))
       return
     }
     recordAs('Paste a view', () => useParticleStore.setState(view))
     sayOverScene('View pasted')
-  }, () => sayOverScene(CLIPBOARD_CLOSED))
+  }, () => sayOverScene(NOT_PASTED))
 }
 
 const lookFrom = (side: ViewSide) => {
@@ -154,15 +155,15 @@ function SceneMenu () {
   const shared: Item[] = [
     { label: 'Copy the view', icon: <Copy />, run: done(copyView) },
     { label: 'Paste a view', icon: <ClipboardPaste />, run: done(pasteView) },
-    { label: 'Copy a link to this view and setup', icon: <Link2 />, run: done(copySetupLink) },
+    { label: 'Copy a link to this view and its settings', icon: <Link2 />, run: done(copySetupLink) },
     { label: 'Camera settings', icon: <SlidersHorizontal />, run: open('camera') },
-    { label: 'Every control', icon: <Keyboard />, keys: '?', run: done(() => useWorkspace.getState().setControls(true), false) }
+    { label: 'Mouse, touch and keys', icon: <Keyboard />, keys: '?', run: done(() => useWorkspace.getState().setControls(true), false) }
   ]
   const items: Item[] = descending
     ? [
       { label: 'Leave the descent', icon: <LogOut />, keys: 'G', run: done(leaveDescent) },
       { label: falling ? 'Stop here' : 'Go by itself', icon: falling ? <Pause /> : <Play />, keys: 'Space', run: done(playDescent) },
-      { label: free ? 'Hover' : 'Fall freely', icon: <ArrowDownToDot />, run: done(() => setFreeFall(!free)) },
+      { label: free ? 'Hover' : 'Free fall', icon: <ArrowDownToDot />, run: done(() => setFreeFall(!free)) },
       { label: 'Look at the hole', icon: <SquareDot />, keys: '1', run: done(() => lookInDescent('hole')) },
       { label: 'Look at the edge of the dark', icon: <ArrowRightFromLine />, keys: '3', run: done(() => lookInDescent('edge')) },
       { label: 'Look at the sky', icon: <ArrowUpFromLine />, keys: '7', run: done(() => lookInDescent('sky')) },

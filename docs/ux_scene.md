@@ -211,7 +211,7 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   where every setting Home writes is the preset's (`cameraAtHome`): a pan counts for nothing
   while the whole picture shows.
 - **Auto Orbit gives way to the hand**: `turnTo` writes Auto Orbit 0 with its angles, so the camera's own
-  turning never fights the hand; "Auto-rotation off" is said once, with the key that brings it back, and
+  turning never fights the hand; "Auto Orbit off" is said once, with the key that brings it back, and
   Escape puts it back with the drag. What it had turned on top of Orbit Angle, which the scene carries and no
   setting holds, the scene says (`scene.spun`), and it is counted in the turn and in a side's
   angle. A slide, a zoom, Home and the hole framed leave it turning.
@@ -382,13 +382,15 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
 - **The hints leave while a film plays in the scene, while the scene waits, with the deck put away, and under
   768 px while a card stands**, whose sheet leaves no room for both over the hole. What the scene waits for
   is one line where the hints stand (`scene_waits.tsx`), in their look after the page's turning ring
-  (`Spinner`), in the viewer's words: "Loading the planet's map…", and for what the card still builds
-  "Building what was turned on: 3 parts left". A new wait joins its store (`scene_loads_store.ts`) and gets no corner, box or font of its
-  own; the hints leave before it comes and come back after it has faded. What is said still shows in each of
+  (`Spinner`), in the viewer's words and never the program's (a part, a table, a shader): "Loading the
+  planet's map…", "Loading the shape “HELLO”…", and for what the card still builds the setting that asked,
+  by the name its row wears, "Preparing Nebula Brightness…", or "Preparing the new effects…" where a preset
+  or several settings did (`setting_pending.ts`); from 3 s on it says how long it has stood ("… 6 s"). A new
+  wait joins its store (`scene_loads_store.ts`) and gets no corner, box or font of its own; the hints leave before it comes and come back after it has faded. What is said still shows in each of
   these but a film, and while the scene waits it stands a line above the wait's (`data-raised`).
 - **Until its first frame the page says "Building the scene"** (`scene_loading.tsx`, in the place of what
   `index.html` shows before its script runs): a turning ring in the screen's middle, where the hole comes,
   and under it on a plate "part N of M" of the scene's programs, the time waited once it passes 3 s, and
-  after 12 s "Only on a first visit"; the plate is no wider than what a card keeps clear of the frame's
+  after 12 s "Faster next time"; the plate is no wider than what a card keeps clear of the frame's
   middle (`CLEAR_SHARE`). A screen reader hears that the scene
   loads and "The scene is ready", which it hears when the field's past is through too.

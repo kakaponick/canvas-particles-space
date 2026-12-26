@@ -866,7 +866,7 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
 
   // A neutron star's dipole: loops from cap to cap about its magnetic axis, which turns with the star, so no
   // row is laid again as it turns; the frame it is drawn in is. Line Count of them round the axis on
-  // each of Line Feet shells, the outermost crossing the magnetic equator Line Length out, the rest at even
+  // each of Line Shells, the outermost crossing the magnetic equator Line Length out, the rest at even
   // steps of the logarithm inside it. They stand on the star as it is seen, its rim the surface, so a loop
   // leaves the ball where its cap is drawn. Field Twist twists them as the star's field holds it, out to the
   // largest twist the star holds (magnetosphere.ts, from its table: none drawn till the table is handed

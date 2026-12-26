@@ -63,7 +63,7 @@ export function setupLink () {
 export function copySetupLink () {
   navigator.clipboard.writeText(setupLink()).then(
     () => sayOverScene('Link copied', 'It opens the scene with these settings'),
-    () => sayOverScene('The browser kept the clipboard closed')
+    () => sayOverScene('Not copied: the browser blocks the clipboard')
   )
 }
 
@@ -75,7 +75,7 @@ export function copyPresetSettings ({ id, name, settings }: Readonly<SimulationP
   const file: SetupFile = { app: APP, setup: 1, name, settings: changed(settings), ...benchPart(id) }
   navigator.clipboard.writeText(JSON.stringify(file, null, 2)).then(
     () => sayOverScene('Settings copied', name),
-    () => sayOverScene('The browser kept the clipboard closed')
+    () => sayOverScene('Not copied: the browser blocks the clipboard')
   )
 }
 
@@ -131,18 +131,18 @@ function takeLinkedSetup (standing: boolean) {
     read = null
   }
   if (!read) {
-    if (standing) sayOverScene('The link holds no setup')
+    if (standing) sayOverScene('The link holds no settings')
     return
   }
   const settings = read.settings
   if (standing) {
-    recordAs('the setup a link brought', () => useParticleStore.setState(settings as Partial<ParticleState>))
-    sayOverScene('Setup from the link', 'Ctrl+Z brings yours back')
+    recordAs('the settings from a link', () => useParticleStore.setState(settings as Partial<ParticleState>))
+    sayOverScene('Settings from the link', 'Ctrl+Z brings yours back')
     return
   }
   const before = current()
   useParticleStore.setState(settings as Partial<ParticleState>)
-  noteStep('the setup a link brought', before as unknown as Record<string, unknown>, settings as unknown as Record<string, unknown>)
+  noteStep('the settings from a link', before as unknown as Record<string, unknown>, settings as unknown as Record<string, unknown>)
 }
 
 /** Saves the settings as they stand, and the presets saved in this browser, as a file */
@@ -172,7 +172,7 @@ export function exportSetup () {
 export async function importSetup (file: File) {
   const read = readSetup(await file.text())
   if (!read) {
-    sayOverScene('Not a settings file', file.name.slice(0, 32))
+    sayOverScene('Not a .space.json settings file', file.name.slice(0, 32))
     return
   }
   recordAs(`the import of ${file.name}`, () => useParticleStore.setState(read.settings as Partial<ParticleState>))

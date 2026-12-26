@@ -18,15 +18,15 @@ type Pace = 'orbit' | 'zoom' | 'look' | 'descent'
 const PACES: readonly { key: Pace, label: string, hint: string }[] = [
   { key: 'orbit', label: 'Turn Pace', hint: 'How far a drag turns the camera' },
   { key: 'zoom', label: 'Zoom Pace', hint: 'How far the wheel or a pinch zooms' },
-  { key: 'look', label: 'Descent Look Pace', hint: 'How fast the camera turns itself down there' },
-  { key: 'descent', label: 'Descent Pace', hint: 'How fast Go down and Fall inside go' }
+  { key: 'look', label: 'Descent Look Pace', hint: 'How fast the camera turns in the descent' },
+  { key: 'descent', label: 'Descent Pace', hint: 'How fast the camera goes down by itself' }
 ]
 const SWITCHES: readonly { key: Exclude<keyof Hand, Pace | 'mouse' | 'mouseLook'>, label: string, hint: string }[] = [
   { key: 'invertOrbit', label: 'Invert Vertical Drag', hint: 'A drag up tips the camera down' },
   { key: 'invertZoom', label: 'Invert Zoom', hint: 'The wheel away from you zooms out' },
   { key: 'trackpad', label: 'Trackpad', hint: 'Two fingers slide the view; a pinch zooms' },
   { key: 'glide', label: 'Glide', hint: 'The camera runs on a little after a drag' },
-  { key: 'keys', label: 'Single-key Shortcuts', hint: 'Off: / ? H and \\ do nothing away from the scene' }
+  { key: 'keys', label: 'Single-key Shortcuts', hint: 'Off: / ? H and \\ work only on the scene' }
 ]
 
 function HandSettings () {
@@ -34,7 +34,7 @@ function HandSettings () {
   const { setHand } = useWorkspace.getState()
   return (
     <section aria-labelledby="hand-heading" className="flex flex-col gap-1.5">
-      <h3 id="hand-heading" className="text-micro font-semibold text-ink-2">Your hand on the scene</h3>
+      <h3 id="hand-heading" className="text-micro font-semibold text-ink-2">Settings of the controls</h3>
       <div className="grid gap-x-6 sm:grid-cols-2">
         {PACES.map(({ key, label, hint }) => (
           <SliderControl
@@ -84,7 +84,7 @@ function ControlsSheet () {
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <Dialog.Title className="text-title font-semibold text-ink">Mouse, touch and keys</Dialog.Title>
               <Dialog.Description className="text-label text-ink-2">
-                Right-click a setting for what it does; a film lists its own keys under its ? button.
+                Right-click a setting to see what it does. Films has shortcuts of its own, under its ? button.
               </Dialog.Description>
             </div>
             <Dialog.Close aria-label="Close" title="Close (Esc)" className="flex h-8 w-8 shrink-0 items-center justify-center text-ink-2 transition-colors duration-100 hover:bg-ink/10 hover:text-ink">
