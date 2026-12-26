@@ -22,6 +22,7 @@ A list only where there is something to hold; no line over 1 000 characters and 
 | the field born and made anew | [scene/birth.md](scene/birth.md) | What leaves the field is made anew; The field is born as the stream; Each draw of chance is a stream of its own |
 | the scene's places and sky; the photographed sky and the telescope's star; the nebula; the cosmic web; the primordial plasma | [scene/sky.md](scene/sky.md) | The scene's places and sky; The photographed sky; The telescope's star; The nebula; The cosmic web; The primordial plasma |
 | a spiral galaxy: its arms, gas, dust, stars, its middle's light and a flash's front | [scene/galaxy.md](scene/galaxy.md) | Its passes hand the composite one layer; Its arms are a wave the matter passes through; The heights are nature's, the steps follow them; Its gas is read at the pixel; Its middle lights the dust, and dust stands between |
+| a star cluster: its stars by age and brightness, their places, its dust; the layer a body hands the composite | [scene/star_cluster.md](scene/star_cluster.md) | A star is its rank by brightness; Its light is the camera's exposure; Its layer is the bodies'; Its dust is lit by its brightest stars |
 | the zoom and pan | [scene/zoom.md](scene/zoom.md) | The zoom |
 | what stands in front of the holes (the front layers) | [scene/front.md](scene/front.md) | Sides; The band; The image; One draw for both layers; The composite |
 | the lens (Ray Traced, Kerr, Horizon Grid); the white hole | [scene/lens.md](scene/lens.md) | The lens; The White Hole |

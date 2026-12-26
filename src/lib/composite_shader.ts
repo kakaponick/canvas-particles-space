@@ -91,7 +91,7 @@ export const compositeFragmentShaderSource = `
   precision highp float;
 
   uniform sampler2D u_image;     // the particle scene: the trails' light in half floats, linear light above black
-  uniform float u_galaxy;        // 1 while u_image holds a galaxy's light under the trails', and in its alpha the share of the sky's light its dust lets by (galaxy_pass.ts)
+  uniform float u_galaxy;        // 1 while u_image holds a galaxy's or a star cluster's light under the trails', and in its alpha the share of the sky's light its dust lets by (body_layer.ts)
   uniform vec3 u_background;     // the background colour as linear light, which the trails' light adds to
   uniform float u_trailScale;    // the trails' light for each unit they hold: one over the share of it they carry while they owe a fade (trailCarried in particle_renderer.ts)
   uniform vec2 u_resolution;

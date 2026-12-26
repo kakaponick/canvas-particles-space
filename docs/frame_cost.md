@@ -132,6 +132,28 @@ frame with no bloom, no grade and no photograph (`frame.photo.on`) takes no pass
   its default, 1, for both every frame. The shade is laid while Core or a front gives light.
 - With no galaxy the pass draws nothing and the composite holds six instructions more.
 
+## A star cluster
+
+`star_cluster_pass.ts` (`docs/scene/star_cluster.md`), an RTX 3070 under Vulkan on a pod, 26.12.2026, `bench.mjs passes dist
+--rate 60 --seconds 3 --readback 8 --readback-passes "cluster dust,cluster stars,cluster join"`; no field, ring, lens or hole.
+
+| **Now**, µs a frame | The dust | The stars | The join |
+|---|---|---|---|
+| `cluster` 1 over the defaults, 120 000 stars, `starTelescope` 1 | none | 408 | 52 |
+| The camera among them, `clusterSize` 2 000 | none | 188 | 108 |
+| 600 000, the most, `clusterSize` 60 | none | 1 766 | 51 |
+| The preset `Globular Cluster` | none | 279 | 75 |
+| The preset `Pleiades`, dust over the whole frame | 2 413 | 215 | 51 |
+| The camera in that dust, `clusterSize` 1 500 at `cameraZoom` 1 | 1 821 | 154 | 53 |
+
+**What sets it.**
+- **The stars are their quads' pixels**, as wide as `telescopeReach` says: a term there wider than `telescopeStar` draws for
+  a faint star costs every star of the crowd.
+- **The dust is its ten steps**, each a read of the cloud, eight lamps' light and one look for a sheet; the threads of a sheet
+  met are three reads more, skipped where the dust there cannot show.
+- With no cluster nothing is drawn; the page makes no program or texture before the first frame that shows one, a render
+  starts the programs with the rest.
+
 ## The sheet, the photons and the lines
 
 **Now.** RTX (10.12.2026), µs a frame: the sheet at 24 rings, Well Shape 0, 10.0 to 10.6, and Well Shape 1, 5.0 to

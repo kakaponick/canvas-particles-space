@@ -7,9 +7,8 @@ A pane's file says what describe cannot: what a law **needs** that no setting sa
 to bend, matter that reaches the horizon, seconds of warm-up), its **keys** grouped by what they do, and how
 they act together, each trap told as cause -> what the frame shows. A key's range, default, unit, nature's
 value ("real"; "none" for a stand-in), gate and meaning at length are describe's: describe({ keys }), a
-filter word, or describe({ category }) with the pane's id. set() answers "inert" for a key whose gate is
-shut, and a film's plan for one shut at every second: a tracer that shows nothing has a shut gate:
-open it first.
+filter word, or describe({ category }) with the pane's id. A tracer that shows nothing
+has a shut gate: open it first.
 
 Editing these files: a name in backticks is a key, an option of a choice, a word of a film's script,
 a preset, a font, a film size, a caption place or a file, and the audit (`scripts/audit.mjs`) fails one that
@@ -41,7 +40,7 @@ its default, nature's value or its end where the words say so.
 | Sheet Light | [sheet-light.md](knobs/sheet-light.md) | a flash running over the sheet, its photons, two beams |
 | Sheet Marks | [sheet-marks.md](knobs/sheet-marks.md) | the path of light, the spin's axis, the drag's rings, the field's lines |
 | Background Stars | [stars.md](knobs/stars.md) | the eye's stars; the stars as Hubble, Webb or a ground telescope photographs them; the sky's colour |
-| Galaxy, Nebula, Cosmic Web, Primordial Plasma | [galaxy.md](knobs/galaxy.md), [nebula.md](knobs/nebula.md), [web.md](knobs/web.md), [plasma.md](knobs/plasma.md) | a spiral galaxy, left or flown past, its core's flare, its echo; the sky's three layers |
+| Galaxy, Star Cluster, Nebula, Cosmic Web, Primordial Plasma | [galaxy.md](knobs/galaxy.md), [star-cluster.md](knobs/star-cluster.md), [nebula.md](knobs/nebula.md), [web.md](knobs/web.md), [plasma.md](knobs/plasma.md) | a spiral galaxy, its core's flare and echo; a globular or open cluster; the sky's three layers |
 | Bloom, Grade, Film Look | [bloom.md](knobs/bloom.md), [grade.md](knobs/grade.md), [film.md](knobs/film.md) | the finish, a telescope's noise |
 
 **Playback.** `frameRateCap`, `fpsCounter`, `renderScale`, `antialiasing` (a device's, in no preset) and

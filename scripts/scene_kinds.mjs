@@ -66,6 +66,8 @@ const LAWS = {
   'the universe\'s clock: how far light has come, the age and the stars made by then': ['cosmic_clock.ts'],
   'a nebula: its turbulent gas, its dust and the stars that light both, and the maps of the sky they are laid into, built (gl_program.ts) and sent (gl_uniforms.ts) from the ground': ['nebula.ts', 'nebula_map.ts'],
   'a spiral galaxy: its stars, gas and dust in closed form, their light along a ray, the dust between its middle and each place, and the layer they are drawn into, built and sent from the ground': ['galaxy.ts', 'galaxy_shaders.ts', 'galaxy_pass.ts'],
+  'a star cluster: where its stars stand, what each is, how it is exposed': ['star_cluster.ts'],
+  'the layer a body drawn by passes of its own hands the composite': ['body_layer.ts'],
   'the state in numbers: the world, the pair, the stars and the field, measured': ['scene_measure.ts']
 }
 
@@ -74,6 +76,7 @@ const SHOW = {
   'the shape the field gathers into, the library of its places, its numbers and its census, handed to the step\'s runner as what the step may claim': ['shape_spec.ts', 'step_shape.ts', 'step_claim.ts', 'shape_census.ts', 'shape_library.ts'],
   'the title, its layout in a frame, and the blast\'s light on it': ['title_sprite.ts', 'title_life.ts', 'composite_show.ts'],
   'the sky': ['composite_sky.ts'],
+  'a star cluster as the sky\'s telescope shows it: its stars, the dust they light and the glow of the rest, drawn into the bodies\' layer': ['star_cluster_shaders.ts', 'star_cluster_pass.ts'],
   'a planet in the hole\'s stead: its map\'s turn and its ball in the composite': ['planet_turn.ts', 'composite_planet.ts'],
   'the film look: the shake, the letterbox, the bloom and the grade a frame lays, and their passes': ['film_look.ts', 'grade.ts', 'composite_film.ts', 'finish_shaders.ts'],
   'the finished picture put on the screen: a finer one brought down, its steps smoothed (SMAA)': ['screen_shaders.ts', 'screen_pass.ts']

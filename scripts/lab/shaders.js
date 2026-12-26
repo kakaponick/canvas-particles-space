@@ -4,6 +4,7 @@
 // stage waits for the driver to finish the first), then its waiting, as a film's render does, and watches what they link: a program that joins either
 // is built here without a line of this file. A program's seconds run from its own link.
 import { createParticleRenderer, startFlowCutProgram, startFlowMapProgram, startFlowProgram, startRendererPrograms } from '../../src/lib/particle_renderer'
+import { startClusterPrograms } from '../../src/lib/star_cluster_pass'
 import { startSupernovaPrograms } from '../../src/lib/supernova_pass'
 import { startSunPrograms } from '../../src/lib/sun_pass'
 import { programKey } from './program_key.js'
@@ -114,8 +115,8 @@ export async function shaders (gl, known = []) {
 
   // The renderer's own, each by its name in what startRendererPrograms returns
   // and those it starts on the first frame that asks for them: the flows' three (startFlowProgram, startFlowMapProgram,
-  // startFlowCutProgram), a supernova's and a near star's
-  const built = { ...startRendererPrograms(gl), flow: startFlowProgram(gl), flowMap: startFlowMapProgram(gl), flowCut: startFlowCutProgram(gl), supernova: startSupernovaPrograms(gl), sun: startSunPrograms(gl) }
+  // startFlowCutProgram), a supernova's, a near star's and a star cluster's
+  const built = { ...startRendererPrograms(gl), flow: startFlowProgram(gl), flowMap: startFlowMapProgram(gl), flowCut: startFlowCutProgram(gl), supernova: startSupernovaPrograms(gl), sun: startSunPrograms(gl), cluster: startClusterPrograms(gl) }
   const missing = []
   const name = (programs, prefix) => {
     for (const [key, build] of Object.entries(programs)) {

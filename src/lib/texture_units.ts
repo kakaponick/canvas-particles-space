@@ -62,7 +62,8 @@ export const TEXTURE_UNITS = {
   // they are worked out from (field_feedback.ts)
   gasMeans: 21,
   gasSums: 22,
-  // The galaxy's light with the field's trails over it (galaxy_pass.ts), which the composite reads in the trails' stead
+  // The light of a galaxy or a star cluster with the field's trails over it (body_layer.ts), which the composite reads in
+  // the trails' stead
   galaxy: 23,
   // No texture a program reads: the unit textures no shader reads are made on (copyTarget in field_feedback.ts:
   // a copy the scene keeps of itself to seek to, save in scene.ts, and the small target the trails' brightest
@@ -119,7 +120,9 @@ export const VOLUME_UNITS = {
   sunNoise: TEXTURE_UNITS.discMap,
   // The waves an old shock's front stands in and how they bend (supernova_threads.ts), which its threads' pass alone reads
   supernovaWaves: TEXTURE_UNITS.gasMeans,
-  supernovaBends: TEXTURE_UNITS.gasSums
+  supernovaBends: TEXTURE_UNITS.gasSums,
+  // The turbulence a star cluster's dust is cut from (star_cluster_pass.ts), which its own programs alone read
+  clusterNoise: TEXTURE_UNITS.rayImage
 } as const
 export const ARRAY_UNITS = {
   // How far the light of each of the nebula's stars goes, a layer to a star (nebula_map.ts), which its cubes are laid from
@@ -137,6 +140,8 @@ export const ARRAY_UNITS = {
   galaxyMap: TEXTURE_UNITS.echoSheet,
   galaxyShade: TEXTURE_UNITS.clockTable,
   galaxyLight: TEXTURE_UNITS.echoGrid,
+  // The light of a cluster's stars (star_cluster_pass.ts), which its own join alone reads
+  clusterLight: TEXTURE_UNITS.mergerTable,
   // A supernova's light behind its middle and before it (supernova_pass.ts), or a close pair's behind the body fed and
   // before it (donor_pass.ts), whichever the frame shows (showLayers of particle_renderer.ts), which the composite reads, and the maps
   // of its knots, which their own program alone reads

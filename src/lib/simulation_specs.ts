@@ -19,7 +19,7 @@ import { COSMIC_KELVIN, LIGHT_SPEED, REFERENCE_FPS } from './units'
 export const SETTINGS_CATEGORY_IDS = [
   'presets', 'playback', 'camera', 'particles', 'shape', 'lighting', 'black-hole', 'neutron-star', 'planet', 'sun', 'companion',
   'photon-ring', 'lensing', 'orbiting-stars', 'neighbour-star', 'flows', 'supernova', 'ringdown', 'title', 'space-grid', 'sheet-light', 'sheet-marks',
-  'stars', 'nebula', 'galaxy', 'web', 'plasma', 'bloom', 'grade', 'film'
+  'stars', 'nebula', 'galaxy', 'star-cluster', 'web', 'plasma', 'bloom', 'grade', 'film'
 ] as const
 
 export type SettingsCategoryId = typeof SETTINGS_CATEGORY_IDS[number]
@@ -2047,7 +2047,7 @@ export const SIMULATION_SETTING_SPECS = {
   ...within('stars', {
     // Ends: 0, none; 29, ten times its white point (2.87..2.91, the default scene)
     starsBrightness: curved(spoken(spec('Brightness', 0, 29, 0.05, times(2), 'Brightness of the background stars', { default: 1, gate: ['skyLight'] }), 'Star Brightness'), 3),
-    starTelescope: spoken(choice('Telescope', TELESCOPES, 'What photographs the stars; whose rays', { default: 0, gate: ['starsBrightness', 'skyLight'] }), 'Star Telescope'),
+    starTelescope: spoken(choice('Telescope', TELESCOPES, 'What photographs the stars; whose rays', { default: 0, gate: ['starsBrightness|cluster', 'skyLight|cluster'] }), 'Star Telescope'),
     // Ends: 0, none; 20 000, where the picture stops: every place of the frame lies under a star burnt white
     starCount: curved(spoken(spec('Count', 0, 20000, 1, count, 'Stars burnt white, in a megapixel', { default: 300, gate: PHOTOGRAPHED }), 'Star Count'), 4),
     // Ends: 0.4, where the picture stops: the brightest star of a frame outshines all the rest together a hundred times;
@@ -2087,24 +2087,24 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0.5, a pixel: half a CSS pixel is a device pixel at the largest pixel ratio (2), and narrower draws
     // no thinner, only dimmer; 2 400, the frame's reach: a star past the corner of a 4K screen (2 203 px from
     // its middle) is wider than every picture
-    starsSize: curved(spoken(spec('Size', 0.5, 2400, 0.05, px(2), 'Width of a star\'s point of light', { default: 1.55, gate: ['starsBrightness', 'skyLight'] }), 'Star Size'), 5),
+    starsSize: curved(spoken(spec('Size', 0.5, 2400, 0.05, px(2), 'Width of a star\'s point of light', { default: 1.55, gate: ['starsBrightness|cluster', 'skyLight|cluster'] }), 'Star Size'), 5),
     // Ends: 0, none; 10, where the picture stops: the brightest burnt to white a tenth of their cell across
     starBright: curved(spoken(spec('Bright Ones', 0, 10, 0.05, times(2), 'A few far brighter stars; 0 = none', { default: 0, gate: ['starsBrightness', '!starTelescope', 'skyLight'] }), 'Bright Stars'), 2),
     // Ends: 0, none; 10, where the picture stops: the brightest stand each in a white disc to its cell's edge
-    starHalo: curved(spoken(spec('Halo', 0, 10, 0.05, times(2), 'Light scattered round a bright star', { default: 1, gate: ['starsBrightness', 'starTelescope|starBright', 'skyLight'] }), 'Star Halo'), 2),
+    starHalo: curved(spoken(spec('Halo', 0, 10, 0.05, times(2), 'Light scattered round a bright star', { default: 1, gate: ['starsBrightness|cluster', 'starTelescope|starBright|cluster', 'skyLight|cluster'] }), 'Star Halo'), 2),
     // Ends: 0, a smooth glow; 1.3, where a needle's dark side takes a third of the glow
-    starNeedles: spoken(spec('Needles', 0, 1.3, 0.05, times(2), 'Fine needles in a bright star\'s glow', { default: 0.5, gate: PHOTOGRAPHED }), 'Star Needles'),
+    starNeedles: spoken(spec('Needles', 0, 1.3, 0.05, times(2), 'Fine needles in a bright star\'s glow', { default: 0.5, gate: ['starsBrightness|cluster', 'starTelescope', 'skyLight|cluster'] }), 'Star Needles'),
     // Ends: 0, a telescope with no vanes; 4, a cross past the cell a star is drawn in
-    starSpikes: spoken(spec('Spikes', 0, 4, 0.05, times(2), 'Rays a telescope draws round bright stars', { default: 1, gate: ['starsBrightness', 'starTelescope', 'skyLight'] }), 'Star Spikes'),
-    starSpikeTurn: spoken(spec('Spikes Turn', -45, 45, 1, deg(0), 'How the rays are turned', { default: 0, gate: ['starsBrightness', 'starTelescope', 'skyLight'] }), 'Star Spikes Turn'),
+    starSpikes: spoken(spec('Spikes', 0, 4, 0.05, times(2), 'Rays a telescope draws round bright stars', { default: 1, gate: ['starsBrightness|cluster', 'starTelescope', 'skyLight|cluster'] }), 'Star Spikes'),
+    starSpikeTurn: spoken(spec('Spikes Turn', -45, 45, 1, deg(0), 'How the rays are turned', { default: 0, gate: ['starsBrightness|cluster', 'starTelescope', 'skyLight|cluster'] }), 'Star Spikes Turn'),
     // Nature's: a filter's glass gives back some 1% of the light the detector throws at it. Ends: 0, none; 0.2, where the
     // picture stops: a white star's disc is white too
-    starGhost: curved(spoken(spec('Ghost', 0, 0.2, 0.001, share(1), 'Share of a star\'s light in a disc by it', { default: 0, real: 0.01, gate: ['starsBrightness', 'starBright|starTelescope', 'skyLight'] }), 'Star Ghost'), 2),
+    starGhost: curved(spoken(spec('Ghost', 0, 0.2, 0.001, share(1), 'Share of a star\'s light in a disc by it', { default: 0, real: 0.01, gate: ['starsBrightness|cluster', 'starBright|starTelescope|cluster', 'skyLight|cluster'] }), 'Star Ghost'), 2),
     // Ends: 1, a pixel: a disc no wider than the star; 2 400, the frame's reach: a disc past the corner of a 4K screen
     // (2 203 px from its middle)
-    starGhostSize: curved(spoken(spec('Ghost Size', 1, 2400, 1, px(0), 'Radius of the disc', { default: 60, gate: ['starsBrightness', 'starBright|starTelescope', 'starGhost', 'skyLight'] }), 'Star Ghost Size'), 4),
+    starGhostSize: curved(spoken(spec('Ghost Size', 1, 2400, 1, px(0), 'Radius of the disc', { default: 60, gate: ['starsBrightness|cluster', 'starBright|starTelescope|cluster', 'starGhost', 'skyLight|cluster'] }), 'Star Ghost Size'), 4),
     // Ends: -1, a disc in the frame's middle wherever its star is; 1, its own range: a disc as far past its star again
-    starGhostShift: spoken(spec('Ghost Offset', -1, 1, 0.005, share(1), 'How far from the star, by its way out', { default: 0.045, gate: ['starsBrightness', 'starBright|starTelescope', 'starGhost', 'skyLight'] }), 'Star Ghost Offset'),
+    starGhostShift: spoken(spec('Ghost Offset', -1, 1, 0.005, share(1), 'How far from the star, by its way out', { default: 0.045, gate: ['starsBrightness|cluster', 'starBright|starTelescope|cluster', 'starGhost', 'skyLight|cluster'] }), 'Star Ghost Offset'),
     // Ends: 0, steady; 0.5, its own range: a star's swing reaches none at its bottom (1 - 2 × 50%), and past it
     // its light would go below none
     starsTwinkle: spoken(spec('Twinkle', 0, 0.5, 0.01, share(0), 'Share of a star\'s light that flickers', { default: 0.15, gate: ['starsBrightness', '!starTelescope', 'skyLight'] }), 'Star Twinkle'),
@@ -2241,6 +2241,51 @@ export const SIMULATION_SETTING_SPECS = {
     // of 1 in the visible (Guver and Ozel 2009), and each takes 2.5e-24 of a photon of 6.4 keV, scattered ones with it
     // (Morrison and McCammon 1983)
     galaxyFrontDim: curved(spoken(spec('Front Dimming', 0, 1, 0.001, share(1), 'By the dust on its way; X-rays 0.6%', { default: 0.006, real: 0.006, gate: ['galaxy', 'galaxyDust', 'galaxyFront', 'galaxyFrontLight'] }), 'Galaxy Front Dimming'), 3)
+  }),
+  ...within('star-cluster', {
+    // Ends: 0, off; 50, where the picture stops: its faintest star white
+    cluster: curved(spoken(spec('Brightness', 0, 50, 0.01, times(2), 'A star cluster at the hole; 0 = off', { default: 0 }), 'Star Cluster Brightness'), 3),
+    // Ends: 1, the frame: a cluster ten pixels across; 100 000, precision: a thousandth of its radius to a pixel of 1080p
+    clusterSize: curved(spoken(spec('Size', 1, 100000, 0.5, percent(1), 'Circle of half its stars, % of short side', { default: 24, gate: ['cluster'] }), 'Star Cluster Size'), 5),
+    // Ends: 1, a star; 600 000, frame time
+    clusterStars: curved(spoken(spec('Stars', 1, 600000, 1, count, 'How many are bright enough to be drawn', { default: 120000, gate: ['cluster'] }), 'Star Cluster Stars'), 4),
+    // Ends: 1, a cluster whose first stars have just lit; 13 500, nature's: the oldest clusters of the Milky Way
+    clusterAge: curved(spoken(spec('Age', 1, 13500, 1, myr(0), 'Old: red giants; young: blue stars', { default: 12500, gate: ['cluster'] }), 'Star Cluster Age'), 4),
+    // Ends: nature's range: the poorest globular cluster, the richest open one
+    clusterMetals: spoken(spec('Metals', -2.4, 0.5, 0.01, plain(2), 'Power of ten of the Sun\'s share; 0 = Sun', { default: -1.7, gate: ['cluster'] }), 'Star Cluster Metals'),
+    // Ends: 0.5, the giants alone; 12, nature's: the least star that burns hydrogen, in an old cluster
+    clusterDepth: spoken(spec('Depth', 0.5, 12, 0.1, plain(1), 'Magnitudes seen under the brightest dwarfs', { default: 3, gate: ['cluster'] }), 'Star Cluster Depth'),
+    // Ends: nature's range (Harris 1996): the loosest of the globular clusters, one whose core has collapsed
+    clusterConcentration: spoken(spec('Concentration', 0.3, 2.5, 0.01, plain(2), 'Higher: a small dense core in a wide halo', { default: 1.7, gate: ['cluster'] }), 'Star Cluster Concentration'),
+    // Ends: 0, none; 1, all of them
+    clusterClumps: spoken(spec('Clumps', 0, 1, 0.01, share(0), 'Share of its stars in clumps; young ones', { default: 0, gate: ['cluster'] }), 'Star Cluster Clumps'),
+    // Ends: 0, the light and the heavy mixed; 1, nature's end: every mass with the same energy
+    clusterSegregation: spoken(spec('Heavy Stars Sink', 0, 1, 0.01, share(0), 'How far the heavy have sunk to its middle', { default: 0.5, gate: ['cluster'] }), 'Star Cluster Heavy Stars Sink'),
+    // Ends: 0, none; 20, where the picture stops: of every five stars drawn one is a giant
+    clusterGiants: curved(spoken(spec('Giants', 0, 20, 0.05, times(2), 'Stars past their prime; 1 = real', { default: 1, real: 1, gate: ['cluster'] }), 'Star Cluster Giants'), 3),
+    // Ends: 0, none; 5, nature's: the densest cores hold as many as five to a star of the horizontal branch
+    clusterStragglers: curved(spoken(spec('Blue Stragglers', 0, 5, 0.05, times(2), 'Merged stars, blue again', { default: 0.5, gate: ['cluster', 'clusterGiants'] }), 'Star Cluster Blue Stragglers'), 2),
+    // Ends: 0, one exposure at every distance; 1, one exposed anew at each
+    clusterFollows: spoken(spec('Exposure Follows', 0, 1, 0.01, share(0), 'Exposed for the light where you stand', { default: 1, gate: ['cluster'] }), 'Star Cluster Exposure Follows'),
+    // Ends: 0, all white; 4, where the picture stops: each star red, white or blue
+    clusterColor: spoken(spec('Color Depth', 0, 4, 0.05, times(2), '1 = Hubble\'s filters; the eye sees 0.6', { default: 1, real: 1, gate: ['cluster'] }), 'Star Cluster Color Depth'),
+    // Ends: nature's range: the coolest star's heat, a hot blue one's
+    clusterWhite: curved(spoken(spec('White Heat', 2500, 30000, 50, kelvin(0), 'The heat of a star shown white', { default: 6000, gate: ['cluster', 'clusterColor'] }), 'Star Cluster White Heat'), 2),
+    // Ends: 0.1, the light as it is; 100 000, where the picture stops: every star's glow as white as its point
+    clusterRange: curved(spoken(spec('Range', 0.1, 100000, 0.1, plain(1), 'Higher: faint stars lifted to the bright', { default: 30, gate: ['cluster'] }), 'Star Cluster Range'), 4),
+    // Ends: 0.3, the picture's own pixels; 6, frame time
+    clusterPoint: curved(spoken(spec('Star Size', 0.3, 6, 0.01, times(2), 'A star\'s point in the telescope', { default: 1, gate: ['cluster'] }), 'Star Cluster Star Size'), 2),
+    clusterSeed: spoken(spec('Seed', 0, 999, 1, count, 'Another cluster of the same kind', { default: 1, gate: ['cluster'] }), 'Star Cluster Seed'),
+    // Ends: 0, none; 20, where the picture stops: nothing behind its middle is seen
+    clusterDust: curved(spoken(spec('Dust', 0, 20, 0.01, times(2), 'Dust round it; at 1 a third gets through', { default: 0, gate: ['cluster'] }), 'Star Cluster Dust'), 3),
+    // Ends: 0, none; 50, where the picture stops: the dust white round every bright star
+    clusterDustLight: curved(spoken(spec('Dust Light', 0, 50, 0.01, times(2), 'Its stars\' light on the dust; 1 = real', { default: 1, real: 1, gate: ['cluster', 'clusterDust'] }), 'Star Cluster Dust Light'), 3),
+    // Ends: 0, soft clouds; 1, all of it in threads
+    clusterStreaks: spoken(spec('Streaks', 0, 1, 0.01, share(0), 'Dust combed into fine threads', { default: 0.6, gate: ['cluster', 'clusterDust'] }), 'Star Cluster Streaks'),
+    // Ends: 0.2, a cloud inside the core; 6, past the edge of a loose cluster (4 at Concentration 0.7)
+    clusterDustSize: spoken(spec('Dust Size', 0.2, 6, 0.05, times(2), 'The cloud, against its stars', { default: 1.6, gate: ['cluster', 'clusterDust'] }), 'Star Cluster Dust Size'),
+    // Ends: 0, the stars' own colour; 6, where the picture stops: blue alone
+    clusterDustColor: spoken(spec('Dust Blue', 0, 6, 0.05, times(2), 'How much more blue than red it throws', { default: 1.3, real: 1.3, gate: ['cluster', 'clusterDust', 'clusterDustLight'] }), 'Star Cluster Dust Blue')
   }),
   ...within('web', {
     // Ends: 0, off; 1.6, ten times its white point (0.153..0.157, the default scene)

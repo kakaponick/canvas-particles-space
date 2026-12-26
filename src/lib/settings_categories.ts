@@ -1,5 +1,5 @@
 import {
-  Aperture, Atom, AudioWaveform, Blend, BookMarked, Camera, Cloud, Disc3, DraftingCompass, Droplet, Earth, Eclipse, Film, Flame, Gauge, Grid3x3, Lightbulb,
+  Aperture, Atom, AudioWaveform, Blend, BookMarked, Camera, ChartScatter, Cloud, Disc3, DraftingCompass, Droplet, Earth, Eclipse, Film, Flame, Gauge, Grid3x3, Lightbulb,
   Network, Orbit, Palette, Shapes, Sparkle, Sparkles, Star, Sun, SunDim, Torus, Type, Wind, Zap, type LucideIcon
 } from 'lucide-react'
 import { isGraded } from './grade'
@@ -107,6 +107,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
     { id: 'stars', title: 'Background Stars', icon: Star, help: 'The sky color and the stars far behind', on: state => state.starsBrightness > 0, turn: { key: 'starsBrightness', on: 1 } },
     { id: 'nebula', title: 'Nebula', icon: Cloud, help: 'Clouds of gas and dust, lit by the stars inside them', on: state => state.nebula > 0, turn: { key: 'nebula', on: 1 } },
     { id: 'galaxy', title: 'Galaxy', icon: Disc3, help: 'A spiral galaxy: stars, gas and dust', on: state => state.galaxy > 0, turn: { key: 'galaxy', on: 1 } },
+    { id: 'star-cluster', title: 'Star Cluster', icon: ChartScatter, help: 'A crowd of stars born together', on: state => state.cluster > 0, turn: { key: 'cluster', on: 1 } },
     { id: 'web', title: 'Cosmic Web', icon: Network, help: 'Galaxies strung along filaments', on: state => state.cosmicWeb > 0, turn: { key: 'cosmicWeb', on: 1 } },
     { id: 'plasma', title: 'Primordial Plasma', icon: Flame, help: 'The young universe glowing beyond it all', on: state => state.plasma > 0, turn: { key: 'plasma', on: 1 } }
   ],

@@ -43,8 +43,11 @@ import { LIGHT_TIME_COLUMNS, LIGHT_TIME_HEIGHT, lightTimeTable } from './light_t
 import { LEAN_CELLS, type StarLean } from './star_surface'
 import { ARRAY_UNITS, CUBE_UNITS, TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
 import { GAS_PARTS, GAS_TEXELS, gasTable } from './gas_light'
+import { createBodyLayer } from './body_layer'
 import type { GalaxyFrame } from './galaxy'
 import { createGalaxyHand } from './galaxy_pass'
+import type { ClusterFrame } from './star_cluster'
+import { createClusterHand } from './star_cluster_pass'
 import { NEBULA_LAID } from './nebula'
 import { NEBULA_GAIN } from './composite_sky'
 import { createScreenPass, type SmaaTables } from './screen_pass'
@@ -640,6 +643,8 @@ export interface TitleSettings extends Record<TitleCopy, number> {
 export interface FrameInput extends FieldInput, Record<FrameCopy, number> {
   // A spiral galaxy at the holes' place (galaxy.ts)
   galaxy: GalaxyFrame
+  // A star cluster there (star_cluster.ts)
+  cluster: ClusterFrame
   // A shape the field gathers into, its numbers beside the step's (layShape in step_shape.ts), which the step's
   // runner is handed through the shape's census (shape_census.ts)
   shape: ShapeStep
@@ -1349,8 +1354,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   let nebulaBuilds: NebulaPrograms | null = null
   let nebulaMaps: NebulaMaps | null = null
   let nebulaFailed = false
-  // The galaxy's programs, its map and its layer, which the composite reads in the trails' stead (galaxy_pass.ts)
-  const galaxy = createGalaxyHand(gl, parallelCompile)
+  // The layer the composite reads in the trails' stead (body_layer.ts), and the bodies drawn into it: a galaxy, its
+  // programs and its map (galaxy_pass.ts), and a star cluster (star_cluster_pass.ts)
+  const bodies = createBodyLayer(gl)
+  const galaxy = createGalaxyHand(gl, parallelCompile, bodies)
+  const cluster = createClusterHand(gl, parallelCompile, bodies)
   // A supernova's passes (supernova_pass.ts), made by the first frame that shows one
   let supernovaBuilds: SupernovaPrograms | null = null
   let supernovaPass: SupernovaPass | null = null
@@ -1698,6 +1706,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (!supernovaBuilds && !supernovaPass && !supernovaFailed) supernovaBuilds = startSupernovaPrograms(gl)
     if (!donorBuilds && !donorPass && !donorFailed) donorBuilds = startDonorPrograms(gl)
     sun.start()
+    cluster.start()
     for (const variant of VARIANT_ORDER) startVariant(variant)
     for (const parts of telescopeParts) startVariant(TELESCOPE_VARIANT + parts)
     startOrbitFramed()
@@ -1731,7 +1740,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     for (const { build } of flowPrograms) count(build)
     for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, echoFrontMarchBuild, echoFrontScatterBuild, nebulaBuilds?.reach ?? null, nebulaBuilds?.sky ?? null, ...Object.values(supernovaBuilds ?? {}), ...Object.values(donorBuilds ?? {})]) count(build)
     // and the variants of the field's step its frames take (expectSteps)
-    return left + galaxy.waiting() + sun.waiting() + field.waiting(stepsExpected)
+    return left + galaxy.waiting() + cluster.waiting() + sun.waiting() + field.waiting(stepsExpected)
   }
   // The variants of the field's step a film's frames take (step_gates.ts), which waiting starts and counts
   let stepsExpected: readonly number[] = []
@@ -3491,9 +3500,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // The background's light, linear as the trails' is, which it is added to, and the trails' light for each
     // unit they hold
     setUniform3f(gl, u.background, Math.pow(background[0] / 255, 2.2), Math.pow(background[1] / 255, 2.2), Math.pow(background[2] / 255, 2.2))
-    setUniform1f(gl, u.trailScale, galaxy.shown ? 1 : 1 / trailCarried(own.trailOwed))
-    setUniform1f(gl, u.galaxy, galaxy.shown ? 1 : 0)
-    if (program) galaxy.point(program)
+    setUniform1f(gl, u.trailScale, bodies.shown ? 1 : 1 / trailCarried(own.trailOwed))
+    setUniform1f(gl, u.galaxy, bodies.shown ? 1 : 0)
+    if (program) bodies.point(program)
     if (program && (variant & SUPERNOVA_VARIANT) > 0) sun.point(program)
     // The settings it reads as they are, the title's while it is shown, each under its store's key
     for (let i = 0; i < COMPOSITE_SENT.length; i++) setUniform1f(gl, u.sent[i], settings[COMPOSITE_SENT[i]])
@@ -4278,7 +4287,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     prepareSun(frame)
     prepareEcho(frame.composite)
     prepareNebula(frame.composite)
-    if (!galaxy.draw(frame.galaxy, whole > 0, width, height, ratio, own.layerZoom, own.layerZoomX, own.layerZoomY, 1 / trailCarried(own.trailOwed))) leftOut++
+    // The trails lie over the last body drawn into the layer
+    bodies.shown = false
+    if (!cluster.ready(frame.cluster, whole > 0)) leftOut++
+    const clustered = cluster.stands && frame.cluster.brightness > 0
+    const trailLight = 1 / trailCarried(own.trailOwed)
+    if (!galaxy.draw(frame.galaxy, whole > 0, width, height, ratio, own.layerZoom, own.layerZoomX, own.layerZoomY, clustered ? 0 : trailLight)) leftOut++
+    if (clustered) cluster.draw(frame.cluster, width, height, ratio, own.layerZoom, own.layerZoomX, own.layerZoomY, trailLight)
     // The screen itself, or the picture the last passes smooth or bring down to it (screen_pass.ts)
     const shown = screenPass.target()
     if (finished) {
@@ -4784,6 +4799,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
     nebulaMaps?.dispose()
     galaxy.dispose()
+    cluster.dispose()
+    bodies.dispose()
     supernovaPass?.dispose()
     sun.dispose()
     for (const build of Object.values(supernovaBuilds ?? {})) dropProgram(gl, build)

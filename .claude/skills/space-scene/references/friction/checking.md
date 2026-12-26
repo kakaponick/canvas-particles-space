@@ -9,6 +9,11 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/lab.mjs`, `src/lib/galaxy_pass.ts`; the habit: a term said to average 1 is read off the card before
   its comment is written.
 
+### A cluster's arrangement chosen over trial stills (2026-12-26)
+- Missing: `space.mjs stars <film>` over seeds: for each `clusterSeed` where its brightest stars stand on the frame, their
+  light and heat, ranked by how evenly they fill it, so a still is drawn of the few that serve.
+- Where: `src/lib/star_cluster_shaders.ts`; the habit: star-cluster.md, `clusterSeed`.
+
 ### A hash of cells that another card would draw otherwise (2026-12-26)
 - Missing: `lab.mjs hash <function>`, a GLSL hash run over whole faces of cells for stars in rows and for how far another
   rounding moves its draws, on the card and in Node.

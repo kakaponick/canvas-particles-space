@@ -29,7 +29,7 @@ Field` (sparse) and move:
 
 - How packed: `starCount`, stars burnt white to a megapixel, 60 for a deep field, 5 000 for a star cloud. Black between a few brilliant
   stars: `starSteep` 0.6 and lower; a crowd of near equals: 1.1 and up.
-- A globular cluster's look, some thirty giants over a crowd: `starGiants` 24 with `starGiantLight` 28.
+- A flat crowd under some thirty giants: `starGiants` 24 with `starGiantLight` 28. A cluster to fly into: star-cluster.md.
 - How evenly: `starClumps` 0.2 to 0.3 with `starClumpSize` a quarter of the frame, `starPairs` for close doubles, `starHaze` for
   the glow of the stars too faint to tell apart.
 - `starsSkyEven` 0 in any frame at `cameraZoom` 1: at 1 the corners of a wide frame hold a third of the middle's stars.
@@ -37,7 +37,8 @@ Field` (sparse) and move:
   `starWhite` for the heat shown white. A gold cast is `starGreen` 1.18 over a cool `starHeat`; orange faint stars under white
   ones are `starHeatRise` 0.15.
 - Rays: `starSpikes`, `starSpikeTurn` 45 for Hubble's cross on its corner; `starHalo` for the colored disc, `starNeedles` for
-  the fine rays in it. Exposure is `starsBrightness`, and longer rays come from it.
+  the fine rays in it (0 an even rim, 0.2 to 0.4 a photograph's few, 1 a burst). Exposure is `starsBrightness`, and longer
+  rays come from it.
 - A photograph's flaws: `photoNoise` 0.01, `photoFringe` 0.3 (film.md) and, on the ground, `starGhost` 0.02 with
   `starGhostSize` 60, standing off its star by `starGhostShift` of the star's way out. A black with none of them is told
   for a drawing first.

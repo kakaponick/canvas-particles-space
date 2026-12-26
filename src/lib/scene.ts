@@ -78,6 +78,7 @@ import { measureScene, type SceneMeasure } from './scene_measure'
 import { layTracedDisc } from './disc_trace'
 import { STAR_SPREAD, laySky } from './composite_sky'
 import { createGalaxyFrame, layGalaxy } from './galaxy'
+import { createClusterFrame, layCluster } from './star_cluster'
 import { createFallLaid, layFall } from './falling_camera'
 export type { TitleSprite } from './title_sprite'
 export type { SceneMeasure } from './scene_measure'
@@ -587,6 +588,7 @@ function createSceneParts (seed: number, input: SceneInput) {
       alpha: 0, x: 0, y: 0, reveal: 1, dissolve: 0, pull: 0, swirl: 0, reach: 0, capture: 0, scale: 1, grain: 1, burn: 0, fall: 0
     } satisfies Omit<TitleSettings, TitleCopy> as TitleSettings,
     galaxy: createGalaxyFrame(),
+    cluster: createClusterFrame(),
     composite: {
       time: 0,
       holeX: 0,
@@ -2019,6 +2021,8 @@ function layWaves (
   laySky(composite, own, state, settings.vanishX, settings.vanishY, shortSide, Math.max(viewportWidth, viewportHeight) / 2, dt)
   // The galaxy, a body of the scene at the holes' place (galaxy.ts)
   layGalaxy(frame.galaxy, state, settings, p.pose, pivotOf(state), shortSide, dt)
+  // and a star cluster there (star_cluster.ts)
+  layCluster(frame.cluster, state, settings, p.pose, pivotOf(state), shortSide)
   readSceneColor(composite.colorFlash, state.colorFlash)
   readSceneColor(composite.colorLight, state.colorLight)
   readSceneColor(composite.colorDust, state.colorDust)

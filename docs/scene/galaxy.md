@@ -11,7 +11,7 @@ A body of the scene at the main hole's place, or off it by Across, Down and Away
 - **The stars** are quads by families of 32 (a cluster's glow, two clouds of hydrogen, the cluster's stars, the field's blue and red giants), lit by the square of the distance. Two clusters of three stand by fours in a complex.
 - **The join** puts the light on the screen's scale by its arc sine (Range), whitens what comes near the scale's top as a full plate does, lets what outshines white eight times over through as it is for the bloom, and lays the field's trails over it.
 
-The composite reads the join's layer in the trails' stead (`galaxy.point`), so the galaxy takes no sampler of its sixteen and the lens bends it; the layer's alpha is the share of the sky's light its dust lets by (`skyThrough`). The camera falling into the hole reads no alpha.
+The composite reads the join's layer as any body's: scene/star_cluster.md, "Its layer is the bodies'".
 
 Reads: `GALAXY_COPIES`, the settings taken as they are; the camera's pose, which `layGalaxyView` turns into the galaxy's frame, its x along the bar and turning with the arms.
 

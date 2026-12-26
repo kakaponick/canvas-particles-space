@@ -83,7 +83,7 @@ import { KEPT, heldAt, keep, keptFile, keptRun, openWork, readsOf, recordReads, 
 
 // The subjects, a file of scripts/laws/ each by its name, in the order their laws are printed
 const SUBJECTS = ['stars', 'pair', 'ringing', 'merger', 'rays', 'kerr', 'light_front', 'measure', 'sheet_measure', 'sheet_matter', 'sheet_light', 'mirrors',
-  'bodies', 'heat', 'field', 'gates', 'birth', 'flight', 'blast', 'supernova', 'donor', 'sun', 'kerr_matter', 'light', 'ends', 'world', 'waves', 'flows', 'echo', 'echo_first', 'finish', 'sky', 'nebula', 'galaxy', 'fall', 'picture']
+  'bodies', 'heat', 'field', 'gates', 'birth', 'flight', 'blast', 'supernova', 'donor', 'sun', 'kerr_matter', 'light', 'ends', 'world', 'waves', 'flows', 'echo', 'echo_first', 'finish', 'sky', 'nebula', 'galaxy', 'star_cluster', 'fall', 'picture']
 
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [
@@ -94,7 +94,7 @@ const MODULES = [
   'step_laws', 'step_kerr', 'step_birth', 'step_sheet', 'pair_metric', 'orbit_age', 'merger_fits', 'merger_attach', 'merger_ring', 'merger_phases', 'tidal_debris', 'flows',
   'remnant_fit', 'remnant_table', 'last_stretch', 'blast_echo_moving', 'pair_clock', 'camera_pose', 'grade', 'film_look', 'composite_film', 'blast', 'cosmic_clock', 'light_time', 'step_retarded', 'texture_units', 'film_script', 'film',
   'supernova', 'supernova_threads', 'supernova_knots', 'blast_dust', 'donor', 'donor_glsl', 'sun', 'sun_glsl', 'sun_corona',
-  'line_shaders', 'step_chance', 'step_gates', 'step_shape', 'shape_census', 'shape_spread', 'preset_scenes', 'nebula', 'galaxy', 'galaxy_shaders', 'composite_sky', 'falling_camera', 'falling_spin', 'fall_light', 'gas_light', 'descent_camera', 'descent_look', 'scroll_motion', 'camera_hand', 'picture_numbers'
+  'line_shaders', 'step_chance', 'step_gates', 'step_shape', 'shape_census', 'shape_spread', 'preset_scenes', 'nebula', 'galaxy', 'galaxy_shaders', 'star_cluster', 'star_cluster_shaders', 'composite_sky', 'falling_camera', 'falling_spin', 'fall_light', 'gas_light', 'descent_camera', 'descent_look', 'scroll_motion', 'camera_hand', 'picture_numbers'
 ]
 // The page's store, whose state is the settings a scene is handed at their defaults (stand_in.mjs)
 const STORE = 'particle_store'

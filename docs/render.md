@@ -22,7 +22,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
    only when what it holds has moved. So are the nebula's maps of the sky (`prepareNebula`, `nebula_map.ts`), when a
    setting they are laid from has moved: whole in a frame drawn whole, a tile a frame on the page. A galaxy's light
    (`galaxy_pass.ts`) is marched after them into a layer, the trails laid over it, which the composite reads in their
-   stead (scene/galaxy.md). While either is on, a supernova and the dust its flash lights are drawn before the
+   stead (scene/galaxy.md), and a star cluster's (`star_cluster_pass.ts`, scene/star_cluster.md) after it into the same
+   layer. While a supernova or the dust its flash lights is on, both are drawn before the
    composite each frame, together, into two layers, past the blast's middle and before it (`prepareSupernova`,
    `supernova_pass.ts`); their maps are laid once a seed. A neighbour star and its gas take the same two layers in a
    frame with no blast (`prepareDonor`, `donor_pass.ts`; scene/neighbour_star.md). A star seen near has two of its own,

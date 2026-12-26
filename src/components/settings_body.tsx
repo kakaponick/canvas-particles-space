@@ -1390,6 +1390,47 @@ function SettingsBody () {
           </SettingsFine>
         </SettingsSection>
 
+        <SettingsSection id="star-cluster">
+          {/* How bright and how large, what its stars are and how they stand, its dust, then the photograph's own terms */}
+          <SettingSlider field="cluster" />
+          <SettingSlider field="clusterSize" />
+          <SettingSlider field="clusterStars" />
+          <SettingSlider field="clusterAge" />
+          <SettingsGroup label="Crowd">
+            <SettingSlider field="clusterConcentration" />
+            <SettingSlider field="clusterClumps" />
+          </SettingsGroup>
+          <SettingsGroup label="Dust">
+            <SettingSlider field="clusterDust" />
+            <SettingSlider field="clusterDustLight" />
+            <SettingSlider field="clusterStreaks" />
+          </SettingsGroup>
+          <SettingsGroup label="Photograph">
+            <SettingSlider field="clusterDepth" />
+            <SettingSlider field="clusterRange" />
+            <SettingSlider field="clusterColor" />
+            <SettingSlider field="clusterPoint" />
+          </SettingsGroup>
+          <SettingsFine>
+            {/* What it is made of, how it has settled, its dust's shape, how it is exposed */}
+            <SettingsGroup label="Stars">
+              <SettingSlider field="clusterMetals" />
+              <SettingSlider field="clusterGiants" />
+              <SettingSlider field="clusterStragglers" />
+              <SettingSlider field="clusterSegregation" />
+              <SettingSlider field="clusterSeed" />
+            </SettingsGroup>
+            <SettingsGroup label="Dust">
+              <SettingSlider field="clusterDustSize" />
+              <SettingSlider field="clusterDustColor" />
+            </SettingsGroup>
+            <SettingsGroup label="Exposure">
+              <SettingSlider field="clusterWhite" />
+              <SettingSlider field="clusterFollows" />
+            </SettingsGroup>
+          </SettingsFine>
+        </SettingsSection>
+
         <SettingsSection id="web">
           {/* How bright and how large the web is, its filaments, its galaxies and their colour, and the age it is seen at */}
           <SettingSlider field="cosmicWeb" />

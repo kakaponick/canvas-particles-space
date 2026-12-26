@@ -8,6 +8,7 @@
 
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
 import { getUniform, put4, rowUniforms, setUniform2f, setUniform1f } from './gl_uniforms'
+import type { BodyLayer } from './body_layer'
 import type { GalaxyFrame } from './galaxy'
 import { DUST_FORWARD, gasWidth } from './nebula'
 import {
@@ -49,7 +50,7 @@ export function startGalaxyPrograms (gl: WebGL2RenderingContext): GalaxyBuilds {
 export interface GalaxyPass {
   /**
    * Draws the galaxy over a picture of `width` by `height` device pixels, `ratio` of them a CSS pixel, into its layer
-   * (TEXTURE_UNITS.galaxy): the trails, each unit of theirs `trail` of light, over it. `zoom` about `zoomX`, `zoomY` is
+   * (body_layer.ts): the trails, each unit of theirs `trail` of light, over it. `zoom` about `zoomX`, `zoomY` is
    * the zoom the layers are drawn at. Leaves the screen bound, the viewport the picture's
    */
   draw: (frame: GalaxyFrame, width: number, height: number, ratio: number, zoom: number, zoomX: number, zoomY: number, trail: number) => void
@@ -60,7 +61,7 @@ function createTarget (gl: WebGL2RenderingContext) {
   return { framebuffer: gl.createFramebuffer() }
 }
 
-export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt): GalaxyPass {
+export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt, layer: BodyLayer): GalaxyPass {
   const strips = gl.getExtension('EXT_texture_filter_anisotropic')
   const array = (unit: number, width: number, height: number, layers: number, levels: number, repeats: boolean) => {
     const texture = gl.createTexture()
@@ -97,19 +98,11 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
   for (let k = 0; k < GALAXY_SHADE_LAYERS; k++) gl.framebufferTextureLayer(gl.FRAMEBUFFER, shadeLayers[k], shade, 0, k)
   gl.drawBuffers(shadeLayers)
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-  // The light of the march and the stars, and the layer it is joined with the trails in, as large as the picture
+  // The light of the march and the stars, as large as the picture
   let light: WebGLTexture | null = null
   const lightBuffer = gl.createFramebuffer()
-  const layer = gl.createTexture()
-  const layerBuffer = gl.createFramebuffer()
   let sizedWidth = 0
   let sizedHeight = 0
-  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.galaxy)
-  gl.bindTexture(gl.TEXTURE_2D, layer)
-  for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) {
-    gl.texParameteri(gl.TEXTURE_2D, name, value)
-  }
-  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
 
   function size (width: number, height: number) {
     if (width === sizedWidth && height === sizedHeight) return
@@ -119,11 +112,6 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
     light = array(ARRAY_UNITS.galaxyLight, width, height, 1, 1, false)
     gl.bindFramebuffer(gl.FRAMEBUFFER, lightBuffer)
     gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, light, 0, 0)
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.galaxy)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null)
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, layerBuffer)
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, layer, 0)
   }
 
   const samplers = {
@@ -282,7 +270,7 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
     gl.useProgram(built.stars)
     send(starUniforms, f, ratio, zoom, zoomX, zoomY, trail)
     drawStars(f, width, height, ratio)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, layerBuffer)
+    layer.open(width, height)
     gl.useProgram(built.join)
     send(joinUniforms, f, ratio, zoom, zoomX, zoomY, trail)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
@@ -292,8 +280,8 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
   }
 
   function dispose () {
-    for (const buffer of [...tileBuffers, mapBuffer, shadeBuffer, lightBuffer, layerBuffer]) gl.deleteFramebuffer(buffer)
-    for (const texture of [tiles, map, shade, light, layer]) gl.deleteTexture(texture)
+    for (const buffer of [...tileBuffers, mapBuffer, shadeBuffer, lightBuffer]) gl.deleteFramebuffer(buffer)
+    for (const texture of [tiles, map, shade, light]) gl.deleteTexture(texture)
     gl.deleteVertexArray(starArray)
     gl.deleteBuffer(corners)
     for (const name of GALAXY_PROGRAMS) gl.deleteProgram(built[name])
@@ -303,26 +291,20 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
 }
 
 export interface GalaxyHand {
-  /** Whether the layer the composite reads holds a galaxy this frame */
-  readonly shown: boolean
   /** Hands the programs to the driver, if they are not there yet */
   start: () => void
   /** How many of them the driver still compiles */
   waiting: () => number
   /** Draws a frame's galaxy into its layer (GalaxyPass); false where the page's driver is not done with its programs */
   draw: (frame: GalaxyFrame, whole: boolean, width: number, height: number, ratio: number, zoom: number, zoomX: number, zoomY: number, trail: number) => boolean
-  /** Points the composite program in use at the galaxy's layer, or at the trails while there is none */
-  point: (program: WebGLProgram) => void
   dispose: () => void
 }
 
 /** The galaxy as the renderer holds it: nothing on the card until a frame shows one or start is called */
-export function createGalaxyHand (gl: WebGL2RenderingContext, parallel: KHR_parallel_shader_compile | null): GalaxyHand {
+export function createGalaxyHand (gl: WebGL2RenderingContext, parallel: KHR_parallel_shader_compile | null, layer: BodyLayer): GalaxyHand {
   let builds: GalaxyBuilds | null = null
   let pass: GalaxyPass | null = null
   let failed = false
-  let shown = false
-  const pointed = new Map<WebGLProgram, { at: WebGLUniformLocation | null, unit: number }>()
 
   function start () {
     if (!builds && !pass && !failed) builds = startGalaxyPrograms(gl)
@@ -348,33 +330,20 @@ export function createGalaxyHand (gl: WebGL2RenderingContext, parallel: KHR_para
     }
     builds = null
     if (failed) for (const name of GALAXY_PROGRAMS) gl.deleteProgram(built[name] ?? null)
-    else pass = createGalaxyPass(gl, built)
+    else pass = createGalaxyPass(gl, built, layer)
     return pass
   }
 
   return {
-    get shown () { return shown },
     start,
     waiting,
     draw (frame, whole, width, height, ratio, zoom, zoomX, zoomY, trail) {
-      shown = false
       if (frame.brightness <= 0) return true
       const drawer = ready(whole)
       if (!drawer) return failed
       drawer.draw(frame, width, height, ratio, zoom, zoomX, zoomY, trail)
-      shown = true
+      layer.shown = true
       return true
-    },
-    point (program) {
-      let held = pointed.get(program)
-      if (!held) {
-        held = { at: gl.getUniformLocation(program, 'u_image'), unit: TEXTURE_UNITS.scene }
-        pointed.set(program, held)
-      }
-      const unit = shown ? TEXTURE_UNITS.galaxy : TEXTURE_UNITS.scene
-      if (held.unit === unit) return
-      held.unit = unit
-      gl.uniform1i(held.at, unit)
     },
     dispose () {
       pass?.dispose()

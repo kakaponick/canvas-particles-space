@@ -17,7 +17,8 @@ what it sets.
   amounts at your framing before a film stands on it.
   - Matter: `Accretion Ring` (Inertia and Orbital Force close a ring, black-hole.md; seconds of warm-up),
     `Gas Disc` (matter in orbit as a gas, with its heat), `Tidal Disruption`, `Star Rosette` (the orbiting stars'
-    precession), `Traced Disc` (`flowTrace`), `Spiral Galaxy` (the Milky Way from outside, galaxy.md).
+    precession), `Traced Disc` (`flowTrace`), `Spiral Galaxy` (the Milky Way from outside, galaxy.md),
+    `Globular Cluster`, `Open Cluster` and `Pleiades` (star-cluster.md).
   - Light: `Einstein Ring` (the lens over a nebula, the camera circling), `Above the Horizon`, `Sky over a Spinning Hole`,
     `Inside the Horizon` and `Rainbow inside the Horizon` (the sky from a camera hovering over the horizon and from one falling
     inside it, over dust and over glowing gas, camera.md), `Reflection Nebula` (dust lit by the

@@ -113,6 +113,8 @@ const OPEN = {
   nebula: 1,
   galaxy: 1,
   galaxyFront: 24,
+  cluster: 1,
+  clusterDust: 1,
   cosmicWeb: 1,
   plasma: 1,
   bloom: 1,
@@ -169,6 +171,10 @@ const SCENES = {
   nebulaDriftFollow: { cameraYaw: 60 },
   // The way a galaxy's plane tips needs a tilt, its clouds' motion a clock, and the light late on its way a plane seen aslant
   galaxyNode: { galaxyTilt: 50 },
+  // The picture of a cluster shows its heavy stars' place, clumps, dust and a telescope's rays where its stars are few and
+  // bright, as the Pleiades; from outside, one exposure and that of the light where the camera stands differ
+  ...Object.fromEntries(['clusterClumps', 'clusterSegregation', 'clusterDustLight', 'clusterStreaks', 'clusterDustSize', 'clusterDustColor'].map(key => [key,
+    { cluster: 12, clusterStars: 260, clusterAge: 110, clusterDepth: 9, clusterSize: 60 }])),
   // At its top the front has long left the disc: what it lit shows where it lingers
   galaxyFront: { galaxyFrontDepth: 100, galaxyFrontLight: 100 },
   galaxyFrontDelay: { cameraPitch: 60 },
