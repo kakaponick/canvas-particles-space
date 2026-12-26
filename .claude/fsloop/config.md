@@ -102,7 +102,6 @@ Paths are under `src/components/` unless they begin with `src/`.
 | adaptive toolbar | `deck/bar.tsx` (`useFold`) |
 | status bar | — |
 | data table | — |
-| what's-new registry | — |
 
 ## Design
 
