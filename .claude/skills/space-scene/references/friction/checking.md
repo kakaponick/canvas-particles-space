@@ -12,10 +12,9 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 
 ### A shader every pod builds and Direct3D refuses (2026-12-26)
 - Missing: a landing told what Direct3D's compiler says of each program that moved: `lab.mjs shaders` builds them by
-  Vulkan, and the viewer meets the refusal as a lost context. And `lab.mjs hlsl` running where docs/checks.md sends it:
-  `mayDraw` of `scripts/turn.mjs` turns it away on this machine with what draws.
-- Where: `scripts/lab.mjs` (the habit, in its header at `hlsl`), `scripts/land_owes.mjs`, `scripts/turn.mjs`; the operator
-  found it: the Supernova Remnant preset.
+  Vulkan, and the viewer meets the refusal as a lost context.
+- Where: `scripts/lab.mjs` (the habit, in its header at `hlsl`), `scripts/land_owes.mjs`; the operator found it: the
+  Supernova Remnant preset.
 
 ### A pass of its own drawn, timed and read back without the page (2026-12-26)
 - Missing: `lab.mjs pass <module>`, a page that makes one pass from its start and create functions, draws a list of its

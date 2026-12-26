@@ -660,7 +660,7 @@ async function hlsl (opts) {
     } finally {
       await browser.close()
     }
-  })
+  }, undefined, { draws: false })
   console.log(`ANGLE's HLSL from ${read.chrome} on ${read.card}`)
   const failed = []
   const jobs = []

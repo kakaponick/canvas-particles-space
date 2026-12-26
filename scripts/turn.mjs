@@ -410,9 +410,10 @@ export async function takeTurn (what, say = text => console.error(text), { alone
 // not while a measurement holds the turn, nor before a measurement that asked first. The job says it is getting
 // ready before it looks who holds the turn, and a measurement looks for such jobs after it has taken the turn,
 // so one of the two sees the other. Its ticket stands while it works, so a measurement that asks meanwhile
-// waits for it, and its place is kept for the turn this process takes next
-export async function getReady (work, say = text => console.error(text)) {
-  mayDraw()
+// waits for it, and its place is kept for the turn this process takes next. `draws` false is for a browser that never
+// draws nor links: `lab.mjs hlsl` alone, which runs on this machine since Direct3D's compiler is Windows' own (docs/checks.md)
+export async function getReady (work, say = text => console.error(text), { draws = true } = {}) {
+  if (draws) mayDraw()
   const mine = path.join(READY, String(process.pid))
   const asked = Date.now()
   const queued = ticket('ready', 'a job getting ready', asked)
