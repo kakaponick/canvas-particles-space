@@ -74,7 +74,10 @@ film({
   size: 'vertical', fps: 60, seed: 9, warmup: 0,
   settings: {
     fieldEnabled: false, ringEnabled: false, lensingAbsorption: 0, blackHoleSize: 3, blackHoleY: 0.42, blackHoleSpin: 0, cameraYaw: 0, cameraPitch: 0, cameraFloat: 0,
-    supernova: 1, star: 1, starRadiusStart: 0, starRadiusGrowth: GIANT, supernovaSize: 0.6, supernovaGrowth: 0.35, lensingEnabled: false, cameraZoom: 1.1,
+    supernova: 1, star: 1, starRadiusStart: 0, starRadiusGrowth: GIANT, supernovaSize: 0.6, supernovaGrowth: 0.35, cameraZoom: 1.1,
+    // The neutron star is drawn far larger beside its gas than it is, and its lens would be with it: arcs round the ball that
+    // no eye would see at the cloud's own scale
+    lensingEnabled: false,
     // The flash of the blast's own clock, its light front and its dust are another picture's
     lightPower: 0, echoPower: 0, dustShock: 0, waveRefraction: 0, glarePeak: 0, cameraKick: 0, shakeAmount: 0,
     // What is left: the star of the next clips, its heat held where the engine holds the flash's, since a bluer light over
