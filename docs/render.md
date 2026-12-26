@@ -215,4 +215,5 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   Every program is built as GLSL ES 3.00: `startProgram` puts `MODERN_VERTEX` and `MODERN_FRAGMENT` over a text with no
   `#version` of its own, since in 1.00 `gl_FragCoord` is mediump, half a float's bits, and a card that holds to it reads
   one column twice past 1024. `lab.mjs shaders` fails on a program of 1.00. `startProgram` makes
-  `sampler2D` highp in every one too: by default it is lowp, and a table of full floats comes back in 16 bits.
+  `sampler2D` and `samplerCube` highp in every one too: by default they are lowp, and a table of full floats comes back in
+  16 bits.

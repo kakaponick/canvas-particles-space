@@ -28,6 +28,7 @@ export function floatProgram (gl, source, { function: name, inputs, run, gives }
     modern ? '#version 300 es' : '',
     // As startProgram of gl_program.ts builds every program
     'precision highp sampler2D;',
+    'precision highp samplerCube;',
     /\bprecision\s+\w+\s+float\b/.test(cut.text) ? '' : 'precision highp float;',
     cut.text,
     ...inputs.map(input => `uniform float ${input};`),

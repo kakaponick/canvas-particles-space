@@ -51,9 +51,9 @@ export const MODERN_FRAGMENT = '#version 300 es\n#define varying in\n#define tex
 
 // Every text is built at full precision, whatever a driver may take for less. As GLSL ES 3.00: in 1.00 gl_FragCoord is mediump
 // by the language itself, and a card that takes it at its word (an RTX A4000 under Vulkan) counts it in 16 bits, so from 1024
-// on one column is read twice and the next never. And with sampler2D highp, which either version holds lowp until told: the
+// on one column is read twice and the next never. And with sampler2D and samplerCube highp, which either version holds lowp until told: the
 // same drivers gave a table of full floats back in 16 bits
-const built = (text: string, header: string) => (text.startsWith('#version') ? text : header + text).replace('\n', '\nprecision highp sampler2D;\n')
+const built = (text: string, header: string) => (text.startsWith('#version') ? text : header + text).replace('\n', '\nprecision highp sampler2D;\nprecision highp samplerCube;\n')
 
 // A program handed to the driver and not yet asked how it went (startProgram, finishProgram)
 export interface ProgramBuild {
