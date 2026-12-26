@@ -25,7 +25,8 @@
 // the page does and watches what they link (lab/shaders.js), so a new program is built here once it joins
 // one. --moved builds those alone whose texts, or what is set on them before the link, read otherwise than
 // at that commit (land_owes.mjs), the rest standing as built there: what a landing runs. It prints a line
-// a program with the seconds its cold compile took, and all the driver said: for a shader that did not
+// a program with the seconds its cold compile took, and fails on one of GLSL ES 1.00 (startProgram of
+// gl_program.ts). It prints all the driver said: for a shader that did not
 // compile, its log and the lines of the source the log names (a shader's text is joined from parts, so the
 // line is found by its words, not its number). pnpm build passes with a shader that does not compile; this
 // does not, and a change that moves a program's text owes it (CLAUDE.md, "Checking a change"). The
@@ -318,6 +319,11 @@ function tellShaders ({ programs, note, stood = 0 }) {
   }
   if (note) {
     console.log(`VERDICT not every program was built: ${note}`)
+    return false
+  }
+  const old = programs.filter(program => program.old)
+  if (old.length > 0) {
+    console.log(`VERDICT ${old.length} of ${programs.length} programs are GLSL ES 1.00, whose gl_FragCoord is mediump: ${old.map(program => program.name).join(', ')}`)
     return false
   }
   console.log(`VERDICT every program builds: ${stood > 0 ? `${programs.length} whose text moved, ${stood} standing as they were built` : `${programs.length} of them`}`)

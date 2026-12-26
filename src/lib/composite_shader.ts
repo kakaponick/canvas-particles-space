@@ -7,7 +7,7 @@
 // the matter front slides it, the scene and the sky are read where it comes from, the bodies are drawn over
 // them, then what stands in front, and the film. It works in light from the layers' read to the film, every light it draws
 // added there, and takes the gamma once, before the film (docs/scene/light.md, "What the composite draws adds
-// in light"). GLSL ES 1.00, which WebGL2 compiles as it is
+// in light"). Written in the words of GLSL ES 1.00 and built as 3.00 (startProgram of gl_program.ts)
 
 import { SHADOW_SAMPLES } from './kerr_shadow'
 import { declareRows, declareSent, type UniformRows } from './uniform_rows'
@@ -28,7 +28,7 @@ import { RING_BEND_JOIN } from './ring_modes'
 import { SUPERNOVA_UNIFORMS, SUPERNOVA_FAR_MAIN, SUPERNOVA_NEAR_MAIN } from './composite_supernova'
 import { CAMERA_WAVE_GLSL, CAMERA_WAVE_VECTORS } from './camera_wave'
 import { SHIFT_GLSL } from './shift_light'
-import { MODERN_VERTEX } from './stroke_shaders'
+import { MODERN_FRAGMENT, MODERN_VERTEX } from './gl_program'
 
 // The most stars a cell of the sky holds (the top of Stars per Cell) and the most rings of neighbouring cells a star is drawn from:
 // the composite shader's loops stop there
@@ -489,7 +489,6 @@ export const SUPERNOVA_VARIANT = 32
 
 // Read as GLSL ES 3.00, whose textureGrad takes how much of a map a pixel covers from the ray's own law (fallRead of
 // composite_sky.ts): the card's guess, from the pixels beside, is wrong beside the dark
-const MODERN_FRAGMENT = '#version 300 es\n#define texture2D texture\n#define textureCube texture\n#define gl_FragColor drawnColor\nout highp vec4 drawnColor;\n'
 export const compositeFallingFragmentShaderSource = MODERN_FRAGMENT + '#define FALLING\n' + compositeFragmentShaderSource
 
 // The composite's text for a variant, the sum of its parts: 1 the traced disc, 2 the neutron star, 4 the echo,

@@ -6,6 +6,7 @@
 // strokes by the same quad into the layers of lines, keeping the brighter of two (lineFragmentShaderSource),
 // and the sheet's (grid_shaders.ts), the photons' and Sheet Marks' by the same quad as well
 
+import { MODERN_VERTEX } from './gl_program'
 import { declareRows, type UniformRows } from './uniform_rows'
 import { SHIFT_GLSL } from './shift_light'
 
@@ -45,7 +46,7 @@ export const OVER_FRAME_ROWS = {
 
 // The programs that fade and stamp strokes are GLSL ES 3.00, where a fragment can write two targets at
 // once. Their vertex shaders are written as the others are and read as 3.00 through these two words
-export const MODERN_VERTEX = '#version 300 es\n#define attribute in\n#define varying out\n'
+export { MODERN_VERTEX }
 
 // A strip of two triangles covering clip space, which the stroke programs reuse as a segment's corners;
 // every draw of it is a gl.TRIANGLE_STRIP. A stroke is four vertices, not six: with 200 000 particles the

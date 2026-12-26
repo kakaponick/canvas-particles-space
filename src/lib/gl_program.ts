@@ -1,6 +1,6 @@
 // The making of a WebGL program: the context it is made in, the attribute locations every program shares, and
-// a program handed to the driver, asked about and thrown away. No shader's text stands here, so a law's module
-// may build its program from it (photon_program.ts, marks_program.ts).
+// a program handed to the driver, asked about and thrown away. No shader's text stands here but the words that name its
+// version, so a law's module may build its program from it (photon_program.ts, marks_program.ts).
 
 // The browser's words, in the webglcontextcreationerror it fires inside getContext, when it gives a site no
 // WebGL because a context of the site was lost (Chrome: "Web page caused context loss and was blocked", after
@@ -45,6 +45,16 @@ export const ATTRIBUTE_LOCATIONS = {
   orbitFrame: 15
 } as const
 
+// What reads a text written in the words of GLSL ES 1.00 as 3.00, a vertex shader's and a fragment shader's
+export const MODERN_VERTEX = '#version 300 es\n#define attribute in\n#define varying out\n#define texture2D texture\n'
+export const MODERN_FRAGMENT = '#version 300 es\n#define varying in\n#define texture2D texture\n#define textureCube texture\n#define gl_FragColor drawnColor\nout highp vec4 drawnColor;\n'
+
+// Every text is built at full precision, whatever a driver may take for less. As GLSL ES 3.00: in 1.00 gl_FragCoord is mediump
+// by the language itself, and a card that takes it at its word (an RTX A4000 under Vulkan) counts it in 16 bits, so from 1024
+// on one column is read twice and the next never. And with sampler2D highp, which either version holds lowp until told: the
+// same drivers gave a table of full floats back in 16 bits
+const built = (text: string, header: string) => (text.startsWith('#version') ? text : header + text).replace('\n', '\nprecision highp sampler2D;\n')
+
 // A program handed to the driver and not yet asked how it went (startProgram, finishProgram)
 export interface ProgramBuild {
   program: WebGLProgram
@@ -74,9 +84,9 @@ export function startProgram (
     gl.deleteProgram(program)
     return null
   }
-  gl.shaderSource(vertex, vertexSource)
+  gl.shaderSource(vertex, built(vertexSource, MODERN_VERTEX))
   gl.compileShader(vertex)
-  gl.shaderSource(fragment, fragmentSource)
+  gl.shaderSource(fragment, built(fragmentSource, MODERN_FRAGMENT))
   gl.compileShader(fragment)
   gl.attachShader(program, vertex)
   gl.attachShader(program, fragment)

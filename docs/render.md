@@ -211,9 +211,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     compiles.
 - **The loop runs only while it is visible**: `syncLoop` stops it while the scene is paused, the tab hidden or
   the context lost.
-- **The renderer calls WebGL2 directly**; a browser without it gets the message in `particle_canvas.tsx`. The
-  composite and the sheet are GLSL ES 1.00, but for two kinds of the composite's variants, 3.00 by `MODERN_FRAGMENT`:
-  the descent's, which reads its maps by `textureGrad`, and the supernova's, which reads an array of textures and
-  lays a near star's layers too. The last passes are 3.00 too. The step, the ring's light passes and the programs that
-  fade and stamp strokes (two targets a draw) are 3.00; their vertex shaders, written as the others are, are read as
-  3.00 through `MODERN_VERTEX`.
+- **The renderer calls WebGL2 directly**; a browser without it gets the message in `particle_canvas.tsx`.
+  Every program is built as GLSL ES 3.00: `startProgram` puts `MODERN_VERTEX` and `MODERN_FRAGMENT` over a text with no
+  `#version` of its own, since in 1.00 `gl_FragCoord` is mediump, half a float's bits, and a card that holds to it reads
+  one column twice past 1024. `lab.mjs shaders` fails on a program of 1.00. `startProgram` makes
+  `sampler2D` highp in every one too: by default it is lowp, and a table of full floats comes back in 16 bits.

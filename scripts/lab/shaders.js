@@ -96,6 +96,8 @@ export async function shaders (gl, known = []) {
     return {
       name: entry.name + (defines.length > 0 ? ` with ${defines.join(', ')}` : ''),
       linked: Boolean(gl.getProgramParameter(entry.program, gl.LINK_STATUS)),
+      // One of GLSL ES 1.00 has gl_FragCoord in half a float's bits (startProgram of gl_program.ts)
+      old: entry.shaders.some(shader => !(gl.getShaderSource(shader) ?? '').startsWith('#version 300 es')),
       seconds: entry.seconds, said, link: (gl.getProgramInfoLog(entry.program) ?? '').trim()
     }
   }
