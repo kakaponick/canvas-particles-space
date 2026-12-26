@@ -15,6 +15,7 @@
 //   node mcp/space_mcp.mjs          after `pnpm build`; .mcp.json starts it for Claude Code
 //   SPACE_DIST=path                 another build of the page
 //   CHROME_PATH=path                another Chrome, Chromium or Edge
+//   SPACE_HERE=1                    draw on this machine's card, which it refuses otherwise on Windows (mayDraw)
 //
 // On a machine with Electron and an ffmpeg that has h264_nvenc, a render is encoded outside the browser,
 // which is faster at 1080p (findLocalEncoder; docs/films.md says where the two are looked for):
@@ -846,6 +847,15 @@ const write = message => process.stdout.write(JSON.stringify(message) + '\n')
 let queue = Promise.resolve()
 const DRAWS = /_(preview|render)$/
 
+// Nothing is rendered on the operator's own card (the operator, 26.12.2026): on Windows a call that draws is refused
+// before a browser starts. SPACE_HERE=1 lets it through, for a landing's own checks
+function mayDraw () {
+  if (process.platform !== 'win32' || process.env.SPACE_HERE === '1') return
+  throw new Error('Nothing is rendered on this machine\'s card (the operator, 26.12.2026): draw it on a pod, from the checkout\'s root, '
+    + 'the file it writes named in the line: node scripts/pod.mjs run --pod <pod> -- node .claude/skills/space-scene/scripts/space.mjs '
+    + '<still|preview|render> <film> <out> ... "node scripts/pod.mjs status" names the pods that are up.')
+}
+
 async function handle (message) {
   const { id, method, params } = message
   if (id === undefined) return
@@ -879,6 +889,7 @@ async function handle (message) {
         // A client that holds the turn itself for a run of drawings (SPACE_TURN_HELD, gates.mjs) is drawn for at once:
         // a wait for the turn it holds would never end
         const draws = DRAWS.test(params?.name ?? '')
+        if (draws) mayDraw()
         if (draws && process.env.SPACE_TURN_HELD) studio ?? await openStudio(wayOf(params.name))
         else if (draws) await getStudio(params.name, say)
         if (draws && !process.env.SPACE_TURN_HELD) release = await takeTurn(params.name, say)
@@ -894,7 +905,7 @@ async function handle (message) {
   // For a client that holds the turn itself over many drawings (gates.mjs, fuzz.mjs): the browser started and the page
   // loaded before it asks for the turn
   if (method === 'space/open') {
-    queue = queue.then(() => getStudio('space_preview')).then(() => reply({}), error => refuse(-32000, String(error.message ?? error)))
+    queue = queue.then(mayDraw).then(() => getStudio('space_preview')).then(() => reply({}), error => refuse(-32000, String(error.message ?? error)))
     return
   }
   refuse(-32601, `Method not found: ${method}`)
