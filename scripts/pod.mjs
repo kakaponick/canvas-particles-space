@@ -405,9 +405,12 @@ async function send (pod, top, { id, folder: name }, extra) {
   }
 }
 
-// A command's output, its bytes handed on as they come; answers ssh's code
-const listen = (pod, command, take) => new Promise(resolve => {
-  const child = spawn('ssh', [...sshOptions(pod), login(pod), command], { stdio: ['ignore', 'pipe', 'inherit'] })
+// A command's output, its bytes handed on as they come; answers ssh's code. `input` is what the command reads
+const listen = (pod, command, take, input = '') => new Promise(resolve => {
+  const child = spawn('ssh', [...sshOptions(pod), login(pod), command], { stdio: ['pipe', 'pipe', 'inherit'] })
+  // A connection refused closes its input before it is written
+  child.stdin.on('error', () => {})
+  child.stdin.end(input)
   child.stdout.on('data', take)
   child.once('close', code => resolve(code ?? 1))
 })
@@ -434,39 +437,136 @@ function mayCome (job, file) {
   if (CODE.test(file) && fs.existsSync(path.join(job.top, file))) return false
   return job.line.includes(file) || ['scratch', ...job.back ?? []].some(one => file.startsWith(`${one}/`))
 }
-async function fetchNew (pod, job, taken = []) {
-  const at = `${rootOf(pod)}/jobs/${job.id}`
-  const wanted = []
-  for (const line of (await read(pod, job, `cat ${quoted(`${at}/new.txt`)}`)).toString('utf8').split('\n').filter(Boolean)) {
+// Which of the files a job wrote come here, by its list of them (`size path` a line), telling those that do not
+function wantedOf (pod, job, list) {
+  return list.split('\n').filter(Boolean).map(line => {
     const [, size, file] = /^(\d+) (.+)$/.exec(line) ?? []
-    if (!mayCome(job, file)) console.error(`pod: ${file ?? line} is not taken: it is code of this checkout, or a path the command had no word of`)
-    else if (Number(size) > FILE_LIMIT) console.error(`pod: ${file} is ${Math.round(size / 1e6)} MB and stays there, at ${at}/new/${file}`)
-    else wanted.push({ file, size: Number(size) })
+    const large = Number(size) > FILE_LIMIT
+    const comes = mayCome(job, file)
+    if (!comes) console.error(`pod: ${file ?? line} is not taken: it is code of this checkout, or a path the command had no word of`)
+    else if (large) console.error(`pod: ${file} is ${Math.round(size / 1e6)} MB and stays there, at ${rootOf(pod)}/jobs/${job.id}/new/${file}`)
+    return { file, size: Number(size), comes: comes && !large, large }
+  })
+}
+
+// Every connection to a pod takes some two seconds to open from here, so a job's end comes by the one its output came by:
+// after `mark` its code, the second it ended and the files it wrote, one after another in the order of their list, and
+// `mark` again. A film is not among them: it comes as it is encoded (takeAsWritten)
+const endOf = (at, mark, films, taken) => `echo ${mark}
+if [ -f ${at}/code ]; then
+  cat ${at}/code; stat -c %Y ${at}/code
+  L=${taken ? '/dev/null' : `${at}/new.txt`}
+  wc -c < $L; cat $L
+  while read -r S F; do
+    [ "$S" -le ${FILE_LIMIT} ] || continue
+    case "$F" in ${films.map(quoted).join('|') || '\'\''}) continue ;; esac
+    cat "${at}/new/$F"
+  done < $L
+else echo killed; fi
+echo ${mark}`
+
+// Reads such a connection: the output handed to `say` as it comes, each file written beside its place, which it takes once
+// whole. `got.whole` once the second mark has come; what a dropped connection left out comes with the next one's end
+function readEnd (pod, job, mark, films, say) {
+  const got = { whole: false, code: null, since: null, files: [] }
+  let rest = Buffer.alloc(0)
+  let ended = false
+  let coming = null
+  let writing = null
+  const line = () => {
+    const at = rest.indexOf(10)
+    if (at < 0) return null
+    const text = rest.subarray(0, at).toString('utf8')
+    rest = rest.subarray(at + 1)
+    return text
   }
-  for (const { file, size } of wanted) {
-    const into = path.join(job.top, file)
-    const film = taken.find(one => one.file === file)
-    if (film && (await read(pod, job, `sha1sum < ${quoted(`${at}/new/${file}`)}`)).toString('utf8').startsWith(film.sha)) {
-      settle(film.into, into)
-      continue
-    }
-    fs.mkdirSync(path.dirname(into), { recursive: true })
-    // Written as it comes, beside its place, which it takes once whole: a film in 4K is hundreds of megabytes
-    const half = `${into}.part`
-    const out = fs.openSync(half, 'w')
-    let come = 0
-    const code = await listen(pod, `cat ${quoted(`${at}/new/${file}`)}`, part => { come += part.length; fs.writeSync(out, part) })
-    fs.closeSync(out)
-    if (code !== 0 || come !== size) {
-      fs.rmSync(half, { force: true })
-      if (await isGone(pod)) throw ended(pod, job)
-      throw lostLine(pod, job)
-    }
-    if (filmsOf(job.line).includes(file)) settle(half, into)
-    else fs.renameSync(half, into)
+  // Each answers whether it took a step, and is asked again until it did not
+  const output = () => {
+    const at = rest.indexOf(mark)
+    // The output's last bytes may be the first of the mark
+    let held = 0
+    if (at < 0) for (let length = Math.min(mark.length - 1, rest.length); length > 0 && held === 0; length--) if (rest.subarray(rest.length - length).toString('latin1') === mark.slice(0, length)) held = length
+    const said = rest.subarray(0, at < 0 ? rest.length - held : at)
+    if (said.length > 0) say(said)
+    rest = rest.subarray(at < 0 ? rest.length - held : at + mark.length + 1)
+    ended = at >= 0
+    return ended
   }
-  for (const film of taken) fs.rmSync(film.into, { force: true })
-  return wanted.map(({ file }) => file)
+  const head = () => {
+    if (rest.indexOf(10) < 0) return false
+    const before = rest
+    const code = line()
+    if (code === 'killed') { got.code = code; coming = []; return true }
+    const since = line()
+    const size = line()
+    if (size === null || rest.length < Number(size)) { rest = before; return false }
+    got.code = code
+    got.since = since
+    const listed = wantedOf(pod, job, rest.subarray(0, Number(size)).toString('utf8'))
+    rest = rest.subarray(Number(size))
+    got.files = listed.filter(one => one.comes)
+    coming = listed.filter(one => !one.large && !films.includes(one.file))
+    return true
+  }
+  const file = () => {
+    writing ??= { ...coming[0], left: coming[0].size, out: null, into: path.join(job.top, coming[0].file) }
+    if (writing.comes && writing.out === null) {
+      fs.mkdirSync(path.dirname(writing.into), { recursive: true })
+      writing.out = fs.openSync(`${writing.into}.part`, 'w')
+    }
+    const part = rest.subarray(0, writing.left)
+    if (writing.out !== null && part.length > 0) fs.writeSync(writing.out, part)
+    rest = rest.subarray(part.length)
+    writing.left -= part.length
+    if (writing.left > 0) return false
+    if (writing.out !== null) {
+      fs.closeSync(writing.out)
+      fs.renameSync(`${writing.into}.part`, writing.into)
+    }
+    writing = null
+    coming.shift()
+    return true
+  }
+  return {
+    got,
+    take (part) {
+      rest = rest.length > 0 ? Buffer.concat([rest, part]) : part
+      while (!got.whole) {
+        if (!ended) { if (!output()) return; continue }
+        if (coming === null) { if (!head()) return; continue }
+        if (coming.length > 0) { if (!file()) return; continue }
+        const last = line()
+        if (last === null) return
+        if (last !== mark) return
+        got.whole = true
+      }
+    },
+    // What a connection that dropped left half written
+    drop () {
+      if (writing?.out == null) return
+      fs.closeSync(writing.out)
+      fs.rmSync(`${writing.into}.part`, { force: true })
+    }
+  }
+}
+
+// A film in its place: as it came while it was encoded, or, where that is not the pod's to the byte, fetched whole
+async function placeFilm (pod, job, { file, size }, film) {
+  const at = `${rootOf(pod)}/jobs/${job.id}/new/${file}`
+  const into = path.join(job.top, file)
+  if ((await read(pod, job, `sha1sum < ${quoted(at)}`)).toString('utf8').startsWith(film.sha)) return settle(film.into, into)
+  // Written as it comes: a film in 4K is hundreds of megabytes
+  const half = `${into}.part`
+  const out = fs.openSync(half, 'w')
+  let come = 0
+  const code = await listen(pod, `cat ${quoted(at)}`, part => { come += part.length; fs.writeSync(out, part) })
+  fs.closeSync(out)
+  if (code !== 0 || come !== size) {
+    fs.rmSync(half, { force: true })
+    if (await isGone(pod)) throw ended(pod, job)
+    throw lostLine(pod, job)
+  }
+  settle(half, into)
 }
 
 // The films a line makes, which come here as they are encoded: what `space.mjs render` writes. Another .mp4 of a line is
@@ -530,17 +630,47 @@ async function takeAsWritten (pod, job, file) {
 
 const overAt = job => job.ended ? `, ${moscow(job.ended)}` : ''
 // A job's output to its end, whatever the connection does: the job is the pod's own process, and a line that dropped is
-// taken up at the byte it stopped at
-async function attend (pod, job) {
+// taken up at the byte it stopped at. `start` is the script that starts it (startOf), read by the first connection, and
+// `begun` is called once its process is born
+const NEVER_BORN = 44
+async function attend (pod, job, start = '', begun = () => {}) {
   const at = `${rootOf(pod)}/jobs/${job.id}`
+  const names = filmsOf(job.line)
+  let films = null
   // What a job wrote comes here once: at its first end heard it leaves the pod's disk
-  const films = job.followed ? [] : filmsOf(job.line).map(file => takeAsWritten(pod, job, file))
+  const born = () => {
+    if (films) return
+    begun()
+    films = job.followed ? [] : names.map(file => takeAsWritten(pod, job, file))
+  }
+  if (!start) born()
   let heard = 0
   let lostAt = null
+  let got
   for (;;) {
     const from = Date.now()
-    const code = await listen(pod, `tail -s 0.2 --pid=$(cat ${at}/pid) -c +${heard + 1} -f ${at}/out`, part => { heard += part.length; lostAt = null; process.stdout.write(part) })
-    if (code === 0) break
+    const mark = crypto.randomBytes(16).toString('hex')
+    const end = readEnd(pod, job, mark, names, part => { heard += part.length; process.stdout.write(part) })
+    got = end.got
+    // The job started, its process is told by a byte of its own before the output
+    let first = Boolean(start)
+    const code = await listen(pod, 'bash -s', part => {
+      lostAt = null
+      if (first) {
+        first = false
+        born()
+        part = part.subarray(1)
+      }
+      if (part.length > 0) end.take(part)
+    }, `${start}[ -s ${at}/pid ] || exit ${NEVER_BORN}
+${start ? 'echo -n +' : ''}
+tail -s 0.2 --pid=$(cat ${at}/pid) -c +${heard + 1} -f ${at}/out || exit 1
+${endOf(at, mark, names, job.followed)}
+`)
+    if (code === 0 && got.whole) break
+    end.drop()
+    if (!first) start = ''
+    if (code === NEVER_BORN) throw fault(3, `${job.id} never started on ${pod.name}: run the command again`)
     // A line that held for a while was there, though a quiet job said nothing over it
     if (Date.now() - from > 60e3) lostAt = null
     lostAt ??= Date.now()
@@ -550,13 +680,18 @@ async function attend (pod, job) {
     await sleep(5000)
   }
   // A job killed from outside (the pod's memory ran out, pod.mjs stop) left no code
-  const [code, since] = (await read(pod, job, `cat ${at}/code 2> /dev/null && stat -c %Y ${at}/code || echo killed`)).toString('utf8').trim().split('\n')
+  const { code, since } = got
   process.exitCode = code === 'killed' ? 137 : Number(code)
   if (job.followed) {
     console.error(`pod: ${job.id} on ${pod.name} ${code === 'killed' ? 'was killed' : `ended with ${code}, and what it wrote came here when that was first heard`}${overAt(job)}`)
     return
   }
-  const back = code === 'killed' ? [] : await fetchNew(pod, job, await Promise.all(films))
+  for (const film of await Promise.all(films)) {
+    const written = got.files.find(one => one.file === film.file)
+    if (written) await placeFilm(pod, job, written, film)
+    fs.rmSync(film.into, { force: true })
+  }
+  const back = got.files.map(({ file }) => file)
   fs.writeFileSync(path.join(folder(pod.name), 'jobs', `${job.id}.json`), JSON.stringify({ ...job, followed: true, ended: Date.now() }))
   // Fetched, it holds the pod no longer (pod_start.sh, idle_limit), and what was fetched is taken off its disk. Nobody
   // waits for the mark: without it the pod stands some minutes more
@@ -625,28 +760,26 @@ async function run (words) {
     fs.mkdirSync(jobs, { recursive: true })
     fs.writeFileSync(path.join(jobs, `${id}.json`), JSON.stringify(job))
     const start = Buffer.from(`${TOLD_ROOM}\n${inner}\necho $? > ${at}/code\n`).toString('base64')
-    try {
-      // By the standard input, both as base64: the ssh of Git for Windows cuts a command line past some 8 kB (a check of 145
-      // mirrors, each named) and ends well, with nothing started
-      const born = ask(pod, 'bash -s', 40e3, `mkdir -p ${at} && cd ${at} || exit 1
+    // By the standard input, both as base64: the ssh of Git for Windows cuts a command line past some 8 kB (a check of 145
+    // mirrors, each named) and ends well, with nothing started
+    const born = `mkdir -p ${at} && cd ${at} || exit 1
+if [ ! -s pid ]; then
 base64 -d > run.sh <<< ${script('pod_run.sh')}
 base64 -d > start.sh <<< ${start}
 setsid nohup bash start.sh > out 2>&1 < /dev/null &
 echo $! > pid
-cat pid
-`)
-      if (!/^\d+$/.test(born)) throw new Error(`no process of the job was born: ${born}`)
+fi
+`
+    if (!detach) return await attend(pod, job, born, () => place?.drop())
+    try {
+      if (!/^\d+$/.test(ask(pod, 'bash -s', 40e3, `${born}cat pid\n`))) throw new Error('no process of the job was born')
     } catch {
       throw await isGone(pod) ? ended(pod, job) : lostLine(pod, job)
     }
   } finally {
     place?.drop()
   }
-  if (detach) {
-    console.log(`${id} runs on ${pod.name}: node scripts/pod.mjs follow ${id}`)
-    return
-  }
-  await attend(pod, job)
+  console.log(`${id} runs on ${pod.name}: node scripts/pod.mjs follow ${id}`)
 }
 
 // A job by its name, with the pod that holds it. The folder of a pod raised again still names the jobs of the machine
