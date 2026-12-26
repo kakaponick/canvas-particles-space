@@ -312,9 +312,10 @@ meanwhile(() => drive({ gridSky: t => 0.2 * smooth(t / 1) * (1 - smooth((t - 31.
 // ---- the Milky Way, then Andromeda ----
 // The scene has one galaxy, and it is both, each at its true size for the frame and seen from the Sun's place. First the
 // Milky Way: its middle 26 700 light years off toward longitude 0, its bar 27 degrees from the line to us with the near end
-// on the side longitudes grow to. Far enough to be a small picture of itself (milky_way.png, drawn by the scene from the
-// same side), it hands the galaxy over to Andromeda, half as wide again, whose plane lies in space as it was measured
-// (places.py prints its angles).
+// on the side longitudes grow to. From its north, where this map is seen from, it turns clockwise, and the scene's galaxy
+// turns so when it lies face down (Tilt 180). Far enough to be a small picture of itself (milky_way.png, drawn by the scene
+// from the same side), it hands the galaxy over to Andromeda, half as wide again, whose plane lies in space as it was
+// measured (places.py prints its angles).
 const KPC = 3.0857e19
 const DISC = 30 * KPC
 const KLY = 1000 * YEAR_LIGHT
@@ -324,7 +325,7 @@ const direction = (l, b) => [Math.cos(b * DEG) * Math.cos((200 + l) * DEG), -Mat
 const M31 = direction(121.17, -21.57).map(v => v * 770 * KPC)
 const HANDS = 47.3 // the second one becomes the other, while neither is seen
 const own = (place, wider) => ({ galaxyAcross: place[0] / KLY / wider, galaxyDown: place[1] / KLY / wider, galaxyAway: place[2] / KLY / wider })
-set({ ...own(MIDDLE, 1), galaxyTurn: -7, galaxyPace: 0 })
+set({ ...own(MIDDLE, 1), galaxyTilt: 180, galaxyTurn: 7, galaxyPace: 0 })
 at(HANDS, () => set({ ...own(M31, WIDER), galaxyTilt: 120, galaxyNode: 171, galaxyTurn: 0, galaxyArms: 2, galaxyPitch: 8, galaxyWave: 0.8, galaxyBar: 0.3, galaxyBulge: 3, galaxyDust: 1.4, galaxyYoungLight: 0.8 }))
 const GONE = 57.9
 meanwhile(() => drive({
