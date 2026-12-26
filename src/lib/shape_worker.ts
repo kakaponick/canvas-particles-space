@@ -4,13 +4,13 @@
 // A file of places in space comes as its bytes and is laid the same way
 import { placesOf, spreadOver, type ShapeReading } from './shape_spread'
 
-export type ShapeWork = { picture: ImageBitmap, reading: ShapeReading } | { file: ArrayBuffer }
+export type ShapeWork = { picture: ImageBitmap, reading: ShapeReading } | { file: ArrayBuffer, ordered: boolean }
 
 self.onmessage = (event: MessageEvent<{ id: number } & ShapeWork>) => {
   const { id } = event.data
   try {
     if ('file' in event.data) {
-      const table = placesOf(event.data.file)
+      const table = placesOf(event.data.file, event.data.ordered)
       self.postMessage({ id, table }, { transfer: [table.points.buffer] })
       return
     }

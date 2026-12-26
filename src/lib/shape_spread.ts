@@ -160,10 +160,11 @@ function alongCurve (xs: Float32Array, ys: Float32Array, zs: Float32Array | null
 
 /**
  * The table of a shape of places in space, as its file gives them (shape_spec.ts, 'points:'), three floats a
- * place in the shape's height. They are kept as they are, none moved or dropped; only their order is the curve's.
+ * place in the shape's height. They are kept as they are, none moved or dropped; only their order is the curve's, or the
+ * file's own when it is `ordered`.
  * Throws for a file that is no such list, or holds more places than a table.
  */
-export function placesOf (file: ArrayBuffer): ShapeTable {
+export function placesOf (file: ArrayBuffer, ordered = false): ShapeTable {
   const count = file.byteLength / 12
   if (!Number.isInteger(count) || count === 0) throw new Error(`a file of places holds three 32-bit floats a place, 12 bytes: got ${file.byteLength} bytes`)
   if (count > SHAPE_POINTS) throw new Error(`a shape holds at most ${SHAPE_POINTS} places, got ${count}`)
@@ -183,5 +184,9 @@ export function placesOf (file: ArrayBuffer): ShapeTable {
   }
   const side = 2 * Math.max(across, down)
   if (!(side > 0)) throw new Error('every place stands at the middle')
-  return { points: alongCurve(xs, ys, zs, count, side), count, cell: 0, aspect: Math.max(2 * across, 1e-6) }
+  const aspect = Math.max(2 * across, 1e-6)
+  if (!ordered) return { points: alongCurve(xs, ys, zs, count, side), count, cell: 0, aspect }
+  const points = new Float32Array(SHAPE_POINTS * 3)
+  for (let i = 0; i < count; i++) points.set([xs[i], ys[i], zs[i]], i * 3)
+  return { points, count, cell: 0, aspect }
 }

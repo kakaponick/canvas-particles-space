@@ -49,6 +49,12 @@ A settled shape shines by itself: a particle that stands still lays its light on
      particle in flight.
   4. Change to another file in `shapeA`, its `shapeMetres` by a hold key on the same second, while `baseBrightness` is
      0: every particle jumps, and lit it draws a stroke across the frame.
+- A long zoom into one body: nothing in the frame may move, or the picture is seen to be swapped. Make a points: file a
+  stage of the zoom, #ordered after its address, each of 65 500 places at most and the field of as many particles. At
+  `shapeStagger` 1 run `shapeMorph` to 1 and back to 0 in turn, a stage each way, and change the file it has just left;
+  on the way back the particles go over in the reverse order. Each file gives a new place only to a particle whose old
+  one has by its moment left the frame or gone behind a wall (`films/sponge/dive.py` makes the files,
+  `films/sponge/clips/05_dive.js` plays them).
 - Trap: zoomed out, a catalogue's places crowd together and stop streaking, each laying its light on one spot -> the
   frame burns out. Lower `baseBrightness` as the frame grows, read off stills.
 - A web of filaments and voids reads in a slice of the catalogue a few degrees thin, face on: in the whole volume the

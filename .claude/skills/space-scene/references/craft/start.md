@@ -82,6 +82,10 @@ One law each, popular science in Russian, each with a frame of its own (the grad
   supernova from its giant to the neutron star in its clear gas in four seconds (knobs/supernova.md), a core that spins up
   as it shrinks, a star fed by its neighbour through a disc (knobs/neighbour-star.md), the Voyagers' map of fourteen
   pulsars at their true places; `sound.mjs` makes each pulsar's knock at its own rate.
+- `sponge/sponge.json`: a solid body made of the field: a Menger sponge whose walls are `points:` places cast from the
+  film's own camera, laid as dots by tone (`places.py`); a part let go (`shape` down) falls into a small hole, and what is
+  left takes the next body's places (`shape` 0 for two frames, a new `shapeShare`, `shape` 1); a dive by `frameMetres`
+  in which no place in the frame moves (`dive.py`; knobs/shape.md, "A long zoom into one body").
 
 The Ray Traced lens and spin:
 

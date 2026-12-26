@@ -13,6 +13,10 @@ A shape is text (`src/lib/shape_spec.ts`).
 - A file of places in space (`points:`) is not drawn: the worker takes its places as they are (`placesOf`), three floats
   each, orders them along the same curve by where they stand across and down, and gives them a cell of 0, so a particle
   stands at its place and not somewhere in a square round it. A drawn shape's places have a depth of 0.
+- `#ordered` after the address of such a file keeps the file's order in place of the curve's: with as many particles as places, particle n stands at
+  place n (`placeRank`), so a film's own script says where a morph carries each. At Stagger 1 a particle goes over as
+  Morph passes its own number in `shapeMine`, so a morph run back takes them in reverse (`moments` in
+  `films/sponge/dive.py` works the numbers out).
 - A shape with no places yet keeps the last its slot showed.
 
 Reads: the scene reads no window. The page makes a table the first time a shape is written, and its words again when the title's look changes; a film's render makes every shape the film writes before its first frame, in the film's title look; each goes to `scene.setShape`. The scene keeps them by their text (a film's for its life; `shape_library.ts`) and sends the two a frame shows to unit 15 (`shape_census.ts`) only when they change.

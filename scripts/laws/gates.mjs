@@ -84,6 +84,17 @@ export default function gates ({ law }, m) {
     t.is('claims after two steps of a variant without it', claimsOver(['without', 'without', 'own', 'own']), 'false false true false')
   })
 
+  // A zoom that hands the places out again says itself which particle goes where, so its file's order is the particles'
+  law('A file of places in space keeps its own order when it is asked to, and is laid along the curve when it is not', t => {
+    const written = Float32Array.from({ length: 300 }, (_, i) => Math.fround(Math.sin(i * 12.9898) * 0.5))
+    const kept = m.shape_spread.placesOf(written.buffer, true)
+    t.is('places out of their order in a file read as ordered', written.reduce((sum, value, i) => sum + (kept.points[i] === value ? 0 : 1), 0), 0)
+    const laid = m.shape_spread.placesOf(written.buffer)
+    const lines = points => Array.from({ length: 100 }, (_, i) => points.slice(i * 3, i * 3 + 3).join(' '))
+    t.is('the same places without it, in another order', `${lines(laid.points).sort().join() === lines(written).sort().join()} ${lines(laid.points).join() === lines(written).join()}`, 'true false')
+    t.is('what a shape\'s text says of its file', ['points:a/b.f32#ordered', 'points:a/b.f32'].map(text => { const { src, ordered } = m.shape_spec.readShapeSpec(text); return `${src} ${ordered}` }).join(', '), 'a/b.f32 true, a/b.f32 false')
+  })
+
   // A map of a catalogue shows every star of it: a place handed out by chance within its bin, as a drawn shape's is,
   // leaves 37% of the places empty and doubles others. The step's own text is run (placeRank in step_claim.ts, and the
   // claim that keeps the rank), on a card's 32-bit floats, from the particle to the row of the place it reads

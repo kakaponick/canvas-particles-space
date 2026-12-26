@@ -124,7 +124,7 @@ async function spreadAway ({ canvas, reading }: Drawn): Promise<ShapeTable> {
   return workAway({ picture, reading }, picture)
 }
 
-async function readPlaces (src: string, urls: Record<string, string>): Promise<ShapeTable> {
+async function readPlaces (src: string, ordered: boolean, urls: Record<string, string>): Promise<ShapeTable> {
   let file: ArrayBuffer
   try {
     const response = await fetch(urls[src] ?? src)
@@ -134,7 +134,7 @@ async function readPlaces (src: string, urls: Record<string, string>): Promise<S
     throw new Error(`points: the file "${src}" cannot be read (${error instanceof Error ? error.message : String(error)})`)
   }
   try {
-    return await workAway({ file }, file)
+    return await workAway({ file, ordered }, file)
   } catch (error) {
     throw new Error(`points: ${error instanceof Error ? error.message : String(error)}`)
   }
@@ -151,7 +151,7 @@ export async function makeShapeTable (
 ): Promise<ShapeTable> {
   const spec: ShapeSpec | null = readShapeSpec(written)
   if (!spec) throw new Error('an empty shape is the field: it has no table')
-  if (spec.kind === 'points') return readPlaces(spec.src, urls)
+  if (spec.kind === 'points') return readPlaces(spec.src, spec.ordered, urls)
   const drawn = spec.kind === 'text'
     ? await drawText(spec.text, look, fontTimeoutMs)
     : spec.kind === 'path' ? drawPath(spec.path) : await drawPicture(spec.src, urls)

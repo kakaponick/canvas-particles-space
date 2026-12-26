@@ -100,7 +100,7 @@ export function asColor (key: string, value: unknown) {
 // A shape as written: words, 'path:' and an SVG path's data, 'image:' and a picture's address, 'points:' and a file of
 // places', or '' for the field
 export function asShape (key: string, value: unknown) {
-  if (typeof value !== 'string') fail(`${key} takes a shape as text: words, 'path:' and an SVG path's data, 'image:' and a picture's address, 'points:' and the address of a .f32 file of places, or '' for none; got ${JSON.stringify(value)}`)
+  if (typeof value !== 'string') fail(`${key} takes a shape as text: words, 'path:' and an SVG path's data, 'image:' and a picture's address, 'points:' and the address of a .f32 file of places (#ordered after it keeps their order), or '' for none; got ${JSON.stringify(value)}`)
   try {
     readShapeSpec(value)
   } catch (error) {

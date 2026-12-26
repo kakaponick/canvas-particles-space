@@ -9,6 +9,9 @@
 //   'points:films/<film>/stars.f32'  places in space, one after another as three little-endian 32-bit floats each: across,
 //                           down and away from the viewer, in the shape's own unit, its height; a catalogue of
 //                           stars or galaxies, each particle standing at one of them
+//   'points:films/<film>/way.f32#ordered'  the same, the places kept in the file's order: with as
+//                           many particles as places, particle n stands at place n, so a film says which particle a
+//                           morph carries where, and when (shapeMine in step_claim.ts)
 //   ''                      no shape: the field
 import type { TitleStyle } from './title_sprite'
 
@@ -16,7 +19,7 @@ export type ShapeSpec =
   | { kind: 'text', text: string }
   | { kind: 'path', path: string }
   | { kind: 'image', src: string }
-  | { kind: 'points', src: string }
+  | { kind: 'points', src: string, ordered: boolean }
 
 // What of the title's style a shape's words are drawn in (title_sprite.ts): its face, capitals,
 // weight, tracking and line spacing. Its size and glow are the title's own; a shape has its own size
@@ -49,6 +52,9 @@ export interface ShapeTable {
   aspect: number
 }
 
+// What ends the address of a file whose places keep its order
+const ORDERED = '#ordered'
+
 // The settings that hold a shape as it is written
 export const SHAPE_KEYS = ['shapeA', 'shapeB'] as const
 export type ShapeKey = typeof SHAPE_KEYS[number]
@@ -79,9 +85,11 @@ export function readShapeSpec (written: string): ShapeSpec | null {
     return { kind: 'image', src }
   }
   if (text.startsWith('points:')) {
-    const src = text.slice(7).trim()
+    const written = text.slice(7).trim()
+    const ordered = written.endsWith(ORDERED)
+    const src = ordered ? written.slice(0, -ORDERED.length) : written
     if (src === '') throw new Error('points: takes the address of a file of places in space, three little-endian 32-bit floats each (across, down, away, in the shape\'s height): a URL other pages may read, a file of the page or, through the film server and the film mode, a file of a film')
-    return { kind: 'points', src }
+    return { kind: 'points', src, ordered }
   }
   // Words keep their own line breaks; a line that is only spaces is dropped when drawn
   const words = text.startsWith('text:') ? text.slice(5) : text
