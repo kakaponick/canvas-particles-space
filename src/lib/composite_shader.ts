@@ -487,6 +487,11 @@ export const FALLING_VARIANT = 16
 // camera's, read as GLSL ES 3.00 for its array of textures, and without a planet, whose map's sampler it takes
 export const SUPERNOVA_VARIANT = 32
 
+// The sky as a telescope photographs it (photographedSky of composite_sky.ts), in the eye's stead: a variant of any of the
+// others, read as GLSL ES 3.00 for its loops of a length the compiler is not told. In the shared text it took Direct3D's
+// compiler from 41 s to 434, which every page paid
+export const TELESCOPE_VARIANT = 64
+
 // Read as GLSL ES 3.00, whose textureGrad takes how much of a map a pixel covers from the ray's own law (fallRead of
 // composite_sky.ts): the card's guess, from the pixels beside, is wrong beside the dark
 export const compositeFallingFragmentShaderSource = MODERN_FRAGMENT + '#define FALLING\n' + compositeFragmentShaderSource
@@ -499,6 +504,7 @@ export const compositeFallingFragmentShaderSource = MODERN_FRAGMENT + '#define F
 // stops holding there alone: with any of the four parts off the planet is drawn. Drawing it there takes a pass of its
 // own over the frame, or its map laid into a texture the variant reads already
 export function compositeVariantSource (variant: number): string {
+  if (variant >= TELESCOPE_VARIANT) return MODERN_FRAGMENT + '#define TELESCOPE\n' + compositeVariantSource(variant - TELESCOPE_VARIANT).replace(MODERN_FRAGMENT, '')
   if (variant === FALLING_VARIANT) return compositeFallingFragmentShaderSource
   if (variant >= SUPERNOVA_VARIANT) return MODERN_FRAGMENT + '#define SUPERNOVA\n#define NO_PLANET\n' + compositeVariantSource(variant - SUPERNOVA_VARIANT).replace('#define NO_PLANET\n', '')
   return (variant === 15 ? '#define NO_PLANET\n' : '') + (variant & 1 ? '#define TRACED_DISC\n' : '') + (variant & 2 ? '#define NEUTRON_STAR\n' : '') +

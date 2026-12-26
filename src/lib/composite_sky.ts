@@ -46,8 +46,14 @@ export const SKY_ROWS = {
   nebulaFarTurn: ['turn.x', 'turn.y', 'turn.z', 'turn.w']
 } as const satisfies UniformRows
 
+// A background star's light falls as exp(-d * d / spread), d in CSS pixels: at a Star Size of 1.55 the
+// spread is the 0.6 the shader held before the size was a setting
+export const STAR_SIZE = 1.55
+export const STAR_SPREAD = 0.6
+
 // The settings the sky reads as they are, by the store's keys (COMPOSITE_SENT of composite_shader.ts)
-export const SKY_SENT = ['starCell', 'starDensity', 'starFlare', 'starBright', 'starSpikes', 'starSpikeTurn', 'starGhost', 'starGhostSize', 'starGhostShift', 'cosmicWebSuper', 'plasmaBoil', 'plasmaWall'] as const
+export const SKY_SENT = ['starCell', 'starDensity', 'starFlare', 'starBright', 'starTelescope', 'starSpikes', 'starSpikeTurn', 'starHalo', 'starNeedles', 'starGhost', 'starGhostSize', 'starGhostShift', 'starCount', 'starSteep', 'starGiants', 'starGiantLight', 'starPairs',
+  'starClumps', 'starClumpSize', 'starHaze', 'starGalaxies', 'starHeat', 'starHeatSpread', 'starHeatRise', 'starTint', 'starWhite', 'starGreen', 'starMap', 'cosmicWebSuper', 'plasmaBoil', 'plasmaWall'] as const
 
 // The sky's uniforms, which only its text reads: its rows, the settings it reads as they are, the stars', the
 // cosmic web's, the primordial plasma's and the nebula's
@@ -317,6 +323,160 @@ export const SKY_GLSL = `  // The sky is infinitely far round the scene, and the
   }
 `
 
+// A star as the telescope it is photographed through draws it, and its colour: the sky's own, the light echo's, and the
+// star cluster's, for whose program to join: it declares what this text reads (TELESCOPE_READS), sets frameAt once and
+// starOwn before each star. With THE_EYE defined it holds the eye's star alone
+export const TELESCOPE_READS = ['starTelescope', 'starSpikes', 'starSpikeTurn', 'starHalo', 'starNeedles', 'starMap', 'starGhost', 'starGhostSize', 'starGhostShift'] as const
+
+// The whole light of a faint star of a flux of 1 through each telescope of TELESCOPES at a Halo of 1, CSS pixels squared
+// at Star Size 1.55: its point, 1.7 pi (the air's disc on the ground, 7.0), and what is scattered round it, on the ground
+// out to 40 widths of the point. A bright one's is less than its flux tells: its glow is stretched
+export const TELESCOPE_SPREAD = [9.5, 5.7, 5.7, 9] as const
+export const TELESCOPE_GLSL = `  float sq2 (float x) { return x * x; }
+  vec3 sq2 (vec3 x) { return x * x; }
+
+  // What sets one star apart from the next in a photograph, each 0 to 1 off its own seed: how strong its rays are, how
+  // unlike their arms, how full and how round its glow. A caller that leaves it draws every star alike
+  vec3 starOwn = vec3(0.5);
+
+  // Where the pixel is from the middle of the frame, CSS pixels of the screen, or in a vertex shader the star itself: a
+  // program that draws stars sets it before the first; one that leaves it has every ghost round its star, as in the
+  // middle of the frame
+  vec2 frameAt = vec2(0.0);
+
+  // The area of a star's point over pi, CSS pixels squared
+#define POINT_AREA (1.7 / ${STAR_SPREAD.toFixed(1)} * u_starLook_radiusSq)
+
+  // The ghost of a star, "off" CSS pixels from it, as a share of the light of its point's middle: light the detector
+  // throws back and a filter before it returns, a second time and out of focus, so it is the telescope's own mouth, a disc
+  // with a ring at its rim and a fainter one round the shadow of the second mirror. It stands off the star the way the
+  // star stands off the middle of the frame, Ghost Offset of that way. Ghost is the share of the star's light it holds,
+  // spread evenly but for the rings; "point" the area of the star's point over pi, CSS pixels squared
+  float starGhost (vec2 off, float point) {
+    float size = max(u_starGhostSize, 1.0);
+    float r = length(off - u_starGhostShift * (frameAt - off)) / size;
+    if (r > 1.0) return 0.0;
+    float rim = (r - 0.93) / 0.03;
+    float inner = (r - 0.42) / 0.025;
+    return u_starGhost * point / (size * size) * (1.0 - smoothstep(0.96, 1.0, r)) * (0.72 + 0.22 * smoothstep(0.36, 0.44, r) + 0.75 * exp(-rim * rim) + 0.4 * exp(-inner * inner));
+  }
+
+  // A star as the telescope it is photographed through draws it (Telescope), "off" CSS pixels from it: the point, the
+  // light the mirror scatters round it, falling as the cube of the way out as a round mirror's rings do on the mean,
+  // and the rays its edges and struts throw. The shape is the telescope's, one for all stars but for what is a star's own,
+  // so how far any of it shows goes by the star's light alone
+  vec3 telescopeStar (vec2 off, vec3 tint, float flux) {
+    float scale = ${STAR_SPREAD.toFixed(1)} / u_starLook_radiusSq;
+    float d2 = dot(off, off) * scale;
+    // The eye: a point and a soft glow
+    float ghost = u_starGhost > 0.0 ? starGhost(off, POINT_AREA) : 0.0;
+    vec3 eye = tint * (flux * (exp(-d2 / 1.7) + 0.055 * u_starHalo / pow(1.0 + d2 / 12.0, 1.5) + ghost));
+#ifdef THE_EYE
+    return eye;
+#else
+    if (u_starTelescope < 0.5) return eye;
+    bool webb = u_starTelescope > 1.5 && u_starTelescope < 2.5;
+    bool ground = u_starTelescope > 2.5;
+    // Along the telescope's own upright, which Star Spikes Turn turns, in widths of the point
+    float turn = 0.0174533 * u_starSpikeTurn;
+    vec2 upright = vec2(cos(turn), -sin(turn));
+    vec2 way = vec2(dot(off, upright), dot(off, vec2(-upright.y, upright.x))) * sqrt(scale);
+    // A bright star's scattered light stands in fine needles (Needles), and its glow is a little out of round
+    float fur = 1.0;
+    float shape = 1.0;
+    if (flux > 20.0 && d2 > 4.0) {
+      float round = atan(way.y, way.x);
+      shape += 0.012 * sin(2.0 * round + 6.28 * starOwn.y) + 0.008 * sin(3.0 * round + 9.4 * starOwn.z);
+      float needle = 0.6 * sin(round * 29.0 + 3.0 * sin(round * 5.0 + 6.28 * starOwn.x)) + 0.5 * sin(round * 67.0 + 6.28 * starOwn.z);
+      fur += u_starNeedles * smoothstep(9.0, 80.0, d2) / (1.0 + d2 / 9000.0) * (1.6 * needle * max(needle, 0.0) - 0.24);
+    }
+    // What is scattered spreads by the wavelength and is as much fainter, so a star's whole light keeps its color, small
+    // or bright; the point is as wide in every color, the camera's pixel and focus
+    vec3 wave = webb ? vec3(1.35, 1.0, 0.78) : vec3(1.2, 1.0, 0.82);
+    vec3 thin = 1.0 / (wave * wave);
+    vec3 round_;
+    vec3 glow = vec3(0.0);
+    if (ground) {
+      // Under the air: the air's disc, wide in the wings, and the wide halo of dust and mirror, falling as the square
+      float q = d2 / 1.45;
+      round_ = vec3(pow(1.0 + q / 3.4, -3.2) + 0.004 * u_starHalo * fur / (1.0 + q / 30.0));
+    } else {
+      vec3 wings = 1.0 + d2 * thin / 9.0;
+      round_ = exp(-d2 / 1.7) + 0.006 * fur * thin / (wings * sqrt(wings));
+      // The glow near the point, blue nearer and red farther out. A photograph in colors shows it stretched: it fills up
+      // to a level its color still shows at, so a bright star is a white point in a colored disc whose edge goes by the
+      // logarithm of its light, and a middling one a hard point with hardly any
+      const vec3 GLOW = vec3(1.4, 1.03, 0.94);
+      vec3 wide = sqrt(d2) / (GLOW * shape);
+      glow = flux * flux / (flux + 60.0) * fur * (webb ? 0.03 * exp(-wide / 4.0) : 0.055 * exp(-wide / 2.6)) / (GLOW * GLOW);
+      vec3 disc = vec3(0.15, 0.42, 0.48) * (u_starHalo * (0.6 + 0.8 * starOwn.z));
+      if (u_starMap < 0.5) glow = disc * glow / (disc + glow + 0.0001);
+    }
+    // The rays, where the star is bright enough for one to show: the plane folded onto the nearest. They fall by the cube,
+    // as read off the photographs of M24 and of Webb's alignment star
+    float shows = flux * u_starSpikes / (2.0 + d2 / 60.0) - 1.0;
+    if (shows > 0.0) {
+      vec2 p = abs(way);
+      bool upper = webb ? p.y > 1.7320508 * p.x : p.y > p.x;
+      vec2 on = upper ? p.yx : webb ? vec2(0.8660254 * p.x + 0.5 * p.y, 0.8660254 * p.y - 0.5 * p.x) : p;
+      vec3 along = on.x / wave;
+      vec3 across = on.y / wave;
+      // Each arm as strong as chance has it: which of them this is, by the sides it lies on
+      float arm = 1.0 + 0.4 * sin(6.28 * starOwn.y + (upper ? 1.9 : 0.0) + (way.y > 0.0 ? 2.6 : 0.0) + (way.x > 0.0 && (webb || !upper) ? 4.1 : 0.0));
+      float own = arm * (0.2 + 3.2 * starOwn.x * starOwn.x);
+      // Webb's six are square to the edges of its six-sided mirrors, one pair upright, each the light of many edges side by
+      // side, so it runs in threads; the gaps between the mirrors, and a strut's two sides, string beads along a ray
+      vec3 thread = webb ? exp(-across * across / 8.0) * (0.68 + 0.32 * cos(across * 3.0 + 1.4 * (starOwn.z - 0.5))) * (1.0 + 0.5 * (starOwn.x - 0.5) * clamp(across, -1.0, 1.0)) : exp(-across * across / 0.8);
+      vec3 beads = 1.0 + (webb ? 0.1 : 0.4) * cos(along * (webb ? 1.7 : 0.8) + 6.28 * starOwn.z) + (webb ? 0.06 : 0.16) * cos(along * 2.63 + 1.0) / (1.0 + along / 30.0);
+      vec3 fall = 1.0 + along * along / (webb ? 60.0 : 40.0);
+      vec3 rays = (webb ? 7.0 : ground ? 1.2 : 2.6) * thread * beads / (fall * sqrt(fall));
+      if (webb) {
+        // Two short ones off the strut that stands upright, whose fellows' lie on the long, and the first ring round the
+        // point, six spots where the rays cross it
+        rays += 0.35 * exp(-sq2(p.y / wave) / 0.7) / (1.0 + sq2(p.x / wave) / 14.0) + 7.0 * exp(-(sq2(along - 4.2) + across * across) / 1.1);
+      }
+      round_ += 0.005 * u_starSpikes * min(shows, 1.0) * own * thin * rays;
+    }
+    return tint * ((round_ + ghost) * flux + glow);
+#endif
+  }
+
+  // The colour of a star of a heat as a telescope's picture shows it, its strongest primary whole: a black body's light
+  // through Hubble's filters F814W, F555W and F435W, shown red, green and blue, against that of a star shown white, the
+  // two ratios to the power "deep" (1 the filters' own)
+  vec3 starTint (float kelvin, float white, float deep) {
+    const vec3 FILTERS = vec3(${[814, 555, 435].map(nanometres => (1.438777e7 / nanometres).toFixed(1)).join(', ')});
+    vec3 seen = (exp(FILTERS / white) - 1.0) / (exp(FILTERS / max(kelvin, 1000.0)) - 1.0);
+    seen = pow(seen / seen.g, vec3(deep));
+    // A star cooler than some 3 800 K wears the bands of titanium oxide, which take most of its green and blue: the red giants
+    seen.gb *= mix(0.4, 1.0, smoothstep(2500.0, 3800.0, kelvin));
+    return seen / max(seen.r, max(seen.g, seen.b));
+  }
+
+  // How far from a star of a flux less than "least" is left of it, CSS pixels: its point, its glow, whose edge goes by the
+  // logarithm of its light, its wings and its rays, the strongest a star's own chance gives; and its ghost's far rim
+  float starReach (float flux, float least) {
+    float over = flux / least;
+    float width = sqrt(u_starLook_radiusSq / ${STAR_SPREAD.toFixed(1)});
+    if (u_starTelescope < 0.5) return width * max(sqrt(1.7 * log(max(1.4 * over, 1.0))), pow(2.3 * u_starHalo * over, 0.33333));
+    bool webb = u_starTelescope > 1.5 && u_starTelescope < 2.5;
+    // The rays go no farther than telescopeStar draws them, so a star too faint for one has none
+    float drawn = sqrt(60.0 * max(flux * u_starSpikes - 2.0, 0.0));
+    float rays = min((webb ? 10.5 : 7.6) * pow((webb ? 0.17 : 0.06) * u_starSpikes * over, 0.33333), drawn);
+    if (u_starTelescope > 2.5) return width * max(max(1.9 * pow(max(over, 1.0), 0.16), sqrt(0.18 * u_starHalo * over)), rays);
+    if (webb) rays = max(rays, min(sqrt(0.2 * u_starSpikes * over), drawn));
+    float glows = max(over, 0.0) * flux / (flux + 60.0);
+    float glow = 1.17 * (webb ? 5.4 * log(1.0 + 0.04 * glows) : 3.4 * log(1.0 + 0.055 * glows));
+    return width * max(max(sqrt(1.7 * log(max(over, 1.0))), glow), max(3.9 * pow(0.006 * over, 0.33333), rays));
+  }
+
+  float telescopeReach (float flux, float least) {
+    float reach = starReach(flux, least);
+    float size = max(u_starGhostSize, 1.0);
+    if (1.6 * u_starGhost * flux * 1.7 * u_starLook_radiusSq < 0.6 * least * size * size) return reach;
+    return max(reach, size + abs(u_starGhostShift) * length(frameAt));
+  }`
+
 export const STARS_GLSL = `  // The light of a star, by the key of its cell, the draw that put it there, and its distance from the
   // point, CSS pixels; it flares as the light front passes. Its look is the screen's numbers, made light here,
   // so the stars a pixel reads add in light
@@ -410,42 +570,14 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
     return light;
   }
 
-  // Where the pixel is from the middle of the frame, CSS pixels of the screen: a program that draws stars sets it before
-  // the first; one that leaves it has every ghost round its star, as in the middle of the frame
-  vec2 frameAt = vec2(0.0);
+#ifndef TELESCOPE
+#define THE_EYE
+#endif
+${TELESCOPE_GLSL}
 
-  // The ghost of a star, "off" CSS pixels from it, as a share of the light of its point's middle: light the detector
-  // throws back and a filter before it returns, a second time and out of focus, so it is the telescope's own mouth, a disc
-  // with a ring at its rim and a fainter one round the shadow of the second mirror. It stands off the star the way the
-  // star stands off the middle of the frame, Ghost Offset of that way. Ghost is the share of the star's light it holds,
-  // spread evenly but for the rings; "point" the area of the star's point over pi, CSS pixels squared
-  float starGhost (vec2 off, float point) {
-    float size = max(u_starGhostSize, 1.0);
-    float r = length(off - u_starGhostShift * (frameAt - off)) / size;
-    if (r > 1.0) return 0.0;
-    float rim = (r - 0.93) / 0.03;
-    float inner = (r - 0.42) / 0.025;
-    return u_starGhost * point / (size * size) * (1.0 - smoothstep(0.96, 1.0, r)) * (0.72 + 0.22 * smoothstep(0.36, 0.44, r) + 0.75 * exp(-rim * rim) + 0.4 * exp(-inner * inner));
-  }
-
-  // A star bright enough to show the telescope it is seen through, "off" CSS pixels from it: its point, the light the
-  // mirror scatters round it, falling as the cube of the way out, and the cross its spider's four vanes throw, falling as
-  // its square
-  vec3 telescopeStar (vec2 off, vec3 tint, float flux) {
-    float turn = 0.0174533 * u_starSpikeTurn;
-    vec2 along = vec2(cos(turn), -sin(turn));
-    vec2 out_ = vec2(dot(off, along), dot(off, vec2(-along.y, along.x)));
-    vec2 sq = out_ * out_;
-    float d2 = sq.x + sq.y;
-    float round_ = exp(-d2 / 1.7) + 0.055 / pow(1.0 + d2 / 12.0, 1.5);
-    vec2 vanes = exp(-sq.yx / 0.8) / (1.0 + sq / 50.0);
-    if (u_starGhost > 0.0) round_ += starGhost(off, 1.7);
-    return tint * (flux * (round_ + 0.035 * u_starSpikes * (vanes.x + vanes.y)));
-  }
-
-  // The sky's cube, whose six faces the bright stars' cells lie on: the way of a place of it, each part of it -1 to 1 and
-  // the face's own -1 or 1. Even angles along a face, tan(x pi / 4) within 0.00003 of it and 1 at its edge, so two faces
-  // meet cell to cell
+  // The sky's cube, whose six faces the photographed stars' cells lie on: the way of a place of it, each part of it -1 to 1
+  // and the face's own -1 or 1. Even angles along a face, tan(x pi / 4) within 0.00003 of it and 1 at its edge, so two
+  // faces meet cell to cell
   vec3 cubeWay (vec3 place) {
     vec3 sq = place * place;
     return place * (0.7851871 + sq * (0.1640554 + sq * (0.0316001 + sq * 0.0191574)));
@@ -458,15 +590,19 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
     return mix(atan(way / dot(size, axis)) * (4.0 / PI), sign(way), axis);
   }
 
-  // The cell of a cube of "cells" across a face that lies "beside" the one a place is in, by its middle in half cells
-  // (odd steps along a face, "cells" across it): past a face's edge it is the next face's, and past a corner of the cube,
-  // where three cells meet, there is none, which "none" tells
-  vec3 cubeCell (vec3 place, vec3 axis, float cells, vec2 beside, out bool none) {
-    vec3 home = mix(min(2.0 * floor((place + 1.0) * 0.5 * cells) + 1.0 - cells, cells - 1.0), place * cells, axis);
+  // The cell of a cube of "cells" across a face that a place lies in, by its middle in half cells: odd steps along the
+  // face, "cells" across it
+  vec3 cubeHome (vec3 place, vec3 axis, float cells) {
+    return mix(min(2.0 * floor((place + 1.0) * 0.5 * cells) + 1.0 - cells, cells - 1.0), place * cells, axis);
+  }
+
+  // The cell that lies "beside" the one at home: past a face's edge it is the next face's, and "over" tells how far past
+  // it, 0 on the same face; past a corner of the cube, where three cells meet, there is none, and "over" is below 0
+  vec3 cubeCell (vec3 home, vec3 axis, float cells, vec2 beside, out float over) {
     vec3 cell = home + 2.0 * (beside.x * axis.yzx + beside.y * axis.zxy);
     vec3 past = max(abs(cell) - cells, 0.0);
-    none = dot(past, axis.yzx) * dot(past, axis.zxy) > 0.0;
-    return cell - sign(cell) * past - axis * sign(home) * (past.x + past.y + past.z);
+    over = dot(past, axis.yzx) * dot(past, axis.zxy) > 0.0 ? -1.0 : past.x + past.y + past.z;
+    return cell - sign(cell) * past - axis * sign(home) * over;
   }
 
   // Three draws of a cell (Dave Hoskins' hash). Its numbers are mixed first, or neighbours that differ in one alone draw
@@ -479,16 +615,31 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
     return fract((p.xxy + p.yxx) * p.zyx);
   }
 
-  // The few far brighter stars, one to a cell six of Star Cell wide, their light spread as nature counts it: ten times
+  // How far a pixel is from where a star that stands along "star" is seen, CSS pixels of the screen; none is seen behind
+  bool starOff (vec3 star, vec2 cssPx, out vec2 off) {
+    vec3 seen = vec3(dot(u_turnRight, star), dot(u_turnDown, star), dot(u_turnAhead, star));
+#ifdef FALLING
+    off = (dot(seen, fallAlong) * fallAlongPx + dot(seen, fallRound) * fallRoundPx) / length(seen) * u_cameraZoom;
+    return dot(seen, lensLook) > 0.0;
+#else
+    if (lensBehind > 0.0) {
+      off = u_skyLens_focal * (normalize(lensLook) - normalize(seen)).xy * u_cameraZoom;
+      return dot(lensLook, seen) > 0.0;
+    }
+    off = (cssPx - u_skyLens_centre - seen.xy * (u_skyLens_focal / max(seen.z, 0.0001))) * u_cameraZoom;
+    return seen.z > 0.0;
+#endif
+  }
+
+  // The eye's few far brighter stars, one to a cell six of Star Cell wide, their light spread as nature counts it: ten times
   // fainter, some ten times as many. A star's glow and cross reach a cell past its own and fade out before its end; its
   // ghost, which stands aside, is looked for as many cells away as it can reach, up to BRIGHT_RINGS, frame time, and
   // fades out before the end of those. A cell is read where it comes near enough the pixel for its star to shine there, or
   // near enough the star whose ghost has its middle there
   const int BRIGHT_RINGS = 3;
   vec3 brightStars (vec2 cssPx) {
-    if (lensBehind > 0.0) return vec3(0.0);
     vec3 axis;
-    vec3 place = cubePlace(skyRay(cssPx), axis);
+    vec3 place = cubePlace(bentRay(cssPx), axis);
     float cells = max(floor(0.5 * PI * u_skyLens_radius / (6.0 * max(u_starCell, 1.0)) + 0.5), 1.0);
     // The least a cell is wide on the screen, CSS pixels: two thirds of one in the middle of a face, at its corners, where
     // its sides stand 120 degrees apart
@@ -497,7 +648,8 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
     // The pixel's place among the cells of its face, and that of the star whose ghost has its middle here, how far from it
     // a star's ghost still covers the pixel
     vec2 here = 0.5 * cells * vec2(dot(place, axis.yzx), dot(place, axis.zxy));
-    vec2 home = min(floor(here + 0.5 * cells), cells - 1.0) + 0.5 - 0.5 * cells;
+    vec3 homeCell = cubeHome(place, axis, cells);
+    vec2 home = 0.5 * vec2(dot(homeCell, axis.yzx), dot(homeCell, axis.zxy));
     vec2 thrower = here;
     float covers = 0.0;
     if (u_starGhost > 0.0) {
@@ -517,29 +669,276 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
         vec2 away = max(abs(home + beside - here) - 0.5, 0.0);
         vec2 awayThrower = max(abs(home + beside - thrower) - 0.5, 0.0);
         if (dot(away, away) >= 1.0 && dot(awayThrower, awayThrower) >= covers * covers) continue;
-        bool none;
-        vec3 cell = cubeCell(place, axis, cells, beside, none);
-        if (none) continue;
+        float over;
+        vec3 cell = cubeCell(homeCell, axis, cells, beside, over);
+        if (over < 0.0) continue;
         // Along the axis of its face a cell is not open: that draw is the star's light
         vec3 open_ = 1.0 - step(cells - 0.5, abs(cell));
         vec3 draw = hash33(cell + 77.0);
         vec3 star = cubeWay((cell + (2.0 * draw - 1.0) * open_) / cells);
-        vec3 seen = vec3(dot(u_turnRight, star), dot(u_turnDown, star), dot(u_turnAhead, star));
-        if (seen.z <= 0.0) continue;
-        vec2 off = (cssPx - u_skyLens_centre - seen.xy * (u_skyLens_focal / seen.z)) * u_cameraZoom;
+        vec2 off;
+        if (!starOff(star, cssPx, off)) continue;
         float far = length(off) / narrow;
         float whole = 1.0 - smoothstep(0.6, 1.0, far);
         // What the fading takes of the ghost is given back
-        float ghost = u_starGhost > 0.0 && whole < 1.0 ? starGhost(off, 1.7) * (1.0 - whole) * (1.0 - smoothstep(0.9, 1.0, far / rings)) : 0.0;
+        float ghost = u_starGhost > 0.0 && whole < 1.0 ? starGhost(off, POINT_AREA) * (1.0 - whole) * (1.0 - smoothstep(0.9, 1.0, far / rings)) : 0.0;
         if (whole <= 0.0 && ghost <= 0.0) continue;
-        vec3 tint = screenLight(mix(u_starWarm_tint, u_starCool_tint, smoothstep(0.1, 0.5, hash33(cell + 1877.0).x)));
+        float warmth = smoothstep(0.1, 0.5, hash33(cell + 1877.0).x);
+        vec3 tint = screenLight(mix(u_starWarm_tint, u_starCool_tint, warmth));
+#ifdef FALLING
+        tint *= fallStar(warmth);
+#endif
         float flux = 40.0 * u_starBright * pow(0.03 / (0.03 + dot(draw, 1.0 - open_)), 0.95);
         if (whole > 0.0) light += telescopeStar(off, tint, flux) * whole;
         light += tint * (flux * ghost);
       }
     }
     return light;
-  }`
+  }
+
+#ifdef TELESCOPE
+
+  // The colors of the photographed sky's stars. A simplification (the operator's standing word, 09.12.2026, taken
+  // 26.12.2026): starTint's logarithm drawn as a line in one over the heat, through 3 800 and 15 000 K. It leaves out
+  // the line's bend: within 16 % of starTint's light from 2 600 to 40 000 K at Color Depth 1, 24 % at 1.4, 2.5 times off
+  // at 6. The law costs six exponents a star, 0.1 ms a frame
+  const float HOT = 1.0 / 15000.0;
+  vec3 tintAt;
+  vec3 tintRise;
+  void layTints () {
+    vec3 cool = log(starTint(3800.0, u_starWhite, u_starTint));
+    vec3 hot = log(starTint(15000.0, u_starWhite, u_starTint));
+    cool -= cool.g;
+    hot -= hot.g;
+    tintRise = (cool - hot) / (1.0 / 3800.0 - HOT);
+    tintAt = hot - tintRise * HOT + log(vec3(1.0, u_starGreen, 1.0));
+  }
+
+  // Its color, of its light and its chance: the faint are dwarfs, near Star Heat all; among the bright some stand far to
+  // either side, red giants and hot blue stars. The brighter the hotter by Main Sequence, up to where stars leave it for giants
+  vec3 photoTint (float kelvin) {
+    vec3 seen = exp(tintAt + tintRise / kelvin);
+    seen.gb *= mix(0.4, 1.0, smoothstep(2500.0, 3800.0, kelvin));
+    seen /= max(seen.r, max(seen.g, seen.b));
+#ifdef FALLING
+    seen *= fallGain * fallHeat(kelvin) / blackBodyLight(kelvin);
+#endif
+    return seen;
+  }
+  float photoHeat (float flux, float chance) {
+    float side = 2.0 * chance - 1.0;
+    float spread = u_starHeatSpread * mix(0.3, 1.0, smoothstep(2.0, 40.0, flux));
+    return clamp(u_starHeat * exp2(spread * side * (0.2 + 1.8 * sq2(side * side)) + u_starHeatRise * log2(clamp(flux, 0.001, 30.0))), 2600.0, 40000.0);
+  }
+
+  // Some of the field's points are far galaxies (Galaxies): a disc turned any way and tilted anyhow, "own" its chances,
+  // brightest in its middle, of cool stars or hot
+  vec3 farGalaxy (vec2 off, float flux, float chance, vec3 own) {
+    float turn = 6.2831853 * own.x;
+    vec2 place = vec2(dot(off, vec2(cos(turn), sin(turn))), dot(off, vec2(-sin(turn), cos(turn))) / mix(0.2, 1.0, own.y));
+    float r = length(place) * sqrt(${STAR_SPREAD.toFixed(1)} / u_starLook_radiusSq) / (1.1 + 3.4 * own.z * own.z);
+    return photoTint(mix(3300.0, 8000.0, chance * chance)) * (min(flux, 30.0) * (0.3 * exp(-r) + 0.5 * exp(-2.0 * r * r)));
+  }
+
+  // The sky as a telescope photographs it. Its stars are counted as nature counts them, Star Count of them to a megapixel
+  // that burn a point white and Steepness telling how many more there are at each step fainter, so a star's light is told
+  // by its rank among the stars of its patch: the brightest are few and the faintest run together into grain. Each level
+  // of cells, four times as wide as the last, holds the ranks a star to such a cell stands for, somewhere in it, in
+  // PHOTO_SHARE of the cells, so no even grid shows; a star's light ends before the ring of cells round the pixel's own
+  // does. A card works a block of pixels at once, each taking every branch any of them takes, so a star of a few lights,
+  // a point to the eye, is laid as one where it is found, and the brighter are put on a list, whose stars are drawn whole
+  // once the cells are read. Direct3D's compiler writes out a loop whose length it knows, and took ten times as long over these: so their
+  // lengths are numbers it is not told
+  const float PHOTO_FINEST = 5.3;
+  const float PHOTO_SHARE = 0.45;
+  // The rank a level's first star stands at, over the ranks it holds: each level then begins where the wider one ends
+  const float PHOTO_FIRST = 0.066667;
+  // The light a star is drawn whole from, and the most a pixel draws whole: the list takes no more
+  const float PHOTO_WHOLE = 4.0;
+  const int PHOTO_LIST = 8;
+
+  // A faint star's light over that of its point's middle, "d2" the square of the way from it in the point's own widths
+  float faintStar (float d2) {
+    float wing = 1.0 + 0.11 * d2;
+    if (u_starTelescope > 2.5) return pow(1.0 + 0.203 * d2, -3.2) + 0.004 * u_starHalo / (1.0 + 0.023 * d2);
+    return exp(-0.588 * d2) + 0.006 / (wing * sqrt(wing));
+  }
+
+  // How much of a star's light is laid "d2" from it, the square in widths of its point: all, but where it adds less than
+  // PHOTO_LEAST, none; between, less by that least, so nothing ends at an edge. Its rays are laid as far as they are drawn
+  const float PHOTO_LEAST = 0.0002;
+  float photoTail;
+  float photoGhost;
+  float laid (float flux, float d2) {
+    return max(1.0 - PHOTO_LEAST / max(flux * (exp(-0.4 * d2) + photoTail / (1.0 + d2) + photoGhost), 0.0000001), clamp(flux * u_starSpikes / (2.0 + d2 / 60.0) - 1.0, 0.0, 1.0));
+  }
+
+  vec3 photographedSky (vec2 cssPx, float exposure) {
+    bool on = u_starTelescope > 0.5;
+    int octaves = on ? 4 : 0;
+    int levels = on ? 5 : 0;
+    int near = on ? 3 : 0;
+    vec3 ray = bentRay(cssPx);
+    vec3 axis;
+    vec3 place = cubePlace(ray, axis);
+    // The crowd's unevenness, from a slope over three clumps' width to knots a tenth of one: the count of stars by a
+    // lognormal field, which is their light by the same law's other side
+    float thick = 0.0;
+    vec3 at = normalize(ray) * (0.32 * u_skyLens_radius / max(u_starClumpSize, 1.0)) + 3.7;
+    float weight = 3.0;
+    for (int octave = 0; octave < octaves; octave++) {
+      thick += weight * (valueNoise3(at) - 0.5);
+      at = at * 2.9 + 15.4;
+      weight *= 0.72;
+    }
+    thick *= u_starClumps;
+    // As many to a patch of the frame, as Even Sky goes to 0: a wide frame spreads its corners' sky over more of it
+    float wider = 1.5 * log2(1.0 + min(dot(cssPx - u_skyLens_centre, cssPx - u_skyLens_centre) / (u_skyLens_focal * u_skyLens_focal), 9.0)) * (1.0 - u_starSphere_even);
+    float power = 1.0 / max(u_starSteep, 0.1);
+    float many = u_starCount * 1.0e-6;
+    float held = u_starGiants * 1.0e-6;
+    float wide = PHOTO_FINEST * 256.0;
+    // How far a star is from the pixel, by how far its place on the cube is: near by, one the other times two vectors, so
+    // the narrow levels, which hold nearly all the stars, turn none of theirs to the camera
+    vec3 alongX = axis.yzx;
+    vec3 alongY = axis.zxy;
+    vec2 perX;
+    vec2 perY;
+    starOff(cubeWay(place + 0.004 * alongX), cssPx, perX);
+    starOff(cubeWay(place + 0.004 * alongY), cssPx, perY);
+    perX *= 250.0;
+    perY *= 250.0;
+    float both = dot(perX, perX) + dot(perY, perY);
+    float cross_ = perX.x * perY.y - perX.y * perY.x;
+    float least = sqrt(max(0.5 * (both - sqrt(max(both * both - 4.0 * cross_ * cross_, 0.0))), 0.000001));
+    // A cell covers less of the sky toward its face's corners, and holds a star as much more seldom
+    vec3 way = cubeWay(place);
+    vec3 slope = 1.0 + way * way;
+    float seldom = 2.0 * pow(dot(way, way), 1.5) / (slope.x * slope.y * slope.z);
+    // The stars too faint to tell apart, cool dwarfs, thicker where the crowd is
+    layTints();
+    vec3 light = photoTint(0.8 * u_starHeat) * (0.01 * u_starHaze * exposure * exp2(2.0 * thick));
+    // What a star's light falls under past its point (telescopeStar), and its ghost's share of it
+    float scale = ${STAR_SPREAD.toFixed(1)} / u_starLook_radiusSq;
+    photoTail = u_starTelescope > 2.5 ? 0.3 : 0.06;
+    photoGhost = u_starGhost * POINT_AREA / max(u_starGhostSize * u_starGhostSize, 1.0);
+    // The list: a star's place off the pixel, its light and its window's; its cell's draws; and whether it may be a far galaxy
+    vec4 listed[PHOTO_LIST];
+    vec4 seeds[PHOTO_LIST];
+    int count = 0;
+    // The widest level first: its stars are the brightest, and a full list leaves out the faintest
+    for (int level = levels - 1; level >= 0; level--) {
+      float cells = max(floor(0.5 * PI * u_skyLens_radius / wide + 0.5), 1.0);
+      float across = 0.5 * PI * u_skyLens_radius / cells;
+      float each = PHOTO_SHARE / (across * across);
+      float lit = exposure * exp2(((level < 3 ? thick : 0.0) + wider) * power);
+      float brightest = lit * pow(many / (PHOTO_FIRST * each + held), power) * (PHOTO_FIRST * each < held ? u_starGiantLight : 1.0);
+      if (brightest > 0.0006) {
+        float reach = 0.7 * across * u_skyLens_focal / u_skyLens_radius * u_cameraZoom;
+        // The pixel in its cell, 0 to 1, that cell by its middle in half cells, and how many cells away its reach ends
+        vec3 homeCell = cubeHome(place, axis, cells);
+        vec3 inCell = 0.5 * (place * cells - homeCell) + 0.5;
+        vec2 here = vec2(dot(inCell, alongX), dot(inCell, alongY));
+        bool narrow = level < 3;
+        float far = narrow ? 1.15 * reach * cells / (2.0 * least) : 1.07;
+        for (int y = 0; y < near; y++) for (int x = 0; x < near; x++) {
+          vec2 beside = vec2(float(x), float(y)) - 1.0;
+          vec2 away = max(abs(beside + 0.5 - here) - 0.5, 0.0);
+          if (dot(away, away) > far * far) continue;
+          float over;
+          vec3 cell = cubeCell(homeCell, axis, cells, beside, over);
+          if (over < 0.0) continue;
+          vec3 shut = step(cells - 0.5, abs(cell));
+          vec3 seed = cell + 311.0 * float(level) + 97.0;
+          vec3 draw = hash33(seed);
+          float rank = dot(draw, shut) / PHOTO_SHARE;
+          if (rank > 1.0) continue;
+          vec2 off;
+          if (narrow && over == 0.0) {
+            vec2 to = (beside + vec2(dot(draw, alongX), dot(draw, alongY)) - here) * (2.0 / cells);
+            off = to.x * perX + to.y * perY;
+            if (dot(off, off) > 1.3 * reach * reach) continue;
+            rank *= seldom;
+          }
+          if (!narrow || over > 0.0 || level == 2) {
+            vec3 star = cubeWay((cell + (2.0 * draw - 1.0) * (1.0 - shut)) / cells);
+            if (!starOff(star, cssPx, off)) continue;
+            if (!narrow || over > 0.0) {
+              vec3 rise = 1.0 + star * star;
+              rank *= 2.0 * pow(dot(star, star), 1.5) / (rise.x * rise.y * rise.z);
+            }
+          }
+          float edge = 1.0 - dot(off, off) / (reach * reach);
+          if (edge <= 0.0) continue;
+          // The wide levels' cells gather by threes, as their clumps go
+          if (!narrow) rank *= exp2(u_starClumps * (3.0 * hash33(floor((cell + 0.5) / 6.0) + 53.0 * float(level) + 700.0).x - 1.5));
+          if (rank > 1.0) continue;
+          float ahead = (PHOTO_FIRST + rank) * each;
+          bool giant = ahead < held;
+          // A level's faintest fade out, so none is there for one pixel and not for the next
+          float flux = lit * pow(many / (ahead + held), power) * (giant ? u_starGiantLight : 1.0) * min(30.0 * (1.0 - rank), 1.0);
+          edge *= edge;
+          vec3 more = hash33(seed + 1780.0);
+          float d2 = dot(off, off) * scale;
+          float part = laid(flux, d2) * edge;
+          if (part > 0.0) {
+            if (flux >= PHOTO_WHOLE || giant || (level > 0 && level < 3 && more.z < u_starGalaxies)) {
+              if (count < PHOTO_LIST) {
+                listed[count] = vec4(off, giant ? -flux : flux, part);
+                seeds[count] = vec4(seed, level > 0 && level < 3 ? 1.0 : 0.0);
+                count++;
+              }
+            } else {
+              light += photoTint(photoHeat(flux, more.x)) * (flux * part * faintStar(d2));
+            }
+          }
+          // A second star beside it, as half of nature's have, its mass any share of the first's and light going as the
+          // 3.5th power of mass, so few are near as bright
+          if (!giant && more.y < u_starPairs) {
+            vec3 other = hash33(seed + 8770.0);
+            float dim = flux * pow(other.z, 3.5);
+            off += (2.0 + 9.0 * other.y) * vec2(cos(6.2831853 * other.x), sin(6.2831853 * other.x)) * (u_cameraZoom * u_skyLens_focal / u_skyLens_radius);
+            d2 = dot(off, off) * scale;
+            part = laid(dim, d2) * edge;
+            if (part > 0.0) light += photoTint(photoHeat(dim, more.y / u_starPairs)) * (dim * part * faintStar(d2));
+          }
+        }
+      }
+      wide *= 0.25;
+    }
+    for (int k = 0; k < count; k++) {
+      vec4 star = listed[k];
+      vec3 seed = seeds[k].xyz;
+      vec3 more = hash33(seed + 1780.0);
+      bool giant = star.z < 0.0;
+      if (!giant && seeds[k].w > 0.5 && more.z < u_starGalaxies) {
+        light += farGalaxy(star.xy, star.z, more.x, hash33(seed + 3724.0)) * star.w;
+        continue;
+      }
+      // In a crowd that clumps the giants stand in twos and threes
+      int stars = giant ? 1 + int(more.y < 0.9 * u_starClumps) + int(more.y < 0.35 * u_starClumps) : 1;
+      for (int n = 0; n < stars; n++) {
+        vec3 own = hash33(seed + 3724.0 + 977.0 * float(n));
+        float flux = abs(star.z);
+        vec2 off = star.xy;
+        if (n > 0) {
+          vec3 other = hash33(seed + 7793.0 + 977.0 * float(n));
+          off += (6.0 + 20.0 * other.y) * vec2(cos(6.2831853 * other.x), sin(6.2831853 * other.x)) * (u_cameraZoom * u_skyLens_focal / u_skyLens_radius);
+          flux *= sqrt(other.z);
+        }
+        starOwn = own;
+        light += telescopeStar(off, photoTint(photoHeat(flux, n > 0 ? own.y : more.x)), flux) * star.w;
+      }
+    }
+    if (u_starMap > 0.5) {
+      // One filter's photograph has no color: its brightness, stretched by its logarithm so the faintest and the brightest
+      // both show, is laid through black, red, yellow and white
+      float level = 3.0 * log(1.0 + 20.0 * max(light.r, max(light.g, light.b))) / 5.9;
+      return screenLight(clamp(vec3(level, level - 1.0, level - 2.0), 0.0, 1.0));
+    }
+    return light;
+  }
+#endif`
 
 // main: the sky's light where the bent ray comes from, each part's look made light (screenLight) and added to
 // what the main takes bluer by the camera's own climb (emitted, climbed in composite_shader.ts)
@@ -558,9 +957,11 @@ export const SKY_LIT_MAIN = `    // The nebula lies before the rest of the sky, 
     if (u_backgroundStars > 0.0) {
       // The flare belongs to the light front, not to the dust echo, so hiding the echo keeps it
       float flare = u_lightPowerNow > 0.0 && lit >= 0.0 ? u_starFlare * exp2(lit * u_starFlareRate) : 0.0;
-      emitted += sphereStar(cssPx, flare) * pow(u_backgroundStars, SCREEN_GAMMA) * skyThrough;
-#ifndef FALLING
       frameAt = (screen - 0.5 * u_resolution) / u_pixelRatio;
+#ifdef TELESCOPE
+      emitted += photographedSky(cssPx, pow(u_backgroundStars, SCREEN_GAMMA) * (1.0 + flare)) * skyThrough;
+#else
+      emitted += sphereStar(cssPx, flare) * pow(u_backgroundStars, SCREEN_GAMMA) * skyThrough;
       if (u_starBright > 0.0) emitted += brightStars(cssPx) * pow(u_backgroundStars, SCREEN_GAMMA) * skyThrough;
 #endif
     }`
@@ -580,11 +981,6 @@ export const SKY_FAR_MAIN = `    if (u_web > 0.0) {
 
 export const SKY_MAIN = `${SKY_LIT_MAIN}
 ${SKY_FAR_MAIN}`
-
-// A background star's light falls as exp(-d * d / spread), d in CSS pixels: at a Star Size of 1.55 the
-// spread is the 0.6 the shader held before the size was a setting
-const STAR_SIZE = 1.55
-export const STAR_SPREAD = 0.6
 
 // What the composite is handed of the sky (CompositeSettings of particle_renderer.ts holds it)
 export interface SkyLaid {

@@ -17,7 +17,8 @@ hold). The code's comments say how each works; these are what a change keeps.
 - **Its frames step with their own variant of the field's step** (`src/lib/step_gates.ts`): before the first
   frame the player lays each frame's tracks, gathers the gates their settings turn on (`stepGatesOf`) and has the
   scene wait for every variant they take (`expectSteps`, `waiting`), so no frame of a render steps on another's
-  text or waits for the driver.
+  text or waits for the driver. It waits so for the composite's parts beside a telescope's sky (`telescopeVariants`,
+  `expectTelescope`).
 - **A film's context is never restored**: one the browser takes back stops the film with words that say so,
   while its shaders compile (`sceneBuilt`) or at the next frame (`drawFrame`), since a lost context reads
   every program unfinished and draws nothing. A context the browser refuses names its reason

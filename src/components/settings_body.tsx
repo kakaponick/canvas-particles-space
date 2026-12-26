@@ -1227,11 +1227,13 @@ function SettingsBody () {
         <SettingsSection id="stars">
           {/* The color of the sky itself first, which shows with the stars off too */}
           <BackgroundColorControl />
+          <SettingSlider field="starTelescope" />
           <SettingSlider field="starsBrightness" />
+          <SettingSlider field="starCount" />
           <SettingSlider field="starDensity" />
           <SettingSlider field="starCell" />
           <SettingsFine>
-            {/* A star's tints, its size and spread of brightness, then its twinkle; how stars fill their cells; the sky's centre, its sphere and its light */}
+            {/* A star's tints, its size and spread of brightness, then its twinkle; what a telescope draws round it, how a photographed sky's stars are dealt and colored; how stars fill their cells; the sky's centre, its sphere and its light */}
             <SettingsGroup label="Tints">
               <SettingColor field="starsColorWarm" />
               <SettingColor field="starsColorCool" />
@@ -1240,17 +1242,38 @@ function SettingsBody () {
               <SettingSlider field="starsSize" />
               <SettingSlider field="starsFaintest" />
               <SettingSlider field="starBright" />
-              <SettingSlider field="starSpikes" />
-              <SettingSlider field="starSpikeTurn" />
               <SettingSlider field="starsTwinkle" />
               <SettingSlider field="starsTwinkleSpeed" />
               <SettingSlider field="starFlare" />
               <SettingSlider field="starFlareDecay" />
             </SettingsGroup>
-            <SettingsGroup label="Ghost">
+            <SettingsGroup label="Rays and Halo">
+              <SettingSlider field="starHalo" />
+              <SettingSlider field="starNeedles" />
+              <SettingSlider field="starSpikes" />
+              <SettingSlider field="starSpikeTurn" />
               <SettingSlider field="starGhost" />
               <SettingSlider field="starGhostSize" />
               <SettingSlider field="starGhostShift" />
+            </SettingsGroup>
+            <SettingsGroup label="Photographed Stars">
+              <SettingSlider field="starSteep" />
+              <SettingSlider field="starGiants" />
+              <SettingSlider field="starGiantLight" />
+              <SettingSlider field="starPairs" />
+              <SettingSlider field="starClumps" />
+              <SettingSlider field="starClumpSize" />
+              <SettingSlider field="starHaze" />
+              <SettingSlider field="starGalaxies" />
+            </SettingsGroup>
+            <SettingsGroup label="Photographed Colors">
+              <SettingSlider field="starHeat" />
+              <SettingSlider field="starHeatSpread" />
+              <SettingSlider field="starHeatRise" />
+              <SettingSlider field="starTint" />
+              <SettingSlider field="starWhite" />
+              <SettingSlider field="starGreen" />
+              <SettingSlider field="starMap" />
             </SettingsGroup>
             <SettingsGroup label="Placement">
               <SettingSlider field="starsPlacement" />

@@ -250,6 +250,8 @@ export interface Scene {
   // The variants of the field's step a film's frames take (stepGatesOf of each frame's settings), which waiting then
   // starts and counts, so a film's render waits for every one before its first frame
   expectSteps: (gates: readonly number[]) => void
+  // The composite's parts a film's frames may show beside a telescope's sky (telescopeVariants of particle_renderer.ts), the same way
+  expectTelescope: (parts: readonly number[]) => void
   // The steps of the past under way in all, for how much of it is left; 0 while none is
   pastSpan: () => number
   // A frame with no time in it that only carries the newborn on through their past, as much of it as the
@@ -1148,6 +1150,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   let whole = false
   // The variants of the field's step a film's frames take (expectSteps)
   let stepsExpected: readonly number[] = []
+  // and the composite's parts beside a telescope's sky (expectTelescope)
+  let telescopeParts: readonly number[] = []
 
   // The scene's own objects (createSceneParts), each by its name
   const parts = createSceneParts(seed, input)
@@ -1298,6 +1302,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     }
     if (whole) renderer.drawWhole()
     renderer.expectSteps(stepsExpected)
+    renderer.expectTelescope(telescopeParts)
     if (handed.titleSprite) renderer.setTitle(handed.titleSprite)
     if (handed.planetMap) renderer.setPlanetMap(handed.planetMap)
     if (handed.smaaTables) renderer.setSmaaTables(handed.smaaTables)
@@ -1514,6 +1519,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     expectSteps: (gates) => {
       stepsExpected = gates
       renderer?.expectSteps(gates)
+    },
+    expectTelescope: (parts) => {
+      telescopeParts = parts
+      renderer?.expectTelescope(parts)
     },
     pastSpan: () => renderer ? renderer.fieldPastSpan() : 0,
     settle,

@@ -5,7 +5,7 @@
 import { SIMULATION_SETTING_SPECS } from './simulation_specs'
 import { useParticleStore } from '../store/particle_store'
 import { REFERENCE_FPS } from './units'
-import { TRAIL_DARK, TRAIL_MOST, getRenderingContext, trailRate } from './particle_renderer'
+import { TELESCOPE_BESIDE, TRAIL_DARK, TRAIL_MOST, getRenderingContext, telescopeVariants, trailRate } from './particle_renderer'
 import { createScene, type Scene, type SceneCopy, type SceneInput } from './scene'
 import { copyState, putState, type StateCopy } from './state_copy'
 import type { TitleSprite } from './title_sprite'
@@ -152,13 +152,13 @@ const CONTEXT_LOST = 'The browser took back the film\'s WebGL context: the graph
 
 // Waits, the page live meanwhile, until the driver has compiled every program `target`'s frames may take (its
 // renderer's, then those an effect builds on first use, and each variant of the field's step `steps` names, which
-// the film's frames take: scene.waiting), and then has its every frame drawn whole
+// the film's frames take, and each part `beside` names that they may show beside a telescope's sky: scene.waiting), and then has its every frame drawn whole
 // (scene.ready(true)), which then waits for none. Asked at once, that wait held the GPU process through the
 // step's compile of minutes (575 s cold on the RTX 3070 since F43), past Chrome's watchdog, which lost the
 // context: from 13.12.2026 every preview ended "its shaders did not build", and the next "WebGL 2 is not
 // available". False when the programs did not build; a context lost meanwhile fails, since a lost context
 // reads every program unfinished and none waiting, and the wait went on for ever
-async function sceneBuilt (made: FilmScene, steps: readonly number[]) {
+async function sceneBuilt (made: FilmScene, steps: readonly number[], beside: readonly number[]) {
   const { scene: target } = made
   const wait = () => new Promise(resolve => setTimeout(resolve, PROGRAMS_POLL_MS))
   const holds = () => {
@@ -166,6 +166,7 @@ async function sceneBuilt (made: FilmScene, steps: readonly number[]) {
     checkCancelled()
   }
   target.expectSteps(steps)
+  target.expectTelescope(beside)
   while (!target.ready()) {
     holds()
     if (target.failed() || !target.starting()) return false
@@ -229,12 +230,16 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   // A render waits for the programs here, so the first frame is drawn like every other
   // Each variant of the field's step its frames take (step_gates.ts), from each frame's settings as its tracks lay them
   const stepVariants = new Set<number>()
+  // and what they ever open of what the composite draws beside a telescope's sky (telescopeVariants)
+  const opened = new Set<string>()
   for (let index = 0; index < plan.frames; index++) {
     applyTracks(plan, index / plan.fps)
     stepVariants.add(stepGatesOf(plan.settings))
+    for (const key of TELESCOPE_BESIDE) if (Number(plan.settings[key]) > 0) opened.add(key)
   }
+  const besideTelescope = telescopeVariants(key => opened.has(key))
   applyTracks(plan, 0)
-  const built = await sceneBuilt(made, [...stepVariants]).catch((error: unknown) => {
+  const built = await sceneBuilt(made, [...stepVariants], besideTelescope).catch((error: unknown) => {
     dispose()
     throw error
   })
@@ -242,7 +247,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     dispose()
     fail('The scene could not start: its shaders did not build')
   }
-  const secondBuilt = second ? await sceneBuilt(second, [...stepVariants]).catch((error: unknown) => {
+  const secondBuilt = second ? await sceneBuilt(second, [...stepVariants], besideTelescope).catch((error: unknown) => {
     dispose()
     throw error
   }) : false
@@ -512,7 +517,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const makeSecond = async () => {
     const next = makeSecondScene(plan, input)
     if (!next) return
-    const built = await sceneBuilt(next, [...stepVariants]).catch(() => false)
+    const built = await sceneBuilt(next, [...stepVariants], besideTelescope).catch(() => false)
     if (disposed || !built || second) {
       next.dispose()
       return

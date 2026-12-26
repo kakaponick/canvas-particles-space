@@ -14,7 +14,7 @@ import {
   gridVertexShaderSource, gridFragmentShaderSource, GRID_LINE_ROWS, GRID_LIGHT_ROWS, GRID_GHOST_ROWS
 } from './grid_shaders'
 import {
-  compositeVertexShaderSource, compositeFragmentShaderSource, compositeVariantSource, compositeVariantVertex, FALLING_VARIANT, SUPERNOVA_VARIANT, STARS_PER_CELL, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT
+  compositeVertexShaderSource, compositeFragmentShaderSource, compositeVariantSource, compositeVariantVertex, FALLING_VARIANT, SUPERNOVA_VARIANT, TELESCOPE_VARIANT, STARS_PER_CELL, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT
 } from './composite_shader'
 import {
   bloomBrightFragmentShaderSource, bloomDownFragmentShaderSource, bloomUpFragmentShaderSource, finishFragmentShaderSource, finishGrainFragmentShaderSource, finishPhotoFragmentShaderSource, BLOOM_ROWS, FINISH_ROWS, PHOTO_ROWS
@@ -204,6 +204,27 @@ export function copyFrameSettings (frame: FrameInput, state: FrameCopied) {
     const key = COMPOSITE_COPIES[i]
     composite[key] = state[key]
   }
+}
+
+/**
+ * The parts of the composite (its variants without TELESCOPE_VARIANT) a film may show beside a telescope's sky, by the
+ * settings it ever opens (`opens`, whether a key is on at any second): each sum of them stands in its frames at some moment.
+ * None where no frame has a telescope.
+ */
+export const TELESCOPE_BESIDE = ['starTelescope', 'blast', 'supernova', 'dustVolume', 'donor', 'sun', 'flowTrace', 'neutronStar', 'companionSize', 'cameraFall'] as const
+export function telescopeVariants (opens: (key: typeof TELESCOPE_BESIDE[number]) => boolean): number[] {
+  if (!opens('starTelescope')) return []
+  const echo = opens('blast') || opens('supernova')
+  const parts = [0]
+  const add = (bit: number, beside: (sum: number) => boolean = () => true) => { for (const sum of [...parts]) if (beside(sum)) parts.push(sum + bit) }
+  if (opens('flowTrace')) add(1)
+  if (opens('neutronStar')) add(2)
+  if (echo) add(4)
+  if (echo && opens('companionSize')) add(8, sum => (sum & 4) > 0)
+  // A supernova's layers, which a remnant's dust, a neighbour star and a star seen near are drawn into too
+  if (opens('supernova') || opens('dustVolume') || opens('donor') || opens('sun')) parts.push(...parts.filter(sum => (sum & 25) === 0).map(sum => SUPERNOVA_VARIANT + sum))
+  if (opens('cameraFall')) parts.push(FALLING_VARIANT)
+  return parts
 }
 
 // Every length here is in CSS pixels; the renderer scales to device pixels
@@ -759,6 +780,8 @@ export interface ParticleRenderer {
   waiting: () => number
   // The variants of the field's step (step_gates.ts) a film's frames take, which waiting then starts and counts
   expectSteps: (gates: readonly number[]) => void
+  // The parts of the composite a film's frames may show beside a telescope's sky (telescopeVariants), started the same way
+  expectTelescope: (parts: readonly number[]) => void
   // From now on every frame is drawn whole, waiting for the program of a part it shows that the driver still
   // compiles (a film's render, the labs); the page's frame leaves such a part out until the driver has it
   drawWhole: () => void
@@ -1296,13 +1319,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // A supernova's part (SUPERNOVA_VARIANT), which a neighbour star's layers take too, is built beside the neutron star,
   // the echo and both: a traced disc or a pair's motion asked for with it is left out
   const VARIANT_FALLBACK = [FALLING_VARIANT, SUPERNOVA_VARIANT + 6, SUPERNOVA_VARIANT + 4, SUPERNOVA_VARIANT + 2, SUPERNOVA_VARIANT, 15, 13, 14, 12, 7, 5, 6, 3, 4, 1, 2] as const
+  const TELESCOPE_FALLBACK = [...VARIANT_FALLBACK.map(parts => TELESCOPE_VARIANT + parts), TELESCOPE_VARIANT, ...VARIANT_FALLBACK]
   // The variants a render starts before its first frame (startLarge), in the order the page's defaults first
   // draw them: the echo (the opening's blast lights the dust), the traced disc and the star, then those of more
   // parts, those with the echo first
   const VARIANT_ORDER = [4, SUPERNOVA_VARIANT + 4, SUPERNOVA_VARIANT, SUPERNOVA_VARIANT + 2, SUPERNOVA_VARIANT + 6, 1, 2, 5, 6, 7, 3, 12, 13, 14, 15, FALLING_VARIANT] as const
-  const VARIANTS = SUPERNOVA_VARIANT + 7
+  // and each of them, and none, with the sky a telescope photographs (TELESCOPE_VARIANT), which a render starts only for
+  // the parts its film can show with one (expectTelescope), and the page with the first frame that wants it
+  const VARIANTS = TELESCOPE_VARIANT + SUPERNOVA_VARIANT + 7
   // A variant there is: every sum of the parts but the moving pair's without the echo
-  const variantStands = (variant: number) => (variant >= SUPERNOVA_VARIANT && (variant & 25) === 0) || (variant > 0 && variant <= FALLING_VARIANT && ((variant & 8) === 0 || (variant & 4) > 0))
+  const partsStand = (variant: number) => (variant >= SUPERNOVA_VARIANT && (variant & 25) === 0) || (variant > 0 && variant <= FALLING_VARIANT && ((variant & 8) === 0 || (variant & 4) > 0))
+  const variantStands = (variant: number) => variant >= TELESCOPE_VARIANT ? variant === TELESCOPE_VARIANT || partsStand(variant - TELESCOPE_VARIANT) : partsStand(variant)
   const VARIANT_SOURCES = Array.from({ length: VARIANTS }, (_, variant) => variantStands(variant) ? compositeVariantSource(variant) : '')
   const variantPrograms: (WebGLProgram | null)[] = Array.from({ length: VARIANTS }, (_, variant) => variant > 0 ? null : compositeProgram)
   const variantUniforms: (typeof compositeUniforms | null)[] = Array.from({ length: VARIANTS }, (_, variant) => variant > 0 ? null : compositeUniforms)
@@ -1672,6 +1699,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (!donorBuilds && !donorPass && !donorFailed) donorBuilds = startDonorPrograms(gl)
     sun.start()
     for (const variant of VARIANT_ORDER) startVariant(variant)
+    for (const parts of telescopeParts) startVariant(TELESCOPE_VARIANT + parts)
     startOrbitFramed()
     for (const one of flowPrograms) startFlow(one)
     for (let pass = 0; pass < 2; pass++) {
@@ -1709,6 +1737,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   let stepsExpected: readonly number[] = []
   function expectSteps (gates: readonly number[]) {
     stepsExpected = gates
+  }
+  // The parts of the composite a film's frames may show beside a telescope's sky (telescopeVariants), which waiting starts
+  let telescopeParts: readonly number[] = []
+  function expectTelescope (parts: readonly number[]) {
+    telescopeParts = parts
   }
   // Every frame from now on drawn whole: a part whose program the driver still compiles is waited for
   function drawWhole () {
@@ -3430,13 +3463,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const parts = (settings.discShare > 0 ? 1 : 0) + (settings.neutronStar > 0 && settings.horizon > 0 ? 2 : 0) + (settings.echo > 0 ? 4 : 0) +
       (settings.echo > 0 && own.echoMovingOn > 0 ? 8 : 0)
     // A supernova's variant has no traced disc and no moving pair: wanted, they would be waited for in every frame
-    const wanted = settings.fallU > 0 ? FALLING_VARIANT : supernovaShown || sun.shown ? SUPERNOVA_VARIANT + (parts & 6) : parts
+    const telescope = settings.starTelescope > 0.5 ? TELESCOPE_VARIANT : 0
+    const wanted = telescope + (settings.fallU > 0 ? FALLING_VARIANT : supernovaShown || sun.shown ? SUPERNOVA_VARIANT + (parts & 6) : parts)
     // Where its program does not build, or on the page is still compiling, the most of its parts that has one:
     // the variant wanted is started if it is not, and the fewer parts only taken where they are compiled
-    let variant = 0
-    for (const part of VARIANT_FALLBACK) {
+    let variant = wanted > 0 && variantComposite(wanted, true) ? wanted : 0
+    for (const part of telescope > 0 ? TELESCOPE_FALLBACK : VARIANT_FALLBACK) {
+      if (variant > 0) break
       const tried = wanted & part
-      if (tried > 0 && variantComposite(tried, tried === wanted)) {
+      // The telescope's sky alone is what is left of any of its sums, and the last of them
+      if (tried === TELESCOPE_VARIANT && part !== TELESCOPE_VARIANT) continue
+      if (tried > 0 && variantComposite(tried, false)) {
         variant = tried
         break
       }
@@ -3457,7 +3494,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.trailScale, galaxy.shown ? 1 : 1 / trailCarried(own.trailOwed))
     setUniform1f(gl, u.galaxy, galaxy.shown ? 1 : 0)
     if (program) galaxy.point(program)
-    if (program && variant >= SUPERNOVA_VARIANT) sun.point(program)
+    if (program && (variant & SUPERNOVA_VARIANT) > 0) sun.point(program)
     // The settings it reads as they are, the title's while it is shown, each under its store's key
     for (let i = 0; i < COMPOSITE_SENT.length; i++) setUniform1f(gl, u.sent[i], settings[COMPOSITE_SENT[i]])
     const titleVisible = title.alpha > 0 && titleWidth > 0
@@ -4773,5 +4810,5 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     dropTarget(gl, brightestTarget)
   }
 
-  return { resize, setSmooth: screenPass.setSmooth, setSmaaTables: screenPass.setTables, setTitle, setPlanetMap, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expectSteps, drawWhole, save, load, drop, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, fieldPreparePast: field.preparePast, dispose }
+  return { resize, setSmooth: screenPass.setSmooth, setSmaaTables: screenPass.setTables, setTitle, setPlanetMap, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expectSteps, expectTelescope, drawWhole, save, load, drop, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, fieldPreparePast: field.preparePast, dispose }
 }

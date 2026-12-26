@@ -9,6 +9,18 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/lab.mjs`, `src/lib/galaxy_pass.ts`; the habit: a term said to average 1 is read off the card before
   its comment is written.
 
+### A hash of cells that another card would draw otherwise (2026-12-26)
+- Missing: `lab.mjs hash <function>`, a GLSL hash run over whole faces of cells for stars in rows and for how far another
+  rounding moves its draws, on the card and in Node.
+- Where: `hash33` of `src/lib/composite_sky.ts`; the habit: a draw's inputs are mixed by whole numbers alone, and a draw
+  is never made another by a factor and `fract` (a fraction of 0.006 times 91 is a new number), it is hashed again.
+
+### A lone star aimed at through trial stills (2026-12-26)
+- Missing: `measure({ stars: n })` or `space.mjs stars <film>`, the photographed sky's brightest stars with the Orbit Angle
+  and Elevation that bring each to a place of the frame.
+- Where: `photographedSky` in `src/lib/composite_sky.ts`; the habit: its hash and its cells run in Node, the light by rank
+  sorted, the camera's turn (`cameraTurn`) searched over whole degrees.
+
 ### A change's stills at a dozen angles, before and after (2026-12-23)
 - Missing: `space.mjs still` and `preview` holding one turn for all the films of a call: each film asks for its own,
   so ten stills of two builds wait in the queue twenty times.

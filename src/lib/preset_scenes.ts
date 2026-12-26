@@ -265,6 +265,64 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       nebulaScatter: 2.5
     }
   },
+  // The sky alone as Hubble photographs a star cloud toward the middle of the Milky Way: its knobs from the search of
+  // photo_match.mjs against Hubble's photograph of M24
+  {
+    id: 'star-cloud',
+    name: 'Star Cloud',
+    group: 'Light',
+    description: 'A field packed with stars as Hubble photographs one, down to the grain',
+    sets: {
+      fieldEnabled: false,
+      blackHoleSize: 0,
+      vignette: 0,
+      starsSkyEven: 0,
+      starTelescope: 1,
+      starCount: 5000,
+      starSteep: 1,
+      starGiants: 28,
+      starGiantLight: 9,
+      starClumps: 0.16,
+      starClumpSize: 300,
+      starHaze: 0.05,
+      starHeat: 4450,
+      starHeatSpread: 0.9,
+      starTint: 1.4,
+      starGreen: 1.27,
+      starSpikes: 0.55,
+      starSpikeTurn: 45,
+      starNeedles: 0.35,
+      starsSize: 2,
+      starHalo: 0.85,
+      photoNoise: 0.012,
+      photoFringe: 0.3
+    }
+  },
+  // A sparse field through Webb (knobs/stars.md): a few stars bright enough to throw its six rays and two
+  {
+    id: 'webb-field',
+    name: 'Webb Field',
+    group: 'Light',
+    description: 'A sparse field through Webb: six long rays and two short on its brightest stars',
+    sets: {
+      fieldEnabled: false,
+      blackHoleSize: 0,
+      vignette: 0,
+      starsBrightness: 1.5,
+      starsSkyEven: 0,
+      starTelescope: 2,
+      starCount: 60,
+      starSteep: 0.6,
+      starGiants: 0,
+      starClumps: 0.25,
+      starGalaxies: 0.35,
+      starHeat: 5600,
+      starHeatSpread: 0.9,
+      starTint: 1,
+      photoNoise: 0.012,
+      photoFringe: 0.3
+    }
+  },
   // The sky as it closes behind a camera lowered to the horizon (knobs/camera.md, "Down into the hole"): 0.02 r_s over it,
   // looking up, all the sky is a disc 42 degrees across, seven times bluer. No gas glows, whose lines have gone past the
   // violet: dust lit by the stars inside it alone, their warm light turned blue
@@ -885,19 +943,18 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       cameraYaw: 0,
       cameraPitch: 0,
       skyLight: 1,
-      starsBrightness: 4.1,
-      starDensity: 0.9,
-      starCell: 7,
-      starsPerCell: 4,
-      starsPlacement: 1,
-      starsFaintest: 0.02,
-      starsSize: 1.3,
-      starsTwinkle: 0,
-      starsColorWarm: '#a9c4ff',
-      starsColorCool: '#2f62ff',
-      starFlare: 0,
-      starBright: 0.25,
-      starSpikes: 1.5
+      skySize: 1760,
+      starsBrightness: 1.5,
+      starTelescope: 2,
+      starCount: 1700,
+      starSteep: 1.1,
+      starGiants: 0,
+      starClumps: 0.2,
+      starHeat: 14000,
+      starHeatSpread: 0.8,
+      starsSize: 1,
+      starHalo: 0.7,
+      starFlare: 0
     }
   },
   // The same star's remnant some twelve thousand years on, as Hubble photographed the Veil: the shock's folded front and the

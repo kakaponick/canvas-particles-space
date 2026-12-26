@@ -1,6 +1,6 @@
 # Every knob, by the law it belongs to
 
-A file to each pane of the Settings panel, in knobs/. Open the effect's file (the table below) before setting a
+A file to each pane of the Settings panel, in knobs/. Open the effect's file before setting a
 key or writing a tracer; here is what all panes share.
 
 A pane's file says what describe cannot: what a law **needs** that no setting says (something behind the hole
@@ -27,7 +27,7 @@ its default, nature's value or its end where the words say so.
 | Black Hole | [black-hole.md](knobs/black-hole.md) | gravity on the particles and what makes a ring or a disc; capture; spin (Kerr); a white hole; where the hole rests; what stands in front of the holes |
 | Neutron Star | [neutron-star.md](knobs/neutron-star.md) | in the hole's stead: its face, beams and field |
 | Planet | [planet.md](knobs/planet.md) | a mapped world in its stead |
-| Sun | [sun.md](knobs/sun.md) | a star seen near: the Sun's face and spots, its far ultraviolet (loops, coronal holes), an eclipse; a red giant |
+| Sun | [sun.md](knobs/sun.md) | a star seen near: the Sun, its far ultraviolet, an eclipse; a red giant |
 | Second Black Hole | [companion.md](knobs/companion.md) | its orbit, waves and merger |
 | Photon Ring | [photon-ring.md](knobs/photon-ring.md) | the ring round the shadow |
 | Gravitational Lensing | [lensing.md](knobs/lensing.md) | the lens and the Einstein ring; matter drawn where the rays show it (Ray Image) |
@@ -40,7 +40,7 @@ its default, nature's value or its end where the words say so.
 | Space Grid | [space-grid.md](knobs/space-grid.md) | the sheet's well; matter on the sheet; the lensed grid; the lattice; the horizon grid |
 | Sheet Light | [sheet-light.md](knobs/sheet-light.md) | a flash running over the sheet, its photons, two beams |
 | Sheet Marks | [sheet-marks.md](knobs/sheet-marks.md) | the path of light, the spin's axis, the drag's rings, the field's lines |
-| Background Stars | [stars.md](knobs/stars.md) | the stars, bright ones too, the sky's colour |
+| Background Stars | [stars.md](knobs/stars.md) | the eye's stars; the stars as Hubble, Webb or a ground telescope photographs them; the sky's colour |
 | Galaxy, Nebula, Cosmic Web, Primordial Plasma | [galaxy.md](knobs/galaxy.md), [nebula.md](knobs/nebula.md), [web.md](knobs/web.md), [plasma.md](knobs/plasma.md) | a spiral galaxy, left or flown past, its core's flare, its echo; the sky's three layers |
 | Bloom, Grade, Film Look | [bloom.md](knobs/bloom.md), [grade.md](knobs/grade.md), [film.md](knobs/film.md) | the finish, a telescope's noise |
 

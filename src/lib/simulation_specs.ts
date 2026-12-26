@@ -235,6 +235,11 @@ function spec (label: string, min: number, max: number, step: number, [unit, dig
 // A choice between named options, kept as the place of the chosen one in the list
 // The two ways a camera goes down into the hole (falling_camera.ts)
 const DESCENTS = ['hovering', 'free fall'] as const
+// What the sky's stars are seen through, in the order telescopeStar takes them (composite_sky.ts)
+const TELESCOPES = ['the eye', 'Hubble', 'Webb', 'the ground'] as const
+// What the photographed sky's settings wait for
+const PHOTOGRAPHED = ['starsBrightness', 'starTelescope', 'skyLight']
+
 // Whose eye sees a supernova's lines, in the order of SUPERNOVA_FILTERS (supernova.ts)
 const SUPERNOVA_EYES = ['the eye', 'Hubble', 'Webb'] as const
 // Whose colours a near star is shown in (sunTint)
@@ -2042,42 +2047,77 @@ export const SIMULATION_SETTING_SPECS = {
   ...within('stars', {
     // Ends: 0, none; 29, ten times its white point (2.87..2.91, the default scene)
     starsBrightness: curved(spoken(spec('Brightness', 0, 29, 0.05, times(2), 'Brightness of the background stars', { default: 1, gate: ['skyLight'] }), 'Star Brightness'), 3),
-    starDensity: spoken(spec('Density', 0, 1, 0.01, share(0), 'Share of grid cells that hold a star', { default: 0.12, gate: ['starsBrightness', 'skyLight'] }), 'Star Density'),
+    starTelescope: spoken(choice('Telescope', TELESCOPES, 'What photographs the stars; whose rays', { default: 0, gate: ['starsBrightness', 'skyLight'] }), 'Star Telescope'),
+    // Ends: 0, none; 20 000, where the picture stops: every place of the frame lies under a star burnt white
+    starCount: curved(spoken(spec('Count', 0, 20000, 1, count, 'Stars burnt white, in a megapixel', { default: 300, gate: PHOTOGRAPHED }), 'Star Count'), 4),
+    // Ends: 0.4, where the picture stops: the brightest star of a frame outshines all the rest together a hundred times;
+    // 3, the same the other way: every star of a frame is as bright as the next
+    starSteep: spoken(spec('Steepness', 0.4, 3, 0.01, plain(2), 'How many more there are the fainter', { default: 1, gate: PHOTOGRAPHED }), 'Star Steepness'),
+    // Ends: 0, none; 2 000, where the picture stops: all but the faintest are giants
+    starGiants: curved(spoken(spec('Giants', 0, 2000, 0.1, plain(1), 'Bright stars alike in light, a megapixel', { default: 2, gate: PHOTOGRAPHED }), 'Star Giants'), 4),
+    // Ends: 1, none stand out; 200, where the picture stops: each burns white to its cell's edge
+    starGiantLight: curved(spoken(spec('Giants\' Light', 1, 200, 0.1, times(1), 'How far the giants outshine the rest', { default: 4, gate: [...PHOTOGRAPHED, 'starGiants'] }), 'Star Giants\' Light'), 3),
+    starPairs: spoken(spec('Pairs', 0, 1, 0.01, share(0), 'Share of stars with another close by', { default: 0.44, real: 0.44, gate: PHOTOGRAPHED }), 'Star Pairs'),
+    // Ends: 0, even; 3, where the picture stops: all its stars lie in a few heaps
+    starClumps: spoken(spec('Clumps', 0, 3, 0.01, times(2), 'How the stars gather; 0 = evenly', { default: 0.5, gate: PHOTOGRAPHED }), 'Star Clumps'),
+    // Ends: 10, a pixel: the field's finest part is a few across; 2 400, the frame's reach
+    starClumpSize: curved(spoken(spec('Clump Size', 10, 2400, 1, px(0), 'Width of the clumps', { default: 180, gate: [...PHOTOGRAPHED, 'starClumps'] }), 'Star Clump Size'), 2),
+    // Ends: 0, none; 40, white all over
+    starHaze: curved(spoken(spec('Haze', 0, 40, 0.01, times(2), 'Light of stars too faint to tell apart', { default: 0, gate: PHOTOGRAPHED }), 'Star Haze'), 3),
+    starGalaxies: spoken(spec('Galaxies', 0, 1, 0.01, share(0), 'Share of its points that are far galaxies', { default: 0, gate: PHOTOGRAPHED }), 'Far Galaxies'),
+    // Ends: 2 600, the coolest red dwarfs and giants, which no star of the sky is drawn cooler than (photoHeat); 40 000, the
+    // hottest blue stars
+    starHeat: curved(spoken(spec('Heat', 2600, 40000, 50, kelvin(0), 'Heat of most stars, which colors them', { default: 5600, gate: PHOTOGRAPHED }), 'Star Heat'), 2),
+    // Ends: 0, all alike; 3, where the picture stops: the few at either end stand at the coolest and the hottest
+    starHeatSpread: spoken(spec('Heat Spread', 0, 3, 0.01, times(2), 'How far some stand from it either way', { default: 1, gate: PHOTOGRAPHED }), 'Star Heat Spread'),
+    // Ends: 0, none; 0.4, where the picture stops: the faint are all at the coolest and the bright at the hottest
+    starHeatRise: spoken(spec('Main Sequence', 0, 0.4, 0.01, plain(2), 'The brighter the hotter; 0 = no tie', { default: 0.05, gate: PHOTOGRAPHED }), 'Star Main Sequence'),
+    // Ends: 0, all white; 6, where the picture stops: a star shows one primary alone
+    starTint: spoken(spec('Color Depth', 0, 6, 0.05, times(2), 'How deep the photograph colors them', { default: 1.2, real: 1, gate: PHOTOGRAPHED }), 'Star Color Depth'),
+    // Ends: 2 500, a photograph balanced on red giants; 20 000, on hot blue stars
+    starWhite: curved(spoken(spec('White Star', 2500, 20000, 50, kelvin(0), 'Heat of the star shown white', { default: 5800, gate: PHOTOGRAPHED }), 'Star White Point'), 2),
+    // Ends: 0.5 and 1.5, where the picture stops: its white stars are magenta and green
+    starGreen: spoken(spec('Green', 0.5, 1.5, 0.01, times(2), 'Green against red and blue', { default: 1, gate: PHOTOGRAPHED }), 'Star Green Balance'),
+    starMap: spoken(choice('Color Map', ['own colors', 'heat map'], 'Their colors, or one filter\'s brightness', { default: 0, gate: PHOTOGRAPHED }), 'Star Color Map'),
+    starDensity: spoken(spec('Density', 0, 1, 0.01, share(0), 'Share of grid cells that hold a star', { default: 0.12, gate: ['starsBrightness', '!starTelescope', 'skyLight'] }), 'Star Density'),
     // Ends: 1, a pixel: a cell a CSS pixel across, the least the renderer draws (max(starCell, 1)); 2 400, the
     // frame's reach: cells past the corner of a 4K screen (2 203 px from its middle), where a face of the sky,
     // a quarter turn, is one cell from 1.05 sky radii
-    starCell: curved(spoken(spec('Spacing', 1, 2400, 1, px(0), 'Grid cell size; smaller packs stars closer', { default: 26, gate: ['starsBrightness', 'skyLight'] }), 'Star Spacing'), 3),
+    starCell: curved(spoken(spec('Spacing', 1, 2400, 1, px(0), 'Grid cell size; smaller packs stars closer', { default: 26, gate: ['starsBrightness', '!starTelescope', 'skyLight'] }), 'Star Spacing'), 3),
     // Ends: 0.5, a pixel: half a CSS pixel is a device pixel at the largest pixel ratio (2), and narrower draws
     // no thinner, only dimmer; 2 400, the frame's reach: a star past the corner of a 4K screen (2 203 px from
     // its middle) is wider than every picture
     starsSize: curved(spoken(spec('Size', 0.5, 2400, 0.05, px(2), 'Width of a star\'s point of light', { default: 1.55, gate: ['starsBrightness', 'skyLight'] }), 'Star Size'), 5),
     // Ends: 0, none; 10, where the picture stops: the brightest burnt to white a tenth of their cell across
-    starBright: curved(spoken(spec('Bright Ones', 0, 10, 0.05, times(2), 'A few far brighter stars; 0 = none', { default: 0, gate: ['starsBrightness', 'skyLight'] }), 'Bright Stars'), 2),
+    starBright: curved(spoken(spec('Bright Ones', 0, 10, 0.05, times(2), 'A few far brighter stars; 0 = none', { default: 0, gate: ['starsBrightness', '!starTelescope', 'skyLight'] }), 'Bright Stars'), 2),
+    // Ends: 0, none; 10, where the picture stops: the brightest stand each in a white disc to its cell's edge
+    starHalo: curved(spoken(spec('Halo', 0, 10, 0.05, times(2), 'Light scattered round a bright star', { default: 1, gate: ['starsBrightness', 'starTelescope|starBright', 'skyLight'] }), 'Star Halo'), 2),
+    // Ends: 0, a smooth glow; 1.3, where a needle's dark side takes a third of the glow
+    starNeedles: spoken(spec('Needles', 0, 1.3, 0.05, times(2), 'Fine needles in a bright star\'s glow', { default: 0.5, gate: PHOTOGRAPHED }), 'Star Needles'),
     // Ends: 0, a telescope with no vanes; 4, a cross past the cell a star is drawn in
-    starSpikes: spoken(spec('Spikes', 0, 4, 0.05, times(2), 'Cross a telescope draws round bright stars', { default: 1, gate: ['starsBrightness', 'starBright', 'skyLight'] }), 'Star Spikes'),
-    starSpikeTurn: spoken(spec('Spikes Turn', -45, 45, 1, deg(0), 'How the cross is turned', { default: 0, gate: ['starsBrightness', 'starBright', 'starSpikes', 'skyLight'] }), 'Star Spikes Turn'),
+    starSpikes: spoken(spec('Spikes', 0, 4, 0.05, times(2), 'Rays a telescope draws round bright stars', { default: 1, gate: ['starsBrightness', 'starTelescope', 'skyLight'] }), 'Star Spikes'),
+    starSpikeTurn: spoken(spec('Spikes Turn', -45, 45, 1, deg(0), 'How the rays are turned', { default: 0, gate: ['starsBrightness', 'starTelescope', 'skyLight'] }), 'Star Spikes Turn'),
     // Nature's: a filter's glass gives back some 1% of the light the detector throws at it. Ends: 0, none; 0.2, where the
     // picture stops: a white star's disc is white too
-    starGhost: curved(spoken(spec('Ghost', 0, 0.2, 0.001, share(1), 'Share of a star\'s light in a disc by it', { default: 0, real: 0.01, gate: ['starsBrightness', 'starBright', 'skyLight'] }), 'Star Ghost'), 2),
+    starGhost: curved(spoken(spec('Ghost', 0, 0.2, 0.001, share(1), 'Share of a star\'s light in a disc by it', { default: 0, real: 0.01, gate: ['starsBrightness', 'starBright|starTelescope', 'skyLight'] }), 'Star Ghost'), 2),
     // Ends: 1, a pixel: a disc no wider than the star; 2 400, the frame's reach: a disc past the corner of a 4K screen
-    // (2 203 px from its middle); drawn only within some 11 Star Spacings of its star (BRIGHT_RINGS)
-    starGhostSize: curved(spoken(spec('Ghost Size', 1, 2400, 1, px(0), 'Radius of the disc', { default: 60, gate: ['starsBrightness', 'starBright', 'starGhost', 'skyLight'] }), 'Star Ghost Size'), 4),
-    // Ends: -1, a disc in the frame's middle wherever its star is; 1, its own range: a disc as far past its star again;
-    // drawn only within some 11 Star Spacings of its star (BRIGHT_RINGS)
-    starGhostShift: spoken(spec('Ghost Offset', -1, 1, 0.005, share(1), 'How far from the star, by its way out', { default: 0.045, gate: ['starsBrightness', 'starBright', 'starGhost', 'skyLight'] }), 'Star Ghost Offset'),
+    // (2 203 px from its middle)
+    starGhostSize: curved(spoken(spec('Ghost Size', 1, 2400, 1, px(0), 'Radius of the disc', { default: 60, gate: ['starsBrightness', 'starBright|starTelescope', 'starGhost', 'skyLight'] }), 'Star Ghost Size'), 4),
+    // Ends: -1, a disc in the frame's middle wherever its star is; 1, its own range: a disc as far past its star again
+    starGhostShift: spoken(spec('Ghost Offset', -1, 1, 0.005, share(1), 'How far from the star, by its way out', { default: 0.045, gate: ['starsBrightness', 'starBright|starTelescope', 'starGhost', 'skyLight'] }), 'Star Ghost Offset'),
     // Ends: 0, steady; 0.5, its own range: a star's swing reaches none at its bottom (1 - 2 × 50%), and past it
     // its light would go below none
-    starsTwinkle: spoken(spec('Twinkle', 0, 0.5, 0.01, share(0), 'Share of a star\'s light that flickers', { default: 0.15, gate: ['starsBrightness', 'skyLight'] }), 'Star Twinkle'),
+    starsTwinkle: spoken(spec('Twinkle', 0, 0.5, 0.01, share(0), 'Share of a star\'s light that flickers', { default: 0.15, gate: ['starsBrightness', '!starTelescope', 'skyLight'] }), 'Star Twinkle'),
     // Ends: 0, still: each star held where its swing stands; 37.7, the frame rate: the brightest star swings at
     // 5 radians a second times this, here 188.5, half a swing in a 60 Hz frame, past which it reads backward
-    starsTwinkleSpeed: curved(spoken(spec('Twinkle Speed', 0, 37.7, 0.1, times(1), 'How fast the stars flicker; 0 = still', { default: 1, gate: ['starsBrightness', 'starsTwinkle', 'skyLight'] }), 'Star Twinkle Speed'), 2),
-    starsFaintest: spoken(spec('Faintest', 0, 1, 0.01, share(0), 'Faintest star, share of the brightest', { default: 0.25, gate: ['starsBrightness', 'skyLight'] }), 'Faintest Star'),
-    starsPlacement: spoken(spec('Placement', 0, 1, 0.01, share(0), 'Share of its cell a star may stand in', { default: 0.6, gate: ['starsBrightness', 'skyLight'] }), 'Star Placement'),
+    starsTwinkleSpeed: curved(spoken(spec('Twinkle Speed', 0, 37.7, 0.1, times(1), 'How fast the stars flicker; 0 = still', { default: 1, gate: ['starsBrightness', '!starTelescope', 'starsTwinkle', 'skyLight'] }), 'Star Twinkle Speed'), 2),
+    starsFaintest: spoken(spec('Faintest', 0, 1, 0.01, share(0), 'Faintest star, share of the brightest', { default: 0.25, gate: ['starsBrightness', '!starTelescope', 'skyLight'] }), 'Faintest Star'),
+    starsPlacement: spoken(spec('Placement', 0, 1, 0.01, share(0), 'Share of its cell a star may stand in', { default: 0.6, gate: ['starsBrightness', '!starTelescope', 'skyLight'] }), 'Star Placement'),
     // Ends: 1, its own range: a star or none to a cell, as Density draws; 4, frame time: the composite shader's
     // loop stops at STARS_PER_CELL, each star of a cell its own work at every pixel
-    starsPerCell: spoken(spec('Per Cell', 1, 4, 1, count, 'Most stars a cell of the grid holds', { default: 1, gate: ['starsBrightness', 'skyLight'] }), 'Stars per Cell'),
-    starsCellWarp: spoken(spec('Cell Warp', 0, 1, 0.01, share(0), 'Cells of equal angles (1) or lengths', { default: 1, gate: ['starsBrightness', 'skyLight'] }), 'Star Cell Warp'),
-    starsSkyEven: spoken(spec('Even Sky', 0, 1, 0.01, share(0), 'Star chance follows sky a cell covers', { default: 1, gate: ['starsBrightness', 'skyLight'] }), 'Star Even Sky'),
+    starsPerCell: spoken(spec('Per Cell', 1, 4, 1, count, 'Most stars a cell of the grid holds', { default: 1, gate: ['starsBrightness', '!starTelescope', 'skyLight'] }), 'Stars per Cell'),
+    starsCellWarp: spoken(spec('Cell Warp', 0, 1, 0.01, share(0), 'Cells of equal angles (1) or lengths', { default: 1, gate: ['starsBrightness', '!starTelescope', 'skyLight'] }), 'Star Cell Warp'),
+    starsSkyEven: spoken(spec('Even Sky', 0, 1, 0.01, share(0), 'As many stars to each patch of the sky', { default: 1, gate: ['starsBrightness', 'skyLight'] }), 'Star Even Sky'),
     skyCenter: spec('Sky Center', 0, 1, 0.01, share(0), 'Sky centred on screen (0) or field (1)', { default: 0 }),
     // Ends: 0, the frame's own focal length, half its long side; 24 960, a pixel: the stars stand Star Spacing
     // apart on the sphere (26 px), which the frame shows the focal length / this as wide, under a CSS pixel past
@@ -2430,8 +2470,8 @@ export const SIMULATION_COLOR_SPECS = {
     fieldLineColor: color('Field Line Color', '#c79bff', 'Color of a star\'s magnetic field\'s lines', undefined, ['fieldLines', 'neutronStar', 'blackHoleSize'])
   }),
   ...tinted('stars', {
-    starsColorWarm: color('Warm Tint', '#ffd19e', 'Color of the warmest background stars', 'Star Warm Tint', ['starsBrightness', 'skyLight']),
-    starsColorCool: color('Cool Tint', '#bfd9ff', 'Color of the coolest background stars', 'Star Cool Tint', ['starsBrightness', 'skyLight'])
+    starsColorWarm: color('Warm Tint', '#ffd19e', 'Color of the warmest background stars', 'Star Warm Tint', ['starsBrightness', '!starTelescope', 'skyLight']),
+    starsColorCool: color('Cool Tint', '#bfd9ff', 'Color of the coolest background stars', 'Star Cool Tint', ['starsBrightness', '!starTelescope', 'skyLight'])
   }),
   ...tinted('galaxy', {
     galaxyOld: color('Old Stars', '#fdf5e0', 'The bulge, the bar and the old disc', 'Galaxy Old Stars Color', ['galaxy']),

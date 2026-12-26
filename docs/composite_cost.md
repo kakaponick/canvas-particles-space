@@ -40,6 +40,9 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
 | The same at Spin 0.9, the disc in the spin's equator on Kerr's ray | 2 142.2 and 2 179.4 | 11.12.2026, `--rate 60` |
 | A neutron star at Black Hole Size 4, no field (`"fieldEnabled":false,"ringEnabled":false,"blackHoleSize":4,"neutronStar":1,"neutronSurface":1.6,"neutronTilt":45,"spinTilt":75,"neutronField":12`) | 558.9 and 367.8 | 25.12.2026, `--rate 60` |
 | The same with its radio beams (`"neutronBeam":0.8`) at Pulsar Period 1; 0.0334, the Crab's; 0.0014 with Dipole Field 9 | 1 250 and 1 226; 1 396 and 1 360; 3 697 and 3 702 | the same |
+| A telescope's sky at 1080p, no field, no hole: packed through Hubble (Star Cloud's keys) | 2 662 | 26.12.2026, an RTX 3070 by Vulkan, a pod, `--readback 8` |
+| The same, sparse through Webb (Webb Field's) | 2 490 | the same |
+| The same frame with the eye's sky; with none | 232; 184 | the same |
 
 **Reading it.** The defaults' runs of one build spread from some 235 to 470 µs: the card's clock between a light
 frame's draws, no build's own. A run whose step reads several times its usual 105 to 130 µs was on a busy card
@@ -47,6 +50,9 @@ and decides nothing. A pair's sheet table is traced on every frame while the Bla
 scene's pace, which is why those rows hold it.
 
 **What sets it.**
+- **An array is paid for by every pixel, written or not**: the photographed sky's list, two of eight `vec4`, holds 0.9 ms.
+- **A branch is paid by the whole block of pixels (some 32) one of them takes it in**: a loop over cells holds what is
+  cheap, the dear part runs once after it.
 - **Under D3D11 one pixel shader holds the whole function, gate or none.** A gated block the default scene never
   runs still costs it: a neutron star's face behind `u_neutron > 0` cost the default scene 61 µs (2.4%, the
   integrated card), and as a variant of its own nothing (**A neutron star's surface as physics gives it**). Long

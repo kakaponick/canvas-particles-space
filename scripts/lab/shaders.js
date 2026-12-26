@@ -31,6 +31,16 @@ function namedLines (log, source) {
  * stands, and it is counted in `stood`.
  */
 export async function shaders (gl, known = []) {
+  // A driver that cannot be asked how far it is (a pod's, with no KHR_parallel_shader_compile) has a program done when
+  // it answers for it. It is given the asking here, answered so: without it the renderer's waiting starts none of the
+  // large programs, and the composite's variants went unbuilt and unnamed
+  if (!gl.getExtension('KHR_parallel_shader_compile')) {
+    const DONE = 0x91B1
+    const extension = gl.getExtension.bind(gl)
+    const asked = gl.getProgramParameter.bind(gl)
+    gl.getExtension = name => name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: DONE } : extension(name)
+    gl.getProgramParameter = (program, what) => what === DONE || asked(program, what)
+  }
   const parallel = gl.getExtension('KHR_parallel_shader_compile')
   // What is linked from here on, with its shaders, which finishProgram would throw away once it has asked
   const linked = []
@@ -145,6 +155,9 @@ export async function shaders (gl, known = []) {
   }
   // Those a render starts before its first frame and the page with the first frame that wants them (the composite's
   // variants with the traced disc, a star, an echo, and the pair's tables)
+  // and with a telescope's sky, which a render starts for its own film alone: here beside nothing, each other part by itself
+  // and the most at once
+  renderer.expectTelescope?.([0, 1, 2, 4, 15, 16, 32, 38])
   const prepared = linked.length
   while (renderer.waiting() > 0) {
     look(linked.slice(made))

@@ -28,7 +28,7 @@ What joins the field's step (`docs/render.md`, "The field is the graphics card's
   200 000 on RTX whatever it does, and points into a texture, which ANGLE on Direct3D draws through a
   geometry shader once the shader writes `gl_PointSize`, more (`docs/step_cost.md`, "A pass of its own
   over the field"). A variant timed is drawn too, a still against the build before: a draw that writes
-  nothing times as a cheap one.
+  nothing, or did not build and is drawn by its fallback, times as a cheap one.
 
 ## A uniform of the composite
 
@@ -68,10 +68,12 @@ every texture is on at every draw.
 - A new program joins `startRendererPrograms`, or, when an effect builds it on first use, starts with the first
   frame that wants it; a small one (some 30 KB of text at most, done a second after it starts) also in the
   renderer's `prepare`, which the page calls a few seconds after the scene is up. A render starts them all before
-  its first frame (`waiting`, `startLarge`), in the order the page's defaults first draw them (`VARIANT_ORDER`).
+  its first frame (`waiting`, `startLarge`), in the order the page's defaults first draw them (`VARIANT_ORDER`), but of a telescope's sky
+  (`TELESCOPE_VARIANT`) those its film takes (`expectTelescope`).
 - **A new variant** is a part's bit in `compositeVariantSource` and in `composite`'s wanted parts, its sums in
-  `VARIANT_FALLBACK` and its place in `VARIANT_ORDER`, by what the defaults draw first; **a new program an effect
-  builds on first use** starts with the frame that wants it and in `startLarge` (or `startSmall`, which `prepare`
+  `VARIANT_FALLBACK` and its place in `VARIANT_ORDER`, by what the defaults draw first, and,
+  where a film may show it beside a telescope's sky, its setting in `TELESCOPE_BESIDE`, its sums in `telescopeVariants`
+  (`particle_renderer.ts`) and in the list `scripts/lab/shaders.js` gives `expectTelescope`, or a film blocks on its compile; **a new program an effect builds on first use** starts with the frame that wants it and in `startLarge` (or `startSmall`, which `prepare`
   runs, where it is small), is counted by `waiting`, is taken through `programDone` unless the frame is whole, and
   is dropped in `dispose`.
 - **A shader several draws share charges every one of them for what it carries**: a varying costs from the corner on
