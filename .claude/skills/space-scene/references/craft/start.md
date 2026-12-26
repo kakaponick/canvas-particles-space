@@ -27,7 +27,7 @@ One ability each:
 Tours and language:
 
 - `showreel.json`: a 50-second tour with labels (the opening as tracks, a zoom, the lens by keyframes,
-  orbits, the sheet, a merger); `showreel/sound.mjs` and `showreel/voice.mjs` make its sound and narration.
+  orbits, the sheet, a merger).
 - `language.js`: a film as a script: shots, a path drawn by a function, a part used as a function, a loop of
   waves, slow motion, a title card, fades.
 - `three_d.js`: the scene from round about: a disc in the hole's equator passing before the shadow, an equator leaning

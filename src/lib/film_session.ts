@@ -7,7 +7,7 @@ import { holdSettingsPersistence } from '../store/settings_persistence'
 import { uprightAt } from './camera_hand'
 import { FILM_SETTING_KEYS } from './simulation_presets'
 import type { Patch } from './agent_values'
-import { LIBRARY, addressName, baseName, libraryAudio, libraryFilmOf, libraryText, resolveLibraryFilm } from './film_library'
+import { LIBRARY, addressName, baseName, libraryFilmOf, libraryText, resolveLibraryFilm } from './film_library'
 import type { GivenFile, LivePlayer, LoadedFilm } from './film_live'
 import { askDeviceTilt, watchDeviceTilt } from './device_tilt'
 import { FILM_PARAM } from './film_page'
@@ -216,10 +216,8 @@ export async function openFilm (entry: FilmEntry) {
   try {
     const { loadFilm, MissingFiles } = await engine()
     try {
-      // A library film's sound is named in its meta.json; another's came beside it
-      const audio = entry.origin === 'library' ? await libraryAudio(entry.name) : entry.audio ?? null
-      if (mine !== loads) return
-      const film = await loadFilm(entry.name, entry.text, given, audio)
+      // The films of the library are silent; another's sound came beside it
+      const film = await loadFilm(entry.name, entry.text, given, entry.audio ?? null)
       if (mine !== loads) return
       loaded = film
       // A film made to loop starts with the loop on, and so does a reel that is one looping film shown whole

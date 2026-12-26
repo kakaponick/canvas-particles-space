@@ -14,10 +14,10 @@ films/
     voices/            the reel paced by another voice (scripts/voice.mjs writes them: ru.json)
     posters/           the posters: stills made by films of their own (poster.js)
     voice.mjs          the narration's maker (the film-voice skill); its lines in another language beside it
-    audio/             the sound the page plays, for the films of WITH_SOUND (`audio` below): AAC in .m4a, in git
     brief.md           the task the film was made from, word for word: what every take is given
     takes/<take>/      another attempt at the brief: a meta.json and its own file, the folder's shape
-    out/               renders (below): mp4, wav and the narration's srt and vtt, posters' jpg; out of git
+    out/               renders and every sound (below): mp4, wav, m4a, the narration's srt and vtt, posters' jpg;
+                       out of git
     props/             things modelled for the film: each script (.pipe) beside the picture scripts/prop.mjs made
     ...                pictures and data the film reads (earth.png, letters/)
   pictures/            pictures the engine draws (a film's "powers") and any film may name; galaxy_map.py
@@ -74,13 +74,6 @@ They lie in the main checkout, the first line of `git worktree list`, since a wo
   per model, with the count of its commits and its first and last day.
 - `brief`: the brief's file, when the film has one.
 - `scores`: kept for an eval's scores; nothing writes it yet.
-- `audio`: the sound the page plays under a film of `WITH_SOUND` (`scripts/films.mjs`), by the film's file:
-  `{ "fourth_dimension_pop.json": "audio/fourth_dimension_pop.m4a", "voices/en2.json": "audio/en2.m4a" }`. Every other
-  film goes to production silent (`CLAUDE.md`, "Films"), and `films.mjs check` refuses the key and an `audio/` folder.
-  The page plays it with the film, and Save MP4 lays it under the video. `node films/<film>/voice.mjs mix` writes it for
-  the voice it mixes, `films.mjs audio <film> <file> [--for <file>] [--mono]` any other sound (the same sound gives the
-  same bytes). It is committed with the film it plays under and mixed again whenever a clip's timing moves: a stale one
-  plays out of step with the picture.
 
 A take's `meta.json` has the same keys without `title` and `about`, which are the film's.
 

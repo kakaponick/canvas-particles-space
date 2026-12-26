@@ -10,8 +10,7 @@
 //   node films/<film>/voice.mjs mix      lays the takes at the seconds the clips marked and writes
 //                                        films/<film>/out/<film>.wav: give it to space_render as "audio";
 //                                        and its subtitles beside it, <film>.srt and <film>.vtt, for the
-//                                        platforms' own players. For a film of WITH_SOUND (films.mjs) it writes
-//                                        audio/*.m4a too, the page's copy: any other goes to production silent
+//                                        platforms' own players. The film goes to production silent
 //   node films/<film>/voice.mjs plan     lists the lines not yet spoken and checks a voice's sample, asking no
 //                                        server: what a rented machine would be given
 // A second word names another of the film's voices: "speak omnivoice" writes a copy of the reel paced by that
@@ -30,7 +29,6 @@ import path from 'node:path'
 import process from 'node:process'
 import vm from 'node:vm'
 import { fileURLToPath } from 'node:url'
-import { attachAudio, WITH_SOUND } from './films.mjs'
 // The film's own cutter of subtitles, so the SRT and VTT break a line where a film's subtitles do (Node strips
 // its types as it loads it)
 import { PLATFORM_ROOM, chunkSpeech, timeChunks, writeSrt, writeVtt } from '../src/lib/speech_chunks.ts'
@@ -671,16 +669,6 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
       const file = out.replace(/\.wav$/, `.${kind}`)
       fs.writeFileSync(file, write(chunks))
       console.log(`Wrote ${file}: ${chunks.length} subtitles`)
-    }
-    // The same sound for the page, where it plays one under the film (films/README.md, "audio"): one channel, since
-    // the wav repeats the voice in both
-    if (!WITH_SOUND.has(film)) return
-    try {
-      const paced = fs.existsSync(reelFile) ? path.relative(path.join(films, film), reelFile).replaceAll(path.sep, '/') : `${film}.js`
-      const page = attachAudio({ film, file: paced, sound: out, mono: true })
-      console.log(`Wrote ${page}: the sound the page plays under ${paced}; commit it with the film`)
-    } catch (error) {
-      console.warn(`The page's copy of the sound was not made: ${error.message}`)
     }
   }
 

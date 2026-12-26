@@ -48,9 +48,12 @@
       "agent": "Claude Code",
       "at": "2026-12-23",
       "did": "gave its camera a 3D pose where it was the flat camera's or the sheet's tilt"
+    },
+    {
+      "model": "claude-opus-5-6",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-26",
+      "did": "took its sound out of the site and of git, for good"
     }
-  ],
-  "audio": {
-    "showreel.json": "audio/showreel.m4a"
-  }
+  ]
 }

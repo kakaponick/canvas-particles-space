@@ -191,5 +191,5 @@ too. Every change keeps them:
 
 A film is a folder of `films/` (its `README.md`), made by `films.mjs new`; a change to one adds its line (`films.mjs
 made`) in its commit, a new one its still. **A film goes to production silent** (the operator, 26.12.2026): no sound in
-git or on the site but `WITH_SOUND`'s (`scripts/films.mjs`), its lines as subtitles. Before changing film code, read the
-file `docs/films.md` names for it; a new rule goes there.
+git or on the site, its lines as subtitles. Before changing film code, read the file `docs/films.md` names for it; a new
+rule goes there.

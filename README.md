@@ -291,11 +291,7 @@ to({ fade: 1 }, 1.5)
   a camera that pans from the centre of a pair to its second black hole.
 - **A film to start from**: `films/showreel/showreel.json` is a 50 s tour of what a film can do (the opening with its own
   title, a zoom with labels on the shadow, the lens changed by keyframes, orbiting stars, the sheet, two black
-  holes merging). `node films/showreel/sound.mjs` writes its soundtrack, `films/showreel/out/showreel.wav`, to give
-  `space_render` as `audio`; `node films/showreel/voice.mjs` then lays a narration over it
-  (`films/showreel/out/showreel_voiced.wav`), spoken by a [VoiceStudio](https://github.com/debpalash/VoiceStudio) running on
-  this machine, in a designed voice or in the voice of a recording named in `SHOWREEL_VOICE`. Rendered videos
-  and sound files in `films/` stay out of git.
+  holes merging). Rendered videos and sound files in `films/` stay out of git.
 - **Five more films** in `films/`, each built on one thing the scene can do. `exposure.json`: trails that never
   fade and a field that only gravity moves, so the black hole draws a knot with its own pull. `rosette.json`
   (square): orbiting stars whose precession weaves a rosette, until a growing horizon takes them. `graph_paper.json`:
@@ -394,7 +390,7 @@ src/
 ├── main.tsx                     # Entry point; loads window.space in development or with ?agent
 └── index.css                    # Global styles and the bundled fonts
 mcp/space_mcp.mjs                # The space MCP server: films from a shell or an agent
-films/                           # Example films (.json and .js) and the showreel's sound scripts
+films/                           # Example films (.json and .js)
 public/index.md                  # The page's description for agents
 public/presets/                  # The built-in presets' stills (scripts/preset_stills.mjs draws them)
 .claude/skills/space-scene/      # The manual for agents, with the knob map and the audit

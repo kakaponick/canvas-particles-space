@@ -69,9 +69,9 @@ hold). The code's comments say how each works; these are what a change keeps.
 
 ## The film's sound
 
-- **A film plays its sound** (`meta.json`'s `audio`) in an `<audio>` element (`createLivePlayer`), fetched a
-  piece at a time and decoded off the main thread; the page holds only its address until the film is played,
-  and `renderLoaded` hands it to the render, so Save MP4 has the sound.
+- **A film opened with a sound file beside it plays it** (the library's own are silent) in an `<audio>` element
+  (`createLivePlayer`), fetched a piece at a time and decoded off the main thread; the page holds only its address
+  until the film is played, and `renderLoaded` hands it to the render, so Save MP4 has the sound.
 - **While the sound plays it is the clock**: a picture more than `SOUND_DRIFT_S` (40 ms) from it is set by it, and
   each holds the other while it catches up (measured on `fourth_dimension_pop`: 12 to 23 ms apart, 33 at the
   95th percentile). Pause, a seek, a render and the end stop it; the frame a seek shows starts it again.
