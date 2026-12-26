@@ -49,23 +49,34 @@ middle, which the composite reads through the holes' lens, and what lies before 
 - **The star's face and the march** (`supernovaMarchFragment`): the fireball as opaque gas whose surface is found
   within a step, the glow and a pulsar's wind, 48 steps, 24 once only a pulsar's wind is left.
 - **The haze between the shocks** (`hazeAlong`, each side of the middle by itself) has two scales: a step takes the
-  turbulence averaged over itself, and the streaks finer than a step are laid over the sum off one bowl near where it is
-  thickest (`hazeStreaks`), a bowl, since a shell's own rim crowds them into a circle.
+  turbulence averaged over itself, and the streaks finer than a step are laid over the sum off one bowl near where it
+  is thickest (`hazeStreaks`), a bowl, since a shell's own rim crowds them into a circle. `hazeTint` multiplies its
+  colour, the setting's or the filter's, by patches a third of the shell wide: a greyish one goes from dust-brown to
+  lilac. The wind's bubble takes the colour plain.
 - **The shocks' sheets**, thinner than a step: each step takes the sheet's light between its ends whole, so a sheet
   seen along itself is a thread.
 - **An old remnant's sheets** are four, one in another, each oxygen's teal with hydrogen's red a little within; what
   shines evenly over the face is held down, as a photograph takes it off with its sky. One thinner than a pixel is
   drawn a pixel wide with the same light, or it breaks into dots.
-- **The knots, drawn as lace** (`supernova_knots.ts`): crests, where the walls of the bubbles in the ejecta cut the thin
-  shell the reverse shock has just met. A texel is a tuft (a stretch of a crest, its row of flames drawn in the
-  fragment), a grain of a wisp between crests, a grain of a sheaf a lopsided blast threw out, or a bead of the old ring.
-  A crest's flames stand across it and no line is one long stroke, or it reads as scratches.
+- **The knots, drawn as lace** (`supernova_knots.ts`): crests, where the walls of the bubbles in the ejecta cut the
+  thin shell the reverse shock has just met. A texel is a tuft (a stretch of a crest with the flames that stand across
+  it), a grain of a wisp between crests, a grain of a sheaf a lopsided blast threw out (`supernovaLopsided` over 0.55,
+  in full at 1), or a bead of the old ring.
+- **A row of tufts is one ribbon**: `STRETCHES` neighbours take light, height, lean and crinkle from their place on
+  the crest, so two agree at the edge they share, and the row thins out at both ends. Strokes that share nothing read
+  as confetti, a row with no crinkle as combed hair.
+- **What stands in a ribbon** is drawn in the fragment (`film`): threads told in stretches of the crest; lip, beads
+  and clumps in six-hundredths of the shock's radius, a pixel at least (`v_fine`). Pictures show the same gas only
+  where that radius is over 600 pixels. The Supernova Remnant preset's is some 510 at 1080 lines: judge its lace at
+  the size it will be rendered.
 - **The ejecta lie thick about a plane** (`POLE`), as Cassiopeia A's do: from near its poles, where the preset looks
   from, the lace is a ring round a dark middle; an even sphere's reads as a cap of shards.
 - **A pulsar's wind** (`supernovaWind`; `flownTo`, "deep") sweeps the gas it has overtaken into a shell round its
-  bubble: a wall that leaned with the speed folds onto one thread, flames hang inward, and its light tears the atoms by
-  layers, oxygen's lines toward the pulsar, sulphur's behind them, hydrogen's outside. The bubble shines in the haze's
-  colour. Gas neither a shock nor the wind has met has no flames.
+  bubble, where a wall that leaned with the speed folds onto one thread. Flames hang inward, but those in the shell's
+  outer skin blow outward, longer; gas neither a shock nor the wind has met has none.
+- **The wind's light** tears the atoms by layers: oxygen's lines toward the pulsar, sulphur's behind them, hydrogen's
+  outside. It fades over the shocked gas beyond the shell, so that the cage has no hard edge. The bubble shines in the
+  haze's colour.
 - **Whose eye** (`supernovaFilter`) is laid in `laySupernova`: a filter puts its colours in the stead of the four colour
   settings, and no shader knows of it.
 - **The lens gives the far layer its share of the sky's bend** (`bentShare`): gas d behind a hole seen from D strays only

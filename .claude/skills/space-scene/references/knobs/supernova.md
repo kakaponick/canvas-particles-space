@@ -46,8 +46,8 @@ echo.
   supernova nor its dust.
 - A remnant as a photograph shows it: start from the `Supernova Remnant` preset, whose long lens (`supernovaSize` 0.1 at
   `cameraZoom` 4) keeps its near side from streaming at the camera, as it does at 0.4 and `cameraZoom` 1.
-- The Crab: that preset with `supernovaFilter` 0, `supernovaHaze` 0, `supernovaKnotLight` 1.8, `supernovaSeed` 8,
-  `blast` 9.2, `supernovaWind` 2, `supernovaWindSize` 0.88, `supernovaLopsided` 0.7, `cameraYaw` 80 (off the ejecta's
+- The Crab: that preset with `supernovaFilter` 0, `supernovaHaze` 0, `supernovaKnotLight` 1.4, `supernovaSeed` 8,
+  `blast` 9.2, `supernovaWind` 2.6, `supernovaWindSize` 0.88, `supernovaLopsided` 0.7, `cameraYaw` 80 (off the ejecta's
   pole), `supernovaHydrogenColor` #e0522c, `supernovaOxygenColor` #4fd8a0, `supernovaSulphurColor` #9ccc5c and
   `supernovaHazeColor` #6aaadc (the wind's bubble shines in it; the haze itself is off).
 - The giant's radius is (`starRadiusStart` + `starRadiusGrowth` × `star`) short sides at the depth of the hole; a

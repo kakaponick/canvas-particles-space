@@ -213,7 +213,7 @@ export const speedOfEdge = (mass: number, energy: number) => Math.sqrt(10 / 3 * 
 export const SUPERNOVA_FILTERS = [
   null,
   { hydrogen: '#ff3340', oxygen: '#4a78ff', sulphur: '#a8d83a', smoke: '#6f78a8' },
-  { hydrogen: '#f2dcb8', oxygen: '#f0508a', sulphur: '#ff5e1a', smoke: '#929bb2' }
+  { hydrogen: '#f2dcb8', oxygen: '#ee6fa6', sulphur: '#ff6e30', smoke: '#929bb2' }
 ] as const
 
 // The settings the passes take as they are, by the store's keys

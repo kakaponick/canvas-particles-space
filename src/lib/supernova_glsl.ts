@@ -365,6 +365,11 @@ ${SUPERNOVA_UNPARTED_GLSL}
     }
     return 0.08 * sum * step_ * finer;
   }
+  // The haze's gas is not one: dust-brown in places and lilac in others, patches a third of the shell wide
+  vec3 hazeTint (vec3 eye, vec3 way, float nearest) {
+    vec4 broad = textureLod(u_snVolume, (eye + way * nearest) * 0.26 + 0.71, 0.0);
+    return mix(vec3(1.30, 0.97, 0.76), vec3(1.02, 0.90, 1.20), smoothstep(0.38, 0.62, broad.r + 0.5 * (broad.g - 0.5)));
+  }
   // The haze's streaks as the picture shows them, off a bowl near where it is thickest, on the near side (-1) or the far
   // (1): a bowl and not the shell, whose rim would crowd them into a circle. The shocks drew them out along the shell, so
   // round the middle, some way askew
@@ -380,7 +385,7 @@ ${SUPERNOVA_UNPARTED_GLSL}
     // Bubbles within, as the ejecta's nickel blew them: their walls a net, dark between
     vec4 cells = textureLod(u_snVolume, at * 0.17 + 0.03 * wide.xyz + 0.57, 0.0);
     float net = exp(-34.0 * abs(cells.w - 0.5)) * smoothstep(0.85, 0.35, missSq);
-    return exp(3.2 * (wide.g - 0.5) + 3.6 * (fine.r - 0.5) + 2.6 * (thin.g - 0.5) + 1.5 * (hair.r - 0.5) + 1.6 * (0.34 - wide.b)) * (0.8 + 1.5 * net);
+    return exp(3.2 * (wide.g - 0.5) + 3.6 * (fine.r - 0.5) + 3.0 * (thin.g - 0.5) + 2.4 * (hair.r - 0.5) + 1.6 * (0.34 - wide.b)) * (0.8 + 1.5 * net);
   }
 
   // The integral of smoothstep from 0 to 1, taken from the start: what a surface softer than a step holds of the step
@@ -421,8 +426,9 @@ ${SUPERNOVA_UNPARTED_GLSL}
 
     float haze = u_snGas_haze * u_snStage_shocked * (1.0 - u_snShock_aged);
     if (haze > 0.0) {
-      nearSheets += u_snSmoke * (haze * hazeAlong(eye, way, max(nearest - half_, 0.0), max(nearest, 0.0), hazeStreaks(eye, way, nearest, missSq, -1.0)));
-      farSheets += u_snSmoke * (haze * hazeAlong(eye, way, max(nearest, 0.0), nearest + half_, hazeStreaks(eye, way, nearest, missSq, 1.0)));
+      vec3 smoke = u_snSmoke * hazeTint(eye, way, nearest);
+      nearSheets += smoke * (haze * hazeAlong(eye, way, max(nearest - half_, 0.0), max(nearest, 0.0), hazeStreaks(eye, way, nearest, missSq, -1.0)));
+      farSheets += smoke * (haze * hazeAlong(eye, way, max(nearest, 0.0), nearest + half_, hazeStreaks(eye, way, nearest, missSq, 1.0)));
     }
 
     // The ejecta and what is among them
@@ -498,8 +504,8 @@ ${SUPERNOVA_UNPARTED_GLSL}
         }
         if (u_snWind_light > 0.0 && r < u_snWind_reach) {
           float w = r / u_snWind_reach + 0.4 * (wide.b - 0.33) + 0.25 * (fine.b - 0.33);
-          float wisps = exp(3.0 * (fine.g - 0.5) + 1.8 * (0.30 - fine.b));
-          light += u_snSmoke * (u_snWind_light * smoothstep(1.0, 0.60, w) * smoothstep(0.92, 0.66, max(r / u_snWind_reach, r / ends)) * (0.06 + 0.32 * exp(-5.0 * w * w)) * wisps);
+          float wisps = exp(5.0 * (fine.g - 0.5) + 3.0 * (0.30 - fine.b));
+          light += u_snSmoke * (u_snWind_light * smoothstep(1.0, 0.60, w) * smoothstep(0.92, 0.66, max(r / u_snWind_reach, r / ends)) * (0.04 + 0.62 * exp(-7.0 * w * w)) * wisps);
         }
         float passed = exp(-opaque * step_);
         vec3 out_ = opaque > 1e-4 ? light / opaque * (1.0 - passed) : light * step_;
