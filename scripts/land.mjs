@@ -451,7 +451,7 @@ function failure ({ name, output }) {
 }
 
 const node = (...words) => [process.execPath, ...words]
-// The same on a pod, and the codes by which pod.mjs says that nothing was judged there (its header)
+// The same on a pod, and the codes by which pod.mjs says that nothing was judged there
 let landing = null
 const raised = async name => {
   if (!leftOf(name)) return false

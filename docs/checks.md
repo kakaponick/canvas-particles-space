@@ -138,7 +138,7 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
     check's answer. A piece with a pod of its own (`pod-swarm`) names it: `SPACE_POD=<pod>` before the command.
   - Every other check (`step_pair.mjs`, `step_hash.mjs`, the audit, lint, a build) and a script of your own are sent by
     hand: `node scripts/pod.mjs run --pod shared --no-page -- <command>`, without `--no-page` for one that draws the page.
-    Its header says what comes back: a build there proves that it builds and leaves no `dist/` here.
+    Its `--help` says what comes back: a build there proves that it builds and leaves no `dist/` here.
   - Two states of the page are timed in one command, which builds both there: `-- bash -c 'pnpm exec vite build --outDir
     dist_after && git checkout "$SPACE_BASE" -- src && pnpm exec vite build --outDir dist_before && node scripts/bench.mjs
     passes dist_before dist_after --readback 8'`, `$SPACE_BASE` being the commit the branch left master at.

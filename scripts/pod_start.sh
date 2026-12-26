@@ -52,7 +52,7 @@ get_ready () {
     cp nv/nvidia_icd.json /etc/vulkan/icd.d/
     cp nv/10_nvidia.json /usr/share/glvnd/egl_vendor.d/
   fi
-  # Chrome as every script of the repository finds it (CHROME_PATH, pod_run.sh), by Vulkan (pod.mjs says why)
+  # Chrome as every script of the repository finds it (CHROME_PATH, pod_run.sh), by Vulkan, since OpenGL builds the scene for a minute
   cat > /usr/local/bin/chrome-card <<'E'
 #!/bin/bash
 exec /usr/bin/google-chrome --no-sandbox --use-angle=vulkan --enable-features=Vulkan --disable-vulkan-surface "$@"
@@ -77,7 +77,7 @@ E
   # The pod already takes commands while these two come
   encoder
   # What a reference is counted with
-  python3 -m pip install -q --root-user-action=ignore numpy scipy numba sympy mpmath && stage "Python's libraries"
+  python3 -m pip install -q --root-user-action=ignore numpy scipy numba sympy mpmath pillow && stage "Python's libraries" || stage "no Python's libraries"
 }
 
 encoder () {

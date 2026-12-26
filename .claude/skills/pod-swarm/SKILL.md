@@ -7,8 +7,8 @@ argument-hint: "<number of pods> <task>"
 # The pod swarm
 
 A **piece** and a **delegate** are CLAUDE.md's ("Delegating, and the queue's dispatcher"). A **pod** is a
-rented Linux machine with one NVIDIA card, raised, used and ended by `scripts/pod.mjs`, whose header is the home of its
-commands.
+rented Linux machine with one NVIDIA card, raised, used and ended by `scripts/pod.mjs`, whose `--help` is the home of
+its commands.
 
 The agents, the code and every sign-in stay on this machine; a pod gets the working tree and runs a command. A pod that
 ends takes with it only what was not brought back: its running jobs, and a `--detach` job nobody followed.

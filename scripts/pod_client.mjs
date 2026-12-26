@@ -1,4 +1,3 @@
-// What pod.mjs says and does: its header is the home of the commands, and it picks the checkout this runs from.
 import './net_ipv4.mjs'
 import { Buffer } from 'node:buffer'
 import { spawn, spawnSync } from 'node:child_process'
@@ -35,10 +34,9 @@ const moscow = ms => `${new Date(ms + 3 * 3600e3).toISOString().slice(11, 16)} Ð
 const say = line => console.log(`[${moscow(Date.now()).slice(0, 5)}] ${line}`)
 const spent = pod => (Date.now() - pod.created) / 3600e3 * pod.rate
 
-// The header of pod.mjs is the help; written at once, since a pipe of Windows loses what a process that exits still holds
+// Written at once, since a pipe of Windows loses what a process that exits still holds
 function help () {
-  const lines = fs.readFileSync(path.join(HERE, 'pod.mjs'), 'utf8').split(/\r?\n/)
-  fs.writeSync(1, lines.slice(0, lines.findIndex(line => !line.startsWith('//'))).map(line => `${line.replace(/^\/\/ ?/, '')}\n`).join(''))
+  fs.writeSync(1, fs.readFileSync(path.join(HERE, 'pod_help.txt'), 'utf8').replaceAll('\r\n', '\n'))
 }
 function options (words, known) {
   const got = {}
@@ -397,7 +395,7 @@ const listen = (pod, command, take, input = '') => new Promise(resolve => {
   child.stdout.on('data', take)
   child.once('close', code => resolve(code ?? 1))
 })
-// An error that says by its code what to do with the command (the header)
+// An error that says by its code what to do with the command
 const fault = (exit, message) => Object.assign(new Error(message), { exit })
 const lostLine = (pod, job) => fault(75, `the connection was lost, and ${job.id} may still run: pod.mjs wait ${job.id} takes it up while ${pod.name} stands`)
 const RAISE = pod => `raise it in what is left of its yes: withsecret RUN_POD -- node scripts/pod.mjs up ${pod.name} --again`
@@ -451,7 +449,7 @@ echo ${mark}`
 // Reads such a connection: the output handed to `say` as it comes, each file written beside its place, which it takes once
 // whole. `got.whole` once the second mark has come; what a dropped connection left out comes with the next one's end
 function readEnd (pod, job, mark, films, say) {
-  const got = { whole: false, code: null, since: null, files: [] }
+  const got = { whole: false, code: null, since: null, files: [], stays: false }
   let rest = Buffer.alloc(0)
   let ended = false
   let coming = null
@@ -488,6 +486,7 @@ function readEnd (pod, job, mark, films, say) {
     const listed = wantedOf(pod, job, rest.subarray(0, Number(size)).toString('utf8'))
     rest = rest.subarray(Number(size))
     got.files = listed.filter(one => one.comes)
+    got.stays = listed.some(one => one.large)
     coming = listed.filter(one => !one.large && !films.includes(one.file))
     return true
   }
@@ -689,7 +688,7 @@ ${endOf(at, mark, names, job.followed)}
   fs.writeFileSync(path.join(folder(pod.name), 'jobs', `${job.id}.json`), JSON.stringify({ ...job, followed: true, ended: Date.now(), code, back }))
   // Fetched, it holds the pod no longer (pod_start.sh, idle_limit), and what was fetched is taken off its disk. Nobody
   // waits for the mark: without it the pod stands some minutes more
-  spawn('ssh', [...sshOptions(pod), login(pod), `touch ${at}/taken && rm -rf ${at}/new`], { stdio: 'ignore', detached: true, windowsHide: true }).unref()
+  spawn('ssh', [...sshOptions(pod), login(pod), `touch ${at}/taken${got.stays ? '' : ` && rm -rf ${at}/new`}`], { stdio: 'ignore', detached: true, windowsHide: true }).unref()
   logJob(pod, job, since ? Math.max(job.began, Number(since) * 1000) : Date.now(), code)
   console.error(`pod: ${job.id} on ${pod.name} ${code === 'killed' ? 'was killed' : `ended with ${code}`} after ${((Date.now() - job.began) / 1000).toFixed(1)} s${code === 'killed' ? ': stopped by hand, or its pod ran out of memory; nothing of it comes back' : back.length > 0 ? `, brought back ${back.join(', ')}` : ''}: ${job.line.join(' ').slice(0, 120)}`)
 }

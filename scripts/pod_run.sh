@@ -31,6 +31,13 @@ flock -n 9 || { NAME=$NAME.$(basename "$JOB"); AT=$W/at/$NAME; exec 9> "$AT.lock
 cd "$AT" || exit 90
 git checkout -qf --detach "$COMMIT" && git clean -fdq || exit 90
 
+wait_for_python_libraries () {
+  local STAGES=$W/pub/stages.txt
+  [ -f "$STAGES" ] || return
+  for _ in {1..180}; do grep -q "Python's libraries" "$STAGES" && return; sleep 1; done
+}
+[ "$NEEDS" = bare ] && wait_for_python_libraries
+
 # The packages of one lock file are installed once on a pod, and every folder's node_modules points there: a copy in each
 # folder (330 MB) had filled a pod's disk
 if [ "$NEEDS" != bare ]; then

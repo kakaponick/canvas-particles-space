@@ -1,0 +1,79 @@
+Runs commands on pods, rented machines with an NVIDIA card each: a pod gets a copy of the working tree, runs the command in
+it and gives back what the command wrote. The `pod-swarm` skill cuts a task among pods.
+
+  node scripts/pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--with <path>]... [--back <folder>]... -- <command...>
+  node scripts/pod.mjs wait [--any] [--most 9] [<job>...]   waits for every job this checkout sent, or for those named
+  node scripts/pod.mjs follow <job>         one job's output from its start, to its end
+  node scripts/pod.mjs stop <job>...        ends them
+  node scripts/pod.mjs status               each pod up: its load, jobs, dollars and last moment; who waits for a place
+  node scripts/pod.mjs waits [--hours 24]   how long commands waited for a place, and how long they ran
+  withsecret RUN_POD -- node scripts/pod.mjs up [<pod>...] [--hours 3] [--rate 1] [--budget 2] [--wait 15] [--idle 5] [--card <name>,...] [--cpus 4] [--encoder] [--dry]
+  withsecret RUN_POD -- node scripts/pod.mjs up <pod>... --again
+  withsecret RUN_POD -- node scripts/pod.mjs down <pod>...
+  withsecret RUN_POD -- node scripts/pod.mjs down --all     ends other agents' pods too
+
+SENDING A COMMAND
+  node scripts/pod.mjs run --pod shared --no-page -- pnpm lint
+  node scripts/pod.mjs run --pod shared --bare -- python3 scratch/reference.py scratch/reference.json
+- A script that sends itself is called plainly, without `run`: space.mjs, lab.mjs, `pnpm test` and each other that calls
+  podFirst (pod_first.mjs).
+- Call it from the root of the checkout whose tree is to go, every path of the line relative to that root.
+- Call it in the foreground. Several go side by side in one Bash call, which ends with 0 whatever they did, so each tells its
+  code: `(<run a>; echo "a: $?") & (<run b>; echo "b: $?") & wait`, this `wait` the shell's own.
+- What goes: the working tree as it stands, uncommitted and untracked files too. A file git ignores goes when it is a word
+  of the line; name any other, such as one a script reads, by --with. The host is another's machine: keep secrets out of
+  the tree and the line.
+- What stands ready there: the packages and the built page. --no-page is for a command that draws no page (lint, the audit,
+  a build), --bare for one that needs no packages either (Python, with numpy, scipy, numba, sympy, mpmath and pillow).
+- What comes back: each file the command wrote that is a word of its line, or lies in scratch/ or a --back folder. Its
+  edits to code that stands here (`eslint --fix`) stay there, and so does a file over 1 GB, whose place is told.
+- Which pod: name it, by --pod or by SPACE_POD=<pod>, which the scripts that send themselves read too. Any shared name
+  (`shared`, `shared-2`, ...) means the first shared pod with a free place; any other is a pod of one task's own, which
+  starts all it is sent at once. Unnamed, with no shared pod up, a command goes to another pod that is, maybe another
+  task's. One for a pod that is being raised waits for it.
+- `waiting for a place`: the tree goes as the place comes, so leave the checkout as it is until then.
+- A call has ten minutes, an hour at most by its own timeout parameter. A longer job goes by --detach, which waits for its
+  place too, then prints the job and returns. Take it up by `wait` or `follow`: its files stand on the pod for twice --idle
+  (ten minutes by default) once nobody uses the pod.
+
+HOW IT ENDED: a command that ran ends on the line `pod: <job> on <pod> ended with <code> after <s> s: <command>`.
+  none    the call was cut (its timeout, an interrupt) and the job is still at work: `wait`, or send the same command again,
+          which takes the job up or, where the tree has changed since, stops it and starts anew. A --detach one sent again
+          starts a second. One cut at `waiting for a place` left no job: send it again
+  3       nothing came of it, and the `pod:` lines say why. No pod is up, or it ended: `up <pod> --again` (below), and send
+          the command again, which waits for the pod. The tree did not go over: mend what they name, and send it again
+  75      the connection was lost and the job may still run: `wait`
+  1, 2    without that line pod.mjs refused the call (a wrong folder, option or pod name) and nothing ran: mend the call
+  90      the pod could not lay the tree out: send it again
+  91, 92  the packages or the page of your tree do not build, as the lines above tell: mend the tree
+  137     `was killed`: by `stop`, or the pod's memory ran out, and nothing comes back. `ended with 137`: the command alone
+          was killed, most often for memory. Give it less to hold, or a pod with more
+  other   the command's own, as 1 and 2 are on that line
+
+WAITING: `wait` returns when every job this checkout sent, or every one named, has ended; with --any, when the first has. It
+brings back what nobody fetched and prints each one's last lines, with the file that holds the whole. It ends with 0, with 1
+where a job it waited for did not end with 0, and with 75 after --most minutes: call it again. With no job named it first
+lists those that failed in the ten minutes before (`had ended ... with <code>`), which its own code does not count.
+
+RAISING A POD
+- `up` spends the operator's yes to four numbers: the pods named (`main` by default), --hours, --rate (the dearest $/h) and
+  --budget (the dollars of all of them, shared evenly). --again spends what is left of the yes a pod was raised by, to the
+  same last moment, and needs no new one.
+- Run it in the background: it looks for the cheapest free card for --wait minutes, longer than a call may last, and exits
+  with 3 when a pod got none.
+- `up already`: the pod stands, or another agent is raising it: send your command. Where `status` shows no such pod and
+  nobody raises it, an `up` that was cut left it, and it costs money: `down <pod>`.
+- A pod ends by itself at its last moment (--hours, or sooner where its dollars run out), or after --idle minutes without
+  a command: twice that before its first one and while a result waits to be fetched. The next is ready in a minute or two,
+  so let an idle pod end and raise it --again once a command is ready.
+- `down` is done at `pods left: 0`. Code 4 means that one still stands and costs money: run it again, then tell the
+  operator. A shared pod serves every agent.
+- What it takes:
+  --dry       prints the balance, the cards in stock and the request, and rents nothing. Which of those cards come with
+              --cpus or --encoder shows only as one is ordered
+  --card      only cards whose names hold one of these: "RTX 5090,RTX PRO 6000 Blackwell"
+  --cpus      only machines with so many processors or more
+  --encoder   only a host that gives the card's video encoder, for a film
+
+The queue is one for every checkout, so its rules are one: the tool runs as the main checkout holds it, however old yours is.
+A branch that changes one of its files (TOOL in pod.mjs) runs its own, as SPACE_POD_OWN=1 does anywhere.
