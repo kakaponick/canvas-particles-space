@@ -132,6 +132,18 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   shown); `turn.mjs waits` and `land.mjs log` sum the waits. A task cut among rented pods (the `pod-swarm`
   skill) is not held to that count: its pieces are proved on the pods, and each comes to this card only for what
   this card alone can tell and for its landing.
+- **The shared pod**: one rented pod, `shared`, serves every thread of this project. It is up when `node
+  scripts/pod.mjs status` prints its processors and its card; its name followed by `the pod does not answer` is
+  a pod that has ended. While it is up, what draws and the checks of work in progress run there, from the
+  checkout's root: `node scripts/pod.mjs run --pod shared [--no-page] -- <command>`, `--no-page` for a law, lint
+  and `lab.mjs`. The script's header says what comes back and which rows of `lab.mjs mirrors` fall there and
+  hold here. A film goes through `space.mjs`, its output named in the command: the `space` MCP tools draw on
+  this card. A busy pod queues its drawing by itself. A piece given another pod (`pod-swarm`) stays on that one.
+  - Here stay `bench.mjs`, `step_pair.mjs`, `lab.mjs hlsl`, a landing's checks, and what looks for the page in
+    `dist/` or at an address: `measure.mjs`, `light.mjs`, `film_stills.mjs`, `preset_stills.mjs`.
+  - With no `shared` up, or once it is lost midway, the work goes on in this card's queue. The agent the operator
+    talks to raises it, on the operator's yes each time; `down shared` and `down --all` end every thread's work
+    on it, so they wait for the operator's word too.
 - **A check runs where what it reads moved** (`scripts/land_owes.mjs`): a landing compares the programs the
   renderer hands the driver, and the code each long check reaches without its comments, with master's. A word
   of the interface, a comment or a skill owes lint and at most the build. A new long check is owed

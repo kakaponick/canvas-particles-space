@@ -50,16 +50,16 @@ them.
   recommendation.
 - **A brief for another agent** points here and at `docs/`, and states only the goal and what is particular
   to the task.
-- **Agents at once**: how many run is counted by the card's queue (`docs/checks.md`, "Agents at once"). Before its
-  thread's first job in that queue, a subagent's too, the agent the operator talks to runs `node
+- **Agents at once** (`docs/checks.md`, "Agents at once", which says how many): while `node scripts/pod.mjs status`
+  reaches a pod `shared`, drawing and checks go there, bar those "The shared pod" keeps here. Before its
+  thread's first job in this card's queue, a subagent's too, the agent the operator talks to runs `node
   scripts/queue.mjs up` and gives `preview_open` the address, `reuseExistingTab: false` (the operator, 26.12.2026).
 - **A commit message**: a subject line of what changed, then short paragraphs of why and how it was checked,
   with the numbers that decided it.
 - **Text an agent reads** (this file, `docs/`, a skill, a brief) is written with the `writing-for-agents`
   skill loaded (the operator, 24.12.2026).
 - **A doc says what holds now**: a change replaces the text it makes stale, and how it got there (its date, its
-  package, its runs' numbers) goes into the commit message. Lint holds the docs' dates, package ids and long
-  paragraphs to the count they had (`scripts/doc_rot.mjs`).
+  package, its runs' numbers) goes into the commit message.
 - **A word of the operator has one home, here**, and other text names it by its date; the change that lifts
   one deletes its line here, enters it in `LIFTED` of `scripts/doc_rot.mjs` and takes out every trace lint
   then names.
