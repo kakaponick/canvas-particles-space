@@ -54,6 +54,7 @@ import { SETTLE_SCALE, bornSpeed, edgePull, fieldLight, type PaletteSampler, typ
 import { bornLook } from './newborn_fall'
 import { fieldRoom } from './step_laws'
 import { ORBIT_FORCE_UNIT } from './step_bounds'
+import { placingHolds } from './field_laws'
 import { COLOR_KEPT } from './step_record'
 import { kerrClock, kerrHeld, kerrPull, kerrTurn } from './kerr_orbit'
 import { STREAMS, streamWord, streamWordBy } from './step_chance'
@@ -483,8 +484,8 @@ export const STREAM_REDRAWN = 2
 
 /**
  * How the stream's state carries the newborn's past here: the flight's matter with no flight (Base Speed 0) under
- * Orbital Force round a hole that pulls, no Expansion, none in a shape, no gas (matter in orbit under Collisions
- * or Pressure, whose push the step gives the flight's matter too), the field within Gravity Reach, the birth disc
+ * Orbital Force round a hole that pulls, by the laws the table says the stream holds (`stream` of field_laws.ts), the field
+ * within Gravity Reach, the birth disc
  * clear of the capture radius, a capture outside the radius whose lapse is 0 (round a spin its horizon). With the
  * swirl's axis the line of flight and a spin's axis too it is placed on the main thread (STREAM_PLACED), where the
  * balance on the swirl's circles is nowhere nothing but where every circle holds (ringsOf); with either axis off
@@ -492,12 +493,11 @@ export const STREAM_REDRAWN = 2
  * (STREAM_REDRAWN; prepareStream says whether every cycle ends there). Elsewhere STREAM_NONE.
  */
 export function streamKind (step: StepSettings, spawn: SpawnSettings) {
-  if (step.orbitalStrength === 0 || step.speed !== 0 || !(step.gravityStrength > 0)) return STREAM_NONE
+  if (step.orbitalStrength === 0 || !(step.gravityStrength > 0) || !placingHolds('stream', step)) return STREAM_NONE
   const unit = step.holeDepth / step.focal
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
   if (!(step.holeRadius > 0) || !placed || !(unit > 0) || !(step.farZ > 0) || !(step.holeWorldZ > 0)) return STREAM_NONE
-  if (!(step.gravityInertia >= 0) || step.expansion !== 0 || step.shapeHeld > 0) return STREAM_NONE
-  if ((step.fieldCollisions > 0 || step.fieldPressure > 0) && step.fieldOrbit > 0) return STREAM_NONE
+  if (!(step.gravityInertia >= 0)) return STREAM_NONE
   const plane = along(step.spinRight, step.spinUp, step.spinToward) && step.swirlZ !== 0 && along(step.swirlX, step.swirlY, step.swirlZ)
   setLaw(asked, step, spawn.radius, spawn.speedVariance)
   if (step.companionRadius > 0 && !pairCarried(step, spawn)) return STREAM_NONE

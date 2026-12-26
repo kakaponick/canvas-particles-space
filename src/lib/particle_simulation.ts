@@ -12,6 +12,7 @@ import {
   type World
 } from './units'
 import { STAR_TABLE } from './tidal_debris'
+import { placingHolds } from './field_laws'
 import { STEP_COPIES, type StepCopied, type StepCopy } from './step_numbers'
 import { STEP_ALL } from './step_gates'
 import type { SimulationSettings } from './simulation_presets'
@@ -594,8 +595,7 @@ export function bornSpeed (step: StepSettings, field: ParticleField, i: number, 
   out[at + 2] = vz
   const unit = step.holeDepth / step.focal
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
-  if (!(step.gravityInertia >= 1) || !(step.gravityStrength > 0) || step.expansion !== 0 ||
-    !(step.holeRadius > 0) || !placed || !(unit > 0)) return
+  if (!(step.gravityStrength > 0) || !(step.holeRadius > 0) || !placed || !(unit > 0) || !placingHolds('born', step)) return
   const ox = field.x[i] - step.holeWorldX
   const oy = field.y[i] - step.holeWorldY
   const oz = field.z[i] - step.holeWorldZ
@@ -799,15 +799,13 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
 
 /**
  * The past under Orbital Force where the step's model measured it (ORBIT_SWEEPS, ORBIT_FALLS), steps; 0
- * elsewhere, where the span stays the one without it (E22): Inertia below 1, Pull Falloff other than 2, a
- * second hole, a spin or a shape; with no flight, Relativity below 1 and Orbital Force between 5 and 40; and a
+ * elsewhere, where the span stays the one without it (E22): Pull Falloff other than 2 and what the table of the
+ * field's laws says it does not hold (`swirled` of field_laws.ts); with no flight, Relativity below 1 and Orbital Force between 5 and 40; and a
  * flight that does not carry every birth away. With no flight the stream's own state takes its place where
  * newborn_swirl.ts places it or the card runs it in passes (streamKind, in scene.ts)
  */
 function orbitalSpan (step: StepSettings, spawn: SpawnSettings, falls: number) {
-  const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0
-  if (step.orbitalStrength === 0 || step.gravityInertia < 1 || step.gravityFalloff !== 2 || !(step.gravityStrength > 0) ||
-    hasSecond(step) || spinning || step.shapeHeld > 0) return 0
+  if (step.orbitalStrength === 0 || step.gravityFalloff !== 2 || !(step.gravityStrength > 0) || !placingHolds('swirled', step)) return 0
   const force = Math.abs(step.orbitalStrength)
   if (step.speed === 0) return step.gravityRelativity === 1 && (force === 5 || force >= 40) && Number.isFinite(falls) ? falls * ORBIT_FALLS : 0
   flowSpeed(step, spawn)
@@ -820,20 +818,12 @@ function orbitalSpan (step: StepSettings, spawn: SpawnSettings, falls: number) {
 /**
  * Where the pull leaves Expansion's span measured on the step's model (scripts/laws/birth.mjs, "Where space grows
  * or shrinks"): a pull or a push at any Pull Falloff, any Inertia, a second hole where the step keeps the two
- * holes' energy (flowSpeed). Not round a spin or with Orbital Force, which the model has not measured it under for
+ * holes' energy (pairKeepsEnergy of field_laws.ts). Not round a spin or with Orbital Force, which the model has not measured it under for
  * the flight's matter, nor with matter in a shape; nor round a second hole off nature's knobs, which keeps its whole
- * past (the decision of 10.12.2026: no stand-in where the knobs leave nature), though on the model at Pull
- * Falloff 6, Relativity 0.5, a close pair, the last first particle went within 0.60 of the span
+ * past, though on the model at Pull Falloff 6, Relativity 0.5, a close pair, the last first particle went within 0.60 of
+ * the span. The table of the field's laws holds it (`grown`)
  */
-function expansionHolds (step: StepSettings) {
-  const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0 ||
-    step.companionSpinRight !== 0 || step.companionSpinUp !== 0 || step.companionSpinToward !== 0
-  if (spinning || step.orbitalStrength !== 0 || step.shapeHeld > 0) return false
-  if (!hasSecond(step)) return true
-  const light = fieldLight(step) * step.holeDepth / step.focal
-  const exact = step.gravityFalloff === 2 && step.gravityRelativity === 1 && step.gravityStrength === 1
-  return !(step.gravityRelativity > 0 && light > 0) || exact
-}
+const expansionHolds = (step: StepSettings) => placingHolds('grown', step)
 
 /**
  * The past where space grows or shrinks (Expansion, E13g), steps of SETTLE_SCALE frames. Space carries the
@@ -894,14 +884,12 @@ function dampedFall (step: StepSettings, farthest: number) {
  * SETTLE_CROSSINGS crossings of the field's sphere at the slowest share of the flight s, and the way along that
  * line from the capture's sphere to the camera at the speed it leaves, |s - F(r) / (1 - I)|, which the place
  * that stands still slows to nothing: a body is off it by a float's rounding at least, and ROUNDING e-folds of
- * its going off at n s / d* a frame take it from there (axisTime). It holds for one hole that pulls (Gravity
- * above 0), a flight toward the camera, no Expansion and no shape
+ * its going off at n s / d* a frame take it from there (axisTime). It holds for a hole that pulls (Gravity
+ * above 0), a flight toward the camera and the laws the table says it does (`damped` of field_laws.ts)
  */
 function dampedCrossings (step: StepSettings, spawn: SpawnSettings) {
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
-  const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0
-  if (!(step.gravityStrength > 0) || !(step.speed > 0) || step.expansion !== 0 || step.shapeHeld > 0 || hasSecond(step) ||
-    spinning || !placed) return NaN
+  if (!(step.gravityStrength > 0) || !(step.speed > 0) || !placed || !placingHolds('damped', step)) return NaN
   const unit = step.holeDepth / step.focal
   const slowest = step.speed * Math.min(1 + SPEED_LEAST * spawn.speedVariance, 1 + SPEED_MOST * spawn.speedVariance)
   const heavy = step.holeRadius * unit * step.holeMass
@@ -983,20 +971,18 @@ export const settleFalls = () => birth[FALLS]
  * from the line through the hole, whose relativity's term and turn of space draw it in the most; its speed
  * squared over two and the potential then add to no less than at its birth wherever it goes, and since the
  * potential grows outward no newborn is slower inside the sphere than at its edge (each goes up with its fall's
- * speed, bornSpeed). It holds where the step keeps a body's speed whole (Inertia 1, no Expansion, Gravity above
- * 0), for a flight toward the camera of the flight's matter, whatever share of the field is born in orbit or lives
- * on the sheet, which neither moves nor meets it: matter in a shape follows laws of its own.
+ * speed, bornSpeed). It holds where the step keeps a body's energy (Gravity above 0 and the laws the table says it
+ * does, `crossings` of field_laws.ts), for a flight toward the camera of the flight's matter, whatever share of the field
+ * is born in orbit or lives on the sheet, which neither moves nor meets it: matter in a shape follows laws of its own.
  * A second hole adds its potential: each hole's least over the births, nearest it and with the most angular
  * momentum about it, and inside the sphere each hole's most, where the sphere lies farthest from it (E13b,
- * 09.12.2026). Round two holes the step keeps the energy where Newton's pull alone acts, at Relativity 0, and on
- * their still metric's geodesic at Pull Falloff 2, Relativity 1 and Gravity 1, where a hole spins at Frame Drag 1
- * and Drag Falloff 0 too (E18); there, on the step's model, every first particle was made anew within the span
- * (scripts/laws/birth.mjs).
+ * 09.12.2026); where the step keeps the energy of both (pairKeepsEnergy of field_laws.ts), on the step's model, every
+ * first particle was made anew within the span (scripts/laws/birth.mjs).
  * Elsewhere the past is the falls
  */
 function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   birth[FLOW] = 0
-  if (!(step.gravityInertia >= 1) || !(step.gravityStrength > 0) || !(step.speed > 0) || step.expansion !== 0 || step.shapeHeld > 0) return
+  if (!(step.gravityStrength > 0) || !(step.speed > 0) || !placingHolds('crossings', step)) return
   const unit = step.holeDepth / step.focal
   const light = fieldLight(step) * unit
   // The slowest share of the flight a particle is born with (spawnParticle, rebirth), the birth disc's place
@@ -1012,18 +998,6 @@ function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   pullPotential(step, MAIN)
   let energy = 0.5 * slowest * slowest + birth[POTENTIAL]
   const second = hasSecond(step)
-  // Round two holes the step keeps the energy by Newton's pull (Relativity 0), and on their static metric's
-  // geodesic where it moves a body by that (Pull Falloff 2, Relativity 1, Gravity 1; docs/scene/companion.md,
-  // "The field of two holes"), the past's pair standing still, and where a hole spins at Frame Drag 1 and Drag
-  // Falloff 0 on that metric with each hole's own field Kerr's (E18). Elsewhere relativity's term and a spin's push, each taken with the angular momentum
-  // about its own hole, which the other's pull turns, add to no potential, and on the step's model a close pair
-  // (Companion Size 1, Companion Distance 2.2, Base Speed 0.148) held a first particle 2.7 crossings' spans:
-  // there the past stays the falls (the decision of 10.12.2026: no stand-in where the knobs leave nature)
-  const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0 ||
-    step.companionSpinRight !== 0 || step.companionSpinUp !== 0 || step.companionSpinToward !== 0
-  const exact = step.gravityFalloff === 2 && step.gravityRelativity === 1 && step.gravityStrength === 1
-  const kerr = exact && light > 0 && step.frameDrag === 1 && step.frameDragFalloff === 0
-  if (second && (spinning ? !kerr : step.gravityRelativity > 0 && light > 0 && !exact)) return
   // The second hole's least potential over the births: nearest it, and with the most angular momentum about it
   const secondAside = second ? Math.sqrt(step.companionWorldX * step.companionWorldX + step.companionWorldY * step.companionWorldY) : 0
   if (second) {

@@ -2493,7 +2493,7 @@ export default function birth ({ law, waiting }, m) {
     return Uint8Array.from(rows)
   }
 
-  law('Matter in orbit asks a past of its own, and the field\'s is the longer of its two classes\': none where it is placed at its age (Orbit Drag 0, one hole that does not move, no gas, every orbit within the field, a spin at nature\'s knobs alone), ORBIT_SPANS of its longest time where the card carries it, and the falls with a spin off nature\'s knobs, a second hole, the gas or the jets\' field', t => {
+  law('Matter in orbit asks a past of its own, and the field\'s is the longer of its two classes\': none where it is placed at its age (Orbit Drag 0, one hole that does not move, no gas, every orbit within the field, a space that neither grows nor shrinks, a spin at nature\'s knobs alone), ORBIT_SPANS of its longest time where the card carries it, and the falls with a spin off nature\'s knobs, a space that does, a second hole, the gas or the jets\' field', t => {
     const { ORBIT_PLACED, ORBIT_CARRIED, ORBIT_WHOLE, ORBIT_SPANS, orbitKind, orbitSpan } = m.orbit_age
     // At Pull Falloff 4 and Base Speed 0.148 the flight's crossings are a tenth of the falls
     const flight = { gravityFalloff: 4, baseSpeed: 0.148, orbitReach: 10, fieldCollisions: 0 }
@@ -2502,7 +2502,10 @@ export default function birth ({ law, waiting }, m) {
       [{ blackHoleSpin: 0.5 }, ORBIT_WHOLE], [{ fieldCollisions: 1 }, ORBIT_WHOLE], [{ companionSize: 0.3 }, ORBIT_WHOLE],
       // Round a spin at nature's knobs Kerr's integrals place it or span it (E13e); off them, the falls
       [{ gravityFalloff: 2, blackHoleSpin: 0.9, fieldViscosity: 0 }, ORBIT_PLACED], [{ gravityFalloff: 2, blackHoleSpin: 0.9, fieldViscosity: 0.01 }, ORBIT_CARRIED],
-      [{ gravityFalloff: 2, blackHoleSpin: 0.9, gravityRelativity: 0.5 }, ORBIT_WHOLE]
+      [{ gravityFalloff: 2, blackHoleSpin: 0.9, gravityRelativity: 0.5 }, ORBIT_WHOLE],
+      // The growth's push and carry are the step's alone, round a still hole (E40) as round a spin at nature's knobs (E38)
+      [{ gravityFalloff: 2, fieldViscosity: 0, expansion: 0.3 }, ORBIT_WHOLE],
+      [{ gravityFalloff: 2, blackHoleSpin: 0.9, fieldViscosity: 0, expansion: 0.3 }, ORBIT_WHOLE]
     ]
     for (const [extra, kind] of scenes) {
       const bare = sceneOf(m, { ...flight, ...extra })

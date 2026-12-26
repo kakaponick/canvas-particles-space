@@ -34,6 +34,7 @@ import { MCVITTIE_LOST } from './light_time'
 import { MCVITTIE_PAST_GLSL } from './step_mcvittie'
 import { SHADOW_RADII } from './units'
 import { STEP_ALL, gatedText } from './step_gates'
+import { pushesOf } from './field_laws'
 
 // The spin of the hole the light's time of an image is taken round (F45), which retardedEnds sets in the step from
 // the hole whose image it is, and the flows' pass from the spin its gas turns round (flowKerrWay of line_shaders.ts)
@@ -140,7 +141,7 @@ const retardedGlsl = (stepped: boolean) => `${IMAGE_KERR_GLSL}  // The pull of a
     if (dot(fromFirst, fromFirst) < reaches.x * reaches.x) pull += holePull(fromFirst, speed, sizes.x, light);
     vec3 fromSecond = at - second;
     if (sizes.y != 0.0 && dot(fromSecond, fromSecond) < reaches.y * reaches.y) pull += holePull(fromSecond, speed, sizes.y, light);
-    return pull;
+${pushesOf('line', 'beside')}${pushesOf('line', 'after')}    return pull;
   }
 
   // The world line a body came along, in the scene's frame: its speed where the frame ends, the pull there and

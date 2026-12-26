@@ -50,5 +50,5 @@ Checked:
 
 Changes with it:
 
-- A new force on the particles is a term of the kick (`force`), worked out where the particle stands.
+- A new push on the particles is a row of the table of the field's laws (`FIELD_LAWS`, `src/lib/field_laws.ts`): its line in each loop of the step, a term of the kick worked out where the particle stands, or what that loop leaves out of it in the three facts of a simplification; and for each way the newborn's past is placed, whether it holds the law. `tsc` refuses a row with an answer missing. A law that is no push (a drag, a sweep, a carry) stands in the loop and answers by its past alone.
 - A new move outside the loop's pieces is tested against the horizons as Expansion's carry is, before the loop; a new loop a horizon takes from tests each move by `horizonMet` (`step_laws.ts`), as `stepSpace` and `stepSheet` do.

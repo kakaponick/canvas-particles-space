@@ -35,6 +35,7 @@
 // its own order too. What nature's law would cost: the other hole's constants, held and turned, carried through
 // the floor's loop beside the own hole's, a second copy of Kerr's law in that loop's text and its cold compile.
 
+import { pushesOf } from './field_laws'
 import { SPACE_OWN_CLOCK_GLSL } from './step_space_clock'
 
 // The block before the loop: the capture radii, whether the pair's metric holds (exactPair), each hole's size and
@@ -212,10 +213,7 @@ export const SPACE_OWN_LOOP_GLSL = `#if STEP_PAIR
           // (the other's spin left out, as the header says)
           force -= bodyPull(k, from, away, kept, 0.0, vec3(0.0), vec4(0.0), false, false, pushed, worldPerPixel, light, sPace, closeForce);
         }
-        // Within a pair's static frame in a growing space the growth's push about the frame's centre, H^2 R, read where
-        // the place stands in the coordinates, as outside the floor (pairGrown, E38)
-        if (pairGrown.x > 0.0) force += pairGrown.x * light * light * (labAt - pairGrown.y * centres[0] - pairGrown.z * centres[1]);
-        if (handed) force = carry;
+${pushesOf('floor', 'beside')}        if (handed) force = carry;
         handed = false;
         // The hole's own pull (bodyPull): round a spinning hole Kerr's with the constants the piece opened with, which
         // closes it, and the push of its turning space, s's pace its Sigma / r^2, Kerr and de Sitter's within a pair's
@@ -229,8 +227,7 @@ export const SPACE_OWN_LOOP_GLSL = `#if STEP_PAIR
         bool byMain = by[0];
         bool bySecond = by[1];
         if (outside) break;
-        if (byMain && gas.grade != vec2(0.0)) force += gasPush(gas, labAt - centres[0], radius);
-        nearMain = nearMain || byMain;
+${pushesOf('floor', 'after')}        nearMain = nearMain || byMain;
         nearSecond = nearSecond || bySecond;
         kept = closeSpan < 0.0 ? kept * shut.x + flow * shut.y + (force * sPace + closeForce + swirlAim) * shut.z :
           streamKick(kept, flow, force * sPace + closeForce + swirlAim, closeSpan, orbiting, swirlRate, turnOpen);

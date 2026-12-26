@@ -39,6 +39,7 @@ import { FIELD_PALETTE, RESPAWN_TRIES } from './step_birth'
 import { STREAMS, streamWord, streamWordBy } from './step_chance'
 import { COLOR_KEPT } from './step_record'
 import { SPEED_LEAST, SPEED_MOST, speedTail } from './step_bounds'
+import { placingHolds } from './field_laws'
 
 // The cells each node's two tables are laid on: the fall's far half in sigma = sqrt(1 - r / r0), its near half
 // in mu, the log of the way from the horizon's radius. Precision sets them, with the nodes below: a fall's time
@@ -161,7 +162,8 @@ export const fallLaid = () => laid
 
 /**
  * Whether the past at these numbers is one the fall carries: every newborn of the flight falling from rest
- * toward one hole that pulls and does not spin (matter in orbit and on the sheet has a past of its own, orbit_age.ts), with a past of `steps` steps of SETTLE_SCALE frames that
+ * toward a hole that pulls, by the laws the table says the fall holds (`fall` of field_laws.ts; matter in orbit and on the
+ * sheet has a past of its own, orbit_age.ts), with a past of `steps` steps of SETTLE_SCALE frames that
  * holds no more than FALL_EVENTS_MOST events a newborn. `spawn` is the birth's (its disc's radius).
  */
 export function fallCarries (step: StepSettings, spawn: SpawnSettings, steps: number) {
@@ -169,10 +171,7 @@ export function fallCarries (step: StepSettings, spawn: SpawnSettings, steps: nu
   const unit = step.holeDepth / step.focal
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
   if (!(step.holeRadius > 0) || !placed || !(unit > 0) || !(step.farZ > 0)) return false
-  if (!(step.gravityStrength > 0) || step.speed !== 0 || !(step.gravityInertia >= 0) || step.expansion !== 0) return false
-  if (step.companionRadius > 0 || step.orbitalStrength !== 0) return false
-  if (step.shapeHeld > 0) return false
-  if (step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0) return false
+  if (!(step.gravityStrength > 0) || !(step.gravityInertia >= 0) || !placingHolds('fall', step)) return false
   // A hole in front of the camera's plane: no fall toward it crosses that plane
   if (!(step.holeWorldZ > 0)) return false
   const capture = step.captureRadius * unit

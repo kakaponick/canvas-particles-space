@@ -38,6 +38,7 @@
 // Lengths are those of the camera's measure (CSS pixels seen straight on at the pivot's depth, as step_retarded.ts
 // counts them), times 60 Hz frames, speeds the step's own: the speed a body keeps by its own clock (the step's
 // "kept"), turned into the camera's frame.
+import { pushesOf } from './field_laws'
 
 // How near a hole, in its Schwarzschild radii, the past is stepped whatever the line's terms say: F43's size put the
 // third order's image 4.4 px off on a circle of 3 r_s and 0.14 px at 6 r_s
@@ -203,7 +204,7 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
       }
 #endif
     }
-    // Away from every reach its speed alone slows its clock; where both pull, that slowing is in each hole's clock
+${pushesOf('stepped', 'beside')}${pushesOf('stepped', 'after')}    // Away from every reach its speed alone slows its clock; where both pull, that slowing is in each hole's clock
     // and is taken once (E13b), as stepSpace's clock has it
     float moving = mix(1.0, inversesqrt(1.0 + dot(w, w) / (light * light)), s_gravityFarClock);
     if (s_gravityFarClock > 0.0 && within == 0) pace = moving;

@@ -5,7 +5,9 @@
 // of a body both holes of a spinning pair pull one that step_space_whirl.ts holds, Expansion before the loop and
 // after it two that step_space_carry.ts holds, joined where they stand, the end of a frame in the step of the
 // newborn's past one that step_space_past.ts holds, and the pair's metric before the loop and where it holds
-// one that step_space_pair.ts holds
+// one that step_space_pair.ts holds. A push beside the holes' is a line of the table of the field's laws (field_laws.ts),
+// joined where a round takes it
+import { pushesOf } from './field_laws'
 import { SPACE_BLAST_GLSL } from './step_blast'
 import { SPACE_CLOCK_GLSL } from './step_space_clock'
 import { SPACE_WHIRL_GLSL } from './step_space_whirl'
@@ -210,10 +212,7 @@ ${SPACE_OWN_FLOOR_GLSL}
         if (orbitScale != 0.0) streamOf(from, pullAt(away, shadows[k], worldPerPixel) / away, orbitScale, swirl, swirlRate, swirlAim, circlings[k]);
         if (!paired && (spins[k] > 0.0 || !ownIt)) force -= bodyPull(k, from, away, kept, spins[k], axes[k], held[k], opened[k], inertial, pushed, worldPerPixel, light, sPace, closeForce);
       }
-      // Within a pair's static frame in a growing space the growth's push about the frame's centre, H^2 R (E38), which on
-      // the pair's metric its lapse gives (pairGrown)
-      if (!paired && pairGrown.x > 0.0) force += pairGrown.x * light * light * (at - pairGrown.y * centres[0] - pairGrown.z * centres[1]);
-      swirlRate *= sPace;
+${pushesOf('space', 'beside')}      swirlRate *= sPace;
       swirlAim *= sPace;
       vec3 shut = closeSpan < 0.0 ? vec3(1.0, 0.0, 0.0) : kickOver(closeSpan, orbiting, swirlRate);
       // Where a hole of the pair spins or moves, the pair's field where the round stands and the rate of w in it: the speed
@@ -242,9 +241,7 @@ ${SPACE_OWN_HAND_GLSL}      if (!whirled) turnedBy = vec3(0.0);
       bool bySecond = by[1];
       if (outside || (left <= 0.0 && !inertial)) break;
 
-      // Gas pushes from where it is dense to where it is thin (Pressure)
-      if (byMain && gas.grade != vec2(0.0)) force += gasPush(gas, at - centres[0], radius);
-      nearMain = nearMain || byMain;
+${pushesOf('space', 'after')}      nearMain = nearMain || byMain;
       nearSecond = nearSecond || bySecond;
 
       // The half kick that closes the piece before, with the pull where it ended; what it keeps of its speed

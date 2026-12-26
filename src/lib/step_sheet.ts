@@ -3,6 +3,7 @@
 // the push a change of the flight gives what keeps its speed (flightPush), worked out once for both loops. The
 // sheet is RIDE_GLSL of sheet_glsl.ts (SHEET_ROWS, RIDE_ROWS); fillRide packs u_ride, the flows' program's too
 import { RIDE_ROWS } from './sheet_glsl'
+import { pushesOf } from './field_laws'
 import { fill4 } from './gl_uniforms'
 
 // The floats u_ride takes
@@ -227,7 +228,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
           closeForce += kerrClose(vec3(from, 0.0), away, vec3(0.0, 0.0, sign(spun)), abs(spun), k == 0 ? heldMain : heldSecond, mass, toRadii, true).xy;
         }
       }
-      speed += (force + closeForce) * closing;
+${pushesOf('sheet', 'beside')}${pushesOf('sheet', 'after')}      speed += (force + closeForce) * closing;
       if (left <= 0.0) break;
       // The next piece opens as the kick left it: round a spinning hole the body's constants, its pull and the
       // turn the piece's start gives

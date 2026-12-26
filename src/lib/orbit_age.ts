@@ -15,7 +15,7 @@
 // age even over that span. Elsewhere the card carries it (orbitSpan): its births spread over the past's steps
 // (orbitWaits in step_birth.ts), for ORBIT_SPANS of its own longest time.
 //
-// Round a spin (E13e), at nature's knobs (kerrExact), the step moves it on Kerr's geodesic, whose radial and
+// Round a spin (E13e), at nature's knobs (kerrExact of field_laws.ts), the step moves it on Kerr's geodesic, whose radial and
 // polar motions separate in Mino's time by Carter's constant: its turning points are trace's on Carter's R, its
 // polar swing a closed form, and it is placed on its torus at an even far time (kerrPlaced) where every birth
 // of its class stays, and carried for its longest time otherwise (kerrOrbitTime), the turn of its plane about
@@ -31,6 +31,7 @@ import { BIRTH_BAND_LEAST, BIRTH_CAPTURE_PAD, BIRTH_OFF_CAPTURE, BIRTH_OFF_WELL 
 import { circleSpeed, kerrHeld, orbitMotion, orbitRate } from './kerr_orbit'
 import { kerrSheetTaken } from './sheet_kerr'
 import { STREAMS, streamWord } from './step_chance'
+import { placingHolds, sheetSpinOf } from './field_laws'
 import { fallCarries } from './newborn_fall'
 import { STREAM_NONE, STREAM_PLACED, STREAM_REDRAWN, streamKind } from './newborn_swirl'
 import type { FieldInput } from './field_feedback'
@@ -95,11 +96,8 @@ let span = 0
 export function orbitKind (step: StepSettings, work = Infinity) {
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
   if (!(step.fieldOrbit > 0) || !(step.gravityStrength > 0) || !(step.holeRadius > 0) || !placed) return ORBIT_NONE
-  // A second hole, the gas and a growing space (the growth's push and carry, E40) each move it by a
-  // law the step alone holds, and so does a spin off nature's knobs; at them Kerr's integrals place it (E13e)
-  const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0
-  if (step.companionRadius > 0 || step.fieldCollisions > 0 || step.fieldPressure > 0 || step.holeLift > 0) return ORBIT_WHOLE
-  if (spinning && !kerrExact(step)) return ORBIT_WHOLE
+  // Where a law moves it that the step alone holds (`orbit` of field_laws.ts) its past is the field's whole one
+  if (!placingHolds('orbit', step)) return ORBIT_WHOLE
   const now = [step.holeDepth, step.focal, step.holeRadius, step.holeMass, step.gravityFalloff, step.gravityStrength, step.light,
     step.gravityRelativity, step.gravityFarClock, step.captureRadius, step.orbitReach, step.fieldOrbitRadius, step.fieldOrbitSpread, step.fieldOrbitThick,
     step.fieldOrbitScatter, step.orbitSense, step.fieldOrbit, step.holeWorldX, step.holeWorldY, step.holeWorldZ, step.swirlX,
@@ -1066,21 +1064,6 @@ export function sheetBottom (step: StepSettings) {
   return bottom * width
 }
 
-/** The part of the main hole's spin along the sheet's normal, which moves matter on the sheet (sheetSpin in step_sheet.ts). */
-export function sheetSpinOf (step: StepSettings) {
-  const normal = step.sheet.equator
-  return step.spinRight * normal[6] - step.spinUp * normal[7] - step.spinToward * normal[8]
-}
-
-/**
- * Whether a spinning hole moves matter by Kerr's geodesic itself: at nature's knobs, Pull Falloff 2, Relativity 1,
- * Gravity 1, Frame Drag 1 and Drag Falloff 0 (spunPull, kerrTurn in step_kerr.ts), with light to measure it by.
- * Off them the step mixes Kerr's terms in by shares, which keep no Carter's constant, and no integral places it.
- */
-export function kerrExact (step: StepSettings) {
-  return step.gravityFalloff === 2 && step.gravityRelativity === 1 && step.gravityStrength === 1 && step.frameDrag === 1 && step.frameDragFalloff === 0 && fieldLight(step) > 0
-}
-
 /** Lays the numbers of `step` its births on the sheet are drawn and placed by, in the hole's radii. */
 export function prepareSheet (step: StepSettings) {
   cls = 1
@@ -1150,15 +1133,13 @@ let sheetSpanWas = 0
 
 /**
  * What the sheet's matter's past is at `step` (orbitKind for the sheet): ORBIT_NONE with none on it, ORBIT_WHOLE
- * with a spin or a second hole, which the step alone moves it by, and otherwise placed at its age or carried
+ * where a law moves it that the step alone holds (`sheet` of field_laws.ts), and otherwise placed at its age or carried
  * over its span (sheetSpan). Asked as newborn go up, never by a frame that has none.
  */
 export function sheetKind (step: StepSettings, work = Infinity) {
   if (!(step.ride > 0) || !(step.holeRadius > 0) || !(step.gravityStrength > 0)) return ORBIT_NONE
-  // A second hole's pull moves it too, and a growing space's push (E40); round a spin's part along its normal,
-  // Kerr's law at nature's knobs alone has the integrals that place it (E13e)
+  if (!placingHolds('sheet', step)) return ORBIT_WHOLE
   const spin = sheetSpinOf(step)
-  if (step.companionRadius > 0 || step.holeLift > 0 || (spin !== 0 && !kerrExact(step))) return ORBIT_WHOLE
   const now = [step.holeRadius, step.holeMass, step.gravityFalloff, step.gravityStrength, step.light, step.gravityRelativity, step.gravityFarClock,
     step.sheet.throat, step.sheet.star, step.gridRideReach, step.sheetLastOrbit, step.gridRideOrbit, step.fieldOrbitScatter, step.orbitSense,
     step.ride, step.fieldViscosity, edgePull(step), spin, step.frameDrag, step.frameDragFalloff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]

@@ -9,6 +9,9 @@
 // functions, its constants, the uniforms only it reads, the names of its packed uniform's numbers and the
 // function that packs them. What the page reads of the step it imports from here.
 //
+// The table of the field's laws (field_laws.ts): a push beside the holes' is a row there, its line in every loop below
+// that moves matter or follows it back, and what each way of the newborn's past makes of it.
+//
 // Motion
 //   step_laws.ts     pullAt, lightIn, wellPull, circularSpeed, ownClock, spaceTurn, kerrHeld, horizonMet (whether
 //                    a move crosses a horizon), inertiaOver, kickOver (Inertia and Orbital Force's medium over a
@@ -100,7 +103,8 @@
 // a move reaches the horizon's sphere (horizonMet) and rebirth beyond it, the light a capture leaves in the
 // photon ring, the stroke's width and opacity and the reveal behind a blast's matter front. A piece of the
 // step is a half kick, the move and a half kick with the pull where it ended (stepSpace says why). A new
-// law of the particles is a function of its part and a few lines of stepSpace. A second loop, stepSheet,
+// push on the particles is a function of its part and a row of field_laws.ts, whose lines the loops join; a law that
+// is no push, a few lines of stepSpace and its row, by its past alone. A second loop, stepSheet,
 // moves what lives on the sheet, and a third, stepShape, what a shape holds.
 // A loop keeps nothing in the shader's globals but the particle's own record: what it found it writes into
 // the Stepped main hands it, and main hands that on to rebirth or to stroke.
