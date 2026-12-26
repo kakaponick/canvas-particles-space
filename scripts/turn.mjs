@@ -33,7 +33,7 @@
 //
 // Each turn given writes a line to turns.jsonl of the logs' folder (LOGS), outside the repository, as it is
 // given back: what it was for, its kind (alone, turn, or ready for a job that got ready), its process and
-// checkout, and when it was asked, taken and given back. A turn whose process was killed writes none. The waits
+// checkout, the agent's session, and when it was asked, taken and given back. A turn whose process was killed writes none. The waits
 // are summed by kind over the last hours by
 //
 //   node scripts/turn.mjs waits [--hours 24]
@@ -81,12 +81,14 @@ export function readLog (name, from = 0) {
 
 const TURNS_LOG = 'turns.jsonl'
 const at = ms => new Date(ms).toISOString()
-const logTurn = (what, kind, asked, taken) => logLine(TURNS_LOG, { what, kind, pid: process.pid, checkout: process.cwd(), asked: at(asked), taken: at(taken), given: at(Date.now()) })
+const logTurn = (what, kind, asked, taken) => logLine(TURNS_LOG, { what, kind, pid: process.pid, checkout: process.cwd(), session: process.env.CLAUDE_CODE_SESSION_ID, asked: at(asked), taken: at(taken), given: at(Date.now()) })
 const HELD = path.join(DIR, 'space-chrome-turn')
 // A file for each job that is getting ready, named by its process
 const READY = path.join(DIR, 'space-chrome-ready')
 // A ticket for each waiter, named by when it asked and its process: `<ms>-<pid>-<kind>`
 const QUEUE = path.join(DIR, 'space-chrome-queue')
+// The folder of what each job's process says of its agent (tellWho)
+export const WHO = 'space-chrome-who'
 // How often a job that waits looks again. A drawing holds the turn for a second or two, so a longer sleep
 // would leave the turn free for a good part of that between two drawings
 const POLL_MS = 250
@@ -237,6 +239,31 @@ function gettingReady (say) {
   return others
 }
 
+// Whose this process's jobs are, for the queue's page (queue.mjs): its checkout and its agent's session, in a file
+// named by the process, which stands until it ends. Nothing here waits on it
+let whoTold = false
+function tellWho () {
+  if (whoTold) return
+  whoTold = true
+  const file = path.join(DIR, WHO, String(process.pid))
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, JSON.stringify({ checkout: process.cwd(), session: process.env.CLAUDE_CODE_SESSION_ID }))
+    process.on('exit', () => {
+      // A throw here would keep the listeners after it, which give the turn back, from running, so any is swallowed
+      try {
+        takeAway(file)
+      } catch {
+        // It names a process that is gone, and the next job to tell takes it away
+      }
+    })
+    // A killed process leaves its own behind, and its number may come back to a job that writes none
+    for (const name of fs.readdirSync(path.dirname(file))) if (!alive(Number(name))) takeAway(path.join(path.dirname(file), name))
+  } catch {
+    // The page then finds the agent up the chain of processes
+  }
+}
+
 // This process's place in the queue, kept from its getReady for the turn it takes next
 let place = null
 
@@ -244,6 +271,7 @@ let place = null
 // sorts by the moment, then by the process
 function ticket (kind, what, at = Date.now()) {
   fs.mkdirSync(QUEUE, { recursive: true })
+  tellWho()
   const name = `${String(at).padStart(15, '0')}-${String(process.pid).padStart(8, '0')}-${kind}`
   const file = path.join(QUEUE, name)
   fs.writeFileSync(file, `${what}${BEATS}`)

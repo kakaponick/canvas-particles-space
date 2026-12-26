@@ -3,193 +3,282 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Очередь видеокарты</title>
+<title>Очередь на видеокарту</title>
 <style>
+  @font-face { font-family: 'Noto Sans'; font-weight: 100 900; font-display: swap; src: url('fonts/noto-sans-cyrillic-variable.woff2') format('woff2'); unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+  @font-face { font-family: 'Noto Sans'; font-weight: 100 900; font-display: swap; src: url('fonts/noto-sans-latin-variable.woff2') format('woff2'); unicode-range: U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201E, U+2026; }
+  @font-face { font-family: 'Geist Mono'; font-weight: 100 900; font-display: swap; src: url('fonts/geist-mono-latin-variable.woff2') format('woff2'); }
+  /* The shell's tokens (DESIGN.md): carbon, bone ink, hairlines; amber is time now and nothing else */
   :root {
-    color-scheme: light dark;
-    --page: light-dark(#f6f7f8, #121416);
-    --ink: light-dark(#1b1f23, #e6e9ec);
-    --quiet: light-dark(#59636e, #9aa4ae);
-    --line: light-dark(#d9dee3, #2a2f35);
-    --track: light-dark(#e6eaed, #22272c);
-    --busy: light-dark(#0b6bb8, #58abf0);
-    --late: light-dark(#a35200, #eca04e);
-    --other: light-dark(#a9b4be, #56616c);
-    --mine: light-dark(#e2effa, #16283a);
-    font: 15px/1.45 system-ui, "Segoe UI", sans-serif;
+    color-scheme: dark;
+    --carbon: #0b0b0b; --surface: #121212; --raised: #1b1b1b; --rule: #2c2c2c; --rule-strong: #4d4d4d;
+    --ink: #e9e7e2; --ink-2: #b4b2ad; --ink-3: #8f8e8a; --now: #f1c15b;
+    /* A turn that is over, and the part of the running one that is */
+    --over: #666563; --done: #a19f9a;
+    --mark: 2.25rem;
+    font: 400 .9375rem/1.375rem 'Noto Sans', system-ui, sans-serif;
   }
-  * { box-sizing: border-box; }
-  ::selection { background: var(--busy); color: var(--page); }
-  body { margin: 0; background: var(--page); color: var(--ink); }
-  main { max-width: 880px; margin: 0 auto; padding: 28px 20px 48px; font-variant-numeric: tabular-nums; }
-  h1 { font-size: 22px; line-height: 1.25; font-weight: 650; margin: 0; text-wrap: balance; }
-  h2 { font-size: 16px; font-weight: 650; margin: 36px 0 8px; }
-  p { margin: 6px 0 0; max-width: 70ch; }
-  .quiet { color: var(--quiet); }
-  .late { color: var(--late); }
-  .bar { height: 6px; border-radius: 3px; background: var(--track); margin-top: 14px; overflow: hidden; }
-  .bar i { display: block; height: 100%; background: var(--busy); }
-  .bar.over i { background: var(--late); }
-  #queue { margin-top: 10px; }
-  ol, ul { list-style: none; margin: 0; padding: 0; }
-  .row { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) 7.5rem 9.5rem; gap: 2px 14px; padding: 9px 8px; border-top: 1px solid var(--line); align-items: baseline; }
-  .row.past { grid-template-columns: 6.6rem minmax(0, 1fr) 7.5rem; }
-  .row b { font-weight: 600; }
-  .row .job { min-width: 0; overflow-wrap: anywhere; }
-  .row.mine { background: var(--mine); }
-  .end { text-align: right; }
-  button.owner { font: inherit; color: var(--quiet); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
-  button.owner:hover, button.owner[aria-pressed="true"] { color: var(--busy); text-decoration-color: currentColor; }
-  :focus-visible { outline: 2px solid var(--busy); outline-offset: 2px; border-radius: 2px; }
-  svg { display: block; width: 100%; height: 34px; margin-top: 10px; }
-  .axis { display: flex; justify-content: space-between; font-size: 13px; color: var(--quiet); margin: 4px 0 12px; }
-  #lost { margin: 0 0 16px; }
+  * { box-sizing: border-box; margin: 0; }
+  ::selection { background: var(--ink); color: var(--carbon); }
+  body { background: var(--carbon); color: var(--ink); }
+  main { max-width: 46rem; margin: 0 auto; padding: 1.75rem 1.25rem 3rem; }
+  /* The one size over DESIGN.md's four: this page is read at a glance, from beside a chat */
+  h1 { font-size: 1.375rem; line-height: 1.75rem; font-weight: 600; letter-spacing: -.01em; text-wrap: balance; }
+  h2 { font-size: .9375rem; line-height: 1.375rem; font-weight: 600; color: var(--ink-2); margin: 2.25rem 0 .5rem; }
+  .why { color: var(--ink-3); margin-top: .25rem; }
+  #lost { border: 1px solid var(--rule-strong); padding: .625rem .75rem; margin-top: .75rem; }
+  /* Geist Mono has no Cyrillic, so it sets bare figures alone, and a figure with its words stands in the text's face */
+  .clock, .mark, #lane i, #ticks span { font-family: 'Geist Mono', ui-monospace, monospace; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .clock { display: block; font-size: .875rem; color: var(--ink-2); }
+  .num { font-weight: 600; font-variant-numeric: tabular-nums; }
+  ol, ul { list-style: none; padding: 0; }
   [hidden] { display: none !important; }
-  @media (max-width: 620px) {
-    .row { grid-template-columns: 1.4rem minmax(0, 1fr) minmax(0, 1fr); }
-    .row > .job { grid-column: 2 / 4; }
-    .row > .waits { grid-column: 2; text-align: left; }
-    .row > .starts { grid-column: 3; }
-    .row.past { grid-template-columns: 6.2rem minmax(0, 1fr) auto; }
-    .row.past > .job { grid-column: 2; }
+
+  /* The tape: the turns on an axis of time, what was to the left of now, what comes to the right. Bright is the time still
+     to wait for the one that draws */
+  #tape { position: relative; margin-top: .75rem; padding: 1.25rem 0 1.75rem; outline: none; }
+  #lane { position: relative; height: 3rem; background: var(--surface); border-block: 1px solid var(--rule); overflow: hidden; }
+  #lane i { position: absolute; top: 0; bottom: 0; font-style: normal; font-size: .875rem; line-height: 2.875rem; text-align: center; color: var(--ink); }
+  #lane .past { background: var(--over); border-right: 2px solid var(--surface); }
+  #lane .next { background: var(--raised); border: 1px solid var(--ink-3); line-height: 2.75rem; }
+  #lane .next.open { border-style: dashed; }
+  #lane .running { background: linear-gradient(90deg, var(--done) var(--part), var(--ink) var(--part)); }
+  #lane .picked { outline: 2px solid var(--ink); outline-offset: -2px; }
+  #lane .running.picked { outline-color: var(--carbon); outline-offset: -4px; }
+  #ticks span { position: absolute; bottom: 0; transform: translateX(-50%); font-size: .75rem; line-height: 1rem; color: var(--ink-3); }
+  #ticks span::before { content: ''; position: absolute; left: 50%; bottom: 1.25rem; height: .3125rem; border-left: 1px solid var(--rule-strong); }
+  #ticks .number { bottom: auto; top: 0; color: var(--ink); }
+  #ticks .number::before { display: none; }
+  #ticks .now { font-family: inherit; font-weight: 600; color: var(--now); }
+  #ticks .now::before { display: none; }
+  #needle { position: absolute; top: .875rem; height: 3.875rem; border-left: 2px solid var(--now); margin-left: -1px; pointer-events: none; }
+  #tape:focus-visible #lane { outline: 2px solid var(--ink); outline-offset: 2px; }
+  #said { position: absolute; z-index: 1; top: 6.375rem; width: max-content; max-width: min(24rem, 100%); background: var(--raised); border: 1px solid var(--rule-strong); padding: .5rem .75rem; pointer-events: none; }
+
+  /* A job: its mark, whose and what, and when */
+  .job { display: grid; grid-template-columns: var(--mark) minmax(0, 1fr) auto; column-gap: 0; padding: .75rem 0; border-top: 1px solid var(--rule); }
+  .job .mark { font-size: .875rem; color: var(--ink-2); }
+  .job b, #said b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+  .job p, #said p { color: var(--ink-2); }
+  .job b.nobody, #said b.nobody { font-weight: 400; color: var(--ink-2); }
+  .job .when { text-align: right; padding-left: 1rem; white-space: nowrap; }
+  .job .when p { color: var(--ink-3); }
+  .job .when p { font-variant-numeric: tabular-nums; }
+  /* The one that draws leads the list: DESIGN.md's Title over its Label */
+  #now b, #now .num { font-size: 1.0625rem; line-height: 1.5rem; }
+  #now .mark::before { content: ''; display: block; width: .75rem; height: .75rem; margin-top: .375rem; background: var(--now); }
+
+  .share { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; padding: .5rem 0 .625rem; }
+  .share i { grid-column: 1 / -1; height: .25rem; margin-top: .375rem; background: linear-gradient(var(--ink-3), var(--ink-3)) 0 / var(--part) 100% no-repeat var(--raised); }
+  .share.rest { color: var(--ink-2); }
+  .share.rest i { background-image: linear-gradient(var(--over), var(--over)); }
+  /* With no word from the queue nothing here is now */
+  .stale { --now: var(--ink-3); }
+  .stale #lane { opacity: .6; }
+
+  @media (max-width: 26rem) {
+    main { padding-inline: 1rem; }
+    :root { --mark: 1.5rem; }
+    .job { grid-template-columns: var(--mark) minmax(0, 1fr); }
+    .job .when { grid-column: 2; text-align: left; padding: .25rem 0 0; display: flex; gap: .75rem; }
+  }
+  @media (forced-colors: active) {
+    #lane i { border: 1px solid CanvasText; }
+    #lane .running, #now .mark::before { forced-color-adjust: none; }
+    .share i { forced-color-adjust: none; }
   }
 </style>
 </head>
 <body>
 <main>
-  <p id="lost" class="late" role="status" hidden></p>
-  <h1 id="head">Читаю очередь…</h1>
-  <div id="now"></div>
-  <section id="waiting" hidden>
-    <h2 id="count"></h2>
-    <p class="quiet" id="meaning"></p>
-    <ol id="queue"></ol>
-  </section>
-  <section id="before" hidden>
-    <h2>Кто занимал карту</h2>
-    <p class="quiet" id="summary"></p>
-    <svg id="strip" preserveAspectRatio="none" role="img" aria-label="Занятость карты по времени"></svg>
-    <div class="axis"><span id="from"></span><span>сейчас</span></div>
-    <ul id="past"></ul>
-  </section>
+  <h1 id="head">Смотрю, кто на видеокарте…</h1>
+  <p class="why" id="why" hidden></p>
+  <p id="lost" role="status" hidden></p>
+  <div id="tape" tabindex="0" role="listbox" aria-orientation="horizontal" aria-label="Задания по времени" hidden>
+    <div id="lane" role="presentation"></div>
+    <div id="needle"></div>
+    <div id="ticks" aria-hidden="true"></div>
+    <div id="said" aria-hidden="true" hidden></div>
+  </div>
+  <section id="now" hidden><h2>Сейчас</h2><div id="running"></div></section>
+  <section id="next" hidden><h2>Дальше</h2><ol id="queue"></ol></section>
+  <section id="who" hidden><h2 id="whoHead"></h2><ul id="shares"></ul></section>
 </main>
 <script>
 const SNAPSHOT = /*SNAPSHOT*/null
 const $ = id => document.getElementById(id)
-const store = { get: () => { try { return localStorage.getItem('owner') } catch { return null } }, set: v => { try { v ? localStorage.setItem('owner', v) : localStorage.removeItem('owner') } catch { /* a page with no storage forgets it */ } } }
-let mine = store.get()
-let state = SNAPSHOT
-let skew = SNAPSHOT ? null : 0
+// The tape reaches back this long, and forward at least so long
+const BACK_MS = 40 * 60 * 1000
+const AHEAD_MS = 20 * 60 * 1000
+const SHARES = 6
 
-const el = (tag, props = {}, ...kids) => {
-  const node = Object.assign(document.createElement(tag), props)
-  node.append(...kids.filter(kid => kid !== null && kid !== ''))
-  return node
-}
-const span = seconds => {
-  const s = Math.max(0, Math.round(seconds))
-  if (s < 60) return `${s} с`
-  const m = Math.round(s / 60)
-  return m < 60 ? `${m} мин` : `${Math.floor(m / 60)} ч ${m % 60 ? `${m % 60} мин` : ''}`.trim()
+const escaped = text => String(text).replace(/[&<>"]/g, sign => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[sign]))
+const long = seconds => {
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 1) return 'меньше минуты'
+  return minutes < 60 ? `${minutes} мин` : [`${Math.floor(minutes / 60)} ч`, minutes % 60 ? `${minutes % 60} мин` : ''].join(' ').trim()
 }
 const clock = ms => new Date(ms).toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' })
+// Written only when it differs, so a text being selected or read is left alone
+const put = (node, html) => { if (node.said !== html) node.innerHTML = node.said = html }
+// Whose and what
+const NOBODY = 'Тред не определён'
+const names = one => `<b${one.thread ? '' : ' class="nobody"'}>${escaped(one.thread ?? NOBODY)}</b><p>${escaped(one.job)}</p>`
 const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many
-const owner = name => el('button', { className: 'owner', type: 'button', textContent: name, title: 'Выделить задания этой ветки', ariaPressed: String(mine === name), onclick: () => { mine = mine === name ? null : name; store.set(mine); draw(true) } })
-const job = one => el('div', { className: 'job' }, el('b', { textContent: one.title }), one.detail ? ` ${one.detail}` : '', el('br'), owner(one.owner),
-  one.alone ? el('span', { className: 'quiet', textContent: ' · измерение, карта нужна целиком' }) : '',
-  one.starting ? el('span', { className: 'quiet', textContent: ' · запускает браузер' }) : '')
 
-function startOf (one, index) {
-  const { after, known, open } = one.start
-  if (index === 0) return open || after < 5 ? 'следующее' : `через ${span(after)}`
-  return `${known ? 'через' : 'от'} ${span(after)}`
-}
+let state = null
+let picked = null
+let blocks = []
 
-let shown = ''
-function draw (force) {
-  if (!state) return
-  const now = skew === null ? state.now : Date.now() + skew
-  const { running, queue, past } = state
-  const held = running ? (now - running.since) / 1000 : 0
-  $('head').textContent = running ? `Карта занята ${span(held)}` : queue.length ? 'Карта свободна, следующее задание готовится' : 'Карта свободна, очереди нет'
-  document.title = running ? `${queue.length} в очереди · видеокарта` : 'Карта свободна'
+function draw () {
+  const { now, running, queue, past, threads, free: idle, hours } = state
+  const open = running !== null && running.left === null
+  const end = now + (queue.length ? queue.at(-1).starts + queue.at(-1).takes : running?.left ?? 0) * 1000
+  const free = !running && queue.length === 0
+  put($('head'), free ? 'Видеокарта свободна' : !running ? 'Начинается следующее задание'
+    : open ? 'Видеокарта занята, срок неизвестен' : `Видеокарта освободится примерно в ${clock(end)}`)
+  document.title = free ? 'Видеокарта свободна' : !running || open ? 'Видеокарта занята' : `Занята до ${clock(end)}`
+  // When the whole queue has passed, not when the one that draws ends
+  $('why').hidden = !free && !(running && queue.length)
+  put($('why'), free ? 'Новое задание начнётся сразу.' : `${open ? 'Идёт задание, за ним' : 'После текущего задания и'} ещё ${queue.length} в очереди`)
 
-  // What a second changes is written into the nodes that stand; the rest is made again only when it changed, so a button
-  // under the pointer or the focus is not swept away
-  const key = JSON.stringify([mine, running && [running.pid, running.since], queue.map(one => [one.pid, one.starting, one.owner, startOf(one, 0)]), past.length])
-  if (force || key !== shown) {
-    const focused = document.activeElement?.closest?.('.owner')?.textContent
-    shown = key
-    $('now').replaceChildren(...(running ? [el('p', {}, job(running)), el('div', { className: 'bar', id: 'bar' }, el('i')), el('p', { className: 'quiet', id: 'usual' })] : []))
-    $('waiting').hidden = queue.length === 0
-    $('count').textContent = `В очереди ${queue.length} ${plural(queue.length, 'задание', 'задания', 'заданий')}`
-    $('meaning').textContent = queue[0]?.start.open ? 'Справа: сколько ещё ждать после того, как закончится текущее, если соседи займут карту на обычное для них время.' : 'Справа: когда начнётся, если каждое займёт карту на обычное для него время.'
-    $('queue').replaceChildren(...queue.map((one, index) => el('li', { className: `row${one.owner === mine ? ' mine' : ''}` },
-      el('span', { className: 'quiet', textContent: index + 1 }), job(one), el('span', { className: 'when end quiet waits' }), el('span', { className: 'when end starts' }))))
-    drawPast(now, past, running)
-    if (focused && force) [...document.querySelectorAll('.owner')].find(one => one.textContent === focused)?.focus()
-  }
+  $('now').hidden = !running
   if (running) {
-    const over = running.usual !== null && held > running.usual
-    $('bar').className = over ? 'bar over' : 'bar'
-    $('bar').hidden = running.usual === null
-    $('bar').firstChild.style.width = `${running.usual ? Math.min(100, held / running.usual * 100) : 0}%`
-    $('usual').className = over ? 'late' : 'quiet'
-    $('usual').textContent = running.usual === null ? 'Такое задание здесь впервые, сколько оно займёт, неизвестно.'
-      : over ? `Обычно такое занимает ${span(running.usual)}, это идёт дольше. Когда закончится, неизвестно.` : `Обычно такое занимает ${span(running.usual)}, осталось примерно ${span(running.usual - held)}.`
-    if (running.alone) $('usual').textContent += ' Пока идёт измерение, остальные не запускают даже браузер.'
+    put($('running'), `<div class="job"><span class="mark"></span><div>${names(running)}${running.over ? `<p>Обычно занимает ${long(running.usual)}, сейчас дольше</p>` : ''}</div>
+      <div class="when"><span class="num">${open ? 'срок неизвестен' : running.left < 30 ? 'заканчивается' : `осталось ${long(running.left)}`}</span><p>идёт ${long((now - running.since) / 1000)}</p></div></div>`)
   }
-  document.querySelectorAll('#queue .row').forEach((row, index) => {
-    row.querySelector('.waits').textContent = `ждёт ${span((now - queue[index].asked) / 1000)}`
-    row.querySelector('.starts').textContent = startOf(queue[index], index)
-  })
+  $('next').hidden = queue.length === 0
+  put($('queue'), queue.map((one, index) => `<li class="job"><span class="mark">${index + 1}</span><div>${names(one)}</div>
+    <div class="when"><span class="num">${one.starts < 60 ? (open ? 'сразу после текущего' : 'вот-вот') : `${open ? 'не раньше чем через' : 'через'} ${long(one.starts)}`}</span><p>ждёт${now - one.asked < 60000 ? '' : ' уже'} ${long((now - one.asked) / 1000)}</p></div></li>`).join(''))
+
+  const row = (name, seconds, kind = '') => seconds < 30 ? '' : `<li class="share ${kind}" style="--part:${(seconds / (hours * 36)).toFixed(1)}%"><span>${escaped(name)}</span><span class="num">${long(seconds)}</span><i></i></li>`
+  // A lone one over the count is named, not counted
+  const cut = threads.length === SHARES + 1 ? threads.length : SHARES
+  const [shown, more] = [threads.slice(0, cut), threads.slice(cut)]
+  $('who').hidden = threads.length === 0
+  put($('whoHead'), `Кто занимал видеокарту: последние ${hours} ${plural(hours, 'час', 'часа', 'часов')}`)
+  put($('shares'), shown.map(one => row(one.thread ?? NOBODY, one.seconds, one.thread ? '' : 'rest')).join('')
+    + row(`Ещё ${more.length} ${plural(more.length, 'тред', 'треда', 'тредов')}`, more.reduce((sum, one) => sum + one.seconds, 0), 'rest') + row('Простаивала', idle, 'rest'))
+
+  drawTape(now, past, running, queue, end, open)
 }
 
-function drawPast (now, past, running) {
-  $('before').hidden = past.length === 0
-  const from = now - state.hours * 3600 * 1000
-  const all = running ? [...past, { ...running, until: now }] : past
-  const busy = all.reduce((sum, one) => sum + one.until - Math.max(from, one.since), 0)
-  $('summary').textContent = `За ${span(state.hours * 3600)} карта была занята ${Math.min(100, Math.round(busy / (now - from) * 100))} % времени.${mine ? ` Выделена ветка ${mine}.` : ' Нажмите на имя ветки, чтобы выделить её задания.'}`
-  const strip = $('strip')
-  strip.setAttribute('viewBox', '0 0 1000 34')
-  const shape = (x, width, fill, title) => {
-    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
-    for (const [name, value] of Object.entries({ x, y: 0, width: Math.max(1.5, width), height: 34 })) rect.setAttribute(name, value)
-    rect.style.fill = fill
-    if (title) { const words = document.createElementNS('http://www.w3.org/2000/svg', 'title'); words.textContent = title; rect.append(words) }
-    return rect
+function drawTape (now, past, running, queue, end, open) {
+  const from = now - BACK_MS
+  const to = Math.max(now + AHEAD_MS, end + 2 * 60 * 1000)
+  const at = ms => (Math.min(Math.max(ms, from), to) - from) / (to - from) * 100
+  const wide = $('lane').clientWidth || 550
+  blocks = [
+    ...past.filter(one => one.until > from).map(one => ({ ...one, kind: 'past', id: `turn${one.pid}-${one.since}` })),
+    ...(running ? [{ ...running, kind: 'running', id: `run${running.pid}`, until: now + (running.left ?? 0) * 1000 }] : []),
+    ...queue.map((one, index) => ({ ...one, kind: 'next', id: `wait${one.pid}-${one.asked}`, number: index + 1, since: now + one.starts * 1000, until: now + (one.starts + one.takes) * 1000 }))
+  ]
+  const lane = $('lane')
+  let above = ''
+  let last = null
+  const old = new Map([...lane.children].map(node => [node.dataset.id, node]))
+  for (const one of blocks) {
+    const node = old.get(one.id) ?? lane.appendChild(document.createElement('i'))
+    old.delete(one.id)
+    node.dataset.id = node.id = one.id
+    node.setAttribute('role', 'option')
+    node.className = one.kind + (open && one.kind === 'next' ? ' open' : '')
+    node.ariaLabel = [when(one), one.thread ?? NOBODY, one.job].join(', ')
+    const width = at(one.until) - at(one.since)
+    node.style.left = `${at(one.since)}%`
+    node.style.width = `max(${width}%, 3px)`
+    if (one.kind === 'running') node.style.setProperty('--part', `${(at(now) - at(one.since)) / (width || 1) * 100}%`)
+    // A number that finds no room in its block stands over it, and neighbours of that kind share one label
+    const pixels = width / 100 * wide
+    const fits = pixels > (one.number > 9 ? 20 : 12)
+    node.textContent = one.number && fits ? one.number : ''
+    if (one.number && !fits) {
+      const x = at(one.since) / 100 * wide + pixels / 2
+      if (last && x - last.x < 22) last.to = one.number
+      else { if (last) above += label(last, wide); last = { x, from: one.number, to: one.number } }
+    }
   }
-  strip.replaceChildren(shape(0, 1000, 'var(--track)'), ...all.map(one => {
-    const x = Math.max(0, (one.since - from) / (now - from) * 1000)
-    // A sliver of the ground stands between two jobs that follow each other
-    return shape(x, (one.until - from) / (now - from) * 1000 - x - 1.5, one.owner === mine ? 'var(--busy)' : 'var(--other)', `${one.title}, ${one.owner}: ${clock(one.since)}, ${span((one.until - one.since) / 1000)}`)
-  }))
-  $('from').textContent = `${clock(from)} МСК`
-  $('past').replaceChildren(...past.slice(-8).reverse().map(one => el('li', { className: `row past${one.owner === mine ? ' mine' : ''}` },
-    el('span', { className: 'quiet', textContent: `${clock(one.since)}–${clock(one.until)}` }), job(one), el('span', { className: 'when end quiet', textContent: span((one.until - one.since) / 1000) }))))
+  if (last) above += label(last, wide)
+  for (const node of old.values()) node.remove()
+  $('needle').style.left = `${at(now)}%`
+
+  const step = (to - from) / 60000 > 90 ? 30 : wide < 420 ? 20 : 10
+  const here = at(now)
+  let ticks = `${above}<span class="now" style="left:${here.toFixed(2)}%">сейчас</span>`
+  for (let ms = Math.ceil(from / (step * 60000)) * step * 60000; ms < to; ms += step * 60000) {
+    const x = at(ms)
+    if (x > 4 && x < 96 && Math.abs(x - here) / 100 * wide > 46) ticks += `<span style="left:${x.toFixed(2)}%">${clock(ms)}</span>`
+  }
+  put($('ticks'), ticks)
+  $('tape').hidden = blocks.length === 0
+  say()
 }
 
+const label = ({ x, from, to }, wide) => `<span class="number" style="left:${(x / wide * 100).toFixed(2)}%">${from === to ? from : `${from}–${to}`}</span>`
+// The hours of a job; behind one whose end is unknown only the earliest start is
+const when = one => state.running && state.running.left === null && one.kind !== 'past' ? (one.kind === 'running' ? `с ${clock(one.since)}` : `не раньше ${clock(one.since)}`) : `${clock(one.since)}–${clock(one.until)}`
+
+// The job under the pointer or the arrows, in words
+function say () {
+  const one = blocks.find(block => block.id === picked)
+  $('said').hidden = !one
+  for (const node of $('lane').children) {
+    node.classList.toggle('picked', node.dataset.id === picked)
+    node.ariaSelected = String(node.dataset.id === picked)
+  }
+  if (one) $('tape').setAttribute('aria-activedescendant', picked)
+  else $('tape').removeAttribute('aria-activedescendant')
+  if (!one) { picked = null; return }
+  put($('said'), `<span class="clock">${when(one)}</span>${names(one)}`)
+  const lane = $('lane').getBoundingClientRect()
+  const box = [...$('lane').children].find(node => node.dataset.id === picked).getBoundingClientRect()
+  const middle = (Math.max(box.left, lane.left) + Math.min(box.right, lane.right)) / 2 - lane.left
+  $('said').style.left = `${Math.min(Math.max(0, middle - $('said').offsetWidth / 2), Math.max(0, lane.width - $('said').offsetWidth))}px`
+}
+const pick = id => { picked = id; say() }
+$('lane').addEventListener('pointermove', event => pick(event.target.dataset.id ?? null))
+$('lane').addEventListener('pointerleave', () => pick(null))
+$('tape').addEventListener('blur', () => pick(null))
+$('tape').addEventListener('keydown', event => {
+  if (event.key === 'Escape') pick(null)
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
+  if (!step || !blocks.length) return
+  event.preventDefault()
+  const at = blocks.findIndex(one => one.id === picked)
+  const running = blocks.findIndex(one => one.kind !== 'past')
+  pick(blocks[at < 0 ? (running < 0 ? blocks.length - 1 : running) : Math.min(Math.max(0, at + step), blocks.length - 1)].id)
+})
+addEventListener('resize', () => { if (state) draw() })
+
+let missed = 0
 async function look () {
   try {
-    const answer = await fetch('state')
+    const answer = await fetch('state', { signal: AbortSignal.timeout(25000) })
     if (!answer.ok) throw new Error(await answer.text())
-    state = await answer.json()
-    skew = state.now - Date.now()
+    const next = await answer.json()
+    // The page itself was replaced
+    if (state && next.page !== state.page) { location.reload(); return }
+    state = next
+    missed = 0
     $('lost').hidden = true
+    document.body.className = ''
     draw()
-  } catch {
-    $('lost').hidden = false
-    $('lost').textContent = 'Связь с очередью потеряна, показано последнее известное. Запустите node scripts/queue.mjs ещё раз.'
+  } catch (error) {
+    // The server starts itself again after a change of its script, a look or two
+    if ((missed += error?.name === 'TimeoutError' ? 4 : 1) > 3) {
+      $('lost').hidden = false
+      put($('lost'), `${state ? `Ниже то, что было в ${clock(state.now)}. ` : ''}Страница обновится сама, когда связь вернётся. Если этого не происходит, попросите агента в любом треде запустить страницу очереди.`)
+      put($('head'), document.title = 'Нет связи с очередью')
+      $('why').hidden = true
+      document.body.className = 'stale'
+    }
   }
   setTimeout(look, document.hidden ? 5000 : 1000)
 }
 if (SNAPSHOT) {
+  state = SNAPSHOT
   $('lost').hidden = false
-  $('lost').className = 'quiet'
-  // In the thread it stands on the thread's own ground
-  document.body.style.background = 'none'
-  $('lost').textContent = `Снимок на ${clock(SNAPSHOT.now)} МСК.`
+  put($('lost'), `Снимок на ${clock(SNAPSHOT.now)}, сам он не обновляется.`)
   draw()
 } else look()
 </script>
