@@ -113,7 +113,7 @@ Real black holes:
 - `gw150914.js`: the first gravitational wave heard: 36 and 29 solar masses closing by the real inspiral law
   over the sheet, the camera riding the smaller hole.
 - `ogle_0462.js`: the first lone black hole, drifting across the bulge's star field, found by its lens.
-- `it_wakes.json`: a voiced vertical short, Sagittarius A* asleep and awake, a clip to each picture: a hot spot
+- `it_wakes.json`: a vertical short with subtitles and no sound, Sagittarius A* asleep and awake, a clip to each picture: a hot spot
   circling in the traced disc (one narrow arm of a flow, turned by `flowArmTurn`), a flash crossing the Galaxy as a
   ring flow, X-rays as a column of the field that ends on the `planet`, a light echo, a cone of radiation (an outflow
   on two arms in a polar plane) lighting an arc of the Magellanic Stream, two bubbles the field is gathered into and

@@ -10,10 +10,13 @@
       "agent": "Claude Code",
       "at": "2026-12-25",
       "did": "wrote the film after the beats of a YouTube short, its lines retold, spoken by a drawn narrator"
+    },
+    {
+      "model": "claude-opus-5-6",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-26",
+      "did": "took out all its sound, by the operator's word: it is a silent film with subtitles"
     }
   ],
-  "audio": {
-    "it_wakes.json": "audio/it_wakes.m4a"
-  },
   "still": 44.6
 }
