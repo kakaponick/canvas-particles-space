@@ -1220,13 +1220,13 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: nature's: 0, none; 1 500, the fastest pulsars known, which leave their old remnant behind
     supernovaKick: curved(spoken(spec('Birth Kick', 0, 1500, 10, plain(0), 'km/s the core is thrown out at', { default: 100, gate: ['supernova', 'blast'] }), 'Birth Kick'), 2),
     // Ends: 0, none; 1 048, as many as the lace's maps hold (1 024 by 1 024): memory and frame time stop it
-    supernovaKnots: curved(spoken(spec('Knots', 0, 1048, 1, plain(0), 'Thousands of tufts in the ejecta', { default: 1000, gate: ['supernova', 'blast'] }), 'Knot Count'), 2),
+    supernovaKnots: curved(spoken(spec('Knots', 0, 1048, 1, plain(0), 'Thousands of needles in the ejecta', { default: 1000, gate: ['supernova', 'blast'] }), 'Knot Count'), 2),
     // Ends: 0, none; 10, the crests burnt to white
     supernovaKnotLight: curved(spoken(spec('Knot Light', 0, 10, 0.01, times(2), 'Brightness of the ejecta\'s lace', { default: 1, gate: ['supernova', 'blast'] }), 'Knot Brightness'), 2),
-    // Ends: 0.0002, where the picture stops: a grain is under a pixel and drawn as one; 0.02, blots no grain is told in
+    // Ends: 0.0002, where the picture stops: a needle is under a pixel and drawn as one; 0.02, blots no needle is told in
     supernovaKnotSize: curved(spoken(spec('Knot Size', 0.0002, 0.02, 0.0001, plain(4), 'Of the shock\'s radius', { default: 0.0009, gate: ['supernova', 'blast', 'supernovaKnots'] }), 'Knot Size'), 2),
-    // Ends: 0, bare crests; 12, flames as long as the shell is wide, which hide it
-    supernovaHairs: curved(spoken(spec('Hairs', 0, 12, 0.1, times(1), 'How far flames stand off the lace', { default: 0.8, gate: ['supernova', 'blast', 'supernovaKnots'] }), 'Knot Hairs'), 2),
+    // Ends: 0, points; 12, needles as long as the shell is wide, which hide it
+    supernovaHairs: curved(spoken(spec('Hairs', 0, 12, 0.1, times(1), 'How long the lace\'s needles are', { default: 0.8, gate: ['supernova', 'blast', 'supernovaKnots'] }), 'Knot Hairs'), 2),
     // Ends: 0, a smooth ball; 1.5, fingers a fifth of the ball's radius long
     supernovaLumps: spoken(spec('Lumps', 0, 1.5, 0.01, times(2), 'Higher: a more ragged fireball', { default: 0.5, gate: ['supernova', 'blast'] }), 'Ejecta Lumps'),
     // Ends: 0, none; 4, a fog white where it is thickest

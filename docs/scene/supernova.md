@@ -52,25 +52,27 @@ middle, which the composite reads through the holes' lens, and what lies before 
 
 - **The star's face and the march** (`supernovaMarchFragment`): the fireball as opaque gas whose surface is found
   within a step, the glow and a pulsar's wind, 48 steps, 24 once only a pulsar's wind is left.
-- **The haze between the shocks** (`hazeAlong`, each side of the middle by itself) has two scales: a step takes the
-  turbulence averaged over itself, and the streaks finer than a step are laid over the sum off one bowl near where it
-  is thickest (`hazeStreaks`), a bowl, since a shell's own rim crowds them into a circle. `hazeTint` multiplies its
-  colour, the setting's or the filter's, by patches a third of the shell wide: a greyish one goes from dust-brown to
-  lilac. The wind's bubble takes the colour plain.
+- **Every part is a body**: what a place holds is told by the place, in the shell's own axes, never by the pixel or the
+  ray, so the layers turn as one when the camera goes round. A pattern laid along the line of sight (streaks read off a
+  bowl before the eye, a hue read at the ray's nearest point) looks right on a still and slides over the lace at every
+  turn. A change to a layer is judged on a film that turns the camera, its frames a few degrees apart side by side.
+- **The haze between the shocks** (`supernova_haze.ts`) is a volume laid once a seed, how much gas shines at each place
+  and whose hue it has, marched at `THREAD_SHARE` of the picture's size into the old threads' two layers. What a
+  photograph shows of it is sheets, a bright wisp where the eye looks along one, round hollows that stay dark. Its hue
+  goes from dust-brown to the haze's own colour paled; the wind's bubble takes the colour plain.
 - **An old remnant's threads** are a pass of their own (`supernova_threads.ts`), below.
-- **The knots, drawn as lace** (`supernova_knots.ts`): crests, where the walls of the bubbles in the ejecta cut the
-  thin shell the reverse shock has just met. A texel is a tuft (a stretch of a crest with the flames that stand across
-  it), a grain of a wisp between crests, a grain of a sheaf a lopsided blast threw out (`supernovaLopsided` over 0.55,
-  in full at 1), or a bead of the old ring.
-- **A row of tufts is one ribbon**: `STRETCHES` neighbours take light, height, lean and crinkle from their place on
-  the crest, so two agree at the edge they share, and the row thins out at both ends. Strokes that share nothing read
-  as confetti, a row with no crinkle as combed hair.
-- **What stands in a ribbon** is drawn in the fragment (`film`): threads told in stretches of the crest; lip, beads
-  and clumps in six-hundredths of the shock's radius, a pixel at least (`v_fine`). Pictures show the same gas only
-  where that radius is over 600 pixels. The Supernova Remnant preset's is some 510 at 1080 lines: judge its lace at
-  the size it will be rendered.
-- **The ejecta lie thick about a plane** (`POLE`), as Cassiopeia A's do: from near its poles, where the preset looks
-  from, the lace is a ring round a dark middle; an even sphere's reads as a cap of shards.
+- **The knots, drawn as lace** (`supernova_knots.ts`): a texel is a needle the shock drew out along the radius, a stretch
+  of a thread that runs along a crest, a blot of mist, a needle of a sheaf a lopsided blast threw out
+  (`supernovaLopsided` over 0.55, in full at 1), or a bead of the old ring. Crests are where the walls of the bubbles in
+  the ejecta cut the shell the reverse shock has just met.
+- **What is lit is a thin shell**: a needle fades within a tenth or two of the remnant's age, as Cassiopeia A's knots do,
+  and its colours stand in order across the shell: the shock's own light at the inner edge, oxygen's, then sulphur's at
+  the tips. Needles that shine longer fill a wide even belt.
+- **The widest walls are one wall**, along the plane the ejecta lie about (`POLE`, `LEVEL`) and bent by its noise: from
+  near its poles, where the preset looks from, a thin torn ring round a dark middle. The two finer kinds are the arcs
+  within it.
+- **A needle alone reads as confetti**: its light falls off where few stand (`beside`) and gathers in tufts with dark
+  between.
 - **A pulsar's wind** (`supernovaWind`; `flownTo`, "deep") sweeps the gas it has overtaken into a shell round its
   bubble, where a wall that leaned with the speed folds onto one thread. Flames hang inward, but those in the shell's
   outer skin blow outward, longer; gas neither a shock nor the wind has met has none.
@@ -103,9 +105,13 @@ and by eye, the Supernova Remnant preset beside Webb's Cassiopeia A and the Crab
 `knobs/supernova.md` beside Hubble's; by eye alone, Blast Clock 6.4 with Old Ring 1 (SN 1987A).
 
 Gated: with `dustVolume` 0, `supernova` 0 or no star and no blast draws no pass and lays no map. The first of the two to
-draw, the star or the dust, makes the programs of both and the star's maps; the dust's volumes wait for the first frame that
-draws it; a film's render starts the programs whatever its
-settings (`startLarge`).
+draw, the star or the dust, hands the driver the programs of both; the haze's volume, the old shock's waves and the
+dust's volumes wait for the first frame that draws them (`PARTS`, `supernova_pass.ts`); a film's render starts the
+programs whatever its settings (`startLarge`).
+
+**On the page a blast comes in one frame**, its gas, its haze and its sky together: the page shows it once the driver has
+the programs that frame draws (`supernovaReady`) and the composite's variant for it, which is started with them
+(`supernovaDue` in `particle_renderer.ts`). A part a later moment of the clock turns on is left out until it is ready.
 
 ## An old shock is ribbons, and a net of cooled gas behind them
 

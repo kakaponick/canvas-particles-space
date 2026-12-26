@@ -255,18 +255,18 @@ The star: RTX by its clock. The composite's variants that read the layers take w
 (`docs/composite_cost.md`).
 
 ```
-node scripts/bench.mjs passes dist --rate 60 --seconds 1 --readback 8 --readback-passes "composite,supernova march,supernova knots,supernova threads,supernova threads laid" --set '{"fieldEnabled":false,"supernova":1,"starRadiusStart":0.004,"supernovaSize":0.4,"blast":10.3}' --set '{"fieldEnabled":false,"supernova":1,"starRadiusStart":0.004,"supernovaSize":0.4,"blast":13.6}'
+node scripts/bench.mjs passes dist --rate 60 --seconds 1 --readback 8 --readback-passes "composite,supernova march,supernova haze,supernova knots,supernova threads,supernova threads laid" --set '{"fieldEnabled":false,"supernova":1,"starRadiusStart":0.004,"supernovaSize":0.4,"blast":10.3}' --set '{"fieldEnabled":false,"supernova":1,"starRadiusStart":0.004,"supernovaSize":0.4,"blast":13.6}'
 node scripts/bench.mjs passes dist --rate 60 --seconds 2 --readback 8 --readback-passes "supernova dust,composite" --set '{"fieldEnabled":false,"dustVolume":1,"echoPower":2.4,"echoPowerDecay":30,"echoDecay":0.4,"lightCrossTime":18,"dustThreshold":0.6,"dustEdge":0.16,"blast":2,"dustShell":0.8}'
 ```
 
-| **Now**, µs a frame | The march | The knots | The old shock's threads | The dust |
+| **Now**, µs a frame | The march, and + the haze | The knots | The old shock's threads | The dust |
 |---|---|---|---|---|
 | The star: `starRadiusStart` 0.24, no `blast` | 70 | | | |
 | The fireball: `blast` 0.8, `starRadiusStart` 0.1, `supernovaSize` 0.7 | 1 204 | 664 | | |
 | The nebula: `blast` 3, `starRadiusStart` 0.1, `supernovaSize` 0.6 | 1 191 | 704 | | |
-| 400 years: `blast` 10.3 | 2 135 | 1 360 | | |
-| The Supernova Remnant preset, its long lens | 1 923 | 1 899 | | |
-| A pulsar's wind: `blast` 9.2, `supernovaWind` 2, `supernovaWindSize` 0.88 | 2 374 | 3 323 | | |
+| 400 years: `blast` 10.3 (RTX A4000) | 51 + 845 | 821 | | |
+| The Supernova Remnant preset, its long lens (RTX A4000) | 62 + 804 | 845 | | |
+| A pulsar's wind: `blast` 9.2, `supernovaWind` 2, `supernovaWindSize` 0.88 (RTX A4000) | 605 + 862 | 932 | | |
 | The old remnant: `blast` 13.6 | 32 | 754 | 5 611 | |
 | The Veil Nebula preset, its long lens | 17 | | 8 836 | |
 | The flash on the dust: `dustShell` 0.4 | | | | 2 666 |
@@ -280,11 +280,11 @@ node scripts/bench.mjs passes dist --rate 60 --seconds 2 --readback 8 --readback
 - **An old shock's threads** (both passes together, the second lays them over, some 60) march at `THREAD_SHARE` of the
   width and height: some 80 steps a pixel in the preset's close-up, 20 of them with light, and those make most of
   it, by the turbulence they read at scattered places. At the picture's full size they take 1.8 times as long.
-- **The haze** of a young remnant: 28 steps each side of the middle, two lookups a step, five a side for its streaks and
-  one a pixel for its hue.
+- **The haze** of a young remnant: a step every 0.018 of the shock's radius, one lookup each, at `THREAD_SHARE` of the
+  width and height. Its volume is laid once a seed.
 - **The knots** are a million quads from the breakout on, those too faint or behind the opaque gas sent off the frame;
-  the star before it draws none. What is lit costs by the pixels of its flames, eleven noises computed in each,
-  no texture read: a wind, which lights every tuft at once, is the dearest.
+  the star before it draws none. What is lit costs by the pixels of its needles, no texture read and no noise: a wind,
+  which lights every needle at once, is the dearest.
 - **The dust's steps**, 96: 24 through the dust the flash has left, 56 through the layer it lights, 16 through the dark
   past it, each three texels (the cloud, its shade, the finest folds). A place outside
   the shell costs one, a hollow two while Dust Haze is above 0, so a shell with wide hollows is cheaper; a lit place one

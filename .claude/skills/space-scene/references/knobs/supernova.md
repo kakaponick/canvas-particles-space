@@ -62,8 +62,10 @@ echo.
   false (the lens of a star drawn this large lays arcs round the ball). It comes out from `blast` 2.25 to 2.45: give that a
   third of a second of film or more. With the hole off the frame's middle the ball is seen shifted from its own centre: take
   a long lens, `cameraZoom` 4 with `blackHoleSize`, `starRadiusStart`, `starRadiusGrowth` and `supernovaSize` each a fourth.
-- A remnant as a photograph shows it: start from the `Supernova Remnant` preset, whose long lens (`supernovaSize` 0.1 at
-  `cameraZoom` 4) keeps its near side from streaming at the camera, as it does at 0.4 and `cameraZoom` 1.
+- A remnant as a photograph shows it: start from the `Supernova Remnant` preset, whose lens (`supernovaSize` 0.2 at
+  `cameraZoom` 2) keeps its near side from streaming at the camera, as it does at 0.4 and `cameraZoom` 1. A longer one
+  (0.1 at 4) flattens it, and the stars run across it twice as fast when the camera turns. `supernovaSeed` lays its arcs
+  and clouds: draw seeds as stills and pick by eye.
 - The Crab: that preset with `supernovaFilter` 0, `supernovaHaze` 0, `supernovaKnotLight` 1.4, `supernovaSeed` 8,
   `blast` 9.2, `supernovaWind` 2.6, `supernovaWindSize` 0.88, `supernovaLopsided` 0.7, `cameraYaw` 80 (off the ejecta's
   pole), `supernovaHydrogenColor` #e0522c, `supernovaOxygenColor` #4fd8a0, `supernovaSulphurColor` #9ccc5c and

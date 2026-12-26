@@ -40,7 +40,7 @@ const LAWS = {
     'particle_simulation.ts', 'newborn_fall.ts', 'newborn_swirl.ts', 'orbit_age.ts', 'flows.ts', 'blast.ts'
   ],
   'a supernova drawn as it is: the blast\'s numbers from the star to the old remnant, the maps and passes that draw it, the shell of dust its flash lights, its part of the composite; built (gl_program.ts) and sent (gl_uniforms.ts) from the ground': [
-    'supernova.ts', 'supernova_glsl.ts', 'supernova_knots.ts', 'supernova_threads.ts', 'supernova_pass.ts', 'blast_dust.ts', 'composite_supernova.ts'
+    'supernova.ts', 'supernova_glsl.ts', 'supernova_knots.ts', 'supernova_threads.ts', 'supernova_haze.ts', 'supernova_pass.ts', 'blast_dust.ts', 'composite_supernova.ts'
   ],
   'a neighbour star that feeds the body at the hole\'s place: the pair\'s numbers, the pass that draws the star, its stream and its disc': [
     'donor.ts', 'donor_glsl.ts', 'donor_pass.ts'

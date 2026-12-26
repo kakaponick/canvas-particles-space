@@ -1,22 +1,21 @@
-// The strokes of a supernova's ejecta: the lace a remnant is seen by (Cassiopeia A's, the Crab's), a million stretches of
-// thin gas laid once in the speeds they left with and drawn each frame where those have brought them.
+// The strokes of a supernova's ejecta: the lace a remnant is seen by (Cassiopeia A's, the Crab's), a million short needles
+// and threads of thin gas laid once in the speeds they left with and drawn each frame where those have brought them.
 //
 // - Where they lie is what the blast's own instabilities leave. Nickel's heat blows bubbles in the ejecta, whose walls
-//   run out along the radius: where the reverse shock's thin shell cuts them, crests are lit that turn and join (the zero
-//   sets of noise on the sphere of directions, which each is brought to by Newton's steps).
-// - Rayleigh and Taylor's fingers stand across a crest and run together into a film combed outward along the radius, its
-//   inner edge sharp and its outer one torn. A texel is a tuft, a stretch of the crest with its film, STRETCHES side by
-//   side: two neighbours share an edge, its light and its height, so a chain is one ribbon. What stands in it, threads
-//   that join and part and clumps from few and large to many and small, is drawn in the fragment.
-// - Between the crests hang wisps, chains of WISP grains, two from one root. A few clusters fly ahead of the rest, thrown
-//   out in sheaves on two sides.
+//   run out along the radius: the reverse shock's thin shell cuts them, and what it has just met is lit along crests that
+//   turn and join (the zero sets of noise on the sphere of directions, which each stroke is brought to by Newton's steps).
+// - A needle is a clump the shock has drawn out along the radius, its foot toward the middle: a few hundredths of the
+//   radius long at most, straight, leaning with its neighbours. So many stand on a wall that they read as its fringe.
+// - A thread is STRETCHES strokes end to end along a crest, curling as it goes. Mist is the gas struck this moment, too thin
+//   to clump, a soft blot. A few clusters fly ahead of the rest, thrown out in sheaves on two sides.
 // - They lie thick about a plane, few toward its poles.
 // - What each is made of follows the star's layers, oxygen without, sulphur's group within, mixed by the plumes that
 //   overturned them.
-// - A stroke is dark till the reverse shock reaches it, flares in oxygen's light and cools into sulphur's and
-//   hydrogen's, slowed as the shocked gas is, the denser the less.
+// - A stroke is dark till the reverse shock reaches it, flares in the shock's own light, shines in oxygen's and cools
+//   through sulphur's to nothing within a tenth or two of the remnant's age, so the lit gas is a thin shell and its colours
+//   stand in order across it: the shock's inside, sulphur's at the tips.
 // - A pulsar's wind sweeps the gas it has overtaken into a shell round its bubble, the Crab's cage: light gas pushes
-//   heavy, so the flames hang inward, and the wind's light tears it by layers, oxygen's side to the pulsar, hydrogen's away.
+//   heavy, so the needles hang inward, and the wind's light tears it by layers, oxygen's side to the pulsar, hydrogen's away.
 //
 // supernova_pass.ts lays and draws them; supernova.ts gives the shocks.
 
@@ -29,17 +28,19 @@ export const KNOTS_SIDE = 1024
 export const KNOTS_MOST = KNOTS_SIDE * KNOTS_SIDE
 /** The maps a stroke is read from, a layer each */
 export const KNOTS_MAPS = 3
-// The stretches of one thread, texels side by side
+// The strokes of one thread, texels side by side
 const STRETCHES = 16
-// The grains of one wisp
-const WISP = 4
 // The walls' noise, cells to a radian: wide loops, narrower ones, a finer web between; and how it drifts with the speed
-const WALLS = [1.7, 3.3, 6.4]
+const WALLS = [1.3, 2.2, 4.8]
+// How far the widest walls keep to the plane the ejecta lie about: they are one wall along it, bent by its noise
+const LEVEL = 1.5
 const DRIFT = 'vec3(0.9, -0.7, 0.8)'
 
 // Lays the strokes, a texel each: the speed its first end left with (the ejecta's edge 1; for a knot of the old ring its
 // place in it) and its light; what it is made of (-1 oxygen, 1 sulphur's group), its hydrogen, how dense it is (under 0 a
-// knot of the ring) and a chance, over it which walls it hangs on (0, 1, 2: WALLS); the speed its other end left with, and how high its flames stand, under 0 (0, a grain).
+// knot of the ring) and a chance, over it which walls it hangs on (0, 1, 2: WALLS); the speed a thread's other end left
+// with, or the way a needle leans off its neighbours', and what it is: under 0 a needle, how long; 0 a stretch of a thread;
+// over 0 mist, how wide.
 // A map a draw, "u_slice" the one: several targets at once would be compiled again at the first draw (startProgram)
 export const supernovaKnotsFragment = `#version 300 es
   precision highp float;
@@ -64,23 +65,17 @@ ${SUPERNOVA_NOISE_GLSL}
   const vec3 POLE = vec3(0.3012, -0.2410, 0.9226);
   vec3 anyThrown (vec2 u) {
     vec3 way = anyWay(u);
-    float z = dot(way, POLE), to = z * (0.35 + 0.65 * abs(z));
+    float z = dot(way, POLE), to = z * (0.24 + 0.76 * z * z);
     return normalize(way - z * POLE) * sqrt(max(1.0 - to * to, 0.0)) + to * POLE;
   }
   // Noise on the sphere of directions, crumpled by finer noise and drifting with the speed, so a wall leans a little off
   // the radius: its value and its slope along the sphere
-  vec4 wallAt (vec3 way, float x, float size, uint salt) {
+  vec4 wallAt (vec3 way, float x, float size, float level, uint salt) {
     vec3 q = way * size + x * ${DRIFT};
     vec4 n = noised(q, 0, salt) + vec4(0.34, vec3(0.34 * 2.3)) * noised(q * 2.3 + 1.7, 0, salt + 1u) + vec4(0.13, vec3(0.13 * 5.3)) * noised(q * 5.3 + 4.9, 0, salt + 2u);
+    n += vec4(level * dot(way, POLE), level / size * POLE);
     return vec4(n.x, n.yzw - way * dot(n.yzw, way));
   }
-  // Brings a direction to the wall where that noise is "level", "share" of the way a step
-  void gather (inout vec3 way, float x, float size, float level, float share, uint salt) {
-    vec4 n = wallAt(way, x, size, salt);
-    vec3 move = (n.x - level) * n.yzw / (dot(n.yzw, n.yzw) + 0.08);
-    way = normalize(way - share * move * min(1.0, 0.35 / max(length(move), 1e-4)) / size);
-  }
-
   void lay (out vec4 place, out vec4 made, out vec4 ends) {
     uint index = uint(gl_FragCoord.x) + uint(gl_FragCoord.y) * ${KNOTS_SIDE}u;
     uint salt = uint(u_salt) + 211u;
@@ -105,91 +100,74 @@ ${SUPERNOVA_NOISE_GLSL}
       ends = vec4(place.xyz, 0.0);
       return;
     }
-    bool crest = whose.x < 0.90;
-    bool loose = whose.x > 0.965;
-    // Two wisps share a root; a chain along a crest has one of its own
-    vec4 w1 = chance(uvec4(index / ${WISP}u, salt, 2u, 7u));
-    uint root = crest ? chain : 8000000u + index / ${2 * WISP}u, wisp = index / ${WISP}u, grain = index % ${WISP}u;
+    bool thread = whose.x < 0.34;
+    bool mist = whose.x > 0.925 && whose.x < 0.975;
+    bool loose = whose.x >= 0.975;
+    // A thread's stretches share a root; a needle has one of its own
+    uint root = thread ? chain : 8000000u + index;
     vec4 r0 = chance(uvec4(root, salt, 5u, 0u));
     vec4 r1 = chance(uvec4(root, salt, 6u, 0u));
     vec4 r2 = chance(uvec4(root, salt, 8u, 0u));
-    // The speed it left with: most in the shell between the core and the envelope
-    float x = r0.w < 0.92 ? 0.36 + 0.54 * r1.x : 0.36 * pow(r1.x, 0.5);
+    float x = 0.24 + 0.68 * r1.x;
     vec3 way = anyThrown(r0.yz);
-    // Finer toward the outside
-    float finer = r1.y + 0.35 * (x - 0.6);
-    int kind = finer < 0.50 ? 0 : (finer < 0.80 ? 1 : 2);
+    int kind = r1.y < 0.46 ? 0 : (r1.y < 0.84 ? 1 : 2);
     float size = float[3](${WALLS.join(', ')})[kind];
+    float level = kind == 0 ? ${LEVEL.toFixed(1)} : 0.0;
     uint wall = salt + 11u + 10u * uint(size);
-    vec3 from, to;
-    float first, last;
     float ahead = 1.0;
-    // How ragged the crest is here: a sharp lip in places, a wide comb in others
-    float ragged = 0.15 + 1.5 * smoothstep(-0.05, 0.42, noised(way * 2.3 + 4.1, 0, salt + 41u).x);
     if (loose) {
       // A sheaf thrown out: seven of them, most on two sides
-      float which = floor(r1.z * 7.0);
-      vec4 s = chance(uvec4(uint(which), salt, 10u, 0u));
-      vec3 side = normalize(vec3(which < 4.0 ? 0.86 : -0.80, which < 4.0 ? -0.38 : 0.42, 0.1) + 0.75 * (s.xyz - 0.5));
+      vec4 s = chance(uvec4(uint(r1.z * 7.0), salt, 10u, 0u));
+      vec3 side = normalize(vec3(r1.z < 0.57 ? 0.86 : -0.80, r1.z < 0.57 ? -0.38 : 0.42, 0.1) + 0.75 * (s.xyz - 0.5));
       vec3 off = spread(r2);
-      way = normalize(side + (0.024 + 0.045 * s.w * s.w) * off + 0.06 * off.x * normalize(cross(side, s.zxy - 0.5)));
+      way = normalize(side + (0.05 + 0.06 * s.w) * off + 0.10 * off.x * normalize(cross(side, s.zxy - 0.5)));
       x = 0.86;
       ahead = 0.90 + 0.12 * s.w + 0.24 * r1.w * r1.w;
-    } else {
-      for (int i = 0; i < 5; i++) gather(way, x, size, 0.0, 0.9, wall);
-      way = normalize(way + (crest ? 0.0045 : 0.0090) * ragged * spread(r2));
     }
-    float light;
-    if (crest) {
-      // Along the crest from where the chain starts, a grain a step
-      float level = wallAt(way, x, size, wall).x;
-      float run = (0.0040 + 0.0045 * r1.z) * (r1.w < 0.5 ? 1.0 : -1.0);
-      for (uint i = 0u; i <= k; i++) {
+    // How ragged the crest is here: a sharp line in places, a wide fringe in others
+    float ragged = smoothstep(-0.30, 0.40, noised(way * 2.3 + 4.1, 0, salt + 41u).x);
+    // To the wall, then along its crest from where the thread starts
+    int steps = loose ? 0 : (thread ? 5 + int(k) + 1 : 5);
+    float run = 0.0042 * (0.6 + r2.w) * (r1.w < 0.5 ? 1.0 : -1.0);
+    vec3 from = way;
+    for (int i = 0; i < steps; i++) {
+      vec4 n = wallAt(way, x, size, level, wall);
+      if (i < 5) {
+        // Newton's step to where the noise is 0
+        vec3 move = n.x * n.yzw / (dot(n.yzw, n.yzw) + 0.08);
+        way = normalize(way - 0.9 * move * min(1.0, 0.35 / max(length(move), 1e-4)) / size);
+        if (i == 4) way = normalize(way + (thread ? 0.004 + 0.010 * ragged : 0.003 + (kind == 0 ? 0.024 : 0.007) * ragged * ragged) * spread(thread ? r2 : u2));
         from = way;
-        vec3 on = cross(way, normalize(wallAt(way, x, size, wall).yzw + 1e-4)) + 0.30 * cross(way, noised(way * 23.0 + 2.3, 0, salt + 19u).yzw);
-        way = normalize(way + run * normalize(on));
-        if (i % 3u == 2u) gather(way, x, size, level, 0.6, wall);
+      } else {
+        from = way;
+        vec3 curl = noised(way * 30.0 + 1.5 * whose.yzw, 0, salt + 19u).yzw;
+        way = normalize(way + run * normalize(cross(way, normalize(n.yzw + 1e-4)) + 0.9 * cross(way, curl)));
       }
-      to = way;
-      first = x * (1.0 + 0.060 * noised(from * 6.0 + 2.0 * whose.yzw, 0, salt + 43u).x + 0.022 * noised(from * 27.0, 0, salt + 47u).x);
-      last = x * (1.0 + 0.060 * noised(to * 6.0 + 2.0 * whose.yzw, 0, salt + 43u).x + 0.022 * noised(to * 27.0, 0, salt + 47u).x);
-      from *= first;
-      to *= last;
-      // Crinkled down to a few thousandths of the shell, both ends by one noise, so a chain stays whole
-      from += x * (0.0070 * noised(from * 48.0 + 3.0 * whose.yzw, 0, salt + 93u).yzw + 0.0042 * noised(from * 120.0 + 5.0 * whose.yzw, 0, salt + 95u).yzw);
-      to += x * (0.0070 * noised(to * 48.0 + 3.0 * whose.yzw, 0, salt + 93u).yzw + 0.0042 * noised(to * 120.0 + 5.0 * whose.yzw, 0, salt + 95u).yzw);
-      light = 0.75;
-    } else {
-      // Off the crest: outward, leaning with its neighbours and bent as it goes, each of the two its own way
-      vec4 w0 = chance(uvec4(wisp, salt, 9u, 5u));
-      float run = loose ? 0.0030 + 0.0070 * w0.x * w0.x : (0.0014 + 0.0034 * w0.x * w0.x) * (0.55 + 0.45 * ragged);
-      vec3 lean = 1.2 * noised(way * 9.0 + 1.7, 0, salt + 37u).yzw + (loose ? 0.16 : 0.4) * (w0.yzw * 2.0 - 1.0);
-      vec3 heading = normalize((loose ? 2.4 : 1.6) * way + 0.6 * lean);
-      to = way * x;
-      for (uint i = 0u; i <= grain; i++) {
-        from = to;
-        heading = normalize(heading + (loose ? 0.42 : 0.40) * noised(to * (loose ? 26.0 : 45.0) + 2.0 * w0.xyz * (loose ? 0.05 : 1.0), 0, salt + 53u).yzw);
-        to = from + run * heading;
-      }
-      // It thins out toward its tip
-      light = 1.0 - 0.21 * float(grain);
     }
-    x = length(from);
-    vec3 here = normalize(from);
+    vec3 here = from;
     // How much there is along here: arcs that shine and arcs that are bare
     float off = dot(here, POLE);
-    float arcs = 0.16 - 0.36 * smoothstep(0.10, 0.70, off * off) + 1.05 * noised(here * 0.95 + 3.3 + 0.3 * x, 0, salt + 59u).x + 0.50 * noised(here * 2.9, 0, salt + 61u).x + 0.34 * noised(here * 9.0, 0, salt + 67u).x + 0.18 * noised(here * 27.0, 0, salt + 69u).x;
-    // Along a crest the light runs on, broken and gathered at every size: neighbours read one noise. A wisp is bright or
-    // faint by itself
-    light *= loose ? 0.030 * smoothstep(0.02, 0.30, noised(here * 13.0 + 6.1, 0, salt + 89u).x) : 0.16 * exp(8.6 * arcs);
-    light *= crest ? 1.9 * exp(6.0 * noised(here * 42.0 + 2.0 * whose.yzw, 0, salt + 91u).x + 0.5 * (whose.y - 0.5)) :
-      (loose ? (r2.w < 0.55 ? 0.0 : 1.7 * exp(0.9 * spread(r1).z)) : 0.7 * exp(0.9 * spread(w1).z) * (w1.w < 0.24 ? 0.0 : 1.0));
+    float arcs = (kind == 0 ? 0.19 : 0.16) - 0.30 * smoothstep(0.15, 0.80, off * off) + 1.15 * noised(here * 1.1 + 3.3 + 0.3 * x, 0, salt + 59u).x + 0.65 * noised(here * 2.9, 0, salt + 61u).x + 0.42 * noised(here * 8.0 + 2.0 * x, 0, salt + 67u).x + 0.30 * noised(here * 25.0 + 6.0 * x, 0, salt + 69u).x;
+    // Few stand alone, threads least of all: a lone stroke reads as confetti
+    float beside = smoothstep(thread ? 0.18 : -0.04, thread ? 0.46 : 0.30, arcs);
+    // The rest gather in tufts with dark between
+    arcs += 0.34 * noised(here * 58.0 + 5.0 * x, 0, salt + 75u).x + 0.30 * noised(here * 19.0 + 9.0 * x, 0, salt + 76u).x;
+    float light = 0.22 * beside * exp(7.4 * min(arcs, 0.24));
+    light *= exp((thread ? 0.5 : 0.95) * spread(thread ? r2 : u3).z);
+    if (mist) light = min(light, 1.2);
+    // A sheaf is wisps, where a noise is near 0
+    float wisp = noised(here * 9.0 + 6.1, 0, salt + 89u).x + 0.45 * noised(here * 27.0, 0, salt + 90u).x;
+    if (loose) light = 0.26 * exp(-wisp * wisp * 900.0) * smoothstep(-0.05, 0.35, noised(here * 5.0 + 2.2, 0, salt + 88u).x) * exp(0.9 * spread(u3).z);
+    // A thread thins out at both its ends
+    if (thread) light *= 0.8 * exp(3.0 * noised(here * 75.0, 0, salt + 77u).x) * smoothstep(-0.5, 4.0, float(k)) * smoothstep(${STRETCHES}.5, ${STRETCHES - 4}.0, float(k) + 1.0);
     // Oxygen without, sulphur's group within, a plume at a time, and a little of its own
-    float layer = 4.0 * (0.66 - x) + 7.0 * noised(here * 1.7 + 9.1, 0, salt + 71u).x + 3.0 * noised(here * 7.0, 0, salt + 73u).x + 0.9 * (r2.w - 0.5);
-    place = vec4(from * ahead, min(light, crest ? 14.0 : 3.0));
-    made = vec4(clamp(layer, -1.0, 1.0), loose ? 1.0 : 0.7 * smoothstep(0.40, 0.66, noised(here * 3.1 + 5.5, 0, salt + 79u).x), loose ? 0.9 : 0.4 * r2.z * r2.z, min(crest ? whose.y : w1.x, 0.9999) + float(kind));
-    // How high the flames stand here, under 0; 0, a grain
-    ends = vec4(to * ahead, crest ? -(0.007 + 0.034 * smoothstep(-0.25, 0.45, noised(here * 3.7 + 7.7, 0, salt + 83u).x)) * (0.45 + 0.9 * whose.z) : 0.0);
+    float layer = 3.0 * (0.60 - x) + 7.0 * noised(here * 1.7 + 9.1, 0, salt + 71u).x + 2.6 * noised(here * 7.0, 0, salt + 73u).x + 0.9 * (r2.y - 0.5);
+    float wobble = thread ? 1.0 + 0.05 * noised(here * 6.0 + 2.0 * whose.yzw, 0, salt + 43u).x : 1.0;
+    float wobbleTo = thread ? 1.0 + 0.05 * noised(way * 6.0 + 2.0 * whose.yzw, 0, salt + 43u).x : 1.0;
+    place = vec4(from * (x * ahead * wobble), min(light, 14.0));
+    made = vec4(clamp(layer, -1.0, 1.0), loose ? 1.0 : 0.7 * smoothstep(0.44, 0.70, noised(here * 3.1 + 5.5, 0, salt + 79u).x), loose ? 0.9 : 0.4 * u1.z * u1.z, min(thread ? whose.y : u1.x, 0.9999) + float(kind));
+    ends = thread ? vec4(way * (x * ahead * wobbleTo), 0.0) :
+      vec4(2.0 * u0.xyz - 1.0, mist ? 0.018 + 0.026 * u1.y : -(0.006 + 0.024 * u1.y * u1.y * u1.y) * (0.75 + 0.7 * ragged));
   }
   void main () {
     vec4 place, made, ends;
@@ -218,16 +196,12 @@ ${declareRows(SUPERNOVA_ROWS)}
   uniform vec4 u_snRing;
   uniform vec2 u_snTarget;
   out vec2 v_at;
-  // Its light and what a part of its flames shine in beside; half its length and its width, or under 0 the flames in a
-  // tuft; its chance; the side of the middle it is on
+  // Its light at its tip and at its foot; half its length and its width, pixels; what it is: 0 a stretch of a thread, 1 a
+  // needle, 2 mist; the side of the middle it is on
   flat out vec3 v_light;
-  flat out vec3 v_beside;
+  flat out vec3 v_foot;
   flat out vec2 v_half;
-  // In a tuft, how bright it is here, and the pixels of a six-hundredth of the shock's radius, at least one: what its film
-  // is told in, the same at every size of the picture past that
-  out float v_bright;
-  flat out float v_fine;
-  flat out float v_chance;
+  flat out float v_what;
   flat out float v_near;
 ${SUPERNOVA_SHAPE_GLSL}
 ${SUPERNOVA_UNPARTED_GLSL}
@@ -280,14 +254,14 @@ ${SUPERNOVA_UNPARTED_GLSL}
     return along * (r * shapeOf(along));
   }
 
-  // Through the outer skin of the shell a wind sweeps up, 0 to 1: what lies there blows out, a long thin fluff. "own", its
-  // chain's chance
+  // Through the outer skin of the shell a wind sweeps up, 0 to 1: what lies there blows out, a long thin fluff. "own", a
+  // chance
   float skinOf (float deep, float own) {
     float skin = 0.62 + 0.3 * own;
     return deep < 1.0 ? smoothstep(skin - 0.05, skin + 0.05, deep) : 0.0;
   }
-  // How a tuft's flames stand, over their laid height: the shock combs them outward, the wind inward and through the skin
-  // outward; gas neither has met has none yet. Of one place alone, so two neighbours agree at the edge they share
+  // How a needle stands, over its laid length: the shock combs it outward, the wind inward and through the skin outward;
+  // gas neither has met has none yet
   float stands (float deep, float since, float own) {
     return deep < 1.0 ? mix(-1.0, 2.4, skinOf(deep, own)) : smoothstep(-0.001, 0.03, since);
   }
@@ -298,16 +272,13 @@ ${SUPERNOVA_UNPARTED_GLSL}
     vec4 made = texelFetch(u_snMaps, ivec3(texel, 1), 0);
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     v_light = vec3(0.0);
+    v_foot = vec3(0.0);
     v_at = vec2(0.0);
     v_half = vec2(1.0);
-    v_beside = vec3(0.0);
-    v_chance = 0.0;
-    v_bright = 1.0;
-    v_fine = 1.0;
+    v_what = 0.0;
     v_near = 0.0;
     vec3 at, to;
-    vec3 light, beside = vec3(0.0);
-    float high = 0.0, highTo = 0.0;
+    vec3 light, foot;
     float size = u_snKnots.z;
     if (made.z < 0.0) {
       if (u_snRing.x <= 0.0) return;
@@ -324,65 +295,88 @@ ${SUPERNOVA_UNPARTED_GLSL}
       light = mix(u_snHydrogen, u_snSulphur, 0.35) * 0.55 * place.w * exp(-max(met, 0.0) * 3.0) +
         struck * place.w * 7.0 * mix(vec3(1.0, 0.80, 0.52), vec3(1.0, 0.45, 0.22), clamp(met * 2.5 + made.w * 0.4, 0.0, 1.0));
       light *= u_snRing.x * 0.32;
+      foot = light;
       size *= 1.3;
     } else {
       vec4 ends = texelFetch(u_snMaps, ivec3(texel, 2), 0);
       float x = length(place.xyz);
       float walls = float[3](${WALLS.join(', ')})[int(made.w)];
       made.w = fract(made.w);
-      float since, sinceTo, deep, deepTo;
+      float since, deep;
       at = flownTo(place.xyz, made.z, walls, made.w, since, deep);
-      to = flownTo(ends.xyz, made.z, walls, made.w, sinceTo, deepTo);
-      // A stretch the shock has met at one end alone joins two places far apart where a wind has swept the other
-      if (u_snWind_light > 0.0 && (since < 0.0) != (sinceTo < 0.0)) return;
-      if (distance(at, to) > 0.03) return;
-      // The sweep carries a grain, it does not draw it out
-      if (deep < 1.0 && ends.w == 0.0) to = at + (to - at) * min(x * u_snShock_edge / max(length(at), 1e-3), 1.0);
-      // Oxygen flares first and dies first; sulphur's group and hydrogen shine on as the knot cools
-      float flash = since < 0.0 ? 0.0 : 0.25 + 0.75 * smoothstep(0.0, 0.10, since);
-      float early = flash * exp(-since * mix(14.0, 1.6, made.z));
-      float late = flash * (1.0 - exp(-since * 14.0)) * exp(-since * mix(9.0, 0.62, made.z));
-      float oxygen = smoothstep(0.55, -0.75, made.x);
-      float sulphur = smoothstep(-0.55, 0.75, made.x);
-      light = u_snOxygen * (1.5 * oxygen * early + 0.7 * oxygen * late) + u_snSulphur * (1.8 * sulphur * late + 0.8 * sulphur * early);
+      if (ends.w == 0.0) {
+        float sinceTo, deepTo;
+        to = flownTo(ends.xyz, made.z, walls, made.w, sinceTo, deepTo);
+        // A stretch the shock has met at one end alone joins two places far apart where a wind has swept the other
+        if (u_snWind_light > 0.0 && (since < 0.0) != (sinceTo < 0.0)) return;
+        if (distance(at, to) > 0.03) return;
+      } else if (ends.w < 0.0) {
+        // A needle leans off the radius with its neighbours, and a little its own way
+        vec3 up = normalize(at);
+        vec3 lean = sin(up.yzx * 17.0 + 2.1 * sin(up.zxy * 11.0) + vec3(0.7, 2.9, 5.1)) + 0.8 * sin(up.zxy * 57.0 + 1.7 * sin(up.yzx * 31.0));
+        to = at - ends.w * u_snKnots.w * stands(deep, since, made.w) * normalize(up + 0.34 * lean + 0.55 * ends.xyz);
+        v_what = 1.0;
+      } else {
+        // Mist shines while the shock is on it alone
+        if (since < 0.0 || since > 0.2) return;
+        to = at;
+        size = ends.w;
+        v_what = 2.0;
+      }
+      // The shock's own light on what it has just struck, oxygen's while it is hot, sulphur's as it cools; the denser it is
+      // the longer it shines
+      float flash = since < 0.0 ? 0.0 : smoothstep(0.0, 0.02, since);
+      float hot = exp(-max(since, 0.0) * 24.0);
+      float cooled = smoothstep(0.02, 0.20, since) - 0.5;
+      float shines = flash * exp(-max(since, 0.0) * mix(14.0, made.z > 0.85 ? 0.4 : 7.0, min(made.z * 2.5, 1.0)));
+      float sulphur = clamp(0.5 + 0.62 * made.x + 0.75 * cooled, 0.0, 1.0);
+      vec3 struck = 5.5 * u_snSmoke * u_snSmoke;
+      vec3 lines = mix(1.25 * u_snOxygen, 1.35 * u_snSulphur, sulphur);
       // Some gas is hydrogen's, the star's own wind that the shock overtook
-      light = mix(light, u_snHydrogen * (1.2 * (early + late)), made.y);
-      // Beside them, just struck and hottest, iron's lines and the light of the shock itself, and the other layer's gas
-      beside = u_snSmoke * u_snSmoke * (3.4 * early) + 0.40 * (u_snOxygen * early + u_snSulphur * late);
-      // Its height where it begins and, by the next one's, where it ends
-      high = -ends.w * u_snKnots.w * stands(deep, since, made.w);
-      bool last = gl_InstanceID % ${STRETCHES} == ${STRETCHES - 1};
-      highTo = -(last ? ends.w : texelFetch(u_snMaps, ivec3(texel + ivec2(1, 0), 2), 0).w) * u_snKnots.w * stands(deepTo, sinceTo, made.w);
+      lines = mix(lines, 1.3 * u_snHydrogen, made.y);
+      if (v_what > 1.5) {
+        light = 12.0 * flash * hot * struck;
+        foot = light;
+      } else {
+        // Several lines of a stroke fall in one filter: none is of one pure colour, and the foot is the whiter end
+        light = shines * mix(lines, struck, 0.55 * hot);
+        foot = shines * mix(mix(lines, 1.15 * (u_snOxygen + 0.35 * u_snSulphur + 0.5 * u_snSmoke), 0.28), struck, 0.8 * hot);
+        light = mix(light, shines * 1.2 * u_snSulphur, 0.45 * (1.0 - made.y));
+      }
       // Once the reverse shock is through them all the ejecta cool and mix away, within one or two of the shocks' own times;
       // the shock's own sheets are what is left to see
       float shining = u_snStage_shocked * (1.0 - 0.98 * smoothstep(1.0, 2.5, u_snWind_age));
       // The sheaves are what a lopsided blast threw out
       if (made.z > 0.85) shining *= smoothstep(0.55, 1.0, u_snWind_lopsided);
       light *= shining;
-      beside *= shining;
+      foot *= shining;
       // The decays' and the pulsar's light on what no shock has met yet
       vec3 cold = mix(vec3(1.0, 0.42, 0.14), vec3(1.0, 0.16, 0.06), smoothstep(0.2, 0.7, x));
       // and where the blast swept the envelope up, the walls' outer edges: a web round the glow
-      light += cold * (0.075 * smoothstep(0.70, 0.88, x) * u_snLight_glow * step(since, 0.0) * mix(1.0, 0.5, made.z));
+      cold *= 0.075 * smoothstep(0.70, 0.88, x) * u_snLight_glow * step(since, 0.0) * mix(1.0, 0.5, made.z);
+      light += cold;
+      foot += cold;
       if (u_snWind_light > 0.0) {
         // The nearer the pulsar the more its light tears the atoms: oxygen's lines, sulphur's behind them, hydrogen's outside
         // It is spent on a wall's face, so a thick one shines little more than a thin one
-        float lit = u_snWind_light * 0.075 * pow(max(place.w, 0.02), -0.36) * mix(1.0, 0.55, skinOf(deep, made.w)) * (deep < 1.0 ? 1.0 : exp(-7.0 * (min(deep, 2.0) - 1.0)));
+        // and the one wall that lies all along the ejecta's plane, which the sweep folds onto itself, no more than the rest
+        float lit = u_snWind_light * (walls < ${(WALLS[0] + 0.1).toFixed(1)} ? 0.020 : 0.090) * pow(max(place.w, 0.02), -0.36) * mix(1.0, 0.55, skinOf(deep, made.w)) * (deep < 1.0 ? 1.0 : exp(-7.0 * (min(deep, 2.0) - 1.0)));
         float torn = deep + 0.22 * made.x + 0.18 * (fract(made.w * 5.17) - 0.5);
         float inside = smoothstep(0.66, 0.34, torn), outside = smoothstep(0.48, 0.80, torn);
-        light += lit * (inside * u_snOxygen + max(1.0 - inside - outside, 0.0) * u_snSulphur + outside * u_snHydrogen);
-        beside += lit * (0.5 * u_snSulphur + 0.5 * u_snHydrogen);
+        vec3 wind = lit * (inside * u_snOxygen + max(1.0 - inside - outside, 0.0) * u_snSulphur + outside * u_snHydrogen);
+        light += wind;
+        foot += wind;
       }
       // The fireball hides what lies in it and behind it
-      if (u_snLight_depth > 0.0) light *= mix(1.0, smoothstep(u_snLight_photosphere, u_snLight_photosphere + 0.12, x), smoothstep(0.0, 0.08, u_snLight_depth));
-      // Several lines of a stroke fall in one filter: none is of one pure colour
-      if (since >= 0.0) light = mix(light, beside, 0.05 + 0.25 * fract(made.w * 3.37));
-      if (since < 0.0 && deep > 1.5) beside = light;
-      if (high == 0.0) {
-        light *= place.w;
-        beside *= place.w;
+      if (u_snLight_depth > 0.0) {
+        float bare = mix(1.0, smoothstep(u_snLight_photosphere, u_snLight_photosphere + 0.12, x), smoothstep(0.0, 0.08, u_snLight_depth));
+        light *= bare;
+        foot *= bare;
       }
-      size *= 0.6 + 0.9 * fract(made.w * 7.31);
+      light *= place.w;
+      foot *= place.w;
+      // A thread is finer than a needle
+      if (v_what < 1.5) size *= (v_what < 0.5 ? 0.62 : 1.0) * (0.6 + 0.9 * fract(made.w * 7.31));
     }
     if (dot(light, light) < 1e-9) return;
     vec3 p = at + u_snPlace.xyz, q = to + u_snPlace.xyz;
@@ -395,60 +389,26 @@ ${SUPERNOVA_UNPARTED_GLSL}
     float length_ = length(run);
     vec2 dir = length_ > 1e-3 ? run / length_ : vec2(1.0, 0.0);
     vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
-    vec2 spot;
-    float spread_;
-    if (high != 0.0) {
-      // A tuft: its foot is a stretch of the crest, its film leans off the radius with its neighbours'. Two neighbours share
-      // an edge, its light and its height, so a chain is one ribbon, thinning out at both its ends
-      int k = gl_InstanceID % ${STRETCHES};
-      float brightTo = k == ${STRETCHES - 1} ? place.w : texelFetch(u_snMaps, ivec3(texel + ivec2(1, 0), 0), 0).w;
-      vec3 up = normalize(at), upTo = normalize(to);
-      vec3 lean = sin(up.yzx * 17.0 + 2.1 * sin(up.zxy * 11.0) + vec3(0.7, 2.9, 5.1)) + 0.8 * sin(up.zxy * 57.0 + 1.7 * sin(up.yzx * 31.0) + 40.0 * made.w);
-      vec3 leanTo = sin(upTo.yzx * 17.0 + 2.1 * sin(upTo.zxy * 11.0) + vec3(0.7, 2.9, 5.1)) + 0.8 * sin(upTo.zxy * 57.0 + 1.7 * sin(upTo.yzx * 31.0) + 40.0 * made.w);
-      vec3 tip = p + high * normalize(up + 0.36 * lean), tipTo = q + highTo * normalize(upTo + 0.36 * leanTo);
-      vec3 seenTip = vec3(dot(tip, u_snRight), dot(tip, u_snDown), dot(tip, u_snAhead));
-      vec3 seenTipTo = vec3(dot(tipTo, u_snRight), dot(tipTo, u_snDown), dot(tipTo, u_snAhead));
-      if (seenTip.z < 0.02 || seenTipTo.z < 0.02) return;
-      vec2 rise = u_snView.xy + seenTip.xy * (u_snView_focal / seenTip.z) - px;
-      vec2 riseTo = u_snView.xy + seenTipTo.xy * (u_snView_focal / seenTipTo.z) - px - run;
-      if (length_ > 400.0 || length(rise) > 900.0) return;
-      // Seen from above the film is a line along the crest, a pixel and a half wide at least
-      vec2 side = vec2(-dir.y, dir.x);
-      float across = dot(rise, side), acrossTo = dot(riseTo, side);
-      float which = across + acrossTo < 0.0 ? -1.0 : 1.0;
-      rise += side * (which * max(1.5 - which * across, 0.0));
-      riseTo += side * (which * max(1.5 - which * acrossTo, 0.0));
-      vec2 on = 0.5 * corner + 0.5;
-      float up_ = 1.12 * on.y - 0.12;
-      spot = px + on.x * run + up_ * mix(rise, riseTo, on.x);
-      if (length_ < 0.7) spot += (on.x - 0.5) * dir * (0.7 - length_);
-      v_fine = max(scale / 600.0, 1.0);
-      float place_ = float(k) + on.x;
-      v_at = vec2(place_, up_);
-      v_bright = mix(place.w, brightTo, on.x) * smoothstep(0.0, 4.0, place_) * smoothstep(${STRETCHES}.0, ${STRETCHES - 4}.0, place_);
-      v_half = vec2(max(length_, 0.7), -max(0.5 * (length(rise) + length(riseTo)), 1.5));
-      spread_ = 0.42 * max(length_, 0.7) * max(0.5 * which * (dot(rise, side) + dot(riseTo, side)), 1.5);
-    } else {
-      // Never thinner than a pixel, its light the same; one seen end on is a point of as much light
-      float wide = max(size * scale, 0.50);
-      float half_ = max(0.5 * length_, 0.35 * wide);
-      // One the camera all but touches is a haze it is inside of, not a blot over the picture
-      light *= smoothstep(26.0, 7.0, wide);
-      if (wide > 26.0 || half_ > 4000.0) return;
-      v_at = corner * vec2(half_ + 2.0 * wide, 2.0 * wide);
-      v_half = vec2(half_, wide);
-      spot = px + 0.5 * run + v_at.x * dir + v_at.y * vec2(-dir.y, dir.x);
-      spread_ = wide * half_;
-    }
+    // Never thinner than a pixel, its light the same; one seen end on is a point of as much light
+    float wide = max(size * scale, 0.55);
+    float half_ = max(0.5 * length_, 0.35 * wide);
+    // One the camera all but touches is a haze it is inside of, not a blot over the picture
+    float most = v_what > 1.5 ? 160.0 : 26.0;
+    if (wide > most || half_ > 4000.0) return;
+    v_at = corner * vec2(half_ + 2.0 * wide, 2.0 * wide);
+    v_half = vec2(half_, wide);
+    vec2 spot = px + 0.5 * run + v_at.x * dir + v_at.y * vec2(-dir.y, dir.x);
     gl_Position = vec4(2.0 * spot.x / u_snTarget.x - 1.0, 1.0 - 2.0 * spot.y / u_snTarget.y, 0.0, 1.0);
     // On the near side, or beside the middle, as the march parts them
     vec3 sight = normalize(p);
     float behind = dot(at, sight);
     v_near = behind < ${BESIDE.toFixed(1)} * length(at - sight * behind) + unparted() ? 1.0 : 0.0;
-    float much = u_snKnots.y * scale * scale / spread_ * u_snStage_bright;
+    // The same light whatever its size on the picture. A needle seen end on hides most of its own light behind its foot, or
+    // those that point at the camera stand among the rest as beads
+    float lies = v_what == 1.0 ? max(half_, 0.35 * distance(at, to) * scale) : half_;
+    float much = u_snKnots.y * scale * scale / (wide * (lies + 0.6 * wide)) * u_snStage_bright * smoothstep(most, 0.27 * most, wide);
     v_light = light * much;
-    v_beside = beside * much;
-    v_chance = made.w;
+    v_foot = foot * much;
   }
 `
 
@@ -456,53 +416,22 @@ export const supernovaKnotFragment = `#version 300 es
   precision highp float;
   in vec2 v_at;
   flat in vec3 v_light;
-  flat in vec3 v_beside;
+  flat in vec3 v_foot;
   flat in vec2 v_half;
-  in float v_bright;
-  flat in float v_fine;
-  flat in float v_chance;
+  flat in float v_what;
   flat in float v_near;
   layout(location = 0) out vec4 far;
   layout(location = 1) out vec4 near;
-  float some (vec2 i) { return fract(sin(dot(i, vec2(12.9898, 78.233)) + v_chance * 91.7) * 43758.5453); }
-  float soft (vec2 p) {
-    vec2 i = floor(p), f = p - i;
-    f *= f * (3.0 - 2.0 * f);
-    return mix(mix(some(i), some(i + vec2(1.0, 0.0)), f.x), mix(some(i + vec2(0.0, 1.0)), some(i + 1.0), f.x), f.y);
-  }
-  // Where a noise crosses its middle: lines that join and part
-  float line (vec2 p) { return 1.0 - abs(2.0 * soft(p) - 1.0); }
-  // The film a crest's flames make, "x" stretches along it and "up" of its height: a bright lip at its foot, threads
-  // standing in it that lean, join and part, clumps on them from few and large to many and small, and a torn top. What
-  // is finer than a pixel is drawn as its mean
-  vec3 film (float x, float up) {
-    float cell = v_half.x, tall = -v_half.y / v_fine;
-    float a = x + 5.0 * (soft(vec2(0.21 * x, 1.1 * up + 3.1)) - 0.5) * (0.25 + up);
-    float broad = 1.35 * pow(line(vec2(0.42 * a, 1.2 * up)), 8.0), thin = pow(line(vec2(1.25 * a + 7.7, 2.7 * up + 1.9)), 6.0);
-    float threads = mix(0.22, broad, smoothstep(0.8, 2.6, cell / 0.42)) + 0.8 * mix(0.18, thin, smoothstep(0.7, 2.0, cell / 1.25));
-    float clumps = 3.0 * smoothstep(0.70, 0.98, soft(vec2(0.55 * a + 2.2, 0.16 * tall * up + 4.4))) + 2.2 * smoothstep(0.62, 0.95, soft(vec2(1.7 * a + 5.1, 0.42 * tall * up + 8.8)));
-    float top = 0.25 + 0.75 * soft(vec2(0.55 * a, 5.5));
-    float body = smoothstep(-0.02, 0.04, up) * smoothstep(top, 0.3 * top, up) * exp(-1.5 * up);
-    // The lip wanders, and is a string of knots more than a line
-    float broken = soft(vec2(0.23 * x, 9.3)) * soft(vec2(0.95 * x, 12.7));
-    float at = (up * tall - 3.4 * soft(vec2(0.62 * x, 15.1)) * min(0.2 * tall, 1.0)) / 0.95;
-    float lip = exp(-at * at) * (0.02 + 2.2 * broken * broken) * min(0.25 * tall, 1.0);
-    // Bright beads on a faint line, some three pixels each
-    float bead = soft(vec2(0.42 * cell / v_fine * x, 0.30 * tall * up + 21.3));
-    float beads = 0.22 + 4.6 * bead * bead * bead;
-    float cooled = smoothstep(-0.05, 0.45, up + 0.9 * (soft(vec2(0.13 * x, 6.6)) - 0.5));
-    return mix(v_beside, v_light, cooled) * (v_bright * (lip * beads + body * (0.12 + threads * (0.9 * beads + 1.9 * clumps))));
-  }
   void main () {
-    vec3 light;
-    if (v_half.y < 0.0) {
-      light = 1.5 * film(v_at.x, v_at.y);
-    } else {
-      // A round brush drawn from end to end: two grains of a chain meet with neither a gap nor a bead
-      vec2 at = v_at / v_half.y;
-      float over = v_half.x / v_half.y;
-      light = v_light * (0.5 * (tanh(1.2 * (at.x + over)) - tanh(1.2 * (at.x - over))) * exp(-at.y * at.y));
-    }
+    // A round brush drawn from end to end: two stretches of a thread meet with neither a gap nor a bead
+    vec2 at = v_at / v_half.y;
+    float over = v_half.x / v_half.y;
+    float along = clamp(0.5 + 0.5 * v_at.x / v_half.x, 0.0, 1.0);
+    // A needle is bright and sharp at its foot and thins out to its tip
+    float needle = v_what == 1.0 ? 1.0 : 0.0;
+    float thin = mix(1.0, 1.0 + 0.8 * along, needle);
+    float brush = 0.5 * (tanh(1.6 * (at.x + over)) - tanh(1.6 * (at.x - over))) * exp(-at.y * at.y * thin * thin);
+    vec3 light = mix(v_foot, v_light, smoothstep(0.0, 0.8, along)) * (brush * mix(1.0, 1.7 * exp(-1.5 * along), needle));
     far = vec4(light * (1.0 - v_near), 0.0);
     near = vec4(light * v_near, 0.0);
   }

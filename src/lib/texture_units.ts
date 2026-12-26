@@ -122,6 +122,8 @@ export const VOLUME_UNITS = {
   // The waves an old shock's front stands in and how they bend (supernova_threads.ts), which its threads' pass alone reads
   supernovaWaves: TEXTURE_UNITS.gasMeans,
   supernovaBends: TEXTURE_UNITS.gasSums,
+  // The haze between a young remnant's shocks (supernova_haze.ts), which its march alone reads
+  supernovaHaze: TEXTURE_UNITS.shapePlaces,
   // The turbulence a star cluster's dust is cut from (star_cluster_pass.ts), which its own programs alone read
   clusterNoise: TEXTURE_UNITS.rayImage,
   // How the dust round a blast was stirred (blast_dust.ts), which its cloud is laid from, and the cloud, which its march reads

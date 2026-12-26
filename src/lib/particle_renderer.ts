@@ -52,7 +52,7 @@ import { createClusterHand } from './star_cluster_pass'
 import { NEBULA_LAID } from './nebula'
 import { NEBULA_GAIN } from './composite_sky'
 import { createScreenPass, type SmaaTables } from './screen_pass'
-import { createSupernovaPass, startSupernovaPrograms, type SupernovaPass, type SupernovaPrograms } from './supernova_pass'
+import { createSupernovaPass, startSupernovaPrograms, supernovaReady, type SupernovaPass, type SupernovaPrograms } from './supernova_pass'
 import type { BlastDust } from './blast_dust'
 import type { SupernovaLaid, SupernovaView } from './supernova'
 import { createDonorPass, startDonorPrograms, type DonorPass, type DonorPrograms } from './donor_pass'
@@ -1340,7 +1340,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // A supernova's part (SUPERNOVA_VARIANT), which a neighbour star's layers take too, is built beside the neutron star,
   // the echo and both: a traced disc or a pair's motion asked for with it is left out
   const VARIANT_FALLBACK = [FALLING_VARIANT, SUPERNOVA_VARIANT + 6, SUPERNOVA_VARIANT + 4, SUPERNOVA_VARIANT + 2, SUPERNOVA_VARIANT, 15, 13, 14, 12, 7, 5, 6, 3, 4, 1, 2] as const
-  const TELESCOPE_FALLBACK = [...VARIANT_FALLBACK.map(parts => TELESCOPE_VARIANT + parts), TELESCOPE_VARIANT, ...VARIANT_FALLBACK]
+  // Beside a telescope's sky a supernova is what the frame is of: it is kept over the sky's own look
+  const TELESCOPE_FALLBACK = [
+    ...VARIANT_FALLBACK.slice(0, 5).map(parts => TELESCOPE_VARIANT + parts), ...VARIANT_FALLBACK.slice(1, 5),
+    ...VARIANT_FALLBACK.slice(5).map(parts => TELESCOPE_VARIANT + parts), TELESCOPE_VARIANT, ...VARIANT_FALLBACK
+  ]
   // The variants a render starts before its first frame (startLarge), in the order the page's defaults first
   // draw them: the echo (the opening's blast lights the dust), the traced disc and the star, then those of more
   // parts, those with the echo first
@@ -1380,6 +1384,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   let supernovaPass: SupernovaPass | null = null
   let supernovaFailed = false
   let supernovaShown = false
+  // and one this frame asks for, whose programs the driver may still compile
+  let supernovaDue = false
   // How much of the sky's bend the composite reads its far layer by (bentShare); 0 where the pass has bent its rays itself
   let layersBent = 0
   // A neighbour star's pass (donor_pass.ts), made by the first frame that shows one, and the view it is drawn by
@@ -1757,7 +1763,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, echoFrontMarchBuild, echoFrontScatterBuild, nebulaBuilds?.reach ?? null, nebulaBuilds?.sky ?? null, ...Object.values(supernovaBuilds ?? {}), ...Object.values(donorBuilds ?? {})]) count(build)
     // and the variants of the field's step its frames take (expectSteps)
     if (systemExpected) system.start()
-    return left + galaxy.waiting() + cluster.waiting() + sun.waiting() + system.waiting() + field.waiting(stepsExpected)
+    return left + (supernovaPass?.waiting() ?? 0) + galaxy.waiting() + cluster.waiting() + sun.waiting() + system.waiting() + field.waiting(stepsExpected)
   }
   // The variants of the field's step a film's frames take (step_gates.ts), which waiting starts and counts
   let stepsExpected: readonly number[] = []
@@ -3440,20 +3446,22 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // on the page once the driver has their programs. A camera falling into the hole sees neither (FALLING_VARIANT), so
   // they are not drawn. Leaves the screen bound
   function prepareSupernova (frame: FrameInput) {
-    supernovaShown = false
+    supernovaShown = supernovaDue = false
     const { supernova, composite: c } = frame
     if ((supernova.frame.stage === 0 && frame.dust.on === 0) || c.fallU > 0 || supernovaFailed) return
+    supernovaDue = true
     if (!supernovaPass) {
       const started = !supernovaBuilds
       supernovaBuilds ??= startSupernovaPrograms(gl)
-      if (!whole && (started || !Object.values(supernovaBuilds).every(build => programDone(gl, build, parallelCompile)))) {
+      if (!whole && (started || !supernovaReady(gl, supernovaBuilds, supernova.look, supernova.frame, frame.dust.on > 0, parallelCompile))) {
         leftOut++
         return
       }
-      supernovaPass = createSupernovaPass(gl, supernovaBuilds)
+      supernovaPass = createSupernovaPass(gl, supernovaBuilds, parallelCompile)
       supernovaBuilds = null
       if (!supernovaPass) {
         supernovaFailed = true
+        supernovaDue = false
         return
       }
     }
@@ -3461,7 +3469,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     supernovaPass.resize(width, height)
     const { view } = supernova
     placeView(view, c, supernova.scale)
-    supernovaPass.draw(supernova.look, supernova.frame, view)
+    if (!supernovaPass.draw(supernova.look, supernova.frame, view, whole > 0)) leftOut++
     if (frame.dust.on > 0 && !supernovaPass.drawDust(frame.dust, c.colorLight, c.colorDust, c.colorEmber, view, whole > 0)) leftOut++
     gl.viewport(0, 0, width, height)
     showLayers(supernovaPass.layers())
@@ -3545,13 +3553,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       (settings.echo > 0 && own.echoMovingOn > 0 ? 8 : 0)
     // A supernova's variant has no traced disc and no moving pair: wanted, they would be waited for in every frame
     const telescope = settings.starTelescope > 0.5 ? TELESCOPE_VARIANT : 0
-    const wanted = telescope + (settings.fallU > 0 ? FALLING_VARIANT : supernovaShown || sun.shown ? SUPERNOVA_VARIANT + (parts & 6) : parts)
+    // A supernova asked for whose passes the driver still compiles has its composite compiled meanwhile, and that alone, so
+    // the gas and its sky come in one frame and not a part at a time
+    const layered = supernovaShown || sun.shown
+    const wanted = telescope + (settings.fallU > 0 ? FALLING_VARIANT : layered || supernovaDue ? SUPERNOVA_VARIANT + (parts & 6) : parts)
+    const drawable = layered || !supernovaDue ? wanted : wanted - SUPERNOVA_VARIANT
     // Where its program does not build, or on the page is still compiling, the most of its parts that has one:
     // the variant wanted is started if it is not, and the fewer parts only taken where they are compiled
-    let variant = wanted > 0 && variantComposite(wanted, true) ? wanted : 0
+    let variant = wanted > 0 && variantComposite(wanted, true) && drawable === wanted ? wanted : 0
     for (const part of telescope > 0 ? TELESCOPE_FALLBACK : VARIANT_FALLBACK) {
       if (variant > 0) break
-      const tried = wanted & part
+      const tried = drawable & part
       // The telescope's sky alone is what is left of any of its sums, and the last of them
       if (tried === TELESCOPE_VARIANT && part !== TELESCOPE_VARIANT) continue
       if (tried > 0 && variantComposite(tried, false)) {

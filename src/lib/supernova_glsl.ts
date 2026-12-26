@@ -6,7 +6,8 @@
 //   (supernovaVolumeFragment), and the knots.
 // - The march (supernovaMarchFragment) follows the ray through the ejecta in their own speeds, where their shape
 //   never changes, from the near side to the far one: the opaque fireball, whose surface is the depth its light
-//   gets out from, the glow of the decays, the haze of the shocked gas, and the wind of a pulsar.
+//   gets out from, the glow of the decays and the wind of a pulsar. The haze between the shocks is a volume of its own,
+//   marched by its own pass (supernova_haze.ts).
 // - The forward shock's own sheets are a pass of their own (supernova_threads.ts): a young front lights no line, and an
 //   old one's threads are finer than a step of this march.
 // - What lies well past the ray's nearest point to the middle is written apart from the rest, so a hole's lens bends
@@ -146,8 +147,6 @@ ${SUPERNOVA_NOISE_GLSL}
 /** The share of a ray's distance from the middle within which gas behind the middle still counts as beside it */
 export const BESIDE = 0.8
 const MARCH_STEPS = 48
-// The steps the haze's march takes on each side of the middle
-const HAZE_STEPS = 28
 
 export const supernovaMarchFragment = `#version 300 es
   precision highp float;
@@ -220,58 +219,6 @@ ${SUPERNOVA_UNPARTED_GLSL}
     light = vec4(mix(glow, face, cover), 1.0 - cover);
   }
 
-  // The haze between the shocks along a stretch of the ray: electrons near light's speed in a field the shocks stretched, so
-  // smoke with no line of its own, thickest under the forward shock and thinning inward, its edge as lumpy as the gas the
-  // shock met. A step takes the turbulence averaged over itself; "finer" is what the picture still shows of it
-  float hazeAlong (vec3 eye, vec3 way, float from, float to, float finer) {
-    if (to <= from) return 0.0;
-    float step_ = (to - from) / ${HAZE_STEPS}.0;
-    float level = log2(max(step_ * 0.62 * ${SUPERNOVA_VOLUME}.0, 1.0));
-    float sum = 0.0;
-    for (int i = 0; i < ${HAZE_STEPS}; i++) {
-      vec3 at = eye + way * (from + step_ * (float(i) + 0.5));
-      float r = length(at);
-      vec4 broad = textureLod(u_snVolume, at * 0.19 + 0.13, 0.0);
-      if (r > 1.45) continue;
-      vec4 wide = textureLod(u_snVolume, at * 0.62 + 0.20 * broad.xyz, level);
-      r /= shapeOf(at / max(r, 1e-4)) * (1.0 + 0.62 * (broad.r - 0.5) + 0.42 * (wide.g - 0.5));
-      if (r > 1.32) continue;
-      float much = 1.6 * (wide.r - 0.5) + 1.1 * (broad.g - 0.5) + 0.8 * (0.34 - wide.b);
-      // The thickest is held: the field is stretched only so far
-      float thick = exp(8.5 * much);
-      thick /= 1.0 + 0.16 * thick;
-      // Its edge is torn and bright where the shock runs into something, soft and faint elsewhere, and a little of it is
-      // out past the shock: what the shock is lighting ahead of itself
-      float met = smoothstep(0.50, 0.66, broad.a * 0.45 + broad.r * 0.55 + 0.25 * (wide.b - 0.34));
-      float edge = mix(smoothstep(1.02, 0.78, r), smoothstep(1.0, 0.94, r), met);
-      float rim = smoothstep(0.82, 0.95, r) * smoothstep(1.0, 0.965, r);
-      sum += thick * (edge * (0.16 + 0.84 * smoothstep(0.52, 0.88, r)) + 3.4 * met * rim) + 0.10 * smoothstep(1.32, 1.0, r) * smoothstep(0.9, 1.05, r) * thick * thick * 0.35;
-    }
-    return 0.08 * sum * step_ * finer;
-  }
-  // The haze's gas is not one: dust-brown in places and lilac in others, patches a third of the shell wide
-  vec3 hazeTint (vec3 eye, vec3 way, float nearest) {
-    vec4 broad = textureLod(u_snVolume, (eye + way * nearest) * 0.26 + 0.71, 0.0);
-    return mix(vec3(1.30, 0.97, 0.76), vec3(1.02, 0.90, 1.20), smoothstep(0.38, 0.62, broad.r + 0.5 * (broad.g - 0.5)));
-  }
-  // The haze's streaks as the picture shows them, off a bowl near where it is thickest, on the near side (-1) or the far
-  // (1): a bowl and not the shell, whose rim would crowd them into a circle. The shocks drew them out along the shell, so
-  // round the middle, some way askew
-  float hazeStreaks (vec3 eye, vec3 way, float nearest, float missSq, float side) {
-    vec3 at = eye + way * (nearest + side * 0.62 / (1.0 + 0.7 * missSq));
-    vec4 wide = textureLod(u_snVolume, at * 0.48 + 0.31, 0.0);
-    vec3 out3 = normalize(at + 0.9 * (wide.xyz - 0.45));
-    vec3 q = at + 0.10 * wide.gra;
-    q += out3 * (dot(q, out3) * 1.1);
-    vec4 fine = textureLod(u_snVolume, q * 0.62, 0.4);
-    vec4 thin = textureLod(u_snVolume, q * 1.9 + 0.05 * fine.gbr, 0.0);
-    vec4 hair = textureLod(u_snVolume, q * 4.7 + 0.12 * thin.brg, 0.0);
-    // Bubbles within, as the ejecta's nickel blew them: their walls a net, dark between
-    vec4 cells = textureLod(u_snVolume, at * 0.17 + 0.03 * wide.xyz + 0.57, 0.0);
-    float net = exp(-34.0 * abs(cells.w - 0.5)) * smoothstep(0.85, 0.35, missSq);
-    return exp(3.2 * (wide.g - 0.5) + 3.6 * (fine.r - 0.5) + 3.0 * (thin.g - 0.5) + 2.4 * (hair.r - 0.5) + 1.6 * (0.34 - wide.b)) * (0.8 + 1.5 * net);
-  }
-
   // The integral of smoothstep from 0 to 1, taken from the start: what a surface softer than a step holds of the step
   float held01 (float t) { return t <= 0.0 ? 0.0 : (t >= 1.0 ? t - 0.5 : t * t * t * (1.0 - 0.5 * t)); }
 
@@ -291,30 +238,20 @@ ${SUPERNOVA_UNPARTED_GLSL}
       return;
     }
     float swell = 1.0 + 0.14 * u_snWind_lopsided;
-    // The gas ends at its free edge or at the contact, and the haze's bulges reach past both
+    // The gas ends at its free edge or at the contact
     float ends = min(u_snShock_edge, u_snShock_contact) + 0.03;
     float body = swell * ends;
-    float outer = max(body, swell * 1.42 * (1.0 - u_snShock_aged) * step(1e-6, u_snGas_haze * u_snStage_shocked));
-    if (missSq > outer * outer) discard;
+    // Opaque gas has a surface to find; a pulsar's wind alone is smooth and takes half the steps, and nothing takes none
+    int steps = u_snLight_photosphere > 0.02 || u_snLight_glow > 0.03 ? ${MARCH_STEPS} : (u_snWind_light > 0.0 ? ${MARCH_STEPS / 2} : 0);
+    if (missSq > body * body || steps == 0) return;
     float jitter = dither(px);
-    float half_ = sqrt(outer * outer - missSq);
-    if (nearest + half_ < 0.0) discard;
-
-    vec3 nearHaze = vec3(0.0), farHaze = vec3(0.0);
-    float haze = u_snGas_haze * u_snStage_shocked * (1.0 - u_snShock_aged);
-    if (haze > 0.0) {
-      vec3 smoke = u_snSmoke * hazeTint(eye, way, nearest);
-      nearHaze = smoke * (haze * hazeAlong(eye, way, max(nearest - half_, 0.0), max(nearest, 0.0), hazeStreaks(eye, way, nearest, missSq, -1.0)));
-      farHaze = smoke * (haze * hazeAlong(eye, way, max(nearest, 0.0), nearest + half_, hazeStreaks(eye, way, nearest, missSq, 1.0)));
-    }
+    float reach = sqrt(body * body - missSq);
+    if (nearest + reach < 0.0) return;
 
     // The ejecta and what is among them
     vec4 fore = vec4(0.0, 0.0, 0.0, 1.0);
     vec4 back = vec4(0.0, 0.0, 0.0, 1.0);
-    // Opaque gas has a surface to find; a pulsar's wind alone is smooth and takes half the steps, and nothing takes none
-    int steps = u_snLight_photosphere > 0.02 || u_snLight_glow > 0.03 ? ${MARCH_STEPS} : (u_snWind_light > 0.0 ? ${MARCH_STEPS / 2} : 0);
-    if (missSq < body * body && steps > 0) {
-      float reach = sqrt(body * body - missSq);
+    {
       float from = max(nearest - reach, 0.0);
       float to = nearest + reach;
       float step_ = (to - from) / float(steps);
@@ -389,8 +326,7 @@ ${SUPERNOVA_UNPARTED_GLSL}
         if (past) back = sum; else fore = sum;
       }
     }
-    // The near sheet stands before all of it, the far one behind
-    near = vec4((nearHaze + fore.rgb) * u_snStage_bright, fore.a);
-    far = vec4((back.rgb + back.a * farHaze) * u_snStage_bright, back.a);
+    near = vec4(fore.rgb * u_snStage_bright, fore.a);
+    far = vec4(back.rgb * u_snStage_bright, back.a);
   }
 `
