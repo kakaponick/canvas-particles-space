@@ -374,6 +374,16 @@ export const FALL_GLOBALS = `  // The shifted colours of the nebula's three ligh
   vec2 fallRoundPx;
   float fallGain;
   float fallShift;
+  // Round a hole that does not spin: how far from straight up the pixel looks and how far round the hole its ray comes
+  // from, radians, how fast the second grows with the first, 0 round one that spins, the way the pixel lies from
+  // straight up, and its place on the picture off where the camera looks, CSS pixels. And the most the sky is squeezed
+  // there: the narrowest a patch of it is seen over what it is far away, 1 at most
+  float fallPsi;
+  float fallSweeps;
+  float fallSlope;
+  vec3 fallSide;
+  vec2 fallAt;
+  float fallNarrow;
   // What of the sky the pixel takes in, for its maps (fallRead): how far it lies from the dark's edge, pixels, the ray itself
   // no nearer than FALL_NEAREST; the way the sky it comes from goes by toward the dark, and how fast there, radians a pixel;
   // and how it goes by along the edge, a pixel
@@ -394,6 +404,39 @@ export const FALL_GLOBALS = `  // The shifted colours of the nebula's three ligh
   // Beaming adds (shiftedHeat)
   vec3 fallHeat (float kelvin) {
     return blackBodyLight(kelvin * exp2(fallShift)) * fallTimes(u_particleBeam - 4.0);
+  }
+
+  // The narrower of the two ways a patch of sky is seen on the picture, over its width far away
+  float fallSqueezed () {
+    float both = dot(fallAlongPx, fallAlongPx) + dot(fallRoundPx, fallRoundPx);
+    float area = fallAlongPx.x * fallRoundPx.y - fallAlongPx.y * fallRoundPx.x;
+    // The larger root first: the smaller is the area over it, which a difference of near numbers would lose
+    float larger = 0.5 * (both + sqrt(max(both * both - 4.0 * area * area, 0.0)));
+    return clamp(abs(area) / (sqrt(max(larger, 1e-12)) * u_skyLens_focal), 0.0001, 1.0);
+  }
+
+  // How far the pixel is from where a star that stands along "star" (length 1) is seen, CSS pixels before the zoom, and
+  // the light of its image over the pixel's own (fallGain). Round a hole that does not spin every ray keeps to a plane
+  // through straight up, so the star is seen on its own side of it or right across, as far out as the sweep has it: told
+  // off the pixel's by the slope there. The way round is taken whole: by the ring, where the sky from under the hole goes
+  // all the way round, a straight line's pinches a star's glow. Round a hole that spins it is a straight line's both ways, a
+  // simplification: it leaves out how the sky's way over the picture bends across a glow, and stops holding by the ring,
+  // where a glow is pinched. The law costs three more rays a pixel, for the bend, beside the three it follows (the
+  // operator's standing word, 09.12.2026, taken 26.12.2026)
+  vec2 fallFrom (vec3 star, out float gain) {
+    gain = 1.0;
+    if (fallSlope <= 0.0) return -(dot(star, fallAlong) * fallAlongPx + dot(star, fallRound) * fallRoundPx);
+    vec2 way = vec2(dot(star, fallSide), dot(star, fallRound));
+    float sine = max(length(way), 0.00001);
+    float across = way.x < 0.0 ? -1.0 : 1.0;
+    float turns = across * atan(sine, dot(star, u_fall_up)) - fallSweeps;
+    turns -= 6.2831853 * floor(turns / 6.2831853 + 0.5);
+    float psi = fallPsi + turns / fallSlope;
+    way *= across / sine;
+    vec3 seen = cos(psi) * u_fall_up + sin(psi) * (way.x * fallSide + way.y * fallRound);
+    if (seen.z < 0.01) return vec2(100000.0);
+    gain = min(abs(sin(psi)) / (sine * fallSlope * fallGain), 1000.0);
+    return fallAt - u_skyLens_focal * seen.xy / seen.z;
   }
 
   // A star's light seen from the falling camera, its tint "warmth" of the way from the warmest to the coolest: a black
@@ -490,6 +533,14 @@ export const FALL_GLSL = `${GAS_GLSL}
     fallAlongPx = u_skyLens_focal * (alongSeen.xy * view.z - view.xy * alongSeen.z) / (view.z * view.z * slope);
     fallRoundPx = u_skyLens_focal * (turned.xy * view.z - view.xy * turned.z) / (view.z * view.z) * widened;
     fallGain = abs(widened) / slope;
+    fallPsi = psi;
+    fallSweeps = sweep;
+    fallSlope = slope;
+    fallSide = side;
+    // Where the ray is seen that is followed, which by the dark's edge is held off it
+    vec3 held = cos(psi) * u_fall_up + sin(psi) * side;
+    fallAt = u_skyLens_focal * held.xy / held.z;
+    fallNarrow = fallSqueezed();
     // Beside the edge the sweep grows as the logarithm of what is left to it, over the step too
     float off = max(fallOff, FALL_NEAREST);
     fallDown = fallAlong;

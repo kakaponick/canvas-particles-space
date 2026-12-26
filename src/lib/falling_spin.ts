@@ -488,5 +488,7 @@ export const FALL_SPUN_GLSL = `  // The ray the camera sees along way = (up, nor
     fallRoundPx = vec2(-turnedBy.y, turnedBy.x) / area;
     float ahead = normalize(cameraRay(frag)).z;
     fallGain = ahead * ahead * ahead / (u_skyLens_focal * u_skyLens_focal * abs(area));
+    fallSlope = 0.0;
+    fallNarrow = fallSqueezed();
     return seen;
   }`

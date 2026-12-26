@@ -519,13 +519,12 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
     vec3 star = faceRay(place, face, 1.0);
     vec3 seen = vec3(dot(u_turnRight, star), dot(u_turnDown, star), dot(u_turnAhead, star));
 #ifdef FALLING
-    // Seen from the falling camera a star is a point still: what bends its light moves it and changes its light, by its
-    // image's size over its own, and leaves it the size it was on the picture. Its place there is its place off the ray,
-    // over what the ray moves by with the pixel
+    // Seen from the falling camera a star is a point still: what bends its light moves it (fallFrom) and changes its light,
+    // by its image's size over its own, and leaves it the size it was on the picture
     if (dot(seen, lensLook) <= 0.0) return vec3(0.0);
-    seen = normalize(seen);
-    vec2 off = dot(seen, fallAlong) * fallAlongPx + dot(seen, fallRound) * fallRoundPx;
-    return starShade(key, presence, length(off) * u_cameraZoom, flare) * fallStar(hash12(key + 29.0));
+    float gain;
+    vec2 off = fallFrom(normalize(seen), gain);
+    return starShade(key, presence, length(off) * u_cameraZoom, flare) * fallStar(hash12(key + 29.0)) * gain;
 #endif
     // Read along a bent ray the picture cannot hold, a star is as far from it as the angle between them
     if (lensBehind > 0.0) return starShade(key, presence, u_skyLens_focal * length(normalize(lensLook) - normalize(seen)) * u_cameraZoom, flare);
@@ -536,11 +535,15 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
   vec3 sphereStar (vec2 cssPx, float flare) {
     vec3 onFace = skyFace(bentRay(cssPx), 1.0);
     float cells = max(floor(2.0 * u_starSphere_angle * u_skyLens_radius / (u_starSphere_tangent * max(u_starCell, 1.0)) + 0.5), 1.0);
-    vec2 home = min(floor((atan(onFace.xy * u_starSphere_tangent) / u_starSphere_angle * 0.5 + 0.5) * cells), cells - 1.0);
+    vec2 here = (atan(onFace.xy * u_starSphere_tangent) / u_starSphere_angle * 0.5 + 0.5) * cells;
+    vec2 home = min(floor(here), cells - 1.0);
     // How far from its middle the brightest star still shows, a 255th of the screen's white, less how far from its cell's
     // edge Star Placement keeps it, in cells where the sphere shows them narrowest: 0.94 / cells of a turn's radius, by a
     // face's corner
     float cellPx = 0.94 * u_skyLens_focal * u_cameraZoom / cells;
+#ifdef FALLING
+    cellPx *= fallNarrow;
+#endif
     float past = sqrt(u_starLook_radiusSq * log(max(255.0 * u_backgroundStars * (1.0 + flare), 1.0))) - 0.5 * (1.0 - u_starGrid_spread) * cellPx;
     float rings = clamp(ceil(past / cellPx), 0.0, float(STAR_RINGS));
     if (u_starGrid_perCell < 1.5 && rings < 0.5) return sphereCellStar(cssPx, home, onFace.z, cells, 0.0, flare);
@@ -550,6 +553,11 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
       for (int x = 0; x <= 2 * STAR_RINGS; x++) {
         if (float(x) > 2.0 * rings) break;
         vec2 cell = home + vec2(float(x), float(y)) - rings;
+#ifdef FALLING
+        // Squeezed, most cells of the rings lie farther than a star shines
+        vec2 away = max(abs(cell + 0.5 - here) - 0.5, 0.0) * cellPx;
+        if (dot(away, away) > past * past) continue;
+#endif
         float face = onFace.z;
         if (cell.x < 0.0 || cell.y < 0.0 || cell.x > cells - 1.0 || cell.y > cells - 1.0) {
           // Past an edge of its face a cell is the next face's, as far in from that edge: its middle, in half cells from the
@@ -615,11 +623,17 @@ ${TELESCOPE_GLSL}
     return fract((p.xxy + p.yxx) * p.zyx);
   }
 
-  // How far a pixel is from where a star that stands along "star" is seen, CSS pixels of the screen; none is seen behind
+  // How far a pixel is from where a star that stands along "star" is seen, CSS pixels of the screen; none is seen behind.
+  // The falling camera sees it as much brighter than what the pixel sees as starGain says
+#ifdef FALLING
+  float starGain;
+#else
+  const float starGain = 1.0;
+#endif
   bool starOff (vec3 star, vec2 cssPx, out vec2 off) {
     vec3 seen = vec3(dot(u_turnRight, star), dot(u_turnDown, star), dot(u_turnAhead, star));
 #ifdef FALLING
-    off = (dot(seen, fallAlong) * fallAlongPx + dot(seen, fallRound) * fallRoundPx) / length(seen) * u_cameraZoom;
+    off = fallFrom(normalize(seen), starGain) * u_cameraZoom;
     return dot(seen, lensLook) > 0.0;
 #else
     if (lensBehind > 0.0) {
@@ -645,6 +659,14 @@ ${TELESCOPE_GLSL}
     // its sides stand 120 degrees apart
     float narrow = 0.66 * 0.5 * PI * u_skyLens_focal / cells * u_cameraZoom;
     float rings = 1.0;
+    float glows = 1.0;
+#ifdef FALLING
+    // Seen squeezed a cell is narrower, and a glow reaches as far as it would over as many more, BRIGHT_RINGS at most
+    // but round a hole that spins, where a star's place holds near it alone (fallFrom)
+    if (fallSlope > 0.0) glows = clamp(ceil(1.0 / fallNarrow), 1.0, float(BRIGHT_RINGS));
+    narrow *= min(fallNarrow, 1.0 / glows);
+    rings = glows;
+#endif
     // The pixel's place among the cells of its face, and that of the star whose ghost has its middle here, how far from it
     // a star's ghost still covers the pixel
     vec2 here = 0.5 * cells * vec2(dot(place, axis.yzx), dot(place, axis.zxy));
@@ -652,6 +674,9 @@ ${TELESCOPE_GLSL}
     vec2 home = 0.5 * vec2(dot(homeCell, axis.yzx), dot(homeCell, axis.zxy));
     vec2 thrower = here;
     float covers = 0.0;
+#ifdef FALLING
+    covers = rings;
+#else
     if (u_starGhost > 0.0) {
       float ghostReach = (u_starGhostSize + abs(u_starGhostShift) * length(frameAt)) / max(1.0 - abs(u_starGhostShift), 0.1);
       rings = clamp(ceil(ghostReach / (0.9 * narrow)), 1.0, float(BRIGHT_RINGS));
@@ -660,6 +685,7 @@ ${TELESCOPE_GLSL}
       thrower = 0.5 * cells * vec2(dot(from, axis.yzx), dot(from, axis.zxy));
       covers = u_starGhostSize / (max(1.0 + u_starGhostShift, 0.1) * narrow) + 0.1;
     }
+#endif
     vec3 light = vec3(0.0);
     for (int y = 0; y <= 2 * BRIGHT_RINGS; y++) {
       if (float(y) > 2.0 * rings) break;
@@ -668,7 +694,7 @@ ${TELESCOPE_GLSL}
         vec2 beside = vec2(float(x), float(y)) - rings;
         vec2 away = max(abs(home + beside - here) - 0.5, 0.0);
         vec2 awayThrower = max(abs(home + beside - thrower) - 0.5, 0.0);
-        if (dot(away, away) >= 1.0 && dot(awayThrower, awayThrower) >= covers * covers) continue;
+        if (dot(away, away) >= glows * glows && dot(awayThrower, awayThrower) >= covers * covers) continue;
         float over;
         vec3 cell = cubeCell(homeCell, axis, cells, beside, over);
         if (over < 0.0) continue;
@@ -679,14 +705,14 @@ ${TELESCOPE_GLSL}
         vec2 off;
         if (!starOff(star, cssPx, off)) continue;
         float far = length(off) / narrow;
-        float whole = 1.0 - smoothstep(0.6, 1.0, far);
+        float whole = 1.0 - smoothstep(0.6, 1.0, far / glows);
         // What the fading takes of the ghost is given back
         float ghost = u_starGhost > 0.0 && whole < 1.0 ? starGhost(off, POINT_AREA) * (1.0 - whole) * (1.0 - smoothstep(0.9, 1.0, far / rings)) : 0.0;
         if (whole <= 0.0 && ghost <= 0.0) continue;
         float warmth = smoothstep(0.1, 0.5, hash33(cell + 1877.0).x);
         vec3 tint = screenLight(mix(u_starWarm_tint, u_starCool_tint, warmth));
 #ifdef FALLING
-        tint *= fallStar(warmth);
+        tint *= fallStar(warmth) * starGain;
 #endif
         float flux = 40.0 * u_starBright * pow(0.03 / (0.03 + dot(draw, 1.0 - open_)), 0.95);
         if (whole > 0.0) light += telescopeStar(off, tint, flux) * whole;
@@ -755,7 +781,12 @@ ${TELESCOPE_GLSL}
   const float PHOTO_FIRST = 0.066667;
   // The light a star is drawn whole from, and the most a pixel draws whole: the list takes no more
   const float PHOTO_WHOLE = 4.0;
+#ifdef FALLING
+  // Three times as many where the falling camera sees the sky squeezed: more stars reach a pixel
+  const int PHOTO_LIST = 24;
+#else
   const int PHOTO_LIST = 8;
+#endif
 
   // A faint star's light over that of its point's middle, "d2" the square of the way from it in the point's own widths
   float faintStar (float d2) {
@@ -835,16 +866,29 @@ ${TELESCOPE_GLSL}
       float brightest = lit * pow(many / (PHOTO_FIRST * each + held), power) * (PHOTO_FIRST * each < held ? u_starGiantLight : 1.0);
       if (brightest > 0.0006) {
         float reach = 0.7 * across * u_skyLens_focal / u_skyLens_radius * u_cameraZoom;
+        float rings = 1.0;
+        int around = near;
+#ifdef FALLING
+        // Seen squeezed a cell is narrower: a star that shows its shape is looked for as many more cells away, BRIGHT_RINGS at
+        // most, and ends before those do. The two finest levels are the grain, and keep to theirs
+        bool narrow = level < 2;
+        if (!narrow) {
+          rings = clamp(ceil(1.0 / fallNarrow), 1.0, float(BRIGHT_RINGS));
+          reach *= min(rings * fallNarrow, 1.0);
+          around = near > 0 ? int(2.0 * rings + 1.5) : 0;
+        }
+#else
+        bool narrow = level < 3;
+#endif
         // The pixel in its cell, 0 to 1, that cell by its middle in half cells, and how many cells away its reach ends
         vec3 homeCell = cubeHome(place, axis, cells);
         vec3 inCell = 0.5 * (place * cells - homeCell) + 0.5;
         vec2 here = vec2(dot(inCell, alongX), dot(inCell, alongY));
-        bool narrow = level < 3;
         // Where a level has giants a star's rank goes by its own place, not the pixel's: a giant is one to its halo's end
         bool own = level > 1 || PHOTO_FIRST * each < held;
-        float far = narrow ? 1.15 * reach * cells / (2.0 * least) : 1.07;
-        for (int y = 0; y < near; y++) for (int x = 0; x < near; x++) {
-          vec2 beside = vec2(float(x), float(y)) - 1.0;
+        float far = narrow ? 1.15 * reach * cells / (2.0 * least) : 1.07 * rings;
+        for (int y = 0; y < around; y++) for (int x = 0; x < around; x++) {
+          vec2 beside = vec2(float(x), float(y)) - rings;
           vec2 away = max(abs(beside + 0.5 - here) - 0.5, 0.0);
           if (dot(away, away) > far * far) continue;
           float over;
@@ -856,6 +900,9 @@ ${TELESCOPE_GLSL}
           float rank = dot(draw, shut) / PHOTO_SHARE;
           if (rank > 1.0) continue;
           vec2 off;
+#ifdef FALLING
+          starGain = 1.0;
+#endif
           if (narrow && over == 0.0) {
             vec2 to = (beside + vec2(dot(draw, alongX), dot(draw, alongY)) - here) * (2.0 / cells);
             off = to.x * perX + to.y * perY;
@@ -871,13 +918,13 @@ ${TELESCOPE_GLSL}
           float edge = 1.0 - dot(off, off) / (reach * reach);
           if (edge <= 0.0) continue;
           // The wide levels' cells gather by threes, as their clumps go
-          if (!narrow) rank *= exp2(u_starClumps * (3.0 * hash33(floor((cell + 0.5) / 6.0) + 53.0 * float(level) + 700.0).x - 1.5));
+          if (level > 2) rank *= exp2(u_starClumps * (3.0 * hash33(floor((cell + 0.5) / 6.0) + 53.0 * float(level) + 700.0).x - 1.5));
           if (rank > 1.0) continue;
           float ahead = (PHOTO_FIRST + rank) * each;
           bool giant = ahead < held;
           // A level's faintest fade out, so none is there for one pixel and not for the next
           float flux = lit * pow(many / (ahead + held), power) * (giant ? u_starGiantLight : 1.0) * min(30.0 * (1.0 - rank), 1.0);
-          edge *= edge;
+          edge *= edge * starGain;
           vec3 more = hash33(seed + 1780.0);
           float d2 = dot(off, off) * scale;
           float part = laid(flux, d2) * edge;

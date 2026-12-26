@@ -23,6 +23,7 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
 | The nebula at its defaults (`{"nebula":1}`) | 221.6 and 442.0, the defaults of the same runs 343.7 and 415.4: within the card's scatter | 23.12.2026, `--rate 60` |
 | The falling camera over a nebula and stars, no field: `cameraFall` 0.3 looking level, and 3 looking at the hole | 335.5 and 303.1, the scene's own camera of the same run 425.6 | one run |
 | The same round a hole of spin 0.95: `cameraFall` 0.4 falling, looking level, 3 looking at the hole, and 1.1 looking at what is left of the sky | 1 677, 875 and 481, the scene's own camera round it 1 127 | one run, read back 8 times (`--readback 8`) |
+| The falling camera hovering at 1.02, looking up, no field: the default stars; `starBright` 3; Hubble's sky at `starCount` 2 000 | 273, 709 and 1 740 | 26.12.2026, an RTX 3090 Ti by Vulkan, a pod, `--readback 8` |
 | A struck hole ringing at Wobble Size 0.1, Ringdown Clock held at 0.3 s | 476.1 (452.2 to 493.3) | 13.12.2026, three runs |
 | A struck hole's wave out (Ringdown Clock 0.5 s, Sheet 1) | 355 to 358 | 10.12.2026 |
 | A merger's wave out, the merged hole's lens and oval | 833 to 854 | 10.12.2026 |
