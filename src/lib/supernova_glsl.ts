@@ -2,15 +2,13 @@
 // laid once from it, and the march along each pixel's ray (supernova_pass.ts makes and draws them; supernova.ts gives
 // the blast's numbers).
 //
-// - Three maps are laid once for a seed, none of them a frame's: a volume of turbulence that repeats
-//   (supernovaVolumeFragment), a cube of how the forward shock's sheet is folded along each direction
-//   (supernovaSheetFragment), and the knots.
+// - Two maps are laid once for a seed, none of them a frame's: a volume of turbulence that repeats
+//   (supernovaVolumeFragment), and the knots.
 // - The march (supernovaMarchFragment) follows the ray through the ejecta in their own speeds, where their shape
 //   never changes, from the near side to the far one: the opaque fireball, whose surface is the depth its light
 //   gets out from, the glow of the decays, the haze of the shocked gas, and the wind of a pulsar.
-// - The shock's sheets are thinner than a step, so each step takes the sheet's light between its two ends whole, as
-//   the integral of the sheet's own profile over the distance from the front it runs across. A sheet seen edge on
-//   shines by the length of the ray in it, which draws the bright rim and every fold as a filament, as in the Veil.
+// - The forward shock's own sheets are a pass of their own (supernova_threads.ts): a young front lights no line, and an
+//   old one's threads are finer than a step of this march.
 // - What lies well past the ray's nearest point to the middle is written apart from the rest, so a hole's lens bends
 //   the far part alone: a lens moves what it bends by how far behind it that lies, so gas beside a hole, no farther
 //   behind it than some of its distance from it (BESIDE), is hardly moved and is drawn with the near part.
@@ -19,9 +17,8 @@ import { BLACK_BODY_GLSL } from './black_body'
 import { FLASH_KELVIN } from './supernova'
 import { declareRows, type UniformRows } from './uniform_rows'
 
-/** Texels a side of the turbulence's volume and of a face of the sheets' cube */
+/** Texels a side of the turbulence's volume */
 export const SUPERNOVA_VOLUME = 128
-export const SUPERNOVA_SHEETS = 1024
 
 export const SUPERNOVA_ROWS = {
   // Where the picture's rays start: the camera's axis on the target, device pixels, the focal length, and the height
@@ -35,8 +32,9 @@ export const SUPERNOVA_ROWS = {
   // 1 the star, 2 the blast; how far the star's breakout is, or how much of its own shape the blast has; the shocked
   // ejecta's light; the whole's brightness
   snStage: ['stage', 'grown', 'shocked', 'bright'],
-  // How far the sheets fold, their light, the haze's, the ejecta's lumps
-  snGas: ['folds', 'sheets', 'haze', 'lumps'],
+  // How many times longer an old shock's waves are along the field than across it, its sheets' light, the haze's, the
+  // ejecta's lumps
+  snGas: ['drawn', 'sheets', 'haze', 'lumps'],
   // A pulsar wind's light and reach, how lopsided the blast is, and the shocks' own time
   snWind: ['light', 'reach', 'lopsided', 'age']
 } as const satisfies UniformRows
@@ -142,71 +140,9 @@ ${SUPERNOVA_NOISE_GLSL}
   }
 `
 
-// The forward shock's sheets by direction, a face of a cube a draw: how far two sheets stand out from the mean
-// sphere, and how much gas each has met. A front lags where the gas is denser and shines brighter there
-export const supernovaSheetFragment = `#version 300 es
-  precision highp float;
-  precision highp int;
-  uniform float u_slice;
-  uniform float u_salt;
-  out vec4 laid;
-${SUPERNOVA_NOISE_GLSL}
-  vec3 faceWay (vec2 at, int face) {
-    if (face == 0) return vec3(1.0, -at.y, -at.x);
-    if (face == 1) return vec3(-1.0, -at.y, at.x);
-    if (face == 2) return vec3(at.x, 1.0, at.y);
-    if (face == 3) return vec3(at.x, -1.0, -at.y);
-    if (face == 4) return vec3(at.x, -at.y, 1.0);
-    return vec3(-at.x, -at.y, -1.0);
-  }
-  float folds (vec3 way, float size, int octaves, float kept, uint salt) {
-    float sum = 0.0, share = 1.0, total = 0.0;
-    vec3 p = way * size;
-    for (int i = 0; i < octaves; i++) {
-      sum += share * noised(p, 0, salt + uint(i)).x;
-      total += share;
-      share *= kept;
-      p = p * 2.03 + 5.1;
-    }
-    return sum / total * 1.6;
-  }
-  // Long folds: noise several times finer across a way than along it, the way turning with the bend of its place
-  float ribbons (vec3 p, vec3 along, float size, int octaves, float kept, uint salt) {
-    float sum = 0.0, share = 1.0, total = 0.0;
-    for (int i = 0; i < octaves; i++) {
-      vec3 q = p * size - along * dot(p * size, along) * 0.72;
-      sum += share * noised(q, 0, salt + uint(i)).x;
-      total += share;
-      share *= kept;
-      size *= 2.07;
-      p += 0.31;
-    }
-    return sum / total * 1.6;
-  }
-  void main () {
-    vec3 way = normalize(faceWay(2.0 * gl_FragCoord.xy / ${SUPERNOVA_SHEETS}.0 - 1.0, int(u_slice)));
-    uint salt = uint(u_salt) + 101u;
-    vec3 bent = way + 0.22 * vec3(folds(way, 2.3, 3, 0.5, salt + 1u), folds(way, 2.3, 3, 0.5, salt + 7u), folds(way, 2.3, 3, 0.5, salt + 13u));
-    float broad = folds(way, 1.4, 2, 0.5, salt + 19u);
-    float dents = abs(noised(bent * 4.3, 0, salt + 61u).x) * 1.5 + abs(noised(bent * 9.1, 0, salt + 67u).x) * 0.7;
-    vec3 alongOne = normalize(noised(way * 0.9 + 2.0, 0, salt + 79u).yzw + 1e-3);
-    float one = broad * 0.45 + 0.40 * (dents - 0.45) + 0.75 * ribbons(bent, alongOne, 4.2, 3, 0.34, salt + 23u);
-    // The clouds it runs into: broad patches of them, each drawn out in threads along the folds
-    float met = 0.72 * folds(way + 1.9, 1.7, 3, 0.55, salt + 37u) + 0.85 * ribbons(bent + 0.9, alongOne, 6.0, 4, 0.62, salt + 89u);
-    // The old shock's two outermost sheets: wide swells, where it ran out into thin gas and hung back in thick, and long
-    // low ripples on them, never a crumple, so each is seen edge on along long smooth lines
-    vec3 slow = vec3(dot(way, vec3(0.36, 0.48, -0.80)), dot(way, vec3(-0.80, 0.60, 0.0)), dot(way, vec3(0.48, 0.64, 0.60))) + 0.16 * vec3(folds(way, 1.7, 2, 0.4, salt + 103u), folds(way, 1.7, 2, 0.4, salt + 107u), folds(way, 1.7, 2, 0.4, salt + 109u));
-    float swell = 1.25 * folds(slow, 1.9, 2, 0.45, salt + 113u) + 0.55 * folds(slow, 3.7, 1, 0.5, salt + 127u);
-    float outerOld = swell + 0.15 * folds(slow, 6.3, 2, 0.3, salt + 131u);
-    float innerOld = 0.8 * swell + 0.75 * folds(slow, 2.7, 2, 0.4, salt + 137u) + 0.15 * folds(slow + 0.6, 5.7, 2, 0.3, salt + 139u) - 0.55;
-    laid = vec4(one, smoothstep(-0.14, 0.68, met - 0.25 * one), outerOld, innerOld);
-  }
-`
-
 /** The share of a ray's distance from the middle within which gas behind the middle still counts as beside it */
 export const BESIDE = 0.8
 const MARCH_STEPS = 48
-const SHEET_STEPS = 48
 // The steps the haze's march takes on each side of the middle
 const HAZE_STEPS = 28
 
@@ -214,7 +150,6 @@ export const supernovaMarchFragment = `#version 300 es
   precision highp float;
   precision highp int;
   precision highp sampler3D;
-  precision highp samplerCube;
   layout(location = 0) out vec4 far;
   layout(location = 1) out vec4 near;
 ${declareRows(SUPERNOVA_ROWS)}
@@ -226,11 +161,7 @@ ${declareRows(SUPERNOVA_ROWS)}
   uniform vec3 u_snSulphur;
   uniform vec3 u_snSmoke;
   uniform sampler3D u_snVolume;
-  uniform samplerCube u_snSheets;
   const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
-  // An old shock's sheets: how thin, and how far behind the front its gas has cooled to hydrogen's light
-  const float OLD_THIN = 0.0007;
-  const float COOLS = 0.0060;
 
 ${BLACK_BODY_GLSL}
 ${SUPERNOVA_SHAPE_GLSL}
@@ -283,57 +214,6 @@ ${SUPERNOVA_UNPARTED_GLSL}
       face = hotLight(mix(kelvin, ${FLASH_KELVIN}.0, struck * struck)) * mix(calm, flash, smoothstep(0.0, 0.6, struck));
     }
     light = vec4(mix(glow, face, cover), 1.0 - cover);
-  }
-
-  // A sheet's light as the integral from its front in, of exp(f / w)
-  float leading (float f, float w) { return w * exp(min(f, 0.0) / w); }
-  vec4 leading (vec4 f, float w) { return w * exp(min(f, vec4(0.0)) / w); }
-
-  // The shocks' sheets along a stretch of the ray, from "from" to "to". Young, a front this fast lights no line. Old, the
-  // gas behind the front cools: oxygen shines first, right behind it, and hydrogen a
-  // little farther in, so every sheet seen edge on is two threads side by side, teal without and red within; and the
-  // front that ran through one cloud after another is several sheets, one in another and nearly parallel
-  vec3 sheets (vec3 eye, vec3 way, float from, float to) {
-    vec3 light = vec3(0.0);
-    if (to <= from) return light;
-    float step_ = (to - from) / float(${SHEET_STEPS});
-    vec4 front = vec4(0.0);
-    // A sheet thinner than a pixel is drawn as wide as one, its light the same, or it breaks into dots
-    float thin = max(OLD_THIN, 0.7 / u_snPlace_pixels);
-    float kept = OLD_THIN / thin;
-    for (int i = 0; i <= ${SHEET_STEPS}; i++) {
-      float along = from + step_ * float(i);
-      vec3 at = eye + way * along;
-      float r = length(at);
-      vec3 out3 = at / r;
-      vec4 fold = texture(u_snSheets, out3);
-      r /= shapeOf(out3);
-      if (u_snShock_aged > 0.0) {
-        vec4 dist = r - (1.0 + u_snGas_folds * vec4(fold.b, mix(fold.b, fold.a, 0.5) - 0.10, fold.a, 1.35 * fold.a - 0.35 * fold.b - 0.25));
-        // A step no front crosses, or has crossed nearby, holds no light of a sheet: most steps, spared the rest
-        vec4 crossed = step(min(dist, front), vec4(0.0)) * step(vec4(-COOLS - 14.4 * thin), max(dist, front));
-        if (i > 0 && dot(crossed, vec4(1.0)) > 0.0) {
-          vec4 teal = leading(front, thin), tealNow = leading(dist, thin);
-          vec4 red = leading(front + COOLS, 1.6 * thin), redNow = leading(dist + COOLS, 1.6 * thin);
-          vec4 over = dist - front;
-          over = mix(over, vec4(1e-5), lessThan(abs(over), vec4(1e-5)));
-          // The clouds each sheet is in: broad, their edges feathered
-          vec4 gas = textureLod(u_snVolume, out3 * 0.31 + 0.17, 0.0);
-          vec4 met = smoothstep(vec4(0.43, 0.45, 0.25, 0.43), vec4(0.74, 0.76, 0.54, 0.72), gas);
-          met *= 0.03 + 0.97 * met;
-          // What shines evenly over the whole face a photograph takes off with its sky: a sheet met squarely is left a
-          // quarter of its light, one seen along itself all of it
-          vec4 squarely = min(abs(over) / step_, vec4(1.0));
-          met *= kept * (1.0 - 0.75 * squarely * squarely);
-          // Where the shock came on the cloud lately it shines in oxygen, where long since in hydrogen
-          vec4 late = smoothstep(0.40, 0.60, gas.yxwy);
-          light += u_snShock_aged * step_ * (u_snOxygen * dot(abs((tealNow - teal) / over), met * (1.0 - 0.9 * late)) * 6.5 +
-            u_snHydrogen * dot(abs((redNow - red) / over), met * (0.12 + 0.88 * late)) * 4.8);
-        }
-        front = dist;
-      }
-    }
-    return light * 9.0;
   }
 
   // The haze between the shocks along a stretch of the ray: electrons near light's speed in a field the shocks stretched, so
@@ -407,35 +287,26 @@ ${SUPERNOVA_UNPARTED_GLSL}
       return;
     }
     float swell = 1.0 + 0.14 * u_snWind_lopsided;
-    float outer = swell * (1.0 + (1.1 + 0.4 * u_snShock_aged) * u_snGas_folds);
-    // The haze's own bulges reach past the folds
-    outer = max(outer, swell * 1.42 * (1.0 - u_snShock_aged) * step(1e-6, u_snGas_haze * u_snStage_shocked));
+    // The gas ends at its free edge or at the contact, and the haze's bulges reach past both
+    float ends = min(u_snShock_edge, u_snShock_contact) + 0.03;
+    float body = swell * ends;
+    float outer = max(body, swell * 1.42 * (1.0 - u_snShock_aged) * step(1e-6, u_snGas_haze * u_snStage_shocked));
     if (missSq > outer * outer) discard;
     float jitter = dither(px);
     float half_ = sqrt(outer * outer - missSq);
     if (nearest + half_ < 0.0) discard;
 
-    // The sheets, each half of the ray by itself: from the outermost fold in to the innermost
-    float inner = max((1.0 - (1.5 + 1.0 * u_snShock_aged) * u_snGas_folds - 0.10) * (1.0 - 0.14 * u_snWind_lopsided), 0.0);
-    float innerHalf = missSq < inner * inner ? sqrt(inner * inner - missSq) : 0.0;
-    vec3 nearSheets = vec3(0.0), farSheets = vec3(0.0);
-    if (u_snGas_sheets * u_snShock_aged > 0.0) {
-      nearSheets = sheets(eye, way, max(nearest - half_, 0.0), max(nearest - innerHalf, 0.0)) * u_snGas_sheets;
-      farSheets = sheets(eye, way, max(nearest + innerHalf, 0.0), max(nearest + half_, 0.0)) * u_snGas_sheets;
-    }
-
+    vec3 nearHaze = vec3(0.0), farHaze = vec3(0.0);
     float haze = u_snGas_haze * u_snStage_shocked * (1.0 - u_snShock_aged);
     if (haze > 0.0) {
       vec3 smoke = u_snSmoke * hazeTint(eye, way, nearest);
-      nearSheets += smoke * (haze * hazeAlong(eye, way, max(nearest - half_, 0.0), max(nearest, 0.0), hazeStreaks(eye, way, nearest, missSq, -1.0)));
-      farSheets += smoke * (haze * hazeAlong(eye, way, max(nearest, 0.0), nearest + half_, hazeStreaks(eye, way, nearest, missSq, 1.0)));
+      nearHaze = smoke * (haze * hazeAlong(eye, way, max(nearest - half_, 0.0), max(nearest, 0.0), hazeStreaks(eye, way, nearest, missSq, -1.0)));
+      farHaze = smoke * (haze * hazeAlong(eye, way, max(nearest, 0.0), nearest + half_, hazeStreaks(eye, way, nearest, missSq, 1.0)));
     }
 
     // The ejecta and what is among them
     vec4 fore = vec4(0.0, 0.0, 0.0, 1.0);
     vec4 back = vec4(0.0, 0.0, 0.0, 1.0);
-    float ends = min(u_snShock_edge, u_snShock_contact) + 0.03;
-    float body = swell * ends;
     // Opaque gas has a surface to find; a pulsar's wind alone is smooth and takes half the steps, and nothing takes none
     int steps = u_snLight_photosphere > 0.02 || u_snLight_glow > 0.03 ? ${MARCH_STEPS} : (u_snWind_light > 0.0 ? ${MARCH_STEPS / 2} : 0);
     if (missSq < body * body && steps > 0) {
@@ -515,7 +386,7 @@ ${SUPERNOVA_UNPARTED_GLSL}
       }
     }
     // The near sheet stands before all of it, the far one behind
-    near = vec4((nearSheets + fore.rgb) * u_snStage_bright, fore.a);
-    far = vec4((back.rgb + back.a * farSheets) * u_snStage_bright, back.a);
+    near = vec4((nearHaze + fore.rgb) * u_snStage_bright, fore.a);
+    far = vec4((back.rgb + back.a * farHaze) * u_snStage_bright, back.a);
   }
 `

@@ -217,35 +217,37 @@ RTX; 3.8 s while each vertex halved its ring), the step's 11.7 to 13.6 s within 
 
 ## A supernova and its dust
 
-`supernova_pass.ts` (`docs/scene/supernova.md`), no field, `--rate 60`. The march and the knots: an RTX 3070, Vulkan,
-a pod, 26.12.2026, read back, the fireball's row at `7b913b4c`, before the knots' present shader, `supernovaSize` 0.4
-and `starRadiusStart` 0.004 where a row names neither, the preset's row by its own settings. The star and the dust:
-RTX by its clock. The composite's variants that read the layers take what the scene without them does, 157 to 203 µs
-on the pod.
+`supernova_pass.ts` (`docs/scene/supernova.md`), no field, `--rate 60`. The march, the knots and the old shock's
+threads: an RTX 3070, Vulkan, a pod, 26.12.2026, read back, the fireball's row at `7b913b4c`, before the knots' present
+shader, `supernovaSize` 0.4 and `starRadiusStart` 0.004 where a row names neither, a preset's row by its own settings.
+The star and the dust: RTX by its clock. The composite's variants that read the layers take what the scene without them
+does, 157 to 203 µs on the pod.
 
 ```
-node scripts/bench.mjs passes dist --rate 60 --seconds 1 --readback 8 --readback-passes "composite,supernova march,supernova knots" --set '{"fieldEnabled":false,"supernova":1,"starRadiusStart":0.004,"supernovaSize":0.4,"blast":10.3}' --set '{"fieldEnabled":false,"supernova":1,"starRadiusStart":0.004,"supernovaSize":0.4,"blast":13.6}'
+node scripts/bench.mjs passes dist --rate 60 --seconds 1 --readback 8 --readback-passes "composite,supernova march,supernova knots,supernova threads,supernova threads laid" --set '{"fieldEnabled":false,"supernova":1,"starRadiusStart":0.004,"supernovaSize":0.4,"blast":10.3}' --set '{"fieldEnabled":false,"supernova":1,"starRadiusStart":0.004,"supernovaSize":0.4,"blast":13.6}'
 node scripts/bench.mjs passes dist --rate 60 --set '{"fieldEnabled":false,"dustVolume":1,"echoPower":2.4,"echoPowerDecay":30,"echoDecay":0.4,"lightCrossTime":18,"dustThreshold":0.6,"dustEdge":0.16,"blast":2,"dustShell":0.8}'
 ```
 
-| **Now**, µs a frame | The march | The knots | The dust |
-|---|---|---|---|
-| The star: `starRadiusStart` 0.24, no `blast` | 70 | | |
-| The fireball: `blast` 0.8, `starRadiusStart` 0.1, `supernovaSize` 0.7 | 1 204 | 664 | |
-| The nebula: `blast` 3, `starRadiusStart` 0.1, `supernovaSize` 0.6 | 1 191 | 704 | |
-| 400 years: `blast` 10.3 | 2 135 | 1 360 | |
-| The Supernova Remnant preset, its long lens | 1 923 | 1 899 | |
-| A pulsar's wind: `blast` 9.2, `supernovaWind` 2, `supernovaWindSize` 0.88 | 2 374 | 3 323 | |
-| The old remnant: `blast` 13.6 | 3 076 | 754 | |
-| The flash on the dust: `dustShell` 0.4 | | | 3 833 |
-| `dustShell` 0.8, the command's: the frame full of it, the dearest read | | | 12 266 |
-| `dustShell` 1.5, its end, the camera within the shell | | | 3 666 |
+| **Now**, µs a frame | The march | The knots | The old shock's threads | The dust |
+|---|---|---|---|---|
+| The star: `starRadiusStart` 0.24, no `blast` | 70 | | | |
+| The fireball: `blast` 0.8, `starRadiusStart` 0.1, `supernovaSize` 0.7 | 1 204 | 664 | | |
+| The nebula: `blast` 3, `starRadiusStart` 0.1, `supernovaSize` 0.6 | 1 191 | 704 | | |
+| 400 years: `blast` 10.3 | 2 135 | 1 360 | | |
+| The Supernova Remnant preset, its long lens | 1 923 | 1 899 | | |
+| A pulsar's wind: `blast` 9.2, `supernovaWind` 2, `supernovaWindSize` 0.88 | 2 374 | 3 323 | | |
+| The old remnant: `blast` 13.6 | 32 | 754 | 5 611 | |
+| The Veil Nebula preset, its long lens | 17 | | 8 836 | |
+| The flash on the dust: `dustShell` 0.4 | | | | 3 833 |
+| `dustShell` 0.8, the command's: the frame full of it, the dearest read | | | | 12 266 |
+| `dustShell` 1.5, its end, the camera within the shell | | | | 3 666 |
 
 **What sets it.**
 - **The pixels it covers**: every pass is dropped outside the blast's or the shell's own circle, so Remnant Size and
   Dust Shell Size set the cost by their square until the frame is full.
-- **An old remnant's four sheets**: 98 steps a pixel, each a lookup of the sheets' cube. A step no front crosses skips
-  the clouds' lookup and the sheets' sixteen exponents, which spares some four tenths of the march.
+- **An old shock's threads** (both passes together, the second lays them over, some 60) march at `THREAD_SHARE` of the
+  width and height: some 80 steps a pixel in the preset's close-up, 20 of them with light, and those make most of
+  it, by the turbulence they read at scattered places. At the picture's full size they take 1.8 times as long.
 - **The haze** of a young remnant: 28 steps each side of the middle, two lookups a step, five a side for its streaks and
   one a pixel for its hue.
 - **The knots** are a million quads from the breakout on, those too faint or behind the opaque gas sent off the frame;

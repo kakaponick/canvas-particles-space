@@ -743,6 +743,24 @@ function SettingsBody () {
             <SettingSlider field="supernovaSheets" />
             <SettingSlider field="supernovaFolds" />
           </SettingsGroup>
+          <SettingsGroup label="Old Shock Threads">
+            <SettingSlider field="supernovaRipples" />
+            <SettingSlider field="supernovaRippleSize" />
+            <SettingSlider field="supernovaDrawn" />
+            <SettingSlider field="supernovaThread" />
+            <SettingSlider field="supernovaCover" />
+            <SettingSlider field="supernovaTorn" />
+            <SettingSlider field="supernovaNetSize" />
+            <SettingSlider field="supernovaNetDepth" />
+          </SettingsGroup>
+          <SettingsGroup label="Old Shock Light">
+            <SettingSlider field="supernovaVeil" />
+            <SettingSlider field="supernovaCooled" />
+            <SettingSlider field="supernovaCooling" />
+            <SettingSlider field="supernovaBare" />
+            <SettingSlider field="supernovaNetLight" />
+            <SettingSlider field="supernovaStretch" />
+          </SettingsGroup>
           <SettingsGroup label="Old Ring">
             <SettingSlider field="supernovaRing" />
             <SettingSlider field="supernovaRingSize" />

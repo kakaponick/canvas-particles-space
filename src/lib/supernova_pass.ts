@@ -7,22 +7,25 @@ import { ATTRIBUTE_LOCATIONS, finishProgram, startProgram, type ProgramBuild } f
 import { getUniform, put4, rowUniforms, setUniform2f, setUniform3f, setUniform4f } from './gl_uniforms'
 import { KNOTS_MOST, KNOTS_SIDE, supernovaKnotFragment, supernovaKnotVertex, supernovaKnotsFragment } from './supernova_knots'
 import {
-  SUPERNOVA_ROWS, SUPERNOVA_SHEETS, SUPERNOVA_VERTEX, SUPERNOVA_VOLUME, supernovaMarchFragment, supernovaSheetFragment, supernovaVolumeFragment
+  SUPERNOVA_ROWS, SUPERNOVA_VERTEX, SUPERNOVA_VOLUME, supernovaMarchFragment, supernovaVolumeFragment
 } from './supernova_glsl'
+import { THREAD_ROWS, THREAD_SHARE, THREAD_WAVES, netHigh, netTiles, threadFragment, threadLayFragment, threadWavesFragment } from './supernova_threads'
 import { DUST_ROWS, blastDustFragment, type BlastDust } from './blast_dust'
 import type { SceneColor } from './scene_color'
 import { bentShare, type SupernovaFrame, type SupernovaLook, type SupernovaView } from './supernova'
 import { SCREEN_GAMMA } from './shift_light'
 import { QUAD_VERTEX_COUNT } from './stroke_shaders'
-import { ARRAY_UNITS, CUBE_UNITS, TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
+import { ARRAY_UNITS, TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
 
 export interface SupernovaPrograms {
   volume: ProgramBuild | null
-  sheet: ProgramBuild | null
   knots: ProgramBuild | null
   march: ProgramBuild | null
   knot: ProgramBuild | null
   dust: ProgramBuild | null
+  waves: ProgramBuild | null
+  threads: ProgramBuild | null
+  threadLay: ProgramBuild | null
 }
 
 /** Hands the passes' programs to the driver */
@@ -30,24 +33,28 @@ export function startSupernovaPrograms (gl: WebGL2RenderingContext): SupernovaPr
   const quad = { a_position: ATTRIBUTE_LOCATIONS.position }
   return {
     volume: startProgram(gl, SUPERNOVA_VERTEX, supernovaVolumeFragment, quad),
-    sheet: startProgram(gl, SUPERNOVA_VERTEX, supernovaSheetFragment, quad),
     knots: startProgram(gl, SUPERNOVA_VERTEX, supernovaKnotsFragment, quad),
     march: startProgram(gl, SUPERNOVA_VERTEX, supernovaMarchFragment, quad),
     knot: startProgram(gl, supernovaKnotVertex, supernovaKnotFragment, {}),
-    dust: startProgram(gl, SUPERNOVA_VERTEX, blastDustFragment, quad)
+    dust: startProgram(gl, SUPERNOVA_VERTEX, blastDustFragment, quad),
+    waves: startProgram(gl, SUPERNOVA_VERTEX, threadWavesFragment, quad),
+    threads: startProgram(gl, SUPERNOVA_VERTEX, threadFragment, quad),
+    threadLay: startProgram(gl, SUPERNOVA_VERTEX, threadLayFragment, quad)
   }
 }
 
 /** The passes, their maps and layers made; null where a program does not build. `builds` are startSupernovaPrograms' */
 export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startSupernovaPrograms(gl)) {
   const volumeProgram = finishProgram(gl, builds.volume)
-  const sheetProgram = finishProgram(gl, builds.sheet)
   const knotsProgram = finishProgram(gl, builds.knots)
   const marchProgram = finishProgram(gl, builds.march)
   const knotProgram = finishProgram(gl, builds.knot)
   const dustProgram = finishProgram(gl, builds.dust)
-  const programs = [volumeProgram, sheetProgram, knotsProgram, marchProgram, knotProgram, dustProgram]
-  if (!dustProgram || !volumeProgram || !sheetProgram || !knotsProgram || !marchProgram || !knotProgram) {
+  const wavesProgram = finishProgram(gl, builds.waves)
+  const threadsProgram = finishProgram(gl, builds.threads)
+  const threadLayProgram = finishProgram(gl, builds.threadLay)
+  const programs = [volumeProgram, knotsProgram, marchProgram, knotProgram, dustProgram, wavesProgram, threadsProgram, threadLayProgram]
+  if (!wavesProgram || !threadsProgram || !threadLayProgram || !dustProgram || !volumeProgram || !knotsProgram || !marchProgram || !knotProgram) {
     for (const program of programs) gl.deleteProgram(program)
     return null
   }
@@ -60,12 +67,17 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
   gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
   gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
   for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, name, gl.REPEAT)
-  const sheets = gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0 + CUBE_UNITS.supernovaSheets)
-  gl.bindTexture(gl.TEXTURE_CUBE_MAP, sheets)
-  gl.texStorage2D(gl.TEXTURE_CUBE_MAP, 1, gl.RGBA16F, SUPERNOVA_SHEETS, SUPERNOVA_SHEETS)
-  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  // The waves an old shock's front stands in (supernova_threads.ts), their value and their slope, and how they bend
+  const [waves, bends] = [VOLUME_UNITS.supernovaWaves, VOLUME_UNITS.supernovaBends].map(unit => {
+    const texture = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    gl.bindTexture(gl.TEXTURE_3D, texture)
+    gl.texStorage3D(gl.TEXTURE_3D, 3, gl.RGBA16F, THREAD_WAVES, THREAD_WAVES, THREAD_WAVES)
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, name, gl.REPEAT)
+    return texture
+  })
   // The strokes' three maps, a layer each, read a texel a stroke
   const knots = gl.createTexture()
   gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.supernovaKnots)
@@ -73,6 +85,8 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
   gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA32F, KNOTS_SIDE, KNOTS_SIDE, 3)
   for (const name of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.NEAREST)
   let layers = gl.createTexture()
+  let threadLayers = gl.createTexture()
+  const threadBuffer = gl.createFramebuffer()
   const framebuffer = gl.createFramebuffer()
   const layersBuffer = gl.createFramebuffer()
   // The knots take no attribute: an array of their own, with none on
@@ -94,9 +108,18 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
   })
   const marchUniforms = uniformsOf(marchProgram)
   const knotUniforms = uniformsOf(knotProgram)
+  const threadUniforms = { ...uniformsOf(threadsProgram), ...rowUniforms(gl, threadsProgram, THREAD_ROWS) }
+  gl.useProgram(threadsProgram)
+  gl.uniform1i(gl.getUniformLocation(threadsProgram, 'u_snVolume'), VOLUME_UNITS.supernova)
+  gl.uniform1i(gl.getUniformLocation(threadsProgram, 'u_snRipples'), VOLUME_UNITS.supernovaWaves)
+  gl.uniform1i(gl.getUniformLocation(threadsProgram, 'u_snBends'), VOLUME_UNITS.supernovaBends)
+  gl.useProgram(threadLayProgram)
+  gl.uniform1i(gl.getUniformLocation(threadLayProgram, 'u_snThreads'), ARRAY_UNITS.supernovaThreads)
+  const threadSize = getUniform(gl, threadLayProgram, 'u_snSize')
+  // The picture's camera at the size the threads are drawn at
+  const threadView: SupernovaView = { width: 1, height: 1, axisX: 0, axisY: 0, focal: 1, x: 0, y: 0, z: 1, unit: 1, turn: [1, 0, 0, 0, 1, 0, 0, 0, 1] }
   gl.useProgram(marchProgram)
   gl.uniform1i(gl.getUniformLocation(marchProgram, 'u_snVolume'), VOLUME_UNITS.supernova)
-  gl.uniform1i(gl.getUniformLocation(marchProgram, 'u_snSheets'), CUBE_UNITS.supernovaSheets)
   const dustUniforms = {
     ...rowUniforms(gl, dustProgram, DUST_ROWS),
     right: getUniform(gl, dustProgram, 'u_snRight'),
@@ -135,7 +158,15 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
     slices(volumeProgram!, SUPERNOVA_VOLUME, SUPERNOVA_VOLUME, slice => gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, volume, 0, slice))
     gl.activeTexture(gl.TEXTURE0 + VOLUME_UNITS.supernova)
     gl.generateMipmap(gl.TEXTURE_3D)
-    slices(sheetProgram!, 6, SUPERNOVA_SHEETS, face => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + face, sheets, 0))
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
+    slices(wavesProgram!, THREAD_WAVES, THREAD_WAVES, slice => {
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, waves, 0, slice)
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, bends, 0, slice)
+    })
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, null, 0, 0)
+    gl.activeTexture(gl.TEXTURE0 + VOLUME_UNITS.supernovaWaves)
+    gl.generateMipmap(gl.TEXTURE_3D)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
     const maps = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2]
     maps.forEach((attachment, layer) => gl.framebufferTextureLayer(gl.FRAMEBUFFER, attachment, knots, 0, layer))
     gl.drawBuffers(maps)
@@ -144,22 +175,32 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
     gl.enable(gl.BLEND)
   }
 
+  // Two layers of light, bound at `unit` and drawn into by `buffer`
+  function layer (unit: number, buffer: WebGLFramebuffer | null, wide: number, high: number) {
+    const texture = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture)
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16F, wide, high, 2)
+    for (const name of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.LINEAR)
+    for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.CLAMP_TO_EDGE)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, buffer)
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texture, 0, 0)
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, texture, 0, 1)
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
+    return texture
+  }
+
   function resize (wide: number, high: number) {
     if (wide === width && high === height) return
     width = wide
     height = high
     gl.deleteTexture(layers)
-    layers = gl.createTexture()
-    gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.supernovaLayers)
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, layers)
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16F, width, height, 2)
-    for (const name of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.LINEAR)
-    for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.CLAMP_TO_EDGE)
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, layersBuffer)
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, layers, 0, 0)
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, layers, 0, 1)
-    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
+    gl.deleteTexture(threadLayers)
+    layers = layer(ARRAY_UNITS.supernovaLayers, layersBuffer, width, height)
+    threadView.width = Math.max(Math.round(width * THREAD_SHARE), 1)
+    threadView.height = Math.max(Math.round(height * THREAD_SHARE), 1)
+    threadLayers = layer(ARRAY_UNITS.supernovaThreads, threadBuffer, threadView.width, threadView.height)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   }
 
@@ -177,7 +218,7 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
     put4(gl, u.snShock, 'edge', frame.edge, 'reverse', frame.reverse, 'contact', frame.contact, 'aged', frame.aged)
     put4(gl, u.snLight, 'photosphere', frame.photosphere, 'kelvin', frame.kelvin, 'depth', frame.depth, 'glow', frame.glow)
     put4(gl, u.snStage, 'stage', frame.stage, 'grown', frame.stage < 2 ? frame.breakout : frame.flown, 'shocked', frame.shocked, 'bright', look.supernova * frame.flash)
-    put4(gl, u.snGas, 'folds', look.supernovaFolds, 'sheets', look.supernovaSheets * frame.shocked, 'haze', look.supernovaHaze, 'lumps', look.supernovaLumps)
+    put4(gl, u.snGas, 'drawn', look.supernovaDrawn, 'sheets', look.supernovaSheets * frame.shocked, 'haze', look.supernovaHaze, 'lumps', look.supernovaLumps)
     put4(gl, u.snWind, 'light', look.supernovaWind * frame.shocked, 'reach', look.supernovaWindSize, 'lopsided', look.supernovaLopsided * frame.lopsided, 'age', frame.age)
     setUniform3f(gl, u.right, turn[0], turn[1], turn[2])
     setUniform3f(gl, u.down, turn[3], turn[4], turn[5])
@@ -186,6 +227,41 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
     setUniform3f(gl, u.oxygen, look.oxygen.r ** SCREEN_GAMMA, look.oxygen.g ** SCREEN_GAMMA, look.oxygen.b ** SCREEN_GAMMA)
     setUniform3f(gl, u.sulphur, look.sulphur.r ** SCREEN_GAMMA, look.sulphur.g ** SCREEN_GAMMA, look.sulphur.b ** SCREEN_GAMMA)
     setUniform3f(gl, u.smoke, look.smoke.r ** SCREEN_GAMMA, look.smoke.g ** SCREEN_GAMMA, look.smoke.b ** SCREEN_GAMMA)
+  }
+
+  // An old shock's threads, drawn at a size of their own and added to the light the march left, letting through what it does
+  function drawThreads (look: SupernovaLook, frame: SupernovaFrame, view: SupernovaView) {
+    const u = threadUniforms
+    gl.useProgram(threadsProgram)
+    threadView.axisX = view.axisX * threadView.width / view.width
+    threadView.axisY = view.axisY * threadView.height / view.height
+    threadView.focal = view.focal * threadView.width / view.width
+    threadView.x = view.x
+    threadView.y = view.y
+    threadView.z = view.z
+    threadView.unit = view.unit
+    threadView.turn = view.turn
+    send(u, look, frame, threadView)
+    // Tiles of the waves on a radius for ripples as long as the setting: their longest is 0.4 of a tile
+    const tiles = 0.4 / look.supernovaRippleSize
+    put4(gl, u.snWaves, 'broad', 0.28 * look.supernovaFolds, 'ripple', 0.0056 * look.supernovaRipples * look.supernovaRippleSize / 0.027, 'tiles', tiles, 'step', 0.16 * look.supernovaRippleSize)
+    put4(gl, u.snZones, 'thin', look.supernovaThread, 'cooling', look.supernovaCooling, 'cooled', look.supernovaCooled, 'veil', look.supernovaVeil)
+    put4(gl, u.snClouds, 'cover', look.supernovaCover, 'torn', look.supernovaTorn, 'bare', look.supernovaBare, 'stretch', look.supernovaStretch)
+    put4(gl, u.snNet, 'tiles', netTiles(look.supernovaNetSize), 'deep', look.supernovaNetDepth, 'light', look.supernovaNetLight, 'high', netHigh(look.supernovaNetSize))
+    gl.bindFramebuffer(gl.FRAMEBUFFER, threadBuffer)
+    gl.viewport(0, 0, threadView.width, threadView.height)
+    gl.clearBufferfv(gl.COLOR, 0, clear)
+    gl.clearBufferfv(gl.COLOR, 1, clear)
+    gl.disable(gl.BLEND)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+    gl.enable(gl.BLEND)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, layersBuffer)
+    gl.viewport(0, 0, width, height)
+    gl.useProgram(threadLayProgram)
+    setUniform2f(gl, threadSize, width, height)
+    gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   }
 
   // Draws the frame's blast into the layers; leaves the page's blending and the scene's array as it found them, the
@@ -202,6 +278,7 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
       send(marchUniforms, look, frame, view)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
       gl.enable(gl.BLEND)
+      if (frame.stage > 1 && frame.aged > 0 && look.supernovaSheets > 0) drawThreads(look, frame, view)
       const count = Math.min(Math.round(look.supernovaKnots * 1000), KNOTS_MOST)
       if (frame.stage > 1 && count > 0 && look.supernovaKnotLight > 0) {
         gl.useProgram(knotProgram)
@@ -252,9 +329,10 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds = startS
 
   function dispose () {
     for (const program of programs) gl.deleteProgram(program)
-    for (const texture of [volume, sheets, knots, layers]) gl.deleteTexture(texture)
+    for (const texture of [volume, waves, bends, knots, layers, threadLayers]) gl.deleteTexture(texture)
     gl.deleteFramebuffer(framebuffer)
     gl.deleteFramebuffer(layersBuffer)
+    gl.deleteFramebuffer(threadBuffer)
     gl.deleteVertexArray(bare)
   }
 

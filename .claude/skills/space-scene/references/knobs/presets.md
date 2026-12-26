@@ -30,7 +30,7 @@ what it sets.
   - Bodies: `Magnetar`, `Pulsar` (its two radio beams), `Earth` (`planetMass` 0), `Binary` (a pair and its wave on the
     sheet), `Merger` (`companionInspiral`: the pair closes, merges and rings once, and stays one hole until another
     preset is applied), `Supernova` (half a year after the blast), `Supernova Remnant` (some 650 years, as Webb
-    photographs one) and `Light Echo` (the flash alone on a shell of dust), a track on `blast` runs each; `Sun`,
+    photographs one), `Veil Nebula` (some 12 000 years, the shock's edge close up; its pan fits `blast` 14) and `Light Echo` (the flash alone on a shell of dust), a track on `blast` runs each; `Sun`,
     `Sunspot`, `Sun in Ultraviolet`, `Eclipse` and `Red Giant` (sun.md).
   - Show: `Title Card` (the title, the film look and the grade), `Particle Figure` (a shape of the field).
 - Title fonts: `unbounded`, `orbitron`, `geistMono`; the first and the last follow `titleWeight`.

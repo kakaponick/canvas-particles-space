@@ -152,4 +152,57 @@ export default function supernova ({ law }, m) {
     }
     t.below('the widest gap between a step\'s glow and its mean summed finely, the glow at most 1', widest, 0.004)
   })
+
+  // An old shock's thread is the ray's length in a thin sheet, taken over a step in closed form. Held to that length
+  // summed finely over whole rays past a sphere, from one that misses it to one that crosses it squarely, a ripple on it
+  // or none; a step's ends lie anywhere against the fold, so each ray is taken from several first places
+  law('A thread of an old shock is as bright as its ray is long in the sheet, and its lines stand in the order the gas cools', t => {
+    const run = readGlsl(cutFunction(m.supernova_threads.threadFragment, 'sheetStep', ['d0', 's0', 'd1', 's1', 'h']).text)
+    const stride = 0.0016
+    const depth = (miss, along, high) => Math.hypot(miss, along) - 1 - high * Math.sin(along * 200 + 1)
+    const slope = (miss, along, high) => along / Math.hypot(miss, along) - high * 200 * Math.cos(along * 200 + 1)
+    const thin = [0.0002, 0.0005, 0.0008]
+    const off = [0, -0.0004, -0.0007]
+    // The light of the three lines along one ray, by the shader's steps
+    const drawn = (miss, high, first) => {
+      const sum = [0, 0, 0]
+      for (let from = -0.12 + first * stride; from < 0.12; from += stride) {
+        const to = from + stride
+        const [d0, s0, d1, s1] = [depth(miss, from, high), slope(miss, from, high), depth(miss, to, high), slope(miss, to, high)]
+        // Nothing shines this far out of the sheet, or this deep behind it
+        if (Math.min(d0, d1) > 0.002 || Math.max(d0, d1) < -0.012) continue
+        const got = run({ d0, s0, d1, s1, h: stride }, `vec3 held = sheetStep(d0, s0, d1, s1, h, vec3(${off.map(v => v.toFixed(6))}), vec3(${thin.map(v => v.toFixed(6))}), 0.0);`, ['held.x', 'held.y', 'held.z'])
+        for (let k = 0; k < 3; k++) sum[k] += got[k]
+      }
+      return sum
+    }
+    let widest = 0
+    let brightest = 0
+    for (const high of [0, 0.0006]) {
+      for (const miss of [1.0006, 1.0002, 0.9999, 0.9995, 0.998, 0.995]) {
+        const summed = [0, 0, 0]
+        const fine = 0.000004
+        for (let along = -0.12; along < 0.12; along += fine) {
+          const d = depth(miss, along, high)
+          for (let k = 0; k < 3; k++) if (d < off[k]) summed[k] += Math.exp((d - off[k]) / thin[k]) * fine
+        }
+        for (const first of [0, 0.37, 0.71]) {
+          const got = drawn(miss, high, first)
+          for (let k = 0; k < 3; k++) {
+            widest = Math.max(widest, Math.abs(got[k] - summed[k]))
+            brightest = Math.max(brightest, summed[k])
+          }
+        }
+      }
+    }
+    t.below('the widest gap between the shader\'s light and the length summed finely, over the brightest thread', widest / brightest, 0.06)
+    // Where each line is brightest across the edge, inward from the front
+    const peak = [0, 0, 0]
+    const most = [0, 0, 0]
+    for (let inward = -0.0002; inward < 0.0022; inward += 0.0001) {
+      drawn(1 - inward, 0, 0.2).forEach((light, k) => { if (light > most[k]) { most[k] = light; peak[k] = inward } })
+    }
+    t.above('hydrogen\'s thread behind oxygen\'s, shares of the shock\'s radius', peak[1] - peak[0], 0.0003)
+    t.above('and sulphur\'s behind hydrogen\'s', peak[2] - peak[1], 0.0002)
+  })
 }

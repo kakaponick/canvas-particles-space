@@ -34,7 +34,7 @@ its default, nature's value or its end where the words say so.
 | Orbiting Stars | [orbiting-stars.md](knobs/orbiting-stars.md) | stars on orbits; a star torn into the field |
 | Neighbour Star | [neighbour-star.md](knobs/neighbour-star.md) | an X-ray binary: Roche lobe, accretion disc |
 | Flows | [flows.md](knobs/flows.md) | bands of matter told where to go; the traced disc |
-| Supernova | [supernova.md](knobs/supernova.md) | the blast on its clock: star, glare, light front, echo, dust, remnant |
+| Supernova | [supernova.md](knobs/supernova.md) | the blast: star, glare, light front, echo, dust, remnant, the Veil |
 | Ringdown | [ringdown.md](knobs/ringdown.md) | a struck horizon on its clock |
 | Title | [title.md](knobs/title.md) | the title's words, arrival, light, fall and leaving |
 | Space Grid | [space-grid.md](knobs/space-grid.md) | the sheet's well; matter on the sheet; the lensed grid; the lattice; the horizon grid |

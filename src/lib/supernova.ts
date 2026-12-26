@@ -212,7 +212,7 @@ export const speedOfEdge = (mass: number, energy: number) => Math.sqrt(10 / 3 * 
 // the star shed before cream, the shocked haze a mauve grey (Cassiopeia A, 2023)
 export const SUPERNOVA_FILTERS = [
   null,
-  { hydrogen: '#ff3340', oxygen: '#4a78ff', sulphur: '#a8d83a', smoke: '#6f78a8' },
+  { hydrogen: '#ff2a4a', oxygen: '#1f62ff', sulphur: '#94ca1e', smoke: '#6f78a8' },
   { hydrogen: '#f2dcb8', oxygen: '#ee6fa6', sulphur: '#ff6e30', smoke: '#929bb2' }
 ] as const
 
@@ -220,7 +220,8 @@ export const SUPERNOVA_FILTERS = [
 export const SUPERNOVA_LOOK = [
   'supernova', 'supernovaKnots', 'supernovaKnotLight', 'supernovaKnotSize', 'supernovaHairs', 'supernovaLumps', 'supernovaHaze',
   'supernovaSheets', 'supernovaFolds', 'supernovaRing', 'supernovaRingSize', 'supernovaRingTilt', 'supernovaRingTurn', 'supernovaWind',
-  'supernovaWindSize', 'supernovaSeed', 'supernovaLopsided'
+  'supernovaWindSize', 'supernovaSeed', 'supernovaLopsided', 'supernovaRipples', 'supernovaRippleSize', 'supernovaDrawn', 'supernovaThread', 'supernovaCooling',
+  'supernovaCooled', 'supernovaVeil', 'supernovaCover', 'supernovaTorn', 'supernovaBare', 'supernovaStretch', 'supernovaNetSize', 'supernovaNetDepth', 'supernovaNetLight'
 ] as const
 export type SupernovaLook = Record<typeof SUPERNOVA_LOOK[number], number> & { hydrogen: SceneColor, oxygen: SceneColor, sulphur: SceneColor, smoke: SceneColor }
 

@@ -1217,8 +1217,40 @@ export const SIMULATION_SETTING_SPECS = {
     supernovaHaze: curved(spoken(spec('Haze', 0, 4, 0.01, times(2), 'Smoky glow between the shocks', { default: 1, gate: ['supernova', 'blast'] }), 'Remnant Haze'), 2),
     // Ends: 0, none; 10, an old remnant's threads burnt to white
     supernovaSheets: curved(spoken(spec('Shock Light', 0, 10, 0.01, times(2), 'Brightness of the shock\'s thin sheets', { default: 1, gate: ['supernova', 'blast'] }), 'Shock Brightness'), 2),
-    // Ends: 0, a sphere; 0.3, folds a third of its radius deep, no longer a shell
+    // Ends: 0, no broad folds; 0.3, folds some 6% of its radius deep, past which the ribbons cross and lose their run
     supernovaFolds: spoken(spec('Shock Folds', 0, 0.3, 0.005, share(1), 'How far the shock\'s sheets are folded', { default: 0.12, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Folds'),
+    // An old shock's threads (supernova_threads.ts). Ends: 0, a front with its broad waves alone; 4, where its ripples
+    // stand as high as they are long and the front folds over itself
+    supernovaRipples: spoken(spec('Ripples', 0, 4, 0.01, times(2), 'How crumpled an old shock\'s sheets are', { default: 1.1, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Ripples'),
+    // Ends: 0.5%, frame time: a step is a sixth of a ripple, and a ray takes no more than its count; 20%, over
+    // half the broad waves' length (33%)
+    supernovaRippleSize: curved(spoken(spec('Ripple Size', 0.005, 0.2, 0.001, share(1), 'Longest ripple, % of the radius', { default: 0.019, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Ripple Size'), 2),
+    // Ends: 1, waves alike every way; 12, where the picture stops: crests run straight through the frame
+    supernovaDrawn: spoken(spec('Drawn Out', 1, 12, 0.1, times(1), 'How long threads run beside their width', { default: 1.2, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Drawn Out'),
+    // Ends: 0.001%, where a thread is under a pixel at the most zoom; 0.5%, a band as wide as a young shock's rim
+    supernovaThread: curved(spoken(spec('Thread Width', 0.00001, 0.005, 0.00001, share(3), 'Thickness of a sheet, % of the radius', { default: 0.00002, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Thread Width'), 3),
+    // Ends: 0, every line in one place; 1%, thrice as deep as the two bright sheets lie apart
+    supernovaCooling: curved(spoken(spec('Cooling Depth', 0, 0.01, 0.00001, share(3), 'How far hydrogen lies behind oxygen', { default: 0.00005, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Cooling Depth'), 3),
+    // Ends: none of the gas cooled, and all of it
+    supernovaCooled: spoken(spec('Cooled Gas', 0, 1, 0.01, share(0), '0 = oxygen alone · 1 = red and gold', { default: 0.43, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Cooled Gas'),
+    // Ends: next to none of the shock in a cloud, and nearly all of it
+    supernovaCover: spoken(spec('Cloud Cover', 0, 1, 0.01, share(0), 'How much of the shock is in a cloud', { default: 0.46, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Cloud Cover'),
+    // Ends: 0, whole sheets; 12, where only shreds are left of them
+    supernovaTorn: spoken(spec('Torn', 0, 12, 0.1, times(1), 'Higher: the cooled gas breaks into shreds', { default: 8, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Torn'),
+    // Ends: 0.01, threads alone; 2, where a sheet seen face on keeps four fifths of its light
+    supernovaVeil: curved(spoken(spec('Sheet Veil', 0.01, 2, 0.01, times(2), 'Light kept by sheets seen face on', { default: 0.16, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Sheet Veil'), 2),
+    // Ends: 0, black sky outside the clouds; 1, threads there as bright as the clouds' own
+    supernovaBare: spoken(spec('Bare Shock', 0, 1, 0.01, share(0), 'Faint red threads outside the clouds', { default: 0.04, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Bare Shock'),
+    // The net of cooled gas behind the front. Ends: 0.6%, frame time: a step is a third of a mesh, and the pass
+    // takes 1.7 times what it does at the default; 10%, a mesh as wide as the front's own folds, a few films of it in a close-up
+    supernovaNetSize: curved(spoken(spec('Net Mesh', 0.006, 0.1, 0.0001, share(2), 'Width of a loop, % of the radius', { default: 0.0118, gate: ['supernova', 'blast', 'supernovaSheets', 'supernovaNetLight'] }), 'Shock Net Mesh'), 2),
+    // Ends: 0.4%, a single film right behind the ribbons; 6%, frame time: the pass takes twice what it does at
+    // the default
+    supernovaNetDepth: curved(spoken(spec('Net Depth', 0.004, 0.06, 0.001, share(1), 'How far behind the front the net ends', { default: 0.018, gate: ['supernova', 'blast', 'supernovaSheets', 'supernovaNetLight'] }), 'Shock Net Depth'), 2),
+    // Ends: 0, the ribbons alone; 8, a net burnt to white that hides them
+    supernovaNetLight: curved(spoken(spec('Net Light', 0, 8, 0.01, times(2), 'Brightness of the loops behind the front', { default: 1.1, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Net Light'), 2),
+    // Ends: 0, light as it adds; 4, where the picture stops: the brightest crest is no brighter than a veil
+    supernovaStretch: curved(spoken(spec('Photo Stretch', 0, 4, 0.01, times(2), 'Holds bright threads down, as photos do', { default: 0.24, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Photo Stretch'), 2),
     // Ends: 0, round; 2, a quarter longer than it is wide
     supernovaLopsided: spoken(spec('Lopsided', 0, 2, 0.01, times(2), 'How far from round the blast is', { default: 1, gate: ['supernova', 'blast'] }), 'Remnant Lopsided'),
     // Ends: 0, none; 4, its beads burnt to white

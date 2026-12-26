@@ -900,6 +900,55 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       starSpikes: 1.5
     }
   },
+  // The same star's remnant some twelve thousand years on, as Hubble photographed the Veil: the shock's folded front and the
+  // net of cooled gas behind it at the shell's edge, through a long lens, in Hubble's colours. Zoomed, the sky's stars
+  // would stand as far apart as the zoom, so their sphere is wide
+  {
+    id: 'veil-nebula',
+    name: 'Veil Nebula',
+    group: 'Bodies',
+    description: 'An old supernova\'s shock seen edge on: ribbons and lace in Hubble\'s colors',
+    sets: {
+      ...BLAST_ALONE,
+      supernova: 1,
+      blast: 14,
+      supernovaSize: 0.31,
+      supernovaFilter: 1,
+      supernovaSeed: 16,
+      supernovaSheets: 1.1,
+      supernovaFolds: 0.25,
+      supernovaLopsided: 0,
+      supernovaKnots: 0,
+      supernovaHaze: 0,
+      blackHoleSize: 1,
+      blackHoleFormed: 0,
+      lensingFormed: 0,
+      cameraYaw: 0,
+      cameraPitch: 0,
+      cameraZoom: 13,
+      cameraX: -25.7,
+      cameraY: 32.2,
+      cameraFloat: 0,
+      skyLight: 1,
+      skySize: 20000,
+      starDensity: 1,
+      starsSize: 1.1,
+      starFlare: 0,
+      starsBrightness: 4,
+      starsFaintest: 0.01,
+      starCell: 50,
+      starsPlacement: 1,
+      starsTwinkle: 0,
+      starsPerCell: 4,
+      starBright: 0.3,
+      starSpikes: 0.3,
+      photoNoise: 0.014,
+      photoReadNoise: 4,
+      photoFringe: 0.3,
+      starsColorWarm: '#ffc9a0',
+      starsColorCool: '#a8c4ff'
+    }
+  },
   // A flash with no star drawn, crossing the shell of dust the star shed: a ring that opens on Blast Clock, dark dust
   // ahead of it and fading dust behind, as V838 Monocerotis' did
   {

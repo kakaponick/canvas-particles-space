@@ -20,6 +20,7 @@ echo.
 | Its ejecta | `supernovaKnots`, `supernovaKnotLight`, `supernovaKnotSize`, `supernovaHairs`, `supernovaLumps`, `supernovaHaze` |
 | Whose colours its lines have | `supernovaFilter` (0 the eye's: the four colours; 1 Hubble's, 2 Webb's, without them), `supernovaHydrogenColor`, `supernovaOxygenColor`, `supernovaSulphurColor`, `supernovaHazeColor` |
 | Its shock, the ring the star shed, a pulsar's wind | `supernovaSheets`, `supernovaFolds`, `supernovaRing`, `supernovaRingSize`, `supernovaRingTilt`, `supernovaRingTurn`, `supernovaWind`, `supernovaWindSize` |
+| An old shock's threads | `supernovaRipples`, `supernovaRippleSize`, `supernovaDrawn`, `supernovaThread`, `supernovaVeil`, `supernovaCover`, `supernovaTorn`, `supernovaCooled`, `supernovaCooling`, `supernovaBare`, `supernovaStretch`; the net behind it, `supernovaNetSize`, `supernovaNetDepth`, `supernovaNetLight` |
 | The dust as a shell of clouds | `dustVolume`, `dustShell`, `dustShellDepth`, `dustDims`, `dustStarlight`, `dustForward` |
 | The dust and what the fronts do to it | `dustDepth`, `dustScale`, `dustThreshold`, `dustShock`, `dustShockOffset`, `dustShockSharpness`, `dustShockTint`, `dustBlow`, `dustBlowTime`, `dustDrift`, `dustDriftAngle`, `dustSweep` |
 | The dust's clouds | `dustLayers`, `dustFineness`, `dustRoughness`, `dustWarp`, `dustWarpScale`, `dustEdge`, `dustContrast`, `dustGrain`, `dustGrainSize` |
@@ -37,9 +38,16 @@ echo.
   `supernovaGas`, each of which moves them: `star` 1 with `blast` 0 the giant; to 0.025
   the breakout; 0.1 to 0.8 the fireball; 2.4 the end of the plateau; 2.6 to 4 the orange nebula; 4 to 8.6 cold and
   nearly black, so run through it; 9.5 to 11.3 the lace of the ejecta in the shocks' haze, some 400 years at 10.3; from
-  12.5 the old remnant's red and teal threads. At those defaults `supernovaSheets` and `supernovaFolds` draw nothing
-  before 11.3, and `supernovaHaze` nothing after 12.7. The breakout is a third of a day: give it a second of film of
+  12.5 the old remnant's threads. At those defaults `supernovaSheets`, `supernovaFolds` and every key of "An old
+  shock's threads" draw nothing before 11.3 and all their light from 12.7, and `supernovaHaze` nothing after 12.7. The breakout is a third of a day: give it a second of film of
   its own.
+- The Veil, an old remnant's threads close up: start from the `Veil Nebula` preset. `supernovaSeed` and the pan
+  (`cameraX`, `cameraY`, on the limb: 41 radii from the middle at the preset's `blast` 14, nearer when younger) choose the
+  place: draw the seeds as stills 720 lines high, since under some 600 the net fades, and pick by eye. At `cameraZoom` 36
+  the threads are broad and read as cloth. `supernovaSheets` brightens ribbons and net together, `supernovaNetLight` the
+  net alone; `supernovaTorn` breaks the net into lace; `supernovaFolds`, `supernovaRipples`, `supernovaVeil`,
+  `supernovaCooled` and `supernovaBare` move the ribbons; `supernovaStretch` holds the brightest down and whitens the
+  ribbons' middles. Zoomed, the stars keep their size and stand apart by the zoom: `skySize` 20000 packs them again.
 - A supernova alone: start from the `Supernova` preset.
 - While `supernova` or `dustVolume` is drawn, the frame leaves out a traced disc (`flowTrace`) and a planet, and the
   echo round a pair that moves or spins runs on straight light. A fall into the hole (`cameraFall`) shows neither the

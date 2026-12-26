@@ -151,6 +151,11 @@ const SCENES = {
   supernovaFolds: { blast: 13.6 },
   ...Object.fromEntries(['supernovaHaze', 'supernovaHairs', 'supernovaWind', 'supernovaWindSize', 'supernovaHydrogenColor', 'supernovaOxygenColor',
     'supernovaSulphurColor', 'supernovaHazeColor', 'supernovaFilter'].map(key => [key, { blast: 10.3 }])),
+  // An old shock's threads are its own once it has cooled
+  ...Object.fromEntries(['supernovaRipples', 'supernovaRippleSize', 'supernovaDrawn', 'supernovaThread', 'supernovaCooling', 'supernovaCooled', 'supernovaVeil', 'supernovaCover',
+    'supernovaTorn', 'supernovaBare', 'supernovaStretch'].map(key => [key, { blast: 14 }])),
+  // Its net shows from near alone
+  ...Object.fromEntries(['supernovaNetSize', 'supernovaNetDepth', 'supernovaNetLight'].map(key => [key, { blast: 14, cameraZoom: 24 }])),
   dustForward: { lightCrossTime: 18, echoPowerDecay: 30, echoDecay: 0.4 },
   // A granule, a spot's fibres and what moves them show from near; a giant's colours part where its cells are huge; the
   // faculae near the limb

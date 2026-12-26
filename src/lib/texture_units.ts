@@ -102,8 +102,6 @@ export const CUBE_UNITS = {
   // The nebula's near clouds and its far ones, each a cube of the sky (nebula_map.ts), which the composite reads
   nebulaNear: TEXTURE_UNITS.shapeCensus,
   nebulaFar: TEXTURE_UNITS.shapeRows,
-  // How a supernova's shock is folded along each direction (supernova_pass.ts), which its march alone reads
-  supernovaSheets: TEXTURE_UNITS.photons,
   // A near star's field at its surface, with whether each line runs out, and its skin in one wavelength (sun_pass.ts),
   // which its own programs alone read
   sunReach: TEXTURE_UNITS.planetMap,
@@ -118,7 +116,10 @@ export const VOLUME_UNITS = {
   // The same turbulence as a close pair's gas and its neighbour's face are cut from (donor_pass.ts), which its march alone reads
   donor: TEXTURE_UNITS.lightTime,
   // The noise a near star's face is cut from (sun_pass.ts), which its own programs alone read
-  sunNoise: TEXTURE_UNITS.discMap
+  sunNoise: TEXTURE_UNITS.discMap,
+  // The waves an old shock's front stands in and how they bend (supernova_threads.ts), which its threads' pass alone reads
+  supernovaWaves: TEXTURE_UNITS.gasMeans,
+  supernovaBends: TEXTURE_UNITS.gasSums
 } as const
 export const ARRAY_UNITS = {
   // How far the light of each of the nebula's stars goes, a layer to a star (nebula_map.ts), which its cubes are laid from
@@ -149,7 +150,9 @@ export const ARRAY_UNITS = {
   // programs alone read
   sunEven: TEXTURE_UNITS.ringEnergy,
   sunOdd: TEXTURE_UNITS.ringLight,
-  sunGlowing: TEXTURE_UNITS.flashDelay
+  sunGlowing: TEXTURE_UNITS.flashDelay,
+  // An old shock's threads at their own size (supernova_threads.ts), which the program that lays them over alone reads
+  supernovaThreads: TEXTURE_UNITS.photons
 } as const
 
 // The units that hold a number another holds too: none, or tsc stops here and names them

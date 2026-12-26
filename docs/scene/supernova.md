@@ -53,11 +53,7 @@ middle, which the composite reads through the holes' lens, and what lies before 
   is thickest (`hazeStreaks`), a bowl, since a shell's own rim crowds them into a circle. `hazeTint` multiplies its
   colour, the setting's or the filter's, by patches a third of the shell wide: a greyish one goes from dust-brown to
   lilac. The wind's bubble takes the colour plain.
-- **The shocks' sheets**, thinner than a step: each step takes the sheet's light between its ends whole, so a sheet
-  seen along itself is a thread.
-- **An old remnant's sheets** are four, one in another, each oxygen's teal with hydrogen's red a little within; what
-  shines evenly over the face is held down, as a photograph takes it off with its sky. One thinner than a pixel is
-  drawn a pixel wide with the same light, or it breaks into dots.
+- **An old remnant's threads** are a pass of their own (`supernova_threads.ts`), below.
 - **The knots, drawn as lace** (`supernova_knots.ts`): crests, where the walls of the bubbles in the ejecta cut the
   thin shell the reverse shock has just met. A texel is a tuft (a stretch of a crest with the flames that stand across
   it), a grain of a wisp between crests, a grain of a sheaf a lopsided blast threw out (`supernovaLopsided` over 0.55,
@@ -84,7 +80,7 @@ middle, which the composite reads through the holes' lens, and what lies before 
   the way out to the contact between the ejecta and the swept gas, or the dust shell's radius where only the dust is
   drawn. A simplification: its three facts and its yes are over `bentShare`.
 - **Gas beside a hole is hardly bent by it**: the march's gas and the lace that lie behind the middle by less than
-  `BESIDE` of their distance from it are drawn with the near layer. The haze and the sheets part at the ray's nearest
+  `BESIDE` of their distance from it are drawn with the near layer. The haze and an old shock's threads part at the ray's nearest
   point.
 - **While the fireball is opaque all of it is the near layer** (`unparted`): at the defaults the picture's ball is little
   wider than the hole's shadow where nature's is a billion holes wide, and the lens would lift the light of its hidden
@@ -100,11 +96,65 @@ echo, with both).
 
 Checked: `scripts/laws/supernova.mjs`, the far layer's bend against a ray followed directly; `scripts/photo_match.mjs`
 and by eye, the Supernova Remnant preset beside Webb's Cassiopeia A and the Crab of the `space-scene` skill's
-`knobs/supernova.md` beside Hubble's; by eye alone, Blast Clock 6.4 with Old Ring 1 (SN 1987A) and 13.6 (the Veil).
+`knobs/supernova.md` beside Hubble's; by eye alone, Blast Clock 6.4 with Old Ring 1 (SN 1987A).
 
 Gated: with `dustVolume` 0, `supernova` 0 or no star and no blast draws no pass and lays no map. The first of the two to
 draw, the star or the dust, makes the programs and maps of both; a film's render starts the programs whatever its
 settings (`startLarge`).
+
+## An old shock is ribbons, and a net of cooled gas behind them
+
+`supernova_threads.ts` marches the ray past the forward shock's folded front and adds its light to the two layers, while
+the shock is old (`u_snShock_aged`). What the Veil's photographs show, and what holds it here:
+
+- **A thread is a fold of a thin sheet**: light goes as the ray's length in it, so where the ray turns along the sheet it
+  shines as a line. Between two steps the depth under the front is two arcs, known by their ends and slopes, and an
+  arc's light through a thin sheet has a closed form (`sheetStep`). A thread is as fine as the sheet at any step length,
+  down to a pixel; a thinner sheet is drawn a pixel wide with its own light, or it breaks into dots.
+- **The front draws ribbons and cannot draw a loop**: at the limb it is seen at some 14 degrees, so whatever lies on it is
+  squeezed four times one way. It is three sheets, one that ran ahead through thin gas, faint, and two bright ones.
+- **The loops, cells and arcs are the net** (Net Mesh, Net Depth, Net Light): a film folded as much one way as any
+  other, where the waves pass one height, in a thin layer behind the front, where nature's gas has cooled and crumpled.
+- **The net is torn at several sizes**: crumpled again at a third of its mesh, by patches, its light broken along each
+  thread (`runs`), torn finer still, and gathered in bunches with dark between (`bunched`). Of one size and evenly lit its
+  loops read as worms, evenly spread as moss.
+- **A mesh under some 15 of the picture's pixels across is not drawn**, and it is whole from 35 (`shown`): a remnant seen
+  whole has the ribbons alone, or it is strewn with sand.
+- **Colour stands in clumps in the net, in the ribbons by patches and across a thread**: oxygen's light at the front,
+  hydrogen's behind it, sulphur's behind that (Cooling Depth). A shift of the lines as wide as a thread reads as a
+  prism's fringe.
+- **A photograph's own part**: what shines evenly over the face goes with the sky (Sheet Veil), the brightest is held
+  down with its hue mostly kept, and oxygen's spills into the other plates, so a ribbon's middle is white (Photo Stretch).
+
+How the march keeps a thread whole:
+
+- **The waves hold their slope beside their value** (`threadWavesFragment`): the slope of a value read between texels
+  jumps at each texel, and every jump shows as a kink in a thread. The broad waves' texels lie wide enough apart to be
+  seen as facets, a comb of straight lines, so a second volume holds how the value bends between them.
+- **A step reads what the next one may come to** (`soon`), or a sheet clear of both its ends is lost and the front shows
+  in stripes. It is no longer than a third of the net's mesh, whatever the ripples' own, or the net falls between two.
+- **All rays stand at the same depths** (`stride`): from first places of their own, the waves' rounding shifts a fold from
+  pixel to pixel and its edge is fur.
+- **A ray leaps to the next light** by how far each sheet's light is, how fast the ray nears it and how sharply the waves
+  can bend (`BEND`); bounded by their usual slope it cuts light off in hard edges.
+- **A factor that follows the front's height** (`lifts`, `much`) brings its derivative into the slope (`lifting`, `more`),
+  or the threads kink.
+- **The pass is drawn at a share of the picture's size** (`THREAD_SHARE`) and laid over the march's layers by a spline that
+  keeps a thread as narrow as it was drawn.
+
+A simplification: surfaces laid by noise, and zones of set depths, stand in for the gas's own equations (its three facts
+and its yes are at the head of `src/lib/supernova_threads.ts`).
+
+Reads: the shock's numbers and shape (`SUPERNOVA_ROWS`), its own settings (`THREAD_ROWS`), the turbulence's volume.
+
+Changes with it: a new setting is a key of `SUPERNOVA_LOOK`, a field of `THREAD_ROWS`, its `put4` in `drawThreads` and its
+scene in `scripts/gates.mjs`, from near if it moves the net.
+
+Checked: `scripts/laws/supernova.mjs`, a thread's light against the ray's length in the sheet and the lines' order;
+`scripts/photo_match.mjs`, the Veil Nebula preset beside Hubble's Veil (2015).
+
+Gated: the shock young or Shock Light 0: no pass; Net Light 0: no net read. A step that holds no sheet's light works none
+out.
 
 ## The flash crosses a shell of dust as a ring
 
