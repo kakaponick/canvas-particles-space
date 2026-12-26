@@ -106,7 +106,8 @@ A reel is several films in one video (`src/lib/reel.ts`, `src/lib/reel_render.ts
 
 ## The `space` MCP server
 
-`mcp/space_mcp.mjs` (in `.mcp.json`) is how an agent makes a film: `space_guide`, `space_describe`,
+`mcp/space_mcp.mjs` (in `.mcp.json`) holds the film tools. An agent draws by `space.mjs`, on a shared pod
+(`docs/checks.md`, "The shared pods"), and calls the first three here: `space_guide`, `space_describe`,
 `space_check` (the film read back as a timeline, without drawing), `space_preview` (a contact sheet, one frame
 a shot; with `still`, one frame at the film's size, a poster; with `variants`, the film once for each patch of
 settings) and `space_render` (the mp4, with an optional

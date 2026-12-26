@@ -1,6 +1,6 @@
 // The still of each film of films/, which the film mode's library shows beside the film's title
 // (film_mode.tsx): public/films/<folder>.jpg, 192 x 108, one frame as the render makes it, drawn by the film
-// server from the dist/ the checkout last built (pnpm build first). Run it when a film is made, or when what
+// server on a shared pod (pod_first.mjs). Run it when a film is made, or when what
 // a film draws changes:
 //
 //   node scripts/film_stills.mjs                       every film that has no still yet
@@ -21,6 +21,7 @@ import readline from 'node:readline'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { filmLengths } from './film_lengths.mjs'
+import { podFirst } from './pod_first.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const films = path.join(root, 'films')
@@ -62,7 +63,8 @@ if (wanted.length === 0) {
   console.log('film stills: every film has its still; --all or --only <films> draws again')
   process.exit(0)
 }
-if (!fs.existsSync(path.join(root, 'dist', 'index.html'))) {
+podFirst(import.meta.url, { back: ['public/films'] })
+if (!fs.existsSync(path.join(process.env.SPACE_DIST ?? path.join(root, 'dist'), 'index.html'))) {
   console.log('film stills: the film server draws the built page: pnpm build first')
   process.exit(1)
 }

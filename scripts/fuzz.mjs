@@ -15,7 +15,8 @@
 //   node scripts/fuzz.mjs show <seed>                    the film of one seed, drawn nowhere
 //   node scripts/fuzz.mjs check [<file> ...]             the kept cases again (scripts/fuzz_cases/)
 //
-// Needs the page built (pnpm build), Node 22+ and Chrome, Chromium or Edge; it takes the machine's turn. A broken case
+// Needs the page built (pnpm build), Node 22+ and Chrome, Chromium or Edge; it goes to a shared pod (pod_first.mjs)
+// and takes its turn at the card there. A broken case
 // is made small (settings are left out while it still breaks) and kept in scripts/fuzz_cases/ by its seed: the change
 // that mends it lands the file too, and `check` holds it from then on. One seed is one film for as long as the settings
 // and their ranges stand, so a case is kept by its film and not by its seed.
@@ -34,6 +35,7 @@ import { fileURLToPath } from 'node:url'
 import { FILMLESS } from '../mcp/describe_text.mjs'
 import { createReader } from '../mcp/film_reader.mjs'
 import { startFilms } from './film_client.mjs'
+import { podFirst } from './pod_first.mjs'
 import { takeTurn } from './turn.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -52,6 +54,7 @@ const HELD = { numParticles: 24_000, flowACount: 3000, flowBCount: 3000, flowCCo
 const LEFT_OUT = new Set([...FILMLESS, 'frameMetres'])
 
 const args = process.argv.slice(2)
+if (!['variants', 'show'].includes(args[0])) podFirst(import.meta.url, { back: ['scripts/fuzz_cases'] })
 const flag = (name, otherwise) => {
   const at = args.indexOf(name)
   return at < 0 ? otherwise : args.splice(at, 2)[1]

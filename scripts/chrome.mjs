@@ -28,6 +28,7 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { spawn } from 'node:child_process'
+import { createServer } from 'node:http'
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -44,6 +45,21 @@ export function findBrowser () {
   const found = candidates.find(candidate => fs.existsSync(candidate))
   if (!found) throw new Error('No Chrome, Chromium or Edge found. Set CHROME_PATH to the browser to use.')
   return found
+}
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.md': 'text/markdown', '.png': 'image/png' }
+
+// Serves a build of the page on a free port of this machine; `server.address().port` is it
+export function serve (folder) {
+  const missing = file => !fs.existsSync(file) || fs.statSync(file).isDirectory()
+  const server = createServer((request, response) => {
+    const name = decodeURIComponent(new URL(request.url, 'http://x').pathname)
+    let file = path.join(folder, name)
+    if (name === '/' || missing(file)) file = path.join(folder, 'index.html')
+    response.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' })
+    fs.createReadStream(file).pipe(response)
+  })
+  return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)))
 }
 
 // Opens the browser on a blank page. `send` is a DevTools command; `evaluate` runs an expression in the

@@ -535,7 +535,7 @@ function runCheck ({ name, argv, says, limit, queueLimit = QUEUE_LIMIT }, folder
     const out = path.join(folder, `${name.replaceAll(/[^\w]+/g, '_')}.txt`)
     const sink = fs.createWriteStream(out)
     let output = ''
-    const child = spawn(argv[0], argv.slice(1), { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true })
+    const child = spawn(argv[0], argv.slice(1), { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true, env: { ...process.env, SPACE_HERE: '1' } })
     children.add(child.pid)
     // The clock: the time the check said it waited in the machine's queue, and since when it waits now
     let queued = 0

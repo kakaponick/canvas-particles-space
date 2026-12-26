@@ -78,7 +78,7 @@ A take's `meta.json` has the same keys without `title` and `about`, which are th
 
 The page's library lists a film by its still, its title and how long it runs. The length is planned when the
 page is built (`scripts/film_lengths.mjs`). The still is `public/films/<folder>.jpg`, one frame as the
-render makes it, drawn from the built page: `pnpm build`, then `node scripts/film_stills.mjs --only <film>`.
+render makes it, drawn by `node scripts/film_stills.mjs --only <film>`.
 It picks the second (a third of the way in, 12 s in at most, and later where that frame says little) unless
 `still` names one; `pnpm lint` holds that every film has its still.
 

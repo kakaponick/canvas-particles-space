@@ -27,18 +27,18 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
     `atan2` stood in for the compiler's `atan` polynomial while the card stood 1.4 to 13 tolerances off).
   - A reference built on the text's own search shares its defects: such a row stands beside a law that shares
     no line with it.
-- **`scripts/lab.mjs` runs the shaders on the card** in a headless Chrome, with no build and no page.
-  `shaders` builds every program cold, those a render starts before its first frame too, and prints the
-  driver's log of one that fails: `pnpm build` passes with a shader that does not compile. `--moved <commit>`,
-  as a landing runs it, builds those alone that read otherwise there. `mirrors` runs the rows on the card itself, all
-  or those named, as a landing names the ones whose text moved, a line a row with its
-  widest gap beside the tolerance it may be, and ends in the rows that do not stand. A row that stands in
-  `pnpm test` and not here is two findings: the text's, repaired by arithmetic a card rounds as Node does
-  (never by the tolerance), and the model's, whose function is read off the card on a sweep of inputs and
-  written as the compiler writes it, by its bits (`glsl_run.mjs`, `atan2`). `step` runs the field's step on
-  made-up records, where a law of the step gets its numbers; `disc` fails a traced disc's map that is empty or
-  holds its light in its middle, which no frame reads back; `seek` fails a scene whose seek from a copy draws
-  another frame or gives another measure() than its play.
+- **`scripts/lab.mjs` runs the shaders on the card** in a headless Chrome, with no build and no page. `shaders` builds
+  every program cold, those a render starts before its first frame too, and prints the driver's log of one that fails:
+  `pnpm build` passes with a shader that does not compile. `--moved <commit>`, as a landing runs it, builds those
+  alone that read otherwise there. `mirrors` runs the rows on the card itself, all or those named, as a landing names
+  the ones whose text moved, a line a row with its widest gap beside the tolerance it may be, and ends in the rows
+  that do not stand. A row that stands in `pnpm test` and not on the card is two
+  findings: the text's, repaired by arithmetic a card rounds as Node does (never by
+  the tolerance), and the model's, whose function is read off the card on a sweep of inputs and written as the
+  compiler writes it, by its bits (`glsl_run.mjs`, `atan2`). `step` runs the field's step on made-up records, where a
+  law of the step gets its numbers; `disc` fails a traced disc's map that is empty or holds its light in its middle,
+  which no frame reads back; `seek` fails a scene whose seek from a copy draws another frame or gives another
+  measure() than its play.
 - **`node scripts/gl_calls.mjs` and `node scripts/shader_hash.mjs` read in Node what the renderer hands the
   card**: every call over fourteen scenes that send every row of the uniforms' tables, and the hash of every
   shader source. Equal lines before and after say a change to the renderer's code hands the card the same
@@ -46,9 +46,8 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   scripts/names_back.mjs <before> <after>`). Neither tells whether a shader compiles or what a pass costs.
 - **`node scripts/preset_stills.mjs check` holds every built-in preset to its still**
   (`public/presets/<id>.webp`, which the Presets card shows), in `pnpm lint`, by the ids read off the
-  sources. It cannot tell whether a still is the picture its preset draws: `node scripts/preset_stills.mjs
-  --url <the page>` draws them anew from a page that is up, taking the machine's turn (its header gives the
-  options and when a preset is drawn).
+  sources. It cannot tell whether a still is the picture its preset draws: `node scripts/preset_stills.mjs`
+  draws them anew (its header gives the options and when a preset is drawn).
 - **`node scripts/fuzz.mjs` draws scenes nobody chose** (a minute of drawing within one variant of the
   step, which `--from` picks): settings at random over their
   sliders' whole ranges with their gates open, each scene held to what no setting may break: it plans, draws without a
@@ -78,7 +77,7 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
     and gets at most one bench round (both builds, in turn).
   - A chase has a budget (the operator, 13.12.2026): its brief's, or two hours of the agent's work where the
     brief names none, waits for the card apart. At its end the agent stops with the numbers it has, and the
-    agent the operator talks to decides once: the cost is taken and entered in its ledger, or it is left, one
+    dispatcher decides once: the cost is taken and entered in its ledger, or it is left, one
     line in the commit message. A chase is never handed on as it stands.
 - **Master's runs are kept, not reused**: `bench.mjs passes <master's dist> <the change's dist> --keep-base`
   runs both in turn, keeps master's runs outside the repository, and prints beside its reading what the last
@@ -111,39 +110,42 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   off their HLSL (`--keep`) run through fxc at the same moment. It shows nothing of a `flat` varying, which
   Chrome on Direct3D 11 draws every triangle of a program slower for (1.6 to 1.9 times a line's pass): numbers the
   corners agree on are handed on unflat. It cannot tell time: what a count costs a frame
-  and a compile's seconds are the card's, so a compile is judged by `measure.mjs`'s "page: drawing" of both
-  builds, in turn.
+  and a compile's seconds are the card's, so a compile is judged by the "page: drawing" of
+  `measure.mjs`, from a checkout of each state, in turn on one pod.
 - **Checks take turns across the machine** (`scripts/turn.mjs`): `bench.mjs`, `lab.mjs` and the film
   server's previews and renders wait for one another, since a build measured beside another agent's Chrome
   measures that agent. The turn goes in the order it was asked for (the header says who waits for whom), and
   `node scripts/turn.mjs waits [--hours 24]` sums the waits by kind. A preview holds the turn a second or two,
   `lab.mjs` for its compiles, a bench for its whole run (minutes), so start a bench once the task's previews
   are done. A wait prints `waiting for ...`: a slow call is a call in the queue, so read a preview's output
-  unfiltered. A new script that drives Chrome takes the turn too, unless it draws and links nothing (`lab.mjs
-  hlsl`).
-- **A queued run reads the checkout as it stands when its turn comes**, maybe most of an hour on: build
-  nothing in a checkout while its run waits (or hand it a copy of `dist/`, `--dist`), and touch no module of a
-  worktree whose dev server a queued run loads. The code before a change is timed from a worktree of its own at
-  that commit (`git worktree add --detach <path> <commit>`, `pnpm install --offline --frozen-lockfile`, `node
-  scripts/screen.mjs dev` for a page of it), dropped after with `node scripts/worktree.mjs drop`.
-- **Agents at once are counted by the machine's bottleneck** (the operator, 14.12.2026): 2 to 3 running laws,
-  each on the card once, at its end; a task that makes a check cheaper lands before those that wait for it.
-  `queue.mjs print` says who draws now and who waits (`queue.mjs up`: the live page the operator is
-  shown); `turn.mjs waits` and `land.mjs log` sum the waits. A task cut among rented pods (the `pod-swarm`
-  skill) is not held to that count: its pieces are proved on the pods, and each comes to this card only for what
-  this card alone can tell and for its landing.
-- **The shared pod**: one rented pod, `shared`, serves every thread of this project. It is up when `node
-  scripts/pod.mjs status` prints its processors and its card; its name followed by `the pod does not answer` is
-  a pod that has ended. While it is up, what draws and the checks of work in progress run there, from the
-  checkout's root: `node scripts/pod.mjs run --pod shared [--no-page] -- <command>`, `--no-page` for a law, lint
-  and `lab.mjs`. The script's header says what comes back and which rows of `lab.mjs mirrors` fall there and
-  hold here. A film goes through `space.mjs`, its output named in the command: the `space` MCP tools draw on
-  this card. A busy pod queues its drawing by itself. A piece given another pod (`pod-swarm`) stays on that one.
-  - Here stay `bench.mjs`, `step_pair.mjs`, `lab.mjs hlsl`, a landing's checks, and what looks for the page in
-    `dist/` or at an address: `measure.mjs`, `light.mjs`, `film_stills.mjs`, `preset_stills.mjs`.
-  - With no `shared` up, or once it is lost midway, the work goes on in this card's queue. The agent the operator
-    talks to raises it, on the operator's yes each time; `down shared` and `down --all` end every thread's work
-    on it, so they wait for the operator's word too.
+  unfiltered. A new script that drives Chrome begins with `podFirst` (`scripts/pod_first.mjs`)
+  and takes the turn too, unless it draws and links nothing (`lab.mjs hlsl`).
+- **A queued run reads the checkout as it stands when its turn comes**, maybe most of an hour on: build nothing in a
+  checkout while its run waits (or hand it a copy of `dist/`, `--dist`), edit nothing in one whose command is `waiting
+  for a place` on a pod, which is sent the working tree when the place comes, and touch no module of a worktree whose
+  dev server a queued run loads. The code before a change is timed from a worktree of its own at that commit (`git
+  worktree add --detach <path> <commit>`, `pnpm install --offline --frozen-lockfile`, `node scripts/screen.mjs dev`
+  for a page of it), dropped after with `node scripts/worktree.mjs drop`.
+- **Agents at once are counted by the machine's bottleneck** (the operator, 14.12.2026): 2 to 3 running laws, each on
+  the card once, at its landing; a task that makes a check cheaper lands before those that wait for it. `queue.mjs print`
+  says who draws now and who waits, here and on the pods (`queue.mjs up`: the live page the operator is shown);
+  `turn.mjs waits` and `land.mjs log` sum the waits. A task cut among rented pods (the `pod-swarm` skill) is not held
+  to that count: its pieces are proved on the pods, and each comes to this machine only for `lab.mjs hlsl` and
+  its landing.
+- **The shared pods**: the rented pods named `shared`, `shared-2`, ... draw for every thread of this project through one
+  queue (`scripts/pod_queue.mjs`), and this machine's card draws a landing's checks alone.
+  - A script that draws sends itself there, called plainly from the checkout's root. The header of
+    `scripts/pod_first.mjs` says what its line may name, how a file it reads goes along, and which exit codes are no
+    check's answer. A piece with a pod of its own (`pod-swarm`) names it: `pod.mjs run --pod <pod> -- <command>`.
+  - `bench.mjs`, `step_pair.mjs`, laws, lint, a build and a script of your own are sent by hand: `node scripts/pod.mjs run
+    --pod shared --no-page -- <command>`, without `--no-page` for one that draws the page. Its header says what comes back:
+    a build there proves that it builds and leaves no `dist/` here. Lint there counts the docs against the master the pod
+    was raised at: a gain it names is read again by `node scripts/doc_rot.mjs` here.
+  - A film of some length goes by hand too, to a pod of its own where the operator gave one: `node scripts/pod.mjs run
+    --pod <pod> --gl --stream -- node .claude/skills/space-scene/scripts/space.mjs render <film> <out.mp4>`.
+  - Two runs held against each other, by bytes or by seconds, are drawn on one pod, one after the other.
+  - With no shared pod up a script that draws ends with 3 and the dispatcher asks for one (CLAUDE.md, "Delegating, and the
+    queue's dispatcher"); meanwhile what draws nothing goes on here. `down shared` and `down --all` end every thread's work there, so they wait for the operator's word.
 - **A check runs where what it reads moved** (`scripts/land_owes.mjs`): a landing compares the programs the
   renderer hands the driver, and the code each long check reaches without its comments, with master's. A word
   of the interface, a comment or a skill owes lint and at most the build. A new long check is owed

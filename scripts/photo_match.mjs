@@ -18,8 +18,8 @@
 //
 // fit draws stills of the film at --at with the knobs moved, keeps the better third of each round and draws the next
 // round about them (a cross-entropy search, each knob by itself, a wide range in its logarithm), and writes to --out the
-// best settings, its still, the pair and every try (tries.jsonl). It draws hundreds of stills: run it on a pod
-// (pod.mjs run --pod <pod> -- node scripts/photo_match.mjs fit ...); it takes the card's turn a round at a time.
+// best settings, its still, the pair and every try (tries.jsonl). It draws hundreds of stills: it goes to a shared
+// pod (pod_first.mjs) and takes the card's turn there a round at a time.
 import { Buffer } from 'node:buffer'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -28,6 +28,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { startFilms } from './film_client.mjs'
+import { podFirst } from './pod_first.mjs'
 import { takeTurn } from './turn.mjs'
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
@@ -357,8 +358,10 @@ if (command === 'score' && photo) {
   const [a, b] = [told(readPicture(one, named.crop)), told(readPicture(photo, named.photoCrop))]
   print(a, b, distance(a, b))
 } else if (command === 'pair' && out) pair(one, photo, out, named.crop, named.photoCrop)
-else if (command === 'fit' && photo && named.at && named.knobs) await fit(one, photo, named)
-else {
+else if (command === 'fit' && photo && named.at && named.knobs) {
+  podFirst(import.meta.url, { back: named.out ? [named.out] : [] })
+  await fit(one, photo, named)
+} else {
   console.error('node scripts/photo_match.mjs score | pair | fit (its header says how)')
   process.exitCode = 2
 }

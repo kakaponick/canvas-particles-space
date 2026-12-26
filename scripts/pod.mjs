@@ -2,10 +2,11 @@
 // says how a task is cut among them.
 //
 //   withsecret RUN_POD -- node scripts/pod.mjs up [<pod>...] [--hours 3] [--rate 1] [--budget 2] [--wait 15] [--idle 30] [--card <name>,...] [--encoder] [--dry]
-//   node scripts/pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--gl] [--stream] [--with <path>]... -- <command...>
+//   node scripts/pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--gl] [--stream] [--with <path>]... [--back <folder>]... -- <command...>
 //   node scripts/pod.mjs follow <job>        its output from the start, and what it wrote brought back
 //   node scripts/pod.mjs stop <job>
-//   node scripts/pod.mjs status              every pod that is up, its load, its jobs, its dollars
+//   node scripts/pod.mjs status              every pod that is up, its load, its jobs, its dollars, and who waits for a place
+//   node scripts/pod.mjs waits [--hours 24]  how long the commands waited for a place, and how long they ran
 //   withsecret RUN_POD -- node scripts/pod.mjs down <pod>... | --all    those pods, or every agent's
 //
 // up rents the pods named (`main` by default) side by side and exits 3 when one of them got no card. It waits for the
@@ -18,11 +19,16 @@
 // hold one of the words given ("RTX 5090,RTX PRO 6000 Blackwell"); --encoder waits for the card's own encoder too, two
 // minutes at most past ready, and drops a pod whose host gives none.
 //
+// `--pod shared`, or no --pod while a shared pod is up, gives the command to the line for all of them (pod_queue.mjs),
+// `--pod shared-2` too; `waiting for a place` says it stands there. A pod of another name is its task's own and takes
+// whatever it is given at once.
+//
 // run needs no key. It sends the working tree as it stands, uncommitted edits too, runs the command in it, and brings
 // back what the command wrote and either its line names or lies in scratch/:
 //   node scripts/pod.mjs run -- node scripts/lab.mjs shaders
 //   node scripts/pod.mjs run --detach --bare -- python3 scratch/reference.py scratch/reference.json
-// A file the line names goes along though git ignores it; another one (a script's own reading) is named by --with.
+// A file the line names goes along though git ignores it; another one (a script's own reading) is named by --with, and a
+// folder whose new files are to come back though the line names none of them by --back.
 // --detach prints the job and returns: it runs in a folder of its own, beside the checkout's other commands, and
 // `follow` alone brings its files back, while the pod stands (status names the ended jobs nobody followed). A
 // connection that drops ends nothing, `run` finds its job again and `follow` does so by its name. The page is built
@@ -30,13 +36,12 @@
 // one that needs no packages of the repository either (Python, with numpy, scipy, numba, sympy and mpmath). Chrome
 // draws there by Vulkan, which builds every program of the scene in seconds. --gl is for a film of some length: OpenGL
 // compiles for a minute at each new state of the shaders, then draws a full field twice as fast. --stream takes the
-// films (.mp4) its line names while they are encoded; pod_film.mjs renders one film on several pods so. With no pod up it
-// exits 3. The host is another's machine: a secret never goes there.
+// films (.mp4) its line names while they are encoded; pod_film.mjs renders one film on several pods so. It exits
+// with the command's own code, but for two: 3 when nothing came of it on a pod (none is up or answers, the tree did not go
+// over, the pod ended in the middle), so it is run again on another, and 75 when the connection was lost and the job may
+// still run there: `follow` takes it up. The host is another's machine: a secret never goes there.
 //
-// lab.mjs mirrors fails five rows there that hold on Direct3D here, by Vulkan and by OpenGL alike: clockHoles,
-// neutronSeen, imageLeaving, neutronHeat, neutronLight, their gaps 1.3 to 10 times what they may be. The text stands
-// (it holds here); the likely cause, not traced, is the Linux driver's own sines and arccosines. Any other row that
-// falls there is a finding.
+// lab.mjs mirrors judges every row there but the ones the Linux driver cannot hold (ON_LINUX of lab.mjs).
 import './net_ipv4.mjs'
 import { Buffer } from 'node:buffer'
 import { spawn, spawnSync } from 'node:child_process'
@@ -47,12 +52,9 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { api, deletePod, get } from './drama3_pod.mjs'
-import { LOGS } from './turn.mjs'
+import { ROOM, folder, isGone, isShared, jobAt, keyFile, logJob, login, look, quoted, readJson, rootOf, slashes, sshOptions, standing, takePlace, tickets, waits } from './pod_queue.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-// A folder a pod: its state, its key, its jobs. Another folder (SPACE_POD_DIR) is a rehearsal's, whose pod.json names an
-// ssh server of this machine, its user and its root
-const DIR = process.env.SPACE_POD_DIR ?? path.join(LOGS, 'pods')
 const PREFIX = 'cps-lab-'
 // A pod draws half a minute after its packages, which take most of a minute; one not ready by then will not be
 const BOOT_LIMIT_MS = 8 * 60e3
@@ -68,21 +70,7 @@ const FILE_LIMIT = 1e9
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const moscow = ms => `${new Date(ms + 3 * 3600e3).toISOString().slice(11, 16)} МСК`
 const say = line => console.log(`[${moscow(Date.now()).slice(0, 5)}] ${line}`)
-const readJson = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null } }
 const spent = pod => (Date.now() - pod.created) / 3600e3 * pod.rate
-const slashes = file => file.replace(/\\/g, '/')
-const folder = name => {
-  if (!/^[a-z0-9-]{1,24}$/.test(name)) throw new Error(`a pod's name is lowercase letters, digits and dashes: ${name}`)
-  return path.join(DIR, name)
-}
-const keyFile = name => path.join(folder(name), 'key')
-const standing = () => {
-  try {
-    return fs.readdirSync(DIR).map(name => readJson(path.join(DIR, name, 'pod.json'))).filter(pod => pod && Date.now() < pod.until)
-  } catch {
-    return []
-  }
-}
 
 function options (words, known) {
   const got = {}
@@ -214,7 +202,7 @@ async function raise (named, { hours, rate, cards, encoder, budget, wait, idle }
   const tell = line => say(`${named}: ${line}`)
   const key = keyFile(named)
   fs.mkdirSync(folder(named), { recursive: true })
-  for (const old of [key, `${key}.pub`, ...['known_hosts', 'pod.json', 'sent.json'].map(file => path.join(folder(named), file))]) fs.rmSync(old, { force: true })
+  for (const old of [key, `${key}.pub`, ...['known_hosts', 'pod.json', 'sent.json', 'silent'].map(file => path.join(folder(named), file))]) fs.rmSync(old, { force: true })
   const made = spawnSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', PREFIX + named, '-f', key], { encoding: 'utf8' })
   if (made.status !== 0) throw new Error(`ssh-keygen: ${made.error?.message ?? made.stderr}`)
   // What the pods dropped on the way cost comes out of the same dollars
@@ -308,23 +296,15 @@ async function down (words) {
 
 // ---- Working on it ----
 
-const sshOptions = pod => ['-p', String(pod.port), '-i', slashes(keyFile(pod.name)), '-o', 'IdentitiesOnly=yes', '-o', 'StrictHostKeyChecking=accept-new', '-o', `UserKnownHostsFile=${slashes(path.join(folder(pod.name), 'known_hosts'))}`, '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=4', '-o', 'LogLevel=ERROR']
-const login = pod => `${pod.user ?? 'root'}@${pod.host}`
-const rootOf = pod => pod.root ?? '/w'
-const quoted = word => `'${word.replaceAll('\'', '\'\\\'\'')}'`
-// The processors and the memory a pod may use, which nproc and free tell of its whole host
-const ROOM = 'CPUS=$(awk \'$1 != "max" { print int($1 / $2 + 0.5) }\' /sys/fs/cgroup/cpu.max 2> /dev/null); CPUS=${CPUS:-$(nproc)}; GB=$(awk \'$1 != "max" { print int($1 / 1e9) }\' /sys/fs/cgroup/memory.max 2> /dev/null); GB=${GB:-$(free -g | awk \'NR == 2 { print $2 }\')}'
-
 function ask (pod, command, timeout = 40e3) {
   const heard = spawnSync('ssh', [...sshOptions(pod), login(pod), command], { encoding: 'utf8', timeout })
   if (heard.status !== 0) throw new Error(`the pod does not answer: ${heard.error?.message ?? heard.stderr.trim()}`)
   return heard.stdout.trim()
 }
 
-// The pod a command goes to: the one named, by --pod or SPACE_POD, or the only one up, or main
-function choose (name) {
-  const all = standing()
-  const wanted = name ?? process.env.SPACE_POD
+// The pod a command goes to when it is none of the shared: the one named, or the only one up, or main
+function choose (wanted) {
+  const all = standing().filter(one => !isShared(one.name))
   const pod = wanted ? all.find(one => one.name === wanted) : all.length === 1 ? all[0] : all.find(one => one.name === 'main')
   if (!pod && all.length > 0) throw new Error(`${wanted ? `no pod ${wanted}` : 'several pods'}: name one of ${all.map(one => one.name).join(', ')} by --pod`)
   return pod
@@ -365,28 +345,41 @@ const listen = (pod, command, take) => new Promise(resolve => {
   child.stdout.on('data', take)
   child.once('close', code => resolve(code ?? 1))
 })
-async function read (pod, command) {
-  const parts = []
-  if (await listen(pod, command, part => parts.push(part)) !== 0) throw new Error('the files did not come back')
-  return Buffer.concat(parts)
+// An error that says by its code what to do with the command (the header)
+const fault = (exit, message) => Object.assign(new Error(message), { exit })
+const lostLine = (pod, job) => fault(75, `the connection was lost, and ${job.id} may still run: pod.mjs follow ${job.id} takes it up while ${pod.name} stands`)
+const ended = (pod, job) => fault(3, `${pod.name} has ended, and ${job.id} with it: run the command again`)
+async function read (pod, job, command) {
+  for (const from = Date.now(); ;) {
+    const parts = []
+    if (await listen(pod, command, part => parts.push(part)) === 0) return Buffer.concat(parts)
+    if (await isGone(pod)) throw ended(pod, job)
+    if (Date.now() - from > LOST_LIMIT_MS) throw lostLine(pod, job)
+    await sleep(5000)
+  }
 }
 
-// What a job wrote there, of it the files its line names and those of scratch/: no other path is written here, since the
-// machine that sends them is another's
+// What a job wrote there, of it the files its line names and those of scratch/ and --back: no other path is written here,
+// and no code of this checkout is written over, since the machine that sends them is another's
+const CODE = /\.([cm]?[jt]sx?|sh|py|ps1)$/
+function mayCome (job, file) {
+  if (!file || path.posix.normalize(file) !== file || /^\/|^\.\.\/|\\|:|(^|\/)\.git(\/|$)/.test(file)) return false
+  if (CODE.test(file) && fs.existsSync(path.join(job.top, file))) return false
+  return job.line.includes(file) || ['scratch', ...job.back ?? []].some(one => file.startsWith(`${one}/`))
+}
 async function fetchNew (pod, job, taken = []) {
   const at = `${rootOf(pod)}/jobs/${job.id}`
   const wanted = []
-  for (const line of (await read(pod, `cat ${quoted(`${at}/new.txt`)}`)).toString('utf8').split('\n').filter(Boolean)) {
+  for (const line of (await read(pod, job, `cat ${quoted(`${at}/new.txt`)}`)).toString('utf8').split('\n').filter(Boolean)) {
     const [, size, file] = /^(\d+) (.+)$/.exec(line) ?? []
-    const plain = file && path.posix.normalize(file) === file && !/^[/.]|\\|:/.test(file)
-    if (!plain || !(job.line.includes(file) || file.startsWith('scratch/'))) continue
-    if (Number(size) > FILE_LIMIT) console.error(`pod: ${file} is ${Math.round(size / 1e6)} MB and stays there, at ${at}/new/${file}`)
+    if (!mayCome(job, file)) console.error(`pod: ${file ?? line} is not taken: it is code of this checkout, or a path the command had no word of`)
+    else if (Number(size) > FILE_LIMIT) console.error(`pod: ${file} is ${Math.round(size / 1e6)} MB and stays there, at ${at}/new/${file}`)
     else wanted.push({ file, size: Number(size) })
   }
   for (const { file, size } of wanted) {
     const into = path.join(job.top, file)
     const film = taken.find(one => one.file === file)
-    if (film && (await read(pod, `sha1sum < ${quoted(`${at}/new/${file}`)}`)).toString('utf8').startsWith(film.sha)) {
+    if (film && (await read(pod, job, `sha1sum < ${quoted(`${at}/new/${file}`)}`)).toString('utf8').startsWith(film.sha)) {
       fs.renameSync(film.into, into)
       continue
     }
@@ -399,7 +392,8 @@ async function fetchNew (pod, job, taken = []) {
     fs.closeSync(out)
     if (code !== 0 || come !== size) {
       fs.rmSync(half, { force: true })
-      throw new Error(`${file} came back cut short; pod.mjs follow ${job.id} brings it again while the pod stands`)
+      if (await isGone(pod)) throw ended(pod, job)
+      throw lostLine(pod, job)
     }
     fs.renameSync(half, into)
   }
@@ -443,48 +437,79 @@ async function attend (pod, job) {
   let heard = 0
   let lostAt = null
   for (;;) {
+    const from = Date.now()
     const code = await listen(pod, `tail -s 0.2 --pid=$(cat ${at}/pid) -c +${heard + 1} -f ${at}/out`, part => { heard += part.length; lostAt = null; process.stdout.write(part) })
     if (code === 0) break
+    // A line that held for a while was there, though a quiet job said nothing over it
+    if (Date.now() - from > 60e3) lostAt = null
     lostAt ??= Date.now()
-    if (Date.now() - lostAt > LOST_LIMIT_MS || Date.now() > pod.until) throw new Error(`the connection was lost; pod.mjs follow ${job.id} finds the job again while the pod stands`)
+    if (await isGone(pod)) throw ended(pod, job)
+    if (Date.now() - lostAt > LOST_LIMIT_MS) throw lostLine(pod, job)
     console.error('pod: the connection dropped, taking it up again')
     await sleep(5000)
   }
   // A job killed from outside (the pod's memory ran out, pod.mjs stop) left no code
-  const code = (await read(pod, `cat ${at}/code 2> /dev/null || echo killed`)).toString('utf8').trim()
+  const [code, since] = (await read(pod, job, `cat ${at}/code 2> /dev/null && stat -c %Y ${at}/code || echo killed`)).toString('utf8').trim().split('\n')
   const back = code === 'killed' ? [] : await fetchNew(pod, job, await Promise.all(films))
   fs.writeFileSync(path.join(folder(pod.name), 'jobs', `${job.id}.json`), JSON.stringify({ ...job, followed: true }))
+  logJob(pod, job, since ? Math.max(job.began, Number(since) * 1000) : Date.now(), code)
   console.error(`pod: ${job.id} on ${pod.name} ${code === 'killed' ? 'was killed' : `ended with ${code}`} after ${((Date.now() - job.began) / 1000).toFixed(1)} s${back.length > 0 ? `, brought back ${back.join(', ')}` : ''}`)
   process.exitCode = code === 'killed' ? 137 : Number(code)
 }
 
 async function run (words) {
-  const { with: extra = [], gl, stream, bare, 'no-page': pageless, detach, pod: name } = options(words, { with: Array, gl: Boolean, stream: Boolean, bare: Boolean, 'no-page': Boolean, detach: Boolean, pod: String })
+  const { with: extra = [], back = [], gl, stream, bare, 'no-page': pageless, detach, pod: name = process.env.SPACE_POD } = options(words, { with: Array, back: Array, gl: Boolean, stream: Boolean, bare: Boolean, 'no-page': Boolean, detach: Boolean, pod: String })
   if (words[0] === '--') words.shift()
-  if (words.length === 0) throw new Error('pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--gl] [--stream] [--with <path>]... -- <command...>')
-  const pod = choose(name)
-  if (!pod) {
-    console.error('pod: no pod is up; run it here')
-    process.exitCode = 3
-    return
-  }
+  if (words.length === 0) throw new Error('pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--gl] [--stream] [--with <path>]... [--back <folder>]... -- <command...>')
   const top = path.resolve(git(['rev-parse', '--show-toplevel'], { cwd: process.cwd() }))
   if (path.resolve(process.cwd()).toLowerCase() !== top.toLowerCase()) throw new Error(`run it from the checkout's root, ${top}`)
-  const line = words.map(word => /[\\/]/.test(word) && !/\s/.test(word) ? slashes(word) : word)
+  // A path is told as git and the pod tell it; a word of JSON is no path
+  const line = words.map(word => /[\\/]/.test(word) && !/\s|^[{["]/.test(word) ? slashes(word).replace(/^(\.\/)+(?=.)/, '') : word)
   const isHere = word => { try { return fs.statSync(path.join(top, word)).isFile() } catch { return false } }
   // A film being made is not sent, though its last render lies in its place
   const files = line.filter(word => !word.startsWith('-') && !path.isAbsolute(word) && !(stream && word.endsWith('.mp4')) && isHere(word))
   const ignored = [...new Set([...files, ...extra.map(slashes)])].filter(file => spawnSync('git', ['check-ignore', '-q', '--', file], { cwd: top }).status === 0)
   const checkout = path.basename(top).replace(/[^\w.-]/g, '-')
+  const asked = Date.now()
+  const session = process.env.CLAUDE_CODE_SESSION_ID
+  const pooled = name === undefined ? standing().some(one => isShared(one.name)) : isShared(name)
+  const place = pooled ? await takePlace({ line, top, session, folder: checkout }, text => console.error(`pod: ${text}`)) : null
+  const pod = place?.pod ?? (isShared(name) ? null : choose(name))
+  if (!pod) {
+    console.error(`pod: no ${pooled ? 'shared pod is up and answers' : 'pod is up'}`)
+    process.exitCode = 3
+    return
+  }
   const id = `${checkout.replace(/^canvas-particles-space-?/, '') || 'main'}-${Date.now().toString(36).slice(-6)}`
-  const job = { id, folder: detach ? `${checkout}.${id}` : checkout, top, line, stream, began: Date.now() }
-  const commit = send(pod, top, job, ignored)
-  const at = `${rootOf(pod)}/jobs/${id}`
-  const inner = ['env', `POD_GL=${gl ? 1 : 0}`, `SPACE_STREAM=${stream ? 1 : 0}`, 'bash', `${rootOf(pod)}/run.sh`, job.folder, commit, bare ? 'bare' : pageless ? 'packages' : 'page', ...line].map(quoted).join(' ')
-  ask(pod, `mkdir -p ${at} && cd ${at} && { setsid nohup bash -c ${quoted(`${inner}; echo $? > ${at}/code`)} > out 2>&1 < /dev/null & echo $! > pid; }`)
-  const jobs = path.join(folder(pod.name), 'jobs')
-  fs.mkdirSync(jobs, { recursive: true })
-  fs.writeFileSync(path.join(jobs, `${id}.json`), JSON.stringify(job))
+  // The commands of one folder follow one another there (pod_run.sh): one that would wait for another of its checkout, its
+  // place taken meanwhile, has a folder of its own
+  const beside = place && [...place.told.running.map(one => one.job), ...place.coming].some(one => one?.folder === checkout)
+  const job = { id, folder: detach || beside ? `${checkout}.${id}` : checkout, top, line, back: back.map(slashes), stream, session, asked, began: Date.now() }
+  try {
+    let commit
+    try {
+      commit = send(pod, top, job, ignored)
+    } catch (error) {
+      throw fault(3, `the tree did not go to ${pod.name}: ${error.message}`)
+    }
+    const at = `${rootOf(pod)}/jobs/${id}`
+    const env = [`POD_ROOT=${rootOf(pod)}`, `POD_GL=${gl ? 1 : 0}`, `POD_BACK=${job.back.join(' ')}`, `SPACE_STREAM=${stream ? 1 : 0}`, 'SPACE_HERE=1']
+    const inner = ['env', ...env, 'bash', `${at}/run.sh`, job.folder, commit, bare ? 'bare' : pageless ? 'packages' : 'page', ...line].map(quoted).join(' ')
+    // Written before it runs: whoever looks at the pod reads there whose job it is. What runs it goes along, so a pod raised
+    // from another checkout runs it as this one says
+    const jobs = path.join(folder(pod.name), 'jobs')
+    fs.mkdirSync(jobs, { recursive: true })
+    fs.writeFileSync(path.join(jobs, `${id}.json`), JSON.stringify(job))
+    // Both go as base64: the ssh of Git for Windows takes backslashes for its own
+    const start = Buffer.from(`${inner}\necho $? > ${at}/code\n`).toString('base64')
+    try {
+      ask(pod, `mkdir -p ${at} && cd ${at} && echo ${script('pod_run.sh')} | base64 -d > run.sh && echo ${start} | base64 -d > start.sh && { setsid nohup bash start.sh > out 2>&1 < /dev/null & echo $! > pid; }`)
+    } catch {
+      throw await isGone(pod) ? ended(pod, job) : lostLine(pod, job)
+    }
+  } finally {
+    place?.drop()
+  }
   if (detach) {
     console.log(`${id} runs on ${pod.name}: node scripts/pod.mjs follow ${id}`)
     return
@@ -494,7 +519,7 @@ async function run (words) {
 
 function jobOf (id) {
   for (const pod of standing()) {
-    const job = readJson(path.join(folder(pod.name), 'jobs', `${id}.json`))
+    const job = jobAt(pod, id)
     if (job) return [pod, job]
   }
   throw new Error(`no job ${id} on a pod that is up`)
@@ -507,36 +532,42 @@ function stop ([id]) {
   say(`${id} is stopped`)
 }
 
-function status () {
+const DOING = { draws: 'draws', waits: 'waits for the card there', works: 'works' }
+async function status () {
   const all = standing()
   if (all.length === 0) return say('no pod is up')
-  for (const pod of all) {
+  const looks = await Promise.all(all.map(look))
+  all.forEach((pod, index) => {
     say(`${pod.name} (${pod.id}): ${pod.card.replace(/^NVIDIA (GeForce )?/, '')}, ${pod.cloud.toLowerCase()}, $${pod.rate}/h, about $${spent(pod).toFixed(2)} so far, until ${moscow(pod.until)} (sooner when idle)`)
-    try {
-      const [head, ...jobs] = ask(pod, `cd ${rootOf(pod)}; ${ROOM}; echo "$CPUS processors; the card $(nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader 2> /dev/null || echo unknown); $(( $(date +%s) - $(stat -c %Y used) )) s since the last command"; for J in jobs/*/; do if [ -f "$J/code" ]; then echo "ended $(basename "$J")"; elif [ -f "$J/pid" ] && kill -0 "$(cat "$J/pid")" 2> /dev/null; then echo "running $(basename "$J")"; fi; done; true`).split('\n')
-      console.log(head)
-      for (const line of jobs) {
-        const [state, id] = line.split(' ')
-        if (state === 'running') console.log(`running: ${id}`)
-        // Its files go with the pod until somebody brings them back
-        else if (readJson(path.join(folder(pod.name), 'jobs', `${id}.json`))?.followed !== true) console.log(`ended, nothing of it brought back yet: pod.mjs follow ${id}`)
-      }
-    } catch (error) {
-      console.log(`${error.message}; a pod that was idle has ended by itself`)
+    const told = looks[index]
+    if (!told) {
+      console.log('the pod does not answer; a pod that was idle has ended by itself')
       process.exitCode = 1
+      return
     }
-  }
+    console.log(`${told.cpus} processors${isShared(pod.name) ? `, ${told.running.length} of ${told.places} places taken` : ''}; the card ${told.card}; ${told.idle} s since the last command`)
+    for (const { id, doing, job } of told.running) console.log(`running: ${id}, ${DOING[doing]}${job ? `, ${Math.round((Date.now() - job.began) / 1000)} s: ${job.line.join(' ').slice(0, 100)}` : ''}`)
+    // Its files go with the pod until somebody brings them back
+    for (const id of told.ended.filter(one => jobAt(pod, one)?.followed !== true)) console.log(`ended, nothing of it brought back yet: pod.mjs follow ${id}`)
+  })
+  const line = tickets().filter(one => !one.pod)
+  if (line.length > 0) say(`waiting for a place on the shared pods: ${line.length}`)
+  for (const one of line) console.log(`${Math.round((Date.now() - one.asked) / 1000)} s: ${path.basename(one.top ?? '')}: ${(one.line ?? []).join(' ').slice(0, 100)}`)
+}
+function told (words) {
+  const { hours = 24 } = options(words, { hours: Number })
+  waits(hours)
 }
 
 const [command, ...words] = process.argv.slice(2)
-const commands = { up, run, follow, stop, status, down }
+const commands = { up, run, follow, stop, status, waits: told, down }
 if (!(command in commands)) {
-  console.error('node scripts/pod.mjs up | run | follow | stop | status | down (its header says how)')
+  console.error('node scripts/pod.mjs up | run | follow | stop | status | waits | down (its header says how)')
   process.exit(2)
 }
 try {
   await commands[command](words)
 } catch (error) {
   console.error(`pod: ${error.message}`)
-  process.exitCode = 1
+  process.exitCode = error.exit ?? 1
 }

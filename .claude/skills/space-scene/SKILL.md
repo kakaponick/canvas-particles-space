@@ -1,6 +1,6 @@
 ---
 name: space-scene
-description: The black-hole particle scene from outside its UI - a physical effect's knobs, the tracer still that tests a look, films through the space MCP server, window.space on the live page. Use when a task sets up, changes, screenshots or explains the scene, picks values for an effect, describes a picture or motion it wants, makes, previews or renders a film or video ("ролик", "покажи", "настрой сцену"), or adds or renames a setting or preset.
+description: The black-hole particle scene from outside its UI - a physical effect's knobs, the tracer still that tests a look, films through space.mjs, window.space on the live page. Use when a task sets up, changes, screenshots or explains the scene, picks values for an effect, describes a picture or motion it wants, makes, previews or renders a film or video ("ролик", "покажи", "настрой сцену"), or adds or renames a setting or preset.
 ---
 
 # The space scene, for agents
@@ -80,8 +80,7 @@ lists the knobs), seen straight on:
   look keeps the particles moving (a flight, or gravity), since what stands still draws nothing. The hole's
   equator, where matter in orbit lies, faces that camera: a disc seen θ above its plane, its far side
   arched over the shadow, is `cameraPitch` -(90 - θ) (+(90 - θ) shows its other face, the far side under).
-- Draw one still at second 1: `space_preview` with `"at": [1], "still": true`, or `space.mjs still
-  tracer.json out/tracer.jpg 1`. 720p judges the shape and the orbits, which the field's gravity draws alike
+- Draw one still at second 1: `space.mjs still tracer.json out/tracer.jpg 1`. 720p judges the shape and the orbits, which the field's gravity draws alike
   at any frame size; a dim look (a slow fall, the far field) is judged for brightness in a still at the
   film's own size, since thin strokes thin further in a contact sheet.
 
@@ -89,10 +88,9 @@ lists the knobs), seen straight on:
 
 The tracer for a value left to taste (how strong, how wide, how fast): run one before choosing. A wrong
 picture is diagnosed instead: read one still, name the cause, change the one knob it names, draw again;
-sweep only a knob whose law gives no prediction. `variants` draws the tracer once for each of 3 to 5 values, each
+sweep only a knob whose law gives no prediction. `--vary` draws the tracer once for each of 3 to 5 values, each
 field grown on its own, the first at 0 or the default: the picture without the effect. Inertia over the ring's
-tracer above, `space_preview` with `"at": [1]` and `"variants": [{ "gravityInertia": 0 }, { "gravityInertia": 0.5 },
-{ "gravityInertia": 0.9 }]` (`space.mjs preview tracer.json out/sweep.jpg 1 --vary gravityInertia=0,0.5,0.9`): streaks
+tracer above, `space.mjs preview tracer.json out/sweep.jpg 1 --vary gravityInertia=0,0.5,0.9`: streaks
 that curl only near the hole at 0, a loose swirl at 0.5, a closed bright ring at 0.9. Done when you take the value
 whose frame shows the shot's sentence.
 
@@ -114,15 +112,15 @@ films in one video.
 4. Write the film. A project film is a folder of `films/` made by `node scripts/films.mjs new` (its header
    gives the flags; your model's id is `--model`), its file `films/<film>/<film>.js`, its renders in
    `out/` (films/README.md), and every later change to it adds its line in the same commit (`node
-   scripts/films.mjs made <film> --model <id> --agent "<harness>" --did "<what>"`); a throwaway goes to a
-   temp folder. Before a film of more than one shot, read
+   scripts/films.mjs made <film> --model <id> --agent "<harness>" --did "<what>"`); a throwaway goes to
+   `scratch/`. Before a film of more than one shot, read
    [references/films.md](references/films.md): cut it into shots, give each shot's particles a look.
-5. **Preview the storyboard.** `space_preview` with no seconds draws one frame of every shot and prints
+5. **Preview the storyboard.** `space.mjs preview` with no seconds draws one frame of every shot and prints
    the timeline the film was understood as; ask also for the seconds where something changes. Done when
    every shot's frame shows its sentence with the captions covered, the frames in order show the turn and
    the climax without a word, and no `Crowded:` line is printed. `space_check` reads the timeline without
    drawing: for a script's JSON, or a film too long to draw yet.
-6. **Render once, at the default quality** (`space_render`). Done when each stretch its `Picture:` calls black, still,
+6. **Render once, at the default quality** (`space.mjs render`). Done when each stretch its `Picture:` calls black, still,
    a jump, a rush or a stop is one the idea asks for (films.md, "Checking before rendering").
 7. **A review, on the operator's word.** The film is reported after the render; a review happens when the
    operator asks for one:
@@ -134,11 +132,12 @@ films in one video.
    - Fix every blocker and major, draw the changed clips' sheets again (`--clips`) and have them read again,
      then the whole film once more, and record `review.mjs verdict <film> pass "<what was found and fixed>"`.
 
-The guide, `space_describe` and `space_check` read `src/` in Node, with no browser, build or turn: check after every
-edit of a script. Without the `space_*` tools, `node .claude/skills/space-scene/scripts/space.mjs`
-runs the same commands from anywhere in the repository (`guide`, `describe`, `check`, `preview`, `still`,
-`render`; its header gives their arguments and how several films share one call). Both draw `dist/`, the
-built page: after a change to `src/`, `pnpm build` first; an `Old build:` line says it was not. Films, scripts and docs are read as they are.
+The guide, `space_describe` and `space_check` read `src/` in Node, the server that of the checkout the
+session started in, `space.mjs` its own: check after every
+edit of a script. **What draws goes through `space.mjs`** (`node .claude/skills/space-scene/scripts/space.mjs preview |
+still | render`, from the checkout's root; its header gives the arguments), which draws on a shared pod, the page built
+from `src/` as it stands (`docs/checks.md`, "The shared pods"): `space_preview` and `space_render` draw on this machine's
+card, where rendering is forbidden.
 
 ## Elsewhere
 

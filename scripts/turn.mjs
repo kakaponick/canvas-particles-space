@@ -113,7 +113,7 @@ const BEATS = '\nbeats'
 // The thread that touches this process's files, made at its first file; it holds the process open for nothing
 let beat = null
 const beating = new Set()
-function beatFor (file, on) {
+export function beatFor (file, on) {
   if (on) beating.add(file)
   else beating.delete(file)
   if (!beat && beating.size === 0) return
@@ -142,7 +142,7 @@ function readBeating (file) {
 // Whether a beating file has stood untouched for STALE_MS of this waiter's looks: each file's last touch as seen,
 // and how long it has been watched standing
 const watched = new Map()
-function leftBehind (file) {
+export function leftBehind (file) {
   let touched
   try {
     touched = fs.statSync(file).mtimeMs
@@ -162,7 +162,7 @@ function leftBehind (file) {
 // Takes away a file another process left, and says whether it is gone. The waiters see it left at the same moment
 // and all take it away, and Windows refuses every one but the first (EPERM, EBUSY) while its name is pending
 // deletion: a refusal is no failure of the waiter's job, which looks again at its next look
-function takeAway (file) {
+export function takeAway (file) {
   try {
     fs.rmSync(file, { force: true })
     return true
@@ -179,7 +179,7 @@ const LEFT = `untouched for ${STALE_MS / 1000} s while its number runs: a proces
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
-function alive (pid) {
+export function alive (pid) {
   try {
     process.kill(pid, 0)
     return true
@@ -324,7 +324,19 @@ const seconds = since => ((Date.now() - since) / 1000).toFixed(1)
 // Waits until no other job holds the turn and no earlier waiter is owed it, takes it and returns what gives it
 // back. `say` is told once, when there is a wait, who is being waited for, and once more when the turn has
 // come. `alone` is a measurement's turn: it also waits until no job is getting ready
+// Rendering on this machine's card is forbidden (CLAUDE.md): it draws a landing's checks, which land.mjs starts under
+// SPACE_HERE=1. A pod, which is Linux, draws whatever is run there
+function mayDraw () {
+  if (process.env.SPACE_HERE || process.platform === 'linux') return
+  const why = 'nothing drawn: rendering on the card of this machine is forbidden. Run it on a pod: node scripts/pod.mjs run --pod shared -- <command>'
+  // The film server outlives a refusal
+  if (/space_mcp\.mjs$/.test(process.argv[1] ?? '')) throw new Error(why)
+  console.error(why)
+  process.exit(3)
+}
+
 export async function takeTurn (what, say = text => console.error(text), { alone = false } = {}) {
+  mayDraw()
   const asked = Date.now()
   const mine = ticket(alone ? 'alone' : 'turn', what, place ?? asked)
   place = null
@@ -400,6 +412,7 @@ export async function takeTurn (what, say = text => console.error(text), { alone
 // so one of the two sees the other. Its ticket stands while it works, so a measurement that asks meanwhile
 // waits for it, and its place is kept for the turn this process takes next
 export async function getReady (work, say = text => console.error(text)) {
+  mayDraw()
   const mine = path.join(READY, String(process.pid))
   const asked = Date.now()
   const queued = ticket('ready', 'a job getting ready', asked)

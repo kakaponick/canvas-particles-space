@@ -66,7 +66,9 @@ function sheets (file, { input, every, only }) {
   const out = path.join(REVIEW_ROOT, film)
   fs.rmSync(out, { recursive: true, force: true })
   fs.mkdirSync(out, { recursive: true })
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'review-'))
+  // In the checkout, so what a script reads goes with it to a pod
+  fs.mkdirSync(path.join(root, 'scratch'), { recursive: true })
+  const temp = fs.mkdtempSync(path.join(root, 'scratch', 'review-'))
   const manifest = { film: file, made: new Date().toISOString(), every, partial: Boolean(only), fingerprint: fingerprint(file), clips: [] }
   let offset = 0
   for (const clip of clipsOf(file, input)) {

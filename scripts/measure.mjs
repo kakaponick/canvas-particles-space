@@ -7,7 +7,7 @@
 //   node scripts/measure.mjs [<dist>] [--set '<json>'] [--born] [--frames 600] [--every 100] [--settle 120]
 //                            [--from 1] [--to 10000] [--json <file>] [--then '<json>'] [--wait 0] [--clock <key>]
 //
-// It serves the build (this checkout's dist/ unless one is named) in headless Chrome at 1920x1080 with
+// It serves the build (the pod's, of this checkout as it stands) in headless Chrome at 1920x1080 with
 // ?agent, waits for the page's first frames (and says how long they took, its profile new and every program
 // compiled cold, to the half second it counts frames by), ends its opening, hands it the settings of --set through
 // window.space.set, lets --settle frames pass and then measures: once, and again every --every steps of the
@@ -45,8 +45,8 @@
 //
 // A frame is as long as the browser makes it, and a headless one with no display draws at its own pace (166
 // frames a second on the machine this was written on): "frameRateCap":60 in --set makes a step a 60 Hz frame,
-// so 600 of them are ten seconds of the scene; each line says the scene's seconds. The script takes its turn
-// on the machine (turn.mjs), as every script that draws in Chrome does: beside a bench it would move the
+// so 600 of them are ten seconds of the scene; each line says the scene's seconds. The script goes to a
+// shared pod (pod_first.mjs), its seconds that card's, and takes its turn there (turn.mjs): beside a bench it would move the
 // bench's numbers.
 //
 // Reading it:
@@ -70,16 +70,16 @@
 //   lines in measureField (scene_measure.ts) that push each record's numbers into the object it returns,
 //   a build, and --json.
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
-import { createServer } from 'node:http'
-import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { openBrowser, serve } from './chrome.mjs'
+import { podFirst } from './pod_first.mjs'
 import { getReady, takeTurn } from './turn.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
+podFirst(import.meta.url, { tied: args[0] && !args[0].startsWith('--') ? `${args[0]} is a build of this machine: draw that state of the page from a checkout of it, with no build named` : undefined })
 const flag = name => {
   const at = args.indexOf(name)
   if (at < 0) return undefined
@@ -100,95 +100,13 @@ const written = flag('--json')
 const clock = flag('--clock')
 const born = args.includes('--born')
 if (born) args.splice(args.indexOf('--born'), 1)
-const dist = path.resolve(args[0] ?? path.join(root, 'dist'))
+const dist = path.resolve(args[0] ?? process.env.SPACE_DIST ?? path.join(root, 'dist'))
 const span = JSON.stringify({ ...(from === undefined ? {} : { from: Number(from) }), ...(to === undefined ? {} : { to: Number(to) }) })
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 // A fresh profile compiles every program cold, the whole step's in minutes (docs/step_cost.md): the page's first
 // frames are waited for this long at most, step_pair.mjs's half hour
 const FIRST_FRAME_MS = 1800000
-
-function findBrowser () {
-  if (process.env.CHROME_PATH) return process.env.CHROME_PATH
-  const home = os.homedir()
-  const candidates = process.platform === 'win32'
-    ? ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
-      path.join(process.env.LOCALAPPDATA ?? path.join(home, 'AppData/Local'), 'Google/Chrome/Application/chrome.exe'),
-      'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe']
-    : process.platform === 'darwin'
-      ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium']
-      : ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser']
-  const found = candidates.find(candidate => fs.existsSync(candidate))
-  if (!found) throw new Error('No Chrome, Chromium or Edge found. Set CHROME_PATH to the browser to use.')
-  return found
-}
-
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.md': 'text/markdown', '.png': 'image/png' }
-
-function serve (folder) {
-  const missing = file => !fs.existsSync(file) || fs.statSync(file).isDirectory()
-  const server = createServer((request, response) => {
-    const name = decodeURIComponent(new URL(request.url, 'http://x').pathname)
-    let file = path.join(folder, name)
-    if (name === '/' || missing(file)) file = path.join(folder, 'index.html')
-    response.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' })
-    fs.createReadStream(file).pipe(response)
-  })
-  return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)))
-}
-
-// Headless Chrome with a profile of its own and its DevTools socket: `evaluate` runs an expression in the page
-// and gives its value, or throws what the page threw
-async function openBrowser () {
-  const profile = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'space-measure-'))
-  const browser = spawn(findBrowser(), [
-    '--headless=new', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--window-size=1920,1080', '--remote-debugging-port=0',
-    `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'
-  ], { stdio: 'ignore' })
-  let port
-  for (let i = 0; i < 100 && !port; i++) {
-    await sleep(100)
-    try {
-      port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]
-    } catch {
-      // The browser has not written its port yet
-    }
-  }
-  if (!port) throw new Error('the browser did not open its DevTools port')
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
-  const socket = new WebSocket(targets.find(target => target.type === 'page').webSocketDebuggerUrl)
-  await new Promise(resolve => socket.addEventListener('open', resolve))
-  let id = 0
-  const pending = new Map()
-  socket.addEventListener('message', event => {
-    const message = JSON.parse(event.data)
-    pending.get(message.id)?.(message)
-    pending.delete(message.id)
-  })
-  const send = (method, params = {}) => new Promise(resolve => {
-    pending.set(++id, resolve)
-    socket.send(JSON.stringify({ id, method, params }))
-  })
-  const evaluate = async expression => {
-    const reply = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
-    if (reply.result?.exceptionDetails) throw new Error(reply.result.exceptionDetails.exception?.description ?? 'the page threw')
-    return reply.result?.result?.value
-  }
-  // The profile goes once the browser has let go of its files; one a process of the browser still holds
-  // stays in the temporary folder, as scripts/chrome.mjs leaves it: the measures are printed by then
-  const close = async () => {
-    socket.close()
-    const exited = new Promise(resolve => browser.once('exit', resolve))
-    browser.kill()
-    await Promise.race([exited, sleep(5000)])
-    try {
-      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
-    } catch {
-      // Held by a process of the browser that has not gone yet
-    }
-  }
-  return { send, evaluate, close }
-}
 
 const KINDS = ['flight', 'orbit', 'debris', 'sheet', 'shape']
 // How many particles of every kind stand nearer the main hole than the distances' first end (--from)
@@ -211,7 +129,7 @@ const line = measure => [
 async function run () {
   if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error(`${dist} has no index.html; run pnpm build`)
   const server = await serve(dist)
-  const { send, evaluate, close } = await getReady(openBrowser)
+  const { send, evaluate, close } = await getReady(() => openBrowser({ width: 1920, height: 1080 }))
   const release = await takeTurn('measure.mjs')
   try {
     await send('Page.enable')

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// The tools of the space MCP server from a shell, for a session that did not load the server
-// (no space_guide, space_describe, space_check, space_preview, space_render among its tools). Run it from
-// anywhere inside the repository; it needs the built page (pnpm build), Node 22+ and Chrome, Chromium or Edge.
+// The tools of the space MCP server from a shell, and the way a film is drawn: on a shared pod. Run it from the
+// checkout's root. Needs Node 22+.
 //
 //   node space.mjs guide [topic]
 //   node space.mjs describe [word] [--category <id>]
@@ -25,9 +24,9 @@
 // as `check <film> [out.json]` and write the script's JSON over that file: check them in two calls.
 //
 // guide, describe and check read src/ in Node, in under a second, with no browser and no
-// turn. preview, still and render draw the dist/ the checkout last built, and say so where src/ has changed since (Old
-// build). To draw the build before a change while the change is built, copy dist/ aside first and name the copy with
-// SPACE_DIST=<folder>.
+// turn. preview, still and render go to a shared pod (scripts/pod_first.mjs), which builds the page from the working tree.
+// The page before a change is drawn from a worktree at that commit, one after the other on one pod: another card draws
+// other bytes.
 //
 // --vary draws the film once for each value of a setting, each grown on its own, on one sheet; --variants takes a file
 // with a list of patches, several settings each. Picture: is each frame in numbers, or over a render every frame's.
@@ -48,6 +47,7 @@ import readline from 'node:readline'
 import { Buffer } from 'node:buffer'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { podFirst } from '../../../../scripts/pod_first.mjs'
 
 const USAGE = [
   'node space.mjs guide [topic]',
@@ -199,6 +199,7 @@ try {
   console.error(error.message)
   process.exit(2)
 }
+if (['preview', 'still', 'render'].includes(command)) podFirst(import.meta.url, { stream: command === 'render' })
 
 const server = spawn(process.execPath, [path.join(root, 'mcp', 'space_mcp.mjs')], { cwd: root, stdio: ['pipe', 'pipe', 'inherit'] })
 const waiting = new Map()

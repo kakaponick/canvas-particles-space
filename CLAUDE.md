@@ -9,29 +9,25 @@ them.
   checkout included.
   1. `git worktree add ../canvas-particles-space-<task> -b <branch> master`, then
      `pnpm install --offline --frozen-lockfile` there.
-  2. Build into its own `dist/`; preview films with `node .claude/skills/space-scene/scripts/space.mjs` run
-     from it (the `space` MCP server serves the `dist/` of the checkout the session started in). Commit work
-     in progress before an experiment and undo it by its own edit, never `git checkout <file>`. Rebase as
-     soon as master lands on your files (`git log <base>..master -- <files>`), while a conflict is a few hunks.
-     What the task writes beside the change (bundles, logs, stills) goes in the worktree's
-     `scratch/`, which git and lint ignore and step 4 takes away with the worktree.
-  3. Land with `node scripts/land.mjs` (`--drop` does step 4 too), the work committed, its commits folded
+  2. Commit work in progress before an experiment and undo it by its own edit, never `git checkout <file>`. Rebase as
+     soon as master lands on your files.
+     What the task writes beside the change goes in its `scratch/`, which git and lint ignore.
+  3. A delegate commits on its branch, reports and ends here: its dispatcher proves the piece and does the rest.
+     Land with `node scripts/land.mjs` (`--drop` does step 4 too), the work committed, its commits folded
      onto `git merge-base HEAD master`, never onto `master`, and `git diff --stat master HEAD` listing the
-     task's files alone. It waits for the machine's one landing, rebases, runs the checks the diff owes,
-     writes their lines into the commit message and fast-forwards master; a conflict or a failed check comes
-     back with its files or its output. `land.mjs owes` names the checks it runs and those it cannot judge,
-     which are yours before you land.
+     task's files alone. It waits its turn, rebases, runs the checks the diff owes, writes their lines into the
+     commit message and moves master; a conflict or a failed check comes back with its output. `land.mjs owes` names the checks it runs and those yours to run before.
      Landed, push unasked (the operator, 26.12.2026), from the main checkout: `git push origin master`, which
-     deploys the site; an agent sent by another has its sender push. A refused push is reported, never forced.
-  4. Remove it with `node scripts/worktree.mjs drop <worktree>` from the main checkout: it stops the dev
-     server and never walks a `node_modules` junction, which would empty the folder it points at.
+     deploys the site. A refused push is reported, never forced.
+  4. Remove it with `node scripts/worktree.mjs drop <worktree>` from the main checkout, which never walks a
+     `node_modules` junction: that would empty the folder it points at.
 - **The friction log**: before a film or a change to the scene, read the file of its kind that
   `.claude/skills/space-scene/references/friction.md` names. A detour the scene, a tool, the machine or these
   rules cost you, or a defect the operator sends back that you could have caught, leaves its habit beside the
   tool, knob or doc it is about, and what is still missing as an entry there, in the task's commit; a change
   that builds an entry's missing piece deletes it.
-- **The operator's yes, in the current conversation**, before a rented machine (a Runpod pod: narration, any
-  GPU work; the lines, voices and expected cost named, as the film-voice skill says) and before a download
+- **The operator's yes, in the current conversation**, before a rented machine (a Runpod pod; what for, hours
+  and dollars named, as `pod-swarm` and `film-voice` say) and before a download
   over a gigabyte (a model, a dataset, a library's snapshots: the internet goes through a phone; its size
   named). A plan leaves such a fetch out and lists it, with its size, among what is left.
 - **Defects are fixed in the task**: a bug, a broken check, a reviewer's blocker or major found while making
@@ -44,16 +40,8 @@ them.
   law, or that part waits. The yes goes, dated, into the comment over the law's code. A simplification found
   in the code with no yes is reported with the same three facts.
 - **The operator's standing word (09.12.2026): a decision is taken as recommended.** Taste, a
-  simplification and the task's scope (never a rented machine) are decided by the agent the operator talks
-  to, nature's law first and its cost second; its report says what it took and why, and a simplification's
-  dated yes names this word. An agent sent by another brings it such a decision, with the options and its
-  recommendation.
-- **A brief for another agent** points here and at `docs/`, and states only the goal and what is particular
-  to the task.
-- **Agents at once** (`docs/checks.md`, "Agents at once", which says how many): while `node scripts/pod.mjs status`
-  reaches a pod `shared`, drawing and checks go there, bar those "The shared pod" keeps here. Before its
-  thread's first job in this card's queue, a subagent's too, the agent the operator talks to runs `node
-  scripts/queue.mjs up` and gives `preview_open` the address, `reuseExistingTab: false` (the operator, 26.12.2026).
+  simplification and the task's scope (never a rented machine) are the dispatcher's to decide, nature's law
+  first and its cost second; its report says what it took and why, and a simplification's dated yes names this word. A delegate brings it such a decision, with the options and its recommendation.
 - **A commit message**: a subject line of what changed, then short paragraphs of why and how it was checked,
   with the numbers that decided it.
 - **Text an agent reads** (this file, `docs/`, a skill, a brief) is written with the `writing-for-agents`
@@ -66,11 +54,34 @@ them.
 - **A figure of the machine or a tool is its command** (`land.mjs log`, `turn.mjs waits`), and a bound a doc
   states names the script that holds it.
 
+## Delegating, and the queue's dispatcher
+
+The **dispatcher** is the agent the operator talks to; a **delegate** is an agent it sends, in a thread of its own or
+not. A **piece** is what one delegate finishes alone: files no other changes, and a check that says it is done.
+Cutting, briefing, proving and landing pieces is `pod-swarm`'s (steps 1, 4, 5 and 6), with a pod or without.
+
+- **Delegate a piece** that can run beside your own work, as many at once as "Agents at once" (`docs/checks.md`) says.
+- **The operator's interrupt stops your delegates** and their commands in line, not a job a pod runs: send each on,
+  told what to send again and what to `follow`.
+- **Rendering on this machine's card is forbidden** (the operator, 26.12.2026), a landing's checks aside: `space.mjs`
+  and the scripts that draw send themselves to the rented pods' queue; benches, laws and lint are sent ("The shared
+  pods" there). The dispatcher
+  1. before its thread's first job, a delegate's too, runs `node scripts/queue.mjs up` and gives `preview_open`
+     the address, `reuseExistingTab: false`;
+  2. asks the operator for a shared pod when none is up, and for the next (`shared-2`) when a job would outlast
+     the pod (`pod.mjs status`) or `pod.mjs waits --hours 1` gives a median wait over a minute (`pod-swarm`,
+     step 2);
+  3. asks for a pod of its own for a search of hundreds of stills or a long film;
+  4. ends its own thread's jobs nobody needs: on a pod by `pod.mjs stop <job>`, since a job outlives its command here,
+     in line by killing the command.
+- **Wait by the notice** of a background job or a delegate, not in a `sleep` loop. A delegate's jobs end before its
+  report.
+
 ## Checking a change
 
 Every check the table owes is run once on the finished change, and what it prints goes into the commit
-message; `land.mjs` runs those a script can judge, and `docs/checks.md` says how each works and how to read
-it. Code marked `not run` owes its checks when a change next touches it.
+message; `land.mjs` runs those a script can judge and writes their lines there, and `docs/checks.md` says how
+each works and how to read it. Code marked `not run` owes its checks when a change next touches it.
 
 **`docs/physics_plan.md` is closed to new packages**: a finding goes into its commit message, one line.
 
@@ -78,7 +89,7 @@ it. Code marked `not run` owes its checks when a change next touches it.
 |---|---|
 | Any | `pnpm lint` clean; `pnpm build`, where the page is built from it |
 | A shader's text | `node scripts/lab.mjs shaders`, every program building |
-| A setting, preset, film-format key or script word added, renamed or removed; a setting's label, hint, description, default, slider end or spec field (unit, `real`, `gate`, category); a guide's text (`FILM_GUIDE`, `SCRIPT_GUIDE`, `REEL_GUIDE`, the `space-scene` skill but its friction log) | the audit, `node .claude/skills/space-scene/scripts/audit.mjs`, no problem; a `gate` entered or changed, `node scripts/gates.mjs --keys <keys>`, no failure; a built-in preset added or what it sets changed, its still, `node scripts/preset_stills.mjs --url <the page>` |
+| A setting, preset, film-format key or script word added, renamed or removed; a setting's label, hint, description, default, slider end or spec field (unit, `real`, `gate`, category); a guide's text (`FILM_GUIDE`, `SCRIPT_GUIDE`, `REEL_GUIDE`, the `space-scene` skill but its friction log) | the audit, `node .claude/skills/space-scene/scripts/audit.mjs`, no problem; a `gate` entered or changed, `node scripts/gates.mjs --keys <keys>`, no failure; a built-in preset added or what it sets changed, its still, `node scripts/preset_stills.mjs` |
 | A law: a module `scripts/laws.mjs` bundles, a number a law of `scripts/laws/` names, either text of a mirror (`scripts/mirrors/rows.mjs`) | `pnpm test`, every law holding |
 | Either text of a mirror, GLSL its function reads, or the model of the card (`scripts/mirrors/glsl_run.mjs`) | `node scripts/lab.mjs mirrors`, every row holding on the card |
 | The text of the field's step (`field_step.ts`, `step_*.ts`), no number to change | `node scripts/step_hash.mjs` before and after, the same lines if the text stays; else `node scripts/step_pair.mjs same <the text before>`, the same bytes in every scene its loops run in |
@@ -111,13 +122,9 @@ prices an earlier look.
 ## UX
 
 Every panel reads well at its defaults and still lets the user change layout and look; a UI change is judged
-by readability, compactness and clarity first. Before a change to a panel, read `docs/ux.md`: the bar and
-its menus, the name of a control drawn as a mark, cards and their stacks, the palette, what never moves, the
-marks of a changed setting, a category's switch, where a setting sits, groups and Fine Tuning, the Bench,
-hints, a row's menu, the history of steps, comparing and hiding, the sheet of controls, presets and passing
-a setup on, the film's timeline, sliders, typing a value, scrolling. Before a change to how the scene is
-worked by hand (the mouse, a finger, the keys) or to what is drawn over it (the view's controls, the marks,
-the scene's menu, the hints), read `docs/ux_scene.md`.
+by readability, compactness and clarity first. Before a change to a panel (a card, a menu, a control, a slider, a
+hint, the presets, the history of steps, the film's timeline), read `docs/ux.md`; before one to how the scene is
+worked by hand or to what is drawn over it, `docs/ux_scene.md`.
 
 ## Render performance
 
@@ -164,9 +171,8 @@ delete them.
 
 ## Driving the scene as an agent
 
-`window.space` (`src/lib/scene_api.ts`) reads and changes every setting, plays and skips the opening and
-measures the scene; it loads in development, and on a deployed build with `?agent`. The `space-scene` skill
-drives the page and makes films. Before adding or changing a setting, a spec, `measure()` or
+`window.space` (`src/lib/scene_api.ts`) drives the page in development, and on a deployed build with `?agent`; the
+`space-scene` skill says how, and makes films. Before adding or changing a setting, a spec, `measure()` or
 `public/index.md`, read `docs/settings.md`.
 
 - **Each fact has one home**, which `docs/settings.md` names; a guide quotes a slider's value only beside its
@@ -185,5 +191,4 @@ drives the page and makes films. Before adding or changing a setting, a spec, `m
 A film is a folder of `films/` (`films/README.md`), made by `node scripts/films.mjs new`; whoever makes or
 changes one adds its line in the same commit:
 `node scripts/films.mjs made <film> --model <id> --agent "<harness>" --did "<what>"`, and a new film its
-still for the library (`node scripts/film_stills.mjs --only <film>`). Before changing film
-code, read the file `docs/films.md` names for it and add a new rule there.
+still (`films/README.md`). Before changing film code, read the file `docs/films.md` names for it and add a new rule there.

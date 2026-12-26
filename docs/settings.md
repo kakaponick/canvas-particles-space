@@ -47,7 +47,7 @@ the scene as an agent" keeps the rules.
 - **A key that is gone is passed over** in what was kept or shared (`readSimulationSettings`); a film names
   it as a mistake.
 - **A built-in preset owes its still** (`preset_store.ts`, `preset_scenes.ts`): `public/presets/<id>.webp`,
-  192 by 108, shown in the Presets card. `node scripts/preset_stills.mjs --url <the page>` draws them
+  192 by 108, shown in the Presets card. `node scripts/preset_stills.mjs` draws them
   (`--only <ids>` for some) when one is added or what it sets changes; lint fails a preset that has none.
 - **A spec says what its number is** (`SimulationSettingSpec`), in fields `describe` gives an agent; the
   audit holds each.

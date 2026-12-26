@@ -15,7 +15,7 @@
 //
 // A frame is a still of a film of 3 s at 640x360, drawn at 2 s through the space server (mcp/space_mcp.mjs,
 // for which this script holds the machine's turn itself, TURN_MS of stills at a time and then behind whoever waits:
-// start it in the background) from this checkout's dist/; one seed draws the
+// start it in the background) on a shared pod (pod_first.mjs); one seed draws the
 // same bytes every time, so two frames are compared by the hash of the JPEG the server returns. A JPEG at 0.9
 // can round a difference of a level or two in a smooth region away: a shut gate is held to "no difference
 // the eye could find", which is what an agent told `inert` needs.
@@ -41,9 +41,11 @@ import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { startFilms } from './film_client.mjs'
+import { podFirst } from './pod_first.mjs'
 import { takeTurn } from './turn.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+podFirst(import.meta.url)
 const args = process.argv.slice(2)
 const flag = name => {
   const at = args.indexOf(name)
@@ -288,8 +290,8 @@ if (keys.length === 0) {
 
 const films = startFilms(root)
 
-// The build, by the names its page loads its scripts under, which change with their text
-const build = createHash('sha1').update(fs.readFileSync(path.join(process.env.SPACE_DIST ?? path.join(root, 'dist'), 'index.html'))).digest('hex')
+// The build, by the names its page loads its scripts under, which change with their text, and what draws it
+const build = createHash('sha1').update(process.platform).update(fs.readFileSync(path.join(process.env.SPACE_DIST ?? path.join(root, 'dist'), 'index.html'))).digest('hex')
 const readKept = () => {
   try {
     const kept = JSON.parse(fs.readFileSync(keptIn, 'utf8'))

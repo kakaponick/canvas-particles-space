@@ -7,7 +7,7 @@
 //   node scripts/light.mjs [<dist>] [--counts 1000,3000,10000,30000,100000] [--rates 60,240] [--warm 4]
 //                          [--over 2] [--seeds 11,12,13,14,15] [--patch x,y,w,h] [--set '<json>']
 //
-// It serves the build (this checkout's dist/ unless one is named) in headless Chrome at 1920x1080 with ?agent,
+// It serves the build (the pod's, of this checkout as it stands) in headless Chrome at 1920x1080 with ?agent,
 // ends its opening and steps the paused page's scene itself at a fixed frame rate (window.space.step): for each
 // rate and count, the scene of --set on a black background with Particles at the count, from the start of each
 // seed, --warm seconds of the scene, then --over seconds more read eight times (window.space.measure({ light })),
@@ -15,7 +15,8 @@
 // of its distance, so the few nearest the camera carry much of a small field's and one seed swings it), behind the holes and in front of them together, in linear light. The patch is
 // in device pixels from the top left, the whole frame unless --patch names one. A line a count: the mean light
 // at each rate, that light per particle as a share of its value at the first count, and the last rate against
-// the first. The script takes the machine's turn (turn.mjs), as every script that draws in Chrome does.
+// the first. The script goes to a shared pod (pod_first.mjs) and takes its turn at the
+// card there (turn.mjs), as every script that draws in Chrome does.
 //
 // A new stamp, fade or composite is read back so before it is drawn anywhere else: `--counts 24000 --rates 60
 // --warm 1 --over 1` prints NaN for a layer a NaN poisoned, which a half-float trail keeps for ever and the
@@ -28,13 +29,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
-import { createServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
-import { openBrowser } from './chrome.mjs'
+import { openBrowser, serve } from './chrome.mjs'
+import { podFirst } from './pod_first.mjs'
 import { getReady, takeTurn } from './turn.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
+podFirst(import.meta.url, { tied: args[0] && !args[0].startsWith('--') ? `${args[0]} is a build of this machine: draw that state of the page from a checkout of it, with no build named` : undefined })
 const flag = name => {
   const at = args.indexOf(name)
   if (at < 0) return undefined
@@ -50,7 +52,7 @@ const seeds = numbers(flag('--seeds') ?? flag('--seed') ?? '11,12,13,14,15')
 const patch = numbers(flag('--patch') ?? '0,0,1920,1080')
 const scene = flag('--set')
 const extra = scene === undefined ? {} : JSON.parse(scene)
-const dist = path.resolve(args[0] ?? path.join(root, 'dist'))
+const dist = path.resolve(args[0] ?? process.env.SPACE_DIST ?? path.join(root, 'dist'))
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const READS = 8
 // Steps handed to the page in one call, so no call holds the page for long
@@ -58,20 +60,6 @@ const CHUNK = 120
 // A fresh profile compiles the whole step cold in minutes (docs/step_cost.md): the first frame is waited for this
 // long at most, step_pair.mjs's half hour
 const FIRST_FRAME_MS = 1800000
-
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.md': 'text/markdown', '.png': 'image/png' }
-
-function serve (folder) {
-  const missing = file => !fs.existsSync(file) || fs.statSync(file).isDirectory()
-  const server = createServer((request, response) => {
-    const name = decodeURIComponent(new URL(request.url, 'http://x').pathname)
-    let file = path.join(folder, name)
-    if (name === '/' || missing(file)) file = path.join(folder, 'index.html')
-    response.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' })
-    fs.createReadStream(file).pipe(response)
-  })
-  return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)))
-}
 
 async function run () {
   if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error(`${dist} has no index.html; run pnpm build`)

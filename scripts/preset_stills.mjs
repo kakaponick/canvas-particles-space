@@ -1,10 +1,10 @@
 // The still of each built-in preset, which the Presets card shows beside the preset's description
 // (preset_control.tsx): public/presets/<id>.webp, 192 x 108, drawn by the page itself with nothing over the
-// scene. Run it when a built-in preset is added or the picture a preset draws changes, against a page that is
-// up (node scripts/screen.mjs dev prints its address):
+// scene. Run it when a built-in preset is added or the picture a preset draws changes. It draws on a shared pod
+// (pod_first.mjs), the page built there from the working tree:
 //
-//   node scripts/preset_stills.mjs --url http://127.0.0.1:5173/            every built-in preset
-//   node scripts/preset_stills.mjs --url http://127.0.0.1:5173/ --only kerr,merger
+//   node scripts/preset_stills.mjs                                         every built-in preset
+//   node scripts/preset_stills.mjs --only kerr,merger
 //   node scripts/preset_stills.mjs check                                   every built-in preset has its still
 //
 // A preset is drawn once the scene waits for nothing (its field's past run, its programs and tables in) and
@@ -14,7 +14,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
-import { openBrowser } from './chrome.mjs'
+import { openBrowser, serve } from './chrome.mjs'
+import { podFirst } from './pod_first.mjs'
 import { takeTurn } from './turn.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -42,7 +43,7 @@ const args = process.argv.slice(2)
 if (args[0] === 'check') {
   const missing = presetIds().filter(id => !fs.existsSync(path.join(folder, `${id}.webp`)))
   if (missing.length > 0) {
-    console.log(`preset stills: ${missing.length} built-in ${missing.length === 1 ? 'preset has' : 'presets have'} no still (${missing.join(', ')}): node scripts/preset_stills.mjs --url <the page>`)
+    console.log(`preset stills: ${missing.length} built-in ${missing.length === 1 ? 'preset has' : 'presets have'} no still (${missing.join(', ')}): node scripts/preset_stills.mjs`)
     process.exit(1)
   }
   console.log(`preset stills: every built-in preset has its still (${presetIds().length})`)
@@ -50,11 +51,9 @@ if (args[0] === 'check') {
 }
 
 const option = name => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
-const url = option('--url')
-if (!url) {
-  console.log('preset stills: --url <the page>, a dev server or a served build (node scripts/screen.mjs dev prints one)')
-  process.exit(1)
-}
+podFirst(import.meta.url, { back: ['public/presets'] })
+const server = await serve(process.env.SPACE_DIST ?? path.join(root, 'dist'))
+const url = `http://127.0.0.1:${server.address().port}/`
 const only = option('--only')?.split(',')
 
 const release = await takeTurn('the presets\' stills')
@@ -65,7 +64,7 @@ process.once('SIGINT', () => { void browser.close().finally(() => { release(); p
 try {
   await send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false })
   await send('Page.enable')
-  await send('Page.navigate', { url: `${url}${url.includes('?') ? '&' : '?'}agent` })
+  await send('Page.navigate', { url: `${url}?agent` })
   for (let tries = 0; tries < 600; tries++) {
     await sleep(200)
     if (await evaluate('Boolean(window.space && document.querySelector("[data-deck-bar]"))').catch(() => false)) break
@@ -112,4 +111,6 @@ try {
 } finally {
   await browser.close()
   release()
+  server.close()
+  server.closeAllConnections()
 }

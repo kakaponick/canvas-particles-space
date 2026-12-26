@@ -112,8 +112,8 @@ them. The engine already shoots as an operator would (the keys' default ease, th
 
 ## Sound
 
-A film is silent unless the request names sound; then `space_render` lays an audio file under the picture
-from the first second.
+A film is silent unless the request names sound; then the audio file named last on `space.mjs
+render`'s line lies under the picture from the first second.
 
 ## Checking before rendering
 

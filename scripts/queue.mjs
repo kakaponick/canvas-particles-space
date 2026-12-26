@@ -1,5 +1,6 @@
 // The machine's queue for the graphics card (scripts/turn.mjs) as a page: whose job draws now and how long it has left,
-// who waits and when each starts, and who held the card over the last hours.
+// who waits and when each starts, and who held the card over the last hours. The rented cards stand beside it: each pod
+// that is up, what runs there, and who waits for a place on the shared ones (pod_queue.mjs).
 //
 //   node scripts/queue.mjs [--port 4790]     serves the page at http://127.0.0.1:<port>, which follows the queue
 //   node scripts/queue.mjs up               serves the page in the background, if it is not served yet, from the main
@@ -23,6 +24,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { isShared, look, standing, tickets as podTickets } from './pod_queue.mjs'
 import { LOGS, WHO, readLog } from './turn.mjs'
 
 const run = promisify(execFile)
@@ -35,6 +37,8 @@ const LATEST = 7
 // How many of them say how long a job that has run past its usual length is still likely to run
 const LONGER = 60
 const PROCESSES_MS = 5000
+// How often the pods are asked while somebody looks: a question is a connection of its own over the network
+const PODS_MS = 10000
 const NAMES_FILE = path.join(LOGS, 'names.json')
 const NAMES_KEPT_MS = 7 * 24 * 3600 * 1000
 
@@ -223,10 +227,43 @@ function readTurns () {
 let looked = 0
 let held = { pid: null, after: 0 }
 
-const files = [fileURLToPath(import.meta.url), path.join(here, 'queue_page.html'), path.join(here, 'turn.mjs')]
+// What a pod is given that draws nothing, so the card's queue here never names it
+const COUNTS = [[/^node \S*laws\.mjs/, 'Проверка законов'], [/^pnpm test/, 'Проверка законов'], [/^pnpm lint/, 'Проверка кода'], [/^pnpm build/, 'Сборка страницы'], [/^python/, 'Расчёт']]
+// What each pod said of itself last, and when they were asked
+let pods = { at: 0, told: new Map() }
+let askingPods = null
+function askPods () {
+  if (!askingPods && Date.now() - pods.at > PODS_MS) {
+    askingPods = Promise.all(standing().map(async pod => [pod.id, await look(pod)]))
+      .then(told => { pods = { at: Date.now(), told: new Map(told) } }).finally(() => { askingPods = null })
+  }
+  return askingPods
+}
+// The rented cards as the page shows them. `answers` is null before a pod was heard, false when it did not answer
+function podsNow (now) {
+  const whose = (session, folder, words) => {
+    const line = (words ?? []).join(' ')
+    const other = COUNTS.find(([pattern]) => pattern.test(line))?.[1]
+    return { thread: threadOf(session, folder), job: other ?? jobOf(READYING, [line], checkoutIn(folder ?? '')).job }
+  }
+  const cards = standing().map(pod => {
+    const told = pods.told.get(pod.id)
+    return {
+      name: pod.name, shared: isShared(pod.name), card: pod.card.replace(/^NVIDIA (GeForce )?/, ''), rate: pod.rate, until: pod.until, spent: (now - pod.created) / 3600e3 * pod.rate,
+      answers: told === undefined ? null : told !== null, places: told?.places ?? null,
+      running: (told?.running ?? []).map(({ id, doing, job }) => ({ id, doing, since: job?.began ?? null, ...whose(job?.session, job?.top, job?.line) }))
+    }
+  }).sort((a, b) => b.shared - a.shared || a.name.localeCompare(b.name))
+  return { cards, waiting: podTickets().filter(one => !one.pod).map(one => ({ pid: one.pid, asked: one.asked, ...whose(one.session, one.top, one.line) })) }
+}
+
+const files = [fileURLToPath(import.meta.url), path.join(here, 'queue_page.html'), path.join(here, 'turn.mjs'), path.join(here, 'pod_queue.mjs')]
 const changed = file => { try { return fs.statSync(file).mtimeMs } catch { return 0 } }
 
-export async function state () {
+// `whole` waits for the pods' answers, which a page that asks each second gets at a later look
+export async function state (whole = false) {
+  const asked = askPods()
+  if (whole) await asked
   const ask = () => ({
     holder: read(path.join(DIR, 'space-chrome-turn')),
     tickets: list('space-chrome-queue').map(name => {
@@ -300,6 +337,7 @@ export async function state () {
     thread: threadOf(one.session, one.checkout), pid: one.pid, job: named(one.what), since: Date.parse(one.taken), until: Date.parse(one.given)
   })).sort((a, b) => a.since - b.since)
   for (const [key, names] of claims) if (names.size === 1) keep('checkouts', key, [...names][0])
+  const rented = podsNow(now)
   saveKept()
   looked = now
 
@@ -308,17 +346,23 @@ export async function state () {
   for (const { thread, since, until = now } of [...past, ...(running ? [running] : [])]) spent.set(thread, (spent.get(thread) ?? 0) + (until - Math.max(from, since)) / 1000)
   const threads = [...spent].map(([thread, seconds]) => ({ thread, seconds })).sort((a, b) => b.seconds - a.seconds)
   const free = Math.max(0, HOURS * 3600 - threads.reduce((sum, one) => sum + one.seconds, 0))
-  return { now, page: changed(files[1]), hours: HOURS, running, queue, past, threads, free }
+  return { now, page: changed(files[1]), hours: HOURS, running, queue, past, threads, free, rented }
 }
 
 // ---- ways to look ----
 const page = shot => fs.readFileSync(files[1], 'utf8').replace('/*SNAPSHOT*/null', () => shot ? JSON.stringify(shot).replaceAll('<', '\\u003c') : 'null')
 
 const minutes = seconds => seconds < 60 ? 'меньше минуты' : `${Math.round(seconds / 60)} мин`
-function print ({ now, running, queue }) {
+const DOING = { draws: 'рисует', waits: 'ждёт карту пода', works: 'готовит или считает' }
+function print ({ now, running, queue, rented }) {
   const line = one => [one.thread, one.job].filter(Boolean).join(': ')
   console.log(running ? `Сейчас ${line(running)}; идёт ${minutes((now - running.since) / 1000)}, ${running.left === null ? 'когда закончится, неизвестно' : `осталось ${minutes(running.left)}`}` : 'Видеокарта свободна')
   queue.forEach((one, index) => console.log(`${String(index + 1).padStart(2)}. ${line(one)}; ждёт ${minutes((now - one.asked) / 1000)}, ${one.starts < 60 ? 'начнётся вот-вот' : `начнётся через ${minutes(one.starts)}`}${running?.left === null ? ' или позже' : ''}`))
+  for (const pod of rented.cards) {
+    console.log(`Под ${pod.name} (${pod.card}): ${pod.answers === false ? 'не отвечает' : `${pod.shared ? `занято мест ${pod.running.length} из ${pod.places}` : `заданий ${pod.running.length}`}`}`)
+    for (const one of pod.running) console.log(`    ${line(one)}; ${DOING[one.doing]}${one.since ? `, идёт ${minutes((now - one.since) / 1000)}` : ''}`)
+  }
+  rented.waiting.forEach((one, index) => console.log(`${String(index + 1).padStart(2)}. Ждёт места на поде: ${line(one)}; ${minutes((now - one.asked) / 1000)}`))
 }
 
 function serve (port) {
@@ -353,7 +397,7 @@ function serve (port) {
 
   // Its own text changed (a landing, an edit) and stood through two looks, so no half of it is still to come: once the new
   // one prints the queue, it takes this one's place
-  const stamp = () => `${changed(files[0])} ${changed(files[2])}`
+  const stamp = () => [files[0], files[2], files[3]].map(changed).join(' ')
   let tried = stamp()
   let seen = tried
   setInterval(async () => {
@@ -390,10 +434,10 @@ async function up (port) {
 
 const PORT = 4790
 const [word, value] = process.argv.slice(2)
-if (word === 'print') print(await state())
+if (word === 'print') print(await state(true))
 else if (word === 'up') await up(PORT)
 else if (word === 'snapshot' && value) {
-  fs.writeFileSync(value, page(await state()))
+  fs.writeFileSync(value, page(await state(true)))
   console.log(`Wrote ${value}`)
 } else if (word === undefined || (word === '--port' && Number(value) > 0)) serve(Number(value ?? PORT))
 else {

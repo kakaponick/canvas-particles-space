@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Очередь на видеокарту</title>
+<title>Очередь на видеокарты</title>
 <style>
   @font-face { font-family: 'Noto Sans'; font-weight: 100 900; font-display: swap; src: url('fonts/noto-sans-cyrillic-variable.woff2') format('woff2'); unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
   @font-face { font-family: 'Noto Sans'; font-weight: 100 900; font-display: swap; src: url('fonts/noto-sans-latin-variable.woff2') format('woff2'); unicode-range: U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201E, U+2026; }
@@ -68,6 +68,17 @@
   #now b, #now .num { font-size: 1.0625rem; line-height: 1.5rem; }
   #now .mark::before { content: ''; display: block; width: .75rem; height: .75rem; margin-top: .375rem; background: var(--now); }
 
+  /* A rented card: its name and terms over what runs there; the mark of a job that draws is the needle's */
+  .pod { border-top: 1px solid var(--rule); padding: .75rem 0; }
+  .pod header { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; }
+  .pod header p, .pod .when p, .line > p { color: var(--ink-3); }
+  .pod header .when { text-align: right; }
+  .line { border-top: 1px solid var(--rule); padding: .75rem 0; }
+  .line .job { border-top: 0; padding: .5rem 0 0; }
+  .pod .job { border-top: 0; padding: .5rem 0 0; }
+  .pod .job .mark::before { content: ''; display: block; width: .5rem; height: .5rem; margin: .4375rem 0 0 .125rem; border: 1px solid var(--ink-3); }
+  .pod .draws .mark::before { background: var(--now); border-color: var(--now); }
+
   .share { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; padding: .5rem 0 .625rem; }
   .share i { grid-column: 1 / -1; height: .25rem; margin-top: .375rem; background: linear-gradient(var(--ink-3), var(--ink-3)) 0 / var(--part) 100% no-repeat var(--raised); }
   .share.rest { color: var(--ink-2); }
@@ -102,6 +113,7 @@
   </div>
   <section id="now" hidden><h2>Сейчас</h2><div id="running"></div></section>
   <section id="next" hidden><h2>Дальше</h2><ol id="queue"></ol></section>
+  <section id="rented" hidden><h2 id="rentedHead"></h2><div id="pods"></div></section>
   <section id="who" hidden><h2 id="whoHead"></h2><ul id="shares"></ul></section>
 </main>
 <script>
@@ -131,12 +143,12 @@ let picked = null
 let blocks = []
 
 function draw () {
-  const { now, running, queue, past, threads, free: idle, hours } = state
+  const { now, running, queue, past, threads, free: idle, hours, rented } = state
   const open = running !== null && running.left === null
   const end = now + (queue.length ? queue.at(-1).starts + queue.at(-1).takes : running?.left ?? 0) * 1000
   const free = !running && queue.length === 0
-  put($('head'), free ? 'Видеокарта свободна' : !running ? 'Начинается следующее задание'
-    : open ? 'Видеокарта занята, срок неизвестен' : `Видеокарта освободится примерно в ${clock(end)}`)
+  put($('head'), free ? 'Видеокарта компьютера свободна' : !running ? 'Начинается следующее задание'
+    : open ? 'Видеокарта компьютера занята, срок неизвестен' : `Видеокарта компьютера освободится примерно в ${clock(end)}`)
   document.title = free ? 'Видеокарта свободна' : !running || open ? 'Видеокарта занята' : `Занята до ${clock(end)}`
   // When the whole queue has passed, not when the one that draws ends
   $('why').hidden = !free && !(running && queue.length)
@@ -156,11 +168,30 @@ function draw () {
   const cut = threads.length === SHARES + 1 ? threads.length : SHARES
   const [shown, more] = [threads.slice(0, cut), threads.slice(cut)]
   $('who').hidden = threads.length === 0
-  put($('whoHead'), `Кто занимал видеокарту: последние ${hours} ${plural(hours, 'час', 'часа', 'часов')}`)
+  put($('whoHead'), `Кто занимал видеокарту компьютера: последние ${hours} ${plural(hours, 'час', 'часа', 'часов')}`)
   put($('shares'), shown.map(one => row(one.thread ?? NOBODY, one.seconds, one.thread ? '' : 'rest')).join('')
     + row(`Ещё ${more.length} ${plural(more.length, 'тред', 'треда', 'тредов')}`, more.reduce((sum, one) => sum + one.seconds, 0), 'rest') + row('Простаивала', idle, 'rest'))
 
+  drawPods(rented, now)
   drawTape(now, past, running, queue, end, open)
+}
+
+// What a job does at a pod: one draws at its card at a time, the others prepare, count or wait for it
+const DOING = { draws: 'рисует', waits: 'ждёт карту', works: 'готовится или считает' }
+const dollars = sum => `${sum.toFixed(2).replace('.', ',')} $`
+function drawPods ({ cards, waiting }, now) {
+  $('rented').hidden = cards.length === 0 && waiting.length === 0
+  put($('rentedHead'), cards.length === 1 ? 'Арендованная карта' : 'Арендованные карты')
+  const card = pod => {
+    const taken = pod.answers === null ? 'спрашиваю' : !pod.answers ? 'не отвечает' : pod.shared ? `занято ${pod.running.length} из ${pod.places} мест` : pod.running.length ? `${pod.running.length} ${plural(pod.running.length, 'задание', 'задания', 'заданий')}` : 'свободна'
+    return `<section class="pod"><header><div><b>${escaped(pod.card)}</b><p>${pod.shared ? 'общая для всех тредов' : `только для задачи ${escaped(pod.name)}`}</p></div>
+      <div class="when"><span class="num">${taken}</span><p>до ${clock(pod.until)}, потрачено ${dollars(pod.spent)}</p></div></header>
+      ${pod.running.map(one => `<div class="job ${one.doing}"><span class="mark"></span><div>${names(one)}</div><div class="when"><span>${DOING[one.doing]}</span>${one.since ? `<p>идёт ${long((now - one.since) / 1000)}</p>` : ''}</div></div>`).join('')}</section>`
+  }
+  // The line is the shared cards' alone, so it stands between them and the ones a task has to itself
+  const line = waiting.length === 0 ? '' : `<div class="line"><p>Ждут места на общей карте</p><ol>${waiting.map((one, index) => `<li class="job"><span class="mark">${index + 1}</span><div>${names(one)}</div>
+    <div class="when"><span>ждёт</span><p>уже ${long((now - one.asked) / 1000)}</p></div></li>`).join('')}</ol></div>`
+  put($('pods'), cards.filter(pod => pod.shared).map(card).join('') + line + cards.filter(pod => !pod.shared).map(card).join(''))
 }
 
 function drawTape (now, past, running, queue, end, open) {

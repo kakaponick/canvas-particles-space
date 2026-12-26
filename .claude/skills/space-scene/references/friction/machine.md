@@ -179,10 +179,10 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `drop` in `scripts/worktree.mjs` (its header gives the steps meanwhile).
 
 ### A check that gave its verdict and then failed on its browser's folder (2026-12-08)
-- Missing: `bench.mjs`, `step_pair.mjs`, `measure.mjs` and the film server opening their browsers through
+- Missing: `bench.mjs`, `step_pair.mjs` and the film server opening their browsers through
   `chrome.mjs`, which leaves a profile it cannot remove instead of throwing.
-- Where: `openBrowser` in `scripts/chrome.mjs`, in `scripts/bench.mjs`, `scripts/step_pair.mjs` and
-  `scripts/measure.mjs`.
+- Where: `openBrowser` in `scripts/chrome.mjs`, in `scripts/bench.mjs` and
+  `scripts/step_pair.mjs`.
 
 ### A piped grep refused in a worktree under the home folder (2026-12-07)
 - Missing: the `secret-guard` hook telling a filter in a pipe from a search. Meanwhile: one search a call with

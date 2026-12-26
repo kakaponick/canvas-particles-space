@@ -4,13 +4,23 @@
 # The folder is laid out at the commit just pushed; its packages are installed where the lock file moved and its page is
 # built where the page's sources did, as the third word asks; the command runs in it. Commands of one folder follow one
 # another; those of several run side by side, and what draws takes the pod's own turn at the card (turn.mjs). What the
-# command wrote in scratch/, or its line names, is copied into the job's own new/ beside its output, for the client to
-# fetch: the next command of the folder may lay it out anew before that.
+# command wrote in scratch/ or a folder of POD_BACK, or its line names, is copied into the job's own new/ beside its output,
+# for the client to fetch: the next command of the folder may lay it out anew before that. A folder made for one job alone
+# (named by it) is taken away after it.
 W=${POD_ROOT:-/w}
 NAME=$1 COMMIT=$2 NEEDS=$3
 shift 3
 JOB=$PWD
 AT=$W/at/$NAME
+# What comes back is asked for however the command ends
+: > "$JOB/new.txt"
+finish () {
+  if [[ $NAME == *".$(basename "$JOB")" ]]; then
+    cd "$JOB" && git -C "$W/repo.git" worktree remove --force "$AT" 2> /dev/null
+    rm -f "$AT.start" "$AT.log" "$AT.lock"
+  fi
+}
+trap finish EXIT
 export PATH=$PATH:/usr/local/bin
 # The pod's clock of idle time stands while a command runs
 (while kill -0 $$ 2> /dev/null; do touch "$W/used"; sleep 20; done) > /dev/null 2>&1 &
@@ -53,7 +63,13 @@ touch "$AT.start"
 "$@" 9>&-
 CODE=$?
 mkdir -p "$JOB/new"
+kept () {
+  local ONE
+  for ONE in scratch $POD_BACK; do [[ $1 == "$ONE"/* ]] && return; done
+  [[ " $LINE " == *"$1"* ]]
+}
+LINE="$*"
 find . \( -name node_modules -o -name .git \) -prune -o -type f -newer "$AT.start" -printf '%P\n' | while IFS= read -r FILE; do
-  if [[ $FILE == scratch/* || " $* " == *"$FILE"* ]]; then cp --parents -t "$JOB/new" -- "$FILE" && stat -c "%s $FILE" -- "$FILE"; fi
+  if kept "$FILE"; then cp --parents -t "$JOB/new" -- "$FILE" && stat -c "%s $FILE" -- "$FILE"; fi
 done > "$JOB/new.txt"
 exit $CODE

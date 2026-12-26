@@ -1,0 +1,211 @@
+// The queue for the rented cards. The pods whose name begins with `shared` (`shared`, `shared-2`, ...; pod.mjs up raises
+// them) serve every thread of the project: a command given to them waits in one line on this machine and goes to the one
+// of them with the most free places as soon as it is the first. It is given to a pod only then, so a pod that is slow,
+// or gone, holds nobody. At the pod its drawing takes turns at the card with the others' there (turn.mjs, the pod's own).
+//
+// A place is what one command may count on: a card draws one job at a time, while the others install, build the page or
+// count, so a pod has a place for each 2.5 processors and 8 GB it was given, 2 at least and 6 at most.
+//
+// A waiter's ticket is a file of the pods' folder, named by the moment it asked and its process, and it beats as the
+// turn's files do (turn.mjs), so one a killed process left is taken away. Once a pod is chosen the ticket names it and
+// stands until the command runs there: the next in line counts it, and chooses while this one still sends its checkout.
+//
+// Each command that ends writes a line to pods.jsonl of the logs' folder: what it was, whose, on which pod, and when it
+// was asked for, started and ended. `node scripts/pod.mjs waits [--hours 24]` sums them.
+import { execFile } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import process from 'node:process'
+import { LOGS, alive, beatFor, leftBehind, logLine, readLog, takeAway } from './turn.mjs'
+
+// A folder a pod: its state, its key, its jobs. Another folder (SPACE_POD_DIR) is a rehearsal's, whose pod.json names an
+// ssh server, its user and its root
+export const DIR = process.env.SPACE_POD_DIR ?? path.join(LOGS, 'pods')
+const QUEUE = path.join(DIR, '.queue')
+// Beside the pods' folder, so a rehearsal's lines are its own
+const PODS_LOG = path.relative(LOGS, path.join(DIR, '..', 'pods.jsonl'))
+// A pod nearer its last moment than this takes no new command
+const LAST_MS = 3 * 60e3
+// A pod that has ended, or was not heard for UNHEARD_MS, is asked again after this long
+const SILENT_MS = 5 * 60e3
+// How long the first in line looks for a pod while the network lets none be heard
+const UNHEARD_MS = 3 * 60e3
+const FIRST_POLL_MS = 3000
+// A pod answers in two seconds, one that is gone never: the wait for it is every waiter's
+const ANSWER_MS = 10e3
+const NEXT_POLL_MS = 1000
+
+export const readJson = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null } }
+export const slashes = file => file.replace(/\\/g, '/')
+export const quoted = word => `'${word.replaceAll('\'', '\'\\\'\'')}'`
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+export function folder (name) {
+  if (!/^[a-z0-9-]{1,24}$/.test(name)) throw new Error(`a pod's name is lowercase letters, digits and dashes: ${name}`)
+  return path.join(DIR, name)
+}
+export const keyFile = name => path.join(folder(name), 'key')
+// The pods whose last moment has not come; one that ended before it (idle, deleted) stands here too, and does not answer
+export function standing () {
+  try {
+    return fs.readdirSync(DIR).map(name => readJson(path.join(DIR, name, 'pod.json'))).filter(pod => pod && Date.now() < pod.until)
+  } catch {
+    return []
+  }
+}
+
+// ---- Asking a pod ----
+
+export const sshOptions = pod => ['-p', String(pod.port), '-i', slashes(keyFile(pod.name)), '-o', 'IdentitiesOnly=yes', '-o', 'StrictHostKeyChecking=accept-new', '-o', `UserKnownHostsFile=${slashes(path.join(folder(pod.name), 'known_hosts'))}`, '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=4', '-o', 'LogLevel=ERROR']
+export const login = pod => `${pod.user ?? 'root'}@${pod.host}`
+export const rootOf = pod => pod.root ?? '/w'
+// The processors and the memory a pod may use, which nproc and free tell of its whole host
+export const ROOM = 'CPUS=$(awk \'$1 != "max" { print int($1 / $2 + 0.5) }\' /sys/fs/cgroup/cpu.max 2> /dev/null); CPUS=${CPUS:-$(nproc)}; GB=$(awk \'$1 != "max" { print int($1 / 1e9) }\' /sys/fs/cgroup/memory.max 2> /dev/null); GB=${GB:-$(free -g | awk \'NR == 2 { print $2 }\')}'
+
+// A job leads a process group (pod.mjs, run), by which the pod's own turn at the card says whose it is
+const LOOK = `${ROOM}
+echo "room $CPUS $GB"
+echo "card $(nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader 2> /dev/null || echo unknown)"
+echo "idle $(($(date +%s) - $(stat -c %Y used)))"
+group () { ps -o pgid= -p "\${1:-0}" 2> /dev/null | tr -d ' '; }
+DRAWS=$(group "$(head -1 /tmp/space-chrome-turn 2> /dev/null | cut -d' ' -f1)")
+WAITS=" $(ls /tmp/space-chrome-queue 2> /dev/null | cut -d- -f2 | sed 's/^0*//' | while read -r P; do group "$P"; done | tr '\\n' ' ') "
+for J in jobs/*/; do
+  J=\${J%/}; I=\${J#jobs/}; P=$(cat "$J/pid" 2> /dev/null)
+  if [ "$I" = '*' ]; then continue
+  elif [ -f "$J/code" ] || ! kill -0 "\${P:-x}" 2> /dev/null; then echo "ended $I"
+  elif [ "$P" = "$DRAWS" ]; then echo "draws $I"
+  else case "$WAITS" in *" $P "*) echo "waits $I" ;; *) echo "works $I" ;; esac; fi
+done`
+
+// What a pod says of itself: its places, its card, and each job there with what it does now (`draws`, `waits` for the
+// card, `works`); null when it does not answer
+// `keep` starts its idle time anew, for a command that is about to come
+export const look = (pod, { keep } = {}) => new Promise(resolve => {
+  execFile('ssh', [...sshOptions(pod), login(pod), `cd ${rootOf(pod)} && ${keep ? 'touch used; ' : ''}${LOOK}`], { encoding: 'utf8', timeout: ANSWER_MS, windowsHide: true }, (error, told) => {
+    if (error) return resolve(null)
+    const lines = told.trim().split('\n').map(line => [line.slice(0, line.indexOf(' ')), line.slice(line.indexOf(' ') + 1).trim()])
+    const of = word => lines.find(([first]) => first === word)?.[1] ?? ''
+    const [cpus, gb] = of('room').split(' ').map(Number)
+    resolve({
+      cpus,
+      places: Math.max(2, Math.min(6, Math.floor(cpus / 2.5), Math.floor(gb / 8))),
+      card: of('card'),
+      idle: Number(of('idle')),
+      running: lines.filter(([word]) => ['draws', 'waits', 'works'].includes(word)).map(([doing, id]) => ({ id, doing, job: jobAt(pod, id) })),
+      ended: lines.filter(([word]) => word === 'ended').map(([, id]) => id)
+    })
+  })
+})
+// What this machine wrote of a job as it started it (pod.mjs, run)
+export const jobAt = (pod, id) => readJson(path.join(folder(pod.name), 'jobs', `${id}.json`))
+
+// ---- The line ----
+
+export const isShared = name => /^shared(-|$)/.test(name ?? '')
+const silentFile = pod => path.join(folder(pod.name), 'silent')
+const silent = pod => { try { return Date.now() - fs.statSync(silentFile(pod)).mtimeMs < SILENT_MS } catch { return false } }
+// Whether a pod that does not answer has ended: Runpod then knows no such address (404), where a network that is down says nothing
+export const isGone = pod => fetch(`https://${pod.id}-8080.proxy.runpod.net/stages.txt`, { signal: AbortSignal.timeout(ANSWER_MS) }).then(answer => answer.status === 404, () => false)
+// The shared pods a command may go to now
+export const shared = () => standing().filter(pod => isShared(pod.name) && pod.until - Date.now() > LAST_MS && !silent(pod))
+
+// Who stands in the line, the first to ask first; `pod` names the pod of one whose command is on its way there
+export function tickets (say = () => {}) {
+  let names = []
+  try { names = fs.readdirSync(QUEUE).sort() } catch { return [] }
+  return names.flatMap(name => {
+    const file = path.join(QUEUE, name)
+    const [asked, pid] = name.split('-').map(Number)
+    const left = pid !== process.pid && leftBehind(file)
+    if (!alive(pid) || left) {
+      if (left) say(`the ticket of process ${pid} was left behind: taken away`)
+      takeAway(file)
+      return []
+    }
+    // One being written says no pod yet
+    return [{ name, asked, pid, ...readJson(file) }]
+  })
+}
+
+// Waits for a place on a shared pod and answers it: the pod, what it said of itself, and the tickets on their way there.
+// `drop` gives the ticket back, once the command runs. Null when no shared pod is up or none answers
+export async function takePlace (mine, say = text => console.error(text)) {
+  if (shared().length === 0) return null
+  fs.mkdirSync(QUEUE, { recursive: true })
+  const asked = Date.now()
+  const name = `${String(asked).padStart(15, '0')}-${String(process.pid).padStart(8, '0')}`
+  const file = path.join(QUEUE, name)
+  const write = more => fs.writeFileSync(file, JSON.stringify({ ...mine, ...more }))
+  const drop = () => {
+    process.off('exit', drop)
+    beatFor(file, false)
+    takeAway(file)
+  }
+  write()
+  beatFor(file, true)
+  process.on('exit', drop)
+  let told = false
+  let heard = null
+  for (;;) {
+    const before = tickets(say).filter(one => one.name < name)
+    const first = !before.some(one => !one.pod)
+    let taken = null
+    if (first) {
+      const up = shared()
+      if (up.length === 0) { drop(); return null }
+      const said = await Promise.all(up.map(async pod => ({ pod, told: await look(pod, { keep: true }) })))
+      for (const { pod } of said.filter(one => !one.told)) {
+        if (!await isGone(pod)) continue
+        say(`${pod.name} has ended: the work goes past it`)
+        fs.writeFileSync(silentFile(pod), '')
+      }
+      if (shared().length === 0) { drop(); return null }
+      // None heard and none known to be gone: the network's own trouble, which passes or ends the wait
+      heard = said.some(one => one.told) ? Date.now() : heard ?? Date.now()
+      if (Date.now() - heard > UNHEARD_MS) {
+        say(`no shared pod was heard for ${UNHEARD_MS / 60e3} min`)
+        // Those behind in the line leave at once
+        for (const { pod } of said) fs.writeFileSync(silentFile(pod), '')
+        drop()
+        return null
+      }
+      const free = said.filter(one => one.told).map(one => {
+        const coming = before.filter(other => other.pod === one.pod.name)
+        return { ...one, coming, free: one.told.places - one.told.running.length - coming.length }
+      }).filter(one => one.free > 0).sort((a, b) => b.free - a.free || b.pod.until - a.pod.until)
+      if (free.length > 0) {
+        write({ pod: free[0].pod.name })
+        if (told) say(`the place came after ${((Date.now() - asked) / 1000).toFixed(1)} s, on ${free[0].pod.name}`)
+        return { ...free[0], asked, drop }
+      }
+      taken = said.map(one => one.told ? `${one.pod.name} has all ${one.told.places} places taken` : `${one.pod.name} is not heard`).join(', ')
+    }
+    if (!told) say(`waiting for a place on the shared pods: ${taken || `${before.filter(one => !one.pod).length} before this one`}`)
+    told = true
+    await sleep(first ? FIRST_POLL_MS : NEXT_POLL_MS)
+  }
+}
+
+// ---- The log ----
+
+const at = ms => new Date(ms).toISOString()
+export const logJob = (pod, job, ended, code) => logLine(PODS_LOG, {
+  what: job.line.join(' ').slice(0, 300), id: job.id, pod: pod.name, card: pod.card, rate: pod.rate, checkout: job.top, session: job.session,
+  asked: at(job.asked ?? job.began), began: at(job.began), ended: at(ended), code
+})
+export const podsLog = from => readLog(PODS_LOG, from)
+
+// The waits of the commands that ended over the last hours, a pod a line: how many, how long they waited for a place in
+// all, the median and the longest, and how long they ran there
+export function waits (hours) {
+  const log = podsLog(Date.now() - hours * 3600e3)
+  console.log(`${log.length} commands ended on the pods over the last ${hours} h (${path.join(LOGS, PODS_LOG)})`)
+  const minutes = seconds => `${(seconds / 60).toFixed(1)} min`
+  for (const pod of [...new Set(log.map(one => one.pod))].sort()) {
+    const those = log.filter(one => one.pod === pod)
+    const waited = those.map(one => (Date.parse(one.began) - Date.parse(one.asked)) / 1000).sort((a, b) => a - b)
+    const ran = those.reduce((sum, one) => sum + (Date.parse(one.ended) - Date.parse(one.began)) / 1000, 0)
+    console.log(`${pod.padEnd(12)} ${String(those.length).padStart(4)} commands, waited ${minutes(waited.reduce((sum, one) => sum + one, 0))} in all, median ${waited[waited.length >> 1].toFixed(1)} s, longest ${minutes(waited.at(-1))}, ran ${minutes(ran)}`)
+  }
+}

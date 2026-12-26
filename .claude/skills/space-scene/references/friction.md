@@ -2,7 +2,7 @@
 
 Each entry is a detour some agent already took and the piece still missing that would have spared it. The
 habit that works meanwhile stands beside its tool, knob or doc, which the entry's `Where` names. Before a
-task, read the file of its kind; a brief for another agent names that file.
+task, read the file of its kind; a delegate's brief names that file.
 
 | The task | Its entries |
 |---|---|
