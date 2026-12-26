@@ -459,11 +459,11 @@ const raised = async name => {
   const up = spawn('bash', ['-c', `withsecret RUN_POD -- node scripts/pod.mjs up ${name} --again`], { cwd: root, stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true })
   return await new Promise(resolve => { up.once('close', resolve); up.once('error', resolve) }) === 0
 }
-const answers = async pod => await look(pod, { keep: true }) !== null
+const answers = async (pod, keep) => await look(pod, { keep }) !== null
 const landingPod = () => landing ??= (async () => {
   const own = podsUp().find(pod => pod.name === 'landing')
-  if (own && await answers(own) || await raised('landing')) return 'landing'
-  if (!(await Promise.all(shared().map(answers))).includes(true)) await raised('shared')
+  if (own && await answers(own, true) || await raised('landing')) return 'landing'
+  if (!(await Promise.all(shared().map(pod => answers(pod)))).includes(true)) await raised('shared')
   return 'shared'
 })()
 const there = async (...words) => node('scripts/pod.mjs', 'run', '--pod', await landingPod(), '--no-page', '--', ...words)

@@ -44,6 +44,9 @@ const AGED_MS = 2 * 60e3
 // What a pod said of itself serves whoever is first in the line for this long: an answer takes two seconds, and seven
 // commands sent at once waited for one after another
 const SAID_MS = 5000
+// A pod that has stood idle for longer starts its time anew before a command goes there, so it does not end while the tree
+// is on its way
+const STOOD_S = 60
 
 export const readJson = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null } }
 export const slashes = file => file.replace(/\\/g, '/')
@@ -100,7 +103,8 @@ done`
 
 // What a pod says of itself: its places, its card, and each job there with what it does now (`draws`, `waits` for the
 // card, `works`); null when it does not answer
-// `keep` starts its idle time anew, for a command that is about to come
+// `keep` starts its idle time anew, for a command that is about to come there: a pod only asked, to choose among them,
+// goes on counting, or one at work would keep all of them up
 export const look = (pod, { keep } = {}) => new Promise(resolve => {
   execFile('ssh', [...sshOptions(pod), login(pod), `cd ${rootOf(pod)} && ${keep ? 'touch used; ' : ''}${LOOK}`], { encoding: 'utf8', timeout: ANSWER_MS, windowsHide: true }, (error, told) => {
     if (error) return resolve(null)
@@ -149,7 +153,7 @@ async function lately (pod) {
   const last = readJson(file)
   if (!last || last.id !== pod.id || Date.now() - last.at > SAID_MS) {
     const at = Date.now()
-    const told = await look(pod, { keep: true })
+    const told = await look(pod)
     if (told) {
       const passing = `${file}.${process.pid}`
       fs.writeFileSync(passing, JSON.stringify({ id: pod.id, at, told }))
@@ -293,6 +297,12 @@ export async function takePlace (mine, say = text => console.error(text), but = 
       }).filter(one => one.free > 0).sort((a, b) => (mine.draws ? atCard(a) - atCard(b) : 0) || b.free - a.free || b.pod.until - a.pod.until)
       if (free.length > 0) {
         write({ pod: free[0].pod.name })
+        if (free[0].told.idle > STOOD_S && !await look(free[0].pod, { keep: true })) {
+          // It ended a moment ago: the next round asks them all again
+          write()
+          await sleep(FIRST_POLL_MS)
+          continue
+        }
         if (told) say(`the place came after ${((Date.now() - asked) / 1000).toFixed(1)} s, on ${free[0].pod.name}`)
         return { ...free[0], asked, drop }
       }
