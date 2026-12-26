@@ -81,6 +81,35 @@ const LINEAR = Float32Array.from({ length: 256 }, (_, value) => {
 const luminance = (red: number, green: number, blue: number) => 0.2126 * LINEAR[red] + 0.7152 * LINEAR[green] + 0.0722 * LINEAR[blue]
 const colorLight = (color: string) => luminance(parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16))
 
+// The rounded block last drawn (fillRounded), kept since a plate stands for seconds
+let rounded: HTMLCanvasElement | null = null
+let roundedAs = ''
+
+/**
+ * Fills a rounded block in the canvas's fill colour, a plain one, by way of a small canvas the processor draws. Its path filled on the
+ * film's own canvas left a line a pixel wide, a fifth to a quarter darker, round everything drawn since the picture, on
+ * the driver a pod draws by (an RTX A4000 under Vulkan).
+ */
+export function fillRounded (ctx: CanvasRenderingContext2D, left: number, top: number, width: number, height: number, radius: number) {
+  const x = Math.floor(left)
+  const y = Math.floor(top)
+  const as = [left - x, top - y, width, height, radius, ctx.fillStyle].join(' ')
+  rounded ??= document.createElement('canvas')
+  if (as !== roundedAs) {
+    // A size given anew clears the canvas; a pixel is left round the block for its soft edge
+    rounded.width = Math.ceil(width) + 3
+    rounded.height = Math.ceil(height) + 3
+    const block = rounded.getContext('2d', { willReadFrequently: true })
+    if (!block) return
+    block.fillStyle = ctx.fillStyle
+    block.beginPath()
+    block.roundRect(1 + left - x, 1 + top - y, width, height, radius)
+    block.fill()
+    roundedAs = as
+  }
+  ctx.drawImage(rounded, x - 1, y - 1)
+}
+
 // The grid of the last frame measured, its cells kept for the next frame of the same shape
 let measured: FrameLight | null = null
 const sizeTo = (canvas: HTMLCanvasElement, width: number, height: number) => {
@@ -679,9 +708,7 @@ export function drawCaptions (
       ctx.shadowColor = 'transparent'
       ctx.globalAlpha = alpha * plate
       ctx.fillStyle = '#000000'
-      ctx.beginPath()
-      ctx.roundRect(plateBlock.left, plateBlock.top, plateBlock.right - plateBlock.left, plateBlock.bottom - plateBlock.top, size * 0.4)
-      ctx.fill()
+      fillRounded(ctx, plateBlock.left, plateBlock.top, plateBlock.right - plateBlock.left, plateBlock.bottom - plateBlock.top, size * 0.4)
       ctx.restore()
     }
 
@@ -854,9 +881,7 @@ function drawEmphasis (
       ctx.shadowColor = 'transparent'
       ctx.globalAlpha = alpha * share
       ctx.fillStyle = caption.accent
-      ctx.beginPath()
-      ctx.roundRect(groupLeft - pad, lineY - size * 0.62, groupWide + pad * 2, size * 1.24, size * 0.18)
-      ctx.fill()
+      fillRounded(ctx, groupLeft - pad, lineY - size * 0.62, groupWide + pad * 2, size * 1.24, size * 0.18)
       ctx.restore()
     }
     ctx.globalAlpha = alpha * (1 - share)

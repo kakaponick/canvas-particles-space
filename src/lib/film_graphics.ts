@@ -4,7 +4,7 @@
 // and a dot walks along a curve with the number a caption counts. A film without shapes never comes here.
 import type { CompositeSettings } from './particle_renderer'
 import { PICTURE_KINDS, captionAlpha, captionValue, type FilmGraphic, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint } from './film'
-import { drawMarked, placeOnFrame, plainFont, type FrameCrowd } from './film_captions'
+import { drawMarked, fillRounded, placeOnFrame, plainFont, type FrameCrowd } from './film_captions'
 import { drawGlobe } from './film_globe'
 import { drawBody } from './film_body'
 import { readPicture } from './picture'
@@ -501,9 +501,7 @@ export function drawGraphics (
         const pad = letters * 2.6
         ctx.globalAlpha = alpha * graphic.plate
         ctx.fillStyle = '#000000'
-        ctx.beginPath()
-        ctx.roundRect(left - pad, top - pad * 0.9, wide + pad * 1.6, tall + pad * 1.7, letters * 0.6)
-        ctx.fill()
+        fillRounded(ctx, left - pad, top - pad * 0.9, wide + pad * 1.6, tall + pad * 1.7, letters * 0.6)
       }
       // The two axes, the numbers their ends stand for, and what they measure
       ctx.globalAlpha = alpha * PLOT_INK
