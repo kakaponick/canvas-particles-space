@@ -1491,6 +1491,9 @@ export interface HolesMoving {
   companionVelZ: number
 }
 
+// CSS pixels: a hole that stands still is worked out within the rounding of its place, far under this
+const PUT_THERE = 1e-6
+
 // How fast each hole moves, per 60 Hz frame, from where it stood at the last step: the step's mean, which carries what
 // moves with the hole (a newborn, the pair's turn of the field) the hole's own way at any frame rate, a knob's glide (a
 // film's key) with it.
@@ -1525,6 +1528,9 @@ export function stepHoleMotion (
   settings.companionVelX = moving && paired ? (secondX - holeMotion.companionX) * perFrame : 0
   settings.companionVelY = moving && paired ? (secondY - holeMotion.companionY) * perFrame : 0
   settings.companionVelZ = moving && paired ? (secondZ - holeMotion.companionZ) * perFrame : 0
+  // Moved in a frame with no time in it (a film's still frame, whose keys go on), a hole was put there at no speed: the
+  // next step is a cut too
+  if (frameScale === 0 && (mainMoved > PUT_THERE * worldPerPixel || secondMoved > PUT_THERE * worldPerPixel)) holeMotion.stepped = false
   if (frameScale > 0) {
     holeMotion.stepped = true
     holeMotion.holes = holes

@@ -22,7 +22,7 @@
 film({
   size: '1080p', fps: 60, seed: 61, preset: 'Schwarzschild',
   settings: {
-    fieldEnabled: false, blackHoleSize: 26, followFrequency: 60, cameraFloat: 0, cameraBank: 0,
+    fieldEnabled: false, blackHoleSize: 26, cameraFloat: 0, cameraBank: 0,
     // Flow A: Cygnus X-1's disc, in the hole's radii, drawn as light sees it; the infall round the Virgo
     // Cluster later
     flowACount: 7000, flowAFrom: 1.9, flowATo: 1.9, flowASpread: 1, flowASwirl: 0.5, flowALife: 10, flowATrail: 0.6,

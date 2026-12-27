@@ -8,7 +8,7 @@
 // window of sizes they are seen in, the ruler's words, and the scene's settings it moves each step after the
 // tracks (applyPowers): the lensed grid as a ruler in powers of ten, the stars, the web, the plasma, the flows
 // that are the Milky Way and the atom's cloud, measured in metres (their Metres), and the hole carried to the
-// galaxy's middle while its flows turn round it. A key the film moves itself on a track is the film's.
+// galaxy's middle while its flows turn round it. A key the film sets or moves itself is the film's.
 // film.ts reads the section (readPowers) and plans it (planPowers) with the frame's size as the film plays it;
 // nothing here imports film.ts, which hands over what it needs.
 import { SLIDERS, asNumber, clamp, fail, unknownKey, type Patch } from './agent_values'
@@ -564,8 +564,6 @@ export function planPowers (source: PowersSource, film: PowersFilm): PowersParts
     glide = { spans: carried, x: holeAt[0], y: holeAt[1], trackedX: film.tracked.has('blackHoleX'), trackedY: film.tracked.has('blackHoleY') }
     drives.add('blackHoleX')
     drives.add('blackHoleY')
-    // The hole follows its place on a spring, which at its stiffest keeps up with a dive
-    start({ followFrequency: SLIDERS.followFrequency.max })
   }
   // The Milky Way handing over to a point at the middle of the maps that follow
   if (bodies.has('milkyWay')) {
@@ -717,22 +715,19 @@ export function applyPowers (powers: PowersPlan, settings: Record<string, unknow
   }
   // The background stars are at infinity: right from a man's size to the Solar System's, gone among the stars
   if (drives.has('starsBrightness')) settings.starsBrightness = STARS_PEAK * smooth((metres - STARS_FROM) / 2) * (1 - smooth((metres - (STARS_TO - 2.5)) / 2.5))
-  if (drives.has('cosmicWeb')) {
-    // Past the catalogues' reach, its voids at their true width until they merge into an even glow
-    settings.cosmicWeb = WEB_PEAK * smooth(metres - WEB_FROM)
-    settings.cosmicWebHole = Math.min(100 * MAP_REACH / span, SLIDERS.cosmicWebHole.max)
-    settings.cosmicWebCell = clamp(100 * VOID / span, SLIDERS.cosmicWebCell.min, SLIDERS.cosmicWebCell.max)
-  }
+  // Past the catalogues' reach the web, its voids at their true width until they merge into an even glow
+  if (drives.has('cosmicWeb')) settings.cosmicWeb = WEB_PEAK * smooth(metres - WEB_FROM)
+  if (drives.has('cosmicWebHole')) settings.cosmicWebHole = Math.min(100 * MAP_REACH / span, SLIDERS.cosmicWebHole.max)
+  if (drives.has('cosmicWebCell')) settings.cosmicWebCell = clamp(100 * VOID / span, SLIDERS.cosmicWebCell.min, SLIDERS.cosmicWebCell.max)
   if (drives.has('plasma')) {
     // Lit while its wall is inside the frame's corners, and while the web is lit: the wall tells the web how far
     // back each point of it is seen (docs/scene/sky.md, "The cosmic web"), and the web lit before it would turn
     // dark round the frame's edge at a stroke as it came on. Past the corners nothing of it is on the frame, and
     // its block of the composite pass costs a pixel inside the wall a comparison
-    const webLit = drives.has('cosmicWeb') && Number(settings.cosmicWeb) > 0
-    settings.plasma = LAST_SCATTERING / span < PLASMA_SEEN || webLit ? 1 : 0
-    settings.plasmaRadius = Math.min(100 * LAST_SCATTERING / span, SLIDERS.plasmaRadius.max)
-    settings.plasmaDepth = Math.min(100 * (OBSERVABLE - LAST_SCATTERING) / span, SLIDERS.plasmaDepth.max)
+    settings.plasma = LAST_SCATTERING / span < PLASMA_SEEN || Number(settings.cosmicWeb) > 0 ? 1 : 0
   }
+  if (drives.has('plasmaRadius')) settings.plasmaRadius = Math.min(100 * LAST_SCATTERING / span, SLIDERS.plasmaRadius.max)
+  if (drives.has('plasmaDepth')) settings.plasmaDepth = Math.min(100 * (OBSERVABLE - LAST_SCATTERING) / span, SLIDERS.plasmaDepth.max)
   for (let slot = 0; slot < powers.slots.length; slot++) {
     const plan = powers.slots[slot]
     if (plan.turns.length === 0) continue

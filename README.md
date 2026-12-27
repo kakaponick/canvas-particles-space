@@ -357,7 +357,7 @@ src/
 │   ├── ring_energy.ts           # Light that infalling matter leaves on the photon ring
 │   ├── title_sprite.ts          # What the title's sprite is: its faces, its style, its measure
 │   ├── title_draw.ts            # Draws the title's sprite, for the page and a film to hand the scene
-│   ├── black_hole_motion.ts     # Spring follow of the black hole
+│   ├── black_hole_motion.ts     # Where the black hole goes: on the page's spring, or to a film's key
 │   ├── base_speed.ts            # Base Speed range and the scroll dial
 │   ├── scroll_motion.ts         # How everything the wheel moves goes to its goal, as Lenis scrolls
 │   ├── panel_scroll.ts          # The same for every list of the page that scrolls
@@ -368,6 +368,7 @@ src/
 │   ├── agent_values.ts          # How values given to the API and to films are checked
 │   ├── film.ts                  # A film: its JSON format, the plan made from it, its guide
 │   ├── film_script.ts           # A film written as a script, and the script's guide
+│   ├── film_play.ts             # The steps a film takes its scene through, frame by frame
 │   ├── film_render.ts           # Plays a film in a scene of its own: mp4 and contact sheet
 │   ├── film_live.ts             # Plays a film live on the page, paced by the clock (film_session.ts drives it)
 │   ├── film_library.ts          # The films of films/, bundled for the film mode

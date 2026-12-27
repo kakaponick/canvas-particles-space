@@ -27,9 +27,11 @@ plane's precession needs a spin on either hole and `companionPrecession` above 0
   the line they meet on to those parts, round the way the pair turns: largest near 105 and 275 degrees, down
   the orbit's axis and up it, none near 20 and 200. Under `merger`, `companionPhase` turns the line.
 - `companionInspiral` merges the pair by itself. Pick the gap for the turns and the multiple for the
-  seconds: `companionInspiral` 30 merges equal holes from 8 radii in 12.5 s after 1.3 turns; from 4 radii
-  nature's own rate takes 23 s and 6.8 turns. With it above 0 the gap is the pair's state: a shape drawn
-  at `companionDistance` no longer marks the orbit.
+  seconds. At `blackHoleSize` 8, the default, `companionInspiral` 30 merges equal holes from 8 radii in 12.7 s
+  after 1.4 turns, and nature's own rate from 4 radii takes 23.5 s and 6.8 turns; the seconds go as
+  `blackHoleSize`. A film's warm-up comes off them: with the 2 s it has unless told, the two merge at its
+  second 10.7 after 1.2 turns, and at 21.5 after 6.4. With `companionInspiral` above 0 the gap is the pair's
+  state: a shape drawn at `companionDistance` no longer marks the orbit.
 - Trap: a live film that loops finds the pair as its last round left it, merged. Hold `companionInspiral`
   at 0 for the first tenth of a second (a key at second 0 with the hold ease, its value at 0.1): that puts
   the gap back at Distance.

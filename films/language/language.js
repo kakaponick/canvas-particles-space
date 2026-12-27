@@ -19,8 +19,8 @@ shot('arrival', () => {
 
 shot('circle', () => {
   caption('Дыра идёт по кругу: её путь задан функцией времени')
-  // Out from the middle, round and back: the radius is a half wave over the stretch
-  const radius = u => 0.2 * Math.sin(Math.PI * u)
+  // Out from the middle, round and back, from rest to rest: the radius is a half wave squared over the stretch
+  const radius = u => 0.2 * Math.sin(Math.PI * u) ** 2
   drive({
     blackHoleX: (s, u) => 0.5 + radius(u) * Math.cos(1.5 * s),
     blackHoleY: (s, u) => 0.5 + radius(u) * Math.sin(1.5 * s)

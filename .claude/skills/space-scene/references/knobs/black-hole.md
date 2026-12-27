@@ -88,8 +88,8 @@ outflow `flowC`, `flowCFrom`, `flowCTo`, `flowCCount`, `flowCLife`, `flowCSwirl`
 
 Keys: `blackHoleX`, `blackHoleY`; `blackHoleFollowing`, `followFrequency`, `followDamping`.
 
-- A film has no cursor: the hole rests at its position and tracks move it through the same spring, so a low
-  `followFrequency` makes it heavy and late.
+- In a film the hole stands at `blackHoleX` and `blackHoleY` in every frame: an eased key glides it, a hold key
+  is a cut. The other three are the page's, whose hole a spring carries to the cursor.
 
 ## What stands in front of the holes
 

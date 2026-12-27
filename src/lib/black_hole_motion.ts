@@ -1,4 +1,5 @@
-// The black hole's motion on screen: a damped spring to its target, critically damped by default, so it feels heavy
+// The black hole's motion on screen: on the page a damped spring to its target, critically damped by default, so it feels
+// heavy; in a film it stands where the film's keys have it
 
 import type { SimulationSettings } from './simulation_presets'
 
@@ -99,6 +100,14 @@ export function aimHole (
   }
   laid.centerX = centerX
   laid.centerY = centerY
+}
+
+/** Stands the hole at its resting place, where a film's keys have it this frame, at rest for a spring that takes it up */
+export function standHole (hole: Spring2D, own: HoleAnchor) {
+  hole.x = own.anchorX
+  hole.y = own.anchorY
+  hole.vx = 0
+  hole.vy = 0
 }
 
 // CSS pixels, carried by the scene (its `own`)

@@ -255,7 +255,8 @@ function ParticleCanvas () {
       settings: initialState,
       reducedMotion: motionQuery.matches,
       // The viewer's tilt of a phone, for Tilt Parallax; the scene holds the sky still with reduced motion
-      tilt: { x: 0, y: 0 }
+      tilt: { x: 0, y: 0 },
+      filmed: false
     }
     // The opening (opening.ts): the film films/opening over the page's own settings. With reduced motion
     // there is none, and the scene is there as it stands
@@ -543,6 +544,8 @@ function ParticleCanvas () {
       const state = useParticleStore.getState()
       const settings = opening.step(state, dt)
       input.settings = settings === state ? withSystemHeld(state) : settings
+      // A film played in the page's own scene (film_in_scene.ts) moves the hole by its keys
+      input.filmed = useFilmStore.getState().inScene
       return input
     }
 

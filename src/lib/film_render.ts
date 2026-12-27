@@ -16,6 +16,7 @@ import { TITLE_DRAWN_KEYS, titleStyleOf } from './title_life'
 import { tracksPart, type FilmTrack } from './film_track'
 import type { StreamTargetChunk } from 'mediabunny'
 import { applyTracks, filmFade, filmSpeed, loopTime, planFilm, type FilmPlan } from './film'
+import { createFilmSteps, filmInput } from './film_play'
 import { createCrowd, crowdNotes, drawCaptions, loadCaptionFonts } from './film_captions'
 import { drawGraphics, drawnLive, loadGraphicImages, type FilmImages } from './film_graphics'
 import { readPlanetMap } from './planet_map'
@@ -229,12 +230,8 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   applyTracks(plan, 0)
   // The film as it was planned, for its programs to be told from: the plan's own settings are written as it plays
   let planned: FilmPlan = { ...plan, settings: { ...plan.settings } }
-  const input: SceneInput = {
-    settings: plan.settings,
-    reducedMotion: false,
-    // The viewer's tilt of a phone in the film mode (setTilt); a render has none, and every frame is its own
-    tilt: { x: 0, y: 0 }
-  }
+  const input = filmInput(plan)
+  const filmSteps = createFilmSteps(plan, input, time => track(time))
   const made = makeFilmScene(plan, input)
   if (typeof made === 'string') fail(`WebGL 2 is not available, so a film cannot be drawn. ${made}`)
   let { glCanvas, scene, lost, errors, mark: markCard } = made
@@ -250,12 +247,9 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   // turn, the clouds' drift and the renderer's own textures as they were, so a recycled scene would not draw
   // a fresh one's bytes
   const loops = plan.loop > 0
-  const lead = loops ? Math.max(1, Math.min(plan.frames - 1, Math.round(plan.loop * plan.fps))) : 0
+  const { lead, warmSteps } = filmSteps
   const blendFrom = plan.frames - lead
-  const warmSteps = Math.round(plan.warmup * REFERENCE_FPS)
   const warmFrom = Math.max(0, blendFrom - Math.ceil(warmSteps / LOOP_WARM_PER_FRAME))
-  // The film's second the warm-up starts at, a little more than a lead-in before second 0
-  const warmStart = -(lead + 1) / plan.fps - warmSteps / REFERENCE_FPS
   const twoScenes = loops && through >= warmFrom
   let second: FilmScene | null = null
   // Where the second scene is: started, warm-up steps taken, lead-in frames stepped
@@ -400,10 +394,6 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     if (words) target.useTitle(words)
   }
 
-  // Motion is stepped at about the page's 60 Hz whatever the film's frame rate, so gravity and trails
-  // behave as they do live; only the last step of a frame is shown, and the tracks move at every step
-  const steps = Math.max(1, Math.round(REFERENCE_FPS / plan.fps))
-  const dt = 1 / (plan.fps * steps)
   let drawn = -1
 
   // The viewer's own turn of a film's camera, in degrees over the film's Orbit and Elevation, as the film
@@ -464,58 +454,22 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     settings.cameraZoom = zoom
   }
 
-  // Steps `target` on to frame `index` of the film, as every frame is stepped; a looping film's lead-in steps
-  // its frames before 0 so
-  const stepScene = (target: Scene, index: number, show: boolean) => {
-    const time = index / plan.fps
-    // Scene seconds this frame holds: the film's speed bends the scene's time, never the film's own
-    const pace = plan.speed ? filmSpeed(plan, loopTime(plan, time)) / plan.fps : 0
-    if ((index === 0 && !loops) || (plan.speed && pace === 0)) {
-      // The first frame is the film at second 0: nothing has moved yet, unless the film loops and its first
-      // frame follows its last. A still frame moves nothing either
-      target.advance(0, input, show)
-    } else {
-      // With a speed, still stepped at about 60 Hz of the scene's time: slow motion takes finer steps,
-      // time-lapse more of them. The tracks move at every step, each at its own second of the film: moved
-      // once a frame, a fast one (a turning camera) jumps at the frame's first step and stands still for the
-      // rest, and the strokes zigzag
-      const count = plan.speed ? Math.max(1, Math.round(pace * REFERENCE_FPS)) : steps
-      const seconds = plan.speed ? pace / count : dt
-      for (let step = 1; step <= count; step++) {
-        if (count > 1) track((index - 1 + step / count) / plan.fps)
-        target.advance(seconds, input, show && step === count)
-      }
-    }
-  }
-
-  // A looping film's start, the same in both its scenes: the seed, the hole at rest, then
-  // the warm-up's steps at the film's own last seconds and the lead-in's frames
-  const startRound = (target: Scene) => {
-    track(warmStart + 1 / REFERENCE_FPS)
-    target.reseed(plan.seed)
-    target.time = 0
-    target.restart(input)
-  }
-  const warmStep = (target: Scene, step: number) => {
-    track(warmStart + (step + 1) / REFERENCE_FPS)
-    target.advance(1 / REFERENCE_FPS, input, false)
-  }
   // The second scene's share of frame `index`'s work: its warm-up spread over the frames before the blend, and
   // in the blend the lead-in frame laid over this one. Returns whether it drew a frame
   const secondWork = (index: number, show: boolean) => {
     const held = second
     if (!held || index < warmFrom) return false
     if (!secondStarted) {
-      startRound(held.scene)
+      filmSteps.start(held.scene)
       secondStarted = true
     }
     // The steps due by this frame: a second scene made late (the film mode's next round) catches up
     const due = index >= blendFrom ? warmSteps : Math.ceil(warmSteps * (index - warmFrom + 1) / (blendFrom - warmFrom))
-    while (secondWarmed < due) warmStep(held.scene, secondWarmed++)
+    while (secondWarmed < due) filmSteps.warmStep(held.scene, secondWarmed++)
     const leads = index >= blendFrom && secondLed === index - blendFrom
     if (leads) {
       showTitle(held.scene, (index - plan.frames) / plan.fps)
-      stepScene(held.scene, index - plan.frames, show)
+      filmSteps.frame(held.scene, index - plan.frames, show)
       secondLed++
     }
     return leads
@@ -588,7 +542,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
       scene.turnBefore(look.yaw - copyTurn.yaw, look.pitch - copyTurn.pitch)
     }
     showTitle(scene, time)
-    stepScene(scene, index, show)
+    filmSteps.frame(scene, index, show)
     if (!show) return
     ctx.drawImage(glCanvas, 0, 0)
     if (blended && second) {
@@ -636,21 +590,10 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     progress.pastWords = ''
   }
 
-  // The same start for the same seed, whatever was drawn while the scene was made
-  if (loops) {
-    startRound(scene)
-    await carryPast()
-    for (let step = 0; step < warmSteps; step++) warmStep(scene, step)
-    for (let index = -lead; index < 0; index++) stepScene(scene, index, false)
-  } else {
-    scene.reseed(plan.seed)
-    scene.time = 0
-    scene.restart(input)
-    await carryPast()
-    for (let step = 0; step < warmSteps; step++) {
-      scene.advance(1 / REFERENCE_FPS, input, false)
-    }
-  }
+  filmSteps.start(scene)
+  await carryPast()
+  for (let step = 0; step < warmSteps; step++) filmSteps.warmStep(scene, step)
+  for (let index = -lead; index < 0; index++) filmSteps.frame(scene, index, false)
 
   // The turn and the zoom take effect at the next step.
   // A globe, and a planet in the scene, hold the viewer's turn instead of easing back (holds), as a ball in the hand does

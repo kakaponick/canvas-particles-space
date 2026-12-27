@@ -199,12 +199,12 @@ export interface CameraHeld {
 }
 
 /**
- * Lays a frame's camera into `laid` and its pose into `pose`, `dt` seconds after the last: `time` the scene's clock;
- * the moves' unit comes from `shadowRadius` (the hole at its full size, 0 with none), `shortSide` and the middle
- * `centerX`, `centerY`, CSS pixels.
+ * Lays a frame's camera into `laid` and its pose into `pose`, `dt` seconds after the last: `filmSeconds` those seconds by
+ * the film's clock (`dt` too, but in a film at another speed), `time` the scene's clock; the moves' unit comes from
+ * `shadowRadius` (the hole at its full size, 0 with none), `shortSide` and the middle `centerX`, `centerY`, CSS pixels.
  */
 export function layCamera (
-  laid: CameraLaid, view: CameraHeld, pose: Float64Array, state: SimulationSettings, dt: number,
+  laid: CameraLaid, view: CameraHeld, pose: Float64Array, state: SimulationSettings, dt: number, filmSeconds: number,
   reducedMotion: boolean, time: number, pivot: number, shadowRadius: number, shortSide: number, centerX: number,
   centerY: number
 ) {
@@ -213,13 +213,15 @@ export function layCamera (
   const pitch = state.cameraPitch * DEGREE
   // Camera Bank: degrees of lean per degree a second of swing round the hole. The swing is capped at Bank Limit, so a
   // whip leans no further than a fast turn; a turn past Cut at Turn in a frame is a cut and leans nothing. The lag, 1 -
-  // e^(-dt / Bank Lag) of the way a step, leans alike at any frame rate. With no circle yet it swings at Auto Orbit's
-  // pace; the turn is read the short way round, so Auto Orbit's wrap is no cut.
+  // e^(-seconds / Bank Lag) of the way a step, leans alike at any frame rate. Both count the film's seconds, by which
+  // its keys turn the camera: by the scene's own a film slowed to 0.3 would lean 3.3 times as far. A frame with no time
+  // in it is one picture and keeps its lean. With no circle yet it swings at Auto Orbit's pace; the turn is read the
+  // short way round, so Auto Orbit's wrap is no cut.
   const circle = state.cameraYaw + view.spin / DEGREE
   if (dt > 0) {
     const turn = view.circle > -1e8 ? ((circle - view.circle) % 360 + 540) % 360 - 180 : state.cameraSpin * dt
-    const swing = Math.abs(turn * DEGREE) > state.cameraCutTurn ? 0 : Math.max(-state.cameraBankMax, Math.min(turn / dt, state.cameraBankMax))
-    view.swing += (swing - view.swing) * -Math.expm1(-dt / Math.max(state.cameraBankLag, 1e-3))
+    const swing = Math.abs(turn * DEGREE) > state.cameraCutTurn ? 0 : Math.max(-state.cameraBankMax, Math.min(turn / filmSeconds, state.cameraBankMax))
+    view.swing += (swing - view.swing) * -Math.expm1(-filmSeconds / Math.max(state.cameraBankLag, 1e-3))
   }
   view.circle = circle
   const hand = reducedMotion ? 0 : state.cameraFloat

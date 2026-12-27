@@ -37,7 +37,7 @@ import { MERGER_ROWS, MERGER_SAMPLES, createMergerRing, ringMerger, type Ringing
 import { createTitleLife, layTitle, sampleTitle } from './title_life'
 import { layWhiteHole } from './composite_show'
 import type { SimulationSettings } from './simulation_presets'
-import { locateHole, stepSpring, type Spring2D, aimHole } from './black_hole_motion'
+import { locateHole, stepSpring, type Spring2D, aimHole, standHole } from './black_hole_motion'
 import type { TitleSprite } from './title_sprite'
 import { clearRingEnergy, createRingEnergy, stepRingEnergy, ringKeep, RING_REACH, layRing } from './ring_energy'
 import { laySheetBeforeStep, type SheetLaid, layGridSky, waveRidden } from './space_grid'
@@ -97,6 +97,9 @@ export interface SceneInput {
   reducedMotion: boolean
   // The viewer's tilt of a phone (device_tilt.ts), each way -1..1; zero in a render and wherever none is fed
   tilt: ViewerTilt
+  // The settings are a film's, whose keys say where the hole is: it stands at Position X and Y in every frame. The page's
+  // goes there on its spring, and so does one a hand carries over a film played in the page's scene
+  filmed: boolean
 }
 
 // Where the viewer's eye has moved to beside the screen, as a phone's tilt says: x to the right, y up, -1..1
@@ -236,8 +239,9 @@ export interface Scene {
   reseed: (seed: number) => void
   // Advances by `dt` seconds of the scene's time, and draws. With `present` false the step goes into the
   // scene's trails only and nothing is shown: a film's extra step between two frames. Newborn the frame
-  // finds are carried through the whole of their past first (settleSteps in particle_simulation.ts)
-  advance: (dt: number, input: SceneInput, present?: boolean) => void
+  // finds are carried through the whole of their past first (settleSteps in particle_simulation.ts). `filmSeconds`: the
+  // seconds of the film the step holds, where its speed makes them other than the scene's; the camera leans by them
+  advance: (dt: number, input: SceneInput, present?: boolean, filmSeconds?: number) => void
   // The steps of the newborn's past still to run before the field may move on: those of a past begun, or,
   // while newborn wait to go up (the field made, grown or sent again to a restored context, by `settings`
   // when given), at least 1, and while they are placed on the main thread one more for each still to place. 0
@@ -1399,13 +1403,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     return past(from.settings)
   }
 
-  function advance (dt: number, from: SceneInput, present = true) {
+  function advance (dt: number, from: SceneInput, present = true, filmSeconds = dt) {
     if (!build(true) || !renderer) return
     const clocks = layClocks(parts, scene, dt, from, present)
     const twoHoles = stepTheHoles(parts, clocks)
     const ringings = ringTheHoles(parts, clocks, twoHoles)
     const flown = flyAndPlace(parts, clocks, twoHoles, ringings)
-    const camera = poseCamera(parts, clocks, twoHoles, flown)
+    const camera = poseCamera(parts, clocks, twoHoles, flown, filmSeconds)
     const pulls = layPulls(parts, clocks, flown, camera)
     const swirls = laySwirl(parts, clocks, flown, camera, pulls)
     const moved = moveSystem(parts, clocks, twoHoles, ringings, flown, pulls)
@@ -1672,8 +1676,8 @@ function ringTheHoles (
   return record as Made<Ringings, 'ringings'>
 }
 
-// The flight through the matter, the field's count, and the hole on its spring with its measures in the world
-// (layHole)
+// The flight through the matter, the field's count, and the hole, on its spring or at a film's key, with its measures in
+// the world
 function flyAndPlace (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>,
   ringings: Made<Ringings, 'ringings'>
@@ -1693,14 +1697,16 @@ function flyAndPlace (
   aimHole(record, pointer, own, state.blackHoleFollowing, viewportWidth, viewportHeight)
   layHorizon(record, world, state.blackHoleFormed, shadowRadius)
   layStead(record, state, record.horizon)
-  stepSpring(hole, pointer.x, pointer.y, dt, state.followFrequency, state.followDamping)
+  if (clocks.from.filmed && !pointer.holding) standHole(hole, own)
+  else stepSpring(hole, pointer.x, pointer.y, dt, state.followFrequency, state.followDamping)
   layKick(record, pair, record.horizon, sinceMerger, state.companionSpeed, pairTime)
   return record as Made<Flown, 'flown'>
 }
 
 // The camera's pose, and the holes' spins as it sees them
 function poseCamera (
-  p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'flown'>
+  p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'flown'>,
+  filmSeconds: number
 ): Made<Camera, 'camera'> {
   const { own, pair, view, pose, spins } = p
   const { shortSide, dt, state, reducedMotion } = clocks
@@ -1708,7 +1714,7 @@ function poseCamera (
   const { centerX, centerY, horizon, companionRadius } = flown
   const record = p.made.camera
   // The camera round the point it circles (pivotOf), and its pose
-  layCamera(record, view, pose, state, dt, reducedMotion, own.time, pivotOf(state), shadowRadius, shortSide, centerX, centerY)
+  layCamera(record, view, pose, state, dt, filmSeconds, reducedMotion, own.time, pivotOf(state), shadowRadius, shortSide, centerX, centerY)
   // The holes' spins as it sees them, and the meridian of the camera's own on the horizon (meridianLongitude)
   seeSpins(record, pair, spins, pose, horizon, companionRadius, ownTilt, ownAxis, secondAxis)
   record.cameraLongitude = meridianLongitude(pose, record.axisRight, record.axisUp, record.axisToward, record.horizonAxis)

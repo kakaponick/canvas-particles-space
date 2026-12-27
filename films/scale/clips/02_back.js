@@ -11,7 +11,7 @@
 film({
   size: '1080p', fps: 60, seed: 61, preset: 'Schwarzschild',
   settings: {
-    fieldEnabled: false, blackHoleSize: 0, followFrequency: 60, cameraFloat: 0, cameraBank: 0, starsBrightness: 0,
+    fieldEnabled: false, blackHoleSize: 0, cameraFloat: 0, cameraBank: 0, starsBrightness: 0,
     // As the first clip leaves them: the cosmic web an even glow round the wall
     cosmicWeb: 1.6, cosmicWebGalaxies: 16, cosmicWebSize: 0.14, cosmicWebCell: 0.05,
     plasma: 1, plasmaGrain: 60, plasmaMottle: 0.3, plasmaBoil: 0, plasmaColor: '#ff7a2e', plasmaHotColor: '#ffc88a'

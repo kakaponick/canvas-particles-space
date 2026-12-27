@@ -4,7 +4,7 @@
 // the film (film.ts) it wrote: the JSON stays the one thing the renderer plays, and everything a script can
 // say is something that JSON can hold. The words of the language are SCRIPT_WORDS, told in SCRIPT_GUIDE.
 import { COLORS, FILMED_KEYS, SETTING_KEYS, SHAPES, SLIDERS, SYSTEMS, TEXTS, asChoice, asShape, asSystem, asText, clamp, fail, refuseCursor, unknownKey, type Patch } from './agent_values'
-import { EASES, MAX_DURATION, MAX_SPEED, MIN_DURATION, TRACK_SWITCHES, frameTrack, planFilm, startingSetting, trackValue } from './film'
+import { EASES, MAX_DURATION, MAX_SPEED, MIN_DURATION, MIN_FPS, TRACK_SWITCHES, frameTrack, planFilm, startingSetting, trackValue } from './film'
 import { PULSAR_KEYS, readPulsar, type PulsarObserver } from './film_pulsar'
 import { createRandom, nextRandom } from './random'
 import { note, type PlanNote } from './plan_notes'
@@ -771,6 +771,9 @@ function playScript (source: unknown, input: unknown) {
   return { head, duration, ops, captions, graphics, shots, speech, marks, notes }
 }
 
+// What a script's keys lie within while it plays, before its film has an end: the longest a film can be
+const UNENDED = { duration: MAX_DURATION, fps: MIN_FPS }
+
 // The frame's size along a film as powers({ keys }) will play it, the same glide through the keys the plan
 // makes of them, so a script times its words and moves by what the frame will show: its log in metres at a
 // second, a length as a share of the short side then, and the first second a length is a share of it
@@ -782,8 +785,8 @@ function scaleOf (film: Patch) {
   const keys = isObject(film.powers) ? film.powers.keys : undefined
   const tracked = isObject(film.tracks) ? film.tracks.frameMetres : undefined
   const track = keys !== undefined
-    ? frameTrack('powers.keys', keys, MAX_DURATION, notes)
-    : tracked !== undefined ? frameTrack('tracks.frameMetres', tracked, MAX_DURATION, notes) : null
+    ? frameTrack('powers.keys', keys, UNENDED, notes)
+    : tracked !== undefined ? frameTrack('tracks.frameMetres', tracked, UNENDED, notes) : null
   const rest = Number(startingSetting(film, 'frameMetres'))
   const at = (time: number) => track ? trackValue(track, time) : clamp(Number.isFinite(rest) ? rest : 0, min, max)
   const share = (metres: number, time: number) => metres / Math.pow(10, at(time))
@@ -877,9 +880,10 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
   to({ cameraZoom: 1, blackHoleX: 0.3 }, 2, 'spring')
                              the third word is how the value arrives: ${EASES.join(' | ')} | spring, or
                              a function of the share of the way, 0 to 1: u => u * u * u
-  drive({ blackHoleX: s => 0.5 + 0.2 * Math.cos(s), blackHoleY: s => 0.5 + 0.2 * Math.sin(s) }, 8)
+  drive({ blackHoleX: s => 0.5 - 0.2 * Math.cos(s), blackHoleY: s => 0.5 + 0.2 * Math.sin(s) }, 8)
                              a value follows a function of the seconds since the call (and the share, 0 to 1,
-                             as the second argument): circles, pulses, a list of numbers from input
+                             as the second argument): circles, pulses, a list of numbers from input. It goes to
+                             the function's first value at once, so begin at the value it has
   const round = breathe({ particleSize: [1, 1.8] }, { in: 4, hold: 7, out: 8, rest: 0 })
                              each value swings between its two ends (two numbers, or two colours) as a breath
                              goes in to the second end, is held, goes out and rests, from now to the film's

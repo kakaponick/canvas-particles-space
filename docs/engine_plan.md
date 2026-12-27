@@ -13,7 +13,6 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 |---|---|---|
 | 1.1 A pair's light and its matter agree | | Matter, shadows and rings of two holes stand where the rays put them |
 | 1.2 One blast, one unit of light, every torn star | | A blast sweeps where it is drawn; a star is as bright as it says |
-| 1.3 A film gets what it says | | A cut is a cut, a key past the end is refused, a lean is the camera's |
 | 2.1 Bodies lie in two layers by their distance | 1.1 | A supernova, a neighbour's gas, the near Sun, a galaxy and a cluster in one frame |
 | 2.2 A neutron star is a row of the list | 2.1 | A neutron star beside a hole, and two of them |
 | 2.3 A planet is a row of the list | 2.2 | A mapped planet beside its star and lit by it |
@@ -23,13 +22,13 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 | 3.2 A render stops and goes on | 3.1 | A render that breaks off loses nothing |
 | 3.3 One shot over several pods | 3.2 | A film without cuts shares its frames among pods |
 | 3.4 A second camera | 3.1 | Two views of one matter in one frame |
-| 4.1 A key hangs on an event | 1.3 | "Half a second after the merger" in place of a second found by hand |
+| 4.1 A key hangs on an event | | "Half a second after the merger" in place of a second found by hand |
 | 5.1 The hole's mass in suns | 2.5 | Kilometres and seconds for every body |
 | 6.1 What two stacked bends leave out, in numbers | | What 6.2 is decided by |
 | 6.2 A pair's rays on a grid | 1.1, 6.1 | Two close shadows bend each other as in nature |
 | 6.3 The camera's own speed | 1.1 | What a camera in motion sees: aberration and its Doppler shift |
 
-1.1, 1.2, 1.3 and 6.1 change different functions and run side by side; 4.1 runs beside all of 2. "The past's own program" is
+1.1, 1.2 and 6.1 change different functions and run side by side; 4.1 runs beside all of 2. "The past's own program" is
 another task's: the newborn's past stepped by a program that draws nothing, on the branch `film-open`. 3.1 starts from it
 once it has landed.
 
@@ -109,26 +108,6 @@ A piece is one task for one agent in a worktree of its own.
   5800 K reads 1 in each shader's own text; two stars torn in one frame leave the debris of both; an orbit at Size 0.5
   misses its place after a thousand frames by no more than an orbit at Size 8 does. `bench.mjs advance` with 128 stars at
   both Sizes, before and after.
-
-### 1.3 A film gets what it says
-
-- **Now.**
-  - A cut slides the hole to its key, 90% of the way in 0.65 s (by hand): `aimHole` hands the key to `stepSpring`
-    (`black_hole_motion.ts`), the spring by which the page's pointer drags it.
-  - A key past the end of a JSON film is pulled in to the end (`readKeyframes` in `film.ts`), so its move runs faster than
-    it was written; a script is refused for the same.
-  - Camera Bank leans by the swing over the scene's seconds (`view.swing` in `camera_pose.ts`), so in slow motion a camera
-    keyed in the film's seconds leans up to three times as far (by hand).
-  - `powers` says it leaves a film's own `cosmicWebCell`, `cosmicWebHole`, `plasmaRadius` and `plasmaDepth` alone and
-    writes over them (`film_powers.ts`).
-  - The merger's time in `.claude/skills/space-scene/references/knobs/companion.md` leaves out a film's warm-up, through
-    which the pair closes too: at the default two seconds a film merges at 10.5 s where the guide says 12.5 (by hand).
-- **Target.** In a film the hole stands at its key in every frame; the spring is the pointer's alone. A key past the end is
-  refused in the words a script gets. A lean is the camera's swing a second of the film, which `advance` is handed beside
-  the scene's own seconds. A film's own key wins over `powers`. The guide's time is the film's.
-- **Done when.** Laws: a cut's first frame has the hole at its key, and a camera leans as far in a film slowed to `speed`
-  0.3 as in the same film at its own pace. Every film of the library plans, those the refusal meets mended in the same
-  piece.
 
 ## 2. Every body is a row of the list
 

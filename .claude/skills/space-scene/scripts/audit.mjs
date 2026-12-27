@@ -799,10 +799,10 @@ const resting = descentNotes('a descent that rests on its way', { cameraFall: [[
 if (resting) problem(`a descent that rests by its keys is told: ${resting}`)
 const startling = attempt('a calm film that startles', () => planFilm({
   duration: 60, calm: true,
-  tracks: { blast: [[50, 0], [58, 8, 'linear']], bloom: [[30, 0.2], [35, 0.6, 'hold']], cameraZoom: [[30, 1], [32, 2, 'hold']] }
+  tracks: { blast: [[50, 0], [58, 8, 'linear']], bloom: [[30, 0.2], [35, 0.6, 'hold']], cameraZoom: [[30, 1], [32, 2, 'hold']], blackHoleX: [[30, 0.5], [32, 0.3, 'hold']] }
 }))
 if (startling) {
-  for (const what of ['blast is above 0', 'bloom steps', 'cameraZoom jumps']) {
+  for (const what of ['blast is above 0', 'bloom steps', 'cameraZoom jumps', 'blackHoleX steps']) {
     if (!startling.notes.some(note => note.message.startsWith('calm:') && note.message.includes(what))) problem(`a calm film is not told: ${what}`)
   }
 }

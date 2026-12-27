@@ -582,14 +582,16 @@ function tellStep (lines) {
 // frame after the copy (the stars' table of mass and the index it was made for); the merger over the sheet,
 // copied before the two meet (the sheet's rows of the merged hole's wave and what they were laid for); the
 // sheet with its marks, beams and photons, which the module scratch of space_grid.ts, beams.ts and
-// sheet_marks.ts serves; a star system, whose layer the copy leaves out and draws again. A scene that `waits` for a package of docs/physics_plan.md is known not to hold until
+// sheet_marks.ts serves; a star system, whose layer the copy leaves out and draws again; a film's hole cut to another
+// place after the copy, whose step of the field reads where it stood. A scene that `waits` for a package of docs/physics_plan.md is known not to hold until
 // it lands: it is told and fails nothing, and fails the run once it holds, so that package takes the wait away
 const SEEK_SCENES = [
   { name: 'the defaults' },
   { name: 'a torn star whose Star Index changes after the copy', preset: 'tidal-disruption', frames: 300, at: 150, change: 150, then: { orbitStarIndex: 1.5 } },
   { name: 'the merger over the sheet, copied before the two meet', preset: 'merger', frames: 1500, at: 300, waits: 'G17' },
   { name: 'a star system, one body of it taken after the copy', settings: { starSystem: JSON.stringify([{ name: 'Star', mass: 0.02, radius: 0.7, closest: 6, tilt: 70, heat: 5800 }, { name: 'World', mass: 0.001, radius: 0.5, closest: 5, tilt: 80, phase: 120, color: '#4f7fb0' }, { name: 'Falls', mass: 0.0001, radius: 0.2, closest: 0.3, eccentricity: 1, tilt: 60, phase: -120 }]) }, frames: 240, at: 100 },
-  { name: 'the sheet with its marks, beams and photons', preset: 'gravity-well', settings: { lightPath: 1, lightPathStraight: 1, spinAxisLine: 1, dragRings: 1, gridBeams: 1, gridFront: 1, gridFrontPhotons: 1, blackHoleSpin: 0.9 }, frames: 240, at: 100, change: 100, then: { gridBeamX: -8, gridFrontX: -6 } }
+  { name: 'the sheet with its marks, beams and photons', preset: 'gravity-well', settings: { lightPath: 1, lightPathStraight: 1, spinAxisLine: 1, dragRings: 1, gridBeams: 1, gridFront: 1, gridFrontPhotons: 1, blackHoleSpin: 0.9 }, frames: 240, at: 100, change: 100, then: { gridBeamX: -8, gridFrontX: -6 } },
+  { name: 'a film whose hole is cut aside after the copy', settings: { fieldOrbit: 0.5 }, filmed: true, frames: 200, at: 100, change: 130, then: { blackHoleX: 0.3, blackHoleY: 0.6 } }
 ]
 
 function seekOptions (args) {

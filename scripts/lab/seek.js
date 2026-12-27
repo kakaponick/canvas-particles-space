@@ -5,7 +5,7 @@
 // and a seek shows another frame than the play.
 //
 // The scene is drawn as a film's render does, from the page's defaults with `preset` and `settings` over them (`then`
-// too from frame `change` on), for `frames` frames, a copy kept after frame `at`; the copy is put back and the frames
+// too from frame `change` on; `filmed` stands the hole at its Position, as a film's keys do), for `frames` frames, a copy kept after frame `at`; the copy is put back and the frames
 // after `at` stepped again under the same settings. Compared: the last frame's pixels, its measure() (the trails' light
 // over the whole frame with it) and every number the scene handed the renderer for it (scene.frame: the step's
 // settings, the composite's, the tables the scene lays; not the particles' records, which go up as they are born, nor
@@ -39,7 +39,7 @@ function leaves (value, path, out) {
 
 const same = (a, b) => a === b || (Number.isNaN(a) && Number.isNaN(b))
 
-export function seekField (gl, { frames = 240, at = 120, preset = null, settings = {}, change = -1, then = {}, seed = 7 } = {}) {
+export function seekField (gl, { frames = 240, at = 120, preset = null, settings = {}, change = -1, then = {}, seed = 7, filmed = false } = {}) {
   if (!(at > 0 && at < frames)) throw new Error(`the copy is taken after a frame between the first and the last: --at ${at} of --frames ${frames}`)
   const state = {}
   for (const [key, value] of Object.entries(useParticleStore.getState())) if (typeof value !== 'function') state[key] = value
@@ -51,7 +51,7 @@ export function seekField (gl, { frames = 240, at = 120, preset = null, settings
   }
   const before = { ...state, ...given, ...settings }
   const after = { ...before, ...then }
-  const input = { settings: before, reducedMotion: false, tilt: { x: 0, y: 0 } }
+  const input = { settings: before, reducedMotion: false, tilt: { x: 0, y: 0 }, filmed }
   gl.canvas.width = WIDTH
   gl.canvas.height = HEIGHT
   const scene = createScene(gl, seed, input)

@@ -640,10 +640,18 @@ export function readFrame (film: Patch, notes: PlanNote[]) {
 
 export const REPEAT_KEYS = ['keys', 'every']
 
+// What a film's keys lie within: its seconds, and its frames, which its end is known to
+export type FilmLength = Pick<FilmPlan, 'duration' | 'fps'>
+
+// Seconds by which a key's own may miss where it was meant, the rounding of a sum and of a script's written second
+const KEY_SLACK = 1e-4
+
 // Keyframes, or keyframes that repeat: { "keys": [...], "every": seconds } plays its last `every` seconds
-// again and again after its last key. A repeating track's keys are not held to the film's length, since a
-// round may end after a short film does
-function readKeyframes (where: string, source: unknown, duration: number, read: (value: unknown) => number): { times: number[], values: number[], eases: Ease[], every?: number } {
+// again and again after its last key. A key outside the film is refused, as a script that plays longer than it says is:
+// pulled in to the end, its move would run faster than written. A film plays whole frames, so one up to half a frame
+// past its duration, where the film mode's timeline puts a key at the last of them, stands at its end. A repeating
+// track's keys are not held to the film's length, since a round may end after a short film does
+function readKeyframes (where: string, source: unknown, { duration, fps }: FilmLength, read: (value: unknown) => number): { times: number[], values: number[], eases: Ease[], every?: number } {
   let list = source
   let every: number | undefined
   if (isObject(source)) {
@@ -655,14 +663,23 @@ function readKeyframes (where: string, source: unknown, duration: number, read: 
     where = `${where}.keys`
   }
   if (!Array.isArray(list) || list.length === 0) fail(`${where} takes keyframes: [[seconds, value], [seconds, value, "ease"], ...], or { "keys": [...], "every": seconds } for a track that repeats`)
-  const latest = every === undefined ? duration : Infinity
   const keys = list.map((entry, index) => {
     if (!Array.isArray(entry) || entry.length < 2 || entry.length > 3) fail(`${where}[${index}] takes [seconds, value] or [seconds, value, ease]`)
     const ease = entry[2] === undefined ? 'ease' : String(entry[2])
     if (!(EASES as readonly string[]).includes(ease)) fail(`${where}[${index}]: ease takes one of ${EASES.join(', ')}`)
-    return { time: clamp(asNumber(`${where}[${index}] time`, entry[0]), 0, latest), value: read(entry[1]), ease: ease as Ease }
-  }).sort((a, b) => a.time - b.time)
-  const times = keys.map(entry => entry.time)
+    return { time: asNumber(`${where}[${index}] time`, entry[0]), value: read(entry[1]), ease: ease as Ease }
+  })
+  const early = keys.findIndex(({ time }) => time < -KEY_SLACK)
+  if (early >= 0) fail(`${where}[${early}]: a key at ${keySecond(keys[early].time)} s, before the film begins; a key takes its seconds, 0 or more`)
+  const late = every === undefined ? keys.findIndex(({ time }) => time > duration + 0.5 / fps + KEY_SLACK) : -1
+  if (late >= 0) {
+    const farthest = keys.reduce((most, { time }) => Math.max(most, time), 0)
+    fail(`${where}[${late}]: a key at ${keySecond(keys[late].time)} s, more than the film's duration of ${keySecond(duration)} s; give the film a duration of ${keySecond(farthest)} s and it is as long as these keys, ` +
+      `or end the move at ${keySecond(duration)} s on the value it has there`)
+  }
+  keys.sort((a, b) => a.time - b.time)
+  const latest = every === undefined ? duration : Infinity
+  const times = keys.map(({ time }) => clamp(time, 0, latest))
   if (every !== undefined) {
     // The round is the keys' own last seconds: it starts no earlier than the first key
     const span = times[times.length - 1] - times[0]
@@ -672,7 +689,7 @@ function readKeyframes (where: string, source: unknown, duration: number, read: 
   return { times, values: keys.map(entry => entry.value), eases: keys.map(entry => entry.ease) }
 }
 
-function readTracks (source: unknown, duration: number, notes: PlanNote[], attempt: Attempt): FilmTrack[] {
+function readTracks (source: unknown, length: FilmLength, notes: PlanNote[], attempt: Attempt): FilmTrack[] {
   if (source === undefined) return []
   if (!isObject(source)) fail('tracks take an object: { settingKey: [[seconds, value], ...] }')
   const known = [...Object.keys(SLIDERS), ...TRACK_SWITCHES, ...Object.keys(COLORS), ...Object.keys(SHAPES), ...Object.keys(SYSTEMS), ...Object.keys(TEXTS), 'backgroundR', 'backgroundG', 'backgroundB']
@@ -681,27 +698,27 @@ function readTracks (source: unknown, duration: number, notes: PlanNote[], attem
     // A choice switches at a key's second to the option named there
     if (slider?.options) {
       const options = slider.options
-      return { key, target: 'settings' as const, color: false, toggle: true, choice: true, ...readKeyframes(`tracks.${key}`, keyframes, duration, value => asChoice(`tracks.${key}`, value, options)) }
+      return { key, target: 'settings' as const, color: false, toggle: true, choice: true, ...readKeyframes(`tracks.${key}`, keyframes, length, value => asChoice(`tracks.${key}`, value, options)) }
     }
     if (slider) {
       const read = (value: unknown) => inRange(`tracks.${key}`, value, slider.min, slider.max, notes)
-      const keys = readKeyframes(`tracks.${key}`, keyframes, duration, read)
+      const keys = readKeyframes(`tracks.${key}`, keyframes, length, read)
       return { key, target: 'settings' as const, color: false, toggle: false, ...keys, ...(CAMERA_KEYS.has(key) ? { slopes: glideSlopes(keys.times, keys.values, keys.eases, keys.every) } : {}) }
     }
     if (TRACK_SWITCHES.includes(key)) {
-      return { key, target: 'settings' as const, color: false, toggle: true, ...readKeyframes(`tracks.${key}`, keyframes, duration, value => asBoolean(`tracks.${key}`, value) ? 1 : 0) }
+      return { key, target: 'settings' as const, color: false, toggle: true, ...readKeyframes(`tracks.${key}`, keyframes, length, value => asBoolean(`tracks.${key}`, value) ? 1 : 0) }
     }
     if (key === 'backgroundR' || key === 'backgroundG' || key === 'backgroundB') {
-      return { key, target: 'settings' as const, color: false, toggle: false, ...readKeyframes(`tracks.${key}`, keyframes, duration, value => inRange(`tracks.${key}`, value, 0, 255, notes)) }
+      return { key, target: 'settings' as const, color: false, toggle: false, ...readKeyframes(`tracks.${key}`, keyframes, length, value => inRange(`tracks.${key}`, value, 0, 255, notes)) }
     }
     // A colour setting moves as 0xRRGGBB, channel by channel, and is written back as the text the store keeps
     if (key in COLORS) {
-      return { key, target: 'settings' as const, color: true, toggle: false, ...readKeyframes(`tracks.${key}`, keyframes, duration, value => cssToColor(asColor(`tracks.${key}`, value))) }
+      return { key, target: 'settings' as const, color: true, toggle: false, ...readKeyframes(`tracks.${key}`, keyframes, length, value => cssToColor(asColor(`tracks.${key}`, value))) }
     }
     // A shape switches at a key's second to the shape written there; Shape Morph is what moves between two
     if (key in SHAPES) {
       const words: string[] = []
-      const keys = readKeyframes(`tracks.${key}`, keyframes, duration, value => {
+      const keys = readKeyframes(`tracks.${key}`, keyframes, length, value => {
         const shape = asShape(`tracks.${key}`, value)
         const at = words.indexOf(shape)
         if (at >= 0) return at
@@ -713,7 +730,7 @@ function readTracks (source: unknown, duration: number, notes: PlanNote[], attem
     // Words, and a list of bodies, switch at a key's second to those written there
     if (key in TEXTS || key in SYSTEMS) {
       const words: string[] = []
-      const keys = readKeyframes(`tracks.${key}`, keyframes, duration, value => {
+      const keys = readKeyframes(`tracks.${key}`, keyframes, length, value => {
         const text = key in SYSTEMS ? asSystem(`tracks.${key}`, value) : asText(key, value, `tracks.${key}`)
         const at = words.indexOf(text)
         if (at >= 0) return at
@@ -731,10 +748,10 @@ function readTracks (source: unknown, duration: number, notes: PlanNote[], attem
 
 // A value of the film itself: one number for the whole film, or keyframes. A film that keeps it at `rest`
 // throughout has no track. Speed is how fast the scene's time runs, fade the dark over the picture
-function readPace (key: 'speed' | 'fade', source: unknown, duration: number, max: number, rest: number, notes: PlanNote[]): FilmTrack | null {
+function readPace (key: 'speed' | 'fade', source: unknown, length: FilmLength, max: number, rest: number, notes: PlanNote[]): FilmTrack | null {
   if (source === undefined) return null
   const read = (value: unknown) => inRange(key, value, 0, max, notes)
-  const keys = typeof source === 'number' ? { times: [0], values: [read(source)], eases: ['ease' as Ease] } : readKeyframes(key, source, duration, read)
+  const keys = typeof source === 'number' ? { times: [0], values: [read(source)], eases: ['ease' as Ease] } : readKeyframes(key, source, length, read)
   if (keys.values.every(value => value === rest)) return null
   return { key, target: key, color: false, toggle: false, ...keys }
 }
@@ -763,12 +780,12 @@ export const SCENE_READINGS = ['einsteinRadius'] as const
 const isValueKey = (key: string, values: Record<string, FilmTrack>) => key in values || key === 'seconds' || (key in SLIDERS && !SLIDERS[key].options) || BACKGROUND_KEYS.includes(key) ||
   (SCENE_READINGS as readonly string[]).includes(key)
 
-function readValues (where: string, source: unknown, duration: number) {
+function readValues (where: string, source: unknown, length: FilmLength) {
   const values: Record<string, FilmTrack> = {}
   if (source === undefined) return values
   if (!isObject(source)) fail(`${where}.values takes an object of keyframes: { years: [[2, 0], [8, 13.8]] }`)
   for (const [key, keyframes] of Object.entries(source)) {
-    values[key] = { key, target: 'caption', color: false, toggle: false, ...readKeyframes(`${where}.values.${key}`, keyframes, duration, value => asNumber(`${where}.values.${key}`, value)) }
+    values[key] = { key, target: 'caption', color: false, toggle: false, ...readKeyframes(`${where}.values.${key}`, keyframes, length, value => asNumber(`${where}.values.${key}`, value)) }
   }
   return values
 }
@@ -858,7 +875,8 @@ export function stressedTerms (lines: CaptionRun[][]) {
   return count
 }
 
-function readCaptions (source: unknown, duration: number, notes: PlanNote[], attempt: Attempt): FilmCaption[] {
+function readCaptions (source: unknown, length: FilmLength, notes: PlanNote[], attempt: Attempt): FilmCaption[] {
+  const { duration } = length
   if (source === undefined) return []
   if (!Array.isArray(source)) fail('captions take an array: [{ text, from, to, at }]')
   return source.flatMap((entry, index) => attempt<FilmCaption[]>(() => {
@@ -870,7 +888,7 @@ function readCaptions (source: unknown, duration: number, notes: PlanNote[], att
     const to = clamp(asNumber(`${where}.to`, entry.to ?? duration), 0, duration)
     if (to <= from) fail(`${where}: to (${to}) must be later than from (${from})`)
 
-    const values = readValues(where, entry.values, duration)
+    const values = readValues(where, entry.values, length)
     let at: FilmCaption['at'] = 'bottom'
     if (Array.isArray(entry.at)) {
       if (entry.at.length !== 2) fail(`${where}.at takes [x, y] as shares of the frame, e.g. [0.5, 0.8]`)
@@ -1190,7 +1208,8 @@ function planSubtitles (speech: FilmSpeech[], style: SubtitleStyle, width: numbe
   })
 }
 
-function readGraphics (source: unknown, duration: number, notes: PlanNote[], attempt: Attempt, name = 'graphics'): FilmGraphic[] {
+function readGraphics (source: unknown, length: FilmLength, notes: PlanNote[], attempt: Attempt, name = 'graphics'): FilmGraphic[] {
+  const { duration } = length
   if (source === undefined) return []
   if (!Array.isArray(source)) fail('graphics take an array: [{ kind, from, to, ... }]')
   return source.flatMap((entry, index) => attempt<FilmGraphic[]>(() => {
@@ -1204,7 +1223,7 @@ function readGraphics (source: unknown, duration: number, notes: PlanNote[], att
     const to = clamp(asNumber(`${where}.to`, entry.to ?? duration), 0, duration)
     if (to <= from) fail(`${where}: to (${to}) must be later than from (${from})`)
 
-    const values = readValues(where, entry.values, duration)
+    const values = readValues(where, entry.values, length)
     const number = (key: string, fallback: number, source: unknown = entry[key]) => source === undefined ? fallback : readNumber(`${where}.${key}`, source, values)
     const place = (key: string) => {
       if (entry[key] === undefined) fail(`${where}.${key} takes a place: ${PLACE_FORMS}`)
@@ -1549,11 +1568,18 @@ function inertInFilm (plan: FilmPlan, own: Patch): Inert[] {
   return inertThroughout(written, moments)
 }
 
+// The spring that carries the page's hole (stepSpring in black_hole_motion.ts): a film's hole stands at its key
+const HOLE_SPRING: readonly string[] = ['followFrequency', 'followDamping']
+const springInFilm = (tracks: FilmTrack[], own: Patch): Inert[] =>
+  HOLE_SPRING.filter(key => key in own || tracks.some(track => track.key === key)).map(key => ({
+    key, because: 'is the spring of the page\'s hole, and a film\'s stands at blackHoleX and blackHoleY in every frame'
+  }))
+
 // How often a film's "powers" is read for a gate it opens, in seconds
 const POWERS_LOOK = 0.25
 
 const inertMessage = ({ key, because }: Inert) =>
-  `${key} changes nothing in this film: it ${because}, and that stays shut at every second of it; open it in settings or on a track to use ${key}`
+  `${key} changes nothing in this film: it ${because}${HOLE_SPRING.includes(key) ? '; the hole moves as their keys do' : `, and that stays shut at every second of it; open it in settings or on a track to use ${key}`}`
 
 // A track that leaps between two keys a moment apart while the keys round them barely move: a value that
 // falls back carried on the track (a sawtooth from drive, which bakes 60 keys a second). Every frame drawn
@@ -1634,6 +1660,8 @@ export const CALM_LIGHT_KEYS = [
 // step of the scene is taken for a cut unless Cut at Move is at its top, where nothing cuts
 const CALM_TURN_KEYS = ['cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraLookYaw', 'cameraLookPitch', 'cameraFallLook', 'cameraFallTurn']
 const CALM_SHIFT_KEYS = ['cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn', 'cameraX', 'cameraY', 'cameraPair']
+// The hole's place, a step of which carries it across the frame at once
+const CALM_PLACE_KEYS = ['blackHoleX', 'blackHoleY']
 
 // Where a track steps: a hold key that changes the value, or a change within less than `span` seconds that
 // is a large part of the track's whole way (a baked path is a run of small changes, not a step)
@@ -1680,6 +1708,11 @@ function noteCalm (plan: FilmPlan, notes: PlanNote[]) {
   const valueOf = (key: string) => {
     const track = plan.tracks.find(entry => entry.key === key && entry.target === 'settings')
     return (time: number) => track ? trackValue(track, time) : Number(settings[key])
+  }
+  for (const track of plan.tracks) {
+    if (!CALM_PLACE_KEYS.includes(track.key)) continue
+    const steps = trackSteps(track, step)
+    if (steps.length > 0) notes.push(note('calm', track.key, where(track, steps, 'the hole is there in the next frame, a cut; a calm film moves it over seconds')))
   }
   const cutZoom = valueOf('cameraCutZoom')
   const cutTurn = valueOf('cameraCutTurn')
@@ -1772,10 +1805,11 @@ export function planFilm (source: unknown): FilmPlan {
   const loop = attempt(() => readLoop(source.loop, duration, fps, notes), 0)
 
   const frames = Math.max(1, Math.round(duration * fps))
-  const speed = attempt(() => readPace('speed', source.speed, duration, MAX_SPEED, 1, notes), null)
-  const fade = attempt(() => readPace('fade', source.fade, duration, 1, 0, notes), null)
+  const length = { duration, fps }
+  const speed = attempt(() => readPace('speed', source.speed, length, MAX_SPEED, 1, notes), null)
+  const fade = attempt(() => readPace('fade', source.fade, length, 1, 0, notes), null)
   const shots = attempt(() => readShots(source.shots, duration, attempt), [])
-  const tracks = attempt(() => readTracks(source.tracks, duration, notes, attempt), [])
+  const tracks = attempt(() => readTracks(source.tracks, length, notes, attempt), [])
   // The title's face: Cyrillic goes to the one face that holds it, for every title the film shows
   const titleWords = [...(settings.title > 0 || tracks.some(track => track.key === 'title' && track.values.some(value => value > 0)) ? [settings.titleText] : []),
     ...tracks.filter(track => track.key === 'titleText').flatMap(track => track.words ?? [])]
@@ -1789,12 +1823,12 @@ export function planFilm (source: unknown): FilmPlan {
   if (powersSource && powersSource.keys !== undefined) {
     attempt(() => {
       if (tracks.some(track => track.key === 'frameMetres')) fail('powers.keys and tracks.frameMetres are one track, the frame\'s size in metres: give it once')
-      tracks.push(frameTrack('powers.keys', powersSource.keys, duration, notes))
+      tracks.push(frameTrack('powers.keys', powersSource.keys, length, notes))
     }, undefined)
   }
   noteJumps(tracks, notes)
-  const captions = attempt(() => readCaptions(source.captions, duration, notes, attempt), [])
-  const graphics = attempt(() => readGraphics(source.graphics, duration, notes, attempt), [])
+  const captions = attempt(() => readCaptions(source.captions, length, notes, attempt), [])
+  const graphics = attempt(() => readGraphics(source.graphics, length, notes, attempt), [])
   // What "powers" draws and moves, planned with the frame's size as the film plays it
   const metresTrack = tracks.find(track => track.key === 'frameMetres' && track.target === 'settings')
   const powersParts = powersSource === null ? null : attempt(() => planPowers(powersSource, {
@@ -1811,8 +1845,8 @@ export function planFilm (source: unknown): FilmPlan {
       return track.words ? track.words[value] ?? '' : track.toggle ? value === 1 : track.color ? colorToCss(value) : value
     }
   }), null)
-  const powersGraphics = powersParts ? attempt(() => readGraphics(powersParts.graphics, duration, notes, attempt, 'powers.graphics'), []) : []
-  const powersCaptions = powersParts ? attempt(() => readCaptions(powersParts.captions, duration, notes, attempt), []) : []
+  const powersGraphics = powersParts ? attempt(() => readGraphics(powersParts.graphics, length, notes, attempt, 'powers.graphics'), []) : []
+  const powersCaptions = powersParts ? attempt(() => readCaptions(powersParts.captions, length, notes, attempt), []) : []
   if (powersParts) {
     Object.assign(settings, powersParts.settings)
     notes.push(...powersParts.notes)
@@ -1951,7 +1985,7 @@ export function planFilm (source: unknown): FilmPlan {
     clamped,
     inert: []
   }
-  plan.inert = inertInFilm(plan, ownSettings)
+  plan.inert = [...inertInFilm(plan, ownSettings), ...springInFilm(tracks, ownSettings)]
   for (const each of plan.inert) notes.push(note('inert', each.key, inertMessage(each)))
   noteDescent(plan, notes)
   if (calm) noteCalm(plan, notes)
@@ -2064,6 +2098,8 @@ function noteSeam (plan: FilmPlan, own: Patch) {
 }
 
 const seconds = (value: number) => String(+value.toFixed(2))
+// As told of a key out of place: a frame of the fastest film told from the next
+const keySecond = (value: number) => String(+value.toFixed(3))
 
 // How fast the scene's time runs at this second of the film, and how dark the picture is
 export const filmSpeed = (plan: FilmPlan, time: number) => plan.speed ? trackValue(plan.speed, time) : 1
@@ -2219,9 +2255,9 @@ export function applyTracks (plan: FilmPlan, time: number, width = plan.width, h
  * The track of the frame's size in metres (frameMetres) from its keys, as a film's "powers" gives them and a
  * script's scale reads them: in its slider's range, gliding through its keys as a camera's key does.
  */
-export function frameTrack (where: string, keys: unknown, duration: number, notes: PlanNote[]): FilmTrack {
+export function frameTrack (where: string, keys: unknown, length: FilmLength, notes: PlanNote[]): FilmTrack {
   const { min, max } = SLIDERS.frameMetres
-  const read = readKeyframes(where, keys, duration, value => inRange(where, value, min, max, notes))
+  const read = readKeyframes(where, keys, length, value => inRange(where, value, min, max, notes))
   return { key: 'frameMetres', target: 'settings', color: false, toggle: false, ...read, slopes: glideSlopes(read.times, read.values, read.eases, read.every) }
 }
 
@@ -2273,8 +2309,9 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              its second: a clock that flashes or shakes raised above 0
                              (${CALM_REFUSED_KEYS.join(', ')}), a hold key or a step within a frame of a value that
                              sets the frame's light (${CALM_LIGHT_KEYS.slice(0, 6).join(', ')} and the like)
-                             or of fade, and a camera cut (a jump in one step of the scene beyond cameraCutZoom,
-                             cameraCutTurn or cameraCutShift). Without it nothing is checked
+                             or of fade, a jump of the hole's place, and a camera cut (a jump in one step of the
+                             scene beyond cameraCutZoom, cameraCutTurn or cameraCutShift). Without it nothing is
+                             checked
   "preset": "Schwarzschild", a simulation preset to start from (omit for the default look)
   "settings": { ... },       simulation settings on top of it, as in describe
   "warmup": ${DEFAULT_WARMUP},                seconds the scene runs before the first frame,
@@ -2293,12 +2330,14 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
   "tracks": { "blackHoleSize": [[0, 6], [4, 14], [9, 14, "linear"]] },
                              keyframes [seconds, value, ease?] for any numeric setting;
                              ease is how the value arrives: ease (default) | linear | in | out | hold.
+                             A key lies within the film's seconds, and one past its duration is refused.
                              A track holds its first key's value from the film's first frame, whatever
                              "settings" gives that key, and its last key's value to the end: what a film
                              opens on is a key at second 0 ("titleText": [[0, "ONE"], [6, "TWO"]]), and
                              the plan tells a film whose "settings" give a value its track never shows.
                              A camera key's ease glides: no jolt at either end, and moves that follow
-                             each other the same way flow through the key between them.
+                             each other the same way flow through the key between them. The hole stands where
+                             blackHoleX and blackHoleY have it in every frame, so a hold key of them is a cut.
                              A switch takes true or false and flips at its second; a colour (describe lists
                              them) takes '#rrggbb' and moves channel by channel; a shape of the field
                              (shapeA, shapeB) takes its text and switches at its second, and shapeMorph moves

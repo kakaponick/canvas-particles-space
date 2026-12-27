@@ -11,9 +11,16 @@ hold). The code's comments say how each works; these are what a change keeps.
   one's frames. A preview frame is the frame the render makes.
 - **Motion steps at about 60 Hz up to 60 fps** (`frame.present` false between two frames), and once a frame
   above, up to 240 fps: the same motion at any rate, not the same frames. Tracks move at every step, each at
-  its own second, so a fast one streaks as it does live.
-- **Its particles are stepped by the graphics card as the page's are**, so a film needs no workers and no
-  header of the server, and its bytes are *deterministic*: two builds are compared on one machine.
+  its own second, so a fast one streaks as it does live. The steps are `film_play.ts`'s, with no canvas, so a law plays
+  a film in Node as every player does (`scripts/laws/film.mjs`).
+- **A step holds two times**: the scene's seconds, which `speed` bends, and the film's (`filmSeconds` of `advance`), by
+  which its keys move. What answers how fast a key moves counts the film's, or slow motion exaggerates it: Camera
+  Bank's lean, with its lag.
+- **The hole stands at its key in every frame** (`SceneInput.filmed`), in the warm-up and for a film in the page's scene
+  too; the spring is the page's and the pointer's. A hold key is a cut (docs/scene/companion.md, "A hole moved at or
+  past light is a cut").
+- **Its particles are stepped by the graphics card as the page's are**, and its bytes are *deterministic*: two builds
+  are compared on one machine.
 - **Every program a film's frames take is made before its first frame** (`filmPrograms` of `film_programs.ts`,
   handed to `scene.expect`): the step's variants (`src/lib/step_gates.ts`), the composite's and each effect's
   own. The player waits for those alone, so no frame of a render steps on another's text or waits for the
@@ -39,8 +46,7 @@ hold). The code's comments say how each works; these are what a change keeps.
   horizon's turn, the clouds' drift and the renderer's textures as they were: in the film mode `drawFrame(0)`
   after the last frame hands the film to the second scene (`wrap`) and makes a fresh one `LOOP_NEXT_MS` later.
 - **Every round's frames are the render's**: the second round's first frames are byte-equal to the first's,
-  and the join stands from its neighbour as neighbours do (6.17 mean absolute difference of 8-bit channels
-  against 6.03 to 6.12; 21 without the loop).
+  and the join stands from its neighbour as neighbours do.
 - **What turns on the scene's own clock ghosts through the blend**, the two scenes reading it a film-length
   apart: `noteSeam` in `planFilm` names it, with every track, speed and fade that ends where it did not start.
   A new thing on the scene's clock that draws sharp geometry joins that list.
@@ -100,8 +106,8 @@ hold). The code's comments say how each works; these are what a change keeps.
   (`createLivePlayer`), fetched a piece at a time and decoded off the main thread; the page holds only its address
   until the film is played, and `renderLoaded` hands it to the render, so Save MP4 has the sound.
 - **While the sound plays it is the clock**: a picture more than `SOUND_DRIFT_S` (40 ms) from it is set by it, and
-  each holds the other while it catches up (measured on `fourth_dimension_pop`: 12 to 23 ms apart, 33 at the
-  95th percentile). Pause, a seek, a render and the end stop it; the frame a seek shows starts it again.
+  each holds the other while it catches up. Pause, a seek, a render and the end stop it; the frame a seek shows
+  starts it again.
 - **A browser that blocks sound before a touch plays it muted**, still the clock, and the transport's sound
   button asks to turn it on; the mute outlasts a reload.
 
@@ -159,8 +165,6 @@ panel): what a viewer of any video player reaches for is there and works as it d
   open, and keeps the frames it steps unshown into a clip (`stepped` in `reel_render.ts`).
 - **A copy fits only its own renderer**: a lost context or a resize lets them go. A new kind of player gives
   its `keeper`.
-- **Measured** (`immersion`, 145 s at 1080p, RTX 3070): 19 copies of 21 MB, 8 s apart;
-  a seek 12 to 158 ms (median 36) against 1.85 s from the start; a copy 0.2 to 0.3 ms of the main thread.
 
 ## The viewer's camera
 
@@ -189,9 +193,8 @@ panel): what a viewer of any video player reaches for is there and works as it d
 - **A paused frame is drawn again through the viewer's turn and zoom** (`review`, `makeTail` in
   `createLivePlayer`): the frames whose light its trails still hold are stepped again through the viewer's
   camera from a copy where that light begins (`fadeFrames`, read off the trails' `brightest`). It is the frame
-  a film turned from its first frame draws, but for a level on a few pixels near the holes (`three_d` turned
-  (5°, 2°): the same bytes at 5 s, 9 pixels at 20 s), and turning back draws the film's own. Its cost is
-  docs/frame_cost.md's, "A paused film's turn".
+  a film turned from its first frame draws, but for a level on a few pixels near the holes, and turning back draws
+  the film's own. Its cost is docs/frame_cost.md's, "A paused film's turn".
 - **A copy put back under another turn moves the camera's memory of its step by the difference**
   (`turnBefore`), or the first step takes the difference for a swing and the bank leans.
 - **The tail starts from the frames last played or sought through** (`played`) where the film's own copies
@@ -282,5 +285,3 @@ panel): what a viewer of any video player reaches for is there and works as it d
   first second on, a track of words, of `TITLE_DRAWN_KEYS` or of `PREPARED_KEYS`, a lane added or taken out,
   another frame (`FRAME_KEYS`), any other key (`sameBut`), a looping film, a journey, a change between two
   steps of a seek. Something new a player makes before its first frame from a track joins `PREPARED_KEYS`.
-- **Measured** (`rapid`, 1080p at 60 fps, paused at 12 s, RTX 3070): a key ahead of the playhead 37 ms, the
-  16th second's zoom key 295 ms, a new player 1557 ms, the frame the same pixel for pixel.

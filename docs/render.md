@@ -38,9 +38,9 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
 ## Invariants
 
 - **The scene reads no store, no window and no clock.** `scripts/scene_kinds.mjs` holds its imports. A frame
-  depends on its `SceneInput` (settings, reduced motion, the device's tilt) with `dt`, its seconds; the
-  page keeps the loop, the cap, input and every store write. What the scene cannot make without the page, its
-  maker (the page or a film's render) hands it, and it keeps that for a renderer made later: the title's
+  depends on its `SceneInput` (settings, whether they are a film's, reduced motion, the device's tilt) with `dt`,
+  its seconds; the page keeps the loop, the cap, input and every store write. What the scene cannot make without the
+  page, its maker (the page or a film's render) hands it, and it keeps that for a renderer made later: the title's
   sprite (`useTitle`, drawn by `title_draw.ts`), a planet's map (`setPlanetMap`), a shape's places
   (`setShape`). So the title changes at a frame, never when a font loads; a new thing of that sort is handed
   the same way. What plays out in time is a pure function of a clock setting: a supernova of the Blast Clock
@@ -138,7 +138,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   out on the main thread (`u_redrawPass`), and what must wait for a loop's end is asked in a branch already taken
   rarely (`rebirth`). `node scripts/lab.mjs hlsl master . --only field.step` shows such a branch
   without the card: ANGLE's HLSL compiled by fxc, the temporaries, divisions and branches kept beside master's.
-- **Motion is frame-rate independent.** The scene keeps one time: `advance` takes the frame's seconds, `dt`,
+- **Motion is frame-rate independent.** The scene keeps one time (a film's own seconds, handed beside it, are the
+  camera's lean's: docs/film_rules/player.md, "A step holds two times"): `advance` takes the frame's seconds, `dt`,
   and works out `frameScale` (60 Hz frames, capped at 6 on the page) for what the step reads a frame at a
   time; `frame_pacing.ts` treats a one-off stall as a normal frame. What `advance` moves itself is solved
   over the step, so a second in 60 frames ends where it does in 240 (`scripts/laws/world.mjs`, "One time"):

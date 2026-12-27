@@ -23,11 +23,15 @@ audit holds the first page to 4 KB and the topics to the whole.
   texts back as the store keeps them.
 - **A film is told all its mistakes at once**: each part is read through `attempt`, which keeps the problem and
   reads on.
+- **A key lies within its film** (`readKeyframes`): one before second 0 or past the duration is refused with its place
+  and both seconds, as a script that plays longer than it says is, since a key pulled in to the end would run its move
+  faster than written. A key up to half a frame past the end stands at it, where the film mode's timeline puts a key at
+  the last whole frame; a repeating track's round may end past the film (`scripts/laws/film.mjs`).
 - **What a film asks for and will not get is a note** (`plan_notes.ts`, its message the sentence an agent
   reads): a setting whose gate or mode stays shut at every second it is set or moved (`inert`, from its spec;
-  `set()` tells the same of the live scene), a track that holds another value from the first frame, a pan
-  without a zoom, a face without the words' letters. A new way for a key to do nothing is a note of `planFilm`
-  first. A gate enters a spec only once `scripts/gates.mjs` holds it to the picture.
+  `set()` tells the same of the live scene), the spring of the page's hole (`HOLE_SPRING`), a track that holds another
+  value from the first frame, a pan without a zoom, a face without the words' letters. A new way for a key to do
+  nothing is a note of `planFilm` first. A gate enters a spec only once `scripts/gates.mjs` holds it to the picture.
 - **A descent into the hole is told where it jerks** (`film_descent.ts`): the picture's drift is read off the falling
   camera's law ten times a second, since two smooth tracks cancel into a stop and an even distance rushes. A stop its
   keys rest at, a swing and a cut are the author's.
@@ -61,15 +65,16 @@ audit holds the first page to 4 KB and the topics to the whole.
   still hold a whole film in the page's memory: the browser's encoder decodes the whole audio file
   (`decodeAudio`), and `download` puts the file together in the page.
 - **`speed` bends the scene's step, never the film's seconds**: slow motion takes finer steps, and a clock
-  keeps to its track; a script's `blast()` and `ringdown()` take a `pace` of their own.
+  keeps to its track; a script's `blast()` and `ringdown()` take a `pace` of their own. What answers how fast a key
+  moves counts the film's seconds (player.md, "A step holds two times").
 
 ## A calm film
 
 - **A calm film is checked from its plan** (`"calm": true`, `noteCalm`) in notes, never errors, since it is
   the author's to finish: a clock that flashes, blasts or shakes (`CALM_REFUSED_KEYS`), a step within a frame
-  of the frame's light (`CALM_LIGHT_KEYS`, chosen by hand; the audit holds each is a slider) or of `fade`, and a
-  camera cut (`cameraCutTurn`, `cameraCutZoom` at every step the renderer takes). A new clock that flashes
-  joins `CALM_REFUSED_KEYS`, a new knob of the frame's light `CALM_LIGHT_KEYS`.
+  of the frame's light (`CALM_LIGHT_KEYS`, chosen by hand; the audit holds each is a slider) or of `fade`, a jump of
+  the hole's place (`CALM_PLACE_KEYS`), and a camera cut (`cameraCutTurn`, `cameraCutZoom` at every step the renderer
+  takes). A new clock that flashes joins `CALM_REFUSED_KEYS`, a new knob of the frame's light `CALM_LIGHT_KEYS`.
 
 ## The powers of ten
 
@@ -84,9 +89,10 @@ audit holds the first page to 4 KB and the topics to the whole.
 - **What it moves is written by `applyPowers` inside `applyTracks`, after every track**, so a seek, a loop's
   second scene and the viewer's overrides find it as they find the tracks'. `applyTracks` hands it the frame's
   size (the page's, when the film plays there), since the hole it carries stands in shares of that frame.
-- **A key the film sets or moves itself is the film's**: a flow is borrowed only over the stretches its body
-  shows (`SlotPlan`), and outside them the film's own start of each key it writes is written back. A role is
-  left out, with a note, where the film's own value lights that flow.
+- **A key the film sets or moves itself is the film's**, each by itself: `applyPowers` writes a key only where
+  `drives` holds that key, never a key beside it (`scripts/laws/film.mjs`). A flow is borrowed only over the stretches
+  its body shows (`SlotPlan`), and outside them the film's own start of each key it writes is written back. A role
+  is left out, with a note, where the film's own value lights that flow.
 - **A new body** is a name in `POWERS_BODIES` with its line in `BODY_NAMES`, the window it shows in and what it
   draws; a body made of a flow is a role (`POWERS_ROLES`, `ROLE_LOOKS`) a flow plays one stretch at a time.
 - **What only the plan draws reaches every player**: a player that hands the scene only the settings that move
