@@ -509,10 +509,14 @@ const S_H = 11
 const spins = (row: ArrayLike<number>) => row[PAIR_SPIN] !== 0 || row[PAIR_SPIN + 1] !== 0 || row[PAIR_SPIN + 2] !== 0 ||
   row[PAIR_SPIN + 3] !== 0 || row[PAIR_SPIN + 4] !== 0 || row[PAIR_SPIN + 5] !== 0
 
-// Hole `a`'s own still field where the body stands at (dx, dy, dz) from it in its own frame, into its OWN numbers of
-// `kerr`: its floor is read there
-function kerrAt (row: ArrayLike<number>, a: number, dx: number, dy: number, dz: number) {
+// Hole `a`'s own still field where the body stands at kerrFrom from it in its own frame, into its OWN numbers of `kerr`:
+// its floor is read there. The place comes in an array, as V8 boxes numbers handed to a function it does not fold in
+const kerrFrom = new Float64Array(3)
+function kerrAt (row: ArrayLike<number>, a: number) {
   const o = a * OWN
+  const dx = kerrFrom[0]
+  const dy = kerrFrom[1]
+  const dz = kerrFrom[2]
   const size = row[PAIR_SIZES + a]
   const length = Math.max(Math.sqrt(dx * dx + dy * dy + dz * dz), 0.000001)
   const nx = dx / length
@@ -630,16 +634,11 @@ function boostOf (row: ArrayLike<number>, a: number, place: ArrayLike<number>) {
       boosts[b + K_MDOT + 3 * i + j] = kappaRate * bi * bj + kappa * (di * bj + bi * dj)
     }
   }
-  let x0 = 0
-  let x1 = 0
-  let x2 = 0
-  for (let j = 0; j < 3; j++) {
-    const xj = boosts[b + K_X + j]
-    x0 += boosts[b + K_M + j] * xj
-    x1 += boosts[b + K_M + 3 + j] * xj
-    x2 += boosts[b + K_M + 6 + j] * xj
+  for (let i = 0; i < 3; i++) {
+    kerrFrom[i] = 0
+    for (let j = 0; j < 3; j++) kerrFrom[i] += boosts[b + K_M + 3 * i + j] * boosts[b + K_X + j]
   }
-  kerrAt(row, a, x0, x1, x2)
+  kerrAt(row, a)
 }
 
 // Lambda y of the boost at `b` of `src` (a 4-vector y at `at`: y^0, then its three), into `out` at `outAt`

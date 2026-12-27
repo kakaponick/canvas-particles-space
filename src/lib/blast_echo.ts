@@ -49,7 +49,7 @@ import type { UniformRows } from './uniform_rows'
 import { MCVITTIE_LEG_GLSL } from './light_time'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
 import { CRITICAL_IMPACT, SHADOW_RADII, grownHorizon, shellPace, type World } from './units'
-import { FADED, type BlastFrame } from './blast'
+import { FADED, matterAgo, type BlastFrame } from './blast'
 import { closingSpan, type Pair } from './companion'
 import { cameraAt } from './lens_trace'
 import type { SimulationSettings } from './simulation_presets'
@@ -1794,18 +1794,17 @@ export function layDustEcho (
       delayMost = echoLined[1] < most * (1 - 1e-9) ? Infinity : echoLined[0]
     }
     const holds = state.echoFloor > 0 ? Infinity : 7 * Math.max(state.echoHoldThin, state.echoHoldThick) * state.echoDecay * speed
-    // The matter strikes a grain r from the blast once it has run r, seen there while its radius is r + s (tau - r), s
-    // Matter Speed: at most (1 - s) r + s tau, over grains within the flare's reach and the frame corner's. The flare
-    // stands from Flare Place of the front's widths outside its middle to as many inside it as Flare Sharpness keeps
-    // above what 8 bits show; every width at Sharpness 0
+    // The matter strikes a grain r from the blast once it has run r, seen there the rest of the grain's delay later
+    // (matterAgo of blast.ts): the last to be struck on the frame is the farthest within the flare's reach, seen the latest.
+    // The flare stands from Flare Place of the front's widths outside its middle to as many inside it as Flare Sharpness
+    // keeps above what 8 bits show; every width at Sharpness 0
     let struck = false
     if (struckNear) {
-      const s = state.matterSpeed
-      const seen = (1 - s) * Math.min(reach * composite.echoUnit, composite.echoShockReach) + (s > 0 ? s * delayMost * composite.echoUnit : 0)
+      const last = Math.min(reach * composite.echoUnit, composite.echoShockReach)
       const band = state.dustShockSharpness > 0
         ? state.waveWidth * shortSide * (Math.sqrt(Math.log(state.dustShock / FADED) / state.dustShockSharpness) - state.dustShockOffset)
         : Infinity
-      struck = blast.matterFront * composite.echoShockReach <= seen + band
+      struck = matterAgo(blast, Math.max(delayMost * composite.echoUnit - last, 0) / speed) * composite.echoShockReach <= last + band
     }
     if ((lights && composite.lightRadius <= delayMost * composite.echoUnit + holds + 3 * composite.lightWidth) || struck) composite.echo = 1
     else dustDark = true

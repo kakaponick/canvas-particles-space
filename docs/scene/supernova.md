@@ -14,15 +14,25 @@ clock value is one picture, forward, back or scrubbed; the passes keep nothing f
 - **The size on the picture is the view's**: the star's radius and a power of the clock (Remnant Size, Remnant
   Growth). Nature's grows a millionfold. Every length within one moment keeps nature's proportion, in the forward
   shock's radius.
+- **The blast's matter has one radius**, the forward shock's as it is drawn (`supernovaRun`): the field's sweep, the
+  births it reveals, the wave, the dust it clears and the echo's flare take it through `matterRun` (`blast.ts`), and
+  Matter Speed is not asked. The shock, not the ejecta's edge, is the front: the gas outside meets it first, while the
+  free edge runs behind it and later, in the closed form, out past it, where no gas is. Till the shock is through the star
+  the front stands at its face.
 - **The hand-over** from the star's face to the fireball is one frame: the ball starts at the star's rim, round, with
   the flash's light still on it (`flown`, `lopsided`, `flash`), and each grows or fades from there. The giant's glow
   fades out before that frame, as the shock comes through (`breakout`).
+
+Trap: the star, the wave and the dust are pictures seen as from afar, the field is seen by the near camera, whose view of
+the same sphere is wider: 1 / sqrt(1 - (R / f)^2) of the drawn radius R, f the focal length (half the frame's longer side):
+4 % at R a quarter of a 16:9 frame's short side, 21 % at 0.5 of it.
 
 Reads: the settings and the clock, through `laySupernova`, a stage of `advance`.
 
 Changes with it: a new stage's number is a field of `SupernovaFrame`, sent in a row of `SUPERNOVA_ROWS`.
 
-Checked: `scripts/laws/supernova.mjs`, the hand-over and the clock run both ways.
+Checked: `scripts/laws/supernova.mjs`, the hand-over and the clock run both ways; `scripts/laws/blast.mjs`, the one radius:
+the laws of an exploding star.
 
 ## The blast follows published solutions, in closed form
 
@@ -38,6 +48,8 @@ head of `src/lib/supernova.ts`).
   own radius, v · t, only grows; late in the plateau the picture's grows only where the view's outgrows t^0.464, which the
   default Remnant Growth does not. At the plateau's end it goes clear where it stands (`depth`), and the decays of nickel
   and cobalt light the clear gas (Nadyozhin 1994).
+- **Its light is a black body's over one of 5800 K** (`starLight` of `black_body.ts`, which a neighbour's and a star
+  system's faces take too), at the square root of that brightness, the picture's exposure (`hotLight`).
 - **The envelope is nearly round and the core is not**: a plateau's light is hardly polarised until it ends (Leonard
   and others 2006), so the lopsided shape comes out over the plateau's second half (`lopsided`).
 

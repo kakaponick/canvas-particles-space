@@ -30,7 +30,7 @@ Checked: "A body is drawn where its light left it" holds each image to the syste
 
 ## A star's face is a black body seen to an optical depth of one
 
-T^4 = T_eff^4 (3/4 mu + 1/2) at the cosine mu from the zenith (Eddington's grey atmosphere), so the limb is darker and redder whatever Detail says. Its light is a black body's to the eye over one of 5800 K (`starShine`).
+T^4 = T_eff^4 (3/4 mu + 1/2) at the cosine mu from the zenith (Eddington's grey atmosphere), so the limb is darker and redder whatever Detail says. Its light is a black body's to the eye over one of 5800 K (`starShine`, on `starLight` of `black_body.ts`).
 
 - **Light is a star's exposure.** At 3700 K a face is 0.08 of one at 5800 K, at 15 000 K 19 times it, so a picture that holds both sets each one's Light (6 and 0.07): at 1 the hot one burns out to white and the cool one is brown.
 - **Temperature is what a far eye sees of the star at rest**: the climb out of its own well is in it, the hole's is not.

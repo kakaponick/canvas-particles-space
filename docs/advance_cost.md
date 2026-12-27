@@ -7,9 +7,12 @@ replace **Now**, its before and after go into its commit) and the machine's turn
 ## The main thread's part, `advance`
 
 **Now.** `bench.mjs advance` on the laws' stand-in, Node 24 on the AMD Ryzen 7 5700X3D (E24, 11.12.2026, against
-master `f292879d`, medians of three runs, a busy machine), µs a frame: the defaults 102 (master 117); 128 orbiting
-stars 323 (332); 128 stars round a close pair (Size 0.5, Distance 4, Orbit Size 8), on the pair's own metric, 1 567
-(764 by the two pulls added). E7's (10.12.2026): 128 Suns round Sagittarius A*, torn at r_t, 250 (276). F6's (10.12.2026): the defaults 46 to 84; a merger's wave out as the camera sways (Orbit Speed 0.15, Sheet
+master `f292879d`, medians of three runs, a busy machine), µs a frame: the defaults 102 (master 117). The orbiting
+stars, 128 of them, in steps as long as their error allows (27.12.2026, a pod's processor, against `f5c2bd56`,
+`--frames 200-400 --rounds 3 --runs 3`), beside the defaults' 107 (108): 397 (540) round the default hole and 919
+(1 645) round one of Size 0.5; 1 188 (1 700) round Spin 0.9 and 3 205 (5 708) at Size 0.5; Suns round Sagittarius A*,
+torn at r_t, 390 (576); round a close pair (Size 0.5, Distance 4, Orbit Size 8), on its own metric, 3 731 (6 753), and
+3 993 (9 115) where both holes spin (0.9 and 0.7). F6's (10.12.2026): the defaults 46 to 84; a merger's wave out as the camera sways (Orbit Speed 0.15, Sheet
 1) 260 to 288; a struck hole's wave out 47 to 66. B4's (11.12.2026, against master `f292879d`, medians of three runs, a
 busy machine): the defaults 101 (master 111); Light Front, Photons and Light Path on 89 (136): the light's medium made
 each frame (`grid.medium`) costs nothing the clock tells. E27's (11.12.2026, against master `ea602ddb`, medians of
@@ -18,20 +21,8 @@ build's runs within the other's, the kick kept while its inputs stand. E29's (11
 three runs, a busy machine): the defaults 68 (master 76); two equal holes of spin 0.9 merged 265 (278); the same two
 a radius and a half apart, their shadows overlapping, 381 (423), each build's runs touching the other's: the hole a
 merger leaves is worked out when its inputs move, as its kick was. E26's (11.12.2026, against master `f7ff3ec9`, medians of
-three runs, a busy machine): 128 stars round a close pair (Size 0.5, Distance 4, Orbit Size 8) where both spin
-(Spin 0.9, Own Spin 0.7), on the pair's own metric, 2 566 (1 665 by each hole's own Kerr law), 1.54; the same pair
-without spin 1 069 (1 045); the defaults 93.5 (92.5). Flying, the stars on the spinning pair's metric allocate
-nothing (V8's sampling heap profiler over 3 000 frames, what the GCs took included); a star born again allocates
-in `spawnOrbiter` as on master, and some 50 bytes more carried to its own velocity (`carrySpeed`). Each body's
-horizon is laid when its spin changes (`layHorizon`): `horizonRadius` called each frame for the pair's floors
-boxed some 160 bytes a frame.
-
-E33's (11.12.2026, against master `11c6a8f8`, medians of three runs, a busy machine): the defaults 102 (master
-112); the same 128 stars round the close pair where both spin, keeping w and riding the whirl in pieces bounded as
-the step's are, 3 647 (2 709 by `pairMotion` in substeps of 0.12 r_s / c), 1.35: each piece reads the pair's field
-three times, and near a horizon the pieces are many. They allocate what master's do (8 691 KB over 3 000 frames of
-128 stars against 8 659, nearly all of it a star born again): `pairWhirled` handed its clocks on as numbers, some
-100 bytes a call, and hands them through `pairClock` now.
+three runs, a busy machine): the defaults 93.5 (92.5). Each body's horizon is laid when its spin changes
+(`layHorizon`): `horizonRadius` called each frame for the pair's floors boxed some 160 bytes a frame.
 
 E42's (measured with E50, 12.12.2026, master `3e4c6190` against `3aee7849` before it, medians of three runs, a
 busy machine), the second before the closest pair merges (Size 1, 5.7 r_s apart at its Orbit Floor, the main hole of
@@ -65,18 +56,15 @@ node scripts/bench.mjs advance <before> <after> --set '{}' --set '<the scene>' -
 - An index written `w[-first]` where `first` is 0 is -0, which V8 takes for no integer: it threw `foldWeights`'s
   compiled code away and boxed every number at a film's low twists (the heap grew 644 bytes a frame against 138).
   Such an index is written as a number.
-- The orbiting stars, 128 of them, by the field's law round either hole (E6, 10.12.2026, against master `4bcdd924`,
-  medians of three runs): 242 µs a frame of the scene at the defaults (Far Clock 1) against 130, 167 at Far Clock 0
-  against 116, 1 487 round a hole of spin 0.9 beside a second hole against 673. Far Clock's pace taken at both ends
-  of a substep costs 1.2 rounds of it (`PACE_AGREED`). A star's state stays in the loop's own names and
-  `bodyPull` is small enough for the loop to take into its code: handed through helpers in arrays the same
-  arithmetic took five times longer, and with its numbers as arguments it boxed 80 KB a frame.
-- **The stars round a pair on its own metric** (E24, 11.12.2026): 1 567 µs a frame for 128 round a close pair
-  against 764 by the two pulls added. `pairMotion` allocates nothing and costs 340 ns a call (its allocating form
-  1 390); a substep takes two at Far Clock 1, the closing kick's and the pace's, which the next substep opens with:
-  the opening taken anew and the closing in two rounds took 1.7 and 1.3 times as long in a scratch scene. Beside a
-  second hole the stars had collected their young heap once in 12 frames, `sphereMet` not folded into the loop and
-  boxing its seven numbers; handed through an array it collects none, and the two pulls added ran 0.89 of their time.
+- **An orbiting star costs its steps** (`flyStar`): each is six slopes (`starRate`), and a frame opens with one more.
+  - A frame of the default hole is one step whatever the error allowed, so `STAR_ERROR` sets the cost of small holes
+    alone: at Size 0.5 a tenth of it takes 1.5 times the time and ten times it 0.7, for a fifth and ten times the miss.
+  - A step takes some 1.2 µs round a lone hole, 3 round a spin (`kerrHeld`, `kerrClock`), 10 to 20 round a pair, where
+    `pairMotion` is the most of it.
+  - A star's numbers go between its helpers in arrays: handed as arguments to a function V8 does not fold into its
+    caller they are boxed, 670 KB a frame for stars in the tides' reach. What a frame of 128 leaves now, by V8's sampling
+    heap profiler: 28 KB round the default hole and 59 at Size 0.5; round a spin 320, which `kerrHeld` and `kerrClock`
+    take; round a turning pair 105, four tenths of it `pairSeen`'s.
 - The second hole's ring (`ringRatio`) is worked out again on each frame its distance moves: 16.6 µs.
 - **The hole a merger leaves by the surrogate** (`kickPair`, E15, E27, E34, E29 and E28): the moment the two meet on the model's
   clock, the orbital frequency's fit at twenty-two nodes and where it comes up to the one sought, 15 µs (45 past

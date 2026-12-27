@@ -36,6 +36,17 @@ const SLOW_SHEETS = [4, -8]
 const SLOW_TICK = 0.1
 const SLOW_PIXEL = 12
 
+// A star that explodes in a field, before a still camera: its shell is drawn some 0.03 of the short side out as it leaves
+// the star's face and 0.45 fourteen seconds on. The field is hidden till the front has passed it, the dust stands in space
+const EXPLODES = {
+  supernova: 1, star: 1, starRadiusStart: 0.03, starRadiusGrowth: 0, blastBirth: 1, dustVolume: 1, dustDims: 1,
+  cameraYaw: 0, cameraPitch: 0, cameraFloat: 0, cameraBank: 0, numParticles: 1000
+}
+const EXPLODED_SHORT = 1080
+// The Blast Clock's seconds and the suns of ejecta the drawn shell is read at
+const EXPLODED_CLOCKS = [0.2, 1, 3, 8, 14]
+const EXPLODED_MASSES = [2, 40]
+
 export default function blast ({ law }, m) {
   // struckDust is cut out with dustLeft, which it reads: a flare that did not read it would still run, and show the
   // light it gives dust that is gone
@@ -141,5 +152,106 @@ export default function blast ({ law }, m) {
     t.below('the brightest the variant\'s flare would be on a frame it is not drawn on, of what 8 bits show', offVariant, FADED)
     t.is('the brightest the flat front\'s flare is on a frame the variant is not drawn on', offFlat, 0)
     t.below('the seconds of the clock the variant is held after the flare\'s last frame, under an eighth of the matter\'s run to the frame\'s corner', lastHeld - lastSeen, cornerRun / 8)
+  })
+
+  // The passes draw the forward shock `reach` short sides out (supernova_pass.ts); each reader is handed a length of its own
+  law('While an exploding star is drawn its matter has one front, its forward shock as it is drawn, whatever Matter Speed says: the field\'s sweep, the births it reveals, the wave and the dust it clears at five moments of the Blast Clock, for two masses of ejecta', t => {
+    let farthest = 0
+    let told = ''
+    let moved = 0
+    for (const mass of EXPLODED_MASSES) {
+      for (const clock of EXPLODED_CLOCKS) {
+        const read = matterSpeed => {
+          const { scene, input } = sceneOf(m, { ...EXPLODES, supernovaMass: mass, matterSpeed, blast: clock })
+          scene.advance(1 / 60, input)
+          const { step, composite, supernova, dust } = scene.frame
+          return {
+            drawn: supernova.frame.reach,
+            swept: step.blastFront * step.focal / step.holeDepth / EXPLODED_SHORT,
+            revealed: step.revealRadius / EXPLODED_SHORT,
+            wave: composite.waveRadius / supernova.scale / EXPLODED_SHORT,
+            cleared: dust.swept
+          }
+        }
+        const one = read(0.4)
+        for (const name of ['swept', 'revealed', 'wave', 'cleared']) {
+          const gap = Math.abs(one[name] / one.drawn - 1)
+          if (!(gap <= farthest)) [farthest, told] = [gap, `${name}, ${mass} suns at ${clock} s`]
+        }
+        moved = Math.max(moved, Math.abs(read(0.05).swept / one.swept - 1))
+      }
+    }
+    t.below(`the farthest a reader's front stands off the drawn shell, as a share of it (${told})`, farthest, 1e-6)
+    t.below('how far Matter Speed moves the swept front, as a share of it', moved, 1e-9)
+    // With no star that explodes the front is the flash's own: Matter Speed of its light
+    const { scene, input } = sceneOf(m, { ...EXPLODES, supernova: 0, star: 0, matterSpeed: 0.4, blast: 0.5 })
+    scene.advance(1 / 60, input)
+    t.within('a flash with no star: its matter front over its light\'s, Matter Speed', scene.frame.composite.waveRadius / scene.frame.composite.lightRadius, 0.4, 1e-9)
+  })
+
+  // blastSweep, cut from the step's text, on matter at rest as the clock runs with the scene: a shell that slows must slow
+  // what it has swept, or that flies out ahead of the shell it was swept by. The matter moves freely by the far camera's
+  // clock between two sweeps, as stepSpace moves it where nothing pulls
+  law('What an exploding star\'s front sweeps up rides the drawn shell as it slows, and none is left behind: matter at rest round the star over eight seconds of the clock', t => {
+    const { STEP_SLOTS, STEP_VECTOR_COUNT, fieldStepVertexShaderSource } = m.field_step
+    const text = cutFunction(fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL), 'blastSweep').text
+    const run = readGlsl(text)
+    const { scene, input } = sceneOf(m, { ...EXPLODES, blast: 0 })
+    scene.advance(1 / 60, input)
+    // Matter from inside the star to past where the shell ends, scene units from the blast, all along one way
+    const matter = Array.from({ length: 60 }, (_, i) => ({ from: 0, at: 8 + 12 * i, kept: 0, began: 8 + 12 * i }))
+    const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
+    let ahead = 0
+    let behind = 0
+    let missed = 0
+    let front = 0
+    for (let frame = 1; frame <= 480; frame++) {
+      input.settings.blast = frame / 60
+      scene.advance(1 / 60, input)
+      const { step } = scene.frame
+      for (const key of ['blastPush', 'blastSpeed', 'blastFront', 'frameScale', 'gravityFarClock']) numbers[STEP_SLOTS[key]] = step[key]
+      const light = step.light * step.holeDepth / step.focal
+      const drawn = scene.frame.supernova.frame.reach * EXPLODED_SHORT * step.holeDepth / step.focal
+      front = drawn
+      for (const one of matter) {
+        const from = one.at
+        const at = from + one.kept / Math.sqrt(1 + (one.kept / light) ** 2) * step.frameScale
+        ;[one.at, one.kept] = run({ from, at, kept: one.kept, light },
+          'vec3 place = vec3(at, 0.0, 0.0); vec3 keeps = vec3(kept, 0.0, 0.0); blastSweep(vec3(from, 0.0, 0.0), place, keeps, vec3(0.0), light);',
+          ['place.x', 'keeps.x'], { u_step: numbers })
+        const swept = one.at !== one.began
+        if (swept) ahead = Math.max(ahead, one.at / drawn - 1)
+        if (swept && frame > 60) behind = Math.max(behind, 1 - one.at / drawn)
+        if (!swept && one.began < drawn * (1 - 1e-6)) missed++
+      }
+    }
+    t.above('how much farther out the shell is drawn after eight seconds than the innermost matter stood', front / matter[0].began, 10)
+    t.is('matter the shell has passed and not swept', missed, 0)
+    t.below('the farthest what it swept stands outside the drawn shell, as a share of it', ahead, 1e-3)
+    t.below('the farthest inside it, from the clock\'s first second on', behind, 1e-3)
+  })
+
+  // The echo's flare is drawn where the shell stood when a grain's light left it. The composite's own text (matterAgo), handed
+  // what the renderer sends, against the drawn shell sampled at the earlier clock: seen as it stands, on its way, as it came
+  // out (some 0.03 s of the clock) and while the shock was still in the star, for a small star's face and for a giant's
+  law('The echo\'s dust is struck where the exploding star\'s drawn shell stood when the grain\'s light left it, however late, back to where the star still stood whole', t => {
+    const run = readGlsl(cutFunction(m.webgl_shaders.compositeEchoFragmentShaderSource, 'matterAgo', ['late']).text)
+    const frame = m.supernova.createSupernovaFrame()
+    for (const [what, starRadiusGrowth] of [['a star of 0.03 of the short side', 0], ['a giant of 0.53', 0.5]]) {
+      let farthest = 0
+      for (const clock of [1, 3, 8, 14]) {
+        const { scene, input } = sceneOf(m, { ...EXPLODES, starRadiusGrowth, blast: clock })
+        scene.advance(1 / 60, input)
+        const { composite, supernova } = scene.frame
+        for (const late of [-0.5, 0, 0.1, 0.4 * clock, 0.9 * clock, clock - 0.1, clock - 0.04, clock - 0.01]) {
+          const [seen] = run({ late }, '', ['matterAgo(late)'], {
+            u_waveRadius: composite.waveRadius, u_matterRun: [composite.waveLeft, composite.waveSince, composite.wavePower, composite.waveStood]
+          })
+          m.supernova.sampleSupernova({ ...input.settings, blast: clock - late }, frame)
+          farthest = Math.max(farthest, Math.abs(seen / (frame.reach * supernova.scale * EXPLODED_SHORT) - 1))
+        }
+      }
+      t.below(`${what}: the farthest the front the flare is drawn by stands off the shell drawn that much earlier, as a share of it`, farthest, 1e-5)
+    }
   })
 }

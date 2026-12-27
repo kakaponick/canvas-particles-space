@@ -77,6 +77,7 @@ import {
   RECORDS_FROM, STRETCH_TEXELS,
   createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
 import { DISC_CROSSINGS, DISC_MAP_SIZE } from './disc_trace'
+import { LEAST_SINCE } from './blast'
 import { ECHO_NONE, ECHO_PAIR_FRAME, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, ECHO_TABLE_SHAPE, echoPairFrame, echoTableFragmentShaderSource, echoTableShape } from './blast_echo'
 import {
   ECHO_FRONT, ECHO_FRONT_ATTRIBUTES, ECHO_FRONT_QUADS, ECHO_FRONT_RECORDS, ECHO_FRONT_VARYINGS, ECHO_OUTRUN_MOST, ECHO_SHEET, ECHO_SHEET_ANGLES,
@@ -487,6 +488,12 @@ export interface CompositeSettings extends Record<CompositeCopy, number>, BeamLa
   lightSpeed: number
   echoPowerNow: number
   waveRadius: number
+  // Where the matter front left from, CSS pixels, the Blast Clock's seconds since, the power of them it has grown by, and
+  // where it stood till it left, CSS pixels
+  waveLeft: number
+  waveSince: number
+  wavePower: number
+  waveStood: number
   waveStrength: number
   waveWidth: number
   remnantGlow: number
@@ -3966,6 +3973,7 @@ export function createParticleRenderer (
       'reach', Math.max(settings.echoReach, 0.001))
     put2(gl, u.echoSwell, 'share', settings.echoSwell, 'least', Math.max(settings.echoSwellMin, 0.001))
     setUniform1f(gl, u.waveRadius, settings.waveRadius * ratio)
+    put4(gl, u.matterRun, 'left', settings.waveLeft * ratio, 'since', Math.max(settings.waveSince, LEAST_SINCE), 'power', settings.wavePower, 'stood', settings.waveStood * ratio)
     setUniform1f(gl, u.waveStrength, settings.waveStrength * ratio)
     setUniform1f(gl, u.waveWidth, Math.max(settings.waveWidth * ratio, 1))
     setUniform1f(gl, u.remnantGlow, settings.remnantGlow)

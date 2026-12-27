@@ -12,7 +12,6 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 | Piece | After | What it gives |
 |---|---|---|
 | 1.1 A pair's light and its matter agree | | Matter, shadows and rings of two holes stand where the rays put them |
-| 1.2 One blast, one unit of light, every torn star | | A blast sweeps where it is drawn; a star is as bright as it says |
 | 2.1 Bodies lie in two layers by their distance | 1.1 | A supernova, a neighbour's gas, the near Sun, a galaxy and a cluster in one frame |
 | 2.2 A neutron star is a row of the list | 2.1 | A neutron star beside a hole, and two of them |
 | 2.3 A planet is a row of the list | 2.2 | A mapped planet beside its star and lit by it |
@@ -28,7 +27,7 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 | 6.2 A pair's rays on a grid | 1.1, 6.1 | Two close shadows bend each other as in nature |
 | 6.3 The camera's own speed | 1.1 | What a camera in motion sees: aberration and its Doppler shift |
 
-1.1, 1.2 and 6.1 change different functions and run side by side; 4.1 runs beside all of 2. "The past's own program" is
+1.1 and 6.1 change different functions and run side by side; 4.1 runs beside all of 2. "The past's own program" is
 another task's: the newborn's past stepped by a program that draws nothing, on the branch `film-open`. 3.1 starts from it
 once it has landed.
 
@@ -88,26 +87,6 @@ A piece is one task for one agent in a worktree of its own.
   a pixel, face on and edge on, at Inspiral 0 and 30. On stills Triple's outline is whole at five moments, and a flight
   between the holes keeps the second one's ring. The step at the defaults and with a second hole costs what it did, within
   the card's scatter (`bench.mjs passes`).
-
-### 1.2 One blast, one unit of light, every torn star
-
-- **Now.**
-  - A blast sweeps the field at one radius and is drawn at another: `matterFront` (`blast.ts`) is the light's front times
-    Matter Speed, the shell `sampleSupernova`'s `reach` (`supernova.ts`), a power of the Blast Clock.
-  - The unit of light says 1 at 5800 K and is 1 at 4360: `donor_glsl.ts` and `supernova_glsl.ts` divide a black body's
-    light by 6.6e-5, so a neighbour of 5800 K is 1.45 times as bright as it says and a supernova's plateau 2.1 times.
-    `starShine` (`system_light.ts`) has it right.
-  - Of two stars torn in one frame the second goes and leaves nothing: `passTear` (`orbiters.ts`) keeps one `tornAt`.
-  - An orbiting star's frame is cut in 24 pieces at most (`MAX_STEPS`), where 60 Hz asks for 44 at Black Hole Size 1 and
-    87 at 0.5: below Size 1.8 an orbit is stepped coarser than its own law asks.
-- **Target.** One radius of the blast's matter for whatever reads `matterFront`. Decided: the drawn shell's, and Matter
-  Speed stays for a flash with no supernova. One function gives a black body's light over that of 5800 K, and every face
-  takes it. Each torn star leaves its debris, the second a frame later. A star's piece is as long as the error it may
-  make, as a star system's body's is (`system_motion.ts`).
-- **Done when.** Laws: the swept radius is the drawn one at five moments of the Blast Clock, for two masses; a face of
-  5800 K reads 1 in each shader's own text; two stars torn in one frame leave the debris of both; an orbit at Size 0.5
-  misses its place after a thousand frames by no more than an orbit at Size 8 does. `bench.mjs advance` with 128 stars at
-  both Sizes, before and after.
 
 ## 2. Every body is a row of the list
 

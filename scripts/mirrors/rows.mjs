@@ -2607,6 +2607,22 @@ export function mirrorRows (m) {
       tolerance: 0.005
     },
     {
+      name: 'matterAgo',
+      law: 'where the front of a blast\'s matter stood a while before the frame, which the flare on a grain of the echo\'s dust strikes by',
+      sides: [
+        glsl('composite with the blast echo', 'matterAgo', {
+          run: 'float stood = matterAgo(late);',
+          gives: ['stood'],
+          uniforms: ({ front, left, since, power, stood }) => ({ u_waveRadius: [front], u_matterRun: [left, since, power, stood] })
+        }),
+        ts('blast.ts', 'matterAgo', ({ late, front, left, since, power, stood }) => [m.blast.matterAgo({ matterFront: front, matterLeft: left, matterSince: since, matterPower: power, matterStood: stood }, late)])
+      ],
+      // A front of a flash alone, which goes evenly from the blast, and an exploding star's, which leaves the star's face
+      // and slows, as it stood at the frame, on the way, as it left and before; in shares of the reach
+      inputs: each({ late: [0, 0.3, 1.9, 2, 5], front: [0.12, 0.9], left: [0, 0.034], stood: [0, 0.03], since: [0.2, 2, 11], power: [1, 0.86, 0.4] }),
+      tolerance: 0.00001
+    },
+    {
       name: 'blackBodyLight',
       law: 'the light of a black body at a heat, in the screen\'s primaries made linear',
       // Its colour as the green's share of the red and the blue, and its brightness as the logarithm of the
@@ -2772,6 +2788,20 @@ export function mirrorRows (m) {
       ],
       inputs: neutronPlaces(),
       // As blackBodyLight, through a fourth root, a power and the shift: a card keeps them within 1e-5
+      tolerance: 0.00002
+    },
+    {
+      name: 'starLight',
+      law: 'the light of a black body beside one of 5800 K, whose brightness to the eye is 1: the unit a neighbour\'s, a supernova\'s and a star system\'s faces are counted in',
+      sides: [
+        glsl('neighbour star', 'starLight', { run: 'vec3 light = starLight(kelvin);', gives: ['light.r / light.g', 'light.b / light.g', 'log(light.g)'] }),
+        ts('black_body.ts', 'starLight', ({ kelvin }) => {
+          const light = m.black_body.starLight(kelvin, { source: '', r: 0, g: 0, b: 0 })
+          return [light.r / light.g, light.b / light.g, Math.log(light.g)]
+        })
+      ],
+      inputs: each({ kelvin: [2400, 3200, 5800, 9800, 30000, 2000000] }),
+      // As blackBodyLight, over the unit written out to four decimals of it
       tolerance: 0.00002
     },
     {

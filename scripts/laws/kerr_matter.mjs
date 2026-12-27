@@ -352,8 +352,10 @@ export default function kerrMatter ({ law }, m) {
       get r () { return Math.hypot(orbiters.x[0], orbiters.y[0], orbiters.z[0]) }
     }
   }
-  // The longest frame that keeps the stars' finest substep, 24 of 0.12 r_s / c
-  const LONGEST_FRAME = 2.88
+  // 60 Hz frames, r_s / c: the scene's at the defaults (Size 8), and round a hole of 1.8 and of 0.5
+  const FRAME = 0.65
+  const LONG_FRAME = 2.88
+  const LONGEST_FRAME = 10.39
 
   law('A circular orbit in the equator goes round in 2 pi / Omega by a far camera\'s clock, Omega = sqrt(G M) / (r^1.5 + a sqrt(G M)), going with the spin and against it, and keeps its radius', t => {
     for (const [spin, r] of [[0.9, 3], [-0.9, 5], [0.998, 1.5]]) {
@@ -362,16 +364,12 @@ export default function kerrMatter ({ law }, m) {
       const way = spin < 0 ? -1 : 1
       star.put(r, 0, 0, 0, way * circleSpeed(r, spin), 0)
       const period = 2 * Math.PI / orbitRate(r, spin)
-      // Fly 20 turns in substeps of 0.03 r_s / c, a fourth of the stars' finest, so the leapfrog's own error
-      // (second order: 3e-4 of a turn's angle in the finest at 3 r_s) is a sixteenth of that, and read the angle
-      // swept and the radius kept
-      const step = 0.03
       let swept = 0
       let before = 0
       let farthest = 0
-      const frames = Math.round(20 * period / step)
+      const frames = Math.round(20 * period / FRAME)
       for (let frame = 0; frame < frames; frame++) {
-        star.fly(step)
+        star.fly(FRAME)
         const [x, y] = star.at
         let angle = Math.atan2(y, x) * way
         angle += 2 * Math.PI * Math.round((before - angle) / (2 * Math.PI))
@@ -379,8 +377,8 @@ export default function kerrMatter ({ law }, m) {
         before = angle
         farthest = Math.max(farthest, Math.abs(star.r / r - 1))
       }
-      t.within(`spin ${spin} at ${r} r_s: turns flown in ${frames} substeps against Kerr's`, swept / (2 * Math.PI), frames * step / period, 1e-4)
-      t.below(`the most its radius strayed, share`, farthest, 1e-4)
+      t.within(`spin ${spin} at ${r} r_s: turns flown in ${frames} frames against Kerr's`, swept / (2 * Math.PI), frames * FRAME / period, 1e-7)
+      t.below(`the most its radius strayed, share`, farthest, 1e-6)
     }
   })
 
@@ -388,19 +386,14 @@ export default function kerrMatter ({ law }, m) {
     const r = 1.2
     const speed = circleSpeed(r, 0.9)
     const turn = 2 * Math.PI / orbitRate(r, 0.9)
-    // This near the ISCO the pull back to the circle is weak, and the leapfrog's error, a circle's speed off by (h
-    // omega)^2, swings the star many times that: 6.5% in substeps of 0.12 r_s / c, a sixteenth of it in substeps a
-    // fourth as long
-    for (const [step, most] of [[0.03, 0.01], [0.12, 0.08]]) {
-      const spun = createStar({ spin: 0.9 })
-      spun.put(r, 0, 0, 0, speed, 0)
-      let farthest = 0
-      for (let frame = 0; frame < Math.round(50 * turn / step); frame++) {
-        spun.fly(step)
-        farthest = Math.max(farthest, Math.abs(spun.r / r - 1))
-      }
-      t.below(`round the spinning hole, in substeps of ${step} r_s / c, the most its radius strayed, share`, farthest, most)
+    const spun = createStar({ spin: 0.9 })
+    spun.put(r, 0, 0, 0, speed, 0)
+    let farthest = 0
+    for (let frame = 0; frame < Math.round(50 * turn / FRAME); frame++) {
+      spun.fly(FRAME)
+      farthest = Math.max(farthest, Math.abs(spun.r / r - 1))
     }
+    t.below('round the spinning hole, the most its radius strayed, share', farthest, 1e-4)
     const still = createStar({ spin: 0 })
     still.put(r, 0, 0, 0, speed, 0)
     let nearest = Infinity
@@ -427,7 +420,6 @@ export default function kerrMatter ({ law }, m) {
       const [vx, vy, vz] = star.speed
       return Math.atan2(z * vx - x * vz, y * vz - z * vy)
     }
-    const period = 2 * Math.PI * Math.sqrt(a * a * a / GM)
     const turns = 12
     let nearest = Infinity
     let farthest = 0
@@ -435,7 +427,7 @@ export default function kerrMatter ({ law }, m) {
     const nodes = []
     let along = 0
     for (let frame = 0; nodes.length <= turns && frame < 1e7; frame++) {
-      star.fly(LONGEST_FRAME)
+      star.fly(LONG_FRAME)
       const [x, y, z] = star.at
       const [vx, vy, vz] = star.speed
       const next = x * vx + y * vy + z * vz
@@ -443,7 +435,7 @@ export default function kerrMatter ({ law }, m) {
       if (nodes.length > 0) {
         nearest = Math.min(nearest, star.r)
         farthest = Math.max(farthest, star.r)
-        if (nodes.length <= turns) flown += LONGEST_FRAME
+        if (nodes.length <= turns) flown += LONG_FRAME
       }
       along = next
     }
@@ -462,7 +454,7 @@ export default function kerrMatter ({ law }, m) {
     t.within('Lense-Thirring\'s alone a pass, which it is near', turned / turns, lense * pass, 0.06)
   })
 
-  law('A tilted, eccentric orbit round a hole spinning at 0.998 follows the geodesic followed directly, as a leapfrog of the second order', t => {
+  law('A tilted, eccentric orbit round a hole spinning at 0.998 follows the geodesic followed directly, round a hole of Size 0.5 as of 8', t => {
     // The reference: the geodesic in Boyer-Lindquist coordinates by Mino's time, units of M: r'' = R' / 2, z'' =
     // Theta_z' / 2 (z = cos theta), proper time tau' = Sigma; RK4 far finer than the stars', its error under 1e-9 here
     const spin = 0.998
@@ -488,43 +480,45 @@ export default function kerrMatter ({ law }, m) {
     }
     // State: r, z, phi, tau, dr / dlambda, dz / dlambda. Starts at r = 12 M on the x axis in the equator, moving along
     // r by w_r r^2 and across by -sin theta r w_theta (z falls as theta grows)
+    const step = (y, h) => {
+      const k1 = derivative(y)
+      const k2 = derivative(y.map((v, j) => v + k1[j] * h / 2))
+      const k3 = derivative(y.map((v, j) => v + k2[j] * h / 2))
+      const k4 = derivative(y.map((v, j) => v + k3[j] * h))
+      return y.map((v, j) => v + (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]) * h / 6)
+    }
     const directAt = tauEnd => {
       let y = [12, 0, 0, 0, 0, 12 * w0[2]]
       const h = 2e-3
-      for (let i = 0; i < 1e8; i++) {
-        const k1 = derivative(y)
-        const k2 = derivative(y.map((v, j) => v + k1[j] * h / 2))
-        const k3 = derivative(y.map((v, j) => v + k2[j] * h / 2))
-        const k4 = derivative(y.map((v, j) => v + k3[j] * h))
-        const next = y.map((v, j) => v + (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]) * h / 6)
-        if (next[3] >= tauEnd) {
-          // The last step cut where tau reaches the end, linearly: well within the law's tolerance
-          const share = (tauEnd - y[3]) / (next[3] - y[3])
-          y = y.map((v, j) => v + (next[j] - v) * share)
-          break
-        }
+      let next = step(y, h)
+      while (next[3] < tauEnd) {
         y = next
+        next = step(y, h)
       }
+      // The last step as long as brings tau to the end, by Newton's rounds
+      let last = 0
+      for (let round = 0; round < 6; round++) {
+        next = step(y, last)
+        last += (tauEnd - next[3]) / derivative(next)[3]
+      }
+      y = step(y, last)
       const [r, z, phi] = y
       const sin = Math.sqrt(1 - z * z)
       return [0.5 * r * sin * Math.cos(phi), 0.5 * r * sin * Math.sin(phi), 0.5 * r * z]
     }
-    // The star by its own clock (Far Clock 0) in substeps of `step` r_s / c, for three turns of a 6 r_s circle, against
-    // the geodesic at the same proper time (twice it in units of M)
+    // The star by its own clock (Far Clock 0), for three turns of a 6 r_s circle, against the geodesic at the same proper
+    // time (twice it in units of M)
     const tauEnd = 3 * 2 * Math.PI * Math.pow(6, 1.5) / Math.sqrt(GM)
-    const apart = step => {
+    for (const frame of [FRAME, LONGEST_FRAME]) {
       const star = createStar({ spin })
       star.put(...start, ...w0)
-      const frames = Math.round(tauEnd / step)
-      for (let frame = 0; frame < frames; frame++) star.fly(step)
-      const there = directAt(2 * frames * step)
+      const frames = Math.round(tauEnd / frame)
+      for (let f = 0; f < frames; f++) star.fly(frame)
+      const there = directAt(2 * frames * frame)
       const at = star.at
-      return Math.hypot(at[0] - there[0], at[1] - there[1], at[2] - there[2]) / Math.hypot(...there)
+      t.below(`where the star stands after three turns in frames of ${frame} r_s / c, off the geodesic, share of its distance`,
+        Math.hypot(at[0] - there[0], at[1] - there[1], at[2] - there[2]) / Math.hypot(...there), 1e-6)
     }
-    const coarse = apart(0.12)
-    const fine = apart(0.06)
-    t.below('where the star stands after three turns in the stars\' finest substeps, 0.12 r_s / c, off the geodesic, share of its distance', coarse, 3e-3)
-    t.within('the same halved in its substeps, a fourth as far: the second order', coarse / fine, 4, 0.1)
     // Sigma / r^2 = 1 in the equator, where it starts
     const clocks = new Float64Array(2)
     kerrClock(...start, 0, 0, 1, spin, held, clocks)

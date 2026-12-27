@@ -109,7 +109,7 @@ export default function system ({ law }, m) {
     ['a pair that turns', { farClock: 1, second: { mass: 0.5, gap: 9, rate: Math.sqrt(GM * 1.5 / 9 ** 3) } }],
     ['a pair that turns, both spinning', { farClock: 1, spin: [0, 0, -0.7], second: { mass: 0.5, gap: 9, rate: Math.sqrt(GM * 1.5 / 9 ** 3), spin: [0, 0.5, 0] } }],
     ['a pair at Gravity 2', { farClock: 1, second: { mass: 0.5, gap: 9 }, knobs: { gravity: 2 } }],
-    // and beside bodies that pull both, round each kind of centre: the leapfrog's kick, the pair's metric and the whirl
+    // and beside bodies that pull both, round each kind of centre: the pulls added, the pair's metric and a spinning pair's
     ['a lone hole and two bodies', { farClock: 1, others: true }], ['Spin 0.9 and two bodies', { farClock: 1, spin: [0, 0.4, -0.8], others: true }],
     ['a pair that turns and two bodies', { farClock: 1, second: { mass: 0.5, gap: 9, rate: Math.sqrt(GM * 1.5 / 9 ** 3) }, others: true }],
     ['a pair that turns and spins and two bodies', { farClock: 1, spin: [0, 0, -0.7], second: { mass: 0.5, gap: 9, rate: Math.sqrt(GM * 1.5 / 9 ** 3) }, others: true }]

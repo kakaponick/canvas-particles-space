@@ -66,7 +66,10 @@ export const SHOW_ROWS = {
   // front and echo fade while they spread: the front's strength at the blast and its fade a device pixel out, the
   // echo's, and the matter front's flare on the dust at the blast and the device pixels over which its push is spent
   echoLight: ['front', 'frontFade', 'echo', 'echoFade'],
-  echoShock: ['full', 'reach']
+  echoShock: ['full', 'reach'],
+  // How the matter front came where it stands (matterAgo of blast.ts): the device pixels it left from, the clock's
+  // seconds since, the power of them it has grown by, the device pixels it stood at till it left
+  matterRun: ['left', 'since', 'power', 'stood']
 } as const satisfies UniformRows
 
 // The settings the show reads as they are, by the store's keys (COMPOSITE_SENT and TITLE_SENT of
@@ -156,6 +159,13 @@ export const DUST_GLSL = `  // Soft clouds with curled edges. The noise is read 
     float edge = mix(0.2, 0.62, min(u_dustThreshold, 0.99));
     float cloud = smoothstep(edge, edge + u_dustCloud_edge, n);
     return cloud * (1.0 - u_dustCloud_contrast + u_dustCloud_contrast * cloud) * (1.0 - u_dustCloud_grain + u_dustCloud_grain * valueNoise(p * u_dustCloud_grainSize));
+  }
+
+  // Where the matter front stood "late" seconds of the clock before the frame's, device pixels from the blast: matterAgo
+  // of blast.ts, its twin
+  float matterAgo (float late) {
+    float gone = 1.0 - late / u_matterRun_since;
+    return gone > 0.0 ? u_matterRun_left + (u_waveRadius - u_matterRun_left) * pow(gone, u_matterRun_power) : u_matterRun_stood;
   }
 
   // The share of the dust sourceDist from the blast the matter front has left: all of it ahead of the front, behind it
@@ -306,9 +316,9 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
     // it lit: on the lensed sky at its distance from the blast, or, in the variant that draws the echo (BLAST_ECHO), at
     // the grain of the sheet the pixel's ray meets (echoGrain round one hole, echoPairGrain round two, blast_echo.ts),
     // its distance from the blast and tau, its light's delay against the blast's own, which holds that distance. The
-    // light front is seen at the grain while its radius is tau, and the matter front, striking the grain once it has
-    // run the grain's distance, while its radius is that distance plus its share of the rest of the delay; the light
-    // reaching the grain is the blast's as far out as it stands, however late the camera sees it
+    // light front is seen at the grain while its radius is tau, and the matter front there where it stood when the grain's
+    // light left, the rest of the delay ago (matterAgo), so it strikes the grain once it had run the grain's distance
+    // then; the light reaching the grain is the blast's as far out as it stands, however late the camera sees it
     float lightDist = sourceDist;
     float matterDist = sourceDist;
     float grainDist = sourceDist;
@@ -369,7 +379,7 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
       grainSeen = grain.y >= 0.0;
       grainDist = grain.y * u_echo_unit;
       lightDist = grain.z * u_echo_unit;
-      matterDist = (grain.y + (u_lightRadius > 0.0 ? u_waveRadius / u_lightRadius : 0.0) * (grain.z - grain.y)) * u_echo_unit;
+      matterDist = grainDist + u_waveRadius - (u_lightSpeed > 0.0 ? matterAgo((lightDist - grainDist) / u_lightSpeed) : u_waveRadius);
       dustLit = u_lightSpeed > 0.0 ? (u_lightRadius - lightDist) / u_lightSpeed : -1.0;
       // While the camera moves with the growth, the dust carried with it was lit nearer the blast (farther while space
       // shrinks), where its comoving line stood when the blast's light passed it (echoLit), the scene's run since then

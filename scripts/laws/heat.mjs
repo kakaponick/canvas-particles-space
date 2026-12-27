@@ -305,4 +305,33 @@ export default function heat ({ law }, m) {
       }
     }
   })
+
+  // One unit for every face that counts a black body's light: a body of 5800 K is 1 to the eye. What a face then makes of
+  // the light's ratio is its own exposure: a neighbour's the fourth root, a supernova's the root, a system's star all of
+  // it. Each is cut from its own shader; a system's star is read where its surface is as hot as its light says, at a cosine
+  // of 2/3 from the zenith, with no detail and no shift
+  law('A face of 5800 K reads 1 in every shader that counts a black body\'s light against one, a neighbour\'s, a supernova\'s and a system star\'s, and at another heat its own exposure of Planck\'s ratio', t => {
+    const { starShine } = m.system_light
+    const into = { source: '', r: 0, g: 0, b: 0 }
+    const hot = source => {
+      const run = readGlsl(cutFunction(source, 'hotLight', ['kelvin']).text)
+      return kelvin => luma(run({ kelvin }, 'vec3 light = hotLight(kelvin);', ['light.r', 'light.g', 'light.b']))
+    }
+    const face = readGlsl(cutFunction(m.system_shaders.systemBodyFragmentShaderSource, 'starFace').text)
+    const faces = [
+      ['a neighbour\'s (donor_glsl.ts)', hot(m.donor_glsl.donorFragment), 0.25],
+      ['a supernova\'s (supernova_glsl.ts)', hot(m.supernova_glsl.supernovaMarchFragment), 0.5],
+      ['a system star\'s (system_shaders.ts)', kelvin => luma(face({ up: 2 / 3 }, 'vec3 light = starFace(vec3(0.0, 0.0, 1.0), up, 0.01, 0.0);', ['light.r', 'light.g', 'light.b'],
+        { u_bodyGround: [1, 1, 1, kelvin], u_bodyLook: [0, 0, 4, 0] })), 1],
+      ['what a system\'s worlds are lit by (starShine, system_light.ts)', kelvin => starShine(kelvin, into), 1]
+    ]
+    const white = luma(planckLight(5800))
+    for (const [name, light, power] of faces) {
+      t.near(`${name}, at 5800 K`, light(5800), 1, 1e-4)
+      // (each of the two lights is within 2.5% of Planck's, their ratio within twice that, and its root within that share)
+      for (const kelvin of [3200, 12000]) {
+        t.within(`${name}, at ${kelvin} K, over Planck's ratio there to the power ${power}`, light(kelvin) / (luma(planckLight(kelvin)) / white) ** power, 1, 0.05 * power)
+      }
+    }
+  })
 }

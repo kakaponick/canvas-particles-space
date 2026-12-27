@@ -3,6 +3,7 @@
 // - SPACE_BLAST_GLSL, a block of stepSpace's text (step_space.ts), calls blastSweep
 // - the step's numbers s_blastPush, s_blastSpeed, s_blastFront (blastStepNumbers in scene.ts's advance) are 0 while no
 //   front pushes: the block then costs a comparison a particle
+import { SWEPT_FASTEST } from './blast'
 
 export const BLAST_GLSL = `  // Where the blast happened in the scene: at the hole's depth, where the camera at rest shows the hole
   vec3 blastAt (vec2 vanish, float worldPerPixel, float pivot) {
@@ -37,25 +38,42 @@ export const BLAST_GLSL = `  // Where the blast happened in the scene: at the ho
     return u;
   }
 
-  // The front's push on what it overtook this frame, moved "from" to "at", keeping "kept", the front round "centre",
+  // The front's hold on what it meets this frame, moved "from" to "at", keeping "kept", the front round "centre",
   // "light" light's speed (scene units a 60 Hz frame). The front is a sphere whose radius grows at s_blastSpeed of
-  // light's by the far camera's clock, to s_blastFront at the frame's end. What was outside it at the frame's start and
-  // inside at its end has its speed out from the blast raised to s_blastPush of light's by the far camera's clock if it
-  // was slower, its speed across kept, as a shock keeps the speed along its face. Both move evenly through the frame,
-  // so the front met it at the share of the frame its gap closed in; for the rest of the frame the new speed carries it
-  // on by the difference
+  // light's by the far camera's clock, to s_blastFront at the frame's end.
+  // - What was outside it at the frame's start and inside at its end has its speed out from the blast raised to
+  //   s_blastPush of light's by the far camera's clock if it was slower, its speed across kept, as a shock keeps the speed
+  //   along its face. Both move evenly through the frame, so the front met it at the share of the frame its gap closed in;
+  //   for the rest of the frame the new speed carries it on by the difference.
+  // - What was within it, or on it (RIDES of light's way in the frame, a float's rounding of a place at the hole's depth),
+  //   and would run out through it ends the frame on it, no faster out than the front itself: an exploding star's shell
+  //   slows as it gathers gas, and what it gathered slows with it.
+  // A simplification of the second, yes of 27.12.2026 by the operator's standing word of 09.12.2026: matter without a
+  // pressure is held by the front's place alone. Left out: the gas's own flow behind the shock, which leaves what is swept
+  // in a layer a twelfth of the radius deep, moving at three quarters of the shock's speed and less inward (Sedov's), where
+  // here all of it rides the shock's face. Stops holding: nowhere in the knobs' ranges does it move the front, and an old
+  // remnant's shell is drawn as deep as nature's only by its own passes. Nature's law would cost: a gas's equations for the
+  // field, which its particles do not carry
+  const float RIDES = 0.001;
   void blastSweep (vec3 from, inout vec3 at, inout vec3 kept, vec3 centre, float light) {
     float end = s_blastFront;
     float start = end - s_blastSpeed * light * s_frameScale;
     float before = length(from - centre);
     vec3 outward = at - centre;
     float after = length(outward);
-    if (before <= start || after > end || after <= 0.0 || light <= 0.0) return;
+    if (after <= 0.0 || light <= 0.0) return;
+    bool within = before <= start + RIDES * light * s_frameScale;
+    if (within == (after <= end)) return;
     vec3 way = outward / after;
     float along = dot(kept, way) / light;
     vec3 across = kept - along * light * way;
     float acrossSq = dot(across, across) / (light * light);
-    float pushed = sweptSpeed(s_blastPush, acrossSq);
+    float pushed = sweptSpeed(within ? min(s_blastSpeed, ${SWEPT_FASTEST}) : s_blastPush, acrossSq);
+    if (within) {
+      at = centre + way * end;
+      kept = across + min(along, pushed) * light * way;
+      return;
+    }
     if (pushed <= along) return;
     float met = (before - start) / max(before - start + end - after, 0.000001);
     float pace = mix(1.0, inversesqrt(1.0 + dot(kept, kept) / (light * light)), s_gravityFarClock);

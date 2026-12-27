@@ -94,8 +94,9 @@ echo.
   sets the cross.
 - Of the flat sheet's dust keys the shell takes only `dustScale`, `dustThreshold`, `dustEdge`, `dustWarp`,
   `dustContrast`, `dustRoughness` and `dustSweep`; of the echo's, all but `echoHoldThin` and `echoHoldThick`.
-- `lightCrossTime` alone paces the fronts and the echo (the matter front runs at `matterSpeed` of the light front;
-  `lightReach` sets no speed). The exploding star has its own pace, `supernovaPace` and `supernovaRush`.
+- `lightCrossTime` alone paces a flash's fronts and the echo (the matter front runs at `matterSpeed` of the light front;
+  `lightReach` sets no speed). With `supernova` on the matter front is its drawn shell, `supernovaSize` and
+  `supernovaGrowth`, and `matterSpeed` is not read; the star's days run by `supernovaPace` and `supernovaRush`.
 - `matterPush` 1, the default and nature's: the matter front carries the field it overtakes out with it, so the
   field inside empties into a shell riding the front and the hole pulls back what it holds; at 0 the front passes
   through the field. With `blastBirth` on the shell is what shows first. It rides the front at the clock's pace, a

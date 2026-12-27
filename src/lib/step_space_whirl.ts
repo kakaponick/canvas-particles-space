@@ -24,7 +24,6 @@
 // - twice the room: 0.045, 0.025 and 0.058; 0.031, 0.025 and 0.040; 14 to 16
 // - the geometric mean of room and distance: 0.045, 0.018 and 0.051; 0.022, 0.027 and 0.098; 13 to 15
 // - the distance: 0.046, 0.068 and 0.43, past the law's quarter
-// The stars' whirled pieces take the same (whirlStar in orbiters.ts).
 export const SPACE_WHIRL_GLSL = `      // A whirled piece: where both holes of a spinning pair pull, the body rides space's own velocity where
       // the piece opens, turning at the turn of space there, half before its move and half after it, and moves between
       // at its own velocity, w less what space's velocity there differs from the ride's by. The pull the closing kick

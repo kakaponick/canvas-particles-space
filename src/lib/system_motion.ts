@@ -46,6 +46,7 @@ import {
   PAIR_FALLS, PAIR_FLOORS, PAIR_JERKS, PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, pairMotion
 } from './pair_metric'
 import { DEGREE, LEAST_BODY, LEAST_CLIMB, PAIR_FLOOR, PHOTON_SPHERE, SHADOW_RADII, holeWell, horizonRadius } from './units'
+import { PRINCE_ERRORS, PRINCE_STAGES, PRINCE_TIMES, PRINCE_WEIGHTS, princeNext } from './quadrature'
 import { tiltPlane } from './companion'
 import { SYSTEM_MOST, readStarSystem, sameOrbits, type SystemBody } from './star_system'
 import type { SimulationSettings } from './simulation_presets'
@@ -876,25 +877,9 @@ export function createStarDraw (system: StarSystem): StarDraw & { grown: number,
 
 // ---- The steps (Dormand and Prince 1980, the fifth order's own step with the fourth's for its error) ----
 
-const STAGES = 7
-const slopes = new Float64Array(STAGES * SIZE)
+const slopes = new Float64Array(PRINCE_STAGES * SIZE)
 const now = new Float64Array(SIZE)
 const tried = new Float64Array(SIZE)
-const TIMES = [0, 1 / 5, 3 / 10, 4 / 5, 8 / 9, 1, 1]
-const WEIGHTS = [
-  [],
-  [1 / 5],
-  [3 / 40, 9 / 40],
-  [44 / 45, -56 / 15, 32 / 9],
-  [19372 / 6561, -25360 / 2187, 64448 / 6561, -212 / 729],
-  [9017 / 3168, -355 / 33, 46732 / 5247, 49 / 176, -5103 / 18656],
-  [35 / 384, 0, 500 / 1113, 125 / 192, -2187 / 6784, 11 / 84]
-]
-const ERRORS = [71 / 57600, 0, -71 / 16695, 71 / 1920, -17253 / 339200, 22 / 525, -1 / 40]
-// A step is lengthened and shortened by its error to the power -1/5, a little short of what that allows, within these
-const STEP_SHORT = 0.9
-const STEP_LEAST = 0.2
-const STEP_LONGEST = 5
 // The first step tried, as a share of the time the most strained body falls to its nearest in
 const STEP_FIRST = 0.02
 
@@ -908,7 +893,7 @@ function errorOf (system: StarSystem, step: number) {
     const speedScale = Math.max(Math.sqrt(strain[i] * nearest[i]), 1e-9) * STEP_ERROR
     for (let c = 0; c < 6; c++) {
       let error = 0
-      for (let s = 0; s < STAGES; s++) error += ERRORS[s] * slopes[s * SIZE + o + c]
+      for (let s = 0; s < PRINCE_STAGES; s++) error += PRINCE_ERRORS[s] * slopes[s * SIZE + o + c]
       worst = Math.max(worst, Math.abs(error * step) / (c < 3 ? placeScale : speedScale))
     }
   }
@@ -1395,17 +1380,17 @@ export function stepStarSystem (
       const last = system.step >= Math.abs(left)
       const step = last ? left : way * system.step
       const to = last ? 1 : from + step / whole
-      for (let s = 1; s < STAGES; s++) {
-        const weights = WEIGHTS[s]
+      for (let s = 1; s < PRINCE_STAGES; s++) {
+        const weights = PRINCE_WEIGHTS[s]
         for (let n = 6 * first; n < 6 * system.count; n++) {
           let slope = 0
           for (let w = 0; w < weights.length; w++) slope += weights[w] * slopes[w * SIZE + n]
           tried[n] = now[n] + slope * step
         }
-        rates(system, from + (to - from) * TIMES[s], tried, tuning, slopes, s * SIZE)
+        rates(system, from + (to - from) * PRINCE_TIMES[s], tried, tuning, slopes, s * SIZE)
       }
       const error = errorOf(system, step)
-      const next = error > 0 ? Math.min(Math.max(STEP_SHORT * Math.pow(error, -0.2), STEP_LEAST), STEP_LONGEST) : STEP_LONGEST
+      const next = princeNext(error)
       if (error > 1) {
         system.step = Math.abs(step) * Math.min(next, 1)
         continue
@@ -1416,7 +1401,7 @@ export function stepStarSystem (
         const began = now[n]
         now[n] = tried[n]
         tried[n] = began
-        slopes[n] = slopes[(STAGES - 1) * SIZE + n]
+        slopes[n] = slopes[(PRINCE_STAGES - 1) * SIZE + n]
       }
       fresh = true
       system.clock += step

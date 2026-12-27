@@ -37,7 +37,7 @@
 // Lengths are in the main hole's Schwarzschild radii before it grew, times in r_s / c, speeds in light's, G M a half of
 // the mass in the hole's, as system_motion.ts's. The camera's frame is its right, its down and ahead of it. Nothing is
 // allocated in a frame.
-import { lightLuma, blackBodyLight } from './black_body'
+import { lightLuma, starLight } from './black_body'
 import { tiltPlane } from './companion'
 import { kerrLapse } from './kerr_orbit'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
@@ -53,8 +53,6 @@ import type { StepSettings } from './particle_simulation'
 export const SYSTEM_IMAGES = 2
 /** The spots of a star, four numbers each: the way to its middle on the star and its radius, radians. */
 export const SYSTEM_SPOTS = 8
-// The heat a star's brightness is counted by: one so hot shines as bright as the screen's white
-export const STAR_WHITE = 5800
 // How fast a body turns about its own axis, a share of the rate it would fly apart at: the Earth's 0.06, between the
 // Sun's 0.004 and Jupiter's 0.3
 const TURN_SHARE = 0.06
@@ -571,15 +569,13 @@ export function lightGuess (x: number, y: number, z: number, hx: number, hy: num
 
 // ---- The light a body sends and is given ----
 
-/** The brightness to the eye of a black body at STAR_WHITE, which every star's is counted by. */
-export const WHITE_SHINE = lightLuma(blackBodyLight(STAR_WHITE, createSceneColor()))
-/** How bright a black body at `kelvin` is to the eye beside one at STAR_WHITE, its colour, at a brightness of 1, left in `into`. */
+/** How bright a black body at `kelvin` is to the eye beside one at STAR_WHITE (starLight), its colour, at a brightness of 1, left in `into`. */
 export function starShine (kelvin: number, into: SceneColor) {
-  const bright = lightLuma(blackBodyLight(kelvin, into))
+  const bright = lightLuma(starLight(kelvin, into))
   into.r /= bright
   into.g /= bright
   into.b /= bright
-  return bright / WHITE_SHINE
+  return bright
 }
 
 /**

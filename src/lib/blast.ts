@@ -1,14 +1,15 @@
 // A supernova at the black hole's place, from one number: the Blast Clock (`blast`), seconds since the star exploded.
 // - Light front: at the world's c, Light Crossing times as slow (1 the real thing), lighting dust as it passes.
-// - Matter front: at Matter Speed of light's, bending what lies under it and, with Births Field on, leaving the
-//   particle field behind it; its push is spent at the blast's reach (Front Reach). It sweeps the field it overtakes
-//   out from the blast at Matter Push of its own speed (blastSweep in step_blast.ts), as a young remnant's swept shell
-//   does.
+// - Matter front: at Matter Speed of light's, or, while an exploding star is drawn (Exploding Star), where that star's own
+//   forward shock is (matterRun), bending what lies under it and, with Births Field on, leaving the particle field behind it;
+//   its push is spent at the blast's reach (Front Reach). It sweeps the field it overtakes out from the blast at Matter Push
+//   of its own speed and holds what it swept as it slows (blastSweep in step_blast.ts), as a young remnant's swept shell does.
 // - The core's light reddens away.
 // - No time kept here: one clock, settings and frame size give one frame, so a film tracks the clock, Settings scrubs
 //   it and a seek needs nothing kept.
 import type { SimulationSettings } from './simulation_presets'
-import { REFERENCE_FPS, lightAcross } from './units'
+import { createSupernovaRun, supernovaRun, type SupernovaRun } from './supernova'
+import { LIGHT_SPEED, REFERENCE_FPS, lightAcross } from './units'
 
 // Fronts are shares of the blast's reach (blastReach)
 export interface BlastFrame {
@@ -23,9 +24,12 @@ export interface BlastFrame {
   lightPower: number
   echoPower: number
   matterFront: number
-  // Matter front's speed in light's, by the far camera's clock at one Blast Clock second a second; 0 unless it is out
-  // and short of its reach
-  frontSpeed: number
+  // How it came there, which says where it stood a while ago (matterAgo): where it left from, the clock's seconds since, the
+  // power of them it has grown by, and where it stood till it left
+  matterLeft: number
+  matterSince: number
+  matterPower: number
+  matterStood: number
   // Refraction at the matter front, 0..1
   waveStrength: number
   // Brightness of the dust where the matter front strikes it
@@ -52,7 +56,10 @@ export function createBlastFrame (): BlastFrame {
     lightPower: 0,
     echoPower: 0,
     matterFront: 0,
-    frontSpeed: 0,
+    matterLeft: 0,
+    matterSince: 0,
+    matterPower: 1,
+    matterStood: 0,
     waveStrength: 0,
     dustShock: 0,
     reveal: 1,
@@ -74,6 +81,31 @@ export const SWEPT_FASTEST = 0.99
 const progress = (t: number, start: number, duration: number) => Math.min(Math.max((t - start) / Math.max(duration, 0.0001), 0), 1)
 const lit = (value: number) => value < FADED ? 0 : value
 
+// Seconds: a front that left no longer ago stands where it left (matterAgo)
+export const LEAST_SINCE = 1e-4
+// The run of an exploding star's shell, as matterRun last read it
+const shell: SupernovaRun = createSupernovaRun()
+
+/**
+ * How far the front of the blast's matter has run by `clock` seconds of the Blast Clock, in seconds of the world's light at
+ * the blast's distance: Matter Speed of the light front's run; while an exploding star is drawn its forward shock as it is
+ * drawn (supernovaRun of supernova.ts), whose speed is the view's, so Matter Speed is not asked. Allocates nothing.
+ */
+export function matterRun (state: SimulationSettings, clock: number) {
+  if (clock <= 0) return 0
+  if (state.supernova > 0) return supernovaRun(state, clock, shell).reach / LIGHT_SPEED
+  return clock * state.matterSpeed / state.lightCrossTime
+}
+
+/**
+ * Where the matter front stood `late` seconds of the clock before this frame's, a share of the reach: what light that left a
+ * place so much later than the blast's own shows of it there. The composite's twin of the same name is composite_show.ts's.
+ */
+export function matterAgo (blast: Readonly<Pick<BlastFrame, 'matterFront' | 'matterLeft' | 'matterSince' | 'matterPower' | 'matterStood'>>, late: number) {
+  const gone = 1 - late / Math.max(blast.matterSince, LEAST_SINCE)
+  return gone > 0 ? blast.matterLeft + (blast.matterFront - blast.matterLeft) * Math.pow(gone, blast.matterPower) : blast.matterStood
+}
+
 // `crossing`: blastCrossing's seconds
 export function sampleBlast (state: SimulationSettings, crossing: number, frame: BlastFrame) {
   const since = state.blast
@@ -90,9 +122,13 @@ export function sampleBlast (state: SimulationSettings, crossing: number, frame:
   frame.lightFront = exploded ? since / (state.lightCrossTime * crossing) : 0
   frame.lightPower = exploded ? lit(state.lightPower * Math.exp(-since / state.lightPowerDecay)) : 0
   frame.echoPower = exploded ? lit(state.echoPower * Math.exp(-since / state.echoPowerDecay)) : 0
-  frame.matterFront = frame.lightFront * state.matterSpeed
+  const starred = exploded && state.supernova > 0
+  frame.matterFront = matterRun(state, since) / crossing
+  frame.matterLeft = starred ? shell.from / LIGHT_SPEED / crossing : 0
+  frame.matterSince = starred ? shell.since : Math.max(since, 0)
+  frame.matterPower = starred ? state.supernovaGrowth : 1
+  frame.matterStood = starred ? shell.face / LIGHT_SPEED / crossing : 0
   frame.waveStrength = exploded ? Math.max(1 - frame.matterFront, 0) : 0
-  frame.frontSpeed = exploded && frame.matterFront < 1 ? state.matterSpeed / state.lightCrossTime : 0
   frame.dustShock = state.dustShock * frame.waveStrength
   frame.reveal = state.blastBirth >= 0.5 ? Math.min(frame.matterFront, 1) : 1
   frame.speedBoost = exploded ? 1 + state.burstPeak * Math.pow(Math.max(1 - frame.matterFront, 0), state.burstCurve) : 1
@@ -119,9 +155,9 @@ export interface BlastSwept {
 }
 
 // Lays for the step, each frame (advance's stage laySwirl in scene.ts), the reveal sphere of a field the blast bears
-// and the matter front's sweep. `own` keeps the Blast Clock of the step before. Allocates nothing
+// and the matter front's sweep. `own` keeps how far the front had run at the step before. Allocates nothing
 export function layBlastSweep (
-  settings: BlastSwept, own: { blastClock: number }, blast: BlastFrame, hole: { x: number, y: number }, spawn: { radius: number },
+  settings: BlastSwept, own: { matterRun: number }, blast: BlastFrame, hole: { x: number, y: number }, spawn: { radius: number },
   state: SimulationSettings, explosionReach: number, pivot: number, frameScale: number
 ) {
   // Births Field: the sphere round the blast grows on past the screen's edge until it holds the whole field
@@ -135,16 +171,18 @@ export function layBlastSweep (
   }
   settings.revealX = hole.x
   settings.revealY = hole.y
-  // Sweep (blastSweep in step_blast.ts): the front in scene units at the hole's depth; its speed at this step's pace,
-  // Blast Clock seconds per second of the step: a film's slow motion slows it, a step with none before takes 1, a clock
-  // run back sweeps nothing
+  // Sweep (blastSweep in step_blast.ts): the front in scene units at the hole's depth, and its speed in light's over this step,
+  // from where the last step left it, so two steps' sweeps meet whatever moves it: the clock at any pace, a shell that slows,
+  // its size on a film's track. A step with none before starts it a step of the clock back; a clock run back sweeps
+  // nothing, nor does a front past its reach
   {
-    const before = own.blastClock
-    const pace = frameScale > 0 && Number.isFinite(before) ? Math.max((state.blast - before) * REFERENCE_FPS / frameScale, 0) : 1
-    settings.blastSpeed = blast.frontSpeed * pace
+    const seconds = frameScale / REFERENCE_FPS
+    const now = matterRun(state, state.blast)
+    const before = Number.isFinite(own.matterRun) ? own.matterRun : matterRun(state, state.blast - seconds)
+    settings.blastSpeed = seconds > 0 && blast.matterFront < 1 ? Math.max(now - before, 0) / seconds : 0
     settings.blastPush = Math.min(state.matterPush * settings.blastSpeed, SWEPT_FASTEST)
     settings.blastFront = explosionReach * blast.matterFront * pivot / settings.focal
-    if (frameScale > 0) own.blastClock = state.blast
+    if (frameScale > 0) own.matterRun = now
   }
 }
 
@@ -193,6 +231,10 @@ export interface BlastWavesLaid {
   dustDriftX: number
   dustDriftY: number
   waveRadius: number
+  waveLeft: number
+  waveSince: number
+  wavePower: number
+  waveStood: number
   waveStrength: number
   waveWidth: number
   remnantGlow: number
@@ -211,6 +253,10 @@ export function layBlastWaves (
   composite.dustDriftX = -Math.cos(driftAngle)
   composite.dustDriftY = Math.sin(driftAngle)
   composite.waveRadius = blast.matterFront * explosionReach * frontScale
+  composite.waveLeft = blast.matterLeft * explosionReach * frontScale
+  composite.waveSince = blast.matterSince
+  composite.wavePower = blast.matterPower
+  composite.waveStood = blast.matterStood * explosionReach * frontScale
   composite.waveStrength = blast.waveStrength * state.waveRefraction
   composite.waveWidth = state.waveWidth * shortSide
   composite.remnantGlow = blast.remnantGlow

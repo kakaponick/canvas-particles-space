@@ -20,7 +20,7 @@
 // simulation of a gas in three dimensions, seconds of the card a frame.
 //
 // Lengths are in the forward shock's own radius, 1, unless a name says otherwise. Its radius on the picture is the
-// view's (supernovaReach): nature's grows a millionfold between the breakout and the old remnant, so the picture's
+// view's (supernovaRun), and the blast's matter is where it is drawn: nature's grows a millionfold between the breakout and the old remnant, so the picture's
 // scale draws back as it grows, every length at one moment in one proportion.
 
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
@@ -28,9 +28,10 @@ import type { SimulationSettings } from './simulation_presets'
 
 // Days in a year
 const YEAR = 365.25
-// The speed of the edge of uniform ejecta in the solution's own unit, sqrt(10 / 3), and how far ahead of it the
-// forward shock starts (Truelove and McKee 1999, n = 0)
+// The speed of the edge of uniform ejecta in the solution's own unit, sqrt(10 / 3), and the forward shock's as it starts,
+// 1.10 times that (Truelove and McKee 1999, n = 0)
 export const EDGE_SPEED = Math.sqrt(10 / 3)
+const FORWARD_SPEED = 2.01
 // The share of the sky's bend that a hole's lens gives what lies "behind" it, seen from "away" before it: a ray turned at
 // the lens has only that far to stray, so an Einstein ring's square goes as the share (theta^2 = 2 r_s d / (D (D + d)))
 //
@@ -59,6 +60,8 @@ const FLASH_DAYS = 1.6
 
 // The share of the edge's speed the fireball is opaque to at first
 const OPAQUE_TO = 0.97
+// The shock's radius as the blast leaves the star, in the star's: what is opaque of the ejecta behind it fills the star's face
+const LEAVES = FORWARD_SPEED / EDGE_SPEED / OPAQUE_TO
 
 // The nature a blast is worked out from, by the store's keys
 export type SupernovaSettings = Pick<SimulationSettings, 'blast' | 'star' | 'supernova' | 'supernovaPace' | 'supernovaRush' | 'supernovaSize' |
@@ -112,7 +115,7 @@ export const supernovaCharacter = (mass: number, energy: number, gas: number) =>
 
 /** The forward shock's radius at `t` of that time, in the solution's own length. */
 export const forwardShock = (t: number) => t < SEDOV_FROM
-  ? 2.01 * t * (1 + 1.72 * t ** 1.5) ** (-2 / 3)
+  ? FORWARD_SPEED * t * (1 + 1.72 * t ** 1.5) ** (-2 / 3)
   : (1.42 * t - 0.254) ** 0.4
 
 /** The reverse shock's; 0 once it has run through all the ejecta. */
@@ -130,6 +133,39 @@ export const plateauDays = (mass: number, energy: number) => 99 * Math.sqrt(mass
 
 /** The light of nickel's and cobalt's decays, `days` old, against what the nickel gives at first (Nadyozhin 1994). */
 export const decayHeat = (days: number) => (6.45 * Math.exp(-days / 8.8) + 1.45 * Math.exp(-days / 111.3)) / 7.9
+
+/**
+ * How far the drawn shell has run (supernovaRun): its radius, the one it left from and the star's face, where it stands till
+ * it leaves, shares of the short side, and the clock's seconds since it left.
+ */
+export interface SupernovaRun {
+  reach: number
+  from: number
+  face: number
+  since: number
+}
+export const createSupernovaRun = (): SupernovaRun => ({ reach: 0, from: 0, face: 0, since: 0 })
+
+/**
+ * Where the shell is drawn `clock` seconds on the Blast Clock: the radius of the forward shock, which leads the ejecta all
+ * the way (it leaves 1.10 ahead of their free edge, which later only would have flown past it), so the first of the blast that
+ * what stands round the star meets, and the one radius of its matter (blast.ts): what sweeps the field, bends light, clears
+ * dust and strikes it. The view gives its size: the radius it left from, where what is opaque of the ejecta behind it fills
+ * the star's face, and what it has flown since, a power of the clock (Remnant Growth) that comes to Remnant Size at its tenth
+ * second. Till it has come through the star's whole face it stands at that face. Allocates nothing.
+ */
+export function supernovaRun (state: SupernovaSettings, clock: number, run: SupernovaRun) {
+  const left = state.supernovaRush * Math.log1p(BREAKS_IN / (state.supernovaPace * state.supernovaRush))
+  run.since = Math.max(clock - left, 0)
+  run.face = state.starRadiusStart + state.starRadiusGrowth
+  run.from = run.since > 0 ? run.face * LEAVES : run.face
+  run.reach = run.from + (run.since > 0 ? state.supernovaSize * (run.since / 10) ** state.supernovaGrowth : 0)
+  return run
+}
+const run = createSupernovaRun()
+
+// How far the ejecta's free edge would have flown, in the forward shock's radius
+const freeEdge = (age: number) => EDGE_SPEED * age / Math.max(forwardShock(age), 1e-9)
 
 // Lays the blast `state` tells into `frame`; allocates nothing
 export function sampleSupernova (state: SupernovaSettings, frame: SupernovaFrame) {
@@ -153,7 +189,7 @@ export function sampleSupernova (state: SupernovaSettings, frame: SupernovaFrame
   // The shock comes through the star's face, first where its fingers run ahead
   if (days < BREAKS_IN) {
     frame.stage = 1
-    frame.reach = state.starRadiusStart + state.starRadiusGrowth
+    frame.reach = supernovaRun(state, state.blast, run).reach
     frame.breakout = days / BREAKS_IN
     frame.kelvin = 3500
     frame.flash = 1
@@ -166,15 +202,10 @@ export function sampleSupernova (state: SupernovaSettings, frame: SupernovaFrame
   const plateau = plateauDays(mass, energy)
   frame.stage = 2
   frame.days = days
-  // The view: the shock leaves the star's surface, its radius there and what it has flown since, a power of the clock
-  // that comes to Size at its tenth second
-  const left = state.supernovaRush * Math.log1p(BREAKS_IN / (state.supernovaPace * state.supernovaRush))
-  const grown = state.supernovaSize * (Math.max(state.blast - left, 0) / 10) ** state.supernovaGrowth
-  frame.edge = EDGE_SPEED * age / shock
-  // The ejecta's edge, not the shock before it, is what leaves the surface
-  const surface = (state.starRadiusStart + state.starRadiusGrowth) / Math.min(OPAQUE_TO * frame.edge, 1)
-  frame.reach = surface + grown
-  frame.flown = smooth(0, 0.6, grown / Math.max(frame.reach, 1e-9))
+  supernovaRun(state, state.blast, run)
+  frame.edge = freeEdge(age)
+  frame.reach = run.reach
+  frame.flown = smooth(0, 0.6, (run.reach - run.from) / Math.max(run.reach, 1e-9))
   frame.reverse = Math.min(reverseShock(age) / shock, 0.95 * Math.min(frame.edge, 1))
   frame.contact = 0.93 - 0.13 * smooth(0.3, 3, age)
   // The photosphere stands near the edge, then rides the recombination inward at the speeds measured in plateau supernovae,

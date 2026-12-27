@@ -39,11 +39,11 @@ import { kerrClock, kerrHeld, kerrLapse, kerrPull, kerrTurn, orbitHeld, orbitMot
 import { PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, holeWell, horizonRadius, leastCapture, leastRoom } from './units'
 import { heldStill, kerrSeen } from './shift_light'
 import { FIELD_PIECE, FIELD_STEPS } from './step_laws'
+import { PRINCE_ERRORS, PRINCE_LONGEST, PRINCE_STAGES, PRINCE_TIMES, PRINCE_WEIGHTS, princeNext } from './quadrature'
 import { LOSS_REACH, STAR_TABLE, massLost, remnantStar, starTable, tidalRadius } from './tidal_debris'
 import {
-  PAIR_CLOCK_LIGHT, PAIR_CLOCK_TIME, PAIR_FALLS, PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FIELD_LAPSE, PAIR_FIELD_TURN, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS,
-  PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, kerrBeside, kerrMotion, labPlace, labSpeedOf, ownPace as framePace, ownPlace,
-  fieldStretch, ownSpeedOf, pairBoostBy, pairClock, pairClockOf, pairField as pairFieldAt, pairLapse, pairMomenta, pairMotion, pairSeen, pairTimeRate, pairWhirled
+  PAIR_FALLS, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS, PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, kerrBeside,
+  kerrMotion, labPlace, labSpeedOf, ownPace as framePace, ownPlace, ownSpeedOf, pairBoostBy, pairLapse, pairMomenta, pairMotion, pairSeen, pairTimeRate
 } from './pair_metric'
 import type { StepSettings } from './particle_simulation'
 import type { SimulationSettings } from './simulation_presets'
@@ -135,18 +135,35 @@ export const TRACE_CAPACITY = TRACE_ROWS * MAX_ORBITERS
 // the kick of its pieces, three numbers each; then the share of the star the pass took, the star's radius and the
 // polytrope index its table of mass (Orbiters.tornTable) steps by
 export const TORN_FLOATS = 15
+// Of a torn star that waits for a frame of its own (Orbiters.waiting), those and the number of the hole that tore it,
+// its place and its velocity counted from that hole
+const WAIT_FLOATS = TORN_FLOATS + 1
+const TORN_BY = TORN_FLOATS
 // The bit of Orbiters.passing, shifted by the body's number, of a pass whose star has moved out from that body
 const OUTBOUND = 4
 
-// Longest step of the integrator, in rs / c; a frame is split into as many as it takes, up to the cap
+// The longest straight piece a star's path is tested in, r_s / c, against what takes it or tears it (starMet), and the
+// longest substep inside a floor of a pair's metric (ownStar), which takes no more substeps than the field's step takes
+// pieces of a 60 Hz frame
 const MAX_STEP = 0.12
-const MAX_STEPS = 24
-// Far Clock's pace is taken at both ends of a substep, which then has the length that makes the two agree: found
-// by rounds of the substep, until two lengths part by this share of themselves, and no more rounds than this (a
-// substep at the horizon, where the pace falls to 0, takes the last). A thousand frames forward and a thousand
-// back at Far Clock 1 then miss a star's place by 5e-8 r_s on the default orbit and 3e-8 on one passing 2.3 r_s
-// out, a twentieth and less of the law's 1e-6 (scripts/laws/stars.mjs), in 1.2 to 1.4 rounds a substep; 1e-7
-// took 1.5 to 1.8 (5e-10 and 7e-9), and the rounding of doubles (1e-14) 3.1 to 3.4
+const OWN_PIECES = FIELD_STEPS
+// The error a step of a star may make (flyStar), as a share of its distance from the nearest body and of the speed it falls
+// that far at
+const STAR_ERROR = 1e-9
+// The steps a star tries in a 60 Hz frame at most, twice as many in one twice as long: past them it stands where it came
+// to, and is that much behind its time from then on. A simplification, taken 27.12.2026 on the operator's standing word of
+// 09.12.2026 (CLAUDE.md, "Working here"). What it leaves out: the rest of such a frame, so the star goes slower than its law.
+// Where it stops holding: the default orbit asks 0.45 steps for each r_s / c of a frame and the last stable circle 2.4, so
+// 64 fall short of a 60 Hz frame below Black Hole Size 0.04 and 0.19; beside a spin near 1, a circle of 0.7 to 1 r_s, below
+// 0.44, where the star goes round more than twice a frame; the end of a fall onto a hole, below some 0.8. What nature's law
+// would cost: the steps it asks, 1.2 microseconds each round a lone hole that does not spin, 3 round a spin, 10 to 20 round
+// a pair: 128 stars on the last stable circle of a hole of Size 0.1 would take 19 ms a frame
+const STAR_STEPS = 64
+// The first step tried, as a share of the time the star falls to its nearest body in
+const STAR_FIRST = 0.02
+// Inside a floor Far Clock's pace is taken at both ends of a substep, which then has the length that makes the two agree:
+// found by rounds of the substep, until two lengths part by this share of themselves, and no more rounds than this (a
+// substep at the horizon, where the pace falls to 0, takes the last)
 const PACE_AGREED = 1e-6
 const PACE_ROUNDS = 8
 const DEGREE = Math.PI / 180
@@ -172,9 +189,6 @@ export interface OrbitTuning extends Record<OrbitCopy, number> {
   // The table of mass of the polytrope Star Index names (starTable in tidal_debris.ts): how much of itself a star
   // loses on a pass (massLost), where its debris lay in it, and what it settles to (remnantStar)
   starTable: ArrayLike<number>
-  // How many times finer than the field's step's a whirled piece is cut (whirlStar): 1 in the scene, more for a
-  // law that reads the pieces' order
-  fine: number
 }
 export type OrbitCopy = typeof ORBIT_COPIES[number]
 // The state they are copied from: the scene's settings, whose defaults are the specs' (simulation_specs.ts)
@@ -193,7 +207,7 @@ export function copyOrbitTuning (tuning: OrbitTuning, state: OrbitCopied) {
 export function createOrbitTuning (state: OrbitCopied): OrbitTuning {
   const table = new Float64Array(STAR_TABLE)
   starTable(state.orbitStarIndex, table)
-  const worked: Omit<OrbitTuning, OrbitCopy> = { gravity: state.gravityStrength, starRadius: 0, starMass: 0, starTable: table, fine: 1 }
+  const worked: Omit<OrbitTuning, OrbitCopy> = { gravity: state.gravityStrength, starRadius: 0, starMass: 0, starTable: table }
   const tuning = worked as OrbitTuning
   copyOrbitTuning(tuning, state)
   return tuning
@@ -281,15 +295,21 @@ export interface Orbiters {
   // Seconds since the star appeared
   age: Float32Array
   color: Uint32Array
-  // Whether a star was torn apart by the tides this frame, and what its debris is made from (TORN_FLOATS): its
+  // Whether a star torn apart by the tides leaves its debris this frame, and what that is made from (TORN_FLOATS): its
   // place in Schwarzschild radii and its velocity in the speed of light, from the main hole, the velocity of
   // the hole that tore it, and the kick debrisSpeed (tidal_debris.ts) gives its pieces, per Schwarzschild
   // radius of their place in the star; velocities in the direction its time runs
   torn: boolean
   tornAt: Float64Array
-  // The table of mass of the star torn this frame (starTable in tidal_debris.ts): Star Index's, or what a pass
-  // left of a star settled (remnantStar)
+  // The table of mass of that star (starTable in tidal_debris.ts): Star Index's, or what a pass left of a star
+  // settled (remnantStar)
   tornTable: Float64Array
+  // The field's step takes one star's debris a frame, so of several torn in one frame the others wait, first torn first
+  // taken, each a frame longer: how many, the same numbers of each (WAIT_FLOATS), and their tables. As many wait as there
+  // may be stars; one torn past that leaves nothing
+  waiting: number
+  waitingAt: Float64Array
+  waitingTables: Float64Array
   // What is left of each star, as shares of Star Mass and Star Radius: 1 till a pass takes part of it; once one
   // has, the polytrope index it reads as and its table of mass (STAR_TABLE numbers a star), as it settled
   starShare: Float64Array
@@ -321,6 +341,8 @@ export interface Orbiters {
   // none: where -g_00 is below 0 one velocity has two clocks that run forward, and the next frame takes the one its path
   // is on (E49, starClock)
   clockKept: Float64Array
+  // How long each star's next step may be, r_s / c (flyStar), 0 while it has taken none
+  stepAsked: Float64Array
   // Every random draw of the orbits comes from here but the stars' colours, so a seed repeats them
   random: Random
   // The stars' colours' draws from the palette (the scene's stream of them, createStreams); `random` itself
@@ -349,6 +371,9 @@ export function createOrbiters (random: Random, paletteDraws: Random = random): 
     torn: false,
     tornAt: new Float64Array(TORN_FLOATS),
     tornTable: new Float64Array(STAR_TABLE),
+    waiting: 0,
+    waitingAt: new Float64Array(MAX_ORBITERS * WAIT_FLOATS),
+    waitingTables: new Float64Array(MAX_ORBITERS * STAR_TABLE),
     starShare: new Float64Array(MAX_ORBITERS),
     starReach: new Float64Array(MAX_ORBITERS),
     starIndex: new Float64Array(MAX_ORBITERS),
@@ -363,6 +388,7 @@ export function createOrbiters (random: Random, paletteDraws: Random = random): 
     ownKept: new Float64Array(3 * MAX_ORBITERS),
     ownTime: new Float64Array(MAX_ORBITERS),
     clockKept: new Float64Array(MAX_ORBITERS),
+    stepAsked: new Float64Array(MAX_ORBITERS),
     fromX: new Float64Array(MAX_ORBITERS),
     fromY: new Float64Array(MAX_ORBITERS),
     fromZ: new Float64Array(MAX_ORBITERS),
@@ -609,6 +635,7 @@ function spawnOrbiter (
   orbiters.tearAt.fill(0, 2 * i, 2 * i + 2)
   orbiters.ownHole[i] = -1
   orbiters.clockKept[i] = 0
+  orbiters.stepAsked[i] = 0
   orbiters.color[i] = samplePaletteColor(palette, orbiters.paletteDraws)
   if (!(spin > 0) || !(mass > 0) || tuning.gravity !== 1 || power !== 2 || tuning.gravityRelativity !== 1) return
   // Kerr's orbit: its angular momentum leans from the spin's axis as the plane's own does (n x q, the other
@@ -635,7 +662,8 @@ const spawnMotion = new Float64Array(3)
 // The bodies the stars move among this frame, the main one first, laid by stepOrbiters before a star flies, in
 // the stars' unit: each one's law for bodyPull (its mass, its Schwarzschild radius, its spin and the unit axis
 // it spins about), the surface it takes a star at, where it stands at the frame's start and how far it moves over
-// the frame (the main one is the stars' origin), its velocity, and where it stands at the moment a pull is taken.
+// the frame (the main one is the stars' origin), where it stands and its velocity at the moment a pull is taken
+// (placeBodies), and where it stood as the open step, or the straight piece of it being tested, began.
 // The flight's helpers are handed none of their numbers but in these arrays: a number handed to a function V8
 // does not fold into its caller is boxed, and a frame of 128 stars took some 80 KB of the heap
 const BODIES = 2
@@ -653,19 +681,19 @@ const bodyFrom = new Float64Array(3 * BODIES)
 const bodyMove = new Float64Array(3 * BODIES)
 const bodySpeed = new Float64Array(3 * BODIES)
 const bodyAt = new Float64Array(3 * BODIES)
-// A star's constants round each spinning body while a substep is open (kerrHeld), and the rate of its turn about
-// that body's axis where the substep starts
+const bodyWas = new Float64Array(3 * BODIES)
+// A star's constants round each spinning body where its pull is read (kerrHeld)
 const bodyHeld = [new Float64Array(4), new Float64Array(4)]
-const turnStart = new Float64Array(BODIES)
 // The star as the flight's helpers read it, and from a body
 const tried = new Float64Array(6)
 const beside = new Float64Array(6)
-// The frame's numbers the flight's helpers read: Far Clock, the shares of the frame at a substep's two ends, 1
-// where the stars move on the pair's own metric, the share where a whirled piece's move is halfway, how much finer
-// than the step's its pieces are (OrbitTuning's fine), for whirlStar the frame's time, the most pieces it takes
-// and Escape, and the push a growing space gives a star round the main hole that does not spin, (H r_s / c)^2
-// times its distance in the stars' units (0 with no growth)
-const flight = new Float64Array(10)
+// The frame's numbers the flight's helpers read: Far Clock, the shares of the frame at a step's two ends, 1 where the
+// stars move on the pair's own metric, the frame's time, the most pieces a star takes of it inside a floor (ownStar),
+// Escape, the push a growing space gives a star round the main hole that does not spin, (H r_s / c)^2 times its distance in
+// the stars' units (0 with no growth), and the main hole's acceleration for each unit of the line to the second across the
+// pair's axis; then a star's step (flyStar): the own time from where it opened, how much of the star's own clock passes for
+// each unit of the frame's time, how long it is, and how many are tried at most
+const flight = new Float64Array(13)
 // What moves the stars beside the holes this frame (StarDraw; none without a star system), a star as it is handed there
 // and what it gives, and the tuning the stars move by
 let others: StarDraw | null = null
@@ -681,12 +709,15 @@ const FAR_CLOCK = 0
 const FROM = 1
 const TO = 2
 const ON_PAIR = 3
-const MIDDLE = 4
-const FINE = 5
-const ELAPSED = 6
-const WHIRL_MOST = 7
-const ESCAPE = 8
-const GROWTH_PUSH = 9
+const ELAPSED = 4
+const OWN_MOST = 5
+const ESCAPE = 6
+const GROWTH_PUSH = 7
+const FRAME_FALL = 8
+const SINCE = 9
+const PACE = 10
+const SPAN = 11
+const STEPS_MOST = 12
 // What the bodies' laws are worked out in: a pull, Kerr's turn and clocks
 const pulled = new Float64Array(3)
 const turned = new Float64Array(2)
@@ -694,17 +725,16 @@ const clocks = new Float64Array(2)
 // The pair's own metric, which a star moves on where both holes pull at Gravity 1, Pull Falloff 2 and Relativity 1
 // and a spin's Frame Drag 1 and Drag Falloff 0 (pairMotion of pair_metric.ts, the field's law there): its row, laid by layPair where a kick
 // or a pace is taken; how the pair turned over the frame, read from the second hole's move (pairTurned's axis and
-// rate), and each hole's share of the mass; the star as pairMotion reads it, and what it gives
+// rate), each hole's share of the mass, and how much longer the line between them grew, a share of it; the star as
+// pairMotion reads it, and what it gives
 const pairField = new Float64Array(PAIR_ROW)
-const pairTurn = new Float64Array(6)
+const pairTurn = new Float64Array(7)
 const TURN_RATE = 3
 const FIRST_SHARE = 4
 const SECOND_SHARE = 5
+const LINE_GREW = 6
 const pairBody = new Float64Array(6)
 const pairOut = new Float64Array(4)
-// The acceleration where the substep opens, which every round of it kicks by, then the last that paceAt worked
-// out, where the next substep opens
-const pairKicks = new Float64Array(6)
 
 // The pair's row where the bodies stand (bodyAt), in the main hole's frame, the stars' own: the two about their
 // centre of mass, which stands still, each moving and accelerated at its share of a circle's motion turning at the
@@ -771,10 +801,40 @@ function layBody (k: number, body: StarBody, tuning: OrbitTuning) {
   bodyTaken[k] = body.taken
 }
 
-// Where each body stands at the share of the frame flight[at] holds
-function placeBodies (bodies: number, at: number) {
-  const share = flight[at]
-  for (let o = 0; o < 3 * bodies; o++) bodyAt[o] = bodyFrom[o] + bodyMove[o] * share
+// Where the second hole stands at the share of the frame flight[TO] holds, and its velocity there by the stars' time: along
+// the arc the line from the main hole, the stars' origin, turned through over the frame, its length growing evenly, as the
+// field's pair goes (pairHoleAt), or straight where that line did not turn
+function placeBodies () {
+  const share = flight[TO]
+  const rate = pairTurn[TURN_RATE]
+  const elapsed = flight[ELAPSED]
+  if (rate === 0) {
+    for (let o = 3; o < 6; o++) {
+      bodyAt[o] = bodyFrom[o] + bodyMove[o] * share
+      bodySpeed[o] = elapsed === 0 ? 0 : bodyMove[o] / elapsed
+    }
+    return
+  }
+  const cos = Math.cos(rate * elapsed * share)
+  const sin = Math.sin(rate * elapsed * share)
+  const long = 1 + pairTurn[LINE_GREW] * share
+  const grows = pairTurn[LINE_GREW] / elapsed
+  const nx = pairTurn[0]
+  const ny = pairTurn[1]
+  const nz = pairTurn[2]
+  const fx = bodyFrom[3]
+  const fy = bodyFrom[4]
+  const fz = bodyFrom[5]
+  // (the line as the frame starts lies across the turn's axis, so its turn is its own and the axis's cross with it)
+  const x = fx * cos + (ny * fz - nz * fy) * sin
+  const y = fy * cos + (nz * fx - nx * fz) * sin
+  const z = fz * cos + (nx * fy - ny * fx) * sin
+  bodyAt[3] = x * long
+  bodyAt[4] = y * long
+  bodyAt[5] = z * long
+  bodySpeed[3] = rate * long * (ny * z - nz * y) + x * grows
+  bodySpeed[4] = rate * long * (nz * x - nx * z) + y * grows
+  bodySpeed[5] = rate * long * (nx * y - ny * x) + z * grows
 }
 
 // How far along the move in `move`, from its first three numbers to its next three, it first comes within `move[6]`
@@ -806,23 +866,21 @@ export function sphereMet (move: Float64Array | number[]) {
   move[7] = moveSq > 0 ? Math.max(line - Math.sqrt(Math.max(reach * reach - (passX * passX + passY * passY + passZ * passZ), 0) / moveSq), 0) : 0
 }
 
-// The surfaces a substep's move is tested against, laid once a frame: the main body's, the second hole's, then
-// each one's tides; the move (moveEnds, from and to, in the stars' frame); and a move as sphereMet reads it
+// The surfaces a star's path is tested against, laid once a frame: the main body's, the second hole's, then each one's
+// tides; a straight piece of the path (moveEnds, from and to, in the stars' frame); and a move as sphereMet reads it
 const surfaces = new Float64Array(4)
 // The r_t of what is left of the star being moved, round each hole
 const starTides = new Float64Array(BODIES)
 const moveEnds = new Float64Array(6)
 const sphereMove = new Float64Array(8)
 
-// Where the substep's move first meets surface `kind` (of `surfaces`), in the frame of the body it is about as
-// that body moves through the frame (the main one at the stars' origin), into sphereMove[7]
+// Where that piece first meets surface `kind` (of `surfaces`), from the body it is about, which stood at bodyWas as the
+// piece began and stands at bodyAt as it ends, into sphereMove[7]
 function surfaceMet (kind: number) {
   const o = 3 * (kind & 1)
-  const from = flight[FROM]
-  const to = flight[TO]
   for (let c = 0; c < 3; c++) {
-    sphereMove[c] = moveEnds[c] - bodyFrom[o + c] - bodyMove[o + c] * from
-    sphereMove[3 + c] = moveEnds[3 + c] - bodyFrom[o + c] - bodyMove[o + c] * to
+    sphereMove[c] = moveEnds[c] - bodyWas[o + c]
+    sphereMove[3 + c] = moveEnds[3 + c] - bodyAt[o + c]
   }
   if (kind < 2 && floorOwn[kind] > 0) boostMove(kind)
   sphereMove[6] = surfaces[kind]
@@ -837,16 +895,16 @@ function surfaceMet (kind: number) {
 // is the coordinates', a moving one's its own boosted (x' = x - X + kappa beta (beta . (x - X)), ownPlace of
 // pair_metric.ts), where its geodesic is Schwarzschild's (bodyPull at nature's knobs, by its own clock) or, round a
 // spinning hole, Kerr's, the stars' own Kerr law (its constants held through a substep, their pull, the turn of place
-// and speed about the axis, s at Sigma / r^2 of its own time: the substeps of a spin off the metric); the other hole's
-// pull beside it, Schwarzschild's from where it stands, less the hole's own fall, which the frame shares; its far clock
-// gamma (dt' + beta . dx' / c) (framePace), Far Clock's share of it. A star comes in where a substep's move or a whirled
-// piece's meets the floor (the surface of its hole, read in the frame: boostMove) or where it stands inside one as the
-// frame starts (floorHeld): its 4-velocity (c T, u) boosted into the frame (ownSpeedOf), T the pair's metric's there
-// (pairMotion), and round a spinning hole made Kerr's w (kerrBeside); and it moves there till the frame ends (ownStar),
-// as the field's floor's loop does, the hole taking it at its capture radius, where its light is lost (leastCapture
-// round a spin, bodyTaken), not at the floor. As the frame ends its 4-velocity in the frame is kept for the next
-// (Orbiters' ownKept and ownTime), its place and own speed handed back to the stars' frame (labPlace, labSpeedOf,
-// kerrMotion and kerrClock round a spin), which light and the rest read. The pair's metric is not read inside a floor.
+// and speed about the axis, s at Sigma / r^2 of its own time); the other hole's pull beside it, Schwarzschild's from
+// where it stands, less the hole's own fall, which the frame shares; its far clock gamma (dt' + beta . dx' / c)
+// (framePace), Far Clock's share of it. A star comes in where its path meets the floor (the surface of its hole, read
+// in the frame: boostMove) or where it stands inside one as the frame starts (floorHeld): its 4-velocity (c T, u)
+// boosted into the frame (ownSpeedOf), T the pair's metric's there (pairMotion), and round a spinning hole made Kerr's
+// w (kerrBeside); and it moves there till the frame ends (ownStar), as the field's floor's loop does, the hole taking
+// it at its capture radius, where its light is lost (leastCapture round a spin, bodyTaken), not at the floor. As the
+// frame ends its 4-velocity in the frame is kept for the next (Orbiters' ownKept and ownTime), its place and own speed
+// handed back to the stars' frame (labPlace, labSpeedOf, kerrMotion and kerrClock round a spin), which light and the
+// rest read. The pair's metric is not read inside a floor.
 // Three simplifications, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
 // taken as recommended), 13.12.2026, E66 of docs/physics_plan.md; the first two are the field's floor's own, whose
 // facts stand over SPACE_OWN_LOOP_GLSL, so a star and a body there move alike. What they leave out: the other hole's
@@ -859,8 +917,8 @@ function surfaceMet (kind: number) {
 // where a star going round with it between the prograde circle of light and the floor climbs out within the frame; a
 // pair turning a large angle in a frame, which the stars' Orbit Speed and Distance's least do not reach. What nature's
 // law would cost: the other hole's Kerr constants held and turned beside the own hole's in each substep, and a floor
-// tested at each substep's end with the star handed back to the leapfrog or the whirl mid-frame, both on the main
-// thread for the few stars inside a floor; the field's text would part from the stars'
+// tested at each substep's end with the star handed back to flyStar mid-frame, both on the main thread for the few
+// stars inside a floor; the field's text would part from the stars'
 const floorOwn = new Uint8Array(BODIES)
 // Each hole's boost as the frame starts (pairBoostBy: beta, then gamma), which a floor is read in
 const floorBoosts = new Float64Array(4 * BODIES)
@@ -902,7 +960,10 @@ const ownFrom = new Float64Array(6)
 const ownBoost = new Float64Array(4)
 const ownAxis = new Float64Array(3)
 const ownLaw = new Float64Array(6)
+// Each body's least room round its horizon (leastRoom of units.ts), laid once a frame
+const bodyRoom = new Float64Array(BODIES)
 const ownHeld = new Float64Array(4)
+const paceHeld = new Float64Array(4)
 const ownPaces = new Float64Array(3)
 const ownU = new Float64Array(3)
 const ownLab = new Float64Array(3)
@@ -914,7 +975,7 @@ const ownOut = new Float64Array(6)
 // The bodies where they stand at the share `share` of the frame, the pair's row there, and hole `k`'s boost
 function ownLay (k: number, share: number) {
   flight[TO] = share
-  placeBodies(BODIES, TO)
+  placeBodies()
   layPair()
   for (let c = 0; c < 3; c++) ownLab[c] = pairField[PAIR_SPEEDS + 3 * k + c]
   pairBoostBy(ownLab, 1, ownBoost)
@@ -1020,12 +1081,12 @@ function ownTurned (angle: number) {
 /**
  * Star `i` of `orbiters`, handed in ownIn, flown inside the floor of hole `k` of a pair on its metric by that hole's
  * own law in its frame from the share of the frame it comes in at to the frame's end (the section's head says the
- * law), in leapfrog substeps as the stars' own: half a kick, the move, Kerr's turn round a spin, half a kick, each
- * substep's length its frame time at the mean of the pace at its two ends; bounded by its room round the horizon as
- * whirlStar's pieces are (pieceSpan of step_laws.ts), by MAX_STEP, and by flight[WHIRL_MOST] of them, the last what is
- * left. `kept` where it goes on from the 4-velocity in the frame the frame before left it (Orbiters' ownKept). Leaves
- * its place and own speed in the stars' frame in ownOut and returns 0, or k + 1 where the hole took it, ownOut its
- * place there, or -1 where its numbers failed
+ * law), in leapfrog substeps: half a kick, the move, Kerr's turn round a spin, half a kick, each substep's length its
+ * frame time at the mean of the pace at its two ends; bounded by its room round the horizon as the field's pieces are
+ * (pieceSpan of step_laws.ts), by MAX_STEP, and by flight[OWN_MOST] of them, the last what is left. `kept` where it
+ * goes on from the 4-velocity in the frame the frame before left it (Orbiters' ownKept). Leaves its place and own
+ * speed in the stars' frame in ownOut and returns 0, or k + 1 where the hole took it, ownOut its place there, or -1
+ * where its numbers failed
  */
 function ownStar (orbiters: Orbiters, i: number, k: number, kept: boolean, tuning: OrbitTuning) {
   const law = bodyLaw[k]
@@ -1051,7 +1112,8 @@ function ownStar (orbiters: Orbiters, i: number, k: number, kept: boolean, tunin
     time = orbiters.ownTime[i]
   } else {
     for (let c = 0; c < 6; c++) pairBody[c] = ownIn[c]
-    starMotion(0)
+    flight[SINCE] = 0
+    starMotion()
     const T = starClock[2]
     for (let c = 0; c < 3; c++) ownLab[c] = ownIn[3 + c] + pairField[PAIR_FRAME_SPEED + c] * T
     ownSpeedOf(ownLab, T, ownBoost, 1, ownU)
@@ -1059,7 +1121,7 @@ function ownStar (orbiters: Orbiters, i: number, k: number, kept: boolean, tunin
   }
   if (spinning) kerrBeside(ownP, ownU, time, ownAxis, spin, size, 1, ownV)
   else for (let c = 0; c < 3; c++) ownV[c] = ownU[c]
-  const most = flight[WHIRL_MOST]
+  const most = flight[OWN_MOST]
   const horizon = size * bodyHorizon[2 * k + 1]
   let left = whole * (1 - share)
   ownClockAt(k, tuning)
@@ -1080,7 +1142,7 @@ function ownStar (orbiters: Orbiters, i: number, k: number, kept: boolean, tunin
     const fast = Math.sqrt(ownV[0] * ownV[0] + ownV[1] * ownV[1] + ownV[2] * ownV[2])
     const pace = Math.max(start, 1e-9)
     const bound = Math.min(FIELD_PIECE * Math.min(room / Math.max(along * pace, 1e-9), away / Math.max(fast * pace, 1e-9),
-      1 / Math.max(Math.abs(turnStart) * pace, 1e-9)), MAX_STEP) / flight[FINE]
+      1 / Math.max(Math.abs(turnStart) * pace, 1e-9)), MAX_STEP)
     const frame = piece < most - 1 ? Math.min(left, bound) : left
     const to = Math.min(share + frame / Math.max(whole, 1e-12), 1)
     let span = way * frame * Math.max(start + 0.5 * (start - startBefore), 0)
@@ -1154,15 +1216,16 @@ function ownStar (orbiters: Orbiters, i: number, k: number, kept: boolean, tunin
 }
 
 /**
- * Decides the pass of star `i` that came within the reach of body `k`'s tides (LOSS_REACH times its r_t,
- * `tidal`) at (px, py, pz) moving at (ux, uy, uz): how deep it goes, beta = r_t / r_p, its pericentre r_p found
- * from its constants there (nearestPass), and the share of itself it will lose, the fits' for Star Index, or for the
- * index what an earlier pass left of it reads as (massLost and remnantStar in tidal_debris.ts), into orbiters.lost. It comes apart where it crosses r_t, or where its orbit
- * turns if it does not come so near (orbiters.tearAt: r_t, or 0 for its pericentre).
+ * Decides the pass of star `i` that came within the reach of body `k`'s tides (LOSS_REACH times its r_t, starTides) at
+ * `state`, its place and velocity: how deep it goes, beta = r_t / r_p, its pericentre r_p found from its constants there
+ * (nearestPass), and the share of itself it will lose, the fits' for Star Index, or for the index what an earlier pass left
+ * of it reads as (massLost and remnantStar in tidal_debris.ts), into orbiters.lost. It comes apart where it crosses r_t, or
+ * where its orbit turns if it does not come so near (orbiters.tearAt: r_t, or 0 for its pericentre).
  */
-function passDecide (orbiters: Orbiters, i: number, k: number, px: number, py: number, pz: number, ux: number, uy: number, uz: number, tidal: number, tuning: OrbitTuning) {
-  besideAt(k, px, py, pz, ux, uy, uz, tuning)
+function passDecide (orbiters: Orbiters, i: number, k: number, state: Float64Array, tuning: OrbitTuning) {
+  besideAt(k, state, tuning)
   nearestPass(k, tuning)
+  const tidal = starTides[k]
   const nearest = passLaw[NEAREST]
   orbiters.passing[i] |= 1 << k
   orbiters.lost[2 * i + k] = massLost(tidal / nearest, orbiters.starShare[i] < 1 ? orbiters.starIndex[i] : tuning.orbitStarIndex)
@@ -1170,18 +1233,18 @@ function passDecide (orbiters: Orbiters, i: number, k: number, px: number, py: n
 }
 
 /**
- * Tears star `i` where body `k`'s tides take what its pass decided it loses (orbiters.lost), at (px, py, pz)
- * moving at (ux, uy, uz). A star that loses part of itself flies on as what is left, lighter by that share and
- * settled to its own star (remnantStar in tidal_debris.ts): its radius, the index it reads as and its table of
- * mass. Returns whether it was torn whole.
- * What it lost becomes the field's debris, one star a frame (orbiters.tornAt): the star's place and velocity,
- * the body's velocity and the kick of its pieces (debrisSpeed in tidal_debris.ts), Debris Spread less 1 times
- * the tide's energy across a unit of place over the square of the star's speed beside the body, then the share
- * it lost, its radius before the pass and the index its table of mass (orbiters.tornTable) steps by. The tide's
- * energy is the body's pull the other way, by the field's law and knobs (bodyPull), whose difference across the
- * star is the spread of its pieces' energy at nature's, set where it comes apart: at r_t whatever beta past 1
- * (Stone, Sari and Loeb 2013), at its pericentre short of it (`way`, -1 where time runs backwards, turns the
- * velocities to the way it runs; a kick does not turn).
+ * Tears star `i` where body `k`'s tides take what its pass decided it loses (orbiters.lost), at `state`, its place and
+ * velocity. A star that loses part of itself flies on as what is left, lighter by that share and settled to its own
+ * star (remnantStar in tidal_debris.ts): its radius, the index it reads as and its table of mass. Returns whether it
+ * was torn whole.
+ * What it lost becomes the field's debris, one star a frame (orbiters.tornAt; another torn in the same frame waits for
+ * the next, leaveDebris): the star's place and velocity, the body's velocity and the kick of its pieces (debrisSpeed
+ * in tidal_debris.ts), Debris Spread less 1 times the tide's energy across a unit of place over the square of the
+ * star's speed beside the body, then the share it lost, its radius before the pass and the index its table of mass
+ * (orbiters.tornTable) steps by. The tide's energy is the body's pull the other way, by the field's law and knobs
+ * (bodyPull), whose difference across the star is the spread of its pieces' energy at nature's, set where it comes
+ * apart: at r_t whatever beta past 1 (Stone, Sari and Loeb 2013), at its pericentre short of it (`way`, -1 where time
+ * runs backwards, turns the velocities to the way it runs; a kick does not turn).
  * The operator's standing word of 09.12.2026, taken 13.12.2026 (E48): what a pass leaves settles at once to the
  * hydrostatic star of the entropy its shells had in the star, and the fits read it as the polytrope as
  * concentrated as it is. It leaves out the pass's heat, tidal and shocked, and the spin it gives the core, and of
@@ -1195,41 +1258,47 @@ function passDecide (orbiters: Orbiters, i: number, k: number, px: number, py: n
  * / G M_hole), and a bound orbit comes back in 2 pi (a / r_t)^(3/2) of them. Nature's would cost a hydrodynamic
  * run of each pass, hours of a graphics card
  */
-function passTear (orbiters: Orbiters, i: number, k: number, px: number, py: number, pz: number, ux: number, uy: number, uz: number, way: number, tuning: OrbitTuning) {
+function passTear (orbiters: Orbiters, i: number, k: number, state: Float64Array, way: number, tuning: OrbitTuning) {
   const lost = orbiters.lost[2 * i + k]
   orbiters.lost[2 * i + k] = 0
   orbiters.tearAt[2 * i + k] = 0
   if (!(lost > 0)) return false
   const settled = orbiters.starShare[i] < 1
-  if (!orbiters.torn) {
-    const at = orbiters.tornAt
+  if (!orbiters.torn || orbiters.waiting < MAX_ORBITERS) {
+    const at = tornNow
     const law = bodyLaw[k]
     const o = 3 * k
-    besideAt(k, px, py, pz, ux, uy, uz, tuning)
+    besideAt(k, state, tuning)
     const spinning = law[2] > 0
     const still = spinning ? 0 : 1
     bodyPull(beside[0], beside[1], beside[2], beside[3] * still, beside[4] * still, beside[5] * still, law, bodyHeld[k], tuning, pulled)
-    const wx = ux - bodySpeed[o]
-    const wy = uy - bodySpeed[o + 1]
-    const wz = uz - bodySpeed[o + 2]
-    const besideSq = wx * wx + wy * wy + wz * wz
+    const besideSq = beside[3] * beside[3] + beside[4] * beside[4] + beside[5] * beside[5]
     const kick = besideSq > 0 ? -(tuning.orbitTidalSpread - 1) / besideSq : 0
-    at[0] = px
-    at[1] = py
-    at[2] = pz
-    at[3] = ux * way
-    at[4] = uy * way
-    at[5] = uz * way
-    at[6] = bodySpeed[o] * way
-    at[7] = bodySpeed[o + 1] * way
-    at[8] = bodySpeed[o + 2] * way
-    at[9] = pulled[0] * kick
-    at[10] = pulled[1] * kick
-    at[11] = pulled[2] * kick
+    for (let c = 0; c < 3; c++) {
+      at[c] = state[c]
+      at[3 + c] = state[3 + c] * way
+      at[6 + c] = bodySpeed[o + c] * way
+      at[9 + c] = pulled[c] * kick
+    }
     at[12] = lost
     at[13] = tuning.starRadius * orbiters.starReach[i]
     at[14] = settled ? orbiters.starIndex[i] : tuning.orbitStarIndex
-    for (let j = 0; j < STAR_TABLE; j++) orbiters.tornTable[j] = settled ? orbiters.starTables[i * STAR_TABLE + j] : tuning.starTable[j]
+    if (orbiters.torn) {
+      // Its place and velocity from the hole that tore it, which goes on through the frames it waits
+      const to = WAIT_FLOATS * orbiters.waiting
+      for (let c = 0; c < 3; c++) {
+        at[c] -= bodyAt[o + c]
+        at[3 + c] -= at[6 + c]
+      }
+      for (let j = 0; j < TORN_FLOATS; j++) orbiters.waitingAt[to + j] = at[j]
+      orbiters.waitingAt[to + TORN_BY] = k
+    } else {
+      for (let j = 0; j < TORN_FLOATS; j++) orbiters.tornAt[j] = at[j]
+    }
+    const table = orbiters.torn ? orbiters.waitingTables : orbiters.tornTable
+    const from = orbiters.torn ? STAR_TABLE * orbiters.waiting : 0
+    for (let j = 0; j < STAR_TABLE; j++) table[from + j] = settled ? orbiters.starTables[i * STAR_TABLE + j] : tuning.starTable[j]
+    if (orbiters.torn) orbiters.waiting++
     orbiters.torn = true
   }
   if (lost >= 1) return true
@@ -1241,36 +1310,50 @@ function passTear (orbiters: Orbiters, i: number, k: number, px: number, py: num
   return false
 }
 
+// What a star leaves as it is torn (TORN_FLOATS), as passTear works it out
+const tornNow = new Float64Array(TORN_FLOATS)
+
+/**
+ * Hands the frame the debris of the star that has waited longest for one (Orbiters.waiting), none where none waits: where it
+ * was torn, beside the hole that tore it as that stands and moves now (`way`, -1 where time runs backwards), so its pieces
+ * set off on the orbits they were torn onto. A frame late is all the wait costs them, at most as many frames as stars were
+ * torn before it. Called with the bodies laid where the frame starts.
+ */
+function leaveDebris (orbiters: Orbiters, bodies: number, way: number) {
+  const { tornAt, tornTable, waitingAt, waitingTables } = orbiters
+  orbiters.torn = orbiters.waiting > 0
+  if (!orbiters.torn) return
+  // (a second hole that merged while it waited leaves it to the main one)
+  const o = 3 * Math.min(waitingAt[TORN_BY], bodies - 1)
+  for (let j = 0; j < TORN_FLOATS; j++) tornAt[j] = waitingAt[j]
+  for (let c = 0; c < 3; c++) {
+    tornAt[c] += bodyAt[o + c]
+    tornAt[6 + c] = bodySpeed[o + c] * way
+    tornAt[3 + c] += tornAt[6 + c]
+  }
+  for (let j = 0; j < STAR_TABLE; j++) tornTable[j] = waitingTables[j]
+  orbiters.waiting--
+  waitingAt.copyWithin(0, WAIT_FLOATS, WAIT_FLOATS * (orbiters.waiting + 1))
+  waitingTables.copyWithin(0, STAR_TABLE, STAR_TABLE * (orbiters.waiting + 1))
+}
+
 // What a pass left of a star, settled (remnantStar): its radius and index, and its table of mass
 const remnant = new Float64Array(2)
 const remnantTable = new Float64Array(STAR_TABLE)
 
-// The star at (px, py, pz) moving at (ux, uy, uz) from body `k` and beside it, into `beside`; round a spinning body
-// its Kerr constants into bodyHeld[k], which ask the star's w (on the pair's metric it keeps its own velocity:
-// carrySpeed), in the body's own Schwarzschild radii
-function besideAt (k: number, px: number, py: number, pz: number, ux: number, uy: number, uz: number, tuning: OrbitTuning) {
+// The star at `state`, its place and velocity, from body `k` and beside it, into `beside`; round a spinning body its Kerr
+// constants into bodyHeld[k], which ask the star's w (on the pair's metric it keeps its own velocity: carrySpeed), in the
+// body's own Schwarzschild radii
+function besideAt (k: number, state: Float64Array, tuning: OrbitTuning) {
   const law = bodyLaw[k]
-  const o = 3 * k
   if (law[2] > 0) {
-    tried[0] = px
-    tried[1] = py
-    tried[2] = pz
-    tried[3] = ux
-    tried[4] = uy
-    tried[5] = uz
+    for (let c = 0; c < 6; c++) tried[c] = state[c]
     if (flight[ON_PAIR] > 0) carrySpeed(BODIES, tuning, false)
+    besideBody(tried, k)
     const inSize = 1 / law[1]
-    kerrHeld(
-      (px - bodyAt[o]) * inSize, (py - bodyAt[o + 1]) * inSize, (pz - bodyAt[o + 2]) * inSize, tried[3] - bodySpeed[o], tried[4] - bodySpeed[o + 1],
-      tried[5] - bodySpeed[o + 2], law[3], law[4], law[5], law[2], bodyHeld[k]
-    )
+    kerrHeld(beside[0] * inSize, beside[1] * inSize, beside[2] * inSize, beside[3], beside[4], beside[5], law[3], law[4], law[5], law[2], bodyHeld[k])
   }
-  beside[0] = px - bodyAt[o]
-  beside[1] = py - bodyAt[o + 1]
-  beside[2] = pz - bodyAt[o + 2]
-  beside[3] = ux - bodySpeed[o]
-  beside[4] = uy - bodySpeed[o + 1]
-  beside[5] = uz - bodySpeed[o + 2]
+  besideBody(state, k)
 }
 
 // Ends the pass of star `i` round body `k`: what it had still to lose there it keeps
@@ -1281,16 +1364,16 @@ function endPass (orbiters: Orbiters, i: number, k: number) {
 }
 
 /**
- * Tears star `i`, at (px, py, pz) moving at (ux, uy, uz), where its orbit turns outward from a body whose pass has
- * still to take part of it (passTear): short of r_t, or where it turned before the r_t its constants said it
- * would cross. Returns 3 plus that body's number where it was torn whole, else 0.
+ * Tears star `i`, at `state`, its place and velocity, where its orbit turns outward from a body whose pass has still to
+ * take part of it (passTear): short of r_t, or where it turned before the r_t its constants said it would cross. Returns 3
+ * plus that body's number where it was torn whole, else 0.
  */
-function passTurned (orbiters: Orbiters, i: number, bodies: number, px: number, py: number, pz: number, ux: number, uy: number, uz: number, way: number, tuning: OrbitTuning) {
+function passTurned (orbiters: Orbiters, i: number, bodies: number, state: Float64Array, way: number, tuning: OrbitTuning) {
   for (let k = 0; k < bodies; k++) {
     if (!(orbiters.lost[2 * i + k] > 0)) continue
-    const o = 3 * k
-    const out = (px - bodyAt[o]) * (ux - bodySpeed[o]) + (py - bodyAt[o + 1]) * (uy - bodySpeed[o + 1]) + (pz - bodyAt[o + 2]) * (uz - bodySpeed[o + 2])
-    if (out * way >= 0 && passTear(orbiters, i, k, px, py, pz, ux, uy, uz, way, tuning)) return 3 + k
+    besideBody(state, k)
+    const out = beside[0] * beside[3] + beside[1] * beside[4] + beside[2] * beside[5]
+    if (out * way >= 0 && passTear(orbiters, i, k, state, way, tuning)) return 3 + k
   }
   return 0
 }
@@ -1502,77 +1585,19 @@ function carryStar (orbiters: Orbiters, i: number, bodies: number, tuning: Orbit
   orbiters.vz[i] = tried[5]
 }
 
-// How much of s a star at `state` passes for each unit of the time a frame is counted in, at the bodies'
-// places: its own clock's pace against a far camera's at Far Clock's share, over s's against its own (sPaceAt),
-// into clocks[0]. Round a body that does not spin the pace is d tau / dt = (1 - r_s / r) / E (ownClock in
-// step_laws.ts), E the star's energy per mass from its speed beside the body along the radius and across it,
-// the distance no nearer than the body's surface, so nothing moves at a horizon or inside it, and in a growing
-// space the body's well (holeWell) stands for 1 - r_s / r; round a spinning
-// one Kerr's (kerrClock). Each body's clock counts the slowing its speed alone gives, which with two is taken
-// once, as the step takes it; on the pair's own metric the pace is its own, 1 / (dt / d tau) (pairPace's), its clock
-// on the root its path is on, `since` the own time from where its substep opened (starMotion)
-function paceAt (state: Float64Array, bodies: number, tuning: OrbitTuning, since = 0) {
-  const farClock = flight[FAR_CLOCK]
-  let pace = 1
-  if (farClock > 0 && flight[ON_PAIR] > 0) {
-    layPair()
-    for (let c = 0; c < 6; c++) pairBody[c] = state[c]
-    starMotion(since)
-    pace = 1 + farClock * (pairOut[3] - 1)
-    for (let c = 0; c < 3; c++) pairKicks[3 + c] = pairOut[c]
-  } else if (farClock > 0) {
-    for (let k = 0; k < bodies; k++) {
-      besideBody(state, k)
-      const law = bodyLaw[k]
-      const spin = law[2]
-      const fx = beside[0]
-      const fy = beside[1]
-      const fz = beside[2]
-      let own = 0
-      if (spin > 0) {
-        const inSize = 1 / law[1]
-        kerrHeld(fx * inSize, fy * inSize, fz * inSize, beside[3], beside[4], beside[5], law[3], law[4], law[5], spin, paceHeld)
-        kerrClock(fx * inSize, fy * inSize, fz * inSize, law[3], law[4], law[5], spin, paceHeld, clocks)
-        own = Math.max(clocks[0], 0)
-      } else {
-        const placed = Math.sqrt(fx * fx + fy * fy + fz * fz)
-        const climb = bodyLift[k] > 0 ? holeWell(Math.max(placed, bodyTaken[k]) / law[1], bodyLift[k]) : 1 - law[1] / Math.max(placed, bodyTaken[k])
-        if (climb > 0 && placed > 0) {
-          const wx = beside[3]
-          const wy = beside[4]
-          const wz = beside[5]
-          const along = (fx * wx + fy * wy + fz * wz) / placed
-          const alongSq = along * along
-          const acrossSq = Math.max(wx * wx + wy * wy + wz * wz - alongSq, 0)
-          // Inside the turnaround radius Kottler's static space stretches the radius by 1 / sqrt(f0), f0 the well's
-          // top (wellTop in step_laws.ts): the speed along it counts that much more
-          const turn = (PHOTON_SPHERE + bodyLift[k]) * law[1]
-          own = ownPace(climb, bodyLift[k] > 0 && placed < turn ? alongSq * turn / (bodyLift[k] * law[1]) : alongSq, acrossSq)
-        }
-      }
-      pace *= 1 + farClock * (own - 1)
-    }
-    if (bodies === 2) pace /= 1 + farClock * (1 / Math.sqrt(1 + state[3] * state[3] + state[4] * state[4] + state[5] * state[5]) - 1)
-  }
-  // On the pair's metric the pace is its own, and s is the star's own time
-  if (flight[ON_PAIR] > 0) clocks[1] = 1
-  else sPaceAt(state, bodies, tuning.gravityRelativity)
-  clocks[0] = pace / clocks[1]
-}
-const paceHeld = new Float64Array(4)
 
 // The dt / d tau a star's path carries on a pair's metric that moves or spins (E49): where -g_00 is below 0 (beside a
 // hole moving at 0.21 c along its motion out to 1.066 r_s, a spin's ergosphere) g U U = -c^2 has two roots that run
 // forward for one velocity by its own clock, which meet where U_0 is 0, and a path keeps the one it is on: pairMotion
 // takes the one nearest the dt / d tau it carried, moved on by its rate, d^2 t / d tau^2, over the own time since.
-// [0] and [1] where the substep opened, [2] and [3] where pairMotion last worked them out; [0] 0 for none (pairMotion's
+// [0] and [1] where the step opened, [2] and [3] where pairMotion last worked them out; [0] 0 for none (pairMotion's
 // own root, pairTime's of step_pair.ts)
 const starClock = new Float64Array(4)
 
-// pairMotion of the star in pairBody on the pair's field, its clock on the root its path is on, `since` the own time
-// from where its substep opened; with what a star system's bodies add where the frame's share flight[`at`] has them
-function starMotion (since: number, at = TO) {
-  const near = starClock[0] > 0 ? Math.max(starClock[0] + starClock[1] * since, 0) : 0
+// pairMotion of the star in pairBody on the pair's field, its clock on the root its path is on, flight[SINCE] the own time
+// from where its step opened; with what a star system's bodies add where the frame's share flight[TO] has them
+function starMotion () {
+  const near = starClock[0] > 0 ? Math.max(starClock[0] + starClock[1] * flight[SINCE], 0) : 0
   pairMotion(pairField, pairBody, pairOut, near)
   starClock[2] = 1 / Math.max(pairOut[3], 1e-9)
   starClock[3] = pairTimeRate()
@@ -1582,7 +1607,7 @@ function starMotion (since: number, at = TO) {
     othersAt[c] = pairBody[c]
     othersAt[3 + c] = pairBody[3 + c] + pairField[PAIR_FRAME_SPEED + c] * starClock[2]
   }
-  others.draw(flight[at], othersAt, othersTuning, othersGive)
+  others.draw(flight[TO], othersAt, othersTuning, othersGive)
   // A push a on U moves dt / d tau too, by p . a / E of the star's momentum p, and with it what the frame's motion takes
   // of it: u = U - F T
   let late = 0
@@ -1596,462 +1621,409 @@ function starMotion (since: number, at = TO) {
   for (let c = 0; c < 3; c++) pairOut[c] += othersGive[c] - pairField[PAIR_FRAME_SPEED + c] * late
 }
 
-// The next substep opens where pairMotion last worked its clock out
+// The next step opens where pairMotion last worked its clock out
 function starOpens () {
   starClock[0] = starClock[2]
   starClock[1] = starClock[3]
 }
 
-// Between two holes where one spins a star keeps, inside a frame, its speed beside space's own, w = u + b T, and
-// rides space's velocity where a piece opens, as the field's step does (E33; pairWhirled of pair_metric.ts, the
-// step's twin, says the law, step_space_whirl.ts the piece): what it keeps between frames is its own speed, made w
-// where the frame starts and its own again where it ends. Its pieces are bounded as the step's are, by its room
-// and the ride's speed (pieceSpan of step_laws.ts), and by MAX_STEP far out, where its room bounds nothing; a frame
-// takes WHIRL_PIECES of them at most for each 60 Hz frame it is long, the last what is left
-const WHIRL_PIECES = FIELD_STEPS
-// The pair's field where a round stands and where a piece's move is halfway (pairField of pair_metric.ts), the
-// rate of w there, the shares a kick is taken by, what pushes beside the pair (nothing), the turn the piece's ride
-// took and turns at, its velocity, and where a move started
-const whirlField = new Float64Array(PAIR_FIELD)
-const whirlMiddle = new Float64Array(PAIR_FIELD)
-const whirlRate = new Float64Array(3)
-const whirlShut = new Float64Array(3)
-const whirlNone = new Float64Array(3)
-const whirlTurned = new Float64Array(3)
-const whirlRode = new Float64Array(3)
-const whirlRides = new Float64Array(3)
-// The star's place and the speed it keeps, and where a piece's move is halfway, each three numbers; the helix a
-// ride takes (helixIn: a velocity, the turn it turns at and the time;
-// helixOut: how far it moves and the velocity turned)
-const whirlAt = new Float64Array(3)
-const whirlKept = new Float64Array(3)
-const whirlThere = new Float64Array(3)
-const helixIn = new Float64Array(7)
-const helixOut = new Float64Array(6)
-// Each body's least room round its horizon (leastRoom of units.ts), laid once a frame
-const bodyRoom = new Float64Array(BODIES)
-// The star where whirlStar leaves it, place and own speed, and the share of the frame where it met a hole's floor
-const whirlOut = new Float64Array(7)
+// ---- A star's steps ----
+//
+// A star flies the frame in steps of Dormand and Prince's fifth-order pair (quadrature.ts), each as long as the error it may
+// make allows (STAR_ERROR), as a star system's bodies do (system_motion.ts), whatever law moves it: round a lone hole that
+// does not spin some hundredth of a turn, and the frame's own length where that is shorter. So a star keeps its orbit where
+// the hole is small and a frame long against its clock as where it is large (scripts/laws/stars.mjs), and a frame costs
+// what its orbits ask. The steps are no mirror of themselves: flown back, a star returns to within their error.
 
-// The helix a velocity helixIn[0..2] that turns at helixIn[3..5] takes over the time helixIn[6]: how far it moves
-// and the velocity turned, into helixOut (streamMove of step_stream.ts, the step's)
-function helix () {
-  const vx = helixIn[0]
-  const vy = helixIn[1]
-  const vz = helixIn[2]
-  const span = helixIn[6]
-  const turn = Math.sqrt(helixIn[3] * helixIn[3] + helixIn[4] * helixIn[4] + helixIn[5] * helixIn[5])
-  const angle = turn * span
-  if (!(angle !== 0)) {
-    helixOut[0] = vx * span
-    helixOut[1] = vy * span
-    helixOut[2] = vz * span
-    helixOut[3] = vx
-    helixOut[4] = vy
-    helixOut[5] = vz
+// The star where the open step starts, and as a stage of the step stands or the step ends: its place from the main hole and
+// the velocity its law keeps (carrySpeed), six numbers; and the slopes of the seven stages by the frame's time
+const starNow = new Float64Array(6)
+const starNext = new Float64Array(6)
+const starSlopes = new Float64Array(6 * PRINCE_STAGES)
+const LAST_SLOPE = 6 * (PRINCE_STAGES - 1)
+// What the step's error is counted by at its end, a place and a speed, and the error, as a multiple of what it may be
+const starScale = new Float64Array(2)
+const starError = new Float64Array(1)
+// Where a straight piece of the path starts and ends, and where the star met what it met: its place and velocity there,
+// and the share of the frame
+const pieceFrom = new Float64Array(6)
+const pieceEnd = new Float64Array(6)
+const starMetAt = new Float64Array(7)
+
+/**
+ * The slopes of the star at `state` by the frame's time, where the frame's share flight[TO] has the bodies, into starSlopes
+ * from `to`: how its place goes and its velocity changes by its own clock (round a spinning body off the pair's metric by
+ * Kerr's time s), times how much of that clock the far camera's passes at Far Clock's share, left in flight[PACE].
+ * On the pair's own metric it is pairMotion's geodesic, its clock on the root its path is on, flight[SINCE] of its own time
+ * from where the step opened (starMotion). Else each body's pull (bodyPull) is summed beside the main hole's own motion, a
+ * growing space's push and a star system's bodies. Round a body that does not spin its clock is d tau / dt = (1 - r_s / r) /
+ * E (ownClock in step_laws.ts), E the star's energy per mass from its speed beside the body along the radius and across it,
+ * the distance no nearer than the body's surface, so nothing moves at a horizon or inside it, and in a growing space the
+ * body's well (holeWell) stands for 1 - r_s / r; round a spinning one Kerr's (kerrClock), and its turn of the place and the
+ * velocity about the axis (turnRate) is by s, d tau = Sigma / r^2 ds. Each body's clock counts the slowing its speed alone
+ * gives, which with two is taken once, as the field's step takes it.
+ */
+function starRate (state: Float64Array, to: number, bodies: number, moves: boolean, tuning: OrbitTuning) {
+  if (moves) placeBodies()
+  const farClock = flight[FAR_CLOCK]
+  if (flight[ON_PAIR] > 0) {
+    layPair()
+    for (let c = 0; c < 6; c++) pairBody[c] = state[c]
+    starMotion()
+    const pace = 1 + farClock * (pairOut[3] - 1)
+    flight[PACE] = pace
+    for (let c = 0; c < 3; c++) {
+      starSlopes[to + c] = state[3 + c] * pace
+      starSlopes[to + 3 + c] = pairOut[c] * pace
+    }
     return
   }
-  const nx = helixIn[3] / turn
-  const ny = helixIn[4] / turn
-  const nz = helixIn[5] / turn
-  // sin(a) / a and (1 - cos(a)) / a, by their series below a radian
-  const sq = angle * angle
-  const sinc = Math.abs(angle) >= 1 ? Math.sin(angle) / angle : 1 - sq / 6 * (1 - sq / 20 * (1 - sq / 42 * (1 - sq / 72)))
-  const cosc = Math.abs(angle) >= 1 ? (1 - Math.cos(angle)) / angle : angle / 2 * (1 - sq / 12 * (1 - sq / 30 * (1 - sq / 56 * (1 - sq / 90))))
-  const c = 1 - cosc * angle
-  const s = sinc * angle
-  const along = nx * vx + ny * vy + nz * vz
-  const cx = ny * vz - nz * vy
-  const cy = nz * vx - nx * vz
-  const cz = nx * vy - ny * vx
-  helixOut[0] = span * (nx * along + (vx - nx * along) * sinc + cx * cosc)
-  helixOut[1] = span * (ny * along + (vy - ny * along) * sinc + cy * cosc)
-  helixOut[2] = span * (nz * along + (vz - nz * along) * sinc + cz * cosc)
-  helixOut[3] = nx * along + (vx - nx * along) * c + cx * s
-  helixOut[4] = ny * along + (vy - ny * along) * c + cy * s
-  helixOut[5] = nz * along + (vz - nz * along) * c + cz * s
-}
-
-// dt / d tau of a star in the field `field` keeping w (whirlKept), in the speed of light (pairClockOf of
-// pair_metric.ts), into clocks[0]
-function whirlTime (field: Float64Array) {
-  pairClock[PAIR_CLOCK_LIGHT] = 1
-  pairClockOf(field, whirlKept, 0)
-  clocks[0] = pairClock[PAIR_CLOCK_TIME]
-}
-
-// The main hole's own path over the frame, from the pair's centre: where it stood as the frame began, then how far it moved
-const whirlPath = new Float64Array(6)
-// The star as whirlPieces takes it in, its place and own speed in the pair's coordinates
-const whirlIn = new Float64Array(6)
-
-/**
- * Star `i` of `orbiters` flown through the frame between two holes where one spins (whirlPieces). Its pieces move in the
- * pair's coordinates, which stand still (pairWhirled counts no frame's motion), and the stars are kept from the main hole,
- * which goes round the pair's centre: so a star goes in with that hole's place and velocity added, U = u + F T, T its dt /
- * d tau there (pairMotion), and comes out less them where it ended. A pair that stands still asks neither
- */
-function whirlStar (orbiters: Orbiters, i: number, bodies: number, secondMoves: boolean) {
-  const turning = pairTurn[TURN_RATE] !== 0
-  whirlIn[0] = orbiters.x[i]
-  whirlIn[1] = orbiters.y[i]
-  whirlIn[2] = orbiters.z[i]
-  whirlIn[3] = orbiters.vx[i]
-  whirlIn[4] = orbiters.vy[i]
-  whirlIn[5] = orbiters.vz[i]
-  if (!turning) return whirlPieces(orbiters, i, bodies, secondMoves)
-  flight[TO] = 0
-  placeBodies(bodies, TO)
-  layPair()
-  for (let c = 0; c < 6; c++) pairBody[c] = whirlIn[c]
-  starMotion(0)
-  const second = pairTurn[SECOND_SHARE]
-  for (let c = 0; c < 3; c++) {
-    whirlPath[c] = -second * bodyFrom[3 + c]
-    whirlPath[3 + c] = -second * bodyMove[3 + c]
-    whirlIn[c] += whirlPath[c]
-    whirlIn[3 + c] += pairField[PAIR_FRAME_SPEED + c] * starClock[2]
-  }
-  carryBodies(1)
-  const met = whirlPieces(orbiters, i, bodies, secondMoves)
-  flight[TO] = met > 0 ? whirlOut[6] : 1
-  placeBodies(bodies, TO)
-  layPair()
-  for (let c = 0; c < 3; c++) {
-    whirlOut[c] -= bodyAt[c]
-    whirlOut[3 + c] -= pairField[PAIR_FRAME_SPEED + c] * orbiters.clockKept[i]
-  }
-  carryBodies(-1)
-  return met
-}
-
-// Moves both bodies' paths over the frame by the main hole's own (whirlPath): into the pair's coordinates, and back at -1
-function carryBodies (way: number) {
-  for (let o = 0; o < 3 * BODIES; o += 3) {
-    for (let c = 0; c < 3; c++) {
-      bodyFrom[o + c] += way * whirlPath[c]
-      bodyMove[o + c] += way * whirlPath[3 + c]
+  const x = state[0]
+  const y = state[1]
+  const z = state[2]
+  const ux = state[3]
+  const uy = state[4]
+  const uz = state[5]
+  // What changes its velocity by its own clock, and by s; how its place goes in s; its clock's pace, and its clock's
+  // against s
+  let gx = 0
+  let gy = 0
+  let gz = 0
+  let sx = 0
+  let sy = 0
+  let sz = 0
+  let mx = ux
+  let my = uy
+  let mz = uz
+  let clock = 1
+  let sPace = 1
+  for (let k = 0; k < bodies; k++) {
+    const law = bodyLaw[k]
+    const held = bodyHeld[k]
+    const o = 3 * k
+    const fx = x - bodyAt[o]
+    const fy = y - bodyAt[o + 1]
+    const fz = z - bodyAt[o + 2]
+    const wx = ux - bodySpeed[o]
+    const wy = uy - bodySpeed[o + 1]
+    const wz = uz - bodySpeed[o + 2]
+    const size = law[1]
+    const spin = law[2]
+    const placed = Math.sqrt(fx * fx + fy * fy + fz * fz)
+    let own = 0
+    if (spin > 0) {
+      const ax = law[3]
+      const ay = law[4]
+      const az = law[5]
+      const inSize = 1 / size
+      kerrHeld(fx * inSize, fy * inSize, fz * inSize, wx, wy, wz, ax, ay, az, spin, held)
+      bodyPull(fx, fy, fz, 0, 0, 0, law, held, tuning, pulled)
+      for (let c = 0; c < 3; c++) tried[c] = state[c]
+      turnRate(k, tuning)
+      const rate = turned[0]
+      sx += pulled[0] + rate * (ay * wz - az * wy)
+      sy += pulled[1] + rate * (az * wx - ax * wz)
+      sz += pulled[2] + rate * (ax * wy - ay * wx)
+      mx += rate * (ay * fz - az * fy)
+      my += rate * (az * fx - ax * fz)
+      mz += rate * (ax * fy - ay * fx)
+      const away = Math.max(placed, leastCapture(spin) * size)
+      const lean = 0.5 * spin * size * (fx * ax + fy * ay + fz * az) / (away * away)
+      sPace *= 1 + tuning.gravityRelativity * lean * lean
+      if (farClock > 0) {
+        kerrClock(fx * inSize, fy * inSize, fz * inSize, ax, ay, az, spin, held, clocks)
+        own = Math.max(clocks[0], 0)
+      }
+    } else {
+      bodyPull(fx, fy, fz, wx, wy, wz, law, held, tuning, pulled)
+      gx += pulled[0]
+      gy += pulled[1]
+      gz += pulled[2]
+      if (farClock > 0) {
+        const at = Math.max(placed, bodyTaken[k])
+        const climb = bodyLift[k] > 0 ? holeWell(at / size, bodyLift[k]) : 1 - size / at
+        if (climb > 0 && placed > 0) {
+          const along = (fx * wx + fy * wy + fz * wz) / placed
+          const alongSq = along * along
+          const acrossSq = Math.max(wx * wx + wy * wy + wz * wz - alongSq, 0)
+          // Inside the turnaround radius Kottler's static space stretches the radius by 1 / sqrt(f0), f0 the well's
+          // top (wellTop in step_laws.ts): the speed along it counts that much more
+          const turn = (PHOTON_SPHERE + bodyLift[k]) * size
+          own = ownPace(climb, bodyLift[k] > 0 && placed < turn ? alongSq * turn / (bodyLift[k] * size) : alongSq, acrossSq)
+        }
+      }
     }
+    clock *= 1 + farClock * (own - 1)
+  }
+  if (bodies === BODIES) {
+    clock /= 1 + farClock * (1 / Math.sqrt(1 + ux * ux + uy * uy + uz * uz) - 1)
+    // The main hole's own motion, the frame's acceleration where the star stands at the moment
+    const fall = flight[FRAME_FALL]
+    const along = pairTurn[0] * bodyAt[3] + pairTurn[1] * bodyAt[4] + pairTurn[2] * bodyAt[5]
+    gx -= fall * (bodyAt[3] - pairTurn[0] * along)
+    gy -= fall * (bodyAt[4] - pairTurn[1] * along)
+    gz -= fall * (bodyAt[5] - pairTurn[2] * along)
+  }
+  // A growing space's push away from the main hole, H^2 r per the star's own time (Kottler's static frame)
+  const push = flight[GROWTH_PUSH]
+  gx += push * x
+  gy += push * y
+  gz += push * z
+  // and what a star system's bodies add there (StarDraw)
+  if (others !== null) {
+    // (the main hole goes round the holes' centre at the second's share of its velocity, the other way)
+    for (let c = 0; c < 3; c++) {
+      othersAt[c] = state[c]
+      othersAt[3 + c] = state[3 + c] - pairTurn[SECOND_SHARE] * bodySpeed[3 + c]
+    }
+    others.draw(flight[TO], othersAt, tuning, othersGive)
+    gx += othersGive[0]
+    gy += othersGive[1]
+    gz += othersGive[2]
+  }
+  flight[PACE] = clock
+  const inS = clock / sPace
+  starSlopes[to] = mx * inS
+  starSlopes[to + 1] = my * inS
+  starSlopes[to + 2] = mz * inS
+  starSlopes[to + 3] = gx * clock + sx * inS
+  starSlopes[to + 4] = gy * clock + sy * inS
+  starSlopes[to + 5] = gz * clock + sz * inS
+}
+
+// What an error is counted by at `state`, whose slopes stand from `at`: how far its nearest body is, and the speed it falls
+// that far at, into starScale
+function layScale (state: Float64Array, at: number, bodies: number) {
+  let nearSq = Infinity
+  for (let k = 0; k < bodies; k++) {
+    const o = 3 * k
+    const fx = state[0] - bodyAt[o]
+    const fy = state[1] - bodyAt[o + 1]
+    const fz = state[2] - bodyAt[o + 2]
+    nearSq = Math.min(nearSq, fx * fx + fy * fy + fz * fz)
+  }
+  const near = Math.max(Math.sqrt(nearSq), 1e-9)
+  const gx = starSlopes[at + 3]
+  const gy = starSlopes[at + 4]
+  const gz = starSlopes[at + 5]
+  starScale[0] = near
+  starScale[1] = Math.max(Math.sqrt(Math.sqrt(gx * gx + gy * gy + gz * gz) * near), 1e-9)
+}
+
+// Tries a step of flight[SPAN] from starNow, whose slopes stand first, over the frame's shares flight[FROM] to flight[TO]:
+// where it ends into starNext, its slopes there last, and its error into starError. The bodies are left where it ends
+function tryStep (bodies: number, moves: boolean, tuning: OrbitTuning) {
+  const span = flight[SPAN]
+  const from = flight[FROM]
+  const to = flight[TO]
+  const opened = flight[PACE]
+  for (let s = 1; s < PRINCE_STAGES; s++) {
+    const weights = PRINCE_WEIGHTS[s]
+    for (let c = 0; c < 6; c++) {
+      let slope = 0
+      for (let w = 0; w < s; w++) slope += weights[w] * starSlopes[6 * w + c]
+      starNext[c] = starNow[c] + slope * span
+    }
+    flight[TO] = from + (to - from) * PRINCE_TIMES[s]
+    flight[SINCE] = span * PRINCE_TIMES[s] * opened
+    starRate(starNext, 6 * s, bodies, moves, tuning)
+  }
+  flight[TO] = to
+  layScale(starNext, LAST_SLOPE, bodies)
+  starError[0] = 0
+  for (let c = 0; c < 6; c++) {
+    let error = 0
+    for (let s = 0; s < PRINCE_STAGES; s++) error += PRINCE_ERRORS[s] * starSlopes[6 * s + c]
+    const share = Math.abs(error * span) / (starScale[c < 3 ? 0 : 1] * STAR_ERROR)
+    // (numbers that failed are past any error it may make)
+    if (!(share <= starError[0])) starError[0] = share === share ? share : Infinity
   }
 }
 
+// Whether the step just tried comes near enough to one of `surfaces` that the star may have met it, or a pass it is in has
+// still to take part of it: between its two ends a path comes no nearer than their distances less its own length leave, its
+// length here that of its faster end's speed and the body's own way, and half as much again
+function mayMeet (orbiters: Orbiters, i: number) {
+  if (orbiters.lost[2 * i] > 0 || orbiters.lost[2 * i + 1] > 0) return true
+  let fastSq = 0
+  for (let at = 0; at <= LAST_SLOPE; at += LAST_SLOPE) {
+    fastSq = Math.max(fastSq, starSlopes[at] * starSlopes[at] + starSlopes[at + 1] * starSlopes[at + 1] + starSlopes[at + 2] * starSlopes[at + 2])
+  }
+  const path = Math.sqrt(fastSq) * Math.abs(flight[SPAN])
+  for (let kind = 0; kind < 4; kind++) {
+    if (!(surfaces[kind] > 0)) continue
+    const o = 3 * (kind & 1)
+    let began = 0
+    let ended = 0
+    let gone = 0
+    for (let c = 0; c < 3; c++) {
+      const a = starNow[c] - bodyWas[o + c]
+      const b = starNext[c] - bodyAt[o + c]
+      const moved = bodyAt[o + c] - bodyWas[o + c]
+      began += a * a
+      ended += b * b
+      gone += moved * moved
+    }
+    // (a moving hole's floor is read in its own frame, where the way along its motion is the longer: boostMove)
+    if (Math.sqrt(began) + Math.sqrt(ended) - 1.5 * (path + Math.sqrt(gone)) <= 2 * surfaces[kind]) return true
+  }
+  return false
+}
+
+// The star at the share `share` of the straight piece pieceFrom to pieceEnd of its path, and the share of the frame there,
+// into starMetAt, and the bodies where they stand then
+function pieceAt (share: number, moves: boolean) {
+  for (let c = 0; c < 6; c++) starMetAt[c] = pieceFrom[c] + (pieceEnd[c] - pieceFrom[c]) * share
+  const to = flight[TO]
+  starMetAt[6] = flight[FROM] + (to - flight[FROM]) * share
+  if (!moves) return
+  flight[TO] = starMetAt[6]
+  placeBodies()
+  flight[TO] = to
+}
+
 /**
- * Star `i` of `orbiters`, handed in whirlIn, flown flight[ELAPSED] of the frame's time (r_s / c, its sign the way time runs) between two holes
- * where one spins, on the pair's metric (stepOrbiters lays its row, its bodies and its surfaces): the field's step's
- * whirled pieces (step_space_whirl.ts), w kept and space's velocity ridden whole. Leaves the star's place and own
- * speed in whirlOut, and returns what it met (meeting of stepOrbiters: 0 nothing, 1 the main body's surface, 2 the
- * second hole's, 3 the main hole's tides, 4 the second's; 5 and 6 the main hole's floor and the second's, inside which
- * it goes on by that hole's own law from the share of the frame in whirlOut[6]: ownStar), -1 where it flew past
- * Escape (flight[ESCAPE]), in flight[WHIRL_MOST] pieces at most. Its numbers come in arrays, which box none of them
+ * What star `i` met over the step just tried (0 nothing, 1 the main body's surface, 2 the second hole's, 3 the main hole's
+ * tides, 4 the second's), and there its place, its velocity and the share of the frame, into starMetAt. Its path is the cubic
+ * through the step's two ends with their slopes, walked in straight pieces of MAX_STEP at most, each tested against each
+ * body's surface and each hole's tides outside it, from where the body stands at each end of the piece. Where the reach of
+ * a hole's tides is met the pass is decided (passDecide), and the star comes apart where it crosses r_t, along the same piece
+ * too, or where its orbit turns short of it (passTear, passTurned): a star torn whole is gone, one the pass leaves goes on.
  */
-function whirlPieces (orbiters: Orbiters, i: number, bodies: number, secondMoves: boolean) {
+function starMet (orbiters: Orbiters, i: number, bodies: number, moves: boolean, way: number, tuning: OrbitTuning) {
+  const from = flight[FROM]
+  const to = flight[TO]
+  const span = flight[SPAN]
+  const pieces = Math.max(Math.ceil(Math.abs(span) / MAX_STEP), 1)
+  let meeting = 0
+  for (let c = 0; c < 6; c++) pieceEnd[c] = starNow[c]
+  for (let piece = 1; piece <= pieces && meeting === 0; piece++) {
+    const u = piece / pieces
+    const v = 1 - u
+    for (let c = 0; c < 6; c++) {
+      pieceFrom[c] = pieceEnd[c]
+      pieceEnd[c] = piece === pieces ? starNext[c]
+        : (1 + 2 * u) * v * v * starNow[c] + (3 - 2 * u) * u * u * starNext[c] + span * u * v * (v * starSlopes[c] - u * starSlopes[LAST_SLOPE + c])
+    }
+    flight[FROM] = from + (to - from) * (piece - 1) / pieces
+    flight[TO] = piece === pieces ? to : from + (to - from) * u
+    if (moves) placeBodies()
+    for (let c = 0; c < 3; c++) {
+      moveEnds[c] = pieceFrom[c]
+      moveEnds[3 + c] = pieceEnd[c]
+    }
+    let first = 2
+    for (let kind = 0; kind < 4; kind++) {
+      if (!(surfaces[kind] > (kind < 2 ? 0 : surfaces[kind - 2]))) continue
+      surfaceMet(kind)
+      const share = sphereMove[7]
+      if (share >= 0 && share < first) {
+        first = share
+        meeting = kind + 1
+      }
+    }
+    if (meeting >= 3) {
+      const k = meeting - 3
+      const kind = meeting - 1
+      pieceAt(first, moves)
+      if (!(orbiters.passing[i] & (1 << k))) {
+        passDecide(orbiters, i, k, starMetAt, tuning)
+        surfaces[kind] = orbiters.tearAt[2 * i + k]
+        meeting = 0
+        if (surfaces[kind] > surfaces[k]) {
+          if (moves) placeBodies()
+          surfaceMet(kind)
+          first = sphereMove[7]
+          if (first >= 0) meeting = kind + 1
+        }
+      }
+      if (meeting >= 3) {
+        pieceAt(first, moves)
+        surfaces[kind] = 0
+        if (!passTear(orbiters, i, k, starMetAt, way, tuning)) meeting = 0
+      }
+    }
+    if (meeting === 0) {
+      if (moves) placeBodies()
+      if (orbiters.lost[2 * i] > 0 || orbiters.lost[2 * i + 1] > 0) {
+        meeting = passTurned(orbiters, i, bodies, pieceEnd, way, tuning)
+        first = 1
+      }
+      if (moves) for (let o = 3; o < 6; o++) bodyWas[o] = bodyAt[o]
+    }
+    if (meeting > 0) pieceAt(first, moves)
+  }
+  flight[FROM] = from
+  flight[TO] = to
+  return meeting
+}
+
+/**
+ * Flies star `i` of `orbiters` from starNow through the frame flight[ELAPSED] long, in steps as long as the error each may
+ * make allows, tried again shorter while it is past that. Leaves it in starNow, and returns what it met (starMet, where in
+ * starMetAt too), -1 where it flew past Escape or its numbers failed. The step it asks for next is kept for the next frame
+ * (Orbiters' stepAsked): a frame that ends short of it takes nothing from it.
+ */
+function flyStar (orbiters: Orbiters, i: number, bodies: number, moves: boolean, tuning: OrbitTuning) {
   const elapsed = flight[ELAPSED]
-  const most = flight[WHIRL_MOST]
-  const escape = flight[ESCAPE]
   const whole = Math.abs(elapsed)
   const way = elapsed < 0 ? -1 : 1
-  const farClock = flight[FAR_CLOCK]
-  let x = whirlIn[0]
-  let y = whirlIn[1]
-  let z = whirlIn[2]
-  whirlKept[0] = whirlIn[3]
-  whirlKept[1] = whirlIn[4]
-  whirlKept[2] = whirlIn[5]
-  let fromX = x
-  let fromY = y
-  let fromZ = z
-  // The speed kept where the open piece started, for the speed where a move meets a surface
-  let startX = 0
-  let startY = 0
-  let startZ = 0
-  let left = whole
-  // The half kick that closes the open piece, none before the first (its sign the way time runs)
-  let closeSpan = 0
-  let beside = false
-  let meeting = 0
-  whirlTurned.fill(0)
-  whirlRode.fill(0)
-  for (let piece = 0; ; piece++) {
-    // The frame's share where the round stands, and where the move it ends started
-    flight[TO] = whole > 0 ? 1 - left / whole : 0
-    if (piece > 0) {
-      // The move is tested against each body's surface and each hole's tides outside it, in the body's own frame as
-      // it moves through the frame, from where the ride alone would have put its start: that turn about the body
-      // keeps its distance
-      let first = 2
-      const ridden = Math.sqrt(whirlRode[0] * whirlRode[0] + whirlRode[1] * whirlRode[1] + whirlRode[2] * whirlRode[2])
-      for (let kind = 0; kind < 4; kind++) {
-        if (!(surfaces[kind] > (kind < 2 ? 0 : surfaces[kind - 2]))) continue
-        const o = 3 * (kind & 1)
-        let sx = fromX - bodyFrom[o] - bodyMove[o] * flight[FROM]
-        let sy = fromY - bodyFrom[o + 1] - bodyMove[o + 1] * flight[FROM]
-        let sz = fromZ - bodyFrom[o + 2] - bodyMove[o + 2] * flight[FROM]
-        if (ridden > 0) {
-          const ax = whirlRode[0] / ridden
-          const ay = whirlRode[1] / ridden
-          const az = whirlRode[2] / ridden
-          const c = Math.cos(ridden)
-          const s = Math.sin(ridden)
-          const along = (ax * sx + ay * sy + az * sz) * (1 - c)
-          const tx = sx * c + (ay * sz - az * sy) * s + ax * along
-          const ty = sy * c + (az * sx - ax * sz) * s + ay * along
-          const tz = sz * c + (ax * sy - ay * sx) * s + az * along
-          sx = tx
-          sy = ty
-          sz = tz
-        }
-        const ex = x - bodyFrom[o] - bodyMove[o] * flight[TO]
-        const ey = y - bodyFrom[o + 1] - bodyMove[o + 1] * flight[TO]
-        const ez = z - bodyFrom[o + 2] - bodyMove[o + 2] * flight[TO]
-        sphereMove[0] = sx
-        sphereMove[1] = sy
-        sphereMove[2] = sz
-        sphereMove[3] = ex
-        sphereMove[4] = ey
-        sphereMove[5] = ez
-        // (a hole's floor read in its own frame: E66)
-        if (kind < 2 && floorOwn[kind] > 0) boostMove(kind)
-        sphereMove[6] = surfaces[kind]
-        sphereMet(sphereMove)
-        const share = sphereMove[7]
-        if (share >= 0 && share < first) {
-          first = share
-          meeting = kind + 1
-          const bx = bodyFrom[o] + bodyMove[o] * flight[TO]
-          const by = bodyFrom[o + 1] + bodyMove[o + 1] * flight[TO]
-          const bz = bodyFrom[o + 2] + bodyMove[o + 2] * flight[TO]
-          whirlOut[0] = bx + sx + (ex - sx) * share
-          whirlOut[1] = by + sy + (ey - sy) * share
-          whirlOut[2] = bz + sz + (ez - sz) * share
-        }
-      }
-      if (meeting > 0) {
-        // It stands where it met it, keeping the speed the open piece's two ends give in that share, made its own
-        // speed by the field there; one that met a hole's floor goes on inside it by that hole's own law from that
-        // share of the frame (ownStar)
-        whirlKept[0] = startX + (whirlKept[0] - startX) * first
-        whirlKept[1] = startY + (whirlKept[1] - startY) * first
-        whirlKept[2] = startZ + (whirlKept[2] - startZ) * first
-        whirlOut[6] = flight[FROM] + (flight[TO] - flight[FROM]) * first
-        if (secondMoves) placeBodies(bodies, TO)
-        layPair()
-        pairFieldAt(pairField, whirlOut, whirlField)
-        whirlTime(whirlField)
-        starClock[0] = clocks[0]
-        starClock[1] = 0
-        orbiters.clockKept[i] = clocks[0]
-        for (let c = 0; c < 3; c++) whirlOut[3 + c] = whirlKept[c] - whirlField[PAIR_FIELD_CARRY + c] * clocks[0]
-        return meeting <= 2 && floorOwn[meeting - 1] > 0 ? meeting + 4 : meeting
-      }
-      const mainX = x - bodyFrom[0] - bodyMove[0] * flight[TO]
-      const mainY = y - bodyFrom[1] - bodyMove[1] * flight[TO]
-      const mainZ = z - bodyFrom[2] - bodyMove[2] * flight[TO]
-      if (mainX * mainX + mainY * mainY + mainZ * mainZ > escape * escape || x !== x) {
-        whirlOut[0] = x
-        whirlOut[1] = y
-        whirlOut[2] = z
-        return -1
-      }
-    }
-    // The pair's field where the round stands and the rate of w in it, at the speed the closing kick leaves, less
-    // the turn of the piece it closes; the speed kept is made w at the frame's first round, its clock on the root its path
-    // carried from the frame before (E49)
-    if (secondMoves) placeBodies(bodies, TO)
-    layPair()
-    whirlAt[0] = x
-    whirlAt[1] = y
-    whirlAt[2] = z
-    whirlShut[0] = 1
-    whirlShut[1] = 0
-    whirlShut[2] = closeSpan
-    pairWhirled(pairField, whirlAt, whirlKept, !beside, whirlShut, whirlNone, whirlNone, whirlTurned, 2, whirlField, whirlRate, false, beside ? 0 : orbiters.clockKept[i])
-    beside = true
-    // (a star system's bodies pull it beside the pair, from where it stands off the main hole, at its own speed, w - b T)
-    if (others !== null) {
-      whirlTime(whirlField)
-      for (let c = 0; c < 3; c++) {
-        othersAt[c] = whirlAt[c] - bodyAt[c]
-        othersAt[3 + c] = whirlKept[c] - whirlField[PAIR_FIELD_CARRY + c] * clocks[0]
-      }
-      others.draw(flight[TO], othersAt, othersTuning, othersGive)
-      // (w = U + b T: T moves with it by h w . (a + b dT) / (N^2 T))
-      fieldStretch(whirlField, whirlKept, 0, othersSpeed, 0)
-      let pushed = 0
-      let carried = 0
-      for (let c = 0; c < 3; c++) {
-        pushed += othersSpeed[c] * othersGive[c]
-        carried += othersSpeed[c] * whirlField[PAIR_FIELD_CARRY + c]
-      }
-      const late = pushed / Math.max(whirlField[PAIR_FIELD_LAPSE] * clocks[0] - carried, LEAST_ENERGY)
-      for (let c = 0; c < 3; c++) whirlRate[c] += othersGive[c] + whirlField[PAIR_FIELD_CARRY + c] * late
-    }
-    // The half kick that closes the piece before
-    for (let c = 0; c < 3; c++) whirlKept[c] += whirlRate[c] * closeSpan
-    if (left <= 0) break
-    // The next piece opens with that pull less its own ride's turn in its place: the turn of space where it starts,
-    // at which space's own velocity there, -b, the ride, turns
-    whirlTime(whirlField)
-    let time = clocks[0]
-    const dx = whirlTurned[0] - whirlField[PAIR_FIELD_TURN]
-    const dy = whirlTurned[1] - whirlField[PAIR_FIELD_TURN + 1]
-    const dz = whirlTurned[2] - whirlField[PAIR_FIELD_TURN + 2]
-    const kx = whirlKept[0]
-    const ky = whirlKept[1]
-    const kz = whirlKept[2]
-    const gx = whirlRate[0] + time * (dy * kz - dz * ky)
-    const gy = whirlRate[1] + time * (dz * kx - dx * kz)
-    const gz = whirlRate[2] + time * (dx * ky - dy * kx)
-    for (let c = 0; c < 3; c++) {
-      whirlTurned[c] = whirlField[PAIR_FIELD_TURN + c]
-      whirlRides[c] = -whirlField[PAIR_FIELD_CARRY + c]
-    }
-    // Its room round each body (fieldRoom of step_laws.ts, from the horizon its floor holds), and the piece it
-    // bounds (pieceSpan): its own motion by its room, the ride by the distance
-    let room = 1e18
-    let wide = 1e18
-    let nearest = 1e18
-    let along = 0
-    for (let k = 0; k < bodies; k++) {
-      const o = 3 * k
-      const ox = x - bodyAt[o]
-      const oy = y - bodyAt[o + 1]
-      const oz = z - bodyAt[o + 2]
-      const away = Math.sqrt(ox * ox + oy * oy + oz * oz)
-      const size = pairField[PAIR_SIZES + k]
-      const spin = bodyLaw[k][2]
-      const here = spin > 0 || farClock > 0 ? Math.max(Math.max(away, pairField[PAIR_FLOORS + k]) - size * bodyHorizon[2 * k + 1], size * bodyRoom[k]) : away
-      nearest = Math.min(nearest, away)
-      wide = Math.min(wide, spin > 0 ? here : away)
-      if (here < room) {
-        room = here
-        along = away > 0 ? (kx * ox + ky * oy + kz * oz) / away : 0
-      }
-    }
-    let pace = 1 + (1 / time - 1) * farClock
-    const fast = Math.sqrt(kx * kx + ky * ky + kz * kz)
-    const quick = Math.max(fast, Math.sqrt(Math.sqrt(gx * gx + gy * gy + gz * gz) * nearest))
-    const turnSpeed = Math.sqrt(whirlRides[0] * whirlRides[0] + whirlRides[1] * whirlRides[1] + whirlRides[2] * whirlRides[2]) * time
-    const bound = Math.min(FIELD_PIECE * Math.min(room / Math.max(Math.abs(along) * pace, 1e-6), wide / Math.max(quick * pace, 1e-6),
-      nearest / Math.max(turnSpeed * pace, 1e-6)), MAX_STEP) / flight[FINE]
-    const span = piece < most - 1 ? Math.min(left, bound) : left
-    let lived = way * span * pace
-    // The middle of its move, found once, and twice while Far Clock makes its own time the clock's: half the ride
-    // from where it starts, w turned with it, and half the move at its own velocity there, w less what space's
-    // velocity differs from the ride's by. The last round moves it by the field the round before read
-    flight[FROM] = flight[TO]
-    flight[MIDDLE] = whole > 0 ? 1 - (left - 0.5 * span) / whole : 0
-    const middles = farClock > 0 ? 2 : 1
-    const tx = whirlTurned[0]
-    const ty = whirlTurned[1]
-    const tz = whirlTurned[2]
-    let ridden = 0
-    let rx = x
-    let ry = y
-    let rz = z
-    let hx = 0
-    let hy = 0
-    let hz = 0
-    let goX = 0
-    let goY = 0
-    let goZ = 0
-    for (let round = 0; round <= middles; round++) {
-      ridden = lived * time
-      helixIn[0] = whirlRides[0]
-      helixIn[1] = whirlRides[1]
-      helixIn[2] = whirlRides[2]
-      helixIn[3] = tx
-      helixIn[4] = ty
-      helixIn[5] = tz
-      helixIn[6] = 0.5 * ridden
-      helix()
-      rx = x + helixOut[0]
-      ry = y + helixOut[1]
-      rz = z + helixOut[2]
-      helixIn[0] = kx + gx * 0.5 * lived
-      helixIn[1] = ky + gy * 0.5 * lived
-      helixIn[2] = kz + gz * 0.5 * lived
-      helix()
-      hx = helixOut[3]
-      hy = helixOut[4]
-      hz = helixOut[5]
-      if (round === 0) {
-        goX = hx
-        goY = hy
-        goZ = hz
-      }
-      if (round < middles) {
-        whirlThere[0] = rx + goX * 0.5 * lived
-        whirlThere[1] = ry + goY * 0.5 * lived
-        whirlThere[2] = rz + goZ * 0.5 * lived
-        if (secondMoves) placeBodies(bodies, MIDDLE)
-        layPair()
-        pairFieldAt(pairField, whirlThere, whirlMiddle)
-      }
-      whirlKept[0] = hx
-      whirlKept[1] = hy
-      whirlKept[2] = hz
-      whirlTime(whirlMiddle)
-      time = clocks[0]
-      const ox = whirlThere[0] - x
-      const oy = whirlThere[1] - y
-      const oz = whirlThere[2] - z
-      goX = hx - (whirlMiddle[PAIR_FIELD_CARRY] + whirlRides[0] + ty * oz - tz * oy) * time
-      goY = hy - (whirlMiddle[PAIR_FIELD_CARRY + 1] + whirlRides[1] + tz * ox - tx * oz) * time
-      goZ = hz - (whirlMiddle[PAIR_FIELD_CARRY + 2] + whirlRides[2] + tx * oy - ty * ox) * time
-      if (round < middles) {
-        pace = 1 + (1 / time - 1) * farClock
-        lived = way * span * pace
-      }
-    }
-    // The move at its own velocity, then the ride's other half from where the move ends: the rigid motion's
-    // velocity there, its velocity where it started and its turn about it
-    fromX = x
-    fromY = y
-    fromZ = z
-    startX = kx
-    startY = ky
-    startZ = kz
-    x = rx + goX * lived
-    y = ry + goY * lived
-    z = rz + goZ * lived
-    helixIn[0] = whirlRides[0] + ty * (z - fromZ) - tz * (y - fromY)
-    helixIn[1] = whirlRides[1] + tz * (x - fromX) - tx * (z - fromZ)
-    helixIn[2] = whirlRides[2] + tx * (y - fromY) - ty * (x - fromX)
-    helixIn[3] = tx
-    helixIn[4] = ty
-    helixIn[5] = tz
-    helixIn[6] = 0.5 * ridden
-    helix()
-    x += helixOut[0]
-    y += helixOut[1]
-    z += helixOut[2]
-    helixIn[0] = hx
-    helixIn[1] = hy
-    helixIn[2] = hz
-    helix()
-    whirlKept[0] = helixOut[3]
-    whirlKept[1] = helixOut[4]
-    whirlKept[2] = helixOut[5]
-    whirlRode[0] = tx * ridden
-    whirlRode[1] = ty * ridden
-    whirlRode[2] = tz * ridden
-    closeSpan = 0.5 * lived
-    left -= span
+  const escape = flight[ESCAPE]
+  const most = flight[STEPS_MOST]
+  if (!(whole > 0)) return 0
+  flight[TO] = 0
+  flight[SINCE] = 0
+  starRate(starNow, 0, bodies, moves, tuning)
+  starOpens()
+  for (let o = 0; o < 3 * bodies; o++) bodyWas[o] = bodyAt[o]
+  let asked = orbiters.stepAsked[i]
+  if (!(asked > 0)) {
+    layScale(starNow, 0, bodies)
+    asked = STAR_FIRST * starScale[0] / starScale[1]
   }
-  // What it kept beside space's own is its own speed again where the frame ends, its dt / d tau kept for the next (E49)
-  whirlTime(whirlField)
-  orbiters.clockKept[i] = clocks[0]
-  whirlOut[0] = x
-  whirlOut[1] = y
-  whirlOut[2] = z
-  for (let c = 0; c < 3; c++) whirlOut[3 + c] = whirlKept[c] - whirlField[PAIR_FIELD_CARRY + c] * clocks[0]
-  return 0
+  let left = whole
+  let meeting = 0
+  for (let tries = 0; left > 0 && meeting === 0 && tries < most; tries++) {
+    const last = asked >= left
+    const span = last ? left : asked
+    const opened = flight[PACE]
+    flight[FROM] = 1 - left / whole
+    flight[TO] = last ? 1 : 1 - (left - span) / whole
+    flight[SPAN] = way * span
+    tryStep(bodies, moves, tuning)
+    const longer = princeNext(starError[0])
+    if (starError[0] > 1) {
+      asked = span * Math.min(longer, 1)
+      flight[PACE] = opened
+      continue
+    }
+    asked = last && longer >= PRINCE_LONGEST ? Math.max(asked, span * longer) : span * longer
+    if (mayMeet(orbiters, i)) meeting = starMet(orbiters, i, bodies, moves, way, tuning)
+    if (meeting > 0) {
+      // (its clock where it met it, for the hole's own law to go on from: ownStar)
+      const share = (starMetAt[6] - flight[FROM]) / Math.max(flight[TO] - flight[FROM], 1e-12)
+      starClock[0] += (starClock[2] - starClock[0]) * share
+      for (let c = 0; c < 6; c++) starNow[c] = starMetAt[c]
+      break
+    }
+    starOpens()
+    for (let c = 0; c < 6; c++) {
+      starNow[c] = starNext[c]
+      starSlopes[c] = starSlopes[LAST_SLOPE + c]
+    }
+    if (moves) for (let o = 3; o < 6; o++) bodyWas[o] = bodyAt[o]
+    left = last ? 0 : left - span
+    const rSq = starNow[0] * starNow[0] + starNow[1] * starNow[1] + starNow[2] * starNow[2]
+    if (!(rSq <= escape * escape)) meeting = -1
+  }
+  orbiters.stepAsked[i] = asked
+  return meeting
 }
 
 /**
  * The pace of a body's own clock against a far camera's round a body that does not spin, d tau / dt = (1 - r_s /
  * r) / E (ownClock in step_laws.ts): `climb` is 1 - r_s / r, above 0, and `alongSq` and `acrossSq` the squares of
- * the body's own speed along the radius and across it, in light's. The stars' (paceAt) and a flow's Gravity Pace
+ * the body's own speed along the radius and across it, in light's. The stars' (starRate) and a flow's Gravity Pace
  * (layPath in flows.ts); the mirror row ownClock holds it to the step's.
  */
 export const ownPace = (climb: number, alongSq: number, acrossSq: number) => climb / Math.sqrt(climb * (1 + acrossSq) + alongSq)
@@ -2081,6 +2053,7 @@ export function kickOrbiters (orbiters: Orbiters, flight: number, light: number)
 // Forgets the stars and the traces they left
 export function clearOrbiters (orbiters: Orbiters) {
   orbiters.count = 0
+  orbiters.waiting = 0
   orbiters.rowCount = 0
   orbiters.rowSeconds = 0
   orbiters.dimmed = 0
@@ -2179,8 +2152,6 @@ export function stepOrbiters (
   const radius = shadowRadius / SHADOW_RADII
   const taken = bodyTaken[0]
   const elapsed = dt * speed * lightSpeed / radius
-  const steps = Math.min(Math.max(Math.ceil(Math.abs(elapsed) / MAX_STEP), 1), MAX_STEPS)
-  const step = elapsed / steps
   const { orbitEscape: escape, orbitFadeIn: fadeIn, ringStarFlare: flare, ringStarSpread: flareSpread } = tuning
   // Where the main hole's tides tear a star, by the mass it has so far (tidalRadius): only outside the surface
   // it takes a star at, inside which it swallows the star whole
@@ -2195,21 +2166,17 @@ export function stepOrbiters (
   const paired = second.mass > 0 && apartSq > 0
   const bodies = paired ? 2 : 1
   flight[FAR_CLOCK] = farClock
+  flight[ELAPSED] = elapsed
   bodyLift[0] = spun ? 0 : lift
   flight[GROWTH_PUSH] = spun || !(lift > 0) ? 0 : push
-  for (let c = 0; c < 3; c++) {
-    bodyFrom[c] = 0
-    bodyMove[c] = 0
-    bodySpeed[c] = 0
-  }
-  // The second hole moves through the frame from where it stood at the last one, at the speed that takes it
+  // The second hole moves through the frame from where it stood at the last one (placeBodies), at the speed that takes it
   // there in the stars' time, which its own laws read the star's speed beside: unless it was not there, or
   // would have had to outrun light (a cut, or the pair kept by a clock of its own), and then it stands where
   // it stands now through the frame
   if (paired) layBody(1, second, tuning)
   const secondSpin = bodyLaw[1][2]
   const secondSpun = paired && secondSpin > 0
-  // Whether it moves through the frame: the bodies are placed anew for each substep only then
+  // Whether it moves through the frame: the bodies are placed anew for each slope of a step only then
   let secondMoves = false
   if (paired) {
     const was = orbiters.secondWas
@@ -2225,9 +2192,6 @@ export function stepOrbiters (
     bodyMove[3] = moving ? moveX : 0
     bodyMove[4] = moving ? moveY : 0
     bodyMove[5] = moving ? moveZ : 0
-    bodySpeed[3] = moving ? moveX / elapsed : 0
-    bodySpeed[4] = moving ? moveY / elapsed : 0
-    bodySpeed[5] = moving ? moveZ / elapsed : 0
     // How the line from the main hole to the second turned over the frame (pairTurned of pair_metric.ts): its axis
     // and the angle from where it stood to where it stands, over the frame's time
     const normalX = was[1] * second.z - was[2] * second.y
@@ -2242,6 +2206,8 @@ export function stepOrbiters (
     const total = Math.max(mass + second.mass, 1e-12)
     pairTurn[FIRST_SHARE] = Math.max(mass, 0) / total
     pairTurn[SECOND_SHARE] = second.mass / total
+    const wasSq = was[0] * was[0] + was[1] * was[1] + was[2] * was[2]
+    pairTurn[LINE_GREW] = turns ? Math.sqrt(apartSq / wasSq) - 1 : 0
     was[0] = second.x
     was[1] = second.y
     was[2] = second.z
@@ -2249,12 +2215,16 @@ export function stepOrbiters (
     pairTurn.fill(0)
   }
   orbiters.secondKnown = paired
+  bodySpeed.fill(0)
   for (let o = 0; o < 3 * bodies; o++) bodyAt[o] = bodyFrom[o]
+  flight[TO] = 0
+  if (secondMoves) placeBodies()
+  leaveDebris(orbiters, bodies, way)
   // The stars ride the main hole, whose own motion is the pair's: it turns about their centre of mass at the rate
   // the line between them turned over the frame, so the frame's acceleration is the second's share of the mass
   // times rate^2 times the line across the turn's axis, toward the second, whatever turns the pair (Kepler's rate
   // or a clock of its own) and none while the pair stands still. A star feels it the other way
-  const frameFall = pairTurn[SECOND_SHARE] * pairTurn[TURN_RATE] * pairTurn[TURN_RATE]
+  flight[FRAME_FALL] = pairTurn[SECOND_SHARE] * pairTurn[TURN_RATE] * pairTurn[TURN_RATE]
   // Where both holes pull at nature's knobs, and where one spins Frame Drag is 1 and Drag Falloff 0, the stars move
   // on the pair's own metric, the field's there (E18, E26), in the main hole's frame (layPair): sizes 2 G M / c^2 by
   // their pull, their masses here, each one's spin chi along its axis, and floors the surfaces that take a star,
@@ -2264,12 +2234,8 @@ export function stepOrbiters (
   const onPair = paired && mass > 0 && tuning.gravity === 1 && tuning.gravityFalloff === 2 && tuning.gravityRelativity === 1 &&
     (!spinning || (tuning.frameDrag === 1 && tuning.frameDragFalloff === 0))
   const split = spinning && !onPair
-  // Between two holes where one spins a star keeps w within the frame and rides the whirl (whirlStar), in as
-  // many pieces as its room asks, up to WHIRL_PIECES for each 60 Hz frame the frame is long
-  const whirled = onPair && spinning
-  flight[WHIRL_MOST] = Math.ceil(WHIRL_PIECES * tuning.fine * Math.max(dt * REFERENCE_FPS, 1))
-  flight[FINE] = tuning.fine
-  flight[ELAPSED] = elapsed
+  flight[OWN_MOST] = Math.ceil(OWN_PIECES * Math.max(dt * REFERENCE_FPS, 1))
+  flight[STEPS_MOST] = Math.ceil(STAR_STEPS * Math.max(dt * REFERENCE_FPS, 1))
   flight[ESCAPE] = escape
   flight[ON_PAIR] = onPair ? 1 : 0
   if (onPair) {
@@ -2317,9 +2283,6 @@ export function stepOrbiters (
     }
   }
   const tidalSecond = paired ? tidalRadius(tuning.orbitTidal, tuning.starRadius, tuning.starMass, second.mass) : 0
-  // The pace is the same everywhere with no far camera's clock and no hole's own Kerr law: each substep is its
-  // own time
-  const paced = farClock > 0 || split
   // Round a pair on its metric that moves or spins a star's light reads its 4-velocity in the holes' own frames, as the
   // field's bodies' does (F47, pairSeen): the step's `lit`. Off the metric no frame of the hole's own is the law, and
   // round a still pair that does not spin those frames are the coordinates
@@ -2364,34 +2327,16 @@ export function stepOrbiters (
     starTides[1] = tidalSecond * own
     surfaces[2] = passing & 1 ? orbiters.tearAt[2 * i] : LOSS_REACH * starTides[0]
     surfaces[3] = passing & 2 ? orbiters.tearAt[2 * i + 1] : LOSS_REACH * starTides[1]
-    // The star where a substep starts (s), and as a round of the substep leaves it (p, u), in names of this one
-    // loop: a substep reads and writes them a few hundred times a star, and held in the cells of an array, with
-    // a call for each step of it, the same arithmetic took five times longer (254 against 48 microseconds a
-    // frame for 128 stars)
-    let sx = x[i]
-    let sy = y[i]
-    let sz = z[i]
-    let svx = vx[i]
-    let svy = vy[i]
-    let svz = vz[i]
-    let px = sx
-    let py = sy
-    let pz = sz
-    let ux = svx
-    let uy = svy
-    let uz = svz
-    // What a substep met (0 nothing, 1 the main body's surface, 2 the second hole's, 3 the main hole's tides, 4
-    // the second hole's), and where
+    // The star as the frame leaves it: its place from the main hole and its velocity
+    let px = x[i]
+    let py = y[i]
+    let pz = z[i]
+    let ux = vx[i]
+    let uy = vy[i]
+    let uz = vz[i]
+    // What it met (0 nothing, 1 the main body's surface, 2 the second hole's, 3 the main hole's tides, 4 the second
+    // hole's)
     let meeting = 0
-    let metX = 0
-    let metY = 0
-    let metZ = 0
-    // How far along its substep's move it met it, and the velocity the substep started at: the velocity at the
-    // meeting is the substep's two ends' in that share, as its place is the move's
-    let metShare = 0
-    let metVX = 0
-    let metVY = 0
-    let metVZ = 0
     let escaped = false
     // A star inside a floor of the pair's metric as the frame starts goes on there by that hole's own law (ownStar),
     // from the 4-velocity in its frame the frame before left where it ended inside that floor; one that comes to a
@@ -2404,369 +2349,34 @@ export function stepOrbiters (
     let hand = -1
     let handShare = 0
     if (onPair) {
-      tried[0] = sx
-      tried[1] = sy
-      tried[2] = sz
+      tried[0] = px
+      tried[1] = py
+      tried[2] = pz
       hand = floorHeld()
     }
-    // Leapfrog: half a kick, a drift, half a kick. It keeps an orbit's energy over thousands of turns and runs
-    // backwards as well as forwards, which is how a negative speed reverses the orbits. Its substep is the
-    // frame's share of the far camera's time at Far Clock's pace and of s's against the star's own, taken at
-    // both ends of the substep, as the mean of the two: so a substep back from where one forward ended is the
-    // same length, and the leapfrog stays its own mirror by the far camera's clock too (round a spin the
-    // constants held from the start of a substep part the two ways by the leapfrog's own order)
-    let start = 1
-    let startBefore = 1
-    if (paced && !whirled && hand < 0) {
-      flight[FROM] = 0
-      // (a star system's bodies stand where the frame begins too: starMotion)
-      flight[TO] = 0
-      if (secondMoves) placeBodies(bodies, FROM)
-      tried[0] = sx
-      tried[1] = sy
-      tried[2] = sz
-      tried[3] = svx
-      tried[4] = svy
-      tried[5] = svz
-      paceAt(tried, bodies, tuning)
-      starOpens()
-      start = clocks[0]
-      startBefore = start
-    }
-    for (let s = 0; s < (whirled || hand >= 0 ? 0 : steps); s++) {
-      flight[FROM] = s / steps
-      flight[TO] = (s + 1) / steps
-      // The first length tried: the pace going on as it moved over the substep before
-      let span = paced ? step * (start + 0.5 * (start - startBefore)) : step
-      let end = start
-      // On the pair's metric the acceleration where the substep opens: the one the pace there was worked out with,
-      // or worked out here
-      if (onPair) {
-        if (paced) {
-          for (let c = 0; c < 3; c++) pairKicks[c] = pairKicks[3 + c]
-        } else {
-          if (secondMoves) placeBodies(bodies, FROM)
-          layPair()
-          pairBody[0] = sx
-          pairBody[1] = sy
-          pairBody[2] = sz
-          pairBody[3] = svx
-          pairBody[4] = svy
-          pairBody[5] = svz
-          starMotion(0, FROM)
-          starOpens()
-          for (let c = 0; c < 3; c++) pairKicks[c] = pairOut[c]
-        }
-      }
-      // A spinning body takes the star's constants where the substep starts, held through it, so its pull is a
-      // potential's and the leapfrog keeps Carter's torus, and turns it from there at a rate the substep's half
-      // turn is taken by: the same for every round of the substep
-      if (split) {
-        if (secondMoves) placeBodies(bodies, FROM)
-        tried[0] = sx
-        tried[1] = sy
-        tried[2] = sz
-        for (let k = 0; k < bodies; k++) {
-          const law = bodyLaw[k]
-          if (!(law[2] > 0)) continue
-          const o = 3 * k
-          const inSize = 1 / law[1]
-          kerrHeld(
-            (sx - bodyAt[o]) * inSize, (sy - bodyAt[o + 1]) * inSize, (sz - bodyAt[o + 2]) * inSize, svx - bodySpeed[o], svy - bodySpeed[o + 1],
-            svz - bodySpeed[o + 2], law[3], law[4], law[5], law[2], bodyHeld[k]
-          )
-          turnRate(k, tuning)
-          turnStart[k] = turned[0]
-        }
-      }
-      for (let round = 0; round < PACE_ROUNDS; round++) {
-        px = sx
-        py = sy
-        pz = sz
-        ux = svx
-        uy = svy
-        uz = svz
-        if (secondMoves) placeBodies(bodies, FROM)
-        for (let side = 0; side < 2; side++) {
-          // Half a kick at the star's place: each body that does not spin pulls for half of it, then what the place
-          // alone gives is taken whole (each spinning body's pull with the constants held, the main hole's own motion
-          // taken away), then each body that does not spin again in the opposite order, so the
-          // kick is its own mirror. A body that does not spin pulls along its radius and leaves the star's angular
-          // momentum about it as it was, so its share is exact. What is per the star's own time (a body that does
-          // not spin, the main hole's own motion) is counted in s by Sigma / r^2
-          const half = 0.5 * span
-          if (onPair && side === 0) {
-            // On the pair's own metric: the opening half kick at the speed the substep starts with, the closing one
-            // at the speed it leaves, so the substep is its own mirror as the leapfrog is: that speed is found by one
-            // round from the one the opening acceleration would leave (pairClosed of step_pair.ts takes two from the
-            // speed before the kick). A star's E^2 round a still close pair then moves as the substep's square, the
-            // leapfrog's own order (scripts/laws/stars.mjs); two rounds moved it as far within 5%, for 1.27 times the
-            // stars' time on the main thread, and one from the speed before the kick as the substep, not its square
-            // (11.12.2026). Its acceleration is the geodesic's in the main hole's frame, that frame's own motion
-            // taken away (pairMotion)
-            ux += pairKicks[0] * half
-            uy += pairKicks[1] * half
-            uz += pairKicks[2] * half
-          } else if (onPair) {
-            layPair()
-            const hx = ux
-            const hy = uy
-            const hz = uz
-            pairBody[0] = px
-            pairBody[1] = py
-            pairBody[2] = pz
-            pairBody[3] = hx + pairKicks[0] * half
-            pairBody[4] = hy + pairKicks[1] * half
-            pairBody[5] = hz + pairKicks[2] * half
-            starMotion(span)
-            ux = hx + pairOut[0] * half
-            uy = hy + pairOut[1] * half
-            uz = hz + pairOut[2] * half
-          }
-          let pace = 1
-          if (split) {
-            tried[0] = px
-            tried[1] = py
-            tried[2] = pz
-            sPaceAt(tried, bodies, tuning.gravityRelativity)
-            pace = clocks[1]
-          }
-          for (let pass = 0; !onPair && pass <= 2 * bodies; pass++) {
-            if (pass === bodies) {
-              // The main hole's own motion, the frame's acceleration where the star stands at the moment
-              const along = pairTurn[0] * bodyAt[3] + pairTurn[1] * bodyAt[4] + pairTurn[2] * bodyAt[5]
-              let mx = -frameFall * (bodyAt[3] - pairTurn[0] * along) * pace
-              let my = -frameFall * (bodyAt[4] - pairTurn[1] * along) * pace
-              let mz = -frameFall * (bodyAt[5] - pairTurn[2] * along) * pace
-              // A growing space's push away from the main hole, H^2 r per the star's own time (Kottler's static frame)
-              const push = flight[GROWTH_PUSH] * pace
-              mx += push * (px - bodyAt[0])
-              my += push * (py - bodyAt[1])
-              mz += push * (pz - bodyAt[2])
-              // and what a star system's bodies add there (StarDraw)
-              if (others !== null) {
-                // (the main hole goes round the holes' centre at the second's share of its velocity, the other way)
-                const mainShare = pairTurn[SECOND_SHARE]
-                othersAt[0] = px
-                othersAt[1] = py
-                othersAt[2] = pz
-                othersAt[3] = ux - mainShare * bodySpeed[3]
-                othersAt[4] = uy - mainShare * bodySpeed[4]
-                othersAt[5] = uz - mainShare * bodySpeed[5]
-                others.draw(flight[side === 0 ? FROM : TO], othersAt, tuning, othersGive)
-                mx += othersGive[0] * pace
-                my += othersGive[1] * pace
-                mz += othersGive[2] * pace
-              }
-              if (split) {
-                for (let k = 0; k < bodies; k++) {
-                  const law = bodyLaw[k]
-                  if (!(law[2] > 0)) continue
-                  const o = 3 * k
-                  bodyPull(px - bodyAt[o], py - bodyAt[o + 1], pz - bodyAt[o + 2], 0, 0, 0, law, bodyHeld[k], tuning, pulled)
-                  mx += pulled[0]
-                  my += pulled[1]
-                  mz += pulled[2]
-                }
-              }
-              ux += mx * half
-              uy += my * half
-              uz += mz * half
-              continue
-            }
-            const k = pass < bodies ? pass : 2 * bodies - pass
-            const law = bodyLaw[k]
-            if (law[2] > 0) continue
-            const o = 3 * k
-            bodyPull(px - bodyAt[o], py - bodyAt[o + 1], pz - bodyAt[o + 2], ux - bodySpeed[o], uy - bodySpeed[o + 1], uz - bodySpeed[o + 2], law, bodyHeld[k], tuning, pulled)
-            const share = 0.5 * half * pace
-            ux += pulled[0] * share
-            uy += pulled[1] * share
-            uz += pulled[2] * share
-          }
-          if (side === 1) break
-          // The straight move, tested against each body's surface and each hole's tides outside it, in the body's own
-          // frame as it moves through the frame: what it met first, where
-          const fx = px
-          const fy = py
-          const fz = pz
-          px += ux * span
-          py += uy * span
-          pz += uz * span
-          meeting = 0
-          let first = 2
-          moveEnds[0] = fx
-          moveEnds[1] = fy
-          moveEnds[2] = fz
-          moveEnds[3] = px
-          moveEnds[4] = py
-          moveEnds[5] = pz
-          for (let kind = 0; kind < 4; kind++) {
-            if (!(surfaces[kind] > (kind < 2 ? 0 : surfaces[kind - 2]))) continue
-            surfaceMet(kind)
-            const share = sphereMove[7]
-            if (share >= 0 && share < first) {
-              first = share
-              meeting = kind + 1
-            }
-          }
-          if (meeting > 0) {
-            metX = fx + (px - fx) * first
-            metY = fy + (py - fy) * first
-            metZ = fz + (pz - fz) * first
-            metShare = first
-            metVX = svx
-            metVY = svy
-            metVZ = svz
-          }
-          if (secondMoves) placeBodies(bodies, TO)
-          if (!split) continue
-          // The turn of the place and the velocity together about each spinning body's axis by the whole substep's
-          // turn, half of it from where the substep started and half from where the move ends with the constants
-          // it opened with: the turn and the move commute
-          for (let k = 0; k < bodies; k++) {
-            const law = bodyLaw[k]
-            if (!(law[2] > 0)) continue
-            const o = 3 * k
-            tried[0] = px
-            tried[1] = py
-            tried[2] = pz
-            turnRate(k, tuning)
-            const angle = (turnStart[k] + turned[0]) * 0.5 * span
-            const ax = law[3]
-            const ay = law[4]
-            const az = law[5]
-            const c = Math.cos(angle)
-            const sn = Math.sin(angle)
-            const ox = bodyAt[o]
-            const oy = bodyAt[o + 1]
-            const oz = bodyAt[o + 2]
-            const bx = px - ox
-            const by = py - oy
-            const bz = pz - oz
-            let along = (ax * bx + ay * by + az * bz) * (1 - c)
-            px = ox + bx * c + (ay * bz - az * by) * sn + ax * along
-            py = oy + by * c + (az * bx - ax * bz) * sn + ay * along
-            pz = oz + bz * c + (ax * by - ay * bx) * sn + az * along
-            const wx = ux - bodySpeed[o]
-            const wy = uy - bodySpeed[o + 1]
-            const wz = uz - bodySpeed[o + 2]
-            along = (ax * wx + ay * wy + az * wz) * (1 - c)
-            ux = bodySpeed[o] + wx * c + (ay * wz - az * wy) * sn + ax * along
-            uy = bodySpeed[o + 1] + wy * c + (az * wx - ax * wz) * sn + ay * along
-            uz = bodySpeed[o + 2] + wz * c + (ax * wy - ay * wx) * sn + az * along
-          }
-        }
-        if (!paced) break
-        // The pace where the substep ended, and the length the two ends ask
-        tried[0] = px
-        tried[1] = py
-        tried[2] = pz
-        tried[3] = ux
-        tried[4] = uy
-        tried[5] = uz
-        paceAt(tried, bodies, tuning, span)
-        end = clocks[0]
-        const next = 0.5 * step * (start + end)
-        const agreed = Math.abs(next - span) <= PACE_AGREED * Math.abs(next)
-        span = next
-        if (agreed) break
-      }
-      startBefore = start
-      start = end
-      starOpens()
-      sx = px
-      sy = py
-      sz = pz
-      svx = ux
-      svy = uy
-      svz = uz
-      // Where the reach of a hole's tides is met the pass is decided (passDecide), and the star comes apart where it
-      // crosses r_t, along this same move too, or where its orbit turns short of it (passTear): a star torn whole
-      // is gone, one the pass leaves goes on
-      if (meeting >= 3) {
-        const k = meeting - 3
-        const kind = meeting - 1
-        if (!(orbiters.passing[i] & (1 << k))) {
-          passDecide(orbiters, i, k, metX, metY, metZ, metVX + (ux - metVX) * metShare, metVY + (uy - metVY) * metShare, metVZ + (uz - metVZ) * metShare, starTides[k], tuning)
-          surfaces[kind] = orbiters.tearAt[2 * i + k]
-          meeting = 0
-          if (surfaces[kind] > surfaces[k]) {
-            surfaceMet(kind)
-            const share = sphereMove[7]
-            if (share >= 0) {
-              meeting = kind + 1
-              metX = moveEnds[0] + (moveEnds[3] - moveEnds[0]) * share
-              metY = moveEnds[1] + (moveEnds[4] - moveEnds[1]) * share
-              metZ = moveEnds[2] + (moveEnds[5] - moveEnds[2]) * share
-              metShare = share
-            }
-          }
-        }
-        if (meeting >= 3) {
-          surfaces[kind] = 0
-          if (!passTear(orbiters, i, k, metX, metY, metZ, metVX + (ux - metVX) * metShare, metVY + (uy - metVY) * metShare, metVZ + (uz - metVZ) * metShare, way, tuning)) meeting = 0
-        }
-      }
-      if (meeting === 0 && (orbiters.lost[2 * i] > 0 || orbiters.lost[2 * i + 1] > 0)) {
-        meeting = passTurned(orbiters, i, bodies, px, py, pz, ux, uy, uz, way, tuning)
-        metX = px
-        metY = py
-        metZ = pz
-        metVX = ux
-        metVY = uy
-        metVZ = uz
-        metShare = 1
-      }
+    if (hand < 0) {
+      starNow[0] = px
+      starNow[1] = py
+      starNow[2] = pz
+      starNow[3] = ux
+      starNow[4] = uy
+      starNow[5] = uz
+      const met = flyStar(orbiters, i, bodies, secondMoves, tuning)
+      escaped = met < 0
+      meeting = Math.max(met, 0)
       // (a hole's floor met: inside it the hole's own law goes on from there)
       if (meeting > 0 && meeting <= 2 && floorOwn[meeting - 1] > 0) {
         hand = meeting - 1
-        handShare = (s + metShare) / steps
+        handShare = starMetAt[6]
       }
-      if (meeting > 0) break
-      const r = Math.sqrt(px * px + py * py + pz * pz)
-      if (r > escape || r !== r) {
-        escaped = true
-        break
-      }
+      px = starNow[0]
+      py = starNow[1]
+      pz = starNow[2]
+      ux = starNow[3]
+      uy = starNow[4]
+      uz = starNow[5]
     }
     orbiters.clockKept[i] = onPair ? starClock[0] : 0
-    if (whirled && hand < 0) {
-      const met = whirlStar(orbiters, i, bodies, secondMoves)
-      escaped = met < 0
-      meeting = met > 4 ? 0 : Math.max(met, 0)
-      if (met > 4) {
-        hand = met - 5
-        handShare = whirlOut[6]
-      }
-      px = whirlOut[0]
-      py = whirlOut[1]
-      pz = whirlOut[2]
-      ux = whirlOut[3]
-      uy = whirlOut[4]
-      uz = whirlOut[5]
-      // A pass whirled to the reach of a hole's tides is decided where it met it, and torn where it meets r_t or its
-      // orbit turns; a star the pass leaves stands where it met either till the next frame
-      if (meeting >= 3) {
-        const k = meeting - 3
-        if (!(orbiters.passing[i] & (1 << k))) {
-          passDecide(orbiters, i, k, px, py, pz, ux, uy, uz, starTides[k], tuning)
-          meeting = 0
-        } else if (!passTear(orbiters, i, k, px, py, pz, ux, uy, uz, way, tuning)) meeting = 0
-      }
-      if (hand < 0 && meeting === 0 && !escaped && (orbiters.lost[2 * i] > 0 || orbiters.lost[2 * i + 1] > 0)) {
-        meeting = passTurned(orbiters, i, bodies, px, py, pz, ux, uy, uz, way, tuning)
-      }
-    }
-    // A star that met a surface or the tides stands where it met it, moving as it moved there
-    if (meeting > 0 && !whirled) {
-      px = metX
-      py = metY
-      pz = metZ
-      ux = metVX + (ux - metVX) * metShare
-      uy = metVY + (uy - metVY) * metShare
-      uz = metVZ + (uz - metVZ) * metShare
-    }
     // Inside a hole's floor of the pair's metric the hole's own law moves it on to the frame's end, or till the hole
     // takes it (ownStar, E66)
     if (hand >= 0 && !escaped) {
@@ -2786,6 +2396,11 @@ export function stepOrbiters (
       ux = ownOut[3]
       uy = ownOut[4]
       uz = ownOut[5]
+    }
+    // What is read from here on is read where the frame ends
+    if (secondMoves) {
+      flight[TO] = 1
+      placeBodies()
     }
     // (one within a body of a star system is that body's)
     if (others !== null && meeting === 0 && !escaped) {
@@ -2891,8 +2506,6 @@ export function stepOrbiters (
     let fromSecondZ = secondZ
     let time = 1
     if (seenLit) {
-      flight[TO] = 1
-      placeBodies(bodies, TO)
       layPair()
       for (let k = 0; k < BODIES; k++) {
         const boost = seenBoosts[k]
@@ -3108,7 +2721,7 @@ export function stepTheStars (
     holeGrowth * state.orbitBrightness, state.orbitTrail, palette, settings.ringEnergy, orbitTuning, seenTurn,
     state.gravityFarClock, settings.holeLift, starPush, drawn
   )
-  // A star torn this frame, whole or in part: Debris Share of the field times the share of the star the pass
+  // A star torn this frame, or one that waited for it (leaveDebris), whole or in part: Debris Share of the field times the share of the star the pass
   // took becomes its debris, from its outer layers, on its orbit (field_step.ts), placed by its own table of
   // mass, sent to the step when it is not the last sent: Star Index's, or what an earlier pass left of it
   if (orbiters.torn && state.orbitTidalShare > 0) {

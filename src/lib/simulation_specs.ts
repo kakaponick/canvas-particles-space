@@ -1436,10 +1436,10 @@ export const SIMULATION_SETTING_SPECS = {
     echoTintEase: spoken(spec('Cooling Curve', 0.05, 8, 0.05, plain(2), 'Higher: struck dust takes its color sooner', { default: 2, gate: ['blast', 'echoPower'] }), 'Echo Cooling Curve'),
     // Ends: 0, still: the matter stays at the blast and bears no field; 0.99, nature's: matter is slower than
     // light, the step under c (SWEPT_FASTEST, what a swept particle is given at most)
-    matterSpeed: spoken(spec('Speed', 0, SWEPT_FASTEST, 0.01, lightSpeeds(2), 'Matter speed; 1 c = speed of light', { default: 0.4, gate: ['blast'] }), 'Matter Speed'),
+    matterSpeed: spoken(spec('Speed', 0, SWEPT_FASTEST, 0.01, lightSpeeds(2), 'Matter speed; 1 c = speed of light', { default: 0.4, gate: ['blast', '!supernova'] }), 'Matter Speed'),
     // Ends: 0, none: the front sweeps nothing along; 1, nature's top: what the ejecta sweep up rides their front, and
     // nothing it sweeps outruns the matter that sweeps it
-    matterPush: spoken(spec('Push', 0, 1, 0.01, share(0), 'Speed of swept particles, % of the front\'s', { default: 1, real: 1, gate: ['blast', 'matterSpeed'] }), 'Matter Push'),
+    matterPush: spoken(spec('Push', 0, 1, 0.01, share(0), 'Speed of swept particles, % of the front\'s', { default: 1, real: 1, gate: ['blast', 'matterSpeed|supernova'] }), 'Matter Push'),
     // Ends: 0, none; 2 400, the frame's reach: the corner of a 4K screen at a pixel ratio of 1 is 2 203 px from
     // its middle
     waveRefraction: curved(spoken(spec('Refraction', 0, 2400, 1, px(0), 'How much the matter front bends the view', { default: 24, gate: ['blast'] }), 'Matter Refraction'), 3),

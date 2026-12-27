@@ -9,7 +9,7 @@
 // The ray is light's own path in the body's gravity, so the disc's far side stands up behind the body. What lies past
 // the body fed is written apart from what lies before it, as a supernova's is, so the body stands between.
 
-import { BLACK_BODY_GLSL } from './black_body'
+import { STAR_LIGHT_GLSL } from './black_body'
 import { PATH_POINTS } from './donor'
 import { declareRows, type UniformRows } from './uniform_rows'
 
@@ -53,11 +53,11 @@ ${declareRows(DONOR_ROWS)}
   const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
   const float TAU = 6.283185307;
 
-${BLACK_BODY_GLSL}
-  // A black body's colour at "kelvin", brightness 1 at the Sun's 5800 K and elsewhere the fourth root of the true
-  // ratio: no exposure holds a red star and a disc's inner edge both
+${STAR_LIGHT_GLSL}
+  // A black body's colour at "kelvin", as bright as the fourth root of its light beside one of 5800 K: no exposure holds
+  // a red star and a disc's inner edge both
   vec3 hotLight (float kelvin) {
-    vec3 light = blackBodyLight(kelvin) / 6.6e-5;
+    vec3 light = starLight(kelvin);
     return light * pow(max(dot(light, LUMA), 1e-5), -0.75);
   }
   // The take of molecules and thick cool gas from the light, blue first: full at 0, none at 1

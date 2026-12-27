@@ -16,8 +16,9 @@ the orbit's axis z: the scene's spin axis, so the disc lies in the hole's equato
 - **The disc** ends at a share of the first point's distance and at Inner Edge; its heat runs as r^-3/4, its turn is
   Kepler's, its light shifted by its speed and clock from the body's true Schwarzschild radius.
 - **The poles** take the gas along a dipole's lines, r = L sin^2, off the neutron star's magnetic axis as its face has it.
-- **The light** is a black body's colour with the fourth root of its brightness, 1 at 5800 K (`hotLight`), since no
-  exposure holds a red star and the disc's inner edge both; `warm` then takes the blue of what is cool.
+- **The light** is a black body's over one of 5800 K (`starLight` of `black_body.ts`) at the fourth root of its
+  brightness (`hotLight`), since no exposure holds a red star and the disc's inner edge both; `warm` then takes the blue
+  of what is cool.
 
 Reads: the spin's axis and the camera's pose, `flown.horizon`, `sights.centreScale` and `composite.neutronMagnet`, which
 `layNeutronFace` lays before it, through `layDonor` in `layFaces`; Gas Pace runs the one clock of every eddy

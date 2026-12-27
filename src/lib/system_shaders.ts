@@ -36,13 +36,14 @@
 //
 // Lengths are in the system's unit, r_s of the main hole before it grew, in the camera's frame (right, down, ahead).
 import { BEHIND_GLSL } from './behind_glsl'
+import { PER_WHITE, STAR_WHITE } from './black_body'
 import { MODERN_VERTEX } from './gl_program'
 import { LIGHT_TIME_GLSL } from './light_time'
 import { SHIFT_GLSL } from './shift_light'
 import { SYSTEM_MOST } from './star_system'
 import { MOTION_LIGHT_GLSL } from './step_light'
 import { LIGHT_DELAY_GLSL } from './step_retarded'
-import { ORDER_GLSL, STAR_WHITE, SYSTEM_SPOTS, WHITE_SHINE } from './system_light'
+import { ORDER_GLSL, SYSTEM_SPOTS } from './system_light'
 import { declareRows, type UniformRows } from './uniform_rows'
 import { LEAST_CLIMB, SHADOW_RADII } from './units'
 
@@ -444,7 +445,7 @@ ${SYSTEM_SKY_GLSL}${SYSTEM_FACE_GLSL}
     float heat = pow(0.5 + 0.75 * up, 0.25);
     float rough = u_bodyLook_detail * (1.0 - smoothstep(6200.0, 8200.0, kelvin));
     if (rough > 0.0) heat *= mix(1.0, grainOf(at, up, pixel), rough);
-    return shiftedHeat(kelvin * heat, doublings, u_bodyLook_beam) * ${(1 / WHITE_SHINE).toFixed(4)};
+    return shiftedHeat(kelvin * heat, doublings, u_bodyLook_beam) * ${PER_WHITE};
   }
 
   // A world's ground at "at" on it, its own light's share given back, and how its slope leans ("lean", in its own
@@ -502,7 +503,7 @@ ${SYSTEM_SKY_GLSL}${SYSTEM_FACE_GLSL}
         float apart = 2.0 * asin(min(0.5 * length(past / near - to), 1.0));
         over *= 1.0 - discsOver(asin(sine), asin(min(u_bodyOthers[k].w / near, 1.0)), apart);
       }
-      if (over > 0.0) sum += shiftedHeat(u_bodyShine[j].y, doublings, u_bodyLook_beam) * (u_bodyShine[j].x * over / (away * away) * ${(1 / WHITE_SHINE).toFixed(4)});
+      if (over > 0.0) sum += shiftedHeat(u_bodyShine[j].y, doublings, u_bodyLook_beam) * (u_bodyShine[j].x * over / (away * away) * ${PER_WHITE});
     }
     return sum;
   }

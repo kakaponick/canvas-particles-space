@@ -372,8 +372,9 @@ function createSceneParts (seed: number, input: SceneInput) {
     flashPlaceY: NaN,
     // Seconds the shake's clock is ahead of the scene's, and its undertone's ahead of that
     shakeLead: 0,
-    // The Blast Clock the field's last step was handed (NaN before one), which times its matter front's sweep
-    blastClock: NaN,
+    // How far the blast's matter front had run at the field's last step, seconds of light (NaN before one), where its
+    // sweep of the next starts (layBlastSweep)
+    matterRun: NaN,
     undertoneLead: 0,
     // How far the neutron star has turned, in radians: its turns a second, run up on the scene's clock
     neutronTurned: 0,
@@ -721,6 +722,10 @@ function createSceneParts (seed: number, input: SceneInput) {
       lightSpeed: 1,
       echoPowerNow: 0,
       waveRadius: 0,
+      waveLeft: 0,
+      waveSince: 0,
+      wavePower: 1,
+      waveStood: 0,
       waveStrength: 0,
       waveWidth: 1,
       remnantGlow: 0,

@@ -1,5 +1,5 @@
-// What the laws integrate with: Carlson's symmetric elliptic integral R_F and Gauss-Legendre points and weights, on
-// [-1, 1] (the UNIT ones on [0, 1]). R_F's GLSL twin is carlsonRF (composite_lens.ts), held by the mirror rows that
+// What the laws integrate with: Carlson's symmetric elliptic integral R_F, Gauss-Legendre points and weights, on
+// [-1, 1] (the UNIT ones on [0, 1]), and Dormand and Prince's pair of steps. R_F's GLSL twin is carlsonRF (composite_lens.ts), held by the mirror rows that
 // read it (traceSweep, the disc's rows).
 
 // By duplication, then the fifth-order series: seven steps reach a double's last digits for every ray the scene follows
@@ -47,3 +47,26 @@ export const GAUSS_16_AT: readonly number[] = [
 export const GAUSS_16_WEIGHT: readonly number[] = [
   0.02715245941175409, 0.062253523938647894, 0.09515851168249279, 0.12462897125553388, 0.14959598881657674, 0.16915651939500254, 0.18260341504492358, 0.1894506104550685
 ]
+
+// Dormand and Prince's fifth-order pair (1980): each stage's share of the step, what it takes of the slopes of the stages
+// before it (the last's are the fifth order's own step, so its slope opens the next), and what of them the fourth order's
+// step differs by, the step's error
+export const PRINCE_STAGES = 7
+export const PRINCE_TIMES: readonly number[] = [0, 1 / 5, 3 / 10, 4 / 5, 8 / 9, 1, 1]
+export const PRINCE_WEIGHTS: readonly (readonly number[])[] = [
+  [],
+  [1 / 5],
+  [3 / 40, 9 / 40],
+  [44 / 45, -56 / 15, 32 / 9],
+  [19372 / 6561, -25360 / 2187, 64448 / 6561, -212 / 729],
+  [9017 / 3168, -355 / 33, 46732 / 5247, 49 / 176, -5103 / 18656],
+  [35 / 384, 0, 500 / 1113, 125 / 192, -2187 / 6784, 11 / 84]
+]
+export const PRINCE_ERRORS: readonly number[] = [71 / 57600, 0, -71 / 16695, 71 / 1920, -17253 / 339200, 22 / 525, -1 / 40]
+// A step is lengthened and shortened by its error to the power -1/5, a little short of what that allows, within these
+const PRINCE_SHORT = 0.9
+const PRINCE_LEAST = 0.2
+export const PRINCE_LONGEST = 5
+/** How many times as long the next step may be after one whose error was `error` of what it may be. */
+export const princeNext = (error: number) =>
+  error > 0 ? Math.min(Math.max(PRINCE_SHORT * Math.pow(error, -0.2), PRINCE_LEAST), PRINCE_LONGEST) : PRINCE_LONGEST

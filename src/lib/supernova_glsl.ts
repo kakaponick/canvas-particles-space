@@ -14,7 +14,7 @@
 //   the far part alone: a lens moves what it bends by how far behind it that lies, so gas beside a hole, no farther
 //   behind it than some of its distance from it (BESIDE), is hardly moved and is drawn with the near part.
 
-import { BLACK_BODY_GLSL } from './black_body'
+import { STAR_LIGHT_GLSL } from './black_body'
 import { FLASH_KELVIN } from './supernova'
 import { declareRows, type UniformRows } from './uniform_rows'
 
@@ -165,15 +165,14 @@ ${declareRows(SUPERNOVA_ROWS)}
   uniform sampler3D u_snVolume;
   const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
-${BLACK_BODY_GLSL}
+${STAR_LIGHT_GLSL}
 ${SUPERNOVA_SHAPE_GLSL}
 ${SUPERNOVA_UNPARTED_GLSL}
   // A body's light at "kelvin" as the picture's camera takes it: 1 at a plateau's 5800 K, the root of how much brighter
   // elsewhere, since no exposure holds a breakout and a plateau both
   vec3 hotLight (float kelvin) {
-    vec3 light = blackBodyLight(kelvin);
-    float bright = dot(light, LUMA) / 6.6e-5;
-    return light / 6.6e-5 / sqrt(max(bright, 1e-4)) ;
+    vec3 light = starLight(kelvin);
+    return light / sqrt(max(dot(light, LUMA), 1e-4));
   }
 
   // A pixel's share of a step, the same every frame
