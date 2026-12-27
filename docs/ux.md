@@ -67,7 +67,8 @@ touches:
   `setting_gates.ts` reads it): its name, and on its default its value and its needle, in the third ink. It
   still takes a value, and off its default it keeps the colour of the way it moved. Its menu says what it waits
   for, in its rows' names (`waitsFor`, `deck/hosts.ts`), and goes to each; its control's description says the
-  same to a screen reader (`WaitsFor`). A body's field has no gate: its editor hands the row the words (`idle`).
+  same to a screen reader (`WaitsFor`). A row no gate holds is handed the words (`idle`): a body's field by its
+  editor, what holds the hole to the pointer while the deck stands for a film (`useIdleInFilm`).
 - **A category's switch is one thing in two places** (`turn` in `settings_categories.ts`, flipped by
   `category_turn.ts`): its card's first line and its row of the family's menu, for every category that can
   be off. It is a switch of the scene's own, or the strength that brings the effect in with the others that

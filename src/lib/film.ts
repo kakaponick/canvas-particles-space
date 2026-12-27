@@ -26,7 +26,7 @@ import {
 } from './agent_values'
 import { note, type PlanNote } from './plan_notes'
 import { systemWords } from './system_words'
-import { inertThroughout, needsOf, type Inert } from './setting_gates'
+import { HOLE_SPRING, inertThroughout, needsOf, type Inert } from './setting_gates'
 import { noteDescent } from './film_descent'
 import { SUN_KELVIN } from './units'
 import { NEAR_MOST } from './globe_near'
@@ -1570,8 +1570,7 @@ function inertInFilm (plan: FilmPlan, own: Patch): Inert[] {
   return inertThroughout(written, moments)
 }
 
-// The spring that carries the page's hole (stepSpring in black_hole_motion.ts): a film's hole stands at its key
-const HOLE_SPRING: readonly string[] = ['followFrequency', 'followDamping']
+// The spring of the page's hole, where the film sets it or moves it
 const springInFilm = (tracks: FilmTrack[], own: Patch): Inert[] =>
   HOLE_SPRING.filter(key => key in own || tracks.some(track => track.key === key)).map(key => ({
     key, because: 'is the spring of the page\'s hole, and a film\'s stands at blackHoleX and blackHoleY in every frame'

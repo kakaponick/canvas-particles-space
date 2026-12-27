@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { useParticleStore, type ParticleState } from '../../store/particle_store'
 import { DEFAULT_PRESET } from '../../store/preset_store'
 import { shiftBetween } from '../../store/setting_changes'
+import { useIdleInFilm } from '../../store/setting_inert'
 import { entryText, typedValue } from '../../lib/setting_entry'
 import { SIMULATION_SETTING_SPECS, unitNote, type SimulationSettingSpec, type SimulationSliderKey } from '../../lib/simulation_specs'
 import { PopMenu } from './pop_menu'
@@ -110,6 +111,7 @@ const SliderRow = memo(function SliderRow (props: SettingSliderProps) {
   const { field, away } = props
   const { value, onChange, spec, name, initial } = useNumber(props)
   const { min, max, step, format, speak, hint, spokenName, curve } = spec
+  const idle = useIdleInFilm(field)
   const readValue = useCallback((text: string) => typedValue(spec, text), [spec])
   const fieldText = useCallback((next: number) => entryText(spec, next), [spec])
 
@@ -130,6 +132,7 @@ const SliderRow = memo(function SliderRow (props: SettingSliderProps) {
       unitNote={unitNote(spec.unit)}
       resetValue={initial}
       settingKey={field}
+      idle={idle}
       value={value}
       onChange={onChange}
       readValue={readValue}

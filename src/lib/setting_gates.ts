@@ -19,6 +19,11 @@ export interface Inert {
   because: string
 }
 
+// The spring that carries the page's hole to the cursor and back (stepSpring in black_hole_motion.ts). A film's hole
+// stands at its keys, so in a film these change nothing whatever else is set, which no gate can say: its plan tells
+// them inert (film.ts), and their rows are dim while the deck stands for it (useIdleInFilm of setting_inert.ts)
+export const HOLE_SPRING: readonly string[] = ['followFrequency', 'followDamping']
+
 // The entries a setting needs to act
 export const needsOf = (key: string): readonly string[] =>
   SPECS.find(specs => key in specs)?.[key].gate ?? PLAIN_SETTING_GATES[key] ?? []

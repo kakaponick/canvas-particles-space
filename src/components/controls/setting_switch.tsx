@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { useParticleStore, type ParticleState } from '../../store/particle_store'
 import { defaultOf, shiftBetween } from '../../store/setting_changes'
+import { useIdleInFilm } from '../../store/setting_inert'
 import { PLAIN_SETTING_NAMES, type SimulationSwitchKey } from '../../lib/simulation_specs'
 import { SettingsRow, SettingsSwitch } from './settings_section'
 
@@ -21,6 +22,7 @@ const SWITCH_HINTS: Record<SimulationSwitchKey, string> = {
 const SettingSwitch = memo(function SettingSwitch ({ field }: { field: SimulationSwitchKey }) {
   const on = useParticleStore(state => state[field])
   const initial = defaultOf(field) as boolean
+  const idle = useIdleInFilm(field)
   const set = (next: boolean) => useParticleStore.setState({ [field]: next } as Partial<ParticleState>)
 
   return (
@@ -28,6 +30,7 @@ const SettingSwitch = memo(function SettingSwitch ({ field }: { field: Simulatio
       label={PLAIN_SETTING_NAMES[field]}
       help={SWITCH_HINTS[field]}
       settingKey={field}
+      idle={idle}
       shift={shiftBetween(on, initial)}
       resetTo={initial ? 'on' : 'off'}
       onReset={() => set(initial)}

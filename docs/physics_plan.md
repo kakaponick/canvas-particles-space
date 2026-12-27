@@ -23,8 +23,6 @@ is the law's own"); the change that makes the law hold enters it as a law and de
   the reference front. Waiting: one law of `scripts/laws/echo.mjs`.
 - **F43, every image where its particle stood when its light left**, at Base Speed 0.3 too. Waiting: one law of
   `scripts/laws/rays.mjs`.
-- **G17, a seek's frame of the merger over the sheet**: the same bytes from one play to the next. Waiting:
-  `lab.mjs seek`'s Merger scene.
 
 ## Not run
 

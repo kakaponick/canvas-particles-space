@@ -4,10 +4,11 @@
 // is read on, and the rows hear only when one of those turns on or off, so a slider's drag wakes no row but
 // its own
 import { create } from 'zustand'
-import { entryOpen, isOn, needsOf } from '../lib/setting_gates'
+import { HOLE_SPRING, entryOpen, isOn, needsOf } from '../lib/setting_gates'
 import {
-  SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS, SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS, readGate
+  CURSOR_SETTING_KEYS, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS, SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS, readGate
 } from '../lib/simulation_specs'
+import { useFilmStore } from './film_store'
 import { useParticleStore, type ParticleState } from './particle_store'
 
 // Every setting that needs another to act, with what it needs
@@ -55,3 +56,9 @@ useParticleStore.subscribe((state) => {
 
 // The entry that holds a row's setting back, for its `data-inert`; undefined while the setting acts
 export const useInert = (key: string | undefined) => useInertStore(state => (key === undefined ? undefined : state.shut[key]))
+
+// Why a row changes nothing in the film the deck stands for, for its `data-idle`: the pointer's hold on the hole and the
+// spring it hangs on are the page's, and no setting of the film turns them on
+const AFTER_POINTER: readonly string[] = [...CURSOR_SETTING_KEYS, ...HOLE_SPRING]
+export const useIdleInFilm = (key: string) => useFilmStore(state =>
+  state.open && state.tweaking && AFTER_POINTER.includes(key) ? 'in a film the hole stands at Position X and Position Y, whatever the pointer does' : undefined)
