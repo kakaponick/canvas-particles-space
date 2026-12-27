@@ -264,6 +264,8 @@ let studio = null
 // program of the scene in seconds: the first still of a new browser held the card for 3.2 s, and for 204 s by Direct3D 11,
 // which compiles them. A render keeps Direct3D 11, on which a full field draws in 0.6 of Vulkan's time. The two round
 // a sine and a power each in its way, and give the same picture (SSIM 0.997 of that still). SPACE_WAY names one for both
+// A defect a viewer on Windows sees and a pod's still does not is drawn both ways here, by the operator's yes: SPACE_WAY=d3d11
+// is their browser's
 const WAYS = { space_preview: 'vulkan', space_render: 'd3d11' }
 // A pod's Electron draws the scene by Vulkan and its 2D canvas by GL over it (scripts/pod_start.sh), and that canvas leaves lines a pixel
 // wide and a quarter darker along the ends of what it draws beside a shape's glow, seen on a bright frame. Drawn by Vulkan itself it

@@ -574,9 +574,11 @@ ${TELESCOPE_GLSL}
     return mix(atan(way / dot(size, axis)) * (4.0 / PI), sign(way), axis);
   }
 
-  // A place's cell, by its middle in half cells: 2k + 1 - cells along the face, -cells or cells on the face's axis
+  // A place's cell, by its middle in half cells: 2k + 1 - cells along the face, -cells or cells on the face's axis.
+  // Whole numbers alone, the axis's by its sign: place * cells there comes out a rounding off under Direct3D, one way at
+  // a pixel and another at the next, and the hash draws each another star
   vec3 cubeHome (vec3 place, vec3 axis, float cells) {
-    return mix(min(2.0 * floor((place + 1.0) * 0.5 * cells) + 1.0 - cells, cells - 1.0), place * cells, axis);
+    return mix(min(2.0 * floor((place + 1.0) * 0.5 * cells) + 1.0 - cells, cells - 1.0), sign(place) * cells, axis);
   }
 
   // Cell beside home, on the next face past an edge. over: how far past it, 0 on the same face; below 0 past a corner,

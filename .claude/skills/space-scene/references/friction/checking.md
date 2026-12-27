@@ -2,6 +2,12 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node but the mirrors, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A picture whole on every pod and torn in the viewer's browser (2026-12-27)
+- Missing: `space.mjs still --ways`, one frame by Vulkan and by Direct3D 11 from one build, with the count of pixels that
+  part and a crop of the worst: pods draw by Vulkan alone, and a rounding that differs from pixel to pixel shows under
+  Direct3D alone (the operator found it: the Open Cluster preset's sky at Zoom 11.8, stars in stripes).
+- Where: `WAYS` in `mcp/space_mcp.mjs` (the habit beside it), `cubeHome` in `src/lib/composite_sky.ts`.
+
 ### A body looked at over its whole turn (2026-12-26)
 - Missing: `space.mjs turn <film> <key> <from> <to>`: a still a step on one sheet, for two builds side by side, from each
   distance the shader takes another way at and from within the body, and the picture's change from frame to frame over
