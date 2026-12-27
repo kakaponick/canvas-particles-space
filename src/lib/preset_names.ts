@@ -29,6 +29,8 @@ export function nameProblem (raw: string, builtIn: readonly string[], taken: rea
   return hasName(taken, name) ? 'Another preset has this name: type another' : ''
 }
 
-/** What a setup's file is called, by its preset's name: the letters and the digits of any alphabet */
-export const fileNameOf = (name: string) =>
-  `${name.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'setup'}.space.json`
+/** A name as a file and an address write it: the letters and the digits of any alphabet, small, its words joined by dashes */
+export const slugOf = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
+
+/** What a setup's file is called, by its preset's name */
+export const fileNameOf = (name: string) => `${slugOf(name) || 'setup'}.space.json`

@@ -1,5 +1,6 @@
 // A setup kept and passed on: the names presets take (src/lib/preset_names.ts), the file and the link a setup is read
-// from and what a link was laid over (src/lib/setup_file.ts), and one deck written by two tabs (src/lib/deck_merge.ts).
+// from and what a link was laid over (src/lib/setup_file.ts), its address (src/lib/setup_address.ts), and one deck written
+// by two tabs (src/lib/deck_merge.ts).
 // What the browser stores and what a press does is the page's own and is not held here.
 
 export default function setup ({ law }, m) {
@@ -58,6 +59,44 @@ export default function setup ({ law }, m) {
     const { joined, left } = joinPresets(['Kerr', 'mine'], file.presets)
     t.is('joined', text(joined.map(preset => preset.name)), text(['New']))
     t.is('left out', text(left), text(['Mine', 'KERR', 'new']))
+  })
+
+  law('A preset that comes with the page has an address in words, its own and no other\'s, found by its name however it is written; settings that stand off it go beside its name and come back the same', t => {
+    const { linkTo, naming, readAddress, withoutSetup } = m.setup_address
+    const { changedSimulationSettings, pickSimulationSettings } = m.simulation_presets
+    const page = 'https://space.example/'
+    const plain = pickSimulationSettings(m.particle_store.useParticleStore.getState())
+    const standard = { id: 'default', name: 'Default', settings: plain }
+    const presets = [standard, ...m.preset_scenes.SCENE_PRESETS.map(({ id, name, sets }) => ({ id, name, settings: pickSimulationSettings({ ...plain, ...sets }) }))]
+    const read = address => readAddress(`${page}${address}`, presets, standard)
+    const link = (settings, preset) => linkTo(`${page}?agent&film=kerr#setup=e30`, settings, preset, standard)
+    const apart = (a, b) => Object.keys(changedSimulationSettings(a, b)).join()
+    // Each fault by its preset, so a list that holds is an empty one
+    const faults = found => presets.filter(preset => !found(preset)).map(({ id }) => id).join()
+    t.is('its link is its name alone', faults(preset => link(preset.settings, preset) === `${page}?preset=${preset.id}` && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(preset.id)), '')
+    t.is('which opens it', faults(({ id, settings }) => {
+      const opened = read(`?preset=${id}`)
+      return opened.preset.id === id && opened.whole && apart(opened.settings, settings) === ''
+    }), '')
+    t.is('its name as the list writes it', faults(({ id, name }) => read(`?preset=${encodeURIComponent(name)}`).preset.id === id), '')
+    t.is('in other letters', read('?preset=NILE_delta').preset.id, 'nile-delta')
+    // A setting moved, and one the preset moves put back on its default
+    const nile = presets.find(({ id }) => id === 'nile-delta')
+    const [set] = Object.keys(changedSimulationSettings(nile.settings, plain))
+    const moved = { ...nile.settings, blackHoleSpin: 0.5, [set]: plain[set] }
+    const address = link(moved, nile)
+    const opened = readAddress(address, presets, standard)
+    t.is('changed, it is named still', address.startsWith(`${page}?preset=nile-delta#setup=`), true)
+    t.is('and opens as it was', [opened.preset.id, opened.whole, apart(opened.settings, moved)].join(), 'nile-delta,false,')
+    t.is('settings of no preset name none', link({ ...plain, blackHoleSpin: 0.5 }, standard), `${page}#setup=eyJibGFja0hvbGVTcGluIjowLjV9`)
+    t.is('and are read off the defaults', apart(read('#setup=eyJibGFja0hvbGVTcGluIjowLjV9').settings, plain), 'blackHoleSpin')
+    t.is('a name no preset has', read('?preset=nile-dleta').unknown, 'nile-dleta')
+    t.is('beside settings too, which stand off nothing known', read('?preset=nile-dleta#setup=e30').unknown, 'nile-dleta')
+    t.is('settings cut on their way', read('?preset=nile-delta#setup=eyJibGFj').broken, true)
+    t.is('an address of neither', [read(''), read('?preset='), read('?film=kerr#top')].join(), ',,')
+    t.is('the page\'s address keeps its other words', naming(`${page}?film=kerr`, 'sun'), `${page}?film=kerr&preset=sun`)
+    t.is('and lets the name go', naming(`${page}?film=kerr&preset=sun`, null), `${page}?film=kerr`)
+    t.is('or the settings', withoutSetup(`${page}?preset=sun#setup=e30`), `${page}?preset=sun`)
   })
 
   law('A link is laid over the viewer\'s own settings, which stay to go back to: through a second link where only the camera moved between them, else the settings as they were made since; nothing is kept of a page on its defaults', t => {

@@ -2,26 +2,29 @@
 // back. What is written is what stands off the defaults alone, as a saved preset is (preset_store.ts), so it
 // stays short and follows the defaults where it says nothing; what is read is checked as a saved preset is
 // (readSimulationSettings), so a file from an older page, or one edited by hand, still opens. What is a setup and what
-// is none is setup_file.ts's to say.
+// is none is setup_file.ts's to say, and how an address writes one setup_address.ts's.
 import { create } from 'zustand'
-import { changedSimulationSettings, pickSimulationSettings, sameSettingsBut, type SimulationPreset, type SimulationSettings } from '../lib/simulation_presets'
+import { changedSimulationSettings, normalizePresetName, pickSimulationSettings, sameSettingsBut, type SimulationPreset, type SimulationSettings } from '../lib/simulation_presets'
 import { fileNameOf } from '../lib/preset_names'
 import { sayWay } from '../lib/key_ways'
+import { carriesSetup, linkTo, naming, readAddress, withoutSetup } from '../lib/setup_address'
 import { SETUP_APP, laidOver, readSetup, readUnder, writeUnder, type LaidOver, type SetupRead } from '../lib/setup_file'
+import { useFilmStore } from './film_store'
 import { ownSettings } from './own_settings'
 import { useParticleStore, type ParticleState } from './particle_store'
 import { BUILT_IN_PRESETS, DEFAULT_PRESET, DEFAULT_PRESET_ID, activePresetOf, findPresetByName, usePresetStore } from './preset_store'
 import { sayOverScene } from './scene_pointer_store'
 import { VIEW_KEYS } from './setting_changes'
-import { lent, noteStep, recordAs } from './setting_history'
+import { lent, noteStep, recordAs, useHistory } from './setting_history'
 import { holdForLink, settingsChanged } from './settings_persistence'
 import { bringsBack, keysOrTouch, takesBack } from './undo_words'
 import { cardShown, giveBench, readBench, useWorkspace } from './workspace_store'
 
-// The part of the address a linked setup travels in: after the hash, so no server ever sees it
-const LINK_PART = 'setup='
 // How long a line of two or three facts is said, ms: what a file could not bring, what a link was laid over
 const LONG_LINE_MS = 6000
+// The address follows the settings once they have stood this long, ms: a slider drawn or a flight writes them every
+// frame, and a browser refuses an address written that often
+const ADDRESS_DELAY_MS = 300
 
 interface SetupFile {
   app: string
@@ -50,23 +53,16 @@ const current = () => {
   return pickSimulationSettings(useParticleStore.getState())
 }
 
-// Text as it travels in an address: base64 with the two signs an address would escape replaced
-function pack (text: string) {
-  const bytes = new TextEncoder().encode(text)
-  let binary = ''
-  for (const byte of bytes) binary += String.fromCharCode(byte)
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-function unpack (packed: string) {
-  const binary = atob(packed.replace(/-/g, '+').replace(/_/g, '/'))
-  return new TextDecoder().decode(Uint8Array.from(binary, char => char.charCodeAt(0)))
-}
-
-/** The address of this page with the settings as they stand */
-export function setupLink () {
-  const url = new URL(window.location.href)
-  url.hash = `${LINK_PART}${pack(JSON.stringify(changed(current())))}`
-  return url.href
+// What a link opens: the built-in preset whose settings stand, whole; else the one in use, which it names beside what was
+// changed. A saved preset is this browser's own and has no address, and a film's settings are no preset's: their link says
+// what stands off the defaults
+function toLink () {
+  const settings = current()
+  const { activeId } = usePresetStore.getState()
+  const whole = (preset: Readonly<SimulationPreset>) => sameSettingsBut(settings, preset.settings, NOTHING_APART)
+  const inUse = lent() ? undefined : BUILT_IN_PRESETS.find(preset => preset.id === activeId)
+  const same = inUse && whole(inUse) ? inUse : BUILT_IN_PRESETS.find(whole)
+  return { settings, preset: same ?? inUse ?? DEFAULT_PRESET, whole: same !== undefined }
 }
 
 // Puts a text on the clipboard and says so. Where the browser refuses it, the text stands selected in a field of the
@@ -85,8 +81,10 @@ async function copyOut (what: 'link' | 'settings', text: string, said: string, n
   }
 }
 
+/** Puts on the clipboard the address of this page with the settings as they stand */
 export function copySetupLink () {
-  void copyOut('link', setupLink(), 'Link copied', 'It opens the scene with these settings')
+  const { settings, preset, whole } = toLink()
+  void copyOut('link', linkTo(window.location.href, settings, preset, DEFAULT_PRESET), 'Link copied', whole ? `It opens preset ${preset.name}` : 'It opens the scene with these settings')
 }
 
 /**
@@ -125,11 +123,30 @@ function holdOwn () {
 // The settings as they were left for the viewer's own, which a step taken back puts again
 let left: SimulationSettings | null = null
 
-function dropLinkPart () {
-  if (!window.location.hash.startsWith(`#${LINK_PART}`)) return
-  const url = new URL(window.location.href)
-  url.hash = ''
-  window.history.replaceState(window.history.state, '', url)
+const putAddress = (href: string) => { if (href !== window.location.href) window.history.replaceState(window.history.state, '', href) }
+const dropLinkPart = () => putAddress(withoutSetup(window.location.href))
+
+// The address bar names a built-in preset while its settings stand, as it names a film while one is open
+// (film_session.ts), so the address can be shared. A look round leaves the name, a setting moved or a film takes it out.
+// Default is the page's bare address, but where the page was opened by its name and a reload is to open it again
+function namePreset () {
+  const href = window.location.href
+  // What the address carries stands off the preset it names
+  if (carriesSetup(href)) return
+  const { open, inScene } = useFilmStore.getState()
+  if (open || inScene) return putAddress(naming(href, null))
+  // The films closed are about to give the viewer's settings back
+  if (lent()) return namePresetSoon()
+  const state = useParticleStore.getState()
+  if (!state.openingOver || useHistory.getState().comparing !== null) return
+  const { activeId } = usePresetStore.getState()
+  const preset = BUILT_IN_PRESETS.find(entry => entry.id === activeId && (entry.id !== DEFAULT_PRESET_ID || untouched))
+  putAddress(naming(href, preset && sameSettingsBut(state, preset.settings, VIEW_KEYS) ? preset.id : null))
+}
+let addressTimer = 0
+function namePresetSoon () {
+  window.clearTimeout(addressTimer)
+  addressTimer = window.setTimeout(namePreset, ADDRESS_DELAY_MS)
 }
 
 function touch () {
@@ -157,8 +174,9 @@ function followUnder (state: ParticleState, previous: ParticleState) {
 }
 
 /**
- * The settings a link brought, put over the page's own before the scene is up (main.tsx, after the stored
- * settings are back), and said once it is; the page's own are one Ctrl+Z away, and in the Presets card after that.
+ * What the page's address opens, a built-in preset by its name or the settings of a link, put over the page's own before
+ * the scene is up (main.tsx, after the stored settings are back), and said once it is; the page's own are one Ctrl+Z
+ * away, and in the Presets card after that.
  * A link put into the address of the page as it stands (pasted into the same tab) changes the address's last part
  * alone and loads nothing: it is taken the same way, as one step, and said
  */
@@ -167,11 +185,18 @@ export function applyLinkedSetup () {
   takeLinkedSetup(false)
   window.addEventListener('hashchange', () => takeLinkedSetup(true))
   useParticleStore.subscribe((state, previous) => {
+    if (state.openingOver && !previous.openingOver) namePresetSoon()
     if (!state.openingOver || !previous.openingOver || lent() || !settingsChanged(state, previous)) return
     followUnder(state, previous)
     touch()
+    namePresetSoon()
   })
-  usePresetStore.subscribe((state, previous) => { if (state.activeId !== previous.activeId) touch() })
+  usePresetStore.subscribe((state, previous) => {
+    if (state.activeId === previous.activeId) return
+    touch()
+    namePresetSoon()
+  })
+  useFilmStore.subscribe((state, previous) => { if (state.open !== previous.open || state.inScene !== previous.inScene) namePresetSoon() })
 }
 
 // Says it as the opening hands the scene over, since nothing is said over the scene before
@@ -184,27 +209,41 @@ function sayOnceUp (said: string, next: string) {
   })
 }
 
+// Whether the page came back as it was left, by a reload or the browser's Back, and not by its address opened anew
+function cameBack () {
+  const [entry] = window.performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
+  return entry?.type === 'reload' || entry?.type === 'back_forward'
+}
+
 function takeLinkedSetup (standing: boolean) {
-  const hash = window.location.hash.replace(/^#/, '')
-  if (!hash.startsWith(LINK_PART)) return
-  let read: SetupRead | null = null
-  try {
-    read = readSetup(unpack(hash.slice(LINK_PART.length)), DEFAULT_PRESET.settings, true)
-  } catch {
-    read = null
-  }
-  if (!read) {
-    dropLinkPart()
-    sayOnceUp('Nothing changed: the link holds no settings', 'It may have been cut: copy it whole')
+  // The standing page takes the part after the hash alone: a preset put into its address loads it anew
+  if (standing && !carriesSetup(window.location.href)) return
+  const read = readAddress(window.location.href, BUILT_IN_PRESETS, DEFAULT_PRESET)
+  if (!read) return
+  if (!('settings' in read)) {
+    putAddress(naming(withoutSetup(window.location.href), null))
+    namePresetSoon()
+    if ('unknown' in read) sayOnceUp(`Nothing changed: no preset is named ${normalizePresetName(read.unknown)}`, 'Presets lists them all')
+    else sayOnceUp('Nothing changed: the link holds no settings', 'It may have been cut: copy it whole')
     return
   }
-  const { settings } = read
+  const { settings, preset: named, whole } = read
   const before = current()
   const preset = usePresetStore.getState().activeId
+  // Where the link names no preset, the one in use is no more what these settings started from
+  const into = named?.id ?? DEFAULT_PRESET_ID
   const lay = () => {
     useParticleStore.setState(settings as Partial<ParticleState>)
-    // The link names no preset: the one in use is no more what these settings started from
-    usePresetStore.setState({ activeId: DEFAULT_PRESET_ID })
+    usePresetStore.setState({ activeId: into })
+  }
+  const [label, said] = whole && named ? [`preset ${named.name}`, `Preset ${named.name}`] : ['the settings from a link', 'Settings from the link']
+  const note = () => noteStep(label, before as unknown as Record<string, unknown>, settings as unknown as Record<string, unknown>, preset, into)
+  if (whole && preset === into && sameSettingsBut(before, settings, VIEW_KEYS)) {
+    // The preset stands already, so nothing of the viewer's is covered. Opened anew it is seen from its own view
+    if (cameBack()) return
+    lay()
+    note()
+    return
   }
   if (standing && lent()) {
     // A film has the settings: the link's go to it, and the viewer's own are not touched
@@ -230,8 +269,8 @@ function takeLinkedSetup (standing: boolean) {
   holdOwn()
   useUnderLink.setState({ under })
   lay()
-  noteStep('the settings from a link', before as unknown as Record<string, unknown>, settings as unknown as Record<string, unknown>, preset, DEFAULT_PRESET_ID)
-  sayOnceUp(under ? 'Settings from the link, in place of yours' : 'Settings from the link', under ? `${bringsBack('yours')}; Presets keeps them too` : '')
+  note()
+  sayOnceUp(under ? `${said}, in place of your settings` : said, under ? `${bringsBack('yours')}; Presets keeps them too` : '')
 }
 
 /** Back to the viewer's own setup as it was before the link, one step */

@@ -144,7 +144,8 @@ keyboard's focus, and after a long press of a finger.
 - **The Bench**: the settings kept at hand for the task, in your order. Drag a setting by the mark at its left
   onto the Bench or its button in the bar, or add it from its menu
 - **Passing a setup on**: over the presets' list, and in the deck's menu, Copy link makes a link that opens
-  the scene with your settings, Save file writes them with your saved presets, and Load file reads such a file
+  the scene with your settings (a preset that comes with the page has a short one, `?preset=nile-delta`), Save
+  file writes them with your saved presets, and Load file reads such a file
 - The cards show no help text: click the grip at a row's left or right-click the control (or press Shift+F10
   or the Menu key on it, or long-press it on a touch screen) for its one-line hint, what its unit counts, its
   full explanation, a reset to its default, copy and paste of its value, and Add to the Bench. The current
@@ -348,7 +349,7 @@ src/
 │   ├── texture_units.ts         # The renderer's texture units, each by name
 │   ├── simulation_specs.ts      # Name, range, unit and meaning of every setting
 │   ├── simulation_presets.ts    # Named snapshots of the settings
-│   ├── preset_scenes.ts         # The twenty-six scenes among the built-in presets, as what each sets
+│   ├── preset_scenes.ts         # The scenes among the built-in presets, as what each sets
 │   ├── setting_gates.ts         # What a setting needs to act, read off its spec's gate and mode
 │   ├── opening.ts               # The page's opening: the film films/opening over the page's own settings
 │   ├── orbiters.ts              # Stars in real orbits around the black hole

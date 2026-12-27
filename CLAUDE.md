@@ -71,9 +71,10 @@ Cutting, briefing, proving and landing pieces is `pod-swarm`'s.
 - **Delegate a piece** that can run beside your work, as many as "Agents at once" (`docs/checks.md`) says.
 - **The operator's interrupt stops your delegates** and their commands in line, not a pod's jobs. Tell each
   delegate to go on: it hears out its pod jobs by `pod.mjs wait` and resends the rest.
-- **Nothing is computed on this machine** (the operator, 26.12.2026): `space.mjs`, `pnpm test` and the scripts
-  that draw send themselves to the rented pods' queue; `bench.mjs`, every other check, a build and your own
-  scripts go by `pod.mjs run` (`docs/checks.md`, "The shared pods", which names the two that run here). The dispatcher
+- **Nothing is computed on this machine** (the operator, 26.12.2026), an interface task (below) aside: `space.mjs`,
+  `pnpm test` and the scripts that draw send themselves to the rented pods' queue; `bench.mjs`, every other check, a
+  build and your own scripts go by `pod.mjs run` (`docs/checks.md`, "The shared pods", which names what else runs
+  here). The dispatcher
   1. before its thread's first job, a delegate's too, runs `node scripts/queue.mjs up` and gives `preview_open`
      the address, `reuseExistingTab: false`;
   2. raises a shared pod a job needs (`withsecret RUN_POD -- node scripts/pod.mjs up shared --again`; a delegate does so
@@ -81,6 +82,9 @@ Cutting, briefing, proving and landing pieces is `pod-swarm`'s.
      a job that would outlast the pod, two waiting for a place, or two at every shared card (`pod-swarm`, step 2);
   3. asks for a pod of its own for hundreds of stills or a long film;
   4. ends its thread's needless jobs: on a pod by `pod.mjs stop <job>`, in line by killing them.
+- **An interface task is this machine's** (the operator, 27.12.2026): one that changes the panels, their words, an
+  address or how the page is worked, and no law, shader or per-frame path. It rents nothing: `SPACE_HERE=operator`
+  before a command, `node scripts/land.mjs` too, runs it here.
 - **Wait by the tool** (the operator, 26.12.2026; a hook holds it): a pod's command runs in the foreground, `pod.mjs
   wait` hears out one still at work, a notice tells a delegate's end. A delegate's jobs end before its turn does.
 - **What pods taught is `.claude/skills/pod-swarm/experience.md`** (the operator, 27.12.2026): read it before your

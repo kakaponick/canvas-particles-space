@@ -16,7 +16,9 @@
 // once on a rented pod, in three lanes side by side: the processor's (lint and the build, then the landing's own cases),
 // the laws' and the card's (`lab.mjs shaders`, `mirrors`, `disc`, `system`, which take turns at the pod's card).
 //
-// Nothing of a landing is computed on this machine (the operator, 26.12.2026). The pod is the one named `landing`, else
+// Nothing of a landing is computed on this machine (the operator, 26.12.2026), but an interface task's (CLAUDE.md, "An
+// interface task is this machine's"): `SPACE_HERE=operator node scripts/land.mjs` runs each check here and raises
+// nothing. The pod is the one named `landing`, else
 // the shared pods in their queue (pod_queue.mjs). A pod ends minutes after its last command, so a landing raises
 // `landing` again, in what is left of the operator's yes to it (pod.mjs up --again), and it stands no longer than
 // landings need it. It is sent this worktree's tree, which stands at the rebased commit from before the checks to the
@@ -472,7 +474,10 @@ const landingPod = () => landing ??= (async () => {
   if (!(await Promise.all(shared().map(pod => answers(pod)))).includes(true)) await raised('shared')
   return 'shared'
 })()
-const there = async (...words) => node('scripts/pod.mjs', 'run', '--pod', await landingPod(), '--no-page', '--', ...words)
+// An interface task's checks run where the landing stands. Windows starts pnpm through its shell alone
+const HERE = process.env.SPACE_HERE === 'operator'
+const here = ([program, ...words]) => program === 'node' ? node(...words) : [...(process.platform === 'win32' ? ['cmd.exe', '/d', '/c'] : []), program, ...words]
+const there = async (...words) => HERE ? here(words) : node('scripts/pod.mjs', 'run', '--pod', await landingPod(), '--no-page', '--', ...words)
 const script = (...words) => () => there('node', ...words)
 const UNJUDGED = [3, 75]
 const onPod = output => / on (\S+) ended with 0 /.exec(lastLine(output, line => line.startsWith('pod: ')) ?? '')?.[1]
@@ -708,7 +713,7 @@ async function land ({ drop }) {
   if (tryGit(['merge-base', '--is-ancestor', 'HEAD', 'master']).status === 0) throw new Error(`${branch} holds nothing master does not`)
   deleteStrays(root)
   judge()
-  if (!testChecks() && shared().length === 0 && !podsUp().some(pod => pod.name === 'landing') && !leftOf('landing') && !leftOf('shared')) throw new Error('no pod `landing` or `shared` is up and neither can be raised by a yes that holds, and every check of a landing runs on one: ask the operator for `landing` (the pod-swarm skill, steps 2 and 3)')
+  if (!HERE && !testChecks() && shared().length === 0 && !podsUp().some(pod => pod.name === 'landing') && !leftOf('landing') && !leftOf('shared')) throw new Error('no pod `landing` or `shared` is up and neither can be raised by a yes that holds, and every check of a landing runs on one: ask the operator for `landing` (the pod-swarm skill, steps 2 and 3)')
 
   const record = { branch, checkout: root, pid: process.pid, asked: at(Date.now()) }
   const ticket = takeTicket(record)

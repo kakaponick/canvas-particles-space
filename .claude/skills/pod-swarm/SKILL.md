@@ -104,7 +104,9 @@ comes, or `run` cannot reach yours twice, commit, end your turn and make that yo
 here nor to another pod by itself.
 
 Prove the piece on a pod as you write it: laws, lint, builds, shaders, mirrors, tracers, references. Nothing of it is
-computed on this machine but `lab.mjs hlsl` and the scores of `photo_match.mjs`. Secrets stay on this machine.
+computed on this machine but `lab.mjs hlsl` and the scores of `photo_match.mjs`. <For an interface piece, in place of
+these two sentences and of all said of pods above: Prove it here, `SPACE_HERE=operator` before each command, on no pod
+(CLAUDE.md, "An interface task is this machine's").> Secrets stay on this machine.
 Commit on your branch; I land it. Report the numbers that prove the piece, the stills to look at by path, what of the
 tool failed, as it printed it, and what the pod taught, by the head of .claude/skills/pod-swarm/experience.md: read that
 file before your first command; the lessons I write there.

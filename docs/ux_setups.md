@@ -16,9 +16,14 @@ What the lists of the deck keep, read before a change to one of them or to a ste
   row's buttons and left back. The name of the saved preset in use is typed anew by a press on it, any saved
   one's by the key a file is renamed by, as one step; a name taken, built in or over 32 letters is refused under the field
   (`nameProblem`).
-- **A setup is passed on** (`setup_share.ts`). Copy link carries what stands off the defaults after the
-  address's `#`; Save file the same with the saved presets and their stills; a saved preset's row copies it as
-  such a file's text. Load file is one step, its presets joining the saved, the one it names in use, else
+- **A built-in preset has an address in words** (`setup_address.ts`): `?preset=nile-delta` opens it by its id,
+  or by its name however that is written, laid as a link is. The address bar names it while its settings stand,
+  as it names a film while one is open: a look round leaves the name, a setting moved takes it out, Ctrl+Z puts
+  it back. Default's address is the page's bare one. An id is in links people keep, so it stays as given.
+- **A setup is passed on** (`setup_share.ts`). Copy link gives a built-in preset's address where the settings are
+  its own, and what was changed since goes after it, behind the `#`; from a saved preset, which no other browser
+  has, it carries what stands off the defaults. Save file holds the same with the saved presets and their
+  stills; a saved preset's row copies it as such a file's text. Load file is one step, its presets joining the saved, the one it names in use, else
   Default; what is no setup is refused (`setup_file.ts`), and a preset left out is told with its reason. A
   link opened, or put into the standing page's address, is laid as one step in place of the viewer's settings:
   theirs are not written over until the first change (never, where the browser refuses to store them beside
