@@ -60,11 +60,13 @@ the scene as an agent" keeps the rules.
     is not settled: an unset value costs less than a wrong one. The `Nature` preset is every `real` over the
     defaults, and `Schwarzschild` and `Kerr` are Nature with a spin (`preset_store.ts`), so a `real` moves all
     three.
-  - `gate`: the settings that must be on for it to act (`'a|b'` either, `'!a'` off). A colour, a shape and
-    words carry one too, and a switch has its own in `PLAIN_SETTING_GATES`. `set()` and a film's plan tell
+  - `gate`: the settings that must be on for it to act (`'a|b'` either, `'!a'` off, `'a<1'` below 1). A colour, a
+    shape and words carry one too, and a switch has its own in `PLAIN_SETTING_GATES`. It names what the
+    setting itself needs: what those settings wait for holds it back as well (`partOpen` in `setting_gates.ts`), so
+    a ring's width names the ring, and the ring the hole. `set()` and a film's plan tell
     an agent `inert` from it (`setting_gates.ts`), and a card's row is dim by it (`setting_inert.ts`), so it
     is read off the code and enters a spec once `node scripts/gates.mjs --keys <key>` holds it to the
-    picture. What no setting can say (something behind the hole, matter that reaches a horizon) goes into the
+    picture, a setting whose change acts by itself among its `TURNED`. What no setting can say (something behind the hole, matter that reaches a horizon) goes into the
     law's section of `knobs.md`.
   - `category`: the pane its row stands in, given by the run it is written in. A colour, a shape and words
     carry it too; a switch and the settings with no spec have theirs in `PLAIN_SETTING_CATEGORIES`.

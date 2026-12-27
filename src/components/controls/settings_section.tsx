@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, ChevronRight, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -11,11 +11,11 @@ import { useParticleStore, type ParticleState } from '../../store/particle_store
 import { categoryOf, defaultOf, resetRows, rowsTaken, shiftBetween, shiftOf, takenFromFilm, type Shift } from '../../store/setting_changes'
 import { sayOverScene } from '../../store/scene_pointer_store'
 import { recordAs } from '../../store/setting_history'
-import { useInert } from '../../store/setting_inert'
+import { useInert, useTurnInert } from '../../store/setting_inert'
 import { usePending } from '../../store/setting_pending'
 import { useWorkspace } from '../../store/workspace_store'
 import { bringsBack } from '../../store/undo_words'
-import { hostOf } from '../deck/hosts'
+import { hostOf, waitsFor } from '../deck/hosts'
 import { resetMarks, useRowBack } from './row_back'
 import { RowGrip, RowReset, RowWas, WaitsFor, type RowPart } from './row_parts'
 
@@ -361,6 +361,7 @@ function HeadTurn ({ category }: { category: SettingsCategory }) {
   const initial = field ? defaultOf(field) as boolean : false
   const shift = field ? shiftBetween(on, initial) : null
   const back = useRowBack(field ?? undefined)
+  const inert = useInert(field ?? undefined)
   const ref = useRef<HTMLSpanElement>(null)
 
   // Reset from the context menu
@@ -373,13 +374,30 @@ function HeadTurn ({ category }: { category: SettingsCategory }) {
   }, [field, initial, back])
 
   const marks = field
-    ? { 'data-changed': shift ?? undefined, 'data-head-switch': '', 'data-setting-key': field, 'data-hint': `Turns ${title} on and off`, 'data-hint-label': title, ...resetMarks(back, initial ? 'on' : 'off') }
+    ? { 'data-changed': shift ?? undefined, 'data-head-switch': '', 'data-setting-key': field, 'data-inert': inert, 'data-hint': `Turns ${title} on and off`, 'data-hint-label': title, ...resetMarks(back, initial ? 'on' : 'off') }
     : { 'data-head-turn': '', title: on ? `Turn off ${title}` : `Turn on ${title}` }
   return (
     <span ref={ref} {...marks} className="flex h-7 shrink-0 items-center gap-1.5">
       {field && <span aria-hidden="true" className="row-pip" />}
       <SettingsSwitch on={on} onToggle={() => flipCategory(category)} label={title} />
     </span>
+  )
+}
+
+// The first line of a card: what the category is; the state of one that has no switch, while it draws nothing; or what a
+// switch that stands on waits for before it draws. The settings' names are read off their rows once those stand
+function HeadNote ({ id, category }: { id: string, category: SettingsCategory }) {
+  const { help, on, off } = category
+  const offNote = useParticleStore(state => (on && off && !on(state) ? off : null))
+  const turned = useParticleStore(state => turnedOn(category, state) ?? false)
+  const inert = useTurnInert(category)
+  const [waits, setWaits] = useState('')
+  useLayoutEffect(() => setWaits(inert === undefined ? '' : waitsFor(inert)), [inert])
+  const note = offNote ?? (turned && waits !== '' ? `Draws nothing now: waits for ${waits}` : null)
+  return (
+    <p id={id} data-settings-note="" title={note ?? help} className={cn('settings-note min-w-0 flex-1 text-micro', note ? 'text-ink' : 'text-ink-2')}>
+      {note ?? help}
+    </p>
   )
 }
 
@@ -402,9 +420,7 @@ interface SettingsSectionProps {
 // turns on and off. Its name, and where it stands, are its card's (deck/card.tsx)
 function SettingsSection ({ id, action, plain = false, children }: SettingsSectionProps) {
   const category = settingsCategory(id)
-  const { title, help, on, off } = category
-  // What the line of a category with no switch says while it draws nothing
-  const offNote = useParticleStore(state => (on && off && !on(state) ? off : null))
+  const { title } = category
   // The rows of the card off their defaults, where the camera stands apart (setting_changes.ts): what its
   // Reset puts back; over a film the rows taken over from it, which its Reset gives back
   const changed = useChanges(changes => changes.byCategory[id] ?? 0)
@@ -421,9 +437,7 @@ function SettingsSection ({ id, action, plain = false, children }: SettingsSecti
       {/* Its rule lies on the first line of the columns under it, over the rule of a group that opens one */}
       <div data-settings-head="" className="sticky top-0 z-[5] -mb-px flex h-[var(--settings-head)] items-center gap-2 border-b border-rule-strong bg-surface pl-[1.625rem] pr-1.5">
         {/* One line, always: what the category is, or the state of one that has no switch */}
-        <p id={stateId} data-settings-note="" title={offNote ?? help} className={cn('settings-note min-w-0 flex-1 text-micro', offNote ? 'text-ink' : 'text-ink-2')}>
-          {offNote ?? help}
-        </p>
+        <HeadNote id={stateId} category={category} />
         {action}
         {!plain && <ResetAll count={changed} of={title} to={film === null ? undefined : `${its(film)} own`} onReset={reset} />}
         {category.turn && <HeadTurn category={category} />}

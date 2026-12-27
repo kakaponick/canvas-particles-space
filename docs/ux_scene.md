@@ -94,7 +94,8 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   handle within 10 px of its knob, the nearer of the two.
 - **A hand is offered only what moves the picture.** A handle, a hint and a row of the card of controls ask whether
   their setting acts now (`actsNow`, `useActs` of `setting_inert.ts`: the gate of its spec), the hole's place
-  `placeMoves` (`stead_words.ts`); a wheel or a key that moves nothing says why. So a hole that does not spin has no
+  `placeMoves` (`stead_words.ts`); a wheel or a key that moves nothing says why. The flight's speed acts on stars in
+  orbit too: a change of it pushes them, which no still of a steady speed shows. So a hole that does not spin has no
   tip, one with no particles round it no rail, and the Earth no way to follow the pointer. A setting the hand is given
   gets its `gate` first (`docs/settings.md`).
 - **A planet's tip is its own north** (`axisKeys`), since it does not turn by the hole's spin: Roll is its way on the

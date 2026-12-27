@@ -111,7 +111,7 @@ A planet with its moon, no hole:
 
 ```json
 { "duration": 12, "warmup": 0, "settings": {
-  "fieldEnabled": false, "lensingEnabled": false, "ringEnabled": false, "blackHoleSize": 0, "cameraYaw": 0, "cameraPitch": 0,
+  "fieldEnabled": false, "lensingEnabled": false, "blackHoleSize": 0, "cameraYaw": 0, "cameraPitch": 0,
   "starSystem": [
     { "name": "Sun", "mass": 1, "radius": 0.8, "heat": 5800 },
     { "name": "Earth", "mass": 0.005, "radius": 0.1, "closest": 4.1, "tilt": 60, "color": "#5b86b5" },
@@ -138,7 +138,7 @@ A star swapped for a cooler one at second 6, its world flying on:
 
 ```json
 { "duration": 12, "warmup": 0, "settings": {
-  "fieldEnabled": false, "lensingEnabled": false, "ringEnabled": false, "blackHoleSize": 0, "cameraYaw": 0, "cameraPitch": 0 },
+  "fieldEnabled": false, "lensingEnabled": false, "blackHoleSize": 0, "cameraYaw": 0, "cameraPitch": 0 },
   "tracks": { "starSystem": [
     [0, [{ "name": "Sun", "mass": 1, "radius": 0.8, "heat": 9000 }, { "name": "Earth", "mass": 0.005, "radius": 0.1, "closest": 4.1, "tilt": 60 }]],
     [6, [{ "name": "Sun", "mass": 1, "radius": 0.8, "heat": 3000 }, { "name": "Earth", "mass": 0.005, "radius": 0.1, "closest": 4.1, "tilt": 60 }]]

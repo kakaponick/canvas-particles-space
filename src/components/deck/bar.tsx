@@ -13,6 +13,7 @@ import { flipCategory, turnedOn } from '../../store/category_turn'
 import { useFilmStore } from '../../store/film_store'
 import { useParticleStore } from '../../store/particle_store'
 import { shiftOf } from '../../store/setting_changes'
+import { turnInert, useTurnInert } from '../../store/setting_inert'
 import { compare, lastStep, nextStep, stepName, useHistory, written } from '../../store/setting_history'
 import { BENCH_CARD, CHANGED_CARD, COLUMN_REM, CONTROLS_CARD, SETTING_DRAG_TYPE, cardShown, toggleControls, useWorkspace, type CardId } from '../../store/workspace_store'
 import { useTimelineStore } from '../../store/timeline_store'
@@ -25,7 +26,7 @@ import { usePresetInUse } from '../../hooks/use_preset_in_use'
 import { FilmSettingsNote, FilmToggle } from '../mode_shell'
 import { CONTROLS_TITLE } from './cards'
 import { COMMANDS, applyPresetSaid, presetChoices, stepBack, stepOn, toggleFullscreen, type Command } from './commands'
-import { revealSetting, settingIndex, type Found } from './hosts'
+import { revealSetting, settingIndex, waitsFor, type Found } from './hosts'
 
 // The bar: the one line the deck is worked from, along the top of the scene, in three parts a Tab stops at
 // once each. At its left the palette finds any setting, category, preset or command by what is typed; then
@@ -132,6 +133,9 @@ function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (i
   const changed = useChanges(changes => changes.byCategory[id] ?? 0)
   const shown = useCardShown(id)
   const turned = useParticleStore(state => turnedOn(category, state))
+  // It stands on and draws nothing: what its switch waits for, by name
+  const inert = useTurnInert(category)
+  const waits = !turned || inert === undefined ? '' : `\nDraws nothing now: waits for ${waitsFor(inert)}`
   return (
     <li role="none" className="flex h-7 items-stretch max-md:h-11">
       <button
@@ -140,7 +144,7 @@ function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (i
         data-menu-item=""
         data-category={id}
         tabIndex={-1}
-        title={turned === null ? category.help : `${category.help}${keysOrTouch(`\nPress Space to turn it ${turned ? 'off' : 'on'}`, '')}`}
+        title={turned === null ? category.help : `${category.help}${waits}${keysOrTouch(`\nPress Space to turn it ${turned ? 'off' : 'on'}`, '')}`}
         aria-keyshortcuts={turned === null ? undefined : 'Space'}
         onClick={() => onOpen(id)}
         // The row is one stop of the arrows: Enter opens its card, Space is its switch's
@@ -152,7 +156,7 @@ function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (i
         }}
         className={cn(
           'flex min-w-0 flex-1 items-center gap-2 pl-2.5 pr-1 text-left text-label transition-colors duration-100 hover:bg-ink/10 focus-visible:-outline-offset-2',
-          turned === false || word ? 'text-ink-2' : 'text-ink'
+          turned === false || word || waits ? 'text-ink-2' : 'text-ink'
         )}
       >
         <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
@@ -161,7 +165,7 @@ function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (i
         {/* Open already: a mark, so the menu says which cards stand */}
         {shown && <span aria-hidden="true" className="h-1 w-1 shrink-0 bg-ink" />}
         <span aria-hidden="true" className="w-[2ch] shrink-0 text-right font-mono text-micro tabular-nums text-ink-2">{changed > 0 ? changed : ''}</span>
-        <span className="sr-only">{`${turned === null && word ? `, ${word}` : ''}${turned === null ? '' : turned ? ', drawn' : ', not drawn'}${changed > 0 ? `, ${changed} changed` : ''}${shown ? ', open' : ''}`}</span>
+        <span className="sr-only">{`${turned === null && word ? `, ${word}` : ''}${turned === null ? '' : turned && !waits ? ', drawn' : ', not drawn'}${changed > 0 ? `, ${changed} changed` : ''}${shown ? ', open' : ''}`}</span>
       </button>
       <span className="flex w-14 shrink-0 items-center justify-end">
         {turned !== null
@@ -430,7 +434,7 @@ type Hit =
 function sought (): Sought<Hit>[] {
   const state = useParticleStore.getState()
   // The categories that draw nothing as the scene stands
-  const idle = new Set(SETTINGS_CATEGORIES.filter(category => category.on && !category.on(state)).map(category => category.id as string))
+  const idle = new Set(SETTINGS_CATEGORIES.filter(category => (category.on && !category.on(state)) || turnInert(category) !== undefined).map(category => category.id as string))
   return [
     ...SETTINGS_CATEGORY_RUNS.flat().map(({ id, title, help }): Sought<Hit> => ({ item: { kind: 'category', id, title }, names: [title], far: help, lean: -1 })),
     ...settingIndex().map(row => soughtSetting<Hit>({ kind: 'setting', ...row }, row, (idle.has(row.category) ? 0.75 : 0) - (shiftOf(row.key, state) ? 0.25 : 0))),

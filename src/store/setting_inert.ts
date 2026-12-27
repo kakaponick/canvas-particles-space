@@ -4,44 +4,47 @@
 // is read on, and the rows hear only when one of those turns on or off, so a slider's drag wakes no row but
 // its own
 import { create } from 'zustand'
-import { HOLE_SPRING, entryOpen, isOn, needsOf } from '../lib/setting_gates'
+import { HOLE_SPRING, needsOf, partStands, shutBy } from '../lib/setting_gates'
 import {
-  CURSOR_SETTING_KEYS, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS, SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS, readGate
+  CURSOR_SETTING_KEYS, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS, SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS, readGate,
+  type GatePart
 } from '../lib/simulation_specs'
+import type { SettingsCategory } from '../lib/settings_categories'
 import { useFilmStore } from './film_store'
 import { useParticleStore, type ParticleState } from './particle_store'
 
-// Every setting that needs another to act, with what it needs
+// Every setting that needs another to act
 const NEEDS = [
   ...Object.keys(SIMULATION_SETTING_SPECS), ...Object.keys(SIMULATION_COLOR_SPECS), ...Object.keys(SIMULATION_SHAPE_SPECS),
   ...Object.keys(SIMULATION_SYSTEM_SPECS), ...Object.keys(SIMULATION_TEXT_SPECS), ...SIMULATION_SWITCH_KEYS
-].map(key => [key, needsOf(key)] as const).filter(([, needs]) => needs.length > 0)
+].filter(key => needsOf(key).length > 0)
 
-// The settings a gate is read on, and whether each was on when the rows were last told
-const SOURCES = [...new Set(NEEDS.flatMap(([, needs]) => needs.flatMap(entry => readGate(entry).map(({ key }) => key))))]
-const wasOn = new Uint8Array(SOURCES.length)
+// The settings the gates are read on, each at every place one turns it (on or off, or below a number), and whether each
+// stood there when the rows were last told
+const SOURCES: GatePart[] = [...new Map(NEEDS.flatMap(key => needsOf(key).flatMap(readGate)).map(part => [`${part.key}<${part.below ?? ''}`, part])).values()]
+const stood = new Uint8Array(SOURCES.length)
 
 const valueIn = (state: ParticleState, key: string) => (state as unknown as Record<string, unknown>)[key]
 
-// Whether a setting a gate is read on turned on or off since the last look
+// Whether a setting a gate is read on turned it since the last look
 function turned (state: ParticleState) {
   let any = false
   for (let index = 0; index < SOURCES.length; index++) {
-    const on = isOn(valueIn(state, SOURCES[index])) ? 1 : 0
-    if (wasOn[index] === on) continue
-    wasOn[index] = on
+    const stands = partStands(SOURCES[index], valueIn(state, SOURCES[index].key)) ? 1 : 0
+    if (stood[index] === stands) continue
+    stood[index] = stands
     any = true
   }
   return any
 }
 
-// Each setting held back, with the entry of its gate that holds it: 'lensingEnabled', '!a', 'a|b'
+// Each setting held back, with the entry that holds it: 'lensingEnabled', '!a', 'a|b', 'a<1'
 function shutIn (state: ParticleState) {
   const read = (key: string) => valueIn(state, key)
   const shut: Record<string, string> = {}
-  for (const [key, needs] of NEEDS) {
-    const entry = needs.find(need => !entryOpen(need, read))
-    if (entry !== undefined) shut[key] = entry
+  for (const key of NEEDS) {
+    const entry = shutBy(key, read)
+    if (entry !== null) shut[key] = entry
   }
   return shut
 }
@@ -61,20 +64,17 @@ export const useInert = (key: string | undefined) => useInertStore(state => (key
 export const actsNow = (key: string) => useInertStore.getState().shut[key] === undefined
 export const useActs = (key: string) => useInertStore(state => state.shut[key] === undefined)
 
-// What no gate can say, which knows a setting on or off and not whole: a field all born in orbit has no flight to speed
-// up, and one that lives on the sheet whole does not go by the hole's Depth, which the lattice does
-const inFlight = (state: ParticleState) => state.fieldOrbit < 1
-const inDepth = (state: ParticleState) => state.gridRide < 1 || state.gridLattice > 0
-export const flightActs = () => actsNow('baseSpeed') && inFlight(useParticleStore.getState())
-export const depthActs = () => actsNow('blackHoleDepth') && inDepth(useParticleStore.getState())
-export function useFlightActs () {
-  const flies = useParticleStore(inFlight)
-  return useActs('baseSpeed') && flies
+// What a category's switch waits for: the entry that holds back everything it turns, so on or off it draws nothing (the
+// photon ring with no hole). Not one the switch opens itself as it turns on (`with`: Sheet Light brings the sheet)
+function turnShut ({ turn }: SettingsCategory, shut: Record<string, string>) {
+  if (!turn) return undefined
+  const [keys, brings] = typeof turn === 'string' ? [[turn], {}] : 'list' in turn ? [[turn.list], {}] : [[turn.key, ...(turn.also ?? [])], turn.with ?? {}]
+  if (keys.some(key => shut[key] === undefined)) return undefined
+  const entry = shut[keys[0]]
+  return readGate(entry).some(({ key }) => key in brings) ? undefined : entry
 }
-export function useDepthActs () {
-  const deep = useParticleStore(inDepth)
-  return useActs('blackHoleDepth') && deep
-}
+export const turnInert = (category: SettingsCategory) => turnShut(category, useInertStore.getState().shut)
+export const useTurnInert = (category: SettingsCategory) => useInertStore(state => turnShut(category, state.shut))
 
 // Why a row changes nothing in the film the deck stands for, for its `data-idle`: the pointer's hold on the hole and the
 // spring it hangs on are the page's, and no setting of the film turns them on

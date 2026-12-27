@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { markUsed, useScenePointerStore } from '../../store/scene_pointer_store'
 import { useParticleStore } from '../../store/particle_store'
 import { useFilmStore } from '../../store/film_store'
-import { useActs, useDepthActs, useFlightActs } from '../../store/setting_inert'
+import { useActs } from '../../store/setting_inert'
 import { toggleControls, useWorkspace } from '../../store/workspace_store'
 import { isDescending } from '../../lib/descent_camera'
 import { sayWay } from '../../lib/key_ways'
@@ -123,8 +123,8 @@ function InteractionHints () {
   const planet = stead === 'planet'
   // What a hand moves here: a handle, the flight (the gates of their settings)
   const aims = useActs(planet ? 'planetRoll' : 'spinTilt')
-  const rides = useDepthActs()
-  const flies = useFlightActs()
+  const rides = useActs('blackHoleDepth')
+  const flies = useActs('baseSpeed')
   const handled = stead !== '' && (aims || rides)
   useDeckFound()
 

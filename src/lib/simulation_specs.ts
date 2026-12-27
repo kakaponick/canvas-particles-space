@@ -104,13 +104,24 @@ export interface SimulationSettingSpec {
   real?: number | 'none'
   // The settings this one needs to act: while any entry of the list fails, changing it changes nothing. An
   // entry is a key that must be on (true, a number other than 0, text that is not empty), '!key' for one
-  // that must be off, or 'a|b' for either (readGate)
+  // that must be off, 'key<1' for a number that must stand below that, or 'a|b' for either (readGate)
   gate?: readonly string[]
 }
 
-// A gate's entry as the keys either of which opens it, each with whether it must be on or off
-export function readGate (entry: string) {
-  return entry.split('|').map(name => name.startsWith('!') ? { key: name.slice(1), on: false } : { key: name, on: true })
+// One key of a gate's entry and what opens it: on, or off, or a number under `below`
+export interface GatePart {
+  key: string
+  on: boolean
+  below?: number
+}
+
+// A gate's entry as the keys either of which opens it
+export function readGate (entry: string): GatePart[] {
+  return entry.split('|').map(name => {
+    const [key, below] = name.split('<')
+    if (below !== undefined) return { key, on: true, below: Number(below) }
+    return key.startsWith('!') ? { key: key.slice(1), on: false } : { key, on: true }
+  })
 }
 
 // A number at so many digits, with no minus before a zero, and its thousands set apart from five figures
@@ -302,6 +313,14 @@ const HALF_TURN_DEGREES = 360 * HALF_TURN_A_FRAME
 
 // A gate on spin is 'blackHoleSpin|companionSize': the scene's spin is the main hole's, a second hole's and
 // what their merger leaves, so a hole set to no spin still turns once a pair has merged
+
+// What the flight acts on: the field, and by a change of it what keeps its speed, the stars that circle the hole
+const FLIGHT = ['fieldEnabled|orbitCount']
+
+// What the band behind the hole is seen on (Front Depth): what the hole's rays do not place themselves. That is a field short
+// of Ray Image and Lens Formed whole, or with a planet at the hole's place, lighter than it; a shape's letters; the lattice;
+// and matter in a space that grows. With no hole there is no band
+const FRONT_BAND = ['blackHoleSize', 'threeDImage<1|lensingFormed<1|planet|shape|gridLattice|expansion']
 
 // The top of the Event Horizon slider: the hole's radius of no return as a multiple of its shadow's (preset
 // readers keep a saved value under it too, simulation_presets.ts)
@@ -514,14 +533,14 @@ export const SIMULATION_SETTING_SPECS = {
     // A speed in c, u by a particle's own clock. Ends: 0, still; 8.8, where the picture stops: the flight is within
     // 0.7% of light's pace, and what it carries toward the camera is lit (2u)^4 times, past the knee's white
     // (base_speed.ts)
-    baseSpeed: curved(spec('Base Speed', BASE_SPEED_MIN, BASE_SPEED_MAX, BASE_SPEED_STEP, lightSpeeds(3), 'How fast the field flies, in c', { default: 0.044, gate: ['fieldEnabled'] }), 3),
+    baseSpeed: curved(spec('Base Speed', BASE_SPEED_MIN, BASE_SPEED_MAX, BASE_SPEED_STEP, lightSpeeds(3), 'How fast the field flies, in c', { default: 0.044, gate: FLIGHT }), 3),
     // Ends: -1 and 1, its own range: away and toward at the whole of Base Speed
-    flightDirection: spoken(spec('Direction', -1, 1, 0.01, share(0), 'Way it flies: 1 toward you, -1 away', { default: 1, words: direction, gate: ['fieldEnabled'] }), 'Flight Direction'),
+    flightDirection: spoken(spec('Direction', -1, 1, 0.01, share(0), 'Way it flies: 1 toward you, -1 away', { default: 1, words: direction, gate: FLIGHT }), 'Flight Direction'),
     // Base Speed, in c, a power of ten a second. Ends: 0, off; 17.6, its own range: Base Speed's whole span (-8.8 to
     // 8.8 c) at a dive of one power of ten a second
-    scaleFlight: curved(spec('Scale Flight', 0, 2 * BASE_SPEED_MAX, BASE_SPEED_STEP, times(3), 'Flies as fast as Frame Size moves; 0 = off', { default: 0 }), 3),
+    scaleFlight: curved(spec('Scale Flight', 0, 2 * BASE_SPEED_MAX, BASE_SPEED_STEP, times(3), 'Flies as fast as Frame Size moves; 0 = off', { default: 0, gate: FLIGHT }), 3),
     // Ends: 0, off; 8.8, its own range: past it one notch already crosses Base Speed's whole range
-    scrollSpeedStep: curved(spec('Scroll Speed Step', 0, BASE_SPEED_MAX, BASE_SPEED_STEP, lightSpeeds(3), 'Speed per Shift + wheel notch; 0 = off', { default: 0.015 }), 3),
+    scrollSpeedStep: curved(spec('Scroll Speed Step', 0, BASE_SPEED_MAX, BASE_SPEED_STEP, lightSpeeds(3), 'Speed per Shift + wheel notch; 0 = off', { default: 0.015, gate: FLIGHT }), 3),
     // Ends: 0, one speed; 3, where the picture stops: the spread of speeds is 43 times, near its most (50), and
     // more only raises every speed, which Base Speed does
     speedVariance: curved(spec('Speed Variance', 0, 3, 0.05, plain(2), 'Spread of speeds between particles', { default: 0.15, gate: ['fieldEnabled'] }), 2),
@@ -749,12 +768,12 @@ export const SIMULATION_SETTING_SPECS = {
     threeDNearest: curved(spoken(spec('Nearest Pivot', 0.01, 1, 0.01, share(0), 'Nearest the hole may sit, % of depth', { default: 0.05, gate: ['fieldEnabled|gridLattice'] }), 'Black Hole Nearest Pivot'), 2),
     // Ends: 0, a hard plane; 20, where the picture stops: the band reaches no more of what stands round the
     // hole (to 40 moves the frame by 0.6 of a level)
-    threeDFrontDepth: curved(spoken(spec('Front Depth', 0, 20, 0.1, radii(1), 'Depth the lens takes over, in hole radii', { default: 2 }), 'Front Layer Depth'), 2),
+    threeDFrontDepth: curved(spoken(spec('Front Depth', 0, 20, 0.1, radii(1), 'Depth the lens takes over, in hole radii', { default: 2, gate: FRONT_BAND }), 'Front Layer Depth'), 2),
     // Ends: 0.1, where the picture stops: 0.0625 moves the frame 13% as much as the default to 0.125 does; 8,
     // where the picture stops: 16 moves it 16% as much as the default to 8 does (1080p stills of the default scene
     // with Ray Image 0: at its default 1 the rays place every stroke near the hole themselves, and the curve does
     // not show)
-    threeDFrontCurve: curved(spoken(spec('Front Curve', 0.1, 8, 0.05, plain(2), 'Higher: the lens takes the band later', { default: 1, real: 1, gate: ['threeDFrontDepth'] }), 'Front Layer Curve'), 2),
+    threeDFrontCurve: curved(spoken(spec('Front Curve', 0.1, 8, 0.05, plain(2), 'Higher: the lens takes the band later', { default: 1, real: 1, gate: [...FRONT_BAND, 'threeDFrontDepth'] }), 'Front Layer Curve'), 2),
     // Ends: 1.05, the step above 1, which the fade divides by its excess; 24, where the picture stops: 48 moves
     // the frame 20% as much as the default to 6 does
     threeDFrontLetGo: curved(spoken(spec('Front Let Go', 1.05, 24, 0.05, times(2), 'Higher: the lens\'s reach fades out slower', { default: 2, gate: ['companionSize|threeDImage'] }), 'Front Layer Let Go'), 3),
@@ -1547,7 +1566,7 @@ export const SIMULATION_SETTING_SPECS = {
   }),
   ...within('ringdown', {
     // Ends: 0, a quiet hole; 3 600, the longest film: no film runs the clock past an hour
-    ringing: curved(spoken(spec('Clock', 0, LONGEST_FILM, 0.01, seconds(2), 'Seconds since the horizon rang; 0 = none', { default: 0 }), 'Ringdown Clock'), 4),
+    ringing: curved(spoken(spec('Clock', 0, LONGEST_FILM, 0.01, seconds(2), 'Seconds since the horizon rang; 0 = none', { default: 0, gate: ['blackHoleSize'] }), 'Ringdown Clock'), 4),
     // Ends: 0, none; 0.1, where the law holds: the oval is the first order of the squash (composite_shader.ts),
     // which holds there to within 1% of the radius, the second order being the squash squared
     ringdownAmplitude: spec('Wobble Size', 0, 0.1, 0.005, share(1), 'Oval squash, % of shadow radius', { default: 0.035, gate: ['ringing|companionSize', 'blackHoleSize'] }),
@@ -2752,6 +2771,9 @@ export const PLAIN_SETTING_CATEGORIES: Record<string, SettingsCategoryId> = {
 
 // The gate of each switch that has one, read as a slider's gate is
 export const PLAIN_SETTING_GATES: Record<string, readonly string[]> = {
+  // A star system's stars bend the light behind them with no hole there
+  lensingEnabled: ['blackHoleSize|starSystem'],
+  ringEnabled: ['blackHoleSize'],
   ringFeedEnabled: ['ringEnabled'],
   cameraTrails: ['fieldEnabled']
 }

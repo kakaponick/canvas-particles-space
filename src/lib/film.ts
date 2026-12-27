@@ -9,7 +9,7 @@
 import { BODY_SHAPES, MAX_PIECES, type BodyShape } from './film_body'
 import { DEFAULT_PRESET, BUILT_IN_PRESETS, usePresetStore } from '../store/preset_store'
 import { pickSimulationSettings, type SimulationSettings } from './simulation_presets'
-import { LONGEST_FILM, readGate } from './simulation_specs'
+import { LONGEST_FILM } from './simulation_specs'
 import { einsteinRadius } from './lens_trace'
 import { readShapeSpec, shapePictures } from './shape_spec'
 import { colorToCss, cssToColor } from './scene_color'
@@ -26,7 +26,7 @@ import {
 } from './agent_values'
 import { note, type PlanNote } from './plan_notes'
 import { systemWords } from './system_words'
-import { HOLE_SPRING, inertThroughout, needsOf, type Inert } from './setting_gates'
+import { HOLE_SPRING, gateKeysOf, inertThroughout, needsOf, type Inert } from './setting_gates'
 import { noteDescent } from './film_descent'
 import { SUN_KELVIN } from './units'
 import { NEAR_MOST } from './globe_near'
@@ -1551,7 +1551,7 @@ function inertInFilm (plan: FilmPlan, own: Patch): Inert[] {
   const settingTracks = plan.tracks.filter(track => track.target === 'settings')
   const written = [...new Set([...Object.keys(own), ...settingTracks.map(track => track.key)])].filter(key => needsOf(key).length > 0)
   if (written.length === 0) return []
-  const opening = new Set(written.flatMap(key => needsOf(key).flatMap(entry => readGate(entry).map(part => part.key))))
+  const opening = new Set(written.flatMap(key => [...gateKeysOf(key)]))
   const times = new Set([0, plan.duration])
   for (const track of settingTracks) {
     if (!opening.has(track.key)) continue
@@ -2648,7 +2648,7 @@ Recipes
                            "tracks": { "companionDistance": [[0, 9], [10, 0, "in"]] }
   Slow motion at a moment: "speed": [[0, 1], [4, 1], [5, 0.15], [8, 0.15], [9, 1]]
   The field gathers into words and back:
-                           "settings": { "shapeA": "ТЫ", "baseSpeed": 0, "blackHoleSize": 0, "lensingEnabled": false },
+                           "settings": { "shapeA": "ТЫ", "baseSpeed": 0, "blackHoleSize": 0 },
                            "tracks": { "shape": [[1, 0], [3, 1, "linear"], [8, 1], [10, 0, "linear"]] }
                            (the standing field round the word falls into it as toward a hole at its own moment of
                            the ramp, the nearest first, each particle to the place its own spot stands for, and

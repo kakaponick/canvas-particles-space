@@ -489,7 +489,7 @@ const CHECKS = {
   'pnpm lint': { own: '^doc rot: nothing gained over the base', argv: () => there('pnpm', 'lint'), says: byPod(() => 'clean, the audit in it') },
   'land_cases.mjs': { own: '^VERDICT every kind of change owes its own checks', argv: script('scripts/land_cases.mjs'), says: byPod(verdict) },
   'laws_cases.mjs': { own: '^VERDICT every kind of edit runs the laws', argv: script('scripts/laws_cases.mjs'), says: byPod(verdict) },
-  'pnpm build': { own: 'built in [\\d.]+ ?m?s', argv: () => there('pnpm', 'build'), says: byPod(() => 'clean') },
+  'pnpm build': { own: 'built in (?:\\d+m )?[\\d.]+ ?m?s', argv: () => there('pnpm', 'build'), says: byPod(() => 'clean') },
   'pnpm test': { own: '^\\d+ laws? holds?\\b', argv: script('scripts/laws.mjs'), says: byPod(output => lastLine(output, line => /\blaws? holds?\b/.test(line)) ?? 'ended') },
   'lab.mjs shaders': { own: '^VERDICT every program builds', argv: words => there('node', 'scripts/lab.mjs', 'shaders', ...words), says: byPod(verdict) },
   'lab.mjs mirrors': { own: '^VERDICT the mirrors hold', argv: words => there('node', 'scripts/lab.mjs', 'mirrors', ...words), says: byPod(verdict) },

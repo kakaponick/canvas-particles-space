@@ -24,7 +24,7 @@ import { createScroller, wheelTurn } from '../lib/scroll_motion'
 import { rankByWords, type Sought } from '../lib/word_match'
 import { categoryOf } from '../store/setting_changes'
 import { readGate } from '../lib/simulation_specs'
-import { nameOfSetting, settingIndex, waitsFor } from './deck/hosts'
+import { nameOfSetting, settingIndex, standOf, waitsFor } from './deck/hosts'
 import { FindField, FoundIn, type FindLine } from './controls/find_list'
 import { placeOf, soughtSetting } from './controls/found_settings'
 import { PopMenu } from './controls/pop_menu'
@@ -771,7 +771,7 @@ function soughtLanes (timeline: Timeline): Sought<Free>[] {
 }
 
 const waitWords = (name: string, waits: string) =>
-  `${name} changes nothing in this film until ${readGate(waits).map(({ key, on }) => `${nameOfSetting(key)} is ${on ? 'on' : 'off'}`).join(' or ')}`
+  `${name} changes nothing in this film until ${readGate(waits).map(part => `${nameOfSetting(part.key)} is ${standOf(part)}`).join(' or ')}`
 
 const laneLine = (free: Free): FindLine => ({
   key: free.id,

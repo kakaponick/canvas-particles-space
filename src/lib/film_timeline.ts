@@ -4,8 +4,7 @@
 // the planner's own message, and the film stays as it was.
 import { MAX_SPEED, type FilmPlan } from './film'
 import { EASES, trackValue, type Ease, type FilmTrack } from './film_track'
-import { entryOpen, needsOf, shutBy } from './setting_gates'
-import { readGate } from './simulation_specs'
+import { gateKeysOf, needsOf, shutThroughout } from './setting_gates'
 import { COLORS, FILMED_KEYS, SHAPES, SLIDERS, SYSTEMS, TEXTS, TOGGLES, clamp, onSliderGrid, type Patch } from './agent_values'
 import { systemCount, systemWords } from './system_words'
 import { settingName } from './setting_names'
@@ -721,12 +720,10 @@ export function waitsIn ({ plan }: Timeline, hand: Record<string, unknown>) {
     return track.words ? track.words[value] : value
   }
   return (id: string): string | null => {
-    const needs = needsOf(id)
-    if (needs.length === 0 || plan.powers) return null
+    if (needsOf(id).length === 0 || plan.powers) return null
     // A gate opens or shuts at a key, or on the way between two
-    const times = [0, ...needs.flatMap(readGate).flatMap(({ key }) => tracks.get(key)?.times ?? [])].sort((a, b) => a - b)
+    const times = [0, ...[...gateKeysOf(id)].flatMap(key => tracks.get(key)?.times ?? [])].sort((a, b) => a - b)
     const moments = times.flatMap((time, index) => index > 0 ? [readAt((time + times[index - 1]) / 2), readAt(time)] : [readAt(time)])
-    if (moments.some(read => needs.every(entry => entryOpen(entry, read)))) return null
-    return needs.find(entry => moments.every(read => !entryOpen(entry, read))) ?? shutBy(id, moments[0]) ?? needs[0]
+    return shutThroughout(id, moments)
   }
 }

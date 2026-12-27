@@ -12,7 +12,7 @@ import { useParticleStore } from '../../store/particle_store'
 import { activePresetOf, usePresetStore } from '../../store/preset_store'
 import { sayOverScene, sceneHand, useScenePointerStore } from '../../store/scene_pointer_store'
 import { compare, useHistory, viewAgain, viewBack } from '../../store/setting_history'
-import { useActs, useDepthActs, useFlightActs } from '../../store/setting_inert'
+import { useActs } from '../../store/setting_inert'
 import { useTimelineStore } from '../../store/timeline_store'
 import { COARSE, HAND, HAND_PACE, useWorkspace, type Hand } from '../../store/workspace_store'
 import { ResetAll, SettingsRow, SettingsSwitch } from '../controls/settings_section'
@@ -332,8 +332,8 @@ function ControlsList () {
   const name = useParticleStore(placedOf)
   const turn = useParticleStore(turnWords)
   const aims = useActs(stead === 'planet' ? 'planetRoll' : 'spinTilt')
-  const rides = useDepthActs()
-  const flies = useFlightActs()
+  const rides = useActs('blackHoleDepth')
+  const flies = useActs('baseSpeed')
   const paired = useActs('companionDistance')
   const idleOf = useIdle()
   const listRef = useRef<HTMLDivElement>(null)

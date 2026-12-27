@@ -60,7 +60,7 @@ export { planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, TRANSITION_KEYS, RE
 export { GUIDE_FIRST, GUIDE_FIRST_FILM, GUIDE_TOPICS, filmGuide } from ${source('lib/film_guide.ts')}
 export { useParticleStore } from ${source('store/particle_store.ts')}
 export { BUILT_IN_PRESETS, DEFAULT_PRESET, NATURE_PRESET, SCHWARZSCHILD_PRESET, KERR_PRESET } from ${source('store/preset_store.ts')}
-export { inertIn, needsOf } from ${source('lib/setting_gates.ts')}
+export { inertIn, needsOf, shutBy } from ${source('lib/setting_gates.ts')}
 export { SIMULATION_SETTING_DESCRIPTIONS, SIMULATION_COLOR_DESCRIPTIONS, SIMULATION_SWITCH_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
 `
 
@@ -324,21 +324,18 @@ for (const [key, spec] of Object.entries(SLIDERS)) {
     const parsed = attempt(`the real value of ${key}`, () => parseSettings({ [key]: spec.real }, ALL_SETTING_KEYS))
     if (parsed && parsed.next[key] !== spec.real) problem(`slider "${key}": its real value ${spec.real} is not one the slider can show (${spec.min}..${spec.max}, step ${spec.step})`)
   } else if (spec.real !== undefined && spec.real !== 'none') problem(`slider "${key}": its real value ${JSON.stringify(spec.real)} is neither a number nor 'none'`)
-  for (const entry of spec.gate ?? []) {
-    for (const needed of readGate(entry)) {
-      if (!gateable.includes(needed.key)) problem(`slider "${key}": its gate names "${needed.key}", which is no slider, switch, shape or text`)
-      if (needed.key === key) problem(`slider "${key}": its gate names itself`)
-    }
-  }
 }
-// A colour, a shape, words and a switch name what they need to act as a slider does
-for (const [kind, gates] of [['colour', Object.entries(COLORS).map(([key, spec]) => [key, spec.gate])], ['shape', Object.entries(SHAPES).map(([key, spec]) => [key, spec.gate])],
+// Each names what it needs to act by a setting there is, and a number to stand below by a slider that has it within its ends
+for (const [kind, gates] of [['slider', Object.entries(SLIDERS).map(([key, spec]) => [key, spec.gate])],
+  ['colour', Object.entries(COLORS).map(([key, spec]) => [key, spec.gate])], ['shape', Object.entries(SHAPES).map(([key, spec]) => [key, spec.gate])],
   ['text', Object.entries(TEXTS).map(([key, spec]) => [key, spec.gate])], ['switch', Object.entries(registries.PLAIN_SETTING_GATES)]]) {
   for (const [key, gate] of gates) {
     for (const entry of gate ?? []) {
       for (const needed of readGate(entry)) {
         if (!gateable.includes(needed.key)) problem(`${kind} "${key}": its gate names "${needed.key}", which is no slider, switch, shape or text`)
         if (needed.key === key) problem(`${kind} "${key}": its gate names itself`)
+        const range = SLIDERS[needed.key]
+        if (needed.below !== undefined && !(range && needed.below > range.min && needed.below <= range.max)) problem(`${kind} "${key}": its gate asks "${needed.key}" to stand below ${needed.below}, which its slider cannot`)
       }
     }
   }
@@ -1216,6 +1213,13 @@ let recipesPlanned = 0
     if (plan && !plan.inert.some(each => each.key === key && each.because === because)) problem(`${what} is not told ${key} is inert (${because}): ${JSON.stringify(plan.inert)}`)
   }
   inert('a film that rings a quiet hole\'s horizon', { duration: 4, settings: { ringdownAmplitude: 0.05 } }, 'ringdownAmplitude', 'needs ringing or companionSize')
+  inert('a film that widens a ring with no hole to have it', { duration: 4, settings: { blackHoleSize: 0, ringWidth: 9 } }, 'ringWidth', 'needs blackHoleSize')
+  inert('a film whose rays place the matter behind the hole themselves', { duration: 4, settings: { threeDFrontDepth: 9 } }, 'threeDFrontDepth',
+    'needs threeDImage below 1 or lensingFormed below 1 or planet or shape or gridLattice or expansion')
+  untold('a film that lowers Ray Image and sets how deep the lens takes over', { duration: 4, settings: { threeDFrontDepth: 9, threeDImage: 0.5 } })
+  untold('the same with the lens off, whatever Ray Image says', { duration: 4, settings: { threeDFrontDepth: 9, lensingEnabled: false } })
+  untold('a shape and its letters, which wait for each other', { duration: 4, settings: { shape: 1, shapeA: 'O' } })
+  untold('a film that speeds up stars in orbit with no field', { duration: 4, settings: { fieldEnabled: false, orbitCount: 8 }, tracks: { baseSpeed: [[1, 0], [2, 0.4]] } })
   untold('a film whose pair merges and sets how far the hole it leaves is drawn out', { duration: 4, settings: { companionSize: 0.33, ringdownAmplitude: 0.05 } })
   inert('a film that colours a flow it never lights', { duration: 4, settings: { flowBColor: '#ff0000' } }, 'flowBColor', 'needs flowB')
   untold('a film that strikes the horizon on a track and sets how it rings', { duration: 4, settings: { ringdownAmplitude: 0.05 }, tracks: { ringing: [[0, 0], [1, 0, 'hold'], [4, 3, 'linear']] } })
@@ -1396,11 +1400,10 @@ if (process.argv.includes('--keys')) {
 // draws. A knob draws while it is not 0 and every entry of its gate is open in Nature (readGate); a gate says what the code needs as far as its spec says it, each held to the picture by
 // scripts/gates.mjs (C3)
 if (process.argv.includes('--nature')) {
-  const isOn = value => value === true || (typeof value === 'number' && value !== 0) || (typeof value === 'string' && value !== '')
   const shown = (key, value) => SLIDERS[key] ? SLIDERS[key].format(value) : JSON.stringify(value)
   const named = key => `${key} (${SLIDERS[key]?.label ?? 'switch'}, ${SLIDERS[key]?.category ?? PLAIN_SETTING_CATEGORIES[key]})`
   // What keeps a knob from acting in Nature: the entries of its gate that are shut
-  const waits = key => (SLIDERS[key]?.gate ?? []).filter(entry => !readGate(entry).some(needed => isOn(nature[needed.key]) === needed.on))
+  const waits = key => [registries.shutBy(key, name => nature[name])].filter(entry => entry !== null)
   const moved = Object.keys(nature).filter(key => JSON.stringify(nature[key]) !== JSON.stringify(defaults[key]))
   const acting = moved.filter(key => waits(key).length === 0)
   console.log(`Nature leaves Default in ${moved.length} keys, Default's value first; the gates of ${acting.length} are open in Nature as it stands:`)

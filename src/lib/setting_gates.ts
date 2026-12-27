@@ -4,7 +4,7 @@
 // does not), since an `inert` drawn from a wrong gate tells an agent a knob that acts does nothing
 import {
   PLAIN_SETTING_GATES, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS, readGate,
-  type SimulationSystemSpec
+  type GatePart, type SimulationSystemSpec
 } from './simulation_specs'
 
 // The specs by any key, straight from their tables: the panel's rows read their gates here too
@@ -13,7 +13,7 @@ const SPECS: readonly Record<string, { gate?: readonly string[] }>[] =
   [SIMULATION_SETTING_SPECS, SIMULATION_COLOR_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SYSTEM_SPECS as Record<string, SimulationSystemSpec>, SIMULATION_TEXT_SPECS]
 
 // A setting that changes nothing where it was set, and what it waits for: 'needs <key>' ('needs a or b' for
-// either, 'needs <key> off' for one that must be off)
+// either, 'needs <key> off' for one that must be off, 'needs <key> below 1' for one that must stand lower)
 export interface Inert {
   key: string
   because: string
@@ -31,19 +31,64 @@ export const needsOf = (key: string): readonly string[] =>
 // On as a gate reads it: true, a number other than 0, text that is not empty
 export const isOn = (value: unknown) => value !== 0 && value !== false && value !== '' && value !== undefined && value !== null
 
-export const entryOpen = (entry: string, read: (key: string) => unknown) =>
-  readGate(entry).some(({ key, on }) => isOn(read(key)) === on)
+type Read = (key: string) => unknown
+
+// Whether a value stands where a part of an entry asks it to
+export const partStands = ({ on, below }: GatePart, value: unknown) =>
+  below === undefined ? isOn(value) === on : typeof value === 'number' && value < below
+
+// Whether a part opens its entry. A setting held back itself draws the same at every value, so it is as good as off and as
+// low: it opens nothing that needs it on (the ring's width, with a ring and no hole to have it), and all that needs it off
+// or below a number (Front Depth, whatever Ray Image says with the lens off). `asked`: the settings this is asked for, which
+// may take any value, so what waits for one of them is not held back by it (a shape waits for its letters and they for it)
+const partOpen = (part: GatePart, read: Read, asked: readonly string[]) => {
+  if (asked.includes(part.key)) return true
+  const held = shutBy(part.key, read, asked) !== null
+  return part.on && part.below === undefined ? !held && partStands(part, read(part.key)) : held || partStands(part, read(part.key))
+}
+
+const entryOpen = (entry: string, read: Read, asked: readonly string[]) => readGate(entry).some(part => partOpen(part, read, asked))
 
 export const becauseOf = (entry: string) =>
-  `needs ${readGate(entry).map(({ key, on }) => on ? key : `${key} off`).join(' or ')}`
+  `needs ${readGate(entry).map(({ key, on, below }) => below !== undefined ? `${key} below ${below}` : on ? key : `${key} off`).join(' or ')}`
 
-// The first entry that holds a setting back where `read` gives the settings, or null while it acts
-export function shutBy (key: string, read: (key: string) => unknown) {
-  return needsOf(key).find(entry => !entryOpen(entry, read)) ?? null
+// What a shut entry waits for: the entry, and in the place of a setting it needs that is on and held back, what that one
+// waits for
+function rootOf (entry: string, read: Read, asked: readonly string[]): string {
+  const roots = readGate(entry).map(({ key, on, below }, index) =>
+    (on && below === undefined && isOn(read(key)) ? shutBy(key, read, asked) : null) ?? entry.split('|')[index])
+  return [...new Set(roots.flatMap(root => root.split('|')))].join('|')
+}
+
+// The entry that holds a setting back where `read` gives the settings, its own or that of a setting it needs; null while it acts
+export function shutBy (key: string, read: Read, above: readonly string[] = []): string | null {
+  const needs = needsOf(key)
+  if (needs.length === 0) return null
+  const asked = [...above, key]
+  const shut = needs.find(entry => !entryOpen(entry, read, asked))
+  return shut === undefined ? null : rootOf(shut, read, asked)
+}
+
+// The same over the moments of a film, read at every second its tracks can open a gate at: null where the setting acts at any
+// of them, else an entry shut at every moment where one is, else the first moment's
+export function shutThroughout (key: string, moments: readonly Read[]) {
+  if (moments.some(read => shutBy(key, read) === null)) return null
+  const always = needsOf(key).find(entry => moments.every(read => !entryOpen(entry, read, [key])))
+  return always === undefined ? shutBy(key, moments[0]) : rootOf(always, moments[0], [key])
+}
+
+// Every setting a setting's gate is read on, those its own settings wait for among them
+export function gateKeysOf (key: string, found = new Set<string>()) {
+  for (const { key: needed } of needsOf(key).flatMap(readGate)) {
+    if (found.has(needed)) continue
+    found.add(needed)
+    gateKeysOf(needed, found)
+  }
+  return found
 }
 
 // The settings of a list that change nothing in one state of the scene
-export function inertIn (keys: readonly string[], read: (key: string) => unknown): Inert[] {
+export function inertIn (keys: readonly string[], read: Read): Inert[] {
   const inert: Inert[] = []
   for (const key of keys) {
     const entry = shutBy(key, read)
@@ -52,16 +97,12 @@ export function inertIn (keys: readonly string[], read: (key: string) => unknown
   return inert
 }
 
-// The settings of a list that change nothing at any of the moments given: a film's, read at every second its
-// tracks can open a gate at. The reason is an entry shut at every moment where one is, else the first moment's
-export function inertThroughout (keys: readonly string[], moments: readonly ((key: string) => unknown)[]): Inert[] {
+// The settings of a list that change nothing at any moment of a film (shutThroughout)
+export function inertThroughout (keys: readonly string[], moments: readonly Read[]): Inert[] {
   const inert: Inert[] = []
   for (const key of keys) {
-    const needs = needsOf(key)
-    if (needs.length === 0) continue
-    if (moments.some(read => needs.every(entry => entryOpen(entry, read)))) continue
-    const always = needs.find(entry => moments.every(read => !entryOpen(entry, read)))
-    inert.push({ key, because: becauseOf(always ?? shutBy(key, moments[0]) ?? needs[0]) })
+    const entry = shutThroughout(key, moments)
+    if (entry !== null) inert.push({ key, because: becauseOf(entry) })
   }
   return inert
 }

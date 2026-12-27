@@ -9,6 +9,7 @@
 //   node scripts/gates.mjs --keys a,b,c          only these
 //   node scripts/gates.mjs --entry fieldEnabled  only the settings whose gate names this key
 //   node scripts/gates.mjs --shut                only the shut side (the one inert is told from)
+//   node scripts/gates.mjs --through             only the shut side of the entries a setting has through another it needs
 //   node scripts/gates.mjs --json <file>         every frame's hash and verdict, whole
 //   node scripts/gates.mjs --kept <file>         each still's hash kept there as it is drawn and read back by the next run
 //                                                on the same build: a run cut short in a long queue goes on from there
@@ -22,17 +23,20 @@
 //
 // Shut: in three scenes (the default, a busy one, the sheet's marks), for each entry of a gate (a key that
 // must be on, '!key' off, 'a|b' either), the scene with every other entry open and that one shut, the
-// settings that name it all at their lowest and then all at their highest, against all at their defaults:
+// settings that name it all at their lowest and then all at their highest, against all at their defaults (one whose
+// change acts by itself, TURNED, is taken there by a track, from its default, inside the film):
 // three frames for a group of settings, and the group split into its settings only when they differ. A line
 // `SHUT ... draws` is a gate the specs hold that the picture does not, a defect: the gate is wrong or misses an
-// entry.
+// entry. The entries are the gate's own and those of every setting it needs on (a ring's width waits for the hole
+// its ring needs: partOpen of setting_gates.ts).
 // Open: each setting in the scene its gate opens (OPEN below, and SCENES for what a setting needs that no
 // setting names), at its highest and then at its lowest against its default. A line `OPEN ... nothing` is a
 // setting that showed nothing where its gate was open: a scene that does not show it (add it to SCENES), a
 // gate that misses an entry, or a knob that does nothing at all; each is read in the code. A 3 s still shows
 // only what its scene lights by its second second, so what needs a clock, a table or minutes (the title's
 // keys, matter on the sheet, the companion's slow knobs, a blast's remnant: over a hundred keys,
-// 10.12.2026) reads OPEN nothing: read an open verdict of --json as "not shown", never as "inert".
+// 10.12.2026) reads OPEN nothing: read an open verdict of --json as "not shown", never as "inert". A setting of the
+// hand's alone (HAND) moves no picture by itself, so its open side is not asked: its gate is that of what the hand turns by it.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -57,7 +61,8 @@ const onlyKeys = flag('--keys')?.split(',').map(key => key.trim()).filter(Boolea
 const onlyEntry = flag('--entry')
 const written = flag('--json')
 const keptIn = flag('--kept')
-const shutOnly = args.includes('--shut')
+const throughOnly = args.includes('--through')
+const shutOnly = throughOnly || args.includes('--shut')
 
 // The value that opens a gate's key where its default leaves it shut, and makes what stands behind it seen
 const OPEN = {
@@ -200,6 +205,8 @@ const SCENES = {
   cameraFallExposure: { cameraFall: 1.05, cameraFallLook: 180 },
   cosmicBackground: { cameraFall: 0.01, cameraFallFree: 1, cameraFallLook: 84 },
   gridWaveOrbit: { gridSheet: 0.6, cameraPitch: 50 },
+  // Its two ends are a quiet hole and one long still again: struck half a second ago it wobbles
+  ringing: { ringing: 0.5, ringdownAmplitude: 0.1 },
   companionWaves: { gridSheet: 0.6, cameraPitch: 50 },
   gridLatticeUnit: { gridLattice: 0.6 },
   ...Object.fromEntries(['spinAxisTurn', 'spinAxisTurnAt', 'spinAxisTurnArc', 'spinAxisHead', 'dragRingPace'].map(key => [key, { blackHoleSpin: 0.9, cameraPitch: 50 }])),
@@ -222,6 +229,18 @@ const SCENES = {
   // has nothing to slow
   gridFrontFieldEven: { ...SHEET_SEEN, gridBeams: 4, cameraPitch: 70, gridFrontField: 3.5 }
 }
+
+// What moves in a setting's scene, as a film's tracks: Scale Flight flies by a dive through Frame Size
+const MOVES = {
+  scaleFlight: { frameMetres: [[0, 3], [3, 0]] }
+}
+// The settings whose change acts beside where they stand: a change of the flight pushes what keeps its speed, the
+// stars and the matter in orbit, which look the same at every steady speed. Each goes from its default to its end
+// between these seconds of the still's film
+const TURNED = ['baseSpeed', 'flightDirection']
+const TURN = [1, 1.3]
+// What the hand turns something else by: it moves no picture by itself
+const HAND = ['scrollSpeedStep']
 
 // The second scene a shut gate is held in: everything a setting could reach the frame through at once (the
 // flows, matter in orbit, stars, the grids, a second hole, a spinning hole, the sky), so a gate that holds in
@@ -304,15 +323,33 @@ const openValue = key => {
   if (key in TOGGLES) return true
   throw new Error(`No value opens ${key}: its default is off; give it one in OPEN`)
 }
+// A value under a gate's number: the default where it stands there, else the middle of the way from the slider's least
+const lowValue = ({ key, below }) => {
+  if (defaults[key] < below) return defaults[key]
+  const { min, step } = SLIDERS[key]
+  return min + Math.round((below - min) / 2 / step) * step
+}
 const shutValue = key => key in TOGGLES ? false : (key in SHAPES || key in SYSTEMS || key in TEXTS) ? '' : 0
 
 // The patch that opens one entry of a gate, and the one that shuts it
 const openEntry = entry => {
   const parts = readGate(entry)
   const first = parts[0]
+  if (first.below !== undefined) return { [first.key]: lowValue(first) }
   return first.on ? { ...OPEN_WITH[first.key], [first.key]: openValue(first.key) } : { [first.key]: shutValue(first.key) }
 }
-const shutEntry = entry => Object.fromEntries(readGate(entry).map(({ key, on }) => [key, on ? shutValue(key) : openValue(key)]))
+const shutEntry = entry => Object.fromEntries(readGate(entry).map(({ key, on, below }) => [key, below ?? (on ? shutValue(key) : openValue(key))]))
+// A gate's entries with those of each setting it needs on, which hold it back as well
+const wholeGate = (gate, asked, known = new Set()) => {
+  for (const entry of gate) {
+    if (known.has(entry) || readGate(entry).some(part => asked.includes(part.key))) continue
+    known.add(entry)
+    const [first, ...others] = readGate(entry)
+    if (others.length === 0 && first.on && first.below === undefined) wholeGate(factsOf(first.key)?.gate ?? [], [...asked, first.key], known)
+  }
+  return [...known]
+}
+const movesOf = group => Object.assign({}, ...group.map(key => MOVES[key] ?? {}))
 const scenesOf = group => Object.assign({}, ...group.map(key => SCENES[key] ?? {}))
 const openGate = (gate, key) => Object.assign({}, ...gate.map(openEntry), SCENES[key] ?? {})
 
@@ -353,9 +390,16 @@ function giveTurn () {
   turn?.release()
   turn = null
 }
-async function frame (settings) {
-  const film = { duration: 3, width: 640, height: 360, settings }
-  const name = JSON.stringify(settings, Object.keys(settings).sort())
+async function frame (scene, tracks = {}, ends = {}) {
+  const settings = { ...scene }
+  const moved = { ...tracks }
+  for (const [key, value] of Object.entries(ends)) {
+    if (TURNED.includes(key)) moved[key] = [[TURN[0], scene[key] ?? defaults[key]], [TURN[1], value]]
+    else settings[key] = value
+  }
+  const film = { duration: 3, width: 640, height: 360, settings, ...(Object.keys(moved).length > 0 ? { tracks: moved } : {}) }
+  const named = from => JSON.stringify(Object.fromEntries(Object.entries(from).sort(([a], [b]) => a < b ? -1 : 1)))
+  const name = named(settings) + (film.tracks ? named(moved) : '')
   if (drawn.has(name)) return drawn.get(name)
   turn ??= { release: await takeTurn('gates.mjs'), from: Date.now() }
   const { image } = await films.preview({ film, at: [2], still: true })
@@ -379,9 +423,10 @@ const at = (group, end) => Object.fromEntries(group.map(key => [key, factsOf(key
 // Shut: each entry with the rest open, the group at its defaults, its lowest, its highest
 async function shut (label, scene, group) {
   if (group.length === 0) return
-  const rest = await frame(scene)
-  const low = await frame({ ...scene, ...at(group, 0) })
-  const high = await frame({ ...scene, ...at(group, 1) })
+  const moves = movesOf(group)
+  const rest = await frame(scene, moves)
+  const low = await frame(scene, moves, at(group, 0))
+  const high = await frame(scene, moves, at(group, 1))
   if (low === rest && high === rest) {
     for (const key of group) report.push({ key, side: 'shut', by: label, same: true })
     return
@@ -405,19 +450,22 @@ try {
     if (!groups.has(sign)) groups.set(sign, { gate, keys: [] })
     groups.get(sign).keys.push(key)
   }
-  for (const { gate, keys: group } of groups.values()) {
+  for (const { gate: own, keys: group } of groups.values()) {
+    // Those its settings wait for each other by are no entries of either (a shape and its letters)
+    const gate = wholeGate(own, group)
     for (const [where, around] of [['', {}], [' in the busy scene', BUSY], [' on the sheet', SHEET]]) {
-      for (const entry of gate) {
+      for (const entry of throughOnly ? gate.filter(other => !own.includes(other)) : gate) {
         const scene = { ...around, ...openGate(gate.filter(other => other !== entry)), ...scenesOf(group), ...shutEntry(entry) }
         await shut(`${entry} shut${where}`, scene, group.filter(key => !readGate(entry).some(part => part.key === key) && !(key in around)))
       }
     }
     if (shutOnly) continue
-    for (const key of group) {
+    for (const key of group.filter(each => !HAND.includes(each))) {
       const scene = openGate(gate, key)
-      const rest = await frame(scene)
+      const moves = movesOf([key])
+      const rest = await frame(scene, moves)
       const [lowest, highest] = factsOf(key).ends
-      const acts = await frame({ ...scene, [key]: highest }) !== rest || await frame({ ...scene, [key]: lowest }) !== rest
+      const acts = await frame(scene, moves, { [key]: highest }) !== rest || await frame(scene, moves, { [key]: lowest }) !== rest
       report.push({ key, side: 'open', same: !acts })
       if (!acts) failed(`OPEN ${key}: nothing at either end with ${gate.join(', ')} open`)
     }

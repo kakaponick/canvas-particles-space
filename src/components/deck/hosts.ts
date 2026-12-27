@@ -1,4 +1,4 @@
-import { readGate } from '../../lib/simulation_specs'
+import { SIMULATION_SETTING_SPECS, readGate, type GatePart } from '../../lib/simulation_specs'
 import { categoryOf } from '../../store/setting_changes'
 import { useWorkspace } from '../../store/workspace_store'
 
@@ -150,9 +150,18 @@ export function nameOfSetting (key: string) {
   return head?.dataset.hintLabel ?? key
 }
 
-// What a setting held back waits for: 'Spin or Second Black Hole', 'Trace Heat off'
-export const waitsFor = (entry: string) =>
-  readGate(entry).map(({ key, on }) => on ? nameOfSetting(key) : `${nameOfSetting(key)} off`).join(' or ')
+// Where a part of a gate's entry must stand, as its row writes it: 'on', 'off', 'below 100%'
+export const standOf = ({ key, on, below }: GatePart) => {
+  if (below === undefined) return on ? 'on' : 'off'
+  const spec = (SIMULATION_SETTING_SPECS as Record<string, { format: (value: number) => string } | undefined>)[key]
+  return `below ${spec?.format(below) ?? below}`
+}
+
+// What a setting held back waits for: 'Spin or Second Black Hole', 'Trace Heat off', 'Ray Image below 100%'
+export const waitsFor = (entry: string) => readGate(entry).map(part => {
+  const stand = standOf(part)
+  return stand === 'on' ? nameOfSetting(part.key) : `${nameOfSetting(part.key)} ${stand}`
+}).join(' or ')
 
 // Opens the setting's card, unfolds the groups round its row, brings it into view and gives its control the focus, so
 // the arrows move it at once. `from` gets the focus back when Escape puts the card away

@@ -55,7 +55,7 @@ interface OpenMenu {
   pastes: boolean
   // What the value's unit counts, where its sign alone does not say
   unit: string | undefined
-  // What holds the setting back, as its gate writes it: 'lensingEnabled', '!a', 'a|b'
+  // What holds the setting back, as its gate writes it: 'lensingEnabled', '!a', 'a|b', 'a<1'
   inert: string | undefined
   // The field of a body the row sets, and why it changes nothing now
   part: string | undefined
@@ -357,8 +357,8 @@ function HintMenu () {
   }
   // The way to what a row held back waits for: its row, shown in its card
   if (menu.inert !== undefined) {
-    for (const { key: needed, on } of readGate(menu.inert)) {
-      waits.push({ label: `${nameOfSetting(needed)}${on ? '' : ', to turn it off'}`, icon: <LocateFixed />, run: done(() => revealSetting(needed), false) })
+    for (const { key: needed, on, below } of readGate(menu.inert)) {
+      waits.push({ label: `${nameOfSetting(needed)}${below !== undefined ? ', to lower it' : on ? '' : ', to turn it off'}`, icon: <LocateFixed />, run: done(() => revealSetting(needed), false) })
     }
   }
   if (key !== undefined) {
