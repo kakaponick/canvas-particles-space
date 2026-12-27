@@ -12,6 +12,8 @@ it and gives back what the command wrote. The `pod-swarm` skill cuts a task amon
   withsecret RUN_POD -- node scripts/pod.mjs up <pod>... --again
   withsecret RUN_POD -- node scripts/pod.mjs down <pod>...
   withsecret RUN_POD -- node scripts/pod.mjs down --all     ends other agents' pods too
+  withsecret RUN_POD -- node scripts/pod.mjs log <pod>      Runpod's own log of a pod that stands and does not answer
+  withsecret RUN_POD -- node scripts/pod.mjs bill [--days 2]   what Runpod billed, by the pods' names
 
 SENDING A COMMAND
   node scripts/pod.mjs run --pod shared --no-page -- pnpm build
@@ -73,6 +75,10 @@ RAISING A POD
 - A pod ends by itself at its last moment (--hours, or sooner where its dollars run out), or after --idle minutes without
   a command: twice that before its first one and while a result waits to be fetched. The next is ready in a minute or two,
   so let an idle pod end and raise it --again once a command is ready.
+- `ready, but no public address for its ssh came`: that host has none to give. `up` drops the pod after a minute and
+  goes on to the next card by itself, as it does after `no stage was heard`, whose lines `its host:` tell the cause.
+- The dollars `up`, `status` and `down` tell are reckoned: the card's rate and the disk's by the clock, the most it can come
+  to. `bill` tells what was taken, up to an hour late, and `--again` counts by it once a pod has been over for two hours.
 - `down` is done at `pods left: 0`. Code 4 means that one still stands and costs money: run it again, then tell the
   operator. A shared pod serves every agent.
 - What it takes:

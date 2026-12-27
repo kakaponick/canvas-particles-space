@@ -9,9 +9,10 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { api, deletePod, get } from './drama3_pod.mjs'
 import { findFfmpeg } from './ffmpeg.mjs'
+import { billByName, podLog, settleYes } from './pod_facts.mjs'
 import { LOGS, alive } from './turn.mjs'
 import { DIR, ROOM, TOLD_ROOM, expected, folder, inTurn, isGone, isShared, jobAt, jobEver, jobsAt, keyFile, logJob, login, look, quoted, readJson, rootOf, slashes, sshOptions, standing, takePlace, tickets, waits } from './pod_queue.mjs'
-import { addPod, allOf, endPod, giveYes, leftOf } from './pod_yes.mjs'
+import { DISK_GB, addPod, allOf, endPod, giveYes, hourly, leftOf } from './pod_yes.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const PREFIX = 'cps-lab-'
@@ -19,6 +20,11 @@ const PREFIX = 'cps-lab-'
 const BOOT_LIMIT_MS = 8 * 60e3
 // How long it may say nothing: a host that has the image, or brings it well, is heard in a quarter of a minute to two
 const SILENT_LIMIT_MS = 4 * 60e3
+// When what its host does meanwhile is told, by the host's own log
+const SILENT_TOLD_MS = 60e3
+// How long a pod that is ready waits for its public address, which came in 3 to 11 s to each of 28 pods that got one: a
+// host with none to give never gives it
+const ADDRESS_LIMIT_MS = 60e3
 // What Runpod's own stop leaves the pod to end by itself first
 const STOP_AFTER_MS = 5 * 60e3
 // How long a lost connection is sought again
@@ -32,7 +38,7 @@ const FILE_LIMIT = 1e9
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const moscow = ms => `${new Date(ms + 3 * 3600e3).toISOString().slice(11, 16)} МСК`
 const say = line => console.log(`[${moscow(Date.now()).slice(0, 5)}] ${line}`)
-const spent = pod => (Date.now() - pod.created) / 3600e3 * pod.rate
+const spent = pod => (Date.now() - pod.created) / 3600e3 * hourly(pod.rate)
 
 // Written at once, since a pipe of Windows loses what a process that exits still holds
 function help () {
@@ -78,10 +84,13 @@ const script = name => Buffer.from(fs.readFileSync(path.join(HERE, name), 'utf8'
 function request (name, offer, until, idle, publicKey, cpus) {
   return {
     name: PREFIX + name,
+    // No host keeps an image, this one neither: each pod brings all of it. So one of our own with the browser, Node and the
+    // libraries laid in is no gain: at 923 MB its container began at 99 s, where this one's 413 MB, and all that
+    // pod_start.sh adds side by side, were ready at 56 on the same card
     image: 'python:3.12',
     cloud: offer.cloud,
     gpu: { id: offer.id, count: 1, minVcpuCountPerGpu: cpus },
-    disk: 40,
+    disk: DISK_GB,
     ports: ['22/tcp', '8080/http'],
     // The container's end is the pod's deletion, and the stop is Runpod's own clock behind it
     restarts: { policy: 'NEVER', terminateOnExit: true },
@@ -106,6 +115,10 @@ function request (name, offer, until, idle, publicKey, cpus) {
 async function untilReady (id, created, tell, encoder) {
   const at = `https://${id}-8080.proxy.runpod.net`
   let told = 0
+  let readyAt = null
+  let hostTold = false
+  // What the host says of it, for a pod that cannot say it itself
+  const host = async () => (await podLog(id)).slice(-4).map(({ line }) => `\n  its host: ${line.slice(0, 200)}`).join('') || '; its host\'s log is empty'
   for (;;) {
     const stages = (await get(`${at}/stages.txt`))?.trim().split('\n') ?? []
     for (const line of stages.slice(told)) tell(`${line.replace(/^\d+ /, '')} (${Math.round((Date.now() - created) / 1000)} s)`)
@@ -116,9 +129,15 @@ async function untilReady (id, created, tell, encoder) {
     if (stages.some(line => encoder ? line.endsWith(' the card\'s encoder') : / ready$/.test(line))) {
       const direct = (await api('GET', `/v2/pods/${id}`)).ssh?.direct
       if (direct) return direct
+      readyAt ??= Date.now()
+      if (Date.now() - readyAt > ADDRESS_LIMIT_MS) throw new Error(`ready, but no public address for its ssh came in ${ADDRESS_LIMIT_MS / 1000} s: its host has none to give`)
     }
-    if (stages.length === 0 && Date.now() - created > SILENT_LIMIT_MS) throw new Error(`no stage was heard from it in ${SILENT_LIMIT_MS / 60e3} min: its host is still bringing the image, or its address does not answer`)
-    if (Date.now() - created > BOOT_LIMIT_MS) throw new Error(`not ready in ${BOOT_LIMIT_MS / 60e3} min, last at "${stages.at(-1)?.replace(/^\d+ /, '')}"`)
+    if (stages.length === 0 && !hostTold && Date.now() - created > SILENT_TOLD_MS) {
+      hostTold = true
+      tell(`no stage of it yet (${Math.round((Date.now() - created) / 1000)} s)${await host()}`)
+    }
+    if (stages.length === 0 && Date.now() - created > SILENT_LIMIT_MS) throw new Error(`no stage was heard from it in ${SILENT_LIMIT_MS / 60e3} min${await host()}`)
+    if (Date.now() - created > BOOT_LIMIT_MS) throw new Error(`not ready in ${BOOT_LIMIT_MS / 60e3} min, last at "${stages.at(-1)?.replace(/^\d+ /, '')}"${await host()}`)
     await sleep(4000)
   }
 }
@@ -136,6 +155,8 @@ async function up (words) {
   names.forEach(folder)
   if (words.includes('--again')) {
     if (words.length > 1) throw new Error('up <pod>... --again takes the hours, the dollars and the cards of the yes the pod was raised by, and no other word')
+    // A bill that cannot be had leaves what was reckoned, which is no less
+    await Promise.all(names.map(name => settleYes(name).catch(() => false)))
     return raiseAll(names, names.map(name => {
       const left = leftOf(name)
       if (!left) throw new Error(`${name}: nothing is left of a yes to it, so the operator is asked for one`)
@@ -156,7 +177,7 @@ async function up (words) {
       say(`${name}: ${checked.status === 0 ? 'reads as bash' : checked.stderr || checked.error?.message}`)
     }
     const offer = inStock[0] ?? list[0]
-    const body = request(names[0], offer, Date.now() + Math.min(hours, share / offer.price) * 3600e3, idle, '<the public key>', cpus)
+    const body = request(names[0], offer, Date.now() + Math.min(hours, share / hourly(offer.price)) * 3600e3, idle, '<the public key>', cpus)
     for (const name of ['START_B64', 'RUN_B64']) body.env[name] = `<${body.env[name].length} characters>`
     console.log(JSON.stringify(body, null, 1))
     return
@@ -200,7 +221,7 @@ async function raise (named, yes, drops) {
   if (!yes.pods) giveYes(named, { ...yes, until: Date.now() + hours * 3600e3 + wait * 60e3 })
   // What the pods dropped on the way cost comes out of the same dollars
   let lost = 0
-  const untilOf = offer => Math.min(yes.until ?? Infinity, Date.now() + Math.min(hours, (budget - lost) / offer.price) * 3600e3)
+  const untilOf = offer => Math.min(yes.until ?? Infinity, Date.now() + Math.min(hours, (budget - lost) / hourly(offer.price)) * 3600e3)
   const refused = new Set()
   const tried = new Set()
   let pod = null
@@ -246,8 +267,8 @@ async function raise (named, yes, drops) {
           return true
         } catch (error) {
           tell(error.message)
-          // The encoder is a matter of the host, not of the card: the same card is tried once more on another
-          if (!/no encoder/.test(error.message) || tried.has(which)) refused.add(which)
+          // The encoder and the address are matters of the host, not of the card: the same card is tried once more on another
+          if (!/no encoder|no public address/.test(error.message) || tried.has(which)) refused.add(which)
           tried.add(which)
           await drop()
         }
@@ -383,7 +404,7 @@ async function down (words) {
     if (there.some(pod => pod.name === PREFIX + name)) continue
     const pod = readJson(path.join(folder(name), 'pod.json'))
     if (pod) endPod(name, pod.id)
-    if (pod) say(`${PREFIX + name} (${pod.id}) had ended by itself: at most $${Math.min(spent(pod), (pod.until - pod.created) / 3600e3 * pod.rate).toFixed(2)} on ${pod.card}`)
+    if (pod) say(`${PREFIX + name} (${pod.id}) had ended by itself: at most $${Math.min(spent(pod), (pod.until - pod.created) / 3600e3 * hourly(pod.rate)).toFixed(2)} on ${pod.card}`)
     fs.rmSync(path.join(folder(name), 'pod.json'), { force: true })
   }
   for (const { id, name } of there) {
@@ -1046,14 +1067,34 @@ function told (words) {
   waits(hours)
 }
 
+
+// The account's bill, by the pods' names
+async function bill (words) {
+  const { days = 2 } = options(words, { days: Number })
+  const rows = await billByName(Date.now() - days * 864e5)
+  const line = ({ name, pods, ms, dollars }) => console.log(`${(name ?? 'not in rented.jsonl').padEnd(20)} ${String(pods).padStart(3)} machines  ${(ms / 60e3).toFixed(0).padStart(5)} min  $${dollars.toFixed(2)}`)
+  say(`billed by Runpod for the pods of the last ${days} days, whole days by UTC; an hour comes to the bill up to an hour late`)
+  rows.forEach(line)
+  if (rows.length > 1) line({ name: 'in all', pods: rows.reduce((sum, row) => sum + row.pods, 0), ms: rows.reduce((sum, row) => sum + row.ms, 0), dollars: rows.reduce((sum, row) => sum + row.dollars, 0) })
+}
+// Runpod's own record of a pod that stands, for one that does not answer
+async function log ([name]) {
+  if (!name) throw new Error('name the pod: pod.mjs log <pod>')
+  const pod = (await onAccount(name))[0] ?? (() => { throw fault(3, `no pod ${name} is on the account, and Runpod keeps no log of one that has ended`) })()
+  for (const source of ['system', 'container']) {
+    say(`${name}: ${source === 'system' ? 'its host' : 'its own process'}`)
+    for (const { ts, line } of await podLog(pod.id, source)) console.log(`${moscow(Date.parse(ts))}  ${line}`)
+  }
+}
+
 const [command, ...words] = process.argv.slice(2)
-const commands = { up, run, wait, follow, stop, status, waits: told, kept, down }
+const commands = { up, run, wait, follow, stop, status, waits: told, kept, down, bill, log }
 if ([command, words[0]].some(word => ['--help', '-h'].includes(word))) {
   help()
   process.exit(0)
 }
 if (!(command in commands)) {
-  console.error('node scripts/pod.mjs up | run | wait | follow | stop | status | waits | kept | down (--help prints how)')
+  console.error('node scripts/pod.mjs up | run | wait | follow | stop | status | waits | kept | down | bill | log (--help prints how)')
   process.exit(2)
 }
 try {

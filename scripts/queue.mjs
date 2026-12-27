@@ -24,6 +24,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { isShared, look, standing, tickets as podTickets } from './pod_queue.mjs'
+import { hourly } from './pod_yes.mjs'
 import { LOGS, WHO, readLog } from './turn.mjs'
 
 const run = promisify(execFile)
@@ -242,7 +243,7 @@ function podsNow (now) {
   const cards = standing().map(pod => {
     const told = pods.told.get(pod.id)
     return {
-      name: pod.name, shared: isShared(pod.name), card: pod.card.replace(/^NVIDIA (GeForce )?/, ''), rate: pod.rate, until: pod.until, spent: (now - pod.created) / 3600e3 * pod.rate,
+      name: pod.name, shared: isShared(pod.name), card: pod.card.replace(/^NVIDIA (GeForce )?/, ''), rate: pod.rate, until: pod.until, spent: (now - pod.created) / 3600e3 * hourly(pod.rate),
       answers: told === undefined ? null : told !== null, places: told?.places ?? null,
       running: (told?.running ?? []).map(({ id, doing, job }) => ({ id, doing, since: job?.began ?? null, ...whose(job?.session, job?.top, job?.line) }))
     }

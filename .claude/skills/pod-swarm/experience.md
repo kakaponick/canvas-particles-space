@@ -11,8 +11,6 @@ command is called stands in `node scripts/pod.mjs --help`.
 
 - **A landing** is cents: an RTX 3070 at $0.13 an hour, raised with `--hours 1 --rate 0.6 --budget 1 --cpus 14`, runs
   the build, the mirrors and every law; `node scripts/land.mjs log` tells their seconds.
-- **`not ready in 8 min, last at "Python's libraries"`**: that host's way to PyPI is slow, and `up` deletes it for some $0.02. Two
-  community hosts in a row may go so, 20 minutes in all: send the work to a shared pod meanwhile.
 - **A long film**: the minutes and the price of a strong card and of cheap ones stand in the header of
   `scripts/pod_film.mjs`. Its parts go side by side on one pod: one alone takes nearly as long as four.
 

@@ -5,7 +5,7 @@ import process from 'node:process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const TOOL = ['pod.mjs', 'pod_help.txt', 'pod_client.mjs', 'pod_queue.mjs', 'pod_yes.mjs', 'pod_run.sh', 'pod_start.sh', 'turn.mjs']
+const TOOL = ['pod.mjs', 'pod_help.txt', 'pod_client.mjs', 'pod_queue.mjs', 'pod_yes.mjs', 'pod_facts.mjs', 'pod_run.sh', 'pod_start.sh', 'turn.mjs']
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
 
 function rules () {
