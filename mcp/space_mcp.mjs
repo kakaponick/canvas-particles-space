@@ -18,7 +18,7 @@
 //   SPACE_HERE=operator             draw on this machine's card, by the operator's yes for the run at hand: on Windows it
 //                                   refuses otherwise (mayDraw)
 //
-// On a machine with Electron and an ffmpeg that has h264_nvenc, a render is encoded outside the browser,
+// On a machine with Electron and an ffmpeg that reaches the card's encoder, or on Linux has libx264, a render is encoded outside the browser,
 // which is faster at 1080p (findLocalEncoder; docs/films.md says where the two are looked for):
 //   SPACE_ELECTRON=path             Electron's program
 //   SPACE_FFMPEG=path               ffmpeg
@@ -143,7 +143,8 @@ const TOOLS = [
         },
         still: { type: 'boolean', description: 'One frame, the first second of "at", at the film\'s own size and with no label: a picture to use as it is' },
         stillWidth: { type: 'number', description: 'A still shrunk to this many pixels wide, to judge a poster at the size a feed shows it (168)' },
-        out: { type: 'string', description: 'Where to write the picture as a .jpg as well; relative paths start at the working directory' },
+        exact: { type: 'boolean', description: 'With "still": a PNG, each pixel as it was drawn, for a script to measure; else a JPEG at 0.9' },
+        out: { type: 'string', description: 'Where to write the picture as well: a .jpg, or a .png with "exact"; relative paths start at the working directory' },
         oneScene: ONE_SCENE
       }
     }
@@ -196,7 +197,8 @@ function findChrome () {
 // A machine that encodes outside the browser: Electron as the page's browser (local_host.cjs), which lets
 // the page write frames into ffmpeg, and an ffmpeg that reaches the graphics card's H.264 encoder. Each is
 // named by its variable or stands in ~/.space-film (electron/, ffmpeg); ffmpeg may also be on the PATH.
-// Null without either, and where the card's encoder does not answer: the film is then Chrome's to encode
+// Where the card gives no encoder (some pods' hosts), the processor's own takes the film on Linux: the browser there has none but its own on the
+// processor, a tenth as fast, whose first frames of every film are soft. Elsewhere the film is then Chrome's, as it is without Electron or ffmpeg
 function findLocalEncoder () {
   if (process.env.SPACE_BROWSER_ENCODER === '1') return null
   const home = path.join(os.homedir(), '.space-film')
@@ -206,12 +208,12 @@ function findLocalEncoder () {
   const ffmpeg = process.env.SPACE_FFMPEG ?? [home, ...(process.env.PATH ?? '').split(path.delimiter)]
     .map(dir => path.join(dir, `ffmpeg${exe}`)).find(file => fs.existsSync(file))
   if (!ffmpeg || !fs.existsSync(electron) || !fs.existsSync(ffmpeg)) return null
-  // One black frame through the card's encoder: ffmpeg may be built without it, the machine may have no such card
-  const tried = spawnSync(ffmpeg, [
+  // One black frame through each: ffmpeg may be built without it, the machine may have no such card
+  const encoder = ['h264_nvenc', ...(process.platform === 'linux' ? ['libx264'] : [])].find(name => spawnSync(ffmpeg, [
     '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=black:s=256x256:r=30', '-frames:v', '1',
-    '-c:v', 'h264_nvenc', '-f', 'null', '-'
-  ], { stdio: 'ignore', timeout: 15_000, windowsHide: true })
-  return tried.status === 0 ? { electron, ffmpeg } : null
+    '-c:v', name, '-f', 'null', '-'
+  ], { stdio: 'ignore', timeout: 15_000, windowsHide: true }).status === 0)
+  return encoder ? { electron, ffmpeg, encoder } : null
 }
 
 // ---- The shaders a browser compiled, kept for the next one ----
@@ -270,13 +272,13 @@ const WAYS = { space_preview: 'vulkan', space_render: 'd3d11' }
 // A pod's Electron draws the scene by Vulkan and its 2D canvas by GL over it (scripts/pod_start.sh), and that canvas leaves lines a pixel
 // wide and a quarter darker along the ends of what it draws beside a shape's glow, seen on a bright frame. Drawn by Vulkan itself it
 // leaves none, the scene staying as it was, and takes 3.3 times as long (a clip of 429 frames of 1080x1920 in 13 s for 4, RTX 3090), so a film
-// with a glow alone goes by it
-const GLOWS = /\bglow\b\\*["']?\s*:/
+// with a glow or a globe, whose bright air and clouds show them, alone goes by it
+const LINES_SHOW = /\bglow\b\\*["']?\s*:|\bkind\b\\*["']?\s*:\s*\\*["']globe\b/
 const wayOf = (tool, args) => {
   if (process.platform === 'win32') return process.env.SPACE_WAY ?? WAYS[tool] ?? WAYS.space_preview
   if (process.platform !== 'linux' || !args) return ''
   try {
-    return GLOWS.test(JSON.stringify(reelOf(filmOf(args), []))) ? 'vulkan-canvas' : ''
+    return LINES_SHOW.test(JSON.stringify(reelOf(filmOf(args), []))) ? 'vulkan-canvas' : ''
   } catch {
     // What cannot be read is told by the tool itself
     return ''
@@ -367,7 +369,7 @@ async function openStudio (way) {
   const { ELECTRON_RUN_AS_NODE: _asNode, ...env } = process.env
   const chrome = local
     ? spawn(local.electron, [path.join(ROOT, 'mcp', 'local_host.cjs'), ...flags], {
-        stdio: ['ignore', 'ignore', 'pipe'], env: { ...env, SPACE_FFMPEG: local.ffmpeg }
+        stdio: ['ignore', 'ignore', 'pipe'], env: { ...env, SPACE_FFMPEG: local.ffmpeg, SPACE_ENCODER: local.encoder }
       })
     : spawn(findChrome(), [
         '--headless=new', ...flags, '--no-first-run', '--no-default-browser-check', '--window-size=1280,720', 'about:blank'
@@ -729,6 +731,7 @@ async function runTool (name, args, report) {
     if (typeof args.frames === 'number') options.frames = args.frames
     if (args.still === true) options.still = true
     if (typeof args.stillWidth === 'number') options.stillWidth = args.stillWidth
+    if (args.exact === true) options.exact = true
     if (Array.isArray(args.variants)) options.variants = args.variants
     if (args.input !== undefined) options.input = args.input
     const films = filmsOfPage(page)

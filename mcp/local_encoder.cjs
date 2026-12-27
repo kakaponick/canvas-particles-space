@@ -1,5 +1,5 @@
 // The encoder the film server's browser gives its page (local_host.cjs loads this before the page;
-// src/lib/frame_pack.ts declares it): ffmpeg with the graphics card's own H.264 encoder. A frame arrives as NV12, from
+// src/lib/frame_pack.ts declares it): ffmpeg with the graphics card's own H.264 encoder, or the processor's where the card gives none. A frame arrives as NV12, from
 // the top row down; the sound, if any, ffmpeg reads from its address.
 // The frames go over a local socket, not standard input: a pipe passes about 600 MB a second here, 48 frames of 4K, and
 // a render into one took an eighth longer.
@@ -10,10 +10,16 @@ const net = require('node:net')
 // Encoder effort, p1 the fastest to p7. On an RTX 3070 at a film's bitrate the picture is the same to the third decimal
 // of SSIM from p1 to p7, and p1 renders no faster than p4: the encoder is not what holds a render
 const PRESET = 'p4'
+// The processor's encoder (SPACE_ENCODER, findLocalEncoder in space_mcp.mjs) is held to one quality, not one bitrate, so a film's first frames are as
+// fine as the rest; its bits stay under the bitrate the card's would spend. 31 processors take 40 frames of 4K a second; eight steps under the browser's
+// quantizer the finest shades of a globe's ground keep 98 hundredths of their contrast, at the same step 86
+const PROCESSOR = process.env.SPACE_ENCODER === 'libx264'
+const FINER = 8
 // The receive buffer ffmpeg asks the system for
 const SOCKET_BYTES = 4 << 20
 
 window.spaceEncoder = {
+  place: PROCESSOR ? 'the processor' : 'the card',
   open (job) {
     const ffmpeg = process.env.SPACE_FFMPEG
     if (!ffmpeg) throw new Error('The film server named no ffmpeg (SPACE_FFMPEG)')
@@ -35,7 +41,9 @@ window.spaceEncoder = {
         '-f', 'rawvideo', '-pix_fmt', 'nv12', '-s', `${job.width}x${job.height}`, '-r', String(job.fps), '-i', from,
         ...(job.audio ? ['-i', job.audio] : []),
         '-map', '0:v', ...(job.audio ? ['-map', '1:a', '-c:a', 'aac', '-b:a', String(job.audioBitrate)] : []),
-        '-c:v', 'h264_nvenc', '-preset', PRESET, '-profile:v', 'high', '-rc', 'vbr', '-b:v', String(job.bitrate),
+        ...(PROCESSOR
+          ? ['-c:v', 'libx264', '-preset', 'veryfast', '-profile:v', 'high', '-crf', String(job.quantizer - FINER), '-maxrate', String(job.bitrate), '-bufsize', String(job.bitrate)]
+          : ['-c:v', 'h264_nvenc', '-preset', PRESET, '-profile:v', 'high', '-rc', 'vbr', '-b:v', String(job.bitrate)]),
         '-g', String(Math.max(1, Math.round(job.keyFrameSeconds * job.fps))),
         // The colours as the page's shader made them: BT.709 in the video range, from sRGB (primaries 1, transfer 13,
         // matrix 1)

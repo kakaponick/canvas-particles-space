@@ -59,11 +59,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `glErrors` in `src/lib/film_watch.ts`; docs/render.md (the habit, in "Frame pipeline": a buffer a feedback
   writes is named by no attribute).
 
-### Judging bands and fine noise from a still (2026-12-05)
-- Missing: a lossless still from `space.mjs still`; a still is a JPEG at 0.9 and a render H.264, both
-  smoothing noise under about two levels.
-- Where: `toDataURL('image/jpeg', 0.9)` in `src/lib/film_render.ts`; knobs/grade.md, Bands.
-
 ### Seeking the film mode from a script in chrome-devtools (2026-11-29)
 - Missing: a seek in `window.space` for the film mode; a synthetic drag on the timeline throws on
   `setPointerCapture` (references/live_page.md opens a film at its second meanwhile).

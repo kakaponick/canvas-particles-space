@@ -11,6 +11,8 @@ export interface LocalEncoderJob {
   height: number
   fps: number
   bitrate: number
+  // How fine the processor's encoder keeps the picture, lower finer, for as many bits as `bitrate` at most; the card's goes by the bitrate
+  quantizer: number
   keyFrameSeconds: number
   duration: number
   // Address of a sound file laid under the picture, and the bits a second it is given
@@ -29,7 +31,8 @@ export interface LocalEncoder {
 
 declare global {
   interface Window {
-    spaceEncoder?: { open: (job: LocalEncoderJob) => LocalEncoder }
+    // `place`: what it runs on, as a render's answer says it
+    spaceEncoder?: { place: string; open: (job: LocalEncoderJob) => LocalEncoder }
   }
 }
 

@@ -481,10 +481,11 @@ export function drawGraphics (
       const center = at(graphic.center)
       const picture = images.get(graphic.src)
       if (center && picture) {
-        const { near, clouds, sea, orbit } = graphic
+        const { near, clouds, sea, photo, orbit } = graphic
         const thick = clouds ? images.get(clouds.src) : undefined
         const heights = clouds ? images.get(clouds.heights) : undefined
         const water = sea ? images.get(sea.src) : undefined
+        const told = photo ? images.get(photo.src) : undefined
         // One on the frame grows by the viewer's zoom itself, one seen from an orbit by its lens
         const zoom = graphic.center.anchor === 'frame' ? viewer?.look.zoom ?? 1 : 1
         const maps = {
@@ -495,7 +496,8 @@ export function drawGraphics (
             return finer ? [{ picture: finer, water: images.get(piece.water) ?? null, box: piece.box }] : []
           }),
           clouds: clouds && thick && heights ? { picture: thick, heights, box: clouds.box, detail: Math.max(read(clouds.detail), 0), fine: read(clouds.fine) } : null,
-          sea: sea && water ? { picture: water, box: sea.box, wind: read(sea.wind) } : null
+          sea: sea && water ? { picture: water, box: sea.box, wind: read(sea.wind) } : null,
+          photo: photo && told ? { ...photo, picture: told, share: clamp(read(photo.share), 0, 1) } : null
         }
         drawGlobe(ctx, maps, {
           x: center.x,

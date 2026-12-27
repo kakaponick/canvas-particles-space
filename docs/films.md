@@ -8,7 +8,7 @@ laws of the scene a film draws `docs/scene.md`'s.
 |---|---|
 | The film and its plan: `src/lib/film.ts`, `film_powers.ts`, `film_track.ts`, `agent_values.ts`, `opening.ts`, the title's sprite (`title_sprite.ts`, `title_draw.ts`, the scene's `useTitle`) | [film_rules/plan.md](film_rules/plan.md) |
 | The film's scene and its player: `film_render.ts`, `film_live.ts`, `film_session.ts`, `film_mode.tsx`, `film_player.tsx`, `film_ui.ts`, `film_library.ts`, `film_timeline.ts(x)`, `timeline_store.ts`, `film_store.ts`, `film_programs.ts`, `film_steps.ts`, `film_keep.ts`, `film_lane_edits.ts`, `film_recent.ts`, `film_seek.ts`, `film_dock.ts`, `film_key_editor.tsx`, `film_keep_button.tsx`, `film_save_stop.tsx`, and the mode's shell before its chunk loads (`mode_shell.tsx`, `film_page.ts`) | [film_rules/player.md](film_rules/player.md) |
-| Over the frame (fade, shapes, captions, subtitles, tilt): `film_graphics.ts`, `film_globe.ts`, `globe_*.ts`, `air_light.ts`, the globe's map scripts (`films/pictures/`: `earth_map.py`, `earth_pieces.py`, `fine_ground.py`, `pacific_clouds.py` with `pacific/`), `film_body.ts`, `film_captions.ts`, `caption_text.ts`, `speech_chunks.ts`, `platform_zones.ts`, `device_tilt.ts`, `public/fonts`, `index.css` | [film_rules/frame.md](film_rules/frame.md) |
+| Over the frame (fade, shapes, captions, subtitles, tilt): `film_graphics.ts`, `film_globe.ts`, `globe_*.ts`, `air_light.ts`, the globe's map scripts (`films/pictures/`: `earth_map.py`, `earth_pieces.py`, `fine_ground.py`, `pacific_clouds.py` with `pacific/`, `photo_light.py` and `photo_place.py` with `photos/`), `film_body.ts`, `film_captions.ts`, `caption_text.ts`, `speech_chunks.ts`, `platform_zones.ts`, `device_tilt.ts`, `public/fonts`, `index.css` | [film_rules/frame.md](film_rules/frame.md) |
 | The films of the repository: `films/README.md`, `scripts/films.mjs` | below |
 | Scripts: `film_script.ts` | below |
 | Reels: `reel.ts`, `reel_render.ts` | below |
@@ -85,17 +85,18 @@ A reel is several films in one video (`src/lib/reel.ts`, `src/lib/reel_render.ts
   `encodeVideo`.
 - **The film server encodes outside the browser where the machine lets it**: Chrome cannot hand frames to
   another program, so the server's browser is then Electron (`mcp/local_host.cjs`), whose page gets
-  `window.spaceEncoder` (`mcp/local_encoder.cjs`: ffmpeg on `h264_nvenc`, NV12 frames over a socket).
+  `window.spaceEncoder` (`mcp/local_encoder.cjs`: ffmpeg on `h264_nvenc`, on Linux on `libx264` where the card gives
+  no encoder, NV12 frames over a socket).
   `encodeLocally` feeds it, `frame_pack.ts` turning the finished frame into NV12 on the card and reading it
   back a few frames behind. It replaces `encodeVideo`'s encoder and nothing else, so every kind of film goes
   through it.
 - **The machine is set up by hand, once**: Electron in `~/.space-film/electron/` and an ffmpeg with
   `h264_nvenc` at `~/.space-film/ffmpeg` or on the `PATH`, or the two named by `SPACE_ELECTRON` and
-  `SPACE_FFMPEG`. `findLocalEncoder` looks, tries one frame on the card, and without either leaves the film to
+  `SPACE_FFMPEG`. `findLocalEncoder` looks, tries one frame, and with none to take it leaves the film to
   Chrome; `SPACE_BROWSER_ENCODER=1` asks for Chrome on a machine with both (in Chrome the browser's encoder is
   the faster at 4K; in Electron ffmpeg takes every frame). A render's answer names its `encoder`.
-- **The two give the same frames, not the same file**: ffmpeg spends the bitrate a quality names, the card's
-  browser encoder what the picture takes at its quantizer, and ffmpeg writes the video range where Chrome
+- **The two give the same frames, not the same file**: ffmpeg spends the bitrate a quality names, on the
+  processor what the picture takes at one quality, as the card's browser encoder does at its quantizer, and ffmpeg writes the video range where Chrome
   writes the full one, each saying so in the stream.
 - **A render through the MCP server is never held in the page**: the file is sent as it is encoded, a piece at
   a time with its place (`upload`, `at`), the server writing each in place, and room for the index is kept at

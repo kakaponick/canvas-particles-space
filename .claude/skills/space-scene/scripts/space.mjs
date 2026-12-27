@@ -6,7 +6,7 @@
 //   node space.mjs describe [word] [--category <id>]
 //   node space.mjs check <film> [out.json]  |  check <film> <film> ...
 //   node space.mjs preview <film> <out.jpg> [seconds,seconds,...] [--vary <key>=<value>,<value>,... | --variants <file.json>]
-//   node space.mjs still <film> <out.jpg> <second> [width] [<film> <out.jpg> <second> [width]] ...   one frame as the render makes it, with no label,
+//   node space.mjs still <film> <out.jpg|out.png> <second> [width] [<film> <out> <second> [width]] ...   one frame as the render makes it, with no label,
 //                                                          or shrunk to width pixels
 //   node space.mjs render <film> <out.mp4> [medium|high|max] [audio file]
 //
@@ -30,10 +30,10 @@
 //   file with a list of patches, several settings each.
 // - "Picture:" is each frame in numbers, or over a render every frame's.
 //
-// A preview and a still are JPEG at 0.9, a render H.264: both smooth away what lies under about two 8-bit levels.
+// A preview is a JPEG at 0.86, a still one at 0.9, a render H.264: all smooth away what lies under about two 8-bit levels. A still, not a
+// preview, whose <out> ends in .png is exact: a script measures that, and two builds are compared by it, never by JPEGs, whose blocks move whole
+// for a level's difference.
 // - Judge a dither or a faint grain in a frame of the render (`ffmpeg -ss <second> -i film.mp4 -frames:v 1 frame.png`).
-// - Compare two builds' sheets drawn as PNG (in the page, before film.preview, HTMLCanvasElement.prototype.toDataURL
-//   made to answer 'image/png'), never as JPEGs, whose blocks move whole for a level's difference.
 // - A still's part is read by ffmpeg, `crop=w:h:x:y` before `signalstats,metadata=print:key=lavfi.signalstats.YAVG` (a
 //   ring's two sides in boxes mirrored about its middle). ffmpeg is the film server's (SPACE_FFMPEG, ~/.space-film, or
 //   the PATH), which may be on no PATH.
@@ -53,7 +53,7 @@ const USAGE = [
   'node space.mjs describe [word] [--category <id>]',
   'node space.mjs check <film.json|film.js> [out.json]  |  check <film> <film> ...',
   'node space.mjs preview <film.json|film.js> <out.jpg> [seconds,seconds,...] [--vary <key>=<value>,<value>,... | --variants <file.json>]',
-  'node space.mjs still <film.json|film.js> <out.jpg> <second> [width] [<film> <out.jpg> <second> [width]] ...',
+  'node space.mjs still <film.json|film.js> <out.jpg|out.png> <second> [width] [<film> <out.jpg> <second> [width]] ...',
   'node space.mjs render <film.json|film.js> <out.mp4> [medium|high|max] [audio file]',
   'and --input <file.json> for what a script reads as input'
 ].join('\n')
@@ -157,11 +157,12 @@ function readJobs (command, given) {
   } else if (command === 'still') {
     for (let at = 0; at < words.length;) {
       const [film, out, second, width] = words.slice(at, at + 4)
-      if (!film || !out || !/^\d+(\.\d+)?$/.test(second ?? '')) throw new Error('still takes <film> <out.jpg> <second> [width]')
+      if (!film || !out || !/^\d+(\.\d+)?$/.test(second ?? '')) throw new Error('still takes <film> <out.jpg|out.png> <second> [width]')
       const args = { ...readFilm(film, input), at: [Number(second)], still: true }
       // A whole number after the second is the width; the next job starts with a film's path
       const shrunk = width !== undefined && /^\d+$/.test(width)
       if (shrunk) args.stillWidth = Number(width)
+      if (/\.png$/i.test(out)) args.exact = true
       jobs.push({ tool: 'space_preview', args, out: path.resolve(out), name: path.basename(film) })
       at += shrunk ? 4 : 3
     }

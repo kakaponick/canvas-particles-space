@@ -7,7 +7,7 @@ of a globe whose first is the wider place's (`nile_ground.jpg`), and <place>_wat
 and prints how the ground agrees with the wider one.
 
 The fine shapes are the satellites Sentinel-2's (the European Union's Copernicus programme, its data free to use, change and sell with
-the credit "Contains modified Copernicus Sentinel data 2025"), the light the ground sends back as Element 84 keeps it on Amazon's
+the credit "Contains modified Copernicus Sentinel data 2021"), the light the ground sends back as Element 84 keeps it on Amazon's
 open data (https://registry.opendata.aws/sentinel-2-l2a-cogs/). The colours are the wider picture's at the scale of ten
 kilometres, so the piece's edge cannot be found in it. How the two are put together is told over each function below.
 
@@ -43,9 +43,9 @@ from rasterio.warp import transform_bounds
 os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR', GDAL_HTTP_MAX_RETRY='6', GDAL_HTTP_RETRY_DELAY='1', AWS_NO_SIGN_REQUEST='YES')
 
 PLACES = {
-    # box: west, south, east, north; side: the picture's, pixels; wider: the ground it lies in and that one's box; days: the wider
-    # one's own weeks, so the fields stand as they do there; looks: how many days of one pass a place is put together from
-    'sinai': dict(box=(28.5, 23.5, 37.5, 31.5), side=8192, wider=('nile', (12, 14, 46, 46)), days=('2025-03-12', '2025-04-26'), day='2025-04-03', looks=4)
+    # box: west, south, east, north; side: the picture's, pixels; wider: the ground it lies in and that one's box; days: the
+    # weeks round `day`, that of the photograph whose light lies on it (nile_light.jpg), so the fields stand as they do there; looks: how many days of one pass a place is put together from
+    'sinai': dict(box=(28.5, 23.5, 37.5, 31.5), side=8192, wider=('nile', (12, 14, 46, 46)), days=('2021-03-14', '2021-04-26'), day='2021-04-04', looks=4)
 }
 SEARCH = 'https://earth-search.aws.element84.com/v1/search'
 BANDS = 'blue', 'green', 'red', 'nir'
@@ -70,7 +70,7 @@ ROOM = '/dev/shm' if os.path.isdir('/dev/shm') and shutil.disk_usage('/dev/shm')
 
 def scenes(place):
     """The scenes the place is put together from: of each of the satellites' passes over each of their squares, 110 km wide, the
-    clearest days, the nearer to the wider picture's own day the better"""
+    clearest days, the nearer to the place's own day the better"""
     kept = os.path.join(KEPT, f'scenes_{place["box"]}_{place["days"]}.json')
     if not os.path.exists(kept):
         body = dict(collections=['sentinel-2-l2a'], bbox=place['box'], datetime='{}T00:00:00Z/{}T23:59:59Z'.format(*place['days']), limit=250, query={'eo:cloud_cover': {'lt': 8}})
@@ -89,7 +89,8 @@ def scenes(place):
     passes = defaultdict(dict)
     for one in found:
         told = one['properties']
-        if told['s2:nodata_pixel_percentage'] > 97 or not told.get('earthsearch:boa_offset_applied'):
+        # From its baseline 4 on the light is kept with a thousand over it, which Element 84 takes off and says so
+        if told['s2:nodata_pixel_percentage'] > 97 or (float(told.get('s2:processing_baseline', 4)) >= 4 and not told.get('earthsearch:boa_offset_applied')):
             continue
         orbit = told['s2:product_uri'].split('_')[4]
         away = abs((datetime.fromisoformat(told['datetime'][:10]) - day).days)

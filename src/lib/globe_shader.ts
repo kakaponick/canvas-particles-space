@@ -3,6 +3,7 @@
 // one behind another.
 import { AIR_GLSL } from './air_light'
 import { CLOUDS_GLSL } from './globe_clouds'
+import { PHOTO_GLSL } from './globe_photo'
 import { SEA_GLSL } from './globe_sea'
 import { RAY_GLSL } from './globe_view'
 
@@ -50,7 +51,7 @@ ${CLOUDS_GLSL}${SEA_GLSL}
 uniform sampler2D u_map;
 uniform sampler2D u_lights; // what gives light of its own by night, where u_lit is 1
 uniform float u_lit;
-uniform highp sampler2DArray u_near; // the finer maps of pieces of the world, the second over the first, and in alpha how much of a place is water
+${PHOTO_GLSL}uniform highp sampler2DArray u_near; // the finer maps of pieces of the world, the second over the first, and in alpha how much of a place is water
 uniform vec4 u_nearBox[2];  // those pieces on the whole map, their corners' u and v
 uniform vec2 u_nearWet;     // 1 for a piece that tells its water
 uniform vec3 u_print;
@@ -59,14 +60,24 @@ in vec2 v_at;
 flat in vec3 v_veil;
 out vec4 outColor;
 
+// The air's blue at sunset and its last red are purer than a screen's own colours, and so hold less than nothing of one of them. It is brought in softly:
+// from a twentieth of the brightest on, a colour nears nothing and never comes to it, or where it is cut off a flat band would stand with hard edges
+vec3 held (vec3 light) {
+  float most = max(light.r, max(light.g, light.b));
+  if (most <= 0.0) return vec3(0.0);
+  vec3 past = max(0.05 - light / most, 0.0);
+  return max(light, most * 0.0025 / (0.05 + past));
+}
+
 // The light as the picture holds it, where the ground under an open sky gets \`falls\` of light: its black set on the veil a dark sea would wear
-// there, white left white; as the lens lets it through and the camera's white balance has it; exposed; its shadows and lights parted over middle grey, 18 hundredths, by how bright a place is, or a
+// there, white left white; as a photograph of the place has it (\`told\`); as the lens lets it through and the camera's white balance has it; exposed; its shadows and lights parted over middle grey, 18 hundredths, by how bright a place is, or a
 // low sun's faint gold on a cloud would be printed as orange; its colour as far from grey as the print holds it; what is over half of white rolled off toward it, as
 // film and a camera do, so a bright cloud keeps its shape; and for a screen
-vec3 developed (vec3 light, float falls) {
+vec3 developed (vec3 light, float falls, vec3 told) {
   vec3 veil = min(v_veil * falls, 0.9);
   vec3 lens = u_camera.rgb * (u_camera.w > 0.0 ? pow(1.0 + dot(v_at, v_at), -0.5 * u_camera.w) : 1.0);
-  vec3 print = max(light - veil, 0.0) / (1.0 - veil) * lens * u_look.w;
+  // Where the veil is all there is, high over the Earth's edge, a tenth stays: with none of its red and green the last of the air would end in a violet line
+  vec3 print = max(light - veil, 0.1 * light) / (1.0 - veil) * told * lens * u_look.w;
   float bright = max(dot(print, vec3(0.2126, 0.7152, 0.0722)), 1e-6);
   print = 0.18 * pow(bright / 0.18, u_print.x) * pow(max(print, 1e-7) / bright, vec3(u_print.z));
   return pow(mix(print, 1.0 - 0.5 * exp(1.0 - 2.0 * print), step(0.5, print)), vec3(1.0 / 2.2));
@@ -131,7 +142,7 @@ void main () {
   if (u_look.y < 0.5) {
     // The sun lights the ground as a matte surface does, the night keeps a share of it
     vec3 bare = ground * (u_look.x + (1.0 - u_look.x) * max(sun, 0.0));
-    outColor = vec4(max(developed(bare, 0.0), pow(min(lamps, 1.0), vec3(1.0 / 2.2))) * inside, inside);
+    outColor = vec4(max(developed(bare, 0.0, vec3(1.0)), pow(min(lamps, 1.0), vec3(1.0 / 2.2))) * inside, inside);
     return;
   }
   if (off > HIGH + ray.wide) {
@@ -169,6 +180,7 @@ void main () {
   vec3 light = vec3(0.0);
   vec3 glows = vec3(0.0);
   float hidden = 0.0;
+  float stands = 0.0; // how high over the ground most of the light comes from, km
   for (int i = 0; i < rays; i++) {
     float near = max(ray.near + ((float(i) + 0.5) / float(rays) - 0.5) * ray.wide, 0.0);
     mat2x4 through;
@@ -182,7 +194,7 @@ void main () {
         // The air under the clouds has the light they let down to the ground
         float under = PI * min(shade.x + shade.y, 1.0);
         if (clouds.left_ + clouds.aside > 0.004 && near < GROUND) {
-          behind = shown(airBetween(near, vec2(1.0, 0.0), sunOn, clouds.high, 0.0, 1.0, through)) * under + max(shown(each(sent, through)), 0.0);
+          behind = shown(airBetween(near, vec2(1.0, 0.0), sunOn, clouds.high, 0.0, 1.0, through)) * under + shown(each(sent, through));
           vec3 fallen = max(shown(each(falls, through)) + u_look.x * clamp(shown(through), 0.0, 1.0), 0.0);
           // Straight through the clouds the ground is seen as it is, scattered in them as the mean of what lies round there
           vec2 round_;
@@ -193,20 +205,21 @@ void main () {
         } else if (clouds.left_ + clouds.aside > 0.004) {
           through = mat2x4(vec4(1.0), vec4(1.0));
           vec3 before = shown(airBetween(near, vec2(1.0, 0.0), sunOn, HIGH, clouds.high, 1.0, through));
-          behind = max(shown(airOver(near, vec2(1.0, 0.0), sunOn, 0.0, through)) - before, 0.0) * under;
+          behind = (shown(airOver(near, vec2(1.0, 0.0), sunOn, 0.0, through)) - before) * under;
           light += behind * clouds.aside;
         }
-        light += max(shown(clouds.light), 0.0) + max(behind, 0.0) * clouds.left_;
+        light += shown(clouds.light) + behind * clouds.left_;
         hidden += near < GROUND ? 1.0 : 1.0 - clouds.left_;
+        stands += clouds.high * (1.0 - clouds.left_);
         continue;
       }
     }
     // A matte surface of all the light's colours sends back what falls on it over pi, so the air's light goes times pi beside it
-    vec3 seen = max(shown(airOver(near, vec2(1.0, 0.0), sunOn, 0.0, through)) * PI, 0.0);
+    vec3 seen = shown(airOver(near, vec2(1.0, 0.0), sunOn, 0.0, through)) * PI;
     vec3 clear = clamp(shown(through), 0.0, 1.0);
     float cover = 1.0;
     if (near < GROUND) {
-      seen += ground * max(shown(each(falls, through)) + u_look.x * clear, 0.0) + max(shown(each(sent, through)), 0.0);
+      seen += ground * max(shown(each(falls, through)) + u_look.x * clear, 0.0) + shown(each(sent, through));
       glows += lamps * clear;
     } else {
       cover = 1.0 - pow(dot(clear, vec3(1.0 / 3.0)), 1.0 / 2.2);
@@ -214,7 +227,10 @@ void main () {
     light += seen;
     hidden += cover;
   }
-  vec3 color = max(developed(light / float(rays), open), pow(min(glows / float(rays), 1.0), vec3(1.0 / 2.2)));
+  stands /= float(rays);
+  vec3 spot = meets(ray, min(ray.near, HIGH + GROUND), stands);
+  vec3 told = photoTells(u_turn * spot, ray.wide * max(ray.back - dot(spot, ray.toward), 0.0) / ray.back);
+  vec3 color = max(developed(held(light / float(rays)), open, told), pow(min(glows / float(rays), 1.0), vec3(1.0 / 2.2)));
   // The air's light goes to nothing over many pixels, in steps an eye sees on a dark sky: each is broken by half of itself
   float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
   color = max(color + step(0.002, color) * grain / 255.0, 0.0);

@@ -25,6 +25,8 @@ SENDING A COMMAND
   the tree and the line.
 - What stands ready there: the packages and the built page. --no-page is for a command that draws no page (lint, the audit,
   a build), --bare for one that needs no packages either (Python, with numpy, scipy, numba, sympy, mpmath and pillow).
+  A command that edits src/ there and builds draws its own page by SPACE_DIST=dist; without it the ready page is drawn, and
+  no edit shows.
 - What comes back: each file the command wrote that is a word of its line, or lies in scratch/ or a --back folder. Its
   edits to code that stands here (`eslint --fix`) stay there, and so does a file over 1 GB, whose place is told.
 - Which pod: name it, by --pod or by SPACE_POD=<pod>, which the scripts that send themselves read too. Any shared name

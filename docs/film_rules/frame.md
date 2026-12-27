@@ -23,10 +23,9 @@ shapes, the captions. Shapes and captions share one 2D canvas, never the scene's
   of the ball and its air on the frame (a near planet is wider than a canvas may be), laid on
   the shapes' canvas as a picture, so the scene's renderer and texture units never see it. Its canvas, programs and
   the air's maps are made with the first globe and kept for the page's life, a world's map as it is first drawn; every
-  picture it names (its map, its night's `lights`, the pieces of `near` with their `water`, the clouds' two, the sea's) is read
-  before the first frame as a picture is, by its line in `graphicPictures`. All sixteen of a globe's
-  texture units are taken: a new picture of it shares one, as the pieces of `near` are the layers of one texture and a
-  piece's own `water` that layer's alpha (`globe_near.ts`).
+  picture it names is read before the first frame as a picture is, by its line in `graphicPictures`. All sixteen of a globe's
+  texture units are taken: a new picture of it shares one, as the pieces of `near` are the layers of one texture, a
+  piece's own `water` that layer's alpha (`globe_near.ts`), and `photo` lies on the unit of the lights or of the sea, whichever the globe has none of.
 - **One law serves both views of a globe**, from far off and from an `orbit`: the air, the clouds (`globe_clouds.ts`) and the sea
   (`globe_sea.ts`) take the ray `rayAt` gives (`src/lib/globe_view.ts`) and never ask which view it is. A change to one is looked
   at in both.
@@ -35,26 +34,35 @@ shapes, the captions. Shapes and captions share one 2D canvas, never the scene's
   holds the share of light it sends back; its picture is looked at beside iss064e002941 (a low sun) and iss064e052447
   (by day), whose shots `craft/shapes.md` gives. A globe with no `sea`, and a pixel with no water, run none of it.
 - **The globe's shaders are built by its first frame alone** (`lab.mjs shaders` builds the scene's), so a change to one is proved by
-  stills of both shots of `craft/shapes.md` beside their photographs, and its cost measured by `node scripts/globe_cost.mjs
+  stills of the shots of `craft/shapes.md` beside their photographs, and its cost measured by `node scripts/globe_cost.mjs
   <film>` (the clouds' own passes, laid before the globe's draw, are not in it). A shader with integer code declares `precision
   highp int`: without it a card may hash in 16 bits, which the laws, run in Node (`readGlsl`), do not show.
-- **A globe's edge is lit by its air alone** (`air`; `src/lib/air_light.ts`, whose header gives the law and what it leaves
+- **A globe's edge is lit by its air alone, a `photo` over it aside** (`air`; `src/lib/air_light.ts`, whose header gives the law and what it leaves
   out). Neither the code nor a film draws a rim, a glow or a layer's band over it; how a film shows more of it: the
-  skill's `craft/shapes.md`. A change of the law or of its colours is looked at beside photographs. The space station's,
+  skill's `craft/shapes.md`. A change of the law or of its colours is looked at beside photographs, the globe without `photo`. The space station's,
   `https://images.nasa.gov/details/<id>`: by day iss064e052447 and iss028e014970, at sunset iss023e057948, at sunrise
   iss040e008344. The whole Earth's on the day of the map, 3 April 2025, the same clouds and all:
   `https://epic.gsfc.nasa.gov/?date=2025-04-03`, whose sands, seas and woods the globe's are read against place by place.
 - **A globe's clouds are a volume** (`clouds`; `src/lib/globe_clouds.ts` and its parts, whose headers give the laws): a ray goes
   through their density, and the sun's light is followed through it. Their shape is the maps'; the noise adds only what is
   finer than the maps' pixel. A cloud that looks wrong is mended in the script that made its maps (the next rule) or in the light,
-  never by a shape drawn over it. A change of the light holds `scripts/laws/clouds.mjs` (a Monte Carlo of the slab), is looked at
-  in the ISS064-E-2941 shot of `craft/shapes.md` beside the photograph, and runs `films/pictures/pacific_clouds.py` again, whose
-  thicknesses are fitted through that light: from its step `sheets` on a pod that still holds `/tmp/pacific`, whole on a new one.
+  never by a shape drawn over it. A change of the light holds `scripts/laws/clouds.mjs` (a Monte Carlo of the slab) and is looked at
+  in the ISS064-E-2941 shot of `craft/shapes.md`, which wears no `photo`, beside the photograph. Then what was fitted through that light is made anew:
+  the thicknesses, by `films/pictures/pacific_clouds.py` from its step `sheets` on a pod that still holds `/tmp/pacific`, whole on a new one;
+  after them the photographs' light (below).
 - **The clouds' maps are measured, never painted**: by `films/pictures/earth_pieces.py` from satellites, by
   `films/pictures/pacific_clouds.py` from the station's photographs; the words over each function are its rules. Before a
   photograph's light is fitted, its XMP is read: Camera Raw's Highlights slider compresses the bright clouds, and the vignetting
   is still there unless a lens profile was applied (`surfaces` in `pacific/state.py`). Toward the horizon the high layer ends
   where a ray over its top still meets the ground: past that it stands as a second horizon.
+- **A photograph's light is laid over the globe's own** (`photo`; `src/lib/globe_photo.ts`, whose header gives the law; its camera is held by
+  `scripts/laws/photo.mjs`): its picture holds how many times brighter the photograph is than the globe drawn from the same place, and multiplies the light
+  after the print's `clear`, before the rest of the print. Any change of what the globe shows there makes it stale, and once the maps are made anew
+  `films/pictures/photo_light.py` is run again for each name the change reaches: the clouds' light `pacific sunset`, the sea's these and `nile`, the
+  air's or the print's own code all four, a map or a shot's print those whose `films/pictures/photos/<name>.js` names it. At its own place it matches whatever the globe does
+  wrong, so it is judged from another, without `photo` and with it, beside a photograph it was not made from: `pacific` in the ISS064-E-2938
+  shot of `craft/shapes.md`, `nile` in the ISS064-E-52447 one. Both stand 200 to 350 kilometres off, farther than a film wears it, and the edge of its frame shows
+  there. Done when the one with it stands nearer the photograph; `sunset` and `earth` have no second photograph, which the report says.
 - **A body at the hole is the scene's planet**, not a shape (`planet`, docs/scene/planet.md "A planet in the hole's
   stead"); a globe is for a ball the scene cannot hold, away from the hole or a second one.
 

@@ -20,6 +20,8 @@ export const MEET_GLSL = `
 const float CLOUDS_HIGH = 14.0;
 // How far the steps toward the sun reach at the least, km
 const float SUN_REACH = 4.0;
+// The tangent of two degrees
+const float SUN_LOW = 0.035;
 // The piece of what lies under a cloud whose light it mixes, km: twice the height of a cloud of ice
 const float ASIDE_KM = 20.0;
 // The light thrown many times goes aside in a cloud, by its depth over the root of the throws it takes to turn (Marshak and others 1995): two
@@ -113,7 +115,9 @@ Low heapsOn (vec3 from, vec3 toward, vec3 sun, float slim) {
         vec3 level = towardSun(up, sun, steep);
         open = lower ? lowerShade(up, high, ${SHADE_NEAR}.0 * u_cloudGrid.z, level, steep, sunRise).x : 1.0;
         // Through the higher layer the ray goes on to its end: past the steps near by, or for a veil over all of it
-        slant = higherSlant(up, high, lower ? 0.0 : SUN_REACH, level, steep);
+        // The layer hides its own tops from a sun nearer the horizon than SUN_LOW less and less: there who sees it over whom is told by tens of
+        // metres of their height, finer than the maps hold, and the last light would lie on the clouds in the maps' own contour lines
+        slant = higherSlant(up, high, lower ? 0.0 : SUN_REACH, level, steep) * (lower ? 1.0 : smoothstep(0.0, SUN_LOW, steep));
         veil = lower ? higherShade(slant, sunRise) : vec2(1.0, 0.0);
         if (lower) slant = 0.0;
         falls = sunLeft(high, sunRise);
@@ -159,7 +163,8 @@ Low heapsOn (vec3 from, vec3 toward, vec3 sun, float slim) {
     if (gap <= 0.0 && high >= heap.foot) {
       back = min(least * (1.0 + 0.25 * gone), 0.6 / u_cloudFine);
       // Through a veil, which is even over its height, as far as it stays as thick: near the Earth's edge the ray is in it for hundreds of kilometres
-      if (heap.drawn > 0.98) back = max(back, min(0.2 * (heap.top - heap.foot) / max(abs(rise), 0.01), 0.5 / max(heap.holds, 0.05)));
+      // and to its end, no farther: a stride past it counts the last of the veil by half, in a bright line along the edge where the strides are one fewer
+      if (heap.drawn > 0.98) back = max(back, min(min(0.2 * (heap.top - heap.foot), rise > 0.0 ? high - heap.foot : heap.top - high) / max(abs(rise), 0.01), 0.5 / max(heap.holds, 0.05)));
     }
     else if (high < heap.foot) back = max((high > LAYERS_PART ? high - LAYERS_PART + 0.01 : 0.35 * high) / max(rise, 0.05), least);
     else back = max(gap / (max(rise, 0.0) + (gap > 1.5 ? 0.25 : 0.55)), least);

@@ -73,7 +73,8 @@
   `near`: `films/pictures/earth_near.jpg`, `box` [-21, -8, 70, 75]. `films/pictures/earth_map.py` draws both anew from the
   day it is given, for every film that wraps them. Its air is shown by the globe's own keys, never by shapes over it: more
   of it by a larger `width`, from an `orbit` by a smaller `angle`, brighter by `exposure`; the blue of its edge at a low sun is the ozone's and fades as `ozone`
-  falls (`films/it_wakes/clips/09_air.js`).
+  falls (`films/it_wakes/clips/09_air.js`). Facing Africa its sands take their real colour from `photo` `films/pictures/earth_colour.jpg`, colour alone, so it
+  stays on under any sun and as the globe turns (the call of `08_earth.js`; credit "NASA EPIC").
 - **The Earth from an orbit** (`globe` with `orbit`, and `air` 1, without which no cloud and no sea is drawn) keeps `src`
   `earth_map.jpg` and wears a place's maps from `films/pictures/`: `near` `<place>_ground.jpg`, bare of clouds; `clouds`
   `<place>_clouds.jpg` with `heights` `<place>_heights.jpg`; `sea` `<place>_water.png`. Each takes the place's `box`:
@@ -83,19 +84,34 @@
     JSC, Earth Science and Remote Sensing Unit".
 
   `wind` is 25 with these maps: their full green is 25 m/s, so the sea has the wind measured that day, and 12.5 halves it
-  everywhere. The sun's road is in the frame where `sun`'s compass direction is near `look`'s heading. Two shots to start from, each
-  with its photograph's camera and print and `night` 0:
+  everywhere. The sun's road is in the frame where `sun`'s compass direction is near `look`'s heading. The sky beside a sunlit
+  Earth is black, as every photograph that holds sunlit clouds has it: `starsBrightness` 0 and `galaxy` 0, or, where the film needs the Galaxy there, a dark
+  shade round the edge (`EDGE` in `03_unseen.js`). Three shots of the globe's own light, for looking at a change of it and for a place no photograph below
+  covers, each with its photograph's camera and print and `night` 0:
   - ISS064-E-52447, the delta by day (`nile`): `face` [28.09, 30.76], `turn` -55.39, `orbit` { height 419, angle 53.57, falloff 0.3,
     look [47.23, 39.84], sun [175, 69] }, `exposure` 0.22, `white` 5760, `contrast` 1.3, `saturation` 1.45, `clear` 0.7;
   - ISS064-E-2941, a low sun (`pacific`): `face` [47.6946, -167.1826], `turn` 1.369, `orbit` { height 419.04, angle 68.757, falloff 0.5,
-    look [22.051, 65.5], sun [114.9, 2.39] }, `exposure` 0.2, `white` 4800, `contrast` 1.45.
+    look [22.051, 65.5], sun [114.9, 2.39] }, `exposure` 0.2, `white` 4800, `contrast` 1.45;
+  - ISS064-E-2938, the same front from 220 kilometres west (`pacific`): `face` [48.48432, -169.88572], `turn` 0.3443, `orbit` { height 417.837,
+    angle 68.757, falloff 0.5, look [18.1792, 63.3734], sun [112.789, 0.339] }, `exposure` -0.753, `white` 4800, `contrast` 1.45.
 
-  Whole calls: `films/it_wakes/clips/03_unseen.js` (`nile` with Sinai) and `09_air.js` (`pacific`). A new place is a row of `PLACES` and
-  of `SEAMS` in `films/pictures/earth_pieces.py`, whose header gives its run on a pod.
+  A new place is a row of `PLACES` and of `SEAMS` in `films/pictures/earth_pieces.py`, whose header gives its run on a pod.
+- **A shot from an orbit as real as a photograph wears one's light, `photo`**: haze, small clouds and fine shades no map holds. Start from the
+  photograph's own call, `films/pictures/photos/<name>.js`, whose numbers are plain: keep its print, and give `photo` the picture as `src` with that call's
+  `face`, `turn` and its `orbit`'s `height`, `angle` and `look`. The clip named here flies it:
+  - `nile`, `nile_light.jpg` (`films/it_wakes/clips/03_unseen.js`): the Nile, its delta and Sinai at noon, 4 April 2021. The Levant's clouds are in the
+    picture, so the call has no `clouds`;
+  - `pacific`, `pacific_light.jpg` (`09_air.js`, its start): the front south of Alaska at dawn;
+  - `sunset`, `sunset_light.jpg` (`09_air.js`, its end): the edge of the air just after sunset.
+
+  `nile` and `pacific` tell what an upright frame sees, 21 degrees left of the photograph's middle to 32 right of it; past that the globe's own light goes
+  on. A wider shot first has `wanted` in `photos/<name>.json` widened and the picture made anew. The camera stays within some 50 kilometres of the photograph's
+  place; before it goes farther, or the sun or the print changes, `share` goes to 0, as in `09_air.js`. Credit: "NASA / JSC, Earth Science and Remote Sensing
+  Unit". A photograph of a new place: the header of `films/pictures/photo_light.py`; done when it is a line of this list.
 - **Sinai, the Red Sea's head and the Nile down to Aswan from an orbit** wear a second, finer piece, 0.11 km a pixel: roads,
   fields and wadis at 4K. `near` is then a list, `nile`'s piece first and after it `{ src: 'films/pictures/sinai_ground.jpg',
   water: 'films/pictures/sinai_water.png', box: [28.5, 23.5, 37.5, 31.5] }`, the rest `nile`'s. Its credit, which its
-  licence asks for: "Contains modified Copernicus Sentinel data 2025". A new such place is a row of
+  licence asks for: "Contains modified Copernicus Sentinel data 2021". A new such place is a row of
   `PLACES` in `films/pictures/fine_ground.py`.
 - **A place's credit** stands in the `about` of the film's `meta.json`, which the page shows, and in the description the film is
   published with.

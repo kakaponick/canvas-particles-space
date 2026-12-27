@@ -20,4 +20,4 @@ Keys: `gradeExposure`, `gradeContrast`, `gradePivot`; `gradeSaturation`, `gradeT
   any noise under about two levels, a dither included. `filmGrain` 0.04 breaks them (at 1080p, quality high, a
   nebula under a vignette: the share of its pixels in runs of 12 px and more of one value fell from 0.74 with
   no grain to 0.02, a still frame costing 20 Mbit/s in place of 0.2). Judge it in a frame of the render, never
-  in a still, a JPEG that smooths the same noise.
+  in a still: its JPEG smooths the same noise, and a .png keeps noise the video loses.

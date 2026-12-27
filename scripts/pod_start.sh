@@ -99,12 +99,12 @@ E
   chmod +x $HOST.new/electron $HOST.new/electron-bin $HOST.new/chrome*
   rm -f electron.zip
   # Laid whole: a film begun before this takes Chrome, one begun after takes the encoder, where the card gives one. A
-  # host of several cards that hands the container any but its first refuses it ("unsupported device"), and Chrome encodes
+  # host of several cards that hands the container any but its first refuses it ("unsupported device"), and ffmpeg takes the processor
   mv $HOST.new $HOST
   if ffmpeg -loglevel error -f lavfi -i color=black:s=256x256:r=30 -frames:v 1 -c:v h264_nvenc -f null - 2> /dev/null; then
     stage "the card's encoder"
   else
-    stage "no encoder of the card's on this host: a film is encoded by the processor, some two frames of 4K a second"
+    stage "no encoder of the card's on this host: a film is encoded by the processor, 40 frames of 4K a second on 31 of them"
   fi
 }
 

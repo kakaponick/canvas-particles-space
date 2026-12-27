@@ -1027,7 +1027,7 @@ export async function encodeVideo (job: EncodeJob, options: RenderOptions, start
   // The film server's browser on a machine with an encoder of its own takes the frames there
   if (options.local && window.spaceEncoder && packable(canvas.width, canvas.height)) {
     const packer = createFramePacker(canvas)
-    if (packer) return encodeLocally(job, options.local, options.audio, bitrate, window.spaceEncoder.open, packer, started)
+    if (packer) return encodeLocally(job, options.local, options.audio, bitrate, QUALITY_QUANTIZER[quality], window.spaceEncoder, packer, started)
   }
 
   // Either way the index of the file is at its start, so it plays before it is all there. A file
@@ -1150,12 +1150,12 @@ const FRAMES_AHEAD = 4
 // 285 frames a second at 1080p and 77 at 4K on an RTX 3070. A frame is packed and read back by `packer` a few frames behind the drawing, and written into
 // ffmpeg's input as it arrives; the sound is ffmpeg's to read and lay under the picture
 async function encodeLocally (
-  job: EncodeJob, path: string, audio: string | undefined, bitrate: number,
-  open: NonNullable<Window['spaceEncoder']>['open'], packer: FramePacker, started: number
+  job: EncodeJob, path: string, audio: string | undefined, bitrate: number, quantizer: number,
+  outside: NonNullable<Window['spaceEncoder']>, packer: FramePacker, started: number
 ) {
   const { canvas } = job
-  const encoder = open({
-    path, width: canvas.width, height: canvas.height, fps: job.fps, bitrate, keyFrameSeconds: KEY_FRAME_SECONDS,
+  const encoder = outside.open({
+    path, width: canvas.width, height: canvas.height, fps: job.fps, bitrate, quantizer, keyFrameSeconds: KEY_FRAME_SECONDS,
     duration: job.frames / job.fps, audio, audioBitrate: AUDIO_BITRATE
   })
   // A buffer is the encoder's from the write until it has taken the frame
@@ -1217,7 +1217,7 @@ async function encodeLocally (
       height: canvas.height,
       codec: 'avc',
       audio: audio ? 'aac' : null,
-      encoder: 'ffmpeg, on the card',
+      encoder: `ffmpeg, on ${outside.place}`,
       megabytes: Number((bytes / 1e6).toFixed(2)),
       megabitsPerSecond: Number((bytes * 8 / 1e6 / (job.frames / job.fps)).toFixed(1)),
       renderSeconds: Number(((performance.now() - started) / 1000).toFixed(1))
@@ -1330,11 +1330,12 @@ export function createSheet (tileWidth: number, tileHeight: number, columns: num
       ctx.fillStyle = '#ffffff'
       ctx.fillText(label, x + labelSize * 0.4, y + labelSize * 0.3)
     },
-    finish () {
-      // A still is shown to people: 0.9, the top of the 85-90 % YouTube's guides give for a photograph
-      const jpeg = sheet.toDataURL('image/jpeg', still ? 0.9 : 0.86)
+    finish (exact = false) {
+      // A still is shown to people: 0.9, the top of the 85-90 % YouTube's guides give for a photograph. One that is measured is `exact`
+      const mimeType = exact ? 'image/png' : 'image/jpeg'
+      const told = sheet.toDataURL(mimeType, still ? 0.9 : 0.86)
       // Base64 without the data URL's head
-      return { image: jpeg.slice(jpeg.indexOf(',') + 1), mimeType: 'image/jpeg', width: sheet.width, height: sheet.height }
+      return { image: told.slice(told.indexOf(',') + 1), mimeType, width: sheet.width, height: sheet.height }
     }
   }
 }
@@ -1348,6 +1349,8 @@ export interface PreviewOptions {
   still?: boolean
   // A still shrunk to this many pixels wide (`stillSize`)
   stillWidth?: number
+  // A still as a PNG, each pixel as it was drawn: for one that is measured
+  exact?: boolean
   // Where each picture of the film's graphics is read from, as in a render
   images?: Record<string, string>
 }
@@ -1400,7 +1403,7 @@ export async function previewFilm (source: unknown, options: PreviewOptions = {}
       }
 
       return {
-        ...sheet.finish(),
+        ...sheet.finish(still !== null && options.exact === true),
         times: indices.map(index => Number((index / plan.fps).toFixed(2))),
         columns,
         film: { duration: plan.duration, fps: plan.fps, frames: plan.frames, width: plan.width * plan.scale, height: plan.height * plan.scale },

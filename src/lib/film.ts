@@ -30,6 +30,7 @@ import { inertThroughout, needsOf, type Inert } from './setting_gates'
 import { noteDescent } from './film_descent'
 import { SUN_KELVIN } from './units'
 import { NEAR_MOST } from './globe_near'
+import type { GlobePhotoPlace } from './globe_photo'
 import { ORBIT_LEAST } from './globe_view'
 
 export const FILM_SIZES: Record<string, readonly [number, number]> = {
@@ -265,6 +266,8 @@ export interface FilmGraphic {
   // Its clouds, how thick and how high they stand (globe_clouds.ts), and its water with the wind over it, m/s (globe_sea.ts)
   clouds: { src: string, heights: string, box: GlobeBox, detail: FilmNumber, fine: FilmNumber } | null
   sea: { src: string, box: GlobeBox, wind: FilmNumber } | null
+  // What a photograph of the place tells over the model's light, where it was taken from and how much of it is laid (globe_photo.ts)
+  photo: { src: string, share: FilmNumber } & GlobePhotoPlace | null
   air: FilmNumber
   ozone: FilmNumber
   exposure: FilmNumber
@@ -554,7 +557,7 @@ export const GRAPHIC_KEYS: Record<GraphicKind, readonly string[]> = {
   rect: ['center', 'size', 'round'],
   plot: ['box', 'x', 'y', 'points', 'series', 'xLabel', 'yLabel', 'labelSize', 'plate', 'upTo', 'marker'],
   image: ['src', 'center', 'grid', 'frame'],
-  globe: ['src', 'center', 'face', 'turn', 'light', 'night', 'lights', 'near', 'orbit', 'clouds', 'sea', 'air', 'ozone', 'exposure', 'white', 'contrast', 'saturation', 'clear', 'parallax'],
+  globe: ['src', 'center', 'face', 'turn', 'light', 'night', 'lights', 'near', 'orbit', 'clouds', 'sea', 'photo', 'air', 'ozone', 'exposure', 'white', 'contrast', 'saturation', 'clear', 'parallax'],
   body: ['shape', 'middle', 'reach', 'spin', 'pace', 'pieces', 'lens', 'redshift']
 }
 // A piece of a globe's world, degrees: its west, south, east and north sides
@@ -563,7 +566,7 @@ export type GlobeBox = readonly [number, number, number, number]
 export const PICTURE_KINDS: readonly GraphicKind[] = ['image', 'globe']
 // The pictures one shape is drawn from: its own, a globe's of its lights, its finer one, its clouds' and its water's
 export const graphicPictures = (graphic: FilmGraphic) => PICTURE_KINDS.includes(graphic.kind)
-  ? [graphic.src, graphic.lights, ...graphic.near.flatMap(piece => [piece.src, piece.water]), graphic.clouds?.src, graphic.clouds?.heights, graphic.sea?.src].filter(src => src !== undefined && src !== '') as string[]
+  ? [graphic.src, graphic.lights, ...graphic.near.flatMap(piece => [piece.src, piece.water]), graphic.clouds?.src, graphic.clouds?.heights, graphic.sea?.src, graphic.photo?.src].filter(src => src !== undefined && src !== '') as string[]
   : []
 // A globe's defaults: its sun high on the left, a night that keeps a trace of light, no air (its map may be of any
 // world), and the degrees its camera swings round it at the viewer's fullest tilt, of at
@@ -1283,6 +1286,7 @@ function readGraphics (source: unknown, duration: number, notes: PlanNote[], att
       orbit: null,
       clouds: null,
       sea: null,
+      photo: null,
       air: 0,
       ozone: 1,
       exposure: 0,
@@ -1439,6 +1443,17 @@ function readGraphics (source: unknown, duration: number, notes: PlanNote[], att
       if (sea) {
         takeKnown(sea.from, ['src', 'box', 'wind'], `${where}.sea.`, attempt)
         graphic.sea = { src: sea.src, box: sea.box, wind: number('sea.wind', SEA_WIND, sea.from.wind) }
+      }
+      if (entry.photo !== undefined) {
+        const photo = isObject(entry.photo) ? entry.photo : {}
+        const { src } = photo
+        if (typeof src !== 'string' || src.trim() === '') fail(`${where}.photo takes { "src": what a photograph tells over the model's light, "face": [north, east], "height", "angle", "look": [down, heading], "turn", "share" }`)
+        if (graphic.lights && entry.sea !== undefined) fail(`${where}: a globe takes "photo" beside its "lights" or its "sea", not both: leave one of the three out`)
+        takeKnown(photo, ['src', 'face', 'height', 'angle', 'look', 'turn', 'share'], `${where}.photo.`, attempt)
+        const [latitude, longitude] = pair('photo.face', photo.face, '[north, east] in degrees: the place it was taken over')
+        const [down, heading] = pair('photo.look', photo.look, '[down, heading]: degrees under the level, and the compass\'s direction')
+        const plain = (key: 'height' | 'angle' | 'turn', fallback?: number) => photo[key] === undefined && fallback !== undefined ? fallback : asNumber(`${where}.photo.${key}`, photo[key])
+        graphic.photo = { src: src.trim(), latitude, longitude, down, heading, height: plain('height'), angle: plain('angle'), turn: plain('turn', 0), share: number('photo.share', 1, photo.share) }
       }
       graphic.air = number('air', GLOBE_AIR)
       graphic.ozone = number('ozone', 1)
@@ -2463,8 +2478,15 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                                map red where there is water and green the share of "wind" that blows there, "wind" in
                                m/s (${SEA_WIND}; all green, 3 is a narrow bright road under the sun, 12 a wide dull one; the
                                ready maps take 25),
+                               "photo": a photograph's light laid over the globe's own, { "src", "face", "height",
+                               "angle", "look", "turn" }: how many times brighter the photograph is, and its camera, said
+                               as the globe's "face", "turn" and "orbit" are, in plain numbers (ready ones, with their
+                               calls and credit: craft/shapes.md, "A shot from an orbit"; how a new one is made:
+                               films/pictures/photo_light.py), "share": how much of it is laid (1; 0 none), a name to fade
+                               it before the shot leaves the photograph's place, some 50 km round, its sun or its print;
+                               refused beside "lights" and "sea" together,
                                "air": the Earth's air as light goes through it, a multiple of the real one (0, none, and
-                               then neither "clouds" nor "sea" is drawn; 1 veils the ground toward the edge, draws the
+                               then no "clouds", "sea" or "photo" is drawn; 1 veils the ground toward the edge, draws the
                                thin blue line past it and reddens a low sun's light), "ozone": the ozone in it (1), seen
                                as the blue of the edge at a low sun, "exposure": stops (0; an Earth in its air 0.55 by day, 1.5 for its
                                edge at sunset), "white": the kelvin the camera prints as white (${SUN_KELVIN}, the Sun

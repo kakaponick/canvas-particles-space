@@ -87,8 +87,8 @@ const END = START + long('air') + 0.7
 const HIT = START + heard('air', 'озоновому', 0.62)
 // The blue the ozone gives the edge of the Earth at sunset, for its name
 const OZONE = '#8fc0ff'
-// Beside the lit Earth the sky is black, with its few brightest stars, as every photograph from orbit has it
-film({ size: 'vertical', fps: 60, seed: 4, platforms: 'all', warmup: 0, settings: { ...SKY, galaxy: 0, starsBrightness: 1.3, starDensity: 0.1, gradeContrast: 1 } })
+// Beside the lit Earth the sky is black, without a star: an exposure that holds sunlit clouds shows none, as no photograph by day from orbit does
+film({ size: 'vertical', fps: 60, seed: 4, platforms: 'all', warmup: 0, settings: { ...SKY, galaxy: 0, starsBrightness: 0, gradeContrast: 1 } })
 // The Earth's edge as the space station's crew photographs it: ISS064-E-2941, the North Pacific at dawn, its clouds measured from
 // that flight's own pictures (films/pictures/pacific_clouds.py). The camera starts nine kilometres past the photograph's place and flies on as the
 // station does. Then the Sun goes back under the edge, along its own way over that sea, and the lens turns after it and closes in on
@@ -115,15 +115,24 @@ const over = (s, x, km) => {
 }
 // The air is the engine's own law (src/lib/air_light.ts). The blue of its edge at sunset is the ozone's, which takes the orange out
 // of the light on its long way in: as the ozone goes, from the word on, the blue goes with it
-draw({ kind: 'globe', src: 'films/pictures/earth_map.jpg', near: { src: 'films/pictures/pacific_ground.jpg', box: [-172, 36.5, -138, 64.5] },
+// The fine shades of the clouds and of the air are the photographs' own (`photo`): the first's while the sun stands as it did there, and as it
+// sets those of a sunset, ISS061-E-123466, whose clouds stand dark before the last red. Half way of the turn neither is laid, and there one globe takes
+// over from the other
+const HALF = FLIES + 0.8
+const DAWN = { src: 'films/pictures/pacific_light.jpg', face: [47.6946, -167.1826], height: 419.04, angle: 68.757, look: [22.051, 65.5], turn: 1.369 }
+const SUNSET = { src: 'films/pictures/sunset_light.jpg', face: [47.61, -166.44], height: 419, angle: 5.7089, look: [19.0734, 90], turn: 0.3696 }
+const earth = (from, seconds, photo, share) => draw({ kind: 'globe', src: 'films/pictures/earth_map.jpg', near: { src: 'films/pictures/pacific_ground.jpg', box: [-172, 36.5, -138, 64.5] },
   sea: { src: 'films/pictures/pacific_water.png', box: [-172, 36.5, -138, 64.5], wind: 25 },
   clouds: { src: 'films/pictures/pacific_clouds.jpg', heights: 'films/pictures/pacific_heights.jpg', box: [-172, 36.5, -133.75, 64.5], fine: 2 },
+  photo: { ...photo, share: 'told' },
   face: ['north', 'east'], orbit: { height: HEIGHT, angle: 'lens', falloff: 0.5, look: ['down', 'heading'], sun: ['sunAt', 'sunUp'] },
   night: 0, parallax: 3, air: 1, ozone: 'ozone', exposure: 'stops', white: 'white', contrast: 'print', clear: 'dehaze', fade: 0,
-  values: {
-    north: s => 47.69 - 0.012 * s, east: s => -167.06 + 0.095 * s, lens: LENS, down: DOWN, heading: HEADING, sunAt: s => blend(s, 114.9, 90), sunUp: s => blend(s, 2.4, -21.2),
+  values: Object.fromEntries(Object.entries({
+    told: share, north: s => 47.69 - 0.012 * s, east: s => -167.06 + 0.095 * s, lens: LENS, down: DOWN, heading: HEADING, sunAt: s => blend(s, 114.9, 90), sunUp: s => blend(s, 2.4, -21.2),
     stops: s => blend(s, 0.2, 2), white: s => blend(s, 4800, 5772), print: s => blend(s, 1.45, 1.15), dehaze: s => 1.6 * flown(s), ozone: s => 1 - 0.65 * ease(s, HIT + 0.5, 1.8)
-  } }, END)
+  }).map(([name, value]) => [name, s => value(s + from)])) }, seconds)
+earth(0, HALF + 0.05, DAWN, s => 1 - ease(s, FLIES, 0.8))
+at(HALF, () => earth(HALF, END - HALF, SUNSET, s => ease(s, FLIES + 1.15, 0.6)))
 // The X-rays come from the Galaxy's middle, all one way: thin, many, each ending where the air takes it, 30 to 80
 // kilometres up, in a flash that fades
 const RAYS = 420
@@ -153,8 +162,7 @@ for (let i = 0; i < RAYS; i++) {
   })
   if (lands < END - 0.1) {
     at(lands, () => {
-      draw({ kind: 'circle', center: [x, 'y'], radius: 'r', color: XRAY, fill: '#e8f6ff', width: 0.001, glow: 'g', opacity: 'o', fade: 0.01,
-        values: { y: s => stop(s + lands), r: s => 0.0035 * Math.max(0.05, 1 - s / 0.6), g: s => 0.05 * Math.max(0.05, 1 - s / 0.6), o: s => Math.min(1, light * 1.6 * Math.max(0, 1 - s / 0.6)) } }, Math.min(0.6, END - lands))
+      halo([x, 'y'], XRAY, 0.022, s => light * Math.max(0, 1 - s / 0.6), Math.min(0.6, END - lands), { y: s => stop(s + lands) })
     })
   }
 }

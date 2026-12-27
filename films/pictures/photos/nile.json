@@ -1,0 +1,5 @@
+{"photo": "https://images-assets.nasa.gov/image/iss064e053173/iss064e053173~orig.jpg",
+ "out": "nile_light.jpg",
+ "focal": 5195.957758340545,
+ "bends": [-0.13876272688021632, 0.13828707121406983, 0],
+ "wanted": [1100, 4650]}

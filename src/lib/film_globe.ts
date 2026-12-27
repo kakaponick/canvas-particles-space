@@ -18,6 +18,7 @@ import { webgl2Context } from './gl_program'
 import type { GlobeClouds } from './globe_clouds'
 import { bindClouds, CLOUD_UNITS, type CloudMaps, cloudNumbers, makeClouds } from './globe_clouds_lay'
 import { type GlobeNear, NEAR_MOST, type NearMaps, nearOf } from './globe_near'
+import { type GlobePhoto, photoNumbers } from './globe_photo'
 import type { GlobeSea } from './globe_sea'
 import { GLOBE_FRAGMENT, GLOBE_VERTEX, PASS_VERTEX } from './globe_shader'
 import { type GlobeAim, globeView } from './globe_view'
@@ -48,13 +49,14 @@ export interface GlobePose extends GlobeAim {
 }
 
 /** The pictures a globe is drawn from: its map and, where it has them, that of its night's lights, the finer ones of what is near,
- *  each over the one before it, its clouds and its water */
+ *  each over the one before it, its clouds, its water and what a photograph tells over its light */
 export interface GlobeMaps {
   picture: ImageBitmap
   lights: ImageBitmap | null
   near: readonly GlobeNear[]
   clouds: GlobeClouds | null
   sea: GlobeSea | null
+  photo: GlobePhoto | null
 }
 
 // One of the air's maps: the program that draws it, its size, and the two pictures that hold its bands
@@ -273,9 +275,9 @@ export function drawGlobe (ctx: CanvasRenderingContext2D, maps: GlobeMaps, pose:
   gl.clearColor(0, 0, 0, 0)
   gl.clear(gl.COLOR_BUFFER_BIT)
   // The world's own map stands in for one the globe has none of: u_lit and an empty box keep it from being read
-  const { picture, clouds, sea } = maps
+  const { picture, clouds, sea, photo } = maps
   const worlds = [
-    [UNITS.u_map, picture], [UNITS.u_lights, maps.lights], [UNITS.u_water, sea?.picture]
+    [UNITS.u_map, picture], [UNITS.u_lights, maps.lights ?? photo?.picture], [UNITS.u_water, sea?.picture ?? photo?.picture]
   ] as const
   for (const [at, world] of worlds) {
     gl.activeTexture(gl.TEXTURE0 + at)
@@ -291,6 +293,7 @@ export function drawGlobe (ctx: CanvasRenderingContext2D, maps: GlobeMaps, pose:
   else gl.uniform4f(gl.getUniformLocation(globe.program, 'u_cloudBox'), 0, 0, 0, 0)
   gl.uniform4fv(globe.waterBox, boxOnMap(sea?.box))
   gl.uniform1f(globe.wind, sea ? Math.max(sea.wind, 0) : 0)
+  photoNumbers(gl, globe.program, photo, maps.lights !== null)
   gl.uniformMatrix3fv(globe.turn, true, turn)
   gl.uniform3f(globe.light, sun[0], sun[1], sun[2])
   if (eye) gl.uniform4f(globe.eye, eye[0], eye[1], eye[2], 1)

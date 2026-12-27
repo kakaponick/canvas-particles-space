@@ -110,7 +110,8 @@ Heap heapAt (vec3 p, vec3 up, float high, float wide) {
   if (laid.z < 0.01) return heapOf(ground_, ground_, 0.0, 0.5, 0.0, high);
   vec3 map = cloudRead(at, wide);
   float whose = higher ? map.y : 1.0 - map.y;
-  float thick = map.x * whose * cloudEdge(at);
+  // A layer thins to nothing before it is left out, or its last hundredth would end in an edge where a low glance goes far through it
+  float thick = map.x * whose * cloudEdge(at) * smoothstep(0.01, 0.04, laid.z);
   if (thick < 0.005) return heapOf(laid.y, laid.y, 0.0, 0.5, 0.0, high);
   // The picture tells the lift of the layer that has the more of the column
   float deep = max(laid.x - laid.y, 0.05);
