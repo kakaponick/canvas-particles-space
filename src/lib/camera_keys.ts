@@ -20,13 +20,14 @@ const ZOOM_SHARE = 1.1
 
 // The keys the scene takes, for aria-keyshortcuts
 export const CAMERA_KEY_SHORTCUTS = 'ArrowLeft ArrowRight ArrowUp ArrowDown + - Home Backspace Shift+Backspace F 1 3 7 Shift+1 Shift+3 Shift+7 I J K L W A S D [ ] Enter Space C G PageUp PageDown Shift+F10 Escape'
-// What they do, for a screen reader (the scene's aria-describedby)
-export const CAMERA_KEYS_HELP = 'The arrow keys circle the camera around the black hole. ' +
+// What they do, for a screen reader (the scene's aria-describedby): `turn` what the arrows do, `name` what stands at the
+// hole's place, `framed` whether F has it to frame (stead_words.ts)
+export const cameraKeysHelp = (turn: string, name: string, framed: boolean) => `The arrow keys ${turn}. ` +
   'Plus and minus zoom. I, J, K and L slide the view: they move the camera up, left, down and right. ' +
-  'F frames the black hole in the middle of the view. 1, 3 and 7 show it from the front, the right and the top, with Shift from the back, the left and below. ' +
-  'Home puts the camera back where the preset in use has it; Backspace goes back to the view before, and with Shift forward again. W, A, S and D move the black hole and anchor it; the square brackets make it smaller and larger; Enter or Space ' +
+  `${framed ? `F frames the ${name} in the middle of the view. ` : ''}1, 3 and 7 look from the front, the right and the top, with Shift from the back, the left and below. ` +
+  `Home puts the camera back where the preset in use has it; Backspace goes back to the view before, and with Shift forward again. W, A, S and D move the ${name} and anchor it; the square brackets make it smaller and larger; Enter or Space ` +
   'switches it between following the cursor and anchored; C anchors it in the middle. Page Up and Page Down change the speed. G takes the camera down into the hole and back: there plus and minus go down and up, Space goes by itself, the arrow keys look round, and 1, 3 and 7 look at the hole, at the edge of its dark and at the sky. Shift makes each ' +
-  'step finer. Shift+F10 opens the scene\'s menu. Escape puts back a black hole being dragged and a camera being turned or moved.'
+  `step finer. Shift+F10 opens the scene's menu. Escape puts back a ${name} being dragged and a camera being turned or moved.`
 
 // Keys for the pointer's gestures that are no camera's, on the hole and the flight (particle_canvas.tsx): Enter and
 // Space as a click, Page Up and Page Down as the wheel. Letters go by the key's place on the keyboard, whatever it

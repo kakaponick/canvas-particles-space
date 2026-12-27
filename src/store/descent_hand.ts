@@ -8,6 +8,7 @@ import {
 import { aimOnSky } from '../lib/descent_look'
 import { CAMERA_KEYS, homeChange } from '../lib/camera_keys'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
+import { steadOf, whyNoHole } from '../lib/stead_words'
 import { createScroller, reducedMotion, scrollShare, tickSeconds, SCROLL_RATE } from '../lib/scroll_motion'
 import { DEGREE } from '../lib/units'
 import { useParticleStore, type ParticleState } from './particle_store'
@@ -339,7 +340,7 @@ export function stepLook (up: number, right: number, fine: boolean) {
 }
 
 /** Whether there is a hole to go down to: none, a star and a planet in its stead have no way in */
-export const hasHole = (state: Pick<ParticleState, 'blackHoleSize' | 'neutronStar' | 'planet'>) => state.blackHoleSize > 0 && state.neutronStar <= 0 && state.planet <= 0
+export const hasHole = (state: Parameters<typeof steadOf>[0]) => steadOf(state) === 'hole'
 
 const barren = (state: ParticleState) => state.nebula <= 0 && state.cosmicWeb <= 0 && state.plasma <= 0 && state.gridSky <= 0
 
@@ -348,7 +349,7 @@ export function enterDescent () {
   const state = settings()
   if (isDescending(state)) return
   if (!hasHole(state)) {
-    say('No black hole to go down to', '')
+    say(`No black hole to go down to: ${whyNoHole(state)}`, '')
     return
   }
   const before = {} as Left

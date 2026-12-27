@@ -11,6 +11,7 @@ import {
   DEVICE_SETTING_KEYS, PLAIN_SETTING_NAMES, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS,
   type SimulationSettingSpec
 } from '../lib/simulation_specs'
+import { placedOf } from '../lib/stead_words'
 import { systemCount, systemStep } from '../lib/system_words'
 import { useFilmStore } from './film_store'
 import { endsComparisonWith } from './own_settings'
@@ -425,7 +426,7 @@ function systemStepOf (step: Step) {
 export function stepName (step: Step): string {
   if (step.label) return step.label
   if (step.kind === 'view') return 'the view'
-  if (step.kind === 'hole') return 'the hole\'s place'
+  if (step.kind === 'hole') return `the ${placedOf(useParticleStore.getState())}'s place`
   const keys = Object.keys(step.before)
   // The background is three channels of the store and one row of the panel
   if (keys.every(key => key.startsWith('background'))) return PLAIN_SETTING_NAMES.background ?? ''

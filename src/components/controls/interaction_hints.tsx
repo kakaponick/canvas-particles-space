@@ -5,6 +5,7 @@ import { useFilmStore } from '../../store/film_store'
 import { toggleControls, useWorkspace } from '../../store/workspace_store'
 import { isDescending } from '../../lib/descent_camera'
 import { sayWay } from '../../lib/key_ways'
+import { capital, fullNameOf, placedOf, steadOf, turnWords } from '../../lib/stead_words'
 import { useClearPlace } from '../../hooks/use_clear_place'
 import { useNarrow } from '../../hooks/use_narrow'
 import { useSceneWaits } from '../../hooks/use_scene_waits'
@@ -113,11 +114,17 @@ function InteractionHints () {
   const looking = useScenePointerStore(state => state.looking)
   const keyboard = useSceneKeyboardFocus()
   const descending = useParticleStore(isDescending)
+  // What stands at the hole's place: what a turn of the camera does there, its name, and whether a hand can take it
+  const turn = useParticleStore(turnWords)
+  const name = useParticleStore(placedOf)
+  const fullName = useParticleStore(fullNameOf)
+  const stead = useParticleStore(steadOf)
+  const planet = stead === 'planet'
   useDeckFound()
 
   const deck = !used.deck && (isTouchScreen ? 'Settings are in the bar above' : '/ finds any setting')
   const look = mouseLook && 'Click the scene to look round'
-  const orbit = !used.orbit && (isTouchScreen ? 'Swipe to circle the hole' : 'Drag to circle the hole')
+  const orbit = !used.orbit && `${isTouchScreen ? 'Swipe' : 'Drag'} to ${turn}`
   // The camera goes down into the hole: the hand does other things there
   const hints = descending
     ? [
@@ -126,8 +133,8 @@ function InteractionHints () {
       !used.gaze && (isTouchScreen ? 'Swipe to look round' : 'Drag to look round')
     ]
     : isTouchScreen
-      ? [deck, orbit, !used.drag && 'Drag the hole', !used.zoom && 'Pinch to zoom', !used.pan && 'Two fingers slide the view',
-        !used.frame && 'Double-tap to zoom in', !used.menu && 'Press and hold for the menu', !used.handle && 'Tap the hole for its handles']
+      ? [deck, orbit, stead && !used.drag && `Drag the ${name}`, !used.zoom && 'Pinch to zoom', !used.pan && 'Two fingers slide the view',
+        !used.frame && 'Double-tap to zoom in', !used.menu && 'Press and hold for the menu', stead && !used.handle && `Tap the ${name} for its handles`]
     // A mouse picks up an anchored black hole alone: a following one is already under it
       : [
         look,
@@ -135,38 +142,37 @@ function InteractionHints () {
         orbit,
         !used.zoom && 'Scroll to zoom',
         !used.pan && 'Right-drag to slide the view',
-        following && !used.move && 'Move the pointer to move the hole',
-        following && !used.click && !mouseLook && 'Click to anchor the hole',
-        !following && !used.drag && 'Drag the hole',
-        !following && !used.size && 'Drag its rim to size it',
-        !following && !used.handle && 'Rest on the hole for its handles',
+        stead && following && !used.move && `Move the pointer to move the ${name}`,
+        stead && following && !used.click && !mouseLook && `Click to anchor the ${name}`,
+        stead && !following && !used.drag && `Drag the ${name}`,
+        stead && !following && !used.size && 'Drag its rim to size it',
+        stead && !following && !used.handle && `Rest on the ${name} for its handles`,
         !used.frame && !mouseLook && 'Double-click to zoom in',
         !used.menu && 'Right-click for the menu',
         !used.scroll && 'Shift + scroll for speed'
       ]
   // The keys most used on the focused scene; the sheet, a key away, lists them all
   const keys = descending ? ['+ − go down and up', 'Space lets the camera go down', 'Arrows look round', 'G leaves the descent'] : [
-    'Arrows circle the hole',
+    `Arrows ${turn}`,
     '+ − zoom',
-    'F frames the hole',
-    following ? 'Enter anchors the hole' : 'Enter lets the hole follow',
+    ...(stead ? [`F frames the ${name}`, following ? `Enter anchors the ${name}` : `Enter lets the ${name} follow`] : []),
     'Home resets the view'
   ]
   // The hand on the hole speaks before the keys: a mouse resting on it is about to use it
   const phrases = handling
     ? (isTouchScreen ? ['Lift to set it'] : ['Release to set it', 'Esc puts it back'])
     : handle === 'axis'
-      ? ['Drag the tip to lay the spin\'s axis', 'Its length is Spin Tilt']
+      ? planet ? ['Drag the tip to lean the planet\'s axis', 'Its length is Facing Latitude'] : ['Drag the tip to lay the spin\'s axis', 'Its length is Spin Tilt']
       : handle === 'depth'
-        ? ['Drag the knob for the hole\'s depth']
+        ? [`Drag the knob for the ${name}'s depth`]
         : carrying
           ? (isTouchScreen ? ['Lift to drop'] : ['Release to drop', 'Esc puts it back'])
           : second
             ? ['Drag to place the second hole']
             : overEdge
-              ? ['Drag the rim to size the hole', `${SIZING} sizes it too`]
+              ? [`Drag the rim to size the ${name}`, `${SIZING} sizes it too`]
               : overHole
-                ? ['Drag to move the hole', `Its rim or ${SIZING} sizes it`, ...(mouseLook ? ['Click to look round'] : ['Click to let it follow', 'Double-click to frame it'])]
+                ? [`Drag to move the ${name}`, `Its rim or ${SIZING} sizes it`, ...(mouseLook ? ['Click to look round'] : ['Click to let it follow', 'Double-click to frame it'])]
                 : keyboard
                   ? look ? [look, ...keys] : keys
                   : hints.filter((hint): hint is string => Boolean(hint)).slice(0, HINTS_AT_ONCE)
@@ -217,7 +223,7 @@ function InteractionHints () {
   const sayable = openingOver && !filmInScene
   const shown = sayable && !waiting && !hidden && !(narrow && carded)
   const lineShown = shown && !looking && !confirming && !saying && (phrases.length > 0 || sheet)
-  const holeSaid = following ? 'Black hole follows the pointer' : 'Black hole anchored'
+  const holeSaid = `${capital(fullName)} ${following ? 'follows the pointer' : 'anchored'}`
   return (
     <>
       <div

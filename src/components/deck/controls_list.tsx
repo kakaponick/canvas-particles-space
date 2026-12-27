@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { controlGroups, isListed, waysOf, type Aim, type ControlRow, type Press } from '../../lib/controls_help'
+import { STEAD_GROUP, controlGroups, isListed, waysOf, type Aim, type ControlRow, type Press } from '../../lib/controls_help'
+import { placedOf, steadOf, turnWords, whyNoHole } from '../../lib/stead_words'
 import { cameraAtHome } from '../../lib/camera_keys'
 import { isDescending } from '../../lib/descent_camera'
 import { sayWay } from '../../lib/key_ways'
@@ -99,16 +100,18 @@ function useIdle (): (press: Press) => string | undefined {
   const viewsAhead = useHistory(state => state.viewsAhead > 0)
   const home = usePresetStore(state => activePresetOf(state).settings)
   const atHome = useParticleStore(state => cameraAtHome(state, home))
-  const drawn = useParticleStore(state => state.blackHoleSize > 0)
+  const drawn = useParticleStore(state => steadOf(state) !== '')
+  const standing = useParticleStore(placedOf)
+  const why = useParticleStore(whyNoHole)
   const enterable = useParticleStore(state => isDescending(state) || hasHole(state))
   const centred = useParticleStore(state => !state.blackHoleFollowing && state.blackHoleX === 0.5 && state.blackHoleY === 0.5)
   const idle: Partial<Record<Press, string | false>> = {
     reset: atHome && `The camera is where the preset ${name} has it`,
     previous: !views && 'No view before this one',
     next: !viewsAhead && 'No view after this one',
-    descent: !enterable && (drawn ? 'No black hole to go down to: a star or a planet is in its place' : 'No black hole to go down to: raise Black Hole Size'),
-    frame: !drawn && 'No hole to frame: raise Black Hole Size',
-    centre: drawn ? centred && 'The hole is in the middle already' : 'No hole to move: raise Black Hole Size',
+    descent: !enterable && `No black hole to go down to: ${why}`,
+    frame: !drawn && `No hole to frame: ${why}`,
+    centre: centred && `The ${standing} is in the middle already`,
     undo: !undos && 'Nothing to undo',
     redo: !redos && 'Nothing to redo',
     compare: !comparing && !changed && `Nothing to compare: these are ${name}'s settings`
@@ -322,10 +325,14 @@ function ControlsList () {
   const keys = useWorkspace(state => state.hand.keys)
   const doing = useScenePointerStore(state => state.doing)
   const onHole = useScenePointerStore(state => state.overHole || state.overEdge || state.handle !== '' || state.second)
+  const stead = useParticleStore(steadOf)
+  const name = useParticleStore(placedOf)
+  const turn = useParticleStore(turnWords)
+  const field = useParticleStore(state => state.fieldEnabled)
   const idleOf = useIdle()
   const listRef = useRef<HTMLDivElement>(null)
   const narrow = useNarrow()
-  const groups = controlGroups({ following, descending, trackpad, mouseLook, keys, narrow })
+  const groups = controlGroups({ following, descending, trackpad, mouseLook, keys, narrow, stead, name, turn, field })
     .map(entry => ({ ...entry, rows: entry.rows.filter(row => isListed(row, COARSE)) }))
     .filter(entry => entry.rows.length > 0)
 
@@ -350,8 +357,8 @@ function ControlsList () {
     <div ref={listRef} data-controls-list="">
       <Lead />
       <div className="pane-columns pb-2">
-        {groups.map(({ group, note, rows }) => (
-          <Group key={group} name={group} note={COARSE ? undefined : note} here={group === 'The hole' && onHole}>
+        {groups.map(({ group, id, note, rows }) => (
+          <Group key={id ?? group} name={group} note={COARSE ? undefined : note} here={id === STEAD_GROUP && onHole}>
             <dl>
               {rows.map(row => <Row key={row.press ?? row.does} row={row} last={row.act !== undefined && row.act === doing} idleOf={idleOf} onPress={press} />)}
             </dl>

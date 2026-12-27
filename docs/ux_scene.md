@@ -56,7 +56,11 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   pointer again. The hand never brings the two nearer than where their shadows touch, where they would begin
   to merge: Distance's slider does.
 - **A planet or a neutron star in the hole's stead is the hole** to the hand: it stands where the hole
-  stands and is picked up, carried, sized and framed as the hole is.
+  stands and is picked up, carried, sized and framed as the hole is, by its own rim, not the shadow's under it.
+- **The interface names what stands there** (`stead_words.ts`): the planet, the star, the Earth, the hole. A hint, a
+  menu, a button, a said line or a key's words take the name and the reason there is no hole from it, and write
+  neither. Where nothing it names stands (a cluster, a galaxy), a drag turns the view, what moves with the hole's
+  place is the scene, and there is no hole to frame.
 - **A drag of the left button circles the camera**, 0.3° a pixel times the user's Turn Pace: across turns
   Orbit Angle, down raises Elevation, which Invert Vertical Drag turns round. Both go all the way round: over a pole
   the camera stands upside down on the far side, and a turn aside begun there (a drag, the gizmo, its steps, an arrow, a
@@ -89,6 +93,9 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   spin's axis, and a knob on a rail beside it for its Depth. Its size is its rim's. A following hole has
   none (it stands under the pointer), and with the deck put away none shows or is taken. A press takes a
   handle within 10 px of its knob, the nearer of the two.
+- **A handle stands only where it moves the picture.** A planet does not turn by the hole's spin, so its tip is its own
+  north (`axisKeys`): Roll is its way on the screen, 90° less Facing Latitude its lean. Depth is the hole's place among
+  the particles, so with Particle Field off there is no rail.
 - **The tip of the spin's axis is where the camera sees the axis** (`axisSeen` of `camera_pose.ts`): a line
   from the hole's middle, 1.5 shadow radii long side-on (32 px past the rim at least, 0.4 of the frame's
   short side at most), shorter by its lean toward the line of sight; a tip that is the end away from the

@@ -8,6 +8,7 @@ import { copySetupLink } from '../store/setup_share'
 import { toggleControls, useWorkspace, type CardId } from '../store/workspace_store'
 import { cameraAtHome } from '../lib/camera_keys'
 import { isDescending } from '../lib/descent_camera'
+import { placedOf, steadOf, type Stead } from '../lib/stead_words'
 import { readView, viewText } from '../lib/view_clip'
 import { enterDescent, hasHole, leaveDescent, lookInDescent, playDescent, setFreeFall } from '../store/descent_hand'
 import { CONTROLS_TITLE } from './deck/cards'
@@ -73,6 +74,11 @@ const frameHole = () => {
   sceneHand.frameHole?.()
 }
 
+// The card that holds what stands at the hole's place
+const STEAD_CARDS: Record<Exclude<Stead, ''>, { name: string, card: CardId }> = {
+  hole: { name: 'Black Hole', card: 'black-hole' }, planet: { name: 'Planet', card: 'planet' }, star: { name: 'Neutron Star', card: 'neutron-star' }
+}
+
 // The scene's own menu: what a right-click on the scene opens, and Shift+F10 on the focused scene (the
 // canvas asks for it, particle_canvas.tsx). Its first run is what is done to what it was asked on, the hole or
 // that point of the scene; the runs under it are the same everywhere: the view and the motion, the clipboard, the
@@ -86,6 +92,9 @@ function SceneMenu () {
   const away = useParticleStore(state => !cameraAtHome(state, home))
   const descending = useParticleStore(isDescending)
   const enterable = useParticleStore(hasHole)
+  const stead = useParticleStore(steadOf)
+  const name = useParticleStore(placedOf)
+  const steadCard = STEAD_CARDS[stead || 'hole']
   const free = useParticleStore(state => state.cameraFallFree > 0.5)
   const falling = useScenePointerStore(state => state.descentPlays !== 0)
   const [position, setPosition] = useState<{ left: number, top: number } | null>(null)
@@ -181,6 +190,7 @@ function SceneMenu () {
   }
   const open = (card: CardId) => done(() => useWorkspace.getState().show(card, Math.max(menu.x, EDGE)), false)
   const down: Item[] = enterable ? [{ label: 'Go down into the hole', icon: <ArrowDownToDot />, keys: 'G', run: done(enterDescent) }] : []
+  const frame: Item[] = stead ? [{ label: `Frame the ${name}`, icon: <Focus />, keys: 'F', run: done(frameHole) }] : []
   const target: Run = descending
     ? [
       { label: 'Leave the descent', icon: <LogOut />, keys: 'G', run: done(leaveDescent) },
@@ -190,16 +200,16 @@ function SceneMenu () {
     : menu.onHole
       ? [
         following
-          ? { label: 'Anchor the hole here', icon: <Anchor />, keys: 'Enter', run: done(() => sceneHand.switchHole?.()) }
-          : { label: 'Let the hole follow the pointer', icon: <MousePointer2 />, keys: 'Enter', run: done(() => sceneHand.switchHole?.()) },
-        { label: 'Frame the hole', icon: <Focus />, keys: 'F', run: done(frameHole) },
-        { label: 'Center the hole', icon: <Crosshair />, keys: 'C', run: done(() => sceneHand.centreHole?.()) },
+          ? { label: `Anchor the ${name} here`, icon: <Anchor />, keys: 'Enter', run: done(() => sceneHand.switchHole?.()) }
+          : { label: `Let the ${name} follow the pointer`, icon: <MousePointer2 />, keys: 'Enter', run: done(() => sceneHand.switchHole?.()) },
+        ...frame,
+        { label: `Center the ${name}`, icon: <Crosshair />, keys: 'C', run: done(() => sceneHand.centreHole?.()) },
         ...down,
-        { label: 'Black Hole settings', icon: <SlidersHorizontal />, run: open('black-hole') }
+        { label: `${steadCard.name} settings`, icon: <SlidersHorizontal />, run: open(steadCard.card) }
       ]
       : [
-        { label: 'Put the hole here', icon: <MapPin />, run: done(() => sceneHand.putHole?.(menu.x, menu.y)) },
-        { label: 'Frame the hole', icon: <Focus />, keys: 'F', run: done(frameHole) },
+        { label: `Put the ${name} here`, icon: <MapPin />, run: done(() => sceneHand.putHole?.(menu.x, menu.y)) },
+        ...frame,
         ...down
       ]
   const look: Choice = descending
@@ -268,7 +278,7 @@ function SceneMenu () {
     <div
       ref={menuRef}
       role="menu"
-      aria-label={menu.onHole ? 'Black Hole' : 'Scene'}
+      aria-label={menu.onHole ? steadCard.name : 'Scene'}
       tabIndex={-1}
       onKeyDown={handleKeys}
       // The scene's menu is the scene's alone: the browser's opens neither over it

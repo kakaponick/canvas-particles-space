@@ -18,7 +18,7 @@ import { createFramePacer, pacedFrameMs } from '../lib/frame_pacing'
 import { randomSeed } from '../lib/random'
 import {
   cameraKeyChange, describeCamera, describeSlide, framesHole, holeKeyOf, homeChange, slideChange, slideOf, viewAngles, viewOf, descends, CAMERA_KEYS, DESCENT_KEYS,
-  HOLE_KEY_STEPS, CAMERA_KEYS_HELP, CAMERA_KEY_SHORTCUTS, VIEW_NAMES, type CameraKey
+  HOLE_KEY_STEPS, CAMERA_KEY_SHORTCUTS, VIEW_NAMES, type CameraKey
 } from '../lib/camera_keys'
 import {
   fitLook, fitMove, fitTurn, fitZoom, lookHolding, lookTurn, pairLook, panFor, pictureAt, uprightAt, wrapDegrees, zoomToward, type Across, type Pan
@@ -27,8 +27,10 @@ import { isDescending } from '../lib/descent_camera'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
 import { axisLaid, cameraTurn, orbitShift, secondOnScreen, type AxisSeen, type HoleOnScreen } from '../lib/camera_pose'
 import {
-  alongRail, createHandles, handleAt, layHandles, AXIS_AT_CAMERA, HANDLE_SLOP, HANDLE_SLOP_TOUCH, type Handle
+  alongRail, axisKeys, createHandles, handleAt, layHandles, leanBy, AXIS_AT_CAMERA, HANDLE_SLOP, HANDLE_SLOP_TOUCH, type AxisKeys, type Handle
 } from '../lib/hole_handles'
+import { capital, fullNameOf, placedOf, steadOf, whyNoHole } from '../lib/stead_words'
+import KeysHelp from './keys_help'
 import { markUsed, sayOverScene, sceneHand, sceneSeen, useScenePointerStore, type ViewSide } from '../store/scene_pointer_store'
 import { byHand, holdStep, lastStep, recordAs, sealStep, undo, viewAgain, viewBack } from '../store/setting_history'
 import {
@@ -41,6 +43,7 @@ import { afterFilm } from '../lib/film_first'
 import { opensOnFilm } from '../lib/film_page'
 import { cameraHome } from '../store/preset_store'
 import { createEarthLoad } from '../lib/earth_load'
+import { planetRadius, starRim } from '../lib/hole_stead'
 import { readPlanetMap } from '../lib/planet_map'
 import { readMagnetosphereTable, showsTwistedStar } from '../lib/magnetosphere_load'
 import { readRemnantTable } from '../lib/remnant_load'
@@ -173,6 +176,7 @@ const TOUCH_HANDLES_MS = 5000
 const DISTANCE_GRAIN = 100
 // What the steps of the drags that move two settings at once are called (writeDrag)
 const AXIS_STEP = 'the spin\'s axis'
+const PLANET_AXIS_STEP = 'the planet\'s axis'
 const SECOND_STEP = 'the second hole\'s place'
 // A fine pointer is a mouse's: its words name keys, a coarse one's the buttons over the scene
 const coarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
@@ -862,7 +866,7 @@ function ParticleCanvas () {
       // What the frame drew of the main hole, for whoever draws over the scene: numbers alone
       const tellHole = sceneSeen.hole
       if (tellHole) {
-        scene.seeHole(holeTold)
+        seeHole(holeTold)
         // The camera going down into the hole draws none of it the scene's own way
         if (isDescending(state)) holeTold.radius = 0
         tellHole(holeTold.x, holeTold.y, holeTold.radius)
@@ -870,7 +874,7 @@ function ParticleCanvas () {
         if (handlesShown) {
           if (holeTold.radius <= 0 || (state.blackHoleFollowing && !touchHandles)) tellHandles(false, '')
           else {
-            layHandles(handlesTold, holeTold, scene.width, scene.height, scene.frame.composite.holeTurn, state.spinTilt, state.spinAxis, state.blackHoleDepth, axisToldScratch)
+            layHandles(handlesTold, holeTold, scene.width, scene.height, scene.frame.composite.holeTurn, state, axisToldScratch)
             sceneSeen.handles?.(handlesTold)
           }
         }
@@ -970,10 +974,17 @@ function ParticleCanvas () {
       `${SIMULATION_SETTING_SPECS.cameraMoveRight.format(right)} · ${SIMULATION_SETTING_SPECS.cameraMoveUp.format(up)}`
     )
 
+    // Where the last frame drew what stands at the main hole, into `out` (scene.seeHole): a planet or a neutron star in
+    // its stead is drawn wider than the shadow under it, and its rim is what the hand sees and takes
+    const seeHole = (out: HoleOnScreen) => {
+      scene.seeHole(out)
+      const { planet, planetSurface, neutronStar, neutronSurface } = useParticleStore.getState()
+      out.radius *= planet > 0 ? planetRadius(planet, planetSurface) : Math.max(starRim(neutronSurface, neutronStar), 1)
+    }
     // Whether (x, y) is on the black hole where the last frame drew it, at every pose of the camera
     // (scene.seeHole): within so many of its shadow's radii, or so many CSS pixels where that is more
     const onHoleAt = (x: number, y: number, shadows: number, least: number) => {
-      scene.seeHole(holeSeen)
+      seeHole(holeSeen)
       return holeSeen.radius > 0 && Math.hypot(x - holeSeen.x, y - holeSeen.y) <= Math.max(holeSeen.radius * shadows, least)
     }
 
@@ -996,17 +1007,17 @@ function ParticleCanvas () {
       if (!touch && useParticleStore.getState().blackHoleFollowing) return false
       const off = Math.hypot(x - secondSeen.x, y - secondSeen.y)
       if (off > Math.max(secondSeen.radius * (touch ? TOUCH_GRAB_SHADOWS : MOUSE_GRAB_SHADOWS), touch ? MIN_TOUCH_GRAB_RADIUS : MIN_MOUSE_GRAB_RADIUS)) return false
-      scene.seeHole(holeSeen)
+      seeHole(holeSeen)
       return holeSeen.radius <= 0 || off <= Math.hypot(x - holeSeen.x, y - holeSeen.y)
     }
 
     // The handles of the hole as the last frame drew it, laid for the pointer; false while no hole is seen.
     // Leaves holeSeen filled
     const seeHandles = () => {
-      scene.seeHole(holeSeen)
+      seeHole(holeSeen)
       if (holeSeen.radius <= 0) return false
       const state = useParticleStore.getState()
-      layHandles(handles, holeSeen, scene.width, scene.height, scene.frame.composite.holeTurn, state.spinTilt, state.spinAxis, state.blackHoleDepth, axisScratch)
+      layHandles(handles, holeSeen, scene.width, scene.height, scene.frame.composite.holeTurn, state, axisScratch)
       return true
     }
     // The handle a press of this kind at (x, y) takes: one on show alone, so a hand never takes what it does
@@ -1018,12 +1029,19 @@ function ParticleCanvas () {
     // The cursor on a handle: grab on the axis's tip, a resize cursor along the depth's rail
     const handleCursor = (handle: Handle, held: boolean) =>
       handle === 'axis' ? (held ? 'grabbing' : 'grab') : handles.wayX > 0 ? 'nesw-resize' : 'nwse-resize'
+    // What stands at the hole's place, as the lines said over the scene name it (stead_words.ts), and a setting of the
+    // Black Hole card, which goes by its row's name alone where no hole stands
+    const nameNow = () => placedOf(useParticleStore.getState())
+    const fullNameNow = () => fullNameOf(useParticleStore.getState())
+    const nameSetting = ({ label, spokenName }: { label: string, spokenName?: string }) =>
+      steadOf(useParticleStore.getState()) === 'hole' ? spokenName ?? label : label
     // A handle's settings said as its sliders write them: as the pointer comes on it, and as a drag moves it
     const sayHandle = (handle: Handle, moving: boolean) => {
       const state = useParticleStore.getState()
-      const { spinAxis, spinTilt, blackHoleDepth } = SIMULATION_SETTING_SPECS
-      const said = handle === 'axis' ? `${spinAxis.label} · ${spinTilt.label}` : blackHoleDepth.spokenName ?? blackHoleDepth.label
-      const value = handle === 'axis' ? `${spinAxis.format(state.spinAxis)} · ${spinTilt.format(state.spinTilt)}` : blackHoleDepth.format(state.blackHoleDepth)
+      const { blackHoleDepth } = SIMULATION_SETTING_SPECS
+      const { way, lean } = axisKeys(state)
+      const said = handle === 'axis' ? `${SIMULATION_SETTING_SPECS[way].label} · ${SIMULATION_SETTING_SPECS[lean].label}` : nameSetting(blackHoleDepth)
+      const value = handle === 'axis' ? `${SIMULATION_SETTING_SPECS[way].format(state[way])} · ${SIMULATION_SETTING_SPECS[lean].format(state[lean])}` : blackHoleDepth.format(state.blackHoleDepth)
       if (moving) sayValue(said, value)
       else say(said, value)
     }
@@ -1047,7 +1065,7 @@ function ParticleCanvas () {
     // Whether (x, y) is on an anchored hole's shadow edge, where a mouse or pen press sizes it; a following
     // hole stands under the pointer and shows it no edge. Leaves holeSeen filled
     const onEdgeAt = (x: number, y: number) => {
-      scene.seeHole(holeSeen)
+      seeHole(holeSeen)
       if (useParticleStore.getState().blackHoleFollowing || holeSeen.radius < EDGE_LEAST_RADIUS) return false
       return Math.abs(Math.hypot(x - holeSeen.x, y - holeSeen.y) - holeSeen.radius) <= EDGE_SLOP
     }
@@ -1435,7 +1453,7 @@ function ParticleCanvas () {
       // The hand backs the camera off to where the hole's shadow is FARTHEST_SHADOW_PX across its radius,
       // past which the frame only empties; Move In's own end, which its slider reaches, lies farther
       // (the shadow is drawn in proportion to the reach; a camera a slider already put farther stays there)
-      scene.seeHole(holeSeen)
+      seeHole(holeSeen)
       const shown = holeSeen.radius > 0 ? Math.min(reachWrote * FARTHEST_SHADOW_PX / holeSeen.radius, reachWrote) : 0
       const floor = reaching ? Math.max(reachFloor(), shown) : SIMULATION_SETTING_SPECS.cameraZoom.min
       const { max } = SIMULATION_SETTING_SPECS.cameraZoom
@@ -1477,7 +1495,7 @@ function ParticleCanvas () {
       handSize = Math.min(Math.max(size, SMALLEST_HAND_SIZE), max)
       const stepped = Number((Math.round(handSize / grain) * grain).toFixed(6))
       if (stepped !== useParticleStore.getState().blackHoleSize) writeByHand({ blackHoleSize: stepped })
-      sayValue('Black Hole Size', format(stepped))
+      sayValue(nameSetting(SIMULATION_SETTING_SPECS.blackHoleSize), format(stepped))
       return handSize > SMALLEST_HAND_SIZE && handSize < max
     }
     const sizeScroll = createScroller((_x, y) => {
@@ -1645,10 +1663,10 @@ function ParticleCanvas () {
     // (beginTurn, layCamera of camera_pose.ts), which is also the radius its shadow is drawn in once it stands
     // on the line of sight, before the zoom
     const frameHole = () => {
-      scene.seeHole(holeSeen)
+      seeHole(holeSeen)
       markUsed('frame')
       if (holeSeen.radius <= 0) {
-        say('No hole to frame')
+        say('No hole to frame', whyNoHole(useParticleStore.getState()))
         return
       }
       scene.seeZoom(zoomSeen)
@@ -1665,7 +1683,7 @@ function ParticleCanvas () {
       cameraTurn((state.cameraYaw + turnSpin) * DEGREE, state.cameraPitch * DEGREE, turnScratch)
       const depth = turnScratch[6] * turnAtX + turnScratch[7] * turnAtY + farRadii() - state.cameraMoveIn
       if (!(depth > 0)) {
-        say('No hole to frame')
+        say('No hole to frame', whyNoHole(useParticleStore.getState()))
         return
       }
       const perRadius = Math.max(zoomSeen.width, zoomSeen.height) / 2 / depth
@@ -1683,14 +1701,14 @@ function ParticleCanvas () {
       easeTo.cameraMoveRight = fitMove(state.cameraMoveRight + (seenX - middleX) / perRadius)
       easeTo.cameraMoveUp = fitMove(state.cameraMoveUp + (middleY - seenY) / perRadius)
       startEase('set')
-      sayLimit('Hole framed', SIMULATION_SETTING_SPECS.cameraZoom.format(easeTo.cameraZoom))
+      sayLimit(`${capital(nameNow())} framed`, SIMULATION_SETTING_SPECS.cameraZoom.format(easeTo.cameraZoom))
     }
 
     // A double click or tap zooms toward the point it was on, or frames the hole where it was on the hole;
     // on a hole already as large as framing would show it, it zooms in on the hole, since it never zooms out
     const zoomInAt = (x: number, y: number, onHole: boolean) => {
       limitSaid = ''
-      scene.seeHole(holeSeen)
+      seeHole(holeSeen)
       const framed = holeSeen.radius >= FRAME_SHADOW_SHARE * Math.min(scene.width, scene.height) * 0.98
       if (onHole && !framed) {
         frameHole()
@@ -1740,8 +1758,8 @@ function ParticleCanvas () {
     // distance from its middle over the press's
     const sizeByEdge = (x: number, y: number) => {
       const size = sizeFrom * Math.max(Math.hypot(x - edgeX, y - edgeY), 1) / edgeFrom
-      if (size < SMALLEST_HAND_SIZE) sayLimit('Dragging makes the hole no smaller')
-      else if (size > SIMULATION_SETTING_SPECS.blackHoleSize.max) sayLimit('The hole gets no larger')
+      if (size < SMALLEST_HAND_SIZE) sayLimit(`Dragging makes the ${nameNow()} no smaller`)
+      else if (size > SIMULATION_SETTING_SPECS.blackHoleSize.max) sayLimit(`The ${nameNow()} gets no larger`)
       sizeHole(size)
       markUsed('size')
     }
@@ -1761,7 +1779,7 @@ function ParticleCanvas () {
     // step is undone, and one of its settings (`key`) written a step off and back, which the history joins,
     // drops as no move at all and takes what stood ahead with (note of setting_history.ts). A drag that wrote
     // nothing has nothing to take back
-    const unwriteDrag = (patch: Parameters<typeof useParticleStore.setState>[0], key: 'spinTilt' | 'companionDistance') => {
+    const unwriteDrag = (patch: Parameters<typeof useParticleStore.setState>[0], key: AxisKeys['lean'] | 'companionDistance') => {
       const step = dragStep
       dragStep = null
       if (!step) return
@@ -1781,7 +1799,7 @@ function ParticleCanvas () {
     // the tip's way from the hole's middle is the axis as the camera sees it, across and down the screen, its
     // length the axis's own share across the line of sight (axisLaid of camera_pose.ts), on the side of the
     // hole, toward the camera or away, it was on at the press; within AXIS_AT_CAMERA of the middle the axis
-    // lies along the line to the camera. On the sliders' steps
+    // lies along the line to the camera. On the sliders' steps. A planet's own axis is laid the same way (axisKeys)
     const dragAxis = (x: number, y: number) => {
       if (!seeHandles()) return
       const state = useParticleStore.getState()
@@ -1792,10 +1810,11 @@ function ParticleCanvas () {
         across = 0
         down = 0
       } else if (length * handles.arm > handles.arm + EDGE_SLOP) sayLimit('Side-on to the camera')
-      axisLaid(axisSet, across, down, axisNear, scene.frame.composite.holeTurn, state.spinAxis)
-      const spinTilt = onStep(axisSet.spinTilt, SIMULATION_SETTING_SPECS.spinTilt)
-      const spinAxis = onStep(axisSet.spinAxis, SIMULATION_SETTING_SPECS.spinAxis)
-      if (spinTilt !== state.spinTilt || spinAxis !== state.spinAxis) writeDrag(AXIS_STEP, { spinTilt, spinAxis })
+      const { way, lean } = axisKeys(state)
+      axisLaid(axisSet, across, down, axisNear, scene.frame.composite.holeTurn, state[way])
+      const leans = onStep(leanBy(lean, axisSet.spinTilt), SIMULATION_SETTING_SPECS[lean])
+      const goes = onStep(axisSet.spinAxis, SIMULATION_SETTING_SPECS[way])
+      if (leans !== state[lean] || goes !== state[way]) writeDrag(lean === 'spinTilt' ? AXIS_STEP : PLANET_AXIS_STEP, { [lean]: leans, [way]: goes })
       sayHandle('axis', true)
       markUsed('handle')
     }
@@ -1811,7 +1830,7 @@ function ParticleCanvas () {
       const blackHoleDepth = onStep(wanted, spec)
       if (wanted < spec.min - spec.step) sayLimit('The field\'s near end')
       else if (wanted > spec.max + spec.step) sayLimit('The field\'s far end')
-      else if (blackHoleDepth < state.threeDNearest * 100) sayLimit('Nearest Pivot lets the hole no nearer', SIMULATION_SETTING_SPECS.threeDNearest.format(state.threeDNearest))
+      else if (blackHoleDepth < state.threeDNearest * 100) sayLimit(`Nearest Pivot lets the ${nameNow()} no nearer`, SIMULATION_SETTING_SPECS.threeDNearest.format(state.threeDNearest))
       if (blackHoleDepth !== state.blackHoleDepth) useParticleStore.setState({ blackHoleDepth })
       sayHandle('depth', true)
       markUsed('depth')
@@ -1885,7 +1904,7 @@ function ParticleCanvas () {
     // The CSS pixels a slide carries the picture by for each radius the camera moves across its own axes: as
     // many as the hole's shadow is drawn in, so the hole stays under the pointer
     const readSlideUnit = () => {
-      scene.seeHole(holeSeen)
+      seeHole(holeSeen)
       if (holeSeen.radius > 0) return holeSeen.radius
       scene.seeZoom(zoomSeen)
       return Math.max(zoomSeen.radius * zoomSeen.zoom, 1)
@@ -1961,7 +1980,8 @@ function ParticleCanvas () {
       } else if (gesture === 'pinch' && !keep) {
         writeByHand({ cameraZoom: zoomFrom, cameraX: panFromX, cameraY: panFromY, cameraRoll: rollFrom })
       } else if (gesture === 'axis' && dragged && !keep) {
-        unwriteDrag({ spinTilt: tiltFrom, spinAxis: axisFrom }, 'spinTilt')
+        const { way, lean } = axisKeys(useParticleStore.getState())
+        unwriteDrag({ [lean]: tiltFrom, [way]: axisFrom }, lean)
       } else if (gesture === 'depth' && dragged && !keep) {
         useParticleStore.setState({ blackHoleDepth: depthFrom })
       } else if (gesture === 'second' && dragged && !keep) {
@@ -2095,8 +2115,9 @@ function ParticleCanvas () {
         gesture = handle
         grabOffsetX = (handle === 'axis' ? handles.tipX : handles.knobX) - x
         grabOffsetY = (handle === 'axis' ? handles.tipY : handles.knobY) - y
-        tiltFrom = state.spinTilt
-        axisFrom = state.spinAxis
+        const { way, lean } = axisKeys(state)
+        tiltFrom = state[lean]
+        axisFrom = state[way]
         axisNear = !handles.far
         depthFrom = state.blackHoleDepth
         railFrom = alongRail(handles, x, y)
@@ -2382,7 +2403,7 @@ function ParticleCanvas () {
         openMenu(event.clientX, event.clientY, false, true)
         return
       }
-      scene.seeHole(holeSeen)
+      seeHole(holeSeen)
       if (holeSeen.radius > 0 && !descending()) openMenu(holeSeen.x, holeSeen.y, true)
       else openMenu(scene.width / 2, scene.height / 2, true)
     }
@@ -2497,7 +2518,7 @@ function ParticleCanvas () {
         event.preventDefault()
         if (event.repeat) return
         frameHole()
-        if (status) status.textContent = 'The black hole framed in the middle of the view'
+        if (status) status.textContent = steadOf(useParticleStore.getState()) ? `The ${fullNameNow()} framed in the middle of the view` : 'No hole to frame'
         return
       }
       const side = viewOf(event.code, event.shiftKey)
@@ -2531,10 +2552,10 @@ function ParticleCanvas () {
         let said = ''
         if (holeKey === 'switch') {
           switchHole()
-          said = useParticleStore.getState().blackHoleFollowing ? 'The black hole follows the pointer' : 'The black hole is anchored'
+          said = `The ${fullNameNow()} ${useParticleStore.getState().blackHoleFollowing ? 'follows the pointer' : 'is anchored'}`
         } else if (holeKey === 'centre') {
           centreHole()
-          said = 'The black hole is anchored in the middle'
+          said = `The ${fullNameNow()} is anchored in the middle`
         } else if (holeKey === 'faster' || holeKey === 'slower') {
           changeBaseSpeed((holeKey === 'faster' ? 1 : -1) * SPEED_KEY_PIXELS)
           markUsed('scroll')
@@ -2542,10 +2563,10 @@ function ParticleCanvas () {
         } else if (holeKey === 'larger' || holeKey === 'smaller') {
           sizeHole(useParticleStore.getState().blackHoleSize + (holeKey === 'larger' ? 1 : -1) * (event.shiftKey ? FINE_SIZE_KEY : SIZE_KEY))
           markUsed('size')
-          said = `Black hole size ${SIMULATION_SETTING_SPECS.blackHoleSize.format(useParticleStore.getState().blackHoleSize)}`
+          said = `${capital(fullNameNow())} size ${SIMULATION_SETTING_SPECS.blackHoleSize.format(useParticleStore.getState().blackHoleSize)}`
         } else {
           const step = Math.min(scene.width, scene.height) * (event.shiftKey ? FINE_HOLE_KEY_SHARE : HOLE_KEY_SHARE)
-          scene.seeHole(holeSeen)
+          seeHole(holeSeen)
           if (holeSeen.radius <= 0) return
           const [stepX, stepY] = HOLE_KEY_STEPS[holeKey]
           headHole(holeSeen.x + stepX * step, holeSeen.y + stepY * step)
@@ -2555,7 +2576,7 @@ function ParticleCanvas () {
           if (scene.width > 0 && scene.height > 0) state.anchorBlackHoleAt(pointer.x / scene.width, pointer.y / scene.height)
           if (wasFollowing) tellSwitched()
           markUsed('drag')
-          said = `Black hole moved to ${Math.round(100 * pointer.x / Math.max(scene.width, 1))}% across, ${Math.round(100 * pointer.y / Math.max(scene.height, 1))}% down`
+          said = `${capital(fullNameNow())} moved to ${Math.round(100 * pointer.x / Math.max(scene.width, 1))}% across, ${Math.round(100 * pointer.y / Math.max(scene.height, 1))}% down`
         }
         if (status) status.textContent = said
         return
@@ -2887,7 +2908,7 @@ function ParticleCanvas () {
         aria-keyshortcuts={CAMERA_KEY_SHORTCUTS}
         tabIndex={covered ? -1 : 0}
       />
-      <p id={keysHelpId} className="sr-only">{CAMERA_KEYS_HELP}</p>
+      <KeysHelp id={keysHelpId} />
       <p ref={statusRef} role="status" className="sr-only" />
       <SceneLoading count={unsupported !== null ? null : building} />
       {unsupported !== null && (

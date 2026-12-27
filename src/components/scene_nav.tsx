@@ -14,6 +14,7 @@ import { uprightAt } from '../lib/camera_hand'
 import { cameraAtHome } from '../lib/camera_keys'
 import { cameraPose, POSE_SLOTS } from '../lib/camera_pose'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
+import { capital, circledOf, placedOf, steadOf, whyNoHole } from '../lib/stead_words'
 import { DEGREE } from '../lib/units'
 
 // The view's controls over the scene: what a drag, the wheel and the keys do to the camera, for a single pointer, a
@@ -353,6 +354,11 @@ function SceneNav () {
   // While the camera goes down into the hole, descent_panel.tsx takes its place
   const descending = useParticleStore(isDescending)
   const enterable = useParticleStore(hasHole)
+  // What the buttons name (stead_words.ts)
+  const stead = useParticleStore(steadOf)
+  const name = useParticleStore(placedOf)
+  const why = useParticleStore(whyNoHole)
+  const round = useParticleStore(state => circledOf(state) && ` round the ${circledOf(state)}`)
   const shown = openingOver && !filmInScene && !hidden && !descending
   useBesideCards(ref, shown)
   if (!shown) return null
@@ -361,7 +367,7 @@ function SceneNav () {
     <div
       ref={ref}
       role="toolbar"
-      aria-label="The camera and the hole"
+      aria-label={`The camera and the ${name}`}
       aria-orientation="vertical"
       data-scene-nav=""
       data-more={more ? '' : undefined}
@@ -377,10 +383,10 @@ function SceneNav () {
         <Step area="up" label="Turn up" title={`Turn the camera ${TURN_STEP}° up, to see more from above (↑)`} keys="ArrowUp" yaw={0} pitch={TURN_STEP}>
           <ChevronUp aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
         </Step>
-        <Step area="left" label="Turn left" title={`Turn the camera ${TURN_STEP}° left round the hole (←)`} keys="ArrowLeft" yaw={-TURN_STEP} pitch={0}>
+        <Step area="left" label="Turn left" title={`Turn the camera ${TURN_STEP}° left${round} (←)`} keys="ArrowLeft" yaw={-TURN_STEP} pitch={0}>
           <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
         </Step>
-        <Step area="right" label="Turn right" title={`Turn the camera ${TURN_STEP}° right round the hole (→)`} keys="ArrowRight" yaw={TURN_STEP} pitch={0}>
+        <Step area="right" label="Turn right" title={`Turn the camera ${TURN_STEP}° right${round} (→)`} keys="ArrowRight" yaw={TURN_STEP} pitch={0}>
           <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
         </Step>
         <Step area="down" label="Turn down" title={`Turn the camera ${TURN_STEP}° down, to see more from below (↓)`} keys="ArrowDown" yaw={0} pitch={-TURN_STEP}>
@@ -390,8 +396,8 @@ function SceneNav () {
       <div className="nav-strip border border-rule-strong bg-carbon/85">
         <div className="nav-group">
           <NavButton
-            label="Hole follows the pointer"
-            title={following ? 'The hole follows the pointer. Press to anchor it where it is (Enter)' : 'The hole is anchored. Press to let it follow the pointer (Enter)'}
+            label={`${capital(name)} follows the pointer`}
+            title={following ? `The ${name} follows the pointer. Press to anchor it where it is (Enter)` : `The ${name} is anchored. Press to let it follow the pointer (Enter)`}
             keys="Enter"
             pressed={following}
             onPress={() => sceneHand.switchHole?.()}
@@ -412,9 +418,10 @@ function SceneNav () {
         </div>
         <div className="nav-group">
           <NavButton
-            label="Frame the hole"
-            title="Frame the hole: bring it to the middle at a size that shows what is round it (F)"
+            label={`Frame the ${name}`}
+            title={stead ? `Frame the ${name}: bring it to the middle at a size that shows what is round it (F)` : `No hole to frame: ${why}`}
             keys="F"
+            disabled={!stead}
             onPress={() => {
               markUsed('frame')
               sceneHand.frameHole?.()
@@ -444,7 +451,7 @@ function SceneNav () {
         <div className="nav-group">
           <NavButton
             label="Go down into the hole"
-            title={enterable ? 'Go down into the hole and see the sky from there (G)' : 'No black hole to go down to: raise Black Hole Size'}
+            title={enterable ? 'Go down into the hole and see the sky from there (G)' : `No black hole to go down to: ${why}`}
             keys="G"
             disabled={!enterable}
             onPress={enterDescent}
@@ -457,7 +464,7 @@ function SceneNav () {
           data-roving=""
           aria-expanded={more}
           aria-label={more ? 'Fewer controls of the camera' : 'More controls of the camera'}
-          title={more ? 'Fold the steps, the zoom and the views away' : 'The steps of a turn, the zoom, framing the hole and the views before'}
+          title={more ? 'Fold the steps, the zoom and the views away' : `The steps of a turn, the zoom, framing the ${name} and the views before`}
           onClick={() => setMore(!more)}
           className="nav-more h-11 w-full items-center justify-center border-t border-rule-strong text-ink-2"
         >

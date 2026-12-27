@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react'
 import { markUsed, sceneHand, sceneSeen, useScenePointerStore } from '../store/scene_pointer_store'
 import { useWorkspace } from '../store/workspace_store'
 import type { HandlesSeen } from '../lib/hole_handles'
+import { placedOf } from '../lib/stead_words'
+import { useParticleStore } from '../store/particle_store'
 
 // What the pointer is on, drawn over the scene in one layer that takes no pointer but the arrow's. The canvas tells
 // where it drew each once a frame (sceneSeen), written straight to the SVG's own lengths and transforms: no React, no
@@ -55,6 +57,7 @@ function SceneMarks () {
     const circles = [...ring.querySelectorAll('circle')]
     const secondCircles = [...second.querySelectorAll('circle')]
     const axisGroup = handles.querySelector<SVGGElement>('[data-handle="axis"]')
+    const depthGroup = handles.querySelector<SVGGElement>('[data-handle="depth"]')
     const axisLines = [...handles.querySelectorAll<SVGLineElement>('[data-handle="axis"] line')]
     const axisKnobs = [...handles.querySelectorAll<SVGCircleElement>('[data-handle="axis"] circle')]
     const rails = [...handles.querySelectorAll<SVGLineElement>('[data-rail]')]
@@ -156,6 +159,7 @@ function SceneMarks () {
     let handlesShown = false
     let handlesLaid = false
     let axisFar = false
+    let railShown = true
     // Last written: the hole's middle, the axis's tip; the rail's near end, its far end, the knob. A frame that moves
     // none writes nothing; the array takes its numbers unboxed
     const axisAt = new Float64Array(4)
@@ -167,6 +171,10 @@ function SceneMarks () {
       handles.style.display = shown ? '' : 'none'
     }
     const seeHandles = (seen: HandlesSeen) => {
+      if (seen.rail > 0 !== railShown) {
+        railShown = seen.rail > 0
+        if (depthGroup) depthGroup.style.display = railShown ? '' : 'none'
+      }
       if (seen.x !== axisAt[0] || seen.y !== axisAt[1] || seen.tipX !== axisAt[2] || seen.tipY !== axisAt[3]) {
         axisAt[0] = seen.x
         axisAt[1] = seen.y
@@ -306,6 +314,7 @@ function SceneMarks () {
     }
   }, [])
 
+  const name = useParticleStore(placedOf)
   const frame = () => {
     markUsed('frame')
     sceneHand.frameHole?.()
@@ -352,7 +361,7 @@ function SceneMarks () {
         role="button"
         tabIndex={-1}
         data-hole-arrow=""
-        aria-label="Frame the hole, now off the screen"
+        aria-label={`Frame the ${name}, now off the screen`}
         aria-keyshortcuts="F"
         transform="translate(0 0)"
         onClick={frame}
@@ -364,7 +373,7 @@ function SceneMarks () {
         className="scene-arrow pointer-events-auto"
         style={{ display: 'none' }}
       >
-        <title>The hole is off the screen: press to frame it (F)</title>
+        <title>{`The ${name} is off the screen: press to frame it (F)`}</title>
         <rect className="scene-arrow-focus" />
         <rect className="scene-arrow-box" />
         <g ref={headRef} transform="rotate(0)">

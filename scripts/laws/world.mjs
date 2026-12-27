@@ -326,6 +326,56 @@ export default function world ({ law }, m) {
     t.near('and the Spin Axis it had', laid.spinAxis, 33, 1e-9)
   })
 
+  // A planet in the hole's stead has an axis of its own, which the same handle lays (axisKeys of hole_handles.ts): the
+  // map's north, which turnPlanet hands the composite as the third row of its turn from the camera's right, up and toward
+  law('The axis a handle shows on a planet is its map\'s north, and a drag of the tip lays Facing Latitude and Roll back from where it is seen; its depth\'s rail stands only beside particles', t => {
+    const { axisLaid } = m.camera_pose
+    const { axisKeys, createHandles, handleAt, layHandles, leanBy } = m.hole_handles
+    const seen = { x: 0, y: 0, toward: 0 }
+    const laid = { spinTilt: 0, spinAxis: 0 }
+    const hole = { x: 500, y: 400, radius: 100 }
+    let far = 0
+    for (const [where, camera] of [['the camera at rest', AT_REST], ['Orbit Angle 40, Elevation 20', { cameraYaw: 40, cameraPitch: 20 }], ['Orbit Angle -130, Elevation -60, Roll 25', { cameraYaw: -130, cameraPitch: -60, cameraRoll: 25 }]]) {
+      for (const [latitude, roll] of [[15, 0], [-35, 60], [80, -120]]) {
+        const { scene, input } = sceneOf(m, { fieldEnabled: false, cameraFloat: 0, cameraBank: 0, planet: 1, planetSpin: 7, planetLatitude: latitude, planetRoll: roll, spinTilt: 33, spinAxis: 44, ...camera })
+        for (let frame = 0; frame < 2; frame++) scene.advance(1 / REFERENCE_FPS, input)
+        const { planetTurn, holeTurn } = scene.frame.composite
+        const handles = createHandles()
+        layHandles(handles, hole, 1000, 800, holeTurn, input.settings, seen)
+        const what = `${where}, Facing Latitude ${latitude}, Roll ${roll}`
+        if (handles.far) far++
+        t.near(`${what}: its tip across, of its whole length`, (handles.tipX - hole.x) / handles.arm, planetTurn[6], 1e-5)
+        t.near(`${what}: and up`, (hole.y - handles.tipY) / handles.arm, planetTurn[7], 1e-5)
+        t.is(`${what}: on the far side as the map's north is`, handles.far, planetTurn[8] < 0)
+        const { lean, way } = axisKeys(input.settings)
+        axisLaid(laid, seen.x, seen.y, !handles.far, holeTurn, roll)
+        t.near(`${what}: laid from where it is seen, ${lean}`, leanBy(lean, laid.spinTilt), latitude, 1e-3)
+        t.near(`${what}: and ${way}`, laid.spinAxis, roll, 1e-3)
+        t.is(`${what}: no rail with no particles`, [handles.rail, handleAt(handles, handles.knobX, handles.knobY, 10)].join(), '0,')
+        layHandles(handles, hole, 1000, 800, holeTurn, { ...input.settings, fieldEnabled: true }, seen)
+        t.is(`${what}: its knob beside them`, handleAt(handles, handles.knobX, handles.knobY, 10), 'depth')
+      }
+    }
+    t.above('the cases whose north is the end away from the camera', far, 0)
+  })
+
+  // Every line over the scene takes its name for what stands there from stead_words.ts
+  law('The interface names what the scene draws at the hole\'s place, and why no hole is there', t => {
+    const { circledOf, fullNameOf, nameOf, steadOf, turnWords, whyNoHole } = m.stead_words
+    const empty = { blackHoleSize: 0, planet: 0, neutronStar: 0, earth: 0, earthPlace: 0, sun: 0 }
+    const hole = { ...empty, blackHoleSize: 8 }
+    for (const [what, state, words] of [
+      ['a hole', hole, 'hole|hole|black hole|circle the hole|'],
+      ['a planet in its stead', { ...hole, planet: 1 }, 'planet|planet|planet|circle the planet|a planet is in its place'],
+      ['a neutron star', { ...hole, neutronStar: 1 }, 'star|star|neutron star|circle the star|a neutron star is in its place'],
+      ['the whole Earth', { ...empty, earth: 1 }, '|Earth|Earth|circle the Earth|the Earth is in its place'],
+      ['a place of the Earth, over a hole\'s size', { ...hole, earth: 1, earthPlace: 2 }, '|Earth|Earth|look round|the Earth is in its place'],
+      ['a near star', { ...empty, sun: 1 }, '|star|star|circle the star|raise Black Hole Size'],
+      ['nothing', empty, '||scene|turn the view|raise Black Hole Size']
+    ]) t.is(what, [steadOf(state), nameOf(state), fullNameOf(state), turnWords(state), whyNoHole(state)].join('|'), words)
+    t.is('over a place nothing is circled', circledOf({ ...empty, earth: 1, earthPlace: 1 }), '')
+  })
+
   // A hand carries the second hole by the two settings that place it (carrySecond of particle_canvas.tsx): the pair
   // turns in its own plane about its centre, where the hole's place puts it, so the point under the pointer is where
   // the pointer's ray meets that plane, and the knobs move the pair by what they are moved (stepPair)

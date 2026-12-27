@@ -2,6 +2,7 @@
 // (deck/controls_list.tsx): by what is done, each once, with every way to do it beside it, and which of them a press on
 // the row does. The film player has a list of its own (film_player.tsx)
 import type { InteractionsUsed } from '../store/scene_pointer_store'
+import { capital, type Stead } from './stead_words'
 
 // What one press does whole, with no hand on the scene: the card calls what the key calls (controls_list.tsx)
 export type Press = 'front' | 'side' | 'top' | 'back' | 'left' | 'below' | 'reset' | 'previous' | 'next' | 'descent' | 'switch' | 'frame' | 'centre' |
@@ -34,6 +35,7 @@ export interface ControlRow {
 
 export interface ControlGroup {
   group: string
+  id?: typeof STEAD_GROUP
   // What the group waits for, beside its name
   note?: string
   rows: readonly ControlRow[]
@@ -49,14 +51,24 @@ export interface ControlState {
   keys: boolean
   // Under 768 px, where some buttons stand behind another
   narrow: boolean
+  // What stands at the hole's place, as the hand takes it and by its name, and what a turn of the camera does there
+  // (stead_words.ts)
+  stead: Stead
+  name: string
+  turn: string
+  // The particles fly, which the hole has its Depth among
+  field: boolean
 }
+
+// The group of what stands at the hole's place goes by its name, so the card tells it by this
+export const STEAD_GROUP = 'stead'
 
 const ARROWS = ['←', '↑', '↓', '→'] as const
 
-const VIEW = ({ trackpad, mouseLook, narrow }: ControlState): ControlGroup => ({
+const VIEW = ({ trackpad, mouseLook, narrow, turn }: ControlState): ControlGroup => ({
   group: 'The view',
   rows: [
-    { does: 'Circle the hole', mouse: ['(drag)'], keys: ARROWS, touch: ['(swipe)'], act: 'orbit' },
+    { does: capital(turn), mouse: ['(drag)'], keys: ARROWS, touch: ['(swipe)'], act: 'orbit' },
     ...(mouseLook ? [{ does: 'Look with the mouse, till Esc', mouse: ['(click)'] }] : []),
     { does: 'Zoom', mouse: [trackpad ? '(pinch)' : '(wheel)'], keys: ['+', '−'], touch: ['(pinch)'], act: 'zoom' },
     { does: 'Zoom in on a point', mouse: ['(double-click)'], touch: ['(double-tap)'], act: 'point' },
@@ -91,21 +103,27 @@ const VIEW = ({ trackpad, mouseLook, narrow }: ControlState): ControlGroup => ({
   ]
 })
 
-const HOLE = ({ following }: ControlState): ControlGroup => ({
-  group: 'The hole',
-  note: following ? 'anchor it to drag it' : undefined,
+// What a hand does on it, where it can be taken: the Earth and a cluster cannot
+const ON_STEAD = (stead: Stead, name: string, field: boolean): readonly ControlRow[] => [
+  { does: 'Move it', mouse: ['(drag)'], keys: ['W', 'A', 'S', 'D'], touch: ['(drag)'], act: 'drag' },
+  { does: '… along one line', said: `Move the ${name} along one line`, mouse: ['Shift', '(drag)'], act: 'dragLine' },
+  { does: '… with no snap to the middle', said: `Move the ${name} with no snap to the middle`, mouse: ['Alt', '(drag)'], act: 'dragFree' },
+  { does: 'Size it', mouse: ['(drag its edge)'], keys: ['[', ']'], act: 'size' },
+  { does: '… from anywhere on it', said: `Size the ${name} from anywhere on it`, mouse: ['Alt', '(wheel)'], act: 'sizeWheel' },
+  { does: stead === 'planet' ? 'Lean its axis' : 'Aim its spin', mouse: ['(drag the axis tip)'], touch: ['(tap it, drag the tip)'], act: 'handle' },
+  ...(field ? [{ does: 'Set its Depth', mouse: ['(drag the knob)'], touch: ['(tap it, drag the knob)'], act: 'depth' } as const] : []),
+  { does: 'Place the second hole', mouse: ['(drag it)'], touch: ['(drag it)'], act: 'second' }
+]
+
+const HOLE = ({ following, stead, name, field }: ControlState): ControlGroup => ({
+  group: `The ${name}`,
+  id: STEAD_GROUP,
+  note: stead && following ? 'anchor it to drag it' : undefined,
   rows: [
     { does: following ? 'Anchor it' : 'Let it follow the pointer', mouse: ['(click)'], keys: ['Enter'], act: 'click', press: 'switch' },
     { does: 'Frame it', mouse: ['(double-click)'], keys: ['F'], touch: ['(double-tap)'], act: 'frame', press: 'frame' },
-    { does: 'Move it', mouse: ['(drag)'], keys: ['W', 'A', 'S', 'D'], touch: ['(drag)'], act: 'drag' },
-    { does: '… along one line', said: 'Move the hole along one line', mouse: ['Shift', '(drag)'], act: 'dragLine' },
-    { does: '… with no snap to the middle', said: 'Move the hole with no snap to the middle', mouse: ['Alt', '(drag)'], act: 'dragFree' },
-    { does: 'Size it', mouse: ['(drag its edge)'], keys: ['[', ']'], act: 'size' },
-    { does: '… from anywhere on it', said: 'Size the hole from anywhere on it', mouse: ['Alt', '(wheel)'], act: 'sizeWheel' },
-    { does: 'Move it to the middle', keys: ['C'], act: 'centre', press: 'centre' },
-    { does: 'Aim its spin', mouse: ['(drag the axis tip)'], touch: ['(tap it, drag the tip)'], act: 'handle' },
-    { does: 'Set its Depth', mouse: ['(drag the knob)'], touch: ['(tap it, drag the knob)'], act: 'depth' },
-    { does: 'Place the second hole', mouse: ['(drag it)'], touch: ['(drag it)'], act: 'second' }
+    ...(stead ? ON_STEAD(stead, name, field) : []),
+    { does: 'Move it to the middle', keys: ['C'], act: 'centre', press: 'centre' }
   ]
 })
 
