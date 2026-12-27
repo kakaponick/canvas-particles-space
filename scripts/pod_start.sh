@@ -29,7 +29,7 @@ get_ready () {
   curl -sSfLo electron.zip "https://github.com/electron/electron/releases/download/v$ELECTRON/electron-v$ELECTRON-linux-x64.zip" & ELECTRON_COMES=$!
   apt-get update -qq || fail "the system's lists"
   wait $CHROME || fail chrome
-  apt-get install -y -qq ./chrome.deb openssh-server git xz-utils procps libvulkan1 vulkan-tools libegl1 libgl1 libglx0 libxext6 libx11-6 || fail packages
+  apt-get install -y -qq ./chrome.deb openssh-server git xz-utils procps strace libvulkan1 vulkan-tools libegl1 libgl1 libglx0 libxext6 libx11-6 || fail packages
   /usr/sbin/sshd -o PasswordAuthentication=no -o PermitRootLogin=prohibit-password || fail sshd
   stage node
   wait $NODE_COMES && tar -xJf node.tar.xz -C /usr/local --strip-components=1 && rm node.tar.xz || fail node

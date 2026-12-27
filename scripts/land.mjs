@@ -12,13 +12,13 @@
 // (turn.mjs); a ticket whose process is gone is skipped, and the checks it had started are stopped. Its turn
 // come, it rebases the branch on master (a conflict gives the ticket back and names the files), works out
 // what the change owes by the table of "Checking a change", a long check only where the code it reads is not
-// master's (land_owes.mjs), and runs each check
-// once on a rented pod, in three lanes side by side: the processor's (lint and the build, then the landing's own cases),
-// the laws' and the card's (`lab.mjs shaders`, `mirrors`, `disc`, `system`, which take turns at the pod's card).
+// master's (land_owes.mjs), and runs each check once: lint first and on this machine (lint.mjs, some seconds), so a slip
+// is told before a pod is raised, then the others on a rented pod, in three lanes side by side: the processor's (the
+// build, then the landing's own cases), the laws' and the card's (`lab.mjs shaders`, `mirrors`, `disc`, `system`, which take turns at the pod's card).
 //
-// Nothing of a landing is computed on this machine (the operator, 26.12.2026), but an interface task's (CLAUDE.md, "An
+// Nothing else of a landing is computed on this machine (the operator, 26.12.2026), but an interface task's (CLAUDE.md, "An
 // interface task is this machine's"): `SPACE_HERE=operator node scripts/land.mjs` runs each check here and raises
-// nothing. The pod is the one named `landing`, else
+// nothing. A landing that owes lint alone needs no pod either. The pod is the one named `landing`, else
 // the shared pods in their queue (pod_queue.mjs). A pod ends minutes after its last command, so a landing raises
 // `landing` again, in what is left of the operator's yes to it (pod.mjs up --again), and it stands no longer than
 // landings need it. It is sent this worktree's tree, which stands at the rebased commit from before the checks to the
@@ -47,7 +47,7 @@
 // Each landing writes a line to landings.jsonl of the logs' folder (turn.mjs, LOGS), outside the repository:
 // its branch, when it was asked, taken and ended, landed or refused and why, and each check's seconds. A
 // landing whose process died is written by the waiter that skips it. SPACE_TURN_DIR gives a test its own
-// queue and logs; SPACE_LAND_CHECKS a JSON file of the checks a test runs instead ({ processor, card } as
+// queue and logs; SPACE_LAND_CHECKS a JSON file of the checks a test runs instead ({ first, processor, laws, card } as
 // stages of { name, argv, own?, limit?, queueLimit? }).
 import fs from 'node:fs'
 import os from 'node:os'
@@ -486,19 +486,21 @@ const byPod = says => output => `${says(output)}${onPod(output) ? `, on the pod 
 // other check's output holds (`own`, an expression read line by line): without it the check was judged by nobody, whatever
 // the code it ended with
 const CHECKS = {
-  'pnpm lint': { own: '^doc rot: nothing gained over the base', argv: () => there('pnpm', 'lint'), says: byPod(() => 'clean, the audit in it') },
+  'pnpm lint': { own: '^lint: clean', here: true, argv: () => here(['node', 'scripts/lint.mjs']), says: () => 'clean, the types and the audit in it' },
   'land_cases.mjs': { own: '^VERDICT every kind of change owes its own checks', argv: script('scripts/land_cases.mjs'), says: byPod(verdict) },
   'laws_cases.mjs': { own: '^VERDICT every kind of edit runs the laws', argv: script('scripts/laws_cases.mjs'), says: byPod(verdict) },
   'pnpm build': { own: 'built in (?:\\d+m )?[\\d.]+ ?m?s', argv: () => there('pnpm', 'build'), says: byPod(() => 'clean') },
-  'pnpm test': { own: '^\\d+ laws? holds?\\b', argv: script('scripts/laws.mjs'), says: byPod(output => lastLine(output, line => /\blaws? holds?\b/.test(line)) ?? 'ended') },
+  'pnpm test': { own: '^\\d+ laws? holds?\\b', argv: script('scripts/laws.mjs', '--waits-kept'), says: byPod(output => lastLine(output, line => /\blaws? holds?\b/.test(line)) ?? 'ended') },
   'lab.mjs shaders': { own: '^VERDICT every program builds', argv: words => there('node', 'scripts/lab.mjs', 'shaders', ...words), says: byPod(verdict) },
   'lab.mjs mirrors': { own: '^VERDICT the mirrors hold', argv: words => there('node', 'scripts/lab.mjs', 'mirrors', ...words), says: byPod(verdict) },
   'lab.mjs disc': { own: '^VERDICT the traced disc.s map holds', argv: script('scripts/lab.mjs', 'disc'), says: byPod(verdict) },
   'lab.mjs system': { own: '^VERDICT the step moves matter among the bodies', argv: script('scripts/lab.mjs', 'system'), says: byPod(verdict) }
 }
-// The lanes, each stages of checks run together, side by side
+// The lanes, each stages of checks run together, side by side; `first` ends before the others begin, and so before a pod
+// is sought. A check marked `here` runs on this machine whatever the landing
 const LANES = {
-  processor: [['pnpm lint', 'pnpm build'], ['land_cases.mjs', 'laws_cases.mjs']],
+  first: [['pnpm lint']],
+  processor: [['pnpm build'], ['land_cases.mjs', 'laws_cases.mjs']],
   laws: [['pnpm test']],
   card: [['lab.mjs shaders', 'lab.mjs mirrors', 'lab.mjs disc', 'lab.mjs system']]
 }
@@ -616,16 +618,16 @@ function runCheck ({ name, argv, says, limit, queueLimit = QUEUE_LIMIT }, folder
   })
 }
 
-// Runs the owed checks of both lanes; ends at the first that fails or when `halt` says why to stop
+// Runs the owed checks, lane by lane; ends at the first that fails or when `halt` says why to stop
 async function runChecks ({ run: owes, moved }, folder, ticket, halt) {
   const given = testChecks()
   const lanes = given
-    ? { processor: given.processor ?? [], laws: given.laws ?? [], card: given.card ?? [] }
+    ? { first: given.first ?? [], processor: given.processor ?? [], laws: given.laws ?? [], card: given.card ?? [] }
     : Object.fromEntries(Object.entries(LANES).map(([lane, stages]) => [lane, stages.map(stage => stage.filter(name => owes.has(name)).map(name => ({ name, words: moved.get(name), ...CHECKS[name] }))).filter(stage => stage.length > 0)]))
   // Each check's limit, from the log as it stands when the checks start
   const records = readLog(LANDINGS)
   for (const check of Object.values(lanes).flat(2)) {
-    const limit = check.limit ? { seconds: check.limit, why: 'given' } : limitOf(check.name, records, HERE)
+    const limit = check.limit ? { seconds: check.limit, why: 'given' } : limitOf(check.name, records, HERE || check.here)
     check.limit = limit.seconds
     console.log(`  ${check.name}: ${limit.seconds} s of its own work at most (${limit.why}), ${check.queueLimit ?? QUEUE_LIMIT} s of one wait for the machine's turn`)
   }
@@ -671,7 +673,9 @@ async function runChecks ({ run: owes, moved }, folder, ticket, halt) {
     }
   }
   try {
-    await Promise.all(Object.values(lanes).map(lane))
+    const { first, ...others } = lanes
+    await lane(first)
+    await Promise.all(Object.values(others).map(lane))
   } finally {
     clearInterval(watch)
     // A check stopped here goes on at its pod, its place taken, until it is stopped there
@@ -719,7 +723,9 @@ async function land ({ drop }) {
   if (tryGit(['merge-base', '--is-ancestor', 'HEAD', 'master']).status === 0) throw new Error(`${branch} holds nothing master does not`)
   deleteStrays(root)
   judge()
-  if (!HERE && !testChecks() && shared().length === 0 && !podsUp().some(pod => pod.name === 'landing') && !leftOf('landing') && !leftOf('shared')) throw new Error('no pod `landing` or `shared` is up and neither can be raised by a yes that holds, and every check of a landing runs on one: ask the operator for `landing` (the pod-swarm skill, steps 2 and 3)')
+  const files = changedFiles(git(['merge-base', 'HEAD', 'master']), 'HEAD')
+  const lintAlone = files.every(isDoc) && unbuilt(files)
+  if (!HERE && !lintAlone && !testChecks() && shared().length === 0 && !podsUp().some(pod => pod.name === 'landing') && !leftOf('landing') && !leftOf('shared')) throw new Error('no pod `landing` or `shared` is up and neither can be raised by a yes that holds, and every check of a landing but lint runs on one: ask the operator for `landing` (the pod-swarm skill, steps 2 and 3)')
 
   const record = { branch, checkout: root, pid: process.pid, asked: at(Date.now()) }
   const ticket = takeTicket(record)
@@ -732,6 +738,8 @@ async function land ({ drop }) {
   }
   process.on('SIGINT', stopped)
   process.on('SIGTERM', stopped)
+  // The pod the laws last ran on, and how long before now they began
+  let lawsOn = null
   try {
     await waitForTurn(ticket)
     record.taken = at(Date.now())
@@ -763,7 +771,9 @@ async function land ({ drop }) {
       landing = null
       const halt = () => (git(['rev-parse', 'master']) !== onto ? 'master moved by hand under the landing' : null)
       const { results, failed, halted } = await runChecks(owes, folder, ticket, halt)
-      for (const result of results) checks[result.name] = { seconds: Math.round(result.seconds), work: Math.round(result.work), ok: result.ok, round, ...(HERE ? { here: true } : {}), ...(result.hung ? { hung: result.hung } : {}) }
+      const laws = results.find(result => result.name === 'pnpm test' && result.ok && onPod(result.output))
+      if (laws) lawsOn = { pod: onPod(laws.output), since: Math.round(Date.now() / 1000 - laws.seconds) }
+      for (const result of results) checks[result.name] = { seconds: Math.round(result.seconds), work: Math.round(result.work), ok: result.ok, round, ...(HERE || CHECKS[result.name]?.here ? { here: true } : {}), ...(result.hung ? { hung: result.hung } : {}) }
       record.checks = checks
       record.rounds = round
       if (failed) {
@@ -815,6 +825,8 @@ async function land ({ drop }) {
   } finally {
     ticket.drop()
   }
+  // The laws' runs master now stands on come home, for the next new pod: the pod they were made on ends in minutes
+  if (record.landed && lawsOn) spawnSync(process.execPath, [path.join(root, 'scripts', 'pod.mjs'), 'kept', lawsOn.pod, String(lawsOn.since)], { cwd: root, stdio: 'inherit', timeout: 5 * 60e3, windowsHide: true })
   if (drop && record.landed) dropTree(main)
 }
 
@@ -839,8 +851,8 @@ function who () {
 function limits () {
   const records = readLog(LANDINGS)
   console.log(`Each check's limit from ${records.length} landings of ${path.join(LOGS, LANDINGS)}; one wait for the machine's turn ${QUEUE_LIMIT} s at most`)
-  for (const name of Object.keys(CHECKS)) {
-    const { seconds: limit, why } = limitOf(name, records, HERE)
+  for (const [name, check] of Object.entries(CHECKS)) {
+    const { seconds: limit, why } = limitOf(name, records, HERE || check.here)
     console.log(`  ${name.padEnd(16)} ${String(limit).padStart(5)} s  ${why}`)
   }
 }

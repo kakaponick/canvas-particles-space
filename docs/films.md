@@ -116,8 +116,10 @@ given as paths are read by the server. The page draws through `window.space.film
 console of any page opened with `?agent`.
 
 - **It serves the `dist/` beside it**, on a pod the page built from the tree sent there. It keeps one browser
-  (headless Chrome, or Electron where it encodes outside the browser), driven over its DevTools socket; the client
-  speaks JSON-RPC lines on stdio.
+  (`studio.mjs`: headless Chrome, or Electron where it encodes outside the browser), driven over its DevTools socket; the
+  client speaks JSON-RPC lines on stdio.
+- **On a pod a still or a preview of `space.mjs` comes from a browser that stands between calls** (`warm_browser.mjs`), or as
+  it was drawn before; a render and every other client open their own.
 - **What only reads a film is answered from Node** (`mcp/film_reader.mjs`: guide, describe, check): the sources bundled
   as they stand, no browser, no turn. A film's script is somebody's program, so it runs in a process that may read its
   bundle and nothing else, and is killed when it does not end.
@@ -127,17 +129,15 @@ console of any page opened with `?agent`.
   the drawing; a new number is worked out of the same cells.
 - **A tool that draws takes the machine's turn** (`DRAWS`, `takeTurn` in `scripts/turn.mjs`): preview and
   render do. The server starts its browser and loads the page before
-  taking the turn (`getReady`); a measurement takes it `alone`.
-- **Every wait is told** when it begins and ends, as the call's progress to a client that follows it and on
-  stderr to one that does not (`space.mjs`); so is the newborn's past a film's field is carried through
+  taking the turn (`getReady`).
+- **Every wait is told** when it begins and ends, as the call's progress or on stderr (`space.mjs`); so is the newborn's past a film's field is carried through
   before its first frame (`film.progress()`: `past`, `pastSteps`, `pastWords`; docs/scene/birth.md, "The
-  field is born as the stream"), on stderr every `PAST_TOLD_EVERY_MS`, so a still that waits never looks hung.
+  field is born as the stream"), on stderr every `PAST_TOLD_EVERY_MS`.
 - **The shaders a browser compiled are kept for the next one** (`layShaders`, `keepShaders`): its profile's
   `GPUCache` is kept in the temporary folder (`space-film-shaders`; Electron and Chrome, each by Vulkan, which draws
   the previews, and by Direct3D 11, which draws the renders, `WAYS`, have a folder apiece) and
   laid into each new profile, and nothing else of a profile reaches the next browser. A browser is asked to
-  leave before it is killed, so it writes down what it compiled, and one that compiled a program the kept
-  folder lacks leaves its folder in the kept one's place. Kept programs draw byte for byte what new ones draw.
+  leave before it is killed, so it writes down what it compiled. Kept programs draw byte for byte what new ones draw.
 
 ## Narration
 

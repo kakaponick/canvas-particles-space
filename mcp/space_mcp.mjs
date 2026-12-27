@@ -10,11 +10,15 @@
 // A preview or a render waits its turn with the measurements of scripts/bench.mjs (scripts/turn.mjs), so a
 // film is never drawn while a build is being measured on this machine. The turn is held for the drawing
 // alone: the browser is started and the page loaded before it is taken, and the shaders a browser compiled
-// are kept for the next one (layShaders), so a call draws a second or two after it is made.
+// are kept for the next one (layShaders of studio.mjs), so a call draws a second or two after it is made.
 //
 //   node mcp/space_mcp.mjs          after `pnpm build`; .mcp.json starts it for Claude Code
 //   SPACE_DIST=path                 another build of the page
 //   CHROME_PATH=path                another Chrome, Chromium or Edge
+//   SPACE_WARM=1                    on a pod (POD_KEPT): a preview or a still is drawn by the browser that stands there
+//                                   (warm_browser.mjs), and one drawn before from the same film, pictures and page is
+//                                   given as it was; space.mjs sets it
+//   SPACE_FRESH=1                   such a one is drawn again
 //   SPACE_HERE=operator             draw on this machine's card, by the operator's yes for the run at hand: on Windows it
 //                                   refuses otherwise (mayDraw)
 //
@@ -23,39 +27,25 @@
 //   SPACE_ELECTRON=path             Electron's program
 //   SPACE_FFMPEG=path               ffmpeg
 //   SPACE_BROWSER_ENCODER=1         Chrome and its own encoder, as on a machine without them
-import http from 'node:http'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import vm from 'node:vm'
 import crypto from 'node:crypto'
 import readline from 'node:readline'
-import { spawn, spawnSync } from 'node:child_process'
 import { Buffer } from 'node:buffer'
-import { fileURLToPath } from 'node:url'
 import { getReady, takeTurn } from '../scripts/turn.mjs'
 import { describeText } from './describe_text.mjs'
 import { createReader } from './film_reader.mjs'
+import { DIST, ROOT, openStudio } from './studio.mjs'
+import { keyOf, standing } from './warm_browser.mjs'
 
 const SERVER = { name: 'space-film', version: '1.0.0' }
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const DIST = path.resolve(process.env.SPACE_DIST ?? path.join(ROOT, 'dist'))
-const MIME = {
-  '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json',
-  '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
-  '.gif': 'image/gif', '.avif': 'image/avif', '.ico': 'image/x-icon',
-  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.flac': 'audio/flac'
-}
-const PAGE_READY_MS = 30_000
 const PROGRESS_EVERY_MS = 1000
 // How often the terminal of a client that follows no progress (space.mjs) is told the newborn's past a film's
 // field is carried through before its first frame, which can take minutes: the first time it is seen, then
 // this often
 const PAST_TOLD_EVERY_MS = 10_000
-// How long a browser asked to leave is given before it is killed
-const BROWSER_LEAVES_MS = 2000
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 // Sent to every session that has this server, on every turn: the how lives in the space-scene skill
 const INSTRUCTIONS = 'Makes 1-3600 s videos of a black-hole particle scene from a "film" (one JSON object or a short ' +
@@ -167,99 +157,6 @@ const TOOLS = [
   }
 ]
 
-// ---- The page: a static server for dist/ and one headless Chrome on it ----
-
-function findChrome () {
-  const fromEnv = process.env.CHROME_PATH
-  if (fromEnv) return fromEnv
-  const home = os.homedir()
-  const candidates = process.platform === 'win32'
-    ? [
-        'C:/Program Files/Google/Chrome/Application/chrome.exe',
-        'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
-        path.join(process.env.LOCALAPPDATA ?? path.join(home, 'AppData/Local'), 'Google/Chrome/Application/chrome.exe'),
-        'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-        'C:/Program Files/Microsoft/Edge/Application/msedge.exe'
-      ]
-    : process.platform === 'darwin'
-      ? [
-          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-          '/Applications/Chromium.app/Contents/MacOS/Chromium',
-          '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
-        ]
-      : (process.env.PATH ?? '').split(path.delimiter).flatMap(dir =>
-          ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge'].map(name => path.join(dir, name)))
-  const found = candidates.find(candidate => fs.existsSync(candidate))
-  if (!found) throw new Error('No Chrome, Chromium or Edge found. Set CHROME_PATH to the browser to use.')
-  return found
-}
-
-// A machine that encodes outside the browser: Electron as the page's browser (local_host.cjs), which lets
-// the page write frames into ffmpeg, and an ffmpeg that reaches the graphics card's H.264 encoder. Each is
-// named by its variable or stands in ~/.space-film (electron/, ffmpeg); ffmpeg may also be on the PATH.
-// Where the card gives no encoder (some pods' hosts), the processor's own takes the film on Linux: the browser there has none but its own on the
-// processor, a tenth as fast, whose first frames of every film are soft. Elsewhere the film is then Chrome's, as it is without Electron or ffmpeg
-function findLocalEncoder () {
-  if (process.env.SPACE_BROWSER_ENCODER === '1') return null
-  const home = path.join(os.homedir(), '.space-film')
-  const exe = process.platform === 'win32' ? '.exe' : ''
-  const electron = process.env.SPACE_ELECTRON ??
-    path.join(home, 'electron', process.platform === 'darwin' ? 'Electron.app/Contents/MacOS/Electron' : `electron${exe}`)
-  const ffmpeg = process.env.SPACE_FFMPEG ?? [home, ...(process.env.PATH ?? '').split(path.delimiter)]
-    .map(dir => path.join(dir, `ffmpeg${exe}`)).find(file => fs.existsSync(file))
-  if (!ffmpeg || !fs.existsSync(electron) || !fs.existsSync(ffmpeg)) return null
-  // One black frame through each: ffmpeg may be built without it, the machine may have no such card
-  const encoder = ['h264_nvenc', ...(process.platform === 'linux' ? ['libx264'] : [])].find(name => spawnSync(ffmpeg, [
-    '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=black:s=256x256:r=30', '-frames:v', '1',
-    '-c:v', name, '-f', 'null', '-'
-  ], { stdio: 'ignore', timeout: 15_000, windowsHide: true }).status === 0)
-  return encoder ? { electron, ffmpeg, encoder } : null
-}
-
-// ---- The shaders a browser compiled, kept for the next one ----
-// A browser on a new profile compiles the scene's shaders anew: 6.3 s of an 8 s call whose drawing takes
-// 0.8 s (RTX 3070, D3D11). What it compiled lies in its profile's GPUCache, so that folder is kept in the
-// temporary folder, one for each kind of browser, and laid into the profile of the next browser, which
-// then loads the page in half a second. The profile itself is still new for every browser: nothing else
-// of one reaches the next. A browser that compiled a program the kept folder lacks leaves another set of
-// files, and its folder takes the place of the kept one.
-const SHADERS = path.join(os.tmpdir(), 'space-film-shaders')
-
-// The names and sizes of a folder's files, by which a cache that gained a program is told from the one laid in
-function filesOf (folder) {
-  try {
-    return fs.readdirSync(folder).sort().map(name => `${name}:${fs.statSync(path.join(folder, name)).size}`).join(' ')
-  } catch {
-    return ''
-  }
-}
-
-function layShaders (kind, into) {
-  try {
-    fs.mkdirSync(path.dirname(into), { recursive: true })
-    fs.cpSync(path.join(SHADERS, kind), into, { recursive: true })
-  } catch {
-    // None kept yet, or the kept one is being replaced this moment: this browser compiles its own
-    fs.rmSync(into, { recursive: true, force: true })
-  }
-  return filesOf(into)
-}
-
-function keepShaders (kind, from, laid) {
-  const left = filesOf(from)
-  if (left === '' || left === laid) return
-  const kept = path.join(SHADERS, kind)
-  const fresh = `${kept}-${process.pid}`
-  try {
-    fs.cpSync(from, fresh, { recursive: true })
-    fs.rmSync(kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
-    fs.renameSync(fresh, kept)
-  } catch {
-    // Another server is keeping its own this moment: one of the two is enough
-    fs.rmSync(fresh, { recursive: true, force: true })
-  }
-}
-
 let studio = null
 
 // What a browser on Windows draws by (ANGLE's backends). A preview's browser takes Vulkan, whose driver builds every
@@ -285,203 +182,69 @@ const wayOf = (tool, args) => {
   }
 }
 
-async function openStudio (way) {
-  if (!fs.existsSync(path.join(DIST, 'index.html'))) {
-    throw new Error(`The page is not built: ${DIST} has no index.html. Run "pnpm build" in ${ROOT} first.`)
-  }
-  if (typeof WebSocket !== 'function') throw new Error('Node 22 or newer is needed (it has WebSocket built in).')
-
-  // Files that go in (audio) and come out (the mp4) pass through this server under one-off tokens
-  const uploads = new Map()
-  const downloads = new Map()
-  const server = http.createServer((request, response) => {
-    const url = new URL(request.url, 'http://localhost')
-    const [, area, kind, token] = url.pathname.split('/')
-    if (area === '__film' && kind === 'upload' && request.method === 'POST' && uploads.has(token)) {
-      // The page sends the file as it encodes it, a piece at a time with the place the piece belongs at
-      // ("at"); the last pieces go back to the start to fill in the index, so pieces are written in place
-      const target = uploads.get(token)
-      let position = Number(url.searchParams.get('at') ?? 0)
-      const refuse = error => {
-        target.error ??= error
-        if (!response.headersSent) response.writeHead(500).end(String(error))
-        request.destroy()
-      }
-      if (!Number.isSafeInteger(position) || position < 0) return refuse(new Error('at takes a place in the file'))
-      try {
-        target.file ??= fs.openSync(target.path, 'w+')
-      } catch (error) {
-        return refuse(error)
-      }
-      // Each piece is written without holding the server, whose one thread also answers the agent and times
-      // the progress; the request waits while a piece is written, so pieces stay in order and memory flat
-      let writing = Promise.resolve()
-      request.on('data', piece => {
-        const at = position
-        position += piece.length
-        request.pause()
-        writing = writing
-          .then(() => new Promise((resolve, reject) => fs.write(target.file, piece, 0, piece.length, at, error => error ? reject(error) : resolve())))
-          .then(() => request.resume(), refuse)
-      })
-      request.on('end', () => {
-        void writing.then(() => {
-          // A piece of this file that failed before, in this request or another, is answered too
-          if (target.error) {
-            if (!response.headersSent) response.writeHead(500).end(String(target.error))
-            return
-          }
-          target.written = true
-          response.writeHead(204).end()
-        })
-      })
-      return
-    }
-    if (area === '__film' && kind === 'file' && downloads.has(token)) {
-      const source = downloads.get(token)
-      response.writeHead(200, { 'content-type': MIME[path.extname(source).toLowerCase()] ?? 'application/octet-stream' })
-      fs.createReadStream(source).pipe(response)
-      return
-    }
-    let file = path.resolve(DIST, '.' + decodeURIComponent(url.pathname))
-    if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html')
-    response.writeHead(200, { 'content-type': MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream' })
-    fs.createReadStream(file).pipe(response)
-  })
-  await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve))
-  const origin = `http://127.0.0.1:${server.address().port}`
-
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'space-film-'))
-  const local = findLocalEncoder()
-  const flags = [
-    '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    // The film is drawn with the graphics card, and nothing may slow the page while no one looks at it
-    '--ignore-gpu-blocklist', '--enable-gpu', // Chrome on a pod has it already
-    ...(way === 'vulkan-canvas' ? local ? ['--enable-features=Vulkan'] : [] : way ? [`--use-angle=${way}`] : []),
-    '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
-    '--autoplay-policy=no-user-gesture-required'
-  ]
-  // Chrome keeps a profile's caches a folder further in than Electron does
-  const kind = `${local ? 'electron' : 'chrome'}${way === 'vulkan' || way === 'vulkan-canvas' ? `-${way}` : ''}`
-  const shaders = path.join(profile, ...(local ? [] : ['Default']), 'GPUCache')
-  const laid = layShaders(kind, shaders)
-  // Electron started from a program that is itself Electron run as Node would run as Node too
-  const { ELECTRON_RUN_AS_NODE: _asNode, ...env } = process.env
-  const chrome = local
-    ? spawn(local.electron, [path.join(ROOT, 'mcp', 'local_host.cjs'), ...flags], {
-        stdio: ['ignore', 'ignore', 'pipe'], env: { ...env, SPACE_FFMPEG: local.ffmpeg, SPACE_ENCODER: local.encoder }
-      })
-    : spawn(findChrome(), [
-        '--headless=new', ...flags, '--no-first-run', '--no-default-browser-check', '--window-size=1280,720', 'about:blank'
-      ], { stdio: ['ignore', 'ignore', 'pipe'] })
-
-  // The profile goes with the browser, all but the shaders it compiled. A browser that is asked to leave
-  // (`ask`) writes those down first; one that does not leave in time, or was never reached, is killed. The
-  // browser lets go of its files a moment after it is gone, so the removal retries, and all of it is done
-  // before this returns: the server exits right after closing, and a timer set here would never fire
-  const gone = new Promise(resolve => chrome.once('exit', resolve))
-  let closed = false
-  const close = async ask => {
-    if (closed) return
-    closed = true
-    studio = null
-    if (ask) await Promise.race([ask().then(() => gone, () => {}), sleep(BROWSER_LEAVES_MS)])
-    try { chrome.kill() } catch {}
-    await Promise.race([gone, sleep(BROWSER_LEAVES_MS)])
-    server.close()
-    keepShaders(kind, shaders, laid)
-    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 150 }) } catch {}
-  }
-
+const STANDS = Boolean(process.env.SPACE_WARM && process.env.POD_KEPT)
+const openStanding = async way => {
   try {
-    const socketUrl = await new Promise((resolve, reject) => {
-      let log = ''
-      chrome.stderr.on('data', chunk => {
-        log += chunk
-        const match = log.match(/DevTools listening on (ws:\/\/\S+)/)
-        if (match) resolve(match[1])
-      })
-      chrome.once('error', reject)
-      chrome.once('exit', code => reject(new Error(`The browser closed while starting (code ${code})`)))
-      setTimeout(() => reject(new Error('The browser did not start in 20 s')), 20_000).unref()
-    })
-    // Electron opens its window a moment after its socket
-    let target
-    for (const deadline = Date.now() + 20_000; !target; await new Promise(resolve => setTimeout(resolve, 100))) {
-      const targets = await (await fetch(`http://127.0.0.1:${new URL(socketUrl).port}/json`)).json()
-      target = targets.find(entry => entry.type === 'page')
-      if (!target && Date.now() > deadline) throw new Error('The browser opened no page in 20 s')
-    }
-    const socket = new WebSocket(target.webSocketDebuggerUrl)
-    await new Promise((resolve, reject) => {
-      socket.addEventListener('open', resolve, { once: true })
-      socket.addEventListener('error', () => reject(new Error('Could not reach the browser')), { once: true })
-    })
-
-    let nextId = 0
-    const pending = new Map()
-    socket.addEventListener('message', event => {
-      const message = JSON.parse(event.data)
-      const waiting = pending.get(message.id)
-      if (!waiting) return
-      pending.delete(message.id)
-      waiting.resolve(message)
-    })
-    const lost = () => {
-      for (const waiting of pending.values()) waiting.reject(new Error('The browser closed'))
-      pending.clear()
-      void close()
-    }
-    socket.addEventListener('close', lost)
-    chrome.once('exit', lost)
-
-    const send = (method, params = {}) => new Promise((resolve, reject) => {
-      const id = ++nextId
-      pending.set(id, { resolve, reject })
-      socket.send(JSON.stringify({ id, method, params }))
-    })
-    // Runs an expression in the page and returns its value; a thrown error arrives with its message
-    const evaluate = async (expression) => {
-      const reply = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
-      const failure = reply.result?.exceptionDetails
-      if (failure) {
-        const text = failure.exception?.description ?? failure.text ?? 'The page threw an error'
-        // The message may run over several lines (a film's problems come as a list); the stack below it goes
-        const lines = text.split('\n')
-        const stack = lines.findIndex(line => /^\s+at /.test(line))
-        throw new Error(lines.slice(0, stack < 0 ? lines.length : Math.max(stack, 1)).join('\n').replace(/^(Uncaught )?(\(in promise\) )?Error: /, ''))
-      }
-      if (reply.error) throw new Error(reply.error.message)
-      return reply.result?.result?.value
-    }
-
-    await send('Page.enable')
-    await send('Page.navigate', { url: `${origin}/?agent` })
-    const deadline = Date.now() + PAGE_READY_MS
-    while ((await evaluate('typeof window.space === "object" && typeof window.space.film === "object"').catch(() => false)) !== true) {
-      if (Date.now() > deadline) throw new Error('The page did not load window.space.film; rebuild it with "pnpm build".')
-      await new Promise(resolve => setTimeout(resolve, 150))
-    }
-    // The page's own scene is not watched by anyone: it rests, so the machine draws only films
-    await evaluate('window.space.pause()')
-
-    studio = { way, origin, uploads, downloads, evaluate, close: () => close(() => send('Browser.close')), local: local !== null }
-    return studio
+    return studio = await standing(way, { closed: () => { studio = null } })
   } catch (error) {
-    await close()
-    throw error
+    console.error(`${error.message}; this call opens a browser of its own`)
+    return open(way)
   }
 }
+const open = async way => studio = await openStudio(way, { closed: () => { studio = null } })
 
 // The browser with the page loaded in it. It is started while others draw, though not beside a measurement
 // (getReady in scripts/turn.mjs), and a wait for one is told to `say`
 async function getStudio (tool, say, args) {
   const way = wayOf(tool, args)
   if (studio && studio.way !== way) await studio.close()
-  return studio ?? getReady(() => openStudio(way), say)
+  return studio ?? getReady(() => STANDS && tool === 'space_preview' ? openStanding(way) : open(way), say)
 }
 const reader = createReader(ROOT)
 const inPage = (call, ...args) => `window.space.${call}(${args.map(arg => JSON.stringify(arg ?? null)).join(', ')})`
+
+// ---- Pictures drawn before, on a pod ----
+// One film, its pictures and one page draw the same bytes every time on one card (CLAUDE.md, "Deterministic"), so a chain
+// that is sent again finds the stills of its unchanged steps here.
+const PICTURES_KEPT = path.join(process.env.POD_KEPT ?? '', 'stills')
+const PICTURES_LIMIT = 3e9
+
+async function pictureKey (args) {
+  const film = reelOf(filmOf(args))
+  const files = []
+  await filmPictures({ ...FILMS_OF_NODE, serve: file => { files.push(file); return '' } }, film, args.input)
+  const sum = crypto.createHash('sha256').update(JSON.stringify([keyOf(wayOf('space_preview', args)), film, args])).update(fs.readFileSync(path.join(ROOT, 'mcp', 'space_mcp.mjs')))
+  for (const file of files) sum.update(file).update(crypto.createHash('sha256').update(fs.readFileSync(file)).digest())
+  return sum.digest('hex')
+}
+function keptPicture (key) {
+  const file = path.join(PICTURES_KEPT, `${key}.json`)
+  try {
+    const { at, answer } = JSON.parse(fs.readFileSync(file, 'utf8'))
+    fs.utimesSync(file, new Date(), new Date())
+    answer.content.push({ type: 'text', text: `Drawn at ${at} by the same page from the same film and pictures, and given as it was (SPACE_FRESH=1 draws it again).` })
+    return answer
+  } catch {
+    return null
+  }
+}
+function keepPicture (key, answer) {
+  try {
+    writePicture(key, answer)
+  } catch (error) {
+    // The picture is drawn: a full disk costs only its keeping
+    console.error(`the picture is not kept: ${error.message}`)
+  }
+}
+function writePicture (key, answer) {
+  fs.mkdirSync(PICTURES_KEPT, { recursive: true })
+  const file = path.join(PICTURES_KEPT, `${key}.json`)
+  fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify({ at: new Date().toISOString().slice(0, 16) + ' UTC', answer }))
+  fs.renameSync(`${file}.${process.pid}`, file)
+  const all = fs.readdirSync(PICTURES_KEPT).map(name => { const each = path.join(PICTURES_KEPT, name); return { each, stat: fs.statSync(each, { throwIfNoEntry: false }) } }).filter(one => one.stat).sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs)
+  let sum = 0
+  for (const { each, stat } of all) if ((sum += stat.size) > PICTURES_LIMIT) fs.rmSync(each, { force: true })
+}
 
 // ---- Tools ----
 
@@ -574,13 +337,13 @@ function filmsOfPage (page) {
   return {
     write: (film, input) => page.evaluate(inPage('film.script', film, input)),
     check: film => page.evaluate(inPage('film.check', film)),
-    serve: file => {
+    serve: async file => {
       const token = crypto.randomUUID()
-      page.downloads.set(token, file)
+      await page.hand(token, file)
       tokens.push(token)
       return `${page.origin}/__film/file/${token}`
     },
-    release: () => tokens.forEach(token => page.downloads.delete(token))
+    release: () => Promise.all(tokens.map(token => page.take(token)))
   }
 }
 const FILMS_OF_NODE = {
@@ -629,7 +392,7 @@ async function filmPictures (films, film, input) {
         missing.push(`${where}: no picture at ${file}, nor among the page's files`)
       }
     } else {
-      images[src] = films.serve(file)
+      images[src] = await films.serve(file)
     }
   }
   return { images, missing }
@@ -779,8 +542,8 @@ async function runTool (name, args, report) {
       const audio = path.resolve(process.cwd(), String(args.audio))
       if (!fs.existsSync(audio)) throw new Error(`No audio file at ${audio}`)
       const token = crypto.randomUUID()
-      page.downloads.set(token, audio)
-      tokens.push(() => page.downloads.delete(token))
+      await page.hand(token, audio)
+      tokens.push(() => page.take(token))
       options.audio = `${page.origin}/__film/file/${token}`
     }
     const films = filmsOfPage(page)
@@ -911,10 +674,31 @@ async function handle (message) {
         // a wait for the turn it holds would never end
         const draws = DRAWS.test(params?.name ?? '')
         if (draws) mayDraw()
-        if (draws && process.env.SPACE_TURN_HELD) studio ?? await openStudio(wayOf(params.name, params.arguments))
+        // A film with a mistake is answered before the standing browser is asked, which ends with any call that fails in it
+        const keeps = STANDS && params?.name === 'space_preview' && !params.arguments?.out
+        if (keeps) await runTool('space_check', { film: params.arguments?.film, script: params.arguments?.script, input: params.arguments?.input }, null)
+        const key = keeps ? await pictureKey(params.arguments) : null
+        const drawn = key && !process.env.SPACE_FRESH ? keptPicture(key) : null
+        if (drawn) return reply(drawn)
+        if (draws && process.env.SPACE_TURN_HELD) studio ?? await open(wayOf(params.name, params.arguments))
         else if (draws) await getStudio(params.name, say, params.arguments)
         if (draws && !process.env.SPACE_TURN_HELD) release = await takeTurn(params.name, say)
-        reply(await runTool(params?.name, params?.arguments ?? {}, report))
+        // The standing browser is this call's from here. One lent to a call that is gone gives way to a browser of this one's own
+        if (draws && studio?.lend && !await studio.lend()) {
+          await studio?.close()
+          await open(wayOf(params.name, params.arguments))
+        }
+        const lent = draws && studio?.lend ? studio : null
+        let answer
+        try {
+          answer = await runTool(params?.name, params?.arguments ?? {}, report)
+          await lent?.back(true)
+        } catch (error) {
+          await lent?.close()
+          throw error
+        }
+        if (key) keepPicture(key, answer)
+        reply(answer)
       } catch (error) {
         reply({ content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }], isError: true })
       } finally {

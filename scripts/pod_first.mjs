@@ -35,7 +35,8 @@ const isIgnoredFolder = word => {
 
 // `page`: the script draws the built page; `back`: folders it writes into that its line does not name; `tied`: why this
 // line cannot leave this machine
-export function podFirst (script, { page = true, back = [], tied } = {}) {
+// `base`: it draws the page before the change too (SPACE_DIST_BASE); `reads`: files its line does not name
+export function podFirst (script, { page = true, base = false, back = [], reads = [], tied } = {}) {
   if (process.env.SPACE_HERE || process.platform === 'linux') return
   const refuse = why => {
     console.error(`nothing drawn: ${why}`)
@@ -51,9 +52,9 @@ export function podFirst (script, { page = true, back = [], tied } = {}) {
   // A folder of `back` may stand here from the run before
   const unsent = words.find(word => !back.includes(word) && isIgnoredFolder(word))
   if (unsent) refuse(`${unsent} is a folder git ignores, which is not sent: name its files`)
-  const extra = (process.env.SPACE_POD_WITH ?? '').split(',').filter(Boolean)
+  const extra = [...(process.env.SPACE_POD_WITH ?? '').split(',').filter(Boolean), ...reads]
   const { status, error } = spawnSync(process.execPath, [
-    path.join(HERE, 'pod.mjs'), 'run', '--pod', process.env.SPACE_POD ?? 'shared', ...(page ? [] : ['--no-page']),
+    path.join(HERE, 'pod.mjs'), 'run', '--pod', process.env.SPACE_POD ?? 'shared', ...(page ? base ? ['--base-page'] : [] : ['--no-page']),
     ...back.flatMap(one => ['--back', one]), ...extra.flatMap(one => ['--with', one]),
     '--', 'node', slashes(path.relative(ROOT, fileURLToPath(script))), ...words
   ], { stdio: 'inherit' })

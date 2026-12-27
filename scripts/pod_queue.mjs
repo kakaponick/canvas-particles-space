@@ -16,7 +16,8 @@
 // stands until the command runs there: the next in line counts it, and chooses while this one still sends its checkout.
 //
 // Each command that ends writes a line to pods.jsonl of the logs' folder: what it was, whose, on which pod, and when it
-// was asked for, started and ended. `node scripts/pod.mjs waits [--hours 24]` sums them.
+// was asked for, started and ended, how long it took to come to its command and whether a browser it drew by was warm
+// (pod_run.sh). `node scripts/pod.mjs waits [--hours 24]` sums them.
 import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -346,15 +347,15 @@ export async function takePlace (mine, say = text => console.error(text), but = 
 // ---- The log ----
 
 const at = ms => new Date(ms).toISOString()
-export const logJob = (pod, job, ended, code) => logLine(PODS_LOG, {
+export const logJob = (pod, job, ended, code, start = {}) => logLine(PODS_LOG, {
   what: job.line.join(' ').slice(0, 300), id: job.id, pod: pod.name, card: pod.card, rate: pod.rate, checkout: job.top, session: job.session,
-  asked: at(job.asked ?? job.began), began: at(job.began), ended: at(ended), code
+  asked: at(job.asked ?? job.began), began: at(job.began), ended: at(ended), code, ...start
 })
 // A line a job, the first written: everyone who hears a job's end writes one
 export const podsLog = from => [...new Map(readLog(PODS_LOG, from).reverse().map(one => [`${one.pod} ${one.id}`, one])).values()].reverse()
 
 // The waits of the commands that ended over the last hours, a pod a line: how many, how long they waited for a place in
-// all, the median and the longest, and how long they ran there
+// all, the median and the longest, how long they ran there, and how much of that they took to come to their commands
 export function waits (hours) {
   const log = podsLog(Date.now() - hours * 3600e3)
   console.log(`${log.length} commands ended on the pods over the last ${hours} h (${path.join(LOGS, PODS_LOG)})`)
@@ -363,6 +364,10 @@ export function waits (hours) {
     const those = log.filter(one => one.pod === pod)
     const waited = those.map(one => (Date.parse(one.began) - Date.parse(one.asked)) / 1000).sort((a, b) => a - b)
     const ran = those.reduce((sum, one) => sum + (Date.parse(one.ended) - Date.parse(one.began)) / 1000, 0)
-    console.log(`${pod.padEnd(12)} ${String(those.length).padStart(4)} commands, waited ${minutes(waited.reduce((sum, one) => sum + one, 0))} in all, median ${waited[waited.length >> 1].toFixed(1)} s, longest ${minutes(waited.at(-1))}, ran ${minutes(ran)}`)
+    const told = those.filter(one => Number.isFinite(one.ready))
+    const warm = those.filter(one => one.browser === 'warm').length
+    const drew = those.filter(one => one.browser).length
+    console.log(`${pod.padEnd(12)} ${String(those.length).padStart(4)} commands, waited ${minutes(waited.reduce((sum, one) => sum + one, 0))} in all, median ${waited[waited.length >> 1].toFixed(1)} s, longest ${minutes(waited.at(-1))}, ran ${minutes(ran)}` +
+      `${told.length > 0 ? `, ${minutes(told.reduce((sum, one) => sum + one.ready, 0))} of it before their commands` : ''}${drew > 0 ? `; ${warm} of ${drew} browsers warm` : ''}`)
   }
 }

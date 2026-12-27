@@ -10,7 +10,7 @@ command is called stands in `node scripts/pod.mjs --help`.
 ## What to raise, and what it costs
 
 - **A landing** is cents: an RTX 3070 at $0.13 an hour, raised with `--hours 1 --rate 0.6 --budget 1 --cpus 14`, runs
-  lint, the build, the mirrors and every law; `node scripts/land.mjs log` tells their seconds.
+  the build, the mirrors and every law; `node scripts/land.mjs log` tells their seconds.
 - **`not ready in 8 min, last at "Python's libraries"`**: that host's way to PyPI is slow, and `up` deletes it for some $0.02. Two
   community hosts in a row may go so, 20 minutes in all: send the work to a shared pod meanwhile.
 - **A long film**: the minutes and the price of a strong card and of cheap ones stand in the header of
@@ -46,6 +46,7 @@ command is called stands in `node scripts/pod.mjs --help`.
 - **A build of another tree goes to the pod's `/tmp`**, its `node_modules` a link to yours: `git archive "$SPACE_BASE" | tar x -C
   /tmp/base` lays out the tree the branch left. What a job writes in `scratch/` comes back whole, a `dist` of some 700 files.
 - **The whole `pnpm test` takes 12 minutes** on 14 processors with nothing kept, two laws that wait 7 to 8 of them: it goes
-  first, the rest beside it.
-- **A pod left idle for five minutes may be gone for good**: `up <pod> --again` found no card in its quarter of an hour, and
+  first, the rest beside it. `up` prints `<n> kept runs of the laws` as a new pod is
+  handed them: with no such line, that is its price.
+- **A pod left idle past its minutes may be gone for good**: `up <pod> --again` found no card in its quarter of an hour, and
   the commands that waited for it ended with `no pod <name>`, nothing run. Short checks go to `SPACE_POD=shared` meanwhile.

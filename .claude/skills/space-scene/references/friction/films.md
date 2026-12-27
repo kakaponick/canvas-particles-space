@@ -20,7 +20,7 @@ On previews, the film mode, reels, voices and the live page, newest first; frict
 ### A sheet lost after its wait: the page was not up in 30 seconds on a loaded machine (2026-12-25)
 - Missing: a second load of the page before the turn is given back, and the page's own errors in the message: it says
   to rebuild, though the same build came up in 2.5 s with none a minute later, and the place in the queue is gone.
-- Where: `PAGE_READY_MS` and the wait after `Page.navigate` in `mcp/space_mcp.mjs`; meanwhile the build is loaded once by
+- Where: `PAGE_READY_MS` and the wait after `Page.navigate` in `mcp/studio.mjs`; meanwhile the build is loaded once by
   hand (`scripts/chrome.mjs`) before it is rebuilt, and the sheet asked for again.
 
 ### Seven stills lost to a pipe after half an hour's wait (2026-12-23)

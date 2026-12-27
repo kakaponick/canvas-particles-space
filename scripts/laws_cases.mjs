@@ -13,7 +13,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { lawModules } from './land.mjs'
 import { esbuildOf } from './land_owes.mjs'
-import { subjectKeys } from './laws_kept.mjs'
+import { subjectKeys, waitFile } from './laws_kept.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 // The subjects told: one that makes the scene, one of a table's minutes that does not, one of plain functions, and the
@@ -36,6 +36,14 @@ const CASES = [
   { name: 'a line of the step\'s model', file: 'scripts/laws/step_model.mjs', at: 'export const RECORD = 8', puts: 'export const RECORD = 4 + 4', moves: ['birth', MODEL] },
   { name: 'a line of a script a law imports', file: 'scripts/lab/sheet_tables.mjs', at: 'far: 75', puts: 'far: 70 + 5', moves: ['echo_first'] },
   { name: 'the runner\'s own code', file: 'scripts/laws.mjs', at: 'const SLOW_FROM = 1', puts: 'const SLOW_FROM = 2', moves: SUBJECTS }
+]
+
+// Where a landing takes a law that waits from: its own subject's code moves that, and nothing else does
+const WAITS = [
+  { name: 'a law that waits, by a number of the scene', file: 'src/lib/units.ts', at: 'export const PHOTON_SPHERE = ', puts: 'export const PHOTON_SPHERE = 0.001 + ', moves: false },
+  { name: 'a law that waits, by another subject\'s code', file: 'scripts/laws/kerr.mjs', at: /$/, puts: '\nconst caseOfAWait = 1\n', moves: false },
+  { name: 'a law that waits, by a comment of its own', file: 'scripts/laws/birth.mjs', at: /^/, puts: '// a word\n', moves: false },
+  { name: 'a law that waits, by its own subject\'s code', file: 'scripts/laws/birth.mjs', at: /$/, puts: '\nconst caseOfAWait = 1\n', moves: true }
 ]
 
 const esbuild = esbuildOf(root)
@@ -78,11 +86,22 @@ try {
     console.log(`${right ? 'holds ' : 'BROKEN'}  ${name}: ${moved.join(', ') || 'nothing'}`)
     if (!right) wrong.push(`${name} (${file}) moves the keys of ${moved.join(', ') || 'nothing'} where it should move ${moves.join(', ') || 'nothing'}`)
   }
+  const placed = () => waitFile(path.join(tree, 'scripts', 'laws', 'birth.mjs'), 'a law', 0)
+  const stood = placed()
+  for (const { name, file, at, puts, moves } of WAITS) {
+    const where = path.join(tree, file)
+    const text = fs.readFileSync(where, 'utf8')
+    fs.writeFileSync(where, text.replace(at, () => puts))
+    const moved = placed() !== stood
+    fs.writeFileSync(where, text)
+    console.log(`${moved === moves ? 'holds ' : 'BROKEN'}  ${name}: ${moved ? 'run' : 'printed from its last run'}`)
+    if (moved !== moves) wrong.push(`${name}: ${moved ? 'run' : 'printed from its last run'}`)
+  }
 } finally {
   fs.rmSync(tree, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 }
 if (wrong.length > 0) {
-  console.log(`VERDICT ${wrong.length} of ${CASES.length} kinds of edit key the laws wrong:\n${wrong.join('\n')}`)
+  console.log(`VERDICT ${wrong.length} of ${CASES.length + WAITS.length} kinds of edit key the laws wrong:\n${wrong.join('\n')}`)
   process.exit(1)
 }
-console.log(`VERDICT every kind of edit runs the laws it may move and no other: ${CASES.length} of them`)
+console.log(`VERDICT every kind of edit runs the laws it may move and no other: ${CASES.length + WAITS.length} of them`)

@@ -1,19 +1,20 @@
 Runs commands on pods, rented machines with an NVIDIA card each: a pod gets a copy of the working tree, runs the command in
 it and gives back what the command wrote. The `pod-swarm` skill cuts a task among pods.
 
-  node scripts/pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--with <path>]... [--back <folder>]... -- <command...>
+  node scripts/pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page | --base-page] [--with <path>]... [--back <folder>]... -- <command...>
   node scripts/pod.mjs wait [--any] [--most 9] [<job>...]   waits for every job this checkout sent, or for those named
   node scripts/pod.mjs follow <job>         one job's output from its start, to its end
   node scripts/pod.mjs stop <job>...        ends them
   node scripts/pod.mjs status               each pod up: its load, jobs, dollars and last moment; who waits for a place
   node scripts/pod.mjs waits [--hours 24]   how long commands waited for a place, and how long they ran
+  node scripts/pod.mjs kept <pod> <since>   the laws' kept runs of master home from a pod; land.mjs calls it
   withsecret RUN_POD -- node scripts/pod.mjs up [<pod>...] [--hours 3] [--rate 1] [--budget 2] [--wait 15] [--idle 5] [--card <name>,...] [--cpus 4] [--encoder] [--dry]
   withsecret RUN_POD -- node scripts/pod.mjs up <pod>... --again
   withsecret RUN_POD -- node scripts/pod.mjs down <pod>...
   withsecret RUN_POD -- node scripts/pod.mjs down --all     ends other agents' pods too
 
 SENDING A COMMAND
-  node scripts/pod.mjs run --pod shared --no-page -- pnpm lint
+  node scripts/pod.mjs run --pod shared --no-page -- pnpm build
   node scripts/pod.mjs run --pod shared --bare -- python3 scratch/reference.py scratch/reference.json
 - A script that sends itself is called plainly, without `run`: space.mjs, lab.mjs, `pnpm test` and each other that calls
   podFirst (pod_first.mjs).
@@ -23,8 +24,10 @@ SENDING A COMMAND
 - What goes: the working tree as it stands, uncommitted and untracked files too. A file git ignores goes when it is a word
   of the line; name any other, such as one a script reads, by --with. The host is another's machine: keep secrets out of
   the tree and the line.
-- What stands ready there: the packages and the built page. --no-page is for a command that draws no page (lint, the audit,
-  a build), --bare for one that needs no packages either (Python, with numpy, scipy, numba, sympy, mpmath and pillow).
+- What stands ready there: the packages and the built page. --no-page is for a command that draws no page (a build,
+  a bench of the main thread), --bare for one that needs no packages either (Python, with numpy, scipy, numba, sympy, mpmath and pillow).
+  --base-page is for one that holds the page beside the one before the change, the commit the branch left master at: both
+  stand there, at SPACE_DIST and SPACE_DIST_BASE.
   A command that edits src/ there and builds draws its own page by SPACE_DIST=dist; without it the ready page is drawn, and
   no edit shows.
 - What comes back: each file the command wrote that is a word of its line, or lies in scratch/ or a --back folder. Its

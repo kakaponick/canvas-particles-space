@@ -16,13 +16,15 @@
 //                                                              whose default still draws in it
 //
 // It bundles the registries the panels are built from (esbuild ships with vite) and checks them in Node,
-// so it needs no browser and no build: a few seconds.
+// so it needs no browser and no build: a few seconds. The films are planned by threads of their own meanwhile
+// (audit_films.mjs).
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { Worker } from 'node:worker_threads'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 
@@ -64,19 +66,17 @@ export { inertIn, needsOf, shutBy } from ${source('lib/setting_gates.ts')}
 export { SIMULATION_SETTING_DESCRIPTIONS, SIMULATION_COLOR_DESCRIPTIONS, SIMULATION_SWITCH_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
 `
 
-async function loadRegistries () {
+async function bundleRegistries () {
   const fromRoot = createRequire(path.join(root, 'package.json'))
   const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'space-audit-')), 'registries.mjs')
-  try {
-    await esbuild.build({
-      stdin: { contents: ENTRY, resolveDir: root, loader: 'ts' },
-      bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent'
-    })
-    return await import(pathToFileURL(out).href)
-  } finally {
-    fs.rmSync(path.dirname(out), { recursive: true, force: true })
-  }
+  // The films' threads read it too, each as it starts
+  process.on('exit', () => fs.rmSync(path.dirname(out), { recursive: true, force: true }))
+  await esbuild.build({
+    stdin: { contents: ENTRY, resolveDir: root, loader: 'ts' },
+    bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent'
+  })
+  return pathToFileURL(out).href
 }
 
 // The sentences of a plan's notes, for a line of the audit
@@ -93,7 +93,66 @@ const attempt = (what, work) => {
   }
 }
 
-const registries = await loadRegistries()
+// The threads that plan films: the audit's other checks take about as long as the films take these
+const FILM_THREADS = 4
+
+// Every film of films/, planned by threads beside the audit's own. A reel's clips are planned one by one with the input
+// the reel hands them; a film's posters, takes and voices are films too. What is wrong with them comes in their order
+async function planFilms () {
+  const filmsDir = path.join(root, 'films')
+  const found = []
+  const list = (file, input, label) => {
+    try {
+      const text = fs.readFileSync(path.join(root, file), 'utf8')
+      const script = file.endsWith('.js')
+      const film = script ? text : JSON.parse(text)
+      if (script || !Array.isArray(film.clips)) return found.push({ label, script, film, input })
+      film.clips.forEach((clip, index) => {
+        const where = `${label}, clip ${index + 1}`
+        if (typeof clip.film === 'string') list(clip.film, clip.input ?? {}, `${where} (${clip.film})`)
+        else if (clip.film) found.push({ label: where, script: false, film: clip.film })
+      })
+    } catch (error) {
+      found.push({ label, message: error.message })
+    }
+  }
+  for (const name of fs.readdirSync(filmsDir)) {
+    const dir = path.join(filmsDir, name)
+    const metaFile = path.join(dir, 'meta.json')
+    if (!fs.statSync(dir).isDirectory() || !fs.existsSync(metaFile)) continue
+    const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'))
+    list(`films/${name}/${meta.film}`, {}, `films/${name}`)
+    for (const part of ['voices', 'posters']) {
+      const folder = path.join(dir, part)
+      if (!fs.existsSync(folder)) continue
+      for (const file of fs.readdirSync(folder).filter(file => /\.(js|json)$/.test(file))) {
+        list(`films/${name}/${part}/${file}`, {}, `films/${name}/${part}/${file}`)
+      }
+    }
+    const takes = path.join(dir, 'takes')
+    if (!fs.existsSync(takes)) continue
+    for (const take of fs.readdirSync(takes)) {
+      const takeMeta = path.join(takes, take, 'meta.json')
+      if (!fs.existsSync(takeMeta)) continue
+      const { film } = JSON.parse(fs.readFileSync(takeMeta, 'utf8'))
+      list(`films/${name}/takes/${take}/${film}`, {}, `films/${name}/takes/${take}`)
+    }
+  }
+  const toPlan = found.filter(one => !one.message)
+  const next = new Int32Array(new SharedArrayBuffer(4))
+  const answers = await Promise.all(Array.from({ length: FILM_THREADS }, () => new Promise((resolve, reject) => {
+    const thread = new Worker(new URL('./audit_films.mjs', import.meta.url), { workerData: { bundle, films: toPlan, next } })
+    thread.once('message', resolve)
+    thread.once('error', reject)
+    thread.once('exit', code => reject(new Error(`a thread that plans films ended with ${code} and no answer`)))
+  })))
+  for (const { at, message } of answers.flat()) toPlan[at].message = message
+  return { planned: toPlan.length, problems: found.filter(one => one.message).map(one => `${one.label}: ${one.message}`) }
+}
+
+const bundle = await bundleRegistries()
+const filmsPlan = planFilms()
+const registries = await import(bundle)
 const {
   CURSOR_SETTING_KEYS,
   SLIDERS, TOGGLES, COLORS, SHAPES, SYSTEMS, TEXTS, SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_SYSTEM_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS, SETTING_KEYS, FILMED_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings,
@@ -1093,57 +1152,10 @@ if (!fs.existsSync(mapPath)) {
 }
 
 // 10. Every film of films/ plans: a key, a word or a setting that is gone is found here, in the film that
-// still uses it, with its line. A reel's clips are planned one by one with the input the reel hands them;
-// a film's posters, takes and voices are films too
-let filmsPlanned = 0
-{
-  const filmsDir = path.join(root, 'films')
-  let planned = 0
-  const planOne = (file, input, label) => {
-    const text = attempt(label, () => fs.readFileSync(path.join(root, file), 'utf8'))
-    if (text === undefined) return
-    const script = file.endsWith('.js')
-    const film = script ? text : attempt(label, () => JSON.parse(text))
-    if (film === undefined) return
-    if (!script && Array.isArray(film.clips)) {
-      film.clips.forEach((clip, index) => {
-        const where = `${label}, clip ${index + 1}`
-        if (typeof clip.film === 'string') planOne(clip.film, clip.input ?? {}, `${where} (${clip.film})`)
-        else if (clip.film) {
-          planned++
-          attempt(where, () => planFilm(clip.film))
-        }
-      })
-      return
-    }
-    planned++
-    attempt(label, () => planFilm(script ? writeFilm(film, input).film : film))
-  }
-  for (const name of fs.readdirSync(filmsDir)) {
-    const dir = path.join(filmsDir, name)
-    const metaFile = path.join(dir, 'meta.json')
-    if (!fs.statSync(dir).isDirectory() || !fs.existsSync(metaFile)) continue
-    const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'))
-    planOne(`films/${name}/${meta.film}`, {}, `films/${name}`)
-    for (const part of ['voices', 'posters']) {
-      const folder = path.join(dir, part)
-      if (!fs.existsSync(folder)) continue
-      for (const file of fs.readdirSync(folder).filter(file => /\.(js|json)$/.test(file))) {
-        planOne(`films/${name}/${part}/${file}`, {}, `films/${name}/${part}/${file}`)
-      }
-    }
-    const takes = path.join(dir, 'takes')
-    if (!fs.existsSync(takes)) continue
-    for (const take of fs.readdirSync(takes)) {
-      const takeMeta = path.join(takes, take, 'meta.json')
-      if (!fs.existsSync(takeMeta)) continue
-      const { film } = JSON.parse(fs.readFileSync(takeMeta, 'utf8'))
-      planOne(`films/${name}/takes/${take}/${film}`, {}, `films/${name}/takes/${take}`)
-    }
-  }
-  if (planned < 20) problem(`only ${planned} films of films/ were planned; update this check`)
-  filmsPlanned = planned
-}
+// still uses it, with its line. The threads that plan them started with the audit (planFilms)
+const films = await filmsPlan
+for (const text of films.problems) problem(text)
+if (films.planned < 20) problem(`only ${films.planned} films of films/ were planned; update this check`)
 
 // 11. The guides say what the code does. A recipe a guide gives (the film guide's, the script guide's
 // example, a fenced film of the skill) plans with nothing inert and without a note, so one that sets a knob
@@ -1429,6 +1441,6 @@ console.log(`Every knob is within reach: ${sliderKeys.length} sliders (${choiceK
   `${presetNames.length} presets. ` +
   `Every slider says its unit (${new Set(Object.values(SLIDERS).map(spec => spec.unit)).size} units), ${Object.values(SLIDERS).filter(spec => spec.real !== undefined).length} say nature's value, ${Object.values(SLIDERS).filter(spec => spec.gate).length} what they need to act; a category's keys with unit, real and default are at most ${widestCategory.tokens} tokens (${widestCategory.id}). ` +
   `The scene reads ${sceneReads.length} settings, all of them settable; the knobs map names every one. ` +
-  `A script says all of it in ${SCRIPT_WORDS.length} words. Every film of films/ plans (${filmsPlanned}).`)
+  `A script says all of it in ${SCRIPT_WORDS.length} words. Every film of films/ plans (${films.planned}).`)
 console.log(`The guides say what the code does: their ${recipesPlanned} recipes plan without a note, and every name a description gives a setting by is a label.`)
 console.log(`Each fact has one home: the ${factsHeld} values the guides and the hints give beside a key stand on its slider, and the ${claimsHeld.default} they call its default, the ${claimsHeld.real} nature's value and the ${claimsHeld.end} its end are that.`)

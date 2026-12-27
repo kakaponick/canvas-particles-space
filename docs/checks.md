@@ -133,17 +133,24 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   dev server a queued run loads. The code before a change is timed from a worktree of its own at that commit (`git
   worktree add --detach <path> <commit>`, `pnpm install --offline --frozen-lockfile`, `node scripts/screen.mjs dev`
   for a page of it), dropped after with `node scripts/worktree.mjs drop`.
+- **What of the loop is still to be made shorter is `docs/dev_speed_plan.md`**.
+- **What stands ready on a pod** outlives the command that made it, in the pod's `POD_KEPT`: a browser for `space.mjs
+  still` and `preview` (`mcp/warm_browser.mjs`), the stills it drew, a chain's steps (`scripts/kept.mjs`). A change to one
+  owes its cases on a pod: `scripts/warm_cases.mjs` (with the page), `scripts/kept_cases.mjs` (`--bare`).
+- **The laws' kept runs outlive their pod**: a landing brings master's home (`pod.mjs kept`), and `up` hands them to a new
+  pod. A landing prints a law that waits from its last run, by its day, until its own subject's code is edited.
 - **Agents at once are counted by the bottleneck**, the pods (the operator, 14.12.2026): 2 to 3 running laws on each; a
   task that makes a check cheaper lands before those that wait for it. `queue.mjs print` says who draws now and who
   waits (`queue.mjs up`: the live page the operator is shown); `turn.mjs waits` and `land.mjs log` sum the waits. A
   piece comes to this machine only for `lab.mjs hlsl` or as an interface task (CLAUDE.md).
 - **The shared pods**: the rented pods named `shared`, `shared-2`, ... draw for every thread of this project through one
-  queue (`scripts/pod_queue.mjs`), and count for it: this machine computes nothing but `lab.mjs hlsl`, whose compiler is
-  Windows' own, the scores of `photo_match.mjs`, whose budget is kept here, and an interface task's checks (CLAUDE.md).
+  queue (`scripts/pod_queue.mjs`), and count for it: this machine computes nothing but lint (`scripts/lint.mjs`: the types,
+  ESLint, the audit and each guard, side by side), `lab.mjs hlsl`, whose compiler is Windows' own, the scores of
+  `photo_match.mjs`, whose budget is kept here, and an interface task's checks (CLAUDE.md).
   - A script that draws, and `pnpm test`, sends itself there, called plainly from the checkout's root. The header of
     `scripts/pod_first.mjs` says what its line may name, how a file it reads goes along, and which exit codes are no
     check's answer. A piece with a pod of its own (`pod-swarm`) names it: `SPACE_POD=<pod>` before the command.
-  - Every other check (`bench.mjs`, `step_pair.mjs`, `step_hash.mjs`, the audit, lint, a build) and a script of your own are sent by
+  - Every other check (`bench.mjs`, `step_pair.mjs`, `step_hash.mjs`, a build) and a script of your own are sent by
     hand: `node scripts/pod.mjs run --pod shared --no-page -- <command>`, without `--no-page` for one that draws the page.
     Its `--help` says what comes back: a build there proves that it builds and leaves no `dist/` here.
   - Two states of the page are timed in one command, which builds both there: `-- bash -c 'pnpm exec vite build --outDir
@@ -166,7 +173,8 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   of the interface, a comment or a skill owes lint and at most the build. A new long check is owed
   by such a comparison, never by a file's name alone, and `scripts/land_cases.mjs`, run by a landing that
   changes the rules, fails one owed by a change that moves nothing it reads.
-- **Once, at the landing**: build, lint with the audit in it, shaders, `pnpm test`, `lab.mjs mirrors`, `disc` and `system` run
+- **Once, at the landing**: lint (before a commit too: CLAUDE.md), here and before a pod is sought, then build, shaders,
+  `pnpm test`, `lab.mjs mirrors`, `disc` and `system` run
   once, those that are owed, in `land.mjs`, never again by hand after a rebase; while working, run a law by its words or one lab
   command.
 - **Landings take turns across the machine too** (`scripts/land.mjs`, whose header says what it runs, in what

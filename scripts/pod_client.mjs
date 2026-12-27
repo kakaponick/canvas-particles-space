@@ -9,7 +9,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { api, deletePod, get } from './drama3_pod.mjs'
 import { findFfmpeg } from './ffmpeg.mjs'
-import { alive } from './turn.mjs'
+import { LOGS, alive } from './turn.mjs'
 import { DIR, ROOM, TOLD_ROOM, expected, folder, inTurn, isGone, isShared, jobAt, jobEver, jobsAt, keyFile, logJob, login, look, quoted, readJson, rootOf, slashes, sshOptions, standing, takePlace, tickets, waits } from './pod_queue.mjs'
 import { addPod, allOf, endPod, giveYes, leftOf } from './pod_yes.mjs'
 
@@ -265,19 +265,85 @@ async function raise (named, yes, drops) {
   }
 }
 
-// The long runs of the step's model a law reads its numbers off are kept on the pod that ran them (keptWork of
-// laws_kept.mjs), four fifths of a run of every law, and go with it. A new pod takes them from one that stands, over their
-// own network: nothing of it passes through here. The laws run without it, only longer
+// The laws' kept runs and the long runs of the step's model they read (laws_kept.mjs) stand on the pod that ran them and go
+// with it. So those the last landing's `pnpm test` read or made, master's own, come home once it has landed (`kept`), and a new
+// pod is handed them: over the pods' network by one that stands, else from here. The laws run without them, only longer
 const KEPT_WORK = '/tmp/space-law-kept'
+const KEPT_HOME = path.join(LOGS, 'laws-kept')
+// A pod's link home is the operator's phone
+const KEPT_LIMIT_MS = 4 * 60e3
+
+async function kept ([name, since]) {
+  const pod = standing().find(one => one.name === name) ?? (() => { throw fault(3, `no pod ${name} is up`) })()
+  if (!(Number(since) > 0)) throw new Error('pod.mjs kept <pod> <since, in seconds of the epoch>')
+  fs.mkdirSync(KEPT_HOME, { recursive: true })
+  const here = new Set(fs.readdirSync(KEPT_HOME))
+  // Every file of a run is touched by it, read or made
+  const theirs = ask(pod, `cd ${KEPT_WORK} && find . -maxdepth 1 -type f -newermt @${Math.floor(Number(since))} \\( -name '*.json' -o -name '*.work' \\) -printf '%f\\n'`).split('\n').filter(Boolean)
+  const wanted = theirs.filter(file => !here.has(file))
+  const began = Date.now()
+  let bytes = 0
+  if (wanted.length > 0) {
+    const box = fs.mkdtempSync(path.join(LOGS, 'laws-coming-'))
+    try {
+      const packed = path.join(box, 'kept.tgz')
+      const out = fs.openSync(packed, 'w')
+      const code = await listen(pod, `cd ${KEPT_WORK} && tar czf - -T -`, part => { bytes += part.length; fs.writeSync(out, part) }, wanted.join('\n'))
+      fs.closeSync(out)
+      if (code !== 0) throw new Error(`the laws' kept runs did not come from ${name}: ssh ended with ${code}`)
+      unpack(packed, box)
+      for (const file of wanted) fs.renameSync(path.join(box, file), path.join(KEPT_HOME, file))
+    } finally {
+      fs.rmSync(box, { recursive: true, force: true })
+    }
+  }
+  const set = new Set(theirs)
+  for (const file of here) if (!set.has(file)) fs.rmSync(path.join(KEPT_HOME, file), { force: true })
+  say(`${theirs.length} kept runs of the laws are master's, ${wanted.length} of them new here: ${(bytes / 1e6).toFixed(1)} MB packed, ${((Date.now() - began) / 1000).toFixed(0)} s`)
+}
+// Windows' own tar takes a drive's path, Git's takes it for a host
+const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:/Windows', 'System32', 'tar.exe') : 'tar'
+function unpack (file, into) {
+  const { status, stderr, error } = spawnSync(tar, ['-xzf', file, '-C', into], { encoding: 'utf8', windowsHide: true })
+  if (status !== 0) throw new Error(`tar: ${error?.message ?? stderr.trim()}`)
+}
+
+async function handFromHere (pod, tell) {
+  let files = []
+  try { files = fs.readdirSync(KEPT_HOME) } catch { return }
+  if (files.length === 0) return
+  const began = Date.now()
+  const box = fs.mkdtempSync(path.join(LOGS, 'laws-going-'))
+  try {
+    const packed = path.join(box, 'kept.tgz')
+    fs.writeFileSync(path.join(box, 'list'), files.join('\n'))
+    const { status, stderr } = spawnSync(tar, ['-czf', packed, '-C', KEPT_HOME, '-T', path.join(box, 'list')], { encoding: 'utf8', windowsHide: true })
+    if (status !== 0) throw new Error(`tar: ${stderr.trim()}`)
+    // A file is laid whole or not at all: a run that begins meanwhile reads no half of one
+    const code = await new Promise(resolve => {
+      const child = spawn('ssh', [...sshOptions(pod), login(pod), `mkdir -p ${KEPT_WORK}.coming ${KEPT_WORK} && tar xzf - -C ${KEPT_WORK}.coming && find ${KEPT_WORK}.coming -type f -exec mv -n -t ${KEPT_WORK} {} + ; rm -rf ${KEPT_WORK}.coming`], { stdio: ['pipe', 'ignore', 'inherit'], timeout: KEPT_LIMIT_MS, windowsHide: true })
+      child.stdin.on('error', () => {})
+      fs.createReadStream(packed).pipe(child.stdin)
+      child.once('close', resolve)
+      child.once('error', () => resolve(1))
+    })
+    tell(code === 0 ? `${files.length} kept runs of the laws went there from here: ${(fs.statSync(packed).size / 1e6).toFixed(1)} MB packed, ${((Date.now() - began) / 1000).toFixed(0)} s` : `the laws' kept runs did not go there (${code}): its laws run without them`)
+  } catch (error) {
+    tell(`the laws' kept runs did not go there: ${error.message}`)
+  } finally {
+    fs.rmSync(box, { recursive: true, force: true })
+  }
+}
 async function handWork (pod, tell) {
   const others = standing().filter(one => one.name !== pod.name).sort((a, b) => Number(isShared(b.name)) - Number(isShared(a.name)))
   for (const from of others) {
     if (await isGone(from)) continue
     const file = `kept-${crypto.randomBytes(8).toString('hex')}.tgz`
     try {
-      ask(from, `cd ${KEPT_WORK} && ls | grep 'work$' > /tmp/${file}.list && tar czf ${rootOf(from)}/pub/${file} -T /tmp/${file}.list`)
+      ask(from, `cd ${KEPT_WORK} && ls | grep -E '[.](work|json)$' > /tmp/${file}.list && tar czf ${rootOf(from)}/pub/${file} -T /tmp/${file}.list`)
       const came = ask(pod, `mkdir -p ${KEPT_WORK} && curl -sfm 60 https://${from.id}-8080.proxy.runpod.net/${file} | tar xz -C ${KEPT_WORK} && ls ${KEPT_WORK} | wc -l`, 80e3)
-      tell(`${came} kept runs of the step's model came from ${from.name}`)
+      if (Number(came) === 0) continue
+      tell(`${came} kept runs of the laws came from ${from.name}`)
       return
     } catch {
       // It keeps none, or does not answer: another is asked
@@ -285,6 +351,7 @@ async function handWork (pod, tell) {
       try { ask(from, `rm -f ${rootOf(from)}/pub/${file} /tmp/${file}.list`, 20e3) } catch {}
     }
   }
+  await handFromHere(pod, tell)
 }
 
 async function down (words) {
@@ -434,11 +501,12 @@ function wantedOf (pod, job, list) {
 }
 
 // Every connection to a pod takes some two seconds to open from here, so a job's end comes by the one its output came by:
-// after `mark` its code, the second it ended and the files it wrote, one after another in the order of their list, and
+// after `mark` its code, the second it ended, what it says of its start (pod_run.sh) and the files it wrote, one after another in the order of their list, and
 // `mark` again. A film is not among them: it comes as it is encoded (takeAsWritten)
 const endOf = (at, mark, films, taken) => `echo ${mark}
 if [ -f ${at}/code ]; then
   cat ${at}/code; stat -c %Y ${at}/code
+  echo "$(cat ${at}/ready 2> /dev/null) $(cat ${at}/browser 2> /dev/null)"
   L=${taken ? '/dev/null' : `${at}/new.txt`}
   wc -c < $L; cat $L
   while read -r S F; do
@@ -452,7 +520,7 @@ echo ${mark}`
 // Reads such a connection: the output handed to `say` as it comes, each file written beside its place, which it takes once
 // whole. `got.whole` once the second mark has come; what a dropped connection left out comes with the next one's end
 function readEnd (pod, job, mark, films, say) {
-  const got = { whole: false, code: null, since: null, files: [], stays: false }
+  const got = { whole: false, code: null, since: null, start: {}, files: [], stays: false }
   let rest = Buffer.alloc(0)
   let ended = false
   let coming = null
@@ -482,10 +550,14 @@ function readEnd (pod, job, mark, films, say) {
     const code = line()
     if (code === 'killed') { got.code = code; coming = []; return true }
     const since = line()
+    const start = line()
     const size = line()
     if (size === null || rest.length < Number(size)) { rest = before; return false }
     got.code = code
     got.since = since
+    // A job an older run.sh ran says neither
+    const [ready, browser] = start.split(' ')
+    got.start = { ...(ready ? { ready: Number(ready) } : {}), ...(browser ? { browser } : {}) }
     const listed = wantedOf(pod, job, rest.subarray(0, Number(size)).toString('utf8'))
     rest = rest.subarray(Number(size))
     got.files = listed.filter(one => one.comes)
@@ -696,7 +768,7 @@ ${endOf(at, mark, names, job.followed)}
   // Fetched, it holds the pod no longer (pod_start.sh, idle_limit), and what was fetched is taken off its disk. Nobody
   // waits for the mark: without it the pod stands some minutes more
   spawn('ssh', [...sshOptions(pod), login(pod), `touch ${at}/taken${got.stays ? '' : ` && rm -rf ${at}/new`}`], { stdio: 'ignore', detached: true, windowsHide: true }).unref()
-  logJob(pod, job, since ? Math.max(job.began, Number(since) * 1000) : Date.now(), code)
+  logJob(pod, job, since ? Math.max(job.began, Number(since) * 1000) : Date.now(), code, got.start)
   console.error(`pod: ${job.id} on ${pod.name} ${code === 'killed' ? 'was killed' : `ended with ${code}`} after ${((Date.now() - job.began) / 1000).toFixed(1)} s${code === 'killed' ? ': stopped by hand, or its pod ran out of memory; nothing of it comes back' : back.length > 0 ? `, brought back ${back.join(', ')}` : ''}: ${job.line.join(' ').slice(0, 120)}`)
 }
 
@@ -732,9 +804,9 @@ async function untilRaised (name) {
 }
 
 async function run (words) {
-  const { with: extra = [], back = [], bare, 'no-page': pageless, detach, pod: name = process.env.SPACE_POD } = options(words, { with: Array, back: Array, bare: Boolean, 'no-page': Boolean, detach: Boolean, pod: String })
+  const { with: extra = [], back = [], bare, 'no-page': pageless, 'base-page': based, detach, pod: name = process.env.SPACE_POD } = options(words, { with: Array, back: Array, bare: Boolean, 'no-page': Boolean, 'base-page': Boolean, detach: Boolean, pod: String })
   if (words[0] === '--') words.shift()
-  if (words.length === 0) throw new Error('pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page] [--with <path>]... [--back <folder>]... -- <command...>')
+  if (words.length === 0) throw new Error('pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page | --base-page] [--with <path>]... [--back <folder>]... -- <command...>')
   const top = path.resolve(git(['rev-parse', '--show-toplevel'], { cwd: process.cwd() }))
   if (path.resolve(process.cwd()).toLowerCase() !== top.toLowerCase()) throw new Error(`run it from the checkout's root, ${top}`)
   // A path is told as git and the pod tell it; a word of JSON is no path
@@ -793,7 +865,7 @@ async function run (words) {
   const { id } = job
   try {
     const at = `${rootOf(pod)}/jobs/${id}`
-    const env = [`POD_ROOT=${rootOf(pod)}`, `POD_KIN=${standing().filter(one => one.id !== pod.id).map(one => one.id).join(' ')}`, `POD_BACK=${job.back.join(' ')}`, `SPACE_STREAM=${films.length > 0 ? 1 : 0}`, 'SPACE_HERE=1', `SPACE_BASE=${baseOf(top)}`]
+    const env = [`POD_ROOT=${rootOf(pod)}`, `POD_KIN=${standing().filter(one => one.id !== pod.id).map(one => one.id).join(' ')}`, `POD_BACK=${job.back.join(' ')}`, `POD_BASE_PAGE=${based ? 1 : ''}`, `SPACE_STREAM=${films.length > 0 ? 1 : 0}`, 'SPACE_HERE=1', `SPACE_BASE=${baseOf(top)}`]
     const inner = ['env', ...env, 'bash', `${at}/run.sh`, job.folder, commit, bare ? 'bare' : pageless ? 'packages' : 'page', ...line].map(quoted).join(' ')
     // Written before it runs: whoever looks at the pod reads there whose job it is. What runs it goes along, so a pod raised
     // from another checkout runs it as this one says
@@ -957,13 +1029,13 @@ function told (words) {
 }
 
 const [command, ...words] = process.argv.slice(2)
-const commands = { up, run, wait, follow, stop, status, waits: told, down }
+const commands = { up, run, wait, follow, stop, status, waits: told, kept, down }
 if ([command, words[0]].some(word => ['--help', '-h'].includes(word))) {
   help()
   process.exit(0)
 }
 if (!(command in commands)) {
-  console.error('node scripts/pod.mjs up | run | wait | follow | stop | status | waits | down (--help prints how)')
+  console.error('node scripts/pod.mjs up | run | wait | follow | stop | status | waits | kept | down (--help prints how)')
   process.exit(2)
 }
 try {

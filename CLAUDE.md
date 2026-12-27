@@ -69,7 +69,9 @@ Cutting, briefing, proving and landing pieces is `pod-swarm`'s.
 - **Delegate a piece** that can run beside your work, as many as "Agents at once" (`docs/checks.md`) says.
 - **The operator's interrupt stops your delegates** and their commands in line, not a pod's jobs. Tell each
   delegate to go on: it hears out its pod jobs by `pod.mjs wait` and resends the rest.
-- **Nothing is computed on this machine** (the operator, 26.12.2026), an interface task (below) aside: `space.mjs`,
+- **Lint is this machine's, always** (the operator, 27.12.2026): `pnpm lint`, types and audit in it, runs here for any
+  task, before each commit but one of work in progress; it needs no pod and no `SPACE_HERE`.
+- **Nothing else is computed on this machine** (the operator, 26.12.2026), an interface task (below) aside: `space.mjs`,
   `pnpm test` and the scripts that draw send themselves to the rented pods' queue; `bench.mjs`, every other check, a
   build and your own scripts go by `pod.mjs run` (`docs/checks.md`, "The shared pods", which names what else runs
   here). The dispatcher
@@ -93,9 +95,9 @@ Cutting, briefing, proving and landing pieces is `pod-swarm`'s.
 
 ## Checking a change
 
-Every check the table owes runs once on the finished change, `land.mjs`'s at the landing alone, every output
-in the commit message; `docs/checks.md` says how each works and is read. Code marked `not run` owes its checks
-when next changed.
+Every check the table owes runs once on the finished change, `land.mjs`'s at the landing alone (lint before a
+commit too, as said above), every output in the commit message; `docs/checks.md` says how each works and is read.
+Code marked `not run` owes its checks when next changed.
 
 **`docs/physics_plan.md` is closed to new packages**: a finding goes into its commit message, one line.
 

@@ -19,8 +19,11 @@ what it draws looks wrong. What yours teach is written there (step 6).
 | The work | Where |
 |---|---|
 | A reference: the equations whole, a fine grid, many seeds (Python with numpy, scipy, numba; or Node) | pod |
-| `node scripts/laws.mjs`, `lab.mjs shaders`, `mirrors`, `disc`, `pnpm lint`, `pnpm build` while a piece is written | pod |
+| `node scripts/laws.mjs`, `lab.mjs shaders`, `mirrors`, `disc`, `pnpm build` while a piece is written | pod |
+| `pnpm lint`, the types and the audit in it | here |
 | Tracers, stills, previews, a film's render | pod |
+| One look tried on several scenes, by several values, before and after: `node .claude/skills/space-scene/scripts/shots.mjs <list.json> <folder> --pods <pod>,<pod>` (its header) | pod |
+| A chain of steps, maps then pictures: `node scripts/kept.mjs --` put before the command of each step of its script that computes, the picture commands of `space.mjs` plain after them, since they keep their own stills (its header), so an edit reruns its step and those after it | pod |
 | A long reel, or one in 4K, with cuts between its clips: `node scripts/pod_film.mjs`, its parts side by side on one pod or several (its header: the minutes and the price of a strong card and of cheap ones). One with no cut: `run` (`docs/checks.md`, "The shared pods") | pod |
 | What a change costs a frame (`bench.mjs passes --readback 8 --readback-passes <the passes changed>`, since a pod's card gives a bench no clock), two texts of the step compared (`step_pair.mjs same`): both states on one pod, an RTX 3070 (`up --card 3070`), whose numbers the ledgers hold | pod |
 | What Direct3D's compiler makes of a shader (`lab.mjs hlsl`, which draws nothing) | here |
@@ -36,6 +39,9 @@ Write the pieces down, each with the files it changes, the check that says it is
   and `craft/start.md`) are shared: each delegate's lines there are a last commit of their own, which you merge as you
   land it (step 6).
 - A piece that needs another's result waits for it, in a second round.
+- Rival guesses of one look need no delegates: those that differ in settings are the variants of one `shots.mjs` list,
+  those that differ in code one job that edits, builds and draws each in turn (`experience.md`). First a draft, small and
+  on two scenes, a chain with few rounds; the full size for the guess that is left.
 - One computation over a range (a grid, seeds, a sweep of a knob) needs no delegates: cut the range, start each part
   yourself with `run --pod <pod>`, one a pod, side by side in one call.
 - A pod carries up to three pieces: they compute side by side and take turns at its card. A piece that runs every law
@@ -49,12 +55,13 @@ Done when every part of the task stands in exactly one piece, and each piece cou
 
 ## 2. The operator's yes
 
-One `up` raises one kind of machine, so a mixed plan is an `up` for each kind, their budgets adding up to the yes:
-`--encoder` for a film, `--cpus 14` for laws, lint and builds or for several pieces, `--card 3070` for a bench.
+One `up` raises one kind of machine with one `--idle`, so a mixed plan is an `up` for each kind, and `landing` has an
+`up` of its own beside the pieces', their budgets adding up to the yes:
+`--encoder` for a film, `--cpus 14` for laws and builds or for several pieces, `--card 3070` for a bench.
 `withsecret RUN_POD -- node scripts/pod.mjs up <pod> <pod> ... --hours <h> --rate <$/h, 1 at most> --budget <$ for all>
 --dry` prints the balance and the cards in stock and rents nothing. Show the operator one table (piece, pod, what it
 computes there) and below it the hours, the dearest $/h, the dollars all pods together may cost at most, and what they
-will likely cost at the cheapest cards in stock. A pod is sure of its hours only when the dollars are pods × hours × the
+will likely cost at the cheapest cards in stock, their idle minutes (`--idle`) among them. A pod is sure of its hours only when the dollars are pods × hours × the
 dearest $/h; with less, say how long one lasts at that rate. Ask with `AskUserQuestion`: that plan, a smaller one, none.
 
 The yes covers those numbers; more pods, hours or dollars are asked for anew. Done when the operator has picked a plan;
@@ -63,7 +70,8 @@ on none, the computing waits.
 ## 3. Raise the pods
 
 Write the briefs of step 4 first, since a pod costs the same while nothing runs on it. Then the same commands without
-`--dry`, in the background. Name a pod after its piece (lowercase, digits, dashes); a name `up` calls up already is
+`--dry`, in the background, with `--idle 20` for a piece's pod, which stands while its delegate reads and writes;
+`landing` keeps the default five, by its own `up`. Name a pod after its piece (lowercase, digits, dashes); a name `up` calls up already is
 another agent's, so take another. The names `shared`, `shared-2`, ... are for a pod the operator wants for every thread
 (`docs/checks.md`, "The shared pods"). `up` exits 3 when a pod got no card: that piece shares a pod that is up, or waits.
 
@@ -94,7 +102,7 @@ and what comes back. Edit nothing while one says `waiting for a place`: the tree
 Your pod is <pod>, up until <hh:mm> МСК. SPACE_POD=<pod> before each command, from your worktree's root, sends it there:
   SPACE_POD=<pod> node scripts/pod.mjs run [--no-page | --bare] [--detach] -- <command>
   SPACE_POD=<pod> pnpm test        so every script that sends itself: space.mjs, lab.mjs, gates.mjs, photo_match.mjs fit
-Without it they go to a shared pod. A pod ends after five minutes without a command. If `run` says yours has ended, says
+Without it they go to a shared pod. A pod ends after <twenty> minutes without a command. If `run` says yours has ended, says
 no pod is up or names other pods, raise it once your next command is ready, in the background, since it may look for a
 card for fifteen minutes, and send the command at once, which waits for the pod:
   withsecret RUN_POD -- node scripts/pod.mjs up <pod> --again
@@ -103,10 +111,12 @@ left of the operator's yes and no more; I raise and end pods in every other way.
 comes, or `run` cannot reach yours twice, commit, end your turn and make that your first line: the work moves neither
 here nor to another pod by itself.
 
-Prove the piece on a pod as you write it: laws, lint, builds, shaders, mirrors, tracers, references. Nothing of it is
-computed on this machine but `lab.mjs hlsl` and the scores of `photo_match.mjs`. <For an interface piece, in place of
-these two sentences and of all said of pods above: Prove it here, `SPACE_HERE=operator` before each command, on no pod
-(CLAUDE.md, "An interface task is this machine's").> Secrets stay on this machine.
+What stands ready there: a browser for `space.mjs still` and `preview`, so a still costs its drawing alone; `shots.mjs` for a set
+of them, before and after; `kept.mjs` for a chain. Read their headers before you write a harness of your own.
+Prove the piece on a pod as you write it: laws, builds, shaders, mirrors, tracers, references. Nothing of it is
+computed on this machine but `pnpm lint`, `lab.mjs hlsl` and the scores of `photo_match.mjs`. <For an interface piece,
+in place of these two sentences and of all said of pods above: Prove it here, `SPACE_HERE=operator` before each command,
+on no pod (CLAUDE.md, "An interface task is this machine's").> Secrets stay on this machine.
 Commit on your branch; I land it. Report the numbers that prove the piece, the stills to look at by path, what of the
 tool failed, as it printed it, and what the pod taught, by the head of .claude/skills/pod-swarm/experience.md: read that
 file before your first command; the lessons I write there.

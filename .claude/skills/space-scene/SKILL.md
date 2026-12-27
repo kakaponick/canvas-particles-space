@@ -129,7 +129,9 @@ films in one video.
 
 The guide, `space_describe` and `space_check` read `src/` in Node, the server that of the checkout the
 session started in, `space.mjs` its own: check after every
-edit of a script. **What draws goes through `space.mjs`** (`node .claude/skills/space-scene/scripts/space.mjs preview |
+edit of a script. A look on several scenes at once, or before and after a change of the code, by one value or several,
+is one call of `shots.mjs` beside `space.mjs` (its header); one scene by several values stays the sweep's `--vary`.
+**Everything else that draws goes through `space.mjs`** (`node .claude/skills/space-scene/scripts/space.mjs preview |
 still | render`, from the checkout's root; its header gives the arguments), which draws on a shared pod, the page built
 from `src/` as it stands (`docs/checks.md`, "The shared pods"): `space_preview` and `space_render` draw on this machine's
 card, where rendering is forbidden.

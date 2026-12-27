@@ -24,6 +24,9 @@
 // runs stand outside the repository, a file a law in the temporary folder's KEPT, the newest of each law; those no run
 // has read for KEPT_DAYS go.
 //
+// A law that waits (`waiting`) judges nothing: its last run is kept a second time, by its subject's own text alone
+// (waitFile), and a landing prints it from there, told by its day, until that text is edited (laws.mjs --waits-kept).
+//
 // keptWork: the scene is in the key of nearly every law and most changes move it, but a newborn's past, most of a run,
 // is the step's model run on the numbers the scene hands it. So the model keeps a long run of its records by its own
 // code and every number it is handed: the law runs, its scene made and its numbers read anew, and a past already run on
@@ -207,6 +210,11 @@ export function readsOf (lines, subjects, scripts) {
 // `twin`: which of the laws of that name it is
 export function keptFile (key, name, twin) {
   return path.join(KEPT, `${sha(`${key}\n${name}\n${twin}`).slice(0, 40)}.json`)
+}
+
+// Where the last run of a law that waits is kept for a landing: by the text of its subject's file and the machine
+export function waitFile (subject, name, twin) {
+  return path.join(KEPT, `${sha(`waits\n${process.version} ${process.platform} ${process.arch}\n${path.basename(subject)}\n${codeOf(fs.readFileSync(subject))}\n${name}\n${twin}`).slice(0, 40)}.json`)
 }
 
 // A law's kept run, if every file its run read still holds what it held: a path from that run's tree root is read under

@@ -11,8 +11,8 @@ every other placeholder is the skill's.
 |---|---|
 | default | `master` |
 | install | `pnpm install --offline --frozen-lockfile` |
-| type-check | `node scripts/pod.mjs run --pod shared --no-page -- bash -c 'pnpm exec tsc && pnpm exec tsc -p tsconfig.node.json --noEmit'` — `src/` and `vite.config.ts`; the `.mjs` scripts have no types |
-| lint | `node scripts/pod.mjs run --pod shared --no-page -- pnpm lint` — the whole repository, every guard and the settings audit in it |
+| type-check | `node node_modules/typescript7/bin/tsc -p tsconfig.json && node node_modules/typescript7/bin/tsc -p tsconfig.node.json --noEmit` — here, a step of lint too: `src/` and `vite.config.ts`; the `.mjs` scripts have no types |
+| lint | `pnpm lint` — here, on no pod: the whole repository, the types, every guard and the settings audit in it |
 | test, one file | `node scripts/laws.mjs --subject <name>` — a file of `scripts/laws/` without `.mjs`; `node scripts/laws.mjs <words>` runs the laws whose sentence holds the words |
 | unit tests | `node scripts/laws.mjs --subject <name>,<name>` — the subjects `git grep -lE '\bm\.<module>\b' -- scripts/laws scripts/mirrors/rows.mjs` finds for each changed module of `src/lib/` and for `particle_store`: a file that `SUBJECTS` of `scripts/laws.mjs` lists is its own subject, `rows.mjs` is `mirrors`; a module left with no subject is reached by the suite alone |
 | guards | the lint command |

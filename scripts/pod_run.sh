@@ -7,6 +7,11 @@
 #   draws takes the pod's own turn at the card (turn.mjs).
 # - What the command wrote in scratch/ or a folder of POD_BACK, or its line names, is copied into the job's own new/
 #   beside its output, for the client to fetch: the folder's next command may lay it out anew before that.
+# - Two words of a job go to the log beside its code: `ready`, the seconds it took to come to its command (the packages, the
+#   page, a wait for its folder), and `browser`, cold or warm, which the film server (mcp/space_mcp.mjs) writes into POD_JOB.
+# - POD_KEPT is the pod's folder for what outlives a job and its checkout: a cache, a browser that stays up. Each keeps to
+#   a folder of its own there, and clears it itself.
+BEGAN=$EPOCHREALTIME
 W=${POD_ROOT:-/w}
 NAME=$1 COMMIT=$2 NEEDS=$3
 shift 3
@@ -40,8 +45,9 @@ wait_for_python_libraries () {
 
 # One lock file's packages are installed once a pod, each folder's node_modules a link to them: a copy in each (330 MB)
 # fills the pod's disk
-if [ "$NEEDS" != bare ]; then
-  M=$W/modules/$(git rev-parse "$COMMIT:pnpm-lock.yaml")
+packages () { # of the folder it stands in, laid out at commit $1
+  local M FILE
+  M=$W/modules/$(git rev-parse "$1:pnpm-lock.yaml")
   mkdir -p "$W/modules"
   exec 7> "$M.lock"
   flock 7
@@ -54,17 +60,21 @@ if [ "$NEEDS" != bare ]; then
   fi
   exec 7>&-
   if [ ! -L node_modules ]; then rm -rf node_modules && ln -s "$M/node_modules" node_modules; fi
-fi
+}
+[ "$NEEDS" != bare ] && packages "$COMMIT"
 
 # A page is built once per state of its sources, shared by the folders that hold that state and by the standing pods
-# (POD_KIN, their ids): each serves what it built on its port 8080, without public/, which every checkout holds
-if [ "$NEEDS" = page ]; then
-  KEY=$(git ls-tree "$COMMIT" src public index.html vite.config.ts tailwind.config.js postcss.config.js tsconfig.json package.json pnpm-lock.yaml films/opening scripts/film_lengths.mjs | sha1sum | cut -c1-16)
-  exec 8> "$W/dist/$KEY.lock"
+# (POD_KIN, their ids): each serves what it built on its port 8080, without public/, which every checkout holds. PAGE is
+# where commit $1's stands; the folder is laid out at it
+page () {
+  local KEY NEW ASKED KIN ONE HERE=$PWD
+  KEY=$(git ls-tree "$1" src public index.html vite.config.ts tailwind.config.js postcss.config.js tsconfig.json package.json pnpm-lock.yaml films/opening scripts/film_lengths.mjs | sha1sum | cut -c1-16)
+  PAGE=$W/dist/$KEY
+  exec 8> "$PAGE.lock"
   flock 8
-  if [ ! -f "$W/dist/$KEY/index.html" ]; then
+  if [ ! -f "$PAGE/index.html" ]; then
     # Leftovers of a build cut short
-    NEW=$W/dist/$KEY.new
+    NEW=$PAGE.new
     rm -rf "$NEW" "$NEW".*
     ASKED=
     for KIN in $POD_KIN; do
@@ -81,21 +91,37 @@ if [ "$NEEDS" = page ]; then
     if [ ! -d "$NEW" ]; then
       echo "pod: building the page"
       pnpm exec vite build --outDir "$NEW" --emptyOutDir > "$AT.log" 2>&1 || { tail -30 "$AT.log"; exit 92; }
-      (cd "$NEW" && tar cz --exclude-from=<(cd "$AT/public" && find . -type f) -f "$W/pub/$KEY.part" . && mv "$W/pub/$KEY.part" "$W/pub/page-$KEY.tgz")
+      (cd "$NEW" && tar cz --exclude-from=<(cd "$HERE/public" && find . -type f) -f "$W/pub/$KEY.part" . && mv "$W/pub/$KEY.part" "$W/pub/page-$KEY.tgz")
     fi
-    mv "$NEW" "$W/dist/$KEY"
+    mv "$NEW" "$PAGE"
   fi
   exec 8>&-
-  touch "$W/dist/$KEY"
+  touch "$PAGE"
+}
+if [ "$NEEDS" = page ]; then
+  page "$COMMIT"
+  export SPACE_DIST=$PAGE
+  # The page of the commit the branch left master at, for a command that holds the two side by side (run --base-page)
+  if [ -n "$POD_BASE_PAGE" ]; then
+    BASE_AT=$AT.base
+    git -C "$W/repo.git" worktree remove --force "$BASE_AT" 2> /dev/null
+    git -C "$W/repo.git" worktree add -q --detach "$BASE_AT" "$SPACE_BASE" && cd "$BASE_AT" || exit 90
+    packages "$SPACE_BASE"
+    page "$SPACE_BASE"
+    export SPACE_DIST_BASE=$PAGE
+    cd "$AT" && git -C "$W/repo.git" worktree remove --force "$BASE_AT"
+  fi
   find "$W/dist" "$W/pub" -mindepth 1 -maxdepth 1 \( -type d -o -name 'page-*' \) -mmin +120 -exec rm -rf {} +
-  export SPACE_DIST=$W/dist/$KEY
 fi
 
 # The folders git ignores and a command writes into (scratch/, a film's out/) come with no push
 mkdir -p scratch
 for WORD in "$@"; do [[ $WORD =~ ^[A-Za-z0-9_][A-Za-z0-9._/-]*/[A-Za-z0-9._-]+$ ]] && mkdir -p "$(dirname "$WORD")"; done
-export CHROME_PATH=/usr/local/bin/chrome-card
+# A rehearsal's pod names a browser of its own
+export CHROME_PATH=${CHROME_PATH:-/usr/local/bin/chrome-card} POD_JOB=$JOB POD_KEPT=$W/kept
+mkdir -p "$POD_KEPT"
 touch "$AT.start"
+awk "BEGIN { printf \"%.1f\", ${EPOCHREALTIME/,/.} - ${BEGAN/,/.} }" > "$JOB/ready"
 "$@" 9>&-
 CODE=$?
 # A browser keeps what it reads on the disk, and with none left says that a picture which is there cannot be read

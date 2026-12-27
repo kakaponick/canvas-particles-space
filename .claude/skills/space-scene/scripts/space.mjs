@@ -24,8 +24,12 @@
 //   timeline, so no check is needed before it.
 // - guide, describe and check read src/ in Node: under a second, no browser, no turn. preview, still and render go to a
 //   shared pod (scripts/pod_first.mjs), which builds the page from the working tree.
-// - The page before a change is drawn from a worktree at that commit, one after the other on one pod: another card
-//   draws other bytes.
+// - Stills of the page before a change beside the page now are shots.mjs's ("base": true), the commit the branch left
+//   master at. Any other commit's page is drawn from a worktree at it, on the same pod: another card draws other bytes.
+// - On a pod a preview or a still is drawn by a browser that stands there between calls (mcp/warm_browser.mjs): the first call
+//   of a page starts it, the next pays for its frames alone. One drawn before from the same film, pictures and page is
+//   given as it was, and says so. SPACE_FRESH=1 before the command draws it again, SPACE_COLD=1 by a new browser, for a
+//   compile timed cold.
 // - --vary draws the film once for each value of a setting, each grown on its own, on one sheet; --variants takes a
 //   file with a list of patches, several settings each.
 // - "Picture:" is each frame in numbers, or over a render every frame's.
@@ -194,7 +198,7 @@ try {
 }
 if (['preview', 'still', 'render'].includes(command)) podFirst(import.meta.url)
 
-const server = spawn(process.execPath, [path.join(root, 'mcp', 'space_mcp.mjs')], { cwd: root, stdio: ['pipe', 'pipe', 'inherit'] })
+const server = spawn(process.execPath, [path.join(root, 'mcp', 'space_mcp.mjs')], { cwd: root, stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, ...(process.env.SPACE_COLD ? {} : { SPACE_WARM: '1' }) } })
 const waiting = new Map()
 let nextId = 1
 readline.createInterface({ input: server.stdout }).on('line', line => {
@@ -219,7 +223,7 @@ try {
     const reply = await call('tools/call', { name: job.tool, arguments: job.args })
     if (reply.error) throw new Error(reply.error.message)
     const { content, isError } = reply.result
-    const text = content.filter(part => part.type === 'text').map(part => part.text).join('\n')
+    const text = content.filter(part => part.type === 'text' && part.text !== '').map(part => part.text).join('\n')
     const label = jobs.length > 1 ? `${job.name}: ` : ''
     if (isError) {
       console.log(`${label}FAILED: ${text}`)

@@ -6,6 +6,8 @@
 //   node scripts/laws.mjs --jobs 1 <words> in this process alone, for a profiler or a debugger
 //   node scripts/laws.mjs --jobs <n>       in n processes, whatever the other runs take (land.mjs: the threads free)
 //   node scripts/laws.mjs --subject <names> [<words>]  the laws of those files of scripts/laws/, split at commas
+//   node scripts/laws.mjs --waits-kept     a law that waits printed from its last run, whatever moved since but its own
+//                                          subject's text (land.mjs: such a law judges nothing)
 //   node scripts/laws.mjs --fresh [<words>] every law run, none printed from a kept run and no work read from one
 //
 // The words name a law in any subject whose sentence holds them: "piece" names some twenty-five. Take words
@@ -79,7 +81,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { podFirst } from './pod_first.mjs'
 import { threads } from './threads.mjs'
-import { KEPT, heldAt, keep, keptFile, keptRun, openWork, readsOf, recordReads, subjectKeys, sweepKept, tellWork, workRead } from './laws_kept.mjs'
+import { KEPT, heldAt, keep, keptFile, keptRun, openWork, readsOf, recordReads, subjectKeys, sweepKept, tellWork, waitFile, workRead } from './laws_kept.mjs'
 
 // The subjects, a file of scripts/laws/ each by its name, in the order their laws are printed
 const SUBJECTS = ['stars', 'system', 'pair', 'pair_sight', 'ringing', 'merger', 'rays', 'kerr', 'light_front', 'measure', 'sheet_measure', 'sheet_matter', 'sheet_light', 'mirrors',
@@ -442,19 +444,24 @@ function shareOut (entries, order, shares, jobs, folder, settle, addWork) {
   })
 }
 
-// What stands before a law's words on the command line: --jobs <n>, --subject <names>, --fresh
+// What stands before a law's words on the command line: --jobs <n>, --subject <names>, --waits-kept, --fresh
 function asked (given) {
   const usage = why => {
-    console.error(`${why ? `${why}\n` : ''}node scripts/laws.mjs [--jobs <n>] [--subject <names>] [--fresh] [<words of a law's name>]`)
+    console.error(`${why ? `${why}\n` : ''}node scripts/laws.mjs [--jobs <n>] [--subject <names>] [--waits-kept] [--fresh] [<words of a law's name>]`)
     process.exit(2)
   }
   let jobs = null
   let fresh = false
+  let waitsKept = false
   let subjects = null
   let at = 0
   for (; at < given.length && given[at].startsWith('--'); at++) {
     if (given[at] === '--fresh') {
       fresh = true
+      continue
+    }
+    if (given[at] === '--waits-kept') {
+      waitsKept = true
       continue
     }
     if (given[at] === '--subject') {
@@ -468,11 +475,11 @@ function asked (given) {
     jobs = count
     at++
   }
-  return { jobs, fresh, subjects, filter: given.slice(at).join(' ').toLowerCase() }
+  return { jobs, fresh, waitsKept, subjects, filter: given.slice(at).join(' ').toLowerCase() }
 }
 
 async function run () {
-  const { jobs, fresh, subjects: chosen, filter } = asked(process.argv.slice(2))
+  const { jobs, fresh, waitsKept, subjects: chosen, filter } = asked(process.argv.slice(2))
   const started = performance.now()
   lowerPriority()
   sweepKept()
@@ -512,14 +519,22 @@ async function run () {
     tellWork(folder, workers, fresh)
     openWork(folder)
     const twins = new Map()
-    const places = entries.map(entry => {
+    const waitPlaces = []
+    const places = entries.map((entry, index) => {
       const named = `${entry.subject}\n${entry.name}`
       const twin = twins.get(named) ?? 0
       twins.set(named, twin + 1)
+      if (entry.waits) waitPlaces[index] = waitFile(subjects[entry.subject], entry.name, twin)
       return keptFile(keys[entry.subject], entry.name, twin)
     })
     const heldNow = new Map()
     if (!fresh) order.forEach((index, place) => { kept[place] = keptRun(places[index], root, heldNow) })
+    if (waitsKept && !fresh) {
+      order.forEach((index, place) => {
+        const last = kept[place] || !entries[index].waits ? null : keptRun(waitPlaces[index], root, heldNow)
+        if (last) kept[place] = { ...last, since: last.at }
+      })
+    }
     // What the processes are handed: a law, or each case of a law over cases, but the kept ones
     const shares = order.flatMap((index, place) => kept[place] ? [] : (entries[index].cases ?? [null]).map((_, part) => ({ place, part })))
     shareCount = shares.length
@@ -536,7 +551,7 @@ async function run () {
         const entry = entries[order[printed]]
         const { ended, seconds, detail } = results[printed]
         const head = ended === 'waits' ? `waits for ${entry.waits}` : ended === 'holds now' ? `holds now, and waited for ${entry.waits}: enter it as a law` : ended
-        console.log(`${head}  ${seconds.toFixed(2)} s${results[printed].kept ? ' kept' : ''}  ${entry.name}\n${detail}`)
+        console.log(`${head}  ${seconds.toFixed(2)} s${results[printed].kept ? ' kept' : ''}${results[printed].since ? ` from its run of ${results[printed].since.slice(0, 10)}` : ''}  ${entry.name}\n${detail}`)
       }
     }
     order.forEach((_, place) => { if (kept[place]) print(place, null) })
@@ -585,8 +600,10 @@ async function run () {
       .map(files => Object.fromEntries(files.filter(file => !own.some(at => file.toLowerCase().startsWith(at))).map(file => [named(file), heldAt(file)])))
     order.forEach((index, place) => {
       const result = results[place]
-      if (result.kept || result.ended === 'BROKEN') return
-      keep(places[index], { ended: result.ended, seconds: result.seconds, processor: result.processor, detail: result.detail }, held[entries[index].subject])
+      if (result.ended === 'BROKEN') return
+      const told = { ended: result.ended, seconds: result.seconds, processor: result.processor, detail: result.detail }
+      if (entries[index].waits && !result.since && !(result.kept && fs.existsSync(waitPlaces[index]))) keep(waitPlaces[index], told, {})
+      if (!result.kept) keep(places[index], told, held[entries[index].subject])
     })
   } finally {
     fs.rmSync(folder, { recursive: true, force: true })
