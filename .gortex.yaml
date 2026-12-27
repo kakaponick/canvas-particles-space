@@ -1,0 +1,9 @@
+# What Gortex indexes here (the `gortex-cli` skill): its own list and the root .gitignore, and past them scratch/,
+# which ignores itself by a .gitignore inside it that Gortex does not follow
+exclude:
+  - "scratch/**"
+
+# Asked, never written through: agents edit with their own tools, and memory waits for the operator's word
+mcp:
+  tools:
+    deny: [edit, refactor, remember, publish_review, workspace_admin]

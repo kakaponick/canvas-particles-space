@@ -35,6 +35,8 @@ them.
   for, hours and dollars named, as `pod-swarm` and `film-voice` say) and before a download
   over a gigabyte (a model, a dataset, a library's snapshots: the internet goes through a phone; its size
   named). A plan leaves such a fetch out and lists it, with its size, among what is left.
+- **Who calls a function and what a change to it reaches** is a question for Gortex, the graph of the code (the `gortex`
+  MCP server), beside Grep and Read; it sees no GLSL. The `gortex-cli` skill says how to ask and when to doubt it.
 - **Defects are fixed in the task**: a bug, a red check, a reviewer's blocker or major found while making
   or changing something is fixed without asking (a rented machine excepted) and named in the report. A
   question, an audit or a review the operator asked for only reports.

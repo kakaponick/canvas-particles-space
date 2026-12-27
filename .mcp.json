@@ -23,6 +23,10 @@
     "space": {
       "command": "node",
       "args": ["mcp/space_mcp.mjs"]
+    },
+    "gortex": {
+      "command": "gortex",
+      "args": ["mcp"]
     }
   }
 }
