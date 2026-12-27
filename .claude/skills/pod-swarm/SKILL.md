@@ -13,6 +13,9 @@ its commands.
 The agents, the code and every sign-in stay on this machine; a pod gets the working tree and runs a command. A pod that
 ends takes with it only what was not brought back: its running jobs, and a `--detach` job nobody followed.
 
+What earlier pods taught is [experience.md](experience.md): read it before step 1, and again when a pod's job fails or
+what it draws looks wrong. What yours teach is written there (step 6).
+
 | The work | Where |
 |---|---|
 | A reference: the equations whole, a fine grid, many seeds (Python with numpy, scipy, numba; or Node) | pod |
@@ -102,8 +105,9 @@ here nor to another pod by itself.
 
 Prove the piece on a pod as you write it: laws, lint, builds, shaders, mirrors, tracers, references. Nothing of it is
 computed on this machine but `lab.mjs hlsl` and the scores of `photo_match.mjs`. Secrets stay on this machine.
-Commit on your branch; I land it. Report the numbers that prove the piece, the stills to look at by path, and what of
-the tool failed, as it printed it.
+Commit on your branch; I land it. Report the numbers that prove the piece, the stills to look at by path, what of the
+tool failed, as it printed it, and what the pod taught, by the head of .claude/skills/pod-swarm/experience.md: read that
+file before your first command; the lessons I write there.
 ```
 
 A piece that matches a look to a photograph names in its brief the photographs, the distance that is its goal, and this
@@ -158,10 +162,13 @@ new word and mended tool.
 2. Land the common part first, then the pieces one after another (`node scripts/land.mjs --drop`, from each piece's
    worktree, in the background, since its wait and its checks may outlast a call), each piece rid of the common commit by `git rebase --onto master <common commit>`, whose hash `git log
    master..HEAD` shows there, before its commits are folded: in a shared list that conflicts, master's text stays and
-   the piece's lines are added to it. Then `down landing`, unless `land.mjs who` names another's.
+   the piece's lines are added to it. The lessons of this work's pods, those in the delegates' reports too, go into
+   `experience.md` by the rule at its head and land with the last piece. Then `down
+   landing`, unless `land.mjs who` names another's.
 3. Report: the pieces, each with its result; the pods, each with card, cloud, $/h, minutes and dollars (one that got no
    card with what `up` says its dropped tries cost, one that ended by itself with an estimate, called that; one raised
    again with the sum `down` prints); the balance, which Runpod counts minutes late; what stayed unchecked.
 
-Done when every piece is landed or named as not landed with its reason, none of your pods is left but a shared one, and
+Done when every piece is landed or named as not landed with its reason, each lesson due stands in
+`experience.md` or the report says none was, none of your pods is left but a shared one, and
 `git worktree list` names only the worktrees of pieces not landed.

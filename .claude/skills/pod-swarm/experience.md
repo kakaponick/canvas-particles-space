@@ -1,0 +1,39 @@
+# What the pods have taught
+
+A lesson is due here when a pod cost you time or money and the next agent would pay for it again: a message that names
+the wrong cause, a time or a price a plan can use, an order of work that saves a run. It goes into the task's commit,
+under its part below, as what is seen, what it is and what to do. A lesson that changed is rewritten where it stands,
+and one a tool has taken over is deleted. For a pod's habit this file is the place "beside the tool" that the friction
+log's rule names; what a tool still lacks is an entry of that log (`friction.md` of the `space-scene` skill), and how a
+command is called stands in `node scripts/pod.mjs --help`.
+
+## What to raise, and what it costs
+
+- **A landing** is cents: an RTX 3070 at $0.13 an hour, raised with `--hours 1 --rate 0.6 --budget 1 --cpus 14`, runs
+  lint, the build, the mirrors and every law; `node scripts/land.mjs log` tells their seconds.
+- **A long film**: the minutes and the price of a strong card and of cheap ones stand in the header of
+  `scripts/pod_film.mjs`. Its parts go side by side on one pod: one alone takes nearly as long as four.
+
+## When a job fails, or what it draws looks wrong
+
+- **A picture that "cannot be read (Failed to fetch)"**, though it is there: the pod's 40 GB disk is full (`pod.mjs
+  status` tells what is free). Remove your raw downloads and old frames there. What a job writes for itself alone goes to
+  `/dev/shm`, the pod's memory, where that is over 24 GB, and is removed as the job ends.
+- **`WebGL 2 is not available` or `context loss` from one still of a call to its last**: the still before the first of
+  them held the card too long (a globe in 4K at `fine` 6), and the browser closed the page's drawing. The heavy one goes
+  in a call of its own, smaller or less fine. A page of your own that loses its first context some 2.5 s after the start
+  is not too heavy: the header of `scripts/lab.mjs` says how it waits.
+- **Variants that all come out the same** were perhaps never drawn: put beside them one that must change the picture, a
+  whole layer taken out. Where that one looks the same too, another build was drawn: drop the results, and draw again
+  with `SPACE_DIST=dist` after the build.
+- **`OpenEncodeSessionEx failed: unsupported device`** on a card that has an encoder: the host withholds it. Keep the pod:
+  ffmpeg encodes on its processors, 98 % of the finest contrast kept and no time lost, since a render waits for the
+  drawing. Raise the next one with `--encoder`.
+- **A command with a path of the pod's own (`/tmp/...`, `/w/...`) that did nothing**: Git Bash made it a Windows path on
+  its way, as the line `ended with` shows. Such a path goes inside quotes, `-- bash -c 'rm -f /tmp/x'`, or in a script.
+
+## How to spend fewer minutes
+
+- **Variants of one shader are one job**, a script that edits, builds and draws them in turn, with `SPACE_DIST=dist` set
+  inside it: 40 seconds each for a still in 4K, their crops pasted into one picture. A call for each lays out the tree
+  and starts a browser anew.

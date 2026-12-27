@@ -79,6 +79,9 @@ Cutting, briefing, proving and landing pieces is `pod-swarm`'s.
   4. ends its thread's needless jobs: on a pod by `pod.mjs stop <job>`, in line by killing them.
 - **Wait by the tool** (the operator, 26.12.2026; a hook holds it): a pod's command runs in the foreground, `pod.mjs
   wait` hears out one still at work, a notice tells a delegate's end; its jobs end first.
+- **What pods taught is `.claude/skills/pod-swarm/experience.md`** (the operator, 27.12.2026): read it before your
+  first job on a pod and when one fails or draws wrong. What yours teaches goes in by its head's rule, with any task's
+  commit; a delegate's, into its report.
 - **A photograph is matched by `photo_match.mjs`, on a budget** (the operator, 26.12.2026): at OVER its best is put
   back and reported.
 

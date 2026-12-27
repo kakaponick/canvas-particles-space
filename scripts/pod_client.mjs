@@ -942,7 +942,7 @@ async function status () {
       process.exitCode = 1
       return
     }
-    console.log(`${told.cpus} processors${isShared(pod.name) ? `, ${told.running.length} of ${told.places} places taken` : ''}; the card ${told.card}; ${told.idle} s since the last command`)
+    console.log(`${told.cpus} processors${isShared(pod.name) ? `, ${told.running.length} of ${told.places} places taken` : ''}; the card ${told.card}; ${told.disk} GB of its disk free; ${told.idle} s since the last command`)
     for (const { id, doing, job } of told.running) console.log(`running: ${id}, ${DOING[doing]}${job ? `, ${Math.round((Date.now() - job.began) / 1000)} s: ${job.line.join(' ').slice(0, 100)}` : ''}`)
     // Its files go with the pod until somebody brings them back
     for (const id of told.ended.filter(one => jobAt(pod, one)?.followed !== true)) console.log(`ended, nothing of it brought back yet: pod.mjs wait ${id}`)

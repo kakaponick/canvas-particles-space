@@ -98,6 +98,9 @@ export CHROME_PATH=/usr/local/bin/chrome-card
 touch "$AT.start"
 "$@" 9>&-
 CODE=$?
+# A browser keeps what it reads on the disk, and with none left says that a picture which is there cannot be read
+DISK=$(df --output=avail -BG . | tail -1 | tr -dc 0-9)
+if [ "${DISK:-99}" -lt 5 ]; then echo "pod: $DISK GB of its disk free, too little for a browser: remove what your jobs left there (du -sh /tmp/* $W/*)"; fi
 mkdir -p "$JOB/new"
 kept () {
   local ONE

@@ -94,6 +94,7 @@ const LOOK = `${ROOM}
 echo "room $CPUS $GB"
 echo "card $(nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader 2> /dev/null || echo unknown)"
 echo "idle $(($(date +%s) - $(stat -c %Y used)))"
+echo "disk $(df --output=avail -BG . | tail -1 | tr -dc 0-9)"
 group () { ps -o pgid= -p "\${1:-0}" 2> /dev/null | tr -d ' '; }
 DRAWS=$(group "$(head -1 /tmp/space-chrome-turn 2> /dev/null | cut -d' ' -f1)")
 WAITS=" $(ls /tmp/space-chrome-queue 2> /dev/null | cut -d- -f2 | sed 's/^0*//' | while read -r P; do group "$P"; done | tr '\\n' ' ') "
@@ -120,6 +121,7 @@ export const look = (pod, { keep } = {}) => new Promise(resolve => {
       places: Math.max(2, Math.min(12, Math.floor(cpus / 2.5), Math.floor(gb / 8))),
       card: of('card'),
       idle: Number(of('idle')),
+      disk: Number(of('disk')), // gigabytes free
       running: lines.filter(([word]) => ['draws', 'waits', 'works'].includes(word)).map(([doing, id]) => ({ id, doing, job: jobAt(pod, id) })),
       ended: lines.filter(([word]) => word === 'ended').map(([, id]) => id)
     })

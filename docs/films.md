@@ -86,17 +86,16 @@ A reel is several films in one video (`src/lib/reel.ts`, `src/lib/reel_render.ts
 - **The film server encodes outside the browser where the machine lets it**: Chrome cannot hand frames to
   another program, so the server's browser is then Electron (`mcp/local_host.cjs`), whose page gets
   `window.spaceEncoder` (`mcp/local_encoder.cjs`: ffmpeg on `h264_nvenc`, on Linux on `libx264` where the card gives
-  no encoder, NV12 frames over a socket).
-  `encodeLocally` feeds it, `frame_pack.ts` turning the finished frame into NV12 on the card and reading it
-  back a few frames behind. It replaces `encodeVideo`'s encoder and nothing else, so every kind of film goes
+  no encoder). `encodeLocally` feeds it, `frame_pack.ts` turning the finished frame into NV12 on the card and
+  reading it back a few frames behind. It replaces `encodeVideo`'s encoder alone, so every kind of film goes
   through it.
 - **The machine is set up by hand, once**: Electron in `~/.space-film/electron/` and an ffmpeg with
   `h264_nvenc` at `~/.space-film/ffmpeg` or on the `PATH`, or the two named by `SPACE_ELECTRON` and
-  `SPACE_FFMPEG`. `findLocalEncoder` looks, tries one frame, and with none to take it leaves the film to
+  `SPACE_FFMPEG`. `findLocalEncoder` tries one frame, and with none to take it leaves the film to
   Chrome; `SPACE_BROWSER_ENCODER=1` asks for Chrome on a machine with both (in Chrome the browser's encoder is
   the faster at 4K; in Electron ffmpeg takes every frame). A render's answer names its `encoder`.
 - **The two give the same frames, not the same file**: ffmpeg spends the bitrate a quality names, on the
-  processor what the picture takes at one quality, as the card's browser encoder does at its quantizer, and ffmpeg writes the video range where Chrome
+  processor, like the card's browser encoder, what the picture takes at one quality, and ffmpeg writes the video range where Chrome
   writes the full one, each saying so in the stream.
 - **A render through the MCP server is never held in the page**: the file is sent as it is encoded, a piece at
   a time with its place (`upload`, `at`), the server writing each in place, and room for the index is kept at
