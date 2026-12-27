@@ -17,16 +17,6 @@ On previews, the film mode, reels, voices and the live page, newest first; frict
   that takes them and its `input` from the reel it names.
 - Where: `review.mjs`, `space.mjs preview`, `handDown` in `src/lib/reel.ts`; references/reels.md (the habit).
 
-### The first drawing of every command compiled for a minute, its shaders kept from the last (2026-12-25)
-- Missing: the reason a browser given the kept `GPUCache` compiles the page's programs again, found on a machine
-  no other agent draws on: one tracer drawn over and over leaves a folder half a megabyte larger each time and still
-  compiles. The browser is not killed too early (it leaves by itself in 0.15 s), and room for 256 MB
-  (`--gpu-disk-cache-size-kb`, `--gpu-program-cache-size-kb`) did not help. Two checkouts also replace each other's
-  folder.
-- Where: `layShaders` and `keepShaders` in `mcp/space_mcp.mjs`; docs/films.md, "The shaders a browser compiled".
-  Meanwhile the films and seconds to look at share one call (the header of `space.mjs`), and a test keeps the
-  machine's TEMP, where the turn lives (the header of `scripts/turn.mjs`).
-
 ### A sheet lost after its wait: the page was not up in 30 seconds on a loaded machine (2026-12-25)
 - Missing: a second load of the page before the turn is given back, and the page's own errors in the message: it says
   to rebuild, though the same build came up in 2.5 s with none a minute later, and the place in the queue is gone.
