@@ -2,6 +2,17 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on what a film shows and says: its looks, words, bodies, narration and the operator's notes, newest first.
 
+### A picture panned with no hole in the scene (2026-12-27)
+- Missing: a check that calls `cameraX` and `cameraY` inert at `blackHoleSize` 0, where they count in radii of nothing, and a pan
+  told in shares of the frame.
+- Where: `layZoom` in `src/lib/camera_pose.ts`, the gates of the two keys in `src/lib/simulation_specs.ts`; knobs/camera.md
+  (the habit).
+
+### A body of a star system with a face of its own (2026-12-27)
+- Missing: bands or a map on a body of `starSystem`, whose face is one color or a ground with clouds: Saturn's bands are circles
+  of latitude laid over it, and lie over the rings that pass before it too.
+- Where: `starSystem` in `src/lib/star_system.ts`; clip 3 of `films/flat_galaxy/`.
+
 ### An Earth with a painted rim, sent back by the operator (2026-12-26)
 - Missing: the globe's air (`src/lib/air_light.ts`) on the scene's own planet, whose Air is still a tint of its rim toward one
   colour (`composite_planet.ts`).

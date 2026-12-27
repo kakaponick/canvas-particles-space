@@ -92,6 +92,10 @@ One law each, popular science in Russian, each with a frame of its own (the grad
   the places of real stars, then of real galaxies, then of the thin slice of the survey that shows its filaments and
   voids (`points:` shapes, knobs/shape.md; its `places.py` makes their files), the light that left with the camera
   overtaken and shrinking behind it.
+- `flat_galaxy/flat_galaxy.json`: why the Galaxy is a disc: two clouds alike, whose particles collide in one and pass through
+  each other in the other, a computed motion the field plays (4, 5; knobs/shape.md, "A computed motion"); Saturn as a body of
+  a star system with its rings as three flows, edge on (3); the Oort cloud at its true size (7); the planets' circles at
+  their true lean before the Milky Way (9).
 
 The Ray Traced lens and spin:
 

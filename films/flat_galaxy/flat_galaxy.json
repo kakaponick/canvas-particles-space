@@ -1,0 +1,79 @@
+{
+  "size": "vertical",
+  "fps": 60,
+  "platforms": "all",
+  "subtitles": {
+    "emphasis": "color",
+    "accent": "#ffd98a"
+  },
+  "clips": [
+    {
+      "name": "плоская",
+      "film": "films/flat_galaxy/clips/01_flat.js"
+    },
+    {
+      "name": "планеты",
+      "film": "films/flat_galaxy/clips/02_planets.js",
+      "transition": {
+        "kind": "black",
+        "seconds": 0.4
+      }
+    },
+    {
+      "name": "кольца",
+      "film": "films/flat_galaxy/clips/03_saturn.js",
+      "transition": {
+        "kind": "black",
+        "seconds": 0.4
+      }
+    },
+    {
+      "name": "облако",
+      "film": "films/flat_galaxy/clips/04_cloud.js",
+      "transition": {
+        "kind": "black",
+        "seconds": 0.5
+      }
+    },
+    {
+      "name": "два облака",
+      "film": "films/flat_galaxy/clips/05_twin.js",
+      "transition": {
+        "kind": "black",
+        "seconds": 0.4
+      }
+    },
+    {
+      "name": "слияние",
+      "film": "films/flat_galaxy/clips/06_merge.js",
+      "transition": {
+        "kind": "dissolve",
+        "seconds": 0.5
+      }
+    },
+    {
+      "name": "облако Оорта",
+      "film": "films/flat_galaxy/clips/07_oort.js",
+      "transition": {
+        "kind": "black",
+        "seconds": 0.4
+      }
+    },
+    {
+      "name": "верх",
+      "film": "films/flat_galaxy/clips/08_north.js",
+      "transition": {
+        "kind": "black",
+        "seconds": 0.4
+      }
+    },
+    {
+      "name": "загадка",
+      "film": "films/flat_galaxy/clips/09_tilt.js",
+      "transition": {
+        "kind": "dissolve",
+        "seconds": 0.5
+      }
+    }
+  ]
+}

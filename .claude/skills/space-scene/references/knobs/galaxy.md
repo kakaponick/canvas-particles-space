@@ -25,10 +25,12 @@ Milky Way at the defaults; the `Spiral Galaxy` preset is one ready.
 | An echo crosses the disc | `galaxyFront` 0.5 to 60 on a track, `galaxyFrontLight` 3 to 4, `colorLight` its colour |
 | A grand spiral; a tattered one | `galaxyArms` 2, `galaxyRagged` 0.5; `galaxyRagged` 2.4, `galaxyYoungLight` 2.8 |
 
-- **A hole at the defaults stands before its middle**: `blackHoleSize` 0 clears it. A flow keeps its place there, its radii
-  then in `gridLatticeUnit`; for a caption, `blackHoleSize` 0.1 keeps the place and shows nothing. With `galaxyAcross`,
-  `galaxyDown` or `galaxyAway` set, the hole, its flows and its caption stay at the place those three count from; where
-  the galaxy's middle is seen the script works out (the function seen in `films/tenfold/clips/01_out.js`).
+- **A hole at the defaults stands before its middle**: `blackHoleSize` 0 clears it. A flow keeps its place there, its
+  radii then in `gridLatticeUnit`; for a caption, `blackHoleSize` 0.1 keeps the place, its shadow a black dot on the
+  middle in a long lens. To stand the galaxy higher or lower in the frame, keep `blackHoleSize` 0 and turn the head
+  (camera.md, "The subject in the middle"). With `galaxyAcross`, `galaxyDown` or `galaxyAway` set, the hole, its flows
+  and its caption stay at the place those three count from; where the galaxy's middle is seen the script works out (the
+  function seen in `films/tenfold/clips/01_out.js`).
 - **A pass**: the hole's place stands for the Sun, and the camera backs away from it along the line through the other galaxy.
   1. The disc is always 98 of the galaxy's own thousands of light years across. One W times as wide as the Milky Way takes
      its true place divided by W, and W times the Milky Way's `galaxySize` (Andromeda: W 1.5, 2 511 becomes 1 674).

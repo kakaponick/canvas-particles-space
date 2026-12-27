@@ -4,6 +4,15 @@ A pan (`cameraX`, `cameraY`, `cameraPair`) needs `cameraZoom` above 1: it moves 
 the scene draws and stops at its edge, (1 - 1 / zoom) / 2 of the frame each way. A film that pans and never
 zooms in is told so; to move the picture at a zoom of 1, move the hole (`blackHoleX`, `blackHoleY`).
 
+A pan counts in the hole's radii, so at `blackHoleSize` 0 it moves nothing, and no check says so. To move a picture that
+shows no hole (`films/flat_galaxy`):
+- **The subject in the middle** (a galaxy): turn the head, `cameraLookPitch` below 0 to lift it, at any zoom; the angle is
+  three-d.md's ("turn the head instead"). Under a `cameraRoll` that angle's tangent goes to `cameraLookPitch` times the
+  roll's cosine and to `cameraLookYaw` times its sine (the function lift of clip 1).
+- **A subject off the middle**, brought in by the zoom: `blackHoleSize` 0.1 with `cameraX` and `cameraY`, whose unit is then a
+  thousandth of the frame's short side. From a zoom of some 6 the hole's shadow shows as a black dot, so keep its place on a
+  black part of the picture (the function pan of clip 4).
+
 Keys: `cameraZoom`, `cameraX`, `cameraY`, `cameraPair`; what counts as a cut, `cameraCutZoom`,
 `cameraCutShift`, `cameraCutTurn`; the frame in metres, `frameMetres` (knobs.md, "The unit everything is
 measured in").

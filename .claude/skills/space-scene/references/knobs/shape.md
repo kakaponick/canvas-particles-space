@@ -55,6 +55,11 @@ A settled shape shines by itself: a particle that stands still lays its light on
   on the way back the particles go over in the reverse order. Each file gives a new place only to a particle whose old
   one has by its moment left the frame or gone behind a wall (`films/sponge/dive.py` makes the files,
   `films/sponge/clips/05_dive.js` plays them).
+- A computed motion played by the field, at any pace: a points: file a stage, #ordered after its address, particle n the same in
+  each, 65 500 places at most and the field of as many particles. At `shapeStagger` 0 run `shapeMorph` to 1 and back to 0 in
+  turn, a stage each way, and change the file it has just left. Between two stages a particle goes straight, so write a turning
+  body in axes that turn with it and give the turn back by `shapeTurn`, stepped from 180 to -180 (`films/flat_galaxy/clouds.py`
+  makes the files, the function play of its clip 4 plays them, forward only).
 - Trap: zoomed out, a catalogue's places crowd together and stop streaking, each laying its light on one spot -> the
   frame burns out. Lower `baseBrightness` as the frame grows, and as the camera slows, which stops the streaks at any
   zoom (`films/tenfold` at 48 s, from 6 to 0.7), read off stills. A crowd left behind keeps its brightness as
