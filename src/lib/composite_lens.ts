@@ -271,6 +271,7 @@ ${RING_BEND_GLSL}
   // from up toward the left; "growth" the hole's while the camera moves with the growth (0 for the static camera);
   // "share" Lens Formed's share of the bend. "fell" is made 1 where the ray falls in
   vec3 tracedLook (vec2 psi, float theta, vec2 side, vec3 ahead, vec3 right, vec3 down, vec4 spin, float u, float growth, float share, inout float fell) {
+#ifdef SPUN
     if (spin.x > 0.0) {
       // A spinning hole: the ray leaves its plane, so it is followed in both of the camera's angles, chi measured from
       // the axis's right toward its up, and the scene is read from the direction it escapes to (kerrRayFrom). The
@@ -288,6 +289,7 @@ ${RING_BEND_GLSL}
       vec3 own = psi.y * ahead + psi.x * (side.x * right + side.y * down);
       return mix(own, look, share);
     }
+#endif
     // The angle from the hole's direction the ray comes from. Round a lone still hole in a growing space, by the camera
     // that moves with the growth, its sky the growth's horizon; in a shrinking space (growth below 0), by the camera
     // that moves in with it, within that horizon

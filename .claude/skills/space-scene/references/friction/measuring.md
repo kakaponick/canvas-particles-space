@@ -53,10 +53,10 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   whole text with the page on the whole text, so every uniform the variant reads is the page's own).
 
 ### What of the step fxc's minutes go to, read by cutting its HLSL by hand (2026-12-16)
-- Missing: `lab.mjs hlsl --cut <functions>`, a program's HLSL with each named function's body emptied (its calls
-  kept) compiled beside the whole in one batch, each's seconds as a share of the whole's, and `--inlined`, each
-  function's copies once fxc writes every call out and the statements they add; the seconds of a batch move with how
-  many compile at once, so a share is read only against the whole compiled in the same batch.
+- Missing: `lab.mjs hlsl --lines`, a program's slots by the function they come from, in one compile: fxc's `/Zi /Fc`
+  writes each instruction of its listing under the `#line` of the HLSL it came from, which added up by function found
+  half the composite in one law (docs/composite_cost.md, "Its cold compile"). And `--cut <functions>`, the text with each
+  named function's body emptied compiled beside the whole in one batch, where seconds and not slots are asked.
 - Where: `scripts/lab.mjs` (hlsl), `scripts/lab/hlsl_compile.mjs`; docs/step_cost.md ("The step's cold compile",
   the habit: the compile goes as the cube of the slots, so a cut is weighed by its slots first).
 

@@ -415,8 +415,8 @@ export default function pair ({ law, waiting }, m) {
   // frame hands the card. A second hole still handed beside the grown one would pull and bend light with its mass
   // twice, and the camera's climb out of two holes at one place, whose shared term goes as one over the gap
   // (pairMetric), would draw every light black. MERGER_OWN is what a merger has of its own: the wave of its ringing and
-  // of the pair, and the step's variant, a pair's text while the knob asks for one
-  const MERGER_OWN = ['composite.mergerStart', 'composite.mergerStep', 'composite.pairFrontSoft', 'composite.pairPitch', 'step.gates']
+  // of the pair, and the variants of the step and of the composite, a pair's texts while the knob asks for one
+  const MERGER_OWN = ['composite.mergerStart', 'composite.mergerStep', 'composite.pairFrontSoft', 'composite.pairPitch', 'step.gates', 'composite.kerrRays']
   const numbersOf = (value, at, out, depth = 0) => {
     if (typeof value === 'number' || typeof value === 'boolean') out.set(at, [Number(value), 1e-9])
     else if (ArrayBuffer.isView(value)) for (let i = 0; i < value.length; i++) out.set(`${at}[${i}]`, [value[i], value instanceof Float32Array ? 1e-5 : 1e-9])

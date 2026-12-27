@@ -73,8 +73,8 @@ every texture is on at every draw.
   list has not builds it there and then, which the page stands still for, and says so in the console in
   development (`tellMissed`).
 - **A new variant** is a part's bit in `compositeVariantSource` and in `compositeVariant` (which `composite`
-  and `film_programs.ts` both ask), its sums in `VARIANT_FALLBACK` and its place in `VARIANT_ORDER`, by what
-  the defaults draw first. In `film_programs.ts` it is its setting in `OPENERS` and its flag in `addPrograms`,
+  and `scene_programs.ts` both ask), its sums in `VARIANT_FALLBACK` and its place in `VARIANT_ORDER`, by what
+  the defaults draw first. In `scene_programs.ts` it is its setting in `OPENERS` and its flag in `addPrograms`,
   under `holeSeen` for what is drawn at the hole and `centreSeen` for what is drawn at the centre, since a
   frame may show one without the other. Its sum beside a telescope's sky goes into the lists of
   `scripts/lab/shaders.js` and `scripts/lab/hlsl.js`, or the lab never builds it.

@@ -261,6 +261,9 @@ export function layFall (composite: FallLaid, state: SimulationSettings, camera:
   composite.fallStops = state.cameraFallExposure > 0 ? -state.cameraFallExposure * meanLevel(composite, state.cameraFallFree > 0.5, light) : 0
 }
 
+/** Whether the camera falls into the hole, by the settings alone: the same test as layFall's */
+export const isDescending = (state: Pick<SimulationSettings, 'cameraFall' | 'blackHoleSize'>) => state.cameraFall > 0 && state.blackHoleSize > 0
+
 export type FallPlace = Pick<SimulationSettings, 'cameraFall' | 'cameraFallFree' | 'cameraFallLook' | 'cameraFallTurn'>
 
 /** All of layFall but the colours */

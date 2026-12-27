@@ -317,6 +317,7 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
     vec3 there;
     vec3 momentum;
     vec3 climb;
+#ifdef SPUN
     if (u_spin_a > 0.0) {
       // The pixel as the lens takes it (composite_lens.ts), and the disc's axis in the frame of the spin:
       // x toward the camera's meridian, y the way the hole turns there, z along the spin (discAxisOfSpin)
@@ -338,7 +339,9 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
       at0 = 0.5 * radii.x * vec3(lens0.x * axis.x - lens0.y * axis.y, -(lens0.x * axis.y + lens0.y * axis.x), lens0.z);
       at1 = 0.5 * radii.y * vec3(lens1.x * axis.x - lens1.y * axis.y, -(lens1.x * axis.y + lens1.y * axis.x), lens1.z);
       at2 = 0.5 * radii.z * vec3(lens2.x * axis.x - lens2.y * axis.y, -(lens2.x * axis.y + lens2.y * axis.x), lens2.z);
-    } else {
+    } else
+#endif
+    {
       // Where the plane is crossed: cos(phi) toward + sin(phi) side = 0, first in (0, pi]
       vec2 first = vec2(dot(across, u_discAxis.xy), u_discAxis.z);
       first = vec2(-first.x, -first.y);
@@ -595,6 +598,7 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
       // (whiteHoleLight in composite_show.ts): the same lines run across its light as dark ones, so the grid is
       // the surface's, its own light giving way as the white hole grows
       float gridShade = 0.0;
+#ifdef SPUN
       if (u_horizonGrid_light > 0.0 && (dist < shadowEdge + px || fallen > 0.0)) {
         float oval = dist / max(length(offset), 0.0001);
         float lines = horizonLines(offset, dist, oval, px, vec4(u_spin_a, u_horizonAxis_cos, u_horizonAxis_sin, u_horizonGrid_camera),
@@ -609,10 +613,12 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         color += screenLight(gridLight * u_horizonGrid_light * lines * (1.0 - besideHole) * besideCompanion * (1.0 - u_horizonGrowth_given)) * shiftLight(shift, u_particleBeam);
         gridShade = u_horizonGrid_light * lines;
       }
+#endif
       color += whiteHoleLight(besideHole, besideCompanion, gridShade, climbed);
       // The second hole's horizon carries the same grid, about its own spin's axis (the main grid's while it does
       // not spin), twisted and turning as its spin gives; the main hole's shadow covers it as its covers the
       // main one's
+#ifdef SPUN
       if (u_horizonGrid_light > 0.0 && u_horizonLook_companion > 0.0 && u_companion_radius > 0.0 && companionDist < companionEdge + px) {
         float lines = horizonLines(fromCompanion, companionDist, 1.0, px, u_companionHole, u_companionGrid, 0.0);
         // Shifted by the camera's own climb and the growth's stretch from its hole as the main grid is: a whole turn
@@ -622,6 +628,7 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         color += screenLight(gridLight * u_horizonGrid_light * u_horizonLook_companion * lines * (1.0 - besideCompanion) * besideHole) *
           (u_holeStretch_companion != 0.0 ? shiftLight(shift, u_particleBeam) : climbed);
       }
+#endif
 
       // The second black hole's ring (ringLight): the main ring's line along its own outline, lit by what falls into
       // it (the second row of the field's light) and brighter on its Doppler side, its light bluer by the camera's own

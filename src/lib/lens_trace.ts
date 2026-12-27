@@ -781,8 +781,17 @@ export function layLensTrace (
   return lensShare
 }
 
+/**
+ * Whether a scene of these settings is drawn by Kerr's rays (kerr_glsl.ts, the composite's SPUN_VARIANT): a hole spins,
+ * or shows its horizon's grid, which is read back along them. From the settings alone, so every frame of a scene takes
+ * one text: a second hole brings its own spin and that of what the two leave, as it does the step's (STEP_SPIN)
+ */
+export const drawsKerrRays = (state: Pick<SimulationSettings, 'blackHoleSize' | 'blackHoleSpin' | 'companionSize' | 'gridHorizon'>) =>
+  state.blackHoleSize > 0 && (state.blackHoleSpin > 0 || state.companionSize > 0 || state.gridHorizon > 0)
+
 // The composite's fields layStretch writes and reads
 export interface StretchLaid {
+  kerrRays: number
   traceU: number
   discShare: number
   discGrowth: number
@@ -834,6 +843,7 @@ export function layStretch (
   composite.stretchStar = composite.stretchMain !== 0 ? starAt * SHADOW_RADII * seenU : 0
   composite.stretchPlanet = composite.stretchMain !== 0 ? planetAt * SHADOW_RADII * seenU : 0
   // Spin bends the outline of the shadow and the photon ring, and the light itself round the hole
+  composite.kerrRays = Number(drawsKerrRays(state))
   composite.spin = spin
   composite.spinTilt = spinTilt
   composite.spinAxis = spinAxis

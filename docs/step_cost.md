@@ -159,8 +159,6 @@ and a loop of a count it knows out again for each pass. Slots are counted offlin
 - **The laws the defaults leave off and no gate takes out cost under half a second.** Orbit birth, the blast's sweep
   and a star's tearing, their bodies emptied in the defaults' variant, take its cold compile from 15.7 s to 15.3; a
   gate of theirs would cost a scene that turns one on a variant's compile of 15 s and more, so they stay in the text.
-- **The plan**: the composite's variants by its effects wait until the step's defaults compile faster than the
-  composite's (`docs/composite_cost.md`).
 - **Kerr's law written out once.** A loop over the holes runs to `holes`, a count the compiler is not told, so it
   stays one loop: run to `k < 2`, it is written out twice, up to 2.6 times the compile.
 - **Both images' retarded solve written out once**: one loop of `seenStroke` to a count the compiler is not told

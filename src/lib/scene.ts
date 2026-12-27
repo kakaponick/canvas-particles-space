@@ -75,6 +75,7 @@ import { createPhoto, layFilm, layPhoto } from './film_look'
 import { layPlanet } from './planet_turn'
 import type { ShapeTable } from './shape_spec'
 import { createShapeStep, layShape } from './step_shape'
+import { settingsPrograms } from './scene_programs'
 import { stepGatesOf } from './step_gates'
 import { layStepSystem } from './step_system_rows'
 import { createShapeLibrary, hasShape, keepShape, shapeFor } from './shape_library'
@@ -636,6 +637,7 @@ function createSceneParts (seed: number, input: SceneInput) {
       spinTilt: 0,
       spinAxis: 0,
       shadowShape,
+      kerrRays: 0,
       horizonGrid: 0,
       horizonGridU: FAR_CAMERA,
       horizonGrowth: 0,
@@ -1165,8 +1167,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // How many of them there are, and what a film's frames take beside them (expect)
   const ownPrograms = rendererProgramsTotal(programs)
   let expected: FilmPrograms | null = null
-  // The composite's variants of those, started before the renderer is made, which takes them over
+  // The variants of the composite and of the step a frame of the first settings takes, and a film's (expect), started
+  // before the renderer is made, which takes them over: begun by the first frame, one came as long again after it
   const ahead: VariantBuilds = noVariants()
+  startVariantsAhead(gl, ahead, settingsPrograms(input.settings), firstGates)
   const clearAhead = () => {
     ahead.composite.clear()
     ahead.step.clear()

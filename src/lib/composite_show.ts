@@ -345,6 +345,7 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
         float slope = length(offset) / focalPx;
         vec2 side = offset / max(length(offset), 0.0001);
         vec2 across;
+#ifdef SPUN
         if (u_spin_a > 0.0 && u_echo_traced > 0.0) {
           // A spinning hole: the pixel's ray is Kerr's (echoKerrGrain) from the lens's camera, chi from the spin axis's
           // right toward its up as the lens measures it, and the grain's place across the line of sight is turned back
@@ -356,7 +357,9 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
           vec3 straight = echoGrain(slope, u_echo_camera, u_echo_depth, 0.0);
           grain = kerr.y < 0.0 ? kerr : mix(straight, kerr, u_echo_traced);
           across = mix(side * straight.x, vec2(bent.x * axis.x - bent.y * axis.y, -(bent.x * axis.y + bent.y * axis.x)), u_echo_traced);
-        } else {
+        } else
+#endif
+        {
           grain = echoGrain(slope, u_echo_camera, u_echo_depth, u_echo_traced);
           across = side * grain.x;
         }

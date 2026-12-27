@@ -88,6 +88,7 @@ const SHOW = {
 const JOINTS = {
   'scene.ts': 'a frame\'s numbers for both, in the stages of advance, each of which hands its numbers to the laws\' modules and the show\'s (layClocks to stepFrameClock, layLens to layLensTrace and layWhiteHole, layLook to layTitle) and works none out itself',
   'particle_renderer.ts': 'draws both, and hands the step\'s runner (field_feedback.ts) the step\'s text and a shape\'s census (shape_census.ts)',
+  'scene_programs.ts': 'which programs a scene\'s settings ask for: each law\'s and each part of the show\'s, asked of its own module',
   'composite_shader.ts': 'the composite pass: its parts, laws and show, round main',
   'field_step.ts': 'the step\'s main and the join of its parts: the laws beside the shape and the stroke'
 }

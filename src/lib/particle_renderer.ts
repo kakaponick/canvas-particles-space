@@ -14,7 +14,7 @@ import {
   gridVertexShaderSource, gridFragmentShaderSource, GRID_LINE_ROWS, GRID_LIGHT_ROWS, GRID_GHOST_ROWS
 } from './grid_shaders'
 import {
-  compositeVertexShaderSource, compositeFragmentShaderSource, compositeVariantSource, compositeVariantVertex, FALLING_VARIANT, SUPERNOVA_VARIANT, TELESCOPE_VARIANT, STARS_PER_CELL, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT
+  compositeVertexShaderSource, compositeFragmentShaderSource, compositeVariantSource, compositeVariantVertex, FALLING_VARIANT, SPUN_VARIANT, SUPERNOVA_VARIANT, TELESCOPE_VARIANT, STARS_PER_CELL, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT
 } from './composite_shader'
 import {
   bloomBrightFragmentShaderSource, bloomDownFragmentShaderSource, bloomUpFragmentShaderSource, finishFragmentShaderSource, finishGrainFragmentShaderSource, finishPhotoFragmentShaderSource, BLOOM_ROWS, FINISH_ROWS, PHOTO_ROWS
@@ -242,10 +242,12 @@ export interface FilmPrograms {
 /**
  * The composite's variants but those with a telescope's sky, in the order the page's defaults first draw them: the echo
  * (the opening's blast lights the dust), the traced disc and the star, then those of more parts, those with the echo
- * first. A lab, which has no film, has them all built
+ * first; and with Kerr's rays beside nothing, each other part by itself and the most at once. A lab, which has no film,
+ * has them all built
  */
 export const VARIANT_ORDER: readonly number[] = [
-  4, SUPERNOVA_VARIANT + 4, SUPERNOVA_VARIANT, SUPERNOVA_VARIANT + 2, SUPERNOVA_VARIANT + 6, 1, 2, 5, 6, 7, 3, 12, 13, 14, 15, FALLING_VARIANT
+  4, SUPERNOVA_VARIANT + 4, SUPERNOVA_VARIANT, SUPERNOVA_VARIANT + 2, SUPERNOVA_VARIANT + 6, 1, 2, 5, 6, 7, 3, 12, 13, 14, 15, FALLING_VARIANT,
+  ...[0, 4, SUPERNOVA_VARIANT + 6, 1, 2, 7, 12, 15].map(parts => SPUN_VARIANT + parts)
 ]
 
 /** The parts a frame is drawn with, the sum of their bits, by the numbers the scene laid it in; allocates nothing */
@@ -282,13 +284,13 @@ function frameParts (frame: FrameInput): number {
 /**
  * The variant of the composite a frame wants, by what it shows: a telescope's sky, a camera falling into the hole, the
  * layers a supernova, its dust, a neighbour star or a star seen near is drawn into, the traced disc, the neutron star,
- * the echo and its pair in motion. The one home of which stand together: a frame asks it (composite) and so does a
+ * the echo and its pair in motion, and Kerr's rays (`kerr`). The one home of which stand together: a frame asks it (composite) and so does a
  * film's list (film_programs.ts). A falling camera's stands alone, and beside the layers there is no traced disc and no
  * moving pair: wanted, they would be waited for in every frame
  */
-export function compositeVariant (telescope: boolean, falls: boolean, layers: boolean, disc: boolean, star: boolean, echo: boolean, moving: boolean): number {
+export function compositeVariant (telescope: boolean, falls: boolean, layers: boolean, disc: boolean, star: boolean, echo: boolean, moving: boolean, kerr: boolean): number {
   const parts = (star ? 2 : 0) + (echo ? 4 : 0)
-  return (telescope ? TELESCOPE_VARIANT : 0) + (falls ? FALLING_VARIANT : layers ? SUPERNOVA_VARIANT + parts : parts + (disc ? 1 : 0) + (echo && moving ? 8 : 0))
+  return (telescope ? TELESCOPE_VARIANT : 0) + (kerr && !falls ? SPUN_VARIANT : 0) + (falls ? FALLING_VARIANT : layers ? SUPERNOVA_VARIANT + parts : parts + (disc ? 1 : 0) + (echo && moving ? 8 : 0))
 }
 
 // Every length here is in CSS pixels; the renderer scales to device pixels
@@ -350,6 +352,8 @@ export interface CompositeSettings extends Record<CompositeCopy, number>, BeamLa
   // picture, as traceU and traceScale but with the lens off too; the axis it is drawn about, as spinTilt and
   // spinAxis but kept while the hole does not spin; the longitude of the camera's meridian less the turn the
   // horizon has made, radians, and the horizon's rate of turn, radians per M
+  // 1 while the scene is drawn by Kerr's rays (drawsKerrRays of lens_trace.ts)
+  kerrRays: number
   horizonGrid: number
   horizonGridU: number
   // The main hole's growth H r_s / c while the camera moves with the growth (F41), 0 for the static camera
@@ -1440,12 +1444,18 @@ export function createParticleRenderer (
     ...VARIANT_FALLBACK.slice(0, 5).map(parts => TELESCOPE_VARIANT + parts), ...VARIANT_FALLBACK.slice(1, 5),
     ...VARIANT_FALLBACK.slice(5).map(parts => TELESCOPE_VARIANT + parts), TELESCOPE_VARIANT, ...VARIANT_FALLBACK
   ]
+  // Round a spinning hole Kerr's rays are kept first (SPUN_VARIANT), so its lens never turns back to a still hole's while
+  // another part's variant compiles, then they alone
+  const SPUN_FALLBACK = [...TELESCOPE_FALLBACK.filter(parts => (parts & FALLING_VARIANT) === 0).map(parts => SPUN_VARIANT + parts), SPUN_VARIANT, ...TELESCOPE_FALLBACK]
   // The variants there are: VARIANT_ORDER's, and each of them, and none, with the sky a telescope photographs
-  // (TELESCOPE_VARIANT). A film's render starts those its frames show (expect), and the page the one a frame wants
-  const VARIANTS = TELESCOPE_VARIANT + SUPERNOVA_VARIANT + 7
+  // (TELESCOPE_VARIANT) and with Kerr's rays (SPUN_VARIANT). A film's render starts those its frames show (expect), and the page the one a frame wants
+  const VARIANTS = SPUN_VARIANT + TELESCOPE_VARIANT + SUPERNOVA_VARIANT + 7
   // A variant there is: every sum of the parts but the moving pair's without the echo
   const partsStand = (variant: number) => (variant >= SUPERNOVA_VARIANT && (variant & 25) === 0) || (variant > 0 && variant <= FALLING_VARIANT && ((variant & 8) === 0 || (variant & 4) > 0))
-  const variantStands = (variant: number) => variant >= TELESCOPE_VARIANT ? variant === TELESCOPE_VARIANT || partsStand(variant - TELESCOPE_VARIANT) : partsStand(variant)
+  const variantStands = (variant: number) => {
+    const parts = variant & ~(SPUN_VARIANT | TELESCOPE_VARIANT)
+    return variant > 0 && (parts === 0 || partsStand(parts)) && !(variant >= SPUN_VARIANT && parts === FALLING_VARIANT)
+  }
   const variantPrograms: (WebGLProgram | null)[] = Array.from({ length: VARIANTS }, (_, variant) => variant > 0 ? null : compositeProgram)
   const variantUniforms: (typeof compositeUniforms | null)[] = Array.from({ length: VARIANTS }, (_, variant) => variant > 0 ? null : compositeUniforms)
   const variantFailed = Array.from({ length: VARIANTS }, () => false)
@@ -3678,17 +3688,17 @@ export function createParticleRenderer (
     // the gas and its sky come in one frame and not a part at a time
     const layered = supernovaShown || sun.shown
     const wanted = compositeVariant(telescope, settings.fallU > 0, layered || supernovaDue, settings.discShare > 0,
-      settings.neutronStar > 0 && settings.horizon > 0, settings.echo > 0, own.echoMovingOn > 0)
+      settings.neutronStar > 0 && settings.horizon > 0, settings.echo > 0, own.echoMovingOn > 0, settings.kerrRays > 0)
     const drawable = layered || !supernovaDue ? wanted : wanted - SUPERNOVA_VARIANT
     if (import.meta.env?.DEV && whole > 0 && expected && wanted > 0 && !expected.variants.includes(wanted)) tellMissed(`the composite's variant ${wanted}`)
     // Where its program does not build, or on the page is still compiling, the most of its parts that has one:
     // the variant wanted is started if it is not, and the fewer parts only taken where they are compiled
     let variant = wanted > 0 && variantComposite(wanted, true) && drawable === wanted ? wanted : 0
-    for (const part of telescope ? TELESCOPE_FALLBACK : VARIANT_FALLBACK) {
+    for (const part of settings.kerrRays > 0 ? SPUN_FALLBACK : telescope ? TELESCOPE_FALLBACK : VARIANT_FALLBACK) {
       if (variant > 0) break
       const tried = drawable & part
-      // The telescope's sky alone is what is left of any of its sums, and the last of them
-      if (tried === TELESCOPE_VARIANT && part !== TELESCOPE_VARIANT) continue
+      // The telescope's sky, or Kerr's rays, alone are what is left of any of their sums, and the last of them
+      if ((tried & ~(TELESCOPE_VARIANT | SPUN_VARIANT)) === 0 && part !== tried) continue
       if (tried > 0 && variantComposite(tried, false)) {
         variant = tried
         break

@@ -7,6 +7,7 @@ import { sceneOf, standIn } from './stand_in.mjs'
 
 export default function filmPrograms ({ law }, m) {
   const { filmPrograms, programsLacking, layableNow } = m.film_programs
+  const { settingsPrograms } = m.scene_programs
   const { PROGRAM_PARTS, filmProgramsTotal } = m.particle_renderer
   const { planFilm, applyTracks } = m.film
 
@@ -29,7 +30,8 @@ export default function filmPrograms ({ law }, m) {
     scene.expect(programs)
     const told = scene.programs()
     scene.waiting()
-    const started = linked()
+    // with those of the film's first settings, handed over as the scene was made
+    const started = linked() + settingsPrograms(plan.settings).variants.length
     const late = []
     for (let index = 0; index < plan.frames; index++) {
       calls.length = 0
@@ -111,7 +113,8 @@ export default function filmPrograms ({ law }, m) {
     ['a space that shrinks', { expansion: -2 }, '32, 34'],
     ['a space that grows', { expansion: 2 }, '34'],
     ['a camera that looks aside', { cameraLookYaw: 100 }, '34'],
-    ['a second hole', { companionSize: 1 }, '2, 32, 34'],
+    // (and each with Kerr's rays, 128: the hole two leave spins)
+    ['a second hole', { companionSize: 1 }, '128, 130, 160, 162'],
     ['a hole that has not formed', { blackHoleFormed: 0 }, '32']
   ], (t, [what, settings, variants]) => {
     const programs = filmPrograms(planFilm(filmOf({ neutronStar: 1, sun: 1, ...settings })))
@@ -233,25 +236,48 @@ export default function filmPrograms ({ law }, m) {
 
   // A film left meanwhile goes once the driver is done with what it was handed (makeFilmScene of film_render.ts): gone
   // sooner, its programs would be thrown away under the compiler
-  law('Before its renderer is made a film counts every program the driver was handed for it, the composite\'s variants with the scene\'s own, and hands it none of its effects\' yet', t => {
+  law('A scene is handed the variants of its first settings with its own programs, and a film those its later frames take as soon as it says which; it counts every one before its renderer is made, and hands over none of its effects\' yet', t => {
     const made = new Set()
     const handed = []
     const card = standIn(640, 360, null, null)
     const gl = new Proxy(card, {
       get: (_, key) => key === 'linkProgram' ? program => { handed.push(program) } : key === 'getProgramParameter' ? program => made.has(program) : card[key]
     })
-    const plan = planFilm(filmOf({ supernova: 1, blast: 2 }))
+    // A blast's layers and its echo from the first frame, a spinning hole and its field from the second second
+    const plan = planFilm(filmOf({ supernova: 1, blast: 2, fieldEnabled: false }, { blackHoleSpin: [[0, 0], [1, 0], [1.2, 0.9]], fieldEnabled: [[0, false], [1, true]] }))
+    const first = settingsPrograms(plan.settings)
     const scene = m.scene.createScene(gl, 1, { settings: plan.settings, reducedMotion: false, tilt: { x: 0, y: 0 } })
-    const own = handed.length
+    const own = handed.length - first.variants.length
+    t.is('the variants of its first settings', text([...first.variants].sort((a, b) => a - b)), '32, 36')
+    t.is('programs handed over with a scene of nothing', own, (() => {
+      const count = []
+      const bare = new Proxy(card, { get: (_, key) => key === 'linkProgram' ? program => { count.push(program) } : card[key] })
+      m.scene.createScene(bare, 1, { settings: { ...planFilm(filmOf()).settings, fieldEnabled: false }, reducedMotion: false, tilt: { x: 0, y: 0 } })
+      return count.length
+    })())
     const programs = filmPrograms(plan)
     scene.expect(programs)
-    t.is('programs handed for the film beside the scene\'s own', handed.length - own, programs.variants.length)
+    const more = programs.variants.length + programs.steps.length
+    t.is('programs of the film beside the scene\'s own', handed.length - own, more)
+    t.is('the variants its spin brings among them', programs.variants.filter(variant => variant >= 128).length, 2)
     t.is('programs it waits for', scene.waiting(), handed.length)
     for (const program of handed.slice(0, own)) made.add(program)
-    t.is('and once the scene\'s own are made', scene.waiting(), programs.variants.length)
+    const left = scene.waiting()
     for (const program of handed) made.add(program)
+    t.is('and once the first are made', left, more)
     t.is('and once all are', scene.waiting(), 0)
-    t.is('programs handed to the driver by the asking', handed.length - own, programs.variants.length)
+    t.is('programs handed to the driver by the asking', handed.length - own, more)
+  })
+
+  law('Kerr\'s rays, half the slots of the composite, are compiled by the scenes drawn by them alone: a spinning hole, a second one, whose merger leaves a spin, and a horizon\'s grid', [
+    ['the defaults', {}, 'none'],
+    ['a spin', { blackHoleSpin: 0.9 }, '128'],
+    ['a second hole', { companionSize: 1 }, '128'],
+    ['a horizon\'s grid', { gridHorizon: 1 }, '128'],
+    ['a spin with no hole', { blackHoleSpin: 0.9, blackHoleSize: 0 }, 'none'],
+    ['a spin under a camera that falls into the hole', { blackHoleSpin: 0.9, cameraFall: 4 }, '16']
+  ], (t, [what, settings, variants]) => {
+    t.is(`${what}: variants of the composite`, text([...settingsPrograms(planFilm(filmOf(settings)).settings).variants].sort((a, b) => a - b)), variants)
   })
 
   law('A setting the viewer moves waits for its programs by itself: those that need none are laid at once, and the one that does stands as it stood until they are there', t => {

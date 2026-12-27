@@ -503,6 +503,11 @@ export const SUPERNOVA_VARIANT = 32
 // compiler from 41 s to 434, which every page paid
 export const TELESCOPE_VARIANT = 64
 
+// Kerr's rays (kerr_glsl.ts), past a spinning hole and back from a horizon's grid: a variant of any of the others but
+// the falling camera's, taken by every scene that draws by them (drawsKerrRays of lens_trace.ts). They are half the
+// slots of the pass, whose compile goes nearly as their cube, and in the shared text every scene waited for them
+export const SPUN_VARIANT = 128
+
 // Read as GLSL ES 3.00, whose textureGrad takes how much of a map a pixel covers from the ray's own law (fallRead of
 // composite_sky.ts): the card's guess, from the pixels beside, is wrong beside the dark
 export const compositeFallingFragmentShaderSource = MODERN_FRAGMENT + '#define FALLING\n' + compositeFragmentShaderSource
@@ -515,6 +520,11 @@ export const compositeFallingFragmentShaderSource = MODERN_FRAGMENT + '#define F
 // stops holding there alone: with any of the four parts off the planet is drawn. Drawing it there takes a pass of its
 // own over the frame, or its map laid into a texture the variant reads already
 export function compositeVariantSource (variant: number): string {
+  if (variant >= SPUN_VARIANT) {
+    const rest = compositeVariantSource(variant - SPUN_VARIANT)
+    const head = rest.startsWith(MODERN_FRAGMENT) ? MODERN_FRAGMENT : ''
+    return head + '#define SPUN\n' + rest.slice(head.length)
+  }
   if (variant >= TELESCOPE_VARIANT) return MODERN_FRAGMENT + '#define TELESCOPE\n' + compositeVariantSource(variant - TELESCOPE_VARIANT).replace(MODERN_FRAGMENT, '')
   if (variant === FALLING_VARIANT) return compositeFallingFragmentShaderSource
   if (variant >= SUPERNOVA_VARIANT) return MODERN_FRAGMENT + '#define SUPERNOVA\n#define NO_PLANET\n' + compositeVariantSource(variant - SUPERNOVA_VARIANT).replace('#define NO_PLANET\n', '')

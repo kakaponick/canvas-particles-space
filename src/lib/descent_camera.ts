@@ -10,8 +10,7 @@ import { DEGREE } from './units'
 export type DescentSettings = FallPlace & Pick<SimulationSettings,
   'cameraYaw' | 'cameraPitch' | 'cameraRoll' | 'cameraLookYaw' | 'cameraLookPitch' | 'blackHoleSpin' | 'spinTilt' | 'spinAxis'>
 
-/** The same test as layFall's */
-export const isDescending = (state: Pick<SimulationSettings, 'cameraFall' | 'blackHoleSize'>) => state.cameraFall > 0 && state.blackHoleSize > 0
+export { isDescending } from './falling_camera'
 
 /** Laid as the scene lays it (layFall). lay: false where there is no view */
 export function createDescentCamera () {

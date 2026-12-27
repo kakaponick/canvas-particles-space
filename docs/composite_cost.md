@@ -162,24 +162,31 @@ scene's pace, which is why those rows hold it.
   defaults); a struck hole's quadrupole bending the lensed light past 1.5 shadow radii (two branches the ringing
   opens, 114 slots, 9 divisions); the traced disc's gas a black body worked out in light, 1.05 to 1.07.
 
-**Its cold compile** (`lab.mjs shaders`): the composite 9 to 38 s on the integrated card by its load. Every
-variant holds the lens, so none stands unchanged to read a change to the lens against. On the RTX the
-`ECHO_MOVING` variants compile in 26.5 s, with the star 24.4, the traced disc 33.0, both 34.7, the same without
-it 18.1, 17.9, 27.3 and 27.9 in that run, the sheet table's program 4.5 s, the still table's 1.0 (12.12.2026).
-`prepare` starts them in its second stage, so on a cold cache a blast round a moving pair shows its echo's light
-straight until the driver has them (docs/render.md, "The page never waits for a shader"). A branch inside the
-march's loop is what holds a compile: the line's rates turned from the gap's to the moment's under `if` compiled
-the sheet table's program in 25.7 s, written with no branch 3.5 s, and the pair's clock worked out in the march
-took the `ECHO_MOVING` variants to 114 to 173 s.
+**Its cold compile** goes as the step's (docs/step_cost.md, "The step's cold compile"): nearly the cube of the slots,
+the optimizer's. **Now**, on the RTX 3070's machine: the seconds of Chrome's own link, the variants of a group linked
+at once, and `lab.mjs hlsl --only composite,startVariant`'s slots.
 
-**The traced disc's variant**: `lab.mjs shaders` reads it 18.0 s and the star's 13.0 (0.72 of it) with every
-program `prepare` starts at once. Alone in a Chrome of its own it took 8.7 s, the plain composite 5.4: the rest is
-the queue. FXC on ANGLE's HLSL of the variant (`lab.mjs hlsl --only composite,TRACED_DISC`; `/O2` and `/O3` count
-alike) counted 8 518 slots, 6 898 without the disc: Schwarzschild's closed form 818, Kerr's ray 491, the gas's
-shift 157, its heat 140. Skipping FXC's optimizer compiles it in 1.7 s against 8.5 to 9.8 at any level, so the
-seconds are the optimizer's; they follow the text's size, not its slots, and no one part holds them: each part
-taken out saved 0.5 to 1 s. A reshape is read so: slots point at the part, FXC's seconds over five rounds in turn
-decide, and the lab's ratio to the star's variant of its own run says what the page gains.
+| The variant | Seconds | Slots |
+|---|---|---|
+| none of the parts, the pass every scene has | 5.1 | 5 578 |
+| a neutron star; the traced disc | 5.6; 6.9 | 6 058; 6 438 |
+| a supernova's layers; a telescope's sky; both | 6.1; 6.9; 6.8 | 5 466; 6 146; 6 031 |
+| a blast's echo; with the layers; round a pair that moves | 11.1; 11.6; 23.7 | 7 889; 7 781; 10 025 |
+| the falling camera | 4.9 | 4 899 |
+| Kerr's rays (`SPUN_VARIANT`); with the layers; the disc; the echo | 21.7; 21.6; 29.3; 37.8 | 11 697; the disc 13 039; the echo 14 440 |
+
+- **Kerr's rays are half the pass** (`kerr_glsl.ts`: `kerrRayFrom` with Carlson's integrals and the arctangents, some
+  5 700 slots), so they stand in a variant a scene takes by its settings (`drawsKerrRays`): a spin, a second hole or the
+  Horizon Grid. What only some scenes run and holds hundreds of slots is cut so before its arithmetic is reshaped.
+- **Where the slots stand is read in one compile**: fxc's `/Zi /Fc` writes each instruction under the `#line` of the HLSL
+  it came from (`lab.mjs hlsl --keep` writes that HLSL), and the lines add up by function. The largest left in the pass
+  every scene has are `main`, the sky's hashes and stars, and `cameraWaveSeen` (364), which a ringing hole alone runs.
+- A branch inside the moving march's loop holds a compile: the line's rates turned from the gap's to the moment's under
+  `if` compiled the sheet table's program in 25.7 s, written with no branch 3.5 s, and the pair's clock worked out in the
+  march took the `ECHO_MOVING` variants to 114 to 173 s.
+- **A reshape of the traced disc's variant**, whose own part is Schwarzschild's closed form, the gas's shift and its heat:
+  slots point at the part, FXC's seconds over five rounds in turn decide, and the lab's ratio to the star's variant of
+  its own run says what the page gains.
 - **One call of `discJacobi` a crossing** (`discRadii`): 214 slots fewer, FXC 0.3 to 0.6 s faster in each of five
   rounds, the composite with the Traced Disc preset at Disc Heat 1 within the card's noise.
 - Not cuts: the 32-step loop of Kerr's ray stays a loop (1, 8 and 32 steps compile alike); its four rates written
