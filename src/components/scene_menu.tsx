@@ -8,7 +8,7 @@ import { copySetupLink } from '../store/setup_share'
 import { toggleControls, useWorkspace, type CardId } from '../store/workspace_store'
 import { cameraAtHome } from '../lib/camera_keys'
 import { isDescending } from '../lib/descent_camera'
-import { placedOf, steadOf, type Stead } from '../lib/stead_words'
+import { placeMoves, placedOf, steadOf, type Stead } from '../lib/stead_words'
 import { readView, viewText } from '../lib/view_clip'
 import { enterDescent, hasHole, leaveDescent, lookInDescent, playDescent, setFreeFall } from '../store/descent_hand'
 import { CONTROLS_TITLE } from './deck/cards'
@@ -94,6 +94,7 @@ function SceneMenu () {
   const enterable = useParticleStore(hasHole)
   const stead = useParticleStore(steadOf)
   const name = useParticleStore(placedOf)
+  const placed = useParticleStore(placeMoves)
   const steadCard = STEAD_CARDS[stead || 'hole']
   const free = useParticleStore(state => state.cameraFallFree > 0.5)
   const falling = useScenePointerStore(state => state.descentPlays !== 0)
@@ -208,7 +209,7 @@ function SceneMenu () {
         { label: `${steadCard.name} settings`, icon: <SlidersHorizontal />, run: open(steadCard.card) }
       ]
       : [
-        { label: `Put the ${name} here`, icon: <MapPin />, run: done(() => sceneHand.putHole?.(menu.x, menu.y)) },
+        ...(placed ? [{ label: `Put the ${name} here`, icon: <MapPin />, run: done(() => sceneHand.putHole?.(menu.x, menu.y)) }] : []),
         ...frame,
         ...down
       ]
@@ -291,7 +292,7 @@ function SceneMenu () {
       // Drawn at its place once measured, so it never flashes at the wrong spot
       style={position ? { left: position.left, top: position.top } : { left: 0, top: 0, visibility: 'hidden' }}
     >
-      {runs.map((run, index) => (
+      {runs.filter(run => run.length > 0).map((run, index) => (
         <div key={index} role="group" className="border-t border-rule py-1 first:border-t-0">
           {run.map(item => 'choices' in item
             ? (

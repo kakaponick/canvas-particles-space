@@ -29,7 +29,7 @@ import { axisLaid, cameraTurn, orbitShift, secondOnScreen, type AxisSeen, type H
 import {
   alongRail, axisKeys, createHandles, handleAt, layHandles, leanBy, AXIS_AT_CAMERA, HANDLE_SLOP, HANDLE_SLOP_TOUCH, type AxisKeys, type Handle
 } from '../lib/hole_handles'
-import { capital, fullNameOf, placedOf, steadOf, whyNoHole } from '../lib/stead_words'
+import { NOTHING_FLIES, NOTHING_PLACED, capital, fullNameOf, placeMoves, placedOf, steadOf, whyNoHole } from '../lib/stead_words'
 import KeysHelp from './keys_help'
 import { markUsed, sayOverScene, sceneHand, sceneSeen, useScenePointerStore, type ViewSide } from '../store/scene_pointer_store'
 import { byHand, holdStep, lastStep, recordAs, sealStep, undo, viewAgain, viewBack } from '../store/setting_history'
@@ -42,6 +42,7 @@ import { useFilmStore } from '../store/film_store'
 import { afterFilm } from '../lib/film_first'
 import { opensOnFilm } from '../lib/film_page'
 import { cameraHome } from '../store/preset_store'
+import { actsNow, depthActs, flightActs } from '../store/setting_inert'
 import { createEarthLoad } from '../lib/earth_load'
 import { planetRadius, starRim } from '../lib/hole_stead'
 import { readPlanetMap } from '../lib/planet_map'
@@ -872,11 +873,9 @@ function ParticleCanvas () {
         tellHole(holeTold.x, holeTold.y, holeTold.radius)
         // and, while they are on show, of its handles and of the second hole
         if (handlesShown) {
-          if (holeTold.radius <= 0 || (state.blackHoleFollowing && !touchHandles)) tellHandles(false, '')
-          else {
-            layHandles(handlesTold, holeTold, scene.width, scene.height, scene.frame.composite.holeTurn, state, axisToldScratch)
-            sceneSeen.handles?.(handlesTold)
-          }
+          if (holeTold.radius <= 0 || (state.blackHoleFollowing && !touchHandles) ||
+            !layHandles(handlesTold, holeTold, scene.width, scene.height, scene.frame.composite.holeTurn, state, actsNow(axisKeys(state).lean), depthActs(), axisToldScratch)) tellHandles(false, '')
+          else sceneSeen.handles?.(handlesTold)
         }
         if (secondShown) {
           secondOnScreen(secondTold, scene.frame.composite)
@@ -1011,14 +1010,14 @@ function ParticleCanvas () {
       return holeSeen.radius <= 0 || off <= Math.hypot(x - holeSeen.x, y - holeSeen.y)
     }
 
-    // The handles of the hole as the last frame drew it, laid for the pointer; false while no hole is seen.
+    // The handles of the hole as the last frame drew it, laid for the pointer; false while no hole is seen or neither
+    // handle moves anything.
     // Leaves holeSeen filled
     const seeHandles = () => {
       seeHole(holeSeen)
       if (holeSeen.radius <= 0) return false
       const state = useParticleStore.getState()
-      layHandles(handles, holeSeen, scene.width, scene.height, scene.frame.composite.holeTurn, state, axisScratch)
-      return true
+      return layHandles(handles, holeSeen, scene.width, scene.height, scene.frame.composite.holeTurn, state, actsNow(axisKeys(state).lean), depthActs(), axisScratch)
     }
     // The handle a press of this kind at (x, y) takes: one on show alone, so a hand never takes what it does
     // not see
@@ -1336,6 +1335,10 @@ function ParticleCanvas () {
 
     // The store is written only when the setting moves by a whole step
     const changeBaseSpeed = (pixels: number) => {
+      if (!flightActs()) {
+        say(NOTHING_FLIES)
+        return false
+      }
       const state = useParticleStore.getState()
       const baseSpeed = turnSpeedDial(speedDial, state.baseSpeed, pixels, state.scrollSpeedStep)
       if (baseSpeed !== state.baseSpeed) state.setBaseSpeed(baseSpeed)
@@ -1490,6 +1493,10 @@ function ParticleCanvas () {
     // The hole's size set by the hand: a tenth of its slider's step fine, so its rim grows by less than a pixel at a
     // time, and never to nothing, which would take the hole from under the pointer
     const sizeHole = (size: number) => {
+      if (!steadOf(useParticleStore.getState())) {
+        say('No hole to size', whyNoHole(useParticleStore.getState()))
+        return false
+      }
       const { max, step, format } = SIMULATION_SETTING_SPECS.blackHoleSize
       const grain = step / 10
       handSize = Math.min(Math.max(size, SMALLEST_HAND_SIZE), max)
@@ -1509,6 +1516,7 @@ function ParticleCanvas () {
     // The hole goes back to the middle of the screen and is anchored there: C, the scene's menu
     const centreHole = () => {
       const state = useParticleStore.getState()
+      if (!placeMoves(state)) return say(NOTHING_PLACED)
       const wasFollowing = state.blackHoleFollowing
       state.anchorBlackHoleAt(0.5, 0.5)
       markUsed('centre')
@@ -1520,6 +1528,7 @@ function ParticleCanvas () {
     // where it stands, its place saved with the settings
     const switchHole = (x?: number, y?: number) => {
       const state = useParticleStore.getState()
+      if (!placeMoves(state)) return say(NOTHING_PLACED)
       const wasFollowing = state.blackHoleFollowing
       state.toggleBlackHoleFollowing()
       if (wasFollowing) {
@@ -2552,18 +2561,18 @@ function ParticleCanvas () {
         let said = ''
         if (holeKey === 'switch') {
           switchHole()
-          said = `The ${fullNameNow()} ${useParticleStore.getState().blackHoleFollowing ? 'follows the pointer' : 'is anchored'}`
+          said = !placeMoves(useParticleStore.getState()) ? NOTHING_PLACED : `The ${fullNameNow()} ${useParticleStore.getState().blackHoleFollowing ? 'follows the pointer' : 'is anchored'}`
         } else if (holeKey === 'centre') {
           centreHole()
-          said = `The ${fullNameNow()} is anchored in the middle`
+          said = placeMoves(useParticleStore.getState()) ? `The ${fullNameNow()} is anchored in the middle` : NOTHING_PLACED
         } else if (holeKey === 'faster' || holeKey === 'slower') {
           changeBaseSpeed((holeKey === 'faster' ? 1 : -1) * SPEED_KEY_PIXELS)
-          markUsed('scroll')
-          said = `${SIMULATION_SETTING_SPECS.baseSpeed.label} ${SIMULATION_SETTING_SPECS.baseSpeed.format(useParticleStore.getState().baseSpeed)}`
+          if (flightActs()) markUsed('scroll')
+          said = !flightActs() ? NOTHING_FLIES : `${SIMULATION_SETTING_SPECS.baseSpeed.label} ${SIMULATION_SETTING_SPECS.baseSpeed.format(useParticleStore.getState().baseSpeed)}`
         } else if (holeKey === 'larger' || holeKey === 'smaller') {
           sizeHole(useParticleStore.getState().blackHoleSize + (holeKey === 'larger' ? 1 : -1) * (event.shiftKey ? FINE_SIZE_KEY : SIZE_KEY))
-          markUsed('size')
-          said = `${capital(fullNameNow())} size ${SIMULATION_SETTING_SPECS.blackHoleSize.format(useParticleStore.getState().blackHoleSize)}`
+          if (steadOf(useParticleStore.getState())) markUsed('size')
+          said = !steadOf(useParticleStore.getState()) ? `No hole to size: ${whyNoHole(useParticleStore.getState())}` : `${capital(fullNameNow())} size ${SIMULATION_SETTING_SPECS.blackHoleSize.format(useParticleStore.getState().blackHoleSize)}`
         } else {
           const step = Math.min(scene.width, scene.height) * (event.shiftKey ? FINE_HOLE_KEY_SHARE : HOLE_KEY_SHARE)
           seeHole(holeSeen)

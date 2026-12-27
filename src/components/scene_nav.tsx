@@ -14,7 +14,7 @@ import { uprightAt } from '../lib/camera_hand'
 import { cameraAtHome } from '../lib/camera_keys'
 import { cameraPose, POSE_SLOTS } from '../lib/camera_pose'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
-import { capital, circledOf, placedOf, steadOf, whyNoHole } from '../lib/stead_words'
+import { NOTHING_PLACED, capital, circledOf, placeMoves, placedOf, steadOf, whyNoHole } from '../lib/stead_words'
 import { DEGREE } from '../lib/units'
 
 // The view's controls over the scene: what a drag, the wheel and the keys do to the camera, for a single pointer, a
@@ -358,6 +358,7 @@ function SceneNav () {
   const stead = useParticleStore(steadOf)
   const name = useParticleStore(placedOf)
   const why = useParticleStore(whyNoHole)
+  const placed = useParticleStore(placeMoves)
   const round = useParticleStore(state => circledOf(state) && ` round the ${circledOf(state)}`)
   const shown = openingOver && !filmInScene && !hidden && !descending
   useBesideCards(ref, shown)
@@ -397,9 +398,10 @@ function SceneNav () {
         <div className="nav-group">
           <NavButton
             label={`${capital(name)} follows the pointer`}
-            title={following ? `The ${name} follows the pointer. Press to anchor it where it is (Enter)` : `The ${name} is anchored. Press to let it follow the pointer (Enter)`}
+            title={!placed ? NOTHING_PLACED : following ? `The ${name} follows the pointer. Press to anchor it where it is (Enter)` : `The ${name} is anchored. Press to let it follow the pointer (Enter)`}
             keys="Enter"
             pressed={following}
+            disabled={!placed}
             onPress={() => sceneHand.switchHole?.()}
           >
             {following

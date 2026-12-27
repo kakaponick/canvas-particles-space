@@ -56,8 +56,11 @@ export interface ControlState {
   stead: Stead
   name: string
   turn: string
-  // The particles fly, which the hole has its Depth among
-  field: boolean
+  // What a hand moves here: its axis, its Depth, the flight's speed, a second hole (the gates of their settings)
+  aims: boolean
+  rides: boolean
+  flies: boolean
+  paired: boolean
 }
 
 // The group of what stands at the hole's place goes by its name, so the card tells it by this
@@ -65,7 +68,7 @@ export const STEAD_GROUP = 'stead'
 
 const ARROWS = ['←', '↑', '↓', '→'] as const
 
-const VIEW = ({ trackpad, mouseLook, narrow, turn }: ControlState): ControlGroup => ({
+const VIEW = ({ trackpad, mouseLook, narrow, turn, flies }: ControlState): ControlGroup => ({
   group: 'The view',
   rows: [
     { does: capital(turn), mouse: ['(drag)'], keys: ARROWS, touch: ['(swipe)'], act: 'orbit' },
@@ -98,31 +101,31 @@ const VIEW = ({ trackpad, mouseLook, narrow, turn }: ControlState): ControlGroup
     { does: 'Previous view', keys: ['Backspace'], act: 'previous', press: 'previous' },
     { does: 'Next view', keys: ['Shift', 'Backspace'], act: 'next', press: 'next' },
     { does: 'A finer step', keys: ['Shift', '(a key above)'] },
-    { does: 'Flight speed', mouse: ['Shift', '(wheel)'], keys: ['PgUp', 'PgDn'], act: 'scroll' },
+    ...(flies ? [{ does: 'Flight speed', mouse: ['Shift', '(wheel)'], keys: ['PgUp', 'PgDn'], act: 'scroll' } as const] : []),
     { does: 'Go down into the hole', keys: ['G'], act: 'descent', press: 'descent' }
   ]
 })
 
 // What a hand does on it, where it can be taken: the Earth and a cluster cannot
-const ON_STEAD = (stead: Stead, name: string, field: boolean): readonly ControlRow[] => [
+const ON_STEAD = ({ stead, name, aims, rides, paired }: ControlState): readonly ControlRow[] => [
   { does: 'Move it', mouse: ['(drag)'], keys: ['W', 'A', 'S', 'D'], touch: ['(drag)'], act: 'drag' },
   { does: '… along one line', said: `Move the ${name} along one line`, mouse: ['Shift', '(drag)'], act: 'dragLine' },
   { does: '… with no snap to the middle', said: `Move the ${name} with no snap to the middle`, mouse: ['Alt', '(drag)'], act: 'dragFree' },
   { does: 'Size it', mouse: ['(drag its edge)'], keys: ['[', ']'], act: 'size' },
   { does: '… from anywhere on it', said: `Size the ${name} from anywhere on it`, mouse: ['Alt', '(wheel)'], act: 'sizeWheel' },
-  { does: stead === 'planet' ? 'Lean its axis' : 'Aim its spin', mouse: ['(drag the axis tip)'], touch: ['(tap it, drag the tip)'], act: 'handle' },
-  ...(field ? [{ does: 'Set its Depth', mouse: ['(drag the knob)'], touch: ['(tap it, drag the knob)'], act: 'depth' } as const] : []),
-  { does: 'Place the second hole', mouse: ['(drag it)'], touch: ['(drag it)'], act: 'second' }
+  ...(aims ? [{ does: stead === 'planet' ? 'Lean its axis' : 'Aim its spin', mouse: ['(drag the axis tip)'], touch: ['(tap it, drag the tip)'], act: 'handle' } as const] : []),
+  ...(rides ? [{ does: 'Set its Depth', mouse: ['(drag the knob)'], touch: ['(tap it, drag the knob)'], act: 'depth' } as const] : []),
+  ...(paired ? [{ does: 'Place the second hole', mouse: ['(drag it)'], touch: ['(drag it)'], act: 'second' } as const] : [])
 ]
 
-const HOLE = ({ following, stead, name, field }: ControlState): ControlGroup => ({
-  group: `The ${name}`,
+const HOLE = (state: ControlState): ControlGroup => ({
+  group: `The ${state.name}`,
   id: STEAD_GROUP,
-  note: stead && following ? 'anchor it to drag it' : undefined,
+  note: state.stead && state.following ? 'anchor it to drag it' : undefined,
   rows: [
-    { does: following ? 'Anchor it' : 'Let it follow the pointer', mouse: ['(click)'], keys: ['Enter'], act: 'click', press: 'switch' },
+    { does: state.following ? 'Anchor it' : 'Let it follow the pointer', mouse: ['(click)'], keys: ['Enter'], act: 'click', press: 'switch' },
     { does: 'Frame it', mouse: ['(double-click)'], keys: ['F'], touch: ['(double-tap)'], act: 'frame', press: 'frame' },
-    ...(stead ? ON_STEAD(stead, name, field) : []),
+    ...(state.stead ? ON_STEAD(state) : []),
     { does: 'Move it to the middle', keys: ['C'], act: 'centre', press: 'centre' }
   ]
 })

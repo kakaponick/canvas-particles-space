@@ -57,6 +57,25 @@ useParticleStore.subscribe((state) => {
 // The entry that holds a row's setting back, for its `data-inert`; undefined while the setting acts
 export const useInert = (key: string | undefined) => useInertStore(state => (key === undefined ? undefined : state.shut[key]))
 
+/** Whether a setting changes the picture now, for a hand that would move it: read off what the rows were last told, no work of its own */
+export const actsNow = (key: string) => useInertStore.getState().shut[key] === undefined
+export const useActs = (key: string) => useInertStore(state => state.shut[key] === undefined)
+
+// What no gate can say, which knows a setting on or off and not whole: a field all born in orbit has no flight to speed
+// up, and one that lives on the sheet whole does not go by the hole's Depth, which the lattice does
+const inFlight = (state: ParticleState) => state.fieldOrbit < 1
+const inDepth = (state: ParticleState) => state.gridRide < 1 || state.gridLattice > 0
+export const flightActs = () => actsNow('baseSpeed') && inFlight(useParticleStore.getState())
+export const depthActs = () => actsNow('blackHoleDepth') && inDepth(useParticleStore.getState())
+export function useFlightActs () {
+  const flies = useParticleStore(inFlight)
+  return useActs('baseSpeed') && flies
+}
+export function useDepthActs () {
+  const deep = useParticleStore(inDepth)
+  return useActs('blackHoleDepth') && deep
+}
+
 // Why a row changes nothing in the film the deck stands for, for its `data-idle`: the pointer's hold on the hole and the
 // spring it hangs on are the page's, and no setting of the film turns them on
 const AFTER_POINTER: readonly string[] = [...CURSOR_SETTING_KEYS, ...HOLE_SPRING]

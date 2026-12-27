@@ -508,15 +508,15 @@ export const SIMULATION_SETTING_SPECS = {
     numParticles: curved(spoken(spec('Count', 500, 200000, 500, count, 'How many particles fly at once', { default: 24000, gate: ['fieldEnabled'] }), 'Particle Count'), 3),
     // Ends: 500, where the picture stops: 250 and less draw as 500 does; 50 000, where the picture stops:
     // 99 500 moves the frame 5% as much as the default to 50 000 does (1080p stills)
-    farZ: curved(spec('Field Depth', 500, 50000, 500, scene, 'How deep the field reaches, in scene units', { default: 5000 }), 3),
+    farZ: curved(spec('Field Depth', 500, 50000, 500, scene, 'How deep the field reaches, in scene units', { default: 5000, gate: ['fieldEnabled|gridLattice'] }), 3),
     // Ends: 0, hard ends; 50%, its own range: the fades from both ends meet in the column's middle
-    threeDEndFade: spoken(spec('Column Ends', 0, 0.5, 0.01, share(0), 'Fade at the column\'s ends, % of depth', { default: 0.12 }), 'Column End Fade'),
+    threeDEndFade: spoken(spec('Column Ends', 0, 0.5, 0.01, share(0), 'Fade at the column\'s ends, % of depth', { default: 0.12, gate: ['fieldEnabled'] }), 'Column End Fade'),
     // A speed in c, u by a particle's own clock. Ends: 0, still; 8.8, where the picture stops: the flight is within
     // 0.7% of light's pace, and what it carries toward the camera is lit (2u)^4 times, past the knee's white
     // (base_speed.ts)
-    baseSpeed: curved(spec('Base Speed', BASE_SPEED_MIN, BASE_SPEED_MAX, BASE_SPEED_STEP, lightSpeeds(3), 'How fast the field flies, in c', { default: 0.044 }), 3),
+    baseSpeed: curved(spec('Base Speed', BASE_SPEED_MIN, BASE_SPEED_MAX, BASE_SPEED_STEP, lightSpeeds(3), 'How fast the field flies, in c', { default: 0.044, gate: ['fieldEnabled'] }), 3),
     // Ends: -1 and 1, its own range: away and toward at the whole of Base Speed
-    flightDirection: spoken(spec('Direction', -1, 1, 0.01, share(0), 'Way it flies: 1 toward you, -1 away', { default: 1, words: direction }), 'Flight Direction'),
+    flightDirection: spoken(spec('Direction', -1, 1, 0.01, share(0), 'Way it flies: 1 toward you, -1 away', { default: 1, words: direction, gate: ['fieldEnabled'] }), 'Flight Direction'),
     // Base Speed, in c, a power of ten a second. Ends: 0, off; 17.6, its own range: Base Speed's whole span (-8.8 to
     // 8.8 c) at a dive of one power of ten a second
     scaleFlight: curved(spec('Scale Flight', 0, 2 * BASE_SPEED_MAX, BASE_SPEED_STEP, times(3), 'Flies as fast as Frame Size moves; 0 = off', { default: 0 }), 3),
@@ -676,25 +676,25 @@ export const SIMULATION_SETTING_SPECS = {
     pulseSpeedMultiplier: curved(spec('Pulse Speed', 0, 94, 0.1, times(1), 'Pulse rate; 0 = no pulse', { default: 1.0, gate: ['fieldEnabled', 'lightEnergy', 'pulseIntensity'] }), 2),
     // Ends: 0, the colour ahead; 10, where the picture stops: the turn a tenth of the way to the corner, past
     // which all is the edges' colour but a spot (to 20 moves the frame by under half a level)
-    flightTintGradient: curved(spec('Flight Tint Gradient', 0, 10, 0.05, plain(2), 'Higher: red begins nearer the center', { default: 1.7 }), 2),
-    flightTintLimit: spec('Flight Tint Limit', 0, 1, 0.01, share(0), 'Most of a color the tint replaces', { default: 0.8 }),
+    flightTintGradient: curved(spec('Flight Tint Gradient', 0, 10, 0.05, plain(2), 'Higher: red begins nearer the center', { default: 1.7, gate: ['fieldEnabled'] }), 2),
+    flightTintLimit: spec('Flight Tint Limit', 0, 1, 0.01, share(0), 'Most of a color the tint replaces', { default: 0.8, gate: ['fieldEnabled'] }),
     // In c, as the flight is. Ends: 0, any flight; 1 760, its own range: the fastest flight, Base Speed's top
     // times a blast's burst at its top (8.8 × (1 + 199), Burst Speed)
-    flightTintFrom: curved(spec('Flight Tint From', 0, FASTEST_FLIGHT, BASE_SPEED_STEP, lightSpeeds(3), 'Flight speed where the tint begins', { default: 0.059 }), 3),
+    flightTintFrom: curved(spec('Flight Tint From', 0, FASTEST_FLIGHT, BASE_SPEED_STEP, lightSpeeds(3), 'Flight speed where the tint begins', { default: 0.059, gate: ['fieldEnabled'] }), 3),
     // Ends: 0, any flight; 1 760, as Flight Tint From's: the fastest flight there is
-    flightTintFull: curved(spec('Flight Tint Full', 0, FASTEST_FLIGHT, BASE_SPEED_STEP, lightSpeeds(3), 'Flight speed where the tint is whole', { default: 0.356 }), 3)
+    flightTintFull: curved(spec('Flight Tint Full', 0, FASTEST_FLIGHT, BASE_SPEED_STEP, lightSpeeds(3), 'Flight speed where the tint is whole', { default: 0.356, gate: ['fieldEnabled'] }), 3)
   }),
   ...within('black-hole', {
     // Ends: 0, none; 102, where the picture stops: the shadow covers a 16:9 frame to its corners
     blackHoleSize: curved(spoken(spec('Size', 0, 102, 0.1, percent(1), 'Shadow radius, % of short side; 0 = none', { default: 8 }), 'Black Hole Size'), 2),
     // Ends: 0, none; 2 700, where the picture stops: a sphere past the frame's corners at the smallest hole
     // (1 020 radii, 2 650 Schwarzschild radii) takes all the frame holds
-    horizonScale: curved(spec('Event Horizon', 0, HORIZON_SCALE_MAX, 0.05, times(2), 'Radius of no return; 1 = real, 0 = none', { default: 1, real: 1 }), 5),
+    horizonScale: curved(spec('Event Horizon', 0, HORIZON_SCALE_MAX, 0.05, times(2), 'Radius of no return; 1 = real, 0 = none', { default: 1, real: 1, gate: ['blackHoleSize', 'fieldEnabled|orbitCount|flowA|flowB|flowC'] }), 5),
     // Ends: 0, none; 0.998, nature's: as far as infalling matter spins a hole up (Thorne)
-    blackHoleSpin: spoken(spec('Spin', 0, 0.998, 0.002, plain(3), 'How fast the hole turns; 0 = not at all', { default: 0 }), 'Black Hole Spin'),
+    blackHoleSpin: spoken(spec('Spin', 0, 0.998, 0.002, plain(3), 'How fast the hole turns; 0 = not at all', { default: 0, gate: ['blackHoleSize'] }), 'Black Hole Spin'),
     // Ends: 0° and 180°, its own range: the axis at the camera and turned over
-    spinTilt: spec('Spin Tilt', 0, 180, 1, deg(0), '0° = axis at you · 90° = seen side-on', { default: 80 }),
-    spinAxis: spec('Spin Axis', -180, 180, 1, deg(0), 'Axis direction on screen; 0° = up', { default: 0 }),
+    spinTilt: spec('Spin Tilt', 0, 180, 1, deg(0), '0° = axis at you · 90° = seen side-on', { default: 80, gate: ['blackHoleSpin|gridHorizon|neutronStar|donor|spinAxisLine'] }),
+    spinAxis: spec('Spin Axis', -180, 180, 1, deg(0), 'Axis direction on screen; 0° = up', { default: 0, gate: ['blackHoleSpin|gridHorizon|neutronStar|donor|spinAxisLine'] }),
     // Ends: 0, none: space is not carried round; 5.2, the frame rate: at the fastest spin (0.998) space round the
     // default hole turns half a turn in a 60 Hz frame at 0.539 r_s, the nearest a horizon takes (leastCapture
     // and noReturn in units.ts), where Kerr's omega is 0.924 radians for each r_s / c, past which what it
@@ -708,9 +708,9 @@ export const SIMULATION_SETTING_SPECS = {
     // Gravity has no edge; from about 200 radii the wake behind the hole stops changing, so the top is nature's
     // Ends: 0, none; 2 100, nature's (gravity has no edge): the reach holds the field's far end round the
     // smallest hole (2 070 radii at Size 0.1 and the default Depth)
-    gravityReach: curved(spec('Gravity Reach', 0, 2100, 0.5, radii(1), 'How far gravity reaches, in hole radii', { default: 2100, real: 2100 }), 3),
+    gravityReach: curved(spec('Gravity Reach', 0, 2100, 0.5, radii(1), 'How far gravity reaches, in hole radii', { default: 2100, real: 2100, gate: ['blackHoleSize|starSystem|earth', 'fieldEnabled|orbitCount'] }), 3),
     // Ends: 0 and 100%, its own range: the near end of the field and its far end
-    blackHoleDepth: spoken(spec('Depth', 0, 100, 1, percent(0), 'Where the hole sits, % of Field Depth', { default: 30 }), 'Black Hole Depth'),
+    blackHoleDepth: spoken(spec('Depth', 0, 100, 1, percent(0), 'Where the hole sits, % of Field Depth', { default: 30, gate: ['fieldEnabled|gridLattice'] }), 'Black Hole Depth'),
     // Ends: -20, where the picture stops: -40 moves the frame 16% as much as the default to -20 does; 35,
     // precision: past it the step's pieces run out for some of the field (none of 24 000 at 35 after 300 and after
     // 600 steps, one at 40 and at 45, a third of a percent at 100: measure().field.rushed)
@@ -720,7 +720,7 @@ export const SIMULATION_SETTING_SPECS = {
     gravityFalloff: curved(spec('Pull Falloff', 0, 12, 0.05, plain(2), 'Power the pull fades by; 2 = Newton', { default: 2, real: 2, gate: ['gravityStrength'] }), 2),
     // Ends: ±1 000, where the picture stops: the stream's draw is then 20 times the circular orbit's rate, so
     // matter turns with the stream within a twentieth of an orbit, as it does at any draw past it (E21)
-    orbitalStrength: spec('Orbital Force', -1000, 1000, 5, plain(0), 'Swirl around the hole; sign sets direction', { default: 0, real: 0 }),
+    orbitalStrength: spec('Orbital Force', -1000, 1000, 5, plain(0), 'Swirl around the hole; sign sets direction', { default: 0, real: 0, gate: ['blackHoleSize', 'fieldEnabled'] }),
     // Ends: 0, a medium at rest, which only brakes; 1.4, where nature puts its range: just short of the escape
     // speed, sqrt(2) of the circular, past which a medium would hold nothing bound
     orbitalSwirlSpeed: spec('Swirl Speed', 0, 1.4, 0.01, times(2), 'Swirl\'s speed, × a circular orbit\'s', { default: 1, real: 1, gate: ['orbitalStrength'] }),
@@ -728,9 +728,9 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, any spin turns the swirl; 16, where the picture stops: 32 moves the frame 7% as much as the
     // default to 4 does
     orbitalSpinFollowCurve: curved(spec('Follow Curve', 0, 16, 0.05, plain(2), 'Higher: only fast spins turn the swirl', { default: 1, gate: ['orbitalSpinFollow', 'blackHoleSpin|companionSize'] }), 2),
-    gravityInertia: spec('Inertia', 0, 1, 0.01, share(0), 'Speed kept from gravity; 100% = real', { default: 1, real: 1 }),
-    gravityRelativity: spec('Relativity', 0, 1, 0.01, share(0), 'Relativity\'s term in orbits; 100% = real', { default: 1, real: 1 }),
-    gravityFarClock: spec('Far Clock', 0, 1, 0.01, share(0), 'Time as a far camera sees it; 100% = real', { default: 1, real: 1 }),
+    gravityInertia: spec('Inertia', 0, 1, 0.01, share(0), 'Speed kept from gravity; 100% = real', { default: 1, real: 1, gate: ['fieldEnabled'] }),
+    gravityRelativity: spec('Relativity', 0, 1, 0.01, share(0), 'Relativity\'s term in orbits; 100% = real', { default: 1, real: 1, gate: ['fieldEnabled|orbitCount|starSystem'] }),
+    gravityFarClock: spec('Far Clock', 0, 1, 0.01, share(0), 'Time as a far camera sees it; 100% = real', { default: 1, real: 1, gate: ['fieldEnabled|orbitCount|starSystem'] }),
     // Ends: 0.1, the step above none: at 0 the hole stands where it is, which Follow off gives; 60, where the
     // picture stops: the hole trails a moving cursor by 2 / this seconds (critically damped), so 120 takes off
     // 6% as much of the trail as the default to 60 does. The page's alone: a film does not follow the cursor
@@ -744,9 +744,9 @@ export const SIMULATION_SETTING_SPECS = {
     blackHoleX: spec('Position X', 0, 1, 0.01, share(0), 'Anchor, left to right; turns Follow off', { default: 0.5 }),
     blackHoleY: spec('Position Y', 0, 1, 0.01, share(0), 'Anchor, top to bottom; turns Follow off', { default: 0.5 }),
     whiteHole: spoken(spec('White Hole', 0, 1, 0.01, share(0), 'Shadow lit as a white hole; 0 = black', { default: 0, gate: ['blackHoleSize'] }), 'White Hole Share'),
-    blackHoleFormed: spoken(spec('Formed', 0, 1, 0.01, share(0), 'Share of its size the hole has grown to', { default: 1 }), 'Black Hole Formed'),
+    blackHoleFormed: spoken(spec('Formed', 0, 1, 0.01, share(0), 'Share of its size the hole has grown to', { default: 1, gate: ['blackHoleSize'] }), 'Black Hole Formed'),
     // Ends: 1%, precision: a hole at no depth would stand at the camera; 100%, the field's far end
-    threeDNearest: curved(spoken(spec('Nearest Pivot', 0.01, 1, 0.01, share(0), 'Nearest the hole may sit, % of depth', { default: 0.05 }), 'Black Hole Nearest Pivot'), 2),
+    threeDNearest: curved(spoken(spec('Nearest Pivot', 0.01, 1, 0.01, share(0), 'Nearest the hole may sit, % of depth', { default: 0.05, gate: ['fieldEnabled|gridLattice'] }), 'Black Hole Nearest Pivot'), 2),
     // Ends: 0, a hard plane; 20, where the picture stops: the band reaches no more of what stands round the
     // hole (to 40 moves the frame by 0.6 of a level)
     threeDFrontDepth: curved(spoken(spec('Front Depth', 0, 20, 0.1, radii(1), 'Depth the lens takes over, in hole radii', { default: 2 }), 'Front Layer Depth'), 2),
@@ -758,11 +758,11 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 1.05, the step above 1, which the fade divides by its excess; 24, where the picture stops: 48 moves
     // the frame 20% as much as the default to 6 does
     threeDFrontLetGo: curved(spoken(spec('Front Let Go', 1.05, 24, 0.05, times(2), 'Higher: the lens\'s reach fades out slower', { default: 2, gate: ['companionSize|threeDImage'] }), 'Front Layer Let Go'), 3),
-    threeDFrontWaves: spoken(spec('Front Waves', 0, 1, 0.01, share(0), 'Matter front moves what is in front too', { default: 0, real: 1 }), 'Front Layer Waves')
+    threeDFrontWaves: spoken(spec('Front Waves', 0, 1, 0.01, share(0), 'Matter front moves what is in front too', { default: 0, real: 1, gate: ['blast'] }), 'Front Layer Waves')
   }),
   ...within('neutron-star', {
     // Ends: 0, none; 2, where the picture stops: its face burns white (to 4: under a fifth of the change below)
-    neutronStar: spoken(spec('Neutron Star', 0, 2, 0.01, share(0), 'Star in place of the hole; 0 = none', { default: 0 }), 'Neutron Star'),
+    neutronStar: spoken(spec('Neutron Star', 0, 2, 0.01, share(0), 'Star in place of the hole; 0 = none', { default: 0, gate: ['blackHoleSize'] }), 'Neutron Star'),
     // Ends: 1 000 K and 10^7 K, nature's: a star cooled for the universe's age and past a newborn one; above
     // 10^5 K the colour is one blue white, which Neutron Star brightens
     neutronHeat: curved(spoken(spec('Pole Heat', 1000, 10000000, 1000, kelvin(0), 'Heat at its magnetic poles', { default: 1000000, gate: ['neutronStar'] }), 'Neutron Star Pole Heat'), 3),
@@ -814,7 +814,7 @@ export const SIMULATION_SETTING_SPECS = {
     neutronDoppler: spoken(spec('Turn Doppler', 0, 12, 0.05, times(2), 'Shift by its spin\'s turn; 1 = real', { default: 1, real: 1, gate: ['neutronStar', 'blackHoleSpin|companionSize'] }), 'Neutron Star Turn Doppler'),
     // Ends: 0, a hole; 1 100, where the picture stops: past the corner of a 16:9 frame at the smallest hole
     // (1 020 radii at Size 0.1) the star's face holds the whole frame
-    neutronSurface: curved(spoken(spec('Star Surface', 0, FRAME_REACH, 0.05, radii(2), 'Star in place of the hole, radii; 0 = hole', { default: 0 }), 'Star Surface'), 4)
+    neutronSurface: curved(spoken(spec('Star Surface', 0, FRAME_REACH, 0.05, radii(2), 'Star in place of the hole, radii; 0 = hole', { default: 0, gate: ['blackHoleSize'] }), 'Star Surface'), 4)
   }),
   ...within('planet', {
     // Ends: 0, none; 2, where the picture stops: the map burns toward white (to 4: a fifth of the change below)
@@ -1782,7 +1782,7 @@ export const SIMULATION_SETTING_SPECS = {
     // (GRID_PULL_STEPS halvings and a straight line across the last) misses it by over half a pixel near the
     // default hole (0.48 px at 130, 0.53 at 140, 1.6 at 320 in a 1080p frame; scripts/laws/ends.mjs)
     gridSkyPull: curved(spoken(spec('Grid Pull', 0, 130, 0.1, plain(1), 'Grid drawn in toward the hole; 0 = flat', { default: 0, real: 'none', gate: ['gridSky'] }), 'Lensed Grid Pull'), 2),
-    gridHorizon: spoken(spec('Horizon Grid', 0, 1, 0.01, share(0), 'Grid on the horizon itself; 0 = off', { default: 0 }), 'Horizon Grid Brightness'),
+    gridHorizon: spoken(spec('Horizon Grid', 0, 1, 0.01, share(0), 'Grid on the horizon itself; 0 = off', { default: 0, gate: ['blackHoleSize'] }), 'Horizon Grid Brightness'),
     // Ends: 2, its own range: the fewest cells from pole to pole with a latitude between them, the equator; 70,
     // where the picture stops: 138 moves the frame 13% as much as the default to 36 does
     gridHorizonCells: curved(spoken(spec('Horizon Cells', 2, 70, 1, count, 'Cells from pole to pole', { default: 6, gate: ['gridHorizon'] }), 'Horizon Grid Cells'), 3),
@@ -2534,9 +2534,9 @@ const FLOW_COLOR_SPECS = Object.fromEntries(FLOW_KEYS.map(keys => [
 
 export const SIMULATION_COLOR_SPECS = {
   ...tinted('lighting', {
-    flightTintAhead: color('Flight Tint Ahead', '#99c2ff', 'Color a fast flight turns the middle'),
-    flightTintEdge: color('Flight Tint Edges', '#ff946b', 'Color a fast flight turns the edges', 'Flight Tint at the Edges'),
-    flightTintBehind: color('Flight Tint Behind', '#ff946b', 'Color behind the flight', 'Flight Tint Behind the Flight')
+    flightTintAhead: color('Flight Tint Ahead', '#99c2ff', 'Color a fast flight turns the middle', undefined, ['fieldEnabled']),
+    flightTintEdge: color('Flight Tint Edges', '#ff946b', 'Color a fast flight turns the edges', 'Flight Tint at the Edges', ['fieldEnabled']),
+    flightTintBehind: color('Flight Tint Behind', '#ff946b', 'Color behind the flight', 'Flight Tint Behind the Flight', ['fieldEnabled'])
   }),
   ...tinted('black-hole', {
     whiteHoleColor: color('White Hole Color', '#fff4e6', 'Light of a white hole\'s surface', 'White Hole Surface Color', ['whiteHole', 'blackHoleSize'])
@@ -2549,8 +2549,8 @@ export const SIMULATION_COLOR_SPECS = {
   }),
   ...tinted('photon-ring', {
     ringColor: color('Color', '#ffffff', 'Color of the photon ring', 'Ring Color', ['ringEnabled']),
-    ringColorApproaching: color('Approaching Side', '#cce6ff', 'Tint of the side coming toward you', 'Ring Approaching Side Color'),
-    ringColorReceding: color('Receding Side', '#ff6b29', 'Tint of the side moving away', 'Ring Receding Side Color')
+    ringColorApproaching: color('Approaching Side', '#cce6ff', 'Tint of the side coming toward you', 'Ring Approaching Side Color', ['blackHoleSize']),
+    ringColorReceding: color('Receding Side', '#ff6b29', 'Tint of the side moving away', 'Ring Receding Side Color', ['blackHoleSize'])
   }),
   ...tinted('flows', {
     ...FLOW_COLOR_SPECS

@@ -6,23 +6,30 @@ import type { SimulationSettings } from './simulation_presets'
 // where there is none of them to take
 export type Stead = 'hole' | 'planet' | 'star' | ''
 
-type Standing = Pick<SimulationSettings, 'blackHoleSize' | 'planet' | 'neutronStar' | 'earth' | 'sun'>
+type Standing = Pick<SimulationSettings,
+  'blackHoleSize' | 'blackHoleFormed' | 'whiteHole' | 'planet' | 'neutronStar' | 'earth' | 'sun' | 'blast' | 'star' | 'galaxy' | 'cluster' | 'starSystem'>
 type Circled = Standing & Pick<SimulationSettings, 'earthPlace'>
 
-/** The real Earth takes the hole's stead whatever its size (layStead of hole_stead.ts) */
-export const steadOf = ({ blackHoleSize, planet, neutronStar, earth }: Standing): Stead =>
-  blackHoleSize <= 0 || earth > 0 ? '' : planet > 0 ? 'planet' : neutronStar > 0 ? 'star' : 'hole'
+/** The real Earth takes the hole's stead whatever its size (layStead of hole_stead.ts), and before Formed there is none */
+export const steadOf = ({ blackHoleSize, blackHoleFormed, planet, neutronStar, earth }: Standing): Stead =>
+  blackHoleSize <= 0 || blackHoleFormed <= 0 || earth > 0 ? '' : planet > 0 ? 'planet' : neutronStar > 0 ? 'star' : 'hole'
 
-/** What stands there, to go after "the": the Earth and a near star too, which the hand cannot take; '' where nothing does */
-export const nameOf = (state: Standing) => steadOf(state) || (state.earth > 0 ? 'Earth' : state.sun > 0 ? 'star' : '')
+/** What stands there, to go after "the": what the hand cannot take too; '' where nothing does */
+export function nameOf (state: Standing) {
+  if (state.earth > 0) return 'Earth'
+  if (steadOf(state) || state.sun > 0) return steadOf(state) || 'star'
+  if (state.blast > 0) return 'blast'
+  if (state.star > 0) return 'star'
+  return state.galaxy > 0 ? 'galaxy' : state.cluster > 0 ? 'cluster' : state.starSystem !== '' ? 'star system' : ''
+}
 
-/** What moves with the hole's place, to go after "the": what stands there, or the whole scene (a cluster, a galaxy) */
+/** What moves with the hole's place, to go after "the": what stands there, or the scene */
 export const placedOf = (state: Standing) => nameOf(state) || 'scene'
 
 /** The same where a line says no more than its name */
 export function fullNameOf (state: Standing) {
   const name = placedOf(state)
-  return name === 'hole' ? 'black hole' : name === 'star' && state.sun <= 0 ? 'neutron star' : name
+  return name === 'hole' ? state.whiteHole > 0.5 ? 'white hole' : 'black hole' : steadOf(state) === 'star' ? 'neutron star' : name
 }
 
 export const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
@@ -41,5 +48,23 @@ export function whyNoHole (state: Standing) {
   const stead = steadOf(state)
   if (stead === 'hole') return ''
   if (stead || state.earth > 0) return `${stead ? `a ${fullNameOf(state)}` : 'the Earth'} is in its place`
-  return 'raise Black Hole Size'
+  return state.blackHoleSize > 0 ? 'raise Black Hole Formed' : 'raise Black Hole Size'
+}
+
+/** What is said where the hole's place moves nothing (placeMoves) */
+export const NOTHING_PLACED = 'Nothing here moves with the pointer'
+/** And where no particle flies, for a hand that would speed the flight up */
+export const NOTHING_FLIES = 'No particles in flight to speed up'
+
+type Placed = Standing & Pick<SimulationSettings,
+  'orbitCount' | 'flowA' | 'flowB' | 'flowC' | 'gridSheet' | 'gridLattice' | 'gridSky' | 'fieldAtHole' | 'fieldEnabled' | 'skyCenter'>
+
+/**
+ * Whether the hole's place (Position X, Position Y) moves anything seen: what stands there, goes round it or is drawn
+ * from it. The real Earth stands under its camera, whatever the place
+ */
+export function placeMoves (state: Placed) {
+  if (state.earth > 0) return false
+  return nameOf(state) !== '' || state.orbitCount > 0 || state.flowA > 0 || state.flowB > 0 || state.flowC > 0 ||
+    state.gridSheet > 0 || state.gridLattice > 0 || state.gridSky > 0 || state.skyCenter > 0 || (state.fieldEnabled && state.fieldAtHole > 0)
 }

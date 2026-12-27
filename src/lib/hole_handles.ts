@@ -46,8 +46,8 @@ export const axisKeys = (state: Pick<SimulationSettings, 'planet'>) => state.pla
 export const leanBy = (key: AxisKeys['lean'], degrees: number) => key === 'planetLatitude' ? 90 - degrees : degrees
 
 // CSS pixels. arm: the whole axis's length; far: the tip is the end away from the camera; near, far X and Y: the rail's
-// ends at the field's near and far; way: unit vector along the rail, up the screen; rail: its length, 0 where there is
-// none; reach: from the hole's middle, where a resting mouse shows them
+// ends at the field's near and far; way: unit vector along the rail, up the screen; rail: its length; reach: from the
+// hole's middle, where a resting mouse shows them. The arm and the rail are 0 where that handle is not there
 export interface HandlesSeen {
   x: number
   y: number
@@ -73,11 +73,12 @@ export const createHandles = (): HandlesSeen => ({
 
 /**
  * Lays the handles of `hole` into `out`. `width`, `height`: the frame; `turn`: the camera's (the pose's first nine);
- * `seen`: scratch. Depth is the hole's place among the particles, so with no field there is no rail. Allocates nothing
+ * `aims`, `rides`: whether the axis's settings and Depth change the picture now (the gates of their specs), as a handle
+ * that moves nothing is not there; `seen`: scratch. False with neither. Allocates nothing
  */
 export function layHandles (
   out: HandlesSeen, hole: HoleOnScreen, width: number, height: number, turn: ArrayLike<number>,
-  state: Pick<SimulationSettings, 'planet' | 'spinTilt' | 'spinAxis' | 'planetLatitude' | 'planetRoll' | 'blackHoleDepth' | 'fieldEnabled'>, seen: AxisSeen
+  state: Pick<SimulationSettings, 'planet' | 'spinTilt' | 'spinAxis' | 'planetLatitude' | 'planetRoll' | 'blackHoleDepth'>, aims: boolean, rides: boolean, seen: AxisSeen
 ) {
   const keys = axisKeys(state)
   const radius = hole.radius
@@ -85,7 +86,7 @@ export function layHandles (
   axisSeen(seen, leanBy(keys.lean, state[keys.lean]), state[keys.way], turn)
   out.x = hole.x
   out.y = hole.y
-  out.arm = arm
+  out.arm = aims ? arm : 0
   out.tipX = hole.x + seen.x * arm
   out.tipY = hole.y + seen.y * arm
   out.far = seen.toward < 0
@@ -102,7 +103,7 @@ export function layHandles (
   const middleY = hole.y + sideY * off
   out.wayX = wayX
   out.wayY = wayY
-  out.rail = state.fieldEnabled ? rail : 0
+  out.rail = rides ? rail : 0
   out.nearX = middleX - wayX * rail / 2
   out.nearY = middleY - wayY * rail / 2
   out.farX = middleX + wayX * rail / 2
@@ -110,12 +111,13 @@ export function layHandles (
   const share = Math.min(Math.max(state.blackHoleDepth / 100, 0), 1)
   out.knobX = out.nearX + wayX * rail * share
   out.knobY = out.nearY + wayY * rail * share
-  out.reach = Math.max(arm, radius + (state.fieldEnabled ? RAIL_PAST_RIM + rail / 2 : 0)) + REACH_PAST
+  out.reach = Math.max(aims ? arm : 0, rides ? radius + RAIL_PAST_RIM + rail / 2 : 0) + REACH_PAST
+  return aims || rides
 }
 
 /** The handle a pointer at (`x`, `y`) is on, within `slop` CSS pixels of its knob: the nearer of the two */
 export function handleAt (seen: HandlesSeen, x: number, y: number, slop: number): Handle {
-  const tip = Math.hypot(x - seen.tipX, y - seen.tipY)
+  const tip = seen.arm > 0 ? Math.hypot(x - seen.tipX, y - seen.tipY) : Infinity
   const knob = seen.rail > 0 ? Math.hypot(x - seen.knobX, y - seen.knobY) : Infinity
   if (tip <= slop && tip <= knob) return 'axis'
   return knob <= slop ? 'depth' : ''

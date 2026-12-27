@@ -160,6 +160,7 @@ function SceneMarks () {
     let handlesLaid = false
     let axisFar = false
     let railShown = true
+    let armShown = true
     // Last written: the hole's middle, the axis's tip; the rail's near end, its far end, the knob. A frame that moves
     // none writes nothing; the array takes its numbers unboxed
     const axisAt = new Float64Array(4)
@@ -171,6 +172,10 @@ function SceneMarks () {
       handles.style.display = shown ? '' : 'none'
     }
     const seeHandles = (seen: HandlesSeen) => {
+      if (seen.arm > 0 !== armShown) {
+        armShown = seen.arm > 0
+        if (axisGroup) axisGroup.style.display = armShown ? '' : 'none'
+      }
       if (seen.rail > 0 !== railShown) {
         railShown = seen.rail > 0
         if (depthGroup) depthGroup.style.display = railShown ? '' : 'none'

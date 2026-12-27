@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { markUsed, useScenePointerStore } from '../../store/scene_pointer_store'
 import { useParticleStore } from '../../store/particle_store'
 import { useFilmStore } from '../../store/film_store'
+import { useActs, useDepthActs, useFlightActs } from '../../store/setting_inert'
 import { toggleControls, useWorkspace } from '../../store/workspace_store'
 import { isDescending } from '../../lib/descent_camera'
 import { sayWay } from '../../lib/key_ways'
@@ -120,6 +121,11 @@ function InteractionHints () {
   const fullName = useParticleStore(fullNameOf)
   const stead = useParticleStore(steadOf)
   const planet = stead === 'planet'
+  // What a hand moves here: a handle, the flight (the gates of their settings)
+  const aims = useActs(planet ? 'planetRoll' : 'spinTilt')
+  const rides = useDepthActs()
+  const flies = useFlightActs()
+  const handled = stead !== '' && (aims || rides)
   useDeckFound()
 
   const deck = !used.deck && (isTouchScreen ? 'Settings are in the bar above' : '/ finds any setting')
@@ -134,7 +140,7 @@ function InteractionHints () {
     ]
     : isTouchScreen
       ? [deck, orbit, stead && !used.drag && `Drag the ${name}`, !used.zoom && 'Pinch to zoom', !used.pan && 'Two fingers slide the view',
-        !used.frame && 'Double-tap to zoom in', !used.menu && 'Press and hold for the menu', stead && !used.handle && `Tap the ${name} for its handles`]
+        !used.frame && 'Double-tap to zoom in', !used.menu && 'Press and hold for the menu', handled && !used.handle && `Tap the ${name} for its handles`]
     // A mouse picks up an anchored black hole alone: a following one is already under it
       : [
         look,
@@ -146,10 +152,10 @@ function InteractionHints () {
         stead && following && !used.click && !mouseLook && `Click to anchor the ${name}`,
         stead && !following && !used.drag && `Drag the ${name}`,
         stead && !following && !used.size && 'Drag its rim to size it',
-        stead && !following && !used.handle && `Rest on the ${name} for its handles`,
+        handled && !following && !used.handle && `Rest on the ${name} for its handles`,
         !used.frame && !mouseLook && 'Double-click to zoom in',
         !used.menu && 'Right-click for the menu',
-        !used.scroll && 'Shift + scroll for speed'
+        flies && !used.scroll && 'Shift + scroll for speed'
       ]
   // The keys most used on the focused scene; the sheet, a key away, lists them all
   const keys = descending ? ['+ − go down and up', 'Space lets the camera go down', 'Arrows look round', 'G leaves the descent'] : [

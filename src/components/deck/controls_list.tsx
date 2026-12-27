@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { STEAD_GROUP, controlGroups, isListed, waysOf, type Aim, type ControlRow, type Press } from '../../lib/controls_help'
-import { placedOf, steadOf, turnWords, whyNoHole } from '../../lib/stead_words'
+import { NOTHING_PLACED, placeMoves, placedOf, steadOf, turnWords, whyNoHole } from '../../lib/stead_words'
 import { cameraAtHome } from '../../lib/camera_keys'
 import { isDescending } from '../../lib/descent_camera'
 import { sayWay } from '../../lib/key_ways'
@@ -12,6 +12,7 @@ import { useParticleStore } from '../../store/particle_store'
 import { activePresetOf, usePresetStore } from '../../store/preset_store'
 import { sayOverScene, sceneHand, useScenePointerStore } from '../../store/scene_pointer_store'
 import { compare, useHistory, viewAgain, viewBack } from '../../store/setting_history'
+import { useActs, useDepthActs, useFlightActs } from '../../store/setting_inert'
 import { useTimelineStore } from '../../store/timeline_store'
 import { COARSE, HAND, HAND_PACE, useWorkspace, type Hand } from '../../store/workspace_store'
 import { ResetAll, SettingsRow, SettingsSwitch } from '../controls/settings_section'
@@ -102,6 +103,7 @@ function useIdle (): (press: Press) => string | undefined {
   const atHome = useParticleStore(state => cameraAtHome(state, home))
   const drawn = useParticleStore(state => steadOf(state) !== '')
   const standing = useParticleStore(placedOf)
+  const placed = useParticleStore(placeMoves)
   const why = useParticleStore(whyNoHole)
   const enterable = useParticleStore(state => isDescending(state) || hasHole(state))
   const centred = useParticleStore(state => !state.blackHoleFollowing && state.blackHoleX === 0.5 && state.blackHoleY === 0.5)
@@ -111,7 +113,8 @@ function useIdle (): (press: Press) => string | undefined {
     next: !viewsAhead && 'No view after this one',
     descent: !enterable && `No black hole to go down to: ${why}`,
     frame: !drawn && `No hole to frame: ${why}`,
-    centre: centred && `The ${standing} is in the middle already`,
+    switch: !placed && NOTHING_PLACED,
+    centre: !placed ? NOTHING_PLACED : centred && `The ${standing} is in the middle already`,
     undo: !undos && 'Nothing to undo',
     redo: !redos && 'Nothing to redo',
     compare: !comparing && !changed && `Nothing to compare: these are ${name}'s settings`
@@ -328,11 +331,14 @@ function ControlsList () {
   const stead = useParticleStore(steadOf)
   const name = useParticleStore(placedOf)
   const turn = useParticleStore(turnWords)
-  const field = useParticleStore(state => state.fieldEnabled)
+  const aims = useActs(stead === 'planet' ? 'planetRoll' : 'spinTilt')
+  const rides = useDepthActs()
+  const flies = useFlightActs()
+  const paired = useActs('companionDistance')
   const idleOf = useIdle()
   const listRef = useRef<HTMLDivElement>(null)
   const narrow = useNarrow()
-  const groups = controlGroups({ following, descending, trackpad, mouseLook, keys, narrow, stead, name, turn, field })
+  const groups = controlGroups({ following, descending, trackpad, mouseLook, keys, narrow, stead, name, turn, aims, rides, flies, paired })
     .map(entry => ({ ...entry, rows: entry.rows.filter(row => isListed(row, COARSE)) }))
     .filter(entry => entry.rows.length > 0)
 

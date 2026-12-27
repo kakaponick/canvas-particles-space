@@ -143,6 +143,8 @@ const OPEN_WITH = {
 const SHEET_SEEN = { gridSheet: 0.6, cameraPitch: 50 }
 const SCENES = {
   fieldAtHole: { blackHoleX: 0.3 },
+  // The tint is a fast flight's
+  ...Object.fromEntries(['flightTintGradient', 'flightTintLimit', 'flightTintFrom', 'flightTintFull', 'flightTintAhead', 'flightTintEdge', 'flightTintBehind'].map(key => [key, { baseSpeed: 0.3 }])),
   fieldOrbitRadius: { fieldOrbit: 0.6 },
   fieldOrbitSpread: { fieldOrbit: 0.6 },
   orbitalSwirlSpeed: { orbitalStrength: 200, gravityInertia: 0.9 },
