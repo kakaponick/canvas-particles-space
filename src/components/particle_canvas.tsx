@@ -866,7 +866,7 @@ function ParticleCanvas () {
         if (handlesShown) {
           if (holeTold.radius <= 0 || (state.blackHoleFollowing && !touchHandles)) tellHandles(false, '')
           else {
-            layHandles(handlesTold, holeTold, scene.width, scene.height, scene.frame.composite.turn, state.spinTilt, state.spinAxis, state.blackHoleDepth, axisToldScratch)
+            layHandles(handlesTold, holeTold, scene.width, scene.height, scene.frame.composite.holeTurn, state.spinTilt, state.spinAxis, state.blackHoleDepth, axisToldScratch)
             sceneSeen.handles?.(handlesTold)
           }
         }
@@ -1002,7 +1002,7 @@ function ParticleCanvas () {
       scene.seeHole(holeSeen)
       if (holeSeen.radius <= 0) return false
       const state = useParticleStore.getState()
-      layHandles(handles, holeSeen, scene.width, scene.height, scene.frame.composite.turn, state.spinTilt, state.spinAxis, state.blackHoleDepth, axisScratch)
+      layHandles(handles, holeSeen, scene.width, scene.height, scene.frame.composite.holeTurn, state.spinTilt, state.spinAxis, state.blackHoleDepth, axisScratch)
       return true
     }
     // The handle a press of this kind at (x, y) takes: one on show alone, so a hand never takes what it does
@@ -1788,7 +1788,7 @@ function ParticleCanvas () {
         across = 0
         down = 0
       } else if (length * handles.arm > handles.arm + EDGE_SLOP) sayLimit('Side-on to the camera')
-      axisLaid(axisSet, across, down, axisNear, scene.frame.composite.turn, state.spinAxis)
+      axisLaid(axisSet, across, down, axisNear, scene.frame.composite.holeTurn, state.spinAxis)
       const spinTilt = onStep(axisSet.spinTilt, SIMULATION_SETTING_SPECS.spinTilt)
       const spinAxis = onStep(axisSet.spinAxis, SIMULATION_SETTING_SPECS.spinAxis)
       if (spinTilt !== state.spinTilt || spinAxis !== state.spinAxis) writeDrag(AXIS_STEP, { spinTilt, spinAxis })

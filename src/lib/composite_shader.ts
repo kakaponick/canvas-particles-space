@@ -374,21 +374,33 @@ ${fallMain(SKY_LIT_MAIN, `${SKY_FAR_MAIN}\n${GRID_MAIN}`)}
       return;
     }
 #endif
-    // A second black hole nearer the camera bends the ray before it reaches the first: the first, its
-    // shadow, its lens and its ring are seen where that share of the bend takes the ray. Where the second hole
-    // stands on its own plane is worked out once (seenFromCompanion)
+    // Of two black holes each is seen through the other's rays, its shadow, its lens and its ring where the matter
+    // round it is (docs/scene/pair_sight.md): how far those move the light of this pixel at
+    // the first one's depth (mainMoved). The nearer of the two is measured first: where it is the second, its own bend
+    // is worked out here, for the first is seen through it
     vec2 companionShift = vec2(0.0);
     vec2 companionPlace = vec2(0.0);
+    vec2 mainMoved = vec2(0.0);
     secondFell = 0.0;
     if (u_companion_radius > 0.0) {
       companionPlace = seenFromCompanion(frag);
-      if (u_companion_einstein > 0.0 && u_pairDepth_throughSecond > 0.0) companionShift = companionMoved(companionPlace, frag);
+      if (u_pairDepth_behind >= 0.0) {
+        vec2 beside = companionPlace;
+        vec2 seenAt = frag + bentBeside(frag, seenFromHole(frag), u_holeAhead, u_holeRight, u_holeDown, u_secondBent, u_pairDepth_secondRoom);
+        companionPlace = seenFromCompanion(seenAt);
+        if (u_companion_einstein > 0.0) companionShift = companionMoved(companionPlace, seenAt);
+        mainMoved = bentBehind(frag, beside, u_companionAhead, u_companionRight, u_companionDown, u_mainBent, u_pairDepth_mainRoom, companionShift, u_pairDepth_behind);
+      } else mainMoved = bentBeside(frag, companionPlace, u_companionAhead, u_companionRight, u_companionDown, u_mainBent, u_pairDepth_mainRoom);
     }
     lensLook = vec3(0.0, 0.0, 1.0);
     lensBehind = 0.0;
-    vec2 offset = seenFromHole(frag + companionShift * u_pairDepth_throughSecond);
+    vec2 offset = seenFromHole(frag + mainMoved);
     float dist = length(offset);
 ${OVAL_MAIN}
+    // How far that distance runs over a pixel of the screen, which an edge and a hairline are drawn no thinner than:
+    // the other hole's lens lays the far side of this one's image thin along its own shadow, many pixels of the plane
+    // under one of the screen
+    float holeStep = max(px, length(vec2(dFdx(dist), dFdy(dist))));
     // A spinning hole's shadow is not round: its edge in this direction, from the outline the main thread
     // worked out (kerr_shadow.ts), turned with the axis. The shadow, the photon ring and the traced lens's
     // capture all follow it
@@ -446,12 +458,14 @@ ${DISC_MAIN}
     // Front Waves of what it slides the rest. The camera's own lens splits its colours and its
     // exposure scales it as they do the rest, and the film below acts on it
 #ifdef NEUTRON_STAR
-    if (u_neutron_light > 0.0) color = neutronStar(color, seenFromHole(frag), px);
+    // (its face's own light under the frame's exposure, which what it is laid over has taken already)
+    float exposed = max(u_exposure, 0.0001);
+    if (u_neutron_light > 0.0) color = neutronStar(color / exposed, seenFromHole(frag + mainMoved), px) * exposed;
     // A pulsar's radio beams, before the star and behind it, where it hides them
     if (u_beam_light > 0.0) color += pulsarBeams(frag, px) * u_exposure;
 #endif
 #ifndef NO_PLANET
-    if (u_planet_light > 0.0) color = planetBody(color, seenFromHole(frag), px);
+    if (u_planet_light > 0.0) color = planetBody(color / max(u_exposure, 0.0001), seenFromHole(frag + mainMoved), px) * max(u_exposure, 0.0001);
 #endif
 ${SUPERNOVA_NEAR_MAIN}
 ${SYSTEM_NEAR_MAIN}

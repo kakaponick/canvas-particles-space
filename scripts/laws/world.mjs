@@ -5,7 +5,7 @@
 // radii of the well's throat a film's track moves, whose pace 1 is the world's light over the throat.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { readGlsl } from '../mirrors/glsl_run.mjs'
-import { AT_REST, sceneOf } from './stand_in.mjs'
+import { AT_REST, frameOf, sceneOf } from './stand_in.mjs'
 
 export default function world ({ law }, m) {
   const { LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII } = m.units
@@ -263,6 +263,28 @@ export default function world ({ law }, m) {
   // axis Spin Tilt and Spin Axis lay (axisSeen of camera_pose.ts), and a drag of it lays the two whose axis it sees
   // there (axisLaid). The scene's own sight of the spin, which draws the shadow, lens and ring, is seeSpins'
   // (companion.ts). The frame's turn is the pose's in the card's floats, which holds an angle to 1e-6
+  law('What stands in the hole\'s place shows the side it has toward the camera wherever it is on the picture: at the corner of a 16:9 frame a spin\'s lean and the Horizon Grid\'s from the line to it, and the place of a planet\'s map that faces along that line, against the scene\'s own directions', t => {
+    const corner = { ...AT_REST, fieldEnabled: false, blackHoleX: 0.94, blackHoleY: 0.08 }
+    const wayTo = ({ step }) => {
+      const way = [step.holeX - step.vanishX, step.holeY - step.vanishY, step.focal]
+      return way.map(c => c / Math.hypot(...way))
+    }
+    const spun = frameOf(m, { ...corner, blackHoleSpin: 0.9, spinTilt: 50, spinAxis: 30, gridHorizon: 0.5 })
+    const way = wayTo(spun)
+    // The axis in the scene (right, down, away): Spin Tilt from the line to a camera at rest, Spin Axis from up to the left
+    const [tilt, turn] = [50, 30].map(c => c * Math.PI / 180)
+    const axis = [-Math.sin(tilt) * Math.sin(turn), -Math.sin(tilt) * Math.cos(turn), -Math.cos(tilt)]
+    const lean = Math.acos(-(axis[0] * way[0] + axis[1] * way[1] + axis[2] * way[2]))
+    t.near('the spin\'s lean from the line to the camera, rad', spun.composite.spinTilt, lean, 1e-9)
+    t.near('the Horizon Grid\'s, about the same axis', spun.composite.horizonTilt, lean, 1e-9)
+    t.above('rad that line stands off the camera\'s own', Math.acos(way[2]), 0.7)
+    const planet = frameOf(m, { ...corner, planet: 1, planetLatitude: 0, planetLongitude: 0, planetRoll: 0, planetSpin: 0 })
+    // At rest in the middle the camera's right is east, its up north and the place it faces 0, 0
+    const seen = wayTo(planet)
+    const facing = [seen[2], -seen[0], seen[1]]
+    for (let row = 0; row < 3; row++) t.near(`the planet\'s place that faces the camera, the map's ${'xyz'[row]}`, planet.composite.planetTurn[3 * row + 2], facing[row], 1e-6)
+  })
+
   law('The spin\'s axis a handle shows is the axis the scene sees, and a drag of its tip lays the axis shown there: axisSeen\'s lean from the line to the camera and its turn on the screen against the frame\'s own, within 1e-5 rad at rest and with the camera turned, rolled and looking aside; axisLaid of axisSeen gives Spin Tilt and Spin Axis back within a thousandth of a degree, the tip on the camera\'s side and on the far one', t => {
     const { DEGREE } = m.units
     const { axisSeen, axisLaid } = m.camera_pose
@@ -280,14 +302,14 @@ export default function world ({ law }, m) {
         for (let frame = 0; frame < 2; frame++) scene.advance(1 / REFERENCE_FPS, input)
         const { composite } = scene.frame
         const what = `${where}, Spin Tilt ${tilt}, Spin Axis ${axis}`
-        axisSeen(seen, tilt, axis, composite.turn)
+        axisSeen(seen, tilt, axis, composite.holeTurn)
         if (seen.toward < 0) far++
         t.near(`${what}: its length`, Math.hypot(seen.x, seen.y, seen.toward), 1, 1e-6)
         t.near(`${what}: its lean from the line to the camera against the frame's, rad`, Math.atan2(Math.hypot(seen.x, seen.y), seen.toward), composite.spinTilt, 1e-5)
         // Its turn on the screen, from up toward the left, the short way round
         const turn = Math.atan2(-seen.x, -seen.y) - composite.spinAxis
         t.near(`${what}: its turn on the screen against the frame's, rad`, turn - 2 * Math.PI * Math.round(turn / (2 * Math.PI)), 0, 1e-5)
-        axisLaid(laid, seen.x, seen.y, seen.toward >= 0, composite.turn, axis)
+        axisLaid(laid, seen.x, seen.y, seen.toward >= 0, composite.holeTurn, axis)
         t.near(`${what}: laid from where it is seen, Spin Tilt`, laid.spinTilt, tilt, 1e-3)
         const back = laid.spinAxis - axis
         t.near(`${what}: and Spin Axis, off`, back - 360 * Math.round(back / 360), 0, 1e-3)
@@ -333,11 +355,15 @@ export default function world ({ law }, m) {
       for (const [dx, dy] of [[140, -90], [-260, 60], [30, 210]]) {
         const x = drawn.x + dx
         const y = drawn.y + dy
-        t.is(`${what}, ${dx} px across and ${dy} down: a place is found`, scene.placeSecondFor(x, y, placed), true)
-        input.settings.companionDistance = placed.distance
-        input.settings.companionPhase = placed.phase
-        // A frame with no time in it moves the pair by what the knobs moved alone
-        scene.advance(0, input)
+        // (the main hole's rays move it by the outline that hole had the frame before, which a spin's turns with its place:
+        // some 0.3 px of a jump this long, gone at the next move of the pointer, which asks again)
+        for (let ask = settings.blackHoleSpin ? 0 : 1; ask < 2; ask++) {
+          t.is(`${what}, ${dx} px across and ${dy} down: a place is found`, scene.placeSecondFor(x, y, placed), true)
+          input.settings.companionDistance = placed.distance
+          input.settings.companionPhase = placed.phase
+          // A frame with no time in it moves the pair by what the knobs moved alone
+          scene.advance(0, input)
+        }
         secondOnScreen(drawn, scene.frame.composite)
         t.near(`${what}, ${dx} px across and ${dy} down: the second hole across, px`, drawn.x, x, 0.01)
         t.near('and down, px', drawn.y, y, 0.01)

@@ -1450,13 +1450,24 @@ export function pairTurned (first: ArrayLike<number>, second: ArrayLike<number>,
   return sine > 0 ? [normal[0] / sine, normal[1] / sine, normal[2] / sine, rate] : [0, 0, 0, rate]
 }
 
+/** The rate the line from `first` to `second` closed at over the frame, a share of its length (gapClosing of step_pair.ts). */
+export function gapClosing (first: ArrayLike<number>, second: ArrayLike<number>, firstSpeed: ArrayLike<number>, secondSpeed: ArrayLike<number>, frame: number) {
+  const apart = [second[0] - first[0], second[1] - first[1], second[2] - first[2]]
+  const moved = [(secondSpeed[0] - firstSpeed[0]) * frame, (secondSpeed[1] - firstSpeed[1]) * frame, (secondSpeed[2] - firstSpeed[2]) * frame]
+  const longer = dot(moved, [moved[0] - 2 * apart[0], moved[1] - 2 * apart[1], moved[2] - 2 * apart[2]]) / Math.max(dot(apart, apart), 0.000001)
+  return frame > 0 ? 0.5 * Math.log1p(longer) / frame : 0
+}
+
 /**
  * A hole of the pair `before` the frame's end, standing at `own` now (pairHoleAt of step_pair.ts): its place, then
  * its speed, its acceleration and that one's rate, into `out` (12 numbers). `drift` is the centre's, `apart` the line
- * from the main hole to the second now, `turned` its axis and rate, `share` the hole's share of the mass signed
- * toward the end of the line it stands at.
+ * from the main hole to the second now, `turned` its axis and rate, `closing` the rate it closes at, `share` the hole's
+ * share of the mass signed toward the end of the line it stands at.
  */
-export function pairHoleAt (own: ArrayLike<number>, drift: ArrayLike<number>, apart: ArrayLike<number>, turned: ArrayLike<number>, share: number, before: number, out: number[] | Float64Array) {
+export function pairHoleAt (
+  own: ArrayLike<number>, drift: ArrayLike<number>, apart: ArrayLike<number>, turned: ArrayLike<number>, closing: number, share: number, before: number,
+  out: number[] | Float64Array
+) {
   const axis = [turned[0], turned[1], turned[2]]
   const rate = turned[3]
   // The line turned back by rate * before about the axis (turnAbout of step_laws.ts)
@@ -1465,18 +1476,19 @@ export function pairHoleAt (own: ArrayLike<number>, drift: ArrayLike<number>, ap
   const sin = Math.sin(angle)
   const across = cross(axis, apart)
   const along = dot(axis, apart) * (1 - cos)
+  const long = Math.exp(closing * before)
   const line = [apart[0] * cos + across[0] * sin + axis[0] * along, apart[1] * cos + across[1] * sin + axis[1] * along, apart[2] * cos + across[2] * sin + axis[2] * along]
+  for (let c = 0; c < 3; c++) line[c] *= long
   const round = cross(axis, line)
   for (let c = 0; c < 3; c++) round[c] = round[c] * rate
-  const fall = cross(axis, round)
-  for (let c = 0; c < 3; c++) fall[c] = fall[c] * rate * share
-  const jerk = cross(axis, fall)
-  for (let c = 0; c < 3; c++) jerk[c] = jerk[c] * rate
+  const circle = cross(axis, round)
+  for (let c = 0; c < 3; c++) circle[c] = circle[c] * rate
+  const turning = cross(axis, circle)
   for (let c = 0; c < 3; c++) {
     out[c] = own[c] - drift[c] * before + share * (line[c] - apart[c])
-    out[3 + c] = drift[c] + share * round[c]
-    out[6 + c] = fall[c]
-    out[9 + c] = jerk[c]
+    out[3 + c] = drift[c] + share * (round[c] - closing * line[c])
+    out[6 + c] = share * (circle[c] - closing * (0.5 * round[c] + 3 * closing * line[c]))
+    out[9 + c] = share * (turning[c] * rate + 1.5 * closing * circle[c])
   }
 }
 
@@ -1484,8 +1496,8 @@ export function pairHoleAt (own: ArrayLike<number>, drift: ArrayLike<number>, ap
  * Where a pair stands `before` the frame's end, by the far camera's clock, and how it moves there (pairTurn and pairAt
  * of step_pair.ts): now at `first` and `second`, moved at `firstSpeed` and `secondSpeed` on the average over the
  * frame's `frame`, masses `masses`. Its centre drifts at what their momenta give and the two turn about it at the angle
- * their line turned over the frame, a circle's motion, so a circular pair stands where it stood at every moment of the
- * frame and a still one stands exactly still.
+ * their line turned over the frame and close by as much as it shortened, so a circular pair stands where it stood at every
+ * moment of the frame and a still one stands exactly still.
  */
 export function pairAt (first: Vec3, second: Vec3, firstSpeed: Vec3, secondSpeed: Vec3, masses: [number, number], frame: number, before: number): PairMoving {
   const mass = Math.max(masses[0] + masses[1], 0.000001)
@@ -1493,10 +1505,11 @@ export function pairAt (first: Vec3, second: Vec3, firstSpeed: Vec3, secondSpeed
   const drift = [shares[0] * firstSpeed[0] + shares[1] * secondSpeed[0], shares[0] * firstSpeed[1] + shares[1] * secondSpeed[1], shares[0] * firstSpeed[2] + shares[1] * secondSpeed[2]]
   const apart = [second[0] - first[0], second[1] - first[1], second[2] - first[2]]
   const turned = pairTurned(first, second, firstSpeed, secondSpeed, frame)
+  const closing = gapClosing(first, second, firstSpeed, secondSpeed, frame)
   const one = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   const two = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  pairHoleAt(first, drift, apart, turned, -shares[1], before, one)
-  pairHoleAt(second, drift, apart, turned, shares[0], before, two)
+  pairHoleAt(first, drift, apart, turned, closing, -shares[1], before, one)
+  pairHoleAt(second, drift, apart, turned, closing, shares[0], before, two)
   const part = (of: number[], from: number): Vec3 => [of[from], of[from + 1], of[from + 2]]
   return {
     first: part(one, 0),
@@ -1717,6 +1730,11 @@ export function layCameraClimb (
       const tz = dx * vy - dy * vx
       const gapSq = dx * dx + dy * dy + dz * dz
       const rateSq = gapSq > 0 ? (tx * tx + ty * ty + tz * tz) / (gapSq * gapSq) : 0
+      // (with what the closing adds, as pairHoleAt has it)
+      const closing = gapSq > 0 ? -(dx * vx + dy * vy + dz * vz) / gapSq : 0
+      const fallX = rateSq * dx + closing * (0.5 * (vx + closing * dx) + 3 * closing * dx)
+      const fallY = rateSq * dy + closing * (0.5 * (vy + closing * dy) + 3 * closing * dy)
+      const fallZ = rateSq * dz + closing * (0.5 * (vz + closing * dz) + 3 * closing * dz)
       const firstShare = firstRs / Math.max(firstRs + secondRs, 1e-12)
       const secondShare = 1 - firstShare
       climbPair[PAIR_PLACES] = settings.holeWorldX
@@ -1731,12 +1749,12 @@ export function layCameraClimb (
       climbPair[PAIR_SPEEDS + 3] = settings.companionVelX
       climbPair[PAIR_SPEEDS + 4] = settings.companionVelY
       climbPair[PAIR_SPEEDS + 5] = settings.companionVelZ
-      climbPair[PAIR_FALLS] = secondShare * rateSq * dx
-      climbPair[PAIR_FALLS + 1] = secondShare * rateSq * dy
-      climbPair[PAIR_FALLS + 2] = secondShare * rateSq * dz
-      climbPair[PAIR_FALLS + 3] = -firstShare * rateSq * dx
-      climbPair[PAIR_FALLS + 4] = -firstShare * rateSq * dy
-      climbPair[PAIR_FALLS + 5] = -firstShare * rateSq * dz
+      climbPair[PAIR_FALLS] = secondShare * fallX
+      climbPair[PAIR_FALLS + 1] = secondShare * fallY
+      climbPair[PAIR_FALLS + 2] = secondShare * fallZ
+      climbPair[PAIR_FALLS + 3] = -firstShare * fallX
+      climbPair[PAIR_FALLS + 4] = -firstShare * fallY
+      climbPair[PAIR_FALLS + 5] = -firstShare * fallZ
       climbPair[PAIR_SIZES] = firstRs
       climbPair[PAIR_SIZES + 1] = secondRs
       // (no camera stands within a floor: there it would be inside a horizon)

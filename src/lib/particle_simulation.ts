@@ -269,6 +269,27 @@ export interface StepSettings extends Record<StepCopy, number> {
   spinTurn: number
   companionSpinShape: number
   companionSpinTurn: number
+  // How the rays of the other hole of a pair show the space about each (layPairBends of pair_sight.ts), by the tan of the
+  // angle from the other's direction: the middle it is laid about, how far a place there is moved times that tan, its
+  // slope and its curve, and how far either side it holds; the main hole's, then the second's, 0 with one hole
+  bentMiddle: number
+  bentLevel: number
+  bentSlope: number
+  bentCurve: number
+  bentRoom: number
+  companionBentMiddle: number
+  companionBentLevel: number
+  companionBentSlope: number
+  companionBentCurve: number
+  companionBentRoom: number
+  // How far each hole is drawn from where the last step drew it (stepHoleMotion of companion.ts), on the picture and in
+  // depth, CSS pixels
+  holeWentX: number
+  holeWentY: number
+  holeWentZ: number
+  companionWentX: number
+  companionWentY: number
+  companionWentZ: number
   // Particles on Sheet: the share of the field that lives on the sheet, in the main hole's equator (stepSheet
   // in field_step.ts), 0 leaving it alone and the rest unread; the half thickness of the slab whose flows
   // are laid on the sheet (RIDE_GLSL in sheet_glsl.ts), CSS pixels at the hole's distance; the sheet as
@@ -1554,6 +1575,22 @@ export function createStepSettings (state: StepCopied, ringEnergy: RingEnergy | 
     spinTurn: 0,
     companionSpinShape: 0,
     companionSpinTurn: 0,
+    bentMiddle: 0,
+    bentLevel: 0,
+    bentSlope: 0,
+    bentCurve: 0,
+    bentRoom: 0,
+    companionBentMiddle: 0,
+    companionBentLevel: 0,
+    companionBentSlope: 0,
+    companionBentCurve: 0,
+    companionBentRoom: 0,
+    holeWentX: 0,
+    holeWentY: 0,
+    holeWentZ: 0,
+    companionWentX: 0,
+    companionWentY: 0,
+    companionWentZ: 0,
     ride: 0,
     rideDepth: 0,
     rideLensed: 0,

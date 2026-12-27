@@ -1470,11 +1470,30 @@ export interface HoleMotion {
   companionX: number
   companionY: number
   companionZ: number
+  // Where each was drawn, from the vanishing point, focal lengths, and how far before the camera; none (NaN) behind it
+  seenX: number
+  seenY: number
+  seenAway: number
+  companionSeenX: number
+  companionSeenY: number
+  companionSeenAway: number
 }
 
 // The part of StepSettings (particle_simulation.ts) stepHoleMotion reads and writes
 export interface HolesMoving {
   focal: number
+  vanishX: number
+  vanishY: number
+  holeX: number
+  holeY: number
+  companionX: number
+  companionY: number
+  holeWentX: number
+  holeWentY: number
+  holeWentZ: number
+  companionWentX: number
+  companionWentY: number
+  companionWentZ: number
   light: number
   holeRadius: number
   holeWorldX: number
@@ -1504,9 +1523,11 @@ const PUT_THERE = 1e-6
 // body's momentum of the still field (s_pairStood), and their speeds run from where it left them. Read as motion, a
 // jump of Orbit Phase by 0.1 rad would throw bodies within a horizon's tenth at 1.4e4 c by their own clock, of Distance
 // by 0.5 at 3.8e6 c, and of Black Hole Size from 8 to 9 at 3.0e4 c, on the step's model.
+// And how far on the picture and in depth each is drawn from where the last step drew it, which its matter's images go on with
+// (stroke of step_stroke.ts), none across such a cut or the camera's ("cut"). `sees`: how far before the camera each stands
 export function stepHoleMotion (
   settings: HolesMoving, holeMotion: HoleMotion, pivot: number, frameScale: number, companionRadius: number,
-  sinceMerger: number
+  sinceMerger: number, sees: { holeAway: number, companionAway: number, cut: boolean }
 ) {
   const worldPerPixel = pivot / settings.focal
   const nowX = settings.holeWorldX
@@ -1528,6 +1549,20 @@ export function stepHoleMotion (
   settings.companionVelX = moving && paired ? (secondX - holeMotion.companionX) * perFrame : 0
   settings.companionVelY = moving && paired ? (secondY - holeMotion.companionY) * perFrame : 0
   settings.companionVelZ = moving && paired ? (secondZ - holeMotion.companionZ) * perFrame : 0
+  const { focal, vanishX, vanishY } = settings
+  const seenX = sees.holeAway > 0 ? (settings.holeX - vanishX) / focal : NaN
+  const seenY = sees.holeAway > 0 ? (settings.holeY - vanishY) / focal : NaN
+  const companionSeenX = paired && sees.companionAway > 0 ? (settings.companionX - vanishX) / focal : NaN
+  const companionSeenY = paired && sees.companionAway > 0 ? (settings.companionY - vanishY) / focal : NaN
+  const goes = moving && !sees.cut
+  const mainGoes = goes && seenX === seenX && holeMotion.seenX === holeMotion.seenX
+  const secondGoes = goes && companionSeenX === companionSeenX && holeMotion.companionSeenX === holeMotion.companionSeenX
+  settings.holeWentX = mainGoes ? (seenX - holeMotion.seenX) * focal : 0
+  settings.holeWentY = mainGoes ? (seenY - holeMotion.seenY) * focal : 0
+  settings.holeWentZ = mainGoes ? (sees.holeAway - holeMotion.seenAway) / worldPerPixel : 0
+  settings.companionWentX = secondGoes ? (companionSeenX - holeMotion.companionSeenX) * focal : 0
+  settings.companionWentY = secondGoes ? (companionSeenY - holeMotion.companionSeenY) * focal : 0
+  settings.companionWentZ = secondGoes ? (sees.companionAway - holeMotion.companionSeenAway) / worldPerPixel : 0
   // Moved in a frame with no time in it (a film's still frame, whose keys go on), a hole was put there at no speed: the
   // next step is a cut too
   if (frameScale === 0 && (mainMoved > PUT_THERE * worldPerPixel || secondMoved > PUT_THERE * worldPerPixel)) holeMotion.stepped = false
@@ -1540,6 +1575,12 @@ export function stepHoleMotion (
     holeMotion.companionX = secondX
     holeMotion.companionY = secondY
     holeMotion.companionZ = secondZ
+    holeMotion.seenX = seenX
+    holeMotion.seenY = seenY
+    holeMotion.seenAway = sees.holeAway
+    holeMotion.companionSeenX = companionSeenX
+    holeMotion.companionSeenY = companionSeenY
+    holeMotion.companionSeenAway = sees.companionAway
   }
 }
 

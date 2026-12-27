@@ -962,9 +962,6 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, a plain line; 5, where the picture stops: the contrast reaches the main ring's strongest, 1, at
     // the default Doppler Contrast
     companionRingSides: spoken(spec('Ring Sides', 0, 5, 0.05, times(2), 'Its ring\'s bright side, × the main ring\'s', { default: 1, gate: ['companionSize', 'ringEnabled'] }), 'Second Black Hole Ring Sides'),
-    // Ends: 0, its own lens alone; 20, where the picture stops: the share is held at the whole bend (to 40
-    // moves nothing)
-    companionLensDepth: curved(spoken(spec('Lens Through', 0, 20, 0.1, times(1), 'Near hole bends far one\'s light, × real', { default: 1, real: 1, gate: ['companionSize', 'lensingEnabled'] }), 'Pair Lens Through'), 2),
     // Ends: 0.05, the step above none: at 0 neither shadow hides the other's ring; 16, where the picture stops: 32
     // moves the frame 12% as much as the default to 16 does (1080p stills of an equal pair seen edge on, Orbit
     // Tilt 90° at Orbit Angle and Elevation 0, 3.8 s in, as one passes behind the other)

@@ -18,7 +18,8 @@
 // count), which takes the parameter's complement, never written as 1 less something near 1: gap / (u3 - u1) for a ray
 // that turns, n^2 / (2 A (A + m - u1)) otherwise, both small by themselves near the photon sphere.
 import { carlsonRF } from './quadrature'
-import { CRITICAL_IMPACT, LAST_ORBIT } from './units'
+import { CRITICAL_IMPACT, LAST_ORBIT, SHADOW_RADII } from './units'
+import { holeFrame } from './camera_pose'
 import { FLOW_KEYS, type FlowSettings } from './flows'
 import { discAxisOfSpin } from './disc_kerr'
 import { discHeatPeak, discSpin } from './disc_heat'
@@ -232,6 +233,9 @@ export interface TracedDiscLaid {
   traceU: number
   horizon: number
   discTurn: Float32Array
+  discSeen: Float32Array
+  discCarried: Float32Array
+  discBeside: Float32Array
   discShare: number
   discReach: number
   discHide: number
@@ -244,12 +248,25 @@ export interface TracedDiscLaid {
   discSpin: number
 }
 
-// Lays the traced disc on the composite: which flows, the map's reach and turn, the gas round the spin. discAxis,
-// heatScratch: the scene's scratch for the disc's axis and its black body's colour
+const looks = new Float64Array(9)
+
+// `from` (three numbers from `at`, along the camera's right, down and ahead) along the right, down and ahead of the line to
+// the hole (`looks`: holeFrame), over `unit`, into `out` from `to`
+function alongLine (from: ArrayLike<number>, at: number, unit: number, out: Float32Array, to: number) {
+  for (let i = 0; i < 3; i++) {
+    const row = i === 0 ? 3 : i === 1 ? 6 : 0
+    out[to + i] = (looks[row] * from[at] + looks[row + 1] * from[at + 1] + looks[row + 2] * from[at + 2]) / unit
+  }
+}
+
+// Lays the traced disc on the composite: which flows, the map's reach and turn, the gas round the spin, all along the line
+// to the hole, the plane square to which its rays are measured on. `holeX`, `holeY`: the hole's place from the middle of the
+// picture, CSS pixels at the focal length; `spinTilt`, `spinAxis`: its spin as that line sees it (spinsAtHoles).
+// discAxis, heatScratch: the scene's scratch for the disc's axis and its black body's colour
 export function layTracedDisc (
-  composite: TracedDiscLaid, flows: readonly FlowSettings[], state: SimulationSettings, settings: { ride: number },
+  composite: TracedDiscLaid, flows: readonly FlowSettings[], state: SimulationSettings, settings: { ride: number, focal: number },
   massShare: number, placeRadius: number, spin: number, spinTilt: number, spinAxis: number, discAxis: Float64Array,
-  heatScratch: SceneColor
+  heatScratch: SceneColor, holeX: number, holeY: number
 ): void {
   // Takes the flows in the main hole's equator (ride > 0: laid on the sheet). Seen along the lens's light paths, so it
   // needs that lens and a hole in front of the camera. Radii and map are the hole's: round a planet lighter than the
@@ -277,6 +294,16 @@ export function layTracedDisc (
       const discTurn = composite.discTurn
       for (let i = 0; i < 6; i++) discTurn[i] = turn[i]
       for (let i = 6; i < 9; i++) discTurn[i] = -discSense * turn[i]
+      // Along the line to the hole: its first two directions, the gas's axis and the way it faces; and what a pair makes of
+      // its light, the hole's motion and the other hole, in the main one's r_s (carryFlow of flows.ts)
+      holeFrame(holeX, holeY, settings.focal, looks)
+      for (let row = 0; row < 9; row += 3) alongLine(discTurn, row, 1, composite.discSeen, row)
+      alongLine(turn, 6, 1, composite.discSeen, 9)
+      alongLine(flow.carried, 0, 1, composite.discCarried, 0)
+      composite.discCarried[3] = flow.carried[3]
+      const unit = flow.hole / SHADOW_RADII
+      alongLine(flow.beside, 0, unit, composite.discBeside, 0)
+      composite.discBeside[3] = flow.beside[3] / unit
     }
   }
   composite.discShare = discReach > 0 ? traceShare : 0
@@ -290,7 +317,7 @@ export function layTracedDisc (
   // The gas: inner edge at the last stable orbit of the disc's tilt, z of its axis in the spin's frame (discAxisOfSpin)
   // being that tilt's cosine; heat at the equator's spin with that edge (disc_heat.ts)
   if (composite.discShare > 0) {
-    const turn = composite.discTurn
+    const turn = composite.discSeen
     discAxis[0] = turn[6]
     discAxis[1] = turn[7]
     discAxis[2] = turn[8]

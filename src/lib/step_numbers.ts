@@ -101,7 +101,11 @@ const BODY_TABLE: ReadonlyArray<readonly [string, BodyFrom, BodyFrom]> = [
   ['fed', 1, 'companionFed'],
   // Its shadow's outline on the picture while it spins (shadowToward of behind_glsl.ts): the row of the outlines' texture
   // it lies in, 0 for a round one, and its axis's turn
-  ['shape', 'spinShape', 'companionSpinShape'], ['turn', 'spinTurn', 'companionSpinTurn']
+  ['shape', 'spinShape', 'companionSpinShape'], ['turn', 'spinTurn', 'companionSpinTurn'], ['bentRoom', 'bentRoom', 'companionBentRoom'],
+  // How the rays of the other hole of a pair show the space about it (besideMoved of behind_glsl.ts)
+  ['bentMiddle', 'bentMiddle', 'companionBentMiddle'], ['bentLevel', 'bentLevel', 'companionBentLevel'], ['bentSlope', 'bentSlope', 'companionBentSlope'], ['bentCurve', 'bentCurve', 'companionBentCurve'],
+  // How far it is drawn from where the frame before drew it, on the picture and in depth, CSS pixels
+  ['wentX', 'holeWentX', 'companionWentX'], ['wentY', 'holeWentY', 'companionWentY'], ['wentZ', 'holeWentZ', 'companionWentZ']
 ]
 const BODY_ROWS = Math.ceil(BODY_TABLE.length / 4)
 const BODY_AT = STEP.floats / 4
@@ -119,6 +123,8 @@ ${BODY_TABLE.map(([name], at) => `  #define b_${name}(k) b_row(k, ${at >> 2}).${
   #define bodyAt(k) b_row(k, ${bodyNamed('worldX') >> 2}).xyz
   #define bodyVel(k) b_row(k, ${bodyNamed('velX') >> 2}).xyz
   #define bodySpin(k) (b_row(k, ${bodyNamed('spinRight') >> 2}).xyz * vec3(1.0, -1.0, -1.0))
+  #define bodyBent(k) b_row(k, ${bodyNamed('bentMiddle') >> 2})
+  #define went(k) b_row(k, ${bodyNamed('wentX') >> 2}).xyz
 ${BODY_TABLE.map(([name, main]) => (typeof main === 'string' ? `  #define s_${main} b_${name}(0)` : '')).filter(Boolean).join('\n')}
 `
 

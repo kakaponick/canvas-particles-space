@@ -22,7 +22,7 @@
 //    camera's rays for each point of the lattice.
 
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
-import { getUniform, put3, put4, rowUniforms, setUniform2f } from './gl_uniforms'
+import { getUniform, put2, put3, put4, rowUniforms, setUniform2f } from './gl_uniforms'
 import { SYSTEM_IMAGES, SYSTEM_NEAR, type SystemFrame } from './system_light'
 import { SYSTEM_BODY_ROWS, systemBodyFragmentShaderSource, systemBodyVertexShaderSource, systemWipeFragmentShaderSource } from './system_shaders'
 import { ORDER_ROWS, QUAD_VERTEX_COUNT, fadeVertexShaderSource, particleFragmentShaderSource, particleOrderedVertexShaderSource } from './stroke_shaders'
@@ -200,6 +200,10 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
     put4(gl, u.bodySecondSpin, 'axis.x', spins[4], 'axis.y', spins[5], 'axis.z', spins[6], 'chi', spins[7])
     put4(gl, u.bodyLens, 'mass', step.lensMass, 'growth', step.lensGrowth, 'shared', frame.shared, 'near', SYSTEM_NEAR * frame.shared)
     put4(gl, u.bodyShape, 'mainSpins', step.spinShape, 'mainTurn', step.spinTurn, 'secondSpins', step.companionSpinShape, 'secondTurn', step.companionSpinTurn)
+    put4(gl, u.bodyMainBent, 'middle', step.bentMiddle, 'level', step.bentLevel, 'slope', step.bentSlope, 'curve', step.bentCurve)
+    put4(gl, u.bodySecondBent,
+      'middle', step.companionBentMiddle, 'level', step.companionBentLevel, 'slope', step.companionBentSlope, 'curve', step.companionBentCurve)
+    put2(gl, u.bodyBentRoom, 'main', step.bentRoom, 'second', step.companionBentRoom)
     gl.uniform1i(u.count, frame.shown)
     for (let m = SYSTEM_IMAGES - 1; m >= 0; m--) {
       const image = frame.images[m]

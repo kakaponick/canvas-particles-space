@@ -14,7 +14,7 @@ plane's precession needs a spin on either hole and `companionPrecession` above 0
 | What a merger leaves | `companionSpin`, `companionOval`, `companionHandover` |
 | Its own spin, and the spins' precession | `companionOwnSpin`, `companionSpinTilt`, `companionSpinAxis`, `companionPrecession` |
 | Its ring | `companionRingFeed`, `companionRingSides` |
-| Two holes at different depths, each bending the other's light | `companionLensDepth`, `companionHideDepth` |
+| How deep behind the other a hole's ring is hidden by its shadow | `companionHideDepth` |
 
 - The two turn by Kepler's law, so closing `companionDistance` speeds them up by itself, and moving it from
   far to 0 over a film is a merger (the in ease on its last key). `companionSpeed` is clamped at 1, nature's:
@@ -78,7 +78,8 @@ plane's precession needs a spin on either hole and `companionPrecession` above 0
   or run `ringing` (ringdown.md) where a hole has just formed. A hole alone rings in the plane `loneTilt`
   and `loneNode` set: a film that removes the second hole after a merger sets them to the pair's tilt and
   node.
-- `companionLensDepth` 5 to 20 pushes the farther hole and its ring out round the nearer.
+- Each hole, its ring, its grid and its matter are seen through the other's rays by themselves: a farther
+  hole nearly behind the nearer (`companionTilt` 84, `companionPhase` -70) stands drawn round it.
 - The main hole's spin, turned by `companionPrecession`, turns its equator, and with it the sheet and the
   flows that follow the spin.
 - Two horizons take more of the flight than one, so over a long approach the field thins: lower

@@ -118,7 +118,9 @@ const LIGHT_DELAY_TEXT = `  // How many frames the light of an image of a place 
 
 export const LIGHT_DELAY_GLSL = gatedText(IMAGE_KERR_GLSL + LIGHT_DELAY_TEXT, STEP_ALL)
 
-const retardedGlsl = (stepped: boolean) => `${IMAGE_KERR_GLSL}  // The pull of a hole of Schwarzschild radius "size" on a body "from" its centre moving at "speed", in the far
+const retardedGlsl = (stepped: boolean) => `${IMAGE_KERR_GLSL}  vec3 pastCarry = vec3(0.0);  // the velocity, a frame, of the hole whose frame a body's past is counted in (inHoleFrame)
+
+  // The pull of a hole of Schwarzschild radius "size" on a body "from" its centre moving at "speed", in the far
   // camera's time, light's speed "light": the geodesic d^2x / dt^2 = c^2 / r_s (n (-f / (2 r^2) + 3 (v_r / c)^2 /
   // (2 r^2 f) - (v_side / c)^2 / r^2) + (v_side / c)(v_r / c) / (r^2 f)), r in r_s, f = 1 - 1 / r, v_r along the
   // radius n and v_side square to it (a circle's rate is sqrt(r_s c^2 / (2 r^3)), Kepler's in the far time),
@@ -354,6 +356,8 @@ ${stepped ? `        if (pastOn && !pastGrown && (abs(end) >= 0.999 * reach || e
       else if (i == rounds) from = place;
       else {
         d1 = lightDelay(place, hole, eye, light, other, seed) - shared;
+        // (in the frame of a hole that moves its now is the scene's less v . x / c^2: inHoleFrame of step_seen.ts)
+        if (pastCarry != vec3(0.0)) d1 -= dot(pastCarry, place - vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w)) / (light * light);
 ${stepped ? '        if (pastOn) s1 = pastS;\n' : ''}      }
     }
     return delay;
@@ -385,7 +389,8 @@ ${stepped ? '        if (pastOn) s1 = pastS;\n' : ''}      }
     retardedDelay(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, hole, eye, s_light, s_focal / s_light, did.lineSpan, other, kept,
       true, did.lineAge, start, to);
     float unit = s_holeDepth / s_focal;
-    start = start * unit - vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
+    // (the hole whose frame the past is counted in stood a frame's move back when the frame before saw it)
+    start = (start - pastCarry * did.lineSpan) * unit - vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
     vec3 scene = u_pose[0].xyz * start.x + u_pose[1].xyz * start.y + u_pose[2].xyz * start.z;
     from = (vec3(dot(u_poseFrom[0].xyz, scene), dot(u_poseFrom[1].xyz, scene), dot(u_poseFrom[2].xyz, scene)) +
       vec3(u_poseFrom[0].w, u_poseFrom[1].w, u_poseFrom[2].w)) / unit;

@@ -2412,8 +2412,8 @@ ${PAIR_CLOCK_GLSL}
     }
     vec3 apart = second - first;
     float whole = max(dot(apart, apart), 0.000001);
-    at1 = pairHoleAt(first, vec3(0.0), apart, turned, dot(first - centre, apart) / whole, -after, speed1, fall1, jerk1);
-    at2 = pairHoleAt(second, vec3(0.0), apart, turned, dot(second - centre, apart) / whole, -after, speed2, fall2, jerk2);
+    at1 = pairHoleAt(first, vec3(0.0), apart, turned, 0.0, dot(first - centre, apart) / whole, -after, speed1, fall1, jerk1);
+    at2 = pairHoleAt(second, vec3(0.0), apart, turned, 0.0, dot(second - centre, apart) / whole, -after, speed2, fall2, jerk2);
     spin1 = firstSpin;
     spin2 = secondSpin;
     held = sizes;

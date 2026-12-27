@@ -241,6 +241,85 @@ export default function rays ({ law, waiting }, m) {
     t.above('points whose ray\'s b passes the camera\'s distance', past, 3)
   })
 
+  // A hole anywhere on the picture, `hole` px from the vanishing point: where the rays followed directly show the
+  // picture's place `at`, `away` deep, by either image. The camera, the hole and the place stand in one plane, and in it
+  // the image stands the same tan from the hole's direction as from a hole straight ahead (directPlace), carried onto the
+  // picture: outline() is a spinning hole's edge over a round one's, by the angle on the plane square to the hole's
+  // direction, right and down (holeFrame of camera_pose.ts)
+  const holeLooks = new Float64Array(9)
+  const placeOff = (D, hole, at, away, other, outline = () => 1) => {
+    m.camera_pose.holeFrame(hole[0], hole[1], FOCAL, holeLooks)
+    const [ahead, right, down] = [0, 3, 6].map(row => Array.from(holeLooks.slice(row, row + 3)))
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    const point = [at[0] * away / FOCAL, at[1] * away / FOCAL, away]
+    const from = point.map((part, i) => part - D * ahead[i])
+    const r = Math.hypot(...from)
+    const sight = [dot(point, right), dot(point, down)]
+    const aside = Math.hypot(...sight)
+    const psi = Math.atan2(aside, -dot(from, ahead))
+    const theta = Math.atan2(aside, dot(point, ahead))
+    const way = sight.map(part => part / aside)
+    const unbent = Math.asin(Math.sin(theta) * Math.sqrt(1 - 1 / D))
+    const seen = other
+      ? -outline(Math.atan2(-way[1], -way[0])) * Math.tan(seenThrough(D, r, 2 * Math.PI - psi))
+      : Math.tan(theta) + outline(Math.atan2(way[1], way[0])) * (Math.tan(seenThrough(D, r, psi)) - Math.tan(unbent))
+    const look = ahead.map((part, i) => part + seen * (way[0] * right[i] + way[1] * down[i]))
+    return [FOCAL * look[0] / look[2], FOCAL * look[1] / look[2]]
+  }
+  // Points round a hole at a 16:9 frame's corner and beside its edge, three ways round the line to it, those the frame
+  // and a tenth past it hold by either image
+  const CORNERED = [[960, 540], [-700, 60]].flatMap(hole => [[29, 1.8], [29, 4], [29, 10.4], [12, 4]].flatMap(([D, r]) => [45, 90, 150].flatMap(degrees => [40, 160, 280].map(round => {
+    m.camera_pose.holeFrame(hole[0], hole[1], FOCAL, holeLooks)
+    const psi = degrees * DEGREE
+    const turn = round * DEGREE
+    const parts = [D - r * Math.cos(psi), r * Math.sin(psi) * Math.cos(turn), r * Math.sin(psi) * Math.sin(turn)]
+    const point = [0, 1, 2].map(i => parts[0] * holeLooks[i] + parts[1] * holeLooks[3 + i] + parts[2] * holeLooks[6 + i])
+    return { D, hole, at: [FOCAL * point[0] / point[2], FOCAL * point[1] / point[2]], away: point[2], where: `a point ${r} r_s from a hole ${hole.join(', ')} px off the middle, ${degrees} degrees round it and ${round} round the line to it, from ${D} r_s` }
+  }))))
+  // The shader's two images of such a point and the light each carries. `turn`: the axis's turn of an outline a tenth
+  // out of round, which the texture holds by the angle from the axis's right toward its up, a half turn back, so no
+  // angle of a picture runs past the table's ends (glsl_run.mjs reads no texture round)
+  const OVAL = angle => 1 + 0.1 * Math.cos(2 * angle) + 0.05 * Math.sin(angle)
+  const ovalTable = () => {
+    const values = new Float32Array(2 * m.kerr_shadow.SHADOW_SAMPLES)
+    for (let i = 0; i < values.length; i++) values[i] = OVAL(2 * Math.PI * (i % m.kerr_shadow.SHADOW_SAMPLES) / m.kerr_shadow.SHADOW_SAMPLES)
+    return glslTable(m.kerr_shadow.SHADOW_SAMPLES, 2, values)
+  }
+  const offRun = readGlsl(imageText, { ...CARD, uniforms: { ...imageTable, u_behindShape: ovalTable() } })
+  const cornerImages = ({ D, hole, at, away }, spun, turn) => {
+    // The shadow's radius and depth as the scene hands them: the depth the hole's own, D along its direction
+    const deep = D * FOCAL / Math.hypot(...hole, FOCAL)
+    const inputs = { ax: at[0], ay: at[1], away, hx: hole[0], hy: hole[1], hz: FOCAL * CRITICAL_IMPACT / deep, hw: deep, ez: FOCAL, spun: spun ? 0.25 : 0, turn }
+    const call = (other, stretch) => `imageShift(vec2(ax, ay), away, vec4(hx, hy, hz, hw), vec3(0.0, 0.0, ez), vec2(spun, turn), ${other}, seed, true, ${stretch}, leaving)`
+    const run = `float seed = 0.0; float stretchA = 0.0; float stretchB = 0.0; vec3 leaving = vec3(0.0); vec2 a = ${call('false', 'stretchA')}; seed = 0.0; vec2 b = ${call('true', 'stretchB')}; vec2 across = vec2(ax - hx, ay - hy);`
+    const [ax, ay, bx, by, one, two] = offRun(inputs, run, ['ax + a.x', 'ay + a.y', 'ax + b.x', 'ay + b.y', 'imageGain(across, a, stretchA, 0.0)', 'imageGain(across, b, stretchB, 0.0)'])
+    return { places: [[ax, ay], [bx, by]], lights: [one, two] }
+  }
+
+  law('A hole off the middle of the picture shows matter where its rays do too: round one at the corner of a 16:9 frame and one beside its edge a point\'s two images stand where the ray followed directly is seen, on the plane square to the hole\'s direction as the composite draws the shadow, to 0.1% of their distance from its centre, with the light their area holds, to 1% of the point\'s, still and with a spinning hole\'s outline', t => {
+    let shown = 0
+    for (const point of CORNERED) {
+      const { D, hole, at, away, where } = point
+      for (const turn of [null, -Math.PI]) {
+        const outline = turn === null ? undefined : angle => OVAL(-angle - turn)
+        const drawn = cornerImages(point, turn !== null, turn ?? 0)
+        for (const other of [false, true]) {
+          const direct = placeOff(D, hole, at, away, other, outline)
+          if (Math.abs(direct[0]) > 1056 || Math.abs(direct[1]) > 594) continue
+          shown++
+          const from = Math.hypot(direct[0] - hole[0], direct[1] - hole[1])
+          const said = `${where}${turn === null ? '' : ', its outline an oval'}: the ${other ? 'second' : 'primary'} image`
+          t.below(`${said}'s miss, a share of its distance from the centre`, Math.hypot(drawn.places[+other][0] - direct[0], drawn.places[+other][1] - direct[1]) / from, 1e-3)
+          const stand = Math.hypot(at[0] - hole[0], at[1] - hole[1])
+          const step = ABOUT / stand
+          const [out, back] = [1 + step, 1 - step].map(scale => placeOff(D, hole, [0, 1].map(i => hole[i] + (at[i] - hole[i]) * scale), away, other, outline))
+          t.near('its light, a multiple of the point\'s', drawn.lights[+other], from / stand * Math.hypot(out[0] - back[0], out[1] - back[1]) / (2 * ABOUT), 0.01)
+        }
+      }
+    }
+    t.above('images the frame holds', shown, 60)
+  })
+
   law('Each image of a point of the field carries the light its area holds, the rays\' stretch about the point itself as they are followed directly, to 1% of the point\'s own', t => {
     for (const { D, r, degrees, x, z, direct } of imaged()) {
       const [, , one, two] = shaderImages('card', D, x, z)
@@ -993,8 +1072,8 @@ export default function rays ({ law, waiting }, m) {
   })
 
   // The lines' images (stars' traces, flows) leave along Kerr's ray round their own image's hole, that hole's own spin
-  // (pieceImage's one choice a solve), as the field's stroke. A piece 4 shadows off a hole, away from the other and 10
-  // r_s behind it, is read at its second image: that hole alone images it, so its move is that hole's
+  // (pieceImage's one choice a solve), as the field's stroke. A piece a shadow and a half off a hole, away from the other
+  // and 3 r_s behind it, is read at its second image: that hole alone images it, so its move is that hole's
   const pieceKerr = readGlsl(cutFunction(m.webgl_shaders.flowVertexShaderSource, 'pieceImage', ['kerrLeaving']).text, { ...CARD, uniforms: imageTable })
   const flowHoleKerr = readGlsl(cutFunction(m.webgl_shaders.flowVertexShaderSource, 'flowHoleKerr').text, CARD)
   const starKerr = readGlsl(cutFunction(m.webgl_shaders.orbitFramedVertexShaderSource, 'starKerr').text, CARD)
@@ -1009,7 +1088,7 @@ export default function rays ({ law, waiting }, m) {
     for (const [k, hole] of [[0, 'the main hole'], [1, 'the second hole']]) {
       const [cx, cy] = holes[k]
       const out = k === 0 ? -1 : 1
-      const inputs = { ax: cx + out * 4 * radius, ay: 0.3 * radius, bx: cx + out * (4 * radius + 4), by: 0.3 * radius + 3, az: D + 10, bz: D + 10.5, ez: FOCAL }
+      const inputs = { ax: cx + out * 1.5 * radius, ay: 0.3 * radius, bx: cx + out * (1.5 * radius + 4), by: 0.3 * radius + 3, az: D + 3, bz: D + 3.5, ez: FOCAL }
       const call = (main, second) => `pieceImage(vec2(ax, ay), vec2(bx, by), vec2(az, bz), 1.0, true, 1.0, ${vec(holes[0])}, ${vec(holes[1])}, vec3(0.0, 0.0, ez), vec4(0.0), ${vec(main)}, ${vec(second)}, vec4(0.0), moved, shape, ray, maps)`
       const run = `vec4 moved; vec4 shape; vec4 ray; vec4 maps; float lit = ${call(NONE, NONE)}; vec3 still = ray.xyz; vec2 to = vec2(bx, by) + moved.zw;
         ${call(spins[0], spins[1])}; vec3 both = ray.xyz;

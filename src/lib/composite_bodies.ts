@@ -11,6 +11,7 @@ import { RAY_IMAGE_ROWS, RAY_IMAGE_SIDE } from './ray_image'
 import { CAMERA_LEG_GLSL } from './behind_glsl'
 import { LEAN_CELLS } from './star_surface'
 import { MERGER_LEAN_ROW, MERGER_RING_FROM, MERGER_SAMPLES, MERGER_TEXTURE_ROWS } from './merger_ring'
+import { LEAST_CLIMB } from './units'
 import type { UniformRows } from './uniform_rows'
 
 // The halvings that find the place of a neutron star's surface a pixel shows (neutronSeen): a bound the
@@ -31,7 +32,12 @@ export const DISC_ROWS = {
   // radii; log2 of its hottest ring's flux (discHeatPeak in disc_heat.ts); the spin of the equator's disc with
   // that edge, a / M along the axis the gas turns about (discSpin); the doublings growing space stretches its light
   // by for each of the lens's Schwarzschild radii of the straight line from it to the camera (E9; 0 with no growth)
-  discOrbit: ['last', 'peak', 'spin', 'growth']
+  discOrbit: ['last', 'peak', 'spin', 'growth'],
+  // The disc's hole in a pair (discPair), along the right, down and ahead of the line to it: how fast it moved when its
+  // light left it, in light's speed, and log2 of that motion's gamma
+  discCarried: ['to.x', 'to.y', 'to.z', 'slow'],
+  // and the other hole: where it stands from this one and its size, in the lens's Schwarzschild radii (0: none)
+  discBeside: ['to.x', 'to.y', 'to.z', 'size']
 } as const satisfies UniformRows
 
 // The bodies' packed uniforms (uniform_rows.ts): a row's components in the order they are packed
@@ -274,6 +280,14 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
     return u_disc_doppler * log2(max(discShift(r, ell, pr, u_discOrbit_spin, x0), 1e-12)) + u_cameraClimb;
   }
 
+  // The doublings a pair adds to them, to the Doppler multiple, for the light of a place "at" (the hole's r_s, from it) that
+  // reaches the camera from "way": the motion of the disc's own hole and the climb out of the other's well, as a flow drawn
+  // as strokes takes them (flowBeside of line_shaders.ts, its simplification's three facts there)
+  float discPair (vec3 at, vec3 way) {
+    float climb = 1.0 - u_discBeside_size / max(length(at - u_discBeside_to), 0.000001);
+    return u_disc_doppler * (0.5 * log2(max(climb, ${LEAST_CLIMB})) - u_discCarried_slow - log2(max(1.0 + dot(u_discCarried_to, way), 0.000001)));
+  }
+
   // The traced disc seen through a pixel "offset" from the hole, "dist" from it in the lens's measure: the
   // ray the Ray Traced lens follows for the pixel crosses the disc's plane at most DISC_CROSSINGS times, and
   // at each the map of the flows that lie there (u_discMap) is read, nearest the camera first, each crossing
@@ -386,6 +400,7 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
         // its three facts over starLight in line_shaders.ts
         float shift = discSeen(r, momentum[i], climb[i], x0);
         if (u_discOrbit_growth != 0.0) shift += u_discOrbit_growth * length(at + vec3(0.0, 0.0, 1.0 / u_trace_camera));
+        if (u_discBeside_size > 0.0) shift += discPair(at, vec3(seen * across, 1.0) / sqrt(1.0 + seen * seen));
         // The map holds the screen's numbers, made light here
         if (u_discLook_heat > 0.0) {
           // Disc Heat: the gas there is a black body at that share of Disc Temperature, its whole light the
@@ -508,11 +523,15 @@ export const HORIZON_GLSL = `  // The ray through a point of a shadow, offset fr
   // from the hole). Its colour, which has no heat, turns by the square of the contrast: a mild one only brightens
   // and dims the sides of a white ring, a strong one also turns them blue and red. "lit" is what lights it. The
   // ring's look is the screen's numbers, made light and added to the light behind it
-  vec3 ringLight (float dist, float edge, float radius, float px, float angle, float side, float doppler, float shift, float lit) {
+  // "over" is how far the plane its distance is measured in runs under a pixel of the screen (holeStep of main): where the
+  // other hole's lens lays the ring thinner than a pixel it is drawn as wide as one there, with the light its own width
+  // holds
+  vec3 ringLight (float dist, float edge, float radius, float px, float over, float angle, float side, float doppler, float shift, float lit) {
     float ringLine = u_ringLine_floor * px + u_ringWidth * radius;
+    float drawn = max(ringLine, u_ringLine_floor * over);
     float fromLine = dist - edge - u_ringLine_offset * ringLine;
-    float inner = fromLine / (u_ringLine_soft * ringLine);
-    float line = exp(-inner * inner);
+    float inner = fromLine / (u_ringLine_soft * drawn);
+    float line = exp(-inner * inner) * ringLine / max(drawn, 0.000001);
     if (u_ringGlow > 0.0) {
       vec2 spread = fromLine / (radius * u_ringGlowShape_reach);
       line += u_ringGlow * dot(u_ringGlowShape_share, exp(-spread * spread));
@@ -573,23 +592,25 @@ export const OVAL_MAIN = `    // A ringing horizon is an oval: longer along one 
       dist /= 1.0 + shape;
     }`
 
-// main: the shadows, the Horizon Grid, a white hole's light (whiteHoleLight of composite_show.ts) and the two photon rings
+// main: the shadows, the Horizon Grid, a white hole's light (whiteHoleLight of composite_show.ts) and the two photon
+// rings, each hole's own whether or not the other is seen, all as bright as the frame's exposure lets them
 export const BODIES_MAIN = `    // Each black hole's shadow also hides the part of the other's ring that lies behind it: the nearer one's
     // hides the farther one's ring, and side by side each hides the other's; a traced ray that fell into the second
     // hole outside the outline drawn (secondFell) is its shadow's too
     float besideCompanion = 1.0;
     if (u_companion_radius > 0.0) {
-      besideCompanion = shadowBeside(companionDist, companionEdge, px) * (1.0 - secondFell * u_companionTrace_share);
+      besideCompanion = shadowBeside(companionDist, companionEdge, companionStep) * (1.0 - secondFell * u_companionTrace_share);
       color *= besideCompanion;
     }
 
+    float besideHole = 1.0;
     if (u_horizon > 0.0) {
       // Growing space stretches all that is drawn at the holes by the straight line from its hole to the camera
       // (u_holeStretch_main, u_holeStretch_companion, E9: stretched of step_light.ts), beside the camera's climb, 0
       // with no growth. The stars' simplification, its three facts over starLight in line_shaders.ts: the line from
       // the hole's middle leaves out the bent path's delay, and the place a ring's light last circled, 1.5 r_s from
       // it, or the horizon's 1 r_s, is less than that delay
-      float besideHole = shadowBeside(dist, shadowEdge, px);
+      besideHole = shadowBeside(dist, shadowEdge, holeStep);
       if (u_spin_a > 0.0) besideHole *= 1.0 - fallen * u_trace_share;
       color *= besideHole;
 
@@ -610,30 +631,36 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         float shift = u_cameraClimb + u_holeStretch_main;
         if (u_horizonLook_shift > 0.0 && u_horizonTurn_rate > 0.0) shift += u_horizonLook_shift * log2(horizonShift(offset, dist));
         if (shift != 0.0) gridLight = shiftTint(u_gridColor, shift, u_ringApproaching, u_ringReceding);
-        color += screenLight(gridLight * u_horizonGrid_light * lines * (1.0 - besideHole) * besideCompanion * (1.0 - u_horizonGrowth_given)) * shiftLight(shift, u_particleBeam);
+        color += screenLight(gridLight * u_horizonGrid_light * lines * (1.0 - besideHole) * besideCompanion * (1.0 - u_horizonGrowth_given)) * shiftLight(shift, u_particleBeam) * u_exposure;
         gridShade = u_horizonGrid_light * lines;
       }
 #endif
-      color += whiteHoleLight(besideHole, besideCompanion, gridShade, climbed);
+      color += whiteHoleLight(besideHole, besideCompanion, gridShade, climbed) * u_exposure;
+    }
+    // How wholly the second hole stands before the main one, whose light its own ring and grid then lie over, the
+    // traced disc's too (DISC_MAIN)
+    float secondBefore = clamp(u_pairDepth_nearer, 0.0, 1.0);
+    vec3 secondLit = vec3(0.0);
+    if (u_companion_radius > 0.0) {
       // The second hole's horizon carries the same grid, about its own spin's axis (the main grid's while it does
       // not spin), twisted and turning as its spin gives; the main hole's shadow covers it as its covers the
       // main one's
 #ifdef SPUN
-      if (u_horizonGrid_light > 0.0 && u_horizonLook_companion > 0.0 && u_companion_radius > 0.0 && companionDist < companionEdge + px) {
+      if (u_horizonGrid_light > 0.0 && u_horizonLook_companion > 0.0 && companionDist < companionEdge + px) {
         float lines = horizonLines(fromCompanion, companionDist, 1.0, px, u_companionHole, u_companionGrid, 0.0);
         // Shifted by the camera's own climb and the growth's stretch from its hole as the main grid is: a whole turn
         // of its colour a doubling
         float shift = u_cameraClimb + u_holeStretch_companion;
         vec3 gridLight = shiftTint(u_gridColor, shift, u_ringApproaching, u_ringReceding);
-        color += screenLight(gridLight * u_horizonGrid_light * u_horizonLook_companion * lines * (1.0 - besideCompanion) * besideHole) *
-          (u_holeStretch_companion != 0.0 ? shiftLight(shift, u_particleBeam) : climbed);
+        secondLit += screenLight(gridLight * u_horizonGrid_light * u_horizonLook_companion * lines * (1.0 - besideCompanion) * besideHole) *
+          (u_holeStretch_companion != 0.0 ? shiftLight(shift, u_particleBeam) : climbed) * u_exposure;
       }
 #endif
 
       // The second black hole's ring (ringLight): the main ring's line along its own outline, lit by what falls into
       // it (the second row of the field's light) and brighter on its Doppler side, its light bluer by the camera's own
       // climb, as all light is, and stretched by the growth from its hole
-      if (u_companion_radius > 0.0 && u_ring > 0.0 && companionDist < companionEdge * u_ringLine_reach) {
+      if (u_ring > 0.0 && companionDist < companionEdge * u_ringLine_reach) {
         float companionAngle = atan(fromCompanion.y, fromCompanion.x);
         float lit = u_companionRing_base;
         if (u_companionRing_feed > 0.0) {
@@ -643,10 +670,12 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
             0.25 * (texture2D(u_ringLight, vec2(turn - bin, 0.75)).r + texture2D(u_ringLight, vec2(turn + bin, 0.75)).r);
           lit += u_companionRing_feed * left / (1.0 + left);
         }
-        color += ringLight(companionDist, companionEdge, u_companion_radius, px, companionAngle, u_companionRing_side, u_companionRing_doppler,
-          u_cameraClimb + u_holeStretch_companion, lit * mix(besideHole, 1.0, clamp(u_pairDepth_nearer, 0.0, 1.0)));
+        secondLit += ringLight(companionDist, companionEdge, u_companion_radius, px, companionStep, companionAngle, u_companionRing_side, u_companionRing_doppler,
+          u_cameraClimb + u_holeStretch_companion, lit * mix(besideHole, 1.0, secondBefore)) * u_exposure;
       }
-
+      color += secondLit * (1.0 - secondBefore);
+    }
+    if (u_horizon > 0.0) {
       // Photon ring (ringLight): light that circled the hole before escaping, along its outline when the hole spins.
       // Under the traced disc the ring is the disc's own later crossings (discLight), so the line's base light
       // (u_ringBase) gives way to the disc's share and what is left of it is the captures' glow, a look
@@ -663,18 +692,20 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
             0.25 * (texture2D(u_ringLight, vec2(ringTurn - bin, 0.25)).r + texture2D(u_ringLight, vec2(ringTurn + bin, 0.25)).r);
           infall = left / (1.0 + left);
         }
-        color += ringLight(dist, shadowEdge, u_horizon, px, ringAngle, u_ringSide, u_ringDoppler, u_cameraClimb + u_holeStretch_main,
-          (u_ringBase + u_ringFeed * infall) * mix(besideCompanion, 1.0, clamp(-u_pairDepth_nearer, 0.0, 1.0)));
+        color += ringLight(dist, shadowEdge, u_horizon, px, holeStep, ringAngle, u_ringSide, u_ringDoppler, u_cameraClimb + u_holeStretch_main,
+          (u_ringBase + u_ringFeed * infall) * mix(besideCompanion, 1.0, clamp(-u_pairDepth_nearer, 0.0, 1.0))) * u_exposure;
       }
     }`
 
-// main: the traced disc over all that is behind it
+// main: the traced disc over all that is behind it, then what a second hole before it lights
 export const DISC_MAIN = `    // The traced disc lies over all that is behind it, the shadow and the rings too: a ray that falls in still
-    // crosses the near side of the disc on its way. It needs the lens on, which the scene sees to.
+    // crosses the near side of the disc on its way. A second hole that stands before it hides it within its own
+    // shadow, whole, since the light is read past that hole's own bend there. It needs the lens on, which the scene sees to.
     // Only the program built for it has it (compositeDiscFragmentShaderSource)
 #ifdef TRACED_DISC
     if (u_disc_share > 0.0) {
       vec4 disc = discLight(offset, dist);
-      color = color * disc.w + disc.rgb * u_exposure;
+      color = color * disc.w + disc.rgb * (u_exposure * (u_pairDepth_behind < 0.0 ? 1.0 : besideCompanion));
     }
-#endif`
+#endif
+    color += secondLit * secondBefore;`

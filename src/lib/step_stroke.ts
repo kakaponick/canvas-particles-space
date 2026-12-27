@@ -16,7 +16,7 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
   //   (seenClimbing), taken by every light it sees
   // - its light is what its particle gives off, a share of Light Energy, whatever its speed: the stamp spreads it along
   //   the stroke (particleFragmentShaderSource)
-  // - an end nearer the camera than the nearer black hole (s_frontAway, 0 with no hole or one behind the camera) is in
+  // - an end nearer the camera than the nearer black hole (s_frontAway, 0 with none in front of the camera) is in
   //   front of the holes; within Front Depth behind that it stays in front while the share seen through the lens there
   //   is below the particle's own (ownShare)
   // - what is in front goes to the layer the lens does not bend: light below 0 when the start is in front; a stroke
@@ -184,12 +184,19 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
       // Every move the images make of an end, in one loop, so the card's compiler writes imageShift out once
       // (docs/step_cost.md, "Kerr's law written out once"). Jobs: the primary image of each end by each hole while near
       // > 0, then the second image of both ends while second. The end goes first: its b seeds the start's solve by the
-      // same image and hole (imageImpact's seed). The end by the image's hole also hands its stretch along the line
-      // from that hole's centre (imageGain)
-      int holes = secondHole.z > 0.0 ? 2 : 1;
+      // same image and hole (imageImpact's seed). The end also hands its stretch along the line from the centre of each
+      // hole that moves it (imageGain). Its own hole's rays go first, and beside that hole the other's see the
+      // place where they show it (ownSpace), as the composite sees the hole itself through the other's
+      int holes = mainHole.z > 0.0 && secondHole.z > 0.0 ? 2 : 1;
+      vec4 besideHole = which == 0 ? secondHole : mainHole;
+      float own = holes > 1 ? ownSpace(fromHole(end, away.y, hole, eye).xyz, hole, besideHole, eye) : 1.0;
       int pairs = near.x > 0.0 ? 2 * holes : 0;
       int jobs = pairs + (second ? 2 : 0);
       vec2 primaryTo = vec2(0.0);
+      // What the other hole's rays make of the primary image at the end past its own hole's: its stretch round that hole's
+      // centre and its area
+      vec2 beyond = vec2(1.0);
+      float least = 0.25 * max(lineWidth, 1.0);
       vec2 secondFrom = vec2(0.0);
       vec2 secondTo = vec2(0.0);
       float primaryStretch = 1.0;
@@ -213,8 +220,8 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
 #endif
       for (int k = 0; k < jobs; k++) {
         bool primary = k < pairs;
-        int by = primary ? k / 2 : which;
-        bool fromStart = primary ? k != 2 * by : k != pairs;
+        int by = primary && k > 1 ? 1 - which : which;
+        bool fromStart = primary ? k != 2 * (k / 2) : k != pairs;
         // The end's own b seeds the start's; the end's is seeded by the b its light's time was solved by
         // (lightLeft), the same image of the same place, while the near plane cut nothing of the stroke
         if (!fromStart) seed = by == which && did.kept >= 1.0 ? (primary ? lightLeft.y : lightLeft.w) : 0.0;
@@ -222,8 +229,24 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
         vec3 leaving;
         vec2 at = primary ? (fromStart ? start : end) : (fromStart ? secondStart : secondEnd);
         float depth = primary ? (fromStart ? away.x : away.y) : (fromStart ? secondAway.x : secondAway.y);
+        if (by != which) {
+          vec2 past = own * (fromStart ? shifted.xy : shifted.zw);
+          depth = imageAway(at, past, depth, hole, eye);
+          at += past;
+        }
+        // An image goes on with its hole: where the frame before drew it, the hole stood as far from the place as it does
+        // from the place carried on with it now. Read by the hole as it stands, a second image, which moves with its
+        // hole and hardly with its body, was a row of dashes the hole's step apart
+        if (fromStart) {
+          at += went(by).xy;
+          depth += went(by).z;
+        }
         bool solved = !fromStart && by == which;
-        vec2 move = imageShift(at, depth, by == 0 ? mainHole : secondHole, eye, by == 0 ? spin.xy : spin.zw, !primary, seed, solved, stretch, leaving);
+        vec2 move = imageShift(at, depth, by == 0 ? mainHole : secondHole, eye, by == 0 ? spin.xy : spin.zw, !primary, seed, !fromStart, stretch, leaving);
+        if (by != which && !fromStart) {
+          beyond.x = imageGain(at - besideHole.xy, move, 1.0, least);
+          beyond.y = beyond.x * abs(stretch);
+        }
         if (solved) {
           float deep = imageDepth(at, depth, by == 0 ? mainHole : secondHole, eye, leaving);
           if (primary) leaves.x = deep;
@@ -268,9 +291,8 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
       }
       // The second image, by the ray the other way round its hole: a stroke of its own on the far side of that hole's
       // centre, in front of the holes, its light that share of the particle's times all the image holds of it. Each
-      // image's light is the share of the particle's that its area holds, and a disc is no narrower than a CSS pixel
-      // for it
-      float least = 0.25 * max(lineWidth, 1.0);
+      // image's light is the share of the particle's that its area holds, by every hole's rays, and a disc is no narrower
+      // than a CSS pixel for it ("least")
       float gain = 1.0;
       // Each image is the body's disc across its own ray, mapped by the rays (imageShape).
       // - The light was laid by the disc's flat measure at the primary's end (did.end, did.away): the disc seen along
@@ -299,8 +321,20 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
           secondGain *= spread.y;
 #endif
           float secondAcross = length(seenTo) / max(length(across), least) * flatWidth * nearer;
+          // It lies along its hole's shadow, and is moved and stretched with it by the other hole's rays
+          vec4 past = vec4(0.0);
+          if (holes > 1) {
+            vec4 bent = bodyBent(which);
+            float room = b_bentRoom(which);
+            vec2 map;
+            past.xy = rayShare * besideMoved(secondStart + secondFrom + went(1 - which).xy, besideHole, eye, bent, room, map);
+            past.zw = rayShare * besideMoved(secondEnd + secondTo, besideHole, eye, bent, room, map);
+            float area = mix(1.0, map.x * map.y, rayShare);
+            secondGain *= area;
+            secondAcross *= sqrt(area);
+          }
           vec2 drawn;
-          secondStroke = imageShape(secondStart + secondFrom, secondEnd + secondTo, hole.xy, vec2(secondAcross, secondGain * flatWidth * flatWidth / max(secondAcross, 0.000001)),
+          secondStroke = past + imageShape(secondStart + secondFrom, secondEnd + secondTo, hole.xy, vec2(secondAcross, secondGain * flatWidth * flatWidth / max(secondAcross, 0.000001)),
             secondGain, lineWidth, drawn);
           float secondTone = seenShift + secondShift;
           secondLight = vec3(opacity * rayShare * drawn.y * shiftLight(secondShift, s_particleBeam),
@@ -312,17 +346,21 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
         heat = did.hot ? s_discKelvin * exp2(did.heat + seenShift) : 0.0;
         return;
       }
-      // The primary image's stretch round the centre at the end, b / b0, by the ray's share
+      // The primary image's stretch at the end round the centre its ellipse stands about ("about"), b / b0, by the ray's share
       float tangential = 1.0;
+      vec2 about = hole.xy;
       if (near.y > 0.0) {
         // (across its ray where that ray left the end it was solved at, as the picture's margin leaves it: sec of that
         // end, not did.end's)
 #if STEP_GROW
-        gain = mix(1.0, imageGain(end - hole.xy, primaryTo, primaryStretch, least) * spread.x / (length(vec3((end - eye.xy) / s_focal, 1.0)) * max(abs(leaves.x), 0.001)), near.y);
+        gain = imageGain(end - hole.xy, primaryTo, primaryStretch, least) * spread.x / (length(vec3((end - eye.xy) / s_focal, 1.0)) * max(abs(leaves.x), 0.001));
 #else
-        gain = mix(1.0, imageGain(end - hole.xy, primaryTo, primaryStretch, least) / (length(vec3((end - eye.xy) / s_focal, 1.0)) * max(abs(leaves.x), 0.001)), near.y);
+        gain = imageGain(end - hole.xy, primaryTo, primaryStretch, least) / (length(vec3((end - eye.xy) / s_focal, 1.0)) * max(abs(leaves.x), 0.001));
 #endif
-        tangential = mix(1.0, length(end - hole.xy + primaryTo) / max(length(end - hole.xy), least), near.y);
+        tangential = length(end - hole.xy + primaryTo) / max(length(end - hole.xy), least);
+        if (holes > 1) about = pairedImage(hole.xy, besideHole.xy, beyond, tangential, gain);
+        gain = mix(1.0, gain, near.y);
+        tangential = mix(1.0, tangential, near.y);
       }
       if (imaged && rayTorn(shifted.xy, shifted.zw, max(b_seen(0), b_seen(1)))) return;
       start += shifted.xy;
@@ -333,43 +371,15 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
       front = before < 0.0;
       if (front != (after < 0.0)) cut = clamp(before / (before - after), 0.001, 0.999);
 #if STEP_SHEET
-      // What rides the sheet over the picture is hidden where it passes behind a hole. A stroke in on one side and out
-      // on the other is drawn as two, the last in the second image's place, which nothing on the sheet has. A
-      // simplification, the operator's yes under the standing word of 09.12.2026, taken 23.12.2026: at Ray Image 0,
-      // which draws no second strokes, such a stroke is drawn as the longer of its two ends alone. Left out: the
-      // shorter end, under half the stroke, with its light. Where it stops holding: at Ray Image 0 only, for a stroke
-      // longer than its way behind the shadow, which one L px long is within L^2 / (8 R) px of the outline of a shadow
-      // R px in radius (0.2 px for 10 px at 54) and anywhere can be at L over 2 R. Nature's law would cost: the second
-      // strokes' draw of the whole field there too, 6 us a frame at 22 000 particles on the sheet (the stamp 27.1 and
-      // 27.2 us with it, 21.0 and 21.5 without; RTX 3070, 1080p, bench.mjs passes). Behind two holes: hiddenWithin
-      if (did.sheetLaid && front && cut == 0.0) {
-        vec2 hidden = hiddenWithin(start, end, away, mainHole, spin.xy, u_ride_body);
-        if (secondHole.z > 0.0) {
-          vec2 other = hiddenWithin(start, end, away, secondHole, spin.zw, 1.0);
-          hidden = vec2(min(hidden.x, other.x), max(hidden.y, other.y));
-        }
-        if (hidden.y > hidden.x) {
-          float past = 1.0 - hidden.y;
-          bool lastAlone = hidden.x <= 0.0 || (s_rayImage <= 0.0 && past > hidden.x);
-          vec2 entry = mix(start, end, hidden.x);
-          vec2 leave = mix(start, end, hidden.y);
-          if (!lastAlone && past > 0.0 && s_rayImage > 0.0) {
-            secondStroke = vec4(leave, end);
-            secondLight = vec3(opacity * past, did.hot ? s_discKelvin * exp2(did.heat + seenShift) : seenShift * s_particleDopplerTint, lineWidth);
-          }
-          opacity *= lastAlone ? past : hidden.x;
-          if (opacity <= 0.0) return;
-          if (lastAlone) start = leave;
-          else end = entry;
-        }
-      }
+      if (did.sheetLaid && front && cut == 0.0 && !riderSeen(start, end, away, mainHole, secondHole, spin, lineWidth,
+        did.hot ? s_discKelvin * exp2(did.heat + seenShift) : seenShift * s_particleDopplerTint, opacity)) return;
 #endif
       // The image's light is its area's, as the lens's is for what it reads behind the holes; a stroke that crosses to
       // the layer behind keeps the body's width and its cut, its light the image's
       if (front) {
         if (cut == 0.0) {
           vec2 drawn;
-          vec4 shaped = imageShape(start, end, hole.xy, vec2(tangential, gain / tangential) * lineWidth, gain, lineWidth, drawn);
+          vec4 shaped = imageShape(start, end, about, vec2(tangential, gain / tangential) * lineWidth, gain, lineWidth, drawn);
           start = shaped.xy;
           end = shaped.zw;
           lineWidth = drawn.x;

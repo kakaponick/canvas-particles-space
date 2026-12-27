@@ -80,7 +80,7 @@ which a shot is made of. The `Nature` preset puts every knob below at nature's v
 | Capture | `horizonScale` 1, the horizon's own sphere | |
 | The lens | every pixel's ray traced, `lensingAbsorption` 0; matter near a hole at its primary image (`threeDImage` 1) | |
 | The photon ring | its outline, and its bright side from the spin (`ringSpinFollow` 1) | its light from infall (`ringFeed`): a real ring is hot matter's light squeezed by the lens |
-| A pair | `companionInspiral` 1, `companionWaves` 1, `companionSpin` 1, `companionPrecession` 1, `companionLensDepth` 1 | a gap moved by a track (`companionDistance`); waves made to be seen (`companionWaves` above 1, as Default has it); an inspiral sped up to a film's seconds |
+| A pair | `companionInspiral` 1, `companionWaves` 1, `companionSpin` 1, `companionPrecession` 1 | a gap moved by a track (`companionDistance`); waves made to be seen (`companionWaves` above 1, as Default has it); an inspiral sped up to a film's seconds |
 | Curved space | Flamm's paraboloid, round a spin along the sheet's normal Kerr's equator: `gridWellShape` 1, `gridDepth` 1, `gridWellWidth` 1 | the well as slowed time (`gridWellShape` 0), whose depth is the scene's unit; the lensed grid's pull (`gridSkyPull`) |
 | The path of light on the sheet | `gridFrontStrength` 1 with no `gridFrontField`, its delay against `lightPathStraight` | the drawn scale it bends in (`gridWellWidth`); a stronger field for all the light on the sheet (`gridFrontStrength` above 1, a zone `gridFrontField`) |
 | The drag's rings | their sense, ratios and pace (`dragRings`, `dragRingPace` 1) | any other pace |

@@ -29,6 +29,7 @@ import { DEGREE, LAST_ORBIT, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, grownCa
 import { discHeatPeak, discSpin } from './disc_heat'
 import { discAxisOfSpin } from './disc_kerr'
 import { feedRing, type RingEnergy } from './ring_energy'
+import { carriedTurn, turnBy, type HoleCarried } from './camera_pose'
 import type { Spring2D } from './black_hole_motion'
 import type { StepSettings } from './particle_simulation'
 import type { SimulationSettings } from './simulation_presets'
@@ -306,6 +307,11 @@ export interface FlowSettings {
   // - log2 of its hottest ring's flux (discHeatPeak)
   // - 1 round the second hole, 0 the main one
   orbit: Float32Array
+  // The hole it turns about in a pair (flowBeside of line_shaders.ts): how fast it moved when its light left it, in
+  // light's speed along the camera's right, down and ahead, and log2 of that motion's gamma; and the other hole: where it
+  // stands from this one the same way, CSS pixels at the pivot's depth, and its r_s (0: none)
+  carried: Float32Array
+  beside: Float32Array
   // Share the traced disc draws (0: none): its light goes to the disc's map at full brightness and this share of it is
   // read along the paths of light; the rest is drawn as strokes
   traced: number
@@ -339,7 +345,8 @@ export function createFlowSettings (): FlowSettings {
     brightness: 0, count: 0, from: 1, to: 1, spread: 0, wound: 0, law: new Float32Array([2 / 3, 1.5, 0, 1]), phase: 0, lives: 0, piece: 0, seconds: 1, size: 1,
     shape: new Float32Array([0, 1, 0, 1]), draw: new Float32Array([1, 1, 0.06, 0.06]), style: new Float32Array([0.4, 2, 0.5, 0.2]),
     turn: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), plane: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]),
-    color: createSceneColor(), x: 0, y: 0, unit: 1, depth: 1, hole: 0, orbit: new Float32Array([0, LAST_ORBIT, 0, 0]), traced: 0, arms: 0, armWidth: 1, armTurn: 0, armWind: 0,
+    color: createSceneColor(), x: 0, y: 0, unit: 1, depth: 1, hole: 0, orbit: new Float32Array([0, LAST_ORBIT, 0, 0]),
+    carried: new Float32Array(4), beside: new Float32Array(4), traced: 0, arms: 0, armWidth: 1, armTurn: 0, armWind: 0,
     pace: new Float32Array(4), track: new Float64Array(4), path, pathWords: new Uint32Array(path.buffer), pathMade: 0, pathKey: new Float64Array(PATH_KEY).fill(Number.NaN)
   }
 }
@@ -1088,6 +1095,38 @@ export interface FlowsLaid {
   updateScene: boolean
 }
 
+const flowStands = new Float64Array(3)
+const flowMoves = new Float64Array(3)
+const flowTurned = new Float64Array(3)
+
+// A flow round a hole of a pair, carried with it as the light that shows it left it (`main`, `second`: HoleCarried of
+// camera_pose.ts), by the share `around` it stands at that hole: seen turned as the hole is, its gas moving with the hole
+// and its light climbing out of the other's well too (flowBeside of line_shaders.ts). `mainSize`, `secondSize`: the holes'
+// r_s, CSS pixels at the pivot's depth, the second's 0 without one
+function carryFlow (
+  flow: FlowSettings, around: number, main: HoleCarried, second: HoleCarried, vanishX: number, vanishY: number, focal: number,
+  mainSize: number, secondSize: number
+) {
+  const { carried, beside } = flow
+  const own = around > 0 ? second : main
+  const other = around > 0.5 ? main : second
+  const share = Math.min(Math.abs(around), 1)
+  flowStands[0] = (flow.x - vanishX) * flow.depth / focal
+  flowStands[1] = (flow.y - vanishY) * flow.depth / focal
+  flowStands[2] = flow.depth
+  let speedSq = 0
+  for (let i = 0; i < 3; i++) {
+    flowMoves[i] = own.moves[i] * share
+    speedSq += flowMoves[i] * flowMoves[i]
+    carried[i] = flowMoves[i]
+    beside[i] = other.stands[i] - flowStands[i]
+  }
+  carried[3] = -0.5 * Math.log2(1 - Math.min(speedSq, 0.999999))
+  beside[3] = secondSize > 0 ? around > 0.5 ? mainSize : secondSize : 0
+  carriedTurn(flowMoves, flowStands, flowTurned)
+  for (let row = 0; row < 9; row += 3) turnBy(flowTurned, 1, flow.turn, row)
+}
+
 /**
  * A stage of advance (scene.ts): each flow's plane, the Kerr circle it turns on, its path under Gravity Pace (layPath),
  * its clock (stepFlow), where it is seen and the ring it feeds. Lengths are CSS pixels, `dt` seconds; `flowLeaned`,
@@ -1100,7 +1139,7 @@ export function layFlows (
   kickedX: number, kickedY: number, kickedZ: number, companionRadius: number, placeRadius: number, pivot: number, spin: number, spinTilt: number,
   spinAxis: number, companionSpin: number, companionSpinTilt: number, companionSpinAxis: number, lighter: number, aloneGrowth: number,
   ringFed: boolean, seenTurn: ArrayLike<number>, holeX: number, holeY: number, holeScale: number, companionScale: number,
-  centreX: number, centreY: number, centreScale: number
+  centreX: number, centreY: number, centreScale: number, mainCarried: HoleCarried, secondCarried: HoleCarried
 ) {
   // Flows turn round the main hole in its equator, each tipped by its Tilt and seen through the camera's turn (none
   // straight on), at the hole's present size; without a hole they keep the lattice's stand-in for its radius. Around
@@ -1208,6 +1247,10 @@ export function layFlows (
       if (!inMetres) flow.unit = ownUnit + (placeRadius - ownUnit) * around
     }
     flow.depth = seenScale > 0 ? settings.focal / seenScale : -1
+    carryFlow(
+      flow, around, mainCarried, secondCarried, settings.vanishX, settings.vanishY, settings.focal, horizon * massShare / SHADOW_RADII,
+      companionRadius / SHADOW_RADII
+    )
     // Particles on Sheet: where the flow's centre stands from the main hole in the equator, CSS pixels at the hole's
     // distance
     if (settings.ride > 0) {

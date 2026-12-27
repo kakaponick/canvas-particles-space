@@ -51,6 +51,7 @@ import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
 import { CRITICAL_IMPACT, SHADOW_RADII, grownHorizon, shellPace, type World } from './units'
 import { FADED, matterAgo, type BlastFrame } from './blast'
 import { closingSpan, type Pair } from './companion'
+import type { HoleCarried } from './camera_pose'
 import { cameraAt } from './lens_trace'
 import type { SimulationSettings } from './simulation_presets'
 
@@ -1521,6 +1522,10 @@ export interface EchoLaid {
   traceGrowth: number
   traceHorizon: number
   lensingFormed: number
+  echoMainX: number
+  echoMainY: number
+  echoSecondX: number
+  echoSecondY: number
   echoMainFar: number
   echoMainSize: number
   echoSecondFar: number
@@ -1597,6 +1602,21 @@ export interface EchoSeen {
   cameraU: number
   companionScale: number
   companionSlant: number
+  mainCarried: HoleCarried
+  secondCarried: HoleCarried
+}
+
+// Where a hole stands on the picture now, not when the light that draws it left it (`hole`: HoleCarried of
+// camera_pose.ts), CSS pixels from the vanishing point, and how many times as far from the camera as it is drawn: the
+// blast's light meets the pair by its clock, which counts from now
+const standsNow = { x: 0, y: 0, far: 1 }
+function layNow ({ stands, off }: HoleCarried, focal: number) {
+  const x = stands[0] - off[0]
+  const y = stands[1] - off[1]
+  const z = stands[2] - off[2]
+  standsNow.x = x / z * focal
+  standsNow.y = y / z * focal
+  standsNow.far = Math.sqrt((x * x + y * y + z * z) / (stands[0] * stands[0] + stands[1] * stands[1] + stands[2] * stands[2]))
 }
 
 // The light echo on the sheet of dust, and the pair's clock it is seen by, laid on the composite
@@ -1612,14 +1632,15 @@ export function layDustEcho (
   const { spinRight, spinUp, spinToward, spin, seenRight, seenUp, seenToward, companionSpin } = camera
   const { spinShare, secondShare, skyOnly } = pulls
   const {
-    composite, holeX, holeY, holeScale, centreX, centreY, centreScale, holeSeen, cameraU, companionScale, companionSlant
+    composite, holeX, holeY, holeScale, centreX, centreY, centreScale, holeSeen, cameraU, companionScale, companionSlant, mainCarried,
+    secondCarried
   } = sights
   const { frontScale } = faces
   // Round one hole the blast stands at it, its rays the hole's: the camera stands where the lens's does (cameraU), in
   // r_s of the bending mass (a planet lighter than the hole bends by its own, traceU). With no hole: the focal length
   // times the slant of the blast's direction, in CSS pixels of the blast's depth, the sheet Dust Depth radii toward it
   // (the lattice's stand-in for a radius).
-  // Round a pair the blast stands between the two, the rays the pair's field's: each hole where its lens sees it, the
+  // Round a pair the blast stands between the two, the rays the pair's field's: each hole where it stands now (layNow), the
   // main one 1 / cameraU of its r_s away with the mass that bends its light, the second 1 / companionU of its own r_s
   // (its size's share of the main one's), all in the main hole's r_s and those at the blast's depth.
   // A grain gets the blast's light as of its distance from it, however late its own light reaches the camera: front and
@@ -1653,9 +1674,15 @@ export function layDustEcho (
       const secondSize = secondRadius / horizon
       const companionU = cameraAt(secondRadius * companionScale / CRITICAL_IMPACT / companionSlant, settings.focal)
       composite.echoPair = 1
-      composite.echoMainFar = 1 / cameraU
+      layNow(mainCarried, settings.focal)
+      composite.echoMainX = settings.vanishX + standsNow.x
+      composite.echoMainY = settings.vanishY + standsNow.y
+      composite.echoMainFar = standsNow.far / cameraU
       composite.echoMainSize = mass
-      composite.echoSecondFar = secondSize / companionU
+      layNow(secondCarried, settings.focal)
+      composite.echoSecondX = settings.vanishX + standsNow.x
+      composite.echoSecondY = settings.vanishY + standsNow.y
+      composite.echoSecondFar = standsNow.far * secondSize / companionU
       composite.echoSecondSize = secondSize
       // The blast stands between the two, no farther than the farther
       composite.echoCamera = 1 / Math.max(composite.echoMainFar, composite.echoSecondFar)

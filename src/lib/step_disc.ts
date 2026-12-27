@@ -1,5 +1,5 @@
-// A particle's disc on the picture and the picture's edges; field_step.ts joins it before step_stroke.ts, whose
-// seenStroke and stroke read offPicture and clipAgainst
+// A particle's disc on the picture as the rays lay it, and the edges that cut it, the picture's and a hole's before the
+// sheet; field_step.ts joins it before step_stroke.ts, whose seenStroke and stroke read it
 
 export const DISC_GLSL = `  // The sine of the most an image's stroke reaches round a hole's centre each way past its end (imageShape): a
   // forty-eighth of a turn, whose chord stands off the ring by 0.86% of the image's distance from the centre
@@ -102,6 +102,58 @@ export const DISC_GLSL = `  // The sine of the most an image's stroke reaches ro
     if (!(reach > 0.0)) return vec4(from, to);
     return vec4(from - axis * way, to + axis * way);
   }
+
+  // The primary image of a body beside a pair: its own hole's rays draw its disc out "round" times round that hole's
+  // centre "own" and make its area "area" times what it was, and "beyond" is what the other hole's make of it past that,
+  // round the centre "other" (x) and in area (y). The two come back with the other's in them, the ellipse about the
+  // centre handed back: the hole's that draws it out the more, what the other makes of its area taken alike both ways.
+  // A simplification, the operator's yes under the standing word of 09.12.2026, taken 27.12.2026. What it leaves out:
+  // how the two holes' stretches turn the ellipse between them, each along its own way. Where it stops holding: an
+  // image both draw out about as much, a dash of the right area and light turned by up to the angle between the two
+  // ways. What nature's law would cost: the two maps multiplied and the long axis of what they make solved for, two
+  // roots and an arctangent for every image of every particle beside a pair
+  vec2 pairedImage (vec2 own, vec2 other, vec2 beyond, inout float round, inout float area) {
+    // (how many times longer one way than the other each hole's rays leave a disc)
+    float drawnOut = round * round / max(area, 0.000001);
+    float beyondOut = beyond.x * beyond.x / max(beyond.y, 0.000001);
+    bool byOther = max(beyondOut, 1.0 / max(beyondOut, 0.000001)) > max(drawnOut, 1.0 / max(drawnOut, 0.000001));
+    round = byOther ? beyond.x * sqrt(area) : round * sqrt(beyond.y);
+    area *= beyond.y;
+    return byOther ? other : own;
+  }
+
+#if STEP_SHEET
+  // What rides the sheet over the picture is hidden where it passes behind a hole: cuts the stroke of a rider to what is
+  // seen of it, "tone" its colour's number in the second image's place, false for one hidden whole. A stroke in on one
+  // side and out on the other is drawn as two, the last in the second image's place, which nothing on the sheet has. A
+  // simplification, the operator's yes under the standing word of 09.12.2026, taken 23.12.2026: at Ray Image 0,
+  // which draws no second strokes, such a stroke is drawn as the longer of its two ends alone. Left out: the
+  // shorter end, under half the stroke, with its light. Where it stops holding: at Ray Image 0 only, for a stroke
+  // longer than its way behind the shadow, which one L px long is within L^2 / (8 R) px of the outline of a shadow
+  // R px in radius (0.2 px for 10 px at 54) and anywhere can be at L over 2 R. Nature's law would cost: the second
+  // strokes' draw of the whole field there too, 6 us a frame at 22 000 particles on the sheet (the stamp 27.1 and
+  // 27.2 us with it, 21.0 and 21.5 without; RTX 3070, 1080p, bench.mjs passes). Behind two holes: hiddenWithin
+  bool riderSeen (inout vec2 start, inout vec2 end, vec2 away, vec4 mainHole, vec4 secondHole, vec4 spin, float width, float tone, inout float opacity) {
+    vec2 hidden = hiddenWithin(start, end, away, mainHole, spin.xy, u_ride_body);
+    if (secondHole.z > 0.0) {
+      vec2 other = hiddenWithin(start, end, away, secondHole, spin.zw, 1.0);
+      hidden = vec2(min(hidden.x, other.x), max(hidden.y, other.y));
+    }
+    if (hidden.y <= hidden.x) return true;
+    float past = 1.0 - hidden.y;
+    bool lastAlone = hidden.x <= 0.0 || (s_rayImage <= 0.0 && past > hidden.x);
+    vec2 entry = mix(start, end, hidden.x);
+    vec2 leave = mix(start, end, hidden.y);
+    if (!lastAlone && past > 0.0 && s_rayImage > 0.0) {
+      secondStroke = vec4(leave, end);
+      secondLight = vec3(opacity * past, tone, width);
+    }
+    opacity *= lastAlone ? past : hidden.x;
+    if (lastAlone) start = leave;
+    else end = entry;
+    return opacity > 0.0;
+  }
+#endif
 
   // Whether stroke would clip all of it away, by the margin it clips to: a loop that finds it so leaves its light,
   // shifts and image alone

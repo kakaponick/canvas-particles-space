@@ -105,6 +105,16 @@ export function rayImpact (u: number, psi: number) {
   return mostThrough(u) * Math.sin(rayLeave(u, psi))
 }
 
+/**
+ * rayImpact for a camera at 1 / `camera` Schwarzschild radii, `psi` counted from the way to it: the ray sweeps on past
+ * the camera before it leaves for ever, so the b the shaders solve by imageImpact (behind_glsl.ts) off this module's
+ * table, here off the ray itself
+ */
+export function cameraImpact (u: number, psi: number, camera: number) {
+  if (psi <= 0) return 0
+  return mostThrough(u) * Math.sin(rayLeave(u, psi, camera))
+}
+
 // The most a ray through a point at 1 / u has of impact parameter: the ray whose nearest point it is
 function mostThrough (u: number) {
   return 1 / (u * Math.sqrt(Math.max(1 - u, 1e-12)))
@@ -123,8 +133,9 @@ function sweptLeaving (u: number, leave: number) {
 }
 
 // The angle at which the ray that has swept `psi` round the hole to a point at 1 / u leaves it, from the
-// radius, on its way to the camera: its impact parameter is mostThrough(u) times that angle's sine
-function rayLeave (u: number, psi: number) {
+// radius, on its way to the camera: its impact parameter is mostThrough(u) times that angle's sine. The sweep is
+// counted from a camera at 1 / `camera`, infinitely far at 0
+function rayLeave (u: number, psi: number, camera = 0) {
   // The leaving angle orders the rays: 0 the one aimed at the hole's centre, a quarter turn the one whose nearest point
   // this is (b = mostThrough), past that those on their way out again, down to the photon sphere's own, which winds
   // without end; a point inside the photon sphere is reached only by rays that fall. The swept angle grows all the way,
@@ -139,7 +150,8 @@ function rayLeave (u: number, psi: number) {
   let side = 0
   for (let i = 0; i < 80 && high - low > 1e-14; i++) {
     leave = (low * missHigh - high * missLow) / (missHigh - missLow)
-    const miss = raySweep(u, most * Math.sin(leave), leave > 0.5 * Math.PI) - psi
+    const b = most * Math.sin(leave)
+    const miss = raySweep(u, b, leave > 0.5 * Math.PI) - (camera > 0 ? raySweep(camera, b, false) : 0) - psi
     if (Math.abs(miss) < 1e-13) break
     if (miss < 0) {
       low = leave

@@ -246,7 +246,9 @@ export function written ({ functions, top, body, gives, inputs, single, init = n
     sqrt: x => `Math.sqrt(${x})`, inversesqrt: x => `1 / ${round(`Math.sqrt(${x})`)}`,
     exp: x => `H.exp(${x})`, exp2: x => `2 ** ${x}`, log: x => `H.log(${x})`, log2: x => `H.log2(${x})`,
     abs: x => `Math.abs(${x})`, sign: x => `Math.sign(${x})`, floor: x => `Math.floor(${x})`, ceil: x => `Math.ceil(${x})`, fract: x => `${x} - Math.floor(${x})`,
-    radians: x => `${x} * Math.PI / 180`, degrees: x => `${x} * 180 / Math.PI`
+    radians: x => `${x} * Math.PI / 180`, degrees: x => `${x} * 180 / Math.PI`,
+    // A pixel run alone has none beside it to take a step to
+    dFdx: () => '0', dFdy: () => '0'
   }
   const lengthOf = a => (a.type.n > 1 ? value(FLOAT, [temp(round(`Math.sqrt(${sumOf(a, a).at[0]})`))]) : each(a, x => `Math.abs(${x})`))
   const clamp = (x, low, high) => least(most(x, low), high)

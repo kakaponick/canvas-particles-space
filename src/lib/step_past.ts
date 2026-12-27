@@ -103,6 +103,9 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
   vec2 pastShadow;
   vec2 pastReach;
   vec2 pastCapture;
+  // How fast the frame the past is counted in falls (inHoleFrame of step_seen.ts), a hole's of a pair: what is left of
+  // the other hole's pull beside it is its tide
+  vec3 pastFall = vec3(0.0);
   // While the camera moves with the growth (pastGrown): the cursor's far clock's frames before the frame's end
   // (pastFar; pastS then McVittie's, else the far clock's), the slice's lead where it stands (sliceFrames), whether the
   // hole's static frame holds its speed (within the turnaround radius) and the field's middle space carries from, and
@@ -237,7 +240,7 @@ ${pushesOf('stepped', 'beside')}${pushesOf('stepped', 'after')}    // Away from 
       }
       pace = comovedPace;
     }
-    vec3 push = force * sPace + spun;
+    vec3 push = (force - pastFall) * sPace + spun;
     clock = vec3(pace, sPace, pieceSpan(w, length(push), toward, room, wide, nearest, turnSpeed, 1.0));
     return push;
   }

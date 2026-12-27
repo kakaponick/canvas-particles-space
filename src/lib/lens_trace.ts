@@ -9,7 +9,7 @@
 //   length (gnomonic; the screen's own plane for a hole in mid-frame).
 import { CRITICAL_IMPACT, PHOTON_SPHERE, SHADOW_RADII, grownHorizon, holeTime, horizonTurnRate, turnaroundLift, type World } from './units'
 import { carlsonRF } from './quadrature'
-import { FULL_TURN, NEAR_DEPTH, meridianLongitude } from './camera_pose'
+import { FULL_TURN, NEAR_DEPTH } from './camera_pose'
 import type { StepSettings } from './particle_simulation'
 import { grownPerPixel } from './shift_light'
 import type { ShadowShape } from './kerr_shadow'
@@ -557,8 +557,7 @@ export interface LensCamera {
 // The composite's share of each hole's lens in the other's light, and which is nearer (CompositeSettings of
 // particle_renderer.ts)
 export interface PairLensed {
-  pairLensMain: number
-  pairLensCompanion: number
+  pairBehind: number
   pairNearer: number
 }
 
@@ -598,8 +597,7 @@ export function layLensSeen (
   lensGrowth: number, skyOnly: boolean
 ) {
   const { holeX, holeY, holeScale, companionScale } = holes
-  composite.pairLensMain = 0
-  composite.pairLensCompanion = 0
+  composite.pairBehind = 0
   composite.pairNearer = 0
   // The scene's own camera, which the lens, the shadow's outline and the horizon's grid see the hole from. The hole's
   // r_s is drawn horizon / CRITICAL_IMPACT * holeScale pixels long, so the hole is focal over that many r_s along the
@@ -660,8 +658,9 @@ export interface FrontsSeen {
   holeSeen: boolean
 }
 
-// Lays what stands in front of the holes into the step's settings, and the nearer lens's bend of the farther's light
-// into the composite's pair lens. `horizon`, `companionRadius`: the shadows' radii in pixels at the pivot's depth;
+// Lays what stands in front of the holes into the step's settings, and which of the two is the nearer into the
+// composite's pair lens. Each hole answers for itself: one behind the camera has no front, no shadow and no images, the
+// other all of its own. `horizon`, `companionRadius`: the shadows' radii in pixels at the pivot's depth;
 // `massShare`: the planet's share of the mass; `spinAxis`, `companionSpinAxis`: each axis's turn on the picture
 export function layLensFronts (
   settings: StepSettings, composite: PairLensed, state: SimulationSettings, sights: FrontsSeen, horizon: number,
@@ -672,41 +671,35 @@ export function layLensFronts (
     holeScale, companionScale, holeAway, companionAway, einsteinRatio, bodyRatio, companionShadowPx, companionRingPx,
     holeSeen
   } = sights
-  // Holes at different depths: the nearer's lens bends the farther's light by the share of the way from the camera to
-  // the farther that lies behind the nearer (a thin lens's share of what it does to the sky) times Lens Through, and
-  // the nearer's shadow covers the farther's ring, wholly once their depths are Hide Depth times their two radii apart
-  if (companionRadius > 0 && holeAway > NEAR_DEPTH && companionAway > NEAR_DEPTH) {
+  const mainBefore = horizon > 0 && holeAway > NEAR_DEPTH
+  const secondBefore = companionRadius > 0 && companionAway > NEAR_DEPTH
+  // Holes at different depths: the nearer's shadow covers the farther's ring, wholly once their depths are Hide Depth
+  // times their two radii apart. How the rays of each move the other is layPairBends' (pair_sight.ts)
+  if (mainBefore && secondBefore) {
     const behind = companionAway - holeAway
-    const through = state.companionLensDepth
-    composite.pairLensCompanion = behind > 0 ? Math.min(behind / companionAway * through, 1) : 0
-    composite.pairLensMain = behind < 0 ? Math.min(-behind / holeAway * through, 1) : 0
     const apart = (horizon + companionRadius) * pivot / settings.focal * state.companionHideDepth
     composite.pairNearer = apart > 0 ? Math.min(Math.max(-behind / apart, -1), 1) : 0
   }
   // What stands nearer the camera than the nearer black hole is in front of the holes: its light comes straight,
   // neither bent nor covered, and the renderer draws it into layers of its own. What is between two holes is behind the
-  // nearer alone. A hole not there or behind the camera has no front
-  let frontAway = 0
-  if (horizon > 0 && holeAway > NEAR_DEPTH) {
-    const nearest = companionRadius > 0 && companionAway > NEAR_DEPTH ? Math.min(holeAway, companionAway) : holeAway
-    frontAway = nearest * settings.focal / pivot
-  }
+  // nearer alone
+  const nearest = mainBefore && secondBefore ? Math.min(holeAway, companionAway) : mainBefore ? holeAway : companionAway
+  const frontAway = mainBefore || secondBefore ? nearest * settings.focal / pivot : 0
   settings.frontAway = frontAway
   // Behind that plane the share seen through the lens grows over Front Depth, in hole radii; what is seen within a
   // shadow is wholly the lens's
   settings.frontDepth = frontAway > 0 ? state.threeDFrontDepth * horizon : 0
-  settings.holeSeen = frontAway > 0 && holeSeen ? horizon * holeScale : 0
-  const secondBefore = frontAway > 0 && companionRadius > 0 && companionAway > NEAR_DEPTH
+  settings.holeSeen = mainBefore && holeSeen ? horizon * holeScale : 0
   settings.companionSeen = secondBefore ? companionRadius * companionScale : 0
-  settings.holeFront = frontAway > 0 ? holeAway * settings.focal / pivot : 0
+  settings.holeFront = mainBefore ? holeAway * settings.focal / pivot : 0
   settings.companionFront = secondBefore ? companionAway * settings.focal / pivot : 0
   // What stands between the two is the nearer hole's alone to bend, as far over the picture as its lens moves things:
   // Front Reach of its Einstein rings or, if wider, Bare Reach of its shadow's radii (that alone with no lens), letting
   // go by Front Let Go times that. The step takes the reach in the nearer hole's shadow's radii, so it is counted by
   // that hole's own ring
-  const lensOn = state.lensingEnabled && einsteinRatio > 0
+  const lensOn = state.lensingEnabled && (einsteinRatio > 0 || (secondBefore && companionRingPx > 0))
   const bareReach = Math.max(state.threeDFrontReachBare, 0.01)
-  const nearerRing = secondBefore && companionAway < holeAway && companionShadowPx > 0 ? companionRingPx / companionShadowPx : bodyRatio
+  const nearerRing = secondBefore && (!mainBefore || companionAway < holeAway) && companionShadowPx > 0 ? companionRingPx / companionShadowPx : bodyRatio
   settings.frontReach = lensOn ? Math.max(state.threeDFrontReach * nearerRing, bareReach) : bareReach
   settings.frontLetGo = state.threeDFrontLetGo
   // Front Curve bends the thin lens's share across Front Depth
@@ -720,7 +713,7 @@ export function layLensFronts (
   // Each hole's outline, which its matter's images read and which hides the band behind a spinning hole (shadowToward
   // of behind_glsl.ts): its row of the outlines' texture while it spins, 0 for a round shadow, and its axis's turn on
   // the picture
-  settings.spinShape = frontAway > 0 && spin > 0 ? OUTLINE_ROWS[0] : 0
+  settings.spinShape = mainBefore && spin > 0 ? OUTLINE_ROWS[0] : 0
   settings.spinTurn = spinAxis
   settings.companionSpinShape = secondBefore && companionSpin > 0 ? OUTLINE_ROWS[1] : 0
   settings.companionSpinTurn = companionSpinAxis
@@ -894,10 +887,11 @@ export interface HorizonTurns {
 // What layHorizonGrids reads of how the camera sees the holes' spins
 export interface HorizonCamera {
   spin: number
-  seenRight: number
-  seenUp: number
-  seenToward: number
   companionSpin: number
+}
+
+// What layHorizonGrids reads of the spins as the line to each hole sees them (spinsAtHoles of camera_pose.ts)
+export interface HorizonAxes {
   companionSpinTilt: number
   companionSpinAxis: number
   axisRight: number
@@ -905,6 +899,9 @@ export interface HorizonCamera {
   axisToward: number
   horizonAxis: number
   cameraLongitude: number
+  secondGridTilt: number
+  secondGridAxis: number
+  secondGridLongitude: number
 }
 
 // What layHorizonGrids reads of where the frame sees the holes
@@ -922,13 +919,14 @@ export interface HorizonSeen {
 export function layHorizonGrids (
   composite: HorizonGridsLaid, own: HorizonTurns, state: SimulationSettings,
   settings: { focal: number, lensGrowth: number, companionX: number, companionY: number }, camera: HorizonCamera,
-  sights: HorizonSeen, world: World, pose: ArrayLike<number>, dt: number, reducedMotion: boolean, horizon: number,
+  axes: HorizonAxes, sights: HorizonSeen, world: World, dt: number, reducedMotion: boolean, horizon: number,
   companionRadius: number, lensShare: number, pairOmega: number
 ): void {
+  const { spin, companionSpin } = camera
   const {
-    spin, seenRight, seenUp, seenToward, companionSpin, companionSpinTilt, companionSpinAxis, axisRight, axisUp, axisToward,
-    horizonAxis, cameraLongitude
-  } = camera
+    companionSpinTilt, companionSpinAxis, axisRight, axisUp, axisToward, horizonAxis, cameraLongitude, secondGridTilt, secondGridAxis,
+    secondGridLongitude
+  } = axes
   const { cameraU, seenU, companionScale, companionHere, companionU, companionShadowPx, companionRingPx } = sights
   const horizonRate = horizonTurnRate(spin)
   const horizonPace = reducedMotion ? 0 : state.gridHorizonPace
@@ -957,16 +955,9 @@ export function layHorizonGrids (
     composite.companionGridU = companionU
     composite.companionGridRate = companionRate
     composite.companionGridSpin = companionSpin
-    if (companionSpin > 0) {
-      const length = Math.sqrt(seenRight * seenRight + seenUp * seenUp + seenToward * seenToward)
-      composite.companionGridTilt = companionSpinTilt
-      composite.companionGridAxis = companionSpinAxis
-      composite.companionGridTurn = meridianLongitude(pose, seenRight / length, seenUp / length, seenToward / length, companionSpinAxis) - own.companionTurned
-    } else {
-      composite.companionGridTilt = composite.horizonTilt
-      composite.companionGridAxis = horizonAxis
-      composite.companionGridTurn = cameraLongitude
-    }
+    composite.companionGridTilt = secondGridTilt
+    composite.companionGridAxis = secondGridAxis
+    composite.companionGridTurn = secondGridLongitude - (companionSpin > 0 ? own.companionTurned : 0)
   }
   composite.companionEinstein = lensShare * companionRingPx
   composite.companionSpin = companionSpin

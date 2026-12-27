@@ -32,6 +32,8 @@ import { fieldStepVertexShaderSource } from './field_step'
 import { STEP_ALL, STEP_NONE } from './step_gates'
 import { FIELD_DRIFT_FLOAT, FIELD_LIGHT_LEFT_OFFSET, FIELD_PLACE_FLOAT, FIELD_STRIDE } from './step_record'
 import { BEHIND_GLSL } from './behind_glsl'
+import { LENS_ROWS } from './composite_lens'
+import { BENT } from './pair_sight'
 import { RIDE_GLSL } from './sheet_glsl'
 import type { ShapeStep } from './step_shape'
 import { createShapeCensus, startShapePrograms, type ShapeCensus, type ShapePrograms } from './shape_census'
@@ -67,7 +69,7 @@ import { cameraPose, holeFrame, POSE_SLOTS, seenAtHole, seenSpin } from './camer
 import type { BeamLaid } from './pulsar_beam'
 import {
   getUniform, getUniforms, put2, put3, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f, setUniform4f,
-  type CachedUniform, type RowUniforms
+  type CachedUniform, type RowUniforms, type PackedUniform
 } from './gl_uniforms'
 import { GRID_INSTANCE_COUNT, GRID_INSTANCE_FLOATS, GRID_LINES_PER_SIDE, createGridInstances, createRingTable, layRings, sendSheet, SHEET_UNIFORMS, type GridSettings } from './space_grid'
 import { LATTICE_INSTANCE_FLOATS, createLatticeInstances, latticeInstancesWithin, type LatticeSettings } from './space_lattice'
@@ -337,7 +339,15 @@ export interface CompositeSettings extends Record<CompositeCopy, number>, BeamLa
   discHeat: number
   discHeatScale: number
   discReach: number
+  // The scene's axes along the line to the main hole (spinsAtHoles of camera_pose.ts), which its handles are laid by
+  holeTurn: Float64Array
   discTurn: Float32Array
+  // The disc along the line to its hole (layTracedDisc of disc_trace.ts): its first two directions, the axis its gas turns
+  // about and the way it faces, the first two and the last the map's (sendFlow); its hole's motion in a pair and the other
+  // hole (u_discCarried, u_discBeside)
+  discSeen: Float32Array
+  discCarried: Float32Array
+  discBeside: Float32Array
   discLast: number
   discPeak: number
   discSpin: number
@@ -568,13 +578,20 @@ export interface CompositeSettings extends Record<CompositeCopy, number>, BeamLa
   // wave gives way to the ringing that follows it out
   pairFront: number
   pairFrontSoft: number
-  // Two holes at different depths: the share of the companion's bend the main hole is seen through (the
-  // companion the nearer), the share of the main lens's bend the companion is seen through (the companion
-  // the farther), and which stands in front, from -1 (the main hole, wholly) to 1 (the companion, wholly).
-  // Zeros while the two stand side by side
-  pairLensMain: number
-  pairLensCompanion: number
+  // Two holes, each seen through the other's rays (layPairBends of pair_sight.ts): how those show the main hole and the
+  // second (BENT), how far the farther stands behind the nearer over its own distance, below 0 where the companion is
+  // the farther, and which one's shadow covers the other's ring, from -1 (the main hole's, wholly) to 1 (the
+  // companion's, wholly), 0 while the two stand side by side
+  mainBent: Float64Array
+  secondBent: Float64Array
+  pairBehind: number
   pairNearer: number
+  // Where each hole's middle is drawn, CSS pixels: holeX, holeY and companionX, companionY as the other hole's rays
+  // show them
+  holeShownX: number
+  holeShownY: number
+  companionShownX: number
+  companionShownY: number
   // The camera's turn, row by row: where its right, its down and its line of sight point in the scene. The sky
   // is seen through it
   turn: Float32Array
@@ -613,10 +630,14 @@ export interface CompositeSettings extends Record<CompositeCopy, number>, BeamLa
   echoLift: number
   echoTurn: number
   echoDeep: number
-  // Round a pair (F13, echoPairFrame in blast_echo.ts): 1 while the echo is drawn round two holes, the main
-  // hole's distance from the camera and the r_s that bends its light, the second's distance and r_s, all in
+  // Round a pair (F13, echoPairFrame in blast_echo.ts): 1 while the echo is drawn round two holes, where each
+  // stands on the picture now, CSS pixels, the main hole's distance from the camera and the r_s that bends its light, the second's distance and r_s, all in
   // the main hole's r_s; echoDepth and echoUnit are then in it too, echoUnit at the blast's depth
   echoPair: number
+  echoMainX: number
+  echoMainY: number
+  echoSecondX: number
+  echoSecondY: number
   echoMainFar: number
   echoMainSize: number
   echoSecondFar: number
@@ -764,6 +785,10 @@ export interface FrameInput extends FieldInput, Record<FrameCopy, number> {
   orbitX: number
   orbitY: number
   orbitUnit: number
+  // A pair's holes as the stars beside each are moved with it (turnedOrbit of line_shaders.ts), along the camera's right,
+  // down and ahead, CSS pixels at the pivot's depth: how far from where the frame has it the main one is drawn and how far
+  // its own space reaches (0: no pair), the same of the second, then where the second stands from the main one
+  orbitBeside: Float32Array
   // The camera sees the orbits through its turn: the columns of it (where it sends the scene's x, then y,
   // then z, three numbers each), its focal length in CSS pixels and the black hole's distance in the same
   // pixels (below 0: behind the camera, not drawn), which the flows are set at too
@@ -929,6 +954,11 @@ export interface RendererCopy {
   traces: { buffer: WebGLBuffer | null, bytes: number } | null
   traceRoom: number
   bytes: number
+}
+
+// How the other hole's rays show one of a pair (BENT of pair_sight.ts), to the composite
+function sendBent (gl: WebGL2RenderingContext, to: PackedUniform<typeof LENS_ROWS.mainBent>, bent: Float64Array) {
+  put4(gl, to, 'middle', bent[BENT.middle], 'level', bent[BENT.level], 'slope', bent[BENT.slope], 'curve', bent[BENT.curve])
 }
 
 // The radius of what stands at the main hole as the composite pass draws it, CSS pixels: its shadow, or a
@@ -2681,6 +2711,10 @@ export function createParticleRenderer (
     } else {
       put4(gl, u.sideMain, 'centre.x', 0, 'centre.y', 0, 'radius', 0, 'away', 0)
     }
+    put4(gl, u.sideBent, 'middle', step.bentMiddle, 'level', step.bentLevel, 'slope', step.bentSlope, 'curve', step.bentCurve)
+    put4(gl, u.sideSecondBent,
+      'middle', step.companionBentMiddle, 'level', step.companionBentLevel, 'slope', step.companionBentSlope, 'curve', step.companionBentCurve)
+    put2(gl, u.sideBentRoom, 'main', step.bentRoom, 'second', step.companionBentRoom)
     if (step.companionSeen > 0) {
       put4(gl, u.sideSecond,
         'centre.x', x + (step.companionX * ratio - x) * own.layerZoom,
@@ -2719,6 +2753,10 @@ export function createParticleRenderer (
     const spin = frame.orbitSpin
     put4(gl, u.starSpin, 'axis.x', spin[0], 'axis.y', spin[1], 'axis.z', spin[2], 'chi', spin[3])
     put4(gl, u.starSecond, 'axis.x', spin[4], 'axis.y', spin[5], 'axis.z', spin[6], 'chi', spin[7])
+    const beside = frame.orbitBeside
+    put4(gl, u.mainOff, 'to.x', beside[0] * ratio, 'to.y', beside[1] * ratio, 'to.z', beside[2] * ratio, 'reach', beside[3] * ratio)
+    put4(gl, u.secondOff, 'to.x', beside[4] * ratio, 'to.y', beside[5] * ratio, 'to.z', beside[6] * ratio, 'reach', beside[7] * ratio)
+    put4(gl, u.secondAt, 'to.x', beside[8] * ratio, 'to.y', beside[9] * ratio, 'to.z', beside[10] * ratio, '', 0)
     // Each point is seen in its own perspective, the hole off the line of sight by its place on the picture
     setUniform2f(gl, u.orbitFrom, (frame.orbitX - frame.vanishX) * ratio, (frame.orbitY - frame.vanishY) * ratio)
   }
@@ -3070,6 +3108,9 @@ export function createParticleRenderer (
       put4(gl, u.shift, 'unit', flow.hole * ratio / SHADOW_RADII, 'doppler', composite.discDoppler, 'tint', composite.discTint, 'climb', step.cameraClimb)
       const orbit = flow.orbit
       put4(gl, u.orbit, 'spin', orbit[0], 'last', orbit[1], 'peak', orbit[2], 'second', orbit[3])
+      const { carried, beside } = flow
+      put4(gl, u.carried, 'to.x', carried[0], 'to.y', carried[1], 'to.z', carried[2], 'slow', carried[3])
+      put4(gl, u.beside, 'to.x', beside[0] * ratio, 'to.y', beside[1] * ratio, 'to.z', beside[2] * ratio, 'size', beside[3] * ratio)
     }
     if (riding) {
       // Where its own places fall in the equator: a device pixel of the flow is a CSS pixel over the ratio;
@@ -3108,11 +3149,11 @@ export function createParticleRenderer (
     const shared = light > 0 ? step.focal / light : 0
     if (onMap) {
       const radius = composite.horizon / SHADOW_RADII
-      const turn = flow.turn
+      const turn = composite.discSeen
       put4(gl, u.delay, 'light', timed ? light / radius : 0, 'shared', shared, 'order', crossing, 'camera', composite.traceU > 0 ? 1 / composite.traceU : 0)
       put4(gl, u.mapX, 'to.x', turn[0], 'to.y', turn[1], 'to.z', turn[2], 'unit', SHADOW_RADII / mapUnit)
       put4(gl, u.mapY, 'to.x', turn[3], 'to.y', turn[4], 'to.z', turn[5], 'growth', composite.traceGrowth)
-      put3(gl, u.mapZ, 'to.x', turn[6], 'to.y', turn[7], 'to.z', turn[8])
+      put3(gl, u.mapZ, 'to.x', turn[9], 'to.y', turn[10], 'to.z', turn[11])
       const orbit = flow.orbit
       put4(gl, u.orbit, 'spin', orbit[0], 'last', orbit[1], 'peak', orbit[2], 'second', orbit[3])
     } else {
@@ -3339,11 +3380,11 @@ export function createParticleRenderer (
     own.echoMovingOn = 0
     if (settings.echo <= 0 || settings.echoPair <= 0) return
     placeSky(settings)
-    const mainX = settings.holeX - skyCamera[0]
-    const mainY = settings.holeY - skyCamera[1]
+    const mainX = settings.echoMainX - skyCamera[0]
+    const mainY = settings.echoMainY - skyCamera[1]
     const mainLength = Math.hypot(mainX, mainY, skyCamera[2])
-    const secondX = settings.companionX - skyCamera[0]
-    const secondY = settings.companionY - skyCamera[1]
+    const secondX = settings.echoSecondX - skyCamera[0]
+    const secondY = settings.echoSecondY - skyCamera[1]
     const secondLength = Math.hypot(secondX, secondY, skyCamera[2])
     echoPairFrame(echoFrame, mainX / mainLength, mainY / mainLength, skyCamera[2] / mainLength, settings.echoMainFar, settings.echoMainSize,
       secondX / secondLength, secondY / secondLength, skyCamera[2] / secondLength, settings.echoSecondFar, settings.echoSecondSize, settings.echoDepth)
@@ -3855,7 +3896,9 @@ export function createParticleRenderer (
     if (settings.discShare > 0) {
       put4(gl, u.discLook, 'tint', settings.discTint, 'heat', settings.discHeat, 'kelvin', settings.discKelvin, 'scale', settings.discHeatScale)
       put4(gl, u.discOrbit, 'last', settings.discLast, 'peak', settings.discPeak, 'spin', settings.discSpin, 'growth', settings.discGrowth)
-      const turn = settings.discTurn
+      const { discCarried: carried, discBeside: beside, discSeen: turn } = settings
+      put4(gl, u.discCarried, 'to.x', carried[0], 'to.y', carried[1], 'to.z', carried[2], 'slow', carried[3])
+      put4(gl, u.discBeside, 'to.x', beside[0], 'to.y', beside[1], 'to.z', beside[2], 'size', beside[3])
       setUniform3f(gl, u.discX, turn[0], turn[1], turn[2])
       setUniform3f(gl, u.discY, turn[3], turn[4], turn[5])
       setUniform3f(gl, u.discAxis, turn[6], turn[7], turn[8])
@@ -3992,7 +4035,9 @@ export function createParticleRenderer (
       'side', settings.companionRingSide,
       'feed', own.ringLit ? settings.companionRingFeed : 0,
       'base', settings.companionRingBase)
-    put3(gl, u.pairDepth, 'throughSecond', settings.pairLensMain, 'throughMain', settings.pairLensCompanion, 'nearer', settings.pairNearer)
+    put4(gl, u.pairDepth, 'behind', settings.pairBehind, 'nearer', settings.pairNearer, 'mainRoom', settings.mainBent[BENT.room], 'secondRoom', settings.secondBent[BENT.room])
+    sendBent(gl, u.mainBent, settings.mainBent)
+    sendBent(gl, u.secondBent, settings.secondBent)
     const turn = settings.fallU > 0 ? settings.fallTurn : settings.turn
     setUniform3f(gl, u.turnRight, turn[0], turn[1], turn[2])
     setUniform3f(gl, u.turnDown, turn[3], turn[4], turn[5])

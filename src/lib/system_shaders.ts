@@ -73,6 +73,10 @@ export const SYSTEM_BODY_ROWS = {
   bodyLens: ['mass', 'growth', 'shared', 'near'],
   // Each hole's outline as shadowToward reads it
   bodyShape: ['mainSpins', 'mainTurn', 'secondSpins', 'secondTurn'],
+  // How the other hole's rays show the space about each (besideMoved of behind_glsl.ts)
+  bodyMainBent: ['middle', 'level', 'slope', 'curve'],
+  bodySecondBent: ['middle', 'level', 'slope', 'curve'],
+  bodyBentRoom: ['main', 'second'],
   // The lattice: half planes round the ball and points along each; 1 while the second image is drawn
   bodyLattice: ['around', 'along', 'second'],
   // Its face: Light times Brightness, a seed, 1 for one that goes round another world, how wet it looks
@@ -198,20 +202,23 @@ ${MOTION_LIGHT_GLSL}${ORDER_GLSL}
     vec2 seen = at;
     if (bent) {
       vec2 moved = imageShift(at, place.z, hole, eye, spin, other, seed, true, stretch, way);
+      // Both holes carry each image: its own one's rays first, and beside that hole the other's see it where they show it
+      vec4 far = ofMain ? two : one;
       if (!other) {
-        // Both holes carry the primary image, each its own share
-        vec4 far = ofMain ? two : one;
         if (far.z > 0.0) {
           vec3 past;
           float bare;
           float none = 0.0;
-          moved += imageShift(at, place.z, far, eye, ofMain ? vec2(u_bodyShape_secondSpins, u_bodyShape_secondTurn) : vec2(u_bodyShape_mainSpins, u_bodyShape_mainTurn),
+          vec2 own = moved * ownSpace(fromHole(at, place.z, hole, eye).xyz, hole, far, eye);
+          moved += imageShift(at + own, imageAway(at, own, place.z, hole, eye), far, eye, ofMain ? vec2(u_bodyShape_secondSpins, u_bodyShape_secondTurn) : vec2(u_bodyShape_mainSpins, u_bodyShape_mainTurn),
             false, none, false, bare, past);
         }
         moved *= image;
         way = normalize(mix(straight, way, image));
       }
       seen += moved;
+      vec2 map;
+      if (other && far.z > 0.0) seen += besideMoved(seen, far, eye, ofMain ? u_bodyMainBent : u_bodySecondBent, ofMain ? u_bodyBentRoom_main : u_bodyBentRoom_second, map);
       // The two images meet on the ring: each reaches a hair past it
       if (pierced && out1 <= hair) {
         vec2 from = seen - hole.xy;

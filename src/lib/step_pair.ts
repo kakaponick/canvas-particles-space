@@ -33,14 +33,24 @@ import { PAIR_HOLDS_GLSL } from './step_space_pair'
 // moves or spins (LIGHT_PULL_GLSL)
 export const PAIR_HOLE_GLSL = `  // A hole of the pair "before" the frame's end, standing at "own" now: moved back by the centre's "drift" and by
   // "share" (its share of the mass, signed toward the line's end it stands at) of the line "apart"'s turn
-  // "turned"; its speed, its acceleration and that one's rate there, each the line's own rate of change at
-  // its share, rate (axis x), over the drift. A still pair stands exactly where it stands
-  vec3 pairHoleAt (vec3 own, vec3 drift, vec3 apart, vec4 turned, float share, float before, out vec3 speed, out vec3 fall, out vec3 jerk) {
-    vec3 line = turnAbout(apart, turned.xyz, -turned.w * before);
+  // "turned" and of its closing (gapClosing), the line e^(closing before) as long then; its speed, its acceleration and
+  // that one's rate there, each the line's own rate of change at its share, over the drift: rate (axis x) of a circle and,
+  // of a line that closes as Peters has it, its rate as its length to the -4 while Kepler's quickens as its length to the
+  // -3/2: -closing of the line in the speed, -closing / 2 of the way round and -3 closing^2 of the line in the acceleration,
+  // 3/2 closing of the circle's acceleration in that one's rate. A still pair stands exactly where it stands.
+  // A simplification, the operator's yes under the standing word of 09.12.2026, taken 27.12.2026. What it leaves out: how
+  // the two rates quicken within the frame, for which their means stand, and the ceiling light sets a closing (closingSpan
+  // of companion.ts) in its acceleration. Where it stops holding: near the merger, the holes' speed off by 1.5% and their
+  // acceleration by 3% at 3.2 r_s apart at Inspiral 1, by a tenth and 45% in the last frame before they meet, at Inspiral 30
+  // by 1.5% and 7% at 8 r_s, by 17% and more than the whole at 3.7.
+  // What nature's law would cost: the pair's clock read in each round of each body's step (clockHoles of pair_clock.ts)
+  vec3 pairHoleAt (vec3 own, vec3 drift, vec3 apart, vec4 turned, float closing, float share, float before, out vec3 speed, out vec3 fall, out vec3 jerk) {
+    vec3 line = turnAbout(apart, turned.xyz, -turned.w * before) * (closing == 0.0 ? 1.0 : exp(closing * before));
     vec3 round = cross(turned.xyz, line) * turned.w;
-    fall = share * cross(turned.xyz, round) * turned.w;
-    jerk = cross(turned.xyz, fall) * turned.w;
-    speed = drift + share * round;
+    vec3 circle = cross(turned.xyz, round) * turned.w;
+    speed = drift + share * (round - closing * line);
+    fall = share * (circle - closing * (0.5 * round + 3.0 * closing * line));
+    jerk = share * (cross(turned.xyz, circle) * turned.w + 1.5 * closing * circle);
     return own - drift * before + share * (line - apart);
   }`
 
@@ -193,14 +203,15 @@ export const PAIR_GLSL = `  // A pair where it stands at a moment, by the far ca
   };
 
   // The pair's motion over the frame: where the holes stand now, the drift of their centre, the line from the
-  // main hole to the second now, the axis that line turns about and its rate (pairTurned), each hole's share
-  // of the mass, and the holes' spins
+  // main hole to the second now, the axis that line turns about and its rate (pairTurned), the rate it closes at
+  // (gapClosing), each hole's share of the mass, and the holes' spins
   struct PairTurn {
     vec3 first;
     vec3 second;
     vec3 drift;
     vec3 apart;
     vec4 turned;
+    float closing;
     vec2 shares;
     vec3 firstSpin;
     vec3 secondSpin;
@@ -220,21 +231,34 @@ export const PAIR_GLSL = `  // A pair where it stands at a moment, by the far ca
     return vec4(sine > 0.0 ? normal / sine : vec3(0.0), frame > 0.0 ? angleOf(sine, dot(apart - moved, apart)) / frame : 0.0);
   }
 
+  // The rate the line between them closed at over "frame", a share of its length: ln of that length at the frame's start
+  // over the one now, by the frame. Of x, how much longer the line was squared, a small one goes by the series of ln(1 + x)
+  // / 2 = artanh(x / (2 + x)), which holds a float's digits of a gap that closes by a millionth a frame, where a logarithm
+  // of two nearly equal lengths keeps none, and gives a still pair exactly nothing
+  float gapClosing (vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, float frame) {
+    vec3 apart = second - first;
+    vec3 moved = (secondSpeed - firstSpeed) * frame;
+    float longer = dot(moved, moved - 2.0 * apart) / max(dot(apart, apart), 0.000001);
+    float y = longer / (2.0 + longer);
+    if (frame <= 0.0) return 0.0;
+    return (abs(longer) > 0.05 ? 0.5 * log(1.0 + longer) : y * (1.0 + y * y * (0.333333333 + y * y * 0.2))) / frame;
+  }
+
 ${PAIR_HOLE_GLSL}
 
-  // The centre drifts at what the holes' momenta give, and the two turn about it at the line's rate, a circle's motion,
+  // The centre drifts at what the holes' momenta give, and the two turn about it at the line's rate and close at its own,
   // so a circular pair is where it was at every moment of the frame. The spins, chi along each axis, stay as they are
   PairTurn pairTurn (vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstSpin, vec3 secondSpin, vec2 masses, float frame) {
     vec2 shares = masses / max(masses.x + masses.y, 0.000001);
-    return PairTurn(first, second, shares.x * firstSpeed + shares.y * secondSpeed, second - first, pairTurned(first, second, firstSpeed, secondSpeed, frame), shares,
-      firstSpin, secondSpin);
+    return PairTurn(first, second, shares.x * firstSpeed + shares.y * secondSpeed, second - first, pairTurned(first, second, firstSpeed, secondSpeed, frame),
+      gapClosing(first, second, firstSpeed, secondSpeed, frame), shares, firstSpin, secondSpin);
   }
 
   // The pair "before" the frame's end
   Pair pairAt (PairTurn turn, float before) {
     Pair pair;
-    pair.first = pairHoleAt(turn.first, turn.drift, turn.apart, turn.turned, -turn.shares.y, before, pair.firstSpeed, pair.firstFall, pair.firstJerk);
-    pair.second = pairHoleAt(turn.second, turn.drift, turn.apart, turn.turned, turn.shares.x, before, pair.secondSpeed, pair.secondFall, pair.secondJerk);
+    pair.first = pairHoleAt(turn.first, turn.drift, turn.apart, turn.turned, turn.closing, -turn.shares.y, before, pair.firstSpeed, pair.firstFall, pair.firstJerk);
+    pair.second = pairHoleAt(turn.second, turn.drift, turn.apart, turn.turned, turn.closing, turn.shares.x, before, pair.secondSpeed, pair.secondFall, pair.secondJerk);
     pair.firstSpin = turn.firstSpin;
     pair.secondSpin = turn.secondSpin;
     return pair;

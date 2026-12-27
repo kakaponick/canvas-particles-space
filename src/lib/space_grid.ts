@@ -773,6 +773,13 @@ export interface SheetFlown {
   companionRadius: number
 }
 
+// How wholly the picture is a diagram, the sheet's or the lattice's, of where the holes stand as they pull (layHolesSeen of
+// camera_pose.ts): by the brightest thing drawn on it, whole from a tenth of its brightness
+export const sheetDrawn = (state: SimulationSettings) => Math.min(10 * Math.max(
+  state.gridSheet, state.gridLattice, state.gridRide, state.gridFrontPhotons, state.gridBeams, state.lightPath, state.lightPathStraight,
+  state.spinAxisLine, state.dragRings, 0
+), 1)
+
 // Lays the sheet before the particles are stepped and tells the step the share of the field that rides it; `nearDepth`
 // is the nearest the camera anything of a hole is drawn. Allocates nothing
 export function laySheetBeforeStep (

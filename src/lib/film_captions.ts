@@ -6,8 +6,8 @@ import type { CompositeSettings } from './particle_renderer'
 import { shadowScaleAt } from './kerr_shadow'
 import { MIN_CONTRAST, PLATE_CONTRAST, captionAlpha, captionValue, type FilmCaption, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint } from './film'
 
-export type CaptionFrame = Pick<CompositeSettings, 'letterbox' | 'cameraZoom' | 'holeX' | 'holeY' | 'horizon' | 'einstein' |
-  'companionRadius' | 'companionX' | 'companionY' | 'shakeX' | 'shakeY' | 'zoomX' | 'zoomY' | 'shadowShape' | 'spinAxis'>
+export type CaptionFrame = Pick<CompositeSettings, 'letterbox' | 'cameraZoom' | 'holeShownX' | 'holeShownY' | 'horizon' | 'einstein' |
+  'companionRadius' | 'companionShownX' | 'companionShownY' | 'shakeX' | 'shakeY' | 'zoomX' | 'zoomY' | 'shadowShape' | 'spinAxis'>
 import { captionLetters, writeNumber, type CaptionRun } from './caption_text'
 import { sheetAroundPoint, sheetPoint, sheetSpacePoint, type GridSettings } from './space_grid'
 import { MARK_POINTS, MARK_ROW_LIGHT, MARK_ROW_STRAIGHT, lightPoint, markPoint, type SheetMarks } from './sheet_marks'
@@ -245,8 +245,8 @@ function captionFont (caption: FilmCaption, size: number) {
 // Where the composite pass put a black hole, and its radius there, video pixels
 export function holeOnFrame (composite: CaptionFrame, pixel: number, second: boolean) {
   const zoom = composite.cameraZoom
-  const sceneX = second ? composite.companionX : composite.holeX
-  const sceneY = second ? composite.companionY : composite.holeY
+  const sceneX = second ? composite.companionShownX : composite.holeShownX
+  const sceneY = second ? composite.companionShownY : composite.holeShownY
   return {
     x: (composite.zoomX + (sceneX - composite.shakeX - composite.zoomX) * zoom) * pixel,
     y: (composite.zoomY + (sceneY - composite.shakeY - composite.zoomY) * zoom) * pixel,

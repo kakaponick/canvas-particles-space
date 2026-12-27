@@ -120,16 +120,18 @@ export function mirrorRows (m) {
   const PAIR_SPEEDS = [[0, 0, 0], [5, 0, 0], [-12, 4, 6], [30, -10, 0]]
   const PAIR_INPUTS = [6, 20].flatMap(apart => [1, 0.5].flatMap(s2 => [[0, 0, 0], [2, 0, 1.5], [5, 1.5, 0]].flatMap(([w, dx, before]) =>
     [...PAIR_PLACES, [apart + 1.5, 0.3, -0.2], [apart / 2, 9, -7]].flatMap(([x, y, z]) => PAIR_SPEEDS.map(([vx, vy, vz]) =>
-      ({ x, y, z, vx, vy, vz, apart, s1: 2, s2, f1: 2.1, f2: 1.05 * s2, light: 20, w, dx, before }))))))
+      ({ x, y, z, vx, vy, vz, apart, s1: 2, s2, f1: 2.1, f2: 1.05 * s2, light: 20, w, dx, shut: 0, before }))))))
   // Beside a second hole at 0.185 and 0.254 of light's speed, along its motion just outside its floor, where
   // -g_00 falls below 0 as round a boosted hole and the clock is the root that runs on (pairTime), each way: the
   // clock's row reads them. The pull there is the difference of terms a lapse near 0 divides (up to 2e6 where it is
   // tens elsewhere), which the two texts' sums for L, equal and in another order, leave 5e-6 apart in doubles
   const PAIR_FAST = [6, 20].flatMap(apart => [1.06, 1.08].flatMap(r => [[0, 5, 0], [0, 30, 0], [0, -5, 0], [3, 12, -2]].map(([vx, vy, vz]) =>
-    ({ x: apart, y: r, z: 0, vx, vy, vz, apart, s1: 2, s2: 1, f1: 2.1, f2: 1.05, light: 20, w: 8, dx: 0, before: 0 }))))
+    ({ x: apart, y: r, z: 0, vx, vy, vz, apart, s1: 2, s2: 1, f1: 2.1, f2: 1.05, light: 20, w: 8, dx: 0, shut: 0, before: 0 }))))
   // The pair as pairAt places it: the holes' chords over a frame of 1, the main hole at the origin and the second
-  // at apart along x, each moving across the line by its share of w, and both along it by dx
-  const pairHolesOf = ({ apart, s1, s2, w, dx, before }) => m.pair_metric.pairAt([0, 0, 0], [apart, 0, 0], [dx, -w * s2 / (s1 + s2), 0], [dx, w * s1 / (s1 + s2), 0], [s1, s2], 1, before)
+  // at apart along x, each moving across the line by its share of w and toward the other by its share of shut, and both
+  // along it by dx
+  const pairHolesOf = ({ apart, s1, s2, w, dx, shut = 0, before }) => m.pair_metric.pairAt([0, 0, 0], [apart, 0, 0],
+    [dx + shut * s2 / (s1 + s2), -w * s2 / (s1 + s2), 0], [dx - shut * s1 / (s1 + s2), w * s1 / (s1 + s2), 0], [s1, s2], 1, before)
   const pairOf = input => {
     const { x, y, z, vx, vy, vz, s1, s2, f1, f2, light, chi1 = 0, chi2 = 0 } = input
     const out = [0, 0, 0, 0]
@@ -160,10 +162,11 @@ export function mirrorRows (m) {
     return [...pull, ...field.subarray(PAIR_FIELD_CARRY, PAIR_FIELD_CARRY + 3), field[PAIR_FIELD_LAPSE], ...field.subarray(PAIR_FIELD_TURN, PAIR_FIELD_TURN + 3), pairOwnTime(field, light, kept, 0)]
   }
   // The same pair in GLSL, for a row's run
-  const PAIR_RUN = 'vec4 turned = pairTurned(vec3(0.0), vec3(apart, 0.0, 0.0), vec3(dx, -w * s2 / (s1 + s2), 0.0), vec3(dx, w * s1 / (s1 + s2), 0.0), 1.0); ' +
+  const PAIR_RUN = 'vec3 m1 = vec3(dx + shut * s2 / (s1 + s2), -w * s2 / (s1 + s2), 0.0); vec3 m2 = vec3(dx - shut * s1 / (s1 + s2), w * s1 / (s1 + s2), 0.0); ' +
+    'vec4 turned = pairTurned(vec3(0.0), vec3(apart, 0.0, 0.0), m1, m2, 1.0); float closing = gapClosing(vec3(0.0), vec3(apart, 0.0, 0.0), m1, m2, 1.0); ' +
     'vec3 v1; vec3 w1; vec3 j1; vec3 v2; vec3 w2; vec3 j2; ' +
-    'vec3 p1 = pairHoleAt(vec3(0.0), vec3(dx, 0.0, 0.0), vec3(apart, 0.0, 0.0), turned, -s2 / (s1 + s2), before, v1, w1, j1); ' +
-    'vec3 p2 = pairHoleAt(vec3(apart, 0.0, 0.0), vec3(dx, 0.0, 0.0), vec3(apart, 0.0, 0.0), turned, s1 / (s1 + s2), before, v2, w2, j2);'
+    'vec3 p1 = pairHoleAt(vec3(0.0), vec3(dx, 0.0, 0.0), vec3(apart, 0.0, 0.0), turned, closing, -s2 / (s1 + s2), before, v1, w1, j1); ' +
+    'vec3 p2 = pairHoleAt(vec3(apart, 0.0, 0.0), vec3(dx, 0.0, 0.0), vec3(apart, 0.0, 0.0), turned, closing, s1 / (s1 + s2), before, v2, w2, j2);'
 
   // The star systems the row systemPush reads, each some frames in: round a lone hole, one that spins, a pair that turns,
   // a lone hole at other knobs with the system's time half as fast, and with no hole; a body within, one of half the hole's
@@ -453,8 +456,8 @@ export function mirrorRows (m) {
   // `rate`, each hole with its speed, its acceleration and that one's rate; the light at (x, y, z) going (vx, vy, vz)
   const LIGHT_HOLES = 'vec3 first = vec3(-gap * size / (1.0 + size), 0.0, 0.0); vec3 second = vec3(gap / (1.0 + size), 0.0, 0.0); vec4 turned = vec4(ax, ay, az, rate); ' +
     'vec3 v1; vec3 w1; vec3 j1; vec3 v2; vec3 w2; vec3 j2; ' +
-    'vec3 p1 = pairHoleAt(first, vec3(0.0), second - first, turned, -size / (1.0 + size), -before, v1, w1, j1); ' +
-    'vec3 p2 = pairHoleAt(second, vec3(0.0), second - first, turned, 1.0 / (1.0 + size), -before, v2, w2, j2); ' +
+    'vec3 p1 = pairHoleAt(first, vec3(0.0), second - first, turned, 0.0, -size / (1.0 + size), -before, v1, w1, j1); ' +
+    'vec3 p2 = pairHoleAt(second, vec3(0.0), second - first, turned, 0.0, 1.0 / (1.0 + size), -before, v2, w2, j2); ' +
     'vec4 sizes = vec4(1.0, size, floor1, floor2); vec3 at = vec3(x, y, z); vec3 go = vec3(vx, vy, vz);'
   const movingPairOf = input => {
     const pair = new Float64Array(LIGHT_PAIR.length)
@@ -2298,8 +2301,31 @@ export function mirrorRows (m) {
       tolerance: 0.00001
     },
     {
+      name: 'gapClosing',
+      law: 'the rate the line between a pair\'s holes closed at over a frame, a share of its length: ln of its length at the frame\'s start over the one now, over the frame\'s time',
+      sides: [
+        glsl('step', 'gapClosing', {
+          run: 'float closing = gapClosing(vec3(ax, ay, az), vec3(bx, by, bz), vec3(0.0), vec3(ux, uy, uz), frame);',
+          gives: ['closing * frame / shut']
+        }),
+        ts('pair_metric.ts', 'gapClosing', ({ ax, ay, az, bx, by, bz, ux, uy, uz, frame, shut }) =>
+          [m.pair_metric.gapClosing([ax, ay, az], [bx, by, bz], [0, 0, 0], [ux, uy, uz], frame) * frame / shut])
+      ],
+      // The main hole at the origin and off it, the line of no axis, turned by 0.1 of a radian over the frame and closing by a
+      // ten-thousandth of its length, a hundredth and a fifth, and opening by a tenth (a knob's glide); what it closed by is
+      // ln of the two lengths. A slower closing beside such a turn is lost to a float among the turn's own digits
+      inputs: [[[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[310, -120, 45], [0.6, 0.64, 0.48], [-0.8, 0.48, 0.36]]].flatMap(([first, line, across]) =>
+        each({ gap: [6, 300], shut: [1e-4, 0.01, 0.2, -0.1], angle: [0, 0.1], frame: [0.25, 1, 3] }).map(({ gap, shut, angle, frame }) => {
+          const [bx, by, bz] = line.map((part, i) => first[i] + gap * part)
+          const [ux, uy, uz] = line.map((part, i) => gap * (part - Math.exp(shut) * (part * Math.cos(angle) - across[i] * Math.sin(angle))) / frame)
+          return { ax: first[0], ay: first[1], az: first[2], bx, by, bz, ux, uy, uz, frame, shut }
+        })),
+      // A share of the closing itself: a float's 1e-7 of the line's length is a thousandth of a ten-thousandth of it
+      tolerance: 0.003
+    },
+    {
       name: 'pairHoleAt',
-      law: 'where each hole of a pair stands a while before the frame\'s end, and its speed, acceleration and the acceleration\'s rate there: the centre drifting at what the holes\' momenta give, the line between them turned back about its axis at the rate it turned over the frame',
+      law: 'where each hole of a pair stands a while before the frame\'s end, and its speed, acceleration and the acceleration\'s rate there: the centre drifting at what the holes\' momenta give, the line between them turned back about its axis at the rate it turned over the frame and longer by the rate it closed at',
       sides: [
         glsl('step', 'pairHoleAt', { run: PAIR_RUN, gives: ['p1.x', 'p1.y', 'p1.z', 'v1.x', 'v1.y', 'w1.x', 'w1.y', 'j1.x', 'j1.y', 'p2.x', 'p2.y', 'v2.x', 'v2.y', 'w2.x', 'w2.y', 'j2.x', 'j2.y'] }),
         ts('pair_metric.ts', 'pairAt', input => {
@@ -2307,8 +2333,9 @@ export function mirrorRows (m) {
           return [...first, speeds[0][0], speeds[0][1], falls[0][0], falls[0][1], jerks[0][0], jerks[0][1], second[0], second[1], speeds[1][0], speeds[1][1], falls[1][0], falls[1][1], jerks[1][0], jerks[1][1]]
         })
       ],
-      // Each pair once, read where it stands and a frame and a half before
-      inputs: PAIR_INPUTS.filter(input => input.x === 3 && input.vx === 0),
+      // Each pair once, read where it stands and a frame and a half before; and each closing, by a tenth of its gap a frame
+      // and by a millionth
+      inputs: PAIR_INPUTS.filter(input => input.x === 3 && input.vx === 0).flatMap(input => [input, { ...input, shut: 0.1 * input.apart }, { ...input, shut: 1e-6 * input.apart }]),
       // Places of up to 20, speeds of up to 5: a card's sine and cosine of the turn back, good to some 1e-7
       tolerance: 0.00001
     },

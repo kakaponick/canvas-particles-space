@@ -41,3 +41,9 @@ command is called stands in `node scripts/pod.mjs --help`.
 - **Variants of one shader are one job**, a script that edits, builds and draws them in turn, with `SPACE_DIST=dist` set
   inside it: 40 seconds each for a still in 4K, their crops pasted into one picture. A call for each lays out the tree
   and starts a browser anew.
+- **A build of another tree goes to the pod's `/tmp`**, its `node_modules` a link to yours: `git archive "$SPACE_BASE" | tar x -C
+  /tmp/base` lays out the tree the branch left. What a job writes in `scratch/` comes back whole, a `dist` of some 700 files.
+- **The whole `pnpm test` takes 12 minutes** on 14 processors with nothing kept, two laws that wait 7 to 8 of them: it goes
+  first, the rest beside it.
+- **A pod left idle for five minutes may be gone for good**: `up <pod> --again` found no card in its quarter of an hour, and
+  the commands that waited for it ended with `no pod <name>`, nothing run. Short checks go to `SPACE_POD=shared` meanwhile.

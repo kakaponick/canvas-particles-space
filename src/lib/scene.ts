@@ -10,8 +10,9 @@ import {
 } from './particle_simulation'
 import { layNewbornPast } from './orbit_age'
 import {
-  NEAR_DEPTH, POSE_SLOTS, pivotOf, meridianLongitude, layCamera, layHolesSeen, layZoom, type Zoomed, cutZoomOf, holeOnScreen,
-  holeHeadingFor, secondPlaceFor, type HoleOnScreen
+  NEAR_DEPTH, POSE_SLOTS, pivotOf, meridianLongitude, layCamera, layHolesSeen, spinsAtHoles, createCarried,
+  type HoleCarried, type HoleStood, type SpinsAtHoles, layZoom, type Zoomed, cutZoomOf, holeOnScreen,
+  holeHeadingFor, type HoleOnScreen
 } from './camera_pose'
 import { rayImageTable } from './ray_image'
 import { lightTimeTable } from './light_time'
@@ -40,7 +41,7 @@ import type { SimulationSettings } from './simulation_presets'
 import { locateHole, stepSpring, type Spring2D, aimHole, standHole } from './black_hole_motion'
 import type { TitleSprite } from './title_sprite'
 import { clearRingEnergy, createRingEnergy, stepRingEnergy, ringKeep, RING_REACH, layRing } from './ring_energy'
-import { laySheetBeforeStep, type SheetLaid, layGridSky, waveRidden } from './space_grid'
+import { laySheetBeforeStep, sheetDrawn, type SheetLaid, layGridSky, waveRidden } from './space_grid'
 import { createPhotonSettings } from './photon_program'
 import { createPhotonTrace, laySheetFlash } from './photons'
 import { createBeamSettings, layBeams } from './beams'
@@ -56,6 +57,7 @@ import { clearOrbiters, copyOrbitTuning, createOrbitTuning, createOrbiters, crea
 import { STAR_TABLE } from './tidal_debris'
 import { carryNone, createPair, tiltPlane, KICK_NONE, layPairTime, stepTwoHoles, type TwoHoles, layKick, seeSpins, stepHoleMotion } from './companion'
 import { PAIR_CLOCK } from './pair_clock'
+import { BENT, createBeside, layPairBends, pairStood, secondCarriedTo } from './pair_sight'
 import { clearStarSystem, createStarDraw, createStarSystem, createSystemHoles, moveStarSystem, type StarSystem } from './system_motion'
 import { createSystemFrame, layStarSystem } from './system_light'
 import { FAR_CAMERA, createRingRatio, einsteinRadius, layLensFronts, layLensSeen, layHorizonGrids, layLensTrace, layStretch } from './lens_trace'
@@ -180,7 +182,7 @@ export interface Scene {
   headHoleFor: (x: number, y: number, out: { x: number, y: number }) => void
   // The Distance, main hole radii, and the Orbit Phase, degrees, that put the second hole at (`x`, `y`) on the
   // screen, CSS pixels, and the gap that leaves between the two, into `out`, through the camera and the pair of
-  // the last frame (secondPlaceFor of camera_pose.ts): a hand carrying it keeps it under the pointer in the
+  // the last frame (secondCarriedTo of pair_sight.ts): a hand carrying it keeps it under the pointer in the
   // pair's own plane. False while there is no such place: no second hole apart from the main one, or the plane
   // edge on to the pointer
   placeSecondFor: (x: number, y: number, out: { distance: number, phase: number, gap: number }) => boolean
@@ -531,7 +533,10 @@ function createSceneParts (seed: number, input: SceneInput) {
   const pairPlane = new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1])
   // Where the two black holes stood when the field was last stepped, in scene units, so matter born round a
   // hole moves with it, and how many holes it had (a cut where that changes, E57)
-  const holeMotion = { stepped: false, holes: 0, x: 0, y: 0, z: 0, companionX: 0, companionY: 0, companionZ: 0 }
+  const holeMotion = {
+    stepped: false, holes: 0, x: 0, y: 0, z: 0, companionX: 0, companionY: 0, companionZ: 0, seenX: NaN, seenY: NaN, seenAway: 0, companionSeenX: NaN,
+    companionSeenY: NaN, companionSeenAway: 0
+  }
   // The pair's row where the camera stands (pair_metric.ts), the camera's place and the metric there, for the
   // camera's climb round two holes (F34)
   const climbPair = new Float64Array(PAIR_ROW)
@@ -556,6 +561,12 @@ function createSceneParts (seed: number, input: SceneInput) {
   const sceneClock = new Float64Array(PAIR_CLOCK.length)
   // A point of the scene as the camera sees it: CSS pixels and its distance in front of the camera
   const seen = { x: 0, y: 0, depth: 1 }
+
+  // Where each hole of the pair stood some seconds before the frame, and each hole as the other's rays show it, its
+  // shadow's outline with it (pair_sight.ts)
+  const holesStood: HoleStood = (back, second, out) => pairStood(pair, pairPlane, back, second, out)
+  const mainBeside = createBeside(shadowShape)
+  const secondBeside = createBeside(companionShape)
 
   const background: [number, number, number] = [0, 0, 0]
   // The frame at rest: what advance works out, before its first frame, and none of the settings it copies
@@ -596,6 +607,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     orbitTurn: new Float32Array(9),
     orbitFocal: 0,
     orbitSpin: new Float32Array(8),
+    orbitBeside: new Float32Array(11),
     orbitDepth: 1,
     doppler: 0,
     tintAhead: createSceneColor(),
@@ -637,7 +649,11 @@ function createSceneParts (seed: number, input: SceneInput) {
       discHeat: 0,
       discHeatScale: 1,
       discReach: 1,
+      holeTurn: new Float64Array(9),
       discTurn: new Float32Array(9),
+      discSeen: new Float32Array(12),
+      discCarried: new Float32Array(4),
+      discBeside: new Float32Array(4),
       discLast: LAST_ORBIT,
       discPeak: discHeatPeak(LAST_ORBIT),
       discSpin: 0,
@@ -747,9 +763,14 @@ function createSceneParts (seed: number, input: SceneInput) {
       gravityWaveSpeed: 1,
       pairFront: -1,
       pairFrontSoft: 1,
-      pairLensMain: 0,
-      pairLensCompanion: 0,
+      mainBent: new Float64Array(BENT.length),
+      secondBent: new Float64Array(BENT.length),
+      pairBehind: 0,
       pairNearer: 0,
+      holeShownX: 0,
+      holeShownY: 0,
+      companionShownX: 0,
+      companionShownY: 0,
       companionSpin: 0,
       companionSpinAxis: 0,
       companionSpinTilt: 0,
@@ -802,6 +823,10 @@ function createSceneParts (seed: number, input: SceneInput) {
       echoTurn: 0,
       echoDeep: 0,
       echoPair: 0,
+      echoMainX: 0,
+      echoMainY: 0,
+      echoSecondX: 0,
+      echoSecondY: 0,
       echoMainFar: 1,
       echoMainSize: 1,
       echoSecondFar: 1,
@@ -996,6 +1021,9 @@ function createSceneParts (seed: number, input: SceneInput) {
       centreScale: 0,
       holeAway: 0,
       companionAway: 0,
+      cut: false,
+      mainCarried: createCarried(),
+      secondCarried: createCarried(),
       holeSeen: false,
       slantX: 0,
       slantY: 0,
@@ -1010,6 +1038,24 @@ function createSceneParts (seed: number, input: SceneInput) {
       companionU: 0,
       companionShadowPx: 0,
       companionRingPx: 0
+    },
+    axes: {
+      holeTurn: frame.composite.holeTurn,
+      roll: 0,
+      spin: 0,
+      companionSpin: 0,
+      spinTilt: 0,
+      spinAxis: 0,
+      companionSpinTilt: 0,
+      companionSpinAxis: 0,
+      axisRight: 0,
+      axisUp: 0,
+      axisToward: 1,
+      horizonAxis: 0,
+      cameraLongitude: 0,
+      secondGridTilt: 0,
+      secondGridAxis: 0,
+      secondGridLongitude: 0
     },
     fronts: {
       ringPower: 0
@@ -1039,7 +1085,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     echoLined, streams, ringEnergy, nebulaTurn, field, orbiters, orbitTuning, starIndexTable, starBodies, system, systemHoles, systemTuning,
     starDraw, pair, shadowShape, einsteinRatioAt, companionShape, companionRatioAt, starLean, spawn, settings, world, view, pose,
     equator, pairPlane, holeMotion, climbPair, climbPlace, climbMetric, flowLeaned, flowBase, lonePlane,
-    spins, turned, discAxis, flowAxis, flowOrbits, sceneClock, seen, background, frameRest, frame, sheetAsked, made
+    spins, turned, discAxis, flowAxis, flowOrbits, sceneClock, holesStood, mainBeside, secondBeside, seen, background, frameRest, frame, sheetAsked, made
   }
 }
 
@@ -1126,6 +1172,9 @@ interface Sights {
   centreScale: number
   holeAway: number
   companionAway: number
+  cut: boolean
+  mainCarried: HoleCarried
+  secondCarried: HoleCarried
   holeSeen: boolean
   slantX: number
   slantY: number
@@ -1140,6 +1189,11 @@ interface Sights {
   companionU: number
   companionShadowPx: number
   companionRingPx: number
+}
+interface Axes extends SpinsAtHoles {
+  roll: number
+  spin: number
+  companionSpin: number
 }
 interface Fronts {
   ringPower: number
@@ -1160,6 +1214,7 @@ interface StageRecords {
   pulls: Pulls
   swirls: Swirls
   sights: Sights
+  axes: Axes
   fronts: Fronts
   laidSheet: LaidSheet
   zoomed: Zoomed
@@ -1548,8 +1603,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       holeOnScreen(holeDrawn, frame.composite)
       holeHeadingFor(out, x, y, hole, holeDrawn, settings, pose, parts.made.clocks.state?.fieldAtHole ?? 0, pointerSeen)
     },
-    placeSecondFor: (x, y, out) => pair.since < 0 && frame.composite.companionRadius > 0 &&
-      secondPlaceFor(out, x, y, frame.composite, settings, pose, pairPlane, parts.made.twoHoles, parts.made.flown.pairUnit, pair),
+    placeSecondFor: (x, y, out) => {
+      const { state } = parts.made.clocks
+      return state !== null && pair.since < 0 && frame.composite.companionRadius > 0 && secondCarriedTo(
+        out, x, y, frame.composite, settings, pose, pairPlane, parts.made.twoHoles, parts.made.flown.pairUnit, pair, parts.mainBeside,
+        parts.secondBeside, parts.world.light, 1 - sheetDrawn(state), state.lensingEnabled ? state.lensingFormed : 0
+      )
+    },
     ready: (wait = false) => {
       // Asked by a film's render or a lab, not by advance(), which makes the renderer the same way on the page
       if (wait && !whole) {
@@ -1819,14 +1879,24 @@ function seeHoles (
   const { frameScale, state } = clocks
   const { sinceMerger } = ringings
   const { horizon, massShare, companionRadius } = flown
-  const { pivot, spin, spinTilt, companionSpin, companionSpinTilt } = camera
+  const { pivot, spin, companionSpin } = camera
   const { lighter, lensGrowth, skyOnly } = pulls
   const record = p.made.sights
   const composite = frame.composite
   record.composite = composite
   record.seenTurn = composite.turn
   // Where each hole and their centre stand and are seen, and the camera's pose the step and the frame take
-  layHolesSeen(record, settings, frame, pose, hole, view, seen, state, twoHoles, flown, camera)
+  // (while the sheet is drawn, over its wells: a diagram of where the holes stand)
+  layHolesSeen(record, settings, frame, pose, hole, view, seen, state, twoHoles, flown, camera, p.holesStood, p.world.light, 1 - sheetDrawn(state))
+  // The holes' spins as the line to each sees them
+  const axes = p.made.axes
+  axes.roll = camera.roll
+  axes.spin = spin
+  axes.companionSpin = companionSpin
+  spinsAtHoles(
+    axes, camera, pose, record.holeX - settings.vanishX, record.holeY - settings.vanishY, settings.companionX - settings.vanishX,
+    settings.companionY - settings.vanishY, settings.focal, record.mainCarried.turned, record.secondCarried.turned
+  )
   // Where the lens's camera stands from each hole, and the shadow and the Einstein ring it sees from there
   layLensSeen(record, settings, own, composite, record, einsteinRatioAt, companionRatioAt, horizon, companionRadius, lighter, lensGrowth, skyOnly)
   // A planet lighter than the hole bends light as its own mass does: the camera stands as many times farther
@@ -1834,10 +1904,10 @@ function seeHoles (
   // the root of the share from far away, as a point mass's is. With no mass there is no lens
   record.lensU = massCamera(record.seenU, massShare)
   record.bodyRatio = massEinstein(record.einsteinRatio, massShare, record.cameraU)
-  updateShadowShape(shadowShape, spin, spinTilt, record.cameraU)
-  updateShadowShape(companionShape, companionSpin, companionSpinTilt, record.companionU)
+  updateShadowShape(shadowShape, spin, axes.spinTilt, record.cameraU)
+  updateShadowShape(companionShape, companionSpin, axes.companionSpinTilt, record.companionU)
   layFieldOrbit(settings, state)
-  stepHoleMotion(settings, holeMotion, pivot, frameScale, companionRadius, sinceMerger)
+  stepHoleMotion(settings, holeMotion, pivot, frameScale, companionRadius, sinceMerger, record)
   // The bodies of a star system for the step, which counts matter beside the holes' centre (step_system.ts)
   layStepSystem(settings, p.system, p.systemTuning, pivot, frameScale, flown.pairUnit, twoHoles, state.systemSpeed, state.gravityReach)
   return record as Made<Sights, 'sights'>
@@ -1856,12 +1926,19 @@ function layFronts (
   const { state } = clocks
   const { ownTilt, ownAxis } = twoHoles
   const { horizon, massShare, companionRadius } = flown
-  const { pivot, sceneRight, sceneUp, sceneToward, spin, spinAxis, companionSpin, companionSpinAxis } = camera
+  const { pivot, sceneRight, sceneUp, sceneToward, spin, companionSpin } = camera
   const { composite, seenTurn } = sights
+  const { axes } = p.made
   // The camera's own climb out of the holes' wells (pair_metric.ts)
   layCameraClimb(settings, pose, pivot, climbPair, climbPlace, climbMetric)
-  // What stands in front of the holes, and the nearer one's lens over the farther's light (lens_trace.ts)
-  layLensFronts(settings, composite, state, sights, horizon, companionRadius, massShare, pivot, spin, spinAxis, companionSpin, companionSpinAxis)
+  // What stands in front of the holes (lens_trace.ts), and how each hole's rays show the other (pair_sight.ts)
+  layLensFronts(settings, composite, state, sights, horizon, companionRadius, massShare, pivot, spin, axes.spinAxis, companionSpin, axes.companionSpinAxis)
+  p.mainBeside.turn = axes.spinAxis
+  p.secondBeside.turn = axes.companionSpinAxis
+  layPairBends(
+    composite, settings, p.mainBeside, p.secondBeside, sights.holeSeen ? sights.holeAway : 0, sights.companionHere ? sights.companionAway : 0,
+    horizon, companionRadius, massShare, pivot, state.lensingEnabled ? state.lensingFormed : 0
+  )
   // The plane the ringing oval lies in: the pair's while there is one. A hole alone has no orbit, and its
   // ringing keeps the plane across the line of flight, the one a blast at the hole is seen in
   const inPlane = pair.companion > 0
@@ -1897,6 +1974,21 @@ function laySheetAndPast (
   return record as Made<LaidSheet, 'laidSheet'>
 }
 
+// A pair's holes for the stars beside them (orbitBeside of particle_renderer.ts), `main` and `second` as their light left
+// them, `mainSize` and `secondSize` their sizes by mass, 0 for no second
+function layStarsBeside (out: Float32Array, main: HoleCarried, second: HoleCarried, mainSize: number, secondSize: number) {
+  let gapSq = 0
+  for (let i = 0; i < 3; i++) {
+    out[i] = main.off[i]
+    out[4 + i] = second.off[i]
+    out[8 + i] = second.stands[i] - second.off[i] - main.stands[i] + main.off[i]
+    gapSq += out[8 + i] * out[8 + i]
+  }
+  const reach = mainSize > 0 && secondSize > 0 ? Math.sqrt(gapSq) / (mainSize + secondSize) : 0
+  out[3] = reach * mainSize
+  out[7] = reach * secondSize
+}
+
 // The orbiting stars and a torn star's debris
 function stepStars (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'moved'>,
@@ -1910,7 +2002,7 @@ function stepStars (
   const {
     mainSceneX, mainSceneY, mainSceneZ, companionSceneX, companionSceneY, companionSceneZ, shadowRadius
   } = twoHoles
-  const { speed, holeGrowth, massShare } = flown
+  const { speed, holeGrowth, massShare, horizon, companionRadius } = flown
   const { lighter, mainTaken, secondTaken, starPush } = pulls
   const { ringFed } = swirls
   const { seenTurn, holeX, holeY } = sights
@@ -1945,6 +2037,7 @@ function stepStars (
       mainSceneX, mainSceneY, mainSceneZ, companionSceneX, companionSceneY, companionSceneZ, shadowRadius, mainTaken, secondTaken, holeGrowth,
       massShare, lighter, starPush, holeX, holeY, system.count > 0 ? starDraw : null
     )
+    layStarsBeside(frame.orbitBeside, sights.mainCarried, sights.secondCarried, horizon * massShare, companionRadius)
     if (ringFed) stepRingEnergy(ringEnergy, dt, state.ringAfterglow, reducedMotion ? 0 : state.ringFlowSpeed)
   }
 }
@@ -1970,7 +2063,7 @@ function stepFlows (
     frame, settings, state, hole, ringEnergy, orbitTuning, equator, pairPlane, flowLeaned, flowBase, flowAxis, flowOrbits, shortSide, dt,
     shadowRadius, horizon, massShare, kickedX, kickedY, kickedZ, companionRadius, placeRadius, pivot, spin, spinTilt, spinAxis, companionSpin,
     companionSpinTilt, companionSpinAxis, lighter, aloneGrowth, ringFed, seenTurn, holeX, holeY, holeScale, companionScale, centreX, centreY,
-    centreScale
+    centreScale, sights.mainCarried, sights.secondCarried
   )
 }
 
@@ -2015,22 +2108,27 @@ function layLens (
   pulls: Made<Pulls, 'pulls'>, swirls: Made<Swirls, 'swirls'>, sights: Made<Sights, 'sights'>,
   fronts: Made<Fronts, 'fronts'>, zoomed: Made<Zoomed, 'zoomed'>
 ): void {
-  const { own, ringEnergy, pair, shadowShape, settings, world, pose, discAxis, frame } = p
+  const { own, ringEnergy, pair, shadowShape, settings, world, discAxis, frame } = p
   const { animationTime, dt, pixelRatio, state, reducedMotion } = clocks
   const { horizon, planetAt, starAt, massShare, companionRadius, placeRadius } = flown
-  const { spin, spinTilt, spinAxis } = camera
+  const { spin } = camera
   const { lighter, lensHorizon } = pulls
   const { ringFed } = swirls
   const { composite } = sights
   const { ringPower } = fronts
   const { cameraZoom } = zoomed
   const lensShare = layLensTrace(composite, state, settings, sights, animationTime, horizon, lighter, lensHorizon)
-  layTracedDisc(composite, frame.flows, state, settings, massShare, placeRadius, spin, spinTilt, spinAxis, discAxis, heatScratch)
-  layStretch(composite, state, settings, sights, shadowShape, horizon, starAt, planetAt, spin, spinTilt, spinAxis)
+  layTracedDisc(
+    composite, frame.flows, state, settings, massShare, placeRadius, spin, p.made.axes.spinTilt, p.made.axes.spinAxis, discAxis, heatScratch,
+    sights.holeX - settings.vanishX, sights.holeY - settings.vanishY
+  )
+  // (the shadow, the rings and the grids by the spins as the line to each hole sees them)
+  const { axes } = p.made
+  layStretch(composite, state, settings, sights, shadowShape, horizon, starAt, planetAt, spin, axes.spinTilt, axes.spinAxis)
   // A white hole's surface in the shadow, the show's (composite_show.ts)
   layWhiteHole(composite, state, horizon)
-  layHorizonGrids(composite, own, state, settings, camera, sights, world, pose, dt, reducedMotion, horizon, companionRadius, lensShare, pair.omega)
-  layRing(composite, state, ringEnergy, camera, settings.cameraClimb, ringPower, ringFed, pixelRatio, cameraZoom)
+  layHorizonGrids(composite, own, state, settings, camera, axes, sights, world, dt, reducedMotion, horizon, companionRadius, lensShare, pair.omega)
+  layRing(composite, state, ringEnergy, axes, settings.cameraClimb, ringPower, ringFed, pixelRatio, cameraZoom)
 }
 
 // The composite's numbers: a neutron star's or a planet's face in the hole's stead, the blast's light
@@ -2043,7 +2141,7 @@ function layFaces (
   const { shortSide, explosionReach, dt, from, state, reducedMotion } = clocks
   const { horizon, planetAt, starSeen } = flown
   const { spin, axisRight, axisUp, axisToward } = camera
-  const { composite, seenTurn, centreX, centreY, centreScale, seenU } = sights
+  const { composite, centreX, centreY, centreScale, seenU } = sights
   // The neutron star in the hole's stead, by the star's own module (star_surface.ts), its magnetosphere's lean
   // laid between its face and its hot spot (magnetosphere.ts)
   const depth = layNeutronFace(composite, own, starTurn, settings, state, pose, dt, starSeen, seenU, axisRight, axisUp, axisToward)
@@ -2054,7 +2152,7 @@ function layFaces (
   // and its two radio beams (pulsar_beam.ts)
   layPulsarBeams(composite, state, depth, composite.neutronDepth, starSeen, composite.neutronReach)
   // The planet in the hole's stead, by its own module (planet_turn.ts)
-  layPlanet(composite, own, state, seenTurn, planetAt, dt, from.tilt.x, from.tilt.y, reducedMotion)
+  layPlanet(composite, own, state, composite.holeTurn, planetAt, dt, from.tilt.x, from.tilt.y, reducedMotion)
   readSceneColor(composite.ringReceding, state.ringColorReceding)
   // The blast as the camera sees it: at the black hole, its fronts as much larger as it stands nearer (blast.ts)
   const frontScale = centreScale

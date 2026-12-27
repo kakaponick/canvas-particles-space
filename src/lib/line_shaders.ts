@@ -48,7 +48,14 @@ export const ORBIT_ROWS = {
   starSpin: ['axis.x', 'axis.y', 'axis.z', 'chi'],
   // The second hole's spin as the stars move round it (stepOrbiters' own, kerrSeen of its observer who turns with
   // space), which Kerr's ray of each of its images takes (starKerr): the same way, none without a second hole
-  starSecond: ['axis.x', 'axis.y', 'axis.z', 'chi']
+  starSecond: ['axis.x', 'axis.y', 'axis.z', 'chi'],
+  // A pair's holes for the stars beside them (turnedOrbit), in the camera's frame, device pixels at its focal length: how
+  // far from where the frame has it the main one is drawn, and how far its own space reaches (0: no pair)
+  mainOff: ['to.x', 'to.y', 'to.z', 'reach'],
+  // the second one's
+  secondOff: ['to.x', 'to.y', 'to.z', 'reach'],
+  // and where the second stands from the main one
+  secondAt: ['to.x', 'to.y', 'to.z', '']
 } as const satisfies UniformRows
 
 // The lattice's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
@@ -138,6 +145,12 @@ export const FLOW_ROWS = {
   // in Schwarzschild radii, and the log2 of its hottest ring's flux (discHeatPeak), as the traced disc's u_discOrbit;
   // 1 while the hole it turns about is the second (flowHoleKerr), 0 the main one
   orbit: ['spin', 'last', 'peak', 'second'],
+  // The hole it turns about in a pair (flowBeside): how fast it moved when its light left it, in light's speed in the
+  // camera's frame, and log2 of that motion's gamma
+  carried: ['to.x', 'to.y', 'to.z', 'slow'],
+  // and the other hole: where it stands from this one in the same frame, and its Schwarzschild radius, device pixels at the
+  // focal length (0: none)
+  beside: ['to.x', 'to.y', 'to.z', 'size'],
   // The colour its light turns toward as it comes bluer (the photon ring's Approaching Side)
   toward: ['colour.r', 'colour.g', 'colour.b'],
   // The colour it turns toward as it comes redder (Receding Side), and the doublings growing space stretches
@@ -178,6 +191,11 @@ export const SIDE_ROWS = {
   sideShape: ['curve', 'spins', 'spinTurn'],
   // The second hole's outline the same way
   sideSecondShape: ['spins', 'spinTurn'],
+  // How the rays of the other hole of a pair show the space about the main hole, and about the second (besideMoved of
+  // behind_glsl.ts), and how far either side of their middles they are read
+  sideBent: ['middle', 'level', 'slope', 'curve'],
+  sideSecondBent: ['middle', 'level', 'slope', 'curve'],
+  sideBentRoom: ['main', 'second'],
   // The camera the lines' images are seen by (BEHIND_GLSL's imageMass and imageGrowth): round a lone still hole in a
   // growing space the one that moves with the growth (F41), the hole's mass over the one Size gives and its growth H
   // r_s / c, the step's lensMass and lensGrowth; 1 and 0, the static camera, otherwise
@@ -300,7 +318,7 @@ ${ORDER_GLSL}
   // from the hole's centre, how far the image moves for a step of the end outward, at the end itself
   // (imageShift's stretch), and across it, the image's distance from the centre over the end's, which grows
   // without end as the end nears the centre: a line that passes so near is drawn in sectors, which read no such map
-  // (roundCuts). The second image stands on the far side of the centre, so its map turns the picture round.
+  // (roundCuts); the other hole's two past them (mappedBeside). The second image stands on the far side of the centre, so its map turns the picture round.
   // The primary image is moved by every hole, Ray Image's share "image" of the way, its map that share of the
   // way from none. The second ("other") is the ray the other way round the hole the piece's last end stands
   // nearer in that hole's own radii (imagedBy), as a particle's is (stroke in step_stroke.ts). Comes back the
@@ -337,34 +355,69 @@ ${ORDER_GLSL}
     vec2 across = end - hole.xy;
     float offset = length(across);
     vec2 outward = offset > 0.0001 ? across / offset : vec2(1.0, 0.0);
-    int holes = other || second.z <= 0.0 ? 1 : 2;
+    // Its own hole's rays first; the other's see the place where those show it, beside its own hole (ownSpace)
+    vec4 besideHole = which == 0 ? second : main;
+    int holes = other || besideHole.z <= 0.0 ? 1 : 2;
     int solves = 2 * holes;
     vec2 ownMove = vec2(0.0);
     float ownStretch = 1.0;
+    vec2 beyond = vec2(1.0);
+    vec2 beyondWay = vec2(1.0, 0.0);
     for (int k = 0; k < solves; k++) {
-      int by = other ? which : k / 2;
+      int by = k > 1 ? 1 - which : which;
       bool atLast = k != 2 * (k / 2);
       bool mapped = by == which && atLast == last;
-      bool solved = mapped || (sectored && by == which);
+      bool stretched = by != which && atLast == last;
+      bool solved = mapped || stretched || (sectored && by == which);
       float seed = 0.0;
       float stretch;
       // The way the light leaves the line
       vec3 leaving;
-      vec2 move = imageShift(atLast ? to : from, atLast ? away.y : away.x, by == 0 ? main : second, eye, by == 0 ? spin.xy : spin.zw, other, seed, solved, stretch, leaving);
-      if (atLast) moved.zw += move;
-      else moved.xy += move;
+      vec2 stood = atLast ? to : from;
+      float deep = atLast ? away.y : away.x;
+      vec2 at = stood;
+      if (by != which) {
+        vec2 past = ownSpace(fromHole(stood, deep, hole, eye).xyz, hole, besideHole, eye) * (atLast ? moved.zw : moved.xy);
+        deep = imageAway(stood, past, deep, hole, eye);
+        at += past;
+      }
+      vec2 move = imageShift(at, deep, by == 0 ? main : second, eye, by == 0 ? spin.xy : spin.zw, other, seed, solved, stretch, leaving);
       if (sectored && by == which) {
-        vec2 stands = (atLast ? to : from) - hole.xy;
-        vec2 seen = vec2(dot(stands + move, wayFrom(stands)), stretch * imageSpread(seed));
+        // (off the middle of the picture the ring is an oval: the image stands along the sector's own way)
+        vec2 stands = stood - hole.xy;
+        vec2 way = wayFrom(stands);
+        vec2 seen = vec2(dot(stands + move, way), stretch * imageSpread(seed));
+        float turned = roundTo(seen.x, way, sector.xy, hole, eye);
+        seen *= abs(seen.x) > 0.0001 ? turned / seen.x : 1.0;
+        move = way * (seen.x - dot(stands, way));
         if (atLast) maps.zw = seen;
         else maps.xy = seen;
       }
+      if (atLast) moved.zw += move;
+      else moved.xy += move;
       if (mapped) {
         ownMove = move;
         // (the camera that moves with the growth sees the line as wide as Kottler's measure leaves it: imageSpread)
         ownStretch = stretch * imageSpread(seed);
         ray.xyz = leaving;
       }
+      if (stretched) {
+        vec2 stands = at - besideHole.xy;
+        beyondWay = wayFrom(stands);
+        beyond = vec2(stretch, length(stands + move) / max(length(stands), 0.5));
+      }
+    }
+    // The second image lies along its hole's shadow, and is moved and stretched with it by the other hole's rays
+    vec4 past = vec4(0.0);
+    if (other && besideHole.z > 0.0) {
+      vec4 bent = which == 0 ? u_sideBent : u_sideSecondBent;
+      float room = which == 0 ? u_sideBentRoom_main : u_sideBentRoom_second;
+      vec2 map;
+      past.xy = besideMoved(from + moved.xy, besideHole, eye, bent, room, map);
+      if (!last) beyond = map;
+      past.zw = besideMoved(to + moved.zw, besideHole, eye, bent, room, map);
+      if (last) beyond = map;
+      beyondWay = wayFrom(end + ownMove - besideHole.xy);
     }
     vec4 spun = which == 0 ? kerr : secondKerr;
     if (sectored) {
@@ -377,7 +430,10 @@ ${ORDER_GLSL}
     if (spun.w > 0.0) ray.xyz = kerrLeaving(end, last ? away.y : away.x, end + ownMove, hole, eye, spun, ray.xyz);
     if (sectored) {
       ray.w = other ? 1.0 : near;
-      if (other) return near;
+      if (other) {
+        moved += past;
+        return near;
+      }
       moved *= near;
       vec2 stood = vec2(length(from - hole.xy), length(to - hole.xy));
       maps = mix(vec4(stood.x, 1.0, stood.y, 1.0), maps, near);
@@ -389,8 +445,13 @@ ${ORDER_GLSL}
     float turned = dot(across + ownMove, outward) / max(offset, 0.0001);
     vec2 beside = vec2(-outward.y, outward.x);
     shape = vec4(radial * outward.x + turned * beside * beside.x, radial * outward.y + turned * beside * beside.y);
+    if (besideHole.z > 0.0) shape = vec4(mappedBeside(shape.xy, beyondWay, beyond), mappedBeside(shape.zw, beyondWay, beyond));
     ray.w = other ? 1.0 : near;
-    if (other) return rayTorn(from + moved.xy - hole.xy, to + moved.zw - hole.xy, hole.z) ? 0.0 : near;
+    if (other) {
+      bool torn = rayTorn(from + moved.xy - hole.xy, to + moved.zw - hole.xy, hole.z);
+      moved += past;
+      return torn ? 0.0 : near;
+    }
     moved *= near;
     shape = mix(vec4(1.0, 0.0, 0.0, 1.0), shape, near);
     return rayTorn(moved.xy, moved.zw, max(main.z, second.z)) ? 0.0 : 1.0;
@@ -956,16 +1017,33 @@ ${declareRows(ORBIT_ROWS)}
   uniform float u_ringFrom;   // where in the ring of traces the oldest stretch drawn stands, and the ring's room, in stretches
   uniform float u_ringRoom;
 ${SIDE_GLSL}${TABLE_GLSL}
+  // A point of an orbit in the camera's frame, from the main hole as it is drawn, device pixels at the focal length. A hole
+  // of a pair is drawn where it stood when the light that shows it left it (layHolesSeen of camera_pose.ts), so a star in a
+  // hole's own space goes there with it (ownShare, as the field's matter does: inHoleFrame of step_seen.ts), and one
+  // between the holes or round them both stays where it is.
+  // A simplification, the operator's yes under the standing word of 09.12.2026, taken 27.12.2026. What it leaves out: the
+  // time the star's own light takes beside its hole's, by which it stands ahead on its orbit of where it is seen, and the
+  // aberration's turn of that orbit with the hole. Where it stops holding: a star far before its hole or behind it stands
+  // off by its speed round the hole over light's of the way between them, 1.2 r_s along its orbit for one 3 r_s out, as
+  // round a lone hole, and by the hole's own speed of that way, 0.3 r_s there in the default pair (worked out). What nature's
+  // law would cost: a star's past solved at each corner, which its stretches do not keep
+  vec3 turnedOrbit (vec3 point) {
+    vec3 turned = u_turnX_to * point.x + u_turnY_to * point.y + u_turnZ * point.z;
+    if (u_mainOff_reach <= 0.0) return turned;
+    return turned - u_mainOff_to * (1.0 - ownShare(length(turned) / u_mainOff_reach)) +
+      u_secondOff_to * ownShare(length(turned - u_secondAt_to) / u_secondOff_reach);
+  }
+
   // A point of an orbit, in device pixels from the black hole, as the camera sees it: each point in its
   // own perspective, the hole standing off the line of sight by its place from the vanishing point
   vec2 seenOrbit (vec3 point) {
-    vec3 turned = u_turnX_to * point.x + u_turnY_to * point.y + u_turnZ * point.z;
+    vec3 turned = turnedOrbit(point);
     return (turned.xy * u_turnX_focal - u_orbitFrom * turned.z) / max(u_turnY_depth + turned.z, 1.0);
   }
 
   // How far a point of an orbit stands from the camera along its line of sight, device pixels
   float awayOf (vec3 point) {
-    return u_turnY_depth + u_turnX_to.z * point.x + u_turnY_to.z * point.y + u_turnZ.z * point.z;
+    return u_turnY_depth + turnedOrbit(point).z;
   }
 
   // Where a stretch's two ends stand on the layer, "from" and "to" its ends in the scene
@@ -999,7 +1077,7 @@ ${ORBIT_GLSL}${LINE_LIGHT_GLSL}
   // A point of an orbit in the camera's frame, the picture's x and y and the depth, device pixels at its focal
   // length: where seenOrbit's own perspective stands it
   vec3 cameraOf (vec3 point) {
-    vec3 turned = u_turnX_to * point.x + u_turnY_to * point.y + u_turnZ * point.z;
+    vec3 turned = turnedOrbit(point);
     return vec3(u_orbitFrom * (u_turnY_depth / max(u_turnX_focal, 1.0)) + turned.xy, u_turnY_depth + turned.z);
   }
 
@@ -1593,6 +1671,23 @@ ${DISC_SHIFT_GLSL}
     return shiftLight(doppler, u_heat_beam) * climbedAt(well, u_shift_doppler, u_heat_beam, shifted);
   }
 
+  // What a pair makes of that light, its image seen from "way" (a unit, from the camera): flowLight counts the gas in the
+  // frame of the hole it turns about, where the light keeps the energy it leaves with, and this carries that light into the
+  // camera's: 1 / (gamma (1 - beta . n)), n the way it comes, beta the hole's speed when the light left it. And the light
+  // climbs out of the other hole's well too, from where the gas stands ("place"). To the power of Disc Doppler, as the rest.
+  // A simplification, the operator's yes under the standing word of 09.12.2026, taken 27.12.2026. What it leaves out: the
+  // other hole's stretch of space along its radius in the gas's motion, the energy that hole's own motion gives the light
+  // that passes it, and the fall of the two toward each other while the light crosses the flow. Where it stops holding:
+  // half the other's r_s over its distance, times the gas's speed: 0.6% of the light's frequency 10 r_s out in the default
+  // pair, 8% where the holes stand 5 r_s apart (worked out). What nature's law would cost: the light's frequency followed
+  // along its ray through the metric of a pair that moves, a ray solved at each corner
+  float flowBeside (vec3 place, vec3 way, inout float shifted) {
+    float doppler = -u_shift_doppler * (u_carried_slow + log2(max(1.0 + dot(u_carried_to, way), 0.000001)));
+    shifted += doppler;
+    float away = length(u_turnX_to * place.x + u_turnY_to * place.y + u_turnZ_to * place.z - u_beside_to);
+    return shiftLight(doppler, u_heat_beam) * climbedAt(max(1.0 - u_beside_size / max(away, 0.000001), 0.0), u_shift_doppler, u_heat_beam, shifted);
+  }
+
   // A particle appears over the first share of its life and leaves over the last, and is gone once it leaves
   // Gravity Pace's path (onPath)
   float present (float age, float band) {
@@ -2082,7 +2177,14 @@ ${FLOW_GLSL}
       float shifted = u_shift_climb + grown;
       float kept = shiftLight(grown, u_heat_beam);
       // At Disc Doppler 0 nothing else is shifted, as the traced disc's light is not (discSeen)
-      if (u_shift_unit > 0.0 && u_shift_doppler > 0.0) kept *= flowLight(place, mix(alongOlder, alongNewer, share), ray, shifted);
+      if (u_shift_unit > 0.0 && u_shift_doppler > 0.0) {
+        kept *= flowLight(place, mix(alongOlder, alongNewer, share), ray, shifted);
+        if (u_beside_size > 0.0) {
+          // (from where its image is seen, off the camera's zoom)
+          vec2 image = u_zoom_centre + (mix(start + moved.xy, finish + moved.zw, toNewer) - u_zoom_centre) / u_zoom_zoom;
+          kept *= flowBeside(place, normalize(vec3(image - u_place_hole + u_flowFrom, u_turnX_focal)), shifted);
+        }
+      }
       if (u_shift_unit > 0.0 && u_heat_share > 0.0) {
         // Its inner edge is the last stable orbit of its tilt round a spin (u_orbit), as the traced disc's is
         float heat = u_heat_share * (u_orbit_spin != 0.0

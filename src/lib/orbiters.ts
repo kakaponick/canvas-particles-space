@@ -693,7 +693,7 @@ const beside = new Float64Array(6)
 // the stars' units (0 with no growth), and the main hole's acceleration for each unit of the line to the second across the
 // pair's axis; then a star's step (flyStar): the own time from where it opened, how much of the star's own clock passes for
 // each unit of the frame's time, how long it is, and how many are tried at most
-const flight = new Float64Array(13)
+const flight = new Float64Array(15)
 // What moves the stars beside the holes this frame (StarDraw; none without a star system), a star as it is handed there
 // and what it gives, and the tuning the stars move by
 let others: StarDraw | null = null
@@ -718,6 +718,8 @@ const SINCE = 9
 const PACE = 10
 const SPAN = 11
 const STEPS_MOST = 12
+const FRAME_ROUND = 13
+const FRAME_LINE = 14
 // What the bodies' laws are worked out in: a pull, Kerr's turn and clocks
 const pulled = new Float64Array(3)
 const turned = new Float64Array(2)
@@ -725,23 +727,24 @@ const clocks = new Float64Array(2)
 // The pair's own metric, which a star moves on where both holes pull at Gravity 1, Pull Falloff 2 and Relativity 1
 // and a spin's Frame Drag 1 and Drag Falloff 0 (pairMotion of pair_metric.ts, the field's law there): its row, laid by layPair where a kick
 // or a pace is taken; how the pair turned over the frame, read from the second hole's move (pairTurned's axis and
-// rate), each hole's share of the mass, and how much longer the line between them grew, a share of it; the star as
-// pairMotion reads it, and what it gives
+// rate), each hole's share of the mass, and the rate the line between them closed at, a share of its length (gapClosing of
+// pair_metric.ts); the star as pairMotion reads it, and what it gives
 const pairField = new Float64Array(PAIR_ROW)
 const pairTurn = new Float64Array(7)
 const TURN_RATE = 3
 const FIRST_SHARE = 4
 const SECOND_SHARE = 5
-const LINE_GREW = 6
+const TURN_CLOSING = 6
 const pairBody = new Float64Array(6)
 const pairOut = new Float64Array(4)
 
 // The pair's row where the bodies stand (bodyAt), in the main hole's frame, the stars' own: the two about their
-// centre of mass, which stands still, each moving and accelerated at its share of a circle's motion turning at the
-// frame's rate (pairHoleAt's, the field's: what closes the gap within a frame left out, as the field leaves it), the
-// frame's speed and acceleration the main hole's own. Its sizes, floors and light are laid once a frame
+// centre of mass, which stands still, each moving and accelerated at its share of their line's turn and its closing over
+// the frame (pairHoleAt's, the field's), the frame's speed and acceleration the main hole's own. Its sizes, floors and
+// light are laid once a frame
 function layPair () {
   const rate = pairTurn[TURN_RATE]
+  const closing = pairTurn[TURN_CLOSING]
   const firstShare = pairTurn[FIRST_SHARE]
   const secondShare = pairTurn[SECOND_SHARE]
   const dx = bodyAt[3] - bodyAt[0]
@@ -749,23 +752,22 @@ function layPair () {
   const dz = bodyAt[5] - bodyAt[2]
   const along = pairTurn[0] * dx + pairTurn[1] * dy + pairTurn[2] * dz
   for (let c = 0; c < 3; c++) {
-    // The line's part across the axis, which a circle's acceleration is -rate^2 times, and the second's speed
-    // beside the main hole, rate (axis x line)
-    const across = bodyAt[3 + c] - bodyAt[c] - pairTurn[c] * along
-    const beside = rate * (c === 0 ? pairTurn[1] * dz - pairTurn[2] * dy : c === 1 ? pairTurn[2] * dx - pairTurn[0] * dz : pairTurn[0] * dy - pairTurn[1] * dx)
+    // The line's part across the axis, which a circle's acceleration is -rate^2 times and its rate -rate^2 times the
+    // second's speed beside the main hole, rate (axis x line)
+    const line = bodyAt[3 + c] - bodyAt[c]
+    const circle = -rate * rate * (line - pairTurn[c] * along)
+    const round = rate * (c === 0 ? pairTurn[1] * dz - pairTurn[2] * dy : c === 1 ? pairTurn[2] * dx - pairTurn[0] * dz : pairTurn[0] * dy - pairTurn[1] * dx)
+    const speed = round - closing * line
+    const fall = circle - closing * (0.5 * round + 3 * closing * line)
+    const jerk = -rate * rate * round + 1.5 * closing * circle
     pairField[PAIR_PLACES + c] = bodyAt[c]
     pairField[PAIR_PLACES + 3 + c] = bodyAt[3 + c]
-    pairField[PAIR_SPEEDS + c] = -secondShare * beside
-    pairField[PAIR_SPEEDS + 3 + c] = firstShare * beside
-    pairField[PAIR_FALLS + c] = secondShare * rate * rate * across
-    pairField[PAIR_FALLS + 3 + c] = -firstShare * rate * rate * across
-  }
-  for (let a = 0; a < 2; a++) {
-    const f = PAIR_FALLS + 3 * a
-    const j = PAIR_JERKS + 3 * a
-    pairField[j] = rate * (pairTurn[1] * pairField[f + 2] - pairTurn[2] * pairField[f + 1])
-    pairField[j + 1] = rate * (pairTurn[2] * pairField[f] - pairTurn[0] * pairField[f + 2])
-    pairField[j + 2] = rate * (pairTurn[0] * pairField[f + 1] - pairTurn[1] * pairField[f])
+    pairField[PAIR_SPEEDS + c] = -secondShare * speed
+    pairField[PAIR_SPEEDS + 3 + c] = firstShare * speed
+    pairField[PAIR_FALLS + c] = -secondShare * fall
+    pairField[PAIR_FALLS + 3 + c] = firstShare * fall
+    pairField[PAIR_JERKS + c] = -secondShare * jerk
+    pairField[PAIR_JERKS + 3 + c] = firstShare * jerk
   }
   for (let c = 0; c < 3; c++) {
     pairField[PAIR_FRAME_SPEED + c] = pairField[PAIR_SPEEDS + c]
@@ -802,8 +804,8 @@ function layBody (k: number, body: StarBody, tuning: OrbitTuning) {
 }
 
 // Where the second hole stands at the share of the frame flight[TO] holds, and its velocity there by the stars' time: along
-// the arc the line from the main hole, the stars' origin, turned through over the frame, its length growing evenly, as the
-// field's pair goes (pairHoleAt), or straight where that line did not turn
+// the arc the line from the main hole, the stars' origin, turned through over the frame, closing at its mean rate over it, as
+// the field's pair goes (pairHoleAt), or straight where that line did not turn
 function placeBodies () {
   const share = flight[TO]
   const rate = pairTurn[TURN_RATE]
@@ -817,8 +819,8 @@ function placeBodies () {
   }
   const cos = Math.cos(rate * elapsed * share)
   const sin = Math.sin(rate * elapsed * share)
-  const long = 1 + pairTurn[LINE_GREW] * share
-  const grows = pairTurn[LINE_GREW] / elapsed
+  const closing = pairTurn[TURN_CLOSING]
+  const long = closing === 0 ? 1 : Math.exp(-closing * elapsed * share)
   const nx = pairTurn[0]
   const ny = pairTurn[1]
   const nz = pairTurn[2]
@@ -826,15 +828,15 @@ function placeBodies () {
   const fy = bodyFrom[4]
   const fz = bodyFrom[5]
   // (the line as the frame starts lies across the turn's axis, so its turn is its own and the axis's cross with it)
-  const x = fx * cos + (ny * fz - nz * fy) * sin
-  const y = fy * cos + (nz * fx - nx * fz) * sin
-  const z = fz * cos + (nx * fy - ny * fx) * sin
-  bodyAt[3] = x * long
-  bodyAt[4] = y * long
-  bodyAt[5] = z * long
-  bodySpeed[3] = rate * long * (ny * z - nz * y) + x * grows
-  bodySpeed[4] = rate * long * (nz * x - nx * z) + y * grows
-  bodySpeed[5] = rate * long * (nx * y - ny * x) + z * grows
+  const x = (fx * cos + (ny * fz - nz * fy) * sin) * long
+  const y = (fy * cos + (nz * fx - nx * fz) * sin) * long
+  const z = (fz * cos + (nx * fy - ny * fx) * sin) * long
+  bodyAt[3] = x
+  bodyAt[4] = y
+  bodyAt[5] = z
+  bodySpeed[3] = rate * (ny * z - nz * y) - closing * x
+  bodySpeed[4] = rate * (nz * x - nx * z) - closing * y
+  bodySpeed[5] = rate * (nx * y - ny * x) - closing * z
 }
 
 // How far along the move in `move`, from its first three numbers to its next three, it first comes within `move[6]`
@@ -1759,10 +1761,12 @@ function starRate (state: Float64Array, to: number, bodies: number, moves: boole
     clock /= 1 + farClock * (1 / Math.sqrt(1 + ux * ux + uy * uy + uz * uz) - 1)
     // The main hole's own motion, the frame's acceleration where the star stands at the moment
     const fall = flight[FRAME_FALL]
+    const round = flight[FRAME_ROUND]
+    const line = flight[FRAME_LINE]
     const along = pairTurn[0] * bodyAt[3] + pairTurn[1] * bodyAt[4] + pairTurn[2] * bodyAt[5]
-    gx -= fall * (bodyAt[3] - pairTurn[0] * along)
-    gy -= fall * (bodyAt[4] - pairTurn[1] * along)
-    gz -= fall * (bodyAt[5] - pairTurn[2] * along)
+    gx -= fall * (bodyAt[3] - pairTurn[0] * along) + round * (pairTurn[1] * bodyAt[5] - pairTurn[2] * bodyAt[4]) + line * bodyAt[3]
+    gy -= fall * (bodyAt[4] - pairTurn[1] * along) + round * (pairTurn[2] * bodyAt[3] - pairTurn[0] * bodyAt[5]) + line * bodyAt[4]
+    gz -= fall * (bodyAt[5] - pairTurn[2] * along) + round * (pairTurn[0] * bodyAt[4] - pairTurn[1] * bodyAt[3]) + line * bodyAt[5]
   }
   // A growing space's push away from the main hole, H^2 r per the star's own time (Kottler's static frame)
   const push = flight[GROWTH_PUSH]
@@ -2203,11 +2207,10 @@ export function stepOrbiters (
     pairTurn[1] = turns ? normalY / sine : 0
     pairTurn[2] = turns ? normalZ / sine : 0
     pairTurn[TURN_RATE] = turns ? Math.atan2(sine, was[0] * second.x + was[1] * second.y + was[2] * second.z) / elapsed : 0
+    pairTurn[TURN_CLOSING] = turns ? 0.5 * Math.log1p((moveX * (moveX - 2 * second.x) + moveY * (moveY - 2 * second.y) + moveZ * (moveZ - 2 * second.z)) / apartSq) / elapsed : 0
     const total = Math.max(mass + second.mass, 1e-12)
     pairTurn[FIRST_SHARE] = Math.max(mass, 0) / total
     pairTurn[SECOND_SHARE] = second.mass / total
-    const wasSq = was[0] * was[0] + was[1] * was[1] + was[2] * was[2]
-    pairTurn[LINE_GREW] = turns ? Math.sqrt(apartSq / wasSq) - 1 : 0
     was[0] = second.x
     was[1] = second.y
     was[2] = second.z
@@ -2223,8 +2226,11 @@ export function stepOrbiters (
   // The stars ride the main hole, whose own motion is the pair's: it turns about their centre of mass at the rate
   // the line between them turned over the frame, so the frame's acceleration is the second's share of the mass
   // times rate^2 times the line across the turn's axis, toward the second, whatever turns the pair (Kepler's rate
-  // or a clock of its own) and none while the pair stands still. A star feels it the other way
+  // or a clock of its own), with what a gap that closes adds along the way round and the line (pairHoleAt), and none while
+  // the pair stands still. A star feels it the other way
   flight[FRAME_FALL] = pairTurn[SECOND_SHARE] * pairTurn[TURN_RATE] * pairTurn[TURN_RATE]
+  flight[FRAME_ROUND] = 0.5 * pairTurn[SECOND_SHARE] * pairTurn[TURN_CLOSING] * pairTurn[TURN_RATE]
+  flight[FRAME_LINE] = 3 * pairTurn[SECOND_SHARE] * pairTurn[TURN_CLOSING] * pairTurn[TURN_CLOSING]
   // Where both holes pull at nature's knobs, and where one spins Frame Drag is 1 and Drag Falloff 0, the stars move
   // on the pair's own metric, the field's there (E18, E26), in the main hole's frame (layPair): sizes 2 G M / c^2 by
   // their pull, their masses here, each one's spin chi along its axis, and floors the surfaces that take a star,
@@ -2306,12 +2312,16 @@ export function stepOrbiters (
   if (paired) {
     const rateSq = pairTurn[TURN_RATE] * pairTurn[TURN_RATE]
     const along = pairTurn[0] * second.x + pairTurn[1] * second.y + pairTurn[2] * second.z
+    const slowing = 0.5 * pairTurn[TURN_CLOSING] * pairTurn[TURN_RATE]
     for (let c = 0; c < 3; c++) {
       const toSecond = c === 0 ? second.x : c === 1 ? second.y : second.z
       const across = toSecond - pairTurn[c] * along
+      const round = c === 0 ? pairTurn[1] * second.z - pairTurn[2] * second.y : c === 1 ? pairTurn[2] * second.x - pairTurn[0] * second.z :
+        pairTurn[0] * second.y - pairTurn[1] * second.x
+      const fall = rateSq * across + slowing * round + 3 * pairTurn[TURN_CLOSING] * pairTurn[TURN_CLOSING] * toSecond
       climbLine[c] = toSecond / climbGap
-      climbFalls[c] = pairTurn[SECOND_SHARE] * rateSq * across
-      climbFalls[3 + c] = -pairTurn[FIRST_SHARE] * rateSq * across
+      climbFalls[c] = pairTurn[SECOND_SHARE] * fall
+      climbFalls[3 + c] = -pairTurn[FIRST_SHARE] * fall
     }
     climbSizes[0] = mass
     climbSizes[1] = secondRadius

@@ -181,7 +181,7 @@ export default function echo ({ law }, m) {
     for (const after of [0, 3.3, -8, 40]) {
       const row = E.layLightPair(pair, after, new Float64Array(m.pair_metric.PAIR_ROW))
       for (const [hole, share] of [[0, -1 / 3], [1, 2 / 3]]) {
-        pairHoleAt(hole === 0 ? pair.subarray(P.first, P.first + 3) : pair.subarray(P.second, P.second + 3), [0, 0, 0], apart, [...axis, rate], share, -after, out)
+        pairHoleAt(hole === 0 ? pair.subarray(P.first, P.first + 3) : pair.subarray(P.second, P.second + 3), [0, 0, 0], apart, [...axis, rate], 0, share, -after, out)
         for (let c = 0; c < 3; c++) {
           widest = Math.max(widest, Math.abs(row[PAIR_PLACES + 3 * hole + c] - out[c]), Math.abs(row[PAIR_SPEEDS + 3 * hole + c] - out[3 + c]),
             Math.abs(row[PAIR_FALLS + 3 * hole + c] - out[6 + c]), Math.abs(row[PAIR_JERKS + 3 * hole + c] - out[9 + c]))
@@ -628,7 +628,7 @@ export default function echo ({ law }, m) {
       return [(x - sky[0]) / length, (y - sky[1]) / length, sky[2] / length]
     }
     const frame = new Float64Array(F.length)
-    B.echoPairFrame(frame, ...toward(c.holeX, c.holeY), c.echoMainFar, c.echoMainSize, ...toward(c.companionX, c.companionY), c.echoSecondFar, c.echoSecondSize, c.echoDepth)
+    B.echoPairFrame(frame, ...toward(c.echoMainX, c.echoMainY), c.echoMainFar, c.echoMainSize, ...toward(c.echoSecondX, c.echoSecondY), c.echoSecondFar, c.echoSecondSize, c.echoDepth)
     const lay = here => E.echoMovingFrame(frame, c.echoTurnX, c.echoTurnY, c.echoTurnZ, c.lightCrossTime, c.echoFirstSpinX, c.echoFirstSpinY, c.echoFirstSpinZ,
       c.echoSecondSpinX, c.echoSecondSpinY, c.echoSecondSpinZ, here, c.echoClock)
     lay(0)

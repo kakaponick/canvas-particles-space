@@ -203,6 +203,7 @@ export const LINE_SEEN_GLSL = `  // The hole whose rays show a place "at" of the
     vec4 main = vec4(s_holeX, s_holeY, s_holeSeen, s_holeFront);
     vec4 second = b_row(1, 0);
     if (second.z <= 0.0) return main;
+    if (main.z <= 0.0) return second;
     vec3 fromMain = at - vec3((main.xy - eye.xy) * (main.w / eye.z), main.w);
     vec3 fromSecond = at - vec3((second.xy - eye.xy) * (second.w / eye.z), second.w);
     float mainUnit = main.z * main.w;
@@ -214,6 +215,70 @@ export const LINE_SEEN_GLSL = `  // The hole whose rays show a place "at" of the
   vec3 seenWay (vec3 way, float unit) {
     return vec3(dot(u_pose[0].xyz, way), dot(u_pose[1].xyz, way), dot(u_pose[2].xyz, way)) / unit;
   }
+
+#if STEP_PAIR
+  // A pair's hole is drawn where it stood when the light that shows it left it (layHolesSeen of camera_pose.ts), and the
+  // matter in its own space by where that matter stands from the hole, both when its light left: the past of a body
+  // there is counted in the hole's frame, the one that moves and falls with it, with the hole held where it is drawn.
+  // So matter that keeps a place beside a hole keeps it beside the hole's shadow however the pair turns, and the light
+  // that takes long to climb from near a horizon is carried on with the hole meanwhile. "centres" hold the two holes
+  // where the frame ends, in the camera's measure, and are moved with the frame; the line's four vectors and the speed
+  // the body keeps go into it by the share the place is the hole's own (ownSpace's measure), 0 half way to the other
+  // hole and past it, where the past is the scene's. To the first order of the hole's speed over light's:
+  // - the frame's axes stand turned by v x n / c against the scene's, n the way to the hole, as the sight of a moving
+  //   hole is turned by its aberration (Terrell 1959; Penrose 1959);
+  // - and its clock's now by v . x / c^2 a place x from the hole (retardedDelay takes it off the light's time).
+  // A simplification, the operator's yes under the standing word of 09.12.2026, taken 27.12.2026. What it leaves out:
+  // the squares of that speed and the hole's turn round the pair past the third order of the delay. Where it stops
+  // holding: v^2 / c^2 of the matter's way from its hole, 1% of it for two equal holes 8 shadow radii apart and 8% where
+  // their horizons meet. What nature's law would cost: the pair's metric stepped back with the body (pairMotion of
+  // step_pair.ts), the step's own loop for a pair run backward for every image
+  // Written of the line's vectors alone (ownLine), so a law runs it (scripts/laws/pair_sight.mjs): "at", the place where the
+  // frame ends, its "speed", the "pull" on it and that one's "rate", and the speed it keeps ("kept", "pace" of its clock to
+  // the frame's), by the "share" they are the hole's own: "centre" where the hole is, "stands" where it is drawn, "moving"
+  // its speed, "fall" its acceleration, whose rate is -"turn2" of its speed. Hands back how far the frame is moved
+  vec3 ownLine (inout vec3 at, inout vec3 speed, inout vec3 pull, inout vec3 rate, inout vec3 kept, float pace, float share, vec3 centre, vec3 stands,
+    vec3 moving, vec3 fall, float turn2, float light) {
+    vec3 moved = share * (stands - centre);
+    vec3 axis = cross(moving, stands) * (share / (max(length(stands), 0.000001) * light));
+    vec3 from = at - centre;
+    at += moved + cross(axis, from);
+    speed -= share * moving;
+    speed += cross(axis, speed);
+    pull -= share * fall;
+    pull += cross(axis, pull);
+    rate += (share * turn2) * moving;
+    rate += cross(axis, rate);
+    kept -= moving * (share * pace);
+    kept += cross(axis, kept);
+    return moved;
+  }
+
+  void inHoleFrame (inout Stepped did, inout vec3 centres[2], vec3 eye, float unit) {
+    vec2 sizes = vec2(s_holeRadius * s_holeMass, b_size(1));
+    vec3 apart = centres[1] - centres[0];
+    vec2 far = vec2(length(did.lineAt - centres[0]), length(did.lineAt - centres[1]));
+    int k = far.y * sizes.x < far.x * sizes.y ? 1 : 0;
+    vec4 seen = k == 0 ? vec4(s_holeX, s_holeY, s_holeSeen, s_holeFront) : b_row(1, 0);
+    float gap2 = dot(apart, apart);
+    float reach = sqrt(gap2) * sizes[k] / (sizes.x + sizes.y);
+    float share = ownShare(far[k] / max(reach, 0.000001));
+    if (share <= 0.0 || seen.w <= 0.0) return;
+    vec3 moves[2] = vec3[2](seenWay(bodyVel(0), unit), seenWay(bodyVel(1), unit));
+    vec3 along = moves[1] - moves[0];
+    // Kepler's turn of the two about each other, squared, and what it makes of the hole's place from their middle
+    float turn2 = max(dot(along, along) - dot(along, apart) * dot(along, apart) / gap2, 0.0) / gap2;
+    vec3 moving = moves[k];
+    vec3 fall = apart * (turn2 * (k == 0 ? sizes.y : -sizes.x) / (sizes.x + sizes.y));
+    vec3 stands = vec3((seen.xy - eye.xy) * (seen.w / eye.z), seen.w);
+    float pace = did.lineSpeed == vec3(0.0) ? 0.0 : length(did.lineKept) / max(length(did.lineSpeed), 0.000001);
+    vec3 moved = ownLine(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, did.lineKept, pace, share, centres[k], stands, moving, fall, turn2, s_light);
+    centres[0] += moved;
+    centres[1] += moved;
+    pastFall = share * fall;
+    pastCarry = share * moving;
+  }
+#endif
 
   // The world line of the loop's scene's frame turned into the camera's measure through this frame's pose, the
   // body seen at "seen" (scene units) where the frame ends; and the cursor on its geodesic (PAST_GLSL) opened there
@@ -228,6 +293,14 @@ export const LINE_SEEN_GLSL = `  // The hole whose rays show a place "at" of the
     did.lineSpeed = seenWay(did.lineSpeed, unit);
     did.linePull = seenWay(did.linePull, unit);
     did.lineRate = seenWay(did.lineRate, unit);
+    did.lineKept = seenWay(did.lineKept, unit);
+    vec3 offset = vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
+    vec3 centres[2] = vec3[2](
+      seenWay(did.lineFirst - vec3(0.0, 0.0, s_holeDepth), 1.0) / unit + offset / unit,
+      seenWay(did.lineSecond - vec3(0.0, 0.0, s_holeDepth), 1.0) / unit + offset / unit);
+#if STEP_PAIR
+    if (b_size(1) > 0.0 && s_hasHole > 0.5 && s_light > 0.0) inHoleFrame(did, centres, vec3(s_vanishX, s_vanishY, s_focal), unit);
+#endif
     pastOn = false;
     pastShifted = false;
     // (and a hole in front of it, which McVittie's slice is read round)
@@ -239,7 +312,6 @@ export const LINE_SEEN_GLSL = `  // The hole whose rays show a place "at" of the
     if (s_gravityStrength <= 0.0 || s_hasHole < 0.5 || (s_expansion != 0.0 && !pastGrown) || s_light <= 0.0 ||
       !(s_inertial > 0.5 || !isFlight(place))) return;
 #endif
-    vec3 offset = vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
 #if STEP_PAIR
     pastHoles = b_size(1) > 0.0 ? 2 : 1;
 #endif
@@ -249,8 +321,7 @@ export const LINE_SEEN_GLSL = `  // The hole whose rays show a place "at" of the
 #endif
     if (s_hasHole < 0.5) pastHoles = 0;
 #endif
-    pastCentre[0] = seenWay(did.lineFirst - vec3(0.0, 0.0, s_holeDepth), 1.0) / unit + offset / unit;
-    pastCentre[1] = seenWay(did.lineSecond - vec3(0.0, 0.0, s_holeDepth), 1.0) / unit + offset / unit;
+    pastCentre = centres;
     pastShadow = vec2(s_holeRadius * s_holeMass, b_size(1));
     float reach = isFlight(place) ? s_gravityReach : 1.0e18;
     pastReach = vec2(reach, reach * b_size(1) / max(s_holeRadius, 0.000001));
@@ -274,7 +345,7 @@ export const LINE_SEEN_GLSL = `  // The hole whose rays show a place "at" of the
       third * ratio * seenBy > 0.5;
     if (!pastOn) return;
     pastAt = did.lineAt;
-    pastKept = seenWay(did.lineKept, unit);
+    pastKept = did.lineKept;
 #if STEP_SYSTEM
     systemOpens(pastAt, pastKept, back, seenBy);
 #endif

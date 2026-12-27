@@ -32,7 +32,7 @@ const LAWS = {
     'uniform_rows.ts', 'gl_uniforms.ts', 'texture_units.ts'
   ],
   'the bodies: a hole on the screen, the pair and its metric, the stars and what their tides leave, a star system\'s bodies as they are written, as they move and as their light leaves them, the ringing, a merger\'s ringing and its numbers, the hole it leaves by numerical relativity, what stands in the hole\'s stead': [
-    'black_hole_motion.ts', 'companion.ts', 'pair_clock.ts', 'pair_metric.ts', 'orbiters.ts', 'star_system.ts', 'system_motion.ts', 'system_light.ts', 'system_lens.ts', 'ringdown.ts', 'ringdown_table.ts', 'ring_strain_table.ts', 'ring_modes.ts', 'camera_wave.ts', 'merger_fits.ts',
+    'black_hole_motion.ts', 'companion.ts', 'pair_clock.ts', 'pair_sight.ts', 'pair_metric.ts', 'orbiters.ts', 'star_system.ts', 'system_motion.ts', 'system_light.ts', 'system_lens.ts', 'ringdown.ts', 'ringdown_table.ts', 'ring_strain_table.ts', 'ring_modes.ts', 'camera_wave.ts', 'merger_fits.ts',
     'merger_ring.ts', 'remnant_fit.ts', 'last_stretch.ts', 'hole_stead.ts', 'star_surface.ts', 'pulsar_beam.ts', 'magnetosphere.ts', 'tidal_debris.ts'
   ],
   'spin': ['kerr_trace.ts', 'kerr_shadow.ts', 'kerr_glsl.ts', 'kerr_orbit.ts'],

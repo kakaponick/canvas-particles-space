@@ -120,6 +120,8 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
     float rawOne = main.z > 0.0 ? lensShare(away - main.w, main.w, band.x, band.w) : 0.0;
     float one = rawOne > 0.0 && rawOne < 1.0 ? max(rawOne, shadowed(at, main, spin.xy)) : rawOne;
     if (second.z <= 0.0) return one;
+    // (the main hole behind the camera)
+    if (main.z <= 0.0) main = second;
     float rawTwo = lensShare(away - second.w, second.w, band.x, band.w);
     float two = rawTwo > 0.0 && rawTwo < 1.0 ? max(rawTwo, shadowed(at, second, spin.zw)) : rawTwo;
     vec4 nearer = main.w <= second.w ? main : second;
@@ -332,9 +334,44 @@ ${CAMERA_LEG_GLSL}
     return vec4(point - centre, hole.z * hole.w / eye.z);
   }
 
+  // A hole off the middle of the picture. The camera, the hole and a place stand in one plane, which meets the picture
+  // in the line through the two, so each image of the place stands on that line; how far from the centre is measured
+  // as the composite measures the hole's shadow (seenFromHole of composite_lens.ts), on the plane square to the hole's
+  // direction, F tan of the angle from it. Along the unit way "outward" of the picture a place p pixels from the
+  // centre stands q = p y / (1 + p x) there and q pixels there p = q / (y - q x) on the picture, x and y this
+  // function's: x = s / L^2 and y = F sqrt(F^2 + c^2) / L^2, s and c the parts of the hole's way from the vanishing
+  // point along "outward" and across it, L^2 = F^2 + s^2 + c^2. Straight ahead x is 0 and y 1
+  vec2 pictureLine (vec2 outward, vec4 hole, vec3 eye) {
+    vec2 off = hole.xy - eye.xy;
+    float beside = off.x * outward.y - off.y * outward.x;
+    return vec2(dot(off, outward), eye.z * sqrt(eye.z * eye.z + beside * beside)) / (eye.z * eye.z + dot(off, off));
+  }
+
+  // A way of the picture from a hole's centre as that plane has it, right and down square to the hole's direction
+  // (holeFrame of camera_pose.ts), where a spinning hole's outline is counted
+  vec2 planeWay (vec2 way, vec4 hole, vec3 eye) {
+    vec2 off = hole.xy - eye.xy;
+    float across = eye.z * eye.z + off.y * off.y;
+    return vec2(way.x * across - way.y * off.x * off.y, way.y * eye.z * sqrt(across + off.x * off.x));
+  }
+
+  // The place of the picture q pixels along that plane from the centre, by pictureLine's "line" of its way: a ray no
+  // picture holds, a quarter turn and more from the camera's axis, 10 000 times as far out as straight ahead
+  float onPicture (float q, vec2 line) {
+    return q / max(line.y - q * line.x, 0.0001 * line.y);
+  }
+
+  // How far along the way "to" from the centre the ring runs on that stands "along" the way "from": the same tan from the
+  // hole's direction, as the lines' sectors turn an image round its hole
+  float roundTo (float along, vec2 from, vec2 to, vec4 hole, vec3 eye) {
+    vec2 line = pictureLine(from, hole, eye);
+    return onPicture(along * line.y / max(1.0 + along * line.x, 0.0001), pictureLine(to, hole, eye));
+  }
+
   // How far a hole's rays move a point of the picture to one of its images, in the picture's own pixels.
   // The primary image stands outward along the line from the hole's centre through the point, by the tan of
-  // its ray's angle at the camera less the straight line's, over the focal length; so what stands in front
+  // its ray's angle at the camera less the straight line's, over the focal length, on the plane square to the hole's
+  // direction (pictureLine); so what stands in front
   // of the hole stays where it is, and far from it the move is the weak lens's. The second ("other") stands
   // on the far side of the centre, where the camera sees its ray: the shadow's edge, the ray of b_c, is where
   // the lens draws it. A spinning hole's outline toward the image stretches both ("spin", shadowToward's of this
@@ -386,7 +423,16 @@ ${CAMERA_LEG_GLSL}
     // centre, the hole's centre between that point and the place's own side: its images lie the other way, its
     // second on that point's side, where its ray leaves the camera near the far edge of the ring
     vec2 outward = (offset > 0.0001 ? across / offset : vec2(1.0, 0.0)) * (away < 0.0 ? -1.0 : 1.0);
-    float reach = shadowToward(other ? -outward : outward, eye.z, spin);
+    float reach = spin.x > 0.0 ? shadowToward(planeWay(other ? -outward : outward, hole, eye), eye.z, spin) : eye.z;
+    // Where the line through the centre and the point runs over the picture; a ray the growth's camera sees nowhere
+    // (comovingTan) is put off the picture as it is
+    vec2 line = rayTan.x < 10000.0 ? pictureLine(outward, hole, eye) : vec2(0.0, 1.0);
+    // The point's own place over that plane's, below 0 past a quarter turn from the hole's direction, where the tans
+    // are below 0 too
+    float facing = 1.0 + dot(across, outward) * line.x;
+    float turned = reach * (rayTan.x - seenTan(straight, camera)) * abs(facing);
+    float open = other ? line.y + reach * rayTan.x * line.x : line.y - turned * line.x;
+    open = max(open, 0.0001 * line.y);
     stretch = 1.0;
     leaving = -point / max(length(point), 0.000001);
     if (stretched) {
@@ -404,7 +450,8 @@ ${CAMERA_LEG_GLSL}
       vec2 slopes = sweptSlopes(far, (other ? 6.2831853 - psi : psi) + leg.x);
       float impactPace = (slopes.x * farPace + slopes.y * (other ? -psiPace : psiPace)) / max(1.0 - slopes.y * leg.y, 0.000001);
       float seenPace = reach * rayTan.y * impactPace;
-      stretch = other ? -seenPace : 1.0 + seenPace - reach * seenTanSlope(straight, camera) * straightPace;
+      // (on the picture, by the slopes of pictureLine's two forms)
+      stretch = (other ? -seenPace : line.y + facing * abs(facing) * (seenPace - reach * seenTanSlope(straight, camera) * straightPace)) * line.y / (open * open);
       // The way its light leaves: along the radius and round the hole in the plane of the hole, the point and
       // the camera, square to the radius toward the camera's side ("aside", sin psi toward the camera less cos
       // psi along the point's offset square to the camera's way, which on that way itself is the picture's
@@ -420,8 +467,79 @@ ${CAMERA_LEG_GLSL}
       float cosine = sqrt(1.0 - sine * sine);
       leaving = from.xyz / max(size, 0.000001) * (slopes.y < 0.0 ? -cosine : cosine) + aside * (other ? -sine : sine);
     }
-    if (other) return -outward * (reach * rayTan.x) - across;
-    return outward * (reach * (rayTan.x - seenTan(straight, camera)));
+    if (other) return -outward * (reach * rayTan.x / open) - across;
+    return outward * (turned * facing / open);
+  }
+
+  // How wholly a place is the space of its own hole of a pair, 1 beside it and 0 from where the other hole's begins: "far"
+  // its distance from its hole over the reach of that hole's space, the share of the gap between the two its mass is of the
+  // pair's. Whole within a third of that reach, where the hole's own frame holds the matter round it: matter is moved by its
+  // own hole's rays first, and the other's see it where those show it
+  float ownShare (float far) {
+    return 1.0 - smoothstep(0.35, 1.0, far);
+  }
+
+  // ownShare of a place "from" the middle of "own", in the measure of "own.w", both holes as the picture has them
+  float ownSpace (vec3 from, vec4 own, vec4 other, vec3 eye) {
+    if (own.z <= 0.0 || other.z <= 0.0) return 1.0;
+    vec3 gap = vec3((other.xy - eye.xy) * (other.w / eye.z), other.w) - vec3((own.xy - eye.xy) * (own.w / eye.z), own.w);
+    float mass = own.z * own.w;
+    return ownShare(length(from) * (mass + other.z * other.w) / max(length(gap) * mass, 0.000001));
+  }
+
+  // The depth of a place "at" on the picture, "away" from the camera, once its own hole's rays have moved it "by" there:
+  // an image stands on the plane through the place square to the direction of its hole
+  float imageAway (vec2 at, vec2 by, float away, vec4 hole, vec3 eye) {
+    vec2 off = hole.xy - eye.xy;
+    float square = eye.z * eye.z + dot(off, at - eye.xy);
+    float moved = square + dot(off, by);
+    return square > 0.0 && moved > 0.1 * square ? away * square / moved : away;
+  }
+
+  // How far the rays of the hole beside it, "hole", move a place at the depth of a pair's other hole, "at" on the
+  // picture where that one's own rays show it: imageShift's law for every place about that hole at once, as pair_sight.ts
+  // lays it from the ray ("bent" its middle, level, slope and curve, "room" how far either side it is read). A place the
+  // straight line puts at the tan x of its angle from the direction of "hole" is seen at s = x + P(s) / s, P read twice
+  // where the last puts it; inside the places it is laid for, P falls as s^2 where the pair's other hole is the nearer
+  // ("room" below 0). A hole's second images are moved by it, which lie along its shadow whatever the depth of
+  // the matter; its shadow, its ring and its lens by the same numbers (bentBeside of composite_lens.ts). "map": how far
+  // the place seen moves on the picture for a step of the place, along the line from the centre of "hole" (x) and across
+  // it (y, the place taken no nearer that centre than half a pixel)
+  vec2 besideMoved (vec2 at, vec4 hole, vec3 eye, vec4 bent, float room, out vec2 map) {
+    vec2 across = at - hole.xy;
+    float offset = length(across);
+    map = vec2(1.0);
+    if (bent.y <= 0.0 || offset < 0.0001) return vec2(0.0);
+    vec2 line = pictureLine(across / offset, hole, eye);
+    float open = max(1.0 + offset * line.x, 0.0001);
+    float stands = offset * line.y / (open * eye.z);
+    float reach = abs(room);
+    float level = bent.y;
+    float seen = 0.0;
+    float off = 0.0;
+    for (int i = 0; i < 3; i++) {
+      seen = 0.5 * (stands + sqrt(stands * stands + 4.0 * level));
+      off = clamp(seen - bent.x, -reach, reach);
+      level = max(bent.y + off * (bent.z + off * bent.w), 0.0);
+    }
+    float least = bent.x - reach;
+    float pace;
+    if (room < 0.0 && seen < least) {
+      pace = 1.0 / max(1.0 - level / (least * least), 0.0001);
+      seen = stands * pace;
+    }
+    else pace = 1.0 / max(1.0 + (level / seen - (abs(off) < reach ? bent.z + 2.0 * off * bent.w : 0.0)) / seen, 0.0001);
+    // (from that plane's tans to the picture, by the slopes of pictureLine's two forms)
+    float shown = onPicture(seen * eye.z, line);
+    float close = max(line.y - seen * eye.z * line.x, 0.0001 * line.y) * open / line.y;
+    map = vec2(pace / (close * close), shown / max(offset, 0.5));
+    return across * (shown / offset - 1.0);
+  }
+
+  // A step "by" of the picture beside an image, as another hole's rays map it: "map" along that hole's "outward" way, from
+  // its centre to the image, and across it
+  vec2 mappedBeside (vec2 by, vec2 outward, vec2 map) {
+    return by * map.y + outward * (dot(by, outward) * (map.x - map.y));
   }
 
   // How much of a body's disc across its own ray an image holds on the plane of its depth, as 1 over this: the depth
@@ -555,6 +673,7 @@ ${CAMERA_LEG_GLSL}
   // the one it stands nearer in that hole's own radii
   int imagedBy (vec2 at, float away, vec4 main, vec4 second, vec3 eye) {
     if (second.z <= 0.0) return 0;
+    if (main.z <= 0.0) return 1;
     vec4 fromMain = fromHole(at, away, main, eye);
     vec4 fromSecond = fromHole(at, away, second, eye);
     return dot(fromSecond.xyz, fromSecond.xyz) * fromMain.w * fromMain.w < dot(fromMain.xyz, fromMain.xyz) * fromSecond.w * fromSecond.w ? 1 : 0;

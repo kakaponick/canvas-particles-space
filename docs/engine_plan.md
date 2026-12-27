@@ -1,9 +1,9 @@
 # The engine's plan
 
-What the scene owes as an engine: first the errors a frame or a film shows, then what lets a new body, a second
-camera, a film's moment or a new metric join it in one place. It came of an audit of the code against the practice of
-game engines, whose first two findings stand already: the bodies as a list (`docs/scene/star_system.md`) and the
-field's laws as a table (`src/lib/field_laws.ts`).
+What the scene owes as an engine: what lets a new body, a second camera, a film's moment or a new metric join it in one
+place. It came of an audit of the code against the practice of game engines, whose first findings stand already: the
+bodies as a list (`docs/scene/star_system.md`), the field's laws as a table (`src/lib/field_laws.ts`) and the errors a
+frame or a film showed, mended.
 
 The operator alone adds a piece. What a task meets on its way goes where CLAUDE.md sends a finding.
 
@@ -11,25 +11,23 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 
 | Piece | After | What it gives |
 |---|---|---|
-| 1.1 A pair's light and its matter agree | | Matter, shadows and rings of two holes stand where the rays put them |
-| 2.1 Bodies lie in two layers by their distance | 1.1 | A supernova, a neighbour's gas, the near Sun, a galaxy and a cluster in one frame |
+| 2.1 Bodies lie in two layers by their distance | | A supernova, a neighbour's gas, the near Sun, a galaxy and a cluster in one frame |
 | 2.2 A neutron star is a row of the list | 2.1 | A neutron star beside a hole, and two of them |
 | 2.3 A planet is a row of the list | 2.2 | A mapped planet beside its star and lit by it |
 | 2.4 The neighbour is a row of the list | 2.2 | Its mass pulls the field, the stars and its own gas |
 | 2.5 The near Sun is a row of the list | 2.2 | Its face and its corona on any star of the list |
-| 3.1 The step keeps the matter, a second program draws it | the past's own program | Matter that knows no camera |
+| 3.1 The step keeps the matter, a second program draws it | | Matter that knows no camera |
 | 3.2 A render stops and goes on | 3.1 | A render that breaks off loses nothing |
 | 3.3 One shot over several pods | 3.2 | A film without cuts shares its frames among pods |
 | 3.4 A second camera | 3.1 | Two views of one matter in one frame |
 | 4.1 A key hangs on an event | | "Half a second after the merger" in place of a second found by hand |
 | 5.1 The hole's mass in suns | 2.5 | Kilometres and seconds for every body |
 | 6.1 What two stacked bends leave out, in numbers | | What 6.2 is decided by |
-| 6.2 A pair's rays on a grid | 1.1, 6.1 | Two close shadows bend each other as in nature |
-| 6.3 The camera's own speed | 1.1 | What a camera in motion sees: aberration and its Doppler shift |
+| 6.2 A pair's rays on a grid | 6.1 | Two close shadows bend each other as in nature |
+| 6.3 The camera's own speed | | What a camera in motion sees: aberration and its Doppler shift |
 
-1.1 and 6.1 change different functions and run side by side; 4.1 runs beside all of 2. "The past's own program" is
-another task's: the newborn's past stepped by a program that draws nothing, on the branch `film-open`. 3.1 starts from it
-once it has landed.
+4.1 and 6.1 run beside all of 2. 3.1 starts from the program of the newborn's past, which draws nothing already
+(`STEP_SEEN` of `step_gates.ts`).
 
 ## Taking a piece
 
@@ -49,52 +47,12 @@ A piece is one task for one agent in a worktree of its own.
 6. The commit that lands it deletes its section and its row, and writes the law it settled into that part's file of
    `docs/scene/`. The last piece's commit deletes this file and the line of `docs/physics_plan.md` that names it.
 
-## 1. Errors a frame or a film shows
-
-### 1.1 A pair's light and its matter agree
-
-- **Now.**
-  - Matter stands off its own hole's shadow, some 30 px where the shadow's radius is 85 at 1080p (by hand). `stroke`
-    (`step_stroke.ts`) moves a particle by the images of both holes, while `layLensFronts` (`lens_trace.ts`) gives a hole
-    the share of the other's bend that lies behind it, none where the two stand at one depth.
-  - Off the middle of the picture a particle's images lie inside the edge the composite draws, by 6 to 17% at the
-    default pair (by hand): `imageShift` (`behind_glsl.ts`) lays an image along the picture, `seenFromHole`
-    (`composite_lens.ts`) measures on the plane square to the hole's direction. The Horizon Grid (`horizonAim`) and a
-    spinning shadow are turned as if they stood in the middle.
-  - With the main hole behind the camera the second loses its ring, its front layer and its images: `layLensFronts` asks
-    for all three by the main one.
-  - The outline of the far hole's second image is dashed in the Triple preset: `ringLight` (`composite_bodies.ts`) takes
-    its width in the screen's pixels, whatever the nearer hole's lens makes of them there.
-  - A flow's gas is lit with neither its hole's motion (`flowLight` in `line_shaders.ts` hands `heldStill` a speed of 0)
-    nor the other hole's well, and the traced disc is laid over the shadow of a second hole before it (`DISC_MAIN`).
-  - A blast that dims the frame (`u_exposure`) leaves the photon rings, the Horizon Grid and the white hole as bright as
-    they were (`BODIES_MAIN`).
-  - Two simplifications reach farther than they say, by hand. The gap's closing within a frame, a ten-thousandth of the
-    turn in `docs/scene/companion.md`, is 4% of it at touch at Inspiral 1 and near half at Inspiral 300. A hole is drawn
-    where it stands, not where its light left it: 1.1 r_s off its matter, edge on at Distance 8.
-- **Target.** One law says where a place is seen past a hole, and the particles, the shadows, the rings, the lines, the
-  bodies and the blast's echo take it. A place beside a hole, at the hole's very depth, is moved by it too: in the weak
-  field r_s (1 - b / sqrt(b² + D²)) away from it, b beside it and D before the camera. What is drawn stands where its
-  light left it; what pulls stands where it is. Each hole answers for itself what is in front of it. A frame's exposure
-  dims all of its light.
-- **Way.** The image's ray is turned in the plane of the camera, the hole and the place, then laid on the picture: for a
-  hole straight ahead that is today's text. The composite keeps its two shares (`pairLensMain`, `pairLensCompanion`),
-  each worked out on the main thread as what that law moves the hole's middle by over what the lens moves the sky there;
-  to prove: that both may be above 0 at once, since its `main` takes one after the other. A ring's width is counted in
-  the plane the ring is measured in.
-- **Done when.** The laws of `scripts/laws/rays.mjs` that take a hole straight ahead hold for one at the corner of a 16:9
-  frame, spinning too. A new law holds matter just outside each horizon of the default pair to that shadow's edge within
-  a pixel, face on and edge on, at Inspiral 0 and 30. On stills Triple's outline is whole at five moments, and a flight
-  between the holes keeps the second one's ring. The step at the defaults and with a second hole costs what it did, within
-  the card's scatter (`bench.mjs passes`).
-
 ## 2. Every body is a row of the list
 
 A planet, a neutron star, the neighbour and the near Sun each hold their place and mass in settings of their own, are
 drawn on a path of their own and shut each other out. The neighbour gives way to a supernova and the Sun to both
 (`prepareSupernova`, `prepareDonor`, `prepareSun`); any of the three drops the planet, the traced disc and a moving pair's
-echo (`compositeVariant`, `NO_PLANET`). The star and the planet are drawn over a nearer second hole, and a blast that dims
-the frame leaves them as they were. The list moves sixteen bodies, lets them pull and lays them by depth, so each becomes
+echo (`compositeVariant`, `NO_PLANET`). The star and the planet are drawn over a nearer second hole. The list moves sixteen bodies, lets them pull and lays them by depth, so each becomes
 a row of it.
 
 Decided: a row says a body's place and mass, and the settings that said them go in the same piece; the settings of its
@@ -234,7 +192,9 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
 
 ### 6.1 What two stacked bends leave out, in numbers
 
-- **Now.** Round a pair the composite bends a ray by one hole and then by the other (`LENS_MAIN`), and the knob calls 1 real.
+- **Now.** Round a pair the composite bends a ray of the sky by one hole and then by the other (`LENS_MAIN`) and lays each
+  hole's near space by a parabola of the other's own ray ([pair_sight.md](scene/pair_sight.md)); what the two together leave
+  out is measured nowhere.
 - **Target.** A table by Distance, by the holes' sizes and by the side they are seen from: how many pixels the sky and the two
   shadows' edges stand off light followed through the pair's metric (`pairMetric`). It is worked out in Node and moves no
   picture.
@@ -258,8 +218,8 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
 - **Target.** Directions crowd ahead of the camera and light shifts by its motion, by a knob that is a share of its own speed,
   1 the real thing and never past light's. Decided: 0 by default, since a film's camera move is a way of looking and no
   flight, and 1 in the Nature preset.
-- **Way.** Every direction laid on the picture passes the law of 1.1; the motion is taken there, once, for the sky, the
-  particles, the holes and the bodies.
+- **Way.** Every direction laid on the picture passes one law (`pictureLine`, `onPicture` in `behind_glsl.ts`); the motion is
+  taken there, once, for the sky, the particles, the holes and the bodies.
 - **Done when.** At 0.5 of light's speed the sky ahead crowds as aberration says and brightens as Beaming does, and a particle, a
   hole's edge and a star at one place of the sky stay together.
 

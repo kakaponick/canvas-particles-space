@@ -456,8 +456,8 @@ function SettingsBody () {
           <SettingSlider field="companionWaves" />
           <SettingsFine>
             {/* Where the orbit starts, its plane and its last turns, what the merger leaves, the second hole's own spin, its
-              ring and lens, how two at different depths see each other and how far the nearer takes what stands
-              between them, then the plane a hole alone rings in */}
+              ring, how deep behind the other a ring is hidden and how far the nearer takes what stands between them,
+              then the plane a hole alone rings in */}
             <SettingsGroup label="Orbit">
               <SettingSlider field="companionPhase" />
               <SettingSlider field="companionTilt" />
@@ -480,7 +480,6 @@ function SettingsBody () {
               <SettingSlider field="companionRingSides" />
             </SettingsGroup>
             <SettingsGroup label="Depth">
-              <SettingSlider field="companionLensDepth" />
               <SettingSlider field="companionHideDepth" />
               <SettingSlider field="threeDFrontReach" />
               <SettingSlider field="threeDFrontReachBare" />

@@ -284,6 +284,156 @@ export function seenAtHole (frame: ArrayLike<number>, axis: ArrayLike<number>, o
   out[2] = -(x * frame[0] + y * frame[1] + z * frame[2])
 }
 
+// The two holes' spins and the axis of the horizon's grid as each hole's own direction sees them (spinsAtHoles): the
+// main one's `spinTilt` from the line to the camera and `spinAxis` its turn on the plane square to that line, from up
+// toward the left, and the second's; the turn of the scene's axes onto that line (`holeTurn`: right, down and ahead of the
+// main hole, row by row), which its handles lay the axis by (axisSeen); the unit axis the grid is drawn about (`axisRight`, `axisUp`, `axisToward`),
+// its turn `horizonAxis` and the camera's longitude on that horizon, then the same of the second's grid
+export interface SpinsAtHoles {
+  holeTurn: Float64Array
+  spinTilt: number
+  spinAxis: number
+  companionSpinTilt: number
+  companionSpinAxis: number
+  axisRight: number
+  axisUp: number
+  axisToward: number
+  horizonAxis: number
+  cameraLongitude: number
+  secondGridTilt: number
+  secondGridAxis: number
+  secondGridLongitude: number
+}
+
+// What spinsAtHoles reads of the spins as the camera's own frame has them (seeSpins of companion.ts)
+export interface SpinsInFrame {
+  spinRight: number
+  spinUp: number
+  spinToward: number
+  spinAxis: number
+  seenRight: number
+  seenUp: number
+  seenToward: number
+  companionSpin: number
+  companionSpinAxis: number
+  axisRight: number
+  axisUp: number
+  axisToward: number
+  horizonAxis: number
+}
+
+const looks = new Float64Array(9)
+const axis = new Float64Array(3)
+const turnedAxis = new Float64Array(3)
+const holePose = new Float64Array(9)
+
+// An axis (right, up, toward the camera) into the frame of `looks`, into `turnedAxis`
+function axisAtHole (right: number, up: number, toward: number) {
+  axis[0] = right
+  axis[1] = up
+  axis[2] = toward
+  seenAtHole(looks, axis, turnedAxis)
+}
+
+/**
+ * Into `out`, the spins and the grids' axes as the line to each hole sees them, each hole off the middle of the picture
+ * by (`holeX`, `holeY`) and (`secondX`, `secondY`) CSS pixels from the camera's centre at the focal length `focal`: the
+ * shadow's outline, the ring, the grid and Kerr's rays are all measured on the plane square to that line (holeFrame), and
+ * a hole that moves is seen turned with all that is its own (`mainTurned`, `secondTurned`: carriedTurn).
+ */
+export function spinsAtHoles (
+  out: SpinsAtHoles, seen: SpinsInFrame, pose: ArrayLike<number>, holeX: number, holeY: number, secondX: number, secondY: number, focal: number,
+  mainTurned: ArrayLike<number>, secondTurned: ArrayLike<number>
+) {
+  for (let which = 0; which < 2; which++) {
+    holeFrame(which === 0 ? holeX : secondX, which === 0 ? holeY : secondY, focal, looks)
+    for (let row = 0; row < 9; row += 3) turnBy(which === 0 ? mainTurned : secondTurned, -1, looks, row)
+    for (let row = 0; row < 3; row++) {
+      const from = row === 0 ? 3 : row === 1 ? 6 : 0
+      for (let column = 0; column < 3; column++) {
+        holePose[3 * row + column] = looks[from] * pose[column] + looks[from + 1] * pose[3 + column] + looks[from + 2] * pose[6 + column]
+      }
+    }
+    if (which === 0) {
+      out.holeTurn.set(holePose)
+      axisAtHole(seen.spinRight, seen.spinUp, seen.spinToward)
+      const across = Math.sqrt(turnedAxis[0] * turnedAxis[0] + turnedAxis[1] * turnedAxis[1])
+      out.spinTilt = Math.atan2(across, turnedAxis[2])
+      out.spinAxis = across > 0 ? Math.atan2(-turnedAxis[0], turnedAxis[1]) : seen.spinAxis
+      axisAtHole(seen.axisRight, seen.axisUp, seen.axisToward)
+      out.axisRight = turnedAxis[0]
+      out.axisUp = turnedAxis[1]
+      out.axisToward = turnedAxis[2]
+      out.horizonAxis = turnedAxis[0] !== 0 || turnedAxis[1] !== 0 ? Math.atan2(-turnedAxis[0], turnedAxis[1]) : seen.horizonAxis
+      out.cameraLongitude = meridianLongitude(holePose, turnedAxis[0], turnedAxis[1], turnedAxis[2], out.horizonAxis)
+      continue
+    }
+    // The second's grid turns about its own spin, about the main grid's axis while it has none
+    const spins = seen.companionSpin > 0
+    if (spins) axisAtHole(seen.seenRight, seen.seenUp, seen.seenToward)
+    else axisAtHole(seen.axisRight, seen.axisUp, seen.axisToward)
+    const across = Math.sqrt(turnedAxis[0] * turnedAxis[0] + turnedAxis[1] * turnedAxis[1])
+    const long = Math.sqrt(across * across + turnedAxis[2] * turnedAxis[2])
+    out.secondGridTilt = Math.atan2(across, turnedAxis[2])
+    out.secondGridAxis = across > 0 ? Math.atan2(-turnedAxis[0], turnedAxis[1]) : spins ? seen.companionSpinAxis : seen.horizonAxis
+    out.secondGridLongitude = meridianLongitude(holePose, turnedAxis[0] / long, turnedAxis[1] / long, turnedAxis[2] / long, out.secondGridAxis)
+    out.companionSpinTilt = spins ? out.secondGridTilt : 0
+    out.companionSpinAxis = spins ? out.secondGridAxis : seen.companionSpinAxis
+  }
+}
+
+// A hole as the light that shows it left it, each three numbers along the camera's right, down and ahead: where it stands
+// (`stands`) and how far that is from where the frame has it (`off`), CSS pixels at the pivot's depth; how fast it moved
+// then (`moves`), in light's speed; and the turn it is seen by for that (`turned`: carriedTurn)
+export interface HoleCarried {
+  stands: Float64Array
+  off: Float64Array
+  moves: Float64Array
+  turned: Float64Array
+}
+
+export const createCarried = (): HoleCarried => ({
+  stands: new Float64Array(3), off: new Float64Array(3), moves: new Float64Array(3), turned: new Float64Array(3)
+})
+
+/**
+ * Into `out`, the turn a body that moves at `moves` (light's speed) and stands at `stands` is seen by, both along the
+ * camera's right, down and ahead: its axis times its sine. The light of a body's far side leaves before its near side's,
+ * so one in steady motion is seen whole and turned (Penrose 1959, Terrell 1959): from the way its light leaves in its own
+ * frame to the way it comes to the camera, by the aberration's angle.
+ */
+export function carriedTurn (moves: ArrayLike<number>, stands: ArrayLike<number>, out: Float64Array) {
+  const away = Math.sqrt(stands[0] * stands[0] + stands[1] * stands[1] + stands[2] * stands[2])
+  const speedSq = moves[0] * moves[0] + moves[1] * moves[1] + moves[2] * moves[2]
+  if (!(away > 0) || !(speedSq > 0)) {
+    out.fill(0)
+    return
+  }
+  const gamma = 1 / Math.sqrt(1 - Math.min(speedSq, 0.999999))
+  const coming = -(moves[0] * stands[0] + moves[1] * stands[1] + moves[2] * stands[2]) / away
+  const share = (1 - gamma / (1 + gamma) * coming) / ((1 - coming) * away)
+  out[0] = (moves[1] * stands[2] - moves[2] * stands[1]) * share
+  out[1] = (moves[2] * stands[0] - moves[0] * stands[2]) * share
+  out[2] = (moves[0] * stands[1] - moves[1] * stands[0]) * share
+}
+
+/** Turns the vector of `rows` that starts at `at` by carriedTurn's `turn`, back by it where `sense` is -1. */
+export function turnBy (turn: ArrayLike<number>, sense: number, rows: Float64Array | Float32Array, at: number) {
+  const wx = turn[0] * sense
+  const wy = turn[1] * sense
+  const wz = turn[2] * sense
+  const sineSq = wx * wx + wy * wy + wz * wz
+  if (sineSq === 0) return
+  const cosine = Math.sqrt(Math.max(1 - sineSq, 0))
+  const x = rows[at]
+  const y = rows[at + 1]
+  const z = rows[at + 2]
+  const along = (wx * x + wy * y + wz * z) / (1 + cosine)
+  rows[at] = x * cosine + wy * z - wz * y + wx * along
+  rows[at + 1] = y * cosine + wz * x - wx * z + wy * along
+  rows[at + 2] = z * cosine + wx * y - wy * x + wz * along
+}
+
 // Nothing of a black hole is drawn nearer the camera than this, in scene units
 export const NEAR_DEPTH = 1
 
@@ -396,6 +546,90 @@ export interface PairKicked {
   kickedZ: number
 }
 
+// Where a hole of the pair stood from the pair's centre `back` seconds before the frame (pairStood of pair_sight.ts):
+// false for a hole that stands still in the scene
+export type HoleStood = (back: number, second: boolean, out: Float64Array) => boolean
+
+// Rounds of a hole's delay on its own place: each leaves the hole's speed over light's of the last one's miss, and light
+// crosses the space a hole moves through in a round at half light's speed in a thousandth of a pixel by the last
+const LEFT_ROUNDS = 12
+const left = new Float64Array(3)
+let leftBack = 0
+// Seconds either side of that moment the hole's speed is read over: its turn over them is a thousandth of a radian at
+// the merger's own rate
+const SPEED_SPAN = 0.0005
+const soon = new Float64Array(3)
+
+// Into `left`, where the hole (the `second` or the main one) stood when the light that shows it left it, scene units, and
+// `leftBack` how long ago: the pair's centre at `x`, `y`, `z`, `unit` a main radius there, `light` CSS pixels at the pivot a
+// second, `delayed` the share of the delay taken. The delay is counted from the light that leaves the pivot's depth
+// straight ahead, as matter's is (step_retarded.ts). False where the hole stands still
+function holeLeft (
+  stood: HoleStood, second: boolean, pose: ArrayLike<number>, x: number, y: number, z: number, unit: number, pivot: number, focal: number,
+  light: number, delayed: number
+) {
+  leftBack = 0
+  for (let round = 0; round < LEFT_ROUNDS; round++) {
+    if (!stood(leftBack, second, left)) return false
+    left[0] = x + left[0] * unit
+    left[1] = y + left[1] * unit
+    left[2] = z + left[2] * unit
+    if (!(light > 0)) return true
+    const away = left[2] - pivot
+    const right = pose[0] * left[0] + pose[1] * left[1] + pose[2] * away + pose[9]
+    const down = pose[3] * left[0] + pose[4] * left[1] + pose[5] * away + pose[10]
+    const ahead = pose[6] * left[0] + pose[7] * left[1] + pose[8] * away + pose[11]
+    const next = delayed * (Math.sqrt(right * right + down * down + ahead * ahead) / pivot - 1) * focal / light
+    if (Math.abs(next - leftBack) < 1e-9) return true
+    leftBack = next
+  }
+  return true
+}
+
+// Into `out`, a hole as its light left it: `left` where holeLeft found one that moves (`moving`), else where the frame has
+// it (`x`, `y`, `z`), which is then drawn
+function layCarried (
+  out: HoleCarried, moving: boolean, stood: HoleStood, second: boolean, pose: ArrayLike<number>, x: number, y: number, z: number, unit: number,
+  pivot: number, focal: number, light: number
+) {
+  const { stands, off, moves } = out
+  const perScene = focal / pivot
+  moves.fill(0)
+  if (!moving) {
+    left[0] = x
+    left[1] = y
+    left[2] = z
+  } else if (light > 0) {
+    stood(leftBack - SPEED_SPAN, second, soon)
+    stood(leftBack + SPEED_SPAN, second, axis)
+    const pace = unit * perScene / (2 * SPEED_SPAN * light)
+    for (let i = 0; i < 3; i++) axis[i] = (soon[i] - axis[i]) * pace
+    // (no hole outruns light: a knob that turns the pair faster is a show, seen as fast as light has it)
+    const most = 0.99 / Math.max(Math.hypot(axis[0], axis[1], axis[2]), 0.99)
+    for (let row = 0; row < 3; row++) moves[row] = most * (pose[3 * row] * axis[0] + pose[3 * row + 1] * axis[1] + pose[3 * row + 2] * axis[2])
+  }
+  for (let row = 0; row < 3; row++) {
+    const right = pose[3 * row]
+    const down = pose[3 * row + 1]
+    const ahead = pose[3 * row + 2]
+    stands[row] = (right * left[0] + down * left[1] + ahead * (left[2] - pivot) + pose[9 + row]) * perScene
+    off[row] = (right * (left[0] - x) + down * (left[1] - y) + ahead * (left[2] - z)) * perScene
+  }
+  carriedTurn(moves, stands, out.turned)
+}
+
+/**
+ * Into `seen`, where the `second` hole, or the main one, of a pair stood by `stood` is on the picture when its light left
+ * it: `x`, `y`, `z` the pair's centre and `unit` a main radius there, scene units; the rest as layHolesSeen has them.
+ */
+export function pairHoleSeen (
+  seen: PointSeen, stood: HoleStood, second: boolean, pose: ArrayLike<number>, vanishX: number, vanishY: number, x: number, y: number, z: number,
+  unit: number, pivot: number, focal: number, light: number, delayed: number
+) {
+  holeLeft(stood, second, pose, x, y, z, unit, pivot, focal, light, delayed)
+  lookAt(pose, vanishX, vanishY, left[0], left[1], left[2], pivot, focal, seen)
+}
+
 // On screen, each black hole and the centre they turn about. Scale: size against that at the pivot's distance, 0 hides
 // one behind the camera. Away: how far in front of the camera, scene units.
 export interface HolesSeen {
@@ -408,14 +642,19 @@ export interface HolesSeen {
   centreScale: number
   holeAway: number
   companionAway: number
+  cut: boolean
+  mainCarried: HoleCarried
+  secondCarried: HoleCarried
 }
 
 // The holes as the camera sees them this frame, into `out`, and the camera's pose into the step's settings and
-// the frame; `seen` is scratch, `state` gives the cut (Cut at Turn, Cut at Move)
+// the frame; `seen` is scratch, `state` gives the cut (Cut at Turn, Cut at Move). Each hole of a pair is seen where it
+// stood when the light that shows it left it (`stood`, `light`, `delayed`: holeLeft), and pulls from where it stands
+// (holeWorldX...)
 export function layHolesSeen (
   out: HolesSeen, settings: HolesPlaced, frame: FrameTurned, pose: ArrayLike<number>, hole: { x: number, y: number },
   view: CameraFrom, seen: PointSeen, state: Pick<SimulationSettings, 'cameraCutTurn' | 'cameraCutShift'>,
-  twoHoles: PairStands, flown: PairKicked, camera: CameraStands
+  twoHoles: PairStands, flown: PairKicked, camera: CameraStands, stood: HoleStood, light: number, delayed: number
 ) {
   const { mainSceneX, mainSceneY, mainSceneZ, companionSceneX, companionSceneY, companionSceneZ } = twoHoles
   const { pairUnit, kickedX, kickedY, kickedZ } = flown
@@ -442,12 +681,20 @@ export function layHolesSeen (
   settings.companionWorldX = pairX + companionSceneX * unit
   settings.companionWorldY = pairY + companionSceneY * unit
   settings.companionWorldZ = pairZ + companionSceneZ * unit
-  lookAt(pose, settings.vanishX, settings.vanishY, settings.companionWorldX, settings.companionWorldY, settings.companionWorldZ, pivot, focal, seen)
+  layCarried(
+    out.secondCarried, holeLeft(stood, true, pose, pairX, pairY, pairZ, unit, pivot, focal, light, delayed), stood, true, pose,
+    settings.companionWorldX, settings.companionWorldY, settings.companionWorldZ, unit, pivot, focal, light
+  )
+  lookAt(pose, settings.vanishX, settings.vanishY, left[0], left[1], left[2], pivot, focal, seen)
   settings.companionX = seen.x
   settings.companionY = seen.y
   const companionAway = seen.depth
   const companionScale = companionAway > NEAR_DEPTH ? pivot / companionAway : 0
-  lookAt(pose, settings.vanishX, settings.vanishY, settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, pivot, focal, seen)
+  layCarried(
+    out.mainCarried, holeLeft(stood, false, pose, pairX, pairY, pairZ, unit, pivot, focal, light, delayed), stood, false, pose,
+    settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, unit, pivot, focal, light
+  )
+  lookAt(pose, settings.vanishX, settings.vanishY, left[0], left[1], left[2], pivot, focal, seen)
   const holeX = seen.x
   const holeY = seen.y
   const holeAway = seen.depth
@@ -479,6 +726,7 @@ export function layHolesSeen (
   const cut = !view.stepped || Math.abs(turned) > cutTurn || Math.abs(raised) > cutTurn ||
     Math.abs(roll - view.roll) > cutTurn || Math.abs(lookYaw - view.lookYaw) > cutTurn ||
     Math.abs(lookPitch - view.lookPitch) > cutTurn || moved > state.cameraCutShift
+  out.cut = cut
   settings.cameraYawFrom = cut ? yaw : view.yaw
   settings.cameraPitchFrom = cut ? pitch : view.pitch
   settings.cameraRollFrom = cut ? roll : view.roll
@@ -597,7 +845,8 @@ export const cutZoomOf = (cameraCutZoom: number) => 1 + cameraCutZoom
 export const pivotOf = (state: SimulationSettings) => Math.max(state.farZ * state.blackHoleDepth / 100, state.farZ * state.threeDNearest)
 
 // A hole as a frame drew it, CSS pixels: the composite's zoom and shake over the camera's sight of it (layHolesSeen,
-// layZoom). `radius` is the shadow's, 0 while none is seen.
+// layZoom), where the other hole's rays show it (layPairBends of pair_sight.ts). `radius` is the shadow's, 0 while none
+// is seen.
 export interface HoleOnScreen {
   x: number
   y: number
@@ -606,8 +855,8 @@ export interface HoleOnScreen {
 
 // What holeOnScreen reads of the composite a frame laid
 export interface HoleDrawn {
-  holeX: number
-  holeY: number
+  holeShownX: number
+  holeShownY: number
   horizon: number
   fallU: number
   cameraZoom: number
@@ -619,16 +868,16 @@ export interface HoleDrawn {
 
 export function holeOnScreen (out: HoleOnScreen, drawn: HoleDrawn) {
   const zoom = drawn.cameraZoom
-  out.x = drawn.zoomX + (drawn.holeX - drawn.shakeX - drawn.zoomX) * zoom
-  out.y = drawn.zoomY + (drawn.holeY - drawn.shakeY - drawn.zoomY) * zoom
+  out.x = drawn.zoomX + (drawn.holeShownX - drawn.shakeX - drawn.zoomX) * zoom
+  out.y = drawn.zoomY + (drawn.holeShownY - drawn.shakeY - drawn.zoomY) * zoom
   // The falling camera (falling_camera.ts) sees no hole at a place of the scene to mark or to take hold of
   out.radius = drawn.fallU > 0 ? 0 : drawn.horizon * zoom
 }
 
 // What secondOnScreen reads of the composite a frame laid
 export interface SecondDrawn {
-  companionX: number
-  companionY: number
+  companionShownX: number
+  companionShownY: number
   companionRadius: number
   cameraZoom: number
   zoomX: number
@@ -640,8 +889,8 @@ export interface SecondDrawn {
 // holeOnScreen for the second hole: radius 0 while none is seen
 export function secondOnScreen (out: HoleOnScreen, drawn: SecondDrawn) {
   const zoom = drawn.cameraZoom
-  out.x = drawn.zoomX + (drawn.companionX - drawn.shakeX - drawn.zoomX) * zoom
-  out.y = drawn.zoomY + (drawn.companionY - drawn.shakeY - drawn.zoomY) * zoom
+  out.x = drawn.zoomX + (drawn.companionShownX - drawn.shakeX - drawn.zoomX) * zoom
+  out.y = drawn.zoomY + (drawn.companionShownY - drawn.shakeY - drawn.zoomY) * zoom
   out.radius = drawn.companionRadius * zoom
 }
 
@@ -653,8 +902,8 @@ export interface AxisSeen {
 }
 
 /**
- * Into `out`, the axis of Spin Tilt and Spin Axis (`tilt`, `axis`, degrees) as the camera's turn (`turn`, the pose's
- * first nine, row by row) sees it. The knobs lay it for the camera at rest (stepTwoHoles of companion.ts): Spin Axis 0
+ * Into `out`, the axis of Spin Tilt and Spin Axis (`tilt`, `axis`, degrees) as a turn of the scene's axes (`turn`, row by
+ * row: spinsAtHoles's holeTurn, along the line to the hole) sees it. The knobs lay it for the camera at rest (stepTwoHoles of companion.ts): Spin Axis 0
  * points up the screen, above 0 round to the left, Spin Tilt leans it from the line to the camera; the turn carries it
  * like everything in the scene (seeSpins).
  */

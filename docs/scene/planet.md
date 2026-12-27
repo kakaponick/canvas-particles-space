@@ -30,7 +30,7 @@ Checked:
 
 ## It stands in the scene
 
-`turnPlanet` (`src/lib/planet_turn.ts`) is a few numbers a frame: the planet's own turn (its map's place at the middle for the rest camera, its roll, Spin run up on the scene's clock) through the pose's turn (`composite.turn`) and the viewer's tilt into one turn from camera to map, the sun the other way, and the map's u facing the camera.
+`turnPlanet` (`src/lib/planet_turn.ts`) is a few numbers a frame: the planet's own turn (its map's place at the middle for the rest camera, its roll, Spin run up on the scene's clock) through the turn onto the line from the camera to it (`composite.holeTurn`), so aside of the middle it shows the side it has toward the camera, and the viewer's tilt into one turn from camera to map, the sun the other way, and the map's u facing the camera.
 
 ## Its map is handed over
 

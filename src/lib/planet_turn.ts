@@ -22,10 +22,10 @@ function times (a: Float64Array, b: Float64Array, out: Float64Array) {
 
 /**
  * How the camera sees the planet this frame.
- * - `cameraTurn`: the camera's pose, row by row, that sends the scene's x, y, z (right, down, away) into its right,
- *   down, ahead (identity: straight on)
- * - the planet stands in the scene as the rest camera (no turn) sees it: `latitude`, `longitude` the map's place at its
- *   middle, degrees; `roll` its north turned counterclockwise on the picture
+ * - `cameraTurn`: what sends the scene's x, y, z (right, down, away) into the right, down and ahead of the line from the
+ *   camera to the planet, row by row (holeTurn of camera_pose.ts; identity: straight on)
+ * - the planet stands in the scene as the rest camera (no turn) sees it in the middle of its picture: `latitude`,
+ *   `longitude` the map's place at its middle, degrees; `roll` its north turned counterclockwise on the picture
  * - its sun is `sunX` to the right and `sunY` above its middle, in shares of its radius: 1 away puts the terminator
  *   through the middle, 2 puts the sun behind
  * - the viewer's tilt swings the camera round it by `swingX` to the right and `swingY` up, degrees
@@ -117,7 +117,7 @@ export interface PlanetTurned {
 
 /**
  * A stage of advance (scene.ts) calls it: runs the planet's turn up by `dt` seconds and lays it in the hole's stead,
- * `planetAt` its surface (0: none), seen through `seenTurn`, this frame's pose; the viewer's tilt `tiltX`, `tiltY`
+ * `planetAt` its surface (0: none), seen through `seenTurn`, along the line to it (holeTurn); the viewer's tilt `tiltX`, `tiltY`
  * swings it unless `reducedMotion`, the page's.
  */
 export function layPlanet (
