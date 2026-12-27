@@ -4,10 +4,11 @@
 development and on any build opened with `?agent`, and `window.space.help()` lists its commands.
 
 1. Open the page with the `chrome-devtools` MCP server, which starts its own headless Chrome with a fresh
-   profile: `navigate_page` to `http://localhost:5173/` (`pnpm dev`; the opening is over, `?opening` plays
-   it) or to `https://space.xn--c6t.net/?agent`. A page just opened compiles its programs first, ten seconds
-   and more: done when `window.space.readout().fps` is above 0 (an opening replayed before that stands at 0
-   s).
+   profile: `navigate_page` to `http://localhost:5173/` (`pnpm dev`; in a worktree open what `node
+   scripts/screen.mjs dev` prints, since 5173 may be another checkout's; the opening is over, `?opening`
+   plays it) or to `https://space.xn--c6t.net/?agent`. A page just opened compiles its programs first, ten
+   seconds and more: done when `window.space.readout().fps` is above 0 (an opening replayed before that
+   stands at 0 s).
 2. `evaluate_script` with `() => window.space.set({ blackHoleSize: 12 })`, and the same way for every
    command of `help()`. `set` reports what it moved onto a slider in `clamped` (`{ key, asked, set, why }`)
    and what changes nothing as the scene stands in `inert` (`{ key, because }`); an unknown key fails with
@@ -27,8 +28,8 @@ development and on any build opened with `?agent`, and `window.space.help()` lis
   changed unless the change was the task.
 - The live scene has a random seed and a cursor: a picture that must come out the same twice is a film.
 - GL warnings are judged on a production build (`npx vite preview --port <p> --strictPort` in the
-  checkout): the dev page logs `glGetProgramiv: Program object expected` dozens of times from the scene
-  React makes and drops while its programs compile.
+  checkout, its `dist/` first brought from a pod by `node scripts/pod.mjs run --pod shared --no-page --back
+  dist -- pnpm build`): the dev page logs false `glGetProgramiv: Program object expected` errors.
 
 ## Playing a film in the page
 
@@ -43,12 +44,12 @@ Driving the film mode from a script: open the film at its second (`?film=<name>&
 pause it by the play button (`aria-keyshortcuts="Space"`). The timeline captures the pointer before it
 moves, so a synthetic drag on it seeks nothing, while a turn of the canvas takes synthetic pointer events.
 Test a paused redraw with a setting that shows at once (Black Hole Size by PageUp on its slider). Reload the
-page after any edit of the film mode's files: a hot reload leaves the old canvas behind. Where the mode's
-stage stays empty (chrome-devtools' headless Chrome, 2026-11-29), `evaluate_script` drives the engine:
-import `/src/lib/film_live.ts`, make the film with `loadFilm(name, text, [], null)`, play it with
-`createLivePlayer(film, 1, report, problem, { loop })`, its canvas appended to the body.
+page after any edit of the film mode's files. Where the mode's stage stays empty (chrome-devtools' headless
+Chrome, 2026-11-29), `evaluate_script` drives the engine: import `/src/lib/film_live.ts`, make the film with
+`loadFilm(name, text, [], null)`, play it with `createLivePlayer(film, 1, report, problem, { loop })`, its
+canvas appended to the body.
 
-The page drives its film by the browser's frames, so a hidden tab holds it still until shown.
+A hidden tab holds the page's film still until shown.
 
 `window.space.film.live(film, { from?, loop?, input? })` plays a film, a script or a name in `films/` the
 same way, `film.liveTime()` says where it is, and `film.liveStop()` stops it and puts back the settings
@@ -63,7 +64,6 @@ What a live film leaves on the page:
 - **Its seconds.** A wait for a second and a screenshot are two calls, the second landing a second or two
   later: judge a second by `space.mjs preview` at it, or on the page after `film.liveStop({ keep: true })`
   with that second's values set.
-- **Its settings**, until `film.liveStop`: the page's own come back with it, and a page closed or reloaded
-  under the film opens with them, since a film in the scene is not written into the saved ones.
+- **Its settings**, until `film.liveStop`; a page closed or reloaded under it opens with the page's own.
 
 An endless show on the user's page, told as it plays, is the `live-gen` skill.

@@ -29,10 +29,9 @@ Keys: the sheet `gridSheet`, `gridDepth`; rings and spokes `gridRings`, `gridSpo
   out. Seen at `cameraPitch` -66, a wide funnel; 6 radii deep at `gridSpan` 0.6 shows its short vertical lip at
   the shadow.
 - The textbook's wide bowl with a star on its bottom: `gridWellWidth` 2.5, `gridDepth` 1.6, `gridLift` 0.62 at
-  `cameraPitch` -66 (`films/infographic_style/infographic_style.js`); `gridWellWidth` 1 is a narrow tube at
-  any depth. A deep well lifted far (`gridLift` above about 0.7 with `gridDepth` 3.2 or more) raises the sheet
-  past the camera, which then sees its near half from below: make the bowl wider, not deeper, or raise the
-  camera (`cameraMoveUp`).
+  `cameraPitch` -66 (the `Bent Light` preset); `gridWellWidth` 1 is a narrow tube at any depth. A deep well
+  lifted far (`gridLift` above about 0.7 with `gridDepth` 3.2 or more) raises the sheet past the camera, which
+  then sees its near half from below: make the bowl wider, not deeper, or raise the camera (`cameraMoveUp`).
 - `gridLensed` 1 bends the lines twice (the dent already places them where light is seen): use it for a sheet
   that is matter in the scene, with `gridDepth` lowered.
 - The throat's light: `gridThroatGlow` and `gridLight` both add to `gridColor`, so high values turn the throat
@@ -66,8 +65,8 @@ Keys: `gridRide`, `gridRideOrbit`, `gridRideReach`; what moves it `gravityStreng
 - The count is the shot's: the disc covers the sheet out to `gridRideReach`, and from the side the flat part's
   strokes crowd. Sweep `numParticles` and `baseBrightness` at the shot's framing until the sheet's lines show
   through.
-- A spinning hole tips its equator and the sheet toward its axis (`orbitalSpinFollow`): at the defaults
-  (`spinAxis` 0, `spinTilt` 80, `blackHoleSpin` 0.9) `cameraPitch` -65 sees the sheet from the side its well
+- A spinning hole tips its equator and the sheet toward its axis (`orbitalSpinFollow`): at `blackHoleSpin` 0.9
+  and the default axis (`spinAxis` 0, `spinTilt` 80) `cameraPitch` -65 sees the sheet from the side its well
   hangs on. With the line of flight in the disc's plane (`spinAxis` 180, `spinTilt` 80), a jump of `baseSpeed`
   from 0.044 to 0.178 throws the orbits off their circles and spills the disc's edge within two seconds.
 

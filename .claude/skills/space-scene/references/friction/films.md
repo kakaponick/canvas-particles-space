@@ -1,6 +1,6 @@
 # Friction: making and checking films
 
-Entries of the friction log (friction.md gives their shape and when one is due) on previews, the film mode, reels, voices and the live page, newest first.
+On previews, the film mode, reels, voices and the live page, newest first; friction.md gives an entry's shape.
 
 ### A blink at a cut: the first frame without what the clip draws (2026-12-26)
 - Missing: a note of the plan for a graphic that stands from a clip's second 0 with a `fade`, 0.01 too, where the clip arrives by a

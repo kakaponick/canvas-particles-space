@@ -115,10 +115,11 @@
   `PLACES` in `films/pictures/fine_ground.py`.
 - **A place's credit** stands in the `about` of the film's `meta.json`, which the page shows, and in the description the film is
   published with.
-- A body that is not a black hole (a planet, a star seen as a disc) is a picture over the hole: an image
-  centred at `{ hole: [0, 0] }` with `lensingEnabled` and `ringEnabled` false, while the hole under it still
-  pulls the particles; its size and what else to turn off: craft/recipes.md, "A body over a hole".
-  `films/fourth_dimension/clips/04_experiment.js` stands the Earth so, drawn 2.62 radii wide.
+- The Earth at the hole is the scene's `planet` (knobs/planet.md): the lens and the sheet follow its mass,
+  and the camera circles it. Another body that is not a black hole (a star seen as a disc) is a picture over
+  the hole: an image centred at `{ hole: [0, 0] }` with `lensingEnabled` and `ringEnabled` false, while the
+  hole under it still pulls the particles; its size and what else to turn off: craft/recipes.md, "A body
+  over a hole".
 - A man-made thing (a spacecraft, a clock, a telescope) is a prop, modelled, lit and turned by its script
   (craft/props.md). What a script models badly (a planet's surface, a landscape) is a generated picture cut
   out on a clear ground. What the simulation is about is drawn by its code: a neutron star is
@@ -132,8 +133,6 @@
   clear ground (about 30 s, about 25 a day); check the alpha before use. Light it in the prompt as the scene
   lights it (the star's colour, its side), scale it to about 800 px wide, and where the picture's border cuts
   the object off, fade the alpha over that border or put it off the frame.
-  `films/infographic_style/infographic_style.js` stands its observatory so, its dome's slit where the light
-  ends.
 - Lay an arrow over a stream the particles already draw: the arrow names the motion, the particles show it.
 - Shapes lie over `fade` and under the captions, so a chart can stand on black. A shape that belongs to the
   picture takes an opacity that follows the fade (`1 - dark(s)`, the curve the fade's track is driven by),
@@ -145,8 +144,8 @@
   ramps only the body. Where the chapter kit fades the picture in under the title, that disc stands alone on
   the lit sheet: a black rect over the frame (`size` [1.9, 1.05]) holds it black, opacity 1 until the title
   is gone, then 0 over 0.6 s, the body ramped over the same 0.6 s.
-- A `width` takes a number, not a value: a body that thins as it stretches is a thick stroke whose
-  `opacity` follows the value over a thin one.
+- A stroke's `width` takes a number, not a value (an image's or a globe's, its size, takes either): a body
+  that thins as it stretches is a thick stroke whose `opacity` follows the value over a thin one.
 - Two forms of one height side by side at one level read as letters (a ring and an arch as "оп"): set them
   apart down the frame's diagonal, or give one a step, before the first preview.
 

@@ -1,7 +1,8 @@
 # A second black hole and its waves
 
-Its waves show only on the sheet: `companionWaves` above 0 with `gridSheet` on and `gridWaveLift` above 0.
-A wave moves no picture, so the sky, the stars, the nebula, `gridSky` and the particles do not show it. The
+Its waves show only on the sheet: `companionWaves` and `gridWaveLift` above 0 with `gridSheet` on, or with
+`gridRide`, whose matter and flows rise and sink with it (`gridRideWave`), its lines off or on. A wave moves
+no picture, so the sky, the stars, the nebula, `gridSky` and particles off the sheet do not show it. The
 plane's precession needs a spin on either hole and `companionPrecession` above 0.
 
 | What | Keys |
@@ -16,13 +17,13 @@ plane's precession needs a spin on either hole and `companionPrecession` above 0
 | Two holes at different depths, each bending the other's light | `companionLensDepth`, `companionHideDepth` |
 
 - The two turn by Kepler's law, so closing `companionDistance` speeds them up by itself, and moving it from
-  far to 0 over a film is a merger (the in ease on its last key). `companionSpeed` ends at 1, nature's: past
-  it a closing pair's holes would outrun the world's light (E50), and a film's value above it is clamped to 1.
-  At 1 a turn takes many seconds, Kepler's: a turn's time goes as the gap to the 1.5, so a short film that shows
-  the pair circling brings it closer (half the gap, 2.8 times the turns) or lets `companionInspiral` close it.
-- At 0 they are one hole that rings, sends a last wave and flies off at the kick the waves give it: a pixel a
-  second or less without spin, some 16 px/s at 1080p for a superkick (equal holes of spin 0.9 at 51
-  degrees to the orbit, their spins' parts in its plane opposed). A superkick's size goes with the angle from
+  far to 0 over a film is a merger (the in ease on its last key). `companionSpeed` is clamped at 1, nature's:
+  past it a closing pair's holes would outrun the world's light (E50). At 1 a turn takes many seconds: its time
+  goes as the gap to the 1.5, so a short film that shows the pair circling brings it closer (half the gap, 2.8
+  times the turns) or lets `companionInspiral` close it.
+- At `companionDistance` 0 they are one hole that rings, sends a last wave and flies off at the kick the waves
+  give it: a pixel a second or less without spin, some 16 px/s at 1080p for a superkick (equal holes of spin
+  0.9 at 51 degrees to the orbit, their spins' parts in its plane opposed). Its size goes with the angle from
   the line they meet on to those parts, round the way the pair turns: largest near 105 and 275 degrees, down
   the orbit's axis and up it, none near 20 and 200. Under `merger`, `companionPhase` turns the line.
 - `companionInspiral` merges the pair by itself. Pick the gap for the turns and the multiple for the
@@ -60,18 +61,17 @@ plane's precession needs a spin on either hole and `companionPrecession` above 0
 - A merger deepens the main well by the second hole's mass in a moment, and the sheet, lifted by that depth
   (`gridLift`), rises with it: a camera low over it is under it from then on. At `blackHoleSize` 6 and
   `companionSize` 0.8 `cameraPitch` -55 stays above through the ringing and -65 does not.
-- Crests seen while the pair still circles: two crests stand as far apart as light runs in half a turn, and a
-  turn's time goes as the gap to the 1.5, so a wide pair sends long, low crests no lift raises without first
-  folding the wells into needles. Bring the pair close instead, the Binary preset: `companionDistance` 2.2, a
-  fifth past touching for `companionSize` 0.8 (a turn in 2.3 s, crests some 17 radii apart), `companionWaves`
-  13.5 and `gridWaveLift` 10, `gridCell` 3 at `cameraPitch` -55, `companionSpeed` 1, ripples the whole sheet and
-  keeps both shadows in sight. At `companionDistance` 4 (43 radii between crests) the sheet past the wells
-  stands flat; at 2 and 1.9 the lines over the pair, lifted by the strain held at the orbit's edge, rise into a
-  tent of white needles that hides the shadows, and so they do at 2.2 with `gridCell` 2.5 and `gridWaveLift` 12.
-  `cameraPitch` -55 shows the spiral's crests across the sheet better than -66. Hole Clearing does not reach the
-  needles (`gridClearing` 3, or `gridClearingEdge` 7, drew the same needles): they are lines outside it. Close the
-  clearing to 1.04 over the last 2.5 s before a merger: closed after it, a black pit stands round the merged
-  hole.
+- Crests seen while the pair still circles: they stand as far apart as light runs in half a turn, so a wide
+  pair sends long, low crests no lift raises without first folding the wells into needles. Bring the pair
+  close instead, the Binary preset: `companionDistance` 2.2, a fifth past touching for `companionSize` 0.8 (a
+  turn in 2.3 s, crests some 17 radii apart), `companionWaves` 13.5 and `gridWaveLift` 10, `gridCell` 3 at
+  `cameraPitch` -55, `companionSpeed` 1, ripples the whole sheet and keeps both shadows in sight. At
+  `companionDistance` 4 (43 radii between crests) the sheet past the wells stands flat; at 2 and 1.9 the lines
+  over the pair, lifted by the strain held at the orbit's edge, rise into a tent of white needles that hides
+  the shadows, and so they do at 2.2 with `gridCell` 2.5 and `gridWaveLift` 12. `cameraPitch` -55 shows the
+  spiral's crests across the sheet better than -66. Hole Clearing does not reach the needles at `gridClearing`
+  3 or `gridClearingEdge` 7: they are lines outside it. Close the clearing to 1.04 over the last 2.5 s before
+  a merger: closed after it, a black pit stands round the merged hole.
 - A wave comes from something that moved: let a ripple come from a pair closing in, ending in its ringing,
   or run `ringing` (ringdown.md) where a hole has just formed. A hole alone rings in the plane `loneTilt`
   and `loneNode` set: a film that removes the second hole after a merger sets them to the pair's tilt and

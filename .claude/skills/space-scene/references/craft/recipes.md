@@ -74,7 +74,7 @@ A body over a hole (a planet, a star) keeps the hole and its well and covers the
   well is a billionth of a black hole's; the throat glow also washes out white marks on the wall), and
   `gridClearing` with `gridClearingEdge` 0, which otherwise cut a dark disc where the hole is seen when the
   picture stands below it in the well.
-- `films/fourth_dimension_pop/clips/06_above.js` and `films/infographic_style/infographic_style.js` do it.
+- `films/fourth_dimension_pop/clips/11_test.js` and `13_fall.js` do it with the Earth.
 
 A galaxy on the sheet sits in a shallow dish, since the sheet's dent is a black hole's throat at any depth:
 the hole small (size 3) and its well widened as many times (Well Width), depth 1.2 of the old radii; the core
@@ -90,8 +90,8 @@ eye. A ring flow (From equal to To) beside it draws a solid tube. `films/fourth_
 
 A blast in slow motion: `lightCrossTime` a few times the real one (at 4 the light takes 3.4 s from the middle
 of a 16:9 frame to its corner) and `matterSpeed` low, with what forms after it (`blackHoleFormed`,
-`ringFormed`, the title's leaving) keyed later to match; or the clock's own track run slower than a second a
-second (`films/rapid/rapid.json`).
+`ringFormed`, the title's leaving) keyed later to match (`films/rapid/rapid.json`); or the clock's own track
+run slower (`films/dust_echo/dust_echo.js`).
 
 ## A pull back over orders of magnitude
 
@@ -147,7 +147,7 @@ What `powers` draws, and why, for a body it does not have yet:
   fade on the way reads as a trick. A shape takes `fade: 0`, no `least`, and `seen: [0, hi]` or none (a `lo` above 0
   fades it over its last octave). `films/tenfold/clips/01_out.js` does it for a crowd of `points:` particles
   (knobs/shape.md, the "zoomed out" trap) and for the galaxy, which stops shrinking at `galaxySize` 1, a hundredth of
-  the short side: just before, at 0.013, its still takes over in 0.4 s (knobs/galaxy.md, "There is one galaxy").
+  the short side: just before, at 1.3, its still takes over in 0.4 s (knobs/galaxy.md, "There is one galaxy").
 - A flow over a real map is a faint hint of motion: a dense one covers the galaxies it claims to move.
   Symmetric arms read as a spiral galaxy, not as filaments; a fall from all round (Arms 0) is the infall.
 - The background stars are at infinity, right while the frame is the Solar System's; among the stars they

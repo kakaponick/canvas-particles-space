@@ -12,7 +12,7 @@ Keys: `gradeExposure`, `gradeContrast`, `gradePivot`; `gradeSaturation`, `gradeT
   feature film's two colours at `gradeShadows` #061420 under `gradeTint` #ffd9b0. Each moves on a track.
 - A fade is still the way to black, since it covers the frame under the captions.
 - Raised contrast sinks a space frame's faint stars, trails and nebula first (it is mostly darker than the
-  pivot): lower `gradePivot` toward 1.5% (a level of light) to brighten them instead, or give the light back with `gradeExposure`.
+  pivot): lower `gradePivot` toward 0.015 (light, 1 white) to brighten them instead, or give the light back with `gradeExposure`.
 - `gradeShadows` lifts the hole's shadow with the sky: keep it very dark, or the shadow reads grey.
 - A calm film is told of a step of `gradeExposure` or `gradeContrast`.
 - Bands: a slow dark gradient (a nebula at a low `nebulaMach`, a glow's wide skirt, the vignette, a sky

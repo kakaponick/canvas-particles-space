@@ -22,10 +22,10 @@ sheet-marks.md's `lightPath`) `gridFrontStrength`, `gridFrontField`, `gridFrontF
   it shows from straight above (`cameraYaw` 0, `cameraPitch` 0) with `gridFrontWidth` 1 and
   `gridCell` 2, framed a few radii round the hole, or against `gridFrontGhost` 0.5 to 0.7 under a band at 2 to
   3, which reads as a reference, not a second flash (it rings the first flash of a train alone).
-- The delay is one way: rs ln(4 rF rP / b^2), half of Shapiro's radar echo, while rF and rP lie far beyond b
-  (b the straight line's nearest approach to the hole, not the ray's impact parameter). A caption or a check
-  says "one way" and uses that; `scripts/light_front_check.mjs`, run with rF and b, prints the field, the
-  traced ray and both formulas.
+- The delay is one way: rs ln(4 rF rP / b^2), half Shapiro's radar echo, with rF and rP far beyond b,
+  the straight line's nearest to the hole, not the ray's impact parameter. A caption or a check says "one
+  way" and uses it; `scripts/light_front_check.mjs`, run with rF and the ray's parameter, prints the field,
+  the traced ray and both formulas.
 - Read off a still, the band's edge lies on the photons' front at half its light (a sixth of it runs up to a
   line's piece ahead, some 14 px at 720p). Colours that cross add, so a still that measures gives each a
   channel (`gridFrontColor` #00ff00, `gridPhotonColor` #ff0000, `gridFrontGhostColor` #0000ff, `gridColor`

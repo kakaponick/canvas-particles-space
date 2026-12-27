@@ -62,7 +62,7 @@ Milky Way at the defaults; the `Spiral Galaxy` preset is one ready.
   past it they are soft.
 - **A telescope's photograph**: the "As" rows came nearest theirs by `scripts/photo_match.mjs`. Add its stars and
   noise (stars.md, film.md) with `backgroundR`, `backgroundG`, `backgroundB` 6 to 9: before NGC 6744 and NGC 891 a
-  crowd of faint stars, `starCell` 3, `starsFaintest` 0.04, `starsBrightness` 3.3 to 4.4, `starBright` 0.4 to 0.6 with
-  `starSpikes` 0.25 to 0.5, `starDensity` 0.7 and 0.19; before M74 a few with crosses, `starCell` 6, `starDensity`
-  0.02, `starsBrightness` 1.8, `starBright` 2.5. Leave `galaxyStarLight` and `galaxyRedden` out of its search's knobs:
-  the measure raises the first till the disc is sand and lowers the second till its dust is black.
+  crowd of faint stars, `starCell` 3, `starsFaintest` 0.04, `starsBrightness` 3.3 to 4.4, `starBright` 0.4 to 0.6,
+  `starDensity` 0.7 and 0.19; before M74 a few, `starCell` 6, `starDensity` 0.02, `starsBrightness` 1.8, `starBright`
+  2.5. Crosses take `starTelescope`, which shuts all these but `starsBrightness`. Leave `galaxyStarLight` and
+  `galaxyRedden` out of the search: it raises the first to a disc of sand, lowers the second to black dust.

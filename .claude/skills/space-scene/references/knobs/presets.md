@@ -1,7 +1,6 @@
 # Presets, fonts, sizes, caption places
 
-preset.list() on the page names every preset with a line and what it sets; describe with a preset's name lists
-what it sets.
+preset.list() on the page gives every preset's line and what it sets; describe with a name lists one's.
 
 - The reference presets (`src/store/preset_store.ts`): `Default`, every spec's default; `Nature`, every slider
   whose real value describe gives as a number at it and the rest as in `Default`, so it keeps the stand-ins
@@ -35,9 +34,10 @@ what it sets.
     `Sunspot`, `Sun in Ultraviolet`, `Eclipse` and `Red Giant` (sun.md); `Planetary System`, `Worlds Round a Hole`,
     `Triple` (a star round two holes) and `Flyby` (a heavy star passes once and drags the hole along), star-system.md.
   - Show: `Title Card` (the title, the film look and the grade), `Particle Figure` (a shape of the field).
-- Title fonts: `unbounded`, `orbitron`, `geistMono`; the first and the last follow `titleWeight`.
-- Caption fonts: those three, `noto` (a plain face for sentences and formulas) and `system` (the machine's
-  own, so it differs between machines). Every bundled one has Greek, mathematics and the planets' signs.
+- Title fonts: `unbounded`, `orbitron` (no Cyrillic: Russian falls to `system`), `geistMono`; the first and the
+  last follow `titleWeight`.
+- Caption fonts: those three, `noto` (plain, for sentences and formulas) and `system` (the machine's own, so it
+  differs). Every bundled one has Greek, mathematics and the planets' signs.
 - Ways a caption arrives: `letters`, `words`, `lines`.
 - Film sizes: `1080p`, `720p`, `4k`, `vertical`, `square`.
 - Caption places: `bottom`, `top`, `center`, and three that point a line at the scene: `hole` (the shadow's

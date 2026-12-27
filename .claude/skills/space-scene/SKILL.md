@@ -13,8 +13,6 @@ compare.
 
 ## Words
 
-These carry the rest of the skill, its `references/` and the guides.
-
 - **tracer**: one still of a 720p film with the effect alone switched on, or a sweep of one knob: the cheap
   test of a prediction (below).
 - **gate**: the settings a knob needs to act (its spec's `gate`), which
@@ -26,9 +24,9 @@ These carry the rest of the skill, its `references/` and the guides.
   field to fill (trails, capture, rings that inertia closes, a ring fed by infall, a long exposure) and
   takes seconds of warm-up.
 - **vectors**: the particles show whatever a shot says moves (matter, light, space itself): each stroke
-  points where its particle goes, and is as bright as its own speed across the screen, so at `baseSpeed` 0
-  only what gravity moves is lit, a particle that stands still draws nothing, and a moving camera streaks
-  the trails without lighting them.
+  points where its particle goes and spreads the particle's light along it, so a fast streak is faint, a slow
+  one bright, a particle that stands still a bright dot, and a moving camera streaks and thins them all
+  (knobs/lighting.md).
 - **radii**: black hole radii, the unit of every length round the hole; knobs.md, "The unit everything is
   measured in", converts them to Schwarzschild radii.
 - **the real thing** (**1×**): a knob whose 1 is nature's value. describe's `real` field is nature's value
@@ -77,10 +75,10 @@ lists the knobs), seen straight on:
 - `settings` (or a preset: Default with a law's knobs over it) hold the law's knobs and its gate; the rest
   stays at the page's defaults: 3D, the camera round and above the hole (`cameraYaw` and `cameraPitch` 0
   see it straight on), every other effect off, the field on with its gravity at nature's values. A particle
-  look keeps the particles moving (a flight, or gravity), since what stands still draws nothing. The hole's
+  look keeps the particles moving (a flight, or gravity), since what stands still is a bright dot. The hole's
   equator, where matter in orbit lies, faces that camera: a disc seen θ above its plane, its far side
   arched over the shadow, is `cameraPitch` -(90 - θ) (+(90 - θ) shows its other face, the far side under).
-- Draw one still at second 1: `space.mjs still tracer.json scratch/tracer.jpg 1`. 720p judges the shape and the orbits, which the field's gravity draws alike
+- Draw one still at second 1: `space.mjs still scratch/tracer.json scratch/tracer.jpg 1`. 720p judges the shape and the orbits, which the field's gravity draws alike
   at any frame size; a dim look (a slow fall, the far field) is judged for brightness in a still at the
   film's own size, since thin strokes thin further in a contact sheet.
 
@@ -90,14 +88,14 @@ The tracer for a value left to taste (how strong, how wide, how fast): run one b
 picture is diagnosed instead: read one still, name the cause, change the one knob it names, draw again;
 sweep only a knob whose law gives no prediction. `--vary` draws the tracer once for each of 3 to 5 values, each
 field grown on its own, the first at 0 or the default: the picture without the effect. Inertia over the ring's
-tracer above, `space.mjs preview tracer.json scratch/sweep.jpg 1 --vary gravityInertia=0,0.5,0.9`: streaks
+tracer above, `space.mjs preview scratch/tracer.json scratch/sweep.jpg 1 --vary gravityInertia=0,0.5,0.9`: streaks
 that curl only near the hole at 0, a loose swirl at 0.5, a closed bright ring at 0.9. Done when you take the value
 whose frame shows the shot's sentence.
 
 ## A film
 
 A film is one description (frame, length, seed, starting settings, a timeline) and draws the same frames
-every time on this machine: a JSON object for a few things, a script past that, a reel (`clips`) for several
+every time on one card (two pods may differ): a JSON object for a few things, a script past that, a reel (`clips`) for several
 films in one video.
 
 1. **The idea, before any knob**: five lines at the head of the film's file (the one image the viewer
@@ -119,11 +117,11 @@ films in one video.
    drawing: for a script's JSON, or a film too long to draw yet.
 6. **Render once, at the default quality** (`space.mjs render`). Done when each stretch its `Picture:` calls black, still,
    a jump, a rush or a stop is one the idea asks for (films.md, "Checking before rendering").
-7. **A review, on the operator's word.** The film is reported after the render; a review happens when the
-   operator asks for one:
-   - `node .claude/skills/space-scene/scripts/review.mjs sheets <film or reel>` draws contact sheets (a
-     frame every 1.5 s and both ends of every shot) into `.claude/skills/space-scene-workspace/review/<film>/`,
-     with `manifest.json` naming each frame's second and the shapes fixed to the frame (the first suspects).
+7. **A review, on the operator's word.** The film is reported after the render; a review asked for goes so:
+   - `node .claude/skills/space-scene/scripts/review.mjs sheets <film's or reel's file, not its folder>` draws
+     contact sheets (a frame every 1.5 s and both ends of every shot) into
+     `.claude/skills/space-scene-workspace/review/<film>/`, with `manifest.json` naming each frame's second and
+     the shapes fixed to the frame (the first suspects).
    - Launch the `film-review` agent on the manifest, one per three or four clips, in parallel, given the
      manifest's path and its clips, not your view of them.
    - Fix every blocker and major, draw the changed clips' sheets again (`--clips`) and have them read again,
@@ -157,5 +155,5 @@ What was set, and where the result is: the screenshot, the film's json and mp4 a
 film its poster's jpg with its words; for a reviewed film, the verdict and what its reviewers found. Repeat
 anything the scene adjusted, name what was not looked at and every gate that had to be opened (the next
 request will need it); after a code change, the knobs it added. A picture the scene did not draw (a drawing
-from coordinates) is a sketch of the geometry, named so wherever it is shown with what it leaves out; look
-for a browser and a built `dist/` before drawing one.
+from coordinates) is a sketch of the geometry, named so wherever it is shown with what it leaves out; try
+`space.mjs still`, which needs no `dist/`, before drawing one.

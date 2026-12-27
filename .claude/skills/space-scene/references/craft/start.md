@@ -1,7 +1,7 @@
 # Films to start from
 
-Every film of `films/`, one line each: what it shows, and in brackets the particle looks of craft/field.md
-it uses (`node scripts/films.mjs list` names them all with the models that made them). Take from the
+A line to each film of `films/`: what it shows, and in brackets the particle looks of craft/field.md it uses
+(`node scripts/films.mjs list` names them all). A bare `zoom.json` is `films/zoom/zoom.json`. Take from the
 nearest the settings of its law; the film's shape comes from your idea (films.md, "Start from the idea").
 Bring an older film's values to today's knobs after reading the traps of each key's section.
 
@@ -19,10 +19,15 @@ One ability each:
   axis turns (straight infall, carried round a spinning hole).
 - `scale/scale.json`: a pull back over 61 powers of ten on `powers` (craft/recipes.md), then time run back
   to the Big Bang on its ruler alone; a black hole at every scale it can have, the collider's limit, the
-  planets, Andromeda, Virgo's infall and Laniakea's motions on the flows `powers` gives back, labels riding
-  what they name.
-- `flows.json`: matter told where to go: a ring from its first frame, a fall a swirl winds, a camera rising
-  over the plane, an outflow, the field off (the three flows).
+  planets, Andromeda, Virgo's infall and Laniakea's motions on the flows `powers` gives back.
+- `flows.json`: a ring from its first frame, a fall a swirl winds, a camera rising over the plane, an outflow,
+  the field off (the three flows).
+
+Films of other laws, each told by the `about` of its `meta.json` (read those before deciding none has yours):
+`opening`, `earth`, `white_hole`, `unequal_merger` (three to one), `yarn` (a tipped orbit round a spinning
+hole), `no_hiding` (a star behind the hole, seen twice), `bent_line` (type, lensed), `falling_cube`,
+`too_fast` (a rotation curve), `fog_lifts` (the primordial plasma), `last_parsec` (a pair that stalls),
+`blind` (`breathe()`, the Earth as a body).
 
 Tours and language:
 
@@ -30,18 +35,15 @@ Tours and language:
   orbits, the sheet, a merger).
 - `language.js`: a film as a script: shots, a path drawn by a function, a part used as a function, a loop of
   waves, slow motion, a title card, fades.
-- `three_d.js`: the scene from round about: a disc in the hole's equator passing before the shadow, an equator leaning
-  with the spin, a pair on a tilted orbit, a sheet whose well runs down to the hole (flows for the disc,
-  particles on the sheet).
+- `three_d.js`: a disc in the hole's equator passing before the shadow, an equator leaning with the spin, a
+  pair on a tilted orbit, a sheet whose well runs down to the hole (flows for the disc, particles on the
+  sheet).
 - `immersion.js`: one 3D descent with a camera that never stops: a Doppler-tinted jump, round the column,
-  over a disc of three flows, through the disc's plane, tilted orbits, a merger, a dive into the traced
-  disc; about 7 800 keys, most of them driven paths.
+  over a disc of three flows, through its plane, tilted orbits, a merger, a dive into the traced disc.
 - `rivals.js`: two rival holes passing matter back and forth in twelve transfers, each gift closing their
-  distance (Kepler turns them faster), a third flow hopping between them, their colours sliding together, a
-  merger, a cable-like camera between them; about 8 300 keys, most the physics.
-- `lanes.js`: a ride in a disc's traffic: three flows as lanes at Kepler rates, a rider weaving low over the
-  plane and changing lanes inward while the hole spins up and the inner lane falls in, then thrown out over
-  the pole on an outflow; about 8 200 keys.
+  distance, a third flow hopping between them, a merger.
+- `lanes.js`: three flows as a disc's lanes at Kepler rates, a rider weaving low over the plane and changing
+  lanes inward as the hole spins up and the inner lane falls in, then thrown out over the pole on an outflow.
 - `breath.js`: a calm film of a few minutes for a meditation (craft/timeline.md): a 4-7-8 breath under the
   whole film by `breathe()`, `calm` on (ring of matter).
 - `horizon.js`: a film carried by its text: words on black, a definition, a formula, a label, counters read
@@ -52,8 +54,7 @@ Tours and language:
   bent path with its straight dashed twin, a corner title, leader lines, a legend, an inset.
 - `reel.json`: a reel of a stretch of `horizon.js` and one of `graphics.js`.
 
-`immersion.js`, `rivals.js` and `lanes.js` were written without a preview, and `rivals.js` without a check:
-check each before its first render.
+`immersion.js`, `rivals.js` and `lanes.js` were written without a preview: check each before its first render.
 
 One law each, popular science in Russian, each with a frame of its own (the grade, knobs/grade.md):
 
@@ -62,21 +63,19 @@ One law each, popular science in Russian, each with a frame of its own (the grad
   its fall from far out run four times faster under the title).
 - `tiles.js`: a guessing game at the shadow's edge, the horizon grid as tiles on a still and a spinning
   hole, then gas dropped straight that the turning space winds (straight infall, carried round a spinning
-  hole; signs with dark letters on a plate).
+  hole).
 - `late_echo.js`: Light Front's train of flashes passing a hole, then the same flash as photons, black and
   white, the frame turned a quarter, words in stacks on black strips.
 - `dust_echo.js`: a blast's light echo on Dust Depth's sheet with the camera locked off and the Blast Clock
   alone moving: the flash at the clock's own pace, run back, then 16 times slower beside a dashed ring at
   light's speed, which the echo on dust before the star outruns; the sheet behind the star lit late, as a ring
-  round the new hole's shadow; the matter front at `matterSpeed` 0.03 at the clock's own pace (no field: the
-  blast's dust and fronts alone).
+  round the new hole's shadow; the matter front at `matterSpeed` 0.03 at the clock's own pace (no field).
 - `standoff.js`: Expansion against the pull along one narrow current seen from the side, marks where the two
   are even, the frame's black lifted to a pale sea green (stream past one way, a ring of matter in orbit).
 - `far_side.js`: a neutron star's portrait from 33 Schwarzschild radii through a long lens, the camera moved
   by `blackHoleSize`: drawn as a plain ball its hot spot sets, with its own gravity bending its light the
   spot stays on the face, and squeezed it shows all of its surface at once, a counter of the share that
-  camera sees, the other pole named by a line to it; then its light goes out and a hole stands on black,
-  shown by a dense sky alone (no field).
+  camera sees; then its light goes out and a hole stands on black, shown by a dense sky alone (no field).
 
 - `dead_stars/dead_stars.json`: a pulsar's life as a vertical reel: its beams over the Earth (craft/recipes.md), a
   supernova from its giant to the neutron star in its clear gas in four seconds (knobs/supernova.md), a core that spins up
@@ -102,10 +101,10 @@ The Ray Traced lens and spin:
 - `ray_closer.js`: the camera from 190 to 2.5 Schwarzschild radii by `blackHoleSize` alone.
 - `ray_deeper.js`: a dive to the photon rings at the shadow's edge, in a tall frame, lit by orbiting stars.
 - `kerr_around.js`: over a spinning hole from pole to pole, `ringSide` and `ringDoppler` following the spin.
-- `dolly_zoom.js`: a dolly zoom on the lens: the camera from 370 to 23 Schwarzschild radii on `cameraMoveIn`
+- `dolly_zoom.js`: a dolly zoom on the lens: the camera from 462 to 29 Schwarzschild radii on `cameraMoveIn`
   while `cameraZoom` pays it back, the shadow and its traced disc (a band on Kepler's circles under its heat)
   held at one size, the Einstein ring of a cloud behind the hole closing from the frame's sides; scope bars
-  (craft/recipes.md, "A dolly zoom on the lens").
+  (craft/recipes.md).
 
 Real black holes:
 
@@ -129,13 +128,13 @@ Real black holes:
 The Fourth Dimension, published, in `fourth_dimension/` (`youtube.md` holds its release):
 
 - `fourth_dimension.json`: the reel of its six clips paced by a narration (`voices/omnivoice.json` in
-  another voice, `voice.mjs` the narration's maker).
+  another voice).
 - `clips/01_ladder.js`: a point pulled into a line, a square, a cube and a hypercube, the fourth pull
   pointing inward.
 - `clips/02_well.js`: the film to copy for particles on the sheet: the textbook's well with matter on it, a
   camera rising above it, axes and lines staying on the surface (ring of matter, then the sheet's setup
   with the drain and the fall, then a fall in space).
-- `clips/03_ripple.js`: the well deepening, two holes rippling the sheet, its matter riding the waves (the
+- `clips/03_ripple.js`: the well deepening with matter on it, then two holes rippling a bare sheet (the
   sheet's setup).
 - `clips/04_experiment.js`: the Earth at the bottom of its own well, space falling in along every spoke, a
   clock on the well's wall (the sheet's fall).
@@ -143,7 +142,7 @@ The Fourth Dimension, published, in `fourth_dimension/` (`youtube.md` holds its 
   spin's drag).
 - `clips/06_credits.js`: credits that fall into the hole as dust.
 - `posters/poster.js`, `poster2.js`, `poster3.js`: its three poster takes (poster.md).
-- `fourth_dimension_pop/fourth_dimension_pop.json`: the same idea as popular science, a reel of thirteen
+- `films/fourth_dimension_pop/fourth_dimension_pop.json`: the same idea as popular science, a reel of thirteen
   chapters (`clips/01_down.js` to `clips/13_fall.js`), each with its own `LINES` and the cue words its
   picture asks for, and the kit of `say`, `long`, `heard` and the claim's status at the head of every clip;
   `voice.mjs` speaks them in Fish Audio Drama 3 on a rented machine.

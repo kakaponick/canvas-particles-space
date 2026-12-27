@@ -33,7 +33,7 @@ straight on, `cameraYaw` 0 and `cameraPitch` 0, unless the row gives the camera'
 | are carried round a spinning hole | A spinning hole turns the space near it at 2GJ / (c^2 r^3) and carries what falls in round with it -> radial strokes leaning into a spiral over the whole frame | the infall's `baseSpeed` 0, `orbitalStrength` 0, `gravityInertia` 0 and `gravityStrength` 10, with `lensingEnabled` false, `cameraZoom` 3, `blackHoleSpin` 0.99, `spinTilt` 2, `gravityReach` 8, `trailIntensity` 0.05 | 8 s | Rays leaning into an open spiral at `frameDrag` 1, the real thing; at `gravityStrength` 1 they lean 55°, in short dim strokes. `frameDrag` 3 winds a wide spiral, `frameDrag` 5.2, its most, a tight one. `frameDragFalloff` 1 with `frameDrag` 5.2 holds the vortex to the shadow and leaves the outer field falling straight, a stand-in: a caption over it may say that space turns near the hole, not how its turn falls off |
 | are pushed out | A negative pull pushes outward and weakens with distance; with no horizon nothing is taken -> the field is driven out to where the push gives out | the infall with `gravityStrength` -10.5 and `horizonScale` 0 | 8 s | The field emptied round the hole out to about four radii, its strokes pointing outward and thickening toward the edges, no ring heaped beyond. With a flight (`baseSpeed` 0.089) and the ring's glow filling the shadow (`ringGlow` 3, `ringGlowSkirt` 1, `ringGlowSkirtShare` 3, `ringBase` 3) a white hole in a pale ring; the shadow lit as a white hole's surface, its grid and matter leaving it, is the `White Hole` preset (knobs/black-hole.md, "Capture") |
 | stream past one way | No hole, so the flight alone moves the field, along the line the camera is turned to -> parallel strokes | `blackHoleSize` 0, `cameraYaw` 90 runs it across the frame, `cameraPitch` 80 up it, both at 0 straight at the viewer | 2 s | One direction of space, shown by everything moving along it. A move of 0.7 s from one to the next is a whip that smears the trails |
-| stand still | A particle that does not move draws no stroke | `baseSpeed` 0 and `gravityStrength` 0 | none | A dark field: the stars and the nebula alone |
+| stand still | A particle that does not move lays all its light on its disc -> bright dots, no strokes | `baseSpeed` 0 and `gravityStrength` 0; for a dark field `fieldEnabled` false | none | Bright dots at rest; with the field off, the stars and the nebula alone |
 | ride the well | Matter in the hole's equator, moved by its gravity and drawn on the sheet's surface | "On the sheet" below | 8 s | A disc circling on the flat of the well, bright on its far half, its inner edge a ring at the throat's mouth; Viscosity sends it down the throat |
 | gather into a word, a figure or a picture | The field near the shape falls into it as toward a hole, each particle to the place its own spot stands for, and circles it so it stays lit -> short strokes pointing inward, the nearest first, then the shape as an even grain | `shapeA` the words (or path: and an SVG path, or image: and a picture), `baseSpeed` 0, `shape` on a track 0 to 1 over 1 to 3 s; the hole clear of it (`blackHoleX` 0.84, `blackHoleY` 0.72, `blackHoleSize` 5, `gravityReach` 5, which keeps its pull off the field round the shape) or none | said where it stands; it reads about 1.5 times `shapeGather` after the ramp | A ring 40% of a 1080p frame high gathered within 2.5 s of a 1 s ramp; a word of five letters at the default Shape Size runs past a 16:9 frame's sides and round that hole: shorten it or lower `shapeSize` |
 
@@ -108,8 +108,7 @@ What decides whether a field look shows:
 
 A sheet shows how space lies; the matter on it (knobs/space-grid.md, "Particles on the sheet") shows where
 it goes. So a shot with a tilted sheet has its particles on the sheet, and its sentence says how they move.
-This is the one home of the setup; the guide's recipe "Matter on the sheet" and knobs/space-grid.md point
-here.
+This is the one home of the setup.
 
 The setup, framed as in `films/fourth_dimension/clips/02_well.js` and `03_ripple.js`: at
 `cameraYaw` 0 and `cameraPitch` -66 with `gridDepth` 2 to 4 and `cameraMoveUp` 1.25 to 3.5, or from above at
@@ -158,8 +157,7 @@ From any side:
   1, `flowASpread` 6, `flowALife` 8, `flowASwirl` 0.4, `flowATrail` 0.6, `flowASize` 1.2 at `cameraPitch`
   -40 lines it from its mouth to the hole, all the way round, from the first frame (at `gridDepth` 2.4).
   Sweep `flowACount` every second (5000, 10000, 20000, 40000) at the shot's framing and take the count at
-  which the wall reads lined, short of a white sheet. A ring (`flowBFrom` and `flowBTo` 4, `flowBSpread` 1)
-  lies round the mouth.
+  which the wall reads lined, short of a white sheet.
 
 What keeps the picture on the sheet right:
 
@@ -172,6 +170,6 @@ What keeps the picture on the sheet right:
   `numParticles` swept down from the well shot's own count (a half, a quarter) with `particleSize` and
   `particleSizeMin` (1.2 to 2) at the shot's framing, taking the frame where the rings read first and the
   strokes second.
-- A drawing rides the sheet when the script lays it there by the sheet's own sums: `laySheet` in
-  `films/fourth_dimension/clips/02_well.js` places an axis, a line down the wall or a dot at every tilt,
-  depth and place of the hole, so the camera can move while they stay on the surface.
+- A drawing rides the sheet when its points are the scene's own places, `{ sheet }` on the surface and
+  `{ space }` off it: `placeOf` and `onSheet` in `films/fourth_dimension/clips/02_well.js` give them for an
+  axis or a line down the wall, which hold at every tilt, depth and place of the hole as the camera moves.

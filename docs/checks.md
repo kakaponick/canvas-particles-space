@@ -140,7 +140,7 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   - A script that draws, and `pnpm test`, sends itself there, called plainly from the checkout's root. The header of
     `scripts/pod_first.mjs` says what its line may name, how a file it reads goes along, and which exit codes are no
     check's answer. A piece with a pod of its own (`pod-swarm`) names it: `SPACE_POD=<pod>` before the command.
-  - Every other check (`step_pair.mjs`, `step_hash.mjs`, the audit, lint, a build) and a script of your own are sent by
+  - Every other check (`bench.mjs`, `step_pair.mjs`, `step_hash.mjs`, the audit, lint, a build) and a script of your own are sent by
     hand: `node scripts/pod.mjs run --pod shared --no-page -- <command>`, without `--no-page` for one that draws the page.
     Its `--help` says what comes back: a build there proves that it builds and leaves no `dist/` here.
   - Two states of the page are timed in one command, which builds both there: `-- bash -c 'pnpm exec vite build --outDir

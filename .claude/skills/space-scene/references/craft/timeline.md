@@ -17,8 +17,8 @@ happens over time is a clock (knobs/supernova.md, ringdown.md, title.md), and th
   the wave's crossing for a ringdown): stopped sooner, it stands where it stopped, a faint glow or an oval
   held still.
 - What a clock shows is its settings: a stronger wave is `ringdownAmplitude`, a part left out is its
-  strength at 0. A wave shows on the sheet alone (`gridWaveLift`): the sky, the lensed grid and the
-  particles do not show it.
+  strength at 0. A wave shows on the sheet (`gridWaveLift`) and on matter riding it (`gridRide`,
+  `gridRideWave`) alone.
 - A blast and a ringdown happen at the black hole, wherever tracks have moved it.
 - One clock runs once at a time: a second blast starts where the first has ended or been set back to 0.
 

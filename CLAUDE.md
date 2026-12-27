@@ -14,13 +14,14 @@ them.
      What the task writes beside the change goes in its `scratch/`, which git and lint ignore.
   3. A delegate commits on its branch, reports and ends here: its dispatcher proves the piece and does the rest.
      Land with `node scripts/land.mjs` (`--drop` does step 4 too), the work committed, its commits folded
-     onto `git merge-base HEAD master`, never onto `master`, and `git diff --stat master HEAD` listing the
+     onto `git merge-base HEAD master`, never onto `master`, and `git diff --stat master...HEAD` listing the
      task's files alone. It waits its turn, rebases, runs the checks the diff owes, writes their lines into the
-     commit message and moves master; a conflict or a failed check comes back with its output. `land.mjs owes` names the checks it runs and those yours to run before.
+     commit message and moves master. `land.mjs owes` names the checks it runs and those yours to run before, all
+     but a built-in preset's still, which only the table below names.
      Landed, push unasked (the operator, 26.12.2026), from the main checkout: `git push origin master`, which
      deploys the site. A refused push is reported, never forced.
-  4. Remove it with `node scripts/worktree.mjs drop <worktree>` from the main checkout, which never walks a
-     `node_modules` junction: that would empty the folder it points at.
+  4. Remove it with `node scripts/worktree.mjs drop <worktree>` from the main checkout: a removal that walks a
+     `node_modules` junction empties the folder it points at.
 - **Renders live in one folder, the main checkout's `films/`** (the operator, 26.12.2026): every video and
   picture of the scene shown to others, a film's in `films/<film>/out/`, any other in
   `films/out/<task>/` (from a worktree: `films/README.md`, "Renders"). Done when all your report links,
@@ -39,17 +40,18 @@ them.
   question, an audit or a review the operator asked for only reports.
 - **A simplification** of a law is whatever does short of nature's: a term left out, a closed form that holds
   in part of a knob's range, a stand-in for an equation to be solved, a cut for frame time. It needs the
-  operator's yes, asked with three facts: what it leaves out, where in the knobs' ranges it stops holding, and
-  what nature's law would cost (frame time, compile time, a pass). Without the yes the change carries nature's
-  law, or that part waits. The yes goes, dated, into the comment over the law's code. A simplification found
-  in the code with no yes is reported with the same three facts.
+  operator's yes, the dispatcher's to give by the standing word below, on three facts: what it leaves out, where
+  in the knobs' ranges it stops holding, and what nature's law would cost (frame time, compile time, a pass).
+  Without the yes the change carries nature's law, or that part waits. The yes goes, dated, into the comment
+  over the law's code. A simplification found in the code with no yes is reported with the same three facts.
 - **The operator's standing word (09.12.2026): a decision is taken as recommended.** Taste, a
   simplification and the task's scope (never a rented machine) are the dispatcher's to decide, nature's law
-  first and its cost second; its report says what it took and why, and a simplification's dated yes names this word. A delegate brings it such a decision, with the options and its recommendation.
-- **A commit message**: a subject line of what changed, then short paragraphs of why and how it was checked,
-  with the numbers that decided it.
+  first and its cost second; its report says what it took and why, and a simplification's dated yes names this
+  word. A delegate brings it such a decision, with the options and its recommendation.
+- **A commit message**: a subject line of what changed, then why and how it was checked, in short paragraphs with
+  the numbers that decided it.
 - **Text an agent reads** (this file, `docs/`, a skill, a brief) is written with the `writing-for-agents`
-  skill loaded (the operator, 24.12.2026).
+  skill (the operator, 24.12.2026).
 - **A doc says what holds now**: a change replaces the text it makes stale, and how it got there (its date, its
   package, its runs' numbers) goes into the commit message.
 - **A word of the operator has one home, here**, and other text names it by its date; the change that lifts
@@ -65,20 +67,20 @@ not. A **piece** is what one delegate finishes alone: files no other changes, an
 Cutting, briefing, proving and landing pieces is `pod-swarm`'s.
 
 - **Delegate a piece** that can run beside your work, as many as "Agents at once" (`docs/checks.md`) says.
-- **The operator's interrupt stops your delegates** and their commands in line, not a pod's jobs: send each on, to
-  `pod.mjs wait` and resend the rest.
+- **The operator's interrupt stops your delegates** and their commands in line, not a pod's jobs. Tell each
+  delegate to go on: it hears out its pod jobs by `pod.mjs wait` and resends the rest.
 - **Nothing is computed on this machine** (the operator, 26.12.2026): `space.mjs`, `pnpm test` and the scripts
-  that draw send themselves to the rented pods' queue; every other check, a build and your own scripts are sent ("The
-  shared pods" there). The dispatcher
+  that draw send themselves to the rented pods' queue; `bench.mjs`, every other check, a build and your own
+  scripts go by `pod.mjs run` (`docs/checks.md`, "The shared pods", which names the two that run here). The dispatcher
   1. before its thread's first job, a delegate's too, runs `node scripts/queue.mjs up` and gives `preview_open`
      the address, `reuseExistingTab: false`;
-  2. raises a shared pod a job needs (`pod.mjs up shared --again`); no yes left, asks the operator for one, and for
-     the next (`shared-2`) when `pod.mjs status` shows a job that would outlast the pod, two waiting for a
-     place, or two at every shared card (`pod-swarm`, step 2);
+  2. raises a shared pod a job needs (`withsecret RUN_POD -- node scripts/pod.mjs up shared --again`; a delegate does so
+     for its own job); no yes left, asks the operator for one, and for the next (`shared-2`) when `pod.mjs status` shows
+     a job that would outlast the pod, two waiting for a place, or two at every shared card (`pod-swarm`, step 2);
   3. asks for a pod of its own for hundreds of stills or a long film;
   4. ends its thread's needless jobs: on a pod by `pod.mjs stop <job>`, in line by killing them.
 - **Wait by the tool** (the operator, 26.12.2026; a hook holds it): a pod's command runs in the foreground, `pod.mjs
-  wait` hears out one still at work, a notice tells a delegate's end; its jobs end first.
+  wait` hears out one still at work, a notice tells a delegate's end. A delegate's jobs end before its turn does.
 - **What pods taught is `.claude/skills/pod-swarm/experience.md`** (the operator, 27.12.2026): read it before your
   first job on a pod and when one fails or draws wrong. What yours teaches goes in by its head's rule, with any task's
   commit; a delegate's, into its report.
@@ -87,9 +89,9 @@ Cutting, briefing, proving and landing pieces is `pod-swarm`'s.
 
 ## Checking a change
 
-Every check the table owes is run once on the finished change, and what it prints goes into the commit
-message; `land.mjs` runs those a script can judge and writes their lines there, and `docs/checks.md` says how
-each works and how to read it. Code marked `not run` owes its checks when a change next touches it.
+Every check the table owes runs once on the finished change, `land.mjs`'s at the landing alone, every output
+in the commit message; `docs/checks.md` says how each works and is read. Code marked `not run` owes its checks
+when next changed.
 
 **`docs/physics_plan.md` is closed to new packages**: a finding goes into its commit message, one line.
 
@@ -103,16 +105,15 @@ each works and how to read it. Code marked `not run` owes its checks when a chan
 | The text of the field's step (`field_step.ts`, `step_*.ts`), no number to change | `node scripts/step_hash.mjs` before and after, the same lines if the text stays; else `node scripts/step_pair.mjs same <the text before>`, the same bytes in every scene its loops run in |
 | What the traced disc's map is drawn from (`line_shaders.ts`, `flows.ts`, `disc_trace.ts`, the composite's `TRACED_DISC`, the flows and the map in `scene.ts` or `particle_renderer.ts`) | `node scripts/lab.mjs disc`, the map holding the flow |
 | What moves matter among a star system's bodies (`step_system*.ts`, `system_motion.ts`, `field_laws.ts`, `stepSpace`'s loop) | `node scripts/lab.mjs system`, the card as the module |
-| A claim of a cheaper per-frame path | the pass's microseconds before and after (`node scripts/bench.mjs passes`, or `advance` for the main thread), which replace its "Now" in its ledger: `docs/frame_cost.md`, the step's `docs/step_cost.md`, the composite's `docs/composite_cost.md` |
+| A claim of a cheaper per-frame path | the pass's microseconds before and after (`node scripts/bench.mjs passes`, on a pod `--readback 8 --readback-passes <pass>`: `docs/checks.md`, "Where the card's clock cannot be read"; or `advance` for the main thread), which replace its "Now" in `docs/frame_cost.md` or the file it names |
 
 - **A threshold is the law's own**: a number out is a finding, fixed in that change or entered as
   `waiting('<id>', ...)`, with its id's line in `docs/physics_plan.md`'s "Laws waiting" (what is to hold, what
-  waits on it; a new id is a line there, never a package), never a threshold or a mirror's tolerance moved to
+  waits on it), never a threshold or a mirror's tolerance moved to
   pass.
 - **A law earns its run** (`docs/writing_laws.md`, before one is added or changed, or what it holds is): it
   stands in its subject's file of `scripts/laws/`, one written twice with its row of `scripts/mirrors/rows.mjs`.
-- **A frame's cost is measured**, and chased only above the card's scatter (`docs/checks.md`, "A cost and its
-  chase").
+- **A frame's cost** is chased only above the card's scatter (`docs/checks.md`, "A cost and its chase").
 
 ## Devices
 
@@ -125,16 +126,15 @@ off, and no change is held back or reshaped by its cost on them.
 The scene is built for the film made next: the laws, defaults and look right today draw every film of
 `films/` from then on. A hard rule: no flag, preset, mode or default holds an earlier look, and no change is
 held back or reshaped by the films it redraws or counts them as its cost in a plan or a report.
-`.claude/hooks/earlier_films.mjs` sends back an answer, a file's text or a commit message that keeps or
-prices an earlier look.
+`.claude/hooks/earlier_films.mjs` sends back a text that does.
 
 ## UX
 
 Every panel reads well at its defaults and still lets the user change layout and look; a UI change is judged
-by readability, compactness and clarity first. Before a change to a panel (the bar, a card, a menu, a control,
-a slider, a hint, the palette, the presets, Changed, the Bench, the history of steps, the films panel and its
-timeline), read `docs/ux.md` and the file its table names for the part; before one to how the scene is worked
-by hand or to what is drawn over it, `docs/ux_scene.md`.
+by readability, compactness and clarity first. Before a change to a panel (the bar, a card, a menu, a slider,
+a hint, the palette, the presets, Changed, the Bench, the steps' history, the films panel), read `docs/ux.md`
+and the file its table names for the part; before one to how the scene is worked by hand or to what is drawn
+over it, `docs/ux_scene.md`.
 
 ## Render performance
 
@@ -149,9 +149,8 @@ default, 200 000 at most), the composite per pixel.
 - **Deterministic**: one seed and one film draw the same bytes every time on one machine (another card or
   driver may round a sine differently).
 
-Before a change to the per-frame path, the renderer, the step or the composite, read `docs/render.md`, what
-holds each invariant; one that adds a uniform, texture, program or per-particle value, `docs/render_adding.md`
-too. Every change keeps them:
+Before a change to that path or the renderer, read `docs/render.md`, what holds each invariant; one that adds a
+uniform, texture, program or per-particle value, `docs/render_adding.md` too. Every change keeps them:
 - **The scene reads no store, no window and no clock**: a frame depends only on its `SceneInput`, what
   happens over time is a setting on a clock, random numbers come from the scene's seed.
 - **The modules the scene reaches are laws or show**, each entered in `scripts/scene_kinds.mjs`; a law
@@ -174,7 +173,7 @@ too. Every change keeps them:
 - **The renderer calls WebGL2 directly.**
 
 **The parts of the scene**: before a change to one, read the one file of `docs/scene/` that its row of
-`docs/scene.md`'s table names. A law a change settles is written there, replacing the text it replaces.
+`docs/scene.md`'s table names. A law a change settles is written there.
 
 ## Driving the scene as an agent
 
@@ -189,7 +188,7 @@ too. Every change keeps them:
   a multiple of it, 1 the real thing. Only what frame time, memory or precision holds stays in the code, with
   a comment saying so. Each slider's end lies where nature puts its range, where the picture stops changing,
   or where frame time, memory or precision stops it, and the spec's comment says which.
-- **Every length around the black hole is in black hole radii**, so Black Hole Size alone scales the hole.
+- **Every length around the hole is in its radii**, so Black Hole Size alone scales it.
 - **Nature's constants and the scene's units have one home**, `src/lib/units.ts`: imported, or interpolated
   into GLSL, never written again as a literal, in another form or under a new name.
 

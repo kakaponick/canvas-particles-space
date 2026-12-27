@@ -33,7 +33,7 @@ ahead of them; `scripts/player.js` plays it and flies the camera.
    `unbuilt` above 0 in `shown` is a stage that played without its effect: tell its event again later.
 
 Done when two `status()` calls name two different stages, the second one's `errors` is empty and `changed` of
-the stages in `shown` is above 0.3 (healthy neighbours differ by 0.36 to 3): the first seconds of a show look right in a show that is stuck.
+the stages in `shown` is above 0.3 (healthy neighbours differ by 0.36 to 3): the first seconds look right in a show that is stuck.
 
 ## 2. Write stages
 
@@ -57,10 +57,10 @@ tell([
   the frame 1.3. Pitch 0 looks at the disc's face, -60 to -80 across it, ±84 along it. Spin is 6 to 14 degrees
   a second, its way the player's; roll up to 15.
 - `k(kelvin)` is the colour of matter: red at 3000, orange at 4500, white at 6500, blue white above 10 000.
-  Everything that glows takes its colour from its heat, as `flow`'s `kelvin` does.
+  Everything that glows takes its colour from its heat.
 
 `tell` answers a line for each stage. Rewrite a `REJECTED` one; `SEEN AT ONCE` names a `pre` key that jumps
-before the viewer's eyes, `SHOWS NOTHING` one whose gate is shut.
+before the viewer's eyes, `SHOWS NOTHING` a `to` key whose gate is shut.
 
 What makes the take worth watching:
 
@@ -104,7 +104,7 @@ Their word goes first, and the scene answers before you do.
 | A wish («горячее», «покажи звезду») | `tell([one or two stages], 'now')`: it cuts in from this very moment, unseen as a cut, and the queue goes on behind it. `'instead'` drops the queue, where it would undo the wish. Then one line of reply |
 | A taste («динамичнее», «плавнее») | The same at once on the screen, and in every stage from then on |
 | Something looks wrong | Replace it on the screen first (`'now'`), then find the cause in the stage's own numbers: a value of yours is corrected and said so. A defect of the scene goes to a subagent that finds and fixes it, with the screenshot and the stage's settings, and `liveGen.bar(key, why)` keeps the effect out until its fix has landed |
-| A frame of the show is to be kept (a screenshot, «это в пресеты») | Before anything else, `liveGen.was(name, second)` of the stage it shows: the settings the page had then, the user's own camera among them. How far a nebula had drifted is not in them: with `nebulaDrift` 0, a preview of `cameraYaw` over the whole turn finds its place anew. Tell the next stages first: the queue runs on while you work |
+| A frame of the show is to be kept (a screenshot, «это в пресеты») | Before anything else, `liveGen.was(name, second)` of the stage it shows: the settings the page had then, the user's own camera among them. How far a nebula had drifted is not in them: with `nebulaDrift` 0, a preview of `cameraYaw` over the whole turn finds its place anew. Settings in hand, tell the next stages before any work on the frame: the queue runs on |
 | They turn the camera | Nothing: the camera is theirs until two minutes after the last touch, and the scene goes on |
 | «стоп» | Step 5 |
 

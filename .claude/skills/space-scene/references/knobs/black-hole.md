@@ -58,18 +58,18 @@ Keys: `blackHoleSpin`, `spinTilt`, `spinAxis`; the drag `frameDrag`, `frameDragF
   (space-grid.md) paints the horizon there.
 - Only the share of spin toward the camera swirls on the screen, so the default `spinTilt` (nearly side-on)
   swirls little. The drag alone reads at `orbitalStrength` 0, `baseSpeed` 0, `gravityInertia` 0, `cameraZoom`
-  3 and `spinTilt` 2, lens off: `frameDrag` 3 winds a wide spiral, 6 a tight one, 20 closes it into circles.
-  Under a flight (`gravityInertia` 0, `orbitalStrength` 40, `gravityReach` 5) 1 barely shows, `frameDrag` 4
-  curls the strokes round the shadow and 12 turns the field within three radii into arcs.
+  3 and `spinTilt` 2, lens off: `frameDrag` 3 winds a wide spiral, `frameDrag` 5.2, its most, a tight one.
+  Under a flight (`gravityInertia` 0, `orbitalStrength` 40, `gravityReach` 5) 1 barely shows and `frameDrag` 4
+  curls the strokes round the shadow.
 - The orbiting stars move by Kerr's law about the spin's axis at any `spinTilt`; `frameDrag` turns a tipped orbit's
   plane with the field's swirl (orbiting-stars.md).
 - The ring's bright side: `ringSpinFollow` 1 takes it from the spin, so the tilt, the axis, every move of the
   camera and a merger's spin keep it right with no track. At `ringSpinFollow` 0, the default, a film drives
-  `ringSide` and `ringDoppler` along the tilt (craft/start.md, kerr_around): the approaching side at 180° plus
-  `spinAxis`, its contrast growing as the sine of `spinTilt`. Under Follow Spin the contrast is still
-  `ringDoppler` times that sine: `ringDoppler` 0.2, the default, leaves a fast spinner's ring nearly even,
-  about 0.9 shows a bright and a dim side; raised from a film's start it lights the sides of holes that do not
-  spin yet, so a merger raises it along a track.
+  `ringSide` and `ringDoppler` along the tilt (craft/start.md, kerr_around): the approaching side at pi plus
+  `spinAxis` in radians (0 to 6.28), its contrast growing as the sine of `spinTilt`. Under Follow Spin the
+  contrast is still `ringDoppler` times that sine: `ringDoppler` 0.2, the default, leaves a fast spinner's
+  ring nearly even, about 0.9 shows a bright and a dim side; raised from a film's start it lights the sides
+  of holes that do not spin yet, so a merger raises it along a track.
 
 ## A white hole: the shadow lit as its surface
 
@@ -80,7 +80,7 @@ outflow `flowC`, `flowCFrom`, `flowCTo`, `flowCCount`, `flowCLife`, `flowCSwirl`
 
 - The grid's lines are dark across the light: `gridColor` and `gridHorizonShift` do not reach them, their
   darkness is `gridHorizon`, and at 0 the surface is a plain lit disc.
-- The field only falls in, so the outflow is a flow: `flowC` 2, `flowCFrom` 1.1 (1.05 snaps to the step),
+- The field only falls in, so the outflow is a flow: `flowC` 2, `flowCFrom` 1.1,
   `flowCTo` 14, `flowCSwirl` 0, `fieldEnabled` off, `flowGravity` 1, which times it as a fall from rest run
   backward in place of `flowCLife`. The `White Hole` preset sets all of it.
 

@@ -50,11 +50,11 @@ its default, nature's value or its end where the words say so.
 ## The unit everything is measured in
 
 `blackHoleSize` is the shadow's radius as a percent of the frame's short side, and the hole's mass. Every
-other length round the hole is in **radii**, black hole radii (`gravityReach`, `einsteinRadius`, `orbitSize`,
+other length round the hole is in black hole **radii** (`gravityReach`, `einsteinRadius`, `orbitSize`,
 `companionSize`, `companionDistance`, `ringWidth`, a flow's radii, the lattice's cell, the camera's moves).
 `horizonScale` counts Schwarzschild radii for the field and the orbiting
 stars (black-hole.md, "Capture"), and so do the orbiting stars' `orbitClosest` and `orbitEscape`. A real
-shadow is 2.6 Schwarzschild radii: n radii are 2.6 n Schwarzschild radii, the one conversion a caption needs.
+shadow is 2.6 Schwarzschild radii: n radii are 2.6 n Schwarzschild radii, the conversion a caption needs.
 At `blackHoleSize` 0 there is no hole (no shadow, lens, ring, capture or pull), and the lattice, the flows and a
 star system measure in `gridLatticeUnit`.
 
@@ -83,8 +83,8 @@ which a shot is made of. The `Nature` preset puts every knob below at nature's v
 | A pair | `companionInspiral` 1, `companionWaves` 1, `companionSpin` 1, `companionPrecession` 1, `companionLensDepth` 1 | a gap moved by a track (`companionDistance`); waves made to be seen (`companionWaves` above 1, as Default has it); an inspiral sped up to a film's seconds |
 | Curved space | Flamm's paraboloid, round a spin along the sheet's normal Kerr's equator: `gridWellShape` 1, `gridDepth` 1, `gridWellWidth` 1 | the well as slowed time (`gridWellShape` 0), whose depth is the scene's unit; the lensed grid's pull (`gridSkyPull`) |
 | The path of light on the sheet | `gridFrontStrength` 1 with no `gridFrontField`, its delay against `lightPathStraight` | the drawn scale it bends in (`gridWellWidth`); a stronger field for all the light on the sheet (`gridFrontStrength` above 1, a zone `gridFrontField`) |
-| The drag's rings | their sense and ratios (`dragRings`) | their pace (`dragRingPace`) |
-| A particle's light | | its speed on the screen: a drawing rule, so the eye reads motion |
+| The drag's rings | their sense, ratios and pace (`dragRings`, `dragRingPace` 1) | any other pace |
+| A particle's light | the same whatever its speed, spread along its stroke (lighting.md) | |
 | A planet's mass | `planetMass` 0: beside a hole its size a planet weighs nothing | `planetMass` above 0, as Default has it, for a lens, a pull or a well that shows; `gridDepth` for a dish under a light planet |
 | A neutron star | a black body: `neutronBend` 1, `neutronShade` 0.6, `neutronDoppler` 1; its beams: `neutronBeamHeight` 1 | `neutronBend` 0, a flat ball; `neutronBeam`, radio as light; `neutronTurn` slowed; `neutronPeriod` past its own |
 

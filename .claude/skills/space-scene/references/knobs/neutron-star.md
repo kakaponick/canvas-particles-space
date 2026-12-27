@@ -62,7 +62,7 @@ pulsar's radio beams `neutronBeam`, `neutronPeriod`, `neutronBeamHeight`, `neutr
   (space-grid.md).
 - The loops need no gas. A magnetar seen whole: `blackHoleSize` 3.5, `neutronSurface` 1.6, `fieldLineLength` 16
   (ten star radii), `fieldLineFeet` 3, `fieldLineCount` 6, `blackHoleSpin` 0, `neutronTurn` 0.2,
-  `fieldEnabled` false, `ringEnabled` false (films/_lab_ keeps such scenes).
+  `fieldEnabled` false, `ringEnabled` false.
 - The most twisted look: `neutronTwist` at the slider's top; past a star's largest the field is drawn at that
   largest. The loops wait a frame or two for the table the page fetches, and the caps keep the untwisted heat
   till it comes.

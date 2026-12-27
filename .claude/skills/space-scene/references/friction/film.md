@@ -138,10 +138,9 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: craft/field.md; `.claude/skills/space-scene/scripts/audit.mjs` (section 12); docs/settings.md.
 
 ### Field looks told by the light of speed, after light began to add (2026-12-09)
-- Missing: the rows of craft/field.md with `baseSpeed` 0 seen again on their tracers, and SKILL.md's "vectors"
-  ("as bright as its own speed", "a particle that stands still draws nothing") brought to the law: light adds,
-  and a stopped field stands in bright dots.
-- Where: craft/field.md; SKILL.md, "Words"; `src/lib/preset_scenes.ts`.
+- Missing: the rows of craft/field.md with `baseSpeed` 0 seen again on their tracers: light adds, and a stopped
+  field stands in bright dots.
+- Where: craft/field.md; `src/lib/preset_scenes.ts`.
 
 ### Words of the field hidden by a body of the powers of ten (2026-11-29)
 - Missing: a body drawn under the field (craft/words.md places words meanwhile); the bodies of `powers` are

@@ -120,13 +120,12 @@ the site the film is silent all the same (`CLAUDE.md`, "Films").
 ## Checking before rendering
 
 - Read the timeline a preview prints before its frames: the film as understood, a line for each thing in the
-  order it happens, so a key at the wrong second shows at once (craft/timeline.md says what goes on it). A
-  film about to be previewed needs no `space_check` of its own.
-- Preview at the seconds where something changes and one frame shortly after each; an even spread misses
-  the moment that went wrong. The film is ready to render when each frame shows what its timeline line
-  says, where the shot's sentence puts it. A frame's label shows tenths of a second, so two frames either
-  side of a cut can carry the same label; judge a caption in the top-left corner, under that label, with a
-  still.
+  order it happens, so a key at the wrong second shows at once. A film about to be previewed needs no
+  `space_check` of its own.
+- Preview at the seconds where something changes and one frame shortly after each. The film is ready to
+  render when each frame shows what its timeline line says, where the shot's sentence puts it. A frame's
+  label shows tenths of a second, so two frames either side of a cut can carry the same label; judge a
+  caption in the top-left corner, under that label, with a still.
 - Every `Crowded:` line is a defect a viewer sees (words on words, a stroke through words, words under a
   platform's interface or too faint over the picture), with its seconds: move the words (`anchor`, another
   place, one line instead of two) until a preview of those seconds prints none. A preview measures the
@@ -137,28 +136,28 @@ the site the film is silent all the same (`CLAUDE.md`, "Films").
   defect until the film's idea asks for it: key the move again and render again. "The descent jerks" (a camera on its
   way into the hole) is told by a check already. The pace is the whole picture's (its slide, zoom and turn): a crowd of
   particles that goes every way at once has next to none.
-- Two previews of one film are the same bytes; a code change that breaks that gave the scene a clock or
-  `Math.random`.
+- Two previews of one film on one pod are the same bytes (cards differ); a code change that breaks that gave
+  the scene a clock or `Math.random`.
 - Read the storyboard as a comic strip, as a viewer would.
-- Look often: a preview plays the film up to the last second asked and encodes nothing, about 1.5 s for 40
-  s of film.
+- Look often: a preview plays the film up to the last second asked and encodes nothing.
 - Send a set of films through each step in one call (`check a.js b.js c.js`, `preview a.js a.jpg - b.js
-  b.jpg -`, `render a.js a.mp4 high b.js b.mp4 high`): one browser for the line, 1.2 s for five checks
-  where five calls took 6 s. Each `-` there is a film's seconds list left to the film, no mark between
-  jobs: with seconds given the jobs follow each other bare (`preview a.js a.jpg 1,2 b.js b.jpg 3,4`). A drawing call queues behind the other agents' drawings and says when its wait
-  begins and ends: read its output whole. After a fix, preview again only the films and seconds that
-  changed.
+  b.jpg -`, `render a.js a.mp4 high b.js b.mp4 high`): one browser for the line. Each `-` there is a seconds
+  list left to the film, no mark between jobs (`preview a.js a.jpg 1,2 b.js b.jpg 3,4`). Read a drawing
+  call's output whole. After a fix, preview again only the films and seconds that changed.
 - A look matched to a reference is judged with a still beside the reference, fixing what differs; to a photograph,
   by `scripts/photo_match.mjs`, its header read first; a
-  reviewer's note on looks is taken when it moves the still toward the reference (reviewers judging tiles
-  drift from round to round).
-- With no `dist/` (a cloud session with no package registry), a change to `films/` alone is checked by
-  `node --check` on the clip, `node scripts/films.mjs check`, and the clip run under stubbed film globals,
-  its shapes drawn at chosen seconds; the engine's preview waits for a machine with the store.
-- Once the previews are right, start the render in the background and commit the film and finish the rest
-  while it runs. Report the one render with its size; another quality, a lighter copy or another version is
+  reviewer's note on looks is taken when it moves the still toward the reference.
+- In a cloud session with no package registry (elsewhere a pod builds the page, `dist/` or none), a change
+  to `films/` alone is checked by `node --check` on the clip, `node scripts/films.mjs check`, and the clip
+  run under stubbed film globals, its shapes drawn at chosen seconds; the engine's preview waits for a
+  machine with the store.
+- Once the previews are right, commit the film and render in the foreground (CLAUDE.md, "Wait by the
+  tool"), the checkout left as it is while it says `waiting for a place`. A render longer than a call goes
+  by `node scripts/pod.mjs run --detach`: finish the rest once it has its place, and hear it out by
+  `pod.mjs wait`. Report the one render with its size; another quality, a lighter copy or another version is
   made on the user's word. Stop a render made stale by a new request at once, before thinking the new work
-  through. On Windows a render fails to replace an mp4 a player still has open.
+  through, by `pod.mjs stop <job>`: a killed call leaves it running there. On Windows a render fails to
+  replace an mp4 a player still has open.
 
 ## The poster
 

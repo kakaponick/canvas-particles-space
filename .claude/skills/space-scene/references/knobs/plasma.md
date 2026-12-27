@@ -9,8 +9,8 @@ Keys: `plasma`, `plasmaRadius`, `plasmaDepth`, `plasmaColor`, `plasmaHotColor`, 
   observable universe is never dark.
 - A frame full of it (`plasmaRadius` 0) in a hot colour near white stands flat white past `plasma` 1.4: the
   mottles pass the grade's knee (`films/fog_lifts` opens at 1.35; 2.6 was two seconds of blank white).
-- Nothing is seen through it: the cosmic web stands inside the wall alone, and with `plasmaRadius` 0 not at
-  all; the wall's radius tells the web how far back each point of it is seen (knobs/web.md).
+- Nothing is seen through it: the cosmic web stands inside the wall alone, with `plasmaRadius` 0 not at all.
 - Going back in time the wall closes in: at 380 000 years the whole universe is plasma (`plasmaRadius` 0),
   hotter before; warm `plasmaColor` and `plasmaHotColor` from an orange 3000 K through white to blue.
-  `films/scale/clips/02_back.js` does it.
+  `films/scale/clips/02_back.js` does it for the plasma alone (its web only fades): drive `cosmicWebAge` too
+  (knobs/web.md).

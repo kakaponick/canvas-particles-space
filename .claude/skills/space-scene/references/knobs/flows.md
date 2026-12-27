@@ -1,9 +1,11 @@
 # Flows: matter told where to go
 
 A flow is a said look: whole in the first frame it is asked for, so a flow that comes in mid-film is its
-brightness on a track. Its place is worked out from its clock, so gravity, inertia, the spin's drag, the
-horizon and the second hole leave it on its path; only the lens and `gridRide` act on it. Its light is its
-brightness alone: `lightEnergy`, `baseBrightness` and `trailIntensity` are the field's.
+brightness on a track. At `flowGravity` 0, the default, its clock alone sets its place (above 0 that share
+of its path is gravity's), so gravity, inertia, the spin's drag, the horizon and the second hole leave it on
+its path; only the lens and `gridRide` act on it. Its light is its brightness, shifted by `flowTraceDoppler`,
+`flowTraceTint` and `flowTraceHeat` even at `flowTrace` 0: `lightEnergy`, `baseBrightness` and
+`trailIntensity` are the field's.
 
 | What | Keys |
 |---|---|
@@ -20,14 +22,14 @@ brightness alone: `lightEnergy`, `baseBrightness` and `trailIntensity` are the f
 | Shared: the ring it feeds, gravity's path and the disc's viscosity, the first arm | `flowRingFeed`, `flowRingFlicker`, `flowGravity`, `flowViscosity`, `flowArmTurn` |
 | Shared: the traced disc | `flowTrace`, `flowTraceHide`, `flowTraceDoppler`, `flowTraceTint`, `flowTraceHeat`; its heat `discKelvin`, its brightness by the shift `particleBeam` |
 
-- The two radii are the shape: `flowATo` equal to `flowAFrom` is a ring placed where it is asked, no
-  warm-up (a disc with a wide `flowASpread`); below it a fall, below 1 into the shadow; above it an outflow.
+- The two radii are the shape: `flowATo` equal to `flowAFrom` is a ring placed where it is asked (a
+  disc with a wide `flowASpread`); below it a fall, below 1 into the shadow; above it an outflow.
   A fall with `flowASwirl` is a spiral tightening toward the hole.
 - The lens shows a ring farther out than its radius and again, mirrored, inside the Einstein ring:
   `lensingEnabled` false draws it where it was set.
 - A disc much wider than the hole is a small hole with a large `flowAFrom` and `flowASpread`: at the default
-  `blackHoleSize` 8 the frame's sides are about 11 radii out, round the smallest hole (0.5) its corners
-  about 200.
+  `blackHoleSize` 8 the frame's sides are about 11 radii out, round the smallest hole (0.1) its corners
+  about 1 020.
 - `flowASwirl` is the turn at one radius whatever `flowAFalloff` says, so a falloff below Kepler's speeds up
   a flow lying far out: lower `flowASwirl` with it.
 - `flowAFrom`, `flowATo` and `flowASpread` on a track zoom the flow only at `flowAFalloff` 0; above it the
@@ -42,7 +44,6 @@ brightness alone: `lightEnergy`, `baseBrightness` and `trailIntensity` are the f
   one and the plunge are Kerr's in the spin's equator: with `blackHoleSpin` high the disc reaches in to 0.62
   Schwarzschild radii going with the spin (4.5 against it), and a Swirl 0 fall is turned the way the hole spins.
 - `flowALife` long on a ring is a steady ring, short a twinkle; `flowACount` adds and takes particles at once.
-  Every number of a flow moves along a track.
 - A spiral galaxy is three flows where its stars are to be seen moving or torn away (a small galaxy falling in);
   one to look at is `galaxy` (galaxy.md). The three: an old disc without arms and a long Life; young stars on 2 arms of pitch
   about 13, width 0.15, From equal to To, Falloff 1 (a flat rotation curve), a Life a small share of an
@@ -54,23 +55,21 @@ brightness alone: `lightEnergy`, `baseBrightness` and `trailIntensity` are the f
   its star's speed only at one Trail for every flow the eye compares.
 - A flow is drawn in lines that keep the brighter of two, so many particles in a narrow band merge into one
   flat band: for streaks, fewer and thinner. `flowDimmest` low gives a grain of bright and faint.
-- `cameraPitch` 60 sees a disc from above its rim. A flow wider than the camera's distance
-  passes it: `flowNearFade` and `flowNearGone` lower let it sweep past in long strokes, a near gone far
-  below 0.1 one stroke across the whole frame.
+- `cameraPitch` -60 sees a disc from above its rim, the far side over the shadow; 60 its other face, the far
+  side under. A flow wider than the camera's distance passes it: `flowNearFade` and `flowNearGone` lower let
+  it sweep past in long strokes, a near gone far below 0.1 one stroke across the frame.
 - Two flows at different tilts are two discs crossing at the hole. `flowAFlare` far from 1 on a wide band
   grows the far edge tall fast: lower `flowAThick` with it.
-- `gridRide` lays the flows on the sheet whole from the first frame, a ring round the well's mouth, a fall
-  down its wall (craft/field.md, "On the sheet").
+- `gridRide` lays the flows on the sheet, a ring round the well's mouth, a fall down its wall
+  (craft/field.md, "On the sheet").
 - A flow falling inside the horizon lights the photon ring (photon-ring.md): a dense, fast one fills it.
-- Matter torn from one hole of a pair to the other is two flows, or the field (particles.md): a flow
-  follows its own path past the second hole.
+- Matter torn from one hole of a pair to the other is two flows, or the field (particles.md).
 - `flowTrace`, the traced disc: the far side lifted into an arch over the shadow, the near side across its
-  front, the underside an arc under it, the next picture a thin ring hugging it; flat, a face-on ring with
-  the lens's mirrored copy. It turns the way its brightest flow does, and flows turning the other way are
-  shifted as if they turned with it. It lies over everything the lens shows, the ring's line too, under the
-  3D layer in front of the holes; a second hole's lens does not bend it, and `flowAThick` does not reach
-  it. With spin and `orbitalSpinFollow` its equator turns to face the spin's axis. Round a spin it is seen
-  along Kerr's own rays and its gas turns on Kerr's circles, plunging inside the last stable orbit
-  (particles.md gives its radii); under `flowTraceHeat` the gas there is black, Novikov and Thorne's disc
-  being 0 at that orbit and hottest at 1.6 times its radius round no spin. Its framing, NASA's
-  picture: craft/field.md, "Flows: a look that is said".
+  front, the underside an arc under it, the next picture a thin ring hugging it. It turns the way its
+  brightest flow does, and flows turning the other way are shifted as if they turned with it. It lies over
+  everything the lens shows, the ring's line too, under the 3D layer in front of the holes; a second hole's
+  lens does not bend it, and `flowAThick` does not reach it. With spin and `orbitalSpinFollow` its equator
+  turns to face the spin's axis. Round a spin it is seen along Kerr's rays, its gas on Kerr's circles,
+  plunging inside the last stable orbit (radii: particles.md); under `flowTraceHeat` the gas there is black,
+  Novikov and Thorne's disc being 0 at that orbit and hottest at 1.6 times its radius round no spin. Its
+  framing: craft/field.md, "Flows: a look that is said".

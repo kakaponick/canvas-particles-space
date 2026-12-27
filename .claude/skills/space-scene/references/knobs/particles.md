@@ -95,7 +95,7 @@ ways: black-hole.md, "Gravity on the particles"): born on circular orbits, then 
   of a few thousand hardly collides (raise `numParticles` or narrow the band). A ragged spiral edge a cell
   or two deep is the particles' grain, not an arm of the law. A column of the disc is one place, so
   matter keeps its height and tilt. Collisions run on the frame's time, not on `gravityFarClock`.
-- Seen face on (the camera at rest, or `cameraPitch` 0) an orbit crosses the sight and Doppler only dims
+- Seen face on (`cameraYaw` and `cameraPitch` both 0) an orbit crosses the sight and Doppler only dims
   it; from the rim its approaching side is the bright one (lighting.md).
 - The step takes a frame in pieces a tenth of the distance to the nearer hole, eight at most: the last
   stable orbit gets about 50 frames a turn at `gravityStrength` 1 and the default size. Round a hole a

@@ -1,9 +1,8 @@
 # Looks to start a stage from
 
 Each is a stage's `pre` and `to`, the numbers of shows that played, framed by `see`; `Away` is what the
-stage after it eases to. Turn them: another heat, tilt, reach or count makes another event, and a look told
-twice with the same numbers is a repeat. A second flow takes a letter (A, B, C) that stands at 0, since a lit
-one cannot change its look.
+stage after it eases to. Turn them: another heat, tilt, reach or count makes another event. A second flow
+takes a letter (A, B, C) that stands at 0, since a lit one cannot change its look.
 
 ## Matter round the hole
 
@@ -64,7 +63,7 @@ to: { gridLattice: 0.9, gridLatticeWarp: 45, ...cam(8, -20, 9, 10) }
 pre: { gridSkySphere: 1, gridSkyPull: 20 },
 to: { gridSky: 0.8, ...cam(5, -8, 9, 8) }
 
-// Shadow over stars: the hole up close, stars drawn into arcs round it. Away: starsBrightness: 1.4
+// Shadow over stars: the hole up close, stars drawn into arcs round it. `pre` only where starsBrightness is 0. Away: starsBrightness: 1.4
 pre: { starDensity: 0.42, starCell: 13 },
 to: { starsBrightness: 6, starsSize: 2.2, ...cam(2.2, 10, 9, -8) }
 ```

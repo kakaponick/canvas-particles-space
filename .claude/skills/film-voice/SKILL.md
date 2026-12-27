@@ -32,8 +32,8 @@ a built key moment.
 5. **Mix** (`mix [voice]`), then render with that wav into `films/<film>/out/<film>_voiced.mp4`. On the site the film is
    silent (`CLAUDE.md`, "Films"): its file for that is the same render with the track taken out, not encoded again
    (`ffmpeg -i <film>_voiced.mp4 -map 0:v -c copy -movflags +faststart <film>.mp4`). Commit the reel the takes
-   pace. **Mix again after every change of a clip's timing** (a shot lengthened, a pause, a line moved): it takes
-   seconds, and the old wav no longer lies under the picture. Done when both files lie in `out/` and show the reel as committed.
+   pace. **Mix again after every change of a clip's timing** (a shot lengthened, a pause, a line moved): the old
+   wav no longer lies under the picture. Done when both files lie in `out/` and show the reel as committed.
 
 The first voice of `VOICES` is the film's own and paces `films/<film>/<film>.json`; another voice writes
 `films/<film>/voices/<voice>.json` and its own wav, rendered together. `mix`'s `.srt` and `.vtt` (the
@@ -69,7 +69,7 @@ operator's yes in the current conversation, for that one run**: run `--dry`, the
 voices, a cloned sample's numbers and the expected minutes and dollars.
 
 ```
-RUNPOD_KEY_FILE=<the operator's key file> node scripts/drama3_pod.mjs <film> [voice] [--set <DRAMA3_SET>] [--deadline <minutes>] [--dry]
+withsecret RUN_POD -- node scripts/drama3_pod.mjs <film> [voice] [--set <DRAMA3_SET>] [--deadline <minutes>] [--dry]
 ```
 
 Its header says what it rents and deletes. A job expected past an hour names a `--deadline` above its
@@ -93,8 +93,8 @@ A voice's `say(name, text)` returns what the model is given; the words heard are
    | OPEN QUESTION (`open`) | `[quieter, thoughtful, leaving it open]` |
 2. **Build the key moment** line by line, tags inside the lines (slowing, a pause, the reveal hushed): two or
    three builds (`WOW` a, b, c), all spoken, the operator picking by ear; each says the line's own words.
-3. **Settings:** `options: { top_p: 0.97 }` (far better than 0.8 to the operator), seed 7, the voice's whole
-   recording as the sample.
+3. **Settings:** the voice's `fields: { options: { top_p: 0.97 } }` (sent only from there; far better than 0.8
+   to the operator), seed 7, its whole recording as the sample.
 
 ## A new voice or language
 

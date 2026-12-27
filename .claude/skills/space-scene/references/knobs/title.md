@@ -33,8 +33,8 @@ three ways need no blast.
   off it (`blackHoleX` 0.95) and `bloom` 0, and sum its lit columns (space.mjs's header: ffmpeg's crop to the
   line's band, made gray, its raw bytes summed by column). The widths a face is assumed to have put the О of «ПО» 4 px
   off at `titleSize` 0.6, where a stem is 13 px wide.
-- Trap: the fall needs Gravity on, and every particle no shape holds obeys that pull too, the whole field
-  within Gravity Reach at Pull Falloff 0 -> lit streaks rising into the hole under the words. Where the field
-  draws nothing, turn it off (`fieldEnabled` false); otherwise hold it in a shape while the hole pulls.
+- Trap: the fall needs `gravityStrength` above 0, and every particle no shape holds obeys it too, the whole
+  field within `gravityReach` at `gravityFalloff` 0 -> lit streaks rising into the hole under the words. Where
+  the field draws nothing, set `fieldEnabled` false; otherwise hold it in a shape meanwhile.
 - A key that ends in Ease is the power of a curve, 1 an even pace (`starChargeEase`, `titleInEase`,
   `titleRiseEase`, `titleFlyEase`, `titleOutEase`, `titleFallEase`).
