@@ -138,7 +138,7 @@ const wrap = x => x - 2 * Math.PI * Math.round(x / (2 * Math.PI))
 
 // The fits, from merger_fits.ts, which reads no table: fitMerger without the model's phases (attachModel) leaves them
 // as they are
-const esbuild = createRequire(createRequire(path.join(ROOT, 'package.json')).resolve('vite'))('esbuild')
+const esbuild = createRequire(path.join(ROOT, 'package.json'))('esbuild')
 const bundled = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'v5-table-')), 'fits.mjs')
 await esbuild.build({
   entryPoints: [path.join(ROOT, 'src/lib/merger_fits.ts')], bundle: true, format: 'esm', platform: 'node', outfile: bundled, logLevel: 'error'
@@ -515,7 +515,7 @@ await readOut(MODULE, checks)
 // from q NEAR_FROM to 150 and from 150
 async function readOut (module, checks) {
   const nearFrom = Number(/export const NEAR_FROM = ([\d.]+)/.exec(fs.readFileSync(module, 'utf8'))[1])
-  const esbuild = createRequire(createRequire(path.join(ROOT, 'package.json')).resolve('vite'))('esbuild')
+  const esbuild = createRequire(path.join(ROOT, 'package.json'))('esbuild')
   const read = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'v5-read-')), 'read.mjs')
   await esbuild.build({
     stdin: { contents: "export * from './merger_fits'\nexport { attachModel, attachPlace } from './merger_attach'", resolveDir: path.join(ROOT, 'src/lib'), loader: 'ts' },

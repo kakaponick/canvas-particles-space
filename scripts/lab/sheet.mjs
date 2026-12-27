@@ -57,12 +57,12 @@ export const SHEET_TABLES = [
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const MODULES = ['blast_echo_moving', 'blast_echo', 'pair_clock', 'pair_metric', 'companion', 'scene', 'merger_attach']
 
-// The modules bundled with the esbuild Vite carries, as the laws bundle them, into a temporary folder
+// The modules bundled with the project's esbuild, as the laws bundle them, into a temporary folder
 export async function bundle () {
   const source = (name, folder = 'lib') => JSON.stringify(path.join(root, 'src', folder, `${name}.ts`).replaceAll(path.sep, '/'))
   const entry = [...MODULES.map(name => `export * as ${name} from ${source(name)}`), `export * as particle_store from ${source('particle_store', 'store')}`].join('\n')
   const fromRoot = createRequire(path.join(root, 'package.json'))
-  const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
+  const esbuild = fromRoot('esbuild')
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'space-sheet-'))
   await esbuild.build({
     stdin: { contents: entry, resolveDir: root, loader: 'ts' }, absWorkingDir: root,

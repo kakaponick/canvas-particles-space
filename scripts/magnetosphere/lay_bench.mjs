@@ -27,7 +27,7 @@ new PerformanceObserver(list => {
 }).observe({ entryTypes: ['gc'] })
 
 const fromRoot = createRequire(path.join(root, 'package.json'))
-const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
+const esbuild = fromRoot('esbuild')
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lay-bench-')), 'm.mjs')
 const source = name => JSON.stringify(path.join(root, `src/lib/${name}.ts`).split(path.sep).join('/'))
 const tabled = fs.existsSync(path.join(root, 'src/lib/magnetosphere_table.ts'))

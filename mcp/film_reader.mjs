@@ -1,5 +1,5 @@
 // Films read in Node, with no browser and no turn on the machine: the guide, what can be set, and what a film will be.
-// It bundles src/lib/film_reading.ts with the esbuild vite carries, at the first question and again after a source
+// It bundles src/lib/film_reading.ts with the project's esbuild, at the first question and again after a source
 // changes, so it reads the checkout's sources as they stand, where a drawing reads dist/ as last built.
 //
 //   const reader = createReader(root)
@@ -57,7 +57,7 @@ export function createReader (root) {
     const folder = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), BUNDLES))
     const at = Date.now()
     try {
-      const esbuild = createRequire(createRequire(path.join(root, 'package.json')).resolve('vite'))('esbuild')
+      const esbuild = createRequire(path.join(root, 'package.json'))('esbuild')
       const { metafile } = await esbuild.build({
         entryPoints: [path.join(root, 'src', 'lib', 'film_reading.ts')], absWorkingDir: root, bundle: true, format: 'esm', platform: 'node',
         outfile: path.join(folder, 'reading.mjs'), metafile: true, logLevel: 'silent'

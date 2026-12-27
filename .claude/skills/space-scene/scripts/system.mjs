@@ -35,7 +35,7 @@ if (!given || at.some(second => !(second >= 0)) || !(Number(seconds) > 0)) {
 podFirst(import.meta.url, { page: false })
 
 const source = file => JSON.stringify(path.join(root, 'src', file).replaceAll(path.sep, '/'))
-const { build } = createRequire(createRequire(path.join(root, 'package.json')).resolve('vite'))('esbuild')
+const { build } = createRequire(path.join(root, 'package.json'))('esbuild')
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'space-system-'))
 const bundle = path.join(folder, 'scene.mjs')
 try {

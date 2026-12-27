@@ -27,7 +27,7 @@ the break.
 ## Writing one
 
 - A number read off a module before its law is written (a knob's end, a share to quote) comes from the module
-  bundled as the laws bundle it, with the esbuild Vite carries: `node_modules/.pnpm/esbuild@*/node_modules/
+  bundled as the laws bundle it, with the project's esbuild: `node_modules/.pnpm/esbuild@*/node_modules/
   esbuild/bin/esbuild src/lib/<module>.ts --bundle --format=esm --outfile=scratch/<a folder of its own>/m.mjs`,
   then imported by a script there. Node's own type stripping stops at the modules' imports, which name no
   extension.

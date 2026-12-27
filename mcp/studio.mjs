@@ -55,7 +55,7 @@ function findChrome () {
 // named by its variable or stands in ~/.space-film (electron/, ffmpeg); ffmpeg may also be on the PATH.
 // Where the card gives no encoder (some pods' hosts), the processor's own takes the film on Linux: the browser there has none but its own on the
 // processor, a tenth as fast, whose first frames of every film are soft. Elsewhere the film is then Chrome's, as it is without Electron or ffmpeg
-function findLocalEncoder () {
+export function localPrograms () {
   if (process.env.SPACE_BROWSER_ENCODER === '1') return null
   const home = path.join(os.homedir(), '.space-film')
   const exe = process.platform === 'win32' ? '.exe' : ''
@@ -63,7 +63,11 @@ function findLocalEncoder () {
     path.join(home, 'electron', process.platform === 'darwin' ? 'Electron.app/Contents/MacOS/Electron' : `electron${exe}`)
   const ffmpeg = process.env.SPACE_FFMPEG ?? [home, ...(process.env.PATH ?? '').split(path.delimiter)]
     .map(dir => path.join(dir, `ffmpeg${exe}`)).find(file => fs.existsSync(file))
-  if (!ffmpeg || !fs.existsSync(electron) || !fs.existsSync(ffmpeg)) return null
+  return ffmpeg && fs.existsSync(electron) && fs.existsSync(ffmpeg) ? { electron, ffmpeg } : null
+}
+function findLocalEncoder () {
+  const { electron, ffmpeg } = localPrograms() ?? {}
+  if (!electron) return null
   // One black frame through each: ffmpeg may be built without it, the machine may have no such card
   const encoder = ['h264_nvenc', ...(process.platform === 'linux' ? ['libx264'] : [])].find(name => spawnSync(ffmpeg, [
     '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=black:s=256x256:r=30', '-frames:v', '1',

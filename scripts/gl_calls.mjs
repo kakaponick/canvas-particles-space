@@ -25,7 +25,7 @@
 //                                                were each compiled (--sources of each, or --dump of
 //                                                shader_hash.mjs), the lines no driver has seen
 //
-// The scene (src/lib/scene.ts) is bundled with the esbuild vite carries and run as a film's render runs it:
+// The scene (src/lib/scene.ts) is bundled with the project's esbuild and run as a film's render runs it:
 // made for a seed, sized, handed a title and a planet's map, stepped FRAMES times. It reads no store, no
 // window and no clock, so the stand-in is all it needs. SCENES below are settings laid over the defaults:
 // the defaults, straight on too and with the lens off, every slider at a share of its range, every effect that
@@ -118,7 +118,7 @@ export * as marks from './src/lib/marks_program.ts'
 
 async function load () {
   const fromRoot = createRequire(path.join(root, 'package.json'))
-  const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
+  const esbuild = fromRoot('esbuild')
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'space-calls-')), 'scene.mjs')
   try {
     await esbuild.build({

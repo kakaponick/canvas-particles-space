@@ -240,7 +240,9 @@ async function raise (named, yes, drops) {
           fs.writeFileSync(path.join(folder(named), 'pod.json'), JSON.stringify(pod, null, 1))
           tell(`ready in ${Math.round((Date.now() - pod.created) / 1000)} s: ${heard}`)
           ready = true
+          const warm = warmUp(pod, tell)
           await handWork(pod, tell)
+          await warm
           return true
         } catch (error) {
           tell(error.message)
@@ -264,6 +266,22 @@ async function raise (named, yes, drops) {
     }
   }
 }
+
+// The packages, the page of the checkout this file stands in and a browser on it, ready before the first command asks
+// (warm_up.mjs); the pod takes commands all the while, and one that fails here costs them nothing
+const warmUp = (pod, tell) => new Promise(resolve => {
+  const began = Date.now()
+  const packages = pod.name === 'landing'
+  const child = spawn(process.execPath, [path.join(HERE, 'pod.mjs'), 'run', '--pod', pod.name, ...(packages ? ['--no-page'] : []), '--', 'node', 'scripts/warm_up.mjs', ...(packages ? ['--packages'] : [])],
+    { cwd: path.resolve(HERE, '..'), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+  let said = ''
+  for (const from of [child.stdout, child.stderr]) from.on('data', part => { said += part })
+  child.once('error', () => resolve())
+  child.once('close', code => {
+    tell(code === 0 ? `warm in ${Math.round((Date.now() - began) / 1000)} s: the packages${packages ? '' : ', the page and a browser on it'}` : `not warm (${code}), so its first command is: ${said.trim().split('\n').slice(-2).join(' ').slice(0, 300)}`)
+    resolve()
+  })
+})
 
 // The laws' kept runs and the long runs of the step's model they read (laws_kept.mjs) stand on the pod that ran them and go
 // with it. So those the last landing's `pnpm test` read or made, master's own, come home once it has landed (`kept`), and a new

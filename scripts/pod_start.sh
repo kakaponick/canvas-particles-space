@@ -85,7 +85,7 @@ E
 
 encoder () {
   # The card's own H.264 encoder, by Electron and ffmpeg where the film server looks for them (findLocalEncoder in
-  # mcp/space_mcp.mjs): Chrome on Linux encodes 4K on one processor, a frame in half a second and more. Electron goes
+  # mcp/studio.mjs): Chrome on Linux encodes 4K on one processor, a frame in half a second and more. Electron goes
   # without Chrome's --enable-features=Vulkan: with it a 4K frame's copy takes 240 ms, without it 6
   HOST=/root/.space-film/electron
   mkdir -p $HOST.new
@@ -114,6 +114,8 @@ idle_limit () {
   local JOB ANY=
   for JOB in jobs/*/; do
     [ -d "$JOB" ] || continue
+    # The pod's own (warm_up.mjs), no agent's command
+    [ -f "$JOB/warm-up" ] && continue
     ANY=1
     if [ -f "$JOB/code" ] && [ ! -f "$JOB/taken" ]; then ANY=; break; fi
   done

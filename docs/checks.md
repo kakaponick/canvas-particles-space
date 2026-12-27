@@ -133,7 +133,6 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   dev server a queued run loads. The code before a change is timed from a worktree of its own at that commit (`git
   worktree add --detach <path> <commit>`, `pnpm install --offline --frozen-lockfile`, `node scripts/screen.mjs dev`
   for a page of it), dropped after with `node scripts/worktree.mjs drop`.
-- **What of the loop is still to be made shorter is `docs/dev_speed_plan.md`**.
 - **What stands ready on a pod** outlives the command that made it, in the pod's `POD_KEPT`: a browser for `space.mjs
   still` and `preview` (`mcp/warm_browser.mjs`), the stills it drew, a chain's steps (`scripts/kept.mjs`). A change to one
   owes its cases on a pod: `scripts/warm_cases.mjs` (with the page), `scripts/kept_cases.mjs` (`--bare`).

@@ -68,6 +68,8 @@ RAISING A POD
   with 3 when a pod got none.
 - `up already`: the pod stands, or another agent is raising it: send your command. Where `status` shows no such pod and
   nobody raises it, an `up` that was cut left it, and it costs money: `down <pod>`.
+- It is warm soon after it is ready: `up` lays the packages, the page of the checkout it is run from and a browser on it
+  before it ends (scripts/warm_up.mjs). Commands go there meanwhile.
 - A pod ends by itself at its last moment (--hours, or sooner where its dollars run out), or after --idle minutes without
   a command: twice that before its first one and while a result waits to be fetched. The next is ready in a minute or two,
   so let an idle pod end and raise it --again once a command is ready.

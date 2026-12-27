@@ -31,7 +31,7 @@ const slashed = file => file.replaceAll(path.sep, '/')
 
 export function esbuildOf (root) {
   const fromRoot = createRequire(path.join(root, 'package.json'))
-  return createRequire(fromRoot.resolve('vite'))('esbuild')
+  return fromRoot('esbuild')
 }
 
 /** The hash of the code `contents` reaches in `tree`, bundled without its comments; `root` holds node_modules */

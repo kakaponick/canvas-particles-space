@@ -30,7 +30,7 @@
 // kept. `--fresh` runs every law the words name and keeps what it ran.
 //
 // A law is a number physics gives and the number the engine gives for it, within what the law says. The
-// engine's modules without the DOM (MODULES below) are bundled with the esbuild Vite carries, as audit.mjs
+// engine's modules without the DOM (MODULES below) are bundled with the project's esbuild, as audit.mjs
 // bundles the registries, and run here as the scene runs them: no browser, no build, no graphics card. What
 // runs on the card (the field's step, a shader) needs a browser and is not held here.
 //
@@ -141,7 +141,7 @@ async function bundleModules () {
   const source = (name, folder = 'lib') => JSON.stringify(path.join(root, 'src', folder, `${name}.ts`).replaceAll(path.sep, '/'))
   const entry = [...MODULES.map(name => `export * as ${name} from ${source(name)}`), `export * as ${STORE} from ${source(STORE, 'store')}`].join('\n')
   const fromRoot = createRequire(path.join(root, 'package.json'))
-  const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
+  const esbuild = fromRoot('esbuild')
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), BUNDLES))
   try {
     await esbuild.build({

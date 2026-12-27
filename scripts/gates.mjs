@@ -287,7 +287,7 @@ export { readGate, PLAIN_SETTING_GATES } from ${source('lib/simulation_specs.ts'
 export { DEFAULT_PRESET } from ${source('store/preset_store.ts')}
 `
   const fromRoot = createRequire(path.join(root, 'package.json'))
-  const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
+  const esbuild = fromRoot('esbuild')
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'space-gates-')), 'registries.mjs')
   try {
     await esbuild.build({ stdin: { contents: entry, resolveDir: root, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent' })

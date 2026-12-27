@@ -15,11 +15,11 @@ import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 // The module imports nature's constants (units.ts) without an extension, which Node does not resolve: it is
-// bundled with the esbuild Vite carries, as the audit does (audit.mjs of the space-scene skill)
+// bundled with the project's esbuild, as the audit does (audit.mjs of the space-scene skill)
 async function load () {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   const fromRoot = createRequire(path.join(root, 'package.json'))
-  const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
+  const esbuild = fromRoot('esbuild')
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'light-front-')), 'light_front.mjs')
   try {
     await esbuild.build({

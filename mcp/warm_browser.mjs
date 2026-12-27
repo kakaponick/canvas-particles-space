@@ -20,7 +20,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { DIST, PAGE_READY_MS, openStudio, talkTo } from './studio.mjs'
+import { DIST, PAGE_READY_MS, localPrograms, openStudio, talkTo } from './studio.mjs'
 
 const SELF = fileURLToPath(import.meta.url)
 const HERE = path.dirname(SELF)
@@ -37,10 +37,11 @@ const readJson = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')
 const alive = pid => { try { process.kill(pid, 0); return true } catch { return false } }
 const recordAt = key => path.join(FOLDER, `${key}.json`)
 
-// The state of what draws: the built page by its place and its index, which names every script by its content, and this code
+// The state of what draws: the built page by its place and its index, which names every script by its content, this code, and
+// the browser: a pod lays Electron some seconds after it takes commands, and one opened before that is Chrome
 export function keyOf (way) {
   const index = path.join(DIST, 'index.html')
-  const sum = crypto.createHash('sha256').update(JSON.stringify([DIST, fs.statSync(index).mtimeMs, way, process.env.CHROME_PATH ?? '']))
+  const sum = crypto.createHash('sha256').update(JSON.stringify([DIST, fs.statSync(index).mtimeMs, way, process.env.CHROME_PATH ?? '', localPrograms()?.electron ?? '']))
   for (const file of [index, ...['studio.mjs', 'warm_browser.mjs', 'local_host.cjs'].map(name => path.join(HERE, name))]) sum.update(fs.readFileSync(file))
   return sum.digest('hex').slice(0, 16)
 }

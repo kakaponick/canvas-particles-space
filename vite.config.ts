@@ -34,13 +34,13 @@ function describePage (): Plugin {
     name: 'describe-page',
     transformIndexHtml (html) {
       if (!html.includes('<!--page-description-->')) throw new Error('index.html has no place for the page description')
-      return html.replace('<!--page-description-->', markdownToHtml(fs.readFileSync(path.resolve(__dirname, 'public/index.md'), 'utf8')))
+      return html.replace('<!--page-description-->', markdownToHtml(fs.readFileSync(path.resolve(import.meta.dirname, 'public/index.md'), 'utf8')))
     }
   }
 }
 
 const FILM_TIMES = 'virtual:film-times'
-const FILMS = path.resolve(__dirname, 'films')
+const FILMS = path.resolve(import.meta.dirname, 'films')
 // What of films/ the times are read from: a film folder's meta.json, a scratch film loose at the top
 const TIMED_FILE = /^(?:[^/]+\/meta\.json|[^/]+\.(?:js|json))$/i
 
@@ -102,7 +102,7 @@ function filmLengths (): Plugin {
   // In its own process, started with the build: planning every film takes the processor for seconds, in which this one
   // reads the page's modules
   const read = () => new Promise<string>((resolve, reject) => {
-    execFile(process.execPath, [path.resolve(__dirname, 'scripts/film_lengths.mjs'), '--json'], { encoding: 'utf8', windowsHide: true }, (error, told) => { if (error) reject(error); else resolve(told) })
+    execFile(process.execPath, [path.resolve(import.meta.dirname, 'scripts/film_lengths.mjs'), '--json'], { encoding: 'utf8', windowsHide: true }, (error, told) => { if (error) reject(error); else resolve(told) })
   })
   let started: Promise<string> | null = null
   return {
@@ -137,14 +137,14 @@ const OPENING_FILM = path.resolve(FILMS, 'opening/opening.json')
 // and not the planner: what the film sets at its start, its tracks as planned, the second its first shot ends at (the
 // scene is the viewer's from then on) and, for each track, whether it comes back to its setting's default
 async function planOpening () {
-  const esbuild = createRequire(createRequire(import.meta.url).resolve('vite'))('esbuild') as { build: (options: Record<string, unknown>) => Promise<unknown> }
+  const esbuild = createRequire(import.meta.url)('esbuild') as { build: (options: Record<string, unknown>) => Promise<unknown> }
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'space-opening-')), 'planner.mjs')
   try {
     await esbuild.build({
       stdin: {
-        contents: `export { planFilm } from ${JSON.stringify(path.resolve(__dirname, 'src/lib/film.ts').replace(/\\/g, '/'))}
-export { DEFAULT_PRESET } from ${JSON.stringify(path.resolve(__dirname, 'src/store/preset_store.ts').replace(/\\/g, '/'))}`,
-        resolveDir: __dirname,
+        contents: `export { planFilm } from ${JSON.stringify(path.resolve(import.meta.dirname, 'src/lib/film.ts').replace(/\\/g, '/'))}
+export { DEFAULT_PRESET } from ${JSON.stringify(path.resolve(import.meta.dirname, 'src/store/preset_store.ts').replace(/\\/g, '/'))}`,
+        resolveDir: import.meta.dirname,
         loader: 'ts'
       },
       bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent'
@@ -206,9 +206,9 @@ function drawnIcons (): Plugin {
     transform (code, id) {
       if (!ICONS.test(id)) return null
       const drawn = new Set<string>()
-      for (const file of fs.readdirSync(path.resolve(__dirname, 'src'), { recursive: true, encoding: 'utf8' })) {
+      for (const file of fs.readdirSync(path.resolve(import.meta.dirname, 'src'), { recursive: true, encoding: 'utf8' })) {
         if (!/\.tsx?$/.test(file)) continue
-        for (const [, names] of fs.readFileSync(path.resolve(__dirname, 'src', file), 'utf8').matchAll(/import (?:type )?\{([^}]*)\} from 'lucide-react'/g)) {
+        for (const [, names] of fs.readFileSync(path.resolve(import.meta.dirname, 'src', file), 'utf8').matchAll(/import (?:type )?\{([^}]*)\} from 'lucide-react'/g)) {
           for (const name of names.split(',')) drawn.add(name.trim().replace(/^type /, '').split(' as ')[0])
         }
       }
@@ -221,7 +221,7 @@ export default defineConfig({
   plugins: [react(), drawnIcons(), describePage(), filmTimes(), filmLengths(), openingFilm()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src')
+      '@': path.resolve(import.meta.dirname, './src')
     }
   },
   // A task's scratch/ (CLAUDE.md, "Working here") is no part of the page: bundles, logs and stills the dev

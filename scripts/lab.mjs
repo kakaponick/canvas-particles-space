@@ -298,10 +298,10 @@ function stepOptions (args) {
 }
 
 // The page's side with the scene's modules it imports, as one script that leaves `lab` on the page. The
-// esbuild vite carries bundles it, as the audit bundles the registries, so the source is run as it stands
+// project's esbuild bundles it, as the audit bundles the registries, so the source is run as it stands
 async function bundle () {
   const fromRoot = createRequire(path.join(root, 'package.json'))
-  const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
+  const esbuild = fromRoot('esbuild')
   const built = await esbuild.build({
     entryPoints: [path.join(root, 'scripts', 'lab', 'page.js')],
     bundle: true, format: 'iife', globalName: 'lab', platform: 'browser', write: false, logLevel: 'silent'
@@ -711,7 +711,7 @@ function treeOf (name) {
 // imports from packages is found in this checkout's
 async function bundleTree (tree) {
   const fromRoot = createRequire(path.join(root, 'package.json'))
-  const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
+  const esbuild = fromRoot('esbuild')
   const built = await esbuild.build({
     entryPoints: [path.join(root, 'scripts', 'lab', 'hlsl.js')],
     bundle: true, format: 'iife', globalName: 'hlsl', platform: 'browser', write: false, logLevel: 'silent',

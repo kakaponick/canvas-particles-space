@@ -10,7 +10,7 @@
 // text needs a checkout of it (git worktree add --detach, pnpm install --offline); one spare worktree moved with `git
 // checkout --detach <commit>` serves every commit after.
 //
-// It bundles the module with the esbuild Vite carries, as the audit does (audit.mjs of the space-scene skill): no
+// It bundles the module with the project's esbuild, as the audit does (audit.mjs of the space-scene skill): no
 // browser, no build, a second or two. The step's vertex shader is a function of the two texts it is joined with; it is
 // hashed as field_feedback.ts builds it, with RIDE_GLSL and BEHIND_GLSL of webgl_shaders.ts, with two marks in their
 // stead (the step's own text alone), and again as the step of the newborn's past. It hashes the checkout it stands in:
@@ -44,7 +44,7 @@ export { useParticleStore } from './src/store/particle_store'
 
 async function load () {
   const fromRoot = createRequire(path.join(root, 'package.json'))
-  const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
+  const esbuild = fromRoot('esbuild')
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'step-hash-')), 'step.mjs')
   try {
     await esbuild.build({

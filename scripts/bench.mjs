@@ -439,7 +439,7 @@ async function stepFixed (evaluate, label) {
 async function sceneBundle (tree) {
   const source = (name, folder) => JSON.stringify(path.join(tree, 'src', folder, `${name}.ts`).replaceAll(path.sep, '/'))
   const entry = `export * as scene from ${source('scene', 'lib')}\nexport * as particle_store from ${source('particle_store', 'store')}`
-  const esbuild = createRequire(createRequire(path.join(root, 'package.json')).resolve('vite'))('esbuild')
+  const esbuild = createRequire(path.join(root, 'package.json'))('esbuild')
   const folder = fs.mkdtempSync(path.join(temp, 'space-advance-'))
   const out = path.join(folder, 'scene.mjs')
   try {

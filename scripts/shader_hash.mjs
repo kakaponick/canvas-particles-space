@@ -9,7 +9,7 @@
 //
 // It reads every string src/lib/webgl_shaders.ts exports (the composite with and without TRACED_DISC, the
 // shared texts, each program's shaders), those of a star system's passes and the field's step joined from RIDE_GLSL and
-// BEHIND_GLSL as field_feedback.ts joins it. The modules are bundled with the esbuild vite carries, so it needs no
+// BEHIND_GLSL as field_feedback.ts joins it. The modules are bundled with the project's esbuild, so it needs no
 // browser and no build: a second. A source built only inside a module (the photons', Sheet Marks') is not
 // here; the shared text it is joined from is.
 import fs from 'node:fs'
@@ -30,7 +30,7 @@ export { particleOrderedVertexShaderSource } from './src/lib/stroke_shaders.ts'
 
 async function load () {
   const fromRoot = createRequire(path.join(root, 'package.json'))
-  const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
+  const esbuild = fromRoot('esbuild')
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'space-shaders-')), 'shaders.mjs')
   try {
     await esbuild.build({

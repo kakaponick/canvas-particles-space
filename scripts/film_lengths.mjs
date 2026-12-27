@@ -6,6 +6,8 @@
 //   node scripts/film_lengths.mjs        every film's length, and the films that do not plan
 //   node scripts/film_lengths.mjs --json     the lengths alone, for the build
 //
+// The films are planned by threads of this file, each taking the next one: every film is some seconds of one processor,
+// which the build would wait for.
 // A film that does not plan has no length, and the list shows none: films.mjs check and the audit (pnpm lint) say why
 import fs from 'node:fs'
 import os from 'node:os'
@@ -13,10 +15,14 @@ import path from 'node:path'
 import process from 'node:process'
 import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
+import { threads } from './threads.mjs'
 
-// The page's planners, bundled for Node as the audit bundles them
-async function loadPlanners (root) {
-  const esbuild = createRequire(createRequire(path.join(root, 'package.json')).resolve('vite'))('esbuild')
+const THREADS = 6
+
+// The page's planners, bundled for Node as the audit bundles them, handed to `use` by their address
+async function withPlanners (root, use) {
+  const esbuild = createRequire(path.join(root, 'package.json'))('esbuild')
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'space-lengths-')), 'planners.mjs')
   const source = file => JSON.stringify(path.join(root, 'src', 'lib', file).replaceAll(path.sep, '/'))
   try {
@@ -30,18 +36,15 @@ export { planReel } from ${source('reel.ts')}`,
       },
       bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent'
     })
-    return await import(`${pathToFileURL(out).href}?${Date.now()}`)
+    return await use(pathToFileURL(out).href)
   } finally {
     fs.rmSync(path.dirname(out), { recursive: true, force: true })
   }
 }
 
-/**
- * Every film folder's length in seconds, by the folder's name in lower case, and why each film without one
- * has none
- */
-export async function filmLengths (root) {
-  const { planFilm, planReel, writeFilm } = await loadPlanners(root)
+// A thread: how long each film it took runs, or why it does not plan
+async function planned ({ root, bundle, names, next }) {
+  const { planFilm, planReel, writeFilm } = await import(bundle)
   const read = (file, input) => {
     const text = fs.readFileSync(path.join(root, file), 'utf8')
     if (/\.js$/i.test(file)) return writeFilm(text, input).film
@@ -56,25 +59,46 @@ export async function filmLengths (root) {
       })
     }
   }
+  const told = {}
+  for (let at = Atomics.add(next, 0, 1); at < names.length; at = Atomics.add(next, 0, 1)) {
+    const name = names[at]
+    try {
+      const meta = JSON.parse(fs.readFileSync(path.join(root, 'films', name, 'meta.json'), 'utf8'))
+      const film = read(`films/${name}/${meta.film}`, {})
+      told[name] = { length: (Array.isArray(film.clips) ? planReel(film) : planFilm(film)).duration }
+    } catch (error) {
+      told[name] = { why: String(error instanceof Error ? error.message : error).split('\n')[0] }
+    }
+  }
+  return told
+}
+
+/**
+ * Every film folder's length in seconds, by the folder's name in lower case, and why each film without one
+ * has none
+ */
+export async function filmLengths (root) {
+  const films = path.join(root, 'films')
+  const names = fs.readdirSync(films, { withFileTypes: true }).filter(entry => entry.isDirectory() && fs.existsSync(path.join(films, entry.name, 'meta.json'))).map(entry => entry.name)
+  const next = new Int32Array(new SharedArrayBuffer(4))
+  const told = Object.assign({}, ...await withPlanners(root, bundle => Promise.all(Array.from({ length: Math.min(THREADS, threads()) }, () => new Promise((resolve, reject) => {
+    const thread = new Worker(new URL(import.meta.url), { workerData: { lengths: { root, bundle, names, next } } })
+    thread.once('message', resolve)
+    thread.once('error', reject)
+    thread.once('exit', code => reject(new Error(`a thread that plans films ended with ${code} and no answer`)))
+  })))))
   const lengths = {}
   const failed = {}
-  const films = path.join(root, 'films')
-  for (const entry of fs.readdirSync(films, { withFileTypes: true })) {
-    const metaFile = path.join(films, entry.name, 'meta.json')
-    if (!entry.isDirectory() || !fs.existsSync(metaFile)) continue
-    try {
-      const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'))
-      const film = read(`films/${entry.name}/${meta.film}`, {})
-      const plan = Array.isArray(film.clips) ? planReel(film) : planFilm(film)
-      if (Number.isFinite(plan.duration)) lengths[entry.name.toLowerCase()] = plan.duration
-    } catch (error) {
-      failed[entry.name] = String(error instanceof Error ? error.message : error).split('\n')[0]
-    }
+  for (const name of names) {
+    const { length, why } = told[name]
+    if (why !== undefined) failed[name] = why
+    else if (Number.isFinite(length)) lengths[name.toLowerCase()] = length
   }
   return { lengths, failed }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (!isMainThread && workerData?.lengths) parentPort.postMessage(await planned(workerData.lengths))
+else if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   const { lengths, failed } = await filmLengths(root)
   if (process.argv[2] === '--json') process.stdout.write(JSON.stringify(lengths))

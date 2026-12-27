@@ -15,7 +15,7 @@
 //                                                              Default, and the stand-ins (real 'none')
 //                                                              whose default still draws in it
 //
-// It bundles the registries the panels are built from (esbuild ships with vite) and checks them in Node,
+// It bundles the registries the panels are built from (the project's esbuild) and checks them in Node,
 // so it needs no browser and no build: a few seconds. The films are planned by threads of their own meanwhile
 // (audit_films.mjs).
 import fs from 'node:fs'
@@ -68,7 +68,7 @@ export { SIMULATION_SETTING_DESCRIPTIONS, SIMULATION_COLOR_DESCRIPTIONS, SIMULAT
 
 async function bundleRegistries () {
   const fromRoot = createRequire(path.join(root, 'package.json'))
-  const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
+  const esbuild = fromRoot('esbuild')
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'space-audit-')), 'registries.mjs')
   // The films' threads read it too, each as it starts
   process.on('exit', () => fs.rmSync(path.dirname(out), { recursive: true, force: true }))

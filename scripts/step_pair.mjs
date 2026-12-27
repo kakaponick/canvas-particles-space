@@ -689,7 +689,7 @@ async function same (otherFile) {
 
 // The names the step's program is linked with, from this checkout's module
 async function stepNames () {
-  const esbuild = createRequire(createRequire(path.join(root, 'package.json')).resolve('vite'))('esbuild')
+  const esbuild = createRequire(path.join(root, 'package.json'))('esbuild')
   const out = path.join(fs.mkdtempSync(path.join(temp, 'step-pair-')), 'step.mjs')
   try {
     await esbuild.build({
