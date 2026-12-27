@@ -103,8 +103,8 @@ export interface SceneInput {
   // Whether the camera's own motion is kept out of the particles' trails (the page's own scene with Camera Trails off); a
   // film never says so
   steadyTrails?: boolean
-  // Whether newborn go up with no past, the field settling in the frames shown (the page's own scene with Settle Field
-  // First off); a film never says so
+  // Whether newborn go up with no past, the field settling in the frames shown: Settle Field First off, or a film's
+  // "settle": false
   unsettled?: boolean
 }
 
@@ -1194,7 +1194,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     firstGates = stepGatesOf(from.settings)
     programs = startRendererPrograms(gl, firstGates)
     ownPrograms = rendererProgramsTotal(programs)
-    startVariantsAhead(gl, ahead, settingsPrograms(from.settings), firstGates)
+    startVariantsAhead(gl, ahead, settingsPrograms(from.settings, from.unsettled), firstGates)
   }
   if (!later) handOver(input)
   let renderer: ParticleRenderer | null = null

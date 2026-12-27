@@ -57,6 +57,9 @@ hold). The code's comments say how each works; these are what a change keeps.
   the players a render draws with (`createFilmPlayer`, `createReelPlayer`), paced by the
   clock, so every frame shown is the render's while the viewer leaves the camera alone. A frame there is no
   time for is stepped unshown; a film further behind slows down rather than skip ahead.
+- **Settle Field First off, a film is watched as if it said `"settle": false`** (`unsettled` of `createLivePlayer`),
+  its frames then not the render's. The switch is this device's: Save MP4 and the film's file keep what the film says.
+  Moved while a film is open, it makes the player anew behind the picture, at the same second.
 - **A film loaded there goes through the same planners and renderers**, and finds the files it names among
   those given beside it, then in `films/`, which `film_library.ts` bundles as lazy chunks by their path from
   `films/` on (a file's last name alone when unique). A new kind of film plays live once `loadFilm` and

@@ -236,11 +236,15 @@ const PART_NAMES = Object.keys(PROGRAM_PARTS) as ProgramPart[]
 // Each part's bit in a frame's sum of them
 const PART = Object.fromEntries(PART_NAMES.map((name, index) => [name, 1 << index])) as Record<ProgramPart, number>
 
-/** What a film's frames are drawn with beside the programs every scene has: the parts, the composite's variants and the step's (step_gates.ts) */
+/**
+ * What a film's frames are drawn with beside the programs every scene has: the parts, the composite's variants and the step's
+ * (step_gates.ts), and the variants whose newborn are carried through a past, none where the field starts as it is born
+ */
 export interface FilmPrograms {
   readonly parts: readonly ProgramPart[]
   readonly variants: readonly number[]
   readonly steps: readonly number[]
+  readonly pasts: readonly number[]
 }
 
 /**
@@ -1113,8 +1117,7 @@ export const rendererProgramsTotal = (programs: RendererPrograms) => rendererBui
 
 /** How many programs a film's frames take beside them, `first` the variant of the step the renderer is made with */
 export function filmProgramsTotal (programs: FilmPrograms, first: number) {
-  // (each variant of the step with the program of its past)
-  let total = programs.variants.length + programs.steps.filter(gates => gates !== first).length + programs.steps.length
+  let total = programs.variants.length + programs.steps.filter(gates => gates !== first).length + programs.pasts.length
   for (const part of programs.parts) total += PROGRAM_PARTS[part]
   // The disc's map and the flows' strokes share the pass that cuts them (PROGRAM_PARTS)
   return total
@@ -1137,7 +1140,7 @@ export function rendererProgramsCount (gl: WebGL2RenderingContext, programs: Ren
 export interface VariantBuilds {
   composite: Map<number, ProgramBuild | null>
   step: Map<number, ProgramBuild | null>
-  // and the step of the newborn's past of each (field_feedback.ts)
+  // and the step of the newborn's past (field_feedback.ts)
   past: Map<number, ProgramBuild | null>
 }
 export const noVariants = (): VariantBuilds => ({ composite: new Map(), step: new Map(), past: new Map() })
@@ -1146,12 +1149,10 @@ export const variantsTotal = (ahead: VariantBuilds) => ahead.composite.size + ah
 const startVariantProgram = (gl: WebGL2RenderingContext, variant: number) =>
   startProgram(gl, compositeVariantVertex(variant), compositeVariantSource(variant), { a_position: ATTRIBUTE_LOCATIONS.position })
 // (`first`: the variant of the step the renderer's own programs hold)
-export function startVariantsAhead (gl: WebGL2RenderingContext, ahead: VariantBuilds, { variants, steps }: FilmPrograms, first: number) {
+export function startVariantsAhead (gl: WebGL2RenderingContext, ahead: VariantBuilds, { variants, steps, pasts }: FilmPrograms, first: number) {
   for (const variant of variants) if (!ahead.composite.has(variant)) ahead.composite.set(variant, startVariantProgram(gl, variant))
-  for (const gates of steps) {
-    if (gates !== first && !ahead.step.has(gates)) ahead.step.set(gates, startStep(gl, fieldStepSource, gates))
-    if (!ahead.past.has(gates)) ahead.past.set(gates, startStep(gl, fieldStepSource, gates, true))
-  }
+  for (const gates of steps) if (gates !== first && !ahead.step.has(gates)) ahead.step.set(gates, startStep(gl, fieldStepSource, gates))
+  for (const gates of pasts) if (!ahead.past.has(gates)) ahead.past.set(gates, startStep(gl, fieldStepSource, gates, true))
 }
 // How many of them the driver has made
 export function variantsDone (gl: WebGL2RenderingContext, ahead: VariantBuilds) {
@@ -1900,7 +1901,7 @@ export function createParticleRenderer (
     for (const { build } of flowPrograms) count(build)
     for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, echoFrontMarchBuild, echoFrontScatterBuild, nebulaBuilds?.reach ?? null, nebulaBuilds?.sky ?? null, ...Object.values(supernovaBuilds ?? {}), ...Object.values(donorBuilds ?? {})]) count(build)
     // and the variants of the field's step its frames take
-    return left + (supernovaPass?.waiting() ?? 0) + galaxy.waiting() + cluster.waiting() + sun.waiting() + system.waiting() + field.waiting(expected?.steps ?? [])
+    return left + (supernovaPass?.waiting() ?? 0) + galaxy.waiting() + cluster.waiting() + sun.waiting() + system.waiting() + field.waiting(expected?.steps ?? [], expected?.pasts ?? [])
   }
   // The programs a film's frames take (film_programs.ts), which waiting starts and counts; null while no film is told of
   let expected: FilmPrograms | null = null

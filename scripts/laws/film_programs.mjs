@@ -24,15 +24,15 @@ export default function filmPrograms ({ law }, m) {
     const programs = filmPrograms(plan)
     applyTracks(plan, 0)
     const calls = []
-    const { scene, input } = sceneOf(m, plan.settings, { width: 640, height: 360, calls })
+    const { scene, input } = sceneOf(m, plan.settings, { width: 640, height: 360, calls, unsettled: !plan.settle })
     const linked = () => calls.filter(([name]) => name === 'linkProgram').length
     input.settings = plan.settings
     scene.expect(programs)
     const told = scene.programs()
     scene.waiting()
     // with those of the film's first settings, handed over as the scene was made: its composite's, and its step's past
-    const first = settingsPrograms(plan.settings)
-    const started = linked() + first.variants.length + first.steps.length
+    const first = settingsPrograms(plan.settings, !plan.settle)
+    const started = linked() + first.variants.length + first.pasts.length
     const late = []
     for (let index = 0; index < plan.frames; index++) {
       calls.length = 0
@@ -108,6 +108,18 @@ export default function filmPrograms ({ law }, m) {
     t.is('the step\'s variant with a star system\'s bodies', programs.steps.some(gates => (gates & m.step_gates.STEP_SYSTEM) !== 0), false)
   })
 
+  law('A film whose "settle" is false waits for the step of its frames and for none of a past, which a film that says nothing waits for in every variant its frames take, and the one is another film to the other\'s player', t => {
+    const orbits = filmOf({}, { orbitalStrength: [[0, 0], [1, 0], [1.2, 40]], blackHoleSpin: [[0, 0], [1, 0], [1.2, 0.9]] })
+    const settled = filmPrograms(planFilm(orbits))
+    const born = filmPrograms(planFilm({ ...orbits, settle: false }))
+    t.above('the step\'s variants its frames take', settled.steps.length, 1)
+    t.is('the past\'s, with nothing said', text(settled.pasts), text(settled.steps))
+    t.is('the step\'s variants with "settle" false', text(born.steps), text(settled.steps))
+    t.is('the past\'s', text(born.pasts), 'none')
+    t.is('whether the first lacks a program of the second', programsLacking(born, settled), false)
+    t.is('and the second one of the first', programsLacking(settled, born), true)
+  })
+
   // 34 lays the neutron star over the layers, 32 the layers alone, 2 the star alone; 0, neither, every scene has
   law('A film waits for the neutron star\'s variant of the composite and for the one without it only where the hole can go out of sight: a space that shrinks hides the hole alone, one that grows hides nothing, a camera that looks aside hides both at once, and a second hole parts them', [
     ['a hole at rest', {}, '34'],
@@ -177,8 +189,9 @@ export default function filmPrograms ({ law }, m) {
     t.is('and by the frame that draws them', linkedBy(() => scene.advance(1 / FPS, input)), 0)
   })
 
-  law('The count a wait is told by is the count of programs the driver is handed: for the defaults, a film of everything and a supernova', [
+  law('The count a wait is told by is the count of programs the driver is handed: for the defaults, one that leaves out the field\'s past, a film of everything and a supernova', [
     ['the defaults', filmOf()],
+    ['the defaults, "settle" false', { ...filmOf(), settle: false }],
     ['a supernova', filmOf({ supernova: 1, blast: 2 })],
     ['the preset Supernova Remnant', filmOf({}, undefined, 'Supernova Remnant')],
     ['a supernova whose clock runs from the star to an old shock', filmOf({ supernova: 1, star: 1, dustVolume: 1 }, AGES)],
@@ -207,7 +220,7 @@ export default function filmPrograms ({ law }, m) {
     const plan = planFilm(filmOf())
     const input = { settings: plan.settings, reducedMotion: false, tilt: { x: 0, y: 0 } }
     const scene = m.scene.createScene(own, 1, input)
-    scene.expect({ parts: [], variants: [1, 32], steps: [0] })
+    scene.expect({ parts: [], variants: [1, 32], steps: [0], pasts: [0] })
     t.is('asks before the first programs are linked', told.filter(word => word === 'own asks').length, 0)
     scene.programs()
     t.is('and once their wait begins', told.includes('own asks'), true)
@@ -282,7 +295,7 @@ export default function filmPrograms ({ law }, m) {
     const programs = filmPrograms(plan)
     scene.expect(programs)
     // (each variant of the step with the program of its newborn's past)
-    const more = programs.variants.length + 2 * programs.steps.length
+    const more = programs.variants.length + programs.steps.length + programs.pasts.length
     t.is('programs of the film beside the scene\'s own', handed.length - own, more)
     t.is('the variants its spin brings among them', programs.variants.filter(variant => variant >= 128).length, 2)
     t.is('programs it waits for', scene.waiting(), handed.length)

@@ -8,7 +8,7 @@ import { REEL_GUIDE } from './reel'
 
 // `opens`: where a topic begins in FILM_GUIDE; it runs to the next one's, so the list keeps the guide's order
 const FILM_TOPICS = [
-  { topic: 'frame', opens: '', holds: 'duration, fps, size, scale, seed, preset, settings, warmup, loop, calm' },
+  { topic: 'frame', opens: '', holds: 'duration, fps, size, scale, seed, preset, settings, warmup, settle, loop, calm' },
   { topic: 'tracks', opens: '\n  "tracks": {', holds: 'keyframes and their eases, the clocks (blast, ringing, merger, title), speed, fade, shots' },
   { topic: 'captions', opens: '\n  "captions": [', holds: 'captions, speech, subtitles, platforms' },
   { topic: 'graphics', opens: '\n  "graphics": [', holds: 'shapes over the picture: lines, circles, plots, images, globes, bodies, and the places they stand at' },

@@ -466,6 +466,8 @@ export interface FilmPlan {
   fade: FilmTrack | null
   shots: FilmShot[]
   warmup: number
+  // The field is carried through its past before the first step; false starts it as it is born
+  settle: boolean
   // Seconds of the blend a looping film's end dissolves into its start over; 0 when the film does not loop
   loop: number
   // The scene's input; tracks write into it as the film plays
@@ -541,7 +543,7 @@ function noteShapeFaces (plan: FilmPlan) {
   }
 }
 
-const FILM_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'warmup', 'speed', 'fade', 'tracks', 'captions', 'graphics', 'shots',
+const FILM_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'warmup', 'settle', 'speed', 'fade', 'tracks', 'captions', 'graphics', 'shots',
   'calm', 'powers']
 // A film whose end runs into its start (readLoop)
 FILM_KEYS.push('loop')
@@ -1802,6 +1804,7 @@ export function planFilm (source: unknown): FilmPlan {
   Object.assign(settings, NO_CURSOR)
 
   const warmup = attempt(() => inRange('warmup', source.warmup ?? DEFAULT_WARMUP, 0, MAX_WARMUP, notes), DEFAULT_WARMUP)
+  const settle = source.settle === undefined ? true : attempt(() => asBoolean('settle', source.settle), true)
   const loop = attempt(() => readLoop(source.loop, duration, fps, notes), 0)
 
   const frames = Math.max(1, Math.round(duration * fps))
@@ -1969,6 +1972,7 @@ export function planFilm (source: unknown): FilmPlan {
     fitScreen,
     seed,
     warmup,
+    settle,
     loop,
     speed,
     fade,
@@ -1987,6 +1991,9 @@ export function planFilm (source: unknown): FilmPlan {
   }
   plan.inert = [...inertInFilm(plan, ownSettings), ...springInFilm(tracks, ownSettings)]
   for (const each of plan.inert) notes.push(note('inert', each.key, inertMessage(each)))
+  if (!settle && (!settings.fieldEnabled || settings.numParticles === 0) && !tracks.some(track => track.key === 'fieldEnabled' || track.key === 'numParticles')) {
+    notes.push(note('inert', 'settle', 'settle changes nothing in this film: it has no particles, whose past it leaves out'))
+  }
   noteDescent(plan, notes)
   if (calm) noteCalm(plan, notes)
   if (loop > 0) noteSeam(plan, isObject(source.settings) ? source.settings : {})
@@ -2149,7 +2156,7 @@ const trackEnds = (track: { times: number[], every?: number }, duration: number)
 function describeTimeline (plan: FilmPlan, more: { at: number, text: string }[]) {
   const entries: { at: number, text: string }[] = [...more]
   const span = (from: number, to: number) => from === to ? `${seconds(from)} s` : `${seconds(from)}-${seconds(to)} s`
-  entries.push({ at: 0, text: `${span(0, 0)}  the scene is already running: ${seconds(plan.warmup)} s of warm-up before the first frame${plan.loop > 0 ? ', at the film\'s own last seconds' : ''}` })
+  entries.push({ at: 0, text: `${span(0, 0)}  the scene is already running: ${seconds(plan.warmup)} s of warm-up before the first frame${plan.loop > 0 ? ', at the film\'s own last seconds' : ''}${plan.settle ? '' : ', from a field as it is born'}` })
   if (plan.loop > 0) {
     const end = plan.frames / plan.fps
     entries.push({ at: end - plan.loop, text: `${span(end - plan.loop, end)}  loops: the last ${seconds(plan.loop)} s dissolve into the scene the first frame continues, so the last frame runs into the first` })
@@ -2318,6 +2325,11 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              0-${MAX_WARMUP}. 0 for a said look, drawn from the knobs at once (the lens, the shadow,
                              the ring's glow, the grids, the flows, the camera); seconds for a grown one, which
                              needs the field to fill (trails, capture, rings that inertia closes, a long exposure)
+  "settle": false,           starts the field as it is born. Left out, the field is first carried through its past,
+                             and its first frame shows matter that has flowed past the hole all along: under a
+                             second of waiting for most films, many seconds for slow matter that swirls. With
+                             false no time goes on it, and streams, rings and discs gather in the warm-up and
+                             the frames
   "loop": true,              a film played round and round, its last frame running on
                              into its first. Its seconds go round (a track read before 0 is read that long
                              before the end), its warm-up runs at its own last seconds, and its last ${DEFAULT_LOOP_BLEND} s (a

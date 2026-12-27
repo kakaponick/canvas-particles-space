@@ -11,7 +11,8 @@ export const filmInput = (plan: FilmPlan): SceneInput => ({
   reducedMotion: false,
   // The viewer's tilt of a phone in the film mode (setTilt); a render has none, and every frame is its own
   tilt: { x: 0, y: 0 },
-  filmed: true
+  filmed: true,
+  unsettled: !plan.settle
 })
 
 export type FilmSteps = ReturnType<typeof createFilmSteps>

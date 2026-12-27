@@ -24,7 +24,7 @@ const VALUE_RATE = 30
 // every second in a few places stays well inside it
 const MAX_CALLS = 1_000_000
 const HEAD_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'warmup',
-  'calm']
+  'settle', 'calm']
 // A film whose end runs into its start, as the JSON's "loop"
 HEAD_KEYS.push('loop')
 // How its subtitles look, and the platforms it is made for, as the JSON's
@@ -865,7 +865,7 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
 
   film({ size: 'vertical', fps: 60, seed: 8, preset: 'Schwarzschild', settings: { gridSheet: 0.5 } })
                              first and once, all optional: size, width, height, scale, fitScreen, fps, seed,
-                             preset, settings, warmup, calm as in the JSON. No duration: the film ends where the script does
+                             preset, settings, warmup, settle, calm as in the JSON. No duration: the film ends where the script does
                              loop as in the JSON: a script whose end runs into its start
                              subtitles and platforms as in the JSON: how the narration's subtitles look, and
                              the vertical platforms whose interface the words keep out of

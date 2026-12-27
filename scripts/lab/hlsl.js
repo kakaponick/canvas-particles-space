@@ -102,7 +102,7 @@ export function translate (gates) {
     const beside = [0, 1, 2, 4, 15, 16, 32, 38]
     if (renderer.expect) {
       const telescope = scene.compositeVariant(true, false, false, false, false, false, false)
-      renderer.expect({ parts: Object.keys(scene.PROGRAM_PARTS), variants: [...scene.VARIANT_ORDER, ...beside.map(parts => telescope + parts)], steps: [] })
+      renderer.expect({ parts: Object.keys(scene.PROGRAM_PARTS), variants: [...scene.VARIANT_ORDER, ...beside.map(parts => telescope + parts)], steps: [], pasts: [] })
     } else {
       // A tree from before the one list, whose waiting starts all but these two
       renderer.expectTelescope?.(beside)

@@ -69,19 +69,20 @@ export function filmPrograms (plan: FilmPlan, over: Settings = {}): FilmPrograms
   // two holes leave spins
   if (orbits && spins) parts.add('orbitFramed')
   const order = Object.keys(PROGRAM_PARTS)
-  return { parts: [...parts].sort((a, b) => order.indexOf(a) - order.indexOf(b)), variants: [...variants], steps: [...steps] }
+  return { parts: [...parts].sort((a, b) => order.indexOf(a) - order.indexOf(b)), variants: [...variants], steps: [...steps], pasts: plan.settle ? [...steps] : [] }
 }
 
 /** Whether `wanted` takes a program that `built` has not */
 export const programsLacking = (wanted: FilmPrograms, built: FilmPrograms) =>
   wanted.parts.some(part => !built.parts.includes(part)) || wanted.variants.some(variant => !built.variants.includes(variant)) ||
-  wanted.steps.some(gates => !built.steps.includes(gates))
+  wanted.steps.some(gates => !built.steps.includes(gates)) || wanted.pasts.some(gates => !built.pasts.includes(gates))
 
 /** The programs of both */
 export const programsWith = (some: FilmPrograms, more: FilmPrograms): FilmPrograms => ({
   parts: [...new Set([...some.parts, ...more.parts])],
   variants: [...new Set([...some.variants, ...more.variants])],
-  steps: [...new Set([...some.steps, ...more.steps])]
+  steps: [...new Set([...some.steps, ...more.steps])],
+  pasts: [...new Set([...some.pasts, ...more.pasts])]
 })
 
 /**

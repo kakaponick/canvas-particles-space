@@ -242,13 +242,18 @@ interface Keeper {
   brightest: () => number | null
 }
 
+// A film as it is watched where the viewer has Settle Field First off: its field starts as it is born, whatever its file says
+const unsettledPlan = (plan: FilmPlan): FilmPlan => ({ ...plan, settle: false })
+
 // `first`: the frame the player is made for, so a reel opens the clip that frame is in first; `stepped` hears
 // each frame a reel moves on to unshown while it draws a later one; `opened`: the viewer's settings, whose programs are
-// waited for with the film's; `awaited`: whether anyone still waits for the player (createFilmPlayer)
-async function makePlayer (film: LoadedFilm, pixel: number, first: number, stepped: (frame: number) => void, opened: Record<string, unknown>, awaited: () => boolean): Promise<FramePlayer> {
+// waited for with the film's; `awaited`: whether anyone still waits for the player (createFilmPlayer); `unsettled`:
+// LiveOptions'
+async function makePlayer (film: LoadedFilm, pixel: number, first: number, stepped: (frame: number) => void, opened: Record<string, unknown>, awaited: () => boolean, unsettled: boolean): Promise<FramePlayer> {
+  const watched = (plan: FilmPlan) => unsettled ? unsettledPlan(plan) : plan
   if (film.kind === 'film') {
     // A fresh plan each time: a player writes the tracks into its plan as it plays
-    const player = await createFilmPlayer(planFilm(film.source), pixel, film.images, Infinity, false, opened, awaited)
+    const player = await createFilmPlayer(watched(planFilm(film.source)), pixel, film.images, Infinity, false, opened, awaited)
     const keeper: Keeper = {
       save: into => player.save(into as FilmCopy | null),
       load: copy => player.load(copy as FilmCopy),
@@ -263,9 +268,10 @@ async function makePlayer (film: LoadedFilm, pixel: number, first: number, stepp
       tail: player.fadeFrames,
       brightest: player.brightest
     }
-    return { canvas: player.canvas, stepsEvery: true, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, prepares: player.prepares, setOverrides: player.setOverrides, retrack: next => player.retrack(next.plan ?? planFilm(next.source)), filmValues: player.filmValues, system: player.system, wraps: player.wraps, keeper }
+    return { canvas: player.canvas, stepsEvery: true, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, prepares: player.prepares, setOverrides: player.setOverrides, retrack: next => player.retrack(watched(next.plan ?? planFilm(next.source))), filmValues: player.filmValues, system: player.system, wraps: player.wraps, keeper }
   }
   const plan = planReel(film.source)
+  for (const clip of plan.clips) clip.plan = watched(clip.plan)
   const player = await createReelPlayer(plan, pixel, { images: film.images, measure: false, stepped, opened, awaited }, Math.min(first, plan.frames - 1))
   return {
     canvas: player.canvas,
@@ -346,6 +352,8 @@ export interface LiveOptions {
   opened?: Record<string, unknown>
   // Whether the film is still waited for: left while it is made, it throws and lets its scene go (createFilmPlayer)
   awaited?: () => boolean
+  // The film is watched with its field starting as it is born, whatever its file says of its past (Settle Field First off)
+  unsettled?: boolean
 }
 
 // Seconds between two reports of the time while the film plays, so the panel re-renders a few times a second
@@ -399,7 +407,7 @@ interface PlayedCopy {
 export async function createLivePlayer (film: LoadedFilm, pixel: number, report: (state: LiveState) => void, problem: (message: string) => void, options: LiveOptions = {}) {
   let disposed = false
   const awaited = () => !disposed && (options.awaited?.() ?? true)
-  let player = await makePlayer(film, pixel, 0, frame => stepped(frame), options.opened ?? {}, awaited)
+  let player = await makePlayer(film, pixel, 0, frame => stepped(frame), options.opened ?? {}, awaited, options.unsettled ?? false)
   // The copies of the film, by the frame drawn when each was taken; -1 is the film before its first frame
   let keeper = options.keep === false ? null : player.keeper
   const kept = new Map<number, { copy: unknown, bytes: number }>()
@@ -1108,7 +1116,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     forgetGone()
     renewing = true
     try {
-      player = await makePlayer(film, pixel, first, frame => stepped(frame), overrides, () => !disposed)
+      player = await makePlayer(film, pixel, first, frame => stepped(frame), overrides, () => !disposed, options.unsettled ?? false)
     } finally {
       renewing = false
     }

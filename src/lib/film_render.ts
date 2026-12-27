@@ -99,7 +99,7 @@ const settingsNumber = (value: unknown) => typeof value === 'number' ? value : 0
 const ZOOM_RANGE = SIMULATION_SETTING_SPECS.cameraZoom
 
 // What of a plan a player is made for: a film that differs in one of these is another film
-const FRAME_KEYS = ['duration', 'fps', 'frames', 'width', 'height', 'scale', 'seed', 'warmup', 'loop'] as const
+const FRAME_KEYS = ['duration', 'fps', 'frames', 'width', 'height', 'scale', 'seed', 'warmup', 'settle', 'loop'] as const
 // The settings whose tracks something is made from before the first frame (the title's sprites, a planet's
 // map): a change to one of these tracks needs a new player
 const PREPARED_KEYS = new Set<string>([...TITLE_DRAWN_KEYS, 'planet'])

@@ -174,12 +174,12 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
   }
 }
 
-/** The programs a frame of a scene of `settings` is drawn with beside every scene's own */
-export function settingsPrograms (settings: SimulationSettings): FilmPrograms {
+/** The programs a frame of a scene of `settings` is drawn with beside every scene's own; `unsettled`: its field is carried through no past */
+export function settingsPrograms (settings: SimulationSettings, unsettled = false): FilmPrograms {
   const read = settings as unknown as Settings
   const parts = new Set<ProgramPart>()
   const variants = new Set<number>()
   const steps = new Set<number>()
   addPrograms(opensOf(read), blastOpens(read, [BLAST_KEYS.map(key => settings[key])], {}), parts, variants, steps)
-  return { parts: [...parts], variants: [...variants], steps: [...steps] }
+  return { parts: [...parts], variants: [...variants], steps: [...steps], pasts: unsettled ? [] : [...steps] }
 }

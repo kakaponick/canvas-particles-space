@@ -269,16 +269,9 @@ function ParticleCanvas () {
     const address = new URLSearchParams(window.location.search)
     if (motionQuery.matches || ((import.meta.env.DEV || address.has('live')) && !address.has('opening'))) opening.skip()
     // Whether the field settles as it is shown (Settle Field First off), and whether it is to be made anew for that switch
-    // moved, which the next frame of the loop does; a film played in the page's scene settles first as every film
+    // moved, which the next frame of the loop does
+    input.unsettled = !useParticleStore.getState().settleField
     let fieldRenewed = false
-    const syncUnsettled = () => {
-      const unsettled = !useParticleStore.getState().settleField && !useFilmStore.getState().inScene
-      if (unsettled === (input.unsettled ?? false)) return
-      input.unsettled = unsettled
-      fieldRenewed = !useFilmStore.getState().inScene
-    }
-    syncUnsettled()
-    fieldRenewed = false
     // The scene is handed over once it is up (awaitPrograms): the controls over the scene come with the
     // picture they move and never before it, a skip asked while it is still being built as well
     let skipAsked = opening.ready
@@ -2713,8 +2706,11 @@ function ParticleCanvas () {
       for (const [written, madeIn] of shapesMade) if (madeIn !== ANY_LOOK) shapesMade.delete(written)
     })
     const unsubscribeStore = useParticleStore.subscribe(syncLoop)
-    const unsubscribeSettle = useParticleStore.subscribe((state, before) => { if (state.settleField !== before.settleField) syncUnsettled() })
-    const unsubscribeInScene = useFilmStore.subscribe((state, before) => { if (state.inScene !== before.inScene) syncUnsettled() })
+    const unsubscribeSettle = useParticleStore.subscribe((state, before) => {
+      if (state.settleField === before.settleField) return
+      input.unsettled = !state.settleField
+      fieldRenewed = true
+    })
     const unsubscribeLook = useParticleStore.subscribe((state) => { if (looking && (state.isPaused || !state.openingOver)) freeMouse() })
     const unsubscribeHand = useWorkspace.subscribe(({ hand }, { hand: was }) => {
       if (hand.mouseLook === was.mouseLook) return
@@ -2810,7 +2806,6 @@ function ParticleCanvas () {
       stopTilt()
       unsubscribeStore()
       unsubscribeSettle()
-      unsubscribeInScene()
       unsubscribeLook()
       unsubscribeHand()
       unsubscribeScreen()

@@ -188,11 +188,11 @@ export interface FieldFeedback {
   step: (input: FieldInput) => void
   // The step's variants (step_gates.ts): whether the last step ran on one that leaves out a law its settings turn on,
   // its own still compiling (1, else 0); every step from now on drawn whole, a step then waiting for its own variant
-  // and a past for its own program; the variants `gates` names started, each with its past's program, and how many of
-  // those the driver still compiles (a film's render asks until 0 for every variant its frames take)
+  // and a past for its own program; the variants `steps` and `pasts` name started, the frame's and the past's, and how many
+  // of those the driver still compiles (a film's render asks until 0 for every variant its frames take)
   leftOut: () => number
   drawWhole: () => void
-  waiting: (gates: readonly number[]) => number
+  waiting: (steps: readonly number[], pasts: readonly number[]) => number
   // Adds what the step's particles left to the ring's light and lets the rest fade. Leaves the frame buffer
   // and the viewport for the caller to set
   lightRing: (input: FieldInput) => void
@@ -541,13 +541,11 @@ export function createFieldFeedback<Target> (
     lastFrame = chosen
     return chosen
   }
-  function waiting (gates: readonly number[]) {
+  function waiting (steps: readonly number[], pasts: readonly number[]) {
     if (!parallel) return 0
     let left = 0
-    for (const each of gates) {
-      if (frameVariants.compiles(each)) left++
-      if (pastVariants.compiles(each)) left++
-    }
+    for (const gates of steps) if (frameVariants.compiles(gates)) left++
+    for (const gates of pasts) if (pastVariants.compiles(gates)) left++
     return left
   }
   const gasUniforms = {

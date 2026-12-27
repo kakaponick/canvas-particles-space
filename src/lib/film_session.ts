@@ -254,7 +254,7 @@ async function startPlayer (play = true, behind = false) {
         endWait?.()
       },
       // Waited for until another is asked for, and then for as long as it stands: a loop's second scene is made for it still
-      { audio: film.audio, muted, volume, rate, loop, opened: overrides, awaited: () => mine === players || heard === own }
+      { audio: film.audio, muted, volume, rate, loop, opened: overrides, awaited: () => mine === players || heard === own, unsettled: !useParticleStore.getState().settleField }
     )
     if (mine !== players) {
       made.dispose()
@@ -320,6 +320,16 @@ async function startPlayer (play = true, behind = false) {
     }
   }
 }
+
+// Settle Field First moved while a film is open: the film is made anew as it says, behind the picture that stands, or from
+// the start of its wait where none stands yet. A video being made holds the film, which takes the switch at its next opening
+useParticleStore.subscribe((state, before) => {
+  if (state.settleField === before.settleField) return
+  const { saving, playing, waiting } = useFilmStore.getState()
+  if (saving) return
+  if (player) void startPlayer(playing, true)
+  else if (waiting) void startPlayer()
+})
 
 // What failed for a reason of the page's, the network's or the graphics card's can be tried again; a film's own mistake
 // comes out the same. Failed twice, the page itself may be the one of an older build

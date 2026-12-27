@@ -104,7 +104,7 @@ function filmOf (seed, { sliders, toggles }, presets) {
     open(entry.gate)
   }
   return {
-    duration: 2, width: 640, height: 360, seed: seed + 1, warmup: pick([0, 0, 1, 3]),
+    duration: 2, width: 640, height: 360, seed: seed + 1, warmup: pick([0, 0, 1, 3]), settle: chance() < 0.8,
     ...(chance() < 0.5 ? { preset: pick(presets).name } : {}), settings
   }
 }
