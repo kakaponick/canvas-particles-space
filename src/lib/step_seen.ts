@@ -5,6 +5,8 @@
 // Before it, joined after the retarded text, LINE_SEEN_GLSL: the hole that images a place and seeLine, which turns the
 // world line into the camera's measure and opens the stepped past (step_past.ts)
 
+import { SEEN_EARTH_GLSL } from './step_earth'
+
 export const SEEN_GLSL = `  // Strokes are cut where they pass this close in front of the camera, in scene units
   const float NEAR = 1.0;
 
@@ -145,7 +147,7 @@ export const SEEN_GLSL = `  // Strokes are cut where they pass this close in fro
           kept = cut;
         }
       }
-      vec2 vanish = vec2(s_vanishX, s_vanishY);
+${SEEN_EARTH_GLSL}      vec2 vanish = vec2(s_vanishX, s_vanishY);
       vec2 start = seenFrom.xy * (s_focal / seenFrom.z) + vanish;
       vec2 end = seenTo.xy * (s_focal / seenTo.z) + vanish;
       vec2 away = vec2(seenFrom.z, seenTo.z) / (pivot / s_focal);

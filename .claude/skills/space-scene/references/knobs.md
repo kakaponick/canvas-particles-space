@@ -26,6 +26,7 @@ its default, nature's value or its end where the words say so.
 | Black Hole | [black-hole.md](knobs/black-hole.md) | gravity on the particles and what makes a ring or a disc; capture; spin (Kerr); a white hole; where the hole rests; what stands in front of the holes |
 | Neutron Star | [neutron-star.md](knobs/neutron-star.md) | in the hole's stead: its face, beams and field |
 | Planet | [planet.md](knobs/planet.md) | a mapped world in its stead |
+| Earth | [earth.md](knobs/earth.md) | the real Earth from a spacecraft, pulling, hiding and shading matter: the Nile, a front at dawn, the edge of the air, the whole disc |
 | Sun | [sun.md](knobs/sun.md) | a star seen near: the Sun, its far ultraviolet, an eclipse; a red giant |
 | Second Black Hole | [companion.md](knobs/companion.md) | its orbit, waves and merger |
 | Photon Ring | [photon-ring.md](knobs/photon-ring.md) | the ring round the shadow |

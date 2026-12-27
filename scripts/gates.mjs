@@ -111,6 +111,7 @@ const OPEN = {
   planet: 1,
   donor: 1,
   sun: 1,
+  earth: 1,
   nebula: 1,
   galaxy: 1,
   galaxyFront: 24,
@@ -166,6 +167,12 @@ const SCENES = {
   sunBands: { sunCells: 45 },
   ...Object.fromEntries(['sunSource', 'sunLoops', 'sunStrands', 'sunNetwork', 'sunHoles', 'sunFilaments', 'sunCorona', 'sunCoronaHeight', 'sunRange'].map(key => [key, { sunSeen: 2, sunLongitude: 73 }])),
   ...Object.fromEntries(['sunRays', 'sunSky'].map(key => [key, { sunSeen: 4, sunSize: 45 }])),
+  // The Earth's flight starts over within a still's two seconds only where it flies fast; a photograph's light shows near its place; what
+  // its night side keeps, by night
+  earthStretch: { earthTime: 3000 },
+  earthDissolve: { earthTime: 60, earthStretch: 400 },
+  earthPhoto: { earthLatitude: 25.76, earthLongitude: 28.51, earthSunAt: 169.3, earthSunUp: 69.4 },
+  earthNight: { earthSunUp: -40 },
   // The core lights the dust its blast's matter has not cleared
   dustCore: { lightCrossTime: 18, echoPowerDecay: 30, echoDecay: 0.4 },
   // The camera's lean needs its swing, and what turns to face it a camera off the front

@@ -289,7 +289,12 @@ ${SPACE_WHIRL_GLSL}${SPACE_CLOCK_GLSL}      // The half kick that opens it, then
     }
 ${SPACE_SYSTEM_END_GLSL}${SPACE_OWN_LOOP_GLSL}${SPACE_OWN_END_GLSL}${SPACE_BLAST_GLSL}${SPACE_CARRIED_GLSL}    // What its speed carried out of the field is made anew too, unless a horizon took it on the way: past the
     // camera, or past the far end going away (a flight away from the camera, matter a hole flung back)
+#if STEP_EARTH
+    // (matter in orbit round the Earth goes on past where the camera started: the camera flies round it too)
+    if (!orbiting && (at.z <= 0.0 || (at.z > s_farZ && kept.z > 0.0))) outside = true;
+#else
     if (at.z <= 0.0 || (at.z > s_farZ && kept.z > 0.0)) outside = true;
+#endif
     // and out of its side, or through a shrinking space's horizon (leftSpace); expand says what else left under Expansion
     if (!orbiting && leftSpace(at, hole, kept, hasHole)) outside = true;
     if (outside && taken == 0) {

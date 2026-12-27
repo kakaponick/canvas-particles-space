@@ -19,7 +19,7 @@ shapes, the captions. Shapes and captions share one 2D canvas, never the scene's
 - **A line whose places all lie on the sheet** (`{ sheet }`) is laid along the sheet, sunk into the wells as the
   surface is (`onSheet`); a place with a `shift` stands at its point on the frame, so a line with one is drawn
   on the frame.
-- **A globe is a shape drawn in 3D** (`film_globe.ts`) on a WebGL 2 canvas of its own, which holds only the piece
+- **A globe is a shape drawn in 3D** (`film_globe.ts`, its draw `globe_draw.ts`, which the scene's Earth shares: docs/scene/earth.md) on a WebGL 2 canvas of its own, which holds only the piece
   of the ball and its air on the frame (a near planet is wider than a canvas may be), laid on
   the shapes' canvas as a picture, so the scene's renderer and texture units never see it. Its canvas, programs and
   the air's maps are made with the first globe and kept for the page's life, a world's map as it is first drawn; every
@@ -64,7 +64,8 @@ shapes, the captions. Shapes and captions share one 2D canvas, never the scene's
   shot of `craft/shapes.md`, `nile` in the ISS064-E-52447 one. Both stand 200 to 350 kilometres off, farther than a film wears it, and the edge of its frame shows
   there. Done when the one with it stands nearer the photograph; `sunset` and `earth` have no second photograph, which the report says.
 - **A body at the hole is the scene's planet**, not a shape (`planet`, docs/scene/planet.md "A planet in the hole's
-  stead"); a globe is for a ball the scene cannot hold, away from the hole or a second one.
+  stead"), and an Earth that fills the shot the scene's own (`earth`, docs/scene/earth.md); a globe is for a ball the scene cannot
+  hold, away from the hole or a second one.
 
 ## Places
 

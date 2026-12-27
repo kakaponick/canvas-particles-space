@@ -75,6 +75,8 @@
   of it by a larger `width`, from an `orbit` by a smaller `angle`, brighter by `exposure`; the blue of its edge at a low sun is the ozone's and fades as `ozone`
   falls (`films/it_wakes/clips/09_air.js`). Facing Africa its sands take their real colour from `photo` `films/pictures/earth_colour.jpg`, colour alone, so it
   stays on under any sun and as the globe turns (the call of `08_earth.js`; credit "NASA EPIC").
+- **An Earth that fills the shot is the scene's own** (`earth`, knobs/earth.md): the same laws and maps, flown by gravity, with a preset for each photograph
+  below; `earthTime` 0 holds its camera still. A `globe` is for one among other shapes, or for Sinai's finer piece below, which the scene does not wear.
 - **The Earth from an orbit** (`globe` with `orbit`, and `air` 1, without which no cloud and no sea is drawn) keeps `src`
   `earth_map.jpg` and wears a place's maps from `films/pictures/`: `near` `<place>_ground.jpg`, bare of clouds; `clouds`
   `<place>_clouds.jpg` with `heights` `<place>_heights.jpg`; `sea` `<place>_water.png`. Each takes the place's `box`:
@@ -104,8 +106,8 @@
   - `pacific`, `pacific_light.jpg` (`09_air.js`, its start): the front south of Alaska at dawn;
   - `sunset`, `sunset_light.jpg` (`09_air.js`, its end): the edge of the air just after sunset.
 
-  `nile` and `pacific` tell what an upright frame sees, 21 degrees left of the photograph's middle to 32 right of it; past that the globe's own light goes
-  on. A wider shot first has `wanted` in `photos/<name>.json` widened and the picture made anew. The camera stays within some 50 kilometres of the photograph's
+  `nile` tells all of its photograph, 35 degrees to each side of its middle; `pacific` 23 left, where the station's panel stands, to 45 right; past that the
+  globe's own light goes on, and the photograph's edge shows as a seam. The camera stays within some 50 kilometres of the photograph's
   place; before it goes farther, or the sun or the print changes, `share` goes to 0, as in `09_air.js`. Credit: "NASA / JSC, Earth Science and Remote Sensing
   Unit". A photograph of a new place: the header of `films/pictures/photo_light.py`; done when it is a line of this list.
 - **Sinai, the Red Sea's head and the Nile down to Aswan from an orbit** wear a second, finer piece, 0.11 km a pixel: roads,

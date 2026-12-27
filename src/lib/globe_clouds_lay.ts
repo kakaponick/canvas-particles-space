@@ -109,6 +109,12 @@ void main () {
   outColor = vec4(most, 0.0, 0.0, 1.0);
 }`
 
+const ground = EARTH_KM.toFixed(6)
+const TALL = tallFragment(ground)
+const DOUBLE = doubleFragment(ground)
+/** The clouds' programs' texts, as makeClouds asks for them */
+export const CLOUD_FRAGMENTS: readonly string[] = [NOISE_FRAGMENT, weighFragment, layFragment, ceilFragment, TALL, DOUBLE]
+
 type Program = (fragment: string) => WebGLProgram
 interface Laid {
   layers: WebGLTexture
@@ -188,14 +194,13 @@ export function makeClouds (gl: WebGL2RenderingContext, programOf: Program): Clo
   // In half floats a height of eight kilometres goes by steps of eight metres, which a low sun shows as terraces
   if (!gl.getExtension('EXT_color_buffer_float') || !gl.getExtension('OES_texture_float_linear')) fail('graphics: a globe\'s clouds need a graphics card that draws into floats and reads between them')
   const target = gl.createFramebuffer()
-  const ground = EARTH_KM.toFixed(6)
   return {
     noise: noiseBlock(gl, target, programOf),
     weigh: programOf(weighFragment),
     lay: programOf(layFragment),
     ceil: programOf(ceilFragment),
-    tall: programOf(tallFragment(ground)),
-    double: programOf(doubleFragment(ground)),
+    tall: programOf(TALL),
+    double: programOf(DOUBLE),
     target,
     laid: new WeakMap()
   }
@@ -256,6 +261,14 @@ function layLayers (gl: WebGL2RenderingContext, maps: CloudMaps, clouds: GlobeCl
   drawInto(gl, maps.target, [ceil], ceilSize)
   const shadeSize = fitted(clouds.picture.width, clouds.picture.height, SHADE_MOST)
   return { layers, ceil, shade: [mapTexture(gl, gl.RGBA16F, shadeSize, 1), mapTexture(gl, gl.RGBA16F, shadeSize, 1)], shadeSize, last: 0, held: '' }
+}
+
+/** Lets go of the maps laid for these clouds */
+export function dropClouds (gl: WebGL2RenderingContext, maps: CloudMaps, heights: ImageBitmap) {
+  const laid = maps.laid.get(heights)
+  if (!laid) return
+  for (const texture of [laid.layers, laid.ceil, ...laid.shade]) gl.deleteTexture(texture)
+  maps.laid.delete(heights)
 }
 
 function layShade (gl: WebGL2RenderingContext, maps: CloudMaps, laid: Laid, clouds: GlobeClouds, sun: readonly number[]) {

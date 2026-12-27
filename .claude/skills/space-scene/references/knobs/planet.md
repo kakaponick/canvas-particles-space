@@ -2,7 +2,8 @@
 
 Needs `planet` above 0; a hole still forming (`blackHoleFormed` below 1) grows the planet with it. A said
 look. Its air, `planetHaze`, only tints the rim, a look the operator sent back: an Earth that must look
-real is a film's globe, a shape (craft/shapes.md).
+real is the scene's `earth` where it fills the shot (earth.md), and a film's globe, a shape, where it stands
+among others or beside the hole (craft/shapes.md).
 
 Keys: `planet`, `planetSurface`, `planetMass`; its face `planetLatitude`, `planetLongitude`, `planetRoll`,
 `planetSpin`; its sun and air `planetSunX`, `planetSunY`, `planetNight`, `planetHaze`, `planetHazeColor`,

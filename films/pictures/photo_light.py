@@ -10,7 +10,7 @@ camera; the film says that camera again in `photo`. When a picture is due again:
   script draws it in strips. It is read as text, so its two calls keep their shape and every number stays a literal, `exposure` and `contrast` among them. It is drawn at its
   `exposure` and at two stops more, whose steps are fine enough for the shadows.
 - <name>.json tells the photograph (`photo`, `out`) and how it was seen: `focal`, its focal length in its own pixels; the rest only where it has them. `axis`, the pixels right and
-  down from the middle its axis stands; `bends`, the lens's bend, shares of the second, fourth and sixth power of the tangent off the axis; `dust`, the specks on its sensor, x, y and radius; `hides`,
+  down from the middle its axis stands; `falls`, the stops its light has fallen by at the middle of its sides, as the square of the way there; `bends`, the lens's bend, shares of the second, fourth and sixth power of the tangent off the axis; `dust`, the specks on its sensor, x, y and radius; `hides`,
   the station's own parts, all that lies left of a line, x and y at its two ends and how soft; `wanted`, the columns of the still a shot sees, outside which nothing is told and the
   file weighs nothing; `edge`, for a photograph of the Earth's edge alone, the degrees off its middle it is mirrored at; `spread`, for one of the whole Earth, the
   pixels the colour of its warm grounds is spread over, nothing else of it told.
@@ -70,7 +70,7 @@ def onward(x, y, down, turn, side):
 
 
 def straight(photograph, wide, tall, focal, lens, aim=(0, 0)):
-    """The photograph as a lens that bends nothing would hold it, and which of it is the Earth's or the sky's"""
+    """The photograph as a lens that bends nothing would hold it, which of it is the Earth's or the sky's, its dust, and the stops its lens took"""
     a = np.array(Image.open(photograph).convert('RGB'), np.float32)
     h, w = a.shape[:2]
     x, y = np.meshgrid((np.arange(wide) + 0.5 - wide / 2) / focal, (np.arange(tall) + 0.5 - tall / 2) / focal)
@@ -99,7 +99,7 @@ def straight(photograph, wide, tall, focal, lens, aim=(0, 0)):
         x0, x1 = lens['wanted']
         at = np.arange(wide)[None]
         clear *= np.clip((at - x0) / 120, 0, 1) * np.clip((x1 - at) / 120, 0, 1)
-    return out, clear, specks
+    return out, clear, specks, lens.get('falls', 0) * ((px - w / 2) ** 2 + (py - h / 2) ** 2) / (w / 2) ** 2
 
 
 def drawn(film, wide, tall):
@@ -180,8 +180,8 @@ def told(name):
     focal = tall / 2 / np.tan(np.radians(angle / 2))
     aim = [float(m.group(1)) for m in (re.search(r'look: \[([\d.-]+)', text), re.search(r'\bturn: ([\d.-]+)', text))]
     ours, shown, contrast, saturation = drawn(film, wide, tall)
-    seen, clear, specks = straight(photograph, wide, tall, focal, lens, aim)
-    theirs = linear(np.clip(seen if 'spread' in lens else beside(seen.astype(np.float32), shown), 0, 1), contrast, saturation)
+    seen, clear, specks, lost = straight(photograph, wide, tall, focal, lens, aim)
+    theirs = linear(np.clip(seen if 'spread' in lens else beside(seen.astype(np.float32), shown), 0, 1), contrast, saturation) * 2 ** lost[..., None]
     # In the black of the sky nothing is told
     dark = 0.004
     if 'spread' in lens:

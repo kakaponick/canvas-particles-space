@@ -353,6 +353,31 @@ node scripts/bench.mjs passes dist --readback 8 --readback-passes "composite,sun
   `sunActivity`, `sunSpots`, `sunSource`; the skin alone by `sunSeen`, `sunNetwork`, `sunHoles`, `sunFilaments`. A track on
   one of them pays it every frame.
 
+## The Earth
+
+`earth_pass.ts` and `earth_painter.ts` (`docs/scene/earth.md`). RTX 3070, Vulkan, a pod, 1080p, 27.12.2026. The pass that lays the
+pictures, read back beside the composite's 169 µs, takes **87 µs** a frame:
+
+```
+node scripts/bench.mjs passes --readback 8 --readback-passes "composite,earth" --rate 60 --seconds 3 --set '{"fieldEnabled":false,"lensingEnabled":false,"ringEnabled":false,"blackHoleSize":0,"starsBrightness":0,"earth":1}'
+```
+
+A whole picture, by `scripts/globe_cost.mjs` over a film's globe of the same view, and the strip of it the page paints a frame:
+
+| **Now** | The picture, ms | A strip, ms |
+|---|---|---|
+| Nile Delta, its clouds in the round (`earthClouds` 2) | 21.9 | 0.7 |
+| Pacific Dawn's front, a wider lens | 23.1 | 0.7 |
+| Orbital Sunrise's edge of the air, a wider lens | 14.3 | 0.5 |
+| Red Sea, a photograph's light and no clouds | 4.3 | 1.1 |
+| Whole Earth | 6.9 | 1.7 |
+
+**What sets it.**
+- **The strip** (`PIXELS_CLOUDED`, `PIXELS_CLEAR`), not the picture: `earthClouds` 3 takes some eight times 2's and comes in half the
+  pixels a frame. A row through the thick of the clouds costs several times the mean.
+- **The maps**: 0.5 GB of the card's memory for the whole Earth, 1.1 over the Pacific and 1.3 over the Nile (`live` in
+  `earth_places.ts`), and 21, 42 and 37 MB to fetch. The strips they are sent in come one a frame at most.
+
 ## A star system's bodies
 
 `system_pass.ts` (`docs/scene/system_light.md`). RTX A4000, Vulkan, a pod, 1080p, 26.12.2026: the default hole and field

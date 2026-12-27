@@ -34,8 +34,8 @@ async function drawSvg (blob: Blob): Promise<ImageBitmap> {
   }
 }
 
-/** Reads a picture as the browser draws it; throws with what is wrong, naming the picture. */
-export async function readPicture (src: string, urls: Record<string, string> = {}): Promise<ImageBitmap> {
+/** Reads a picture as the browser draws it, `most` pixels its longest side; throws with what is wrong, naming the picture. */
+export async function readPicture (src: string, urls: Record<string, string> = {}, most = Infinity): Promise<ImageBitmap> {
   const name = src.startsWith('data:') ? 'a picture given as data' : `the picture "${src}"`
   let blob: Blob
   try {
@@ -47,7 +47,13 @@ export async function readPicture (src: string, urls: Record<string, string> = {
       'A picture is a data URL, a URL that allows other pages to read it, a file of the page or, through the film server, a path on its machine')
   }
   try {
-    return isSvg(blob, src) ? await drawSvg(blob) : await createImageBitmap(blob)
+    if (isSvg(blob, src)) return await drawSvg(blob)
+    const whole = await createImageBitmap(blob)
+    const share = most / Math.max(whole.width, whole.height)
+    if (share >= 1) return whole
+    const smaller = await createImageBitmap(whole, { resizeWidth: Math.round(whole.width * share), resizeHeight: Math.round(whole.height * share), resizeQuality: 'high' })
+    whole.close()
+    return smaller
   } catch {
     throw new Error(`${name} is not a picture the browser can draw (png, jpeg, webp, gif, avif, svg)`)
   }

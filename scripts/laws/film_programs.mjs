@@ -57,6 +57,7 @@ export default function filmPrograms ({ law }, m) {
     ['a neutron star half way', filmOf({}, half('neutronStar', 1))],
     ['a neighbour star half way', filmOf({}, half('donor', 1))],
     ['a star seen near half way', filmOf({}, half('sun', 1))],
+    ['the Earth half way', filmOf({}, half('earth', 1))],
     ['a galaxy half way', filmOf({}, half('galaxy', 1))],
     ['a star cluster half way', filmOf({}, half('cluster', 1))],
     ['the traced disc half way', filmOf({ flowA: 1 }, half('flowTrace', 1))],
@@ -99,9 +100,9 @@ export default function filmPrograms ({ law }, m) {
     t.is(`${what}: programs a frame started`, late.join('; ') || 'none', 'none')
   })
 
-  law('The film of the default scene waits for no program of an effect it has not: none of the supernova\'s, the neighbour star\'s, the echo\'s, the flows\', the sun\'s, the cluster\'s, the galaxy\'s and a star system\'s, and no variant of the composite', t => {
+  law('The film of the default scene waits for no program of an effect it has not: none of the supernova\'s, the neighbour star\'s, the echo\'s, the flows\', the sun\'s, the Earth\'s, the cluster\'s, the galaxy\'s and a star system\'s, and no variant of the composite', t => {
     const programs = filmPrograms(planFilm(filmOf()))
-    const NOT = ['supernova', 'donor', 'echoTable', 'echoSheet', 'flows', 'disc', 'sun', 'cluster', 'galaxy', 'system']
+    const NOT = ['supernova', 'donor', 'echoTable', 'echoSheet', 'flows', 'disc', 'sun', 'earth', 'cluster', 'galaxy', 'system']
     t.is('parts it has not', text(partsOf(programs).filter(name => NOT.includes(name))), 'none')
     t.is('variants of the composite', text([...programs.variants]), 'none')
     t.is('variants of the step', programs.steps.length, 1)
@@ -197,7 +198,7 @@ export default function filmPrograms ({ law }, m) {
     ['a supernova whose clock runs from the star to an old shock', filmOf({ supernova: 1, star: 1, dustVolume: 1 }, AGES)],
     ['dust in space alone', filmOf({ dustVolume: 1 })],
     ['a star system',filmOf({ starSystem: STAR })],
-    ['a film of much', filmOf({ starSystem: STAR, galaxy: 1, cluster: 1, donor: 1, sun: 1, flowA: 1, flowTrace: 1, companionSize: 0.5, blast: 2, orbitCount: 3, blackHoleSpin: 0.9, gridFrontPhotons: 1, gridBeams: 1, lightPath: 1, nebula: 1 })]
+    ['a film of much', filmOf({ starSystem: STAR, galaxy: 1, cluster: 1, donor: 1, sun: 1, earth: 1, flowA: 1, flowTrace: 1, companionSize: 0.5, blast: 2, orbitCount: 3, blackHoleSpin: 0.9, gridFrontPhotons: 1, gridBeams: 1, lightPath: 1, nebula: 1 })]
   ], (t, [what, source]) => {
     const { programs, started, told } = played(source)
     t.is(`${what}: programs its list is counted as`, filmProgramsTotal(programs, programs.steps[0]), started)

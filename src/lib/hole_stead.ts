@@ -15,6 +15,8 @@
 //   that of a disc round that mass; the orbiting stars take the share times the share of the hole formed, as the step's
 //   radius has it (stepOrbiters)
 //
+// The real Earth (earth.ts) stands there as a planet does, its own radius the unit and its mass the Earth's.
+//
 // Lengths are in shadow radii unless a name says otherwise.
 import { ringRatio, shadowAngle } from './lens_trace'
 import { surfaceDepth } from './ray_image'
@@ -104,17 +106,28 @@ export function stepMass (mass: number) {
 }
 
 // What a frame lays of the hole's stead (Flown of scene.ts holds it): planet's surface, star's rim (starSeen) and
-// surface (starAt) in shadow radii; massShare of the hole's; captureRadius, the title dust's circle, CSS pixels
+// surface (starAt) in shadow radii; massShare of the hole's, and as the step is handed it (stepMass); captureRadius, the
+// title dust's circle, CSS pixels
 export interface SteadLaid {
   planetAt: number
   starSeen: number
   starAt: number
   massShare: number
+  stepShare: number
   captureRadius: number
 }
 
-/** Lays the stead of a hole whose shadow now is `horizon` CSS pixels into `laid` */
-export function layStead (laid: SteadLaid, state: SimulationSettings, horizon: number) {
+/** Lays the stead of a hole whose shadow now is `horizon` CSS pixels into `laid`, or the Earth's, where it stands */
+export function layStead (laid: SteadLaid, state: SimulationSettings, horizon: number, earth: { light: number, mass: number, takes: number }) {
+  if (earth.light > 0) {
+    laid.planetAt = earth.takes
+    laid.starSeen = 0
+    laid.starAt = 0
+    laid.massShare = earth.mass
+    laid.stepShare = earth.mass
+    laid.captureRadius = horizon * earth.takes
+    return
+  }
   // A planet takes what reaches its surface (shadow radii, 0 = none)
   const planetAt = planetRadius(state.planet, state.planetSurface)
   // So does a neutron star (starRim, starRadius)
@@ -128,5 +141,6 @@ export function layStead (laid: SteadLaid, state: SimulationSettings, horizon: n
   laid.starSeen = starSeen
   laid.starAt = starAt
   laid.massShare = massShare
+  laid.stepShare = stepMass(massShare)
   laid.captureRadius = captureRadius
 }

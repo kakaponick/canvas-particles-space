@@ -3,7 +3,7 @@
 
 import { PHOTON_SPHERE, REFERENCE_FPS, holeWell, lightAcross } from './units'
 import { blastCrossing, sampleBlast, type BlastFrame } from './blast'
-import { pivotOf } from './camera_pose'
+import { focalOf, pivotOf } from './camera_pose'
 import type { SimulationSettings } from './simulation_presets'
 
 // Ends: 0, still; 8.8, where the picture stops: within 0.7% of light's pace, what flies toward the camera is g = 2u
@@ -145,10 +145,10 @@ export function stepFlight (
 }
 
 // Light's speed at the hole's depth in the field's measure, scene units a 60 Hz frame (s_light times s_holeDepth /
-// s_focal; focal length half the long side): what turns the flight in c into the step's numbers. 0 in a frame of no
+// s_focal; focalOf): what turns the flight in c into the step's numbers. 0 in a frame of no
 // size yet
 export const lightAtDepth = (state: SimulationSettings, width: number, height: number) => width > 0 && height > 0
-  ? lightAcross(Math.min(width, height)) / REFERENCE_FPS * pivotOf(state) / (Math.max(width, height) / 2)
+  ? lightAcross(Math.min(width, height)) / REFERENCE_FPS * pivotOf(state) / focalOf(state, width, height)
   : 0
 // The flight a new field is made at, scene units a 60 Hz frame. No Scale Flight pace: the step after a new field flies
 // none either (advance)

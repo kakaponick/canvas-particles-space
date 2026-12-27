@@ -18,6 +18,7 @@ The shadow stays under it, so Black Hole Size stays the unit of every place and 
 
 Changes with it:
 
+- The Earth ([earth.md](earth.md)) stands in the same stead by its own size and share (`layStead`), with no shadow drawn under it.
 - A new thing that clears round the main shadow clears round `drawnAtHole`.
 - A new law of the main body that goes by its mass takes `heavy` in the step and `bodyMass` in `advance`; `s_holeRadius` and `horizon` are the unit of length.
 - Still the hole's under a lighter planet: the photon ring (hidden under it), the traced disc (drawn at the whole mass only), the planet's face (drawn unbent), and the light on the sheet and Sheet Marks.

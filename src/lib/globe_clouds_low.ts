@@ -74,6 +74,8 @@ Low heapsOn (vec3 from, vec3 toward, vec3 sun, float slim) {
   bool lit = false;
   bool lower = false;
   float open = 1.0;
+  bool above = false;    // whether that place lay over its heap
+  float passed = -1.0;   // how far the ray had come when it last went back to a heap's top
   float longest = 10.0;  // the next stride, after one that came down inside a cloud
   float slant = 0.0;     // the higher layer's thickness toward the sun past the steps near by
   vec2 veil = vec2(1.0, 0.0);
@@ -95,9 +97,20 @@ Low heapsOn (vec3 from, vec3 toward, vec3 sun, float slim) {
       // Down to where the first of them may stand, no farther than the ceiling read here holds
       on += min((high - ceil_) / max(rise, 0.02), 10.0);
       held = 0.0;
+      above = true;
       continue;
     }
     Heap heap = heapAt(p, up, high, slim);
+    // One that came down under a heap from over it passed all of it, a heap shallower far off than the least stride goes down: back to its top and
+    // through it by quarters, or the shaded ground would stand in a field of clouds as dark specks
+    if (above && high < heap.foot && heap.thick > 0.005 && on > passed) {
+      passed = on;
+      on -= (heap.top - high) / max(rise, 0.02);
+      longest = 0.25 * (heap.top - heap.foot) / max(rise, 0.02);
+      back = 0.0;
+      above = false;
+      continue;
+    }
     // A stride that ends inside a cloud passed its edge: back to a quarter of it, or what lies deep would be lit as the edge is
     if (held == 0.0 && heap.holds > 0.0 && back > 2.0 * least) {
       on -= 0.75 * back;
@@ -160,6 +173,7 @@ Low heapsOn (vec3 from, vec3 toward, vec3 sun, float slim) {
     held = heap.holds;
     // On through the cloud by a pixel or so; over it as far as the field lets, under it far down or to the ground
     float gap = high - heap.top;
+    above = gap > 0.0;
     if (gap <= 0.0 && high >= heap.foot) {
       back = min(least * (1.0 + 0.25 * gone), 0.6 / u_cloudFine);
       // Through a veil, which is even over its height, as far as it stays as thick: near the Earth's edge the ray is in it for hundreds of kilometres

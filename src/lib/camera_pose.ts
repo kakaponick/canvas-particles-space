@@ -201,12 +201,13 @@ export interface CameraHeld {
 /**
  * Lays a frame's camera into `laid` and its pose into `pose`, `dt` seconds after the last: `filmSeconds` those seconds by
  * the film's clock (`dt` too, but in a film at another speed), `time` the scene's clock; the moves' unit comes from
- * `shadowRadius` (the hole at its full size, 0 with none), `shortSide` and the middle `centerX`, `centerY`, CSS pixels.
+ * `shadowRadius` (the hole at its full size, 0 with none), `shortSide` and the focal length `focal`, CSS pixels. `carry` puts what
+ * carries the camera along under its turns (carryCamera in earth.ts).
  */
 export function layCamera (
   laid: CameraLaid, view: CameraHeld, pose: Float64Array, state: SimulationSettings, dt: number, filmSeconds: number,
-  reducedMotion: boolean, time: number, pivot: number, shadowRadius: number, shortSide: number, centerX: number,
-  centerY: number
+  reducedMotion: boolean, time: number, pivot: number, shadowRadius: number, shortSide: number, focal: number,
+  carry: ((laid: CameraLaid) => void) | null = null
 ) {
   view.spin = (view.spin + state.cameraSpin * DEGREE * dt) % FULL_TURN
   const yaw = state.cameraYaw * DEGREE + view.spin
@@ -231,11 +232,10 @@ export function layCamera (
   const lookYaw = (state.cameraLookYaw + state.cameraFloatAside * hand * sway(time, 0.45 * pace, 2, tremor)) * DEGREE
   const lookPitch = (state.cameraLookPitch + state.cameraFloatUp * hand * sway(time, 0.7 * pace, 0.5, tremor)) * DEGREE
   // The moves are in radii of the hole at its full size, or of the lattice's stand-in without one
-  const moveUnit = (shadowRadius > 0 ? shadowRadius : state.gridLatticeUnit * shortSide) * pivot / Math.max(centerX, centerY)
+  const moveUnit = (shadowRadius > 0 ? shadowRadius : state.gridLatticeUnit * shortSide) * pivot / focal
   const moveRight = state.cameraMoveRight * moveUnit
   const moveUp = state.cameraMoveUp * moveUnit
   const moveIn = state.cameraMoveIn * moveUnit
-  cameraPose(yaw, pitch, roll, lookYaw, lookPitch, moveRight, moveUp, moveIn, pivot, pose)
   laid.yaw = yaw
   laid.pitch = pitch
   laid.roll = roll
@@ -245,6 +245,8 @@ export function layCamera (
   laid.moveUp = moveUp
   laid.moveIn = moveIn
   laid.pivot = pivot
+  if (carry) carry(laid)
+  cameraPose(laid.yaw, laid.pitch, laid.roll, laid.lookYaw, laid.lookPitch, laid.moveRight, laid.moveUp, laid.moveIn, pivot, pose)
 }
 
 /**
@@ -843,6 +845,11 @@ export const cutZoomOf = (cameraCutZoom: number) => 1 + cameraCutZoom
 // The depth the camera circles: Black Hole Depth, no nearer than Nearest Pivot (shares of Field Depth): room round a
 // hole at depth 0
 export const pivotOf = (state: SimulationSettings) => Math.max(state.farZ * state.blackHoleDepth / 100, state.farZ * state.threeDNearest)
+
+// The focal length, CSS pixels, of a frame `width` by `height`: half its long side, or what the Earth's Lens takes in from its foot
+// to its head (earth.ts)
+export const focalOf = (state: Pick<SimulationSettings, 'earth' | 'earthLens'>, width: number, height: number) =>
+  state.earth > 0 ? height / 2 / Math.tan(state.earthLens * DEGREE / 2) : Math.max(width, height) / 2
 
 // A hole as a frame drew it, CSS pixels: the composite's zoom and shake over the camera's sight of it (layHolesSeen,
 // layZoom), where the other hole's rays show it (layPairBends of pair_sight.ts). `radius` is the shadow's, 0 while none

@@ -28,7 +28,9 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
    `supernova_pass.ts`); their maps are laid once a seed. A neighbour star and its gas take the same two layers in a
    frame with no blast (`prepareDonor`, `donor_pass.ts`; scene/neighbour_star.md). A star seen near has two of its own,
    read while neither is drawn (`prepareSun`, `sun_pass.ts`; scene/sun.md); its field's textures are laid anew when the
-   field, or a setting its skin is drawn by, changes. A star system's bodies are drawn before the strokes, into a layer
+   field, or a setting its skin is drawn by, changes. The Earth from a spacecraft is laid into two more, read while none of
+   those is drawn (`prepareEarth`, `earth_pass.ts`), from pictures another WebGL context paints a strip a frame
+   (scene/earth.md). A star system's bodies are drawn before the strokes, into a layer
    with a depth beside it, under which the strokes and the lines are then laid; the composite reads that layer
    (`system_pass.ts`, scene/system_light.md). With Camera Trails off a frame the camera moved in lays the particles' trails whole
    in the strokes' stead, and the fade then drops what the trails held (`steady_trails.ts`, scene/light.md).

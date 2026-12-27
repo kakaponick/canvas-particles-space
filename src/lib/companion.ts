@@ -1151,13 +1151,12 @@ export interface HolesParts {
 }
 
 /**
- * Lays Black Hole Size's share of the short side and the pair's time, by the world's light, into `out`. Allocates
- * nothing.
+ * Lays the main body's `shadowShare` of the short side (Black Hole Size's, or the Earth's own) and the pair's time, by the
+ * world's light, into `out`. Allocates nothing.
  */
-export function layPairTime (world: World, state: SimulationSettings, shortSide: number, out: TwoHoles) {
+export function layPairTime (world: World, shadowShare: number, shortSide: number, out: TwoHoles) {
   // pairTime: the main hole's r_s / c, before it grew, in a second of the world's light; stepPair runs it Orbit Speed
   // times
-  const shadowShare = state.blackHoleSize / 100
   const pairTime = holeTime(world, shadowShare * shortSide) / 2
   out.shadowShare = shadowShare
   out.pairTime = pairTime
@@ -1173,6 +1172,8 @@ export function stepTwoHoles (
 ) {
   const { own, kickAsked, kickFrom, held, pair, pairPlane, spins } = parts
   const { shadowShare, pairTime } = out
+  // The Earth's turn moves no space round it that a picture shows
+  const mainSpin = state.earth > 0 ? 0 : state.blackHoleSpin
   // The holes' spins on the scene's axes (y down, z away from the camera), as Spin Tilt, Spin Axis and the second
   // hole's own set them straight on
   const ownTilt = state.spinTilt * DEGREE
@@ -1180,9 +1181,9 @@ export function stepTwoHoles (
   const secondTilt = state.companionSpinTilt * DEGREE
   const secondAxis = state.companionSpinAxis * DEGREE
   const secondSpin = state.companionSize > 0 && pairTime > 0 ? state.companionOwnSpin : 0
-  spins[0] = -state.blackHoleSpin * Math.sin(ownTilt) * Math.sin(ownAxis)
-  spins[1] = -state.blackHoleSpin * Math.sin(ownTilt) * Math.cos(ownAxis)
-  spins[2] = -state.blackHoleSpin * Math.cos(ownTilt)
+  spins[0] = -mainSpin * Math.sin(ownTilt) * Math.sin(ownAxis)
+  spins[1] = -mainSpin * Math.sin(ownTilt) * Math.cos(ownAxis)
+  spins[2] = -mainSpin * Math.cos(ownTilt)
   spins[3] = -secondSpin * Math.sin(secondTilt) * Math.sin(secondAxis)
   spins[4] = -secondSpin * Math.sin(secondTilt) * Math.cos(secondAxis)
   spins[5] = -secondSpin * Math.cos(secondTilt)
@@ -1191,12 +1192,12 @@ export function stepTwoHoles (
   const floorSense = state.companionSpeed > 0 ? 1 : -1
   stepPair(
     pair, state.companionSize, state.companionDistance, state.companionSpeed, state.companionWaves, pairTime, dt, own.time,
-    state.companionClosest, state.companionInspiral, state.companionPhase * DEGREE, state.merger, state.blackHoleSpin, state.companionOwnSpin,
+    state.companionClosest, state.companionInspiral, state.companionPhase * DEGREE, state.merger, mainSpin, state.companionOwnSpin,
     spinAlong(pair.carried, CARRIED.first, floorSense, pairPlane[6], pairPlane[7], pairPlane[8], spins[0], spins[1], spins[2]),
     spinAlong(pair.carried, CARRIED.second, floorSense, pairPlane[6], pairPlane[7], pairPlane[8], spins[3], spins[4], spins[5])
   )
   // The pair's angle is counted along the plane's own directions as precessPair carries them
-  if (pair.companion > 0 && state.companionPrecession > 0 && (state.blackHoleSpin > 0 || secondSpin > 0)) {
+  if (pair.companion > 0 && state.companionPrecession > 0 && (mainSpin > 0 || secondSpin > 0)) {
     precessPair(
       pair, state.companionSize, state.companionSpeed, pairTime, dt, state.companionPrecession,
       pairPlane[6], pairPlane[7], pairPlane[8], spins[0], spins[1], spins[2], spins[3], spins[4], spins[5]

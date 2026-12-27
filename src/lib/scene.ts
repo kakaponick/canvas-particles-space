@@ -10,7 +10,7 @@ import {
 } from './particle_simulation'
 import { layNewbornPast } from './orbit_age'
 import {
-  NEAR_DEPTH, POSE_SLOTS, pivotOf, meridianLongitude, layCamera, layHolesSeen, spinsAtHoles, createCarried,
+  NEAR_DEPTH, POSE_SLOTS, focalOf, pivotOf, meridianLongitude, layCamera, layHolesSeen, spinsAtHoles, createCarried,
   type HoleCarried, type HoleStood, type SpinsAtHoles, layZoom, type Zoomed, cutZoomOf, holeOnScreen,
   holeHeadingFor, type HoleOnScreen
 } from './camera_pose'
@@ -67,6 +67,8 @@ import { createBlastDust, layBlastDust } from './blast_dust'
 import { createSupernovaLaid, laySupernova } from './supernova'
 import { createDonorLaid, layDonor } from './donor'
 import { createSunFrame, laySun } from './sun'
+import { carryCamera, createEarthFrame, layEarth, sortByEarth, standEarth } from './earth'
+import type { EarthPainter } from './earth_painter'
 import { discHeatPeak } from './disc_heat'
 import { createShadowShape, updateShadowShape } from './kerr_shadow'
 import { createStreams, seedStreams } from './random'
@@ -221,6 +223,8 @@ export interface Scene {
   // Takes a planet's map (planet_map.ts), read by the page or a film before a planet is shown: the scene reads
   // no network. Until one comes the planet is the ocean's blue
   setPlanetMap: (map: TexImageSource) => void
+  // Takes who paints the Earth (earth_painter.ts), once it has the maps of the place shown: until then there is no Earth
+  setEarth: (painter: EarthPainter) => void
   // Takes the table of a neutron star's twisted magnetosphere (magnetosphere.ts), read by the page or a film
   // before a twisted star is shown: the scene reads no network, and its first script carries none of it.
   // Until it comes a twisted star's loops are not drawn; an untwisted star's need none
@@ -343,6 +347,8 @@ function createSceneParts (seed: number, input: SceneInput) {
     smaaTables: null as SmaaTables | null,
     titleSprite: null as TitleSprite | null,
     planetMap: null as TexImageSource | null,
+    // Who paints the Earth: the page's one, or a film's, one for each place it shows
+    earths: [] as EarthPainter[],
     magnetosphere: null as Magnetosphere | null,
     remnant: null as Remnant | null,
     mergerPhases: null as MergerPhases | null
@@ -882,6 +888,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     step: settings,
     supernova: createSupernovaLaid(),
     sun: createSunFrame(),
+    earth: createEarthFrame(),
     dust: createBlastDust(),
     donor: createDonorLaid(),
     shape: createShapeStep()
@@ -947,6 +954,7 @@ function createSceneParts (seed: number, input: SceneInput) {
       starSeen: 0,
       starAt: 0,
       massShare: 0,
+      stepShare: 0,
       captureRadius: 0,
       pairUnit: 0,
       kickedX: 0,
@@ -1083,7 +1091,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     marksView, marksWork, starTurn, blast, titleLife, ringTiming, mergerRing, struck, ringNow, mergerFits, merged,
     mergerAsked, mergerFrom, kickAsked, kickFrom, pairOval, holeShape, struckShape, struckQuad, sheetLaid, ringRead,
     echoLined, streams, ringEnergy, nebulaTurn, field, orbiters, orbitTuning, starIndexTable, starBodies, system, systemHoles, systemTuning,
-    starDraw, pair, shadowShape, einsteinRatioAt, companionShape, companionRatioAt, starLean, spawn, settings, world, view, pose,
+    starDraw, carryEarth: (laid: Parameters<typeof carryCamera>[1]) => carryCamera(frame.earth, laid), pair, shadowShape, einsteinRatioAt, companionShape, companionRatioAt, starLean, spawn, settings, world, view, pose,
     equator, pairPlane, holeMotion, climbPair, climbPlace, climbMetric, flowLeaned, flowBase, lonePlane,
     spins, turned, discAxis, flowAxis, flowOrbits, sceneClock, holesStood, mainBeside, secondBeside, seen, background, frameRest, frame, sheetAsked, made
   }
@@ -1115,6 +1123,7 @@ interface Flown {
   starSeen: number
   starAt: number
   massShare: number
+  stepShare: number
   captureRadius: number
   pairUnit: number
   kickedX: number
@@ -1291,6 +1300,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     renderer?.setTitle(sprite)
   }
 
+  function setEarth (painter: EarthPainter) {
+    handed.earths = [...handed.earths.filter(held => held !== painter && !held.lost), painter]
+    renderer?.setEarth(painter)
+  }
+
   function setPlanetMap (map: TexImageSource) {
     if (map === handed.planetMap) return
     handed.planetMap = map
@@ -1343,6 +1357,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     clearOrbiters(orbiters)
     clearStarSystem(system)
     clearRingEnergy(ringEnergy)
+    // The Earth's camera starts its flight over
+    frame.earth.aimed.fill(NaN)
     // A pair starts again from its Distance and its Orbit Phase: the gap its waves closed and the angle it
     // turned are its own state
     pair.asked = -1
@@ -1421,6 +1437,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     if (expected) renderer.expect(expected)
     if (handed.titleSprite) renderer.setTitle(handed.titleSprite)
     if (handed.planetMap) renderer.setPlanetMap(handed.planetMap)
+    for (const painter of handed.earths) renderer.setEarth(painter)
     if (handed.smaaTables) renderer.setSmaaTables(handed.smaaTables)
     renderer.setSmooth(handed.smooth)
     if (scene.width > 0 && scene.height > 0) renderer.resize(scene.width, scene.height, scene.pixelRatio, scene.screenRatio)
@@ -1630,6 +1647,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     setSmaaTables,
     useTitle,
     setPlanetMap,
+    setEarth,
     setMagnetosphere,
     setRemnant,
     setMergerPhases,
@@ -1734,10 +1752,13 @@ function layClocks (
 function stepTheHoles (p: SceneParts, clocks: Made<Clocks, 'clocks'>): Made<TwoHoles, 'twoHoles'> {
   const { ringTiming, world, pairPlane } = p
   const { remnant } = p.handed
-  const { shortSide, dt, state } = clocks
+  const { shortSide, viewportWidth, viewportHeight, dt, state } = clocks
+  const { earth } = p.frame
   const record = p.made.twoHoles
+  // The Earth, which stands in the main hole's stead (earth.ts), and the world's light, which every clock keeps time by
+  standEarth(earth, state, world, dt, viewportWidth, viewportHeight, pivotOf(state))
   // The pair's time (companion.ts)
-  layPairTime(world, state, shortSide, record)
+  layPairTime(world, earth.light > 0 ? earth.radius / shortSide : state.blackHoleSize / 100, shortSide, record)
   // The pair circles in a plane of its own: Orbit Tilt turns it from the plane across the line of flight
   // about a line of the screen, so that the side Tilt Toward points to (0 up, 90 left) goes away from the
   // camera. At no tilt the pair keeps its places, and at 180 it circles the same plane the other way
@@ -1784,11 +1805,21 @@ function flyAndPlace (
   countField(frame, field, spawn, fieldAsked(state))
 
   aimHole(record, pointer, own, state.blackHoleFollowing, viewportWidth, viewportHeight)
-  layHorizon(record, world, state.blackHoleFormed, shadowRadius)
-  layStead(record, state, record.horizon)
-  if (clocks.from.filmed && !pointer.holding) standHole(hole, own)
+  const { earth } = frame
+  layHorizon(record, world, earth.light > 0 ? 1 : state.blackHoleFormed, shadowRadius)
+  layStead(record, state, record.horizon, earth)
+  // The Earth's place is told from the frame's middle (layKick, below)
+  if (earth.light > 0) standHole(hole, record.centerX, record.centerY)
+  else if (clocks.from.filmed && !pointer.holding) standHole(hole, own.anchorX, own.anchorY)
   else stepSpring(hole, pointer.x, pointer.y, dt, state.followFrequency, state.followDamping)
   layKick(record, pair, record.horizon, sinceMerger, state.companionSpeed, pairTime)
+  // Its middle stands as far below the camera's sight as the lens looks over it (earth.ts)
+  if (earth.light > 0) {
+    const focal = focalOf(state, viewportWidth, viewportHeight)
+    record.kickedX += focal * earth.head[2]
+    record.kickedY += focal * earth.head[5]
+    record.kickedZ += focal * (earth.head[8] - 1)
+  }
   return record as Made<Flown, 'flown'>
 }
 
@@ -1798,12 +1829,15 @@ function poseCamera (
   filmSeconds: number
 ): Made<Camera, 'camera'> {
   const { own, pair, view, pose, spins } = p
-  const { shortSide, dt, state, reducedMotion } = clocks
+  const { shortSide, viewportWidth, viewportHeight, dt, state, reducedMotion } = clocks
   const { ownTilt, ownAxis, secondAxis, shadowRadius } = twoHoles
-  const { centerX, centerY, horizon, companionRadius } = flown
+  const { horizon, companionRadius } = flown
+  const { earth } = p.frame
   const record = p.made.camera
+  // A flight round the Earth that starts anew is a cut
+  if (earth.cut) view.stepped = false
   // The camera round the point it circles (pivotOf), and its pose
-  layCamera(record, view, pose, state, dt, filmSeconds, reducedMotion, own.time, pivotOf(state), shadowRadius, shortSide, centerX, centerY)
+  layCamera(record, view, pose, state, dt, filmSeconds, reducedMotion, own.time, pivotOf(state), shadowRadius, shortSide, focalOf(state, viewportWidth, viewportHeight), earth.light > 0 ? p.carryEarth : null)
   // The holes' spins as it sees them, and the meridian of the camera's own on the horizon (meridianLongitude)
   seeSpins(record, pair, spins, pose, horizon, companionRadius, ownTilt, ownAxis, secondAxis)
   record.cameraLongitude = meridianLongitude(pose, record.axisRight, record.axisUp, record.axisToward, record.horizonAxis)
@@ -1819,6 +1853,8 @@ function layPulls (
   // The settings the step takes unchanged, by their own keys (STEP_COPIES in particle_simulation.ts); the rest of
   // its numbers are worked out below
   copyStepSettings(settings, state)
+  // Matter round the Earth is lit by the sun and is no disc's gas, hot by its fall
+  if (frame.earth.light > 0) settings.fieldOrbitHeat = 0
   // and the laws the step runs with them, the variant of its text it takes
   settings.gates = stepGatesOf(state)
   // and those the frame, its title and its composite take unchanged (FRAME_COPIES, TITLE_COPIES and
@@ -1842,7 +1878,7 @@ function laySwirl (
   // The ring's feed, gravity, the swirl, the last orbits, the equator (layHoleSwirl in
   // particle_simulation.ts), then the blast's sphere and sweep (layBlastSweep in blast.ts)
   const record = p.made.swirls
-  layHoleSwirl(settings, world, frame, own, ringEnergy, equator, clocks, flown, camera, pulls, record)
+  layHoleSwirl(settings, world, frame, own, ringEnergy, equator, clocks, flown, camera, pulls, record, frame.earth.light > 0 ? frame.earth.north : null)
   layBlastSweep(settings, own, blast, hole, spawn, state, explosionReach, pivot, frameScale)
   settings.opacityScale = 1
   return record as Made<Swirls, 'swirls'>
@@ -1863,6 +1899,9 @@ function moveSystem (
   p.system.unit = moveStarSystem(
     system, systemHoles, record, flown.massShare, clocks, twoHoles, pair, pulls, settings, world.light, ringings.sinceMerger, systemTuning
   )
+  // The Earth casts no shadow of a hole and bends no light (its mass turns a ray by 3 billionths of a radian, a hundred
+  // thousandth of a pixel): what is drawn of a hole from here on is drawn by a shadow of no size
+  if (p.frame.earth.light > 0) record.horizon = 0
   return record as unknown as Made<Flown, 'moved'>
 }
 
@@ -1913,6 +1952,13 @@ function seeHoles (
   return record as Made<Sights, 'sights'>
 }
 
+// Whether lines go round the main body: the orbiting stars' traces, or a flow's
+function linesRound (state: SimulationSettings) {
+  if (state.orbitCount > 0) return true
+  for (let slot = 0; slot < FLOW_KEYS.length; slot++) if (state[FLOW_KEYS[slot].brightness] > 0) return true
+  return false
+}
+
 // The camera's climb, what stands in front of the holes, and the struck hole's ringing and the horizon's shape
 function layFronts (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>,
@@ -1939,6 +1985,8 @@ function layFronts (
     composite, settings, p.mainBeside, p.secondBeside, sights.holeSeen ? sights.holeAway : 0, sights.companionHere ? sights.companionAway : 0,
     horizon, companionRadius, massShare, pivot, state.lensingEnabled ? state.lensingFormed : 0
   )
+  // The stars' traces and the flows before the Earth and behind it (earth.ts)
+  if (p.frame.earth.light > 0 && linesRound(state)) sortByEarth(settings, pose)
   // The plane the ringing oval lies in: the pair's while there is one. A hole alone has no orbit, and its
   // ringing keeps the plane across the line of flight, the one a blast at the hole is seen in
   const inPlane = pair.companion > 0
@@ -2171,6 +2219,8 @@ function layFaces (
   layDonor(p.frame.donor, own, state, axisRight, axisUp, axisToward, pose, composite.neutronMagnet, horizon, centreScale, dt)
   // A star seen near (sun.ts)
   laySun(p.frame.sun, state, composite.turn, frontScale, shortSide, dt)
+  // The Earth as its painter sees it, and as it hides and shades the field's matter (earth.ts)
+  layEarth(p.frame.earth, settings.earth, state, pose, settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, settings.holeDepth)
   // The bodies of a star system (system_light.ts), those behind the traced disc's plane under it
   layStarSystem(p.frame.system, p.system, p.systemHoles, state, settings, hole, flown, pose, composite.discShare > 0 ? composite.discTurn : null)
   const record = p.made.faces
@@ -2216,7 +2266,7 @@ function layWaves (
     viewportWidth, viewportHeight
   )
   // The sky: the stars, the nebula, the cosmic web and the plasma (composite_sky.ts)
-  laySky(composite, own, state, settings.vanishX, settings.vanishY, shortSide, Math.max(viewportWidth, viewportHeight) / 2, dt)
+  laySky(composite, own, state, settings.vanishX, settings.vanishY, shortSide, settings.focal, dt)
   // The galaxy, a body of the scene at the holes' place (galaxy.ts)
   layGalaxy(frame.galaxy, state, settings, p.pose, pivotOf(state), shortSide, dt)
   // and a star cluster there (star_cluster.ts)

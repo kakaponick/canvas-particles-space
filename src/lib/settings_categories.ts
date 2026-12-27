@@ -1,6 +1,6 @@
 import {
   Aperture, Atom, AudioWaveform, Blend, BookMarked, Camera, ChartScatter, Cloud, Disc3, DraftingCompass, Droplet, Earth, Eclipse, Film, Flame, Gauge, Grid3x3, Lightbulb,
-  Network, Orbit, Palette, Shapes, Sparkle, Sparkles, Star, Sun, SunDim, SunMoon, Torus, Type, Wind, Zap, type LucideIcon
+  Network, Orbit, Palette, Satellite, Shapes, Sparkle, Sparkles, Star, Sun, SunDim, SunMoon, Torus, Type, Wind, Zap, type LucideIcon
 } from 'lucide-react'
 import { isGraded } from './grade'
 import type { ParticleState } from '../store/particle_store'
@@ -95,6 +95,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
     { id: 'black-hole', title: 'Black Hole', icon: Eclipse, help: 'The hole, its spin, its pull and its place' },
     { id: 'neutron-star', title: 'Neutron Star', icon: Atom, help: 'A hot, magnetised star in place of the hole', on: state => state.neutronStar > 0 || state.neutronSurface > 0, turn: { key: 'neutronStar', on: 1, also: ['neutronSurface'] } },
     { id: 'planet', title: 'Planet', icon: Earth, help: 'A mapped world in place of the hole', on: state => state.planet > 0, turn: { key: 'planet', on: 1 } },
+    { id: 'earth', title: 'Earth', icon: Satellite, help: 'The real Earth: it pulls, hides, shades', on: state => state.earth > 0, turn: { key: 'earth', on: 1 } },
     { id: 'sun', title: 'Sun', icon: SunDim, help: 'A star seen near: the Sun, or a red giant', on: state => state.sun > 0, turn: { key: 'sun', on: 1 } },
     { id: 'companion', title: 'Second Black Hole', icon: Blend, help: 'A second hole in orbit, and the merger', on: state => state.companionSize > 0, turn: { key: 'companionSize', on: 0.8 } },
     { id: 'photon-ring', title: 'Photon Ring', icon: Torus, help: 'The thin ring of light round the shadow', on: state => state.ringEnabled, turn: 'ringEnabled' },

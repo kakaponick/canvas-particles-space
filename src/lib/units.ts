@@ -368,6 +368,9 @@ const MEGAPARSEC_KM = 3.0857e19
 const BILLION_YEARS_S = 3.15576e16
 // The Earth's radius, its mean, in km
 export const EARTH_KM = 6371
+// Its pull, G M, in km^3 a second squared (WGS 84, the air's with it), and the seconds it turns once in against the stars
+export const EARTH_GM = 398600.4418
+export const EARTH_DAY = 86164.0905
 // The Hubble time, 1 / H0, in billions of years
 export const HUBBLE_GYR = MEGAPARSEC_KM / HUBBLE_KM_S_MPC / BILLION_YEARS_S
 // What a galaxy is measured in: the kiloparsecs a speed of 1 km/s goes in a million years, and those in a thousand light years

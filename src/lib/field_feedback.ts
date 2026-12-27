@@ -442,6 +442,7 @@ export function createFieldFeedback<Target> (
         rideShape: uniform('u_rideShape'),
         systemHead: uniform('u_systemHead'),
         systemBodies: uniform('u_systemBodies[0]'),
+        earth: uniform('u_earth[0]'),
         gas: uniform('u_gas')
       },
       past,
@@ -859,6 +860,8 @@ export function createFieldFeedback<Target> (
       gl.uniform4fv(u.systemHead, bodies.head)
       gl.uniform4fv(u.systemBodies, bodies.bodies)
     }
+    // The Earth, for those whose text has it (STEP_EARTH)
+    if (u.earth) gl.uniform4fv(u.earth, settings.earth)
     cameraPose(
       settings.cameraYaw, settings.cameraPitch, settings.cameraRoll, settings.cameraLookYaw, settings.cameraLookPitch,
       settings.cameraMoveRight, settings.cameraMoveUp, settings.cameraMoveIn, settings.holeDepth, pose

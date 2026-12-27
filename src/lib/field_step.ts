@@ -82,6 +82,8 @@
 //                    hold, and imagingHole (LINE_SEEN_GLSL, after it)
 //   step_retarded.ts lineOf, the world line a body came along, and retardedEnds: each image's ends where the
 //                    body stood when their light left it (the light's time of light_time.ts, joined after BEHIND_GLSL)
+//   step_earth.ts    earthOver and earthLit, what of matter the Earth hides and what its shadow darkens, u_earth, and the block of
+//                    seenStroke that asks them, joined into step_seen.ts's text where it stands
 //   step_disc.ts     footprint and discOf, a particle's disc by its depth, and offPicture and clipAgainst, the
 //                    picture's edges
 //   step_seen.ts     seenStroke, the camera's view of a move, where each image stood when its light left, both
@@ -117,6 +119,7 @@
 import { BIRTH_GLSL } from './step_birth'
 import { BLAST_GLSL } from './step_blast'
 import { CHANCE_GLSL, DRAWN_GLSL, STREAMS, streamGlslBy } from './step_chance'
+import { EARTH_GLSL } from './step_earth'
 import { CLAIM_GLSL, SHAPE_SPOT_GLSL } from './step_claim'
 import { DISC_GLSL } from './step_disc'
 import { GAS_STEP_GLSL } from './step_gas'
@@ -204,7 +207,7 @@ ${PAST_GLSL}
 ${RETARDED_STEPPED_GLSL}
 ${LINE_SEEN_GLSL}
 ${DISC_GLSL}
-${SEEN_GLSL}
+${EARTH_GLSL}${SEEN_GLSL}
 ${STROKE_GLSL}
 ${GAS_STEP_GLSL}
 ${SHAPE_SPOT_GLSL}

@@ -102,10 +102,13 @@ export function aimHole (
   laid.centerY = centerY
 }
 
-/** Stands the hole at its resting place, where a film's keys have it this frame, at rest for a spring that takes it up */
-export function standHole (hole: Spring2D, own: HoleAnchor) {
-  hole.x = own.anchorX
-  hole.y = own.anchorY
+/**
+ * Stands the hole at `x`, `y`, at rest for a spring that takes it up: its resting place, where a film's keys have it this
+ * frame, or the frame's middle, where the Earth stands (earth.ts)
+ */
+export function standHole (hole: Spring2D, x: number, y: number) {
+  hole.x = x
+  hole.y = y
   hole.vx = 0
   hole.vy = 0
 }

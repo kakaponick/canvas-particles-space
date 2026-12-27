@@ -391,6 +391,52 @@ function SettingsBody () {
           </SettingsFine>
         </SettingsSection>
 
+        <SettingsSection id="earth">
+          {/* The Earth from a spacecraft: its light, whose maps it wears, how fast it flies; where the camera is and looks, the sun,
+            what stands over the ground; then the flight's round, the lens, and how its camera prints the light */}
+          <SettingSlider field="earth" />
+          <SettingSlider field="earthPlace" />
+          <SettingSlider field="earthTime" />
+          <SettingsGroup label="Camera">
+            <SettingSlider field="earthLatitude" />
+            <SettingSlider field="earthLongitude" />
+            <SettingSlider field="earthHeight" />
+            <SettingSlider field="earthHeading" />
+            <SettingSlider field="earthDown" />
+            <SettingSlider field="earthLens" />
+          </SettingsGroup>
+          <SettingsGroup label="Sun">
+            <SettingSlider field="earthSunAt" />
+            <SettingSlider field="earthSunUp" />
+          </SettingsGroup>
+          <SettingsGroup label="Sky and Sea">
+            <SettingSlider field="earthClouds" />
+            <SettingSlider field="earthAir" />
+            <SettingSlider field="earthWind" />
+          </SettingsGroup>
+          <SettingsFine>
+            <SettingsGroup label="Flight">
+              <SettingSlider field="earthCourse" />
+              <SettingSlider field="earthStretch" />
+              <SettingSlider field="earthDissolve" />
+              <SettingSlider field="earthRoll" />
+            </SettingsGroup>
+            <SettingsGroup label="Print">
+              <SettingSlider field="earthExposure" />
+              <SettingSlider field="earthContrast" />
+              <SettingSlider field="earthColor" />
+              <SettingSlider field="earthWhite" />
+              <SettingSlider field="earthClear" />
+              <SettingSlider field="earthFalloff" />
+            </SettingsGroup>
+            <SettingsGroup label="Light">
+              <SettingSlider field="earthPhoto" />
+              <SettingSlider field="earthOzone" />
+              <SettingSlider field="earthNight" />
+            </SettingsGroup>
+          </SettingsFine>
+        </SettingsSection>
+
         <SettingsSection id="sun">
           {/* A star seen near: its light, what it is seen in, how large, its turn; the place of it that faces the camera, its
             surface, its field and the gas on it; then its clocks and limb, the far ultraviolet and the eclipse, a giant */}

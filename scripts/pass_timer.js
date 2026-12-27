@@ -43,6 +43,7 @@
     ['sun lines', /u_sunBefore/],
     ['sun strands', /v_cool/],
     ['sun far', /vec3 observatory/],
+    ['earth', /u_earthTarget/],
     ['cluster dust', /v_lamp/],
     ['cluster stars', /flat out vec2 v_flux/],
     ['cluster join', /u_clusterRays/],

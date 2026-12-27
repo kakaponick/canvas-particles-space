@@ -14,11 +14,12 @@ import {
 import { STAR_TABLE } from './tidal_debris'
 import { placingHolds } from './field_laws'
 import { STEP_COPIES, type StepCopied, type StepCopy } from './step_numbers'
+import { EARTH_FLOATS } from './step_earth'
 import { STEP_ALL } from './step_gates'
 import { createStepSystem, type StepSystem } from './step_system_rows'
 import type { SimulationSettings } from './simulation_presets'
 import { cameraAt, comovingCamera, growthHorizon, pastHorizon } from './lens_trace'
-import { stepMass } from './hole_stead'
+import { focalOf } from './camera_pose'
 import { lastOrbit } from './kerr_orbit'
 
 // Longest step one frame may advance, so a stall does not teleport the field
@@ -307,6 +308,8 @@ export interface StepSettings extends Record<StepCopy, number> {
   // The bodies of a star system as this step takes them (Star System, step_system_rows.ts), and how many there are, 0 for none,
   // which the field's laws ask
   system: StepSystem
+  // How the Earth hides matter and shades it (step_earth.ts)
+  earth: Float32Array
   systemBodies: number
   // The way matter born in orbit goes round: 1 as Orbital Force turns, -1 the other
   orbitSense: number
@@ -1173,7 +1176,7 @@ export interface PullsFlown {
   horizon: number
   planetAt: number
   starAt: number
-  massShare: number
+  stepShare: number
   companionRadius: number
 }
 // What layHolePulls reads of the camera and the spins as they stand in the scene (scene.ts's Camera)
@@ -1197,7 +1200,7 @@ export function layHolePulls (
   clocks: PullsClocks, flown: PullsFlown, camera: PullsCamera, record: HolePulls
 ) {
   const { frameScale, viewportWidth, viewportHeight, animationTime, state } = clocks
-  const { speed, centerX, centerY, horizon, planetAt, starAt, massShare, companionRadius } = flown
+  const { speed, centerX, centerY, horizon, planetAt, starAt, stepShare, companionRadius } = flown
   const {
     sceneRight, sceneUp, sceneToward, spinToward, across, spin, secondRight, secondUp, secondToward, companionSpin
   } = camera
@@ -1206,7 +1209,7 @@ export function layHolePulls (
   settings.speed = speed
   settings.width = viewportWidth
   settings.height = viewportHeight
-  settings.focal = Math.max(centerX, centerY)
+  settings.focal = focalOf(state, viewportWidth, viewportHeight)
   // Field at Hole moves the point the field is born around from the screen centre toward the black hole (a
   // pair's centre), wherever that stands
   settings.vanishX = centerX + (hole.x - centerX) * state.fieldAtHole
@@ -1250,10 +1253,10 @@ export function layHolePulls (
   // light time by McVittie's clock, the lens's sweep of rays that never pass the hole
   const comovingAt = lone && state.expansion !== 0 && horizon > 0 && planetAt <= 0 && crossing > 0
   const pivotU = comovingAt ? cameraAt(horizon / CRITICAL_IMPACT, settings.focal) : 0
-  const comoving = comovingAt ? comovingCamera(pivotU, state.expansion * stepMass(massShare) * crossing) : null
+  const comoving = comovingAt ? comovingCamera(pivotU, state.expansion * stepShare * crossing) : null
   const skyOnly = comoving !== null && pastHorizon(comoving.u, comoving.g)
   const lighter = comoving && comoving.g !== 0 && !skyOnly ? comoving.u / pivotU : 1
-  const massCrossing = stepMass(massShare) * lighter * crossing
+  const massCrossing = stepShare * lighter * crossing
   const aloneGrowth = alone ? growthOf(state.expansion, massCrossing) : 0
   const mainGrowth = lone ? aloneGrowth : 0
   // Past GROWN_MOST the hole keeps its last well, and the space it stands in grows at the H that well is held at,
@@ -1321,7 +1324,7 @@ export function layHolePulls (
   settings.pairSecondCapture = secondSpun && settings.pairSecondPush > 0 ? secondSpun[5] : 0
   settings.pairSecondTop = secondSpun && settings.pairSecondPush > 0 ? secondSpun[3] : 1
   // The orbiting stars' push, (H r_s / c)^2 in their unit of the main hole's Schwarzschild radius
-  const starPush = mainGrowth > 0 ? (mainGrowth / (stepMass(massShare) * lighter)) ** 2 : 0
+  const starPush = mainGrowth > 0 ? (mainGrowth / (stepShare * lighter)) ** 2 : 0
   settings.companionCapture = companionRadius * secondTaken / SHADOW_RADII
   settings.holeRadius = horizon
   settings.captureRadius = horizon * mainTaken / SHADOW_RADII
@@ -1368,11 +1371,11 @@ export interface SwirlHeld {
 export function layHoleSwirl (
   settings: StepSettings, world: World, frame: { ringClear: boolean, ringFed: boolean }, own: SwirlHeld,
   ringEnergy: RingEnergy, equator: Float64Array,
-  clocks: { state: SimulationSettings }, flown: { horizon: number, massShare: number }, camera: PullsCamera,
-  pulls: HolePulls, record: HoleSwirls
+  clocks: { state: SimulationSettings }, flown: { horizon: number, stepShare: number }, camera: PullsCamera,
+  pulls: HolePulls, record: HoleSwirls, axis: ArrayLike<number> | null = null
 ) {
   const { state } = clocks
-  const { horizon, massShare } = flown
+  const { horizon, stepShare } = flown
   const { sceneRight, sceneUp, sceneToward, spin, secondRight, secondUp, secondToward, companionSpin } = camera
   const { lighter, spaceRate, secondLength } = pulls
   // With the feed off the simulation stops collecting light, and old light does not return later
@@ -1396,7 +1399,7 @@ export function layHoleSwirl (
   settings.light = world.light / REFERENCE_FPS
   // What stands at the main hole pulls and slows clocks by its own mass (a planet's), the comoving camera's
   // lighter hole in a growing space (F41)
-  settings.holeMass = stepMass(massShare) * lighter
+  settings.holeMass = stepShare * lighter
   // In space the orbital force turns about the line of flight, toward the camera, and the more the hole
   // spins the more about the spin's axis as it stands in the scene, by Swirl Follows Spin, along the
   // spin raised to Follow Curve
@@ -1414,6 +1417,12 @@ export function layHoleSwirl (
   settings.swirlX = swirlHeld ? swirlX / swirlLength : 0
   settings.swirlY = swirlHeld ? swirlY / swirlLength : 0
   settings.swirlZ = swirlHeld ? swirlZ / swirlLength : -1
+  // Round the Earth it turns about the Earth's own axis, as the Earth does (earth.ts)
+  if (axis) {
+    settings.swirlX = axis[0]
+    settings.swirlY = axis[1]
+    settings.swirlZ = axis[2]
+  }
   // How far the spin's axis stands along the swirl's, as a cosine; 0 with no spin
   const spinAlongSwirl = spinLength > 0 ? (sceneRight * settings.swirlX - sceneUp * settings.swirlY - sceneToward * settings.swirlZ) / spinLength : 0
   // The last stable orbit of a disc round each hole (lastOrbit in kerr_orbit.ts), the inner edge of its heat:
@@ -1598,6 +1607,7 @@ export function createStepSettings (state: StepCopied, ringEnergy: RingEnergy | 
     sheet: createGridSettings(),
     shapeHeld: 0,
     system: createStepSystem(),
+    earth: new Float32Array(EARTH_FLOATS),
     systemBodies: 0,
     orbitSense: 1,
     gasMatter: 0,

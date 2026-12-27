@@ -19,6 +19,7 @@ import { applyTracks, filmFade, filmSpeed, loopTime, planFilm, type FilmPlan } f
 import { createFilmSteps, filmInput } from './film_play'
 import { createCrowd, crowdNotes, drawCaptions, loadCaptionFonts } from './film_captions'
 import { drawGraphics, drawnLive, loadGraphicImages, type FilmImages } from './film_graphics'
+import { type EarthHeld, readEarth } from './earth_load'
 import { readPlanetMap } from './planet_map'
 import { readMagnetosphereTable } from './magnetosphere_load'
 import type { Magnetosphere } from './magnetosphere'
@@ -102,7 +103,7 @@ const ZOOM_RANGE = SIMULATION_SETTING_SPECS.cameraZoom
 const FRAME_KEYS = ['duration', 'fps', 'frames', 'width', 'height', 'scale', 'seed', 'warmup', 'settle', 'loop'] as const
 // The settings whose tracks something is made from before the first frame (the title's sprites, a planet's
 // map): a change to one of these tracks needs a new player
-const PREPARED_KEYS = new Set<string>([...TITLE_DRAWN_KEYS, 'planet'])
+const PREPARED_KEYS = new Set<string>([...TITLE_DRAWN_KEYS, 'planet', 'earth', 'earthPlace'])
 
 // Warm-up steps a looping film's second scene takes for each frame of the film before the blend, where the
 // film has room for them; a shorter film crowds them into the frames it has
@@ -261,10 +262,14 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     second?.dispose()
     second = null
   }
+  // Whoever paints the scene's Earth, one for each place the film shows it over
+  const earths: EarthHeld[] = []
   const dispose = () => {
     disposed = true
     disposeScene()
     dropSecond()
+    for (const earth of earths) earth.drop()
+    earths.length = 0
   }
   // A render waits for the programs here, so the first frame is drawn like every other
   // The programs the driver has made of those a frame of the film takes: its own, then the ones the viewer's settings
@@ -322,6 +327,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const shapeTables = new Map<string, ShapeTable>()
   const handOver = (target: Scene) => {
     if (planetMap) target.setPlanetMap(planetMap)
+    for (const earth of earths) target.setEarth(earth)
     if (magnetosphere) target.setMagnetosphere(magnetosphere)
     if (remnant) target.setRemnant(remnant)
     if (mergerPhases) target.setMergerPhases(mergerPhases)
@@ -339,6 +345,11 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     const showsPlanet = plan.settings.planet > 0 ||
       plan.tracks.some(track => track.key === 'planet' && track.target === 'settings' && track.values.some(value => value > 0))
     if (showsPlanet) planetMap = await readPlanetMap()
+    // The Earth's maps too, whole, those of every place the film shows it over (earth_load.ts)
+    const valuesOf = (key: 'earth' | 'earthPlace') => [plan.settings[key], ...plan.tracks.filter(track => track.key === key && track.target === 'settings').flatMap(track => [...track.values])]
+    if (valuesOf('earth').some(value => value > 0)) {
+      for (const place of new Set(valuesOf('earthPlace').map(Math.round))) earths.push(await readEarth(place, measure))
+    }
     // A twisted star's magnetosphere too, for a film whose star is ever twisted (magnetosphere_load.ts)
     const twisted = (key: 'neutronStar' | 'neutronTwist') => plan.settings[key] > 0 ||
       plan.tracks.some(track => track.key === key && track.target === 'settings' && track.values.some(value => value > 0))

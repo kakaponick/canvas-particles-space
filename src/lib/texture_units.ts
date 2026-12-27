@@ -149,8 +149,10 @@ export const ARRAY_UNITS = {
   galaxyLight: TEXTURE_UNITS.echoGrid,
   // The light of a cluster's stars (star_cluster_pass.ts), which its own join alone reads
   clusterLight: TEXTURE_UNITS.mergerTable,
-  // A supernova's light behind its middle and before it (supernova_pass.ts), or a close pair's behind the body fed and
-  // before it (donor_pass.ts), whichever the frame shows (showLayers of particle_renderer.ts), which the composite reads, and the maps
+  // The pictures of the Earth a frame is drawn from (earth_pass.ts), which its own pass alone reads
+  earthPictures: TEXTURE_UNITS.planetMap,
+  // A supernova's light behind its middle and before it (supernova_pass.ts), a close pair's behind the body fed and
+  // before it (donor_pass.ts), or the Earth's (earth_pass.ts), whichever the frame shows (showLayers of particle_renderer.ts), which the composite reads, and the maps
   // of its knots, which their own program alone reads
   supernovaLayers: TEXTURE_UNITS.fresh,
   supernovaKnots: TEXTURE_UNITS.freshFront,

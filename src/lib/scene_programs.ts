@@ -37,7 +37,7 @@ const SHRINKS = 2
 export const OPENERS: Readonly<Record<string, (value: unknown) => boolean | number>> = {
   ...Object.fromEntries([
     'blackHoleSize', 'blackHoleFormed', 'lensingEnabled', 'lensingFormed', 'cameraFall', 'planet', 'neutronStar', 'neutronTwist', 'neutronLoopLight', 'companionSize',
-    'blackHoleSpin', 'blast', 'star', 'supernova', 'dustVolume', 'dustDims', 'dustStarlight', 'dustCore', 'donor', 'sun', 'galaxy', 'cluster', 'nebula',
+    'blackHoleSpin', 'blast', 'star', 'supernova', 'dustVolume', 'dustDims', 'dustStarlight', 'dustCore', 'donor', 'sun', 'earth', 'galaxy', 'cluster', 'nebula',
     'flowTrace', 'gridRide', 'gridFrontPhotons', 'gridPhotonCount', 'gridBeams', 'gridFrontField', 'gridFrontFieldLine', 'lightPath', 'lightPathStraight',
     'spinAxisLine', 'dragRings', 'fieldLines', 'orbitCount', 'shape', 'shapeShare', 'cameraMoveIn', 'fieldEnabled', 'gridHorizon'
   ].map(key => [key, on])),
@@ -144,6 +144,7 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
     add('supernovaDust', dust || dustLit)
     add('donor', is('donor') && hole)
     add('sun', is('sun'))
+    add('earth', is('earth'))
   }
   // The neutron star and the traced disc are drawn while the camera sees the hole, and a blast, a neighbour's gas and a
   // near star, laid into the layers, while it sees the centre the hole rests at. The settings alone do not tell where a
@@ -157,7 +158,7 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
   if (apart || answers.expansion === SHRINKS) seen.push({ holeSeen: false, centreSeen: true })
   if (apart) seen.push({ holeSeen: true, centreSeen: false })
   for (const { holeSeen, centreSeen } of seen) {
-    const layers = (centreSeen && (blown || (is('donor') && hole) || is('sun'))) || dust
+    const layers = (centreSeen && (blown || (is('donor') && hole) || is('sun'))) || dust || is('earth')
     for (const layered of dustLit && !layers ? EITHER : [layers]) {
       // The echo is the light of a blast at the centre
       for (const lit of centreSeen ? echo : [false]) {

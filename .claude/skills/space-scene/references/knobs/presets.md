@@ -33,6 +33,8 @@ preset.list() on the page gives every preset's line and what it sets; describe w
     photographs one), `Veil Nebula` (some 12 000 years, the shock's edge close up; its pan fits `blast` 14) and `Light Echo` (a flash crossing the dust its star shed, as Hubble saw V838 Monocerotis), a track on `blast` runs each; `Sun`,
     `Sunspot`, `Sun in Ultraviolet`, `Eclipse` and `Red Giant` (sun.md); `Planetary System`, `Worlds Round a Hole`,
     `Triple` (a star round two holes) and `Flyby` (a heavy star passes once and drags the hole along), star-system.md.
+  - Earth: `Nile Delta`, `Red Sea`, `Pacific Dawn`, `Orbital Sunrise` and `Whole Earth`, the real Earth from a spacecraft (earth.md);
+    `Earth` under Bodies is the planet in the hole's stead.
   - Show: `Title Card` (the title, the film look and the grade), `Particle Figure` (a shape of the field).
 - Title fonts: `unbounded`, `orbitron` (no Cyrillic: Russian falls to `system`), `geistMono`; the first and the
   last follow `titleWeight`.

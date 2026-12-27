@@ -61,8 +61,8 @@ const times = (a: Matrix, b: Matrix): Matrix => {
 const mixed = (a: Vector, x: number, b: Vector, y: number): Vector => [a[0] * x + b[0] * y, a[1] * x + b[1] * y, a[2] * x + b[2] * y]
 const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
-// East, north and up at a place of the world
-function placeAxes (latitude: number, longitude: number): [Vector, Vector, Vector] {
+/** East, north and up at a place of the world */
+export function placeAxes (latitude: number, longitude: number): [Vector, Vector, Vector] {
   const lat = latitude * RADIAN
   const lon = longitude * RADIAN
   return [

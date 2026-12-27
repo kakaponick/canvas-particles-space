@@ -15,7 +15,7 @@ import type { SimulationSettings } from './simulation_presets'
 import { starSystemText } from './star_system'
 
 // The headings the Presets pane sets the built-in presets under, in their order
-export const PRESET_GROUPS = ['Reference', 'Matter', 'Light', 'Space', 'Bodies', 'Show'] as const
+export const PRESET_GROUPS = ['Reference', 'Matter', 'Light', 'Space', 'Bodies', 'Earth', 'Show'] as const
 export type PresetGroup = typeof PRESET_GROUPS[number]
 
 export interface ScenePreset {
@@ -44,6 +44,10 @@ const STAR_ALONE = {
   cameraPitch: 0,
   cameraFloat: 0
 } as const
+
+// The Earth from a spacecraft and nothing else of the scene. Its picture is a finished print, which Highlight Knee
+// would roll off once more
+const EARTH_ALONE = { ...STAR_ALONE, starDensity: 0, filmKnee: 0.99, earth: 1 } as const
 
 // The bodies of a star system and nothing else that moves: no field, the camera still. Each is a small system seen
 // through a long lens (Zoom) with its time slowed to match (Orbit Speed), as from afar: at Zoom 1 the camera stands so
@@ -1314,6 +1318,56 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     }
   },
 
+  // The Earth from a spacecraft (knobs/earth.md): places the space station's crew photographed, each under the sun of its
+  // photograph and flown over as the station flies, and the whole disc from where the Sun and the Earth pull alike. A flight
+  // that a photograph lights starts fifty kilometers before its place and ends while the frame still lies in it
+  {
+    id: 'nile-delta',
+    name: 'Nile Delta',
+    group: 'Earth',
+    description: 'The delta and the sea at noon from the space station, clouds standing over them',
+    sets: { ...EARTH_ALONE }
+  },
+  {
+    id: 'red-sea',
+    name: 'Red Sea',
+    group: 'Earth',
+    description: 'The Nile, Sinai and the Red Sea as the space station\'s crew photographed them',
+    sets: {
+      ...EARTH_ALONE, earthLatitude: 25.44, earthLongitude: 28.2, earthHeight: 422, earthLens: 34, earthDown: 31, earthHeading: 29.85, earthCourse: 43.5, earthStretch: 150, earthDissolve: 3,
+      earthSunAt: 168.19, earthSunUp: 69.65, earthClouds: 0
+    }
+  },
+  {
+    id: 'pacific-dawn',
+    name: 'Pacific Dawn',
+    group: 'Earth',
+    description: 'A front south of Alaska under a sun just risen, its light on the sea ahead',
+    sets: {
+      ...EARTH_ALONE, earthPlace: 2, earthLatitude: 47.52, earthLongitude: -167.77, earthLens: 36, earthDown: 23, earthHeading: 76.55, earthCourse: 66.8, earthStretch: 150, earthDissolve: 3,
+      earthSunAt: 114.43, earthSunUp: 2.09, earthExposure: 0.2, earthWhite: 4800, earthContrast: 1.45, earthColor: 1, earthClear: 0, earthFalloff: 0.5
+    }
+  },
+  {
+    id: 'orbital-sunrise',
+    name: 'Orbital Sunrise',
+    group: 'Earth',
+    description: 'The air edge on through a long lens before the sun is up: black, red, white, blue',
+    sets: {
+      ...EARTH_ALONE, earthPlace: 2, earthLatitude: 47.33, earthLongitude: -167.37, earthLens: 4.4, earthDown: 19.1, earthHeading: 89.28, earthCourse: 66.6, earthStretch: 160, earthDissolve: 3,
+      earthSunAt: 89.39, earthSunUp: -21.86, earthExposure: 2, earthWhite: 5770, earthContrast: 1.15, earthColor: 1, earthClear: 1.6, earthFalloff: 0.5
+    }
+  },
+  {
+    id: 'whole-earth',
+    name: 'Whole Earth',
+    group: 'Earth',
+    description: 'The sunlit disc from a million and a half kilometers, its day four minutes long',
+    sets: {
+      ...EARTH_ALONE, earthPlace: 0, earthLatitude: 11.7, earthLongitude: 14.25, earthHeight: 1490814, earthLens: 0.62, earthDown: 90, earthHeading: 0, earthSunAt: 158, earthSunUp: 83.1,
+      earthTime: 360, earthStretch: 0, earthNight: 0.01, earthExposure: 0.55, earthContrast: 1.2, earthColor: 1, earthClear: 0.9, earthFalloff: 0
+    }
+  },
   // The scene's own title, arrived by fading in, over the default flight: light behind the lens, which the
   // hole bends, in a film's frame (bars, dark corners, grain, a fringe) under the two-colour grade of the
   // guide's recipe "A film's own colour". Title Leaving drops the words into the hole

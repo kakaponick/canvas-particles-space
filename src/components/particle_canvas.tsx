@@ -40,6 +40,7 @@ import { useFilmStore } from '../store/film_store'
 import { afterFilm } from '../lib/film_first'
 import { opensOnFilm } from '../lib/film_page'
 import { cameraHome } from '../store/preset_store'
+import { createEarthLoad } from '../lib/earth_load'
 import { readPlanetMap } from '../lib/planet_map'
 import { readMagnetosphereTable, showsTwistedStar } from '../lib/magnetosphere_load'
 import { readRemnantTable } from '../lib/remnant_load'
@@ -209,6 +210,7 @@ const STILL_AGAIN_MS = 100
 // What that line names each load by
 const LOAD_NAMES = {
   planet: 'the planet\'s map',
+  earth: 'the Earth\'s maps',
   magnetosphere: 'the neutron star\'s magnetic field',
   merger: 'the black hole merger'
 } as const
@@ -511,6 +513,7 @@ function ParticleCanvas () {
     // Loop timing
     let frameId = 0
     let planetMapAsked = false
+    const earth = createEarthLoad(painter => { if (!disposed) scene.setEarth(painter) }, () => startSceneLoad(LOAD_NAMES.earth))
     let magnetosphereAsked = false
     let remnantAsked = false
     // How the picture is put on the screen, as the scene was last told: Render Scale and Antialiasing
@@ -789,6 +792,7 @@ function ParticleCanvas () {
         const loaded = startSceneLoad(LOAD_NAMES.planet)
         readPlanetMap().then(map => { if (!disposed) scene.setPlanetMap(map) }, () => undefined).finally(loaded)
       }
+      earth.follow(state, now)
       // So is a twisted star's magnetosphere, whose loops are not drawn till it comes (magnetosphere_load.ts)
       if (showsTwistedStar(state) && !magnetosphereAsked) {
         magnetosphereAsked = true
@@ -2796,6 +2800,7 @@ function ParticleCanvas () {
 
     return () => {
       disposed = true
+      earth.dispose()
       if (sceneHooks.makeShapes === makeShapes) sceneHooks.makeShapes = null
       if (sceneHooks.measure === scene.measure) sceneHooks.measure = null
       if (sceneHooks.system === scene.system) sceneHooks.system = null

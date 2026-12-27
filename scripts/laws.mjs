@@ -83,7 +83,7 @@ import { KEPT, heldAt, keep, keptFile, keptRun, openWork, readsOf, recordReads, 
 
 // The subjects, a file of scripts/laws/ each by its name, in the order their laws are printed
 const SUBJECTS = ['stars', 'system', 'pair', 'pair_sight', 'ringing', 'merger', 'rays', 'kerr', 'light_front', 'measure', 'sheet_measure', 'sheet_matter', 'sheet_light', 'mirrors',
-  'bodies', 'heat', 'field', 'gates', 'birth', 'flight', 'blast', 'supernova', 'donor', 'sun', 'kerr_matter', 'light', 'ends', 'world', 'waves', 'flows', 'echo', 'echo_first', 'finish', 'sky', 'nebula', 'galaxy', 'star_cluster', 'fall', 'picture', 'air', 'sea', 'clouds', 'photo', 'film', 'film_edit', 'film_programs', 'setup', 'deck']
+  'bodies', 'heat', 'field', 'gates', 'birth', 'flight', 'blast', 'supernova', 'donor', 'sun', 'earth', 'kerr_matter', 'light', 'ends', 'world', 'waves', 'flows', 'echo', 'echo_first', 'finish', 'sky', 'nebula', 'galaxy', 'star_cluster', 'fall', 'picture', 'air', 'sea', 'clouds', 'photo', 'film', 'film_edit', 'film_programs', 'setup', 'deck']
 
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [
@@ -93,7 +93,7 @@ const MODULES = [
   'field_feedback', 'shape_spec', 'simulation_specs', 'beams', 'photon_program', 'kerr_orbit', 'composite_shader', 'newborn_fall', 'newborn_swirl',
   'step_laws', 'step_kerr', 'step_birth', 'step_sheet', 'pair_metric', 'orbit_age', 'merger_fits', 'merger_attach', 'merger_ring', 'merger_phases', 'tidal_debris', 'flows',
   'remnant_fit', 'remnant_table', 'last_stretch', 'blast_echo_moving', 'pair_clock', 'pair_sight', 'camera_pose', 'grade', 'film_look', 'composite_film', 'blast', 'cosmic_clock', 'light_time', 'step_retarded', 'step_seen', 'texture_units', 'film_script', 'film', 'film_play', 'film_body',
-  'supernova', 'supernova_glsl', 'state_copy', 'supernova_threads', 'supernova_knots', 'blast_dust', 'donor', 'donor_glsl', 'sun', 'sun_glsl', 'sun_corona',
+  'supernova', 'supernova_glsl', 'state_copy', 'supernova_threads', 'supernova_knots', 'blast_dust', 'donor', 'donor_glsl', 'sun', 'sun_glsl', 'sun_corona', 'earth', 'globe_view',
   'line_shaders', 'step_chance', 'step_gates', 'step_system_rows', 'step_shape', 'shape_census', 'shape_spread', 'preset_scenes', 'nebula', 'galaxy', 'galaxy_shaders', 'star_cluster', 'star_cluster_shaders', 'composite_sky', 'falling_camera', 'falling_spin', 'fall_light', 'gas_light', 'descent_camera', 'descent_look', 'scroll_motion', 'camera_hand', 'picture_numbers', 'air_light', 'globe_sea', 'globe_clouds_light', 'globe_clouds_shade', 'globe_photo', 'film_track', 'film_timeline', 'film_steps', 'film_written', 'film_recent', 'word_match', 'film_programs', 'scene_programs', 'particle_renderer', 'steady_trails', 'simulation_presets', 'preset_names', 'setup_file', 'deck_merge', 'key_ways', 'changed_rows'
 ]
 // The page's store, whose state is the settings a scene is handed at their defaults (stand_in.mjs)
