@@ -69,8 +69,8 @@ export function translate (gates) {
   }
 
   // and the flows' own, which the renderer starts on its first flow (startFlowProgram and its kin); a tree from before them
-  // starts the flows' among its own
-  const built = { ...startRendererPrograms(gl, gates), ...(scene.startFlowProgram ? { flow: scene.startFlowProgram(gl) } : {}), ...(scene.startFlowMapProgram ? { flowMap: scene.startFlowMapProgram(gl) } : {}), ...(scene.startFlowCutProgram ? { flowCut: scene.startFlowCutProgram(gl) } : {}) }
+  // starts the flows' among its own. The trails' drawn anew (steady_trails.ts) are in no film's list, so they stand here too
+  const built = { ...startRendererPrograms(gl, gates), ...(scene.startFlowProgram ? { flow: scene.startFlowProgram(gl) } : {}), ...(scene.startFlowMapProgram ? { flowMap: scene.startFlowMapProgram(gl) } : {}), ...(scene.startFlowCutProgram ? { flowCut: scene.startFlowCutProgram(gl) } : {}), ...(scene.startSteadyPrograms ? { steady: scene.startSteadyPrograms(gl) } : {}) }
   const name = (programs, prefix) => {
     for (const [key, build] of Object.entries(programs)) {
       if (build === null) continue

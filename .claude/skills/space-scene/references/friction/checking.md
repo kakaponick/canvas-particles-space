@@ -8,6 +8,13 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   Direct3D alone (the operator found it: the Open Cluster preset's sky at Zoom 11.8, stars in stripes).
 - Where: `WAYS` in `mcp/space_mcp.mjs` (the habit beside it), `cubeHome` in `src/lib/composite_sky.ts`.
 
+### A switch of the page's own drawn under a moving camera (2026-12-27)
+- Missing: `space.mjs still --device '<json>' --moving '<json>'`: a still of the page with its device's settings
+  (`DEVICE_SETTING_KEYS`, which no film takes) while a camera key moves by a step a frame, beside the same pose stood
+  still in, and the mean gap between the two.
+- Where: `.claude/skills/space-scene/scripts/space.mjs`, `src/store/settings_persistence.ts`; the habit: a page of your own
+  that hands `createScene` its `SceneInput` (`docs/scene/light.md`, "A trail without the camera's motion is drawn anew").
+
 ### A body looked at over its whole turn (2026-12-26)
 - Missing: `space.mjs turn <film> <key> <from> <to>`: a still a step on one sheet, for two builds side by side, from each
   distance the shader takes another way at and from within the body, and the picture's change from frame to frame over

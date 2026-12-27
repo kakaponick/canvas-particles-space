@@ -22,7 +22,7 @@
 //    camera's rays for each point of the lattice.
 
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
-import { getUniform, put2, put3, put4, rowUniforms, setUniform2f } from './gl_uniforms'
+import { getUniform, put3, put4, rowUniforms, setUniform2f } from './gl_uniforms'
 import { SYSTEM_IMAGES, SYSTEM_NEAR, type SystemFrame } from './system_light'
 import { SYSTEM_BODY_ROWS, systemBodyFragmentShaderSource, systemBodyVertexShaderSource, systemWipeFragmentShaderSource } from './system_shaders'
 import { ORDER_ROWS, QUAD_VERTEX_COUNT, fadeVertexShaderSource, particleFragmentShaderSource, particleOrderedVertexShaderSource } from './stroke_shaders'
@@ -374,8 +374,8 @@ export function sendStrokeOrder (gl: WebGL2RenderingContext, u: StrokeOrder, pos
   put4(gl, u.orderSecond,
     'place.x', second ? (step.companionX - step.vanishX) * step.companionFront / step.focal * unit : 0, 'place.y', second ? (step.companionY - step.vanishY) * step.companionFront / step.focal * unit : 0,
     'place.z', second ? step.companionFront * unit : 0, 'size', second ? step.companionRadius * unit / SHADOW_RADII : 0)
-  put4(gl, u.orderPivot, 'depth', step.holeDepth, 'near', SYSTEM_NEAR * step.holeDepth, 'flight', step.speed, 'light', step.light * unit)
-  put2(gl, u.orderSide, 'before', step.frontAway > 0 ? 0 : 1, 'pull', step.gravityStrength)
+  put4(gl, u.orderPivot, 'depth', step.holeDepth, 'near', SYSTEM_NEAR * step.holeDepth, 'flight', step.gravityInertia > 0 ? 0 : step.speed, 'light', step.light * unit)
+  put3(gl, u.orderSide, 'before', step.frontAway > 0 ? 0 : 1, 'pull', step.gravityStrength, 'growth', step.expansion)
 }
 type StrokeOrder = ReturnType<typeof strokeOrderUniforms>
 export const strokeOrderUniforms = (gl: WebGL2RenderingContext, program: WebGLProgram) => rowUniforms(gl, program, ORDER_ROWS)

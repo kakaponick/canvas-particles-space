@@ -24,6 +24,7 @@ interface StoredSettings {
   fpsCounter?: unknown
   renderScale?: unknown
   antialiasing?: unknown
+  cameraTrails?: unknown
   activePresetId?: unknown
 }
 
@@ -35,7 +36,8 @@ const {
   frameRateCap: defaultFrameRateCap,
   fpsCounter: defaultFpsCounter,
   renderScale: defaultRenderScale,
-  antialiasing: defaultAntialiasing
+  antialiasing: defaultAntialiasing,
+  cameraTrails: defaultCameraTrails
 } = useParticleStore.getState()
 
 function readStoredSettings (): StoredSettings | null {
@@ -51,13 +53,14 @@ function restoreSettings () {
   const stored = readStoredSettings()
   if (!stored) return
 
-  const { frameRateCap, fpsCounter, renderScale, antialiasing, activePresetId } = stored
+  const { frameRateCap, fpsCounter, renderScale, antialiasing, cameraTrails, activePresetId } = stored
   useParticleStore.setState({
     ...readSimulationSettings(isRecord(stored.settings) ? stored.settings : {}, DEFAULT_PRESET.settings, stored.units !== 'c'),
     frameRateCap: typeof frameRateCap === 'number' && Number.isFinite(frameRateCap) && frameRateCap >= 0 ? frameRateCap : defaultFrameRateCap,
     fpsCounter: typeof fpsCounter === 'boolean' ? fpsCounter : defaultFpsCounter,
     renderScale: typeof renderScale === 'number' && renderScale >= RENDER_SCALE_LEAST && renderScale <= RENDER_SCALE_MOST ? renderScale : defaultRenderScale,
-    antialiasing: typeof antialiasing === 'boolean' ? antialiasing : defaultAntialiasing
+    antialiasing: typeof antialiasing === 'boolean' ? antialiasing : defaultAntialiasing,
+    cameraTrails: typeof cameraTrails === 'boolean' ? cameraTrails : defaultCameraTrails
   })
   if (typeof activePresetId === 'string' &&
     (isBuiltInPreset(activePresetId) || usePresetStore.getState().presets.some(preset => preset.id === activePresetId))) {
@@ -79,6 +82,7 @@ function saveSettings () {
   if (state.fpsCounter !== defaultFpsCounter) stored.fpsCounter = state.fpsCounter
   if (state.renderScale !== defaultRenderScale) stored.renderScale = state.renderScale
   if (state.antialiasing !== defaultAntialiasing) stored.antialiasing = state.antialiasing
+  if (state.cameraTrails !== defaultCameraTrails) stored.cameraTrails = state.cameraTrails
   if (activeId !== DEFAULT_PRESET_ID) stored.activePresetId = activeId
 
   try {

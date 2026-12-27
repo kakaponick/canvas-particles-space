@@ -60,6 +60,7 @@ import type { DonorLaid } from './donor'
 import type { SunFrame } from './sun'
 import { createSunHand } from './sun_pass'
 import type { SystemFrame } from './system_light'
+import { createSteadyTrails } from './steady_trails'
 import { createSystemHand, sendStrokeOrder, strokeOrderUniforms, systemNear, type SystemView } from './system_pass'
 import { createNebulaCube, createNebulaMaps, startNebulaPrograms, type NebulaMaps, type NebulaPrograms } from './nebula_map'
 import { cameraPose, holeFrame, POSE_SLOTS, seenAtHole, seenSpin } from './camera_pose'
@@ -101,6 +102,9 @@ const INSTANCED_ATTRIBUTES = [ATTRIBUTE_LOCATIONS.segment, ATTRIBUTE_LOCATIONS.s
 const ORDERED_ATTRIBUTES = [ATTRIBUTE_LOCATIONS.fieldPlace, ATTRIBUTE_LOCATIONS.fieldDrift, ATTRIBUTE_LOCATIONS.fieldLightLeft]
 // An orbit's trace reads those and the light each of its ends left with (pointTraces)
 const TRACE_ATTRIBUTES = [...INSTANCED_ATTRIBUTES, ATTRIBUTE_LOCATIONS.secondLight]
+
+// The trails' drawn anew, handed on for scripts/lab/hlsl.js, which reads a tree's programs from here alone
+export { startSteadyPrograms } from './steady_trails'
 
 // The most times the bloom halves the frame. Each level holds a quarter of the pixels of the one above it,
 // so the levels past the second cost the frame almost nothing; eight is where the smallest is a few pixels
@@ -730,6 +734,8 @@ export interface FrameInput extends FieldInput, Record<FrameCopy, number> {
   present: boolean
   // The trails: the e-folds of their light they lose over a 60 Hz frame (trailRate)
   fadeRate: number
+  // Whether the camera's own motion is kept out of them (Camera Trails off; steady_trails.ts)
+  steadyTrails: boolean
   // Stars in orbit: `orbitRow` holds the stretch each of the `orbitCount` stars is flying, in the scene's
   // three coordinates, in Schwarzschild radii from the black hole. The renderer keeps the stretches and
   // draws the traces from them
@@ -2247,6 +2253,8 @@ export function createParticleRenderer (
     trails: sceneTexture, frontTrails: frontScene.texture, fresh: freshTexture, freshFront: freshFrontTexture, lines: lines.texture, frontLines: frontLines.texture
   })
   let orderedUniforms: (typeof particleUniforms & ReturnType<typeof strokeOrderUniforms>) | null = null
+  // The trails drawn anew while the camera moves (steady_trails.ts), made while Camera Trails is off
+  const steady = createSteadyTrails(gl, parallelCompile)
   let systemLaid = false
   const systemView: SystemView = { width: 1, height: 1, ratio: 1, zoom: 1, zoomX: 0, zoomY: 0 }
   function drawSystem (frame: FrameInput, stepped: boolean) {
@@ -2382,6 +2390,7 @@ export function createParticleRenderer (
     // Black owes no fade
     frontScene.own.lit = false
     own.trailOwed = 0
+    steady.forget()
   }
 
   // A scene that starts over: the trails and the orbits' traces both go
@@ -2410,6 +2419,41 @@ export function createParticleRenderer (
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
+  // What the programs that stamp the particles' light are sent of a frame alike: the light a particle lays, `energy`, its
+  // colour's turn, the zoom
+  function sendStrokes (u: Omit<typeof particleUniforms, 'resolution' | 'pixelRatio'>, frame: FrameInput, energy: number) {
+    setUniform1f(gl, u.energy, energy)
+    setUniform1f(gl, u.doppler, frame.doppler)
+    setUniform3f(gl, u.tintAhead, frame.tintAhead.r, frame.tintAhead.g, frame.tintAhead.b)
+    setUniform3f(gl, u.tintEdge, frame.tintEdge.r, frame.tintEdge.g, frame.tintEdge.b)
+    setUniform3f(gl, u.tintBehind, frame.tintBehind.r, frame.tintBehind.g, frame.tintBehind.b)
+    put2(gl, u.tint, 'gradient', frame.flightTintGradient, 'limit', frame.flightTintLimit)
+    setUniform3f(gl, u.shiftToward, frame.shiftToward.r, frame.shiftToward.g, frame.shiftToward.b)
+    setUniform3f(gl, u.shiftAway, frame.shiftAway.r, frame.shiftAway.g, frame.shiftAway.b)
+    setUniform2f(gl, u.center, frame.vanishX, frame.vanishY)
+    put4(gl, u.flight, 'to.x', frame.flightX, 'to.y', frame.flightY, 'to.z', frame.flightZ, 'focal', frame.flightFocal)
+    put4(gl, u.zoom, 'centre.x', own.layerZoomX * ratio, 'centre.y', own.layerZoomY * ratio, 'zoom', own.layerZoom, '', 0)
+    put4(gl, u.zoomFrom, 'centre.x', own.fromZoomX * ratio, 'centre.y', own.fromZoomY * ratio, 'zoom', own.fromZoom, '', 0)
+    setUniform1f(gl, u.second, 0)
+    setUniform1f(gl, u.heatScale, frame.heatScale)
+  }
+
+  // Draws the particles' trails anew into the layers a frame's strokes go to, as the camera sees them now, `energy` the
+  // light a particle lays on each device pixel of its disc over a 60 Hz frame
+  function drawSteady (frame: FrameInput, energy: number) {
+    const pass = steady.stretch
+    if (!pass) return
+    gl.useProgram(pass.stretch)
+    setUniform2f(gl, pass.uniforms.resolution, width, height)
+    setUniform1f(gl, pass.uniforms.pixelRatio, ratio)
+    sendStrokes(pass.uniforms, frame, energy)
+    if (system.shown) gl.enable(gl.DEPTH_TEST)
+    gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE)
+    steady.draw(frame.step, sidePose, frame.fadeRate, frame.shape.face, system.shown)
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    if (system.shown) gl.disable(gl.DEPTH_TEST)
+  }
+
   // Stamps the field's strokes into the bound target, each adding the light its particle gave off over the
   // frame, `energy` on each device pixel of its disc for light 1 (particleFragmentShaderSource). Into the two
   // layers bound side by side, each stroke goes on its side of the black holes: the step writes the light of
@@ -2428,20 +2472,7 @@ export function createParticleRenderer (
       setUniform1f(gl, orderedUniforms.pixelRatio, ratio)
       sendStrokeOrder(gl, orderedUniforms, sidePose, frame.step)
     }
-    setUniform1f(gl, particleUniforms.energy, energy)
-    setUniform1f(gl, particleUniforms.doppler, frame.doppler)
-    setUniform3f(gl, particleUniforms.tintAhead, frame.tintAhead.r, frame.tintAhead.g, frame.tintAhead.b)
-    setUniform3f(gl, particleUniforms.tintEdge, frame.tintEdge.r, frame.tintEdge.g, frame.tintEdge.b)
-    setUniform3f(gl, particleUniforms.tintBehind, frame.tintBehind.r, frame.tintBehind.g, frame.tintBehind.b)
-    put2(gl, particleUniforms.tint, 'gradient', frame.flightTintGradient, 'limit', frame.flightTintLimit)
-    setUniform3f(gl, particleUniforms.shiftToward, frame.shiftToward.r, frame.shiftToward.g, frame.shiftToward.b)
-    setUniform3f(gl, particleUniforms.shiftAway, frame.shiftAway.r, frame.shiftAway.g, frame.shiftAway.b)
-    setUniform2f(gl, particleUniforms.center, frame.vanishX, frame.vanishY)
-    put4(gl, particleUniforms.flight, 'to.x', frame.flightX, 'to.y', frame.flightY, 'to.z', frame.flightZ, 'focal', frame.flightFocal)
-    put4(gl, particleUniforms.zoom, 'centre.x', own.layerZoomX * ratio, 'centre.y', own.layerZoomY * ratio, 'zoom', own.layerZoom, '', 0)
-    put4(gl, particleUniforms.zoomFrom, 'centre.x', own.fromZoomX * ratio, 'centre.y', own.fromZoomY * ratio, 'zoom', own.fromZoom, '', 0)
-    setUniform1f(gl, particleUniforms.second, 0)
-    setUniform1f(gl, particleUniforms.heatScale, frame.heatScale)
+    sendStrokes(particleUniforms, frame, energy)
     field.bindStrokes()
     if (ordered) {
       gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.fieldPlace, 4, gl.FLOAT, false, FIELD_STRIDE, FIELD_PLACE_FLOAT * 4)
@@ -4397,10 +4428,16 @@ export function createParticleRenderer (
       const kept = Math.exp(-rate * lasted)
       // This frame's fade joins what the trails owe, and once that passes a halving they take all of it
       const due = own.trailOwed + rate * lasted
-      const fades = due > OWED_MOST
+      // With Camera Trails off a frame the camera moved in drops what the trails hold, laid where it saw it before, and
+      // lays them whole as it sees them now (steady_trails.ts)
+      if (!steady.ready(frame.steadyTrails, whole > 0)) leftOut++
+      if (steady.stretch) layHoleSpins(frame.step)
+      const anew = steady.step(field.count(), lasted, rate, frame.step, sidePose, systemView, field.bindStrokes)
+      const fades = anew || due > OWED_MOST
       own.trailOwed = fades ? 0 : due
-      // The light the frame's strokes lay, carried at the share the trails now hold their light at
-      const energy = frame.lightEnergy * (rate > 0 ? (1 - kept) / rate : lasted) * trailCarried(own.trailOwed)
+      // The light the frame's strokes lay, carried at the share the trails now hold their light at: a trail drawn anew
+      // takes its fade along its way
+      const energy = frame.lightEnergy * (anew ? 1 : rate > 0 ? (1 - kept) / rate : lasted) * trailCarried(own.trailOwed)
       // While something can stand in front of the holes the strokes in front go into a layer of their own
       // for the frame and so into their own scene texture, faded and added with the scene's in one draw. It
       // fades toward black, the light it holds being added over the rest. A front that begins starts black; one
@@ -4422,11 +4459,12 @@ export function createParticleRenderer (
       gl.bindFramebuffer(gl.FRAMEBUFFER, system.shown ? system.strokes : frontScene.own.lit ? freshBoth : freshFramebuffer)
       gl.clearColor(0, 0, 0, 0)
       gl.clear(gl.COLOR_BUFFER_BIT)
-      drawParticles(frame, energy)
+      if (anew) drawSteady(frame, energy)
+      else drawParticles(frame, energy)
       if (system.shown) system.wipeTrails()
       gl.bindFramebuffer(gl.FRAMEBUFFER, frontScene.own.lit ? sceneBoth : sceneFramebuffer)
       gl.useProgram(fadeProgram)
-      put2(gl, fadeUniforms.fade, 'share', fades ? 1 - Math.exp(-due) : 0, 'step', fades ? FADE_FLOOR : 0)
+      put2(gl, fadeUniforms.fade, 'share', anew ? 1 : fades ? 1 - Math.exp(-due) : 0, 'step', fades && !anew ? FADE_FLOOR : 0)
       gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
@@ -4827,6 +4865,7 @@ export function createParticleRenderer (
     if (copy.front) copyPixels(gl, copy.front.framebuffer, frontScene.framebuffer, width, height)
     if (copy.lines) copyPixels(gl, copy.lines.framebuffer, lines.framebuffer, width, height)
     if (copy.frontLines) copyPixels(gl, copy.frontLines.framebuffer, frontLines.framebuffer, width, height)
+    steady.forget()
     if (copy.discKept && copy.disc) {
       copyPixels(gl, copy.disc.framebuffer, discFramebuffer, DISC_CROSSINGS * DISC_MAP_SIZE, DISC_MAP_SIZE)
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.discMap)
@@ -5043,6 +5082,7 @@ export function createParticleRenderer (
     supernovaPass?.dispose()
     sun.dispose()
     system.dispose()
+    steady.dispose()
     for (const build of Object.values(supernovaBuilds ?? {})) dropProgram(gl, build)
     donorPass?.dispose()
     for (const build of Object.values(donorBuilds ?? {})) dropProgram(gl, build)

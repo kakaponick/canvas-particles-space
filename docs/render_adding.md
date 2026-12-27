@@ -84,6 +84,9 @@ every texture is on at every draw.
   `partStart`, its setting in `OPENERS` (numbers that only together tell it, as a blast's age, are sampled a
   frame: `BLAST_KEYS`) and its line in `addPrograms`. A film of
   `scripts/laws/film_programs.mjs` that turns it on half way holds that the list has it.
+- **A program only the page starts**, behind a switch no film takes (`startSteadyPrograms`), is in no film's list, so the
+  labs are told of it by hand: its start is called in `scripts/lab/shaders.js` and, handed on by
+  `particle_renderer.ts`, in `scripts/lab/hlsl.js`.
 - **A shader several draws share charges every one of them for what it carries**: a varying costs from the corner on
   whether a pixel reads it or not, flat or smooth, and a solve one pass runs holds back every other vertex of its
   program. So what joins a shared shader is timed in a draw that does not use it (the lattice, the traced disc's map,

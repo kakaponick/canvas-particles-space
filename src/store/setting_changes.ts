@@ -21,7 +21,8 @@ export type RowKind = 'slider' | 'color' | 'shape' | 'system' | 'text' | 'switch
 // The settings kept per device have their defaults in the store alone; read before anything can change them
 const device = useParticleStore.getState()
 const DEFAULTS = {
-  ...DEFAULT_PRESET.settings, frameRateCap: device.frameRateCap, fpsCounter: device.fpsCounter, renderScale: device.renderScale, antialiasing: device.antialiasing
+  ...DEFAULT_PRESET.settings, frameRateCap: device.frameRateCap, fpsCounter: device.fpsCounter, renderScale: device.renderScale, antialiasing: device.antialiasing,
+  cameraTrails: device.cameraTrails
 } as unknown as Readonly<Record<string, unknown>>
 
 // The background is three channels of the store and one row of the panel

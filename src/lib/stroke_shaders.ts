@@ -39,10 +39,12 @@ export const ORDER_ROWS = {
   // The holes in the camera's frame and their Schwarzschild radii (0: none), in the scene's units
   orderHole: ['place.x', 'place.y', 'place.z', 'size'],
   orderSecond: ['place.x', 'place.y', 'place.z', 'size'],
-  // The depth of the point the pose turns about; the nearest the camera sees; the flight's speed and light's, a 60 Hz frame
+  // The depth of the point the pose turns about; the nearest the camera sees; the flight's speed where matter keeps none of
+  // its own (Inertia 0; else 0) and light's, a 60 Hz frame
   orderPivot: ['depth', 'near', 'flight', 'light'],
-  // 1 while every stroke is laid in front of the holes, there being none; the pull's strength (Gravity)
-  orderSide: ['before', 'pull']
+  // 1 while every stroke is laid in front of the holes, there being none; the pull's strength (Gravity); how fast space
+  // grows, shares a 60 Hz frame (Expansion)
+  orderSide: ['before', 'pull', 'growth']
 } as const satisfies UniformRows
 
 // The packed uniforms of a stroke drawn on the sheet over the finished frame, which the photons'
@@ -150,6 +152,54 @@ export const brightestFragmentShaderSource = `#version 300 es
   }
 `
 
+// Where a particle stood when the light of an image left it, on the circle its hole's pull there turns it on, by the numbers
+// of ORDER_ROWS: the strokes' under a star system's bodies, and the trails' drawn anew (steady_shaders.ts)
+export const STOOD_GLSL = `  // Where it stood "ago" frames back, "from" a hole of the Schwarzschild radius "size" (0: none) and moving at "speed"
+  vec3 stoodAt (vec3 from, vec3 speed, float size, float ago) {
+    float away = max(length(from), 0.000001);
+    speed *= sqrt(max(1.0 - size / away, 0.02) / (1.0 + dot(speed, speed) / (u_orderPivot_light * u_orderPivot_light)));
+    float turn = u_orderPivot_light * sqrt(0.5 * u_orderSide_pull * size / away) / away;
+    float swept = turn * ago;
+    return from * cos(swept) - speed * (abs(swept) > 0.0001 ? sin(swept) / turn : ago);
+  }
+
+  // How many frames ago the light of an image left it, by the record's "left": 0 where none was solved, or while the
+  // particle is young and its age stands there (b below 0). With no hole a ray has no b, and its light's time is solved all the same
+  float leftAgo (vec2 left) {
+    return left.y < 0.0 ? 0.0 : left.x;
+  }
+
+  // The speed in the scene of a particle of the record's "place" and "drift", as the step reads it: the speed it keeps,
+  // which the flight is in, and at Inertia 0, where the flight's matter keeps none, the flight alone (u_orderPivot_flight, 0 above)
+  vec3 recordSpeed (vec4 place, vec3 drift) {
+    return u_orderPivot_flight != 0.0 && place.w > 0.0 ? vec3(0.0, 0.0, -u_orderPivot_flight * place.w) : drift;
+  }
+
+  // What a growing space carries it by beside that, scene units a 60 Hz frame: none in a hole's static frame, where the
+  // record's "alpha" is below 0 (alphaOf in step_expansion.ts)
+  vec3 recordCarry (vec4 place, float alpha) {
+    return alpha < 0.0 ? vec3(0.0) : u_orderSide_growth * vec3(place.xy, place.z - u_orderPivot_depth);
+  }
+`
+
+// The tint a fast flight gives a stroke that ends at `at` on the picture (CSS pixels), over "tinted" and "kelvin", which
+// the text it stands in declares; read from PARTICLE_ROWS and the uniforms beside them
+export const flightTint = (at: string) => `    // Relativistic aberration, stylised: light ahead shifts blue, light off the line of flight shifts red.
+    // Measured by the angle from the line of flight, as the tangent of it in half screen diagonals at the
+    // focal length; straight on that is the distance from the vanishing point
+    if (u_doppler > 0.0 && kelvin <= 0.0) {
+      vec3 toward = vec3((${at} - u_center) / u_flight_focal, 1.0);
+      float ahead = dot(toward, u_flight_to);
+      float aside = sqrt(max(dot(toward, toward) - ahead * ahead, 0.0));
+      float radial = (ahead > 0.0001 ? aside / ahead : 1000.0) * u_flight_focal * 2.0 * u_pixelRatio / max(length(u_resolution), 1.0);
+      float shift = u_doppler * (1.0 - u_tint_gradient * radial);
+      // Past a quarter turn off the line of flight (a camera that looks back) the edge colour turns to
+      // the colour behind, by the cosine of the angle beyond it
+      vec3 edge = ahead < 0.0 ? mix(u_tintEdge, u_tintBehind, min(-ahead * inversesqrt(dot(toward, toward)), 1.0)) : u_tintEdge;
+      tinted = shiftTint(tinted, sign(shift) * min(abs(shift), u_tint_limit), u_tintAhead, edge);
+    }
+`
+
 // "ordered": the strokes laid while a star system's bodies are drawn (system_pass.ts), each at its particle's place among
 // them on the camera's ray (ORDER_GLSL), so the bodies' depth leaves out what stands behind one; what lives on the sheet, a
 // diagram laid over the picture, before them all. That place is where the light of the image left it, as the step solved it
@@ -167,15 +217,7 @@ ${ordered ? `  attribute vec4 a_place;     // where it stands in the scene, and 
   attribute vec4 a_lightLeft; // how many frames ago the light of each image left it, and its ray's b (0: not solved)
 ${declareRows(ORDER_ROWS)}
 ${ORDER_GLSL}
-  // Where it stood "ago" frames back, "from" a hole of the Schwarzschild radius "size" (0: none) and moving at "speed"
-  vec3 stoodAt (vec3 from, vec3 speed, float size, float ago) {
-    float away = max(length(from), 0.000001);
-    speed *= sqrt(max(1.0 - size / away, 0.02) / (1.0 + dot(speed, speed) / (u_orderPivot_light * u_orderPivot_light)));
-    float turn = u_orderPivot_light * sqrt(0.5 * u_orderSide_pull * size / away) / away;
-    float swept = turn * ago;
-    return from * cos(swept) - speed * (abs(swept) > 0.0001 ? sin(swept) / turn : ago);
-  }
-` : ''}
+${STOOD_GLSL}` : ''}
   uniform vec2 u_resolution;  // drawing buffer size in device pixels
   uniform float u_pixelRatio;
   uniform vec2 u_center;      // vanishing point in CSS pixels
@@ -252,21 +294,7 @@ ${ordered ? '    v_front = max(v_front, u_orderSide_before);\n' : ''}    v_cut =
     // The second image's light left the particle along a ray of its own, shifted by its own motion there
     float kelvin = u_second > 0.0 && a_heat > 0.0 ? a_secondLight.y : a_heat;
     vec3 tinted = shiftTint(a_color.rgb, u_second > 0.0 && a_heat <= 0.0 ? a_secondLight.y : a_style.w, u_shiftToward, u_shiftAway);
-    // Relativistic aberration, stylised: light ahead shifts blue, light off the line of flight shifts red.
-    // Measured by the angle from the line of flight, as the tangent of it in half screen diagonals at the
-    // focal length; straight on that is the distance from the vanishing point
-    if (u_doppler > 0.0 && kelvin <= 0.0) {
-      vec3 toward = vec3((a_segment.zw - u_center) / u_flight_focal, 1.0);
-      float ahead = dot(toward, u_flight_to);
-      float aside = sqrt(max(dot(toward, toward) - ahead * ahead, 0.0));
-      float radial = (ahead > 0.0001 ? aside / ahead : 1000.0) * u_flight_focal * 2.0 * u_pixelRatio / max(length(u_resolution), 1.0);
-      float shift = u_doppler * (1.0 - u_tint_gradient * radial);
-      // Past a quarter turn off the line of flight (a camera that looks back) the edge colour turns to
-      // the colour behind, by the cosine of the angle beyond it
-      vec3 edge = ahead < 0.0 ? mix(u_tintEdge, u_tintBehind, min(-ahead * inversesqrt(dot(toward, toward)), 1.0)) : u_tintEdge;
-      tinted = shiftTint(tinted, sign(shift) * min(abs(shift), u_tint_limit), u_tintAhead, edge);
-    }
-
+${flightTint('a_segment.zw')}
     // A stroke that crosses the boundary of the holes passes to the other layer where it does
     if (a_style.z > 0.0 && u_second <= 0.0) v_cut = vec2(along - a_style.z * len, 1.0);
     v_ends = vec2(along, len - along);
@@ -282,13 +310,16 @@ ${ordered ? '    v_front = max(v_front, u_orderSide_before);\n' : ''}    v_cut =
 
 ${ordered ? `    vec3 from = vec3(a_place.xy, a_place.z - u_orderPivot_depth);
     vec3 seen = vec3(dot(u_orderRight_turn, from) + u_orderRight_move, dot(u_orderDown_turn, from) + u_orderDown_move, dot(u_orderAhead_turn, from) + u_orderAhead_move);
-    vec3 speed = a_drift.xyz - vec3(0.0, 0.0, u_orderPivot_flight * max(a_place.w, 0.0));
+    vec3 speed = recordSpeed(a_place, a_drift.xyz);
     speed = vec3(dot(u_orderRight_turn, speed), dot(u_orderDown_turn, speed), dot(u_orderAhead_turn, speed));
+    vec3 grown = recordCarry(a_place, a_drift.w);
+    grown = vec3(dot(u_orderRight_turn, grown), dot(u_orderDown_turn, grown), dot(u_orderAhead_turn, grown));
     // The hole it stands nearer in that hole's own radii, whose image it is (imagedBy)
     vec4 hole = vec4(u_orderHole_place, u_orderHole_size);
     if (u_orderSecond_size > 0.0 && (hole.w <= 0.0 || distance(seen, u_orderSecond_place) * hole.w < distance(seen, hole.xyz) * u_orderSecond_size)) hole = vec4(u_orderSecond_place, u_orderSecond_size);
     vec2 left = u_second > 0.0 ? a_lightLeft.zw : a_lightLeft.xy;
-    vec3 stood = stoodAt(seen - hole.xyz, speed, hole.w, left.y != 0.0 ? left.x : 0.0);
+    float ago = leftAgo(left);
+    vec3 stood = stoodAt(seen - hole.xyz, speed, hole.w, ago) - grown * ago;
     float order = a_place.w == ${SHEET_SHARE.toFixed(1)} ? -1.0 : (u_second > 0.0 ? roundOrder(stood, hole.xyz) : rayOrder(stood.z + hole.z, u_orderPivot_near));
 ` : ''}    // Rows stay top-down in the scene texture, which is the layout the composite pass samples
     gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, ${ordered ? 'order' : '0.0'}, 1.0);
@@ -296,6 +327,22 @@ ${ordered ? `    vec3 from = vec3(a_place.xy, a_place.z - u_orderPivot_depth);
 `
 export const particleVertexShaderSource = particleVertex(false)
 export const particleOrderedVertexShaderSource = particleVertex(true)
+
+// What the trails would have kept by now of the light a stretch of a trail lays on a pixel (steadyFragmentShaderSource)
+const STEADY_LIGHT_GLSL = `  // The share of its light a stretch has kept on a pixel "across" from its line and "from" along it past its older
+  // end, "len" long, of a disc of radius r: the mean of e^(-rate age) over the part of its way the disc covered the
+  // pixel for. "ages": of its older end, of its newer, the rate. A stretch no longer than its disc is wide covers
+  // the pixel all its way, a long one while the chord passes it
+  float steadyKept (float across, float from, float len, float r, vec3 ages) {
+    float reach = sqrt(max(r * r - across * across, 0.0)) + 0.5;
+    vec2 way = len > 0.01 ? clamp(vec2(from - reach, from + reach) / len, 0.0, 1.0) : vec2(0.0, 1.0);
+    vec2 owed = ages.z * mix(ages.xx, ages.yy, way);
+    float spanned = 0.5 * (owed.x - owed.y);
+    float middle = exp(-0.5 * (owed.x + owed.y));
+    return spanned > 0.001 ? middle * sinh(spanned) / spanned : middle;
+  }
+
+`
 
 // A particle's stroke: the light it gave off over the frame, laid where its disc stood for as long as it
 // stood there, added to what the trails hold. A disc of radius r, whose centre went "len" along the stroke
@@ -305,7 +352,9 @@ export const particleOrderedVertexShaderSource = particleVertex(true)
 // chord's share is taken over the pixel's width (swept). So a stroke lays exactly the light of its disc
 // over the frame, two strokes of half a frame lay what one of the whole frame lays, a particle that stands
 // still lays its light on its disc, and the frame rate changes nothing. Blended by adding, into half floats
-export const particleFragmentShaderSource = `#version 300 es
+// "steady": a stretch of a trail drawn anew (steady_shaders.ts), many frames long: its light fades along it by the trails'
+// own rate, from its older end to its newer
+const particleFragment = (steady: boolean) => `#version 300 es
   precision highp float;
 
   in vec2 v_ends;
@@ -314,7 +363,8 @@ export const particleFragmentShaderSource = `#version 300 es
   in vec4 v_color;
   in float v_front;
   in vec2 v_cut;
-  // What lies behind the black holes, which the lens reads, and what stands in front of them: one
+${steady ? `  in vec3 v_ages;             // how many 60 Hz frames ago its light was laid at its older end and its newer, and the e-folds a frame it has faded by since
+` : ''}  // What lies behind the black holes, which the lens reads, and what stands in front of them: one
   // draw writes each stroke into the two targets at its shares, a whole stroke into one and nothing into
   // the other, which the blend that adds leaves as it was
   layout(location = 0) out vec4 behind;
@@ -395,14 +445,16 @@ export const particleFragmentShaderSource = `#version 300 es
       : (swept(from + c, len) - swept(from - c, len)) / len;
   }
 
-  void main () {
+${steady ? STEADY_LIGHT_GLSL : ''}  void main () {
     vec4 light = vec4(v_color.rgb * strokeLight(v_across, v_ends.x, v_ends.x + v_ends.y, v_halfWidth), 0.0);
-    // A particle's stroke that crosses the boundary turns to the other side a pixel past the crossing
+${steady ? '    light.rgb *= steadyKept(v_across, v_ends.x, v_ends.x + v_ends.y, v_halfWidth, v_ages);\n' : ''}    // A particle's stroke that crosses the boundary turns to the other side a pixel past the crossing
     float front = v_cut.y > 0.5 ? abs(v_front - clamp(v_cut.x + 0.5, 0.0, 1.0)) : v_front;
     behind = light * (1.0 - front);
     before = light * front;
   }
 `
+export const particleFragmentShaderSource = particleFragment(false)
+export const steadyFragmentShaderSource = particleFragment(true)
 
 const LINE_ROUND_INS = `  // A sector of a piece's image round a hole's ring, read by roundCover; 0 in v_roundFirst.z for a capsule. v_ends is
   // then the pixel's place from the hole's centre and v_halfWidth the line's own. A capsule laid on the sheet behind a

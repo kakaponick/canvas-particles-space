@@ -73,6 +73,17 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --rate 60 --read
   field**); the second draw read from a buffer of the images alone, 16 bytes a particle and its colour, cost what
   it did.
 
+**Camera Trails off** (`steady_trails.ts`). RTX A4000 by Vulkan, a pod, 1280×720, 27.12.2026, the whole frame by the page's clock over five runs of 90 frames (40 at 200 000), the camera turning a quarter of a degree a frame:
+
+| ms a frame | the setting on | off, the camera moving | off, the camera at rest (Hand Float) |
+|---|---|---|---|
+| The defaults, 24 000 particles | 0.66 to 0.70 | 2.08 to 2.19 | 0.81 to 0.90 |
+| 200 000 | 2.70 to 2.87 | 10.9 to 12.5 | |
+
+- It is the vertices' and the draws' work, not the pixels': at 320×180 the same scenes take the same time. A frame that moves finds twelve kept places and draws twelve stretches of two images, each of the whole field.
+- A place is found once a frame, by a pass of points, for the four corners of the two stretches it ends: found at every corner, 200 000 particles took 15.2 to 17.4 ms.
+- At rest a frame keeps the particles' places and no more, one pass of points.
+
 ## The ring's light
 
 **Now.** RTX: 15.7 µs a frame at 24 000 particles and 67 at 200 000 (29.11.2026); 66.7 to 66.9 for a disc of
@@ -452,6 +463,7 @@ steps the frames whose light the trails still hold, from a copy through the view
 
 - The frame's layer of strokes: 4 bytes a pixel at the scene's size twice, 16.6 MB at 1080p and 36 MB at the pixel
   budget; no copy of the scene carries it.
+- Camera Trails off keeps 792 bytes a particle: 19 MB at 24 000, 158 MB at 200 000, given back when it is turned on.
 - A film's copies to seek to: 420 MB at `three_d`'s 20 s.
 - Ray Image's table: 96 KB on the card, 64 by 128 points of three 32-bit floats, each image's multiple and its two
   slopes (32 KB before the slopes, F23).

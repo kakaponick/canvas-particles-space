@@ -100,6 +100,9 @@ export interface SceneInput {
   // The settings are a film's, whose keys say where the hole is: it stands at Position X and Y in every frame. The page's
   // goes there on its spring, and so does one a hand carries over a film played in the page's scene
   filmed: boolean
+  // Whether the camera's own motion is kept out of the particles' trails (the page's own scene with Camera Trails off); a
+  // film never says so
+  steadyTrails?: boolean
 }
 
 // Where the viewer's eye has moved to beside the screen, as a phone's tilt says: x to the right, y up, -1..1
@@ -556,6 +559,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     updateScene: true,
     present: true,
     fadeRate: 0,
+    steadyTrails: false,
     field,
     fieldCount: 0,
     fieldBorn: 0,
@@ -1964,6 +1968,7 @@ function layLook (
   // The trails fade every frame by its share of a 60 Hz frame's fade, and the particles' light is laid by
   // its share of a 60 Hz frame's (the renderer works both out from the frame's length)
   frame.fadeRate = trailRate(state.trailIntensity)
+  frame.steadyTrails = clocks.from.steadyTrails === true
 
   // The camera's zoom and where it looks, by the camera's own module (camera_pose.ts)
   const record = p.made.zoomed

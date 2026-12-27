@@ -77,10 +77,11 @@ function SettingsBody () {
         <SettingsSection id="playback" action={<MeasuredFps />}>
           <MotionRow />
           <FrameRateControl />
-          {/* How the finished picture is put on this screen: the device's, in no preset and no film */}
+          {/* How the picture is drawn for this screen: the device's, in no preset and no film */}
           <SettingsGroup label="Graphics">
             <RenderScaleControl />
             <SettingSwitch field="antialiasing" />
+            <SettingSwitch field="cameraTrails" />
           </SettingsGroup>
         </SettingsSection>
 

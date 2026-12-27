@@ -11,7 +11,8 @@ const SWITCH_HINTS: Record<SimulationSwitchKey, string> = {
   ringFeedEnabled: 'Infalling particles light up the ring',
   lensingEnabled: 'How the hole bends the light behind it',
   fpsCounter: 'Shows the frame rate at the top right',
-  antialiasing: 'SMAA: smooths stepped edges; softens stars'
+  antialiasing: 'SMAA: smooths stepped edges; softens stars',
+  cameraTrails: 'OFF: a moving camera draws no tails'
 }
 
 // Bound to one switch: switching it re-renders this row and no other (a click on the scene switches Follow Pointer).

@@ -7,5 +7,5 @@ The camera's zoom redraws, it does not magnify.
 - A zoom below 1 is left to the composite.
 - The camera pans by moving the point its zoom leaves in place (`zoomX`, `zoomY` in `advance`), kept inside the frame, with nothing new in any shader; whatever places things on the screen (captions, the sheet, the page's pointer through `scene.seeHole`) reads that point.
 - The page's hand on the zoom (`camera_hand.ts`) reads where the frame laid it (`scene.seeZoom`): a wheel or two fingers hold a point of the picture under the pointer by moving that fixed point, as far as the frame lets it, and a wheel's zoom is eased frame by frame under `cameraCutZoom`'s jump.
-- A stroke starts where the particle stood in the last frame's picture (`u_zoomFrom`), so a moving camera streaks the trails, and a cut (a jump past `cameraCutZoom` or `cameraCutShift` in a frame) starts them afresh.
+- A stroke starts where the particle stood in the last frame's picture (`u_zoomFrom`), so a moving camera streaks the trails, and a cut (a jump past `cameraCutZoom` or `cameraCutShift` in a frame) starts them afresh. With Camera Trails off a moving zoom streaks nothing (light.md, "A trail without the camera's motion is drawn anew").
 - The title sprite and a blast's dust still soften when magnified.

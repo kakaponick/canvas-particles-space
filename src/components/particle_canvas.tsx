@@ -546,6 +546,8 @@ function ParticleCanvas () {
       input.settings = settings === state ? withSystemHeld(state) : settings
       // A film played in the page's own scene (film_in_scene.ts) moves the hole by its keys
       input.filmed = useFilmStore.getState().inScene
+      // Camera Trails is the device's: a film played in the page's scene draws its trails as every film
+      input.steadyTrails = !state.cameraTrails && !input.filmed
       return input
     }
 

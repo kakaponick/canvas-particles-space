@@ -7,7 +7,7 @@ const round = (value) => typeof value === 'number' ? Number(value.toFixed(4)) : 
 // What a film cannot set, so space_describe leaves it out: it has no cursor and no device of its own. audit.mjs and
 // scripts/fuzz.mjs read the list too
 export const FILMLESS = [
-  'blackHoleFollowing', 'fpsCounter', 'frameRateCap', 'renderScale', 'antialiasing', 'scrollSpeedStep'
+  'blackHoleFollowing', 'fpsCounter', 'frameRateCap', 'renderScale', 'antialiasing', 'cameraTrails', 'scrollSpeedStep'
 ]
 
 function facts (entry, whole) {

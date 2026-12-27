@@ -8,7 +8,7 @@
 // - The semantics' numbers and the driver's position adjustment differ from the link's, a few moves at the ends of
 //   main; the body, where a gate is kept or flattened and where the temporaries live, is the shader's own.
 // - Compiled as Chrome's ANGLE compiles it first: ANGLE_ENABLE_LOOP_FLATTEN defined, `fxc /T vs_5_0` or `ps_5_0` at
-//   /O3.
+//   /O3; a text that asks isnan, which ANGLE marks (STRICT), with /Gis beside it, without which fxc drops the question.
 // - A result is kept by the hash of what was compiled (filled text, fxc, flags) in the temporary folder, outside every
 //   checkout, so master's side of a comparison is compiled once.
 import fs from 'node:fs'
@@ -20,6 +20,8 @@ import { spawn } from 'node:child_process'
 
 export const CACHE = path.join(fs.realpathSync.native(os.tmpdir()), 'space-hlsl-cache')
 const FLAGS = ['/O3', '/D', 'ANGLE_ENABLE_LOOP_FLATTEN=1']
+const STRICT = 'ANGLE_REQUIRES_IEEE_STRICT_COMPILING'
+const flagsOf = text => text.includes(`#define ${STRICT}`) ? [...FLAGS, '/Gis'] : FLAGS
 
 function sdkFxc () {
   if (process.env.FXC_PATH) return process.env.FXC_PATH
@@ -141,7 +143,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 // One text through fxc, below normal priority (it runs beside other agents' measurements, which it must not
 // move): its counts, its seconds and its assembly's file in the cache
 async function compileOne (fxc, text, stage) {
-  const key = createHash('sha256').update([fxc, FLAGS.join(' '), stage, text].join('\0')).digest('hex').slice(0, 24)
+  const key = createHash('sha256').update([fxc, flagsOf(text).join(' '), stage, text].join('\0')).digest('hex').slice(0, 24)
   const kept = path.join(CACHE, `${key}.json`)
   const asmFile = path.join(CACHE, `${key}.asm`)
   if (fs.existsSync(kept) && fs.existsSync(asmFile)) return { ...JSON.parse(fs.readFileSync(kept, 'utf8')), asm: asmFile, cached: true }
@@ -152,7 +154,7 @@ async function compileOne (fxc, text, stage) {
   fs.writeFileSync(source, text)
   const began = Date.now()
   const said = await new Promise(resolve => {
-    const child = spawn(fxc, ['/nologo', '/T', stage === 'vertex' ? 'vs_5_0' : 'ps_5_0', '/E', 'main', ...FLAGS, '/Fc', part, source], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    const child = spawn(fxc, ['/nologo', '/T', stage === 'vertex' ? 'vs_5_0' : 'ps_5_0', '/E', 'main', ...flagsOf(text), '/Fc', part, source], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
     try {
       os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL)
     } catch {

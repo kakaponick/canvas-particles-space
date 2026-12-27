@@ -12,6 +12,7 @@
 // (stand_in.mjs): the light a frame's stroke is given and the share of the trails a frame's fade takes, as
 // the renderer sends them (u_energy, u_fade), at frame rates from 30 to 240 a second. The light on the card,
 // stamped, faded and read back, is `node scripts/light.mjs`.
+// A trail drawn anew while the camera moves (steady_trails.ts) is held to the strokes of the frames it stands for.
 // What the composite draws adds in light (docs/scene/light.md): its whole main, cut out of the pass's text and
 // run for one pixel, gives the screen's numbers of a ring over the particles' light, of each alone, and of both;
 // and what it draws with no shift of its own comes in g^Beaming brighter by the camera's own climb, read with
@@ -82,6 +83,72 @@ export default function light ({ law }, m) {
           let total = 0
           for (let column = -Math.ceil(r) - 3; column <= Math.ceil(r + len) + 3; column++) total += share(how, across, column + 0.71, len, r)
           t.within(`${how}: radius ${r}, ${len} px long: a row's pixels against twice its chord`, total, 2 * chord, tolerance)
+        }
+      }
+    }
+  })
+
+  // Camera Trails off: a trail drawn anew is chords between the places kept (steady_trails.ts), each laying its time's light
+  // faded along its way (steadyKept). Against the frames' own strokes, each faded by its age, along a straight way, where a
+  // chord leaves nothing out but the light's step from frame to frame
+  const kept = readGlsl(cutFunction(m.webgl_shaders.steadyFragmentShaderSource, 'steadyKept').text)
+  law('A trail drawn anew holds the light the frames it stands for laid', t => {
+    const FRAMES = 30
+    for (const fade of [0.15, 0.04]) {
+      const rate = m.particle_renderer.trailRate(fade)
+      // The places as the pass keeps them after some seconds of 60 Hz frames, one joining a frame, from the newest back
+      const order = Array.from({ length: 13 }, (_, slot) => slot)
+      const ages = new Float64Array(13)
+      let count = 0
+      for (let frame = 0; frame < 400; frame++) {
+        const slot = count < 12 ? count + 1 : m.steady_trails.leastKnot(order, ages, count, rate)
+        order.unshift(...order.splice(slot, 1))
+        count = Math.min(count + 1, 12)
+        ages[order[0]] = 0
+        for (let k = 1; k <= count; k++) ages[order[k]] += 1
+      }
+      const knots = order.slice(0, count + 1).map(slot => ages[slot])
+      t.is(`Trail Fade ${fade}: the places kept lie from the newest to the oldest`, knots.every((age, k) => k === 0 || age > knots[k - 1]), true)
+      t.below(`Trail Fade ${fade}: the light the trail's end drops past its oldest place`, Math.exp(-rate * knots.at(-1)), 0.003)
+      // A chord misses its arc by the square of its time, and holds light by its time and the fade: summed, against as
+      // many chords of one length
+      const bent = chords => chords.reduce((sum, [length, age]) => sum + length ** 3 * Math.exp(-rate * age), 0)
+      const even = knots.at(-1) / count
+      t.below(`Trail Fade ${fade}: the light its chords leave off the way's bend, of what as many even ones leave`,
+        bent(knots.slice(1).map((age, k) => [age - knots[k], knots[k]])) / bent(knots.slice(1).map((_, k) => [even, even * k])), 1.1)
+      for (const pace of [0, 0.3, 4]) {
+        for (const r of [0.5, 3]) {
+          const reach = Math.ceil(r) + 2
+          let laid = 0
+          let drawn = 0
+          let widest = 0
+          let brightest = 0
+          for (let row = -reach; row <= reach; row++) {
+            for (let column = -Math.ceil(pace * FRAMES * 6) - reach; column <= reach; column++) {
+              const across = row + 0.23
+              const at = column + 0.71
+              let frames = 0
+              for (let ago = 0; ago < 400; ago++) {
+                if (pace > 0 && (at < -pace * (ago + 1) - reach || at > -pace * ago + reach)) continue
+                frames += share('exact', across, at + pace * (ago + 1), pace, r) * (1 - Math.exp(-rate)) / rate * Math.exp(-rate * ago)
+              }
+              let chords = 0
+              for (let k = 0; k < count; k++) {
+                const len = pace * (knots[k + 1] - knots[k])
+                const from = at + pace * knots[k + 1]
+                if (from < -reach || from > len + reach) continue
+                chords += share('exact', across, from, len, r) * (knots[k + 1] - knots[k]) *
+                  kept({ across, from, len, r, older: knots[k + 1], newer: knots[k], rate }, '', ['steadyKept(across, from, len, r, vec3(older, newer, rate))'])[0]
+              }
+              laid += frames
+              drawn += chords
+              widest = Math.max(widest, Math.abs(frames - chords))
+              brightest = Math.max(brightest, frames)
+            }
+          }
+          const where = `Trail Fade ${fade}, ${pace} px a frame, a disc ${r} px in radius`
+          t.within(`${where}: the whole trail's light`, drawn, laid, 0.005)
+          t.below(`${where}: the widest gap on a pixel, as a share of the brightest`, widest / brightest, 0.06)
         }
       }
     }

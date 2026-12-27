@@ -30,7 +30,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
    read while neither is drawn (`prepareSun`, `sun_pass.ts`; scene/sun.md); its field's textures are laid anew when the
    field, or a setting its skin is drawn by, changes. A star system's bodies are drawn before the strokes, into a layer
    with a depth beside it, under which the strokes and the lines are then laid; the composite reads that layer
-   (`system_pass.ts`, scene/system_light.md).
+   (`system_pass.ts`, scene/system_light.md). With Camera Trails off a frame the camera moved in lays the particles' trails whole
+   in the strokes' stead, and the fade then drops what the trails held (`steady_trails.ts`, scene/light.md).
 
 4. With Render Scale above 1 or Antialiasing on, the last of these draws goes into a texture and `screen_pass.ts`
    puts it on the canvas (scene/finish.md, "The picture is put on the screen").
@@ -76,7 +77,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   from the key put back as the copy goes back (`load`); what the scene hands over by a version is `sent`'s,
   forgotten by a load and sent again from the scene's copy; the star system's layer is drawn again from the frame put back
   (`layAgain`). A new number a later frame reads joins `own`, never a
-  `let` of the closure, or a seek shows the last frame's.
+  `let` of the closure, or a seek shows the last frame's. The places the trails are drawn anew through
+  (`steady_trails.ts`) stand outside it, since no film has them: a load forgets them.
 - **The per-frame path allocates nothing.** `frame`, `settings` and `composite` are made once with the scene,
   the page's `input` once in the effect, all mutated in place; new per-frame data is a field of them or a
   preallocated typed array, and no closure is made a frame. A number allocates too: V8 boxes one written to a

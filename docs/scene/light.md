@@ -93,6 +93,27 @@ Checked:
 - On the card, `node scripts/light.mjs`, the mean over five seeds: a particle's light falls as the inverse square of its distance, so the few nearest the camera carry much of a small field's light and one seed swings it (at 3 000 particles and 240 frames a second the seeds read 0.87 to 1.02 of 60's). At 60 frames a second the light per particle from 3 000 to 100 000 particles holds within 1.8% of itself, and 240 against 60 within 2% from 10 000 up (0.993, 1.005, 0.999).
 - Waiting: at 240 frames a second the light per particle against 3 000 particles reads 1.043, 1.053 and 1.057 at 10 000, 30 000 and 100 000, past the 5%, since the five seeds' mean at 3 000 stands 3.8% under 60's; against 10 000 it holds within 1.4%. More seeds at the small count tell the reference's swing from a law out.
 
+## A trail without the camera's motion is drawn anew
+
+With Camera Trails off (`cameraTrails`, the device's, in no preset and no film) only a particle's own motion leaves a tail. The trails lie on the picture where the camera then saw them, so a stroke that starts where this frame's camera sees it still leaves a dotted tail behind a camera that turns, moves or zooms. A frame the camera moved in therefore drops what the trails hold and lays every trail whole, as the camera sees it now (`steady_trails.ts`, `steady_shaders.ts`).
+
+- **A trail is the places its particle went through**, twelve kept on the card over six e-folds of Trail Fade, close together where it is bright (`leastKnot`). A stretch between two lays the light given off over the time between them, faded along it at the trails' own rate, so the camera stops and the light goes on fading from there.
+- **A place is seen as an image is**: carried from the frame it was kept in to this one, then moved by the rays of the holes as they stood then, both images. What this leaves out of the step's own solve is kept beside it as the gap to where its stroke was drawn, so a camera at rest finds every place where it was.
+- A stretch is drawn while both its places belong to one life (the pulse phase, drawn anew at every birth). A place off the picture is kept too: a turn may bring it on.
+- What a shape that faces the camera holds goes with the camera (Face Camera), as in the step.
+- A camera whose motion leaves a tail under half a pixel stands: Hand Float at its default does.
+
+Reads: `steadyTrails` of `SceneInput`, which the page gives while no film plays in its scene; the field's records, Trail Fade, the step's camera and holes.
+
+Changes with it:
+
+- A float of the record a stroke is drawn by, or a new kind of particle with places of its own, goes into `steadyKeepVertexShaderSource`. The speed and the light's time by which a place is taken back to where its light left are `STOOD_GLSL`'s, a star system's order of strokes with it.
+- The orbiting stars' traces and the flows take no part: they are drawn anew every frame from places in the scene, and no motion of the camera draws a tail behind them. A zoom below 1 leaves none either, the composite drawing it from the finished layer.
+
+Checked: the law "A trail drawn anew holds the light the frames it stands for laid" (`scripts/laws/light.mjs`); on the card, a frame under a moving camera against the same frame of a camera that stood there from the start, by the mean gap of a pixel.
+
+Gated: `steady.ready` and one test of `steady.stretch` a frame while the setting is on: no program, no buffer and no draw. What it costs while off: `docs/frame_cost.md`, "The strokes' stamp and the trails' fade".
+
 ## What the composite draws adds in light
 
 Light adds: two sources on one pixel give the sum of their lights. The composite works in light from the layers' read to the film: the trails' light and the background's (`scene`), the lines' layers, the sky, the Lensed Grid, the title, the blast's show, the shadows, the Horizon Grid, a white hole, the rings, the traced disc, a planet, a neutron star and the light in front, each added to the light behind it, and the gamma taken once, before the film's vignette, grain and knee (`composite_shader.ts`).
