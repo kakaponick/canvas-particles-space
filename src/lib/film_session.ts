@@ -950,13 +950,17 @@ export async function openFromScene () {
   }
 }
 
+/** The film of the library the address names, by its path in films/; null for none */
+export function namedInAddress () {
+  const name = new URL(window.location.href).searchParams.get(FILM_PARAM)
+  return name ? resolveLibraryFilm(name) ?? null : null
+}
+
 // The film named in the address, when the page opens with one
 export function openFromAddress () {
-  const params = new URL(window.location.href).searchParams
-  const name = params.get(FILM_PARAM)
-  if (!name) return
-  const file = resolveLibraryFilm(name)
+  const file = namedInAddress()
   if (!file) return
+  const params = new URL(window.location.href).searchParams
   startSecond = Math.max(0, Number(params.get(TIME_PARAM)) || 0)
   void openLibraryFilm(file)
 }

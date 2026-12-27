@@ -76,7 +76,7 @@ import { layPlanet } from './planet_turn'
 import type { ShapeTable } from './shape_spec'
 import { createShapeStep, layShape } from './step_shape'
 import { settingsPrograms } from './scene_programs'
-import { stepGatesOf } from './step_gates'
+import { STEP_NONE, stepGatesOf } from './step_gates'
 import { layStepSystem } from './step_system_rows'
 import { createShapeLibrary, hasShape, keepShape, shapeFor } from './shape_library'
 import { measureScene, type SceneMeasure } from './scene_measure'
@@ -187,6 +187,9 @@ export interface Scene {
   // for what is left, and from then on its every frame is whole, waiting for the program of any part it
   // shows (drawWhole). A film's render waits, and so does advance(); drawIdle() does not
   ready: (wait?: boolean) => boolean
+  // Hands a scene made to start later (createScene's `later`) its programs, those of the settings of `from`; nothing for
+  // one that has started
+  begin: (from: SceneInput) => void
   // True while the programs compile, until ready() makes the renderer
   starting: () => boolean
   // While they compile, how many the driver has finished and of how many, for the line the page shows
@@ -1162,24 +1165,33 @@ function readBackground (p: SceneParts, state: SimulationSettings) {
   return background
 }
 
-export function createScene (gl: WebGL2RenderingContext, seed: number, input: SceneInput): Scene {
+// With `later` the scene hands the driver nothing until it is told to (begin)
+export function createScene (gl: WebGL2RenderingContext, seed: number, input: SceneInput, later = false): Scene {
   // The programs compile while the page goes on; the renderer is made from them once they are done (ready)
   // The field's step is started with the laws the scene's first settings run (step_gates.ts): another variant is
   // built when a frame's settings turn more on
-  const firstGates = stepGatesOf(input.settings)
-  let programs: RendererPrograms | null = startRendererPrograms(gl, firstGates)
+  let firstGates = STEP_NONE
+  let programs: RendererPrograms | null = null
   // How many of them there are, and what a film's frames take beside them (expect)
-  const ownPrograms = rendererProgramsTotal(programs)
+  let ownPrograms = 0
+  let begun = false
   let expected: FilmPrograms | null = null
   // The variants of the composite and of the step a frame of the first settings takes, and a film's (expect), started
   // before the renderer is made, which takes them over: begun by the first frame, one came as long again after it
   const ahead: VariantBuilds = noVariants()
-  startVariantsAhead(gl, ahead, settingsPrograms(input.settings), firstGates)
   const clearAhead = () => {
     ahead.composite.clear()
     ahead.step.clear()
     ahead.past.clear()
   }
+  function handOver (from: SceneInput) {
+    begun = true
+    firstGates = stepGatesOf(from.settings)
+    programs = startRendererPrograms(gl, firstGates)
+    ownPrograms = rendererProgramsTotal(programs)
+    startVariantsAhead(gl, ahead, settingsPrograms(from.settings), firstGates)
+  }
+  if (!later) handOver(input)
   let renderer: ParticleRenderer | null = null
   let failed = false
   // Whether ready(true) was asked (advance's own wait for the renderer is not that ask): every renderer the
@@ -1531,6 +1543,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       }
       return build(wait)
     },
+    begin: (from) => {
+      if (!begun && !gl.isContextLost()) handOver(from)
+    },
     starting: () => programs !== null,
     programsCount: () => programs && !gl.isContextLost() ? rendererProgramsCount(gl, programs) : null,
     failed: () => failed,
@@ -1594,7 +1609,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // process's, every tab of the browser held meanwhile. It is then handed what the scene was handed (build)
       renderer = null
       failed = false
-      programs = startRendererPrograms(gl, stepGatesOf(from.settings))
+      if (begun) handOver(from)
       // The field's particles were on the card that was lost: they go up again as they were born, at the
       // flight the scene flies now, which the step carries them through their past at
       for (let i = 0; i < field.count; i++) field.vz[i] = -own.speed * field.speedMultiplier[i]

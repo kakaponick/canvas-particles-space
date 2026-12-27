@@ -235,6 +235,29 @@ export default function filmPrograms ({ law }, m) {
     }
   })
 
+  law('A scene told to start later (a page that opens on a film, whose own programs would hold the film back) hands the driver nothing till it begins, whatever is asked of it, and then what a scene of those settings does, once', t => {
+    const count = later => {
+      const linked = []
+      const card = standIn(640, 360)
+      const gl = new Proxy(card, { get: (_, key) => key === 'linkProgram' ? program => { linked.push(program) } : card[key] })
+      const input = { settings: planFilm(filmOf({ blackHoleSpin: 0.9 })).settings, reducedMotion: false, tilt: { x: 0, y: 0 } }
+      const scene = m.scene.createScene(gl, 1, input, later)
+      return { scene, input, linked }
+    }
+    const { scene, input, linked } = count(true)
+    t.is('it is ready', scene.ready(), false)
+    scene.compiling()
+    scene.drawIdle()
+    t.is('its past, programs asked for', scene.past(input.settings), 0)
+    t.is('programs handed over before', linked.length, 0)
+    scene.begin(input)
+    t.is('and as it begins, those a scene that starts at once hands over', linked.length, count(false).linked.length)
+    const begun = linked.length
+    scene.begin(input)
+    t.is('and as it is told so again', linked.length, begun)
+    t.is('it is ready then', scene.ready(), true)
+  })
+
   // A film left meanwhile goes once the driver is done with what it was handed (makeFilmScene of film_render.ts): gone
   // sooner, its programs would be thrown away under the compiler
   law('A scene is handed the variants of its first settings with its own programs, and a film those its later frames take as soon as it says which; it counts every one before its renderer is made, and hands over none of its effects\' yet', t => {

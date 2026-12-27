@@ -227,6 +227,9 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     step and smaller than it, so the driver has it first. No first frame waits for it: until it is there the page's
     past takes the frame's step, the same matter to the compiler's rounding. A film waits for it, as for every program
     of its frames, so its bytes never hang on when a compile ended.
+  - **A page opened on a film starts its scene's programs once the film is out of the way** (`afterFilm` of
+    `film_first.ts`: closed, ended or not opened): compiled beside the film's, for a picture behind it, they held it
+    back.
   - A long task on a cold page is named by the GL call it sits in (a wrapper of `getProgramParameter` tells
     `LINK_STATUS` and the program) before the driver is blamed; `readout().compiling` says whether the last
     frame left a part out, and before the first frame how many of the scene's programs the driver still

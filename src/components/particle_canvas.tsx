@@ -37,6 +37,8 @@ import {
 } from '../store/descent_hand'
 import { useWorkspace } from '../store/workspace_store'
 import { useFilmStore } from '../store/film_store'
+import { afterFilm } from '../lib/film_first'
+import { opensOnFilm } from '../lib/film_page'
 import { cameraHome } from '../store/preset_store'
 import { readPlanetMap } from '../lib/planet_map'
 import { readMagnetosphereTable, showsTwistedStar } from '../lib/magnetosphere_load'
@@ -280,7 +282,8 @@ function ParticleCanvas () {
       setUnsupported(canvasGl)
       return
     }
-    const scene: Scene = createScene(canvasGl, randomSeed(), input)
+    // (a page that opens on a film starts its scene's programs after it: afterFilm)
+    const scene: Scene = createScene(canvasGl, randomSeed(), input, opensOnFilm())
     const { hole, pointer } = scene
 
     let disposed = false
@@ -2764,7 +2767,11 @@ function ParticleCanvas () {
       syncLoop()
       prepareId = window.setTimeout(prepare, PREPARE_DELAY_MS)
     }
-    awaitPrograms()
+    const callOffFilm = afterFilm(() => {
+      input.settings = useParticleStore.getState()
+      scene.begin(input)
+      awaitPrograms()
+    })
 
     // A part a setting turned on that the driver still compiles is left out of the frame till it is done: the
     // line at the top left says it comes
@@ -2839,6 +2846,7 @@ function ParticleCanvas () {
       window.clearTimeout(prepareId)
       window.clearTimeout(restoreWaitId)
       window.clearInterval(compilingId)
+      callOffFilm()
       holdPreparing(0)
       scene.dispose()
     }

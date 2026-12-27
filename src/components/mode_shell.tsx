@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { Clapperboard } from 'lucide-react'
 import { SAVING_HOLDS, useFilmStore } from '../store/film_store'
-import { FILMS_PANEL_ID, FILM_PARAM } from '../lib/film_page'
+import { FILMS_PANEL_ID, opensOnFilm } from '../lib/film_page'
 import { loadFilmMode, loadFilmSession } from '../lib/mode_chunks'
 import { ModeLoading, Spinner } from './controls/pending'
 
@@ -75,7 +75,7 @@ export function FilmDrop () {
   const saving = useFilmStore(state => state.saving !== null)
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has(FILM_PARAM)) void loadFilmSession().then(({ openFromAddress }) => openFromAddress())
+    if (opensOnFilm()) void loadFilmSession().then(({ openFromAddress }) => openFromAddress())
     // dragenter and dragleave fire for every element crossed; the count says whether the drag is still over the page
     let depth = 0
     const carriesFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false
