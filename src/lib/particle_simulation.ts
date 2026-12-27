@@ -6,7 +6,7 @@ import { discHeatPeak } from './disc_heat'
 import { type RingEnergy, clearRingEnergy } from './ring_energy'
 import { nextRandom, type Random } from './random'
 import { createGridSettings, type GridSettings } from './space_grid'
-import { EXPANSE_MIDDLE, EXPANSE_SIDE, SPEED_LEAST, SPEED_MOST, speedTail } from './step_bounds'
+import { EXPANSE_MIDDLE, EXPANSE_SIDE, LEAST_MARGIN, SPEED_LEAST, SPEED_MOST, speedTail } from './step_bounds'
 import {
   REFERENCE_FPS, SHADOW_RADII, CRITICAL_IMPACT, GROWN_MOST, PHOTON_SPHERE, growthOf, noReturn, spunGrowth, turnaroundLift, turnaroundRadius,
   type World
@@ -326,6 +326,9 @@ export interface StepSettings extends Record<StepCopy, number> {
   // The doublings of its frequency all light reaches the camera bluer by for its own climb out of the holes'
   // wells, where it stands at rest (restWell and climbSeen of shift_light.ts), which the stroke adds
   cameraClimb: number
+  // How far past the picture's sides a stroke is still drawn, CSS pixels: its soft edge, and what a camera in motion sees
+  // from past them (layMotionLens of camera_motion.ts)
+  clipMargin: number
   // A star torn apart this step (Tidal Radius): the share of the field set where it came apart (0 none),
   // its place in Schwarzschild radii and velocity in the speed of light, from the main hole in the scene's
   // axes, its radius and polytropic index, the share of it the pass took (its outer layers), the velocity of
@@ -1618,6 +1621,7 @@ export function createStepSettings (state: StepCopied, ringEnergy: RingEnergy | 
     companionVelY: 0,
     companionVelZ: 0,
     cameraClimb: 0,
+    clipMargin: LEAST_MARGIN,
     burst: 0,
     burstX: 0,
     burstY: 0,

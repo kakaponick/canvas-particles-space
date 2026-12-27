@@ -39,6 +39,7 @@ import * as orbiters from '../../src/lib/orbiters'
 import * as photon_program from '../../src/lib/photon_program'
 import * as photons from '../../src/lib/photons'
 import * as ray_image from '../../src/lib/ray_image'
+import * as camera_motion from '../../src/lib/camera_motion'
 import * as camera_wave from '../../src/lib/camera_wave'
 import * as ring_modes from '../../src/lib/ring_modes'
 import * as sheet_kerr from '../../src/lib/sheet_kerr'
@@ -67,7 +68,7 @@ import { gapsOf, mirrorRows, shaderTexts } from '../mirrors/rows.mjs'
 import { floatProgram } from './glsl'
 
 // The scene's modules the rows read, each under its own name, as scripts/laws.mjs hands them to a law
-const m = { particle_store, supernova, supernova_knots, donor, donor_glsl, sun, sun_corona, base_speed, black_body, blast, blast_echo, blast_echo_moving, camera_pose, camera_wave, companion, composite_shader, disc_heat, disc_kerr, disc_trace, falling_camera, falling_spin, field_step, flows, galaxy, galaxy_shaders, gas_light, kerr_orbit, kerr_shadow, kerr_trace, lens_trace, light_front, light_time, line_shaders, magnetosphere, magnetosphere_table, marks_program, merger_ring, orbit_age, orbiters, pair_clock, pair_metric, particle_simulation, photon_program, photons, pulsar_beam, ray_image, ring_modes, sheet_kerr, sheet_marks, shift_light, space_grid, star_surface, star_system, step_kerr, step_laws, step_system_rows, system_lens, system_motion, tidal_debris, units, webgl_shaders }
+const m = { particle_store, supernova, supernova_knots, donor, donor_glsl, sun, sun_corona, base_speed, black_body, blast, blast_echo, blast_echo_moving, camera_pose, camera_motion, camera_wave, companion, composite_shader, disc_heat, disc_kerr, disc_trace, falling_camera, falling_spin, field_step, flows, galaxy, galaxy_shaders, gas_light, kerr_orbit, kerr_shadow, kerr_trace, lens_trace, light_front, light_time, line_shaders, magnetosphere, magnetosphere_table, marks_program, merger_ring, orbit_age, orbiters, pair_clock, pair_metric, particle_simulation, photon_program, photons, pulsar_beam, ray_image, ring_modes, sheet_kerr, sheet_marks, shift_light, space_grid, star_surface, star_system, step_kerr, step_laws, step_system_rows, system_lens, system_motion, tidal_debris, units, webgl_shaders }
 
 // The rows and the shaders' texts, laid once a page
 let laid = null

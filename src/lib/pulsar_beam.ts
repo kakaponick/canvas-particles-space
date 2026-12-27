@@ -374,7 +374,7 @@ export const PULSAR_GLSL = `#ifdef NEUTRON_STAR
     float sine = length(seen.xy);
     float pixel = BEAM_PIXELS * px * u_beamStar_camera / (u_skyLens_focal * u_pixelRatio);
     float light = beamLight(seen.xy / max(sine, 0.000001), sine, seen.z, pixel * pixel, u_neutronSpin, u_neutronMagnet);
-    return screenLight(u_beamColor) * (u_beam_light * light * shiftLight(u_cameraClimb, u_particleBeam));
+    return screenLight(u_beamColor) * (u_beam_light * light * shiftLight(u_cameraClimb + seenTone, u_particleBeam));
   }
 #endif`.replace(/BEAM_STEPS/g, String(BEAM_STEPS))
   .replace(/BEAM_OUT/g, BEAM_OUT.toFixed(1))

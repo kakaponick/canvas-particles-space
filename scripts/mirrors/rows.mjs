@@ -2030,6 +2030,29 @@ export function mirrorRows (m) {
       tolerance: 0.001
     },
     {
+      name: 'cameraMotion',
+      law: 'where a camera in motion sees light come from for where one at rest does, the way back, and how many doublings bluer (special relativity at the camera): read by the composite for every pixel, by the main thread for a caption and a star system\'s body',
+      sides: [
+        glsl('composite', 'motionRest', {
+          run: 'vec3 way = normalize(vec3(nx, ny, nz)); vec3 seen = motionSeen(way); vec3 rest = motionRest(way);',
+          gives: ['seen.x', 'seen.y', 'seen.z', 'rest.x', 'rest.y', 'rest.z', 'motionBluer(way)'],
+          uniforms: ({ bx, by, bz }) => ({ u_cameraMotion: [bx, by, bz, Math.sqrt(1 - bx * bx - by * by - bz * bz)] })
+        }),
+        ts('camera_motion.ts', 'motionRest', ({ bx, by, bz, nx, ny, nz }) => {
+          const moves = [bx, by, bz, Math.sqrt(1 - bx * bx - by * by - bz * bz)]
+          const way = unitOf([nx, ny, nz])
+          const seen = new Float64Array(3)
+          const rest = new Float64Array(3)
+          m.camera_motion.motionSeen(moves, ...way, seen)
+          m.camera_motion.motionRest(moves, ...way, rest)
+          return [...seen, ...rest, m.camera_motion.motionBluer(moves, ...way)]
+        })
+      ],
+      inputs: [[0.23, 0, 0], [0, 0, 0.5], [0, 0, -0.5], [0.6, -0.5, 0.4], [0.01, 0, 0]].flatMap(([bx, by, bz]) =>
+        [[0, 0, 1], [1, 0.5, 1], [-1, 0.2, 0.3], [0.1, 0.1, -1]].map(([nx, ny, nz]) => ({ bx, by, bz, nx, ny, nz }))),
+      tolerance: 1e-5
+    },
+    {
       name: 'cameraWave',
       law: 'the direction a camera standing in a ringing hole\'s field would see with no ring for the one it sees: the field\'s turn of the light from the sky and of the camera\'s own frame, from the quadrupole at the camera\'s retarded time, less the far law at the time the ray passes the hole',
       sides: [

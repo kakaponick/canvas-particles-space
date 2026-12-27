@@ -8,6 +8,8 @@ import { libraryPicture, libraryText, resolveLibraryFilm } from './film_library'
 import { drawCaptions, loadCaptionFonts } from './film_captions'
 import { drawGraphics, drawnLive, loadGraphicImages, type FilmImages } from './film_graphics'
 import { FILMED_KEYS, NO_CURSOR, SETTING_KEYS, SLIDERS, clamp, fail, parseSettings, type Patch } from './agent_values'
+import { createCameraRates } from './camera_motion'
+import { layCameraPace } from './film_play'
 import { openingControl } from './opening'
 import { sceneHooks } from './scene_hooks'
 import type { Scene } from './scene'
@@ -46,6 +48,7 @@ interface Playing {
 }
 
 let playing: Playing | null = null
+const pace = createCameraRates()
 
 function settingsOf (plan: FilmPlan, keys: readonly string[]): Patch {
   const settings = plan.settings as unknown as Patch
@@ -89,6 +92,9 @@ function before () {
   state.second = second
   applyTracks(state.plan, second, state.width, state.height)
   write(settingsOf(state.plan, state.moving))
+  // (the page's scene runs at its own pace)
+  layCameraPace(pace, state.plan, second, 1)
+  sceneHooks.cameraPace = pace
 }
 
 // Runs once the frame is drawn
@@ -187,6 +193,7 @@ export function stopInScene (options: { keep?: boolean } = {}) {
   playing = null
   if (sceneHooks.before === beforeFrame) sceneHooks.before = null
   if (sceneHooks.after === afterFrame) sceneHooks.after = null
+  if (sceneHooks.cameraPace === pace) sceneHooks.cameraPace = null
   state.overlay.remove()
   useFilmStore.setState({ inScene: false })
   if (!options.keep) useParticleStore.setState(state.before as never)

@@ -11,6 +11,9 @@
 export const EXPANSE_SIDE = 1
 export const EXPANSE_MIDDLE = 0.02
 
+// A stroke is drawn at least this far past the picture's sides, CSS pixels: wide enough to hide its ends
+export const LEAST_MARGIN = 4
+
 // Orbital Force's unit: the slider times this is the step's rate (orbitScale of stepSpace, SCALE of newborn_swirl.ts)
 export const ORBIT_FORCE_UNIT = 0.02
 

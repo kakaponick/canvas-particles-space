@@ -5,9 +5,9 @@ export const DISC_GLSL = `  // The sine of the most an image's stroke reaches ro
   // forty-eighth of a turn, whose chord stands off the ring by 0.86% of the image's distance from the centre
   const float ARC_SINE = ${Math.sin(Math.PI / 24).toFixed(8)};
 
-  // A stroke is cut to the picture and at least this margin round it, in CSS pixels, wide enough to hide
-  // its ends
-  const float MIN_CLIP_MARGIN = 4.0;
+  // A stroke is cut to the picture and at least this margin round it, in CSS pixels: wide enough to hide its ends, and as
+  // wide as a camera in motion sees past the picture's sides (layMotionLens of camera_motion.ts)
+#define MIN_CLIP_MARGIN s_clipMargin
 
   // The disc of a body seen from afar: width as 1 / z from the camera, so at a steady brightness light as area, the
   // inverse square (law: scripts/laws/light.mjs, "A particle's light falls as the inverse square of its distance").

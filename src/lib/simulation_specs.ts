@@ -475,6 +475,9 @@ export const SIMULATION_SETTING_SPECS = {
     cameraPitch: spoken(spec('Elevation', -180, 180, 1, deg(0), 'Higher: seen more from above', { default: 20 }), 'Camera Elevation'),
     // Ends: ±10 800, the frame rate: half a turn in a 60 Hz frame, past which the orbit reads backward
     cameraSpin: curved(spoken(spec('Auto Orbit', -HALF_TURN_DEGREES, HALF_TURN_DEGREES, 1, degPerSecond(0), 'Camera circles the hole; 0 = still', { default: 0 }), 'Camera Auto Orbit'), 3),
+    // Ends: 0, seen as by a camera at rest, the default since a film's camera move is a way of looking and no flight
+    // (28.12.2026); 1, its own speed. A faster look is a faster move, light's speed its end (camera_motion.ts)
+    cameraOwnSpeed: spoken(spec('Speed Seen', 0, 1, 0.01, times(2), 'Sky crowds, brightens ahead of its motion', { default: 0, real: 1 }), 'Camera Speed Seen'),
     // Ends: 0, still; 180, its own range: a sway of the roll's whole half turn
     cameraFloat: curved(spoken(spec('Hand Float', 0, 180, 0.05, deg(2), 'Camera sways as if held by hand', { default: 0.3 }), 'Camera Hand Float'), 3),
     // Ends: 0, level; 0.5, its own range: with Bank Limit's top (360°/s) a lean of 180°, the roll's whole half

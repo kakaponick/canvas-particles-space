@@ -10,6 +10,7 @@ import { ATTRIBUTE_LOCATIONS, createProgram, finishProgram, startProgram, type P
 import { getUniforms, put4, rowUniforms, setUniform3f, setUniform4f, type CachedUniform } from './gl_uniforms'
 import { declareRows, type UniformRows } from './uniform_rows'
 import { MODERN_VERTEX, OVER_FRAME_ROWS, QUAD_VERTEX_COUNT, STROKE_REACH } from './stroke_shaders'
+import { MOTION_EYE_ROWS, MOTION_LAID_GLSL, MOTION_ROWS, sendMotion } from './camera_motion'
 import { SHEET_GLSL } from './sheet_glsl'
 import { SHEET_UNIFORMS, sendSheet, type GridSettings } from './space_grid'
 import { MARK_POINTS, MARK_ROWS, MAX_MARK_COPIES, type SheetMarks } from './sheet_marks'
@@ -48,6 +49,9 @@ export const marksVertexShaderSource = MODERN_VERTEX + `
 
   uniform highp sampler2D u_points; // a line's points a row: place on the plane and depth below the hole's, throat radii, and the length along the line to it; a star's loop's field along it in a row of its own; the rows below the pair's clock's on its texture (CLOCK_MARKS_ROW of pair_clock.ts)
 ${declareRows(MARKS_ROWS)}
+${declareRows(MOTION_ROWS)}
+${declareRows(MOTION_EYE_ROWS)}
+${MOTION_LAID_GLSL}
   uniform vec4 u_turns[${MAX_MARK_COPIES}];   // a copy each: the turn about the hole, round the line's own third direction, it is drawn at, as one direction (its cosine and sine); zw nothing
   uniform vec3 u_lineX;       // the line's own frame in the sheet's: its first, second and third directions (the sheet's own but for a star's dipole, whose third is its magnetic north pole)
   uniform vec3 u_lineY;
@@ -95,7 +99,7 @@ ${SHEET_GLSL}
   }
 
   vec2 onScreen (vec3 seen) {
-    return (u_lens_centre + (sheetScreen(seen) - u_jolt_shake - u_lens_centre) * u_lens_zoom) * u_frame_ratio;
+    return (u_lens_centre + (motionLaid(sheetScreen(seen)) - u_jolt_shake - u_lens_centre) * u_lens_zoom) * u_frame_ratio;
   }
 
   void main () {
@@ -245,6 +249,8 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
   const u = {
     ...getUniforms(gl, program, [...SHEET_UNIFORMS, 'lineX', 'lineY', 'lineZ'] as const),
     ...rowUniforms(gl, program, MARKS_ROWS),
+    ...rowUniforms(gl, program, MOTION_ROWS),
+    ...rowUniforms(gl, program, MOTION_EYE_ROWS),
     ...rowUniforms(gl, program, MARKS_LIGHT_ROWS)
   }
   const setSheet = (uniform: CachedUniform, x: number, y: number, z: number, w: number) => setUniform4f(gl, uniform, x, y, z, w)
@@ -269,6 +275,7 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
     }
     gl.useProgram(program)
     sendSheet(setSheet, u, grid)
+    sendMotion(gl, u, grid.motion, grid.motionEye[0], grid.motionEye[1], grid.motionEye[2], 0)
     put4(gl, u.frame, 'size.x', width, 'size.y', height, 'ratio', pixelRatio, '', 0)
     put4(gl, u.lens, 'centre.x', zoomX, 'centre.y', zoomY, 'zoom', zoom, '', 0)
     put4(gl, u.jolt, 'shake.x', shakeX, 'shake.y', shakeY, '', 0, '', 0)

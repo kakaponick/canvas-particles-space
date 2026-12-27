@@ -37,6 +37,7 @@ precision highp float;
 precision highp sampler2DArray;
 ${declareRows(EARTH_ROWS)}
 uniform vec2 u_earthTarget;
+uniform vec2 u_earthAside;          // how far the lens's axis stands off the layer's middle, tangents to the left and down
 uniform vec2 u_earthShares;         // how much of the newer picture is laid, and of the older
 uniform sampler2DArray u_earthPictures;
 uniform vec2 u_earthAt;             // the layer of each
@@ -92,7 +93,7 @@ vec4 seenIn (vec2 p, float layer, vec4 picture, mat3 turn, vec3 now, vec3 then, 
 }
 
 void main () {
-  vec2 p = (2.0 * gl_FragCoord.xy / u_earthTarget - 1.0) * u_earthLens.xy;
+  vec2 p = (2.0 * gl_FragCoord.xy / u_earthTarget - 1.0) * u_earthLens.xy + u_earthAside;
   float laid = 0.0;
   vec4 seen = seenIn(p, u_earthAt.x, u_earthNewer, u_earthTurnNewer, u_earthNowNewer, u_earthThenNewer, u_earthShares.x, laid)
     + seenIn(p, u_earthAt.y, u_earthOlder, u_earthTurnOlder, u_earthNowOlder, u_earthThenOlder, u_earthShares.y, laid);
@@ -149,6 +150,7 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
   const u = {
     ...rowUniforms(gl, program, EARTH_ROWS),
     target: getUniform(gl, program, 'u_earthTarget'),
+    aside: getUniform(gl, program, 'u_earthAside'),
     shares: getUniform(gl, program, 'u_earthShares'),
     at: getUniform(gl, program, 'u_earthAt'),
     turns: [gl.getUniformLocation(program, 'u_earthTurnNewer'), gl.getUniformLocation(program, 'u_earthTurnOlder')],
@@ -256,13 +258,13 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
   }
 
   // Whether a picture holds what stands in the corners of the frame now, each looked up as the shader does (seenIn)
-  function covers (picture: Picture, view: EarthView, lens: number, lift: number) {
+  function covers (picture: Picture, view: EarthView, lens: number, asideX: number, asideY: number, lift: number) {
     if (!picture.held) return false
     const { turn, eye } = view
     const reach = (EARTH_KM + lift) ** 2
     for (let corner = 0; corner < 4; corner++) {
-      const x = ((corner & 1) === 0 ? -1 : 1) * lens * width / height
-      const y = (corner < 2 ? -1 : 1) * lens
+      const x = ((corner & 1) === 0 ? -1 : 1) * lens * width / height + asideX
+      const y = (corner < 2 ? -1 : 1) * lens + asideY
       const one = 1 / Math.sqrt(1 + x * x + y * y)
       const back = (eye[2] - eye[0] * x - eye[1] * y) * one
       // How far along the ray the place is that it meets, or its lowest; a ray away from the Earth meets none
@@ -304,11 +306,11 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
   }
 
   /** The page's: goes on with the picture being painted, and begins the next */
-  function follow (painter: EarthPainter, frame: EarthFrame, lens: number) {
+  function follow (painter: EarthPainter, frame: EarthFrame, lens: number, asideX: number, asideY: number, reach: number) {
     const { look } = frame
     const view = frame.views[0]
     const older = 1 - newer
-    const turnedAway = held[newer].held && held[newer].aim === frame.aim && !covers(held[newer], view, lens, liftOf(frame))
+    const turnedAway = held[newer].held && held[newer].aim === frame.aim && !covers(held[newer], view, lens, asideX, asideY, liftOf(frame))
     // The camera has turned past what is being painted too, or been aimed elsewhere: that picture is let go
     if (number >= 0 && ((turnedAway && !next.rough) || next.aim !== frame.aim)) number = -1
     if (number >= 0) {
@@ -331,8 +333,8 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
     if (number < 0) {
       if (turnedAway) {
         by.fill(NaN)
-        begin(painter, frame, view, frame.lap, lens, WIDER_TURNING, TURNING_SHARE)
-      } else if (changed(frame, view, lens, painter.place) || held[newer].rough) begin(painter, frame, view, frame.lap, lens, WIDER, 1)
+        begin(painter, frame, view, frame.lap, lens, WIDER_TURNING * reach, TURNING_SHARE)
+      } else if (changed(frame, view, lens, painter.place) || held[newer].rough) begin(painter, frame, view, frame.lap, lens, WIDER * reach, 1)
     }
   }
 
@@ -351,15 +353,21 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
     put4(gl, rows[at], 'wide', picture.wide * lensed, 'tall', picture.tall * lensed, 'across', picture.across, 'down', picture.down)
   }
 
-  /** Lays the Earth over what the layers hold; false while there is nothing to show */
-  function draw (painter: EarthPainter | null, frame: EarthFrame, whole: boolean, lens: number, layers: BodyLayers) {
+  /**
+   * Lays the Earth over what the layers hold; false while there is nothing to show. `asideX`, `asideY`: how far the lens's axis
+   * stands off the layer's middle, tangents to the left and down, where the layers reach past the picture for a camera in motion
+   * (layMotionLens of camera_motion.ts)
+   */
+  function draw (painter: EarthPainter | null, frame: EarthFrame, whole: boolean, lens: number, asideX: number, asideY: number, layers: BodyLayers) {
+    // How much wider than the lens a picture about its axis has to be
+    const reach = 1 + Math.max(Math.abs(asideX) * height / width, Math.abs(asideY)) / lens
     const ready = painter !== null && !painter.lost && painter.ready(whole)
     let share = 1
     if (whole) {
       if (!ready) return false
       // This lap's picture, and while it comes in the last one's
       for (let at = 0; at < (frame.arrived < 1 ? 2 : 1); at++) {
-        begin(painter, frame, frame.views[at], frame.lap - at, lens, 1, 1)
+        begin(painter, frame, frame.views[at], frame.lap - at, lens, reach, 1)
         painter.paint(number, Infinity)
         take(painter, at)
       }
@@ -369,7 +377,7 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
       come = 1
       by.fill(NaN)
     } else {
-      if (ready) follow(painter, frame, lens)
+      if (ready) follow(painter, frame, lens, asideX, asideY, reach)
       if (!held[newer].held) return false
       if (come < 1) come = comes > 0 ? Math.min(come + frame.dt / comes, 1) : 1
       share = come
@@ -379,6 +387,7 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
     setUniform2f(gl, u.target, width, height)
     setUniform2f(gl, u.shares, share, 1 - share)
     setUniform2f(gl, u.at, newer, 1 - newer)
+    setUniform2f(gl, u.aside, asideX, asideY)
     put4(gl, u.earthLens, 'wide', lens * width / height, 'tall', lens, 'lift', liftOf(frame), 'light', frame.light)
     lay(0, held[newer], frame, lens)
     if (share < 1) lay(1, held[1 - newer], frame, lens)
@@ -450,7 +459,9 @@ export function createEarthBody (gl: WebGL2RenderingContext, parallel: KHR_paral
       let painter: EarthPainter | null = null
       for (let at = 0; at < painters.length; at++) if (painters[at].place === earth.place) painter = painters[at]
       pass.resize(camera.width, camera.height)
-      return pass.draw(painter, earth, camera.whole, earth.lens / camera.zoom, layers) ? LAID : painter ? LEFT : WAITS
+      const lens = earth.lens / camera.zoom
+      const tangent = 2 * lens / camera.height
+      return pass.draw(painter, earth, camera.whole, lens, (camera.width / 2 - camera.axisX) * tangent, (camera.axisY - camera.height / 2) * tangent, layers) ? LAID : painter ? LEFT : WAITS
     },
     rest: () => pass?.rest(),
     dispose () {

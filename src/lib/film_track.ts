@@ -55,6 +55,22 @@ export function tracksPart (before: FilmTrack, after: FilmTrack) {
   return before.times.length === after.times.length ? Infinity : before.times[shared - 1]
 }
 
+// Seconds to either side a track's pace is read over
+const PACE_SPAN = 1 / 480
+
+/**
+ * How fast a track moves at a second, units a second: the slower of the way it came by and the way it goes on, so a jump (a
+ * cut) is no pace; at the film's first second, the way it goes on.
+ */
+export function trackRate (track: FilmTrack, time: number) {
+  if (track.toggle) return 0
+  const now = trackValue(track, time)
+  const ahead = (trackValue(track, time + PACE_SPAN) - now) / PACE_SPAN
+  if (time < PACE_SPAN) return ahead
+  const behind = (now - trackValue(track, time - PACE_SPAN)) / PACE_SPAN
+  return Math.abs(ahead) < Math.abs(behind) ? ahead : behind
+}
+
 export function trackValue (track: FilmTrack, time: number) {
   const { times, values, eases, every } = track
   const last = times.length - 1

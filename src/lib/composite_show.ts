@@ -193,7 +193,7 @@ export const DUST_GLSL = `  // Soft clouds with curled edges. The noise is read 
 export const WHITE_HOLE_GLSL = `  vec3 whiteHoleLight (float besideHole, float besideCompanion, float gridShade, float climbed) {
     float whiteShare = u_whiteHole * (1.0 - besideHole) * besideCompanion;
     return screenLight(u_whiteColor * whiteShare * (1.0 - gridShade)) *
-      (u_holeStretch_main != 0.0 ? shiftLight(u_cameraClimb + u_holeStretch_main, u_particleBeam) : climbed);
+      (u_holeStretch_main != 0.0 ? shiftLight(u_cameraClimb + seenTone + u_holeStretch_main, u_particleBeam) : climbed);
   }`
 
 export const TITLE_GLSL = `  // The title mask at a point of the title's own box, -1..1 on both axes; empty outside it

@@ -9,6 +9,7 @@
 import { MODERN_VERTEX } from './gl_program'
 import { declareRows, type UniformRows } from './uniform_rows'
 import { SHIFT_GLSL } from './shift_light'
+import { MOTION_EYE_ROWS, MOTION_PLACE_GLSL, MOTION_ROWS } from './camera_motion'
 import { ORDER_GLSL } from './system_light'
 import { SHEET_SHARE } from './step_record'
 
@@ -182,6 +183,14 @@ export const STOOD_GLSL = `  // Where it stood "ago" frames back, "from" a hole 
   }
 `
 
+// What the camera's own motion makes of the colour of a stroke that ends at `at` on the picture, CSS pixels: the heat it is
+// seen at, "kelvin", and its turn by the shift, `turns`; its light is the composite's (camera_motion.ts)
+export const motionTint = (at: string, turns: string) => `    if (u_cameraMotion_rest > 0.0) {
+      float bluer = motionTone(${at});
+      kelvin *= exp2(bluer);
+      ${turns} += bluer * u_motionEye_tint;
+    }`
+
 // The tint a fast flight gives a stroke that ends at `at` on the picture (CSS pixels), over "tinted" and "kelvin", which
 // the text it stands in declares; read from PARTICLE_ROWS and the uniforms beside them
 export const flightTint = (at: string) => `    // Relativistic aberration, stylised: light ahead shifts blue, light off the line of flight shifts red.
@@ -225,6 +234,9 @@ ${STOOD_GLSL}` : ''}
   // shift and its width a_secondLight's, in front of the holes
   uniform float u_second;
 ${declareRows(PARTICLE_ROWS)}
+${declareRows(MOTION_ROWS)}
+${declareRows(MOTION_EYE_ROWS)}
+${MOTION_PLACE_GLSL}
   uniform float u_doppler;    // 0 at rest, 1 near the speed of light
   uniform vec3 u_tintAhead;   // the tint of a fast flight: its colour along the line of flight,
   uniform vec3 u_tintEdge;    // its colour away from it, up to a quarter turn,
@@ -293,7 +305,9 @@ ${ordered ? '    v_front = max(v_front, u_orderSide_before);\n' : ''}    v_cut =
     // at Doppler Tint doublings, toward the ring's two colours (shiftTint)
     // The second image's light left the particle along a ray of its own, shifted by its own motion there
     float kelvin = u_second > 0.0 && a_heat > 0.0 ? a_secondLight.y : a_heat;
-    vec3 tinted = shiftTint(a_color.rgb, u_second > 0.0 && a_heat <= 0.0 ? a_secondLight.y : a_style.w, u_shiftToward, u_shiftAway);
+    float turns = u_second > 0.0 && a_heat <= 0.0 ? a_secondLight.y : a_style.w;
+${motionTint('a_segment.zw', 'turns')}
+    vec3 tinted = shiftTint(a_color.rgb, turns, u_shiftToward, u_shiftAway);
 ${flightTint('a_segment.zw')}
     // A stroke that crosses the boundary of the holes passes to the other layer where it does
     if (a_style.z > 0.0 && u_second <= 0.0) v_cut = vec2(along - a_style.z * len, 1.0);

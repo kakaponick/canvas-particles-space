@@ -11,6 +11,7 @@ import { BEHIND_GLSL } from './behind_glsl'
 import { DENT_GLSL, RIDE_GLSL } from './sheet_glsl'
 import { MODERN_VERTEX, STROKE_REACH } from './stroke_shaders'
 import { declareRows, heldText, type UniformRows } from './uniform_rows'
+import { MOTION_EYE_ROWS, MOTION_PLACE_GLSL, MOTION_ROWS } from './camera_motion'
 import { SHIFT_GLSL } from './shift_light'
 import { MOTION_LIGHT_GLSL } from './step_light'
 import { DISC_HEAT_GLSL, DISC_SHIFT_GLSL } from './disc_glsl'
@@ -1011,6 +1012,9 @@ ${MOTION_LIGHT_GLSL}
 const ORBIT_GLSL = `
   uniform vec2 u_resolution;  // drawing buffer size in device pixels
 ${declareRows(ORBIT_ROWS)}
+${declareRows(MOTION_ROWS)}
+${declareRows(MOTION_EYE_ROWS)}
+${MOTION_PLACE_GLSL}
   uniform float u_dimmed;     // brightness every trace has lost since the traces began
   uniform vec3 u_turnZ;       // where it turns the scene's z axis
   uniform vec2 u_orbitFrom;   // the black hole's place from the vanishing point, device pixels
@@ -1236,6 +1240,8 @@ ${framed ? `    vec2 frameZ = unpackHalf2x16(frameAt.y);
     vec3 frame = mix(vec3(unpackHalf2x16(frameAt.x), frameZ.x), vec3(frameZ.y, unpackHalf2x16(frameAt.z)), share);
 ` : `    vec3 frame = vec3(0.0);
 `}    float kept = starLight(left, frame, mix(from, to, share), ray, shifted);
+    // (and its colour by the camera's own motion, whose light is the composite's: camera_motion.ts)
+    if (u_cameraMotion_rest > 0.0) shifted += motionTone(u_zoom_centre + (mix(first, last, toLast) - u_zoom_centre) / u_zoom_zoom);
     v_color = vec4(shiftTint(colour, shifted * u_toward_tint, u_toward_colour, u_away_colour), lit * brightness * u_seen * pow(kept, 1.0 / SCREEN_GAMMA));
     v_front = position.x < 0.0 ? front.x : front.y;
     // The image's light is its area's in front of the holes; behind them the lens's own reading holds it
@@ -1440,6 +1446,9 @@ const FLOW_GLSL = `
 
   uniform vec2 u_resolution;    // drawing buffer size in device pixels
 ${declareRows(FLOW_ROWS)}
+${declareRows(MOTION_ROWS)}
+${declareRows(MOTION_EYE_ROWS)}
+${MOTION_PLACE_GLSL}
   // The camera sees the flow (u_turnX_focal, its focal length, is 0 while the traced disc's map is drawn)
 #define FLOW_3D (u_turnX_focal > 0.0)
   uniform vec2 u_flowFrom;      // the black hole's place from the vanishing point, device pixels
@@ -2185,6 +2194,8 @@ ${FLOW_GLSL}
           kept *= flowBeside(place, normalize(vec3(image - u_place_hole + u_flowFrom, u_turnX_focal)), shifted);
         }
       }
+      // Its colour by the camera's own motion, whose light is the composite's (camera_motion.ts)
+      if (u_cameraMotion_rest > 0.0) shifted += motionTone(u_zoom_centre + (mix(start, finish, toNewer) - u_zoom_centre) / u_zoom_zoom);
       if (u_shift_unit > 0.0 && u_heat_share > 0.0) {
         // Its inner edge is the last stable orbit of its tilt round a spin (u_orbit), as the traced disc's is
         float heat = u_heat_share * (u_orbit_spin != 0.0

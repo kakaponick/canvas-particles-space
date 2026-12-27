@@ -71,6 +71,8 @@ export interface EarthView {
 }
 
 export interface EarthFrame {
+  /** Radians a second of life the flight goes round the Earth's middle */
+  rate: number
   /** Its light, a multiple of the picture's own; 0 none, and no Earth */
   light: number
   place: number
@@ -123,7 +125,7 @@ export function createEarthFrame (): EarthFrame {
   for (const key of EARTH_LOOK) look[key] = 0
   return {
     light: 0, place: 0, look, lens: 1, run: 0, aim: 0, cut: false, lap: 0, arrived: 1, dissolve: 0, flown: 0, lapTakes: Infinity, views: [createView(), createView()],
-    aimed: new Float64Array(5).fill(NaN), dt: 0, radius: 0, unit: 1, mass: 0, takes: 1, carried: 0, returns: 0, head: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
+    aimed: new Float64Array(5).fill(NaN), dt: 0, radius: 0, unit: 1, mass: 0, takes: 1, carried: 0, rate: 0, returns: 0, head: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
     held: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), north: new Float64Array([0, 0, -1]), sun: new Float64Array([0, 0, -1]), work: new Float64Array(42)
   }
 }
@@ -316,6 +318,7 @@ export function standEarth (frame: EarthFrame, state: SimulationSettings, world:
   const returns = Math.floor(frame.lap / laps)
   if (returns !== frame.returns) frame.cut = true
   frame.returns = returns
+  frame.rate = earthRate(above)
   frame.carried = (earthRate(above) * (lap < Infinity ? frame.run - returns * laps * lap : frame.run)) % FULL_TURN
   layEarthHead(frame.head, state)
   layFlight(work, state, frame.flown)
@@ -330,10 +333,11 @@ export function standEarth (frame: EarthFrame, state: SimulationSettings, world:
  * Puts the flight under the viewer's own camera (layCamera): `laid` holds the turns and moves the viewer asks for, and takes those of
  * the two together. The viewer turns, rolls and moves the picture the lens has where the flight is. Orbit Angle and Elevation turn it
  * too over a place, whose fine maps end some 20 degrees off; over the whole Earth they carry the camera round its middle, the lens
- * keeping its angle to the ground.
+ * keeping its angle to the ground. `later`: seconds of life the flight is taken on by.
  */
-export function carryCamera (frame: EarthFrame, laid: CameraLaid) {
-  const { head, work, carried } = frame
+export function carryCamera (frame: EarthFrame, laid: CameraLaid, later = 0) {
+  const { head, work } = frame
+  const carried = frame.carried + later * frame.rate
   const { pivot } = laid
   // The flight's turn of the scene about the Earth's middle, along the lens's axes (12): the middle stands still for the camera
   const c = Math.cos(carried)

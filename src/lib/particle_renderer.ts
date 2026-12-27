@@ -56,6 +56,7 @@ import type { SystemFrame } from './system_light'
 import { createSteadyTrails } from './steady_trails'
 import { createSystemHand, sendStrokeOrder, strokeOrderUniforms, systemNear, type SystemView } from './system_pass'
 import { createNebulaCube, createNebulaMaps, startNebulaPrograms, type NebulaMaps, type NebulaPrograms } from './nebula_map'
+import { MOTION_EYE_ROWS, MOTION_ROWS, motionPlace, sendMotion } from './camera_motion'
 import { cameraPose, holeFrame, POSE_SLOTS, seenAtHole, seenSpin } from './camera_pose'
 import type { BeamLaid } from './pulsar_beam'
 import {
@@ -512,6 +513,12 @@ export interface CompositeSettings extends Record<CompositeCopy, number>, BeamLa
   // The camera in a struck hole's field (cameraWave in camera_wave.ts): each tone at the camera, J and the
   // camera's distance in M; its last float 1 while the camera stands in the field
   cameraWave: Float32Array
+  // The camera's own motion (layCameraMotion in camera_motion.ts): its velocity along its right, down and ahead, shares of
+  // light's speed, and 1 / g, 0 for one seen at rest; the zoom the layers are drawn at for it, the point it holds and how
+  // far past the picture they reach (layMotionLens); the picture's middle and focal length. CSS pixels
+  cameraMotion: Float32Array
+  motionLens: Float32Array
+  motionEye: Float32Array
   // The gravitational waves, which the sheet draws (waveSheet in space_grid.ts) and the composite does not: a
   // wave moves no picture across its path (docs/scene.md, "Every gravitational wave"). The terms of a struck
   // hole whose wave is out (ring_modes.ts), RING_TERM_FLOATS each, along the sheet's two directions (ringForms)
@@ -1336,13 +1343,17 @@ export function createParticleRenderer (
   const fadeUniforms = rowUniforms(gl, fadeProgram, FADE_ROWS)
   const particleUniformsOf = (program: WebGLProgram) => ({
     ...getUniforms(gl, program, ['resolution', 'pixelRatio', 'center', 'doppler', 'tintAhead', 'tintEdge', 'tintBehind', 'shiftToward', 'shiftAway', 'heatScale', 'energy', 'second'] as const),
-    ...rowUniforms(gl, program, PARTICLE_ROWS)
+    ...rowUniforms(gl, program, PARTICLE_ROWS),
+    ...rowUniforms(gl, program, MOTION_ROWS),
+    ...rowUniforms(gl, program, MOTION_EYE_ROWS)
   })
   const particleUniforms = particleUniformsOf(particleProgram)
   const plainParticleUniforms = particleUniforms
   const orbitUniformsOf = (program: WebGLProgram) => ({
     ...getUniforms(gl, program, ['resolution', 'dimmed', 'turnZ', 'orbitFrom', 'second', 'seen', 'order', 'cuts', 'drawnFrom', 'particles', 'ringFrom', 'ringRoom', 'stretches'] as const),
     ...rowUniforms(gl, program, ORBIT_ROWS),
+    ...rowUniforms(gl, program, MOTION_ROWS),
+    ...rowUniforms(gl, program, MOTION_EYE_ROWS),
     ...rowUniforms(gl, program, SIDE_ROWS)
   })
   const orbitUniforms = orbitUniformsOf(orbitProgram)
@@ -1383,6 +1394,8 @@ export function createParticleRenderer (
   const gridUniforms = {
     ...getUniforms(gl, gridProgram, ['resolution', 'pixelRatio', ...SHEET_UNIFORMS, 'jolt', 'front', 'body', 'lightColor', 'flashColor'] as const),
     ...rowUniforms(gl, gridProgram, GRID_LINE_ROWS),
+    ...rowUniforms(gl, gridProgram, MOTION_ROWS),
+    ...rowUniforms(gl, gridProgram, MOTION_EYE_ROWS),
     ...rowUniforms(gl, gridProgram, GRID_LIGHT_ROWS),
     ...rowUniforms(gl, gridProgram, GRID_GHOST_ROWS)
   }
@@ -1405,6 +1418,8 @@ export function createParticleRenderer (
       'resolution', ...SHEET_UNIFORMS, 'flowFrom', 'second', 'seen', 'order', 'cuts', 'particles'
     ] as const),
     ...rowUniforms(gl, program, FLOW_ROWS),
+    ...rowUniforms(gl, program, MOTION_ROWS),
+    ...rowUniforms(gl, program, MOTION_EYE_ROWS),
     ...rowUniforms(gl, program, RIDE_ROWS),
     ...rowUniforms(gl, program, SIDE_ROWS)
   })
@@ -2256,6 +2271,8 @@ export function createParticleRenderer (
   // The trails drawn anew while the camera moves (steady_trails.ts), made while Camera Trails is off
   const steady = createSteadyTrails(gl, parallelCompile)
   let systemLaid = false
+  // The motion of a camera seen at rest (sendMotion)
+  const STILL = new Float32Array(4)
   const systemView: SystemView = { width: 1, height: 1, ratio: 1, zoom: 1, zoomX: 0, zoomY: 0 }
   function drawSystem (frame: FrameInput, stepped: boolean) {
     systemLaid = true
@@ -2436,6 +2453,8 @@ export function createParticleRenderer (
     put4(gl, u.zoomFrom, 'centre.x', own.fromZoomX * ratio, 'centre.y', own.fromZoomY * ratio, 'zoom', own.fromZoom, '', 0)
     setUniform1f(gl, u.second, 0)
     setUniform1f(gl, u.heatScale, frame.heatScale)
+    const eye = frame.composite.motionEye
+    sendMotion(gl, u, frame.composite.cameraMotion, eye[0], eye[1], eye[2], frame.step.particleDopplerTint)
   }
 
   // Draws the particles' trails anew into the layers a frame's strokes go to, as the camera sees them now, `energy` the
@@ -2763,6 +2782,8 @@ export function createParticleRenderer (
     gl.useProgram(framed && orbitFramedProgram ? orbitFramedProgram : orbitProgram)
     const orbitUniforms = framed && orbitFramedUniforms ? orbitFramedUniforms : plainOrbitUniforms
     sendOrbit(orbitUniforms, frame, front)
+    const eye = frame.composite.motionEye
+    sendMotion(gl, orbitUniforms, frame.composite.cameraMotion, eye[0] * ratio, eye[1] * ratio, eye[2] * ratio, 0)
     // A star's light is shifted as the field's particles' is: its motion at Particle Doppler, its climb at
     // Redshift, the growth's stretch at Far Redshift (E9), its colour turned toward the ring's two by Doppler Tint
     // (docs/scene/light.md)
@@ -3044,6 +3065,9 @@ export function createParticleRenderer (
     const composite = frame.composite
     const step = frame.step
     const riding = step.ride > 0 && !onMap
+    // (the traced disc's map has no camera)
+    const eye = composite.motionEye
+    sendMotion(gl, u, onMap ? STILL : composite.cameraMotion, eye[0] * ratio, eye[1] * ratio, eye[2] * ratio, 0)
     const timed = flowTimed(frame, flow, onMap)
     // The map: the equator straight on, its centre the hole, DISC_MAP_SIZE texels across twice its reach; a
     // stroke as wide in black hole radii as it is drawn on the screen at the hole's distance
@@ -3810,6 +3834,7 @@ export function createParticleRenderer (
     setUniform1f(gl, u.cameraZoom, Math.max(settings.cameraZoom, 0.05))
     setUniform2f(gl, u.zoomCenter, settings.zoomX * ratio, settings.zoomY * ratio)
     put4(gl, u.layerZoom, 'centre.x', own.layerZoomX * ratio, 'centre.y', own.layerZoomY * ratio, 'zoom', own.layerZoom, '', 0)
+    sendMotion(gl, u, settings.cameraMotion, settings.motionEye[0], settings.motionEye[1], settings.motionEye[2], 0)
     setUniform2f(gl, u.shake, settings.shakeX * ratio, settings.shakeY * ratio)
     setUniform1f(gl, u.letterbox, settings.letterbox * ratio)
     put2(gl, u.vignetteSpan, 'from', settings.vignetteStart, 'to', Math.max(settings.vignetteEnd, settings.vignetteStart + 0.001))
@@ -4290,6 +4315,20 @@ export function createParticleRenderer (
   // hole's distance (0 = nothing is in front). The share of it behind the holes that Sheet Through Lens
   // takes is drawn instead into the layer of lines (`intoLayer`), at the layer's zoom and with no shake,
   // which the composite pass reads through the lens and lays the shadow over
+  // Where the composite put a hole of the finished frame, seen at `x`, `y` by a camera at rest: the point, device pixels, and
+  // how many device pixels a CSS pixel of its shadow is, into `holeAt`
+  function seeHoleAt (c: CompositeSettings, x: number, y: number) {
+    holeAt[0] = x
+    holeAt[1] = y
+    holeAt[2] = 1
+    if (c.cameraMotion[3] > 0) motionPlace(c.cameraMotion, x, y, c.motionEye[0], c.motionEye[1], c.motionEye[2], holeAt)
+    const zoom = Math.max(c.cameraZoom, 0.05)
+    holeAt[0] = (c.zoomX + (holeAt[0] - c.shakeX - c.zoomX) * zoom) * ratio
+    holeAt[1] = (c.zoomY + (holeAt[1] - c.shakeY - c.zoomY) * zoom) * ratio
+    holeAt[2] *= zoom * ratio
+  }
+  const holeAt = new Float64Array(3)
+
   function drawGrid (grid: GridSettings, settings: CompositeSettings, front: number, intoLayer: boolean) {
     const u = gridUniforms
     const zoom = Math.max(settings.cameraZoom, 0.05)
@@ -4357,6 +4396,7 @@ export function createParticleRenderer (
         'on', ghost > 0 ? 1 : 0)
     }
     if (intoLayer) {
+      sendMotion(gl, u, STILL, 0, 0, 1, 0)
       put2(gl, u.kept, 'behind', lensed, 'front', 0)
       put4(gl, u.lens, 'centre.x', own.layerZoomX, 'centre.y', own.layerZoomY, 'zoom', own.layerZoom, '', 0)
       setUniform2f(gl, u.jolt, 0, 0)
@@ -4364,20 +4404,15 @@ export function createParticleRenderer (
       put4(gl, u.shadow2, 'centre.x', 0, 'centre.y', 0, 'radius', 0, '', 0)
       put2(gl, u.frame, 'height', height, 'letterbox', 0)
     } else {
+      const eye = grid.motionEye
+      sendMotion(gl, u, grid.motion, eye[0], eye[1], eye[2], 0)
       put2(gl, u.kept, 'behind', 1 - lensed, 'front', 1)
       put4(gl, u.lens, 'centre.x', settings.zoomX, 'centre.y', settings.zoomY, 'zoom', zoom, '', 0)
       setUniform2f(gl, u.jolt, settings.shakeX, settings.shakeY)
-      // Where the composite pass put the black hole on the frame
-      put4(gl, u.shadow,
-        'centre.x', (settings.zoomX + (settings.holeX - settings.shakeX - settings.zoomX) * zoom) * ratio,
-        'centre.y', (settings.zoomY + (settings.holeY - settings.shakeY - settings.zoomY) * zoom) * ratio,
-        'radius', drawnAtHole(settings) * zoom * ratio,
-        '', 0)
-      put4(gl, u.shadow2,
-        'centre.x', (settings.zoomX + (settings.companionX - settings.shakeX - settings.zoomX) * zoom) * ratio,
-        'centre.y', (settings.zoomY + (settings.companionY - settings.shakeY - settings.zoomY) * zoom) * ratio,
-        'radius', settings.companionRadius * zoom * ratio,
-        '', 0)
+      seeHoleAt(settings, settings.holeX, settings.holeY)
+      put4(gl, u.shadow, 'centre.x', holeAt[0], 'centre.y', holeAt[1], 'radius', drawnAtHole(settings) * holeAt[2], '', 0)
+      seeHoleAt(settings, settings.companionX, settings.companionY)
+      put4(gl, u.shadow2, 'centre.x', holeAt[0], 'centre.y', holeAt[1], 'radius', settings.companionRadius * holeAt[2], '', 0)
       put2(gl, u.frame, 'height', height, 'letterbox', settings.letterbox * ratio)
     }
 
@@ -4419,8 +4454,17 @@ export function createParticleRenderer (
       own.layerZoom = Math.max(frame.composite.cameraZoom, 1)
       own.layerZoomX = own.layerZoom > 1 ? frame.composite.zoomX : 0
       own.layerZoomY = own.layerZoom > 1 ? frame.composite.zoomY : 0
+      // A camera in motion sees more than the picture holds, or another part of it (layMotionLens)
+      const wide = frame.composite.motionLens
+      if (wide[0] > 0) {
+        own.layerZoom = wide[0]
+        own.layerZoomX = wide[1]
+        own.layerZoomY = wide[2]
+      }
       const turned = own.layerZoom / own.fromZoom
-      const shifted = (Math.abs(own.layerZoomX - own.fromZoomX) + Math.abs(own.layerZoomY - own.fromZoomY)) * (Math.max(own.layerZoom, own.fromZoom) - 1)
+      const shifted = Math.min(own.layerZoom, own.fromZoom) < 1
+        ? Math.abs(own.layerZoomX * (1 - own.layerZoom) - own.fromZoomX * (1 - own.fromZoom)) + Math.abs(own.layerZoomY * (1 - own.layerZoom) - own.fromZoomY * (1 - own.fromZoom))
+        : (Math.abs(own.layerZoomX - own.fromZoomX) + Math.abs(own.layerZoomY - own.fromZoomY)) * (Math.max(own.layerZoom, own.fromZoom) - 1)
       if (turned > frame.cutZoom || turned * frame.cutZoom < 1 || shifted > frame.cameraCutShift) {
         own.fromZoom = own.layerZoom
         own.fromZoomX = own.layerZoomX
@@ -4595,9 +4639,10 @@ export function createParticleRenderer (
       const c = frame.composite
       const zoom = Math.max(c.cameraZoom, 0.05)
       // The main hole's shadow where the composite pass put it, and the radii Hole Clearing clears, as drawGrid sends them
-      const radius = drawnAtHole(c) * zoom * ratio
-      photonShadow[0] = (c.zoomX + (c.holeX - c.shakeX - c.zoomX) * zoom) * ratio
-      photonShadow[1] = (c.zoomY + (c.holeY - c.shakeY - c.zoomY) * zoom) * ratio
+      seeHoleAt(c, c.holeX, c.holeY)
+      const radius = drawnAtHole(c) * holeAt[2]
+      photonShadow[0] = holeAt[0]
+      photonShadow[1] = holeAt[1]
       photonShadow[2] = radius * frame.grid.clearFrom
       photonShadow[3] = radius * Math.max(frame.grid.clearTo, frame.grid.clearFrom)
       const front = sheetFront(frame)
@@ -4620,9 +4665,10 @@ export function createParticleRenderer (
     if ((parts & PART.marks) > 0) {
       const c = frame.composite
       const zoom = Math.max(c.cameraZoom, 0.05)
-      const radius = c.horizon * zoom * ratio * frame.marks.body
-      marksBody[0] = (c.zoomX + (c.holeX - c.shakeX - c.zoomX) * zoom) * ratio
-      marksBody[1] = (c.zoomY + (c.holeY - c.shakeY - c.zoomY) * zoom) * ratio
+      seeHoleAt(c, c.holeX, c.holeY)
+      const radius = c.horizon * holeAt[2] * frame.marks.body
+      marksBody[0] = holeAt[0]
+      marksBody[1] = holeAt[1]
       marksBody[2] = radius
       marksBody[3] = radius
       if (marksDrawer === undefined) {

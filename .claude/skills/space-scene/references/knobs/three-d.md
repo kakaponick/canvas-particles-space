@@ -6,7 +6,7 @@ line of flight; `cameraFloat` 0 with it holds the frame still.
 Keys: the circle `cameraYaw`, `cameraPitch`, `cameraSpin`; off the circle `cameraRoll`,
 `cameraLookYaw`, `cameraLookPitch`, `cameraMoveRight`, `cameraMoveUp`, `cameraMoveIn`; a hand `cameraFloat`,
 `cameraFloatRate`, `cameraFloatAside`, `cameraFloatUp`, `cameraFloatTremor`, `cameraBank`, `cameraBankLag`,
-`cameraBankMax`; the nearest its pivot may lie `threeDNearest` (a share of `farZ`).
+`cameraBankMax`; what its own speed makes of the picture `cameraOwnSpeed`; the nearest its pivot may lie `threeDNearest` (a share of `farZ`).
 
 - The camera circles the hole half the frame's long side over the shadow's radius away: about 11 radii at the
   default size in a wide or a vertical frame, about 6 in a square one. `cameraMoveIn` near that distance is at
@@ -25,6 +25,15 @@ Keys: the circle `cameraYaw`, `cameraPitch`, `cameraSpin`; off the circle `camer
   and leaning rings turn with the view.
 - `cameraRoll` turns the ring's bright side (`ringSide`) with the picture; the circle and the head move it
   only through `ringSpinFollow`.
+- A camera in motion sees the sky crowd ahead of it, brighter and bluer, by `cameraOwnSpeed`, the share of its speed
+  that shows: none at 0, all of it at 1, as in `Nature`. What carries it counts, `cameraSpin` and a film's keys of
+  `cameraYaw`, `cameraPitch` and the three moves; the head, the roll and the hand do not. It is taken over the scene's light, which
+  crosses 1.2 of the frame's short side a second at the hole's distance; round the Earth over true light, too small to
+  see. At the default size a move of a shadow's radius a second is about 0.07 of light's speed, and a turn round the
+  hole of 18° a second about 0.23 in a wide or a vertical frame. The seconds are the scene's: keys under slow motion at
+  0.1 count ten times as fast. Past light's speed it is seen at 0.99 of it, and a fast swing round the hole or move
+  aside darkens the frame. Matter stands in a flat picture, so ahead of a fast
+  flight in (past half of it) the frame's corners hold sky and no field.
 - A hand: `cameraFloat` 1 for a nervous close shot, `cameraBank` 0.2 for a drone's swoop, both 0 for a
   locked-off tripod.
 - A fly-by: `cameraMoveRight` held at a few radii while `cameraMoveIn` runs from below 0 to past the camera's

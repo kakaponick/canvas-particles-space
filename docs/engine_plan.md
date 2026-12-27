@@ -23,7 +23,6 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 | 5.1 The hole's mass in suns | 2.5 | Kilometres and seconds for every body |
 | 6.1 What two stacked bends leave out, in numbers | | What 6.2 is decided by |
 | 6.2 A pair's rays on a grid | 6.1 | Two close shadows bend each other as in nature |
-| 6.3 The camera's own speed | | What a camera in motion sees: aberration and its Doppler shift |
 
 6.1 runs beside all of 2. 3.1 starts from the program of the newborn's past, which draws nothing already
 (`STEP_SEEN` of `step_gates.ts`).
@@ -182,7 +181,7 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
 - **Done when.** Laws: one sun gives 2.953 km and 9.85 microseconds, and by the two numbers a circle one astronomical
   unit out takes a year. A scene draws the same bytes at two masses.
 
-## 6. One law of light for two holes and a camera in motion
+## 6. One law of light for two holes
 
 ### 6.1 What two stacked bends leave out, in numbers
 
@@ -205,19 +204,6 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
 - **Done when.** The sky and both shadows stand within a pixel of the rays followed one by one, at the closest Distance
   and at the default. A frame's cost stands in `docs/composite_cost.md`.
 
-### 6.3 The camera's own speed
-
-- **Now.** Everything is seen as by a camera at rest. Auto Orbit at 18 degrees a second moves it at 0.23 of light's speed at
-  the defaults, and the slider's end at 2.3 (by hand).
-- **Target.** Directions crowd ahead of the camera and light shifts by its motion, by a knob that is a share of its own
-  speed, 1 the real thing and never past light's. A spacecraft's flight counts by its true share, 0.0026 % of light's at
-  the station's height: the scene's slower light would make it up to 1 %, and matter would shift against the Earth by up
-  to 10 px at 1080p (by hand). Decided: 0 by default, since a film's camera move is a way of looking and no flight, and
-  1 in the Nature preset.
-- **Way.** Every direction laid on the picture passes one law (`pictureLine`, `onPicture` in `behind_glsl.ts`); the
-  motion is taken there, once, for the sky, the particles, the holes and the bodies.
-- **Done when.** At 0.5 of light's speed the sky ahead crowds as aberration says and brightens as Beaming does, and a
-  particle, a hole's edge and a star at one place of the sky stay together.
 
 ## Not in this plan
 

@@ -1,5 +1,6 @@
 import { FRONT_FIELD_RADII, FRONT_FIELD_ROWS, MEASURE_GLSL } from './light_front'
 import { KERR_FIELD_FROM } from './sheet_light'
+import { MOTION_EYE_ROWS, MOTION_LAID_GLSL, MOTION_ROWS } from './camera_motion'
 import { SHEET_GLSL } from './sheet_glsl'
 import { RING_VECTORS } from './space_grid'
 import { STROKE_REACH } from './stroke_shaders'
@@ -64,6 +65,9 @@ export const gridVertexShaderSource = `
   uniform vec2 u_resolution;  // drawing buffer size in device pixels
   uniform float u_pixelRatio;
 ${declareRows(GRID_LINE_ROWS)}
+${declareRows(MOTION_ROWS)}
+${declareRows(MOTION_EYE_ROWS)}
+${MOTION_LAID_GLSL}
   uniform vec2 u_jolt;        // the scene camera's shake (0 into the layer the lens reads, which the composite pass shakes)
   uniform float u_front;      // the nearer black hole's distance from the camera as a share of the main one's (0 = nothing is in front)
   uniform float u_body;       // a planet at the main hole: the radius on the plane within which the sheet lies inside it (0 = none)
@@ -210,7 +214,7 @@ ${declareRows(GRID_GHOST_ROWS)}
   // Where a camera-space point lands on the frame, with the scene camera's zoom and shake; z: how much wider than at
   // the focal length's distance a line is drawn there
   vec3 onFrame (vec3 seen) {
-    vec2 point = u_lens_centre + (sheetScreen(seen) - u_jolt - u_lens_centre) * u_lens_zoom;
+    vec2 point = u_lens_centre + (motionLaid(sheetScreen(seen)) - u_jolt - u_lens_centre) * u_lens_zoom;
     return vec3(point, u_sheetU_focal / seen.z * u_lens_zoom);
   }
 

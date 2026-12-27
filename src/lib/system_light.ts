@@ -38,6 +38,7 @@
 // the mass in the hole's, as system_motion.ts's. The camera's frame is its right, its down and ahead of it. Nothing is
 // allocated in a frame.
 import { lightLuma, starLight } from './black_body'
+import { motionBluer } from './camera_motion'
 import { NO_SHADOW, pastBall } from './centre'
 import { tiltPlane } from './companion'
 import { kerrLapse } from './kerr_orbit'
@@ -755,6 +756,7 @@ const facing = new Float64Array(3)
 // Each body's own Colour, read once while it stands (readSceneColor)
 const grounds = Array.from({ length: SYSTEM_MOST }, createSceneColor)
 const order = new Float64Array(SYSTEM_MOST)
+const STILL = new Float64Array(4)
 
 const turnX = (pose: ArrayLike<number>, x: number, y: number, z: number) => pose[0] * x + pose[1] * y + pose[2] * z
 const turnY = (pose: ArrayLike<number>, x: number, y: number, z: number) => pose[3] * x + pose[4] * y + pose[5] * z
@@ -763,11 +765,11 @@ const turnZ = (pose: ArrayLike<number>, x: number, y: number, z: number) => pose
 /**
  * Lays the frame of the system `system` round the holes `holes`, as the camera of `settings` and `pose` sees it: `hole` is
  * the spring the scene's hole stands on, `carried` what kicks and the bodies' own pull have moved it by, `disc` the traced
- * disc's two directions and its axis in the camera's frame (null: none is drawn).
+ * disc's two directions and its axis in the camera's frame (null: none is drawn), `motion` the camera's own (layCameraMotion).
  */
 export function layStarSystem (
   out: SystemFrame, system: StarSystem, holes: SystemHoles, state: SimulationSettings, settings: StepSettings, hole: { x: number, y: number },
-  carried: SystemCarried, pose: ArrayLike<number>, disc: ArrayLike<number> | null
+  carried: SystemCarried, pose: ArrayLike<number>, disc: ArrayLike<number> | null, motion: ArrayLike<number> = STILL
 ) {
   out.shown = 0
   out.lens[0] = 0
@@ -897,7 +899,10 @@ export function layStarSystem (
       image.motion[i][0] = turnX(pose, worldSeen[0], worldSeen[1], worldSeen[2])
       image.motion[i][1] = turnY(pose, worldSeen[0], worldSeen[1], worldSeen[2])
       image.motion[i][2] = turnZ(pose, worldSeen[0], worldSeen[1], worldSeen[2])
-      image.motion[i][3] = settings.gravityRedshift * worldSeen[6] + settings.cameraClimb + grown * Math.sqrt(x * x + y * y + z * z)
+      const far = Math.sqrt(x * x + y * y + z * z)
+      image.motion[i][3] = settings.gravityRedshift * worldSeen[6] + settings.cameraClimb + grown * far
+      // The camera's own motion, the same all over the body (camera_motion.ts)
+      if (motion[3] > 0) image.motion[i][3] += motionBluer(motion, x / far, y / far, z / far)
       image.observer[i][0] = turnX(pose, worldSeen[3], worldSeen[4], worldSeen[5])
       image.observer[i][1] = turnY(pose, worldSeen[3], worldSeen[4], worldSeen[5])
       image.observer[i][2] = turnZ(pose, worldSeen[3], worldSeen[4], worldSeen[5])

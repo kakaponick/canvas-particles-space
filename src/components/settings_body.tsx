@@ -112,6 +112,7 @@ function SettingsBody () {
             <SettingSlider field="cameraX" />
             <SettingSlider field="cameraY" />
             <SettingSlider field="cameraPair" />
+            <SettingSlider field="cameraOwnSpeed" />
             <SettingSlider field="frameMetres" />
           </SettingsGroup>
           <SettingsFine>

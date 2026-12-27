@@ -5,9 +5,10 @@
 // holes' rays are most of the work.
 
 import { BEHIND_GLSL } from './behind_glsl'
+import { MOTION_EYE_ROWS, MOTION_PLACE_GLSL, MOTION_ROWS } from './camera_motion'
 import { SHIFT_GLSL } from './shift_light'
 import { SHEET_SHARE } from './step_record'
-import { ORDER_ROWS, PARTICLE_ROWS, STOOD_GLSL, STROKE_MOST, STROKE_REACH, flightTint } from './stroke_shaders'
+import { ORDER_ROWS, PARTICLE_ROWS, STOOD_GLSL, STROKE_MOST, STROKE_REACH, flightTint, motionTint } from './stroke_shaders'
 import { ORDER_GLSL } from './system_light'
 import { declareRows, type UniformRows } from './uniform_rows'
 
@@ -22,7 +23,7 @@ export const STEADY_ROWS = {
   // Each hole's outline, as shadowToward reads it
   steadySpin: ['main.x', 'main.y', 'second.x', 'second.y'],
   // The camera the images are seen by (imageMass, imageGrowth); Ray Image, 0 with no hole in front of the camera
-  steadyLens: ['mass', 'growth', 'image', '']
+  steadyLens: ['mass', 'growth', 'image', 'past']
 } as const satisfies UniformRows
 
 // The packed uniforms of a stretch: how long ago its newer and its older end were kept, 60 Hz frames; the e-folds of its
@@ -162,7 +163,7 @@ ${STOOD_GLSL}
   }
 
   bool onPicture (vec2 at) {
-    return all(greaterThanEqual(at, vec2(0.0))) && all(lessThanEqual(at, u_picture));
+    return all(greaterThanEqual(at, vec2(-u_steadyLens_past))) && all(lessThanEqual(at, u_picture + u_steadyLens_past));
   }
 
   void main () {
@@ -302,6 +303,9 @@ export const steadyVertexShaderSource = `#version 300 es
 ${declareRows(STRETCH_ROWS)}
 ${declareRows(PARTICLE_ROWS)}
 ${declareRows(ORDER_ROWS)}
+${declareRows(MOTION_ROWS)}
+${declareRows(MOTION_EYE_ROWS)}
+${MOTION_PLACE_GLSL}
   uniform float u_doppler;
   uniform vec3 u_tintAhead;
   uniform vec3 u_tintEdge;
@@ -397,6 +401,7 @@ ${ORDER_GLSL}
     vec2 tone = unpackHalf2x16(look.y);
     float kelvin = tone.y > 0.0 ? exp2(tone.y) : 0.0;
     vec3 palette = vec3(marks & 0xffu, (marks >> 8) & 0xffu, (marks >> 16) & 0xffu) / 255.0;
+${motionTint('to.xy', 'tone.x')}
     vec3 tinted = shiftTint(palette, tone.x, u_shiftToward, u_shiftAway);
 ${flightTint('to.xy')}
     v_ends = vec2(along, len - along);

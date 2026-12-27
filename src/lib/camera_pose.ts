@@ -190,6 +190,10 @@ export interface CameraLaid {
   pivot: number
 }
 
+export interface CameraOwn extends CameraLaid {
+  moveUnit: number
+}
+
 // Carried between frames (the scene's `view`): `spin` the radians Auto Orbit has turned it, `circle` last frame's
 // circle angle in degrees (-1e9 before the first), `swing` its speed, smoothed.
 export interface CameraHeld {
@@ -202,12 +206,13 @@ export interface CameraHeld {
  * Lays a frame's camera into `laid` and its pose into `pose`, `dt` seconds after the last: `filmSeconds` those seconds by
  * the film's clock (`dt` too, but in a film at another speed), `time` the scene's clock; the moves' unit comes from
  * `shadowRadius` (the hole at its full size, 0 with none), `shortSide` and the focal length `focal`, CSS pixels. `carry` puts what
- * carries the camera along under its turns (carryCamera in earth.ts).
+ * carries the camera along under its turns (carryCamera in earth.ts). `own` takes its turns and moves before that, and what a radius
+ * of its moves is, scene units.
  */
 export function layCamera (
   laid: CameraLaid, view: CameraHeld, pose: Float64Array, state: SimulationSettings, dt: number, filmSeconds: number,
   reducedMotion: boolean, time: number, pivot: number, shadowRadius: number, shortSide: number, focal: number,
-  carry: ((laid: CameraLaid) => void) | null = null
+  carry: ((laid: CameraLaid) => void) | null = null, own: CameraOwn | null = null
 ) {
   view.spin = (view.spin + state.cameraSpin * DEGREE * dt) % FULL_TURN
   const yaw = state.cameraYaw * DEGREE + view.spin
@@ -245,6 +250,18 @@ export function layCamera (
   laid.moveUp = moveUp
   laid.moveIn = moveIn
   laid.pivot = pivot
+  if (own) {
+    own.yaw = yaw
+    own.pitch = pitch
+    own.roll = roll
+    own.lookYaw = lookYaw
+    own.lookPitch = lookPitch
+    own.moveRight = moveRight
+    own.moveUp = moveUp
+    own.moveIn = moveIn
+    own.pivot = pivot
+    own.moveUnit = moveUnit
+  }
   if (carry) carry(laid)
   cameraPose(laid.yaw, laid.pitch, laid.roll, laid.lookYaw, laid.lookPitch, laid.moveRight, laid.moveUp, laid.moveIn, pivot, pose)
 }

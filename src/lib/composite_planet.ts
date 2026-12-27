@@ -66,7 +66,7 @@ export const PLANET_GLSL = `  // A planet drawn in the hole's stead (Planet abov
     // the straight line from the place to the camera (as neutronLight's: n.z its way toward the camera, the stars'
     // simplification over starLight in line_shaders.ts; nothing with no growth). Its colours, a map's, have no rate a
     // doubling and stay
-    float shift = u_cameraClimb;
+    float shift = u_cameraClimb + seenTone;
     if (u_holeStretch_main != 0.0) {
       float k = u_holeStretch_planet;
       shift += u_holeStretch_main * sqrt(max(1.0 - 2.0 * k * n.z + k * k, 0.0));

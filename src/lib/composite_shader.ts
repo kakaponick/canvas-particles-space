@@ -29,6 +29,7 @@ import { LAYERS_FAR_MAIN, LAYERS_NEAR_MAIN, LAYERS_ROWS, LAYERS_UNIFORMS, LAYERS
 import { SYSTEM_UNIFORMS, SYSTEM_GLSL, SYSTEM_FAR_MAIN, SYSTEM_NEAR_MAIN } from './system_shaders'
 import { SYSTEM_LENS_GLSL, SYSTEM_LENS_MAIN } from './system_lens'
 import { CAMERA_WAVE_GLSL, CAMERA_WAVE_VECTORS } from './camera_wave'
+import { MOTION_EYE_ROWS, MOTION_GLSL, MOTION_ROWS } from './camera_motion'
 import { SHIFT_GLSL } from './shift_light'
 import { MODERN_FRAGMENT, MODERN_VERTEX } from './gl_program'
 
@@ -62,7 +63,7 @@ const LAYER_ROWS = {
 // Every packed uniform of the pass: each part's table is declared where its part's plain uniforms are, and
 // the renderer makes its uniforms from this one (rowUniforms in particle_renderer.ts)
 export const COMPOSITE_ROWS = {
-  ...LAYER_ROWS, ...LAYERS_ROWS, ...LENS_ROWS, ...FALL_ROWS, ...FALL_SPUN_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...NEUTRON_ROWS, ...BEAM_ROWS, ...ECHO_ROWS, ...ECHO_MOVING_ROWS, ...PLANET_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
+  ...LAYER_ROWS, ...MOTION_ROWS, ...MOTION_EYE_ROWS, ...LAYERS_ROWS, ...LENS_ROWS, ...FALL_ROWS, ...FALL_SPUN_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...NEUTRON_ROWS, ...BEAM_ROWS, ...ECHO_ROWS, ...ECHO_MOVING_ROWS, ...PLANET_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
 }
 
 // The settings the pass reads as they are, by the store's keys: each is a float of its own, u_<key>, declared
@@ -194,6 +195,8 @@ ${SYSTEM_UNIFORMS}
   uniform float u_cameraZoom;    // zoom of the whole frame around u_zoomCenter; 1 is none
   uniform vec2 u_zoomCenter;     // the point of the frame the zoom leaves where it is, pixels
 ${declareRows(LAYER_ROWS)}
+${declareRows(MOTION_ROWS)}
+${declareRows(MOTION_EYE_ROWS)}
   uniform vec2 u_shake;          // jolt of the camera, pixels
 ${FILM_UNIFORMS}
 
@@ -229,6 +232,9 @@ ${HASH_GLSL}
   }
 
 ${LENS_GLOBALS}
+  // The doublings by which the camera's own motion brings the light of this pixel in bluer, which every shift drawn here
+  // adds to the camera's climb (camera_motion.ts); 0 for a camera seen at rest
+  float seenTone = 0.0;
 
 ${SHIFT_GLSL}
 #ifdef FALLING
@@ -328,6 +334,8 @@ ${SYSTEM_LENS_GLSL}
 
 ${CAMERA_WAVE_GLSL}
 
+${MOTION_GLSL}
+
 ${PULSAR_GLSL}
 
 #ifdef FALLING
@@ -355,6 +363,19 @@ ${HORIZON_GLSL}
     vec2 screen = vec2(fc.x, u_resolution.y - fc.y);
     vec2 frag = u_zoomCenter + (screen - u_zoomCenter) / u_cameraZoom + u_shake;
 #ifndef FALLING
+    // A camera in motion sees each direction where one at rest sees another (camera_motion.ts): the whole picture is read
+    // from there. "wider": how many pixels of that one's picture lie under one of this
+    float wider = 1.0;
+    vec3 restLook = vec3(0.0, 0.0, 1.0);
+    seenTone = 0.0;
+    if (u_cameraMotion_rest > 0.0) {
+      vec3 seenLook = normalize(vec3(frag / u_pixelRatio - u_motionEye_centre, u_motionEye_focal));
+      restLook = motionRest(seenLook);
+      seenTone = motionBluer(restLook);
+      float leans = seenLook.z / max(restLook.z, 1.0 / TRACE_FAR);
+      wider = exp2(seenTone) * leans * sqrt(leans);
+      frag = (u_motionEye_centre + restLook.xy * (u_motionEye_focal / max(restLook.z, length(restLook.xy) / TRACE_FAR))) * u_pixelRatio;
+    }
     // A camera that stands in a ringing hole's field sees each direction where one with no ring would see the
     // light it gets there (camera_wave.ts, F46): the whole picture is read from there
     if (u_cameraWave[${CAMERA_WAVE_VECTORS - 1}].w > 0.0) {
@@ -365,6 +386,9 @@ ${HORIZON_GLSL}
     // Pixels of the scene under one pixel of the screen: edges and hairlines are measured in it, so the
     // zoom leaves them as sharp and as thin as they were
     float px = 1.0 / u_cameraZoom;
+#ifndef FALLING
+    if (u_cameraMotion_rest > 0.0) px *= wider;
+#endif
 #ifdef FALLING
 ${fallMain(SKY_LIT_MAIN, `${SKY_FAR_MAIN}\n${GRID_MAIN}`)}
 #else
@@ -397,6 +421,10 @@ ${fallMain(SKY_LIT_MAIN, `${SKY_FAR_MAIN}\n${GRID_MAIN}`)}
     }
     lensLook = vec3(0.0, 0.0, 1.0);
     lensBehind = 0.0;
+    if (u_cameraMotion_rest > 0.0 && restLook.z < length(restLook.xy) / TRACE_FAR) {
+      lensLook = restLook;
+      lensBehind = 1.0;
+    }
     vec2 offset = seenFromHole(frag + mainMoved);
     float dist = length(offset);
 ${OVAL_MAIN}
@@ -426,6 +454,14 @@ ${BLAST_FRONT_MAIN}
     vec2 layerPx = layerPoint(samplePx);
     // The orbiting stars are read through the same bent ray as the particles
     vec3 color = fringedDrawn(layerPx, screen);
+    // The layers' light comes in as bright as the camera's motion makes it; none from past where they reach
+    float motionLight = 1.0;
+    if (u_cameraMotion_rest > 0.0) {
+      vec2 held = layerPoint(frag);
+      vec2 inside = min(held, u_resolution - held);
+      motionLight = min(inside.x, inside.y) > -1.0 ? shiftLight(seenTone, u_particleBeam) : 0.0;
+      color = u_background + (color - u_background) * motionLight;
+    }
 ${SYSTEM_LENS_MAIN}
 
     // Seconds since the light front passed this point; negative before it arrives
@@ -436,7 +472,7 @@ ${SYSTEM_LENS_MAIN}
     // drawn here with no shift of its own (the title, the sky, the Lensed Grid, the blast's show, a white hole,
     // a planet) is that much brighter, g^Beaming; its colour, a palette's with no rate a doubling, stays. A white
     // hole and a planet also take growing space's stretch from the hole (u_holeStretch, E9: BODIES_MAIN, planetBody)
-    float climbed = shiftLight(u_cameraClimb, u_particleBeam);
+    float climbed = shiftLight(u_cameraClimb + seenTone, u_particleBeam);
     vec3 emitted = vec3(0.0);
 
 ${TITLE_MAIN}
@@ -476,6 +512,7 @@ ${SYSTEM_NEAR_MAIN}
     if (u_front_on > 0.0) {
       vec2 frontPx = layerPoint(u_front_waves > 0.0 ? frag + waveMoved * u_front_waves : frag);
       vec3 front = fringedInFront(frontPx, screen);
+      if (u_cameraMotion_rest > 0.0) front *= motionLight;
       color += front * u_exposure;
     }
 

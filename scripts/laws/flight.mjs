@@ -558,12 +558,12 @@ export default function flight ({ law }, m) {
     for (const key of ['stretchMain', 'stretchCompanion', 'stretchStar', 'stretchPlanet']) t.is(`Expansion 0: ${key}`, composite[key], 0)
     const text = m.composite_shader.compositeFragmentShaderSource
     // Each ring hands its shift to ringLight, which adds its Doppler's
-    t.is('the main ring\'s shift takes the main hole\'s stretch', text.includes('u_ringSide, u_ringDoppler, u_cameraClimb + u_holeStretch_main,'), true)
+    t.is('the main ring\'s shift takes the main hole\'s stretch', text.includes('u_ringSide, u_ringDoppler, u_cameraClimb + seenTone + u_holeStretch_main,'), true)
     t.is('ringLight adds the shift it is handed to the Doppler\'s', text.includes('float doppler, float shift, float lit) {') && text.includes('shift += log2((1.0 + 0.5 * doppler * facing)'), true)
-    t.is('the main grid\'s', text.includes('float shift = u_cameraClimb + u_holeStretch_main;'), true)
-    t.is('the second hole\'s ring takes the second\'s', text.includes('u_companionRing_doppler,\n          u_cameraClimb + u_holeStretch_companion,'), true)
-    t.is('the second hole\'s grid takes it', text.includes('float shift = u_cameraClimb + u_holeStretch_companion;'), true)
-    t.is('the white hole\'s light', text.includes('shiftLight(u_cameraClimb + u_holeStretch_main, u_particleBeam)'), true)
+    t.is('the main grid\'s', text.includes('float shift = u_cameraClimb + seenTone + u_holeStretch_main;'), true)
+    t.is('the second hole\'s ring takes the second\'s', text.includes('u_companionRing_doppler,\n          u_cameraClimb + seenTone + u_holeStretch_companion,'), true)
+    t.is('the second hole\'s grid takes it', text.includes('float shift = u_cameraClimb + seenTone + u_holeStretch_companion;'), true)
+    t.is('the white hole\'s light', text.includes('shiftLight(u_cameraClimb + seenTone + u_holeStretch_main, u_particleBeam)'), true)
     t.is('the star\'s face, by its place', text.includes('float k = u_holeStretch_star;'), true)
     t.is('the planet\'s, by its place', text.includes('float k = u_holeStretch_planet;'), true)
   })

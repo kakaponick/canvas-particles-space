@@ -229,7 +229,7 @@ ${CAMERA_LEG_GLSL}
       shift = pow(sqrt(max(1.0 - dot(v, v), 0.0)) / (1.0 - lean * v.z), u_neutronFace_doppler);
     }
     float limb = 1.0 - u_neutronFace_darkening * (1.0 - clamp(shift * mu, 0.0, 1.0));
-    float seen = log2(max(shift, 0.000001)) + u_cameraClimb;
+    float seen = log2(max(shift, 0.000001)) + u_cameraClimb + seenTone;
     if (u_holeStretch_main != 0.0) {
       float k = u_holeStretch_star;
       seen += u_holeStretch_main * sqrt(max(1.0 - 2.0 * k * at.z + k * k, 0.0));
@@ -277,7 +277,7 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
   // (discShift) to the Doppler multiple, and the camera's own climb out of the holes' wells (u_cameraClimb),
   // which every light it sees takes
   float discSeen (float r, float ell, float pr, float x0) {
-    return u_disc_doppler * log2(max(discShift(r, ell, pr, u_discOrbit_spin, x0), 1e-12)) + u_cameraClimb;
+    return u_disc_doppler * log2(max(discShift(r, ell, pr, u_discOrbit_spin, x0), 1e-12)) + u_cameraClimb + seenTone;
   }
 
   // The doublings a pair adds to them, to the Doppler multiple, for the light of a place "at" (the hole's r_s, from it) that
@@ -628,7 +628,7 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         // The doublings of g, as far as Horizon Shift says, and the camera's own climb and the growth's stretch,
         // which all it sees takes: the colour, which has no heat, turns toward the ring's two colours a whole turn a
         // doubling, and its light goes as g^Beaming
-        float shift = u_cameraClimb + u_holeStretch_main;
+        float shift = u_cameraClimb + seenTone + u_holeStretch_main;
         if (u_horizonLook_shift > 0.0 && u_horizonTurn_rate > 0.0) shift += u_horizonLook_shift * log2(horizonShift(offset, dist));
         if (shift != 0.0) gridLight = shiftTint(u_gridColor, shift, u_ringApproaching, u_ringReceding);
         color += screenLight(gridLight * u_horizonGrid_light * lines * (1.0 - besideHole) * besideCompanion * (1.0 - u_horizonGrowth_given)) * shiftLight(shift, u_particleBeam) * u_exposure;
@@ -650,7 +650,7 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         float lines = horizonLines(fromCompanion, companionDist, 1.0, px, u_companionHole, u_companionGrid, 0.0);
         // Shifted by the camera's own climb and the growth's stretch from its hole as the main grid is: a whole turn
         // of its colour a doubling
-        float shift = u_cameraClimb + u_holeStretch_companion;
+        float shift = u_cameraClimb + seenTone + u_holeStretch_companion;
         vec3 gridLight = shiftTint(u_gridColor, shift, u_ringApproaching, u_ringReceding);
         secondLit += screenLight(gridLight * u_horizonGrid_light * u_horizonLook_companion * lines * (1.0 - besideCompanion) * besideHole) *
           (u_holeStretch_companion != 0.0 ? shiftLight(shift, u_particleBeam) : climbed) * u_exposure;
@@ -671,7 +671,7 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
           lit += u_companionRing_feed * left / (1.0 + left);
         }
         secondLit += ringLight(companionDist, companionEdge, u_companion_radius, px, companionStep, companionAngle, u_companionRing_side, u_companionRing_doppler,
-          u_cameraClimb + u_holeStretch_companion, lit * mix(besideHole, 1.0, secondBefore)) * u_exposure;
+          u_cameraClimb + seenTone + u_holeStretch_companion, lit * mix(besideHole, 1.0, secondBefore)) * u_exposure;
       }
       color += secondLit * (1.0 - secondBefore);
     }
@@ -692,7 +692,7 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
             0.25 * (texture2D(u_ringLight, vec2(ringTurn - bin, 0.25)).r + texture2D(u_ringLight, vec2(ringTurn + bin, 0.25)).r);
           infall = left / (1.0 + left);
         }
-        color += ringLight(dist, shadowEdge, u_horizon, px, holeStep, ringAngle, u_ringSide, u_ringDoppler, u_cameraClimb + u_holeStretch_main,
+        color += ringLight(dist, shadowEdge, u_horizon, px, holeStep, ringAngle, u_ringSide, u_ringDoppler, u_cameraClimb + seenTone + u_holeStretch_main,
           (u_ringBase + u_ringFeed * infall) * mix(besideCompanion, 1.0, clamp(-u_pairDepth_nearer, 0.0, 1.0))) * u_exposure;
       }
     }`

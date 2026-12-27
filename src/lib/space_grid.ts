@@ -44,6 +44,10 @@ const SHEET_WAVE_FLOATS = SHEET_MERGER_AT + 4
 
 // Lengths on the plane are its units: CSS pixels seen straight on at the black hole's distance
 export interface GridSettings {
+  // The camera's motion (layCameraMotion of camera_motion.ts) and the picture's middle and focal length, CSS pixels, by which
+  // what is drawn on the sheet over the finished frame stands where the moving camera sees it
+  motion: Float32Array
+  motionEye: Float32Array
   // Brightness of the lines; 0 draws nothing
   brightness: number
   cell: number
@@ -151,6 +155,8 @@ export interface GridSettings {
 
 export function createGridSettings (): GridSettings {
   return {
+    motion: new Float32Array(4),
+    motionEye: new Float32Array(3),
     brightness: 0,
     cell: 64,
     span: 1,

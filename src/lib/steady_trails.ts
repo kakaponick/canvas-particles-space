@@ -25,10 +25,12 @@
 // 3. Below Trail Fade 0.025 a trail drawn anew ends after LONGEST frames, its older light dropped; at Trail Fade 0, where
 //    the picture never fades, a moving camera keeps the last four seconds. Longer would cost more places, or coarser ones.
 
+import { MOTION_EYE_ROWS, MOTION_ROWS } from './camera_motion'
 import { NEAR_DEPTH, POSE_SLOTS } from './camera_pose'
 import { dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
 import { getUniform, getUniforms, put3, put4, rowUniforms, setUniform1f, setUniform2f, type RowUniforms } from './gl_uniforms'
 import type { StepSettings } from './particle_simulation'
+import { LEAST_MARGIN } from './step_bounds'
 import {
   FIELD_DRIFT_FLOAT, FIELD_HEAT_OFFSET, FIELD_LIGHT_LEFT_OFFSET, FIELD_PLACE_FLOAT, FIELD_SECOND_LIGHT_OFFSET, FIELD_SECOND_OFFSET, FIELD_SEGMENT_OFFSET,
   FIELD_STRIDE, FIELD_STYLE_OFFSET, fieldStepFragmentShaderSource
@@ -143,6 +145,8 @@ function createSteadyPass (gl: WebGL2RenderingContext, builds: SteadyPrograms) {
   const stretchUniforms = {
     ...getUniforms(gl, stretch, ['resolution', 'pixelRatio', 'center', 'doppler', 'tintAhead', 'tintEdge', 'tintBehind', 'shiftToward', 'shiftAway', 'heatScale', 'energy', 'second', 'ordered'] as const),
     ...rowUniforms(gl, stretch, PARTICLE_ROWS),
+    ...rowUniforms(gl, stretch, MOTION_ROWS),
+    ...rowUniforms(gl, stretch, MOTION_EYE_ROWS),
     ...rowUniforms(gl, stretch, STEADY_ROWS),
     ...rowUniforms(gl, stretch, STRETCH_ROWS),
     ...rowUniforms(gl, stretch, ORDER_ROWS)
@@ -194,7 +198,7 @@ function createSteadyPass (gl: WebGL2RenderingContext, builds: SteadyPrograms) {
   function sendSeen (u: RowUniforms<typeof STEADY_ROWS>, step: StepSettings) {
     put4(gl, u.steadyEye, 'vanish.x', step.vanishX, 'vanish.y', step.vanishY, 'focal', step.focal, 'unit', step.holeDepth / step.focal)
     put4(gl, u.steadySpin, 'main.x', step.spinShape, 'main.y', step.spinTurn, 'second.x', step.companionSpinShape, 'second.y', step.companionSpinTurn)
-    put4(gl, u.steadyLens, 'mass', step.lensMass, 'growth', step.lensGrowth, 'image', step.frontAway > 0 ? step.rayImage : 0, '', 0)
+    put4(gl, u.steadyLens, 'mass', step.lensMass, 'growth', step.lensGrowth, 'image', step.frontAway > 0 ? step.rayImage : 0, 'past', step.clipMargin - LEAST_MARGIN)
   }
   // and the holes, as they stand this frame
   function sendHoles (u: RowUniforms<typeof STEADY_ROWS>, step: StepSettings) {

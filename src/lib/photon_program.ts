@@ -11,6 +11,7 @@ import { ATTRIBUTE_LOCATIONS, createProgram, finishProgram, startProgram, type P
 import { getUniforms, put4, rowUniforms, setUniform1f, setUniform4f, type CachedUniform } from './gl_uniforms'
 import { declareRows, type UniformRows } from './uniform_rows'
 import { MODERN_VERTEX, OVER_FRAME_ROWS, QUAD_VERTEX_COUNT, STROKE_REACH } from './stroke_shaders'
+import { MOTION_EYE_ROWS, MOTION_LAID_GLSL, MOTION_ROWS, sendMotion } from './camera_motion'
 import { SHEET_GLSL } from './sheet_glsl'
 import { SHEET_UNIFORMS, sendSheet, type GridSettings } from './space_grid'
 import { TEXTURE_UNITS } from './texture_units'
@@ -90,6 +91,9 @@ export const photonVertexShaderSource = MODERN_VERTEX + `
   uniform highp sampler2D u_table; // each photon's places at the runs of its clock (x, y, throat radii), its velocity past the table, the time it was taken (-1 = never) and whether its places are the medium's (1) or the sheet's plane's (0)
   uniform float u_tableFrom;  // the row the drawer's block of the table starts at (PhotonTables)
 ${declareRows(PHOTON_ROWS)}
+${declareRows(MOTION_ROWS)}
+${declareRows(MOTION_EYE_ROWS)}
+${MOTION_LAID_GLSL}
 ${SHEET_GLSL}
 ${MEASURE_GLSL}
 ${PHOTON_CLOCK_GLSL}
@@ -162,8 +166,8 @@ ${PHOTON_CLOCK_GLSL}
       if (first.z < near) first = cut;
       else last = cut;
     }
-    vec2 from = (u_lens_centre + (sheetScreen(first) - u_jolt_shake - u_lens_centre) * u_lens_zoom) * u_frame_ratio;
-    vec2 to = (u_lens_centre + (sheetScreen(last) - u_jolt_shake - u_lens_centre) * u_lens_zoom) * u_frame_ratio;
+    vec2 from = (u_lens_centre + (motionLaid(sheetScreen(first)) - u_jolt_shake - u_lens_centre) * u_lens_zoom) * u_frame_ratio;
+    vec2 to = (u_lens_centre + (motionLaid(sheetScreen(last)) - u_jolt_shake - u_lens_centre) * u_lens_zoom) * u_frame_ratio;
     vec2 delta = to - from;
     float len = length(delta);
     vec2 direction = len > 0.0001 ? delta / len : vec2(1.0, 0.0);
@@ -333,6 +337,8 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
   const u = {
     ...getUniforms(gl, program, SHEET_UNIFORMS),
     ...rowUniforms(gl, program, PHOTON_ROWS),
+    ...rowUniforms(gl, program, MOTION_ROWS),
+    ...rowUniforms(gl, program, MOTION_EYE_ROWS),
     ...rowUniforms(gl, program, PHOTON_LIGHT_ROWS)
   }
   const setSheet = (uniform: CachedUniform, x: number, y: number, z: number, w: number) => setUniform4f(gl, uniform, x, y, z, w)
@@ -389,6 +395,7 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
     gl.useProgram(program)
     setUniform1f(gl, tableFrom, block * tables.rows)
     sendSheet(setSheet, u, grid)
+    sendMotion(gl, u, grid.motion, grid.motionEye[0], grid.motionEye[1], grid.motionEye[2], 0)
     put4(gl, u.frame, 'size.x', width, 'size.y', height, 'ratio', pixelRatio, '', 0)
     put4(gl, u.lens, 'centre.x', zoomX, 'centre.y', zoomY, 'zoom', zoom, '', 0)
     put4(gl, u.jolt, 'shake.x', shakeX, 'shake.y', shakeY, '', 0, '', 0)

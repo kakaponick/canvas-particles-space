@@ -12,8 +12,9 @@ import { layNewbornPast } from './orbit_age'
 import {
   NEAR_DEPTH, POSE_SLOTS, focalOf, pivotOf, meridianLongitude, layCamera, layHolesSeen, spinsAtHoles, createCarried,
   type HoleCarried, type HoleStood, type SpinsAtHoles, layZoom, type Zoomed, cutZoomOf, holeOnScreen,
-  holeHeadingFor, type HoleOnScreen
+  holeHeadingFor, type CameraOwn, type HoleOnScreen
 } from './camera_pose'
+import { LEAST_MARGIN } from './step_bounds'
 import { rayImageTable } from './ray_image'
 import { lightTimeTable } from './light_time'
 import { massCamera, massEinstein, layStead } from './hole_stead'
@@ -31,6 +32,7 @@ import { PLACE_WORK } from './field_feedback'
 import { copyState, putState, type StateCopy } from './state_copy'
 import { blastCrossing, blastReach, createBlastFrame, sampleBlast, layBlastSweep, layBlastSeen, layBlastWaves } from './blast'
 import { getRingdownTiming, type RingdownTiming } from './ringdown'
+import { cameraVelocity, layCameraMotion, layMotionLens, motionPlace, type CameraRates } from './camera_motion'
 import { CAMERA_WAVE_FLOATS, layCameraWave } from './camera_wave'
 import { RING_TERM_FLOATS, RING_TONES, createRing, layRinging, layHoleRing } from './ring_modes'
 import { createMergerFits, type MergerPhases } from './merger_fits'
@@ -63,7 +65,7 @@ import { BENT, createBeside, layPairBends, pairStood, secondCarriedTo } from './
 import { clearStarSystem, createStarDraw, createStarSystem, createSystemHoles, moveStarSystem, type StarSystem, type SystemHoles } from './system_motion'
 import { createSystemFrame, layStarSystem, type SystemFrame } from './system_light'
 import { FAR_CAMERA, createRingRatio, einsteinRadius, layLensFronts, layLensSeen, layHorizonGrids, layLensTrace, layStretch } from './lens_trace'
-import { DEGREE, LAST_ORBIT, createWorld, stepFrameClock, type FrameClock, layHorizon } from './units'
+import { DEGREE, LAST_ORBIT, LIGHT_KM_S, createWorld, stepFrameClock, type FrameClock, layHorizon } from './units'
 import { layDustEcho } from './blast_echo'
 import { createBlastDust, layBlastDust } from './blast_dust'
 import { createSupernovaLaid, laySupernova } from './supernova'
@@ -107,6 +109,9 @@ export interface SceneInput {
   // The settings are a film's, whose keys say where the hole is: it stands at Position X and Y in every frame. The page's
   // goes there on its spring, and so does one a hand carries over a film played in the page's scene
   filmed: boolean
+  // How fast a film's keys move its camera, by which it is seen in motion (Speed Seen). Left out, Auto Orbit alone
+  // and a flight round the Earth move it: a hand that turns the page's camera is a way of looking
+  cameraPace?: Readonly<CameraRates>
   // Whether the camera's own motion is kept out of the particles' trails (the page's own scene with Camera Trails off); a
   // film never says so
   steadyTrails?: boolean
@@ -530,7 +535,9 @@ function createSceneParts (seed: number, input: SceneInput) {
   const view = {
     spin: 0, yaw: 0, pitch: 0, roll: 0, lookYaw: 0, lookPitch: 0, moveRight: 0, moveUp: 0, moveIn: 0, stepped: false,
     // Camera Bank: the circle's angle last frame (degrees, -1e9 before the first) and how fast it swings, smoothed
-    circle: -1e9, swing: 0
+    circle: -1e9, swing: 0,
+    // Auto Orbit as the camera is seen in motion by it, degrees a second times Speed Seen (layMotion)
+    pace: 0
   }
   // The camera's pose, which sees the scene (cameraPose)
   const pose = new Float64Array(POSE_SLOTS)
@@ -759,6 +766,9 @@ function createSceneParts (seed: number, input: SceneInput) {
       holeOval: new Float32Array(11),
       ringBend: new Float32Array(11),
       cameraWave: new Float32Array(CAMERA_WAVE_FLOATS),
+      cameraMotion: new Float32Array(4),
+      motionLens: new Float32Array(4),
+      motionEye: new Float32Array(3),
       ringSheet: new Float32Array(RING_TONES * RING_TERM_FLOATS),
       mergerTable: new Float32Array(MERGER_ROWS * MERGER_SAMPLES * 4),
       mergerVersion: 0,
@@ -976,6 +986,9 @@ function createSceneParts (seed: number, input: SceneInput) {
       moveUp: 0,
       moveIn: 0,
       pivot: 0,
+      own: { yaw: 0, pitch: 0, roll: 0, lookYaw: 0, lookPitch: 0, moveRight: 0, moveUp: 0, moveIn: 0, pivot: 0, moveUnit: 0 },
+      velocity: new Float64Array(3),
+      flight: new Float64Array(3),
       sceneRight: 0,
       sceneUp: 0,
       sceneToward: 0,
@@ -1094,7 +1107,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     marksView, marksWork, starTurn, blast, titleLife, ringTiming, mergerRing, struck, ringNow, mergerFits, merged,
     mergerAsked, mergerFrom, kickAsked, kickFrom, pairOval, holeShape, struckShape, struckQuad, sheetLaid, ringRead,
     echoLined, streams, ringEnergy, nebulaTurn, field, orbiters, orbitTuning, starIndexTable, starBodies, system, systemHoles, systemTuning,
-    starDraw, carryEarth: (laid: Parameters<typeof carryCamera>[1]) => carryCamera(frame.earth, laid), pair, shadowShape, einsteinRatioAt, companionShape, companionRatioAt, starLean, spawn, settings, world, view, pose,
+    starDraw, carryEarth: (laid: Parameters<typeof carryCamera>[1], later = 0) => carryCamera(frame.earth, laid, later), pair, shadowShape, einsteinRatioAt, companionShape, companionRatioAt, starLean, spawn, settings, world, view, pose,
     equator, pairPlane, holeMotion, climbPair, climbPlace, climbMetric, flowLeaned, flowBase, lonePlane,
     spins, turned, discAxis, flowAxis, flowOrbits, sceneClock, holesStood, mainBeside, secondBeside, seen, background, frameRest, frame, sheetAsked, made
   }
@@ -1145,6 +1158,10 @@ interface Camera {
   moveUp: number
   moveIn: number
   pivot: number
+  // Its turns and moves before a flight carries it (layCamera), its velocity over light's speed and its flight's (layMotion)
+  own: CameraOwn
+  velocity: Float64Array
+  flight: Float64Array
   sceneRight: number
   sceneUp: number
   sceneToward: number
@@ -1476,6 +1493,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     stepFlows(parts, clocks, twoHoles, moved, camera, pulls, swirls, sights)
     const zoomed = layLook(parts, clocks, twoHoles, moved, swirls, sights)
     layLens(parts, clocks, moved, camera, pulls, swirls, sights, fronts, zoomed)
+    layMotion(parts, clocks, camera, sights, zoomed)
     const faces = layFaces(parts, clocks, moved, camera, sights)
     layEcho(parts, clocks, twoHoles, moved, camera, pulls, sights, faces)
     layWaves(parts, clocks, twoHoles, ringings, moved, sights, zoomed, faces)
@@ -1925,7 +1943,7 @@ function poseCamera (
   // A flight round the Earth that starts anew is a cut
   if (earth.cut) view.stepped = false
   // The camera round the point it circles (pivotOf), and its pose
-  layCamera(record, view, pose, state, dt, filmSeconds, reducedMotion, own.time, pivotOf(state), shadowRadius, shortSide, focalOf(state, viewportWidth, viewportHeight), earth.light > 0 ? p.carryEarth : null)
+  layCamera(record, view, pose, state, dt, filmSeconds, reducedMotion, own.time, pivotOf(state), shadowRadius, shortSide, focalOf(state, viewportWidth, viewportHeight), earth.light > 0 ? p.carryEarth : null, record.own)
   // The holes' spins as it sees them, and the meridian of the camera's own on the horizon (meridianLongitude)
   seeSpins(record, pair, spins, pose, horizon, companionRadius, ownTilt, ownAxis, secondAxis)
   record.cameraLongitude = meridianLongitude(pose, record.axisRight, record.axisUp, record.axisToward, record.horizonAxis)
@@ -2225,9 +2243,12 @@ function layLook (
   frame.steadyTrails = clocks.from.steadyTrails === true
 
   // The camera's zoom and where it looks, by the camera's own module (camera_pose.ts)
+  // Over the Earth it holds the picture's middle, as a lens does (earth_pass.ts); the Earth's own stands far below the frame
   const record = p.made.zoomed
+  const lensed = frame.earth.light > 0
   layZoom(
-    record, state, blast.kick, pair.companion, settings.companionX, settings.companionY, shadowRadius, centreX, centreY, holeX, holeY,
+    record, state, blast.kick, pair.companion, settings.companionX, settings.companionY, shadowRadius,
+    lensed ? viewportWidth / 2 : centreX, lensed ? viewportHeight / 2 : centreY, holeX, holeY,
     viewportWidth, viewportHeight
   )
   // The title, laid round the point the zoom leaves where it is, by its own module (title_life.ts)
@@ -2266,6 +2287,62 @@ function layLens (
   layHorizonGrids(composite, own, state, settings, camera, axes, sights, world, dt, reducedMotion, horizon, companionRadius, lensShare, pair.omega)
   layRing(composite, state, ringEnergy, axes, settings.cameraClimb, ringPower, ringFed, pixelRatio, cameraZoom)
 }
+
+// Seconds the page takes to come to the pace Auto Orbit is set to: its layers are drawn by a lens the motion widens, and one
+// that jumps leaves the trails behind
+const PACE_LAG = 0.4
+
+// The motion the camera is seen by (camera_motion.ts), the lens the layers are drawn through for it, and where a mark or a
+// caption finds the holes
+function layMotion (
+  p: SceneParts, clocks: Made<Clocks, 'clocks'>, camera: Made<Camera, 'camera'>, sights: Made<Sights, 'sights'>, zoomed: Made<Zoomed, 'zoomed'>
+): void {
+  const { view, pose, settings, world, frame } = p
+  const { state, from, dt, viewportWidth, viewportHeight } = clocks
+  const { composite } = sights
+  const { cameraMotion, motionLens, motionEye } = composite
+  const share = state.cameraOwnSpeed
+  const orbit = share * state.cameraSpin
+  if (from.filmed || dt > 0) view.pace += (orbit - view.pace) * (from.filmed ? 1 : -Math.expm1(-dt / PACE_LAG))
+  if (Math.abs(orbit - view.pace) < 0.01) view.pace = orbit
+  const { velocity, flight, own } = camera
+  const earth = frame.earth.light > 0
+  const rates = share > 0 ? from.cameraPace : undefined
+  velocity.fill(0)
+  if (view.pace !== 0 || rates) {
+    const move = share * own.moveUnit
+    cameraVelocity(
+      own, (view.pace + (rates ? share * rates.cameraYaw : 0)) * DEGREE, rates ? share * rates.cameraPitch * DEGREE : 0, rates ? move * rates.cameraMoveRight : 0,
+      rates ? move * rates.cameraMoveUp : 0, rates ? move * rates.cameraMoveIn : 0, earth ? p.carryEarth : null, false, velocity
+    )
+    // Round the Earth all speeds are its true ones: a scene unit is so many kilometres
+    const light = earth ? LIGHT_KM_S / frame.earth.unit : world.light * own.pivot / settings.focal
+    for (let k = 0; k < 3; k++) velocity[k] /= light
+  }
+  if (share > 0 && earth) {
+    cameraVelocity(own, 0, 0, 0, 0, 0, p.carryEarth, true, flight)
+    for (let k = 0; k < 3; k++) velocity[k] += share * flight[k] * frame.earth.unit / LIGHT_KM_S
+  }
+  layCameraMotion(cameraMotion, velocity, pose, sights.holeX - settings.vanishX, sights.holeY - settings.vanishY, settings.focal, sights.holeScale > 0 ? composite.traceU : 0)
+  // The picture's middle is the sky's (placeSky of particle_renderer.ts), its lens the field's, round the Earth a long one
+  motionEye[0] = viewportWidth / 2 + (settings.vanishX - viewportWidth / 2) * state.skyCenter
+  motionEye[1] = viewportHeight / 2 + (settings.vanishY - viewportHeight / 2) * state.skyCenter
+  motionEye[2] = settings.focal
+  layMotionLens(
+    motionLens, cameraMotion, viewportWidth, viewportHeight, motionEye[0], motionEye[1], motionEye[2], zoomed.cameraZoom, zoomed.zoomX, zoomed.zoomY
+  )
+  settings.clipMargin = LEAST_MARGIN + motionLens[3]
+  frame.grid.motion.set(cameraMotion)
+  frame.grid.motionEye.set(motionEye)
+  if (!(cameraMotion[3] > 0)) return
+  motionPlace(cameraMotion, composite.holeShownX, composite.holeShownY, motionEye[0], motionEye[1], motionEye[2], placed)
+  composite.holeShownX = placed[0]
+  composite.holeShownY = placed[1]
+  motionPlace(cameraMotion, composite.companionShownX, composite.companionShownY, motionEye[0], motionEye[1], motionEye[2], placed)
+  composite.companionShownX = placed[0]
+  composite.companionShownY = placed[1]
+}
+const placed = new Float64Array(3)
 
 // The composite's numbers: a neutron star's or a planet's face in the hole's stead, the blast's light
 function layFaces (
@@ -2313,7 +2390,7 @@ function layFaces (
   if (p.frame.earth.light <= 0) layBall(settings, p.frame.sun, p.frame.supernova.frame, p.frame.dust.on > 0, centreX, centreY, centreScale, shortSide)
   if (state.fieldEnabled || linesRound(state)) sortByCentre(settings)
   // The bodies of a star system (system_light.ts), those behind the traced disc's plane under it
-  layStarSystem(p.frame.system, p.system, p.systemHoles, state, settings, hole, flown, pose, composite.discShare > 0 ? composite.discTurn : null)
+  layStarSystem(p.frame.system, p.system, p.systemHoles, state, settings, hole, flown, pose, composite.discShare > 0 ? composite.discTurn : null, composite.cameraMotion)
   const record = p.made.faces
   record.frontScale = frontScale
   return record as Made<Faces, 'faces'>

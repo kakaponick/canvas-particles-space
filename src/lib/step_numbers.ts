@@ -55,7 +55,7 @@ const STEP_WORKED = [
   'holeLift', 'holeTurn', 'holeStretch', 'gravityStrength', 'light', 'swirlX', 'swirlY', 'swirlZ', 'revealRadius', 'revealX',
   'revealY', 'opacityScale', 'frontAway', 'frontDepth', 'frontReach', 'frontLetGo', 'frontPower', 'rayImage',
   'orbitSense', 'cameraClimb', 'burst', 'burstX', 'burstY', 'burstZ', 'burstVX', 'burstVY', 'burstVZ', 'burstRadius',
-  'burstIndex', 'burstLost', 'burstBodyVX', 'burstBodyVY', 'burstBodyVZ', 'burstKickX', 'burstKickY', 'burstKickZ', 'burstSeed'
+  'burstIndex', 'burstLost', 'burstBodyVX', 'burstBodyVY', 'burstBodyVZ', 'burstKickX', 'burstKickY', 'burstKickZ', 'burstSeed', 'clipMargin'
 ] as const satisfies readonly (keyof StepSettings)[]
 const STEP_KEYS = [...STEP_COPIES, ...STEP_WORKED] as const
 const DERIVED_KEYS = [

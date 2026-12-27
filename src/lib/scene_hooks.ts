@@ -12,6 +12,8 @@
 // its first frame the scene's own programs the driver still compiles (scene.compiling); and
 // `step`, the page's scene stepped `count` times by `dt` seconds by the agent API, the page
 // paused first so its loop steps nothing between, from the field made anew under `seed` when one is given
+// `cameraPace`: how fast the keys of the film played in the page's scene move its camera, null while none plays
+import type { CameraRates } from './camera_motion'
 import type { Scene, SceneMeasure } from './scene'
 
 export const sceneHooks: {
@@ -24,4 +26,5 @@ export const sceneHooks: {
   past: (() => number) | null
   compiling: (() => number) | null
   step: ((count: number, dt: number, seed?: number) => number) | null
-} = { before: null, after: null, makeShapes: null, measure: null, system: null, filmSystem: null, past: null, compiling: null, step: null }
+  cameraPace: CameraRates | null
+} = { before: null, after: null, makeShapes: null, measure: null, system: null, filmSystem: null, past: null, compiling: null, step: null, cameraPace: null }

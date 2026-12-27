@@ -1,7 +1,9 @@
 // How a film steps its scene: what the scene is drawn from, where it starts, its warm-up and each frame's steps, with the
 // seconds a step holds of the scene and of the film. Apart from the player (film_render.ts), which draws on a page's
 // canvas, so Node steps a film's frames as a render steps them (scripts/laws/film.mjs).
+import { CAMERA_RATE_KEYS, createCameraRates, type CameraRates } from './camera_motion'
 import { filmSpeed, loopTime, type FilmPlan } from './film'
+import { trackRate } from './film_track'
 import type { Scene, SceneInput } from './scene'
 import { REFERENCE_FPS } from './units'
 
@@ -12,11 +14,24 @@ export const filmInput = (plan: FilmPlan): SceneInput => ({
   // The viewer's tilt of a phone in the film mode (setTilt); a render has none, and every frame is its own
   tilt: { x: 0, y: 0 },
   filmed: true,
+  cameraPace: createCameraRates(),
   unsettled: !plan.settle
 })
 
 /** What a film steps: a whole scene, or its motion alone (createSceneMotion), which film_events.ts asks for the events */
 export type Stepped = Pick<Scene, 'reseed' | 'time' | 'restart' | 'advance'>
+
+/**
+ * Lays how fast the keys of `plan` move its camera at second `time` of the film into `pace`, a second of the scene: by their
+ * own curves, so a film's first frame and one after a cut or a seek have it as every other. `speed`: the seconds of the scene in
+ * one of the film's; none, and the camera is seen at rest.
+ */
+export function layCameraPace (pace: CameraRates, plan: FilmPlan, time: number, speed = filmSpeed(plan, time)) {
+  for (const key of CAMERA_RATE_KEYS) {
+    const track = plan.tracks.find(track => track.target === 'settings' && track.key === key)
+    pace[key] = track && speed > 0 ? trackRate(track, time) / speed : 0
+  }
+}
 
 export type FilmSteps = ReturnType<typeof createFilmSteps>
 
@@ -36,6 +51,11 @@ export function createFilmSteps (plan: FilmPlan, input: SceneInput, track: (time
   // behave as they do live; only the last step of a frame is shown, and the tracks move at every step
   const steps = Math.max(1, Math.round(REFERENCE_FPS / plan.fps))
   const dt = 1 / (plan.fps * steps)
+  // The camera's pace is read with its keys (Speed Seen)
+  const step = (target: Stepped, seconds: number, show: boolean, filmSeconds: number, time: number) => {
+    if (input.cameraPace) layCameraPace(input.cameraPace, plan, loopTime(plan, time))
+    target.advance(seconds, input, show, filmSeconds)
+  }
 
   // The same start for the same seed, whatever was drawn while the scene was made: the seed, the hole at rest
   const start = (target: Stepped) => {
@@ -47,9 +67,10 @@ export function createFilmSteps (plan: FilmPlan, input: SceneInput, track: (time
 
   // The tracks of a film that does not loop stand at second 0 meanwhile, and it runs at the pace the film opens at, so the
   // camera leans into Auto Orbit's turn from the first frame as it goes on to
-  const warmStep = (target: Stepped, step: number) => {
-    if (loops) track(warmStart + (step + 1) / REFERENCE_FPS)
-    target.advance(1 / REFERENCE_FPS, input, false, 1 / REFERENCE_FPS / (loops ? 1 : filmSpeed(plan, 0)))
+  const warmStep = (target: Stepped, index: number) => {
+    const time = loops ? warmStart + (index + 1) / REFERENCE_FPS : 0
+    if (loops) track(time)
+    step(target, 1 / REFERENCE_FPS, false, 1 / REFERENCE_FPS / (loops ? 1 : filmSpeed(plan, 0)), time)
   }
 
   // Steps `target` on to frame `index` of the film, as every frame is stepped; a looping film's lead-in steps
@@ -61,7 +82,7 @@ export function createFilmSteps (plan: FilmPlan, input: SceneInput, track: (time
     if ((index === 0 && !loops) || (plan.speed && pace === 0)) {
       // The first frame is the film at second 0: nothing has moved yet, unless the film loops and its first
       // frame follows its last. A still frame moves nothing either
-      target.advance(0, input, show)
+      step(target, 0, show, 0, time)
       return
     }
     // With a speed, still stepped at about 60 Hz of the scene's time: slow motion takes finer steps,
@@ -70,9 +91,10 @@ export function createFilmSteps (plan: FilmPlan, input: SceneInput, track: (time
     // rest, and the strokes zigzag
     const count = plan.speed ? Math.max(1, Math.round(pace * REFERENCE_FPS)) : steps
     const seconds = plan.speed ? pace / count : dt
-    for (let step = 1; step <= count; step++) {
-      if (count > 1) track((index - 1 + step / count) / plan.fps)
-      target.advance(seconds, input, show && step === count, 1 / (plan.fps * count))
+    for (let part = 1; part <= count; part++) {
+      const at = (index - 1 + part / count) / plan.fps
+      if (count > 1) track(at)
+      step(target, seconds, show && part === count, 1 / (plan.fps * count), at)
     }
   }
 
