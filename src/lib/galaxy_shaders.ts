@@ -54,6 +54,12 @@ export const GALAXY_ROWS = {
   galaxyBody: ['thick', 'stars', 'starLight', 'brightness'],
   // To the screen's scale: the light the curve bends at, 1 / curve at white; the field's trails; 1 / light at white
   galaxyCurve: ['bend', 'scale', 'trail', 'glare'],
+  // Where the centre parts the galaxy: its place in the galaxy's frame, and the Schwarzschild radius of the hole there, kiloparsecs, 0
+  // with none or no lens
+  galaxyCentre: ['at.x', 'at.y', 'at.z', 'bends'],
+  // Which side of the centre is gathered: 0 both, 1 before it, 2 beyond it; and which part the join lays: 0 all of it, under the
+  // trails; into the bodies' layers, whose first row is the picture's foot, 1 what lies beyond, 2 what lies before, 3 all of it
+  galaxyPart: ['side', 'which'],
   // Light front from the middle: distance gone, depth of the light behind it, strength, how much of its light's extra
   // way to the camera delays it
   galaxyFront: ['reach', 'depth', 'strength', 'delay'],
@@ -75,6 +81,57 @@ const HEAD = `#version 300 es
   precision highp int;
   precision highp sampler2DArray;
 `
+
+/**
+ * A body the centre parts, a galaxy or a cluster, along the camera's rays: a ray goes straight to where it passes the centre
+ * nearest, and past it on by the angle the hole there turns light by.
+ *
+ * A simplification (the operator's standing word of 09.12.2026, taken 28.12.2026): the whole turn is taken at that one place, by the
+ * first four terms of a still hole's series (Keeton and Petters 2005). Left out: the turn's length along the way, the last of the
+ * series, a spin's drag and a second hole's pull. It is 0.1 % short of the angle at four shadow radii, 2 % at two
+ * and 7 % at 1.5; within that it stops holding, where the shadow's ring stands. Nature's is each ray stepped through the hole's field, 48 steps more
+ * a pixel, about 1 ms of an RTX 3070 at 1080p.
+ */
+export const PARTED_GLSL = `
+  // The angle a ray is turned by that passes a hole at "near" of its Schwarzschild radii, one over
+  float turnedPast (float near) {
+    float m = 0.5 * min(near, 0.385);
+    return m * (4.0 + m * (11.7810 + m * (42.6667 + m * 170.0884)));
+  }
+  // The ray past the centre: where along it that begins, its direction from there on, and the camera it would have come from
+  float pastCentre (inout vec3 eye, inout vec3 way, vec4 centre) {
+    vec3 to = centre.xyz - eye;
+    float along = dot(to, way);
+    vec3 miss = to - along * way;
+    float near = length(miss);
+    if (centre.w > 0.0 && near > 0.0) {
+      float angle = turnedPast(centre.w / near);
+      vec3 at = eye + along * way;
+      way = normalize(way * cos(angle) + miss * (sin(angle) / near));
+      eye = at - along * way;
+    }
+    return along;
+  }
+  // A star "off" the camera, beyond the centre: where its brighter image is seen, and in "swells" how much brighter
+  vec3 seenPast (vec3 eye, vec3 off, vec4 centre, inout float swells) {
+    vec3 to = centre.xyz - eye;
+    float lens = length(to);
+    vec3 ahead = to / lens;
+    float far = dot(off, ahead);
+    vec3 aside = off - far * ahead;
+    float wide = length(aside);
+    if (centre.w <= 0.0 || far <= lens || wide <= 0.0) return off;
+    float ring2 = 2.0 * centre.w * (far - lens) / (lens * far);
+    float beta = max(wide / far, 1e-7);
+    float root = sqrt(beta * beta + 4.0 * ring2);
+    swells *= min(0.5 * (1.0 + (beta * beta + 2.0 * ring2) / (beta * root)), 50.0);
+    // What the turn there is over the first term's, which the ring is told by, taken as so much more way aside
+    float near = 2.0 * centre.w / (lens * (beta + root));
+    beta += (turnedPast(near) - 2.0 * near) * (far - lens) / far;
+    return far * (ahead + aside / wide * 0.5 * (beta + sqrt(beta * beta + 4.0 * ring2)));
+  }
+`
+
 
 export const galaxyScreenVertexShaderSource = `#version 300 es
   in vec2 a_position;
@@ -506,7 +563,7 @@ const LAYER_GLSL = `  float layer (float from, float to, float h) {
   }
 `
 
-export const galaxyMarchFragmentShaderSource = `${HEAD}
+export const galaxyMarchFragmentShaderSource = `${HEAD}${PARTED_GLSL}
 ${FRAME_GLSL}
 ${SHADE_GLSL}
   uniform sampler2DArray u_galaxyMap;
@@ -748,6 +805,8 @@ ${LAYER_GLSL}
     float climbs = min(0.0006, 0.25 * pixel);
     if (abs(way.z) < climbs) way.z = way.z < 0.0 ? -climbs : climbs;
     vec3 eye = u_galaxyEye_at;
+    float past = u_galaxyPart_side > 1.5 ? pastCentre(eye, way, vec4(u_galaxyCentre_at, u_galaxyCentre_bends)) : dot(u_galaxyCentre_at - eye, way);
+    if (abs(way.z) < climbs) way.z = way.z < 0.0 ? -climbs : climbs;
 
     // Clip to the galaxy's bounding drum
     const float TOP = 7.0;
@@ -762,6 +821,8 @@ ${LAYER_GLSL}
     float faceOut = (sign(way.z) * TOP - eye.z) / way.z;
     float from = max(max((-b - root) / wayAcross, faceIn), 0.0);
     float to = min((-b + root) / wayAcross, faceOut);
+    if (u_galaxyPart_side > 1.5) from = max(from, past);
+    else if (u_galaxyPart_side > 0.5) to = min(to, past);
     if (to <= from) return;
 
     // Old stars of the middle as a multi-Gaussian expansion (Emsellem, Monnet and Bacon 1994), each one's light over
@@ -997,7 +1058,7 @@ ${LAYER_GLSL}
   }
 `
 
-export const galaxyStarVertexShaderSource = `${HEAD}
+export const galaxyStarVertexShaderSource = `${HEAD}${PARTED_GLSL}
 ${FRAME_GLSL}
 ${HASH_GLSL}
   uniform sampler2DArray u_galaxyMap;
@@ -1129,7 +1190,16 @@ ${HASH_GLSL}
     float ahead = dot(off, u_galaxyAhead_to);
     if (ahead < 0.01) return;
     float far2 = dot(off, off);
-    vec2 px = vec2(dot(off, u_galaxyRight_to), dot(off, u_galaxyDown_to)) * (u_galaxyEye_focal / ahead) + vec2(u_galaxyRight_middleX, u_galaxyDown_middleY);
+    vec3 seen = off;
+    if (u_galaxyPart_side > 0.0) {
+      // Which side of the centre it stands on, along its own ray
+      bool beyond = dot(off, off) > dot(u_galaxyCentre_at - u_galaxyEye_at, off);
+      if (beyond != (u_galaxyPart_side > 1.5)) return;
+      if (beyond) seen = seenPast(u_galaxyEye_at, off, vec4(u_galaxyCentre_at, u_galaxyCentre_bends), shines);
+      ahead = dot(seen, u_galaxyAhead_to);
+      if (ahead < 0.01) return;
+    }
+    vec2 px = vec2(dot(seen, u_galaxyRight_to), dot(seen, u_galaxyDown_to)) * (u_galaxyEye_focal / ahead) + vec2(u_galaxyRight_middleX, u_galaxyDown_middleY);
     px = u_galaxyZoom_centre + (px - u_galaxyZoom_centre) * u_galaxyZoom_zoom;
 
     // Dust to the camera: the column read where the light crosses the sheet (for a high star seen from low, far from
@@ -1189,8 +1259,8 @@ export const galaxyStarFragmentShaderSource = `${HEAD}
 `
 
 export const galaxyJoinFragmentShaderSource = `${HEAD}
-${declareRows({ galaxyCurve: GALAXY_ROWS.galaxyCurve, galaxyBody: GALAXY_ROWS.galaxyBody })}
-  uniform sampler2DArray u_galaxyRays;
+${declareRows({ galaxyCurve: GALAXY_ROWS.galaxyCurve, galaxyBody: GALAXY_ROWS.galaxyBody, galaxyPart: GALAXY_ROWS.galaxyPart })}
+  uniform sampler2DArray u_galaxyRays; // the light of the rays and, in alpha, what they let by; where the centre parts it, of what lies beyond, and in the second layer of what lies before
   uniform sampler2D u_trails;
   out vec4 joined;
 
@@ -1198,9 +1268,18 @@ ${declareRows({ galaxyCurve: GALAXY_ROWS.galaxyCurve, galaxyBody: GALAXY_ROWS.ga
 
   void main () {
     ivec2 texel = ivec2(gl_FragCoord.xy);
+    if (u_galaxyPart_which > 0.5) texel.y = textureSize(u_galaxyRays, 0).y - 1 - texel.y;
     vec4 light = min(texelFetch(u_galaxyRays, ivec3(texel, 0), 0), 65504.0);
     // A galaxy's middle is ten thousand times as bright as its edge: pictures take the asinh of its light (Lupton and
     // others 2004), colours kept but in the brightest, which fill a plate in every band and go white
+    // Parted, both together, as one ray through them brings them
+    bool parted = u_galaxyPart_which > 0.5 && u_galaxyPart_which < 2.5;
+    vec4 nearer = vec4(0.0, 0.0, 0.0, 1.0);
+    float lets = light.a;
+    if (parted) {
+      nearer = min(texelFetch(u_galaxyRays, ivec3(texel, 1), 0), 65504.0);
+      light = vec4(nearer.rgb + light.rgb * nearer.a, nearer.a * light.a);
+    }
     float all = max(dot(light.rgb, LUMA), 1e-7);
     float shown = asinh(all / u_galaxyCurve_bend) * u_galaxyCurve_scale * u_galaxyBody_brightness;
     // Past eight times white the light goes on linear, for the bloom to take (the lens spreads it): asinh alone would
@@ -1208,6 +1287,14 @@ ${declareRows({ galaxyCurve: GALAXY_ROWS.galaxyCurve, galaxyBody: GALAXY_ROWS.ga
     float over = max(all * u_galaxyCurve_glare - 8.0, 0.0) * u_galaxyBody_brightness;
     vec3 colour = mix(light.rgb / all, vec3(1.0), 0.8 * smoothstep(0.78, 1.05, shown)) * (over + pow(shown, ${number(SCREEN_GAMMA)}));
     vec3 trails = clamp(texelFetch(u_trails, texel, 0).rgb, 0.0, 65504.0) * u_galaxyCurve_trail;
-    joined = vec4(colour + trails, light.a);
+    if (parted) {
+      // Each part takes its share of the light the curve shows for both, so the two laid one over the other are the whole
+      vec3 before = colour * clamp(dot(nearer.rgb, LUMA) / all, 0.0, 1.0);
+      if (u_galaxyPart_which > 1.5) {
+        colour = before;
+        lets = nearer.a;
+      } else colour = (colour - before) / max(nearer.a, 0.001);
+    }
+    joined = vec4(colour + trails, lets);
   }
 `

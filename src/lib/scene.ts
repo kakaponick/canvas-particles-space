@@ -67,7 +67,7 @@ import { createBlastDust, layBlastDust } from './blast_dust'
 import { createSupernovaLaid, laySupernova } from './supernova'
 import { createDonorLaid, layDonor } from './donor'
 import { createSunFrame, laySun } from './sun'
-import { carryCamera, createEarthFrame, layEarth, sortByEarth, standEarth } from './earth'
+import { carryCamera, createEarthFrame, layEarth, standEarth } from './earth'
 import type { EarthPainter } from './earth_painter'
 import { discHeatPeak } from './disc_heat'
 import { createShadowShape, updateShadowShape } from './kerr_shadow'
@@ -86,6 +86,7 @@ import { createShapeLibrary, hasShape, keepShape, shapeFor } from './shape_libra
 import { measureScene, type SceneMeasure } from './scene_measure'
 import { layTracedDisc } from './disc_trace'
 import { STAR_SPREAD, laySky } from './composite_sky'
+import { layBall, sortByCentre } from './centre'
 import { createGalaxyFrame, layGalaxy } from './galaxy'
 import { createClusterFrame, layCluster } from './star_cluster'
 import { createFallLaid, layFall } from './falling_camera'
@@ -1985,8 +1986,6 @@ function layFronts (
     composite, settings, p.mainBeside, p.secondBeside, sights.holeSeen ? sights.holeAway : 0, sights.companionHere ? sights.companionAway : 0,
     horizon, companionRadius, massShare, pivot, state.lensingEnabled ? state.lensingFormed : 0
   )
-  // The stars' traces and the flows before the Earth and behind it (earth.ts)
-  if (p.frame.earth.light > 0 && linesRound(state)) sortByEarth(settings, pose)
   // The plane the ringing oval lies in: the pair's while there is one. A hole alone has no orbit, and its
   // ringing keeps the plane across the line of flight, the one a blast at the hole is seen in
   const inPlane = pair.companion > 0
@@ -2220,7 +2219,10 @@ function layFaces (
   // A star seen near (sun.ts)
   laySun(p.frame.sun, state, composite.turn, frontScale, shortSide, dt)
   // The Earth as its painter sees it, and as it hides and shades the field's matter (earth.ts)
-  layEarth(p.frame.earth, settings.earth, state, pose, settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, settings.holeDepth)
+  layEarth(p.frame.earth, settings.ball, state, pose, settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, settings.holeDepth)
+  // Any other opaque ball there, and with no hole what is laid before the centre and behind it (centre.ts)
+  if (p.frame.earth.light <= 0) layBall(settings, p.frame.sun, p.frame.supernova.frame, p.frame.dust.on > 0, centreX, centreY, centreScale, shortSide)
+  if (state.fieldEnabled || linesRound(state)) sortByCentre(settings)
   // The bodies of a star system (system_light.ts), those behind the traced disc's plane under it
   layStarSystem(p.frame.system, p.system, p.systemHoles, state, settings, hole, flown, pose, composite.discShare > 0 ? composite.discTurn : null)
   const record = p.made.faces

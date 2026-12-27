@@ -62,7 +62,7 @@ The bodies are drawn before the frame's strokes, with a depth beside their layer
 - **A stroke takes the place its light left** (`particleOrderedVertexShaderSource`), carried back from the record by the delay the step solved, along the speed it keeps, which the flight is in, and the carry of a growing space (`STOOD_GLSL`). With no hole a ray has no `b`, and its delay stands all the same.
 - **The trails keep no depth**: where a body comes to stand they are taken, and from then on hold there only what passed before it; the stencil marks the pixels that were a body's a frame ago.
 - **Every stroke goes to the layers in front while there is no hole**, which the composite lays over the bodies.
-- **The composite lays the layer twice** (`SYSTEM_FAR_MAIN`, `SYSTEM_NEAR_MAIN`): a body behind what is drawn at the centre (its light below 0; the traced disc's plane parts them, or the hole's middle) over the shadows and their rings and under the traced disc, any other over all that and under the layers in front.
+- **The composite lays the layer twice** (`SYSTEM_FAR_MAIN`, `SYSTEM_NEAR_MAIN`): a body behind what is drawn at the centre (its light below 0; the traced disc's plane parts them, the hole's middle, or with no hole the edge of the ball there: [bodies.md](bodies.md)) over the shadows and their rings and under the traced disc, any other over all that and under the layers in front.
 
 Changes with it: another program that lays strokes or lines into the field's layers takes its order from `ORDER_GLSL`, and its framebuffer from the hand (`strokes`, `lines`); a new body of the composite says on which side of the bodies it stands.
 

@@ -67,6 +67,9 @@ export const SHOW_ROWS = {
   // echo's, and the matter front's flare on the dust at the blast and the device pixels over which its push is spent
   echoLight: ['front', 'frontFade', 'echo', 'echoFade'],
   echoShock: ['full', 'reach'],
+  // Where the blast stands from the camera, device pixels: across and down from its axis, and that place's own square with the
+  // focal length's, the focal length's square alone
+  frontSight: ['centre.x', 'centre.y', 'away2', 'focal2'],
   // How the matter front came where it stands (matterAgo of blast.ts): the device pixels it left from, the clock's
   // seconds since, the power of them it has grown by, the device pixels it stood at till it left
   matterRun: ['left', 'since', 'power', 'stood']
@@ -221,6 +224,15 @@ export const TITLE_GLSL = `  // The title mask at a point of the title's own box
     return u_hole + vec2(c * fromHole.x - s * fromHole.y, s * fromHole.x + c * fromHole.y) * stretch;
   }`
 
+/** How near the ray of a place "offset" pixels from the blast passes its middle, in pixels at its depth: the matter front is a ball,
+ *  seen by the near camera where a ray grazes it, wider than its radius is on the picture. |m x (m + o)| / |m + o| with the m x o
+ *  written out, m the middle and o the offset, which costs the pass nothing while no front is out */
+export const FRONT_MISS_GLSL = `  float frontMiss (vec2 offset) {
+    float along = dot(u_frontSight_centre, offset);
+    vec2 at = u_frontSight_centre + offset;
+    return sqrt(max(dot(offset, offset) * u_frontSight_away2 - along * along, 0.0) / (dot(at, at) + u_frontSight_focal2));
+  }`
+
 // main: where the bent ray comes from, measured from the blast, and the matter front's refraction
 export const BLAST_FRONT_MAIN = `    // Where the bent ray comes from, measured from the explosion
     vec2 sourceOffset = samplePx - u_center;
@@ -230,7 +242,7 @@ export const BLAST_FRONT_MAIN = `    // Where the bent ray comes from, measured 
     vec2 dustPx = samplePx / u_pixelRatio;
 
     if (u_waveStrength > 0.0) {
-      float front = (sourceDist - u_waveRadius) / u_waveWidth;
+      float front = (frontMiss(sourceOffset) - u_waveRadius) / u_waveWidth;
       vec2 refracted = sourceOffset / max(sourceDist, 0.0001) * u_waveStrength * front * exp(-front * front);
       waveMoved -= refracted;
       samplePx -= refracted;

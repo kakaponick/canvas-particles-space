@@ -1,6 +1,6 @@
 // Lays the Earth (earth.ts) into the scene: its pictures come from earth_painter.ts, each of them is kept as a layer of one
-// texture, and a pass draws the frame from them into the layer the composite lays over the scene as it lays a supernova's
-// (composite_supernova.ts): light and, in alpha, the share of what lies behind that passes.
+// texture, and a pass draws the frame from them into the bodies' layer before the centre (body_layer.ts): light and, in alpha, the
+// share of what lies behind that passes.
 //
 // - A picture takes many frames to paint, and the camera flies and turns meanwhile. So each is drawn from where the camera is now:
 //   a pixel's ray is followed down to the clouds, the place it meets is looked up where the picture's camera saw it. What a camera
@@ -9,6 +9,7 @@
 //   turned past the edge of what was painted gets a picture of a third of the sharpness first, in a few frames.
 // - Asked for a whole frame (a film's render) it has the picture painted from the frame's own camera there and then, pixel for
 //   pixel, so nothing of an earlier frame is in it: what is kept here is the page's alone, and no copy of the scene takes it.
+import { LAID, LEFT, NEVER, WAITS, type BodyLayers, type BodyPass } from './body_layer'
 import type { EarthFrame, EarthView } from './earth'
 import type { EarthPainter } from './earth_painter'
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
@@ -155,9 +156,7 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
     then: [getUniform(gl, program, 'u_earthThenNewer'), getUniform(gl, program, 'u_earthThenOlder')]
   }
   const rows = [u.earthNewer, u.earthOlder] as const
-  let layers: WebGLTexture | null = null
   let pictures: WebGLTexture | null = null
-  const layersBuffer = gl.createFramebuffer()
   const picturesBuffer = gl.createFramebuffer()
   const sentBuffer = gl.createFramebuffer()
   const sent = gl.createTexture()
@@ -179,7 +178,6 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
   const by = new Float64Array(24).fill(NaN)
   const asked = new Float64Array(24)
   const matrix = new Float32Array(9)
-  const clear = new Float32Array([0, 0, 0, 1])
 
   function layered (unit: number, format: number, wide: number, tall: number) {
     const texture = gl.createTexture()
@@ -198,16 +196,8 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
     height = tall
     canvasWide = Math.ceil(wide * WIDER)
     canvasTall = Math.ceil(tall * WIDER)
-    gl.deleteTexture(layers)
     gl.deleteTexture(pictures)
-    layers = layered(ARRAY_UNITS.supernovaLayers, gl.RGBA16F, wide, tall)
     pictures = layered(ARRAY_UNITS.earthPictures, gl.RGBA8, canvasWide, canvasTall)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, layersBuffer)
-    for (let layer = 0; layer < 2; layer++) {
-      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, layers, 0, layer)
-      gl.clearBufferfv(gl.COLOR, 0, clear)
-    }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     for (const picture of held) picture.held = false
     number = -1
     by.fill(NaN)
@@ -361,8 +351,8 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
     put4(gl, rows[at], 'wide', picture.wide * lensed, 'tall', picture.tall * lensed, 'across', picture.across, 'down', picture.down)
   }
 
-  /** Leaves the screen bound, the viewport to its caller; false while there is nothing to show */
-  function draw (painter: EarthPainter | null, frame: EarthFrame, whole: boolean, lens: number) {
+  /** Lays the Earth over what the layers hold; false while there is nothing to show */
+  function draw (painter: EarthPainter | null, frame: EarthFrame, whole: boolean, lens: number, layers: BodyLayers) {
     const ready = painter !== null && !painter.lost && painter.ready(whole)
     let share = 1
     if (whole) {
@@ -384,10 +374,7 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
       if (come < 1) come = comes > 0 ? Math.min(come + frame.dt / comes, 1) : 1
       share = come
     }
-    gl.disable(gl.BLEND)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, layersBuffer)
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, layers, 0, 1)
-    gl.viewport(0, 0, width, height)
+    layers.openNear()
     gl.useProgram(program)
     setUniform2f(gl, u.target, width, height)
     setUniform2f(gl, u.shares, share, 1 - share)
@@ -396,8 +383,7 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
     lay(0, held[newer], frame, lens)
     if (share < 1) lay(1, held[1 - newer], frame, lens)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.enable(gl.BLEND)
+    layers.close()
     return true
   }
 
@@ -411,23 +397,22 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
 
   function dispose () {
     gl.deleteProgram(program)
-    for (const texture of [layers, pictures, sent]) gl.deleteTexture(texture)
-    for (const buffer of [layersBuffer, picturesBuffer, sentBuffer]) gl.deleteFramebuffer(buffer)
+    for (const texture of [pictures, sent]) gl.deleteTexture(texture)
+    for (const buffer of [picturesBuffer, sentBuffer]) gl.deleteFramebuffer(buffer)
   }
 
-  return { resize, draw, rest, dispose, layers: () => layers }
+  return { resize, draw, rest, dispose }
 }
 
 type EarthPass = NonNullable<ReturnType<typeof createEarthPass>>
 
-/** The Earth's hand in the renderer: its program, its pass and whoever paints it */
-export function createEarthHand (gl: WebGL2RenderingContext, parallel: KHR_parallel_shader_compile | null) {
+/** The Earth as the renderer holds it (bodies.ts): its program, its pass and whoever paints it */
+export function createEarthBody (gl: WebGL2RenderingContext, parallel: KHR_parallel_shader_compile | null): BodyPass<{ earth: EarthFrame }> {
   let build: ProgramBuild | null = null
   let pass: EarthPass | null = null
   let failed = false
   // Who paints it: the page's one, which wears one place's maps after another, or a film's, one for each place it shows
   const painters: EarthPainter[] = []
-  let due = false
 
   function start () {
     if (!build && !pass && !failed) build = startEarthProgram(gl)
@@ -435,42 +420,39 @@ export function createEarthHand (gl: WebGL2RenderingContext, parallel: KHR_paral
   const waiting = () => (build && !programDone(gl, build, parallel) ? 1 : 0)
 
   return {
-    start,
+    starts: { earth: start },
     waiting,
-    /** Takes who paints the Earth, in the stead of one whose context is lost */
-    setPainter (given: EarthPainter) {
+    setPainter (given) {
       if (painters.includes(given)) return
       const spent = painters.findIndex(painter => painter.lost)
       if (spent < 0) painters.push(given)
       else painters[spent] = given
     },
-    /** Whether the frame last drawn waits for the Earth's program, its maps on their way to the card or its first picture. Maps not
-     *  read yet are the page's to tell of */
-    get due () { return due },
-    rest: () => pass?.rest(),
-    /** The layers a frame is drawn from, or null where the Earth is left out of it; `zoom` the scene camera's */
-    draw (frame: EarthFrame, whole: boolean, width: number, height: number, zoom: number): WebGLTexture | null {
-      due = false
-      if (failed) return null
-      let painter: EarthPainter | null = null
-      for (let at = 0; at < painters.length; at++) if (painters[at].place === frame.place) painter = painters[at]
-      due = true
-      if (!pass) {
-        const started = !build
-        start()
-        if (!whole && (started || waiting() > 0)) return null
-        pass = createEarthPass(gl, build)
-        build = null
-        failed = !pass
-        due = !failed
-        if (!pass) return null
-      }
-      pass.resize(width, height)
-      const drawn = pass.draw(painter, frame, whole, frame.lens / zoom)
-      gl.viewport(0, 0, width, height)
-      due = !drawn && painter !== null
-      return drawn ? pass.layers() : null
+    stands (_, camera) {
+      if (failed) return NEVER
+      if (pass) return 0
+      const started = !build
+      start()
+      if (!camera.whole && (started || waiting() > 0)) return LEFT
+      pass = createEarthPass(gl, build)
+      build = null
+      failed = !pass
+      return failed ? NEVER : 0
     },
+    nearest ({ earth }) {
+      const { eye } = earth.views[0]
+      return (Math.hypot(eye[0], eye[1], eye[2]) - EARTH_KM) * earth.radius / EARTH_KM
+    },
+    // Its first picture is painted over many frames, or its maps are on their way to the card: the frame is without it. Maps not
+    // read yet are the page's to tell of
+    draw ({ earth }, camera, layers) {
+      if (!pass) return LEFT
+      let painter: EarthPainter | null = null
+      for (let at = 0; at < painters.length; at++) if (painters[at].place === earth.place) painter = painters[at]
+      pass.resize(camera.width, camera.height)
+      return pass.draw(painter, earth, camera.whole, earth.lens / camera.zoom, layers) ? LAID : painter ? LEFT : WAITS
+    },
+    rest: () => pass?.rest(),
     dispose () {
       pass?.dispose()
       dropProgram(gl, build)

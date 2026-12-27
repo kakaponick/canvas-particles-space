@@ -73,6 +73,12 @@ export interface GalaxyFrame extends GalaxyCopied {
   focal: number
   middleX: number
   middleY: number
+  /** How far ahead of the camera the plane through the centre lies, kiloparsecs, which parts what stands before the hole; and the CSS
+   *  pixels a kiloparsec is where the camera rests */
+  centre: number
+  across: number
+  /** The centre's place in the galaxy's frame, kiloparsecs */
+  centreAt: Float64Array
   old: SceneColor
   young: SceneColor
   hydrogen: SceneColor
@@ -123,6 +129,10 @@ export function layGalaxyView (
   }
 }
 
+/** How far ahead of the camera of `pose` the main hole's place lies, units of the scene */
+export const centreAhead = (pose: ArrayLike<number>, pivot: number, place: Pick<HolePlace, 'holeWorldX' | 'holeWorldY' | 'holeWorldZ'>) =>
+  pose[6] * place.holeWorldX + pose[7] * place.holeWorldY + pose[8] * (place.holeWorldZ - pivot) + pose[11]
+
 /** How far the arms have turned at a clock, radians, from `asked` degrees */
 export const galaxyTurned = (clock: number, asked: number) => (GALAXY_PATTERN * clock + asked * DEGREE) % (2 * Math.PI)
 
@@ -130,7 +140,7 @@ export function createGalaxyFrame (): GalaxyFrame {
   const copied = {} as GalaxyCopied
   for (const key of GALAXY_COPIES) copied[key] = 0
   return {
-    ...copied, brightness: 0, clock: 0, paced: 0, view: new Float64Array(12), focal: 1, middleX: 0, middleY: 0,
+    ...copied, brightness: 0, clock: 0, paced: 0, view: new Float64Array(12), focal: 1, middleX: 0, middleY: 0, centre: 0, across: 1, centreAt: new Float64Array(3),
     old: createSceneColor(), young: createSceneColor(), hydrogen: createSceneColor(), flash: createSceneColor()
   }
 }
@@ -164,12 +174,17 @@ export function layGalaxy (
   frame.focal = place.focal
   frame.middleX = place.vanishX
   frame.middleY = place.vanishY
-  const unit = state.galaxySize / 100 * shortSide / GALAXY_ACROSS * pivot / place.focal
+  frame.across = state.galaxySize / 100 * shortSide / GALAXY_ACROSS
+  const unit = frame.across * pivot / place.focal
+  frame.centre = centreAhead(pose, pivot, place) / unit
   layGalaxyView(
     frame.view, pose, pivot, place.holeWorldX + state.galaxyAcross * KPC_PER_KLY * unit,
     place.holeWorldY + state.galaxyDown * KPC_PER_KLY * unit, place.holeWorldZ + state.galaxyAway * KPC_PER_KLY * unit, unit,
     state.galaxyTilt * DEGREE, state.galaxyNode * DEGREE, galaxyTurned(frame.clock, state.galaxyTurn)
   )
+  for (let k = 0; k < 3; k++) {
+    frame.centreAt[k] = -KPC_PER_KLY * (tipped[3 * k] * state.galaxyAcross + tipped[3 * k + 1] * state.galaxyDown + tipped[3 * k + 2] * state.galaxyAway)
+  }
   readSceneColor(frame.old, state.galaxyOld)
   readSceneColor(frame.young, state.galaxyYoung)
   readSceneColor(frame.hydrogen, state.galaxyHydrogen)

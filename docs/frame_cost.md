@@ -140,7 +140,15 @@ frame with no bloom, no grade and no photograph (`frame.photo.on`) takes no pass
 | From the Sun's place, into the disc (`galaxySize` 100 000, `cameraPitch` 90; knobs/galaxy.md, "Out of it") | 12 206 | none | none | 109 | 26 |
 | From close and low, its disc over the whole frame (128, 3.4, `cameraPitch` 84) | 16 010 | none | none | 163 | 39 |
 
+Parted by a hole (28.12.2026, the same card and command, `cameraPitch` 0, `galaxySize` 30, `cameraZoom` 3.2, the default lens):
+
+| µs a frame | rays | stars | join | composite |
+|---|---|---|---|---|
+| `blackHoleSize` 0, not parted | 6 483 | 117 | 47 | 175 |
+| `blackHoleSize` 0.5, parted | 8 056 | 215 | 130 | 370 |
+
 **What sets it.**
+- **Parted, every ray is marched in two draws**, each its own side of the centre, for a quarter more than one march.
 - **The rays are their steps times the pixels the disc covers.** Seen from high a ray
   reads the map and the finer gas once; from low it reads the map (`STRIP_READS`) at each step, lower still the upright sheets
   too (the angles: `docs/scene/galaxy.md`, "Its gas is read at the pixel"), so the views nearest the edge cost the most for the
@@ -164,6 +172,9 @@ frame with no bloom, no grade and no photograph (`frame.photo.on`) takes no pass
 | The preset `Globular Cluster` | none | 279 | 75 |
 | The preset `Pleiades`, dust over the whole frame | 2 413 | 215 | 51 |
 | The camera in that dust, `clusterSize` 1 500 at `cameraZoom` 1 | 1 821 | 154 | 53 |
+
+Parted by a hole (`blackHoleSize` 3, an RTX A4000, 28.12.2026) the stars are drawn twice, each side its own, for 510 µs where one draw takes
+475, and the join for 182 where one takes 56.
 
 **What sets it.**
 - **The stars are their quads' pixels**, as wide as `telescopeReach` says: a term there wider than `telescopeStar` draws for

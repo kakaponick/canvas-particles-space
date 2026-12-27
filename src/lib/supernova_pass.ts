@@ -12,8 +12,9 @@ import {
 import { HAZE_VOLUME, hazeFragment, hazeLayFragment } from './supernova_haze'
 import { THREAD_ROWS, THREAD_SHARE, THREAD_WAVES, netHigh, netTiles, threadFragment, threadLayFragment, threadWavesFragment } from './supernova_threads'
 import { CLOUD_ROWS, DUST_CLOUD, DUST_MAP, DUST_ROWS, DUST_SHADE, blastDustFragment, dustCloudFragment, dustMapFragment, dustShadeFragment, type BlastDust } from './blast_dust'
+import { LAID, LEFT, NEVER, type BodyLayers, type BodyPass } from './body_layer'
 import type { SceneColor } from './scene_color'
-import { bentShare, hazeShown, threadsShown, type SupernovaFrame, type SupernovaLook, type SupernovaView } from './supernova'
+import { bentShare, hazeShown, layBodyView, threadsShown, type SupernovaFrame, type SupernovaLaid, type SupernovaLook, type SupernovaView } from './supernova'
 import { SCREEN_GAMMA } from './shift_light'
 import { QUAD_VERTEX_COUNT } from './stroke_shaders'
 import { ARRAY_UNITS, TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
@@ -123,11 +124,9 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, knots)
   gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA32F, KNOTS_SIDE, KNOTS_SIDE, KNOTS_MAPS)
   for (const name of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.NEAREST)
-  let layers = gl.createTexture()
   let threadLayers = gl.createTexture()
   const threadBuffer = gl.createFramebuffer()
   const framebuffer = gl.createFramebuffer()
-  const layersBuffer = gl.createFramebuffer()
   // The knots take no attribute: an array of their own, with none on
   const bare = gl.createVertexArray()
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
@@ -364,9 +363,7 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
     if (wide === width && high === height) return
     width = wide
     height = high
-    gl.deleteTexture(layers)
     gl.deleteTexture(threadLayers)
-    layers = layer(ARRAY_UNITS.supernovaLayers, layersBuffer, width, height)
     threadView.width = Math.max(Math.round(width * THREAD_SHARE), 1)
     threadView.height = Math.max(Math.round(height * THREAD_SHARE), 1)
     threadLayers = layer(ARRAY_UNITS.supernovaThreads, threadBuffer, threadView.width, threadView.height)
@@ -412,16 +409,20 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
     gl.viewport(0, 0, threadView.width, threadView.height)
     gl.clearBufferfv(gl.COLOR, 0, clear)
     gl.clearBufferfv(gl.COLOR, 1, clear)
-    gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE)
+    adds()
   }
   // and laid over the light the march left, letting through what it does
-  function layAside () {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, layersBuffer)
-    gl.viewport(0, 0, width, height)
+  function layAside (layers: BodyLayers, share: number) {
+    layers.open(share)
+    adds()
     gl.useProgram(layProgram)
     setUniform2f(gl, laySize, width, height)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+  }
+  // Light alone, over what is there and letting it all through
+  function adds () {
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE)
   }
 
   function drawHaze (made: NonNullable<typeof haze>, look: SupernovaLook, frame: SupernovaFrame) {
@@ -443,9 +444,9 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
   }
 
-  // Draws the frame's blast into the layers; leaves the page's blending and the scene's array as it found them, the
-  // screen bound, and the viewport to its caller. Returns whether nothing of it was left out for the driver's sake
-  function draw (look: SupernovaLook, frame: SupernovaFrame, view: SupernovaView, whole: boolean) {
+  // Lays the frame's blast over what the layers hold, its far part read by `share` of the sky's bend; leaves the scene's array
+  // as it found it, the blending and the target to its caller. Returns whether nothing of it was left out for the driver's sake
+  function draw (look: SupernovaLook, frame: SupernovaFrame, view: SupernovaView, whole: boolean, layers: BodyLayers, share: number) {
     lay(look.supernovaSeed)
     let all = true
     const smoky = hazeShown(look, frame), threaded = threadsShown(look, frame)
@@ -459,21 +460,16 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
       if (threads) layWaves(threads, look.supernovaSeed)
       else if (threads === undefined) all = false
     }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, layersBuffer)
-    gl.viewport(0, 0, width, height)
-    gl.clearBufferfv(gl.COLOR, 0, clear)
-    gl.clearBufferfv(gl.COLOR, 1, clear)
     if (frame.stage > 0) {
-      gl.disable(gl.BLEND)
+      layers.open(share)
       gl.useProgram(marchProgram)
       send(marchUniforms, look, frame, view)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
-      gl.enable(gl.BLEND)
       if ((smoky && haze) || (threaded && threads)) {
         aside(view)
         if (smoky && haze) drawHaze(haze, look, frame)
         if (threaded && threads) drawThreads(threads, look, frame)
-        layAside()
+        layAside(layers, share)
       }
       const count = Math.min(Math.round(look.supernovaKnots * 1000), KNOTS_MOST)
       if (frame.stage > 1 && count > 0 && look.supernovaKnotLight > 0) {
@@ -483,29 +479,27 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
         setUniform4f(gl, knotUniforms.knots, count, 5.6 * look.supernovaKnotLight / count, look.supernovaKnotSize, look.supernovaHairs)
         setUniform4f(gl, knotUniforms.ring, look.supernovaRing, look.supernovaRingSize / frame.reach, look.supernovaRingTilt * degree, look.supernovaRingTurn * degree)
         setUniform2f(gl, knotUniforms.target, width, height)
-        gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE)
+        adds()
         const held = gl.getParameter(gl.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null
         gl.bindVertexArray(bare)
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
         gl.bindVertexArray(held)
-        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
       }
     }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     return all
   }
 
   // Adds the dust a blast's light echoes on to the layers draw left, `fresh` the colour of the light it was just struck by
   // and `old` the one it cools to
-  function drawDust (dust: BlastDust, fresh: SceneColor, old: SceneColor, core: SceneColor, view: SupernovaView, whole: boolean) {
+  function drawDust (dust: BlastDust, fresh: SceneColor, old: SceneColor, core: SceneColor, view: SupernovaView, whole: boolean, layers: BodyLayers, share: number) {
     const { turn, unit } = view
     if (dusts === undefined && may('dust', whole)) dusts = makeDust()
     // One that does not build is left out for good, one the driver still compiles for now
     if (!dusts) return dusts === null
     const u = dusts.uniforms
     if (!layDust(dusts, dust, whole)) return false
-    gl.bindFramebuffer(gl.FRAMEBUFFER, layersBuffer)
-    gl.viewport(0, 0, width, height)
+    // The dust lies round all the blast has thrown so far, so it stands before the layers it is laid on
+    layers.open(share)
     gl.useProgram(dusts.program)
     put4(gl, u.dustView, 'axis.x', view.axisX, 'axis.y', view.axisY, 'focal', view.focal, 'height', view.height)
     put4(gl, u.dustPlace,
@@ -522,20 +516,15 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
     setUniform3f(gl, u.ahead, turn[6], turn[7], turn[8])
     setUniform3f(gl, u.fresh, fresh.r ** SCREEN_GAMMA, fresh.g ** SCREEN_GAMMA, fresh.b ** SCREEN_GAMMA)
     setUniform3f(gl, u.old, old.r ** SCREEN_GAMMA, old.g ** SCREEN_GAMMA, old.b ** SCREEN_GAMMA)
-    // The dust lies round all the blast has thrown so far, so it stands before the layer it is laid on
-    gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.SRC_ALPHA)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     return true
   }
 
   function dispose () {
     for (const program of programs) gl.deleteProgram(program)
     for (const build of Object.values(builds)) dropProgram(gl, build)
-    for (const texture of [volume, haze?.texture, threads?.waves, threads?.bends, knots, layers, threadLayers, dustMap, dustCloud, dustShade]) gl.deleteTexture(texture ?? null)
+    for (const texture of [volume, haze?.texture, threads?.waves, threads?.bends, knots, threadLayers, dustMap, dustCloud, dustShade]) gl.deleteTexture(texture ?? null)
     gl.deleteFramebuffer(framebuffer)
-    gl.deleteFramebuffer(layersBuffer)
     gl.deleteFramebuffer(threadBuffer)
     gl.deleteVertexArray(bare)
   }
@@ -554,7 +543,68 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
     return left
   }
 
-  return { resize, draw, drawDust, bent, start, waiting, dispose, layers: () => layers }
+  return { resize, draw, drawDust, bent, start, waiting, dispose }
 }
 
-export type SupernovaPass = NonNullable<ReturnType<typeof createSupernovaPass>>
+type SupernovaPass = NonNullable<ReturnType<typeof createSupernovaPass>>
+
+/** What the blast's pass reads of a frame: its numbers, the dust its flash lights and the colours that dust takes */
+export interface SupernovaInput {
+  supernova: SupernovaLaid
+  dust: BlastDust
+  composite: { colorLight: SceneColor, colorDust: SceneColor, colorEmber: SceneColor }
+}
+
+/**
+ * The exploding star and its dust as the renderer holds them (bodies.ts), made by the first frame that shows either. On the
+ * page the first of them hands every part's programs to the driver, a frame drawn whole those it draws, as the pass takes them.
+ */
+export function createSupernovaBody (gl: WebGL2RenderingContext, parallel: KHR_parallel_shader_compile | null): BodyPass<SupernovaInput> {
+  let builds: SupernovaPrograms | null = null
+  let pass: SupernovaPass | null = null
+  let failed = false
+  const start = (part: SupernovaPart) => {
+    if (pass) pass.start(part)
+    else if (!failed) startSupernovaPart(gl, builds ??= {}, part)
+  }
+  return {
+    starts: {
+      supernova: () => start('body'), supernovaHaze: () => start('haze'), supernovaThreads: () => start('threads'), supernovaDust: () => start('dust')
+    },
+    waiting () {
+      let left = pass?.waiting() ?? 0
+      for (const build of Object.values(builds ?? {})) if (!programDone(gl, build, parallel)) left++
+      return left
+    },
+    stands ({ supernova, dust }, camera) {
+      if (failed) return NEVER
+      if (pass) return 0
+      const started = !builds
+      builds ??= camera.whole ? {} : startSupernovaPrograms(gl)
+      if (!camera.whole && (started || !supernovaReady(gl, builds, supernova.look, supernova.frame, dust.on > 0, parallel))) return LEFT
+      pass = createSupernovaPass(gl, builds, parallel)
+      builds = null
+      failed = !pass
+      return failed ? NEVER : 0
+    },
+    nearest ({ supernova, dust }, camera) {
+      const { view, frame } = supernova
+      layBodyView(view, camera, supernova.scale)
+      return Math.hypot(view.x, view.y, view.z) - Math.max(frame.stage > 0 ? frame.reach : 0, dust.on > 0 ? dust.shell : 0) * view.unit
+    },
+    draw ({ supernova, dust, composite: c }, camera, layers) {
+      if (!pass) return LEFT
+      const { view, look, frame } = supernova
+      pass.resize(camera.width, camera.height)
+      const share = pass.bent(frame, dust, view)
+      let all = pass.draw(look, frame, view, camera.whole, layers, share)
+      if (dust.on > 0 && !pass.drawDust(dust, c.colorLight, c.colorDust, c.colorEmber, view, camera.whole, layers, share)) all = false
+      layers.close()
+      return all ? LAID : LAID | LEFT
+    },
+    dispose () {
+      pass?.dispose()
+      for (const build of Object.values(builds ?? {})) dropProgram(gl, build)
+    }
+  }
+}

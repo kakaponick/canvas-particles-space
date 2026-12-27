@@ -45,5 +45,7 @@ Start from the preset nearest the shot: `Nile Delta`, `Red Sea`, `Pacific Dawn`,
 - **A film that flies it takes a warm-up of 0**: a longer one flies the camera too, 7.2 kilometers a second at a station's height.
 - A film draws every frame whole, its maps at full size: the clouds at `earthClouds` 3 take some 0.2 s a frame at 1080p.
   A film that shows two places reads both sets of maps before its first frame.
-- While `supernova`, `dustVolume`, `donor` or `sun` is drawn, or the camera falls (`cameraFall`), the Earth is not.
+- A `supernova` or a `sun` stands at the Earth's own place, the larger hiding the smaller, a blast only until its fireball goes
+  clear (`blast` 2.3 at the defaults): the Earth then shows through the gas. No `donor` is drawn beside the Earth. While the
+  camera falls (`cameraFall`) the Earth is not drawn.
 - Its credit: "NASA; NASA/JSC, Earth Science and Remote Sensing Unit".

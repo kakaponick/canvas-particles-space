@@ -219,7 +219,9 @@ ${STAR_LIGHT_GLSL}
         if (beside < 0.05) {
           vec3 up = slope(p);
           float pull = length(up);
-          gap = max((u_dnPair_level - well(p)) / max(pull, 0.05), beside);
+          // Far out the turning frame lifts the potential past the surface's again: the neighbour reaches no farther from its
+          // middle than the first point is, which holds a camera that stands out there clear of it
+          gap = max(max((u_dnPair_level - well(p)) / max(pull, 0.05), beside), length(p - vec3(1.0, 0.0, 0.0)) - (1.0 - u_dnPair_first));
           float pixel = along / u_dnView_focal;
           if (gap < 1e-4) {
             float from = -stepped, to_ = 0.0;

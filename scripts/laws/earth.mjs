@@ -1,6 +1,6 @@
 // The real Earth (src/lib/earth.ts): how its camera flies, where the sun stands meanwhile, that it stands at first where a film's
 // globe of the same place would, and that it is a body of the scene: what falls to it, what it hides and what it shades
-// (step_earth.ts). What its picture is made of are the globe's own laws (air.mjs, sea.mjs, clouds.mjs, photo.mjs); how the pass
+// (step_ball.ts). What its picture is made of are the globe's own laws (air.mjs, sea.mjs, clouds.mjs, photo.mjs); how the pass
 // lays it is judged by stills beside a film's globe.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
@@ -162,7 +162,7 @@ export default function earth ({ law }, m) {
       const apart = (one, other) => Math.max(...one.map((v, k) => Math.abs(v - other[k])))
       t.below(`${what}: the way to the north, apart`, apart(flip(seen(earth.north)), [view.turn[6], view.turn[7], view.turn[8]]), 1e-6)
       t.below(`${what}: the way to the sun`, apart(flip(seen(earth.sun)), [...view.sun]), 1e-6)
-      const middle = [...step.earth.slice(0, 3)].map(v => v * earth.unit)
+      const middle = [...step.ball.slice(0, 3)].map(v => v * earth.unit)
       t.below(`${what}: the Earth's middle, shares of its distance`, apart(flip(middle), [...view.eye].map(v => -v)) / Math.hypot(...middle), 1e-6)
       t.within(`${what}: the focal length, CSS pixels`, step.focal, 540 / earth.lens, 1e-9)
     }
@@ -210,7 +210,7 @@ export default function earth ({ law }, m) {
   // Held against the geometry worked out another way: the way from the camera to a place, tried point by point against the ball; and
   // the sun's disc, tried point by point against its edge
   law('The Earth hides what stands behind it from the camera and shades what stands behind it from the sun, the sun\'s disc going behind its edge by the share of it covered', t => {
-    const over = readGlsl(cutFunction(text, 'earthOver', ['at', 'middle', 'far', 'way', 'along', 'miss', 'under']).text, CARD)
+    const over = readGlsl(cutFunction(text, 'ballOver', ['at', 'middle', 'far', 'way', 'along', 'miss', 'under']).text, CARD)
     const lit = readGlsl(cutFunction(text, 'earthLit', ['at', 'sun', 'off', 'behind', 'over', 'open']).text, CARD)
     const middle = [300, -200, 1400]
     const radius = 1300
@@ -228,7 +228,7 @@ export default function earth ({ law }, m) {
       tried++
       let met = false
       for (let step = 1; step < 4000 && !met; step++) met = inside(at.map(v => v * step / 4000))
-      const [said] = over({}, '', [`earthOver(vec3(${at.map(v => v.toFixed(5)).join(', ')}))`], { u_earth: earth })
+      const [said] = over({}, '', [`ballOver(vec3(${at.map(v => v.toFixed(5)).join(', ')}))`], { u_ball: earth })
       if ((said > 0) !== met) wrong++
       if (met) hidden++
     }
@@ -244,11 +244,11 @@ export default function earth ({ law }, m) {
       let open = 0
       let all = 0
       for (let x = -0.995; x < 1; x += 0.01) for (let y = -0.995; y < 1; y += 0.01) if (x * x + y * y < 1) { all++; if (x > share) open++ }
-      const [said] = lit({}, '', [`earthLit(vec3(${at.map(v => v.toFixed(5)).join(', ')}))`], { u_earth: earth })
+      const [said] = lit({}, '', [`earthLit(vec3(${at.map(v => v.toFixed(5)).join(', ')}))`], { u_ball: earth })
       t.near(`the sun's share left where the edge stands ${share} of its half width past its middle`, said, open / all, 0.01)
     }
     earth[7] = 0.25
     const deep = middle.map((v, k) => v - sun[k] * 2 * radius)
-    t.near('and in the middle of the shadow what Night Light keeps', lit({}, '', [`earthLit(vec3(${deep.map(v => v.toFixed(5)).join(', ')}))`], { u_earth: earth })[0], 0.25, 1e-4)
+    t.near('and in the middle of the shadow what Night Light keeps', lit({}, '', [`earthLit(vec3(${deep.map(v => v.toFixed(5)).join(', ')}))`], { u_ball: earth })[0], 0.25, 1e-4)
   })
 }

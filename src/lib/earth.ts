@@ -11,7 +11,7 @@
 //   station's window does, and the sun stands still among the stars.
 // - The field's matter falls to it by the same G M on the same clock, so what circles at the camera's height keeps beside it. The
 //   air takes what falls EARTH_BURNS up. What passes behind the Earth is hidden and what enters its shadow goes dark
-//   (step_earth.ts).
+//   (step_ball.ts).
 // - Earth's Time runs all of that: 1 as in life, 0 a camera that stands still over its place, and nothing pulled.
 // - Past Stretch kilometres the ground is back where the flight started, its last picture giving way to the first: a place's fine
 //   maps end some way on. A lap's picture flies on along its own way while it goes, and so do the camera and the matter: the Earth
@@ -374,50 +374,9 @@ export function carryCamera (frame: EarthFrame, laid: CameraLaid) {
   laid.roll = Math.atan2(work[33] * sp * sy + work[34] * Math.cos(lookPitch) + work[35] * sp * cy, work[33] * cy - work[35] * sy)
 }
 
-/** What the lines are sorted by, before the main hole and behind it (StepSettings of particle_simulation.ts, laid by layLensFronts) */
-interface Sorted {
-  focal: number
-  holeDepth: number
-  holeRadius: number
-  holeWorldX: number
-  holeWorldY: number
-  holeWorldZ: number
-  frontAway: number
-  holeFront: number
-  holeSeen: number
-}
-
-/**
- * Sorts the orbiting stars' traces and the flows before the Earth and behind it, for the camera of `pose`: those nearer than its edge
- * are laid over it. The field's strokes are hidden each by itself (step_earth.ts).
- *
- * Taken as a simplification by the operator's standing word of 09.12.2026 on 27.12.2026: the two are parted by a plane across the
- * camera's sight, through the Earth's edge where it is nearest to the middle of the frame. What it leaves out: the plane through that
- * whole edge leans toward the Earth's middle. Where it stops holding: a star within a few hundredths of the edge's distance of it,
- * seen from a low orbit toward the frame's corners, is laid over the ground there or goes behind it a little late; from where the
- * Earth is seen whole it is exact. Nature's would cost each line's corner the test a stroke takes, in every program of lines.
- */
-export function sortByEarth (step: Sorted, pose: ArrayLike<number>) {
-  const { holeWorldX: x, holeWorldY: y, holeDepth: pivot } = step
-  const z = step.holeWorldZ - pivot
-  const right = pose[0] * x + pose[1] * y + pose[2] * z + pose[9]
-  const down = pose[3] * x + pose[4] * y + pose[5] * z + pose[10]
-  const ahead = pose[6] * x + pose[7] * y + pose[8] * z + pose[11]
-  const radius = step.holeRadius * pivot / step.focal
-  const far = Math.sqrt(right * right + down * down + ahead * ahead)
-  const edge = Math.sqrt(Math.max(far * far - radius * radius, 0))
-  // The sines and cosines of the ways to its middle and to its edge add up to the edge's from the middle of the frame
-  const near = edge * (ahead * edge + Math.sqrt(right * right + down * down) * radius) / Math.max(far * far, 1e-9)
-  if (!(near > 0)) return
-  step.frontAway = near * step.focal / pivot
-  step.holeFront = step.frontAway
-  // A hole there of no size to see: it parts what is before it from what is behind, and hides nothing
-  step.holeSeen = 1e-6
-}
-
 /**
  * A stage of advance (scene.ts), the camera posed: lays what the painter sees the Earth by, and the numbers of the field's step
- * (step_earth.ts) into `step`. `x`, `y`, `z`: the Earth's middle in the scene, whose camera has the pose `pose` and circles a point
+ * (step_ball.ts) into `step`. `x`, `y`, `z`: the Earth's middle in the scene, whose camera has the pose `pose` and circles a point
  * `pivot` units off.
  */
 export function layEarth (frame: EarthFrame, step: Float32Array, state: SimulationSettings, pose: ArrayLike<number>, x: number, y: number, z: number, pivot: number) {

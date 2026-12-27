@@ -14,7 +14,7 @@ import {
 import { STAR_TABLE } from './tidal_debris'
 import { placingHolds } from './field_laws'
 import { STEP_COPIES, type StepCopied, type StepCopy } from './step_numbers'
-import { EARTH_FLOATS } from './step_earth'
+import { BALL_FLOATS } from './step_ball'
 import { STEP_ALL } from './step_gates'
 import { createStepSystem, type StepSystem } from './step_system_rows'
 import type { SimulationSettings } from './simulation_presets'
@@ -308,8 +308,8 @@ export interface StepSettings extends Record<StepCopy, number> {
   // The bodies of a star system as this step takes them (Star System, step_system_rows.ts), and how many there are, 0 for none,
   // which the field's laws ask
   system: StepSystem
-  // How the Earth hides matter and shades it (step_earth.ts)
-  earth: Float32Array
+  // The opaque ball at the centre, how it hides matter and, of the Earth, how it shades it (step_ball.ts)
+  ball: Float32Array
   systemBodies: number
   // The way matter born in orbit goes round: 1 as Orbital Force turns, -1 the other
   orbitSense: number
@@ -1607,7 +1607,7 @@ export function createStepSettings (state: StepCopied, ringEnergy: RingEnergy | 
     sheet: createGridSettings(),
     shapeHeld: 0,
     system: createStepSystem(),
-    earth: new Float32Array(EARTH_FLOATS),
+    ball: new Float32Array(BALL_FLOATS),
     systemBodies: 0,
     orbitSense: 1,
     gasMatter: 0,

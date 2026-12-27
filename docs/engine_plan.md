@@ -11,8 +11,7 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 
 | Piece | After | What it gives |
 |---|---|---|
-| 2.1 Bodies lie in two layers by their distance | | A supernova, a neighbour's gas, the near Sun, the Earth, a galaxy and a cluster in one frame |
-| 2.2 A neutron star is a row of the list | 2.1 | A neutron star beside a hole, and two of them |
+| 2.2 A neutron star is a row of the list | | A neutron star beside a hole, and two of them |
 | 2.3 A planet is a row of the list | 2.2 | A mapped planet beside its star and lit by it |
 | 2.4 The neighbour is a row of the list | 2.2 | Its mass pulls the field, the stars and its own gas |
 | 2.5 The near Sun is a row of the list | 2.2 | Its face and its corona on any star of the list |
@@ -51,42 +50,15 @@ A piece is one task for one agent in a worktree of its own.
 ## 2. Every body is a row of the list
 
 A planet, a neutron star, the neighbour, the near Sun and the Earth from a spacecraft each hold their place and mass in
-settings of their own, are drawn on a path of their own and shut each other out. The neighbour gives way to a supernova,
-the Sun to both and the Earth to all three (`prepareSupernova`, `prepareDonor`, `prepareSun`, `prepareEarth`); any of
-the four drops the planet, the traced disc and a moving pair's echo (`compositeVariant`, `NO_PLANET`). The star and the
-planet are drawn over a nearer second hole. The list moves sixteen bodies, lets them pull and lays them by depth, so
-each becomes a row of it.
+settings of their own and are drawn on a path of their own. The last three, a blast, a galaxy and a cluster share layers
+and stand in one frame (`docs/scene/bodies.md`), but a blast, the near Sun and the Earth in one place, the centre; beside
+any of them the planet, the traced disc and a moving pair's echo are left out (`compositeVariant`, `NO_PLANET`). The star
+and the planet are drawn over a nearer second hole. The list moves sixteen bodies, lets them pull and lays them by depth,
+so each becomes a row of it.
 
 Decided: a row says a body's place and mass, and the settings that said them go in the same piece; the settings of its
 look stay the scene's, one look of a kind. How the panel leads from such a body to its row is settled in 2.2, by
 `docs/ux.md`.
-
-### 2.1 Bodies lie in two layers by their distance
-
-- **Now.** One array of two layers, beyond the centre and before it (`showLayers`), holds one of a supernova, a
-  neighbour, a Sun and the Earth, whose picture is painted a strip a frame and laid once it stands. A galaxy and a
-  cluster share another (`body_layer.ts`), always behind the holes, the cluster over the galaxy whichever is nearer.
-  With no hole nothing is laid in front (`layLensFronts`), so a particle before the Sun or a fireball vanishes behind it
-  (seen on stills); the Earth alone hides matter by its ball (`step_earth.ts`). A body of the list that goes behind the
-  Earth is laid over it, since with no hole nothing counts as behind (`behind` in `system_light.ts`; seen on a still).
-  The matter front bends the sky at a circle of the shell's radius, inside the edge the near camera sees by 4 % at a
-  quarter of the short side and 21 % at a half (`BLAST_FRONT_MAIN`); the star itself is seen by the near camera. Each
-  pass has a `draw` of its own shape and waits for its programs in lines of its own in `particle_renderer.ts`.
-- **Target.** What is drawn by a pass of its own answers one shape: its programs, whether they stand, its place, its draw
-  into a target, its end. A frame asks each body that shows, farthest first, to lay what of it stands beyond the centre
-  into the one layer and what stands before it into the other, over what they hold. So any number stand in one frame, and
-  the composite reads two layers, as it does now. The renderer walks a list and names no body.
-- **Way.** The layers are the supernova's, their blend premultiplied. No frame waits for a picture that is not there: a body
-  whose programs, maps or first picture are on their way is left out of it and told as such. What stands at the centre in
-  one place (the Earth, the near Sun, a blast) is parted by 2.3, 2.5 and 2.6, not here; the balls among them hide matter by
-  the Earth's law. A simplification to be asked with its three facts:
-  gas is parted at one plane through each body's middle, where one march through all of it is nature's.
-- **Done when.** A still with a supernova, a neighbour and its disc, and a galaxy laid before them and behind them
-  (Away) shows each before what stands behind it, from four sides, the field's particles among them and with no hole
-  too; so it does with the near Sun, and with a cluster, in the supernova's place. A particle before the Sun and a
-  fireball shows and one behind them does not; a moon of the list goes behind the Earth and comes before it. A new pass
-  joins by its file and its row. The defaults' composite costs what it did (`bench.mjs passes`), and so does each pass
-  alone.
 
 ### 2.2 A neutron star is a row of the list
 
@@ -96,7 +68,8 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
   whose whole metric it then carries with its surface in the horizon's place. And what its face is: a star or a world as
   now, or a neutron star, drawn by the list's own pass.
 - **Way.** To prove: the star's face on the list's lattice, bent by its hole's table, against the composite's, at the
-  defaults and from close by. Its beams are gas to 2.1, its loops lines. What the interface
+  defaults and from close by. Its beams are gas to the shared layers
+  (`docs/scene/bodies.md`), its loops lines. What the interface
   calls the thing at the centre (`stead_words.ts`) and the handle on its axis go into the list with it, from here on for
   every kind.
 - **Done when.** A neutron star beside a hole, and two neutron stars: each pulls, bends light, takes matter at its surface
@@ -131,7 +104,7 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
 ### 2.5 The near Sun is a row of the list
 
 - **Now.** A star seen near is a picture so many percent of the short side across, at the pair's centre, on days of its own.
-- **Target.** A star of the list may wear it: its size is the row's Radius, and its corona and loops lie in 2.1's layers.
+- **Target.** A star of the list may wear it: its size is the row's Radius, and its corona and loops lie in the shared layers.
 - **Done when.** One take goes from a star of the list as a point to its granules. A planet crosses its face, and a moon
   that covers it shows the corona. `sunSize` is gone.
 
@@ -157,7 +130,7 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
   of it, solved in the same program. So a second view, a film cut in parts and a seek all pay for pictures nobody sees.
 - **Target.** One program moves, takes and bears the matter and knows no camera. A second reads it before and after a step
   and writes one camera's strokes, second images and light in the ring. What a body hides from the camera and the Earth's
-  shadow (`step_earth.ts`) are the second's; what a body pulls and takes stays the first's.
+  shadow (`step_ball.ts`) are the second's; what a body pulls and takes stays the first's.
 - **Way.** What the loops hand the drawing is `Stepped`. To prove, by the card: whether the first program should keep the
   pull and its rate at the frame's end for the images' world line, or the second take them anew, since the record read and
   written sets the step's cost (`docs/step_cost.md`). A pass over the records costs some 0.1 ms at 200 000 particles on the

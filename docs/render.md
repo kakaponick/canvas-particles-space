@@ -20,17 +20,11 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
    the space sheet is drawn over it while it is on. The blast's echo tables (`prepareEcho`,
    `prepareMovingEcho`) and the coarse grid of the camera's rays (`drawEchoGrid`) are drawn before it, a table
    only when what it holds has moved. So are the nebula's maps of the sky (`prepareNebula`, `nebula_map.ts`), when a
-   setting they are laid from has moved: whole in a frame drawn whole, a tile a frame on the page. A galaxy's light
-   (`galaxy_pass.ts`) is marched after them into a layer, the trails laid over it, which the composite reads in their
-   stead (scene/galaxy.md), and a star cluster's (`star_cluster_pass.ts`, scene/star_cluster.md) after it into the same
-   layer. While a supernova or the dust its flash lights is on, both are drawn before the
-   composite each frame, together, into two layers, past the blast's middle and before it (`prepareSupernova`,
-   `supernova_pass.ts`); their maps are laid once a seed. A neighbour star and its gas take the same two layers in a
-   frame with no blast (`prepareDonor`, `donor_pass.ts`; scene/neighbour_star.md). A star seen near has two of its own,
-   read while neither is drawn (`prepareSun`, `sun_pass.ts`; scene/sun.md); its field's textures are laid anew when the
-   field, or a setting its skin is drawn by, changes. The Earth from a spacecraft is laid into two more, read while none of
-   those is drawn (`prepareEarth`, `earth_pass.ts`), from pictures another WebGL context paints a strip a frame
-   (scene/earth.md). A star system's bodies are drawn before the strokes, into a layer
+   setting they are laid from has moved: whole in a frame drawn whole, a tile a frame on the page. The bodies drawn by
+   passes of their own (`drawBodies`, the rows of `bodies.ts`) are laid before the composite into the layers they share, the
+   farthest first (`body_layer.ts`, scene/bodies.md): a galaxy, a star cluster, a supernova and the dust its flash lights, a
+   neighbour star, a star seen near, and the Earth, from pictures another WebGL context paints a strip a frame. Each lays its maps
+   and textures anew only when a setting they are laid from has moved. A star system's bodies are drawn before the strokes, into a layer
    with a depth beside it, under which the strokes and the lines are then laid; the composite reads that layer
    (`system_pass.ts`, scene/system_light.md). With Camera Trails off a frame the camera moved in lays the particles' trails whole
    in the strokes' stead, and the fade then drops what the trails held (`steady_trails.ts`, scene/light.md).
@@ -223,8 +217,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     page a frame that wants it while the driver compiles it, or before it is started (which that frame does),
     draws without the part, through the parts a variant keeps (`VARIANT_FALLBACK`). A scene asked `ready(true)`
     (a film's render, the film mode, the labs) has its renderer draw every frame whole (`drawWhole`), so a
-    film's frame shows every part it sets, but what a supernova, its dust or a star seen near leaves out
-    (scene/supernova.md, "The blast lies in two layers, past its middle and before it"; scene/sun.md).
+    film's frame shows every part it sets, but what a body of the shared layers leaves out
+    (scene/bodies.md, "Bodies lie in layers by their side of the centre, the farthest first").
   - **The newborn's past has a program of its own** (`pastVariants` of `field_feedback.ts`), started beside the frame's
     step and smaller than it, so the driver has it first. No first frame waits for it: until it is there the page's
     past takes the frame's step, the same matter to the compiler's rounding. A film waits for it, as for every program

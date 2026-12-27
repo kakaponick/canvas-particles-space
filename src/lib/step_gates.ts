@@ -27,13 +27,16 @@ export const STEP_SYSTEM = 32
 // The stream that turns round the hole: Orbital Force, 0 for none (its draw and the turn of a piece in it, step_stream.ts;
 // the passes of a past that leave its own state, which run under it alone, step_birth.ts)
 export const STEP_STREAM = 64
-// The Earth, which hides matter and shades it: Earth's Light, 0 for none (earth_radius; step_earth.ts)
+// The Earth, which shades matter: Earth's Light, 0 for none (ball_night; step_ball.ts). It is a ball too
 export const STEP_EARTH = 128
+// An opaque ball at the centre, which hides matter: the Earth, a star seen near or an exploding one, none with no light of any
+// (ball_radius; step_ball.ts)
+export const STEP_BALL = 256
 // Every gate on: the step's whole text
-export const STEP_ALL = STEP_PAIR | STEP_GROW | STEP_SPIN | STEP_SHEET | STEP_SHAPE | STEP_SYSTEM | STEP_STREAM | STEP_EARTH
+export const STEP_ALL = STEP_PAIR | STEP_GROW | STEP_SPIN | STEP_SHEET | STEP_SHAPE | STEP_SYSTEM | STEP_STREAM | STEP_EARTH | STEP_BALL
 // No gate of a scene's: the text a frame sees of a step, the images', their light's and the stroke's, which the program
 // of the newborn's past goes without (field_step.ts); beside the gates' sums, never among them
-export const STEP_SEEN = 256
+export const STEP_SEEN = 512
 // The variants there are, by their sum
 export const STEP_VARIANTS = STEP_ALL + 1
 
@@ -48,7 +51,7 @@ export function popCount (gates: number) {
 }
 
 // Each gate by the word its lines name it by
-const GATE_WORDS: Readonly<Record<string, number>> = { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, STEP_STREAM, STEP_EARTH, STEP_SEEN }
+const GATE_WORDS: Readonly<Record<string, number>> = { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, STEP_STREAM, STEP_EARTH, STEP_BALL, STEP_SEEN }
 
 // The step's numbers each gate keeps at 0 while it is off, written into its text as 0.0 there (gateZeros), so the
 // compiler folds what they gate where the text does not take it out: s_<name> of step_numbers.ts
@@ -120,6 +123,10 @@ export interface GatedSettings {
   readonly starSystem: string
   readonly orbitalStrength: number
   readonly earth: number
+  readonly sun: number
+  readonly supernova: number
+  readonly blast: number
+  readonly star: number
 }
 
 // A build made with VITE_STEP_WHOLE=1 steps every scene on the whole text, which step_pair.mjs same --nudge reads a
@@ -139,5 +146,6 @@ export function stepGatesOf (settings: GatedSettings): number {
   return (settings.companionSize > 0 ? STEP_PAIR : 0) | (settings.expansion !== 0 ? STEP_GROW : 0) |
     (settings.blackHoleSpin > 0 || settings.companionSize > 0 ? STEP_SPIN : 0) | (settings.gridRide > 0 ? STEP_SHEET : 0) |
     (settings.shape > 0 && settings.shapeShare > 0 ? STEP_SHAPE : 0) | (settings.starSystem !== '' ? STEP_SYSTEM : 0) |
-    (settings.orbitalStrength !== 0 ? STEP_STREAM : 0) | (settings.earth > 0 ? STEP_EARTH : 0)
+    (settings.orbitalStrength !== 0 ? STEP_STREAM : 0) | (settings.earth > 0 ? STEP_EARTH : 0) |
+    (settings.earth > 0 || settings.sun > 0 || (settings.supernova > 0 && (settings.blast > 0 || settings.star > 0)) ? STEP_BALL : 0)
 }

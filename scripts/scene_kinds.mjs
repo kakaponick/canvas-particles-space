@@ -40,7 +40,7 @@ const LAWS = {
     'particle_simulation.ts', 'newborn_fall.ts', 'newborn_swirl.ts', 'orbit_age.ts', 'flows.ts', 'blast.ts'
   ],
   'a supernova drawn as it is: the blast\'s numbers from the star to the old remnant, the maps and passes that draw it, the shell of dust its flash lights, its part of the composite; built (gl_program.ts) and sent (gl_uniforms.ts) from the ground': [
-    'supernova.ts', 'supernova_glsl.ts', 'supernova_knots.ts', 'supernova_threads.ts', 'supernova_haze.ts', 'supernova_pass.ts', 'blast_dust.ts', 'composite_supernova.ts'
+    'supernova.ts', 'supernova_glsl.ts', 'supernova_knots.ts', 'supernova_threads.ts', 'supernova_haze.ts', 'supernova_pass.ts', 'blast_dust.ts'
   ],
   'a neighbour star that feeds the body at the hole\'s place: the pair\'s numbers, the pass that draws the star, its stream and its disc': [
     'donor.ts', 'donor_glsl.ts', 'donor_pass.ts'
@@ -52,7 +52,7 @@ const LAWS = {
     'step_numbers.ts', 'step_record.ts', 'step_chance.ts', 'step_laws.ts', 'step_bounds.ts', 'step_bodies.ts', 'step_expansion.ts', 'step_kerr.ts', 'step_kerr_grown.ts', 'step_pair.ts', 'step_pair_kerr.ts', 'step_pair_boost.ts', 'step_pair_whirl.ts', 'step_stream.ts', 'step_space.ts', 'step_space_clock.ts', 'step_space_whirl.ts', 'step_space_past.ts', 'step_space_carry.ts', 'step_space_pair.ts', 'step_sheet.ts',
     'step_gas.ts', 'step_blast.ts', 'step_system.ts', 'step_system_rows.ts', 'step_birth.ts', 'step_light.ts', 'step_space_light.ts', 'step_ring.ts'
   ],
-  'the picture of matter: a particle\'s stroke, the lines': ['step_mcvittie.ts', 'step_past.ts', 'step_retarded.ts', 'step_disc.ts', 'step_earth.ts', 'step_seen.ts', 'step_stroke.ts', 'stroke_shaders.ts', 'line_shaders.ts'],
+  'the picture of matter: a particle\'s stroke, the lines': ['step_mcvittie.ts', 'step_past.ts', 'step_retarded.ts', 'step_disc.ts', 'step_ball.ts', 'step_seen.ts', 'step_stroke.ts', 'stroke_shaders.ts', 'line_shaders.ts'],
   'light: one shift of light, the lens, the disc, the ring, a black body, a blast\'s echo': [
     'shift_light.ts', 'black_body.ts', 'lens_trace.ts', 'falling_camera.ts', 'falling_spin.ts', 'fall_light.ts', 'gas_light.ts', 'blast_echo.ts', 'blast_echo_moving.ts', 'ray_image.ts', 'light_time.ts', 'disc_trace.ts', 'disc_kerr.ts', 'disc_heat.ts', 'disc_glsl.ts', 'ring_energy.ts', 'behind_glsl.ts', 'composite_lens.ts',
     'composite_bodies.ts'
@@ -68,7 +68,7 @@ const LAWS = {
   'a nebula: its turbulent gas, its dust and the stars that light both, and the maps of the sky they are laid into, built (gl_program.ts) and sent (gl_uniforms.ts) from the ground': ['nebula.ts', 'nebula_map.ts'],
   'a spiral galaxy: its stars, gas and dust in closed form, their light along a ray, the dust between its middle and each place, and the layer they are drawn into, built and sent from the ground': ['galaxy.ts', 'galaxy_shaders.ts', 'galaxy_pass.ts'],
   'a star cluster: where its stars stand, what each is, how it is exposed': ['star_cluster.ts'],
-  'the layer a body drawn by passes of its own hands the composite': ['body_layer.ts'],
+  'the layers the bodies drawn by passes of their own hand the composite, its part that lays them, and what stands at the centre: the ball that hides matter and the plane that parts it': ['body_layer.ts', 'composite_layers.ts', 'centre.ts'],
   'the state in numbers: the world, the pair, the stars and the field, measured': ['scene_measure.ts']
 }
 
@@ -90,6 +90,7 @@ const SHOW = {
 const JOINTS = {
   'scene.ts': 'a frame\'s numbers for both, in the stages of advance, each of which hands its numbers to the laws\' modules and the show\'s (layClocks to stepFrameClock, layLens to layLensTrace and layWhiteHole, layLook to layTitle) and works none out itself',
   'particle_renderer.ts': 'draws both, and hands the step\'s runner (field_feedback.ts) the step\'s text and a shape\'s census (shape_census.ts)',
+  'bodies.ts': 'the bodies drawn by passes of their own, laws and show, a row each, for the renderer to walk',
   'scene_programs.ts': 'which programs a scene\'s settings ask for: each law\'s and each part of the show\'s, asked of its own module',
   'composite_shader.ts': 'the composite pass: its parts, laws and show, round main',
   'field_step.ts': 'the step\'s main and the join of its parts: the laws beside the shape and the stroke'

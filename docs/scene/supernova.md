@@ -23,9 +23,7 @@ clock value is one picture, forward, back or scrubbed; the passes keep nothing f
   the flash's light still on it (`flown`, `lopsided`, `flash`), and each grows or fades from there. The giant's glow
   fades out before that frame, as the shock comes through (`breakout`).
 
-Trap: the star, the wave and the dust are pictures seen as from afar, the field is seen by the near camera, whose view of
-the same sphere is wider: 1 / sqrt(1 - (R / f)^2) of the drawn radius R, f the focal length (half the frame's longer side):
-4 % at R a quarter of a 16:9 frame's short side, 21 % at 0.5 of it.
+**All of it is seen by the near camera**, as the field is: a ball of the radius R is drawn 1 / sqrt(1 - (R / f)^2) of R wide, f the focal length. The passes follow the picture's own rays, and the wave bends the sky where a ray grazes the front (`FRONT_MISS_GLSL` of `composite_show.ts`).
 
 Reads: the settings and the clock, through `laySupernova`, a stage of `advance`.
 
@@ -59,8 +57,8 @@ place (`scripts/mirrors/rows.mjs`).
 
 ## The blast lies in two layers, past its middle and before it
 
-`supernova_pass.ts` draws all into two layers, each light and the share let through: what lies past the blast's
-middle, which the composite reads through the holes' lens, and what lies before it, read straight.
+`supernova_pass.ts` lays all into the bodies' layers ([bodies.md](bodies.md)): what lies past the blast's
+middle, which the composite reads through a share of the holes' lens, and what lies before it, read straight.
 
 - **The star's face and the march** (`supernovaMarchFragment`): the fireball as opaque gas whose surface is found
   within a step, the glow and a pulsar's wind, 48 steps, 24 once only a pulsar's wind is left.
@@ -105,8 +103,9 @@ middle, which the composite reads through the holes' lens, and what lies before 
   side round it as a ring.
 - **The flash's colour is held at 12 000 K** (`FLASH_KELVIN`), the breakout and the first days alike: hotter light
   over the orange star reads lilac.
-- **What a frame leaves out beside it** (the supernova or Dust Volume drawn): a traced disc and a planet are not drawn,
-  and a pair that moves or spins has its echo on straight light, since no variant of the composite holds them together.
+- **What a frame leaves out beside it** (the supernova or Dust Volume drawn, or any other body of those layers): a traced disc and a
+  planet are not drawn, and a pair that moves or spins has its echo on straight light, since no variant of the composite holds them
+  together.
   In a fall into the hole neither the supernova nor its dust is drawn.
 
 Changes with it: the composite's variants 32, 34, 36 and 38 (`SUPERNOVA_VARIANT`: alone, with a neutron star, with the
@@ -123,7 +122,7 @@ each part's programs where a frame of it shows one (`film_programs.ts`).
 
 **On the page a blast comes in one frame**, its gas, its haze and its sky together: the page shows it once the driver has
 the programs that frame draws (`supernovaReady`) and the composite's variant for it, which is started with them
-(`supernovaDue` in `particle_renderer.ts`). A part a later moment of the clock turns on is left out until it is ready.
+(`bodiesDue` in `particle_renderer.ts`). A part a later moment of the clock turns on is left out until it is ready.
 
 ## An old shock is ribbons, and a net of cooled gas behind them
 

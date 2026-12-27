@@ -78,14 +78,9 @@ Checked: by eye and `scripts/photo_match.mjs`, stills beside the observatories' 
 
 Gated: the reach, the skin and the lines are made and laid by the first frame that shows ultraviolet or an eclipse.
 
-## It is handed to the composite as a supernova's layers are
+## It lies in the bodies' layers
 
-`createSunHand` (`src/lib/sun_pass.ts`) draws the star into two layers of its own, which the composite reads by
-`u_supernovaLayers` in `SUPERNOVA_VARIANT`: the composite's samplers are all taken.
-
-- **A supernova, its dust or a neighbour star drawn takes the layers**, and the star is left out of that frame. In a fall
-  into the hole it is not drawn. A traced disc and a planet are left out as beside a supernova (supernova.md, "The blast
-  lies in two layers").
+`createSunBody` (`src/lib/sun_pass.ts`) lays the star before the centre, over whatever stands behind it and under what is nearer ([bodies.md](bodies.md)), and it hides the field's matter as a ball. In a fall into the hole it is not drawn. A traced disc and a planet are left out as beside a supernova.
 
 Gated: `sun` 0: no program, no texture, no pass.
 

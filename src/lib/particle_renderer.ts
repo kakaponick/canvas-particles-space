@@ -46,24 +46,12 @@ import { LIGHT_TIME_COLUMNS, LIGHT_TIME_HEIGHT, lightTimeTable } from './light_t
 import { LEAN_CELLS, type StarLean } from './star_surface'
 import { ARRAY_UNITS, CUBE_UNITS, TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
 import { GAS_PARTS, GAS_TEXELS, gasTable } from './gas_light'
-import { createBodyLayer } from './body_layer'
-import type { GalaxyFrame } from './galaxy'
-import { createGalaxyHand } from './galaxy_pass'
-import type { ClusterFrame } from './star_cluster'
-import { createClusterHand } from './star_cluster_pass'
+import { LAID, LEFT, NEVER, createBodyCamera, createBodyLayers, type BodyPass } from './body_layer'
+import { BODIES, BODY_PARTS, type BodiesInput, type BodyPart, type BodyPartName } from './bodies'
 import { NEBULA_LAID } from './nebula'
 import { NEBULA_GAIN } from './composite_sky'
 import { createScreenPass, type SmaaTables } from './screen_pass'
-import { createSupernovaPass, startSupernovaPart, startSupernovaPrograms, supernovaReady, type SupernovaPart, type SupernovaPass, type SupernovaPrograms } from './supernova_pass'
-import type { BlastDust } from './blast_dust'
-import { hazeShown, threadsShown, type SupernovaLaid, type SupernovaView } from './supernova'
-import { createDonorPass, startDonorPrograms, type DonorPass, type DonorPrograms } from './donor_pass'
-import type { DonorLaid } from './donor'
-import type { SunFrame } from './sun'
-import { createSunHand } from './sun_pass'
-import type { EarthFrame } from './earth'
 import type { EarthPainter } from './earth_painter'
-import { createEarthHand } from './earth_pass'
 import type { SystemFrame } from './system_light'
 import { createSteadyTrails } from './steady_trails'
 import { createSystemHand, sendStrokeOrder, strokeOrderUniforms, systemNear, type SystemView } from './system_pass'
@@ -226,15 +214,14 @@ export function copyFrameSettings (frame: FrameInput, state: FrameCopied) {
 
 /**
  * The programs an effect builds the first time it is drawn, but the composite's variants and the step's: each part by its
- * name, with how many programs it is made of (scripts/laws/film_programs.mjs holds the counts). `supernova` is what a blast
- * and the dust in space both take (PARTS of supernova_pass.ts, the body), `supernovaHaze`, `supernovaThreads` and
- * `supernovaDust` its other parts. `flows` is the flows' strokes with the pass that times and cuts them, `disc` their
+ * name, with how many programs it is made of (scripts/laws/film_programs.mjs holds the counts); the bodies' are their rows'
+ * (bodies.ts). `flows` is the flows' strokes with the pass that times and cuts them, `disc` their
  * strokes on the traced disc's map, which takes that pass too;`echoTable` a still pair's table and `echoSheet` a moving one's, both its passes and its light front's two;
  * `system` a star system's passes, with the field's strokes under its bodies' depth.
  * Which of them a frame takes is frameParts, and which a film's frames may, film_programs.ts.
  */
 export const PROGRAM_PARTS = {
-  nebula: 2, galaxy: 6, cluster: 4, supernova: 5, supernovaHaze: 2, supernovaThreads: 2, supernovaDust: 4, donor: 2, sun: 8, earth: 1, flows: 2, disc: 1, echoTable: 1, echoSheet: 4,
+  nebula: 2, ...BODY_PARTS, flows: 2, disc: 1, echoTable: 1, echoSheet: 4,
   photons: 1, beams: 1, fieldRing: 1, marks: 1, orbitFramed: 1, system: 3
 } as const
 export type ProgramPart = keyof typeof PROGRAM_PARTS
@@ -264,20 +251,21 @@ export const VARIANT_ORDER: readonly number[] = [
   ...[0, 4, SUPERNOVA_VARIANT + 6, 1, 2, 7, 12, 15].map(parts => SPUN_VARIANT + parts)
 ]
 
+// The bodies drawn by passes of their own, their parts beside their bits
+const BODY_ROWS = Object.values(BODIES).map(({ asked, parts, falls, create }) => ({
+  asked: asked as (frame: BodiesInput) => boolean, falls: falls as boolean, create: create as (gl: WebGL2RenderingContext, parallel: KHR_parallel_shader_compile | null) => BodyPass<BodiesInput>,
+  parts: Object.entries(parts as Record<string, BodyPart>).map(([name, part]) => ({ bit: PART[name as ProgramPart], taken: part.taken }))
+}))
+
 /** The parts a frame is drawn with, the sum of their bits, by the numbers the scene laid it in; allocates nothing */
 function frameParts (frame: FrameInput): number {
   const c = frame.composite
-  let sum = (c.nebula > 0 ? PART.nebula : 0) | (frame.galaxy.brightness > 0 ? PART.galaxy : 0) | (frame.cluster.brightness > 0 ? PART.cluster : 0)
-  // A camera falling into the hole sees none of what stands in it (FALLING_VARIANT)
-  if (!(c.fallU > 0)) {
-    const { look, frame: blast } = frame.supernova
-    if (blast.stage !== 0 || frame.dust.on !== 0) sum |= PART.supernova
-    if (hazeShown(look, blast)) sum |= PART.supernovaHaze
-    if (threadsShown(look, blast)) sum |= PART.supernovaThreads
-    if (frame.dust.on !== 0) sum |= PART.supernovaDust
-    if (frame.donor.on !== 0) sum |= PART.donor
-    if (frame.sun.look.sun > 0) sum |= PART.sun
-    if (frame.earth.light > 0) sum |= PART.earth
+  let sum = c.nebula > 0 ? PART.nebula : 0
+  for (let row = 0; row < BODY_ROWS.length; row++) {
+    const { asked, falls, parts } = BODY_ROWS[row]
+    // A camera falling into the hole sees none of what stands in it (FALLING_VARIANT)
+    if (!asked(frame) || (c.fallU > 0 && !falls)) continue
+    for (let part = 0; part < parts.length; part++) if (parts[part].taken(frame)) sum |= parts[part].bit
   }
   for (let slot = 0; slot < frame.flows.length; slot++) {
     if (frame.flows[slot].brightness > 0 && frame.flows[slot].count > 0) sum |= PART.flows
@@ -298,7 +286,7 @@ function frameParts (frame: FrameInput): number {
 
 /**
  * The variant of the composite a frame wants, by what it shows: a telescope's sky, a camera falling into the hole, the
- * layers a supernova, its dust, a neighbour star or a star seen near is drawn into, the traced disc, the neutron star,
+ * layers the bodies drawn by passes of their own lie in, the traced disc, the neutron star,
  * the echo and its pair in motion, and Kerr's rays (`kerr`). The one home of which stand together: a frame asks it (composite) and so does a
  * film's list (film_programs.ts). A falling camera's stands alone, and beside the layers there is no traced disc and no
  * moving pair: wanted, they would be waited for in every frame
@@ -745,26 +733,13 @@ export interface TitleSettings extends Record<TitleCopy, number> {
   fall: number
 }
 
-export interface FrameInput extends FieldInput, Record<FrameCopy, number> {
-  // A spiral galaxy at the holes' place (galaxy.ts)
-  galaxy: GalaxyFrame
-  // A star cluster there (star_cluster.ts)
-  cluster: ClusterFrame
+// The bodies drawn by passes of their own are BodiesInput's (bodies.ts)
+export interface FrameInput extends FieldInput, Record<FrameCopy, number>, Omit<BodiesInput, 'composite'> {
   // A shape the field gathers into, its numbers beside the step's (layShape in step_shape.ts), which the step's
   // runner is handed through the shape's census (shape_census.ts)
   shape: ShapeStep
-  // An exploding star, its numbers and its look (laySupernova in supernova.ts), which its own passes draw
-  supernova: SupernovaLaid
-  // A star seen near, its numbers and its look (laySun in sun.ts), which its own passes draw
-  sun: SunFrame
-  // The Earth seen from a spacecraft (layEarth in earth.ts), whose picture its own pass lays
-  earth: EarthFrame
   // The bodies of a star system as the camera sees them (layStarSystem in system_light.ts), which its own passes draw
   system: SystemFrame
-  // The dust a blast's light echoes on as clouds in space (layBlastDust in blast_dust.ts)
-  dust: BlastDust
-  // A neighbour star that feeds the body at the hole's place (layDonor in donor.ts), which its own pass draws
-  donor: DonorLaid
   background: readonly [number, number, number]
   // False keeps the scene texture as it is (a frozen frame) and only recomposites it
   updateScene: boolean
@@ -1375,7 +1350,7 @@ export function createParticleRenderer (
   const orbitCutUniforms = orbitUniformsOf(orbitCutProgram)
   // The composite's plain uniforms but the settings it reads as they are (COMPOSITE_SENT, TITLE_SENT)
   const COMPOSITE_UNIFORMS = [
-    'layersBent', 'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'holeAhead', 'holeRight', 'holeDown', 'companionAhead', 'companionRight', 'companionDown', 'horizon', 'einstein', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
+    'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'holeAhead', 'holeRight', 'holeDown', 'companionAhead', 'companionRight', 'companionDown', 'horizon', 'einstein', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
     'ringDoppler', 'ringSide', 'cameraClimb', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
     'center', 'starGlow', 'starRadius', 'sourcePower', 'glareRadius', 'exposure',
     'lightRadius', 'lightWidth', 'lightPowerNow', 'lightSpeed', 'echoPowerNow',
@@ -1479,7 +1454,7 @@ export function createParticleRenderer (
     gl.uniform1i(gl.getUniformLocation(program, 'u_nebulaNear'), CUBE_UNITS.nebulaNear)
     gl.uniform1i(gl.getUniformLocation(program, 'u_nebulaFar'), CUBE_UNITS.nebulaFar)
     gl.uniform1i(gl.getUniformLocation(program, 'u_gasLight'), VOLUME_UNITS.gasLight)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_supernovaLayers'), ARRAY_UNITS.supernovaLayers)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_bodyLayers'), ARRAY_UNITS.bodyLayers)
   }
   bindCompositeTextures(compositeProgram)
 
@@ -1529,31 +1504,15 @@ export function createParticleRenderer (
   let nebulaBuilds: NebulaPrograms | null = null
   let nebulaMaps: NebulaMaps | null = null
   let nebulaFailed = false
-  // The layer the composite reads in the trails' stead (body_layer.ts), and the bodies drawn into it: a galaxy, its
-  // programs and its map (galaxy_pass.ts), and a star cluster (star_cluster_pass.ts)
-  const bodies = createBodyLayer(gl)
-  const galaxy = createGalaxyHand(gl, parallelCompile, bodies)
-  const cluster = createClusterHand(gl, parallelCompile, bodies)
-  // A supernova's passes (supernova_pass.ts), made by the first frame that shows one
-  let supernovaBuilds: SupernovaPrograms | null = null
-  let supernovaPass: SupernovaPass | null = null
-  let supernovaFailed = false
-  let supernovaShown = false
-  // and one this frame asks for, whose programs the driver may still compile
-  let supernovaDue = false
-  // How much of the sky's bend the composite reads its far layer by (bentShare); 0 where the pass has bent its rays itself
-  let layersBent = 0
-  // A neighbour star's pass (donor_pass.ts), made by the first frame that shows one, and the view it is drawn by
-  let donorBuilds: DonorPrograms | null = null
-  let donorPass: DonorPass | null = null
-  let donorFailed = false
-  const donorView: SupernovaView = { width: 1, height: 1, axisX: 0, axisY: 0, focal: 1, x: 0, y: 0, z: 1, unit: 1, turn: [] }
-  // The two layers the composite's part reads now, the supernova's or the neighbour's
-  let layersShown: WebGLTexture | null = null
-  // A near star's passes (sun_pass.ts), whose layers the composite reads in the supernova's stead
-  const sun = createSunHand(gl, parallelCompile)
-  // The Earth's (earth_pass.ts), whose layers the composite reads in the supernova's stead too
-  const earth = createEarthHand(gl, parallelCompile)
+  // The bodies drawn by passes of their own (bodies.ts), a row each, their layers and the camera they are drawn by. Of a frame:
+  // whether one it asks for still waits for its programs or its picture, those that can be drawn, farthest first, and how far
+  // the nearest place of each is
+  const layers = createBodyLayers(gl)
+  const bodyCamera = createBodyCamera()
+  const bodies = BODY_ROWS.map(({ create }) => create(gl, parallelCompile))
+  let bodiesDue = false
+  const standing = new Int32Array(bodies.length)
+  const nearest = new Float64Array(bodies.length)
   // The blast's light round a pair (echoTable in blast_echo.ts, F13): a texel an angle and a distance round the
   // blast, how much later than its distance at c its light gets there, in 32-bit floats read between their
   // points. Its pass traces it while the echo is drawn round a pair, when the pair's shape it is traced for
@@ -1865,9 +1824,10 @@ export function createParticleRenderer (
     screenPass.prepare()
     return true
   }
+  const bodyStarts = Object.assign({}, ...bodies.map(({ starts }) => starts)) as Record<BodyPartName, () => void>
   function startSmall () {
     startNebula()
-    galaxy.start()
+    bodyStarts.galaxy()
     startEchoTable()
     if (photonBuilds.length === 0 && photonDrawersLeft() === 3) {
       const build = startPhotonProgram(gl)
@@ -1886,23 +1846,11 @@ export function createParticleRenderer (
   function startMarks () {
     if (!marksBuild && marksDrawer === undefined) marksBuild = startMarksProgram(gl)
   }
-  function startSupernova (part: SupernovaPart) {
-    if (supernovaPass) supernovaPass.start(part)
-    else if (!supernovaFailed) startSupernovaPart(gl, supernovaBuilds ??= {}, part)
-  }
   // Starts a part's programs unless they are built, compiling or failed (waiting). The photons' drawers each take a
   // program of their own from those started, so waiting starts as many as the parts not yet drawn
   const partStart: Record<ProgramPart, () => void> = {
     nebula: startNebula,
-    galaxy: galaxy.start,
-    cluster: cluster.start,
-    supernova: () => startSupernova('body'),
-    supernovaHaze: () => startSupernova('haze'),
-    supernovaThreads: () => startSupernova('threads'),
-    supernovaDust: () => startSupernova('dust'),
-    donor: () => { if (!donorBuilds && !donorPass && !donorFailed) donorBuilds = startDonorPrograms(gl) },
-    sun: sun.start,
-    earth: earth.start,
+    ...bodyStarts,
     flows: () => { startFlow(flowStrokes); startFlow(flowCut) },
     disc: () => { startFlow(flowOnMap); startFlow(flowCut) },
     echoTable: startEchoTable,
@@ -1946,9 +1894,10 @@ export function createParticleRenderer (
     for (const build of photonBuilds) count(build)
     for (const build of echoSheetBuilds) count(build)
     for (const { build } of flowPrograms) count(build)
-    for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, echoFrontMarchBuild, echoFrontScatterBuild, nebulaBuilds?.reach ?? null, nebulaBuilds?.sky ?? null, ...Object.values(supernovaBuilds ?? {}), ...Object.values(donorBuilds ?? {})]) count(build)
+    for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, echoFrontMarchBuild, echoFrontScatterBuild, nebulaBuilds?.reach ?? null, nebulaBuilds?.sky ?? null]) count(build)
+    for (const body of bodies) left += body.waiting()
     // and the variants of the field's step its frames take
-    return left + (supernovaPass?.waiting() ?? 0) + galaxy.waiting() + cluster.waiting() + sun.waiting() + earth.waiting() + system.waiting() + field.waiting(expected?.steps ?? [], expected?.pasts ?? [])
+    return left + system.waiting() + field.waiting(expected?.steps ?? [], expected?.pasts ?? [])
   }
   // The programs a film's frames take (film_programs.ts), which waiting starts and counts; null while no film is told of
   let expected: FilmPrograms | null = null
@@ -3400,8 +3349,8 @@ export function createParticleRenderer (
       secondX / secondLength, secondY / secondLength, skyCamera[2] / secondLength, settings.echoSecondFar, settings.echoSecondSize, settings.echoDepth)
     if (settings.echoTraced <= 0) return
     if (settings.echoMoving > 0) {
-      // The variant that lays a supernova has no moving pair's echo to read the table
-      if (!supernovaShown && !sun.shown) prepareMovingEcho(settings)
+      // The variant that lays the bodies' layers has no moving pair's echo to read the table
+      if (!layers.shown) prepareMovingEcho(settings)
       return
     }
     echoTableShape(echoWanted, echoFrame, settings.echoDepth)
@@ -3668,128 +3617,104 @@ export function createParticleRenderer (
     gl.viewport(0, 0, width, height)
   }
 
-  // A supernova's two layers for the frame (supernova_pass.ts): its passes are made by the first frame that shows one,
-  // on the page once the driver has their programs. A camera falling into the hole sees neither (FALLING_VARIANT), so
-  // they are not drawn. Leaves the screen bound
-  function prepareSupernova (frame: FrameInput, parts: number) {
-    supernovaShown = supernovaDue = false
-    const { supernova, composite: c } = frame
-    if ((parts & PART.supernova) === 0 || supernovaFailed) return
-    supernovaDue = true
-    if (!supernovaPass) {
-      const started = !supernovaBuilds
-      // The page starts every part with the first, a frame drawn whole those it draws, as the pass takes them
-      supernovaBuilds ??= whole ? {} : startSupernovaPrograms(gl)
-      if (!whole && (started || !supernovaReady(gl, supernovaBuilds, supernova.look, supernova.frame, frame.dust.on > 0, parallelCompile))) {
-        leftOut++
-        return
-      }
-      supernovaPass = createSupernovaPass(gl, supernovaBuilds, parallelCompile)
-      supernovaBuilds = null
-      if (!supernovaPass) {
-        supernovaFailed = true
-        supernovaDue = false
-        return
-      }
-    }
-    placeSky(c)
-    supernovaPass.resize(width, height)
-    const { view } = supernova
-    placeView(view, c, supernova.scale)
-    if (!supernovaPass.draw(supernova.look, supernova.frame, view, whole > 0)) leftOut++
-    if (frame.dust.on > 0 && !supernovaPass.drawDust(frame.dust, c.colorLight, c.colorDust, c.colorEmber, view, whole > 0)) leftOut++
-    gl.viewport(0, 0, width, height)
-    showLayers(supernovaPass.layers())
-    layersBent = supernovaPass.bent(supernova.frame, frame.dust, view)
-    supernovaShown = true
+  // Hands whoever paints a body's pictures to the pass that lays them
+  function setEarth (painter: EarthPainter) {
+    for (const body of bodies) body.setPainter?.(painter)
   }
 
-  // Where the picture's camera stands to what is drawn at the hole's place, seen `scale` times larger than at the depth
-  // the camera rests at
-  function placeView (view: SupernovaView, c: CompositeSettings, scale: number) {
+  // Lays the bodies drawn by passes of their own into their layers, farthest first by their nearest places, each made by the
+  // first frame that shows it, on the page once the driver has its programs. Leaves the screen bound
+  function drawBodies (frame: FrameInput, parts: number) {
+    const c = frame.composite
+    bodiesDue = false
+    layBodyCamera(c)
+    let count = 0
+    let centred = false
+    for (let row = 0; row < bodies.length; row++) {
+      const body = bodies[row]
+      if ((parts & BODY_ROWS[row].parts[0].bit) === 0) {
+        body.rest?.()
+        continue
+      }
+      const told = body.stands(frame, bodyCamera)
+      if (told === NEVER) continue
+      if (told === LEFT) {
+        leftOut++
+        // The composite that lays it is compiled meanwhile
+        if (!body.underTrails) bodiesDue = true
+        continue
+      }
+      if (!body.underTrails) centred = true
+      standing[count++] = row
+    }
+    layers.begin(width, height, false)
+    if (count === 0) return
+    bodyCamera.parted = centred || partsAtHole(c, count)
+    // The ring of what stands behind it far off, whose square is 2 r_s over the distance
+    bodyCamera.bends = c.horizon > 0 ? 0.5 * (c.einstein / skyCamera[2]) ** 2 : 0
+    // The farthest first; of two as far, by their rows
+    let last = -1
+    let halves = false
+    for (let k = 0; k < count; k++) {
+      const row = standing[k]
+      const away = bodies[row].nearest(frame, bodyCamera)
+      let slot = k
+      for (; slot > 0 && nearest[slot - 1] < away; slot--) {
+        nearest[slot] = nearest[slot - 1]
+        standing[slot] = standing[slot - 1]
+      }
+      nearest[slot] = away
+      standing[slot] = row
+    }
+    for (let k = 0; k < count; k++) {
+      const whole = bodies[standing[k]].underTrails?.()
+      if (whole) last = k
+      else if (whole === false) halves = true
+    }
+    layers.begin(width, height, halves)
+    const trail = 1 / trailCarried(own.trailOwed)
+    for (let k = 0; k < count; k++) {
+      const body = bodies[standing[k]]
+      // The trails lie over the last body under them
+      bodyCamera.trail = k === last ? trail : 0
+      const did = body.draw(frame, bodyCamera, layers)
+      if ((did & LEFT) > 0) leftOut++
+      if ((did & LAID) === 0) bodiesDue = true
+    }
+    gl.viewport(0, 0, width, height)
+  }
+
+  // Whether a hole alone parts what reaches past it, a galaxy or a cluster. The layer before it is the composite's variant's
+  // (SUPERNOVA_VARIANT), which has neither a traced disc, a planet nor a moving pair's echo: beside one of those, and on the
+  // page while the driver compiles the variant, all of the galaxy lies behind the hole
+  function partsAtHole (c: CompositeSettings, count: number) {
+    if (count === 0 || c.fallU > 0 || !(c.horizon > 0 || c.companionRadius > 0)) return false
+    if (c.discShare > 0 || c.planet > 0 || (c.echo > 0 && c.echoPair > 0 && c.echoTraced > 0 && c.echoMoving > 0)) return false
+    const wanted = compositeVariant(c.starTelescope > 0.5, false, true, false, c.neutronStar > 0 && c.horizon > 0, c.echo > 0, false, c.kerrRays > 0)
+    const stands = variantComposite(wanted, true)
+    if (!stands && !variantFailed[wanted]) leftOut++
+    return stands !== null
+  }
+
+  function layBodyCamera (c: CompositeSettings) {
+    placeSky(c)
     const zoom = own.layerZoom
-    view.width = width
-    view.height = height
-    view.axisX = (own.layerZoomX + (skyCamera[0] - own.layerZoomX) * zoom) * ratio
-    view.axisY = (own.layerZoomY + (skyCamera[1] - own.layerZoomY) * zoom) * ratio
-    view.focal = skyCamera[2] * zoom * ratio
-    view.x = (c.centerX - skyCamera[0]) / scale
-    view.y = (c.centerY - skyCamera[1]) / scale
-    view.z = skyCamera[2] / scale
-  }
-
-  function showLayers (layers: WebGLTexture | null) {
-    if (layers === layersShown) return
-    layersShown = layers
-    gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.supernovaLayers)
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, layers)
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-  }
-
-  // A neighbour star's two layers for the frame (donor_pass.ts), made and waited for as a supernova's are, after which it is
-  // asked: a frame that shows a blast leaves the neighbour out, whose layers' place the blast's take. Leaves the screen bound
-  function prepareDonor (frame: FrameInput, parts: number) {
-    const { donor, composite: c } = frame
-    if ((parts & PART.donor) === 0 || supernovaShown || donorFailed) return
-    if (!donorPass) {
-      const started = !donorBuilds
-      donorBuilds ??= startDonorPrograms(gl)
-      if (!whole && (started || !Object.values(donorBuilds).every(build => programDone(gl, build, parallelCompile)))) {
-        leftOut++
-        return
-      }
-      donorPass = createDonorPass(gl, donorBuilds)
-      donorBuilds = null
-      if (!donorPass) {
-        donorFailed = true
-        return
-      }
-    }
-    placeSky(c)
-    donorPass.resize(width, height)
-    placeView(donorView, c, donor.scale)
-    donorPass.draw(donor, donorView)
-    gl.viewport(0, 0, width, height)
-    showLayers(donorPass.layers())
-    layersBent = 0
-    supernovaShown = true
-  }
-
-  // A near star's layers for the frame: it stands where a supernova would and gives way to one, and a camera falling into
-  // the hole sees neither
-  function prepareSun (frame: FrameInput) {
-    const { sun: star, composite: c } = frame
-    if (star.look.sun > 0) {
-      placeSky(c)
-      const zoom = own.layerZoom
-      star.x = (own.layerZoomX + (c.centerX - own.layerZoomX) * zoom) * ratio
-      star.y = (own.layerZoomY + (c.centerY - own.layerZoomY) * zoom) * ratio
-      star.radius = star.reach * zoom * ratio
-    }
-    if (!sun.draw(star, whole > 0, width, height, supernovaShown || c.fallU > 0)) leftOut++
-    if (sun.shown) layersBent = 1
-  }
-
-  // The Earth, over the sky, the hole and its lens and under the strokes' light, unbent: it gives way to a blast, a neighbour star and a near one, whose
-  // layers' place it takes, and a camera falling into the hole sees none of it. While its programs, its maps or its first picture are
-  // on their way the frame is without it
-  function prepareEarth (frame: FrameInput) {
-    const { earth: seen, composite: c } = frame
-    if (seen.light <= 0) {
-      earth.rest()
-      return
-    }
-    if (supernovaShown || sun.shown || c.fallU > 0) return
-    const layers = earth.draw(seen, whole > 0, width, height, own.layerZoom)
-    if (!layers) {
-      // The composite that lays it is compiled meanwhile
-      supernovaDue = true
-      if (earth.due) leftOut++
-      return
-    }
-    showLayers(layers)
-    layersBent = 0
-    supernovaShown = true
+    const camera = bodyCamera
+    camera.width = width
+    camera.height = height
+    camera.ratio = ratio
+    camera.zoom = zoom
+    camera.zoomX = own.layerZoomX
+    camera.zoomY = own.layerZoomY
+    camera.axisX = (own.layerZoomX + (skyCamera[0] - own.layerZoomX) * zoom) * ratio
+    camera.axisY = (own.layerZoomY + (skyCamera[1] - own.layerZoomY) * zoom) * ratio
+    camera.focal = skyCamera[2] * zoom * ratio
+    camera.x = c.centerX - skyCamera[0]
+    camera.y = c.centerY - skyCamera[1]
+    camera.z = skyCamera[2]
+    camera.centreX = c.centerX
+    camera.centreY = c.centerY
+    camera.whole = whole > 0
   }
 
   // `kneed`: whether the composite takes the film's knee; a finished frame's is the finish's, after its bloom and grade
@@ -3799,12 +3724,12 @@ export function createParticleRenderer (
     // (a part whose program does not build is left out); the size of the frame is set here for it, and skipped
     // for the plain one, which resize has told
     const telescope = settings.starTelescope > 0.5
-    // A supernova asked for whose passes the driver still compiles has its composite compiled meanwhile, and that alone, so
-    // the gas and its sky come in one frame and not a part at a time
-    const layered = supernovaShown || sun.shown
-    const wanted = compositeVariant(telescope, settings.fallU > 0, layered || supernovaDue, settings.discShare > 0,
+    // A body asked for whose passes the driver still compiles has its composite compiled meanwhile, and that alone, so
+    // a blast's gas and its sky come in one frame and not a part at a time
+    const layered = layers.shown
+    const wanted = compositeVariant(telescope, settings.fallU > 0, layered || bodiesDue, settings.discShare > 0,
       settings.neutronStar > 0 && settings.horizon > 0, settings.echo > 0, own.echoMovingOn > 0, settings.kerrRays > 0)
-    const drawable = layered || !supernovaDue ? wanted : wanted - SUPERNOVA_VARIANT
+    const drawable = layered || !bodiesDue ? wanted : wanted - SUPERNOVA_VARIANT
     if (import.meta.env?.DEV && whole > 0 && expected && wanted > 0 && !expected.variants.includes(wanted)) tellMissed(`the composite's variant ${wanted}`)
     // Where its program does not build, or on the page is still compiling, the most of its parts that has one:
     // the variant wanted is started if it is not, and the fewer parts only taken where they are compiled
@@ -3832,10 +3757,9 @@ export function createParticleRenderer (
     // The background's light, linear as the trails' is, which it is added to, and the trails' light for each
     // unit they hold
     setUniform3f(gl, u.background, Math.pow(background[0] / 255, 2.2), Math.pow(background[1] / 255, 2.2), Math.pow(background[2] / 255, 2.2))
-    setUniform1f(gl, u.trailScale, bodies.shown ? 1 : 1 / trailCarried(own.trailOwed))
-    setUniform1f(gl, u.galaxy, bodies.shown ? 1 : 0)
-    if (program) bodies.point(program)
-    if (program && (variant & SUPERNOVA_VARIANT) > 0) sun.point(program)
+    setUniform1f(gl, u.trailScale, layers.behind ? 1 : 1 / trailCarried(own.trailOwed))
+    setUniform1f(gl, u.galaxy, layers.behind ? 1 : 0)
+    if (program) layers.point(program)
     // The settings it reads as they are, the title's while it is shown, each under its store's key
     for (let i = 0; i < COMPOSITE_SENT.length; i++) setUniform1f(gl, u.sent[i], settings[COMPOSITE_SENT[i]])
     const titleVisible = title.alpha > 0 && titleWidth > 0
@@ -4035,7 +3959,7 @@ export function createParticleRenderer (
     // The exposure dims the screen's numbers by its share, so the light they stand for by its power the gamma: the
     // composite works in light (F22)
     setUniform1f(gl, u.exposure, settings.exposure ** SCREEN_GAMMA)
-    if (supernovaShown || sun.shown) setUniform1f(gl, u.layersBent, layersBent)
+    if (layers.shown) put4(gl, u.bodyFar, 'wide', layers.wide ? 1 : 0, 'straight', layers.straight ? 1 : 0, 'bent', layers.bent ? 1 : 0, 'share', layers.share)
     setUniform1f(gl, u.lightRadius, settings.lightRadius * ratio)
     setUniform1f(gl, u.lightWidth, Math.max(settings.lightWidth * ratio, 1))
     setUniform1f(gl, u.lightPowerNow, settings.lightPowerNow)
@@ -4100,6 +4024,12 @@ export function createParticleRenderer (
       }
     }
     put4(gl, u.skyLens, 'centre.x', skyCentreX, 'centre.y', skyCentreY, 'focal', skyFocal, 'radius', skyRadius)
+    if (settings.waveStrength > 0) {
+      const x = (settings.centerX - skyCentreX) * ratio
+      const y = (settings.centerY - skyCentreY) * ratio
+      const focal2 = (skyFocal * ratio) ** 2
+      put4(gl, u.frontSight, 'centre.x', x, 'centre.y', y, 'away2', x * x + y * y + focal2, 'focal2', focal2)
+    }
     // The main hole's direction through that camera, and the right and down square to it (composite_lens.ts),
     // and the second hole's while there is one
     sendHoleFrame(gl, u.holeAhead, u.holeRight, u.holeDown, settings.holeX - skyCentreX, settings.holeY - skyCentreY, skyFocal, holeLooks)
@@ -4219,10 +4149,11 @@ export function createParticleRenderer (
     }
     // The front layers are read while they hold light: the trails in front until they are dark, the lines
     // while the last stepped frame drew them; Front Waves says how far the waves slide them
-    put3(gl, u.front,
+    put4(gl, u.front,
       'on', frontScene.own.lit ? 1 : 0,
       'lines', frontScene.own.lit && own.frontLinesShown ? 1 : 0,
-      'waves', settings.threeDFrontWaves)
+      'waves', settings.threeDFrontWaves,
+      'trail', 1 / trailCarried(own.trailOwed))
     setUniform1f(gl, u.web, settings.web)
     setUniform1f(gl, u.plasma, settings.plasma)
     if (settings.plasma > 0) {
@@ -4644,19 +4575,9 @@ export function createParticleRenderer (
     // finish pass lays it on the screen; any other goes straight there
     const bloomed = frame.bloom.strength > 0
     const finished = bloomed || frame.grade.on || frame.photo.on
-    prepareSupernova(frame, parts)
-    prepareDonor(frame, parts)
-    prepareSun(frame)
-    prepareEarth(frame)
+    drawBodies(frame, parts)
     prepareEcho(frame.composite)
     prepareNebula(frame.composite, parts)
-    // The trails lie over the last body drawn into the layer
-    bodies.shown = false
-    if (!cluster.ready(frame.cluster, whole > 0)) leftOut++
-    const clustered = cluster.stands && frame.cluster.brightness > 0
-    const trailLight = 1 / trailCarried(own.trailOwed)
-    if (!galaxy.draw(frame.galaxy, whole > 0, width, height, ratio, own.layerZoom, own.layerZoomX, own.layerZoomY, clustered ? 0 : trailLight)) leftOut++
-    if (clustered) cluster.draw(frame.cluster, width, height, ratio, own.layerZoom, own.layerZoomX, own.layerZoomY, trailLight)
     // The screen itself, or the picture the last passes smooth or bring down to it (screen_pass.ts)
     const shown = screenPass.target()
     if (finished) {
@@ -5166,17 +5087,10 @@ export function createParticleRenderer (
       dropProgram(gl, build)
     }
     nebulaMaps?.dispose()
-    galaxy.dispose()
-    cluster.dispose()
-    bodies.dispose()
-    supernovaPass?.dispose()
-    sun.dispose()
-    earth.dispose()
+    for (const body of bodies) body.dispose()
+    layers.dispose()
     system.dispose()
     steady.dispose()
-    for (const build of Object.values(supernovaBuilds ?? {})) dropProgram(gl, build)
-    donorPass?.dispose()
-    for (const build of Object.values(donorBuilds ?? {})) dropProgram(gl, build)
     for (const cube of nebulaCubes) gl.deleteTexture(cube)
     dropProgram(gl, nebulaBuilds?.reach ?? null)
     dropProgram(gl, nebulaBuilds?.sky ?? null)
@@ -5198,5 +5112,5 @@ export function createParticleRenderer (
     dropTarget(gl, brightestTarget)
   }
 
-  return { resize, setSmooth: screenPass.setSmooth, setSmaaTables: screenPass.setTables, setTitle, setPlanetMap, setEarth: earth.setPainter, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expect, drawWhole, save, load, layAgain, drop, fieldStands: field.stands, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, dispose }
+  return { resize, setSmooth: screenPass.setSmooth, setSmaaTables: screenPass.setTables, setTitle, setPlanetMap, setEarth, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expect, drawWhole, save, load, layAgain, drop, fieldStands: field.stands, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, dispose }
 }

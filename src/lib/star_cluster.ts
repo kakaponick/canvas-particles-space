@@ -38,7 +38,7 @@
 // millions of years, light in the Sun's.
 
 import { BLACK_BODY_HEATS, BLACK_BODY_WEIGHTS, LUMA } from './black_body'
-import { layGalaxyView } from './galaxy'
+import { centreAhead, layGalaxyView } from './galaxy'
 import type { SimulationSettings } from './simulation_presets'
 
 export const CLUSTER_STARS_MOST = 600000
@@ -64,6 +64,10 @@ export interface ClusterFrame extends ClusterCopied {
   focal: number
   middleX: number
   middleY: number
+  /** How far ahead of the camera the plane through the centre lies, in the cluster's unit, and the CSS pixels that unit is where the
+   *  camera rests */
+  centre: number
+  across: number
   /** What a star's light is multiplied by, over the square of its distance (layCluster) */
   exposure: number
   population: ClusterPopulation
@@ -447,7 +451,7 @@ export function createClusterFrame (): ClusterFrame {
   const copied = {} as ClusterCopied
   for (const key of CLUSTER_COPIES) copied[key] = 0
   return {
-    ...copied, brightness: 0, view: new Float64Array(12), focal: 1, middleX: 0, middleY: 0, exposure: 1, population: createPopulation(),
+    ...copied, brightness: 0, view: new Float64Array(12), focal: 1, middleX: 0, middleY: 0, centre: 0, across: 1, exposure: 1, population: createPopulation(),
     bins: createBins(), laid: new Float64Array(7).fill(NaN)
   }
 }
@@ -490,7 +494,9 @@ export function layCluster (
   frame.focal = place.focal
   frame.middleX = place.vanishX
   frame.middleY = place.vanishY
-  const unit = state.clusterSize / 200 * shortSide * pivot / place.focal
+  frame.across = state.clusterSize / 200 * shortSide
+  const unit = frame.across * pivot / place.focal
+  frame.centre = centreAhead(pose, pivot, place) / unit
   layGalaxyView(frame.view, pose, pivot, place.holeWorldX, place.holeWorldY, place.holeWorldZ, unit, 0, 0, 0)
   // At Exposure Follows 1, exposed as a photograph, for all the light reaching the camera: the cluster as bright on the
   // picture from any distance, a star by the square of its own distance

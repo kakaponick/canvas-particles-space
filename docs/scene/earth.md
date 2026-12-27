@@ -17,13 +17,12 @@ all go by what it lays.
   is quickened to `LIGHT_LEAST` times what skims the ground, so matter falls as Newton has it at any Time.
 - **It takes what reaches the air that burns it** (`EARTH_BURNS`), or the ground at Earth's Air 0; matter in orbit goes round its
   equator, and is lit by the sun, not by a disc's heat.
-- **It hides and shades** (`step_earth.ts`, behind the gate `STEP_EARTH`): a stroke ends at the ball's edge as the camera sees it,
-  and in the Earth's shadow its light fades as the sun's disc goes behind the edge, down to Earth Night Light. The stars' traces
-  and the flows are parted before it and behind it (`sortByEarth`).
+- **It hides and shades** (`step_ball.ts`): a stroke ends at the ball's edge as the camera sees it, by the law of any ball there
+  ([bodies.md](bodies.md), "An opaque ball at the centre hides matter"), and in the Earth's shadow its light fades as the sun's disc
+  goes behind the edge, down to Earth Night Light (`STEP_EARTH`).
 - **Nothing of a hole is drawn there**: from `moveSystem` on the frame's `horizon` is 0, so no shadow, ring or lens is.
 
-Changes with it: a new stage that reads `horizon` before `moveSystem` reads the Earth's radius, one after it none; a new law of the
-step that draws a stroke past `seenStroke` hides it by `earthOver`.
+Changes with it: a new stage that reads `horizon` before `moveSystem` reads the Earth's radius, one after it none.
 
 Checked: `scripts/laws/earth.mjs`, by the step's own text: the station's and a navigation satellite's periods at five heights,
 lenses and Times, the hidden and the shaded against rays tried point by point; `scripts/laws/gates.mjs`.
@@ -42,7 +41,7 @@ lenses and Times, the hidden and the shaded against rays tried point by point; `
   end some way on, and a photograph's frame sooner. The camera and the matter go on: the Earth alone is turned back. Past
   `CARRIED_MOST` the camera goes back too, with a cut, or it would leave the field.
 
-Its simplifications, each with its facts and its yes, stand at the head of `src/lib/earth.ts` and over `sortByEarth`.
+Its simplifications, each with its facts and its yes, stand at the head of `src/lib/earth.ts` and over `sortByCentre` (`src/lib/centre.ts`).
 
 Changes with it: the presets that start before a photograph's place are aimed anew when the pace changes.
 
@@ -62,9 +61,8 @@ The globe reads sixteen maps, every unit a shader has, so `earth_painter.ts` pai
   frame's corners: over a world that turns, the directions alone pass a long lens's edge in a frame.
 - **A frame drawn whole** (a film's render) has its picture painted from its own camera there and then, so nothing of an earlier
   frame is in it, and a film draws the same bytes.
-- **It takes the supernova's place in the composite** (`showLayers`), unbent: over the sky, the hole and its lens, under the light of the strokes, which
-  adds. A blast, its dust, a
-  neighbour star, a near star and a fall into the hole each leave it out.
+- **It lies in the bodies' layer before the centre** ([bodies.md](bodies.md)), unbent: over the sky and what is farther, under the
+  particles before it. A camera falling into the hole sees none of it.
 
 Changes with it: `EARTH_LOOK`, what a picture takes from the settings as it is; `by` in `earth_pass.ts`, what a new picture is told by.
 

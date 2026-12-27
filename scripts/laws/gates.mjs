@@ -14,7 +14,7 @@ function censusCard () {
 }
 
 export default function gates ({ law }, m) {
-  const { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, STEP_STREAM, STEP_EARTH, GATE_ZEROS, STEP_NONE, stepGatesOf } = m.step_gates
+  const { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, STEP_STREAM, STEP_EARTH, STEP_BALL, GATE_ZEROS, STEP_NONE, stepGatesOf } = m.step_gates
   const { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers } = m.field_step
 
   const LIST = m.star_system.starSystemText([{ name: 'Companion', mass: 0.5, closest: 9 }, { name: 'Planet', closest: 5 }])
@@ -30,6 +30,8 @@ export default function gates ({ law }, m) {
     ['a star system', { starSystem: LIST }],
     ['Orbital Force -40', { orbitalStrength: -40 }],
     ['the Earth', { earth: 1 }],
+    ['a star seen near', { sun: 1 }],
+    ['a star before its blast', { supernova: 1, star: 1 }],
     ['a spinning pair and the sheet with no field', { fieldEnabled: false, companionSize: 1, blackHoleSpin: 0.9, gridRide: 0.5 }]
   ]
   // What each gate's text reads to run, by the numbers the step is handed (StepSettings, its numbers' slots)
@@ -41,7 +43,8 @@ export default function gates ({ law }, m) {
     [STEP_SHEET, 'the sheet', step => [['ride', step.ride]]],
     [STEP_SHAPE, 'a shape', step => [['shapeHeld', step.shapeHeld]]],
     [STEP_SYSTEM, 'a star system', step => [['systemBodies', step.systemBodies], ['the largest of its numbers', step.system.head.reduce((most, value) => Math.max(most, Math.abs(value)), 0)]]],
-    [STEP_EARTH, 'the Earth', step => [['its radius', step.earth[3]]]]
+    [STEP_EARTH, 'the Earth', step => [['the way to its sun', Math.hypot(...step.ball.slice(4, 7))]]],
+    [STEP_BALL, 'a ball at the centre', step => [['its radius', step.ball[3]]]]
   ]
 
   law('A scene takes its variant of the step from its settings alone: the same settings take the same gates whatever the seed and whatever the scene ran before, so a film or a seed run again steps with the same text', t => {

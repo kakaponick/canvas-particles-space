@@ -2,10 +2,11 @@
 // draws.
 //
 // All is made by the first frame that shows a cluster, the dust's volume by the first with dust. A frame marches the
-// dust and draws the stars, brightest first, into a light of their own, and joins it with the field's trails, over a
-// galaxy where one is there, in the layer the composite reads in the trails' stead (body_layer.ts).
+// dust and draws the stars, brightest first, into a light of their own, and joins it with the field's trails in the layer
+// the composite reads in the trails' stead (body_layer.ts). Where something stands at the centre, both once more up to the
+// plane through it: what lies before that goes into the bodies' near layer.
 
-import type { BodyLayer } from './body_layer'
+import { LAID, LEFT, NEVER, type BodyCamera, type BodyLayers, type BodyPass } from './body_layer'
 import { SKY_ROWS, STAR_SIZE, STAR_SPREAD, TELESCOPE_READS, TELESCOPE_SPREAD } from './composite_sky'
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
 import { getUniform, put2, put3, put4, rowUniforms, setUniform1f, setUniform2f } from './gl_uniforms'
@@ -43,25 +44,29 @@ const HALO_SHOWN = HALO_LIGHT ** (1 / SCREEN_GAMMA)
 // No light, all the light behind let by
 const DARK = new Float32Array([0, 0, 0, 1])
 
-export function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBuilt, layer: BodyLayer) {
+function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBuilt) {
   let light: WebGLTexture | null = null
-  const lightBuffer = gl.createFramebuffer()
+  const lightBuffers = [gl.createFramebuffer(), gl.createFramebuffer()]
+  let sizedLayers = 0
   let sizedWidth = 0
   let sizedHeight = 0
-  function size (width: number, height: number) {
-    if (width === sizedWidth && height === sizedHeight) return
+  function size (width: number, height: number, layers: number) {
+    if (width === sizedWidth && height === sizedHeight && layers <= sizedLayers) return
+    sizedLayers = layers
     sizedWidth = width
     sizedHeight = height
     gl.deleteTexture(light)
     light = gl.createTexture()
     gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.clusterLight)
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, light)
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16F, width, height, 1)
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16F, width, height, layers)
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, lightBuffer)
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, light, 0, 0)
+    for (let layer = 0; layer < layers; layer++) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, lightBuffers[layer])
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, light, 0, layer)
+    }
   }
 
   const samplers = { u_clusterRays: ARRAY_UNITS.clusterLight, u_clusterNoise: VOLUME_UNITS.clusterNoise, u_trails: TEXTURE_UNITS.scene }
@@ -123,7 +128,7 @@ export function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBui
   const corners = gl.createBuffer()
   let cornersFor = 0
 
-  function send (u: Uniforms, f: ClusterFrame, ratio: number, zoom: number, zoomX: number, zoomY: number, trail: number) {
+  function send (u: Uniforms, f: ClusterFrame, ratio: number, zoom: number, zoomX: number, zoomY: number, trail: number, side: number, which: number, bends: number) {
     const v = f.view
     const p = f.population
     const focal = f.focal * zoom
@@ -156,6 +161,7 @@ export function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBui
     put4(gl, u.clusterKing, 'core', 1 / (p.core * p.core), 'edge', 1 / Math.sqrt(1 + p.edge), 'light', crowd, 'kelvin', p.kinds[4 * CLUSTER_KINDS - 3])
     // Depth through the middle is Dust: a bell of dust holds 1.447 of its reach there. A grain throws a share of the
     // light it stops over the whole sphere round it; on the picture, over a star's own (TELESCOPE_SPREAD)
+    put3(gl, u.clusterPart, 'side', side, 'which', which, 'bends', bends * Math.hypot(v[0], v[1], v[2]))
     const reach = f.clusterDustSize
     put4(gl, u.clusterCloud, 'depth', f.clusterDust / (1.447 * reach), 'reach', 1 / (reach * reach), 'streaks', f.clusterStreaks, 'from', f.clusterSeed)
     put3(gl, u.clusterThrown, 'light', f.clusterDustLight * GRAINS_THROW * spread * point * point * f.exposure / (4 * Math.PI * focal * focal), 'blue', f.clusterDustColor, 'sheets', 1.6 / reach)
@@ -183,43 +189,47 @@ export function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBui
     gl.bindVertexArray(null)
   }
 
-  /**
-   * Draws the cluster into the layer for a picture `width` by `height` device pixels, `ratio` a CSS pixel, the trails
-   * over it, a unit of theirs `trail` of light. `zoom` about `zoomX`, `zoomY`: the zoom the layers are drawn at. Leaves
-   * the screen bound, the viewport the picture's
-   */
-  function draw (f: ClusterFrame, width: number, height: number, ratio: number, zoom: number, zoomX: number, zoomY: number, trail: number) {
-    size(width, height)
-    gl.disable(gl.BLEND)
-    if (f.clusterDust > 0) layNoise()
-    gl.viewport(0, 0, width, height)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, lightBuffer)
+  // The dust's light and the stars', all of it or of one side of the centre (`side`, as galaxyPart's), into a layer of the light
+  function gather (f: ClusterFrame, { ratio, zoom, zoomX, zoomY, bends }: BodyCamera, layer: number, side: number) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, lightBuffers[layer])
     if (f.clusterDust > 0) {
       gl.useProgram(built.dust)
-      send(dustUniforms, f, ratio, zoom, zoomX, zoomY, trail)
+      send(dustUniforms, f, ratio, zoom, zoomX, zoomY, 0, side, 0, bends)
       sendTables(dustUniforms, f, 'dust')
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     } else gl.clearBufferfv(gl.COLOR, 0, DARK)
     gl.useProgram(built.stars)
-    send(starUniforms, f, ratio, zoom, zoomX, zoomY, trail)
+    send(starUniforms, f, ratio, zoom, zoomX, zoomY, 0, side, 0, bends)
     drawStars(f)
-    layer.open(width, height)
+  }
+
+  /** Lays the cluster, as the galaxy's pass does */
+  function draw (f: ClusterFrame, camera: BodyCamera, layers: BodyLayers, behind: boolean, before: boolean) {
+    const { width, height, ratio, zoom, zoomX, zoomY, trail } = camera
+    const parted = behind && before
+    size(width, height, parted ? 2 : 1)
+    gl.disable(gl.BLEND)
+    if (f.clusterDust > 0) layNoise()
+    gl.viewport(0, 0, width, height)
+    gather(f, camera, 0, camera.parted && behind ? 2 : 0)
+    if (parted) gather(f, camera, 1, 1)
     gl.useProgram(built.join)
-    send(joinUniforms, f, ratio, zoom, zoomX, zoomY, trail)
-    // Over a galaxy, whose light the cluster's dust dims
-    if (layer.shown) {
-      gl.enable(gl.BLEND)
-      gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.SRC_ALPHA)
+    if (behind) {
+      if (camera.parted) layers.openWide()
+      else layers.openBehind()
+      send(joinUniforms, f, ratio, zoom, zoomX, zoomY, trail, 0, parted ? 1 : camera.parted ? 3 : 0, camera.bends)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     }
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
-    layer.shown = true
-    gl.enable(gl.BLEND)
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    if (before) {
+      layers.openNear()
+      send(joinUniforms, f, ratio, zoom, zoomX, zoomY, 0, 0, parted ? 2 : 3, camera.bends)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+    }
+    layers.close()
   }
 
   function dispose () {
-    gl.deleteFramebuffer(lightBuffer)
+    for (const buffer of lightBuffers) gl.deleteFramebuffer(buffer)
     gl.deleteTexture(light)
     gl.deleteTexture(noise)
     gl.deleteVertexArray(starArray)
@@ -229,27 +239,17 @@ export function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBui
 
   return { draw, dispose }
 }
-export type ClusterPass = ReturnType<typeof createClusterPass>
+type ClusterPass = ReturnType<typeof createClusterPass>
 
-export interface ClusterHand {
-  /** Whether its programs stand, so a frame with a cluster draws one */
-  readonly stands: boolean
-  /** Hands the programs to the driver, if they are not there yet */
-  start: () => void
-  /** Programs the driver still compiles */
-  waiting: () => number
-  /** Whether this frame's cluster can be drawn: true with none to draw, false while the page's driver is not done */
-  ready: (frame: ClusterFrame, whole: boolean) => boolean
-  /** Draws a frame's cluster into the layer (createClusterPass), once ready */
-  draw: ClusterPass['draw']
-  dispose: () => void
-}
-
-/** The cluster as the renderer holds it: nothing on the card until a frame shows one or start is called */
-export function createClusterHand (gl: WebGL2RenderingContext, parallel: KHR_parallel_shader_compile | null, layer: BodyLayer): ClusterHand {
+/** The cluster as the renderer holds it (bodies.ts): nothing on the card until a frame shows one or its programs are started */
+export function createClusterBody (gl: WebGL2RenderingContext, parallel: KHR_parallel_shader_compile | null): BodyPass<{ cluster: ClusterFrame }> {
   let builds: ClusterBuilds | null = null
   let pass: ClusterPass | null = null
   let failed = false
+  // Which sides of the centre it stands on, as `nearest` found it
+  let behind = true
+  let before = false
+  let halved = false
 
   function start () {
     if (!builds && !pass && !failed) builds = startClusterPrograms(gl)
@@ -262,14 +262,14 @@ export function createClusterHand (gl: WebGL2RenderingContext, parallel: KHR_par
   }
 
   return {
-    get stands () { return pass !== null },
-    start,
+    starts: { cluster: start },
     waiting,
-    ready (frame, whole) {
-      if (frame.brightness <= 0 || pass || failed) return true
+    stands (_, camera) {
+      if (failed) return NEVER
+      if (pass) return 0
       const started = !builds
       start()
-      if (!builds || (!whole && (started || waiting() > 0))) return false
+      if (!builds || (!camera.whole && (started || waiting() > 0))) return LEFT
       const built = {} as ClusterBuilt
       for (const name of CLUSTER_PROGRAMS) {
         const program = finishProgram(gl, builds[name])
@@ -278,11 +278,25 @@ export function createClusterHand (gl: WebGL2RenderingContext, parallel: KHR_par
       }
       builds = null
       if (failed) for (const name of CLUSTER_PROGRAMS) gl.deleteProgram(built[name] ?? null)
-      else pass = createClusterPass(gl, built, layer)
-      return true
+      else pass = createClusterPass(gl, built)
+      return failed ? NEVER : 0
     },
-    draw (frame, width, height, ratio, zoom, zoomX, zoomY, trail) {
-      if (frame.brightness > 0) pass?.draw(frame, width, height, ratio, zoom, zoomX, zoomY, trail)
+    nearest ({ cluster: { view, centre, across, population, clusterDust, clusterDustSize } }, camera) {
+      // Out to its last stars, and to where its dust is too thin to see (the dust's own bound)
+      const reaches = Math.max(population.core * Math.sqrt(population.edge), clusterDust > 0 ? Math.sqrt(2.8) * clusterDustSize : 0)
+      const middle = -(view[0] * view[9] + view[1] * view[10] + view[2] * view[11])
+      halved = camera.parted
+      const parted = halved && centre > 0
+      behind = !parted || middle + reaches > centre
+      before = parted && middle - reaches < centre
+      // Half its stars stand within a unit of its middle
+      return (parted ? 0.5 * (Math.min(centre, middle + 1) + middle - 1) : middle) * across
+    },
+    underTrails: () => !halved,
+    draw ({ cluster }, camera, layers) {
+      if (!pass) return LEFT
+      pass.draw(cluster, camera, layers, behind, before)
+      return LAID
     },
     dispose () {
       pass?.dispose()

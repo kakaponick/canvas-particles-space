@@ -32,6 +32,7 @@ accretion disc. One key draws it all, `donor`; a said look, so a tracer is one s
   and keeps the far side raised.
 - The field's particles are lost in its light: `fieldEnabled` false. A bright disc wants little bloom: `bloom` 1.2 with
   `bloomThreshold` 0.6; at `bloom` 2 the middle burns white.
-- **One of these to a frame**: a blast or its dust (`supernova`, `dustVolume`) takes the pair's place, and the pair takes that
-  of a traced disc (`flowTrace`) and a `planet`; the echo round two holes that move runs on straight light beside it. A
-  fall into the hole (`cameraFall`) shows no pair.
+- **A blast** (`supernova`, `dustVolume`) **or a near star** (`sun`) shows in one frame with the pair, at the body's place, and
+  the nearer covers the farther: `donorTurn` sets whether the neighbour passes in front. The pair takes the place of a traced
+  disc (`flowTrace`) and a `planet`; the echo round two holes that move runs on straight light beside it. A fall into the hole
+  (`cameraFall`) shows no pair.

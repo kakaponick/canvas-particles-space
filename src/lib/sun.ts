@@ -233,6 +233,8 @@ export interface SunFrame {
   pacedLives: number
   /** The disc's radius, CSS pixels at the depth of the scene's middle before the zoom */
   reach: number
+  /** How much larger the star is seen than at that depth */
+  scale: number
   x: number
   y: number
   radius: number
@@ -243,7 +245,7 @@ export function createSunFrame (): SunFrame {
   for (const key of SUN_LOOK) look[key] = 0
   return {
     look, field: createSunField(), from: new Float64Array(4).fill(NaN), random: createRandom(0), turn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), lives: 0, pacedDays: 0, aimed: new Float64Array(3).fill(NaN),
-    pacedLives: 0, reach: 0, x: 0, y: 0, radius: 1
+    pacedLives: 0, reach: 0, scale: 1, x: 0, y: 0, radius: 1
   }
 }
 
@@ -301,6 +303,7 @@ export function laySun (frame: SunFrame, state: SimulationSettings, scene: Array
     from[3] = state.sunSource
     laySunField(frame.field, frame.random, state.sunSeed, state.sunActivity, state.sunSpots, state.sunSource)
   }
+  frame.scale = scale
   frame.reach = state.sunSize / 200 * shortSide * scale
   frame.lives = state.sunAge + frame.pacedLives
   const turned = (state.sunClock + frame.pacedDays) / SUN_TURN_DAYS * 360

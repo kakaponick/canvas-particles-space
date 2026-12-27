@@ -23,6 +23,7 @@
 // view's (supernovaRun), and the blast's matter is where it is drawn: nature's grows a millionfold between the breakout and the old remnant, so the picture's
 // scale draws back as it grows, every length at one moment in one proportion.
 
+import type { BodyCamera } from './body_layer'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
 import type { SimulationSettings } from './simulation_presets'
 
@@ -279,6 +280,18 @@ export interface SupernovaView {
   z: number
   unit: number
   turn: ArrayLike<number>
+}
+
+/** Where the picture's camera stands to what is drawn at the centre, seen `scale` times larger than at the depth the camera rests at */
+export function layBodyView (view: SupernovaView, camera: BodyCamera, scale: number) {
+  view.width = camera.width
+  view.height = camera.height
+  view.axisX = camera.axisX
+  view.axisY = camera.axisY
+  view.focal = camera.focal
+  view.x = camera.x / scale
+  view.y = camera.y / scale
+  view.z = camera.z / scale
 }
 
 // What a frame hands the passes: the blast's numbers, its look, the picture's camera (the renderer lays the rest of it)

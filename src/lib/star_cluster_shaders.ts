@@ -9,6 +9,7 @@
 //
 // Lengths are the radius that holds half the cluster's stars as seen, light the faintest drawn star's. GLSL ES 3.00
 
+import { PARTED_GLSL } from './galaxy_shaders'
 import { SKY_ROWS, TELESCOPE_GLSL, TELESCOPE_READS } from './composite_sky'
 import { DUST_FORWARD, dustDims } from './nebula'
 import { SHIFT_GLSL } from './shift_light'
@@ -40,7 +41,9 @@ export const CLUSTER_ROWS = {
   clusterCloud: ['depth', 'reach', 'streaks', 'from'],
   // The light it throws: a star's over the square of the way to the dust, and how much bluer; the sheets of threads to a
   // unit of way
-  clusterThrown: ['light', 'blue', 'sheets']
+  clusterThrown: ['light', 'blue', 'sheets'],
+  // Where the centre, the cluster's own middle, parts it, as the galaxy's (galaxyPart and galaxyCentre of galaxy_shaders.ts)
+  clusterPart: ['side', 'which', 'bends']
 } as const satisfies UniformRows
 
 const HEAD = `#version 300 es
@@ -164,7 +167,7 @@ ${CLUSTER_STAR_GLSL}
   }
 `
 
-export const clusterDustFragmentShaderSource = `${HEAD}
+export const clusterDustFragmentShaderSource = `${HEAD}${PARTED_GLSL}
 ${declareRows(CLUSTER_ROWS)}
   flat in vec4 v_lamp[${CLUSTER_LAMPS}];
   flat in vec4 v_hue[${CLUSTER_LAMPS / 2}];
@@ -248,6 +251,7 @@ ${CLOUD_GLSL}
     vec3 way = normalize(u_clusterRight_to * ((px.x - u_clusterRight_middleX) / u_clusterEye_focal)
       + u_clusterDown_to * ((px.y - u_clusterDown_middleY) / u_clusterEye_focal) + u_clusterAhead_to);
     vec3 eye = u_clusterEye_at;
+    float past = u_clusterPart_side > 1.5 ? pastCentre(eye, way, vec4(vec3(0.0), u_clusterPart_bends)) : -dot(eye, way);
     // The stretch of the ray in the sphere past which too little dust is left to see
     float bound2 = 2.8 / u_clusterCloud_reach;
     float along = -dot(eye, way);
@@ -257,6 +261,8 @@ ${CLOUD_GLSL}
     float half_ = sqrt(bound2 - miss2);
     float from = max(along - half_, 0.0);
     float to = along + half_;
+    if (u_clusterPart_side > 1.5) from = max(from, past);
+    else if (u_clusterPart_side > 0.5) to = min(to, past);
     if (to <= from) return;
 
     // Where the ray passes each star nearest, and how near: a star's light over a step is then exact, however near
@@ -335,7 +341,7 @@ ${CLOUD_GLSL}
   }
 `
 
-export const clusterStarVertexShaderSource = `${HEAD}
+export const clusterStarVertexShaderSource = `${HEAD}${PARTED_GLSL}
 ${declareRows(CLUSTER_ROWS)}
   uniform vec2 u_resolution;
   out vec2 v_off;
@@ -364,10 +370,20 @@ ${CLOUD_GLSL}
     vec3 off = at - u_clusterEye_at;
     float ahead = dot(off, u_clusterAhead_to);
     if (ahead < 1e-4) return;
-    vec2 px = vec2(dot(off, u_clusterRight_to), dot(off, u_clusterDown_to)) * (u_clusterEye_focal / ahead) + vec2(u_clusterRight_middleX, u_clusterDown_middleY);
+    vec3 seen = off;
+    float swells = 1.0;
+    if (u_clusterPart_side > 0.0) {
+      // Which side of the centre it stands on, along its own ray
+      bool beyond = dot(at, off) > 0.0;
+      if (beyond != (u_clusterPart_side > 1.5)) return;
+      if (beyond) seen = seenPast(u_clusterEye_at, off, vec4(vec3(0.0), u_clusterPart_bends), swells);
+      ahead = dot(seen, u_clusterAhead_to);
+      if (ahead < 1e-4) return;
+    }
+    vec2 px = vec2(dot(seen, u_clusterRight_to), dot(seen, u_clusterDown_to)) * (u_clusterEye_focal / ahead) + vec2(u_clusterRight_middleX, u_clusterDown_middleY);
     frameAt = px - 0.5 * u_resolution / u_clusterCurve_ratio;
     // Capped: past what a half float holds there is only white
-    float flux = min(u_clusterLight_exposure * kind.x / dot(off, off), 2e4);
+    float flux = min(swells * u_clusterLight_exposure * kind.x / dot(off, off), 2e4);
     vec3 tint = seenTint(kind.y);
     if (u_clusterCloud_depth > 0.0) {
       // The dust on its way, in a few steps through the cloud's own sphere
@@ -445,7 +461,7 @@ export const CLUSTER_GLOW_GLSL = `  // How many stars stand along a ray, over th
   }
 `
 
-export const clusterJoinFragmentShaderSource = `${HEAD}
+export const clusterJoinFragmentShaderSource = `${HEAD}${PARTED_GLSL}
 ${declareRows(CLUSTER_ROWS)}
   uniform sampler2DArray u_clusterRays;
   uniform sampler2D u_trails;
@@ -455,15 +471,39 @@ ${declareRows(CLUSTER_ROWS)}
 ${CLUSTER_GLOW_GLSL}
   void main () {
     ivec2 texel = ivec2(gl_FragCoord.xy);
+    if (u_clusterPart_which > 0.5) texel.y = textureSize(u_clusterRays, 0).y - 1 - texel.y;
     vec4 light = texelFetch(u_clusterRays, ivec3(texel, 0), 0);
-    vec2 px = gl_FragCoord.xy / u_clusterCurve_ratio;
+    vec2 px = (vec2(texel) + 0.5) / u_clusterCurve_ratio;
     vec3 way = normalize(u_clusterRight_to * ((px.x - u_clusterRight_middleX) / u_clusterEye_focal)
       + u_clusterDown_to * ((px.y - u_clusterDown_middleY) / u_clusterEye_focal) + u_clusterAhead_to);
-    vec3 all = min(light.rgb + v_glow * kingAlong(u_clusterEye_at, way) * light.a, 65504.0);
+    bool parted = u_clusterPart_which > 0.5 && u_clusterPart_which < 2.5;
+    vec4 nearer = vec4(0.0, 0.0, 0.0, 1.0);
+    vec3 eye = u_clusterEye_at;
+    float lets = light.a;
+    if (parted) {
+      // The glow before the centre and past it, each on its own stretch of the ray, and both parts as one ray brings them
+      vec3 on = way;
+      float past = pastCentre(eye, on, vec4(vec3(0.0), u_clusterPart_bends));
+      vec3 there = eye + past * on;
+      nearer = texelFetch(u_clusterRays, ivec3(texel, 1), 0);
+      nearer.rgb += v_glow * (kingAlong(u_clusterEye_at, way) - kingAlong(there, way)) * nearer.a;
+      light.rgb = nearer.rgb + (light.rgb + v_glow * kingAlong(there, on) * light.a) * nearer.a;
+    } else light.rgb += v_glow * kingAlong(eye, way) * light.a;
+    vec3 all = min(light.rgb, 65504.0);
     // A photograph's scale: asinh of the light (Lupton and others 2004), each colour by itself, so what is past white
     // burns white and keeps its colour in the glow round it
     vec3 shown = asinh(all * u_clusterCurve_lifts) * u_clusterCurve_scale;
     vec3 trails = clamp(texelFetch(u_trails, texel, 0).rgb, 0.0, 65504.0) * u_clusterCurve_trail;
-    joined = vec4(pow(shown, vec3(SCREEN_GAMMA)) + trails, light.a);
+    vec3 colour = pow(shown, vec3(SCREEN_GAMMA));
+    if (parted) {
+      // Each part's share of the light the curve shows for both (galaxyJoinFragmentShaderSource)
+      const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+      vec3 before = colour * clamp(dot(nearer.rgb, LUMA) / max(dot(all, LUMA), 1e-9), 0.0, 1.0);
+      if (u_clusterPart_which > 1.5) {
+        colour = before;
+        lets = nearer.a;
+      } else colour = (colour - before) / max(nearer.a, 0.001);
+    }
+    joined = vec4(colour + trails, lets);
   }
 `.replace('SCREEN_GAMMA', '2.2')

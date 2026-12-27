@@ -1,8 +1,8 @@
 // A near star's passes on the card (sun.ts, sun_glsl.ts, sun_corona.ts): the noise volume its face is cut from, laid
 // once; for the ultraviolet and an eclipse the field's cubes and lines, laid when the field changes; each frame its
-// picture into two layers the composite reads as it reads a supernova's (composite_supernova.ts): light and, in alpha,
-// the share of what lies behind that passes.
+// picture into the bodies' layers (body_layer.ts): light and, in alpha, the share of what lies behind that passes.
 
+import { LAID, LEFT, NEVER, type BodyLayers, type BodyPass } from './body_layer'
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
 import { getUniform, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f } from './gl_uniforms'
 import { QUAD_VERTEX_COUNT } from './stroke_shaders'
@@ -30,14 +30,13 @@ export function startSunPrograms (gl: WebGL2RenderingContext): SunPrograms {
 }
 
 /** null where a program does not build */
-export function createSunPass (gl: WebGL2RenderingContext, builds = startSunPrograms(gl)) {
+function createSunPass (gl: WebGL2RenderingContext, builds = startSunPrograms(gl)) {
   const programs = Object.fromEntries(NAMES.map(name => [name, finishProgram(gl, builds[name])])) as Record<SunProgram, WebGLProgram>
   if (NAMES.some(name => !programs[name])) {
     for (const name of NAMES) gl.deleteProgram(programs[name])
     return null
   }
   const framebuffer = gl.createFramebuffer()
-  const layersBuffer = gl.createFramebuffer()
   const noise = gl.createTexture()
   gl.activeTexture(gl.TEXTURE0 + VOLUME_UNITS.sunNoise)
   gl.bindTexture(gl.TEXTURE_3D, noise)
@@ -45,7 +44,6 @@ export function createSunPass (gl: WebGL2RenderingContext, builds = startSunProg
   gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
   gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
   for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, name, gl.REPEAT)
-  let layers = gl.createTexture()
   // The picture before a telescope's beam is laid over it, with its smaller levels; made by the first frame that blurs
   let plate: WebGLTexture | null = null
   const plateBuffer = gl.createFramebuffer()
@@ -131,19 +129,6 @@ export function createSunPass (gl: WebGL2RenderingContext, builds = startSunProg
     plate = null
     gl.deleteTexture(glowing)
     glowing = null
-    gl.deleteTexture(layers)
-    layers = gl.createTexture()
-    gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.sunLayers)
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, layers)
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16F, width, height, 2)
-    for (const name of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.LINEAR)
-    for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.CLAMP_TO_EDGE)
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, layersBuffer)
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, layers, 0, 0)
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, layers, 0, 1)
-    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   }
 
   // The cubes and the lines' arrays
@@ -292,8 +277,8 @@ export function createSunPass (gl: WebGL2RenderingContext, builds = startSunProg
     }
   }
 
-  /** Leaves the page's blending as found, the screen bound, the viewport to its caller */
-  function draw (frame: SunFrame) {
+  /** Lays the star over what the layers hold: all of it before the centre */
+  function draw (frame: SunFrame, layers: BodyLayers) {
     layNoise()
     const distant = frame.look.sunSeen > 0
     gl.disable(gl.BLEND)
@@ -305,10 +290,11 @@ export function createSunPass (gl: WebGL2RenderingContext, builds = startSunProg
     const wide = frame.look.sunSoft / 100 * frame.radius / 2.3548
     const blurred = wide > 0.3
     if (blurred) layPlate()
-    gl.bindFramebuffer(gl.FRAMEBUFFER, blurred ? plateBuffer : layersBuffer)
-    gl.viewport(0, 0, width, height)
-    if (!blurred) gl.clearBufferfv(gl.COLOR, 0, clear)
-    gl.clearBufferfv(gl.COLOR, 1, clear)
+    if (blurred) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, plateBuffer)
+      gl.viewport(0, 0, width, height)
+      gl.clearBufferfv(gl.COLOR, 1, clear)
+    } else layers.open(0)
     gl.useProgram(distant ? programs.far : programs.face)
     send(distant ? farUniforms : face, frame)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
@@ -316,21 +302,19 @@ export function createSunPass (gl: WebGL2RenderingContext, builds = startSunProg
       gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.sunPlate)
       gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, layersBuffer)
+      layers.open(0)
       gl.useProgram(programs.beam)
       setUniform2f(gl, beam.size, width, height)
       setUniform1f(gl, beam.wide, wide)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     }
-    gl.enable(gl.BLEND)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    layers.close()
   }
 
   function dispose () {
     for (const name of NAMES) gl.deleteProgram(programs[name])
-    for (const texture of [noise, layers, plate, reach, skin, glowing, ...lines]) gl.deleteTexture(texture)
+    for (const texture of [noise, plate, reach, skin, glowing, ...lines]) gl.deleteTexture(texture)
     gl.deleteFramebuffer(framebuffer)
-    gl.deleteFramebuffer(layersBuffer)
     gl.deleteFramebuffer(plateBuffer)
     gl.deleteFramebuffer(glowBuffer)
     gl.deleteVertexArray(bare)
@@ -341,13 +325,11 @@ export function createSunPass (gl: WebGL2RenderingContext, builds = startSunProg
 
 type SunPass = NonNullable<ReturnType<typeof createSunPass>>
 
-/** The star's hand in the renderer: its programs, its passes, and which layers a program of the composite is pointed at */
-export function createSunHand (gl: WebGL2RenderingContext, parallel: KHR_parallel_shader_compile | null) {
+/** The star as the renderer holds it (bodies.ts), made by the first frame that shows it */
+export function createSunBody (gl: WebGL2RenderingContext, parallel: KHR_parallel_shader_compile | null): BodyPass<{ sun: SunFrame }> {
   let builds: SunPrograms | null = null
   let pass: SunPass | null = null
   let failed = false
-  let shown = false
-  const pointed = new Map<WebGLProgram, { at: WebGLUniformLocation | null, unit: number }>()
 
   function start () {
     if (!builds && !pass && !failed) builds = startSunPrograms(gl)
@@ -360,39 +342,28 @@ export function createSunHand (gl: WebGL2RenderingContext, parallel: KHR_paralle
   }
 
   return {
-    get shown () { return shown },
-    start,
+    starts: { sun: start },
     waiting,
-    /** False while the driver still compiles the programs: the star is left out of the frame */
-    draw (frame: SunFrame, whole: boolean, width: number, height: number, hidden: boolean) {
-      shown = false
-      if (frame.look.sun <= 0 || hidden || failed) return true
-      if (!pass) {
-        const started = !builds
-        start()
-        if (!builds || (!whole && (started || waiting() > 0))) return false
-        pass = createSunPass(gl, builds)
-        builds = null
-        failed = !pass
-        if (!pass) return true
-      }
-      pass.resize(width, height)
-      pass.draw(frame)
-      gl.viewport(0, 0, width, height)
-      shown = true
-      return true
+    stands (_, camera) {
+      if (failed) return NEVER
+      if (pass) return 0
+      const started = !builds
+      start()
+      if (!builds || (!camera.whole && (started || waiting() > 0))) return LEFT
+      pass = createSunPass(gl, builds)
+      builds = null
+      failed = !pass
+      return failed ? NEVER : 0
     },
-    /** Points a program that lays a supernova's layers (composite_supernova.ts) at the star's in their stead while it is shown */
-    point (program: WebGLProgram) {
-      let held = pointed.get(program)
-      if (!held) {
-        held = { at: gl.getUniformLocation(program, 'u_supernovaLayers'), unit: ARRAY_UNITS.supernovaLayers }
-        pointed.set(program, held)
-      }
-      const unit = shown ? ARRAY_UNITS.sunLayers : ARRAY_UNITS.supernovaLayers
-      if (held.unit === unit) return
-      held.unit = unit
-      gl.uniform1i(held.at, unit)
+    nearest: ({ sun }, camera) => (Math.hypot(camera.x, camera.y, camera.z) - sun.reach) / sun.scale,
+    draw ({ sun }, camera, layers) {
+      if (!pass) return LEFT
+      sun.x = (camera.zoomX + (camera.centreX - camera.zoomX) * camera.zoom) * camera.ratio
+      sun.y = (camera.zoomY + (camera.centreY - camera.zoomY) * camera.zoom) * camera.ratio
+      sun.radius = sun.reach * camera.zoom * camera.ratio
+      pass.resize(camera.width, camera.height)
+      pass.draw(sun, layers)
+      return LAID
     },
     dispose () {
       pass?.dispose()

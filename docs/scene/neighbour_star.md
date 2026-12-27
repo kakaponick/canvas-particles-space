@@ -40,7 +40,7 @@ end.
 
 The composite's lens is a far sky's and would tear the disc's far half off the near one. So the march follows light's path
 itself (`turned`: a kick a step, a step at most 0.14 of the ray's distance from the body), Schwarzschild's whatever Black Hole
-Spin, its bend scaled by `lensingFormed`, and the composite reads both layers straight (`u_layersBent` 0). The far side of
+Spin, its bend scaled by `lensingFormed`, and the composite reads both layers straight. The far side of
 the disc stands up behind the body, and the neighbour is moved a little outward.
 
 - What lies past the ray's nearest point to the body goes into the far layer, under the star's face and its beams; the rest
@@ -53,11 +53,11 @@ the disc stands up behind the body, and the neighbour is moved a little outward.
 
 Checked: `scripts/laws/donor.mjs`, the march's sweep against light's own integral.
 
-## One pair of layers
+## It lies in the bodies' layers
 
-The layers are read by the supernova's part of the composite (`SUPERNOVA_VARIANT`), so a blast or its dust, or a
-camera falling into the hole, takes the neighbour's place (`prepareDonor`), and a frame with a neighbour leaves out what one with a blast does (supernova.md, "The
-blast lies in two layers, past its middle and before it").
+The gas past the body fed and before it goes into the layers every such body shares, by the neighbour's own place under a blast or over it ([bodies.md](bodies.md)). A camera falling into the hole sees neither. A frame with a neighbour leaves out what one with a blast does (supernova.md, "The blast lies in two layers, past its middle and before it").
+
+- **The neighbour's surface is sought within its own reach**, no farther from its middle than the first point is: far out the turning frame lifts the potential past the surface's again, and a camera that stood there saw a flat disc of the star's colour.
 
 Gated: nothing is made, bound or drawn while `donor` is 0; a film's render starts its programs where a frame
 of it shows one (`film_programs.ts`). Costs: `docs/frame_cost.md`, "A neighbour star".

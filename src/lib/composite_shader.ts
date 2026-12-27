@@ -11,7 +11,7 @@
 
 import { SHADOW_SAMPLES } from './kerr_shadow'
 import { declareRows, declareSent, type UniformRows } from './uniform_rows'
-import { SHOW_ROWS, SHOW_UNIFORMS, DUST_SENT, TITLE_SENT, DUST_GLSL, TITLE_GLSL, WHITE_HOLE_GLSL, BLAST_FRONT_MAIN, TITLE_MAIN, BLAST_ECHO_MAIN, BLAST_GLARE_MAIN } from './composite_show'
+import { SHOW_ROWS, SHOW_UNIFORMS, DUST_SENT, TITLE_SENT, DUST_GLSL, TITLE_GLSL, WHITE_HOLE_GLSL, BLAST_FRONT_MAIN, FRONT_MISS_GLSL, TITLE_MAIN, BLAST_ECHO_MAIN, BLAST_GLARE_MAIN } from './composite_show'
 import { ECHO_ROWS, ECHO_GLSL, ECHO_KERR_GLSL, ECHO_PAIR_GLSL, ECHO_PAIR_READ_GLSL } from './blast_echo'
 import { ECHO_MOVING_ROWS, ECHO_MOVING_GLSL, ECHO_MOVING_READ_GLSL } from './blast_echo_moving'
 import { FILM_ROWS, FILM_UNIFORMS, FILM_SENT, FRINGE_GLSL, FRINGED_GLSL, KNEE_GLSL, HASH_GLSL, FILM_MAIN } from './composite_film'
@@ -25,7 +25,7 @@ import { FALL_SPUN_GLSL, FALL_SPUN_ROWS } from './falling_spin'
 import { LENS_ROWS, LENS_GLOBALS, LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
 import { CRITICAL_IMPACT, SHADOW_RADII } from './units'
 import { RING_BEND_JOIN } from './ring_modes'
-import { SUPERNOVA_UNIFORMS, SUPERNOVA_FAR_MAIN, SUPERNOVA_NEAR_MAIN } from './composite_supernova'
+import { LAYERS_FAR_MAIN, LAYERS_NEAR_MAIN, LAYERS_ROWS, LAYERS_UNIFORMS, LAYERS_WIDE_MAIN } from './composite_layers'
 import { SYSTEM_UNIFORMS, SYSTEM_GLSL, SYSTEM_FAR_MAIN, SYSTEM_NEAR_MAIN } from './system_shaders'
 import { SYSTEM_LENS_GLSL, SYSTEM_LENS_MAIN } from './system_lens'
 import { CAMERA_WAVE_GLSL, CAMERA_WAVE_VECTORS } from './camera_wave'
@@ -43,8 +43,9 @@ const LAYER_ROWS = {
   // The zoom the particles and the orbits were drawn at: its fixed point, pixels, and the zoom
   layerZoom: ['centre.x', 'centre.y', 'zoom', ''],
   // 1 while something can stand in front of the holes (0 leaves both layers unread), 1 while the second holds
-  // lines; Front Waves, the share of the matter front's slide the light in front takes
-  front: ['on', 'lines', 'waves'],
+  // lines; Front Waves, the share of the matter front's slide the light in front takes; the light a unit of its trails stands
+  // for, which u_trailScale is not beside a galaxy, whose layer holds the trails behind already scaled
+  front: ['on', 'lines', 'waves', 'trail'],
   // The ringing horizon's shape on the picture, a share of its radius for the direction n there, as harmonics of
   // its angle: mean + sum_k Re(h_k (n.x + i n.y)^k) to k = 5 (scene.ts); on, 1 while it is not round
   holeOval: ['mean', 'one.x', 'one.y', 'on'],
@@ -61,7 +62,7 @@ const LAYER_ROWS = {
 // Every packed uniform of the pass: each part's table is declared where its part's plain uniforms are, and
 // the renderer makes its uniforms from this one (rowUniforms in particle_renderer.ts)
 export const COMPOSITE_ROWS = {
-  ...LAYER_ROWS, ...LENS_ROWS, ...FALL_ROWS, ...FALL_SPUN_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...NEUTRON_ROWS, ...BEAM_ROWS, ...ECHO_ROWS, ...ECHO_MOVING_ROWS, ...PLANET_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
+  ...LAYER_ROWS, ...LAYERS_ROWS, ...LENS_ROWS, ...FALL_ROWS, ...FALL_SPUN_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...NEUTRON_ROWS, ...BEAM_ROWS, ...ECHO_ROWS, ...ECHO_MOVING_ROWS, ...PLANET_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
 }
 
 // The settings the pass reads as they are, by the store's keys: each is a float of its own, u_<key>, declared
@@ -185,7 +186,7 @@ ${declareRows(GRID_ROWS)}
 
 ${SHOW_UNIFORMS}
 
-${SUPERNOVA_UNIFORMS}
+${LAYERS_UNIFORMS}
 
 ${SYSTEM_UNIFORMS}
 
@@ -242,6 +243,8 @@ ${FALL_GLOBALS}
   }
 
 ${DUST_GLSL}
+
+${FRONT_MISS_GLSL}
 
 #ifdef BLAST_ECHO
 ${ECHO_GLSL}
@@ -310,7 +313,7 @@ ${KNEE_GLSL}
   // holes and, while there are any, the lines in front of them
   vec3 drawnInFront (vec2 layerPx) {
     vec2 at = 1.0 - abs(1.0 - mod(layerPx / u_resolution, 2.0));
-    vec3 color = clamp(texture2D(u_frontImage, at).rgb, 0.0, 65504.0) * u_trailScale;
+    vec3 color = clamp(texture2D(u_frontImage, at).rgb, 0.0, 65504.0) * u_front_trail;
     if (u_front_lines > 0.0) color = max(color, screenLight(texture2D(u_frontLines, at).rgb));
     return color;
   }
@@ -440,10 +443,11 @@ ${TITLE_MAIN}
 ${SKY_MAIN}
 ${GRID_MAIN}
 ${BLAST_ECHO_MAIN}
-${SUPERNOVA_FAR_MAIN}
+${LAYERS_FAR_MAIN}
     color = (color + emitted * climbed) * u_exposure;
 
 ${ABSORB_MAIN}
+${LAYERS_WIDE_MAIN}
 
 ${BODIES_MAIN}
 
@@ -467,7 +471,7 @@ ${DISC_MAIN}
 #ifndef NO_PLANET
     if (u_planet_light > 0.0) color = planetBody(color / max(u_exposure, 0.0001), seenFromHole(frag + mainMoved), px) * max(u_exposure, 0.0001);
 #endif
-${SUPERNOVA_NEAR_MAIN}
+${LAYERS_NEAR_MAIN}
 ${SYSTEM_NEAR_MAIN}
     if (u_front_on > 0.0) {
       vec2 frontPx = layerPoint(u_front_waves > 0.0 ? frag + waveMoved * u_front_waves : frag);
@@ -508,7 +512,7 @@ export const compositeMovingEchoFragmentShaderSource = '#define BLAST_ECHO\n#def
 // alone, along the falling camera's rays
 export const FALLING_VARIANT = 16
 
-// The part that lays a supernova's two layers (composite_supernova.ts): a variant of any of the others but the falling
+// The part that lays the bodies' layers (composite_layers.ts): a variant of any of the others but the falling
 // camera's, read as GLSL ES 3.00 for its array of textures, and without a planet, whose map's sampler it takes
 export const SUPERNOVA_VARIANT = 32
 

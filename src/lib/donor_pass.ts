@@ -1,15 +1,15 @@
-// Draws a close pair's neighbour and its gas (donor.ts, donor_glsl.ts) into two layers of light and of what they let
-// through, past the body fed and before it, as supernova_pass.ts does, read by the same part of the composite. The rays
-// are bent here (donor_glsl.ts), so the composite reads both straight
+// Draws a close pair's neighbour and its gas (donor.ts, donor_glsl.ts) into the bodies' layers (body_layer.ts), past the body
+// fed and before it. The rays are bent here (donor_glsl.ts), so the composite reads both straight
 
-import { ATTRIBUTE_LOCATIONS, finishProgram, startProgram, type ProgramBuild } from './gl_program'
+import { LAID, LEFT, NEVER, type BodyLayers, type BodyPass } from './body_layer'
+import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
 import { getUniform, put2, put4, rowUniforms, setUniform3f } from './gl_uniforms'
 import { DONOR_ROWS, donorFragment } from './donor_glsl'
 import type { DonorLaid } from './donor'
 import { SUPERNOVA_VERTEX, SUPERNOVA_VOLUME, supernovaVolumeFragment } from './supernova_glsl'
-import type { SupernovaView } from './supernova'
+import { layBodyView, type SupernovaView } from './supernova'
 import { QUAD_VERTEX_COUNT } from './stroke_shaders'
-import { ARRAY_UNITS, TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
+import { TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
 
 export interface DonorPrograms {
   volume: ProgramBuild | null
@@ -22,7 +22,7 @@ export function startDonorPrograms (gl: WebGL2RenderingContext): DonorPrograms {
 }
 
 /** null where a program does not build. `builds`: startDonorPrograms' */
-export function createDonorPass (gl: WebGL2RenderingContext, builds = startDonorPrograms(gl)) {
+function createDonorPass (gl: WebGL2RenderingContext, builds = startDonorPrograms(gl)) {
   const volumeProgram = finishProgram(gl, builds.volume)
   const marchProgram = finishProgram(gl, builds.march)
   if (!volumeProgram || !marchProgram) {
@@ -38,9 +38,9 @@ export function createDonorPass (gl: WebGL2RenderingContext, builds = startDonor
   gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
   gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
   for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, name, gl.REPEAT)
-  const layersBuffer = gl.createFramebuffer()
+  const volumeBuffer = gl.createFramebuffer()
   gl.disable(gl.BLEND)
-  gl.bindFramebuffer(gl.FRAMEBUFFER, layersBuffer)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, volumeBuffer)
   gl.viewport(0, 0, SUPERNOVA_VOLUME, SUPERNOVA_VOLUME)
   gl.useProgram(volumeProgram)
   gl.uniform1f(gl.getUniformLocation(volumeProgram, 'u_salt'), 0)
@@ -54,6 +54,7 @@ export function createDonorPass (gl: WebGL2RenderingContext, builds = startDonor
   gl.deleteProgram(volumeProgram)
   gl.enable(gl.BLEND)
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  gl.deleteFramebuffer(volumeBuffer)
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
 
   const u = {
@@ -68,36 +69,11 @@ export function createDonorPass (gl: WebGL2RenderingContext, builds = startDonor
   gl.uniform1i(gl.getUniformLocation(marchProgram, 'u_dnVolume'), VOLUME_UNITS.donor)
   // The share of both masses the stream's path was sent for
   let pathOf = NaN
-  let width = 0
-  let height = 0
 
-  let layers: WebGLTexture | null = null
-
-  function resize (wide: number, high: number) {
-    if (wide === width && high === height) return
-    width = wide
-    height = high
-    gl.deleteTexture(layers)
-    layers = gl.createTexture()
-    gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.supernovaLayers)
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, layers)
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16F, width, height, 2)
-    for (const name of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.LINEAR)
-    for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.CLAMP_TO_EDGE)
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, layersBuffer)
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, layers, 0, 0)
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, layers, 0, 1)
-    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-  }
-
-  // Draws the frame's pair into the layers; leaves blending on and the screen bound, the viewport to its caller
-  function draw (laid: DonorLaid, view: SupernovaView) {
+  // Lays the frame's pair over what the layers hold
+  function draw (laid: DonorLaid, view: SupernovaView, layers: BodyLayers) {
     const { frame, look, turn, magnet, apart } = laid
-    gl.bindFramebuffer(gl.FRAMEBUFFER, layersBuffer)
-    gl.viewport(0, 0, width, height)
-    gl.disable(gl.BLEND)
+    layers.open(0)
     gl.useProgram(marchProgram)
     // The camera from the body fed, by the pair's axes, which `turn` gives right, up and toward the camera; the view's own
     // are right, down and ahead
@@ -123,18 +99,60 @@ export function createDonorPass (gl: WebGL2RenderingContext, builds = startDonor
       gl.uniform1fv(path, frame.path)
     }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
-    gl.enable(gl.BLEND)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    layers.close()
   }
 
   function dispose () {
     gl.deleteProgram(marchProgram)
     gl.deleteTexture(volume)
-    gl.deleteTexture(layers)
-    gl.deleteFramebuffer(layersBuffer)
   }
 
-  return { resize, draw, dispose, layers: () => layers }
+  return { draw, dispose }
 }
 
-export type DonorPass = NonNullable<ReturnType<typeof createDonorPass>>
+/** The neighbour and its gas as the renderer holds them (bodies.ts), made by the first frame that shows them */
+export function createDonorBody (gl: WebGL2RenderingContext, parallel: KHR_parallel_shader_compile | null): BodyPass<{ donor: DonorLaid }> {
+  let builds: DonorPrograms | null = null
+  let pass: ReturnType<typeof createDonorPass> = null
+  let failed = false
+  const view: SupernovaView = { width: 1, height: 1, axisX: 0, axisY: 0, focal: 1, x: 0, y: 0, z: 1, unit: 1, turn: [] }
+  const start = () => { if (!builds && !pass && !failed) builds = startDonorPrograms(gl) }
+  const waiting = () => {
+    let left = 0
+    for (const build of Object.values(builds ?? {})) if (!programDone(gl, build, parallel)) left++
+    return left
+  }
+  return {
+    starts: { donor: start },
+    waiting,
+    stands (_, camera) {
+      if (failed) return NEVER
+      if (pass) return 0
+      const started = !builds
+      start()
+      if (!builds || (!camera.whole && (started || waiting() > 0))) return LEFT
+      pass = createDonorPass(gl, builds)
+      builds = null
+      failed = !pass
+      return failed ? NEVER : 0
+    },
+    // The neighbour's own face: where it stands nearer than the centre it goes before what is there, else under it
+    nearest ({ donor }, camera) {
+      layBodyView(view, camera, donor.scale)
+      const { turn, apart, frame } = donor
+      const right = view.x + apart * turn[0]
+      const down = view.y - apart * turn[1]
+      const ahead = view.z - apart * turn[2]
+      return Math.hypot(right, down, ahead) - apart * (1 - frame.first)
+    },
+    draw ({ donor }, _, layers) {
+      if (!pass) return LEFT
+      pass.draw(donor, view, layers)
+      return LAID
+    },
+    dispose () {
+      pass?.dispose()
+      for (const build of Object.values(builds ?? {})) dropProgram(gl, build)
+    }
+  }
+}

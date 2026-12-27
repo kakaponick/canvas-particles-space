@@ -62,8 +62,8 @@ export const TEXTURE_UNITS = {
   // they are worked out from (field_feedback.ts)
   gasMeans: 21,
   gasSums: 22,
-  // The light of a galaxy or a star cluster with the field's trails over it (body_layer.ts), which the composite reads in
-  // the trails' stead
+  // The light of a galaxy or a star cluster with nothing at the centre, the field's trails over it (body_layer.ts), which the
+  // composite reads in the trails' stead
   galaxy: 23,
   // No texture a program reads: the unit textures no shader reads are made on (copyTarget in field_feedback.ts:
   // a copy the scene keeps of itself to seek to, save in scene.ts, and the small target the trails' brightest
@@ -151,14 +151,12 @@ export const ARRAY_UNITS = {
   clusterLight: TEXTURE_UNITS.mergerTable,
   // The pictures of the Earth a frame is drawn from (earth_pass.ts), which its own pass alone reads
   earthPictures: TEXTURE_UNITS.planetMap,
-  // A supernova's light behind its middle and before it (supernova_pass.ts), a close pair's behind the body fed and
-  // before it (donor_pass.ts), or the Earth's (earth_pass.ts), whichever the frame shows (showLayers of particle_renderer.ts), which the composite reads, and the maps
-  // of its knots, which their own program alone reads
-  supernovaLayers: TEXTURE_UNITS.fresh,
+  // The light of the bodies drawn by passes of their own, beyond the centre and before it (body_layer.ts), which the
+  // composite reads
+  bodyLayers: TEXTURE_UNITS.fresh,
+  // The maps of a supernova's knots (supernova_pass.ts), which their own program alone reads
   supernovaKnots: TEXTURE_UNITS.freshFront,
-  // A near star's light and what it lets through (sun_pass.ts), which the composite reads in the supernova's layers' stead
-  sunLayers: TEXTURE_UNITS.bloom,
-  // The same before a telescope's beam is laid over it, which the beam's program alone reads
+  // A near star's picture before a telescope's beam is laid over it (sun_pass.ts), which the beam's program alone reads
   sunPlate: TEXTURE_UNITS.frame,
   // Its field's lines, every second place of each in one, and the light of the strands drawn along them, which its own
   // programs alone read

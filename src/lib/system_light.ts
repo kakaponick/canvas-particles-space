@@ -38,6 +38,7 @@
 // the mass in the hole's, as system_motion.ts's. The camera's frame is its right, its down and ahead of it. Nothing is
 // allocated in a frame.
 import { lightLuma, starLight } from './black_body'
+import { NO_SHADOW, pastBall } from './centre'
 import { tiltPlane } from './companion'
 import { kerrLapse } from './kerr_orbit'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
@@ -806,7 +807,7 @@ export function layStarSystem (
   for (let k = 0; k < 2; k++) {
     const front = k === 0 ? settings.holeFront : settings.companionFront
     const shadow = k === 0 ? settings.holeSeen : settings.companionSeen
-    if (!(front > 0) || !(shadow > 0)) continue
+    if (!(front > 0) || !(shadow > NO_SHADOW)) continue
     const x = k === 0 ? settings.holeX : settings.companionX
     const y = k === 0 ? settings.holeY : settings.companionY
     holeSeen[4 * k] = (x - settings.vanishX) * front / (settings.focal * unit)
@@ -902,8 +903,9 @@ export function layStarSystem (
       image.observer[i][2] = turnZ(pose, worldSeen[3], worldSeen[4], worldSeen[5])
       image.observer[i][3] = settings.particleDoppler
       turnBody(image.turned[i], kept, i, at, pose)
-      // Behind what stands at the centre: past the traced disc's plane from the camera, or past the middle with none
-      image.behind[i] = second || (disc ? cameraSide * ((x - holeSeen[0]) * disc[6] + (y - holeSeen[1]) * disc[7] + (z - holeSeen[2]) * disc[8]) < 0 : z > holeSeen[2] && holeSeen[2] > 0) ? 1 : 0
+      // Behind what stands at the centre: past the traced disc's plane from the camera, past the hole's middle with none, or with no
+      // hole past the ball there
+      image.behind[i] = second || (disc ? cameraSide * ((x - holeSeen[0]) * disc[6] + (y - holeSeen[1]) * disc[7] + (z - holeSeen[2]) * disc[8]) < 0 : holeSeen[2] > 0 ? z > holeSeen[2] : pastBall(settings.ball, x, y, z, unit * settings.holeDepth / settings.focal)) ? 1 : 0
       image.size[i] = drawnSize(x, y, z, radius, settings.focal, lensed)
       if (!(list[before ? kept.lookWas[i] : kept.look[i]].heat > 0)) layOthers(image, i, system, kept, list, -delay * speed, speed, way, holes, holed, settings, pose, level)
       let slot = image.count++

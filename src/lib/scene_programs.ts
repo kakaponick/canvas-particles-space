@@ -159,7 +159,9 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
   if (apart) seen.push({ holeSeen: true, centreSeen: false })
   for (const { holeSeen, centreSeen } of seen) {
     const layers = (centreSeen && (blown || (is('donor') && hole) || is('sun'))) || dust || is('earth')
-    for (const layered of dustLit && !layers ? EITHER : [layers]) {
+    // A galaxy or a cluster round a hole is parted by it where it reaches before it, which its place and size tell, not these
+    const parts = (is('galaxy') || is('cluster')) && hole
+    for (const layered of (dustLit || parts) && !layers ? EITHER : [layers]) {
       // The echo is the light of a blast at the centre
       for (const lit of centreSeen ? echo : [false]) {
         for (const moves of holeSeen && centreSeen ? moving : [false]) {
