@@ -2,6 +2,14 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### What a page waits for, cold and after the browser's restart, read by a script of the task's own (2026-12-27)
+- Missing: `bench.mjs open [<film>] [--states fresh,again,second]`, a built page or a film of it opened in a fresh
+  profile, in the browser started again on that profile and a second time in it: each program's link and end, the
+  past's first and last draw, the first frame that moves. The habit: the script asks for `KHR_parallel_shader_compile`
+  in its poll, never in its wrapper of `linkProgram`, or it makes the very thing it measures (docs/render.md, "What the
+  driver has made outlives the browser"); it closes by `Browser.close`; `again` is read apart from `second`.
+- Where: `scripts/bench.mjs`; the entry "A cold page's seconds" below asks for its first state alone.
+
 ### A film that stuttered in the film mode, timed by a player of the task's own (2026-12-27)
 - Missing: `bench.mjs play <film> [--from <s>]`, the film mode of a built page and, by window of the film, its pace, the
   frames shown a second (the composite's draws), the gaps between ticks, the card's passes and the main thread's

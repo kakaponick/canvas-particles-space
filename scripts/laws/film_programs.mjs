@@ -187,6 +187,50 @@ export default function filmPrograms ({ law }, m) {
     t.is(`${what}: the programs told as made on a card that has them all`, told.done, told.total)
   })
 
+  // Chrome keeps on the disk a program whose context had not asked for KHR_parallel_shader_compile when it was linked, and
+  // in its memory alone one linked after (askCompiled of gl_program.ts)
+  law('A scene links its first programs before it asks whether any is compiled, and one it starts later is linked in a context beside first, in its own only once the driver there has it, or at once where a frame waits for it', t => {
+    const { startProgram, finishProgram, programDone, askCompiled, linkAsideBy } = m.webgl_shaders
+    const told = []
+    const context = name => {
+      const gl = standIn(640, 360)
+      return new Proxy(gl, {
+        get: (_, key) => key === 'getExtension' ? asked => { if (/parallel/.test(asked)) told.push(`${name} asks`); return {} }
+          : key === 'linkProgram' ? () => { told.push(`${name} links`) } : gl[key]
+      })
+    }
+    const own = context('own')
+    const plan = planFilm(filmOf())
+    const input = { settings: plan.settings, reducedMotion: false, tilt: { x: 0, y: 0 } }
+    const scene = m.scene.createScene(own, 1, input)
+    scene.expect({ parts: [], variants: [1, 32], steps: [0] })
+    t.is('asks before the first programs are linked', told.filter(word => word === 'own asks').length, 0)
+    scene.programs()
+    t.is('and once their wait begins', told.includes('own asks'), true)
+    const side = context('beside')
+    const linked = []
+    linkAsideBy((start, done) => { start(side); linked.push(done) })
+    try {
+      const start = () => startProgram(own, 'void main () {}', 'void main () {}', {})
+      told.length = 0
+      const later = start()
+      t.is('a later program', text(told), 'beside links')
+      t.is('is compiled', programDone(own, later, askCompiled(own)), false)
+      told.length = 0
+      linked[0]()
+      t.is('once the context beside has it', text(told), 'own links')
+      t.is('is compiled then', programDone(own, later, askCompiled(own)), true)
+      const waited = start()
+      told.length = 0
+      finishProgram(own, waited)
+      t.is('one a frame waits for', text(told), 'own links')
+      linked[1]()
+      t.is('is linked in its own context', told.length, 1)
+    } finally {
+      linkAsideBy(null)
+    }
+  })
+
   // A film left meanwhile goes once the driver is done with what it was handed (makeFilmScene of film_render.ts): gone
   // sooner, its programs would be thrown away under the compiler
   law('Before its renderer is made a film counts every program the driver was handed for it, the composite\'s variants with the scene\'s own, and hands it none of its effects\' yet', t => {

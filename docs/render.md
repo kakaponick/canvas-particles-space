@@ -185,6 +185,11 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     `finishProgram`, in `gl_program.ts`). The page makes the renderer once the driver is done (`scene.ready()`,
     `rendererProgramsDone`), live meanwhile, its line counting them (`programsCount`); so does a context restored
     (`restoreContext`, then the page's `awaitPrograms` again).
+  - **What the driver has made outlives the browser**: a context asks for `KHR_parallel_shader_compile` in one place,
+    `askCompiled`, once its first programs are linked, since Chrome keeps a program linked after that ask in its
+    memory alone, not on the disk. A program started later is linked in a context beside first (`program_aside.ts`)
+    and here once that one has it. A change is judged by a browser closed by `Browser.close` and started again on
+    its profile: a script that asks for the extension before the page's links hides the rule.
   - A film's render waits for them without a GL call that waits (`sceneBuilt` in `film_render.ts`): it asks
     `ready()` until the renderer is made, then `scene.programs()`, which starts the programs the film's frames
     take (`scene.expect`, told by `filmPrograms` of `film_programs.ts` from its settings, its tracks and what

@@ -1,5 +1,5 @@
 import {
-  ATTRIBUTE_LOCATIONS, finishProgram, startProgram, programDone, dropProgram, webgl2Context, type ProgramBuild
+  ATTRIBUTE_LOCATIONS, askCompiled, finishProgram, startProgram, programDone, dropProgram, webgl2Context, type ProgramBuild
 } from './gl_program'
 import {
   RIDE_ROWS
@@ -1090,10 +1090,10 @@ function rendererBuilds (programs: RendererPrograms) {
 // Whether the driver has finished every program, so createParticleRenderer will not wait. Without
 // KHR_parallel_shader_compile there is no asking, and it says yes: the renderer is then made at once
 export function rendererProgramsDone (gl: WebGL2RenderingContext, programs: RendererPrograms) {
-  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  const parallel = askCompiled(gl)
   if (!parallel) return true
   for (const build of rendererBuilds(programs)) {
-    if (build && !gl.getProgramParameter(build.program, parallel.COMPLETION_STATUS_KHR)) return false
+    if (!programDone(gl, build, parallel)) return false
   }
   return true
 }
@@ -1112,9 +1112,9 @@ export function filmProgramsTotal (programs: FilmPrograms, first: number) {
 // How many of the renderer's programs the driver has finished, and of how many, for the line the page shows
 // while it waits (scene_loading.tsx). Without KHR_parallel_shader_compile every one reads finished
 export function rendererProgramsCount (gl: WebGL2RenderingContext, programs: RendererPrograms) {
-  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  const parallel = askCompiled(gl)
   const builds = rendererBuilds(programs).filter((build): build is ProgramBuild => build !== null)
-  const done = parallel ? builds.filter(build => gl.getProgramParameter(build.program, parallel.COMPLETION_STATUS_KHR)).length : builds.length
+  const done = parallel ? builds.filter(build => programDone(gl, build, parallel)).length : builds.length
   return { done, total: builds.length }
 }
 
@@ -1131,7 +1131,7 @@ export function startVariantsAhead (gl: WebGL2RenderingContext, ahead: VariantBu
 }
 // How many of them the driver has made
 export function variantsDone (gl: WebGL2RenderingContext, ahead: VariantBuilds) {
-  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  const parallel = askCompiled(gl)
   let done = 0
   for (const build of ahead.values()) if (programDone(gl, build, parallel)) done++
   return done
@@ -1442,7 +1442,7 @@ export function createParticleRenderer (
   // A variant's program while the driver compiles it (the first frame that wants it, or a render's waiting)
   const variantBuilds: (ProgramBuild | null)[] = Array.from({ length: VARIANTS }, (_, variant) => ahead.get(variant) ?? null)
   // How the driver is asked whether a program is compiled (programDone); null where it cannot be
-  const parallelCompile = gl.getExtension('KHR_parallel_shader_compile')
+  const parallelCompile = askCompiled(gl)
   // 1 once every frame is to be drawn whole (drawWhole: a film's render), a frame then waiting for the program
   // of a part it shows; 0 on the page, whose frame leaves a part out while the driver compiles its program
   let whole = 0
@@ -4902,7 +4902,7 @@ export function createParticleRenderer (
   }
   function brightestReady () {
     if (brightestProgram || !brightestBuild) return brightestProgram
-    if (!parallel || !gl.getProgramParameter(brightestBuild.program, parallel.COMPLETION_STATUS_KHR)) return null
+    if (!parallel || !programDone(gl, brightestBuild, parallel)) return null
     brightestProgram = finishProgram(gl, brightestBuild)
     brightestBuild = null
     if (!brightestProgram) return null

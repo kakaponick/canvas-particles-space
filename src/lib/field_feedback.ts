@@ -12,7 +12,7 @@
 // many steps each. After that a particle is the card's: no frame reads anything of it back, and only
 // scene.measure, asked on demand, does (`read`).
 import { TEXTURE_UNITS } from './texture_units'
-import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
+import { ATTRIBUTE_LOCATIONS, askCompiled, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
 import { RING_BINS } from './ring_energy'
 import { POSE_SLOTS, cameraPose } from './camera_pose'
 import { sendSheet } from './space_grid'
@@ -487,7 +487,7 @@ export function createFieldFeedback<Target> (
   // back 2 to 3 s. Where the driver cannot be asked how a compile goes (no KHR_parallel_shader_compile) it is
   // never started, since finishing it would hold the page for the whole compile. One a variant of the frame's: a
   // past steps with the variant the frame's step takes, so its draws of many steps write that variant's bytes
-  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  const parallel = askCompiled(gl)
   const pastStarted = Array.from({ length: STEP_VARIANTS }, () => false)
   const pastBuilds: (ProgramBuild | null)[] = Array.from({ length: STEP_VARIANTS }, () => null)
   const pastPrograms: (StepProgram | null)[] = Array.from({ length: STEP_VARIANTS }, () => null)
@@ -501,7 +501,7 @@ export function createFieldFeedback<Target> (
   function pastProgramReady (gates: number) {
     const build = pastBuilds[gates]
     if (pastPrograms[gates] || !build) return pastPrograms[gates]
-    if (!parallel || !gl.getProgramParameter(build.program, parallel.COMPLETION_STATUS_KHR)) return null
+    if (!parallel || !programDone(gl, build, parallel)) return null
     const program = finishProgram(gl, build)
     pastBuilds[gates] = null
     if (program) pastPrograms[gates] = stepProgramOf(program, true, gates)

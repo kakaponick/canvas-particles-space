@@ -33,4 +33,4 @@ export {
   compositeDiscStarFragmentShaderSource, compositeEchoFragmentShaderSource, compositeMovingEchoFragmentShaderSource, compositeVariantSource
 } from './composite_shader'
 export { BLOOM_ROWS, FINISH_ROWS, PHOTO_ROWS, bloomBrightFragmentShaderSource, bloomDownFragmentShaderSource, bloomUpFragmentShaderSource, finishFragmentShaderSource, finishGrainFragmentShaderSource, finishPhotoFragmentShaderSource } from './finish_shaders'
-export { ATTRIBUTE_LOCATIONS, startProgram, finishProgram, programDone, dropProgram, createProgram, type ProgramBuild } from './gl_program'
+export { ATTRIBUTE_LOCATIONS, askCompiled, linkAsideBy, startProgram, finishProgram, programDone, dropProgram, createProgram, type ProgramBuild } from './gl_program'
