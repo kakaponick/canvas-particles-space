@@ -104,7 +104,7 @@ The second hole is seen from where it is drawn ([pair_sight.md](pair_sight.md)),
 - `measure()` reports `lens.secondCamera`, `lens.secondShadow`, `lens.secondEinstein`.
 - Far off a ring is the point mass's, sqrt(2 r_s / D); near a hole it is not, so the ring is never scaled from the first.
 - The composite measures it as the first: on the plane square to its direction (`seenFromCompanion`; `u_companionAhead`, `u_companionRight`, `u_companionDown`, worked out once a frame), its shadow where a static camera there sees it, F tan(asin(`CRITICAL_IMPACT` u sqrt(1 - u))), its ring F tan(angle), its outline, grid and ring light read there too. Off axis it is drawn as a perspective camera draws a sphere, longer along the way from the frame's middle.
-- The composite bends light round it as round the main hole (`tracedLook` in [lens.md](lens.md)): the ray through a point of its plane is followed from 1 / `companionU` of its r_s, by the sweep or by Kerr's ray for its spin and tilt (`u_companionSpin`), Lens Formed's share shown (`u_companionTrace`), so its ring and higher images come out of the ray; the two holes' bends of the sky are added (`companionMoved`).
+- The composite bends light round it as round the main hole (`tracedLook` in [lens.md](lens.md)): the ray through a point of its plane is followed from 1 / `companionU` of its r_s, by the sweep or by Kerr's ray for its spin and tilt (`u_companionSpin`), Lens Formed's share shown (`u_companionTrace`), so its ring and higher images come out of the ray; the two holes' bends of the sky are added (`companionMoved`); how far that is from light through both, by Distance: [pair_light.md](pair_light.md).
 
 Changes with it:
 

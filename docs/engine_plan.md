@@ -21,10 +21,9 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 | 3.3 One shot over several pods | 3.2 | A film without cuts shares its frames among pods |
 | 3.4 A second camera | 3.1 | Two views of one matter in one frame |
 | 5.1 The hole's mass in suns | 2.5 | Kilometres and seconds for every body |
-| 6.1 What two stacked bends leave out, in numbers | | What 6.2 is decided by |
-| 6.2 A pair's rays on a grid | 6.1 | Two close shadows bend each other as in nature |
+| 6.2 A pair's rays on a grid | | Two close shadows bend each other as in nature |
 
-6.1 runs beside all of 2. 3.1 starts from the program of the newborn's past, which draws nothing already
+3.1 starts from the program of the newborn's past, which draws nothing already
 (`STEP_SEEN` of `step_gates.ts`).
 
 ## Taking a piece
@@ -183,27 +182,20 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
 
 ## 6. One law of light for two holes
 
-### 6.1 What two stacked bends leave out, in numbers
-
-- **Now.** Round a pair the composite bends a ray of the sky by one hole and then by the other (`LENS_MAIN`) and lays each
-  hole's near space by a parabola of the other's own ray ([pair_sight.md](scene/pair_sight.md)); what the two together leave
-  out is measured nowhere.
-- **Target.** A table by Distance, by the holes' sizes and by the side they are seen from: how many pixels the sky and
-  the two shadows' edges stand off light followed through the pair's metric (`pairMetric`). It is worked out in Node and
-  moves no picture.
-- **Done when.** The table stands in `docs/scene/companion.md` with the simplification's three facts, and says whether
-  6.2 is worth its frame time at the distances the presets and films use.
-
 ### 6.2 A pair's rays on a grid
 
+- **Now.** The sky round a pair stands 4 to 27 px off on the median and a shadow's edge up to a third of its radius and more,
+  and no mended sum of the two bends comes near a pixel (`docs/scene/pair_light.md`, whose verdict is to build this).
 - **Target.** Round a pair the camera's rays are followed through the pair's metric on a coarse grid and where they
   part, once a frame, and all that is read along a bent ray (the sky, the layers, the farther shadow) takes them.
-- **Way.** The echo round a moving pair does it already (`drawEchoGrid`, `docs/scene/echo_moving.md`). There the composite
-  costs 3.5 ms, and 6 where the holes spin, against 0.3 to 0.36 at the defaults on the RTX 3070. Decided: it runs in scenes
-  with a second hole alone, and is built only if 6.1 says so.
+- **Way.** The echo round a moving pair has the grid already (`drawEchoGrid`, `docs/scene/echo_moving.md`). There the
+  composite costs 3.5 ms, and 6 where the holes spin, against 0.3 to 0.36 at the defaults on the RTX 3070. Its pull of
+  light is up to 30 px off round a close pair: the field to follow is `turningField`'s (`scripts/laws/pair_direct.mjs`),
+  *to prove* at the echo's cost. Decided: it runs in scenes with a second hole alone. Matter's images and the holes' places leave out the camera's own space (`movedBy`,
+  `imageShift`), which followed rays count, so both take it in this piece, or a shadow parts from its matter by 14 px.
 - **Done when.** The sky and both shadows stand within a pixel of the rays followed one by one, at the closest Distance
-  and at the default. A frame's cost stands in `docs/composite_cost.md`.
-
+  and at the default, by `scripts/pair_light.mjs`, and the law that waits as 6.2
+  holds. A frame's cost stands in `docs/composite_cost.md`.
 
 ## Not in this plan
 

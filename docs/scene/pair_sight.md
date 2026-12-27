@@ -37,6 +37,8 @@ Changes with it:
 - **Each hole answers for itself** what stands in front of it (`layLensFronts` in `lens_trace.ts`): with one behind the camera the other keeps its ring, its layer in front and its images.
 - **What is drawn at a hole off the middle of the picture is laid on the plane square to its direction**, matter's images as the shadow (`imageShift`; [lens.md](lens.md)), and a spin, a grid, a disc and a planet are handed in along that line (`holeTurn`, `discSeen`).
 
+- What the two holes' bends taken one by one leave out, in pixels, and a trap in `movedBy`: [pair_light.md](pair_light.md).
+
 Changes with it:
 
 - A hand that carries the second hole asks `secondCarriedTo` for the Distance and Orbit Phase that show it at the pointer: `secondPlaceFor`'s place, moved by what the light's time and the rays make of it until the miss is gone.

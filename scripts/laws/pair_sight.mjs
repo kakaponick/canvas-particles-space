@@ -5,6 +5,7 @@
 // Units: CSS pixels at the focal length, a 1080p frame; the scene's own where a law says so.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
+import { edgeOff, pairSeen, skyOff } from './pair_direct.mjs'
 import { AT_REST, frameOf, sceneOf } from './stand_in.mjs'
 
 // The default pair before a camera straight on and still, nothing beside it drawn
@@ -18,7 +19,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const sum = (a, b, by = 1) => a.map((x, i) => x + by * b[i])
 const unit = v => v.map(x => x / Math.hypot(...v))
 
-export default function pairSight ({ law }, m) {
+export default function pairSight ({ law, waiting }, m) {
   const { SHADOW_RADII } = m.units
   const { rayImageTable, RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, RAY_IMAGE_CHANNELS } = m.ray_image
 
@@ -167,6 +168,25 @@ export default function pairSight ({ law }, m) {
       t.below(`the light off its area, a share of it, ${name}`, off, 0.05)
     }
     t.above('the most the other hole\'s rays make of an image\'s area', farthest, 1.5)
+  })
+
+  // The composite's whole reading of a pixel round a pair, its two bends added, against light followed through the pair's
+  // metric one ray at a time (pair_direct.mjs); docs/scene/pair_light.md holds the table of it, scripts/pair_light.mjs
+  // makes it
+  const middle = list => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]
+  law('What the composite\'s two added bends leave out round a pair is no more than its table says: beside a second hole of a hundredth the size the sky is the followed ray\'s, and round two equal holes at Distance 8 the sky and the shadows\' edges stand off light followed through the pair\'s metric no farther than there, which a second metric of two holes reads alike', t => {
+    const light = pairSeen(m, { ...PAIR, companionSize: 0.01, companionDistance: 8 })
+    t.below('pixels the sky stands off, on the median, beside a hole of Size 0.01', middle(skyOff(light, light.still, 120).moved), 0.5)
+    const seen = pairSeen(m, { ...PAIR, companionDistance: 8 })
+    const { moved, doubt } = skyOff(seen, seen.still, 120, seen.puncture)
+    t.below('pixels the sky stands off, on the median, round two equal holes', middle(moved), 18)
+    t.below('pixels the edges of the main shadow stand off, at most', Math.max(...edgeOff(seen, seen.still, 0, 8)), 21)
+    t.below('pixels the two metrics read the sky apart, on the median', middle(doubt), 2.5)
+  })
+  waiting('6.2', 'Round a pair as it turns the sky and both shadows\' edges stand within a pixel of light followed one ray at a time: two equal holes at Distance 8, from the edge', t => {
+    const seen = pairSeen(m, { ...PAIR, companionDistance: 8, companionTilt: 90 })
+    t.below('pixels the sky stands off, on the median', middle(skyOff(seen, seen.turning, 240).moved), 1)
+    for (const hole of [0, 1]) t.below(`pixels the edge of shadow ${hole + 1} stands off, at most`, Math.max(...edgeOff(seen, seen.turning, hole, 4)), 1)
   })
 
   // A pair stepped a frame at a time: where the frame has each hole and where it draws it, in the camera's frame (the scene's
