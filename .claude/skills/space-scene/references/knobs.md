@@ -44,8 +44,8 @@ its default, nature's value or its end where the words say so.
 | Galaxy, Star Cluster, Nebula, Cosmic Web, Primordial Plasma | [galaxy.md](knobs/galaxy.md), [star-cluster.md](knobs/star-cluster.md), [nebula.md](knobs/nebula.md), [web.md](knobs/web.md), [plasma.md](knobs/plasma.md) | a spiral galaxy, its core's flare and echo; a globular or open cluster; the sky's three layers |
 | Bloom, Grade, Film Look | [bloom.md](knobs/bloom.md), [grade.md](knobs/grade.md), [film.md](knobs/film.md) | the finish, a telescope's noise |
 
-**Playback.** `frameRateCap`, `fpsCounter`, `renderScale`, `antialiasing`, `cameraTrails` (a device's, in no preset) and
-`scrollSpeedStep` act on the live page alone.
+**Playback.** `frameRateCap`, `fpsCounter`, `renderScale`, `antialiasing`, `cameraTrails`, `settleField` (a device's, in
+no preset) and `scrollSpeedStep` act on the live page alone.
 
 ## The unit everything is measured in
 

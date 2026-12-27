@@ -1430,8 +1430,14 @@ export type PastFrame = Pick<FieldInput,
   'fieldBorn' | 'fieldCount' | 'fieldWork' | 'fieldPending' | 'fieldSettle' | 'fieldPlaced' | 'fieldRedrawn' | 'fieldOrbitPlaced' | 'fieldSheetPlaced'>
 
 // The newborn's past, under the step's numbers of this frame (advance's stage laySheetAndPast in scene.ts): how
-// it is carried, told the frame; `held` keeps the work its classes spent. Allocates nothing
-export function layNewbornPast (settings: StepSettings, spawn: SpawnSettings, frame: PastFrame, held: { kindSpent: number }) {
+// it is carried, told the frame; `held` keeps the work its classes spent. With `unsettled` there is none: the newborn go
+// up as they are born, those of orbit and of the sheet made anew in their places by the first step. Allocates nothing
+export function layNewbornPast (settings: StepSettings, spawn: SpawnSettings, frame: PastFrame, held: { kindSpent: number }, unsettled = false) {
+  if (unsettled) {
+    frame.fieldPending = frame.fieldRedrawn = frame.fieldOrbitPlaced = frame.fieldSheetPlaced = false
+    frame.fieldSettle = frame.fieldPlaced = 0
+    return
+  }
   // How long newborn are carried through their past before first stepped or shown; run whenever newborn go up, on a
   // frame with no time too. Where every newborn falls from rest toward one hole the main thread carries each by the
   // fall itself (newborn_fall.ts), and under Orbital Force with no flight places it in the stream's state

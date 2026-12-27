@@ -25,6 +25,7 @@ interface StoredSettings {
   renderScale?: unknown
   antialiasing?: unknown
   cameraTrails?: unknown
+  settleField?: unknown
   activePresetId?: unknown
 }
 
@@ -37,7 +38,8 @@ const {
   fpsCounter: defaultFpsCounter,
   renderScale: defaultRenderScale,
   antialiasing: defaultAntialiasing,
-  cameraTrails: defaultCameraTrails
+  cameraTrails: defaultCameraTrails,
+  settleField: defaultSettleField
 } = useParticleStore.getState()
 
 function readStoredSettings (): StoredSettings | null {
@@ -53,14 +55,15 @@ function restoreSettings () {
   const stored = readStoredSettings()
   if (!stored) return
 
-  const { frameRateCap, fpsCounter, renderScale, antialiasing, cameraTrails, activePresetId } = stored
+  const { frameRateCap, fpsCounter, renderScale, antialiasing, cameraTrails, settleField, activePresetId } = stored
   useParticleStore.setState({
     ...readSimulationSettings(isRecord(stored.settings) ? stored.settings : {}, DEFAULT_PRESET.settings, stored.units !== 'c'),
     frameRateCap: typeof frameRateCap === 'number' && Number.isFinite(frameRateCap) && frameRateCap >= 0 ? frameRateCap : defaultFrameRateCap,
     fpsCounter: typeof fpsCounter === 'boolean' ? fpsCounter : defaultFpsCounter,
     renderScale: typeof renderScale === 'number' && renderScale >= RENDER_SCALE_LEAST && renderScale <= RENDER_SCALE_MOST ? renderScale : defaultRenderScale,
     antialiasing: typeof antialiasing === 'boolean' ? antialiasing : defaultAntialiasing,
-    cameraTrails: typeof cameraTrails === 'boolean' ? cameraTrails : defaultCameraTrails
+    cameraTrails: typeof cameraTrails === 'boolean' ? cameraTrails : defaultCameraTrails,
+    settleField: typeof settleField === 'boolean' ? settleField : defaultSettleField
   })
   if (typeof activePresetId === 'string' &&
     (isBuiltInPreset(activePresetId) || usePresetStore.getState().presets.some(preset => preset.id === activePresetId))) {
@@ -83,6 +86,7 @@ function saveSettings () {
   if (state.renderScale !== defaultRenderScale) stored.renderScale = state.renderScale
   if (state.antialiasing !== defaultAntialiasing) stored.antialiasing = state.antialiasing
   if (state.cameraTrails !== defaultCameraTrails) stored.cameraTrails = state.cameraTrails
+  if (state.settleField !== defaultSettleField) stored.settleField = state.settleField
   if (activeId !== DEFAULT_PRESET_ID) stored.activePresetId = activeId
 
   try {

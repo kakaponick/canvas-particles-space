@@ -103,6 +103,9 @@ export interface SceneInput {
   // Whether the camera's own motion is kept out of the particles' trails (the page's own scene with Camera Trails off); a
   // film never says so
   steadyTrails?: boolean
+  // Whether newborn go up with no past, the field settling in the frames shown (the page's own scene with Settle Field
+  // First off); a film never says so
+  unsettled?: boolean
 }
 
 // Where the viewer's eye has moved to beside the screen, as a phone's tilt says: x to the right, y up, -1..1
@@ -239,6 +242,8 @@ export interface Scene {
   hasShape: (written: string) => boolean
   // Starts again with a fresh particle field
   restart: (input: SceneInput) => void
+  // Makes the field alone anew: its newborn come with the next frame, or by settle
+  renewField: () => void
   // Puts the black hole at its resting place
   placeHole: (input: SceneInput) => void
   // Makes every later random draw repeat for this seed
@@ -1253,6 +1258,16 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     keepShape(shapes, written, table, kept)
   }
 
+  // The field goes, to be made anew by the next frame, or by settle
+  function renewField () {
+    field.count = 0
+    settings.gasMatter = 0
+    // The frame holds no field either, so a past under way goes with it (settle)
+    frame.fieldCount = 0
+    frame.fieldBorn = 0
+    frame.fieldTick = 0
+  }
+
   function restart (from: SceneInput) {
     own.flashPlaceX = NaN
     photonTrace.x = NaN
@@ -1263,12 +1278,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     own.undertoneLead = 0
     view.spin = 0
     own.metresWas = NaN
-    field.count = 0
-    settings.gasMatter = 0
-    // The frame holds no field either, so a past under way goes with it (settle)
-    frame.fieldCount = 0
-    frame.fieldBorn = 0
-    frame.fieldTick = 0
+    renewField()
     frame.ringClear = true
     clearOrbiters(orbiters)
     clearStarSystem(system)
@@ -1561,6 +1571,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     setShape,
     hasShape: (written) => hasShape(shapes, written),
     restart,
+    renewField,
     placeHole,
     reseed: (next) => {
       seedStreams(streams, next)
@@ -1877,7 +1888,7 @@ function laySheetAndPast (
   layShape(frame.shape, state, shapeFor(p.shapes, 0, state.shapeA), shapeFor(p.shapes, 1, state.shapeB), viewportWidth, viewportHeight, animationTime, dt)
   settings.shapeHeld = frame.shape.held
   // How long the step carries newborn through their past (layNewbornPast in orbit_age.ts)
-  layNewbornPast(settings, spawn, frame, held)
+  layNewbornPast(settings, spawn, frame, held, clocks.from.unsettled)
   return record as Made<LaidSheet, 'laidSheet'>
 }
 

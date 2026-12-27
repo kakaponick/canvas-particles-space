@@ -3845,6 +3845,40 @@ export default function birth ({ law, waiting }, m) {
     t.is('the draws it comes in, one a step', sink.draws.length, scene.frame.fieldSettle)
   })
 
+  law('With the field settling as it is shown (Settle Field First off) the newborn go up as they are born and no step of a past runs, whatever past the scene would give them; and a field made anew while its past is under way starts the one the switch then says', t => {
+    // Matter of the flight in a long past, in orbit, on the sheet, at rest under a fall, and in the stream's own state
+    for (const settings of [
+      DRAGGED_FLIGHT, { fieldOrbit: 0.5, fieldViscosity: 0.001 }, { gridSheet: 1, gridRide: 0.5 }, { baseSpeed: 0 },
+      { orbitalStrength: 40, baseSpeed: 0, blackHoleSpin: 0.5 }
+    ]) {
+      const name = JSON.stringify(settings)
+      const sink = stepSink()
+      const { scene, input } = sceneOf(m, settings, { calls: sink })
+      t.above(`${name}: the steps of its past the scene waits for`, scene.past(input.settings), 0)
+      input.unsettled = true
+      let slices = 0
+      while (scene.past(input.settings) > 0 && slices < 1000) { scene.settle(input); slices++ }
+      t.is(`${name}: the steps the card is handed before the first frame`, sink.steps.length, 0)
+      scene.advance(1 / 60, input)
+      t.is(`${name}: and by it, its own alone`, sink.steps.length, 1)
+      t.is(`${name}: the particles it moves`, sink.steps[0].count, input.settings.numParticles)
+    }
+    const sink = stepSink()
+    const { scene, input } = sceneOf(m, DRAGGED_FLIGHT, { calls: sink })
+    for (let slice = 0; slice < 40 && sink.steps.length === 0; slice++) scene.settle(input)
+    t.above('the steps left of a past under way', scene.past(input.settings), 1)
+    input.unsettled = true
+    scene.renewField()
+    sink.length = 0
+    let slices = 0
+    while (scene.past(input.settings) > 0 && slices < 1000) { scene.settle(input); slices++ }
+    t.is('the steps of it that still run once the field is made anew with none', sink.steps.length, 0)
+    input.unsettled = false
+    scene.renewField()
+    scene.settle(input)
+    t.above('the steps of the past it takes once it settles first again', scene.past(input.settings), 1)
+  })
+
   law('Carried a slice a frame (scene.settle), the newborn\'s past is the steps one call takes, in their order, each slice that carries some leaving less of it, and no frame moves the field before its last', t => {
     const whole = stepSink()
     const one = sceneOf(m, CORNER, { calls: whole })

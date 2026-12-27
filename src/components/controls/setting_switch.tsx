@@ -12,7 +12,8 @@ const SWITCH_HINTS: Record<SimulationSwitchKey, string> = {
   lensingEnabled: 'How the hole bends the light behind it',
   fpsCounter: 'Shows the frame rate at the top right',
   antialiasing: 'SMAA: smooths stepped edges; softens stars',
-  cameraTrails: 'OFF: a moving camera draws no tails'
+  cameraTrails: 'OFF: a moving camera draws no tails',
+  settleField: 'OFF: no wait; the field settles live'
 }
 
 // Bound to one switch: switching it re-renders this row and no other (a click on the scene switches Follow Pointer).

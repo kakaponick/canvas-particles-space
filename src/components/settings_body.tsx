@@ -77,6 +77,7 @@ function SettingsBody () {
         <SettingsSection id="playback" action={<MeasuredFps />}>
           <MotionRow />
           <FrameRateControl />
+          <SettingSwitch field="settleField" />
           {/* How the picture is drawn for this screen: the device's, in no preset and no film */}
           <SettingsGroup label="Graphics">
             <RenderScaleControl />
