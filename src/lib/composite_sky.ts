@@ -100,18 +100,28 @@ export const WEB_GLSL = `  // A Voronoi foam at a place of it, in its cells: how
     return (0.6 * fine.x + u_webMix_clusters * fine.y + u_webMix_voids) * mix(1.0, 0.35 + 0.65 * coarse.x + 0.9 * coarse.y, u_webMix_contrast);
   }
 
+  // webDensity's mean over the plane: a wall's bell and a corner's by the half width w (0.4 and 0.26 at the
+  // superclusters' 0.22), each fitted within 1% and 3% to the foam summed over 5 million places, w 0.005 to 1.185
+  float webMean () {
+    float w = u_webShape_width;
+    float wall = w * (2.16 + w * (3.4 + 3.6 * w));
+    float node = 7.5 * w * w;
+    return (0.6 * wall / (1.0 + wall) + u_webMix_clusters * node / (1.0 + node) + u_webMix_voids) * (1.0 - 0.152 * u_webMix_contrast);
+  }
+
   // Web light, fromCentre in CSS pixels from the sky's centre. Galaxies on two grids: bright, Galaxies across a void,
   // and faint, four times as many across; each kept by density, as wide as Galaxy Size of the place gap. All in the
   // web's own lengths, so light per area is the same at every scale, as in nature: a level with places a few pixels
-  // apart is drawn as that light spread evenly, and so the whole web once a void is
+  // apart is drawn as that light spread evenly, and so the whole web once a void is. A place dense enough for several
+  // galaxies shines with the light of them all, so the points' light follows the density as the spread light does
   const float WEB_GAIN = 8.0;
   vec3 cosmicWeb (vec2 fromCentre) {
     float voidPx = u_webShape_cell;
     vec2 p = fromCentre / voidPx + vec2(37.13, 91.71);
     float density = webDensity(p);
     float k = u_webShape_size;
-    // The average a place gives, its light spread over its square: the mean of glow is 0.5
-    float mean = u_webMix_fill * 0.5 * 3.14159 * k * k;
+    // The average a place gives, its light spread over its square: the mean of glow is 0.625
+    float mean = u_webMix_fill * 0.625 * 3.14159 * k * k;
     float light = 0.0;
     float across = u_webShape_galaxies;
     float bright = 1.0;
@@ -123,20 +133,22 @@ export const WEB_GLSL = `  // A Voronoi foam at a place of it, in its cells: how
         vec2 q = p * across;
         vec2 place = floor(q);
         vec2 at = place + 0.2 + 0.6 * vec2(hash12(place + 3.1 + float(level) * 71.0), hash12(place + 8.7 + float(level) * 53.0));
-        float kept = step(hash12(place + 5.3 + float(level) * 29.0), u_webMix_fill * webDensity(at / across));
+        float held = u_webMix_fill * webDensity(at / across);
+        float kept = step(hash12(place + 5.3 + float(level) * 29.0), held) * max(held, 1.0);
         float glow = 0.25 + 0.75 * pow(hash12(place + 19.7 + float(level) * 13.0), 3.0) * 2.0;
         float r = k * placePx;
         float rd = max(r, 0.7);
         float d = length(q - at) * placePx;
-        drawn = kept * glow * bright * (r * r) / (rd * rd) * exp(-d * d / (rd * rd));
+        // What the place's square cuts off a wide galaxy is given back to the rest of it
+        float cut = max(rd / placePx - 0.1, 0.0);
+        drawn = kept * glow * bright * (1.0 + 3.64 * cut * cut) * (r * r) / (rd * rd) * exp(-d * d / (rd * rd));
       }
       light += mix(drawn, shared, smoothstep(4.0, 1.5, placePx));
       across *= 4.0;
       bright *= 0.5;
     }
-    // A void a few pixels across: even glow of the web's mean density. Filaments' share, measured over the foam at the
-    // usual width: 1.4 filament widths at Cluster Light 2, six tenths walls, four clusters
-    light = mix(light, (u_webMix_voids + (0.83 + 0.285 * u_webMix_clusters) * u_webShape_width) * mean * 1.5, smoothstep(10.0, 3.0, voidPx));
+    // A void a few pixels across: even glow of the web's mean density, on both levels
+    light = mix(light, webMean() * mean * 1.5, smoothstep(10.0, 3.0, voidPx));
     // Room in the middle for a map laid over it
     if (u_webHole > 0.0) light *= smoothstep(0.6 * u_webHole, u_webHole, length(fromCentre));
     return u_webColor * light * WEB_GAIN;

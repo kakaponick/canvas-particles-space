@@ -171,6 +171,29 @@ export default function sheetMeasure ({ law }, m) {
     t.is('a path to an observer half a radius from the middle', traceLightPath(path, 0, -8, 0, 0.5, 0, 1, real, marks.lightClock), -1)
   })
 
+  // The drawer traces the table again only as `version` or the count moves (photon_program.ts), so Fill raised after the
+  // trace reads the table there is. A table no longer than the dash it was traced for passes round a common field, whose
+  // clock runs on to 64 radii, and leaves the widest dashes short
+  law('A dash of the circle round the field for light is as long as Field Line Fill asks, Fill raised with the table standing', t => {
+    const { createFieldRingSettings, layFieldRing, traceFieldRing } = m.field_ring
+    for (const [radius, dashes] of [[6, 56], [specs.gridFrontField.max, specs.gridFrontFieldDashes.min]]) {
+      const ring = createFieldRingSettings()
+      const rows = new Float32Array(dashes * PHOTON_COLUMNS * 2)
+      const state = { gridFrontField: radius, gridFrontFieldLine: 1, gridFrontFieldDashes: dashes, gridFrontFieldDash: specs.gridFrontFieldDash.min, gridFrontFieldWidth: 2, gridFrontFieldColor: '#ffffff' }
+      layFieldRing(ring, state, 1)
+      let traced = ring.version
+      traceFieldRing(rows, ring.count, ring, clock)
+      for (const fill of [0.3, 1]) {
+        layFieldRing(ring, { ...state, gridFrontFieldDash: fill }, 1)
+        if (ring.version !== traced) traceFieldRing(rows, ring.count, ring, clock)
+        traced = ring.version
+        photonAt(rows, 0, ring.run, clock, place)
+        const turned = (Math.atan2(place[1], place[0]) + 2 * Math.PI) % (2 * Math.PI)
+        t.within(`the share of its place a dash of ${dashes} fills ${radius} radii out, Fill raised to ${fill}`, turned * dashes / (2 * Math.PI), fill, 0.001)
+      }
+    }
+  })
+
   law('A beam of Sheet Beams has run the surface\'s own length along its lane, as far as Beam Run reaches from any start Beam Start sets', t => {
     // The textbook's picture (beams.ts): a beam's run is the dented surface's length along its lane, here summed by
     // Simpson's rule, finely where it bends, and read back within 0.002 radii where it has run as far as the table's

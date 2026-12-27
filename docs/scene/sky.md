@@ -71,7 +71,8 @@ A block of the composite gated by `u_web`, before the Lensed Grid, drawn flat ro
 
 - Its voids are the cells of a Voronoi foam (`webFoam`, F1 to F3 of a 3×3 search) under a foam Supercluster Size times larger for the superclusters (`webDensity`, `u_cosmicWebSuper`), mixed by `u_webMix` (places filled, the clusters' and voids' density, the superclusters' contrast).
 - Its galaxies are points at fixed places on two levels, each a share of the gap between places (`u_webShape_size`) drawn at least 0.7 px with its light kept, so a void ten times smaller draws the same light per area and a pull back through it keeps its brightness.
-- Places a few pixels apart give way to the light they share and voids a few pixels across to one even glow, which bounds its cost at large scales.
+- Places a few pixels apart give way to the light they share and voids a few pixels across to one even glow (`webMean`, the foam's mean density by Filament Width), which bounds its cost at large scales.
+- A place dense enough for several galaxies (Fill times the density over 1, as in a rich cluster) is drawn as one with the light of them all: no way of drawing it saturates alone.
 - `u_webHole` clears the middle for a map a film lays over it, gated inside the block.
 - While the plasma stands round it, the web is seen as it stood when its light left (`webSeen`): nothing behind
   the plasma's wall (`plasmaCover`, the plasma's own edge), and inside it its light times the share of today's
@@ -88,7 +89,8 @@ Seen At with Last Scattering, keeping its own sum for its words.
 
 Checked: `scripts/laws/sky.mjs` holds the clock against a sum of its own over the log of the scale factor and
 Planck's age, the stars against Madau and Dickinson's shares, and the composite's `webSeen` run in Node within
-0.01 of today's stars at every depth and age, none past the wall.
+0.01 of today's stars at every depth and age, none past the wall; and `cosmicWeb`'s light per area, the same within 4% as
+galaxies, as the light they share and as one even glow, at the ends of Fill and Cluster Light and at a wide filament.
 
 Gated: inside the web's block, by `u_plasma`; the web's sixteen numbers are sent while both are on.
 

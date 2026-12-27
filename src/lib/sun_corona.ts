@@ -236,6 +236,7 @@ export const sunLineFragment = `#version 300 es
   precision highp sampler2DArray;
   uniform float u_slice;
   uniform sampler2DArray u_sunBefore;
+  uniform float u_sunStands[${SUN_REGIONS}];
   out vec4 laid;
 ${SUN_VIEW_GLSL}
 ${SUN_FIELD_GLSL}
@@ -264,11 +265,12 @@ ${STEP_GLSL}
     vec4 one = chance(uvec4(bundle, 1, 2, salt)), two = chance(uvec4(bundle, 3, 4, salt)), own = chance(uvec4(id, 5, 6, salt));
     vec3 foot;
     vec4 pole = vec4(0.0);
-    // Five in eight stand on the regions' poles, close about each; the rest anywhere
-    if (bundle % 8 < 5) {
-      int region = int(one.x * ${SUN_REGIONS}.0) * ${REGION_CHARGES};
+    // Five in eight stand on the regions' poles, close about each, a region's as many of its own as it has of its grown
+    // flux, whose lines they are; the rest anywhere
+    int region = int(one.x * ${SUN_REGIONS}.0);
+    if (bundle % 8 < 5 && one.z < u_sunStands[region]) {
       float pick = one.y;
-      pole = u_sunCharges[region + (pick < 0.20 ? 0 : pick < 0.29 ? 1 : pick < 0.40 ? 2 : pick < 0.58 ? 3 : pick < 0.76 ? 4 : pick < 0.88 ? 5 : 6)];
+      pole = u_sunCharges[region * ${REGION_CHARGES} + (pick < 0.20 ? 0 : pick < 0.29 ? 1 : pick < 0.40 ? 2 : pick < 0.58 ? 3 : pick < 0.76 ? 4 : pick < 0.88 ? 5 : 6)];
     }
     if (pole.w != 0.0) {
       vec3 up = normalize(pole.xyz);

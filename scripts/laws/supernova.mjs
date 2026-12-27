@@ -177,6 +177,25 @@ export default function supernova ({ law }, m) {
     t.below('the widest gap between a step\'s glow and its mean summed finely, the glow at most 1', widest, 0.004)
   })
 
+  // Echo Dims Over once cut the light off and softened its middle; read at a step's middle alone, it is lost or burnt
+  // where the ray passes the star
+  law('The light a step of the march gives its dust falls as one over the square of the way from the blast', t => {
+    const run = readGlsl(cutFunction(m.blast_dust.blastDustFragment, 'fallen', ['from', 'to']).text)
+    let widest = 0
+    for (const miss of [0.0005, 0.02, 0.3]) {
+      for (const from of [-0.4, -0.01, -0.002, 0.001, 0.05, 1.2]) {
+        for (const length of [0.0004, 0.004, 0.05]) {
+          const parts = 20000
+          let mean = 0
+          for (let i = 0; i < parts; i++) mean += 1 / (miss * miss + (from + length * (i + 0.5) / parts) ** 2) / parts
+          const [held] = run({ from: from + 0.9, to: from + length + 0.9 }, 'nearest = 0.9; miss = ' + miss.toFixed(6) + ';', ['fallen(from, to)'], {})
+          widest = Math.max(widest, Math.abs(held / mean - 1))
+        }
+      }
+    }
+    t.below('the widest gap between it and that mean summed finely along the ray, a share', widest, 1e-4)
+  })
+
   // A thread's brightness is the ray's length in a thin sheet, taken over a step in closed form; held to that length
   // summed finely over whole rays past a sphere (from missing it to crossing squarely, rippled or not). A step's ends
   // lie anywhere against the fold, so each ray starts from several first places

@@ -62,10 +62,11 @@ const leave = () => { to({ fade: 1 }, LEAVE) }
 const GRID = '#4de3ff'
 // The matter on the sheet is flow A, in chapter 05's band: born 2 to 7 radii out round the mouth and winding into the
 // well. The count from above was swept in "rings": at 2000 the rings read through the matter to the mass, at 4000 the
-// inner rings are lost under it, from 8000 it is a carpet. It thins from COUNT_SIDE to COUNT as the camera rises
-const MATTER = 2
-const COUNT_SIDE = 5000
+// inner rings are lost under it, from 8000 it is a carpet. From the side it is chapter 05's to the stroke (SIDE), whose
+// count is as many, and takes its own look from above (ABOVE) as the camera rises
 const COUNT = 2500
+const SIDE = { flowA: 2.5, flowATrail: 0.45, flowASize: 1 }
+const ABOVE = { flowA: 2, flowATrail: 0.6, flowASize: 1.4 }
 // Swept on the frame of "points": 2500 is sparse specks, 5000 reads as streaks along the spokes with the rings clear,
 // 8000 grows heavy over the rings. A trail of 0.9, not 0.6, draws each stroke long enough to read as falling straight
 // in
@@ -76,16 +77,14 @@ film({
   settings: {
     blackHoleSize: 8,
     fieldEnabled: false,
-    flowA: MATTER,
-    flowACount: COUNT_SIDE,
+    ...SIDE,
+    flowACount: COUNT,
     flowAFrom: 4.5,
     flowAFall: 0.8,
     flowATo: 0.8,
     flowASpread: 5,
     flowASwirl: 0.7,
     flowALife: 5,
-    flowATrail: 0.6,
-    flowASize: 1.4,
     flowAColor: '#ffe9c8',
     // The same matter falling straight in, dark until the last line
     flowB: 0,
@@ -173,7 +172,7 @@ shot('flyup', () => {
   const spoken = say('flyup')
   status('math', spoken + 0.4)
   at(RISES, () => {
-    meanwhile(() => { to({ cameraPitch: 0, gridDepth: DEPTH, cameraMoveUp: 0, flowACount: COUNT }, RISE) })
+    meanwhile(() => { to({ cameraPitch: 0, gridDepth: DEPTH, cameraMoveUp: 0, ...ABOVE }, RISE) })
     caption('*{look down}', RISE, { at: [0.5, 0.12], size: 0.04, font: 'unbounded', accent: W, fade: 0.4 })
   })
   wait(FLYUP)
@@ -285,7 +284,7 @@ shot('points', () => {
   // flow B, the same matter with no swirl, takes over: straight in along the spokes, the depth pointing inward. B comes
   // up before A goes, or the matter thins out mid-handover
   meanwhile(() => {
-    to({ flowB: MATTER }, 1.2)
+    to({ flowB: ABOVE.flowA }, 1.2)
     to({ flowA: 0 }, 1.2)
   })
   at(start + heard('points', 'points', 0.6), () => {

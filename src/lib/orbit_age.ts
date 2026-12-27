@@ -85,7 +85,7 @@ let span = 0
 /**
  * Matter in orbit's past at `step`: ORBIT_NONE to ORBIT_WHOLE (ORBIT_CARRIED: far time in orbitSpan); ORBIT_PENDING
  * where `work` ran out. Call only as newborn go up, never by a frame with none: it lays the numbers placeOrbit reads
- * and draws SAMPLES births where they are placed.
+ * and traces some thousands of orbits.
  */
 export function orbitKind (step: StepSettings, work = Infinity) {
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
@@ -173,9 +173,8 @@ const hole = new Float64Array(3)
 const swirl = new Float64Array(3)
 const first = new Float64Array(3)
 const across = new Float64Array(3)
-// Share of births whose orbit stays (stayShare); the longest span of one that does not, over SAMPLES births
+// Share of births whose orbit stays (stayShare)
 let staying = 0
-let longest = 0
 // A birth: place from the hole (scene units; the sheet's, hole radii), way round, speed
 const born = new Float64Array(7)
 // An orbit from a turning point: its inner and outer radius, whether it stays, which way it first goes, its
@@ -193,10 +192,10 @@ const OUT = 3
 const MOMENTUM = 4
 
 // A class's law, kept while the other's is laid, in keep's order
-const LAW = 14
+const LAW = 13
 const laws = [new Float64Array(LAW), new Float64Array(LAW)]
 function keep () {
-  laws[cls].set([n, A, light, rel, clockShare, rs, capture, madeAnew, closed ? 1 : 0, staying, longest, ka, kRs, kAxis])
+  laws[cls].set([n, A, light, rel, clockShare, rs, capture, madeAnew, closed ? 1 : 0, staying, ka, kRs, kAxis])
 }
 function use (c: number) {
   if (c === cls) return
@@ -212,10 +211,9 @@ function use (c: number) {
   madeAnew = law[7]
   closed = law[8] === 1
   staying = law[9]
-  longest = law[10]
-  ka = law[11]
-  kRs = law[12]
-  kAxis = law[13]
+  ka = law[10]
+  kRs = law[11]
+  kAxis = law[12]
 }
 
 // Round a spin at nature's knobs (Pull Falloff 2, Relativity 1, Gravity 1, Frame Drag 1, Drag Falloff 0) the step moves
@@ -337,7 +335,6 @@ export function prepareOrbits (step: StepSettings) {
   across[1] = swirl[2] * first[0] - swirl[0] * first[2]
   across[2] = swirl[0] * first[1] - swirl[1] * first[0]
   staying = 0
-  longest = 0
   keep()
 }
 
@@ -1080,7 +1077,6 @@ export function prepareSheet (step: StepSettings) {
   scatter = step.fieldOrbitScatter
   sense = step.orbitSense
   staying = 0
-  longest = 0
   keep()
 }
 
@@ -1199,18 +1195,6 @@ export function placeSheet (field: ParticleField, i: number, seed: number, out: 
 // to draw and too many to leave out: the card carries it (orbitTime)
 function * weigh (): Generator<void, boolean, void> {
   staying = yield * stayShare()
-  word = 0x9e3779b9
-  longest = 0
-  for (let k = 0; k < SAMPLES; k++) {
-    drawBirth()
-    const r0 = Math.hypot(born[0], born[1], born[2])
-    trace(r0, born[6])
-    if (path[STAYS] === 0 && path[LO] !== path[HI]) {
-      sweep(r0)
-      longest = Math.max(longest, times[CELLS])
-    }
-    yield
-  }
   if (staying === 0) yield * layCells()
   keep()
   return staying === 0 || staying >= STAY_LEAST

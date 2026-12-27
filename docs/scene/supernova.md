@@ -196,7 +196,10 @@ Monocerotis' did.
   one moment, and there it is the glow itself.
 - **The light reaches a grain through the dust before it**, red before blue, by a volume of how much lies between the star
   and each place: a hollow's lip is lit and what stands behind it is dimmer.
-- **The star left behind lights the dust too** (Core Lights Dust, in Ember Color), as one over the square of the way: red
+- **The light thins as one over the square of the way** from the blast, a step's by its mean along the ray (`fallen`), so
+  nothing softens it near the star; where a pixel holds the star, by the pixel's mean. Echo Dims Over is the distance, in
+  short sides, at which it is what Echo Brightness says. The sheet's echo keeps another law, `1 / (1 + r / reach)`.
+- **The star left behind lights the dust too** (Core Lights Dust, in Ember Color), by the same law: red
   close in, over the flash's cream, which is what turns the near lips orange. It lights steadily, and only what the flash has
   reached, through the dust the blast's matter has not cleared since; the flash ran ahead of that matter, so all the dust
   dims it. The star's own point and cross, as bright as it lights the dust, are the composite's (`BLAST_GLARE_MAIN`); the
@@ -212,7 +215,7 @@ Reads: the echo's own numbers (`echoPower`, `echoPowerDecay`, `echoDecay`, `echo
 `colorDust`, `colorEmber`), the march's own `dustShell`, `dustDims`, `dustStarlight`, `dustForward`, `dustCore`, `dustHaze`,
 `dustSweep`, and the volumes of the next section.
 
-Checked: `scripts/laws/supernova.mjs`, a step's glow and the front's place.
+Checked: `scripts/laws/supernova.mjs`, a step's glow, its light's fall and the front's place.
 
 ## The dust is a stirred scalar, laid once
 

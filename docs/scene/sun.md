@@ -18,6 +18,9 @@ Spots, fibres, loops, holes, plumes and streamers all read it, so a loop stands 
 - **Every random number of a region is taken whether the region stands or not**, so Activity adds regions and moves none.
 - **A spot is where the field says**: umbra where the upright part passes 1867 gauss, penumbra to 900 of the whole. A
   region grows by the size of its spots at one field; grown by its field, it would have a time with no umbra.
+- **A region has as many lines as flux** (`stands`, `u_sunStands`): of the bundles of lines meant for it, those it has not
+  grown to stand anywhere, on the quiet star. Given all at once, a region of a tenth of its flux shone with the light of
+  a whole one.
 
 Changes with it: the charge the feet of the lines are drawn from is picked by its place in the region
 (`sunLineFragment`); `REGION_PORES` counts the region's last charges, which the face's text tells from the rest. A new

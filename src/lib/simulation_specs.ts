@@ -1444,7 +1444,7 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0.05, where the picture stops: 0.025 moves the frame 14% as much as the default to 0.05 does, and the
     // glow's falloff divides by it; 4, where the picture stops: 8 moves the frame 11% as much as the default to 4
     // does (1080p stills at Blast Clock 0.5)
-    echoReach: spoken(spec('Dims Over', 0.05, 4, 0.05, share(0), 'Echo half as bright this far out, % width', { default: 0.5, gate: ['blast', 'echoPower'] }), 'Echo Dims Over'),
+    echoReach: spoken(spec('Dims Over', 0.05, 4, 0.05, share(0), 'Higher: the echo stays bright farther out', { default: 0.5, gate: ['blast', 'echoPower'] }), 'Echo Dims Over'),
     // Ends: 0.01, where the picture stops: a push within a 60 Hz frame is a jump; 3 600, the longest film
     dustBlowTime: curved(spoken(spec('Push Time', 0.01, LONGEST_FILM, 0.01, seconds(2), 'Higher: the blast pushes the dust longer', { default: 1.2, gate: ['blast', 'dustBlow'] }), 'Dust Push Time'), 5),
     dustDriftAngle: spoken(spec('Drift Direction', 0, 360, 1, deg(0), '0° = right · 90° = up · 180° = left', { default: 217, gate: ['blast', 'dustDrift'] }), 'Dust Drift Direction'),
@@ -2383,12 +2383,9 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0 and 1, its own range: a share of the places where the web's density is 1, none of them to all
     cosmicWebFill: spoken(spec('Fill', 0, 1, 0.01, share(0), 'Share of galaxy places that hold one', { default: 0.42, gate: ['cosmicWeb', 'skyLight'] }), 'Cosmic Web Fill'),
     // Ends: 0, none: the walls alone, a foam of even filaments; 6.2, ten times its full point, a brightness's top
-    // read for a density: it sets how many galaxies stand in the knots, not how bright each is, so it turns
-    // nothing white. At 0.62 the densest knot of the default web holds a galaxy at every place (Fill 0.42 times
-    // its density there, 0.6 + this + Void Galaxies 0.03, times 1.9, the superclusters' most at Contrast 1,
-    // reaches 1: webDensity in composite_sky.ts), and past ten times that only more of the web round the knots
-    // fills, each doubling up to 1 024 moving the frame half to three quarters as much as the default to it
-    // does (1080p stills)
+    // read for a density. At 0.62 the densest knot of the default web holds a galaxy at every place (Fill 0.42
+    // times its density there, 0.6 + this + Void Galaxies 0.03, times 1.9, the superclusters' most at Contrast 1,
+    // reaches 1: webDensity in composite_sky.ts); at ten times that a place there holds five, drawn as one as bright
     cosmicWebClusters: spoken(spec('Cluster Light', 0, 6.2, 0.05, times(2), 'Galaxies where three filaments meet', { default: 2, gate: ['cosmicWeb', 'skyLight'] }), 'Cosmic Web Cluster Light'),
     // Ends: 0, none: empty voids; 4, where the picture stops: 8 moves the frame 13% as much as the default to 4
     // does (a 1080p still)

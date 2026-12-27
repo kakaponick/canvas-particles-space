@@ -112,9 +112,9 @@ export default function sun ({ law }, m) {
   law('A grown spot\'s penumbra covers five to six times what its umbra does', t => {
     const shares = []
     for (const field of stars.slice(0, 2)) {
-      for (let k = 0; k < m.sun.SUN_REGIONS * REGION_CHARGES; k += REGION_CHARGES) {
-        const [x, y, z, q] = field.charges.subarray(4 * k, 4 * k + 4)
-        if (field.weights[k] < 0.999) continue
+      for (let k = 0; k < m.sun.SUN_REGIONS; k++) {
+        const [x, y, z, q] = field.charges.subarray(4 * REGION_CHARGES * k, 4 * REGION_CHARGES * k + 4)
+        if (field.stands[k] < 0.999) continue
         const deep = 1 - Math.hypot(x, y, z)
         // A charge alone over flat ground: the upright field q d / (d^2 + s^2)^(3/2), the whole of it q / (d^2 + s^2)
         const reach = strong => {
@@ -134,7 +134,7 @@ export default function sun ({ law }, m) {
     t.above('the spots read', shares.length, 5)
     const quiet = createSunField()
     laySunField(quiet, { state: 0 }, 34, 0, 1, 2.5)
-    t.is('the regions that stand at no activity', quiet.weights.filter(weight => weight > 0).length, 0)
+    t.is('the regions that stand at no activity', quiet.stands.filter(share => share > 0).length, 0)
     t.near('the least penumbra over its umbra', Math.min(...shares), 5.5, 0.5)
     t.near('the greatest', Math.max(...shares), 5.5, 0.5)
   })

@@ -52,15 +52,15 @@ export const SUN_CHARGES = SUN_REGIONS * REGION_CHARGES + WIDE_CHARGES
 /** The star's magnetic field: `count` charges, each its place in the star's radii and its strength in gauss of a radius squared; the dipole's field at the poles, gauss; and how far out the source surface lies */
 export interface SunField {
   charges: Float32Array
-  /** How far each charge's region stands, 0 to 1; 0 for the wide charges */
-  weights: Float32Array
+  /** How far each region stands, 0 to 1: the share of its grown flux, and of its lines (sunLineFragment) */
+  stands: Float32Array
   count: number
   dipole: number
   source: number
 }
 
 export const createSunField = (): SunField => ({
-  charges: new Float32Array(4 * SUN_CHARGES), weights: new Float32Array(SUN_CHARGES), count: 0, dipole: 0, source: 2.5
+  charges: new Float32Array(4 * SUN_CHARGES), stands: new Float32Array(SUN_REGIONS), count: 0, dipole: 0, source: 2.5
 })
 
 const smooth = (from: number, to: number, x: number) => {
@@ -72,14 +72,12 @@ const bell = (random: Random) => nextRandom(random) + nextRandom(random) + nextR
 
 // The star's axes: y north, z toward longitude 0, x a quarter turn on. `latitude` and `longitude` radians, `r` radii
 // out
-function place (field: SunField, at: number, latitude: number, longitude: number, r: number, charge: number, weight: number) {
-  const { charges, weights } = field
+function place ({ charges }: SunField, at: number, latitude: number, longitude: number, r: number, charge: number) {
   const c = Math.cos(latitude)
   charges[4 * at] = r * c * Math.sin(longitude)
   charges[4 * at + 1] = r * Math.sin(latitude)
   charges[4 * at + 2] = r * c * Math.cos(longitude)
   charges[4 * at + 3] = charge
-  weights[at] = weight
 }
 
 /**
@@ -107,6 +105,7 @@ export function laySunField (field: SunField, random: Random, seed: number, acti
     const born = (k + 0.35) / SUN_REGIONS
     // At no activity none stands, the first, which grows from the start, too
     const stands = smooth(born - 0.12, born + 0.12, activity * 1.08) * Math.min(activity / 0.05, 1)
+    field.stands[k] = stands
     // A spot grows at one field: flux as size^2, charge as deep as it is wide. The depth has a floor, the flux none: a
     // spot of no size has no field
     const broad = size * spots * Math.sqrt(stands)
@@ -116,7 +115,7 @@ export function laySunField (field: SunField, random: Random, seed: number, acti
     const put = (along: number, across: number, depth: number, share: number) => {
       const east = along * Math.cos(lean) - across * Math.sin(lean)
       const up = along * Math.sin(lean) + across * Math.cos(lean)
-      place(field, at++, latitude + up, longitude + east / cosLatitude, 1 - depth, share * flux, stands)
+      place(field, at++, latitude + up, longitude + east / cosLatitude, 1 - depth, share * flux)
     }
     // Ahead, one spot with a smaller one at its side and a patch; behind, a small spot in two unequal patches; among them a
     // patch of the wrong sign, which ties the loops into a tangle
@@ -152,7 +151,7 @@ export function laySunField (field: SunField, random: Random, seed: number, acti
     const depth = 0.12 + 0.20 * nextRandom(random)
     const charge = k === WIDE_CHARGES - 1 ? -sum : (k % 2 === 0 ? 1 : -1) * gauss * depth * depth
     sum += charge
-    place(field, at++, latitude, longitude, 1 - depth, charge, 0)
+    place(field, at++, latitude, longitude, 1 - depth, charge)
   }
   field.count = at
 }

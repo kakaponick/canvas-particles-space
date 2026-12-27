@@ -20,17 +20,12 @@ export interface ShadowShape {
   spin: number
   inclination: number
   u: number
-  // The circle that fits the outline: its centre along the hole's right and up, and its radius, in
-  // round-shadow radii
-  centerRight: number
-  centerUp: number
-  radius: number
   // Counts the table's changes: the renderer uploads it only on one
   version: number
 }
 
 export function createShadowShape (): ShadowShape {
-  return { table: new Float32Array(SHADOW_SAMPLES).fill(1), spin: 0, inclination: 0, u: 0, centerRight: 0, centerUp: 0, radius: 1, version: 0 }
+  return { table: new Float32Array(SHADOW_SAMPLES).fill(1), spin: 0, inclination: 0, u: 0, version: 0 }
 }
 
 const edge = new Float32Array(SHADOW_SAMPLES)
@@ -42,9 +37,6 @@ export function updateShadowShape (shape: ShadowShape, spin: number, inclination
     if (shape.spin === 0) return false
     shape.table.fill(1)
     shape.spin = 0
-    shape.centerRight = 0
-    shape.centerUp = 0
-    shape.radius = 1
     shape.version++
     return true
   }
@@ -54,24 +46,7 @@ export function updateShadowShape (shape: ShadowShape, spin: number, inclination
   shape.u = u
   shadowCurve(spin, inclination, u, SHADOW_SAMPLES, edge)
   const round = Math.tan(shadowAngle(u))
-  let left = 0
-  let right = 0
-  let top = 0
-  let bottom = 0
-  for (let k = 0; k < SHADOW_SAMPLES; k++) {
-    const radius = Math.tan(edge[k]) / round
-    shape.table[k] = radius
-    const chi = 2 * Math.PI * k / SHADOW_SAMPLES
-    const x = radius * Math.cos(chi)
-    const y = radius * Math.sin(chi)
-    if (x < left) left = x
-    if (x > right) right = x
-    if (y < bottom) bottom = y
-    if (y > top) top = y
-  }
-  shape.centerRight = 0.5 * (left + right)
-  shape.centerUp = 0.5 * (top + bottom)
-  shape.radius = 0.25 * (right - left + top - bottom)
+  for (let k = 0; k < SHADOW_SAMPLES; k++) shape.table[k] = Math.tan(edge[k]) / round
   shape.version++
   return true
 }

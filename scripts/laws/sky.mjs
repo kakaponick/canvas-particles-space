@@ -1,8 +1,9 @@
 // The sky's map of the universe (src/lib/cosmic_clock.ts; webSeen of the composite, composite_sky.ts): the universe's
 // clock from Friedmann's equation with Planck's numbers, the share of today's stars made by an age from Madau and
 // Dickinson's history of star formation (2014, eq. 15), and the cosmic web inside the plasma's wall seen as it stood
-// when its light left. The engine sums its clock over sqrt(a); here it is held against a sum over ln a, and the web's
-// light is the composite's own text (cut.mjs, glsl_run.mjs), handed what the renderer sends.
+// when its light left; the web's light per area at every size of a void. The engine sums its clock over sqrt(a); here it
+// is held against a sum over ln a, and the web's light is the composite's own text (cut.mjs, glsl_run.mjs), handed what
+// the renderer sends.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { readGlsl } from '../mirrors/glsl_run.mjs'
 
@@ -138,5 +139,30 @@ export default function sky ({ law }, m) {
     let before = 0
     for (let d = 0; d < WALL; d += 3.1) before = Math.max(before, early(d))
     t.is('the most of the web drawn inside the wall seen at 300 000 years, before the plasma let its light go', before, 0)
+  })
+
+  // Voids 768 px across show galaxies one by one, 36 px the light their places share, 3 px one even glow: the means of
+  // the composite's own cosmicWeb over places strewn on the web. At Galaxy Size 0.5 a galaxy fills its square, so
+  // 60 000 places tell 4%; at the default 0.12, where one place in three hundred meets a galaxy, 3 million would.
+  // Broken by a mean of glow other than its own, by points or spread light that saturate alone, by a wide galaxy cut
+  // off at its square, by an even glow off the foam's mean
+  law('The cosmic web gives the same light per area drawn as galaxies, as the light they share and as one even glow', t => {
+    const web = readGlsl(cutFunction(m.webgl_shaders.compositeFragmentShaderSource, 'cosmicWeb').text)
+    const mean = (voidPx, places, { fill = 0.42, clusters = 2, width = 0.06, contrast = 1 }) => {
+      const handed = { u_webShape: [voidPx, width, 24, 0.5], u_webMix: [fill, clusters, 0.03, contrast], u_cosmicWebSuper: 3.1, u_webColor: [1, 1, 1] }
+      const random = m.random.createRandom(11)
+      let sum = 0
+      for (let i = 0; i < places; i++) {
+        const x = 3000 * voidPx * (m.random.nextRandom(random) - 0.5)
+        const y = 3000 * voidPx * (m.random.nextRandom(random) - 0.5)
+        sum += web({ x, y }, 'vec3 light = cosmicWeb(vec2(x, y));', ['light.x'], i === 0 ? handed : {})[0]
+      }
+      return sum / places
+    }
+    for (const mix of [{}, { fill: 1, clusters: 6.2 }, { fill: 1, clusters: 0 }, { width: 0.4, contrast: 0 }]) {
+      const shared = mean(36, 60000, mix)
+      t.within(`galaxies one by one against the light they share, ${JSON.stringify(mix)}`, mean(768, 60000, mix), shared, 0.04)
+      t.within(`one even glow against it, ${JSON.stringify(mix)}`, mean(3, 1, mix), shared, 0.04)
+    }
   })
 }

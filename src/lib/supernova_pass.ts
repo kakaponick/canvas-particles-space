@@ -513,7 +513,7 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
       'y', (view.x * turn[1] + view.y * turn[4] + view.z * turn[7]) / unit,
       'z', (view.x * turn[2] + view.y * turn[5] + view.z * turn[8]) / unit, 'light', dust.light)
     put4(gl, u.dustGlow, 'decay', dust.decay, 'swell', dust.swell, 'floor', dust.floor, 'swept', dust.swept)
-    put4(gl, u.dustLight, 'power', dust.power, 'reach', dust.reach, 'forward', dust.forward, 'sweep', dust.sweep)
+    put3(gl, u.dustLight, 'power', dust.power, 'forward', dust.forward, 'sweep', dust.sweep)
     put3(gl, u.dustShell, 'radius', dust.shell, 'dims', dust.dims, 'starlight', dust.starlight)
     put4(gl, u.dustTone, 'cools', dust.cools, 'haze', dust.haze, 'threads', dust.threads, 'comb', 13 * dust.contrast * dust.rough)
     setUniform3f(gl, u.core, dust.core * core.r ** SCREEN_GAMMA, dust.core * core.g ** SCREEN_GAMMA, dust.core * core.b ** SCREEN_GAMMA)

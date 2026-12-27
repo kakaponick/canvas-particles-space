@@ -90,7 +90,7 @@ const MODULES = [
   'units', 'orbiters', 'star_system', 'system_motion', 'system_light', 'system_lens', 'system_shaders', 'companion', 'ringdown', 'ring_modes', 'camera_wave', 'kerr_shadow', 'kerr_trace', 'disc_trace', 'disc_kerr', 'disc_heat', 'ray_image', 'lens_trace', 'blast_echo', 'light_front', 'photons',
   'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure', 'scene', 'hole_stead', 'space_grid', 'sheet_kerr', 'sheet_light',
   'webgl_shaders', 'screen_shaders', 'field_step', 'black_body', 'shift_light', 'star_surface', 'pulsar_beam', 'marks_program', 'magnetosphere', 'magnetosphere_table', 'base_speed',
-  'field_feedback', 'shape_spec', 'simulation_specs', 'beams', 'photon_program', 'kerr_orbit', 'composite_shader', 'newborn_fall', 'newborn_swirl',
+  'field_feedback', 'shape_spec', 'simulation_specs', 'beams', 'field_ring', 'photon_program', 'kerr_orbit', 'composite_shader', 'newborn_fall', 'newborn_swirl',
   'step_laws', 'step_kerr', 'step_birth', 'step_sheet', 'pair_metric', 'orbit_age', 'merger_fits', 'merger_attach', 'merger_ring', 'merger_phases', 'tidal_debris', 'flows',
   'remnant_fit', 'remnant_table', 'last_stretch', 'blast_echo_moving', 'pair_clock', 'pair_sight', 'camera_pose', 'grade', 'film_look', 'composite_film', 'blast', 'cosmic_clock', 'light_time', 'step_retarded', 'step_seen', 'texture_units', 'film_script', 'film', 'film_play', 'film_body',
   'supernova', 'supernova_glsl', 'state_copy', 'supernova_threads', 'supernova_knots', 'blast_dust', 'donor', 'donor_glsl', 'sun', 'sun_glsl', 'sun_corona', 'earth', 'globe_view',

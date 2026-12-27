@@ -516,7 +516,9 @@ const LANES = {
 // The limit is LIMIT_TIMES its longest successful run of its last LIMIT_RUNS in landings.jsonl, LIMIT_FLOOR at
 // least: their work alone (`work`, written from 13.12.2026 on) once the log holds LIMIT_HISTORY of them, their
 // whole seconds until then, a queue's wait among them, which only widens it; and
-// LIMIT_UNKNOWN for a check with under LIMIT_HISTORY runs. The successful runs of 12-13.12.2026 (63 landings),
+// LIMIT_UNKNOWN for a check with under LIMIT_HISTORY runs. A run on this machine (`here` in its record) is judged by
+// those made here, and until there are LIMIT_HISTORY of them by the greater of LIMIT_UNKNOWN and the pods': a pod
+// builds every program by Vulkan in some 140 s, Direct3D here takes 690 s over the composite's variants alone. The successful runs of 12-13.12.2026 (63 landings),
 // whole seconds: lab.mjs shaders 190 to 290 s
 // as a rule, 1 119 s at most, most of that a wait behind an 896 s bench (its turn held 414 s at most); pnpm
 // test 260 to 420 s, 1 946 s on a loaded machine; mirrors 151 to 295 s; disc
@@ -533,12 +535,16 @@ const QUEUE_LIMIT = 30 * 60
 // How often a running check's clock is read
 const CLOCK_MS = 1000
 
-// A check's limit in seconds and why, from the landings' records
-export function limitOf (name, records) {
+// A check's limit in seconds and why, from the landings' records; `here`: of a run on this machine
+export function limitOf (name, records, here = false) {
   const all = records.flatMap(record => {
     const run = record.checks?.[name]
-    return run?.ok && Number.isFinite(run.seconds) ? [run] : []
+    return run?.ok && Number.isFinite(run.seconds) && Boolean(run.here) === here ? [run] : []
   })
+  if (here && all.length < LIMIT_HISTORY) {
+    const { seconds } = limitOf(name, records)
+    return { seconds: Math.max(LIMIT_UNKNOWN, seconds), why: `${all.length} successful run${all.length === 1 ? '' : 's'} on this machine, under ${LIMIT_HISTORY}; a pod's limit is ${seconds} s` }
+  }
   // Its work alone once the log holds enough of it; until then every run's whole seconds
   const worked = all.filter(run => Number.isFinite(run.work))
   const runs = (worked.length >= LIMIT_HISTORY ? worked.map(run => run.work) : all.map(run => run.seconds)).slice(-LIMIT_RUNS)
@@ -619,7 +625,7 @@ async function runChecks ({ run: owes, moved }, folder, ticket, halt) {
   // Each check's limit, from the log as it stands when the checks start
   const records = readLog(LANDINGS)
   for (const check of Object.values(lanes).flat(2)) {
-    const limit = check.limit ? { seconds: check.limit, why: 'given' } : limitOf(check.name, records)
+    const limit = check.limit ? { seconds: check.limit, why: 'given' } : limitOf(check.name, records, HERE)
     check.limit = limit.seconds
     console.log(`  ${check.name}: ${limit.seconds} s of its own work at most (${limit.why}), ${check.queueLimit ?? QUEUE_LIMIT} s of one wait for the machine's turn`)
   }
@@ -757,7 +763,7 @@ async function land ({ drop }) {
       landing = null
       const halt = () => (git(['rev-parse', 'master']) !== onto ? 'master moved by hand under the landing' : null)
       const { results, failed, halted } = await runChecks(owes, folder, ticket, halt)
-      for (const result of results) checks[result.name] = { seconds: Math.round(result.seconds), work: Math.round(result.work), ok: result.ok, round, ...(result.hung ? { hung: result.hung } : {}) }
+      for (const result of results) checks[result.name] = { seconds: Math.round(result.seconds), work: Math.round(result.work), ok: result.ok, round, ...(HERE ? { here: true } : {}), ...(result.hung ? { hung: result.hung } : {}) }
       record.checks = checks
       record.rounds = round
       if (failed) {
@@ -834,7 +840,7 @@ function limits () {
   const records = readLog(LANDINGS)
   console.log(`Each check's limit from ${records.length} landings of ${path.join(LOGS, LANDINGS)}; one wait for the machine's turn ${QUEUE_LIMIT} s at most`)
   for (const name of Object.keys(CHECKS)) {
-    const { seconds: limit, why } = limitOf(name, records)
+    const { seconds: limit, why } = limitOf(name, records, HERE)
     console.log(`  ${name.padEnd(16)} ${String(limit).padStart(5)} s  ${why}`)
   }
 }

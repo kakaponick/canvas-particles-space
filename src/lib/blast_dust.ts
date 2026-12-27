@@ -10,7 +10,8 @@
 // - Laid once into volumes the march reads: the cloud, and how much of it lies between the star and each place (the
 //   flash and the star left behind reach a grain through it, reddened). Folds finer than the cloud's texel the march
 //   reads from the same noise.
-// - Dust light falls off as the flash spreads and is thrown forward (Henyey-Greenstein).
+// - The flash and the star left behind light a grain as one over the square of the way from them, held over a step whole
+//   (fallen); the grain throws it forward (Henyey-Greenstein).
 //
 // Simplifications, each by the operator's standing word of 09.12.2026:
 // - Taken 26.12.2026: the dust's shape is a closed form, a shell with hollows stirred by noise-drawn eddies, not the
@@ -45,9 +46,8 @@ export const DUST_ROWS = {
   dustPlace: ['x', 'y', 'z', 'light'],
   // Light's way over an afterglow and over the swell, share of the glow that stays, how far the dust is swept away
   dustGlow: ['decay', 'swell', 'floor', 'swept'],
-  // The echo's light, its reach (the spread exp(-f² / 2) / (0.18 + f²), f the distance over the reach, is 0.51 there
-  // and 5.6 at the blast), how much of it is thrown forward, the share swept
-  dustLight: ['power', 'reach', 'forward', 'sweep'],
+  // The echo's light a short side from the blast, how much of it is thrown forward, the share swept
+  dustLight: ['power', 'forward', 'sweep'],
   // The shell's radius, short sides, how much it dims what lies behind, the light the stars give it
   dustShell: ['radius', 'dims', 'starlight'],
   // Colour's cooling rate beside the light's, share of dust left in the hollows, how far the finest folds are drawn out
@@ -275,7 +275,7 @@ ${declareRows(DUST_ROWS)}
   const vec3 DIMMED = vec3(${SCREEN_DIMMED.map(times => times.toFixed(4)).join(', ')});
 
   vec3 way, blast;
-  float apart, nearest;
+  float apart, nearest, miss;
   // Light gathered and the transmission of what lies behind; before_: the same as the ray passed the blast
   vec3 light, passed;
   vec4 before_;
@@ -326,6 +326,13 @@ ${declareRows(DUST_ROWS)}
     return (1.0 - exp(-x / u_dustGlow_swell)) * mix(exp(-x / u_dustGlow_decay), 1.0, u_dustGlow_floor);
   }
 
+  // The mean of one over the square of the way from the blast along ray places from..to, which the ray passes "miss"
+  // away: the angle the blast sees them under, over their length and the miss
+  float fallen (float from, float to) {
+    float a = from - nearest, b = to - nearest;
+    return atan(miss * (b - a), miss * miss + a * b) / (miss * (b - a));
+  }
+
   // How long ago, as light's way, the flash seen now struck ray place s
   float struck (float s) { return u_dustPlace_light - (length(way * s - blast) + s - apart); }
 
@@ -362,8 +369,7 @@ ${declareRows(DUST_ROWS)}
           float g = u_dustLight_forward;
           float turned = -dot(at, way) / max(r, 1e-4);
           float thrown = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * turned, 1.5);
-          float far_ = r / u_dustLight_reach;
-          float spread = exp(-0.5 * far_ * far_) / (0.18 + far_ * far_);
+          float spread = fallen(s0, s1);
           // Cooling light passes through the colours between, as a body's does: interpolated in the logarithm
           vec3 tint = exp(mix(log(max(u_dustOld, 1e-3)), log(max(u_dustFresh, 1e-3)), fresh));
           vec3 dimmed = -DIMMED * (u_dustShell_dims * u_dustShell_radius);
@@ -373,7 +379,7 @@ ${declareRows(DUST_ROWS)}
             // The flash ran ahead of the blast's matter; the star left behind shines through what that has not cleared since
             come = exp(dimmed * max(shade - u_dustLight_sweep * shadeAt(at * min(0.96 * u_dustGlow_swept / max(r, 1e-4), 1.0)), 0.0));
           }
-          shine += come * u_dustCore * (thrown / (r * r + 0.0002));
+          shine += come * u_dustCore * (thrown * spread);
         }
         // Dust dims its own light: a thick step shows what its near side holds
         vec3 thick = DIMMED * (u_dustShell_dims * density * step_);
@@ -393,10 +399,13 @@ ${declareRows(DUST_ROWS)}
     blast = u_dustPlace.xyz;
     apart = length(blast);
     nearest = dot(blast, way);
-    float missSq = max(apart * apart - nearest * nearest, 0.0);
+    miss = length(cross(blast, way));
+    float missSq = miss * miss;
     float outer = u_dustShell_radius * BULGE;
     float half_ = sqrt(max(outer * outer - missSq, 0.0));
     if (missSq > outer * outer || nearest + half_ <= 0.0) discard;
+    // Half a pixel at the least: there the light of the ray is its mean over the pixel the star stands in
+    miss = max(miss, 0.5 * apart / u_dustView_focal);
     float enter = max(nearest - half_, 0.0), leave = nearest + half_;
     float lag = nearest > 0.0 ? missSq / (apart + nearest) : apart - nearest;
     float now = u_dustPlace_light, then = max(now - GLOWS * u_dustGlow_decay, 0.0);
@@ -429,7 +438,6 @@ export interface BlastDust {
   edge: number
   curl: number
   power: number
-  reach: number
   forward: number
   sweep: number
   shell: number
@@ -446,7 +454,7 @@ export interface BlastDust {
   core: number
 }
 export const createBlastDust = (): BlastDust => ({
-  on: 0, light: 0, swept: 0, decay: 0.1, swell: 0.02, floor: 0, tile: 2, level: 0.5, edge: 0.1, curl: 1, power: 0, reach: 1, forward: 0.5, sweep: 0, shell: 0.4, depth: 0.5, dims: 0, starlight: 0,
+  on: 0, light: 0, swept: 0, decay: 0.1, swell: 0.02, floor: 0, tile: 2, level: 0.5, edge: 0.1, curl: 1, power: 0, forward: 0.5, sweep: 0, shell: 0.4, depth: 0.5, dims: 0, starlight: 0,
   threads: 0, contrast: 0, hollows: 0, haze: 0, seed: 0, cools: 1, rough: 0.5, core: 0
 })
 
@@ -479,10 +487,10 @@ export interface BlastDustSettings {
 
 /**
  * `echo`: the echo's brightness now; `lightRadius`, `matterRadius`: how far the blast's light and matter have run;
- * `speed`: light's a second; CSS pixels, as `shortSide` and `width` of the frame
+ * `speed`: light's a second; CSS pixels, as `shortSide` of the frame
  */
 export function layBlastDust (
-  dust: BlastDust, state: BlastDustSettings, echo: number, lightRadius: number, matterRadius: number, speed: number, shortSide: number, width: number
+  dust: BlastDust, state: BlastDustSettings, echo: number, lightRadius: number, matterRadius: number, speed: number, shortSide: number
 ) {
   // On before the flash too: dark dust against the sky
   dust.on = state.dustVolume > 0 && (echo > 0 || state.dustDims > 0 || state.dustStarlight > 0 || state.dustCore > 0) ? 1 : 0
@@ -498,9 +506,9 @@ export function layBlastDust (
   dust.level = 0.30 + 0.34 * Math.min(state.dustThreshold, 0.99)
   dust.edge = Math.max(state.dustEdge, 0.01) * 0.8
   dust.curl = state.dustWarp
-  // Echo Brightness is the flash's whole light: a shorter flash lights a thinner layer, that much brighter
-  dust.power = 0.125 * echo * state.dustVolume / Math.min(dust.decay, 0.25 * Math.max(state.dustShell, 0.02))
-  dust.reach = Math.max(state.echoReach * width / shortSide, 0.01)
+  // Echo Brightness is the flash's whole light: a shorter flash lights a thinner layer, that much brighter. It is met
+  // Echo Dims Over from the blast, in short sides as the shell is, so a wider frame lights the same cloud no brighter
+  dust.power = 0.125 * echo * state.dustVolume * state.echoReach * state.echoReach / Math.min(dust.decay, 0.25 * Math.max(state.dustShell, 0.02))
   dust.forward = state.dustForward
   dust.sweep = state.dustSweep
   dust.shell = state.dustShell

@@ -68,6 +68,7 @@ export function createSunPass (gl: WebGL2RenderingContext, builds = startSunProg
     up: getUniform(gl, program, 'u_sunUp'),
     toward: getUniform(gl, program, 'u_sunToward'),
     charges: gl.getUniformLocation(program, 'u_sunCharges'),
+    stands: gl.getUniformLocation(program, 'u_sunStands'),
     // The settings the field it holds was laid from
     held: new Float64Array(4).fill(NaN)
   })
@@ -287,6 +288,7 @@ export function createSunPass (gl: WebGL2RenderingContext, builds = startSunProg
     if (held[0] !== from[0] || held[1] !== from[1] || held[2] !== from[2] || held[3] !== from[3]) {
       held.set(from)
       gl.uniform4fv(u.charges, field.charges)
+      if (u.stands) gl.uniform1fv(u.stands, field.stands)
     }
   }
 

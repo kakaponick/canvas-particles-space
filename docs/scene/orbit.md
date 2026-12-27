@@ -59,7 +59,7 @@ Matter on the sheet (Particles on Sheet, `sheetBorn` in `step_birth.ts`) keeps t
 
 Reads:
 
-- `orbitKind(step)`, asked only as newborn go up: it lays the numbers `placeOrbit` reads and draws the 1 024 births it places from or spans by; `orbitSpan()`; for the sheet `sheetKind(step)` and `sheetSpan()`. The staying share is found over a grid of what a birth is drawn from (`stayShare`), which a sample of 1 024 births misses below 1 / 1 024.
+- `orbitKind(step)`, asked only as newborn go up: it lays the numbers `placeOrbit` reads, and draws 1 024 births where it spans by them or places round a spin; `orbitSpan()`; for the sheet `sheetKind(step)` and `sheetSpan()`. The staying share is found over a grid of what a birth is drawn from (`stayShare`), which a sample of 1 024 births misses below 1 / 1 024.
 
 Checked (`pnpm test`):
 
