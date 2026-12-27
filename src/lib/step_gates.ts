@@ -98,6 +98,7 @@ export function gatedText (text: string, gates: number): string {
 
 // What of the scene's settings the gates read
 export interface GatedSettings {
+  readonly fieldEnabled: boolean
   readonly companionSize: number
   readonly expansion: number
   readonly blackHoleSpin: number
@@ -115,11 +116,13 @@ const WHOLE = import.meta.env?.VITE_STEP_WHOLE === '1'
  * The variant of the step a scene takes: the gates its settings turn on, from the settings alone, so a scene, a seed
  * or a film takes the same variant at every run. The step's numbers keep every law whose gate is off at 0
  * (scripts/laws/gates.mjs holds it for the defaults and every preset). A variant draws what the whole text draws to
- * the card compiler's rounding: without a law's text Direct3D's compiler writes the live code otherwise, a product
+ * the card compiler's rounding. A scene with no field steps no particle, so it takes the defaults' variant, which the
+ * driver builds in seconds, whatever its settings would ask of one. Without a law's text Direct3D's compiler writes the live code otherwise, a product
  * and a sum made one mad or not (step_pair.mjs same --nudge, docs/step_cost.md).
  */
 export function stepGatesOf (settings: GatedSettings): number {
   if (WHOLE) return STEP_ALL
+  if (!settings.fieldEnabled) return 0
   return (settings.companionSize > 0 ? STEP_PAIR : 0) | (settings.expansion !== 0 ? STEP_GROW : 0) |
     (settings.blackHoleSpin > 0 || settings.companionSize > 0 ? STEP_SPIN : 0) | (settings.gridRide > 0 ? STEP_SHEET : 0) |
     (settings.shape > 0 && settings.shapeShare > 0 ? STEP_SHAPE : 0) | (settings.starSystem !== '' ? STEP_SYSTEM : 0)

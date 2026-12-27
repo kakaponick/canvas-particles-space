@@ -81,7 +81,11 @@ shapes, the captions. Shapes and captions share one 2D canvas, never the scene's
   camera's clock (`pace`), along bent rays (`lens`) and through its light's shift (`redshift`), each knob 1 at
   the real thing. A film sets only the solid, where it starts, its reach, its turn, the pace and the knobs; the
   camera's place comes from the sheet's pose.
-- **Only the pieces facing the camera are drawn**, and under a fade the body is drawn whole on a layer of its
+- **Its rays are the main thread's, in every frame shown**: two a point, some 2 400 a frame at `MAX_PIECES`. Each is
+  found by a secant from the point before (`rayTo`), in the one number its sweep runs nearly straight in, 3 to 5
+  sweeps a ray, each in closed form: 4 to 5.5 ms a frame of `falling_cube` in Node on the Ryzen 7 5700X3D. A sweep
+  integrated in steps, or a ray found by halving, takes the frame past a 60 Hz one's 16.7 ms.
+- **Only the pieces facing the camera are drawn**, face by face and `PATH_PIECES` of one colour a path, and under a fade the body is drawn whole on a layer of its
   own laid over at the fade's alpha, so its pieces never show through one another. A stroke's keys mean
   nothing to it and are refused.
 

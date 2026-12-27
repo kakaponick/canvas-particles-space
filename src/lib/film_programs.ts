@@ -41,7 +41,7 @@ const OPENERS: Readonly<Record<string, (value: unknown) => boolean | number>> = 
     'blackHoleSize', 'blackHoleFormed', 'lensingEnabled', 'lensingFormed', 'cameraFall', 'planet', 'neutronStar', 'neutronTwist', 'neutronLoopLight', 'companionSize',
     'blackHoleSpin', 'blast', 'star', 'supernova', 'dustVolume', 'dustDims', 'dustStarlight', 'dustCore', 'donor', 'sun', 'galaxy', 'cluster', 'nebula',
     'flowTrace', 'gridRide', 'gridFrontPhotons', 'gridPhotonCount', 'gridBeams', 'gridFrontField', 'gridFrontFieldLine', 'lightPath', 'lightPathStraight',
-    'spinAxisLine', 'dragRings', 'fieldLines', 'orbitCount', 'shape', 'shapeShare', 'cameraMoveIn'
+    'spinAxisLine', 'dragRings', 'fieldLines', 'orbitCount', 'shape', 'shapeShare', 'cameraMoveIn', 'fieldEnabled'
   ].map(key => [key, on])),
   starTelescope: value => Number(value) > 0.5,
   expansion: value => Number(value) < 0 ? SHRINKS : Number(value) > 0,

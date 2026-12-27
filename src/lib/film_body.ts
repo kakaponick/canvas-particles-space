@@ -13,6 +13,7 @@
 // Lengths round the hole are in the hole's radii, on the frame the shadow's: b_c = CRITICAL_IMPACT r_s. The physics
 // runs in r_s.
 import type { CompositeSettings } from './particle_renderer'
+import { fallPlunge } from './falling_camera'
 import { carlsonRF } from './quadrature'
 import { CRITICAL_IMPACT, PHOTON_SPHERE } from './units'
 import { sheetAroundSeen, type GridSettings } from './space_grid'
@@ -56,6 +57,9 @@ const DIFFUSE = 0.76
 // pixel's half diagonal (0.71), so a shared edge's pixel is covered whole at any slope. At 0.6 the black shows through
 // as a lattice
 const SEAM = 1.5
+// Pieces of one colour drawn as one path. A frame of falling_cube, the card waited for, took 4.5 to 9.7 ms at one, 2.0 to
+// 4.3 at twelve and 2.4 to 7.2 at a path a colour, whose long outlines the canvas cuts on the main thread (RTX 3070)
+const PATH_PIECES = 12
 // Finer cuts than this cost frame time for no curve that shows
 export const MAX_PIECES = 10
 
@@ -134,8 +138,9 @@ interface Mesh {
   // r_s), from rest to r = 1 + NEAREST_SEEN
   seenAt: Float64Array
   seenLog: Float64Array
-  // Three points a piece
+  // Three points a piece, and the face of the solid it is cut from
   pieces: Uint32Array
+  faceOf: Uint8Array
   // Each point now: place (hole radii), radius (r_s), g (the share of its light's frequency that reaches the camera),
   // and its two pictures on the frame as x, y, depth (depth -1: not seen)
   now: Float64Array
@@ -143,16 +148,20 @@ interface Mesh {
   shift: Float64Array
   seen: Float64Array
   seen2: Float64Array
-  // The pieces' order of drawing and each one's depth and the share of the key light it faces
+  // The pieces' order of drawing and each one's depth, the share of the key light it faces and its place in that order
+  // (drawBody)
   order: Uint32Array
   depth: Float64Array
   light: Float64Array
+  place: Float64Array
 }
 
 // Time samples a point, and the nearest above the horizon they reach (r_s): nearer, a point is frozen against it, its
 // light shifted to nothing
 const TIMES = 64
 const NEAREST_SEEN = 1e-4
+// A piece with a corner nearer than this (r_s) is frozen, its light all but gone, and is not drawn
+const FROZEN = 1 + 2 * NEAREST_SEEN
 
 // Into `out`, the camera's time (r_s / c, from the fall's start) at which a point fallen from rest at r0 (r_s) is seen
 // at each of the descending `radii`: Schwarzschild time, integrated in the fall's angle e (dt / de = 2 r0^1.5 cos^2 e E
@@ -201,20 +210,30 @@ function meshOf (body: BodyGraphic): Mesh {
   const place = ([x, y, z]: number[]) => [0, 1, 2].map(k => body.middle[k] + (level[k] * x + along[k] * y + up[k] * z) * body.reach)
   const points: number[][] = []
   const pieces: number[] = []
+  const faceOf: number[] = []
   const cut = Math.max(1, Math.min(MAX_PIECES, Math.round(body.pieces)))
-  for (const loop of faces(own)) {
+  // The number of the point at a place: one that triangles or faces share is one point, its two rays found once
+  const numbers = new Map<string, number>()
+  const pointAt = (at: number[]) => {
+    const key = at.map(value => Math.round(value * 1e9)).join()
+    const made = numbers.get(key)
+    if (made !== undefined) return made
+    numbers.set(key, points.length)
+    return points.push(at) - 1
+  }
+  for (const [face, loop] of faces(own).entries()) {
     const middle = [0, 1, 2].map(k => loop.reduce((sum, index) => sum + own[index][k], 0) / loop.length)
     for (let side = 0; side < loop.length; side++) {
       const a = middle
       const b = own[loop[side]]
       const c = own[loop[(side + 1) % loop.length]]
-      const first = points.length
-      const index = (i: number, j: number) => first + (i * (2 * cut + 3 - i)) / 2 + j
+      const row: number[] = []
+      const index = (i: number, j: number) => row[(i * (2 * cut + 3 - i)) / 2 + j]
       for (let i = 0; i <= cut; i++) {
         for (let j = 0; j <= cut - i; j++) {
           const u = i / cut
           const v = j / cut
-          points.push(place([0, 1, 2].map(k => a[k] + (b[k] - a[k]) * u + (c[k] - a[k]) * v)))
+          row.push(pointAt(place([0, 1, 2].map(k => a[k] + (b[k] - a[k]) * u + (c[k] - a[k]) * v))))
         }
       }
       for (let i = 0; i < cut; i++) {
@@ -224,6 +243,7 @@ function meshOf (body: BodyGraphic): Mesh {
         }
       }
     }
+    while (faceOf.length < pieces.length / 3) faceOf.push(face)
   }
   const count = points.length
   const rest = new Float64Array(points.flat())
@@ -243,6 +263,7 @@ function meshOf (body: BodyGraphic): Mesh {
     seenAt,
     seenLog,
     pieces: new Uint32Array(pieces),
+    faceOf: new Uint8Array(faceOf),
     now: new Float64Array(3 * count),
     radius: new Float64Array(count),
     shift: new Float64Array(count),
@@ -250,7 +271,8 @@ function meshOf (body: BodyGraphic): Mesh {
     seen2: new Float64Array(3 * count),
     order: new Uint32Array(triangles),
     depth: new Float64Array(triangles),
-    light: new Float64Array(triangles)
+    light: new Float64Array(triangles),
+    place: new Float64Array(triangles)
   }
   meshes.set(body, mesh)
   return mesh
@@ -277,95 +299,102 @@ function seenRadius (mesh: Mesh, point: number, time: number) {
 // ---- The bending of light: the orbit of a ray in r_s, u = 1 / r, (du/dphi)^2 = F(u) = 1/b^2 - u^2 + u^3
 
 // Roots u1 < 0 < u2 <= u3 of F for a turning ray (b above CRITICAL), as lens_trace.ts writes them: none a small
-// difference of large numbers. u2 is the nearest approach
-const roots = [0, 0, 0]
+// difference of large numbers. u2 is the nearest approach, `gap` u3 - u2. `half`, half the roots' angle short of a
+// quarter turn, comes from b's distance to CRITICAL: by the arcsine it loses half its digits there
+const roots = { low: 0, near: 0, gap: 0 }
 function rootsOf (b: number) {
-  const angle = 2 * Math.asin(Math.min(CRITICAL / b, 1))
-  const sixth = Math.sin(angle / 6)
-  roots[0] = -4 / 3 * Math.sin(Math.PI / 3 - angle / 6) * sixth
-  roots[1] = 4 / 3 * Math.sin(Math.PI / 3 + angle / 6) * sixth
-  roots[2] = 1 - roots[0] - roots[1]
-  gap = 2 / Math.sqrt(3) * Math.sin(Math.PI / 3 - angle / 3)
+  const half = Math.atan2(Math.sqrt((b - CRITICAL) * (b + CRITICAL)), CRITICAL)
+  const sixth = (Math.PI - 2 * half) / 6
+  const share = Math.sin(sixth)
+  roots.low = -4 / 3 * Math.sin(Math.PI / 3 - sixth) * share
+  roots.near = 4 / 3 * Math.sin(Math.PI / 3 + sixth) * share
+  roots.gap = 2 / Math.sqrt(3) * Math.sin(2 * half / 3)
 }
-// Radians a turning ray sweeps between u and its nearest approach u2, after rootsOf: Carlson's form, as traceSweep
-// writes it, with the gap u3 - u2 from the roots' angle, not as a difference
-let gap = 0
+// Radians a turning ray sweeps between u and its nearest approach, after rootsOf: Carlson's form, as traceSweep writes it
 function tail (u: number) {
-  const [u1, u2] = roots
-  const left = Math.max(u2 - u, 0)
+  const left = Math.max(roots.near - u, 0)
   if (left === 0) return 0
-  const spread = u2 - u1
-  return 2 * Math.sqrt(left) * carlsonRF((u - u1) * gap, spread * gap, (gap + left) * spread)
+  const spread = roots.near - roots.low
+  return 2 * Math.sqrt(left) * carlsonRF((u - roots.low) * roots.gap, spread * roots.gap, (roots.gap + left) * spread)
 }
-// A ray falling in meets no root of F but comes close to one by the photon sphere as b nears critical: adaptive
-// Simpson, its tolerance (radians) and halving depth
-const FALL_TOLERANCE = 1e-7
-const FALL_DEPTH = 24
-let inverse = 0
-const fallRate = (x: number) => 1 / Math.sqrt(Math.max(inverse - x * x + x * x * x, 1e-15))
-function simpson (a: number, b: number, fa: number, fm: number, fb: number, whole: number, tolerance: number, depth: number): number {
-  const middle = (a + b) / 2
-  const left = (a + middle) / 2
-  const right = (middle + b) / 2
-  const fl = fallRate(left)
-  const fr = fallRate(right)
-  const first = (middle - a) / 6 * (fa + 4 * fl + fm)
-  const second = (b - middle) / 6 * (fm + 4 * fr + fb)
-  if (depth <= 0 || Math.abs(first + second - whole) <= 15 * tolerance) return first + second + (first + second - whole) / 15
-  return simpson(a, middle, fa, fl, fm, first, tolerance / 2, depth - 1) + simpson(middle, b, fm, fr, fb, second, tolerance / 2, depth - 1)
-}
-// Radians a ray of impact parameter b sweeps from the camera (u = from) in to u, on its way in
-function sweepIn (b: number, from: number, u: number) {
-  if (b > CRITICAL * (1 + 1e-9)) {
-    rootsOf(b)
-    return tail(from) - tail(u)
+
+// How near the photon sphere's b a ray that turns, and one that falls in from beside it, is taken: shares of CRITICAL.
+// The rays between wind round more often than a picture tells apart
+const TURNS_FROM = 1e-9
+const FALLS_TO = 1e-6
+
+// The ray from the camera (u = from) that reaches u, by one number `aim`, in which the radians it sweeps run nearly
+// straight, so a secant finds it in a few steps:
+// - u outside the photon sphere: rays up to b = `reach` pass u going in, sweeping more the wider they aim (aim 1 at
+//   b = 0, 0 at `reach`, b = reach (1 - aim^2)); those from `reach` in to CRITICAL pass it again going out (aim below
+//   0). The sweep goes as the root of reach - b beside `reach` and as ln(b - CRITICAL) beside CRITICAL
+// - inside it only rays that fall in reach u: b = CRITICAL (1 - exp(aim))
+const ray = { from: 0, u: 0, outside: true, reach: 0, room: 0, b: 0 }
+function sweepAt (aim: number) {
+  if (!ray.outside) {
+    ray.b = -CRITICAL * Math.expm1(aim)
+    return fallPlunge(1 / ray.b, ray.u) - fallPlunge(1 / ray.b, ray.from)
   }
-  inverse = 1 / (b * b)
-  const fa = fallRate(from)
-  const fb = fallRate(u)
-  const fm = fallRate((from + u) / 2)
-  return simpson(from, u, fa, fm, fb, (u - from) / 6 * (fa + 4 * fm + fb), FALL_TOLERANCE, FALL_DEPTH)
-}
-// Radians a turning ray sweeps from the camera past its nearest approach and back out to u
-function sweepOut (b: number, from: number, u: number) {
-  rootsOf(b)
-  return tail(from) + tail(u)
-}
-// Bisection rounds for a ray's b: 40 hold it to a trillionth of its range
-const ROUNDS = 40
-// What a ray of impact parameter b sweeps from the camera (u = from) to u: on its way in (IN) or past its
-// nearest approach and back out (OUT)
-const IN = 0
-const OUT = 1
-function sweepOf (way: number, b: number, from: number, u: number) {
-  return way === IN ? sweepIn(b, from, u) : sweepOut(b, from, u)
-}
-// The b between low and high whose ray sweeps `sweep`; low's ray sweeps less, high's more
-function bisect (way: number, low: number, high: number, from: number, u: number, sweep: number) {
-  for (let round = 0; round < ROUNDS; round++) {
-    const middle = (low + high) / 2
-    if (sweepOf(way, middle, from, u) < sweep) low = middle
-    else high = middle
+  if (aim < 0) {
+    ray.b = CRITICAL + ray.room * Math.exp(-aim * aim * ray.reach / ray.room)
+    rootsOf(ray.b)
+    return tail(ray.from) + tail(ray.u)
   }
-  return (low + high) / 2
+  ray.b = ray.reach * (1 - aim * aim)
+  if (ray.b <= CRITICAL * (1 + TURNS_FROM)) return fallPlunge(1 / ray.b, ray.u) - fallPlunge(1 / ray.b, ray.from)
+  rootsOf(ray.b)
+  return tail(ray.from) - tail(ray.u)
 }
-// b of the ray from the camera (u = from) that reaches u after `sweep` radians round the hole; -1 when none does (u not
-// inside the camera's distance, or more windings than a picture tells apart)
-function rayTo (from: number, u: number, sweep: number) {
+
+// Radians a ray's sweep is found to, and the most steps taken for it: a few do, the rest hold a point whose sweep is
+// rounded coarser than that (beside `reach`)
+const SWEEP_WITHIN = 1e-8
+const STEPS = 60
+// Where the last ray of each kind was found, outside the photon sphere and inside, for each picture: its aim and how
+// fast the sweep moved with it there. A body's next point lies beside its last, so its ray is looked for from there; a
+// frame begins from none (forgetRays), so that it hangs on no frame before it
+const near = Array.from({ length: 4 }, () => ({ aim: NaN, rate: 0 }))
+const forgetRays = () => { for (const one of near) one.aim = NaN }
+
+// b of the ray from the camera (u = from) that reaches u after `sweep` radians round the hole, for picture `image`; -1
+// when none does (u not inside the camera's distance, or more windings than a picture tells apart)
+export function rayTo (from: number, u: number, sweep: number, image = 0) {
   if (!(u > from * 1.0001)) return -1
-  if (u <= 1 / PHOTON_SPHERE) {
-    // Outside the photon sphere: rays up to `reach` pass u going in, sweeping more the wider they aim; those between
-    // the critical b and `reach` pass it again going out
-    const reach = 1 / (u * Math.sqrt(1 - u)) * (1 - 1e-12)
-    if (sweep <= sweepIn(reach, from, u)) return bisect(IN, 0, reach, from, u, sweep)
-    const tightest = CRITICAL * (1 + 1e-9)
-    if (sweepOut(tightest, from, u) < sweep) return -1
-    return bisect(OUT, reach, tightest, from, u, sweep)
+  ray.from = from
+  ray.u = u
+  ray.reach = 1 / (u * Math.sqrt(Math.max(1 - u, 0)))
+  ray.room = ray.reach - CRITICAL
+  ray.outside = u < 1 / PHOTON_SPHERE && ray.room > CRITICAL * TURNS_FROM
+  // The sweep falls as the aim grows, from the most a ray sweeps at `low` to 0 at `high`
+  let low = ray.outside ? -Math.sqrt(Math.log(ray.room / (CRITICAL * TURNS_FROM)) * ray.room / ray.reach) : Math.log(FALLS_TO)
+  let high = ray.outside ? 1 : 0
+  const lowest = low
+  const last = near[(ray.outside ? 0 : 2) + image]
+  let aim = last.aim
+  let rate = last.rate
+  if (!(aim > low && aim < high)) {
+    aim = ray.outside ? 0.5 : -1
+    rate = ray.outside ? -1.5 : -1
   }
-  // Inside the photon sphere only rays that fall in reach it
-  const tightest = CRITICAL * (1 - 1e-6)
-  if (sweepIn(tightest, from, u) < sweep) return -1
-  return bisect(IN, 0, tightest, from, u, sweep)
+  let before = NaN
+  let gapBefore = 0
+  for (let step = 0; step < STEPS; step++) {
+    const gap = sweepAt(aim) - sweep
+    if (before !== aim && before === before) rate = (gap - gapBefore) / (aim - before)
+    if (Math.abs(gap) <= SWEEP_WITHIN) break
+    if (gap > 0) low = aim
+    else high = aim
+    before = aim
+    gapBefore = gap
+    const next = aim - gap / rate
+    aim = next > low && next < high ? next : (low + high) / 2
+    if (aim === low || aim === high) break
+  }
+  // The search ran up against the most winding ray there is, which sweeps less: the point is seen by none
+  if (low === lowest && high - lowest < 1e-9 * Math.abs(lowest)) return -1
+  last.aim = aim
+  last.rate = rate
+  return ray.b
 }
 
 // A piece's colour strings: key light in LIT steps, its light's shift in SHIFTED, each pair made once a body, when
@@ -376,17 +405,19 @@ function rayTo (from: number, u: number, sweep: number) {
 const LIT = 256
 const SHIFTED = 1024
 const shadesOf = new WeakMap<BodyGraphic, string[]>()
-function colourOf (body: BodyGraphic, light: number, shift: number) {
+const COLOURS = (LIT + 1) * (SHIFTED + 1)
+const colourKey = (light: number, shift: number) =>
+  Math.round(Math.min(Math.max(light, 0), 1) * LIT) * (SHIFTED + 1) + Math.round(Math.min(Math.max(shift, 0), 1) * SHIFTED)
+function colourOf (body: BodyGraphic, key: number) {
   let list = shadesOf.get(body)
   if (!list) {
     list = []
     shadesOf.set(body, list)
   }
-  const lit = Math.round(Math.min(Math.max(light, 0), 1) * LIT)
-  const shifted = Math.round(Math.min(Math.max(shift, 0), 1) * SHIFTED)
-  const key = lit * (SHIFTED + 1) + shifted
   const made = list[key]
   if (made) return made
+  const shifted = key % (SHIFTED + 1)
+  const lit = (key - shifted) / (SHIFTED + 1)
   const red = parseInt(body.color.slice(1, 3), 16)
   const green = parseInt(body.color.slice(3, 5), 16)
   const blue = parseInt(body.color.slice(5, 7), 16)
@@ -410,6 +441,11 @@ function layerOf (width: number, height: number) {
 }
 
 const seenPoint = { x: 0, y: 0, depth: 0 }
+// Each face's mean depth over its pieces to be drawn, how many they are, and how many faces lie farther (drawBody)
+const MOST_FACES = 20
+const faceDepth = new Float64Array(MOST_FACES)
+const faceCount = new Uint32Array(MOST_FACES)
+const faceRank = new Uint32Array(MOST_FACES)
 const camera = [0, 0, 0]
 
 // The sheet's camera in the space round the hole (hole radii): the point its pose takes to the camera-space origin
@@ -451,7 +487,7 @@ export function drawBody (ctx: CanvasRenderingContext2D, body: BodyGraphic, time
   if (!sheet || !(sheet.throat > 0) || !cameraOf(sheet)) return
   const mesh = meshOf(body)
   const fallen = Math.max(time - body.from, 0) * body.pace
-  const { rest, from, now, seen, seen2, radius, shift, pieces, order, depth, light } = mesh
+  const { rest, from, now, seen, seen2, radius, shift, pieces, faceOf, order, depth, light, place } = mesh
   const count = from.length
   const cx = camera[0]
   const cy = camera[1]
@@ -461,21 +497,24 @@ export function drawBody (ctx: CanvasRenderingContext2D, body: BodyGraphic, time
   const hx = -cx / cameraAway
   const hy = -cy / cameraAway
   const hz = -cz / cameraAway
+  forgetRays()
   for (let point = 0; point < count; point++) {
     const r = seenRadius(mesh, point, fallen)
     const share = r / from[point]
     radius[point] = r
+    // Frozen against the horizon: no piece of it is drawn (below)
+    if (r < FROZEN) continue
     const x = rest[3 * point] * share
     const y = rest[3 * point + 1] * share
     const z = rest[3 * point + 2] * share
     now[3 * point] = x
     now[3 * point + 1] = y
     now[3 * point + 2] = z
-    const away = Math.hypot(x, y, z)
+    const away = Math.sqrt(x * x + y * y + z * z)
     const tx = cx - x
     const ty = cy - y
     const tz = cz - z
-    const toCamera = Math.hypot(tx, ty, tz) || 1
+    const toCamera = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1
     const cosine = -(x * tx + y * ty + z * tz) / ((away || 1) * toCamera)
     const r0 = from[point]
     const speed = Math.sqrt(Math.max((1 / r - 1 / r0) / (1 - 1 / r0), 0))
@@ -491,7 +530,7 @@ export function drawBody (ctx: CanvasRenderingContext2D, body: BodyGraphic, time
     let wx = x - cx - along * hx
     let wy = y - cy - along * hy
     let wz = z - cz - along * hz
-    const side = Math.hypot(wx, wy, wz)
+    const side = Math.sqrt(wx * wx + wy * wy + wz * wz)
     if (side < 1e-9) continue
     wx /= side
     wy /= side
@@ -504,7 +543,7 @@ export function drawBody (ctx: CanvasRenderingContext2D, body: BodyGraphic, time
     for (let image = 0; image < 2; image++) {
       const into = image === 0 ? seen : seen2
       const sign = image === 0 ? 1 : -1
-      const b = rayTo(uc, u, image === 0 ? angle : 2 * Math.PI - angle)
+      const b = rayTo(uc, u, image === 0 ? angle : 2 * Math.PI - angle, image)
       if (b < 0) continue
       // The ray leaves the camera at the angle a still observer there sees: sin = b u sqrt(1 - u)
       const sine = Math.min(b * uc * Math.sqrt(1 - uc), 1)
@@ -543,7 +582,7 @@ export function drawBody (ctx: CanvasRenderingContext2D, body: BodyGraphic, time
       const b = pieces[3 * piece + 1]
       const c = pieces[3 * piece + 2]
       // Frozen against the horizon, its light all but gone, or not seen
-      if (radius[a] < 1 + 2 * NEAREST_SEEN || radius[b] < 1 + 2 * NEAREST_SEEN || radius[c] < 1 + 2 * NEAREST_SEEN) continue
+      if (radius[a] < FROZEN || radius[b] < FROZEN || radius[c] < FROZEN) continue
       if (where[3 * a + 2] < 0 || where[3 * b + 2] < 0 || where[3 * c + 2] < 0) continue
       const far = (where[3 * a + 2] + where[3 * b + 2] + where[3 * c + 2]) / 3
       const ux = now[3 * b] - now[3 * a]
@@ -555,7 +594,7 @@ export function drawBody (ctx: CanvasRenderingContext2D, body: BodyGraphic, time
       const nx = uy * vz - uz * vy
       const ny = uz * vx - ux * vz
       const nz = ux * vy - uy * vx
-      const size = Math.hypot(nx, ny, nz) || 1
+      const size = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1
       depth[piece] = far
       light[piece] = Math.max((nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) / size, 0)
       if (nearest < 0 || far < depth[nearest]) nearest = piece
@@ -571,19 +610,44 @@ export function drawBody (ctx: CanvasRenderingContext2D, body: BodyGraphic, time
     const facing = Math.sign(turnOf(nearest)) || 1
     let kept = 0
     for (let at = 0; at < shown; at++) if (turnOf(order[at]) * facing > 0) order[kept++] = order[at]
-    const drawn = order.subarray(0, kept).sort((i, j) => depth[j] - depth[i])
-    for (const piece of drawn) {
-      const a = pieces[3 * piece]
-      const b = pieces[3 * piece + 1]
-      const c = pieces[3 * piece + 2]
-      const colour = colourOf(body, light[piece], body.redshift > 0 ? (shift[a] + shift[b] + shift[c]) / 3 : 1)
+    // Face by face, the farthest first, and within a face colour by colour, PATH_PIECES of one colour a path: pieces that
+    // face the camera lie over one another only by half a stroke at a shared edge, where a face's colours are a level
+    // apart and the nearer face lies over the farther
+    faceDepth.fill(0)
+    faceCount.fill(0)
+    for (let at = 0; at < kept; at++) {
+      faceDepth[faceOf[order[at]]] += depth[order[at]]
+      faceCount[faceOf[order[at]]]++
+    }
+    for (let face = 0; face < MOST_FACES; face++) faceDepth[face] /= faceCount[face] || 1
+    for (let face = 0; face < MOST_FACES; face++) {
+      faceRank[face] = 0
+      for (let other = 0; other < MOST_FACES; other++) {
+        if (faceDepth[other] > faceDepth[face] || (faceDepth[other] === faceDepth[face] && other < face)) faceRank[face]++
+      }
+    }
+    for (let at = 0; at < kept; at++) {
+      const piece = order[at]
+      const reddened = body.redshift > 0 ? (shift[pieces[3 * piece]] + shift[pieces[3 * piece + 1]] + shift[pieces[3 * piece + 2]]) / 3 : 1
+      place[piece] = faceRank[faceOf[piece]] * COLOURS + colourKey(light[piece], reddened)
+    }
+    const drawn = order.subarray(0, kept).sort((i, j) => place[i] - place[j])
+    for (let at = 0; at < kept;) {
+      const colour = colourOf(body, place[drawn[at]] % COLOURS)
       target.fillStyle = colour
       target.strokeStyle = colour
       target.beginPath()
-      target.moveTo(where[3 * a], where[3 * a + 1])
-      target.lineTo(where[3 * b], where[3 * b + 1])
-      target.lineTo(where[3 * c], where[3 * c + 1])
-      target.closePath()
+      const end = Math.min(at + PATH_PIECES, kept)
+      do {
+        const a = pieces[3 * drawn[at]]
+        const b = pieces[3 * drawn[at] + 1]
+        const c = pieces[3 * drawn[at] + 2]
+        target.moveTo(where[3 * a], where[3 * a + 1])
+        target.lineTo(where[3 * b], where[3 * b + 1])
+        target.lineTo(where[3 * c], where[3 * c + 1])
+        target.closePath()
+        at++
+      } while (at < end && colourOf(body, place[drawn[at]] % COLOURS) === colour)
       target.fill()
       target.stroke()
     }

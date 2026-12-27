@@ -150,7 +150,8 @@ panel): what a viewer of any video player reaches for is there and works as it d
   run. A film's player is checked with two live players, one with `keep: false`, compared pixel for pixel
   after the same seeks (an overlay's picture differs on its first frames: Chrome's, not the scene's).
 - **Copies are kept every `KEEP_SECONDS`**, thinned past `KEEP_BYTES`, and taken further from the newest in
-  what a tick leaves (`FILL_PAUSED_MS`, `FILL_PLAYING_MS`).
+  what a tick leaves of the main thread (`FILL_PAUSED_MS`, `FILL_PLAYING_MS`) and of the card, whose fence
+  (`mark`) sizes each fill: a playing film's has until its next frame is due (`weighFill`).
 - **Only a frame the film alone put there is kept**: none while the viewer turns the camera or tilts a phone,
   and settings taken over drop every copy but the start, so the film is the same film with them from its first
   frame.
@@ -158,7 +159,7 @@ panel): what a viewer of any video player reaches for is there and works as it d
   open, and keeps the frames it steps unshown into a clip (`stepped` in `reel_render.ts`).
 - **A copy fits only its own renderer**: a lost context or a resize lets them go. A new kind of player gives
   its `keeper`.
-- **Measured** (`immersion`, 145 s at 1080p, RTX 3070): covered 2 s after opening, 19 of 21 MB each 8 s apart;
+- **Measured** (`immersion`, 145 s at 1080p, RTX 3070): 19 copies of 21 MB, 8 s apart;
   a seek 12 to 158 ms (median 36) against 1.85 s from the start; a copy 0.2 to 0.3 ms of the main thread.
 
 ## The viewer's camera

@@ -121,6 +121,21 @@ const TAIL_MARGIN = 2
 // film's frame
 const LOOP_NEXT_MS = 500
 
+// Asks the card to tell when it is done with all it was handed until now: true once it is, or once the context is gone. The
+// browser moves the answer on between two tasks, never within one
+function cardMark (gl: WebGL2RenderingContext) {
+  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  gl.flush()
+  let done = fence === null
+  return () => {
+    if (!done && (gl.isContextLost() || gl.getSyncParameter(fence as WebGLSync, gl.SYNC_STATUS) === gl.SIGNALED)) {
+      done = true
+      gl.deleteSync(fence)
+    }
+    return done
+  }
+}
+
 // A scene of the film's seed on a canvas of its own: the film's, or a looping film's second. Where the browser
 // gives no WebGL 2 context, why, in words for the viewer (webgl2Context)
 function makeFilmScene (plan: FilmPlan, input: SceneInput) {
@@ -146,6 +161,7 @@ function makeFilmScene (plan: FilmPlan, input: SceneInput) {
     // nothing drawn on it shows, and a film scene is never restored, so the film stops with words that say so
     lost: () => gl.isContextLost(),
     errors: () => glErrors(gl),
+    mark: () => cardMark(gl),
     dispose
   }
 }
@@ -221,7 +237,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   }
   const made = makeFilmScene(plan, input)
   if (typeof made === 'string') fail(`WebGL 2 is not available, so a film cannot be drawn. ${made}`)
-  let { glCanvas, scene, lost, errors } = made
+  let { glCanvas, scene, lost, errors, mark: markCard } = made
   let disposeScene = made.dispose
 
   // A looping film (plan.loop): its first frame is the step after a lead-in of `lead` frames stepped as the
@@ -516,6 +532,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     glCanvas = second.glCanvas
     scene = second.scene
     lost = second.lost
+    markCard = second.mark
     errors = second.errors
     disposeScene = second.dispose
     second = null
@@ -764,6 +781,9 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   // from the card; null while its pass is not built
   const brightest = () => disposed ? null : scene.brightest()
 
+  // Whether the card is done with all this player has handed it until now, asked again until it is (cardMark)
+  const mark = () => markCard()
+
   // The copy a looping film's new round started from, once, after the frame that began it
   const round = () => {
     const copy = roundStart
@@ -821,7 +841,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const field = () => fieldOf(scene.measure())
   const refused = () => [...errors(), ...(second?.errors() ?? [])]
 
-  return { canvas, drawFrame, dispose, field, refused, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setSubtitleFloor, prepares, setOverrides, retrack, filmValues, system, wraps, save, load, drop, round, fadeFrames, brightest }
+  return { canvas, drawFrame, dispose, field, refused, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setSubtitleFloor, prepares, setOverrides, retrack, filmValues, system, wraps, save, load, drop, round, mark, fadeFrames, brightest }
 }
 
 // A film player as one frame left it (createFilmPlayer's save): the scene it was of and that scene's copy, the

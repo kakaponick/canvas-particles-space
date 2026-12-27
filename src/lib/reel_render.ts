@@ -64,6 +64,8 @@ interface ClipPlayer {
   load: (copy: FilmCopy) => boolean
   drop: (copy: FilmCopy) => void
   round: () => FilmCopy | null
+  // Whether the card is done with all it was handed until now, asked until it is (cardMark)
+  mark: () => () => boolean
   // How many frames back from one of its own frames light as bright as a given light still shows in it, and
   // the brightest light its trails hold now (film_render.ts)
   fadeFrames: (index: number, brightest?: number) => number
@@ -82,7 +84,7 @@ export interface ReelCopy {
 // A scene only goes forward, so every frame before the one shown is stepped
 async function makePlayer (clip: ReelClip, pixel: number, images: Record<string, string> | undefined, measure: boolean, opened: Record<string, unknown>, awaited?: () => boolean): Promise<ClipPlayer> {
   const player = await createFilmPlayer(clip.plan, pixel, images, Infinity, measure, opened, awaited)
-  return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, field: player.field, refused: player.refused, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, prepares: player.prepares, setOverrides: player.setOverrides, filmValues: player.filmValues, system: player.system, crowded: player.crowded, wraps: player.wraps, save: player.save, load: player.load, drop: player.drop, round: player.round, fadeFrames: player.fadeFrames, brightest: player.brightest }
+  return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, field: player.field, refused: player.refused, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, prepares: player.prepares, setOverrides: player.setOverrides, filmValues: player.filmValues, system: player.system, crowded: player.crowded, wraps: player.wraps, save: player.save, load: player.load, drop: player.drop, round: player.round, mark: player.mark, fadeFrames: player.fadeFrames, brightest: player.brightest }
 }
 
 // The reel's player at `pixel` video pixels a film pixel. `first` is the first frame of the reel that will
@@ -334,6 +336,8 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
     return players[current]?.fadeFrames(clip.fromFrame + frame - clip.start, brightest) ?? 0
   }
   const brightest = () => players[current]?.brightest() ?? null
+  // The open clip's card asked as a film's is (cardMark); done where none is open
+  const mark = () => players[current]?.mark() ?? (() => true)
   // The copy a reel of one looping film began its new round from, once
   const round = (): ReelCopy | null => {
     const player = players[0]
@@ -347,7 +351,7 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
   const field = () => players[current]?.field() ?? null
   const refused = () => players.flatMap(player => player?.refused() ?? [])
 
-  return { canvas, drawFrame, dispose, notes, crowded, field, refused, setLook, looks, zooms, holds, setTilt, setSubtitleFloor, prepares, setOverrides, filmValues, system, wraps, save, load, drop, step, round, fadeFrames, brightest }
+  return { canvas, drawFrame, dispose, notes, crowded, field, refused, setLook, looks, zooms, holds, setTilt, setSubtitleFloor, prepares, setOverrides, filmValues, system, wraps, save, load, drop, step, round, mark, fadeFrames, brightest }
 }
 
 // Draws the whole reel into an mp4

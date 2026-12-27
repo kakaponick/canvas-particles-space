@@ -232,6 +232,8 @@ interface Keeper {
   bytes: (copy: unknown) => number
   step: (index: number) => boolean
   round: () => unknown
+  // Asks the card to tell when it is done with all it was handed until now: true once it is
+  mark: () => () => boolean
   // How many frames back from frame `index` light still shows in it, which a frame drawn again from that far
   // back holds whole: light as bright as `brightest`, or the most the trails can hold
   tail: (index: number, brightest?: number) => number
@@ -257,6 +259,7 @@ async function makePlayer (film: LoadedFilm, pixel: number, first: number, stepp
         return true
       },
       round: player.round,
+      mark: player.mark,
       tail: player.fadeFrames,
       brightest: player.brightest
     }
@@ -290,6 +293,7 @@ async function makePlayer (film: LoadedFilm, pixel: number, first: number, stepp
       bytes: copy => (copy as ReelCopy).copy.at.bytes,
       step: player.step,
       round: player.round,
+      mark: player.mark,
       tail: player.fadeFrames,
       brightest: player.brightest
     }
@@ -363,6 +367,10 @@ const KEEP_BYTES = 512 * 1024 * 1024
 // while it is paused and while it plays, beside its frame
 const FILL_PAUSED_MS = 12
 const FILL_PLAYING_MS = 3
+// Milliseconds a playing film's copies rest once a single step of them still held the card when the next frame was due,
+// twice as long each time again, and the longest rest
+const FILL_REST_MS = 250
+const FILL_REST_MOST_MS = 8000
 // Milliseconds a paused frame stands before the copy its turns are drawn from is taken: a drag along the
 // timeline passes frames quicker than that and takes none
 const TAIL_SETTLE_MS = 250
@@ -408,6 +416,17 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
   // The frame on screen put aside while the copies are taken further, and whether it is still that frame
   let aside: unknown = null
   let asideFresh = false
+  // The copies taken further share the card with the film, and a step is a millisecond or more of it that the main
+  // thread's clock does not see (docs/film_rules/player.md, "Every film seeks"). So the card is asked when it is done
+  // with a fill's steps (`filling`), no other starts before, and how soon it was sizes the next: `fillSteps` steps, no
+  // more than `fillMost` while the film plays, none before `fillFrom`, after a rest of `fillRest`
+  let filling: (() => boolean) | null = null
+  let fillSteps = 1
+  let fillMost = SEEK_MOST_STEPS
+  let fillFrom = 0
+  let fillRest = 0
+  let fillWaits = 0
+  let fillAfter = -1
   // Where the copies taken further stopped, between two kept, and a frame they cannot be taken past (a reel's
   // next clip) until a copy beyond it is kept
   let cursor: unknown = null
@@ -591,6 +610,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     blockedAt = -2
     aside = null
     asideFresh = false
+    filling = null
     tail = null
     tailFor = -2
     tailWay = null
@@ -707,7 +727,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     pure = true
     quiet = true
     let at = from
-    for (let steps = 0; at < last - 1 && steps < SEEK_MOST_STEPS && performance.now() - started < budget; steps++) {
+    for (let steps = 0; at < last - 1 && steps < fillSteps && performance.now() - started < budget; steps++) {
       if (!keeper.step(at + 1)) {
         blockedAt = at
         break
@@ -726,6 +746,44 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     }
     pure = wasPure
     takeBack(at)
+    filling = keeper.mark()
+  }
+  // A paused film's fill, once the card is done with the last: twice the steps where it was by the first ask, half
+  // where it still was not by the third
+  const fillPaused = () => {
+    if (filling && !filling()) {
+      fillWaits++
+      return
+    }
+    if (filling) fillSteps = fillWaits === 0 ? Math.min(fillSteps * 2, SEEK_MOST_STEPS) : fillWaits > 1 ? Math.max(Math.floor(fillSteps / 2), 1) : fillSteps
+    filling = null
+    fillWaits = 0
+    fill(FILL_PAUSED_MS)
+  }
+  // A playing film's, once a frame of it: right after it is drawn, or in the tick after where the frame took the budget
+  const fillPlaying = (budget: number) => {
+    if (budget <= 0 || filling || fillAfter === drawn || performance.now() < fillFrom) return
+    fillAfter = drawn
+    fillSteps = Math.min(fillSteps, fillMost)
+    fill(budget)
+  }
+  // As a playing film's next frame is due: a card done with the fill by now takes a step more in the next one, and one
+  // that is not yet takes fewer from here on, or rests
+  const weighFill = (now: number) => {
+    if (!filling) return
+    if (filling()) {
+      if (fillWaits === 0) {
+        fillSteps = Math.min(fillSteps + 1, fillMost)
+        fillRest = 0
+      }
+      fillWaits = 0
+      filling = null
+      return
+    }
+    if (fillWaits++ > 0) return
+    if (fillSteps > 1) fillMost = fillSteps = Math.max(Math.floor(fillSteps / 2), 1)
+    else fillRest = Math.min(Math.max(fillRest * 2, FILL_REST_MS), FILL_REST_MOST_MS)
+    fillFrom = now + fillRest
   }
 
   // The frame on screen put aside, unless it is there already; false where the player cannot copy it now
@@ -1141,7 +1199,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       // the timeline makes none), then the copies further
       if (lookMoved && shown >= 0) review()
       else if (keeper && shown >= 0 && !tailFits(shown) && now - shownAt > TAIL_SETTLE_MS) makeTail(shown)
-      else fill(FILL_PAUSED_MS)
+      else fillPaused()
       return
     }
     // A looping film goes on from its last frame into its first, which follows it, on the clock it plays by
@@ -1169,9 +1227,10 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     }
     const due = Math.min(last, ahead)
     if (due <= drawn) {
-      fill(FILL_PLAYING_MS)
+      fillPlaying(FILL_PLAYING_MS)
       return
     }
+    weighFill(now)
     const target = Math.min(due, drawn + maxLag())
     if (target < due) {
       // Behind by more than a tick can catch up: the film slows down here instead of jumping ahead, and the
@@ -1191,7 +1250,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       if (wrapping) startSound()
       send(false)
       // What the frame left of the tick's share takes the copies further
-      if (!disposed && wanted === null) fill(FILL_PLAYING_MS - (performance.now() - now))
+      if (!disposed && wanted === null) fillPlaying(FILL_PLAYING_MS - (performance.now() - now))
     })
   }
 
@@ -1213,6 +1272,10 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     canvas,
     play () {
       playing = true
+      fillSteps = 1
+      fillMost = SEEK_MOST_STEPS
+      fillFrom = 0
+      fillRest = 0
       // The frames that follow are stepped through the viewer's camera as it is
       lookMoved = false
       // From the end, Play starts the film again

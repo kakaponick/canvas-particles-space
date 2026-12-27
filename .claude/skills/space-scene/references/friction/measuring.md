@@ -2,6 +2,13 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### A film that stuttered in the film mode, timed by a player of the task's own (2026-12-27)
+- Missing: `bench.mjs play <film> [--from <s>]`, the film mode of a built page and, by window of the film, its pace, the
+  frames shown a second (the composite's draws), the gaps between ticks, the card's passes and the main thread's
+  functions. `passes` and `advance` time a scene: its shapes, its captions' readback and its seek copies are in neither.
+- Where: `scripts/bench.mjs`, `scripts/pass_timer.js` (it asks the clock of the first context that draws, the page's own,
+  so a film's passes read nothing until each context has its own).
+
 ### A pass read at four times its cost in a turn of its own (2026-12-26)
 - Missing: `takeTurn` with `alone` telling the card's clock and its other work (`nvidia-smi`: P3, 1125 of 2100 MHz) and
   refusing a run it makes worthless.

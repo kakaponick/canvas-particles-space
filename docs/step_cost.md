@@ -22,13 +22,14 @@ which the change that times that scene next replaces, a new scene a new row; old
 | Orbital Force 40 with no flight | 98.7 and 107.6; at 200 000 in flight, 398.9 and 404.8 | 11.12.2026, `c9b2bc77` |
 | Spin 0.9 | 106.2 | 12.12.2026, `4f8b1246` |
 | Spin 0.9 at 200 000 | 484.3 | 12.12.2026 |
+| Spin 0.9 at 24 000, stepped at 60 Hz frames; without the images' light time by Kerr (`kerrImageTime` and `kerrTilt` of `light_time.ts` cut from the text) | 1 898; 937; the defaults beside them 387 and 380 | 27.12.2026, `3dfc8953` |
 | Spin 0.9, `step_pair.mjs same` by the page's clock | 3.7 ms a step; the defaults 3.5 | 13.12.2026 |
 | Spin 0.9 with 128 orbiting stars at Trail 10: the step; the stars' lines (`orbits`, 2 targets), ns a stretch a target | 119.7; 10.05 to 10.46 | 13.12.2026, `91e49277` |
 | The same at Spin 0, where that program does not draw | the step 113.0; the lines 8.25 to 8.59 ns | 13.12.2026 |
 | Spin 0.9 with a flow of 6 000 drawn as strokes, edge on from 80 degrees: the step; the flows (2 targets) | 117.4 to 119.6; 1 125.9 to 1 130.0 | 13.12.2026, `46328aec` |
 | The same at Spin 0, the Kerr path off | the step 115.6 to 122.4; the flows 1 070.1 to 1 082.7 | 13.12.2026 |
 | Spin 0.9 at 200 000, stepped at 60 Hz frames (`--rate 60`), which hold all of a body's pieces | 900.3 and 909.9 | 13.12.2026 |
-| Spin 0.998 at 24 000, stepped at 60 Hz frames | 136.0 and 136.9 | 13.12.2026 |
+| Spin 0.98 at 24 000, stepped at 60 Hz frames; Frame Drag 5.2; Gravity 4 | 2 213; 3 044; 2 667 | 27.12.2026, `3dfc8953` |
 | Spin 0.998 at Far Clock 0, 24 000 | 469.6 | 12.12.2026 |
 | Particles on Sheet 0.5 round Spin 0.9 at Well Shape 1 | 68.1 to 69.9 | 10.12.2026 |
 | Companion Size 1 | 45 to 82 | 10.12.2026 |
@@ -56,6 +57,8 @@ to 36 ms at 200 000 particles, and reads a step's tens of microseconds within it
 a build of it, timed by `bench.mjs passes`.
 
 **What sets it.**
+- **Round a spin the images' light time is half the step**: each image of each particle sums Kerr's camera leg and its
+  tilt once a frame (`lightDelay`), 0.96 of 1.9 ms at Spin 0.9 (**Open**: neither was written with a bench).
 - **The record read and written, not the arithmetic.** The card's work is each particle's record (`FIELD_FLOATS`)
   read and written, so what a change adds to the record is what it costs the step; a law's arithmetic alone
   reads within the scatter (**The flight is a particle's own speed**, **A change of the flight pushes everything

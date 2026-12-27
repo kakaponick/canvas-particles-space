@@ -27,7 +27,8 @@ export default function gates ({ law }, m) {
     ['Expansion -1', { expansion: -1 }],
     ['Spin 0.9', { blackHoleSpin: 0.9 }],
     ['Particles on Sheet 0.5', { gridRide: 0.5 }],
-    ['a star system', { starSystem: LIST }]
+    ['a star system', { starSystem: LIST }],
+    ['a spinning pair and the sheet with no field', { fieldEnabled: false, companionSize: 1, blackHoleSpin: 0.9, gridRide: 0.5 }]
   ]
   // What each gate's text reads to run, by the numbers the step is handed (StepSettings, its numbers' slots)
   const READ = [
@@ -64,6 +65,12 @@ export default function gates ({ law }, m) {
         if (frame % 30 !== 29) continue
         const step = scene.frame.step
         t.is(`${what}, frame ${frame + 1}: the gates the step takes`, step.gates, stepGatesOf(input.settings))
+        // With no field the step moves nothing, whatever its numbers, and takes the defaults' variant
+        if (!input.settings.fieldEnabled) {
+          t.is(`${what}, frame ${frame + 1}: the gates of a scene with no field`, gates, 0)
+          t.is(`${what}, frame ${frame + 1}: the particles its step moves`, scene.frame.fieldCount, 0)
+          continue
+        }
         fillStepNumbers(numbers, step, 400, 0)
         for (const [gate, law, read] of READ) {
           if ((gates & gate) !== 0) continue

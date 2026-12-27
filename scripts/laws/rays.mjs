@@ -2021,6 +2021,23 @@ export default function rays ({ law, waiting }, m) {
     ['4, facing away', Math.PI - aimed(4)]
   ]
 
+  law('A film\'s falling body draws each point along the ray that, followed directly from the camera, comes to it: both its pictures, from far off to the horizon', t => {
+    for (const camera of [6, 29, 120]) {
+      const from = 1 / camera
+      // In turn, as a body's points come: each ray is looked for from where the last was found
+      for (const r of [1.0002, 1.01, 1.3, 1.4999, 1.5, 1.5001, 1.6, 2, 4]) {
+        for (const degrees of [0.5, 40, 90, 91, 150, 179]) {
+          for (const image of [0, 1]) {
+            const sweep = image === 0 ? degrees * DEGREE : 2 * Math.PI - degrees * DEGREE
+            const b = m.film_body.rayTo(from, 1 / r, sweep, image)
+            const what = `${image === 0 ? 'the near picture' : 'the far picture'} of a point ${r} r_s from the hole, ${degrees} degrees round it, from ${camera} r_s`
+            t.near(`1 / r the ray comes to: ${what}`, rayAt(from, Math.sqrt(1 / (b * b) - from * from + from ** 3), sweep), 1 / r, 1e-6)
+          }
+        }
+      }
+    }
+  })
+
   law('The Ray Traced lens sweeps a ray as far round the hole as the ray followed directly goes', t => {
     for (const [name, theta] of RAYS) {
       const direct = sweepFrom(CAMERA, theta)
