@@ -25,6 +25,7 @@ import {
   parseSettings, refuseCursor, unknownKey, type Clamped, type Patch
 } from './agent_values'
 import { note, type PlanNote } from './plan_notes'
+import { namesEvents, settleEvents, withoutHung, type FilmEvent } from './film_events'
 import { systemWords } from './system_words'
 import { HOLE_SPRING, gateKeysOf, inertThroughout, needsOf, type Inert } from './setting_gates'
 import { noteDescent } from './film_descent'
@@ -484,6 +485,8 @@ export interface FilmPlan {
   speech: FilmSpeech[]
   // The vertical platforms the film is made for, whose interface its words keep out of
   platforms: PlatformName[]
+  // What of the scene the film's keys hang on, or "events" lists, each with its second, in their order (film_events.ts)
+  events: FilmEvent[]
   // What happens when, in the order it happens: the film as the plan understood it
   timeline: string[]
   // What the plan changed in the film it was given, and what it found wrong with it, each with its code and key
@@ -543,7 +546,7 @@ function noteShapeFaces (plan: FilmPlan) {
   }
 }
 
-const FILM_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'warmup', 'settle', 'speed', 'fade', 'tracks', 'captions', 'graphics', 'shots',
+const FILM_KEYS = ['events', 'duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'warmup', 'settle', 'speed', 'fade', 'tracks', 'captions', 'graphics', 'shots',
   'calm', 'powers']
 // A film whose end runs into its start (readLoop)
 FILM_KEYS.push('loop')
@@ -1758,10 +1761,41 @@ function noteCalm (plan: FilmPlan, notes: PlanNote[]) {
   }
 }
 
-// Checks a film and turns it into the plan the renderer plays. Everything it cannot read is told in one
-// error, each thing with its reason, so a film is put right in one go
+const messageOf = (error: unknown) => error instanceof Error ? error.message : String(error)
+
+/**
+ * Checks a film and turns it into the plan the renderer plays. Everything it cannot read is told in one
+ * error, each thing with its reason, so a film is put right in one go. A second hung on an event of the scene is found
+ * first (settleEvents), so whoever reads the plan reads plain seconds.
+ */
 export function planFilm (source: unknown): FilmPlan {
   if (!isObject(source)) fail('A film is an object: { duration, fps, size, settings, tracks, captions }. See film.guide()')
+  if (!namesEvents(source)) return readPlan(source, [])
+  let settled: ReturnType<typeof settleEvents>
+  let unread = false
+  const read = (film: Patch) => {
+    unread = true
+    const plan = readPlan(film, [])
+    unread = false
+    return plan
+  }
+  try {
+    settled = settleEvents(source, read)
+  } catch (error) {
+    // What hangs on no event is read all the same, so its mistakes are told too: with the event's, or in the stead of
+    // those the run met of them
+    try {
+      readPlan(withoutHung(source), [])
+    } catch (other) {
+      fail(unread ? messageOf(other) : `${messageOf(error)}\n${messageOf(other)}`)
+    }
+    throw error
+  }
+  return readPlan(settled.film, settled.events)
+}
+
+// A film of plain seconds, `events` those it was written by
+function readPlan (source: Patch, events: FilmEvent[]): FilmPlan {
   const problems: string[] = []
   const attempt: Attempt = (work, fallback) => {
     try {
@@ -1983,6 +2017,7 @@ export function planFilm (source: unknown): FilmPlan {
     powers: powersParts?.plan ?? null,
     speech,
     platforms,
+    events,
     timeline: [],
     notes,
     clamped,
@@ -2160,6 +2195,7 @@ function describeTimeline (plan: FilmPlan, more: { at: number, text: string }[])
     const end = plan.frames / plan.fps
     entries.push({ at: end - plan.loop, text: `${span(end - plan.loop, end)}  loops: the last ${seconds(plan.loop)} s dissolve into the scene the first frame continues, so the last frame runs into the first` })
   }
+  for (const event of plan.events) entries.push({ at: event.at, text: `${span(event.at, event.at)}  event ${event.event}: ${event.told}` })
   for (const shot of plan.shots) entries.push({ at: shot.from, text: `${span(shot.from, shot.to)}  shot "${shot.name}"` })
   const few = (values: number[], unit: string) => {
     if (values.length <= LONG_TRACK) return values.slice(0, 6).map(value => seconds(value) + unit).join(' > ') + (values.length > 6 ? ' > ...' : '')
@@ -2390,6 +2426,22 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
   "fade": [[0, 1], [1.5, 0], [10.5, 0], [12, 1]],
                              how dark the picture is, 0 to 1, as keyframes or one number: a fade in from
                              black and out to it. Captions stay above it, so words can stand on black
+  "events": [{ "event": "closest", "of": ["Comet", "Sun"] }],
+                             what happens in the scene, for check to tell the second it comes at. Any second may hang
+                             on an event instead of being a number, { "event": "merger", "after": 0.5 }: a key's,
+                             the "from" or "to" of a caption, a shape, a shot or a line of speech. The plan finds
+                             it by running the scene's motion, so a film whose bodies change keeps its timing.
+                             "after", seconds, may be below 0 or left out. An event is one the film's own frames
+                             see, its first. "merger": the two holes become one. "torn": a hole's tides
+                             take an orbiting star's gas, all or part. "taken": a hole or a body it touches takes
+                             a body of starSystem; "of" its name, or any. "closest": two bodies pass, their
+                             distance at its least; "of" the two, or left out where there are but two. "eclipse",
+                             "eclipseEnd": one body of starSystem comes before another as the camera sees them, and
+                             has passed; "of" the one in front and the one behind, or any. "of" takes the names of
+                             starSystem's list, "black hole", "second black hole" and "star", an orbiting star, its
+                             number after a space for one but the first. An event that never comes refuses the film, told how near it came.
+                             So does a key that moves its own event: a value moves all the way from the key
+                             before, so one the bodies go by gets a "hold" key at the event
   "shots": [{ "name": "approach", "from": 0, "to": 6 }],
                              names for stretches of the film. They change no frame; a preview with no
                              seconds asked for shows one frame from the middle of each: a storyboard

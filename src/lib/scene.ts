@@ -5,7 +5,7 @@
 // in SceneInput, so the scene reads no store and no window, and with the same seed and the same inputs it
 // draws the same frames.
 import {
-  createParticleField, copyStepSettings, createPaletteSampler, createStepSettings, setParticleCount, type SpawnSettings, countField,
+  createParticleField, copyStepSettings, createPaletteSampler, createStepSettings, setParticleCount, type SpawnSettings, type StepSettings, countField,
   fieldAsked, syncSpawn, layHolePulls, layHoleSwirl, type HolePulls, type HoleSwirls, layFieldOrbit
 } from './particle_simulation'
 import { layNewbornPast } from './orbit_age'
@@ -53,13 +53,15 @@ import { createFieldRingSettings, layFieldRing } from './field_ring'
 import { createLatticeSettings, layLattice } from './space_lattice'
 import { FLOW_KEYS, createFlowSettings, resetFlow, layFlows } from './flows'
 import { lightAtDepth, restingFlight, stepFlight } from './base_speed'
-import { clearOrbiters, copyOrbitTuning, createOrbitTuning, createOrbiters, createStarBodies, stepTheStars } from './orbiters'
+import {
+  clearOrbiters, copyOrbitTuning, createOrbitTuning, createOrbiters, createStarBodies, stepTheStars, type OrbitTuning, type Orbiters, type StarBody
+} from './orbiters'
 import { STAR_TABLE } from './tidal_debris'
-import { carryNone, createPair, tiltPlane, KICK_NONE, layPairTime, stepTwoHoles, type TwoHoles, layKick, seeSpins, stepHoleMotion } from './companion'
+import { carryNone, createPair, tiltPlane, KICK_NONE, layPairTime, stepTwoHoles, type Pair, type TwoHoles, layKick, seeSpins, stepHoleMotion } from './companion'
 import { PAIR_CLOCK } from './pair_clock'
 import { BENT, createBeside, layPairBends, pairStood, secondCarriedTo } from './pair_sight'
-import { clearStarSystem, createStarDraw, createStarSystem, createSystemHoles, moveStarSystem, type StarSystem } from './system_motion'
-import { createSystemFrame, layStarSystem } from './system_light'
+import { clearStarSystem, createStarDraw, createStarSystem, createSystemHoles, moveStarSystem, type StarSystem, type SystemHoles } from './system_motion'
+import { createSystemFrame, layStarSystem, type SystemFrame } from './system_light'
 import { FAR_CAMERA, createRingRatio, einsteinRadius, layLensFronts, layLensSeen, layHorizonGrids, layLensTrace, layStretch } from './lens_trace'
 import { DEGREE, LAST_ORBIT, createWorld, stepFrameClock, type FrameClock, layHorizon } from './units'
 import { layDustEcho } from './blast_echo'
@@ -70,7 +72,7 @@ import { createSunFrame, laySun } from './sun'
 import { carryCamera, createEarthFrame, layEarth, standEarth } from './earth'
 import type { EarthPainter } from './earth_painter'
 import { discHeatPeak } from './disc_heat'
-import { createShadowShape, updateShadowShape } from './kerr_shadow'
+import { createShadowShape, updateShadowShape, type ShadowShape } from './kerr_shadow'
 import { createStreams, seedStreams } from './random'
 import { createSceneColor, readSceneColor } from './scene_color'
 import { WEB_STARS } from './cosmic_clock'
@@ -1286,15 +1288,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const pointerSeen = { x: 0, y: 0, depth: 1 }
   const holeDrawn: HoleOnScreen = { x: 0, y: 0, radius: 0 }
 
-  function placeHole (from: SceneInput) {
-    locateHole(own, from.settings, scene.width, scene.height)
-    hole.x = own.anchorX
-    hole.y = own.anchorY
-    hole.vx = 0
-    hole.vy = 0
-    pointer.x = own.anchorX
-    pointer.y = own.anchorY
-  }
+  const placeHole = (from: SceneInput) => restHole(parts, scene.width, scene.height, from)
 
   function useTitle (sprite: TitleSprite) {
     handed.titleSprite = sprite
@@ -1333,49 +1327,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     keepShape(shapes, written, table, kept)
   }
 
-  // The field goes, to be made anew by the next frame, or by settle
-  function renewField () {
-    field.count = 0
-    settings.gasMatter = 0
-    // The frame holds no field either, so a past under way goes with it (settle)
-    frame.fieldCount = 0
-    frame.fieldBorn = 0
-    frame.fieldTick = 0
-  }
+  const renewField = () => forgetField(parts)
 
   function restart (from: SceneInput) {
-    own.flashPlaceX = NaN
-    photonTrace.x = NaN
-    photonTrace.lastX = NaN
-    fieldTrace.x = NaN
-    fieldTrace.lastX = NaN
-    own.shakeLead = 0
-    own.undertoneLead = 0
-    view.spin = 0
-    own.metresWas = NaN
-    renewField()
-    frame.ringClear = true
-    clearOrbiters(orbiters)
-    clearStarSystem(system)
-    clearRingEnergy(ringEnergy)
-    // The Earth's camera starts its flight over
-    frame.earth.aimed.fill(NaN)
-    // A pair starts again from its Distance and its Orbit Phase: the gap its waves closed and the angle it
-    // turned are its own state
-    pair.asked = -1
-    pair.mergedAt = -1
-    pair.since = -1
-    // and the holes' jump there is a cut, no motion: their speeds start from the step after it (E53: read as motion,
-    // the first frame moved them at -0.87 of the speed the next gave, and the field's clock had no root by a horizon)
-    holeMotion.stepped = false
-    carryNone(pair.carried)
-    for (let slot = 0; slot < frame.flows.length; slot++) resetFlow(frame.flows[slot])
-    // The field is made anew at the flight its settings give, which its first step flies on at
-    own.speed = restingFlight(blast, from.settings, scene.width, scene.height)
-    syncSpawn(parts.spawn, from.settings, parts.own.speed)
-    setParticleCount(field, from.settings.fieldEnabled ? from.settings.numParticles : 0, spawn)
-    placeHole(from)
-    readBackground(parts, from.settings)
+    startParts(parts, scene.width, scene.height, from)
     renderer?.clearScene()
   }
 
@@ -1723,10 +1678,142 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   return scene
 }
 
+// Puts the black hole at its resting place, at rest
+function restHole ({ own, hole, pointer }: SceneParts, width: number, height: number, from: SceneInput) {
+  locateHole(own, from.settings, width, height)
+  hole.x = own.anchorX
+  hole.y = own.anchorY
+  hole.vx = 0
+  hole.vy = 0
+  pointer.x = own.anchorX
+  pointer.y = own.anchorY
+}
+
+// The field goes, to be made anew by the next frame, or by settle
+function forgetField ({ field, settings, frame }: SceneParts) {
+  field.count = 0
+  settings.gasMatter = 0
+  // The frame holds no field either, so a past under way goes with it (settle)
+  frame.fieldCount = 0
+  frame.fieldBorn = 0
+  frame.fieldTick = 0
+}
+
+// Starts the scene again: the bodies, the clocks and the camera from their own beginnings, the field to be made anew
+function startParts (p: SceneParts, width: number, height: number, from: SceneInput) {
+  const {
+    own, photonTrace, fieldTrace, view, frame, orbiters, system, ringEnergy, pair, holeMotion, blast, spawn, field
+  } = p
+  own.flashPlaceX = NaN
+  photonTrace.x = NaN
+  photonTrace.lastX = NaN
+  fieldTrace.x = NaN
+  fieldTrace.lastX = NaN
+  own.shakeLead = 0
+  own.undertoneLead = 0
+  view.spin = 0
+  own.metresWas = NaN
+  forgetField(p)
+  frame.ringClear = true
+  clearOrbiters(orbiters)
+  clearStarSystem(system)
+  clearRingEnergy(ringEnergy)
+  // The Earth's camera starts its flight over
+  frame.earth.aimed.fill(NaN)
+  // A pair starts again from its Distance and its Orbit Phase: the gap its waves closed and the angle it
+  // turned are its own state
+  pair.asked = -1
+  pair.mergedAt = -1
+  pair.since = -1
+  // and the holes' jump there is a cut, no motion: their speeds start from the step after it (E53: read as motion,
+  // the first frame moved them at -0.87 of the speed the next gave, and the field's clock had no root by a horizon)
+  holeMotion.stepped = false
+  carryNone(pair.carried)
+  for (let slot = 0; slot < frame.flows.length; slot++) resetFlow(frame.flows[slot])
+  // The field is made anew at the flight its settings give, which its first step flies on at
+  own.speed = restingFlight(blast, from.settings, width, height)
+  syncSpawn(spawn, from.settings, own.speed)
+  setParticleCount(field, from.settings.fieldEnabled ? from.settings.numParticles : 0, spawn)
+  restHole(p, width, height, from)
+  readBackground(p, from.settings)
+}
+
+// What a motion alone is asked for beside the holes and a star system: the orbiting stars, which cost the most of it, and
+// where the camera sees the system's bodies
+export interface MotionAsked { stars: boolean, seen: boolean }
+
+/**
+ * What the main thread moves, with nothing drawn and no card asked: the pair, the orbiting stars and a star system's
+ * bodies, stepped as a film steps its scene (createFilmSteps), and what is told of them, read between the steps.
+ */
+export interface SceneMotion extends Pick<Scene, 'reseed' | 'time' | 'restart' | 'advance'> {
+  readonly pair: Pair
+  // Where the two holes stand from their centre, in radii of the main hole before it grew
+  readonly holes: Readonly<TwoHoles>
+  readonly orbiters: Orbiters
+  readonly orbitTuning: Readonly<OrbitTuning>
+  readonly starBodies: readonly StarBody[]
+  readonly system: StarSystem
+  // What stands at the system's centre, and its bodies as the camera sees them (layStarSystem)
+  readonly systemHoles: Readonly<SystemHoles>
+  readonly bodies: Readonly<SystemFrame>
+  readonly step: Readonly<StepSettings>
+  // The outlines of the two shadows, and how their spins' axes lie on the picture
+  readonly outlines: { main: ShadowShape, second: ShadowShape, turns: { spinAxis: number, companionSpinAxis: number } }
+}
+
+/**
+ * The scene's motion alone, on a view of `width` by `height` CSS pixels. It takes the very stages of advance that move
+ * the bodies and the camera, in their order, and leaves out the rest, which no later step of those reads
+ * (scripts/laws/film_events.mjs holds it to a whole scene). It carries no field: a film hands it settings with the field off.
+ */
+export function createSceneMotion (seed: number, input: SceneInput, width: number, height: number, asked: MotionAsked): SceneMotion {
+  const parts = createSceneParts(seed, input)
+  const { own, streams, frame, pair, hole, orbiters, orbitTuning, starBodies, system, systemHoles, settings, shadowShape, companionShape, pose } = parts
+  const view = { width, height, pixelRatio: 1 }
+
+  function advance (dt: number, from: SceneInput, present = true, filmSeconds = dt) {
+    const clocks = layClocks(parts, view, dt, from, present)
+    const twoHoles = stepTheHoles(parts, clocks)
+    const ringings = ringTheHoles(parts, clocks, twoHoles)
+    const flown = flyAndPlace(parts, clocks, twoHoles, ringings)
+    const camera = poseCamera(parts, clocks, twoHoles, flown, filmSeconds)
+    const pulls = layPulls(parts, clocks, flown, camera)
+    const swirls = laySwirl(parts, clocks, flown, camera, pulls)
+    const moved = moveSystem(parts, clocks, twoHoles, ringings, flown, pulls)
+    const sights = seeHoles(parts, clocks, twoHoles, ringings, moved, camera, pulls)
+    // (what each hole hides and how its rays go, which the bodies' light asks)
+    if (asked.seen) layFronts(parts, clocks, twoHoles, ringings, moved, camera, sights)
+    stepStars(parts, clocks, twoHoles, moved, pulls, swirls, sights, asked.stars)
+    if (asked.seen) layStarSystem(frame.system, system, systemHoles, clocks.state, settings, hole, moved, pose, null)
+  }
+
+  return {
+    get time () { return own.time },
+    set time (time: number) { own.time = time },
+    reseed: (next) => {
+      seedStreams(streams, next)
+      frame.fieldSeed = next
+    },
+    restart: (from) => startParts(parts, width, height, from),
+    advance,
+    pair,
+    holes: parts.made.twoHoles,
+    orbiters,
+    orbitTuning,
+    starBodies,
+    system,
+    systemHoles,
+    bodies: frame.system,
+    step: settings,
+    outlines: { main: shadowShape, second: companionShape, turns: parts.made.axes }
+  }
+}
+
 // The clocks and the world's light: the frame's time and size, the hole's resting place, how far a blast's fronts
 // run
 function layClocks (
-  p: SceneParts, scene: Scene, dt: number, from: SceneInput, present: boolean
+  p: SceneParts, scene: Pick<Scene, 'width' | 'height' | 'pixelRatio'>, dt: number, from: SceneInput, present: boolean
 ): Made<Clocks, 'clocks'> {
   const { own, world } = p
   const pixelRatio = scene.pixelRatio
@@ -2039,7 +2126,7 @@ function layStarsBeside (out: Float32Array, main: HoleCarried, second: HoleCarri
 // The orbiting stars and a torn star's debris
 function stepStars (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'moved'>,
-  pulls: Made<Pulls, 'pulls'>, swirls: Made<Swirls, 'swirls'>, sights: Made<Sights, 'sights'>
+  pulls: Made<Pulls, 'pulls'>, swirls: Made<Swirls, 'swirls'>, sights: Made<Sights, 'sights'>, stars = true
 ): void {
   const {
     own, ringEnergy, orbiters, orbitTuning, starIndexTable, starBodies, system, starDraw, pair, spawn, settings, world, view, equator,
@@ -2079,11 +2166,13 @@ function stepStars (
     starDraw.grown = pair.growth
     starDraw.pace = state.orbitSpeed !== 0 ? state.systemSpeed / state.orbitSpeed : 0
     starDraw.shown = state.systemSpeed
-    stepTheStars(
-      frame, own, orbiters, orbitTuning, starIndexTable, starBodies, pair, settings, state, world, spawn.palette, equator, seenTurn, dt, speed,
-      mainSceneX, mainSceneY, mainSceneZ, companionSceneX, companionSceneY, companionSceneZ, shadowRadius, mainTaken, secondTaken, holeGrowth,
-      massShare, lighter, starPush, holeX, holeY, system.count > 0 ? starDraw : null
-    )
+    if (stars) {
+      stepTheStars(
+        frame, own, orbiters, orbitTuning, starIndexTable, starBodies, pair, settings, state, world, spawn.palette, equator, seenTurn, dt, speed,
+        mainSceneX, mainSceneY, mainSceneZ, companionSceneX, companionSceneY, companionSceneZ, shadowRadius, mainTaken, secondTaken, holeGrowth,
+        massShare, lighter, starPush, holeX, holeY, system.count > 0 ? starDraw : null
+      )
+    }
     layStarsBeside(frame.orbitBeside, sights.mainCarried, sights.secondCarried, horizon * massShare, companionRadius)
     if (ringFed) stepRingEnergy(ringEnergy, dt, state.ringAfterglow, reducedMotion ? 0 : state.ringFlowSpeed)
   }

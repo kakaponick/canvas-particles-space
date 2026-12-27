@@ -5,6 +5,7 @@
 // say is something that JSON can hold. The words of the language are SCRIPT_WORDS, told in SCRIPT_GUIDE.
 import { COLORS, FILMED_KEYS, SETTING_KEYS, SHAPES, SLIDERS, SYSTEMS, TEXTS, asChoice, asShape, asSystem, asText, clamp, fail, refuseCursor, unknownKey, type Patch } from './agent_values'
 import { EASES, MAX_DURATION, MAX_SPEED, MIN_DURATION, MIN_FPS, TRACK_SWITCHES, frameTrack, planFilm, startingSetting, trackValue } from './film'
+import { FILM_EVENTS, findEvents, readEvent, type FilmEvent } from './film_events'
 import { PULSAR_KEYS, readPulsar, type PulsarObserver } from './film_pulsar'
 import { createRandom, nextRandom } from './random'
 import { note, type PlanNote } from './plan_notes'
@@ -23,6 +24,9 @@ const VALUE_RATE = 30
 // Calls a script may make before it is taken for one that never ends: an hour's film that sets a value
 // every second in a few places stays well inside it
 const MAX_CALLS = 1_000_000
+// How many seconds past the one it asks at a script's event is looked for: the time a script may take holds it, an event
+// that never comes costing a run this long
+const EVENT_AHEAD = 600
 const HEAD_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'warmup',
   'settle', 'calm']
 // A film whose end runs into its start, as the JSON's "loop"
@@ -271,6 +275,8 @@ function playScript (source: unknown, input: unknown) {
   const shots: Patch[] = []
   const speech: Patch[] = []
   const marks: Record<string, number> = {}
+  // The events the script asked the seconds of, which its film is held to
+  const events: Patch[] = []
   const notes: PlanNote[] = []
   // Captions waiting for the shot they are in to end; the first list waits for the film's end
   const open: Patch[][] = [[]]
@@ -361,9 +367,16 @@ function playScript (source: unknown, input: unknown) {
       marks[name.trim()] = from
     },
 
-    wait (seconds: unknown) {
+    wait (seconds: unknown, after?: unknown) {
       begin()
-      move(span('wait()', seconds))
+      if (typeof seconds === 'number' || seconds === undefined) {
+        move(span('wait()', seconds))
+        return
+      }
+      // On to an event of the scene
+      const { event, at } = eventAt('wait()', seconds, after)
+      if (at < time) fail(`wait(): ${event} comes at ${at} s, and the film has played to ${time} s already; ask for it before that, or play beside it with at()`)
+      move(at - time)
     },
 
     now: () => time,
@@ -389,14 +402,18 @@ function playScript (source: unknown, input: unknown) {
       return length
     },
 
-    at (when: unknown, play: unknown) {
+    // A second, a second the script marked, or one that hangs on an event of the scene: what is played there, or with
+    // nothing to play the second itself
+    at (when: unknown, after?: unknown, play?: unknown) {
       begin()
-      const run = block('at()', play)
-      if (typeof when === 'string') {
-        if (!(when in marks)) fail(`at(): no second is marked "${when}" yet. Marked: ${Object.keys(marks).join(', ') || 'none'}`)
-        return branch(marks[when], run)
+      if (typeof after === 'function') [after, play] = [undefined, after]
+      const marked = typeof when === 'string' && after === undefined && when in marks
+      if (typeof when === 'string' && !marked && !(when in FILM_EVENTS)) {
+        fail(`at(): no second is marked "${when}" yet, and no event is named so. Marked: ${Object.keys(marks).join(', ') || 'none'}; the events: ${Object.keys(FILM_EVENTS).join(', ')}`)
       }
-      return branch(span('at()', when), run)
+      if (typeof when === 'number' && after !== undefined) fail('at() takes a second and what is played there; the seconds after are an event\'s: at("merger", 0.5, () => { ... })')
+      const second = marked ? marks[when] : typeof when === 'number' ? span('at()', when) : eventAt('at()', when, after).at
+      return play === undefined ? second : branch(second, block('at()', play))
     },
 
     meanwhile (play: unknown) {
@@ -666,6 +683,39 @@ function playScript (source: unknown, input: unknown) {
     input: input ?? {}
   }
 
+  // The film the script has written so far, all that moves in it, to the second `until`
+  function filmSoFar (until: number): Patch {
+    let last = until
+    const list = [...ops].map(([key, own]) => [key, own.map(op => {
+      // A clock that runs to the film's end runs on here
+      const seconds = op.untilEnd === undefined ? op.seconds : tidy(Math.min(until - op.at, filmKindOf(key).max / op.untilEnd))
+      last = Math.max(last, op.at + seconds)
+      return op.untilEnd === undefined ? op : { ...op, seconds, value: fine(seconds * op.untilEnd) }
+    })] as const)
+    const bare: Patch = { ...head, subtitles: undefined, platforms: undefined, duration: clamp(tidy(last), MIN_DURATION, MAX_DURATION) }
+    return { ...bare, ...writeValues(list, bare, planFilm(bare).settings, []) }
+  }
+
+  // The second an event of the scene comes at in the film written so far, `after` it
+  function eventAt (what: string, source: unknown, after: unknown) {
+    const asked = readEvent(what, source)
+    if (after !== undefined && (typeof after !== 'number' || !Number.isFinite(after))) fail(`${what} takes the seconds after ${asked.event}, below 0 for before it`)
+    const until = typeof head.duration === 'number' ? head.duration : Math.min(time + EVENT_AHEAD, MAX_DURATION)
+    let found: FilmEvent
+    try {
+      [found] = findEvents(filmSoFar(until), [asked], film => planFilm(film))
+    } catch (error) {
+      return fail(`${what}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    const told: Patch = { event: found.event, ...(found.of.length > 0 ? { of: found.of } : {}), at: found.at }
+    const before = events.find(each => each.event === told.event && JSON.stringify(each.of) === JSON.stringify(told.of))
+    if (!before) events.push(told)
+    else if (before.at !== told.at) fail(`${what}: ${asked.event} came at ${String(before.at)} s when it was asked for before, and what was written since moves it to ${found.at} s; write that first`)
+    const at = tidy(found.at + (after ?? 0))
+    if (at < 0) fail(`${what}: ${asked.event} comes at ${found.at} s, and ${-Number(after)} s before it the film has not begun`)
+    return { event: asked.event, at }
+  }
+
   // The film the script has written so far, its star's and its camera's values alone
   function pulsarFilm () {
     let last = 0
@@ -768,7 +818,7 @@ function playScript (source: unknown, input: unknown) {
     }))
   }
 
-  return { head, duration, ops, captions, graphics, shots, speech, marks, notes }
+  return { head, duration, ops, captions, graphics, shots, speech, events, marks, notes }
 }
 
 // What a script's keys lie within while it plays, before its film has an end: the longest a film can be
@@ -845,7 +895,7 @@ function writeValues (ops: Iterable<readonly [string, Op[]]>, head: Patch, start
  * `input` is what the script reads as `input`: one script, several films.
  */
 export function writeFilm (source: unknown, input: unknown = {}): { film: Patch, marks: Record<string, number>, notes: PlanNote[] } {
-  const { head, duration, ops, captions, graphics, shots, speech, marks, notes } = playScript(source, input)
+  const { head, duration, ops, captions, graphics, shots, speech, events, marks, notes } = playScript(source, input)
   // What every value is before the script touches it: the film's head, as the plan reads it
   const start = planFilm({ ...head, duration })
   const film: Patch = { ...head, duration, ...writeValues(ops, head, start.settings, notes) }
@@ -853,6 +903,7 @@ export function writeFilm (source: unknown, input: unknown = {}): { film: Patch,
   if (graphics.length > 0) film.graphics = graphics
   if (shots.length > 0) film.shots = shots
   if (speech.length > 0) film.speech = speech
+  if (events.length > 0) film.events = events
   return { film, marks, notes }
 }
 
@@ -874,6 +925,8 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
     to({ cameraZoom: 3 }, 5)               values move from where they are over 5 s, and time moves on 5 s
   })
   wait(2)                    the scene runs for 2 s
+  wait('torn')               it runs on to an event of the scene ("events" above), here a star's tear;
+                             wait('merger', 0.5) to half a second after it
   set({ gridSky: 0.5, ringEnabled: false })   values change at once; at second 0 they are the film's settings
   set({ starSystem: [sun, ...worlds] })       a star system is a list of bodies, each an object, so a loop can make them;
                              a later set() switches to another list
@@ -950,6 +1003,12 @@ seconds) count from its own start, not from the film's.
   mark('merger'); at('merger', () => { ... }); at(12.5, () => { ... })
                              a second remembered by name, and a function played from a second already past
                              or still to come. now() is the current second; a shot's name marks its start
+  at('merger', 0.5, () => { ... })
+                             what is played half a second after an event of the scene; at('merger') alone is its
+                             second, a number. An event with "of" is written { event: 'closest', of: ['Comet', 'Sun'] },
+                             in wait() too. A mark of an event's name comes first where no seconds are given. An
+                             event is found in the film written so far, so write what moves the bodies, the
+                             camera and the pace before it: a film that ends up with it elsewhere is refused
   random() | random(max) | random(min, max) | pick(list)   chance from the film's seed
   input                      what the caller gave beside the script: one script, several films
   spring(u, damping)         the spring's curve itself, for a function of your own

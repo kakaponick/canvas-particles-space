@@ -5,6 +5,7 @@
 import { fail, type Patch } from './agent_values'
 import { MAX_SIDE, MIN_SIDE, filmPictures, planFilm, type FilmPlan } from './film'
 import { writeFilm } from './film_script'
+import { plainFilm } from './film_events'
 import { isReel, planReel } from './reel'
 import { PROGRAMS_POLL_MS, createFilmPlayer, renderFilm, type FilmCopy, type FilmQuality } from './film_render'
 import { beginFilmWait } from './film_wait'
@@ -137,10 +138,12 @@ async function resolvePictures (sources: string[], files: GivenFiles, missing: s
 export async function loadFilm (name: string, text: string, files: GivenFiles, audio: string | null = null): Promise<LoadedFilm> {
   const read = readText(name, text)
   const missing: string[] = []
-  const source = read.kind === 'reel' ? await resolveClips(read.source, files, missing) : read.source
+  const written = read.kind === 'reel' ? await resolveClips(read.source, files, missing) : read.source
   if (missing.length > 0) throw new MissingFiles([...new Set(missing)])
 
-  const plan = read.kind === 'film' ? planFilm(source) : planReel(source)
+  const plan = read.kind === 'film' ? planFilm(written) : planReel(written)
+  // The mode's timeline moves keys by their seconds, so a key hung on an event stands there at the second it was found at
+  const source = 'events' in plan && plan.events.length > 0 ? plainFilm(written, plan.events) : written
   const sources = 'clips' in plan ? plan.clips.flatMap(clip => filmPictures(clip.plan)) : filmPictures(plan)
   const images = await resolvePictures(sources, files, missing)
   if (missing.length > 0) throw new MissingFiles([...new Set(missing)])

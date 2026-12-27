@@ -49,6 +49,8 @@ export function checkFilm (source: unknown, input?: unknown) {
     shots: plan.shots.map(shot => shot.name),
     tracks: plan.tracks.map(track => track.key),
     captions: plan.captions.length,
+    // What of the scene its keys hang on, each with its second
+    events: plan.events,
     timeline: plan.timeline,
     // A film server hands these to the page by their paths; "powers" and shapes' pictures included
     pictures: filmPictures(plan),

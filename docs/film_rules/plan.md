@@ -68,6 +68,30 @@ audit holds the first page to 4 KB and the topics to the whole.
   keeps to its track; a script's `blast()` and `ringdown()` take a `pace` of their own. What answers how fast a key
   moves counts the film's seconds (player.md, "A step holds two times").
 
+## A key hung on an event
+
+A second of a film is a number or `{ "event": "merger", "after": 0.5 }` (`film_events.ts`, whose header says how one is
+found and holds the simplifications with their yes).
+
+- **The plan holds plain seconds**: `planFilm` settles every hung one before it reads the film, so nothing past it
+  knows of events but `plan.events`, which `check` prints. A new place a film writes a second in joins `settleFilm`.
+- **The scene is the one home of its motion**: `createSceneMotion` (`scene.ts`) calls the stages of `advance` that move
+  the bodies and the camera, and leaves the others out. A stage that comes to write what one of those reads a step later is
+  called there too; `scripts/laws/film_events.mjs` holds the two to the same numbers and goes red without it.
+- **An event is told from outside**, off the pair, the stars and the system as a step leaves them, never by a line in
+  their modules. A new one is a name in `FILM_EVENTS`, a `Watch`, its words in `FILM_GUIDE` and its case in the law; its
+  `missed` says how near it came.
+- **An event's second is just past the step that has it**, so a key at it moves the next step and one run settles all of
+  them, a chain of events too. A film with hung keys on what moves is run twice, the second time to see each event come
+  where it was found.
+- **A script gets a number** (`at`, `wait`), read off the film it has written so far, and its JSON lists the event with that
+  second under `events`, which the plan holds it to. So a variant that moves an event of a script's film is refused.
+- **The film mode takes the film in plain seconds** (`plainFilm`, in `loadFilm`): its timeline moves keys by their seconds,
+  and a film kept from there hangs on nothing.
+- **A run costs the main thread what the bodies cost it** (`docs/advance_cost.md`), so stars fly in it only where one is
+  asked for. A minute of film at 60 steps a second takes 0.3 to 0.8 s with a pair, twelve stars or three bodies, and 1.6 s
+  with 128 stars; past two seconds are 128 stars round a spin (4) or a pair (17) and a list of sixteen bodies (3).
+
 ## A calm film
 
 - **A calm film is checked from its plan** (`"calm": true`, `noteCalm`) in notes, never errors, since it is

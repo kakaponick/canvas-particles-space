@@ -56,6 +56,7 @@ export { TITLE_FONTS } from ${source('lib/title_sprite.ts')}
 export { SYSTEM_FIELDS } from ${source('lib/star_system.ts')}
 export { TITLE_DRAWN_KEYS } from ${source('lib/title_life.ts')}
 export { planFilm, applyTracks, trackValue, filmPictures, CALM_LIGHT_KEYS, CALM_REFUSED_KEYS, MAX_DURATION, FILM_SIZES, CAPTION_PLACES, SCENE_READINGS, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED, GLOBE_REFUSED } from ${source('lib/film.ts')}
+export { FILM_EVENTS } from ${source('lib/film_events.ts')}
 export { PLATFORMS, PLATFORM_NAMES, freeMiddle } from ${source('lib/platform_zones.ts')}
 export { writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE } from ${source('lib/film_script.ts')}
 export { planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS } from ${source('lib/reel.ts')}
@@ -160,7 +161,7 @@ const {
   CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED, GLOBE_REFUSED,
   useParticleStore, BUILT_IN_PRESETS, DEFAULT_PRESET, NATURE_PRESET, SCHWARZSCHILD_PRESET, KERR_PRESET, writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE,
   planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS,
-  trackValue, CALM_LIGHT_KEYS, MAX_DURATION, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, PLATFORMS, PLATFORM_NAMES,
+  FILM_EVENTS, trackValue, CALM_LIGHT_KEYS, MAX_DURATION, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, PLATFORMS, PLATFORM_NAMES,
   GUIDE_FIRST, GUIDE_FIRST_FILM, GUIDE_TOPICS, filmGuide, freeMiddle, SETTING_UNITS, SETTINGS_CATEGORY_IDS, PLAIN_SETTING_CATEGORIES, readGate, describeSettings, DESCRIBE_FIELDS, FLOW_KEYS
 } = registries
 
@@ -688,6 +689,9 @@ for (const topic of offered) attempt(`the guide's topic "${topic}"`, () => filmG
 for (const word of SCRIPT_WORDS) {
   if (!new RegExp(`\\b${word}\\b`).test(SCRIPT_GUIDE)) problem(`the script guide does not tell the word "${word}"`)
 }
+for (const event of Object.keys(FILM_EVENTS)) {
+  if (!FILM_GUIDE.includes(`"${event}"`)) problem(`the film guide does not tell the event "${event}"`)
+}
 const guideExample = SCRIPT_GUIDE.slice(SCRIPT_GUIDE.lastIndexOf('\nExample\n') + 9)
 if (!SCRIPT_GUIDE.includes('\nExample\n')) problem('the script guide has no example to run')
 else attempt('the script guide\'s example', () => planFilm(writeFilm(guideExample).film))
@@ -1137,8 +1141,8 @@ if (!fs.existsSync(mapPath)) {
       if (!named.has(name)) problem(`no file of the knobs map (knobs.md, knobs/) names the ${kind} \`${name}\``)
     }
   }
-  // An option of a choice may be named, and need not be: describe lists them
-  const everyName = new Set([...Object.values(known).flat(), ...choiceKeys.flatMap(key => SLIDERS[key].options), ...SCRIPT_WORDS])
+  // An option of a choice or an event of a film may be named, and need not be: describe and the film guide list them
+  const everyName = new Set([...Object.values(known).flat(), ...choiceKeys.flatMap(key => SLIDERS[key].options), ...SCRIPT_WORDS, ...Object.keys(FILM_EVENTS)])
   // A file the map points at (a film, a script) is held to being there, from the repository or the skill
   const isFile = name => /[\\/]/.test(name) || /\.(js|mjs|ts|tsx|json|md|mp4)$/.test(name)
   const skillDir = path.dirname(path.dirname(mapPath))

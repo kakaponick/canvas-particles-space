@@ -95,7 +95,8 @@ they stand, `systemBrightness` to 0 puts the stars out.
 - The cost is the card's, for every particle times every body (sixteen at `numParticles` 200000 take some 6 ms a frame on
   an RTX A4000; `fieldEnabled` false takes that away), and the main thread's, by the square of the count and by how tight the
   tightest orbit is. A film played live pays it in frames, a render only in time. In a close pass of heavy bodies the system falls behind the
-  film's seconds, then hurries to make them up, so time a cut or a word there by the dry run.
+  film's seconds, then hurries to make them up, so hang a cut or a word there on its event (`closest`, `taken`: "events"
+  in the film guide, topic tracks).
 - A body keeps its shape whatever tears at it, and a hole gains nothing by a body it takes: a star torn into a stream is
   orbiting-stars.md, "Tidal disruption"; a hole that grows is a track of `blackHoleSize`, which swells and slows the
   whole system with it.
@@ -128,10 +129,13 @@ A star with a world of its own round the hole, in the field they pull:
 ] } }
 ```
 
-The flyby, its star nearest at second 8.5; a system or a triple is the same line with its preset:
+The flyby, its words hung on the star's nearest pass; a system or a triple is the same line with its preset and a caption
+of its own:
 
 ```json
-{ "duration": 14, "warmup": 0, "preset": "Flyby", "captions": [{ "text": "One pass, and the hole is on its way", "from": 9, "to": 13 }] }
+{ "duration": 14, "warmup": 0, "preset": "Flyby", "captions": [{ "text": "One pass, and the hole is on its way",
+  "from": { "event": "closest", "of": ["black hole", "Star"], "after": 0.5 },
+  "to": { "event": "closest", "of": ["black hole", "Star"], "after": 4.5 } }] }
 ```
 
 A star swapped for a cooler one at second 6, its world flying on:

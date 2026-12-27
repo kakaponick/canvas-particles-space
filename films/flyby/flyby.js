@@ -63,8 +63,9 @@ film({
     gradeSaturation: 1.45, gradeContrast: 1.1, gradePivot: 0.2, gradeExposure: 0.4, gradeShadows: '#070402'
   }
 })
-// The long fall in runs four times faster, under the title
-set({ fade: 1, speed: 4, filmGrain: 0.04 })
+// The long fall in runs 2.75 times faster under the title, so the star comes to its tidal radius as the words on it have
+// been read
+set({ fade: 1, speed: 2.75, filmGrain: 0.04 })
 
 const vertical = words => words.split('').join('\n')
 const say = (line, seconds, more = {}) => caption(LINES[line], seconds, { at: [0.56, 0.925], font: 'noto', size: 0.034, width: 0.74, plate: 'auto', ...more })
@@ -93,21 +94,22 @@ shot('title', () => {
 
 shot('approach', () => {
   to({ fade: 0 }, 1.4)
-  margin(60)
+  margin(61)
   say('star', 5)
   wait(5)
   draw({ kind: 'circle', center: { hole: [0, 0] }, radius: RADII, dash: [0.012, 0.01], color: OKRA, width: 0.0016, draw: 1.6, fade: 0.8 }, 14)
   tag('приливный радиус, 24 r_{s}', 7, { at: { hole: [0, -RADII - 1.6] } })
   say('radius', 5.8)
-  wait(4)
+  // On to the moment the scene tears it, wherever its orbit and its law put that
+  wait('torn')
 })
 
-// The star crosses the dashed circle and is gone; half the field leaves from where it stood, on its speed
+// The star has crossed the dashed circle and is gone; half the field leaves from where it stood, on its speed
 shot('torn', () => {
-  wait(1.6)
-  say('torn', 4.4)
   // No second star comes in its place
   set({ orbitCount: 0 })
+  wait(0.6)
+  say('torn', 4.4)
   wait(8)
 })
 

@@ -20,13 +20,12 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 | 3.2 A render stops and goes on | 3.1 | A render that breaks off loses nothing |
 | 3.3 One shot over several pods | 3.2 | A film without cuts shares its frames among pods |
 | 3.4 A second camera | 3.1 | Two views of one matter in one frame |
-| 4.1 A key hangs on an event | | "Half a second after the merger" in place of a second found by hand |
 | 5.1 The hole's mass in suns | 2.5 | Kilometres and seconds for every body |
 | 6.1 What two stacked bends leave out, in numbers | | What 6.2 is decided by |
 | 6.2 A pair's rays on a grid | 6.1 | Two close shadows bend each other as in nature |
 | 6.3 The camera's own speed | | What a camera in motion sees: aberration and its Doppler shift |
 
-4.1 and 6.1 run beside all of 2. 3.1 starts from the program of the newborn's past, which draws nothing already
+6.1 runs beside all of 2. 3.1 starts from the program of the newborn's past, which draws nothing already
 (`STEP_SEEN` of `step_gates.ts`).
 
 ## Taking a piece
@@ -165,22 +164,6 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
   show two views of one matter in one frame: an inset, a side view beside the front one.
 - **Done when.** A film shows a pair from above in an inset over its main view. What a second view costs is measured,
   and one view costs what it did.
-
-## 4. A film hears what happens in the scene
-
-### 4.1 A key hangs on an event
-
-- **Now.** A track is a function of the film's seconds, and a film reads one number of the scene (`SCENE_READINGS`). The
-  second of a merger, a tear or a passage is found by trial, and a law that changes leaves it stale.
-- **Target.** A key's second may be `{ "event": "merger", "after": 0.5 }`, in a script `at('merger', 0.5)`. The events: a
-  pair's merger, a star torn, a body taken, the closest two bodies come, an eclipse's start and end. `space.mjs check`
-  prints the second of each. A film that names one that never comes is refused, told how near it came.
-- **Way.** Events belong to what the main thread moves, the pair, the orbiting stars and the star system, which run
-  without a card (`scripts/laws/stand_in.mjs`). They are run alone once before the first frame, to the last event named:
-  a key after an event cannot move it, so one pass forward settles them all, and every reader of tracks ahead of time
-  (`film_programs.ts`) finds plain seconds.
-- **Done when.** `films/flyby/flyby.js` hangs its next shot on the star's tear. A change of Inspiral moves a key hung on the
-  merger, by a law. The pass over a minute of film takes under two seconds on the main thread.
 
 ## 5. Real sizes
 

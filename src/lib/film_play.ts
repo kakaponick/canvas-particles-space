@@ -15,6 +15,9 @@ export const filmInput = (plan: FilmPlan): SceneInput => ({
   unsettled: !plan.settle
 })
 
+/** What a film steps: a whole scene, or its motion alone (createSceneMotion), which film_events.ts asks for the events */
+export type Stepped = Pick<Scene, 'reseed' | 'time' | 'restart' | 'advance'>
+
 export type FilmSteps = ReturnType<typeof createFilmSteps>
 
 /**
@@ -35,7 +38,7 @@ export function createFilmSteps (plan: FilmPlan, input: SceneInput, track: (time
   const dt = 1 / (plan.fps * steps)
 
   // The same start for the same seed, whatever was drawn while the scene was made: the seed, the hole at rest
-  const start = (target: Scene) => {
+  const start = (target: Stepped) => {
     if (loops) track(warmStart + 1 / REFERENCE_FPS)
     target.reseed(plan.seed)
     target.time = 0
@@ -44,14 +47,14 @@ export function createFilmSteps (plan: FilmPlan, input: SceneInput, track: (time
 
   // The tracks of a film that does not loop stand at second 0 meanwhile, and it runs at the pace the film opens at, so the
   // camera leans into Auto Orbit's turn from the first frame as it goes on to
-  const warmStep = (target: Scene, step: number) => {
+  const warmStep = (target: Stepped, step: number) => {
     if (loops) track(warmStart + (step + 1) / REFERENCE_FPS)
     target.advance(1 / REFERENCE_FPS, input, false, 1 / REFERENCE_FPS / (loops ? 1 : filmSpeed(plan, 0)))
   }
 
   // Steps `target` on to frame `index` of the film, as every frame is stepped; a looping film's lead-in steps
   // its frames before 0 so
-  const frame = (target: Scene, index: number, show: boolean) => {
+  const frame = (target: Stepped, index: number, show: boolean) => {
     const time = index / plan.fps
     // Scene seconds this frame holds: the film's speed bends the scene's time, never the film's own
     const pace = plan.speed ? filmSpeed(plan, loopTime(plan, time)) / plan.fps : 0
