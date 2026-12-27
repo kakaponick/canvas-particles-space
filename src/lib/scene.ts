@@ -279,10 +279,6 @@ export interface Scene {
   // (paceReady in field_feedback.ts). Returns past()
   settle: (input: SceneInput, work?: number, gap?: number) => number
   placeSpent: () => number
-  // Starts the step of the newborn's past compiling, which a past long enough to pay for its compile of minutes
-  // starts itself (PAST_PROGRAM_FROM in field_feedback.ts): for the laws, whose pasts are far shorter. Never the
-  // page's: a page closed or reloaded while it compiles holds every tab of the browser till the compile ends
-  preparePast: () => void
   // Shows the background while nothing animates
   drawIdle: () => void
   // A copy of the scene as its last step left it, to come back to (a film's seek, film_live.ts): what it
@@ -1182,6 +1178,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const clearAhead = () => {
     ahead.composite.clear()
     ahead.step.clear()
+    ahead.past.clear()
   }
   let renderer: ParticleRenderer | null = null
   let failed = false
@@ -1571,9 +1568,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     pastSpan: () => renderer ? renderer.fieldPastSpan() : 0,
     settle,
     placeSpent: () => held.kindSpent + (renderer ? renderer.fieldPlaceSpent() : 0),
-    preparePast: () => {
-      if (build(true)) renderer?.fieldPreparePast()
-    },
     drawIdle,
     save,
     load,

@@ -343,6 +343,8 @@ ${pushesOf('sheet', 'beside')}${pushesOf('sheet', 'after')}      speed += (force
     }
     place.xy = at;
     drift.xy = speed;
+#if STEP_SEEN
+    if (UNSEEN) return;
 
     vec2 from = sheetSpot(was, well.x);
     vec2 to = sheetSpot(at, well.x);
@@ -389,5 +391,6 @@ ${pushesOf('sheet', 'beside')}${pushesOf('sheet', 'after')}      speed += (force
     }
     did.shown = light;
     did.fromBlast = length(hole + to - vec2(s_revealX, s_revealY));
+#endif
   }
 `

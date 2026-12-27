@@ -68,9 +68,13 @@
 //   --push                  a speed given every particle alike at birth, as a share of a circular orbit's
 //   --engine                the numbers of the page's own scene at 1600 x 900 (needs --shader-birth)
 //   --tick                  the number the steps are counted from, which their random numbers are drawn by (0)
+//   --gates <sum>           the variant of the step with these laws' gates alone (step_gates.ts), 0 the defaults': the
+//                           whole text, which takes the card many minutes to compile cold, where none is given
 //   --steps <n>             the step of the newborn's past instead, up to n steps a draw, one where the gas is
-//                           mapped before each: the records' number after each reading, which every reading
-//                           ends in, is the one a draw a step leaves when the two write the same bytes
+//                           mapped before each, and the frame's step after it, a draw a step over the same records:
+//                           the last line tells how many particles' matter the two leave the same bytes and how far
+//                           apart the rest. The card's compiler rounds the two texts apart in a float's last digits,
+//                           which a gas or a close pass of a hole grows: more, over a few steps, is a law lost
 //   --aim <widths>          the flight instead, 1000 particles (--count) shot through the hole at that many of
 //                           its horizon's widths a 60 Hz frame by the speed they keep (Inertia 1), evenly over
 //                           the horizon's disc; told by how many the horizon took and how many came out
@@ -105,7 +109,7 @@
 // a spiral: compare it by 64ths of a turn with a Node copy of the step before blaming the card (a map turned
 // by a whole number of cells draws the same to the pixel, which proves its seam alone).
 // --records against the step's model (scripts/laws/step_model.mjs): the model takes the step settings this lab
-// lays (lab/step.js, `settings`, with --set over them; orbitShare 0 for the flight's matter, which the ring's 1
+// lays (lab/step.js, `settings`, with --set over them; fieldOrbit 0 for the flight's matter, which the ring's 1
 // would make anew), a record's first eight floats, and run(records, n, 1, 1, frame) a frame at a time; a
 // throwaway law in scripts/laws/ prints its records. Card and model part by a float's digits, 2e-6 of a place or
 // a speed over ten frames; more is a function that takes a card's sine or cosine of a small angle, good to an
@@ -262,7 +266,7 @@ const USAGE = 'node scripts/lab.mjs shaders [--moved <commit>]\n' +
   'node scripts/lab.mjs sheet [--tables <names>] [--every 1] [--deep 4] [--far 5] [--beyond 0] [--keep <file>]'
 
 // step's options: those that take a number, those that are said or not, those that take JSON
-const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'radius', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick', 'aim', 'before', 'steps']
+const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'radius', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick', 'aim', 'before', 'steps', 'gates']
 const STEP_SWITCHES = ['shaderBirth', 'engine', 'slide', 'sheet']
 const STEP_JSON = { set: 'settings', records: 'records', equator: 'equator', passes: 'passes' }
 

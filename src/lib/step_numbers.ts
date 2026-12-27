@@ -125,7 +125,8 @@ export const STEP_SLOTS: Readonly<Record<string, number>> = {
   ...Object.fromEntries(BODY_TABLE.flatMap(([, ...from], at) => from.flatMap((key, k) => (typeof key === 'string' ? [[key, bodySlot(k, at)]] : []))))
 }
 // u_step as a shader that reads the step's numbers declares it, each number by its name, and the bodies' table
-export const STEP_NUMBERS_GLSL = `  uniform vec4 u_step[${STEP_VECTOR_COUNT}];\n${STEP.defines}\n${BODY_GLSL}`
+// UNSEEN: a step of the newborn's past that no frame shows (settleStepNumbers), told by an opacity below 0
+export const STEP_NUMBERS_GLSL = `  uniform vec4 u_step[${STEP_VECTOR_COUNT}];\n${STEP.defines}\n  #define UNSEEN (s_opacityScale < 0.0)\n${BODY_GLSL}`
 
 const finite = (value: number) => (Number.isFinite(value) ? value : 0)
 
@@ -187,10 +188,12 @@ export function flightStepNumbers (out: Float32Array, before: number, newbornFro
  * newborn through the time before their first frame (settle in field_feedback.ts). No star is torn in it (a tearing is
  * the frame's, not their past's), and their past is flown at the frame's flight, which pushes nothing. A pair stands
  * still where the frame placed it, its holes at no speed, or each step of the past would carry them through the frame's
- * arc again (pairAt of step_pair.ts; docs/scene/companion.md, "The field of two holes").
+ * arc again (pairAt of step_pair.ts; docs/scene/companion.md, "The field of two holes"). `unseen`: a step that leaves
+ * nothing but the matter's places and speeds, every one but the past's last (PAST_SEEN of field_feedback.ts).
  */
-export function settleStepNumbers (out: Float32Array, settings: StepSettings, scale: number) {
+export function settleStepNumbers (out: Float32Array, settings: StepSettings, scale: number, unseen = false) {
   const at = STEP.slot
+  if (unseen) out[at.opacityScale] = -1
   out[at.frameScale] = scale
   out[at.inertial] = settings.gravityInertia > 0 && scale > 0 ? 1 : 0
   out[at.burst] = 0

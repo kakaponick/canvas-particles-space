@@ -45,6 +45,8 @@ export const SPACE_PAST_GLSL = `      if (left <= 0.0) {
         // and the root of the coordinates' clock it is on, which the next step's first round reads
         drift.w = alphaOf(drift.w) + (beside && pairRootOther(kept, carry, hx, hy, hz, lapse, ownTime, light) ? ROOT_WORD : 0.0) + stillHeld;
         pastTaken++;
+        // (a young body's age goes on with it, lightLeft's b)
+        if (lightLeft.y < 0.0) lightLeft.y -= s_frameScale;
         seed = ${streamGlslBy(STREAMS.chance, 'uint(gl_VertexID)', '(u_tick + pastTaken)')};
         chance();
         rushed = 0.0;

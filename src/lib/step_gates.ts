@@ -26,6 +26,9 @@ export const STEP_SHAPE = 16
 export const STEP_SYSTEM = 32
 // Every gate on: the step's whole text
 export const STEP_ALL = STEP_PAIR | STEP_GROW | STEP_SPIN | STEP_SHEET | STEP_SHAPE | STEP_SYSTEM
+// No gate of a scene's: the text a frame sees of a step, the images', their light's and the stroke's, which the program
+// of the newborn's past goes without (field_step.ts); beside the gates' sums, never among them
+export const STEP_SEEN = 64
 // The variants there are, by their sum
 export const STEP_VARIANTS = STEP_ALL + 1
 
@@ -40,7 +43,7 @@ export function popCount (gates: number) {
 }
 
 // Each gate by the word its lines name it by
-const GATE_WORDS: Readonly<Record<string, number>> = { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM }
+const GATE_WORDS: Readonly<Record<string, number>> = { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, STEP_SEEN }
 
 // The step's numbers each gate keeps at 0 while it is off, written into its text as 0.0 there (gateZeros), so the
 // compiler folds what they gate where the text does not take it out: s_<name> of step_numbers.ts

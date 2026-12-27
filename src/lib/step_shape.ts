@@ -316,6 +316,8 @@ export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the plac
     drift.xyz -= systemGoes;
 #endif
 
+#if STEP_SEEN
+    if (UNSEEN) return;
     vec2 vanish = vec2(s_vanishX, s_vanishY);
     // As stepSpace sees a particle: a particle the shape holds still draws its disc
     vec3 seenTo;
@@ -325,5 +327,6 @@ export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the plac
     did.shown = 1.0;
     vec3 blast = vec3((vec2(s_revealX, s_revealY) - vanish) * worldPerPixel, s_holeDepth);
     did.fromBlast = length(at - blast) / worldPerPixel;
+#endif
   }
 `

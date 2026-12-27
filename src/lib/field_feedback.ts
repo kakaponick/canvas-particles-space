@@ -184,16 +184,12 @@ export interface FieldFeedback {
   pastSpan: () => number
   // The work the last settle or step spent placing newborn on the main thread, in the units of `fieldWork`
   placeSpent: () => number
-  // Starts the step of the newborn's past compiling, which a past long enough to pay for its compile starts
-  // itself (PAST_PROGRAM_FROM): asked by a caller whose browser no one closes while it compiles (the laws' scene,
-  // which holds a past's draws of many steps on a past far shorter), never by the page
-  preparePast: () => void
   // Sends the newborn and carries them through all of their past that is left, and steps every particle once
   step: (input: FieldInput) => void
   // The step's variants (step_gates.ts): whether the last step ran on one that leaves out a law its settings turn on,
-  // its own still compiling (1, else 0); every step from now on drawn whole, a step then waiting for its own variant;
-  // the variants `gates` names started, and how many of those the driver still compiles (a film's render asks
-  // until 0 for every variant its frames take)
+  // its own still compiling (1, else 0); every step from now on drawn whole, a step then waiting for its own variant
+  // and a past for its own program; the variants `gates` names started, each with its past's program, and how many of
+  // those the driver still compiles (a film's render asks until 0 for every variant its frames take)
   leftOut: () => number
   drawWhole: () => void
   waiting: (gates: readonly number[]) => number
@@ -240,14 +236,6 @@ export const PAST_DRAW_MOST = 1_000_000
 // on the RTX machine, and 200 000 newborn in one send, 18 MiB, held the main thread 80 to 90 ms
 export const SEND_FLOATS_MOST = 262_144
 const PAST_DRAW = 2_700
-// A past of more particle-steps than this starts the past's program at once (startPast): one the frame's step
-// takes longer over, a draw a step, than the program's cold compile takes. That compile is some 1 160 s on the
-// RTX 3070 since F43 (docs/step_cost.md), and the frame's step there 5.9 ns a particle (1 170 us at 200 000), so
-// some 2 x 10^11 particle-steps. A shorter past is through before the program could come; and a program still
-// compiling holds every tab of the browser when the page is closed, reloaded or left, till its compile ends
-// (docs/render.md, "The page never waits for a shader"): at 5 x 10^7, as it stood since the compile took 32 to
-// 38 s, every past at 200 000 particles started it, and a reload in the twenty minutes after froze the browser
-export const PAST_PROGRAM_FROM = 200_000_000_000
 // The most steps a past spreads its births in orbit over (orbitWaits in step_birth.ts), the last of its steps:
 // the card counts the steps from the first of them as a signed 32-bit word (2^31 steps of 24 000 particles
 // take it some three days)
@@ -264,6 +252,13 @@ const REDRAW_STEPS_MOST = 2 ** 32 - 1
 // (RTX, Spin 0.9, 11.12.2026)
 const PASS_SHARE_LEAST = 1 / 32
 const PASS_STRETCHES = 16
+// The last steps of a past, whose images and light the step solves as a frame's does: the first of them afresh, the next
+// from what it found, which the field's first frame starts its own from. The steps before them work out the matter's
+// places and speeds alone, which is all the next step reads: the past's program holds no more (STEP_SEEN of
+// step_gates.ts), and the frame's step, where it takes one of them, stops there (UNSEEN of step_numbers.ts)
+export const PAST_SEEN = 2
+// What a step that solves them costs beside one that does not, as slices are weighed
+const SEEN_WORK = 8
 const PAST_BUDGET_FIRST = 1_000_000
 const PAST_BUDGET_LEAST = 50_000
 const PAST_BUDGET_MOST = 2_000_000
@@ -344,7 +339,7 @@ const STEP_ATTRIBUTES = {
 }
 
 // The field's programs, handed to the driver (startProgram) so they compile beside the renderer's own. The
-// step of the newborn's past is not among them (startPast)
+// step of the newborn's past is not among them: no first frame waits for it (startVariantsAhead of particle_renderer.ts)
 export interface FieldPrograms {
   // the frame's step with the laws of the scene's first settings (stepGates), none for a scene with no field
   step: ProgramBuild | null
@@ -354,9 +349,9 @@ export interface FieldPrograms {
   gasMeans: ProgramBuild | null
 }
 
-// The frame's step with the laws `gates` turns on, handed to the driver
-export const startStep = (gl: WebGL2RenderingContext, stepSource: StepSource, gates: number) =>
-  startProgram(gl, stepSource(false, gates), fieldStepFragmentShaderSource, STEP_ATTRIBUTES, FIELD_VARYINGS)
+// The step with the laws `gates` turns on, handed to the driver: the frame's, or with `past` the newborn's past's
+export const startStep = (gl: WebGL2RenderingContext, stepSource: StepSource, gates: number, past = false) =>
+  startProgram(gl, stepSource(past, gates), fieldStepFragmentShaderSource, STEP_ATTRIBUTES, FIELD_VARYINGS)
 
 export function startFieldPrograms (gl: WebGL2RenderingContext, stepSource: StepSource, gates: number): FieldPrograms {
   return {
@@ -376,8 +371,8 @@ export function startFieldPrograms (gl: WebGL2RenderingContext, stepSource: Step
 
 export function createFieldFeedback<Target> (
   gl: WebGL2RenderingContext, programs: FieldPrograms, stepGates: number, stepSource: StepSource, claims: FieldClaims<Target>,
-  // Variants of the frame's step started before this, by their gates
-  ahead: ReadonlyMap<number, ProgramBuild | null> = new Map()
+  // Variants of the frame's step and of the past's started before this, by their gates
+  ahead: { step: ReadonlyMap<number, ProgramBuild | null>, past: ReadonlyMap<number, ProgramBuild | null> } = { step: new Map(), past: new Map() }
 ): FieldFeedback | null {
   const stepProgram = finishProgram(gl, programs.step)
   const depositProgram = finishProgram(gl, programs.deposit)
@@ -471,73 +466,69 @@ export function createFieldFeedback<Target> (
     }
   }
   type StepProgram = ReturnType<typeof stepProgramOf>
-  // The frame's step by its variant, the sum of the gates its text keeps (step_gates.ts): the scene's first settings'
-  // first, which the renderer waited for; another is started the first time a step's settings turn on its gates
-  // and taken once the driver has it. Meanwhile the page steps with a compiled variant that keeps every law the
-  // settings turn on where there is one, and else with the one it last stepped with, which leaves the new law out
+  // The variants of a step by their gates, the sum of those its text keeps (step_gates.ts), started before this or by the
+  // first step that asks
+  const parallel = askCompiled(gl)
+  function variantsOf (past: boolean, started: ReadonlyMap<number, ProgramBuild | null>) {
+    const programs: (StepProgram | null)[] = Array.from({ length: STEP_VARIANTS }, () => null)
+    const builds: (ProgramBuild | null)[] = Array.from({ length: STEP_VARIANTS }, (_, gates) => started.get(gates) ?? null)
+    const failed = Array.from({ length: STEP_VARIANTS }, () => false)
+    // Starts the variant where it is not, and takes it once the driver has it (with `now`, at once, waiting for the
+    // driver): the program, or null while it compiles or where it does not build
+    function take (gates: number, now: boolean) {
+      if (programs[gates] || failed[gates]) return programs[gates]
+      if (!builds[gates]) builds[gates] = startStep(gl, stepSource, gates, past)
+      const build = builds[gates]
+      if (!now && !programDone(gl, build, parallel)) return null
+      const program = finishProgram(gl, build)
+      builds[gates] = null
+      if (program) programs[gates] = stepProgramOf(program, past, gates)
+      else failed[gates] = true
+      return programs[gates]
+    }
+    // Starts it where it is not: whether the driver still compiles it
+    function compiles (gates: number) {
+      if (programs[gates] || failed[gates]) return false
+      if (!builds[gates]) builds[gates] = startStep(gl, stepSource, gates, past)
+      return !programDone(gl, builds[gates], parallel)
+    }
+    function dispose () {
+      for (const variant of programs) if (variant && variant !== frameStep) gl.deleteProgram(variant.program)
+      for (const build of builds) dropProgram(gl, build)
+    }
+    return { programs, failed, take, compiles, dispose }
+  }
+  // The frame's step: the scene's first settings' variant first, which the renderer waited for. The page steps with a
+  // compiled variant that keeps every law the settings turn on while the driver compiles their own, and where there is
+  // none with the one it last stepped with, which leaves the new law out
   // (leftOut: the scene's wait line says so); a step drawn whole (a film's render, drawWhole) takes its own
   // variant always, finished now if the driver still has it, so its bytes are its settings' alone
-  const frameSteps: (StepProgram | null)[] = Array.from({ length: STEP_VARIANTS }, () => null)
-  const frameBuilds: (ProgramBuild | null)[] = Array.from({ length: STEP_VARIANTS }, (_, gates) => ahead.get(gates) ?? null)
-  const frameFailed = Array.from({ length: STEP_VARIANTS }, () => false)
   // The step the scene started with; none where it had no field, whose first is built when one is turned on
   const frameStep: StepProgram | null = stepProgram ? stepProgramOf(stepProgram, false, stepGates) : null
-  if (frameStep) frameSteps[stepGates] = frameStep
+  const frameVariants = variantsOf(false, ahead.step)
+  if (frameStep) frameVariants.programs[stepGates] = frameStep
   // The variant the last step ran on, and whether it left a law of its settings out
   let lastFrame = frameStep
   let frameLeftOut = 0
   let whole = false
-  // The step of the newborn's past, many steps a draw (docs/past_cost.md, "The past in draws of many steps"):
-  // started by a past long enough to pay for its compile (PAST_PROGRAM_FROM) or the laws (preparePast), and waited for by
-  // nothing, so until the driver has it the past takes a draw a step of the frame's own, which writes the same
-  // bytes. Started with the programs a first frame waits for, its half minute of cold compile held that frame
-  // back 2 to 3 s. Where the driver cannot be asked how a compile goes (no KHR_parallel_shader_compile) it is
-  // never started, since finishing it would hold the page for the whole compile. One a variant of the frame's: a
-  // past steps with the variant the frame's step takes, so its draws of many steps write that variant's bytes
-  const parallel = askCompiled(gl)
-  const pastStarted = Array.from({ length: STEP_VARIANTS }, () => false)
-  const pastBuilds: (ProgramBuild | null)[] = Array.from({ length: STEP_VARIANTS }, () => null)
-  const pastPrograms: (StepProgram | null)[] = Array.from({ length: STEP_VARIANTS }, () => null)
-  // The variant a past would take now: the frame's step's for the settings it was last asked for
-  let pastGates = stepGates
-  function startPast (gates = pastGates) {
-    if (gates === STEP_NONE || pastStarted[gates] || !parallel) return
-    pastStarted[gates] = true
-    pastBuilds[gates] = startProgram(gl, stepSource(true, gates), fieldStepFragmentShaderSource, STEP_ATTRIBUTES, FIELD_VARYINGS)
-  }
-  function pastProgramReady (gates: number) {
-    const build = pastBuilds[gates]
-    if (pastPrograms[gates] || !build) return pastPrograms[gates]
-    if (!parallel || !programDone(gl, build, parallel)) return null
-    const program = finishProgram(gl, build)
-    pastBuilds[gates] = null
-    if (program) pastPrograms[gates] = stepProgramOf(program, true, gates)
-    return pastPrograms[gates]
-  }
-  // Starts the frame's step of `gates` where it is not, and takes it once the driver has it (with `now`, at once,
-  // waiting for the driver): the program, or null while it compiles or where it does not build
-  function frameVariant (gates: number, now: boolean) {
-    if (frameSteps[gates] || frameFailed[gates]) return frameSteps[gates]
-    if (!frameBuilds[gates]) frameBuilds[gates] = startStep(gl, stepSource, gates)
-    const build = frameBuilds[gates]
-    if (!now && !programDone(gl, build, parallel)) return null
-    const program = finishProgram(gl, build)
-    frameBuilds[gates] = null
-    if (program) frameSteps[gates] = stepProgramOf(program, false, gates)
-    else frameFailed[gates] = true
-    return frameSteps[gates]
-  }
+  // The step of the newborn's past, many steps a draw and nothing a frame sees worked out (docs/past_cost.md, "The
+  // past in draws of many steps"), of the variant the frame's step takes. No first frame waits for it: until the
+  // driver has it the page's past takes a draw a step of the frame's own, the same matter to the compiler's rounding,
+  // and a step drawn whole takes its past by it always, so a film's bytes never hang on when a compile ended. Where the
+  // driver cannot be asked how a compile goes (no KHR_parallel_shader_compile) the page never starts it, since
+  // finishing it would hold the page for the whole compile
+  const pastVariants = variantsOf(true, ahead.past)
   // The frame's step for a step whose settings turn on `wanted`: its own variant, else (on the page, while the
   // driver compiles it) one compiled that keeps all of it, the fewest gates more first, else the last one taken; null
   // while the first of a scene that began with no field compiles
   function frameFor (wanted: number): StepProgram | null {
     frameLeftOut = 0
-    let chosen = frameVariant(wanted, whole)
+    let chosen = frameVariants.take(wanted, whole)
     if (!chosen) {
       for (let more = 1; more < STEP_VARIANTS && !chosen; more++) {
         for (let gates = 0; gates < STEP_VARIANTS; gates++) {
-          if ((gates & wanted) === wanted && popCount(gates & ~wanted) === more && frameSteps[gates]) {
-            chosen = frameSteps[gates]
+          if ((gates & wanted) === wanted && popCount(gates & ~wanted) === more && frameVariants.programs[gates]) {
+            chosen = frameVariants.programs[gates]
             break
           }
         }
@@ -545,19 +536,17 @@ export function createFieldFeedback<Target> (
     }
     if (!chosen) {
       chosen = lastFrame
-      if (!frameFailed[wanted]) frameLeftOut = 1
+      if (!frameVariants.failed[wanted]) frameLeftOut = 1
     }
     lastFrame = chosen
-    if (chosen) pastGates = chosen.gates
     return chosen
   }
   function waiting (gates: readonly number[]) {
     if (!parallel) return 0
     let left = 0
     for (const each of gates) {
-      if (frameSteps[each] || frameFailed[each]) continue
-      if (!frameBuilds[each]) frameBuilds[each] = startStep(gl, stepSource, each)
-      if (!programDone(gl, frameBuilds[each], parallel)) left++
+      if (frameVariants.compiles(each)) left++
+      if (pastVariants.compiles(each)) left++
     }
     return left
   }
@@ -852,12 +841,12 @@ export function createFieldFeedback<Target> (
   // reads: its numbers, a step `scale` 60 Hz frames long when one is given (the newborn's past,
   // settleStepNumbers) and otherwise the push of the flight's change since the field's last step, the camera's
   // two poses, the palette and the sheet
-  function prepare (input: FieldInput, target: StepProgram, scale = -1) {
+  function prepare (input: FieldInput, target: StepProgram, scale = -1, unseen = false) {
     const settings = input.step
     const u = target.uniforms
     gl.useProgram(target.program)
     fillStepNumbers(numbers, settings, input.spawnRadius, input.speedVariance)
-    if (scale >= 0) settleStepNumbers(numbers, settings, scale)
+    if (scale >= 0) settleStepNumbers(numbers, settings, scale, unseen)
     else {
       flightStepNumbers(
         numbers, Number.isFinite(flown) ? flown : settings.speed, Math.min(newbornFrom, input.fieldCount),
@@ -1052,9 +1041,9 @@ export function createFieldFeedback<Target> (
   }
 
   // Carries the past on by `steps` of its steps, from where it stands, in draws of `target`'s of `most` steps at
-  // most; at its end its particles are the field's. Returns the draws made
-  function carry (input: FieldInput, steps: number, target: StepProgram, most: number) {
-    prepare(input, target, SETTLE_SCALE)
+  // most, `unseen` or its last (PAST_SEEN); at its end its particles are the field's. Returns the draws made
+  function carry (input: FieldInput, steps: number, target: StepProgram, most: number, unseen: boolean) {
+    prepare(input, target, SETTLE_SCALE, unseen)
     let draws = 0
     // Its births in orbit are spread over its last ORBIT_SPREAD_MOST steps at most, whose count a step's number
     // holds
@@ -1142,23 +1131,23 @@ export function createFieldFeedback<Target> (
         if (!begin(input, paced)) break
         continue
       }
-      // The past's own program once the driver has it, and the frame's a step a draw until then or while the gas
-      // is mapped before every step: the steps a draw holds, and those the slice has room for with their draws
+      // The past's own program, and the frame's a step a draw for its last steps, which a frame sees, and on the page
+      // until the driver has the past's: the steps a draw holds, and those the slice has room for with their draws
       const particles = pastTo - pastFrom
-      const mapped = gasMapped(input.step)
       const frame = frameFor(input.step.gates)
       if (!frame) break
-      if (!mapped && particles * pastLeft > PAST_PROGRAM_FROM) startPast(frame.gates)
-      const own = mapped ? null : pastProgramReady(frame.gates)
+      const unseen = pastLeft > PAST_SEEN
+      const own = unseen && (parallel || whole) ? pastVariants.take(frame.gates, whole) : null
       // A past run in passes is taken a stretch of a pass at a time, weighed by the particles that move in it
       const stood = pastSteps - pastLeft
-      const stretch = redrawSpan > 0 ? Math.min(Math.ceil(redrawSpan / PASS_STRETCHES), redrawSpan - stood % redrawSpan) : pastLeft
-      const moving = redrawSpan > 0 ? particles * passShare(stood, stretch) : particles
-      const most = own ? Math.max(Math.floor(PAST_DRAW_MOST / moving), 1) : 1
-      const room = paced ? Math.floor(budget / (moving + PAST_DRAW / most)) : pastLeft
+      const alike = unseen ? pastLeft - PAST_SEEN : pastLeft
+      const stretch = redrawSpan > 0 ? Math.min(Math.ceil(redrawSpan / PASS_STRETCHES), redrawSpan - stood % redrawSpan, alike) : alike
+      const moving = (redrawSpan > 0 ? particles * passShare(stood, stretch) : particles) * (unseen ? 1 : SEEN_WORK)
+      const most = own && !gasMapped(input.step) ? Math.max(Math.floor(PAST_DRAW_MOST / moving), 1) : 1
+      const room = paced ? Math.floor(budget / (moving + PAST_DRAW / most)) : stretch
       if (room <= 0 && carried) break
-      const steps = Math.min(pastLeft, Math.max(room, 1), stretch)
-      const draws = carry(input, steps, own ?? frame, most)
+      const steps = Math.min(Math.max(room, 1), stretch)
+      const draws = carry(input, steps, own ?? frame, most, unseen)
       carried = true
       if (paced) budget -= steps * moving + draws * PAST_DRAW
     }
@@ -1366,8 +1355,8 @@ export function createFieldFeedback<Target> (
       gl.deleteTexture(gasSums.texture)
     }
     for (const program of made) gl.deleteProgram(program)
-    for (const variant of [...frameSteps, ...pastPrograms]) if (variant && variant !== frameStep) gl.deleteProgram(variant.program)
-    for (const build of [...frameBuilds, ...pastBuilds]) dropProgram(gl, build)
+    frameVariants.dispose()
+    pastVariants.dispose()
     for (const fence of pastFences) if (fence) gl.deleteSync(fence)
   }
 
@@ -1378,5 +1367,5 @@ export function createFieldFeedback<Target> (
   const laying = () => placeInput !== null && placeInput.fieldRedrawn && fallLaying
   const past = () => pastLeft > 0 ? pastLeft : placing ? Math.max(placeSettle, 1) + placeTo - placeAt + (laying() ? streamToLay() : 0) : 0
   const pastSpan = () => pastLeft > 0 ? pastSteps : placing ? Math.max(placeSettle, 1) + placeTo - placeFrom + (laying() ? SWIRL_NODES : 0) : 0
-  return { stands, settle, past, pastSpan, placeSpent: () => placeSpent, preparePast: () => startPast(), step, leftOut: () => frameLeftOut, drawWhole: () => { whole = true }, waiting, lightRing, ringKept, count: () => held, bindStrokes, bindSecondStrokes, save, load, drop, read, dispose }
+  return { stands, settle, past, pastSpan, placeSpent: () => placeSpent, step, leftOut: () => frameLeftOut, drawWhole: () => { whole = true }, waiting, lightRing, ringKept, count: () => held, bindStrokes, bindSecondStrokes, save, load, drop, read, dispose }
 }

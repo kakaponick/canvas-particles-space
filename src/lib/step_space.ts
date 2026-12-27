@@ -320,6 +320,15 @@ ${SPACE_RING_GLSL}
     // E38), and else the root of the coordinates' clock it is on (E49), with a pair's static frame (E38)
     if (s_holeLift <= 0.0 && s_spinGrowth <= 0.0) drift.w = ownHole >= 0 ? -1.0 - alphaOf(drift.w) - stillHeld : alphaOf(drift.w) + (rootOther ? ROOT_WORD : 0.0) + stillHeld;
 
+    // A step of the newborn's past that no frame shows (UNSEEN) leaves the body where it stands: its images, its light and
+    // its stroke are solved by the past's last steps, afresh from there, a young body's age counted on till then
+    // (lightLeft's b, seenStroke)
+#if STEP_SEEN
+    if (UNSEEN) {
+      lightLeft = vec4(0.0, lightLeft.y < 0.0 ? lightLeft.y - s_frameScale : 0.0, 0.0, 0.0);
+      return;
+    }
+
     // The world line it came along, whose places its images are drawn at where their light left them (lineOf)
     lineOf(was, at, s_frameScale, kept, centres[0], centres[1], vec2(hasHole ? shadows[0] : 0.0, hasSecond ? shadows[1] : 0.0) *
       (s_gravityStrength / SHADOW_RADII), vec2(reaches[0], reaches[1]), light, did);
@@ -341,5 +350,8 @@ ${SPACE_SYSTEM_LINE_GLSL}
     if (grownPair) grownFrame = 0.0;
     grownPair = false;
 ${SPACE_LIGHT_GLSL}
+#else
+    lightLeft = vec4(0.0, lightLeft.y < 0.0 ? lightLeft.y - s_frameScale : 0.0, 0.0, 0.0);
+#endif
   }
 `

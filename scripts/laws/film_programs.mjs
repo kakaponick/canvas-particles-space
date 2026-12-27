@@ -30,8 +30,9 @@ export default function filmPrograms ({ law }, m) {
     scene.expect(programs)
     const told = scene.programs()
     scene.waiting()
-    // with those of the film's first settings, handed over as the scene was made
-    const started = linked() + settingsPrograms(plan.settings).variants.length
+    // with those of the film's first settings, handed over as the scene was made: its composite's, and its step's past
+    const first = settingsPrograms(plan.settings)
+    const started = linked() + first.variants.length + first.steps.length
     const late = []
     for (let index = 0; index < plan.frames; index++) {
       calls.length = 0
@@ -257,7 +258,8 @@ export default function filmPrograms ({ law }, m) {
     })())
     const programs = filmPrograms(plan)
     scene.expect(programs)
-    const more = programs.variants.length + programs.steps.length
+    // (each variant of the step with the program of its newborn's past)
+    const more = programs.variants.length + 2 * programs.steps.length
     t.is('programs of the film beside the scene\'s own', handed.length - own, more)
     t.is('the variants its spin brings among them', programs.variants.filter(variant => variant >= 128).length, 2)
     t.is('programs it waits for', scene.waiting(), handed.length)

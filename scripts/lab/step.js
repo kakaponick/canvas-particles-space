@@ -6,9 +6,10 @@
 //   round a hole the camera at rest sees straight on, in the hole's plane, with the gas's census and means before each
 //   step as field_feedback.ts takes them (`ringLines` says what is read).
 // - With `records` it steps those particles instead and returns each one's record as the step wrote it.
-// - Each reading ends in the records' bytes as one number, which tells two texts of the step apart. With `steps` the
-//   step of the newborn's past runs instead, that many steps a draw, and leaves the same number a draw a step does when
-//   it writes the same bytes.
+// - Each reading ends in the records' bytes as one number, which tells two texts of the step apart, and in the matter's
+//   alone (place, speed and look). With `steps` the step of the newborn's past runs instead, that many steps a draw,
+//   which writes the matter and nothing a frame sees, and then the frame's step a step a draw over the same records:
+//   the last line tells how far apart the two leave the matter (`besideFrame`).
 // - With `passes` the flight's particles stand waiting at the far end and the steps are a past run in passes
 //   (redrawStands in step_birth.ts), each reading told by how many wait, go their cycle and stand kept.
 //
@@ -149,10 +150,36 @@ function aimLines (back, count, aim, steps) {
 
 // The records' bytes as one number (FNV-1a over their 32-bit words): two texts of the step that leave them the same
 // bytes give the same
-function recordsHash (back) {
+// `floats` of each record, from its first on
+function recordsHash (back, floats = step.FIELD_FLOATS) {
   let hash = 2166136261
-  for (const word of new Uint32Array(back.buffer, back.byteOffset, back.length)) hash = Math.imul(hash ^ word, 16777619) >>> 0
+  const words = new Uint32Array(back.buffer, back.byteOffset, back.length)
+  for (let i = 0; i < words.length; i++) if (i % step.FIELD_FLOATS < floats) hash = Math.imul(hash ^ words[i], 16777619) >>> 0
   return hash.toString(16).padStart(8, '0')
+}
+// The matter's own of a record: its place, its speed and its look
+const MATTER_FLOATS = 11
+
+// How the matter the past's draws of many steps left stands beside the frame's step's, a draw a step, float for float: the
+// particles whose every float is the same bits, and by float the most the rest are apart
+function besideFrame (past, frame, count) {
+  const names = ['x', 'y', 'z', 'speed share', 'speed x', 'speed y', 'speed z', 'clock', 'pulse', 'claim', 'colour']
+  const most = new Float64Array(MATTER_FLOATS)
+  const apart = new Int32Array(MATTER_FLOATS)
+  let same = 0
+  for (let i = 0; i < count; i++) {
+    let one = true
+    for (let k = 0; k < MATTER_FLOATS; k++) {
+      const [a, b] = [past[i * step.FIELD_FLOATS + k], frame[i * step.FIELD_FLOATS + k]]
+      if (Object.is(a, b)) continue
+      one = false
+      apart[k]++
+      most[k] = Math.max(most[k], Math.abs(a - b) || 0)
+    }
+    if (one) same++
+  }
+  const floats = names.map((name, k) => (apart[k] > 0 ? `${name} of ${apart[k]} by ${most[k].toPrecision(2)} at most` : '')).filter(Boolean)
+  return `the past's draws beside the frame's step a draw a step: the matter of ${same} of ${count} the same bytes${floats.length > 0 ? `; apart: ${floats.join(', ')}` : ''}`
 }
 
 function recordLines (back, count, steps) {
@@ -194,6 +221,13 @@ function passLine (back, count, steps, settings) {
 }
 
 export function stepField (gl, opts = {}) {
+  if (opts.steps === undefined) return runField(gl, opts).lines
+  const { steps, ...frame } = opts
+  const past = runField(gl, { ...frame, steps })
+  return [...past.lines, besideFrame(past.back, runField(gl, frame).back, past.back.length / step.FIELD_FLOATS)]
+}
+
+function runField (gl, opts) {
   gl.getExtension('EXT_color_buffer_float')
   gl.getExtension('EXT_float_blend')
   // --steps: the step of the newborn's past instead (field_step.ts, `steps`), up to that many steps a draw
@@ -201,7 +235,7 @@ export function stepField (gl, opts = {}) {
   // mapped before each, as the past's does, and ends where a line is read or the flight changes
   const past = opts.steps !== undefined
   const most = Math.max(Math.floor(opts.steps ?? 1), 1)
-  const stepProgram = build(gl, step.fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL, past), step.fieldStepFragmentShaderSource, ATTRIBUTES, step.FIELD_VARYINGS)
+  const stepProgram = build(gl, step.fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL, past, opts.gates), step.fieldStepFragmentShaderSource, ATTRIBUTES, step.FIELD_VARYINGS)
   const census = build(gl, step.gasCensusVertexShaderSource, step.gasCensusFragmentShaderSource, ATTRIBUTES)
   const means = build(gl, COVER, step.gasMeansFragmentShaderSource, {})
   const SIDE = step.GAS_SIDE
@@ -216,6 +250,8 @@ export function stepField (gl, opts = {}) {
   const G0 = opts.engine ? 0.86605 : (2 * Math.PI / 660) ** 2 * 125 * R
   const LIGHT0 = Math.sqrt(2 * SHADOW_RADII * G0 * R)
   const settings = createStepSettings(useParticleStore.getState())
+  const unknown = Object.keys(opts.settings ?? {}).filter(key => !(key in settings))
+  if (unknown.length > 0) throw new Error(`the step has no setting ${unknown.join(', ')} (StepSettings in particle_simulation.ts)`)
   Object.assign(settings, {
     frameScale: 1, time: 0, speed: 0, width: 1280, height: 720, focal: 1000, vanishX: 640, vanishY: 360, holeX: 640, holeY: 360,
     holeRadius: R, captureRadius: R / SHADOW_RADII, gravityReach: 5 * R, holeDepth: 1000, holeWorldX: 0, holeWorldY: 0, holeWorldZ: 1000,
@@ -224,9 +260,9 @@ export function stepField (gl, opts = {}) {
     baseBrightness: 1, maxOpacity: 1, opacityScale: 1, revealRadius: Infinity, swirlZ: -1
   }, opts.engine
     ? {
-        width: 1600, height: 900, focal: 800, vanishX: 800, vanishY: 450, holeX: 800, holeY: 450, holeDepth: 1500, holeWorldZ: 1500,
-        farZ: 5000, orbitalStrength: 40, gravityRedshift: 1, particleDoppler: 1, particleBeam: 4, particleDopplerTint: 1, companionX: 800, companionY: 450
-      }
+      width: 1600, height: 900, focal: 800, vanishX: 800, vanishY: 450, holeX: 800, holeY: 450, holeDepth: 1500, holeWorldZ: 1500,
+      farZ: 5000, orbitalStrength: 40, gravityRedshift: 1, particleDoppler: 1, particleBeam: 4, particleDopplerTint: 1, companionX: 800, companionY: 450
+    }
     : {}, opts.settings ?? {})
   // --aim: the flight's particles shot through the hole, that many of its horizon's widths a 60 Hz frame: across the
   // view by the speed they keep (Inertia 1), or with --slide toward the camera by the flight itself (Base Speed) at
@@ -238,17 +274,17 @@ export function stepField (gl, opts = {}) {
   const capture = opts.sheet ? bottom : settings.captureRadius * settings.holeDepth / settings.focal
   const aim = opts.aim > 0
     ? {
-        widths: opts.aim, speed: opts.aim * 2 * capture, capture,
-        by: opts.sheet ? 'on the sheet' : opts.slide ? 'by the flight' : 'by the speed they keep',
-        hole: opts.sheet ? [0, 0, 0] : [settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ], way: opts.slide ? [0, 0, -1] : [1, 0, 0],
-        across: opts.sheet ? [[0, 1, 0]] : opts.slide ? [[1, 0, 0], [0, 1, 0]] : [[0, 1, 0], [0, 0, 1]], offsets: []
-      }
+      widths: opts.aim, speed: opts.aim * 2 * capture, capture,
+      by: opts.sheet ? 'on the sheet' : opts.slide ? 'by the flight' : 'by the speed they keep',
+      hole: opts.sheet ? [0, 0, 0] : [settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ], way: opts.slide ? [0, 0, -1] : [1, 0, 0],
+      across: opts.sheet ? [[0, 1, 0]] : opts.slide ? [[1, 0, 0], [0, 1, 0]] : [[0, 1, 0], [0, 0, 1]], offsets: []
+    }
     : null
-  if (aim) Object.assign(settings, { inertia: opts.slide ? 0 : 1, orbitShare: 0, speed: opts.slide ? aim.speed : 0 }, opts.settings ?? {})
+  if (aim) Object.assign(settings, { gravityInertia: opts.slide ? 0 : 1, fieldOrbit: 0, speed: opts.slide ? aim.speed : 0 }, opts.settings ?? {})
   // --passes: the flight's matter with no flight, every particle waiting at the far end for its step of a pass
   // (the mark a past run in passes sends its newborn up with), none born in orbit
   const [passSpan, passCount] = opts.passes ?? [0, 0]
-  if (passSpan > 0) Object.assign(settings, { inertia: 1, orbitShare: 0, speed: 0 }, opts.settings ?? {})
+  if (passSpan > 0) Object.assign(settings, { gravityInertia: 1, fieldOrbit: 0, speed: 0 }, opts.settings ?? {})
   if (aim && opts.sheet) settings.light = aim.speed * R / 0.9
   // The ring laid here goes round counterclockwise seen from the camera, against the swirl's axis away from it: what a
   // horizon takes is born again (orbitBirth) going the ring's way, so its sum of L reads what the horizon took and not
@@ -463,10 +499,10 @@ export function stepField (gl, opts = {}) {
       else if (passSpan > 0) {}
       else if (aim) lines.push(...aimLines(back, count, aim, done))
       else lines.push(...ringLines(back, count, settings, R, done), wholeLine(ringSums(back, count, settings, R), start, done))
-      lines.push(`  the records after ${done} steps${past ? `, up to ${most} a draw` : ''}: ${recordsHash(back)}`)
+      lines.push(`  the records after ${done} steps${past ? `, up to ${most} a draw` : ''}: ${recordsHash(back)}, the matter's ${recordsHash(back, MATTER_FLOATS)}`)
     }
   }
   const error = gl.getError()
   if (error !== gl.NO_ERROR) throw new Error(`WebGL said error ${error} while the field was stepped`)
-  return lines
+  return { lines, back }
 }

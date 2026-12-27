@@ -37,7 +37,7 @@ export default function birth ({ law, waiting }, m) {
   // Each newborn falls dragged, placed by its damped fall
   const DRAGGED_CORNER = { ...STILL_CORNER, gravityInertia: 0.99 }
   // The card carries this slow flight's crossings, at the speed Inertia leaves: a past of thousands of steps, by its
-  // own program once asked for (scene.preparePast)
+  // own program
   const DRAGGED_FLIGHT = { ...CORNER, gravityInertia: 0.99, baseSpeed: 0.148 }
 
   // The bodies whose making anew a law waits for (firstGone), and the parts they are run in
@@ -3824,18 +3824,15 @@ export default function birth ({ law, waiting }, m) {
   })
 
   law('A past goes to the card in draws of many steps, PAST_DRAW_MOST particle-steps at most, so a record is read and written once a draw; a step that counts the field before it moves it takes a draw of its own', t => {
-    const { PAST_DRAW_MOST } = m.field_feedback
+    const { PAST_DRAW_MOST, PAST_SEEN } = m.field_feedback
     for (const particles of [PARTICLES, 200000]) {
       const sink = stepSink()
-      // The past's program asked for first: a past long enough to start it by itself (PAST_PROGRAM_FROM particle-steps,
-      // its cold compile's worth) runs millions of steps
       const { scene, input } = sceneOf(m, { ...DRAGGED_FLIGHT, numParticles: particles }, { calls: sink })
-      scene.preparePast()
       scene.advance(0, input, false)
       const asked = scene.frame.fieldSettle
       const most = Math.floor(PAST_DRAW_MOST / particles)
       t.is(`the steps the card is handed at ${particles} particles, every one`, sink.steps.length, asked)
-      t.is(`the draws they come in, ${most} steps each and the rest in the last`, sink.draws.length, Math.ceil(asked / most))
+      t.is(`the draws they come in, ${most} steps each, the rest in one, and the last ${PAST_SEEN} by the frame's step a draw each`, sink.draws.length, Math.ceil((asked - PAST_SEEN) / most) + PAST_SEEN)
       t.is('each draw\'s particle-steps, PAST_DRAW_MOST at most', sink.draws.every(draw => draw.steps * draw.count <= PAST_DRAW_MOST), true)
       t.is('each draw\'s first step number, the one after the last of the draw before', sink.draws.every((draw, at) =>
         at === 0 || draw.tick === ((sink.draws[at - 1].tick + sink.draws[at - 1].steps) >>> 0)), true)

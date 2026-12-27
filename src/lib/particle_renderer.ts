@@ -892,8 +892,6 @@ export interface ParticleRenderer {
   fieldPastSpan: () => number
   // The work the last settle spent placing newborn on the main thread (`placeSpent` in field_feedback.ts)
   fieldPlaceSpent: () => number
-  // Starts the step of the newborn's past compiling (preparePast in field_feedback.ts), never asked by the page
-  fieldPreparePast: () => void
   dispose: () => void
 }
 
@@ -1115,7 +1113,8 @@ export const rendererProgramsTotal = (programs: RendererPrograms) => rendererBui
 
 /** How many programs a film's frames take beside them, `first` the variant of the step the renderer is made with */
 export function filmProgramsTotal (programs: FilmPrograms, first: number) {
-  let total = programs.variants.length + programs.steps.filter(gates => gates !== first).length
+  // (each variant of the step with the program of its past)
+  let total = programs.variants.length + programs.steps.filter(gates => gates !== first).length + programs.steps.length
   for (const part of programs.parts) total += PROGRAM_PARTS[part]
   // The disc's map and the flows' strokes share the pass that cuts them (PROGRAM_PARTS)
   return total
@@ -1138,16 +1137,21 @@ export function rendererProgramsCount (gl: WebGL2RenderingContext, programs: Ren
 export interface VariantBuilds {
   composite: Map<number, ProgramBuild | null>
   step: Map<number, ProgramBuild | null>
+  // and the step of the newborn's past of each (field_feedback.ts)
+  past: Map<number, ProgramBuild | null>
 }
-export const noVariants = (): VariantBuilds => ({ composite: new Map(), step: new Map() })
-const buildsOf = (ahead: VariantBuilds) => [...ahead.composite.values(), ...ahead.step.values()]
-export const variantsTotal = (ahead: VariantBuilds) => ahead.composite.size + ahead.step.size
+export const noVariants = (): VariantBuilds => ({ composite: new Map(), step: new Map(), past: new Map() })
+const buildsOf = (ahead: VariantBuilds) => [...ahead.composite.values(), ...ahead.step.values(), ...ahead.past.values()]
+export const variantsTotal = (ahead: VariantBuilds) => ahead.composite.size + ahead.step.size + ahead.past.size
 const startVariantProgram = (gl: WebGL2RenderingContext, variant: number) =>
   startProgram(gl, compositeVariantVertex(variant), compositeVariantSource(variant), { a_position: ATTRIBUTE_LOCATIONS.position })
 // (`first`: the variant of the step the renderer's own programs hold)
 export function startVariantsAhead (gl: WebGL2RenderingContext, ahead: VariantBuilds, { variants, steps }: FilmPrograms, first: number) {
   for (const variant of variants) if (!ahead.composite.has(variant)) ahead.composite.set(variant, startVariantProgram(gl, variant))
-  for (const gates of steps) if (gates !== first && !ahead.step.has(gates)) ahead.step.set(gates, startStep(gl, fieldStepSource, gates))
+  for (const gates of steps) {
+    if (gates !== first && !ahead.step.has(gates)) ahead.step.set(gates, startStep(gl, fieldStepSource, gates))
+    if (!ahead.past.has(gates)) ahead.past.set(gates, startStep(gl, fieldStepSource, gates, true))
+  }
 }
 // How many of them the driver has made
 export function variantsDone (gl: WebGL2RenderingContext, ahead: VariantBuilds) {
@@ -1198,7 +1202,7 @@ export function createParticleRenderer (
   // The particle field: its buffers and the passes that step it, with the census of a shape that gathers, what
   // the step may claim of it for the show (FieldClaims), handed in
   const madeCensus = createShapeCensus(gl, built.shape)
-  const madeField = madeCensus ? createFieldFeedback(gl, built.field, built.stepGates, fieldStepSource, madeCensus, ahead.step) : null
+  const madeField = madeCensus ? createFieldFeedback(gl, built.field, built.stepGates, fieldStepSource, madeCensus, ahead) : null
   if (!madeCensus || !madeField) {
     for (const program of programs) gl.deleteProgram(program)
     if (!madeCensus) for (const build of Object.values(built.field)) dropProgram(gl, build)
@@ -1873,8 +1877,7 @@ export function createParticleRenderer (
   // first: those a film's frames take (expect), and with no film every one an effect builds on first use, the small
   // and the large. A film's render waits, asking again, until this is 0 before its first frame, so no frame of it
   // waits for the driver; 0 where the driver cannot be asked (no KHR_parallel_shader_compile), or the context is lost.
-  // The step of the newborn's past is not among them: a past long enough to pay for its compile starts it (startPast
-  // in field_feedback.ts), and nothing waits for it; nor, for a film, the trails' brightest (startBrightest)
+  // Not among them, for a film, the trails' brightest (startBrightest)
   function waiting () {
     if (!parallelCompile || gl.isContextLost()) return 0
     if (!expected) startSmall()
@@ -5107,5 +5110,5 @@ export function createParticleRenderer (
     dropTarget(gl, brightestTarget)
   }
 
-  return { resize, setSmooth: screenPass.setSmooth, setSmaaTables: screenPass.setTables, setTitle, setPlanetMap, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expect, drawWhole, save, load, layAgain, drop, fieldStands: field.stands, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, fieldPreparePast: field.preparePast, dispose }
+  return { resize, setSmooth: screenPass.setSmooth, setSmaaTables: screenPass.setTables, setTitle, setPlanetMap, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expect, drawWhole, save, load, layAgain, drop, fieldStands: field.stands, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, dispose }
 }

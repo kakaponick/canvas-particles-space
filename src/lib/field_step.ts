@@ -134,7 +134,7 @@ import { spaceGlsl } from './step_space'
 import { LINE_SEEN_GLSL, SEEN_GLSL } from './step_seen'
 import { STROKE_GLSL } from './step_stroke'
 import { SYSTEM_GLSL } from './step_system'
-import { GATE_ZEROS_GLSL, STEP_ALL, gatedText } from './step_gates'
+import { GATE_ZEROS_GLSL, STEP_ALL, STEP_SEEN, gatedText } from './step_gates'
 
 export { FIELD_PALETTE, PALETTE_SIZE_FLOATS, STREAM_KEPT_FROM, STREAM_WAITS, STREAM_WAITS_BELOW, fillPalette, fillPaletteSize } from './step_birth'
 export {
@@ -293,7 +293,9 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
         // What is born in place in orbit is young: no light left it before its birth (lightLeft's b, seenStroke)
         if (isOrbit(place)) lightLeft.y = -1.0;
       }
+#if STEP_SEEN
       else if (did.drawn) stroke(did);
+#endif
       // A young body keeps its age in its primary's b, whose solve seenStroke and stroke are done with
       if (did.lineAge >= 0.0) lightLeft.y = -1.0 - did.lineAge;
     }
@@ -311,4 +313,4 @@ ${steps ? '    }\n' : ''}
     v_lightLeft = lightLeft;
     gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
   }
-`, gates)
+`, gates | (steps ? 0 : STEP_SEEN))

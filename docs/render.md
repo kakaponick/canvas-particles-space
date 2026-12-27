@@ -223,10 +223,10 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     (a film's render, the film mode, the labs) has its renderer draw every frame whole (`drawWhole`), so a
     film's frame shows every part it sets, but what a supernova, its dust or a star seen near leaves out
     (scene/supernova.md, "The blast lies in two layers, past its middle and before it"; scene/sun.md).
-  - A program that only does faster what another does is waited for by nothing, a render included, and starts
-    only where it would pay: the step of the newborn's past starts with a past the frame's step takes longer
-    over than its compile (`PAST_PROGRAM_FROM`), and the frame's step takes the past until the driver has it
-    (`startPast` in `field_feedback.ts`).
+  - **The newborn's past has a program of its own** (`pastVariants` of `field_feedback.ts`), started beside the frame's
+    step and smaller than it, so the driver has it first. No first frame waits for it: until it is there the page's
+    past takes the frame's step, the same matter to the compiler's rounding. A film waits for it, as for every program
+    of its frames, so its bytes never hang on when a compile ended.
   - A long task on a cold page is named by the GL call it sits in (a wrapper of `getProgramParameter` tells
     `LINK_STATUS` and the program) before the driver is blamed; `readout().compiling` says whether the last
     frame left a part out, and before the first frame how many of the scene's programs the driver still
