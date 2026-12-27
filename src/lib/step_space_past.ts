@@ -19,7 +19,10 @@ import { STREAMS, streamGlslBy } from './step_chance'
 //   passes, no tear, no shape, no gas, no Expansion and no change of the flight; the rest ends its step in main as a
 //   frame does.
 export const SPACE_PAST_GLSL = `      if (left <= 0.0) {
-        bool onward = inertial && !outside && taken == 0 && pastTaken + 1u < max(u_steps, 1u) && u_redrawSpan == 0u &&
+        bool onward = inertial && !outside && taken == 0 && pastTaken + 1u < max(u_steps, 1u) &&
+#if STEP_STREAM
+          u_redrawSpan == 0u &&
+#endif
           s_burst <= 0.0 && shape_held <= 0.0 && gas_on <= 0.0 && s_expansion == 0.0 && s_flightBefore == s_speed && s_newbornFlight == s_speed;
         float ownTime = beside ? pairOwnTime(kept, hx, hy, hz, lapse, light) : 0.0;
         vec3 own = beside ? kept - carry * ownTime : kept;

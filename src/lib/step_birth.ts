@@ -85,6 +85,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   // still waits then is born at the far end. u_redrawSpan is 0 on a frame's own step and in any other past. A draw
   // ends with its pass (field_feedback.ts), so it is told its pass (u_redrawPass) and the step of the pass its first
   // step stands at (u_redrawAt), and no step divides by the pass's length
+#if STEP_STREAM
   uniform uint u_redrawFrom;
   uniform uint u_redrawSpan;
   uniform uint u_redrawPasses;
@@ -150,6 +151,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
     markStream(place, STREAM_WAITS);
     return true;
   }
+#endif
 
   // Where a particle is born on the sheet: evenly in radius, so as much more crowded toward the hole as a disc
   // fed from outside is, between its last stable orbit round the main hole (s_sheetLastOrbit, or just outside
@@ -313,7 +315,9 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   // loop handed on: what became of it, and the horizon that took it
   void rebirth (bool onSheet, Stepped did) {
     // In a past run in passes the flight's matter whose cycle ended may wait for the next pass instead
+#if STEP_STREAM
     if (u_redrawSpan > 0u && redrawWaits(onSheet)) return;
+#endif
     // (a pair's static frame the frame left behind holds no newborn's pieces: Kerr's, as stepSpace's light reads, E38)
     if (grownPair) grownFrame = 0.0;
     grownPair = false;

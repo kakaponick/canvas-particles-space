@@ -24,11 +24,14 @@ export const STEP_SHEET = 8
 export const STEP_SHAPE = 16
 // The bodies of a star system: its list, empty for none (system_count; step_system.ts)
 export const STEP_SYSTEM = 32
+// The stream that turns round the hole: Orbital Force, 0 for none (its draw and the turn of a piece in it, step_stream.ts;
+// the passes of a past that leave its own state, which run under it alone, step_birth.ts)
+export const STEP_STREAM = 64
 // Every gate on: the step's whole text
-export const STEP_ALL = STEP_PAIR | STEP_GROW | STEP_SPIN | STEP_SHEET | STEP_SHAPE | STEP_SYSTEM
+export const STEP_ALL = STEP_PAIR | STEP_GROW | STEP_SPIN | STEP_SHEET | STEP_SHAPE | STEP_SYSTEM | STEP_STREAM
 // No gate of a scene's: the text a frame sees of a step, the images', their light's and the stroke's, which the program
 // of the newborn's past goes without (field_step.ts); beside the gates' sums, never among them
-export const STEP_SEEN = 64
+export const STEP_SEEN = 128
 // The variants there are, by their sum
 export const STEP_VARIANTS = STEP_ALL + 1
 
@@ -43,7 +46,7 @@ export function popCount (gates: number) {
 }
 
 // Each gate by the word its lines name it by
-const GATE_WORDS: Readonly<Record<string, number>> = { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, STEP_SEEN }
+const GATE_WORDS: Readonly<Record<string, number>> = { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, STEP_STREAM, STEP_SEEN }
 
 // The step's numbers each gate keeps at 0 while it is off, written into its text as 0.0 there (gateZeros), so the
 // compiler folds what they gate where the text does not take it out: s_<name> of step_numbers.ts
@@ -53,7 +56,8 @@ export const GATE_ZEROS: Readonly<Record<number, readonly string[]>> = {
     'holeHalf', 'pairTurn', 'pairMainLift', 'pairSecondLift', 'pairMainPush', 'pairSecondPush', 'pairMainCapture',
     'pairSecondCapture', 'spinReach', 'spinCapture'
   ],
-  [STEP_SPIN]: ['spinRight', 'spinUp', 'spinToward', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward']
+  [STEP_SPIN]: ['spinRight', 'spinUp', 'spinToward', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward'],
+  [STEP_STREAM]: ['orbitalStrength']
 }
 
 // The lines that write those numbers as 0.0 while their gate is off, after the step's numbers are named
@@ -112,6 +116,7 @@ export interface GatedSettings {
   readonly shape: number
   readonly shapeShare: number
   readonly starSystem: string
+  readonly orbitalStrength: number
 }
 
 // A build made with VITE_STEP_WHOLE=1 steps every scene on the whole text, which step_pair.mjs same --nudge reads a
@@ -130,5 +135,6 @@ export function stepGatesOf (settings: GatedSettings): number {
   if (WHOLE) return STEP_ALL
   return (settings.companionSize > 0 ? STEP_PAIR : 0) | (settings.expansion !== 0 ? STEP_GROW : 0) |
     (settings.blackHoleSpin > 0 || settings.companionSize > 0 ? STEP_SPIN : 0) | (settings.gridRide > 0 ? STEP_SHEET : 0) |
-    (settings.shape > 0 && settings.shapeShare > 0 ? STEP_SHAPE : 0) | (settings.starSystem !== '' ? STEP_SYSTEM : 0)
+    (settings.shape > 0 && settings.shapeShare > 0 ? STEP_SHAPE : 0) | (settings.starSystem !== '' ? STEP_SYSTEM : 0) |
+    (settings.orbitalStrength !== 0 ? STEP_STREAM : 0)
 }

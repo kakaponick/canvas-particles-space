@@ -8,6 +8,7 @@
 // What a shape holds is moved by stepShape (step_shape.ts), which also names the shape's numbers (u_shape)
 import { SHAPE_CURVE } from './shape_spec'
 import { DRAWN_GLSL, STREAMS, streamGlsl } from './step_chance'
+import { STEP_ALL, gatedText } from './step_gates'
 import { STEP_NUMBERS_GLSL } from './step_numbers'
 import { KINDS_GLSL } from './step_record'
 import { SHAPE_NUMBERS_GLSL } from './step_shape'
@@ -256,7 +257,7 @@ export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the cens
 // of the field by how far the shape reaches it instead holds only while a particle's own number has nothing to do with
 // where it stands: what a shape has let go of stands together, its numbers low, and a gather of it crowds some places
 // and leaves others empty
-export const shapeCensusVertexShaderSource = `#version 300 es
+export const shapeCensusVertexShaderSource = gatedText(`#version 300 es
   precision highp float;
   precision highp int;
 
@@ -293,7 +294,7 @@ ${SHAPE_SPOT_GLSL}
     }
     gl_Position = vec4((vec2(index % CENSUS_SIDE, index / CENSUS_SIDE) + 0.5) / float(CENSUS_SIDE) * 2.0 - 1.0, 0.0, 1.0);
   }
-`
+`, STEP_ALL)
 
 export const shapeCensusFragmentShaderSource = `#version 300 es
   precision highp float;

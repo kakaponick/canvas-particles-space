@@ -50,6 +50,7 @@ export const OPENERS: Readonly<Record<string, (value: unknown) => boolean | numb
   blackHoleY: atEdge,
   // A star system's list, empty for none (stepGatesOf)
   starSystem: value => value !== '',
+  orbitalStrength: value => Number(value) !== 0,
   ...Object.fromEntries(FLOW_KEYS.flatMap(keys => [
     [keys.brightness, on], [keys.count, (value: unknown) => Number(value) >= 1], [keys.tilt, none], [keys.face, none], [keys.pair, (value: unknown) => Number(value) <= -1]
   ]))

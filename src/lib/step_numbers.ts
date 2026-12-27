@@ -107,8 +107,14 @@ const BODY_ROWS = Math.ceil(BODY_TABLE.length / 4)
 const BODY_AT = STEP.floats / 4
 const bodySlot = (k: number, at: number) => (BODY_AT + k * BODY_ROWS) * 4 + at
 const bodyNamed = (name: string) => BODY_TABLE.findIndex(([named]) => named === name)
+// (a lone hole's variant reads the second's every number as 0, which takes what asks for a second hole out of its text:
+// step_gates.ts)
 const BODY_GLSL = `  const int BODIES = ${BODIES};
+#if STEP_PAIR
   #define b_row(k, r) u_step[${BODY_AT} + (k) * ${BODY_ROWS} + (r)]
+#else
+  #define b_row(k, r) ((k) == 0 ? u_step[${BODY_AT} + (r)] : vec4(0.0))
+#endif
 ${BODY_TABLE.map(([name], at) => `  #define b_${name}(k) b_row(k, ${at >> 2}).${'xyzw'[at & 3]}`).join('\n')}
   #define bodyAt(k) b_row(k, ${bodyNamed('worldX') >> 2}).xyz
   #define bodyVel(k) b_row(k, ${bodyNamed('velX') >> 2}).xyz

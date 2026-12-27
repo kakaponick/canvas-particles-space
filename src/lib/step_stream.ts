@@ -92,6 +92,9 @@ export const STREAM_GLSL = `
   // with I = (1 - e^-z) / z span, z = (g + i |turn|) span, and q along the axis gained as kickOver gains it
   vec3 streamKick (vec3 kept, vec3 flow, vec3 push, float span, bool whole, float rate, vec3 turn) {
     vec3 shares = kickOver(span, whole, rate);
+#if !STEP_STREAM
+    return kept * shares.x + flow * shares.y + push * shares.z;
+#else
     float size = length(turn);
     if (size <= 0.0) return kept * shares.x + flow * shares.y + push * shares.z;
     float a = whole || s_gravityInertia >= 1.0 ? 0.0 : -log(s_gravityInertia);
@@ -117,11 +120,15 @@ export const STREAM_GLSL = `
     vec3 qAlong = axis * dot(axis, q);
     return flow + shares.x * (dAlong + (d - dAlong) * (1.0 - turned.y) - cross(axis, d) * turned.x) + qAlong * (shares.z / b) +
       ((q - qAlong) * integral.x + cross(axis, q) * integral.y) * span;
+#endif
   }
 
   // The move of a piece of "span" at "moving", which turns at "turn" as it goes: returns what it moves the place by, a
   // helix's chord, and turns "moving" by the piece's angle
   vec3 streamMove (inout vec3 moving, vec3 turn, float span) {
+#if !STEP_STREAM
+    return moving * span;
+#else
     float size = length(turn);
     if (size <= 0.0) return moving * span;
     vec3 axis = turn / size;
@@ -131,5 +138,6 @@ export const STREAM_GLSL = `
     vec3 moved = (along + (moving - along) * shares.x + turned * shares.y) * span;
     moving = along + (moving - along) * (1.0 - shares.y * size * span) + turned * (shares.x * size * span);
     return moved;
+#endif
   }
 `

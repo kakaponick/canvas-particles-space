@@ -14,7 +14,7 @@ function censusCard () {
 }
 
 export default function gates ({ law }, m) {
-  const { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, GATE_ZEROS, STEP_NONE, stepGatesOf } = m.step_gates
+  const { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, STEP_STREAM, GATE_ZEROS, STEP_NONE, stepGatesOf } = m.step_gates
   const { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers } = m.field_step
 
   const LIST = m.star_system.starSystemText([{ name: 'Companion', mass: 0.5, closest: 9 }, { name: 'Planet', closest: 5 }])
@@ -28,20 +28,22 @@ export default function gates ({ law }, m) {
     ['Spin 0.9', { blackHoleSpin: 0.9 }],
     ['Particles on Sheet 0.5', { gridRide: 0.5 }],
     ['a star system', { starSystem: LIST }],
+    ['Orbital Force -40', { orbitalStrength: -40 }],
     ['a spinning pair and the sheet with no field', { fieldEnabled: false, companionSize: 1, blackHoleSpin: 0.9, gridRide: 0.5 }]
   ]
   // What each gate's text reads to run, by the numbers the step is handed (StepSettings, its numbers' slots)
   const READ = [
-    [STEP_PAIR, 'a second hole', (step, numbers) => [['companionRadius', numbers[STEP_SLOTS.companionRadius]]]],
+    [STEP_PAIR, 'a second hole', (step, numbers) => ['companionRadius', 'companionSeen'].map(name => [name, numbers[STEP_SLOTS[name]]])],
     [STEP_GROW, 'a growing space', (step, numbers) => GATE_ZEROS[STEP_GROW].map(name => [name, numbers[STEP_SLOTS[name]]])],
     [STEP_SPIN, 'a spin', (step, numbers) => GATE_ZEROS[STEP_SPIN].map(name => [name, numbers[STEP_SLOTS[name]]])],
+    [STEP_STREAM, 'the stream', (step, numbers) => [['orbitalStrength', numbers[STEP_SLOTS.orbitalStrength]]]],
     [STEP_SHEET, 'the sheet', step => [['ride', step.ride]]],
     [STEP_SHAPE, 'a shape', step => [['shapeHeld', step.shapeHeld]]],
     [STEP_SYSTEM, 'a star system', step => [['systemBodies', step.systemBodies], ['the largest of its numbers', step.system.head.reduce((most, value) => Math.max(most, Math.abs(value)), 0)]]]
   ]
 
   law('A scene takes its variant of the step from its settings alone: the same settings take the same gates whatever the seed and whatever the scene ran before, so a film or a seed run again steps with the same text', t => {
-    const every = { companionSize: 1, expansion: 1, blackHoleSpin: 0.9, gridRide: 0.5, shape: 1, shapeShare: 0.6, starSystem: LIST }
+    const every = { companionSize: 1, expansion: 1, blackHoleSpin: 0.9, gridRide: 0.5, shape: 1, shapeShare: 0.6, starSystem: LIST, orbitalStrength: 40 }
     for (const [what, sets] of SCENES) {
       const fresh = sceneOf(m, sets)
       fresh.scene.reseed(7)

@@ -51,7 +51,11 @@ ${SPACE_SYSTEM_GLSL}    bool outside = false;
     bool inertial = s_inertial > 0.5 || orbiting;
 
     bool hasHole = s_hasHole > 0.5;
+#if STEP_PAIR
     bool hasSecond = hasHole && b_size(1) > 0.0;
+#else
+    const bool hasSecond = false;
+#endif
     vec3 hole = bodyAt(0);
     vec3 second = bodyAt(1);
     // Lengths round the black hole arrive in CSS pixels at its depth; there they are this many scene units
@@ -77,7 +81,11 @@ ${SPACE_CARRY_GLSL}    // Matter in orbit feels the holes at any distance: the r
     // the pull's, as Frame Drag's gate has it. A loop over them runs to "holes", a number the compiler is not told:
     // a loop of a count it knows it writes out once a pass, and each pass of the four below took a copy of Kerr's
     // law, which doubled what the card's compiler worked through (docs/step_cost.md, "Kerr's law written out once")
+#if STEP_PAIR
     int holes = hasSecond ? 2 : 1;
+#else
+    const int holes = 1;
+#endif
     vec3 spinFirst = bodySpin(0);
     vec3 spinSecond = bodySpin(1);
     // A pair moves through the frame: each round takes the holes where they stand then (pairAt), from the frame's
@@ -210,7 +218,9 @@ ${SPACE_OWN_FLOOR_GLSL}
         // no energy round two: the exact pair takes the metric's geodesic in its place (below), and with it a spin's
         // law (Kerr's in the metric, E18); a pair off nature's knobs keeps it. A spinning hole pulls by Kerr's law with
         // the constants the piece opened with (bodyPull); the hole whose own frame holds the body pulls in the floor's loop
+#if STEP_STREAM
         if (orbitScale != 0.0) streamOf(from, pullAt(away, shadows[k], worldPerPixel) / away, orbitScale, swirl, swirlRate, swirlAim, circlings[k]);
+#endif
         if (!paired && (spins[k] > 0.0 || !ownIt)) force -= bodyPull(k, from, away, kept, spins[k], axes[k], held[k], opened[k], inertial, pushed, worldPerPixel, light, sPace, closeForce);
       }
 ${pushesOf('space', 'beside')}      swirlRate *= sPace;
@@ -250,7 +260,9 @@ ${pushesOf('space', 'after')}      nearMain = nearMain || byMain;
       kept = closeSpan < 0.0 ? kept * shut.x + flow * shut.y + (force * sPace + closeForce + swirlAim) * shut.z :
         streamKick(kept, flow, force * sPace + closeForce + swirlAim, closeSpan, orbiting, swirlRate, turnOpen);
 ${past ? SPACE_PAST_GLSL : '      if (left <= 0.0) break;\n'}      // The stream's turn of the piece this round opens, per its time s (step_stream.ts)
+#if STEP_STREAM
       turnOpen = inertial && swirlRate > 0.0 ? streamTurn(at, centres, circlings, holes, orbitScale, swirl, kept, swirlRate) * (sPace * sPace) : vec3(0.0);
+#endif
 
       // A spinning hole opens the next piece with the body's constants as the kick left it: its pull, and the
       // speed its turn carries the body round at where the piece starts, which bounds the piece (bodyTurn)

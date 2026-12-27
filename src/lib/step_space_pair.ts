@@ -214,7 +214,9 @@ export const SPACE_OWN_LOOP_GLSL = `#if STEP_PAIR
           float space = fieldRoom(away, captures[k], shadows[k] / SHADOW_RADII, spins[k], s_gravityFarClock);
           wide = min(wide, sqrt(space * away)); if (spins[k] <= 0.0) space = away;
           nearest = min(nearest, away); if (space < room) { room = space; toward = from / away; }
+#if STEP_STREAM
           if (orbitScale != 0.0) streamOf(from, pullAt(away, shadows[k], worldPerPixel) / away, orbitScale, swirl, swirlRate, swirlAim, circlings[k]);
+#endif
           if (ownIt) continue;
           // (the other's spin left out, as the header says)
           force -= bodyPull(k, from, away, kept, 0.0, vec3(0.0), vec4(0.0), false, false, pushed, worldPerPixel, light, sPace, closeForce);
@@ -238,7 +240,9 @@ ${pushesOf('floor', 'after')}        nearMain = nearMain || byMain;
         kept = closeSpan < 0.0 ? kept * shut.x + flow * shut.y + (force * sPace + closeForce + swirlAim) * shut.z :
           streamKick(kept, flow, force * sPace + closeForce + swirlAim, closeSpan, orbiting, swirlRate, turnOpen);
         if (left <= 0.0) break;
+#if STEP_STREAM
         turnOpen = inertial && swirlRate > 0.0 ? streamTurn(labAt, centres, circlings, holes, orbitScale, swirl, kept, swirlRate) * (sPace * sPace) : vec3(0.0);
+#endif
         // A spinning hole opens the next piece with the body's constants as the kick left it: its pull, and the speed
         // its turn carries the body round at where the piece starts, which bounds the piece
         vec3 openForce = vec3(0.0);

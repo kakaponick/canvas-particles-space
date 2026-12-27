@@ -87,7 +87,15 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
   vec3 pastKept;
   vec3 pastMoving;
   float pastS;
+#if STEP_PAIR
   int pastHoles;
+#else
+#if STEP_SYSTEM
+  int pastHoles;
+#else
+  const int pastHoles = 1;
+#endif
+#endif
   int pastPieces;
   vec3 pastCentre[2];
   vec3 pastAxis[2];

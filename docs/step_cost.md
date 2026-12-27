@@ -7,39 +7,35 @@ which the change that times that scene next replaces, a new scene a new row; old
 
 ## The field's step
 
-**Now.** RTX 3070 by its clock (`bench.mjs passes`), µs a frame. A busy card reads up to twice these.
+**Now.** RTX 3070 by its clock (`bench.mjs passes`), µs a frame; at 60 Hz is `--rate 60`, all of a body's pieces in one.
 
 | The scene | µs a frame | Measured |
 |---|---|---|
-| The defaults, 24 000 particles | 342.7 (341.9 to 351.2), its variant; the whole text 554.9 | 16.12.2026 |
-| The defaults at 200 000 | 2 249.0 (2 233.0 to 2 254.0), its variant; the whole text 3 647.6 | 16.12.2026 |
-| The defaults at 200 000, in flight | 445.7 and 467.8 | 12.12.2026, `4f8b1246` |
-| A disc of 200 000 in orbit (Orbit Heat 1, Base Speed 0) | 418.1 and 418.5 | 11.12.2026 |
+| The defaults, 24 000 particles, at 60 Hz | 313 | 27.12.2026 |
+| The defaults at 200 000, at 60 Hz | 1 809 | 27.12.2026 |
+| All matter in orbit (Orbit Birth 1, Base Speed 0), at 60 Hz: 24 000; 200 000 | 249; 1 547 | 27.12.2026 |
 | A disc of 24 000 in orbit (Orbit Birth 1, Base Speed 0), Collisions 0.6 | 146.1 with the census, two draws a frame; the means 3.1 | 13.12.2026 |
 | The same at 200 000 | 859.8 | 13.12.2026 |
 | The Accretion Ring | 46.6 to 47.3; at 200 000, 150.6 to 150.7 | 10.12.2026 |
-| Expansion 1 and −1, the camera moving with the growth, the past read in the frame the record keeps its speed in | 1: 2 550.4 (2 536.0 to 2 559.6); −1: 8 832.9 (8 751.6 to 8 844.2) | 17.12.2026 |
-| Orbital Force 40 with no flight | 98.7 and 107.6; at 200 000 in flight, 398.9 and 404.8 | 11.12.2026, `c9b2bc77` |
-| Spin 0.9 | 106.2 | 12.12.2026, `4f8b1246` |
-| Spin 0.9 at 200 000 | 484.3 | 12.12.2026 |
-| Spin 0.9 at 24 000, stepped at 60 Hz frames; without the images' light time by Kerr (`kerrImageTime` and `kerrTilt` of `light_time.ts` cut from the text) | 1 898; 937; the defaults beside them 387 and 380 | 27.12.2026, `3dfc8953` |
+| Expansion 1 and −1, 24 000, at 60 Hz, the camera moving with the growth | 2 461; 7 400 | 27.12.2026 |
+| Orbital Force 40 with no flight, 24 000, at 60 Hz | 400 | 27.12.2026 |
+| Spin 0.9, 24 000, at 60 Hz | 991 | 27.12.2026 |
+| Spin 0.9 at 200 000, at 60 Hz | 8 947 | 27.12.2026 |
+| The same without the images' light time by Kerr (`kerrImageTime` and `kerrTilt` of `light_time.ts` cut from the text) | 494 and 503; beside them 1 010 and 994 | 27.12.2026 |
 | Spin 0.9, `step_pair.mjs same` by the page's clock | 3.7 ms a step; the defaults 3.5 | 13.12.2026 |
 | Spin 0.9 with 128 orbiting stars at Trail 10: the step; the stars' lines (`orbits`, 2 targets), ns a stretch a target | 119.7; 10.05 to 10.46 | 13.12.2026, `91e49277` |
 | The same at Spin 0, where that program does not draw | the step 113.0; the lines 8.25 to 8.59 ns | 13.12.2026 |
 | Spin 0.9 with a flow of 6 000 drawn as strokes, edge on from 80 degrees: the step; the flows (2 targets) | 117.4 to 119.6; 1 125.9 to 1 130.0 | 13.12.2026, `46328aec` |
 | The same at Spin 0, the Kerr path off | the step 115.6 to 122.4; the flows 1 070.1 to 1 082.7 | 13.12.2026 |
-| Spin 0.9 at 200 000, stepped at 60 Hz frames (`--rate 60`), which hold all of a body's pieces | 900.3 and 909.9 | 13.12.2026 |
 | Spin 0.98 at 24 000, stepped at 60 Hz frames; Frame Drag 5.2; Gravity 4 | 2 213; 3 044; 2 667 | 27.12.2026, `3dfc8953` |
-| Spin 0.998 at Far Clock 0, 24 000 | 469.6 | 12.12.2026 |
-| Particles on Sheet 0.5 round Spin 0.9 at Well Shape 1 | 68.1 to 69.9 | 10.12.2026 |
-| Companion Size 1 | 45 to 82 | 10.12.2026 |
-| Companion Size 1, a still pair (Orbit Speed 0) | 153.0 | 13.12.2026, `46328aec` |
-| Companion Size 1, its holes moving at Orbit Speed 1 | 215.5 and 214.0; the defaults 149.5, 142.8 and 144.8 | 13.12.2026 |
-| A moving close pair (Companion Size 1, Distance 2.2) | 157.0 and 161.9 | 12.12.2026, `ebf34ac1` |
-| A spinning close pair (Spin 0.9 and Own Spin 0.9) | 165.5 and 174.2 | 12.12.2026 |
+| Spin 0.998 at Far Clock 0, 24 000, at 60 Hz | 990 | 27.12.2026 |
+| Particles on Sheet 0.5, 24 000, at 60 Hz: one hole at rest; round Spin 0.9 | 387; 939 | 27.12.2026 |
+| Companion Size 1, 24 000, at 60 Hz | 1 095 | 27.12.2026 |
+| The same, a still pair (Orbit Speed 0) | 1 036 | 27.12.2026 |
+| A moving close pair (Companion Size 1, Distance 2.2), 24 000, at 60 Hz | 2 879 | 27.12.2026 |
+| A spinning close pair (Spin 0.9 and Own Spin 0.9), 24 000, at 60 Hz | 3 347 | 27.12.2026 |
 | The moving close pair at 200 000 | 804.5 and 729.0 | 12.12.2026 |
 | The spinning close pair at 200 000 | 1 688.3 and 1 547.3 | 12.12.2026 |
-| The spinning close pair, stepped at 60 Hz frames | 571.0 and 574.5; at 200 000, 3 831.5 and 3 851.1, a whole step by the page's clock 4.26 and 4.28 ms | 12.12.2026 |
 | A star system of 2, 5 and 16 bodies over the same scene with none, a whole frame waited for on an RTX A4000 (`node scripts/lab.mjs system --cost`), a fifth to a half of it the main thread's at 24 000 | the defaults +300, +500 and +1 700; at 200 000, +1 300, +2 100 and +5 600; 200 000 in orbit, +600, +1 400 and +5 000 | 26.12.2026 |
 
 A step waited for, by the page's clock: on RTX 2.2 to 3.6 ms at the defaults and 1.6 to 2.2 with a second hole;
@@ -58,7 +54,10 @@ a build of it, timed by `bench.mjs passes`.
 
 **What sets it.**
 - **Round a spin the images' light time is half the step**: each image of each particle sums Kerr's camera leg and its
-  tilt once a frame (`lightDelay`), 0.96 of 1.9 ms at Spin 0.9 (**Open**: neither was written with a bench).
+  tilt once a frame (`lightDelay`), 0.5 of 1.0 ms at Spin 0.9.
+- **A row picked by a number the compiler is not told costs every particle.** The bodies' table read by a loop's own
+  number (`b_row(k, ...)`) keeps the compiler from holding one hole's numbers in registers: with the second hole's text
+  out of a lone hole's variant the step round Spin 0.9 takes half the time; at the defaults it reads within the scatter.
 - **The record read and written, not the arithmetic.** The card's work is each particle's record (`FIELD_FLOATS`)
   read and written, so what a change adds to the record is what it costs the step; a law's arithmetic alone
   reads within the scatter (**The flight is a particle's own speed**, **A change of the flight pushes everything
@@ -105,8 +104,8 @@ a build of it, timed by `bench.mjs passes`.
 
 ## The step's cold compile
 
-The step is among the programs the first frame waits for; the past's program (`docs/past_cost.md`) is waited for
-by nothing, and started only by a past longer than its compile. A program still compiling when its page is
+The step is among the programs the first frame waits for; the past's program (`docs/past_cost.md`), started beside it and
+smaller, is waited for by a film alone. A program still compiling when its page is
 closed, reloaded or left holds every tab of the browser till its compile ends (docs/render.md, "The page never
 waits for a shader"), so the step's compile is the browser's wait whenever the page goes before it ends.
 
@@ -114,12 +113,16 @@ waits for a shader"), so the step's compile is the browser's wait whenever the p
 
 | What is compiled | Seconds | Slots, temporaries | Measured |
 |---|---|---|---|
-| The frame's step, `lab.mjs shaders` on the RTX 3070 | 575.1 | 21 373, 187 | 15.12.2026 |
-| The past's program, the same | 1 159.6 | 22 012, 383 | 15.12.2026 |
+| The step with every gate on, which no scene runs, `lab.mjs shaders` on the RTX 3070, its processor busy | 894.9 | | 27.12.2026 |
+| Each variant, the frame's step and its past's program, the same (`src/lib/step_gates.ts`): the defaults (0) | 15.3, 5.0 | 4 774, 85; 1 623 | 27.12.2026 |
+| the stream (64) | 17.7, 8.0 | 5 297, 85 | 27.12.2026 |
+| a shape (16) | 17.8, 9.4 | 5 690, 84 | 27.12.2026 |
+| a star system (32) | 23.0, 7.0 | | 27.12.2026 |
+| the sheet (8) | 26.6, 12.0 | 6 557, 88 | 27.12.2026 |
+| a spin (4) | 27.1, 8.8 | 6 494, 108; 2 302 | 27.12.2026 |
+| a growing space (2) | 34.8, 7.2 | 7 943, 114 | 27.12.2026 |
+| a pair (1) | 62.4, 38.7 | | 27.12.2026 |
 | The step among every program at once, `lab.mjs shaders` | 11 to 32, by its load | | the integrated card |
-| The whole step's fxc, `lab.mjs hlsl` | 214 | 21 830 | the RTX 3070's machine |
-| The defaults' variant (every gate off), the same | 15.3, at 6 724 slots | 6 117, 91 | the RTX 3070's machine, the counts 26.12.2026 |
-| The variant with a star system's bodies alone, the same | 1.3 to 1.8 of the defaults' compiled at the same moment, three rounds | 7 258, 116 | the RTX 3070's machine, 26.12.2026 |
 | A cold page to its first frame drawn whole, a fresh profile, headless and headed | 19.4 to 19.9, 19.4 | | the RTX 3070 |
 
 ```
@@ -153,12 +156,15 @@ and a loop of a count it knows out again for each pass. Slots are counted offlin
   a multiply and an add), so a variant writes what the whole text writes to the card compiler's rounding:
   `step_pair.mjs same --within 1e-5 --nudge` holds it in every scene, with as few floats beyond 1e-5 of their scale
   as the whole text writes with each place and speed it is handed moved one unit in their last place, and fewer
-  records (a quarter to a sixtieth of theirs, the same share over 1 200 steps as over 120). fxc's seconds and slots
-  by variant: every gate off (the defaults) 15.3, 6 724 (6 117 since); a shape 19.9, 7 303; a spin 24.3, 8 599; the sheet 27.9,
-  8 306; a growing space 35.9, 9 790; a pair (its spin with it) 81.3, 13 879; every gate on 214.2, 21 830.
-- **The laws the defaults leave off and no gate takes out cost under half a second.** Orbit birth, the blast's sweep
-  and a star's tearing, their bodies emptied in the defaults' variant, take its cold compile from 15.7 s to 15.3; a
-  gate of theirs would cost a scene that turns one on a variant's compile of 15 s and more, so they stay in the text.
+  records (a quarter to a sixtieth of theirs, the same share over 1 200 steps as over 120).
+- **The second hole goes out of a lone hole's variants** (`STEP_PAIR` off): its row of the bodies' table reads 0 there
+  and the loops over the holes run once, a count the compiler is told, so all that asks for it is folded away: a
+  seventh of the slots, a third of fxc's seconds.
+- **The stream has a gate** (`STEP_STREAM`: Orbital Force, and the passes of a past that run under it alone), a tenth of
+  the defaults' slots.
+- **Matter in orbit has no gate**: its gas, its births and a torn star's take 466 slots, some 2 s of the defaults'
+  compile, and a gate of theirs would have the first Accretion Ring, Gas Disc or Tidal Disruption of a browser wait for a
+  variant's compile of 15 s and more where they open at once.
 - **Kerr's law written out once.** A loop over the holes runs to `holes`, a count the compiler is not told, so it
   stays one loop: run to `k < 2`, it is written out twice, up to 2.6 times the compile.
 - **Both images' retarded solve written out once**: one loop of `seenStroke` to a count the compiler is not told

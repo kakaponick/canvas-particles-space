@@ -172,7 +172,11 @@ const PAST_LOOP_GLSL = `    segment = vec4(0.0);
     secondStroke = vec4(0.0);
     secondLight = vec3(0.0);
     heat = 0.0;
-    for (pastTaken = redrawFirst(max(u_steps, 1u)); pastTaken < max(u_steps, 1u); pastTaken++) {
+    pastTaken = 0u;
+#if STEP_STREAM
+    pastTaken = redrawFirst(max(u_steps, 1u));
+#endif
+    for (; pastTaken < max(u_steps, 1u); pastTaken++) {
 `
 
 // "ride" is RIDE_GLSL of sheet_glsl.ts, the sheet for what the card places, and "behind" BEHIND_GLSL of
@@ -233,7 +237,11 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
     bool held = s_hasHole > 0.5;
     // Particles on Sheet: this share of the field lives on the sheet, chosen by each particle's own number,
     // and passes between the sheet and the flight as it changes, made anew where it now belongs
+#if STEP_SHEET
     bool onSheet = u_ride_share > 0.0 && ownSheet() < u_ride_share;
+#else
+    bool onSheet = false;
+#endif
     // A shape holds a share of the rest, the particles it claims (shapeTakes in step_claim.ts)
     float mine;
     bool shaped = shapeTakes(onSheet, mine);
@@ -282,7 +290,9 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
       // In a past run in passes the flight's matter (what is left above 0 here) waits its turn, goes its cycle
       // or stands kept (redrawStands, redrawStand), and one whose cycle ends waits for the next pass (redrawWaits,
       // in rebirth): nothing of a pass is live through stepSpace, so a frame's step, which runs none, pays for none
+#if STEP_STREAM
       else if (u_redrawSpan > 0u && isFlight(place) && redrawStands(tick)) redrawStand(tick, did);
+#endif
       else stepSpace(gas, did);
       // Each loop is called in this one place: a card's compiler writes a function out again wherever it is
       // called, and the page waits for it

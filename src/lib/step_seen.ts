@@ -240,8 +240,13 @@ export const LINE_SEEN_GLSL = `  // The hole whose rays show a place "at" of the
       !(s_inertial > 0.5 || !isFlight(place))) return;
 #endif
     vec3 offset = vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
+#if STEP_PAIR
     pastHoles = b_size(1) > 0.0 ? 2 : 1;
+#endif
 #if STEP_SYSTEM
+#if !STEP_PAIR
+    pastHoles = 1;
+#endif
     if (s_hasHole < 0.5) pastHoles = 0;
 #endif
     pastCentre[0] = seenWay(did.lineFirst - vec3(0.0, 0.0, s_holeDepth), 1.0) / unit + offset / unit;
