@@ -31,7 +31,7 @@ import { ringDepositFragmentShaderSource, ringDepositVertexShaderSource } from '
 import { RIDE_FLOATS, fillRide } from './step_sheet'
 import { createStepSystem, settleStepSystem } from './step_system_rows'
 import { STREAMS, streamWord } from './step_chance'
-import { STEP_VARIANTS, popCount } from './step_gates'
+import { STEP_NONE, STEP_VARIANTS, popCount } from './step_gates'
 
 // A texture of the scene's copy and the frame buffer it is copied through, made on the unit `make`, and its size
 export interface CopyTarget {
@@ -172,6 +172,8 @@ export interface FieldInput {
 }
 
 export interface FieldFeedback {
+  // Whether a field of these gates (step_gates.ts) can be stepped now; its program is started where it is not
+  stands: (gates: number) => boolean
   // Sends the newborn up and carries them through their past, whether or not the frame steps: all that is
   // left of it, or with `fieldPaced` a slice. Nothing of it is drawn. Leaves the frame buffer unbound and
   // the viewport for the caller to set
@@ -344,7 +346,7 @@ const STEP_ATTRIBUTES = {
 // The field's programs, handed to the driver (startProgram) so they compile beside the renderer's own. The
 // step of the newborn's past is not among them (startPast)
 export interface FieldPrograms {
-  // the frame's step with the laws of the scene's first settings (stepGates)
+  // the frame's step with the laws of the scene's first settings (stepGates), none for a scene with no field
   step: ProgramBuild | null
   deposit: ProgramBuild | null
   cover: ProgramBuild | null
@@ -352,9 +354,13 @@ export interface FieldPrograms {
   gasMeans: ProgramBuild | null
 }
 
+// The frame's step with the laws `gates` turns on, handed to the driver
+export const startStep = (gl: WebGL2RenderingContext, stepSource: StepSource, gates: number) =>
+  startProgram(gl, stepSource(false, gates), fieldStepFragmentShaderSource, STEP_ATTRIBUTES, FIELD_VARYINGS)
+
 export function startFieldPrograms (gl: WebGL2RenderingContext, stepSource: StepSource, gates: number): FieldPrograms {
   return {
-    step: startProgram(gl, stepSource(false, gates), fieldStepFragmentShaderSource, STEP_ATTRIBUTES, FIELD_VARYINGS),
+    step: gates === STEP_NONE ? null : startStep(gl, stepSource, gates),
     deposit: startProgram(gl, ringDepositVertexShaderSource, ringDepositFragmentShaderSource, {
       a_deposit: ATTRIBUTE_LOCATIONS.fieldDeposit
     }),
@@ -369,7 +375,9 @@ export function startFieldPrograms (gl: WebGL2RenderingContext, stepSource: Step
 }
 
 export function createFieldFeedback<Target> (
-  gl: WebGL2RenderingContext, programs: FieldPrograms, stepGates: number, stepSource: StepSource, claims: FieldClaims<Target>
+  gl: WebGL2RenderingContext, programs: FieldPrograms, stepGates: number, stepSource: StepSource, claims: FieldClaims<Target>,
+  // Variants of the frame's step started before this, by their gates
+  ahead: ReadonlyMap<number, ProgramBuild | null> = new Map()
 ): FieldFeedback | null {
   const stepProgram = finishProgram(gl, programs.step)
   const depositProgram = finishProgram(gl, programs.deposit)
@@ -377,7 +385,7 @@ export function createFieldFeedback<Target> (
   const gasCensusProgram = finishProgram(gl, programs.gasCensus)
   const gasMeansProgram = finishProgram(gl, programs.gasMeans)
   const made = [stepProgram, depositProgram, coverProgram, gasCensusProgram, gasMeansProgram]
-  if (!stepProgram || !depositProgram || !coverProgram || !gasCensusProgram || !gasMeansProgram) {
+  if ((!stepProgram && stepGates !== STEP_NONE) || !depositProgram || !coverProgram || !gasCensusProgram || !gasMeansProgram) {
     for (const program of made) if (program) gl.deleteProgram(program)
     return null
   }
@@ -470,16 +478,15 @@ export function createFieldFeedback<Target> (
   // (leftOut: the scene's wait line says so); a step drawn whole (a film's render, drawWhole) takes its own
   // variant always, finished now if the driver still has it, so its bytes are its settings' alone
   const frameSteps: (StepProgram | null)[] = Array.from({ length: STEP_VARIANTS }, () => null)
-  const frameBuilds: (ProgramBuild | null)[] = Array.from({ length: STEP_VARIANTS }, () => null)
+  const frameBuilds: (ProgramBuild | null)[] = Array.from({ length: STEP_VARIANTS }, (_, gates) => ahead.get(gates) ?? null)
   const frameFailed = Array.from({ length: STEP_VARIANTS }, () => false)
-  const frameStep: StepProgram = stepProgramOf(stepProgram, false, stepGates)
-  frameSteps[stepGates] = frameStep
+  // The step the scene started with; none where it had no field, whose first is built when one is turned on
+  const frameStep: StepProgram | null = stepProgram ? stepProgramOf(stepProgram, false, stepGates) : null
+  if (frameStep) frameSteps[stepGates] = frameStep
   // The variant the last step ran on, and whether it left a law of its settings out
   let lastFrame = frameStep
   let frameLeftOut = 0
   let whole = false
-  // The program the step is in now, which a census or the gas's map hands the card back to
-  let active = frameStep
   // The step of the newborn's past, many steps a draw (docs/past_cost.md, "The past in draws of many steps"):
   // started by a past long enough to pay for its compile (PAST_PROGRAM_FROM) or the laws (preparePast), and waited for by
   // nothing, so until the driver has it the past takes a draw a step of the frame's own, which writes the same
@@ -494,7 +501,7 @@ export function createFieldFeedback<Target> (
   // The variant a past would take now: the frame's step's for the settings it was last asked for
   let pastGates = stepGates
   function startPast (gates = pastGates) {
-    if (pastStarted[gates] || !parallel) return
+    if (gates === STEP_NONE || pastStarted[gates] || !parallel) return
     pastStarted[gates] = true
     pastBuilds[gates] = startProgram(gl, stepSource(true, gates), fieldStepFragmentShaderSource, STEP_ATTRIBUTES, FIELD_VARYINGS)
   }
@@ -511,7 +518,7 @@ export function createFieldFeedback<Target> (
   // waiting for the driver): the program, or null while it compiles or where it does not build
   function frameVariant (gates: number, now: boolean) {
     if (frameSteps[gates] || frameFailed[gates]) return frameSteps[gates]
-    if (!frameBuilds[gates]) frameBuilds[gates] = startProgram(gl, stepSource(false, gates), fieldStepFragmentShaderSource, STEP_ATTRIBUTES, FIELD_VARYINGS)
+    if (!frameBuilds[gates]) frameBuilds[gates] = startStep(gl, stepSource, gates)
     const build = frameBuilds[gates]
     if (!now && !programDone(gl, build, parallel)) return null
     const program = finishProgram(gl, build)
@@ -521,8 +528,9 @@ export function createFieldFeedback<Target> (
     return frameSteps[gates]
   }
   // The frame's step for a step whose settings turn on `wanted`: its own variant, else (on the page, while the
-  // driver compiles it) one compiled that keeps all of it, the fewest gates more first, else the last one taken
-  function frameFor (wanted: number) {
+  // driver compiles it) one compiled that keeps all of it, the fewest gates more first, else the last one taken; null
+  // while the first of a scene that began with no field compiles
+  function frameFor (wanted: number): StepProgram | null {
     frameLeftOut = 0
     let chosen = frameVariant(wanted, whole)
     if (!chosen) {
@@ -540,7 +548,7 @@ export function createFieldFeedback<Target> (
       if (!frameFailed[wanted]) frameLeftOut = 1
     }
     lastFrame = chosen
-    pastGates = chosen.gates
+    if (chosen) pastGates = chosen.gates
     return chosen
   }
   function waiting (gates: readonly number[]) {
@@ -548,7 +556,7 @@ export function createFieldFeedback<Target> (
     let left = 0
     for (const each of gates) {
       if (frameSteps[each] || frameFailed[each]) continue
-      if (!frameBuilds[each]) frameBuilds[each] = startProgram(gl, stepSource(false, each), fieldStepFragmentShaderSource, STEP_ATTRIBUTES, FIELD_VARYINGS)
+      if (!frameBuilds[each]) frameBuilds[each] = startStep(gl, stepSource, each)
       if (!programDone(gl, frameBuilds[each], parallel)) left++
     }
     return left
@@ -840,15 +848,13 @@ export function createFieldFeedback<Target> (
     gl.uniform4fv(location, rows)
   }
 
-  // A step's program in use, `target` (the frame's own unless another is given), with what a step of `input`
+  // A step's program, `target`, in use with what a step of `input`
   // reads: its numbers, a step `scale` 60 Hz frames long when one is given (the newborn's past,
   // settleStepNumbers) and otherwise the push of the flight's change since the field's last step, the camera's
   // two poses, the palette and the sheet
-  function prepare (input: FieldInput, scale = -1, given: StepProgram | null = null) {
+  function prepare (input: FieldInput, target: StepProgram, scale = -1) {
     const settings = input.step
-    const target = given ?? frameFor(settings.gates)
     const u = target.uniforms
-    active = target
     gl.useProgram(target.program)
     fillStepNumbers(numbers, settings, input.spawnRadius, input.speedVariance)
     if (scale >= 0) settleStepNumbers(numbers, settings, scale)
@@ -904,14 +910,13 @@ export function createFieldFeedback<Target> (
     }
   }
 
-  // Steps the particles `from`..`count` in one draw of the program in use (prepare), `steps` steps numbered
+  // Steps the particles `from`..`count` in one draw of `target`, the program in use (prepare), `steps` steps numbered
   // from `tick` on where it takes many (the past's): one when what the step reads of the field as it stands is
   // counted first, all `count` of it, since no step after it in the draw could read the field it left. The step
   // reads one buffer and the feedback writes the other, from the same place; nothing is drawn. Returns the
   // steps taken
-  function stepOnce (input: FieldInput, from: number, count: number, tick: number, steps = 1, spreadFrom = 0, spread = 0, passFrom = 0, passSpan = 0, passes = 0) {
+  function stepOnce (input: FieldInput, target: StepProgram, from: number, count: number, tick: number, steps = 1, spreadFrom = 0, spread = 0, passFrom = 0, passSpan = 0, passes = 0) {
     const settings = input.step
-    const target = active
     const seeded = streamWord(STREAMS.seed, input.fieldSeed | 0)
     gl.uniform1ui(target.uniforms.tick, (seeded + tick) >>> 0)
     // A past spreads its births in orbit over its last `spread` steps, from the one numbered `spreadFrom` on
@@ -947,7 +952,7 @@ export function createFieldFeedback<Target> (
     const collisions = settings.fieldCollisions
     const pressure = settings.fieldPressure
     if (gasMapped(settings)) {
-      takeGas(count, collisions, pressure)
+      takeGas(count, collisions, pressure, target.program)
       taken = 1
       if (collisions !== target.gasCollisionsSent || pressure !== target.gasPressureSent) {
         fillGas(gasNumbers, collisions, pressure, true)
@@ -1049,7 +1054,7 @@ export function createFieldFeedback<Target> (
   // Carries the past on by `steps` of its steps, from where it stands, in draws of `target`'s of `most` steps at
   // most; at its end its particles are the field's. Returns the draws made
   function carry (input: FieldInput, steps: number, target: StepProgram, most: number) {
-    prepare(input, SETTLE_SCALE, target)
+    prepare(input, target, SETTLE_SCALE)
     let draws = 0
     // Its births in orbit are spread over its last ORBIT_SPREAD_MOST steps at most, whose count a step's number
     // holds
@@ -1059,7 +1064,7 @@ export function createFieldFeedback<Target> (
       // A draw of a past run in passes ends with its pass: the past's program reads where a particle stands in
       // its pass once a draw (redrawFirst in step_birth.ts)
       const inPass = redrawSpan > 0 ? redrawSpan - stood % redrawSpan : Infinity
-      const took = stepOnce(input, pastFrom, pastTo, pastTick + stood, Math.min(steps - done, most, inPass), pastTick + pastSteps - spread, spread, pastTick, redrawSpan, redrawPasses)
+      const took = stepOnce(input, target, pastFrom, pastTo, pastTick + stood, Math.min(steps - done, most, inPass), pastTick + pastSteps - spread, spread, pastTick, redrawSpan, redrawPasses)
       pastLeft -= took
       done += took
     }
@@ -1142,6 +1147,7 @@ export function createFieldFeedback<Target> (
       const particles = pastTo - pastFrom
       const mapped = gasMapped(input.step)
       const frame = frameFor(input.step.gates)
+      if (!frame) break
       if (!mapped && particles * pastLeft > PAST_PROGRAM_FROM) startPast(frame.gates)
       const own = mapped ? null : pastProgramReady(frame.gates)
       // A past run in passes is taken a stretch of a pass at a time, weighed by the particles that move in it
@@ -1166,22 +1172,28 @@ export function createFieldFeedback<Target> (
     }
   }
 
+  // Whether a field of these gates can be stepped now: not while the first step of a scene that began with no field
+  // compiles, its newborn waiting to go up until it is there
+  const stands = (gates: number) => frameFor(gates) !== null
+
   function settle (input: FieldInput) {
-    carryPast(input, input.fieldPaced)
+    if (stands(input.step.gates)) carryPast(input, input.fieldPaced)
   }
 
   // A frame that moves the field finds every particle through its past, whatever is left of it run now
   function step (input: FieldInput) {
     const count = input.fieldCount
     reserve(count)
-    if (count === 0) {
+    if (count === 0) frameLeftOut = 0
+    const target = count > 0 ? frameFor(input.step.gates) : null
+    if (!target) {
       held = 0
       return
     }
     carryPast(input, false)
     held = count
-    prepare(input)
-    stepOnce(input, 0, count, input.fieldTick)
+    prepare(input, target)
+    stepOnce(input, target, 0, count, input.fieldTick)
     flown = input.step.speed
     newbornFrom = Infinity
     newbornFlight = NaN
@@ -1191,9 +1203,9 @@ export function createFieldFeedback<Target> (
 
   // The gas of matter in orbit as the step is about to find it: the census of the records, then its means,
   // which the step's collisions and pressure read (gasMeet in field_step.ts). The map is made the first time
-  // a gas is asked for. Leaves the step's program in use, the frame buffer unbound and the viewport for the
+  // a gas is asked for. Leaves `step`, the step's program, in use, the frame buffer unbound and the viewport for the
   // caller to set
-  function takeGas (count: number, collisions: number, pressure: number) {
+  function takeGas (count: number, collisions: number, pressure: number, step: WebGLProgram) {
     if (!gasSums) {
       gasSums = floatTarget(gl, TEXTURE_UNITS.gasSums, GAS_SIDE + 2, GAS_SIDE, gl.RGBA32F)
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.gasMeans)
@@ -1232,7 +1244,7 @@ export function createFieldFeedback<Target> (
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.bindVertexArray(null)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.useProgram(active.program)
+    gl.useProgram(step)
   }
 
   function lightRing (input: FieldInput) {
@@ -1366,5 +1378,5 @@ export function createFieldFeedback<Target> (
   const laying = () => placeInput !== null && placeInput.fieldRedrawn && fallLaying
   const past = () => pastLeft > 0 ? pastLeft : placing ? Math.max(placeSettle, 1) + placeTo - placeAt + (laying() ? streamToLay() : 0) : 0
   const pastSpan = () => pastLeft > 0 ? pastSteps : placing ? Math.max(placeSettle, 1) + placeTo - placeFrom + (laying() ? SWIRL_NODES : 0) : 0
-  return { settle, past, pastSpan, placeSpent: () => placeSpent, preparePast: () => startPast(), step, leftOut: () => frameLeftOut, drawWhole: () => { whole = true }, waiting, lightRing, ringKept, count: () => held, bindStrokes, bindSecondStrokes, save, load, drop, read, dispose }
+  return { stands, settle, past, pastSpan, placeSpent: () => placeSpent, preparePast: () => startPast(), step, leftOut: () => frameLeftOut, drawWhole: () => { whole = true }, waiting, lightRing, ringKept, count: () => held, bindStrokes, bindSecondStrokes, save, load, drop, read, dispose }
 }

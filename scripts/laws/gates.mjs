@@ -4,7 +4,7 @@
 // turns each gate on alone, after frames enough for a pair to move and a shape to form.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
-import { sceneOf } from './stand_in.mjs'
+import { sceneOf, standIn } from './stand_in.mjs'
 
 // A card for the shape's census, which draws nothing: every program links, and one is asked for its numbers by
 // name, a program made here without the shape's text answering none (the driver's word for a uniform it left out)
@@ -14,7 +14,7 @@ function censusCard () {
 }
 
 export default function gates ({ law }, m) {
-  const { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, GATE_ZEROS, stepGatesOf } = m.step_gates
+  const { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, GATE_ZEROS, STEP_NONE, stepGatesOf } = m.step_gates
   const { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers } = m.field_step
 
   const LIST = m.star_system.starSystemText([{ name: 'Companion', mass: 0.5, closest: 9 }, { name: 'Planet', closest: 5 }])
@@ -55,6 +55,36 @@ export default function gates ({ law }, m) {
     }
   })
 
+  law('A scene with no field hands the driver no step of one: a field turned on has its step built then, the scene goes on without it till the driver has it, and its newborn come after', t => {
+    const { FIELD_VARYINGS } = m.field_step
+    const gl = standIn(640, 360)
+    const steps = []
+    let made = false
+    const card = new Proxy(gl, {
+      get: (_, key) => key === 'transformFeedbackVaryings' ? (program, names) => { if (names.length === FIELD_VARYINGS.length) steps.push(program) }
+        : key === 'getProgramParameter' ? program => made || !steps.includes(program) : gl[key]
+    })
+    const state = { ...m.particle_store.useParticleStore.getState(), numParticles: 200 }
+    const input = { settings: { ...state, fieldEnabled: false }, reducedMotion: false, tilt: { x: 0, y: 0 } }
+    const scene = m.scene.createScene(card, 1, input)
+    scene.resize(640, 360, 1, true)
+    scene.placeHole(input)
+    t.is('the scene is up with no step', scene.ready(), true)
+    for (let frame = 0; frame < 3; frame++) scene.advance(1 / 60, input)
+    t.is('steps built with no field', steps.length, 0)
+    input.settings = { ...state, fieldEnabled: true }
+    t.is('steps of the past the scene waits for while its step compiles', scene.past(input.settings), 0)
+    for (let frame = 0; frame < 3; frame++) scene.advance(1 / 60, input)
+    t.is('steps built once it is on', steps.length, 1)
+    t.is('parts told as compiling', scene.compiling(), 1)
+    made = true
+    t.above('steps of its past once the driver has it', scene.past(input.settings), 0)
+    while (scene.settle(input) > 0);
+    scene.advance(1 / 60, input)
+    t.is('parts told as compiling then', scene.compiling(), 0)
+    t.is('and its particles', scene.measure().field.particles, 200)
+  })
+
   law('A gate a scene\'s settings leave off keeps every number its law\'s text reads at 0 in the step, frame after frame, so the step\'s variant without that text draws what the whole text draws; and the step takes the gates its settings turn on', t => {
     const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
     for (const [what, sets] of SCENES) {
@@ -65,9 +95,9 @@ export default function gates ({ law }, m) {
         if (frame % 30 !== 29) continue
         const step = scene.frame.step
         t.is(`${what}, frame ${frame + 1}: the gates the step takes`, step.gates, stepGatesOf(input.settings))
-        // With no field the step moves nothing, whatever its numbers, and takes the defaults' variant
+        // With no field the step moves nothing, whatever its numbers, and no variant is built for it
         if (!input.settings.fieldEnabled) {
-          t.is(`${what}, frame ${frame + 1}: the gates of a scene with no field`, gates, 0)
+          t.is(`${what}, frame ${frame + 1}: the gates of a scene with no field`, gates, STEP_NONE)
           t.is(`${what}, frame ${frame + 1}: the particles its step moves`, scene.frame.fieldCount, 0)
           continue
         }

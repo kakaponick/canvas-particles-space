@@ -13,7 +13,7 @@ import { isDescending } from './descent_camera'
 import { FLOW_KEYS } from './flows'
 import { PROGRAM_PARTS, compositeVariant, type FilmPrograms, type ProgramPart } from './particle_renderer'
 import { marksFieldShown } from './sheet_marks'
-import { stepGatesOf } from './step_gates'
+import { STEP_NONE, stepGatesOf } from './step_gates'
 import { createSupernovaFrame, hazeShown, sampleSupernova, threadsShown } from './supernova'
 import type { SimulationSettings } from './simulation_presets'
 
@@ -136,7 +136,8 @@ function addPrograms (opens: string, blast: string, parts: Set<ProgramPart>, var
   } as unknown as SimulationSettings
   const add = (part: ProgramPart, taken: boolean) => { if (taken) parts.add(part) }
 
-  steps.add(stepGatesOf(state))
+  const gates = stepGatesOf(state)
+  if (gates !== STEP_NONE) steps.add(gates)
   add('nebula', is('nebula'))
   add('galaxy', is('galaxy'))
   add('cluster', is('cluster'))

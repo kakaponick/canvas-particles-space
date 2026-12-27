@@ -20,7 +20,7 @@ import {
   bloomBrightFragmentShaderSource, bloomDownFragmentShaderSource, bloomUpFragmentShaderSource, finishFragmentShaderSource, finishGrainFragmentShaderSource, finishPhotoFragmentShaderSource, BLOOM_ROWS, FINISH_ROWS, PHOTO_ROWS
 } from './finish_shaders'
 import {
-  copyBuffer, copyBytes, copyPixels, copyTarget, createFieldFeedback, dropTarget, startFieldPrograms,
+  copyBuffer, copyBytes, copyPixels, copyTarget, createFieldFeedback, dropTarget, startFieldPrograms, startStep,
   type CopyTarget, type FieldCopy, type FieldFeedback, type FieldPrograms, type FieldInput
 } from './field_feedback'
 import { copyState, putState, type StateCopy } from './state_copy'
@@ -29,7 +29,7 @@ import type { GradeSettings } from './grade'
 import type { PhotoLaid } from './film_look'
 import type { StepSettings } from './particle_simulation'
 import { fieldStepVertexShaderSource } from './field_step'
-import { STEP_ALL } from './step_gates'
+import { STEP_ALL, STEP_NONE } from './step_gates'
 import { FIELD_DRIFT_FLOAT, FIELD_LIGHT_LEFT_OFFSET, FIELD_PLACE_FLOAT, FIELD_STRIDE } from './step_record'
 import { BEHIND_GLSL } from './behind_glsl'
 import { RIDE_GLSL } from './sheet_glsl'
@@ -874,6 +874,8 @@ export interface ParticleRenderer {
   // a frame (a paused film's tail, film_live.ts). Null until the pass's program is built, which prepare or the
   // first ask starts
   brightest: () => number | null
+  // Whether a field of these gates (step_gates.ts) can be stepped now (FieldFeedback.stands)
+  fieldStands: (gates: number) => boolean
   // The steps of the newborn's past begun and still to run (`past` in field_feedback.ts), and its steps in all;
   // 0 while none is
   fieldPast: () => number
@@ -1119,21 +1121,29 @@ export function rendererProgramsCount (gl: WebGL2RenderingContext, programs: Ren
 }
 
 /**
- * The composite's variants of a film's frames, by their number, handed to the driver beside the renderer's own programs,
- * which the renderer takes over once it is made: the plain composite's compile holds the renderer half a minute on
- * Direct3D, and a variant that began after it took as long again
+ * The variants of the composite and of the field's step a film's frames take, by their number and their gates, handed to
+ * the driver beside the renderer's own programs, which the renderer takes over once it is made: the plain composite's
+ * compile holds the renderer some twenty seconds on Direct3D, and a variant that began after it took as long again
  */
-export type VariantBuilds = Map<number, ProgramBuild | null>
+export interface VariantBuilds {
+  composite: Map<number, ProgramBuild | null>
+  step: Map<number, ProgramBuild | null>
+}
+export const noVariants = (): VariantBuilds => ({ composite: new Map(), step: new Map() })
+const buildsOf = (ahead: VariantBuilds) => [...ahead.composite.values(), ...ahead.step.values()]
+export const variantsTotal = (ahead: VariantBuilds) => ahead.composite.size + ahead.step.size
 const startVariantProgram = (gl: WebGL2RenderingContext, variant: number) =>
   startProgram(gl, compositeVariantVertex(variant), compositeVariantSource(variant), { a_position: ATTRIBUTE_LOCATIONS.position })
-export function startVariantsAhead (gl: WebGL2RenderingContext, ahead: VariantBuilds, variants: readonly number[]) {
-  for (const variant of variants) if (!ahead.has(variant)) ahead.set(variant, startVariantProgram(gl, variant))
+// (`first`: the variant of the step the renderer's own programs hold)
+export function startVariantsAhead (gl: WebGL2RenderingContext, ahead: VariantBuilds, { variants, steps }: FilmPrograms, first: number) {
+  for (const variant of variants) if (!ahead.composite.has(variant)) ahead.composite.set(variant, startVariantProgram(gl, variant))
+  for (const gates of steps) if (gates !== first && !ahead.step.has(gates)) ahead.step.set(gates, startStep(gl, fieldStepSource, gates))
 }
 // How many of them the driver has made
 export function variantsDone (gl: WebGL2RenderingContext, ahead: VariantBuilds) {
   const parallel = askCompiled(gl)
   let done = 0
-  for (const build of ahead.values()) if (programDone(gl, build, parallel)) done++
+  for (const build of buildsOf(ahead)) if (programDone(gl, build, parallel)) done++
   return done
 }
 
@@ -1141,11 +1151,11 @@ export function variantsDone (gl: WebGL2RenderingContext, ahead: VariantBuilds) 
 export function dropRendererPrograms (gl: WebGL2RenderingContext, programs: RendererPrograms, ahead: VariantBuilds) {
   const { field, shape, stepGates, ...own } = programs
   void stepGates
-  for (const build of [...Object.values(own), ...Object.values(field), ...Object.values(shape), ...ahead.values()]) dropProgram(gl, build)
+  for (const build of [...Object.values(own), ...Object.values(field), ...Object.values(shape), ...buildsOf(ahead)]) dropProgram(gl, build)
 }
 
 export function createParticleRenderer (
-  gl: WebGL2RenderingContext, built: RendererPrograms = startRendererPrograms(gl), ahead: VariantBuilds = new Map()
+  gl: WebGL2RenderingContext, built: RendererPrograms = startRendererPrograms(gl), ahead: VariantBuilds = noVariants()
 ): ParticleRenderer | null {
   const position = { a_position: ATTRIBUTE_LOCATIONS.position }
   const fadeProgram = finishProgram(gl, built.fade)
@@ -1178,7 +1188,7 @@ export function createParticleRenderer (
   // The particle field: its buffers and the passes that step it, with the census of a shape that gathers, what
   // the step may claim of it for the show (FieldClaims), handed in
   const madeCensus = createShapeCensus(gl, built.shape)
-  const madeField = madeCensus ? createFieldFeedback(gl, built.field, built.stepGates, fieldStepSource, madeCensus) : null
+  const madeField = madeCensus ? createFieldFeedback(gl, built.field, built.stepGates, fieldStepSource, madeCensus, ahead.step) : null
   if (!madeCensus || !madeField) {
     for (const program of programs) gl.deleteProgram(program)
     if (!madeCensus) for (const build of Object.values(built.field)) dropProgram(gl, build)
@@ -1440,7 +1450,7 @@ export function createParticleRenderer (
   const variantUniforms: (typeof compositeUniforms | null)[] = Array.from({ length: VARIANTS }, (_, variant) => variant > 0 ? null : compositeUniforms)
   const variantFailed = Array.from({ length: VARIANTS }, () => false)
   // A variant's program while the driver compiles it (the first frame that wants it, or a render's waiting)
-  const variantBuilds: (ProgramBuild | null)[] = Array.from({ length: VARIANTS }, (_, variant) => ahead.get(variant) ?? null)
+  const variantBuilds: (ProgramBuild | null)[] = Array.from({ length: VARIANTS }, (_, variant) => ahead.composite.get(variant) ?? null)
   // How the driver is asked whether a program is compiled (programDone); null where it cannot be
   const parallelCompile = askCompiled(gl)
   // 1 once every frame is to be drawn whole (drawWhole: a film's render), a frame then waiting for the program
@@ -1891,7 +1901,7 @@ export function createParticleRenderer (
   }
   function tellMissedParts (parts: number, gates: number) {
     for (const part of PART_NAMES) if ((parts & ~expectedParts & PART[part]) !== 0) tellMissed(`the programs of "${part}"`)
-    if (!expected?.steps.includes(gates)) tellMissed(`the field's step of gates ${gates}`)
+    if (gates !== STEP_NONE && !expected?.steps.includes(gates)) tellMissed(`the field's step of gates ${gates}`)
   }
   // Every frame from now on drawn whole: a part whose program the driver still compiles is waited for
   function drawWhole () {
@@ -5047,5 +5057,5 @@ export function createParticleRenderer (
     dropTarget(gl, brightestTarget)
   }
 
-  return { resize, setSmooth: screenPass.setSmooth, setSmaaTables: screenPass.setTables, setTitle, setPlanetMap, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expect, drawWhole, save, load, layAgain, drop, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, fieldPreparePast: field.preparePast, dispose }
+  return { resize, setSmooth: screenPass.setSmooth, setSmaaTables: screenPass.setTables, setTitle, setPlanetMap, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expect, drawWhole, save, load, layAgain, drop, fieldStands: field.stands, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, fieldPreparePast: field.preparePast, dispose }
 }

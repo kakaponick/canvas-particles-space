@@ -22,7 +22,7 @@ import { heatScale, layFlightTint } from './shift_light'
 import { PAIR_ROW, layCameraClimb } from './pair_metric'
 import {
   copyFrameSettings, createParticleRenderer, dropRendererPrograms, filmProgramsTotal, rendererProgramsCount, rendererProgramsDone, rendererProgramsTotal, startRendererPrograms,
-  startVariantsAhead, trailRate, variantsDone, type CompositeCopy,
+  noVariants, startVariantsAhead, trailRate, variantsDone, variantsTotal, type CompositeCopy,
   type CompositeSettings, type FrameCopy, type FrameInput, type TitleCopy, type TitleSettings, type FilmPrograms, type ParticleRenderer, type RendererCopy,
   type RendererPrograms, type VariantBuilds
 } from './particle_renderer'
@@ -1166,7 +1166,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const ownPrograms = rendererProgramsTotal(programs)
   let expected: FilmPrograms | null = null
   // The composite's variants of those, started before the renderer is made, which takes them over
-  const ahead: VariantBuilds = new Map()
+  const ahead: VariantBuilds = noVariants()
+  const clearAhead = () => {
+    ahead.composite.clear()
+    ahead.step.clear()
+  }
   let renderer: ParticleRenderer | null = null
   let failed = false
   // Whether ready(true) was asked (advance's own wait for the renderer is not that ask): every renderer the
@@ -1317,7 +1321,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     }
     renderer = createParticleRenderer(gl, programs, ahead)
     programs = null
-    ahead.clear()
+    clearAhead()
     if (!renderer) {
       failed = true
       return false
@@ -1337,7 +1341,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   function unbuilt () {
     if (!programs || gl.isContextLost()) return 0
     const count = rendererProgramsCount(gl, programs)
-    return count.total - count.done + ahead.size - variantsDone(gl, ahead)
+    return count.total - count.done + variantsTotal(ahead) - variantsDone(gl, ahead)
   }
 
   function drawIdle () {
@@ -1359,6 +1363,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     if (!renderer) return 0
     const asked = settings ? fieldAsked(settings) : field.count
     if (asked === 0) return 0
+    // A field turned on in a scene that began with none comes once its step is compiled: the scene goes on till then
+    if (settings && !renderer.fieldStands(stepGatesOf(settings))) return 0
     const left = renderer.fieldPast()
     if (left > 0) return left
     return newbornWait(asked) ? Math.max(frame.fieldSettle, 1) : 0
@@ -1543,7 +1549,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     expect: (asked) => {
       expected = asked
       if (renderer) renderer.expect(asked)
-      else if (programs && !gl.isContextLost()) startVariantsAhead(gl, ahead, asked.variants)
+      else if (programs && !gl.isContextLost()) startVariantsAhead(gl, ahead, asked, firstGates)
     },
     programs: () => {
       const total = ownPrograms + (expected ? filmProgramsTotal(expected, firstGates) : 0)
@@ -1574,7 +1580,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       renderer = null
       // Programs still compiling went with the context: the restored one builds its own
       programs = null
-      ahead.clear()
+      clearAhead()
     },
     restoreContext: (from) => {
       // The programs go to the driver again and the renderer is made once it is done (ready), as on the first
@@ -1594,7 +1600,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       renderer?.dispose()
       renderer = null
       if (programs) dropRendererPrograms(gl, programs, ahead)
-      ahead.clear()
+      clearAhead()
       programs = null
     }
   }
