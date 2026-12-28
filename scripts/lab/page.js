@@ -1,7 +1,8 @@
-// What scripts/lab.mjs puts into its browser's page: its seven commands, each on a WebGL2 context of its
+// What scripts/lab.mjs puts into its browser's page: its commands, each on a WebGL2 context of its
 // own, and the name of the card that context draws on. lab.mjs bundles this file with the scene's modules
 // it imports (esbuild) and reads each command's answer as JSON.
 import { readDisc } from './disc'
+import { readGas } from './gas'
 import { seekField } from './seek'
 import { resumeScene } from './resume'
 import { viewsCost, viewsField } from './views'
@@ -37,6 +38,7 @@ export const run = {
   mirrors: (names, options) => JSON.stringify(mirrors(mirrorsContext(), names, options)),
   step: opts => JSON.stringify(stepField(context(), opts)),
   disc: opts => JSON.stringify(readDisc(context(), opts)),
+  gas: cases => JSON.stringify(readGas(context(), cases)),
   units: opts => JSON.stringify(readUnits(context(), opts)),
   system: opts => JSON.stringify(opts.counts ? costSystem(context(), opts) : readSystem(context(), opts)),
   seek: opts => JSON.stringify(seekField(context(), opts)),

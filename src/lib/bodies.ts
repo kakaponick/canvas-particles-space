@@ -50,8 +50,8 @@ export const BODIES = {
   galaxy: { asked: ({ galaxy }) => galaxy.brightness > 0, parts: { galaxy: { programs: 6, taken: always } }, falls: true, create: createGalaxyBody },
   cluster: { asked: ({ cluster }) => cluster.brightness > 0, parts: { cluster: { programs: 4, taken: always } }, falls: true, create: createClusterBody },
   earth: { asked: ({ earth }) => earth.light > 0, parts: { earth: { programs: 1, taken: always } }, falls: false, create: createEarthBody },
-  // (its third program, the ground, is the star system's hand's: system_pass.ts)
-  donor: { asked: ({ system }) => system.donors.count > 0, parts: { donor: { programs: 3, taken: always } }, falls: false, create: createDonorBody },
+  // (four of its programs step and tell its gas: donor_gas_pass.ts; one, the ground, is the star system's hand's: system_pass.ts)
+  donor: { asked: ({ system }) => system.donors.count > 0, parts: { donor: { programs: 7, taken: always } }, falls: false, create: createDonorBody },
   // The blast's first part is the dust's too (PARTS of supernova_pass.ts)
   supernova: {
     asked: ({ supernova, dust }) => supernova.frame.stage !== 0 || dust.on !== 0,

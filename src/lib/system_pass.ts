@@ -554,7 +554,7 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, f
     sendHoles(ground, 0, frame, step, view)
     put4(gl, ground.bodyAt,
       'place.x', (fed[0] + turn[0]) * apart, 'place.y', (fed[1] + turn[1]) * apart, 'place.z', (fed[2] + turn[2]) * apart, 'radius', 0)
-    put4(gl, ground.dnPair, 'share', shape.share, 'first', shape.first, 'level', shape.level, 'apart', apart)
+    put4(gl, ground.dnPair, 'share', shape.share, 'first', shape.first, 'level', laid.level, 'apart', apart)
     setUniform3f(gl, ground.toward, turn[0], turn[1], turn[2])
     setUniform3f(gl, ground.aside, turn[3], turn[4], turn[5])
     setUniform3f(gl, ground.orbit, turn[6], turn[7], turn[8])

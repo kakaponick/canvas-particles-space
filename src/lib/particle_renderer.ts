@@ -927,6 +927,8 @@ export interface RendererCopy extends ViewCopy {
   // The trails' ring of traces, its stretches (0: no trace was kept)
   traces: { buffer: WebGLBuffer | null, bytes: number } | null
   traceRoom: number
+  // What the bodies drawn by passes of their own carry from step to step (BodyPass), by their rows
+  bodies: unknown[]
   bytes: number
 }
 // The layers of a copy that a file of it may leave out (copy_file.ts): the trails, whose light goes out, and the lines,
@@ -4628,6 +4630,7 @@ export function createParticleRenderer (
       sendLightTime(frame.step.frontAway > 0)
       if (leads) {
         shapeCensus.use(frame.shape)
+        for (let row = 0; row < bodies.length; row++) if ((parts & BODY_ROWS[row].parts[0].bit) > 0) bodies[row].step?.(frame, whole > 0)
         field.step(frame)
       } else field.see(frame)
       field.lightRing(frame)
@@ -5061,7 +5064,7 @@ export function createParticleRenderer (
     targetBytes(copy.scene) + targetBytes(copy.front) + targetBytes(copy.lines) + targetBytes(copy.frontLines) + targetBytes(copy.disc) + (copy.own?.bytes ?? 0)
 
   function save (into: RendererCopy | null): RendererCopy {
-    const copy: RendererCopy = into ?? { ...createViewCopy(), second: null, field: null, traces: null, traceRoom: 0, bytes: 0 }
+    const copy: RendererCopy = into ?? { ...createViewCopy(), second: null, field: null, traces: null, traceRoom: 0, bodies: [], bytes: 0 }
     saveView(copy, shared)
     if (secondOn && second) {
       takeView(second)
@@ -5072,6 +5075,7 @@ export function createParticleRenderer (
       copy.second = null
     }
     copy.field = field.save(copy.field, secondOn && second ? second.field : null)
+    copy.bodies = bodies.map((body, row) => body.save?.(copy.bodies[row] ?? null) ?? null)
     copy.traceRoom = shared.rowCount > 0 ? shared.traceRoom : 0
     if (copy.traceRoom > 0) {
       copy.traces = copyBuffer(gl, copy.traces, copy.traceRoom * STRETCH_STRIDE)
@@ -5132,6 +5136,7 @@ export function createParticleRenderer (
     loadView(copy)
     steady.forget()
     field.load(copy.field)
+    for (let row = 0; row < bodies.length; row++) bodies[row].load?.(copy.bodies[row])
     // The ring's buffer as large as the room put back, which a copy with no trace kept says too: a buffer made
     // smaller since (growTraces after an earlier load) would take its rows past its end
     if (shared.traceRoom > traceMade) {
@@ -5183,6 +5188,8 @@ export function createParticleRenderer (
     copy.second = null
     if (copy.field) field.drop(copy.field)
     copy.field = null
+    for (let row = 0; row < bodies.length; row++) bodies[row].drop?.(copy.bodies[row])
+    copy.bodies = []
     if (copy.traces) gl.deleteBuffer(copy.traces.buffer)
     copy.traces = null
     copy.bytes = 0

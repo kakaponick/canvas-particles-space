@@ -108,7 +108,7 @@ film({
     ...STAR, blackHoleSize: 100 * SIZE, blackHoleX: middleX(0.385, 0), blackHoleY: middleY(0.46, 0), spinTilt: LEAN, neutronTilt: TILT,
     starSystem: [...star(), NEIGHBOUR], systemSpeed: CLOCK,
     // The neighbour, its stream, the disc and what falls on the poles bloom little: the disc's own light is the picture
-    donorHeated: 4500, donorDiscInner: 3.6, donorFlow: 2,
+    donorHeated: 4500, donorDiscInner: 1.45,
     bloom: 1.2, bloomThreshold: 0.6,
     // At nature's full bend a second image of the neighbour stands at the pulsar's other rim, a stain to who does not know it
     lensingFormed: 0.6

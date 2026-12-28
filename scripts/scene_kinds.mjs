@@ -43,7 +43,7 @@ const LAWS = {
     'supernova.ts', 'supernova_glsl.ts', 'supernova_knots.ts', 'supernova_threads.ts', 'supernova_haze.ts', 'supernova_pass.ts', 'blast_dust.ts'
   ],
   'a neighbour star that feeds what it goes round: how large its lobe lets it be, the pair\'s numbers, the pass that draws the star, its stream and its disc': [
-    'donor.ts', 'donor_glsl.ts', 'donor_pass.ts'
+    'donor.ts', 'donor_gas.ts', 'donor_gas_glsl.ts', 'donor_gas_pass.ts', 'donor_glsl.ts', 'donor_pass.ts'
   ],
   'a star seen near: its magnetic field in closed form, its turn, and when its white corona shows': ['sun.ts'],
   'the real Earth, a row of the list: its size and pull, how its camera flies and where the sun stands, and the pass that lays the pictures handed to it into the layers a supernova\'s are read from, with the list\'s light on them and its air\'s colours on the list, built and sent from the ground': ['earth.ts', 'earth_pass.ts', 'earth_light.ts', 'air_edge.ts', 'air_light.ts'],

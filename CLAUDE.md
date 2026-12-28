@@ -106,13 +106,14 @@ Code marked `not run` owes its checks when next changed.
 | The change | Owes |
 |---|---|
 | Any | `pnpm lint` clean; `pnpm build`, where the page is built from it |
-| A shader's text | `node scripts/lab.mjs shaders`, every program building |
+| A shader's text | `node scripts/lab.mjs shaders` |
 | A setting, preset, film-format key or script word added, renamed or removed; a setting's label, hint, description, default, slider end or spec field (unit, `real`, `gate`, category); a guide's text (`FILM_GUIDE`, `SCRIPT_GUIDE`, `REEL_GUIDE`, the `space-scene` skill but its friction log) | the audit, `node .claude/skills/space-scene/scripts/audit.mjs`, no problem; a `gate` entered or changed, `node scripts/gates.mjs --keys <keys>`, no failure; a built-in preset added or what it sets changed, its still, `node scripts/preset_stills.mjs` |
 | A law: a module `scripts/laws.mjs` bundles, a number a law of `scripts/laws/` names, either text of a mirror (`scripts/mirrors/rows.mjs`) | `pnpm test`, every law holding |
 | Either text of a mirror, GLSL its function reads, or the model of the card (`scripts/mirrors/glsl_run.mjs`) | `node scripts/lab.mjs mirrors`, every row holding on the card |
 | The text of the field's step (`field_step.ts`, `step_*.ts`), no number to change | `node scripts/step_hash.mjs` before and after, the same lines if the text stays; else `node scripts/step_pair.mjs same <the text before>`, the same bytes in every scene its loops run in |
-| What the traced disc's map is drawn from (`line_shaders.ts`, `flows.ts`, `disc_trace.ts`, the composite's `TRACED_DISC`, the flows and the map in `scene.ts` or `particle_renderer.ts`) | `node scripts/lab.mjs disc`, the map holding the flow |
-| What moves matter among a star system's bodies (`step_system*.ts`, `system_motion.ts`, `field_laws.ts`, `stepSpace`'s loop) | `node scripts/lab.mjs system`, the card as the module |
+| The traced disc's map (`line_shaders.ts`, `flows.ts`, `disc_trace.ts`, the composite's `TRACED_DISC`, the flows and the map in `scene.ts` or `particle_renderer.ts`) | `node scripts/lab.mjs disc` |
+| What moves matter among a star system's bodies (`step_system*.ts`, `system_motion.ts`, `field_laws.ts`, `stepSpace`'s loop) | `node scripts/lab.mjs system` |
+| A neighbour star's gas (`donor.ts`, `donor_gas*.ts`) | `node scripts/lab.mjs gas` |
 | A claim of a cheaper per-frame path | the pass's microseconds before and after (`node scripts/bench.mjs passes`, on a pod `--readback 8 --readback-passes <pass>`: `docs/checks.md`, "Where the card's clock cannot be read"; or `advance` for the main thread), which replace its "Now" in `docs/frame_cost.md` or the file it names |
 
 - **A threshold is the law's own**: a number out is a finding, fixed in that change or entered as

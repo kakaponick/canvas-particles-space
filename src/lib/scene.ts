@@ -73,7 +73,7 @@ import { layDustEcho } from './blast_echo'
 import { createBlastDust, layBlastDust } from './blast_dust'
 import { createSupernovaLaid, laySupernova } from './supernova'
 import { layDonors } from './donor'
-import { readStarSystem } from './star_system'
+import { SYSTEM_MOST, readStarSystem } from './star_system'
 import { laySun } from './sun'
 import { carryCamera, createEarthFrame, layEarth, rideRow, standEarth } from './earth'
 import type { EarthPainter } from './earth_painter'
@@ -419,8 +419,10 @@ function createSceneParts (seed: number, input: SceneInput) {
     undertoneLead: 0,
     // How far the neutron star has turned, in radians: its turns a second, run up on the scene's clock
     neutronTurned: 0,
-    // How far the inner edge of the disc a neighbour star feeds has turned, in radians: Gas Pace run up on the scene's clock
+    // What the neighbour stars' gas has run (DonorsOwn in donor.ts)
     donorFlown: 0,
+    donorSaw: 0,
+    donorRun: new Float64Array(SYSTEM_MOST).fill(-1),
     // How far a planet has turned about its axis, in degrees: Spin run up on the scene's clock
     planetTurned: 0,
     // Radians the horizon has turned, Omega_H times the hole's own time (holeTime, Horizon Pace times), and the

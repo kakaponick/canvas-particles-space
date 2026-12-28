@@ -10,6 +10,7 @@
 //   node scripts/lab.mjs disc [--frames 60] [--set '<json>']
 //   node scripts/lab.mjs units [--frames 30] [--set '<json>']
 //   node scripts/lab.mjs system [--frames 120] [--set '<json>'] [--cost]
+//   node scripts/lab.mjs gas
 //
 // Each command first names the card its browser draws on and ends in a line that begins VERDICT, which is
 // its answer; it exits 1 when the answer is no. The commands but hlsl and sheet run on a pod
@@ -141,6 +142,9 @@
 // read one texture in 30 draws, the table another in 300 draws of the orbit and flow programs; with the title's
 // binding taken out of drawFlows' end, u_title read the table, the context said 1282 (INVALID_OPERATION: the
 // trace's integer sampler met the title) and it exited 1. Half a minute, most of it the scene's cold compile.
+//
+// gas holds a neighbour star's gas (src/lib/donor_gas.ts) to laws it shares no line with (lab/gas.js): mass kept, the stream's way
+// Newton's, the disc's light all its gas loses in the fall, a body too wide to miss with no disc round it, and the same bytes run twice.
 //
 // system holds the field's step among the bodies of a star system (step_system.ts) on the card (lab/system.js): it makes
 // the scene with matter in orbit and at rest among a list of bodies, reads the field's records a second in and --frames
@@ -274,6 +278,7 @@ const USAGE = 'node scripts/lab.mjs shaders [--moved <commit>]\n' +
   'node scripts/lab.mjs disc [--frames 60] [--set \'<json>\']\n' +
   'node scripts/lab.mjs units [--frames 30] [--set \'<json>\']\n' +
   'node scripts/lab.mjs system [--frames 120] [--set \'<json>\'] [--cost]\n' +
+  'node scripts/lab.mjs gas\n' +
   'node scripts/lab.mjs seek [--frames 240] [--at 120] [--preset <id>] [--set \'<json>\'] [--change <frame> --then \'<json>\'] [--seed 7]\n' +
   'node scripts/lab.mjs resume [--frames 200] [--at 60] [the rest as seek\'s]\n' +
   'node scripts/lab.mjs views [--preset <id>] [--set \'<json>\'] [--frames 400] [--cost]\n' +
@@ -612,6 +617,36 @@ function tellSystem (scenes) {
   return true
 }
 
+// The pairs gas runs: the stream alone before it has reached the body, of a light neighbour, one of 0.7 and one heavier than the body;
+// a disc fed for thirty turns; and a body the stream does not miss
+const GAS_CASES = [
+  ...[0.2, 0.7, 2].map(ratio => ({ name: `the first gas of a neighbour of ${ratio}`, ratio, inner: 0.03, well: 0.01, fed: 0.12, asks: ['mass', 'strays'] })),
+  { name: 'a disc fed for thirty turns', ratio: 0.7, inner: 0.03, well: 0.0101, fed: 30, asks: ['light'] },
+  { name: 'the same pair at six turns', ratio: 0.7, inner: 0.03, well: 0.0101, fed: 6, asks: ['round', 'again'] },
+  { name: 'a body too wide to miss', ratio: 0.7, inner: 0.082, well: 0.0275, fed: 3, asks: ['round'] }
+]
+function tellGas ({ results, error }) {
+  const wrong = error === 0 ? [] : [`the context said error ${error}`]
+  const holds = (name, what, value, least, most) => {
+    const held = value >= least && value <= most
+    console.log(`  ${what}: ${short(value)} (${least} to ${most})${held ? '' : ', NOT held'}`)
+    if (!held) wrong.push(`${name}: ${what} ${short(value)}`)
+  }
+  results.forEach(({ whole, mass, strays, rate, light, round, again }, k) => {
+    const { name } = GAS_CASES[k]
+    console.log(name)
+    if (!whole) wrong.push(`${name}: a number that is none`)
+    if (mass !== undefined) holds(name, 'what the grid gains over what the star lets go', mass, 0.95, 1.15)
+    if (strays !== undefined) holds(name, 'the stream\'s middle off a falling thing\'s way, radians', strays, 0, 0.06)
+    if (rate !== undefined) holds(name, 'what falls in over what comes', rate, 0.6, 1.4)
+    if (light !== undefined) holds(name, 'the disc\'s light over what its fall gives it', light, 0.85, 1.15)
+    if (round !== undefined) holds(name, 'the share of the gas behind the body', round, ...(k === GAS_CASES.length - 1 ? [0, 0.02] : [0.3, 0.6]))
+    if (again !== undefined) holds(name, 'bytes that differ run a second time', again, 0, 0)
+  })
+  console.log(wrong.length > 0 ? `VERDICT the gas does not hold: ${wrong.join('; ')}` : 'VERDICT the gas keeps its mass, falls as a body does, shines by what it falls and is the same every time')
+  return wrong.length === 0
+}
+
 function tellStep (lines) {
   for (const line of lines) console.log(line)
   console.log(`VERDICT stepped: ${lines.length} lines read back`)
@@ -707,6 +742,7 @@ const RESUME_SCENES = [
   { name: 'two holes merged before the copy, over the sheet', preset: 'merger', settings: { companionDistance: 3 }, frames: 130, at: 100 },
   { name: 'a star seen near, a moon before it and a mapped world', settings: { starSystem: row([{ name: 'Sun', face: 'sun', mass: 0.0001, radius: 2, closest: 9 }, { name: 'Moon', mass: 0.00001, radius: 0.5, closest: 7 }, { name: 'Earth', face: 'planet', radius: 1, closest: 12 }]) }, frames: 100, at: 60 },
   { name: 'a neutron star fed by a neighbour', settings: { starSystem: row([{ name: 'Dead', face: 'neutron', stead: 'main', radius: 1.35 }, { name: 'Neighbour', face: 'donor', mass: 0.7, radius: 9, closest: 20, heat: 4100 }]), neutronBeam: 1, orbitCount: 3 }, frames: 100, at: 60 },
+  { name: 'a hole a neighbour\'s disc fills', settings: { blackHoleSize: 1, systemSpeed: 1, donorFed: 1, starSystem: row({ name: 'Neighbour', face: 'donor', mass: 0.7, radius: 17, closest: 38, heat: 4100 }) }, frames: 100, at: 60 },
   { name: 'the sheet with its marks, beams and photons', preset: 'gravity-well', settings: { lightPath: 1, spinAxisLine: 1, dragRings: 1, gridBeams: 1, gridFront: 1, gridFrontPhotons: 1, blackHoleSpin: 0.9 }, frames: 100, at: 60 },
   { name: 'a blast round a moving pair, in dust', settings: { companionSize: 0.5, blast: 2, supernova: 1, dustVolume: 1, bloom: 1 }, frames: 100, at: 60 },
   { name: 'the traced disc round a spin', settings: { flowA: 1, flowTrace: 1, blackHoleSpin: 0.9, fieldOrbit: 0.5 }, frames: 100, at: 60 },
@@ -1021,7 +1057,7 @@ async function hlsl (opts) {
 }
 
 const [command, ...rest] = process.argv.slice(2)
-if (!['shaders', 'mirrors', 'step', 'disc', 'units', 'system', 'seek', 'resume', 'views', 'hlsl', 'sheet'].includes(command)) {
+if (!['shaders', 'mirrors', 'step', 'disc', 'units', 'system', 'gas', 'seek', 'resume', 'views', 'hlsl', 'sheet'].includes(command)) {
   console.log(USAGE)
   process.exit(command ? 1 : 0)
 }
@@ -1050,7 +1086,7 @@ try {
   const widest = names.includes('--widest') ? Number(names.splice(names.indexOf('--widest'), 2)[1]) : undefined
   if (widest !== undefined && !(widest >= 1)) throw new Error('--widest takes how many gaps to tell, 1 or more')
   if (names.some(name => name.startsWith('--'))) throw new Error(`mirrors has no option ${names.find(name => name.startsWith('--'))}`)
-  const opts = command === 'step' ? stepOptions(rest) : ['disc', 'units', 'system'].includes(command) ? discOptions(rest) : command === 'seek' ? seekOptions(rest) : command === 'resume' ? seekOptions(rest, RESUME_SCENES) : command === 'views' ? viewsOptions(rest) : null
+  const opts = command === 'step' ? stepOptions(rest) : ['disc', 'units', 'system', 'gas'].includes(command) ? discOptions(rest) : command === 'seek' ? seekOptions(rest) : command === 'resume' ? seekOptions(rest, RESUME_SCENES) : command === 'views' ? viewsOptions(rest) : null
   const script = await bundle()
   if (command === 'shaders' || command === 'mirrors') {
     await getReady(async () => {
@@ -1071,6 +1107,8 @@ try {
     console.log(`on ${await browser.evaluate('lab.card()')}`)
     if (command === 'disc') {
       ok = tellDisc({ ...JSON.parse(await browser.evaluate(`lab.run.disc(${JSON.stringify(opts)})`)), settings: opts.settings && JSON.stringify(opts.settings) })
+    } else if (command === 'gas') {
+      ok = tellGas(JSON.parse(await browser.evaluate(`lab.run.gas(${JSON.stringify(GAS_CASES)})`)))
     } else if (command === 'units') {
       ok = tellUnits(JSON.parse(await browser.evaluate(`lab.run.units(${JSON.stringify(opts)})`)))
     } else if (command === 'system' && opts.cost) {

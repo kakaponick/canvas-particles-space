@@ -351,7 +351,7 @@ async function owed (from, to) {
   try {
     const src = changed.some(file => file.startsWith('src/'))
     const before = src ? treeOf(from, folder, root) : null
-    for (const [check, command] of [['lab.mjs shaders', 'shaders'], ['lab.mjs mirrors', 'mirrors'], ['lab.mjs disc', 'disc'], ['lab.mjs system', 'system']]) {
+    for (const [check, command] of [['lab.mjs shaders', 'shaders'], ['lab.mjs mirrors', 'mirrors'], ['lab.mjs disc', 'disc'], ['lab.mjs system', 'system'], ['lab.mjs gas', 'gas']]) {
       const scripts = labScripts(root, command)
       const own = changed.filter(file => scripts.has(file))
       if (own.length > 0) owe(check, `${own.join(', ')}: the check's own code`)
@@ -401,6 +401,10 @@ async function owed (from, to) {
     const system = changed.filter(file => file.startsWith('src/') && SYSTEM_FILES.includes(base(file)))
     if (system.length > 0 && !run.has('lab.mjs system') && await codeMoved(before, root, system.map(file => `export * from './${file}'`).join('\n'), root)) {
       owe('lab.mjs system', `${system.join(', ')}: how the step moves matter among a star system's bodies`)
+    }
+    const gas = changed.filter(file => /^src\/lib\/donor(_gas\w*)?\.ts$/.test(file))
+    if (gas.length > 0 && !run.has('lab.mjs gas') && await codeMoved(before, root, 'export * from \'./scripts/lab/gas.js\'', root)) {
+      owe('lab.mjs gas', `${gas.join(', ')}: what a neighbour star's gas is solved by`)
     }
   } finally {
     fs.rmSync(folder, { recursive: true, force: true })
@@ -494,7 +498,8 @@ const CHECKS = {
   'lab.mjs shaders': { own: '^VERDICT every program builds', argv: words => there('node', 'scripts/lab.mjs', 'shaders', ...words), says: byPod(verdict) },
   'lab.mjs mirrors': { own: '^VERDICT the mirrors hold', argv: words => there('node', 'scripts/lab.mjs', 'mirrors', ...words), says: byPod(verdict) },
   'lab.mjs disc': { own: '^VERDICT the traced disc.s map holds', argv: script('scripts/lab.mjs', 'disc'), says: byPod(verdict) },
-  'lab.mjs system': { own: '^VERDICT the step moves matter among the bodies', argv: script('scripts/lab.mjs', 'system'), says: byPod(verdict) }
+  'lab.mjs system': { own: '^VERDICT the step moves matter among the bodies', argv: script('scripts/lab.mjs', 'system'), says: byPod(verdict) },
+  'lab.mjs gas': { own: '^VERDICT the gas keeps its mass', argv: script('scripts/lab.mjs', 'gas'), says: byPod(verdict) }
 }
 // The lanes, each stages of checks run together, side by side; `first` ends before the others begin, and so before a pod
 // is sought. A check marked `here` runs on this machine whatever the landing
@@ -502,7 +507,7 @@ const LANES = {
   first: [['pnpm lint']],
   processor: [['pnpm build'], ['land_cases.mjs', 'laws_cases.mjs']],
   laws: [['pnpm test']],
-  card: [['lab.mjs shaders', 'lab.mjs mirrors', 'lab.mjs disc', 'lab.mjs system']]
+  card: [['lab.mjs shaders', 'lab.mjs mirrors', 'lab.mjs disc', 'lab.mjs system', 'lab.mjs gas']]
 }
 
 // --- A check's limit ---

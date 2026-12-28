@@ -99,14 +99,14 @@ function orbitPast (state: ParticleState, bodies: readonly SystemBody[], least: 
 }
 
 // The list with a neighbour star in it that feeds what stands at the center, at 0.7 of its mass and with a fifth more Radius than its lobe:
-// as far off as a whole turn stays before the camera. With no hole it feeds the list's first body, or a hot star that comes with it
+// as far off as a whole turn stays before the camera, up to where its gas makes a wide disc: nearer than some 26 radii it falls straight in. With no hole it feeds the list's first body, or a hot star that comes with it
 function withNeighbour (state: ParticleState, bodies: readonly SystemBody[]) {
   const holed = state.blackHoleSize > 0
   if (bodies.length + (holed || bodies.length > 0 ? 1 : 2) > SYSTEM_MOST) return state.starSystem
   const fed = holed || bodies.length > 0 ? bodies : readStarSystem(starSystemText([{ name: 'White Dwarf', mass: 1, radius: 0.5, heat: 20000 }]))
   const heavy = holed ? 1 + state.companionSize : fed[0].mass || 1
   const size = holed ? state.blackHoleSize : 100 * state.gridLatticeUnit
-  const closest = +orbitPast(state, holed ? fed : fed.slice(1), Math.min(Math.max(40 / size, 5), 23)).toFixed(1)
+  const closest = +orbitPast(state, holed ? fed : fed.slice(1), Math.min(Math.max(40 / size, 5), 40)).toFixed(1)
   const neighbour = { name: freeName(fed, 'Neighbour'), face: 'donor', mass: +(0.7 * heavy).toFixed(3), closest, radius: +(1.2 * lobeShare(0.7) * closest).toFixed(1), tilt: 60, phase: -50, heat: 4100 }
   return starSystemText([...fed, neighbour])
 }

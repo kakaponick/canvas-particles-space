@@ -315,26 +315,25 @@ node scripts/bench.mjs passes dist --rate 60 --seconds 2 --readback 8 --readback
 
 ## A neighbour star
 
-`donor_pass.ts` (`docs/scene/neighbour_star.md`), a pod's RTX A4500 by Vulkan, read back, no field, the pair filling the
-frame. The composite that reads its layers takes some 340 to 790 µs. A row that feeds costs its march; its ground, 15 000 triangles among the
-bodies, is not timed.
+`donor_pass.ts` and `donor_gas_pass.ts` (`docs/scene/neighbour_star.md`), a pod's Tesla V100 by Vulkan, read back, no field, the pair filling the
+frame. The composite that reads its layers takes some 470 µs. Its ground, 15 000 triangles among the bodies, is not timed.
 
 ```
-node scripts/bench.mjs passes --rate 60 --seconds 3 --readback 8 --readback-passes "neighbour star,composite" --set '{"fieldEnabled":false,"ringEnabled":false,"systemSpeed":0,"donorDiscInner":3.6,"cameraYaw":0,"cameraPitch":0,"blackHoleSize":3.5,"cameraZoom":2.3,"starSystem":"[{\"name\":\"Star\",\"face\":\"neutron\",\"stead\":\"main\",\"radius\":1.32},{\"name\":\"Neighbour\",\"face\":\"donor\",\"mass\":0.7,\"radius\":14,\"closest\":23,\"tilt\":62,\"phase\":-50,\"heat\":4100}]"}'
+node scripts/bench.mjs passes --rate 60 --seconds 3 --readback 8 --readback-passes "neighbour star,composite" --set '{"fieldEnabled":false,"ringEnabled":false,"systemSpeed":0.3,"cameraYaw":0,"cameraPitch":0,"blackHoleSize":0.5,"blackHoleX":0.546,"cameraZoom":7,"starSystem":"[{\"name\":\"Neighbour\",\"face\":\"donor\",\"mass\":0.7,\"radius\":17.1,\"closest\":38,\"tilt\":60,\"phase\":-20,\"heat\":4100}]"}'
 ```
 
 | **Now**, µs a frame | The march |
 |---|---|
-| The command's: the disc and the star across the frame | 7 029 |
-| `blackHoleSize` 2.3, `closest` 33, `cameraZoom` 4: the disc from near | 8 101 |
-| `tilt` 85: along the disc | 11 919 |
+| The command's: the disc and the star across the frame | 4 804 |
+| `cameraZoom` 14: the disc from near | 7 067 |
+| `tilt` 86: along the disc | 4 939 |
 
 **What sets it.**
 - **The pixels the pair covers**: a ray that goes by both the gas's ball and the neighbour's returns at once.
-- **The steps through the gas**, each a black body's colour and, beside the stream or the poles, two lookups of the
-  turbulence. The disc's own eddies, twelve lookups, are read once a ray; read at each step they were the dearest part.
-- **The step's length**: a quarter of the disc's height however the ray slants. Measured along the ray instead, a slanted
-  one took twice the steps.
+- **The steps through the gas**, each a black body's colour and some five lookups of the gas's map.
+- **The step's length**: a quarter of the gas's height, or two cells of its map where it stands high.
+- **The gas's own steps** (`GAS_STEP`) go with the pair's turn, 40 a frame at the most, and a few with a slow pair. Its past, 6 turns, takes some
+  second before a film's first frame, most of it the last half turn on the two finer grids.
 
 ## A star seen near
 

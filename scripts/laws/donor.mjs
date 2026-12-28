@@ -1,6 +1,6 @@
 // A close pair's neighbour and the gas it loses (src/lib/donor.ts, donor_glsl.ts), each held to a law it shares no line
-// with: Eggleton's width of a star that spills over, the stream followed in a frame that does not turn, light's sweep past
-// a mass as an integral. What the noise draws stands outside these laws: a still judges it.
+// with: Eggleton's width of a star that spills over, light's sweep past a mass as an integral. The gas
+// itself is solved on the card alone, and held there: node scripts/lab.mjs gas.
 import { AT_REST, frameOf } from './stand_in.mjs'
 import { cutFunction } from '../mirrors/cut.mjs'
 import { readGlsl } from '../mirrors/glsl_run.mjs'
@@ -11,7 +11,7 @@ const GM = 0.5
 const NEIGHBOUR = { name: 'Neighbour', face: 'donor', mass: 0.7, radius: 40, closest: 14, heat: 4100 }
 
 export default function donor ({ law }, m) {
-  const { firstPoint, lobeShare, rocheWell, createDonorFrame, layDonorShape, streamPath, PATH_POINTS } = m.donor
+  const { firstPoint, lobeShare, rocheWell, createDonorFrame, layDonorShape } = m.donor
   const { SHADOW_RADII } = m.units
   const { starSystemText } = m.star_system
   const length = v => Math.hypot(...v)
@@ -53,9 +53,9 @@ export default function donor ({ law }, m) {
     }
   })
 
-  // The neighbour's tip is where the stream sets out: its surface's end on the line between the two, as the march finds it, against
-  // the stream's own nozzle, 0.013 of the distance wide either way
-  law('The drop and its stream meet at the tip, from a fiftieth of the fed body\'s mass to 20 times it', t => {
+  // The neighbour's tip is where the gas sets out (donor_gas.ts): its surface's end on the line between the two, as the march finds it, against
+  // the neck the gas goes through, 0.013 of the distance wide either way
+  law('The drop ends at the first point, where its gas goes over, from a fiftieth of the fed body\'s mass to 20 times it', t => {
     const run = readGlsl(['well', 'slope', 'outside'].map(name => cutFunction(m.donor_glsl.donorFragment, name).text).join('\n'))
     const frame = createDonorFrame()
     for (const ratio of RATIOS) {
@@ -72,7 +72,6 @@ export default function donor ({ law }, m) {
         return high - frame.first
       }
       t.below(`its tip off the first point, in the distance between the two, at ${ratio}`, Math.abs(tipOf(1)), 0.006)
-      t.is(`the stream's way from there at ${ratio}`, frame.path[0], 0)
       t.above(`the tip of one that fills nine tenths of its lobe at ${ratio}`, tipOf(0.9), 0.013)
       // Behind it nothing of the pair's outer saddle is its: from its far end on, the march finds itself outside
       layDonorShape(ratio, 1, frame)
@@ -111,9 +110,12 @@ export default function donor ({ law }, m) {
     // The gas of the frame: fed at the nearest, spilled no more at the farthest
     const laid = (settings, frames = 1) => frameOf(m, { ...AT_REST, fieldEnabled: false, blackHoleFollowing: false, blackHoleSize: 2, systemSpeed: 0, ...settings }, { frames }).system.donors
     const [close, off] = [0, 180].map(phase => laid({ starSystem: starSystemText([{ ...swings, phase }]) }).each[0])
-    t.is('what it spills at its nearest and at its farthest', `${close.spills} ${off.spills}`, '1 0')
-    t.is('and what its disc holds at each', `${close.held} ${off.held}`, '1 1')
-    t.near('the disc at the farthest, over its width at the nearest', off.outer * off.apart / (close.outer * close.apart), 1, 1e-3)
+    t.is('what it spills at its nearest and at its farthest', `${close.gas.feed} ${off.gas.feed}`, '1 0')
+    t.is('and what falls on its poles at each', `${close.held} ${off.held}`, '1 1')
+    // The gas runs by the pair's own turn: the steps it took over as far as the line between the two swept
+    const [early, late] = [2, 122].map(frames => laid({ starSystem: starSystemText([{ ...NEIGHBOUR, closest: 38, tilt: 0 }]), systemSpeed: 1, donorFlow: 1 }, frames).each[0])
+    const swept = Math.acos([0, 1, 2].reduce((sum, c) => sum + early.turn[c] * late.turn[c], 0))
+    t.near('the gas\'s time over the pair\'s turn', (late.gas.run - early.gas.run) * m.donor_gas.GAS_STEP / swept, 1, 0.01)
     t.is('the pairs of a list with a plain star', laid({ starSystem: starSystemText([{ ...NEIGHBOUR, face: 'plain' }]) }).count, 0)
   })
 
@@ -191,46 +193,6 @@ export default function donor ({ law }, m) {
     const moved = length(alone.map((value, c) => value - last.star[c]))
     t.above('how far it moved the star off the way it goes beside a neighbour of no mass, r_s', moved, 0.3)
     t.below('the star off the three bodies\' own way, as a share of that', length(beside.map((value, c) => value - last.star[c])) / moved, 0.02)
-  })
-
-  // No turning frame: the two bodies go round, and a thing let go at the saddle, moving with it, is pulled by each
-  // where it then stands. No Coriolis's force and no potential to share
-  law('The stream follows what the first point lets go, seen from a frame that does not turn', t => {
-    for (const ratio of RATIOS) {
-      const m2 = ratio / (1 + ratio)
-      const first = firstPoint(ratio)
-      const path = streamPath(ratio, new Float32Array(PATH_POINTS))
-      const start = first - 2e-3 - m2
-      let [x, y, u, v] = [start, 0, -2e-2, start]
-      const step = 2e-4
-      const pull = (px, py, time) => {
-        const [c, s] = [Math.cos(time), Math.sin(time)]
-        const [ax, ay, bx, by] = [px + m2 * c, py + m2 * s, px - (1 - m2) * c, py - (1 - m2) * s]
-        const [a, b] = [Math.hypot(ax, ay) ** 3, Math.hypot(bx, by) ** 3]
-        return [-(1 - m2) * ax / a - m2 * bx / b, -(1 - m2) * ay / a - m2 * by / b]
-      }
-      let widest = 0
-      let next = 1
-      for (let i = 0; i < 40000 && next < PATH_POINTS; i++) {
-        const time = i * step
-        let [fx, fy] = pull(x, y, time)
-        u += fx * step / 2
-        v += fy * step / 2
-        x += u * step
-        y += v * step
-        ;[fx, fy] = pull(x, y, time + step)
-        u += fx * step / 2
-        v += fy * step / 2
-        const [c, s] = [Math.cos(time + step), Math.sin(time + step)]
-        const [ax, ay] = [x * c + y * s + m2, -x * s + y * c]
-        if (Math.hypot(ax, ay) > first * (1 - 0.7 * next / (PATH_POINTS - 1))) continue
-        widest = Math.max(widest, Math.abs(Math.atan2(ay, ax) - path[next]))
-        next++
-      }
-      // (what a light neighbour lets go turns back a little farther out than the path is kept to)
-      t.above(`the points of the path it came to at ${ratio} of the body's mass`, next, PATH_POINTS - 3)
-      t.below('the widest gap between the two angles, radians', widest, 0.002)
-    }
   })
 
   // The drop's face is found and shaded by the slope of the potential, and the march steps by it

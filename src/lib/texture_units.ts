@@ -169,6 +169,9 @@ export const ARRAY_UNITS = {
   sunEven: TEXTURE_UNITS.systemLayer,
   sunOdd: TEXTURE_UNITS.ringLight,
   sunGlowing: TEXTURE_UNITS.flashDelay,
+  // A neighbour star's gas as it is solved, which the programs that step it alone read, and as the pair's march reads it (donor_gas_pass.ts)
+  gasSolved: TEXTURE_UNITS.title,
+  gasLook: TEXTURE_UNITS.shadowShape,
   // An old shock's threads at their own size (supernova_threads.ts), which the program that lays them over alone reads
   supernovaThreads: TEXTURE_UNITS.photons
 } as const

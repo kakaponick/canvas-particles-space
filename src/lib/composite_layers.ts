@@ -21,8 +21,8 @@ ${declareRows(LAYERS_ROWS)}
 
 // main: over the scene, the sky and the dust's echo, before the exposure
 export const LAYERS_FAR_MAIN = `#ifdef SUPERNOVA
-    // The far half of what reaches past the centre: laid once the lens has taken what Light Absorption takes of the light it bends
-    // (LAYERS_WIDE_MAIN), since its pass bent its own; dimmed by what lies before it. The sky alone is dimmed by it, the field's trails
+    // What reaches past the centre and a neighbour's gas there: laid once the lens has taken what Light Absorption takes of the light it
+    // bends (LAYERS_WIDE_MAIN), since their passes bent their own; dimmed by what lies before it. The sky alone is dimmed by it, the field's trails
     // are not, as where it is not parted
     vec3 wideLight = vec3(0.0);
     if (u_bodyFar_wide > 0.0) {
@@ -32,9 +32,9 @@ export const LAYERS_FAR_MAIN = `#ifdef SUPERNOVA
     }
     if (u_bodyFar_straight > 0.0) {
       vec4 beyond = bodyLayer(layerPoint(frag), 0.0);
-      color = color * beyond.a + beyond.rgb * climbed;
+      color *= beyond.a;
       emitted *= beyond.a;
-      wideLight *= beyond.a;
+      wideLight = wideLight * beyond.a + beyond.rgb * climbed;
     }
     if (u_bodyFar_bent > 0.0) {
       vec4 beyond = bodyLayer(mix(layerPoint(frag), layerPx, u_bodyFar_share), 1.0);

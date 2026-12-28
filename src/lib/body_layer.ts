@@ -104,6 +104,12 @@ export interface BodyPass<Frame> {
   underTrails?: () => boolean
   /** Lays it over what the layers hold; what it did (LAID, LEFT, WAITS). Leaves the screen bound and the page's blending */
   draw: (frame: Frame, camera: BodyCamera, layers: BodyLayers) => number
+  /** Runs on what it carries from step to step, with every step of the scene that asks for the body, drawn or not; `whole`: owing nothing */
+  step?: (frame: Frame, whole: boolean) => void
+  /** Copies what it carries into `into` and puts a copy back, as the renderer's save, load and drop (null: nothing is carried) */
+  save?: (into: unknown) => unknown
+  load?: (copy: unknown) => void
+  drop?: (copy: unknown) => void
   /** A frame does not show it */
   rest?: () => void
   /** Takes who paints its pictures, in the stead of one whose context is lost */

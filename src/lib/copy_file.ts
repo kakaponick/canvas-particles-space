@@ -58,11 +58,11 @@ function tellPicture (gl: WebGL2RenderingContext, { framebuffer, width, height, 
   gl.readPixels(0, 0, width, height, gl.RGBA, as === 'bytes' ? gl.UNSIGNED_BYTE : as === 'halves' ? gl.HALF_FLOAT : gl.FLOAT, 0)
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-  return ['picture', width, height, format === gl.RGBA8 ? 'RGBA8' : format === gl.R16F ? 'R16F' : 'RGBA16F', as, from]
+  return ['picture', width, height, format === gl.RGBA8 ? 'RGBA8' : format === gl.R16F ? 'R16F' : format === gl.RGBA32F ? 'RGBA32F' : 'RGBA16F', as, from]
 }
 
 function layPicture (gl: WebGL2RenderingContext, node: CardNode[], bytes: Uint8Array, held: CopyTarget | null): CopyTarget {
-  const [, width, height, format, as, from] = node as unknown as [string, number, number, 'RGBA8' | 'R16F' | 'RGBA16F', keyof typeof BYTES_OF, number]
+  const [, width, height, format, as, from] = node as unknown as [string, number, number, 'RGBA8' | 'R16F' | 'RGBA16F' | 'RGBA32F', keyof typeof BYTES_OF, number]
   const target = copyTarget(gl, held, width, height, gl[format])
   const own = bytes.slice(from, from + width * height * 4 * BYTES_OF[as])
   let pixels: Uint8Array | Uint16Array | Float32Array = as === 'bytes' ? own : as === 'halves' ? new Uint16Array(own.buffer) : new Float32Array(own.buffer)

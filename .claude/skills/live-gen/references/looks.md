@@ -85,10 +85,10 @@ const sun = radius => JSON.stringify([{ name: 'Star', face: 'sun', stead: 'main'
 pre: { fieldEnabled: false, starSystem: sun(0.58), sunTint: 1, lensingFormed: 0, ringFormed: 0 },
 to: { starSystem: sun(3.8), blackHoleSize: 5, ...cam(8, -25, 8, 6) }
 
-// A neighbour star that feeds the hole. The pair is 24 hole radii wide: the way out before it, and from it, goes on to
+// A neighbour star that feeds the hole. The pair is 65 hole radii wide, which leaves its gas room for a disc: the way out before it, and from it, goes on to
 // `cam(600, -20, 8)`, written after `...far`
-pre: { fieldEnabled: false, starSystem: [{ name: 'Neighbour', face: 'donor', mass: 0.7, radius: 6, closest: 14, tilt: 60, phase: -50, heat: 4100 }], systemSpeed: 0.12, donorStream: 1, donorDisc: 1, lensingFormed: 1, ringFormed: 1 },
-to: { blackHoleSize: 4, bloomThreshold: 0.6, ...cam(16, -40, 8, 5) }
+pre: { fieldEnabled: false, starSystem: [{ name: 'Neighbour', face: 'donor', mass: 0.7, radius: 17, closest: 38, tilt: 60, phase: -20, heat: 4100 }], systemSpeed: 0.36, donorStream: 1, donorDisc: 1, lensingFormed: 1, ringFormed: 1 },
+to: { blackHoleSize: 4, bloomThreshold: 0.6, ...cam(42, -40, 8, 5) }
 
 // A galaxy, with no hole. The way out from it: `galaxySize: 1`; then `galaxy: 0, blackHoleFormed: 1` in the next `pre`
 pre: { fieldEnabled: false, starSystem: '', blackHoleFormed: 0, lensingFormed: 0, ringFormed: 0, galaxy: 1, galaxySize: 1 },

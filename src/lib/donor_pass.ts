@@ -4,9 +4,11 @@
 
 import { LAID, LEFT, NEVER, type BodyCamera, type BodyPass } from './body_layer'
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
-import { getUniform, put2, put4, rowUniforms, setUniform3f } from './gl_uniforms'
+import { getUniform, put2, put3, put4, rowUniforms, setUniform3f } from './gl_uniforms'
 import { DONOR_ROWS, donorFragment } from './donor_glsl'
 import type { DonorLaid } from './donor'
+import { GAS_CELL, NECK, NOTHING } from './donor_gas'
+import { createGasPass, dropGasPrograms, gasProgramsLeft, startGasPrograms, type GasCopy, type GasPrograms } from './donor_gas_pass'
 import { SYSTEM_MOST } from './star_system'
 import { motionBluer } from './camera_motion'
 import { shiftLight } from './shift_light'
@@ -19,18 +21,21 @@ import { ARRAY_UNITS, TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
 export interface DonorPrograms {
   volume: ProgramBuild | null
   march: ProgramBuild | null
+  gas: GasPrograms
 }
 
 export function startDonorPrograms (gl: WebGL2RenderingContext): DonorPrograms {
   const quad = { a_position: ATTRIBUTE_LOCATIONS.position }
-  return { volume: startProgram(gl, SUPERNOVA_VERTEX, supernovaVolumeFragment, quad), march: startProgram(gl, SUPERNOVA_VERTEX, donorFragment, quad) }
+  return { volume: startProgram(gl, SUPERNOVA_VERTEX, supernovaVolumeFragment, quad), march: startProgram(gl, SUPERNOVA_VERTEX, donorFragment, quad), gas: startGasPrograms(gl) }
 }
 
 /** null where a program does not build. `builds`: startDonorPrograms' */
 function createDonorPass (gl: WebGL2RenderingContext, builds = startDonorPrograms(gl)) {
   const volumeProgram = finishProgram(gl, builds.volume)
   const marchProgram = finishProgram(gl, builds.march)
-  if (!volumeProgram || !marchProgram) {
+  const gas = createGasPass(gl, builds.gas)
+  if (!volumeProgram || !marchProgram || !gas) {
+    gas?.dispose()
     gl.deleteProgram(volumeProgram)
     gl.deleteProgram(marchProgram)
     return null
@@ -69,13 +74,11 @@ function createDonorPass (gl: WebGL2RenderingContext, builds = startDonorProgram
     down: getUniform(gl, marchProgram, 'u_dnDown'),
     ahead: getUniform(gl, marchProgram, 'u_dnAhead')
   }
-  const path = gl.getUniformLocation(marchProgram, 'u_dnPath')
   gl.useProgram(marchProgram)
   gl.uniform1i(gl.getUniformLocation(marchProgram, 'u_dnVolume'), VOLUME_UNITS.donor)
+  gl.uniform1i(gl.getUniformLocation(marchProgram, 'u_dnGasMap'), ARRAY_UNITS.gasLook)
   gl.uniform1i(gl.getUniformLocation(marchProgram, 'u_systemDepth'), ARRAY_UNITS.systemDepth)
   gl.uniform1i(gl.getUniformLocation(marchProgram, 'u_systemSide'), ARRAY_UNITS.systemSide)
-  // The share of both masses the stream's path was sent for
-  let pathOf = NaN
 
   // Lays a pair over what the bound layers hold. `shared`: the light's time to the pivot, which the bodies' depth is counted by, and
   // `climb` what the camera's climb out of the holes' wells makes of light
@@ -88,12 +91,13 @@ function createDonorPass (gl: WebGL2RenderingContext, builds = startDonorProgram
     const z = -fed[2]
     put4(gl, u.dnView, 'axis.x', view.axisX, 'axis.y', view.axisY, 'focal', view.focal, 'height', view.height)
     setUniform3f(gl, u.eye, x * turn[0] + y * turn[1] + z * turn[2], x * turn[3] + y * turn[4] + z * turn[5], x * turn[6] + y * turn[7] + z * turn[8])
-    put4(gl, u.dnLaid, 'side', laid.side, 'near', SYSTEM_NEAR * shared / apart, 'climb', climb, 'reach', frame.reach)
+    put4(gl, u.dnLaid, 'side', laid.side, 'near', SYSTEM_NEAR * shared / apart, 'climb', climb, 'reach', laid.reach)
     put2(gl, u.dnBody, 'well', laid.well, 'bend', laid.bend)
-    put4(gl, u.dnPair, 'share', frame.share, 'first', frame.first, 'level', frame.level, 'pole', frame.pole)
+    put4(gl, u.dnPair, 'share', frame.share, 'first', frame.first, 'level', laid.level, 'pole', frame.pole)
     put4(gl, u.dnStar, 'light', light, 'kelvin', laid.kelvin, 'heated', look.donorHeated, 'spots', look.donorSpots)
-    put4(gl, u.dnDisc, 'inner', laid.inner, 'outer', laid.outer, 'thick', look.donorDiscThick, 'light', look.donorDisc * light * laid.held)
-    put4(gl, u.dnGas, 'kelvin', look.donorDiscHeat, 'lumps', look.donorDiscLumps, 'clock', laid.clock, 'stream', look.donorStream * light * laid.spills)
+    // (the pair's own speed is the root of both masses over its length, half a Schwarzschild radius a mass)
+    put4(gl, u.dnDisc, 'inner', laid.inner, 'light', look.donorDisc * light, 'last', NECK * frame.first * Math.exp(-laid.gas.rings * GAS_CELL), 'speed', Math.sqrt(0.5 * laid.well / (1 - frame.share)))
+    put3(gl, u.dnGas, 'kelvin', look.donorDiscHeat, 'clock', laid.clock, 'none', Math.log2(laid.gas.deep * NOTHING))
     put4(gl, u.dnFall,
       'pole.x', magnet[0] * turn[0] + magnet[1] * turn[1] + magnet[2] * turn[2],
       'pole.y', magnet[0] * turn[3] + magnet[1] * turn[4] + magnet[2] * turn[5],
@@ -101,19 +105,16 @@ function createDonorPass (gl: WebGL2RenderingContext, builds = startDonorProgram
     setUniform3f(gl, u.right, turn[0], turn[3], turn[6])
     setUniform3f(gl, u.down, turn[1], turn[4], turn[7])
     setUniform3f(gl, u.ahead, turn[2], turn[5], turn[8])
-    if (pathOf !== frame.share) {
-      pathOf = frame.share
-      gl.uniform1fv(path, frame.path)
-    }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
   }
 
   function dispose () {
     gl.deleteProgram(marchProgram)
     gl.deleteTexture(volume)
+    gas?.dispose()
   }
 
-  return { draw, dispose }
+  return { draw, dispose, gas }
 }
 
 /** The neighbours and their gas as the renderer holds them (bodies.ts), made by the first frame that shows one */
@@ -127,23 +128,40 @@ export function createDonorBody (gl: WebGL2RenderingContext, parallel: KHR_paral
   const start = () => { if (!builds && !pass && !failed) builds = startDonorPrograms(gl) }
   const waiting = () => {
     let left = 0
-    for (const build of Object.values(builds ?? {})) if (!programDone(gl, build, parallel)) left++
-    return left
+    if (!builds) return left
+    for (const build of [builds.volume, builds.march]) if (!programDone(gl, build, parallel)) left++
+    return left + gasProgramsLeft(gl, builds.gas, parallel)
+  }
+  function ready (whole: boolean) {
+    if (failed) return NEVER
+    if (pass) return 0
+    const started = !builds
+    start()
+    if (!builds || (!whole && (started || waiting() > 0))) return LEFT
+    pass = createDonorPass(gl, builds)
+    builds = null
+    failed = !pass
+    return failed ? NEVER : 0
   }
   return {
     starts: { donor: start },
     waiting,
-    stands (_, camera) {
-      if (failed) return NEVER
-      if (pass) return 0
-      const started = !builds
-      start()
-      if (!builds || (!camera.whole && (started || waiting() > 0))) return LEFT
-      pass = createDonorPass(gl, builds)
-      builds = null
-      failed = !pass
-      return failed ? NEVER : 0
+    stands: (_, camera) => ready(camera.whole),
+    // The gas runs on with every step of the scene, drawn or not
+    step ({ system: { donors } }, whole) {
+      if (ready(whole) === 0) pass?.gas.step(donors.each, donors.count, whole)
     },
+    save (into) {
+      const was = into as GasCopy | null
+      // One put back before the programs stood is still what there is
+      if (pass) return pass.gas.save(was)
+      return was
+    },
+    load (copy) {
+      if (pass) pass.gas.load(copy as GasCopy | null)
+      else if (copy && ready(true) === 0) (pass as ReturnType<typeof createDonorPass>)?.gas.load(copy as GasCopy)
+    },
+    drop (copy) { pass?.gas.drop(copy as GasCopy | null) },
     // The neighbour's own face: where it stands nearer than the centre it goes before what is there, else under it. Of several the
     // nearest that feeds the centre
     nearest ({ system }) {
@@ -173,13 +191,18 @@ export function createDonorBody (gl: WebGL2RenderingContext, parallel: KHR_paral
           over = true
           continue
         }
+        pass.gas.show(laid, camera.whole)
+        gl.viewport(0, 0, camera.width, camera.height)
         layers.open(0)
         pass.draw(laid, camera, system.shared, 1)
       }
-      if (over && layers.openSystem()) {
+      if (over) {
         for (let k = 0; k < donors.count; k++) {
           const laid = donors.each[order[k]]
           if (laid.side === 0) continue
+          pass.gas.show(laid, camera.whole)
+          gl.viewport(0, 0, camera.width, camera.height)
+          if (!layers.openSystem()) break
           // The list's layer is not brightened by the camera's motion (camera_motion.ts), so the pair takes it here, whole
           const [x, y, z] = laid.fed
           const far = Math.sqrt(x * x + y * y + z * z)
@@ -192,7 +215,9 @@ export function createDonorBody (gl: WebGL2RenderingContext, parallel: KHR_paral
     },
     dispose () {
       pass?.dispose()
-      for (const build of Object.values(builds ?? {})) dropProgram(gl, build)
+      if (!builds) return
+      for (const build of [builds.volume, builds.march]) dropProgram(gl, build)
+      dropGasPrograms(gl, builds.gas)
     }
   }
 }
