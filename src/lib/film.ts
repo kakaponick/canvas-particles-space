@@ -11,6 +11,7 @@ import { DEFAULT_PRESET, BUILT_IN_PRESETS, usePresetStore } from '../store/prese
 import { pickSimulationSettings, type SimulationSettings } from './simulation_presets'
 import { LONGEST_FILM } from './simulation_specs'
 import { einsteinRadius } from './lens_trace'
+import { LIFE_READINGS, hasLife, lifeOf, lifeReading, readingLife } from './life_size'
 import { readShapeSpec, shapePictures } from './shape_spec'
 import { colorToCss, cssToColor } from './scene_color'
 import { EASES, trackValue, trackText, type Ease, type FilmTrack } from './film_track'
@@ -778,8 +779,9 @@ function readShots (source: unknown, duration: number, attempt: Attempt): FilmSh
 }
 
 // Numbers a film reads off the frame the scene drew, at each second, which no setting holds: the Einstein ring
-// the lens draws, in the shadow's radii (measure()'s lens.einstein), which the camera's distance gives
-export const SCENE_READINGS = ['einsteinRadius'] as const
+// the lens draws, in the shadow's radii (measure()'s lens.einstein), which the camera's distance gives; and what the
+// shadow's radius and a second of the scene are in life at the hole's mass (life_size.ts)
+export const SCENE_READINGS = ['einsteinRadius', ...LIFE_READINGS] as const
 
 // Whether a name can be read as a number at a second of the film: one of the caption's or shape's own, the
 // film's second, a number of the scene or one read off its frame
@@ -926,6 +928,11 @@ function readCaptions (source: unknown, length: FilmLength, notes: PlanNote[], a
     // A number in the text is one of the caption's own, the film's second, or a number of the scene
     for (const key of captionKeys(lines)) {
       if (!isValueKey(key, values)) unknownKey(`${where}.text #{${key}}`, [...Object.keys(values), 'seconds', ...SCENE_READINGS, ...Object.keys(SLIDERS)])
+    }
+    for (const { value } of lines.flat()) {
+      if (value?.life && (value.key in values || !hasLife(value.key, unitRead(value.key)))) {
+        fail(`${where}.text #{${value.key}:life}: ${value.key} is no length, mass or speed of the scene. It takes a setting in the hole's radii, in suns, in c or in metres (orbitSize, blackHoleMass, baseSpeed), einsteinRadius, ${LIFE_READINGS.join(' or ')}`)
+      }
     }
     const reveal = oneOf('reveal', entry.reveal, CAPTION_REVEALS)
     const life = to - from
@@ -2320,8 +2327,15 @@ export function captionValue (plan: Pick<FilmPlan, 'settings'>, caption: { value
   if (own) return trackValue(own, time)
   if (key === 'seconds') return time
   if (key === 'einsteinRadius') return frame ? einsteinRadius(frame) : 0
+  if (key === 'shadowKm' || key === 'lifePace') return lifeReading(key, plan.settings)
   return (plan.settings as unknown as Record<string, number>)[key]
 }
+
+// The unit a caption's value is counted in, as life_size.ts reads it
+const unitRead = (key: string) => key === 'einsteinRadius' ? 'radii' : SLIDERS[key]?.unit
+
+/** What a caption's #{key:life} says for a value: "132 million km" */
+export const captionLife = (plan: Pick<FilmPlan, 'settings'>, key: string, value: number) => readingLife(key, unitRead(key), value, lifeOf(plan.settings))
 
 // How visible a caption is at this second: 0 before and after it, 1 between its fades
 export function captionAlpha (caption: { from: number, to: number, fade: number }, time: number) {
@@ -2459,7 +2473,11 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              "accent" colour, and #{cameraZoom:1} is the scene's own number as it stands at
                              that second, with one digit after the point (#{key:1,} writes a comma,
                              #{seconds:0} is the film's second) or a number of the caption's own from
-                             "values": { "years": [[2, 0], [8, 13.8, "linear"]] }. Greek, mathematics and
+                             "values": { "years": [[2, 0], [8, 13.8, "linear"]] }. #{orbitSize:life} says in
+                             English what a length, a mass or a speed of the scene is in life at blackHoleMass
+                             suns, with its unit ("132 million km"); shadowKm, the kilometres of the shadow's
+                             radius, and lifePace, the seconds of life in one of the scene's, are read as any
+                             number is, for words in another language. Greek, mathematics and
                              the signs of the sky (λ Δ ∞ ≈ √ → ☉ ⊕ ♃) are the same on every machine.
                              "reveal": ${CAPTION_REVEALS.join(' | ')} brings the words in one at a time over
                              "revealOver" seconds, unit k of n at k / n of it; "revealAt": [0, 0.4, 1.1] gives

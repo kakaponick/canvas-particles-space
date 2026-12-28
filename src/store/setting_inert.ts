@@ -9,6 +9,7 @@ import {
   CURSOR_SETTING_KEYS, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS, SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS, readGate,
   type GatePart
 } from '../lib/simulation_specs'
+import { lifeOf } from '../lib/life_size'
 import type { SettingsCategory } from '../lib/settings_categories'
 import { useFilmStore } from './film_store'
 import { useParticleStore, type ParticleState } from './particle_store'
@@ -81,3 +82,14 @@ export const useTurnInert = (category: SettingsCategory) => useInertStore(state 
 const AFTER_POINTER: readonly string[] = [...CURSOR_SETTING_KEYS, ...HOLE_SPRING]
 export const useIdleInFilm = (key: string) => useFilmStore(state =>
   state.open && state.tweaking && AFTER_POINTER.includes(key) ? 'in a film the hole stands at Position X and Position Y, whatever the pointer does' : undefined)
+
+// The hole's mass is not read where what stands in its place has a mass or a size of its own (life_size.ts)
+const MEASURED = { hole: undefined, Earth: 'the Earth stands here, measured by its own size', 'neutron star': 'a neutron star stands here, and weighs 1.4 suns' } as const
+const useIdleMass = (key: string) => useParticleStore(state => key === 'blackHoleMass' ? MEASURED[lifeOf(state).of] : undefined)
+
+/** Why a row changes nothing where no gate says it, for its `data-idle` */
+export function useIdle (key: string) {
+  const film = useIdleInFilm(key)
+  const mass = useIdleMass(key)
+  return film ?? mass
+}

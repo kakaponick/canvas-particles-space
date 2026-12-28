@@ -5,6 +5,7 @@ import { blackBodyLight } from '../lib/black_body'
 import { useOpenBody } from '../store/system_open'
 import { sceneHooks } from '../lib/scene_hooks'
 import { entryText, typedValue } from '../lib/setting_entry'
+import { bodyFieldLife, bodyLife, lifeOf } from '../lib/life_size'
 import { inUnit, unitNote } from '../lib/simulation_specs'
 import {
   NAME_MOST, SYSTEM_FIELDS, SYSTEM_KEYS, SYSTEM_MOST, bodyInStead, readStarSystem, sameOrbits, writeStarSystem, type SystemBody, type SystemKey, type SystemNumber, type SystemNumberKey, type SystemStead
@@ -279,6 +280,7 @@ const NumberRow = memo(function NumberRow ({ index, part }: { index: number, par
   // A body that passes once comes from no farther round than its passage reaches
   const widest = useParticleStore(state => part === 'phase' ? widestPhase((readStarSystem(state.starSystem)[index] ?? BLANK).eccentricity) : Infinity)
   const onChange = useCallback((next: number) => moveField(index, part, next), [index, part])
+  const life = useParticleStore(state => bodyFieldLife(readStarSystem(state.starSystem)[index] ?? BLANK, part, field.unit, lifeOf(state)))
   return (
     <SliderControl
       id={`body-${part}`}
@@ -295,6 +297,7 @@ const NumberRow = memo(function NumberRow ({ index, part }: { index: number, par
       description={field.hint}
       unitNote={unitNote(field.unit)}
       resetValue={OWN.has(part) ? undefined : field.default}
+      life={life}
       part={part}
       idle={idle}
       onChange={onChange}
@@ -439,6 +442,15 @@ const NameRow = memo(function NameRow ({ index, part }: { index: number, part: '
   )
 })
 
+// What the body is in life, at the hole's mass, in two lines whose place is kept
+const BodyLife = memo(function BodyLife ({ index }: { index: number }) {
+  const text = useParticleStore((state) => {
+    const body = readStarSystem(state.starSystem)[index]
+    return body ? bodyLife(body, lifeOf(state), state.companionSize) : ''
+  })
+  return <p title={text} className="box-content line-clamp-2 min-h-8 px-[1.625rem] pb-1 pt-0.5 text-micro leading-4 text-ink-2">{text}</p>
+})
+
 function FieldRow ({ index, part }: { index: number, part: SystemKey }) {
   if (part === 'name') return <NameRow index={index} part={part} />
   if (part === 'round') return <RoundRow index={index} part={part} />
@@ -452,7 +464,7 @@ const Fields = memo(function Fields ({ index }: { index: number }) {
     <>
       {RUNS.map(({ label, keys }) => {
         const rows = keys.map(key => <FieldRow key={key} index={index} part={key} />)
-        return label === '' ? <div key="body">{rows}</div> : <SettingsGroup key={label} label={label}>{rows}</SettingsGroup>
+        return label === '' ? <div key="body">{rows}<BodyLife index={index} /></div> : <SettingsGroup key={label} label={label}>{rows}</SettingsGroup>
       })}
     </>
   )

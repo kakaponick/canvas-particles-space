@@ -178,7 +178,7 @@ shapes, the captions. Shapes and captions share one 2D canvas, never the scene's
   machine's own face would make the same film a different video elsewhere.
 - **A caption's text is written as popular science is** (`caption_text.ts`): a mark is a sign with a brace
   right after it, so plain text's underscores and asterisks are never marks (`_{s}`, `^{2}`, `*{term}`,
-  `#{key:1}` a number read from the film at that second).
+  `#{key:1}` a number read from the film at that second, `#{key:life}` what it is in life, in English with its unit).
 - **The fonts**: behind every bundled face stand Noto Sans, Noto Sans Math and Noto Sans Symbols in
   `public/fonts`, each declared in `index.css` with only the characters the faces before it lack, so a caption
   loads no file it will not use and the page none. `COVERED` in `caption_text.ts` is every character they

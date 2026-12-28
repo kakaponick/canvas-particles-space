@@ -29,6 +29,8 @@ interface SliderControlProps extends RowPart {
   description?: string
   // What the value's unit counts, where its sign alone does not say (simulation_specs.ts, unitNote)
   unitNote?: string
+  // What the value is in life at the hole's mass, for a row that sets no setting of its own (life_size.ts)
+  life?: string
   // Tints the range and the needle with this colour, for a row that sets a colour's share
   fillColor?: string
   // The default: the value Delete returns to, notched on the axis, written beside a value that left it, and
@@ -41,8 +43,9 @@ interface SliderControlProps extends RowPart {
   // of the palette)
   bare?: boolean
   // How the range spreads along the track: the value at a share p of it is min + (max - min) * p^curve, and
-  // a range that crosses zero is spread so from zero each way (SimulationSettingSpec.curve); absent or 1, evenly
-  curve?: number
+  // a range that crosses zero is spread so from zero each way (SimulationSettingSpec.curve); 'log', every power of ten
+  // alike; absent or 1, evenly
+  curve?: number | 'log'
   // Nothing lies between its steps (a count of things): the wheel sets it at once, with no way in between
   whole?: boolean
   // The value a typed text stands for, null where it is none, and what the number's field starts with: a
@@ -93,7 +96,8 @@ const decimalsOf = (step: number) => Math.max(0, Math.min(6, Math.ceil(-Math.log
 // Where a value sits along the track, as a share of it, and the value at a share; both even at curve 1. A
 // curved range that crosses zero keeps zero where an even track has it and spreads each side from there, so
 // either way keeps room for the values near zero
-function shareOf (value: number, min: number, max: number, curve: number) {
+function shareOf (value: number, min: number, max: number, curve: number | 'log') {
+  if (curve === 'log') return Math.min(Math.max(Math.log(value / min) / Math.log(max / min), 0), 1)
   const even = Math.min(Math.max((value - min) / (max - min), 0), 1)
   if (curve === 1) return even
   if (min >= 0 || max <= 0) return even ** (1 / curve)
@@ -102,8 +106,10 @@ function shareOf (value: number, min: number, max: number, curve: number) {
     ? zero + (1 - zero) * Math.min(value / max, 1) ** (1 / curve)
     : zero - zero * Math.min(value / min, 1) ** (1 / curve)
 }
-function valueAtShare (share: number, min: number, max: number, curve: number) {
+function valueAtShare (share: number, min: number, max: number, curve: number | 'log') {
   const along = Math.min(Math.max(share, 0), 1)
+  // Three figures, as such a value is written
+  if (curve === 'log') return Number((min * (max / min) ** along).toPrecision(3))
   if (curve === 1 || min >= 0 || max <= 0) return min + (max - min) * along ** curve
   const zero = -min / (max - min)
   return along >= zero
@@ -119,7 +125,7 @@ function onStep (raw: number, min: number, max: number, step: number) {
 
 // A curved slider moved by a key or a wheel notch: the share of the track along it, and never less than one
 // step of the value, so its low end, where a share holds less than a step, is still crossed step by step
-function movedAlong (value: number, direction: number, share: number, min: number, max: number, step: number, curve: number) {
+function movedAlong (value: number, direction: number, share: number, min: number, max: number, step: number, curve: number | 'log') {
   const next = onStep(valueAtShare(shareOf(value, min, max, curve) + direction * share, min, max, curve), min, max, step)
   return next !== value ? next : onStep(value + direction * step, min, max, step)
 }
@@ -127,7 +133,9 @@ function movedAlong (value: number, direction: number, share: number, min: numbe
 // The value a key moves a slider to: a share of its track (KEY_SHARE an arrow, PAGE_SHARE a Page key), on the
 // slider's step and never less than one, so a range of many steps is crossed in as many presses as a range of
 // few; with Shift, the fine hand, one step an arrow and PAGE_STEPS a Page key
-function keyed (value: number, direction: number, page: boolean, fine: boolean, min: number, max: number, step: number, curve: number) {
+function keyed (value: number, direction: number, page: boolean, fine: boolean, min: number, max: number, step: number, curve: number | 'log') {
+  // The finest step of a track of powers of ten is one of the value's third figure
+  if (fine && curve === 'log') return onStep(value + direction * (page ? PAGE_STEPS : 1) * Math.max(10 ** (Math.floor(Math.log10(value)) - 2), step), min, max, step)
   if (fine) return onStep(value + direction * step * (page ? PAGE_STEPS : 1), min, max, step)
   if (curve !== 1) return movedAlong(value, direction, page ? PAGE_SHARE : KEY_SHARE, min, max, step, curve)
   const stride = Math.max(step, Math.round((max - min) * (page ? PAGE_SHARE : KEY_SHARE) / step) * step)
@@ -137,7 +145,12 @@ function keyed (value: number, direction: number, page: boolean, fine: boolean, 
 // The round values an axis is ticked at, as shares of its length in percent: every step of a range of a
 // dozen steps or fewer, else 1, 2 or 5 times a power of ten that puts some eight ticks along it. A curved
 // range crowds them as its values crowd, so the ticks say how the track is spread
-function tickShares (min: number, max: number, step: number, curve: number) {
+function tickShares (min: number, max: number, step: number, curve: number | 'log') {
+  if (curve === 'log') {
+    const decades: number[] = []
+    for (let power = Math.ceil(Math.log10(min) - 1e-9); power <= Math.log10(max) + 1e-9; power++) decades.push(shareOf(10 ** power, min, max, curve) * 100)
+    return decades
+  }
   const span = max - min
   const steps = Math.round(span / step)
   const values: number[] = []
@@ -205,6 +218,7 @@ function SliderControl ({
   settingKey,
   part,
   idle,
+  life,
   bare = false,
   readValue,
   entryText
@@ -531,6 +545,7 @@ function SliderControl ({
       data-hint-value={description ? formatValue(value) : undefined}
       data-hint-paste={description ? '' : undefined}
       data-hint-unit={description ? unitNote : undefined}
+      data-hint-life={life}
       data-inert={inert}
       data-part={part}
       data-idle={idle}

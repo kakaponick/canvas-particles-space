@@ -5,9 +5,11 @@ import { cn, isTextEntry } from '../../lib/utils'
 import { sayOverScene } from '../../store/scene_pointer_store'
 import { BACKGROUND_ROW, categoryOf, rowKindOf } from '../../store/setting_changes'
 import { recordAs } from '../../store/setting_history'
+import { useParticleStore } from '../../store/particle_store'
 import { useWorkspace } from '../../store/workspace_store'
 import { settingsCategory } from '../../lib/settings_categories'
-import { readGate } from '../../lib/simulation_specs'
+import { lifeOf, settingLife } from '../../lib/life_size'
+import { SIMULATION_SETTING_SPECS, readGate, realAt, type SimulationSettingSpec } from '../../lib/simulation_specs'
 import { faceName } from '../../lib/system_words'
 import { nameOfSetting, revealSetting } from '../deck/hosts'
 
@@ -24,6 +26,7 @@ import { nameOfSetting, revealSetting } from '../deck/hosts'
 //                     clipboard's text, and the row marks the event taken where the text was a value, or says `why` it
 //                     was none where it can
 //   data-hint-unit    what its unit counts, where the unit's sign does not say (simulation_specs.ts, unitNote)
+//   data-hint-life    what the value of a body's field is in life; a setting's is worked out as the menu opens (life_size.ts)
 //   data-setting-key  the setting it sets, when it can be pinned to the Bench
 //   data-inert        the entry of its gate that holds it back while it changes nothing (setting_inert.ts)
 //   data-part         the field of a star system's body it sets, where it sets no setting of its own (row_parts.tsx)
@@ -56,6 +59,9 @@ interface OpenMenu {
   pastes: boolean
   // What the value's unit counts, where its sign alone does not say
   unit: string | undefined
+  // What the value is in life, and nature's value where the hole's mass fixes it
+  life: string | undefined
+  real: string | undefined
   // What holds the setting back, as its gate writes it: 'lensingEnabled', '!a', 'a|b', 'a<1'
   inert: string | undefined
   // The field of a body the row sets, and why it changes nothing now
@@ -73,8 +79,21 @@ interface OpenMenu {
   returnFocus: HTMLElement | null
 }
 
+// What a setting's value is in life at the hole's mass, and nature's value of one that mass fixes
+function lifeOfSetting (key: string | undefined) {
+  const spec = key === undefined ? undefined : (SIMULATION_SETTING_SPECS as Record<string, SimulationSettingSpec>)[key]
+  if (key === undefined || !spec || spec.unit === 'suns') return {}
+  const state = useParticleStore.getState()
+  const life = lifeOf(state)
+  return {
+    life: settingLife(key, spec.unit, (state as unknown as Record<string, number>)[key], life),
+    real: spec.realBy ? spec.format(realAt(spec, life.suns) as number) : undefined
+  }
+}
+
 function readRow (row: HTMLElement) {
   const key = row.dataset.settingKey
+  const { life, real } = lifeOfSetting(key)
   return {
     label: row.dataset.hintLabel ?? '',
     hint: row.dataset.hint ?? '',
@@ -83,6 +102,8 @@ function readRow (row: HTMLElement) {
     value: row.dataset.hintValue,
     pastes: row.dataset.hintPaste !== undefined,
     unit: row.dataset.hintUnit,
+    life: row.dataset.hintLife ?? life,
+    real,
     inert: row.dataset.inert,
     part: row.dataset.part,
     idle: row.dataset.idle,
@@ -420,6 +441,8 @@ function HintMenu () {
         <div id={hintId}>
           <p className="mt-0.5 text-label leading-5 text-ink-2">{menu.hint}</p>
           {menu.unit !== undefined && <p className="text-label leading-5 text-ink-2">{menu.unit}</p>}
+          {menu.life !== undefined && <p className="text-label leading-5 text-ink">{`${menu.value} here is ${menu.life}`}</p>}
+          {menu.real !== undefined && <p className="text-label leading-5 text-ink-2">{`A star like the Sun: ${menu.real}`}</p>}
           {menu.reset !== undefined && !menu.changed && <p className="text-label leading-5 text-ink-2">At its default</p>}
           {menu.idle !== undefined && <p className="text-label leading-5 text-ink">Changes nothing now: {menu.idle}</p>}
         </div>

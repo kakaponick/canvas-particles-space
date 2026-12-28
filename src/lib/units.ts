@@ -359,10 +359,35 @@ export const LAST_SCATTERING_Z = 1089.9
 export const COSMIC_KELVIN = 2.725
 // The Sun's surface, in kelvin (the IAU's nominal 5772, 2015): the starlight of a galaxy like ours, taken together
 export const SUN_KELVIN = 5772
-// The Schwarzschild radius of a pulsar, in km: 2.95325 a mass of the Sun (2 G M / c^2, the IAU's nominal G M), at the
-// 1.4 of them the measured pulsars crowd round (Özel and Freire 2016). It gives a neutron star, whose mass the scene
-// does not have, a size in km
-export const PULSAR_RS_KM = 1.4 * 2.95325
+// The Sun: its pull, G M, in km^3 a second squared, and its radius in km (the IAU's nominal ones, 2015); and the
+// astronomical unit in km (exact, by its definition of 2012)
+export const SUN_GM = 1.3271244e11
+export const SUN_KM = 695700
+export const AU_KM = 149597870.7
+
+/** What a Schwarzschild radius of the scene is in life: its kilometres, and the seconds light takes over it */
+export interface LifeSize {
+  km: number
+  seconds: number
+}
+// The two numbers where a Schwarzschild radius is so many kilometres
+const sizeOfKm = (km: number): LifeSize => ({ km, seconds: km / LIGHT_KM_S })
+/**
+ * The two numbers of a hole of `suns` masses of the Sun, r_s = 2 G M / c^2: the one place a mass in suns becomes a
+ * length or a time. Every law of the scene counts in r_s and r_s / c, so a mass moves nothing in it, and only says
+ * what its lengths and its times are.
+ */
+export const lifeSize = (suns: number) => sizeOfKm(2 * SUN_GM * suns / (LIGHT_KM_S * LIGHT_KM_S))
+/**
+ * The same where a body of a known size is the measure and no hole's mass: a body whose radius is `km` kilometres in
+ * life and `rs` Schwarzschild radii in the scene. So the Earth, whose picture is drawn by its own kilometres.
+ */
+export const lifeSizeBy = (km: number, rs: number) => sizeOfKm(km / rs)
+
+// The mass of a neutron star, in suns: the 1.4 the measured pulsars crowd round (Özel and Freire 2016), which it keeps
+// whatever the hole's mass is, since none is known much under or over it; and its Schwarzschild radius, in km
+export const PULSAR_SUNS = 1.4
+export const PULSAR_RS_KM = lifeSize(PULSAR_SUNS).km
 // A megaparsec in km, a billion Julian years in seconds
 const MEGAPARSEC_KM = 3.0857e19
 const BILLION_YEARS_S = 3.15576e16

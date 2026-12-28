@@ -1,5 +1,5 @@
 // A film caption's text, parsed once. Its marks: r_{s} lowered, c^{2} raised, *{event horizon} stressed,
-// #{cameraZoom:1} a number read from the film as it plays. Each is a sign and a brace, so an underscore or an asterisk
+// #{cameraZoom:1} a number read from the film as it plays, #{orbitSize:life} what it is in life. Each is a sign and a brace, so an underscore or an asterisk
 // of the text's own stays plain.
 import { fail } from './agent_values'
 
@@ -9,11 +9,12 @@ export interface CaptionRun {
   shift: -1 | 0 | 1
   // Drawn in the caption's accent colour
   accent: boolean
-  // A live number in place of words: the key it reads, the digits after its point, and a comma for the point
-  value: { key: string, digits: number, comma: boolean } | null
+  // A live number in place of words: the key it reads, the digits after its point, and a comma for the point; or what it
+  // is in life, in words with their unit (life_size.ts)
+  value: { key: string, digits: number, comma: boolean, life: boolean } | null
 }
 
-const VALUE_SPEC = /^([A-Za-z][A-Za-z0-9]*)(?::(\d)(,)?)?$/
+const VALUE_SPEC = /^([A-Za-z][A-Za-z0-9]*)(?::(?:(\d)(,)?|(life)))?$/
 
 function parseLine (line: string, where: string): CaptionRun[] {
   const runs: CaptionRun[] = []
@@ -35,8 +36,8 @@ function parseLine (line: string, where: string): CaptionRun[] {
         if (sign === '#') {
           const end = line.indexOf('}', at + 2)
           const spec = end < 0 ? null : VALUE_SPEC.exec(line.slice(at + 2, end).trim())
-          if (!spec) fail(`${where}: #{...} takes a key and the digits after its point, as in #{cameraZoom:1} or #{years:1,} for a comma`)
-          runs.push({ text: '', shift, accent, value: { key: spec[1], digits: spec[2] === undefined ? 0 : Number(spec[2]), comma: spec[3] === ',' } })
+          if (!spec) fail(`${where}: #{...} takes a key and the digits after its point, as in #{cameraZoom:1}, #{years:1,} for a comma, or #{orbitSize:life} for its size in life`)
+          runs.push({ text: '', shift, accent, value: { key: spec[1], digits: spec[2] === undefined ? 0 : Number(spec[2]), comma: spec[3] === ',', life: spec[4] === 'life' } })
           at = end + 1
         } else if (sign === '*') {
           at = read(at + 2, shift, true, true)

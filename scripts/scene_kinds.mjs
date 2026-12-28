@@ -70,7 +70,7 @@ const LAWS = {
   'a spiral galaxy: its stars, gas and dust in closed form, their light along a ray, the dust between its middle and each place, and the layer they are drawn into, built and sent from the ground': ['galaxy.ts', 'galaxy_shaders.ts', 'galaxy_pass.ts'],
   'a star cluster: where its stars stand, what each is, how it is exposed': ['star_cluster.ts'],
   'the layers the bodies drawn by passes of their own hand the composite, its part that lays them, and what stands at the centre: the ball that hides matter and the plane that parts it': ['body_layer.ts', 'composite_layers.ts', 'centre.ts'],
-  'the state in numbers: the world, the pair, the stars and the field, measured': ['scene_measure.ts']
+  'the state in numbers: the world, the pair, the stars and the field, measured, and what its lengths and times are in life': ['scene_measure.ts', 'life_size.ts']
 }
 
 // The show: what a film puts on the frame beside the physics. It may read the laws

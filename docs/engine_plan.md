@@ -15,7 +15,6 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 | 3.2 A render stops and goes on | | A render that breaks off loses nothing |
 | 3.3 One shot over several pods | 3.2 | A film without cuts shares its frames among pods |
 | 3.4 A second camera | | Two views of one matter in one frame |
-| 5.1 The hole's mass in suns | | Kilometres and seconds for every body |
 | 6.2 A pair's rays on a grid | | Two close shadows bend each other as in nature |
 
 ## Taking a piece
@@ -92,23 +91,6 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
   show two views of one matter in one frame: an inset, a side view beside the front one.
 - **Done when.** A film shows a pair from above in an inset over its main view. What a second view costs is measured,
   and one view costs what it did.
-
-## 5. Real sizes
-
-### 5.1 The hole's mass in suns
-
-- **Now.** Lengths are the hole's radii and masses its own. Kilometres stand in the pulsar's light cylinder
-  (`PULSAR_RS_KM`), a film's globe and Frame Size, each apart; the galaxy and the near Sun have paces of their own.
-  The Earth has its own kilometres and seconds (`EARTH_KM`, Earth's Time), under a light slower than nature's
-  (`LIGHT_LEAST`).
-- **Target.** One setting, the hole's mass in suns, gives the kilometres of a Schwarzschild radius and the seconds light
-  takes over it. `measure()`, `describe`, a film's captions and the list's fields say both measures. Where nature fixes
-  a ratio at that mass (a Sun-like star's radius, where it is torn), it is that slider's `real` mark.
-- **Way.** One function of `units.ts` holds the two numbers and nothing else multiplies suns. It moves no matter. The
-  hole's mass is no measure of the Earth, whose kilometres come of its own radius: where it stands, that function is
-  handed them.
-- **Done when.** Laws: one sun gives 2.953 km and 9.85 microseconds, and by the two numbers a circle one astronomical
-  unit out takes a year. A scene draws the same bytes at two masses.
 
 ## 6. One law of light for two holes
 

@@ -30,13 +30,13 @@
 
 import { createRandom, nextRandom, streamSeed, type Random } from './random'
 import { hasFace } from './star_system'
+import { SUN_KM } from './units'
 import type { SimulationSettings } from './simulation_presets'
 
 const DEGREE = Math.PI / 180
 
-/** Kilometres. SUN_GRANULE: a granule across, 1300 km middle to middle, in Sun radii */
-export const SUN_RADIUS_KM = 695700
-export const SUN_GRANULE = 1300 / SUN_RADIUS_KM
+/** A granule across, 1300 km middle to middle, in Sun radii */
+export const SUN_GRANULE = 1300 / SUN_KM
 
 /** The upright field at an umbra's edge, gauss (Jurcak and others 2018) */
 export const UMBRA_GAUSS = 1867

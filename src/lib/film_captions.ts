@@ -4,7 +4,7 @@
 import { TITLE_FONTS } from './title_sprite'
 import type { CompositeSettings } from './particle_renderer'
 import { shadowScaleAt } from './kerr_shadow'
-import { MIN_CONTRAST, PLATE_CONTRAST, captionAlpha, captionValue, type FilmCaption, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint } from './film'
+import { MIN_CONTRAST, PLATE_CONTRAST, captionAlpha, captionLife, captionValue, type FilmCaption, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint } from './film'
 
 export type CaptionFrame = Pick<CompositeSettings, 'letterbox' | 'cameraZoom' | 'holeShownX' | 'holeShownY' | 'horizon' | 'einstein' |
   'companionRadius' | 'companionShownX' | 'companionShownY' | 'shakeX' | 'shakeY' | 'zoomX' | 'zoomY' | 'shadowShape' | 'spinAxis'>
@@ -480,7 +480,7 @@ const steady = new WeakMap<FilmCaption, { room: number, width: number }>()
 
 function fitCaption (ctx: CanvasRenderingContext2D, plan: FilmPlan, caption: FilmCaption, time: number, size: number, room: number, frame: CaptionFrame): Fit {
   const live = caption.lines.some(line => line.some(run => run.value))
-  const write = (run: CaptionRun, value: number) => run.value ? writeNumber(value, run.value.digits, run.value.comma) : run.text
+  const write = (run: CaptionRun, value: number) => !run.value ? run.text : run.value.life ? captionLife(plan, run.value.key, value) : writeNumber(value, run.value.digits, run.value.comma)
   const read = (run: CaptionRun) => run.value ? write(run, captionValue(plan, caption, run.value.key, time, frame)) : run.text
   const key = live ? `${room}|${size}|${caption.lines.map(line => line.map(read).join('')).join('\n')}` : `${room}|${size}`
   const kept = fitted.get(caption)
@@ -511,9 +511,10 @@ export function loadCaptionFonts (plan: Pick<FilmPlan, 'captions'> & Partial<Pic
   const loads = plan.captions
     .filter(caption => caption.font !== 'system')
     .map(caption => {
-      // A live number may come to show any digit
-      const live = caption.lines.some(line => line.some(run => run.value))
-      return document.fonts.load(captionFont(caption, 32), captionLetters(caption.lines) + (live ? '0123456789.,-' : '')).catch(() => undefined)
+      // A live number may come to show any digit, and one in life's words any letter of its units
+      const values = caption.lines.flatMap(line => line.flatMap(run => run.value ?? []))
+      const letters = (values.length > 0 ? '0123456789.,-' : '') + (values.some(value => value.life) ? 'abcdefghijklmnopqrstuvwxyzE/^×µ ' : '')
+      return document.fonts.load(captionFont(caption, 32), captionLetters(caption.lines) + letters).catch(() => undefined)
     })
   for (const graphic of plan.graphics ?? []) {
     if (graphic.kind !== 'plot') continue

@@ -6,9 +6,12 @@ import {
   SIMULATION_COLOR_DESCRIPTIONS, SIMULATION_PLAIN_DESCRIPTIONS, SIMULATION_SETTING_DESCRIPTIONS, SIMULATION_SHAPE_DESCRIPTIONS,
   SIMULATION_SWITCH_DESCRIPTIONS, SIMULATION_SYSTEM_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS
 } from './setting_descriptions'
+import { bodyLife, lifeOf, settingLife } from './life_size'
+import type { SimulationSettings } from './simulation_presets'
 import {
-  PLAIN_SETTING_CATEGORIES, PLAIN_SETTING_GATES, SETTINGS_CATEGORY_IDS, SETTING_UNITS, SIMULATION_PLAIN_KEYS, SIMULATION_SWITCH_KEYS, type SettingUnit
+  PLAIN_SETTING_CATEGORIES, PLAIN_SETTING_GATES, SETTINGS_CATEGORY_IDS, SETTING_UNITS, SIMULATION_PLAIN_KEYS, SIMULATION_SWITCH_KEYS, realAt, type SettingUnit
 } from './simulation_specs'
+import { readStarSystem } from './star_system'
 
 // What to describe. Each part narrows the answer and they add up; a string is the text alone
 export interface DescribeQuery {
@@ -23,9 +26,10 @@ export interface DescribeQuery {
 }
 
 // The fields a setting is described by. A slider has all but `type`; `real`, `gate` and `options` only where
-// its spec has them (simulation_specs.ts says what each means)
+// its spec has them (simulation_specs.ts says what each means); `life` only where its value is a length, a mass or a speed:
+// what it is in kilometres and suns at the hole's mass (life_size.ts)
 export const DESCRIBE_FIELDS = [
-  'key', 'label', 'value', 'default', 'min', 'max', 'step', 'unit', 'options', 'real', 'gate', 'category', 'type', 'hint', 'description'
+  'key', 'label', 'value', 'life', 'default', 'min', 'max', 'step', 'unit', 'options', 'real', 'gate', 'category', 'type', 'hint', 'description'
 ] as const
 
 type Values = Record<string, unknown>
@@ -40,6 +44,12 @@ const colorText = SIMULATION_COLOR_DESCRIPTIONS as Record<string, string>
 const shapeText = SIMULATION_SHAPE_DESCRIPTIONS as Record<string, string>
 const systemText = SIMULATION_SYSTEM_DESCRIPTIONS as Record<string, string>
 const wordsText = SIMULATION_TEXT_DESCRIPTIONS as Record<string, string>
+
+// Each body of a list in kilometres and suns, by its name; undefined for no list
+function livesOf (written: string, life: ReturnType<typeof lifeOf>, second: number) {
+  const bodies = readStarSystem(written)
+  return bodies.length === 0 ? undefined : Object.fromEntries(bodies.map(body => [body.name, bodyLife(body, life, second)]))
+}
 
 // `state` is the settings as they stand, `defaults` the Default preset's
 export function describeSettings (query: string | DescribeQuery | undefined, state: Values, defaults: Values) {
@@ -68,19 +78,23 @@ export function describeSettings (query: string | DescribeQuery | undefined, sta
   const only = (entry: Entry): Entry =>
     Object.fromEntries((fields ?? Object.keys(entry)).filter(field => entry[field] !== undefined).map(field => [field, entry[field]]))
 
+  // What the scene's units are in life as it stands, and nature's values with them
+  const life = lifeOf(state as unknown as SimulationSettings)
+
   const sliders = Object.entries(SLIDERS)
     .filter(([key, spec]) => wanted(key, spec.category, sliderName(spec), settingText[key]))
     .map(([key, spec]) => only({
       key,
       label: sliderName(spec),
       value: state[key],
+      life: settingLife(key, spec.unit, state[key] as number, life),
       default: defaults[key],
       min: spec.min,
       max: spec.max,
       step: spec.step,
       unit: spec.unit,
       options: spec.options,
-      real: spec.real,
+      real: realAt(spec, life.suns),
       gate: spec.gate,
       category: spec.category,
       hint: spec.hint,
@@ -97,7 +111,7 @@ export function describeSettings (query: string | DescribeQuery | undefined, sta
     .map(([key, spec]) => only({ key, label: spec.label, value: state[key], default: defaults[key], gate: spec.gate, category: spec.category, type: 'shape', hint: spec.hint, description: shapeText[key] }))
   const systems = Object.entries(SYSTEMS)
     .filter(([key, spec]) => wanted(key, spec.category, spec.spokenName ?? spec.label, systemText[key]))
-    .map(([key, spec]) => only({ key, label: spec.spokenName ?? spec.label, value: state[key], default: defaults[key], gate: spec.gate, category: spec.category, type: 'bodies', hint: spec.hint, description: systemText[key] }))
+    .map(([key, spec]) => only({ key, label: spec.spokenName ?? spec.label, value: state[key], life: livesOf(state[key] as string, life, state.companionSize as number), default: defaults[key], gate: spec.gate, category: spec.category, type: 'bodies', hint: spec.hint, description: systemText[key] }))
   const texts = Object.entries(TEXTS)
     .filter(([key, spec]) => wanted(key, spec.category, spec.label, wordsText[key]))
     .map(([key, spec]) => only({ key, label: spec.label, value: state[key], default: defaults[key], gate: spec.gate, category: spec.category, type: 'text', hint: spec.hint, description: wordsText[key] }))

@@ -1,5 +1,25 @@
 # Black Hole: the hole, its pull, its spin and its place
 
+## The mass in suns
+
+`blackHoleMass` says what the scene is in life and changes no pixel. Its default is Sagittarius A*'s, 4.3 million; M87*
+has 6.5 billion, a hole a star left 5 to 100 (GW150914: `blackHoleMass` 36 and `companionSize` 0.81).
+
+- A radius of the shadow is 7.67 km for each sun. measure() gives it under "life" with the seconds of life in one of the
+  scene's, which go by `blackHoleSize` too; describe() says each length, mass and speed in words, as "life",
+  by the page's mass and not a film's: set({ blackHoleMass }) on the page before asking for a film's numbers.
+- In a caption #{orbitSize:life} is "132 million km"; for another language or a shape, the numbers `shadowKm` and
+  `lifePace` are read by name.
+- A real object's film sets it in "settings"; on a track it rescales the words and nothing else.
+- After a merger every one of these numbers is still the main hole's from before it: the merged hole's own radius in a
+  caption is written by hand, `shadowKm` times the growth measure() gives under "pair".
+- It is not read under a neutron star in the hole's place, 1.4 suns by itself, or with `earth` above 0. Any other body
+  of the list, with a hole or without, is measured by it: the Sun's true size wants 90 670 suns over the body's
+  `radius`, the Earth's 830. That mass is then a ruler for lengths alone: no caption says it, nor a second it gives.
+  In the hole's stead the body is told as heavy as the hole, so a true Sun or Earth stands alone, `blackHoleSize` 0 and
+  its own `mass` 0, as in the `Sun` and `Earth` presets.
+- What a pulsar, a galaxy, a cluster, a blast or a near star tells in seconds, days and years is its own, not the mass's.
+
 ## Gravity on the particles
 
 Needs a particle within `gravityReach` radii of a hole. Speed that lasts (rings, slingshots, bent paths) needs

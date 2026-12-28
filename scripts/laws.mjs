@@ -90,7 +90,7 @@ const SUBJECTS = ['stars', 'system', 'planet', 'pair', 'pair_sight', 'ringing', 
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [
   'units', 'orbiters', 'star_system', 'system_motion', 'system_light', 'system_lens', 'system_shaders', 'neutron_shaders', 'planet_shaders', 'companion', 'ringdown', 'ring_modes', 'camera_wave', 'kerr_shadow', 'kerr_trace', 'disc_trace', 'disc_kerr', 'disc_heat', 'ray_image', 'lens_trace', 'blast_echo', 'light_front', 'photons',
-  'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure', 'scene', 'hole_stead', 'space_grid', 'sheet_kerr', 'sheet_light',
+  'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure', 'life_size', 'describe_settings', 'setting_entry', 'scene', 'hole_stead', 'space_grid', 'sheet_kerr', 'sheet_light',
   'webgl_shaders', 'screen_shaders', 'field_step', 'black_body', 'shift_light', 'star_surface', 'pulsar_beam', 'marks_program', 'magnetosphere', 'magnetosphere_table', 'base_speed',
   'field_feedback', 'shape_spec', 'simulation_specs', 'beams', 'field_ring', 'photon_program', 'kerr_orbit', 'composite_shader', 'newborn_fall', 'newborn_swirl',
   'step_laws', 'step_kerr', 'step_birth', 'step_sheet', 'pair_metric', 'orbit_age', 'merger_fits', 'merger_attach', 'merger_ring', 'merger_phases', 'tidal_debris', 'flows',

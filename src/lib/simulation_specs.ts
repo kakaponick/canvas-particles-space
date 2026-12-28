@@ -13,7 +13,8 @@ import { STAR_INDEX_MOST } from './tidal_debris'
 import { LONGEST_RUN, MAX_PHOTONS } from './photons'
 import { TITLE_ENTRANCES, TITLE_EXITS, TITLE_FONT_NAMES, TITLE_TEXT_MAX_LENGTH } from './title_life'
 import { EARTH_CLOUDS, EARTH_LOWEST, EARTH_PLACES } from './earth'
-import { COSMIC_KELVIN, LIGHT_SPEED, REFERENCE_FPS } from './units'
+import { sunsShort, sunsText } from './life_size'
+import { COSMIC_KELVIN, LIGHT_SPEED, REFERENCE_FPS, SUN_KM, lifeSize } from './units'
 
 // The categories of the Settings panel by id, in the rail's order (settings_categories.ts gives each its name,
 // its icon and its state): the thing of the scene a setting changes, and the pane its row stands in
@@ -56,6 +57,7 @@ export const SETTING_UNITS = {
   gauss: 'a magnetic field in gauss, as the power of ten it is',
   rsPower: 'a length in Schwarzschild radii of the main black hole, as the power of ten it is',
   massPower: 'a mass in the main black hole\'s masses, as the power of ten it is',
+  suns: 'masses of the Sun',
   lightSpeeds: 'a share of the speed of light',
   em: 'ems of the title\'s type',
   cells: 'cells of the lattice',
@@ -87,9 +89,10 @@ export interface SimulationSettingSpec {
   spokenName?: string
   // How the panel's slider spreads the range along its track: the value at a share p of the track is
   // min + (max - min) * p^curve, so a range spanning decades keeps room for its low end; a range that crosses
-  // zero is spread so from zero each way, zero standing where an even track puts it. Absent, the track is
+  // zero is spread so from zero each way, zero standing where an even track puts it; 'log' gives every power of
+  // ten the same room, and the hand sets three figures. Absent, the track is
   // even. Only the panel reads it: the value is the same number, on the same step, everywhere else
-  curve?: number
+  curve?: number | 'log'
   // A choice: the value is the place of one of these in the list, shown and said by its name; the agent API
   // and a film take the name too
   options?: readonly string[]
@@ -102,6 +105,9 @@ export interface SimulationSettingSpec {
   // the picture's own (a width in pixels, a title's curve, the camera's place) and for what nobody has
   // settled yet. The Nature preset (preset_store.ts) is every number here over the defaults
   real?: number | 'none'
+  // Nature's value where the hole's mass fixes it, by that mass in suns; `real` is then its value at the default
+  // mass, and describe gives the one at the mass that stands (realAt)
+  realBy?: (suns: number) => number
   // The settings this one needs to act: while any entry of the list fails, changing it changes nothing. An
   // entry is a key that must be on (true, a number other than 0, text that is not empty), '!key' for one
   // that must be off, 'key<1' for a number that must stand below that, 'starSystem=neutron' for a list of bodies one of which has
@@ -175,6 +181,8 @@ const UNIT_FORMATS: Record<SettingUnit, (value: number, digits: number) => strin
   // Shown with a caret, and said in words (rsSaid, massSaid)
   rsPower: (value, digits) => `10^${power(value, digits)} rs`,
   massPower: (value, digits) => `10^${power(value, digits)} M`,
+  // Shown with the scale's letter, and said in words (sunsText)
+  suns: value => sunsShort(value),
   lightSpeeds: (value, digits) => `${fix(value, digits)} c`,
   em: (value, digits) => `${fix(value, digits)} em`,
   cells: (value, digits) => `${fix(value, digits)} cells`,
@@ -232,6 +240,7 @@ const km: Measure = ['km', 0]
 const gauss: Measure = ['gauss', 1]
 const rsPower: Measure = ['rsPower', 2]
 const massPower: Measure = ['massPower', 2]
+const suns: Measure = ['suns', 1]
 const onOff: Measure = ['switch', 0]
 
 // A spec before its category, which the run it is written in gives it (within)
@@ -242,6 +251,7 @@ type SpecDraft = Omit<SimulationSettingSpec, 'category'>
 interface SpecFacts {
   default: number
   real?: number | 'none'
+  realBy?: (suns: number) => number
   gate?: readonly string[]
   words?: (value: number) => string | undefined
 }
@@ -250,7 +260,18 @@ interface SpecFacts {
 function spec (label: string, min: number, max: number, step: number, [unit, digits]: Measure, hint: string, { words, ...facts }: SpecFacts): SpecDraft {
   const shown = UNIT_FORMATS[unit]
   const format = words ? (value: number) => words(value) ?? shown(value, digits) : (value: number) => shown(value, digits)
-  return { label, min, max, step, unit, digits, format, hint, ...facts }
+  const draft: SpecDraft = { label, min, max, step, unit, digits, format, hint, ...facts }
+  return facts.realBy ? { ...draft, real: realAt(draft, HOLE_SUNS) } : draft
+}
+
+// The mass the scene's hole has unless told: Sagittarius A*'s, 4.3 million suns (GRAVITY 2022)
+const HOLE_SUNS = 4.3e6
+
+/** Nature's value of a setting round a hole of `suns`, on its slider's grid; past an end, the end */
+export function realAt ({ real, realBy, min, max, step }: Pick<SimulationSettingSpec, 'real' | 'realBy' | 'min' | 'max' | 'step'>, suns: number) {
+  if (!realBy) return real
+  const held = Math.min(Math.max(realBy(suns), min), max)
+  return Number(Math.min(min + Math.round((held - min) / step) * step, max).toFixed(6))
 }
 
 // A choice between named options, kept as the place of the chosen one in the list
@@ -275,7 +296,7 @@ const choice = (label: string, options: readonly string[], hint: string, facts: 
 const spoken = (setting: SpecDraft, spokenName: string): SpecDraft => ({ ...setting, spokenName })
 
 // Gives a spec the panel's curve (SimulationSettingSpec.curve), for a range of an order of magnitude or more
-const curved = (setting: SpecDraft, curve: number): SpecDraft => ({ ...setting, curve })
+const curved = (setting: SpecDraft, curve: number | 'log'): SpecDraft => ({ ...setting, curve })
 
 // Gives a spec the words a screen reader says its value in (SimulationSettingSpec.speak)
 const said = (setting: SpecDraft, speak: (value: number) => string): SpecDraft => ({ ...setting, speak })
@@ -712,6 +733,9 @@ export const SIMULATION_SETTING_SPECS = {
   ...within('black-hole', {
     // Ends: 0, none; 102, where the picture stops: the shadow covers a 16:9 frame to its corners
     blackHoleSize: curved(spoken(spec('Size', 0, 102, 0.1, percent(1), 'Shadow radius, % of short side; 0 = none', { default: 8 }), 'Black Hole Size'), 2),
+    // What the scene's lengths and times are in life (life_size.ts): it moves nothing drawn. Ends: 0.1, nature's, about
+    // the least star that burns and under any dead star; 1e11, nature's: the heaviest holes measured (TON 618, some 4e10 to 7e10)
+    blackHoleMass: curved(said(spoken(spec('Mass', 0.1, 1e11, 0.1, suns, 'Sets km and seconds; the picture stays', { default: HOLE_SUNS }), 'Black Hole Mass'), sunsText), 'log'),
     // Ends: 0, none; 2 700, where the picture stops: a sphere past the frame's corners at the smallest hole
     // (1 020 radii, 2 650 Schwarzschild radii) takes all the frame holds
     horizonScale: curved(spec('Event Horizon', 0, HORIZON_SCALE_MAX, 0.05, times(2), 'Radius of no return; 1 = real, 0 = none', { default: 1, real: 1, gate: ['blackHoleSize', 'fieldEnabled|orbitCount|flowA|flowB|flowC'] }), 5),
@@ -1174,15 +1198,16 @@ export const SIMULATION_SETTING_SPECS = {
     // Star Mass) that many times over lies past the widest orbit (2 860 Schwarzschild radii), and every star is
     // torn as it is born
     orbitTidal: curved(spoken(spec('Tidal Radius', 0, 21400, 0.01, times(2), 'Where stars tear, × their r_t; 1 = real', { default: 1, real: 1, gate: ['orbitCount'] }), 'Orbit Tidal Radius'), 5),
+    // Nature's value of the star's radius and mass is the Sun's at the hole's mass, so at Tidal Radius 1 it is torn where the Sun is
     // Ends: -4.3, where the picture stops: at Tidal Radius 1 the lightest star (Star Mass's end, 10^-11.7) this
     // small is torn 0.40 Schwarzschild radii out at most, inside the nearest horizon there is (0.539, the top
     // spin's), and swallowed whole; 3.46, where the picture stops: a star as wide as the widest orbit (2 860
     // Schwarzschild radii) is torn wherever it is born, its r_t never less than its radius
-    orbitStarRadius: said(spoken(spec('Star Radius', -4.3, 3.46, 0.01, rsPower, 'A star\'s radius, 10^x of the hole\'s rs', { default: -3.16, gate: ['orbitCount', 'orbitTidal'] }), 'Orbiting Star Radius'), rsSaid),
+    orbitStarRadius: said(spoken(spec('Star Radius', -4.3, 3.46, 0.01, rsPower, 'A star\'s radius, 10^x of the hole\'s rs', { default: -3.16, realBy: suns => Math.log10(SUN_KM / lifeSize(suns).km), gate: ['orbitCount', 'orbitTidal'] }), 'Orbiting Star Radius'), rsSaid),
     // Ends: -11.7, nature's: a red dwarf of 0.08 Suns round the heaviest hole known (TON 618, some 4e10 Suns);
     // 0, nature's: a star as heavy as the hole, past which its r_t lies inside it and the hole falls into the
     // star rather than tear it
-    orbitStarMass: said(spoken(spec('Star Mass', -11.7, 0, 0.01, massPower, 'A star\'s mass, 10^x of the hole\'s', { default: -6.86, gate: ['orbitCount', 'orbitTidal'] }), 'Orbiting Star Mass'), massSaid),
+    orbitStarMass: said(spoken(spec('Star Mass', -11.7, 0, 0.01, massPower, 'A star\'s mass, 10^x of the hole\'s', { default: -6.86, realBy: suns => -Math.log10(suns), gate: ['orbitCount', 'orbitTidal'] }), 'Orbiting Star Mass'), massSaid),
     // Ends: 0, a star of even density; 4.9, its own range: at 5 a polytrope has no surface (STAR_INDEX_MOST)
     orbitStarIndex: spoken(spec('Star Index', 0, STAR_INDEX_MOST, 0.1, plain(1), 'How its mass gathers in: 0 even, 3 the Sun', { default: 1.5, gate: ['orbitCount', 'orbitTidal'] }), 'Orbiting Star Polytropic Index'),
     // Ends: 0, none; 100%, its own range: the whole field

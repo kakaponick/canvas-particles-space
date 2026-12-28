@@ -57,7 +57,8 @@ the scene as an agent" keeps the rules.
   - `real`: nature's value, on the slider's grid, where a law gives one, or the slider's end where nature lies
     past it and the picture stops changing first (Gravity Reach's); `'none'` for a knob that stands in for
     something nature gives no value to (a diagram's depth). Left out for the picture's own measures and what
-    is not settled: an unset value costs less than a wrong one. The `Nature` preset is every `real` over the
+    is not settled: an unset value costs less than a wrong one. One the hole's mass fixes is written as `realBy`, by suns:
+    `real` is it at the default mass, and `describe` gives it at the mass that stands (`docs/scene/life_size.md`). The `Nature` preset is every `real` over the
     defaults, and `Schwarzschild` and `Kerr` are Nature with a spin (`preset_store.ts`), so a `real` moves all
     three.
   - `gate`: the settings that must be on for it to act (`'a|b'` either, `'!a'` off, `'a<1'` below 1). A colour, a

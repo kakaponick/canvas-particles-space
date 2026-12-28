@@ -3,14 +3,15 @@
 // darkens, behind STEP_EARTH. Its pull and what it takes are the main body's own laws. A scene with no such ball has none of it in
 // its text.
 import { packed } from './step_numbers'
+import { AU_KM, SUN_KM } from './units'
 
 // From the camera, across, down and ahead, in units of the scene: the ball's middle and radius, 0 for none, and the way to the
 // Earth's sun with the share of its light left in the Earth's shadow (Earth Night Light)
 const BALL = packed('u_ball', 'ball', ['x', 'y', 'z', 'radius', 'sunX', 'sunY', 'sunZ', 'night'])
 export const BALL_FLOATS = BALL.floats
 
-// The sun's radius over its distance (IAU 2015's 695 700 km, 149 597 871 km)
-const SUN_HALF = 695700 / 149597870.7
+// The sun's radius over its distance
+const SUN_HALF = SUN_KM / AU_KM
 
 export const BALL_GLSL = `#if STEP_BALL
   // ---- The ball at the centre (step_ball.ts) ----

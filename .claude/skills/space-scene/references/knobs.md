@@ -55,7 +55,8 @@ other length round the hole is in black hole **radii** (`gravityReach`, `einstei
 `companionSize`, `companionDistance`, `ringWidth`, a flow's radii, the lattice's cell, the camera's moves).
 `horizonScale` counts Schwarzschild radii for the field and the orbiting
 stars (black-hole.md, "Capture"), and so do the orbiting stars' `orbitClosest` and `orbitEscape`. A real
-shadow is 2.6 Schwarzschild radii: n radii are 2.6 n Schwarzschild radii, the conversion a caption needs.
+shadow is 2.6 Schwarzschild radii: n radii are 2.6 n Schwarzschild radii, the conversion a caption needs. What they are
+in kilometres, and a second of the scene in seconds of life, `blackHoleMass` says, in suns (black-hole.md, "The mass in suns").
 At `blackHoleSize` 0 there is no hole (no shadow, lens, ring, capture or pull), and the lattice, the flows and a
 star system measure in `gridLatticeUnit`.
 

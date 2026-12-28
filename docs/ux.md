@@ -69,7 +69,7 @@ touches:
   for, in its rows' names (`waitsFor`, `deck/hosts.ts`), and goes to each; its control's description says the
   same to a screen reader (`WaitsFor`). A category's switch that stands on and draws nothing says what it waits for in
   its card's first line and its menu row's title, the row's name dim (`useTurnInert`). A row no gate holds is handed the words (`idle`): a body's field by its
-  editor, what holds the hole to the pointer while the deck stands for a film (`useIdleInFilm`).
+  editor, what holds the hole to the pointer while the deck stands for a film, or the hole's mass where a body has its own (`useIdle`).
 - **A category's switch is one thing in two places** (`turn` in `settings_categories.ts`, flipped by
   `category_turn.ts`): its card's first line and its row of the family's menu, for every category that can
   be off. It is a switch of the scene's own, or the strength that brings the effect in with the others that
@@ -114,7 +114,8 @@ touches:
   card's rows carry their label and value alone: no hint lines, help icons or HELP toggle.
 - **A row's menu is what is done to it** (`hint_menu.tsx`, one for the page; a click on the row's grip, a
   right-click, Shift+F10, the Menu key or a finger's long press, which leaves it open as the finger lifts):
-  the control's name, its hint, what its unit counts, More about it; then, in runs, what a dim row waits for;
+  the control's name, its hint, what its unit counts, what its value is in kilometers or suns at the hole's mass
+  (`docs/scene/life_size.md`), More about it; then, in runs, what a dim row waits for;
   Reset (while the row has a way back), Copy, Paste (one step; text that is no value is refused); the Bench's.
   A value stands there once. A row offers it through `data-hint`, the `data-hint-*` that file's head lists,
   `data-hint-unit`, `data-inert` and `data-setting-key`, and keeps the hint as a `hidden` line tied to its
@@ -125,6 +126,10 @@ touches:
   with no zero past its last digit, `10^0 m`), and is spoken through `aria-valuetext`. A unit whose sign
   does not say itself (r, rs, u, /f, EV, c, em, a caret's power) is said in words in the row's tip and
   its menu (`unitNote`).
+- **Life's measure has a line of its own where it is what the rows are for**: under Black Hole Mass the scene's (the shadow's
+  radius, what a second here is), under a body's own rows that body's. One Micro line always there (a body's two), its whole
+  text in `title`; every other row says its value's in its menu alone.
+- **A range of many powers of ten gives each the same room** (`curve: 'log'`, a mass in suns), and the hand sets three figures.
 - **A drag carries the value from where it stands**, anywhere on its axis, never to where the press landed, a
   tenth as far with Shift; a range that crosses zero holds on to zero until Shift. On the focused slider an
   arrow moves a hundredth of the range and Page Up or Page Down a tenth, a step at least (`keyed`), with Shift

@@ -47,6 +47,114 @@ export default function world ({ law }, m) {
     }
   })
 
+  law('The hole\'s mass in suns gives the scene\'s lengths in kilometres and its times in seconds: a hole of one sun has a Schwarzschild radius of 2.953 km, which light crosses in 9.85 microseconds, and by those two numbers a circle one astronomical unit out takes a year', t => {
+    const { AU_KM, EARTH_GM, EARTH_KM, SUN_GM, lifeSize, lifeSizeBy } = m.units
+    const { km, seconds } = lifeSize(1)
+    t.near('a Schwarzschild radius of one sun, km', km, 2.953, 0.0005)
+    t.near('light over it, microseconds', seconds * 1e6, 9.85, 0.005)
+    // Kepler's law in the scene's own units, G M a half: T = 2 pi sqrt(r^3 / G M), r in Schwarzschild radii and T in the
+    // time light takes over one. The Gaussian year is that of a body of no mass one unit out
+    const round = AU_KM / km
+    t.within('a turn one astronomical unit out, days', 2 * Math.PI * Math.sqrt(2 * round ** 3) * seconds / 86400, 365.2568983, 1e-6)
+    const heavy = lifeSize(4.3e6)
+    t.within('4.3 million suns: the kilometres', heavy.km, 4.3e6 * km, 1e-12)
+    t.within('and the seconds', heavy.seconds, 4.3e6 * seconds, 1e-12)
+    // A body told by its own kilometres: the Earth of its own mass is the same scene from either end
+    const own = lifeSize(EARTH_GM / SUN_GM)
+    const by = lifeSizeBy(EARTH_KM, EARTH_KM / own.km)
+    t.within('the Earth\'s radius, told in its own Schwarzschild radii, gives its mass\'s kilometres back', by.km, own.km, 1e-12)
+    t.within('and its seconds', by.seconds, own.seconds, 1e-12)
+  })
+
+  // Scenes that hold everything with a length, a pace or a mass of its own beside the hole's
+  const LISTED = m.star_system.starSystemText([{ name: 'Sun', mass: 0.3, radius: 0.35, closest: 6, tilt: 60, heat: 5800 }, { name: 'Earth', mass: 0.0015, radius: 0.1, round: 'Sun', closest: 0.7 }])
+  const WEIGHED = {
+    'the default scene': {},
+    'a spinning pair whose waves close it, with stars and bodies': { blackHoleSpin: 0.6, companionSize: 0.5, companionInspiral: 30, orbitCount: 3, starSystem: LISTED },
+    'a pulsar in the hole\'s place': { ...steadStar(m, 0.5), neutronBeam: 1, blackHoleSpin: 0.2 },
+    'the Earth': { earth: 1 },
+    'a galaxy with a blast': { galaxy: 1, blast: 1, blackHoleSize: 0 }
+  }
+
+  law('The hole\'s mass moves no matter: at a tenth of a sun and at 1e11 of them the frames of a scene are the same number for number, the step\'s and the picture\'s, with a pair, stars, bodies, a pulsar, the Earth or a galaxy in it', t => {
+    for (const [what, settings] of Object.entries(WEIGHED)) {
+      const told = [0.1, 1e11].map((blackHoleMass) => {
+        const calls = []
+        const { scene, input } = sceneOf(m, { ...AT_REST, ...settings, blackHoleMass }, { width: 640, height: 360, calls })
+        for (let frame = 0; frame < 3; frame++) scene.advance(1 / REFERENCE_FPS, input)
+        const seen = new Set()
+        const written = JSON.stringify([scene.frame, calls], (key, value) => {
+          if (ArrayBuffer.isView(value)) return Array.from(value)
+          if (typeof value !== 'object' || value === null) return Number.isNaN(value) ? 'NaN' : value
+          if (seen.has(value)) return 'again'
+          seen.add(value)
+          return value
+        })
+        return { written, life: scene.measure().life }
+      })
+      t.is(`${what}: the numbers of three frames are the same`, told[0].written === told[1].written, true)
+      t.above(`${what}: how many were read`, told[0].written.length, 10000)
+      const own = what === 'the Earth' || what.startsWith('a pulsar')
+      t.is(`${what}: measure() tells the two apart`, told[0].life.shadowKm !== told[1].life.shadowKm, !own)
+    }
+  })
+
+  const lifeKm = suns => m.units.lifeSize(suns).km
+
+  law('A second of the scene is as much of life as light says: by measure().life the hole\'s shadow in kilometres, crossed by the world\'s light in the scene, is crossed at 299 792 km a second in life; a neutron star keeps its 1.4 suns and the Earth its own radius and Earth\'s Time', t => {
+    const { EARTH_KM, LIGHT_KM_S, PULSAR_RS_KM } = m.units
+    for (const [blackHoleMass, blackHoleSize] of [[4.3e6, 8], [36, 3], [6.5e9, 20]]) {
+      for (const [width, height] of [[1920, 1080], [1080, 1080]]) {
+        const { measured: { life, world } } = frameAt({ blackHoleMass, blackHoleSize }, width, height)
+        t.within(`${blackHoleMass} suns, Size ${blackHoleSize}, ${width}x${height}: the seconds of life in one of the scene's`,
+          life.pace, life.shadowKm / LIGHT_KM_S / (world.shadow / world.light), 1e-9)
+        t.within('and light over a Schwarzschild radius', life.crossing, life.rsKm / LIGHT_KM_S, 1e-12)
+      }
+    }
+    const star = frameAt({ ...steadStar(m, 0.5), blackHoleMass: 1e8 }, 1920, 1080).measured.life
+    t.within('a neutron star in the hole\'s place: a Schwarzschild radius, km', star.rsKm, PULSAR_RS_KM, 1e-12)
+    const earth = frameAt({ earth: 1, earthTime: 60, blackHoleMass: 1e8 }, 1920, 1080).measured.life
+    t.within('the Earth: its radius, km', earth.shadowKm, EARTH_KM, 1e-12)
+    t.is('and its second, at Earth\'s Time 60', earth.pace, 60)
+    const { bodies: [sun] } = frameAt({ blackHoleMass: 1e6, starSystem: LISTED }, 1920, 1080).measured.system
+    t.within('a body of 0.3 of a million suns, suns', sun.suns, 3e5, 1e-12)
+    t.within('its Radius of 0.35 shadow radii, km', sun.radiusKm, 0.35 * SHADOW_RADII * lifeKm(1e6), 1e-9)
+  })
+
+  law('A mass in suns is read as its row writes it, and the Sun round the hole is nature\'s orbiting star at any mass: round a million suns 24 Schwarzschild radii out is where it is torn', t => {
+    const { SIMULATION_SETTING_SPECS, realAt } = m.simulation_specs
+    const { typedValue, entryText } = m.setting_entry
+    const spec = SIMULATION_SETTING_SPECS.blackHoleMass
+    for (const [text, suns] of [['36', 36], ['1.4 suns', 1.4], ['4.3 million suns', 4.3e6], ['4.3M', 4.3e6], ['6,5 billion', 6.5e9], ['4e10', 4e10], ['4,300,000', 4.3e6], ['1 sun', 1], ['suns', null], ['many suns', null]]) {
+      t.is(`"${text}" typed, suns`, typedValue(spec, text), suns)
+    }
+    for (const suns of [0.1, 1, 1.4, 36, 4300, 999999.9, 4.297e6, 6.5e9, 1e11]) t.is(`${suns} suns, opened to be typed and left as it is`, typedValue(spec, entryText(spec, suns)), suns)
+    for (const [suns, said] of [[1, '1 sun'], [1.4, '1.4 suns'], [4300, '4300 suns'], [43000, '43,000 suns'], [4.297e6, '4.3M suns'], [999999, '1M suns'], [6.5e9, '6.5B suns']]) t.is(`${suns} as its row writes it`, spec.format(suns), said)
+    t.is('and as it is said', spec.speak(4.3e6), '4.3 million suns')
+    const sun = key => suns => realAt(SIMULATION_SETTING_SPECS[key], suns)
+    const [radius, mass] = [sun('orbitStarRadius'), sun('orbitStarMass')]
+    t.near('the Sun\'s mass round a million suns, 10^x of the hole\'s', mass(1e6), -6, 1e-9)
+    t.near('its radius there, 10^x Schwarzschild radii', radius(1e6), -0.63, 1e-9)
+    t.near('where it is torn, Schwarzschild radii', m.tidal_debris.tidalRadius(1, 10 ** radius(1e6), 10 ** mass(1e6), 1), 23.56, 0.3)
+    t.is('past the slider\'s end, the end', radius(10), SIMULATION_SETTING_SPECS.orbitStarRadius.max)
+    const { describeSettings } = m.describe_settings
+    const defaults = m.particle_store.useParticleStore.getState()
+    const [told] = describeSettings({ keys: ['orbitStarRadius'] }, { ...defaults, blackHoleMass: 1e6 }, defaults).sliders
+    t.is('describe gives the one at the mass that stands', told.real, -0.63)
+    const [orbit] = describeSettings({ keys: ['orbitSize'] }, { ...defaults, orbitSize: 4 }, defaults).sliders
+    t.is('and says a length in kilometres', orbit.life, '132 million km')
+    const { planFilm, captionLife, captionValue } = m.film
+    const film = (text, values) => planFilm({ duration: 4, settings: { blackHoleMass: 10, orbitSize: 4 }, captions: [{ text, values, from: 0, to: 4 }] })
+    const plan = film('#{orbitSize:life}, #{shadowKm:1}')
+    t.is('a caption\'s #{orbitSize:life} round ten suns', captionLife(plan, 'orbitSize', plan.settings.orbitSize), '307 km')
+    t.within('and its shadowKm', captionValue(plan, plan.captions[0], 'shadowKm', 1), SHADOW_RADII * lifeKm(10), 1e-12)
+    for (const [key, values] of [['cameraZoom'], ['years', { years: [[0, 1], [4, 2]] }]]) {
+      let refused = ''
+      try { film(`#{${key}:life}`, values) } catch (error) { refused = error.message }
+      t.is(`#{${key}:life} is refused, with its key`, refused.includes(`#{${key}:life}`), true)
+    }
+  })
+
   law('The field keeps the world\'s light at any Gravity and with no hole: its step is handed it, and lightIn gives it whatever Gravity says', t => {
     const read = readGlsl(cutFunction(m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL), 'lightIn').text)
     const { STEP_SLOTS, STEP_VECTOR_COUNT } = m.field_step

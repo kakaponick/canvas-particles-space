@@ -2,6 +2,7 @@
 // text stands for. A row shows its value through its spec's `format`, one spelling to a unit
 // (simulation_specs.ts); this is that spelling read back, so what a row shows, typed into it, is its value.
 import type { SettingUnit, SimulationSettingSpec } from './simulation_specs'
+import { SCALES } from './life_size'
 
 export type EntrySpec = Pick<SimulationSettingSpec, 'min' | 'max' | 'step' | 'unit' | 'digits' | 'format' | 'default'> & { options?: readonly string[] }
 
@@ -9,6 +10,10 @@ export type EntrySpec = Pick<SimulationSettingSpec, 'min' | 'max' | 'step' | 'un
 const POWER_UNITS: ReadonlySet<SettingUnit> = new Set<SettingUnit>(['metres', 'gauss', 'rsPower', 'massPower'])
 // The units that count whole things
 const WHOLE_UNITS: ReadonlySet<SettingUnit> = new Set<SettingUnit>(['count', 'scene', 'choice', 'switch'])
+// A number of suns with the word of its scale: 4.3 million, 4.3M, 6.5 billion suns
+const SUNS_WRITTEN = /^(.*?[\d.,])\s*(thousand|k|million|m|billion|bn|b|trillion|t)?\s*(?:suns?)?$/
+const SCALE_OF: Record<string, number> = { t: 1e3, k: 1e3, m: 1e6, b: 1e9 }
+const scaleOf = (word: string | undefined) => word === undefined ? 1 : word.startsWith('tr') || word === 't' ? 1e12 : SCALE_OF[word[0]]
 const ON_WORDS = new Set(['on', 'yes', 'true'])
 const OFF_WORDS = new Set(['off', 'no', 'false'])
 
@@ -83,6 +88,12 @@ export function typedValue (spec: EntrySpec, text: string): number | null {
     return written ? (number > 0 ? fit(spec, Math.log10(number)) : null) : fit(spec, number)
   }
 
+  if (spec.unit === 'suns') {
+    const written = SUNS_WRITTEN.exec(typed)
+    const number = written && readNumber(written[1])
+    return written && number !== null ? fit(spec, number * scaleOf(written[2])) : null
+  }
+
   // The number, with whatever unit follows it left off
   const number = readNumber(typed.replace(/[^\d.,]+$/i, '').replace(/^[^\d.,+\-\u2212]+/, ''))
   if (number === null) return null
@@ -92,6 +103,10 @@ export function typedValue (spec: EntrySpec, text: string): number | null {
 /** What a row's number field starts with: the value as the row shows it, without its unit */
 export function entryText (spec: EntrySpec, value: number): string {
   const shown = spec.format(value)
+  if (spec.unit === 'suns') {
+    const [scale, name] = SCALES.find(([least]) => value >= least) ?? [1, '']
+    return `${Number((value / scale).toPrecision(12))}${name === '' ? '' : ` ${name}`}`
+  }
   const power = /^10\^([+-]?[\d.]+)/.exec(shown)
   if (power) return power[1]
   const number = /^[+-]?[\d,]*\.?\d+/.exec(shown)

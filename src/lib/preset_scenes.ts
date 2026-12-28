@@ -944,7 +944,8 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     }
   },
   // The Earth as films/earth frames it, a little smaller: a planet of the list alone, with no hole, in the Blue Marble, seven
-  // tenths of the frame's short side across, turning under a sun at its upper left
+  // tenths of the frame's short side across, turning under a sun at its upper left. The hole's mass its radius is told by makes
+  // that radius the Earth's, 6371 km
   {
     id: 'earth',
     name: 'Earth',
@@ -953,7 +954,8 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     sets: {
       fieldEnabled: false,
       blackHoleSize: 0,
-      starSystem: starSystemText([{ name: 'Earth', face: 'planet', radius: 4.1 }]),
+      blackHoleMass: 202.5,
+      starSystem: starSystemText([{ name: 'Earth', face: 'planet', mass: 0, radius: 4.1 }]),
       planetLongitude: 20,
       planetSpin: 2,
       planetSunX: -0.55,
@@ -968,20 +970,21 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
   },
 
   // A star seen near (knobs/sun.md), as the observatories photograph it: the whole disc in a solar telescope's gold, a
-  // large spot of it from close by, a red giant as an interferometer sees one, the Sun in the far ultraviolet, and an eclipse
+  // large spot of it from close by, a red giant as an interferometer sees one, the Sun in the far ultraviolet, and an eclipse.
+  // The Sun's own have the hole's mass that makes its Radius 695 700 km (life_size.ts)
   {
     id: 'sun',
     name: 'Sun',
     group: 'Bodies',
     description: 'The Sun in white light through a solar telescope, its spots turning by',
-    sets: { ...NEAR_STAR, cameraZoom: 22, starSystem: starSystemText([nearSun({ light: 1.4 })]), sunTint: 1, sunTilt: 6, sunLimb: 0.7 }
+    sets: { ...NEAR_STAR, cameraZoom: 22, blackHoleMass: 45335, starSystem: starSystemText([nearSun({ mass: 0, light: 1.4 })]), sunTint: 1, sunTilt: 6, sunLimb: 0.7 }
   },
   {
     id: 'sunspot',
     name: 'Sunspot',
     group: 'Bodies',
     description: 'A spot from near: black umbra, bright fibers, granules that boil round it',
-    sets: { ...NEAR_STAR, cameraZoom: 56, starSystem: starSystemText([nearSun({ radius: 25.5 })]), sunTint: 1, sunLongitude: 7.75, sunTilt: 20.9, sunPace: 0 }
+    sets: { ...NEAR_STAR, cameraZoom: 56, blackHoleMass: 3555.7, starSystem: starSystemText([nearSun({ mass: 0, radius: 25.5 })]), sunTint: 1, sunLongitude: 7.75, sunTilt: 20.9, sunPace: 0 }
   },
   {
     id: 'red-giant',
@@ -995,7 +998,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     name: 'Sun in Ultraviolet',
     group: 'Bodies',
     description: 'Iron at a million degrees in gold: loops over active regions, plumes past the limb',
-    sets: { ...NEAR_STAR, cameraZoom: 20.5, starSystem: starSystemText([nearSun()]), sunSeen: 1, sunLongitude: 73, sunTilt: 5, sunActivity: 0.65 }
+    sets: { ...NEAR_STAR, cameraZoom: 20.5, blackHoleMass: 45335, starSystem: starSystemText([nearSun({ mass: 0 })]), sunSeen: 1, sunLongitude: 73, sunTilt: 5, sunActivity: 0.65 }
   },
   {
     id: 'eclipse',
@@ -1005,6 +1008,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     sets: {
       ...NEAR_STAR,
       cameraZoom: 11.1,
+      blackHoleMass: 45335,
       systemSpeed: 0,
       systemFill: 0.01,
       starSystem: starSystemText([nearSun(), { name: 'Moon', mass: 0, radius: 1.02, closest: 44.4, tilt: 90.01, phase: 89.99, color: '#a8a49c' }]),

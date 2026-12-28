@@ -1532,7 +1532,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         secondShadow: frame.composite.companionRadius,
         secondEinstein: frame.composite.companionRadius > 0 ? frame.composite.companionEinstein / frame.composite.companionRadius : 0
       },
-      measureBeams(frame.system), { flown: system, holes: systemHoles }
+      measureBeams(frame.system), { flown: system, holes: systemHoles }, parts.made.clocks.state ?? null
     )
     measured.field.past = past()
     if (light && renderer) measured.light = renderer.readLight(light[0], light[1], light[2], light[3])

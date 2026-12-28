@@ -3,6 +3,7 @@ import { useParticleStore } from '../store/particle_store'
 import { HAND, HAND_PACE, useWorkspace } from '../store/workspace_store'
 import { PALETTE_ROW } from '../store/setting_changes'
 import { FLOW_KEYS } from '../lib/flows'
+import { lifeLine, lifeOf } from '../lib/life_size'
 import { PLAIN_SETTING_NAMES } from '../lib/simulation_specs'
 import { FacedBodies } from './controls/faced_bodies'
 import BackgroundControl from './controls/background_control'
@@ -62,6 +63,12 @@ function MouseLookRows () {
       />
     </>
   )
+}
+
+// What the scene's lengths and times are in life, under the mass that says it
+function HoleLife () {
+  const line = useParticleStore(state => lifeLine(lifeOf(state)).line)
+  return <p title={lifeLine(lifeOf(useParticleStore.getState())).says} className="min-h-4 truncate px-[1.625rem] pb-1 pt-0.5 text-micro leading-4 text-ink-2">{line}</p>
 }
 
 // Every setting, a category at a time. It is built once with the page, each category into an element of its
@@ -276,6 +283,8 @@ function SettingsBody () {
         <SettingsSection id="black-hole">
           {/* The hole itself, then its spin, its pull, where it sits, and its shadow lit as a white hole's */}
           <SettingSlider field="blackHoleSize" />
+          <SettingSlider field="blackHoleMass" />
+          <HoleLife />
           <SettingSlider field="horizonScale" />
           <SettingSlider field="blackHoleDepth" />
           <SettingsGroup label="Spin" quiet>

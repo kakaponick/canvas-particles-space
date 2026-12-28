@@ -8,8 +8,9 @@
 //
 // Lengths round the hole are in Schwarzschild radii of the main hole and speeds in the speed of light, the
 // orbiting stars' own unit (orbiters.ts), so G M is a half; `world` says how many CSS pixels each is. A star system's
-// bodies count in the hole's before it grew (system_motion.ts).
+// bodies count in the hole's before it grew (system_motion.ts). `life` says what those radii are in kilometres and seconds.
 import { REFERENCE_FPS, SHADOW_RADII, horizonRadius, type World } from './units'
+import { lifeOf, type Life } from './life_size'
 import { kerrHeld } from './kerr_orbit'
 import type { StepSettings } from './particle_simulation'
 import type { Orbiters } from './orbiters'
@@ -57,6 +58,19 @@ export interface WorldMeasure {
   // The speed of light, in CSS pixels a second: the one everything that keeps time reads (world.light), the
   // field, the stars, the pair, the blast's fronts, the ringdowns and the horizon's turn, each at a pace of 1
   light: number
+}
+
+export interface LifeMeasure {
+  // What the scene's units are in life, by the hole's mass (Black Hole Mass) or by what stands in its place and has a mass
+  // or a size of its own (life_size.ts): whose they are, and its mass in suns
+  of: Life['of']
+  suns: number
+  // The kilometres of a Schwarzschild radius and of the shadow's, of the hole formed whole and before a merger grew it
+  rsKm: number
+  shadowKm: number
+  // The seconds light takes over a Schwarzschild radius, and the seconds of life that pass in one of the scene's
+  crossing: number
+  pace: number
 }
 
 export interface LensMeasure {
@@ -136,10 +150,14 @@ export interface SystemBodyMeasure {
   // of the hole Lattice Unit, No Hole stands for): 0 once something took it
   mass: number
   radius: number
+  // The same in suns and in kilometres; its mass null where the Earth stands, whose mass is no measure of the list's
+  suns: number | null
+  radiusKm: number
   // Its place from the pivot in those radii (x right, y down, z away from the camera), its distance from the system's centre
   // and its speed there by its own clock, in the speed of light
   place: [number, number, number]
   distance: number
+  distanceKm: number
   speed: number
   // What took it: a hole ('black hole', 'second black hole') or the name of the body it touched; null while it is there
   taken: string | null
@@ -234,6 +252,8 @@ export interface SceneMeasure {
   // Seconds the scene has run
   time: number
   world: WorldMeasure
+  // Null before the first frame, which no settings lay
+  life: LifeMeasure | null
   lens: LensMeasure
   pulsar: PulsarMeasure
   pair: PairMeasure
@@ -413,21 +433,25 @@ function measureStars (orbiters: Orbiters, step: StepSettings): StarMeasure[] {
 }
 
 // The star system as its last step left it (system_motion.ts)
-function measureSystem (system: StarSystem, holes: SystemHoles): SystemMeasure | null {
+function measureSystem (system: StarSystem, holes: SystemHoles, life: Life | null): SystemMeasure | null {
   if (system.count === 0) return null
   const list = readStarSystem(system.written)
   const three = (at: ArrayLike<number>, o = 0): [number, number, number] => [at[o], at[o + 1], at[o + 2]]
   const centre = three(system.centre)
   const { masses } = holes
   const mainSpeed = Math.hypot(...three(system.pulls.mainSpeed))
+  const km = life?.km ?? 0
+  const inLife = (mass: number, radius: number, distance: number) =>
+    ({ suns: life && life.unitSuns > 0 ? mass * life.unitSuns : null, radiusKm: radius * km, distanceKm: distance * km })
   const bodies = list.map((body, i): SystemBodyMeasure => {
     const by = system.taken[i]
     if (by < 0) {
       const k = by === STEAD_SECOND ? 1 : 0
       const size = k === 1 ? masses[1] / masses[0] : 1
       const [x, y, z] = three(holes.places, 3 * k)
+      const radius = size / steadDepth(body.radius, size)
       return {
-        name: body.name, mass: masses[k], radius: size / steadDepth(body.radius, size), place: [centre[0] + x, centre[1] + y, centre[2] + z], distance: Math.hypot(x, y, z),
+        name: body.name, mass: masses[k], radius, ...inLife(masses[k], radius, Math.hypot(x, y, z)), place: [centre[0] + x, centre[1] + y, centre[2] + z], distance: Math.hypot(x, y, z),
         speed: k === 0 ? mainSpeed : mainSpeed * masses[0] / masses[1], taken: null, stead: k === 0 ? 'main' : 'second'
       }
     }
@@ -436,6 +460,7 @@ function measureSystem (system: StarSystem, holes: SystemHoles): SystemMeasure |
       name: body.name,
       mass: system.mass[i],
       radius: system.radius[i],
+      ...inLife(system.mass[i], system.radius[i], Math.hypot(x, y, z)),
       place: [centre[0] + x, centre[1] + y, centre[2] + z],
       distance: Math.hypot(x, y, z),
       speed: Math.hypot(...three(system.speed, 3 * i)),
@@ -573,22 +598,25 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
  * The scene in numbers. `world` is the one the last frame was laid in (layWorld in units.ts), copied here;
  * `step` is what the field's last step was handed, `steps` how many it has made, and `records` what it left on
  * the card, FIELD_FLOATS floats a particle; the field's distances are counted in bins from `from` to `to`
- * Schwarzschild radii. The field's `past` is 0 here, the scene's to set.
+ * Schwarzschild radii. `state` is the settings the last frame stood under. The field's `past` is 0 here, the scene's to set.
  */
 export function measureScene (
   time: number, laid: World, step: StepSettings, pair: Pair, orbiters: Orbiters, steps: number, records: Float32Array,
-  from = NEAREST_BIN, to = FARTHEST_BIN, lens: LensMeasure = NO_LENS, pulsar: PulsarMeasure = NO_PULSAR, system: { flown: StarSystem, holes: SystemHoles } | null = null
+  from = NEAREST_BIN, to = FARTHEST_BIN, lens: LensMeasure = NO_LENS, pulsar: PulsarMeasure = NO_PULSAR, system: { flown: StarSystem, holes: SystemHoles } | null = null,
+  state: Parameters<typeof lifeOf>[0] | null = null
 ): SceneMeasure {
+  const life = state && lifeOf(state)
   const world: WorldMeasure = { shadow: laid.shadow, rs: laid.rs, gm: laid.gm, light: laid.light }
   return {
     time,
     world,
+    life: life && { of: life.of, suns: life.suns, rsKm: life.km, shadowKm: life.km * SHADOW_RADII, crossing: life.crossing, pace: life.pace },
     lens: { ...lens },
     pulsar: { ...pulsar },
     // A hole alone keeps the spin the last pair would have left, which is no spin of anything
     pair: { size: pair.companion, gap: pair.gap, floor: pair.floor / SHADOW_RADII, phase: pair.phase, omega: pair.omega, since: pair.since, merged: pair.merged, growth: pair.growth, spin: pair.companion > 0 ? pair.spin : 0 },
     stars: measureStars(orbiters, step),
-    system: system && measureSystem(system.flown, system.holes),
+    system: system && measureSystem(system.flown, system.holes, life),
     field: measureField(step, world, steps, records, from, to)
   }
 }
