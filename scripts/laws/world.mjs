@@ -263,7 +263,7 @@ export default function world ({ law }, m) {
   // axis Spin Tilt and Spin Axis lay (axisSeen of camera_pose.ts), and a drag of it lays the two whose axis it sees
   // there (axisLaid). The scene's own sight of the spin, which draws the shadow, lens and ring, is seeSpins'
   // (companion.ts). The frame's turn is the pose's in the card's floats, which holds an angle to 1e-6
-  law('What stands in the hole\'s place shows the side it has toward the camera wherever it is on the picture: at the corner of a 16:9 frame a spin\'s lean and the Horizon Grid\'s from the line to it, and the place of a planet\'s map that faces along that line, against the scene\'s own directions', t => {
+  law('What stands in the hole\'s place shows the side it has toward the camera wherever it is on the picture: at the corner of a 16:9 frame a spin\'s lean and the Horizon Grid\'s from the line to it, against the scene\'s own directions', t => {
     const corner = { ...AT_REST, fieldEnabled: false, blackHoleX: 0.94, blackHoleY: 0.08 }
     const wayTo = ({ step }) => {
       const way = [step.holeX - step.vanishX, step.holeY - step.vanishY, step.focal]
@@ -278,11 +278,6 @@ export default function world ({ law }, m) {
     t.near('the spin\'s lean from the line to the camera, rad', spun.composite.spinTilt, lean, 1e-9)
     t.near('the Horizon Grid\'s, about the same axis', spun.composite.horizonTilt, lean, 1e-9)
     t.above('rad that line stands off the camera\'s own', Math.acos(way[2]), 0.7)
-    const planet = frameOf(m, { ...corner, planet: 1, planetLatitude: 0, planetLongitude: 0, planetRoll: 0, planetSpin: 0 })
-    // At rest in the middle the camera's right is east, its up north and the place it faces 0, 0
-    const seen = wayTo(planet)
-    const facing = [seen[2], -seen[0], seen[1]]
-    for (let row = 0; row < 3; row++) t.near(`the planet\'s place that faces the camera, the map's ${'xyz'[row]}`, planet.composite.planetTurn[3 * row + 2], facing[row], 1e-6)
   })
 
   law('The spin\'s axis a handle shows is the axis the scene sees, and a drag of its tip lays the axis shown there: axisSeen\'s lean from the line to the camera and its turn on the screen against the frame\'s own, within 1e-5 rad at rest and with the camera turned, rolled and looking aside; axisLaid of axisSeen gives Spin Tilt and Spin Axis back within a thousandth of a degree, the tip on the camera\'s side and on the far one', t => {
@@ -326,27 +321,32 @@ export default function world ({ law }, m) {
     t.near('and the Spin Axis it had', laid.spinAxis, 33, 1e-9)
   })
 
-  // A planet in the hole's stead has an axis of its own, which the same handle lays (axisKeys of hole_handles.ts): the
-  // map's north, which turnPlanet hands the composite as the third row of its turn from the camera's right, up and toward
+  // A mapped planet at the centre has an axis of its own, which the same handle lays (axisKeys of hole_handles.ts): the
+  // map's north, the third of the directions turnPlanet lays, in the camera's right, down and ahead. In the hole's stead it stands
+  // where the hole is seen, and with no hole it is the list's first body, whose place the handles take from the frame
   law('The axis a handle shows on a planet is its map\'s north, and a drag of the tip lays Facing Latitude and Roll back from where it is seen; a handle whose settings move nothing is not there', t => {
     const { axisLaid } = m.camera_pose
-    const { axisKeys, createHandles, handleAt, layHandles, leanBy } = m.hole_handles
+    const { axisKeys, createHandles, firstOnScreen, handleAt, layHandles, leanBy } = m.hole_handles
     const seen = { x: 0, y: 0, toward: 0 }
     const laid = { spinTilt: 0, spinAxis: 0 }
     const hole = { x: 500, y: 400, radius: 100 }
     let far = 0
     for (const [where, camera] of [['the camera at rest', AT_REST], ['Orbit Angle 40, Elevation 20', { cameraYaw: 40, cameraPitch: 20 }], ['Orbit Angle -130, Elevation -60, Roll 25', { cameraYaw: -130, cameraPitch: -60, cameraRoll: 25 }]]) {
       for (const [latitude, roll] of [[15, 0], [-35, 60], [80, -120]]) {
-        const { scene, input } = sceneOf(m, { fieldEnabled: false, cameraFloat: 0, cameraBank: 0, planet: 1, planetSpin: 7, planetLatitude: latitude, planetRoll: roll, spinTilt: 33, spinAxis: 44, ...camera })
+        const { scene, input } = sceneOf(m, { fieldEnabled: false, cameraFloat: 0, cameraBank: 0, starSystem: m.star_system.starSystemText([{ name: 'Earth', face: 'planet', stead: 'main', radius: 2 }]), planetSpin: 7, planetLatitude: latitude, planetRoll: roll, spinTilt: 33, spinAxis: 44, ...camera })
         for (let frame = 0; frame < 2; frame++) scene.advance(1 / REFERENCE_FPS, input)
-        const { planetTurn, holeTurn } = scene.frame.composite
+        const { composite } = scene.frame
+        const { holeTurn } = composite
+        // The map's north in the camera's right, up and toward: the hole stands in the middle of the picture
+        const [right, down, ahead] = scene.frame.system.images[0].turned[0].slice(6, 9)
+        const north = [right, -down, -ahead]
         const handles = createHandles()
         layHandles(handles, hole, 1000, 800, holeTurn, input.settings, true, false, seen)
         const what = `${where}, Facing Latitude ${latitude}, Roll ${roll}`
         if (handles.far) far++
-        t.near(`${what}: its tip across, of its whole length`, (handles.tipX - hole.x) / handles.arm, planetTurn[6], 1e-5)
-        t.near(`${what}: and up`, (hole.y - handles.tipY) / handles.arm, planetTurn[7], 1e-5)
-        t.is(`${what}: on the far side as the map's north is`, handles.far, planetTurn[8] < 0)
+        t.near(`${what}: its tip across, of its whole length`, (handles.tipX - hole.x) / handles.arm, north[0], 1e-5)
+        t.near(`${what}: and up`, (hole.y - handles.tipY) / handles.arm, north[1], 1e-5)
+        t.is(`${what}: on the far side as the map's north is`, handles.far, north[2] < 0)
         const { lean, way } = axisKeys(input.settings)
         axisLaid(laid, seen.x, seen.y, !handles.far, holeTurn, roll)
         t.near(`${what}: laid from where it is seen, ${lean}`, leanBy(lean, laid.spinTilt), latitude, 1e-3)
@@ -357,13 +357,22 @@ export default function world ({ law }, m) {
       }
     }
     t.above('the cases whose north is the end away from the camera', far, 0)
+    // With no hole the same planet is the list's first body: the handles stand round the disc the frame draws
+    const { scene, input } = sceneOf(m, { ...AT_REST, fieldEnabled: false, blackHoleSize: 0, cameraZoom: 1.5, starSystem: m.star_system.starSystemText([{ name: 'Earth', face: 'planet', radius: 2 }]) })
+    scene.advance(1 / REFERENCE_FPS, input)
+    firstOnScreen(hole, scene.frame.system, scene.frame.step, scene.frame.composite)
+    const [x, y, z, radius] = scene.frame.system.images[0].place[0]
+    t.near('its middle across, CSS pixels', hole.x, 960, 1e-3)
+    t.near('and down', hole.y, 540, 1e-3)
+    t.within('its rim, the tangent of the angle it is seen under', hole.radius, 1.5 * 960 * Math.tan(Math.asin(radius / Math.hypot(x, y, z))), 1e-5)
+    t.is('and the axis they lay is its own', axisKeys(input.settings).way, 'planetRoll')
   })
 
   // Every line over the scene takes its name for what stands there from stead_words.ts
   law('The interface names what the scene draws at the hole\'s place and why no hole is there, and says its place moves something only where something stands by it', t => {
     const { fullNameOf, nameOf, placeMoves, steadOf, turnWords, whyNoHole } = m.stead_words
     const empty = {
-      blackHoleSize: 0, blackHoleFormed: 1, whiteHole: 0, planet: 0, earth: 0, earthPlace: 0, sun: 0, blast: 0, star: 0, galaxy: 0, cluster: 0, starSystem: '',
+      blackHoleSize: 0, blackHoleFormed: 1, whiteHole: 0, earth: 0, earthPlace: 0, sun: 0, blast: 0, star: 0, galaxy: 0, cluster: 0, starSystem: '',
       orbitCount: 0, flowA: 0, flowB: 0, flowC: 0, gridSheet: 0, gridLattice: 0, gridSky: 0, fieldEnabled: true, fieldAtHole: 0, skyCenter: 0
     }
     const hole = { ...empty, blackHoleSize: 8 }
@@ -371,7 +380,8 @@ export default function world ({ law }, m) {
     for (const [what, state, words] of [
       ['a hole', hole, 'hole|hole|black hole|circle the hole||true'],
       ['a white hole', { ...hole, whiteHole: 1 }, 'hole|hole|white hole|circle the hole||true'],
-      ['a planet in its stead', { ...hole, planet: 1 }, 'planet|planet|planet|circle the planet|a planet is in its place|true'],
+      ['a planet in its stead', { ...hole, starSystem: '[{"name":"Earth","face":"planet","stead":"main"}]' }, 'body|planet|planet|circle the planet|a planet is in its place|true'],
+      ['a planet alone', { ...empty, starSystem: '[{"name":"Earth","face":"planet"}]' }, '|planet|planet|circle the planet|raise Black Hole Size|true'],
       ['a neutron star', { ...hole, ...steadStar(m, 1.4) }, 'body|star|neutron star|circle the star|a neutron star is in its place|true'],
       ['the whole Earth', { ...empty, earth: 1 }, '|Earth|Earth|circle the Earth|the Earth is in its place|false'],
       ['a place of the Earth, over a hole\'s size', { ...hole, earth: 1, earthPlace: 2 }, '|Earth|Earth|look round|the Earth is in its place|false'],
@@ -380,7 +390,7 @@ export default function world ({ law }, m) {
       ['a blast that has left none', { ...unborn, star: 1, blast: 3 }, '|blast|blast|circle the blast|raise Black Hole Formed|true'],
       ['a galaxy', { ...empty, galaxy: 1 }, '|galaxy|galaxy|circle the galaxy|raise Black Hole Size|true'],
       ['a cluster', { ...empty, cluster: 1 }, '|cluster|cluster|circle the cluster|raise Black Hole Size|true'],
-      ['bodies on their orbits', { ...empty, starSystem: '[]' }, '|star system|star system|circle the star system|raise Black Hole Size|true'],
+      ['bodies on their orbits', { ...empty, starSystem: '[{"name":"Sun","heat":5800},{"name":"Earth"}]' }, '|star system|star system|circle the star system|raise Black Hole Size|true'],
       ['particles alone', empty, '||scene|turn the view|raise Black Hole Size|false'],
       ['particles centered on the hole\'s place', { ...empty, fieldAtHole: 1 }, '||scene|turn the view|raise Black Hole Size|true']
     ]) t.is(what, [steadOf(state), nameOf(state), fullNameOf(state), turnWords(state), whyNoHole(state), placeMoves(state)].join('|'), words)

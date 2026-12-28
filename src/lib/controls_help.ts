@@ -54,6 +54,8 @@ export interface ControlState {
   // What stands at the hole's place, as the hand takes it and by its name, and what a turn of the camera does there
   // (stead_words.ts)
   stead: Stead
+  // The axis its handle lays is a planet's own, not a spin's
+  leans: boolean
   name: string
   turn: string
   // What a hand moves here: its axis, its Depth, the flight's speed, a second hole (the gates of their settings)
@@ -107,13 +109,13 @@ const VIEW = ({ trackpad, mouseLook, narrow, turn, flies }: ControlState): Contr
 })
 
 // What a hand does on it, where it can be taken: the Earth and a cluster cannot
-const ON_STEAD = ({ stead, name, aims, rides, paired }: ControlState): readonly ControlRow[] => [
+const ON_STEAD = ({ leans, name, aims, rides, paired }: ControlState): readonly ControlRow[] => [
   { does: 'Move it', mouse: ['(drag)'], keys: ['W', 'A', 'S', 'D'], touch: ['(drag)'], act: 'drag' },
   { does: '… along one line', said: `Move the ${name} along one line`, mouse: ['Shift', '(drag)'], act: 'dragLine' },
   { does: '… with no snap to the middle', said: `Move the ${name} with no snap to the middle`, mouse: ['Alt', '(drag)'], act: 'dragFree' },
   { does: 'Size it', mouse: ['(drag its edge)'], keys: ['[', ']'], act: 'size' },
   { does: '… from anywhere on it', said: `Size the ${name} from anywhere on it`, mouse: ['Alt', '(wheel)'], act: 'sizeWheel' },
-  ...(aims ? [{ does: stead === 'planet' ? 'Lean its axis' : 'Aim its spin', mouse: ['(drag the axis tip)'], touch: ['(tap it, drag the tip)'], act: 'handle' } as const] : []),
+  ...(aims ? [{ does: leans ? 'Lean its axis' : 'Aim its spin', mouse: ['(drag the axis tip)'], touch: ['(tap it, drag the tip)'], act: 'handle' } as const] : []),
   ...(rides ? [{ does: 'Set its Depth', mouse: ['(drag the knob)'], touch: ['(tap it, drag the knob)'], act: 'depth' } as const] : []),
   ...(paired ? [{ does: 'Place the second hole', mouse: ['(drag it)'], touch: ['(drag it)'], act: 'second' } as const] : [])
 ]

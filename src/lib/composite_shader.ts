@@ -18,7 +18,6 @@ import { FILM_ROWS, FILM_UNIFORMS, FILM_SENT, FRINGE_GLSL, FRINGED_GLSL, KNEE_GL
 import { GRID_ROWS, GRID_GLSL, GRID_MAIN } from './composite_grid'
 import { SKY_ROWS, SKY_UNIFORMS, SKY_SENT, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLSL, STARS_GLSL, SKY_MAIN, SKY_LIT_MAIN, SKY_FAR_MAIN } from './composite_sky'
 import { BODIES_ROWS, DISC_ROWS, DISC_LIGHT_GLSL, HORIZON_GLSL, OVAL_MAIN, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
-import { PLANET_ROWS, PLANET_SENT, PLANET_UNIFORMS, PLANET_GLSL } from './composite_planet'
 import { FALL_ROWS, FALL_GLOBALS, FALL_GLSL, fallMain } from './falling_camera'
 import { FALL_SPUN_GLSL, FALL_SPUN_ROWS } from './falling_spin'
 import { LENS_ROWS, LENS_GLOBALS, LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
@@ -62,7 +61,7 @@ const LAYER_ROWS = {
 // Every packed uniform of the pass: each part's table is declared where its part's plain uniforms are, and
 // the renderer makes its uniforms from this one (rowUniforms in particle_renderer.ts)
 export const COMPOSITE_ROWS = {
-  ...LAYER_ROWS, ...MOTION_ROWS, ...MOTION_EYE_ROWS, ...LAYERS_ROWS, ...LENS_ROWS, ...FALL_ROWS, ...FALL_SPUN_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...ECHO_ROWS, ...ECHO_MOVING_ROWS, ...PLANET_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
+  ...LAYER_ROWS, ...MOTION_ROWS, ...MOTION_EYE_ROWS, ...LAYERS_ROWS, ...LENS_ROWS, ...FALL_ROWS, ...FALL_SPUN_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...ECHO_ROWS, ...ECHO_MOVING_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
 }
 
 // The settings the pass reads as they are, by the store's keys: each is a float of its own, u_<key>, declared
@@ -74,7 +73,7 @@ export const COMPOSITE_ROWS = {
 // lists, sent by its row. A new slider the pass reads unchanged is a key here and its reading in the shader
 // The laws' and the shared ones here, declared here (OWN_SENT); the show's from its modules, each declared there
 const OWN_SENT = ['lensingAbsorption', 'ringWidth', 'ringGlow', 'particleBeam', 'gridSky', 'gridSkyLine'] as const
-export const COMPOSITE_SENT = [...OWN_SENT, ...DUST_SENT, ...SKY_SENT, ...PLANET_SENT, ...FILM_SENT] as const
+export const COMPOSITE_SENT = [...OWN_SENT, ...DUST_SENT, ...SKY_SENT, ...FILM_SENT] as const
 export { TITLE_SENT }
 const SENT_GLSL = declareSent(OWN_SENT)
 
@@ -146,7 +145,6 @@ ${declareRows(ECHO_MOVING_ROWS)}
   uniform sampler2D u_echoSheetTable; // the same round a pair that moves or spins (blast_echo_moving.ts), over the dust's sheet: a row a distance from the foot of the blast on the sheet, each of the angle round it
   uniform sampler2D u_echoGridTable; // the coarse grid of the camera's rays (echoMovingSeen, F30): the place on the sheet and the light-time each meets it at, the time -1 where it meets none, a texel the ray of every second pixel each way
 #endif
-${PLANET_UNIFORMS}
   uniform vec3 u_ringApproaching;
   uniform vec3 u_ringReceding;
   uniform float u_ringDoppler;   // contrast between the approaching and the receding side
@@ -269,8 +267,6 @@ ${SPACE_NOISE_GLSL}
 
 ${PLASMA_GLSL}
 
-
-${PLANET_GLSL}
 
 ${NEBULA_GLSL}
 
@@ -459,9 +455,9 @@ ${SYSTEM_LENS_MAIN}
 
     vec2 cssPx = samplePx / u_pixelRatio;
     // All the camera sees comes in bluer by its own climb out of the holes' wells (u_cameraClimb), so what is
-    // drawn here with no shift of its own (the title, the sky, the Lensed Grid, the blast's show, a white hole,
-    // a planet) is that much brighter, g^Beaming; its colour, a palette's with no rate a doubling, stays. A white
-    // hole and a planet also take growing space's stretch from the hole (u_holeStretch, E9: BODIES_MAIN, planetBody)
+    // drawn here with no shift of its own (the title, the sky, the Lensed Grid, the blast's show, a white hole)
+    // is that much brighter, g^Beaming; its colour, a palette's with no rate a doubling, stays. A white hole also
+    // takes growing space's stretch from the hole (u_holeStretch, E9: BODIES_MAIN)
     float climbed = shiftLight(u_cameraClimb + seenTone, u_particleBeam);
     vec3 emitted = vec3(0.0);
 
@@ -487,9 +483,6 @@ ${DISC_MAIN}
     // and leave it alone; the matter front, which passes between the holes and the camera too, slides it by
     // Front Waves of what it slides the rest. The camera's own lens splits its colours and its
     // exposure scales it as they do the rest, and the film below acts on it
-#ifndef NO_PLANET
-    if (u_planet_light > 0.0) color = planetBody(color / max(u_exposure, 0.0001), seenFromHole(frag + mainMoved), px) * max(u_exposure, 0.0001);
-#endif
 ${LAYERS_NEAR_MAIN}
 ${SYSTEM_NEAR_MAIN}
     if (u_front_on > 0.0) {
@@ -528,7 +521,8 @@ export const compositeMovingEchoFragmentShaderSource = '#define BLAST_ECHO\n#def
 export const FALLING_VARIANT = 16
 
 // The part that lays the bodies' layers (composite_layers.ts): a variant of any of the others but the falling
-// camera's, read as GLSL ES 3.00 for its array of textures, and without a planet, whose map's sampler it takes
+// camera's, read as GLSL ES 3.00 for its array of textures. Beside the traced disc and a moving pair's echo it reads the 16
+// samplers a shader may, none left for another
 export const SUPERNOVA_VARIANT = 32
 
 // The sky as a telescope photographs it (photographedSky of composite_sky.ts), in the eye's stead: a variant of any of the
@@ -555,6 +549,6 @@ export function compositeVariantSource (variant: number): string {
   }
   if (variant >= TELESCOPE_VARIANT) return MODERN_FRAGMENT + '#define TELESCOPE\n' + compositeVariantSource(variant - TELESCOPE_VARIANT).replace(MODERN_FRAGMENT, '')
   if (variant === FALLING_VARIANT) return compositeFallingFragmentShaderSource
-  if (variant >= SUPERNOVA_VARIANT) return MODERN_FRAGMENT + '#define SUPERNOVA\n#define NO_PLANET\n' + compositeVariantSource(variant - SUPERNOVA_VARIANT).replace('#define NO_PLANET\n', '')
+  if (variant >= SUPERNOVA_VARIANT) return MODERN_FRAGMENT + '#define SUPERNOVA\n' + compositeVariantSource(variant - SUPERNOVA_VARIANT)
   return (variant & 1 ? '#define TRACED_DISC\n' : '') + (variant & 4 ? '#define BLAST_ECHO\n' : '') + (variant & 8 ? '#define ECHO_MOVING\n' : '') + compositeFragmentShaderSource
 }

@@ -75,8 +75,8 @@ Checked: `scripts/laws/donor.mjs`, the march's sweep against light's own integra
 ## Where it feeds the centre it lies in the bodies' layers, elsewhere among the list's bodies
 
 - **At the centre** (the hole, what stands in its stead, two holes) the gas past the body fed and before it goes into the layers every such body
-  shares, by the neighbour's own place under a blast or over it ([bodies.md](bodies.md)). A frame with a neighbour leaves out what one with a blast does
-  (supernova.md, "The blast lies in two layers, past its middle and before it"). A camera falling into the hole sees neither.
+  shares, by the neighbour's own place under a blast or over it ([bodies.md](bodies.md)). A traced disc and an echo stand
+  beside it. A camera falling into the hole sees neither.
 - **Elsewhere** (a body of the list, the first with no hole) the pair goes whole over the bodies' own layer (`openGas` of `system_pass.ts`), each ray up to the nearest
   body in its way by their depth (`u_systemDepth`), so the body fed and a world before the disc stand in the gas where they are. That layer keeps
   its rows from the top, and tells the centre's two sides by its sign.

@@ -4,21 +4,23 @@
 //   sheet comes up under it, dented by it.
 // - Climax: the dish, with a label whose line starts at the surface, measured in radii. Ending: held, then through
 //   black.
-// - Made blind, not judged by eye: the Earth's look is films/earth/earth.js's, the dish is the recipe of knobs.md, "A
-//   planet in the hole's stead" (planetSurface 2.5, gridDepth near 10, the camera low over the sheet).
+// - Made blind, not judged by eye: the Earth's look is films/earth/earth.js's, the dish is the recipe of knobs/planet.md
+//   (a planet in the hole's stead, Radius 2.5, gridDepth near 10, the camera low over the sheet).
 /* global film, set, to, wait, shot, caption */
+const earth = radius => [{ name: 'Earth', face: 'planet', stead: 'main', radius }]
+
 film({
   seed: 1,
   warmup: 0,
   settings: {
     // The camera low over the sheet, 70 degrees off its up
     cameraYaw: 0, cameraPitch: -70, cameraFloat: 0,
-    // The Earth in the hole's stead, 96% of the short side across, north up the sheet. Latitude and sun are told as a
+    // The Earth in the hole's stead, whose mass it has, nine tenths of the short side across, north up the sheet. Latitude and sun are told as a
     // camera straight on sees them: from 70 degrees lower, 85 north shows Africa and Europe from 15 north, and this sun
     // lights them from the upper left
-    blackHoleSize: 24, planet: 1, planetSurface: 2, planetLatitude: 85, planetLongitude: 20, planetSpin: 2,
+    blackHoleSize: 24, starSystem: earth(1.6), planetLatitude: 85, planetLongitude: 20, planetSpin: 2,
     planetSunX: -0.55, planetSunY: -0.59, planetNight: 0.04,
-    // Earth and stars alone. No lens: a planet bends light a billionth as much as the hole
+    // Earth and stars alone, no lens on the sky
     fieldEnabled: false, lensingEnabled: false, ringEnabled: false, starsBrightness: 1.4, starDensity: 0.22,
     // Laid out from the start, unseen until Sheet rises
     gridSheet: 0, gridDepth: 10
@@ -36,11 +38,12 @@ shot('the Earth', () => {
 
 shot('pull back', () => {
   says('Камера отходит: под Землёй лежит лист пространства', 6)
-  to({ blackHoleSize: 7, planetSurface: 2.5, gridSheet: 0.5 }, 6)
+  to({ blackHoleSize: 7, starSystem: earth(2.5), gridSheet: 0.5 }, 6)
 })
 
 shot('the dish', () => {
   says('Лист прогибается чашей: у планеты нет горловины, как у дыры', 7)
-  caption('поверхность: 2,5 радиуса', 7, { at: 'hole', angle: 40, radius: 2.5, size: 0.028, font: 'noto', color: '#ffd27a', fade: 0.6 })
+  // Its surface lies at 2.5 radii, and its own bend shows its rim at 2.7
+  caption('поверхность: 2,5 радиуса', 7, { at: 'hole', angle: 40, radius: 2.7, size: 0.028, font: 'noto', color: '#ffd27a', fade: 0.6 })
   wait(7.5)
 })

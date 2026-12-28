@@ -96,6 +96,18 @@ export async function shaders (gl, known = []) {
     while (look(entries) > 0) await pause()
   }
 
+  // How many samplers a program reads: Direct3D takes 16 to a fragment shader, and a driver by Vulkan takes more and says nothing
+  function samplersOf (program) {
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return 0
+    let many = 0
+    for (let index = 0; index < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); index++) {
+      const { type, size } = gl.getActiveUniform(program, index)
+      if (SAMPLERS.some(name => gl[name] === type)) many += size
+    }
+    return many
+  }
+  const SAMPLERS = ['SAMPLER_2D', 'SAMPLER_3D', 'SAMPLER_CUBE', 'SAMPLER_2D_ARRAY', 'INT_SAMPLER_2D', 'UNSIGNED_INT_SAMPLER_2D', 'UNSIGNED_INT_SAMPLER_2D_ARRAY']
+
   function told (entry) {
     const said = []
     for (const shader of entry.shaders) {
@@ -113,6 +125,7 @@ export async function shaders (gl, known = []) {
       linked: Boolean(gl.getProgramParameter(entry.program, gl.LINK_STATUS)),
       // One of GLSL ES 1.00 has gl_FragCoord in half a float's bits (startProgram of gl_program.ts)
       old: entry.shaders.some(shader => !(gl.getShaderSource(shader) ?? '').startsWith('#version 300 es')),
+      samplers: samplersOf(entry.program),
       seconds: entry.seconds, said, link: (gl.getProgramInfoLog(entry.program) ?? '').trim()
     }
   }
@@ -161,7 +174,7 @@ export async function shaders (gl, known = []) {
   // Those a render starts before its first frame and the page with the first frame that wants them (the composite's
   // variants with the traced disc, an echo, and the pair's tables), every part there is, and the variants with a
   // telescope's sky beside nothing, each other part by itself and the most at once
-  renderer.expect({ parts: Object.keys(PROGRAM_PARTS), variants: [...VARIANT_ORDER, ...[0, 1, 4, 13, 16, 32, 36].map(parts => TELESCOPE_VARIANT + parts)], steps: [], pasts: [] })
+  renderer.expect({ parts: Object.keys(PROGRAM_PARTS), variants: [...VARIANT_ORDER, ...[0, 1, 4, 13, 16, 32, 36, 45].map(parts => TELESCOPE_VARIANT + parts)], steps: [], pasts: [] })
   const prepared = linked.length
   while (renderer.waiting() > 0) {
     look(linked.slice(made))

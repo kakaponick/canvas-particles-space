@@ -104,7 +104,7 @@ const ZOOM_RANGE = SIMULATION_SETTING_SPECS.cameraZoom
 const FRAME_KEYS = ['duration', 'fps', 'frames', 'width', 'height', 'scale', 'seed', 'warmup', 'settle', 'loop'] as const
 // The settings whose tracks something is made from before the first frame (the title's sprites, a planet's
 // map): a change to one of these tracks needs a new player
-const PREPARED_KEYS = new Set<string>([...TITLE_DRAWN_KEYS, 'planet', 'earth', 'earthPlace'])
+const PREPARED_KEYS = new Set<string>([...TITLE_DRAWN_KEYS, 'earth', 'earthPlace'])
 
 // Warm-up steps a looping film's second scene takes for each frame of the film before the blend, where the
 // film has room for them; a shorter film crowds them into the frames it has
@@ -343,16 +343,15 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     second?.scene.useTitle(first)
     if (plan.graphics.length > 0) images = await loadGraphicImages(plan, imageUrls)
     // A planet's map too, for a film that ever shows one (planet_map.ts)
-    const showsPlanet = plan.settings.planet > 0 ||
-      plan.tracks.some(track => track.key === 'planet' && track.target === 'settings' && track.values.some(value => value > 0))
-    if (showsPlanet) planetMap = await readPlanetMap()
+    const lists = [plan.settings.starSystem, ...plan.tracks.filter(track => track.key === 'starSystem').flatMap(track => track.words ?? [])]
+    if (lists.some(list => hasFace(list, 'planet'))) planetMap = await readPlanetMap()
     // The Earth's maps too, whole, those of every place the film shows it over (earth_load.ts)
     const valuesOf = (key: 'earth' | 'earthPlace') => [plan.settings[key], ...plan.tracks.filter(track => track.key === key && track.target === 'settings').flatMap(track => [...track.values])]
     if (valuesOf('earth').some(value => value > 0)) {
       for (const place of new Set(valuesOf('earthPlace').map(Math.round))) earths.push(await readEarth(place, measure))
     }
     // A twisted star's magnetosphere too, for a film whose star is ever twisted (magnetosphere_load.ts)
-    const starred = [plan.settings.starSystem, ...plan.tracks.filter(track => track.key === 'starSystem').flatMap(track => track.words ?? [])].some(list => hasFace(list, 'neutron'))
+    const starred = lists.some(list => hasFace(list, 'neutron'))
     const twisted = plan.settings.neutronTwist > 0 || plan.tracks.some(track => track.key === 'neutronTwist' && track.target === 'settings' && track.values.some(value => value > 0))
     if (starred && twisted) magnetosphere = await readMagnetosphereTable()
     // The surrogate of the hole two leave too, for a film that ever has a second hole (remnant_load.ts), so its
@@ -608,7 +607,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   for (let index = -lead; index < 0; index++) filmSteps.frame(scene, index, false)
 
   // The turn and the zoom take effect at the next step.
-  // A globe, and a planet in the scene, hold the viewer's turn instead of easing back (holds), as a ball in the hand does
+  // A globe, and a mapped planet in the scene, hold the viewer's turn instead of easing back (holds), as a ball in the hand does
   const setLook = (yaw: number, pitch: number, zoom = 1) => {
     look.yaw = yaw
     look.pitch = pitch
@@ -617,7 +616,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const hasGlobe = plan.graphics.some(graphic => graphic.kind === 'globe')
   const looks = () => true
   const zooms = () => true
-  const holds = () => hasGlobe || plan.settings.planet > 0
+  const holds = () => hasGlobe || hasFace(plan.settings.starSystem, 'planet')
   // The viewer's tilt of a phone, -1..1 each way: the sky slides by Tilt Parallax and a globe turns by its
   // parallax from the next frame on. View only, as the turn is: a render and a save never set it
   const setTilt = (x: number, y: number) => {

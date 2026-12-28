@@ -63,8 +63,7 @@ shapes, the captions. Shapes and captions share one 2D canvas, never the scene's
   wrong, so it is judged from another, without `photo` and with it, beside a photograph it was not made from: `pacific` in the ISS064-E-2938
   shot of `craft/shapes.md`, `nile` in the ISS064-E-52447 one. Both stand 200 to 350 kilometres off, farther than a film wears it, and the edge of its frame shows
   there. Done when the one with it stands nearer the photograph; `sunset` and `earth` have no second photograph, which the report says.
-- **A body at the hole is the scene's planet**, not a shape (`planet`, docs/scene/planet.md "A planet in the hole's
-  stead"), and an Earth that fills the shot the scene's own (`earth`, docs/scene/earth.md); a globe is for a ball the scene cannot
+- **A body at the hole is a planet of the list**, not a shape (`starSystem` with `face` `planet`, docs/scene/planet.md), and an Earth that fills the shot the scene's own (`earth`, docs/scene/earth.md); a globe is for a ball the scene cannot
   hold, away from the hole or a second one.
 
 ## Places
@@ -104,7 +103,7 @@ shapes, the captions. Shapes and captions share one 2D canvas, never the scene's
   `tilt`: the film mode hands it to the player while a film is open (`setTilt`, through a reel to its clips),
   the page's own scene takes it too, reduced motion keeps both still, and Safari asks for it at a click on Play
   (`askDeviceTilt`).
-- **A tilt moves the view, never the render**: a globe swings by its `parallax`, the scene's planet by Planet's
+- **A tilt moves the view, never the render**: a globe swings by its `parallax`, a planet of the list with its own sun by Planet's
   Tilt Parallax, the flat sky by Tilt Parallax. A render never sets it, so a still or a preview cannot show it:
   it is checked on the live page with `deviceorientation` events dispatched by hand.
 

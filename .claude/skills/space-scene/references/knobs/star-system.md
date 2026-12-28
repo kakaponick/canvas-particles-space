@@ -22,11 +22,13 @@ on an orbit.
   sixth of its `closest` and its far end, below) and stands in the frame at a radius of 0.1% of the short side or more, a
   pixel at 1080p.
 - **A star is a body with `heat`**, the one light the others are seen by: a list with none shows its bodies by
-  `systemFill` alone, near black.
+  `systemFill` alone, near black, but for one with a mapped planet (below).
 - **A `face` of `neutron` draws a neutron star** by the `neutron` keys (neutron-star.md): its colour and the light it
   throws on the others go by `neutronHeat`, and its `heat` is not read.
 - **A `face` of `donor` is a neighbour star**, drawn out into a drop by what it goes round and feeding it where its `radius` fills its lobe
   (neighbour-star.md): no larger than that lobe whatever its `radius` says.
+- **A `face` of `planet` wears the Earth's map** by the `planet` keys (planet.md); its `heat` and `color` are not read. A list
+  with one and no star is lit by the planet's own sun, every world of it.
 - **A `stead` of `main` or `second` puts a body in the main or the second hole's place**: the hole's mass, spin and place
   are then the body's, its `radius` is where its surface takes matter in place of the horizon, no nearer than 0.58
   (× `companionSize` in `second`), and its `mass` and orbit are not read. One body a stead; with no hole there (`blackHoleSize`, `companionSize` 0) it goes
@@ -34,9 +36,8 @@ on an orbit.
 - **Light falls with the square of the distance**, and a star's grows with its heat: a world five times as far out as the
   nearest one is near black, and a star at 9000 K is burnt white. The body's `light` brings each back: 6 and 0.16 in the
   presets.
-- **The centre** is the hole or what stands in its stead, or a pair's centre of mass. Where nothing there weighs it is
-  the list's first body, whose own orbit is then not read: at `blackHoleSize` 0, and round a `planet` of `planetMass` 0
-  (the `Earth` preset), where a lone moon would stand inside the planet: raise `planetMass` for one to go round it.
+- **The centre** is the hole or what stands in its stead, or a pair's centre of mass. With none (`blackHoleSize` 0) it is
+  the list's first body, whose own orbit is then not read.
 - **They fly by the field's gravity, its knobs and all** (`gravityStrength`, `gravityFalloff`, `gravityRelativity`,
   `frameDrag`), with no hole too: at `gravityStrength` 0 every body leaves its orbit in a straight line, back at 1 it
   falls into another, and no check says so.
@@ -111,8 +112,9 @@ they stand, `systemBrightness` to 0 puts the stars out.
   orbiting-stars.md, "Tidal disruption"; a hole that grows is a track of `blackHoleSize`, which swells and slows the
   whole system with it.
 - The bodies do not move two holes about each other, and only the holes spin.
-- The sheet (`gridSheet`) has no well of theirs and lies over them, what lives on it (`gridRide`) feels none of them, and
-  the falling camera's picture (`cameraFall`) shows none.
+- The sheet (`gridSheet`) has a well for a body in a hole's place alone, the hole's own. It has none for those on orbits and
+  lies over them, and what lives on it (`gridRide`) feels none of those. The falling camera's picture (`cameraFall`) shows no
+  body of the list.
 - Bodies as heavy as the hole, close to each other or to a pair, go by a law short of nature's: the head of
   `src/lib/system_motion.ts` says how close, and by which terms.
 

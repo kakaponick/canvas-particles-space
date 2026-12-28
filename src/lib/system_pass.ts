@@ -31,10 +31,12 @@
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
 import { getUniform, put2, put3, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f } from './gl_uniforms'
 import { MOTION_ROWS } from './camera_motion'
-import { FACE_DONOR, FACE_NEUTRON, SYSTEM_IMAGES, SYSTEM_NEAR, type SystemFrame } from './system_light'
+import { FACE_DONOR, FACE_NEUTRON, FACE_PLAIN, FACE_PLANET, SYSTEM_IMAGES, SYSTEM_NEAR, type SystemFrame } from './system_light'
 import type { DonorLaid } from './donor'
 import { GROUND_ROWS, groundFragmentShaderSource, groundVertexShaderSource } from './donor_ground'
 import { NEUTRON_ROWS, LEAN_VECTORS, beamsFragmentShaderSource, neutronFragmentShaderSource } from './neutron_shaders'
+import { PLANET_ROWS, planetFragmentShaderSource } from './planet_shaders'
+import type { PlanetLook } from './planet_turn'
 import { BEAM_ROWS, beamPixel } from './pulsar_beam'
 import type { NeutronLaid } from './star_surface'
 import { SYSTEM_BODY_ROWS, systemBodyFragmentShaderSource, systemBodyVertexShaderSource, systemWipeFragmentShaderSource } from './system_shaders'
@@ -63,6 +65,8 @@ export function startSystemPrograms (gl: WebGL2RenderingContext): SystemPrograms
 
 /** Hands the program of a neutron star's face to the driver: the bodies' own lattice, a face of its own */
 const startNeutronProgram = (gl: WebGL2RenderingContext) => startProgram(gl, systemBodyVertexShaderSource, neutronFragmentShaderSource, {})
+/** The program of a mapped planet's face, the same way */
+const startPlanetProgram = (gl: WebGL2RenderingContext) => startProgram(gl, systemBodyVertexShaderSource, planetFragmentShaderSource, {})
 /** Hands the program of the neutron stars' radio beams to the driver */
 const startBeamsProgram = (gl: WebGL2RenderingContext) => startProgram(gl, fadeVertexShaderSource, beamsFragmentShaderSource, { a_position: ATTRIBUTE_LOCATIONS.position })
 
@@ -78,6 +82,18 @@ function faceUniforms (gl: WebGL2RenderingContext, program: WebGLProgram) {
   return { ...rowUniforms(gl, program, SYSTEM_BODY_ROWS), resolution: getUniform(gl, program, 'u_resolution') }
 }
 type FaceUniforms = ReturnType<typeof faceUniforms>
+// And what those of a world's face are: how it is turned, and what lights it (WORLD_LIGHT_GLSL)
+function worldUniforms (gl: WebGL2RenderingContext, program: WebGLProgram) {
+  return {
+    ...faceUniforms(gl, program),
+    turn: gl.getUniformLocation(program, 'u_bodyTurn'),
+    others: gl.getUniformLocation(program, 'u_bodyOthers'),
+    shine: gl.getUniformLocation(program, 'u_bodyShine'),
+    count: gl.getUniformLocation(program, 'u_bodyCount'),
+    shades: gl.getUniformLocation(program, 'u_bodyShades')
+  }
+}
+type WorldUniforms = ReturnType<typeof worldUniforms>
 
 // How finely a body is cut, by its size on the picture, pixels: half planes round it and points along each. The finest
 // draws the ring of a body behind the hole with corners under a tenth of a pixel off it at 1080p
@@ -120,13 +136,15 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
   }
   const { body, wipe, stroke } = programs
   const u = {
-    ...faceUniforms(gl, body),
-    turn: gl.getUniformLocation(body, 'u_bodyTurn'),
-    others: gl.getUniformLocation(body, 'u_bodyOthers'),
-    shine: gl.getUniformLocation(body, 'u_bodyShine'),
-    spots: gl.getUniformLocation(body, 'u_bodySpots'),
-    count: gl.getUniformLocation(body, 'u_bodyCount'),
-    shades: gl.getUniformLocation(body, 'u_bodyShades')
+    ...worldUniforms(gl, body),
+    spots: gl.getUniformLocation(body, 'u_bodySpots')
+  }
+  // A mapped planet's, once a frame has shown one and the driver has its program
+  let planet: ReturnType<typeof planetUniforms> | null = null
+  function planetUniforms (program: WebGLProgram) {
+    const world = worldUniforms(gl, program)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_planetMap'), TEXTURE_UNITS.planetMap)
+    return { program, ...world, ...rowUniforms(gl, program, PLANET_ROWS), air: getUniform(gl, program, 'u_planetAir') }
   }
   // A neutron star's, once a frame has shown one and the driver has its program
   let neutron: ReturnType<typeof neutronUniforms> | null = null
@@ -318,6 +336,16 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
     gl.uniform4fv(u.lean, leanSent)
   }
 
+  function sendPlanet (u: NonNullable<typeof planet>, look: PlanetLook) {
+    put4(gl, u.planetSky, 'night', look.night, 'air', look.air, 'from', look.from, 'full', look.full)
+    setUniform3f(gl, u.air, look.color[0], look.color[1], look.color[2])
+  }
+  function sendWorld (u: WorldUniforms, image: SystemFrame['images'][number], i: number) {
+    gl.uniform4fv(u.others, image.others[i])
+    gl.uniform2fv(u.shine, image.shine[i])
+    gl.uniform1i(u.shades, image.shades[i])
+  }
+
   // The bodies as the frame lays them, the second images first, being behind all, then the primaries, farthest first.
   // Leaves the depth of what is nearest, blending as it found it and the screen bound
   function draw (frame: SystemFrame, step: StepSettings, spins: ArrayLike<number>, view: SystemView) {
@@ -342,6 +370,7 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
     gl.uniform1i(u.count, frame.shown)
     let using = body
     let neutronSeen = false
+    let planetSeen = false
     for (let m = SYSTEM_IMAGES - 1; m >= 0; m--) {
       const image = frame.images[m]
       for (let k = 0; k < image.count; k++) {
@@ -353,10 +382,11 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
           continue
         }
         const own = frame.faces[i] === FACE_NEUTRON ? neutron : null
+        const world = frame.faces[i] === FACE_PLANET ? planet : null
         // (one whose program the driver still compiles is left out: ready)
-        if (!own && frame.faces[i] === FACE_NEUTRON) continue
-        const v: FaceUniforms = own ?? u
-        const program = own ? own.program : body
+        if (!own && !world && frame.faces[i] !== FACE_PLAIN) continue
+        const v: FaceUniforms = own ?? world ?? u
+        const program = own ? own.program : world ? world.program : body
         if (program !== using) {
           gl.useProgram(program)
           using = program
@@ -364,6 +394,12 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
         if (own && !neutronSeen) {
           sendSeen(own, frame, step, spins, view)
           neutronSeen = true
+        }
+        if (world && !planetSeen) {
+          sendSeen(world, frame, step, spins, view)
+          sendPlanet(world, frame.planet)
+          gl.uniform1i(world.count, frame.shown)
+          planetSeen = true
         }
         sendHoles(v, frame.steads[i], frame, step, view)
         const place = image.place[i]
@@ -382,15 +418,13 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
         put4(gl, v.bodyFace, 'light', face[0], 'seed', face[1], 'moon', face[2], 'wet', face[3])
         put4(gl, v.bodyLook, 'fill', frame.fill, 'detail', frame.detail, 'beam', step.particleBeam, 'behind', image.behind[i])
         if (own) sendNeutron(own, image.neutron[i])
-        else {
+        else if (world) {
+          gl.uniform3fv(world.turn, image.turned[i])
+          sendWorld(world, image, i)
+        } else {
           gl.uniform3fv(u.turn, image.turned[i])
-          if (soil[3] > 0) {
-            gl.uniform4fv(u.spots, frame.spots[i])
-          } else {
-            gl.uniform4fv(u.others, image.others[i])
-            gl.uniform2fv(u.shine, image.shine[i])
-            gl.uniform1i(u.shades, image.shades[i])
-          }
+          if (soil[3] > 0) gl.uniform4fv(u.spots, frame.spots[i])
+          else sendWorld(u, image, i)
         }
         let cut = 0
         while (cut < LATTICE_SIZES.length && image.size[i] * scale > LATTICE_SIZES[cut]) cut++
@@ -500,6 +534,7 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
     if (neutron) gl.deleteProgram(neutron.program)
     if (beams) gl.deleteProgram(beams.program)
     if (ground) gl.deleteProgram(ground.program)
+    if (planet) gl.deleteProgram(planet.program)
     for (const framebuffer of [bodiesBuffer, strokesBuffer, linesBuffer, trailsBuffer, sidedBuffer, beamsBuffer]) gl.deleteFramebuffer(framebuffer)
     for (const texture of [layer, depth, side]) gl.deleteTexture(texture)
     gl.deleteBuffer(corners)
@@ -521,6 +556,7 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
       return true
     },
+    setPlanet: (program: WebGLProgram) => { planet = planetUniforms(program) },
     strokes: () => strokesBuffer,
     lines: () => linesBuffer
   }
@@ -533,10 +569,11 @@ export function createSystemHand (gl: WebGL2RenderingContext, parallel: KHR_para
   let builds: SystemPrograms | null = null
   let pass: SystemPass | null = null
   let failed = false
-  // The programs of a neutron star's face, of its beams and of a neighbour star's ground: each started by the first frame that shows one
+  // The programs of a neutron star's face, of its beams, of a planet's face and of a neighbour star's ground: each started by the first frame that shows one
   const looks = {
     neutron: { start: startNeutronProgram, build: null as ProgramBuild | null, stands: false, failed: false },
     beams: { start: startBeamsProgram, build: null as ProgramBuild | null, stands: false, failed: false },
+    planet: { start: startPlanetProgram, build: null as ProgramBuild | null, stands: false, failed: false },
     ground: { start: startGroundProgram, build: null as ProgramBuild | null, stands: false, failed: false }
   }
   type Look = typeof looks.neutron
@@ -573,16 +610,22 @@ export function createSystemHand (gl: WebGL2RenderingContext, parallel: KHR_para
   // still compiles one
   function facesDone (frame: SystemFrame, whole: boolean) {
     let shows = false
-    for (let i = 0; i < frame.shown; i++) if (frame.faces[i] === FACE_NEUTRON) shows = true
+    let mapped = false
+    for (let i = 0; i < frame.shown; i++) {
+      if (frame.faces[i] === FACE_NEUTRON) shows = true
+      else if (frame.faces[i] === FACE_PLANET) mapped = true
+    }
     const faced = !shows || lookDone(looks.neutron, whole)
     const grounded = frame.donors.count === 0 || lookDone(looks.ground, whole)
-    return (!(frame.beaming > 0) || lookDone(looks.beams, whole)) && faced && grounded
+    const wrapped = !mapped || lookDone(looks.planet, whole)
+    return (!(frame.beaming > 0) || lookDone(looks.beams, whole)) && faced && grounded && wrapped
   }
   function finishFaces () {
     if (!pass) return
     finishLook(looks.neutron, pass.setNeutron)
     finishLook(looks.beams, pass.setBeams)
     finishLook(looks.ground, pass.setGround)
+    finishLook(looks.planet, pass.setPlanet)
   }
 
   function waiting () {
@@ -602,6 +645,7 @@ export function createSystemHand (gl: WebGL2RenderingContext, parallel: KHR_para
     startGround: () => startLook(looks.ground),
     /** Binds the bodies' layer for the pairs that go over it; whether they are to be laid (createSystemPass) */
     openGas: () => shown && pass !== null && pass.openGas(),
+    startPlanet: () => startLook(looks.planet),
     waiting,
     /** Whether a system can be drawn: true where there is none; false while the driver still compiles its programs, so it is left out of the frame */
     ready (frame: SystemFrame, whole: boolean) {

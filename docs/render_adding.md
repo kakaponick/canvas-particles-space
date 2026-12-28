@@ -38,7 +38,7 @@ A new uniform of the composite is a row of its part's table (`composite_*.ts`), 
 (a part of the show's in its `*_UNIFORMS`, what the parts share in `composite_shader.ts`) and named in
 `COMPOSITE_UNIFORMS`. One that carries a setting unchanged is `u_<key>`, a float under the store's key, the
 key's place in its part's list (`OWN_SENT` of `composite_shader.ts` for the laws', `DUST_SENT` and `TITLE_SENT`
-of `composite_show.ts`, `SKY_SENT`, `PLANET_SENT`, `FILM_SENT`), which `COMPOSITE_SENT` gathers, its declaration
+of `composite_show.ts`, `SKY_SENT`, `FILM_SENT`), which `COMPOSITE_SENT` gathers, its declaration
 and its send: `composite` sends the list in one loop through `setUniform1f`, allocating nothing, and the lists
 lead `COMPOSITE_COPIES` (`TITLE_COPIES`) that `copyFrameSettings` copies into the frame (`docs/settings.md`, "A
 new setting"). Its floor, its ceiling or its scale to device pixels (`u_pixelRatio`) is taken where the GLSL

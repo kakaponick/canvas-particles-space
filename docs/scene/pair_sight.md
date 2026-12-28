@@ -35,7 +35,7 @@ Changes with it:
 - **The nearer hole is measured first** (`u_pairDepth_behind`): the farther one's shadow, ring and disc are read through its bend, the parabola over their near space and the traced ray's share past it, and are hidden in its shadow. Of the nearer one the parabola falls as the square inside the places it is laid for (`room` below 0), so it stands on the picture once.
 - **A ring's line is as wide as a pixel** of the screen on the plane it is measured on (`holeStep`, `ringLight`): where the other hole's lens lays a ring thin, it is dimmed by what it loses and stays whole.
 - **Each hole answers for itself** what stands in front of it (`layLensFronts` in `lens_trace.ts`): with one behind the camera the other keeps its ring, its layer in front and its images.
-- **What is drawn at a hole off the middle of the picture is laid on the plane square to its direction**, matter's images as the shadow (`imageShift`; [lens.md](lens.md)), and a spin, a grid, a disc and a planet are handed in along that line (`holeTurn`, `discSeen`).
+- **What is drawn at a hole off the middle of the picture is laid on the plane square to its direction**, matter's images as the shadow (`imageShift`; [lens.md](lens.md)), and a spin, a grid and a disc are handed in along that line (`holeTurn`, `discSeen`).
 
 - What the two holes' bends taken one by one leave out, in pixels, and a trap in `movedBy`: [pair_light.md](pair_light.md).
 

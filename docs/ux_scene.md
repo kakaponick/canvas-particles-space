@@ -55,7 +55,7 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   its share of the gap. While it is held the pair turns on, and a frame of the hand's lays it under the
   pointer again. The hand never brings the two nearer than where their shadows touch, where they would begin
   to merge: Distance's slider does.
-- **A planet or a body of the list in the hole's stead is the hole** to the hand: it stands where the hole
+- **A body of the list in the hole's stead is the hole** to the hand: it stands where the hole
   stands and is picked up, carried, sized and framed as the hole is, by its own rim, not the shadow's under it.
 - **The interface names what stands there** (`stead_words.ts`): the planet, the star, the Earth, the hole. A hint, a
   menu, a button, a said line or a key's words take the name and the reason there is no hole from it, and write
@@ -98,7 +98,8 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   orbit too: a change of it pushes them, which no still of a steady speed shows. So a hole that does not spin has no
   tip, one with no particles round it no rail, and the Earth no way to follow the pointer. A setting the hand is given
   gets its `gate` first (`docs/settings.md`).
-- **A planet's tip is its own north** (`axisKeys`), since it does not turn by the hole's spin: Roll is its way on the
+- **A mapped planet's tip is its own north** (`axisKeys`), in the hole's stead and, with no hole, as the list's first body
+  (`firstOnScreen`), since it does not turn by the hole's spin: Roll is its way on the
   screen, 90° less Facing Latitude its lean.
 - **The tip of the spin's axis is where the camera sees the axis** (`axisSeen` of `camera_pose.ts`): a line
   from the hole's middle, 1.5 shadow radii long side-on (32 px past the rim at least, 0.4 of the frame's

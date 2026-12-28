@@ -368,30 +368,22 @@ export default function light ({ law }, m) {
   // hands the composite (u_cameraClimb), against the same pixel with none, a far camera's: the sky's light (the
   // primordial plasma, which fills the frame at its hottest with no wall; the stars, the nebula, the cosmic web,
   // the title, the Lensed Grid and the blast's light on its dust are added with it, emitted, and take the same
-  // climbed), a white hole's surface, the blast's glare and a planet. The sheet's light is sent in the screen's
+  // climbed), a white hole's surface and the blast's glare. The sheet's light is sent in the screen's
   // numbers, g^(Beaming / gamma) of its colour at its brightness
-  law('What the composite draws with no shift of its own comes in bluer by the camera\'s own climb: the sky, a white hole, the blast\'s glare and a planet seen from cameras 29, 12 and 3 r_s off g^Beaming as bright as a far camera sees them, g = 1 / sqrt(1 - r_s / D), within 1e-5 and as a card rounds it, and the sheet\'s light sent g^(Beaming / gamma) of its colour', t => {
+  law('What the composite draws with no shift of its own comes in bluer by the camera\'s own climb: the sky, a white hole and the blast\'s glare seen from cameras 29, 12 and 3 r_s off g^Beaming as bright as a far camera sees them, g = 1 / sqrt(1 - r_s / D), within 1e-5 and as a card rounds it, and the sheet\'s light sent g^(Beaming / gamma) of its colour', t => {
     const { SHADOW_RADII } = m.units
     const scene = { fieldEnabled: false, cameraFloat: 0, gravityRedshift: 1, particleBeam: 4, gridSheet: 1 }
     const start = 1 / frameOf(m, scene).composite.traceU
-    // A planet facing the camera, its map one colour, lit from the camera's side; the white hole's surface the
-    // shadow's light; the glare 2 R from the hole, which is where it is read
+    // The white hole's surface the shadow's light; the glare 2 R from the hole, which is where it is read
     const parts = {
       sky: { at: [W / 2 + 3 * R, H / 2, 0, 1], set: { u_plasma: 1, u_plasmaHot: [0.3, 0.22, 0.4] } },
       'white hole': { at: [W / 2, H / 2, 0, 1], set: { u_whiteHole: 1, u_whiteColor: [0.6, 0.5, 0.45] } },
-      glare: { at: [W / 2 + 3 * R, H / 2, 0, 1], set: { u_sourcePower: 0.5, u_glareRadius: 60, u_center: [W / 2 + 2 * R, H / 2], u_colorFlash: [1, 0.9, 0.7] } },
-      planet: {
-        at: [W / 2 + 0.3 * R, H / 2 - 0.2 * R, 0, 1],
-        set: {
-          u_planet: [0.8, R, 0.1, 0], u_planetX: [1, 0, 0], u_planetY: [0, 1, 0], u_planetZ: [0, 0, 1], u_planetSun: [0, 0, 1, 0.25],
-          u_planetMap: table(1, 1, [0.4, 0.5, 0.3], { channels: 3 })
-        }
-      }
+      glare: { at: [W / 2 + 3 * R, H / 2, 0, 1], set: { u_sourcePower: 0.5, u_glareRadius: 60, u_center: [W / 2 + 2 * R, H / 2], u_colorFlash: [1, 0.9, 0.7] } }
     }
     // A uniform handed stays for the runs after (glsl_run.mjs), so each part is read with every other's off
     const off = {}
     for (const { set } of Object.values(parts)) {
-      for (const [key, value] of Object.entries(set)) off[key] = value.table ? table(1, 1, [0, 0, 0], { channels: 3 }) : Array.isArray(value) ? value.map(() => 0) : 0
+      for (const [key, value] of Object.entries(set)) off[key] = Array.isArray(value) ? value.map(() => 0) : 0
     }
     for (const D of [29, 12, 3]) {
       const calls = []

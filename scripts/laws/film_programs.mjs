@@ -64,6 +64,7 @@ export default function filmPrograms ({ law }, m) {
     ['its beams half way', filmOf(DEAD, half('neutronBeam', 1))],
     ['a neutron star beside a hole', filmOf({ starSystem: [{ name: 'Far', face: 'neutron', closest: 13, mass: 0.3, radius: 0.5 }] })],
     ['a neighbour star half way', filmOf({}, { starSystem: [[0, []], [1, [FEEDS]]] })],
+    ['a neutron star fed by a neighbour, a traced disc and a mapped planet on an orbit', filmOf({ starSystem: [DEAD_BODY, FEEDS, { name: 'Earth', face: 'planet', closest: 60 }], neutronBeam: 1, flowA: 1, flowTrace: 1 })],
     ['a neighbour star that feeds a body of its list', filmOf({ blackHoleSize: 0, starSystem: [...STAR, FEEDS] })],
     ['a neighbour star that feeds a body far from the hole', filmOf({ starSystem: [{ ...STAR[0], closest: 90 }, { ...FEEDS, closest: 5, round: 'Star' }] })],
     ['a star seen near half way', filmOf({}, half('sun', 1))],
@@ -131,7 +132,7 @@ export default function filmPrograms ({ law }, m) {
     t.is('and the second one of the first', programsLacking(settled, born), true)
   })
 
-  // 33 would lay the disc over the layers, which no variant does; 32 the layers alone, 1 the disc; 0, neither, every scene has
+  // 33 lays the disc beside the layers, 32 the layers alone, 1 the disc; 0, neither, every scene has
   law('A film waits for the traced disc\'s variant of the composite where the hole is in sight, and a neutron star asks for no variant: its face and its beams are programs of the star system\'s own', t => {
     const variants = settings => text([...filmPrograms(planFilm(filmOf(settings))).variants].sort((a, b) => a - b))
     t.is('a neutron star\'s', variants(DEAD), 'none')
@@ -155,6 +156,7 @@ export default function filmPrograms ({ law }, m) {
     t.is('the neighbour turned off by the viewer', added(filmPrograms(plan, { starSystem: '' })), 'none')
     const system = planFilm(filmOf({}, { starSystem: [[0, []], [1, STAR]] }))
     t.is('a star system by a track', added(filmPrograms(system)), 'system')
+    t.is('and one with a mapped planet', added(filmPrograms(planFilm(filmOf({}, { starSystem: [[0, []], [1, [{ name: 'Earth', face: 'planet' }]]] })))), 'system, planet')
     t.is('the composite\'s variants with it', text([...filmPrograms(system).variants]), 'none')
     t.is('the step\'s variants with it, before it comes and with its bodies', text(filmPrograms(system).steps.map(gates => gates & m.step_gates.STEP_SYSTEM)), '0, 32')
     t.is('the system taken away by the viewer', added(filmPrograms(system, { starSystem: '' })), 'none')

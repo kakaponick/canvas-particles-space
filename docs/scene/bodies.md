@@ -15,7 +15,7 @@ A supernova and the dust its flash lights, a neighbour star and its gas, a star 
 
 A simplification, its three facts and its yes at the head of `src/lib/body_layer.ts`: gas is parted at one plane and laid body over body, not marched through together.
 
-Beside any of these layers a traced disc, a planet and a moving pair's echo are left out (`compositeVariant`); 2.3 of [the engine's plan](../engine_plan.md) ends that.
+They stand beside everything else a frame draws: `compositeVariant` sums the layers with the traced disc and with an echo, a moving pair's too, and that variant reads the 16 samplers a shader may (`lab.mjs shaders` counts them). What lies before the centre is laid over the whole of a traced disc, its near half too: a simplification, its three facts and its yes at the head of `body_layer.ts`.
 
 Reads: `BodiesInput`, each body its own part of the frame; `BodyCamera`, which `layBodyCamera` lays.
 
@@ -31,7 +31,7 @@ Gated: with no body asked for nothing is made, bound or drawn, and the composite
 - **With something there** each side is gathered by itself: a ray up to the place it passes the centre nearest, and on from there, turned by the hole (`PARTED_GLSL` of `galaxy_shaders.ts`). So matter right behind a hole is hardly moved, and the far side of a disc seen edge on is drawn out into rings.
 - **The picture's curve works on both together** (`galaxyJoinFragmentShaderSource`): each side takes its share of the light shown, so with no bend the two are the whole.
 - **The far half is laid after Light Absorption**, a look of the composite's lens, whose light this is not (`LAYERS_WIDE_MAIN`).
-- **Round a hole with a traced disc, a planet or a moving pair's echo** it is not parted and lies behind the hole whole (`partsAtHole`), as on the page until the driver has the variant that lays the layers.
+- **On the page it lies behind the hole whole** until the driver has the variant that lays the layers (`partsAtHole`).
 
 A simplification, its three facts and its yes over `PARTED_GLSL`: the whole turn is taken at one place, by a still hole's series.
 

@@ -49,8 +49,7 @@ echo.
   `supernovaCooled` and `supernovaBare` move the ribbons; `supernovaStretch` holds the brightest down and whitens the
   ribbons' middles. Zoomed, the stars keep their size and stand apart by the zoom: `skySize` 20000 packs them again.
 - A supernova alone: start from the `Supernova` preset.
-- While `supernova` or `dustVolume` is drawn, the frame leaves out a traced disc (`flowTrace`) and a planet, and the
-  echo round a pair that moves or spins runs on straight light. A fall into the hole (`cameraFall`) shows neither the
+- A fall into the hole (`cameraFall`) shows neither the
   supernova nor its dust.
 - A blast that flies out to the last frame: hold the camera still, since drawing back shrinks the ball. Choose the gas's
   radius on the frame second by second, in short sides at `cameraZoom` 1, and `drive` `supernovaSize` = (radius - 1.13 ×

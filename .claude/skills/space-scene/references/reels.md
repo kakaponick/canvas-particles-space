@@ -17,7 +17,7 @@ Its keys are `space_guide`'s; `films/reel/reel.json` is one.
   rhyme: a round shadow into a round star, one grid into another.
 - Each clip carries its own copy of what it draws: before a thing's look changes in one clip, grep the
   reel's clips and its sibling films for it (`grep -n "earth" films/<reel>/clips/*.js`) and carry the change
-  to each; a body the scene draws by keys (`planet`) is the same wherever the keys are.
+  to each; a body the scene draws by keys (`starSystem`) is the same wherever the keys are.
 - Words that run over a join go on both clips, in the same place and size.
 - A clip written for another frame is drawn in the reel's: place its captions for the reel's frame.
 - A reel's `input` keeps the cues of the take each line was spoken from until the line is voiced again, so a

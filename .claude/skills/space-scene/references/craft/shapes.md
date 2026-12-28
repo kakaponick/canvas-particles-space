@@ -117,8 +117,8 @@
   `PLACES` in `films/pictures/fine_ground.py`.
 - **A place's credit** stands in the `about` of the film's `meta.json`, which the page shows, and in the description the film is
   published with.
-- The Earth at the hole is the scene's `planet` (knobs/planet.md): the lens and the sheet follow its mass,
-  and the camera circles it. Another body that is not a black hole (a star seen as a disc) is a picture over
+- The Earth at the hole is a body of `starSystem` with the `face` of `planet` and the `stead` of `main`
+  (knobs/planet.md): the lens and the sheet follow the hole's mass, `blackHoleSize`, and the camera circles it. Another body that is not a black hole (a star seen as a disc) is a picture over
   the hole: an image centred at `{ hole: [0, 0] }` with `lensingEnabled` and `ringEnabled` false, while the
   hole under it still pulls the particles; its size and what else to turn off: craft/recipes.md, "A body
   over a hole".
@@ -141,7 +141,7 @@
   or it stands lit on the black; it does not move with the camera either, so the form round it stays at
   the camera's pivot, or the camera turns only about the vertical through it (pitch 0, no float, no bank).
 - A shape's `opacity` dims its fill too, so a body fading in over a hole shows the shadow and the throat
-  through it. A planet the scene draws (`planet`) never lets the hole through and fades with the picture; a
+  through it. A planet the scene draws (knobs/planet.md) never lets the hole through and fades with the picture; a
   shape lays an opaque black disc of its size under it for its whole life (same centre and values) and
   ramps only the body. Where the chapter kit fades the picture in under the title, that disc stands alone on
   the lit sheet: a black rect over the frame (`size` [1.9, 1.05]) holds it black, opacity 1 until the title

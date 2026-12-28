@@ -39,4 +39,4 @@ place; start from the preset nearest the shot: `Sun`, `Sunspot`, `Sun in Ultravi
   defaults), and then the star shows through its gas, so a star that explodes takes `sun` to 0 before that. A neighbour star
   (neighbour-star.md) stands beside it by its own row, with something to go round: `blackHoleSize` above 0, or at the
   presets' 0 a body before it in the list, since a first row is then the centre itself, at the star's place, and feeds no one. While the camera falls (`cameraFall`) the
-  star is not drawn, and while it is drawn, a traced disc (`flowTrace`) and a planet are not.
+  star is not drawn.

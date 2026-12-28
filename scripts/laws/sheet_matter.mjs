@@ -347,7 +347,7 @@ export default function sheetMatter ({ law }, m) {
     for (const [what, settings, lensed, body] of [
       ['Particles on Sheet alone', {}, 0, 1], ['Sheet Through Lens 0.3, no lines drawn', { gridLensed: 0.3, gridSheet: 0 }, 0.3, 1],
       ['Sheet Through Lens 1 with its lines', { gridLensed: 1, gridSheet: 1 }, 1, 1], ['a star seen 1.6 radii out', steadStar(m, 1.6), 0, 1.6],
-      ['a planet seen 2.5 radii out', { planet: 1, planetSurface: 2.5 }, 0, 2.5]
+      ['a planet of the Radius 2.5, seen a little wider', { starSystem: m.star_system.starSystemText([{ name: 'Earth', face: 'planet', stead: 'main', radius: 2.5 }]) }, 0, m.hole_stead.steadRim(m.hole_stead.steadDepth(2.5))]
     ]) {
       const frame = frameOf(m, { gridRide: 1, ...settings })
       t.near(`${what}: the share of the riders behind the hole the step gives the lens`, frame.step.rideLensed, lensed, 1e-6)

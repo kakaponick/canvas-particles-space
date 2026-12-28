@@ -7,7 +7,6 @@ import type { ParticleState } from '../store/particle_store'
 import { FLOW_KEYS } from './flows'
 import type { SettingsCategoryId, SimulationSliderKey, SimulationSwitchKey, SimulationSystemKey } from './simulation_specs'
 import { lobeShare } from './donor'
-import { bodyMass } from './hole_stead'
 import { SYSTEM_MOST, bodyInStead, hasFace, readStarSystem, starSystemText, writeStarSystem, type SystemBody, type SystemFace } from './star_system'
 
 // One category of settings: a row of its family's menu in the bar (deck/bar.tsx) and the SettingsSection of the
@@ -55,11 +54,15 @@ export interface CategoryFace {
   face: SystemFace
 }
 
-// The first body of a face, by what the category's name says it is: a neutron star with its rim at 1.4 of its hole's shadow
-const FACED: Partial<Record<Exclude<SystemFace, 'donor'>, Partial<SystemBody>>> = { neutron: { name: 'Neutron Star', radius: 1.14, mass: 0.5 } }
+// The first body of a face, by what the category's name says it is: a neutron star with its rim at 1.4 of its hole's shadow, a planet
+// twice as wide as it
+const FACED: Partial<Record<Exclude<SystemFace, 'donor'>, Partial<SystemBody>>> = {
+  neutron: { name: 'Neutron Star', radius: 1.14, mass: 0.5 },
+  planet: { name: 'Earth', radius: 2, mass: 0.001 }
+}
 
 /**
- * The list with a body of the face `face` put in: in the black hole's place where one is and nothing of the list or a planet stands
+ * The list with a body of the face `face` put in: in the black hole's place where one is and nothing of the list stands
  * there, at the center where there is none and the list is empty, else round the center past the others; the same where it is full.
  * A neighbour star goes round the center, large enough to feed what stands there
  */
@@ -68,7 +71,7 @@ export function withFace (state: ParticleState, face: SystemFace) {
   if (face === 'donor') return withNeighbour(state, bodies)
   const own = FACED[face]
   if (!own || bodies.length >= SYSTEM_MOST) return state.starSystem
-  const stands = state.blackHoleSize > 0 && !(state.planet > 0) && !bodyInStead(state.starSystem, 'main')
+  const stands = state.blackHoleSize > 0 && !bodyInStead(state.starSystem, 'main')
   const name = freeName(bodies, own.name!)
   const orbit = orbitPast(state, bodies, 7)
   const alone = bodies.length === 0 && !(state.blackHoleSize > 0)
@@ -128,8 +131,7 @@ const ROUND_A_STAR = starSystemText([
   { name: 'Moon', mass: 0, radius: 0.03, round: 'Earth', closest: 0.16, tilt: 60, color: '#a8a49c' },
   { name: 'Mars', mass: 0.003, radius: 0.08, round: 'Sun', closest: 6.2, tilt: 60, phase: 138, color: '#b5694a' }
 ])
-// A planet of no mass in the hole's place holds nothing round it, as no hole does
-const starterOf = (state: ParticleState) => !(state.blackHoleSize > 0 && bodyMass(state.planet, state.planetMass) > 0)
+const starterOf = (state: ParticleState) => !(state.blackHoleSize > 0)
   ? ROUND_A_STAR
   : state.companionSize > 0 ? roundAPair(state.companionDistance) : ROUND_A_HOLE
 
@@ -153,7 +155,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
   [
     { id: 'black-hole', title: 'Black Hole', icon: Eclipse, help: 'The hole, its spin, its pull and its place' },
     { id: 'neutron-star', title: 'Neutron Star', icon: Atom, help: 'The look of the system\'s neutron stars', on: state => hasFace(state.starSystem, 'neutron'), turn: { face: 'neutron' } },
-    { id: 'planet', title: 'Planet', icon: Earth, help: 'A mapped world in place of the hole', on: state => state.planet > 0, turn: { key: 'planet', on: 1 } },
+    { id: 'planet', title: 'Planet', icon: Earth, help: 'The look of the system\'s mapped planets', on: state => hasFace(state.starSystem, 'planet'), turn: { face: 'planet' } },
     { id: 'earth', title: 'Earth', icon: Satellite, help: 'The real Earth: it pulls, hides, shades', on: state => state.earth > 0, turn: { key: 'earth', on: 1 } },
     { id: 'sun', title: 'Sun', icon: SunDim, help: 'A star seen near: the Sun, or a red giant', on: state => state.sun > 0, turn: { key: 'sun', on: 1 } },
     { id: 'companion', title: 'Second Black Hole', icon: Blend, help: 'A second hole in orbit, and the merger', on: state => state.companionSize > 0, turn: { key: 'companionSize', on: 0.8 } },

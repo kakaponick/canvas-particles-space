@@ -18,6 +18,12 @@
 // dust stands among a blast's: the light is right in sum, and what dims what is told by the body, not the depth. Nature's would
 // be one march through all of it: every body's gas read at every step, some 50 to 100 steps a pixel, 5 to 10 ms of an RTX 3070
 // at 1080p over what the passes apart take (a blast some 2, a neighbour filling the frame 11), in one program no driver compiles in a minute.
+//
+// A second one, by the same word, taken 28.12.2026: beside a traced disc the layer before the centre lies over the whole disc. It leaves
+// out the disc's near half, which stands before the centre too and hides what lies between it and the hole. It stops holding where what
+// lies before the centre lies within the disc's reach (Flow Trace's flows): a neighbour's gas that falls onto it, a small galaxy or
+// cluster. Nature's would cost the layer parted once more at the disc's own plane: a fifth layer of the array, some 17 MB at 1080p, each
+// body's pass gathering its ray in three pieces for two, and a read more in the composite.
 
 import type { EarthPainter } from './earth_painter'
 import { ARRAY_UNITS, TEXTURE_UNITS } from './texture_units'

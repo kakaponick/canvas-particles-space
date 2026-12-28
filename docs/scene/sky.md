@@ -59,7 +59,7 @@ Clouds of turbulent gas and dust in two shells of space round the camera, lit by
 
 Reads: the settings of `NEBULA_LAID` alone lay the maps, so a frame lays none unless one of them moves: whole in a frame drawn whole, in three finenesses over some two hundred frames on the page (`STAGES`). The composite reads the two cubes, the shells' turns and the three colours.
 
-Changes with it: a number the maps are laid from joins `NEBULA_LAID` and a row of `NEBULA_ROWS`; one the composite lays over them a row of `SKY_ROWS`. The variant with every part reads 16 samplers with the two cubes and leaves out a planet's map (`NO_PLANET`).
+Changes with it: a number the maps are laid from joins `NEBULA_LAID` and a row of `NEBULA_ROWS`; one the composite lays over them a row of `SKY_ROWS`. The variant with every part reads the 16 samplers a shader may, the two cubes among them: a map more takes one of them out, and `lab.mjs shaders` fails where a program reads a seventeenth.
 
 Checked: `scripts/laws/nebula.mjs` holds the extinction against its paper, the gas's width, a star's reach against Strömgren's sphere and behind a clump, the stars a ray meets against the loops' room, the drift at any frame rate, the dimming of what lies behind, and that no frame lays a map but one whose settings moved.
 

@@ -14,9 +14,9 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `starSystem` in `src/lib/star_system.ts`; clip 3 of `films/flat_galaxy/`.
 
 ### An Earth with a painted rim, sent back by the operator (2026-12-26)
-- Missing: the globe's air (`src/lib/air_light.ts`) on the scene's own planet, whose Air is still a tint of its rim toward one
-  colour (`composite_planet.ts`).
-- Where: `u_planet_air` in `src/lib/composite_planet.ts`.
+- Missing: the globe's air (`src/lib/air_light.ts`) on a mapped planet of the list, whose Air is still a tint of its rim toward one
+  colour.
+- Where: `u_planetAir` in `src/lib/planet_shaders.ts`.
 
 ### Gas of wide dim particles turns green and dark (2026-12-26)
 - Missing: a light target that keeps a disc fainter than a hundredth of what already lies under it (R11F_G11F_B10F rounds it off, blue
@@ -162,7 +162,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: the observatory's `draw` in `films/infographic_style/infographic_style.js`.
 
 ### One clip of a reel given a new Earth, the others left with the old one (2026-11-28)
-- Missing: clips 1, 11 and 13 moved from their `globe` shapes onto the scene's own `planet`.
+- Missing: clips 1, 11 and 13 moved from their `globe` shapes onto a planet of `starSystem` (knobs/planet.md).
 - Where: `fourth_dimension_pop` clips 1, 11, 13 (references/reels.md says what to grep); the operator, at 9:20.
 
 ### Matching a reference by the reviewer's notes, not by the reference (2026-11-27)

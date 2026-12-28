@@ -6,7 +6,7 @@ import {
   PLAIN_SETTING_GATES, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS, readGate,
   type GatePart, type SimulationSystemSpec
 } from './simulation_specs'
-import { hasFace } from './star_system'
+import { SYSTEM_FIELDS, hasFace } from './star_system'
 
 // The specs by any key, straight from their tables: the panel's rows read their gates here too
 // (setting_inert.ts), and the agent API's readers (agent_values.ts) stay out of the page's first script
@@ -51,7 +51,7 @@ const partOpen = (part: GatePart, read: Read, asked: readonly string[]) => {
 const entryOpen = (entry: string, read: Read, asked: readonly string[]) => readGate(entry).some(part => partOpen(part, read, asked))
 
 export const becauseOf = (entry: string) =>
-  `needs ${readGate(entry).map(({ key, on, below, face }) => face !== undefined ? `a body of ${key} with "face": "${face}"` : below !== undefined ? `${key} below ${below}` : on ? key : `${key} off`).join(' or ')}`
+  `needs ${readGate(entry).map(({ key, on, below, face }) => face !== undefined ? face in SYSTEM_FIELDS.face.options ? `a body of ${key} with "face": "${face}"` : `a ${face} in ${key}` : below !== undefined ? `${key} below ${below}` : on ? key : `${key} off`).join(' or ')}`
 
 // What a shut entry waits for: the entry, and in the place of a setting it needs that is on and held back, what that one
 // waits for

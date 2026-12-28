@@ -1,34 +1,29 @@
-# A planet in the hole's stead
+# A planet that wears a map
 
-Needs `planet` above 0; a hole still forming (`blackHoleFormed` below 1) grows the planet with it. A said
-look. Its air, `planetHaze`, only tints the rim, a look the operator sent back: an Earth that must look
-real is the scene's `earth` where it fills the shot (earth.md), and a film's globe, a shape, where it stands
-among others or beside the hole (craft/shapes.md).
+A body of `starSystem` with the `face` of `planet` (star-system.md): the Earth's map on a ball lit by the list's stars, in its
+moon's shadow, before or behind its star. An Earth that must look real is the scene's `earth` where it fills the shot
+(earth.md); a film's globe, a shape, stands where the scene has no place for it (craft/shapes.md).
 
-Keys: `planet`, `planetSurface`, `planetMass`; its face `planetLatitude`, `planetLongitude`, `planetRoll`,
-`planetSpin`; its sun and air `planetSunX`, `planetSunY`, `planetNight`, `planetHaze`, `planetHazeColor`,
-`planetTwilightFrom`, `planetTwilightFull`; `planetParallax` (film mode).
+Its place, `radius`, `mass` and `light` are its row's. The look is one for every such body: `planetLatitude`,
+`planetLongitude`, `planetRoll`, `planetSpin`; `planetNight`, `planetHaze`, `planetHazeColor`, `planetTwilightFrom`,
+`planetTwilightFull`; and while the list has no star its own sun, `planetSunX`, `planetSunY`, with `planetParallax`
+(film mode).
 
-- The scene draws it after the lens, the shadow and the rings, which it hides, so a reel's clips that set the
-  same keys show the same Earth. A circle of radius `planetSurface` at the hole lies on its rim; lengths keep
-  their unit (knobs.md).
-- The Earth's look is `planetMass` 0, not `lensingEnabled` false. At `planetMass` 1, the default, it is the
-  hole's own mass: at `planetSurface` 2.5 the lensed grid bends hard round it (15 degrees at the surface), at
-  40 barely. At a quarter of the mass the Einstein ring is 0.47 of the hole's from the default camera.
-- Under a light planet or a large one the dish is shallow: at `planetSurface` 2.5 it is 0.2 of the throat's
-  depth, so a dish that reads takes `gridDepth` near 4 (a stand-in) and a camera low over the sheet
-  (`cameraPitch` -70 or so).
-- Its matter's light goes by its mass: round a light planet `fieldOrbitHeat` makes a cool, dim disc at its
-  surface (the hottest ring lies deep inside), black at 0.
-- Still the hole's whatever `planetMass` says: the photon ring (under the planet; switch `ringEnabled` off),
-  the spin's drag, a second hole with its own mass and lens. The traced disc (`flowTrace`) is drawn only at
-  `planetMass` 1. The light on the sheet (the flash, Sheet Marks) was not looked at under a lighter planet.
-- `horizonScale` counts only above `planetSurface`: the surface takes what reaches it.
-- Its latitude, longitude, roll and sun are told for the rest camera (`cameraYaw`, `cameraPitch` and
-  `cameraFloat` 0): a film that wants it as set keeps it there. The camera circles it with its sun fixed, so
-  its night side comes round.
-- `planetSpin` 0.5 is a stand-in, 120 times the Earth's real turn: no caption calls it true.
-- The lens does not bend its own face, and places on a sheet laid on it stand where the sheet is drawn, not on
-  the ball.
-- The map (`public/maps/earth.jpg`) loads when a planet is first shown, before a film's first frame; till then
-  the ball is ocean blue.
+- **Alone**: `blackHoleSize` 0 and a list of the one body, `radius` 5: 0.4 of the short side in radius at
+  `gridLatticeUnit` 0.08, the default, which `radius` is counted in with no hole. From so near the camera sees less than half of it,
+  drawn wider than `radius` says: 0.45 of a 16:9 frame's height at that size. `fieldEnabled` false for an empty sky.
+- **A moon of it** needs the planet's `mass` above 0 to go round it (the moon's own may be 0); with no star in the list the
+  planet's own sun lights both.
+- **In a hole's stead** (its `stead` of `main`) it has the whole mass of a hole `blackHoleSize` wide: the lens, the pull, the sheet's
+  well with a round bottom under it. Its own bend shows it wider than `radius`: 2.7 for 2.5, where a line to its rim goes. Its
+  `radius` eases along a film's track there.
+- A dish of the sheet under it is a hole's: at `radius` 2.5 it is 0.2 of the throat's depth, so one that reads takes
+  `gridDepth` near 4 (a stand-in) and a camera low over the sheet (`cameraPitch` -70 or so).
+- Its latitude, longitude, roll and sun are told for the camera at rest (`cameraYaw`, `cameraPitch` and `cameraFloat` 0): a
+  film that wants it as set keeps it there. The camera circles it with its sun fixed, so its night side comes round.
+- It fades in by a track of the list with its `light` from 0; under its own sun `light` 1 is the map as bright as it was
+  taken, under a star of the list it goes by the distance too (star-system.md, "Light falls").
+- `planetSpin` 0.5, the default, is a stand-in, 120 times the Earth's real turn: no caption calls it true.
+- `planetHaze` only tints the rim, a look the operator sent back.
+- The map (`public/maps/earth.jpg`) loads when such a body is first shown, before a film's first frame; till then the ball is
+  ocean blue.

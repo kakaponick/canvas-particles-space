@@ -114,9 +114,9 @@ to: { nebula: 1, ...cam(7, 15, 9, -8) }
 pre: { nebulaSize: 20, nebulaSparseness: 0.35, nebulaLit: 0.6, nebulaReach: 1.2, nebulaDust: 15, nebulaScatter: 1 },
 to: { nebula: 1, ...cam(8, -35, 9, 10) }
 
-// Earth: a planet lit from the side. Away: planet: 0
-pre: { planetSurface: 2, planetMass: 0, planetSunX: 1.2, planetSunY: 0.4, planetHaze: 0.8, planetNight: 0.06, planetSpin: 12, planetLatitude: 25 },
-to: { planet: 1, blackHoleSize: 9, ...cam(4.5, 0, 8, 8) }
+// Earth: a planet in the hole's place, lit from the side. Away: starSystem: ''
+pre: { starSystem: [{ name: 'Earth', face: 'planet', stead: 'main', radius: 2 }], planetSunX: 1.2, planetSunY: 0.4, planetHaze: 0.8, planetNight: 0.06, planetSpin: 12, planetLatitude: 25 },
+to: { blackHoleSize: 9, ...cam(4.5, 0, 8, 8) }
 
 // Flight near light speed: the sky streaming past the ship. Away: lightEnergy: 0
 pre: { fieldEnabled: true, fieldOrbit: 0, baseSpeed: 0.05, numParticles: 45000, lightEnergy: 0, trailIntensity: 0.08 },

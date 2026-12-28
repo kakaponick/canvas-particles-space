@@ -29,22 +29,24 @@ const OFF_MIDDLE = 0.4
 const LOOKED_ASIDE = 30
 
 // What a star system's list turns on: a body in it; a neutron star, and one in the hole's place; a neighbour star, and one that feeds
-// what stands at the centre, whose gas the composite's layers hold (another's lies among the bodies)
+// what stands at the centre, whose gas the composite's layers hold (another's lies among the bodies); a planet with a map
 const LIST = 1
 const NEUTRON = 2
 const NEUTRON_STEAD = 4
 const DONOR = 8
 const DONOR_CENTRE = 16
+const PLANET = 32
 const feedsCentre = (written: string) => {
   const bodies = readStarSystem(written)
   return bodies.some(({ face, stead, round }) => face === 'donor' && stead === 'orbit' && (round === '' || bodies.some(body => body.name === round && body.stead !== 'orbit')))
 }
 const listOpens = (written: string) => written === '' ? 0
   : LIST + (hasFace(written, 'neutron') ? NEUTRON : 0) + (bodyInStead(written, 'main')?.face === 'neutron' ? NEUTRON_STEAD : 0) +
-    (hasFace(written, 'donor') ? DONOR : 0) + (feedsCentre(written) ? DONOR_CENTRE : 0)
+    (hasFace(written, 'donor') ? DONOR : 0) + (feedsCentre(written) ? DONOR_CENTRE : 0) + (hasFace(written, 'planet') ? PLANET : 0)
 // A list that turns on as much, for the rules shared with the scene
-const LISTS = Array.from({ length: LIST + NEUTRON + NEUTRON_STEAD + DONOR + DONOR_CENTRE + 1 }, (_, opens) => opens === 0 ? '' : starSystemText([
-  { name: 'A', face: opens & NEUTRON_STEAD ? 'neutron' : 'plain', stead: opens & NEUTRON_STEAD ? 'main' : 'orbit' }, { name: 'B', face: opens & NEUTRON ? 'neutron' : 'plain' }
+const LISTS = Array.from({ length: LIST + NEUTRON + NEUTRON_STEAD + DONOR + DONOR_CENTRE + PLANET + 1 }, (_, opens) => opens === 0 ? '' : starSystemText([
+  { name: 'A', face: opens & NEUTRON_STEAD ? 'neutron' : 'plain', stead: opens & NEUTRON_STEAD ? 'main' : 'orbit' }, { name: 'B', face: opens & NEUTRON ? 'neutron' : 'plain' },
+  { name: 'C', face: opens & PLANET ? 'planet' : 'plain' }
 ]))
 
 // Expansion's answer where space shrinks: on, as where it grows, and the hole may go out of sight
@@ -56,7 +58,7 @@ const SHRINKS = 2
  */
 export const OPENERS: Readonly<Record<string, (value: unknown) => boolean | number>> = {
   ...Object.fromEntries([
-    'blackHoleSize', 'blackHoleFormed', 'lensingEnabled', 'lensingFormed', 'cameraFall', 'planet', 'neutronTwist', 'neutronLoopLight', 'neutronBeam', 'companionSize',
+    'blackHoleSize', 'blackHoleFormed', 'lensingEnabled', 'lensingFormed', 'cameraFall', 'neutronTwist', 'neutronLoopLight', 'neutronBeam', 'companionSize',
     'blackHoleSpin', 'blast', 'star', 'supernova', 'dustVolume', 'dustDims', 'dustStarlight', 'dustCore', 'sun', 'earth', 'galaxy', 'cluster', 'nebula',
     'flowTrace', 'gridRide', 'gridFrontPhotons', 'gridPhotonCount', 'gridBeams', 'gridFrontField', 'gridFrontFieldLine', 'lightPath', 'lightPathStraight',
     'spinAxisLine', 'dragRings', 'fieldLines', 'orbitCount', 'shape', 'shapeShare', 'cameraMoveIn', 'fieldEnabled', 'gridHorizon'
@@ -77,8 +79,10 @@ export const OPENERS: Readonly<Record<string, (value: unknown) => boolean | numb
 }
 export const KEYS = Object.keys(OPENERS)
 
-export const answerOf = (key: string, value: unknown) => Number(OPENERS[key](value)).toString(36)
-/** What a frame's settings turn on, a digit a key of OPENERS, 0 for off */
+// An answer is a character, 0 the first: a list's go past what a digit holds
+const NONE = 48
+export const answerOf = (key: string, value: unknown) => String.fromCharCode(NONE + Number(OPENERS[key](value)))
+/** What a frame's settings turn on, a character a key of OPENERS, 0 for off */
 export const opensOf = (settings: Settings) => {
   let opens = ''
   for (const key of KEYS) opens += answerOf(key, settings[key])
@@ -110,7 +114,7 @@ const EITHER = [false, true]
 
 // Adds what frames that turn on `opens`, their blast `blast` (blastOpens), are drawn with
 export function addPrograms (opens: string, blast: string, parts: Set<ProgramPart>, variants: Set<number>, steps: Set<number>) {
-  const answers = Object.fromEntries(KEYS.map((key, index) => [key, parseInt(opens[index], 36)]))
+  const answers = Object.fromEntries(KEYS.map((key, index) => [key, opens.charCodeAt(index) - NONE]))
   const is = (key: string) => answers[key] > 0
   // The settings as this choice sees them, 1 where one is on and a list by a word: what the rules shared with the scene
   // are asked by
@@ -127,6 +131,7 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
   add('system', is('starSystem'))
   add('neutron', (answers.starSystem & NEUTRON) > 0)
   add('pulsar', (answers.starSystem & NEUTRON) > 0 && is('neutronBeam'))
+  add('planet', (answers.starSystem & PLANET) > 0)
   add('photons', is('gridFrontPhotons') && is('gridPhotonCount'))
   add('beams', is('gridBeams'))
   add('fieldRing', is('gridFrontField') && is('gridFrontFieldLine'))
@@ -187,12 +192,10 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
       // The echo is the light of a blast at the centre
       for (const lit of centreSeen ? echo : [false]) {
         for (const moves of holeSeen && centreSeen ? moving : [false]) {
-          // A planet lighter than the hole takes the lens's mass, and the disc's flows stay strokes then
-          for (const traced of holeSeen && disc ? is('planet') ? EITHER : [true] : [false]) {
-            const variant = compositeVariant(is('starTelescope'), falls, layered, traced, lit, moves, kerr)
-            // 0 is every renderer's own
-            if (variant > 0) variants.add(variant)
-          }
+          // Round the Earth, lighter than a hole of its size, the disc's flows stay strokes
+          const variant = compositeVariant(is('starTelescope'), falls, layered, holeSeen && disc && !is('earth'), lit, moves, kerr)
+          // 0 is every renderer's own
+          if (variant > 0) variants.add(variant)
         }
       }
     }

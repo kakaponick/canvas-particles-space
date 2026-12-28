@@ -99,7 +99,7 @@ export function translate (gates) {
     // and those the page starts with the first frame that wants them, which a render's waiting starts at once (lab/shaders.js):
     // the composite's variants, a telescope's sky among them, a supernova's programs, a near star's, a neighbour's, a cluster's, a star system's
     const prepared = linked.length
-    const beside = [0, 1, 4, 13, 16, 32, 36]
+    const beside = [0, 1, 4, 13, 16, 32, 36, 45]
     if (renderer.expect) {
       const telescope = scene.compositeVariant(true, false, false, false, false, false, false)
       renderer.expect({ parts: Object.keys(scene.PROGRAM_PARTS), variants: [...scene.VARIANT_ORDER, ...beside.map(parts => telescope + parts)], steps: [], pasts: [] })

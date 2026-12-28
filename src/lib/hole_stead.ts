@@ -1,10 +1,10 @@
-// What stands in a hole's stead, a planet or a body of the list (Stands of star_system.ts), in numbers: its surface, its mass, and
-// what of the scene goes by that mass. advance (scene.ts) works them out each frame; here, apart from it, Node can hold them as
+// What stands in a hole's stead, a body of the list (Stands of star_system.ts) or the real Earth (earth.ts), in numbers: its surface,
+// its mass, and what of the scene goes by that mass. advance (scene.ts) works them out each frame; here, apart from it, Node can hold them as
 // laws (scripts/laws/).
 //
 // Black Hole Size stays the unit of every length under either body: a shadow of that size is still drawn under it, its
 // radius the "shadow radius" here. A body changes the mass. One of the list has the hole's, so the lens and the well are
-// a hole's and only its surface is new. A planet has its own share (Planet Mass), which the main body's laws take:
+// a hole's and only its surface is new. The Earth has its own share, its own radius the unit, which the main body's laws take:
 // - lens: a ray passes a lighter body as a hole that many times smaller, seen by the same camera: the camera stands
 //   that many times farther in the body's own Schwarzschild radii (massCamera), and the Einstein ring is those rays'
 //   (massEinstein), narrower by the root of the mass from a camera far away
@@ -15,23 +15,16 @@
 //   that of a disc round that mass; the orbiting stars take the share times the share of the hole formed, as the step's
 //   radius has it (stepOrbiters)
 //
-// The real Earth (earth.ts) stands there as a planet does, its own radius the unit and its mass the Earth's.
-//
 // Lengths are in shadow radii unless a name says otherwise.
 import { ringRatio, shadowAngle } from './lens_trace'
-import { bodyInStead } from './star_system'
+import { bodyInStead, isWorld } from './star_system'
 import { CRITICAL_IMPACT, PHOTON_SPHERE, SHADOW_RADII } from './units'
 import type { SimulationSettings } from './simulation_presets'
 
-// Floors of the step's mass share and of a planet's Well Width, against dividing by a shadow or a throat of no size;
+// Floors of the step's mass share and of a light body's Well Width, against dividing by a shadow or a throat of no size;
 // nothing shows below them
 export const LEAST_MASS = 1e-6
 export const LEAST_WELL = 1e-4
-
-/** Planet Surface, never inside the shadow it covers; 0 with no planet */
-export function planetRadius (planet: number, planetSurface: number) {
-  return planet > 0 ? Math.max(planetSurface, 1) : 0
-}
 
 /**
  * How deep the surface of a body in a hole's stead lies, r_s over its radius: `radius`, its Radius, in the main hole's shadow
@@ -46,17 +39,10 @@ export const steadDepth = (radius: number, size = 1) => Math.min(size / Math.max
 /** Where the rim of a body `depth` deep is seen, in its hole's shadow radii: the ray that grazes the surface passes farther out than it lies */
 export const steadRim = (depth: number) => depth > 0 ? 1 / (depth * Math.sqrt(1 - depth) * CRITICAL_IMPACT) : 0
 
-/** The mass at the hole as a share of the hole's: a planet's own, else 1 */
-export function bodyMass (planetAt: number, planetMass: number) {
-  return planetAt > 0 ? Math.min(Math.max(planetMass, 0), 1) : 1
-}
-
 /**
  * The circle the title's dust is taken at: Event Horizon of the shadow's radii, or the seen rim of what stands there
  */
-export function captureCircle (horizonScale: number, planetAt: number, starRimAt: number) {
-  return Math.max(horizonScale, planetAt, starRimAt)
-}
+export const captureCircle = (horizonScale: number, starRimAt: number) => Math.max(horizonScale, starRimAt)
 
 /**
  * 1 / the lens camera's distance from a body of `mass` (a share of the hole's), in the body's own Schwarzschild radii;
@@ -66,7 +52,7 @@ export function massCamera (cameraU: number, mass: number) {
   return cameraU * mass
 }
 
-// Cached: a lighter body's ring as a share of the hole's; a planet standing still costs nothing
+// Cached: a lighter body's ring as a share of the hole's; one standing still costs nothing
 let ringCamera = NaN
 let ringMass = NaN
 let ringShare = 1
@@ -102,13 +88,15 @@ export function stepMass (mass: number) {
   return Math.max(mass, LEAST_MASS)
 }
 
-// What a frame lays of the hole's stead (Flown of scene.ts holds it): planet's surface, the rim (starSeen) and the
-// surface (starAt) of a body of the list there in shadow radii, and that of one in the second hole's (secondAt) in that hole's; massShare of the hole's, and as the step is handed it (stepMass); captureRadius, the
+// What a frame lays of the hole's stead (Flown of scene.ts holds it): the Earth's surface (planetAt), the rim (starSeen) and the
+// surface (starAt) of a body of the list there in shadow radii, the same rim where the body is a world, no star (worldAt), whose
+// face the sheet's lines are kept off, and the surface of one in the second hole's stead (secondAt) in that hole's; massShare of the hole's, and as the step is handed it (stepMass); captureRadius, the
 // title dust's circle, CSS pixels
 export interface SteadLaid {
   planetAt: number
   starSeen: number
   starAt: number
+  worldAt: number
   secondAt: number
   massShare: number
   stepShare: number
@@ -121,29 +109,26 @@ export function layStead (laid: SteadLaid, state: SimulationSettings, horizon: n
     laid.planetAt = earth.takes
     laid.starSeen = 0
     laid.starAt = 0
+    laid.worldAt = 0
     laid.secondAt = 0
     laid.massShare = earth.mass
     laid.stepShare = earth.mass
     laid.captureRadius = horizon * earth.takes
     return
   }
-  // A planet takes what reaches its surface (shadow radii, 0 = none)
-  const planetAt = planetRadius(state.planet, state.planetSurface)
-  // So does a body of the list there
-  const body = planetAt > 0 ? null : bodyInStead(state.starSystem, 'main')
+  // A body of the list there takes what reaches its surface
+  const body = bodyInStead(state.starSystem, 'main')
   const depth = body ? steadDepth(body.radius) : 0
   const starSeen = steadRim(depth)
   const starAt = depth > 0 ? 1 / (depth * SHADOW_RADII) : 0
   const second = state.companionSize > 0 ? bodyInStead(state.starSystem, 'second') : null
-  // A body of the list keeps the hole's mass
-  const massShare = bodyMass(planetAt, state.planetMass)
-  const captureReach = captureCircle(state.horizonScale, planetAt, starSeen)
-  const captureRadius = horizon * captureReach
-  laid.planetAt = planetAt
+  laid.planetAt = 0
   laid.starSeen = starSeen
   laid.starAt = starAt
+  laid.worldAt = body && isWorld(body) ? Math.max(starSeen, 1) : 0
   laid.secondAt = second ? 1 / (steadDepth(second.radius, state.companionSize) * SHADOW_RADII) : 0
-  laid.massShare = massShare
-  laid.stepShare = stepMass(massShare)
-  laid.captureRadius = captureRadius
+  // It keeps the hole's mass
+  laid.massShare = 1
+  laid.stepShare = 1
+  laid.captureRadius = horizon * captureCircle(state.horizonScale, starSeen)
 }

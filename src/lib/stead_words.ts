@@ -1,23 +1,29 @@
 // What stands at the main hole's place, as the interface names it: a hint, a menu, a button and a handle say what the
 // viewer sees there, and none of them names a hole where a planet, a star or the Earth stands, or nothing does
 import type { SimulationSettings } from './simulation_presets'
-import { bodyInStead, type SystemBody } from './star_system'
+import { bodyInStead, isWorld, readStarSystem, type SystemBody } from './star_system'
 
-// What the hand takes hold of there, as the scene draws it: the hole, or a planet or a body of the list in its stead (its row
+// What the hand takes hold of there, as the scene draws it: the hole, or a body of the list in its stead (its row
 // says where it stands: Stands of star_system.ts); '' where there is none of them to take
-export type Stead = 'hole' | 'planet' | 'body' | ''
+export type Stead = 'hole' | 'body' | ''
 
 // The body of the list in the main hole's stead, and what it is called: by its face, or by its heat
 const bodyOf = (state: Pick<SimulationSettings, 'starSystem'>) => bodyInStead(state.starSystem, 'main')
-const kindOf = (body: SystemBody) => body.face === 'neutron' || body.heat > 0 ? 'star' : 'planet'
+const kindOf = (body: SystemBody) => isWorld(body) ? 'planet' : 'star'
 
 type Standing = Pick<SimulationSettings,
-  'blackHoleSize' | 'blackHoleFormed' | 'whiteHole' | 'planet' | 'earth' | 'sun' | 'blast' | 'star' | 'galaxy' | 'cluster' | 'starSystem'>
+  'blackHoleSize' | 'blackHoleFormed' | 'whiteHole' | 'earth' | 'sun' | 'blast' | 'star' | 'galaxy' | 'cluster' | 'starSystem'>
 type Circled = Standing & Pick<SimulationSettings, 'earthPlace'>
 
 /** The real Earth takes the hole's stead whatever its size (layStead of hole_stead.ts), and before Formed there is none */
 export const steadOf = (state: Standing): Stead =>
-  state.blackHoleSize <= 0 || state.blackHoleFormed <= 0 || state.earth > 0 ? '' : state.planet > 0 ? 'planet' : bodyOf(state) ? 'body' : 'hole'
+  state.blackHoleSize <= 0 || state.blackHoleFormed <= 0 || state.earth > 0 ? '' : bodyOf(state) ? 'body' : 'hole'
+
+/** The body of the list that stands at the centre: in the main hole's stead, or with no hole the first, which the others go round; null where none does */
+export function centreBody (state: Pick<SimulationSettings, 'blackHoleSize' | 'blackHoleFormed' | 'earth' | 'starSystem'>) {
+  if (state.starSystem === '' || state.earth > 0) return null
+  return state.blackHoleSize > 0 && state.blackHoleFormed > 0 ? bodyOf(state) : readStarSystem(state.starSystem)[0]
+}
 
 /** What stands there, to go after "the": what the hand cannot take too; '' where nothing does */
 export function nameOf (state: Standing) {
@@ -27,7 +33,9 @@ export function nameOf (state: Standing) {
   if (stead || state.sun > 0) return stead || 'star'
   if (state.blast > 0) return 'blast'
   if (state.star > 0) return 'star'
-  return state.galaxy > 0 ? 'galaxy' : state.cluster > 0 ? 'cluster' : state.starSystem !== '' ? 'star system' : ''
+  if (state.galaxy > 0 || state.cluster > 0) return state.galaxy > 0 ? 'galaxy' : 'cluster'
+  const bodies = readStarSystem(state.starSystem)
+  return bodies.length === 1 ? kindOf(bodies[0]) : bodies.length > 1 ? 'star system' : ''
 }
 
 /** What moves with the hole's place, to go after "the": what stands there, or the scene */

@@ -51,7 +51,7 @@ import { NEBULA_LAID } from './nebula'
 import { NEBULA_GAIN } from './composite_sky'
 import { createScreenPass, type SmaaTables } from './screen_pass'
 import type { EarthPainter } from './earth_painter'
-import { FACE_NEUTRON, type SystemFrame } from './system_light'
+import { FACE_NEUTRON, FACE_PLANET, type SystemFrame } from './system_light'
 import { createSteadyTrails } from './steady_trails'
 import { createSystemHand, sendStrokeOrder, strokeOrderUniforms, systemNear, type SystemView } from './system_pass'
 import { createNebulaCube, createNebulaMaps, startNebulaPrograms, type NebulaMaps, type NebulaPrograms } from './nebula_map'
@@ -175,7 +175,7 @@ export const COMPOSITE_COPIES = [
   ...COMPOSITE_SENT, 'lensingFormed', 'discKelvin', 'gridHorizonCells', 'gridHorizonLine', 'gridHorizonHaze',
   'gridHorizonHazeFrom', 'gridHorizonHazeTo', 'gridHorizonCellsAround', 'gridHorizonShift', 'gridHorizonCompanion',
   'threeDFrontWaves', 'ringWidthMin', 'ringOffset', 'ringSoftness', 'ringGlowCore',
-  'ringGlowSkirt', 'ringGlowCoreShare', 'ringGlowSkirtShare', 'planetNight', 'planetHaze',
+  'ringGlowSkirt', 'ringGlowCoreShare', 'ringGlowSkirtShare',
   'echoHoldThin', 'echoHoldThick', 'echoSwell', 'echoSwellMin', 'echoReach', 'lightCrossTime', 'lightPower',
   'echoPower', 'dustShock', 'dustBlowTime', 'dustShockOffset', 'dustShockSharpness', 'dustShockTint', 'dustLayers',
   'dustFineness', 'dustRoughness', 'dustEdge', 'dustContrast', 'dustGrain', 'dustGrainSize', 'remnantEmberAt',
@@ -216,12 +216,12 @@ export function copyFrameSettings (frame: FrameInput, state: FrameCopied) {
  * name, with how many programs it is made of (scripts/laws/film_programs.mjs holds the counts); the bodies' are their rows'
  * (bodies.ts). `flows` is the flows' strokes with the pass that times and cuts them, `disc` their
  * strokes on the traced disc's map, which takes that pass too;`echoTable` a still pair's table and `echoSheet` a moving one's, both its passes and its light front's two;
- * `system` a star system's passes, with the field's strokes under its bodies' depth, `neutron` the face of its neutron stars, `pulsar` their radio beams.
+ * `system` a star system's passes, with the field's strokes under its bodies' depth, `neutron` the face of its neutron stars, `pulsar` their radio beams, `planet` the face of its mapped planets.
  * Which of them a frame takes is frameParts, and which a film's frames may, film_programs.ts.
  */
 export const PROGRAM_PARTS = {
   nebula: 2, ...BODY_PARTS, flows: 2, disc: 1, echoTable: 1, echoSheet: 4,
-  photons: 1, beams: 1, fieldRing: 1, marks: 1, orbitFramed: 1, system: 3, neutron: 1, pulsar: 1
+  photons: 1, beams: 1, fieldRing: 1, marks: 1, orbitFramed: 1, system: 3, neutron: 1, pulsar: 1, planet: 1
 } as const
 export type ProgramPart = keyof typeof PROGRAM_PARTS
 const PART_NAMES = Object.keys(PROGRAM_PARTS) as ProgramPart[]
@@ -245,8 +245,8 @@ export interface FilmPrograms {
  * has them all built
  */
 export const VARIANT_ORDER: readonly number[] = [
-  4, SUPERNOVA_VARIANT + 4, SUPERNOVA_VARIANT, 1, 5, 12, 13, FALLING_VARIANT,
-  ...[0, 4, SUPERNOVA_VARIANT + 4, 1, 5, 12, 13].map(parts => SPUN_VARIANT + parts)
+  4, SUPERNOVA_VARIANT + 4, SUPERNOVA_VARIANT, 1, 5, 12, 13, ...[1, 5, 12, 13].map(parts => SUPERNOVA_VARIANT + parts), FALLING_VARIANT,
+  ...[0, 4, SUPERNOVA_VARIANT + 4, 1, 12, SUPERNOVA_VARIANT + 13].map(parts => SPUN_VARIANT + parts)
 ]
 
 // The bodies drawn by passes of their own, their parts beside their bits
@@ -279,7 +279,10 @@ function frameParts (frame: FrameInput): number {
   if (frame.orbitCount > 0 && frame.orbitFramed) sum |= PART.orbitFramed
   // A falling camera's frame takes them too, though its picture shows no body (system_pass.ts)
   if (frame.system.shown > 0) sum |= PART.system
-  for (let i = 0; i < frame.system.shown; i++) if (frame.system.faces[i] === FACE_NEUTRON) sum |= PART.neutron
+  for (let i = 0; i < frame.system.shown; i++) {
+    if (frame.system.faces[i] === FACE_NEUTRON) sum |= PART.neutron
+    else if (frame.system.faces[i] === FACE_PLANET) sum |= PART.planet
+  }
   if (frame.system.beaming > 0) sum |= PART.pulsar
   return sum
 }
@@ -288,12 +291,11 @@ function frameParts (frame: FrameInput): number {
  * The variant of the composite a frame wants, by what it shows: a telescope's sky, a camera falling into the hole, the
  * layers the bodies drawn by passes of their own lie in, the traced disc,
  * the echo and its pair in motion, and Kerr's rays (`kerr`). The one home of which stand together: a frame asks it (composite) and so does a
- * film's list (film_programs.ts). A falling camera's stands alone, and beside the layers there is no traced disc and no
- * moving pair: wanted, they would be waited for in every frame
+ * film's list (film_programs.ts). A falling camera's stands alone
  */
 export function compositeVariant (telescope: boolean, falls: boolean, layers: boolean, disc: boolean, echo: boolean, moving: boolean, kerr: boolean): number {
-  const parts = echo ? 4 : 0
-  return (telescope ? TELESCOPE_VARIANT : 0) + (kerr && !falls ? SPUN_VARIANT : 0) + (falls ? FALLING_VARIANT : layers ? SUPERNOVA_VARIANT + parts : parts + (disc ? 1 : 0) + (echo && moving ? 8 : 0))
+  return (telescope ? TELESCOPE_VARIANT : 0) + (kerr && !falls ? SPUN_VARIANT : 0) + 
+    (falls ? FALLING_VARIANT : (layers ? SUPERNOVA_VARIANT : 0) + (disc ? 1 : 0) + (echo ? 4 : 0) + (echo && moving ? 8 : 0))
 }
 
 // Every length here is in CSS pixels; the renderer scales to device pixels
@@ -350,10 +352,9 @@ export interface CompositeSettings extends Record<CompositeCopy, number> {
   discGrowth: number
   // Growing space's stretch of what the composite draws at the holes (E9; all 0 with no growth): the doublings of the
   // straight line from the main hole to the camera and of that from the second (grownPerPixel of shift_light.ts times
-  // each), and a planet's radius in the main hole's stead over the camera's distance from it
+  // each)
   stretchMain: number
   stretchCompanion: number
-  stretchPlanet: number
   // The hole's spin (a/M, 0 = none), the angle between its axis and the line to the camera and the turn
   // of the axis on the screen from up, radians; the outline of its shadow (kerr_shadow.ts)
   spin: number
@@ -423,16 +424,8 @@ export interface CompositeSettings extends Record<CompositeCopy, number> {
   ringFeed: number
   // How far from the hole the ring and its glow are drawn, in shadow radii
   ringReach: number
-  // A planet in the hole's stead (planet_map.ts): its light (0: none) and its radius in shadow radii; the turn
-  // from a direction seen from the camera (right, up, toward it) to one on its map's world (x at 0 degrees east
-  // on the equator, z north), row by row; its sun seen from the camera; the map's u at the place facing the
-  // camera, where its reading of the longitude is cut on the far side; its air's colour
-  planet: number
-  planetSurface: number
-  planetTurn: Float64Array
-  planetSun: Float64Array
-  planetFacing: number
-  planetHazeColor: SceneColor
+  // The rim of a world of the list in the main hole's stead, in its shadow's radii; 1 where none stands there
+  worldRim: number
   // The ring's colour and what its approaching and receding sides turn toward
   ringColor: SceneColor
   ringApproaching: SceneColor
@@ -912,8 +905,6 @@ function sendBent (gl: WebGL2RenderingContext, to: PackedUniform<typeof LENS_ROW
   put4(gl, to, 'middle', bent[BENT.middle], 'level', bent[BENT.level], 'slope', bent[BENT.slope], 'curve', bent[BENT.curve])
 }
 
-// The radius of what stands at the main hole as the composite pass draws it, CSS pixels: its shadow, or a
-// planet in its stead, which the sheet's lines and the photons on it clear round as they clear a shadow
 // Sends a hole's direction and the right and down square to it (holeFrame, written into `frame`)
 function sendHoleFrame (gl: WebGL2RenderingContext, ahead: CachedUniform, right: CachedUniform, down: CachedUniform, x: number, y: number, focal: number, frame: Float64Array) {
   holeFrame(x, y, focal, frame)
@@ -922,9 +913,9 @@ function sendHoleFrame (gl: WebGL2RenderingContext, ahead: CachedUniform, right:
   setUniform3f(gl, down, frame[6], frame[7], frame[8])
 }
 
-function drawnAtHole (composite: CompositeSettings) {
-  return composite.horizon * (composite.planet > 0 ? Math.max(composite.planetSurface, 1) : 1)
-}
+// The radius of what stands at the main hole as it is drawn, CSS pixels: its shadow, or a world in its stead, which the sheet's
+// lines and the photons on it clear round as they clear a shadow
+const drawnAtHole = (composite: CompositeSettings) => composite.horizon * composite.worldRim
 
 // The scene's context of the canvas, or why the browser gave none (webgl2Context)
 export function getRenderingContext (canvas: HTMLCanvasElement): WebGL2RenderingContext | string {
@@ -1333,7 +1324,6 @@ export function createParticleRenderer (
     'titleWinkRest', 'starFlareRate',
     'web', 'webHole', 'webColor', 'plasma', 'plasmaColor', 'plasmaHot', 'gridCell', 'orbits', 'galaxy', 'nebula', 'nebulaHydrogen', 'nebulaOxygen', 'nebulaStarlight', 'gridPull', 'gridColor',
     'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber',
-    'planetX', 'planetY', 'planetZ', 'planetHazeColor',
     'cameraZoom', 'zoomCenter', 'shake', 'letterbox', 'system'
   ] as const
   // The composite's uniforms as one of its programs holds them: the plain ones by these names, the settings it
@@ -1419,7 +1409,6 @@ export function createParticleRenderer (
     gl.uniform1i(gl.getUniformLocation(program, 'u_frontImage'), TEXTURE_UNITS.frontScene)
     gl.uniform1i(gl.getUniformLocation(program, 'u_frontLines'), TEXTURE_UNITS.frontLines)
     gl.uniform1i(gl.getUniformLocation(program, 'u_discMap'), TEXTURE_UNITS.discMap)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_planetMap'), TEXTURE_UNITS.planetMap)
     gl.uniform1i(gl.getUniformLocation(program, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
     gl.uniform1i(gl.getUniformLocation(program, 'u_echoTable'), TEXTURE_UNITS.echoTable)
     gl.uniform1i(gl.getUniformLocation(program, 'u_echoSheetTable'), TEXTURE_UNITS.echoSheet)
@@ -1440,22 +1429,22 @@ export function createParticleRenderer (
   // first frame, those its frames want: waiting); on the page a part turned on is left out of the frame until the
   // driver has its variant (variantComposite). FALLING_VARIANT stands apart, wanted alone
   // The parts a variant keeps, most first, when the one wanted does not build or is not compiled yet
-  // A supernova's part (SUPERNOVA_VARIANT), which a neighbour star's layers take too, is built beside
-  // the echo: a traced disc or a pair's motion asked for with it is left out
-  const VARIANT_FALLBACK = [FALLING_VARIANT, SUPERNOVA_VARIANT + 4, SUPERNOVA_VARIANT, 13, 12, 5, 4, 1] as const
+  // The bodies' layers (SUPERNOVA_VARIANT) are kept over the disc and the echo beside them
+  const VARIANT_FALLBACK = [FALLING_VARIANT, ...[13, 12, 5, 4, 1, 0].map(parts => SUPERNOVA_VARIANT + parts), 13, 12, 5, 4, 1]
+  const LAYERED = 7   // how many of them come first: the falling camera's and those with the layers
   // Beside a telescope's sky a supernova is what the frame is of: it is kept over the sky's own look
   const TELESCOPE_FALLBACK = [
-    ...VARIANT_FALLBACK.slice(0, 3).map(parts => TELESCOPE_VARIANT + parts), ...VARIANT_FALLBACK.slice(1, 3),
-    ...VARIANT_FALLBACK.slice(3).map(parts => TELESCOPE_VARIANT + parts), TELESCOPE_VARIANT, ...VARIANT_FALLBACK
+    ...VARIANT_FALLBACK.slice(0, LAYERED).map(parts => TELESCOPE_VARIANT + parts), ...VARIANT_FALLBACK.slice(1, LAYERED),
+    ...VARIANT_FALLBACK.slice(LAYERED).map(parts => TELESCOPE_VARIANT + parts), TELESCOPE_VARIANT, ...VARIANT_FALLBACK
   ]
   // Round a spinning hole Kerr's rays are kept first (SPUN_VARIANT), so its lens never turns back to a still hole's while
   // another part's variant compiles, then they alone
   const SPUN_FALLBACK = [...TELESCOPE_FALLBACK.filter(parts => (parts & FALLING_VARIANT) === 0).map(parts => SPUN_VARIANT + parts), SPUN_VARIANT, ...TELESCOPE_FALLBACK]
   // The variants there are: VARIANT_ORDER's, and each of them, and none, with the sky a telescope photographs
   // (TELESCOPE_VARIANT) and with Kerr's rays (SPUN_VARIANT). A film's render starts those its frames show (expect), and the page the one a frame wants
-  const VARIANTS = SPUN_VARIANT + TELESCOPE_VARIANT + SUPERNOVA_VARIANT + 5
+  const VARIANTS = SPUN_VARIANT + TELESCOPE_VARIANT + SUPERNOVA_VARIANT + 14
   // A variant there is: every sum of the parts but the moving pair's without the echo
-  const partsStand = (variant: number) => (variant >= SUPERNOVA_VARIANT && (variant & 27) === 0) || (variant > 0 && variant <= FALLING_VARIANT && (variant & 2) === 0 && ((variant & 8) === 0 || (variant & 4) > 0))
+  const partsStand = (variant: number) => variant === FALLING_VARIANT || (variant > 0 && (variant & (FALLING_VARIANT | 2)) === 0 && ((variant & 8) === 0 || (variant & 4) > 0))
   const variantStands = (variant: number) => {
     const parts = variant & ~(SPUN_VARIANT | TELESCOPE_VARIANT)
     return variant > 0 && (parts === 0 || partsStand(parts)) && !(variant >= SPUN_VARIANT && parts === FALLING_VARIANT)
@@ -1844,6 +1833,7 @@ export function createParticleRenderer (
     system: () => system.start(),
     neutron: () => system.startNeutron(),
     pulsar: () => system.startBeams(),
+    planet: () => system.startPlanet(),
     // The neighbour stars' pass, and their ground among the bodies of the list
     donor: () => {
       bodyStarts.donor()
@@ -3323,8 +3313,7 @@ export function createParticleRenderer (
       secondX / secondLength, secondY / secondLength, skyCamera[2] / secondLength, settings.echoSecondFar, settings.echoSecondSize, settings.echoDepth)
     if (settings.echoTraced <= 0) return
     if (settings.echoMoving > 0) {
-      // The variant that lays the bodies' layers has no moving pair's echo to read the table
-      if (!layers.shown) prepareMovingEcho(settings)
+      prepareMovingEcho(settings)
       return
     }
     echoTableShape(echoWanted, echoFrame, settings.echoDepth)
@@ -3659,12 +3648,11 @@ export function createParticleRenderer (
   }
 
   // Whether a hole alone parts what reaches past it, a galaxy or a cluster. The layer before it is the composite's variant's
-  // (SUPERNOVA_VARIANT), which has neither a traced disc, a planet nor a moving pair's echo: beside one of those, and on the
-  // page while the driver compiles the variant, all of the galaxy lies behind the hole
+  // (SUPERNOVA_VARIANT): on the page all of the galaxy lies behind the hole while the driver compiles it. The echo's motion is
+  // this frame's (prepareEcho)
   function partsAtHole (c: CompositeSettings, count: number) {
     if (count === 0 || c.fallU > 0 || !(c.horizon > 0 || c.companionRadius > 0)) return false
-    if (c.discShare > 0 || c.planet > 0 || (c.echo > 0 && c.echoPair > 0 && c.echoTraced > 0 && c.echoMoving > 0)) return false
-    const wanted = compositeVariant(c.starTelescope > 0.5, false, true, false, c.echo > 0, false, c.kerrRays > 0)
+    const wanted = compositeVariant(c.starTelescope > 0.5, false, true, c.discShare > 0, c.echo > 0, own.echoMovingOn > 0, c.kerrRays > 0)
     const stands = variantComposite(wanted, true)
     if (!stands && !variantFailed[wanted]) leftOut++
     return stands !== null
@@ -3843,10 +3831,7 @@ export function createParticleRenderer (
       'line', 0.5 * settings.gridHorizonLine * ratio)
     // The share of its light the grid gives way is the show's White Hole, handed to the grid as a number of its own
     put2(gl, u.horizonGrowth, 'growth', settings.horizonGrowth, 'given', settings.whiteHole)
-    put3(gl, u.holeStretch,
-      'main', settings.stretchMain,
-      'companion', settings.stretchCompanion,
-      'planet', settings.stretchPlanet)
+    put2(gl, u.holeStretch, 'main', settings.stretchMain, 'companion', settings.stretchCompanion)
     if (settings.horizonGrid > 0) {
       const cellsPerRadian = settings.gridHorizonCells / Math.PI
       put4(gl, u.horizonAxis,
@@ -3893,24 +3878,6 @@ export function createParticleRenderer (
       'share.x', settings.ringGlowCoreShare,
       'share.y', settings.ringGlowSkirtShare)
     setUniform3f(gl, u.ringColor, settings.ringColor.r, settings.ringColor.g, settings.ringColor.b)
-    // The planet stands where the hole is drawn, as large as the hole is drawn: none while there is no hole
-    put4(gl, u.planet,
-      'light', settings.horizon > 0 ? settings.planet : 0,
-      'radius', Math.max(settings.planetSurface, 1) * settings.horizon * ratio,
-      'night', Math.min(Math.max(settings.planetNight, 0), 1),
-      'air', Math.min(Math.max(settings.planetHaze, 0), 1))
-    if (settings.planet > 0) {
-      const turn = settings.planetTurn
-      setUniform3f(gl, u.planetX, turn[0], turn[1], turn[2])
-      setUniform3f(gl, u.planetY, turn[3], turn[4], turn[5])
-      setUniform3f(gl, u.planetZ, turn[6], turn[7], turn[8])
-      put4(gl, u.planetSun,
-        'sun.x', settings.planetSun[0],
-        'sun.y', settings.planetSun[1],
-        'sun.z', settings.planetSun[2],
-        'facing', settings.planetFacing)
-      setUniform3f(gl, u.planetHazeColor, settings.planetHazeColor.r, settings.planetHazeColor.g, settings.planetHazeColor.b)
-    }
     setUniform3f(gl, u.ringApproaching, settings.ringApproaching.r, settings.ringApproaching.g, settings.ringApproaching.b)
     setUniform3f(gl, u.ringReceding, settings.ringReceding.r, settings.ringReceding.g, settings.ringReceding.b)
     setUniform2f(gl, u.center, settings.centerX * ratio, settings.centerY * ratio)
@@ -4542,8 +4509,8 @@ export function createParticleRenderer (
     // finish pass lays it on the screen; any other goes straight there
     const bloomed = frame.bloom.strength > 0
     const finished = bloomed || frame.grade.on || frame.photo.on
-    drawBodies(frame, parts)
     prepareEcho(frame.composite)
+    drawBodies(frame, parts)
     prepareNebula(frame.composite, parts)
     // The screen itself, or the picture the last passes smooth or bring down to it (screen_pass.ts)
     const shown = screenPass.target()

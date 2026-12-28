@@ -80,7 +80,7 @@ Gated: the reach, the skin and the lines are made and laid by the first frame th
 
 ## It lies in the bodies' layers
 
-`createSunBody` (`src/lib/sun_pass.ts`) lays the star before the centre, over whatever stands behind it and under what is nearer ([bodies.md](bodies.md)), and it hides the field's matter as a ball. In a fall into the hole it is not drawn. A traced disc and a planet are left out as beside a supernova.
+`createSunBody` (`src/lib/sun_pass.ts`) lays the star before the centre, over whatever stands behind it and under what is nearer ([bodies.md](bodies.md)), and it hides the field's matter as a ball. In a fall into the hole it is not drawn.
 
 Gated: `sun` 0: no program, no texture, no pass.
 

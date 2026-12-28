@@ -880,6 +880,13 @@ export default function system ({ law }, m) {
     const [outer, inner] = off.map(all => all[Math.floor(all.length / 2)])
     t.above('behind a hole: the ring its two images meet on, pixels from the middle of the one to that of the other', outer - inner, 1)
     t.is('of 4 000 points between them, in no triangle of either', bare(strewn(4000, [WIDE / 2, WIDE / 2], inner, outer), images), 0)
+    // Off the line, the line still through the ball: each image is a ring yet, and the hole's shadow lies in it bare
+    const shadow = SHADOW_RADII * WIDE / FAR
+    for (const place of [[0.7, 0.3, 74], [-1.2, 0.9, 90], [0.2, -1.6, 66]]) {
+      const rings = [0, 1].map(second => imageOf(place, 2, { hole: true, second }))
+      const inside = strewn(500, [WIDE / 2, WIDE / 2], 0, 0.95 * shadow)
+      t.is(`behind a hole and ${Math.hypot(place[0], place[1]).toFixed(1)} r_s off the line, ${place[2] - FAR} behind: of 500 places of the shadow, in a triangle`, inside.length - bare(inside, rings), 0)
+    }
   })
 
   law('A body turns the way it goes round, about an axis no more than 25 degrees off its orbit\'s', t => {

@@ -84,12 +84,12 @@ import { threads } from './threads.mjs'
 import { KEPT, heldAt, keep, keptFile, keptRun, openWork, readsOf, recordReads, subjectKeys, sweepKept, tellWork, waitFile, workRead } from './laws_kept.mjs'
 
 // The subjects, a file of scripts/laws/ each by its name, in the order their laws are printed
-const SUBJECTS = ['stars', 'system', 'pair', 'pair_sight', 'ringing', 'merger', 'rays', 'kerr', 'light_front', 'measure', 'sheet_measure', 'sheet_matter', 'sheet_light', 'mirrors',
+const SUBJECTS = ['stars', 'system', 'planet', 'pair', 'pair_sight', 'ringing', 'merger', 'rays', 'kerr', 'light_front', 'measure', 'sheet_measure', 'sheet_matter', 'sheet_light', 'mirrors',
   'bodies', 'heat', 'field', 'gates', 'birth', 'flight', 'blast', 'supernova', 'donor', 'sun', 'earth', 'centre', 'kerr_matter', 'light', 'motion', 'ends', 'world', 'waves', 'flows', 'echo', 'echo_first', 'finish', 'sky', 'nebula', 'galaxy', 'star_cluster', 'fall', 'picture', 'air', 'sea', 'clouds', 'photo', 'film', 'film_events', 'film_edit', 'film_programs', 'setup', 'deck']
 
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [
-  'units', 'orbiters', 'star_system', 'system_motion', 'system_light', 'system_lens', 'system_shaders', 'neutron_shaders', 'companion', 'ringdown', 'ring_modes', 'camera_wave', 'kerr_shadow', 'kerr_trace', 'disc_trace', 'disc_kerr', 'disc_heat', 'ray_image', 'lens_trace', 'blast_echo', 'light_front', 'photons',
+  'units', 'orbiters', 'star_system', 'system_motion', 'system_light', 'system_lens', 'system_shaders', 'neutron_shaders', 'planet_shaders', 'companion', 'ringdown', 'ring_modes', 'camera_wave', 'kerr_shadow', 'kerr_trace', 'disc_trace', 'disc_kerr', 'disc_heat', 'ray_image', 'lens_trace', 'blast_echo', 'light_front', 'photons',
   'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure', 'scene', 'hole_stead', 'space_grid', 'sheet_kerr', 'sheet_light',
   'webgl_shaders', 'screen_shaders', 'field_step', 'black_body', 'shift_light', 'star_surface', 'pulsar_beam', 'marks_program', 'magnetosphere', 'magnetosphere_table', 'base_speed',
   'field_feedback', 'shape_spec', 'simulation_specs', 'beams', 'field_ring', 'photon_program', 'kerr_orbit', 'composite_shader', 'newborn_fall', 'newborn_swirl',

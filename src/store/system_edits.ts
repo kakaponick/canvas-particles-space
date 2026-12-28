@@ -2,7 +2,7 @@
 // taken away, renamed, sent round another, a field of it moved. Every list it gives reads back as one: names stay each a
 // body's own, no body goes round itself, a passage's phase lies where the passage reaches. The numbers a new body comes
 // with are chosen here, by where an orbit lasts.
-import { NAME_MOST, SYSTEM_FIELDS, SYSTEM_KEYS, SYSTEM_MOST, farthestPhase, type SystemBody, type SystemKey, type SystemStead } from '../lib/star_system'
+import { NAME_MOST, SYSTEM_FIELDS, SYSTEM_KEYS, SYSTEM_MOST, farthestPhase, isWorld, type SystemBody, type SystemKey, type SystemStead } from '../lib/star_system'
 
 type Bodies = readonly SystemBody[]
 
@@ -40,9 +40,9 @@ export function above (bodies: Bodies, index: number, held: boolean) {
 export const inStead = (bodies: Bodies, index: number, held: boolean) => held && bodies[index].stead !== 'orbit'
 
 export function kindOf (bodies: Bodies, index: number, held: boolean): BodyKind {
-  if (bodies[index].heat > 0 || bodies[index].face === 'neutron') return 'star'
+  if (!isWorld(bodies[index])) return 'star'
   const up = above(bodies, index, held)
-  return up >= 0 && bodies[up].heat === 0 ? 'moon' : 'planet'
+  return up >= 0 && isWorld(bodies[up]) ? 'moon' : 'planet'
 }
 
 const roundOf = (bodies: Bodies, up: number, held: boolean) =>
@@ -240,7 +240,7 @@ export function add (bodies: Bodies, kind: BodyKind, home: number, centre: Centr
     tilt: like?.tilt ?? FIRST_TILT,
     node: like?.node ?? 0,
     phase: beside.length === 0 ? 0 : angle(bodies[beside[beside.length - 1]].phase + APART_DEGREES),
-    heat: kind === 'star' ? HEATS[bodies.filter(one => one.heat > 0).length % HEATS.length] : 0
+    heat: kind === 'star' ? HEATS[bodies.filter(one => !isWorld(one)).length % HEATS.length] : 0
   }
   body.mass = fit('mass', body.mass)
   body.radius = fit('radius', body.radius)

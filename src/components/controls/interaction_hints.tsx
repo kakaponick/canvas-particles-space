@@ -6,6 +6,7 @@ import { useActs } from '../../store/setting_inert'
 import { toggleControls, useWorkspace } from '../../store/workspace_store'
 import { isDescending } from '../../lib/descent_camera'
 import { sayWay } from '../../lib/key_ways'
+import { planetAtCentre } from '../../lib/hole_handles'
 import { capital, fullNameOf, placedOf, steadOf, turnWords } from '../../lib/stead_words'
 import { useClearPlace } from '../../hooks/use_clear_place'
 import { useNarrow } from '../../hooks/use_narrow'
@@ -120,12 +121,12 @@ function InteractionHints () {
   const name = useParticleStore(placedOf)
   const fullName = useParticleStore(fullNameOf)
   const stead = useParticleStore(steadOf)
-  const planet = stead === 'planet'
+  const planet = useParticleStore(planetAtCentre)
   // What a hand moves here: a handle, the flight (the gates of their settings)
   const aims = useActs(planet ? 'planetRoll' : 'spinTilt')
   const rides = useActs('blackHoleDepth')
   const flies = useActs('baseSpeed')
-  const handled = stead !== '' && (aims || rides)
+  const handled = (stead !== '' || planet) && (aims || rides)
   useDeckFound()
 
   const deck = !used.deck && (isTouchScreen ? 'Settings are in the bar above' : '/ finds any setting')

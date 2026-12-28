@@ -168,6 +168,29 @@ function nearPhase (m, pair) {
     if (turn[2] < least) [best, least] = [phase, turn[2]]
   }
   return best
+
+  // The composite's variant is the sum of what a frame shows, so a part left out of the sum is left out of the picture. How many samplers
+  // each reads, `lab.mjs shaders` counts on the card
+  law('No body of the layers puts out the traced disc or a moving pair\'s echo: the composite\'s variant beside them holds every part the frame shows, whatever stands beside', t => {
+    const { compositeVariant } = m.particle_renderer
+    const { compositeVariantSource } = m.composite_shader
+    const PARTS = { layers: 'SUPERNOVA', disc: 'TRACED_DISC', echo: 'BLAST_ECHO', moving: 'ECHO_MOVING', kerr: 'SPUN', telescope: 'TELESCOPE' }
+    let wrong = ''
+    for (let sum = 0; sum < 64; sum++) {
+      const shows = Object.fromEntries(Object.keys(PARTS).map((part, bit) => [part, (sum >> bit & 1) > 0]))
+      const text = compositeVariantSource(compositeVariant(shows.telescope, false, shows.layers, shows.disc, shows.echo, shows.moving, shows.kerr))
+      for (const [part, name] of Object.entries(PARTS)) {
+        // A pair's motion is the echo's own
+        const asked = shows[part] && (part !== 'moving' || shows.echo)
+        if (text.includes(`#define ${name}\n`) !== asked) wrong ||= `${name} of ${JSON.stringify(shows)}`
+      }
+    }
+    t.is('the first part told otherwise', wrong, '')
+    // And a film waits for that variant: a galaxy round a pair that turns, a blast's dust between, a disc round the main hole
+    const { settingsPrograms } = m.scene_programs
+    const settings = { ...m.particle_store.useParticleStore.getState(), companionSize: 0.7, companionDistance: 8, blast: 0.4, dustDepth: 2, sun: 1, flowA: 1, flowTrace: 1 }
+    t.is('whether a film of a near star, a traced disc and a moving pair\'s echo waits for the one that holds all', settingsPrograms(settings).variants.includes(compositeVariant(false, false, true, true, true, true, true)), true)
+  })
 }
 
 // A neighbour star that feeds the hole from 14 of its radii off

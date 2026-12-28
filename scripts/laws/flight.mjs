@@ -529,16 +529,16 @@ export default function flight ({ law }, m) {
     }
   })
 
-  // What the composite draws at the holes (photon rings, Horizon Grids, a white hole, a planet), and a neutron star's face there, takes the same stretch over the straight line from its hole to the camera (u_holeStretch,
-  // composite_bodies.ts): grownPerPixel x the hole's distance in CSS pixels; for the face of a star or a planet in the
+  // What the composite draws at the holes (photon rings, Horizon Grids, a white hole), and a neutron star's face there, takes the same stretch over the straight line from its hole to the camera (u_holeStretch,
+  // composite_bodies.ts): grownPerPixel x the hole's distance in CSS pixels; for the face of a star in the
   // hole's stead (neutron_shaders.ts) also its radius over that distance, by which each place of the face stands nearer or farther. The
   // shader's text adds it to every shift drawn there; the programs need the card
-  law('Growing space reddens the photon rings, the Horizon Grid, a white hole, a neutron star\'s surface and a planet by the flight\'s law: the composite\'s stretch from the main hole is grownPerPixel times the straight line from it to the camera within 1e-9 at Expansion 0.15 and -1, a neutron star\'s and a planet\'s radius over that line is each body\'s radius times the camera\'s u its face is drawn from, all of it 0 at Expansion 0, and the bodies\' text adds the stretch to the shift of the rings, the grids, the white hole, the star\'s face and the planet', t => {
+  law('Growing space reddens the photon rings, the Horizon Grid, a white hole, a neutron star\'s surface and a planet of the list by the flight\'s law: the composite\'s stretch from the main hole is grownPerPixel times the straight line from it to the camera within 1e-9 at Expansion 0.15 and -1, a neutron star\'s radius over that line is its radius times the camera\'s u its face is drawn from, all of it 0 at Expansion 0, and the bodies\' text adds the stretch to the shift of the rings, the grids, the white hole and the star\'s face', t => {
     const { grownPerPixel } = m.shift_light
     const { SHADOW_RADII } = m.units
-    const BODIES = { planet: 1, planetSurface: 3 }
+    const planetOf = expansion => frameOf(m, { expansion, starSystem: m.star_system.starSystemText([{ name: 'Earth', face: 'planet', stead: 'main', radius: 3 }]) })
     for (const expansion of [0.15, -1]) {
-      const frame = frameOf(m, { expansion, ...BODIES })
+      const frame = planetOf(expansion)
       const { composite, step: own } = frame
       const slantX = (frame.orbitX - frame.vanishX) / frame.orbitFocal
       const slantY = (frame.orbitY - frame.vanishY) / frame.orbitFocal
@@ -553,10 +553,11 @@ export default function flight ({ law }, m) {
       const cameraU = face.neutronReach * depth * Math.sqrt(1 - depth)
       t.within(`Expansion ${expansion}: the doublings of a star's middle there`, face.neutronStretch, composite.stretchMain, 1e-6)
       t.within(`Expansion ${expansion}: the star's radius over the camera's distance`, face.neutronNear, cameraU / depth, 1e-9)
-      t.within(`Expansion ${expansion}: the planet's`, composite.stretchPlanet, BODIES.planetSurface * SHADOW_RADII * frameOf(m, {}).composite.traceU, 1e-9)
+      // (its motion's doublings hold the camera's climb beside)
+      t.within(`Expansion ${expansion}: the doublings of a planet's light there`, frame.system.images[0].motion[0][3] - own.cameraClimb, composite.stretchMain, 1e-5)
     }
-    const { composite } = frameOf(m, { expansion: 0, ...BODIES })
-    for (const key of ['stretchMain', 'stretchCompanion', 'stretchPlanet']) t.is(`Expansion 0: ${key}`, composite[key], 0)
+    const { composite } = planetOf(0)
+    for (const key of ['stretchMain', 'stretchCompanion']) t.is(`Expansion 0: ${key}`, composite[key], 0)
     const text = m.composite_shader.compositeFragmentShaderSource
     // Each ring hands its shift to ringLight, which adds its Doppler's
     t.is('the main ring\'s shift takes the main hole\'s stretch', text.includes('u_ringSide, u_ringDoppler, u_cameraClimb + seenTone + u_holeStretch_main,'), true)
@@ -566,6 +567,5 @@ export default function flight ({ law }, m) {
     t.is('the second hole\'s grid takes it', text.includes('float shift = u_cameraClimb + seenTone + u_holeStretch_companion;'), true)
     t.is('the white hole\'s light', text.includes('shiftLight(u_cameraClimb + seenTone + u_holeStretch_main, u_particleBeam)'), true)
     t.is('the star\'s face, by its place', m.neutron_shaders.neutronFragmentShaderSource.includes('float k = u_neutronBend_near;'), true)
-    t.is('the planet\'s, by its place', text.includes('float k = u_holeStretch_planet;'), true)
   })
 }

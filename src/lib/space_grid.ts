@@ -806,8 +806,9 @@ export function laySheetBeforeStep (
   // Well Width times its mass share, the well's depth at its own throat kept. Floored above 0, where the sheet lies
   // flat
   const wellWidth = massWell(state.gridWellWidth, massShare)
-  // The main well's bottom, in throat radii: a star's surface, or a planet's, which has no throat under it
-  const wellStar = planetAt > 0 ? Math.max(planetAt / wellWidth, 1) : starSeen
+  // The main well's bottom, in throat radii: the surface of what stands there, which has no throat under it
+  const stands = planetAt > 0 ? planetAt : starSeen
+  const wellStar = stands > 0 ? Math.max(stands / wellWidth, 1) : 0
   // The flash's photons and Sheet Marks ride the sheet too, drawn or not
   const marked = state.lightPath > 0 || state.lightPathStraight > 0 || state.spinAxisLine > 0 || state.dragRings > 0 || marksFieldShown(state)
   if (state.gridSheet > 0 || onSheet || state.gridFrontPhotons > 0 || state.gridBeams > 0 || marked) {
@@ -882,7 +883,7 @@ export function layGridSky (composite: GridSkyLaid, state: SimulationSettings, m
 
 /**
  * Lays what the sheet's drawing reads of its lines, its light and Light Front's band, while the sheet is drawn:
- * `planetAt` a planet's surface in hole radii (0: none), `wellWidth` the well's, `flashX`, `flashY` the flash's place
+ * `planetAt` the rim of a world in the hole's stead in hole radii (0: none), `wellWidth` the well's, `flashX`, `flashY` the flash's place
  * from the main hole in the plane's units.
  */
 export function laySheetLines (

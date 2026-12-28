@@ -27,7 +27,7 @@ import { isDescending } from '../lib/descent_camera'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
 import { axisLaid, cameraTurn, orbitShift, secondOnScreen, type AxisSeen, type HoleOnScreen } from '../lib/camera_pose'
 import {
-  alongRail, axisKeys, createHandles, handleAt, layHandles, leanBy, AXIS_AT_CAMERA, HANDLE_SLOP, HANDLE_SLOP_TOUCH, type AxisKeys, type Handle
+  alongRail, axisKeys, createHandles, firstOnScreen, handleAt, layHandles, leanBy, planetAtCentre, AXIS_AT_CAMERA, HANDLE_SLOP, HANDLE_SLOP_TOUCH, type AxisKeys, type Handle
 } from '../lib/hole_handles'
 import { NOTHING_FLIES, NOTHING_PLACED, capital, fullNameOf, placeMoves, placedOf, steadOf, whyNoHole } from '../lib/stead_words'
 import KeysHelp from './keys_help'
@@ -44,8 +44,8 @@ import { opensOnFilm } from '../lib/film_page'
 import { cameraHome } from '../store/preset_store'
 import { actsNow } from '../store/setting_inert'
 import { createEarthLoad } from '../lib/earth_load'
-import { planetRadius, steadDepth, steadRim } from '../lib/hole_stead'
-import { bodyInStead } from '../lib/star_system'
+import { steadDepth, steadRim } from '../lib/hole_stead'
+import { bodyInStead, hasFace } from '../lib/star_system'
 import { readPlanetMap } from '../lib/planet_map'
 import { readMagnetosphereTable, showsTwistedStar } from '../lib/magnetosphere_load'
 import { readRemnantTable } from '../lib/remnant_load'
@@ -793,7 +793,7 @@ function ParticleCanvas () {
 
       const state = useParticleStore.getState()
       // A planet's map is read the first time one is shown, and handed to the scene, which reads no network
-      if (state.planet > 0 && !planetMapAsked) {
+      if (!planetMapAsked && hasFace(state.starSystem, 'planet')) {
         planetMapAsked = true
         // A map that cannot be read leaves the planet the ocean's blue: asking every frame would flood the network
         const loaded = startSceneLoad(LOAD_NAMES.planet)
@@ -875,6 +875,7 @@ function ParticleCanvas () {
         tellHole(holeTold.x, holeTold.y, holeTold.radius)
         // and, while they are on show, of its handles and of the second hole
         if (handlesShown) {
+          if (!isDescending(state)) seeHandled(holeTold)
           if (holeTold.radius <= 0 || (state.blackHoleFollowing && !touchHandles) ||
             !layHandles(handlesTold, holeTold, scene.width, scene.height, scene.frame.composite.holeTurn, state, actsNow(axisKeys(state).lean), actsNow('blackHoleDepth'), axisToldScratch)) tellHandles(false, '')
           else sceneSeen.handles?.(handlesTold)
@@ -975,19 +976,29 @@ function ParticleCanvas () {
       `${SIMULATION_SETTING_SPECS.cameraMoveRight.format(right)} · ${SIMULATION_SETTING_SPECS.cameraMoveUp.format(up)}`
     )
 
-    // Where the last frame drew what stands at the main hole, into `out` (scene.seeHole): a planet or a body of the list in
+    // Where the last frame drew what stands at the main hole, into `out` (scene.seeHole): a body of the list in
     // its stead is drawn wider than the shadow under it, and its rim is what the hand sees and takes
     const seeHole = (out: HoleOnScreen) => {
       scene.seeHole(out)
-      const { planet, planetSurface, starSystem } = useParticleStore.getState()
-      const body = bodyInStead(starSystem, 'main')
-      out.radius *= planet > 0 ? planetRadius(planet, planetSurface) : body ? steadRim(steadDepth(body.radius)) : 1
+      const body = bodyInStead(useParticleStore.getState().starSystem, 'main')
+      if (body) out.radius *= steadRim(steadDepth(body.radius))
+    }
+    // The same for its handles: with no hole, a mapped planet that stands at the centre has its axis's
+    const seeHandled = (out: HoleOnScreen) => {
+      seeHole(out)
+      if (out.radius <= 0 && planetAtCentre(useParticleStore.getState())) firstOnScreen(out, scene.frame.system, scene.frame.step, scene.frame.composite)
     }
     // Whether (x, y) is on the black hole where the last frame drew it, at every pose of the camera
     // (scene.seeHole): within so many of its shadow's radii, or so many CSS pixels where that is more
     const onHoleAt = (x: number, y: number, shadows: number, least: number) => {
       seeHole(holeSeen)
       return holeSeen.radius > 0 && Math.hypot(x - holeSeen.x, y - holeSeen.y) <= Math.max(holeSeen.radius * shadows, least)
+    }
+
+    // Whether a finger at (x, y) is on what has the handles, a planet at the centre with no hole among them
+    const onHandledAt = (x: number, y: number) => {
+      seeHandled(holeSeen)
+      return holeSeen.radius > 0 && Math.hypot(x - holeSeen.x, y - holeSeen.y) <= Math.max(holeSeen.radius, MIN_TOUCH_GRAB_RADIUS)
     }
 
     // Whether a press of this kind at (x, y) picks up the black hole. A finger picks it up following or
@@ -1017,7 +1028,7 @@ function ParticleCanvas () {
     // handle moves anything.
     // Leaves holeSeen filled
     const seeHandles = () => {
-      seeHole(holeSeen)
+      seeHandled(holeSeen)
       if (holeSeen.radius <= 0) return false
       const state = useParticleStore.getState()
       return layHandles(handles, holeSeen, scene.width, scene.height, scene.frame.composite.holeTurn, state, actsNow(axisKeys(state).lean), actsNow('blackHoleDepth'), axisScratch)
@@ -2327,7 +2338,7 @@ function ParticleCanvas () {
       } else {
         tapStep = null
         // A finger's tap on the hole shows its handles, and one elsewhere puts them away
-        if (gestureType === 'touch' && onHole) showTouchHandles()
+        if (gestureType === 'touch' && (onHole || onHandledAt(x, y))) showTouchHandles()
         else if (gestureType === 'touch') hideTouchHandles()
       }
     }

@@ -2538,20 +2538,25 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  // A planet's surface lies some 10^7 of its Schwarzschild radii from its middle, where a difference of Carter's sums
-  // keeps no digit and a fall from rest no speed: read so, each gives a past of 10^135 steps, which no field comes
-  // through
-  law('Round a planet of its own mass matter on the sheet asks the past of its longest circle, 2 pi sqrt(R^3 / GM) at the disc\'s reach R, whether it is born on circles, slower or at rest, and with a spin or none', t => {
-    const { ORBIT_CARRIED, sheetKind, sheetSpan } = m.orbit_age
+  // The Earth weighs 5e-6 of a hole its size, so the laws of an orbit are taken there some 10^6 of its Schwarzschild radii out,
+  // where a difference of two near numbers keeps few digits. No spin turns there
+  law('Round the Earth matter in orbit asks the past of its longest orbit, 2 pi sqrt(a^3 / GM): the circle at its farthest birth R where all are born on circles, and where their speeds stray by a share s, one of a half axis between R and R / (2 - (1 + s)^2)', t => {
+    const { ORBIT_CARRIED, orbitKind, orbitSpan } = m.orbit_age
     const { SHADOW_RADII } = m.units
-    for (const extra of [{}, { gridRideOrbit: 0.5 }, { gridRideOrbit: 0 }, { blackHoleSpin: 0.355 }, { blackHoleSpin: 0.06, gridRideOrbit: 0 }]) {
-      const { scene, input } = sceneOf(m, { planet: 1, planetMass: 0, gridSheet: 1, gridRide: 0.7, fieldViscosity: 0, fieldOrbitScatter: 0, ...extra })
+    for (const fieldOrbitScatter of [0, 0.05]) {
+      const { scene, input } = sceneOf(m, { earth: 1, fieldOrbit: 1, fieldOrbitThick: 0, fieldCollisions: 0, fieldViscosity: 0, fieldOrbitScatter, gravityFalloff: 2, gravityRelativity: 1 })
       scene.advance(0, input, false)
       const { step } = scene.frame
-      t.is(`the kind of its past with ${JSON.stringify(extra)}`, sheetKind(step), ORBIT_CARRIED)
+      t.is(`the kind of its past, speeds straying by ${fieldOrbitScatter}`, orbitKind(step), ORBIT_CARRIED)
       const light = step.light / step.holeRadius
       const gm = light * light * step.holeMass / SHADOW_RADII / 2
-      t.within(`its span with ${JSON.stringify(extra)}, in 60 Hz frames`, sheetSpan(), 2 * Math.PI * Math.sqrt(step.gridRideReach ** 3 / gm), 1e-3)
+      const farthest = step.fieldOrbitRadius + step.fieldOrbitSpread / 2
+      const axis = Math.cbrt(gm * (orbitSpan() / 2 / Math.PI) ** 2) / farthest
+      if (fieldOrbitScatter === 0) t.within('its longest orbit\'s half axis over the farthest birth, on circles', axis, 1, 1e-6)
+      else {
+        t.above(`the same, speeds straying by ${fieldOrbitScatter}`, axis, 1)
+        t.below(`the same, speeds straying by ${fieldOrbitScatter}`, axis, 1 / (2 - (1 + fieldOrbitScatter) ** 2))
+      }
     }
   })
 

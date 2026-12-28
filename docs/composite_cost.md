@@ -65,7 +65,7 @@ scene's pace, which is why those rows hold it.
   whose track moves such a setting lays them whole on every frame.
 - **Constants that stay constants.** Twenty-five numbers made uniforms cost the composite 14% in a scene that draws
   none of their effects; the nineteen kept read within the control's spread. Two stay constants, each with a
-  comment: the power of the planet's air toward its rim (2.5), and the square of a star's brightness, the pass's
+  comment: the square of a star's brightness, the pass's
   hottest loop; the power of the ring's Doppler factor is Beaming.
 - What is the same for every pixel is worked out once a frame and sent: the hole's frame worked out a pixel cost
   15 µs (30 with a blast), sent as `u_holeAhead`, `u_holeRight` and `u_holeDown` nothing (**The lens sees
@@ -169,6 +169,9 @@ at once, and `lab.mjs hlsl --only composite,startVariant`'s slots.
 - **Kerr's rays are half the pass** (`kerr_glsl.ts`: `kerrRayFrom` with Carlson's integrals and the arctangents, some
   5 700 slots), so they stand in a variant a scene takes by its settings (`drawsKerrRays`): a spin, a second hole or the
   Horizon Grid. What only some scenes run and holds hundreds of slots is cut so before its arithmetic is reshaped.
+- **The layers and the disc add little to the longest variant**: Kerr's rays with a moving pair's echo are 16 762 slots and
+  154 s of fxc, with the layers and the disc beside them 18 297 and 171. All 16 samplers of Direct3D are read there
+  (`lab.mjs shaders` counts them), so a part that wants one more shares a texture.
 - **Where the slots stand is read in one compile**: fxc's `/Zi /Fc` writes each instruction under the `#line` of the HLSL
   it came from (`lab.mjs hlsl --keep` writes that HLSL), and the lines add up by function. The largest left in the pass
   every scene has are `main`, the sky's hashes and stars, and `cameraWaveSeen` (364), which a ringing hole alone runs.

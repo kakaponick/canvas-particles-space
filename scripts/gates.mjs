@@ -112,7 +112,6 @@ const OPEN = {
   neutronLoopLight: 1,
   neutronBeam: 1,
   whiteHole: 1,
-  planet: 1,
   sun: 1,
   earth: 1,
   nebula: 1,
@@ -138,7 +137,9 @@ const OPEN = {
 // The list that opens a gate by a face of its bodies ('starSystem=neutron')
 const FACED = {
   neutron: '[{"name":"Star","face":"neutron","stead":"main","radius":1.14}]',
-  donor: '[{"name":"Neighbour","face":"donor","mass":0.7,"radius":3,"closest":6,"tilt":60,"phase":-50,"heat":4100}]'
+  donor: '[{"name":"Neighbour","face":"donor","mass":0.7,"radius":3,"closest":6,"tilt":60,"phase":-50,"heat":4100}]',
+  planet: '[{"name":"Earth","face":"planet","stead":"main","radius":2}]',
+  'planet without a star': '[{"name":"Earth","face":"planet","stead":"main","radius":2}]'
 }
 
 // What else an opened key needs to be seen: a title lit by the light front waits for a blast, so the title
@@ -245,8 +246,8 @@ const MOVES = {
 // between these seconds of the still's film
 const TURNED = ['baseSpeed', 'flightDirection']
 const TURN = [1, 1.3]
-// What the hand turns something else by: it moves no picture by itself
-const HAND = ['scrollSpeedStep']
+// What the hand turns something else by, the wheel or a phone's tilt: it moves no picture by itself
+const HAND = ['scrollSpeedStep', 'planetParallax']
 
 // The second scene a shut gate is held in: everything a setting could reach the frame through at once (the
 // flows, matter in orbit, stars, the grids, a second hole, a spinning hole, the sky), so a gate that holds in

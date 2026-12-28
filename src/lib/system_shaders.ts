@@ -120,14 +120,24 @@ ${MOTION_LIGHT_GLSL}${ORDER_GLSL}
     return place - speed * ((s2 - slope * s1) / (1.0 - slope) - s0);
   }
 
-  // A stretch of the ball beside a hole, shorter along the radius than who stands still there measures it
-  vec3 held (vec3 offset, vec3 centre, vec4 hole, vec3 eye) {
-    if (hole.z <= 0.0) return vec3(0.0);
+  // A stretch of the ball beside a hole is shorter along the radius than who stands still there measures it: the way out from
+  // the hole, and how much of the stretch along it is lost, below 0 (none: no hole)
+  vec4 held (vec3 centre, vec4 hole, vec3 eye) {
+    if (hole.z <= 0.0) return vec4(0.0);
     vec3 from = centre - vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
     float away = length(from);
     float size = hole.z * hole.w / (eye.z * ${SHADOW_RADII.toFixed(8)});
-    vec3 outward = from / max(away, 0.000001);
-    return outward * (dot(offset, outward) * (sqrt(max(1.0 - size / max(away, size * 1.01), 0.0)) - 1.0));
+    return vec4(from / max(away, 0.000001), sqrt(max(1.0 - size / max(away, size * 1.01), 0.0)) - 1.0);
+  }
+  vec3 shrunk (vec3 offset, vec4 one, vec4 two) {
+    return offset + one.xyz * (one.w * dot(offset, one.xyz)) + two.xyz * (two.w * dot(offset, two.xyz));
+  }
+  // What shrunk makes "offset" of: one hole's share taken back, then the other's (Sherman and Morrison)
+  vec3 unshrunk (vec3 offset, vec4 one, vec4 two) {
+    float back = one.w / (1.0 + one.w);
+    vec3 first = offset - one.xyz * (back * dot(offset, one.xyz));
+    vec3 other = two.xyz - one.xyz * (back * dot(two.xyz, one.xyz));
+    return first - other * (two.w * dot(first, two.xyz) / (1.0 + two.w * dot(other, two.xyz)));
   }
 
   // A body no hole's rays move: the cone of the camera's rays that meet it, each point of the lattice a ray, so a pixel has its
@@ -200,9 +210,15 @@ ${MOTION_LIGHT_GLSL}${ORDER_GLSL}
     float shown = other ? image * smoothstep(0.5 * RIM, RIM, thin * (larger - 1.0) + thin) : 1.0;
     float ball = radius * larger;
 
-    // The lattice: about the line through the hole's middle, or beside it the line that touches the ball
-    vec3 along = normalize(bent ? holeAt : centre);
-    vec3 beside = centre - along * dot(centre, along);
+    // The lattice: about the line through the hole's middle, or beside it the line that touches the ball. It is laid on the ball
+    // as who stands there measures it, about the line that the holes' shortening takes to the camera's own: laid about the
+    // camera's, its points on the line would be drawn off it, and its triangles across the shadow
+    vec4 heldOne = held(centre, one, eye);
+    vec4 heldTwo = held(centre, two, eye);
+    vec3 through = normalize(bent ? holeAt : centre);
+    vec3 along = normalize(unshrunk(through, heldOne, heldTwo));
+    vec3 beside = unshrunk(centre - through * dot(centre, through), heldOne, heldTwo);
+    beside -= along * dot(beside, along);
     float off = length(beside);
     vec3 first = off > 0.0001 * ball ? beside / off : normalize(cross(along, abs(along.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
     vec3 aside = cross(along, first);
@@ -226,7 +242,7 @@ ${MOTION_LIGHT_GLSL}${ORDER_GLSL}
     if (pierced) out1 = part > 0.0 && part < 1.0 ? max(out1, hair) : hair;
     out1 = max(out1, 0.0);
     vec3 offset = first * (rim.x * out1 - off) + aside * (rim.y * out1) + along * (circle * sin(angle));
-    vec3 place = centre + offset + held(offset, centre, one, eye) + held(offset, centre, two, eye);
+    vec3 place = centre + shrunk(offset, heldOne, heldTwo);
 
     vec2 at = eye.xy + eye.z * place.xy / place.z;
     vec3 straight = -place / max(length(place), 0.000001) * (place.z < 0.0 ? -1.0 : 1.0);
@@ -366,8 +382,8 @@ ${SHIFT_GLSL}${SYSTEM_FACE_GLSL}
   }
 `
 
-/** main of every face, to the pixels it is not in: the way its light goes ("way"), how far off its middle the pixel's ray passes it, over its radius ("aside", "rim"), the pixel's share it covers ("cover") and the light spread thin ("share") */
-export const BODY_EDGE_MAIN = `    vec3 way = normalize(v_way);
+/** main of every face, all of its pixels still drawn: the way its light goes ("way"), how far off its middle the pixel's ray passes it, over its radius ("aside", "rim"), the pixel's share it covers ("cover") and the light spread thin ("share") */
+export const BODY_RIM_MAIN = `    vec3 way = normalize(v_way);
     float toward = dot(v_local, way);
     // How far off the ball's middle this pixel's ray passes it, and how fast that changes across the picture
     vec3 aside = v_local - way * toward;
@@ -394,7 +410,31 @@ export const BODY_EDGE_MAIN = `    vec3 way = normalize(v_way);
     float edge = length(vec2(dFdx(rim), dFdy(rim)));
     float cover = clamp((1.0 - rim) / max(edge, 0.000001) + 0.5, 0.0, 1.0);
     if (u_bodyEye_rayImage < 1.0) cover *= mix(besideShadow(v_main) * besideShadow(v_second), 1.0, u_bodyEye_rayImage);
-    if (toward < 0.0 || cover <= 0.0) discard;
+`
+/** and the pixels it is not in left out: what needs the card's differences between pixels (dFdx) goes before it */
+export const BODY_CUT_MAIN = `    if (toward < 0.0 || cover <= 0.0) discard;
+`
+export const BODY_EDGE_MAIN = BODY_RIM_MAIN + BODY_CUT_MAIN
+
+/**
+ * main of a face told place by place, after BODY_RIM_MAIN: where the ray left its ground ("up" the cosine from the zenith there), the zenith ("normal")
+ * and that place in the body's own directions ("at"). faceTurn is the whole turn out to a far eye: what the ray has still to turn past the camera, r_s / b
+ * (1 - cos) at first order in the mass, cos of its lean there from the way out, is taken off
+ */
+export const BODY_PLACE_MAIN = `    float leaves = min(rim, 1.0) * u_bodyWell_reach;
+    float up = sqrt(max(1.0 - leaves * leaves, 0.0));
+    float turn = asin(leaves);
+    if (u_bodyWell_deep > 0.0) {
+      float passes = leaves * inversesqrt(1.0 - u_bodyWell_deep);
+      float leans = passes * u_bodyWell_surface / length(u_bodyAt_place);
+      turn = faceTurn(leaves, up, u_bodyWell_deep) - u_bodyWell_deep * leans * leans / (max(passes, 0.000001) * (1.0 + sqrt(max(1.0 - leans * leans, 0.0))));
+    }
+    vec3 normal = aside * (sin(turn) / max(rim, 0.000001)) + way * cos(turn);
+    // As it is turned in its own frame: the way its light leaves there is the one it goes past who moves with it
+    vec3 own = carriedWay(way, bodyGoes());
+    vec3 both = way + own;
+    normal += own * (2.0 * dot(way, normal)) - both * (dot(both, normal) / (1.0 + dot(way, own)));
+    vec3 at = vec3(dot(normal, u_bodyTurn[0]), dot(normal, u_bodyTurn[1]), dot(normal, u_bodyTurn[2]));
 `
 
 /** main of every face, from the light "sent" there to the layer */
@@ -409,15 +449,37 @@ export const BODY_SENT_MAIN = `    sent = min(sent * u_bodyFace_light, vec3(MOST
     gl_FragDepth = cover < HOLDS ? 1.0 : gl_FragCoord.z;
 `
 
-export const systemBodyFragmentShaderSource = BODY_FACE_GLSL + `
-  uniform vec3 u_bodyTurn[3];                   // where the body's own three directions point, the second its axis
+/** What a world is lit by: the stars and the bodies before them as it sees them, and the share of a star no body covers */
+export const WORLD_LIGHT_GLSL = `
   uniform vec4 u_bodyOthers[${SYSTEM_MOST}];    // the other bodies as a world sees them: the place from its middle, the radius
-  uniform vec2 u_bodyShine[${SYSTEM_MOST}];     // what each star throws on it at a distance of 1, over a black body's light (0: no star), and the heat it is seen there at
-  uniform vec4 u_bodySpots[${SYSTEM_SPOTS}];    // a star's spots: the way to each on the star, its radius
+  uniform vec2 u_bodyShine[${SYSTEM_MOST}];     // what each star throws on it at a distance of 1, over a black body's light (0: no star), and the heat it is seen there at; the world's own place holds a sun of no list
   uniform int u_bodyCount;
   uniform int u_bodyShades;                     // a bit for each body that may stand before a star
 
 ${SYSTEM_SKY_GLSL}
+  // The share of star j's disc no other body covers, seen from "ground" on the world: the star "away" off the way "to", "sine" its disc's
+  float starOpen (int j, vec3 ground, vec3 to, float away, float sine) {
+    float open = 1.0;
+    for (int k = 0; k < u_bodyCount && open > 0.0; k++) {
+      if (((u_bodyShades >> k) & 1) == 0 || k == j) continue;
+      vec3 past = u_bodyOthers[k].xyz - ground;
+      float near = length(past);
+      if (near >= away) continue;
+      float apart = 2.0 * asin(min(0.5 * length(past / near - to), 1.0));
+      open *= 1.0 - discsOver(asin(sine), asin(min(u_bodyOthers[k].w / near, 1.0)), apart);
+    }
+    return open;
+  }
+`
+
+/** Where the body's own three directions point: a plain face's second its axis, a planet's those of its map's world */
+export const BODY_TURN_GLSL = `
+  uniform vec3 u_bodyTurn[3];
+`
+
+export const systemBodyFragmentShaderSource = BODY_FACE_GLSL + BODY_TURN_GLSL + WORLD_LIGHT_GLSL + `
+  uniform vec4 u_bodySpots[${SYSTEM_SPOTS}];    // a star's spots: the way to each on the star, its radius
+
   // Three numbers from 0 to 1 for a cell of space, the same on every card (Jarzynski and Olano's pcg3d)
   vec3 cellOf (ivec3 cell) {
     uvec3 v = uvec3(cell + 65536) * 1664525u + 1013904223u;
@@ -595,32 +657,15 @@ ${SYSTEM_SKY_GLSL}
       float sine = min(u_bodyOthers[j].w / away, 0.999);
       float over = starOver(mix(dot(slope, to), 1.0, u_bodyWell_deep), sine);
       if (over <= 0.0) continue;
-      for (int k = 0; k < u_bodyCount && over > 0.0; k++) {
-        if (((u_bodyShades >> k) & 1) == 0 || k == j) continue;
-        vec3 past = u_bodyOthers[k].xyz - ground;
-        float near = length(past);
-        if (near >= away) continue;
-        float apart = 2.0 * asin(min(0.5 * length(past / near - to), 1.0));
-        over *= 1.0 - discsOver(asin(sine), asin(min(u_bodyOthers[k].w / near, 1.0)), apart);
-      }
+      over *= starOpen(j, ground, to, away, sine);
       if (over > 0.0) sum += shiftedHeat(u_bodyShine[j].y, doublings, u_bodyLook_beam) * (u_bodyShine[j].x * over / (away * away) * ${PER_WHITE});
     }
     return sum;
   }
 
   void main () {
-${BODY_EDGE_MAIN}
-    // Where on it the ray left its ground: how far from the zenith, and so how far round the ball (faceTurn)
-    float leaves = min(rim, 1.0) * u_bodyWell_reach;
-    float up = sqrt(max(1.0 - leaves * leaves, 0.0));
-    float turn = u_bodyWell_deep > 0.0 ? faceTurn(leaves, up, u_bodyWell_deep) : asin(leaves);
-    vec3 normal = aside * (sin(turn) / max(rim, 0.000001)) + way * cos(turn);
-    // As it is turned in its own frame: the way its light leaves there is the one it goes past who moves with it
-    vec3 own = carriedWay(way, bodyGoes());
-    vec3 both = way + own;
-    normal += own * (2.0 * dot(way, normal)) - both * (dot(both, normal) / (1.0 + dot(way, own)));
+${BODY_EDGE_MAIN}${BODY_PLACE_MAIN}
     float pixel = min(sqrt(most), 1.0 / LEAST) * u_bodyWell_reach * inversesqrt(1.0 - u_bodyWell_deep);
-    vec3 at = vec3(dot(normal, u_bodyTurn[0]), dot(normal, u_bodyTurn[1]), dot(normal, u_bodyTurn[2]));
     vec3 sent;
     if (u_bodyGround_heat > 0.0) {
       sent = starFace(at, up, pixel, v_seen.x);

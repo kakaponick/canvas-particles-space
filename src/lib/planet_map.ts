@@ -1,5 +1,5 @@
-// A planet in the black hole's stead (Planet above 0): where its map lives and how the page reads it. planet_turn.ts
-// turns it each frame; the composite pass draws the ball (planetBody, composite_planet.ts).
+// The map a planet of the star system's list wears (mapAt of planet_shaders.ts): where it lives and how the page reads it.
+// planet_turn.ts turns it each frame.
 // - the map: equirectangular, longitude -180..180 left to right, latitude 90..-90 top to bottom: NASA's Blue Marble
 //   with its clouds, in public/maps, at one address for the page, a film and the film server (which serves the built
 //   page)

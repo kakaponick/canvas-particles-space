@@ -1,5 +1,5 @@
-// What stands in the main hole's stead (src/lib/hole_stead.ts): a planet with a mass of its own, a neutron star with a
-// surface.
+// What stands in the main hole's stead (src/lib/hole_stead.ts): a body lighter than the hole, as the Earth is, a neutron
+// star or a planet of the list with a surface.
 // - Held: the numbers advance hands the lens, the sheet and the step, the lens against the ray followed directly
 //   (direct.mjs), the well against the slowing of time, the surface against its grazing ray.
 // - Lengths are in shadow radii unless a line says otherwise.
@@ -17,7 +17,7 @@ export default function bodies ({ law }, m) {
   const faceOf = frame => frame.system.images[0].neutron[0]
   const beamsOf = frame => frame.system.beams[0]
   const {
-    LEAST_MASS, LEAST_WELL, bodyMass, captureCircle, massCamera, massEinstein, massWell, planetRadius, steadDepth, steadRim,
+    LEAST_MASS, LEAST_WELL, captureCircle, massCamera, massEinstein, massWell, steadDepth, steadRim,
     stepMass
   } = m.hole_stead
   const { traceSweep, ringRatio, shadowAngle, cameraAt } = m.lens_trace
@@ -28,20 +28,14 @@ export default function bodies ({ law }, m) {
   // The angle from the direction of the body at which a camera at 1 / u sees a ray of the impact parameter b
   const aimed = (b, u) => Math.asin(b * u * Math.sqrt(1 - u))
 
-  law('Planet Mass 0 hands the lens no bend: no Einstein ring, no camera for the rays, and the whole mass hands it the hole\'s own', t => {
-    const planetAt = planetRadius(1, 1.5)
-    t.is('a planet\'s surface at Planet Surface 1.5, shadow radii', planetAt, 1.5)
-    t.is('the share of the mass at Planet Mass 0', bodyMass(planetAt, 0), 0)
-    t.is('the Einstein radius handed the composite, which is its gate (u_einstein)', massEinstein(1.7, bodyMass(planetAt, 0), 0.1), 0)
-    t.is('1 / the camera\'s distance handed the Ray Traced lens', massCamera(0.1, bodyMass(planetAt, 0)), 0)
-    t.is('the Einstein radius at Planet Mass 1, where a hole has 1.7', massEinstein(1.7, bodyMass(planetAt, 1), 0.1), 1.7)
-    t.is('1 / the camera\'s distance at Planet Mass 1, where a hole has 0.1', massCamera(0.1, bodyMass(planetAt, 1)), 0.1)
-    // With no planet Planet Mass does nothing: a hole and a neutron star have the whole mass
-    t.is('the share with no planet, at Planet Mass 0', bodyMass(planetRadius(0, 1.5), 0), 1)
-    t.is('the share a planet has at Planet Mass 0.3', bodyMass(planetAt, 0.3), 0.3)
+  law('A body of no mass hands the lens no bend: no Einstein ring, no camera for the rays, and the whole mass hands it the hole\'s own', t => {
+    t.is('the Einstein radius handed the composite, which is its gate (u_einstein)', massEinstein(1.7, 0, 0.1), 0)
+    t.is('1 / the camera\'s distance handed the Ray Traced lens', massCamera(0.1, 0), 0)
+    t.is('the Einstein radius at the whole mass, where a hole has 1.7', massEinstein(1.7, 1, 0.1), 1.7)
+    t.is('1 / the camera\'s distance at the whole mass, where a hole has 0.1', massCamera(0.1, 1), 0.1)
   })
 
-  law('Light passing a planet of a quarter of the mass is bent as round a hole that light, a quarter as far where the field is weak', t => {
+  law('Light passing a body of a quarter of the mass is bent as round a hole that light, a quarter as far where the field is weak', t => {
     // The same camera and ray, counted in the lighter body's Schwarzschild radius
     const camera = 1 / 1000
     const share = 0.25
@@ -54,7 +48,7 @@ export default function bodies ({ law }, m) {
     t.within('the bend of a tenth of the mass 20 r_s out, in the bend of the hole', bend(aimed(20, camera), massCamera(camera, 0.1)) / bend(aimed(20, camera), camera), 0.1, 0.07)
   })
 
-  law('The Einstein radius of a lighter planet is where its own rays close: the ray aimed there comes out straight behind it', t => {
+  law('The Einstein radius of a lighter body is where its own rays close: the ray aimed there comes out straight behind it', t => {
     // The picture is in tan(angle) at the hole's scale: a hole's shadow seen from there stands 1 shadow radius from the
     // middle
     const angleAt = (radius, camera) => Math.atan(radius * Math.tan(shadowAngle(camera)))
@@ -81,19 +75,16 @@ export default function bodies ({ law }, m) {
     t.within('its rim, shadow radii', rim, Math.SQRT2, 1e-12)
     // The surface of no return at Event Horizon 1 round a hole that does not spin, or a surface farther out
     t.within('the sphere the field is taken at, r_s', noReturn(1, 0, 1 / depth), 3, 1e-12)
-    t.within('the circle on the picture the title\'s dust is taken at, shadow radii', captureCircle(1, 0, rim), Math.SQRT2, 1e-12)
+    t.within('the circle on the picture the title\'s dust is taken at, shadow radii', captureCircle(1, rim), Math.SQRT2, 1e-12)
     // No surface lies inside the photon sphere, whose rim is the shadow's
     t.within('the depth of a body of no size', steadDepth(0), 2 / 3, 1e-12)
     t.within('its rim, shadow radii', steadRim(steadDepth(0)), 1, 1e-12)
     t.within('a body in the stead of a hole of half the mass lies half as deep', steadDepth(3 / SHADOW_RADII, 0.5), 1 / 6, 1e-12)
     t.is('the rim of none', steadRim(0), 0)
-    t.within('the sphere with no star and no planet, r_s', noReturn(1, 0, 0), leastCapture(0), 1e-12)
-    // A planet's surface is its own radius, in space and on the picture
-    t.within('the sphere a planet of Planet Surface 1.5 takes at, shadow radii', noReturn(1, 0, planetRadius(1, 1.5) * SHADOW_RADII) / SHADOW_RADII, 1.5, 1e-12)
-    t.is('the circle the title\'s dust is taken at', captureCircle(1, planetRadius(1, 1.5), 0), 1.5)
+    t.within('the sphere with no body there, r_s', noReturn(1, 0, 0), leastCapture(0), 1e-12)
   })
 
-  law('The sheet under a planet is the well of its mass: as deep as that mass slows time there, and flat at none', t => {
+  law('The sheet under a light body is the well of its mass: as deep as that mass slows time there, and flat at none', t => {
     // The sheet tells a place by where it is seen: a ray seen b from a body grazes R with R / sqrt(1 - r_s / R) = b
     // (found by halving), where time runs slow by 1 - sqrt(1 - r_s / R), which the sheet counts in a hole's at its
     // shadow's edge, the photon sphere, 1.5 r_s. In the body's own r_s, the share of the hole's
@@ -111,66 +102,44 @@ export default function bodies ({ law }, m) {
     for (const [share, seen] of [[1, 3], [0.5, 3], [0.5, 1.5], [0.1, 2], [0.01, 5]]) {
       // The sheet is laid with a throat Well Width times the share wide, in the hole's shadow radii
       const throat = massWell(1, share)
-      t.within(`the well's depth seen ${seen} radii from a planet of ${share} of the mass, in a hole's at its edge`, sheetDent(seen, throat, 0), slowed(seen, share), 1e-6)
+      t.within(`the well's depth seen ${seen} radii from a body of ${share} of the mass, in a hole's at its edge`, sheetDent(seen, throat, 0), slowed(seen, share), 1e-6)
     }
     // Far out the well is the mass's share of the hole's
     t.within('the well of a quarter of the mass 20 radii out, in the well of the hole there', sheetDent(20, massWell(1, 0.25), 0) / sheetDent(20, 1, 0), 0.25, 0.02)
     t.is('the Well Width the sheet of a hole is laid with, at the knob\'s 1', massWell(1, 1), 1)
-    t.is('the Well Width under a planet of no mass, its floor', massWell(1, 0), LEAST_WELL)
-    // Under a planet of no mass, Planet Surface 1.5: its surface told in the throat's radii, as advance tells it
+    t.is('the Well Width under a body of no mass, its floor', massWell(1, 0), LEAST_WELL)
+    // Under a body of no mass, its surface 1.5 out: its surface told in the throat's radii, as advance tells it
     const flat = massWell(1, 0)
     t.below('the depth of the sheet at its surface, in a hole\'s at its edge', sheetDent(1.5, flat, 1.5 / flat), 1e-4)
     t.below('the depth of the sheet at its middle', sheetDent(0, flat, 1.5 / flat), 1e-4)
   })
 
-  law('The step is handed a planet\'s share of the mass, held above nothing', t => {
-    t.is('the share handed at Planet Mass 0.3', stepMass(0.3), 0.3)
-    t.is('the share handed at Planet Mass 1', stepMass(1), 1)
-    t.is('the share handed at Planet Mass 0, the floor against a division', stepMass(0), LEAST_MASS)
+  law('The step is handed a light body\'s share of the mass, held above nothing', t => {
+    t.is('the share handed of 0.3', stepMass(0.3), 0.3)
+    t.is('the share handed of the whole', stepMass(1), 1)
+    t.is('the share handed of none, the floor against a division', stepMass(0), LEAST_MASS)
     t.below('that floor, as a share of the pull of the hole', stepMass(0), 1e-5)
   })
 
   // Camera straight on, Lensed Grid behind, sheet laid, so that advance works out every number a body's mass goes into
   // (run on stand_in.mjs)
   const STRAIGHT = { ...AT_REST, gridSky: 0.6, gridSkyPull: 1, gridSheet: 1 }
-  const PLANET = { ...STRAIGHT, planet: 1, planetSurface: 1.5 }
 
-  law('At Planet Mass 0 advance hands the composite no lens and the Lensed Grid no pull: the grid stands straight behind the planet', t => {
-    const none = frameOf(m, { ...PLANET, planetMass: 0 })
-    t.is('the Einstein radius the composite is handed, which gates its lens (u_einstein)', none.composite.einstein, 0)
-    t.is('the lens\'s camera (u_trace_camera), 0 for none', none.composite.traceU, 0)
-    t.is('the Lensed Grid\'s own pull at Grid Pull 1', none.composite.gridPull, 0)
-    t.is('Ray Image\'s share in the step', none.step.rayImage, 0)
-    t.is('the planet is drawn', none.composite.planet, 1)
-    t.is('the share of the mass the step is handed, its floor', none.step.holeMass, LEAST_MASS)
-    t.is('the Well Width the sheet is laid with, its floor', none.grid.wellWidth, LEAST_WELL)
-    // A planet as heavy as the hole, and the hole itself: one lens
-    const whole = frameOf(m, { ...PLANET, planetMass: 1 })
+  law('A planet of the list in the hole\'s stead has the hole\'s mass and a surface of its own: the lens, the grid\'s pull and the step\'s mass are the hole\'s, matter is taken at its Radius, and the sheet\'s lines are kept off its rim', t => {
+    const planet = frameOf(m, { ...STRAIGHT, starSystem: m.star_system.starSystemText([{ name: 'Earth', face: 'planet', stead: 'main', radius: 1.5 }]) })
     const hole = frameOf(m, STRAIGHT)
-    t.above('the Einstein radius at Planet Mass 1, pixels', whole.composite.einstein, 1)
-    t.is('the Einstein radius at Planet Mass 1 is the one a hole has', whole.composite.einstein, hole.composite.einstein)
-    t.is('the lens\'s camera at Planet Mass 1 is the one a hole has', whole.composite.traceU, hole.composite.traceU)
-    t.is('the Lensed Grid\'s pull at Planet Mass 1', whole.composite.gridPull, 1)
-    t.is('the share of the mass the step is handed at Planet Mass 1', whole.step.holeMass, 1)
-    t.is('the share of the mass the step is handed with no planet', hole.step.holeMass, 1)
-    t.is('the Well Width under a hole', hole.grid.wellWidth, 1)
-  })
-
-  law('At Planet Mass 0.25 advance hands the Ray Traced lens the rays of a quarter of the mass, and the ray aimed at the ring it hands comes out straight behind the planet', t => {
-    const hole = frameOf(m, STRAIGHT).composite
-    for (const share of [0.5, 0.25, 0.04]) {
-      const seen = frameOf(m, { ...PLANET, planetMass: share }).composite
-      t.within(`the lens's camera at Planet Mass ${share}, in the one a hole has`, seen.traceU / hole.traceU, share, 1e-12)
-      t.is(`the picture's scale at Planet Mass ${share} is the one a hole has`, seen.traceScale, hole.traceScale)
-      // traceScale is the focal length (u_trace.y)
-      const theta = Math.atan(seen.einstein / seen.traceScale)
-      t.near(`radians swept by the ray aimed at the ring handed at Planet Mass ${share}`, traceSweep(theta, seen.traceU), Math.PI, 1e-6)
-      t.below('that ring, in the ring a hole has', seen.einstein / hole.einstein, 1)
-    }
-    // A second hole keeps its own lens beside a planet of any mass
-    const beside = share => frameOf(m, { ...PLANET, planetMass: share, companionSize: 0.5, companionDistance: 8 }).composite.companionEinstein
-    t.above('a second hole\'s ring beside a planet as heavy as the hole, pixels', beside(1), 1)
-    t.is('a second hole\'s ring beside a planet of no mass is the same', beside(0), beside(1))
+    for (const key of ['einstein', 'traceU', 'traceScale', 'gridPull']) t.is(`${key}, as with a hole`, planet.composite[key], hole.composite[key])
+    t.is('the share of the mass the step is handed', planet.step.holeMass, 1)
+    t.within('the sphere the step takes matter at, in the shadow\'s radii', planet.step.captureRadius / planet.step.holeRadius, 1.5, 1e-12)
+    const rim = steadRim(steadDepth(1.5))
+    t.within('the rim the sheet\'s lines clear round, in the shadow\'s radii', planet.composite.worldRim, rim, 1e-12)
+    t.within('and that they are cut at, in its throat\'s', planet.grid.body, rim, 1e-12)
+    t.is('with a hole they clear round its shadow, and none is cut', `${hole.composite.worldRim} ${hole.grid.body}`, '1 0')
+    // As the frame draws it: its rim where the hole's own rays graze it
+    const image = planet.system.images[0]
+    const [x, y, z, radius] = image.place[0]
+    const away = Math.hypot(x, y, z)
+    t.within('the size it is seen at against that rim', radius / Math.sqrt(away * away - radius * radius) * planet.step.focal, rim * hole.composite.horizon, 0.02)
   })
 
   law('A neutron star hands the step its surface to take matter at, and its face the depth it is bent by and the camera it is seen from', t => {

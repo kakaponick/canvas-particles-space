@@ -235,8 +235,8 @@ let kK = 0
 let kSign = 1
 const kHeld = new Float64Array(4)
 // Carter's R at g less that at the birth, its turning point (R 0 there). R = (E^2 - 1) g^4 + g^3 + kB g^2 + K g +
-// const, so the difference factors by g - g0 and keeps its digits: carter(g) - carter(g0) loses them all 10^7 r_s from
-// a planet's middle (two numbers of 10^28 apart by 10^12, as E^2 - 1 and the turn balance the pull there to a part in
+// const, so the difference factors by g - g0 and keeps its digits: carter(g) - carter(g0) loses them all 10^7 r_s
+// out (two numbers of 10^28 apart by 10^12, as E^2 - 1 and the turn balance the pull there to a part in
 // 10^16), and a circle reads as one that never stays or ends
 let kBorn = 0
 let kW = 0

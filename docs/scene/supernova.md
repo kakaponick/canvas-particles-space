@@ -103,9 +103,7 @@ middle, which the composite reads through a share of the holes' lens, and what l
   side round it as a ring.
 - **The flash's colour is held at 12 000 K** (`FLASH_KELVIN`), the breakout and the first days alike: hotter light
   over the orange star reads lilac.
-- **What a frame leaves out beside it** (the supernova or Dust Volume drawn, or any other body of those layers): a traced disc and a
-  planet are not drawn, and a pair that moves or spins has its echo on straight light, since no variant of the composite holds them
-  together.
+- **A frame leaves nothing out beside it** ([bodies.md](bodies.md)).
   In a fall into the hole neither the supernova nor its dust is drawn.
 
 Changes with it: the composite's variants 32 and 36 (`SUPERNOVA_VARIANT`: alone, with the echo).

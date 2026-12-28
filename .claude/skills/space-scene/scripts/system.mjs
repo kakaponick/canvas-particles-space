@@ -76,8 +76,8 @@ function filmsOf (m) {
 async function fly (m, plan) {
   const { width, height, duration } = plan
   const settings = plan.settings
-  // Something with a mass stands at the centre: a hole, or a planet in its stead that weighs. Else the first body does
-  const holds = () => settings.blackHoleSize > 0 && m.hole_stead.bodyMass(settings.planet, settings.planetMass) > 0
+  // A hole stands at the centre, or what is in its stead. Else the first body does
+  const holds = () => settings.blackHoleSize > 0
   const frames = Math.round(duration * FPS)
   const short = Math.min(width, height)
   m.film.applyTracks(plan, 0)

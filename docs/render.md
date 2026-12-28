@@ -54,7 +54,7 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   renderer, `field_step.ts` and `composite_shader.ts`) hold neither a law nor a show of their own: a stage of `advance` hands its numbers to the
   law's module (`stepFrameClock` of `units.ts`, `layLensTrace` of `lens_trace.ts`, `stepTheStars` of `orbiters.ts`)
   and the show's (`layTitle`, `layShape`, `layFilm`, `layWhiteHole`) and works none of them out itself, and the composite's show declares
-  the uniforms only it reads in its own modules (`SHOW_UNIFORMS`, `SKY_UNIFORMS`, `PLANET_UNIFORMS`, `FILM_UNIFORMS`); a law's GLSL reads none of them, and a show's number a law's light gives way by is handed to the law as a uniform of its own (White Hole to the Horizon Grid, `u_horizonGrowth_given`).
+  the uniforms only it reads in its own modules (`SHOW_UNIFORMS`, `SKY_UNIFORMS`, `FILM_UNIFORMS`); a law's GLSL reads none of them, and a show's number a law's light gives way by is handed to the law as a uniform of its own (White Hole to the Horizon Grid, `u_horizonGrowth_given`).
 - **The scene's state is in one place.** What a step leaves for a later one on the main thread is a field of
   `own` or an object of `carried` in `createScene` (`scene.ts`), which a film's copy takes whole
   (`state_copy.ts`, save); the `Scene`'s time and readouts are `own`'s. A memo whose output the copy takes keeps

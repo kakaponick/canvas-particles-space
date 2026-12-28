@@ -1,7 +1,6 @@
 // The composite pass's bodies: what stands at the holes and is drawn over the bent sky. The shadows, the
 // Horizon Grid (a white hole's light over it is the show's, whiteHoleLight of composite_show.ts), the photon
-// rings and the traced disc (a planet in the main hole's stead is the show's,
-// composite_planet.ts). composite_shader.ts joins
+// rings and the traced disc. composite_shader.ts joins
 // these into the pass's fragment shader; the laws are in
 // docs/scene.md ("The lens", "The traced disc", "A second black hole")
 
@@ -64,10 +63,8 @@ export const BODIES_ROWS = {
   // each holds at the line
   ringGlowShape: ['reach.x', 'reach.y', 'share.x', 'share.y'],
   // Growing space's stretch of what is drawn at the holes (E9; all 0 with no growth): the doublings of the straight
-  // line from the main hole to the camera and of the line from the second (grownPerPixel of shift_light.ts times
-  // each), and the radius of a planet in the main hole's stead over the camera's distance from
-  // its middle, by which a place of its face stands nearer the camera than the middle or farther
-  holeStretch: ['main', 'companion', 'planet'],
+  // line from the main hole to the camera and of the line from the second (grownPerPixel of shift_light.ts times each)
+  holeStretch: ['main', 'companion'],
   // A second black hole: its shadow's radius (0 = none) and its Einstein ring's, on the plane square to its
   // direction (u_companionAhead), where a static camera where the scene's stands sees them
   companion: ['radius', 'einstein'],

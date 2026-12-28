@@ -26,12 +26,12 @@ Checked: `scripts/laws/system.mjs`, "A star system is written one way"; the audi
 - **What a horizon shows, a surface does not**: no photon ring is laid or fed round a hole whose stead holds a body (`layRing`), and of the traced disc in the main stead's plane a pixel shows what its ray crosses before it meets the surface (`u_discSurface`).
 - A stead counts while its hole has a size (`steadOf`); with none the body goes on its orbit. One body to a stead: the reader refuses a second.
 
-**Face** (`face`) says what draws it: a star or a world by its Temperature, a neutron star ([neutron_star.md](neutron_star.md)), or a neighbour star that feeds what it goes round ([neighbour_star.md](neighbour_star.md)), whose lobe holds its Radius in. A face's look is settings of the scene, one look for every body that wears it, and gates on the list: `'starSystem=neutron'` is open while a body has that face (`readGate`).
+**Face** (`face`) says what draws it: a star or a world by its Temperature, a neutron star ([neutron_star.md](neutron_star.md)), a planet that wears a map ([planet.md](planet.md)), or a neighbour star that feeds what it goes round ([neighbour_star.md](neighbour_star.md)), whose lobe holds its Radius in. A face's look is settings of the scene, one look for every body that wears it, and gates on the list: `'starSystem=neutron'` is open while a body has that face (`readGate`).
 
 Changes with it, for a new face:
 
 1. an option of `face` and a `FACE_` number of `system_light.ts`, its numbers laid a body and an image at a time in `layStarSystem`;
-2. a fragment shader joined from the list's own parts (`BODY_FACE_GLSL`, `BODY_EDGE_MAIN`, `BODY_SENT_MAIN` of `system_shaders.ts`, as `neutron_shaders.ts`) and its program in `system_pass.ts`, which draws it in the list's order into the shared layers;
+2. a fragment shader joined from the list's own parts (`BODY_FACE_GLSL`, `BODY_EDGE_MAIN`, `BODY_SENT_MAIN` of `system_shaders.ts`, as `neutron_shaders.ts`; a face told place by place and lit by the list's stars, `BODY_PLACE_MAIN` and `WORLD_LIGHT_GLSL` too, as `planet_shaders.ts`) and its program in `system_pass.ts`, which draws it in the list's order into the shared layers;
 3. a part of `PROGRAM_PARTS` and a digit of the list's answer in `scene_programs.ts`, so a film waits for that program alone;
 4. the category's switch (`turn: { face }` of `settings_categories.ts`), which adds such a body and takes them all away, and `FACED` of `scripts/gates.mjs`.
 

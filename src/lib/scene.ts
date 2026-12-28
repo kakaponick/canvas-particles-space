@@ -63,6 +63,7 @@ import { PAIR_CLOCK } from './pair_clock'
 import { BENT, createBeside, layPairBends, pairStood, secondCarriedTo } from './pair_sight'
 import { clearStarSystem, createStarDraw, createStarSystem, createSystemHoles, moveStarSystem, type StarSystem, type SystemHoles } from './system_motion'
 import { createSystemFrame, layStarSystem, measureBeams, type NeutronSky, type SystemFrame } from './system_light'
+import type { PlanetSky } from './planet_turn'
 import { FAR_CAMERA, createRingRatio, einsteinRadius, layLensFronts, layLensSeen, layHorizonGrids, layLensTrace, layStretch } from './lens_trace'
 import { DEGREE, LAST_ORBIT, LIGHT_KM_S, SHADOW_RADII, createWorld, stepFrameClock, type FrameClock, layHorizon } from './units'
 import { layDustEcho } from './blast_echo'
@@ -80,7 +81,6 @@ import { createSceneColor, readSceneColor } from './scene_color'
 import { WEB_STARS } from './cosmic_clock'
 import { createGrade } from './grade'
 import { createPhoto, layFilm, layPhoto } from './film_look'
-import { layPlanet } from './planet_turn'
 import type { ShapeTable } from './shape_spec'
 import { createShapeStep, layShape } from './step_shape'
 import { settingsPrograms } from './scene_programs'
@@ -676,7 +676,6 @@ function createSceneParts (seed: number, input: SceneInput) {
       discGrowth: 0,
       stretchMain: 0,
       stretchCompanion: 0,
-      stretchPlanet: 0,
       spin: 0,
       spinTilt: 0,
       spinAxis: 0,
@@ -706,12 +705,7 @@ function createSceneParts (seed: number, input: SceneInput) {
       ringBase: 1,
       ringFeed: 0,
       ringReach: RING_REACH,
-      planet: 0,
-      planetSurface: 1,
-      planetTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
-      planetSun: new Float64Array([0, 0, 1]),
-      planetFacing: 0.5,
-      planetHazeColor: createSceneColor(),
+      worldRim: 1,
       ringColor: createSceneColor(),
       ringApproaching: createSceneColor(),
       ringReceding: createSceneColor(),
@@ -930,6 +924,7 @@ function createSceneParts (seed: number, input: SceneInput) {
       mergerMost: 0
     },
     neutronSky: { turned: 0, magnetosphere: null, axisRight: 0, axisUp: 1, axisToward: 0, spin: 0, companionSpin: 0 },
+    planetSky: { turned: 0, swingX: 0, swingY: 0 },
     flown: {
       flightU: 0,
       speed: 0,
@@ -940,6 +935,7 @@ function createSceneParts (seed: number, input: SceneInput) {
       planetAt: 0,
       starSeen: 0,
       starAt: 0,
+      worldAt: 0,
       secondAt: 0,
       massShare: 0,
       stepShare: 0,
@@ -1113,6 +1109,7 @@ interface Flown {
   planetAt: number
   starSeen: number
   starAt: number
+  worldAt: number
   secondAt: number
   massShare: number
   stepShare: number
@@ -1227,6 +1224,7 @@ interface StageRecords {
   sheetLight: SheetLight
   // What the list's neutron stars are laid by (layStarSystem)
   neutronSky: NeutronSky
+  planetSky: PlanetSky
 }
 
 function readBackground (p: SceneParts, state: SimulationSettings) {
@@ -2022,7 +2020,7 @@ function seeHoles (
   )
   // Where the lens's camera stands from each hole, and the shadow and the Einstein ring it sees from there
   layLensSeen(record, settings, own, composite, record, einsteinRatioAt, companionRatioAt, horizon, companionRadius, lighter, lensGrowth, skyOnly)
-  // A planet lighter than the hole bends light as its own mass does: the camera stands as many times farther
+  // The Earth, lighter than the hole of its size, bends light as its own mass does: the camera stands as many times farther
   // from it in its own Schwarzschild radii, and its Einstein ring is the one those rays draw, narrower by
   // the root of the share from far away, as a point mass's is. With no mass there is no lens
   record.lensU = massCamera(record.seenU, massShare)
@@ -2245,7 +2243,7 @@ function layLens (
 ): void {
   const { own, ringEnergy, pair, shadowShape, settings, world, discAxis, frame } = p
   const { animationTime, dt, pixelRatio, state, reducedMotion } = clocks
-  const { horizon, planetAt, starAt, secondAt, massShare, companionRadius, placeRadius } = flown
+  const { horizon, starAt, secondAt, massShare, companionRadius, placeRadius } = flown
   const { spin } = camera
   const { lighter, lensHorizon } = pulls
   const { ringFed } = swirls
@@ -2260,7 +2258,7 @@ function layLens (
   composite.discSurface = starAt * SHADOW_RADII
   // (the shadow, the rings and the grids by the spins as the line to each hole sees them)
   const { axes } = p.made
-  layStretch(composite, state, settings, sights, shadowShape, horizon, planetAt, spin, axes.spinTilt, axes.spinAxis)
+  layStretch(composite, state, settings, sights, shadowShape, horizon, spin, axes.spinTilt, axes.spinAxis)
   // A white hole's surface in the shadow, the show's (composite_show.ts)
   layWhiteHole(composite, state, horizon)
   layHorizonGrids(composite, own, state, settings, camera, axes, sights, world, dt, reducedMotion, horizon, companionRadius, lensShare, pair.omega)
@@ -2323,7 +2321,7 @@ function layMotion (
 }
 const placed = new Float64Array(3)
 
-// The composite's numbers: a neutron star's or a planet's face in the hole's stead, the blast's light
+// The bodies' numbers, and the blast's light
 function layFaces (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, flown: Made<Flown, 'moved'>, camera: Made<Camera, 'camera'>,
   sights: Made<Sights, 'sights'>
@@ -2331,14 +2329,14 @@ function layFaces (
   const { own, hole, starTurn, blast, settings, world, pose } = p
   const { magnetosphere } = p.handed
   const { shortSide, explosionReach, dt, from, state, reducedMotion } = clocks
-  const { planetAt } = flown
+  const { worldAt } = flown
   const { spin, axisRight, axisUp, axisToward } = camera
   const { composite, centreX, centreY, centreScale } = sights
   // How a neutron star in the hole's stead is turned (star_surface.ts), which its field's lines are drawn by
   turnNeutron(own, state, dt)
   starFrame(axisRight, axisUp, axisToward, pose[0], -pose[3], -pose[6], own.neutronTurned + state.neutronPhase * DEGREE, state.neutronTilt * DEGREE, starTurn)
-  // The planet in the hole's stead, by its own module (planet_turn.ts)
-  layPlanet(composite, own, state, composite.holeTurn, planetAt, dt, from.tilt.x, from.tilt.y, reducedMotion)
+  own.planetTurned = (own.planetTurned + dt * state.planetSpin) % 360
+  composite.worldRim = worldAt > 0 ? worldAt : 1
   readSceneColor(composite.ringReceding, state.ringColorReceding)
   // The blast as the camera sees it: at the black hole, its fronts as much larger as it stands nearer (blast.ts)
   const frontScale = centreScale
@@ -2369,7 +2367,11 @@ function layFaces (
   sky.axisToward = axisToward
   sky.spin = spin
   sky.companionSpin = camera.companionSpin
-  layStarSystem(p.frame.system, p.system, p.systemHoles, state, settings, hole, flown, pose, composite.discShare > 0 ? composite.discTurn : null, sights, sky, composite.cameraMotion)
+  const planets = p.made.planetSky
+  planets.turned = own.planetTurned
+  planets.swingX = reducedMotion ? 0 : from.tilt.x * state.planetParallax
+  planets.swingY = reducedMotion ? 0 : from.tilt.y * state.planetParallax
+  layStarSystem(p.frame.system, p.system, p.systemHoles, state, settings, hole, flown, pose, composite.discShare > 0 ? composite.discTurn : null, sights, sky, planets, composite.cameraMotion)
   // and those of them that feed what they go round, with their gas (donor.ts)
   layDonors(p.frame.system.donors, own, state, p.frame.system, p.system, p.systemHoles, readStarSystem(state.starSystem), dt)
   const record = p.made.faces
@@ -2444,13 +2446,13 @@ function laySheetLight (
 ): Made<SheetLight, 'sheetLight'> {
   const { own, photonTrace, fieldTrace, frame } = p
   const { shortSide, state } = clocks
-  const { planetAt, massShare } = flown
+  const { planetAt, worldAt, massShare } = flown
   const { composite } = sights
   const { grid, wellWidth, wellStar } = laidSheet
   // The lensed grid (space_grid.ts)
   layGridSky(composite, state, massShare, shortSide)
   // The flash on the sheet, the sheet's drawing, the medium, Light Front's field and the photons (photons.ts)
-  laySheetFlash(grid, own, state, planetAt, wellWidth, wellStar, fieldTrace, photonTrace, frame.photons)
+  laySheetFlash(grid, own, state, Math.max(planetAt, worldAt), wellWidth, wellStar, fieldTrace, photonTrace, frame.photons)
   // The sheet's waves, which the grid program draws and the particles and photons on the sheet ride, from the sky's
   // Sheet Beams (beams.ts): two beams along the dented surface, one near the well and one far, at one pace
   layBeams(frame.beams, grid, state)

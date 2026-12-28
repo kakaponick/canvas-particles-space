@@ -7,7 +7,7 @@
 // - The camera is the scene's (cameraAt), the hole as far from it as the frame draws it, the picture its perspective: a
 //   direction theta from the hole lies F tan(theta) from it on the plane square to the hole's direction, F the focal
 //   length (gnomonic; the screen's own plane for a hole in mid-frame).
-import { CRITICAL_IMPACT, PHOTON_SPHERE, SHADOW_RADII, grownHorizon, holeTime, horizonTurnRate, turnaroundLift, type World } from './units'
+import { CRITICAL_IMPACT, PHOTON_SPHERE, grownHorizon, holeTime, horizonTurnRate, turnaroundLift, type World } from './units'
 import { carlsonRF } from './quadrature'
 import { FULL_TURN, NEAR_DEPTH } from './camera_pose'
 import type { StepSettings } from './particle_simulation'
@@ -790,7 +790,6 @@ export interface StretchLaid {
   discGrowth: number
   stretchMain: number
   stretchCompanion: number
-  stretchPlanet: number
   spin: number
   spinTilt: number
   spinAxis: number
@@ -805,7 +804,6 @@ export interface StretchSeen {
   holeSeen: boolean
   slantX: number
   slantY: number
-  seenU: number
   companionHere: boolean
   companionSlant: number
 }
@@ -815,22 +813,19 @@ export interface StretchSeen {
 export function layStretch (
   composite: StretchLaid, state: SimulationSettings,
   settings: { expansion: number, expansionRedshift: number, light: number, focal: number }, sights: StretchSeen,
-  shadowShape: ShadowShape, horizon: number, planetAt: number, spin: number, spinTilt: number, spinAxis: number
+  shadowShape: ShadowShape, horizon: number, spin: number, spinTilt: number, spinAxis: number
 ): void {
-  const { holeScale, companionScale, holeSeen, slantX, slantY, seenU, companionHere, companionSlant } = sights
+  const { holeScale, companionScale, holeSeen, slantX, slantY, companionHere, companionSlant } = sights
   // Growing space stretches the holes' light as the stars': grownPerPixel's doublings a CSS pixel of the way, here per
   // r_s of the lens's hole, by the camera's distance in CSS pixels (on the hole's slant, focal lengths over its scale,
   // the field's measure) over that distance in r_s
   const grown = grownPerPixel(settings.expansion, settings.expansionRedshift, settings.light)
   const holeLine = holeScale > 0 ? settings.focal * Math.sqrt(1 + slantX * slantX + slantY * slantY) / holeScale : 0
   composite.discGrowth = composite.discShare > 0 && composite.traceU > 0 ? grown * composite.traceU * holeLine : 0
-  // Rings, Horizon Grids, a white hole and a planet, which the composite draws at the holes:
-  // the straight line from each hole to the camera (the second's on its own slant) times grownPerPixel's doublings a
-  // CSS pixel. For the face of a planet in the main hole's stead, its radius over that line, both in r_s, by
-  // which each place of the face stands nearer or farther than its middle. The line there is 1 / seenU
+  // Rings, Horizon Grids and a white hole, which the composite draws at the holes: the straight line from each hole to
+  // the camera (the second's on its own slant) times grownPerPixel's doublings a CSS pixel
   composite.stretchMain = grown !== 0 && holeSeen ? grown * holeLine : 0
   composite.stretchCompanion = grown !== 0 && companionHere ? grown * settings.focal * companionSlant / companionScale : 0
-  composite.stretchPlanet = composite.stretchMain !== 0 ? planetAt * SHADOW_RADII * seenU : 0
   // Spin bends the outline of the shadow and the photon ring, and the light itself round the hole
   composite.kerrRays = Number(drawsKerrRays(state))
   composite.spin = spin

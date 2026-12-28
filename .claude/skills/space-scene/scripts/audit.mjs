@@ -1232,7 +1232,7 @@ let recipesPlanned = 0
   inert('a film that rings a quiet hole\'s horizon', { duration: 4, settings: { ringdownAmplitude: 0.05 } }, 'ringdownAmplitude', 'needs ringing or companionSize')
   inert('a film that widens a ring with no hole to have it', { duration: 4, settings: { blackHoleSize: 0, ringWidth: 9 } }, 'ringWidth', 'needs blackHoleSize')
   inert('a film whose rays place the matter behind the hole themselves', { duration: 4, settings: { threeDFrontDepth: 9 } }, 'threeDFrontDepth',
-    'needs threeDImage below 1 or lensingFormed below 1 or planet or shape or gridLattice or expansion')
+    'needs threeDImage below 1 or lensingFormed below 1 or shape or gridLattice or expansion')
   untold('a film that lowers Ray Image and sets how deep the lens takes over', { duration: 4, settings: { threeDFrontDepth: 9, threeDImage: 0.5 } })
   untold('the same with the lens off, whatever Ray Image says', { duration: 4, settings: { threeDFrontDepth: 9, lensingEnabled: false } })
   untold('a shape and its letters, which wait for each other', { duration: 4, settings: { shape: 1, shapeA: 'O' } })

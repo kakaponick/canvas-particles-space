@@ -11,9 +11,8 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 
 | Piece | After | What it gives |
 |---|---|---|
-| 2.3 A planet is a row of the list | | A mapped planet beside its star and lit by it |
 | 2.5 The near Sun is a row of the list | | Its face and its corona on any star of the list |
-| 2.6 The real Earth is a row of the list | 2.3, 2.5 | The Moon and the Sun past the Earth's edge in one frame |
+| 2.6 The real Earth is a row of the list | 2.5 | The Moon and the Sun past the Earth's edge in one frame |
 | 3.1 The step keeps the matter, a second program draws it | | Matter that knows no camera |
 | 3.2 A render stops and goes on | 3.1 | A render that breaks off loses nothing |
 | 3.3 One shot over several pods | 3.2 | A film without cuts shares its frames among pods |
@@ -44,32 +43,16 @@ A piece is one task for one agent in a worktree of its own.
 
 ## 2. Every body is a row of the list
 
-A planet, the near Sun and the Earth from a spacecraft each hold their place and mass in
-settings of their own and are drawn on a path of their own. The last two, a neighbour, a blast, a galaxy and a cluster share layers
-and stand in one frame (`docs/scene/bodies.md`), but a blast, the near Sun and the Earth in one place, the centre; beside
-any of them the planet, the traced disc and a moving pair's echo are left out (`compositeVariant`, `NO_PLANET`). The
-planet is drawn over a nearer second hole. The list moves sixteen bodies, lets them pull and lays them by depth,
+The near Sun and the Earth from a spacecraft each hold their place and mass in
+settings of their own and are drawn on a path of their own. They, a neighbour, a blast, a galaxy and a cluster share layers
+and stand in one frame (`docs/scene/bodies.md`), but a blast, the near Sun and the Earth in one place, the centre.
+The list moves sixteen bodies, lets them pull and lays them by depth,
 so each becomes a row of it, on its orbit or in a hole's stead, with a face of its own
 (`docs/scene/star_system.md`, "A body stands on its orbit or in a hole's stead, and wears a face").
 
 Decided: a row says a body's place and mass, and the settings that said them go in the same piece; the settings of its
 look stay the scene's, one look of a kind. How the panel leads from such a body to its row stands in `docs/ux.md`.
 
-### 2.3 A planet is a row of the list
-
-- **Now.** It stands in the main hole's place and needs a hole there, under a sun of its own (Sun Across, Sun Up). In a
-  frame with gas layers it is left out of the picture and still pulls and takes matter, which the comment of
-  `compositeVariantSource` denies. Its face shows half of the world from any distance (`composite_planet.ts`).
-  There are two Earths: this one, a map on any planet, and the one from a spacecraft (`earth_pass.ts`), which has the
-  perspective, the sea and the clouds in the round and takes a context of its own, all sixteen maps of a shader and 0.5 to
-  1.3 GB of the card.
-- **Target.** A row may wear a planet's map, its turn and its air. Decided: the plain map is any row's, the real globe
-  the one row's the camera is nearest (2.6). A planet's name and the handle on its axis are its row's. The list's stars
-  light it, the sun of its own only where the list holds none. It stands anywhere, with a hole or without, and shows as
-  much of the world as is seen from there.
-- **Done when.** A mapped planet before its star, behind it and in its moon's shadow, on stills. The composite reads no
-  planet's map, `NO_PLANET` is gone, and no variant leaves out a body, the traced disc or an echo; to prove: that the
-  samplers the star and the planet give back are enough for the layers beside a traced disc and a moving pair's echo.
 
 ### 2.5 The near Sun is a row of the list
 

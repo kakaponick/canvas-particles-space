@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { STEAD_GROUP, controlGroups, isListed, waysOf, type Aim, type ControlRow, type Press } from '../../lib/controls_help'
+import { planetAtCentre } from '../../lib/hole_handles'
 import { NOTHING_PLACED, placeMoves, placedOf, steadOf, turnWords, whyNoHole } from '../../lib/stead_words'
 import { cameraAtHome } from '../../lib/camera_keys'
 import { isDescending } from '../../lib/descent_camera'
@@ -329,16 +330,17 @@ function ControlsList () {
   const doing = useScenePointerStore(state => state.doing)
   const onHole = useScenePointerStore(state => state.overHole || state.overEdge || state.handle !== '' || state.second)
   const stead = useParticleStore(steadOf)
+  const leans = useParticleStore(planetAtCentre)
   const name = useParticleStore(placedOf)
   const turn = useParticleStore(turnWords)
-  const aims = useActs(stead === 'planet' ? 'planetRoll' : 'spinTilt')
+  const aims = useActs(leans ? 'planetRoll' : 'spinTilt')
   const rides = useActs('blackHoleDepth')
   const flies = useActs('baseSpeed')
   const paired = useActs('companionDistance')
   const idleOf = useIdle()
   const listRef = useRef<HTMLDivElement>(null)
   const narrow = useNarrow()
-  const groups = controlGroups({ following, descending, trackpad, mouseLook, keys, narrow, stead, name, turn, aims, rides, flies, paired })
+  const groups = controlGroups({ following, descending, trackpad, mouseLook, keys, narrow, stead, leans, name, turn, aims, rides, flies, paired })
     .map(entry => ({ ...entry, rows: entry.rows.filter(row => isListed(row, COARSE)) }))
     .filter(entry => entry.rows.length > 0)
 

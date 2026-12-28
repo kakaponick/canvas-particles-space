@@ -2,7 +2,6 @@ import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent as R
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { cn, rgbToHex } from '../lib/utils'
 import { blackBodyLight } from '../lib/black_body'
-import { bodyMass } from '../lib/hole_stead'
 import { useOpenBody } from '../store/system_open'
 import { sceneHooks } from '../lib/scene_hooks'
 import { entryText, typedValue } from '../lib/setting_entry'
@@ -45,17 +44,16 @@ const BLANK = Object.fromEntries(SYSTEM_KEYS.map(key => [key, SYSTEM_FIELDS[key]
 
 // ---- What stands at the centre ----
 
-// Something with a mass, which bodies go round: the hole, or what stands in its place. A planet's may be 0
-const holdsHole = (state: ParticleState) => state.blackHoleSize > 0 && bodyMass(state.planet, state.planetMass) > 0
-const holdsNothing = (state: ParticleState) => state.blackHoleSize > 0 && !holdsHole(state)
+// Something with a mass, which bodies go round: the hole, or what stands in its place
+const holdsHole = (state: ParticleState) => state.blackHoleSize > 0
 // Its mass, in the main hole's
-const centreMass = (state: ParticleState) => bodyMass(state.planet, state.planetMass) + state.companionSize
+const centreMass = (state: ParticleState) => 1 + state.companionSize
 // How near an orbit round it lasts: round two holes, past three of their gaps
 const centreClear = (state: ParticleState) => state.companionSize > 0 ? 3 * state.companionDistance : 0
 // Its name after "the"; empty where nothing holds them, and the list's first body is the center
 const centreName = (state: ParticleState) => !holdsHole(state)
   ? ''
-  : state.planet > 0 ? 'planet at the center' : state.companionSize > 0 ? 'two black holes' : steadOf(state) === 'body' ? fullNameOf(state) : 'black hole'
+  : state.companionSize > 0 ? 'two black holes' : steadOf(state) === 'body' ? fullNameOf(state) : 'black hole'
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 // ---- The writes ----
@@ -247,6 +245,7 @@ const OWN: ReadonlySet<SystemKey> = new Set<SystemKey>(['name', 'mass', 'radius'
 function idleOf (state: ParticleState, index: number, key: SystemKey) {
   const body = readStarSystem(state.starSystem)[index]
   if (!body) return undefined
+  if (body.face === 'planet' && (key === 'heat' || key === 'color')) return 'a mapped planet wears its map and gives no light of its own'
   if (body.face === 'neutron' && (key === 'heat' || key === 'color')) return 'a neutron star glows by its Pole Heat, in the Neutron Star card'
   if (body.stead !== 'orbit') {
     const [size, hole] = body.stead === 'main' ? [state.blackHoleSize, 'black hole'] : [state.blackHoleSize > 0 ? state.companionSize : 0, 'second black hole']
@@ -256,9 +255,7 @@ function idleOf (state: ParticleState, index: number, key: SystemKey) {
   }
   if (key === 'color' && body.heat > 0) return 'a star takes its color from Temperature. Color is used at 0 K only'
   if (ORBIT.has(key) && index === 0 && !holdsHole(state)) {
-    return holdsNothing(state)
-      ? 'the planet at the center has no mass, so the others go round this body. Raise Planet Mass for it to have an orbit'
-      : 'there is no black hole, so the others go round this body. Raise Black Hole Size for it to have an orbit'
+    return 'there is no black hole, so the others go round this body. Raise Black Hole Size for it to have an orbit'
   }
   if (key === 'node' && body.tilt === 0) return 'its orbit is not tilted: raise Tilt first'
   return undefined
@@ -482,7 +479,6 @@ function SystemEditor ({ shown }: { shown: boolean }) {
   const centre = useParticleStore(centreName)
   const mass = useParticleStore(centreMass)
   const clear = useParticleStore(centreClear)
-  const weightless = useParticleStore(holdsNothing)
   const held = centre !== ''
   const middle: Centre = { hole: held, mass, clear }
   const film = useFilmStore(state => state.open)
@@ -663,7 +659,6 @@ function SystemEditor ({ shown }: { shown: boolean }) {
   return (
     // A row of the editor is marked by its own field's default, never by the list's that holds it (index.css, --shift)
     <div ref={rootRef} className="[--shift:initial]" onPointerDownCapture={() => { pressed = true }}>
-      {weightless && <p className="px-[1.625rem] py-2 text-micro leading-4 text-ink-3">The planet at the center has no mass, so nothing can go round it. Raise Planet Mass, in the Planet card, to give it a moon.</p>}
       {bodies.length === 0
         ? <p className="px-[1.625rem] py-2 text-micro leading-4 text-ink-3">None yet. Add a star or a planet, or turn Star System on above to start from a ready-made system.</p>
         : (

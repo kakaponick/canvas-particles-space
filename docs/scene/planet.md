@@ -1,44 +1,32 @@
-# A planet in the hole's stead
+# A planet that wears a map
 
-A body of the scene, not a shape over the frame. With Planet (`planet`) above 0 the composite draws a ball at the hole (`planetBody` of `composite_planet.ts`, a show module beside `planet_turn.ts` that declares its own uniforms, gated by `u_planet_light`) after the lens, shadows and rings and before the front layers, so it hides what is behind it and what stands in front is laid over it.
+A face of the star system's list ([star_system.md](star_system.md), "wears a face"): a body whose `face` is `planet` is drawn by the list's own pass on the list's lattice, before or behind the others, bent by the holes and in the shadow of what stands before its star, wherever it stands: alone at the centre, on an orbit, or in a hole's stead with that hole's mass. Its place, mass, size and light are its row's. Its look is the scene's (the Planet category), one look for every body that wears it.
 
-Gated: one gated call in the pass, nothing measurable at the defaults.
+## Its map lies in the scene
 
-## Its own mass, the hole's unit
+`turnPlanet` (`src/lib/planet_turn.ts`) lays where the map's three directions point: a camera at rest that has the planet in the middle sees Facing Latitude and Facing Longitude there and north Roll to the left of up. Any other place or camera sees the same planet from its own side. Planet Spin is run up on the scene's clock (`planetTurned`) and taken back by the time the body's light was on its way.
 
-The shadow stays under it, so Black Hole Size stays the unit of every place and radius: the planet is Planet Surface of those radii (`planetAt` in `advance`) and Planet Mass of the hole's mass (`bodyMass` in `src/lib/hole_stead.ts`: 1 for a hole or a neutron star), which its pull, lens and well go by. At 0 it bends and pulls nothing, as a planet beside a hole its size does.
+- **As much of the world is seen as is seen from there** (`BODY_PLACE_MAIN` of `system_shaders.ts`, every world's and star's): from D off a ball of the radius R the cap out to acos(R / D). A body's own mass shows more of it (`faceTurn`, the whole turn out to a far eye), less what the ray has still to turn past the camera, r_s / b (1 - cos) at first order in the mass.
+- **The map is read by how far its place moves from pixel to pixel** (`mapAt`, `textureGrad`), taken before the pixels outside the face are left out, so the seam at 180 degrees and the rim are read as finely as the rest.
 
-- **The pull.** The step takes the share (`s_holeMass`, above `LEAST_MASS`), and the main body's laws take the shadow radius of a hole that heavy (`heavy` in `stepSpace` and `orbitBirth`; the sheet's pull and the gas's turn alike). Light's speed stays the world's (`lightIn`); a second hole keeps its own pull.
-- **The light.** The climb (`climbed`) and a disc's heat (`discHeat`) take `heavy` too: near a lighter planet the field reddens less, and matter in orbit has the heat of a disc round that mass, whose hottest ring (49/36 of its last stable orbit) lies deep inside the planet. So round a light planet a disc is cool and dim, and with no mass black.
-- **The stars and the flows.** `stepOrbiters` takes the share (`mass`) for pull, clock, kept light and the spin's field (as its square); a star is made at its orbit's speed round that mass. A flow under Gravity Pace turns by it.
-- **The lens.** The Ray Traced lens follows that mass's rays through the same camera: `u_trace_camera` is the camera's distance in the body's own r_s (`lensU`), the scale stays the hole's. The Einstein radius, which absorption and the front's reach go by, is those rays' ring (`massEinstein`); at 0 there is no lens. The hole's own ring still gives the lens its length, so a second hole keeps its lens.
-- **The image and the grid.** Ray Image moves matter by the share of what the hole's would (the weak field's law, exact at 0 and 1), and the Lensed Grid's pull goes by the share.
-- **The well.** The sheet is laid with Well Width times the share (`wellWidth`, above `LEAST_WELL`): the well of a hole that many times smaller, in slowed time and curved space alike; the planet's surface and body are told in that throat's radii.
-- Its surface takes what reaches it, as a horizon does (`captureReach`), and the sheet takes it as a star's surface (`wellStar`), cuts what lies inside (`u_body`, `outsideThroats`) and clears round its rim (`drawnAtHole`); the sheet nearer its camera than the planet's middle passes in front (`sheetFront`).
+Checked: `scripts/laws/planet.mjs`: the directions at three cameras, alone and on an orbit; the turn of a second; the place against the ray followed out to a camera 3, 8 and 40 radii off, down to 3 of the body's Schwarzschild radii, within 1e-3 of a radian; the map's coordinates across the seam.
 
-Changes with it:
+## The list's stars light it, or a sun of its own
 
-- The Earth ([earth.md](earth.md)) stands in the same stead by its own size and share (`layStead`), with no shadow drawn under it.
-- A new thing that clears round the main shadow clears round `drawnAtHole`.
-- A new law of the main body that goes by its mass takes `heavy` in the step and `bodyMass` in `advance`; `s_holeRadius` and `horizon` are the unit of length.
-- Still the hole's under a lighter planet: the photon ring (hidden under it), the traced disc (drawn at the whole mass only), the planet's face (drawn unbent), and the light on the sheet and Sheet Marks.
-- Ray Image's share is one number for both holes, so beside a second hole it stays whole.
+`planetLit` (`planet_shaders.ts`) sums the stars as any world's light is summed ([system_light.md](system_light.md), "A world shows the light of the system's stars alone"), with Night Light in Fill Light's stead.
 
-Checked:
+- **While the list has a planet and no star, the planets' own sun lights every world of it** (`sunOfPlanets`, Sun Across and Sun Up): it stands in each world's own place of the table of stars, 1e5 r_s off and as wide as the Sun is seen from the Earth, so a moon throws its shadow by the same sum. A star in the list puts it out.
+- **Its air is a tint of the rim toward Air Color**, a look: each star's light from Twilight From to Twilight Full of its height, over the share pow(1 - cos, 2.5) of the way out.
+- Tilt Parallax swings the camera round the planets with their own sun, and not where a star of the list lights them: the star would stand still on the picture.
 
-- `pnpm test` (`scripts/laws/bodies.mjs`): at Planet Mass 0 no lens, no rays' camera, no grid pull and no Ray Image; at 1 a hole's numbers; at 0.5, 0.25 and 0.04 the camera, the ring (by the ray followed directly), the well's depth and a star's orbit go by the share.
-- On the card (`lab.mjs step --records`): a quarter mass's climb and disc heat to 3e-7; `step_pair.mjs same` against the mass written as 1 writes the same bytes with no planet.
-
-## It stands in the scene
-
-`turnPlanet` (`src/lib/planet_turn.ts`) is a few numbers a frame: the planet's own turn (its map's place at the middle for the rest camera, its roll, Spin run up on the scene's clock) through the turn onto the line from the camera to it (`composite.holeTurn`), so aside of the middle it shows the side it has toward the camera, and the viewer's tilt into one turn from camera to map, the sun the other way, and the map's u facing the camera.
+Checked: the same file: the light by the sun's height, Night Light, the glow, a moon's shadow on it and the moon lit from the same side, a star in the list's own.
 
 ## Its map is handed over
 
-The scene reads no network: the page reads `public/maps/earth.jpg` the first time a planet shows (`readPlanetMap` in `particle_canvas.tsx`), a film's render before its first frame, and each gives it to `scene.setPlanetMap`, which keeps it for a rebuilt renderer.
+The scene reads no network: the page reads `public/maps/earth.jpg` the first time a list has such a body, a film's render before its first frame if any list of the film has one, and each gives it to `scene.setPlanetMap`, which keeps it for a rebuilt renderer. Until it comes the ball is ocean blue.
 
-- The pass reads it twice in uniform control flow, the longitude cut once on the far meridian and once on the near, each read blended out at its cut: GLSL ES 1.00 under WebGL2 has no derivatives nor `textureGrad`, and a read across a cut takes the smallest level (a dark pole-to-rim line).
+Reads: unit `planetMap`, mipmapped, wrapping in longitude, by the planet's own program alone.
 
-Reads:
+Changes with it: the real Earth ([earth.md](earth.md)) stands in the hole's stead by its own size and share of a hole's mass (`layStead`), by laws of the main body that take a mass (`massShare`, `s_holeMass`).
 
-- Unit 13, mipmapped, wrapping in longitude.
+Gated: its program is started by the first frame that shows such a body (`looks.planet` of `system_pass.ts`), a part of its own in `PROGRAM_PARTS`.

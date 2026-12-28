@@ -525,7 +525,7 @@ export default function kerrMatter ({ law }, m) {
     t.near('d tau / d s where it starts', clocks[1], 1, 1e-15)
   })
 
-  law('A planet\'s surface is the main body\'s alone: with Planet Surface 1.5 and a second hole, a star passing 2 of the second hole\'s Schwarzschild radii from it flies on, and one passing 1 is taken', t => {
+  law('A surface at the main hole\'s place is the main body\'s alone: with a planet of the Radius 1.5 there and a second hole, a star passing 2 of the second hole\'s Schwarzschild radii from it flies on, and one passing 1 is taken', t => {
     // The surfaces as advance hands them: the main body's (a planet, 1.5 shadow radii) and the second hole's horizon,
     // in its own Schwarzschild radii (noReturn)
     const main = noReturn(1, 0, 1.5 * SHADOW_RADII)

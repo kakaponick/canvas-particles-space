@@ -78,7 +78,7 @@ const frameHole = () => {
 
 // The card that holds what stands at the hole's place
 const STEAD_CARDS: Record<Exclude<Stead, ''>, { name: string, card: CardId }> = {
-  hole: { name: 'Black Hole', card: 'black-hole' }, planet: { name: 'Planet', card: 'planet' }, body: { name: 'Star System', card: 'star-system' }
+  hole: { name: 'Black Hole', card: 'black-hole' }, body: { name: 'Star System', card: 'star-system' }
 }
 
 // The scene's own menu: what a right-click on the scene opens, and Shift+F10 on the focused scene (the

@@ -25,7 +25,7 @@ its default, nature's value or its end where the words say so.
 | Particle Lighting | [lighting.md](knobs/lighting.md) | a particle's light (the gate most often missed), its redshift, Doppler and tint |
 | Black Hole | [black-hole.md](knobs/black-hole.md) | gravity on the particles and what makes a ring or a disc; capture; spin (Kerr); a white hole; where the hole rests; what stands in front of the holes |
 | Neutron Star | [neutron-star.md](knobs/neutron-star.md) | a body of the star system, in a hole's stead or on an orbit: its face, beams and field |
-| Planet | [planet.md](knobs/planet.md) | a mapped world in its stead |
+| Planet | [planet.md](knobs/planet.md) | a body of the star system that wears the Earth's map, alone, on an orbit or in a hole's stead: its turn, its own sun and air |
 | Earth | [earth.md](knobs/earth.md) | the real Earth from a spacecraft, pulling, hiding and shading matter: the Nile, a front at dawn, the edge of the air, the whole disc |
 | Sun | [sun.md](knobs/sun.md) | a star seen near: the Sun, its far ultraviolet, an eclipse; a red giant |
 | Second Black Hole | [companion.md](knobs/companion.md) | its orbit, waves and merger |
@@ -86,7 +86,7 @@ which a shot is made of. The `Nature` preset puts every knob below at nature's v
 | The path of light on the sheet | `gridFrontStrength` 1 with no `gridFrontField`, its delay against `lightPathStraight` | the drawn scale it bends in (`gridWellWidth`); a stronger field for all the light on the sheet (`gridFrontStrength` above 1, a zone `gridFrontField`) |
 | The drag's rings | their sense, ratios and pace (`dragRings`, `dragRingPace` 1) | any other pace |
 | A particle's light | the same whatever its speed, spread along its stroke (lighting.md) | |
-| A planet's mass | `planetMass` 0: beside a hole its size a planet weighs nothing | `planetMass` above 0, as Default has it, for a lens, a pull or a well that shows; `gridDepth` for a dish under a light planet |
+| A planet's mass | a `starSystem` body of the `mass` it has beside a hole its size, near 0 | its `stead` in the hole's place, for a lens, a pull or a well that shows; `gridDepth` for a dish under it |
 | A neutron star | a black body: `neutronBend` 1, `neutronShade` 0.6, `neutronDoppler` 1; its beams: `neutronBeamHeight` 1 | `neutronBend` 0, a flat ball; `neutronBeam`, radio as light; `neutronTurn` slowed; `neutronPeriod` past its own |
 
 The default field stands on nature's values and a flight: the streams bend toward the hole, the near ones swing

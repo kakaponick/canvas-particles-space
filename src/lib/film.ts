@@ -2553,9 +2553,9 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                                lie, and "frame", the one drawn: 0 the first, left to right and down, 2.5
                                halfway from the third to the fourth, past the last it starts over; give it
                                a value keyed 'linear' and the thing turns
-                             globe: a ball in 3D wrapped in a map, laid over the frame. The Earth at the hole is
-                               the scene's planet instead (settings "planet", "planetSurface"..., describe
-                               planet), which the lens, the sheet and the camera know. "src" an equirectangular map, read as an
+                             globe: a ball in 3D wrapped in a map, laid over the frame. The Earth in the scene is a
+                               body of "starSystem" with "face": "planet" (describe planet), which the stars light
+                               and the lens, the field and the camera know. "src" an equirectangular map, read as an
                                image's (longitude -180..180 left to right, latitude 90..-90 top to bottom),
                                "center", "width" (the ball's), "face": [north, east] degrees facing the camera,
                                "turn" (degrees about the line of sight; 0 has north up), "light": [dx, dy]

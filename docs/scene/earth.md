@@ -3,7 +3,7 @@
 The real Earth as a body of the scene (Earth's Light above 0, `earth`): flown over at a station's height, from a satellite's
 or seen whole. What it looks like is the film's globe (`film_globe.ts`, `docs/film_rules/frame.md`): both are painted by
 `globe_draw.ts`, its air, sea, clouds and photographs' light by the `globe_*.ts` that text names, so a law of the Earth's look is
-settled there. The planet in the hole's stead ([planet.md](planet.md)) is another body with another drawing.
+settled there. A planet of the list with a map ([planet.md](planet.md)) is another body with another drawing.
 
 ## It stands in the hole's stead with its own size and mass
 
@@ -12,7 +12,7 @@ all go by what it lays.
 
 - **Its radius is the main body's shadow radius**, the unit of every length counted in the hole's radii: its size on the picture
   follows from Earth Height and Earth's Lens (`focalOf` in `camera_pose.ts`), and Black Hole Size is not read.
-- **Its mass is the Earth's own G M on the clock of Earth's Time**, handed on as the share a planet's is (`layStead` in
+- **Its mass is the Earth's own G M on the clock of Earth's Time**, handed on as a share of the hole's (`layStead` in
   `hole_stead.ts`). So the field's step, matter born in orbit and the orbiting stars pull by the laws they have. The world's light
   is quickened to `LIGHT_LEAST` times what skims the ground, so matter falls as Newton has it at any Time.
 - **It takes what reaches the air that burns it** (`EARTH_BURNS`), or the ground at Earth's Air 0; matter in orbit goes round its

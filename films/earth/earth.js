@@ -6,6 +6,7 @@
 /* global film, to, wait */
 // Seconds of the film; the film mode loops it
 const LENGTH = 60
+const earth = light => [{ name: 'Earth', face: 'planet', radius: 5, light }]
 
 film({
   fps: 60,
@@ -15,12 +16,11 @@ film({
   fitScreen: true,
   warmup: 0,
   settings: {
-    // The Earth in the hole's stead, 96% of the short side across (2 radii of a hole of 24%), so its whole limb shows;
-    // Africa and Europe from 15 degrees north. 0.5 degrees a second reads as the Earth's own turn: 30 degrees over the
-    // film. Up from black over a second
-    blackHoleSize: 24,
-    planet: 0.01,
-    planetSurface: 2,
+    // The Earth alone, a planet of the list at the centre, 0.4 of the short side in radius (5 of the 8% Lattice Unit counts with
+    // no hole), so its whole limb shows, nine tenths of a 16:9 frame's height across; Africa and Europe from 15 degrees north.
+    // 0.5 degrees a second reads as the Earth's own turn: 30 degrees over the film. Up from black over a second
+    blackHoleSize: 0,
+    starSystem: earth(0),
     planetLatitude: 15,
     planetLongitude: 20,
     planetSpin: 0.5,
@@ -31,10 +31,7 @@ film({
     cameraYaw: 0,
     cameraPitch: 0,
     cameraFloat: 0,
-    // No lens: a planet bends light a billionth as much as the hole
     fieldEnabled: false,
-    lensingEnabled: false,
-    ringEnabled: false,
     starsBrightness: 1.4,
     starDensity: 0.22,
     // planetParallax: the far sky slides the other way to the Earth as a phone tilts, 8% of the short side at the
@@ -42,5 +39,5 @@ film({
   }
 })
 
-to({ planet: 1 }, 1)
+to({ starSystem: earth(1) }, 1)
 wait(LENGTH - 1)

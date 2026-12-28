@@ -348,6 +348,13 @@ function tellShaders ({ programs, note, stood = 0 }) {
     console.log(`VERDICT ${old.length} of ${programs.length} programs are GLSL ES 1.00, whose gl_FragCoord is mediump: ${old.map(program => program.name).join(', ')}`)
     return false
   }
+  const wide = programs.filter(program => program.samplers > 16)
+  if (wide.length > 0) {
+    console.log(`VERDICT ${wide.length} of ${programs.length} programs read more than the 16 samplers a shader may: ${wide.map(program => `${program.name} ${program.samplers}`).join(', ')}`)
+    return false
+  }
+  const most = programs.reduce((one, other) => (other.samplers > one.samplers ? other : one), { samplers: 0 })
+  if (most.samplers > 0) console.log(`  the most samplers a program reads: ${most.samplers}, ${most.name}`)
   console.log(`VERDICT every program builds: ${stood > 0 ? `${programs.length} whose text moved, ${stood} standing as they were built` : `${programs.length} of them`}`)
   return true
 }

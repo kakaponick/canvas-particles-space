@@ -938,22 +938,17 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       bloomThreshold: 0.4
     }
   },
-  // The scene's planet as films/earth frames it, a little smaller: the Blue Marble on a ball seven tenths
-  // of the frame's short side across, with nature's mass beside a hole (none: no lens, no pull), turning
-  // under a sun at its upper left
+  // The Earth as films/earth frames it, a little smaller: a planet of the list alone, with no hole, in the Blue Marble, seven
+  // tenths of the frame's short side across, turning under a sun at its upper left
   {
     id: 'earth',
     name: 'Earth',
     group: 'Bodies',
-    description: 'The Earth in the hole\'s stead, turning under its sun and weighing nothing',
+    description: 'The Earth alone, turning under its sun',
     sets: {
       fieldEnabled: false,
-      lensingEnabled: false,
-      ringEnabled: false,
-      blackHoleSize: 17.5,
-      planet: 1,
-      planetSurface: 2,
-      planetMass: 0,
+      blackHoleSize: 0,
+      starSystem: starSystemText([{ name: 'Earth', face: 'planet', radius: 4.1 }]),
       planetLongitude: 20,
       planetSpin: 2,
       planetSunX: -0.55,

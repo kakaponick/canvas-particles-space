@@ -363,11 +363,9 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="planet">
-          {/* A planet in the hole's stead: its light, its surface, its mass and its turn, the place of its map that faces
-            the camera, its sun; then its roll and swing, and its night and air */}
-          <SettingSlider field="planet" />
-          <SettingSlider field="planetSurface" />
-          <SettingSlider field="planetMass" />
+          {/* The look of the list's mapped planets, one for all: which they are, each leading to its row; how they turn, the place of
+            the map that faces the camera, the sun of a list with no star; then the roll and swing, and the night and air */}
+          <FacedBodies face="planet" />
           <SettingSlider field="planetSpin" />
           <SettingsGroup label="Facing">
             <SettingSlider field="planetLatitude" />

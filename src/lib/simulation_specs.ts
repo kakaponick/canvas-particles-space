@@ -322,9 +322,8 @@ const HALF_TURN_DEGREES = 360 * HALF_TURN_A_FRAME
 const FLIGHT = ['fieldEnabled|orbitCount']
 
 // What the band behind the hole is seen on (Front Depth): what the hole's rays do not place themselves. That is a field short
-// of Ray Image and Lens Formed whole, or with a planet at the hole's place, lighter than it; a shape's letters; the lattice;
-// and matter in a space that grows. With no hole there is no band
-const FRONT_BAND = ['blackHoleSize', 'threeDImage<1|lensingFormed<1|planet|shape|gridLattice|expansion']
+// of Ray Image and Lens Formed whole; a shape's letters; the lattice; and matter in a space that grows. With no hole there is no band
+const FRONT_BAND = ['blackHoleSize', 'threeDImage<1|lensingFormed<1|shape|gridLattice|expansion']
 
 // The top of the Event Horizon slider: the hole's radius of no return as a multiple of its shadow's (preset
 // readers keep a saved value under it too, simulation_presets.ts)
@@ -838,32 +837,26 @@ export const SIMULATION_SETTING_SPECS = {
     neutronDoppler: spoken(spec('Turn Doppler', 0, 12, 0.05, times(2), 'Shift by its spin\'s turn; 1 = real', { default: 1, real: 1, gate: ['starSystem=neutron', 'blackHoleSpin|companionSize'] }), 'Neutron Star Turn Doppler')
   }),
   ...within('planet', {
-    // Ends: 0, none; 2, where the picture stops: the map burns toward white (to 4: a fifth of the change below)
-    planet: spec('Planet', 0, 2, 0.01, share(0), 'A world in place of the hole; 0 = none', { default: 0, gate: ['blackHoleSize'] }),
-    // Ends: 1, where the picture stops: smaller is drawn at the shadow's radius; 1 100, where the picture
-    // stops: past the corner of a 16:9 frame at the smallest hole (1 020 radii at Size 0.1)
-    planetSurface: curved(spoken(spec('Planet Surface', 1, FRAME_REACH, 0.01, radii(2), 'Radius in hole radii; larger = weaker lens', { default: 1.5, gate: ['planet', 'blackHoleSize'] }), 'Planet Surface'), 4),
-    planetMass: spec('Planet Mass', 0, 1, 0.01, share(0), 'Share of the hole\'s mass; 0 bends nothing', { default: 1, real: 0, gate: ['planet'] }),
     // Ends: ±90°, its own range: the poles
-    planetLatitude: spoken(spec('Facing Latitude', -90, 90, 0.1, deg(1), 'Latitude at its middle; + = north to you', { default: 15, gate: ['planet'] }), 'Planet Facing Latitude'),
-    planetLongitude: spoken(spec('Facing Longitude', -180, 180, 0.1, deg(1), 'Longitude at its middle; + = east', { default: 15, gate: ['planet'] }), 'Planet Facing Longitude'),
-    planetRoll: spoken(spec('Roll', -180, 180, 0.5, deg(1), 'North turned on screen; + = to the left', { default: 0, gate: ['planet'] }), 'Planet Roll'),
+    planetLatitude: spoken(spec('Facing Latitude', -90, 90, 0.1, deg(1), 'Latitude at its middle; + = north to you', { default: 15, gate: ['starSystem=planet'] }), 'Planet Facing Latitude'),
+    planetLongitude: spoken(spec('Facing Longitude', -180, 180, 0.1, deg(1), 'Longitude at its middle; + = east', { default: 15, gate: ['starSystem=planet'] }), 'Planet Facing Longitude'),
+    planetRoll: spoken(spec('Roll', -180, 180, 0.5, deg(1), 'North turned on screen; + = to the left', { default: 0, gate: ['starSystem=planet'] }), 'Planet Roll'),
     // Ends: ±10 800, the frame rate: half a turn in a 60 Hz frame, past which the turn reads backward
-    planetSpin: curved(spec('Planet Spin', -HALF_TURN_DEGREES, HALF_TURN_DEGREES, 0.05, degPerSecond(2), 'Degrees a second; + = the Earth\'s way', { default: 0.5, gate: ['planet'] }), 3),
+    planetSpin: curved(spec('Planet Spin', -HALF_TURN_DEGREES, HALF_TURN_DEGREES, 0.05, degPerSecond(2), 'Degrees a second; + = the Earth\'s way', { default: 0.5, gate: ['starSystem=planet'] }), 3),
     // Ends: ±2, its own range: two radii from the middle puts the sun straight behind the planet
-    planetSunX: spoken(spec('Sun Across', -2, 2, 0.01, times(2), 'Sun to the right, its radii; 1 = at limb', { default: -0.4, gate: ['planet'] }), 'Planet Sun Across'),
+    planetSunX: spoken(spec('Sun Across', -2, 2, 0.01, times(2), 'No star in the list: its sun, to the right', { default: -0.4, gate: ['starSystem=planet without a star'] }), 'Planet Sun Across'),
     // Ends: ±2, as Sun Across's: two radii from the middle puts the sun straight behind it
-    planetSunY: spoken(spec('Sun Up', -2, 2, 0.01, times(2), 'Sun upward, its radii; 2 = behind it', { default: 0.35, gate: ['planet'] }), 'Planet Sun Up'),
-    planetNight: spoken(spec('Night Light', 0, 1, 0.01, share(0), 'Light its night side keeps', { default: 0.06, gate: ['planet'] }), 'Planet Night Light'),
-    planetHaze: spoken(spec('Air', 0, 1, 0.01, share(0), 'Air seen at its rim; 0 = none', { default: 0, gate: ['planet'] }), 'Planet Air'),
+    planetSunY: spoken(spec('Sun Up', -2, 2, 0.01, times(2), 'No star in the list: its sun, upward', { default: 0.35, gate: ['starSystem=planet without a star'] }), 'Planet Sun Up'),
+    planetNight: spoken(spec('Night Light', 0, 1, 0.01, share(0), 'Light its night side keeps', { default: 0.06, gate: ['starSystem=planet'] }), 'Planet Night Light'),
+    planetHaze: spoken(spec('Air', 0, 1, 0.01, share(0), 'Air seen at its rim; 0 = none', { default: 0, gate: ['starSystem=planet'] }), 'Planet Air'),
     // The band of the sun's height, its sine, over which the air's glow comes on (G9). Ends: -1, the sun straight
     // below, and 0, the horizon: below the horizon is where twilight lies (the Earth's ends near 18°
     // down, a sine of -0.31)
-    planetTwilightFrom: spoken(spec('Twilight From', -1, 0, 0.01, plain(2), 'Sun height (sine) the air glow starts at', { default: -0.3, gate: ['planet', 'planetHaze'] }), 'Planet Twilight From'),
+    planetTwilightFrom: spoken(spec('Twilight From', -1, 0, 0.01, plain(2), 'Sun height (sine) the air glow starts at', { default: -0.3, gate: ['starSystem=planet', 'planetHaze'] }), 'Planet Twilight From'),
     // Ends: 0, the horizon, a glow that is full as the sun rises; 1, the zenith, its own range
-    planetTwilightFull: spoken(spec('Twilight Full', 0, 1, 0.01, plain(2), 'Sun height (sine) the air glows fully at', { default: 0.6, gate: ['planet', 'planetHaze'] }), 'Planet Twilight Full'),
+    planetTwilightFull: spoken(spec('Twilight Full', 0, 1, 0.01, plain(2), 'Sun height (sine) the air glows fully at', { default: 0.6, gate: ['starSystem=planet', 'planetHaze'] }), 'Planet Twilight Full'),
     // Ends: 0, still; 180°, its own range: a swing of half a turn round the planet
-    planetParallax: curved(spoken(spec('Tilt Parallax', 0, 180, 1, deg(0), 'Swing round it at a phone\'s full tilt', { default: 20, gate: ['planet'] }), 'Planet Tilt Parallax'), 2)
+    planetParallax: curved(spoken(spec('Tilt Parallax', 0, 180, 1, deg(0), 'Swing round it at a phone\'s full tilt', { default: 20, gate: ['starSystem=planet without a star'] }), 'Planet Tilt Parallax'), 2)
   }),
   // The real Earth in the hole's stead, seen from a spacecraft (earth.ts): the Nile's delta by day from the space station by its defaults
   ...within('earth', {
@@ -2554,7 +2547,7 @@ export const SIMULATION_COLOR_SPECS = {
     neutronBeamColor: color('Beam Color', '#8fc6ff', 'Color its radio beams are drawn in', 'Neutron Star Beam Color', ['starSystem=neutron', 'neutronBeam'])
   }),
   ...tinted('planet', {
-    planetHazeColor: color('Air Color', '#8fb8ff', 'Color of the air at the planet\'s rim', 'Planet Air Color', ['planet', 'blackHoleSize', 'planetHaze'])
+    planetHazeColor: color('Air Color', '#8fb8ff', 'Color of the air at the planet\'s rim', 'Planet Air Color', ['starSystem=planet', 'planetHaze'])
   }),
   ...tinted('photon-ring', {
     ringColor: color('Color', '#ffffff', 'Color of the photon ring', 'Ring Color', ['ringEnabled']),

@@ -44,6 +44,7 @@ look, so a tracer is one still with a warm-up of 0. Start from
 - The field's particles are lost in its light: `fieldEnabled` false. A bright disc wants little bloom: `bloom` 1.2 with
   `bloomThreshold` 0.6; at `bloom` 2 the middle burns white.
 - **A blast** (`supernova`, `dustVolume`) **or a near star** (`sun`) shows in one frame with the pair, at the body's place, and
-  the nearer covers the farther: `phase` sets whether the neighbour passes in front. The pair takes the place of a traced
-  disc (`flowTrace`) and a `planet`; the echo round two holes that move runs on straight light beside it. A fall into the hole
+  the nearer covers the farther: `phase` sets whether the neighbour passes in front. Its gas is a disc of its own: a traced
+  one (`flowTrace`) beside it is a second in the same place. The echo round two holes that move runs on straight light beside
+  it. A fall into the hole
   (`cameraFall`) shows no pair.

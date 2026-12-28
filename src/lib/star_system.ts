@@ -19,7 +19,7 @@
 //   Companion Size), and of its row its Radius, its face and its Light count. What goes round it goes round the centre.
 //   A stead is there while its hole has a size (steadOf): with none the body goes on its orbit as any other does.
 // - What its face is (Face): a star or a world, as its Temperature says, or one drawn with a look of its own, whose settings
-//   are the scene's, one look of a kind (a neutron star's in the Neutron Star category). A neighbour star is a star so near what it
+//   are the scene's, one look of a kind (a neutron star's in the Neutron Star category, a planet's map in the Planet category). A neighbour star is a star so near what it
 //   goes round that it is drawn out into a drop and, where its Radius fills its lobe, feeds it (donor.ts, the Neighbour Star category).
 
 /** The most bodies a system holds: the step's table of them (step_system.ts), read by every particle, and the passes that draw them end here. */
@@ -29,7 +29,7 @@ export const SYSTEM_TEXT_LIMIT = 20_000
 export const NAME_MOST = 24
 
 /** What a body's face is: a star or a world by its Temperature, or a look of its own. */
-export type SystemFace = 'plain' | 'neutron' | 'donor'
+export type SystemFace = 'plain' | 'neutron' | 'planet' | 'donor'
 /** Where a body stands: on its orbit, or in the main or the second hole's stead. */
 export type SystemStead = 'orbit' | 'main' | 'second'
 
@@ -101,7 +101,7 @@ const number = (
 // a straight line; the hottest white dwarfs' faces
 export const SYSTEM_FIELDS = {
   name: { kind: 'name', label: 'Name', default: '', hint: 'Shown in other bodies\' Goes Round list' },
-  face: { kind: 'choice', label: 'Face', default: 'plain', options: { plain: 'star or world', neutron: 'neutron star', donor: 'neighbour star' }, hint: 'What it is to look at' } as SystemChoice<SystemFace>,
+  face: { kind: 'choice', label: 'Face', default: 'plain', options: { plain: 'star or world', neutron: 'neutron star', planet: 'mapped planet', donor: 'neighbour star' }, hint: 'What it is to look at' } as SystemChoice<SystemFace>,
   mass: number('Mass', 0, 100, 0.0001, 0.001, 'times', 4, 'In masses of the main black hole', 6),
   radius: number('Radius', 0, 1000, 0.01, 0.3, 'radii', 2, 'How large it is, in hole radii', 5),
   stead: {
@@ -292,10 +292,17 @@ export function bodyInStead (written: string, stead: SystemStead) {
   return null
 }
 
+/** Whether a body gives no light of its own: a planet or a moon, whatever face it wears. */
+export const isWorld = (body: SystemBody) => body.face === 'planet' || (body.face !== 'neutron' && body.heat === 0)
+
+/** What a gate asks of a list whose planets the sun of their own lights (planet_turn.ts): a mapped planet, and no star. */
+const SUNLESS = 'planet without a star'
+
 /** Whether a body of the list written as `written` has a face of the kind `face`. */
 export function hasFace (written: string, face: string) {
   if (written === '') return false
   const bodies = readStarSystem(written)
+  if (face === SUNLESS) return bodies.some(body => body.face === 'planet') && bodies.every(isWorld)
   for (let i = 0; i < bodies.length; i++) if (bodies[i].face === face) return true
   return false
 }
