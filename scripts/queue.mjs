@@ -24,6 +24,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { inTurn, tickets as podTickets } from './pod_queue.mjs'
+import { page, pageStamp } from './queue_build.mjs'
 import { dayWhole, daysNow, landedAll } from './queue_days.mjs'
 import { DAY_MS, askPods, boot, pastSince, podsNow } from './queue_pods.mjs'
 import { threadsNow } from './queue_threads.mjs'
@@ -299,7 +300,7 @@ export async function wholeDay (day) {
   return dayWhole(day, Date.now(), threadOf, one => onPod(one.session, one.checkout, one.what.split(' ')), onTurn, here)
 }
 
-const files = [fileURLToPath(import.meta.url), path.join(here, 'queue_page.html'), path.join(here, 'turn.mjs'), path.join(here, 'pod_queue.mjs'), path.join(here, 'queue_pods.mjs'), path.join(here, 'queue_days.mjs'), path.join(here, 'queue_threads.mjs'), path.join(here, 'pod_yes.mjs')]
+const files = [fileURLToPath(import.meta.url), path.join(here, 'queue_build.mjs'), path.join(here, 'turn.mjs'), path.join(here, 'pod_queue.mjs'), path.join(here, 'queue_pods.mjs'), path.join(here, 'queue_days.mjs'), path.join(here, 'queue_threads.mjs'), path.join(here, 'pod_yes.mjs')]
 const changed = file => { try { return fs.statSync(file).mtimeMs } catch { return 0 } }
 
 // A checkout one thread alone works in is that thread's
@@ -416,10 +417,8 @@ async function lookNow (whole) {
     if (agents[thread]?.status !== 'busy') agents[thread] = { ours, status, since, wrote }
   }
   const { version, days } = daysNow(now, threadOf, here)
-  return { now, page: changed(files[1]), boot, agents, landed: landedAll(threadOf, here).filter(one => one.at > now - DAY_MS), days: { version, all: days }, parents: Object.fromEntries(threadsNow(main?.path ?? '').parents), commits, machines, running: [...running ? [running] : [], ...onPods], unfetched, queue: [...queue, ...line] }
+  return { now, page: pageStamp(), boot, agents, landed: landedAll(threadOf, here).filter(one => one.at > now - DAY_MS), days: { version, all: days }, parents: Object.fromEntries(threadsNow(main?.path ?? '').parents), commits, machines, running: [...running ? [running] : [], ...onPods], unfetched, queue: [...queue, ...line] }
 }
-
-const page = shot => fs.readFileSync(files[1], 'utf8').replace('/*SNAPSHOT*/null', () => shot ? JSON.stringify(shot).replaceAll('<', '\\u003c') : 'null')
 
 const minutes = seconds => seconds < 60 ? 'меньше минуты' : `${Math.round(seconds / 60)} мин`
 const DOING = { draws: 'рисует', waits: 'ждёт карту пода', works: 'готовит или считает' }
@@ -456,7 +455,7 @@ function serve (port) {
         const body = JSON.stringify(await state({ after: searchParams.get('after') ?? '' }))
         response.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(body)
       } else if (request.url === '/') {
-        response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(page(null))
+        response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(await page())
       } else if (font && fs.existsSync(path.join(here, '..', 'public', 'fonts', font))) {
         response.writeHead(200, { 'content-type': 'font/woff2', 'cache-control': 'max-age=86400' }).end(fs.readFileSync(path.join(here, '..', 'public', 'fonts', font)))
       } else response.writeHead(404).end()
@@ -481,7 +480,7 @@ function serve (port) {
 
   // A changed script (a landing, an edit) must stand through two looks, so no half of it is still to come, and print
   // the queue before it takes this one's place
-  const stamp = () => files.filter((_, index) => index !== 1).map(changed).join(' ')
+  const stamp = () => files.map(changed).join(' ')
   let tried = stamp()
   let seen = tried
   setInterval(async () => {
@@ -520,7 +519,7 @@ const [word, value] = process.argv.slice(2)
 if (word === 'print') print(await state({ whole: true }))
 else if (word === 'up') await up(PORT)
 else if (word === 'snapshot' && value) {
-  fs.writeFileSync(value, page(await state({ whole: true })))
+  fs.writeFileSync(value, await page(await state({ whole: true })))
   console.log(`Wrote ${value}`)
 } else if (word === undefined || (word === '--port' && Number(value) > 0)) serve(Number(value ?? PORT))
 else {

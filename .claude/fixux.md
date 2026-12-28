@@ -59,15 +59,17 @@ hundred and keeps an eye on what is changed; done, the scene or the setting stan
 - Decided: «текущая оценка - 5/10» (28.12.2026), of the bar as it stood before. «фикси все находки» (28.12.2026), the counts
   from the preset among them.
 
-## The queue's page: who computes, on which pods (`scripts/queue_page.html`)
+## The queue's page: who computes, on which pods (`src/queue`, built by `scripts/queue_build.mjs`)
 
 The operator looks at it from beside a chat, a panel some 700 px wide, many times a day and once after a night's work, to
 see whether the tasks move, what the pods cost and whether one stands for nothing; done, it is read and left.
 
-- 28.12.2026, the third pass: a verdict, then three lists on one grid (a mark, a name, what it does, one figure): the tasks
-  now, those that ended, the pods with their money. "Is it moving, must I act" is the first line; what a task asks of the
-  operator stands in its own row with the message to copy, 1 press. Three lines of prose, boxes, charts on the main
-  screen, a legend and four greys → none; the strips and the commands lie under a press on a row.
-- Next: a delegate's row under the task that sent it: a night has fifteen of them, and the operator knows one.
-- Decided: «сделай с нуля новый UI/UX»; of the page with charts and sentences, «СИСТЕМАТИЗИРУЙ UI, ЭТО НЕЧИТАБЕЛЬНО,
-  DISTILL» and «ИИ слоп, 2/10» (28.12.2026): what is added goes into a row or under it, never as a new kind of block.
+- 28.12.2026, the fourth pass: a heading that is a fact with its sign, three cards of one row (a name, a badge of what it does,
+  its figures): the tasks at work with the threads they sent, the pods that are on, the history. What a night brought: 16
+  rows to open → 1, the operator's own task, its helpers under it. An earlier day, not told at all → 1 press; an edit by a
+  word → typed. Whatever is opened has one form: figures, edits, strips, commands, helpers.
+- Next: the chat of a task by a press on it, once T3 gives a thread an address a page can open.
+- Decided (28.12.2026): «сделай с нуля новый UI/UX»; «СИСТЕМАТИЗИРУЙ UI, ЭТО НЕЧИТАБЕЛЬНО, DISTILL»: what is added goes
+  into a row or under it; of the opened row, «вот это ты прям хорошо сделал»; of a heading "Работа идёт", «микрокопия
+  выглядит как ИИ слоп»: a heading tells a fact; «стили выглядят как plain html, используй shadcn»: its components and its
+  neutral theme (`src/queue/ui`, `queue.css`), not the shell's of DESIGN.md.

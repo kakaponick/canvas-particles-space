@@ -5,7 +5,9 @@ export default {
     './index.html',
     './src/**/*.{js,ts,jsx,tsx}',
     // Tables of numbers, a megabyte: no classes there, but a build would search every number for one
-    '!./src/lib/*_table.ts'
+    '!./src/lib/*_table.ts',
+    // The queue's page is built apart, by its own (scripts/queue_build.mjs)
+    '!./src/queue/**'
   ],
   theme: {
     // Tailwind's own five in rem, the deck's measure: a window too small for the text it is read at folds as a phone's
