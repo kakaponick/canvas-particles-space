@@ -11,6 +11,30 @@ Round two holes every pixel's light is followed once, back through the field of 
 - **The table** (`src/lib/pair_rays_pass.ts`): every eighth pixel's ray, then each pixel between them, or by its own ray where they part. The composite reads it in its variant `PAIR_RAYS` (`PAIR_VARIANT`), and draws the second hole by straight light until the pass is built.
 - **The whole pair's light comes late** by its own wells, 0.8 to 5.1 r_s / c more than straight light (`pairLateness`): the pair is seen a moment earlier on its orbit, which no viewer can tell, so it is taken off.
 
+## A pair that closes
+
+- **Its rays keep the pair's own clock** (`CLOSING_RUN` of `pair_rays_glsl.ts`, its twin `closingRun` of `pair_rays.ts`): the gap by Peters' closing held below its top speed, the turn by Kepler's held at the Orbit Floor, both in closed form at every moment a hole is heard; with them the gap's own fall and the change of each hole's gamma (`closes` of `lightHolesGlsl`), as the echo has them. By Peters' law alone the holes neared light's speed in the moments the camera's light hears last, 3 to 5 r_s / c past the frame's.
+- **It is a program of its own** (`pairRaysOn` 3, and 4 where a hole spins): the text of a pair on its circle knows no closing. Its steps follow the turn at the last moment heard, 320 at most: held to a circle's 160 the picture went black in the last 3 to 6 r_s / c.
+- **The merger's news is left out** (`pair_rays.ts`): past the moment they are one the two go on evenly. The light on its way out to the camera is overtaken by the news in the last 3 to 5 r_s / c alone; before, it moves nothing.
+
+Pixels off light followed through the clock, median, nine tenths and worst of 28 points of the frame, and in the last column what the news moves that light by on the median:
+
+| Pair | Before the merger, r_s / c | Median | Nine tenths | Worst | The news |
+|---|---|---|---|---|---|
+| `merger`, Inspiral 2 | 12 | 0.19 | 0.56 | 0.57 | 0.00 |
+| | 6 | 0.23 | 0.93 | 2.1 | 0.05 |
+| | 3 | 2.4 | 4.1 | 4.5 | 3.1 |
+| | 1.5 | 4.1 | 6.4 | 6.5 | 4.5 |
+| Two equal holes, Inspiral 1 | 12 | 0.20 | 0.33 | 1.2 | 0.00 |
+| | 6 | 0.21 | 0.80 | 1.3 | 0.04 |
+| | 3 | 5.8 | 7.2 | 7.9 | 7.9 |
+| | 1.5 | 5.1 | 6.4 | 6.7 | 6.0 |
+| Two equal holes, Inspiral 30 | 12 | 0.38 | 0.86 | 1.0 | 0.00 |
+| | 6 | 0.62 | 1.8 | 2.1 | 0.00 |
+| | 3 | lost | | | 185 |
+
+As their shadows meet the picture hands the second hole's mass to the main one and spins it as what they leave (`companion.ts`), which is the picture's own and not in these numbers.
+
 ## Matter goes with its hole
 
 The step, the lines and the bodies move a place by the closed-form rays of a hole that stands still ([pair_sight.md](pair_sight.md)). Two things bring them onto the followed ray:
@@ -22,16 +46,16 @@ The step, the lines and the bodies move a place by the closed-form rays of a hol
 
 Each has the operator's yes, dated over its code with the three facts.
 
-- The orbit's plane keeps still while light crosses the pair (`pair_rays.ts`): with spins of 0.9 the sky's median goes from 0.35 px at Distance 8 to 3 touching.
+- The orbit's plane keeps still while light crosses the pair (`pair_rays.ts`): with spins of 0.9 the sky's median goes from 0.35 px at Distance 8 to 3 touching. The merger's news is left out beside it ("A pair that closes").
 - Another metric (a charged hole, a wormhole) joins here: a pair's ray is one question, where it comes out, what it met, when and how shifted.
 - A pixel between coarse rays that agree follows none of its own (`pair_rays_pass.ts`): five times as many own rays move no number of the table.
-- The holes' motion in matter's images is first order in their speed (`pair_late.ts`): a hole's matter stands within 3 px of its shadow on the mean at Distance 8, 6 at 4 and 13, and 18 touching, one behind the other at 0.44 c.
+- The holes' motion in matter's images is first order in their speed (`pair_late.ts`): a hole's matter stands within 3 px of its shadow on the mean at Distance 8, 6 at 4 and 13, and 18 touching, one behind the other at 0.44 c. Of a pair that closes, 7 to 9 px in the `merger` preset down to 3 r_s / c before its merger; two equal holes 16 px 12 r_s / c before it and 53 from 6 on at Inspiral 1, 9, 23 and 60 at 12, 6 and 3 at Inspiral 30.
 
 Changes with it:
 
 - **What is seen along a bent ray round a pair is read off the table** (`pairLook`, `offset`, `fromCompanion`), and the variant stays within 16 samplers: what the fullest one cannot bind goes into the table's spare row, as the ring's bins do (`ringByte`).
 - The camera at rest is the pass's own (`pairRays`' last rows); its zoom, shake, wave and motion are `SEEN_MAIN`'s (`composite_seen.ts`), one text with the composite's.
-- A term added to `pairMetric`'s light belongs in `pairRayFlow` and its twin `lightFlow` with its slope; `scripts/pair_light.mjs` and the mirror row `pairRayFlow` tell whether they still agree. One the picture's rays leave out and the echo keeps is a part of the text its reader asks for (`closes`).
+- A term added to `pairMetric`'s light belongs in `pairRayFlow` and its twin `lightFlow` with its slope; `scripts/pair_light.mjs` and the mirror row `pairRayFlow` tell whether they still agree. One a pair on its circle has no use for is a part of the text its reader asks for (`closes`).
 
 Gated: with no second hole there is no program, texture or uniform of the pass, and the picture keeps its bytes. What a frame costs: [composite_cost.md](../composite_cost.md).
 
@@ -127,6 +151,6 @@ Edge on, side by side is Orbit Phase 0, behind -75 and before 75; equal holes lo
 - **`pairMetric` is itself good to the first post-Newtonian order**, so the same rays are followed through a second metric that shares no term with it, Brill and Lindquist's of two holes at rest (`punctureField`). The two read the sky 0.2 to 2.8 px apart on the median, nine tenths of it within 0.6 to 15, the most round close pairs, and the shadows' edges within 4 px. A picture held to a pixel of `pairMetric` is nature's to that.
 - Past 400 r_s a turning pair pulls as one still hole of their mass: within 0.3 px.
 
-Not measured: a pair whose gap closes, a Black Hole Size other than the default but the presets', Distances past 13.
+Not measured: a Black Hole Size other than the default but the presets', Distances past 13.
 
-Checked: `scripts/laws/pair_sight.mjs`, the sky and both edges at Distance 8, touching and in the `binary` preset, the two metrics against each other, and the matter at each horizon against its shadow.
+Checked: `scripts/laws/pair_sight.mjs`, the sky and both edges at Distance 8, touching and in the `binary` preset, the two metrics against each other, the matter at each horizon against its shadow; of a pair that closes, the sky down to 1.5 r_s / c before the merger, within a pixel and what the news moves it by, and each hole's place, velocity and its rate as heard, against the clock's, within 1e-4.

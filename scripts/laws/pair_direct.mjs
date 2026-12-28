@@ -139,9 +139,10 @@ export function turningField (m, { first, second, centre, sizes, turn, spins }) 
  * clock, through closing, precession and merger. Each hole is heard from its retarded moment, solved to the last digit,
  * the two until the merger's news has come from their centre, moving on evenly past the last moment they are kept at, the
  * one they leave from then on. The time of its metric is
- * the light's own, the pair standing Light Crossing times it on.
+ * the light's own, the pair standing Light Crossing times it on. `news` false: the merger's never comes, and the two move
+ * on evenly past it.
  */
-export function heardField (m, pair) {
+export function heardField (m, pair, { news = true } = {}) {
   const R = m.pair_metric
   const E = m.blast_echo_moving
   const P = E.LIGHT_PAIR
@@ -162,7 +163,7 @@ export function heardField (m, pair) {
       for (let c = 0; c < 3; c++) place[c] = X[1 + c]
       const time = slow * X[0]
       const off = Math.hypot(...less(place, centre))
-      const one = time - off >= merger
+      const one = news && time - off >= merger
       for (const a of [0, 1]) {
         let delay = off
         for (let round = 0; round < 40; round++) {
@@ -505,7 +506,7 @@ function bentText (m) {
   if (wrapped === text) throw new Error('the composite no longer reads a shadow\'s outline as it did')
   return cutFunction(wrapped.replaceAll('gl_FragCoord', 'u_fragCoord'), 'main', ['bentLook', 'bentDark', 'bentPlaces', 'u_fragCoord']).text
 }
-const passText = (m, spun, steps) => cutFunction(m.pair_rays_pass.pairRaysFragment(spun, steps).replaceAll('gl_FragCoord', 'u_fragCoord').replace('precision highp int;', 'precision highp int;\nuniform vec4 u_fragCoord;'),
+const passText = (m, spun, closing, steps) => cutFunction(m.pair_rays_pass.pairRaysFragment(spun, closing, steps).replaceAll('gl_FragCoord', 'u_fragCoord').replace('precision highp int;', 'precision highp int;\nuniform vec4 u_fragCoord;'),
   'main', ['texel', 'u_fragCoord']).text
 
 // The uniforms of the one program of `calls` that was sent `named`, null where none was
@@ -542,8 +543,10 @@ export function raysTable (m, calls, steps) {
   const sent = sentTo(calls, 'u_pairGrid')
   if (!sent) return null
   const spun = calls.some(([name, args]) => name === 'shaderSource' && /pairRayStill/.test(args[1]) && /lightKerr/.test(args[1])) || sent.u_pairRays.slice(32, 35).concat(sent.u_pairRays.slice(36, 39)).some(c => c !== 0)
-  const key = `${spun} ${JSON.stringify(steps ?? null)}`
-  if (!reads.has(key)) reads.set(key, passText(m, spun, steps))
+  // (how fast the pair closes: 0 on a circle, whose program knows no closing)
+  const closing = sent.u_pairRays[4 * m.pair_rays_glsl.PAIR_RAYS.ahead + 3] > 0
+  const key = `${spun} ${closing} ${JSON.stringify(steps ?? null)}`
+  if (!reads.has(key)) reads.set(key, passText(m, spun, closing, steps))
   const text = reads.get(key)
   const uniforms = uniformsOf(text, sent)
   const words = numbers => [wordOf(numbers[0]), wordOf(numbers[1]), numbers[2] * 65536 + numbers[3], numbers[4] * 65536 + numbers[5]]
@@ -738,6 +741,89 @@ export function pairSeen (m, settings, { frames = 3, width = 1920, height = 1080
     bent: compositeReads(m, calls, width, height, steps, [composite.shadowShape.table, composite.companionShape.table]), still, turning, puncture: lightFrom(punctureField({ first, second, sizes }), 0), missed, focal, zoom, camera: [1 / composite.traceU, 1 / composite.companionTraceU],
     sizes, first, second, laid, late, speeds, speed: angle * rs / step.light * Math.hypot(...less(first, second)), shown, width, height
   }
+}
+
+/**
+ * The scene of `settings` moved on to `before` r_s / c short of its pair's merger by the pair's own clock, in steps no
+ * longer than a frame. A blast is on, whose echo is what `advance` hands that clock for
+ */
+export function sceneBefore (m, settings, before, { width = 1920, height = 1080, calls = null } = {}) {
+  const { scene, input } = sceneOf(m, { blast: 3, ...settings }, { width, height, calls, phases: false })
+  const left = () => m.pair_clock.clockMerger(scene.frame.composite.echoClock, 0)
+  for (let frame = 0; frame < 2; frame++) scene.advance(1 / 60, input)
+  let had = left()
+  scene.advance(1e-4, input)
+  let pace = (had - left()) / 1e-4
+  // By secants short of it: the main hole grows as the shadows meet, and its r_s / c with it
+  for (let step = 0; step < 4000 && left() - before > 1e-4; step++) {
+    had = left()
+    const dt = Math.min((had - before) / pace * (had - before > 0.05 ? 0.5 : 1), 1 / 60)
+    scene.advance(dt, input)
+    pace = Math.max((had - left()) / dt, 1e-6)
+  }
+  return { scene, input }
+}
+
+/**
+ * A pair that closes, `before` r_s / c short of its merger: the composite's reading of a pixel (`bent`), light followed
+ * through the pair by its own clock (`clocked`), and the same with the merger's news left out, the two going on evenly
+ * past it (`fallen`), as the picture's rays leave it. The holes' sizes are the frame's, which hands the second's to the
+ * main one as their shadows meet. `pair` LIGHT_PAIR's, `now` the camera's moment
+ */
+export function closingSeen (m, settings, before, { width = 1920, height = 1080, steps } = {}) {
+  const E = m.blast_echo_moving
+  const F = m.blast_echo.ECHO_PAIR_FRAME
+  const P = E.LIGHT_PAIR
+  const C = m.pair_clock.PAIR_CLOCK
+  const R = m.pair_rays_glsl.PAIR_RAYS
+  const calls = []
+  const { scene } = sceneBefore(m, settings, before, { width, height, calls })
+  const c = scene.frame.composite
+  const own = (row, at) => c.pairRays[4 * row + at]
+  const now = own(R.centre, 3)
+  // The clock laid in the camera's frame, as the echo's frame has it
+  const sky = [width / 2 + (c.skyVanishX - width / 2) * c.skyCenter, height / 2 + (c.skyVanishY - height / 2) * c.skyCenter, Math.max(width, height) / 2]
+  const toward = (x, y) => unit([x - sky[0], y - sky[1], sky[2]])
+  const frame = new Float64Array(F.length)
+  m.blast_echo.echoPairFrame(frame, ...toward(c.echoMainX, c.echoMainY), c.echoMainFar, c.echoMainSize, ...toward(c.echoSecondX, c.echoSecondY), c.echoSecondFar, c.echoSecondSize, c.echoDepth)
+  E.echoMovingFrame(frame, c.echoTurnX, c.echoTurnY, c.echoTurnZ, 1, c.echoFirstSpinX, c.echoFirstSpinY, c.echoFirstSpinZ, c.echoSecondSpinX, c.echoSecondSpinY, c.echoSecondSpinZ, 0, c.echoClock, now)
+  const pair = E.frameLightPair(new Float64Array(P.length), frame)
+  // and its lengths in the pass's r_s, its holes the pass's
+  const by = (own(R.holes, 1) - own(R.holes, 0)) / Math.hypot(...[0, 1, 2].map(k => pair[P.second + k] - pair[P.first + k]))
+  const at = P.clock
+  pair[at + C.closing] *= by ** 3
+  pair[at + C.kepler] *= Math.sqrt(by)
+  for (const key of ['merger', 'gap', 'floor', 'meet', 'mergedSize']) pair[at + C[key]] *= by
+  pair[at + C.precess] = 0
+  pair[P.sizes] = 1
+  pair[P.sizes + 1] = own(R.holes, 3)
+  for (let k = 0; k < 3; k++) {
+    pair[at + C.mergedAt + k] *= by
+    pair[P.centre + k] = own(R.centre, k)
+    pair[P.first + k] = own(R.centre, k) + own(R.holes, 0) * own(R.across, k)
+    pair[P.second + k] = own(R.centre, k) + own(R.holes, 1) * own(R.across, k)
+    for (const a of [0, 1]) pair[at + C.spins + 3 * a + k] = pair[P.spins + 3 * a + k] = own(R.spins + a, k)
+  }
+  const outlines = [c.shadowShape?.table, c.companionShape?.table]
+  return {
+    composite: c, pair, now, left: m.pair_clock.clockMerger(pair, at), width, height, focal: scene.frame.step.focal, zoom: c.cameraZoom,
+    bent: compositeReads(m, lastRays(calls), width, height, steps, outlines.every(Boolean) ? outlines : null),
+    clocked: lightFrom(heardField(m, pair), now), fallen: lightFrom(heardField(m, pair, { news: false }), now)
+  }
+}
+
+// `calls` less the uniforms of every program of the pair's rays but the last one drawn: the pass takes another where the
+// pair, as it merges, spins
+export function lastRays (calls) {
+  const programs = []
+  let program = null
+  for (const [name, args] of calls) {
+    if (name === 'useProgram') program = args[0]
+    programs.push(program)
+  }
+  const reads = calls.flatMap(([name, args], i) => (name.startsWith('uniform') && args[0]?.name === 'u_pairGrid' ? [programs[i]] : []))
+  const spare = new Set(reads.filter(one => one !== reads.at(-1)))
+  return calls.filter(([name], i) => !(name.startsWith('uniform') && spare.has(programs[i])))
 }
 
 const apart = (a, b) => 2 * Math.asin(Math.min(0.5 * Math.hypot(...less(a, b)), 1))

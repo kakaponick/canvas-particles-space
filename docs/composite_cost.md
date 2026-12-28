@@ -30,6 +30,7 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
 | A merger's wave out, the merged hole's lens and oval | 833 to 854 | 10.12.2026 |
 | A second hole of Size 1, by the light followed round both ([scene/pair_light.md](scene/pair_light.md)), Distance 8, and 2, touching | 274.4 and 312.5, its pass before it 2 387 and 4 227 (the composite 451.4 and 447.9 with two bends and no pass); a lone hole in the same run 274.0 (275.5) | 28.12.2026, a pod's RTX A4500 by Vulkan, `--rate 60 --readback 8 --readback-passes 'composite,pair rays'` |
 | The same at Distance 8, both holes at spin 0.9 | 276.3, the pass 6 024 | the same |
+| The same pair closing at Inspiral 1, at Distance 8, and from 2.8, near its merger | its pass 3 346 and 7 524 (by a circle's text with Peters' first order 2 524 and 6 141); on its circle in the same runs 2 343 (2 356), and 4 079 (4 194) touching | 28.12.2026, the same, `--seconds 0.5` |
 | A blast's light out round one hole (`{"blast":3}`) | 497.9 and 530.1 | 12.12.2026, `--rate 60` |
 | A blast round a hole of Spin 0.9, its echo on Kerr's ray | 1 530 to 1 690 | 10.12.2026, four runs |
 | A slow matter front's flare: Blast Clock 5, Matter Speed 0.03, Echo Stays Lit 0, the sheet 4 radii before the hole | 548.1 and 482.3 | 13.12.2026 |

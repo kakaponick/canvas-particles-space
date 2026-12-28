@@ -73,7 +73,7 @@ const PAIR_UNPACK_GLSL = `  // A texel of a pair's rays (pair_rays_pass.ts): the
 export const PAIR_READ_GLSL = `  uniform highp usampler2DArray u_pairRaysTable;
 ${PAIR_UNPACK_GLSL}`
 
-export const pairRaysFragment = (spun: boolean, steps: PairRaySteps = PAIR_RAY_STEPS) => `#version 300 es
+export const pairRaysFragment = (spun: boolean, closing: boolean, steps: PairRaySteps = PAIR_RAY_STEPS) => `#version 300 es
   precision highp float;
   precision highp int;
   out uvec4 texel;
@@ -101,7 +101,7 @@ ${CAMERA_WAVE_GLSL}
 
 ${MOTION_GLSL}
 
-${pairRaysGlsl(spun, steps)}
+${pairRaysGlsl(spun, closing, steps)}
 
 ${PAIR_PACK_GLSL}
 
@@ -244,22 +244,22 @@ export interface PairRaysView {
 }
 
 export interface PairRaysPass {
-  /** Hands the driver the program for a pair with a spinning hole, or for one without; a second call does nothing */
-  start: (spun: boolean) => void
+  /** Hands the driver the program of the `kind` a frame asks (PairRaysLaid's pairRaysOn, from 1); a second call does nothing */
+  start: (kind: number) => void
   waiting: () => number
   /** Whether that program is there; built at once where the frame is drawn whole */
-  ready: (spun: boolean, whole: boolean) => boolean
+  ready: (kind: number, whole: boolean) => boolean
   /** Whether it does not build */
-  failed: (spun: boolean) => boolean
+  failed: (kind: number) => boolean
   /** Lays the tables of a frame, `width` by `height` device pixels; `sky` the sky's middle and focal length, CSS pixels; `second`: whether it is the second view's. Leaves its framebuffer bound and the blending off */
   draw: (view: PairRaysView, width: number, height: number, ratio: number, sky: ArrayLike<number>, ring: Uint8Array, second: boolean) => void
   dispose: () => void
 }
 
 export function createPairRays (gl: WebGL2RenderingContext, parallel: KHR_parallel_shader_compile | null, vertices: number): PairRaysPass {
-  const builds: (ProgramBuild | null)[] = [null, null]
-  const programs: (ReturnType<typeof uniformsOf> | null)[] = [null, null]
-  const broken = [false, false]
+  const builds: (ProgramBuild | null)[] = [null, null, null, null]
+  const programs: (ReturnType<typeof uniformsOf> | null)[] = [null, null, null, null]
+  const broken = [false, false, false, false]
   // The coarse table and every pixel's, their framebuffers and the picture's size they were made for
   const views = createViewSets(
     () => ({ tables: [null, null] as (WebGLTexture | null)[], targets: [null, null] as (WebGLFramebuffer | null)[], width: 0, height: 0 }),
@@ -289,15 +289,15 @@ export function createPairRays (gl: WebGL2RenderingContext, parallel: KHR_parall
   const ringWords = new Uint32Array(RING_WORDS)
   const ringBytes = new Uint8Array(ringWords.buffer)
 
-  function start (spun: boolean) {
-    const at = spun ? 1 : 0
-    if (!builds[at] && !programs[at] && !broken[at]) builds[at] = startProgram(gl, VERTEX, pairRaysFragment(spun), { a_position: ATTRIBUTE_LOCATIONS.position })
+  function start (kind: number) {
+    const at = kind - 1
+    if (!builds[at] && !programs[at] && !broken[at]) builds[at] = startProgram(gl, VERTEX, pairRaysFragment((at & 1) > 0, (at & 2) > 0), { a_position: ATTRIBUTE_LOCATIONS.position })
   }
-  function ready (spun: boolean, whole: boolean) {
-    const at = spun ? 1 : 0
+  function ready (kind: number, whole: boolean) {
+    const at = kind - 1
     if (programs[at]) return true
     if (broken[at]) return false
-    start(spun)
+    start(kind)
     if (!whole && !programDone(gl, builds[at], parallel)) return false
     const program = finishProgram(gl, builds[at])
     builds[at] = null
@@ -326,7 +326,7 @@ export function createPairRays (gl: WebGL2RenderingContext, parallel: KHR_parall
   }
 
   function draw (view: PairRaysView, width: number, height: number, ratio: number, sky: ArrayLike<number>, ring: Uint8Array, second: boolean) {
-    const u = programs[view.pairRaysOn > 1 ? 1 : 0]
+    const u = programs[view.pairRaysOn - 1]
     if (!u) return
     const across = Math.floor((width - 1) / PAIR_PITCH) + 4
     const down = Math.floor((height - 1) / PAIR_PITCH) + 4
@@ -386,7 +386,7 @@ export function createPairRays (gl: WebGL2RenderingContext, parallel: KHR_parall
     start,
     waiting: () => builds.filter(build => build !== null && !programDone(gl, build, parallel)).length,
     ready,
-    failed: spun => broken[spun ? 1 : 0],
+    failed: kind => broken[kind - 1],
     draw,
     dispose () {
       for (const build of builds) dropProgram(gl, build)

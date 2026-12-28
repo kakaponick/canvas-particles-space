@@ -20,7 +20,8 @@ export const PAIR_RAYS = {
   centre: 0,
   // The way to the second hole from the main one at the moment 0, and the turn, radians a unit of time
   across: 1,
-  // A quarter of a turn on, and how fast the fourth power of the gap falls, a share of it a unit of time
+  // A quarter of a turn on, and how fast the fourth power of the gap falls by the pair's waves, a share of it a unit of
+  // time: 0 for a pair on its circle
   ahead: 2,
   // Each hole's place along that way from the centre, and their r_s
   holes: 3,
@@ -30,7 +31,10 @@ export const PAIR_RAYS = {
   camera: 5,
   // Each hole's spin, chi along its axis, and the nearest a distance from it is taken
   spins: 8,
-  length: 10
+  // Of a pair that closes (closingRun of pair_rays.ts): how much its top speed holds the closing back, the Orbit Floor as a
+  // share of the gap at 0, the moment the two are one, and what the floor adds to the angle
+  closes: 10,
+  length: 11
 } as const
 
 const row = (at: number) => `u_pairRays[${at}]`
@@ -44,6 +48,8 @@ export interface PairRaySteps {
   turns: number
   /** Steps at most: a touching pair of quick turn takes some 80, and 117 at the most */
   most: number
+  /** The same of a pair that closes, whose last turns are the quickest: some 220 where the two meet */
+  mostClosing: number
   /**
    * How far from either hole, in the main one's r_s, the rest of the bend is taken in closed form: by the coarse table's
    * rays, 0.1 px off on the median, and by a pixel's own, 0.3 px off, which stand among the shadows' edges
@@ -52,12 +58,15 @@ export interface PairRaySteps {
   farOwn: number
 }
 
-export const PAIR_RAY_STEPS: PairRaySteps = { share: 0.3, grows: 0.02, turns: 0.5, most: 160, far: 300, farOwn: 150 }
+// Newton's rounds on the gap of a pair that closes: a card's float is reached in 3 from where a round starts
+const GAP_ROUNDS = 3
+
+export const PAIR_RAY_STEPS: PairRaySteps = { share: 0.3, grows: 0.02, turns: 0.5, most: 160, mostClosing: 320, far: 300, farOwn: 150 }
 
 // How much of its r_s a hole is held to be hard, which a step is a share of the way to
 const HARD = '0.75'
 
-// The field's flow (pair_light_field.ts) along the picture's rays: the pair on its circle, or closing by its waves
+// The field's flow (pair_light_field.ts) along the picture's rays: the pair on its circle, or closing by its clock
 const rayFlow = (spun: boolean) => lightFlowGlsl(spun, {
   head: `  // The velocity of light at "place" and "time" with the momentum "p", by its parameter, and the slope "push" its
   // momentum follows; "lags" pairRayHeard's, "near" the distance from each hole in its own frame. Where "tells" is true
@@ -75,41 +84,72 @@ const rayFlow = (spun: boolean) => lightFlowGlsl(spun, {
 `
 })
 
-export const pairRaysGlsl = (spun = false, { share, grows, turns, most }: PairRaySteps = PAIR_RAY_STEPS) => `  uniform vec4 u_pairRays[${PAIR_RAYS.length}];
+// Where a pair that closes stands, in pairRayHeard: it keeps its clock's law (companion.ts: Peters' closing held below its
+// top speed, Kepler's turn held at the Orbit Floor), all by the gap at 0: a = 1 - d with d ((2 - d) (1 + a a) + q) = K t,
+// by Newton's rounds; its angle the integral of the turn over it, in closed form, no small K under a division. Past the
+// moment the two are one each goes on evenly
+const CLOSING_RUN = `    float closing = ${row(PAIR_RAYS.ahead)}.w;
+    vec4 closes = ${row(PAIR_RAYS.closes)};
+    float past = max(time - delay - closes.z, 0.0);
+    float when = time - delay - past;
+    float ran = closing * when;
+    // From above the root, which each part alone stands past
+    float whole = 1.0 + closes.x - ran;
+    gap = min(sqrt(sqrt(max(whole, 0.0))), closes.x > 0.0 ? whole / closes.x : 1.0e9);
+    float d = 1.0 - gap;
+    for (int i = 0; i < ${GAP_ROUNDS}; i++) {
+      d -= (d * ((2.0 - d) * (1.0 + gap * gap) + closes.x) - ran) / (4.0 * gap * gap * gap + closes.x);
+      gap = 1.0 - d;
+    }
+    float root = sqrt(gap);
+    float kepler = rate * (closes.y > 1.0 ? closes.y * sqrt(closes.y) : 1.0);
+    narrows = -closing / (gap * (4.0 * gap * gap * gap + closes.x));
+    float swings;
+    if (gap > closes.y) {
+      rate = kepler / (gap * root);
+      angle = kepler * when * (1.6 * (1.0 + root + gap + gap * root + gap * gap) + 2.0 * closes.x / root) / ((1.0 + root) * ((2.0 - d) * (1.0 + gap * gap) + closes.x)) +
+        (closes.y > 1.0 ? closes.w : 0.0);
+      swings = 0.5 * narrows * rate;
+    } else {
+      rate = kepler / (closes.y * sqrt(closes.y));
+      angle = rate * when - (closes.y > 1.0 ? 0.0 : closes.w);
+      swings = 2.0 * narrows * rate;
+    }
+    float falls = -12.0 * gap * gap * gap * gap / closing * narrows * narrows * narrows;
+`
+
+/** The pass's text. `spun`: a hole of the pair spins; `closing`: the pair closes, which no circle's rays are asked */
+export const pairRaysGlsl = (spun = false, closing = false, { share, grows, turns, most, mostClosing }: PairRaySteps = PAIR_RAY_STEPS) => `  uniform vec4 u_pairRays[${PAIR_RAYS.length}];
 
   // The hole "round" along the pair's line from its centre, heard at "y" from that centre at "time": "from" the place
   // as from the hole moved on evenly since, "speed" the hole's as it stood then and "fall" its rate, "later" how the
   // moment heard moves with the place, "line" the pair's then, from the main hole to the second, over the gap it has at
   // 0, and "runs" its rate. "delay" the light's from the hole, "lag" how much longer that is than from the centre: near
   // it as it comes in.
-  // A pair that closes falls in as its gap's fourth power falls evenly, by the waves it sends, and turns by Kepler's
-  // rate for the gap: u = 1 - K t, the gap u^(1/4), the angle rate (8 / 5) (1 - u^(5/8)) / K
+  // Of a pair that closes, CLOSING_RUN. Twin: closingRun of pair_rays.ts
   void pairRayHeard (vec3 y, float time, float round, inout float lag, out float delay, out vec3 from, out vec3 speed, out vec3 fall, out vec3 later,
     out vec3 line, out vec3 runs) {
     vec3 across = ${row(PAIR_RAYS.across)}.xyz;
     vec3 ahead = ${row(PAIR_RAYS.ahead)}.xyz;
     float rate = ${row(PAIR_RAYS.across)}.w;
-    float closing = ${row(PAIR_RAYS.ahead)}.w;
     float off = length(y);
     delay = off + lag;
     float angle = rate * (time - delay);
     float gap = 1.0;
     float narrows = 0.0;
-    if (closing > 0.0) {
-      float ran = closing * (time - delay);
-      float left = max(1.0 - ran, 0.0001);
-      gap = sqrt(sqrt(left));
-      float paced = 1.0 / (gap * sqrt(gap));
-      angle *= abs(ran) < 0.05 ? 1.0 + ran * (0.1875 + ran * (0.0859375 + ran * 0.05102539)) : 1.6 * (1.0 - left * paced) / ran;
-      rate *= paced;
-      narrows = -0.25 * closing / left;
-    }
-    float c = cos(angle);
+${closing ? CLOSING_RUN : ''}    float c = cos(angle);
     float s = sin(angle);
     line = gap * (c * across + s * ahead);
     vec3 ahead1 = gap * (c * ahead - s * across);
     runs = rate * ahead1 + narrows * line;
-    vec3 bends = 0.5 * narrows * rate * ahead1 - rate * rate * line;
+${closing
+    ? `    vec3 bends = swings * ahead1 - (rate * rate + falls) * line;
+    if (past > 0.0) {
+      line += past * runs;
+      bends = vec3(0.0);
+      rate = 0.0;
+    }`
+    : '    vec3 bends = 0.5 * narrows * rate * ahead1 - rate * rate * line;'}
     from = y - round * line;
     float there = max(length(from), 0.001);
     float more = (there - delay) / (1.0 - round * dot(from, runs) / there);
@@ -126,7 +166,7 @@ export const pairRaysGlsl = (spun = false, { share, grows, turns, most }: PairRa
     from -= delay * speed;
   }
 
-${lightHolesGlsl(spun)}
+${lightHolesGlsl(spun, closing)}
 
 ${rayFlow(spun)}
 
@@ -160,15 +200,20 @@ ${rayFlow(spun)}
     vec2 passed = vec2(0.0);
     from = look;
     steps = 0.0;
+    // How quickly the pair turns at its quickest: of one that closes, as the camera hears it, the latest moment of all, and
+    // no quicker than its floor holds it
+    float quickest = ${row(PAIR_RAYS.across)}.w;
     // Newton's first steps on the lags
     vec2 lags = vec2(0.0);
     for (int i = 0; i < 3; i++) {
       float delay; vec3 a; vec3 b; vec3 c; vec3 d; vec3 e; vec3 f;
       pairRayHeard(-centre, time, holes.x, lags.x, delay, a, b, c, d, e, f);
       pairRayHeard(-centre, time, holes.y, lags.y, delay, a, b, c, d, e, f);
-    }
+    ${closing ? `  float least = clamp(${row(PAIR_RAYS.closes)}.y, 0.3, 1.0);
+      quickest = min(length(f) / max(length(e), 0.001), ${row(PAIR_RAYS.across)}.w / (least * sqrt(least)));
+    ` : ''}}
     int stage = 0;
-    for (int i = 0; i < ${4 * most}; i++) {
+    for (int i = 0; i < ${4 * (closing ? mostClosing : most)}; i++) {
       vec3 push;
       vec2 near;
       vec4 flow = pairRayFlow(stageAt, stageTime, stageP, stage == 0, lags, push, near, now1, now2);
@@ -229,7 +274,7 @@ ${rayFlow(spun)}
         nearBefore = near;
         // Shorter toward a horizon, where the metric grows without end
         h = ${share.toFixed(4)} * min(near.x - ${HARD} * holes.z, near.y - ${HARD} * holes.w) * (1.0 + nearest * ${grows.toFixed(5)});
-        h = min(h, ${turns.toFixed(3)} / max(${row(PAIR_RAYS.across)}.w, 0.000001)) / quick;
+        h = min(h, ${turns.toFixed(3)} / max(quickest, 0.000001)) / quick;
         sumAt = flow;
         sumP = push;
         stageAt = at + 0.5 * h * flow.xyz;

@@ -59,17 +59,6 @@ function pairAgo (pair: Pair, back: number) {
   ago.gap = (span - closedGap(span, closing, top, on)) / SHADOW_RADII
 }
 
-// Seconds either side of the frame the gap is read over
-const NARROWS_SPAN = 0.0005
-/** How fast the pair's gap closes as the frame has it, a share of itself a second of the scene's clock */
-export function pairNarrows (pair: Pair) {
-  if (!(pair.closing > 0)) return 0
-  pairAgo(pair, NARROWS_SPAN)
-  const before = ago.gap
-  pairAgo(pair, 0)
-  return (before - ago.gap) / (NARROWS_SPAN * Math.max(ago.gap, 1e-6))
-}
-
 /**
  * Into `out`, how far from the pair's centre the main hole (or the `second`) stood `back` seconds of the scene's clock
  * before the frame, main hole radii along the scene's x, y and z; `plane` the pair's as it stands (tiltPlane's rows).

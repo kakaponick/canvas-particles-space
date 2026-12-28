@@ -168,6 +168,9 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
   const two = pair && lens ? EITHER : [false]
   add('pairRays', pair && lens && !falls)
   add('pairRaysSpun', pair && lens && !falls)
+  const closes = pair && lens && !falls && is('companionInspiral')
+  add('pairRaysClosing', closes)
+  add('pairRaysClosingSpun', closes)
   add('echoTable', is('blast') && pair && lens)
   add('echoSheet', is('blast') && pair && lens)
 

@@ -222,12 +222,14 @@ export function copyFrameSettings (frame: FrameInput, state: FrameCopied) {
  */
 export const PROGRAM_PARTS = {
   nebula: 2, ...BODY_PARTS, flows: 2, disc: 1, echoTable: 1, echoSheet: 4,
-  photons: 1, beams: 1, fieldRing: 1, marks: 1, orbitFramed: 1, system: 3, neutron: 1, pulsar: 1, planet: 1, sun: SUN_PROGRAMS, pairRays: 1, pairRaysSpun: 1
+  photons: 1, beams: 1, fieldRing: 1, marks: 1, orbitFramed: 1, system: 3, neutron: 1, pulsar: 1, planet: 1, sun: SUN_PROGRAMS, pairRays: 1, pairRaysSpun: 1, pairRaysClosing: 1, pairRaysClosingSpun: 1
 } as const
 export type ProgramPart = keyof typeof PROGRAM_PARTS
 const PART_NAMES = Object.keys(PROGRAM_PARTS) as ProgramPart[]
 // Each part's bit in a frame's sum of them
 const PART = Object.fromEntries(PART_NAMES.map((name, index) => [name, 1 << index])) as Record<ProgramPart, number>
+// The pass of a pair's rays by the frame's pairRaysOn, from 1
+const PAIR_RAYS_PARTS = [PART.pairRays, PART.pairRaysSpun, PART.pairRaysClosing, PART.pairRaysClosingSpun] as const
 
 /**
  * What a film's frames are drawn with beside the programs every scene has: the parts, the composite's variants and the step's
@@ -287,7 +289,7 @@ function frameParts (frame: FrameInput): number {
   }
   if (frame.system.beaming > 0) sum |= PART.pulsar
   if (frame.system.shown > 0 && frame.system.sun.on) sum |= PART.sun
-  if (c.pairRaysOn > 0) sum |= c.pairRaysOn > 1 ? PART.pairRaysSpun : PART.pairRays
+  if (c.pairRaysOn > 0) sum |= PAIR_RAYS_PARTS[c.pairRaysOn - 1]
   return sum
 }
 
@@ -1821,8 +1823,10 @@ export function createParticleRenderer (
       bodyStarts.donor()
       system.startGround()
     },
-    pairRays: () => pairMade().start(false),
-    pairRaysSpun: () => pairMade().start(true)
+    pairRays: () => pairMade().start(1),
+    pairRaysSpun: () => pairMade().start(2),
+    pairRaysClosing: () => pairMade().start(3),
+    pairRaysClosingSpun: () => pairMade().start(4)
   }
   // How many programs a frame drawn whole may take that the driver still compiles, every one of them started
   // first: those a film's frames take (expect), and with no film every one an effect builds on first use, the small
@@ -3790,7 +3794,7 @@ export function createParticleRenderer (
   // this frame's (prepareEcho)
   function partsAtHole (c: CompositeSettings, count: number) {
     if (count === 0 || c.fallU > 0 || !(c.horizon > 0 || c.companionRadius > 0)) return false
-    const wanted = compositeVariant(c.starTelescope > 0.5, false, true, c.discShare > 0, c.echo > 0, own.echoMovingOn > 0, c.kerrRays > 0, c.pairRaysOn > 0 && pairReady(c.pairRaysOn > 1))
+    const wanted = compositeVariant(c.starTelescope > 0.5, false, true, c.discShare > 0, c.echo > 0, own.echoMovingOn > 0, c.kerrRays > 0, c.pairRaysOn > 0 && pairReady(c.pairRaysOn))
     const stands = variantComposite(wanted, true)
     if (!stands && !variantFailed[wanted]) leftOut++
     return stands !== null
@@ -3800,9 +3804,9 @@ export function createParticleRenderer (
   let pairPass: PairRaysPass | null = null
   const pairMade = () => pairPass ??= createPairRays(gl, parallelCompile, QUAD_VERTEX_COUNT)
   // Whether it can be drawn, its program started if it is not
-  function pairReady (spun: boolean) {
-    const ready = pairMade().ready(spun, whole > 0)
-    if (!ready && !pairMade().failed(spun)) leftOut++
+  function pairReady (kind: number) {
+    const ready = pairMade().ready(kind, whole > 0)
+    if (!ready && !pairMade().failed(kind)) leftOut++
     return ready
   }
 
@@ -3839,7 +3843,7 @@ export function createParticleRenderer (
     // a blast's gas and its sky come in one frame and not a part at a time
     const layered = layers.shown
     // The light followed round a pair, once its pass is there: until then a second hole is drawn by straight light
-    const paired = settings.pairRaysOn > 0 && settings.fallU === 0 && pairReady(settings.pairRaysOn > 1)
+    const paired = settings.pairRaysOn > 0 && settings.fallU === 0 && pairReady(settings.pairRaysOn)
     const wanted = compositeVariant(telescope, settings.fallU > 0, layered || bodiesDue, settings.discShare > 0,
       settings.echo > 0, own.echoMovingOn > 0, settings.kerrRays > 0, paired)
     const drawable = layered || !bodiesDue ? wanted : wanted - SUPERNOVA_VARIANT

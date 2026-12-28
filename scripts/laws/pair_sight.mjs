@@ -5,7 +5,7 @@
 // Units: CSS pixels at the focal length, a 1080p frame; the scene's own where a law says so.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
-import { compositeReads, edgeOff, pairSeen, skyOff } from './pair_direct.mjs'
+import { closingSeen, compositeReads, edgeOff, lastRays, pairSeen, sceneBefore, skyOff } from './pair_direct.mjs'
 import { AT_REST, frameOf, sceneOf } from './stand_in.mjs'
 
 // The default pair before a camera straight on and still, nothing beside it drawn
@@ -33,13 +33,16 @@ export default function pairSight ({ law }, m) {
   // How far apart, pixels of its shadow's plane, the composite, which reads that plane by the ray followed round both holes
   // (pair_rays_pass.ts), draws the place at each horizon and the step the matter that stands there: a ring of the horizon
   // round the limb, both images of each
-  function apart (settings) {
+  // (`before`: so many r_s / c short of the pair's merger, not three frames in)
+  function apart (settings, before = null) {
     const { images } = texts()
     const calls = []
-    const { scene, input } = sceneOf(m, { ...PAIR, ...settings }, { calls, phases: false })
-    for (let frame = 0; frame < 3; frame++) scene.advance(1 / 60, input)
+    const all = { ...PAIR, ...settings }
+    const { scene, input } = before === null ? sceneOf(m, all, { calls, phases: false }) : sceneBefore(m, all, before, { calls })
+    if (before === null) for (let frame = 0; frame < 3; frame++) scene.advance(1 / 60, input)
     const { step, composite } = scene.frame
-    const reads = compositeReads(m, calls, 1920, 1080)
+    const outlines = [composite.shadowShape?.table, composite.companionShape?.table]
+    const reads = compositeReads(m, lastRays(calls), 1920, 1080, undefined, outlines.every(Boolean) ? outlines : null)
     const eye = [step.vanishX, step.vanishY, step.focal]
     const holes = [[step.holeX, step.holeY, step.holeSeen, step.holeFront], [step.companionX, step.companionY, step.companionSeen, step.companionFront]]
     const bents = [[step.bentMiddle, step.bentLevel, step.bentSlope, step.bentCurve], [step.companionBentMiddle, step.companionBentLevel, step.companionBentSlope, step.companionBentCurve]]
@@ -86,6 +89,79 @@ export default function pairSight ({ law }, m) {
     }
     return { most, mean, farthest }
   }
+
+  // The pairs that close: the Merger preset's, from near enough its end, and two equal holes at Inspiral 1 and 30
+  const BARE = { ...AT_REST, fieldEnabled: false, companionWaves: 0, gridSheet: 0 }
+  const CLOSING = [
+    ['the Merger preset', { ...BARE, cameraPitch: -55, blackHoleSize: 6, companionSize: 0.8, companionDistance: 2.5, companionInspiral: 2 }],
+    ['two equal holes, Inspiral 1', { ...BARE, companionSize: 1, companionDistance: 2.2, companionInspiral: 1 }],
+    ['two equal holes, Inspiral 30', { ...BARE, companionSize: 1, companionDistance: 3.6, companionInspiral: 30 }]
+  ]
+  const half = list => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]
+  // (the last moments at Inspiral 30 are left out: the news the rays leave out moves their light by a tenth of the frame)
+  const MOMENTS = CLOSING.flatMap(([name, settings], k) => (k < 2 ? [12, 6, 3, 1.5] : [12, 6]).map(before => [name, settings, before]))
+  law('The light round a pair that closes is the light of its own clock to the end: where the composite shows the sky, against light followed through the pair as its clock closes it and merges it, 12, 6, 3 and 1.5 r_s / c before the merger, within a pixel and what the merger\'s news, which the rays leave out, moves that light by', MOMENTS, (t, [name, settings, before]) => {
+    const seen = closingSeen(m, settings, before)
+    const { moved, one, doubt, points } = skyOff(seen, seen.clocked, 270, seen.fallen)
+    const where = `${name}, ${before} r_s / c before`
+    t.within(`${where}: the merger's moment by the clock, r_s / c`, seen.left, before, 0.01)
+    t.below(`${where}: points of ${points} dark in one of the two alone`, one, 1)
+    t.below(`${where}: pixels off on the median`, half(moved), 1 + half(doubt))
+  })
+
+  // (what pair_late.ts says it leaves where the two touch: 18 px. Past it: two equal holes at Inspiral 1 53 px from 6 r_s / c
+  // before on, at Inspiral 30 23 and 60, 6 and 3 before)
+  const BESIDE = [[CLOSING[0], 12], [CLOSING[0], 6], [CLOSING[0], 3], [CLOSING[1], 12], [CLOSING[2], 12]].map(([[name, settings], before]) => [name, settings, before])
+  law('Each hole of a pair that closes is drawn where its matter is, as one on its circle that touches the other: what stands just outside each horizon against that place of its shadow, up to 3 r_s / c before the merger in the Merger preset and 12 round two equal holes', BESIDE, (t, [name, settings, before]) => {
+    t.below(`${name}, ${before} r_s / c before: pixels between the two's middles`, apart(settings, before).mean, 18)
+  })
+
+  law('A closing pair\'s holes are heard where its clock had them: the place, the velocity and its rate a place hears of each hole in the pass\'s text (pairRayHeard), and the line the camera\'s own light is laid by (closingRun), against the clock\'s, each moment solved to the last digit', CLOSING.flatMap(([name, settings]) => [12, 3].map(before => [name, settings, before])), (t, [name, settings, before]) => {
+    const { pair, now, composite } = closingSeen(m, settings, before)
+    const E = m.blast_echo_moving
+    const P = E.LIGHT_PAIR
+    const H = m.pair_light_field.LIGHT_HEARD
+    const heard = readGlsl(cutFunction(m.pair_rays_pass.pairRaysFragment(false, true), 'pairRayHeard').text)
+    const uniforms = { u_pairRays: Array.from(composite.pairRays) }
+    const centre = pair.subarray(P.centre, P.centre + 3)
+    const lines = m.pair_rays_glsl.PAIR_RAYS
+    let place = 0
+    let speed = 0
+    let fall = 0
+    let line = 0
+    for (const back of [0, 4, 15, 60]) {
+      const when = Math.min(before - 0.1, 0) - back
+      // The line's own place, and how it runs
+      const stood = E.layLightPair(pair, when)
+      const run = m.pair_rays.closingRun(when)
+      const gap = composite.pairRays[4 * lines.holes + 1] - composite.pairRays[4 * lines.holes]
+      const R = m.pair_metric
+      for (let k = 0; k < 3; k++) {
+        const [across, ahead] = [lines.across, lines.ahead].map(row => composite.pairRays[4 * row + k])
+        line = Math.max(line, Math.abs(gap * (across * run.x + ahead * run.y) - (stood[R.PAIR_PLACES + 3 + k] - stood[R.PAIR_PLACES + k])),
+          Math.abs(gap * (across * run.dx + ahead * run.dy) - (stood[R.PAIR_SPEEDS + 3 + k] - stood[R.PAIR_SPEEDS + k])))
+      }
+      for (const y of [[2.5, 1, 0.5], [-3, 4, 2], [9, -6, 3], [-20, 10, 15]]) {
+        const far = Math.hypot(...y)
+        const time = when + far
+        const own = E.hearLight(pair, y.map((c, k) => c + centre[k]), time, 30)
+        for (const a of [0, 1]) {
+          const got = heard({}, `float lag = 0.0; float delay; vec3 from; vec3 speed; vec3 fall; vec3 later; vec3 line; vec3 runs; for (int i = 0; i < 4; i++) pairRayHeard(${vec(y)}, ${num(time)}, ${num(composite.pairRays[4 * lines.holes + a])}, lag, delay, from, speed, fall, later, line, runs);`,
+            ['from.x', 'from.y', 'from.z', 'speed.x', 'speed.y', 'speed.z', 'fall.x', 'fall.y', 'fall.z'], uniforms)
+          const miss = (from, at) => Math.hypot(...[0, 1, 2].map(k => got[from + k] - own[at + 3 * a + k]))
+          place = Math.max(place, miss(0, H.from) / Math.hypot(...own.subarray(H.from + 3 * a, H.from + 3 * a + 3)))
+          speed = Math.max(speed, miss(3, H.speeds))
+          fall = Math.max(fall, miss(6, H.falls))
+        }
+      }
+    }
+    const where = `${name}, ${before} r_s / c before`
+    t.above(`${where}: the camera's moment past the frame's, r_s / c`, now - Math.hypot(...centre), 0)
+    t.below(`${where}: a hole's place, a share of the way from it`, place, 1e-4)
+    t.below(`${where}: its velocity, of light's`, speed, 1e-4)
+    t.below(`${where}: that one's rate, c a r_s / c`, fall, 1e-3)
+    t.below(`${where}: the line between them and its rate, r_s`, line, 1e-4)
+  })
 
   // (within half a pixel to one and a half of the rays, to the first order in the holes' speeds: pair_late.ts says what is left)
   law('Each hole of a pair is drawn where its matter is: what stands just outside each horizon, on its limb, is shown where the composite, by the light followed round both holes, draws that place of its shadow; two equal holes at the default Distance, standing still and turning, face on and from the edge with one beside, before and almost behind the other, at Inspiral 0 and 30, and a second hole a quarter of the main one', t => {
@@ -349,7 +425,7 @@ export default function pairSight ({ law }, m) {
       t.below(`r_s a hole's place misses by, ${where}`, placeOff, placeBar)
       t.below(`the share its speed misses by, ${where}`, speedOff, speedBar)
       t.below(`the share its acceleration misses by, ${where}`, fallOff, fallBar)
-      t.above(`the closing's share of the holes' speed there`, -dot(gap, apartBy) / Math.hypot(...gap) / Math.hypot(...apartBy), 0.01)
+      t.above('the closing\'s share of the holes\' speed there', -dot(gap, apartBy) / Math.hypot(...gap) / Math.hypot(...apartBy), 0.01)
     }
   })
 

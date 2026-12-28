@@ -249,11 +249,9 @@ ${heard}
 ${tail}    return vec4(going, ticks);
   }`
 /**
- * The functions it calls. `closes`: the holes' speeds change along their paths, as on a circle they do not, and gamma with
- * them; the picture's rays leave that out, 0.003 r_s of a place on the sheet at Inspiral 1 round the closest pair and 0.5
- * some 6 r_s / c before a merger at Inspiral 30 (pair_rays.ts holds their simplification)
+ * The functions it calls. `closes`: whether the holes' speeds change along their paths, and gamma with them: on a circle they do not
  */
-export const lightHolesGlsl = (spun: boolean, closes = false) => `${spun ? SPUN_HOLE : STILL_HOLE}
+export const lightHolesGlsl = (spun: boolean, closes = true) => `${spun ? SPUN_HOLE : STILL_HOLE}
 
 ${push(spun, closes)}`
 
