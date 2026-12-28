@@ -127,8 +127,6 @@
     --card: 0.21 0.006 285.885;
     --card-foreground: 0.985 0 0;
     --card-head: 0.25 0.006 285.885;
-    /* The ground an element stands on: a card's here, the raised step's in .raised */
-    --surface: var(--card);
     /* What lies over a card is a step lighter than it (.raised has the tones that go on it): the preset has the two alike, and
        the operator could not tell them apart (28.12.2026) */
     --popover: 0.3 0.006 285.885;
@@ -145,6 +143,8 @@
     --hover: oklch(1 0 0 / 5%);
     --accent-foreground: 0.985 0 0;
     --destructive: 0.704 0.191 22.216;
+    /* Small words of a problem on a card's dark ground, on the raised step too: the operator's choice, by its contrast (28.12.2026) */
+    --destructive-text: 0.77 0.14 22.216;
     --ring: 0.552 0.016 285.938;
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
@@ -298,7 +298,6 @@ textarea {
      would come to the tint of a value below its default */
   .raised,
   [data-loop-open] {
-    --surface: var(--popover);
     --muted: 0.38 0.006 286.033;
     --accent: 0.38 0.006 286.033;
     --muted-foreground: 0.82 0.013 286.067;

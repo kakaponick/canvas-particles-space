@@ -34,7 +34,8 @@ scene moves as meant, at the pace meant.
 - Decided: «тут референсы не нужны» (28.12.2026), of this editor: it is built by the page's own rows. «твой дизайн сливается друг с
   другом, разные поверхности ничем друг от друга не отличаются» (28.12.2026), of the editor on the card's own ground: it and its row are one
   raised block, by DESIGN.md's Raised Step Rule. Then «найди похожий паттерн багов в дизайне» and «делай», of the pointed at and the chosen
-  drawn alike: the Accent Rule holds them apart.
+  drawn alike: the Accent Rule holds them apart. «этот вариант же лучше по контрастности», of the light red on a dark plate under a refused number,
+  over red on the raised ground: it stays.
 
 ## Films: the card, the player, the timeline
 

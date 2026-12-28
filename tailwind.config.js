@@ -22,9 +22,8 @@ export default {
         foreground: tone('--foreground'),
         card: tone('--card'),
         'card-foreground': tone('--card-foreground'),
-        // A card's header, and the ground of whatever surface an element stands on, for what covers a part of it
+        // A card's header
         'card-head': tone('--card-head'),
-        surface: tone('--surface'),
         // Under the pointer: weaker than what is chosen (`muted`, `accent`)
         hover: 'var(--hover)',
         popover: tone('--popover'),
@@ -38,6 +37,7 @@ export default {
         accent: tone('--accent'),
         'accent-foreground': tone('--accent-foreground'),
         destructive: tone('--destructive'),
+        'destructive-text': tone('--destructive-text'),
         ring: tone('--ring'),
         // White over any ground, a tenth of it and more
         border: 'var(--border)',

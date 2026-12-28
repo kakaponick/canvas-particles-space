@@ -134,7 +134,6 @@ which way a setting moved; a value with no order (a colour, a shape, words) is `
   cap, the line of a menu the pointer or the arrows are on.
 - **Hover** (`hover`): white at 5% over any ground, for what is under the pointer and not chosen.
 - **Card head** (`card-head`): a card's header, between the card and what is chosen.
-- **Surface** (`surface`): the ground of the surface an element stands on, for a line that covers a part of a row.
 - **A control's ground** (`input-fill`): an outline button's and a field's.
 - **Hairlines** (`border`, `input`): white at a tenth, under a row, inside a menu, round a button; at 15%, a card's
   edge, a menu's, a field's, a group's rule, an axis's baseline.
@@ -287,8 +286,8 @@ row's foot: a strong-hairline baseline, `subtle-foreground` ticks at round value
 at the value, and between the two the residual bar in the colour of the way the value moved, which the
 leading mark and the value take too. Off its default the value is led by the default and an arrow, in Micro
 `subtle-foreground`. The number's field is `background` with a 1 px `ring` edge over the value's place, 7.5rem wide; while its
-text is no value its edge is `destructive`, and the range it takes is said in Micro `destructive` where the name
-stands.
+text is no value its edge is `destructive`, and the range it takes is said in Micro `destructive-text`, a lighter red, on a `card` plate where the name
+stands, on the raised step too, where the plate is the darker one.
 
 ### Other rows (`controls/settings_section.tsx`, `controls/setting_slider.tsx`, `controls/row_parts.tsx`)
 A switch (a pill 1.75 by 1rem), a choice (the option's name in Data with a chevron, which opens the list), a
