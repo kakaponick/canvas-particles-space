@@ -5,7 +5,7 @@ What the lists of the deck keep, read before a change to one of them or to a ste
 
 - **A preset says what it shows** (`preset_control.tsx`, `preset_item.tsx`). A row begins with its still: a
   built-in's `public/presets/<id>.webp` (`docs/settings.md`), a saved one's taken of the scene as it is saved
-  or updated (`scene_still.ts`); in a film's Simulation none is taken, which Update says before the press
+  or updated (`scene_still.ts`); over a film none is taken, which Update says before the press
   where it would lose one, and the word said after either. A saved preset's words are how many settings stand
   off default and the category that holds the most. Under the card's first line, which keeps no reset, a block
   stays as the list scrolls: the still, the name and the words of the preset under the pointer or the focus,
@@ -65,7 +65,7 @@ What the lists of the deck keep, read before a change to one of them or to a ste
   what sets many at once is one named step (`recordAs`: a preset applied, a reset, a paste, a setup loaded,
   with the Bench it laid). A preset saved, updated, renamed or deleted is a step too (`recordPreset`: that
   preset with its Bench and still; what another page saved stays). 200 are kept, until the page reloads. A
-  film's writes are no step (a preset written meanwhile is, taken back once Films is closed), nor any before
+  film's writes are no step (a preset written meanwhile is, taken back once the scene is back), nor any before
   the opening hands the scene over; a text field keeps its own undo, and a film its own steps
   (`docs/film_rules/player.md`). Where the hand on the scene puts the camera is a step of the view's own
   history (`byHand`; `docs/ux_scene.md`), none of these.

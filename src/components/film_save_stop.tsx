@@ -16,11 +16,11 @@ interface SaveStopButtonsProps {
   className: string
 }
 
-/** The ways out of a video being saved: Cancel, and once it is pressed or the films are closed, the button that stops the save beside the one that keeps it */
+/** The ways out of a video being saved: Cancel, and once it is pressed or the scene is asked back, the button that stops the save beside the one that keeps it */
 function SaveStopButtons ({ save, describedBy, className }: SaveStopButtonsProps) {
   const { armed, closing, pressed, stop, leave, disarm, ask, keep } = save
   const group = useRef<HTMLDivElement>(null)
-  // Asked by the bar's Close films, the question may stand below what a short panel shows
+  // Asked by the bar's way back to the scene, the question may stand below what a short panel shows
   useEffect(() => { if (armed) group.current?.scrollIntoView({ block: 'nearest' }) }, [armed])
   return (
     <div
@@ -56,7 +56,7 @@ function SaveStopButtons ({ save, describedBy, className }: SaveStopButtonsProps
               // The armed look, in the size of the button beside it, whose edge and ring are a bordered button's
               className={cn(className, ARMED_BUTTON, STOP_WIDTH, 'border-danger text-label hover:border-danger hover:text-danger focus-visible:ring-danger')}
             >
-              {closing ? 'Stop and close' : 'Stop saving'}
+              {closing ? 'Stop and leave' : 'Stop saving'}
             </Button>
           </>
         )

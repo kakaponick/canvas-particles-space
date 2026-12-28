@@ -6,7 +6,7 @@ laws of the scene a film draws `docs/scene.md`'s.
 | The code | Its rules |
 |---|---|
 | The film and its plan: `src/lib/film.ts`, `film_events.ts`, `film_powers.ts`, `film_track.ts`, `agent_values.ts`, `opening.ts`, the title's sprite (`title_sprite.ts`, `title_draw.ts`, the scene's `useTitle`) | [film_rules/plan.md](film_rules/plan.md) |
-| The film's scene and its player: `film_play.ts`, `film_render.ts`, `film_live.ts`, `film_session.ts`, `film_mode.tsx`, `film_player.tsx`, `film_ui.ts`, `film_library.ts`, `film_timeline.ts(x)`, `timeline_store.ts`, `film_store.ts`, `film_programs.ts`, `film_steps.ts`, `film_keep.ts`, `film_lane_edits.ts`, `film_recent.ts`, `film_seek.ts`, `film_dock.ts`, `film_key_editor.tsx`, `film_keep_button.tsx`, `film_save_stop.tsx`, and the mode's shell before its chunk loads (`mode_shell.tsx`, `film_page.ts`) | [film_rules/player.md](film_rules/player.md) |
+| The film's scene and its player: `film_play.ts`, `film_render.ts`, `film_live.ts`, `film_session.ts`, `film_mode.tsx`, `films_card.tsx`, `film_player.tsx`, `film_ui.ts`, `film_library.ts`, `film_timeline.ts(x)`, `timeline_store.ts`, `film_store.ts`, `film_programs.ts`, `film_steps.ts`, `film_keep.ts`, `film_lane_edits.ts`, `film_recent.ts`, `film_seek.ts`, `film_dock.ts`, `film_key_editor.tsx`, `film_keep_button.tsx`, `film_save_stop.tsx`, and the mode's shell before its chunk loads (`mode_shell.tsx`, `film_page.ts`) | [film_rules/player.md](film_rules/player.md) |
 | A render that stops goes on: `render_copy.ts` | [film_rules/resume.md](film_rules/resume.md) |
 | One shot over several cards: `film_parts.ts`, `film_walk.ts` | [film_rules/parts.md](film_rules/parts.md) |
 | Over the frame (fade, shapes, captions, subtitles, inset, tilt): `film_inset.ts`, `film_graphics.ts`, `film_globe.ts`, `globe_*.ts`, `air_light.ts`, the globe's map scripts (`films/pictures/`: `earth_map.py`, `earth_pieces.py`, `fine_ground.py`, `pacific_clouds.py` with `pacific/`, `photo_light.py` and `photo_place.py` with `photos/`), `film_body.ts`, `film_captions.ts`, `caption_text.ts`, `speech_chunks.ts`, `platform_zones.ts`, `device_tilt.ts`, `public/fonts`, `index.css` | [film_rules/frame.md](film_rules/frame.md) |
@@ -23,7 +23,7 @@ laws of the scene a film draws `docs/scene.md`'s.
   playable file, which the library's globs in `film_library.ts` match): a script that looks for films imports
   them. A new key of `meta.json` goes into `META_KEYS` there and into `films/README.md`.
 - **The page holds only each film's title, kind and file**, as named imports, and fetches the rest of all of
-  them in one chunk as the film mode opens (`loadLibraryDetails`).
+  them in one chunk as the films' card or the palette opens (`loadLibraryDetails`).
 - **The library tells a film's length and shows its still**, neither read from the film as the page runs:
   the length is planned as the page is built, by the page's own planners over every film's file and a
   reel's clips (`scripts/film_lengths.mjs`, `virtual:film-lengths` of `vite.config.ts`; a film that does

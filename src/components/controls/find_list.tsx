@@ -4,6 +4,7 @@ import {
 } from 'react'
 import { Search, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { pictureOnShow } from '../../lib/film_page'
 
 // A field that finds by what is typed, with the list of what it found under it: the deck's palette (deck/bar.tsx) and
 // the field a film's timeline takes a lane from (film_timeline.tsx). The arrows move along the list, Enter takes the
@@ -108,10 +109,10 @@ const Line = memo(function Line<T> ({ hit, index, active, id, query, line, onPoi
   )
 }) as <T>(props: LineProps<T>) => ReactNode
 
-// Gives the focus to what held it, or to the scene where that is gone or nothing did
+// Gives the focus to what held it, or to the picture where that is gone or nothing did
 function giveFocus (held: HTMLElement | null) {
   if (held?.isConnected) held.focus({ preventScroll: true })
-  if (!held || document.activeElement !== held) document.querySelector<HTMLElement>('canvas[role="application"]')?.focus({ preventScroll: true })
+  if (!held || document.activeElement !== held) pictureOnShow()?.focus({ preventScroll: true })
 }
 
 export function FindField<T> ({ label, placeholder, find, line, onTake, takenMovesFocus = false, offers, nothing, shortcut, marks, fieldRef, onFocus, within, className, fieldClassName, listClassName }: FindFieldProps<T>) {

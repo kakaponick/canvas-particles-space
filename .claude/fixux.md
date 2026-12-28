@@ -11,7 +11,7 @@ under the pointer or learn which gesture does a thing; done, it has happened on 
 - Next: a gesture (a drag, a wheel) shown on the scene by its row, for the acts no press can do.
 - Decided: nothing yet.
 
-## Films: the panel, the player, the timeline
+## Films: the card, the player, the timeline
 
 The operator directs films of the scene and takes them away as video, a visitor plays them; done, the film moves as
 meant and stands as a file.
@@ -22,9 +22,14 @@ meant and stands as a file.
   Recent under a name of its own, with its frame.
 - 28.12.2026: a scene of a reel seen, the menu opened and a name found in it, 2 actions and 1 decision → 1 press on its frame in
   the list. An agent's panel laid over the page for the same was taken out.
-- Next: a video goes on being made while Films is closed, and says how long it has left.
+- 28.12.2026: films moved into the main window. A film named and played, 2 presses and a scroll through 57 → `/`, its name,
+  Enter, from anywhere. A setting changed over a film and back to the films, 4 presses by Simulation → 2, nothing to come
+  back from. Another scene from a film, 3 presses → 1 with Presets open. Back to one's own scene by the keys, Tab to a
+  button → Q.
+- Next: the palette finds a reel's scenes by their names, before the reel is opened.
 - Decided: «прошлый рефактор UI/UX вообще не поработал с фильмами» (26.12.2026): films come first in this work. «удобный плеер
   должен быть с выбором сцен из списка», no panel of an agent's own (28.12.2026).
+  «теперь это часть главного окна, я тебя просил» (28.12.2026): a film is never a page of its own.
 
 ## Presets
 
@@ -55,7 +60,7 @@ hundred and keeps an eye on what is changed; done, the scene or the setting stan
 - 28.12.2026, five reviews and all their findings: a switch reached straight from its family's name (10 of 18 ways lost →
   none), the bar's counts from the scene it names (27 on an untouched Whole Earth → 0), a docked card back in its place,
   settings found by common words (fov, resolution, slow motion).
-- Next: the films panel and a card's head in large text, which still leave a narrow window.
+- Next: a card's head in large text, which still leaves a narrow window.
 - Decided: «текущая оценка - 5/10» (28.12.2026), of the bar as it stood before. «фикси все находки» (28.12.2026), the counts
   from the preset among them.
 

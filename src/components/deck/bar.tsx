@@ -2,10 +2,11 @@ import {
   memo, useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent, type RefObject
 } from 'react'
-import { Bookmark, ChevronDown, Ellipsis, ListRestart, Maximize, Menu, Minimize, Redo2, Undo2 } from 'lucide-react'
+import { ArrowLeft, Bookmark, ChevronDown, Clapperboard, Ellipsis, ListRestart, Maximize, Menu, Minimize, Redo2, Undo2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useChangesFrom, useCountedFrom } from '../../hooks/use_changes'
+import { useChangesFrom, useCountedFrom, useFilmInHand } from '../../hooks/use_changes'
 import { NARROW, useNarrow } from '../../hooks/use_narrow'
+import { useSheetYields } from '../../hooks/use_timeline_shown'
 import { useViewport } from '../../hooks/use_viewport'
 import { SETTINGS_CATEGORIES, SETTINGS_CATEGORY_RUNS, type SettingsCategory } from '../../lib/settings_categories'
 import { isLetter } from '../../lib/key_ways'
@@ -17,7 +18,7 @@ import { sayOverScene } from '../../store/scene_pointer_store'
 import { categoryOf, shiftOf, setupIn, type Changes } from '../../store/setting_changes'
 import { turnInert, useTurnInert } from '../../store/setting_inert'
 import { compare, movedLast, stepName, useHistory, written } from '../../store/setting_history'
-import { BENCH_CARD, CHANGED_CARD, COLUMN_REM, SETTING_DRAG_TYPE, cardInSight, toggleControls, useWorkspace, type CardId } from '../../store/workspace_store'
+import { BENCH_CARD, CHANGED_CARD, COLUMN_REM, FILMS_CARD, SETTING_DRAG_TYPE, cardInSight, toggleControls, useWorkspace, type CardId } from '../../store/workspace_store'
 import { useTimelineStore } from '../../store/timeline_store'
 import { REDO_KEYS, UNDO_KEYS, keysOrTouch, withKeys } from '../../store/undo_words'
 import { FindField, FoundIn, type FindLine } from '../controls/find_list'
@@ -25,14 +26,14 @@ import { placeOf, soughtSetting } from '../controls/found_settings'
 import { MeasuredFps } from '../controls/frame_rate_control'
 import { PopMenu, type MenuItem } from '../controls/pop_menu'
 import { usePresetInUse } from '../../hooks/use_preset_in_use'
-import { FilmSettingsNote, FilmToggle } from '../mode_shell'
 import { CONTROLS_TITLE } from './cards'
 import { COMMANDS, applyPresetSaid, presetChoices, stepBack, stepOn, toggleFullscreen, type Command } from './commands'
+import { bringFilms, openFound, soughtFilms, type FoundFilm } from './found_films'
 import { revealSetting, settingIndex, waitsFor, type Found } from './hosts'
 
 // The bar: the one line the deck is worked from, along the top of the scene, each of its parts one Tab stop. At
-// its left the scene on show by its preset's name, which opens the presets; the palette, which finds any
-// setting, category, preset or command by what is typed and offers what was moved last; then the families of categories, a menu bar, each family a menu of its categories with what draws and what was
+// its left what is on show, the scene by its preset's name, which opens the presets, or a film by its own, with the way
+// back to the scene; the palette, which finds any setting, category, preset, film or command by what is typed and offers what was moved last; then the families of categories, a menu bar, each family a menu of its categories with what draws and what was
 // moved; at its right a toolbar of what is no category: the last step taken back and put again, the list of
 // what was changed, the Bench, the films, full screen, the deck's own menu, ruled apart by what they are for.
 // What it counts is what its viewer changed from the scene it names. Nothing in it moves: a count has its width
@@ -53,7 +54,7 @@ const FAMILY_HOLDS = [
 
 // The system's own pair, kept as written: left to the browser, its backplate would stand black under the label
 const FORCED = 'forced-colors:aria-expanded:bg-[Highlight] forced-colors:aria-expanded:text-[HighlightText] forced-colors:aria-expanded:[forced-color-adjust:none] forced-colors:aria-expanded:focus-visible:outline-[color:HighlightText]'
-// The button of an open menu, and the way out of the films: inverse
+// The button of an open menu: inverse
 const OPEN = cn('aria-expanded:bg-ink aria-expanded:text-carbon aria-expanded:focus-visible:outline-carbon', FORCED)
 // The button of a card that stands, for hours maybe: lit and underlined, no white block beside the picture
 const STANDS = cn('aria-expanded:bg-ink/10 aria-expanded:text-ink aria-expanded:shadow-[inset_0_-2px_0_0_theme(colors.ink)]', FORCED)
@@ -78,8 +79,8 @@ function toggleCard (id: CardId, button: HTMLElement, edge: 'left' | 'right' = '
 }
 
 function useCardShown (id: CardId) {
-  // Drawn again as the window turns narrow, where one card is in sight
-  useNarrow()
+  // Drawn again as the window turns narrow, where one card is in sight, and as a film's timeline takes its place there
+  useSheetYields()
   return useWorkspace(state => cardInSight(state, id))
 }
 
@@ -494,6 +495,7 @@ type Hit =
   | { kind: 'category', id: string, title: string }
   | ({ kind: 'setting' } & Found)
   | { kind: 'preset', id: string, name: string, description: string }
+  | FoundFilm
   | { kind: 'command', command: Command }
 
 // Everything the palette can find, with what tells two that answer alike apart: a category that
@@ -506,13 +508,14 @@ function sought (): Sought<Hit>[] {
     ...SETTINGS_CATEGORY_RUNS.flat().map(({ id, title, help }): Sought<Hit> => ({ item: { kind: 'category', id, title }, names: [title], far: help, lean: idle.has(id) ? 0.25 : -1 })),
     ...settingIndex().map(row => soughtSetting<Hit>({ kind: 'setting', ...row }, row, (idle.has(row.category) ? 0.75 : 0) - (shiftOf(row.key, state) ? 0.25 : 0))),
     ...presetChoices().map((preset): Sought<Hit> => ({ item: { kind: 'preset', ...preset }, names: [preset.name], around: 'preset', far: preset.description, lean: 0.3 })),
+    ...soughtFilms(),
     ...COMMANDS.filter(command => !command.idle?.()).map((command): Sought<Hit> => ({ item: { kind: 'command', command }, names: [command.label], around: command.also, lean: 0.2 }))
   ]
 }
 const search = (query: string) => rankByWords(query, sought())
 
 const hitName = (hit: Hit) => hit.kind === 'category' ? hit.title : hit.kind === 'command' ? hit.command.label : hit.name
-const hitKey = (hit: Hit) => hit.kind === 'category' ? `c:${hit.id}` : hit.kind === 'setting' ? `s:${hit.category}:${hit.key}` : hit.kind === 'preset' ? `p:${hit.id}` : `k:${hit.command.label}`
+const hitKey = (hit: Hit) => hit.kind === 'category' ? `c:${hit.id}` : hit.kind === 'setting' ? `s:${hit.category}:${hit.key}` : hit.kind === 'preset' ? `p:${hit.id}` : hit.kind === 'film' ? `f:${hit.path}` : `k:${hit.command.label}`
 
 const SHIFT_SIGN = { up: '▴', down: '▾', moved: '▪' } as const
 
@@ -523,7 +526,7 @@ function HitFacts ({ hit, active }: { hit: Hit, active: boolean }) {
   if (hit.kind !== 'setting') {
     return (
       <span className={cn('shrink-0 truncate text-micro', quiet)}>
-        {hit.kind === 'category' ? 'Category' : hit.kind === 'preset' ? 'Preset' : hit.command.keys ? keysOrTouch(`Command · ${hit.command.keys}`, 'Command') : 'Command'}
+        {hit.kind === 'category' ? 'Category' : hit.kind === 'preset' ? 'Preset' : hit.kind === 'film' ? 'Film' : hit.command.keys ? keysOrTouch(`Command · ${hit.command.keys}`, 'Command') : 'Command'}
       </span>
     )
   }
@@ -545,15 +548,15 @@ function HitFacts ({ hit, active }: { hit: Hit, active: boolean }) {
 }
 
 // The palette: what is typed is looked for among the categories, every setting's name, group, category and
-// hint, the presets and the deck's own commands, a slip of the hand forgiven, and the list under it is taken
+// hint, the presets, the films and the deck's own commands, a slip of the hand forgiven, and the list under it is taken
 // with the arrows and Enter: a category opens its card, a setting is shown in its card with the focus on its
-// control, so the arrows move it at once, a preset is applied, a command done. A slash from anywhere comes
+// control, so the arrows move it at once, a preset is applied, a film played where the scene stands, a command done. A slash from anywhere comes
 // here
 const paletteLine = (hit: Hit): FindLine => ({
   key: hitKey(hit),
   name: hitName(hit),
   kind: hit.kind,
-  title: hit.kind === 'setting' ? hit.hint : hit.kind === 'preset' ? hit.description : undefined,
+  title: hit.kind === 'setting' ? hit.hint : hit.kind === 'preset' || hit.kind === 'film' ? hit.description : undefined,
   facts: active => <HitFacts hit={hit} active={active} />
 })
 // Before a word is typed: the settings the hand moved last, to come back to one without its name or its family. One
@@ -581,6 +584,7 @@ function takeHit (hit: Hit, field: HTMLInputElement | null) {
   if (hit.kind === 'category') useWorkspace.getState().show(hit.id, undefined, opener)
   else if (hit.kind === 'setting') revealSetting(hit.key, undefined, opener)
   else if (hit.kind === 'preset') applyPresetSaid(hit.id, hit.name)
+  else if (hit.kind === 'film') openFound(hit)
   else hit.command.run()
 }
 
@@ -588,14 +592,15 @@ function Palette () {
   const view = useViewport()
   return (
     <FindField
-      label="Find anything: a setting, a category, a preset or a command"
+      label="Find anything: a setting, a category, a preset, a film or a command"
       // A phone's field holds the short word whole, the narrowest one's the sign alone
       placeholder={view.width < 22 * view.rem ? '' : view.width < 30 * view.rem ? 'Find' : 'Find anything'}
       find={search}
       line={paletteLine}
       offers={MOVED_LAST}
       onTake={takeHit}
-      nothing="Nothing matches. Try a setting's name or what it does (glow, spin, trail), a preset, or a command (undo, reset, link)."
+      onFocus={bringFilms}
+      nothing="Nothing matches. Try a setting's name or what it does (glow, spin, trail), a preset, a film, or a command (undo, reset, link)."
       shortcut="/"
       marks={PALETTE_MARKS}
       // Short of room, it gives way before the scene's name does. Under 48rem the buttons beside it leave it none for
@@ -609,8 +614,8 @@ function Palette () {
 
 // ---- What is not a category
 
-// The step that would be taken back (stepBack), by its name, and the one that would be put again. While the deck stands
-// for a film they are the film's own, as Ctrl+Z is there (use_film_history.ts), and none of the page's is offered
+// The step that would be taken back (stepBack), by its name, and the one that would be put again. While a film is on
+// show they are the film's own, as Ctrl+Z is there (use_film_history.ts), and none of the page's is offered
 function useSteps () {
   const page = useHistory(state => state.last)
   const pageNext = useHistory(state => state.next)
@@ -739,6 +744,27 @@ function BenchButton ({ named }: { named: boolean }) {
   )
 }
 
+// The films' button: it shows and puts away their card, the library with the film on show
+function FilmsButton ({ named }: { named: boolean }) {
+  const shown = useCardShown(FILMS_CARD)
+  return (
+    <button
+      type="button"
+      data-films-toggle=""
+      data-roving=""
+      tabIndex={-1}
+      aria-expanded={shown}
+      aria-label="Films"
+      title="Films: the library, and what is done to the film on show"
+      onClick={event => toggleCard(FILMS_CARD, event.currentTarget)}
+      className={nameTool(named, STANDS)}
+    >
+      <Clapperboard aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+      {named && <span className="max-md:hidden">Films</span>}
+    </button>
+  )
+}
+
 function Fullscreen () {
   const [isFullscreen, setIsFullscreen] = useState(false)
   // The listener follows the result, Esc and the browser's own exit included
@@ -795,6 +821,41 @@ function PresetInUse ({ tight }: { tight: boolean }) {
           </>
         )}
     </button>
+  )
+}
+
+// The film on show, in the slot the scene's name has, one width with it, so a film that comes or goes moves nothing: the
+// way back to the scene, then the film's name, which shows and puts away the films as the preset's does the presets.
+// Under 48rem, where the bar has no room for a name, the way back stands alone
+function FilmOnShow ({ tight }: { tight: boolean }) {
+  const title = useFilmInHand()
+  const { name } = usePresetInUse()
+  const shown = useCardShown(FILMS_CARD)
+  return (
+    <div data-film-on-show="" className={cn('flex w-52 shrink border-r border-rule-strong max-md:w-auto max-md:shrink-0', tight ? 'md:min-w-32' : 'md:min-w-40')}>
+      <button
+        type="button"
+        data-back-to-scene=""
+        aria-label={`Back to the scene: ${name}`}
+        aria-keyshortcuts="Q"
+        title={withKeys(`Back to the scene, ${name}`, 'Q')}
+        onClick={() => useFilmStore.getState().setOpen(false)}
+        className={cn(TOOL_BUTTON, 'border-r border-rule text-ink')}
+      >
+        <ArrowLeft aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+      </button>
+      <button
+        type="button"
+        aria-expanded={shown}
+        aria-label={`Film on show: ${title}. ${shown ? 'Close' : 'Open'} the films`}
+        title={`${title}\n${shown ? 'Close the films' : 'Films: take another, or save this one'}`}
+        onClick={event => toggleCard(FILMS_CARD, event.currentTarget)}
+        className={cn(BAR_BUTTON, STANDS, 'min-w-0 flex-1 shrink max-md:hidden')}
+      >
+        <span className="truncate font-medium text-ink">{title}</span>
+        <ChevronDown aria-hidden="true" className={cn('ml-auto h-3.5 w-3.5 shrink-0', shown && 'rotate-180')} strokeWidth={1.75} />
+      </button>
+    </div>
   )
 }
 
@@ -882,56 +943,36 @@ function useFold (ref: RefObject<HTMLElement | null>, holds: string) {
   return fold
 }
 
-// The least room of a film's note: whole but for a long name of its film, or, with the bar folded to its marks, its two
-// buttons, Reset as its sign, and 3rem of the name; and the frame rate's beside it
-const noteRoom = (tight: boolean, fps: boolean) => tight
-  ? fps ? 'min-w-[15.6875rem]' : 'min-w-[10.9375rem]'
-  : fps ? 'min-w-[21.875rem]' : 'min-w-[17.125rem]'
-
-// With a film on show and its panel open the scene's settings are not at hand: the bar is its right end
-// alone, over the film's corner, as small as it can be
-function Bar ({ whole }: { whole: boolean }) {
+// The one line everything is opened from, over the scene and over a film alike
+function Bar () {
   const ref = useRef<HTMLElement>(null)
   const tools = useRef<HTMLDivElement>(null)
   // It stands in the room between the families and the tools and cannot be cut short: the bar folds for it
   const fps = useParticleStore(state => state.fpsCounter)
-  // The deck stands for a film: its note is the film's name there, and the preset of the page is none of the film's
-  const filmNote = useFilmStore(state => state.open && state.tweaking)
   // Large text makes a wide window narrow: the families would fit side by side there, over the find field's room
   const narrow = useNarrow()
-  const fold = useFold(ref, `${fps} ${filmNote} ${narrow}`)
+  const film = useFilmStore(state => state.open)
+  const fold = useFold(ref, `${fps} ${narrow} ${film}`)
   const tight = fold === MOST_FOLDED
   const roving = useRoving(tools)
   const named = fold === 0 || fold === 2
-  // A film on show has its own full screen, of its stage, in its transport: the page's leaves the bar then
-  const filmLoaded = useFilmStore(state => state.entry !== null)
   return (
     <header
       ref={ref}
       data-deck-bar=""
       data-fold={fold}
-      className={cn(
-        'fixed right-0 top-0 z-[60] flex h-[var(--bar)] items-stretch border-b border-rule-strong bg-surface',
-        whole ? 'left-0' : 'border-l'
-      )}
+      className="fixed left-0 right-0 top-0 z-[60] flex h-[var(--bar)] items-stretch border-b border-rule-strong bg-surface"
     >
-      {whole && (
-        <>
-          {!filmNote && <PresetInUse tight={tight} />}
-          <Palette />
-          <nav aria-label="Settings" className="relative flex h-full shrink-0 items-stretch">
-            {fold >= 2 || narrow ? <AllFamilies named={!tight || !(fps || filmNote)} /> : <Families />}
-          </nav>
-          {/* The film the deck stands for, and the room between the families and the bar's right end. It is never
-              narrower than what it holds, which would lie over the families unseen by the bar's measure; a film's note
-              alone is cut short to fit: the bar folds for the room it reads whole in, and folded to its marks leaves it
-              its two buttons and the start of the name, the palette's field and the families' button giving way */}
-          <div className={cn('flex flex-1 items-center justify-end gap-2 max-md:hidden', tight ? 'px-1' : 'px-2', filmNote && noteRoom(tight, fps))}>
-            <SceneFps />
-            <FilmSettingsNote />
-          </div>
-        </>
-      )}
+      {film ? <FilmOnShow tight={tight} /> : <PresetInUse tight={tight} />}
+      <Palette />
+      <nav aria-label="Settings" className="relative flex h-full shrink-0 items-stretch">
+        {fold >= 2 || narrow ? <AllFamilies named={!tight || !fps} /> : <Families />}
+      </nav>
+      {/* The room between the families and the bar's right end, never narrower than what it holds, which would lie over the
+          families unseen by the bar's measure */}
+      <div className={cn('flex flex-1 items-center justify-end gap-2 max-md:hidden', tight ? 'px-1' : 'px-2')}>
+        <SceneFps />
+      </div>
       <div
         ref={tools}
         role="toolbar"
@@ -941,25 +982,19 @@ function Bar ({ whole }: { whole: boolean }) {
         className="flex shrink-0 items-stretch"
       >
         {/* The setup: its steps, what stands off, what is kept at hand */}
-        {whole && (
-          <div role="none" className={TOOLS}>
-            <History />
-            <ChangedButton named={named} />
-            <BenchButton named={named} />
-          </div>
-        )}
-        {/* While the deck stands for a film its note is the way back to the films, and the transport has the film's own
-            list of keys. Under 48rem the note leaves the bar, and the way back stands here */}
-        <div role="none" className={cn(TOOLS, !whole && 'border-l-0', filmNote && 'md:hidden')}>
-          <FilmToggle className={nameTool((whole && named) || !whole, cn(OPEN, 'whitespace-nowrap'))} named={whole && named} />
+        <div role="none" className={TOOLS}>
+          <History />
+          <ChangedButton named={named} />
+          <BenchButton named={named} />
         </div>
-        {/* The page itself */}
-        {(whole || !filmLoaded) && (
-          <div role="none" className={TOOLS}>
-            <Fullscreen />
-            {whole && <DeckMenu />}
-          </div>
-        )}
+        <div role="none" className={TOOLS}>
+          <FilmsButton named={named} />
+        </div>
+        {/* The page itself. Under 48rem the way back from a film has the room of full screen, which its transport has too */}
+        <div role="none" className={TOOLS}>
+          {!(film && narrow) && <Fullscreen />}
+          <DeckMenu />
+        </div>
       </div>
     </header>
   )

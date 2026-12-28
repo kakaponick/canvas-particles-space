@@ -81,7 +81,7 @@ export const useTurnInert = (category: SettingsCategory) => useInertStore(state 
 // spring it hangs on are the page's, and no setting of the film turns them on
 const AFTER_POINTER: readonly string[] = [...CURSOR_SETTING_KEYS, ...HOLE_SPRING]
 export const useIdleInFilm = (key: string) => useFilmStore(state =>
-  state.open && state.tweaking && AFTER_POINTER.includes(key) ? 'in a film the hole stands at Position X and Position Y, whatever the pointer does' : undefined)
+  state.open && AFTER_POINTER.includes(key) ? 'in a film the hole stands at Position X and Position Y, whatever the pointer does' : undefined)
 
 // The hole's mass is not read where what stands in its place has a mass or a size of its own (life_size.ts)
 const MEASURED = { hole: undefined, Earth: 'the Earth stands here, measured by its own size', 'neutron star': 'a neutron star stands here, and weighs 1.4 suns' } as const

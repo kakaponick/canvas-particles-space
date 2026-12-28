@@ -1,4 +1,4 @@
-// The still of each film of films/, shown beside its title in the film mode's library (film_mode.tsx):
+// The still of each film of films/, shown beside its title in the films' card (films_card.tsx):
 // public/films/<folder>.jpg, 192 x 108, one frame as the render makes it, drawn by the film server on a shared pod
 // (pod_first.mjs). Run it when a film is made, or when what a film draws changes:
 //

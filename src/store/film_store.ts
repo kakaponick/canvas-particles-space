@@ -2,8 +2,8 @@ import { create } from 'zustand'
 import { RECENT_LONGEST, recentMerged, recentOf, recentPictured, recentWith, type FilmSource, type RecentFilm } from '../lib/film_recent'
 import type { PlanNote } from '../lib/plan_notes'
 
-// The page's film mode: whether it is open, the film in it and how it plays, a video being saved, and the
-// films opened before. The quality, the sound's mute and loudness, the loop, the films opened before and
+// The page's films: whether one is on show in the scene's place, the film in hand and how it plays, a video being saved,
+// and the films opened before. The quality, the sound's mute and loudness, the loop, the films opened before and
 // where each long film was left outlast a reload; the rest, the pace included, lives with the page
 const STORAGE_KEY = 'films-v1'
 // How long what was done to the film stays said over its picture, in ms: two short lines read
@@ -59,7 +59,7 @@ export interface Remembered {
   refused: '' | 'length' | 'storage' | 'changed'
 }
 
-// How the panel's library was left, for the way back to it: what is typed in the search, whether Scratch is unfolded and
+// How the card's library was left, for the way back to it: what is typed in the search, whether Scratch is unfolded and
 // whether all of Recent is, how far the rows are scrolled (null before the first time) with the film in hand then, whose
 // row is not brought into view again, and the film Scratch was last unfolded for by itself, so it does not undo its
 // user's folding
@@ -94,6 +94,8 @@ export type SaveEnd = { how: 'saved', name: string } | { how: 'stopped' } | { ho
 export const SAVING_HOLDS = 'A video is being saved: wait, or cancel it'
 
 interface FilmState {
+  // A film is on show where the scene stands, and the deck is the film's; false, and the scene is back with the film
+  // still in hand
   open: boolean
   // A film plays in the page's own scene (film_in_scene.ts, ?live=): its words are on the page, and the
   // page's own words over the scene (the hints, the hole's anchor) step aside for them
@@ -133,12 +135,10 @@ interface FilmState {
   zooms: boolean
   holds: boolean
   turned: boolean
-  // The Settings panel stands in for the films panel and changes the film (film_session.ts), and the settings
-  // the viewer has taken over from the film so far
-  tweaking: boolean
+  // The settings the viewer has taken over from the film so far, moved in the deck's cards (film_session.ts)
   changed: string[]
   // What Keep would write at the second on screen (film_keep.ts): the camera's settings the hand has turned, then
-  // the ones moved in Simulation
+  // the ones moved in the deck
   keeps: string[]
   // What was last done to the film, said over its picture for a moment with the way back beside it (sayOverFilm),
   // counted by `told`, until `saidUntil` on the page's clock (performance.now)
@@ -166,10 +166,9 @@ interface FilmState {
   positions: Record<string, number>
   // The second a long film was taken up at as it opened, while the stage says so
   resumedAt: number | null
-  // Closing over a video being made asks first: it would end the minutes it took. closeFilms does not ask
+  // Going back to the scene over a video being made asks first: it would end the minutes it took. closeFilms does not ask
   setOpen: (open: boolean) => void
   closeFilms: () => void
-  setTweaking: (tweaking: boolean) => void
   setQuality: (quality: FilmQualityChoice) => void
   setOrder: (order: LibraryOrder) => void
   setMuted: (muted: boolean) => void
@@ -276,7 +275,6 @@ export const useFilmStore = create<FilmState>((set, get) => ({
   zooms: false,
   holds: false,
   turned: false,
-  tweaking: false,
   changed: [],
   keeps: [],
   said: '',
@@ -297,9 +295,7 @@ export const useFilmStore = create<FilmState>((set, get) => ({
     else if (saving && saving.phase !== 'finishing') set({ closeAsks: closeAsks + 1 })
     else closeFilms()
   },
-  // Leaving the mode leaves its Settings too
-  closeFilms: () => set({ open: false, tweaking: false }),
-  setTweaking: (tweaking) => set({ tweaking }),
+  closeFilms: () => set({ open: false }),
   setOrder: (order) => {
     set({ order })
     store({ order })

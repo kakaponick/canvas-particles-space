@@ -15,7 +15,8 @@
 // value: they come back undefined. A check that reads a number adds `+ 0` in the page or compares there.
 // A new profile each time also means the browser draws each kind of content (a card, the list of a search)
 // for the first time in every run, which holds the page's frames up for 0.1 to 0.2 s once: the page's own
-// cost is measured after a reload inside one browser.
+// cost is measured after a reload inside one browser. A walk of the page that opens films keeps one browser of its own
+// for all its scripts, started with a --user-data-dir in scratch/, each script in a tab of it: a film's programs compile once.
 //
 // A drag with the browser's own mouse is Input.dispatchMouseEvent: a press, moves and a lift. A move with
 // the button held says `button: 'left'` beside `buttons: 1`, or the browser starts no drag from a draggable.

@@ -24,7 +24,7 @@ import { createScroller, wheelTurn } from '../lib/scroll_motion'
 import { rankByWords, type Sought } from '../lib/word_match'
 import { categoryOf } from '../store/setting_changes'
 import { readGate } from '../lib/simulation_specs'
-import { nameOfSetting, settingIndex, standOf, waitsFor } from './deck/hosts'
+import { askPalette, nameOfSetting, settingIndex, standOf, waitsFor } from './deck/hosts'
 import { FindField, FoundIn, type FindLine } from './controls/find_list'
 import { placeOf, soughtSetting } from './controls/found_settings'
 import { PopMenu } from './controls/pop_menu'
@@ -98,7 +98,7 @@ function Playhead ({ duration }: { duration: number }) {
 }
 
 // What a lane's value is at the film's second, never so wide that the lane's name goes: the hand's, in ink, where it was
-// moved in Simulation, which stands for the whole film. A leaf on the reported time
+// moved in the deck, which stands for the whole film. A leaf on the reported time
 function LaneValue ({ lane }: { lane: TimelineLane }) {
   const time = useFilmStore(state => state.seekTo ?? state.time)
   const taken = useFilmStore(state => state.changed)
@@ -884,7 +884,7 @@ function NothingMoves () {
     // Over the playhead's line, which would run through its words, and in sight however far the time is scrolled
     <div className="sticky left-0 z-[3] flex w-[100cqw] flex-wrap items-center gap-x-3 gap-y-2 bg-surface px-2 py-3 text-ink-2">
       <p>Nothing moves in this film yet. Go to the second a move should end at, drag the picture to turn it or change a setting, then press Keep.</p>
-      <Button variant="outline" onClick={() => useFilmStore.getState().setTweaking(true)} className="h-6 shrink-0 gap-1.5 rounded-sm border-rule-strong bg-transparent px-2 text-label font-medium text-ink-2 hover:border-ink-2 hover:bg-ink/10 hover:text-ink [@media(pointer:coarse)]:h-11">
+      <Button variant="outline" onClick={askPalette} className="h-6 shrink-0 gap-1.5 rounded-sm border-rule-strong bg-transparent px-2 text-label font-medium text-ink-2 hover:border-ink-2 hover:bg-ink/10 hover:text-ink [@media(pointer:coarse)]:h-11">
         <SlidersHorizontal aria-hidden="true" />
         Change a setting
       </Button>
@@ -951,7 +951,7 @@ function FilmTimeline () {
   const still = useStillHeight(dock, timeline, status === 'loading')
   useKeyClipboard()
 
-  // Read again as a setting is moved in Simulation, which may open a gate
+  // Read again as a setting is moved in the deck, which may open a gate
   const waits = useMemo(() => {
     const waitsOf = timeline && taken ? waitingIn(timeline) : () => ''
     return new Map(timeline?.lanes.map(lane => [lane.id, waitsOf(lane.id)]))

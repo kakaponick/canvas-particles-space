@@ -228,7 +228,6 @@ function SystemValue ({ lane, value, at, goThere, change }: ValueProps) {
     if (useFilmStore.getState().saving) return sayOverFilm(SAVING_HOLDS)
     goThere()
     useTimelineStore.getState().setProblem('')
-    useFilmStore.getState().setTweaking(true)
     // Along the right edge, so the middle of the picture, where the bodies are seen, stays free
     revealSetting(lane.id, window.innerWidth, from)
     sayOverFilm('Change the bodies in Star System', `Keep then writes them into the keyframe at ${at}`)

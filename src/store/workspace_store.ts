@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import { NARROW } from '../hooks/use_narrow'
+import { timelineHasFoot } from '../hooks/use_timeline_shown'
+import { pictureOnShow } from '../lib/film_page'
 import { mergedBenches, mergedDeck, type Benches } from '../lib/deck_merge'
 import type { SimulationPreset } from '../lib/simulation_presets'
 import { BUILT_IN_PRESETS, DEFAULT_PRESET_ID, usePresetStore } from './preset_store'
@@ -20,8 +22,10 @@ export const CHANGED_CARD = 'changed'
 export const BENCH_CARD = 'bench'
 // What the mouse, a finger and the keys do (deck/controls_list.tsx)
 export const CONTROLS_CARD = 'controls'
+// The library of films with the film on show (films_card.tsx)
+export const FILMS_CARD = 'films'
 /** Whether a card is one of the lists, which have a peek of their own */
-export const isListCard = (id: CardId) => id === CHANGED_CARD || id === BENCH_CARD || id === CONTROLS_CARD
+export const isListCard = (id: CardId) => id === CHANGED_CARD || id === BENCH_CARD || id === CONTROLS_CARD || id === FILMS_CARD
 
 // A kept card stands in the stack along the left or the right edge, or floats where it was put
 export type Dock = 'left' | 'right' | 'float'
@@ -90,6 +94,9 @@ export const BAR_REM = 2.5
 export const COARSE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
 export const barPx = (rem: number) => (COARSE || window.matchMedia(NARROW).matches ? 2.75 * rem + 1 : BAR_REM * rem)
 export const MOST_COLUMNS = 4
+
+// The room the films' card is given in a stack, rem: its library scrolls inside it (films_card.tsx)
+export const FILMS_ROOM_REM = 30
 
 const PLACE: CardPlace = { dock: 'float', x: 8, y: 48, columns: 0, rolled: false, height: 0 }
 
@@ -279,8 +286,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     save({ pinned, benchBefore, benches: withBench(get().benches, get().benchOf, pinned) })
   const first = typeof window === 'undefined' ? { open: [], places: {}, pinned: [], benches: {}, folded: [], hand: HAND } : read()
   alike = partsOf(first)
-  // What opened each peek, for the focus to go back to: what was named, or what held the focus as it opened. Where that is gone, or nothing held it, the focus goes to the scene, never
-  // to the page's start
+  // What opened each peek, for the focus to go back to: what was named, or what held the focus as it opened. Where that is gone, or nothing held it, the focus goes to the
+  // picture (pictureOnShow)
   const openers: Record<'peek' | 'list', HTMLElement | null> = { peek: null, list: null }
   const focused = () => {
     const active = document.activeElement
@@ -291,7 +298,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     const active = document.activeElement
     return !active || active === document.body || !active.isConnected || active.closest(`[data-card="${id}"]`) !== null
   }
-  const back = (opener: HTMLElement | null) => (opener?.isConnected ? opener : document.querySelector<HTMLElement>('canvas[role="application"]'))?.focus({ preventScroll: true })
+  const back = (opener: HTMLElement | null) => (opener?.isConnected ? opener : pictureOnShow())?.focus({ preventScroll: true })
   // Puts one of the two peeks away, the focus back to what opened it where the focus has nowhere better: it
   // stood in the card that goes, or nowhere
   const shut = (slot: 'peek' | 'list') => {
@@ -426,6 +433,14 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         bringForth(id, x, from)
         return
       }
+      // The films stand beside the picture they play in for as long as it lasts, never over it: docked under their
+      // button from the first
+      if (id === FILMS_CARD && !window.matchMedia(NARROW).matches) {
+        const opener = from ?? focused()
+        get().keep(id, { dock: 'right' }, null)
+        bringForth(id, x, opener)
+        return
+      }
       const slot = isListCard(id) ? 'list' : 'peek'
       openers[slot] = from ?? focused()
       set({ [slot]: { id, x }, latest: slot } as Partial<WorkspaceState>)
@@ -478,9 +493,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       if (next.dock !== 'float' && places[id]?.dock !== next.dock && !next.rolled) {
         const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
         const rows = document.querySelectorAll(`[data-card="${id}"] [data-setting-key]`).length
-        const tall = rows > 0 ? (rows * 1.625 + 5) * rem : stands?.height ?? 0
+        const tall = id === FILMS_CARD ? FILMS_ROOM_REM * rem : rows > 0 ? (rows * 1.625 + 5) * rem : stands?.height ?? 0
         const others = rest.filter(entry => places[entry]?.dock === next.dock && !places[entry].rolled)
-        const held = others.reduce((sum, entry) => sum + (document.querySelector(`[data-card="${entry}"]`)?.getBoundingClientRect().height ?? 0), 0)
+        // The films give way down to their own room
+        const heldBy = (entry: CardId) => entry === FILMS_CARD ? FILMS_ROOM_REM * rem : document.querySelector(`[data-card="${entry}"]`)?.getBoundingClientRect().height ?? 0
+        const held = others.reduce((sum, entry) => sum + heldBy(entry), 0)
         if (held + tall > window.innerHeight - barPx(rem)) stood = { ...places, ...Object.fromEntries(others.map(entry => [entry, { ...places[entry], rolled: true }])) }
       }
       // The focus the card holds as it moves to another layer goes to its handle there
@@ -673,8 +690,9 @@ export function startBenches () {
 export const sheetCard = ({ peek, list, latest, open }: Pick<WorkspaceState, 'peek' | 'list' | 'latest' | 'open'>): CardId | null =>
   (latest === 'list' ? list ?? peek : peek ?? list)?.id ?? open[open.length - 1] ?? null
 
-/** Whether a card is before the eye: it shows, and on a narrow screen it is the one there */
-export const cardInSight = (state: WorkspaceState, id: CardId) => cardShown(state, id) && (!window.matchMedia(NARROW).matches || sheetCard(state) === id)
+/** Whether a card is before the eye: it shows, and on a narrow screen it is the one there, with no timeline in its place */
+export const cardInSight = (state: WorkspaceState, id: CardId) =>
+  cardShown(state, id) && (!window.matchMedia(NARROW).matches || (sheetCard(state) === id && !timelineHasFoot()))
 
 /** Whether a card shows, as a peek or kept */
 export const cardShown = ({ peek, list, open }: WorkspaceState, id: CardId) => peek?.id === id || list?.id === id || open.includes(id)

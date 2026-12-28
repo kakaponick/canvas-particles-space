@@ -4,8 +4,8 @@ import { cancelVideo } from '../lib/film_session'
 import { useArmed } from './use_armed'
 
 /**
- * The way to stop a video being saved, armed in place (use_armed.ts): asked for by its Cancel, or by closing the films
- * over it, which asks here before it ends minutes of work. The save is shown in one place at a time, the film's card or,
+ * The way to stop a video being saved, armed in place (use_armed.ts): asked for by its Cancel, or by going back to the
+ * scene over it, which asks here before it ends minutes of work. The save is shown in one place at a time, the film's card or,
  * where that is out of sight, the stage, and each draws the buttons by film_save_stop.tsx. `kept` runs once the save is
  * kept by its button, which goes then
  */
@@ -29,7 +29,7 @@ export function useSaveStop (kept: () => void) {
 
   return {
     armed,
-    // What was asked, once armed: to close the films, or the save alone to stop
+    // What was asked, once armed: to leave the film, or the save alone to stop
     closing,
     pressed,
     stop,

@@ -101,7 +101,7 @@ On the scene:
 
 One bar along the top is where everything is opened from. It begins with the scene on show, by the name of its
 preset, with a small square once your setup differs from it; a press opens the presets and the next closes them.
-Beside it a field finds any setting, category, preset or command by what you type (`/` from anywhere; the arrows
+Beside it a field finds any setting, category, preset, film or command by what you type (`/` from anywhere; the arrows
 and Enter take one; a slip of the hand is forgiven), and before you type lists the settings you moved last. Then
 come the families of categories (View, Particles, Bodies, Events, Space, Sky, Image), each a menu of its categories
 with a switch for every one that can be turned off and a count of what you changed in it from the scene on show. After them comes the measured frame rate, while FPS Counter is on. At the right end: undo and redo,
@@ -306,17 +306,19 @@ to({ fade: 1 }, 1.5)
 
 ### Watching films in the browser
 
-The clapperboard button in the bar opens the film mode: a film plays live on the page, drawn as it plays
+The clapperboard button in the bar opens the Films card beside the scene, and the field in the bar finds a film by its
+name. A film plays live where the scene stands, under the same bar and between the same cards, drawn as it plays
 by the same players that render the mp4, so every frame on screen is the frame the video will have. When the
 machine falls behind, a frame is stepped without being shown, and the film slows down rather than skip ahead. It
-plays films and reels, as JSON or as scripts. The panel opens a film from a file, or
+plays films and reels, as JSON or as scripts. The card opens a film from a file, or
 from a file dropped anywhere on the page or text pasted onto it; it also lists the films opened before and the
 films in `films/`, which are bundled with the page and stand on shelves by kind: Films, Reels
 and Scratch for the trial films, which opens when asked. A film whose shapes use a picture, or a reel that names
 other files, asks for those files, and they can be opened or dropped next to the film; files in `films/` are
-found by themselves. From Scene turns the scene as it is set now into a 20 s film. Under the picture there is Play
-and Pause (Space or K) and the film's progress. Save MP4 renders the film on this machine at the quality chosen;
-Film File and Copy hand over the film's own text. `?film=kerr_around` in the address opens a film of the library
+found by themselves. Film the scene turns the scene as it is set now into a 20 s film. Under the picture there is Play
+and Pause (Space or K) and the film's progress. A setting moved while a film is on show changes the film, and your scene
+keeps its own. The arrow at the start of the bar, or Q, brings the scene back. Save MP4 renders the film on this machine at the quality chosen;
+Film file and Film text hand over the film's own text. `?film=kerr_around` in the address opens a film of the library
 straight away.
 
 ## Project Structure
@@ -326,7 +328,8 @@ src/
 ├── components/
 │   ├── particle_canvas.tsx      # Animation loop, frame-rate cap, pointer and touch input
 │   ├── workspace.tsx            # The deck over the scene: its bar, its cards and their stacks
-│   ├── film_mode.tsx            # The film mode: a film played live, opened and saved
+│   ├── film_mode.tsx            # A film on show where the scene stands
+│   ├── films_card.tsx           # The Films card: the library, and the film on show with what is done to it
 │   ├── settings_body.tsx        # Every setting, built once with the page
 │   ├── deck/                    # The bar with its menus and palette, a card, Changed, the Bench, a mark's name
 │   ├── controls/                # Sliders, switches, presets, colours, the hint menu (hint_menu.tsx)
@@ -387,7 +390,7 @@ src/
 │   ├── setting_inert.ts         # Which settings change nothing as the scene stands, for their rows
 │   ├── setting_pending.ts       # Which settings the scene is still building the effect of, for their rows
 │   ├── workspace_store.ts       # The deck: the cards open, where each stands, the Bench's pins, the folds
-│   └── film_store.ts            # The film mode: the film in it, how it plays, the films opened before
+│   └── film_store.ts            # The films: the one on show, how it plays, the films opened before
 ├── hooks/                       # The palette's store, a narrow screen, the preset in use, what the scene waits for
 ├── app.tsx                      # Main app component
 ├── main.tsx                     # Entry point; loads window.space in development or with ?agent

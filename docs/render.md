@@ -93,9 +93,10 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   A live value is shown by a leaf subscribed through a narrow selector (`MeasuredFps`; the timeline's
   `Playhead` and `LaneValue` for the film's time, reported a few times a second); large components
   (`ControlPanel`) never subscribe to one.
-- **The first script carries the scene and Settings only.** The film mode is a chunk
-  (`mode_chunks.ts`), mounted on first open by `mode_shell.tsx`, which holds what the page needs of it from
-  the start (the Films button, the drop); the film's timeline is a chunk again (`loadFilmTimeline`). A new mode
+- **The first script carries the scene and Settings only.** A film's stage and the films' card are chunks
+  (`mode_chunks.ts`), mounted on first open by `mode_shell.tsx` and `deck/card.tsx`; the page holds of them from
+  the start the Films button, the drop and the paste; the film's timeline is a chunk again (`loadFilmTimeline`), and so
+  is the library the palette looks in (`loadFilmLibrary`). A new mode
   or dock joins them; a module only a mode imports stays out of the page's own imports. A table only an effect
   reads is a chunk too (the magnetosphere's, the remnant's, the merger's phases: `*_load.ts`; a
   planet's map, a picture, is read so), fetched when the effect is first shown and handed to the scene, which never stalls on one and

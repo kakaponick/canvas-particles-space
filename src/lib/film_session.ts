@@ -1,9 +1,10 @@
-// What the film mode does (film_mode.tsx): opens a film from a file, a drop, a paste, the library or the
+// What is done with films (films_card.tsx, film_player.tsx): opens a film from a file, a drop, a paste, the library or the
 // scene, plays it on the stage, and saves it as a file or an mp4. The engine (film_live.ts) and the
 // renderer behind it load when the first film is opened, so a visitor who never opens one downloads neither.
 import { SAVING_HOLDS, sayOverFilm, sourceOf, useFilmStore, type FilmEntry, type Remembered, type SaveEnd } from '../store/film_store'
 import { useParticleStore } from '../store/particle_store'
 import { rowsTaken } from '../store/setting_changes'
+import { sayOverScene } from '../store/scene_pointer_store'
 import { holdSettingsPersistence } from '../store/settings_persistence'
 import { useTimelineStore } from '../store/timeline_store'
 import { bringsBack, takesBack } from '../store/undo_words'
@@ -28,7 +29,7 @@ const PROGRESS_MS = 250
 // The address that opens a film of the library straight away, at a second when it names one:
 // ?film=kerr_around&t=12. A film's folder names it, a part its path in films/ (fourth_dimension_pop/clips/01_down)
 const TIME_PARAM = 't'
-// How often the panel is shown the film's own values as its tracks move them, in ms, while it is open
+// How often the deck is shown the film's own values as its tracks move them, in ms, while it shows any
 const MIRROR_MS = 250
 // After the viewer lets go of the camera it waits this long, in ms, then eases back to the film's own at
 // this rate (the share of the way left it goes in a second, as 1 - e^-rate)
@@ -58,7 +59,7 @@ const PICTURE_FIRST_MS = 1500
 const PICTURE_CHANGED_MS = 400
 // What was not taken of the files given, and what Recent lost, is said for this long, in ms: a name or two and what to do
 const LEFT_OUT_MS = 6000
-// The hand has paused: moves of one setting in Simulation, of a key, or colours looked for, closer than this are one
+// The hand has paused: moves of one setting in the deck, of a key, or colours looked for, closer than this are one
 // step of the film's history, as a drag is
 const RUN_MS = 800
 
@@ -445,7 +446,7 @@ export function renameFilm (name: string, typed: string) {
 // A step back waits for a save to end (stepping)
 const onceSaved = () => useFilmStore.getState().saving ? ' once the video is saved' : ''
 
-// The film in hand as it stands, its JSON and the settings moved over it in Simulation
+// The film in hand as it stands, its JSON and the settings moved over it in the deck
 const standing = (): Standing | null => loaded ? { source: loaded.source, overrides } : null
 // With none in hand a film of Recent can be named, a step over nothing
 const NO_FILM: Standing = { source: {}, overrides: {} }
@@ -453,7 +454,7 @@ const NO_FILM: Standing = { source: {}, overrides: {} }
 let reading: Standing | null = null
 
 // Writes the film in hand down in Recent as it is now, or as it is to be (`stands`), with the settings moved in
-// Simulation in it. One brought back to what it was when it was opened leaves nothing there
+// the deck in it. One brought back to what it was when it was opened leaves nothing there
 function keepFilm (stands = standing()) {
   window.clearTimeout(keepTimer)
   const { entry, remember, forget, recent } = useFilmStore.getState()
@@ -568,7 +569,7 @@ const stepping = (go: () => Promise<void>) => () => {
   else void inTurn(go)
 }
 
-/** The last step made on the film taken back, and put again, wherever it was made: a change of its keys or a setting moved in Simulation. What it was is said over the picture */
+/** The last step made on the film taken back, and put again, wherever it was made: a change of its keys or a setting moved in the deck. What it was is said over the picture */
 export const undoStep = stepping(() => goOver('takeBack', 'Undid', 'Nothing to undo'))
 export const redoStep = stepping(() => goOver('putAgain', 'Redid', 'Nothing to redo'))
 
@@ -757,7 +758,7 @@ async function goOver (way: 'takeBack' | 'putAgain', did: string, nothing: strin
   if (JSON.stringify(step.source) === JSON.stringify(loaded?.source)) {
     overrides = step.overrides
     showOverrides()
-    showInPanel()
+    showInDeck()
     keepFilmSoon()
     return
   }
@@ -783,7 +784,7 @@ async function goOver (way: 'takeBack' | 'putAgain', did: string, nothing: strin
   }
   void (typeof read === 'object' ? read.shown : Promise.resolve()).finally(() => {
     timeline.setPending(-1)
-    showInPanel()
+    showInDeck()
   })
 }
 
@@ -793,21 +794,23 @@ function laneTimes (lane: string) {
   return (lane === 'speed' || lane === 'fade' ? plan?.[lane] : plan?.tracks.find(track => track.target === 'settings' && track.key === lane))?.times
 }
 
-// The Settings panel after a step back, while it stands for the film: the settings taken over again, and the film's
-// own of the rest
-function showInPanel () {
-  if (!useFilmStore.getState().tweaking) return
+// The deck after a step back, while it shows the film's settings: the ones taken over again, and the film's own of the
+// rest
+function showInDeck () {
+  if (mirrorTimer === 0) return
   writeSettings(overrides)
   mirror()
 }
 
 // A film of the library by its folder's name or its path in films/; it is kept under its path
-// While its text is fetched the mode is open and says the film comes (opening); a film opened meanwhile wins. A text
+// While its text is fetched the stage stands and says the film comes (opening); a film opened meanwhile wins. A text
 // that does not come (no network, a site built anew under the open tab) leaves the film in hand as it is, and the stage
 // says which film did not load with the way to try again (unopened)
 export async function openLibraryFilm (name: string) {
   if (savingHolds()) return
   const path = resolveLibraryFilm(name)
+  const { entry, kept } = useFilmStore.getState()
+  if (path !== null && entry?.name === path && kept === null && resumeFilm(startSecond > 0 ? startSecond : undefined)) return
   const mine = ++asks
   const { unopened } = useFilmStore.getState()
   const tries = unopened !== null && unopened.path === path ? unopened.tries : 0
@@ -828,13 +831,26 @@ export async function openLibraryFilm (name: string) {
   await openFilm({ name: path, text, origin: 'library' })
 }
 
+/**
+ * The film in hand back on show where the scene stands, as it was left: at its second, with the settings moved in it and
+ * its steps. `second` starts it elsewhere. False with no film in hand to show
+ */
+export function resumeFilm (second?: number) {
+  const { open, entry, status, time, ended } = useFilmStore.getState()
+  if (open || !entry || status !== 'ready' || !loaded) return false
+  startSecond = second ?? (ended ? 0 : time)
+  useFilmStore.setState({ open: true, unopened: null })
+  nameInAddress(entry.origin === 'library' ? addressName(entry.name) : null)
+  return true
+}
+
 // Files from the picker or a drop: films, the films a reel names, the pictures a film draws and a sound to
 // play under it. The film to play is a reel when one came, else the first film; with no film among them they
 // complete the one waiting, and a sound alone goes under the film in the mode. What none of this takes is named, with
 // what would take it, and the film in hand stays as it is
 export async function openFiles (files: File[]) {
   if (savingHolds()) return
-  // A film among them is read before it opens: the mode says it comes meanwhile
+  // A film among them is read before it opens: the stage says it comes meanwhile
   const first = files.find(file => FILM_FILE.test(file.name))
   // and an open under way gives way to it; files with no film leave it be
   const mine = first ? ++asks : asks
@@ -843,7 +859,7 @@ export async function openFiles (files: File[]) {
   const pictures: string[] = []
   const ignored: string[] = []
   const tellUnused = (names: string[], next: string) => {
-    if (names.length > 0) sayOverFilm(`Not used: ${namesTold(names)}`, next, LEFT_OUT_MS)
+    if (names.length > 0) sayOverScene(`Not used: ${namesTold(names)}`, next, LEFT_OUT_MS)
   }
   let audio: string | undefined
   for (const file of files) {
@@ -880,7 +896,6 @@ export async function openFiles (files: File[]) {
   } else if (state.entry && state.needs.length > 0) {
     await openFilm(state.entry)
   } else {
-    useFilmStore.setState({ open: true })
     const them = files.length === 1 ? 'it' : 'them'
     tellUnused(files.map(file => file.name), ignored.length === files.length ? 'A film is a .json or .js file' : `Open ${them} together with the .json or .js film that uses ${them}`)
     return
@@ -932,7 +947,7 @@ export function openPasted (files: File[], text: string) {
   else if (readsAsFilm(text)) void openFilm({ name: text.trim().startsWith('{') ? 'pasted.json' : 'pasted.js', text, origin: 'paste' })
   // They are named as what a drop does not take is
   else if (files.length > 0) void openFiles(files)
-  else sayOverFilm('The clipboard holds no film', 'Copy a film\'s text, then paste it here')
+  else sayOverScene('The clipboard holds no film', 'Copy a film\'s text, then paste it here')
 }
 
 // The name the scene is opened under as a film
@@ -950,12 +965,13 @@ export async function openFromScene () {
     const { filmFromScene } = await engine()
     if (mine !== asks) return
     if (!window.matchMedia(NARROW).matches) useTimelineStore.getState().setOpen(true)
-    const text = JSON.stringify(filmFromScene(), null, 2) + '\n'
+    // Under a film on show the scene is the viewer's own settings, put aside for it
+    const text = JSON.stringify(filmFromScene(pageSettings ?? settingsState()), null, 2) + '\n'
     // Its name is free beside the film in hand once that one is written down
     void openFilm(() => ({ name: freshName(filmNameOf(SCENE_FILM)), text, origin: 'scene' }), false)
   } catch {
     if (mine !== asks) return
-    useFilmStore.setState({ opening: null })
+    useFilmStore.setState({ open: true, opening: null })
     failed('The film player could not be loaded: check your connection', () => { void openFromScene() })
   }
 }
@@ -982,13 +998,13 @@ export function openLibraryScene (path: string, second: number) {
     seekFilm(second)
     return
   }
-  if (savingHolds()) return
+  if (savingHolds() || (entry?.name === path && resumeFilm(second))) return
   startSecond = second
   void openLibraryFilm(path)
 }
 
-// The stage the film plays on: given when the mode opens, taken back when it closes, by its own element
-// (the stage is on the page only while the mode is open). Taken back, the film rests and the address forgets
+// The stage the film plays on: given as a film comes on show, taken back as the scene comes back, by its own element
+// (the stage is on the page only while a film is). Taken back, the film rests and the address forgets
 // it; the film stays loaded for next time. Only the element says so: an effect's cleanup would run twice in
 // development (React's StrictMode) and leave a stage that is still there without a film
 export function attachStage (host: HTMLElement | null) {
@@ -1050,15 +1066,16 @@ export function togglePlaying () {
   releaseLook()
 }
 
-// The film's settings in the Settings panel. While the mode is open the page's own settings are put aside
-// (and not written down), the panel shows the film's values as its tracks move them, and a setting the
-// viewer moves there is taken over: it wins over the film and its tracks at every step, a seek included,
-// until the viewer gives it back. Leaving the mode puts the page's settings back as they were, and the ones taken over
-// stay with the film in hand, with the steps back, for when the mode opens again
+// The film's settings in the deck. While a film is on show the page's own settings are put aside (and not written
+// down), the deck shows the film's values as its tracks move them, and a setting the viewer moves there is taken over:
+// it wins over the film and its tracks at every step, a seek included, until the viewer gives it back. The scene coming
+// back has the page's settings as they were, and the ones taken over stay with the film in hand, with the steps back,
+// for when it is on show again
 let pageSettings: Record<string, unknown> | null = null
 let overrides: Record<string, unknown> = {}
-// The panel is being shown the film's values: those writes are not the viewer's
+// The deck is being shown the film's values: those writes are not the viewer's
 let mirroring = false
+// Runs while the deck shows any of them
 let mirrorTimer = 0
 let offSettings: (() => void) | null = null
 // The step of the film's history the settings moved now join: one setting under one press, or in moves that follow
@@ -1105,8 +1122,7 @@ function showOverrides () {
   showKeeps()
 }
 
-// The mode opens: the page's settings are kept aside, and a change the viewer makes in the panel while it
-// stands for the film is taken over
+// A film comes on show: the page's settings are kept aside, and a change the viewer makes in the deck is taken over
 export function startFilmSettings () {
   const state = settingsState()
   pageSettings = Object.fromEntries(FILM_SETTING_KEYS.map(key => [key, state[key]]))
@@ -1116,7 +1132,7 @@ export function startFilmSettings () {
   window.addEventListener('pointercancel', lift, true)
   window.addEventListener('blur', lift)
   offSettings = useParticleStore.subscribe((next, before) => {
-    if (mirroring || !useFilmStore.getState().tweaking) return
+    if (mirroring) return
     const now = next as unknown as Record<string, unknown>
     const was = before as unknown as Record<string, unknown>
     // A new object, never the one the player was handed: it tells a change by comparing the two
@@ -1137,7 +1153,7 @@ export function startFilmSettings () {
   })
 }
 
-// The mode closes: the page's own settings come back as they were and are written down again
+// The scene comes back: the page's own settings are as they were and are written down again
 export function stopFilmSettings () {
   offSettings?.()
   offSettings = null
@@ -1155,7 +1171,7 @@ export function stopFilmSettings () {
   holdSettingsPersistence(false)
 }
 
-// Shows the panel the film's own values of the settings not taken over, where they differ from what it shows
+// Shows the deck the film's own values of the settings not taken over, where they differ from what it shows
 function mirror () {
   const values = player?.filmValues(FILM_SETTING_KEYS)
   if (!values) return
@@ -1168,10 +1184,11 @@ function mirror () {
   writeSettings(differ)
 }
 
-// While the Settings panel stands for the film it follows the film's values a few times a second, over the settings
-// taken over, which a mode opened again has the page's own in the place of
+// While the deck shows settings (film_mode.tsx) it follows the film's values a few times a second, over the settings
+// taken over; with none in sight nothing is written, since every row drawn anew holds up the film
 export function mirrorFilmSettings (on: boolean) {
   window.clearInterval(mirrorTimer)
+  mirrorTimer = 0
   if (!on) return
   writeSettings(overrides)
   mirror()
@@ -1248,9 +1265,8 @@ function showKeeps () {
 }
 
 // The timeline stands under the film, as useTimelineShown tells the components (hooks/use_timeline_shown.ts): in full
-// screen the film has the screen, and on a narrow one the deck's cards take the timeline's place
-const timelineShows = () => useTimelineStore.getState().open && !document.fullscreenElement && loaded?.kind === 'film' &&
-  !(useFilmStore.getState().tweaking && window.matchMedia(NARROW).matches)
+// screen the film has the screen
+const timelineShows = () => useTimelineStore.getState().open && !document.fullscreenElement && loaded?.kind === 'film'
 
 // With the timeline open the first turn, zoom or setting moved holds the film at its second, which is the one Keep
 // writes: a film playing on would have carried the hand's pose to another

@@ -9,8 +9,9 @@ import { COARSE } from './workspace_store'
 
 // What Undo is for whoever reads the line now
 function undoNow () {
-  const { open, tweaking } = useFilmStore.getState()
-  const over = !open || tweaking ? 'scene' : useTimelineStore.getState().open && !document.fullscreenElement ? 'timeline' : 'film'
+  const { open } = useFilmStore.getState()
+  // The bar stands over a film as over the scene; a film in full screen is alone
+  const over = !open ? 'scene' : document.fullscreenElement ? 'film' : useTimelineStore.getState().open ? 'timeline' : 'scene'
   return undoWay({ touch: COARSE, narrow: window.matchMedia(NARROW).matches, over })
 }
 

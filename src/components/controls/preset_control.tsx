@@ -160,6 +160,7 @@ function PresetControl () {
   const storageFailed = usePresetStore(state => state.storageFailed)
   const under = useUnderLink(state => state.under)
   const benches = useWorkspace(state => state.benches)
+  const onShow = useFilmStore(state => state.open)
   // A film stands in front of the scene, whose picture is then another setup's
   const filmed = useFilmStore(state => state.open || state.inScene)
   // The preset the pointer or the focus is on, and whether the keys brought it there
@@ -229,6 +230,7 @@ function PresetControl () {
                     changed={inUse && modified}
                     picturable={inUse && (reframed || !stills[preset.id]) && picturing !== preset.id && !filmed}
                     filmed={inUse && filmed}
+                    overFilm={onShow && preset.id !== UNDER_ID}
                     benched={isBuiltInPreset(preset.id) ? 0 : benches[preset.id]?.length ?? 0}
                   />
                 )

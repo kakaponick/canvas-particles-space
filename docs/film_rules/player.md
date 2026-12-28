@@ -1,6 +1,6 @@
 # Films: the film's scene and its player
 
-The rules of the scene a film plays in, the film mode and its player (docs/films.md says which code they
+The rules of the scene a film plays in, a film on show and its player (docs/films.md says which code they
 hold). The code's comments say how each works; these are what a change keeps.
 
 ## The film's scene
@@ -51,53 +51,58 @@ hold). The code's comments say how each works; these are what a change keeps.
   apart: `noteSeam` in `planFilm` names it, with every track, speed and fade that ends where it did not start.
   A new thing on the scene's clock that draws sharp geometry joins that list.
 
-## The film mode
+## A film on show
 
-- **The film mode plays a film live** (`film_live.ts`, driven by `film_session.ts` and `film_mode.tsx`) with
+- **A film stands where the scene does, in the page's one window** (`open` in `film_store.ts`): its stage lies under
+  the whole bar, between the stacks (`film_mode.tsx`) or over a narrow screen's one card (`--sheet-foot`), every card
+  staying. A preset pressed shows its scene in the film's place (`applyPresetSaid`; the one in use, the scene as it was
+  left), and its row's act lays it over the film (`layOverFilm`).
+- **The library is a card of the deck** (`films_card.tsx`, `FILMS_CARD`), worked as any. It alone docks from its first
+  press, at the right under its button, so the list never lies over the picture it plays. Closed, the film plays on.
+- **Back to the scene is one press**: the arrow before the film's name in the bar, Q, the film's end. The film stays in
+  hand: a press on its row goes on where it was left, with the settings moved in it (`resumeFilm`).
+- **A film plays live** (`film_live.ts`, driven by `film_session.ts`) with
   the players a render draws with (`createFilmPlayer`, `createReelPlayer`), paced by the
-  clock, so every frame shown is the render's while the viewer leaves the camera alone. A frame there is no
-  time for is stepped unshown; a film further behind slows down rather than skip ahead.
+  clock, so every frame shown is the render's while the viewer leaves the camera alone. Short of time a frame is
+  stepped unshown, and a film further behind slows down.
 - **Settle Field First off, a film is watched as if it said `"settle": false`** (`unsettled` of `createLivePlayer`),
-  its frames then not the render's. The switch is this device's: Save MP4 and the film's file keep what the film says.
-  Moved while a film is open, it makes the player anew behind the picture, at the same second.
+  its frames then not the render's. Save MP4 and the film's file keep what the film says. Moved over a film, the switch
+  makes the player anew behind the picture, at the same second.
 - **A film loaded there goes through the same planners and renderers**, and finds the files it names among
   those given beside it, then in `films/`, which `film_library.ts` bundles as lazy chunks by their path from
   `films/` on (a file's last name alone when unique). A new kind of film plays live once `loadFilm` and
   `makePlayer` know it.
-- **The film's card keeps one height for every film**, loading or not, so switching films moves nothing in the
-  panel; the transport stays, idle, while the next film loads. The card stands at the panel's foot and only
-  the library's rows scroll, between the search and it; under 48rem it stands over the library in one scroll.
-  What opens as a film plays stays open as another is picked, so no row pressed moves.
+- **Switching films moves nothing**: the film's part of the card, at its foot (under 48rem at its top), keeps one height
+  for every film, loading or not; the transport stays, idle; only the library's rows scroll, and what opens as a film
+  plays stays open as another is picked.
 - **A film left while it is made ready hands the driver nothing more** (`awaited` of `createFilmPlayer`), and
   its context goes once the driver is done with what it has: a program thrown away under the compiler holds
   the process every tab is drawn by.
 - **A video being made holds its film**: every way another would open or this one play is refused in one place
-  (`savingHolds`) in one text (`SAVING_HOLDS`), which what is dim for it says too. Closing the films asks
+  (`savingHolds`) in one text (`SAVING_HOLDS`). Going back to the scene asks
   first (`closeAsks`), and so does the browser before a reload.
 - **How a save goes is said in one place at a time** (`use_save_stop.ts`, `film_save_stop.tsx`): on the line
-  held under Save MP4 in the film's card, or on a plate at the top of the picture where the card is out of
-  sight. Its end (`saveEnd`) stays on that line until the next save or film.
-- **A pasted text that does not read as a film leaves the film in hand** (`readsAsFilm`), as files of no kind
+  held under Save MP4 in the films' card until the next save or film, or on a plate at the top of the picture where the
+  card is out of sight.
+- **A film is pasted while the card or a film is on show, and dropped at any time** (`FilmDrop`). A pasted text that does
+  not read as a film leaves the film in hand (`readsAsFilm`), as files of no kind
   a film takes do; a `.json` or `.js` file is opened whatever it holds; a library film whose text does not
-  come is named over the stage with Try again (`unopened`).
+  come is named with Try again (`unopened`).
 - **A film changed here is written down in Recent** (`keepFilm`): 0.6 s after its last change, and as the film
   or the page is left. Every write reads what the browser holds first and changes its own part alone (`store`
-  in `film_store.ts`, `film_recent.ts`), so two tabs share one Recent. It holds the films changed here while
+  in `film_store.ts`), so two tabs share one Recent. It holds the films changed here while
   they fit `RECENT_ROOM` together (room for twelve of the longest), and six only opened; one that goes is
-  named, and a still is left out where it would cost a film its place (`recentPictured`). A row has its film's
-  frame (`takePicture`), length and source (`sourceWords`).
-- **A film from outside the library, or changed here, is named in place**, in the card and in Recent, by a
-  press on its name or the key a file is renamed by (`renameFilm`), a step of its history (`namesOver`); the
-  name is its file's and its video's. A copy of another film is called by that film's title with `edited`
-  after it (`editedName`), and one that comes under a name kept here takes the first number free
-  (`nameAsItComes`). The film in hand is named by `titleInHand` everywhere; Changed names the film its
-  settings are counted from.
-- **The library is one Tab stop** (`use_one_stop.ts`), Recent with it. Its search takes the words in any order
-  (`holdsWords`); the search, the folds and the scroll are kept in the store (`library`) for the way back.
+  named, and a still is left out where it would cost a film its place.
+- **A film from outside the library, or changed here, is named in place**, by a press on its name or its key
+  (`renameFilm`), a step of its history; the name is its file's and its video's. A copy is called by its film's title with
+  `edited` after it (`editedName`), and one that comes under a name kept here takes the first number free
+  (`nameAsItComes`). `titleInHand` names the film in hand everywhere.
+- **The library is one Tab stop**, Recent with it; its search, folds and scroll are kept in the store (`library`) for the
+  way back. The palette finds the same films (`deck/found_films.ts`), so `/` is the palette's over a film too.
 - **The stage is given and taken back by its own element** (`attachStage`, from the stage's ref in
   `film_player.tsx`), never by an effect's cleanup: StrictMode runs that twice in development and left a stage
   without a player.
-- **A film with `fitScreen` takes the stage's shape** (`fitFrame`): the mode plans it at the stage's
+- **A film with `fitScreen` takes the stage's shape** (`fitFrame`): the page plans it at the stage's
   proportions, its long side the film's own, and a stage that settles into another shape makes its player
   anew at the second it had reached (`refit`, after `REFIT_WAIT_MS`); a render, a preview and Save MP4 keep its
   width and height. Only a film that places its things in shares of the frame and sizes them by its short side
@@ -116,27 +121,23 @@ hold). The code's comments say how each works; these are what a change keeps.
 
 ## The video player
 
-The film mode is a video player first (`film_player.tsx` the stage and its transport, `film_mode.tsx` the
-panel): what a viewer of any video player reaches for is there and works as it does there.
+The stage (`film_player.tsx`) is a video player first: what a viewer of any reaches for is there and works as it does there.
 
-- **The picture answers the pointer**: a click plays and pauses, a double click and F go full screen (the
-  toolbar's button too, `fullscreenTarget`); on a touch screen a tap plays and pauses and a double tap at a side
-  seeks ten seconds. A key or a click answers in the middle of the picture (`flash`).
-- **The picture has the whole of its frame**, kept 60 px from the top only where, fitted, it would come under
-  the bar's end (`use_picture_room.ts`).
-- **Full screen gives the picture the screen**: the transport and the cursor step aside while the pointer rests
-  and the film plays, and the film's title and chapter stand at the top while they show.
+- **The picture answers the pointer**: a click or a tap plays and pauses, a double click and F go full screen (the
+  bar's button too, `fullscreenTarget`), a double tap at a side seeks ten seconds. A key or a click answers in the middle
+  of the picture (`flash`).
+- **In full screen the transport and the cursor step aside** while the pointer rests and the film plays; the film's title
+  and chapter stand at the top while they show.
 - **The transport holds** the seek bar (a reel's chapters named under the pointer; a drag scrubs, held still
   until let go, `scrubFilm`; it leaves while a film's timeline is open, whose ruler seeks in its place,
   `film_seek.ts`), play, five seconds back and on, the next film, the sound and its loudness, the time (played
-  or left), a reel's chapters (and `ReelScenes`), the pace, the loop, the keys' sheet and full screen. Under 48rem the pace
+  or left), a reel's chapters (and `ReelScenes`), the pace, the loop, the keys' sheet and full screen. It folds by its own
+  width, which the stacks and large text take of: the chapter's name goes first, then the skips; under 48rem the pace
   and the loop leave it to an open timeline and to the way back from a turned view.
-- **The end offers the film again** and starts the next one after `UP_NEXT_S` unless the person touches
-  anything. A film with settings moved in it waits; nothing lies over the picture while the timeline is open.
+- **The end offers the film again and the scene**, and starts the next film after `UP_NEXT_S` unless touched. A film with settings moved in it waits; nothing lies over the picture while the timeline is open.
 - **A film of two minutes or more opens where it was left** (`positions` in the store, forgotten at its end),
   and says so with a way back to its start.
-- **Escape closes the panel only with the focus in it**, so a press on the stage never ends the film.
-- **Every control has its key** (`SHORTCUTS`, the one list the sheet draws), and the system's media keys drive
+- **Every control has its key** (`SHORTCUTS`), and the system's media keys drive
   it (`useMediaSession`).
 - **The pace and the loop live in the engine** (`setRate`, `setLoop`), so at twice its pace a film
   shows the render's frames, those between stepped unshown.
@@ -212,19 +213,17 @@ panel): what a viewer of any video player reaches for is there and works as it d
 
 ## The film's settings
 
-- **A film's settings open in its Simulation** (the row of that name in the film's card, `startFilmSettings`
-  in `film_session.ts`): the deck stands for the film while it plays on, the whole bar with the film's name
-  and the way back, the cards over the film, its stage under the bar and between the stacks (`--stage-left`,
-  `--stage-top`, `--dock-right`). The page's own settings are kept aside and not written down
-  (`holdSettingsPersistence`), and the cards show the film's values as its tracks move them (`filmValues`).
-- **A setting the viewer moves there is taken over** (`setOverrides`): it wins over the film and its tracks at
+- **The deck is the film's while one is on show** (`startFilmSettings` in `film_session.ts`): its cards show the film's
+  values as its tracks move them, and Changed what the viewer took over, which the card's Simulation row counts and opens.
+  The page's own settings are kept aside and not written down (`holdSettingsPersistence`).
+- **They are written to the deck only while it shows settings** (`useSettingsInSight`): every row they move is drawn anew.
+- **A setting the viewer moves in the deck is taken over** (`setOverrides`): it wins over the film and its tracks at
   every step, a seek included, so the film is the same film with it from its first frame; paused, the frame is
   drawn again with it from its tail.
 - **The player tells a change by comparing the settings it is handed with the ones it holds**, so
-  `startFilmSettings` hands it a new object each time, never the one it wrote into; `kept` holds the film's own
-  values for RESET.
-- **The changes belong to the film they were made in**: leaving the mode puts the page's settings back, and
-  the settings moved in the film stay with it, its steps back too, for when the mode opens again.
+  `startFilmSettings` hands it a new object each time.
+- **The changes belong to the film they were made in**: the scene comes back with the page's settings, and
+  the settings moved in the film stay with it, its steps back too, for when it is on show again.
 - **What is on the screen is what is saved**: Save MP4, the film file and its text write each changed setting
   in as the film's starting value and drop its track (`bakedSource`, a reel's film clips too), under the name
   the changed film is kept by (`ownNameOf`).
@@ -250,7 +249,7 @@ panel): what a viewer of any video player reaches for is there and works as it d
   words, what the field in hand takes, or what Keep would write; on a phone it has two. A finger pastes by the
   button in it (`film_paste_button.tsx`).
 - **Keep writes what the hand did at the second on screen** (`film_keep.ts`, `keepAt`; the key I): the
-  camera's turn and the settings moved in Simulation become keys there, from the film's own value at 0 where
+  camera's turn and the settings moved in the deck become keys there, from the film's own value at 0 where
   no lane stood; at 0 they are the film's start. It stands in the dock's header, dim with its reason while
   there is nothing to keep, and, while no timeline stands under the player, in the transport, there only while
   it can keep. An angle past ±180 is two keys at the crossing's second, which the dock does not draw.

@@ -1,4 +1,4 @@
-// Plays a film on the page as it runs: the film mode's engine (film_mode.tsx), loaded when a film is first
+// Plays a film on the page as it runs: the engine of the films (film_session.ts), loaded when a film is first
 // opened. It draws with the players the renderer draws an mp4 with (film_render.ts, reel_render.ts), so every frame shown is the frame the render makes; it only paces them by the clock. A
 // frame the machine has no time for is stepped and not shown, and when even that falls behind, the film
 // slows down rather than jumping.
@@ -11,7 +11,6 @@ import { PROGRAMS_POLL_MS, createFilmPlayer, renderFilm, type FilmCopy, type Fil
 import { beginFilmWait } from './film_wait'
 import { createReelPlayer, renderReel, type ReelCopy } from './reel_render'
 import { baseName, libraryPicture, libraryText } from './film_library'
-import { useParticleStore } from '../store/particle_store'
 import { DEFAULT_PRESET } from '../store/preset_store'
 import { FILM_SETTING_KEYS } from './simulation_presets'
 import type { PlanNote } from './plan_notes'
@@ -1439,8 +1438,7 @@ export async function renderLoaded (film: LoadedFilm, quality: FilmQuality, name
 
 // A film of the scene as it stands on the page: its settings where they differ from the defaults, the black
 // hole resting where it is, and no opening. A start to edit, play or render
-export function filmFromScene (seconds = 20) {
-  const state = useParticleStore.getState() as unknown as Patch
+export function filmFromScene (state: Patch, seconds = 20) {
   const defaults = DEFAULT_PRESET.settings as unknown as Patch
   const settings: Patch = {}
   // A film has no cursor: the hole rests where it is drawn

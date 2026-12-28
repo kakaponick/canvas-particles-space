@@ -706,7 +706,7 @@ export function playheadScroll ({ width, zoom, scroll }: TimeView, share: number
 
 /**
  * What holds a setting back in the film as it stands, the entry of its gate that is shut at every second (setting_gates.ts);
- * null for one that acts at some second. `hand` are the settings moved in Simulation, which stand for the whole film. A
+ * null for one that acts at some second. `hand` are the settings moved in the deck, which stand for the whole film. A
  * journey through the powers of ten sets its own as it goes, so nothing is said of a film that has one
  */
 export function waitsIn ({ plan }: Timeline, hand: Record<string, unknown>) {

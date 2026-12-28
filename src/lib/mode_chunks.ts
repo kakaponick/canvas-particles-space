@@ -8,6 +8,9 @@ const PREFETCH_DELAY_MS = 4000
 const PREFETCH_IDLE_TIMEOUT_MS = 4000
 
 export const loadFilmMode = () => import('../components/film_mode')
+export const loadFilmsCard = () => import('../components/films_card')
+// What the palette finds of the library (deck/found_films.ts)
+export const loadFilmLibrary = () => import('./film_library')
 export const loadFilmSession = () => import('./film_session')
 // The film mode's timeline: a dock of its own, fetched in idle time with the modes
 export const loadFilmTimeline = () => import('../components/film_timeline')
@@ -30,5 +33,6 @@ export function whenIdle (run: () => void) {
 // Starts the wait that fetches every mode's chunk; returns what cancels it
 export const prefetchModes = () => whenIdle(() => {
   void loadFilmMode()
+  void loadFilmsCard()
   void loadFilmTimeline()
 })

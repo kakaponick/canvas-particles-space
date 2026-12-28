@@ -1,17 +1,17 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
-import { Clapperboard } from 'lucide-react'
+import { isTextEntry } from '@/lib/utils'
 import { SAVING_HOLDS, useFilmStore } from '../store/film_store'
-import { FILMS_PANEL_ID, opensOnFilm } from '../lib/film_page'
+import { FILMS_CARD, cardShown, useWorkspace } from '../store/workspace_store'
+import { opensOnFilm } from '../lib/film_page'
 import { loadFilmMode, loadFilmSession } from '../lib/mode_chunks'
 import { ModeLoading, Spinner } from './controls/pending'
 
-// What of the film mode the page holds from the start: the toolbar's Films button, the drop that opens a
-// film, and the place the mode stands in. The mode itself (film_mode.tsx with its player, library and
-// session) is a chunk of its own (mode_chunks.ts), fetched in idle time once the page is up and mounted the
-// first time it opens, so the page's first script carries none of it
+// What of the films the page holds from the start: the drop and the paste that open one, and the place a film on show
+// stands in. The stage with its player (film_mode.tsx) and the films' card (films_card.tsx) are chunks of their own
+// (mode_chunks.ts), fetched in idle time once the page is up and mounted the first time each opens, so the page's first
+// script carries none of them
 
 const FilmModeChunk = lazy(loadFilmMode)
-const FilmNoteChunk = lazy(() => loadFilmMode().then(module => ({ default: module.FilmSettingsNote })))
 
 // True from the first time `open` is, and from then on, so the mode keeps its state and its closing
 function useOpenedOnce (open: boolean) {
@@ -20,55 +20,17 @@ function useOpenedOnce (open: boolean) {
   return opened || open
 }
 
-// The mode opened before its chunk has come says so in its place (ModeLoading): the button is lit at once
+// A film opened before the chunk has come says so in its place (ModeLoading)
 export function FilmMode () {
   const open = useFilmStore(state => state.open)
   const opened = useOpenedOnce(open)
   if (!opened) return null
-  return <Suspense fallback={<ModeLoading shown={open} label="Loading films" />}><FilmModeChunk /></Suspense>
+  return <Suspense fallback={<ModeLoading shown={open} label="Loading the player" />}><FilmModeChunk /></Suspense>
 }
 
-// Over the Settings panel while it stands for the film (film_mode.tsx); the film mode is open then, so its
-// chunk is already here
-export function FilmSettingsNote () {
-  const shown = useFilmStore(state => state.open && state.tweaking)
-  if (!shown) return null
-  return <Suspense fallback={null}><FilmNoteChunk /></Suspense>
-}
-
-// The toolbar button, the one place the mode opens and closes. While Settings stands for the film the
-// films panel is not shown, so the button is not lit and brings the panel back. A leaf: opening the mode
-// re-renders this button and nothing else of the toolbar
-export function FilmToggle ({ className, named = false }: { className: string, named?: boolean }) {
-  const open = useFilmStore(state => state.open)
-  const tweaking = useFilmStore(state => state.tweaking)
-  const setOpen = useFilmStore(state => state.setOpen)
-  const setTweaking = useFilmStore(state => state.setTweaking)
-  const shown = open && !tweaking
-  return (
-    <button
-      type="button"
-      data-films-toggle=""
-      data-roving=""
-      tabIndex={-1}
-      // Its name is what a press does now, as its title says it
-      aria-label={shown ? 'Close films' : open ? 'Back to the films' : 'Films'}
-      aria-expanded={shown}
-      aria-controls={shown ? FILMS_PANEL_ID : undefined}
-      title={shown ? 'Close films, back to the scene' : open ? 'Back to the films' : 'Films'}
-      onClick={() => { if (open && tweaking) setTweaking(false); else setOpen(!open) }}
-      className={className}
-    >
-      <Clapperboard aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-      {/* With the films on show it is the way back to the scene, and says so in words */}
-      {(named || shown) && <span className="max-md:hidden">{shown ? 'Close films' : 'Films'}</span>}
-    </button>
-  )
-}
-
-// A film dropped anywhere on the page opens in the mode. Always mounted, and it opens the film the
-// address names when the page starts with one. Once dropped, the frame stays, saying the film opens, until
-// the session's chunk has come and taken the files (openFiles, which opens the mode and says the rest)
+// A film dropped anywhere on the page opens, and one pasted while the films' card or a film is on show; anything else
+// pasted then is said to be none. Always mounted, and it opens the film the address names when the page starts with one. Once dropped, the frame stays, saying the film opens, until
+// the session's chunk has come and taken the files (openFiles, which shows the film and says the rest)
 export function FilmDrop () {
   const [over, setOver] = useState(false)
   const [taking, setTaking] = useState(false)
@@ -107,11 +69,22 @@ export function FilmDrop () {
         .then(({ openFiles }) => { void openFiles(files) })
         .finally(() => setTaking(false))
     }
+    const paste = (event: ClipboardEvent) => {
+      if (event.defaultPrevented || isTextEntry(event.target) || !event.clipboardData) return
+      if (!useFilmStore.getState().open && !cardShown(useWorkspace.getState(), FILMS_CARD)) return
+      const files = [...event.clipboardData.files]
+      const text = event.clipboardData.getData('text/plain')
+      if (files.length === 0 && text.trim() === '') return
+      event.preventDefault()
+      void loadFilmSession().then(({ openPasted }) => openPasted(files, text))
+    }
+    window.addEventListener('paste', paste)
     window.addEventListener('dragenter', enter)
     window.addEventListener('dragleave', leave)
     window.addEventListener('dragover', overPage)
     window.addEventListener('drop', drop)
     return () => {
+      window.removeEventListener('paste', paste)
       window.removeEventListener('dragenter', enter)
       window.removeEventListener('dragleave', leave)
       window.removeEventListener('dragover', overPage)

@@ -17,11 +17,12 @@ What the deck's bar, a card as a whole and the palette keep, read before a chang
 - **The bar begins with the scene's name** (`PresetInUse`), its preset's, in a slot no name widens, with a small
   square after it once the setup differs from it (`changedFrom`, the test of the preset's own row in its card
   too); a press opens Presets under it, the next puts them away. While the preset is compared the slot says so, the
-  same button, so the focus stays. In a film's Simulation the slot is away and the film's note stands before the tools, Undo
-  the film's. Under 48rem the Presets row of the menu says the name, in a word (`PresetWord`). The frame rate stands
+  same button, so the focus stays. With a film on show the slot is the film's, as wide: the arrow back to the
+  scene, then the film's name, which opens and closes the films (`FilmOnShow`); Undo is the film's then. Under 48rem the arrow
+  stands alone in the place of full screen, which the player has, and the Presets row of the menu says the name, in a word (`PresetWord`). The frame rate stands
   before the tools while FPS Counter is on, and not under 48rem.
 - **The bar counts from the scene it names** (`changesFrom`): Changed, the families and their rows count what differs
-  from the preset in use, or from the film the deck stands for, so the counts agree with the mark after the name; a
+  from the preset in use, or from the film on show, so the counts agree with the mark after the name; a
   title says what the preset itself sets. A row's mark and a category card's
   Reset with its count measure from the default.
 - **An open menu's button is inverse, a standing card's is lit and underlined**: a card stands for hours beside a
@@ -31,9 +32,7 @@ What the deck's bar, a card as a whole and the palette keep, read before a chang
 - **The bar folds by what it measures** (`useFold`), no width written down: first the tools lose their names,
   then the families become one list behind one button and the names come back, then they go again. A tool with
   no name is its sign with its count on the corner. Under 48rem undo and redo leave the bar for the
-  deck's menu, the families are one list, and the palette's field covers the bar while it holds the focus. With a film on show and its panel open the bar is its right end alone; in the film's Simulation
-  it is whole but for the Films tool, which the film's note stands for, and short of
-  room the film's name is cut first, then Reset is its sign.
+  deck's menu, the families are one list, and the palette's field covers the bar while it holds the focus. Over a film the bar is whole.
 - **A control drawn as a mark says its name** (`deck/tips.tsx`, one element for the page): the bar's tools, a
   card's head buttons, a preset row's and the cluster's show their name and `title` beside them while they
   hold the keyboard's focus, and for a moment after a finger's long press, which then presses nothing, where the tip has room. A tip is

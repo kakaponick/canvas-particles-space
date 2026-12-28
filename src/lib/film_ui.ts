@@ -1,4 +1,4 @@
-// What the film mode's panel (film_mode.tsx) and its player (film_player.tsx) share beside their components
+// What the films' card (films_card.tsx) and the player (film_player.tsx) share beside their components
 import type { FilmSaving, SaveEnd } from '../store/film_store'
 import type { FilmSource } from './film_recent'
 import { libraryTitle, openFiles } from './film_session'
@@ -6,6 +6,9 @@ import { libraryTitle, openFiles } from './film_session'
 // A button of the mode that cannot act now: dim in its own place under the pointer too, and pressed it says why, as its
 // title does (aria-disabled, never disabled)
 export const BLOCKED = 'aria-disabled:cursor-default aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-3'
+
+/** The id of the library's search field */
+export const LIBRARY_SEARCH_ID = 'films-library-search'
 
 const ACCEPT ='.json,.js,.png,.jpg,.jpeg,.webp,.gif,.avif,.f32,.m4a,.mp3,.wav,.ogg,.opus,.aac,.flac,.webm'
 
@@ -46,11 +49,6 @@ export function pickFiles () {
   picker.click()
 }
 
-// The speed menu is open: Escape closes it before the panel (film_mode.tsx asks)
-let menuHoldsEscape = false
-export const playerHoldsEscape = () => menuHoldsEscape
-export const setMenuHoldsEscape = (holds: boolean) => { menuHoldsEscape = holds }
-
 // A save's guess at its time left needs this much behind it first: a share of the frames and some seconds
 const GUESS_AFTER_SHARE = 0.03
 const GUESS_AFTER_MS = 3000
@@ -68,10 +66,10 @@ export function saveWords (saving: FilmSaving) {
   return `${saveShare(saving)}% made${left && ` · ${left}`}`
 }
 
-// What the armed button beside it ends: the save alone, or the save with the films closed over it
+// What the armed button beside it ends: the save alone, or the save with the film left for the scene
 export function stopWords (saving: FilmSaving, closing: boolean) {
   const at = saving.phase === 'preparing' ? '' : ` at ${saveShare(saving)}%`
-  return closing ? `Closing Films stops the video${at}: no file is made` : `Stopping${at || ' now'} leaves no video`
+  return closing ? `Leaving stops the video${at}: no file is made` : `Stopping${at || ' now'} leaves no video`
 }
 
 // Why a save failed, by what the engine or the browser said, as a cause a person can act on and what to do about it: the

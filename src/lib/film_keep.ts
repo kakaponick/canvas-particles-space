@@ -17,7 +17,7 @@ import type { Kept, TimelineLane } from './film_timeline'
 /** Why nothing can be kept now, and what would let it; empty where Keep works */
 export function keepBlocked ({ keeps, playing, saving }: { keeps: readonly string[], playing: boolean, saving: boolean }) {
   if (saving) return SAVING_HOLDS
-  if (keeps.length === 0) return 'Nothing to keep: drag the picture to turn it, or move a setting in Simulation'
+  if (keeps.length === 0) return 'Nothing to keep: drag the picture to turn it, or move a setting'
   if (playing) return 'Pause the film first: Keep makes keyframes at the second on screen'
   return ''
 }
@@ -30,7 +30,7 @@ const LEFT_OUT: Record<Kept['left'][number]['why'], string> = {
 
 /**
  * What the film has of the hand's as it stands, and what Keep would make of it: a turn is in no film until it is kept,
- * while a setting moved in Simulation stands in it from its first second to its last, in the place of its lane
+ * while a setting moved in the deck stands in it from its first second to its last, in the place of its lane
  */
 export function keepWords (lanes: readonly TimelineLane[], keyframesOf: (lane: TimelineLane) => number) {
   const hand = handNow()

@@ -64,5 +64,5 @@ export function TransportKeep ({ fullscreen }: { fullscreen: boolean }) {
   const inTimeline = useTimelineShown(fullscreen)
   const keep = useKeep()
   if (inTimeline || keep.blocked !== '') return null
-  return <KeepButton {...keep} wordClass="max-sm:hidden" className="h-9 [@media(pointer:coarse)]:h-11" />
+  return <KeepButton {...keep} wordClass="[@container(max-width:40rem)]:hidden" className="h-9 [@media(pointer:coarse)]:h-11" />
 }

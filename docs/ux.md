@@ -8,7 +8,7 @@ touches:
 |---|---|
 | The bar and its menus, a card as a whole (its place, size, focus), the palette, the tip that names an icon button, the page's headings, H | `docs/ux_deck.md` |
 | The presets, a link or a file of a setup, Changed, the Bench, undo, the card of controls | `docs/ux_setups.md` |
-| The films panel, the player, the timeline | `docs/film_rules/player.md` |
+| The films' card, the player, the timeline | `docs/film_rules/player.md` |
 | How the scene is worked by hand, what is drawn over it | `docs/ux_scene.md` |
 
 ## Patterns
@@ -17,7 +17,7 @@ A narrow screen is one under 48rem, 768 px at the usual text size: large text ma
 `max-md`).
 
 - **What is done is said where it is done, with its way back**: `sayOverScene(done, way)`, which says it at
-  the foot of the film's picture while films are open (film code calls `sayOverFilm` itself), clear of the
+  the foot of the film's picture while a film is on show (film code calls `sayOverFilm` itself), clear of the
   cards (`use_clear_place.ts`). The way is worded by `undo_words.ts` alone: what was lost is brought back,
   what was made taken back, by the keys, a Mac's, or for a finger where Undo stands; a tip or a menu names no
   key to a finger (`withKeys`). A step's label is a noun, so "Undid the save of <name>" reads.

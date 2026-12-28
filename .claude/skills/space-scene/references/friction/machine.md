@@ -17,7 +17,8 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 ### A card of the deck worked by a script, by mouse, finger and keys (2026-12-26)
 - Missing: a kept driver of the built page that a change to a panel imports: the opening skipped, a category opened
   through the palette, a press by mouse or finger, a key, a picture at 1440 and at 390 px. Each change writes its own in
-  `scratch/`, and it goes with the worktree.
+  `scratch/`, and it goes with the worktree. And `openBrowser` keeping one browser between runs: a film opened in a new
+  profile compiles for 75 to 100 s, in a kept one for 2.
 - Where: `scripts/chrome.mjs` (`openBrowser`, `serve`), `scripts/preset_stills.mjs` (the start of the page to copy); the
   habit, in the first one's header.
 

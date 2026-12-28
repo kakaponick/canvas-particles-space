@@ -117,6 +117,8 @@
     /* How far a film's transport, with the timeline under it, reaches up from the window's foot (film_player.tsx): a
        floating card ends over it */
     --dock-foot: 0px;
+    /* How far a narrow screen's one card reaches up from its foot (workspace.tsx): a film's stage ends over it */
+    --sheet-foot: 0px;
     /* The height of the deck's bar along the top (deck/bar.tsx); a finger's height on a narrow screen */
     --bar: 2.5rem;
     /* The four sizes of the shell's type (tailwind.config.js) and the line of a row's text */

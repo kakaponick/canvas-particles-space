@@ -4,21 +4,22 @@ import SettingsBody from './settings_body'
 import { cn, isTextEntry } from '@/lib/utils'
 import { useNarrow } from '../hooks/use_narrow'
 import { COLUMN_REM, toggleControls, useWorkspace, type CardId, type Carried, sheetCard } from '../store/workspace_store'
+import { useSheetYields } from '../hooks/use_timeline_shown'
 import { useFilmStore } from '../store/film_store'
 import { compare, putAgain, takeBack } from '../store/setting_history'
 import HintMenu from './controls/hint_menu'
 import Bar from './deck/bar'
 import Card from './deck/card'
 import { isCard } from './deck/cards'
-import { drawChangeOnce } from './deck/hosts'
+import { askPalette, drawChangeOnce } from './deck/hosts'
 import Tips from './deck/tips'
 
 // The deck over the scene: one bar along the top that everything is opened from (deck/bar.tsx), and the cards
 // it opens (deck/card.tsx), each as large as what it holds. A card kept open floats where its user put it or
 // stands in the stack along an edge; the one opened last and not kept stands under the bar. The settings
 // themselves are built here once, with the page, each category into an element a card takes in
-// (deck/hosts.ts), so nothing a user opens builds anything while the scene runs. The film mode's own panel and
-// stage are mode_shell.tsx's
+// (deck/hosts.ts), so nothing a user opens builds anything while the scene runs. A film plays under the same bar and
+// between the same cards, on a stage of its own (mode_shell.tsx)
 
 // The cards docked along one edge, one under another, as tall together as they are and no taller; past the
 // window's height the stack scrolls
@@ -31,7 +32,7 @@ function Stack ({ side, ids, held }: { side: 'left' | 'right', ids: readonly Car
       data-stack={side}
       style={{ width: `${COLUMN_REM}rem` }}
       className={cn(
-        'scroll-quiet fixed top-[var(--bar)] z-50 max-h-[calc(100dvh-var(--bar))] max-w-[100vw] border-rule-strong bg-surface',
+        'scroll-quiet fixed top-[var(--bar)] z-50 flex flex-col max-h-[calc(100dvh-var(--bar))] max-w-[100vw] border-rule-strong bg-surface',
         side === 'left' ? 'left-0' : 'right-0',
         standing && (side === 'left' ? 'border-b border-r' : 'border-b border-l')
       )}
@@ -95,10 +96,9 @@ function Workspace () {
   const carried = useWorkspace(state => state.carried)
   const hidden = useWorkspace(state => state.hidden)
   const filming = useFilmStore(state => state.open)
-  const tweaking = useFilmStore(state => state.tweaking)
   const narrow = useNarrow()
-  // With a film on show the deck is the film's only while it stands for the film's settings
-  const whole = !filming || tweaking
+  const yields = useSheetYields()
+  const sheetSize = useWorkspace(state => state.sheet)
   // The deck is put away only over the scene itself: a film has its own full screen
   const away = hidden && !filming
 
@@ -110,29 +110,26 @@ function Workspace () {
 
   // How far the stacks reach in from each side, for what centres on the scene they leave free (index.css,
   // --dock-left and --dock-right), and where the film's stage stands (film_player.tsx)
-  const reachLeft = whole && !narrow && !away && left.some(id => id !== held) ? COLUMN_REM : 0
-  const reachRight = whole && !narrow && !away && right.some(id => id !== held) ? COLUMN_REM : 0
+  const reachLeft = !narrow && !away && left.some(id => id !== held) ? COLUMN_REM : 0
+  const reachRight = !narrow && !away && right.some(id => id !== held) ? COLUMN_REM : 0
   useEffect(() => {
     const root = document.documentElement.style
     root.setProperty('--dock-left', `${reachLeft}rem`)
     root.setProperty('--dock-right', `${reachRight}rem`)
-    root.setProperty('--stage-left', filming && !tweaking ? '340px' : `${reachLeft}rem`)
-    root.setProperty('--stage-top', filming && tweaking ? 'var(--bar)' : '0px')
-  }, [reachLeft, reachRight, filming, tweaking])
+  }, [reachLeft, reachRight])
 
   // The keys of the page itself. Ctrl+Z takes the last step on the settings back and Ctrl+Shift+Z or Ctrl+Y
   // puts it again (setting_history.ts), by the keys' places whatever the layout; a text field keeps its own
   // undo, and a film on show its timeline's. Escape with the focus on no text puts the peek away, or brings
   // back a deck put away. A key alone does the rest, and can be turned off (the hand's Single-key Shortcuts):
   // the slash goes to the palette, the question mark opens the card of the controls and puts it away, H puts the deck away
-  // and brings it back, the backslash shows the preset in use beside what was made of it. While the films
-  // panel is open those keys are the film mode's
+  // and brings it back, the backslash shows the preset in use beside what was made of it. Over a film the slash alone is
+  // the page's, and the rest are the player's
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const films = useFilmStore.getState()
-      const filmsOwn = films.open && !films.tweaking
       if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.code === 'KeyZ' || event.code === 'KeyY')) {
-        if (event.defaultPrevented || isTextEntry(event.target) || filmsOwn) return
+        if (event.defaultPrevented || isTextEntry(event.target)) return
         event.preventDefault()
         if (event.code === 'KeyY' || event.shiftKey) putAgain()
         else takeBack()
@@ -146,15 +143,10 @@ function Workspace () {
         return
       }
       // Over a film the deck is never put away, nothing is compared, and the question mark is the player's own list
-      if (filmsOwn || !workspace.hand.keys || (films.open && event.key !== '/')) return
+      if (!workspace.hand.keys || (films.open && event.key !== '/')) return
       if (event.key === '/') {
-        const palette = document.querySelector<HTMLInputElement>('[data-palette]')
-        if (!palette) return
         event.preventDefault()
-        palette.focus()
-        palette.select()
-        // As a press on the field does: it offers what was moved last
-        palette.click()
+        askPalette()
       } else if (event.key === '?') {
         event.preventDefault()
         toggleControls()
@@ -185,16 +177,23 @@ function Workspace () {
 
   // On a narrow screen there is room for one card: the peek opened last, or the card kept last
   const sheet = useWorkspace(state => sheetCard({ ...state, open: state.open.filter(isCard) }))
+  // The timeline of a film, opened after it, has its place there
+  const sheeted = narrow && !away && !yields ? sheet : null
+  // How far that card reaches up from the screen's foot, where a film's stage ends (film_player.tsx): its header alone, or
+  // as far as it stands under the hole; a taller one lies over the stage
+  useEffect(() => {
+    document.documentElement.style.setProperty('--sheet-foot', sheeted === null ? '0px' : sheetSize === 'low' ? 'calc(2.75rem + 1px)' : '46dvh')
+  }, [sheeted, sheetSize])
 
   return (
     <>
       <SettingsBody />
       <Tips />
-      {away ? <ShowDeck /> : <Bar whole={whole} />}
-      {/* While the deck stands for a film the stage is narrower than the window: what it leaves beside a stack is
-          the film's black, not the scene */}
-      {filming && tweaking && <div aria-hidden="true" className="fixed inset-0 z-[39] bg-black" />}
-      {whole && !narrow && !away && (
+      {away ? <ShowDeck /> : <Bar />}
+      {/* The stage of a film is narrower than the window: what it leaves beside a stack is the film's black, not the
+          scene */}
+      {filming && <div aria-hidden="true" className="fixed inset-0 z-[39] bg-black" />}
+      {!narrow && !away && (
         <>
           <Stack side="left" ids={left} held={held} />
           <Stack side="right" ids={right} held={held} />
@@ -207,7 +206,7 @@ function Workspace () {
           {carried && <Landing carried={carried} />}
         </>
       )}
-      {whole && narrow && !away && sheet && <Card key={sheet} id={sheet} mode="sheet" />}
+      {sheeted && <Card key={sheeted} id={sheeted} mode="sheet" />}
       {/* The hint behind a right-click, Shift+F10 or a long press, for every card */}
       <HintMenu />
     </>

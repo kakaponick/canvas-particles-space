@@ -1,11 +1,12 @@
 import { memo, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
-import { Camera, Copy, Save, Trash2 } from 'lucide-react'
+import { Camera, Copy, Layers2, Save, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ARMED_BUTTON, useArmed } from '../../hooks/use_armed'
 import { cleanPresetName, type SimulationPreset } from '../../lib/simulation_presets'
 import { nameProblem } from '../../lib/preset_names'
 import { BUILT_IN_NAMES, usePresetStore } from '../../store/preset_store'
 import { bringsBack } from '../../store/undo_words'
+import { layOverFilm } from '../deck/commands'
 import NameField from './name_field'
 import Still from './still'
 
@@ -42,6 +43,8 @@ interface PresetItemProps {
   picturable: boolean
   // A film covers the scene: a preset written now has no picture
   filmed: boolean
+  // A film is on show: a press on the row brings the scene back, and an act lays the settings over the film
+  overFilm: boolean
   // How many settings stand on its Bench
   benched: number
 }
@@ -57,7 +60,7 @@ const problemFor = (id: string) => (name: string) =>
 // saved preset's acts keep their places at the row's end whether or not they are there, and the armed press stands in
 // all, so the name never moves. The list is one Tab stop, and the keys that go along it, and into a row's acts, are its
 // own (preset_control.tsx)
-const PresetItem = memo(function PresetItem ({ preset, acts, description, still, active, changed, picturable, filmed, benched }: PresetItemProps) {
+const PresetItem = memo(function PresetItem ({ preset, acts, description, still, active, changed, picturable, filmed, overFilm, benched }: PresetItemProps) {
   const { id, name } = preset
   const [renaming, setRenaming] = useState(false)
   const applyButton = useRef<HTMLButtonElement>(null)
@@ -89,7 +92,7 @@ const PresetItem = memo(function PresetItem ({ preset, acts, description, still,
   return (
     <li
       data-preset-id={id}
-      className={cn('relative grid h-8 grid-cols-[1.5rem_minmax(0,1fr)_auto] items-stretch border-b border-rule text-label max-md:h-11', active && 'bg-ink/[0.07]')}
+      className={cn('relative grid h-8 grid-cols-[1.5rem_minmax(0,1fr)_auto_auto] items-stretch border-b border-rule text-label max-md:h-11', active && 'bg-ink/[0.07]')}
       onPointerLeave={leave}
     >
       <span aria-hidden="true" className="flex items-center justify-center">
@@ -120,7 +123,7 @@ const PresetItem = memo(function PresetItem ({ preset, acts, description, still,
             aria-current={active || undefined}
             aria-keyshortcuts={acts.rename && 'F2'}
             aria-description={`${description}${still ? '' : '. No picture yet'}${acts.remove ? `. ${acts.rename ? 'F2 renames it, the' : 'The'} right arrow goes to its buttons` : ''}`}
-            title={changed ? `Back to this preset as saved; ${bringsBack('your changes')}` : undefined}
+            title={overFilm ? `Back to the scene, ${active ? 'as you left it' : `as ${name}`}` : changed ? `Back to this preset as saved; ${bringsBack('your changes')}` : undefined}
             onClick={handlePress}
             onKeyDown={(event) => {
               if (event.key !== 'F2' || !acts.rename) return
@@ -144,6 +147,13 @@ const PresetItem = memo(function PresetItem ({ preset, acts, description, still,
           </button>
         )}
 
+      {overFilm && (
+        <div data-preset-acts="" className="col-start-3 row-start-1 flex items-stretch">
+          <button type="button" tabIndex={-1} aria-label={`Lay ${name} over the film`} title={`Lay ${name} over the film`} onClick={() => layOverFilm(preset)} className={itemAction}>
+            <Layers2 aria-hidden="true" className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
       {/* The places of its acts are kept, there or not; a built-in one has none and gives its name the room */}
       {acts.remove && (
         <div data-preset-acts="" className={cn('flex shrink-0 items-stretch justify-end', acts.update ? 'w-[4.5rem] max-md:w-[8.25rem]' : 'w-12 max-md:w-[5.5rem]')}>

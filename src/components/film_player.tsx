@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
-  ChartGantt, ChevronsLeft, ChevronsRight, Clapperboard, FolderOpen, Gauge, Keyboard, LoaderCircle, LocateFixed, Maximize, Minimize, Pause, Play, Repeat, RotateCcw,
+  ArrowLeft, ChartGantt, ChevronsLeft, ChevronsRight, Clapperboard, FolderOpen, Gauge, Keyboard, LoaderCircle, LocateFixed, Maximize, Minimize, Pause, Play, Repeat, RotateCcw,
   RotateCw, Search, SkipForward, Volume1, Volume2, VolumeX, X, type LucideIcon
 } from 'lucide-react'
 import { Button, type ButtonProps } from '@/components/ui/button'
@@ -9,9 +9,9 @@ import { Slider } from '@/components/ui/slider'
 import { cn, isTextEntry } from '@/lib/utils'
 import { FILM_RATES, SAVING_HOLDS, sayOverFilm, useFilmStore, type SaveEnd } from '../store/film_store'
 import { useTimelineStore } from '../store/timeline_store'
-import { useWorkspace } from '../store/workspace_store'
+import { FILMS_CARD, cardInSight, isListCard, useWorkspace } from '../store/workspace_store'
 import { loadFilmTimeline } from '../lib/mode_chunks'
-import { BLOCKED, clock, pickFiles, saveEndWords, saveWords, setMenuHoldsEscape, stopWords } from '../lib/film_ui'
+import { BLOCKED, LIBRARY_SEARCH_ID, clock, pickFiles, saveEndWords, saveWords, stopWords } from '../lib/film_ui'
 import { libraryFilmOf } from '../lib/film_library'
 import { useSaveStop } from '../hooks/use_save_stop'
 import SaveStopButtons from './film_save_stop'
@@ -22,8 +22,7 @@ import { useLate } from '../hooks/use_late'
 import { WAIT_READ_MS, useFilmWait } from '../hooks/use_film_wait'
 import { useClearPlace, type ClearRegion } from '../hooks/use_clear_place'
 import { useNarrow } from '../hooks/use_narrow'
-import { usePictureRoom } from '../hooks/use_picture_room'
-import { timelineUnfit, useStripYields, useTimelineFits, useTimelineShown } from '../hooks/use_timeline_shown'
+import { timelineUnfit, useSheetYields, useTimelineFits, useTimelineShown } from '../hooks/use_timeline_shown'
 import { setFilmStage } from '../lib/film_page'
 import {
   FILM_SEEK_LONG_STEP, FILM_SEEK_STEP, attachStage, filmUpright, releaseLook, turnFilm, zoomFilm, libraryNeighbour, openLibraryFilm, openNeighbour, endScrub, retryFilm, saveVideo, scrubFilm, seekFilm, seekFilmBy, setFilmRate, setFilmVolume,
@@ -38,12 +37,10 @@ import { filmPast } from '../lib/film_render'
 import { pastWords } from '../lib/past_pace'
 import { createScroller, wheelTurn } from '../lib/scroll_motion'
 
-// The film mode's player (film_mode.tsx holds its panel): the stage the film plays on, its transport, what
+// The film's player, where the scene stands (its library is a card of the deck, films_card.tsx): the stage, its transport, what
 // stands over the picture (the first Play, the end, a seek under way, the answer to a key), full screen and
 // the keys. What each control does is film_session.ts
 
-// The id of the library's search field, which the slash key focuses
-export const LIBRARY_SEARCH_ID = 'films-library-search'
 // How long the pointer may rest in full screen before the transport and the cursor step aside, in ms
 const IDLE_MS = 2500
 // How long a screen reader's last word on a wait ("ready") stays before the status is emptied, in ms, as the scene's
@@ -79,22 +76,25 @@ const SAVE_END_MS = 8000
 // A menu of the transport keeps this far from the window's edges, in px, and is never shorter than the least
 const MENU_MARGIN = 8
 const MENU_LEAST_HEIGHT = 160
-// The height the scene's toolbar takes at the top of the window (workspace.tsx), with a margin, in px
+// The height the bar takes at the top of the window, with a margin, in px
 const TOOLBAR_CLEAR = 68
-// What stands at the top of the picture out of full screen sits below the bar's end where that lies over the stage, and
-// at its edge where the stage begins under the whole bar (--plate-top, set by the stage)
-const TOP_CLEAR = 'top-[var(--plate-top)]'
 
 const ACTION = 'h-7 gap-1.5 rounded-sm border-rule-strong bg-transparent px-2 text-label font-medium text-ink hover:border-ink-2 hover:bg-ink/10 hover:text-ink [@media(pointer:coarse)]:h-11'
 const TRANSPORT_BUTTON = 'h-9 w-9 shrink-0 border-transparent bg-transparent text-ink hover:border-rule-strong hover:bg-ink/15 hover:text-ink ' +
   'focus-visible:border-ink [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11'
 const TRANSPORT_ON = 'border-ink-3 bg-ink/15 text-ink'
-// On a phone's width the transport has no room for Keep beside all else: the film's length, the pace and the loop
-// give it theirs while it stands, the film paused then and turned by hand
-const YIELDS = 'max-sm:group-has-[[data-film-keep]]/transport:hidden'
-// On a narrow screen the pace and the loop leave the row to the timeline standing under it and to the way back from a
+// The transport folds by its own width, never the window's: the cards beside it take of it, and large text does. Short of
+// room it has none for Keep beside all else: the film's length, the pace and the loop give it theirs while it stands, the
+// film paused then and turned by hand
+const YIELDS = '[@container(max-width:40rem)]:group-has-[[data-film-keep]]/transport:hidden'
+// The chapter's name leaves first, then the skips and the next film, whose keys and double taps stay
+const NAME_YIELDS = '[@container(max-width:40rem)]:hidden'
+const SKIPS_YIELD = '[@container(max-width:34rem)]:hidden'
+// Between two stacks of a small window: what the keys and the menus do too
+const LAST_YIELDS = '[@container(max-width:22rem)]:hidden'
+// Under 48rem the pace and the loop leave the row to the timeline standing under it and to the way back from a
 // turned view too
-const PACE_YIELDS = cn(YIELDS, 'max-md:group-data-[tight]/transport:hidden')
+const PACE_YIELDS = cn(YIELDS, LAST_YIELDS, '[@container(max-width:47.99rem)]:group-data-[tight]/transport:hidden')
 
 // A time as a screen reader says it: "1 minute 16 seconds"
 function spokenSeconds (seconds: number) {
@@ -226,7 +226,8 @@ const SHORTCUTS: ShortcutGroup[] = [
       { keys: ['F'], does: 'Full screen; or double-click the film' },
       { keys: ['Shift', 'N'], does: 'Next film of the library' },
       { keys: ['Shift', 'P'], does: 'Previous film of the library' },
-      { keys: ['/'], does: 'Search the library' },
+      { keys: ['/'], does: 'Find a film, a setting or a command' },
+      { keys: ['Q'], does: 'Back to the scene' },
       { keys: ['?'], does: 'This list' }
     ]
   }
@@ -267,7 +268,7 @@ function nextRate (rate: number, step: 1 | -1) {
   return FILM_RATES[Math.max(0, Math.min(FILM_RATES.length - 1, (index < 0 ? FILM_RATES.length - 1 : index) + step))]
 }
 
-// The page's keys while the mode is open. A seek key held down repeats; a seek asked for while one runs takes
+// The page's keys while a film is on show. A seek key held down repeats; a seek asked for while one runs takes
 // its place. The keys that need no film (full screen, the list, the library) work while one loads
 function usePlayerKeys (toggleFullscreen: () => void, openShortcuts: () => void, sheetOpen: RefObject<boolean>) {
   useEffect(() => {
@@ -282,11 +283,9 @@ function usePlayerKeys (toggleFullscreen: () => void, openShortcuts: () => void,
         openShortcuts()
         return
       }
-      if (key === '/') {
-        const search = document.getElementById(LIBRARY_SEARCH_ID)
-        if (!search) return
+      if (key.toLowerCase() === 'q' && !event.repeat) {
         take()
-        search.focus()
+        useFilmStore.getState().setOpen(false)
         return
       }
       if (event.shiftKey && (key === 'N' || key === 'P')) {
@@ -404,7 +403,7 @@ function usePlayerKeys (toggleFullscreen: () => void, openShortcuts: () => void,
 }
 
 // The film's name in the tab's title, and the system's media keys and controls (a keyboard's play key, the
-// lock screen, a headset) on the player, for as long as the mode is open
+// lock screen, a headset) on the player, for as long as a film is on show
 function useMediaSession () {
   const playing = useFilmStore(state => state.playing)
   const title = useFilmStore(titleInHand)
@@ -801,7 +800,6 @@ function TransportMenu ({ label, title, keys, heading, choices, face, lit, class
   const menu = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    setMenuHoldsEscape(open)
     if (!open) return
     // The menu fits the room above its button and stays inside the window, on a phone too
     const list = menu.current
@@ -823,7 +821,6 @@ function TransportMenu ({ label, title, keys, heading, choices, face, lit, class
     }
     document.addEventListener('pointerdown', down)
     return () => {
-      setMenuHoldsEscape(false)
       document.removeEventListener('pointerdown', down)
     }
   }, [open])
@@ -949,7 +946,7 @@ function ChapterMenu () {
       keys="Shift+ArrowLeft Shift+ArrowRight"
       heading="Chapters"
       choices={choices}
-      face={<span className="truncate"><span className="text-ink-2">{playing + 1}/{chapters.length}</span><span className="max-sm:hidden"> {now.name}</span></span>}
+      face={<span className="truncate"><span className="text-ink-2">{playing + 1}/{chapters.length}</span><span className={NAME_YIELDS}> {now.name}</span></span>}
       lit={false}
       className="min-w-0"
       menuClassName="left-0 w-72"
@@ -986,7 +983,7 @@ function TimelineButton () {
 }
 
 // The timeline's dock (film_timeline.tsx), a chunk of its own fetched the first time it opens. It stands
-// under the transport, so the picture gives it its height; on a narrow screen it takes the panel's strip instead, and
+// under the transport, so the picture gives it its height; on a narrow screen it takes the card's place instead, and
 // is the one that yields where the window is short
 const FilmTimelineChunk = lazy(loadFilmTimeline)
 function TimelineDock () {
@@ -1035,7 +1032,7 @@ function NextFilmButton () {
   const next = libraryNeighbour(1)
   if (!next) return null
   return (
-    <TransportButton label={`Next film: ${next.title}`} keys="Shift+N" shown="Shift+N" blocked={saving ? SAVING_HOLDS : ''} onClick={() => { void openNeighbour(1) }} className="max-sm:hidden">
+    <TransportButton label={`Next film: ${next.title}`} keys="Shift+N" shown="Shift+N" blocked={saving ? SAVING_HOLDS : ''} onClick={() => { void openNeighbour(1) }} className={SKIPS_YIELD}>
       <SkipForward aria-hidden="true" />
     </TransportButton>
   )
@@ -1068,7 +1065,7 @@ function Transport ({ fullscreen, hidden, onFullscreen, onShortcuts, transportRe
     <div
       ref={transportRef}
       className={cn(
-        'z-10 flex shrink-0 flex-col px-3 pb-1.5 transition-opacity duration-300 motion-reduce:transition-none',
+        'z-10 flex shrink-0 flex-col px-3 pb-1.5 [container-type:inline-size] transition-opacity duration-300 motion-reduce:transition-none',
         fullscreen
           ? 'absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/70 to-transparent pt-10'
           : 'border-t border-rule-strong bg-surface pt-1',
@@ -1082,10 +1079,10 @@ function Transport ({ fullscreen, hidden, onFullscreen, onShortcuts, transportRe
             ? <Pause aria-hidden="true" />
             : ended ? <RotateCcw aria-hidden="true" /> : <Play aria-hidden="true" />}
         </TransportButton>
-        <TransportButton label={`Back ${FILM_SEEK_STEP} seconds`} keys="ArrowLeft" shown="←" blocked={blocked} onClick={() => seekFilmBy(-FILM_SEEK_STEP)} className="max-sm:hidden">
+        <TransportButton label={`Back ${FILM_SEEK_STEP} seconds`} keys="ArrowLeft" shown="←" blocked={blocked} onClick={() => seekFilmBy(-FILM_SEEK_STEP)} className={SKIPS_YIELD}>
           <SkipIcon forward={false} seconds={FILM_SEEK_STEP} />
         </TransportButton>
-        <TransportButton label={`Forward ${FILM_SEEK_STEP} seconds`} keys="ArrowRight" shown="→" blocked={blocked} onClick={() => seekFilmBy(FILM_SEEK_STEP)} className="max-sm:hidden">
+        <TransportButton label={`Forward ${FILM_SEEK_STEP} seconds`} keys="ArrowRight" shown="→" blocked={blocked} onClick={() => seekFilmBy(FILM_SEEK_STEP)} className={SKIPS_YIELD}>
           <SkipIcon forward seconds={FILM_SEEK_STEP} />
         </TransportButton>
         <NextFilmButton />
@@ -1098,7 +1095,7 @@ function Transport ({ fullscreen, hidden, onFullscreen, onShortcuts, transportRe
         <SpeedMenu />
         <LoopButton />
         {timelineFits && <TimelineButton />}
-        <TransportButton label="Keyboard shortcuts" keys="Shift+Slash" shown="?" onClick={onShortcuts} className="[@media(pointer:coarse)]:hidden">
+        <TransportButton label="Keyboard shortcuts" keys="Shift+Slash" shown="?" onClick={onShortcuts} className={cn('[@media(pointer:coarse)]:hidden', LAST_YIELDS)}>
           <Keyboard aria-hidden="true" />
         </TransportButton>
         {canFullscreen && (
@@ -1175,11 +1172,10 @@ function FilmWaitLine ({ fullscreen }: { fullscreen: boolean }) {
   )
 }
 
-// The way from the stage to the library's search, wherever the panel is: behind full screen, or put away for the film's
-// Simulation, from which it comes back in a moment
+// The way from the stage to the library's search, whose card may be put away or behind full screen
 function goToLibrary () {
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
-  useFilmStore.getState().setTweaking(false)
+  useWorkspace.getState().show(FILMS_CARD)
   let tries = 0
   const reach = () => {
     const search = document.getElementById(LIBRARY_SEARCH_ID)
@@ -1250,12 +1246,15 @@ function StageMessage () {
   return null
 }
 
-// The film is being changed by hand: its timeline stands under it, or the deck stands for its settings. Then nothing
-// lies over its picture, whose first and last frames are turned and judged as any other
+// The film is being changed by hand: its timeline stands under it, a card of settings was just opened over it, or one
+// that is kept has changed it. Then nothing lies over its picture, whose first and last frames are turned and judged as
+// any other
 function useEditing (fullscreen: boolean) {
   const open = useTimelineStore(state => state.open)
-  const tweaking = useFilmStore(state => state.tweaking)
-  return (open || tweaking) && !fullscreen
+  const changed = useFilmStore(state => state.changed.length > 0)
+  const peeks = useWorkspace(state => state.peek !== null || (state.list !== null && state.list.id !== FILMS_CARD))
+  const kept = useWorkspace(state => state.open.some(id => !isListCard(id)))
+  return (open || peeks || (kept && changed)) && !fullscreen
 }
 
 // For a button over the picture that goes as what it did takes hold: the focus it held goes to the transport's Play,
@@ -1364,6 +1363,10 @@ function EndOverlay ({ editing }: { editing: boolean }) {
             {counting && <span className="relative shrink-0 tabular-nums">· {Math.max(0, left)} s</span>}
           </GoingButton>
         )}
+        <Button variant="outline" onClick={() => useFilmStore.getState().setOpen(false)} className={cn(ACTION, 'h-10 px-4 text-label')}>
+          <ArrowLeft aria-hidden="true" />
+          Back to the scene
+        </Button>
       </div>
       <span role="status" className="sr-only">{counting ? `The next film, ${next.title}, starts in ${UP_NEXT_S} seconds; press any key to stay` : ''}</span>
     </div>
@@ -1435,11 +1438,10 @@ interface PlatesProps {
 function Plates ({ frame, edge, fullscreen, children }: PlatesProps) {
   const column = useRef<HTMLDivElement>(null)
   const [refs] = useState(() => [column] as const)
-  const tweaking = useFilmStore(state => state.tweaking)
-  useClearPlace(refs, { region: onPicture(frame, edge), edge, watch: frame, key: `${tweaking} ${fullscreen}` })
+  useClearPlace(refs, { region: onPicture(frame, edge), edge, watch: frame, key: `${fullscreen}` })
   const place = edge === 'top'
     // Under the film's title on a phone's width, beside it on a wider one
-    ? fullscreen ? 'top-3 max-md:top-16' : TOP_CLEAR
+    ? fullscreen ? 'top-3 max-md:top-16' : 'top-3'
     // Over the transport in full screen, which lies on the picture's foot there
     : fullscreen ? 'bottom-28' : 'bottom-3'
   return (
@@ -1462,17 +1464,18 @@ function PictureTop ({ frame, fullscreen }: { frame: RefObject<HTMLDivElement>, 
         <SeekBadge />
         <OpeningBadge />
       </Plates>
-      {!narrow && <ResumeNotice className={cn('absolute left-3 z-[5]', fullscreen ? 'top-16' : TOP_CLEAR)} />}
+      {!narrow && <ResumeNotice className={cn('absolute left-3 z-[5]', fullscreen ? 'top-16' : 'top-3')} />}
     </>
   )
 }
 
-// A save where the film's card is out of sight, in full screen, while the deck stands for the film and where the timeline
-// has the card's place: the stage says what the card does (SaveVideo), with the same buttons, and never beside it
+// A save where the films' card is out of sight, in full screen, put away, rolled up or under the timeline: the stage says
+// what the card does (SaveVideo), with the same buttons, and never beside it
 function StageSave ({ fullscreen }: { fullscreen: boolean }) {
-  const tweaking = useFilmStore(state => state.tweaking)
-  const yields = useStripYields()
-  return fullscreen || tweaking || yields ? <StageSaveHere /> : null
+  const narrow = useNarrow()
+  const yields = useSheetYields()
+  const told = useWorkspace(state => cardInSight(state, FILMS_CARD) && (narrow ? state.sheet !== 'low' : !(state.open.includes(FILMS_CARD) && state.places[FILMS_CARD]?.rolled)))
+  return fullscreen || yields || !told ? <StageSaveHere /> : null
 }
 
 function StageSaveHere () {
@@ -1663,7 +1666,7 @@ function ShortcutsDialog ({ open, onOpenChange, container, onClosed }: Shortcuts
         >
           <div className="flex flex-col gap-1">
             <Dialog.Title className="text-title font-semibold text-ink">Keyboard shortcuts</Dialog.Title>
-            <Dialog.Description className="text-label text-ink-2">They work anywhere on the page while Films is open.</Dialog.Description>
+            <Dialog.Description className="text-label text-ink-2">They work anywhere on the page while a film is on show.</Dialog.Description>
           </div>
           {/* Two columns where the stage has the width, so the whole list is seen at once */}
           <div className="flex flex-col gap-4 xl:block xl:columns-2 xl:gap-8 xl:[&>section:not(:last-child)]:mb-4"><ShortcutGroups groups={SHORTCUTS} /></div>
@@ -1678,7 +1681,7 @@ function ShortcutsDialog ({ open, onOpenChange, container, onClosed }: Shortcuts
 
 type TapZone = 'left' | 'center' | 'right'
 
-// Where the film plays: right of the panel, clear of the toolbar above it, with its transport at the foot. A
+// Where the film plays: in the scene's place, under the bar and between the stacks, with its transport at the foot. A
 // click on the picture plays and pauses, a double click goes full screen; on a touch screen a tap plays and
 // pauses and a double tap at either side seeks ten seconds, again with every further tap there, as a phone's
 // player does. In full screen the transport and the cursor step aside while the pointer rests and the film
@@ -1712,14 +1715,26 @@ export function Stage () {
   const editing = useEditing(fullscreen)
   const docked = useTimelineShown(fullscreen) && hasFilm
   const frame = useRef<HTMLDivElement>(null)
-  usePictureRoom(frame)
   usePlayerFoot(transport, frame, hasFilm && !fullscreen)
-  const tweaking = useFilmStore(state => state.tweaking)
-  const carded = useWorkspace(state => state.peek !== null || state.list !== null || state.open.length > 0)
+  // On a narrow screen the timeline and the deck's one card share the screen's foot: a card asked for puts the timeline
+  // away, and the timeline opened puts the card aside, whose focus goes to the button that brings it back
+  const yields = useSheetYields()
+  useEffect(() => useWorkspace.subscribe((state, previous) => {
+    if (!yields) return
+    const asked = (state.peek !== null && state.peek !== previous.peek) || (state.list !== null && state.list !== previous.list) || state.open.length > previous.open.length
+    if (asked) useTimelineStore.getState().setOpen(false)
+  }), [yields])
+  useLayoutEffect(() => {
+    if (yields && (!document.activeElement || document.activeElement === document.body)) stage.current?.querySelector<HTMLElement>('button[aria-label="Timeline"]')?.focus({ preventScroll: true })
+  }, [yields])
 
-  // The toolbar's full screen button takes the stage while the mode is open
-  useEffect(() => {
-    setFilmStage(stage.current)
+  // The bar's full screen button takes the stage while a film is on show
+  // and the focus that the scene held, or nothing did, comes to it, so the player's keys work at once
+  useLayoutEffect(() => {
+    const own = stage.current
+    setFilmStage(own)
+    const held = document.activeElement
+    if (!held || held === document.body || held instanceof HTMLCanvasElement) own?.focus({ preventScroll: true })
     return () => setFilmStage(null)
   }, [])
 
@@ -1925,15 +1940,15 @@ export function Stage () {
   return (
     <div
       ref={stage}
+      role="region"
+      aria-label="The film"
+      tabIndex={-1}
+      data-film-stage=""
       onPointerMove={fullscreen ? wake : undefined}
       onPointerDown={fullscreen ? wake : undefined}
       className={cn(
-        // Beside the films panel, or under the bar and between the stacks while the deck stands for the film
-        // (workspace.tsx, --stage-left, --stage-top and --dock-right); on a narrow screen over a sheet, whose place the
-        // open timeline takes, and the picture while the deck stands for the film with no card open
-        'fixed bottom-0 left-[var(--stage-left,340px)] right-[var(--dock-right)] top-[var(--stage-top,0px)] z-40 flex flex-col bg-black max-md:inset-x-0 max-md:left-0',
-        !docked && (!tweaking || carded) && 'max-md:bottom-[46dvh]',
-        tweaking ? '[--plate-top:0.75rem]' : '[--plate-top:4rem]',
+        // Under the bar and between the stacks, and on a narrow screen over the card there (workspace.tsx)
+        'fixed bottom-[var(--sheet-foot)] left-[var(--dock-left)] right-[var(--dock-right)] top-[var(--bar)] z-40 flex flex-col bg-black outline-none',
         hideControls && 'cursor-none'
       )}
     >
@@ -1952,9 +1967,9 @@ export function Stage () {
         onContextMenu={looks ? (event) => event.preventDefault() : undefined}
         className={cn(
           'relative min-h-0 flex-1 select-none',
-          !fullscreen && 'px-3 pb-3 pt-[var(--picture-top,0.75rem)]',
-          // The timeline leaves a picture of 12rem on a narrow screen, inside the largest margins (use_picture_room.ts)
-          docked && 'max-md:min-h-[16.5rem]',
+          !fullscreen && 'p-3',
+          // The timeline leaves a picture of 12rem on a narrow screen, inside its margins
+          docked && 'max-md:min-h-[13.5rem]',
           // A finger drags a film round and two pinch a film's camera
           looks || zooms ? 'touch-none' : 'touch-manipulation',
           turning ? 'cursor-grabbing' : looks && !hideControls && 'cursor-grab'
@@ -1963,7 +1978,7 @@ export function Stage () {
         <div ref={picture} className="h-full w-full">
           <div ref={host} className={cn('h-full w-full', (!ready || waiting) && 'invisible')} />
         </div>
-        <div className={cn('pointer-events-none absolute inset-0 flex items-center justify-center px-6', !fullscreen && 'pt-[calc(var(--picture-top,0.75rem)-0.75rem)]')}>
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-6">
           <StageMessage />
         </div>
         {fullscreen && <FullscreenTitle hidden={hideControls} />}

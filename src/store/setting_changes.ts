@@ -179,8 +179,8 @@ export function changesIn (settings: SimulationSettings): Changes {
 // among the changes there: the hand turns a film's camera by a look of its own, which writes no setting
 
 /** The settings taken over from the film the deck stands for, joined into one text; null while the deck is the scene's own */
-export const takenFromFilm = ({ open, tweaking, changed }: Pick<ReturnType<typeof useFilmStore.getState>, 'open' | 'tweaking' | 'changed'>) =>
-  open && tweaking ? changed.join() : null
+export const takenFromFilm = ({ open, changed }: Pick<ReturnType<typeof useFilmStore.getState>, 'open' | 'changed'>) =>
+  open ? changed.join() : null
 
 /** The rows a text of taken-over settings stands in, joined into one text as changedKeys joins its own */
 export const rowsTaken = (taken: string) =>

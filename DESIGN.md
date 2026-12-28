@@ -148,7 +148,7 @@ already ship with the page for the films' captions. Orbitron and Unbounded are t
 title faces, and no panel is set in them.
 
 ### Hierarchy
-- **Title** (600, `--type-title`, 0.9375rem/1.25rem): the films panel's name and a dialog's.
+- **Title** (600, `--type-title`, 0.9375rem/1.25rem): a dialog's name and the timeline's.
 - **Label** (400, `--type-label`, 0.8125rem/1rem): a row's name, a family's name, a menu's item, prose; 600
   for a card's name and a group's heading.
 - **Data** (Geist Mono 500, `--type-data`, 0.75rem/1rem, tabular figures): a value with its unit, a colour's
@@ -358,12 +358,13 @@ its number in Data, a note that follows it (the way back) in Label `ink-2`.
 **The scene's menu** is a row's menu: `raised`, a Micro line that names what it is for, items with an `ink-3`
 icon and, at the right, the key that does the same in Micro Geist Mono.
 
-### Film mode (`film_mode.tsx`, `film_player.tsx`, `film_timeline.tsx`)
+### Films (`films_card.tsx`, `film_player.tsx`, `film_timeline.tsx`)
 The same world, in the shell's own inks, rules and plates: no ink or black at an opacity stands for text, an
-edge or a plate (the scrims over the film itself are the one black). The Films panel is a 340 px `surface`
-column, the film on show inverse; its library stands on shelves, each under a Micro `ink-2` name with its
+edge or a plate (the scrims over the film itself are the one black). The Films card is a card of one
+column, in a stack as tall as the others leave it and no less than 30rem, its library alone scrolling; the film on show
+is inverse, the one in hand while the scene is back marked by a hollow play sign. The library stands on shelves, each under a Micro `ink-2` name with its
 count; a row of Recent has a Micro line under its name, where the film came from; a film's length ends its row
-in Micro Geist Mono. The film in hand stands at the column's foot under a strong hairline: its title in 600
+in Micro Geist Mono. The film on show stands at the card's foot under a strong hairline: its title in 600
 Label, two lines of what it is, its frame in Label, its actions, and a Micro line held for the save's word.
 What was done to the film is said at the picture's foot on 85% carbon with a strong hairline, a note after it
 in `ink-2`; a save out of the card's sight on such a plate at the picture's top, 38rem wide, so its button

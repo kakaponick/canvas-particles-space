@@ -294,7 +294,7 @@ export default function filmEdit ({ law }, m) {
   // of nudges that pauses when it is told to
   const handOn = source => {
     const { changeRead, filmEdits, stepBack, stepMade, stepOn } = m.film_steps
-    // `overrides` are the settings moved in Simulation, `reading` the film that comes of the change being read
+    // `overrides` are the settings moved in the deck, `reading` the film that comes of the change being read
     const hand = { source, overrides: {}, reading: null, steps: { history: [], ahead: [] }, reads: [], pause: () => {}, refused: [] }
     const standing = () => ({ source: hand.source, overrides: hand.overrides })
     const edits = filmEdits({

@@ -9,7 +9,7 @@ import { DEFAULT_PRESET_ID, activePresetOf, usePresetStore } from '../store/pres
 import { BACKGROUND_ROW, changesFrom, changesIn, changesOf, changesTaken, isOfFilm, settingsOfRow, shiftOf, takenFromFilm, type Changes } from '../store/setting_changes'
 import { written } from '../store/setting_history'
 
-// What was changed, as the deck counts it and puts it back: from the defaults, or, while the deck stands for a film,
+// What was changed, as the deck counts it and puts it back: from the defaults, or, while a film is on show,
 // from that film. The marks of the rows measure from the defaults in both
 
 /** A count of what was changed (setting_changes.ts); its reader is drawn again only when the count is another */
@@ -25,14 +25,14 @@ export function useChangesFrom (count: (changes: Changes) => number) {
   return useParticleStore(state => count(taken === null ? changesFrom(state, settings) : changesTaken(taken)))
 }
 
-/** How many rows were taken over from the film in hand, whether the deck stands for it or not: the count of the deck's Changed, where a colour of three settings is one */
+/** How many rows were taken over from the film in hand: the count of the deck's Changed, where a colour of three settings is one */
 export const useTakenRows = () => useFilmStore(state => changesTaken(state.changed.join()).total)
 
 // What a film is called and what it sets are the film session's to say, whose chunk is asked for as films first open, so
 // they are here before the deck stands for one and no row is drawn twice for them; null until they have come. A film is
 // called here by the name it was opened under, whatever its changed copy is kept as: the settings are counted from it
 interface FilmFacts {
-  titleOf: (entry: FilmEntry) => string
+  titleOf: (entry: FilmEntry, kept?: string | null) => string
   // The film's own value of a setting; undefined for one it moves
   ownOf: (key: string) => unknown
 }
@@ -49,11 +49,19 @@ useFilmStore.subscribe(({ open }) => {
 
 const filmTitle = (entry: FilmEntry | null, facts: FilmFacts | null) => (entry && facts?.titleOf(entry)) ?? 'the film'
 
-/** The film the deck stands for, by its title; null while the deck is the scene's own */
+/** The film on show, by its title; null while the deck is the scene's own */
 export function useFilmTitle () {
-  const entry = useFilmStore(state => state.open && state.tweaking ? state.entry : null)
+  const entry = useFilmStore(state => state.open ? state.entry : null)
   const facts = useFilmFacts(state => state.of)
   return entry && filmTitle(entry, facts)
+}
+
+/** What the film on show is called now, its changed copy by the name it is kept under; '' until the films' chunk has come */
+export function useFilmInHand () {
+  const entry = useFilmStore(state => state.open ? state.entry : null)
+  const kept = useFilmStore(state => state.kept)
+  const facts = useFilmFacts(state => state.of)
+  return (entry && facts?.titleOf(entry, kept)) ?? 'Film'
 }
 
 const NONE_SET: Changes = { total: 0, byCategory: {}, device: {}, view: 0 }
@@ -90,7 +98,7 @@ const NO_WAY = () => {}
  */
 export function useFilmBack (key: string | undefined): RowBack | null {
   const stands = useFilmStore((state) => {
-    if (key === undefined || !state.open || !state.tweaking || !isOfFilm(key)) return ''
+    if (key === undefined || !state.open || !isOfFilm(key)) return ''
     if (settingsOfRow(key).some(setting => state.changed.includes(setting))) return 'taken'
     // On its default and on the film's own at once a row has no way back by either, and is not drawn again as the deck
     // comes to stand for the film: every row of every card stands on the page, and all of them drawn take a quarter of a second

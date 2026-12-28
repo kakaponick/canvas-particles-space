@@ -189,3 +189,11 @@ export function revealSetting (key: string, x?: number, from?: HTMLElement | nul
     })
   }))
 }
+
+/** The focus goes to the palette, its words picked to type over, and it offers what was moved last, as a press on the field has it */
+export function askPalette () {
+  const palette = document.querySelector<HTMLInputElement>('[data-palette]')
+  palette?.focus()
+  palette?.select()
+  palette?.click()
+}

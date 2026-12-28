@@ -7,7 +7,7 @@ import { useBenchName } from '../../hooks/use_bench_name'
 import { useChanges, useChangesFrom } from '../../hooks/use_changes'
 import { useViewport } from '../../hooks/use_viewport'
 import {
-  BENCH_CARD, CHANGED_CARD, CLEAR_SHARE, COLUMN_REM, CONTROLS_CARD, MOST_COLUMNS, barPx, useWorkspace, type CardId, type Carried, type SheetSize
+  BENCH_CARD, CHANGED_CARD, CLEAR_SHARE, COLUMN_REM, CONTROLS_CARD, FILMS_CARD, FILMS_ROOM_REM, MOST_COLUMNS, barPx, useWorkspace, type CardId, type Carried, type SheetSize
 } from '../../store/workspace_store'
 import { PopMenu, type MenuItem } from '../controls/pop_menu'
 import Bench from './bench'
@@ -16,6 +16,7 @@ import ChangedList from './changed_list'
 import { hostOf, markContinued } from './hosts'
 import LatePart from './late_part'
 import { CONTROL_ROWS } from '../../lib/controls_help'
+import { loadFilmsCard } from '../../lib/mode_chunks'
 
 // A card of the deck: one category of settings, the list of what stands off its defaults, or the Bench. It is
 // as wide as its columns of rows and as tall as what it holds, up to the window, so it never stands half
@@ -79,7 +80,7 @@ function CardCount ({ id, rolled }: { id: CardId, rolled: boolean }) {
   const count = useChanges(changes => changes.byCategory[id] ?? 0)
   const fromPreset = useChangesFrom(changes => id === CHANGED_CARD ? changes.total : 0)
   const pinned = useWorkspace(state => state.pinned.length)
-  if (id === CONTROLS_CARD) return null
+  if (id === CONTROLS_CARD || id === FILMS_CARD) return null
   // Open, a category's first line says the count beside its reset, the Changed card's does, and the bar
   // says the Bench's: said once
   const shown = rolled ? (id === BENCH_CARD ? pinned : id === CHANGED_CARD ? fromPreset : count) : 0
@@ -399,6 +400,9 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
   const foot = carried ? '0px' : 'var(--dock-foot)'
   const at = carried ? `${y}px` : `min(${y}px, 100dvh - ${foot} - 40px)`
   const tall = mode === 'float' && !carried && !rolled && (place?.height ?? 0) > 0 ? place?.height : undefined
+  // The films scroll their library inside the card, so the search and the film on show keep their places: in a stack the
+  // card takes what the others leave of it, from the first, whether or not the library has come
+  const scrolls = id === FILMS_CARD && mode !== 'sheet'
   const style: CSSProperties = mode === 'sheet'
     ? { ['--pane-columns' as string]: 1 }
     : {
@@ -409,17 +413,18 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
           maxWidth: `calc(100vw - ${2 * MARGIN}px)`,
           left: carried ? carried.x : mode === 'float' ? left(place?.x ?? MARGIN) : spot ?? wanted,
           top: at,
-          height: tall,
+          height: tall ?? (scrolls && !carried && !rolled ? '100dvh' : undefined),
           maxHeight: `calc(100dvh - ${at} - ${MARGIN}px - ${foot})`,
           zIndex: mode === 'float' && !carried ? Math.max(rank, 0) + 1 : undefined
         }
-        : {})
+        : scrolls && !rolled ? { height: '100dvh', minHeight: `${FILMS_ROOM_REM}rem` } : {})
     }
 
   let body: ReactNode
   if (id === CHANGED_CARD) body = <ChangedList />
   else if (id === BENCH_CARD) body = <Bench />
   else if (id === CONTROLS_CARD) body = <LatePart load={loadControls} loading="Loading the list of controls" what="The list of controls" />
+  else if (id === FILMS_CARD) body = <LatePart load={loadFilmsCard} loading="Loading the films" what="The library of films" />
   else body = <CategoryRows id={id} />
 
   const sheetAt = SHEET_SIZES.indexOf(sheetSize)
@@ -441,7 +446,7 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
         'flex min-h-0 flex-col bg-surface text-ink focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ink',
         floats && 'card-in fixed border border-rule-strong',
         carried ? 'z-[65] cursor-grabbing select-none !animate-none' : mode === 'peek' && 'z-[56]',
-        mode === 'stack' && !carried && 'border-b border-rule-strong last:border-b-0',
+        mode === 'stack' && !carried && cn('border-b border-rule-strong last:border-b-0', (id !== FILMS_CARD || rolled) && 'shrink-0'),
         // One card along the bottom of a narrow screen: its header alone, as tall as it holds up to under the
         // hole, or nearly all of the screen, as its user sets it
         mode === 'sheet' && cn('card-in fixed inset-x-0 bottom-0 z-50 border-t border-rule-strong', SHEET_HEIGHT[sheetSize])
@@ -500,9 +505,10 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
           <X aria-hidden="true" className="h-3.5 w-3.5" />
         </button>
       </header>
-      {/* Rolled, the rows are put away and stay built. The line over them stays as they scroll, and a row the focus
+      {/* Rolled, the rows are put away and stay built (the films go, and come back scrolled as they were: hidden, their list
+          would lose its place). The line over them stays as they scroll, and a row the focus
           brings into sight stops under it */}
-      <div data-card-body="" className={cn('scroll-quiet min-h-0 flex-1 scroll-pt-[var(--settings-head)]', rolled && 'hidden')}>{body}</div>
+      <div data-card-body="" className={cn('min-h-0 flex-1', scrolls ? 'overflow-hidden' : 'scroll-quiet scroll-pt-[var(--settings-head)]', rolled && 'hidden')}>{rolled && id === FILMS_CARD ? null : body}</div>
       {/* The edges a floating card is sized by */}
       {mode === 'float' && !carried && !rolled && (
         <>

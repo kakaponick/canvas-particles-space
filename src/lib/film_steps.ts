@@ -19,7 +19,7 @@ export const placesOn = (picks: readonly TimelinePick[], lane: string) => picks.
 
 export const isAmong = (picks: readonly TimelinePick[], { lane, index }: TimelinePick) => picks.some(pick => pick.lane === lane && pick.index === index)
 
-/** The film as it stands: its JSON and the settings taken over from it in Simulation */
+/** The film as it stands: its JSON and the settings taken over from it in the deck */
 export interface Standing {
   source: Patch
   overrides: Record<string, unknown>
