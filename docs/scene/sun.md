@@ -1,9 +1,10 @@
 # A star seen near
 
-A star as a body of the scene, at the main hole's place (Sun above 0, `sun`): its face in white light, three lines of the
-far ultraviolet, an eclipse (Seen in, `sunSeen`), and by other numbers a giant whose face interferometers have imaged. The
-Sun by the defaults. Its three simplifications, each with its facts and its yes, stand at the head of `src/lib/sun.ts`, the
-ultraviolet's at the head of `src/lib/sun_corona.ts`.
+A face a body of the star system's list wears (Face, `sun`; [star_system.md](star_system.md)): a star in white light or in three
+lines of the far ultraviolet (Seen in, `sunSeen`), with the white corona once a body covers it, and by other numbers a giant whose
+face interferometers have imaged. The Sun by the defaults. Where it stands, its size, its mass, its heat and its Light are its
+row's; the look is the scene's, one for every body with the face. Its simplifications, each with its facts and its yes, stand at
+the heads of `src/lib/sun.ts` and `src/lib/sun_corona.ts`.
 
 ## One magnetic field carries it all
 
@@ -33,11 +34,11 @@ against the fall of the potential, a spot's penumbra against its umbra (Hathaway
 
 ## The face is a closed form of the place on the star
 
-`sunFaceFragment` (`src/lib/sun_glsl.ts`) reads the face afresh at each pixel, from the whole disc to one spot, with no map:
-what is finer than a pixel is left at its mean (`shown`).
+`sunFaceFragment` (`src/lib/sun_glsl.ts`) reads the face afresh at each pixel, from a point of a few pixels to one spot, with no
+map: what is finer than a pixel is left at its mean (`shown`). So one take goes from the star far off to its granules.
 
 - **The limb** is Eddington's grey atmosphere: a slant of cosine mu shows the heat at the depth mu, each colour a black
-  body's (`calm`).
+  body's (`calm`), as bright by the row's Temperature and as shifted as any star's of the list.
 - **Granules** are the cells of points strewn in space and cut by the surface (`cellsAt`), each born, grown and gone.
   A point's share falls smoothly and ends a unit out, so cells meet in valleys and no search ends short of one.
 - **Fibres** are grains smeared one way outward along the field, in strides finer than a grain: longer ones leave ripples
@@ -50,42 +51,77 @@ what is finer than a pixel is left at its mean (`shown`).
 Checked: `scripts/laws/sun.mjs`, the limb against the Sun's at 550 nm. The rest by eye, beside photographs
 (`scripts/photo_match.mjs`).
 
-## The far ultraviolet and an eclipse draw the gas on the field's lines
+## The far ultraviolet and the white corona draw the gas on the field's lines
 
 `src/lib/sun_corona.ts`. The field is laid into textures on a change (`laidFrom`, `sun_pass.ts`): whether each place's
 line runs out (the reach), 16 384 lines followed from their feet, a place a draw (the lines), and the surface in the
 wavelength shown (the skin), all by `sunSeed`, `sunActivity`, `sunSpots` and `sunSource`; the skin alone by `sunSeen`,
 `sunNetwork`, `sunHoles` and `sunFilaments`.
-Each frame draws the lines as ribbons whose light adds, then the picture (`sunFarFragment`).
+Each frame draws the lines as ribbons whose light adds (`drawStrands`), then the picture (`sunFarFragment`).
 
 - **A ribbon needs a way across the picture.** Where a line runs at the camera its light goes out and its neighbours cover
   the place; a thread shorter than some ten of its widths folds over itself into a comb of pixels.
 - **A line is closed unless it has got out**: a long loop may run out of places before it comes down.
-- **An eclipse's lines are eased high up** (`eased`): at the source surface the field turns to the radial at once where it
+- **The white corona's lines are eased high up** (`eased`): at the source surface the field turns to the radial at once where it
   is weakest, and each would show a corner there.
 - **The skin runs on to the limb**: a pixel there is the mean of places across the way it spans, each read as fine as
   the short side. A blend to another texture, or a dimming of the skin against the glow past it, shows as a ring.
 - **Coronal holes stand where the field runs out**, read at a coarse level, since a texel says yes or no.
 - **The colours are the observatory's own tables**, by the light alone; the brightest loops are held at the plate's white.
-- **An eclipse's rays widen as they rise** and past two radii are one with their neighbours: single threads there read as
+- **The white corona's rays widen as they rise** and past two radii are one with their neighbours: single threads there read as
   drawn. A ripple across them stands there instead, by Rays (`sunRays`).
-- **An eclipse's light is electrons'** (Baumbach and Allen's fall with height), brought into one picture as many exposures
+- **The white corona's light is electrons'** (Baumbach and Allen's fall with height), brought into one picture as many exposures
   laid together are.
 
 Changes with it: a key the skin's text reads joins `laidFrom` (`layFar`), or a frame shows what was laid before.
 
 Checked: by eye and `scripts/photo_match.mjs`, stills beside the observatories' photographs.
 
-Gated: the reach, the skin and the lines are made and laid by the first frame that shows ultraviolet or an eclipse.
+Gated: the reach, the skin and the lines are made and laid by the first frame that shows ultraviolet or the white corona.
 
-## It lies in the bodies' layers
+## Its rays are the camera's own
 
-`createSunBody` (`src/lib/sun_pass.ts`) lays the star before the centre, over whatever stands behind it and under what is nearer ([bodies.md](bodies.md)), and it hides the field's matter as a ball. In a fall into the hole it is not drawn.
+The face, the ultraviolet's skin and the glow are drawn on the lattice of the star's body ([system_light.md](system_light.md)), whose
+pixels hold the camera's ray as the holes bend it. So a camera near the surface sees less than half of the star and its limb as a
+horizon, and one behind a hole sees it drawn out into a ring.
 
-Gated: `sun` 0: no program, no texture, no pass.
+- **With gas round it the lattice is a flat disc across the star's middle**, `swell` of its radii wide (`u_bodyBentRoom_flat`):
+  beside a hole a ray bends within a ball that size, and only where it passes the middle tells how far off. A shape that keeps the
+  ball tears the second image.
+- **The strands are drawn as the camera sees the star with no hole near**, in its perspective, into a layer of their own. A ray reads
+  that layer where it would be with no hole (`strandsAt`).
+- **A star before the holes whose gas the camera's plane cuts is drawn by straight rays** (`straight`); one behind them is drawn no
+  wider than there is room for (`room`), and its gas fades to nothing at the lattice's edge.
+- **Softness blurs the star alone**: it is drawn into a plate, and the blurred plate laid at its turn among the bodies.
+
+Checked: `scripts/laws/sun.mjs`, "A ray past a near star reads its loops where the camera sees them"; stills beside a hole, before it,
+behind it and on the line through it, and from low over the surface.
+
+## The corona shows once a body covers the face
+
+In white light the corona is a millionth of the face's light. `coronaShown` brings it up as the last half per cent of the face goes
+behind nearer bodies, counted by their discs (`bare`, laid by `layCovers` of `system_light.ts`). So a moon of the list makes an
+eclipse, and the corona, the red line of the chromosphere and the prominences show where the moon's edge falls short of them. It is the
+face's own light, scattered, so it is shifted as the face is (`v_seen`), by the camera's motion too.
+
+Checked: `scripts/laws/sun.mjs`, "A body of the list that covers a near star's face lays its white corona bare"; the mirror row
+`discsOver`.
+
+## How it lies among the bodies
+
+At its turn among the list's bodies, the farthest first (`sun_pass.ts`, called by `system_pass.ts`): [bodies.md](bodies.md), "The list's
+bodies carry their own gas".
+
+Changes with it: a program of its own that is drawn on the lattice joins `ON_LATTICE`, and reads none of the units the bodies' rays
+are read from (`faceUniforms`).
+
+Gated: with no body of the list wearing the face no program, no texture, no pass; while the white corona is hidden its lines are not
+laid.
 
 ## Its turn counts from its last aiming
 
 - **It turns by Days** (`sunClock`) and Turning (`sunPace`), and its granules live by the Granule Clock and Boiling; a film
   moves the two clocks and holds the paces at 0. The turn Turning adds counts while the star is drawn, and from its last
   aiming (`aimed`: Longitude, Days, Seed), so a preset shows the spot it names whatever the page showed before.
+- **It is aimed in the scene's axes** (`laySunAxes`), so the place named faces the camera at rest and a camera that circles sees the
+  other side. A second star with the face is turned on from there by a way of its own, so the two are no twins.

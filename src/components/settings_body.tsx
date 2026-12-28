@@ -437,19 +437,18 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="sun">
-          {/* A star seen near: its light, what it is seen in, how large, its turn; the place of it that faces the camera, its
-            surface, its field and the gas on it; then its clocks and limb, the far ultraviolet and the eclipse, a giant */}
-          <SettingSlider field="sun" />
+          {/* The look of the list's near stars, one for all: which they are, each leading to its row; what they are seen in, their
+            turn; the place that faces the camera, the surface, the field and the gas on it; then the clocks and the limb, the far
+            ultraviolet and the white corona, a giant */}
+          <FacedBodies face="sun" />
           <SettingSlider field="sunSeen" />
           <SettingSlider field="sunTint" />
-          <SettingSlider field="sunSize" />
           <SettingSlider field="sunPace" />
           <SettingsGroup label="Facing">
             <SettingSlider field="sunLongitude" />
             <SettingSlider field="sunTilt" />
           </SettingsGroup>
           <SettingsGroup label="Surface">
-            <SettingSlider field="sunKelvin" />
             <SettingSlider field="sunGranules" />
             <SettingSlider field="sunCells" />
           </SettingsGroup>
@@ -481,7 +480,6 @@ function SettingsBody () {
               <SettingSlider field="sunCoronaHeight" />
               <SettingSlider field="sunRange" />
               <SettingSlider field="sunRays" />
-              <SettingSlider field="sunSky" />
             </SettingsGroup>
             <SettingsGroup label="Giant">
               <SettingSlider field="sunSoft" />

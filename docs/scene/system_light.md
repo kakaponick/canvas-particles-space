@@ -12,6 +12,10 @@ The vertex shader lays a lattice of points on the ball and moves each to its ima
 - **Its own mass bends the light of its face**: a body of the radius R is seen R / sqrt(1 − r_s / R) wide (`facedRadius`) and round its limb (`faceTurn`), one of three of its Schwarzschild radii 1.22 times its size and 29 degrees past the limb. Its `place` holds the size it is seen at and `well` its own radius, so what reads how large it looks takes the first, what stands on its ground the second. The sky beside it is bent by the same mass (`star_system.md`, "The sky is seen bent by their mass") and ends where the face begins.
 - **An image thinner than a pixel** is drawn a pixel and a half wide with its share of the light.
 - **A pixel is the body's from half covered** (`HOLDS`): the layers under it keep no shares, and an edge that took less than it left out showed as an outline.
+- **Over another body** (`over`) a pixel less than half covered is laid too: left out, as it is where nothing stands behind, it made the
+  edge of a world before a star a stair.
+- **One before the holes that the camera's plane cuts** (`straight`) is drawn by straight rays, so a camera comes down to its surface with
+  a hole in the scene too.
 - **An edge brighter than white** is lit so that the picture the composite's knee makes of it goes as the share covered, not its light: a half covered pixel of a hot star would show as white as a whole one.
 
 - **A body in a hole's stead covers that hole's shadow** and is seen where the hole is: its own hole neither hides it nor bends its image again (`u_bodyLattice_stead`, `sendHoles`), the other one does both.

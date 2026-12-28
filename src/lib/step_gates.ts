@@ -29,7 +29,7 @@ export const STEP_SYSTEM = 32
 export const STEP_STREAM = 64
 // The Earth, which shades matter: Earth's Light, 0 for none (ball_night; step_ball.ts). It is a ball too
 export const STEP_EARTH = 128
-// An opaque ball at the centre, which hides matter: the Earth, a star seen near or an exploding one, none with no light of any
+// An opaque ball at the centre, which hides matter: the Earth or an exploding star, none with no light of any
 // (ball_radius; step_ball.ts)
 export const STEP_BALL = 256
 // Every gate on: the step's whole text
@@ -123,7 +123,6 @@ export interface GatedSettings {
   readonly starSystem: string
   readonly orbitalStrength: number
   readonly earth: number
-  readonly sun: number
   readonly supernova: number
   readonly blast: number
   readonly star: number
@@ -147,5 +146,5 @@ export function stepGatesOf (settings: GatedSettings): number {
     (settings.blackHoleSpin > 0 || settings.companionSize > 0 ? STEP_SPIN : 0) | (settings.gridRide > 0 ? STEP_SHEET : 0) |
     (settings.shape > 0 && settings.shapeShare > 0 ? STEP_SHAPE : 0) | (settings.starSystem !== '' ? STEP_SYSTEM : 0) |
     (settings.orbitalStrength !== 0 ? STEP_STREAM : 0) | (settings.earth > 0 ? STEP_EARTH : 0) |
-    (settings.earth > 0 || settings.sun > 0 || (settings.supernova > 0 && (settings.blast > 0 || settings.star > 0)) ? STEP_BALL : 0)
+    (settings.earth > 0 || (settings.supernova > 0 && (settings.blast > 0 || settings.star > 0)) ? STEP_BALL : 0)
 }

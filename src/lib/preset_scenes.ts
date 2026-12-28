@@ -12,7 +12,7 @@
 // scripts/preset_stills.mjs draws on the page itself: it is drawn again, and looked at, when what the scene
 // sets or a law it leans on changes.
 import type { SimulationSettings } from './simulation_presets'
-import { starSystemText } from './star_system'
+import { starSystemText, type SystemBody } from './star_system'
 
 // The headings the Presets pane sets the built-in presets under, in their order
 export const PRESET_GROUPS = ['Reference', 'Matter', 'Light', 'Space', 'Bodies', 'Earth', 'Show'] as const
@@ -44,6 +44,11 @@ const STAR_ALONE = {
   cameraPitch: 0,
   cameraFloat: 0
 } as const
+
+// A star seen near by itself, through a telescope's lens from far off: the camera stands 89 radii of the list from it, 44 of the
+// star's own, and Zoom makes it as large as the picture asks. Its mass is too light for its size to bend its light, as the Sun's is
+const NEAR_STAR = { ...STAR_ALONE, gridLatticeUnit: 0.01 } as const
+const nearSun = (row: Partial<SystemBody> = {}) => ({ name: 'Sun', face: 'sun', mass: 0.0001, radius: 2, heat: 5772, ...row })
 
 // A neutron star in the hole's place, what goes on around it the hole's own. Its radius counts in the radii of the
 // shadow the hole would cast: of 1.4 Suns, 12 km and 14.5 km
@@ -969,35 +974,50 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     name: 'Sun',
     group: 'Bodies',
     description: 'The Sun in white light through a solar telescope, its spots turning by',
-    sets: { ...STAR_ALONE, sun: 1.4, sunTint: 1, sunSize: 88, sunTilt: 6, sunLimb: 0.7 }
+    sets: { ...NEAR_STAR, cameraZoom: 22, starSystem: starSystemText([nearSun({ light: 1.4 })]), sunTint: 1, sunTilt: 6, sunLimb: 0.7 }
   },
   {
     id: 'sunspot',
     name: 'Sunspot',
     group: 'Bodies',
     description: 'A spot from near: black umbra, bright fibers, granules that boil round it',
-    sets: { ...STAR_ALONE, sun: 1, sunTint: 1, sunSize: 4000, sunLongitude: 7.75, sunTilt: 20.9, sunPace: 0 }
+    sets: { ...NEAR_STAR, cameraZoom: 56, starSystem: starSystemText([nearSun({ radius: 25.5 })]), sunTint: 1, sunLongitude: 7.75, sunTilt: 20.9, sunPace: 0 }
   },
   {
     id: 'red-giant',
     name: 'Red Giant',
     group: 'Bodies',
     description: 'A dying star as an interferometer sees it: a few huge cells, an uneven limb',
-    sets: { ...STAR_ALONE, sun: 1.25, sunTint: 2, sunSize: 69, sunKelvin: 3200, sunCells: 33, sunGranules: 1.5, sunSoft: 7, sunUneven: 1, sunBands: 1.1, sunLife: 0.02, sunSeed: 12, sunActivity: 0 }
+    sets: { ...NEAR_STAR, cameraZoom: 17.25, starSystem: starSystemText([nearSun({ name: 'Red Giant', heat: 3200, light: 1.25 })]), sunTint: 2, sunCells: 33, sunGranules: 1.5, sunSoft: 7, sunUneven: 1, sunBands: 1.1, sunLife: 0.02, sunSeed: 12, sunActivity: 0 }
   },
   {
     id: 'sun-ultraviolet',
     name: 'Sun in Ultraviolet',
     group: 'Bodies',
     description: 'Iron at a million degrees in gold: loops over active regions, plumes past the limb',
-    sets: { ...STAR_ALONE, sun: 1, sunSeen: 1, sunSize: 82, sunLongitude: 73, sunTilt: 5, sunActivity: 0.65 }
+    sets: { ...NEAR_STAR, cameraZoom: 20.5, starSystem: starSystemText([nearSun()]), sunSeen: 1, sunLongitude: 73, sunTilt: 5, sunActivity: 0.65 }
   },
   {
     id: 'eclipse',
     name: 'Eclipse',
     group: 'Bodies',
     description: 'The Moon over the Sun: a white corona in rays and long streamers, a rim of red',
-    sets: { ...STAR_ALONE, sun: 1, sunSeen: 4, sunSize: 44.5, sunActivity: 0.2, sunSource: 2.2, sunStrands: 16, sunLongitude: 40, sunRoll: -12, sunRange: 1.15, sunCorona: 1.15, sunPace: 0, starsBrightness: 1 }
+    sets: {
+      ...NEAR_STAR,
+      cameraZoom: 11.1,
+      systemSpeed: 0,
+      systemFill: 0.01,
+      starSystem: starSystemText([nearSun(), { name: 'Moon', mass: 0, radius: 1.02, closest: 44.4, tilt: 90.01, phase: 89.99, color: '#a8a49c' }]),
+      sunActivity: 0.2,
+      sunSource: 2.2,
+      sunStrands: 16,
+      sunLongitude: 40,
+      sunRoll: -12,
+      sunRange: 1.15,
+      sunCorona: 1.4,
+      sunPace: 0,
+      starsBrightness: 1
+    }
   },
   // A star like the Sun with no hole beside it: its worlds go round it in 3, 8, 18 and 37 seconds, so the inner ones are
   // seen to turn and the outer ones to travel, on planes a few degrees off each other. The outermost is heavy and far

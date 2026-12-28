@@ -41,18 +41,12 @@ export default function centre ({ law }, m) {
     t.is('with nothing there no place is behind it', pastBall(new Float32Array(8), 0, 0, 5, 1), false)
   })
 
-  law('The ball that hides matter is as wide as the Sun and the fireball are drawn, and none once the fireball is clear; matter with no hole is parted there, and stays as it was where nothing stands', t => {
+  law('The ball that hides matter is as wide as the fireball is drawn, and none once the fireball is clear; matter with no hole is parted there, and stays as it was where nothing stands', t => {
     const still = { ...AT_REST, blackHoleSize: 0, fieldEnabled: true, numParticles: 50 }
     const width = 1920
-    // The half width of the ball's edge on the picture, CSS pixels: the camera stands straight before it
-    const edge = ({ step }) => step.ball[3] / Math.sqrt(step.ball[2] ** 2 - step.ball[3] ** 2) * step.focal
-    for (const sunSize of [10, 70, 180]) {
-      const frame = frameOf(m, { ...still, sun: 1, sunSize })
-      t.within(`the Sun of Size ${sunSize}: half its width, CSS pixels`, edge(frame), sunSize / 200 * 1080, 1e-5)
-      t.within('and the plane matter is parted at stands at its edge', frame.step.frontAway, frame.step.focal * (1 - (frame.step.ball[3] / frame.step.ball[2]) ** 2), 1e-5)
-    }
     const star = frameOf(m, { ...still, supernova: 1, star: 1, starRadiusStart: 0.2, starRadiusGrowth: 0 })
     t.within('the star before its blast: its radius over the short side', star.step.ball[3] * star.step.focal / star.step.holeDepth / 1080, 0.2, 1e-5)
+    t.within('and the plane matter is parted at stands at its edge', star.step.frontAway, star.step.focal * (1 - (star.step.ball[3] / star.step.ball[2]) ** 2), 1e-5)
     const burnt = frameOf(m, { ...still, supernova: 1, blast: 1.2, supernovaSize: 0.45 })
     const { reach, photosphere, edge: free } = burnt.supernova.frame
     t.within('the fireball: its photosphere', burnt.step.ball[3] * burnt.step.focal / burnt.step.holeDepth / 1080, photosphere * free * reach, 1e-5)
@@ -60,13 +54,13 @@ export default function centre ({ law }, m) {
     t.is('a remnant hides nothing', old.step.ball[3], 0)
     t.within('and parts matter at its middle', old.step.frontAway, width / 2, 1e-6)
     t.is('with nothing there no matter is parted', frameOf(m, still).step.frontAway, 0)
-    const hole = frameOf(m, { ...still, blackHoleSize: 4, sun: 1, sunSize: 20 })
+    const hole = frameOf(m, { ...still, blackHoleSize: 4, supernova: 1, star: 1, starRadiusStart: 0.1, starRadiusGrowth: 0 })
     t.above('a hole there parts matter by its own shadow', hole.step.holeSeen, 100 * NO_SHADOW)
   })
 
   // The passes' own calls on a stand-in of the context, in their order, each body known by a uniform its pass alone sends
   law('A frame lays every body it shows, the farthest first: a neighbour star under a blast from one side and over it from the other, the nearer of a galaxy and a cluster over the other', t => {
-    const SENT = { blast: 'u_snPlace', neighbour: 'u_dnBody', sun: 'u_sunStar', galaxy: 'u_galaxyCurve', cluster: 'u_clusterCurve' }
+    const SENT = { blast: 'u_snPlace', neighbour: 'u_dnBody', galaxy: 'u_galaxyCurve', cluster: 'u_clusterCurve' }
     const laid = settings => {
       const calls = []
       const { scene, input } = sceneOf(m, { ...AT_REST, fieldEnabled: false, ...settings }, { calls })
@@ -81,7 +75,7 @@ export default function centre ({ law }, m) {
     const wide = { blackHoleSize: 0, galaxy: 1, galaxySize: 20, cluster: 1, clusterStars: 500 }
     t.is('a galaxy beyond a cluster', laid({ ...wide, galaxyAway: 80 }), 'galaxy, cluster')
     t.is('and before it', laid({ ...wide, galaxyAway: -80 }), 'cluster, galaxy')
-    t.is('all in one frame', laid({ ...pair, sun: 1, sunSize: 5, galaxy: 1, galaxyAway: 400, cluster: 1, clusterStars: 500 }).split(', ').sort().join(', '), 'blast, cluster, galaxy, neighbour, sun')
+    t.is('all in one frame', laid({ ...pair, galaxy: 1, galaxyAway: 400, cluster: 1, clusterStars: 500 }).split(', ').sort().join(', '), 'blast, cluster, galaxy, neighbour')
   })
 
   // Light's own turn past a still hole, 2 of the integral of du / sqrt(1 / b^2 - u^2 + r_s u^3) from 0 to the closest approach, less pi,

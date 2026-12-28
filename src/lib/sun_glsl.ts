@@ -1,21 +1,23 @@
 // The text of a near star's face in white light (sun.ts says what it is, sun_pass.ts draws it) and what its passes
-// share: where a pixel falls on the star, the star's field, a volume of noise.
+// share: the star's own directions, its field, a volume of noise.
 //
+// - It is a face of the list's: drawn on the lattice of its body (system_shaders.ts), whose every pixel is handed its own ray, bent
+//   by the holes beside it. The lattice's ball is Swell of the star's radii, so what stands round the star is in it too.
 // - The face is a closed form of the place on the star, read afresh at each pixel, so it holds from the whole disc down
 //   to a single spot. Granules: cells of points strewn in space and cut by the surface, each born, grown and gone in
 //   its own time. A spot is where the field says; its fibres are noise drawn out along the field's way.
 // - What is finer than a pixel is left at its mean, so a far disc shows no sand.
 
-import { BLACK_BODY_GLSL } from './black_body'
+import { PER_WHITE } from './black_body'
 import { PENUMBRA_GAUSS, REGION_CHARGES, REGION_PORES, SUN_CHARGES, UMBRA_GAUSS } from './sun'
 import { SUPERNOVA_NOISE_GLSL } from './supernova_glsl'
+import { BODY_EDGE_MAIN, BODY_FACE_GLSL, BODY_GROUND_GLSL, BODY_SENT_MAIN, bodyAsideMain } from './system_shaders'
 import { declareRows, type UniformRows } from './uniform_rows'
 
 export const SUN_ROWS = {
-  // The disc's middle, device pixels, y down, its radius in them, and the target's height
-  sunView: ['x', 'y', 'radius', 'height'],
-  // The star's heat, how far its limb darkens, how bright the whole is, the time in granules' lives
-  sunStar: ['kelvin', 'limb', 'bright', 'lives'],
+  // How far its limb darkens, the time in granules' lives, how many of its radii the lattice's ball is, 1 where its gas is laid
+  // over a body behind the centre and joins its side
+  sunStar: ['limb', 'lives', 'swell', 'veils'],
   // A granule's size, shares of the radius, how far its cells stand out, the fibres', the bright points'
   sunCell: ['size', 'granules', 'fibres', 'faculae'],
   // How far the picture is a telescope's gold, how uneven the limb is, the thin air past it, and the picture's blur
@@ -24,16 +26,10 @@ export const SUN_ROWS = {
   sunMore: ['bands', 'seed', 'dipole', 'source']
 } as const satisfies UniformRows
 
-// Where a pixel looks: "at" on the disc in its radii, y up; and the star's axes
 export const SUN_VIEW_GLSL = `${declareRows(SUN_ROWS)}
-  uniform vec3 u_sunRight;
-  uniform vec3 u_sunUp;
-  uniform vec3 u_sunToward;
-  vec2 discAt (vec2 fragment) {
-    return vec2(fragment.x - u_sunView_x, fragment.y - (u_sunView_height - u_sunView_y)) / u_sunView_radius;
-  }
-  // From the picture's axes (right, up, toward) to the star's own
-  vec3 onStar (vec3 seen) { return seen.x * u_sunRight + seen.y * u_sunUp + seen.z * u_sunToward; }
+  uniform vec3 u_bodyTurn[3];   // where the star's own three directions point along the camera's right, down and ahead
+  // From the camera's directions to the star's own
+  vec3 onStar (vec3 seen) { return vec3(dot(seen, u_bodyTurn[0]), dot(seen, u_bodyTurn[1]), dot(seen, u_bodyTurn[2])); }
 `
 
 // The star's field, gauss (sunField of sun.ts): its charges with their images in the source surface, over the dipole; past
@@ -138,19 +134,13 @@ export const SUN_CELLS_GLSL = `
   }
 `
 
-export const sunFaceFragment = `#version 300 es
-  precision highp float;
-  precision highp int;
+export const sunFaceFragment = BODY_FACE_GLSL + BODY_GROUND_GLSL + `
   precision highp sampler3D;
-  layout(location = 0) out vec4 far;
-  layout(location = 1) out vec4 near;
 ${SUN_VIEW_GLSL}
 ${SUN_FIELD_GLSL}
 ${SUPERNOVA_NOISE_GLSL}
-${BLACK_BODY_GLSL}
 ${SUN_TINT_GLSL}
   uniform sampler3D u_sunNoise;
-  const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
 ${SUN_CELLS_GLSL}
   // The noise's lattice lies along the star's axes, near the frame's: what presses a pore's narrow field reads it
@@ -177,7 +167,7 @@ ${SUN_CELLS_GLSL}
     lane *= 0.50 + 0.85 * smoothstep(0.30, 0.66, textureLod(u_sunNoise, p * 0.16 + 0.15, 0.5).x);
     float brim = smoothstep(0.42, 0.80, cell.leads) * smoothstep(1.02, 0.84, cell.leads);
     // The surface is seen a little from the side, so a granule's one flank catches the light
-    float flank = dot(cell.from, u_sunRight * 0.52 - u_sunUp * 0.85);
+    float flank = dot(cell.from, onStar(vec3(0.52, 0.85, 0.0)));
     float light = 0.20 + 0.22 * (cell.lit - 0.5) + 0.56 * (grain.x - 0.5) + 0.38 * (grain.w - 0.5) - (0.18 + 0.52 * bend.y) * lane +
       0.24 * flank * (1.0 - lane) + 0.52 * brim * smoothstep(-0.05, 0.42, flank) * smoothstep(0.44, 0.70, grain.y);
     // Now and then a granule comes apart: a crease across it
@@ -215,11 +205,12 @@ ${SUN_CELLS_GLSL}
     return vec2(sum / all, head);
   }
 
-  // A calm face's light in its own colours at the cosine mu of its slant
-  vec3 calm (float mu) {
-    float top = pow(0.75 * (mu + 0.6666667), 0.25), middle = 1.0573713;
-    vec3 light = blackBodyLight(u_sunStar_kelvin * mix(middle, top, u_sunStar_limb));
-    return light / dot(blackBodyLight(u_sunStar_kelvin * middle), LUMA);
+  const float MIDDLE = 1.0573713;   // the heat of a grey atmosphere's middle over its own
+  // A calm face's light in its own colours at the cosine mu of its slant, "doublings" bluer, over its middle's as it is by itself
+  vec3 calm (float mu, float doublings) {
+    float top = pow(0.75 * (mu + 0.6666667), 0.25);
+    vec3 light = shiftedHeat(u_bodyGround_heat * mix(MIDDLE, top, u_sunStar_limb), doublings, u_bodyLook_beam);
+    return light / dot(blackBodyLight(u_bodyGround_heat * MIDDLE), LUMA);
   }
 
   // A giant's few huge cells: soft patches of rising gas with warm lanes between. About 1
@@ -233,24 +224,28 @@ ${SUN_CELLS_GLSL}
   }
 
   void main () {
-    vec2 at = discAt(gl_FragCoord.xy);
-    float pixel = 1.0 / u_sunView_radius;
-    float miss = length(at);
-    far = near = vec4(0.0, 0.0, 0.0, 1.0);
-    float edge = 0.75 * pixel;
-    if (miss > 1.0 + 3.0 * edge + 0.4 * u_sunSeen_uneven && u_sunSeen_air <= 0.0) discard;
-    vec3 rim = onStar(vec3(at / max(miss, 1e-4), 0.0));
+${bodyAsideMain('u_sunStar_swell')}
+    if (toward < 0.0 && u_bodyBentRoom_flat < 0.5) discard;
+    float miss = length(aside);
+    float edge = max(length(vec2(dFdx(miss), dFdy(miss))), 0.000001);
+    if (miss > 1.0 + edge + 0.07 * u_sunSeen_uneven && u_sunSeen_air <= 0.0) discard;
+    vec3 side = aside / max(miss, 0.000001);
+    vec3 rimAt = onStar(side);
     float bump = 0.0;
     if (u_sunSeen_uneven > 0.0) {
-      bump = u_sunSeen_uneven * (0.030 * (textureLod(u_sunNoise, rim * 0.15 + 0.4, 1.0).x - 0.5) + 0.085 * (textureLod(u_sunNoise, rim * 0.85 + 0.1, 2.0).y - 0.5));
+      bump = u_sunSeen_uneven * (0.030 * (textureLod(u_sunNoise, rimAt * 0.15 + 0.4, 1.0).x - 0.5) + 0.085 * (textureLod(u_sunNoise, rimAt * 0.85 + 0.1, 2.0).y - 0.5));
     }
     float off = miss / (1.0 + bump);
-    float cover = smoothstep(1.0 + edge, 1.0 - edge, off);
-    float inside = min(off, 1.0);
-    float mu = sqrt(max(1.0 - inside * inside, 0.0));
-    vec3 star = normalize(onStar(vec3(at * (inside / max(miss, 1e-4)), sqrt(max(1.0 - inside * inside, 0.0)))));
+    float beside = u_bodyEye_rayImage < 1.0 ? mix(besideShadow(v_main) * besideShadow(v_second), 1.0, u_bodyEye_rayImage) : 1.0;
+    float cover = clamp((1.0 - off) / edge + 0.5, 0.0, 1.0) * beside;
+    float mu;
+    vec3 star = normalize(onStar(bodyGround(side, off, way, mu)));
+    float pixel = bodyPixel(most, miss, u_sunStar_swell);
     float foot = pixel / max(mu, 0.12);
-    vec3 light = calm(mu);
+    float bright = max(u_bodyFace_light, 0.000001);
+    // How bright the middle of so hot a star is by the list's own measure (starFace)
+    float level = dot(blackBodyLight(u_bodyGround_heat * MIDDLE), LUMA) * ${PER_WHITE};
+    vec3 sent = calm(mu, v_seen.x);
     if (u_sunCell_size > 0.05) {
       // Each colour of an interferometer's picture is a picture of its own, a little deeper or higher in the star
       vec3 cells;
@@ -264,11 +259,11 @@ ${SUN_CELLS_GLSL}
       cells = max(cells, 0.02);
       if (u_sunSeen_tint > 0.5) {
         // No cell outshines what the plate holds, and the limb's law goes over them all
-        vec3 held = 0.86 * cells * pow(u_sunStar_bright, 0.4545);
+        vec3 held = 0.86 * cells * pow(bright, 0.4545);
         held = min(held, 0.80) + 0.20 * (1.0 - exp(-max(held - 0.80, 0.0) / 0.20));
-        light = rose(held * pow(dot(light, LUMA), 0.80));
+        sent = rose(held * pow(dot(sent, LUMA), 0.80)) / bright;
       }
-      else light *= u_sunStar_bright * pow(cells, mix(vec3(1.0), vec3(0.75, 1.0, 1.35), u_sunMore_bands));
+      else sent *= level * pow(cells, mix(vec3(1.0), vec3(0.75, 1.0, 1.35), u_sunMore_bands));
     } else {
       // A spot is no circle: the flows round it press its field in and out
       vec3 askew = ASKEW * star;
@@ -330,45 +325,63 @@ ${SUN_CELLS_GLSL}
         float grain = textureLod(u_sunNoise, star * (0.55 / (u_sunCell_size * 13.0)), 0.0).w - 0.5;
         s += u_sunCell_granules * (1.0 - inPenumbra) * 0.16 * grain * smoothstep(0.35, 1.0, foot / u_sunCell_size);
       }
-      if (u_sunSeen_tint > 0.5) light = gold(0.62 * s * mix(1.0, dot(light, LUMA), 0.8) * pow(u_sunStar_bright, 0.4545));
-      else light *= s * u_sunStar_bright;
+      if (u_sunSeen_tint > 0.5) sent = gold(0.62 * s * mix(1.0, dot(sent, LUMA), 0.8) * pow(bright, 0.4545)) / bright;
+      else sent *= s * level;
     }
 
-    vec3 past = vec3(0.0);
+    float covered = cover;
+${BODY_SENT_MAIN}
+    // A giant's thin air past its limb, which hides nothing
     if (u_sunSeen_air > 0.0) {
       float high = max(off - 1.0, 0.0);
-      float wisps = 0.45 + 1.1 * textureLod(u_sunNoise, rim * 0.23 + 0.05 * high, 1.0).x;
-      vec3 cool = blackBodyLight(0.72 * u_sunStar_kelvin) / dot(blackBodyLight(0.72 * u_sunStar_kelvin), LUMA);
-      past = cool * u_sunStar_bright * u_sunSeen_air * wisps * mix(1.0, wisps, 0.6) * (0.11 * exp(-high / 0.07) + 0.010 * exp(-high / 0.35));
+      float wisps = 0.45 + 1.1 * textureLod(u_sunNoise, rimAt * 0.23 + 0.05 * high, 1.0).x;
+      vec3 cool = shiftedHeat(0.72 * u_bodyGround_heat, v_seen.x, u_bodyLook_beam) / dot(blackBodyLight(0.72 * u_bodyGround_heat), LUMA);
+      vec3 past = cool * level * u_sunSeen_air * wisps * mix(1.0, wisps, 0.6) * (0.11 * exp(-high / 0.07) + 0.010 * exp(-high / 0.35));
+      // It ends with the lattice's ball
+      past *= smoothstep(u_sunStar_swell, 0.75 * u_sunStar_swell, miss);
+      light.rgb += past * ((beside - covered) * share * u_bodyFace_light * (u_bodyLook_behind + u_sunStar_veils > 0.5 ? -1.0 : 1.0));
     }
-    near = vec4(mix(past, light, cover), 1.0 - cover);
   }
 `
 
-// A telescope's beam, the last thing done to the picture: each pixel the mean of what lies round it by a bell u_sunBeam
-// device pixels wide, read from the picture's smaller levels
+// The star's disc in the bodies' depth, once its colours are laid: they go over whatever stands behind it with no test, the bodies
+// being laid farthest first, and what is gas alone takes no place there
+export const sunMarkFragment = BODY_FACE_GLSL + `
+  void main () {
+${BODY_EDGE_MAIN}
+    if (cover * share < HOLDS) discard;
+    light = vec4(0.0);
+    parted = vec4(0.0);
+    gl_FragDepth = gl_FragCoord.z;
+  }
+`
+
+// A telescope's beam, the last thing done to the star's picture: each pixel the mean of what lies round it by a bell u_sunBeam
+// device pixels wide, read from the picture's smaller levels, below 0 where the star stands behind the centre
 export const sunBeamFragment = `#version 300 es
   precision highp float;
   precision highp sampler2DArray;
-  layout(location = 0) out vec4 far;
-  layout(location = 1) out vec4 near;
+  layout(location = 0) out vec4 light;
+  layout(location = 1) out vec4 parted;
   uniform sampler2DArray u_sunPlate;
-  uniform vec2 u_sunSize;
+  uniform vec2 u_sunTarget;
   uniform float u_sunBeam;
+  uniform float u_sunBehind;
   void main () {
     float level = log2(max(0.62 * u_sunBeam, 1.0));
-    vec4 sum = textureLod(u_sunPlate, vec3(gl_FragCoord.xy / u_sunSize, 0.0), level);
+    vec4 sum = textureLod(u_sunPlate, vec3(gl_FragCoord.xy / u_sunTarget, 0.0), level);
     float all = 1.0;
     for (int ring = 1; ring <= 3; ring++) {
       float r = 0.72 * float(ring), w = exp(-0.5 * r * r);
       int taps = 6 * ring;
       for (int i = 0; i < taps; i++) {
         float turn = (float(i) + 0.5 * float(ring % 2)) * 6.2831853 / float(taps);
-        sum += w * textureLod(u_sunPlate, vec3((gl_FragCoord.xy + r * u_sunBeam * vec2(cos(turn), sin(turn))) / u_sunSize, 0.0), level);
+        sum += w * textureLod(u_sunPlate, vec3((gl_FragCoord.xy + r * u_sunBeam * vec2(cos(turn), sin(turn))) / u_sunTarget, 0.0), level);
         all += w;
       }
     }
-    far = vec4(0.0, 0.0, 0.0, 1.0);
-    near = sum / all;
+    sum /= all;
+    light = vec4(u_sunBehind > 0.5 ? -(sum.rgb + 0.00001 * sum.a) : sum.rgb, sum.a);
+    parted = vec4(u_sunBehind > 0.5 ? sum.a : 0.0, sum.a, 0.0, sum.a);
   }
 `

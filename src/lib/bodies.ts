@@ -13,8 +13,6 @@ import { createGalaxyBody } from './galaxy_pass'
 import type { GalaxyFrame } from './galaxy'
 import { createClusterBody } from './star_cluster_pass'
 import type { ClusterFrame } from './star_cluster'
-import { createSunBody } from './sun_pass'
-import type { SunFrame } from './sun'
 import { createSupernovaBody, type SupernovaInput } from './supernova_pass'
 import { hazeShown, threadsShown } from './supernova'
 
@@ -23,9 +21,8 @@ export interface BodiesInput extends SupernovaInput {
   // A spiral galaxy (layGalaxy in galaxy.ts) and a star cluster (layCluster in star_cluster.ts) at the holes' place or off it
   galaxy: GalaxyFrame
   cluster: ClusterFrame
-  // The Earth seen from a spacecraft (layEarth in earth.ts) and a star seen near (laySun in sun.ts)
+  // The Earth seen from a spacecraft (layEarth in earth.ts)
   earth: EarthFrame
-  sun: SunFrame
   // A star system's bodies, among them the neighbour stars that feed what they go round (layDonors in donor.ts), and the step's camera
   system: SystemFrame
   step: StepSettings
@@ -53,7 +50,6 @@ export const BODIES = {
   galaxy: { asked: ({ galaxy }) => galaxy.brightness > 0, parts: { galaxy: { programs: 6, taken: always } }, falls: true, create: createGalaxyBody },
   cluster: { asked: ({ cluster }) => cluster.brightness > 0, parts: { cluster: { programs: 4, taken: always } }, falls: true, create: createClusterBody },
   earth: { asked: ({ earth }) => earth.light > 0, parts: { earth: { programs: 1, taken: always } }, falls: false, create: createEarthBody },
-  sun: { asked: ({ sun }) => sun.look.sun > 0, parts: { sun: { programs: 8, taken: always } }, falls: false, create: createSunBody },
   // (its third program, the ground, is the star system's hand's: system_pass.ts)
   donor: { asked: ({ system }) => system.donors.count > 0, parts: { donor: { programs: 3, taken: always } }, falls: false, create: createDonorBody },
   // The blast's first part is the dust's too (PARTS of supernova_pass.ts)

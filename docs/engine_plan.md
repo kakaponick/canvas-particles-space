@@ -11,13 +11,12 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 
 | Piece | After | What it gives |
 |---|---|---|
-| 2.5 The near Sun is a row of the list | | Its face and its corona on any star of the list |
-| 2.6 The real Earth is a row of the list | 2.5 | The Moon and the Sun past the Earth's edge in one frame |
+| 2.6 The real Earth is a row of the list | | The Moon and the Sun past the Earth's edge in one frame |
 | 3.1 The step keeps the matter, a second program draws it | | Matter that knows no camera |
 | 3.2 A render stops and goes on | 3.1 | A render that breaks off loses nothing |
 | 3.3 One shot over several pods | 3.2 | A film without cuts shares its frames among pods |
 | 3.4 A second camera | 3.1 | Two views of one matter in one frame |
-| 5.1 The hole's mass in suns | 2.5 | Kilometres and seconds for every body |
+| 5.1 The hole's mass in suns | | Kilometres and seconds for every body |
 | 6.2 A pair's rays on a grid | | Two close shadows bend each other as in nature |
 
 3.1 starts from the program of the newborn's past, which draws nothing already
@@ -43,23 +42,14 @@ A piece is one task for one agent in a worktree of its own.
 
 ## 2. Every body is a row of the list
 
-The near Sun and the Earth from a spacecraft each hold their place and mass in
-settings of their own and are drawn on a path of their own. They, a neighbour, a blast, a galaxy and a cluster share layers
-and stand in one frame (`docs/scene/bodies.md`), but a blast, the near Sun and the Earth in one place, the centre.
-The list moves sixteen bodies, lets them pull and lays them by depth,
-so each becomes a row of it, on its orbit or in a hole's stead, with a face of its own
+The Earth from a spacecraft holds its place and mass in settings of its own and is drawn on a path of its own. It, a
+neighbour, a blast, a galaxy and a cluster share layers and stand in one frame (`docs/scene/bodies.md`), but a blast and
+the Earth in one place, the centre. The list moves sixteen bodies, lets them pull and lays them by depth, so the Earth
+becomes a row of it, on its orbit or in a hole's stead, with a face of its own
 (`docs/scene/star_system.md`, "A body stands on its orbit or in a hole's stead, and wears a face").
 
 Decided: a row says a body's place and mass, and the settings that said them go in the same piece; the settings of its
 look stay the scene's, one look of a kind. How the panel leads from such a body to its row stands in `docs/ux.md`.
-
-
-### 2.5 The near Sun is a row of the list
-
-- **Now.** A star seen near is a picture so many percent of the short side across, at the pair's centre, on days of its own.
-- **Target.** A star of the list may wear it: its size is the row's Radius, and its corona and loops lie in the shared layers.
-- **Done when.** One take goes from a star of the list as a point to its granules. A planet crosses its face, and a moon
-  that covers it shows the corona. `sunSize` is gone.
 
 ### 2.6 The real Earth is a row of the list
 
@@ -71,7 +61,7 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
   spacecraft's flight is a camera that goes round a row.
 - **Way.** To prove: that the painter, a context of its own with one place's maps, serves a row that moves and a sun
   that is a body, a picture a second old laid from the camera's place now as today.
-- **Done when.** One take from low over the Earth holds the Moon and the near Sun (2.5) past its edge: each goes behind
+- **Done when.** One take from low over the Earth holds the Moon and the near Sun (`docs/scene/sun.md`) past its edge: each goes behind
   the edge and comes out, the Sun's light on the ground goes with it, and the Moon's shadow crosses the ground. The five
   presets of the Earth draw what they drew.
 

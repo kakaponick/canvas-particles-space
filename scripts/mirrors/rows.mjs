@@ -67,6 +67,7 @@ export const shaderTexts = m => ({
   'supernova knots': m.supernova_knots.supernovaKnotVertex,
   'neighbour star': m.donor_glsl.donorFragment,
   'sun lines': m.sun_corona.sunLineFragment,
+  'system body': m.system_shaders.systemBodyFragmentShaderSource,
   // The light time's table, which the step will join after BEHIND_GLSL (F43), whose angleOf it takes
   'light time': '#version 300 es\n' + m.webgl_shaders.BEHIND_GLSL + m.light_time.LIGHT_TIME_GLSL
 })
@@ -3662,6 +3663,19 @@ export function mirrorRows (m) {
       })),
       // A hundred and four charges summed in a card's floats, the nearest a hundredth of a radius under the surface
       tolerance: 0.0005
+    },
+    {
+      name: 'discsOver',
+      law: 'the share of a star\'s disc another body\'s covers: of the light a world is given in the first\'s shadow, and of a near star\'s face, whose corona shows once none is left',
+      sides: [
+        glsl('system body', 'discsOver', { gives: ['discsOver(star, other, apart)'] }),
+        ts('sun.ts', 'discsOver', ({ star, other, apart }) => [m.sun.discsOver(star, other, apart)])
+      ],
+      // Apart, touching, a third covered, a small one within, a large one over all, and the last hairs of a crescent
+      inputs: [[0.02, 0.01, 0.05], [0.02, 0.01, 0.03], [0.02, 0.02, 0.02], [0.02, 0.005, 0.01], [0.02, 0.03, 0.005], [0.3, 0.31, 0.05], [0.3, 0.31, 0.012], [0.02, 0.0204, 0.0006]]
+        .map(([star, other, apart]) => ({ star, other, apart })),
+      // An arc cosine near 1 in a card's floats
+      tolerance: 0.002
     }
   ])
 }

@@ -1,11 +1,10 @@
 // What stands at a scene's centre with no hole there, or round it: an opaque ball, which hides what stands behind it, and the
 // plane that parts what is laid before it from what is laid behind. Each of the ball's bodies has its own picture (the Earth
-// earth_pass.ts, a near star sun_pass.ts, a star before its blast and the fireball supernova_pass.ts); here they are one ball,
-// the largest of those that stand there.
+// earth_pass.ts, a star before its blast and the fireball supernova_pass.ts); here they are one ball. A body of the list hides what
+// stands behind it by its depth (system_pass.ts) and lays none.
 //
 // Lengths are the scene's, places from the camera of its pose, across, down and ahead.
 
-import type { SunFrame } from './sun'
 import type { SupernovaFrame } from './supernova'
 
 /** What the lines and the strokes are sorted by, before the centre and behind it (StepSettings of particle_simulation.ts) */
@@ -33,26 +32,23 @@ export const opaqueReach = (blast: SupernovaFrame) =>
   blast.stage === 1 ? blast.reach : blast.stage === 2 && blast.depth > CLEARS ? Math.min(blast.photosphere * blast.edge, blast.contact) * blast.reach : 0
 
 /**
- * Lays the ball of a near star or of an exploding one, where the centre is seen: at `centreX`, `centreY`, CSS pixels,
+ * Lays the ball of an exploding star, where the centre is seen: at `centreX`, `centreY`, CSS pixels,
  * `centreScale` times larger than at the depth the camera rests at. `gas`: whether anything else is laid there, which hides
  * nothing by itself. The Earth lays its own (layEarth).
  */
-export function layBall (step: Sorted, sun: SunFrame, blast: SupernovaFrame, gas: boolean, centreX: number, centreY: number, centreScale: number, shortSide: number) {
+export function layBall (step: Sorted, blast: SupernovaFrame, gas: boolean, centreX: number, centreY: number, centreScale: number, shortSide: number) {
   const { ball, focal, holeDepth: pivot } = step
-  if (!(centreScale > 0) || !(gas || sun.look.sun > 0 || blast.stage > 0)) {
+  if (!(centreScale > 0) || !(gas || blast.stage > 0)) {
     if (ball[2] !== 0) ball.fill(0)
     return
   }
   const ahead = pivot / centreScale
   const x = (centreX - step.vanishX) * ahead / focal
   const y = (centreY - step.vanishY) * ahead / focal
-  // A near star is drawn by rays that run parallel, a disc: the ball the camera sees as wide
-  const wide = sun.look.sun > 0 ? sun.reach / focal : 0
-  const star = Math.sqrt(x * x + y * y + ahead * ahead) * wide / Math.sqrt(1 + wide * wide)
   ball[0] = x
   ball[1] = y
   ball[2] = ahead
-  ball[3] = Math.max(star, opaqueReach(blast) * shortSide * pivot / focal)
+  ball[3] = opaqueReach(blast) * shortSide * pivot / focal
   ball[4] = ball[5] = ball[6] = 0
   ball[7] = 1
 }

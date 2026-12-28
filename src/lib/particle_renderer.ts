@@ -51,6 +51,7 @@ import { NEBULA_LAID } from './nebula'
 import { NEBULA_GAIN } from './composite_sky'
 import { createScreenPass, type SmaaTables } from './screen_pass'
 import type { EarthPainter } from './earth_painter'
+import { SUN_PROGRAMS } from './sun_pass'
 import { FACE_NEUTRON, FACE_PLANET, type SystemFrame } from './system_light'
 import { createSteadyTrails } from './steady_trails'
 import { createSystemHand, sendStrokeOrder, strokeOrderUniforms, systemNear, type SystemView } from './system_pass'
@@ -221,7 +222,7 @@ export function copyFrameSettings (frame: FrameInput, state: FrameCopied) {
  */
 export const PROGRAM_PARTS = {
   nebula: 2, ...BODY_PARTS, flows: 2, disc: 1, echoTable: 1, echoSheet: 4,
-  photons: 1, beams: 1, fieldRing: 1, marks: 1, orbitFramed: 1, system: 3, neutron: 1, pulsar: 1, planet: 1
+  photons: 1, beams: 1, fieldRing: 1, marks: 1, orbitFramed: 1, system: 3, neutron: 1, pulsar: 1, planet: 1, sun: SUN_PROGRAMS
 } as const
 export type ProgramPart = keyof typeof PROGRAM_PARTS
 const PART_NAMES = Object.keys(PROGRAM_PARTS) as ProgramPart[]
@@ -284,6 +285,7 @@ function frameParts (frame: FrameInput): number {
     else if (frame.system.faces[i] === FACE_PLANET) sum |= PART.planet
   }
   if (frame.system.beaming > 0) sum |= PART.pulsar
+  if (frame.system.shown > 0 && frame.system.sun.on) sum |= PART.sun
   return sum
 }
 
@@ -1834,6 +1836,7 @@ export function createParticleRenderer (
     neutron: () => system.startNeutron(),
     pulsar: () => system.startBeams(),
     planet: () => system.startPlanet(),
+    sun: () => system.startSun(),
     // The neighbour stars' pass, and their ground among the bodies of the list
     donor: () => {
       bodyStarts.donor()

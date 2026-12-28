@@ -58,7 +58,7 @@ export default function planet ({ law }, m) {
     const { night, air, from, full } = { ...frame.system.planet, ...sky }
     const [r, g, b, gr, gg, gb] = lit({ x: normal[0], y: normal[1], z: normal[2] }, 'vec3 glow; vec3 sum = planetLit(vec3(x, y, z), 0.0, glow);', ['sum.r', 'sum.g', 'sum.b', 'glow.r', 'glow.g', 'glow.b'], {
       u_bodyOthers: [...image.others[i]], u_bodyShine: [...image.shine[i]], u_bodyCount: frame.system.shown, u_bodyShades: image.shades[i],
-      u_bodyWell: [...image.well[i]], u_bodyLook: [0, 0, 4, 0], u_planetSky: [night, air, from, full]
+      u_bodyWell: [...image.well[i], 0], u_bodyLook: [0, 0, 4, 0], u_planetSky: [night, air, from, full]
     })
     return { sum: 0.2126 * r + 0.7152 * g + 0.0722 * b, glow: 0.2126 * gr + 0.7152 * gg + 0.0722 * gb }
   }

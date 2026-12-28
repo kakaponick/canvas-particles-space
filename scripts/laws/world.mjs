@@ -372,7 +372,7 @@ export default function world ({ law }, m) {
   law('The interface names what the scene draws at the hole\'s place and why no hole is there, and says its place moves something only where something stands by it', t => {
     const { fullNameOf, nameOf, placeMoves, steadOf, turnWords, whyNoHole } = m.stead_words
     const empty = {
-      blackHoleSize: 0, blackHoleFormed: 1, whiteHole: 0, earth: 0, earthPlace: 0, sun: 0, blast: 0, star: 0, galaxy: 0, cluster: 0, starSystem: '',
+      blackHoleSize: 0, blackHoleFormed: 1, whiteHole: 0, earth: 0, earthPlace: 0, blast: 0, star: 0, galaxy: 0, cluster: 0, starSystem: '',
       orbitCount: 0, flowA: 0, flowB: 0, flowC: 0, gridSheet: 0, gridLattice: 0, gridSky: 0, fieldEnabled: true, fieldAtHole: 0, skyCenter: 0
     }
     const hole = { ...empty, blackHoleSize: 8 }
@@ -385,7 +385,6 @@ export default function world ({ law }, m) {
       ['a neutron star', { ...hole, ...steadStar(m, 1.4) }, 'body|star|neutron star|circle the star|a neutron star is in its place|true'],
       ['the whole Earth', { ...empty, earth: 1 }, '|Earth|Earth|circle the Earth|the Earth is in its place|false'],
       ['a place of the Earth, over a hole\'s size', { ...hole, earth: 1, earthPlace: 2 }, '|Earth|Earth|look round|the Earth is in its place|false'],
-      ['a near star', { ...empty, sun: 1 }, '|star|star|circle the star|raise Black Hole Size|true'],
       ['a star before its hole has formed', { ...unborn, star: 1 }, '|star|star|circle the star|raise Black Hole Formed|true'],
       ['a blast that has left none', { ...unborn, star: 1, blast: 3 }, '|blast|blast|circle the blast|raise Black Hole Formed|true'],
       ['a galaxy', { ...empty, galaxy: 1 }, '|galaxy|galaxy|circle the galaxy|raise Black Hole Size|true'],

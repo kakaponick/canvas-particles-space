@@ -11,7 +11,12 @@
 //   fans over a spot, the poles' plumes, an eclipse's rays. With them the prominences' cool threads, which shine past
 //   the limb in 304 and stand dark before the face as filaments in every line.
 // - The far picture (sunFarFragment): the skin, the corona's even glow summed along the ray and the strands, in the
-//   colours the observatory shows that wavelength in. Or the eclipse: the Moon and the corona about it.
+//   colours the observatory shows that wavelength in. Or, in white light, the corona alone, which shows once a body covers the face
+//   (coronaShown of sun.ts).
+//
+// The strands are drawn as the camera sees the star with no hole near, into a layer of their own; the far picture is drawn on the
+// lattice of the star's body, whose pixels hold the rays as the holes bend them, and reads that layer where its ray would have been
+// seen straight (strandsAt).
 //
 // Simplifications (the operator's standing word, 09.12.2026, taken 26.12.2026):
 // - The gas is laid on the field, not worked out: a line's brightness and where it is lit are chance's, its fall with
@@ -19,10 +24,18 @@
 //   for what one place of it does; nature's law is the gas's heat and flow along every line, a simulation of days.
 // - Prominences stand where chance puts them, not over the line where the field turns over: wrong where a region's own
 //   line is looked at closely. Nature's law would search that line on the reach's cube, a pass more per field.
+// - Beside a hole the strands are seen from the side the camera would see with no hole there (the same word, 28.12.2026): each keeps
+//   its place on the bent picture and is not turned with it. Leaves out the turn of the ray, 2 r_s / b radians at b from the hole.
+//   Stops holding where the star stands behind the hole within some ten of its shadow radii of the line through it, where the turn
+//   passes ten degrees. Nature's law is each place of each line carried by the hole's rays, two million solves a frame, some 10 ms.
+// - The strands and the glow go straight past the star's own mass, which bends its face alone (the same word, 28.12.2026). Leaves
+//   out r_s / R of their place. Stops holding where the star is under some fifty of its Schwarzschild radii wide, which no star
+//   with such a corona is. Nature's law is the same solve as above, round the star.
 
 import { REGION_CHARGES, SUN_REGIONS } from './sun'
 import { SUN_CELLS_GLSL, SUN_FIELD_GLSL, SUN_VIEW_GLSL } from './sun_glsl'
 import { SUPERNOVA_NOISE_GLSL } from './supernova_glsl'
+import { BODY_FACE_GLSL, BODY_GROUND_GLSL, SYSTEM_BODY_ROWS, bodyAsideMain } from './system_shaders'
 import { declareRows, type UniformRows } from './uniform_rows'
 
 /** Texels a side of a face of the reach's cube, and of the skin's */
@@ -36,13 +49,13 @@ export const SUN_PROMINENCES = 9
 export const PROMINENCE_THREADS = 150
 
 export const SUN_FAR_ROWS = {
-  // Which light: 1 to 3 the lines at 171, 193 and 304 angstrom, 4 an eclipse; how much of the skin's contrast, how dark
+  // Which light: 1 to 3 the lines at 171, 193 and 304 angstrom, 4 the white corona; how much of the skin's contrast, how dark
   // the holes, how dark the filaments
   sunLine: ['seen', 'network', 'holes', 'cool'],
   // The strands' light, how many lines, the even glow's light, how high it reaches in radii
   sunGlow: ['loops', 'count', 'corona', 'height'],
-  // The picture's range, the eclipse's sky, how far its rays stand out
-  sunShow: ['range', 'sky', 'rays', 'pixel']
+  // The picture's range, how much of the white corona shows, how far its rays stand out, a pixel in the star's radii
+  sunShow: ['range', 'shown', 'rays', 'pixel']
 } as const satisfies UniformRows
 
 const FACE_GLSL = `
@@ -298,11 +311,13 @@ export const sunStrandVertex = `#version 300 es
   uniform sampler2DArray u_sunEven;
   uniform sampler2DArray u_sunOdd;
   uniform sampler3D u_sunNoise;
-  uniform vec2 u_sunTarget;
+  uniform vec2 u_resolution;
+${declareRows({ bodyAt: SYSTEM_BODY_ROWS.bodyAt, bodyEye: SYSTEM_BODY_ROWS.bodyEye })}
 ${SUN_VIEW_GLSL}
 ${declareRows(SUN_FAR_ROWS)}
 ${SUPERNOVA_NOISE_GLSL}
-  out vec3 v_seen;      // the place in the picture's axes, the star's radii
+  out vec3 v_from;      // the place from the star's middle and from the camera, along the camera's axes, the star's radii
+  out vec3 v_place;
   out float v_across;   // from one edge of the ribbon to the other, -1 to 1
   flat out float v_cool;
   out float v_light;
@@ -323,7 +338,10 @@ ${SUPERNOVA_NOISE_GLSL}
     sum += 0.14 * (placeAt(max(point - 4, 0)).xyz + placeAt(min(point + 4, ${SUN_LINE_POINTS - 1})).xyz);
     return mix(at, sum, share);
   }
-  vec3 seenFrom (vec3 star) { return vec3(dot(star, u_sunRight), dot(star, u_sunUp), dot(star, u_sunToward)); }
+  // From the star's own directions to the camera's
+  vec3 seenFrom (vec3 star) { return star.x * u_bodyTurn[0] + star.y * u_bodyTurn[1] + star.z * u_bodyTurn[2]; }
+  // How far off the star's middle the camera's ray to a place passes it
+  float missOf (vec3 from, vec3 place) { return length(cross(from, place)) / max(length(place), 0.000001); }
 
   // A thread of a prominence: gas held along a line of the surface, most of it lying along the line, some running down
   // to the surface in barbs
@@ -364,6 +382,8 @@ ${SUPERNOVA_NOISE_GLSL}
   }
 
   void main () {
+    // The star's middle from the camera, in its radii
+    vec3 middle_ = u_bodyAt_place / u_bodyAt_radius;
     int lines = int(u_sunGlow_count);
     int which = gl_InstanceID - lines;
     int point = gl_VertexID / 2;
@@ -450,7 +470,7 @@ ${SUPERNOVA_NOISE_GLSL}
         light *= region ? mix(0.24, 0.125, soft) : mix(0.0, u_sunLine_seen < 1.5 ? 0.13 : 0.09, soft) * mix(u_sunLine_seen < 1.5 ? 1.0 : 0.16, 1.0, down);
         light *= mix(1.0, smoothstep(0.0, 0.01, whole_ - abs(now.w)), down);
         // Over the face a quiet thread is lost in the skin's own light
-        if (!region) light *= mix(0.12, 1.0, smoothstep(0.90, 1.02, length(seenFrom(here).xy)));
+        if (!region) light *= mix(0.12, 1.0, smoothstep(0.90, 1.02, missOf(seenFrom(here), seenFrom(here) + middle_)));
         wide = (region ? mix(0.0024, 0.0062, soft) : 0.0105) * (1.0 + 3.0 * high) * (0.6 + 0.8 * more.y) * (u_sunLine_seen > 1.5 && u_sunLine_seen < 2.5 ? 1.9 : 1.0);
       }
       v_light = light;
@@ -461,7 +481,9 @@ ${SUPERNOVA_NOISE_GLSL}
     }
     // Its way is taken from the places on both sides, so a ribbon that turns back in the picture turns about no one point
     vec3 seen = seenFrom(here), stretch = seenFrom(ahead) - seenFrom(behind);
-    vec2 run = stretch.xy;
+    vec3 place = seen + middle_;
+    // The way it runs across the picture, times its distance
+    vec2 run = stretch.xy - place.xy * (stretch.z / (abs(place.z) < 0.000001 ? 0.000001 : place.z));
     float flat_ = max(length(run), 1e-6);
     // A stretch seen aslant holds its whole length's light; seen end on it has no way across the picture to be a ribbon
     // along: it goes out, its neighbours covering its place
@@ -469,48 +491,68 @@ ${SUPERNOVA_NOISE_GLSL}
     v_light *= min(1.0 / max(slant, 0.1), 3.2 * slant);
     vec2 across = vec2(-run.y, run.x) / flat_;
     // Never thinner than a pixel, its light then spread over it
-    float drawn = v_light < 1e-5 ? 0.0 : max(wide, 0.75 * u_sunShow_pixel);
+    float drawn = v_light < 1e-5 ? 0.0 : max(wide, 0.75 * max(place.z, 0.0) / u_bodyEye_focal);
     v_light *= drawn > 0.0 ? wide / drawn : 0.0;
-    v_seen = seen;
-    vec2 at = vec2(u_sunView_x, u_sunView_height - u_sunView_y) + (seen.xy + across * side * drawn) * u_sunView_radius;
-    gl_Position = vec4(at / u_sunTarget * 2.0 - 1.0, 0.0, 1.0);
+    v_from = seen;
+    v_place = place;
+    // What is behind the camera the card cuts by the depth, one at the camera's own plane before it is drawn over the picture
+    vec2 at = u_bodyEye_vanish * place.z + u_bodyEye_focal * (place.xy + across * side * drawn);
+    gl_Position = vec4(at / u_resolution * 2.0 - place.z, 0.0, place.z);
   }
 `
 
 // Red: a strand's light; green, blue: a cool thread's, before the face and past the limb
 export const sunStrandFragment = `#version 300 es
   precision highp float;
-  in vec3 v_seen;
+  in vec3 v_from;
+  in vec3 v_place;
   in float v_across;
   flat in float v_cool;
   in float v_light;
   out vec4 lit;
 ${declareRows(SUN_FAR_ROWS)}
   void main () {
-    float out_ = dot(v_seen.xy, v_seen.xy);
-    if (out_ < 1.0 && v_seen.z < 0.0) discard;
+    // How far off the star's middle this ray passes it, squared, and whether it comes to the strand past there
+    vec3 to = normalize(v_place);
+    float along = dot(v_from, to);
+    float out_ = max(dot(v_from, v_from) - along * along, 0.0);
+    if (out_ < 1.0 && along > 0.0) discard;
     float light = v_light * exp(-3.5 * v_across * v_across);
     // What stands behind the star comes out from its edge over two pixels, not by whole ones
-    if (v_seen.z < 0.0) light *= smoothstep(1.0, 1.0 + 4.0 * u_sunShow_pixel, out_);
+    if (along > 0.0) light *= smoothstep(1.0, 1.0 + 4.0 * u_sunShow_pixel, out_);
     lit = vec4(light * (1.0 - v_cool), light * v_cool * step(out_, 1.0), light * v_cool * step(1.0, out_), 0.0);
   }
 `
 
-export const sunFarFragment = `#version 300 es
-  precision highp float;
-  precision highp int;
+export const sunFarFragment = BODY_FACE_GLSL + BODY_GROUND_GLSL + `
   precision highp sampler3D;
   precision highp samplerCube;
   precision highp sampler2DArray;
-  layout(location = 0) out vec4 far;
-  layout(location = 1) out vec4 near;
 ${SUN_VIEW_GLSL}
 ${declareRows(SUN_FAR_ROWS)}
   uniform sampler3D u_sunNoise;
   uniform samplerCube u_sunReach;
   uniform samplerCube u_sunSkin;
   uniform sampler2DArray u_sunGlowing;
-  uniform vec2 u_sunTarget;
+  uniform vec2 u_resolution;
+
+  // The way "at" turned as the turn that brings the way "from" to the way "to" turns it, the short way
+  vec3 turnedWith (vec3 at, vec3 from, vec3 to) {
+    vec3 both = from + to;
+    return at + to * (2.0 * dot(from, at)) - both * (dot(both, at) / max(1.0 + dot(from, to), 0.000001));
+  }
+  // Where on the strands' layer the ray is seen that passes the star "aside" of its middle: where it is drawn, or beside a hole where
+  // it would be with none: the straight ray that passes the star as far off its middle, on the side the bent one does once it is turned
+  // to come along the line to it
+  vec2 strandsAt (vec3 aside, vec3 way) {
+    if (u_bodyMain_radius <= 0.0 && u_bodySecond_radius <= 0.0) return gl_FragCoord.xy;
+    float away = length(u_bodyAt_place);
+    vec3 line = u_bodyAt_place / away;
+    vec3 side = turnedWith(aside, way, -line);
+    float sine = min(length(side) * u_bodyAt_radius / (u_sunStar_swell * away), 1.0);
+    vec3 ray = line * sqrt(1.0 - sine * sine) + side * (sine / max(length(side), 0.000001));
+    return u_bodyEye_vanish + u_bodyEye_focal * ray.xy / max(ray.z, 0.000001);
+  }
 
   // The colours SDO shows each line in, by its light alone (the AIA's tables, aia_lct of SolarSoft): "red temperature"
   // climbs red first, then green, then blue
@@ -522,9 +564,9 @@ ${declareRows(SUN_FAR_ROWS)}
     return warm;
   }
 
-  // The even glow along the ray past "at", near side or behind: gas thinning with height, more over regions, little
-  // over holes; what the threads do not draw one by one
-  float haze (vec2 at, float missSq) {
+  // The even glow along the ray that passes "aside" of the star's middle, near side or behind: gas thinning with height, more over
+  // regions, little over holes; what the threads do not draw one by one. The camera may stand in it
+  float haze (vec3 aside, vec3 way, float missSq) {
     // Helium's cool gas lies lower than the hot corona
     float height = u_sunGlow_height * (u_sunLine_seen > 2.5 ? 0.5 : 1.0);
     float reach = sqrt(max(pow(1.0 + 6.0 * height, 2.0) - missSq, 0.0));
@@ -532,24 +574,30 @@ ${declareRows(SUN_FAR_ROWS)}
     // The star hides what is behind it, over the depth of its own edge
     float miss = sqrt(missSq), past = smoothstep(0.990, 1.006, miss);
     float from = past <= 0.0 ? sqrt(1.0 - missSq) : -reach;
+    reach = min(reach, -dot(u_bodyAt_place, way) * u_sunStar_swell / u_bodyAt_radius);
+    if (reach <= from) return 0.0;
     float sum = 0.0;
     const int STEPS = 16;
     float step_ = (reach - from) / float(STEPS);
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     for (int i = 0; i < STEPS; i++) {
       float z = from + step_ * (float(i) + 0.25 + 0.5 * jitter);
-      vec3 p = vec3(at, z);
+      vec3 p = aside + way * z;
       float r = max(length(p), 1.0);
       vec3 star = onStar(normalize(p));
       vec4 below = textureLod(u_sunReach, star, 2.5);
       float strong = length(below.xyz);
-      sum += (z < 0.0 ? past : 1.0) * exp(-(r - 1.0) / height) * (1.0 - 0.55 * below.w) * (u_sunLine_seen > 2.5 ? 0.45 + 3.2 * smoothstep(3.0, 50.0, strong) : 0.55 + 0.9 * smoothstep(4.0, 90.0, strong));
+      sum += (z < 0.0 ? past : 1.0) * max(exp(-(r - 1.0) / height) - 0.0025, 0.0) * (1.0 - 0.55 * below.w) * (u_sunLine_seen > 2.5 ? 0.45 + 3.2 * smoothstep(3.0, 50.0, strong) : 0.55 + 0.9 * smoothstep(4.0, 90.0, strong));
     }
     return sum * step_;
   }
 
-  vec4 glowAt (vec2 at, float level) { return textureLod(u_sunGlowing, vec3(at / u_sunTarget, 0.0), level); }
-  // The strands' light under a wide bell, with no trace of the smaller mip levels' texels. An eclipse's alone: the
+  // Past the picture's edge none is known
+  vec4 glowAt (vec2 at, float level) {
+    vec2 share = at / u_resolution, off = abs(share - 0.5) - 0.5;
+    return textureLod(u_sunGlowing, vec3(share, 0.0), level) * step(max(off.x, off.y), 0.0);
+  }
+  // The strands' light under a wide bell, with no trace of the smaller mip levels' texels. The white corona's alone: the
   // levels are made for it
   float smoothed (vec2 at, float level) {
     float sum = 0.0, wide = exp2(level) * 0.75;
@@ -560,21 +608,21 @@ ${declareRows(SUN_FAR_ROWS)}
     return sum / 12.0;
   }
 
-  void eclipse (vec2 at, float miss, float pixel) {
-    // The Moon a fiftieth larger than the star, its face lit by the Earth alone
-    float moon = 1.02;
-    vec2 place = gl_FragCoord.xy;
-    float level = clamp(log2(0.075 * u_sunView_radius), 1.0, 8.0);
+  // The white corona, some millionth of the face's light: what is left of the star once a body covers its face
+  vec3 whiteCorona (vec3 side, float miss, float pixel, vec2 place) {
+    // Its place on the picture about the star, for the noise that ripples it
+    vec3 toMiddle = normalize(u_bodyAt_place), right = normalize(vec3(toMiddle.z, 0.0, -toMiddle.x));
+    vec2 way = vec2(dot(side, right), -dot(side, cross(toMiddle, right)));
+    float level = clamp(log2(0.075 / pixel), 1.0, 8.0);
     float broad = max(smoothed(place, level), 1e-6);
     float sharp = glowAt(place, 0.0).r;
     float ray = sharp / broad;
-    // An eclipse's picture is many exposures laid together, each part against the light about it, so the corona's
+    // A picture of it is many exposures laid together, each part against the light about it, so the corona's
     // thousandfold fall fits one frame and the rays stand out
     float level_ = pow(broad, 1.0 / (3.0 * u_sunShow_range));
     float v = level_ * (1.0 + u_sunShow_rays * 0.34 * (ray - 1.0) / (1.0 + 0.45 * abs(ray - 1.0)));
     // Far out the rays keep a ripple across them: waves of denser gas a few hundredths of a radius long
     if (miss > 1.1) {
-      vec2 way = at / miss;
       float bent = textureLod(u_sunNoise, vec3(way * 0.6, 0.35 * miss), 1.0).x - 0.5;
       float ripple = textureLod(u_sunNoise, vec3(way * 0.50 * miss, 1.55 * miss + 0.9 * bent), 0.0).w - 0.5;
       float wisp = textureLod(u_sunNoise, vec3(way * 1.10 * miss + 0.4, 0.70 * miss + 0.5 * bent), 0.0).w - 0.5;
@@ -582,37 +630,39 @@ ${declareRows(SUN_FAR_ROWS)}
     }
     v *= 0.8 * u_sunGlow_corona;
     v = v / (1.0 + 0.42 * v);
-    vec3 light = max(v, 0.0) * vec3(1.055, 0.975, 0.958);
-    vec3 sky = u_sunShow_sky * vec3(0.112, 0.146, 0.170) * (1.0 - 0.10 * miss / 3.0);
-    vec3 screen = sky + light;
-    // The thin red line of the chromosphere where the Moon has just laid it bare, and the prominences
-    float bare = smoothstep(0.35, 1.0, dot(at / max(miss, 1e-4), normalize(vec2(-0.45, -0.9))));
-    screen += vec3(0.62, 0.17, 0.30) * bare * smoothstep(0.46, 0.68, textureLod(u_sunNoise, vec3(at / max(miss, 1e-4), 0.3) * 1.9, 0.0).x) * exp(-pow((miss - moon - 0.003) / 0.005, 2.0));
-    vec4 cool = glowAt(place, 0.0);
-    screen += vec3(1.0, 0.36, 0.42) * min(0.5 * cool.b, 0.55);
-    float cover = smoothstep(moon + pixel, moon - pixel, miss);
-    if (cover > 0.0) {
-      float high = sqrt(max(1.0 - at.x * at.x / (moon * moon) - at.y * at.y / (moon * moon), 0.0));
-      // The Moon's seas and craters: noise of their kind, not a map's
-      vec3 p = vec3(at / moon, high);
-      float seas = smoothstep(0.40, 0.62, textureLod(u_sunNoise, p * 0.26 + vec3(0.13, 0.62, 0.35), 0.8).x + 0.10 * (textureLod(u_sunNoise, p * 1.4, 0.0).x - 0.5));
-      float pits = textureLod(u_sunNoise, p * 1.9 + 0.5, 0.0).w - 0.5, bright = smoothstep(0.80, 0.95, textureLod(u_sunNoise, p * 1.1 + 0.2, 0.0).w);
-      vec3 face = u_sunShow_sky * vec3(0.150, 0.163, 0.200) * (1.0 - 0.20 * seas + 0.20 * pits * (1.0 - 0.6 * seas) + 0.20 * bright);
-      // The corona's own glare over its edge
-      face += (0.45 + 1.1 * textureLod(u_sunNoise, vec3(at / max(miss, 1e-4), 0.7) * 0.5, 1.0).x) * (vec3(0.78, 0.80, 0.80) * 0.55 * exp(-(moon - miss) / 0.018) + vec3(0.14) * exp(-(moon - miss) / 0.08));
-      screen = mix(screen, face, cover);
-    }
-    near = vec4(pow(max(screen, 0.0), vec3(2.2)) * u_sunStar_bright, 1.0 - cover);
+    vec3 screen = max(v, 0.0) * vec3(1.055, 0.975, 0.958);
+    // The thin red line of the chromosphere, which a body that covers the face lays bare where its edge falls short of it, and the
+    // prominences
+    screen += vec3(0.62, 0.17, 0.30) * smoothstep(0.46, 0.68, textureLod(u_sunNoise, vec3(way, 0.3) * 1.9, 0.0).x) * exp(-pow((miss - 1.004) / 0.006, 2.0));
+    screen += vec3(1.0, 0.36, 0.42) * min(0.5 * glowAt(place, 0.0).b, 0.55);
+    // It ends with the lattice's ball
+    return pow(screen, vec3(2.2)) * smoothstep(1.0 - pixel, 1.0 + pixel, miss) * smoothstep(u_sunStar_swell, 0.75 * u_sunStar_swell, miss);
+  }
+
+  void lay (vec3 sent, float cover, float share) {
+    sent = min(sent * share, vec3(MOST));
+    cover *= share;
+    bool behind = u_bodyLook_behind > 0.5 || (cover <= 0.0 && u_sunStar_veils > 0.5);
+    light = vec4(behind ? -(sent + 0.00001 * cover) : sent, cover);
+    parted = vec4(behind ? cover : 0.0, cover, 0.0, cover);
   }
 
   void main () {
-    vec2 at = discAt(gl_FragCoord.xy);
-    float pixel = 1.0 / u_sunView_radius;
-    float missSq = dot(at, at), miss = sqrt(missSq);
-    far = near = vec4(0.0, 0.0, 0.0, 1.0);
-    if (u_sunLine_seen > 3.5) { eclipse(at, miss, pixel); return; }
-    vec4 strands = glowAt(gl_FragCoord.xy, 0.0);
-    vec3 rim = onStar(vec3(at / max(miss, 1e-4), 0.0));
+${bodyAsideMain('u_sunStar_swell')}
+    if (u_bodyEye_rayImage < 1.0) share *= mix(besideShadow(v_main) * besideShadow(v_second), 1.0, u_bodyEye_rayImage);
+    float missSq = dot(aside, aside), miss = sqrt(missSq);
+    float pixel = min(sqrt(most), 1.0 / LEAST);
+    vec3 side = aside / max(miss, 0.000001);
+    vec2 place = strandsAt(aside, way);
+    if (u_sunLine_seen > 3.5) {
+      // The face's own light, scattered by the gas, and so shifted as the face's is
+      lay(whiteCorona(side, miss, pixel, place) * (u_sunShow_shown * u_bodyFace_light * exp2(u_bodyLook_beam * v_seen.x)), 0.0, share);
+      return;
+    }
+    // All of it ends with the lattice's ball
+    float ends = smoothstep(u_sunStar_swell, 0.75 * u_sunStar_swell, miss);
+    vec4 strands = glowAt(place, 0.0) * ends;
+    vec3 rim = onStar(side);
     // The chromosphere's own height, in 304 a fringe of spicules
     float fringe = 0.0;
     if (u_sunLine_seen > 2.5) {
@@ -621,59 +671,59 @@ ${declareRows(SUN_FAR_ROWS)}
     }
     float edge = 1.0 + 0.004 + fringe;
     float cover = smoothstep(edge + pixel + 0.002, edge - pixel - 0.006 - 0.3 * fringe, miss);
-    float glow = haze(at, missSq) / u_sunGlow_height * u_sunGlow_corona;
+    float glow = haze(aside, way, missSq) / u_sunGlow_height * u_sunGlow_corona * ends;
     // Past the limb the glow is no even veil: columns of denser gas stand in it
     if (miss > 0.97) {
       float wide = textureLod(u_sunNoise, rim * 0.42 + 0.25, 1.5).x - 0.5, middle = textureLod(u_sunNoise, rim * 1.25 + 0.25 + 0.10 * (miss - 1.0), 0.0).x - 0.5;
       float narrow = textureLod(u_sunNoise, rim * 3.1 + 0.2 * (miss - 1.0), 1.0).x - 0.5;
       glow *= mix(1.0, clamp(1.0 + 3.0 * wide + 1.5 * middle + 0.7 * narrow, 0.12, 2.4), smoothstep(0.985, 1.03, miss));
     }
-    float light = 0.0;
+    float lit = 0.0;
     const float BEND = 1.7;
     if (cover > 0.0) {
-      float mu = sqrt(max(1.0 - missSq, 0.0));
-      vec3 star = onStar(vec3(at * min(1.0, 0.9999 / max(miss, 1e-4)), mu));
+      float mu;
+      vec3 star = onStar(bodyGround(side, min(miss, 0.9999), way, mu));
       // A pixel near the limb spans a long way of the surface in from the limb and a short one along it: it is the mean of
       // places over that way, each read as fine as the short one, so the skin's pattern goes on to the very edge
-      float level = log2(max(${(SUN_SKIN / 2).toFixed(1)} * pixel, 1.0));
+      float level = log2(max(${(SUN_SKIN / 2).toFixed(1)} * bodyPixel(most, miss, u_sunStar_swell), 1.0));
       vec4 skin = textureLod(u_sunSkin, star, level);
       if (mu < 0.75) {
         for (int i = -3; i <= 3; i++) {
           if (i == 0) continue;
-          vec2 beside = at * (min(miss + pixel * 0.22 * float(i), 0.99995) / max(miss, 1e-4));
-          skin += textureLod(u_sunSkin, onStar(vec3(beside, sqrt(max(1.0 - dot(beside, beside), 0.0)))), level);
+          float slant;
+          skin += textureLod(u_sunSkin, onStar(bodyGround(side, min(miss + pixel * 0.22 * float(i), 0.99995), way, slant)), level);
         }
         skin /= 7.0;
       }
       float v = skin.r / 0.8;
       // Light runs along the threads
       v *= 1.0 + 0.16 * sin(6.2831853 * (3.0 * skin.g + 0.13 * u_sunStar_lives));
-      light = pow(max(v, 0.0), BEND);
+      lit = pow(max(v, 0.0), BEND);
       // Thin gas over the face adds up toward the limb, evenly to its very edge, where the glow past it takes over
-      light *= 1.0 + (u_sunLine_seen > 2.5 ? 0.10 : 0.22) * pow(1.0 - mu, 3.0);
-      light *= exp(-0.75 * u_sunLine_cool * min(strands.g, 1.4));
-      light *= cover * (u_sunLine_seen > 2.5 ? 1.0 : 1.0 - 0.55 * smoothstep(0.992, 1.006, miss));
+      lit *= 1.0 + (u_sunLine_seen > 2.5 ? 0.10 : 0.22) * pow(1.0 - mu, 3.0);
+      lit *= exp(-0.75 * u_sunLine_cool * min(strands.g, 1.4));
+      lit *= cover * (u_sunLine_seen > 2.5 ? 1.0 : 1.0 - 0.55 * smoothstep(0.992, 1.006, miss));
     }
     float shown_ = 1.0;
     float over = u_sunLine_seen < 1.5 ? 0.066 : (u_sunLine_seen < 2.5 ? 0.105 : 0.015);
-    light += over * glow;
+    lit += over * glow;
     // A faint strand under the plate's level is lost with the glow, a bright loop is not
     if (u_sunLine_seen > 1.5 && u_sunLine_seen < 2.5) shown_ = mix(1.0, max(smoothstep(0.03, 0.12, over * glow), smoothstep(0.10, 0.35, strands.r)), 1.0 - cover);
-    light += (u_sunLine_seen > 2.5 ? 0.06 : (u_sunLine_seen > 1.5 ? 0.27 : 1.0)) * u_sunGlow_loops * strands.r * shown_;
-    if (u_sunLine_seen > 2.5) light += u_sunLine_cool * 0.42 * (1.0 - exp(-1.3 * strands.b));
-    else light *= exp(-0.22 * u_sunLine_cool * min(strands.b, 1.0) * (1.0 - cover));
+    lit += (u_sunLine_seen > 2.5 ? 0.06 : (u_sunLine_seen > 1.5 ? 0.27 : 1.0)) * u_sunGlow_loops * strands.r * shown_;
+    if (u_sunLine_seen > 2.5) lit += u_sunLine_cool * 0.42 * (1.0 - exp(-1.3 * strands.b));
+    else lit *= exp(-0.22 * u_sunLine_cool * min(strands.b, 1.0) * (1.0 - cover));
     // A plate of the hot corona is shown from a level up, so its glow ends in a ragged edge
     if (u_sunLine_seen > 1.5 && u_sunLine_seen < 2.5) {
-      light = max(light - mix(0.062, 0.040, cover), 0.0);
+      lit = max(lit - mix(0.062, 0.040, cover), 0.0);
       // Over the face the level is a toe, so the dark of a hole has no hard edge
-      light *= light / (light + mix(0.085, 0.050, cover));
+      lit *= lit / (lit + mix(0.085, 0.050, cover));
     }
     // The brightest loops are held at the plate's own white
     float top = u_sunLine_seen > 1.5 ? 0.16 : 0.42;
-    light = min(light, 0.55) + top * (1.0 - exp(-max(light - 0.55, 0.0) / top));
-    float v = pow(max(light, 0.0), 1.0 / (BEND * u_sunShow_range));
-    v *= pow(u_sunStar_bright, 0.4545);
-    vec3 screen = observatory(v);
-    near = vec4(pow(screen, vec3(2.2)), 1.0 - cover);
+    lit = min(lit, 0.55) + top * (1.0 - exp(-max(lit - 0.55, 0.0) / top));
+    float v = pow(max(lit, 0.0), 1.0 / (BEND * u_sunShow_range));
+    // Its picture is a plate's, so the shift of its light and its Light move it along the plate's own colours
+    v *= pow(u_bodyFace_light * exp2(u_bodyLook_beam * v_seen.x), 0.4545);
+    lay(pow(observatory(v), vec3(2.2)), cover, share);
   }
 `

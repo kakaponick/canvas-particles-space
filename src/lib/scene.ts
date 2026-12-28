@@ -71,7 +71,7 @@ import { createBlastDust, layBlastDust } from './blast_dust'
 import { createSupernovaLaid, laySupernova } from './supernova'
 import { layDonors } from './donor'
 import { readStarSystem } from './star_system'
-import { createSunFrame, laySun } from './sun'
+import { laySun } from './sun'
 import { carryCamera, createEarthFrame, layEarth, standEarth } from './earth'
 import type { EarthPainter } from './earth_painter'
 import { discHeatPeak } from './disc_heat'
@@ -868,7 +868,6 @@ function createSceneParts (seed: number, input: SceneInput) {
     marks: createSheetMarks(),
     step: settings,
     supernova: createSupernovaLaid(),
-    sun: createSunFrame(),
     earth: createEarthFrame(),
     dust: createBlastDust(),
     shape: createShapeStep()
@@ -2351,12 +2350,12 @@ function layFaces (
   }
   // The exploding star itself, which stands in the glow's and the ember's stead (supernova.ts)
   laySupernova(p.frame.supernova, state, composite, blast, frontScale, shortSide)
-  // A star seen near (sun.ts)
-  laySun(p.frame.sun, state, composite.turn, frontScale, shortSide, dt)
+  // The look of the list's near stars (sun.ts)
+  laySun(p.frame.system.sun, state, dt)
   // The Earth as its painter sees it, and as it hides and shades the field's matter (earth.ts)
   layEarth(p.frame.earth, settings.ball, state, pose, settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, settings.holeDepth)
   // Any other opaque ball there, and with no hole what is laid before the centre and behind it (centre.ts)
-  if (p.frame.earth.light <= 0) layBall(settings, p.frame.sun, p.frame.supernova.frame, p.frame.dust.on > 0, centreX, centreY, centreScale, shortSide)
+  if (p.frame.earth.light <= 0) layBall(settings, p.frame.supernova.frame, p.frame.dust.on > 0, centreX, centreY, centreScale, shortSide)
   if (state.fieldEnabled || linesRound(state)) sortByCentre(settings)
   // The bodies of a star system (system_light.ts), those behind the traced disc's plane under it
   const sky = p.made.neutronSky

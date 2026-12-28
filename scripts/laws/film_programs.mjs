@@ -55,8 +55,11 @@ export default function filmPrograms ({ law }, m) {
   // The Blast Clock from before the blast past the age at which the reverse shock is through the ejecta: every part of a
   // supernova comes on, the haze goes out again
   const AGES = { blast: [[0, 0], [2, 16]] }
-  // A neutron star far out on a pair's orbit and a star seen near at the pair's centre
-  const APART = { ...DEAD, sun: 1, companionSize: 1, companionDistance: 60 }
+  // A star seen near, and the same behind a body that covers all of it
+  const NEAR = { name: 'Sun', face: 'sun', mass: 0.0001, radius: 2, closest: 13 }
+  const COVERED = { blackHoleSize: 0, gridLatticeUnit: 0.01, cameraYaw: 0, cameraPitch: 0, starSystem: [NEAR, { name: 'Moon', mass: 0, radius: 1.2, closest: 44.4, tilt: 90, phase: 90 }] }
+  // A neutron star far out on a pair's orbit and a star before its blast at the pair's centre
+  const APART = { ...DEAD, supernova: 1, star: 1, companionSize: 1, companionDistance: 60 }
   const FILMS = [
     ['the defaults', filmOf()],
     ...['Nature', 'Schwarzschild', 'Kerr', 'White Hole', ...m.preset_scenes.SCENE_PRESETS.map(preset => preset.name)].map(name => [`the preset ${name}`, filmOf({}, undefined, name)]),
@@ -67,7 +70,9 @@ export default function filmPrograms ({ law }, m) {
     ['a neutron star fed by a neighbour, a traced disc and a mapped planet on an orbit', filmOf({ starSystem: [DEAD_BODY, FEEDS, { name: 'Earth', face: 'planet', closest: 60 }], neutronBeam: 1, flowA: 1, flowTrace: 1 })],
     ['a neighbour star that feeds a body of its list', filmOf({ blackHoleSize: 0, starSystem: [...STAR, FEEDS] })],
     ['a neighbour star that feeds a body far from the hole', filmOf({ starSystem: [{ ...STAR[0], closest: 90 }, { ...FEEDS, closest: 5, round: 'Star' }] })],
-    ['a star seen near half way', filmOf({}, half('sun', 1))],
+    ['a star seen near half way', filmOf({}, { starSystem: [[0, []], [1, []], [1.2, [NEAR]]] })],
+    ['its corona laid bare', filmOf(COVERED)],
+    ['the far ultraviolet half way', filmOf({ starSystem: [NEAR] }, half('sunSeen', 1))],
     ['the Earth half way', filmOf({}, half('earth', 1))],
     ['a galaxy half way', filmOf({}, half('galaxy', 1))],
     ['a star cluster half way', filmOf({}, half('cluster', 1))],
@@ -93,17 +98,17 @@ export default function filmPrograms ({ law }, m) {
     })],
     // Space that shrinks past its horizon shows no hole, and what stands at the centre all the same
     ['a neutron star fed by a neighbour in a space that shrinks', filmOf({ ...FED, expansion: -2 })],
-    ['a neutron star behind a star seen near in a space that shrinks faster', filmOf({ ...DEAD, sun: 1, expansion: -8 })],
+    ['a neutron star behind a star before its blast in a space that shrinks faster', filmOf({ ...DEAD, supernova: 1, star: 1, expansion: -8 })],
     ['a neutron star in a supernova in a space that shrinks', filmOf({ ...DEAD, supernova: 1, blast: 2, expansion: -2 })],
     ['a neutron star fed by a neighbour in a space that shrinks, under a telescope\'s sky', filmOf({ starTelescope: 1, ...FED, expansion: -2 })],
     ['a neutron star fed by a neighbour as space begins to shrink half way', filmOf({ ...FED }, half('expansion', -8))],
     // A second hole, or a heavy body, carries the first off the centre: either may stand before the camera without the other
-    ['a neutron star a second hole carries past the camera, a star seen near between the two', filmOf(APART)],
+    ['a neutron star a second hole carries past the camera, a star before its blast between the two', filmOf(APART)],
     ['the same under a telescope\'s sky', filmOf({ ...APART, starTelescope: 1 })],
     ['a neutron star before a camera that has the star between the two behind it', filmOf({ ...APART, cameraYaw: 90, cameraLookYaw: 100 })],
     ['the same with a telescope\'s sky', filmOf({ ...APART, cameraYaw: 90, cameraLookYaw: 100, starTelescope: 1 })],
     // A hole that has not formed is none
-    ['a neutron star whose hole forms half way', filmOf({ ...DEAD, starTelescope: 1, sun: 1, blackHoleFormed: 0 }, half('blackHoleFormed', 1))]
+    ['a neutron star whose hole forms half way', filmOf({ ...DEAD, starTelescope: 1, supernova: 1, star: 1, blackHoleFormed: 0 }, half('blackHoleFormed', 1))]
   ]
 
   law('Every program a frame of a film is drawn with is built before its first frame: for the defaults, every preset and a film that turns an effect on half way, no frame hands the driver a program', FILMS, (t, [what, source]) => {
@@ -137,11 +142,12 @@ export default function filmPrograms ({ law }, m) {
     const variants = settings => text([...filmPrograms(planFilm(filmOf(settings))).variants].sort((a, b) => a - b))
     t.is('a neutron star\'s', variants(DEAD), 'none')
     t.is('with its beams', variants({ ...DEAD, neutronBeam: 1 }), 'none')
-    t.is('beside a near star', variants({ ...DEAD, neutronBeam: 1, sun: 1 }), '32')
-    const parts = settings => text(partsOf(filmPrograms(planFilm(filmOf(settings)))).filter(name => ['system', 'neutron', 'pulsar'].includes(name)))
+    t.is('beside a near star', variants({ neutronBeam: 1, starSystem: [DEAD_BODY, NEAR] }), 'none')
+    const parts = settings => text(partsOf(filmPrograms(planFilm(filmOf(settings)))).filter(name => ['system', 'neutron', 'pulsar', 'sun'].includes(name)))
     t.is('its parts', parts(DEAD), 'system, neutron')
     t.is('with its beams', parts({ ...DEAD, neutronBeam: 1 }), 'system, neutron, pulsar')
     t.is('a star\'s of the same list, the beams asked for', parts({ starSystem: STAR, neutronBeam: 1 }), 'system')
+    t.is('a near star\'s', parts({ starSystem: [NEAR] }), 'system, sun')
     t.is('no list, the beams asked for', parts({ neutronBeam: 1 }), 'none')
   })
 
@@ -210,7 +216,7 @@ export default function filmPrograms ({ law }, m) {
     ['a supernova whose clock runs from the star to an old shock', filmOf({ supernova: 1, star: 1, dustVolume: 1 }, AGES)],
     ['dust in space alone', filmOf({ dustVolume: 1 })],
     ['a star system',filmOf({ starSystem: STAR })],
-    ['a film of much', filmOf({ starSystem: [...STAR, FEEDS], galaxy: 1, cluster: 1, sun: 1, earth: 1, flowA: 1, flowTrace: 1, companionSize: 0.5, blast: 2, orbitCount: 3, blackHoleSpin: 0.9, gridFrontPhotons: 1, gridBeams: 1, lightPath: 1, nebula: 1 })]
+    ['a film of much', filmOf({ starSystem: [...STAR, FEEDS, { ...NEAR, closest: 30 }], galaxy: 1, cluster: 1, earth: 1, flowA: 1, flowTrace: 1, companionSize: 0.5, blast: 2, orbitCount: 3, blackHoleSpin: 0.9, gridFrontPhotons: 1, gridBeams: 1, lightPath: 1, nebula: 1 })]
   ], (t, [what, source]) => {
     const { programs, started, told } = played(source)
     t.is(`${what}: programs its list is counted as`, filmProgramsTotal(programs, programs.steps[0]), started)

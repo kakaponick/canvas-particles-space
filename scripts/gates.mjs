@@ -112,7 +112,6 @@ const OPEN = {
   neutronLoopLight: 1,
   neutronBeam: 1,
   whiteHole: 1,
-  sun: 1,
   earth: 1,
   nebula: 1,
   galaxy: 1,
@@ -139,7 +138,8 @@ const FACED = {
   neutron: '[{"name":"Star","face":"neutron","stead":"main","radius":1.14}]',
   donor: '[{"name":"Neighbour","face":"donor","mass":0.7,"radius":3,"closest":6,"tilt":60,"phase":-50,"heat":4100}]',
   planet: '[{"name":"Earth","face":"planet","stead":"main","radius":2}]',
-  'planet without a star': '[{"name":"Earth","face":"planet","stead":"main","radius":2}]'
+  'planet without a star': '[{"name":"Earth","face":"planet","stead":"main","radius":2}]',
+  sun: '[{"name":"Sun","face":"sun","radius":2,"heat":5772,"closest":6}]'
 }
 
 // What else an opened key needs to be seen: a title lit by the light front waits for a blast, so the title
@@ -148,6 +148,9 @@ const OPEN_WITH = {
   title: { titleEntrance: 1, titleText: 'GATE' },
   shape: { shapeA: 'O' }
 }
+
+// A near star by itself, before a camera at rest
+const NEAR_SUN = { blackHoleSize: 0, gridLatticeUnit: 0.01, sunPace: 0, cameraYaw: 0, cameraPitch: 0, cameraFloat: 0 }
 
 // What a setting needs to be seen that no gate names: something behind the hole, matter reaching it
 const SHEET_SEEN = { gridSheet: 0.6, cameraPitch: 50 }
@@ -175,12 +178,12 @@ const SCENES = {
   // Its net shows from near alone
   ...Object.fromEntries(['supernovaNetSize', 'supernovaNetDepth', 'supernovaNetLight'].map(key => [key, { blast: 14, cameraZoom: 24 }])),
   dustForward: { lightCrossTime: 18, echoPowerDecay: 30, echoDecay: 0.4 },
-  // A granule, a spot's fibres and what moves them show from near; a giant's colours part where its cells are huge; the
-  // faculae near the limb
-  ...Object.fromEntries(['sunGranules', 'sunLife', 'sunAge', 'sunPenumbra'].map(key => [key, { sunSize: 4000, sunLongitude: 7.75, sunTilt: 20.9, sunPace: 0, cameraYaw: 0, cameraPitch: 0, cameraFloat: 0 }])),
+  // A granule, a spot's fibres and what moves them show from near; a giant's colours part where its cells are huge; the white corona
+  // where a body covers the face
+  ...Object.fromEntries(['sunGranules', 'sunLife', 'sunAge', 'sunPenumbra'].map(key => [key, { ...NEAR_SUN, cameraZoom: 56, starSystem: '[{"name":"Sun","face":"sun","mass":0.0001,"radius":25.5}]', sunLongitude: 7.75, sunTilt: 20.9 }])),
   sunBands: { sunCells: 45 },
   ...Object.fromEntries(['sunSource', 'sunLoops', 'sunStrands', 'sunNetwork', 'sunHoles', 'sunFilaments', 'sunCorona', 'sunCoronaHeight', 'sunRange'].map(key => [key, { sunSeen: 2, sunLongitude: 73 }])),
-  ...Object.fromEntries(['sunRays', 'sunSky'].map(key => [key, { sunSeen: 4, sunSize: 45 }])),
+  sunRays: { ...NEAR_SUN, cameraZoom: 11, systemSpeed: 0, starSystem: '[{"name":"Sun","face":"sun","mass":0.0001,"radius":2},{"name":"Moon","mass":0,"radius":1.05,"closest":44.4,"tilt":90,"phase":90}]' },
   // The Earth's flight starts over within a still's two seconds only where it flies fast; a photograph's light shows near its place; what
   // its night side keeps, by night
   earthStretch: { earthTime: 3000 },

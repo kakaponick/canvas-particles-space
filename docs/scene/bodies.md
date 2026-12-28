@@ -1,6 +1,6 @@
 # The bodies drawn by passes of their own, and what stands at the centre
 
-A supernova and the dust its flash lights, a neighbour star and its gas, a star seen near, the Earth from a spacecraft, a galaxy and a star cluster: any number of them in one frame. `src/lib/bodies.ts` lists them, a row each; `src/lib/body_layer.ts` says what a pass answers (`BodyPass`) and holds the layers; `src/lib/composite_layers.ts` lays those over the scene. The **centre** is where the hole or what stands in its stead is. A star system's bodies, a pulsar's radio beams among them, are another path ([system_light.md](system_light.md)).
+A supernova and the dust its flash lights, a neighbour star and its gas, the Earth from a spacecraft, a galaxy and a star cluster: any number of them in one frame. `src/lib/bodies.ts` lists them, a row each; `src/lib/body_layer.ts` says what a pass answers (`BodyPass`) and holds the layers; `src/lib/composite_layers.ts` lays those over the scene. The **centre** is where the hole or what stands in its stead is. A star system's bodies, a pulsar's radio beams among them, are another path ([system_light.md](system_light.md)), and meet these below.
 
 ## Bodies lie in layers by their side of the centre, the farthest first
 
@@ -25,6 +25,32 @@ Checked: `scripts/laws/centre.mjs`, the order on a stand-in of the context; `scr
 
 Gated: with no body asked for nothing is made, bound or drawn, and the composite is the text without them.
 
+## The list's bodies carry their own gas
+
+A star system's bodies are laid into one layer of their own (`u_systemLayer`), the farthest first, each pixel its light and the share
+it covers. What is gas round a body of the list (a near star's corona and loops, a giant's thin air) goes into that layer too, at
+its body's turn, as light that covers nothing.
+
+- **So the list's depth order is the gas's**: a nearer body, laid after, covers the corona behind it with its own soft edge; one
+  farther off shows through it. Air that also dims what is behind it is light with the share it takes, the same way.
+- **Gas takes no place in the bodies' depth**, by which the strokes, the lines and the beams are parted: the star's disc alone is
+  marked there (`sunMarkFragment`), after its colours, which go over the farther bodies with no test.
+- **The layer tells the two sides of the centre by the sign of the light.** Gas before the centre that goes over a body behind it joins
+  that body's side (`veils`): added the other way it would darken the body.
+- **Against the shared layers the list is parted at the centre**: a body behind it goes under what they hold before the centre, one
+  before it goes over (`SYSTEM_FAR_MAIN`, `LAYERS_NEAR_MAIN`, `SYSTEM_NEAR_MAIN`). With no hole a body within an opaque blast's ball
+  is behind it (`pastBall`).
+- **It asks no variant of the composite**, so a traced disc and a moving pair's echo stay beside a near star.
+
+A simplification, its three facts and its yes at the head of `src/lib/sun_pass.ts`: a body's gas is laid whole before or behind another
+body, by which middle is nearer.
+
+Changes with it: a new face with gas round it lays it at its body's turn; a body of its own pass that becomes a row of the list (the
+Earth from a spacecraft, its air) lays its picture there and takes its place in the depth by its disc.
+
+Checked: stills of a world before the face, behind the limb and beside it, in white light and in 171 Å; one before the hole whose
+corona goes over a world behind it.
+
 ## A galaxy and a cluster are parted by what stands at the centre
 
 - **With nothing there** the whole of it lies under the field's trails, in their stead for the composite, which dims the sky by its dust.
@@ -41,13 +67,13 @@ Gated: a galaxy with nothing at the centre is marched once; parted, twice (`docs
 
 ## An opaque ball at the centre hides matter
 
-The Earth, a near star, a star before its blast and the fireball until it clears are one ball for the field's step, the largest of them (`layBall` of `src/lib/centre.ts`, `layEarth`; `step_ball.ts`, behind the gate `STEP_BALL`).
+The Earth, or a star before its blast and the fireball until it clears, is one ball for the field's step (`layBall` of `src/lib/centre.ts`, `layEarth`; `step_ball.ts`, behind the gate `STEP_BALL`).
 
 - **A stroke ends at the ball's edge** as the camera sees it. What the Earth's shadow darkens is the Earth's alone (`STEP_EARTH`).
 - **With no hole matter is parted at the ball's edge** (`sortByCentre`), at the middle of a blast that hides nothing: what is nearer goes to the layers in front ([front.md](front.md)). With a hole there the hole parts it.
 - **A body of a star system goes behind it** by the plane through that edge (`pastBall`), so a moon sets behind the Earth.
-- **The near star's ball is as wide as its disc is drawn**, by rays that run parallel.
+- **A body of the list lays no ball**: the strokes and the lines are tested against its depth.
 
 Changes with it: a new law of the step that draws a stroke past `seenStroke` hides it by `ballOver`.
 
-Checked: `scripts/laws/centre.mjs`, the ball against the pictures' widths, a body before and behind it; `scripts/laws/earth.mjs`, a stroke hidden and shaded; `scripts/laws/gates.mjs`.
+Checked: `scripts/laws/centre.mjs`, the ball against the fireball's width, a body before and behind it; `scripts/laws/earth.mjs`, a stroke hidden and shaded; `scripts/laws/gates.mjs`.

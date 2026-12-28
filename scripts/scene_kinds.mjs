@@ -45,7 +45,7 @@ const LAWS = {
   'a neighbour star that feeds what it goes round: how large its lobe lets it be, the pair\'s numbers, the pass that draws the star, its stream and its disc': [
     'donor.ts', 'donor_glsl.ts', 'donor_pass.ts'
   ],
-  'a star seen near: its magnetic field in closed form, its limb and its turn, its face\'s text and the passes that draw it into the layers a supernova\'s are read from, built and sent from the ground': ['sun.ts', 'sun_glsl.ts', 'sun_corona.ts', 'sun_pass.ts'],
+  'a star seen near: its magnetic field in closed form, its turn, and when its white corona shows': ['sun.ts'],
   'the Earth in the hole\'s stead, seen from a spacecraft: its size and pull, how its camera flies and where the sun stands, and the pass that lays the pictures handed to it into the layers a supernova\'s are read from, built and sent from the ground': ['earth.ts', 'earth_pass.ts'],
   'the step: its runner and its variants by the laws a scene runs, its numbers, a particle\'s record and chance, its laws and Kerr\'s, its loops, the gas, its light': [
     'field_feedback.ts', 'step_gates.ts', 'field_laws.ts',
@@ -81,6 +81,7 @@ const SHOW = {
   'a star cluster as the sky\'s telescope shows it: its stars, the dust they light and the glow of the rest, drawn into the bodies\' layer': ['star_cluster_shaders.ts', 'star_cluster_pass.ts'],
   'the particles\' trails without the camera\'s own motion in them, drawn anew while it moves': ['steady_shaders.ts', 'steady_trails.ts'],
   'a star system\'s bodies as they are drawn: their faces, the passes that draw them and lay the strokes and the lines under their depth, their part of the composite': ['system_shaders.ts', 'donor_ground.ts', 'neutron_shaders.ts', 'planet_shaders.ts', 'system_pass.ts'],
+  'a near star of the list as it is drawn: its face, the gas on its field\'s lines and the passes that draw both': ['sun_glsl.ts', 'sun_corona.ts', 'sun_pass.ts'],
   'the film look: the shake, the letterbox, the bloom and the grade a frame lays, and their passes': ['film_look.ts', 'grade.ts', 'composite_film.ts', 'finish_shaders.ts'],
   'the finished picture put on the screen: a finer one brought down, its steps smoothed (SMAA)': ['screen_shaders.ts', 'screen_pass.ts']
 }

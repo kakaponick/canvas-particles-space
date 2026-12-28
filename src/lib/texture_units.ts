@@ -103,9 +103,9 @@ export const CUBE_UNITS = {
   nebulaNear: TEXTURE_UNITS.shapeCensus,
   nebulaFar: TEXTURE_UNITS.shapeRows,
   // A near star's field at its surface, with whether each line runs out, and its skin in one wavelength (sun_pass.ts),
-  // which its own programs alone read
+  // which its own programs alone read: those on the lattice of its body read the tables of the bodies' rays too
   sunReach: TEXTURE_UNITS.planetMap,
-  sunSkin: TEXTURE_UNITS.rayImage
+  sunSkin: TEXTURE_UNITS.photons
 } as const
 export const VOLUME_UNITS = {
   // What the eye sees of the light of the nebula's gas at each shift (gas_light.ts), which the composite's variant of the

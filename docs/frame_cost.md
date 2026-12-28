@@ -338,27 +338,28 @@ node scripts/bench.mjs passes --rate 60 --seconds 3 --readback 8 --readback-pass
 
 ## A star seen near
 
-`sun_pass.ts` (`docs/scene/sun.md`). RTX 3070, Vulkan, a pod, 26.12.2026, read back (`--readback 8`), no field, ring, lens
-or hole; the composite takes 130 to 146 µs beside each.
+`sun_pass.ts` (`docs/scene/sun.md`), a body of the list by itself, no field, ring, lens or hole. RTX A4000, Vulkan, a pod, 1080p, read back
+(`--readback 8`); the composite takes 227 to 285 µs beside each. An RTX 3070 takes some 0.6 of it.
 
 ```
-node scripts/bench.mjs passes dist --readback 8 --readback-passes "composite,sun face,sun beam,sun strands,sun far" --rate 60 --seconds 3 --set '{"fieldEnabled":false,"lensingEnabled":false,"ringEnabled":false,"blackHoleSize":0,"sun":1,"sunSize":100}' ...
+node scripts/bench.mjs passes dist --readback 8 --readback-passes "composite,sun face,sun beam,sun strands,sun far" --rate 60 --seconds 2 --set '{"fieldEnabled":false,"lensingEnabled":false,"ringEnabled":false,"blackHoleSize":0,"gridLatticeUnit":0.01,"cameraYaw":0,"cameraPitch":0,"cameraFloat":0,"sunPace":0,"cameraZoom":25,"starSystem":[{"name":"Sun","face":"sun","mass":0.0001,"radius":2}]}'
 ```
 
 | **Now**, µs a frame | The face | The blur | The strands | The far picture |
 |---|---|---|---|---|
-| White light, `sunSize` 100: the disc fills the frame | 795 | | | |
-| A spot from near: `sunSize` 4000, `sunLongitude` 7.75, `sunTilt` 20.9 | 871 | | | |
-| A giant: `sunCells` 33, `sunBands` 1.1, `sunSize` 100; the blur at `sunSoft` 7 | 1 022 | 415 | | |
-| 171 Å, `sunSeen` 1, `sunSize` 100, `sunLongitude` 73 | | | 498 | 228 |
-| 304 Å, `sunSeen` 3, the same | | | 219 | 208 |
-| An eclipse: `sunSeen` 4, `sunSize` 44.5, `sunStrands` 16, `sunSource` 2.2, `sunRange` 1.15 | | | 2 137 | 208 |
-| The same, `sunSource` 3, its streamers longer | | | 2 752 | 205 |
+| White light, the disc fills the frame (the line above) | 1 526 | | | |
+| A spot from near: the preset `Sunspot` | 2 385 | | | |
+| A giant: `sunCells` 33, `sunBands` 1.1; the blur at `sunSoft` 7 | 734 | 468 | | |
+| 171 Å, `sunSeen` 1, `sunLongitude` 73 | | | 764 | 356 |
+| 304 Å, `sunSeen` 3, the same | | | 398 | 359 |
+| An eclipse: the preset `Eclipse` with `sunRange` 1.15 | none | | 1 671 | 251 |
 
 **What sets it.**
 - **The strands**: `sunStrands` thousand ribbons of 160 corners. The ultraviolet's are thin and mostly near the star; an
   eclipse's are wide, fill the frame and are laid over one another, and each corner is eased over its neighbours.
-- **The face** is dropped outside the disc unless `sunAir` is above 0. A spot's fibres are two smears of 36 lookups, each
+- **The lattice**: with no hole its rays are straight, and the coarsest holds them whole. The finest, cut into 16 000 triangles whose
+  edges the card shades twice, took 540 µs more of a spot from near.
+- **The face** is dropped outside the disc unless `sunAir` is above 0, and whole once a nearer body covers it. A spot's fibres are two smears of 36 lookups, each
   reading the field over 104 charges twice more than the pixel does, from 0.45 of the penumbra's field in, the umbra
   included.
 - **What is laid on a change** is not in the table: the reach, the 80 places of the lines and the skin by `sunSeed`,

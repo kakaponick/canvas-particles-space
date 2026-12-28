@@ -29,6 +29,9 @@ on an orbit.
   (neighbour-star.md): no larger than that lobe whatever its `radius` says.
 - **A `face` of `planet` wears the Earth's map** by the `planet` keys (planet.md); its `heat` and `color` are not read. A list
   with one and no star is lit by the planet's own sun, every world of it.
+- **A `face` of `sun` draws a star seen near** by the `sun` keys (sun.md): granules, spots, loops and a corona on a star of the
+  list, whose `radius`, `heat` and `light` are its own. A body nearer the camera crosses its face, and one that covers it
+  shows the corona.
 - **A `stead` of `main` or `second` puts a body in the main or the second hole's place**: the hole's mass, spin and place
   are then the body's, its `radius` is where its surface takes matter in place of the horizon, no nearer than 0.58
   (× `companionSize` in `second`), and its `mass` and orbit are not read. One body a stead; with no hole there (`blackHoleSize`, `companionSize` 0) it goes

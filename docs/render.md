@@ -23,7 +23,7 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
    setting they are laid from has moved: whole in a frame drawn whole, a tile a frame on the page. The bodies drawn by
    passes of their own (`drawBodies`, the rows of `bodies.ts`) are laid before the composite into the layers they share, the
    farthest first (`body_layer.ts`, scene/bodies.md): a galaxy, a star cluster, a supernova and the dust its flash lights, a
-   neighbour star, a star seen near, and the Earth, from pictures another WebGL context paints a strip a frame. Each lays its maps
+   neighbour star, and the Earth, from pictures another WebGL context paints a strip a frame. Each lays its maps
    and textures anew only when a setting they are laid from has moved. A star system's bodies are drawn before the strokes, into a layer
    with a depth beside it, under which the strokes and the lines are then laid; the composite reads that layer
    (`system_pass.ts`, scene/system_light.md). With Camera Trails off a frame the camera moved in lays the particles' trails whole

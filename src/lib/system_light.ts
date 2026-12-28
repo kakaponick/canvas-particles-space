@@ -54,6 +54,7 @@ import { NO_PULSAR } from './scene_measure'
 import { SCREEN_GAMMA, grownPerPixel, heldStill, kerrSeen } from './shift_light'
 import { SYSTEM_MOST, isWorld, readStarSystem, type SystemBody } from './star_system'
 import { createNeutronLaid, createStarLean, equatorSpeed, layNeutronFace, meanHeat, periodSpeed, type NeutronLaid, type StarLean } from './star_surface'
+import { SUN_KELVIN, SUN_REACH_MOST, createSunFrame, discsOver, laySunAxes, type SunFrame } from './sun'
 import { createSystemLens } from './system_lens'
 import { FEEDS_CENTRE, FEEDS_NONE, createDonorsLaid, lobeShare, type DonorsLaid } from './donor'
 import { STEAD_MAIN, TAKEN_BODY, TAKEN_NONE, bodyRadius, fedBy, type StarSystem, type SystemHoles } from './system_motion'
@@ -127,6 +128,15 @@ export interface SystemImage {
   // composite draws at the centre stands before it
   size: Float32Array
   behind: Uint8Array
+  // 1 where it goes over another body on the picture; 1 where it is drawn by straight rays, standing before the holes and too near the
+  // camera for its lattice to be carried by theirs; the share of its face no nearer body covers, and how many of its radii of room
+  // there is round it before the camera's plane, which a near star reads (sun_pass.ts); and 1 where its gas goes over a body behind the centre
+  // while it stands before it
+  over: Uint8Array
+  straight: Uint8Array
+  bare: Float32Array
+  room: Float32Array
+  veils: Uint8Array
 }
 
 // What each body was while it was there (keep): its place, its motion, its mass, its radius and its look; the clock it was
@@ -159,6 +169,7 @@ export const FACE_NEUTRON = 1
 /** A neighbour star with someone to feed: the pair's own pass draws it (donor_pass.ts), and the bodies' its ground alone, which hides what stands behind */
 export const FACE_DONOR = 2
 export const FACE_PLANET = 3
+export const FACE_SUN = 4
 
 export interface SystemFrame {
   // How many bodies the system has while it is drawn; 0 costs nothing
@@ -205,6 +216,8 @@ export interface SystemFrame {
   donors: DonorsLaid
   // What the sky's light is bent by on its way past them (createSystemLens of system_lens.ts)
   lens: Float32Array
+  // The look of its near stars (sun.ts), laid before the bodies are
+  sun: SunFrame
   kept: Kept
 }
 
@@ -212,7 +225,9 @@ const floats = (many: number) => Array.from({ length: SYSTEM_MOST }, () => new F
 const createImage = (leans: StarLean[]): SystemImage => ({
   count: 0, order: new Uint8Array(SYSTEM_MOST), place: floats(4), speed: floats(4), motion: floats(4), observer: floats(4), well: floats(3), turned: floats(9),
   others: floats(4 * SYSTEM_MOST), shine: floats(2 * SYSTEM_MOST), shades: new Int32Array(SYSTEM_MOST), size: new Float32Array(SYSTEM_MOST),
-  behind: new Uint8Array(SYSTEM_MOST), neutron: leans.map(createNeutronLaid)
+  behind: new Uint8Array(SYSTEM_MOST), neutron: leans.map(createNeutronLaid),
+  over: new Uint8Array(SYSTEM_MOST), straight: new Uint8Array(SYSTEM_MOST), bare: new Float32Array(SYSTEM_MOST).fill(1), room: new Float32Array(SYSTEM_MOST),
+  veils: new Uint8Array(SYSTEM_MOST)
 })
 
 export const createSystemFrame = (leans = Array.from({ length: SYSTEM_MOST }, createStarLean)): SystemFrame => ({
@@ -221,6 +236,7 @@ export const createSystemFrame = (leans = Array.from({ length: SYSTEM_MOST }, cr
   beams: Array.from({ length: SYSTEM_MOST }, createBeamLaid), beaming: 0, beamColor: new Float32Array(3), motion: new Float32Array(4), parts: new Float32Array(4), round: 0,
   fedBy: new Int8Array(SYSTEM_MOST).fill(FEEDS_NONE), atCentre: -1, seen: new Float64Array(6 * (SYSTEM_MOST + 1)), there: new Uint8Array(SYSTEM_MOST), donors: createDonorsLaid(),
   lens: createSystemLens(),
+  sun: createSunFrame(),
   kept: {
     laid: 0, written: '', state: new Float64Array(6 * SYSTEM_MOST), mass: new Float64Array(SYSTEM_MOST), radius: new Float64Array(SYSTEM_MOST),
     look: new Int8Array(SYSTEM_MOST), gone: new Float64Array(SYSTEM_MOST).fill(NaN), by: new Int8Array(SYSTEM_MOST), from: new Float64Array(6 * SYSTEM_MOST),
@@ -1011,8 +1027,15 @@ export function layStarSystem (
       }
       if (!(radius > 0)) continue
       // One the camera's own plane cuts, or behind it, whose second image alone comes round the hole; with no hole, one the camera
-      // stands in or that is behind it
-      if (holeSeen[3] > 0 || holeSeen[7] > 0 ? z - 1.1 * radius < near && !(second && z + 1.1 * radius < -near) : second || !(z > near) || !(x * x + y * y + z * z > radius * radius)) continue
+      // stands in or that is behind it. One before the holes that the plane cuts is drawn as with no hole, whose bend it is out of
+      const away2 = x * x + y * y + z * z
+      const holeless = !(holeSeen[3] > 0 || holeSeen[7] > 0)
+      // (a near star with all the gas round it)
+      const cut = z - 1.1 * radius * (out.faces[kept.look[i]] === FACE_SUN && !second ? SUN_REACH_MOST : 1) < near
+      const straight = holeless || (!second && cut && !(holeSeen[3] > 0 && z > holeSeen[2]) && !(holeSeen[7] > 0 && z > holeSeen[6]))
+      if (straight ? second || !(z > near) || !(away2 > radius * radius) : z - 1.1 * radius < near && !(second && z + 1.1 * radius < -near)) continue
+      image.straight[i] = straight ? 1 : 0
+      image.room[i] = straight ? Infinity : Math.max((Math.abs(z) - near) / (1.1 * radius), 1)
       const deep = mass / surface
       const limb = radius * Math.sqrt(1 - deep) / surface
       const look = before ? kept.lookWas[i] : kept.look[i]
@@ -1058,7 +1081,8 @@ export function layStarSystem (
       image.observer[i][1] = turnY(pose, worldSeen[3], worldSeen[4], worldSeen[5])
       image.observer[i][2] = turnZ(pose, worldSeen[3], worldSeen[4], worldSeen[5])
       image.observer[i][3] = settings.particleDoppler
-      if (out.faces[i] === FACE_PLANET) facePlanet(image.turned[i], state, pose, planets, delay * unit / Math.max(settings.light * REFERENCE_FPS, 1e-9), lone)
+      if (out.faces[look] === FACE_SUN) laySunAxes(image.turned[i], out.sun, pose, aimedAside(list, look))
+      else if (out.faces[look] === FACE_PLANET) facePlanet(image.turned[i], state, pose, planets, delay * unit / Math.max(settings.light * REFERENCE_FPS, 1e-9), lone)
       else turnBody(image.turned[i], kept, i, at, pose)
       // Behind what stands at the centre: past the traced disc's plane from the camera, past the hole's middle with none, or with no
       // hole past the ball there
@@ -1067,6 +1091,7 @@ export function layStarSystem (
       if (!(heats[look] > 0)) layOthers(image, i, system, kept, list, heats, -delay * speed, speed, way, holes, holed, settings, pose, level)
       enter(image, i, z)
     }
+    layCovers(out, image)
   }
 }
 const DELAY_ROUNDS = 2
@@ -1088,6 +1113,41 @@ function laySeen (out: SystemFrame, i: number, x: number, y: number, z: number, 
   out.seen[at + 3] = turnX(pose, placed[3], placed[4], placed[5])
   out.seen[at + 4] = turnY(pose, placed[3], placed[4], placed[5])
   out.seen[at + 5] = turnZ(pose, placed[3], placed[4], placed[5])
+}
+
+// How far a near star is turned on from the way the look is aimed: the list's first none, each other a way of its own
+function aimedAside (list: readonly SystemBody[], i: number) {
+  for (let k = 0; k < i; k++) if (list[k].face === 'sun') return 2 * Math.PI * drawn(i, 3)
+  return 0
+}
+
+// Which bodies of an image go over another, and the share of each near star's face those nearer leave bare: of two that cover it each
+// takes its share of what the other leaves
+function layCovers (out: SystemFrame, image: SystemImage) {
+  for (let k = 0; k < image.count; k++) {
+    const i = image.order[k]
+    image.over[i] = 0
+    image.bare[i] = 1
+    image.veils[i] = 0
+    for (let j = 0; j < k; j++) if (coveredBy(out, image, image.order[j], i, 1) > 0) image.over[i] = 1
+    if (out.faces[i] !== FACE_SUN) continue
+    for (let j = 0; j < k; j++) if (image.behind[i] === 0 && image.behind[image.order[j]] > 0 && coveredBy(out, image, image.order[j], i, SUN_REACH_MOST) > 0) image.veils[i] = 1
+    for (let j = k + 1; j < image.count; j++) image.bare[i] *= 1 - coveredBy(out, image, i, image.order[j], 1)
+  }
+}
+// The radius body `i` is seen at: a neighbour star's no larger than its lobe holds it (layHeats)
+const discOf = (out: SystemFrame, image: SystemImage, i: number) =>
+  out.faces[i] === FACE_DONOR ? Math.min(image.place[i][3], facedRadius(sizes[i], out.kept.mass[i])) : image.place[i][3]
+// The share of body `i`'s disc, as the camera sees it straight, that the nearer body `j` covers, taken `wider` than it is
+function coveredBy (out: SystemFrame, image: SystemImage, i: number, j: number, wider: number) {
+  const a = image.place[i]
+  const b = image.place[j]
+  const far = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])
+  const near = Math.sqrt(b[0] * b[0] + b[1] * b[1] + b[2] * b[2])
+  const dx = a[0] / far - b[0] / near
+  const dy = a[1] / far - b[1] / near
+  const dz = a[2] / far - b[2] / near
+  return discsOver(Math.asin(Math.min(discOf(out, image, i) / far, 1)), Math.asin(Math.min(wider * discOf(out, image, j) / near, 1)), 2 * Math.asin(Math.min(0.5 * Math.sqrt(dx * dx + dy * dy + dz * dz), 1)))
 }
 
 // Enters body `i` among those the image draws, farthest first
@@ -1157,9 +1217,10 @@ function layHeats (out: SystemFrame, system: StarSystem, holes: SystemHoles, lis
     const fed = i < system.count ? fedBy(system, i) : FEEDS_NONE
     out.fedBy[i] = fed
     const planet = list[i].face === 'planet'
-    out.faces[i] = neutron ? FACE_NEUTRON : planet ? FACE_PLANET : fed === FEEDS_NONE ? FACE_PLAIN : FACE_DONOR
+    const sun = list[i].face === 'sun'
+    out.faces[i] = neutron ? FACE_NEUTRON : planet ? FACE_PLANET : sun ? FACE_SUN : fed === FEEDS_NONE ? FACE_PLAIN : FACE_DONOR
     // (a planet is a world whatever its Temperature)
-    out.heats[i] = planet ? 0 : list[i].heat
+    out.heats[i] = planet ? 0 : sun && !(list[i].heat > 0) ? SUN_KELVIN : list[i].heat
     // A neighbour star is counted as large as its lobe lets it be where it comes nearest
     const heavy = fed === FEEDS_CENTRE ? holes.masses[0] + holes.masses[1] : fed >= 0 ? system.mass[fed] : 0
     sizes[i] = heavy > 0 ? Math.min(bodyRadius(list[i]), lobeShare(list[i].mass / heavy) * list[i].closest * SHADOW_RADII) : bodyRadius(list[i])
@@ -1253,7 +1314,10 @@ function laySteadBody (
   if (out.motion[3] > 0) image.motion[i][3] += motionBluer(out.motion, x / away, y / away, z / away)
   image.observer[i].fill(0)
   image.observer[i][3] = settings.particleDoppler
-  turnBody(image.turned[i], out.kept, i, system.clock, pose)
+  if (out.faces[i] === FACE_SUN) laySunAxes(image.turned[i], out.sun, pose, aimedAside(readStarSystem(system.written), i))
+  else turnBody(image.turned[i], out.kept, i, system.clock, pose)
+  image.straight[i] = 0
+  image.room[i] = Math.max((z - near) / (1.1 * radius), 1)
   // The disc lies round the main hole, so what stands there is under it; the second's stead by its side of the disc, or of the main hole
   image.behind[i] = second || main || (disc
     ? cameraSide * ((x - holeSeen[0]) * disc[6] + (y - holeSeen[1]) * disc[7] + (z - holeSeen[2]) * disc[8]) < 0

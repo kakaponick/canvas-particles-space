@@ -1,36 +1,93 @@
-// A near star's passes on the card (sun.ts, sun_glsl.ts, sun_corona.ts): the noise volume its face is cut from, laid
-// once; for the ultraviolet and an eclipse the field's cubes and lines, laid when the field changes; each frame its
-// picture into the bodies' layers (body_layer.ts): light and, in alpha, the share of what lies behind that passes.
+// A near star's passes on the card (sun.ts, sun_glsl.ts, sun_corona.ts), which the list's pass (system_pass.ts) calls at the star's
+// turn among the bodies: the noise volume its face is cut from, laid once; for the ultraviolet and the white corona the field's
+// cubes and lines, laid when the field changes; and each frame, on the lattice of its body, the face with what stands round it.
+//
+// - Its colours go over the farther bodies with no test, by the share of each pixel they cover; gas covers none. Then its disc is
+//   marked in the depth the strokes, the lines and the beams are tested against. So a nearer body, laid after, covers the corona
+//   with its own soft edge, and what stands behind the corona alone is seen through it.
+// - One look, so the field, its cubes and its lines are one set for every star of the list with the face.
+//
+// A simplification (the operator's standing word of 09.12.2026, taken 28.12.2026): the gas round a star is laid whole before or behind
+// another body, by which middle is nearer. It leaves out the part of the gas on the body's other side. It stops holding for a world
+// within the corona, some two radii of the star from its middle in white light and one and a half in the ultraviolet: the glow over it
+// is right to a half. Nature's would cost the glow summed only up to the world, a depth read and a second sum a pixel, and the strands
+// parted by it, a second layer of them: some 0.3 ms in the ultraviolet, 2 ms in white light.
 
-import { LAID, LEFT, NEVER, type BodyLayers, type BodyPass } from './body_layer'
-import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
-import { getUniform, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f } from './gl_uniforms'
+import { dropProgram, finishProgram, programDone, startProgram, ATTRIBUTE_LOCATIONS, type ProgramBuild } from './gl_program'
+import { getUniform, put4, rowUniforms, setUniform1f, setUniform2f } from './gl_uniforms'
 import { QUAD_VERTEX_COUNT } from './stroke_shaders'
 import { SUPERNOVA_VERTEX, SUPERNOVA_VOLUME, supernovaVolumeFragment } from './supernova_glsl'
-import type { SunFrame } from './sun'
+import { SUN_REACH_MOST, coronaShown, type SunFrame } from './sun'
 import {
   PROMINENCE_THREADS, SUN_FAR_ROWS, SUN_LINE_POINTS, SUN_LINES_SIDE, SUN_PROMINENCES, SUN_REACH, SUN_SKIN, sunFarFragment, sunLineFragment, sunReachFragment, sunSkinFragment,
   sunStrandFragment, sunStrandVertex
 } from './sun_corona'
-import { SUN_ROWS, sunBeamFragment, sunFaceFragment } from './sun_glsl'
+import { SUN_ROWS, sunBeamFragment, sunFaceFragment, sunMarkFragment } from './sun_glsl'
+import { systemBodyVertexShaderSource } from './system_shaders'
 import { ARRAY_UNITS, CUBE_UNITS, TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
 
 const TEXTS = {
-  noise: supernovaVolumeFragment, face: sunFaceFragment, beam: sunBeamFragment,
+  noise: supernovaVolumeFragment, face: sunFaceFragment, mark: sunMarkFragment, beam: sunBeamFragment,
   reach: sunReachFragment, skin: sunSkinFragment, line: sunLineFragment, strand: sunStrandFragment, far: sunFarFragment
 } as const
 type SunProgram = keyof typeof TEXTS
 const NAMES = Object.keys(TEXTS) as SunProgram[]
+// Those drawn on the lattice of the star's body, by the list's own vertex shader
+const ON_LATTICE: readonly SunProgram[] = ['face', 'mark', 'far']
+export const SUN_PROGRAMS = NAMES.length
+// The light of the white corona, past the choices of Seen in (sunLine.seen of sun_corona.ts)
+const WHITE_CORONA = 4
 export type SunPrograms = Record<SunProgram, ProgramBuild | null>
 
 /** Hands the passes' programs to the driver */
 export function startSunPrograms (gl: WebGL2RenderingContext): SunPrograms {
   const quad = { a_position: ATTRIBUTE_LOCATIONS.position }
-  return Object.fromEntries(NAMES.map(name => [name, startProgram(gl, name === 'strand' ? sunStrandVertex : SUPERNOVA_VERTEX, TEXTS[name], name === 'strand' ? {} : quad)])) as SunPrograms
+  return Object.fromEntries(NAMES.map(name => {
+    const lattice = ON_LATTICE.includes(name)
+    return [name, startProgram(gl, lattice ? systemBodyVertexShaderSource : name === 'strand' ? sunStrandVertex : SUPERNOVA_VERTEX, TEXTS[name], lattice || name === 'strand' ? {} : quad)]
+  })) as SunPrograms
 }
 
+/** A star of the list as its pass is handed it, an image of it at a time */
+export interface SunSeen {
+  /** Its radius on the picture, device pixels */
+  radius: number
+  /** Where its own directions point in the camera's frame (laySunAxes) */
+  turned: Float32Array
+  /** The share of its face no nearer body covers */
+  bare: number
+  /** Whether it stands behind what is drawn at the centre */
+  behind: boolean
+  /** Whether its gas goes over a body behind the centre while it stands before it: the layer tells the two sides by the sign of the
+   *  light, so what joins that body's pixel joins its side */
+  veils: boolean
+  /** How many of its radii of space the lattice has round it before the camera's plane or a hole cuts it */
+  room: number
+}
+/** What the list's pass draws a star by: `Seen` the uniforms every program of a body's face has */
+export interface SunStage<Seen> {
+  /** The layer the bodies are drawn into, with their depth */
+  target: WebGLFramebuffer | null
+  /** Points a program at the tables every face reads, and finds its uniforms */
+  uniforms: (program: WebGLProgram) => Seen
+  /** Sends a program in use what every face is sent of this body, the lattice's ball `swell` of its radii; `behind`: whether its light is told as one's behind the centre;
+   *  `deep`: whether it is drawn for its depth */
+  send: (u: Seen, swell: number, behind: boolean, deep: boolean) => void
+  /** Draws the lattice sent, and leaves none bound */
+  lattice: (swell: number, deep: boolean) => void
+}
+
+// How far out, in the star's radii, what is drawn round it reaches: a giant's limb out of round, a unit of Uneven Limb; its thin
+// air, and the ultraviolet's strands; its glow, in heights of it; the white corona by SUN_REACH_MOST
+const UNEVEN_REACH = 0.07
+const AIR_REACH = 2.6
+const GLOW_REACH = 6
+// Under so many pixels of radius the strands round a star are not drawn, and up to so many they come
+const GAS_FROM = 1.5
+const GAS_WHOLE = 5
+
 /** null where a program does not build */
-function createSunPass (gl: WebGL2RenderingContext, builds = startSunPrograms(gl)) {
+export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunPrograms, stage: SunStage<Seen>) {
   const programs = Object.fromEntries(NAMES.map(name => [name, finishProgram(gl, builds[name])])) as Record<SunProgram, WebGLProgram>
   if (NAMES.some(name => !programs[name])) {
     for (const name of NAMES) gl.deleteProgram(programs[name])
@@ -60,17 +117,18 @@ function createSunPass (gl: WebGL2RenderingContext, builds = startSunPrograms(gl
   const uniformsOf = (program: WebGLProgram) => ({
     ...rowUniforms(gl, program, SUN_ROWS),
     ...rowUniforms(gl, program, SUN_FAR_ROWS),
-    target: getUniform(gl, program, 'u_sunTarget'),
     slice: getUniform(gl, program, 'u_slice'),
-    right: getUniform(gl, program, 'u_sunRight'),
-    up: getUniform(gl, program, 'u_sunUp'),
-    toward: getUniform(gl, program, 'u_sunToward'),
+    turn: gl.getUniformLocation(program, 'u_bodyTurn'),
     charges: gl.getUniformLocation(program, 'u_sunCharges'),
     stands: gl.getUniformLocation(program, 'u_sunStands'),
     // The settings the field it holds was laid from
     held: new Float64Array(4).fill(NaN)
   })
   const face = uniformsOf(programs.face)
+  const faceSeen = stage.uniforms(programs.face)
+  const markSeen = stage.uniforms(programs.mark)
+  const farSeen = stage.uniforms(programs.far)
+  const strandSeen = stage.uniforms(programs.strand)
   const reachUniforms = uniformsOf(programs.reach)
   const skinUniforms = uniformsOf(programs.skin)
   const lineUniforms = uniformsOf(programs.line)
@@ -89,8 +147,9 @@ function createSunPass (gl: WebGL2RenderingContext, builds = startSunPrograms(gl
   const before = getUniform(gl, programs.line, 'u_sunBefore')
 
   const beam = {
-    size: getUniform(gl, programs.beam, 'u_sunSize'),
-    wide: getUniform(gl, programs.beam, 'u_sunBeam')
+    size: getUniform(gl, programs.beam, 'u_sunTarget'),
+    wide: getUniform(gl, programs.beam, 'u_sunBeam'),
+    behind: getUniform(gl, programs.beam, 'u_sunBehind')
   }
   gl.useProgram(programs.beam)
   gl.uniform1i(gl.getUniformLocation(programs.beam, 'u_sunPlate'), ARRAY_UNITS.sunPlate)
@@ -152,7 +211,7 @@ function createSunPass (gl: WebGL2RenderingContext, builds = startSunPrograms(gl
   }
 
   // A cube of the star, a face a draw, with its smaller levels
-  function layCube (program: WebGLProgram, u: typeof face, cube: WebGLTexture, size: number, unit: number, frame: SunFrame) {
+  function layCube (program: WebGLProgram, u: Uniforms, cube: WebGLTexture, size: number, unit: number, frame: SunFrame) {
     gl.useProgram(program)
     send(u, frame)
     gl.viewport(0, 0, size, size)
@@ -166,21 +225,26 @@ function createSunPass (gl: WebGL2RenderingContext, builds = startSunPrograms(gl
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
+  type Uniforms = ReturnType<typeof uniformsOf>
+
   // What the cubes and the lines were laid from: the field's own settings, then those of the skin
   const laidFrom = new Float64Array(8).fill(NaN)
 
-  function layFar (frame: SunFrame) {
+  function layFar (frame: SunFrame, light: number) {
     makeFar()
     const { from, look } = frame
     const moved = laidFrom[0] !== from[0] || laidFrom[1] !== from[1] || laidFrom[2] !== from[2] || laidFrom[3] !== from[3]
-    const reskinned = moved || laidFrom[4] !== look.sunSeen || laidFrom[5] !== look.sunNetwork || laidFrom[6] !== look.sunHoles ||
-      laidFrom[7] !== look.sunFilaments
-    if (!reskinned) return
+    const reskinned = light < WHITE_CORONA && (moved || laidFrom[4] !== light || laidFrom[5] !== look.sunNetwork || laidFrom[6] !== look.sunHoles ||
+      laidFrom[7] !== look.sunFilaments)
+    if (!moved && !reskinned) return
     laidFrom.set(from)
-    laidFrom[4] = look.sunSeen
-    laidFrom[5] = look.sunNetwork
-    laidFrom[6] = look.sunHoles
-    laidFrom[7] = look.sunFilaments
+    if (moved) laidFrom[4] = NaN
+    if (reskinned) {
+      laidFrom[4] = light
+      laidFrom[5] = look.sunNetwork
+      laidFrom[6] = look.sunHoles
+      laidFrom[7] = look.sunFilaments
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
     gl.drawBuffers([gl.COLOR_ATTACHMENT0])
     if (moved) {
@@ -196,12 +260,12 @@ function createSunPass (gl: WebGL2RenderingContext, builds = startSunPrograms(gl
       }
       gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, null, 0, 0)
     }
-    if (look.sunSeen < 4) layCube(programs.skin, skinUniforms, skin, SUN_SKIN, CUBE_UNITS.sunSkin, frame)
+    if (reskinned) layCube(programs.skin, skinUniforms, skin, SUN_SKIN, CUBE_UNITS.sunSkin, frame)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X, null, 0)
   }
 
   // The strands' light, a layer of its own with its smaller levels, which the far picture reads
-  function drawStrands (frame: SunFrame) {
+  function drawStrands (frame: SunFrame, seen: SunSeen, light: number) {
     if (!glowing) {
       glowing = gl.createTexture()
       gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.sunGlowing)
@@ -218,16 +282,15 @@ function createSunPass (gl: WebGL2RenderingContext, builds = startSunPrograms(gl
     gl.viewport(0, 0, width, height)
     gl.clearBufferfv(gl.COLOR, 0, dark)
     gl.useProgram(programs.strand)
-    send(strandUniforms, frame)
+    stage.send(strandSeen, 1, false, false)
+    send(strandUniforms, frame, seen, light, 1)
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE)
-    const held = gl.getParameter(gl.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null
     gl.bindVertexArray(bare)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * SUN_LINE_POINTS, linesOf(frame) + (frame.look.sunFilaments > 0 ? SUN_PROMINENCES * PROMINENCE_THREADS : 0))
-    gl.bindVertexArray(held)
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    gl.disable(gl.BLEND)
-    if (frame.look.sunSeen > 3) {
+    gl.bindVertexArray(null)
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    if (light === WHITE_CORONA) {
       gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.sunGlowing)
       gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
@@ -248,26 +311,21 @@ function createSunPass (gl: WebGL2RenderingContext, builds = startSunPrograms(gl
     for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.CLAMP_TO_EDGE)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
     gl.bindFramebuffer(gl.FRAMEBUFFER, plateBuffer)
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, plate, 0, 0)
-    gl.drawBuffers([gl.NONE, gl.COLOR_ATTACHMENT1])
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, plate, 0, 0)
   }
 
-  const clear = new Float32Array([0, 0, 0, 1])
+  const nowhere: SunSeen = { radius: 1, turned: new Float32Array(9), bare: 1, behind: false, veils: false, room: 1 }
 
-  function send (u: typeof face, frame: SunFrame) {
-    const { look, field, turn } = frame
-    put4(gl, u.sunView, 'x', frame.x, 'y', frame.y, 'radius', frame.radius, 'height', height)
-    put4(gl, u.sunStar, 'kelvin', look.sunKelvin, 'limb', look.sunLimb, 'bright', look.sun, 'lives', frame.lives)
+  function send (u: Uniforms, frame: SunFrame, seen = nowhere, light = frame.look.sunSeen, swell = 1, shown = 1) {
+    const { look, field } = frame
+    put4(gl, u.sunStar, 'limb', look.sunLimb, 'lives', frame.lives, 'swell', swell, 'veils', seen.veils ? 1 : 0)
     put4(gl, u.sunCell, 'size', look.sunCells / 100, 'granules', look.sunGranules, 'fibres', look.sunPenumbra, 'faculae', look.sunFaculae)
     put4(gl, u.sunSeen, 'tint', look.sunTint, 'uneven', look.sunUneven, 'air', look.sunAir, 'soft', look.sunSoft / 100)
     put4(gl, u.sunMore, 'bands', look.sunBands, 'seed', look.sunSeed, 'dipole', field.dipole, 'source', field.source)
-    put4(gl, u.sunLine, 'seen', look.sunSeen, 'network', look.sunNetwork, 'holes', look.sunHoles, 'cool', look.sunFilaments)
+    put4(gl, u.sunLine, 'seen', light, 'network', look.sunNetwork, 'holes', look.sunHoles, 'cool', look.sunFilaments)
     put4(gl, u.sunGlow, 'loops', look.sunLoops, 'count', linesOf(frame), 'corona', look.sunCorona, 'height', look.sunCoronaHeight / 100)
-    put4(gl, u.sunShow, 'range', look.sunRange, 'sky', look.sunSky, 'rays', look.sunRays, 'pixel', 1 / frame.radius)
-    setUniform2f(gl, u.target, width, height)
-    setUniform3f(gl, u.right, turn[0], turn[1], turn[2])
-    setUniform3f(gl, u.up, turn[3], turn[4], turn[5])
-    setUniform3f(gl, u.toward, turn[6], turn[7], turn[8])
+    put4(gl, u.sunShow, 'range', look.sunRange, 'shown', shown, 'rays', look.sunRays, 'pixel', 1 / seen.radius)
+    if (u.turn) gl.uniform3fv(u.turn, seen.turned)
     const { held } = u
     const { from } = frame
     if (held[0] !== from[0] || held[1] !== from[1] || held[2] !== from[2] || held[3] !== from[3]) {
@@ -277,38 +335,74 @@ function createSunPass (gl: WebGL2RenderingContext, builds = startSunPrograms(gl
     }
   }
 
-  /** Lays the star over what the layers hold: all of it before the centre */
-  function draw (frame: SunFrame, layers: BodyLayers) {
+  // The layer the star is drawn into and how it goes over what is there
+  function onto (target: WebGLFramebuffer | null) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target)
+    gl.viewport(0, 0, width, height)
+    gl.enable(gl.BLEND)
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+  }
+
+  /**
+   * Lays the star over what the layer holds, and marks its disc in the bodies' depth. Finds and leaves the layer bound, the depth
+   * test on and what is laid going over what is there by its alpha; another program, and no lattice, may be in use
+   */
+  function draw (frame: SunFrame, seen: SunSeen) {
+    const { look } = frame
     layNoise()
-    const distant = frame.look.sunSeen > 0
+    gl.disable(gl.DEPTH_TEST)
     gl.disable(gl.BLEND)
-    if (distant) {
-      layFar(frame)
-      drawStrands(frame)
+    // What of the gas is seen: a wavelength's with the skin under it, or over the white face the corona a body lays bare
+    const light = look.sunSeen
+    const shown = look.sunSeen > 0 ? 1 : look.sunCorona > 0 ? coronaShown(seen.bare) : 0
+    const gas = Math.min(Math.max((seen.radius - GAS_FROM) / (GAS_WHOLE - GAS_FROM), 0), 1) * shown
+    const white = look.sunSeen === 0
+    if (!white || gas > 0) {
+      layFar(frame, white ? WHITE_CORONA : light)
+      drawStrands(frame, seen, white ? WHITE_CORONA : light)
     }
     // The beam's width at half its height is Softness of the radius
-    const wide = frame.look.sunSoft / 100 * frame.radius / 2.3548
+    const wide = look.sunSoft / 100 * seen.radius / 2.3548
     const blurred = wide > 0.3
-    if (blurred) layPlate()
+    const behind = seen.behind && !blurred
     if (blurred) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, plateBuffer)
-      gl.viewport(0, 0, width, height)
-      gl.clearBufferfv(gl.COLOR, 1, clear)
-    } else layers.open(0)
-    gl.useProgram(distant ? programs.far : programs.face)
-    send(distant ? farUniforms : face, frame)
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+      layPlate()
+      onto(plateBuffer)
+      gl.clearBufferfv(gl.COLOR, 0, dark)
+    } else onto(stage.target)
+    // A face wholly behind a nearer body is not drawn; beside a hole, whose rays may show it round that body, it is
+    const hidden = seen.bare <= 0 && seen.room === Infinity && look.sunUneven === 0 && look.sunAir === 0
+    if (white && !hidden) {
+      const swell = Math.max(Math.min(Math.max(1 + UNEVEN_REACH * look.sunUneven, look.sunAir > 0 ? AIR_REACH : 1), seen.room), 1)
+      gl.useProgram(programs.face)
+      stage.send(faceSeen, swell, behind, false)
+      send(face, frame, seen, light, swell)
+      stage.lattice(swell, false)
+    }
+    if (!white || gas > 0) {
+      const swell = Math.max(Math.min(white ? SUN_REACH_MOST : Math.max(look.sunCorona > 0 ? 1 + GLOW_REACH * look.sunCoronaHeight / 100 : 1, AIR_REACH), seen.room), 1)
+      gl.useProgram(programs.far)
+      stage.send(farSeen, swell, behind, false)
+      send(farUniforms, frame, seen, white ? WHITE_CORONA : light, swell, gas)
+      stage.lattice(swell, false)
+    }
     if (blurred) {
       gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.sunPlate)
       gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-      layers.open(0)
+      onto(stage.target)
       gl.useProgram(programs.beam)
       setUniform2f(gl, beam.size, width, height)
       setUniform1f(gl, beam.wide, wide)
+      setUniform1f(gl, beam.behind, seen.behind ? 1 : 0)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     }
-    layers.close()
+    gl.enable(gl.DEPTH_TEST)
+    gl.colorMask(false, false, false, false)
+    gl.useProgram(programs.mark)
+    stage.send(markSeen, 1, false, true)
+    stage.lattice(1, true)
+    gl.colorMask(true, true, true, true)
   }
 
   function dispose () {
@@ -323,51 +417,14 @@ function createSunPass (gl: WebGL2RenderingContext, builds = startSunPrograms(gl
   return { resize, draw, dispose }
 }
 
-type SunPass = NonNullable<ReturnType<typeof createSunPass>>
+export type SunPass = NonNullable<ReturnType<typeof createSunPass>>
 
-/** The star as the renderer holds it (bodies.ts), made by the first frame that shows it */
-export function createSunBody (gl: WebGL2RenderingContext, parallel: KHR_parallel_shader_compile | null): BodyPass<{ sun: SunFrame }> {
-  let builds: SunPrograms | null = null
-  let pass: SunPass | null = null
-  let failed = false
-
-  function start () {
-    if (!builds && !pass && !failed) builds = startSunPrograms(gl)
-  }
-
-  function waiting () {
-    let left = 0
-    if (builds) for (const name of NAMES) if (!programDone(gl, builds[name], parallel)) left++
-    return left
-  }
-
-  return {
-    starts: { sun: start },
-    waiting,
-    stands (_, camera) {
-      if (failed) return NEVER
-      if (pass) return 0
-      const started = !builds
-      start()
-      if (!builds || (!camera.whole && (started || waiting() > 0))) return LEFT
-      pass = createSunPass(gl, builds)
-      builds = null
-      failed = !pass
-      return failed ? NEVER : 0
-    },
-    nearest: ({ sun }, camera) => (Math.hypot(camera.x, camera.y, camera.z) - sun.reach) / sun.scale,
-    draw ({ sun }, camera, layers) {
-      if (!pass) return LEFT
-      sun.x = (camera.zoomX + (camera.centreX - camera.zoomX) * camera.zoom) * camera.ratio
-      sun.y = (camera.zoomY + (camera.centreY - camera.zoomY) * camera.zoom) * camera.ratio
-      sun.radius = sun.reach * camera.zoom * camera.ratio
-      pass.resize(camera.width, camera.height)
-      pass.draw(sun, layers)
-      return LAID
-    },
-    dispose () {
-      pass?.dispose()
-      if (builds) for (const name of NAMES) dropProgram(gl, builds[name])
-    }
-  }
+/** Programs the driver still compiles of those it was handed */
+export function sunWaiting (gl: WebGL2RenderingContext, builds: SunPrograms, parallel: KHR_parallel_shader_compile | null) {
+  let left = 0
+  for (const name of NAMES) if (!programDone(gl, builds[name], parallel)) left++
+  return left
+}
+export function dropSunPrograms (gl: WebGL2RenderingContext, builds: SunPrograms) {
+  for (const name of NAMES) dropProgram(gl, builds[name])
 }

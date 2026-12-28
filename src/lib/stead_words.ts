@@ -12,7 +12,7 @@ const bodyOf = (state: Pick<SimulationSettings, 'starSystem'>) => bodyInStead(st
 const kindOf = (body: SystemBody) => isWorld(body) ? 'planet' : 'star'
 
 type Standing = Pick<SimulationSettings,
-  'blackHoleSize' | 'blackHoleFormed' | 'whiteHole' | 'earth' | 'sun' | 'blast' | 'star' | 'galaxy' | 'cluster' | 'starSystem'>
+  'blackHoleSize' | 'blackHoleFormed' | 'whiteHole' | 'earth' | 'blast' | 'star' | 'galaxy' | 'cluster' | 'starSystem'>
 type Circled = Standing & Pick<SimulationSettings, 'earthPlace'>
 
 /** The real Earth takes the hole's stead whatever its size (layStead of hole_stead.ts), and before Formed there is none */
@@ -30,7 +30,7 @@ export function nameOf (state: Standing) {
   if (state.earth > 0) return 'Earth'
   const stead = steadOf(state)
   if (stead === 'body') return kindOf(bodyOf(state)!)
-  if (stead || state.sun > 0) return stead || 'star'
+  if (stead) return stead
   if (state.blast > 0) return 'blast'
   if (state.star > 0) return 'star'
   if (state.galaxy > 0 || state.cluster > 0) return state.galaxy > 0 ? 'galaxy' : 'cluster'

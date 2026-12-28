@@ -30,7 +30,7 @@ export default function gates ({ law }, m) {
     ['a star system', { starSystem: LIST }],
     ['Orbital Force -40', { orbitalStrength: -40 }],
     ['the Earth', { earth: 1 }],
-    ['a star seen near', { sun: 1 }],
+    ['a star seen near', { starSystem: m.star_system.starSystemText([{ name: 'Sun', face: 'sun' }]) }],
     ['a star before its blast', { supernova: 1, star: 1 }],
     ['a spinning pair and the sheet with no field', { fieldEnabled: false, companionSize: 1, blackHoleSpin: 0.9, gridRide: 0.5 }]
   ]

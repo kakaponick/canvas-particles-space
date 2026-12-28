@@ -1,7 +1,7 @@
-// A star seen near, as a body of the scene (Sun above 0): the Sun as solar telescopes photograph it, and the giants
-// whose faces have been imaged. Its numbers: the magnetic field its spots, loops and streamers all follow, its limb,
-// its turn and the picture's view of it. The passes' text is sun_glsl.ts and sun_corona.ts; sun_pass.ts makes and draws
-// them.
+// A star seen near, a face a body of the star system's list wears (Face): the Sun as solar telescopes photograph it, and the
+// giants whose faces have been imaged. Its place, its mass, its size, its heat and its Light are its row's (star_system.ts);
+// here is its look, one for every body with the face: the magnetic field its spots, loops and streamers all follow, its limb,
+// its turn. The passes' text is sun_glsl.ts and sun_corona.ts; sun_pass.ts makes and draws them.
 //
 // - The field: potential, in closed form (SunField, sunField). Each active region is ten magnetic charges a little
 //   under the surface, plus and minus alike in sum, over a dipole along the star's axis. Past the source surface, Open
@@ -12,10 +12,16 @@
 //   whole field falls under PENUMBRA_GAUSS.
 // - Limb darkening by Eddington's grey atmosphere: a ray that meets the surface at cosine mu shows the heat at depth
 //   mu, T^4 = 3/4 Teff^4 (mu + 2/3); each colour of it is a black body's (calm, sun_glsl.ts).
+// - The white corona is there in white light always, a millionth of the face's light, and shows once a body of the list covers
+//   the face (coronaShown).
 //
 // Simplifications (the operator's standing word, 09.12.2026, taken 26.12.2026):
-// - The view's rays run parallel, as a telescope's far from a star do: no part of the limb is hidden by nearness. Stops
-//   holding for a camera within some tens of the star's radii; nature's law is a ray's own eye, the same cost.
+// - The corona's light against its face's is a picture's, not a measure's (the same word, 28.12.2026): with the face bare it is
+//   not drawn, and as the last half per cent of the face goes behind a body it comes up to the light an eclipse's picture shows
+//   it in, where an eye by the Earth begins to see it, some fifteen seconds before totality. It leaves out the corona's true
+//   millionth of the face. Stops holding while the face is bare and a picture is asked that holds both: a coronagraph's, which
+//   covers the face by a disc, as a body of the list does. Nature's law costs nothing in time: the corona would be black beside
+//   its face on any screen, or the face burnt white beside its corona.
 // - The star turns as one body. The Sun's equator turns in 25 days and its poles in some 34 (Snodgrass and Ulrich
 //   1990), so a region keeps its place only over a turn or two; nature's law would lay the field and its maps anew
 //   every frame, some 20 ms of the card.
@@ -23,6 +29,7 @@
 //   for a flare or an eruption; nature's law steps a plasma's equations over the whole corona, which no frame can run.
 
 import { createRandom, nextRandom, streamSeed, type Random } from './random'
+import { hasFace } from './star_system'
 import type { SimulationSettings } from './simulation_presets'
 
 const DEGREE = Math.PI / 180
@@ -210,42 +217,43 @@ export function sunPotential ({ charges, count, dipole, source }: SunField, x: n
 
 /** The settings the passes take as they are, by the store's keys */
 export const SUN_LOOK = [
-  'sun', 'sunSeen', 'sunSeed', 'sunKelvin', 'sunLimb', 'sunGranules', 'sunCells', 'sunPenumbra', 'sunFaculae', 'sunTint', 'sunUneven', 'sunAir',
-  'sunSoft', 'sunBands', 'sunLoops', 'sunStrands', 'sunNetwork', 'sunHoles', 'sunFilaments', 'sunCorona', 'sunCoronaHeight', 'sunRange', 'sunRays', 'sunSky'
+  'sunSeen', 'sunSeed', 'sunLimb', 'sunGranules', 'sunCells', 'sunPenumbra', 'sunFaculae', 'sunTint', 'sunUneven', 'sunAir',
+  'sunSoft', 'sunBands', 'sunLoops', 'sunStrands', 'sunNetwork', 'sunHoles', 'sunFilaments', 'sunCorona', 'sunCoronaHeight', 'sunRange', 'sunRays'
 ] as const
 export type SunLook = Record<typeof SUN_LOOK[number], number>
 
-// What a frame hands the passes. The renderer lays `x`, `y` and `radius`, the disc's middle and radius on the target in
-// device pixels, y down, from reach
+/** How far out, in the star's radii, anything round it is drawn: the white corona, whose lines end there (sunLineFragment) */
+export const SUN_REACH_MOST = 6.5
+/** The heat of a near star whose row gives none (Temperature 0), kelvin: the Sun's */
+export const SUN_KELVIN = 5772
+
+// What a frame hands the passes of every star with the face
 export interface SunFrame {
+  /** Whether the list has a body with the face */
+  on: boolean
   look: SunLook
   field: SunField
   /** The settings the field was laid from: what is traced through it is laid anew with it */
   from: Float64Array
   random: Random
-  /** The ways of the picture's right, up and toward the camera in the star's own axes */
-  turn: Float64Array
   /** The time in a granule's lives */
   lives: number
   pacedDays: number
   /** Longitude, Days and Seed as the star was last aimed, which pacedDays counts from */
   aimed: Float64Array
   pacedLives: number
-  /** The disc's radius, CSS pixels at the depth of the scene's middle before the zoom */
-  reach: number
-  /** How much larger the star is seen than at that depth */
-  scale: number
-  x: number
-  y: number
-  radius: number
+  /** The place of the star the resting camera faces and its north turned from up, radians: the longitude has the days in it */
+  longitude: number
+  latitude: number
+  roll: number
 }
 
 export function createSunFrame (): SunFrame {
   const look = {} as SunLook
   for (const key of SUN_LOOK) look[key] = 0
   return {
-    look, field: createSunField(), from: new Float64Array(4).fill(NaN), random: createRandom(0), turn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), lives: 0, pacedDays: 0, aimed: new Float64Array(3).fill(NaN),
-    pacedLives: 0, reach: 0, scale: 1, x: 0, y: 0, radius: 1
+    on: false, look, field: createSunField(), from: new Float64Array(4).fill(NaN), random: createRandom(0), lives: 0, pacedDays: 0, aimed: new Float64Array(3).fill(NaN),
+    pacedLives: 0, longitude: 0, latitude: 0, roll: 0
   }
 }
 
@@ -274,14 +282,45 @@ export function laySunTurn (out: Float64Array, scene: ArrayLike<number>, longitu
   }
 }
 
+const seenTurn = new Float64Array(9)
 /**
- * A stage of advance (scene.ts). `scale`: how much larger the star is seen than at the camera's resting depth; `dt`:
- * the frame's seconds
+ * Into `out`: where a near star's own three directions point in the camera's frame (right, down, ahead), three numbers each, as
+ * SystemImage.turned has them; `pose`: the camera's axes in the scene, a row each; `aside`: radians it is turned on from the way the
+ * look is aimed, so two such stars of one list are no twins
  */
-export function laySun (frame: SunFrame, state: SimulationSettings, scene: ArrayLike<number>, scale: number, shortSide: number, dt: number) {
-  frame.look.sun = scale > 0 ? state.sun : 0
+export function laySunAxes (out: Float32Array, frame: SunFrame, pose: ArrayLike<number>, aside: number) {
+  laySunTurn(seenTurn, pose, frame.longitude + aside, frame.latitude, frame.roll)
+  for (let k = 0; k < 3; k++) {
+    out[3 * k] = seenTurn[k]
+    out[3 * k + 1] = -seenTurn[3 + k]
+    out[3 * k + 2] = -seenTurn[6 + k]
+  }
+}
+
+/** The share of a disc of the radius `star` that another of the radius `other` covers, their middles `apart` (discsOver of system_shaders.ts) */
+export function discsOver (star: number, other: number, apart: number) {
+  if (apart >= star + other) return 0
+  if (apart <= Math.abs(star - other)) return other >= star ? 1 : (other * other) / (star * star)
+  const a = Math.acos(Math.min(Math.max((apart * apart + star * star - other * other) / (2 * apart * star), -1), 1))
+  const b = Math.acos(Math.min(Math.max((apart * apart + other * other - star * star) / (2 * apart * other), -1), 1))
+  const kite = 0.5 * Math.sqrt(Math.max((star + other - apart) * (apart + star - other) * (apart + other - star) * (apart + star + other), 0))
+  return Math.min(Math.max((star * star * a + other * other * b - kite) / (Math.PI * star * star), 0), 1)
+}
+
+// The share of the face left bare at which an eye by the Earth begins to see the corona: a crescent 7.5 of the disc's 1920
+// seconds of arc wide, which the Moon takes fifteen seconds over
+const BARE = 0.005
+/** How much of the white corona shows, 0 to 1, by the share of the face no body covers (the simplification above) */
+export const coronaShown = (bare: number) => {
+  const left = Math.max(1 - bare / BARE, 0)
+  return left * left * (3 - 2 * left)
+}
+
+/** A stage of advance (scene.ts), before the list's bodies are laid; `dt`: the frame's seconds */
+export function laySun (frame: SunFrame, state: SimulationSettings, dt: number) {
+  frame.on = hasFace(state.starSystem, 'sun')
   const { aimed } = frame
-  if (frame.look.sun <= 0) {
+  if (!frame.on) {
     aimed[0] = NaN
     return
   }
@@ -303,9 +342,9 @@ export function laySun (frame: SunFrame, state: SimulationSettings, scene: Array
     from[3] = state.sunSource
     laySunField(frame.field, frame.random, state.sunSeed, state.sunActivity, state.sunSpots, state.sunSource)
   }
-  frame.scale = scale
-  frame.reach = state.sunSize / 200 * shortSide * scale
   frame.lives = state.sunAge + frame.pacedLives
   const turned = (state.sunClock + frame.pacedDays) / SUN_TURN_DAYS * 360
-  laySunTurn(frame.turn, scene, ((state.sunLongitude - turned) % 360) * DEGREE, state.sunTilt * DEGREE, state.sunRoll * DEGREE)
+  frame.longitude = ((state.sunLongitude - turned) % 360) * DEGREE
+  frame.latitude = state.sunTilt * DEGREE
+  frame.roll = state.sunRoll * DEGREE
 }

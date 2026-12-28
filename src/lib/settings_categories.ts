@@ -55,27 +55,28 @@ export interface CategoryFace {
 }
 
 // The first body of a face, by what the category's name says it is: a neutron star with its rim at 1.4 of its hole's shadow, a planet
-// twice as wide as it
+// twice as wide as it, a star like the Sun, light for its size, so that its own mass bends nothing
 const FACED: Partial<Record<Exclude<SystemFace, 'donor'>, Partial<SystemBody>>> = {
   neutron: { name: 'Neutron Star', radius: 1.14, mass: 0.5 },
-  planet: { name: 'Earth', radius: 2, mass: 0.001 }
+  planet: { name: 'Earth', radius: 2, mass: 0.001 },
+  sun: { name: 'Sun', radius: 3, mass: 0.01, heat: 5772 }
 }
 
 /**
  * The list with a body of the face `face` put in: in the black hole's place where one is and nothing of the list stands
  * there, at the center where there is none and the list is empty, else round the center past the others; the same where it is full.
- * A neighbour star goes round the center, large enough to feed what stands there
+ * A near star goes round the center wherever a hole is. A neighbour star goes round the center, large enough to feed what stands there
  */
 export function withFace (state: ParticleState, face: SystemFace) {
   const bodies = readStarSystem(state.starSystem)
   if (face === 'donor') return withNeighbour(state, bodies)
   const own = FACED[face]
   if (!own || bodies.length >= SYSTEM_MOST) return state.starSystem
-  const stands = state.blackHoleSize > 0 && !bodyInStead(state.starSystem, 'main')
+  const stands = face !== 'sun' && state.blackHoleSize > 0 && !bodyInStead(state.starSystem, 'main')
   const name = freeName(bodies, own.name!)
   const orbit = orbitPast(state, bodies, 7)
   const alone = bodies.length === 0 && !(state.blackHoleSize > 0)
-  return starSystemText([...readStarSystem(state.starSystem), { ...own, name, face, ...(stands ? { stead: 'main' } : alone ? { mass: 1 } : { radius: 0.6, closest: +orbit.toFixed(1), tilt: 60 }) }])
+  return starSystemText([...readStarSystem(state.starSystem), { ...own, name, face, ...(stands ? { stead: 'main' } : alone ? { mass: face === 'neutron' ? 1 : own.mass } : { radius: face === 'neutron' ? 0.6 : 1, closest: +orbit.toFixed(1), tilt: 60 }) }])
 }
 
 function freeName (bodies: readonly SystemBody[], name: string) {
@@ -157,7 +158,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
     { id: 'neutron-star', title: 'Neutron Star', icon: Atom, help: 'The look of the system\'s neutron stars', on: state => hasFace(state.starSystem, 'neutron'), turn: { face: 'neutron' } },
     { id: 'planet', title: 'Planet', icon: Earth, help: 'The look of the system\'s mapped planets', on: state => hasFace(state.starSystem, 'planet'), turn: { face: 'planet' } },
     { id: 'earth', title: 'Earth', icon: Satellite, help: 'The real Earth: it pulls, hides, shades', on: state => state.earth > 0, turn: { key: 'earth', on: 1 } },
-    { id: 'sun', title: 'Sun', icon: SunDim, help: 'A star seen near: the Sun, or a red giant', on: state => state.sun > 0, turn: { key: 'sun', on: 1 } },
+    { id: 'sun', title: 'Sun', icon: SunDim, help: 'The look of a star seen near: the Sun, a giant', on: state => hasFace(state.starSystem, 'sun'), turn: { face: 'sun' } },
     { id: 'companion', title: 'Second Black Hole', icon: Blend, help: 'A second hole in orbit, and the merger', on: state => state.companionSize > 0, turn: { key: 'companionSize', on: 0.8 } },
     { id: 'photon-ring', title: 'Photon Ring', icon: Torus, help: 'The thin ring of light round the shadow', on: state => state.ringEnabled, turn: 'ringEnabled' },
     { id: 'lensing', title: 'Gravitational Lensing', icon: Aperture, help: 'How the hole bends the light behind it', on: state => state.lensingEnabled, turn: 'lensingEnabled' },

@@ -29,24 +29,25 @@ const OFF_MIDDLE = 0.4
 const LOOKED_ASIDE = 30
 
 // What a star system's list turns on: a body in it; a neutron star, and one in the hole's place; a neighbour star, and one that feeds
-// what stands at the centre, whose gas the composite's layers hold (another's lies among the bodies); a planet with a map
+// what stands at the centre, whose gas the composite's layers hold (another's lies among the bodies); a planet with a map; a star seen near
 const LIST = 1
 const NEUTRON = 2
 const NEUTRON_STEAD = 4
 const DONOR = 8
 const DONOR_CENTRE = 16
 const PLANET = 32
+const SUN = 64
 const feedsCentre = (written: string) => {
   const bodies = readStarSystem(written)
   return bodies.some(({ face, stead, round }) => face === 'donor' && stead === 'orbit' && (round === '' || bodies.some(body => body.name === round && body.stead !== 'orbit')))
 }
 const listOpens = (written: string) => written === '' ? 0
   : LIST + (hasFace(written, 'neutron') ? NEUTRON : 0) + (bodyInStead(written, 'main')?.face === 'neutron' ? NEUTRON_STEAD : 0) +
-    (hasFace(written, 'donor') ? DONOR : 0) + (feedsCentre(written) ? DONOR_CENTRE : 0) + (hasFace(written, 'planet') ? PLANET : 0)
+    (hasFace(written, 'donor') ? DONOR : 0) + (feedsCentre(written) ? DONOR_CENTRE : 0) + (hasFace(written, 'planet') ? PLANET : 0) + (hasFace(written, 'sun') ? SUN : 0)
 // A list that turns on as much, for the rules shared with the scene
-const LISTS = Array.from({ length: LIST + NEUTRON + NEUTRON_STEAD + DONOR + DONOR_CENTRE + PLANET + 1 }, (_, opens) => opens === 0 ? '' : starSystemText([
+const LISTS = Array.from({ length: LIST + NEUTRON + NEUTRON_STEAD + DONOR + DONOR_CENTRE + PLANET + SUN + 1 }, (_, opens) => opens === 0 ? '' : starSystemText([
   { name: 'A', face: opens & NEUTRON_STEAD ? 'neutron' : 'plain', stead: opens & NEUTRON_STEAD ? 'main' : 'orbit' }, { name: 'B', face: opens & NEUTRON ? 'neutron' : 'plain' },
-  { name: 'C', face: opens & PLANET ? 'planet' : 'plain' }
+  { name: 'C', face: opens & PLANET ? 'planet' : 'plain' }, { name: 'D', face: opens & SUN ? 'sun' : 'plain' }
 ]))
 
 // Expansion's answer where space shrinks: on, as where it grows, and the hole may go out of sight
@@ -59,7 +60,7 @@ const SHRINKS = 2
 export const OPENERS: Readonly<Record<string, (value: unknown) => boolean | number>> = {
   ...Object.fromEntries([
     'blackHoleSize', 'blackHoleFormed', 'lensingEnabled', 'lensingFormed', 'cameraFall', 'neutronTwist', 'neutronLoopLight', 'neutronBeam', 'companionSize',
-    'blackHoleSpin', 'blast', 'star', 'supernova', 'dustVolume', 'dustDims', 'dustStarlight', 'dustCore', 'sun', 'earth', 'galaxy', 'cluster', 'nebula',
+    'blackHoleSpin', 'blast', 'star', 'supernova', 'dustVolume', 'dustDims', 'dustStarlight', 'dustCore', 'earth', 'galaxy', 'cluster', 'nebula',
     'flowTrace', 'gridRide', 'gridFrontPhotons', 'gridPhotonCount', 'gridBeams', 'gridFrontField', 'gridFrontFieldLine', 'lightPath', 'lightPathStraight',
     'spinAxisLine', 'dragRings', 'fieldLines', 'orbitCount', 'shape', 'shapeShare', 'cameraMoveIn', 'fieldEnabled', 'gridHorizon'
   ].map(key => [key, on])),
@@ -130,6 +131,7 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
   add('cluster', is('cluster'))
   add('system', is('starSystem'))
   add('neutron', (answers.starSystem & NEUTRON) > 0)
+  add('sun', (answers.starSystem & SUN) > 0)
   add('pulsar', (answers.starSystem & NEUTRON) > 0 && is('neutronBeam'))
   add('planet', (answers.starSystem & PLANET) > 0)
   add('photons', is('gridFrontPhotons') && is('gridPhotonCount'))
@@ -170,11 +172,10 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
     add('supernovaThreads', blast[1] === '1')
     add('supernovaDust', dust || dustLit)
     add('donor', (answers.starSystem & DONOR) > 0)
-    add('sun', is('sun'))
     add('earth', is('earth'))
   }
-  // The traced disc is drawn while the camera sees the hole, and a blast and a
-  // near star, laid into the layers, while it sees the centre the hole rests at. The settings alone do not tell where a
+  // The traced disc is drawn while the camera sees the hole, and a blast,
+  // laid into the layers, while it sees the centre the hole rests at. The settings alone do not tell where a
   // second hole's orbit, or the pull of a star system's bodies, has carried the hole from the centre by a frame: either
   // may then stand behind the camera without the other. A camera that looks or moves past them has both behind it, and
   // in a space that shrinks past its horizon it sees no hole, the centre all the same (skyOnly of particle_simulation.ts)
@@ -185,7 +186,7 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
   if (apart || answers.expansion === SHRINKS) seen.push({ holeSeen: false, centreSeen: true })
   if (apart) seen.push({ holeSeen: true, centreSeen: false })
   for (const { holeSeen, centreSeen } of seen) {
-    const layers = (centreSeen && (blown || is('sun'))) || (hole && (answers.starSystem & DONOR_CENTRE) > 0) || dust || is('earth')
+    const layers = (centreSeen && blown) || (hole && (answers.starSystem & DONOR_CENTRE) > 0) || dust || is('earth')
     // A galaxy or a cluster round a hole is parted by it where it reaches before it, which its place and size tell, not these
     const parts = (is('galaxy') || is('cluster')) && hole
     for (const layered of (dustLit || parts) && !layers ? EITHER : [layers]) {

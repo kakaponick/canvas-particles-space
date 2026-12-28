@@ -2,12 +2,13 @@
 // of the Sun or to the field's own potential. The passes' text is cut out of their shaders by a function's name (cut.mjs)
 // and worked out in Node (glsl_run.mjs). What the noise draws stands outside these laws: a still judges it.
 import { cutFunction } from '../mirrors/cut.mjs'
-import { readGlsl } from '../mirrors/glsl_run.mjs'
+import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
+import { AT_REST, frameOf } from './stand_in.mjs'
 
 const LUMA = [0.2126, 0.7152, 0.0722]
 
 export default function sun ({ law }, m) {
-  const { createSunField, laySunField, sunField, sunPotential, laySunTurn, createSunFrame, laySun, SUN_TURN_DAYS, UMBRA_GAUSS, PENUMBRA_GAUSS, REGION_CHARGES } = m.sun
+  const { createSunField, laySunField, sunField, sunPotential, laySunTurn, laySunAxes, createSunFrame, laySun, SUN_TURN_DAYS, UMBRA_GAUSS, PENUMBRA_GAUSS, REGION_CHARGES } = m.sun
   const stars = [[34, 0.6, 2.5], [12, 1, 2.5], [5, 0.1, 3]].map(([seed, activity, source]) => {
     const field = createSunField()
     laySunField(field, { state: 0 }, seed, activity, 1, source)
@@ -26,7 +27,7 @@ export default function sun ({ law }, m) {
   // lines, so it is held within a twentieth, down to a cosine of 0.2
   law('A star\'s limb darkens as the Sun\'s does, and turns redder toward it', t => {
     const run = readGlsl(cutFunction(m.sun_glsl.sunFaceFragment, 'calm').text)
-    const calm = (mu, limb) => run({ mu }, 'vec3 c = calm(mu);', ['c.r', 'c.g', 'c.b'], { u_sunStar: [5772, limb, 1, 0] })
+    const calm = (mu, limb) => run({ mu }, 'vec3 c = calm(mu, 0.0);', ['c.r', 'c.g', 'c.b'], { u_sunStar: [limb, 0, 1, 0], u_bodyGround: [0, 0, 0, 5772], u_bodyLook: [0, 0, 4, 0] })
     const luma = c => c[0] * LUMA[0] + c[1] * LUMA[1] + c[2] * LUMA[2]
     t.near('the light at its middle', luma(calm(1, 1)), 1, 1e-6)
     for (const mu of [0.8, 0.5, 0.2]) t.near(`the light where the surface slants by a cosine of ${mu}`, luma(calm(mu, 1)), 1 - 0.93 * (1 - mu) + 0.23 * (1 - mu * mu), 0.05)
@@ -155,14 +156,104 @@ export default function sun ({ law }, m) {
     const specs = m.simulation_specs.SIMULATION_SETTING_SPECS
     const settings = Object.fromEntries(Object.keys(specs).filter(key => key.startsWith('sun')).map(key => [key, specs[key].default]))
     const frame = createSunFrame()
+    const turned = new Float32Array(9)
+    const [near, none] = [m.star_system.starSystemText([{ name: 'Sun', face: 'sun' }]), '']
     const shown = (change, seconds) => {
       Object.assign(settings, change)
-      for (let i = 0; i <= seconds; i++) laySun(frame, settings, [1, 0, 0, 0, 1, 0, 0, 0, 1], 1, 1080, i > 0 ? 1 : 0)
-      return Math.atan2(frame.turn[6], frame.turn[8]) * 180 / Math.PI
+      for (let i = 0; i <= seconds; i++) laySun(frame, settings, i > 0 ? 1 : 0)
+      // The star's x and z over the way toward the camera, which is against the third of the camera's frame
+      laySunAxes(turned, frame, [1, 0, 0, 0, 1, 0, 0, 0, 1], 0)
+      return Math.atan2(-turned[2], -turned[8]) * 180 / Math.PI
     }
-    t.near('degrees turned in 30 s at two days a second', shown({ sun: 1, sunPace: 2 }, 30) + 60 / SUN_TURN_DAYS * 360 - 720, 0, 1e-6)
-    t.near('the longitude that faces the camera once it is aimed at 7.75 and held', shown({ sunLongitude: 7.75, sunPace: 0 }, 5), 7.75, 1e-9)
-    shown({ sun: 0, sunPace: 2 }, 100)
-    t.near('the same after 100 s out of sight', shown({ sun: 1, sunPace: 0 }, 1), 7.75, 1e-9)
+    t.near('degrees turned in 30 s at two days a second', shown({ starSystem: near, sunPace: 2 }, 30) + 60 / SUN_TURN_DAYS * 360 - 720, 0, 1e-4)
+    t.near('the longitude that faces the camera once it is aimed at 7.75 and held', shown({ sunLongitude: 7.75, sunPace: 0 }, 5), 7.75, 1e-5)
+    shown({ starSystem: none, sunPace: 2 }, 100)
+    t.near('the same after 100 s out of sight', shown({ starSystem: near, sunPace: 0 }, 1), 7.75, 1e-5)
   })
+
+  // The Moon's own passage over the face, by the list: the share left bare against the disc counted place by place
+  law('A body of the list that covers a near star\'s face lays its white corona bare: none while a half per cent of the face shows, all of it once none does', t => {
+    const { coronaShown } = m.sun
+    const row = [{ name: 'Sun', face: 'sun', mass: 0.0001, radius: 2 }]
+    // A camera at rest with no hole: the Moon half way to the star, before its middle at 90 degrees of its orbit
+    const seen = (radius, phase) => {
+      const { system } = frameOf(m, {
+        ...AT_REST, fieldEnabled: false, blackHoleSize: 0, gridLatticeUnit: 0.01, systemSpeed: 0,
+        starSystem: m.star_system.starSystemText([...row, { name: 'Moon', mass: 0, radius, closest: 40, tilt: 90, phase }])
+      })
+      return system.images[0]
+    }
+    for (const [radius, phase] of [[0.3, 90], [0.9, 91], [0.9, 92.2], [1.4, 91.5], [0.5, 100]]) {
+      const image = seen(radius, phase)
+      const [star, moon] = [image.place[0], image.place[1]]
+      const far = Math.hypot(...star.subarray(0, 3))
+      const [ahead, side] = [[...star.subarray(0, 3)].map(v => v / far), []]
+      side[0] = [ahead[2], 0, -ahead[0]].map(v => v / Math.hypot(ahead[0], ahead[2]))
+      side[1] = [ahead[1] * side[0][2] - ahead[2] * side[0][1], ahead[2] * side[0][0] - ahead[0] * side[0][2], ahead[0] * side[0][1] - ahead[1] * side[0][0]]
+      let [bare, all] = [0, 0]
+      const wide = star[3] / Math.sqrt(far * far - star[3] * star[3])
+      for (let i = -150; i < 150; i++) {
+        for (let j = -150; j < 150; j++) {
+          const [x, y] = [(i + 0.5) / 150, (j + 0.5) / 150]
+          if (x * x + y * y > 1) continue
+          const way = ahead.map((v, k) => v + wide * (x * side[0][k] + y * side[1][k]))
+          const long = Math.hypot(...way)
+          const along = (way[0] * moon[0] + way[1] * moon[1] + way[2] * moon[2]) / long
+          all++
+          if (moon[0] ** 2 + moon[1] ** 2 + moon[2] ** 2 - along * along > moon[3] ** 2) bare++
+        }
+      }
+      t.within(`a body of ${radius} at ${phase} degrees: the share of the face left bare`, image.bare[0], bare / all, 2e-3)
+    }
+    t.is('with the whole face bare', coronaShown(1), 0)
+    t.is('with a half per cent of it', coronaShown(0.005), 0)
+    t.within('with a quarter of a per cent, half its light', coronaShown(0.0025), 0.5, 1e-9)
+    t.is('with none', coronaShown(seen(1.2, 90).bare[0]), 1)
+  })
+
+  // A ray no hole bends is the picture's own: the strands' layer is read at its pixel, from afar and from low over the star, whether the
+  // far picture asks the pixel itself or, with a hole in the frame, works it out from where the ray passes the star
+  law('A ray past a near star reads its loops where the camera sees them', t => {
+    const text = m.sun_corona.sunFarFragment
+    const run = readGlsl(['turnedWith', 'strandsAt'].map(name => cutFunction(text, name).text).join('\n'), CARD)
+    const vec = v => `vec3(${v.map(c => c.toFixed(8)).join(', ')})`
+    let [widest, read] = [0, 0]
+    for (const [place, radius] of [[[0.4, -0.3, 40], 1], [[3, 2, 10], 2], [[0.3, 1.1, 0.4], 1]]) {
+      for (const pixel of [[900, 500], [1100, 640], [300, 200], [1500, 900]]) {
+        const ray = [(pixel[0] - 960) / 960, (pixel[1] - 540) / 960, 1]
+        const long = Math.hypot(...ray)
+        const to = ray.map(v => v / long)
+        const along = to[0] * place[0] + to[1] * place[1] + to[2] * place[2]
+        const aside = place.map((v, k) => (to[k] * along - v) / radius)
+        // One that passes the star many radii off, or goes away from it, meets none of its gas
+        if (Math.hypot(...aside) > 6 || along < 0) continue
+        read++
+        const [x, y] = run({}, `vec2 at = strandsAt(${vec(aside)}, ${vec(to.map(v => -v))});`, ['at.x', 'at.y'], {
+          u_bodyMain: [0, 0, 50, 100], u_bodySecond: [0, 0, 0, 0], u_bodyAt: [...place, 3 * radius], u_sunStar: [1, 0, 3, 0], u_bodyEye: [960, 540, 960, 1]
+        })
+        widest = Math.max(widest, Math.hypot(x - pixel[0], y - pixel[1]))
+      }
+    }
+    t.above('the rays read', read, 6)
+    t.below('the widest miss, pixels', widest, 0.05)
+  })
+
+
+  // Two rays of the camera a pixel apart round the line to the body's middle, followed to where each meets the ball
+  law('A pixel is as wide on a body\'s ground as its rays lie apart there, from afar and from low over it', t => {
+    const run = readGlsl(`const float LEAST = 0.75;\n${cutFunction(m.system_shaders.systemBodyFragmentShaderSource, 'bodyPixel').text}`)
+    const pixel = 1e-4
+    for (const [away, angle] of [[60, 0.01], [3, 0.2], [1.05, 0.3], [1.05, 1.0], [1.002, 0.5]]) {
+      const met = turn => {
+        const ray = [Math.sin(angle) * Math.cos(turn), Math.sin(angle) * Math.sin(turn), Math.cos(angle)]
+        const far = away * Math.cos(angle) - Math.sqrt(1 - (away * Math.sin(angle)) ** 2)
+        return ray.map(v => v * far)
+      }
+      const [one, two] = [met(0), met(pixel / Math.sin(angle))]
+      const wide = Math.hypot(...one.map((v, k) => v - two[k]))
+      const [said] = run({}, '', [`bodyPixel(${((away * pixel) ** 2).toExponential(9)}, ${(away * Math.sin(angle)).toFixed(9)}, 2.0)`], { u_bodyAt: [0, 0, away * 3, 6], u_bodyWell: [0, 1, 1, 0] })
+      t.within(`${away} radii off, ${angle} radians aside: the pixel's width there`, said, wide, 1e-4)
+    }
+  })
+
 }

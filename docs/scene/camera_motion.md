@@ -26,7 +26,7 @@ Gated: at 0 the pictures are the same bytes. What it costs: `docs/composite_cost
 
 ## Colour is given where a thing is coloured, light by the composite
 
-The composite brightens a whole layer by D^Beaming. What has a heat, or turns by its shift, adds log2 D where its colour is made: a stroke's end (`motionTint`), a star's trace and a flow (`motionTone`), a star system's body, whole (`motionBluer`, its light with it, so its layer is not brightened again), a neutron star's beams, by the ray (`beamsFragmentShaderSource`), the traced disc and the Horizon Grid in the composite. A palette's sky keeps its colour, as under the camera's climb ([light.md](light.md)).
+The composite brightens a whole layer by D^Beaming. What has a heat, or turns by its shift, adds log2 D where its colour is made: a stroke's end (`motionTint`), a star's trace and a flow (`motionTone`), a star system's body, whole, a near star's gas with it (`motionBluer`, its light with it, so its layer is not brightened again), a neutron star's beams, by the ray (`beamsFragmentShaderSource`), the traced disc and the Horizon Grid in the composite. A palette's sky keeps its colour, as under the camera's climb ([light.md](light.md)).
 
 ## The speed is what carries the camera, over the light where it stands
 

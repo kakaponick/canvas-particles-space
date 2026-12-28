@@ -12,6 +12,7 @@ import {
 import { TAKEN_BODY } from '../lib/system_motion'
 import { faceName, fieldName, fieldText, standsWords } from '../lib/system_words'
 import { fullNameOf, steadOf } from '../lib/stead_words'
+import { SUN_KELVIN } from '../lib/sun'
 import { useFilmStore } from '../store/film_store'
 import { useParticleStore, type ParticleState } from '../store/particle_store'
 import { sayOverScene } from '../store/scene_pointer_store'
@@ -253,6 +254,7 @@ function idleOf (state: ParticleState, index: number, key: SystemKey) {
       if (key === 'stead') return `there is no ${hole}, so it goes on its orbit. Raise ${body.stead === 'main' ? 'Black Hole Size' : 'the second hole\'s Size'} for it to stand there`
     } else if (key === 'mass' || ORBIT.has(key)) return `it stands in place of the ${hole}, whose mass and place it has. Choose its orbit in Stands to use this`
   }
+  if (key === 'color' && body.face === 'sun') return 'a near star takes its color from Temperature'
   if (key === 'color' && body.heat > 0) return 'a star takes its color from Temperature. Color is used at 0 K only'
   if (ORBIT.has(key) && index === 0 && !holdsHole(state)) {
     return 'there is no black hole, so the others go round this body. Raise Black Hole Size for it to have an orbit'
@@ -684,7 +686,7 @@ function SystemEditor ({ shown }: { shown: boolean }) {
                   kind={kindOf(bodies, index, held)}
                   depth={depth}
                   level={held && !central ? Math.max(depth, 1) : depth + 1}
-                  color={body.face === 'neutron' ? heatColor(neutronHeat) : body.heat > 0 ? heatColor(body.heat) : body.color}
+                  color={body.face === 'neutron' ? heatColor(neutronHeat) : body.heat > 0 ? heatColor(body.heat) : body.face === 'sun' ? heatColor(SUN_KELVIN) : body.color}
                   round={nameOf(index)}
                   stands={inStead(bodies, index, held) ? standsWords(body) : ''}
                   closest={fieldText('closest', body.closest)}
