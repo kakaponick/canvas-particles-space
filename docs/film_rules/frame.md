@@ -97,6 +97,18 @@ shapes, the captions. Shapes and captions share one 2D canvas, never the scene's
   own laid over at the fade's alpha, so its pieces never show through one another. A stroke's keys mean
   nothing to it and are refused.
 
+## An inset: a second camera
+
+- **An inset is a camera and a window** (`film_inset.ts`): its `settings` and `tracks` are the camera's alone (`INSET_KEYS`, read off
+  the specs, so a new camera setting joins it unasked), and what it leaves out is the film's at that second. A setting
+  of the matter or the look in it is refused by name: both views show one matter in one look.
+- **It is laid at every step** (`layInset`, called by `film_play.ts`), warm-up included, so its camera's motion is a film's as the
+  first's is, and drawn from as long before `from` as its trails take to fill.
+- **Its programs are the film's** (`filmPrograms` joins both cameras'), and a change of it needs a new player (`retrack`).
+- **Over it lie the film's fade, shapes and captions, not under**: the scene hands over one finished picture. The title and
+  the letterbox are the first view's.
+- **The page's own scene leaves it out** (`film.live`), and the timeline has no lane for it.
+
 ## The phone's tilt
 
 - **The viewer's tilt of a phone** (`device_tilt.ts`) reaches a frame as `SceneInput.tilt` and the shapes'

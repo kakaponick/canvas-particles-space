@@ -8,7 +8,7 @@
 
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
 import { getUniform, put2, put4, rowUniforms, setUniform2f, setUniform1f } from './gl_uniforms'
-import { LAID, LEFT, NEVER, type BodyCamera, type BodyLayers, type BodyPass } from './body_layer'
+import { LAID, LEFT, NEVER, createViewSets, type BodyCamera, type BodyLayers, type BodyPass } from './body_layer'
 import { GALAXY_ACROSS, type GalaxyFrame } from './galaxy'
 import { DUST_FORWARD, gasWidth } from './nebula'
 import {
@@ -98,22 +98,26 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   // The light of the march and the stars, as large as the picture: of all of it and, from the first frame that parts it, of what
   // lies before the centre
-  let light: WebGLTexture | null = null
-  const lightBuffers = [gl.createFramebuffer(), gl.createFramebuffer()]
-  let sizedLayers = 0
-  let sizedWidth = 0
-  let sizedHeight = 0
+  const views = createViewSets(
+    () => ({ light: null as WebGLTexture | null, buffers: [gl.createFramebuffer(), gl.createFramebuffer()], layers: 0, width: 0, height: 0 }),
+    ({ light }) => {
+      gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.galaxyLight)
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, light)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+    })
+  let kept = views.sets[0]
 
-  function size (width: number, height: number, layers: number) {
-    if (width === sizedWidth && height === sizedHeight && layers <= sizedLayers) return
-    sizedWidth = width
-    sizedHeight = height
-    sizedLayers = layers
-    gl.deleteTexture(light)
-    light = array(ARRAY_UNITS.galaxyLight, width, height, layers, 1, false)
+  function size ({ width, height, second }: BodyCamera, layers: number) {
+    kept = views.take(second)
+    if (width === kept.width && height === kept.height && layers <= kept.layers) return
+    kept.width = width
+    kept.height = height
+    kept.layers = layers
+    gl.deleteTexture(kept.light)
+    kept.light = array(ARRAY_UNITS.galaxyLight, width, height, layers, 1, false)
     for (let layer = 0; layer < layers; layer++) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, lightBuffers[layer])
-      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, light, 0, layer)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, kept.buffers[layer])
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, kept.light, 0, layer)
     }
   }
 
@@ -261,7 +265,7 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
 
   // The rays' light and the stars', all of it or of one side of the centre (`side`, as galaxyPart's), into a layer of the light
   function gather (f: GalaxyFrame, { width, height, ratio, zoom, zoomX, zoomY, bends }: BodyCamera, layer: number, side: number) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, lightBuffers[layer])
+    gl.bindFramebuffer(gl.FRAMEBUFFER, kept.buffers[layer])
     gl.useProgram(built.march)
     send(marchUniforms, f, ratio, zoom, zoomX, zoomY, 0, side, 0, bends)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
@@ -273,7 +277,7 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
   function draw (f: GalaxyFrame, camera: BodyCamera, layers: BodyLayers, behind: boolean, before: boolean) {
     const { width, height, ratio, zoom, zoomX, zoomY, trail } = camera
     const parted = behind && before
-    size(width, height, parted ? 2 : 1)
+    size(camera, parted ? 2 : 1)
     gl.disable(gl.BLEND)
     layMap(f, layTiles(f))
     layShade(f)
@@ -296,8 +300,8 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
   }
 
   function dispose () {
-    for (const buffer of [...tileBuffers, mapBuffer, shadeBuffer, ...lightBuffers]) gl.deleteFramebuffer(buffer)
-    for (const texture of [tiles, map, shade, light]) gl.deleteTexture(texture)
+    for (const buffer of [...tileBuffers, mapBuffer, shadeBuffer, ...views.sets.flatMap(({ buffers }) => buffers)]) gl.deleteFramebuffer(buffer)
+    for (const texture of [tiles, map, shade, ...views.sets.map(({ light }) => light)]) gl.deleteTexture(texture)
     gl.deleteVertexArray(starArray)
     gl.deleteBuffer(corners)
     for (const name of GALAXY_PROGRAMS) gl.deleteProgram(built[name])

@@ -103,6 +103,14 @@ export function copyBuffer (gl: WebGL2RenderingContext, held: { buffer: WebGLBuf
   return { buffer, bytes: Math.max(bytes, 4) }
 }
 
+// What a second view keeps of the field between two steps, copied: its picture's records, its ring's light and the particles
+// from which on it has seen none
+export interface PictureCopy {
+  pictures: { buffer: WebGLBuffer | null, bytes: number } | null
+  ring: CopyTarget | null
+  seenTo: number
+}
+
 // What the card holds of the field between two steps, copied: every particle's record, the picture's and the rings' light;
 // and what the step carries from the step before, the share a shape held and its morph then, and the flight
 // the records last flew at with those made since
@@ -118,6 +126,8 @@ export interface FieldCopy {
   newbornFlight: number
   // The particles from here on no picture has seen yet
   seenTo: number
+  // The same of the second view, null while there is none (PictureCopy)
+  second: PictureCopy | null
   // Whether the field's last step stood a pair still
   pairStood: boolean
 }
@@ -175,6 +185,20 @@ export interface FieldInput {
   ringClear: boolean
 }
 
+// One camera's view of the field: its picture's two records' buffers, written in turn by the steps that are seen, the array
+// the ring's pass reads of each, the arrays its program reads, by which of the matter's buffers holds the step's end and
+// which of its own the picture before, and the rings' light from the field as this camera sees it. No picture has seen the
+// particles from `seenTo` on: newborn sent up with no past to run since the last step, or all of them in a view begun
+export interface FieldView {
+  buffers: [WebGLBuffer | null, WebGLBuffer | null]
+  current: number
+  deposits: [WebGLVertexArrayObject | null, WebGLVertexArrayObject | null]
+  arrays: (WebGLVertexArrayObject | null)[]
+  seenTo: number
+  ringTexture: WebGLTexture | null
+  ringFramebuffer: WebGLFramebuffer | null
+}
+
 export interface FieldFeedback {
   // Whether a field of these gates (step_gates.ts) can be stepped now; its program is started where it is not
   stands: (gates: number) => boolean
@@ -197,6 +221,15 @@ export interface FieldFeedback {
   leftOut: () => number
   drawWhole: () => void
   waiting: (steps: readonly number[], pasts: readonly number[]) => number
+  // Another view of the field, its picture's records and its ring's light its own; and has every call from here on that
+  // draws, binds or lights by a picture mean that view (docs/render.md, "A second view"). The step sees by the first
+  createView: () => FieldView
+  take: (view: FieldView) => void
+  first: FieldView
+  // Draws the picture the view taken has of the step just made, by `input`: that step's numbers, with this view's camera
+  see: (input: FieldInput) => void
+  // The view taken starts anew: its next picture solves every light time afresh
+  forgetPicture: () => void
   // Adds what the step's particles left to the ring's light and lets the rest fade. Leaves the frame buffer
   // and the viewport for the caller to set
   lightRing: (input: FieldInput) => void
@@ -213,9 +246,9 @@ export interface FieldFeedback {
   // (step_record.ts: their strides and offsets)
   bindMatter: () => void
   bindPicture: () => void
-  // Copies the records and the rings' light into `into` (made when null) and returns it; puts a copy back, the
-  // records into the buffer the next step reads; lets a copy's memory go
-  save: (into: FieldCopy | null) => FieldCopy
+  // Copies the records and the rings' light into `into` (made when null) and returns it, `second` the other view to copy
+  // beside the first; puts a copy back, the records into the buffer the next step reads; lets a copy's memory go
+  save: (into: FieldCopy | null, second?: FieldView | null) => FieldCopy
   load: (copy: FieldCopy) => void
   drop: (copy: FieldCopy) => void
   // The matter's records of the particles the last step moved, read back from the card: on demand, never by a frame
@@ -617,16 +650,14 @@ export function createFieldFeedback<Target> (
   const stepArrays: [WebGLVertexArrayObject | null, WebGLVertexArrayObject | null] = [null, null]
   const coverArray = gl.createVertexArray()
   let current = 0
-  // The picture of the page's camera: its two records' buffers, written in turn as well but only by a step that is seen,
-  // the array the ring's pass reads of each, and the arrays its program reads, by which of the matter's buffers holds the
-  // step's end and which of its own the picture before. A second view is another of these, its buffers its own, its program
-  // the same, its uniforms the other camera's (docs/render.md, "The step is two programs")
-  const view = {
-    buffers: [null, null] as [WebGLBuffer | null, WebGLBuffer | null],
-    current: 0,
-    deposits: [null, null] as [WebGLVertexArrayObject | null, WebGLVertexArrayObject | null],
-    arrays: [null, null, null, null] as (WebGLVertexArrayObject | null)[]
-  }
+  // The views there are, the page's camera's first, and the one taken (take): all draw by one program, each with its own
+  // camera's uniforms (docs/render.md, "The step is two programs")
+  const makeView = (seenTo: number): FieldView => ({
+    buffers: [null, null], current: 0, deposits: [null, null], arrays: [null, null, null, null], seenTo, ringTexture: null, ringFramebuffer: null
+  })
+  const first = makeView(Infinity)
+  const views = [first]
+  let view = first
   let capacity = 0
   // Particles the last step moved, each with its stroke: those through their past
   let held = 0
@@ -683,25 +714,57 @@ export function createFieldFeedback<Target> (
   let stagingBits = new Uint32Array(0)
 
   // The rings' light from the field: a row of half floats for each hole, which a card may blend into
-  const ringTexture = gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.ringLight)
-  gl.bindTexture(gl.TEXTURE_2D, ringTexture)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, RING_BINS, 2, 0, gl.RED, gl.HALF_FLOAT, null)
-  gl.activeTexture(gl.TEXTURE0)
-  const ringFramebuffer = gl.createFramebuffer()
-  gl.bindFramebuffer(gl.FRAMEBUFFER, ringFramebuffer)
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ringTexture, 0)
-  // A card draws into floats only with this extension
-  const ringKept = gl.getExtension('EXT_color_buffer_float') !== null && gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
-  if (ringKept) {
+  function makeRing (of: FieldView) {
+    of.ringTexture = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.ringLight)
+    gl.bindTexture(gl.TEXTURE_2D, of.ringTexture)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, RING_BINS, 2, 0, gl.RED, gl.HALF_FLOAT, null)
+    gl.activeTexture(gl.TEXTURE0)
+    of.ringFramebuffer = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, of.ringFramebuffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, of.ringTexture, 0)
+    // A card draws into floats only with this extension
+    const kept = gl.getExtension('EXT_color_buffer_float') !== null && gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
+    if (kept) {
+      gl.clearColor(0, 0, 0, 0)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    return kept
+  }
+  const ringKept = makeRing(first)
+
+  // A second view of the field, made by the first frame that shows one and left taken
+  function createView () {
+    const made = makeView(0)
+    views.push(made)
+    makeRing(made)
+    if (capacity > 0) {
+      made.buffers = grown(made.buffers, 0, capacity, PICTURE_STRIDE, 0)
+      pointView(made)
+    }
+    view = made
+    return made
+  }
+  function take (next: FieldView) {
+    if (next === view) return
+    view = next
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.ringLight)
+    gl.bindTexture(gl.TEXTURE_2D, view.ringTexture)
+    gl.activeTexture(gl.TEXTURE0)
+  }
+  function forgetPicture () {
+    view.seenTo = 0
+    if (!ringKept) return
+    gl.bindFramebuffer(gl.FRAMEBUFFER, view.ringFramebuffer)
     gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   }
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
 
   // The packed uniforms' numbers as they go up, each filled by the part of the step that names them
   const gasNumbers = new Float32Array(GAS_FLOATS)
@@ -716,11 +779,11 @@ export function createFieldFeedback<Target> (
   let flown = NaN
   let newbornFrom = Infinity
   let newbornFlight = NaN
-  // The particles from here on have been seen by no picture: the newborn sent up with no past to run since the last step
-  let seenTo = Infinity
   // Whether the field's last step stood a pair still: a past's (settleStepNumbers), or a frame's whose holes moved at
   // no speed. A body the pair then moves keeps its momentum as it sets off (pairWhirled, E53)
   let pairStood = true
+  // These four as the step just made found them, by which its pictures are drawn
+  const found = { flown: NaN, newbornFrom: Infinity, newbornFlight: NaN, pairStood: true }
 
   // The gas of matter in orbit (Collisions, Pressure): the census of it (gasCensusVertexShaderSource), floats
   // added up, which a card blends only with EXT_float_blend (every desktop WebGL2 has it, Devices), with a spare
@@ -765,7 +828,7 @@ export function createFieldFeedback<Target> (
     if (count <= capacity) return
     const room = Math.ceil(Math.max(count, capacity * 1.5))
     buffers = grown(buffers, current, room, FIELD_STRIDE, capacity)
-    view.buffers = grown(view.buffers, view.current, room, PICTURE_STRIDE, capacity)
+    for (const one of views) one.buffers = grown(one.buffers, one.current, room, PICTURE_STRIDE, capacity)
     for (let side = 0; side < 2; side++) {
       gl.deleteVertexArray(stepArrays[side])
       stepArrays[side] = gl.createVertexArray()
@@ -773,25 +836,32 @@ export function createFieldFeedback<Target> (
       readFrom(buffers[side], STEP_ATTRIBUTES.a_place, 4, FIELD_STRIDE, 0)
       readFrom(buffers[side], STEP_ATTRIBUTES.a_drift, 4, FIELD_STRIDE, FIELD_DRIFT_OFFSET)
       readFrom(buffers[side], STEP_ATTRIBUTES.a_look, 4, FIELD_STRIDE, FIELD_LOOK_OFFSET)
-      gl.deleteVertexArray(view.deposits[side])
-      view.deposits[side] = gl.createVertexArray()
-      gl.bindVertexArray(view.deposits[side])
-      readFrom(view.buffers[side], ATTRIBUTE_LOCATIONS.fieldDeposit, 3, PICTURE_STRIDE, PICTURE_DEPOSIT_OFFSET)
+    }
+    for (const one of views) pointView(one)
+    capacity = room
+  }
+
+  // A view's vertex arrays over the matter's two buffers and its own
+  function pointView (of: FieldView) {
+    for (let side = 0; side < 2; side++) {
+      gl.deleteVertexArray(of.deposits[side])
+      of.deposits[side] = gl.createVertexArray()
+      gl.bindVertexArray(of.deposits[side])
+      readFrom(of.buffers[side], ATTRIBUTE_LOCATIONS.fieldDeposit, 3, PICTURE_STRIDE, PICTURE_DEPOSIT_OFFSET)
       for (let before = 0; before < 2; before++) {
-        gl.deleteVertexArray(view.arrays[side * 2 + before])
-        view.arrays[side * 2 + before] = gl.createVertexArray()
-        gl.bindVertexArray(view.arrays[side * 2 + before])
+        gl.deleteVertexArray(of.arrays[side * 2 + before])
+        of.arrays[side * 2 + before] = gl.createVertexArray()
+        gl.bindVertexArray(of.arrays[side * 2 + before])
         readFrom(buffers[side], PICTURE_ATTRIBUTES.a_place, 4, FIELD_STRIDE, 0)
         readFrom(buffers[side], PICTURE_ATTRIBUTES.a_drift, 4, FIELD_STRIDE, FIELD_DRIFT_OFFSET)
         readFrom(buffers[side], PICTURE_ATTRIBUTES.a_look, 4, FIELD_STRIDE, FIELD_LOOK_OFFSET)
         readFrom(buffers[side], PICTURE_ATTRIBUTES.a_told, 4, FIELD_STRIDE, FIELD_TOLD_OFFSET)
         readFrom(buffers[1 - side], PICTURE_ATTRIBUTES.a_was, 4, FIELD_STRIDE, 0)
-        readFrom(view.buffers[before], PICTURE_ATTRIBUTES.a_lightLeft, 4, PICTURE_STRIDE, PICTURE_LIGHT_LEFT_OFFSET)
+        readFrom(of.buffers[before], PICTURE_ATTRIBUTES.a_lightLeft, 4, PICTURE_STRIDE, PICTURE_LIGHT_LEFT_OFFSET)
       }
     }
     gl.bindVertexArray(null)
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
-    capacity = room
   }
 
   // The newborn from `from` to `to` of `input`'s field go up as the scene made them, each moving as its fall
@@ -923,8 +993,8 @@ export function createFieldFeedback<Target> (
     if (scale >= 0) settleStepNumbers(numbers, settings, scale)
     else {
       flightStepNumbers(
-        numbers, Number.isFinite(flown) ? flown : settings.speed, Math.min(newbornFrom, input.fieldCount),
-        Number.isFinite(newbornFlight) ? newbornFlight : settings.speed, pairStood
+        numbers, Number.isFinite(found.flown) ? found.flown : settings.speed, Math.min(found.newbornFrom, input.fieldCount),
+        Number.isFinite(found.newbornFlight) ? found.newbornFlight : settings.speed, found.pairStood
       )
     }
     gl.uniform4fv(u.step, numbers)
@@ -1122,10 +1192,9 @@ export function createFieldFeedback<Target> (
     // first frame with no warm-up, whose copy a seek goes back to) holds them; their strokes are drawn only
     // after a step
     held = steps > 0 ? from : count
-    if (!(steps > 0)) {
-      seenTo = Math.min(seenTo, from)
-      return true
-    }
+    // The past's last steps are seen by the first view alone
+    for (const one of views) if (!(steps > 0) || one !== view) one.seenTo = Math.min(one.seenTo, from)
+    if (!(steps > 0)) return true
     if (from > 0) {
       copyBytes(gl, buffers[current], buffers[1 - current], from * FIELD_STRIDE)
       copyBytes(gl, view.buffers[view.current], view.buffers[1 - view.current], from * PICTURE_STRIDE)
@@ -1300,18 +1369,26 @@ export function createFieldFeedback<Target> (
     }
     carryPast(input, false)
     held = count
+    found.flown = flown
+    found.newbornFrom = newbornFrom
+    found.newbornFlight = newbornFlight
+    found.pairStood = pairStood
     prepare(input, target.matter)
     stepOnce(input, target.matter, 0, count, input.fieldTick)
-    if (target.picture) {
-      prepare(input, target.picture)
-      seeOnce(target.picture, 0, count, seenTo)
-    }
-    seenTo = Infinity
+    see(input)
     flown = input.step.speed
     newbornFrom = Infinity
     newbornFlight = NaN
     const s = input.step
     pairStood = s.holeVelX === 0 && s.holeVelY === 0 && s.holeVelZ === 0 && s.companionVelX === 0 && s.companionVelY === 0 && s.companionVelZ === 0
+  }
+
+  function see (input: FieldInput) {
+    const picture = lastFrame?.picture
+    if (!picture || held === 0) return
+    prepare(input, picture)
+    seeOnce(picture, 0, held, view.seenTo)
+    view.seenTo = Infinity
   }
 
   // The gas of matter in orbit as the step is about to find it: the census of the records, then its means,
@@ -1364,7 +1441,7 @@ export function createFieldFeedback<Target> (
     if (!ringKept) return
     const fed = input.step.ringEnergy !== null
     if (!fed && !input.ringClear) return
-    gl.bindFramebuffer(gl.FRAMEBUFFER, ringFramebuffer)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, view.ringFramebuffer)
     gl.viewport(0, 0, RING_BINS, 2)
     if (input.ringClear) {
       gl.clearColor(0, 0, 0, 0)
@@ -1419,33 +1496,50 @@ export function createFieldFeedback<Target> (
 
   // A copy holds a field through its past: what is left of a past under way runs first. A paced past is the
   // page's, which keeps no copies, and a film's is whole before its first frame, so this waits for nothing
-  function save (into: FieldCopy | null): FieldCopy {
+  function save (into: FieldCopy | null, second: FieldView | null = null): FieldCopy {
     if (placing && placeInput) carryPast(placeInput, false)
     if (pastLeft > 0 && pastInput) carryPast(pastInput, false)
-    const copy = into ?? { records: null, pictures: null, held: 0, seenTo: Infinity, ring: null, claims: [], flown: NaN, newbornFrom: Infinity, newbornFlight: NaN, pairStood: true }
+    const copy = into ?? { records: null, pictures: null, held: 0, seenTo: Infinity, second: null, ring: null, claims: [], flown: NaN, newbornFrom: Infinity, newbornFlight: NaN, pairStood: true }
     copy.records = copyBuffer(gl, copy.records, held * FIELD_STRIDE)
     copyBytes(gl, buffers[current], copy.records.buffer, held * FIELD_STRIDE)
-    copy.pictures = copyBuffer(gl, copy.pictures, held * PICTURE_STRIDE)
-    copyBytes(gl, view.buffers[view.current], copy.pictures.buffer, held * PICTURE_STRIDE)
     copy.held = held
     claims.save(copy.claims)
     copy.flown = flown
     copy.newbornFrom = newbornFrom
     copy.newbornFlight = newbornFlight
-    copy.seenTo = seenTo
     copy.pairStood = pairStood
+    savePicture(first, copy)
+    if (second) savePicture(second, copy.second ??= { pictures: null, ring: null, seenTo: 0 })
+    else dropPicture(copy)
+    return copy
+  }
+  function savePicture (of: FieldView, copy: PictureCopy) {
+    copy.pictures = copyBuffer(gl, copy.pictures, held * PICTURE_STRIDE)
+    copyBytes(gl, of.buffers[of.current], copy.pictures.buffer, held * PICTURE_STRIDE)
+    copy.seenTo = of.seenTo
     if (ringKept) {
       copy.ring = copyTarget(gl, copy.ring, RING_BINS, 2, gl.R16F)
-      copyPixels(gl, ringFramebuffer, copy.ring.framebuffer, RING_BINS, 2)
+      copyPixels(gl, of.ringFramebuffer, copy.ring.framebuffer, RING_BINS, 2)
     }
-    return copy
+  }
+  function loadPicture (of: FieldView, copy: PictureCopy, count: number) {
+    if (copy.pictures) copyBytes(gl, copy.pictures.buffer, of.buffers[of.current], count * PICTURE_STRIDE)
+    of.seenTo = copy.seenTo
+    if (ringKept && copy.ring) copyPixels(gl, copy.ring.framebuffer, of.ringFramebuffer, RING_BINS, 2)
+  }
+  // A copy's second view lets its memory go
+  function dropPicture (copy: FieldCopy) {
+    if (copy.second?.pictures) gl.deleteBuffer(copy.second.pictures.buffer)
+    dropTarget(gl, copy.second?.ring ?? null)
+    copy.second = null
   }
 
   // The copy's field takes the place of a past under way
   function load (copy: FieldCopy) {
     reserve(copy.held)
     if (copy.records) copyBytes(gl, copy.records.buffer, buffers[current], copy.held * FIELD_STRIDE)
-    if (copy.pictures) copyBytes(gl, copy.pictures.buffer, view.buffers[view.current], copy.held * PICTURE_STRIDE)
+    loadPicture(first, copy, copy.held)
+    if (copy.second && views[1]) loadPicture(views[1], copy.second, copy.held)
     held = copy.held
     pastLeft = 0
     pastInput = null
@@ -1455,15 +1549,14 @@ export function createFieldFeedback<Target> (
     flown = copy.flown
     newbornFrom = copy.newbornFrom
     newbornFlight = copy.newbornFlight
-    seenTo = copy.seenTo
     pairStood = copy.pairStood
-    if (ringKept && copy.ring) copyPixels(gl, copy.ring.framebuffer, ringFramebuffer, RING_BINS, 2)
   }
 
   function drop (copy: FieldCopy) {
     if (copy.records) gl.deleteBuffer(copy.records.buffer)
     if (copy.pictures) gl.deleteBuffer(copy.pictures.buffer)
     dropTarget(gl, copy.ring)
+    dropPicture(copy)
     copy.records = null
     copy.pictures = null
     copy.ring = null
@@ -1485,13 +1578,14 @@ export function createFieldFeedback<Target> (
     for (let side = 0; side < 2; side++) {
       gl.deleteBuffer(buffers[side])
       gl.deleteVertexArray(stepArrays[side])
-      gl.deleteBuffer(view.buffers[side])
-      gl.deleteVertexArray(view.deposits[side])
     }
-    for (const array of view.arrays) gl.deleteVertexArray(array)
+    for (const one of views) {
+      for (const buffer of one.buffers) gl.deleteBuffer(buffer)
+      for (const array of [...one.deposits, ...one.arrays]) gl.deleteVertexArray(array)
+      gl.deleteFramebuffer(one.ringFramebuffer)
+      gl.deleteTexture(one.ringTexture)
+    }
     gl.deleteVertexArray(coverArray)
-    gl.deleteFramebuffer(ringFramebuffer)
-    gl.deleteTexture(ringTexture)
     gl.deleteTexture(gasMeansTexture)
     gl.deleteFramebuffer(gasMeansFramebuffer)
     if (gasSums) {
@@ -1511,5 +1605,5 @@ export function createFieldFeedback<Target> (
   const laying = () => placeInput !== null && placeInput.fieldRedrawn && fallLaying
   const past = () => pastLeft > 0 ? pastLeft : placing ? Math.max(placeSettle, 1) + placeTo - placeAt + (laying() ? streamToLay() : 0) : 0
   const pastSpan = () => pastLeft > 0 ? pastSteps : placing ? Math.max(placeSettle, 1) + placeTo - placeFrom + (laying() ? SWIRL_NODES : 0) : 0
-  return { stands, settle, past, pastSpan, placeSpent: () => placeSpent, step, leftOut: () => frameLeftOut, drawWhole: () => { whole = true }, waiting, lightRing, ringKept, count: () => held, bindStrokes, bindSecondStrokes, bindStands, bindMatter, bindPicture, save, load, drop, read, dispose }
+  return { stands, settle, past, pastSpan, placeSpent: () => placeSpent, step, leftOut: () => frameLeftOut, drawWhole: () => { whole = true }, waiting, first, createView, take, see, forgetPicture, lightRing, ringKept, count: () => held, bindStrokes, bindSecondStrokes, bindStands, bindMatter, bindPicture, save, load, drop, read, dispose }
 }

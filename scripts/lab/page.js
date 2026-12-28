@@ -3,6 +3,8 @@
 // it imports (esbuild) and reads each command's answer as JSON.
 import { readDisc } from './disc'
 import { seekField } from './seek'
+import { viewsCost, viewsField } from './views'
+import { CONTEXT_ATTRIBUTES } from '../../src/lib/particle_renderer'
 import { mirrorNames, mirrors } from './mirrors'
 import { shaders } from './shaders'
 import { stepField } from './step'
@@ -10,7 +12,7 @@ import { costSystem, readSystem } from './system'
 import { readUnits } from './units'
 
 function context () {
-  const gl = document.createElement('canvas').getContext('webgl2')
+  const gl = document.createElement('canvas').getContext('webgl2', CONTEXT_ATTRIBUTES)
   if (!gl) throw new Error('this browser gives no WebGL2 context')
   return gl
 }
@@ -36,5 +38,7 @@ export const run = {
   disc: opts => JSON.stringify(readDisc(context(), opts)),
   units: opts => JSON.stringify(readUnits(context(), opts)),
   system: opts => JSON.stringify(opts.counts ? costSystem(context(), opts) : readSystem(context(), opts)),
-  seek: opts => JSON.stringify(seekField(context(), opts))
+  seek: opts => JSON.stringify(seekField(context(), opts)),
+  views: opts => JSON.stringify(viewsField(context(), opts)),
+  viewsCost: opts => JSON.stringify(viewsCost(context(), opts))
 }

@@ -111,6 +111,17 @@ function settleFilm (film: Patch, settle: Settle): Patch {
   const next: Patch = { ...film }
   for (const key of ['speed', 'fade']) if (key in film) next[key] = settleKeys(film[key], key, settle, end)
   if ('tracks' in film) next.tracks = settleTracks(film.tracks, 'tracks', settle, end)
+  if (isObject(film.inset)) {
+    const inset: Patch = { ...film.inset, tracks: settleTracks(film.inset.tracks, 'inset.tracks', settle, end) }
+    for (const side of ['from', 'to']) {
+      const hung = inset[side]
+      if (!isHung(hung)) continue
+      const second = settle(hung, `inset.${side}`)
+      if (typeof second === 'number') inset[side] = second
+      else delete inset[side]
+    }
+    next.inset = inset
+  }
   if (isObject(film.powers)) next.powers = { ...film.powers, keys: settleKeys(film.powers.keys, 'powers.keys', settle, end) }
   for (const part of STRETCHES) {
     const list = film[part]

@@ -1,6 +1,6 @@
 # The engine's plan
 
-What the scene owes as an engine: what lets a new body, a second camera, a film's moment or a new metric join it in one
+What the scene owes as an engine: what lets a new body, a film's moment or a new metric join it in one
 place. It came of an audit of the code against the practice of game engines, whose first findings stand already: the
 bodies as a list (`docs/scene/star_system.md`), the field's laws as a table (`src/lib/field_laws.ts`) and the errors a
 frame or a film showed, mended.
@@ -14,7 +14,6 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 | 2.6 The real Earth is a row of the list | | The Moon and the Sun past the Earth's edge in one frame |
 | 3.2 A render stops and goes on | | A render that breaks off loses nothing |
 | 3.3 One shot over several pods | 3.2 | A film without cuts shares its frames among pods |
-| 3.4 A second camera | | Two views of one matter in one frame |
 
 ## Taking a piece
 
@@ -80,16 +79,6 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
   show it. The join copies the streams, so the light's levels at a seam are read too.
 - **Done when.** Two parts from two pods are the whole render's frames, byte for byte. The seconds one and three pods take
   over a minute's film without cuts stand in the commit.
-
-### 3.4 A second camera
-
-- **Now.** The field's strokes can be drawn for a second view already (docs/render.md, "A second view"). The trails, the
-  front layers and the composite's numbers are the renderer's own, one of each. So are the Earth's
-  pictures, painted for one camera over many frames (`earth_pass.ts`).
-- **Target.** They belong to a view, the Earth's pictures too, with one painter taking the views in turn, and a film may
-  show two views of one matter in one frame: an inset, a side view beside the front one.
-- **Done when.** A film shows a pair from above in an inset over its main view. What a second view costs is measured,
-  and one view costs what it did.
 
 ## Not in this plan
 

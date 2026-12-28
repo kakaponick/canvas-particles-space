@@ -13,6 +13,7 @@
 // is right to a half. Nature's would cost the glow summed only up to the world, a depth read and a second sum a pixel, and the strands
 // parted by it, a second layer of them: some 0.3 ms in the ultraviolet, 2 ms in white light.
 
+import { createViewSets } from './body_layer'
 import { dropProgram, finishProgram, programDone, startProgram, ATTRIBUTE_LOCATIONS, type ProgramBuild } from './gl_program'
 import { getUniform, put4, rowUniforms, setUniform1f, setUniform2f } from './gl_uniforms'
 import { QUAD_VERTEX_COUNT } from './stroke_shaders'
@@ -101,16 +102,25 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
   gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
   gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
   for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, name, gl.REPEAT)
-  // The picture before a telescope's beam is laid over it, with its smaller levels; made by the first frame that blurs
-  let plate: WebGLTexture | null = null
-  const plateBuffer = gl.createFramebuffer()
+  // As large as the picture, a set for each view: the picture before a telescope's beam is laid over it and the strands' light, each with
+  // its smaller levels, made by the first frame that blurs and the first that shows strands
+  const views = createViewSets(
+    () => ({
+      plate: null as WebGLTexture | null, plateBuffer: gl.createFramebuffer(), glowing: null as WebGLTexture | null, glowBuffer: gl.createFramebuffer(), width: 0, height: 0
+    }),
+    ({ plate, glowing }) => {
+      gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.sunPlate)
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, plate)
+      gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.sunGlowing)
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, glowing)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+    })
+  let kept = views.sets[0]
   // What the ultraviolet and an eclipse are drawn from, made by the first frame that shows one
   let farMade = false
   const reach = gl.createTexture()
   const skin = gl.createTexture()
   const lines = [gl.createTexture(), gl.createTexture()]
-  let glowing: WebGLTexture | null = null
-  const glowBuffer = gl.createFramebuffer()
   const bare = gl.createVertexArray()
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
 
@@ -180,14 +190,18 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
     gl.enable(gl.BLEND)
   }
 
-  function resize (wide: number, high: number) {
-    if (wide === width && high === height) return
+  // Takes a view of this size
+  function resize (wide: number, high: number, second: boolean) {
+    kept = views.take(second)
     width = wide
     height = high
-    gl.deleteTexture(plate)
-    plate = null
-    gl.deleteTexture(glowing)
-    glowing = null
+    if (wide === kept.width && high === kept.height) return
+    kept.width = wide
+    kept.height = high
+    gl.deleteTexture(kept.plate)
+    kept.plate = null
+    gl.deleteTexture(kept.glowing)
+    kept.glowing = null
   }
 
   // The cubes and the lines' arrays
@@ -266,19 +280,19 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
 
   // The strands' light, a layer of its own with its smaller levels, which the far picture reads
   function drawStrands (frame: SunFrame, seen: SunSeen, light: number) {
-    if (!glowing) {
-      glowing = gl.createTexture()
+    if (!kept.glowing) {
+      kept.glowing = gl.createTexture()
       gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.sunGlowing)
-      gl.bindTexture(gl.TEXTURE_2D_ARRAY, glowing)
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, kept.glowing)
       gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1 + Math.floor(Math.log2(Math.max(width, height))), gl.RGBA16F, width, height, 1)
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
       for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.CLAMP_TO_EDGE)
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, glowBuffer)
-      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, glowing, 0, 0)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, kept.glowBuffer)
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, kept.glowing, 0, 0)
     }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, glowBuffer)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, kept.glowBuffer)
     gl.viewport(0, 0, width, height)
     gl.clearBufferfv(gl.COLOR, 0, dark)
     gl.useProgram(programs.strand)
@@ -301,17 +315,17 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
   const dark = new Float32Array(4)
 
   function layPlate () {
-    if (plate) return
-    plate = gl.createTexture()
+    if (kept.plate) return
+    kept.plate = gl.createTexture()
     gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.sunPlate)
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, plate)
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, kept.plate)
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1 + Math.floor(Math.log2(Math.max(width, height))), gl.RGBA16F, width, height, 1)
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
     for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.CLAMP_TO_EDGE)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, plateBuffer)
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, plate, 0, 0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, kept.plateBuffer)
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, kept.plate, 0, 0)
   }
 
   const nowhere: SunSeen = { radius: 1, turned: new Float32Array(9), bare: 1, behind: false, veils: false, room: 1 }
@@ -367,7 +381,7 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
     const behind = seen.behind && !blurred
     if (blurred) {
       layPlate()
-      onto(plateBuffer)
+      onto(kept.plateBuffer)
       gl.clearBufferfv(gl.COLOR, 0, dark)
     } else onto(stage.target)
     // A face wholly behind a nearer body is not drawn; beside a hole, whose rays may show it round that body, it is
@@ -407,10 +421,8 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
 
   function dispose () {
     for (const name of NAMES) gl.deleteProgram(programs[name])
-    for (const texture of [noise, plate, reach, skin, glowing, ...lines]) gl.deleteTexture(texture)
-    gl.deleteFramebuffer(framebuffer)
-    gl.deleteFramebuffer(plateBuffer)
-    gl.deleteFramebuffer(glowBuffer)
+    for (const texture of [noise, reach, skin, ...lines, ...views.sets.flatMap(({ plate, glowing }) => [plate, glowing])]) gl.deleteTexture(texture)
+    for (const buffer of [framebuffer, ...views.sets.flatMap(({ plateBuffer, glowBuffer }) => [plateBuffer, glowBuffer])]) gl.deleteFramebuffer(buffer)
     gl.deleteVertexArray(bare)
   }
 

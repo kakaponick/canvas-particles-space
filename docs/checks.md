@@ -41,7 +41,8 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   nearest the holes' centre beside it by `system_motion.ts`: it fails matter off the module by more than `SYSTEM_GAP` of
   its distance or `SYSTEM_SHARE` of what the bodies moved it by, and matter past every reach that does not rest, and says
   nothing of how the bodies are drawn (`--cost` times a frame with them instead); `seek` fails a scene whose seek from a copy draws another frame or gives another
-  measure() than its play.
+  measure() than its play; `views` fails a second view that draws the first's own camera otherwise than the scene alone, or that
+  moves the first or the matter (`--cost` times a frame with one).
 - **`node scripts/gl_calls.mjs` and `node scripts/shader_hash.mjs` read in Node what the renderer hands the
   card**: every call over fifteen scenes that send every row of the uniforms' tables, and the hash of the sources
   `webgl_shaders.ts`, the field's step and a star system's passes export. Equal lines before and after say a change to the renderer's code hands the card the same

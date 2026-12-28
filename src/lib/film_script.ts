@@ -13,7 +13,7 @@ import { note, type PlanNote } from './plan_notes'
 export const SCRIPT_WORDS = [
   'film', 'shot', 'wait', 'now', 'mark', 'at', 'meanwhile', 'together', 'set', 'to', 'drive', 'slow',
   'blast', 'ringdown', 'title', 'caption', 'draw', 'random', 'pick', 'spring', 'input',
-  'breathe', 'powers', 'speak', 'pulsar'
+  'breathe', 'powers', 'speak', 'pulsar', 'secondCamera'
 ] as const
 
 // Keys a moving value gets for each second when its path is a function: the rate the scene is stepped at
@@ -272,6 +272,7 @@ function playScript (source: unknown, input: unknown) {
   const ops = new Map<string, Op[]>()
   const captions: Patch[] = []
   const graphics: Patch[] = []
+  let inset: Patch | null = null
   const shots: Patch[] = []
   const speech: Patch[] = []
   const marks: Record<string, number> = {}
@@ -622,6 +623,20 @@ function playScript (source: unknown, input: unknown) {
       }
     },
 
+    secondCamera (window: unknown, second?: unknown) {
+      begin()
+      if (inset !== null) fail('secondCamera() is called once: a film has one second camera; its "tracks" move it')
+      if (!isObject(window)) fail('secondCamera() takes a window as "inset" takes it: secondCamera({ at: [0.8, 0.2], size: 0.34, settings: { cameraPitch: 90 } }, 6)')
+      inset = { ...window, from: time }
+      if (typeof second === 'number') {
+        inset.to = tidy(time + span('secondCamera()', second))
+        end = Math.max(end, inset.to as number)
+      } else if (typeof second === 'function') {
+        (second as Block)()
+        inset.to = time
+      } else if (second !== undefined) fail('secondCamera() takes the window and then its seconds, or a function it lasts as long as')
+    },
+
     random (first?: unknown, second?: unknown) {
       begin()
       const share = nextRandom(generator())
@@ -796,15 +811,10 @@ function playScript (source: unknown, input: unknown) {
       op.value = fine(op.seconds * op.untilEnd)
     }
   }
-  // A caption's own numbers, given the short way: two ends to run between over its life, or a function of
-  // the seconds since it appeared
-  for (const caption of [...captions, ...graphics]) {
-    if (!isObject(caption.values)) continue
-    const from = caption.from as number
-    const life = (caption.to as number) - from
-    // A shape moves as smoothly as the scene does; a written number changes no faster than it is read
-    const rate = 'kind' in caption ? BAKE_RATE : VALUE_RATE
-    caption.values = Object.fromEntries(Object.entries(caption.values).map(([key, value]) => {
+  // Numbers given the short way: two ends to run between over a life, or a function of the seconds since it began
+  const shortly = (values: Patch, from: number, to: number, rate: number) => {
+    const life = to - from
+    return Object.fromEntries(Object.entries(values).map(([key, value]) => {
       if (typeof value === 'function') {
         const path = value as Path
         const count = Math.max(1, Math.ceil(life * rate))
@@ -818,8 +828,14 @@ function playScript (source: unknown, input: unknown) {
       return [key, value]
     }))
   }
+  for (const caption of [...captions, ...graphics]) {
+    // A shape moves as smoothly as the scene does; a written number changes no faster than it is read
+    if (isObject(caption.values)) caption.values = shortly(caption.values, caption.from as number, caption.to as number, 'kind' in caption ? BAKE_RATE : VALUE_RATE)
+  }
+  const second = inset as Patch | null
+  if (second && isObject(second.tracks)) second.tracks = shortly(second.tracks, second.from as number, (second.to ?? duration) as number, BAKE_RATE)
 
-  return { head, duration, ops, captions, graphics, shots, speech, events, marks, notes }
+  return { head, duration, ops, captions, graphics, inset: second, shots, speech, events, marks, notes }
 }
 
 // What a script's keys lie within while it plays, before its film has an end: the longest a film can be
@@ -896,12 +912,13 @@ function writeValues (ops: Iterable<readonly [string, Op[]]>, head: Patch, start
  * `input` is what the script reads as `input`: one script, several films.
  */
 export function writeFilm (source: unknown, input: unknown = {}): { film: Patch, marks: Record<string, number>, notes: PlanNote[] } {
-  const { head, duration, ops, captions, graphics, shots, speech, events, marks, notes } = playScript(source, input)
+  const { head, duration, ops, captions, graphics, inset, shots, speech, events, marks, notes } = playScript(source, input)
   // What every value is before the script touches it: the film's head, as the plan reads it
   const start = planFilm({ ...head, duration })
   const film: Patch = { ...head, duration, ...writeValues(ops, head, start.settings, notes) }
   if (captions.length > 0) film.captions = captions
   if (graphics.length > 0) film.graphics = graphics
+  if (inset) film.inset = inset
   if (shots.length > 0) film.shots = shots
   if (speech.length > 0) film.speech = speech
   if (events.length > 0) film.events = events
@@ -964,6 +981,10 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
   draw({ kind: 'line', arrow: 'end', points: [{ hole: ['r', 0] }, { hole: [1, 0] }], values: { r: [9, 4] } }, 5)
                              its own numbers the short way a caption's are: two ends, or a function of its
                              seconds, s => 4 + 2 * Math.cos(s). A plot's points are a list the script works out
+  secondCamera({ at: [0.81, 0.22], size: 0.34, settings: { cameraPitch: 90 }, tracks: { cameraYaw: [0, 40] } }, 6)
+                             a second camera in a window over the picture, as "inset" takes it, for 6 s from now; with
+                             no seconds it stays to the film's end, with a function as long as that plays. Its tracks
+                             the short way too: two ends, or a function of its seconds
   caption('это входит в мою новую реальность?', 3, { reveal: 'words', revealAt: [0, 0.3, 0.5, 0.8, 1.2, 1.6] })
                              each word (or line) arrives at its own second after the caption's start, a
                              second the voice gives: cues[line][word] less the second the caption starts at

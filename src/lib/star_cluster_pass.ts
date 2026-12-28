@@ -6,7 +6,7 @@
 // the composite reads in the trails' stead (body_layer.ts). Where something stands at the centre, both once more up to the
 // plane through it: what lies before that goes into the bodies' near layer.
 
-import { LAID, LEFT, NEVER, type BodyCamera, type BodyLayers, type BodyPass } from './body_layer'
+import { LAID, LEFT, NEVER, createViewSets, type BodyCamera, type BodyLayers, type BodyPass } from './body_layer'
 import { SKY_ROWS, STAR_SIZE, STAR_SPREAD, TELESCOPE_READS, TELESCOPE_SPREAD } from './composite_sky'
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
 import { getUniform, put2, put3, put4, rowUniforms, setUniform1f, setUniform2f } from './gl_uniforms'
@@ -45,27 +45,31 @@ const HALO_SHOWN = HALO_LIGHT ** (1 / SCREEN_GAMMA)
 const DARK = new Float32Array([0, 0, 0, 1])
 
 function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBuilt) {
-  let light: WebGLTexture | null = null
-  const lightBuffers = [gl.createFramebuffer(), gl.createFramebuffer()]
-  let sizedLayers = 0
-  let sizedWidth = 0
-  let sizedHeight = 0
-  function size (width: number, height: number, layers: number) {
-    if (width === sizedWidth && height === sizedHeight && layers <= sizedLayers) return
-    sizedLayers = layers
-    sizedWidth = width
-    sizedHeight = height
-    gl.deleteTexture(light)
-    light = gl.createTexture()
+  const views = createViewSets(
+    () => ({ light: null as WebGLTexture | null, buffers: [gl.createFramebuffer(), gl.createFramebuffer()], layers: 0, width: 0, height: 0 }),
+    ({ light }) => {
+      gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.clusterLight)
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, light)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+    })
+  let kept = views.sets[0]
+  function size ({ width, height, second }: BodyCamera, layers: number) {
+    kept = views.take(second)
+    if (width === kept.width && height === kept.height && layers <= kept.layers) return
+    kept.layers = layers
+    kept.width = width
+    kept.height = height
+    gl.deleteTexture(kept.light)
+    kept.light = gl.createTexture()
     gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.clusterLight)
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, light)
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, kept.light)
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16F, width, height, layers)
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
     for (let layer = 0; layer < layers; layer++) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, lightBuffers[layer])
-      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, light, 0, layer)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, kept.buffers[layer])
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, kept.light, 0, layer)
     }
   }
 
@@ -181,7 +185,7 @@ function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBuilt) {
       cornersFor = count
     }
     sendTables(starUniforms, f, 'stars')
-    setUniform2f(gl, starUniforms.resolution, sizedWidth, sizedHeight)
+    setUniform2f(gl, starUniforms.resolution, kept.width, kept.height)
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE)
     gl.drawElements(gl.TRIANGLES, 6 * count, gl.UNSIGNED_INT, 0)
@@ -191,7 +195,7 @@ function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBuilt) {
 
   // The dust's light and the stars', all of it or of one side of the centre (`side`, as galaxyPart's), into a layer of the light
   function gather (f: ClusterFrame, { ratio, zoom, zoomX, zoomY, bends }: BodyCamera, layer: number, side: number) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, lightBuffers[layer])
+    gl.bindFramebuffer(gl.FRAMEBUFFER, kept.buffers[layer])
     if (f.clusterDust > 0) {
       gl.useProgram(built.dust)
       send(dustUniforms, f, ratio, zoom, zoomX, zoomY, 0, side, 0, bends)
@@ -207,7 +211,7 @@ function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBuilt) {
   function draw (f: ClusterFrame, camera: BodyCamera, layers: BodyLayers, behind: boolean, before: boolean) {
     const { width, height, ratio, zoom, zoomX, zoomY, trail } = camera
     const parted = behind && before
-    size(width, height, parted ? 2 : 1)
+    size(camera, parted ? 2 : 1)
     gl.disable(gl.BLEND)
     if (f.clusterDust > 0) layNoise()
     gl.viewport(0, 0, width, height)
@@ -229,8 +233,10 @@ function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBuilt) {
   }
 
   function dispose () {
-    for (const buffer of lightBuffers) gl.deleteFramebuffer(buffer)
-    gl.deleteTexture(light)
+    for (const { light, buffers } of views.sets) {
+      for (const buffer of buffers) gl.deleteFramebuffer(buffer)
+      gl.deleteTexture(light)
+    }
     gl.deleteTexture(noise)
     gl.deleteVertexArray(starArray)
     gl.deleteBuffer(corners)

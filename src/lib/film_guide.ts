@@ -11,7 +11,7 @@ const FILM_TOPICS = [
   { topic: 'frame', opens: '', holds: 'duration, fps, size, scale, seed, preset, settings, warmup, settle, loop, calm' },
   { topic: 'tracks', opens: '\n  "tracks": {', holds: 'keyframes and their eases, the clocks (blast, ringing, merger, title), speed, fade, seconds hung on an event, shots' },
   { topic: 'captions', opens: '\n  "captions": [', holds: 'captions, speech, subtitles, platforms' },
-  { topic: 'graphics', opens: '\n  "graphics": [', holds: 'shapes over the picture: lines, circles, plots, images, globes, bodies, and the places they stand at' },
+  { topic: 'graphics', opens: '\n  "graphics": [', holds: 'shapes over the picture: lines, circles, plots, images, globes, bodies, and the places they stand at; an inset, a second camera in a window' },
   { topic: 'powers', opens: '\n  "powers": {', holds: 'a journey through the powers of ten' },
   { topic: 'recipes', opens: '\nRecipes\n', holds: 'some fifty effects, each as the keys that make it' }
 ] as const

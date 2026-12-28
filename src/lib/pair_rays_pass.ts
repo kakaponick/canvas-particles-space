@@ -27,6 +27,7 @@ import { SEEN_MAIN } from './composite_seen'
 import { CAMERA_RAY_GLSL } from './composite_lens'
 import { getUniform, getUniforms, put2, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f } from './gl_uniforms'
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
+import { createViewSets } from './body_layer'
 import { RING_BINS } from './ring_energy'
 import { PAIR_RAY_STEPS, PAIR_RAYS, pairRaysGlsl, type PairRaySteps } from './pair_rays_glsl'
 import { ARRAY_UNITS, TEXTURE_UNITS } from './texture_units'
@@ -42,6 +43,8 @@ const THROWN = 3
 // The share of a pixel a line between the coarse rays may stand off the curve through them
 const PLAIN = 0.05
 const RING_WORDS = RING_BINS / 4
+// The coarse table's unit and every pixel's
+const UNITS = [ARRAY_UNITS.pairCoarse, ARRAY_UNITS.pairRays] as const
 
 const PASS_ROWS = {
   skyLens: ['centre.x', 'centre.y', 'focal', 'radius'],
@@ -248,8 +251,8 @@ export interface PairRaysPass {
   ready: (spun: boolean, whole: boolean) => boolean
   /** Whether it does not build */
   failed: (spun: boolean) => boolean
-  /** Lays the tables of a frame, `width` by `height` device pixels; `sky` the sky's middle and focal length, CSS pixels. Leaves its framebuffer bound and the blending off */
-  draw: (view: PairRaysView, width: number, height: number, ratio: number, sky: ArrayLike<number>, ring: Uint8Array) => void
+  /** Lays the tables of a frame, `width` by `height` device pixels; `sky` the sky's middle and focal length, CSS pixels; `second`: whether it is the second view's. Leaves its framebuffer bound and the blending off */
+  draw: (view: PairRaysView, width: number, height: number, ratio: number, sky: ArrayLike<number>, ring: Uint8Array, second: boolean) => void
   dispose: () => void
 }
 
@@ -257,11 +260,17 @@ export function createPairRays (gl: WebGL2RenderingContext, parallel: KHR_parall
   const builds: (ProgramBuild | null)[] = [null, null]
   const programs: (ReturnType<typeof uniformsOf> | null)[] = [null, null]
   const broken = [false, false]
-  let coarse: WebGLTexture | null = null
-  let table: WebGLTexture | null = null
-  const targets: (WebGLFramebuffer | null)[] = [null, null]
-  let madeWidth = 0
-  let madeHeight = 0
+  // The coarse table and every pixel's, their framebuffers and the picture's size they were made for
+  const views = createViewSets(
+    () => ({ tables: [null, null] as (WebGLTexture | null)[], targets: [null, null] as (WebGLFramebuffer | null)[], width: 0, height: 0 }),
+    ({ tables }) => {
+      tables.forEach((table, at) => {
+        gl.activeTexture(gl.TEXTURE0 + UNITS[at])
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, table)
+      })
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+    })
+  let kept = views.sets[0]
   const looks = new Float64Array(9)
 
   const uniformsOf = (program: WebGLProgram) => ({
@@ -301,32 +310,32 @@ export function createPairRays (gl: WebGL2RenderingContext, parallel: KHR_parall
   }
 
   // A table of whole words, read a texel at a time, on its own unit for good
-  function layTable (at: number, unit: number, width: number, height: number) {
+  function layTable (at: number, width: number, height: number) {
+    gl.deleteTexture(kept.tables[at])
     const texture = gl.createTexture()
-    gl.activeTexture(gl.TEXTURE0 + unit)
+    gl.activeTexture(gl.TEXTURE0 + UNITS[at])
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture)
     for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, side, gl.CLAMP_TO_EDGE)
     for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, filter, gl.NEAREST)
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA32UI, width, height, 1)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-    targets[at] ??= gl.createFramebuffer()
-    gl.bindFramebuffer(gl.FRAMEBUFFER, targets[at])
+    kept.targets[at] ??= gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, kept.targets[at])
     gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texture, 0, 0)
-    return texture
+    kept.tables[at] = texture
   }
 
-  function draw (view: PairRaysView, width: number, height: number, ratio: number, sky: ArrayLike<number>, ring: Uint8Array) {
+  function draw (view: PairRaysView, width: number, height: number, ratio: number, sky: ArrayLike<number>, ring: Uint8Array, second: boolean) {
     const u = programs[view.pairRaysOn > 1 ? 1 : 0]
     if (!u) return
     const across = Math.floor((width - 1) / PAIR_PITCH) + 4
     const down = Math.floor((height - 1) / PAIR_PITCH) + 4
-    if (width !== madeWidth || height !== madeHeight) {
-      gl.deleteTexture(coarse)
-      gl.deleteTexture(table)
-      coarse = layTable(0, ARRAY_UNITS.pairCoarse, across, down)
-      table = layTable(1, ARRAY_UNITS.pairRays, Math.max(width, RING_WORDS / 4), height + 1)
-      madeWidth = width
-      madeHeight = height
+    kept = views.take(second)
+    if (width !== kept.width || height !== kept.height) {
+      layTable(0, across, down)
+      layTable(1, Math.max(width, RING_WORDS / 4), height + 1)
+      kept.width = width
+      kept.height = height
     }
     // (written in every frame drawn: 256 bytes, less than what would tell whether they changed)
     gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.pairRays)
@@ -360,14 +369,14 @@ export function createPairRays (gl: WebGL2RenderingContext, parallel: KHR_parall
     gl.uniform4fv(u.pairRays, view.pairRays, 0, 4 * PAIR_RAYS.length)
     gl.disable(gl.BLEND)
     const pixel = 1 / (sky[2] * ratio * zoom)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, targets[0])
+    gl.bindFramebuffer(gl.FRAMEBUFFER, kept.targets[0])
     gl.viewport(0, 0, across, down)
     put4(gl, u.pairGrid, 'coarse', 1, 'pixel', pixel, 'eye.x', view.skyVanishX, 'eye.y', view.skyVanishY)
     // (each draw's sampler points at the other's table, which a draw may name and not write)
     gl.uniform1i(u.pairCoarse, ARRAY_UNITS.pairRays)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, vertices)
     gl.uniform1i(u.pairCoarse, ARRAY_UNITS.pairCoarse)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, targets[1])
+    gl.bindFramebuffer(gl.FRAMEBUFFER, kept.targets[1])
     gl.viewport(0, 0, width, height)
     put4(gl, u.pairGrid, 'coarse', 0, 'pixel', pixel, 'eye.x', view.skyVanishX, 'eye.y', view.skyVanishY)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, vertices)
@@ -382,8 +391,10 @@ export function createPairRays (gl: WebGL2RenderingContext, parallel: KHR_parall
     dispose () {
       for (const build of builds) dropProgram(gl, build)
       for (const made of programs) if (made) gl.deleteProgram(made.program)
-      for (const texture of [coarse, table]) gl.deleteTexture(texture)
-      for (const target of targets) gl.deleteFramebuffer(target)
+      for (const { tables, targets } of views.sets) {
+        for (const table of tables) gl.deleteTexture(table)
+        for (const target of targets) gl.deleteFramebuffer(target)
+      }
     }
   }
 }

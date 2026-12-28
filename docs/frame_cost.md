@@ -492,6 +492,21 @@ drew one target.
 Its own file, `docs/advance_cost.md`: what `advance` costs the main thread by scene (`bench.mjs advance`), and what
 sets it.
 
+## A second view
+
+**One view and two** (28.12.2026, an RTX A4000, Vulkan, a pod, 1920×1080, `node scripts/lab.mjs views --cost`), ms a whole frame, the main
+thread's part of it in brackets:
+
+| Scene | One view | An inset of 0.34 | Of 0.5 by 1 |
+|---|---|---|---|
+| The defaults | 1.01 (0.35) | 1.43 (1.03) | 1.75 (0.88) |
+| At 200 000 particles | 2.38 (0.29) | 4.05 (0.76) | 4.42 (0.56) |
+| A turning pair | 4.02 (0.71) | 6.83 (1.41) | 9.81 (1.45) |
+
+**What sets it.** The picture's step and the strokes, once more for every particle whatever the window's size, and the composite
+and the layers by the pixels of a whole frame at the longer side of the window; round a pair the table of its rays with them, each camera's
+own (`pair_rays_pass.ts`). The matter's step is not run again.
+
 ## A paused film's turn
 
 **A paused film's turn, its tail from the trails' brightest** (09.12.2026, the integrated card at 1080p): a turn

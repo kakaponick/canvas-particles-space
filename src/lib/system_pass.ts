@@ -135,7 +135,33 @@ export interface SystemLayers {
   frontLines: WebGLTexture | null
 }
 
-function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, layers: SystemLayers) {
+// What one view of a scene holds of its system (docs/render.md, "A view"): the layer its bodies are drawn into, their depth and
+// the side of the centre each is on, the framebuffers over these and over the view's own layers, their size, and what the last
+// frame left in them: whether it drew a system, whether the layer holds its bodies and the pairs' gas over them, and what they bend
+// the sky by
+export interface SystemSeen {
+  layers: SystemLayers
+  layer: WebGLTexture | null
+  depth: WebGLTexture | null
+  side: WebGLTexture | null
+  buffers: Record<'bodies' | 'strokes' | 'lines' | 'trails' | 'sided' | 'beams', WebGLFramebuffer | null>
+  width: number
+  height: number
+  shown: boolean
+  held: boolean
+  gassed: boolean
+  // Whether it is the second view
+  second: boolean
+  lens: Float32Array | null
+}
+const createSystemSeen = (layers: SystemLayers, second: boolean): SystemSeen => ({
+  layers, layer: null, depth: null, side: null, buffers: { bodies: null, strokes: null, lines: null, trails: null, sided: null, beams: null },
+  width: 0, height: 0, shown: false, held: false, gassed: false, second, lens: null
+})
+
+function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, first: SystemSeen) {
+  // The view it draws (take)
+  let seen = first
   const programs = Object.fromEntries(NAMES.map(name => [name, finishProgram(gl, builds[name])])) as Record<SystemProgram, WebGLProgram>
   if (NAMES.some(name => !programs[name])) {
     for (const name of NAMES) gl.deleteProgram(programs[name])
@@ -207,14 +233,17 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
   }
 
   // The bodies' layer: light in half floats, which a hot star's face needs, and the pixel's share covered
-  const layer = gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.systemLayer)
-  gl.bindTexture(gl.TEXTURE_2D, layer)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  function makeLayer () {
+    const layer = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.systemLayer)
+    gl.bindTexture(gl.TEXTURE_2D, layer)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+    return layer
+  }
   // Its depth, which the beams read, and the side of the centre each body is on (u_systemSide), made by the first frame with beams
   const arrayed = (unit: number) => {
     const texture = gl.createTexture()
@@ -225,44 +254,56 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
     return texture
   }
-  const depth = arrayed(ARRAY_UNITS.systemDepth)
-  let side: WebGLTexture | null = null
-  let sidedBuffer: WebGLFramebuffer | null = null
-  let beamsBuffer: WebGLFramebuffer | null = null
-  // Whether the pairs' gas is laid over the bodies last drawn
-  let gassed = false
   const framed = (textures: (WebGLTexture | null)[], deep = true) => {
     const framebuffer = gl.createFramebuffer()
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
     textures.forEach((texture, k) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + k, gl.TEXTURE_2D, texture, 0))
-    if (deep) gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, depth, 0, 0)
+    if (deep) gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, seen.depth, 0, 0)
     gl.drawBuffers(textures.map((_, k) => gl.COLOR_ATTACHMENT0 + k))
     return framebuffer
   }
-  let bodiesBuffer: WebGLFramebuffer | null = null
-  let strokesBuffer: WebGLFramebuffer | null = null
-  let linesBuffer: WebGLFramebuffer | null = null
-  let trailsBuffer: WebGLFramebuffer | null = null
   let width = 0
   let height = 0
+  // Takes up a view, its textures on their units
+  function take (view: SystemSeen) {
+    seen = view
+    width = view.width
+    height = view.height
+    if (!view.layer) return
+    sun?.resize(width, height, view.second)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.systemLayer)
+    gl.bindTexture(gl.TEXTURE_2D, view.layer)
+    gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.systemDepth)
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, view.depth)
+    if (view.side) {
+      gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.systemSide)
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, view.side)
+    }
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  }
 
   // Gives the layer and its depth the picture's size; whether they were made anew
   function resize (wide: number, high: number) {
     if (wide === width && high === height) return false
-    width = wide
-    height = high
+    seen.width = width = wide
+    seen.height = height = high
+    if (!seen.layer) {
+      seen.layer = makeLayer()
+      seen.depth = arrayed(ARRAY_UNITS.systemDepth)
+    }
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.systemLayer)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null)
     gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.systemDepth)
     gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.DEPTH24_STENCIL8, width, height, 1, 0, gl.DEPTH_STENCIL, gl.UNSIGNED_INT_24_8, null)
-    if (side) sizeSide()
+    if (seen.side) sizeSide()
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-    sun?.resize(width, height)
-    if (!bodiesBuffer) {
-      bodiesBuffer = framed([layer])
-      strokesBuffer = framed([layers.fresh, layers.freshFront])
-      linesBuffer = framed([layers.lines, layers.frontLines])
-      trailsBuffer = framed([layers.trails, layers.frontTrails])
+    sun?.resize(width, height, seen.second)
+    const { layers, buffers } = seen
+    if (!buffers.bodies) {
+      buffers.bodies = framed([seen.layer])
+      buffers.strokes = framed([layers.fresh, layers.freshFront])
+      buffers.lines = framed([layers.lines, layers.frontLines])
+      buffers.trails = framed([layers.trails, layers.frontTrails])
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     }
     return true
@@ -274,12 +315,12 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
   function makeSide () {
-    if (side) return
-    side = arrayed(ARRAY_UNITS.systemSide)
+    if (seen.side) return
+    seen.side = arrayed(ARRAY_UNITS.systemSide)
     sizeSide()
-    beamsBuffer = framed([layer], false)
-    sidedBuffer = framed([layer])
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, side, 0, 0)
+    seen.buffers.beams = framed([seen.layer], false)
+    seen.buffers.sided = framed([seen.layer])
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, seen.side, 0, 0)
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
   }
 
@@ -412,9 +453,9 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
     const beaming = beams !== null && frame.beaming > 0
     // (a pair laid over the bodies reads the side of each as the beams do)
     const sided = beaming || pairsOver(frame)
-    gassed = false
+    seen.gassed = false
     if (sided) makeSide()
-    stage.target = sided ? sidedBuffer : bodiesBuffer
+    stage.target = sided ? seen.buffers.sided : seen.buffers.bodies
     at.frame = frame
     at.step = step
     at.spins = spins
@@ -528,7 +569,7 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
   function drawBeams (frame: SystemFrame, step: StepSettings, spins: ArrayLike<number>, view: SystemView) {
     if (!beams) return
     const image = frame.images[0]
-    gl.bindFramebuffer(gl.FRAMEBUFFER, beamsBuffer)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, seen.buffers.beams)
     gl.blendFunc(gl.ONE, gl.ONE)
     gl.useProgram(beams.program)
     sendSeen(beams, frame, step, spins, view)
@@ -563,7 +604,7 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
   // Marks the pixels that were a body's as the last frame left the layer ("held": it drew a system), before this one's
   // bodies are drawn: the trails there hold only what passed before a body
   function markHeld (held: boolean) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, trailsBuffer)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, seen.buffers.trails)
     gl.viewport(0, 0, width, height)
     gl.clearBufferiv(gl.STENCIL, 0, none)
     if (!held) return
@@ -579,7 +620,7 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
 
   // Takes what the trails hold where a body has come to stand; leaves the trails' own framebuffer to its caller
   function wipeTrails () {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, trailsBuffer)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, seen.buffers.trails)
     gl.useProgram(wipe)
     gl.enable(gl.STENCIL_TEST)
     gl.stencilFunc(gl.EQUAL, 0, 1)
@@ -598,23 +639,21 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
     if (ground) gl.deleteProgram(ground.program)
     if (planet) gl.deleteProgram(planet.program)
     sun?.dispose()
-    for (const framebuffer of [bodiesBuffer, strokesBuffer, linesBuffer, trailsBuffer, sidedBuffer, beamsBuffer]) gl.deleteFramebuffer(framebuffer)
-    for (const texture of [layer, depth, side]) gl.deleteTexture(texture)
     gl.deleteBuffer(corners)
     gl.deleteVertexArray(lattice)
   }
 
   return {
-    stroke, resize, draw, markHeld, wipeTrails, dispose,
+    stroke, take, resize, draw, markHeld, wipeTrails, dispose,
     setNeutron: (program: WebGLProgram) => { neutron = neutronUniforms(program) },
     setBeams: (program: WebGLProgram) => { beams = beamsUniforms(program) },
     setGround: (program: WebGLProgram) => { ground = groundUniforms(program) },
     // Binds the bodies' layer for the pairs that go over it, blending over what it holds; false where they lie there already, the bodies not
     // drawn anew since
     openGas () {
-      if (gassed || !beamsBuffer) return false
-      gassed = true
-      gl.bindFramebuffer(gl.FRAMEBUFFER, beamsBuffer)
+      if (seen.gassed || !seen.buffers.beams) return false
+      seen.gassed = true
+      gl.bindFramebuffer(gl.FRAMEBUFFER, seen.buffers.beams)
       gl.viewport(0, 0, width, height)
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
       return true
@@ -623,17 +662,16 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
     /** Takes the near stars' programs; whether they build */
     setSun (built: SunPrograms) {
       sun = createSunPass(gl, built, stage)
-      if (width > 0) sun?.resize(width, height)
+      if (width > 0) sun?.resize(width, height, seen.second)
       return sun !== null
-    },
-    strokes: () => strokesBuffer,
-    lines: () => linesBuffer
+    }
   }
 }
 
 type SystemPass = NonNullable<ReturnType<typeof createSystemPass>>
 
-/** The system's hand in the renderer: its programs, its passes, and the framebuffers that lay strokes and lines under its bodies' depth */
+/** The system's hand in the renderer: its programs, its passes, and the framebuffers that lay strokes and lines under its bodies' depth;
+ *  `layers` those of the first view */
 export function createSystemHand (gl: WebGL2RenderingContext, parallel: KHR_parallel_shader_compile | null, layers: SystemLayers) {
   let builds: SystemPrograms | null = null
   let pass: SystemPass | null = null
@@ -648,11 +686,9 @@ export function createSystemHand (gl: WebGL2RenderingContext, parallel: KHR_para
   type Look = typeof looks.neutron
   // The near stars' programs, the same way
   const suns = { builds: null as SunPrograms | null, stand: false, failed: false }
-  let shown = false
-  // What the bodies last drawn bend the sky by (SystemFrame.lens)
-  let lens: Float32Array | null = null
-  // Whether the layer holds the bodies of the frame before
-  let held = false
+  const views = [createSystemSeen(layers, false)]
+  const [first] = views
+  let seen = first
 
   function start () {
     if (!builds && !pass && !failed) builds = startSystemPrograms(gl)
@@ -725,14 +761,25 @@ export function createSystemHand (gl: WebGL2RenderingContext, parallel: KHR_para
 
   return {
     /** Whether the last stepped frame drew a system: its strokes and lines lie under its bodies' depth, its layer is read */
-    get shown () { return shown },
-    get lens () { return lens },
+    get shown () { return seen.shown },
+    get lens () { return seen.lens },
+    first,
+    /** Another view of the system, over the layers of that view */
+    createView (layers: SystemLayers) {
+      views.push(createSystemSeen(layers, true))
+      return views[views.length - 1]
+    },
+    /** Every call from here on is of this view */
+    take (view: SystemSeen) {
+      seen = view
+      pass?.take(view)
+    },
     start,
     startNeutron: () => startLook(looks.neutron),
     startBeams: () => startLook(looks.beams),
     startGround: () => startLook(looks.ground),
     /** Binds the bodies' layer for the pairs that go over it; whether they are to be laid (createSystemPass) */
-    openGas: () => shown && pass !== null && pass.openGas(),
+    openGas: () => seen.shown && pass !== null && pass.openGas(),
     startPlanet: () => startLook(looks.planet),
     startSun,
     waiting,
@@ -744,7 +791,7 @@ export function createSystemHand (gl: WebGL2RenderingContext, parallel: KHR_para
         const started = !builds
         start()
         if (!builds || (!whole && (started || !faces || waiting() > 0))) return false
-        pass = createSystemPass(gl, builds, layers)
+        pass = createSystemPass(gl, builds, seen)
         builds = null
         failed = !pass
       }
@@ -755,30 +802,36 @@ export function createSystemHand (gl: WebGL2RenderingContext, parallel: KHR_para
     draws (frame: SystemFrame) { return pass !== null && frame.shown > 0 },
     /** Draws the frame's bodies, where there are any and the programs stand; whether it did is `shown`. `stepped`: strokes are to join the trails after it */
     draw (frame: SystemFrame, step: StepSettings, spins: ArrayLike<number>, view: SystemView, stepped: boolean) {
-      shown = pass !== null && frame.shown > 0
-      lens = frame.lens
-      if (!pass || !shown) {
-        held = false
+      seen.shown = pass !== null && frame.shown > 0
+      seen.lens = frame.lens
+      if (!pass || !seen.shown) {
+        seen.held = false
         return
       }
-      if (pass.resize(view.width, view.height)) held = false
-      if (stepped) pass.markHeld(held)
+      if (pass.resize(view.width, view.height)) seen.held = false
+      if (stepped) pass.markHeld(seen.held)
       pass.draw(frame, step, spins, view)
-      held = true
+      seen.held = true
     },
     /** The program the field's strokes are stamped with under the bodies' depth */
     get stroke () { return pass?.stroke ?? null },
-    get strokes () { return pass?.strokes() ?? null },
-    get lines () { return pass?.lines() ?? null },
+    get strokes () { return seen.buffers.strokes },
+    get lines () { return seen.buffers.lines },
     wipeTrails () { pass?.wipeTrails() },
     dispose () {
       pass?.dispose()
+      for (const { buffers, layer, depth, side } of views) {
+        for (const framebuffer of Object.values(buffers)) gl.deleteFramebuffer(framebuffer)
+        for (const texture of [layer, depth, side]) gl.deleteTexture(texture)
+      }
       if (builds) for (const name of NAMES) dropProgram(gl, builds[name])
       for (const look of Object.values(looks)) if (look.build) dropProgram(gl, look.build)
       if (suns.builds) dropSunPrograms(gl, suns.builds)
     }
   }
 }
+
+export type SystemHand = ReturnType<typeof createSystemHand>
 
 /** The nearest the camera sees, in the step's measure of a distance (CSS pixels at the pivot's depth), which rayOrder counts from */
 export const systemNear = (step: StepSettings) => SYSTEM_NEAR * step.focal

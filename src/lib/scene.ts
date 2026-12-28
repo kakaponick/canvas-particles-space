@@ -25,8 +25,9 @@ import {
   copyFrameSettings, createParticleRenderer, dropRendererPrograms, filmProgramsTotal, rendererProgramsCount, rendererProgramsDone, rendererProgramsTotal, startRendererPrograms,
   noVariants, startVariantsAhead, trailRate, variantsDone, variantsTotal, type CompositeCopy,
   type CompositeSettings, type FrameCopy, type FrameInput, type TitleCopy, type TitleSettings, type FilmPrograms, type ParticleRenderer, type RendererCopy,
-  type RendererPrograms, type VariantBuilds
+  type RendererPrograms, type SecondDrawn, type VariantBuilds
 } from './particle_renderer'
+import { matchState, secondScale } from './second_view'
 import { PLACE_WORK } from './field_feedback'
 import { copyState, putState, type StateCopy } from './state_copy'
 import { blastCrossing, blastReach, createBlastFrame, sampleBlast, layBlastSweep, layBlastSeen, layBlastWaves } from './blast'
@@ -119,6 +120,19 @@ export interface SceneInput {
   // Whether newborn go up with no past, the field settling in the frames shown: Settle Field First off, or a film's
   // "settle": false
   unsettled?: boolean
+  // A second camera on the same matter and the window it is seen in (second_view.ts): a film's "inset"; none on the page
+  second?: SecondInput | null
+}
+
+// What the second view of a frame is drawn from: the input of its own camera, the window's middle and sides, shares of the
+// picture, whether its trails are being laid (`drawn`), which begins before it is seen, and whether it is seen (`shown`)
+export interface SecondInput extends SceneInput {
+  x: number
+  y: number
+  width: number
+  height: number
+  drawn: boolean
+  shown: boolean
 }
 
 // Where the viewer's eye has moved to beside the screen, as a phone's tilt says: x to the right, y up, -1..1
@@ -143,6 +157,8 @@ export interface SceneCopy {
   numbers: StateCopy
   title: TitleSprite | null
   gpu: RendererCopy | null
+  // The second view's parts its numbers are of; null while there was none
+  second: SceneParts | null
   bytes: number
 }
 
@@ -1226,6 +1242,36 @@ interface StageRecords {
   planetSky: PlanetSky
 }
 
+// What of the scene's parts one view holds for itself and carries from a step to the next, and the rest it holds; every other
+// part is the matter's, which its views share
+const VIEW_CARRIED = [
+  'own', 'shadowShape', 'companionShape', 'settings', 'view', 'pose', 'holeMotion', 'flowLeaned', 'flowBase', 'lonePlane', 'turned', 'seen', 'background', 'frame',
+  'nebulaTurn', 'photonTrace', 'fieldTrace', 'marksView'
+] as const satisfies readonly (keyof SceneParts)[]
+const VIEW_LAID = [
+  'carryEarth', 'einsteinRatioAt', 'companionRatioAt', 'climbPair', 'climbPlace', 'climbMetric', 'discAxis', 'flowAxis', 'flowOrbits', 'sceneClock', 'mainBeside',
+  'secondBeside', 'marksWork', 'starTurn', 'struck', 'ringNow', 'holeShape', 'struckShape', 'struckQuad', 'ringRead', 'echoLined', 'sheetAsked'
+] as const satisfies readonly (keyof SceneParts)[]
+// The numbers of `own` the matter's stages work out, and the frame's (FrameInput), which a second view takes as they stand
+const OWN_OF_MATTER = ['time', 'speed', 'ringdown', 'anchorX', 'anchorY', 'mergerBuilt', 'kickLaw'] as const
+const FRAME_OF_MATTER = [
+  'vanishX', 'vanishY', 'fieldCount', 'fieldBorn', 'fieldSeed', 'fieldTick', 'palette', 'spawnRadius', 'speedVariance', 'ringTurned', 'ringKeep', 'ringClear',
+  'ringFed', 'updateScene', 'orbitCount', 'orbitRow', 'orbitRowNew', 'orbitDimmed', 'orbitFramed', 'orbitUnit'
+] as const satisfies readonly (keyof FrameInput)[]
+
+// A second view of the scene of `p`: the parts a view holds made anew, starting as the first's stand, over the matter's own.
+// `shared`: what a copy keeps by reference (byReference)
+function createSecondParts (p: SceneParts, seed: number, input: SceneInput, shared: ReadonlySet<unknown>): SceneParts {
+  const made = createSceneParts(seed, input)
+  const q = { ...p, ...Object.fromEntries([...VIEW_CARRIED, ...VIEW_LAID].map(key => [key, made[key]])) } as SceneParts
+  // What the matter's stages hand on is one for both
+  const { twoHoles, ringings, flown, pulls, swirls } = p.made
+  q.made = { ...made.made, twoHoles, ringings, flown, pulls, swirls }
+  q.frame.composite.mergerTable = p.frame.composite.mergerTable
+  for (const key of VIEW_CARRIED) matchState(q[key], p[key], shared)
+  return q
+}
+
 function readBackground (p: SceneParts, state: SimulationSettings) {
   const { background } = p
   background[0] = state.backgroundR
@@ -1282,6 +1328,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
 
   const placeHole = (from: SceneInput) => restHole(parts, scene.width, scene.height, from)
 
+  // The second view's parts, once a frame has asked for one, and what the renderer is handed of it
+  let second: SceneParts | null = null
+  const beside: SecondDrawn = { frame, ratio: 1, x: 0, y: 0, width: 0, height: 0 }
+
   function useTitle (sprite: TitleSprite) {
     handed.titleSprite = sprite
     renderer?.setTitle(sprite)
@@ -1323,6 +1373,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
 
   function restart (from: SceneInput) {
     startParts(parts, scene.width, scene.height, from)
+    second = null
     renderer?.clearScene()
   }
 
@@ -1453,6 +1504,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
 
   function advance (dt: number, from: SceneInput, present = true, filmSeconds = dt) {
     if (!build(true) || !renderer) return
+    if (from.second) second ??= createSecondParts(parts, seed, from.second, byReference())
     const clocks = layClocks(parts, scene, dt, from, present)
     const twoHoles = stepTheHoles(parts, clocks)
     const ringings = ringTheHoles(parts, clocks, twoHoles)
@@ -1463,7 +1515,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const moved = moveSystem(parts, clocks, twoHoles, ringings, flown, pulls)
     const sights = seeHoles(parts, clocks, twoHoles, ringings, moved, camera, pulls)
     const fronts = layFronts(parts, clocks, twoHoles, ringings, moved, camera, sights)
-    const laidSheet = laySheetAndPast(parts, clocks, moved, camera, sights)
+    const laidSheet = laySheet(parts, clocks, moved, camera, sights)
+    layShapeAndPast(parts, clocks)
     stepStars(parts, clocks, twoHoles, moved, pulls, swirls, sights)
     stepFlows(parts, clocks, twoHoles, moved, camera, pulls, swirls, sights)
     const zoomed = layLook(parts, clocks, twoHoles, moved, swirls, sights)
@@ -1475,7 +1528,19 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     layFall(sights.composite, clocks.state, camera, twoHoles.shadowRadius)
     const sheetLight = laySheetLight(parts, clocks, moved, sights, laidSheet)
     layMarksAndLattice(parts, clocks, twoHoles, moved, camera, swirls, sights, laidSheet, sheetLight)
-    renderer.render(frame)
+    renderer.render(frame, from.second && second ? layBeside(second, from.second, filmSeconds, twoHoles, ringings, flown, moved, pulls, swirls) : null)
+  }
+
+  // The frame of the second view, whose camera moves whether it is drawn or not; null while it is not
+  function layBeside (q: SceneParts, from: SecondInput, filmSeconds: number, ...matter: MatterLaid) {
+    beside.ratio = scene.screenRatio * secondScale(from)
+    laySecond(parts, q, from, beside.ratio, filmSeconds, ...matter)
+    beside.frame = q.frame
+    beside.x = from.x
+    beside.y = from.y
+    beside.width = from.width
+    beside.height = from.height
+    return from.drawn ? beside : null
   }
 
   // Everything the scene carries from one step to the next on the main thread, these objects whole, `own`'s
@@ -1487,15 +1552,20 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     companionShape, spawn, settings, world, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
     seen, background, frame, nebulaTurn, photonTrace, fieldTrace, marksView, shapes.shown, sheetLaid
   ]
+  // What of them is no number of the scene's, handed over as it is
+  const byReference = () => new Set<unknown>([
+    ...Object.values(field).filter(value => ArrayBuffer.isView(value)), spawn.palette, frame.palette, shapes.shown[0], shapes.shown[1], handed.magnetosphere,
+    ...shapes.tables.values()
+  ])
 
   function save (into: SceneCopy | null = null): SceneCopy | null {
     if (!renderer) return null
-    const records = Object.values(field).filter(value => ArrayBuffer.isView(value))
-    const byReference = new Set<unknown>([...records, spawn.palette, frame.palette, shapes.shown[0], shapes.shown[1], handed.magnetosphere, ...shapes.tables.values()])
-    const numbers = copyState(carried, byReference)
-    const copy: SceneCopy = into && into.renderer === renderer ? into : { renderer, numbers, title: null, gpu: null, bytes: 0 }
+    const held = second
+    const numbers = copyState(held ? [...carried, ...VIEW_CARRIED.map(key => held[key])] : carried, byReference())
+    const copy: SceneCopy = into && into.renderer === renderer ? into : { renderer, numbers, title: null, gpu: null, second: null, bytes: 0 }
     if (into && copy !== into) drop(into)
     copy.numbers = numbers
+    copy.second = held
     copy.title = handed.titleSprite
     copy.gpu = renderer.save(copy.gpu)
     copy.bytes = copy.gpu.bytes + numbers.bytes
@@ -1505,7 +1575,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   function load (copy: SceneCopy) {
     if (!renderer || copy.renderer !== renderer || !copy.gpu || !renderer.load(copy.gpu)) return false
     putState(copy.numbers)
-    renderer.layAgain(frame)
+    second = copy.second
+    renderer.layAgain(frame, second?.frame ?? null)
     // The hole the pair put back left is read by its own law, worked out anew
     held.kickHeld = false
     if (copy.title && copy.title !== handed.titleSprite) {
@@ -1803,6 +1874,62 @@ export function createSceneMotion (seed: number, input: SceneInput, width: numbe
   }
 }
 
+// What the stages of a frame that move the matter hand on, and no camera has a part in
+type MatterLaid = [
+  twoHoles: Made<TwoHoles, 'twoHoles'>, ringings: Made<Ringings, 'ringings'>, flown: Made<Flown, 'flown'>, moved: Made<Flown, 'moved'>, pulls: Made<Pulls, 'pulls'>,
+  swirls: Made<Swirls, 'swirls'>
+]
+
+/**
+ * The frame of the second view `q` of the scene `p`, whose own is laid: the stages of advance that hang on the camera, by the
+ * camera of `from`, over what the matter's stages have left. `ratio`: the device pixels a CSS pixel its picture is drawn at
+ */
+function laySecond (
+  p: SceneParts, q: SceneParts, from: SecondInput, ratio: number, filmSeconds: number, ...[twoHoles, ringings, flown, moved, pulls, swirls]: MatterLaid
+) {
+  const { frame, settings } = q
+  const record = Object.assign(q.made.clocks, p.made.clocks)
+  record.from = from
+  record.state = from.settings
+  record.present = p.made.clocks.present && from.shown
+  record.pixelRatio = ratio
+  const clocks = record as Made<Clocks, 'clocks'>
+  for (const key of OWN_OF_MATTER) q.own[key] = p.own[key]
+  // The step's numbers as the matter's stages laid them, those of a camera to be laid over them
+  matchState(settings, p.settings, new Set([p.ringEnergy]))
+  copyFrameSettings(frame, from.settings)
+  Object.assign(frame, Object.fromEntries(FRAME_OF_MATTER.map(key => [key, p.frame[key]])))
+  frame.present = record.present
+  // Round the Earth the two fly together, each with its own turns
+  matchState(frame.earth, p.frame.earth, new Set())
+  const camera = poseCamera(q, clocks, twoHoles, flown, filmSeconds)
+  const sights = seeHoles(q, clocks, twoHoles, ringings, moved, camera, pulls)
+  settings.burst = p.settings.burst
+  const fronts = layFronts(q, clocks, twoHoles, ringings, moved, camera, sights)
+  const laidSheet = laySheet(q, clocks, moved, camera, sights)
+  frame.orbitSpin.set(p.frame.orbitSpin)
+  frame.orbitX = sights.holeX
+  frame.orbitY = sights.holeY
+  if (frame.updateScene) {
+    keepPose(q.view, settings)
+    layStarsBeside(frame.orbitBeside, sights.mainCarried, sights.secondCarried, moved.horizon * moved.massShare, moved.companionRadius)
+  }
+  stepFlows(q, clocks, twoHoles, moved, camera, pulls, swirls, sights, false)
+  const zoomed = layLook(q, clocks, twoHoles, moved, swirls, sights)
+  layLens(q, clocks, moved, camera, pulls, swirls, sights, fronts, zoomed)
+  layMotion(q, clocks, camera, sights, zoomed)
+  const faces = layFaces(q, clocks, moved, camera, sights)
+  layEcho(q, clocks, twoHoles, moved, camera, pulls, sights, faces)
+  layWaves(q, clocks, twoHoles, ringings, moved, sights, zoomed, faces)
+  layFall(sights.composite, clocks.state, camera, twoHoles.shadowRadius)
+  const sheetLight = laySheetLight(q, clocks, moved, sights, laidSheet)
+  layMarksAndLattice(q, clocks, twoHoles, moved, camera, swirls, sights, laidSheet, sheetLight)
+  // The merger's table is the matter's; the words and the bars are the first view's
+  frame.composite.mergerVersion = p.frame.composite.mergerVersion
+  frame.title.alpha = 0
+  frame.composite.letterbox = 0
+}
+
 // The clocks and the world's light: the frame's time and size, the hole's resting place, how far a blast's fronts
 // run
 function layClocks (
@@ -2081,24 +2208,42 @@ function layFronts (
   return record as Made<Fronts, 'fronts'>
 }
 
-// The sheet laid before the step, the shape the field gathers into, and the newborn's past
-function laySheetAndPast (
+// The sheet laid before the step
+function laySheet (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, flown: Made<Flown, 'moved'>, camera: Made<Camera, 'camera'>,
   sights: Made<Sights, 'sights'>
 ): Made<LaidSheet, 'laidSheet'> {
-  const { hole, held, pair, spawn, settings, pose, equator, pairPlane, turned, frame } = p
-  const { viewportWidth, viewportHeight, animationTime, dt, state } = clocks
+  const { hole, pair, settings, pose, equator, pairPlane, turned, frame } = p
   // The space sheet laid before the step, and the share of the field that rides it (laySheetBeforeStep in
   // space_grid.ts)
   const record = p.made.laidSheet
   laySheetBeforeStep(frame, settings, hole, pair, pose, equator, pairPlane, turned, clocks, flown, camera, sights, NEAR_DEPTH, record)
+  return record as Made<LaidSheet, 'laidSheet'>
+}
+
+// The shape the field gathers into, and the newborn's past
+function layShapeAndPast (p: SceneParts, clocks: Made<Clocks, 'clocks'>): void {
+  const { held, spawn, settings, frame } = p
+  const { viewportWidth, viewportHeight, animationTime, dt, state } = clocks
   // A shape the field gathers into (stepShape of step_shape.ts), laid by its own module, the step told the share
   // of the field it holds
   layShape(frame.shape, state, shapeFor(p.shapes, 0, state.shapeA), shapeFor(p.shapes, 1, state.shapeB), viewportWidth, viewportHeight, animationTime, dt)
   settings.shapeHeld = frame.shape.held
   // How long the step carries newborn through their past (layNewbornPast in orbit_age.ts)
   layNewbornPast(settings, spawn, frame, held, clocks.from.unsettled)
-  return record as Made<LaidSheet, 'laidSheet'>
+}
+
+// The pose the field is stepped with, where the next step's strokes start from
+function keepPose (view: SceneParts['view'], settings: StepSettings) {
+  view.yaw = settings.cameraYaw
+  view.pitch = settings.cameraPitch
+  view.roll = settings.cameraRoll
+  view.lookYaw = settings.cameraLookYaw
+  view.lookPitch = settings.cameraLookPitch
+  view.moveRight = settings.cameraMoveRight
+  view.moveUp = settings.cameraMoveUp
+  view.moveIn = settings.cameraMoveIn
+  view.stepped = true
 }
 
 // A pair's holes for the stars beside them (orbitBeside of particle_renderer.ts), `main` and `second` as their light left
@@ -2146,15 +2291,7 @@ function stepStars (
     frame.fieldTick++
     frame.ringTurned = ringEnergy.phase
     frame.ringKeep = ringKeep(dt, state.ringAfterglow)
-    view.yaw = settings.cameraYaw
-    view.pitch = settings.cameraPitch
-    view.roll = settings.cameraRoll
-    view.lookYaw = settings.cameraLookYaw
-    view.lookPitch = settings.cameraLookPitch
-    view.moveRight = settings.cameraMoveRight
-    view.moveUp = settings.cameraMoveUp
-    view.moveIn = settings.cameraMoveIn
-    view.stepped = true
+    keepPose(view, settings)
     // The orbiting stars and a torn star's debris, by their own module (orbiters.ts), a star system's bodies pulling them
     starDraw.grown = pair.growth
     starDraw.pace = state.orbitSpeed !== 0 ? state.systemSpeed / state.orbitSpeed : 0
@@ -2171,11 +2308,11 @@ function stepStars (
   }
 }
 
-// The flows
+// The flows. `feeds`: whether what they leave in the ring joins its light, once a frame
 function stepFlows (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'moved'>,
   camera: Made<Camera, 'camera'>, pulls: Made<Pulls, 'pulls'>, swirls: Made<Swirls, 'swirls'>,
-  sights: Made<Sights, 'sights'>
+  sights: Made<Sights, 'sights'>, feeds = true
 ): void {
   const {
     hole, ringEnergy, orbitTuning, settings, equator, pairPlane, flowLeaned, flowBase, flowAxis, flowOrbits, frame
@@ -2191,7 +2328,7 @@ function stepFlows (
   layFlows(
     frame, settings, state, hole, ringEnergy, orbitTuning, equator, pairPlane, flowLeaned, flowBase, flowAxis, flowOrbits, shortSide, dt,
     shadowRadius, horizon, massShare, kickedX, kickedY, kickedZ, companionRadius, placeRadius, pivot, spin, spinTilt, spinAxis, companionSpin,
-    companionSpinTilt, companionSpinAxis, lighter, aloneGrowth, ringFed, seenTurn, holeX, holeY, holeScale, companionScale, centreX, centreY,
+    companionSpinTilt, companionSpinAxis, lighter, aloneGrowth, ringFed && feeds, seenTurn, holeX, holeY, holeScale, companionScale, centreX, centreY,
     centreScale, sights.mainCarried, sights.secondCarried
   )
 }

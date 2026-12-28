@@ -754,7 +754,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   // its sections, and a change from the film's first second on is in the warm-up and the first copy. Returns
   // the last frame the change leaves as it was, or null where the film needs a new player
   const retrack = (next: FilmPlan): number | null => {
-    if (loops || plan.powers || next.powers || FRAME_KEYS.some(key => plan[key] !== next[key])) return null
+    if (loops || plan.powers || next.powers || JSON.stringify(plan.inset) !== JSON.stringify(next.inset) || FRAME_KEYS.some(key => plan[key] !== next[key])) return null
     if (plan.tracks.length !== next.tracks.length || (plan.speed === null) !== (next.speed === null) || (plan.fade === null) !== (next.fade === null)) return null
     let from = Infinity
     const part = (before: FilmTrack, after: FilmTrack) => {

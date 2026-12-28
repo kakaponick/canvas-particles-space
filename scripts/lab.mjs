@@ -165,6 +165,12 @@
 // changes is where a memo kept outside the copy is found: its key comes back as it was last, its output as
 // it was then. About a minute, most of it the scene's cold compile.
 //
+// views holds a second view of the matter (src/lib/second_view.ts) to the first, in VIEW_SCENES or the scene --preset and --set
+// give: the first's own camera seen again over the whole picture draws the bytes of the scene alone, and another camera's in a
+// window leaves the picture beside it and the matter as they were (lab/views.js). --cost times a frame of 1920 by 1080
+// instead, with none, an inset of a third and one as large as half the picture, at 24 000 particles and at 200 000, by turns
+// of 40 frames with the card waited for at each one's end.
+//
 // hlsl reads what a shader costs the card without the card's clock: every program the scene builds (those
 // `shaders` builds, the step, the past and the composite's variants, the traced disc's among them), its text
 // as ANGLE writes it in HLSL (WEBGL_debug_shaders, in a Chrome started with --enable-privileged-webgl-extensions)
@@ -262,6 +268,7 @@ const USAGE = 'node scripts/lab.mjs shaders [--moved <commit>]\n' +
   'node scripts/lab.mjs units [--frames 30] [--set \'<json>\']\n' +
   'node scripts/lab.mjs system [--frames 120] [--set \'<json>\'] [--cost]\n' +
   'node scripts/lab.mjs seek [--frames 240] [--at 120] [--preset <id>] [--set \'<json>\'] [--change <frame> --then \'<json>\'] [--seed 7]\n' +
+  'node scripts/lab.mjs views [--preset <id>] [--set \'<json>\'] [--frames 400] [--cost]\n' +
   'node scripts/lab.mjs hlsl [<before> [<after>]] [--only <words>] [--keep <folder>] [--loops] [--gates <sum>]   (each a checkout\'s folder or a commit)\n' +
   'node scripts/lab.mjs sheet [--tables <names>] [--every 1] [--deep 4] [--far 5] [--beyond 0] [--keep <file>]'
 
@@ -618,8 +625,69 @@ const SEEK_SCENES = [
   { name: 'the merger over the sheet, copied before the two meet', preset: 'merger', frames: 1500, at: 300 },
   { name: 'a star system, one body of it taken after the copy', settings: { starSystem: JSON.stringify([{ name: 'Star', mass: 0.02, radius: 0.7, closest: 6, tilt: 70, heat: 5800 }, { name: 'World', mass: 0.001, radius: 0.5, closest: 5, tilt: 80, phase: 120, color: '#4f7fb0' }, { name: 'Falls', mass: 0.0001, radius: 0.2, closest: 0.3, eccentricity: 1, tilt: 60, phase: -120 }]) }, frames: 240, at: 100 },
   { name: 'the sheet with its marks, beams and photons', preset: 'gravity-well', settings: { lightPath: 1, lightPathStraight: 1, spinAxisLine: 1, dragRings: 1, gridBeams: 1, gridFront: 1, gridFrontPhotons: 1, blackHoleSpin: 0.9 }, frames: 240, at: 100, change: 100, then: { gridBeamX: -8, gridFrontX: -6 } },
-  { name: 'a film whose hole is cut aside after the copy', settings: { fieldOrbit: 0.5 }, filmed: true, frames: 200, at: 100, change: 130, then: { blackHoleX: 0.3, blackHoleY: 0.6 } }
+  { name: 'a film whose hole is cut aside after the copy', settings: { fieldOrbit: 0.5 }, filmed: true, frames: 200, at: 100, change: 130, then: { blackHoleX: 0.3, blackHoleY: 0.6 } },
+  { name: 'a second view over a pair', settings: { companionSize: 0.7, orbitCount: 6 }, filmed: true, second: { camera: { cameraPitch: 80, cameraSpin: 30 } } },
+  { name: 'a second view that begins after the copy', settings: { fieldOrbit: 0.5, flowA: 0.5 }, filmed: true, second: { from: 150, camera: { cameraPitch: 80 } } }
 ]
+
+// The scenes `views` runs when given none, which together use what a view holds: the field and the ring's light, the stars'
+// traces and the flows on the sheet, a star system's layer with a neutron star's beams, a galaxy under the trails, a blast
+// round a moving pair, the traced disc with a finish, and a camera that moves by itself
+const VIEW_SCENES = [
+  { name: 'the defaults, the camera swaying and circling', settings: { cameraFloat: 3, cameraSpin: 40, cameraOwnSpeed: 1 } },
+  { name: 'stars, flows and matter on the sheet', settings: { orbitCount: 8, flowA: 0.6, gridSheet: 0.6, gridRide: 0.5, gridLensed: 0.5, blackHoleSpin: 0.9, spinAxisLine: 1 } },
+  { name: 'a pulsar', preset: 'pulsar' },
+  { name: 'a spiral galaxy', preset: 'spiral-galaxy' },
+  { name: 'a pair that turns', settings: { companionSize: 0.7, companionSpeed: 1 } },
+  // (its echo takes a fifth of a second a frame, and with no field there is no first light to wait out)
+  { name: 'a blast round a pair that moves, no field', settings: { companionSize: 0.7, companionSpeed: 1, blast: 2, fieldEnabled: false }, frames: 20 },
+  { name: 'the traced disc, bloomed and graded', preset: 'traced-disc', settings: { bloom: 0.6, gradeContrast: 1.3, filmGrain: 0.3 } }
+]
+const VIEW_COSTS = [
+  { name: 'the defaults' }, { name: 'the defaults at 200 000', settings: { numParticles: 200000 } }, { name: 'a pair', settings: { companionSize: 0.7, companionSpeed: 1, fieldOrbit: 0.5 } }
+]
+const COST_WINDOWS = [null, { x: 0.8, y: 0.2, width: 0.34, height: 0.34 }, { x: 0.75, y: 0.5, width: 0.5, height: 1 }]
+
+function viewsOptions (args) {
+  const opts = {}
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--cost') opts.cost = true
+    else if (args[i] === '--preset') opts.preset = args[++i]
+    else if (args[i] === '--set') opts.settings = JSON.parse(args[++i])
+    else if (args[i] === '--frames' && Number(args[i + 1]) > 0) opts.frames = Number(args[++i])
+    else throw new Error(`views has no option ${args[i]}`)
+  }
+  const { cost = false, frames, ...own } = opts
+  const scenes = Object.keys(own).length > 0 ? [{ name: 'the scene given', ...own }] : cost ? VIEW_COSTS : VIEW_SCENES
+  return { cost, scenes: scenes.map(scene => ({ ...scene, ...frames && { frames } })) }
+}
+
+function tellViews (results) {
+  const wrong = []
+  const told = ({ bytes, most }) => bytes === 0 ? 'the same bytes' : `${bytes} bytes apart, by ${most} at most`
+  for (const { name, frames, own, beside, window, matter, error } of results) {
+    console.log(`${name}, ${frames} frames: its own camera seen again: ${told(own)}; beside another camera's window: ${told(beside)}; the matter ${matter ? 'the same' : 'ANOTHER'}`)
+    if (own.bytes > 0) wrong.push(`${name}: the second view of one camera is another picture`)
+    if (beside.bytes > 0) wrong.push(`${name}: a second view moves the first`)
+    if (window === 0) wrong.push(`${name}: another camera's window shows what the first's did, so no second view was drawn`)
+    if (!matter) wrong.push(`${name}: a second view moves the matter`)
+    if (error !== 0) wrong.push(`${name}: the context said error ${error}`)
+  }
+  console.log(wrong.length > 0 ? `VERDICT a second view does not hold: ${wrong.join('; ')}` : `VERDICT a second view of one camera is the first's picture, and another's moves nothing of it, in ${results.length} scenes`)
+  return wrong.length === 0
+}
+
+function tellViewsCost (results) {
+  for (const { name, particles, runs } of results) {
+    const [alone] = runs
+    for (const { window, frame, main } of runs) {
+      const what = window ? `a window of ${window.width} by ${window.height}` : 'one view'
+      console.log(`${name}, ${particles} particles, ${what}: ${frame.toFixed(2)} ms a frame${window ? ` (+${(frame - alone.frame).toFixed(2)})` : ''}, ${main.toFixed(2)} of them the main thread's`)
+    }
+  }
+  console.log('VERDICT the cost of a second view, told')
+  return true
+}
 
 function seekOptions (args) {
   const opts = {}
@@ -908,7 +976,7 @@ async function hlsl (opts) {
 }
 
 const [command, ...rest] = process.argv.slice(2)
-if (!['shaders', 'mirrors', 'step', 'disc', 'units', 'system', 'seek', 'hlsl', 'sheet'].includes(command)) {
+if (!['shaders', 'mirrors', 'step', 'disc', 'units', 'system', 'seek', 'views', 'hlsl', 'sheet'].includes(command)) {
   console.log(USAGE)
   process.exit(command ? 1 : 0)
 }
@@ -937,7 +1005,7 @@ try {
   const widest = names.includes('--widest') ? Number(names.splice(names.indexOf('--widest'), 2)[1]) : undefined
   if (widest !== undefined && !(widest >= 1)) throw new Error('--widest takes how many gaps to tell, 1 or more')
   if (names.some(name => name.startsWith('--'))) throw new Error(`mirrors has no option ${names.find(name => name.startsWith('--'))}`)
-  const opts = command === 'step' ? stepOptions(rest) : ['disc', 'units', 'system'].includes(command) ? discOptions(rest) : command === 'seek' ? seekOptions(rest) : null
+  const opts = command === 'step' ? stepOptions(rest) : ['disc', 'units', 'system'].includes(command) ? discOptions(rest) : command === 'seek' ? seekOptions(rest) : command === 'views' ? viewsOptions(rest) : null
   const script = await bundle()
   if (command === 'shaders' || command === 'mirrors') {
     await getReady(async () => {
@@ -977,6 +1045,13 @@ try {
       const results = []
       for (const scene of opts) results.push({ ...JSON.parse(await browser.evaluate(`lab.run.seek(${JSON.stringify(scene)})`)), name: scene.name, waits: scene.waits })
       ok = tellSeek(results)
+    } else if (command === 'views') {
+      const results = []
+      for (const { name, ...scene } of opts.scenes) {
+        const asked = opts.cost ? `lab.run.viewsCost(${JSON.stringify({ ...scene, windows: COST_WINDOWS })})` : `lab.run.views(${JSON.stringify(scene)})`
+        results.push({ name, ...JSON.parse(await browser.evaluate(asked)) })
+      }
+      ok = opts.cost ? tellViewsCost(results) : tellViews(results)
     } else {
       ok = tellStep(JSON.parse(await browser.evaluate(`lab.run.step(${JSON.stringify(opts)})`)))
     }

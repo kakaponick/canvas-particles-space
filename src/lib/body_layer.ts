@@ -63,12 +63,31 @@ export interface BodyCamera {
   trail: number
   /** Whether the frame is drawn whole: it waits for the driver, and leaves nothing out */
   whole: boolean
+  /** Whether the second view of the scene is being drawn (docs/render.md, "A second view") */
+  second: boolean
 }
 
 export const createBodyCamera = (): BodyCamera => ({
   width: 1, height: 1, ratio: 1, zoom: 1, zoomX: 0, zoomY: 0, axisX: 0, axisY: 0, focal: 1, x: 0, y: 0, z: 1, centreX: 0, centreY: 0, parted: false, bends: 0,
-  trail: 0, whole: false
+  trail: 0, whole: false, second: false
 })
+
+/**
+ * What a pass keeps at the picture's size, a set for each view that draws by it, so two views by turns make nothing anew. `make`
+ * makes a set, its textures none yet, and `bind` puts on its units one taken again
+ */
+export function createViewSets<Kept> (make: () => Kept, bind: (kept: Kept) => void) {
+  const sets = [make()]
+  let taken = sets[0]
+  return {
+    sets,
+    take (second: boolean) {
+      const next = second ? sets[1] ??= make() : sets[0]
+      if (next !== taken) bind(taken = next)
+      return next
+    }
+  }
+}
 
 /** A body drawn by a pass of its own, as the renderer asks it. `Frame` is what it reads of a frame's numbers. */
 export interface BodyPass<Frame> {
@@ -123,6 +142,8 @@ export interface BodyLayers {
   close: () => void
   /** Points the composite program in use at the layer under the trails, or at the trails while it holds nothing */
   point: (program: WebGLProgram) => void
+  /** Puts these layers on their units, in the stead of another view's (docs/render.md, "A view") */
+  take: () => void
   dispose: () => void
 }
 
@@ -134,8 +155,11 @@ const NEAR = 2
 const WIDE = 3
 const CLEAR = new Float32Array([0, 0, 0, 1])
 
+/** What each composite program was last pointed at (`point`), one for all the views' layers */
+export type Pointed = Map<WebGLProgram, { at: WebGLUniformLocation | null, unit: number }>
+
 /** `openSystem`: BodyLayers', the system's own hand on its layer */
-export function createBodyLayers (gl: WebGL2RenderingContext, openSystem: () => boolean): BodyLayers {
+export function createBodyLayers (gl: WebGL2RenderingContext, pointed: Pointed, openSystem: () => boolean): BodyLayers {
   let texture: WebGLTexture | null = null
   let made = false
   // By the far part a pass draws into: that part and the near layer; the near layer alone, and the far half alone
@@ -150,7 +174,6 @@ export function createBodyLayers (gl: WebGL2RenderingContext, openSystem: () => 
   let behindBuffer: WebGLFramebuffer | null = null
   let behindWidth = 0
   let behindHeight = 0
-  const pointed = new Map<WebGLProgram, { at: WebGLUniformLocation | null, unit: number }>()
 
   function size () {
     if (made) return
@@ -280,6 +303,13 @@ export function createBodyLayers (gl: WebGL2RenderingContext, openSystem: () => 
       if (held.unit === unit) return
       held.unit = unit
       gl.uniform1i(held.at, unit)
+    },
+    take () {
+      gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.bodyLayers)
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.galaxy)
+      gl.bindTexture(gl.TEXTURE_2D, behindTexture)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
     },
     dispose () {
       for (const target of targets) gl.deleteFramebuffer(target)

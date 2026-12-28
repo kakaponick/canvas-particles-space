@@ -5,6 +5,7 @@
 // scripts/laws/film_programs.mjs plays films on the scene itself and holds that no frame takes a program that is not
 // named; one that did would build it there and then (drawWhole), late and never less than whole.
 import { applyTracks, type FilmPlan } from './film'
+import { insetFilm } from './film_inset'
 import { PROGRAM_PARTS, type FilmPrograms, type ProgramPart } from './particle_renderer'
 import { BLAST_KEYS, KEYS, OPENERS, addPrograms, answerOf, blastOpens, opensOf, type Settings } from './scene_programs'
 
@@ -44,8 +45,13 @@ const opensOfFilm = (plan: FilmPlan) => {
   return kept
 }
 
-/** The programs the film of `plan` is drawn with, `over` the settings the viewer has taken over from it */
+/** The programs the film of `plan` is drawn with, its inset's camera's among them, `over` the settings the viewer has taken over from it */
 export function filmPrograms (plan: FilmPlan, over: Settings = {}): FilmPrograms {
+  const inset = insetFilm(plan)
+  return inset ? programsWith(viewPrograms(plan, over), viewPrograms(inset, over)) : viewPrograms(plan, over)
+}
+
+function viewPrograms (plan: FilmPlan, over: Settings): FilmPrograms {
   const parts = new Set<ProgramPart>()
   const variants = new Set<number>()
   const steps = new Set<number>()

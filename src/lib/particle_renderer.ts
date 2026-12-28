@@ -21,7 +21,7 @@ import {
 } from './finish_shaders'
 import {
   copyBuffer, copyBytes, copyPixels, copyTarget, createFieldFeedback, dropTarget, startFieldPrograms, startStep,
-  type CopyTarget, type FieldCopy, type FieldFeedback, type FieldPrograms, type FieldInput, type StepBuild, type StepSources
+  type CopyTarget, type FieldCopy, type FieldFeedback, type FieldPrograms, type FieldInput, type FieldView, type StepBuild, type StepSources
 } from './field_feedback'
 import { copyState, putState, type StateCopy } from './state_copy'
 import type { SceneColor } from './scene_color'
@@ -42,7 +42,7 @@ import { RAY_IMAGE_ROWS, RAY_IMAGE_SIDE, rayImageTable } from './ray_image'
 import { LIGHT_TIME_COLUMNS, LIGHT_TIME_HEIGHT, lightTimeTable } from './light_time'
 import { ARRAY_UNITS, CUBE_UNITS, TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
 import { GAS_PARTS, GAS_TEXELS, gasTable } from './gas_light'
-import { LAID, LEFT, NEVER, createBodyCamera, createBodyLayers, type BodyPass } from './body_layer'
+import { LAID, LEFT, NEVER, createBodyCamera, createBodyLayers, type BodyPass, type Pointed } from './body_layer'
 import { BODIES, BODY_PARTS, type BodiesInput, type BodyPart, type BodyPartName } from './bodies'
 import { NEBULA_LAID } from './nebula'
 import { NEBULA_GAIN } from './composite_sky'
@@ -51,7 +51,7 @@ import type { EarthPainter } from './earth_painter'
 import { SUN_PROGRAMS } from './sun_pass'
 import { FACE_NEUTRON, FACE_PLANET, type SystemFrame } from './system_light'
 import { createSteadyTrails } from './steady_trails'
-import { createSystemHand, sendStrokeOrder, strokeOrderUniforms, systemNear, type SystemView } from './system_pass'
+import { createSystemHand, sendStrokeOrder, strokeOrderUniforms, systemNear, type SystemHand, type SystemLayers, type SystemSeen, type SystemView } from './system_pass'
 import { createNebulaCube, createNebulaMaps, startNebulaPrograms, type NebulaMaps, type NebulaPrograms } from './nebula_map'
 import { MOTION_EYE_ROWS, MOTION_ROWS, motionPlace, sendMotion } from './camera_motion'
 import { createPairRays, type PairRaysPass } from './pair_rays_pass'
@@ -147,7 +147,7 @@ export function trailRate (trailFade: number) {
 const FIRST_TRACE_ROWS = 640
 
 // The output is opaque and fully redrawn every frame, so the context skips alpha, depth and MSAA
-const CONTEXT_ATTRIBUTES: WebGLContextAttributes = {
+export const CONTEXT_ATTRIBUTES: WebGLContextAttributes = {
   alpha: false,
   antialias: false,
   depth: false,
@@ -822,7 +822,8 @@ export interface ParticleRenderer {
   setPlanetMap: (map: TexImageSource) => void
   setEarth: (painter: EarthPainter) => void
   clearScene: () => void
-  render: (frame: FrameInput) => void
+  // Draws a frame, and with `beside` a second view of the matter it steps over a window of the picture
+  render: (frame: FrameInput, beside?: SecondDrawn | null) => void
   // Only carries the newborn on through their past, as render does first, and draws nothing: a past begun
   // goes on with the numbers `frame` holds (scene.settle)
   settle: (frame: FrameInput) => void
@@ -851,7 +852,7 @@ export interface ParticleRenderer {
   load: (copy: RendererCopy) => boolean
   // Draws again what a copy does not hold and the next frame reads, from the frame put back with it: a star system's
   // layer, whose bodies' trails the next frame's are parted from
-  layAgain: (frame: FrameInput) => void
+  layAgain: (frame: FrameInput, beside?: FrameInput | null) => void
   drop: (copy: RendererCopy) => void
   // The field's records as the last step left them, read back from the card (`read` in field_feedback.ts):
   // for scene.measure, on demand, and never for a frame
@@ -881,11 +882,22 @@ export interface TrailLight {
   front: number
 }
 
-// What the renderer keeps between frames, copied (save above); `bytes` the memory it takes, on the card and off it
-export interface RendererCopy {
+/** A second view of the matter a frame steps (renderer.render): its own frame, the device pixels a CSS pixel its picture is drawn
+ *  at, and the window it shows of that picture's middle: the window's own middle and its sides, shares of the screen */
+export interface SecondDrawn {
+  frame: FrameInput
+  ratio: number
+  x: number
+  y: number
   width: number
   height: number
-  // The renderer's `own` whole, every number a frame reads from the one before (state_copy.ts)
+}
+
+// What a view keeps between frames, copied
+export interface ViewCopy {
+  width: number
+  height: number
+  // Its `own` whole, every number a frame reads from the one before (state_copy.ts), with the first's what the views share
   own: StateCopy | null
   scene: CopyTarget | null
   // The layers, each held only while it holds light (null: it did not)
@@ -894,6 +906,13 @@ export interface RendererCopy {
   frontLines: CopyTarget | null
   disc: CopyTarget | null
   discKept: boolean
+}
+const createViewCopy = (): ViewCopy => ({ width: 0, height: 0, own: null, scene: null, front: null, lines: null, frontLines: null, disc: null, discKept: false })
+
+// What the renderer keeps between frames, copied (save above): the first view's, and the second's while a frame has one;
+// `bytes` the memory it takes, on the card and off it
+export interface RendererCopy extends ViewCopy {
+  second: ViewCopy | null
   field: FieldCopy | null
   // The trails' ring of traces, its stretches (0: no trace was kept)
   traces: { buffer: WebGLBuffer | null, bytes: number } | null
@@ -1190,10 +1209,11 @@ export function createParticleRenderer (
   const field: FieldFeedback = madeField
   // What the renderer carries from one frame to the next on the main thread, the numbers a frame reads from the
   // one before, which a film's copy takes whole (save, state_copy.ts) as it does the scene's `own`: a number a
-  // later frame reads is a field of it, written once. What a frame draws from them stands on the card: the layers
-  // and the trails' ring a copy keeps beside it, and the tables worked out again from these keys as a copy is put
-  // back (load). What the card was sent by a version is `sent`'s, outside it
-  const own = {
+  // later frame reads is a field of `shared`, or of a view's `own` where a camera has a part in it (makeView), written
+  // once. What a frame draws from them stands on the card: the layers and the trails' ring a copy keeps beside it, and
+  // the tables worked out again from these keys as a copy is put back (load). What the card was sent by a version is
+  // `sent`'s, outside it
+  const shared = {
     // The trails' ring of traces: the stretches it has room for, where each kept row begins, how many stretches it
     // holds and how far the traces had dimmed when it was last flown (oldest first), the oldest row, the rows, and
     // how far the traces had dimmed at the last frame
@@ -1204,49 +1224,19 @@ export function createParticleRenderer (
     oldestRow: 0,
     rowCount: 0,
     traceDimmed: 0,
-    // The zoom the particles and the orbits were last drawn at: its fixed point in CSS pixels and the zoom; and the
-    // same for the frame before, which is where the particles' strokes start
-    layerZoomX: 0,
-    layerZoomY: 0,
-    layerZoom: 1,
-    zoomLaid: false,
-    fromZoomX: 0,
-    fromZoomY: 0,
-    fromZoom: 1,
-    // Whether each layer a later frame reads may hold light (Layer)
-    frontScene: { lit: false },
-    lines: { lit: false },
-    frontLines: { lit: false },
-    // Whether the composite pass reads the ring's light from the field; whether the layer of lines holds the flows
-    // as they now stand, and is read by the composite pass this frame; whether it holds the sheet Sheet Through
-    // Lens draws into it; whether the layer of lines in front of the holes holds this frame's lines; whether the
-    // last stepped frame had a front, whose sides a frame that only lays the flows takes; the share of its light
-    // the trail in front has kept since the front ended; the e-folds of fade both scene textures owe since their
-    // last fade (OWED_MOST, trailCarried)
-    ringLit: false,
-    flowsLaid: false,
-    orbitsShown: false,
-    sheetLaid: false,
-    frontLinesShown: false,
-    frontSides: false,
-    frontLeft: 0,
-    trailOwed: 0,
     // What the ring's texture holds (zeros, as made), so a ring that did not change, as one nothing feeds, stays
     // all zero and is not sent to the graphics card again every frame
     ringSent: new Uint8Array(RING_BINS),
-    // The shape the echo's still table holds (NaN: none); 1 while the frame's pair has its table and its rays are
-    // bent (0 sends the composite straight light); the moving pair's sheet table: the shape it holds (NaN: none),
-    // the shape it was traced for, which differs from it in the camera's place alone, and the pass it was traced
-    // by (0 the search's, 1 the one that seeks the light over the whole sky too), how much later than its distance
-    // at c the blast's own light reaches the camera through the pair that shape holds (sheetHere), and 1 while
-    // the frame's echo is the moving pair's
+    // The shape the echo's still table holds (NaN: none); the moving pair's sheet table: the shape it holds (NaN:
+    // none), the shape it was traced for, which differs from it in the camera's place alone, and the pass it was traced
+    // by (0 the search's, 1 the one that seeks the light over the whole sky too), and how much later than its distance
+    // at c the blast's own light reaches the camera through the pair that shape holds (sheetHere). Two views that ask
+    // two shapes have them traced in turn
     echoHeld: new Float64Array(ECHO_TABLE_SHAPE.length).fill(NaN),
-    echoBent: 0,
     sheetHeld: new Float64Array(ECHO_SHEET.length).fill(NaN),
     sheetTraced: new Float64Array(ECHO_SHEET.length).fill(NaN),
     echoSheetPass: 0,
     echoHere: 0,
-    echoMovingOn: 0,
     // What the flash's delay field was last solved for: the flash's distance from the hole and the reach, in throat
     // radii, and the medium (its strength NaN: none yet); whether that solve gave a field
     fieldFlash: 0,
@@ -1254,7 +1244,7 @@ export function createParticleRenderer (
     fieldMedium: createLightMedium(),
     fieldSolved: false
   }
-  own.fieldMedium.strength = NaN
+  shared.fieldMedium.strength = NaN
   // What the card was last sent of a table the scene hands over with a version (the holes' shadow outlines, the
   // merger's table) and which lay of each flow's path the lines' table holds
   // (FlowSettings.pathMade; -1: none since the texture was made). A copy put back forgets them, and each is sent
@@ -1470,7 +1460,6 @@ export function createParticleRenderer (
   // The bodies drawn by passes of their own (bodies.ts), a row each, their layers and the camera they are drawn by. Of a frame:
   // whether one it asks for still waits for its programs or its picture, those that can be drawn, farthest first, and how far
   // the nearest place of each is
-  const layers = createBodyLayers(gl, () => system.openGas())
   const bodyCamera = createBodyCamera()
   const bodies = BODY_ROWS.map(({ create }) => create(gl, parallelCompile))
   let bodiesDue = false
@@ -1493,27 +1482,6 @@ export function createParticleRenderer (
   const echoTableFramebuffer = gl.createFramebuffer()
   gl.bindFramebuffer(gl.FRAMEBUFFER, echoTableFramebuffer)
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, echoTableTexture, 0)
-  // The coarse grid of the camera's rays round a pair that moves or spins (echoMovingSeen in blast_echo_moving.ts,
-  // F30): a texel the ray of every second pixel each way, with a ring of rays round them, each its place on the
-  // sheet and its light-time there, drawn by the composite's own program in a pass before the composite. On a unit
-  // of its own (G18), which the Sheet Marks' table gave up for the clock's texture. Sized by the first frame that
-  // draws it, and again when the view's size changes
-  const echoGridTexture = gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.echoGrid)
-  gl.bindTexture(gl.TEXTURE_2D, echoGridTexture)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1, 1, 0, gl.RGBA, gl.FLOAT, null)
-  const echoGridFramebuffer = gl.createFramebuffer()
-  gl.bindFramebuffer(gl.FRAMEBUFFER, echoGridFramebuffer)
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, echoGridTexture, 0)
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-  // The grid's texels across and down
-  let echoGridAcross = 1
-  let echoGridDown = 1
   // The uniforms of the sheet table's pass (echoSheetFragmentShaderSource)
   const ECHO_SHEET_UNIFORMS = ['sheetFirst', 'sheetSecond', 'sheetSizes', 'sheetTurn', 'sheetFirstSpin', 'sheetSecondSpin', 'sheetNormal', 'sheetAxis',
     ...SHEET_CLOCK_UNIFORMS] as const
@@ -1549,7 +1517,7 @@ export function createParticleRenderer (
   let tableHolesUniform: CachedUniform | null = null
   let tableShapeUniform: CachedUniform | null = null
   // The frame's pair (ECHO_PAIR_FRAME's places) and the shape its table wants (the holes' distances from the
-  // blast, their r_s, the shared term, r0, the span); the shape the table holds is `own.echoHeld`
+  // blast, their r_s, the shared term, r0, the span); the shape the table holds is `shared.echoHeld`
   const echoFrame = new Float64Array(ECHO_PAIR_FRAME.length)
   const echoWanted = new Float64Array(ECHO_TABLE_SHAPE.length)
   // The same round a pair that moves or spins (the sheet's table in blast_echo_moving.ts, F16): a texel an angle
@@ -1635,7 +1603,7 @@ export function createParticleRenderer (
   }
   // The sheet table's two passes: 0 the search's, 1 where a hole outruns the blast's light, which seeks the light
   // over the whole sky too (F26); each its build, its program (undefined: not built yet) and its uniforms; the
-  // pass the wanted shape asks (echoSheetOutrun past 1) is `own.echoSheetPass`
+  // pass the wanted shape asks (echoSheetOutrun past 1) is `shared.echoSheetPass`
   const ECHO_SHEET_SOURCES = [echoSheetFragmentShaderSource, echoSheetOutrunShaderSource] as const
   const echoSheetBuilds: Array<ProgramBuild | null> = [null, null]
   const echoSheetPrograms: Array<WebGLProgram | null | undefined> = [undefined, undefined]
@@ -2151,35 +2119,14 @@ export function createParticleRenderer (
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   }
 
-  // The layer of lines: the orbiting stars' traces, the lattice and the flows, drawn anew every frame and
-  // read by the composite pass through the lens (`own.orbitsShown`, and `own.sheetLaid` while it holds the
-  // sheet Sheet Through Lens draws into it)
-  const lines = createLayer(TEXTURE_UNITS.lines, own.lines)
-  // While something can stand in front of the black holes (frontAway in the step's numbers): the
-  // particles nearer the camera than the holes keep their trails in a scene texture of their own, which
-  // fades as the scene texture does and is lit while the composite pass reads it; the lines nearer than the
-  // holes go into a layer of lines of their own (`own.frontLinesShown` while it holds this frame's lines).
-  // The trail in front is faded after the front ends until the brightest light the trails hold would be dark
-  // (`own.frontLeft`)
-  const frontScene = createLayer(TEXTURE_UNITS.frontScene, own.frontScene, true)
-  const frontLines = createLayer(TEXTURE_UNITS.frontLines, own.frontLines)
-
   // The stretches the stars have flown, a ring of records the layer is drawn from every frame. Rows of
   // them are written one after another and start again at the front when the end is reached, over the
-  // oldest. It holds `own.traceRoom` stretches: some ten seconds of the stars there are when the first is drawn,
+  // oldest. It holds `shared.traceRoom` stretches: some ten seconds of the stars there are when the first is drawn,
   // grown (growTraces) whenever a new row would land on one still lit, up to TRACE_CAPACITY, so a long trail
   // or many stars take the memory only once they are asked for; its rows are `own`'s
   let traceBuffer = gl.createBuffer()
-  // The stretches the buffer has room for, which a copy put back (load) may leave above own.traceRoom
+  // The stretches the buffer has room for, which a copy put back (load) may leave above shared.traceRoom
   let traceMade = 0
-
-  // Persistent scene texture: the trails live here between frames, the light of every stroke added in half
-  // floats, linear light above black (resize gives it its size)
-  const sceneTexture = createLinearTexture(TEXTURE_UNITS.scene)
-  const sceneFramebuffer = gl.createFramebuffer()
-  gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFramebuffer)
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTexture, 0)
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
 
   // A frame buffer that holds a layer the lens reads and its layer in front of the black holes side by
   // side: the stroke programs write both in one draw, each stroke into the one on its side. Both textures
@@ -2193,37 +2140,10 @@ export function createParticleRenderer (
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     return framebuffer
   }
-  const sceneBoth = createBoth(sceneTexture, frontScene.texture)
-  const linesBoth = createBoth(lines.texture, frontLines.texture)
-
-  // The light a frame's strokes lay, behind the holes and in front of them: two layers cleared for each frame,
-  // which the fade adds into the trails in one draw over the screen (fadeFragmentShaderSource). A stroke
-  // blended straight into the trails had the card read back from the lit half floats every pixel it covered,
-  // in the order the particles come, which was most of the stamp's time; a cleared layer gives a stroke's
-  // pixels for nothing until a stroke has been there (docs/frame_cost.md, "The stamp's time, part by part").
-  // They are R11F_G11F_B10F, 4 bytes a pixel and 7 significant bits (6 in blue): a frame's light rounded once
-  // to them before it joins the trails keeps the steady light within 0.6% in red and green and 1.3% in blue
-  // at every Trail Fade and frame rate, the most where faint strokes fall on a pixel others lit a thousand
-  // times brighter in the same frame (a model of the card's rounding); the trails' half floats round the sum.
-  // resize gives them their size
-  const freshTexture = createLinearTexture(TEXTURE_UNITS.fresh)
-  const freshFrontTexture = createLinearTexture(TEXTURE_UNITS.freshFront)
-  const freshFramebuffer = gl.createFramebuffer()
-  gl.bindFramebuffer(gl.FRAMEBUFFER, freshFramebuffer)
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, freshTexture, 0)
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-  const freshBoth = createBoth(freshTexture, freshFrontTexture)
-
-  // A star system's passes (system_pass.ts): its bodies' layer, and the depth the frame's strokes and lines are laid under
-  // while it is drawn; the strokes' uniforms there; and whether the layer holds the bodies as they now stand, which a
-  // resize takes
-  const system = createSystemHand(gl, parallelCompile, {
-    trails: sceneTexture, frontTrails: frontScene.texture, fresh: freshTexture, freshFront: freshFrontTexture, lines: lines.texture, frontLines: frontLines.texture
-  })
+  // The strokes' uniforms under a star system's depth
   let orderedUniforms: (typeof particleUniforms & ReturnType<typeof strokeOrderUniforms>) | null = null
   // The trails drawn anew while the camera moves (steady_trails.ts), made while Camera Trails is off
   const steady = createSteadyTrails(gl, parallelCompile)
-  let systemLaid = false
   // The motion of a camera seen at rest (sendMotion)
   const STILL = new Float32Array(4)
   const systemView: SystemView = { width: 1, height: 1, ratio: 1, zoom: 1, zoomX: 0, zoomY: 0 }
@@ -2248,34 +2168,11 @@ export function createParticleRenderer (
     system.draw(frame.system, frame.step, sideSpins, systemView, stepped)
   }
 
-  // The traced disc's map: the equator seen from straight above it, the flows that lie in it drawn anew
-  // whenever the flows are, its light in colour and its coverage in alpha. It gets its size the first time
-  // the disc is traced, and is read by the composite pass only while it is
-  const discMap = createLinearTexture(TEXTURE_UNITS.discMap)
-  const discFramebuffer = gl.createFramebuffer()
-  gl.bindFramebuffer(gl.FRAMEBUFFER, discFramebuffer)
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, discMap, 0)
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-  let discSized = false
+  // Canvas 2D source-over: color blends by its alpha, the scene alpha stays opaque
+  gl.disable(gl.DEPTH_TEST)
+  gl.enable(gl.BLEND)
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
 
-  // The finish pass's textures: the finished frame, which the composite pass and the sheet draw into while
-  // the frame blooms or is graded, and the levels the bloom halves it into, the first half the frame's size.
-  // All hold light in half floats: the frame, so the grade works on more than the 8 bits the screen takes
-  // and the frame is cut to them once, with a dither, at the very end; the levels, so a halo summed from
-  // eight of them neither stops at full nor bands. They get their sizes the first time a frame is finished,
-  // and again after a resize; until then they hold a texel each
-  const finishFrame = createLinearTexture(TEXTURE_UNITS.frame)
-  const finishFrameBuffer = gl.createFramebuffer()
-  gl.bindFramebuffer(gl.FRAMEBUFFER, finishFrameBuffer)
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, finishFrame, 0)
-  // The bloom's levels are the mip levels of one texture on `bloom` (G18): a pass draws into level k and reads
-  // level k - 1, the texture's base and top level set to it, a texture parameter and no binding, which WebGL2
-  // takes for no feedback loop, the level read not the one drawn. Its storage is fixed (texStorage2D), so any of
-  // its levels can be drawn into whatever its base and top; it is made anew, and bound, when the frame's size
-  // changes (sizeFinish). Each level keeps the bloom's own size, half the one above rounded up, in the lower
-  // corner of its mip level, which halving rounded down makes as large or larger; the passes read a level's
-  // own share of its mip level's texels (`fill`, levelAt in finish_shaders.ts). A framebuffer a level
   interface BloomLevel {
     framebuffer: WebGLFramebuffer | null
     width: number
@@ -2283,36 +2180,249 @@ export function createParticleRenderer (
     fillX: number
     fillY: number
   }
-  let bloomTexture = createLinearTexture(TEXTURE_UNITS.bloom)
-  const bloomLevels: BloomLevel[] = []
-  for (let level = 0; level < BLOOM_LEVELS; level++) {
-    bloomLevels.push({ framebuffer: gl.createFramebuffer(), width: 1, height: 1, fillX: 1, fillY: 1 })
+
+  // A view: what one camera's picture keeps from frame to frame and is drawn through, each texture on its own unit. The
+  // scene has one; a film that shows two has another made by the first frame that draws it, and the renderer takes them in
+  // turn (takeView). Of the field and of a star system it holds their own (FieldView, SystemSeen), of the bodies drawn by
+  // passes of their own the layers
+  function makeView (fieldView: FieldView, systemOf: (layers: SystemLayers) => SystemSeen) {
+    const own = {
+      // The zoom the particles and the orbits were last drawn at: its fixed point in CSS pixels and the zoom; and the
+      // same for the frame before, which is where the particles' strokes start
+      layerZoomX: 0,
+      layerZoomY: 0,
+      layerZoom: 1,
+      zoomLaid: false,
+      fromZoomX: 0,
+      fromZoomY: 0,
+      fromZoom: 1,
+      // Whether each layer a later frame reads may hold light (Layer)
+      frontScene: { lit: false },
+      lines: { lit: false },
+      frontLines: { lit: false },
+      // Whether the composite pass reads the ring's light from the field; whether the layer of lines holds the flows
+      // as they now stand, and is read by the composite pass this frame; whether it holds the sheet Sheet Through
+      // Lens draws into it; whether the layer of lines in front of the holes holds this frame's lines; whether the
+      // last stepped frame had a front, whose sides a frame that only lays the flows takes; the share of its light
+      // the trail in front has kept since the front ended; the e-folds of fade both scene textures owe since their
+      // last fade (OWED_MOST, trailCarried)
+      ringLit: false,
+      flowsLaid: false,
+      orbitsShown: false,
+      sheetLaid: false,
+      frontLinesShown: false,
+      frontSides: false,
+      frontLeft: 0,
+      trailOwed: 0,
+      // 1 while the frame's pair has its echo's table and its rays are bent (0 sends the composite straight light), and
+      // 1 while the frame's echo is the moving pair's
+      echoBent: 0,
+      echoMovingOn: 0
+    }
+    // The layer of lines: the orbiting stars' traces, the lattice and the flows, drawn anew every frame and
+    // read by the composite pass through the lens (`own.orbitsShown`, and `own.sheetLaid` while it holds the
+    // sheet Sheet Through Lens draws into it)
+    const lines = createLayer(TEXTURE_UNITS.lines, own.lines)
+    // While something can stand in front of the black holes (frontAway in the step's numbers): the
+    // particles nearer the camera than the holes keep their trails in a scene texture of their own, which
+    // fades as the scene texture does and is lit while the composite pass reads it; the lines nearer than the
+    // holes go into a layer of lines of their own (`own.frontLinesShown` while it holds this frame's lines).
+    // The trail in front is faded after the front ends until the brightest light the trails hold would be dark
+    // (`own.frontLeft`)
+    const frontScene = createLayer(TEXTURE_UNITS.frontScene, own.frontScene, true)
+    const frontLines = createLayer(TEXTURE_UNITS.frontLines, own.frontLines)
+
+    // Persistent scene texture: the trails live here between frames, the light of every stroke added in half
+    // floats, linear light above black (resize gives it its size)
+    const sceneTexture = createLinearTexture(TEXTURE_UNITS.scene)
+    const sceneFramebuffer = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFramebuffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTexture, 0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    const sceneBoth = createBoth(sceneTexture, frontScene.texture)
+    const linesBoth = createBoth(lines.texture, frontLines.texture)
+
+    // The light a frame's strokes lay, behind the holes and in front of them: two layers cleared for each frame,
+    // which the fade adds into the trails in one draw over the screen (fadeFragmentShaderSource). A stroke
+    // blended straight into the trails had the card read back from the lit half floats every pixel it covered,
+    // in the order the particles come, which was most of the stamp's time; a cleared layer gives a stroke's
+    // pixels for nothing until a stroke has been there (docs/frame_cost.md, "The stamp's time, part by part").
+    // They are R11F_G11F_B10F, 4 bytes a pixel and 7 significant bits (6 in blue): a frame's light rounded once
+    // to them before it joins the trails keeps the steady light within 0.6% in red and green and 1.3% in blue
+    // at every Trail Fade and frame rate, the most where faint strokes fall on a pixel others lit a thousand
+    // times brighter in the same frame (a model of the card's rounding); the trails' half floats round the sum.
+    // resize gives them their size
+    const freshTexture = createLinearTexture(TEXTURE_UNITS.fresh)
+    const freshFrontTexture = createLinearTexture(TEXTURE_UNITS.freshFront)
+    const freshFramebuffer = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, freshFramebuffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, freshTexture, 0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    const freshBoth = createBoth(freshTexture, freshFrontTexture)
+
+    // The coarse grid of the camera's rays round a pair that moves or spins (echoMovingSeen in blast_echo_moving.ts,
+    // F30): a texel the ray of every second pixel each way, with a ring of rays round them, each its place on the
+    // sheet and its light-time there, drawn by the composite's own program in a pass before the composite. On a unit
+    // of its own (G18), which the Sheet Marks' table gave up for the clock's texture. Sized by the first frame that
+    // draws it, and again when the view's size changes
+    const echoGridTexture = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.echoGrid)
+    gl.bindTexture(gl.TEXTURE_2D, echoGridTexture)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1, 1, 0, gl.RGBA, gl.FLOAT, null)
+    const echoGridFramebuffer = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, echoGridFramebuffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, echoGridTexture, 0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+
+    // The traced disc's map: the equator seen from straight above it, the flows that lie in it drawn anew
+    // whenever the flows are, its light in colour and its coverage in alpha. It gets its size the first time
+    // the disc is traced, and is read by the composite pass only while it is
+    const discMap = createLinearTexture(TEXTURE_UNITS.discMap)
+    const discFramebuffer = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, discFramebuffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, discMap, 0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+
+    // The finish pass's textures: the finished frame, which the composite pass and the sheet draw into while
+    // the frame blooms or is graded, and the levels the bloom halves it into, the first half the frame's size.
+    // All hold light in half floats: the frame, so the grade works on more than the 8 bits the screen takes
+    // and the frame is cut to them once, with a dither, at the very end; the levels, so a halo summed from
+    // eight of them neither stops at full nor bands. They get their sizes the first time a frame is finished,
+    // and again after a resize; until then they hold a texel each
+    const finishFrame = createLinearTexture(TEXTURE_UNITS.frame)
+    const finishFrameBuffer = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, finishFrameBuffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, finishFrame, 0)
+    // The bloom's levels are the mip levels of one texture on `bloom` (G18): a pass draws into level k and reads
+    // level k - 1, the texture's base and top level set to it, a texture parameter and no binding, which WebGL2
+    // takes for no feedback loop, the level read not the one drawn. Its storage is fixed (texStorage2D), so any of
+    // its levels can be drawn into whatever its base and top; it is made anew, and bound, when the frame's size
+    // changes (sizeFinish). Each level keeps the bloom's own size, half the one above rounded up, in the lower
+    // corner of its mip level, which halving rounded down makes as large or larger; the passes read a level's
+    // own share of its mip level's texels (`fill`, levelAt in finish_shaders.ts). A framebuffer a level
+    const bloomTexture = createLinearTexture(TEXTURE_UNITS.bloom)
+    const bloomLevels: BloomLevel[] = []
+    for (let level = 0; level < BLOOM_LEVELS; level++) {
+      bloomLevels.push({ framebuffer: gl.createFramebuffer(), width: 1, height: 1, fillX: 1, fillY: 1 })
+    }
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+
+    return {
+      own, lines, frontScene, frontLines, sceneTexture, sceneFramebuffer, sceneBoth, linesBoth, freshTexture, freshFrontTexture, freshFramebuffer, freshBoth,
+      echoGridTexture, echoGridFramebuffer, discMap, discFramebuffer, finishFrame, finishFrameBuffer, bloomTexture, bloomLevels,
+      // The grid's texels across and down
+      echoGridAcross: 1,
+      echoGridDown: 1,
+      // Whether the traced disc's map and the finish's textures have their sizes
+      discSized: false,
+      finishSized: false,
+      field: fieldView,
+      layers: createBodyLayers(gl, pointed, () => system.openGas()),
+      system: systemOf({
+        trails: sceneTexture, frontTrails: frontScene.texture, fresh: freshTexture, freshFront: freshFrontTexture, lines: lines.texture, frontLines: frontLines.texture
+      }),
+      // Whether the system's layer holds the bodies as they now stand, which a resize takes
+      systemLaid: false,
+      width: 1,
+      height: 1,
+      ratio: 1,
+      // What a view beside the first is finished into, laid over the first's picture
+      picture: null as CopyTarget | null
+    }
   }
-  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-  let finishSized = false
+  type View = ReturnType<typeof makeView>
 
-  // Canvas 2D source-over: color blends by its alpha, the scene alpha stays opaque
-  gl.disable(gl.DEPTH_TEST)
-  gl.enable(gl.BLEND)
-  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+  // What each composite program is pointed at (BodyLayers' point), and a star system's passes (system_pass.ts): its bodies'
+  // layer, and the depth the frame's strokes and lines are laid under while it is drawn
+  const pointed: Pointed = new Map()
+  let system: SystemHand
+  const first = makeView(field.first, seen => {
+    system = createSystemHand(gl, parallelCompile, seen)
+    return system.first
+  })
+  // The second view, once a frame has drawn one, and whether the last frame that stepped did: one that begins starts black
+  let second: View | null = null
+  let secondOn = false
+  // The view taken, its parts by their own names
+  let taken = first
+  let {
+    own, lines, frontScene, frontLines, sceneFramebuffer, sceneBoth, linesBoth, freshFramebuffer, freshBoth, echoGridFramebuffer, echoGridAcross, echoGridDown,
+    discFramebuffer, discSized, finishFrameBuffer, bloomTexture, bloomLevels, finishSized, layers, systemLaid, width, height, ratio
+  } = first
+  function takeView (next: View) {
+    if (next === taken) return
+    // What of the view changes as it is drawn goes back to it
+    taken.echoGridAcross = echoGridAcross
+    taken.echoGridDown = echoGridDown
+    taken.discSized = discSized
+    taken.bloomTexture = bloomTexture
+    taken.finishSized = finishSized
+    taken.systemLaid = systemLaid
+    taken.width = width
+    taken.height = height
+    taken.ratio = ratio
+    taken = next;
+    ({
+      own, lines, frontScene, frontLines, sceneFramebuffer, sceneBoth, linesBoth, freshFramebuffer, freshBoth, echoGridFramebuffer, echoGridAcross, echoGridDown,
+      discFramebuffer, discSized, finishFrameBuffer, bloomTexture, bloomLevels, finishSized, layers, systemLaid, width, height, ratio
+    } = next)
+    layers.take()
+    system.take(next.system)
+    field.take(next.field)
+    bindTo(TEXTURE_UNITS.lines, next.lines.texture)
+    bindTo(TEXTURE_UNITS.frontScene, next.frontScene.texture)
+    bindTo(TEXTURE_UNITS.frontLines, next.frontLines.texture)
+    bindTo(TEXTURE_UNITS.fresh, next.freshTexture)
+    bindTo(TEXTURE_UNITS.freshFront, next.freshFrontTexture)
+    bindTo(TEXTURE_UNITS.echoGrid, next.echoGridTexture)
+    bindTo(TEXTURE_UNITS.discMap, next.discMap)
+    bindTo(TEXTURE_UNITS.frame, next.finishFrame)
+    bindTo(TEXTURE_UNITS.bloom, next.bloomTexture)
+    // The scene's last: its unit is the one left active
+    bindTo(TEXTURE_UNITS.scene, next.sceneTexture)
+    // The outlines and the flows' paths a view hands over by a version are its own; the merger's table is the matter's
+    sent.shadow = -1
+    sent.companionShape = -1
+    sent.paths.fill(-1)
+    photonDrawer?.forget()
+    beamDrawer?.forget()
+    ringDrawer?.forget()
+    marksDrawer?.forget()
+    tellSize()
+  }
+  function bindTo (unit: number, texture: WebGLTexture | null) {
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+  }
 
-  let width = 1
-  let height = 1
-  let ratio = 1
   // What puts the picture on the screen when it is finer than it or smoothed
   const screenPass = createScreenPass(gl, parallelCompile, QUAD_VERTEX_COUNT)
 
-  // The picture at `pixelRatio` device pixels a CSS pixel, on a screen of `screenRatio`
+  // The picture at `pixelRatio` device pixels a CSS pixel, on a screen of `screenRatio`; every view is of the same CSS pixels
+  let cssWide = 1
+  let cssHigh = 1
   function resize (cssWidth: number, cssHeight: number, pixelRatio: number, screenRatio: number) {
-    ratio = pixelRatio
-    width = Math.max(1, Math.round(cssWidth * pixelRatio))
-    height = Math.max(1, Math.round(cssHeight * pixelRatio))
+    cssWide = cssWidth
+    cssHigh = cssHeight
     const screenWidth = Math.max(1, Math.round(cssWidth * screenRatio))
     const screenHeight = Math.max(1, Math.round(cssHeight * screenRatio))
     if (gl.canvas.width !== screenWidth) gl.canvas.width = screenWidth
     if (gl.canvas.height !== screenHeight) gl.canvas.height = screenHeight
+    sizeView(pixelRatio)
     screenPass.resize(width, height, screenWidth, screenHeight)
+  }
 
+  // Gives the view taken its size, at `pixelRatio` device pixels a CSS pixel
+  function sizeView (pixelRatio: number) {
+    ratio = pixelRatio
+    width = Math.max(1, Math.round(cssWide * pixelRatio))
+    height = Math.max(1, Math.round(cssHigh * pixelRatio))
     // The scene texture, on the unit left active, and the layers a frame's strokes are laid into
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null)
     for (const unit of [TEXTURE_UNITS.fresh, TEXTURE_UNITS.freshFront]) {
@@ -2320,8 +2430,6 @@ export function createParticleRenderer (
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R11F_G11F_B10F, width, height, 0, gl.RGB, gl.HALF_FLOAT, null)
     }
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-
-    gl.viewport(0, 0, width, height)
     // The layers get their new size when they are next opened: the lines are drawn anew then, and the
     // trails in front of the holes start again black, as the scene's do here
     for (const layer of [lines, frontScene, frontLines]) {
@@ -2334,7 +2442,12 @@ export function createParticleRenderer (
     systemLaid = false
     // The picture is drawn again at the new size; the orbits' traces are lines and outlast it
     wipeScene()
+    tellSize()
+  }
 
+  // Tells the programs that are told once the size of the view taken
+  function tellSize () {
+    gl.viewport(0, 0, width, height)
     gl.useProgram(particleProgram)
     setUniform2f(gl, particleUniforms.resolution, width, height)
     setUniform1f(gl, particleUniforms.pixelRatio, ratio)
@@ -2371,6 +2484,7 @@ export function createParticleRenderer (
 
   // A scene that starts over: the trails and the orbits' traces both go
   function clearScene () {
+    secondOn = false
     wipeScene()
     dropTraces()
   }
@@ -2482,8 +2596,8 @@ export function createParticleRenderer (
 
   // Forgets every trace
   function dropTraces () {
-    own.oldestRow = 0
-    own.rowCount = 0
+    shared.oldestRow = 0
+    shared.rowCount = 0
   }
 
   // Lays `count` stretches of the ring from `start` on below the table's bands (TABLE_GLSL in line_shaders.ts),
@@ -2517,29 +2631,29 @@ export function createParticleRenderer (
   // Gives the ring of traces room for `need` stretches or half as many again as it had, up to TRACE_CAPACITY,
   // in a new buffer that takes the kept rows over, oldest first from its front
   function growTraces (need: number) {
-    const room = Math.min(Math.max(need, Math.ceil(own.traceRoom * 1.5)), TRACE_CAPACITY)
+    const room = Math.min(Math.max(need, Math.ceil(shared.traceRoom * 1.5)), TRACE_CAPACITY)
     const grown = gl.createBuffer()
     gl.bindBuffer(gl.COPY_WRITE_BUFFER, grown)
     gl.bufferData(gl.COPY_WRITE_BUFFER, room * STRETCH_STRIDE, gl.DYNAMIC_DRAW)
-    if (own.rowCount > 0) {
+    if (shared.rowCount > 0) {
       // The kept rows lie in one run of the ring, or in two when they pass its end
-      const from = own.rowStart[own.oldestRow]
-      const newest = (own.oldestRow + own.rowCount - 1) % TRACE_ROWS
-      const to = own.rowStart[newest] + own.rowSize[newest]
-      const head = (from < to ? to : own.traceRoom) - from
+      const from = shared.rowStart[shared.oldestRow]
+      const newest = (shared.oldestRow + shared.rowCount - 1) % TRACE_ROWS
+      const to = shared.rowStart[newest] + shared.rowSize[newest]
+      const head = (from < to ? to : shared.traceRoom) - from
       gl.bindBuffer(gl.COPY_READ_BUFFER, traceBuffer)
       gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, from * STRETCH_STRIDE, 0, head * STRETCH_STRIDE)
       if (from >= to) gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, 0, head * STRETCH_STRIDE, to * STRETCH_STRIDE)
       gl.bindBuffer(gl.COPY_READ_BUFFER, null)
-      for (let i = 0; i < own.rowCount; i++) {
-        const row = (own.oldestRow + i) % TRACE_ROWS
-        own.rowStart[row] += own.rowStart[row] >= from ? -from : head
+      for (let i = 0; i < shared.rowCount; i++) {
+        const row = (shared.oldestRow + i) % TRACE_ROWS
+        shared.rowStart[row] += shared.rowStart[row] >= from ? -from : head
       }
     }
     gl.bindBuffer(gl.COPY_WRITE_BUFFER, null)
     gl.deleteBuffer(traceBuffer)
     traceBuffer = grown
-    own.traceRoom = room
+    shared.traceRoom = room
     recordsHeld = false
     traceMade = room
   }
@@ -2548,51 +2662,51 @@ export function createParticleRenderer (
   // with it, after it when a new one begins
   function keepRow (frame: FrameInput) {
     // The measure going back means the stars were made anew: their old traces are gone
-    if (frame.orbitDimmed < own.traceDimmed) dropTraces()
-    own.traceDimmed = frame.orbitDimmed
+    if (frame.orbitDimmed < shared.traceDimmed) dropTraces()
+    shared.traceDimmed = frame.orbitDimmed
 
     const count = frame.orbitCount
-    let newest = (own.oldestRow + own.rowCount - 1) % TRACE_ROWS
-    if (own.rowCount === 0 || frame.orbitRowNew || own.rowSize[newest] !== count) {
-      if (own.traceRoom === 0) growTraces(count * FIRST_TRACE_ROWS)
-      let start = own.rowCount === 0 ? 0 : own.rowStart[newest] + own.rowSize[newest]
-      if (start + count > own.traceRoom) start = 0
+    let newest = (shared.oldestRow + shared.rowCount - 1) % TRACE_ROWS
+    if (shared.rowCount === 0 || frame.orbitRowNew || shared.rowSize[newest] !== count) {
+      if (shared.traceRoom === 0) growTraces(count * FIRST_TRACE_ROWS)
+      let start = shared.rowCount === 0 ? 0 : shared.rowStart[newest] + shared.rowSize[newest]
+      if (start + count > shared.traceRoom) start = 0
       // A row that would land on the oldest, which is still lit, makes the ring larger first while it may grow
-      if (own.rowCount > 0 && own.traceRoom < TRACE_CAPACITY &&
-        own.rowStart[own.oldestRow] < start + count && own.rowStart[own.oldestRow] + own.rowSize[own.oldestRow] > start) {
-        const from = own.rowStart[own.oldestRow]
-        const to = own.rowStart[newest] + own.rowSize[newest]
-        growTraces((from < to ? to - from : own.traceRoom - from + to) + count)
-        start = own.rowStart[newest] + own.rowSize[newest]
-        if (start + count > own.traceRoom) start = 0
+      if (shared.rowCount > 0 && shared.traceRoom < TRACE_CAPACITY &&
+        shared.rowStart[shared.oldestRow] < start + count && shared.rowStart[shared.oldestRow] + shared.rowSize[shared.oldestRow] > start) {
+        const from = shared.rowStart[shared.oldestRow]
+        const to = shared.rowStart[newest] + shared.rowSize[newest]
+        growTraces((from < to ? to - from : shared.traceRoom - from + to) + count)
+        start = shared.rowStart[newest] + shared.rowSize[newest]
+        if (start + count > shared.traceRoom) start = 0
       }
       // The oldest rows give way where the new one lands, and when there is no row left to name it
-      while (own.rowCount > 0 && (own.rowCount === TRACE_ROWS ||
-        (own.rowStart[own.oldestRow] < start + count && own.rowStart[own.oldestRow] + own.rowSize[own.oldestRow] > start))) {
-        own.oldestRow = (own.oldestRow + 1) % TRACE_ROWS
-        own.rowCount--
+      while (shared.rowCount > 0 && (shared.rowCount === TRACE_ROWS ||
+        (shared.rowStart[shared.oldestRow] < start + count && shared.rowStart[shared.oldestRow] + shared.rowSize[shared.oldestRow] > start))) {
+        shared.oldestRow = (shared.oldestRow + 1) % TRACE_ROWS
+        shared.rowCount--
       }
-      newest = (own.oldestRow + own.rowCount) % TRACE_ROWS
-      own.rowStart[newest] = start
-      own.rowSize[newest] = count
-      own.rowCount++
+      newest = (shared.oldestRow + shared.rowCount) % TRACE_ROWS
+      shared.rowStart[newest] = start
+      shared.rowSize[newest] = count
+      shared.rowCount++
     }
-    own.rowFlown[newest] = frame.orbitDimmed
+    shared.rowFlown[newest] = frame.orbitDimmed
 
     gl.bindBuffer(gl.ARRAY_BUFFER, traceBuffer)
-    gl.bufferSubData(gl.ARRAY_BUFFER, own.rowStart[newest] * STRETCH_STRIDE, frame.orbitRow, 0, count * STRETCH_FLOATS)
+    gl.bufferSubData(gl.ARRAY_BUFFER, shared.rowStart[newest] * STRETCH_STRIDE, frame.orbitRow, 0, count * STRETCH_FLOATS)
     // and below the table's bands while they hold the ring (putRecords)
     if (recordsHeld) {
       if (rowWords?.buffer !== frame.orbitRow.buffer || rowWords.byteOffset !== frame.orbitRow.byteOffset) {
         rowWords = new Uint32Array(frame.orbitRow.buffer, frame.orbitRow.byteOffset, frame.orbitRow.length)
       }
-      putRecords(own.rowStart[newest], count, rowWords)
+      putRecords(shared.rowStart[newest], count, rowWords)
     }
 
     // Rows that have gone dark are let go, oldest first
-    while (own.rowCount > 1 && frame.orbitDimmed - own.rowFlown[own.oldestRow] > 1) {
-      own.oldestRow = (own.oldestRow + 1) % TRACE_ROWS
-      own.rowCount--
+    while (shared.rowCount > 1 && frame.orbitDimmed - shared.rowFlown[shared.oldestRow] > 1) {
+      shared.oldestRow = (shared.oldestRow + 1) % TRACE_ROWS
+      shared.rowCount--
     }
   }
 
@@ -2706,31 +2820,31 @@ export function createParticleRenderer (
   // drawn in its first slice and the slices past one in one draw an image of the spares the trails ask
   function drawOrbits (frame: FrameInput, front: number, target: WebGLFramebuffer | null) {
     // The kept rows lie in one run of the ring, or in two when they pass its end
-    const newest = (own.oldestRow + own.rowCount - 1) % TRACE_ROWS
-    const from = own.rowStart[own.oldestRow]
-    const to = own.rowStart[newest] + own.rowSize[newest]
-    const head = from < to ? to - from : own.traceRoom - from
+    const newest = (shared.oldestRow + shared.rowCount - 1) % TRACE_ROWS
+    const from = shared.rowStart[shared.oldestRow]
+    const to = shared.rowStart[newest] + shared.rowSize[newest]
+    const head = from < to ? to - from : shared.traceRoom - from
     const stretches = from < to ? head : head + to
     const trails = Math.ceil(stretches / FLOW_SEGMENTS)
     const step = frame.step
     const cut = cutsDrawn(step, front)
     if (cut) {
       // The table's texture holds the ring below its bands, and the trails' turns are read from there
-      const rows = Math.ceil(own.traceRoom / RECORDS_ACROSS)
+      const rows = Math.ceil(shared.traceRoom / RECORDS_ACROSS)
       if (rows > recordRows) {
         recordRows = rows
         recordsHeld = false
       }
       makeCuts(target)
       if (!recordsHeld) {
-        putRecords(0, own.traceRoom, null)
+        putRecords(0, shared.traceRoom, null)
         recordsHeld = true
       }
       gl.useProgram(orbitCutProgram)
       sendOrbit(orbitCutUniforms, frame, front)
       setUniform1f(gl, orbitCutUniforms.stretches, stretches)
       setUniform1f(gl, orbitCutUniforms.ringFrom, from)
-      setUniform1f(gl, orbitCutUniforms.ringRoom, own.traceRoom)
+      setUniform1f(gl, orbitCutUniforms.ringRoom, shared.traceRoom)
       keepTrails(trails, FLOW_TURN_FLOATS)
       drawTable(trails, FLOW_TURN_FLOATS, sumAsks(trails, FLOW_TURN_FLOATS), flowCutBuffer, FIRST_KEPT, FLOW_TURN_FLOATS * 4, trails * ORBIT_SPARES, 0, CUT_TEXELS, target)
     }
@@ -2752,7 +2866,7 @@ export function createParticleRenderer (
     if (cut) {
       setUniform1f(gl, orbitUniforms.particles, trails)
       setUniform1f(gl, orbitUniforms.ringFrom, from)
-      setUniform1f(gl, orbitUniforms.ringRoom, own.traceRoom)
+      setUniform1f(gl, orbitUniforms.ringRoom, shared.traceRoom)
     }
 
     gl.bindBuffer(gl.ARRAY_BUFFER, traceBuffer)
@@ -3319,7 +3433,7 @@ export function createParticleRenderer (
     }
     echoTableShape(echoWanted, echoFrame, settings.echoDepth)
     let held = true
-    for (let i = 0; i < echoWanted.length; i++) held &&= echoWanted[i] === own.echoHeld[i]
+    for (let i = 0; i < echoWanted.length; i++) held &&= echoWanted[i] === shared.echoHeld[i]
     if (!held) {
       if (echoTableProgram === undefined) {
         // On the page a table the driver still compiles leaves the light straight meanwhile
@@ -3342,7 +3456,7 @@ export function createParticleRenderer (
         }
       }
       if (!traceStill(echoWanted)) return
-      own.echoHeld.set(echoWanted)
+      shared.echoHeld.set(echoWanted)
     }
     own.echoBent = 1
   }
@@ -3370,7 +3484,7 @@ export function createParticleRenderer (
   // camera, the composite is sent straight light. Leaves the screen bound
   function layMovingEcho (settings: CompositeSettings) {
     echoMovingFrame(echoFrame, settings.echoTurnX, settings.echoTurnY, settings.echoTurnZ, settings.lightCrossTime,
-      settings.echoFirstSpinX, settings.echoFirstSpinY, settings.echoFirstSpinZ, settings.echoSecondSpinX, settings.echoSecondSpinY, settings.echoSecondSpinZ, own.echoHere,
+      settings.echoFirstSpinX, settings.echoFirstSpinY, settings.echoFirstSpinZ, settings.echoSecondSpinX, settings.echoSecondSpinY, settings.echoSecondSpinZ, shared.echoHere,
       settings.echoClock)
     sendClockTable(0, frameClockTable(echoFrame, settings.echoSince, clockData, frameSpan))
   }
@@ -3382,7 +3496,7 @@ export function createParticleRenderer (
     let traced = true
     let shot = true
     for (let i = 0; i < sheetWanted.length; i++) {
-      if (sheetWanted[i] === own.sheetHeld[i]) continue
+      if (sheetWanted[i] === shared.sheetHeld[i]) continue
       shot = false
       if (i < ECHO_SHEET.camera || i >= ECHO_SHEET.camera + 3) traced = false
     }
@@ -3417,14 +3531,14 @@ export function createParticleRenderer (
       }
       const here = sheetHere(sheetWanted)
       if (here < 0) return
-      own.echoHere = here
+      shared.echoHere = here
       layMovingEcho(settings)
       if (!traced) {
         traceSheet(sheetWanted, pass)
-        own.sheetTraced.set(sheetWanted)
-        own.echoSheetPass = pass
+        shared.sheetTraced.set(sheetWanted)
+        shared.echoSheetPass = pass
       }
-      own.sheetHeld.set(sheetWanted)
+      shared.sheetHeld.set(sheetWanted)
     }
     own.echoBent = 1
     own.echoMovingOn = 1
@@ -3688,6 +3802,7 @@ export function createParticleRenderer (
     camera.centreX = c.centerX
     camera.centreY = c.centerY
     camera.whole = whole > 0
+    camera.second = taken !== first
   }
 
   // `kneed`: whether the composite takes the film's knee; a finished frame's is the finish's, after its bloom and grade
@@ -3728,7 +3843,7 @@ export function createParticleRenderer (
     if (own.echoMovingOn > 0 && !echoMoves) own.echoBent = 0
     if ((variant & PAIR_VARIANT) > 0 && pairPass) {
       placeSky(settings)
-      pairPass.draw(settings, width, height, ratio, skyCamera, own.ringSent)
+      pairPass.draw(settings, width, height, ratio, skyCamera, shared.ringSent, taken !== first)
       gl.enable(gl.BLEND)
       gl.bindFramebuffer(gl.FRAMEBUFFER, target)
       gl.viewport(0, 0, width, height)
@@ -4028,8 +4143,8 @@ export function createParticleRenderer (
     put4(gl, u.echo, 'camera', settings.echoCamera, 'depth', settings.echoDepth, 'traced', echoRound && own.echoBent === 0 ? 0 : settings.echoTraced, 'unit', settings.echoUnit * ratio)
     put4(gl, u.echoGrowth, 'carry', settings.echoCarry, 'lift', settings.echoLift, 'turn', settings.echoTurn, 'deep', settings.echoDeep)
     put4(gl, u.echoPair, 'on', echoRound ? 1 : 0, 'shared', echoFrame[ECHO_PAIR_FRAME.shared],
-      'r0', own.echoBent > 0 ? (echoMoves ? own.sheetHeld[ECHO_SHEET.r0] : own.echoHeld[ECHO_TABLE_SHAPE.r0]) : 1,
-      'span', own.echoBent > 0 ? (echoMoves ? own.sheetHeld[ECHO_SHEET.span] : own.echoHeld[ECHO_TABLE_SHAPE.span]) : 1)
+      'r0', own.echoBent > 0 ? (echoMoves ? shared.sheetHeld[ECHO_SHEET.r0] : shared.echoHeld[ECHO_TABLE_SHAPE.r0]) : 1,
+      'span', own.echoBent > 0 ? (echoMoves ? shared.sheetHeld[ECHO_SHEET.span] : shared.echoHeld[ECHO_TABLE_SHAPE.span]) : 1)
     if (echoRound && echoMoves) {
       const F = ECHO_PAIR_FRAME
       const turn = Math.hypot(echoFrame[F.turn], echoFrame[F.turn + 1], echoFrame[F.turn + 2])
@@ -4188,28 +4303,28 @@ export function createParticleRenderer (
     const reach = Math.pow(2, Math.ceil(Math.log2(Math.max(corner, 2)) * 4) / 4)
     const medium = grid.medium
     // The field turns with the spin's sense in the shader (u_flashField's turn): its size is what is solved for
-    if (frontField && Math.abs(flash - own.fieldFlash) <= flash * 1e-5 && reach === own.fieldReach && sameField(medium, own.fieldMedium) &&
-      Math.abs(medium.spin) === Math.abs(own.fieldMedium.spin)) return own.fieldSolved
+    if (frontField && Math.abs(flash - shared.fieldFlash) <= flash * 1e-5 && reach === shared.fieldReach && sameField(medium, shared.fieldMedium) &&
+      Math.abs(medium.spin) === Math.abs(shared.fieldMedium.spin)) return shared.fieldSolved
     if (!frontField) frontField = createFrontField()
-    own.fieldFlash = flash
-    own.fieldReach = reach
-    copyMedium(own.fieldMedium, medium)
+    shared.fieldFlash = flash
+    shared.fieldReach = reach
+    copyMedium(shared.fieldMedium, medium)
     // These are radii of the sheet; the field stands on the medium's nodes, as the grid's shader reads it
-    own.fieldSolved = frontField.solveSheet(flash, reach, medium)
-    if (own.fieldSolved) sendFlash(frontField)
-    return own.fieldSolved
+    shared.fieldSolved = frontField.solveSheet(flash, reach, medium)
+    if (shared.fieldSolved) sendFlash(frontField)
+    return shared.fieldSolved
   }
   function sendFlash (solved: FrontField) {
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.flashDelay)
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FRONT_FIELD_RADII, solved.turn ? FRONT_FIELD_ROWS : FRONT_FIELD_ANGLES, gl.RED, gl.FLOAT, solved.delay)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
-  // The ring's energy as `own.ringSent` holds it, onto its half of the merger's texture's last row: each bin's and the
+  // The ring's energy as `shared.ringSent` holds it, onto its half of the merger's texture's last row: each bin's and the
   // step to the next one's, the last's to the first's (ringFedAt of composite_bodies.ts)
   function sendRing () {
     for (let bin = 0; bin < RING_BINS; bin++) {
-      ringTexels[4 * bin] = own.ringSent[bin] / 255
-      ringTexels[4 * bin + 1] = (own.ringSent[(bin + 1) % RING_BINS] - own.ringSent[bin]) / 255
+      ringTexels[4 * bin] = shared.ringSent[bin] / 255
+      ringTexels[4 * bin + 1] = (shared.ringSent[(bin + 1) % RING_BINS] - shared.ringSent[bin]) / 255
     }
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.mergerTable)
     gl.texSubImage2D(gl.TEXTURE_2D, 0, MERGER_RING_FROM, MERGER_RING_ROW, RING_BINS, 1, gl.RGBA, gl.FLOAT, ringTexels)
@@ -4343,13 +4458,53 @@ export function createParticleRenderer (
     field.settle(frame)
   }
 
-  function render (frame: FrameInput) {
+  function render (frame: FrameInput, beside: SecondDrawn | null = null) {
     leftOut = 0
-    const parts = frameParts(frame)
-    if (import.meta.env?.DEV && whole > 0 && expected) tellMissedParts(parts, frame.step.gates)
     // Whether or not this frame steps, so a step with no time in it (a film's first frame, the page's field
     // born into its own scene) finds them as the stream. A frame of no particles (drawIdle) leaves them be
     if (frame.fieldCount > 0) settle(frame)
+    drawView(frame, true)
+    if (beside) drawBeside(beside)
+    else if (frame.updateScene) secondOn = false
+  }
+
+  // The second view of the matter the first has just stepped, by its own frame, and over the first's picture the window of
+  // it `beside` asks for. The first is left taken, the screen bound
+  function drawBeside (beside: SecondDrawn) {
+    second ??= makeView(field.createView(), system.createView)
+    takeView(second)
+    if (ratio !== beside.ratio || width !== Math.max(1, Math.round(cssWide * ratio)) || height !== Math.max(1, Math.round(cssHigh * ratio))) sizeView(beside.ratio)
+    if (!secondOn) {
+      secondOn = true
+      wipeScene()
+      own.zoomLaid = false
+      field.forgetPicture()
+    }
+    drawView(beside.frame, false)
+    const picture = second.picture
+    const wide = width
+    const high = height
+    takeView(first)
+    if (!beside.frame.present || !picture) return
+    // Its window, whole device pixels of the screen, and as many of its picture's from the middle
+    const { canvas } = gl
+    const across = Math.min(Math.round(beside.width * canvas.width), wide)
+    const down = Math.min(Math.round(beside.height * canvas.height), high)
+    const left = Math.round(beside.x * canvas.width - across / 2)
+    const bottom = Math.round((1 - beside.y) * canvas.height - down / 2)
+    const x = (wide - across) >> 1
+    const y = (high - down) >> 1
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, picture.framebuffer)
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null)
+    gl.blitFramebuffer(x, y, x + across, y + down, left, bottom, left + across, bottom + down, gl.COLOR_BUFFER_BIT, gl.NEAREST)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  }
+
+  // Draws the view taken: its picture of the field's step, its trails, its layers and its composite. The first steps the
+  // field, keeps the stars' traces and is put on the screen; the second is finished into a picture of its own
+  function drawView (frame: FrameInput, leads: boolean) {
+    const parts = frameParts(frame)
+    if (import.meta.env?.DEV && whole > 0 && expected) tellMissedParts(parts, frame.step.gates)
     // A film's first frame has no step in it, and its layers hold nothing yet: it lays its zoom too
     if (frame.updateScene || !own.zoomLaid) {
       own.zoomLaid = true
@@ -4384,8 +4539,10 @@ export function createParticleRenderer (
       sendMergerTable(frame.composite)
       sendRayImage(frame.step.rayImage > 0)
       sendLightTime(frame.step.frontAway > 0)
-      shapeCensus.use(frame.shape)
-      field.step(frame)
+      if (leads) {
+        shapeCensus.use(frame.shape)
+        field.step(frame)
+      } else field.see(frame)
       field.lightRing(frame)
       own.ringLit = field.ringKept && frame.step.ringEnergy !== null
       gl.viewport(0, 0, width, height)
@@ -4401,9 +4558,10 @@ export function createParticleRenderer (
       const due = own.trailOwed + rate * lasted
       // With Camera Trails off a frame the camera moved in drops what the trails hold, laid where it saw it before, and
       // lays them whole as it sees them now (steady_trails.ts)
-      if (!steady.ready(frame.steadyTrails, whole > 0)) leftOut++
-      if (steady.stretch) layHoleSpins(frame.step)
-      const anew = steady.step(field.count(), lasted, rate, frame.step, sidePose, systemView, field.bindMatter, field.bindPicture)
+      // (the first view's alone: a film, which alone has a second, keeps its camera's trails)
+      if (leads && !steady.ready(frame.steadyTrails, whole > 0)) leftOut++
+      if (leads && steady.stretch) layHoleSpins(frame.step)
+      const anew = leads && steady.step(field.count(), lasted, rate, frame.step, sidePose, systemView, field.bindMatter, field.bindPicture)
       const fades = anew || due > OWED_MOST
       own.trailOwed = fades ? 0 : due
       // The light the frame's strokes lay, carried at the share the trails now hold their light at: a trail drawn anew
@@ -4447,7 +4605,7 @@ export function createParticleRenderer (
       const sheetLensed = frame.grid.brightness > 0 && frame.grid.lensed > 0
       const linesShown = latticeShown || own.flowsLaid || sheetLensed
       const anyLines = frame.orbitCount > 0 || linesShown
-      if (frame.orbitCount > 0) keepRow(frame)
+      if (leads && frame.orbitCount > 0) keepRow(frame)
       if (anyLines) {
         // Both layers start black, and one draw of each kind of line writes the two
         openLayer(lines)
@@ -4474,14 +4632,14 @@ export function createParticleRenderer (
       // The last star gone, its traces go with it
       if (frame.orbitCount === 0) {
         if (!linesShown) clearLayer(lines)
-        dropTraces()
+        if (leads) dropTraces()
       }
       own.orbitsShown = anyLines
       own.frontLinesShown = inFront && anyLines
       if (!own.frontLinesShown) clearLayer(frontLines)
 
-      if (frame.ringFed && !sameBytes(own.ringSent, frame.ringTexels)) {
-        own.ringSent.set(frame.ringTexels)
+      if (leads && frame.ringFed && !sameBytes(shared.ringSent, frame.ringTexels)) {
+        shared.ringSent.set(frame.ringTexels)
         sendRing()
       }
     }
@@ -4529,8 +4687,9 @@ export function createParticleRenderer (
     prepareEcho(frame.composite)
     drawBodies(frame, parts)
     prepareNebula(frame.composite, parts)
-    // The screen itself, or the picture the last passes smooth or bring down to it (screen_pass.ts)
-    const shown = screenPass.target()
+    // The screen itself, or the picture the last passes smooth or bring down to it (screen_pass.ts), or the second view's
+    if (!leads) taken.picture = copyTarget(gl, taken.picture, width, height, gl.RGBA8)
+    const shown = leads ? screenPass.target() : taken.picture?.framebuffer ?? null
     if (finished) {
       if (!finishSized) sizeFinish()
       gl.bindFramebuffer(gl.FRAMEBUFFER, finishFrameBuffer)
@@ -4596,7 +4755,7 @@ export function createParticleRenderer (
       const halo = bloomed ? bloom(frame.bloom) : 0
       finish(frame.bloom, halo, frame.photo, frame.grade, frame.composite, shown)
     }
-    if (shown && !screenPass.show(whole > 0)) leftOut++
+    if (leads && shown && !screenPass.show(whole > 0)) leftOut++
   }
 
   // Gives the finished frame's texture the frame's size, and each level of the bloom half the size of the
@@ -4790,14 +4949,11 @@ export function createParticleRenderer (
   }
   const targetBytes = (target: CopyTarget | null) => target ? target.width * target.height * (target.format === gl.RGBA16F ? 8 : 4) : 0
 
-  function save (into: RendererCopy | null): RendererCopy {
-    const copy: RendererCopy = into ?? {
-      width: 0, height: 0, own: null, scene: null, front: null, lines: null, frontLines: null, disc: null,
-      discKept: false, field: null, traces: null, traceRoom: 0, bytes: 0
-    }
+  // The view taken, copied into `copy`
+  function saveView (copy: ViewCopy, ...beside: object[]) {
     copy.width = width
     copy.height = height
-    copy.own = copyState([own])
+    copy.own = copyState([own, ...beside])
     copy.scene = keepLayer(copy.scene, sceneFramebuffer, width, height, gl.RGBA16F)
     // The layers a later frame reads without drawing them again first: the trails in front of the holes while
     // lit, and the lines and the disc's map, which a frame that moves nothing shows as the last step left them.
@@ -4807,56 +4963,88 @@ export function createParticleRenderer (
     copy.frontLines = keepLit(copy.frontLines, frontLines)
     copy.discKept = discSized
     if (discSized) copy.disc = keepLayer(copy.disc, discFramebuffer, DISC_CROSSINGS * DISC_MAP_SIZE, DISC_MAP_SIZE)
-    copy.field = field.save(copy.field)
-    copy.traceRoom = own.rowCount > 0 ? own.traceRoom : 0
+  }
+  const viewBytes = (copy: ViewCopy) =>
+    targetBytes(copy.scene) + targetBytes(copy.front) + targetBytes(copy.lines) + targetBytes(copy.frontLines) + targetBytes(copy.disc) + (copy.own?.bytes ?? 0)
+
+  function save (into: RendererCopy | null): RendererCopy {
+    const copy: RendererCopy = into ?? { ...createViewCopy(), second: null, field: null, traces: null, traceRoom: 0, bytes: 0 }
+    saveView(copy, shared)
+    if (secondOn && second) {
+      takeView(second)
+      saveView(copy.second ??= createViewCopy())
+      takeView(first)
+    } else if (copy.second) {
+      dropView(copy.second)
+      copy.second = null
+    }
+    copy.field = field.save(copy.field, secondOn && second ? second.field : null)
+    copy.traceRoom = shared.rowCount > 0 ? shared.traceRoom : 0
     if (copy.traceRoom > 0) {
       copy.traces = copyBuffer(gl, copy.traces, copy.traceRoom * STRETCH_STRIDE)
       copyBytes(gl, traceBuffer, copy.traces.buffer, copy.traceRoom * STRETCH_STRIDE)
     }
-    copy.bytes = targetBytes(copy.scene) + targetBytes(copy.front) + targetBytes(copy.lines) + targetBytes(copy.frontLines) + targetBytes(copy.disc) +
-      (copy.field.records?.bytes ?? 0) + (copy.field.pictures?.bytes ?? 0) + (copy.field.ring ? RING_BINS * 2 * 2 : 0) + (copy.traces?.bytes ?? 0) + copy.own.bytes
+    copy.bytes = viewBytes(copy) + (copy.second ? viewBytes(copy.second) : 0) + (copy.field.records?.bytes ?? 0) +
+      (copy.field.pictures?.bytes ?? 0) + (copy.field.second?.pictures?.bytes ?? 0) + (copy.field.ring ? RING_BINS * 2 * 2 : 0) + (copy.traces?.bytes ?? 0)
     return copy
   }
 
-  function load (copy: RendererCopy) {
-    // A copy from before a resize, or of a layer this renderer has not opened at this size, does not fit
-    if (copy.width !== width || copy.height !== height || !copy.own || !copy.scene || !copy.field) return false
-    if ((copy.front && !frontScene.sized) || (copy.lines && !lines.sized) || (copy.frontLines && !frontLines.sized) ||
-      (copy.discKept && (!copy.disc || !discSized))) return false
-    // Everything the frames carried, its layers' lit with it
+  // Whether a view's copy fits the view taken: not one from before a resize, or of a layer it has not opened at this size
+  function fits (copy: ViewCopy) {
+    if (copy.width !== width || copy.height !== height || !copy.own || !copy.scene) return false
+    return !((copy.front && !frontScene.sized) || (copy.lines && !lines.sized) || (copy.frontLines && !frontLines.sized) ||
+      (copy.discKept && (!copy.disc || !discSized)))
+  }
+
+  // Everything the frames carried of the view taken, its layers' lit with it
+  function loadView (copy: ViewCopy) {
+    if (!copy.own || !copy.scene) return
     putState(copy.own)
     copyPixels(gl, copy.scene.framebuffer, sceneFramebuffer, width, height)
     if (copy.front) copyPixels(gl, copy.front.framebuffer, frontScene.framebuffer, width, height)
     if (copy.lines) copyPixels(gl, copy.lines.framebuffer, lines.framebuffer, width, height)
     if (copy.frontLines) copyPixels(gl, copy.frontLines.framebuffer, frontLines.framebuffer, width, height)
-    steady.forget()
     if (copy.discKept && copy.disc) {
       copyPixels(gl, copy.disc.framebuffer, discFramebuffer, DISC_CROSSINGS * DISC_MAP_SIZE, DISC_MAP_SIZE)
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.discMap)
       gl.generateMipmap(gl.TEXTURE_2D)
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
     }
+  }
+
+  function load (copy: RendererCopy) {
+    if (!copy.field || !fits(copy) || (copy.second && !second)) return false
+    if (copy.second && second) {
+      takeView(second)
+      const stands = fits(copy.second)
+      if (stands) loadView(copy.second)
+      takeView(first)
+      if (!stands) return false
+    }
+    secondOn = copy.second !== null
+    loadView(copy)
+    steady.forget()
     field.load(copy.field)
     // The ring's buffer as large as the room put back, which a copy with no trace kept says too: a buffer made
     // smaller since (growTraces after an earlier load) would take its rows past its end
-    if (own.traceRoom > traceMade) {
+    if (shared.traceRoom > traceMade) {
       gl.deleteBuffer(traceBuffer)
       traceBuffer = gl.createBuffer()
       gl.bindBuffer(gl.ARRAY_BUFFER, traceBuffer)
-      gl.bufferData(gl.ARRAY_BUFFER, own.traceRoom * STRETCH_STRIDE, gl.DYNAMIC_DRAW)
+      gl.bufferData(gl.ARRAY_BUFFER, shared.traceRoom * STRETCH_STRIDE, gl.DYNAMIC_DRAW)
       gl.bindBuffer(gl.ARRAY_BUFFER, null)
-      traceMade = own.traceRoom
+      traceMade = shared.traceRoom
     }
     if (copy.traceRoom > 0 && copy.traces) copyBytes(gl, copy.traces.buffer, traceBuffer, copy.traceRoom * STRETCH_STRIDE)
     recordsHeld = false
     // The tables the card holds of `own`'s keys, worked out again from them as the frames that laid them did: the
     // ring's energy, the echo's two tables and the flash's delay field
     sendRing()
-    if (!Number.isNaN(own.echoHeld[0])) traceStill(own.echoHeld)
-    if (!Number.isNaN(own.sheetTraced[0])) traceSheet(own.sheetTraced, own.echoSheetPass)
-    if (own.fieldSolved) {
+    if (!Number.isNaN(shared.echoHeld[0])) traceStill(shared.echoHeld)
+    if (!Number.isNaN(shared.sheetTraced[0])) traceSheet(shared.sheetTraced, shared.echoSheetPass)
+    if (shared.fieldSolved) {
       if (!frontField) frontField = createFrontField()
-      if (frontField.solveSheet(own.fieldFlash, own.fieldReach, own.fieldMedium)) sendFlash(frontField)
+      if (frontField.solveSheet(shared.fieldFlash, shared.fieldReach, shared.fieldMedium)) sendFlash(frontField)
     }
     // What was sent up by a version is sent again: in another stretch of the film one version may stand for
     // another outline or table
@@ -4868,14 +5056,24 @@ export function createParticleRenderer (
     return true
   }
 
-  function layAgain (frame: FrameInput) {
+  function layAgain (frame: FrameInput, beside: FrameInput | null = null) {
     sendShadows(frame.composite)
     drawSystem(frame, false)
+    if (!beside || !secondOn || !second) return
+    takeView(second)
+    sendShadows(beside.composite)
+    drawSystem(beside, false)
+    takeView(first)
   }
 
-  function drop (copy: RendererCopy) {
+  function dropView (copy: ViewCopy) {
     for (const target of [copy.scene, copy.front, copy.lines, copy.frontLines, copy.disc]) dropTarget(gl, target)
     copy.scene = copy.front = copy.lines = copy.frontLines = copy.disc = null
+  }
+  function drop (copy: RendererCopy) {
+    dropView(copy)
+    if (copy.second) dropView(copy.second)
+    copy.second = null
     if (copy.field) field.drop(copy.field)
     copy.field = null
     if (copy.traces) gl.deleteBuffer(copy.traces.buffer)
@@ -4959,6 +5157,20 @@ export function createParticleRenderer (
     return most / trailCarried(own.trailOwed)
   }
 
+  // A view's textures and framebuffers, the field's and the system's their own to let go
+  function dropWhole (view: View) {
+    for (const framebuffer of [
+      view.sceneFramebuffer, view.sceneBoth, view.linesBoth, view.freshFramebuffer, view.freshBoth, view.discFramebuffer, view.echoGridFramebuffer, view.finishFrameBuffer,
+      ...view.bloomLevels.map(level => level.framebuffer), view.lines.framebuffer, view.frontScene.framebuffer, view.frontLines.framebuffer
+    ]) gl.deleteFramebuffer(framebuffer)
+    for (const texture of [
+      view.sceneTexture, view.freshTexture, view.freshFrontTexture, view.discMap, view.echoGridTexture, view.finishFrame, view.bloomTexture, view.lines.texture,
+      view.frontScene.texture, view.frontLines.texture
+    ]) gl.deleteTexture(texture)
+    view.layers.dispose()
+    dropTarget(gl, view.picture)
+  }
+
   function dispose () {
     photonDrawer?.dispose()
     beamDrawer?.dispose()
@@ -4973,21 +5185,13 @@ export function createParticleRenderer (
     gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.flowSeed, 0)
     gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.position)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.deleteFramebuffer(sceneFramebuffer)
-    gl.deleteFramebuffer(sceneBoth)
-    gl.deleteFramebuffer(linesBoth)
-    gl.deleteFramebuffer(freshFramebuffer)
-    gl.deleteFramebuffer(freshBoth)
-    gl.deleteTexture(freshTexture)
-    gl.deleteTexture(freshFrontTexture)
-    gl.deleteFramebuffer(discFramebuffer)
-    gl.deleteTexture(discMap)
+    // The bloom's texture is made anew as it is sized
+    taken.bloomTexture = bloomTexture
+    for (const view of second ? [first, second] : [first]) dropWhole(view)
     gl.deleteFramebuffer(echoTableFramebuffer)
     gl.deleteTexture(echoTableTexture)
     gl.deleteTexture(gasLight)
     pairPass?.dispose()
-    gl.deleteFramebuffer(echoGridFramebuffer)
-    gl.deleteTexture(echoGridTexture)
     gl.deleteFramebuffer(echoSheetFramebuffer)
     gl.deleteTexture(echoSheetTexture)
     gl.deleteRenderbuffer(echoSheetDepth)
@@ -4995,15 +5199,6 @@ export function createParticleRenderer (
     gl.deleteTransformFeedback(echoFrontFeedback)
     gl.deleteVertexArray(echoFrontArray)
     screenPass.dispose()
-    gl.deleteFramebuffer(finishFrameBuffer)
-    gl.deleteTexture(finishFrame)
-    for (const level of bloomLevels) gl.deleteFramebuffer(level.framebuffer)
-    gl.deleteTexture(bloomTexture)
-    gl.deleteTexture(sceneTexture)
-    for (const layer of [lines, frontScene, frontLines]) {
-      gl.deleteFramebuffer(layer.framebuffer)
-      gl.deleteTexture(layer.texture)
-    }
     gl.deleteTexture(titleTexture)
     gl.deleteTexture(planetTexture)
     gl.deleteTexture(shadowTexture)
@@ -5042,7 +5237,6 @@ export function createParticleRenderer (
     }
     nebulaMaps?.dispose()
     for (const body of bodies) body.dispose()
-    layers.dispose()
     system.dispose()
     steady.dispose()
     for (const cube of nebulaCubes) gl.deleteTexture(cube)

@@ -3,20 +3,17 @@
 // canvas, so Node steps a film's frames as a render steps them (scripts/laws/film.mjs).
 import { CAMERA_RATE_KEYS, createCameraRates, type CameraRates } from './camera_motion'
 import { filmSpeed, loopTime, type FilmPlan } from './film'
+import { insetFilm, insetInput, layInset } from './film_inset'
 import { trackRate } from './film_track'
 import type { Scene, SceneInput } from './scene'
 import { REFERENCE_FPS } from './units'
 
 /** What a film's scenes are drawn from: the plan's own settings, which its tracks move in place, the hole at its key */
-export const filmInput = (plan: FilmPlan): SceneInput => ({
-  settings: plan.settings,
-  reducedMotion: false,
+export function filmInput (plan: FilmPlan): SceneInput {
   // The viewer's tilt of a phone in the film mode (setTilt); a render has none, and every frame is its own
-  tilt: { x: 0, y: 0 },
-  filmed: true,
-  cameraPace: createCameraRates(),
-  unsettled: !plan.settle
-})
+  const tilt = { x: 0, y: 0 }
+  return { settings: plan.settings, reducedMotion: false, tilt, filmed: true, cameraPace: createCameraRates(), unsettled: !plan.settle, second: insetInput(plan, tilt) }
+}
 
 /** What a film steps: a whole scene, or its motion alone (createSceneMotion), which film_events.ts asks for the events */
 export type Stepped = Pick<Scene, 'reseed' | 'time' | 'restart' | 'advance'>
@@ -53,7 +50,15 @@ export function createFilmSteps (plan: FilmPlan, input: SceneInput, track: (time
   const dt = 1 / (plan.fps * steps)
   // The camera's pace is read with its keys (Speed Seen)
   const step = (target: Stepped, seconds: number, show: boolean, filmSeconds: number, time: number) => {
-    if (input.cameraPace) layCameraPace(input.cameraPace, plan, loopTime(plan, time))
+    const at = loopTime(plan, time)
+    if (input.cameraPace) layCameraPace(input.cameraPace, plan, at)
+    // and the inset's camera with the settings of that second
+    const { second } = input
+    const seen = second ? insetFilm(plan) : null
+    if (second && seen) {
+      layInset(second, plan, at)
+      if (second.cameraPace) layCameraPace(second.cameraPace, seen, at)
+    }
     target.advance(seconds, input, show, filmSeconds)
   }
 

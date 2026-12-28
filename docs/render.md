@@ -130,16 +130,37 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     next step would miss.
   - **The pull and its rate at the frame's end**, which the images' world line is drawn by, are the picture's to work
     out again from the numbers the step had, not kept (`docs/step_cost.md`, "What sets it").
-  - **A second view** asks for a picture of its own: another object as `view` in `field_feedback.ts` (two buffers of
-    `PICTURE_STRIDE`, its vertex arrays over the matter's two buffers and its own last picture, its side), drawn by the
-    same compiled program after the matter's draw (`seeOnce`) with its own camera's uniforms, and its first picture
-    told that no light time is kept (`u_afresh` 0: the images are solved afresh, as after a seek with no picture). The
-    matter is stepped once whatever the views. The strokes, the ring's light and the steady trails read the picture
-    `bindPicture` binds; what reads the matter alone (the censuses, `measure()`) needs none.
+  - **A second view's picture** is another `FieldView` of `field_feedback.ts` (`createView`, `take`: two buffers of
+    `PICTURE_STRIDE`, its vertex arrays over the matter's two buffers and its own last picture, its side, its ring's
+    light), drawn by the same compiled program after the matter's draw (`see`) with its own camera's uniforms, its first
+    picture told that no light time is kept (`u_afresh` 0). The strokes, the ring's light and the steady trails read the
+    view taken; what reads the matter alone (the censuses, `measure()`) needs none.
   - **Steps nobody sees take the first program alone**: the newborn's past does, all but its last `PAST_SEEN`
     steps, by the first program's text in a loop (docs/past_cost.md, "The past's own program").
   - **The first camera's word on the matter is one**: a shape stands before the camera that laid it, so where it faces
     goes to the step as a number of the shape (`u_shapeEye`), sent from the first view.
+- **A view is one thing, and a frame may have two of it** (`SceneInput.second`, a film's inset): the matter is stepped once, and
+  what hangs on a camera is laid and drawn once a view.
+  - **On the main thread** a view is the parts `VIEW_CARRIED` and `VIEW_LAID` name (`scene.ts`); every other part is the
+    matter's. `advance` lays the matter's stages and the first view, then `laySecond` runs the stages of a camera over the same
+    matter, the second's parts brought to the first's by `matchState` (`second_view.ts`) as it begins and the step's
+    numbers at every step. **A new stage of `advance` that reads the camera joins `laySecond`**, a part it carries
+    `VIEW_CARRIED`, and a number of `own` or of the frame that a stage of the matter works out `OWN_OF_MATTER` or `FRAME_OF_MATTER`.
+  - **In the renderer** a view is what `makeView` returns: its own `own`, trails, front layers, lines, echo grid, disc map, finish and
+    body layers, the star system's `SystemSeen`, the field's `FieldView`. `takeView` puts one in the
+    closure's names and its textures on their units, and every pass draws the view taken; what both read
+    (the stars' traces, the ring's energy, the tables' keys) is `shared`. A pass that keeps a texture of the picture's
+    size holds a set a view (`createViewSets` of `body_layer.ts`), or two views by turns make it anew at every frame.
+  - **The second is the whole picture at fewer device pixels**, of the first's CSS pixels, so every length is the same number for
+    both; the window is cut from its middle and copied onto the finished first (`drawBeside`).
+  - **With one view nothing of the second exists**, no texture, program or number; `scripts/laws/second_view.mjs` holds
+    that and that the second moves neither the matter nor the first, and `node scripts/lab.mjs views` that the first's own
+    camera seen twice is the same bytes.
+  - **A view that begins starts dark**, its light times solved afresh, so a film draws it ahead of the second it is shown at
+    until its trails are whole (`layInset`).
+  - **The Earth is painted for each view in turn**, whole, by one painter (`earth_pass.ts`): so in a film, the one place that asks for
+    a second view. The page's picture, painted over many frames, is one, and a second view there would paint it anew at
+    every frame: it needs its own `held` and `next` first.
 - **The step is its parts, and its gates.** A law a scene may leave off is marked in its part's text by lines of its
   gate (`#if STEP_<GATE>`, `#else`, `#endif`, `step_gates.ts`), which the text's variant resolves before ANGLE reads
   it: around the law's calls, or a function's body that only runs under the gate, which then returns what it gives
@@ -190,7 +211,7 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   rate) is a row of a table beside its shader (`LENS_ROWS`, `SHEET_ROWS`, `FLOW_ROWS`; `uniform_rows.ts` says
   how): the GLSL reads `u_ringLine_floor`, never `u_ringLine.x`, and `put2` to `put4` send it.
   A texture is on its unit, a row of `TEXTURE_UNITS` (`texture_units.ts`), bound once when it is made, so no
-  frame binds one; `node scripts/lab.mjs units` reads the unit every texture is on at every draw.
+  frame of one view binds one (of two, `takeView` swaps the views' own); `node scripts/lab.mjs units` reads the unit every texture is on at every draw.
 - **A buffer transform feedback writes is named by no vertex attribute of the array bound meanwhile**,
   enabled or not, or ANGLE refuses the draw and writes nothing: a program that sums or lays a table by passes
   of points (`trailCuts`, `keepTrails`) keeps a vertex array of its own.

@@ -12,7 +12,7 @@ import {
 import { HAZE_VOLUME, hazeFragment, hazeLayFragment } from './supernova_haze'
 import { THREAD_ROWS, THREAD_SHARE, THREAD_WAVES, netHigh, netTiles, threadFragment, threadLayFragment, threadWavesFragment } from './supernova_threads'
 import { CLOUD_ROWS, DUST_CLOUD, DUST_MAP, DUST_ROWS, DUST_SHADE, blastDustFragment, dustCloudFragment, dustMapFragment, dustShadeFragment, type BlastDust } from './blast_dust'
-import { LAID, LEFT, NEVER, type BodyLayers, type BodyPass } from './body_layer'
+import { LAID, LEFT, NEVER, createViewSets, type BodyLayers, type BodyPass } from './body_layer'
 import type { SceneColor } from './scene_color'
 import { bentShare, hazeShown, layBodyView, threadsShown, type SupernovaFrame, type SupernovaLaid, type SupernovaLook, type SupernovaView } from './supernova'
 import { SCREEN_GAMMA } from './shift_light'
@@ -124,8 +124,14 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, knots)
   gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA32F, KNOTS_SIDE, KNOTS_SIDE, KNOTS_MAPS)
   for (const name of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.NEAREST)
-  let threadLayers = gl.createTexture()
-  const threadBuffer = gl.createFramebuffer()
+  const views = createViewSets(
+    () => ({ threads: null as WebGLTexture | null, buffer: gl.createFramebuffer(), width: 0, height: 0 }),
+    ({ threads }) => {
+      gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.supernovaThreads)
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, threads)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+    })
+  let kept = views.sets[0]
   const framebuffer = gl.createFramebuffer()
   // The knots take no attribute: an array of their own, with none on
   const bare = gl.createVertexArray()
@@ -359,14 +365,17 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
     return texture
   }
 
-  function resize (wide: number, high: number) {
-    if (wide === width && high === height) return
+  function resize (wide: number, high: number, second: boolean) {
+    kept = views.take(second)
     width = wide
     height = high
-    gl.deleteTexture(threadLayers)
     threadView.width = Math.max(Math.round(width * THREAD_SHARE), 1)
     threadView.height = Math.max(Math.round(height * THREAD_SHARE), 1)
-    threadLayers = layer(ARRAY_UNITS.supernovaThreads, threadBuffer, threadView.width, threadView.height)
+    if (wide === kept.width && high === kept.height) return
+    kept.width = wide
+    kept.height = high
+    gl.deleteTexture(kept.threads)
+    kept.threads = layer(ARRAY_UNITS.supernovaThreads, kept.buffer, threadView.width, threadView.height)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   }
 
@@ -405,7 +414,7 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
     threadView.z = view.z
     threadView.unit = view.unit
     threadView.turn = view.turn
-    gl.bindFramebuffer(gl.FRAMEBUFFER, threadBuffer)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, kept.buffer)
     gl.viewport(0, 0, threadView.width, threadView.height)
     gl.clearBufferfv(gl.COLOR, 0, clear)
     gl.clearBufferfv(gl.COLOR, 1, clear)
@@ -523,9 +532,12 @@ export function createSupernovaPass (gl: WebGL2RenderingContext, builds: Superno
   function dispose () {
     for (const program of programs) gl.deleteProgram(program)
     for (const build of Object.values(builds)) dropProgram(gl, build)
-    for (const texture of [volume, haze?.texture, threads?.waves, threads?.bends, knots, threadLayers, dustMap, dustCloud, dustShade]) gl.deleteTexture(texture ?? null)
+    for (const texture of [volume, haze?.texture, threads?.waves, threads?.bends, knots, dustMap, dustCloud, dustShade]) gl.deleteTexture(texture ?? null)
     gl.deleteFramebuffer(framebuffer)
-    gl.deleteFramebuffer(threadBuffer)
+    for (const { threads, buffer } of views.sets) {
+      gl.deleteTexture(threads)
+      gl.deleteFramebuffer(buffer)
+    }
     gl.deleteVertexArray(bare)
   }
 
@@ -595,7 +607,7 @@ export function createSupernovaBody (gl: WebGL2RenderingContext, parallel: KHR_p
     draw ({ supernova, dust, composite: c }, camera, layers) {
       if (!pass) return LEFT
       const { view, look, frame } = supernova
-      pass.resize(camera.width, camera.height)
+      pass.resize(camera.width, camera.height, camera.second)
       const share = pass.bent(frame, dust, view)
       let all = pass.draw(look, frame, view, camera.whole, layers, share)
       if (dust.on > 0 && !pass.drawDust(dust, c.colorLight, c.colorDust, c.colorEmber, view, camera.whole, layers, share)) all = false

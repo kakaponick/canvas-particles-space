@@ -27,6 +27,7 @@ import {
 } from './agent_values'
 import { note, type PlanNote } from './plan_notes'
 import { namesEvents, settleEvents, withoutHung, type FilmEvent } from './film_events'
+import { readInset, type FilmInset } from './film_inset'
 import { systemWords } from './system_words'
 import { hasFace, readStarSystem } from './star_system'
 import { HOLE_SPRING, gateKeysOf, inertThroughout, needsOf, type Inert } from './setting_gates'
@@ -483,6 +484,8 @@ export interface FilmPlan {
   // The journey through the powers of ten ("powers"), whose settings applyTracks moves after the tracks; null
   // for a film without one
   powers: PowersPlan | null
+  // A second camera on the same matter, in a window over the picture (film_inset.ts); null for a film without one
+  inset: FilmInset | null
   // What the narration says and when, word by word, in the film's seconds; its subtitles are among the captions
   speech: FilmSpeech[]
   // The vertical platforms the film is made for, whose interface its words keep out of
@@ -504,7 +507,7 @@ export const isObject = (value: unknown): value is Patch => typeof value === 'ob
 
 // A part of a film that cannot be read is written down and the reading goes on with `fallback`, so
 // everything wrong with a film is told at once instead of one thing a try
-type Attempt = <T>(work: () => T, fallback: T) => T
+export type Attempt = <T>(work: () => T, fallback: T) => T
 
 function takeKnown (source: Patch, known: readonly string[], where: string, attempt: Attempt) {
   for (const key of Object.keys(source)) {
@@ -549,7 +552,7 @@ function noteShapeFaces (plan: FilmPlan) {
 }
 
 const FILM_KEYS = ['events', 'duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'warmup', 'settle', 'speed', 'fade', 'tracks', 'captions', 'graphics', 'shots',
-  'calm', 'powers']
+  'calm', 'powers', 'inset']
 // A film whose end runs into its start (readLoop)
 FILM_KEYS.push('loop')
 // The narration as subtitles, and the platforms a vertical film is made for (readSpeech, readSubtitles, readPlatforms)
@@ -696,37 +699,37 @@ function readKeyframes (where: string, source: unknown, { duration, fps }: FilmL
   return { times, values: keys.map(entry => entry.value), eases: keys.map(entry => entry.ease) }
 }
 
-function readTracks (source: unknown, length: FilmLength, notes: PlanNote[], attempt: Attempt): FilmTrack[] {
+export function readTracks (source: unknown, length: FilmLength, notes: PlanNote[], attempt: Attempt, where = 'tracks'): FilmTrack[] {
   if (source === undefined) return []
-  if (!isObject(source)) fail('tracks take an object: { settingKey: [[seconds, value], ...] }')
+  if (!isObject(source)) fail(`${where} take an object: { settingKey: [[seconds, value], ...] }`)
   const known = [...Object.keys(SLIDERS), ...TRACK_SWITCHES, ...Object.keys(COLORS), ...Object.keys(SHAPES), ...Object.keys(SYSTEMS), ...Object.keys(TEXTS), 'backgroundR', 'backgroundG', 'backgroundB']
   const readTrack = (key: string, keyframes: unknown): FilmTrack => {
     const slider = SLIDERS[key]
     // A choice switches at a key's second to the option named there
     if (slider?.options) {
       const options = slider.options
-      return { key, target: 'settings' as const, color: false, toggle: true, choice: true, ...readKeyframes(`tracks.${key}`, keyframes, length, value => asChoice(`tracks.${key}`, value, options)) }
+      return { key, target: 'settings' as const, color: false, toggle: true, choice: true, ...readKeyframes(`${where}.${key}`, keyframes, length, value => asChoice(`${where}.${key}`, value, options)) }
     }
     if (slider) {
-      const read = (value: unknown) => inRange(`tracks.${key}`, value, slider.min, slider.max, notes)
-      const keys = readKeyframes(`tracks.${key}`, keyframes, length, read)
+      const read = (value: unknown) => inRange(`${where}.${key}`, value, slider.min, slider.max, notes)
+      const keys = readKeyframes(`${where}.${key}`, keyframes, length, read)
       return { key, target: 'settings' as const, color: false, toggle: false, ...keys, ...(CAMERA_KEYS.has(key) ? { slopes: glideSlopes(keys.times, keys.values, keys.eases, keys.every) } : {}) }
     }
     if (TRACK_SWITCHES.includes(key)) {
-      return { key, target: 'settings' as const, color: false, toggle: true, ...readKeyframes(`tracks.${key}`, keyframes, length, value => asBoolean(`tracks.${key}`, value) ? 1 : 0) }
+      return { key, target: 'settings' as const, color: false, toggle: true, ...readKeyframes(`${where}.${key}`, keyframes, length, value => asBoolean(`${where}.${key}`, value) ? 1 : 0) }
     }
     if (key === 'backgroundR' || key === 'backgroundG' || key === 'backgroundB') {
-      return { key, target: 'settings' as const, color: false, toggle: false, ...readKeyframes(`tracks.${key}`, keyframes, length, value => inRange(`tracks.${key}`, value, 0, 255, notes)) }
+      return { key, target: 'settings' as const, color: false, toggle: false, ...readKeyframes(`${where}.${key}`, keyframes, length, value => inRange(`${where}.${key}`, value, 0, 255, notes)) }
     }
     // A colour setting moves as 0xRRGGBB, channel by channel, and is written back as the text the store keeps
     if (key in COLORS) {
-      return { key, target: 'settings' as const, color: true, toggle: false, ...readKeyframes(`tracks.${key}`, keyframes, length, value => cssToColor(asColor(`tracks.${key}`, value))) }
+      return { key, target: 'settings' as const, color: true, toggle: false, ...readKeyframes(`${where}.${key}`, keyframes, length, value => cssToColor(asColor(`${where}.${key}`, value))) }
     }
     // A shape switches at a key's second to the shape written there; Shape Morph is what moves between two
     if (key in SHAPES) {
       const words: string[] = []
-      const keys = readKeyframes(`tracks.${key}`, keyframes, length, value => {
-        const shape = asShape(`tracks.${key}`, value)
+      const keys = readKeyframes(`${where}.${key}`, keyframes, length, value => {
+        const shape = asShape(`${where}.${key}`, value)
         const at = words.indexOf(shape)
         if (at >= 0) return at
         words.push(shape)
@@ -737,8 +740,8 @@ function readTracks (source: unknown, length: FilmLength, notes: PlanNote[], att
     // Words, and a list of bodies, switch at a key's second to those written there
     if (key in TEXTS || key in SYSTEMS) {
       const words: string[] = []
-      const keys = readKeyframes(`tracks.${key}`, keyframes, length, value => {
-        const text = key in SYSTEMS ? asSystem(`tracks.${key}`, value) : asText(key, value, `tracks.${key}`)
+      const keys = readKeyframes(`${where}.${key}`, keyframes, length, value => {
+        const text = key in SYSTEMS ? asSystem(`${where}.${key}`, value) : asText(key, value, `${where}.${key}`)
         const at = words.indexOf(text)
         if (at >= 0) return at
         words.push(text)
@@ -747,7 +750,7 @@ function readTracks (source: unknown, length: FilmLength, notes: PlanNote[], att
       return { key, target: 'settings' as const, color: false, toggle: true, words, ...keys }
     }
     if (key === 'colorPalette') fail('tracks.colorPalette: the palette cannot move along keyframes; set it in settings')
-    refuseCursor(key, `tracks.${key}`)
+    refuseCursor(key, `${where}.${key}`)
     return unknownKey(key, known)
   }
   return Object.entries(source).flatMap(([key, keyframes]) => attempt<FilmTrack[]>(() => [readTrack(key, keyframes)], []))
@@ -1871,6 +1874,8 @@ function readPlan (source: Patch, events: FilmEvent[]): FilmPlan {
     }, undefined)
   }
   noteJumps(tracks, notes)
+  const inset = attempt(() => readInset(source.inset, { width, height }, length, notes, clamped, attempt), null)
+  if (inset) noteJumps(inset.tracks, notes)
   const captions = attempt(() => readCaptions(source.captions, length, notes, attempt), [])
   const graphics = attempt(() => readGraphics(source.graphics, length, notes, attempt), [])
   // What "powers" draws and moves, planned with the frame's size as the film plays it
@@ -1907,6 +1912,7 @@ function readPlan (source: Patch, events: FilmEvent[]): FilmPlan {
   const subtitles = speech.length > 0 && subtitleStyle ? planSubtitles(speech, subtitleStyle, width, height, duration, platforms, notes) : []
   noteRounds([
     ...tracks.map(track => [`tracks.${track.key}`, track] as [string, FilmTrack]),
+    ...(inset ? inset.tracks.map(track => [`inset.tracks.${track.key}`, track] as [string, FilmTrack]) : []),
     ...(speed ? [['speed', speed] as [string, FilmTrack]] : []),
     ...(fade ? [['fade', fade] as [string, FilmTrack]] : []),
     ...captions.flatMap((caption, index) => Object.values(caption.values).map(track => [`captions[${index}].values.${track.key}`, track] as [string, FilmTrack])),
@@ -2023,6 +2029,7 @@ function readPlan (source: Patch, events: FilmEvent[]): FilmPlan {
     captions,
     graphics,
     powers: powersParts?.plan ?? null,
+    inset,
     speech,
     platforms,
     events,
@@ -2232,6 +2239,16 @@ function describeTimeline (plan: FilmPlan, more: { at: number, text: string }[])
       if (key > 0 && values[key] === values[key - 1]) continue
       entries.push({ at: times[key], text: `${span(times[key], times[key])}  ${trackWords({ ...track, values: [values[key]] })}` })
     }
+  }
+  if (plan.inset) {
+    const { x, y, width, height, from, to, settings, tracks } = plan.inset
+    const holds = Object.entries(settings).map(([key, value]) => `${key} ${String(value)}`)
+    const share = (value: number) => String(+value.toFixed(3))
+    entries.push({
+      at: from,
+      text: `${span(from, to)}  an inset, ${share(width)} by ${share(height)} of the frame at ${share(x)}, ${share(y)}, by a camera of its own${holds.length > 0 ? `: ${holds.join(', ')}` : ''}`
+    })
+    for (const track of tracks) entries.push({ at: track.times[0], text: `${span(track.times[0], trackEnds(track, plan.duration))}  inset ${trackWords(track)}` })
   }
   for (const caption of plan.captions) {
     if (caption.subtitle) continue
@@ -2654,6 +2671,18 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              smallest radius it is drawn at, a share of the short side (0.0018, two pixels,
                              keeps a body smaller than a point as one). A body in metres keeps its glow no
                              wider than half of itself
+  "inset": { "at": [0.81, 0.22], "size": 0.34, "from": 2, "to": 10, "settings": { "cameraPitch": 90 } },
+                             a second camera on the same scene, in a window over the picture: a pair from above
+                             beside its side view. "size" is a share of the frame, one number or [across, down];
+                             "at" the window's middle, in shares; "from" and "to" its seconds, the whole film
+                             where left out. "settings" and "tracks" are its camera's (cameraYaw, cameraPitch,
+                             cameraZoom, cameraMoveIn, cameraFall and every other camera setting); what they leave
+                             out is the film's camera's, and every other setting is one for both. The window
+                             holds the middle of the frame its camera would fill, drawn that small: one of
+                             another shape shows less of it. The title and the letterbox stay the picture's;
+                             captions and shapes lie over both, so a "rect" of its "at" and "size" frames it.
+                             A film has one inset. A render and the film mode draw it, a film played in the
+                             page's own scene leaves it out
   "powers": { "keys": [[0, 27.3], [6, 21], [14, 7.4], [22, -10]], "bodies": true, "ruler": { "unit": "m" } },
                              a journey through the powers of ten. "keys" are the frame's short side in metres
                              as a power of ten, the setting frameMetres, which glides through its keys as a

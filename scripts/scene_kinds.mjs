@@ -76,6 +76,7 @@ const LAWS = {
 // The show: what a film puts on the frame beside the physics. It may read the laws
 const SHOW = {
   'the shape the field gathers into, the library of its places, its numbers and its census, handed to the step\'s runner as what the step may claim': ['shape_spec.ts', 'step_shape.ts', 'step_claim.ts', 'shape_census.ts', 'shape_library.ts'],
+  'a second camera on the matter: the window it is seen in, and how its numbers are brought to the first\'s': ['second_view.ts'],
   'the title, its layout in a frame, and the blast\'s light on it': ['title_sprite.ts', 'title_life.ts', 'composite_show.ts'],
   'the sky': ['composite_sky.ts'],
   'a star cluster as the sky\'s telescope shows it: its stars, the dust they light and the glow of the rest, drawn into the bodies\' layer': ['star_cluster_shaders.ts', 'star_cluster_pass.ts'],
