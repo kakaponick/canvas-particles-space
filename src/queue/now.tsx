@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react'
-import { Check } from 'lucide-react'
+import { Check, MessageCircleQuestion, OctagonAlert, TriangleAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { type AtWork, type Machine, type Period, DAY, NIGHT, alone, cents, count, dayOf, dollars, hhmm, idleShare, noTask, placeOf, quoted, tied } from './facts'
+import { type AtWork, type Machine, type Need, type Period, DAY, NIGHT, alone, cents, count, dayOf, dollars, hhmm, idleShare, noTask, placeOf, quoted, tied } from './facts'
 import { Dot, type Tone } from './dot'
 import { usePage } from './live'
 import { Figure, Meter } from './meter'
 import { PodPanel, TaskPanel } from './panel'
 import { CopyButton, Row } from './rows'
+import { useSome } from './some'
+import { Button } from './ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
@@ -84,26 +86,36 @@ export function Figures ({ head }: { head: string }) {
 
 // ---- What is asked of the reader ----
 
+// One thing asked: what is wrong in a line, whose chat and the one fact more under it, and the one press that answers it. Red is
+// for money or work being lost; the rest is told apart by its sign
+function Asked ({ need, name }: { need: Need, name: string | null }) {
+  const { world } = usePage()
+  const chat = world.chatOf(name, need.send)
+  const Sign = need.bad ? OctagonAlert : need.send ? TriangleAlert : MessageCircleQuestion
+  const press = chat
+    ? <Button asChild variant="outline"><a href={chat}>{need.send ? 'Написать агенту' : 'Ответить'}</a></Button>
+    : <CopyButton words={need.send ?? name!} label={need.send ? 'Скопировать сообщение' : 'Скопировать название чата'} />
+  return (
+    <li className="flex items-center gap-3 px-3.5 py-2.5">
+      <Sign aria-hidden className={cn('size-4 shrink-0 self-start mt-0.5', need.bad ? 'text-destructive' : 'text-foreground')} />
+      <div className="min-w-0 flex-1">
+        <p className="font-medium text-balance">{tied(need.head)}</p>
+        <p className="flex gap-x-3 text-muted-foreground max-sm:flex-col"><span className="truncate" title={name ?? undefined}>{name ?? 'Ни одна задача на нём не считала'}</span>{need.note && <span className="shrink-0">{tied(need.note)}</span>}</p>
+      </div>
+      {chat && need.send ? <Tooltip><TooltipTrigger asChild>{press}</TooltipTrigger><TooltipContent collisionPadding={8} side="bottom" className="block">Откроется чат, в поле уже будет: {quoted(tied(need.send))}</TooltipContent></Tooltip> : press}
+    </li>
+  )
+}
 export function Needs () {
   const { world, lost } = usePage()
-  if (!world.asked.length) return lost ? null : <p className="flex items-center gap-2 px-3.5 text-xs text-muted-foreground"><Check aria-hidden className="-ml-0.5 size-3.5" />От вас ничего не требуется</p>
+  const { some, more } = useSome('needs', world.asked, 3, ['просьба', 'просьбы', 'просьб'])
+  if (!some.length) return lost ? null : <p className="flex items-center gap-2 px-3.5 text-xs text-muted-foreground"><Check aria-hidden className="-ml-0.5 size-3.5" />От вас ничего не требуется</p>
   return (
-    <Card size="sm" className="gap-0 bg-destructive/10 py-0! ring-destructive/35">
-      <h2 className="sr-only">Требуется от вас</h2>
-      <ul className="flex flex-col divide-y divide-destructive/25">
-        {world.asked.map(({ need, name }) => {
-          const send = need.own ? need.order ?? '' : `${need.fact} ${need.order}`
-          return (
-            <li key={`${name} ${need.head}`} className="flex gap-x-4 gap-y-2.5 px-3.5 py-3 max-sm:flex-col">
-              <div className="min-w-0 flex-1 pl-4">
-                <p className="font-medium"><span className="-ml-4 mr-2 inline-flex"><Dot tone="bad" /></span>{tied(need.head)}</p>
-                <p className="break-words text-foreground/80">{need.order ? <>Отправьте {name ? `в чат ${quoted(name)}` : 'любому агенту'}: {quoted(tied(send))}</> : <>Ответьте на его вопрос в чате {quoted(name ?? '')}</>}</p>
-                {need.more && <p className="text-foreground/80">{need.more}</p>}
-              </div>
-              <div className="flex shrink-0 gap-2 max-sm:flex-wrap max-sm:pl-4 sm:flex-col">{need.order && <CopyButton words={send} label="Скопировать сообщение" />}{name && <CopyButton words={name} label="Скопировать название чата" />}</div>
-            </li>
-          )
-        })}
+    <Card size="sm" className="gap-1 pb-1!">
+      <CardHeader><CardTitle><h2>Нужны вы <span className="ml-1 font-normal text-muted-foreground tabular-nums">{world.asked.length}</span></h2></CardTitle></CardHeader>
+      <ul className="flex flex-col divide-y divide-border/60">
+        {some.map(one => <Asked key={`${one.name} ${one.need.pod} ${one.need.send}`} {...one} />)}
+        {more && <li className="px-3.5 py-1">{more}</li>}
       </ul>
     </Card>
   )

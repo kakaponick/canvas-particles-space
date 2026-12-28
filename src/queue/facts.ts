@@ -41,6 +41,7 @@ export interface State {
   days?: PastDay[]
   parents?: Record<string, string>
   created?: Record<string, number>
+  chats?: Record<string, string>
   agents: Record<string, Agent>
   machines: Machine[]
   running: Running[]
@@ -117,9 +118,9 @@ export const atToAgent = (machine: string | null) => machine === null ? 'на э
 
 // ---- Tasks ----
 
-// `fact` and `order` make the message to its agent, `order` alone where the fact is of the agent itself (`own`); `more` is for
-// the reader, `pod` the pod it is about, `soon` when it is too late
-export interface Need { bad?: boolean, head: string, state: string, fact: string, more?: string, order?: string, own?: boolean, pod?: string, soon?: number }
+// `head` is all of it in a line, `note` the one thing more worth knowing; `send` is the message to its agent, none where the
+// agent waits for words of the reader's own. `bad`: money or work is being lost; `pod` it is about, `soon` when it is too late
+export interface Need { bad?: boolean, head: string, note?: string, send?: string, pod?: string, soon?: number }
 // What a thread does now: `works` computes, `queued` waits for a place or a card, `thinks` its agent is in its turn, `asks`
 // it waits for a word of the reader, `cut` its process is gone in the middle of a turn, `trouble` its pod does not answer
 export interface AtWork {
@@ -175,7 +176,7 @@ export const noTask = (name: string, last = 0): Task => ({ name, jobs: [], last 
 
 export type World = ReturnType<typeof worldOf>
 // Everything that follows from one state. `born`, when each thread began, holds the order of the tasks
-export function worldOf (state: State, past: Job[], days: PastDay[], parents: Map<string, string>, born: Map<string, number>) {
+export function worldOf (state: State, past: Job[], days: PastDay[], parents: Map<string, string>, born: Map<string, number>, chats = new Map<string, string>()) {
   const { now } = state
   const silentPod = (name: string | null) => state.machines.find(one => one.name === name && one.state === 'silent')
   // Up to when a command is known to have been at work: on a pod that does not answer, to its last word
@@ -361,26 +362,29 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
 
   // Whether its pod goes out before the command is through
   const isCut = (one: Running, pod: Machine) => { const left = leftOf(one); return left === null ? pod.until - now <= ENDING_MS : left >= pod.until - now }
-  const silence = (pod: Machine): Need => ({ bad: true, pod: pod.name, head: `${upper(podIs(pod.name))} не отвечает`, state: 'под не отвечает', fact: `${upper(podToAgent(pod.name))} не отвечает ${since(pod.since)}.`, more: `Если под ещё включён, он выключится сам в ${coming(pod.until)} и до этого потратит не больше ${dollars((pod.until - now) / HOUR * pod.rate)}.`, order: 'Проверь его и выключи, если он завис.' })
-  // What a task asks of the reader: `state` in its row, `words` under it, `send` what to write to its agent
+  const silence = (pod: Machine): Need => ({
+    bad: true, pod: pod.name, head: `${upper(podIs(pod.name))} не отвечает ${long(now - pod.since)}`, note: `сам выключится в ${coming(pod.until)}`,
+    send: `${upper(podToAgent(pod.name))} не отвечает ${since(pod.since)}. Проверь его и выключи, если он завис.`
+  })
+  // What a task asks of the reader
   function needOf (task: AtWork): Need | null {
     if (task.state === 'trouble') return silence(silentPod(task.running[0].machine)!)
-    if (task.state === 'asks') return { head: 'Агент ждёт вашего ответа', state: `ждёт вас ${long(now - task.agent!.since)}`, fact: 'Агент задал вопрос. Ответьте в его чате.' }
-    if (task.state === 'cut') return { head: 'Агент остановился посреди работы', state: 'агент остановился', own: true, fact: '', more: `Агент остановился посреди работы ${sameDay(task.agent!.since) ? '' : 'вчера '}в\u00a0${hhmm(task.agent!.since)}.`, order: 'Продолжай с того же места.' }
+    if (task.state === 'asks') return { head: 'Агент ждёт вашего ответа', note: long(now - task.agent!.since) }
+    if (task.state === 'cut') return { head: 'Агент остановился посреди работы', note: `${sameDay(task.agent!.since) ? '' : 'вчера '}в\u00a0${hhmm(task.agent!.since)}`, send: 'Продолжай с того же места.' }
     // A command its pod will not wait for
     for (const one of [...task.heard].sort(byLeft)) {
       const pod = state.machines.find(its => its.name === one.machine && its.state === 'works')
       const left = leftOf(one)
       if (!pod || !isCut(one, pod)) continue
-      const enough = left === null ? 'может не успеть' : `не успеет, нужно ещё около ${long(left)}`
-      return { pod: pod.name, soon: pod.until, head: `${briefly(one.job)} ${left === null ? 'может не успеть' : 'не успеет'} до выключения пода в ${coming(pod.until)}`, state: `${left === null ? 'может не успеть' : 'не успеет'} до выключения в ${coming(pod.until)}`, fact: `${upper(podToAgent(pod.name))} выключится в ${coming(pod.until)}, а ${lower(briefly(one.job))} ${enough}.`, order: 'Перенеси работу на другой под.' }
+      return {
+        bad: true, pod: pod.name, soon: pod.until, head: `${upper(podIs(pod.name))} выключится через ${long(pod.until - now)}, работа ${left === null ? 'может не успеть' : 'не успеет'}`, note: left === null ? undefined : `нужно ещё ${long(left)}`,
+        send: `${upper(podToAgent(pod.name))} выключится в ${coming(pod.until)}, а ${lower(briefly(one.job))} ${left === null ? 'может не успеть' : `не успеет, нужно ещё около ${long(left)}`}. Перенеси работу на другой под.`
+      }
     }
     const stuck = task.heard.find(isStuck)
-    if (stuck) {
-      return { pod: stuck.machine ?? undefined, head: `${briefly(stuck.job)} идёт слишком долго`, state: stuckOf(stuck), fact: `${briefly(stuck.job)}: ${stuckOf(stuck)}.`, order: 'Проверь, не зависло ли.' }
-    }
+    if (stuck) return { pod: stuck.machine ?? undefined, head: `${briefly(stuck.job)}: ${long(now - stuck.since)} вместо ${long(stuck.most! * 1000)}`, note: stuck.machine ? podIs(stuck.machine) : 'ваш компьютер', send: `${briefly(stuck.job)}: ${stuckOf(stuck)}. Проверь, не зависло ли.` }
     const wrote = Math.max(quietFrom(task), task.agent?.wrote ?? now)
-    if (task.state === 'thinks' && now - wrote > LONG_MS) return { head: `Агент молчит ${long(now - wrote)}`, state: `молчит ${long(now - wrote)}`, own: true, fact: '', order: 'Что делаешь и что мешает?' }
+    if (task.state === 'thinks' && now - wrote > LONG_MS) return { head: `Агент молчит ${long(now - wrote)}`, send: 'Что делаешь и что мешает?' }
     return null
   }
 
@@ -493,12 +497,17 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
     const first = state.running.filter(one => one.machine === machine).sort((a, b) => a.since - b.since)[0] as Running | undefined
     return `${machine ? `Ждёт места ${podAt(machine)}` : 'Ждёт видеокарту вашего компьютера'}.${first ? ` Сейчас там ${lower(first.job)}, уже ${long(now - first.since)}.` : ''}`
   }
+  // Where a press writes to its agent: T3 opens the chat with the words in its field and sends nothing. With no chat, a new one
+  const chatOf = (name: string | null, words = '') => {
+    const chat = name === null ? 't3code://new' : chats.get(name)
+    return chat && `${chat}${words && `?prompt=${encodeURIComponent(words)}`}`
+  }
   // All that is asked of the reader, the most pressing first. A pod that does not answer is asked after once, of any one of
   // those who compute there, or of any agent where nobody does (`name` null)
   const silentPods = paid.filter(one => one.state === 'silent')
   const asked: { need: Need, name: string | null }[] = [
-    ...needy.filter((one, at) => !one.need!.bad || needy.findIndex(other => other.need!.bad && other.need!.pod === one.need!.pod) === at).map(one => ({ need: one.need!, name: one.name })),
-    ...silentPods.filter(pod => !needy.some(one => one.need!.bad && one.need!.pod === pod.name)).map(pod => ({ need: silence(pod), name: null }))
+    ...needy.filter((one, at) => !silentPod(one.need!.pod ?? null) || needy.findIndex(other => other.need!.pod === one.need!.pod) === at).map(one => ({ need: one.need!, name: one.name })),
+    ...silentPods.filter(pod => !needy.some(one => one.need!.pod === pod.name)).map(pod => ({ need: silence(pod), name: null }))
   ]
   // Those at work with no pod under them: they wait for a place, or think; whoever needs the reader is told of already
   const loose = [...atWork.values()].filter(one => !one.need && (one.state === 'queued' || ![...placesNow(one)].some(machine => machine === null ? one.running.length > 0 : up.some(pod => pod.name === machine)))).sort((a, b) => born.get(a.name)! - born.get(b.name)!)
@@ -538,7 +547,7 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
 
   // How long nine of ten such commands take, of one at work far beyond it
   const slow = new Map(state.running.filter(isStuck).map(one => [one.id, long(one.most! * 1000)]))
-  return { state, now, slow, days, today: dayOf(now), lately, tasksLately, atWork, up, isGoing, silentPod, knownTo, rootOf, coming, dayWords, dayTitle, spansOf, sharesOf, worksOf, priceOf, placesOf, exactOf, priceOfTask, tellDay, hoursOf, dayPeriod, tasksOf, groupsOf, podsOf, mendingOf, stateOf, tellTask, tellPod, tellCard, jobAt, whoseOf, asked, loose, loadOf, tellNow, queuedBehind, verdict }
+  return { state, now, slow, days, today: dayOf(now), lately, tasksLately, atWork, up, isGoing, silentPod, knownTo, rootOf, coming, dayWords, dayTitle, spansOf, sharesOf, worksOf, priceOf, placesOf, exactOf, priceOfTask, tellDay, hoursOf, dayPeriod, tasksOf, groupsOf, podsOf, mendingOf, stateOf, tellTask, tellPod, tellCard, jobAt, whoseOf, asked, chatOf, loose, loadOf, tellNow, queuedBehind, verdict }
 }
 
 // ---- What is found ----

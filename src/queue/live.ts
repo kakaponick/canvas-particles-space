@@ -16,6 +16,7 @@ export function useWorld () {
     let days: PastDay[] = []
     let parents = new Map<string, string>()
     let born = new Map<string, number>()
+    let chats = new Map<string, string>()
     let missed = 0
     let looking = false
     let unheard = 0
@@ -23,12 +24,12 @@ export function useWorld () {
     let timer: ReturnType<typeof setTimeout> | undefined
     const take = (next: State) => {
       past = [...next.fresh ? [] : past, ...next.past].filter(one => one.to! > next.now - DAY)
-      if (next.days) { days = next.days; parents = new Map(Object.entries(next.parents ?? {})); born = new Map(Object.entries(next.created ?? {})) }
+      if (next.days) { days = next.days; parents = new Map(Object.entries(next.parents ?? {})); born = new Map(Object.entries(next.created ?? {})); chats = new Map(Object.entries(next.chats ?? {})) }
       state = next
       // What stands on a pod is not known before its first answer, a second or so: till then no news is better than wrong
       if (!next.machines.some(one => one.state === 'asking')) unheard = 0
       else if (!SNAPSHOT && Date.now() - (unheard ||= Date.now()) < HEAR_MS) return
-      setWorld(worldOf(next, past, days, parents, born))
+      setWorld(worldOf(next, past, days, parents, born, chats))
     }
     async function look () {
       if (looking) return

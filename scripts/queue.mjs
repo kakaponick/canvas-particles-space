@@ -337,9 +337,9 @@ export async function state ({ whole = false, after = '' } = {}) {
   const [from, seq, known] = after.split('-')
   const past = pastSince(told.now, from === boot ? Number(seq) || 0 : 0, onPod, onTurn)
   // The days behind are told once, and again when they change
-  const { days, parents, created, ...rest } = told
+  const { days, parents, created, chats, ...rest } = told
   const version = `${days.version}.${Object.keys(created).length}`
-  return { ...rest, version, ...known === version ? {} : { days: days.all, parents, created }, seq: past.seq, fresh: from !== boot, past: past.past }
+  return { ...rest, version, ...known === version ? {} : { days: days.all, parents, created, chats }, seq: past.seq, fresh: from !== boot, past: past.past }
 }
 async function lookNow (whole) {
   await readCheckouts()
@@ -430,9 +430,9 @@ async function lookNow (whole) {
     const thread = threadOf(id) ?? name
     if (agents[thread]?.status !== 'busy') agents[thread] = { ours, status, since, wrote }
   }
-  const { parents, created } = threadsNow(main?.path ?? '')
+  const { parents, created, chats } = threadsNow(main?.path ?? '')
   const { version, days } = daysNow(now, threadOf, [...created].length)
-  return { now, page: pageStamp(), boot, agents, days: { version, all: days }, parents: Object.fromEntries(parents), created: Object.fromEntries(created), machines, running: [...running ? [running] : [], ...onPods], unfetched, queue: [...queue, ...line] }
+  return { now, page: pageStamp(), boot, agents, days: { version, all: days }, parents: Object.fromEntries(parents), created: Object.fromEntries(created), chats: Object.fromEntries(chats), machines, running: [...running ? [running] : [], ...onPods], unfetched, queue: [...queue, ...line] }
 }
 
 const minutes = seconds => seconds < 60 ? 'меньше минуты' : `${Math.round(seconds / 60)} мин`

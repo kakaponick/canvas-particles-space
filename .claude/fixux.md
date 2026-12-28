@@ -76,6 +76,7 @@ see whether the tasks move, what the pods cost and whether one stands for nothin
 
 - 28.12.2026: which pod stands idle and until when, 1 press → none; what an hour costs now and the day's idle share, a day
   opened → read at the top; a day against the others, each opened in turn → columns side by side.
+  A request answered: a paragraph read, two copies and a chat looked for → a line read, 1 press.
 - Its layout, chosen by the operator from three (28.12.2026: the dashboard with the day's timeline): the figures over all
   (`now.tsx`: who computes, the price of an hour, spent, idle), what is asked of the operator, the places of work as a table,
   then the days as columns and the one chosen under them (`days.tsx`: its figures, its pods on a timeline, its tasks as a list
@@ -92,9 +93,11 @@ see whether the tasks move, what the pods cost and whether one stands for nothin
   sticks while none within it is open. What is cut short is whole in the opened row or under the pointer.
 - Its words: a pod is named by what it is for (`placeOf`, `podIs`, `podAt` in `facts.ts`), the agents' own `landing` and
   `shared` told in a message to an agent alone; a command by what it checks or draws (`NAMES`, `SUBJECTS` in
-  `scripts/queue.mjs`: a new subject of `scripts/laws/` gets its words there). What is asked of the operator begins with
-  where to send it, and the message stands in quotes.
-- Next: the chat of a task by a press on it, once T3 gives a thread an address a page can open.
+  `scripts/queue.mjs`: a new subject of `scripts/laws/` gets its words there).
+- What is asked of the operator (`Needs` in `now.tsx`): what is wrong in one line, whose chat and one fact more under it, and one
+  button, which opens that chat in T3 with the message written in its field and not sent (`chatOf`: `t3code://threads/…?prompt=`).
+  The message itself stands under the pointer. A red sign is for money or work being lost alone; a question and a warning have signs
+  of their own in white. A chat T3 does not know has the one button that copies.
 - Decided (28.12.2026): «это монитор подов и локальной видеокарты и работ вокруг них», of the edits in master, «зачем они
   мне»: nothing of commits stands here, and a task with no work on a pod or on the card has no row; «я не понимаю что
   такое landing»; «сделай с нуля новый UI/UX»; «СИСТЕМАТИЗИРУЙ UI, ЭТО НЕЧИТАБЕЛЬНО, DISTILL»: what is added goes into a
@@ -102,6 +105,7 @@ see whether the tasks move, what the pods cost and whether one stands for nothin
   heading tells a fact; «я хочу чтобы ты взял mira стили», «примени все стили пресета» (preset b1D0dv72): its components
   as its command writes them, none of them written over (`src/queue/ui`), not the shell's of DESIGN.md; its text sizes a
   step up and the page's colours are tokens in `queue.css`; «нечитабельно и не понятно, отсутствие систематизации», 2 of
-  10, of rows of text of one weight: time and money are drawn, not only written; «я хочу по ховеру понимать что делал
-  отрезок на timeline»; «использование badge статуса это антипаттерн, используй для индикации цветную точку»: one dot
-  (`dot.tsx`) beside plain words, the heading's too.
+  10, of rows of text of one weight: time and money are drawn, not only written; «уведомления кто тебя так учил делать?»,
+  of a paragraph with two buttons on a red ground; «я хочу по ховеру понимать что делал отрезок на timeline»;
+  «использование badge статуса это антипаттерн, используй для индикации цветную точку»: one dot (`dot.tsx`) beside plain
+  words, the heading's too.
