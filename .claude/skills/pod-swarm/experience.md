@@ -54,6 +54,9 @@ command is called stands in `node scripts/pod.mjs --help`.
 - **A sweep of reference cases that dies on one of them** loses the rest: give each case a time limit of its own inside the
   script, and write its line as it ends.
 
+- **`no shared pod is up and answers` from `land.mjs` though your pod is up**: it takes a pod named `landing` or `shared` alone,
+  whatever `SPACE_POD` says. Raise your own under the name `landing` where it is to land too.
+
 ## How to spend fewer minutes
 - **Jobs that draw take turns at a pod's one card**: a check cut in parts gains nothing on one pod. Laws and builds do go side by side.
 

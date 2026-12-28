@@ -143,44 +143,46 @@
      "bloomThreshold": 0.2,
      "vignette": 0.3,
      "starsBrightness": 1.5,
-     "blackHoleSize": 5,
+     "blackHoleSize": 0.111,
      "cameraYaw": 0,
      "cameraPitch": 0,
-     "cameraZoom": 3,
-     "cameraMoveIn": -24.92,
+     "cameraZoom": 14.5,
+     "cameraMoveIn": 1.692,
      "cameraFloat": 0,
      "starSystem": [
       {
        "name": "Солнце",
        "face": "sun",
-       "mass": 0.000034,
-       "radius": 8,
-       "closest": 650,
+       "mass": 0.000243,
+       "radius": 22,
+       "closest": 950,
        "tilt": 90,
        "phase": -90,
        "heat": 5772
       }
      ],
      "sunSeen": 1,
-     "sunActivity": 1,
+     "sunLongitude": 73,
+     "sunTilt": 5,
+     "sunActivity": 0.65,
      "systemSpeed": 0
     },
     "tracks": {
      "cameraYaw": [
       [
        0,
-       -4
+       -5.5
       ],
       [
        10,
-       4,
+       5.5,
        "linear"
       ]
      ]
     },
     "captions": [
      {
-      "text": "Солнце проходит за дырой: её притяжение растягивает его в кольцо",
+      "text": "Дыра разрезает Солнце линзой и замыкает его в кольцо",
       "from": 0.4,
       "to": 5.4,
       "at": "bottom",
