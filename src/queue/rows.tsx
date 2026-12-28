@@ -4,21 +4,23 @@ import { cn } from '@/lib/utils'
 import { type AtWork, type Group, type Machine, type Need, type Found, type Period, DAY, SEVERAL, alone, brokenOf, by, cents, count, dollars, editsOf, hhmm, long, noTask, quoted, startOf, tied } from './facts'
 import { Dot, type Tone } from './dot'
 import { usePage } from './live'
-import { Broken, Edits, Marked, Panel, PodPanel, TaskPanel } from './panel'
+import { Broken, Commands, Edits, Marked, Panel, PodPanel, TaskPanel } from './panel'
 import { useSome } from './some'
 import { Strips } from './strips'
 import { Button } from './ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
 import { Skeleton } from './ui/skeleton'
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 import { Tabs, TabsList, TabsTrigger } from './ui/tabs'
 
 // The one row of the page: a name, what is to say of it, its figures. A press opens its details under it. `id` names it for
 // good, so it stays open; `inner` stands within another row's details
-export function Row ({ id, name, cells, under, inner = false, helper = false, sticks = false, open: always, children }: { id: string, name: ReactNode, cells: ReactNode, under?: ReactNode, inner?: boolean, helper?: boolean, sticks?: boolean, open?: ReactNode, children: () => ReactNode }) {
+export function Row ({ id, name, cells, under, inner = false, helper = false, sticks = false, starts = false, open: always, children }: { id: string, name: ReactNode, cells: ReactNode, under?: ReactNode, inner?: boolean, helper?: boolean, sticks?: boolean, starts?: boolean, open?: ReactNode, children: () => ReactNode }) {
   const { kept } = usePage()
-  const open = kept.has('opened', id)
+  // One that `starts` open is remembered by its shutting
+  const [set, open] = starts ? ['unfolded' as const, !kept.has('unfolded', id)] : ['opened' as const, kept.has('opened', id)]
   return (
-    <Collapsible asChild open={open} onOpenChange={() => kept.toggle('opened', id)}>
+    <Collapsible asChild open={open} onOpenChange={() => kept.toggle(set, id)}>
       <li className={cn('flex flex-col', inner ? 'py-0.5' : 'px-2')}>
         <CollapsibleTrigger data-row className={cn('group grid w-full grid-cols-[minmax(0,1fr)_0.875rem] items-center gap-x-3 gap-y-1 rounded-md px-2 text-left text-xs/relaxed outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50 sm:grid-cols-[minmax(0,1fr)_auto_0.875rem]', inner ? '-mx-2 w-[calc(100%+1rem)] py-1.5' : 'py-2',
           // The row that closes them stays in sight while its details scroll, a helper's in place of its task's
@@ -52,12 +54,18 @@ export function CopyButton ({ words, label, quiet = false }: { words: string, la
   useEffect(() => { if (copied) { const timer = setTimeout(() => setCopied(false), 2000); return () => clearTimeout(timer) } }, [copied])
   const copy = () => { navigator.clipboard.writeText(words).then(() => setCopied(true), () => window.prompt('Скопируйте', words)) }
   const said = copied ? 'Скопировано' : label
-  return <Button variant={quiet ? 'ghost' : 'outline'} size={quiet ? 'sm' : 'default'} className={cn(quiet && 'text-muted-foreground')} title={words} aria-label={said} onClick={copy}>{copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}{said}</Button>
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild><Button variant={quiet ? 'ghost' : 'outline'} size={quiet ? 'sm' : 'default'} className={cn(quiet && 'text-muted-foreground')} aria-label={quiet && !copied ? `Скопировать: ${label.toLowerCase()}` : said} onClick={copy}>{copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}{said}</Button></TooltipTrigger>
+      <TooltipContent>{words}</TooltipContent>
+    </Tooltip>
+  )
 }
 // What a task or a pod asks of the reader, with the message to its agent. `where`: whose chat, `apart` with the words on a line of
-// their own; `name`: its title
-export function Ask ({ need, name, where, apart = false, className }: { need: Need, name: string | null, where: string, apart?: boolean, className?: string }) {
+// their own; `short`: the buttons alone, which show their words; `name`: its title
+export function Ask ({ need, name, where, apart = false, short = false, className }: { need: Need, name: string | null, where: string, apart?: boolean, short?: boolean, className?: string }) {
   const send = need.own ? need.order ?? '' : `${need.fact} ${need.order}`
+  if (short) return <div className={cn('flex flex-wrap gap-2', className)}>{need.order && <CopyButton words={send} label="Скопировать сообщение" />}{name && <CopyButton words={name} label="Скопировать название чата" />}</div>
   return (
     <div className={cn('flex flex-col gap-2.5 rounded-lg border p-3 text-xs/relaxed', need.bad || need.soon ? 'border-destructive/60 bg-destructive/10' : 'bg-muted/40', className)}>
       <div className="flex flex-col gap-0.5">
@@ -69,15 +77,18 @@ export function Ask ({ need, name, where, apart = false, className }: { need: Ne
   )
 }
 
-export function WorkRow ({ name, task, helper = false }: { name: string, task: AtWork | null, helper?: boolean }) {
+// `lifted`: out of its place under its task, which it names
+export function WorkRow ({ name, task, helper: under = false, lifted = false, short = false }: { name: string, task: AtWork | null, helper?: boolean, lifted?: boolean, short?: boolean }) {
   const { world } = usePage()
+  const root = world.rootOf(name)
+  const helper = under || (lifted && root !== name)
   const { lately, tasksLately } = world
   const id = `now ${name}`
   const need = task?.need
   const told = need ? { tone: need.bad ? 'bad' as const : 'warn' as const, text: need.state } : task ? world.stateOf(task) : { tone: 'off' as const, text: 'ждёт помощников' }
   return (
-    <Row id={id} helper={helper} under={need && <Ask need={need} name={name} where={helper ? 'в чат этого помощника' : 'в чат этой задачи'} className="mx-2 mb-2" />}
-      name={helper ? <span className="flex gap-2"><CornerDownRight aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" /><span className="min-w-0 break-words font-normal">{name}</span></span> : name}
+    <Row id={id} helper={helper && !lifted} under={need && <Ask need={need} name={name} where={helper ? 'в чат этого помощника' : 'в чат этой задачи'} short={short} className="mx-2 mb-2" />}
+      name={helper && lifted ? <span className="font-normal">{name}<span className="block truncate text-muted-foreground" title={root}>помощник задачи: {root}</span></span> : helper ? <span className="flex gap-2"><CornerDownRight aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" /><span className="min-w-0 break-words font-normal">{name}</span></span> : name}
       cells={<><Told {...told} /><Figure className="ml-auto sm:w-20">{task && world.podOf(task)}</Figure></>}>
       {() => <TaskPanel id={id} period={lately} group={helper ? alone(tasksLately.get(name) ?? noTask(name)) : world.groupsOf(tasksLately).find(one => one.name === name) ?? alone(noTask(name))} />}
     </Row>
@@ -95,7 +106,7 @@ export function PodRow ({ pod }: { pod: Machine }) {
   )
 }
 
-const Told3 = ({ edits, price, time }: { edits: ReactNode, price: ReactNode, time?: ReactNode }) => <><Figure className="tabular-nums sm:w-20">{edits}</Figure><Figure className="tabular-nums sm:w-22">{price}</Figure><Figure className="ml-auto tabular-nums sm:w-16">{time}</Figure></>
+const Told3 = ({ edits, price, time }: { edits: ReactNode, price: ReactNode, time?: ReactNode }) => <><Figure className="tabular-nums sm:w-20">{edits}</Figure><Figure className="tabular-nums sm:w-16">{price}</Figure><Figure className="ml-auto tabular-nums sm:w-16">{time}</Figure></>
 // A task of a day: what it brought, what it cost, and when it ended there
 export function TaskRow ({ id, group, period, inner, open }: { id: string, group: Group, period: Period, inner?: boolean, open?: ReactNode }) {
   const { world } = usePage()
@@ -132,21 +143,25 @@ function DayTasks ({ day }: { day: string }) {
   // What a day that is over cost is looked for by its price
   const priced = period && latest.filter(one => world.costOf(one, period) > 0).length > 1
   const dearest = Boolean(priced) && kept.has('failed', 'days by price')
-  const groups = dearest ? [...latest].sort((a, b) => world.costOf(b, period!) - world.costOf(a, period!)) : latest
+  const groups = dearest ? [...latest].sort((a, b) => world.exactOf(b, period!) - world.exactOf(a, period!)) : latest
   const { some, more } = useSome(`day ${day}`, groups, 8, ['задача', 'задачи', 'задач'])
   if (!period) return <Wait failed={failed} day={day} />
   const pods = world.podsOf(period)
   const several = groups.length > 1
   const idlers = pods.filter(one => one.idle >= 0.005 && one.after)
   const waits = [...by(idlers, one => one.after)].map(([after, those]) => ({ after, those: those.sort((a, b) => b.idle - a.idle), idle: cents(those.reduce((sum, one) => sum + cents(one.idle), 0)) })).sort((a, b) => b.idle - a.idle)
-  const ordered = [...waits.flatMap(({ after, those, idle }) => those.map((one, at) => ({ ...one, head: at ? '' : `Ждали после ${after === SEVERAL ? SEVERAL : `задачи ${quoted(after)}`}: ${dollars(idle)}` }))), ...pods.filter(one => !idlers.includes(one)).map((one, at) => ({ ...one, head: at || !idlers.length ? '' : 'Почти не ждали' }))]
+  const ordered = [...waits.flatMap(({ after, those, idle }) => those.map((one, at) => ({ ...one, head: at ? '' : `Ждали команд ${after === SEVERAL ? SEVERAL : `задачи ${quoted(after)}`}: ${dollars(idle)}` }))), ...pods.filter(one => !idlers.includes(one)).map((one, at) => ({ ...one, head: at || !idlers.length ? '' : 'Почти не ждали' }))]
   // What the tasks did not take the pods waited, so the day's figures make its sum
   const cost = cents(pods.reduce((sum, one) => sum + one.cost, 0))
   const idle = cents(cost - groups.reduce((sum, one) => sum + world.costOf(one, period), 0))
   const [edits, its, wrong] = [`${day} · edits`, `${day} · pods`, `${day} · broken`]
-  const broken = brokenOf(period.jobs, world.lately.jobs).length
+  const failures = brokenOf(period.jobs, world.lately.jobs)
+  const broken = failures.length
+  const open = failures.filter(one => !world.editAfter(one, period.landed)).length
+  const all = several && period.landed.length > 0 && <Row id={edits} name={<span className="flex items-center gap-2"><GitMerge aria-hidden className="size-3.5 text-muted-foreground" />Все правки</span>} cells={<Told3 edits={editsOf(period.landed.length)} price="" />}>{() => <Panel><Edits id={edits} landed={period.landed} whose /></Panel>}</Row>
   return (
     <div className="flex flex-col gap-1 pb-2">
+      {all && <ul className="mx-4 flex flex-col border-b pb-1 [&>li]:-mx-4">{all}</ul>}
       {(priced || idle >= 0.01) && <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pb-1">
         <p className="tabular-nums text-muted-foreground">{idle >= 0.01 && `Задачи ${dollars(cents(cost - idle))}, простой подов ${dollars(idle)}`}</p>
         {priced && <Tabs value={dearest ? 'price' : 'time'} onValueChange={() => kept.toggle('failed', 'days by price')}>
@@ -155,15 +170,15 @@ function DayTasks ({ day }: { day: string }) {
       </div>}
       {groups.length ? <ul className="flex flex-col">{some.map(one => <TaskRow key={one.name} id={`${day} ${one.name}`} group={one} period={period} />)}</ul> : <p className="px-4 py-2.5 text-xs/relaxed text-muted-foreground">Пока ни одной правки и ни одной команды</p>}
       {more && <div className="px-4">{more}</div>}
-      {(pods.length > 0 || (several && (period.landed.length > 0 || broken > 0))) && (
+      {(pods.length > 0 || (several && broken > 0)) && (
         <ul className="mx-4 flex flex-col border-t pt-1 [&>li]:-mx-4">
-          {several && period.landed.length > 0 && <Row id={edits} name={<span className="flex items-center gap-2"><GitMerge aria-hidden className="size-3.5 text-muted-foreground" />Все правки</span>} cells={<Told3 edits={editsOf(period.landed.length)} price="" />}>{() => <Panel><Edits id={edits} landed={period.landed} whose /></Panel>}</Row>}
-          {several && broken > 0 && <Row id={wrong} name={<span className="flex items-center gap-2"><CircleX aria-hidden className="size-3.5 text-muted-foreground" />Не прошли</span>} cells={<Told3 edits={count(broken, 'команда', 'команды', 'команд')} price="" />}>{() => <Panel><Broken id={wrong} all={period.jobs} day={period.to - 1} /></Panel>}</Row>}
+          {several && broken > 0 && <Row id={wrong} name={<span className="flex items-center gap-2"><CircleX aria-hidden className="size-3.5 text-muted-foreground" />Не прошли{open < broken && <span className="font-normal text-muted-foreground">{open ? `${open} без правок после ошибки` : 'после всех были правки'}</span>}</span>} cells={<Told3 edits={count(broken, 'команда', 'команды', 'команд')} price="" />}>{() => <Panel><Broken id={wrong} all={period.jobs} landed={period.landed} day={period.to - 1} /></Panel>}</Row>}
           {pods.length > 0 && (
             <Row id={its} name={<span className="flex items-center gap-2"><Server aria-hidden className="size-3.5 text-muted-foreground" />{idle >= 0.01 ? 'Простой подов' : 'Поды'}</span>} cells={<Told3 edits={count(pods.length, 'под', 'пода', 'подов')} price={idle >= 0.01 ? dollars(idle) : ''} />}>
               {() => (
                 <Panel>
-                  <Strips all={period.jobs} landed={period.landed} lines={ordered.map(one => ({ ...one, words: long(one.ms), idle: dollars(one.idle), cost: dollars(one.cost) }))} from={period.from} to={period.to} />
+                  <Strips id={its} all={period.jobs} landed={period.landed} lines={ordered.map(one => ({ ...one, words: long(one.ms), idle: dollars(one.idle), cost: dollars(one.cost) }))} from={period.from} to={period.to} />
+                  {kept.stretch(its) && <Commands id={its} all={period.jobs} landed={period.landed} whose={null} day={period.to - 1} cut />}
                   {pods.some(one => one.lives.some(life => life.reckoned)) && <p className="text-xs text-muted-foreground">Когда первые поды включались, не записано: их цена посчитана по времени команд.</p>}
                 </Panel>
               )}

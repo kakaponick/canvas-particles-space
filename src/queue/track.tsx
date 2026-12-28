@@ -1,16 +1,28 @@
-import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react'
+import { Fragment, type KeyboardEvent, type ReactNode, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { type Job, type Landed, type Life, type Span, type Work, briefly, brokenOf, by, count, dollars, hhmm, lengthOf, long, nameOf, placeOf, quoted } from './facts'
+import { type Job, type Landed, type Life, type Span, type Work, briefly, brokenOf, count, dollars, hhmm, lengthOf, long, lower, nameOf, placeOf, quoted } from './facts'
 import { Dot } from './dot'
 import { usePage } from './live'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 // A pointer this near a block, pixels, means it: many are a line wide
 const NEAR = 4
-export interface Segment extends Span { kind: 'busy' | 'now' | 'idle' }
+// The height of a block, under the dot of a failure
+const HIGH = 10
+// `share`: how much of a block computed, where pauses too short to draw are in it
+export interface Segment extends Span { kind: 'busy' | 'now' | 'idle', share?: number }
 
-const namesOf = ({ kind, names }: Work, first: number) => names.length === 1 && names[0][0] === kind ? count(names[0][1], 'раз', 'раза', 'раз')
-  : names.slice(0, first).map(([name, n]): [string, number] => [kind === 'Проверки' ? name.replace(/^Проверка /, '') : kind === 'Замеры' ? name.replace(/^Замер /, '') : name, n]).map(([name, n]) => n > 1 ? `${name}\u00a0×\u00a0${n}` : name).join(', ') + (names.length > first ? ` и ещё ${names.length - first}` : '')
+// A kind's commands in one line: what each looked at or measured, since the heading says what was done with it
+const SAID: Record<string, string> = {
+  'Проверка законов': 'законы', 'Проверка шейдеров': 'шейдеры', 'Проверка движения частиц': 'движение частиц', 'Проверка действия настроек': 'действие настроек', 'Проверка самих проверок': 'тесты проверок',
+  'Проверка звёздных систем': 'звёздные системы', 'Проверка аккреционного диска': 'аккреционный диск', 'Проверка прерванного рендера': 'прерванный рендер', 'Проверка на случайных настройках': 'случайные настройки', 'Проверка кода': 'код',
+  'Сверка формул на видеокарте': 'формулы на видеокарте', 'Сравнение движения частиц до и после правки': 'движение частиц до и после правки', 'Замер яркости': 'яркость', 'Замер скорости кадра': 'скорость кадра', 'Замер картинки': 'картинка'
+}
+function namesOf ({ kind, names }: Work, first: number) {
+  if (names.length === 1 && names[0][0] === kind) return names[0][1] > 1 ? count(names[0][1], 'раз', 'раза', 'раз') : ''
+  const told = names.slice(0, first).map(([name, n]) => `${SAID[name] ?? (/^[А-ЯЁ][а-яё]/.test(name) ? lower(name) : name)}${n > 1 ? `\u00a0×\u00a0${n}` : ''}`)
+  return told.join(', ') + (names.length > first ? ` и ещё ${names.length - first}` : '')
+}
 // What the time went to, kind by kind, each with the commands that ran most often
 export const Works = ({ of }: { of: Work[] }) => (
   <dl className="flex flex-col gap-1.5">
@@ -24,7 +36,7 @@ export const Works = ({ of }: { of: Work[] }) => (
   </dl>
 )
 
-const Line = ({ name, quiet = false, children }: { name: ReactNode, quiet?: boolean, children?: ReactNode }) => <p className={cn('flex justify-between gap-4', quiet && 'text-muted-foreground')}><span className="min-w-0 truncate">{name}</span><span className="shrink-0 tabular-nums">{children}</span></p>
+const Line = ({ name, quiet = false, children }: { name: ReactNode, quiet?: boolean, children?: ReactNode }) => <p className={cn('flex justify-between gap-4', quiet && 'text-muted-foreground')}><span className="line-clamp-2 min-w-0">{name}</span><span className="shrink-0 tabular-nums">{children}</span></p>
 const few = (names: string[]) => names[0] + (names.length > 1 ? ` и ещё ${names.length - 1}` : '')
 
 // What a stretch of a pod's time was, in a few lines whose times make its length: what it computed, what other tasks did
@@ -39,13 +51,25 @@ function About ({ pick, segment, jobs, others, all, landed, lives, name }: { pic
   const waited = lasts - lengthOf(besides)
   const foreign = lengthOf(besides) - lengthOf(world.spansOf(its, segment))
   const cost = world.priceOf([segment], lives) - world.priceOf(besides, lives)
-  // Who computed the most of it first
-  const whose = [...by(its, nameOf)].map(([one, those]) => ({ one, ms: lengthOf(world.spansOf(those, segment)) })).sort((a, b) => b.ms - a.ms).map(({ one }) => one).filter(one => one !== name)
-  const broken = brokenOf(all, world.lately.jobs).filter(one => its.includes(one)).length
+  // Whose it was, the most first: tasks where there are several, else the helpers of the one
+  const roots = new Set(its.map(one => world.rootOf(nameOf(one))))
+  const whose = world.sharesOf(its, segment, one => roots.size > 1 ? world.rootOf(nameOf(one)) : nameOf(one))
+  const shared = whose.length > 1
+  // Under a minute beside longer ones is no line of its own
+  const told = Math.max(1, Math.min(whose.length > 4 ? 3 : 4, whose.filter(([, ms]) => ms >= 60e3).length))
+  const less = whose.slice(told)
+  const broken = brokenOf(all, world.lately.jobs).filter(one => its.includes(one)).sort((a, b) => b.to! - a.to!)
   const works = world.worksOf(its, segment)
-  const main = works.length > 3 ? works.slice(0, 2) : works
+  const heavy = works.length > 3 && works.slice(2).reduce((sum, one) => sum + one.ms, 0) > works[1].ms
+  const main = works.length > 3 ? works.slice(0, heavy ? 3 : 2) : works
   const rest = works.slice(main.length)
-  const before = its.length || theirs.length ? null : [...jobs, ...others].filter(one => one.to !== null && one.to <= segment.from + 1000).reduce<Job | null>((a, b) => a && a.to! > b.to! ? a : b, null)
+  // A pause alone: what ended before it while the pod stood, else what it was raised for
+  const alone = !its.length && !theirs.length
+  const stood = lives.find(one => one.from <= segment.from + 1000 && (one.to ?? Infinity) > segment.from)
+  const there = alone && stood ? [...jobs, ...others].filter(one => one.from >= stood.from && one.from < (stood.to ?? Infinity)) : []
+  const before = there.filter(one => one.to !== null && one.to <= segment.from + 1000).reduce<Job | null>((a, b) => a && a.to! > b.to! ? a : b, null)
+  const first = before ? null : there.reduce<Job | null>((a, b) => a && a.from <= b.from ? a : b, null)
+  const near = before ?? first
   // What those who computed here landed meanwhile, else what they landed next, with no command of theirs between
   const mine = new Set(its.map(nameOf))
   const edits = landed.filter(one => one.title && mine.has(nameOf(one)) && one.at >= segment.from).sort((a, b) => a.at - b.at)
@@ -56,22 +80,25 @@ function About ({ pick, segment, jobs, others, all, landed, lives, name }: { pic
   return (
     <div className="flex flex-col gap-2">
       <div>
-        <Line name={<span className="font-medium tabular-nums">{placeOf(jobs[0]?.machine ?? lives[0]?.name ?? null)}, {hhmm(segment.from)}{segment.kind === 'now' ? '–сейчас' : hhmm(segment.from) === hhmm(segment.to) ? '' : `–${hhmm(segment.to)}`}</span>}><span className="font-medium">{lasts < 120e3 ? `${Math.round(lasts / 1000)}\u00a0с` : long(lasts)}</span></Line>
-        {whose.length > 0 && <p className="line-clamp-2 text-muted-foreground">{few(whose)}</p>}
+        <Line name={<span className="font-medium tabular-nums">{placeOf(jobs[0]?.machine ?? lives[0]?.name ?? null)}, {hhmm(segment.from)}{segment.kind === 'now' ? '–сейчас' : hhmm(segment.from) === hhmm(segment.to) ? '' : `–${hhmm(segment.to)}`}</span>}><span className="font-medium">{lasts < 100e3 ? `${Math.round(lasts / 1000)}\u00a0с` : long(lasts)}</span></Line>
+        {whose.length === 1 && whose[0][0] !== name && <p className="line-clamp-2 text-muted-foreground">{whose[0][0]}</p>}
       </div>
       <div className="flex flex-col gap-0.5 border-t pt-2">
         {its.length === 1 && <p className="break-words">{briefly(its[0].job)}</p>}
-        {its.length > 1 && main.map(one => <div key={one.kind}><Line name={one.kind}>{long(one.ms)}</Line><p className="line-clamp-2 text-muted-foreground">{namesOf(one, 2)}</p></div>)}
-        {rest.length > 0 && <Line name="Остальные команды">{long(rest.reduce((sum, one) => sum + one.ms, 0))}</Line>}
+        {shared && whose.slice(0, whose.length - less.length).map(([one, ms]) => <Line key={one} name={one}>{long(ms)}</Line>)}
+        {shared && less.length > 0 && <Line name={`Ещё ${roots.size > 1 ? count(less.length, 'задача', 'задачи', 'задач') : count(less.length, 'помощник', 'помощника', 'помощников')}`}>{long(less.reduce((sum, [, ms]) => sum + ms, 0))}</Line>}
+        {!shared && its.length > 1 && main.map(one => <div key={one.kind}><Line name={one.kind}>{long(one.ms)}</Line><p className="line-clamp-2 text-muted-foreground">{namesOf(one, 2)}</p></div>)}
+        {!shared && rest.length > 0 && <div><Line name={rest.length === 1 ? rest[0].kind : 'Остальное'}>{long(rest.reduce((sum, one) => sum + one.ms, 0))}</Line><p className="line-clamp-2 text-muted-foreground">{rest.length === 1 ? namesOf(rest[0], 2) : rest.map(one => lower(one.kind)).join(', ')}</p></div>}
         {shown(foreign) && <Line quiet={its.length > 0} name={its.length ? 'Другие задачи' : `Считал: ${few([...new Set(theirs.map(one => world.rootOf(nameOf(one))))])}`}>{long(foreign)}</Line>}
         {shown(waited) && <Line quiet={its.length > 0} name={cost >= 0.005 ? `Простой, ${dollars(cost)}` : 'Простой'}>{its.length || theirs.length ? long(waited) : ''}</Line>}
-        {before && <p className="line-clamp-2 text-muted-foreground">После команды {quoted(briefly(before.job))}{nameOf(before) !== name && `, ${nameOf(before)}`}</p>}
+        {near && <p className="line-clamp-2 text-muted-foreground">{before ? 'После команды' : 'Ждал первой команды:'} {quoted(briefly(near.job))}{nameOf(near) !== name && ` ${world.rootOf(nameOf(near)) === nameOf(near) ? 'задачи' : 'помощника'} ${quoted(nameOf(near))}`}</p>}
       </div>
-      {(during.length > 0 || edit || broken > 0) && (
+      {shared && <p className="border-t pt-2 text-muted-foreground">{works.slice(0, 3).map((one, at) => `${at ? lower(one.kind) : one.kind} ${long(one.ms)}`).join(', ')}{works.length > 3 && ` и ещё ${count(works.length - 3, 'вид', 'вида', 'видов')}`}</p>}
+      {(during.length > 0 || edit || broken.length > 0) && (
         <div className="border-t pt-2">
           {during.length > 1 && <p>{count(during.length, 'правка', 'правки', 'правок')} за это время</p>}
           {edit && <p className="line-clamp-2"><span className="text-muted-foreground">{during.length ? 'Правка' : 'Затем правка'} в {hhmm(edit.at)}:</span> {edit.title}</p>}
-          {broken > 0 && <p className="flex items-center gap-2"><Dot tone="error" />{its.length === 1 ? 'Не прошла' : `Не прошли ${count(broken, 'команда', 'команды', 'команд')}`}</p>}
+          {broken.length > 0 && <p className="flex items-baseline gap-2"><span className="-translate-y-px"><Dot tone="error" /></span><span className="line-clamp-2">{its.length === 1 ? 'Не прошла' : broken.length === 1 ? `Не прошла: ${briefly(broken[0].job)}, ${hhmm(broken[0].from)}–${hhmm(broken[0].to!)}` : `Не прошли ${broken.length}: ${broken.slice(0, 2).map(one => briefly(one.job)).join(', ')}${broken.length > 2 ? ` и ещё ${broken.length - 2}` : ''}`}</span></p>}
         </div>
       )}
       {pick && its.length > 1 && <p className="text-muted-foreground">Нажмите, чтобы увидеть {count(its.length, 'команду', 'команды', 'команд')}</p>}
@@ -79,8 +106,8 @@ function About ({ pick, segment, jobs, others, all, landed, lives, name }: { pic
   )
 }
 
-// One line of the timeline; with `waits` its pauses are the matter, drawn as the blocks they are. The pointer, a finger or the arrows choose a stretch, and it is told of
-export function Track ({ waits = false, onPick, picked, all, landed, segments, lives, jobs, others, name, told, from, to, className }: Span & { waits?: boolean, onPick?: (segment: Segment) => void, picked: number | null, all: Job[], landed: Landed[], segments: Segment[], lives: Life[], jobs: Job[], others: Job[], name: string, told: string, className?: string }) {
+// One line of the timeline, `failures` when those that never passed ended, in order. The pointer, a finger or the arrows choose a stretch, and it is told of
+export function Track ({ failures, onPick, picked, all, landed, segments, lives, jobs, others, name, told, from, to, className }: Span & { failures: number[], onPick?: (segment: Segment) => void, picked: number | null, all: Job[], landed: Landed[], segments: Segment[], lives: Life[], jobs: Job[], others: Job[], name: string, told: string, className?: string }) {
   const { lost } = usePage()
   const box = useRef<HTMLDivElement>(null)
   // By its beginning, which stays as the others grow
@@ -113,13 +140,19 @@ export function Track ({ waits = false, onPick, picked, all, landed, segments, l
   return (
     <div ref={box} role="group" tabIndex={0} aria-label={`${told}. Стрелки влево и вправо ведут по отрезкам`} className={cn('relative h-4 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50', onPick && segment && segment.kind !== 'idle' && 'cursor-pointer', className)}
       onPointerMove={event => point(event.clientX)} onPointerDown={event => { touched.current = event.pointerType === 'mouse' ? null : chosen; point(event.clientX) }} onClick={() => { if (touched.current === null ? matchMedia('(pointer: fine)').matches : touched.current === chosen) pick() }} onPointerLeave={event => { if (event.pointerType === 'mouse') setChosen(null) }} onBlur={() => setChosen(null)} onKeyDown={onKey}>
-      <svg aria-hidden className="absolute inset-0 size-full">
+      <svg aria-hidden className="absolute inset-0 size-full overflow-visible">
         {segments.map(one => {
           const lit = one.kind === 'now' && !lost
-          const drawn = one.kind === 'idle' && !waits ? { y: 7, height: 2, rx: 1 } : lit ? { y: 1, height: 14, rx: 2 } : { y: 2, height: 12, rx: 2 }
-          const colour = lit ? 'fill-now' : one === segment || (one.kind !== 'idle' && one.from === picked) ? 'fill-foreground' : (one.kind === 'idle') === waits ? 'fill-foreground/70' : waits ? 'fill-muted-foreground/25' : 'fill-muted-foreground/50'
-          return <rect key={`${one.kind} ${one.from}`} x={`${at(one.from)}%`} width={`${widthOf(one)}%`} {...drawn} className={colour} />
+          const place = { x: `${at(one.from)}%`, width: `${widthOf(one)}%` }
+          const height = one.kind === 'idle' ? 2 : lit ? HIGH : Math.max(3, HIGH * (one.share ?? 1))
+          const told = one === segment || (one.kind !== 'idle' && one.from === picked)
+          return (
+            <Fragment key={`${one.kind} ${one.from}`}>
+              <rect {...place} y={14 - height} height={height} rx={one.kind === 'idle' ? 1 : 2} className={lit ? 'fill-now' : told ? 'fill-foreground' : one.kind === 'idle' ? 'fill-muted-foreground/50' : 'fill-foreground/70'} />
+            </Fragment>
+          )
         })}
+        {failures.filter((ms, index) => index === 0 || at(ms) - at(failures[index - 1]) > 0.8).map(ms => <circle key={ms} cx={`${at(ms)}%`} cy={1.75} r={1.75} className="fill-destructive" />)}
       </svg>
       {segment && (
         <Tooltip key={segment.from} open>

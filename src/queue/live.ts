@@ -76,11 +76,11 @@ export function useKept (day: string | null, night: boolean) {
   const [kept, setKept] = useState(stored)
   // The day stands open as it comes, and in the morning the night in its place
   const today = day && (night ? `${day} ${NIGHT}` : day)
+  const base = useMemo(() => night ? [`day ${NIGHT}`, `${NIGHT} · edits`] : [`day ${day}`], [day, night])
   if (today && kept.today !== today) {
-    const [open, shut] = night ? [NIGHT, day] : [day, NIGHT]
     // Another day begins as the page does at first
-    const opened = kept.today?.startsWith(day!) ? kept.sets.opened.filter(one => one !== `day ${shut}` && one !== `day ${open}`) : []
-    setKept({ today, shown: opened.length ? kept.shown : {}, sets: { ...kept.sets, unfolded: opened.length ? kept.sets.unfolded : [], opened: [...opened, `day ${open}`] } })
+    const opened = kept.today?.startsWith(day!) ? kept.sets.opened.filter(one => one !== `day ${NIGHT}` && one !== `day ${day}` && !base.includes(one)) : []
+    setKept({ today, shown: opened.length ? kept.shown : {}, sets: { ...kept.sets, unfolded: opened.length ? kept.sets.unfolded : [], opened: [...opened, ...base] } })
   }
   useEffect(() => { try { sessionStorage.setItem(KEY, JSON.stringify(kept)) } catch { /* forgotten with the page */ } }, [kept])
   return useMemo(() => ({
@@ -88,15 +88,14 @@ export function useKept (day: string | null, night: boolean) {
     // Whether any of the rows whose names begin so is open
     within: (start: string) => kept.sets.opened.some(one => one.startsWith(start)),
     toggle: (set: keyof Kept['sets'], id: string) => setKept(was => ({ ...was, sets: { ...was.sets, [set]: was.sets[set].includes(id) ? was.sets[set].filter(one => one !== id) : [...was.sets[set], id] } })),
-    // Whether anything stands open but the day the page begins with, and how to shut it
-    wide: kept.sets.opened.some(one => one !== `day ${night ? NIGHT : day}`),
-    shut: () => setKept(was => ({ ...was, shown: {}, stretches: {}, sets: { ...was.sets, unfolded: [], opened: [`day ${night ? NIGHT : day}`] } })),
+    // Whether more of the history stands open than the page begins with, and how to shut it
+    wide: kept.sets.opened.some(one => !/^(now|pod) /.test(one) && !base.includes(one)),
+    shut: () => setKept(was => ({ ...was, shown: {}, stretches: {}, sets: { ...was.sets, unfolded: [], opened: was.sets.opened.filter(one => /^(now|pod) /.test(one)) } })),
     stretch: (id: string) => kept.stretches?.[id] ?? null,
-    // Those that stand in a row of their own are opened with it
-    cut: (id: string, stretch: Stretch | null) => setKept(was => ({ ...was, stretches: { ...was.stretches, [id]: stretch }, sets: !stretch || was.sets.opened.includes(`${id} · commands`) ? was.sets : { ...was.sets, opened: [...was.sets.opened, `${id} · commands`] } })),
+    cut: (id: string, stretch: Stretch | null) => setKept(was => ({ ...was, stretches: { ...was.stretches, [id]: stretch } })),
     shown: (id: string) => kept.shown[id] ?? 0,
     show: (id: string, n: number) => setKept(was => ({ ...was, shown: { ...was.shown, [id]: n } }))
-  }), [kept, day, night])
+  }), [kept, base])
 }
 
 // A day that is over is asked for once, when it is first opened

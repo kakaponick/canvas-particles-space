@@ -36,7 +36,8 @@ function Work ({ lost }: { lost: boolean }) {
       {world.workGroups.length > 0 && (
         <CardContent className="px-0 py-1.5">
           <ul className="flex flex-col">
-            {world.workGroups.flatMap(one => [<WorkRow key={one.name} name={one.name} task={one.own} />, ...one.helpers.map(its => <WorkRow key={its.name} name={its.name} task={its} helper />)])}
+            {world.needy.map((one, at) => <WorkRow key={one.name} name={one.name} task={one} lifted short={at > 0} />)}
+            {world.workGroups.flatMap(one => [!one.own?.need && <WorkRow key={one.name} name={one.name} task={one.own} />, ...one.helpers.filter(its => !its.need).map(its => <WorkRow key={its.name} name={its.name} task={its} helper />)])}
           </ul>
         </CardContent>
       )}
@@ -59,7 +60,7 @@ function Pods () {
   return (
     <Collapsible asChild open={open} onOpenChange={() => kept.toggle('unfolded', id)}><Card className="gap-0 overflow-clip py-0">
       <CollapsibleTrigger data-row className="group flex w-full items-center gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 data-[state=open]:border-b">
-        <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1"><CardTitle><h2>{[heard && count(heard, 'под включён', 'пода включены', 'подов включено'), coming && `${heard ? coming : count(coming, 'под', 'пода', 'подов')} ${plural(coming, 'включается', 'включаются', 'включаются')}`, silent && `${heard || coming ? silent : count(silent, 'под', 'пода', 'подов')} не ${plural(silent, 'отвечает', 'отвечают', 'отвечают')}`].filter(Boolean).join(', ')}</h2></CardTitle>
+        <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1"><CardTitle><h2>{coming + silent === 0 ? count(heard, 'под включён', 'пода включены', 'подов включено') : `${count(world.up.length, 'под', 'пода', 'подов')}: ${[heard && `${heard} ${plural(heard, 'включён', 'включены', 'включено')}`, coming && `${coming} ${plural(coming, 'включается', 'включаются', 'включаются')}`, silent && `${silent} не ${plural(silent, 'отвечает', 'отвечают', 'отвечают')}`].filter(Boolean).join(', ')}`}</h2></CardTitle>
           {!rate && coming > 0 && <CardDescription>цена пока неизвестна</CardDescription>}{rate > 0 && <CardDescription className="tabular-nums">{silent > 0 && 'до '}<span className="font-medium text-foreground">{dollars(rate)}</span> в час{idle > 0 && (idle === rate ? `, ${plural(world.paid.length, 'простаивает', 'все простаивают', 'все простаивают')}` : `, из них простой ${dollars(idle)}`)}</CardDescription>}</span>
         <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
       </CollapsibleTrigger>
@@ -115,16 +116,18 @@ function History () {
       <CardContent className="p-0">
         {!find ? <>{night && <DayRow day={NIGHT} title={<>Ночь, 22:00–{hhmm(night.to)}<span className="ml-3 inline-block font-normal text-muted-foreground">входит в {Number(dayOf(night.from).slice(8))} и {longDay(night.to)}</span></>} landed={night.landed.length} cost={cents(world.podsOf(night).reduce((sum, one) => sum + one.cost, 0))} />}{some.map((one, at) => <Fragment key={one.day}><DayRow day={one.day} landed={one.landed.length} cost={one.cost} />{at < some.length - 1 && <><Gap from={some[at + 1].day} to={one.day} />{one.day === first && <p className="border-t px-4 py-2 text-muted-foreground">Цены подов записываются с {longDay(startOf(first))}, с тех пор {dollars(cents(all.reduce((sum, its) => sum + its.cost, 0)))}</p>}</>}</Fragment>)}{more && <div className="border-t px-4 py-2">{more}</div>}{some.length === all.length && <p className="border-t px-4 py-2 text-muted-foreground">История ведётся с {longDay(startOf(begins))}</p>}</>
           : found.some.length ? <><p className="px-4 py-2 text-muted-foreground">{[tasks && count(tasks, 'задача', 'задачи', 'задач'), helpers && count(helpers, 'помощник', 'помощника', 'помощников'), edits && count(edits, 'правка', 'правки', 'правок')].filter(Boolean).join(', ')} за {count(matches.length, 'день', 'дня', 'дней')}</p>{found.some.map(one => <FoundDay key={one.day} {...one} find={find} />)}{found.more && <div className="border-t px-4 py-2">{found.more}</div>}</>
-            : <Empty className="border-t"><EmptyHeader><EmptyMedia variant="icon"><SearchX /></EmptyMedia><EmptyTitle>Ничего не нашлось</EmptyTitle><EmptyDescription>Поиск идёт по названиям задач и правок с {longDay(startOf(begins))}.</EmptyDescription></EmptyHeader></Empty>}
+            : <Empty className="border-t"><EmptyHeader><EmptyMedia variant="icon"><SearchX /></EmptyMedia><EmptyTitle>Ничего не нашлось</EmptyTitle><EmptyDescription>{/[а-яё]/i.test(find) && 'Многие правки и задачи названы по-английски: попробуйте английское слово. '}Поиск идёт по названиям задач и правок с {longDay(startOf(begins))}.</EmptyDescription></EmptyHeader></Empty>}
       </CardContent>
     </Card>
   )
 }
 
-// Escape closes the innermost opened row about the focus; the arrows walk the rows
+// Escape lets go the stretch chosen on a timeline, then closes the innermost opened row about the focus; the arrows walk the rows
 function onKey (event: React.KeyboardEvent) {
   const at = document.activeElement
   if (event.key === 'Escape') {
+    const stretch = at?.closest('li[data-state=open]')?.querySelector<HTMLElement>('[data-stretch]')
+    if (stretch) { stretch.click(); return }
     for (let one = at?.closest('[data-state=open]'); one; one = one.parentElement?.closest('[data-state=open]')) {
       const row = one.matches('[data-row]') ? one : one.querySelector(':scope > [data-row], :scope > h3 > [data-row]')
       if (row instanceof HTMLElement) { row.click(); row.focus(); return }

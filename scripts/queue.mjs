@@ -239,7 +239,7 @@ const NAMES = [
   [/step_pair\.mjs/, 'Сравнение движения частиц до и после правки'], [/bench\.\w+|globe_cost\.mjs|passes$/, 'Замер скорости кадра'],
   [/lab\.mjs/, 'Проверка движения частиц'], [/measure\.mjs/, 'Замер картинки'],
   [/fuzz\.mjs/, 'Проверка на случайных настройках'], [/light\.mjs/, 'Замер яркости'],
-  [/warm_up\.mjs/, 'Подготовка пода'], [/^nvidia-smi\b/, 'Проверка видеокарты'], [/^(sed|patch)\b/, 'Правка файла'], [/^(e?grep|rg)\b/, 'Поиск по файлам'], [/^(nproc|uname|hostname|node -v)\b/, 'Проверка пода'],
+  [/warm_up\.mjs/, 'Подготовка пода'], [/^nvidia-smi\b/, 'Проверка видеокарты'], [/^(sed|patch)\b/, 'Изменение файла'], [/^(e?grep|rg)\b/, 'Поиск по файлам'], [/^(nproc|uname|hostname|node -v)\b/, 'Проверка пода'],
   [/^(true|sleep|echo)\b/, 'Проверка связи с подом'], [/^(ls|cat|mkdir|rm|df|free|ps|find|head|tail|du)\b/, 'Файлы на поде']
 ]
 const OWN = 'Свой скрипт агента'

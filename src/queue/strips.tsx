@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
-import { type Job, type Landed, type Life, MOSCOW, type Span, dayOf, hhmm, lastOf, lengthOf, long } from './facts'
+import { Fragment, useLayoutEffect, useRef, useState } from 'react'
+import { type Job, type Landed, type Life, MOSCOW, type Span, brokenOf, dayOf, hhmm, lastOf, lengthOf, long } from './facts'
 import { usePage } from './live'
 import { type Segment, Track } from './track'
 
@@ -7,8 +7,9 @@ const MIN = 60e3
 const TICKS = [5, 10, 15, 30, 60, 120, 180, 240, 360]
 // The columns of a day's pods
 const WIDTHS = ['w-20', 'w-14', 'w-14']
-// `others`: what else ran there meanwhile; `head`: what the lines from this one on have in common
-export interface Line { name: string, lives: Life[], jobs: Job[], others?: Job[], words: string, idle?: string, cost?: string, head?: string }
+// `others`: what else ran there meanwhile; `head`: what the lines from this one on have in common;
+// `whole`: the pod's own line over those of its tasks, `bare`: one of those, with no word of when the pod stood
+export interface Line { name: string, lives: Life[], jobs: Job[], others?: Job[], words: string, idle?: string, cost?: string, head?: string, whole?: boolean, bare?: boolean, note?: string }
 
 // When each computed, on one axis of time: a block is a command at work, a thin line a pod that waited. `wide` gives a line's
 // name a row of its own, for names that are titles. `all`: every command of the period, to tell what passed later, and `landed` every edit.
@@ -18,10 +19,16 @@ export function Strips ({ id, lines, all, landed, from, to, wide = false }: Span
   const cut = id ? kept.stretch(id) : null
   const axis = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(300)
-  useEffect(() => {
-    const watch = new ResizeObserver(([one]) => setRoom(Math.max(120, one.contentRect.width)))
-    if (axis.current) watch.observe(axis.current)
-    return () => watch.disconnect()
+  // Measured before it is drawn, and anew once a change of width has settled
+  useLayoutEffect(() => {
+    const one = axis.current
+    if (!one) return
+    const measure = () => { const { width } = one.getBoundingClientRect(); if (width > 0) setRoom(Math.max(120, width)) }
+    measure()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const watch = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(measure, 250) })
+    watch.observe(one)
+    return () => { clearTimeout(timer); watch.disconnect() }
   }, [])
   const live = to >= world.now - 1000
   // Moves by steps, so what is read is not written anew each second
@@ -33,10 +40,10 @@ export function Strips ({ id, lines, all, landed, from, to, wide = false }: Span
   const grid = wide ? 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4' : 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 sm:grid-cols-[5.5rem_minmax(0,1fr)_auto]'
   // A day's pods tell their money too, each figure on its column
   const money = lines.some(one => one.cost)
-  // What the width cannot show: pauses under a pixel and a half are joined, and the key says so
+  // What the width cannot show: pauses under a pixel and a half are joined, and the block is the lower for them
   const least = 1.5 * (end - from) / room
   const joined = lines.some(one => { const busy = world.spansOf(one.jobs, { from, to: end }); return busy.some((its, at) => at > 0 && its.from - busy[at - 1].to < least && its.from - busy[at - 1].to > 1000) })
-  const short = long(Math.max(least, MIN))
+  const broken = new Set(brokenOf(all, world.lately.jobs))
   const bars = wide ? 'col-span-2' : 'col-span-2 sm:col-span-1 sm:col-start-2 sm:row-start-1'
   return (
     <div className="flex flex-col gap-1">
@@ -49,44 +56,38 @@ export function Strips ({ id, lines, all, landed, from, to, wide = false }: Span
           <span className="absolute right-0">{live ? hhmm(world.now) : dayOf(end) !== dayOf(from) && hhmm(end) === '00:00' ? '24:00' : hhmm(end)}</span>
         </div>
       </div>
-      {lines.map(({ name, lives, jobs, others = [], words, idle, cost, head }) => {
+      {lines.map(({ name, lives, jobs, others = [], words, idle, cost, head, whole = false, bare = false, note }) => {
         const busy = world.spansOf(jobs, { from, to: end })
         const going = lost ? [] : jobs.filter(world.isGoing)
         const start = Math.max(from, Math.min(end - (end - from) / 80, ...going.map(one => one.from)))
         // A pause under a pixel and a half of this width is not cut out
         const blocks: Segment[] = []
         for (const one of busy) { const last = lastOf(blocks); if (last && one.from - last.to < least) last.to = one.to; else blocks.push({ ...one, kind: 'busy' }) }
+        for (const one of blocks) one.share = lengthOf(world.spansOf(jobs, one)) / (one.to - one.from)
         const lit: Segment[] = !going.length ? blocks : [...blocks.filter(one => one.from < start).map(one => ({ ...one, to: Math.min(one.to, start) })), { from: start, to: end, kind: 'now' }]
         // The rest of the time it stood
-        const rest = world.spansOf(lives, { from, to: end }).flatMap(life => {
+        const rest = bare ? [] : world.spansOf(lives, { from, to: end }).flatMap(life => {
           const inside = lit.filter(one => one.to > life.from && one.from < life.to)
           return [life.from, ...inside.map(one => one.to)].map((begins, index): Segment => ({ from: begins, to: inside[index]?.from ?? life.to, kind: 'idle' })).filter(one => one.to - one.from > 1000)
         })
         const segments = [...lit, ...rest].sort((a, b) => a.from - b.from)
-        const told = busy.length ? `считал ${long(lengthOf(busy))}, с ${hhmm(busy[0].from)} до ${going.length ? 'сейчас' : hhmm(lastOf(busy)!.to)}` : 'не считал'
+        const told = busy.length ? `считал ${long(lengthOf(busy))}, с ${hhmm(busy[0].from)} ${going.length ? 'по сейчас' : `до ${hhmm(lastOf(busy)!.to)}`}` : 'не считал'
         return (
           <Fragment key={name}>
             {head && <p className="break-words pt-2 text-muted-foreground">{head}</p>}
             <div className={grid}>
-              <span className={`min-w-0 break-words ${money ? '' : 'text-muted-foreground'}`}>{name}</span>
+              <span className={`min-w-0 break-words ${money ? '' : 'text-muted-foreground'}`}>{name}{note && `, ${note}`}</span>
               <span className={`flex justify-end gap-3 tabular-nums ${wide ? '' : 'sm:col-start-3'}`}><span className={money ? `text-right text-muted-foreground ${WIDTHS[0]}` : wide ? '' : 'text-right sm:w-20'}>{words}</span>{money && <><span className={`text-right font-medium ${WIDTHS[1]}`}>{idle}</span><span className={`text-right text-muted-foreground ${WIDTHS[2]}`}>{cost}</span></>}</span>
-              <Track waits={money} picked={cut && cut.machine === (jobs[0]?.machine ?? null) && (cut.thread === null || cut.thread === name) ? cut.from : null} onPick={id ? one => kept.cut(id, { machine: jobs[0].machine, thread: wide ? name : null, from: one.from, to: one.kind === 'now' ? null : one.to }) : undefined} all={all} landed={landed} segments={segments} lives={lives} jobs={jobs} others={others} name={name} told={told} from={from} to={end} className={bars} />
+              <Track failures={jobs.filter(one => broken.has(one)).map(one => one.to!).sort((a, b) => a - b)} picked={cut && cut.machine === (jobs[0]?.machine ?? null) && cut.thread === (wide && !whole ? name : null) ? cut.from : null} onPick={id ? one => kept.cut(id, { machine: jobs[0].machine, thread: wide && !whole ? name : null, from: one.from, to: one.kind === 'now' ? null : one.to }) : undefined} all={all} landed={landed} segments={segments} lives={lives} jobs={jobs} others={others} name={name} told={told} from={from} to={end} className={bars} />
             </div>
           </Fragment>
         )
       })}
       <p className="flex flex-wrap gap-x-4 text-muted-foreground" aria-hidden>
-        {money
-          ? <>
-            <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-xs bg-foreground/70" />ждал</span>
-            <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-xs bg-muted-foreground/25" />считал</span>
-          </>
-          : <>
-            <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-xs bg-foreground/70" />{wide ? 'считал эту задачу' : 'считал'}{joined && `, паузы короче ${short} не видны`}</span>
-            {lines.some(one => one.lives.length) && <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded-full bg-muted-foreground/50" />под включён</span>}
-          </>}
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-xs bg-foreground/70" />считал{joined && ', ниже — с паузами'}</span>
+        {lines.some(one => one.lives.length) && <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded-full bg-muted-foreground/50" />{money ? 'простой: под включён, команд нет' : 'под включён'}</span>}
         {!lost && lines.some(one => one.jobs.some(world.isGoing)) && <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-xs bg-now" />считает сейчас</span>}
-        {money && joined && <span>Паузы короче {short} на графике не видны, в сумму входят.</span>}
+        {lines.some(one => one.jobs.some(its => broken.has(its))) && <span className="flex items-center gap-1.5"><span className="size-1 rounded-full bg-destructive" />не прошла команда</span>}
       </p>
     </div>
   )
