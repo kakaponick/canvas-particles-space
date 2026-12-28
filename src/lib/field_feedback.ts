@@ -230,7 +230,10 @@ export interface FieldFeedback {
 // 500 newborn). A draw holds PAST_DRAW_MOST particle-steps at most, what the RTX 3070 does in about a frame by
 // the step's cost since F43, and one step where the step counts the field before it moves it (a shape's census,
 // the gas's map), which a draw of several steps could not hold. The steps, their numbers and their step numbers
-// are those of a draw a step, so the field it ends in is the same bytes.
+// are those of a draw a step, so the field it ends in is the same to the compiler's rounding: a draw ends a step by
+// main's end and goes on to the next by the loop's own (step_space_past.ts), one arithmetic in two places of the text,
+// which a driver may round apart. So a past drawn whole (a film's) is drawn in the same draws every time, cut at steps
+// counted from its own first (drawStart), and the card's pace says only how many of them a slice takes.
 // A past carried a slice a frame (fieldPaced) is sliced in particle-steps. The card holds two slices at most,
 // so it has the next while it does one. The first holds what the card does in some 16 ms; when the older is
 // done by the first frame that asks, the next slice is twice as large, up to PAST_BUDGET_MOST, about two
@@ -1137,6 +1140,11 @@ export function createFieldFeedback<Target> (
     return true
   }
 
+  // How far the past's step `stood` stands from where its draws are counted from: its first step, or in a past run in
+  // passes the first of the stretch of its pass, which has a draw's length of its own (passShare)
+  const passStretch = () => Math.ceil(redrawSpan / PASS_STRETCHES)
+  const drawStart = (stood: number) => redrawSpan > 0 ? stood % redrawSpan % passStretch() : stood
+
   // Carries the past on by `steps` of its steps, from where it stands, in draws of `target`'s of `most` steps at
   // most, each of its last (PAST_SEEN) seen by `picture`; at its end its particles are the field's. Returns the draws made
   function carry (input: FieldInput, steps: number, target: StepProgram, most: number, picture: StepProgram | null) {
@@ -1151,7 +1159,7 @@ export function createFieldFeedback<Target> (
       // A draw of a past run in passes ends with its pass: the past's program reads where a particle stands in
       // its pass once a draw (redrawFirst in step_birth.ts)
       const inPass = redrawSpan > 0 ? redrawSpan - stood % redrawSpan : Infinity
-      const took = stepOnce(input, target, pastFrom, pastTo, pastTick + stood, Math.min(steps - done, most, inPass), pastTick + pastSteps - spread, spread, pastTick, redrawSpan, redrawPasses)
+      const took = stepOnce(input, target, pastFrom, pastTo, pastTick + stood, Math.min(steps - done, most - drawStart(stood) % most, inPass), pastTick + pastSteps - spread, spread, pastTick, redrawSpan, redrawPasses)
       pastLeft -= took
       done += took
       if (!picture) continue
@@ -1204,7 +1212,8 @@ export function createFieldFeedback<Target> (
 
   // Sends the newborn up and carries them through their past: all that is left of it, or with `paced` a slice
   // the card does in about a frame (none while it is still on the last). The steps, their numbers and their
-  // step numbers are the same either way, so the field the past ends in is too. A past begun before newborn
+  // step numbers are the same either way, and in a past drawn whole the draws they come in, so the field the past ends
+  // in is too, to the byte. A past begun before newborn
   // came is carried to its end first, and theirs follows; what the scene has since made anew or taken away
   // is no longer the past's to carry
   function carryPast (input: FieldInput, paced: boolean) {
@@ -1243,12 +1252,20 @@ export function createFieldFeedback<Target> (
       // A past run in passes is taken a stretch of a pass at a time, weighed by the particles that move in it
       const stood = pastSteps - pastLeft
       const alike = unseen ? pastLeft - PAST_SEEN : pastLeft
-      const stretch = redrawSpan > 0 ? Math.min(Math.ceil(redrawSpan / PASS_STRETCHES), redrawSpan - stood % redrawSpan, alike) : alike
-      const moving = (redrawSpan > 0 ? particles * passShare(stood, stretch) : particles) * (unseen ? 1 : SEEN_WORK)
+      const into = drawStart(stood)
+      const stretch = redrawSpan > 0 ? Math.min(passStretch() - into, redrawSpan - stood % redrawSpan, alike) : alike
+      const moving = (redrawSpan > 0 ? particles * passShare(stood - into, passStretch()) : particles) * (unseen ? 1 : SEEN_WORK)
       const most = own && !gasMapped(input.step) ? Math.max(Math.floor(PAST_DRAW_MOST / moving), 1) : 1
       const room = paced ? Math.floor(budget / (moving + PAST_DRAW / most)) : stretch
       if (room <= 0 && carried) break
-      const steps = Math.min(Math.max(room, 1), stretch)
+      let steps = Math.min(Math.max(room, 1), stretch)
+      // A past drawn whole takes whole draws, as many as come nearest to the slice's room, and one at least: rounded down,
+      // a slice of 200 000 particles left half its room empty and their past took a quarter longer
+      if (whole && steps < stretch) {
+        const draws = Math.round((into + steps) / most) - Math.floor(into / most)
+        if (draws <= 0 && carried) break
+        steps = Math.min((Math.floor(into / most) + Math.max(draws, 1)) * most - into, stretch)
+      }
       const draws = carry(input, steps, own ?? frame.matter, most, unseen ? null : frame.picture)
       carried = true
       if (paced) budget -= steps * moving + draws * PAST_DRAW

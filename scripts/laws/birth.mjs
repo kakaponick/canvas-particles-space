@@ -3887,7 +3887,7 @@ export default function birth ({ law, waiting }, m) {
     t.above('the steps of the past it takes once it settles first again', scene.past(input.settings), 1)
   })
 
-  law('Carried a slice a frame (scene.settle), the newborn\'s past is the steps one call takes, in their order, each slice that carries some leaving less of it, and no frame moves the field before its last', t => {
+  law('Carried a slice a frame (scene.settle), the newborn\'s past is the steps one call takes, in their order, and where every frame is drawn whole, as a film\'s, in the same draws, each slice that carries some leaving less of it, and no frame moves the field before its last', t => {
     const whole = stepSink()
     const one = sceneOf(m, CORNER, { calls: whole })
     one.scene.advance(0, one.input, false)
@@ -3923,6 +3923,25 @@ export default function birth ({ law, waiting }, m) {
     while (scene.settle(grown) > 0 && sliced.steps.length < 1e6);
     t.is('the steps of their past', sliced.steps.length, scene.frame.fieldSettle)
     t.is('each moves the newborn alone', sliced.steps.every(step => step.first === PARTICLES && step.count === 500), true)
+    // A driver may round the end of a draw's last step otherwise than the same step's end inside a draw, so a film's bytes
+    // hang on where its draws are cut. At these counts a slice's budget ends within a draw: in the flight, in the passes
+    // of the stream's own state, and with a shape, whose first step is a draw of its own
+    const places = { points: new Float32Array(3), count: 1, cell: 0.1, aspect: 1 }
+    for (const [name, settings] of [
+      ['the flight', { ...CORNER, numParticles: 125000 }], ['the stream', { orbitalStrength: 40, baseSpeed: 0, blackHoleSpin: 0.5, numParticles: 125000 }],
+      ['a shape', { ...CORNER, numParticles: 125000, shapeA: 'a word', shape: 1 }]
+    ]) {
+      const cuts = [false, true].map(slices => {
+        const sink = stepSink()
+        const { scene, input } = sceneOf(m, settings, { calls: sink })
+        if (settings.shape) scene.setShape(settings.shapeA, places, true)
+        if (slices) while (scene.settle(input) > 0 && sink.steps.length < 1e6);
+        else scene.advance(0, input, false)
+        return sink.draws.map(draw => `${draw.tick}+${draw.steps}`)
+      })
+      t.above(`${name}: the draws of its past in one call`, cuts[0].length, 10)
+      t.is(`${name}: the draws of its past a slice a frame that are not that call's`, cuts[1].filter((cut, at) => cut !== cuts[0][at]).length + Math.abs(cuts[0].length - cuts[1].length), 0)
+    }
   })
 
   law('Placed on the main thread a slice a frame (scene.settle with a budget of work), the newborn and the kinds of their classes, and the tables of a fall Inertia drags, are worked out over many slices, none spending more than twice its budget, and the newborn go up in one send after the last, as the records one call places', t => {

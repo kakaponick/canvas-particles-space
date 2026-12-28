@@ -8,7 +8,7 @@ Gated: at Shape 0, or with no shape's places, `shape_held` is 0 and the step doe
 
 A shape is text (`src/lib/shape_spec.ts`).
 
-- `src/lib/shape_table.ts` draws it on a 2D canvas: words as the title is drawn (`renderTitleSprite` in `title_draw.ts`, in the title's look as it stands), a path filled, a picture read as a film's pictures are (`readPicture` in `src/lib/picture.ts`).
+- `src/lib/shape_table.ts` draws it on a 2D canvas, by the processor (`willReadFrequently`), so its places are the same every time: words as the title is drawn (`renderTitleSprite` in `title_draw.ts`, in the title's look as it stands), a path filled, a picture read as a film's pictures are (`readPicture` in `src/lib/picture.ts`).
 - A worker (`shape_worker.ts`) spreads 65 536 places over the drawing (`shape_spread.ts`), one to a grid square, as densely as the drawing is light, and lays them along a Hilbert curve (`SHAPE_CURVE` cells a side) over its box's square; the grid takes at most 2 million tries, so a shape of little ink holds fewer places.
 - A file of places in space (`points:`) is not drawn: the worker takes its places as they are (`placesOf`), three floats
   each, orders them along the same curve by where they stand across and down, and gives them a cell of 0, so a particle

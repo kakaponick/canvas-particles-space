@@ -107,7 +107,7 @@ while the driver compiled the past's program, and a MiB a frame none of 50 ms in
   frame's two programs with a loop round it (docs/step_cost.md, "The step's cold compile"), started beside them. A variant the page comes to later has
   its past's program started by the first past that wants it, a field born anew there: that one waits for the compile,
   once a browser (Spin 0.98: 10.8 s, then 1.7). A step of a long past takes 0.07 ms at 24 000 particles and 0.6 to 0.9
-  at 200 000. A draw holds `PAST_DRAW_MOST` particle-steps, and its slices are sized by the card's pace (`paceReady`):
+  at 200 000. A draw holds `PAST_DRAW_MOST` particle-steps, and its slices are sized by the card's pace (`paceReady`), in a film to the nearest whole draw:
   four times as long a draw took a film's past from 3.0 s to 2.3 to 3.2, within the machine's scatter. A draw of a
   growth's 500 newborn costs some 35 µs, mostly the draw's own.
 - **The past as old as the stream.** Where the flight carries every birth away the past is `SETTLE_CROSSINGS`

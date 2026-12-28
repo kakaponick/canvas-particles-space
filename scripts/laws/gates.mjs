@@ -134,6 +134,38 @@ export default function gates ({ law }, m) {
     t.is('and writes no part of the matter\'s record', m.field_step.FIELD_VARYINGS.filter(name => new RegExp(`\\b${name}\\b`).test(picture)).join(' '), '')
   })
 
+  // A draw of the past takes many steps and a frame's step one, so a variable of the text that a step writes tells the next
+  // step of the draw what a step alone never hears: expandedFrom so gave a body that space had stopped carrying the other
+  // half of its last carry until the draw ended
+  law('Nothing but the record passes from one step of a past\'s draw to the next: each variable of the text that a step writes is given its value anew as the step begins, or is read only under one that is', t => {
+    const text = m.field_step.matterStepSource(true, m.step_gates.STEP_ALL).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')
+    // The text from `from` to the end of its block, the blocks within it left out
+    const flat = from => {
+      let depth = 0
+      let kept = ''
+      for (let at = from; at < text.length && depth >= 0; at++) {
+        if (text[at] === '}') depth--
+        if (depth === 0) kept += text[at]
+        if (text[at] === '{') depth++
+      }
+      return kept
+    }
+    const block = head => {
+      const at = text.search(head)
+      if (at < 0) throw new Error(`the past's text has no ${head}`)
+      return flat(text.indexOf('{', at) + 1)
+    }
+    const begins = `${block(/for \(; pastTaken </)}\n${block(/void stepSpace \(/)}`
+    // What a step's record holds, main's count of the steps, and what is read only while another is above 0
+    const KEPT = ['place', 'drift', 'look', 'age', 'pastTaken']
+    const UNDER = { grownCapture: 'grownFrame', grownTop: 'grownFrame', grownHoles: 'grownPair' }
+    const writes = (where, name) => new RegExp(`^\\s*${name}(\\.\\w+|\\[[^\\]]*\\])? *[-+*/]?=(?!=)`, 'm').test(where)
+    const variables = [...flat(0).matchAll(/^\s*(?:float|bool|uint|int|vec\d) (\w+)(?:\[\d+\])?(?= *[=;])/gm)].map(([, name]) => name)
+    const written = variables.filter(name => text.split(/[;{}]/).some(said => writes(said, name)))
+    t.above('the variables a step writes', written.length, KEPT.length)
+    t.is('those a step takes over from the step before it', written.filter(name => !KEPT.includes(name) && !begins.split(/[;{}]/).some(said => writes(said, UNDER[name] ?? name))).join(' '), '')
+  })
+
   // The page steps with the last variant while the driver compiles the shape's (frameFor in field_feedback.ts)
   law('A shape turned on while the page still steps with a variant without its text claims in the first step its own variant takes, as one turned on under that variant does, and once', t => {
     const card = censusCard()

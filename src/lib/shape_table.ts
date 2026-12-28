@@ -25,11 +25,13 @@ interface Drawn {
   reading: ShapeReading
 }
 
+// A shape's drawing is read back, so the processor draws it (`willReadFrequently`): left to itself the browser draws on the
+// card or not as it sees fit, a letter's edge comes out otherwise from one run to the next, and with it every place
 function canvasOf (width: number, height: number) {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  const ctx = canvas.getContext('2d')
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) throw new Error('a 2D canvas is not available to draw the shape in')
   return ctx
 }
@@ -37,7 +39,7 @@ function canvasOf (width: number, height: number) {
 async function drawText (text: string, look: ShapeLook, fontTimeoutMs: number): Promise<Drawn> {
   const style = { ...look, text, size: 1, maxWidth: MASK_SIDE, haloRadius: 0, haloStreak: 1 }
   await waitForTitleFont(style, fontTimeoutMs)
-  const { canvas, width } = renderTitleSprite(style, MASK_SIDE, 1)
+  const { canvas, width } = renderTitleSprite(style, MASK_SIDE, 1, true)
   if (width === 0) throw new Error('the shape draws nothing')
   return { canvas, reading: { read: 'red', drawn: [0, 0, canvas.width, canvas.height] } }
 }

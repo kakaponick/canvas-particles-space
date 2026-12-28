@@ -179,6 +179,10 @@ const PAST_LOOP_GLSL = `    told = vec3(0.0);
     pastTaken = redrawFirst(max(u_steps, 1u));
 #endif
     for (; pastTaken < max(u_steps, 1u); pastTaken++) {
+#if STEP_GROW
+      // a step's own: kept from the step before, it gave a body no longer carried that step's other half (expandHalf)
+      expandedFrom = 1.0e30;
+#endif
 `
 
 // What both programs' texts begin with

@@ -252,7 +252,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   - **The newborn's past has a program of its own** (`pastVariants` of `field_feedback.ts`), started beside the frame's
     two. No first frame waits for it: until it is there the page's
     past takes the frame's first program, the same matter to the compiler's rounding. A film waits for it, as for every program
-    of its frames, so its bytes never hang on when a compile ended.
+    of its frames, so its bytes never hang on when a compile ended, and cuts it into the same draws every time, so nor do
+    they on the card's pace (scene/birth.md, "The field is born as the stream").
   - **A page opened on a film starts its scene's programs once the film is out of the way** (`afterFilm` of
     `film_first.ts`: closed, ended or not opened): compiled beside the film's, for a picture behind it, they held it
     back.

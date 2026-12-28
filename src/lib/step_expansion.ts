@@ -218,8 +218,8 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
 
   // Square of the distance from a shrinking space's horizon's middle (horizonFrom) before expand carried the flight's
   // matter this frame: a number, not the place, so the past's loop holds no register more (lab.mjs hlsl). Where expand
-  // did not run, as within a still hole's turnaround radius, it is past every horizon or an earlier step's, and the
-  // body stands well inside one
+  // did not run, as within a still hole's turnaround radius, it is past every horizon, and the body stands well inside
+  // one; the past's loop sets it so before each of a draw's steps (PAST_LOOP_GLSL of field_step.ts)
   float expandedFrom = 1.0e30;
 
   // Where "p" stands from the middle of a shrinking space's horizon: the hole that holds a growing space's well

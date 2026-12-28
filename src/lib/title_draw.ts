@@ -28,10 +28,11 @@ export function waitForTitleFont (style: TitleStyle, timeoutMs: number): Promise
   return Promise.race([loaded.catch(() => undefined), timeout])
 }
 
-// Rasterises the title as centred lines, its widest line fitted to a share of the viewport width
-export function renderTitleSprite (style: TitleStyle, viewportWidth: number, pixelRatio: number): TitleSprite {
+// Rasterises the title as centred lines, its widest line fitted to a share of the viewport width. `read`: its pixels are
+// read back (a shape's words), so the processor draws them, the same every time (canvasOf of shape_table.ts)
+export function renderTitleSprite (style: TitleStyle, viewportWidth: number, pixelRatio: number, read = false): TitleSprite {
   const canvas = document.createElement('canvas')
-  const ctx = canvas.getContext('2d')
+  const ctx = canvas.getContext('2d', { willReadFrequently: read })
   const lines = titleLines(style)
   if (!ctx || lines.length === 0) return { canvas, width: 0, height: 0, textWidth: 0, textHeight: 0 }
 
