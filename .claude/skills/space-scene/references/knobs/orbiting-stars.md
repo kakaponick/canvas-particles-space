@@ -52,6 +52,10 @@ on as its core); at 1.5 from 2 r_t, whole within r_t / 0.9. The debris is partic
 the field on and `gravityStrength` above 0. Keys:
 `orbitTidal`, `orbitStarRadius`, `orbitStarMass`, `orbitStarIndex`, `orbitTidalShare`, `orbitTidalSpread`.
 
+- **Under the presets `Nature`, `Schwarzschild`, `Kerr` and `White Hole` the stars have the Sun's radius and mass** round
+  Sagittarius A*, but the default `orbitStarIndex` 1.5: a pass within 17.8 r_s takes some of one, within 9.9 r_s all of
+  it (`orbitStarIndex` 3 makes it the Sun, below). Stars that are to circle nearer than 17.8 r_s unharmed (`orbitSize`
+  below some 7) take the default star's two values, or a heavier hole's `blackHoleMass` with nature's two values at it.
 - At the default star, a white dwarf round Sagittarius A* (`orbitStarRadius` -3.16, `orbitStarMass` -6.86),
   r_t is 0.13 r_s, inside the horizon: every star is swallowed whole. The Sun round Sagittarius A*
   (`orbitStarRadius` -1.26, `orbitStarMass` -6.63, `orbitStarIndex` 3) has r_t 8.9 r_s: a pass within 14.8 r_s

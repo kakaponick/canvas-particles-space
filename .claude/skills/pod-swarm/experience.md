@@ -31,8 +31,16 @@ command is called stands in `node scripts/pod.mjs --help`.
   drawing. Raise the next one with `--encoder`.
 - **A command with a path of the pod's own (`/tmp/...`, `/w/...`) that did nothing**: Git Bash made it a Windows path on
   its way, as the line `ended with` shows. Such a path goes inside quotes, `-- bash -c 'rm -f /tmp/x'`, or in a script.
+- **"Permission denied" on a git object as several commands go at once**: two uploads wrote it in the same instant, and that
+  job never ran. Start them 2 to 3 s apart (`sleep 3;` before the second), or send the one again.
+- **A comparison with "before" shows changes that are not yours**: `$SPACE_BASE` and `--base-page` are the commit where the branch left
+  master, older than the commit a delegate was told to start from. Take that text by `git archive <commit>`, its
+  `public/` and `films/` left out (150 MB).
+- **A still that comes back in a second, the same as before**: the pod handed over the kept one. `SPACE_FRESH=1` before a command here
+  does not reach the pod; send it inside, `pod.mjs run -- env SPACE_FRESH=1 node ...`.
 
 ## How to spend fewer minutes
+- **Jobs that draw take turns at a pod's one card**: a check cut in parts gains nothing on one pod. Laws and builds do go side by side.
 
 - **A tree behind master draws slower**: `git rebase master` before its drawings go to a pod. One without `PAST_SEEN` in
   `src/lib/field_feedback.ts` carries the field of a film round a spin through its past six times as long (18 s before

@@ -11,7 +11,9 @@ film({
   size: 'vertical', fps: 60, seed: 5, preset: 'Schwarzschild', warmup: 8,
   settings: {
     blackHoleSize: SIZE, ringEnabled: false, baseBrightness: 0.3, starsBrightness: 1,
-    orbitCount: 40, orbitSize: 2.5, orbitEccentricity: 0.4, orbitTrail: 20, orbitStarSize: 3
+    orbitCount: 40, orbitSize: 2.5, orbitEccentricity: 0.4, orbitTrail: 20, orbitStarSize: 3,
+    // White dwarfs by their width and mass: a hole of the preset's mass tears a Sun nine r_s out, and they go nearer
+    orbitStarRadius: -3.16, orbitStarMass: -6.86
   }
 })
 

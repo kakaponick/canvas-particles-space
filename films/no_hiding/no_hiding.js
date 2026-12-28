@@ -59,6 +59,8 @@ film({
     fieldEnabled: false, ringEnabled: false, blackHoleSize: SIZE,
     orbitCount: 1, orbitSize: ORBIT, orbitEccentricity: 0, orbitSizeSpread: 0, orbitEccentricitySpread: 0,
     orbitInclination: 0, orbitNodeSpread: 0, orbitTrail: 1.5, orbitStarSize: 5,
+    // A white dwarf's width and mass: a hole of the preset's mass tears a Sun nine r_s out, and it goes nearer
+    orbitStarRadius: -3.16, orbitStarMass: -6.86,
     // Twice the light: dimmed by its own motion at the orbit's left end, the star still outshines the sky
     orbitBrightness: 2,
     colorPalette: [{ r: 255, g: 244, b: 230, enabled: true, percent: 100 }],

@@ -60,6 +60,8 @@ film({
     // orbit program widens it by the zoom)
     orbitCount: 1, orbitSize: 2.5, orbitEccentricity: 0.35, orbitSizeSpread: 0, orbitEccentricitySpread: 0,
     orbitInclination: 0, orbitRetrograde: 0, orbitTrail: 6, orbitStarSize: 0.5,
+    // A white dwarf's width and mass: a hole of the preset's mass tears a Sun nine r_s out, and it goes nearer
+    orbitStarRadius: -3.16, orbitStarMass: -6.86,
     // The default palette's second colour, a warm white. One colour, so the seed draws no other; under Doppler Tint it
     // turns toward the ring's pale blue coming and its orange going
     colorPalette: [{ r: 255, g: 222, b: 190, enabled: true, percent: 100 }],

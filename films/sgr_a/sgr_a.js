@@ -10,6 +10,8 @@ film({
   settings: {
     blackHoleSize: 2, orbitCount: 1, orbitSize: 14, orbitEccentricity: 0.88, orbitSizeSpread: 0,
     orbitEccentricitySpread: 0, orbitTrail: 60, orbitStarSize: 3, orbitSpeed: 1.4, orbitClosest: 4,
+    // The star as small beside its orbit as S2 is, a white dwarf's width here: a Sun would be torn nine r_s out
+    orbitStarRadius: -3.16, orbitStarMass: -6.86,
     baseBrightness: 0.5, starsBrightness: 2.2, starDensity: 0.3, nebula: 0.6,
     nebulaReach: 0, nebulaDust: 6, nebulaStarlight: '#d8a071',
     cameraYaw: 0, cameraPitch: 0, cameraCutZoom: 0.3

@@ -12,6 +12,8 @@ film({
     ringDoppler: 0.55, ringColor: '#ffb070', ringGlow: 0.9, ringBrightness: 1.6,
     orbitCount: 28, orbitSize: 2.8, orbitEccentricity: 0.2, orbitTrail: 5, orbitStarSize: 2,
     orbitSizeSpread: 0.15, orbitEccentricitySpread: 0.2,
+    // Suns beside a hole of its mass, which takes them whole and tears none
+    blackHoleMass: 6.5e9, orbitStarRadius: -4.3, orbitStarMass: -9.81,
     starDensity: 0.35, starsBrightness: 2.2, starsColorWarm: '#ffc890', baseBrightness: 0.6,
     cameraYaw: 0, cameraPitch: 0
   }
