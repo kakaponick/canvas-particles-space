@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { Check, ChevronRight, CircleX, Copy, CornerDownRight, GitMerge, Server } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { type AtWork, type Group, type Machine, type Need, type Found, type Period, DAY, alone, brokenOf, cents, count, dollars, editsOf, hhmm, long, noTask, quoted, startOf, tied } from './facts'
+import { type AtWork, type Group, type Machine, type Need, type Found, type Period, DAY, SEVERAL, alone, brokenOf, by, cents, count, dollars, editsOf, hhmm, long, noTask, quoted, startOf, tied } from './facts'
 import { Dot, type Tone } from './dot'
 import { usePage } from './live'
 import { Broken, Edits, Marked, Panel, PodPanel, TaskPanel } from './panel'
@@ -14,15 +14,15 @@ import { Tabs, TabsList, TabsTrigger } from './ui/tabs'
 
 // The one row of the page: a name, what is to say of it, its figures. A press opens its details under it. `id` names it for
 // good, so it stays open; `inner` stands within another row's details
-export function Row ({ id, name, cells, under, inner = false, helper = false, open: always, children }: { id: string, name: ReactNode, cells: ReactNode, under?: ReactNode, inner?: boolean, helper?: boolean, open?: ReactNode, children: () => ReactNode }) {
+export function Row ({ id, name, cells, under, inner = false, helper = false, sticks = false, open: always, children }: { id: string, name: ReactNode, cells: ReactNode, under?: ReactNode, inner?: boolean, helper?: boolean, sticks?: boolean, open?: ReactNode, children: () => ReactNode }) {
   const { kept } = usePage()
   const open = kept.has('opened', id)
   return (
     <Collapsible asChild open={open} onOpenChange={() => kept.toggle('opened', id)}>
       <li className={cn('flex flex-col', inner ? 'py-0.5' : 'px-2')}>
         <CollapsibleTrigger data-row className={cn('group grid w-full grid-cols-[minmax(0,1fr)_0.875rem] items-center gap-x-3 gap-y-1 rounded-md px-2 text-left text-xs/relaxed outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50 sm:grid-cols-[minmax(0,1fr)_auto_0.875rem]', inner ? '-mx-2 w-[calc(100%+1rem)] py-1.5' : 'py-2',
-          // The row that closes them stays in sight while its details scroll
-          open && !inner && 'sticky top-0 z-10 rounded-none bg-card hover:bg-muted')}>
+          // The row that closes them stays in sight while its details scroll, a helper's in place of its task's
+          open && (inner ? sticks && 'sticky top-0 z-10 rounded-none bg-background hover:bg-muted' : !kept.within(`${id} › `) && 'sticky top-0 z-10 rounded-none bg-card hover:bg-muted'))}>
           <span className="min-w-0 break-words font-medium">{name}</span>
           <span className={cn('col-start-1 row-start-2 flex items-center gap-3 text-muted-foreground sm:col-start-2 sm:row-start-1', helper && 'pl-6 sm:pl-0')}>{cells}</span>
           <ChevronRight aria-hidden className="col-start-2 row-start-1 size-3.5 text-muted-foreground transition-transform group-hover:text-foreground group-data-[state=open]:rotate-90 sm:col-start-3" />
@@ -43,7 +43,7 @@ const Figure = ({ children, className }: { children?: ReactNode, className?: str
 function Told ({ tone: now, text: told }: { tone: Tone, text: string }) {
   const { lost } = usePage()
   const [tone, text] = lost ? ['off' as const, now === 'now' ? 'считает' : told] : [now, told]
-  return <span className={cn('flex items-center gap-2 whitespace-nowrap sm:w-52', tone === 'bad' ? 'font-medium text-destructive' : tone === 'warn' || tone === 'note' ? 'font-medium text-foreground' : tone === 'now' && 'text-foreground')}><Dot tone={tone} />{text}</span>
+  return <span className={cn('flex items-center gap-2 whitespace-nowrap sm:w-54', tone === 'bad' || tone === 'warn' ? 'font-medium text-destructive' : tone === 'note' ? 'font-medium text-foreground' : tone === 'now' && 'text-foreground')}><Dot tone={tone} />{text}</span>
 }
 
 // Copies words for a chat, and says so
@@ -52,16 +52,17 @@ export function CopyButton ({ words, label, quiet = false }: { words: string, la
   useEffect(() => { if (copied) { const timer = setTimeout(() => setCopied(false), 2000); return () => clearTimeout(timer) } }, [copied])
   const copy = () => { navigator.clipboard.writeText(words).then(() => setCopied(true), () => window.prompt('Скопируйте', words)) }
   const said = copied ? 'Скопировано' : label
-  return <Button variant={quiet ? 'ghost' : 'outline'} size={quiet ? 'sm' : 'default'} className={cn(quiet && 'text-muted-foreground')} title={words} aria-label={said} onClick={copy}>{copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}<span className={cn(quiet && 'max-sm:hidden')}>{said}</span></Button>
+  return <Button variant={quiet ? 'ghost' : 'outline'} size={quiet ? 'sm' : 'default'} className={cn(quiet && 'text-muted-foreground')} title={words} aria-label={said} onClick={copy}>{copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}{said}</Button>
 }
-// What a task or a pod asks of the reader, with the message to its agent. `where`: whose chat; `name`: its title
-export function Ask ({ need, name, where, className }: { need: Need, name: string | null, where: ReactNode, className?: string }) {
+// What a task or a pod asks of the reader, with the message to its agent. `where`: whose chat, `apart` with the words on a line of
+// their own; `name`: its title
+export function Ask ({ need, name, where, apart = false, className }: { need: Need, name: string | null, where: string, apart?: boolean, className?: string }) {
   const send = need.own ? need.order ?? '' : `${need.fact} ${need.order}`
   return (
-    <div className={cn('flex flex-col gap-2.5 rounded-lg border p-3 text-xs/relaxed', need.bad ? 'border-destructive/60 bg-destructive/10' : 'bg-muted/40', className)}>
+    <div className={cn('flex flex-col gap-2.5 rounded-lg border p-3 text-xs/relaxed', need.bad || need.soon ? 'border-destructive/60 bg-destructive/10' : 'bg-muted/40', className)}>
       <div className="flex flex-col gap-0.5">
         {(!need.order || need.own || need.more) && <p className={cn(need.order && 'text-muted-foreground')}>{need.order && !need.own ? need.more : need.fact}</p>}
-        {need.order && <p><span className="text-muted-foreground">Напишите {where}:</span> {quoted(tied(send))}</p>}
+        {need.order && <p><span className="text-muted-foreground">Напишите {where}:</span>{apart ? <span className="block">{quoted(tied(send))}</span> : <> {quoted(tied(send))}</>}</p>}
       </div>
       <div className="flex flex-wrap gap-2">{need.order && <CopyButton words={send} label="Скопировать сообщение" />}{name && <CopyButton words={name} label="Скопировать название чата" />}</div>
     </div>
@@ -94,14 +95,13 @@ export function PodRow ({ pod }: { pod: Machine }) {
   )
 }
 
-const Told3 = ({ edits, price, time }: { edits: ReactNode, price: ReactNode, time?: ReactNode }) => <><Figure className="tabular-nums sm:w-20">{edits}</Figure><Figure className="tabular-nums sm:w-16">{price}</Figure><Figure className="ml-auto tabular-nums sm:w-16">{time}</Figure></>
+const Told3 = ({ edits, price, time }: { edits: ReactNode, price: ReactNode, time?: ReactNode }) => <><Figure className="tabular-nums sm:w-20">{edits}</Figure><Figure className="tabular-nums sm:w-22">{price}</Figure><Figure className="ml-auto tabular-nums sm:w-16">{time}</Figure></>
 // A task of a day: what it brought, what it cost, and when it ended there
 export function TaskRow ({ id, group, period, inner, open }: { id: string, group: Group, period: Period, inner?: boolean, open?: ReactNode }) {
   const { world } = usePage()
   const going = period.to === world.now && [group, ...group.helpers].some(one => world.atWork.has(one.name))
-  const price = world.costOf(group, period)
   return (
-    <Row id={id} inner={inner} name={<span className="font-normal">{group.name}</span>} open={open} cells={<Told3 edits={going && !group.landed.length ? '' : editsOf(group.landed.length)} price={price > 0 ? dollars(price) : ''} time={going ? 'в работе' : group.last >= period.to && period.to !== world.now ? `до ${hhmm(period.to).replace('00:00', '24:00')}` : `до ${hhmm(group.last)}`} />}>
+    <Row id={id} inner={inner} sticks={inner} name={<span className="font-normal">{group.name}</span>} open={open} cells={<Told3 edits={going && !group.landed.length ? '' : editsOf(group.landed.length)} price={world.priceOfTask(group, period)} time={going ? 'в работе' : group.last >= period.to && period.to !== world.now ? `до ${hhmm(period.to).replace('00:00', '24:00')}` : `до ${hhmm(group.last)}`} />}>
       {() => <TaskPanel id={id} group={group} period={period} />}
     </Row>
   )
@@ -138,7 +138,8 @@ function DayTasks ({ day }: { day: string }) {
   const pods = world.podsOf(period)
   const several = groups.length > 1
   const idlers = pods.filter(one => one.idle >= 0.005 && one.after)
-  const [after] = idlers.length > 1 && new Set(idlers.map(one => one.after)).size === 1 ? idlers.map(one => one.after) : ['']
+  const waits = [...by(idlers, one => one.after)].map(([after, those]) => ({ after, those: those.sort((a, b) => b.idle - a.idle), idle: cents(those.reduce((sum, one) => sum + cents(one.idle), 0)) })).sort((a, b) => b.idle - a.idle)
+  const ordered = [...waits.flatMap(({ after, those, idle }) => those.map((one, at) => ({ ...one, head: at ? '' : `Ждали после ${after === SEVERAL ? SEVERAL : `задачи ${quoted(after)}`}: ${dollars(idle)}` }))), ...pods.filter(one => !idlers.includes(one)).map((one, at) => ({ ...one, head: at || !idlers.length ? '' : 'Почти не ждали' }))]
   // What the tasks did not take the pods waited, so the day's figures make its sum
   const cost = cents(pods.reduce((sum, one) => sum + one.cost, 0))
   const idle = cents(cost - groups.reduce((sum, one) => sum + world.costOf(one, period), 0))
@@ -146,11 +147,12 @@ function DayTasks ({ day }: { day: string }) {
   const broken = brokenOf(period.jobs, world.lately.jobs).length
   return (
     <div className="flex flex-col gap-1 pb-2">
-      {priced && (
-        <Tabs className="items-end px-4 pb-1" value={dearest ? 'price' : 'time'} onValueChange={() => kept.toggle('failed', 'days by price')}>
+      {(priced || idle >= 0.01) && <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pb-1">
+        <p className="tabular-nums text-muted-foreground">{idle >= 0.01 && `Задачи ${dollars(cents(cost - idle))}, простой подов ${dollars(idle)}`}</p>
+        {priced && <Tabs value={dearest ? 'price' : 'time'} onValueChange={() => kept.toggle('failed', 'days by price')}>
           <TabsList><TabsTrigger value="time">По времени</TabsTrigger><TabsTrigger value="price">По цене</TabsTrigger></TabsList>
-        </Tabs>
-      )}
+        </Tabs>}
+      </div>}
       {groups.length ? <ul className="flex flex-col">{some.map(one => <TaskRow key={one.name} id={`${day} ${one.name}`} group={one} period={period} />)}</ul> : <p className="px-4 py-2.5 text-xs/relaxed text-muted-foreground">Пока ни одной правки и ни одной команды</p>}
       {more && <div className="px-4">{more}</div>}
       {(pods.length > 0 || (several && (period.landed.length > 0 || broken > 0))) && (
@@ -161,8 +163,7 @@ function DayTasks ({ day }: { day: string }) {
             <Row id={its} name={<span className="flex items-center gap-2"><Server aria-hidden className="size-3.5 text-muted-foreground" />{idle >= 0.01 ? 'Простой подов' : 'Поды'}</span>} cells={<Told3 edits={count(pods.length, 'под', 'пода', 'подов')} price={idle >= 0.01 ? dollars(idle) : ''} />}>
               {() => (
                 <Panel>
-                  {after && <p className="text-muted-foreground">Все ждали после команд одной задачи: <span className="text-foreground">{after}</span></p>}
-                  <Strips all={period.jobs} lines={[...pods].sort((a, b) => b.idle - a.idle).map(one => ({ ...one, words: long(one.ms), idle: dollars(one.idle), after: !after && idlers.includes(one) ? one.after : '', cost: dollars(one.cost) }))} from={period.from} to={period.to} />
+                  <Strips all={period.jobs} landed={period.landed} lines={ordered.map(one => ({ ...one, words: long(one.ms), idle: dollars(one.idle), cost: dollars(one.cost) }))} from={period.from} to={period.to} />
                   {pods.some(one => one.lives.some(life => life.reckoned)) && <p className="text-xs text-muted-foreground">Когда первые поды включались, не записано: их цена посчитана по времени команд.</p>}
                 </Panel>
               )}
@@ -214,9 +215,8 @@ export function FoundDay ({ day, tasks, find }: Found & { find: string }) {
           const id = `found ${day} ${name}`
           const root = world.rootOf(name)
           const group = known && (world.groupsOf(known).find(one => one.name === name) ?? alone(known.get(name) ?? noTask(name)))
-          const price = group ? world.costOf(group, period) : 0
           return (
-            <Row key={id} id={id} name={<span className="font-normal"><Marked text={name} find={find} />{root !== name && <span className="block text-muted-foreground">помощник задачи: {root}</span>}</span>} cells={<Told3 edits={editsOf(landed.length)} price={price > 0 ? dollars(price) : ''} time={day === world.today && world.atWork.has(name) ? 'в работе' : at >= startOf(day) + DAY ? 'до 24:00' : `до ${hhmm(at)}`} />}
+            <Row key={id} id={id} name={<span className="font-normal"><Marked text={name} find={find} />{root !== name && <span className="block text-muted-foreground">помощник задачи: {root}</span>}</span>} cells={<Told3 edits={editsOf(landed.length)} price={group ? world.priceOfTask(group, period) : ''} time={day === world.today && world.atWork.has(name) ? 'в работе' : (group?.last ?? at) >= startOf(day) + DAY ? 'до 24:00' : `до ${hhmm(group?.last || at)}`} />}
               open={edits.length > 0 && <div className="px-2 pb-2 text-muted-foreground"><Edits id={id} landed={edits} find={find} /></div>}>
               {() => <FoundPanel id={id} day={day} name={name} />}
             </Row>

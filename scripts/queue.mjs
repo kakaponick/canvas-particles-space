@@ -239,7 +239,7 @@ const NAMES = [
   [/step_pair\.mjs/, 'Сравнение движения частиц до и после правки'], [/bench\.\w+|globe_cost\.mjs|passes$/, 'Замер скорости кадра'],
   [/lab\.mjs/, 'Проверка движения частиц'], [/measure\.mjs/, 'Замер картинки'],
   [/fuzz\.mjs/, 'Проверка на случайных настройках'], [/light\.mjs/, 'Замер яркости'],
-  [/warm_up\.mjs/, 'Подготовка пода'], [/^nvidia-smi\b/, 'Проверка видеокарты'],
+  [/warm_up\.mjs/, 'Подготовка пода'], [/^nvidia-smi\b/, 'Проверка видеокарты'], [/^(sed|patch)\b/, 'Правка файла'], [/^(e?grep|rg)\b/, 'Поиск по файлам'], [/^(nproc|uname|hostname|node -v)\b/, 'Проверка пода'],
   [/^(true|sleep|echo)\b/, 'Проверка связи с подом'], [/^(ls|cat|mkdir|rm|df|free|ps|find|head|tail|du)\b/, 'Файлы на поде']
 ]
 const OWN = 'Свой скрипт агента'
@@ -447,12 +447,23 @@ function print ({ now, machines, running, queue }) {
   queue.forEach(one => console.log(`Ждёт ${one.machine === null ? 'карту компьютера' : 'места на поде'}: ${line(one)}; ${minutes((now - one.asked) / 1000)}${one.starts === undefined ? '' : one.starts === null ? ', когда начнётся, неизвестно' : `, начнётся через ${minutes(one.starts)}`}`))
 }
 
-// Where a server nobody watches says why it ended
-const said = () => { fs.mkdirSync(LOGS, { recursive: true }); const log = fs.openSync(path.join(LOGS, 'queue_page.log'), 'w'); return [log, log] }
+// Where a server nobody watches says why it ended: a file to a port, begun anew once it is long
+function said (port) {
+  fs.mkdirSync(LOGS, { recursive: true })
+  const file = path.join(LOGS, `queue_page_${port}.log`)
+  let long = false
+  try { long = fs.statSync(file).size > 1 << 20 } catch { /* the first */ }
+  const log = fs.openSync(file, long ? 'w' : 'a')
+  return [log, log]
+}
+const say = (...words) => console.error(new Date().toISOString(), process.pid, ...words)
 
 async function serve (port) {
+  // One look that failed is no end of the page
+  process.on('unhandledRejection', error => say('a promise failed:', error?.stack ?? error))
+  process.on('exit', code => say('ends, code', code))
   if (process.env.SPACE_QUEUE_AGAIN && process.send) {
-    await Promise.all([state(), page()])
+    try { await Promise.all([state(), page()]) } catch (error) { say('cannot take over:', error?.stack ?? error); process.exit(1) }
     process.send('ready')
   } else page().catch(() => {})
   let closing = false
@@ -490,22 +501,28 @@ async function serve (port) {
 
   // A thread that starts and ends while nobody looks has a name all the same
   setInterval(async () => {
-    await readCheckouts()
-    keepClaims(readSessions())
+    try {
+      await readCheckouts()
+      keepClaims(readSessions())
+    } catch (error) { say('the names were not read:', error?.message) }
   }, 60000)
 
   // A changed script (a landing, an edit) must stand through two looks, so no half of it is still to come. The next server
   // then tells the queue and builds the page before this one gives it the port; one that cannot leaves this one at work
   const stamp = () => files.map(changed).join(' ')
   let tried = stamp()
+  let again = Infinity
   let seen = tried
   setInterval(() => {
     const text = stamp()
     const settled = text === seen
     seen = text
-    if (text === tried || !settled) return
+    if ((text === tried && Date.now() < again) || !settled) return
     tried = text
-    const next = spawn(process.execPath, [files[0], '--port', String(port)], { cwd: path.join(here, '..'), detached: true, stdio: ['ignore', ...said(), 'ipc'], windowsHide: true, env: { ...process.env, SPACE_QUEUE_AGAIN: '1' } })
+    again = Infinity
+    const next = spawn(process.execPath, [files[0], '--port', String(port)], { cwd: path.join(here, '..'), detached: true, stdio: ['ignore', ...said(port), 'ipc'], windowsHide: true, env: { ...process.env, SPACE_QUEUE_AGAIN: '1' } })
+    // A landing's new packages come after its scripts: one that could not start is tried again
+    next.once('exit', () => { if (!closing) again = Date.now() + 20000 })
     next.once('message', () => {
       closing = true
       server.close(() => {
@@ -524,7 +541,7 @@ async function up (port) {
   if (!await served(port)) {
     const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: here, encoding: 'utf8', windowsHide: true, timeout: 20000 }).trim()
     const script = path.join(path.dirname(common), 'scripts', 'queue.mjs')
-    spawn(process.execPath, [fs.existsSync(script) ? script : files[0], '--port', String(port)], { cwd: path.dirname(common), detached: true, stdio: ['ignore', ...said()], windowsHide: true }).unref()
+    spawn(process.execPath, [fs.existsSync(script) ? script : files[0], '--port', String(port)], { cwd: path.dirname(common), detached: true, stdio: ['ignore', ...said(port)], windowsHide: true }).unref()
     for (let tries = 0; !await served(port); tries++) {
       if (tries === 40) throw new Error(`the page did not come up: run node scripts/queue.mjs --port ${port} to read why`)
       await new Promise(resolve => setTimeout(resolve, 250))

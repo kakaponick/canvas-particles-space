@@ -83,13 +83,19 @@ export const dayOf = (ms: number) => new Date(ms + MOSCOW).toISOString().slice(0
 export const startOf = (day: string) => Date.parse(`${day}T00:00:00Z`) - MOSCOW
 // Cents are summed as they are shown, so the parts make the whole
 export const cents = (sum: number) => Math.round(sum * 100) / 100
-export const dollars = (sum: number) => sum > 0 && sum < 0.005 ? 'меньше 0,01\u00a0$' : `${sum.toFixed(2).replace('.', ',')}\u00a0$`
+export const dollars = (sum: number) => sum > 0 && sum < 0.005 ? '<\u00a00,01\u00a0$' : `${sum.toFixed(2).replace('.', ',')}\u00a0$`
 // A pod's name is not broken over a line's end
 export const tied = (text: string) => text.replace(/([a-z])-(\d)/g, '$1\u2011$2')
 // Quotes within quotes are the inner ones
 export const quoted = (text: string) => `«${text.replace(/«/g, '„').replace(/»/g, '“')}»`
+// The head of a long title: «Engine 3.1: the step keeps the matter» is Engine 3.1
+export const shortly = (title: string) => { const [head] = title.split(': '); return head.length > 28 ? `${head.slice(0, 27).trimEnd()}…` : head }
+// A check of many subjects by its first few
+export const briefly = (job: string) => { const [name, subjects] = job.split(': '); const all = subjects?.split(', ') ?? []; return all.length > 4 ? `${name}: ${all.slice(0, 3).join(', ')} и ещё ${all.length - 3}` : job }
 export const lower = (text: string) => text[0].toLowerCase() + text.slice(1)
 export const NIGHT = 'night'
+// Whom a pod waited after, where no one task had the most of it
+export const SEVERAL = 'нескольких задач'
 export const NOBODY = 'Без записанной задачи'
 export const editsOf = (n: number) => n ? count(n, 'правка', 'правки', 'правок') : 'без правок'
 export const placeOf = (machine: string | null) => machine ?? 'компьютер'
@@ -97,8 +103,8 @@ export const placeOf = (machine: string | null) => machine ?? 'компьюте�
 // ---- Tasks ----
 
 // `fact` and `order` make the message to its agent, `order` alone where the fact is of the agent itself (`own`); `more` is for
-// the reader, `pod` the pod it is about
-export interface Need { bad?: boolean, head: string, state: string, fact: string, more?: string, order?: string, own?: boolean, pod?: string }
+// the reader, `pod` the pod it is about, `soon` when it is too late
+export interface Need { bad?: boolean, head: string, state: string, fact: string, more?: string, order?: string, own?: boolean, pod?: string, soon?: number }
 // What a thread does now: `works` computes, `queued` waits for a place or a card, `thinks` its agent is in its turn, `asks`
 // it waits for a word of the reader, `cut` its process is gone in the middle of a turn, `trouble` its pod does not answer
 export interface AtWork {
@@ -141,7 +147,7 @@ export function brokenOf (all: Job[], since: Job[]) {
   return [...by(all.filter(one => failed(one) && !mended(one)), one => `${one.thread} ${one.job}`).values()].map(those => those.reduce((a, b) => a.to! > b.to! ? a : b))
 }
 // What the commands are for, by the names the server gives them (NAMES in scripts/queue.mjs)
-const KINDS: [string, RegExp][] = [['Подготовка пода', /^(Подготовка|Файлы на поде|Проверка (видеокарты|связи))/], ['Проверки', /^(Проверка|Сверка|Сравнение)/], ['Кадры и ролики', /^(Рендер|Пробные|Кадры|Картинки|Обложки|Ролик|Подгонка)/], ['Замеры', /^Замер/], ['Сборка страницы', /^Сборка/]]
+const KINDS: [string, RegExp][] = [['Подготовка пода', /^(Подготовка|Файлы на поде|Проверка (видеокарты|связи|пода))/], ['Проверки', /^(Проверка|Сверка|Сравнение)/], ['Кадры и ролики', /^(Рендер|Пробные|Кадры|Картинки|Обложки|Ролик|Подгонка)/], ['Замеры', /^Замер/], ['Сборка страницы', /^Сборка/]]
 const OTHER = 'Скрипты агентов'
 export interface Work { kind: string, ms: number, names: [string, number][] }
 export const lastOf = <T, >(those: T[]) => those[those.length - 1] as T | undefined
@@ -182,10 +188,25 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
     }
     return spans
   }
-  // What a stretch of time went to: each kind of command with how long some of it ran, and its names by their number
-  const worksOf = (jobs: Job[], span: Span): Work[] => [...by(jobs, one => KINDS.find(([, names]) => names.test(one.job))?.[0] ?? OTHER)].map(([kind, its]) => ({
-    kind, ms: [...by(its, one => one.machine).values()].reduce((sum, those) => sum + lengthOf(spansOf(those, span)), 0), names: [...by(its, one => one.job.split(': ')[0].replace(/^(Скрипт|Расчёт|Команда) /, ''))].map(([name, those]): [string, number] => [name, those.length]).sort((a, b) => b[1] - a[1])
-  })).filter(one => one.ms > 0).sort((a, b) => b.ms - a.ms)
+  // What a stretch of time went to, by kinds of command, each with its names by their number. Kinds that ran on one pod at
+  // once share that while, so together they make the time it computed
+  function worksOf (jobs: Job[], span: Span): Work[] {
+    const kinds = by(jobs, one => KINDS.find(([, names]) => names.test(one.job))?.[0] ?? OTHER)
+    const told = new Map<string, number>()
+    for (const machine of new Set(jobs.map(one => one.machine))) {
+      const turns = [...kinds].flatMap(([kind, its]) => spansOf(its.filter(one => one.machine === machine), span).flatMap(({ from, to }) => [{ at: from, kind, begins: true }, { at: to, kind, begins: false }])).sort((a, b) => a.at - b.at)
+      const here = new Set<string>()
+      turns.forEach((turn, at) => {
+        if (turn.begins) here.add(turn.kind)
+        else here.delete(turn.kind)
+        const next = turns[at + 1]
+        if (next) for (const kind of here) told.set(kind, (told.get(kind) ?? 0) + (next.at - turn.at) / here.size)
+      })
+    }
+    return [...kinds].map(([kind, its]) => ({
+      kind, ms: told.get(kind) ?? 0, names: [...by(its, one => one.job.split(': ')[0].replace(/^(Скрипт|Расчёт|Команда) /, ''))].map(([name, those]): [string, number] => [name, those.length]).sort((a, b) => b[1] - a[1])
+    })).filter(one => one.ms > 0).sort((a, b) => b.ms - a.ms)
+  }
   // What times of a pod cost: each at the rate of the machine that stood then, since a name is raised many times
   const priceOf = (spans: Span[], lives: Life[]) => spans.reduce((sum, span) => sum + lives.reduce((all, life) => all + Math.max(0, Math.min(span.to, life.to ?? now) - Math.max(span.from, life.from)) / HOUR * life.rate, 0), 0)
   // Where the commands ran, and how long
@@ -216,6 +237,9 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
     return told
   }
   const costOf = (group: Group, period: Period) => cents([...new Set([group.name, ...group.helpers.map(one => one.name)])].reduce((sum, name) => sum + (pricesOf(period).get(name) ?? 0), 0))
+
+  // Its price in words: what the computer itself did is free
+  const priceOfTask = (group: Group, period: Period) => { const cost = costOf(group, period); return cost > 0 ? dollars(cost) : group.jobs.some(one => one.machine !== null) ? (period.lives.length ? dollars(0.001) : '') : group.jobs.length ? 'на компьютере' : 'без команд' }
 
   // ---- Periods ----
 
@@ -272,7 +296,7 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
       }
     }
     const [most] = [...waits].sort((a, b) => b[1] - a[1])
-    const after = !most ? '' : most[1] >= 0.6 * [...waits.values()].reduce((sum, ms) => sum + ms, 0) ? most[0] : count(waits.size, 'задачи', 'задач', 'задач')
+    const after = !most ? '' : most[1] >= 0.6 * [...waits.values()].reduce((sum, ms) => sum + ms, 0) ? most[0] : SEVERAL
     return { name, lives, jobs, after, ms: lengthOf(busy), cost, idle: Math.max(0, cost - priceOf(busy, lives)) }
   }).filter(one => one.cost > 0 || one.ms > 0).sort((a, b) => b.cost - a.cost)
 
@@ -298,12 +322,12 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
       const left = leftOf(one)
       if (!pod || !isCut(one, pod)) continue
       const enough = left === null ? 'может не успеть' : `не успеет, нужно ещё около ${long(left)}`
-      return { pod: pod.name, head: `Под ${pod.name} ${left === null ? 'может выключиться' : 'выключится'} раньше времени`, state: `${left === null ? 'может не успеть' : 'не успеет'} до ${coming(pod.until)}`, fact: `Под ${pod.name} выключится в ${coming(pod.until)}, а ${lower(one.job)} ${enough}.`, order: 'Перенеси на другой под.' }
+      return { pod: pod.name, soon: pod.until, head: `${briefly(one.job)} ${left === null ? 'может не успеть' : 'не успеет'} до ${coming(pod.until)}`, state: `${left === null ? 'может не успеть' : 'не успеет'} до ${coming(pod.until)}`, fact: `Под ${pod.name} выключится в ${coming(pod.until)}, а ${lower(briefly(one.job))} ${enough}.`, order: 'Перенеси на другой под.' }
     }
     const stuck = task.heard.find(isStuck)
     if (stuck) {
       const [runs, most] = [long(now - stuck.since), long(stuck.most! * 1000)]
-      return { pod: stuck.machine ?? undefined, head: `${stuck.job} идёт слишком долго`, state: `считает ${runs}, обычно до ${most}`, fact: `${stuck.job}: идёт ${runs}, обычно до ${most}.`, order: 'Проверь, не зависло ли.' }
+      return { pod: stuck.machine ?? undefined, head: `${briefly(stuck.job)} идёт слишком долго`, state: `считает ${runs}, обычно до ${most}`, fact: `${briefly(stuck.job)}: идёт ${runs}, обычно до ${most}.`, order: 'Проверь, не зависло ли.' }
     }
     const wrote = Math.max(quietFrom(task), task.agent?.wrote ?? now)
     if (task.state === 'thinks' && now - wrote > LONG_MS) return { head: `Агент молчит ${long(now - wrote)}`, state: `молчит ${long(now - wrote)}`, own: true, fact: `Агент ${long(now - wrote)} ничего не пишет и не считает.`, order: 'Что делаешь и что мешает?' }
@@ -331,7 +355,7 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
     atWork.set(name, task)
     if (!born.has(name)) born.set(name, now)
   }
-  const rank = (task: AtWork) => task.need?.bad ? 0 : task.need ? 1 : 2
+  const rank = (task: AtWork) => task.need?.soon ? 0 : task.need?.bad ? 1 : task.need ? 2 : 3
   const workGroups = [...by(atWork.values(), one => rootOf(one.name))].map(([name, those]) => ({
     name, own: those.find(one => one.name === name) ?? null, first: born.get(name) ?? now, rank: Math.min(...those.map(rank)),
     helpers: those.filter(one => one.name !== name).sort((a, b) => rank(a) - rank(b) || born.get(a.name)! - born.get(b.name)!)
@@ -343,10 +367,10 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
       const vague = task.heard.filter(one => leftOf(one) === null).sort((a, b) => a.since - b.since)[0] as Running | undefined
       if (vague) {
         const [runs, most] = [now - vague.since, (vague.most ?? Infinity) * 1000]
-        return { tone: 'now', text: `считает ${long(runs)}${runs > 1.25 * most && runs - most > MIN ? `, обычно до ${long(most)}` : ''}` }
+        return { tone: 'now', text: `считает уже ${long(runs)}${runs > 1.25 * most && runs - most > MIN ? `, обычно до ${long(most)}` : ''}` }
       }
       const left = Math.max(...task.heard.map(one => leftOf(one)!))
-      return { tone: 'now', text: left < MIN ? 'считает, меньше минуты' : `считает, ещё ${long(left)}` }
+      return { tone: 'now', text: left < MIN ? 'считает, осталось меньше минуты' : `считает, осталось ${long(left)}` }
     }
     if (task.state === 'queued') {
       const first = task.waiting[0] as Waiting | undefined
@@ -408,7 +432,7 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
     const silent = paid.filter(one => one.state === 'silent')
     const needs = [...atWork.values()].flatMap(one => one.need ?? [])
     const works = [...atWork.values()].filter(one => one.state === 'works').length
-    const tasks = [...atWork.values()].filter(one => one.need && rootOf(one.name) === one.name).length
+    const first = Math.min(...needs.map(one => one.soon ?? Infinity))
     // One that waits for its helpers has a row too
     const rows = workGroups.reduce((sum, one) => sum + 1 + one.helpers.length, 0)
     // A thread that another sent is its helper, no task of its own
@@ -417,18 +441,18 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
     // One that no task is at work on has no row to tell of it
     const orphan = silent.find(pod => !state.running.some(one => one.machine === pod.name))
     const lost = silent.length > 1 && silent.length === paid.length
-    const head = lost ? 'Поды не отвечают' : needs.length > 1 ? `Проверьте ${[tasks && count(tasks, 'задачу', 'задачи', 'задач'), needs.length - tasks && count(needs.length - tasks, 'помощника', 'помощников', 'помощников')].filter(Boolean).join(' и ')}` : needs.length ? needs[0].head : orphan ? `Под ${orphan.name} не отвечает`
+    const head = lost ? 'Поды не отвечают' : needs.length > 1 ? `Проверьте ${count(needs.length, 'чат', 'чата', 'чатов')}${first < Infinity ? `, сначала ${shortly([...atWork.values()].find(one => one.need?.soon === first)!.name)}, до ${coming(first)}` : ''}` : needs.length ? needs[0].head : orphan ? `Под ${orphan.name} не отвечает`
       : atWork.size ? inWork : paid.length ? 'Задач нет, а поды включены' : 'Ничего не запущено'
     return {
       sign: silent.length ? 'bad' : needs.length ? 'needs' : works ? 'works' : atWork.size ? 'thinks' : 'off', head,
-      sum: [head === inWork || !atWork.size ? '' : inWork, !atWork.size ? '' : !works ? 'никто не считает' : rows > 1 ? `${plural(works, 'считает', 'считают', 'считают')} ${works} из ${rows}` : ''].filter(Boolean).join(', '),
+      sum: [head === inWork || needs.length > 1 || !atWork.size ? '' : inWork, !atWork.size ? '' : !works ? 'никто не считает' : rows > 1 ? `${plural(works, 'считает', 'считают', 'считают')} ${works} из ${rows}` : ''].filter(Boolean).join(', '),
       words: lost ? 'Молчат сразу все: возможно, на этом компьютере пропал интернет.' : orphan ? 'Напишите любому агенту, чтобы проверил его и выключил, если он завис.' : ''
     }
   }
 
   // How long nine of ten such commands take, of one at work far beyond it
   const slow = new Map(state.running.filter(isStuck).map(one => [one.id, long(one.most! * 1000)]))
-  return { state, now, slow, days, today: dayOf(now), lately, tasksLately, atWork, workGroups, up, paid, isGoing, silentPod, knownTo, rootOf, coming, dayWords, dayTitle, spansOf, worksOf, priceOf, placesOf, costOf, dayPeriod, tasksOf, groupsOf, podsOf, stateOf, podOf, tellPod, whoseOf, askedAt, queuedBehind, verdict }
+  return { state, now, slow, days, today: dayOf(now), lately, tasksLately, atWork, workGroups, up, paid, isGoing, silentPod, knownTo, rootOf, coming, dayWords, dayTitle, spansOf, worksOf, priceOf, placesOf, costOf, priceOfTask, dayPeriod, tasksOf, groupsOf, podsOf, stateOf, podOf, tellPod, whoseOf, askedAt, queuedBehind, verdict }
 }
 
 // ---- What is found ----

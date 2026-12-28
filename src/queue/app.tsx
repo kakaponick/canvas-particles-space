@@ -6,6 +6,7 @@ import { PageContext, SNAPSHOT, todayOf, useDays, useKept, usePage, useWorld } f
 import { DayRow, FoundDay, PodRow, WorkRow } from './rows'
 import { useSome } from './some'
 import { Alert, AlertDescription, AlertTitle } from './ui/alert'
+import { Button } from './ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from './ui/empty'
@@ -49,7 +50,8 @@ function Pods () {
   if (!world.up.length) return null
   const idle = cents(world.paid.filter(one => one.state === 'idle').reduce((sum, one) => sum + cents(one.rate), 0))
   const silent = world.up.filter(one => one.state === 'silent').length
-  const heard = world.up.length - silent
+  const coming = world.up.filter(one => one.state === 'raising').length
+  const heard = world.up.length - silent - coming
   // Shut, its heading tells the money; a pod in trouble opens it
   const need = world.up.some(one => ['bad', 'warn', 'note'].includes(world.tellPod(one, world.lately.jobs.filter(job => job.machine === one.name)).tone))
   const id = need ? 'pods in need' : 'pods'
@@ -57,8 +59,8 @@ function Pods () {
   return (
     <Collapsible asChild open={open} onOpenChange={() => kept.toggle('unfolded', id)}><Card className="gap-0 overflow-clip py-0">
       <CollapsibleTrigger data-row className="group flex w-full items-center gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 data-[state=open]:border-b">
-        <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1"><CardTitle><h2>{[heard && count(heard, 'под включён', 'пода включены', 'подов включено'), silent && `${heard ? silent : count(silent, 'под', 'пода', 'подов')} не ${plural(silent, 'отвечает', 'отвечают', 'отвечают')}`].filter(Boolean).join(', ')}</h2></CardTitle>
-          {rate > 0 && <CardDescription className="tabular-nums">{silent > 0 && 'до '}<span className="font-medium text-foreground">{dollars(rate)}</span> в час{idle > 0 && (idle === rate ? `, ${plural(world.paid.length, 'простаивает', 'все простаивают', 'все простаивают')}` : `, из них простой ${dollars(idle)}`)}</CardDescription>}</span>
+        <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1"><CardTitle><h2>{[heard && count(heard, 'под включён', 'пода включены', 'подов включено'), coming && `${heard ? coming : count(coming, 'под', 'пода', 'подов')} ${plural(coming, 'включается', 'включаются', 'включаются')}`, silent && `${heard || coming ? silent : count(silent, 'под', 'пода', 'подов')} не ${plural(silent, 'отвечает', 'отвечают', 'отвечают')}`].filter(Boolean).join(', ')}</h2></CardTitle>
+          {!rate && coming > 0 && <CardDescription>цена пока неизвестна</CardDescription>}{rate > 0 && <CardDescription className="tabular-nums">{silent > 0 && 'до '}<span className="font-medium text-foreground">{dollars(rate)}</span> в час{idle > 0 && (idle === rate ? `, ${plural(world.paid.length, 'простаивает', 'все простаивают', 'все простаивают')}` : `, из них простой ${dollars(idle)}`)}</CardDescription>}</span>
         <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
       </CollapsibleTrigger>
       <CollapsibleContent><CardContent className="px-0 py-1.5"><ul className="flex flex-col">{world.up.map(one => <PodRow key={one.name} pod={one} />)}</ul></CardContent></CollapsibleContent>
@@ -84,7 +86,7 @@ class Safe extends Component<{ children: ReactNode, name: string }, { failed: bo
 }
 
 function History () {
-  const { world } = usePage()
+  const { world, kept } = usePage()
   const [text, setText] = useState('')
   const find = text.trim()
   const period = world.dayPeriod(world.today)!
@@ -92,6 +94,7 @@ function History () {
   const night = world.dayPeriod(NIGHT)
   // Since when the pods' money is known
   const first = all.filter(one => one.cost > 0).map(one => one.day).sort()[0] ?? world.today
+  const begins = all[all.length - 1].day
   const { some, more } = useSome('days', all, 7, ['день', 'дня', 'дней'])
   const matches = find ? findIn([{ day: world.today, landed: period.landed, tasks: [...world.tasksOf(period).values()].map(one => [one.name, one.last]) }, ...world.days], find, world.rootOf) : []
   const edits = matches.reduce((sum, one) => sum + one.tasks.reduce((all, its) => all + its.edits.length, 0), 0)
@@ -103,16 +106,16 @@ function History () {
     <Card className="gap-0 overflow-clip py-0">
       <CardHeader className="items-center border-b py-3 [.border-b]:pb-3">
         <CardTitle><h2>История</h2></CardTitle>
-        <CardAction className="row-span-1 self-center tabular-nums"><InputGroup className="w-52 sm:w-64">
+        <CardAction className="row-span-1 flex items-center gap-2 self-center tabular-nums">{kept.wide && !find && <Button variant="ghost" className="text-muted-foreground" onClick={kept.shut}>Свернуть всё</Button>}<InputGroup className="w-40 sm:w-64">
           <InputGroupAddon><SearchIcon /></InputGroupAddon>
-          <InputGroupInput type="search" name="find" className="text-xs/relaxed" placeholder="Найти задачу или правку" aria-label="Найти задачу или правку" autoComplete="off" spellCheck={false} value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setText('') } }} />
+          <InputGroupInput type="search" name="find" className="text-xs/relaxed" placeholder="Задача или правка" aria-label="Найти задачу или правку" autoComplete="off" spellCheck={false} value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setText('') } }} />
           {text && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label="Очистить" onClick={() => setText('')}><XIcon /></InputGroupButton></InputGroupAddon>}
         </InputGroup></CardAction>
       </CardHeader>
       <CardContent className="p-0">
-        {!find ? <>{night && <DayRow day={NIGHT} title={<>Ночь, 22:00–{hhmm(night.to)}<span className="ml-3 inline-block font-normal text-muted-foreground">входит в {Number(dayOf(night.from).slice(8))} и {longDay(night.to)}</span></>} landed={night.landed.length} cost={cents(world.podsOf(night).reduce((sum, one) => sum + one.cost, 0))} />}{some.map((one, at) => <Fragment key={one.day}><DayRow day={one.day} landed={one.landed.length} cost={one.cost} />{at < some.length - 1 && <><Gap from={some[at + 1].day} to={one.day} />{one.day === first && <p className="border-t px-4 py-2 text-muted-foreground">Цены подов записываются с {longDay(startOf(first))}, с тех пор {dollars(cents(all.reduce((sum, its) => sum + its.cost, 0)))}</p>}</>}</Fragment>)}{more && <div className="border-t px-4 py-2">{more}</div>}</>
+        {!find ? <>{night && <DayRow day={NIGHT} title={<>Ночь, 22:00–{hhmm(night.to)}<span className="ml-3 inline-block font-normal text-muted-foreground">входит в {Number(dayOf(night.from).slice(8))} и {longDay(night.to)}</span></>} landed={night.landed.length} cost={cents(world.podsOf(night).reduce((sum, one) => sum + one.cost, 0))} />}{some.map((one, at) => <Fragment key={one.day}><DayRow day={one.day} landed={one.landed.length} cost={one.cost} />{at < some.length - 1 && <><Gap from={some[at + 1].day} to={one.day} />{one.day === first && <p className="border-t px-4 py-2 text-muted-foreground">Цены подов записываются с {longDay(startOf(first))}, с тех пор {dollars(cents(all.reduce((sum, its) => sum + its.cost, 0)))}</p>}</>}</Fragment>)}{more && <div className="border-t px-4 py-2">{more}</div>}{some.length === all.length && <p className="border-t px-4 py-2 text-muted-foreground">История ведётся с {longDay(startOf(begins))}</p>}</>
           : found.some.length ? <><p className="px-4 py-2 text-muted-foreground">{[tasks && count(tasks, 'задача', 'задачи', 'задач'), helpers && count(helpers, 'помощник', 'помощника', 'помощников'), edits && count(edits, 'правка', 'правки', 'правок')].filter(Boolean).join(', ')} за {count(matches.length, 'день', 'дня', 'дней')}</p>{found.some.map(one => <FoundDay key={one.day} {...one} find={find} />)}{found.more && <div className="border-t px-4 py-2">{found.more}</div>}</>
-            : <Empty className="border-t"><EmptyHeader><EmptyMedia variant="icon"><SearchX /></EmptyMedia><EmptyTitle>Ничего не нашлось</EmptyTitle><EmptyDescription>Поиск идёт по названиям задач и правок за все дни.</EmptyDescription></EmptyHeader></Empty>}
+            : <Empty className="border-t"><EmptyHeader><EmptyMedia variant="icon"><SearchX /></EmptyMedia><EmptyTitle>Ничего не нашлось</EmptyTitle><EmptyDescription>Поиск идёт по названиям задач и правок с {longDay(startOf(begins))}.</EmptyDescription></EmptyHeader></Empty>}
       </CardContent>
     </Card>
   )
