@@ -143,7 +143,8 @@
     --hover: oklch(1 0 0 / 5%);
     --accent-foreground: 0.985 0 0;
     --destructive: 0.704 0.191 22.216;
-    /* Small words of a problem on a card's dark ground, on the raised step too: the operator's choice, by its contrast (28.12.2026) */
+    /* Red words on the raised step, where the other red lost a quarter of its contrast, and those of a refused number on their dark
+       plate: the operator's choice, by its contrast (28.12.2026) */
     --destructive-text: 0.77 0.14 22.216;
     --ring: 0.552 0.016 285.938;
     --border: oklch(1 0 0 / 10%);

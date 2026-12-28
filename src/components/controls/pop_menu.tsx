@@ -208,7 +208,7 @@ export function PopMenu ({ label, items, children, className, roving, around }: 
                 className={cn(
                   // One line where the window has the room, two in large text on a phone
                   MENU_ITEM, checks && 'pl-1.5 pr-4', 'data-[off]:pointer-events-none',
-                  item.disabled || item.blocked !== undefined ? 'text-subtle-foreground' : item.danger && 'text-destructive hover:bg-destructive/20 focus-visible:bg-destructive/20'
+                  item.disabled || item.blocked !== undefined ? 'text-subtle-foreground' : item.danger && 'text-destructive-text hover:bg-destructive/20 focus-visible:bg-destructive/20'
                 )}
               >
                 {checks && <span aria-hidden="true" className="flex w-4 shrink-0 justify-center">{item.checked && <Check className="h-3.5 w-3.5" strokeWidth={2.25} />}</span>}

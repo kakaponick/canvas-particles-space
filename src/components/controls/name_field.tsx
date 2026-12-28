@@ -57,7 +57,7 @@ function NameField ({ name, problemOf, onTake, onLeave }: NameFieldProps) {
         className={cn(FIELD, 'h-full flex-1 px-1.5 text-label')}
       />
       {/* Over the row under it, as a tip stands, so no row moves */}
-      <p id={whyId} ref={line} role="alert" className={cn('absolute right-0 top-full z-[3] border border-destructive bg-popover px-2 py-0.5 text-micro text-destructive', !said && 'hidden')}>{said}</p>
+      <p id={whyId} ref={line} role="alert" className={cn('absolute right-0 top-full z-[3] border border-destructive bg-popover px-2 py-0.5 text-micro text-destructive-text', !said && 'hidden')}>{said}</p>
     </>
   )
 }

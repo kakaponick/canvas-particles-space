@@ -150,7 +150,8 @@ move what the picture's white looks like.
 
 **The Raised Step Rule.** Two surfaces that lie one over the other never share a ground: the bar and the cards on `card`, what opens over them
 on `popover` (the operator, 28.12.2026). An element on the raised step wears `raised` (`src/index.css`), which lifts with the ground every tone
-that goes on it: what is chosen, the edges, the second and third ink and the ring; red stays, or it would come to `down`. A slider's row whose loop's editor stands open
+that goes on it: what is chosen, the edges, the second and third ink and the ring; red stays, or it would come to `down`, and words
+in red there are in `destructive-text`. A tone that changes is held against what it was, not against 4.5 to 1 alone. A slider's row whose loop's editor stands open
 is raised with it, one ground and one edge round both.
 
 **The Form First Rule.** State is said by form before hue. A row's mark is a point up, a point down or a
