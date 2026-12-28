@@ -239,7 +239,7 @@ function gettingReady (say) {
   return others
 }
 
-// Whose this process's jobs are, for the queue's page (queue.mjs): its checkout and its agent's session, in a file
+// Whose this process's jobs are, for the page of the machine's queue (`q`): its checkout and its agent's session, in a file
 // named by the process, which stands until it ends. Nothing here waits on it
 let whoTold = false
 function tellWho () {

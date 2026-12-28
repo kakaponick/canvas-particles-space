@@ -80,54 +80,9 @@ hundred and keeps an eye on what is changed; done, the scene or the setting stan
 - Decided: «текущая оценка - 5/10» (28.12.2026), of the bar as it stood before. «фикси все находки» (28.12.2026), the counts
   from the preset among them.
 
-## The queue's page: a monitor of the pods, of this machine's card and of the work on them (`src/queue`, built by `scripts/queue_build.mjs`)
+## The page of the pods, the card and the work on them
 
-The operator looks at it from beside a chat, a panel some 700 px wide, many times a day and once after a night's work, to
-see whether the tasks move, what the pods cost and whether one stands for nothing; done, it is read and left.
-
-- 28.12.2026: which pod stands idle and until when, 1 press → none; what an hour costs now and the day's idle share, a day
-  opened → read at the top; a day against the others, each opened in turn → columns side by side.
-  A request answered: a paragraph read, two copies and a chat looked for → a line read, 1 press.
-- Its layout, chosen by the operator from three (28.12.2026: the dashboard with the day's timeline): the figures over all
-  (`now.tsx`: who computes, the price of an hour, spent, idle), what is asked of the operator, the places of work as a table,
-  then the days as columns and the one chosen under them (`days.tsx`: its figures, its pods on a timeline, its tasks as a list
-  that is the timeline's key). With the pods off, one cell says so in place of two zeros and the table goes. In the
-  morning the figures and the day are the night's.
-- Its colours, each of one meaning (`queue.css`): teal a pod's work, yellow a pod's waiting that is paid for, blue this
-  computer, red what needs the operator or failed; on a day's timeline the three greatest tasks have hues of their own,
-  none near red. A new hue is checked against all of them by the validator of the `dataviz` skill. A dot of a state has its
-  word beside it.
-- Its system: a figure that can be compared stands with its meter, and the meters of a column are of one length. A sum over
-  several pods says so («Работа всех подов»). A state is said in the same words of a task, a pod and a command; its
-  second line says when it ends. Of now, what needs the operator comes first, then an order that holds. A figure of a period
-  names it, a time of another day its day. A count is of the lines it opens, or the line says how many times. An opened row
-  sticks while none within it is open. What is cut short is whole in the opened row or under the pointer.
-- Its money is Runpod's bill, which the machine's queue (`q`) holds and `scripts/queue_bill.mjs` asks it for: a pod that is over
-  costs what was billed, one that stands its price by the hour, and what was billed with no pod known for it is a row of its own, «Без записей». The
-  account's balance stands under the day's sum; it is asked to be filled up once it ends within 3 hours and before the pods do, in
-  red within one.
-- The machine's queue (`q page`, 4788) shows the same pods, so colours, words and the money's threshold are one for both (28.12.2026,
-  «скоординируй свою работу»): teal a pod's work, blue this computer's, yellow a pod's waiting, grey what nothing tells of; that
-  page is of the whole machine and all projects, this one of this project's agents and days. Nothing here moves for ever.
-- Its address holds the day chosen (`day`, Back returns to the one before), the order of its tasks (`order`) and what is looked for
-  (`find`), by `useAddress` in `live.ts`; what is opened stays with the tab. A figure that is not known is «—». A row of a table is one
-  button, so each figure carries its column's name for who hears the page (`Figure`, `head`).
-- Its words: a pod is named by what it is for (`placeOf`, `podIs`, `podAt` in `facts.ts`), the agents' own `landing` and
-  `shared` told in a message to an agent alone; a command by what it checks or draws (`NAMES`, `SUBJECTS` in
-  `scripts/queue.mjs`: a new subject of `scripts/laws/` gets its words there).
-- What is asked of the operator (`Needs` in `now.tsx`): what is wrong in one line, whose chat and one fact more under it, and one
-  button that says what the agent will be asked («Попросить перенести»), which opens that chat in T3 with the message written in its
-  field and not sent (`chatOf`: `t3code://threads/…?prompt=`).
-  The message itself stands under the pointer. A red sign is for money or work being lost alone; a question and a warning have signs
-  of their own in white. A chat T3 does not know has the one button that copies.
-- Decided (28.12.2026): «это монитор подов и локальной видеокарты и работ вокруг них», of the edits in master, «зачем они
-  мне»: nothing of commits stands here, and a task with no work on a pod or on the card has no row; «я не понимаю что
-  такое landing»; «сделай с нуля новый UI/UX»; «СИСТЕМАТИЗИРУЙ UI, ЭТО НЕЧИТАБЕЛЬНО, DISTILL»: what is added goes into a
-  row or under it; of the opened row, «вот это ты прям хорошо сделал»; «микрокопия заголовка выглядит как ии слоп»: a
-  heading tells a fact; «я хочу чтобы ты взял mira стили», «примени все стили пресета» (preset b1D0dv72): its components
-  as its command writes them, none of them written over (`src/queue/ui`), not the shell's of DESIGN.md; its text sizes a
-  step up and the page's colours are tokens in `queue.css`; «нечитабельно и не понятно, отсутствие систематизации», 2 of
-  10, of rows of text of one weight: time and money are drawn, not only written; «уведомления кто тебя так учил делать?»,
-  of a paragraph with two buttons on a red ground; «я хочу по ховеру понимать что делал отрезок на timeline»;
-  «использование badge статуса это антипаттерн, используй для индикации цветную точку»: one dot (`dot.tsx`) beside plain
-  words, the heading's too.
+It is a part of the machine's own queue, one page for all that computes («тебе не кажется что вы должны быть одним UI/UX?»,
+28.12.2026): `q page`, whose screens, colours and decisions stand in `~/.claude/skills/queue/upkeep.md`, "The page". What is
+this repository's there are the words for its scripts and for the subjects of `scripts/laws/`: a new one gets its own in
+`page/src/names.ts` of that skill.

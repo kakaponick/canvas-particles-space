@@ -10,9 +10,9 @@ module.exports = {
     'plugin:@typescript-eslint/recommended',
     'plugin:react-hooks/recommended'
   ],
-  // src/components/ui and src/queue/ui are shadcn's, kept as generated; scratch/ holds a task's files that are not the change (CLAUDE.md,
+  // src/components/ui is shadcn's, kept as generated; scratch/ holds a task's files that are not the change (CLAUDE.md,
   // "Working here")
-  ignorePatterns: ['dist', '.eslintrc.cjs', 'src/components/ui', 'src/queue/ui', 'scratch'],
+  ignorePatterns: ['dist', '.eslintrc.cjs', 'src/components/ui', 'scratch'],
   parser: '@typescript-eslint/parser',
   plugins: ['react-refresh'],
   rules: {
